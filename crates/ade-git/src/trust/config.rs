@@ -105,7 +105,7 @@ impl Found {
                     }
                 } else if setting.is("core", "worktree") {
                     elsewhere = Some(place.git_dir.join(&value));
-                } else if usual::brings_a_command(&setting, &value, place) {
+                } else if usual::is_strange(&setting, &value, place) {
                     self.adds(module, &setting, value);
                 }
             }

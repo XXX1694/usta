@@ -10,7 +10,7 @@ pub enum GitError {
     NotARepository(PathBuf),
     #[error("there is no folder at {0}")]
     NoFolder(PathBuf),
-    #[error("the settings of git in this folder run commands nobody agreed to:\n{}", listed(.0))]
+    #[error("nobody agreed to these settings of git in this folder:\n{}", listed(.0))]
     Untrusted(Vec<FolderCommand>),
     #[error("the repository at {0} cannot be read")]
     Unreadable(PathBuf),

@@ -9,6 +9,8 @@ use crate::wish::call::Call;
 use crate::wish::files::names_what_it_saves;
 
 const FETCHES: [&str; 7] = ["aria2c", "curl", "curlie", "http", "https", "wget", "xh"];
+const FORGES: [&str; 2] = ["gh", "glab"];
+const ONLY_HERE: [&str; 6] = ["alias", "auth", "completion", "config", "help", "version"];
 const SPEAKS: [&str; 14] = [
     "bun",
     "deno",
@@ -40,6 +42,12 @@ fn speaks(program: &str) -> bool {
     SHELLS.contains(&program) || SPEAKS.contains(&bare)
 }
 
+fn fetches(call: Call<'_>) -> bool {
+    let mut words = call.words().filter(|word| !word.starts_with('-'));
+    let asks_a_server = || words.next().is_some_and(|word| !ONLY_HERE.contains(&word));
+    FETCHES.contains(&call.program) || (FORGES.contains(&call.program) && asks_a_server())
+}
+
 fn operand(call: Call<'_>) -> Option<&str> {
     let mut words = call.words();
     let is_one = |word: &&str| !word.starts_with('-') || *word == "-";
@@ -58,6 +66,11 @@ fn takes_its_program_in(call: Call<'_>) -> bool {
 fn saved_by(call: Call<'_>) -> Vec<&str> {
     match call.program {
         "curl" | "wget" => names_what_it_saves(call),
+        "gh" | "glab" => {
+            let saved = call.value_of(Some('O'), &["--output"]);
+            let picked = call.value_of(Some('p'), &["--pattern", "--asset-name"]);
+            saved.into_iter().chain(picked).collect()
+        }
         _ => call
             .value_of(Some('o'), &["--output", "--out"])
             .into_iter()
@@ -137,7 +150,7 @@ impl Downloaded {
             || (is_fed && takes_its_program_in(call))
             || self.has(first)
             || (runs_a_file && operand(call).is_some_and(|file| self.has(file)));
-        let fetches = FETCHES.contains(&program);
+        let fetches = fetches(call);
         let shows = program == "cat" && call.rest().iter().any(|file| self.has(file));
         let carries = fetches || is_fed || is_inside || shows;
         if SETS_A_NAME.contains(&program) {

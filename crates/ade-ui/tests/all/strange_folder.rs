@@ -115,7 +115,7 @@ fn git_stays_closed_in_the_changes_until_the_folder_is_trusted(cx: &mut TestAppC
     };
     wait_until(cx, "the closed git to be told", |cx| headline(cx).is_some());
     frame(cx);
-    assert_eq!(headline(cx).unwrap(), "This folder brings its own commands");
+    assert_eq!(headline(cx).unwrap(), "This folder brings its own git settings");
     cx.update(|window, _| assert!(window.find(ids::fault(ids::GIT)).visible()));
     assert!(!mark.exists());
 
