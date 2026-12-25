@@ -1,4 +1,5 @@
-use super::Why;
+use super::{Why, half_done};
+use crate::cockpit::GitWork;
 use crate::format::counted;
 
 const TITLE: &str = "Quit Usta?";
@@ -13,6 +14,7 @@ pub struct Work<'a> {
     pub unsaved: usize,
     pub is_kept: bool,
     pub runs: &'a [&'a str],
+    pub git: &'a [GitWork],
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,7 +31,7 @@ impl Work<'_> {
 }
 
 impl Why {
-    fn when(self) -> &'static str {
+    pub(super) fn when(self) -> &'static str {
         match self {
             Why::Asked => "when Usta quits",
             Why::LogOut => "when you log out",
@@ -38,7 +40,7 @@ impl Why {
         }
     }
 
-    fn answer(self) -> &'static str {
+    pub(super) fn answer(self) -> &'static str {
         match self {
             Why::Asked => QUIT,
             Why::LogOut => "Stop and log out",
@@ -49,6 +51,9 @@ impl Why {
 }
 
 pub fn parting(why: Why, work: &Work<'_>) -> Option<Parting> {
+    if !work.git.is_empty() {
+        return Some(half_done::parting(why, work));
+    }
     let warning = warning(work)?;
     let (title, note) = match why {
         Why::Asked => (TITLE.to_owned(), warning),

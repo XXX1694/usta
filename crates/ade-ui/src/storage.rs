@@ -1,6 +1,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use ade_core::{
     AgentKind, AgentStatus, Cause, EventBus, GateStatus, Held, Recorder, Store, StoreError,
@@ -59,6 +60,7 @@ pub struct Stored {
     pub store: Arc<Store>,
     pub recorder: Recorder,
     pub aside: Option<PathBuf>,
+    is_put_away: AtomicBool,
     _tidies: Tidies,
 }
 
@@ -91,6 +93,7 @@ fn start_telling(
             store,
             recorder,
             aside,
+            is_put_away: AtomicBool::new(false),
             _tidies: tidies,
         })
     })
@@ -252,8 +255,13 @@ impl Keeper {
 }
 
 pub async fn put_away(stored: Arc<Stored>) -> bool {
-    let saved = stored.recorder.flush().await;
-    close_requests(&stored.store) && saved
+    stored.store.tidies_no_more();
+    if stored.is_put_away.load(Ordering::SeqCst) {
+        return true;
+    }
+    let is_away = stored.recorder.flush().await && close_requests(&stored.store);
+    stored.is_put_away.store(is_away, Ordering::SeqCst);
+    is_away
 }
 
 fn close_requests(store: &Store) -> bool {

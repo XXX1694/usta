@@ -9,6 +9,7 @@ fn work(working: usize, running: usize, queued: usize) -> Work<'static> {
         unsaved: 0,
         is_kept: true,
         runs: &[],
+        git: &[],
     }
 }
 

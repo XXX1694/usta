@@ -1,6 +1,7 @@
 mod agent;
 mod answers;
 mod arrival;
+mod at_work;
 mod begin;
 mod board;
 mod choices;
@@ -59,6 +60,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 
 pub use answers::Wait;
+pub use at_work::GitWork;
 pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;

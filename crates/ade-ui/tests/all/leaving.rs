@@ -183,3 +183,44 @@ fn what_is_given_back_at_the_end_waits_for_no_free_place_in_the_queue(_: &mut Te
     let runtime = Builder::new_current_thread().build().unwrap();
     runtime.block_on(retired);
 }
+
+#[gpui_kit::test]
+fn what_was_written_before_leaving_is_not_written_again(cx: &mut TestAppContext) {
+    let stage = with_a_store();
+    stage.bus.publish_trace(stage.said.clone());
+    let told = leave(&stage, cx);
+    wait(cx, 60, &told);
+    assert_eq!(told.get(), Some(true));
+
+    in_the_file(
+        stage.folder.path(),
+        "ALTER TABLE trace_events RENAME TO away",
+    );
+    let stored = Arc::clone(&stage.stored);
+    assert!(
+        stage.runtime.block_on(storage::put_away(stored)),
+        "the last step asks nothing more of the store"
+    );
+    stage.runtime.shutdown_background();
+}
+
+#[gpui_kit::test]
+fn no_long_tidying_begins_while_usta_leaves(cx: &mut TestAppContext) {
+    let stage = with_a_store();
+    in_the_file(
+        stage.folder.path(),
+        "CREATE TABLE gone (words); \
+         WITH RECURSIVE every(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM every WHERE n < 8) \
+         INSERT INTO gone SELECT randomblob(1000000) FROM every; DROP TABLE gone",
+    );
+    let told = leave(&stage, cx);
+    wait(cx, 60, &told);
+    assert_eq!(told.get(), Some(true));
+    let file = stage.folder.path().join("usta.db");
+    let whole = file.metadata().unwrap().len();
+    assert!(!stage.stored.store.give_space_back().unwrap());
+    assert_eq!(file.metadata().unwrap().len(), whole);
+    let next = ade_core::Store::open(&file).unwrap();
+    assert!(next.give_space_back().unwrap(), "the next start does it");
+    stage.runtime.shutdown_background();
+}

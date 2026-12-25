@@ -1,3 +1,4 @@
+mod half_done;
 #[cfg(target_os = "macos")]
 mod native;
 mod system;
@@ -15,7 +16,7 @@ use tokio::sync::oneshot;
 
 use crate::cockpit::Cockpit;
 use crate::dialogs::{Question, Weight, ask, ask_out_of_the_blue};
-use crate::storage::Stored;
+use crate::storage::{self, Stored};
 use crate::terminals::Terminals;
 
 pub use system::{PATIENCE, heed, may_go};
@@ -43,11 +44,7 @@ pub fn stand_at_the_door() {
     }
 }
 
-pub fn blocker(cockpit: &Entity<Cockpit>, cx: &App) -> Option<String> {
-    parting_of(cockpit, Why::Asked, cx).map(|parting| parting.note)
-}
-
-fn parting_of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Option<Parting> {
+pub fn parting_of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Option<Parting> {
     let view = cockpit.read(cx);
     let terminals = view.terminals().read(cx);
     let counts = |is_meant: &dyn Fn(&TaskSession) -> bool| {
@@ -80,6 +77,10 @@ fn parting_of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Option<Parting> 
             && !leaves_a_command_running(session, terminals, cx)
     });
     let going = view.desk().read(cx).scenarios_going();
+    let git = match is_the_mac {
+        true => view.git_at_work(),
+        false => Vec::new(),
+    };
     let is_kept = view.store().is_some();
     let work = Work {
         working,
@@ -89,6 +90,7 @@ fn parting_of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Option<Parting> 
         unsaved: unsaved(cx),
         is_kept,
         runs: &going,
+        git: &git,
     };
     words::parting(why, &work)
 }
@@ -171,6 +173,7 @@ fn ready_within(longest: Duration, cx: &App) -> Option<Task<()>> {
         let hears = cx.try_global::<Hearing>().map(|it| Arc::clone(&it.0));
         let executor = cx.background_executor().clone();
         cx.background_spawn(async move {
+            stored.store.tidies_no_more();
             if let Some(hears_out) = hears {
                 hears_out();
             }
@@ -194,7 +197,7 @@ fn ready_within(longest: Duration, cx: &App) -> Option<Task<()>> {
 async fn written(stored: Arc<Stored>, executor: BackgroundExecutor) -> bool {
     let limit = executor.timer(LONGEST_SAVE);
     let written = async {
-        while !stored.recorder.flush().await {
+        while !storage::put_away(Arc::clone(&stored)).await {
             executor.timer(TRY_AGAIN).await;
         }
     };
