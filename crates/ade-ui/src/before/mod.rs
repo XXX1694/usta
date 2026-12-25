@@ -27,6 +27,7 @@ pub struct Judging {
     prints: Option<Prints>,
     loading: Option<Task<()>>,
     focus: FocusHandle,
+    has_to_yield: bool,
     _follows: Subscription,
 }
 
@@ -55,6 +56,7 @@ impl Judging {
             prints: None,
             loading: None,
             focus: cx.focus_handle().tab_stop(true),
+            has_to_yield: false,
             _follows: follows,
         };
         judging.follow(cx);
@@ -63,6 +65,10 @@ impl Judging {
 
     pub fn session(&self) -> SessionId {
         self.session
+    }
+
+    pub(crate) fn yields(&mut self, wanted: bool) {
+        self.has_to_yield = wanted;
     }
 
     pub fn focus(&self) -> &FocusHandle {

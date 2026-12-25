@@ -1,8 +1,8 @@
-use ade_core::{TaskSession, Tone};
+use ade_core::{SessionId, TaskSession, Tone};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Role, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Context, Entity, Role, SharedString, TestSupportExt, div};
 
 use super::super::SessionView;
 use super::super::sheet::Sheet;
@@ -37,18 +37,30 @@ impl SessionView {
         cx.notify();
     }
 
+    pub(in crate::session) fn judging_of(
+        &self,
+        session: SessionId,
+        cx: &App,
+    ) -> Option<&Entity<Judging>> {
+        let judging = self.life.looks_open.as_ref();
+        judging.filter(|it| it.read(cx).session() == session)
+    }
+
     pub(super) fn looks_line(
         &self,
         session: &TaskSession,
         sheet: Sheet,
-        cx: &Context<Self>,
+        cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let comparison = self.cockpit.read(cx).looks_of(session)?;
         let (words, is_settled) = line_of(comparison);
-        let judging = self.life.looks_open.as_ref();
-        let judging = judging.filter(|it| it.read(cx).session() == session.id);
+        let judging = self.judging_of(session.id, cx);
         let judging = judging.filter(|_| !is_settled).cloned();
         let is_open = judging.is_some();
+        if let Some(judging) = &judging {
+            let yields = !self.has_nothing_to_say(cx);
+            judging.update(cx, |judging, _| judging.yields(yields));
+        }
         let tone = match is_settled {
             true => Tone::Proven,
             false => Tone::Open,

@@ -207,7 +207,7 @@ impl Judging {
         let all = comparison.open().count();
         let right = Button::new(ids::LOOK_RIGHT)
             .label(say::before::right())
-            .commit(false, cx)
+            .first(!self.has_to_yield, false, cx)
             .on_click(cx.listener(|this, _, window, cx| this.accept(window, cx)));
         let fix = Button::new(ids::LOOK_FIX)
             .label(say::before::fix())
