@@ -152,8 +152,9 @@ impl Tools for FarTools {
 }
 
 pub(crate) async fn answered(tools: Arc<dyn Tools>, asked: ToolAsked) -> Option<Value> {
+    let own = Arc::clone(&tools);
     let looks = |look: Box<dyn FnOnce(&dyn Tools) -> Value + Send>| {
-        tokio::task::spawn_blocking(move || look(&*tools))
+        tokio::task::spawn_blocking(move || look(&*own))
     };
     let looked = match asked {
         ToolAsked::Call(asked) => return Some(tools.call(asked).await),
