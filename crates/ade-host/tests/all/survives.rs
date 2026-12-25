@@ -2,7 +2,7 @@ use std::os::unix::fs::{FileTypeExt as _, PermissionsExt as _};
 use std::time::Duration;
 
 use ade_host::wire::{Size, ToHost};
-use ade_host::{Place, holder, reach};
+use ade_host::{Place, claim, holder, reach};
 
 use crate::window::{Room, Window, program};
 
@@ -131,6 +131,19 @@ async fn the_door_is_closed_to_others_and_only_one_host_stands_behind_it() {
     );
     let known = std::fs::metadata(&room.place.socket).unwrap();
     assert!(known.file_type().is_socket());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_host_that_only_begins_or_already_ends_is_waited_for() {
+    let room = Room::new();
+    std::fs::create_dir_all(&room.place.folder).unwrap();
+    let another = claim(&room.place).unwrap().unwrap();
+    let place = room.place.clone();
+    let reaches = tokio::spawn(async move { reach(&place, program()).await });
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert!(!reaches.is_finished(), "nobody stands behind the door yet");
+    drop(another);
+    Window::greets(reaches.await.unwrap().unwrap()).await;
 }
 
 #[tokio::test]

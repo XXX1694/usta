@@ -14,7 +14,7 @@ pub mod wire;
 pub use frame::{Frame, LONGEST};
 pub use letters::{LONGEST_EVENT, LetterError, Letters};
 pub use link::Link;
-pub use lock::{Lock, claim, holder};
+pub use lock::{Lock, claim, claim_or_find, holder};
 pub use place::Place;
 pub use serve::{BUILD, run};
 pub use start::{READY, StartError, reach};

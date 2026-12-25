@@ -1,7 +1,13 @@
 use std::fs::{File, TryLockError};
 use std::io::{self, Read as _, Seek as _, Write as _};
+use std::os::unix::net::UnixStream;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use crate::place::Place;
+
+const LOOKS_EVERY: Duration = Duration::from_millis(20);
+const WAITS_FOR_ANOTHER: Duration = Duration::from_secs(10);
 
 pub struct Lock {
     _file: File,
@@ -28,6 +34,20 @@ pub fn claim(place: &Place) -> io::Result<Option<Lock>> {
     file.rewind()?;
     writeln!(file, "{}", std::process::id())?;
     Ok(Some(Lock { _file: file }))
+}
+
+pub fn claim_or_find(place: &Place) -> io::Result<Option<Lock>> {
+    let begun = Instant::now();
+    while begun.elapsed() < WAITS_FOR_ANOTHER {
+        if let Some(lock) = claim(place)? {
+            return Ok(Some(lock));
+        }
+        if UnixStream::connect(&place.socket).is_ok() {
+            return Ok(None);
+        }
+        thread::sleep(LOOKS_EVERY);
+    }
+    Err(io::ErrorKind::TimedOut.into())
 }
 
 pub fn holder(place: &Place) -> io::Result<Option<u32>> {
