@@ -85,7 +85,7 @@ fn folders_with_one_folder_inside_stand_in_one_line() {
     ]);
     let top = read_folder(room.path(), room.path()).unwrap();
     assert_eq!(shown(&top), ["lib/", "src/main/java/"]);
-    assert_eq!(top[1].path, room.path().join("src/main/java"));
+    assert_eq!(*top[1].path, *room.path().join("src/main/java"));
 }
 
 #[test]

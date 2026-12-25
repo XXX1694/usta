@@ -117,7 +117,7 @@ impl Files {
         let (Some(of), Some(Folder::Read(entries))) = (&naming.place.of, folder) else {
             return false;
         };
-        !entries.iter().any(|entry| entry.path == *of)
+        !entries.iter().any(|entry| *entry.path == **of)
     }
 
     fn is_taken(&self, naming: &Naming, name: &str) -> bool {
@@ -125,9 +125,7 @@ impl Files {
             return false;
         };
         let itself = naming.place.of.as_deref();
-        let mut others = entries
-            .iter()
-            .filter(|entry| Some(entry.path.as_path()) != itself);
+        let mut others = entries.iter().filter(|entry| Some(&*entry.path) != itself);
         others.any(|entry| entry.name.to_lowercase() == name.to_lowercase())
     }
 

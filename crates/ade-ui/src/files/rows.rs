@@ -280,7 +280,7 @@ impl Files {
                 letter.map(|letter| div().flex_none().type_note().text_color(ink).child(letter)),
             )
             .on_click(cx.listener(move |files, event: &ClickEvent, window, cx| {
-                files.at = Some(path.clone());
+                files.at = Some(path.to_path_buf());
                 window.focus(&files.focus, cx);
                 match is_folder {
                     true if event.click_count() < 2 => files.toggles(&path, cx),
