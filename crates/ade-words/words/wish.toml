@@ -122,7 +122,7 @@ ru = "запустить тесты"
 
 [now_run_tests]
 en = "Running tests"
-ru = "Запускает тесты"
+ru = "Прогоняет тесты"
 
 [to_check_code]
 en = "check the code"

@@ -19,7 +19,7 @@ impl Line {
     pub fn to(bridge: &Bridge, session: SessionId) -> Self {
         Self {
             port: bridge.port().unwrap(),
-            token: bridge.token().to_owned(),
+            token: bridge.token(),
             session,
         }
     }

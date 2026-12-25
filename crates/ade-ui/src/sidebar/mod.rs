@@ -5,6 +5,7 @@ mod group;
 mod keys;
 mod lines;
 mod menu;
+mod moves;
 mod nav;
 mod room;
 mod row;
@@ -27,7 +28,7 @@ use crate::cockpit::{CenterView, Cockpit, GroupKey};
 use crate::column_head::{self, Rule};
 use crate::commits::{Chronicle, fade_below};
 use crate::focus::Walk;
-use crate::motion::{self, Reveal};
+use crate::names::Names;
 use crate::page::scrolled;
 use crate::shortcuts::{NewSession, OpenPalette};
 use crate::tokens::space;
@@ -35,13 +36,18 @@ use crate::{command_palette, ids, new_session};
 pub(crate) use group::quiet_logo;
 use keys::Spot;
 use lines::Line;
+pub(crate) use lines::Row;
+use moves::{Plate, Plated};
 use nav::{hint, keys as keys_of, nav_row};
 pub(crate) use room::{Block, Placed, Rooms, Stay};
+pub(crate) use row::{Look, name_script, room_for_a_name, words};
 
 pub struct Sidebar {
     cockpit: Entity<Cockpit>,
     collapsed: HashSet<GroupKey>,
     rooms: Rooms<Line>,
+    names: Names,
+    plate: Plate,
     walk: Walk<Spot>,
     finder: FocusHandle,
     scroll: ScrollHandle,
@@ -60,6 +66,8 @@ impl Sidebar {
             cockpit,
             collapsed: HashSet::new(),
             rooms: Rooms::default(),
+            names: Names::default(),
+            plate: Plate::default(),
             walk: Walk::new(cx),
             finder: cx.focus_handle().tab_stop(true),
             scroll: ScrollHandle::new(),
@@ -112,61 +120,20 @@ impl Sidebar {
         cx.notify();
     }
 
-    fn list(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let lines = self.lines(cx);
-        self.walk_along(&lines, window, cx);
-        let is_reading = self.cockpit.read(cx).is_reading_the_store();
-        let moves = !is_reading && !cx.reduce_motion();
-        self.rooms.settle(lines, moves, motion::now(cx));
-        let blocks = self.rooms.blocks();
-        let mut drawn = Vec::new();
-        for block in blocks {
-            self.draw(block, &mut drawn, window, cx);
-        }
-        drawn
-    }
-
-    fn draw(
+    fn line(
         &self,
-        block: Block<Line>,
-        drawn: &mut Vec<AnyElement>,
+        line: &Line,
+        plate: Plated,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) {
-        let (open, since) = match block.stay {
-            Stay::Stands => {
-                drawn.extend(block.lines.iter().map(|line| self.line(line, window, cx)));
-                return;
-            }
-            Stay::Comes(since) => (true, since),
-            Stay::Leaves(since) => (false, since),
-        };
-        let reveal = Reveal::new(&ids::SIDEBAR_GROUPS.into(), open, Some(since), window, cx);
-        let heights = block.lines.iter().map(Line::height);
-        let natural = heights.fold(Pixels::ZERO, |total, height| total + height);
-        let moved = |line: &Line| {
-            let place = line.place();
-            self.rooms.stands(|other| other.place() == place)
-        };
-        let body: Vec<AnyElement> = match !open && block.lines.iter().any(moved) {
-            true => vec![div().flex_none().h(natural).into_any_element()],
-            false => {
-                let lines = block.lines.iter();
-                lines.map(|line| self.line(line, window, cx)).collect()
-            }
-        };
-        drawn.push(reveal.clip(v_flex().w_full().children(body), natural));
-    }
-
-    fn line(&self, line: &Line, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    ) -> AnyElement {
         match line {
             Line::Label { key, title } => self.label_row(*key, title, window, cx),
             Line::Projects => self.projects_label(cx),
-            Line::Project { project, holds } => self.project_line(project, *holds, window, cx),
-            Line::Session { session, height } => {
-                let shown = self.cockpit.read(cx).shown_session() == Some(session.id);
-                self.late_row(session, *height, shown, time::now(), cx)
+            Line::Project { project, holds } => {
+                self.project_line(project, *holds, plate, window, cx)
             }
+            Line::Session(row) => self.late_row(row, plate, time::now(), cx),
             Line::Earlier {
                 project,
                 archived,
@@ -249,16 +216,28 @@ impl Render for Sidebar {
             column_head::sidebar_row(&self.cockpit, window, cx),
             cx,
         );
+        let (over, under) = (self.cockpit.clone(), self.cockpit.clone());
         let list = div()
+            .id(ids::SIDEBAR_LIST)
             .relative()
             .size_full()
+            .on_mouse_move(move |_, _, cx| over.update(cx, |over, cx| over.point_at_the_list(cx)))
+            .on_hover(move |is_over, _, cx| {
+                if !is_over {
+                    under.update(cx, |under, cx| under.point_away_from_the_list(cx));
+                }
+            })
             .on_key_down(cx.listener(|this, event, window, cx| {
                 this.walked(event, window, cx);
             }))
             .child(scrolled(
                 ids::SIDEBAR_GROUPS,
                 &self.scroll,
-                v_flex().px(space::S2).pb(space::S3).children(blocks),
+                v_flex()
+                    .relative()
+                    .px(space::S2)
+                    .pb(space::S3)
+                    .children(blocks),
                 cx,
             ))
             .child(self.overflow_watch(cx))

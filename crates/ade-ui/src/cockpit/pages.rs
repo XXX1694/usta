@@ -6,12 +6,12 @@ use ade_core::{
 };
 use gpui_kit::{AppContext as _, Context};
 
-use super::state::TIMELINE_LIMIT;
+use super::aside::Extent;
 use super::{Change, Cockpit, CockpitState, Trouble, rests};
 
 const PAGE: usize = 300;
-const UNREAD: &str = "Earlier messages could not be read";
-const OPEN_AGAIN: &str = "Open the session again to retry.";
+pub(super) const UNREAD: &str = "Earlier messages could not be read";
+pub(super) const OPEN_AGAIN: &str = "Open the session again to retry.";
 
 #[derive(Default)]
 pub(super) struct Pages {
@@ -62,6 +62,13 @@ impl Pages {
 
     pub(super) fn begins_at(&self, id: SessionId) -> Option<PageMark> {
         self.open.get(&id)?.begins_at
+    }
+
+    pub(super) fn learn_the_prompts(&mut self, id: SessionId, mark: PageMark, before: &LastPage) {
+        let open = self.open.get_mut(&id);
+        if let Some(open) = open.filter(|open| open.begins_at == Some(mark)) {
+            open.prompts = before.prompts.iter().filter_map(words_of).collect();
+        }
     }
 
     pub(super) fn opens(&mut self, id: SessionId, last: &LastPage) {
@@ -152,7 +159,7 @@ impl Cockpit {
         let from = page.begins_at;
         open.prompts
             .retain(|(prompt, _)| from.is_some_and(|from| *prompt < from));
-        self.state.put_before(id, page.events);
+        self.state.put_before(id, page);
         cx.emit(Change::EarlierRead(id));
         cx.notify();
     }
@@ -179,29 +186,18 @@ impl CockpitState {
         if !stored.page.events.iter().any(|event| timeline.lacks(event)) {
             return None;
         }
+        let begins_at = stored.page.begins_at.map(PageMark::event);
         let page: Vec<_> = stored.page.events.into_iter().map(&as_it_stands).collect();
         let crew = stored.crew.into_iter().map(&as_it_stands);
         let everyone: Vec<TraceEvent> = crew.chain(page.clone()).collect();
         self.teams.retell(id, &everyone, timeline);
         timeline.retell(page);
+        timeline.begins_at(begins_at);
         if rests(status) {
             timeline.subagents_left();
             self.teams.rests(id);
         }
         Some(self.cut_the_beginning(id))
-    }
-
-    pub(super) fn cut_the_beginning(&mut self, id: SessionId) -> bool {
-        let read_back = self.read_back.get(&id).copied().unwrap_or_default();
-        let Some(timeline) = self.timelines.get_mut(&id) else {
-            return false;
-        };
-        if timeline.len() <= TIMELINE_LIMIT + read_back {
-            return false;
-        }
-        timeline.keep_last(TIMELINE_LIMIT * 3 / 4);
-        self.read_back.remove(&id);
-        true
     }
 
     pub(super) fn know_what_was_before(
@@ -227,17 +223,18 @@ impl CockpitState {
         }
     }
 
-    pub(super) fn put_before(&mut self, id: SessionId, events: Vec<TraceEvent>) {
+    pub(super) fn put_before(&mut self, id: SessionId, page: Page) {
         let rested = self.session(id).is_some_and(|it| rests(it.agent_status));
         let as_it_stands = self.as_it_stands(id);
         let Some(timeline) = self.timelines.get_mut(&id) else {
             return;
         };
-        let before = timeline.len();
-        timeline.retell(events.into_iter().map(as_it_stands));
+        let before = Extent::of(timeline);
+        timeline.retell(page.events.into_iter().map(as_it_stands));
+        timeline.begins_at(page.begins_at.map(PageMark::event));
         if rested {
             timeline.subagents_left();
         }
-        *self.read_back.entry(id).or_default() += timeline.len().saturating_sub(before);
+        self.more_was_read(id, before);
     }
 }

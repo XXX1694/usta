@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
+use ade_core::deeds::SHELL_TOOL;
 use ade_core::{EventId, PermissionDecision, TimelineItem, TraceEvent, TracePayload, UserReply};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, ClickEvent, Context, FollowMode, ListOffset, Pixels, Role as Aria,
-    TestSupportExt, Window, div,
+    AnyElement, App, ClickEvent, Context, ListOffset, Pixels, Role as Aria, TestSupportExt, Window,
+    div,
 };
 
 use super::super::SessionView;
@@ -21,7 +22,7 @@ use crate::ids;
 use crate::motion::Reveal;
 use crate::role::Role;
 use crate::status::agent_name;
-use crate::tokens::{size, space};
+use crate::tokens::{sheet as paper, size, space};
 use crate::widgets::mono;
 use crate::words::Words as _;
 
@@ -42,6 +43,14 @@ pub(crate) fn decided(decision: PermissionDecision, tool: &str) -> &'static str 
     decision_word(decision, is_plan(tool))
 }
 
+pub(crate) fn icon_of(decision: PermissionDecision) -> IconName {
+    match decision {
+        PermissionDecision::Deny => IconName::Ban,
+        PermissionDecision::Cancelled => IconName::X,
+        _ => IconName::Check,
+    }
+}
+
 fn answered(
     event: &TraceEvent,
     tool: &str,
@@ -51,21 +60,20 @@ fn answered(
     cx: &Context<SessionView>,
 ) -> AnyElement {
     let word = decision_word(decision, is_plan(tool));
-    let icon = match decision {
-        PermissionDecision::Deny => IconName::Ban,
-        PermissionDecision::Cancelled => IconName::X,
-        _ => IconName::Check,
-    };
+    let icon = icon_of(decision);
     let detail = ade_core::asked::revealed(detail).into_owned();
+    let is_of_a_subagent = event.subagent().is_some();
     let plan = is_plan(tool);
     let said = if plan {
         div().child(detail)
     } else {
-        mono(detail, cx)
+        mono(detail, cx).line_height(paper::ENTRY)
     };
     let body = h_flex()
         .gap(space::S2)
-        .child(said.min_w_0().truncate().text_color(cx.theme().foreground))
+        .child(said.min_w_0().truncate().when(!is_of_a_subagent, |said| {
+            said.text_color(cx.theme().foreground)
+        }))
         .child(
             div()
                 .id(ids::decided(event.id))
@@ -84,6 +92,47 @@ fn answered(
         sheet,
         cx,
     )
+}
+
+pub(super) fn asker_of(view: &SessionView, event: &TraceEvent, cx: &App) -> Asker {
+    let cockpit = view.cockpit.read(cx);
+    let state = cockpit.state();
+    let session_id = event.session_id;
+    let main = state
+        .session(session_id)
+        .map_or("The agent", |session| agent_name(session.agent));
+    let launch = event
+        .parent_id
+        .and_then(|launch| state.timeline(session_id)?.event(launch));
+    let short = event.parent_id.and_then(|key| cockpit.short_name_of(key));
+    Asker::of(event, main, launch.map(Arc::as_ref), short)
+}
+
+pub(super) fn sign_of(asker: &Asker, id: EventId, cx: &App) -> Option<AnyElement> {
+    let kind = asker.kind.as_ref()?;
+    let ink = cx.theme().muted_foreground;
+    let task = asker.task.as_deref().unwrap_or_default();
+    let icon = Role::of_agent(kind, task).icon();
+    let sign = emblem(
+        ids::emblem(id),
+        icon,
+        kind.clone(),
+        size::HEADLINE.px(),
+        ink,
+    );
+    Some(sign.test_support().into_any_element())
+}
+
+pub(in super::super) fn allowed_command(event: &TraceEvent) -> Option<&str> {
+    match &event.payload {
+        TracePayload::Permission {
+            tool,
+            detail,
+            decision: Some(PermissionDecision::AllowOnce | PermissionDecision::AllowAlways),
+            ..
+        } if tool == SHELL_TOOL && event.subagent().is_some() => Some(detail),
+        _ => None,
+    }
 }
 
 pub(in super::super) fn permission(
@@ -112,17 +161,8 @@ pub(in super::super) fn permission(
     };
     let session_id = event.session_id;
     let sent = view.has_replied(id);
-    let cockpit = view.cockpit.read(cx);
-    let state = cockpit.state();
-    let main = state
-        .session(session_id)
-        .map_or("The agent", |session| agent_name(session.agent));
-    let launch = event
-        .parent_id
-        .and_then(|launch| state.timeline(session_id)?.event(launch));
-    let short = event.parent_id.and_then(|key| cockpit.short_name_of(key));
-    let asker = Asker::of(event, main, launch.map(Arc::as_ref), short);
-    let in_terminal = cockpit.has_agent(session_id, cx);
+    let asker = asker_of(view, event, cx);
+    let in_terminal = view.cockpit.read(cx).has_agent(session_id, cx);
     let moved = event.waits_in_terminal();
     let terminal = in_terminal.then(|| {
         Button::new(ids::permission_action(id, "terminal"))
@@ -162,20 +202,7 @@ pub(in super::super) fn permission(
     } else {
         (answers.chain([says]).collect(), terminal)
     };
-    let sign = asker.kind.as_ref().map(|kind| {
-        let ink = cx.theme().muted_foreground;
-        let task = asker.task.as_deref().unwrap_or_default();
-        let icon = Role::of_agent(kind, task).icon();
-        emblem(
-            ids::emblem(id),
-            icon,
-            kind.clone(),
-            size::HEADLINE.px(),
-            ink,
-        )
-        .test_support()
-        .into_any_element()
-    });
+    let sign = sign_of(&asker, id, cx);
     let (beside_it, inline) = match sheet.has_a_lane() {
         true => (sign, None),
         false => (None, sign),
@@ -276,13 +303,15 @@ impl SessionView {
                 .is_some_and(|(item, _)| item.key() == card)
         });
         match row {
-            Some(item_ix) if whole => self.list.scroll_to(ListOffset {
-                item_ix,
-                offset_in_item: Pixels::ZERO,
-            }),
+            Some(item_ix) if whole => {
+                self.goes_elsewhere();
+                self.list.scroll_to(ListOffset {
+                    item_ix,
+                    offset_in_item: Pixels::ZERO,
+                });
+            }
             _ => {
-                self.list.set_follow_mode(FollowMode::Tail);
-                self.list.scroll_to_end();
+                self.goes_to_the_end();
             }
         }
         cx.notify();

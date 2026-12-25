@@ -39,16 +39,21 @@ impl SessionView {
         let follows = matches!(self.crew_at(ix, cx), Some(Part::Follows));
         if self.is_silent(&item, cx) || is_twice || follows {
             let left = self.left_after(key, window, cx);
-            let nothing = left.unwrap_or_else(|| div().into_any_element());
+            let nothing = v_flex().w_full().children(left).into_any_element();
             return self.held(ix, &item, nothing, cx).into_any_element();
         }
         self.keep_text(&item, cx);
         self.keep_figure(&item, cx);
         let body = items::item(self, ix, &item, place, window, cx);
         let body = self.placed(&item, place, body, window, cx);
-        let body = match self.left_after(key, window, cx) {
-            Some(left) => v_flex().w_full().child(body).child(left).into_any_element(),
-            None => body,
+        let left = self.left_after(key, window, cx);
+        let body = match left.is_empty() {
+            true => body,
+            false => v_flex()
+                .w_full()
+                .child(body)
+                .children(left)
+                .into_any_element(),
         };
         self.held(ix, &item, body, cx).into_any_element()
     }

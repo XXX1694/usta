@@ -84,6 +84,22 @@ impl TimelineItem {
         }
     }
 
+    pub(super) fn first_event(&self) -> Option<&Arc<TraceEvent>> {
+        match self {
+            TimelineItem::Row(row) => row.events().first(),
+            TimelineItem::Subagent(subagent) => subagent.first_event(),
+            other => other.event(other.key()),
+        }
+    }
+
+    pub(super) fn weight(&self) -> usize {
+        match self {
+            TimelineItem::Row(row) => row.events().len(),
+            TimelineItem::Subagent(subagent) => subagent.weight(),
+            _ => 1,
+        }
+    }
+
     pub(super) fn event_ids(&self) -> Vec<EventId> {
         match self {
             TimelineItem::Row(row) => row.events().iter().map(|event| event.id).collect(),

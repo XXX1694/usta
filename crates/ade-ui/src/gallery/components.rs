@@ -1,4 +1,4 @@
-use ade_core::{AgentKind, AgentStatus, RowKind, TaskSession, Toil};
+use ade_core::{AgentKind, AgentStatus, RowKind, Toil};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -11,7 +11,7 @@ use crate::detail::{DetailLine, diff_lines};
 use crate::fill;
 use crate::marks::tool_icon;
 use crate::session::cards::{slip, waits};
-use crate::signal;
+use crate::signal::{self, Sign};
 use crate::surface::row_frame;
 use crate::syntax::Lang;
 use crate::tokens::{Type, inner_ring, radius, size, space, width};
@@ -52,16 +52,6 @@ const STACKS: [&str; 30] = [
     "Ruby",
     "PHP",
     "Maven",
-];
-
-const STATUSES: [AgentStatus; 7] = [
-    AgentStatus::Idle,
-    AgentStatus::Working,
-    AgentStatus::NeedsYou,
-    AgentStatus::GateFailed,
-    AgentStatus::ReadyForReview,
-    AgentStatus::Done,
-    AgentStatus::Failed,
 ];
 
 const TOOLS: [RowKind; 12] = [
@@ -150,14 +140,25 @@ pub fn buttons(cx: &App) -> AnyElement {
     .into_any_element()
 }
 
+const SIGNS: [(&str, Sign); 12] = [
+    ("works", Sign::Works(Toil::Thinks)),
+    ("waits for agents", Sign::WaitsForAgents),
+    ("silent", Sign::Silent),
+    ("starts", Sign::Starts),
+    ("needs you", Sign::NeedsYou),
+    ("failed", Sign::Failed),
+    ("paused", Sign::Paused),
+    ("ready", Sign::Ready),
+    ("answered", Sign::Answered),
+    ("not started", Sign::NotStarted),
+    ("stopped", Sign::Stopped),
+    ("ended", Sign::Ended),
+];
+
 pub fn signs(cx: &App) -> AnyElement {
-    let sign = |status| {
-        let mut session = TaskSession::new("Sample", "", "/work/sample");
-        session.agent_status = status;
-        let word = signal::state_word(&session);
-        labelled(word, signal::sign(&session, false, cx), cx)
-    };
-    row(STATUSES.map(sign)).into_any_element()
+    let drawn = SIGNS
+        .map(|(name, sign)| labelled(name, signal::sign(AgentKind::Claude, sign, false, cx), cx));
+    row(drawn).into_any_element()
 }
 
 pub fn agents(cx: &App) -> AnyElement {
