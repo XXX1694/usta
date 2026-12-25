@@ -204,7 +204,7 @@ impl Files {
                     }
                     Deed::Binned(_) | Deed::Created(_) => {}
                 }
-                self.last_deed = Some(deed).filter(|_| is_here);
+                self.last_deed = is_here.then_some(deed);
             }
             Err(error) => self.tells(about(&error), false, cx),
         }

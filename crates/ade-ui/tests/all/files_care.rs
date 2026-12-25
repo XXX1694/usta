@@ -193,7 +193,7 @@ fn a_file_does_not_take_the_name_of_an_unsaved_text(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_carried_file_is_told_and_can_be_taken_back(cx: &mut TestAppContext) {
-    let mut yard = yard(cx, &SHOP);
+    let yard = yard(cx, &SHOP);
     let (from, to) = (yard.path("README.md"), yard.path("lib"));
     yard.files
         .update(yard.cx, |files, cx| files.moves_into(&from, &to, cx));
