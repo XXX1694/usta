@@ -181,6 +181,7 @@ impl Cockpit {
             false => self.pair.beside,
         };
         if closed.is_some_and(|id| self.leaves_its_column(id)) {
+            self.pair.before = closed;
             if let Some(stays) = self.shown_session() {
                 self.open_session(stays, cx);
             }
