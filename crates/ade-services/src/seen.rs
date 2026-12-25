@@ -69,7 +69,12 @@ impl Seen {
             seen.takes(place, container, &names);
         }
         let on_demand = names.on_demand.iter().map(|name| (name, true));
-        for (name, is_on_demand) in names.usual.iter().map(|name| (name, false)).chain(on_demand) {
+        for (name, is_on_demand) in names
+            .usual
+            .iter()
+            .map(|name| (name, false))
+            .chain(on_demand)
+        {
             let is_known = |known: &Service| known.name == *name && known.copy.is_none();
             if !seen.services.iter().any(is_known) {
                 seen.services.push(Service::not_made(name, is_on_demand));
