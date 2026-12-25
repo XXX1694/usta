@@ -17,6 +17,7 @@ mod overview;
 mod pair;
 mod review;
 mod rows;
+mod services;
 #[cfg(target_os = "macos")]
 mod simulator;
 mod team;
