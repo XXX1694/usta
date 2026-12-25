@@ -115,7 +115,7 @@ impl SessionView {
                 .flex_none()
                 .gap(space::S0_5)
                 .children(project.map(|_| run::run_button(&self.cockpit, id, cx).text_color(quiet)))
-                .children(phone::sign(&self.cockpit, id, tight, cx))
+                .children(phone::sign(&self.cockpit, id, tight, window, cx))
                 .children((!tight).then(|| {
                     Button::new(ids::SESSION_PIN)
                         .ghost()

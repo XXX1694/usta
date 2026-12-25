@@ -66,7 +66,7 @@ impl Top {
             is_paused: rules.paused,
             at_once: rules.at_once,
             reserve: rules.reserve,
-            phone: Night::of(cockpit.read(cx)).filter(|_| has_tasks),
+            phone: Night::of(cockpit.read(cx), cx).filter(|_| has_tasks),
         }
     }
 

@@ -21,8 +21,8 @@ pub(super) struct Night {
 }
 
 impl Night {
-    pub(super) fn of(cockpit: &Cockpit) -> Option<Self> {
-        let lack = cockpit.night_without_the_phone()?;
+    pub(super) fn of(cockpit: &Cockpit, cx: &App) -> Option<Self> {
+        let lack = cockpit.night_without_the_phone(cx)?;
         Some(Self { lack })
     }
 

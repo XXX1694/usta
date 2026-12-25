@@ -1,6 +1,7 @@
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::time::Instant;
 
 use ade_bridge::phone::{known_before, own_folder, sends_every_session};
 use ade_bridge::readiness::Step;
@@ -15,6 +16,7 @@ use gpui_kit::{App, AppContext as _, ClipboardItem, Context, Window};
 
 use super::{Change, Cockpit};
 use crate::closed::Part;
+use crate::motion::now;
 use crate::phone::{Act, Beside, Stand, reason, told};
 use crate::prefs;
 use crate::toasts::{self, Toast};
@@ -27,6 +29,8 @@ pub(super) struct Phones {
     beside: Beside,
     answered: RefCell<HashSet<String>>,
     told: HashSet<EventId>,
+    linked: HashMap<SessionId, bool>,
+    came_at: HashMap<SessionId, Instant>,
 }
 
 impl Cockpit {
@@ -148,11 +152,14 @@ impl Cockpit {
         }
     }
 
-    pub fn night_without_the_phone(&self) -> Option<PhoneLack> {
+    pub fn night_without_the_phone(&self, cx: &App) -> Option<PhoneLack> {
+        if !Part::Phone.is_open() || !self.phones.is_offered {
+            return None;
+        }
+        let NightPhone { always, lack } = self.night_on_the_phone(cx);
         let mut waiting = self.state.queue().not_over();
-        let phone = self.at_the_host.night()?;
-        let is_missed = waiting.any(|task| task.phone.unwrap_or(phone.always));
-        phone.lack.clone().filter(|_| is_missed)
+        let is_missed = waiting.any(|task| task.phone.unwrap_or(always));
+        lack.filter(|_| is_missed)
     }
 
     pub fn copies_the_link(&self, id: SessionId, cx: &mut Context<Self>) {
@@ -215,7 +222,13 @@ impl Cockpit {
         is_closed || self.phones.answered.borrow().contains(request)
     }
 
-    pub(super) fn hears_what_is_asked_again(&self, batch: &[BusRecv]) {
+    pub(super) fn hears_of_the_phone(&mut self, batch: &[BusRecv], cx: &mut Context<Self>) {
+        self.hears_what_is_asked_again(batch);
+        self.hears_what_ran_all_the_same(batch, cx);
+        self.hears_who_is_on_the_phone(batch, cx);
+    }
+
+    fn hears_what_is_asked_again(&self, batch: &[BusRecv]) {
         let mut answered = self.phones.answered.borrow_mut();
         if answered.is_empty() {
             return;
@@ -229,19 +242,41 @@ impl Cockpit {
         }
     }
 
-    pub(super) fn hears_what_ran_all_the_same(
-        &mut self,
-        batch: &[BusRecv],
-        cx: &mut Context<Self>,
-    ) {
+    fn hears_what_ran_all_the_same(&mut self, batch: &[BusRecv], cx: &mut Context<Self>) {
         for message in batch {
-            if let BusRecv::Event(BusEvent::Trace(row)) = message
-                && told::ran_against_the_person(row.settled_by())
-                && self.phones.told.insert(row.id)
-            {
+            let BusRecv::Event(BusEvent::Trace(row)) = message else {
+                continue;
+            };
+            let was_denied_here = card_of(row)
+                .is_some_and(|(number, _)| self.phones.answered.borrow().contains(number));
+            let ran = told::ran_against_the_person(row.settled_by());
+            if ran && was_denied_here && self.phones.told.insert(row.id) {
                 cx.emit(Change::RanAllTheSame(row.session_id));
             }
         }
+    }
+
+    fn hears_who_is_on_the_phone(&mut self, batch: &[BusRecv], cx: &App) {
+        for message in batch {
+            let BusRecv::Event(BusEvent::Session(session)) = message else {
+                continue;
+            };
+            let is_on = session.phone.link.is_on();
+            let was_on = self.phones.linked.insert(session.id, is_on);
+            match (was_on, is_on) {
+                (Some(false), true) => {
+                    self.phones.came_at.insert(session.id, now(cx));
+                }
+                (_, false) => {
+                    self.phones.came_at.remove(&session.id);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    pub(crate) fn came_to_the_phone_at(&self, id: SessionId) -> Option<Instant> {
+        self.phones.came_at.get(&id).copied()
     }
 
     pub(super) fn may_be_answered_again(&self, request: &str) {

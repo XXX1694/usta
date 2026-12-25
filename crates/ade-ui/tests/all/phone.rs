@@ -299,3 +299,40 @@ fn a_key_of_home_does_not_answer_what_waits_on_the_phone(cx: &mut TestAppContext
     assert!(!desk.shows(grant(id, "allow")) && !desk.shows(grant(id, "deny")));
     assert!(desk.shows(ids::home_answer(id)));
 }
+
+fn announced(against: bool, answers: bool, cx: &mut TestAppContext) -> usize {
+    let mut desk = desk(cx, linked(), AgentKind::Claude);
+    desk.cx
+        .update(|_, cx| cx.set_app_identity("dev.usta.test", "Usta"));
+    let mut card = permission(&desk.session, None);
+    if let TracePayload::Permission { asked, settled, .. } = &mut card.payload {
+        (*asked, *settled) = (None, None);
+    }
+    desk.asks(card.clone());
+    if answers {
+        desk.clicks(ids::permission_action(card.id, "deny"));
+    }
+    let how = match against {
+        true => Settled::AgainstMine,
+        false => Settled::Here,
+    };
+    let told = settles(&card, PermissionDecision::AllowOnce, how);
+    desk.asks(told.clone());
+    desk.asks(told);
+    desk.cx.shown_system_notifications().len()
+}
+
+#[gpui_kit::test]
+fn only_a_denial_given_here_that_did_not_hold_calls_the_person_once(cx: &mut TestAppContext) {
+    assert_eq!(announced(true, true, cx), 1);
+}
+
+#[gpui_kit::test]
+fn an_old_row_of_a_race_calls_nobody_again(cx: &mut TestAppContext) {
+    assert_eq!(announced(true, false, cx), 0);
+}
+
+#[gpui_kit::test]
+fn an_answer_that_held_calls_nobody(cx: &mut TestAppContext) {
+    assert_eq!(announced(false, true, cx), 0);
+}

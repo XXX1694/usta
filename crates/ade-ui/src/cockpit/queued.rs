@@ -6,7 +6,6 @@ use ade_core::{
     QueueTaskId, QueuedTask, SessionId, TaskAfter,
 };
 use ade_host::Link;
-use ade_host::launch::NightPhone;
 use ade_host::wire::Outfit;
 use gpui_kit::{AppContext as _, Context, Subscription, Task};
 
@@ -112,12 +111,6 @@ pub(super) struct AtTheHost {
     outfit: Option<Outfit>,
     pub(super) leaving: HashMap<QueueTaskId, Task<()>>,
     _prefs: Option<Subscription>,
-}
-
-impl AtTheHost {
-    pub(super) fn night(&self) -> Option<&NightPhone> {
-        self.outfit.as_ref().map(|outfit| &outfit.phone)
-    }
 }
 
 impl Cockpit {
