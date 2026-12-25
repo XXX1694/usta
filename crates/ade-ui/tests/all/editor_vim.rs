@@ -3,8 +3,8 @@ use std::fs;
 use ade_ui::bar::cell::What;
 use ade_ui::{ids, prefs, shortcuts};
 use ade_vim::Mode;
-use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{TestAppContext, px, size};
 
 use crate::files_tree::{Yard, yard};
 use crate::support::{frame, wait_until};
@@ -208,10 +208,27 @@ fn the_mode_is_read_in_the_bar_and_without_it_beside_the_path(cx: &mut TestAppCo
 fn vim_is_chosen_in_the_settings(cx: &mut TestAppContext) {
     let mut yard = yard(cx, &SHOP);
     yard.stands_in("lib/total.dart", TEXT);
+    yard.cx.simulate_resize(size(px(1_440.), px(4_000.)));
     yard.presses("cmd-,");
     assert!(yard.is_told(ids::SETTINGS));
     yard.cx
         .update(|window, cx| window.click(ids::SETTINGS_VIM, cx));
     frame(yard.cx);
     assert_eq!(yard.mode(), Some(Mode::Normal));
+}
+
+#[gpui_kit::test]
+fn a_click_between_two_words_begins_the_typing_anew(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.stands_with_vim(TEXT);
+    yard.commands("2i");
+    yard.types("a");
+    yard.presses("right");
+    yard.types("b");
+    yard.presses("escape");
+    assert_eq!(
+        yard.text(),
+        "aobne two three\nfour five\n",
+        "nothing is said twice"
+    );
 }

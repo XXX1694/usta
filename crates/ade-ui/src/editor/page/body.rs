@@ -128,6 +128,7 @@ impl CodePage {
             .children(naming)
             .capture_any_mouse_down(cx.listener(move |page, _: &MouseDownEvent, _, cx| {
                 page.is_touched(&pressed, cx);
+                page.is_pressed_by_the_mouse();
             }))
             .on_scroll(cx.listener(move |page, _: &ScrollEvent, _, cx| {
                 page.is_touched(&scrolled, cx);

@@ -33,6 +33,7 @@ pub(in crate::editor) struct Pilot {
     lit: Option<Lit>,
     stops: Stops,
     left: Option<Left>,
+    typed_in: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,6 +47,10 @@ impl Left {
     fn is_still(&self, field: &EditorState) -> bool {
         self.chosen == field.selected_range() && self.cursor == field.cursor()
     }
+}
+
+fn types(key: Key) -> bool {
+    matches!(key, Key::Letter(_) | Key::Enter | Key::Back | Key::Delete)
 }
 
 fn told(news: &News) -> String {
@@ -124,6 +129,12 @@ impl CodePage {
         }
     }
 
+    pub(in crate::editor) fn is_pressed_by_the_mouse(&mut self) {
+        if let Some(pilot) = &mut self.pilot {
+            pilot.typed_in = None;
+        }
+    }
+
     pub fn mode_of_vim(&self) -> Option<(Mode, String)> {
         let vim = &self.pilot.as_ref()?.vim;
         Some((vim.mode(), vim.typed()))
@@ -161,7 +172,11 @@ impl CodePage {
         let Some(pilot) = &mut self.pilot else {
             return;
         };
-        if pilot.left.as_ref() != Some(&here) {
+        let goes_on_typing = pilot
+            .typed_in
+            .take()
+            .is_some_and(|typed_in| typed_in == path);
+        if !goes_on_typing && pilot.left.as_ref() != Some(&here) {
             pilot.vim.is_moved(here.chosen.clone(), here.cursor);
         }
         let Some(key) = key_of(&event.keystroke, pilot.vim.wants_a_letter()) else {
@@ -186,6 +201,7 @@ impl CodePage {
         let did = pilot.vim.takes(key, &view);
         if !did.is_taken {
             pilot.left = None;
+            pilot.typed_in = types(key).then_some(path);
             return;
         }
         if !was_typing && (did.edit.is_some() || pilot.vim.mode() == Mode::Insert) {
