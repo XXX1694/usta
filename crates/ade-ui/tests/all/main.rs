@@ -133,6 +133,7 @@ mod pr_form;
 mod pr_home;
 mod pr_merge;
 mod pr_sheet;
+mod pr_whole_way;
 mod preview_follows;
 mod preview_touch;
 mod project;

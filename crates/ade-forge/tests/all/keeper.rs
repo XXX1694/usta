@@ -72,7 +72,7 @@ impl Door for Asked {
         Err(Lack::NoProgram)
     }
 
-    fn run_again(&self, _pr: &PrId, _job: JobId) -> Result<(), Lack> {
+    fn run_again(&self, _pr: &PrId, _jobs: &[JobId]) -> Result<(), Lack> {
         Err(Lack::NoProgram)
     }
 
