@@ -83,7 +83,12 @@ impl SessionView {
         cx: &mut Context<Self>,
     ) {
         let session = self.cockpit.read(cx).selected_session();
-        if let (Some(session), Some(path)) = (session.map(|it| it.id), path) {
+        let Some(session) = session.map(|session| session.id) else {
+            return;
+        };
+        self.cockpit
+            .update(cx, |cockpit, cx| cockpit.comes_to_the_chat(session, cx));
+        if let Some(path) = path {
             self.put_files(session, &[path.to_owned()], window, cx);
         }
         self.focus_composer(window, cx);

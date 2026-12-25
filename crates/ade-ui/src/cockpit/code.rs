@@ -1,3 +1,4 @@
+use ade_core::SessionId;
 use gpui_kit::Context;
 
 use super::{CenterView, Cockpit};
@@ -20,6 +21,12 @@ impl Cockpit {
         if self.view == CenterView::Code {
             self.view = self.before_code;
             cx.notify();
+        }
+    }
+
+    pub fn comes_to_the_chat(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        if self.shown_session() != Some(session) {
+            self.open_session(session, cx);
         }
     }
 
