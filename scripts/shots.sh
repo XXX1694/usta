@@ -12,6 +12,7 @@ missing=0
 take() {
   local name="$1" scene="$2" size="$3" tongue="$4" look="$5" steps="$6"
   local file="$out/$tongue/$look/$name-$size.png"
+  local told="$([ -z "$steps" ] || sed -n 's/^# env //p' "$steps")"
   mkdir -p "${file:h}"
   {
     print "wait 2500"
@@ -22,7 +23,7 @@ take() {
     print "quit"
   } > "$room/script.txt"
   USTA_SCRIPT="$room/script.txt" GPUI_KIT_DRIVER="socket:$room/s" GPUI_KIT_DRIVER_SIZE="$size" \
-    USTA_TONGUE="$tongue" USTA_LOOK="$look" \
+    USTA_TONGUE="$tongue" USTA_LOOK="$look" env ${=told} \
     perl -e 'alarm 120; exec @ARGV' "$usta" --demo --scene "$scene" > "$room/told" 2>&1
   if [ -s "$file" ]; then print "ok ${file#$out/}"; else
     print "none ${file#$out/}"; tail -5 "$room/told"; missing=$((missing + 1))

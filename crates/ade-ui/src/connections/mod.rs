@@ -19,6 +19,7 @@ pub(crate) use connect::{connect, sign_in};
 pub(crate) use page::{check_in, connections};
 
 const PATIENCE: Duration = Duration::from_secs(20);
+const PERSON: &str = "anya";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Tool {
@@ -154,6 +155,21 @@ impl Connections {
 
     pub fn reach(&self, tool: Tool) -> Option<&Reach> {
         self.tools.get(&tool)
+    }
+
+    pub fn pretend(&mut self, project: ProjectId, said: &str, cx: &mut Context<Self>) {
+        let checked = Checked {
+            at: time::now(),
+            servers: Ok(Arc::new(McpServers::said(said, &[]))),
+        };
+        self.checked.insert(project, checked);
+        self.chosen = Some(project);
+        self.tools = HashMap::from([
+            (Tool::GitHub, Reach::Connected(PERSON.to_owned())),
+            (Tool::GitLab, Reach::Lacks(Lack::NoProgram)),
+            (Tool::Docker, Reach::Runs),
+        ]);
+        cx.notify();
     }
 
     pub fn is_checking(&self, project: ProjectId) -> bool {

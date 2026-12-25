@@ -1,18 +1,29 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_core::{Lack, ProjectId};
+use ade_core::{Lack, ProjectId, time};
+use ade_project::LogSource;
 use ade_services::{
-    Act, Blueprint, Condition, Danger, Holder, Line, News, Other, Page, Part, Plan, Port, Ready,
-    Seen, Service, Taken,
+    Act, Blueprint, Condition, Danger, Group, Holder, Line, News, Other, Page, Part, Plan, Port,
+    Ready, Seen, Service, Taken,
 };
+use chrono::TimeDelta;
 use gpui_kit::{App, Entity};
 
 use super::phones::named_in;
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::panel::Panel;
+use crate::sources::Place;
 
 const WHICH: &str = "USTA_STAGE_SERVICES";
+const FAR: &str = "far";
+const LINKED: &str = "linked";
+const SERVER: &str = "harbor-web";
+const SAID: &str = "jira: https://mcp.atlassian.com/v2/mcp (HTTP) - ! Needs authentication\n\
+    sentry: https://mcp.sentry.dev/mcp/harbor/mobile (HTTP) - ✔ Connected\n\
+    harbor-docs: https://docs.example/mcp (HTTP) - ✔ Connected\n\
+    assets: https://assets.example/mcp (HTTP) - ✘ Failed to connect\n\
+    weather: https://api.example/mcp - ☂ Raining\n";
 const FILE: &str = "/demo/harbor_app/compose.yaml";
 const LOG: [(&str, Part); 9] = [
     ("14:02:11 listening on :8080", Part::Plain),
@@ -147,6 +158,50 @@ fn answer(which: &str) -> Option<(Act, Ready)> {
     }
 }
 
+fn group(title: &str, count: u64, minutes: i64, example: &[&str]) -> Group {
+    let last = time::now() - TimeDelta::minutes(minutes);
+    Group {
+        title: title.to_owned(),
+        count,
+        first: last - TimeDelta::minutes(40),
+        last,
+        example: example.iter().map(|line| (*line).into()).collect(),
+    }
+}
+
+fn far(project: ProjectId, cockpit: &Entity<Cockpit>, cx: &mut App) {
+    let Some(source) = LogSource::new(SERVER, "journalctl -fu harbor") else {
+        return;
+    };
+    let page = Page {
+        groups: vec![
+            group(
+                "payment refused: trip …, payer …",
+                14,
+                0,
+                &[
+                    "payment refused: trip 4417, payer 90211",
+                    "  at charge (payments.dart:52)",
+                    "  at settle (trips.dart:118)",
+                ],
+            ),
+            group(
+                "ValueError: rate is missing",
+                2,
+                25,
+                &["ValueError: rate is missing"],
+            ),
+        ],
+        ..log()
+    };
+    let place = Place {
+        project,
+        name: SERVER.to_owned(),
+    };
+    let sources = cockpit.read(cx).sources().clone();
+    sources.update(cx, |sources, cx| sources.pretend(place, source, page, cx));
+}
+
 pub(super) fn set(
     project: ProjectId,
     cockpit: &Entity<Cockpit>,
@@ -156,6 +211,11 @@ pub(super) fn set(
     let Some(which) = named_in(WHICH) else {
         return;
     };
+    if which == LINKED {
+        let connections = cockpit.read(cx).connections().clone();
+        connections.update(cx, |connections, cx| connections.pretend(project, SAID, cx));
+        return;
+    }
     let news = match which.as_str() {
         "off" => News::Lacks {
             lack: Lack::NotRunning,
@@ -173,11 +233,16 @@ pub(super) fn set(
         cockpit.show_panel(PanelTab::Preview, cx);
         cockpit.show_services(cx);
     });
+    if which == FAR {
+        far(project, cockpit, cx);
+    }
     let services = panel.read(cx).services().clone();
     cx.defer(move |cx| {
         services.update(cx, |view, cx| {
-            if which == "fell" {
-                view.open_the_log_of("api", cx);
+            match which.as_str() {
+                "fell" => view.open_the_log_of("api", cx),
+                FAR => view.open_the_log_of(SERVER, cx),
+                _ => {}
             }
             if let Some((act, ready)) = answer(&which) {
                 view.is_refused(act, ready, None, cx);
