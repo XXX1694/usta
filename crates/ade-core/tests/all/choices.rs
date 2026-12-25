@@ -139,8 +139,6 @@ fn a_store_from_the_previous_version_opens_with_its_sessions_unchanged() {
                  DROP TABLE queue_tasks;
                  DROP TABLE queue_state;
                  DROP TABLE plan_seen;
-                 DROP TABLE copy_ports;
-                 DROP TABLE message_points;
                  ALTER TABLE trace_events DROP COLUMN fact;
                  ALTER TABLE sessions DROP COLUMN activity_fact;
                  ALTER TABLE sessions DROP COLUMN attention_fact;

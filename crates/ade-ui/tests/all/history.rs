@@ -152,8 +152,7 @@ fn a_history_that_cannot_be_copied_is_not_updated(cx: &mut TestAppContext) {
     sqlite(
         &stand.file(),
         "DROP TABLE queue_sends; DROP TABLE queue_runs; DROP TABLE queue_tasks; \
-         DROP TABLE queue_state; DROP TABLE plan_seen; DROP TABLE copy_ports; \
-         DROP TABLE message_points; \
+         DROP TABLE queue_state; DROP TABLE plan_seen; \
          DROP INDEX trace_events_by_parent; DROP INDEX trace_events_landmarks; \
          ALTER TABLE sessions DROP COLUMN packed_at; ALTER TABLE sessions DROP COLUMN freed; \
          DROP INDEX trace_events_outputs; DROP INDEX trace_events_git; \
