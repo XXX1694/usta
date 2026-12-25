@@ -12,7 +12,7 @@ use gpui_kit::{Entity, Modifiers, Pixels, Point, TestAppContext, VisualTestConte
 use serde_json::json;
 use tempfile::TempDir;
 
-use crate::support::{cockpit, feed, frame, open_on, open_session, wait_until, world};
+use crate::support::{cockpit, feed, frame, open_on, open_session, world};
 
 const PHONE: &str = "ios:harbor-phone";
 const POINTS: (f32, f32) = (402., 874.);

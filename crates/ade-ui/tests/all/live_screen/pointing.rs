@@ -5,6 +5,7 @@ use ade_devices::live::{Act, Area};
 use ade_devices::{Node, Sketch, Spot};
 use ade_ui::glass::Pointed;
 use ade_ui::ids;
+use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext, TouchPhase, point, px};
 
 use super::desk::{KEY, PHONE, Set, bright, phone};
@@ -230,8 +231,8 @@ fn the_wheel_still_scrolls_the_device(cx: &mut TestAppContext) {
     set.cx.simulate_event(ScrollEvent {
         position,
         delta: ScrollDelta::Pixels(point(px(0.), px(-40.))),
-        modifiers: Modifiers::none(),
         touch_phase: TouchPhase::Started,
+        ..ScrollEvent::default()
     });
     let acts = set.acts(1);
     assert!(matches!(acts[0], Act::Wheel(_)), "{acts:?}");
