@@ -69,6 +69,7 @@ impl Part {
             },
             Part::Why => Behind {
                 marks: OF_WHY,
+                scenes: &["why"],
                 ..NOTHING
             },
             Part::Links => Behind {

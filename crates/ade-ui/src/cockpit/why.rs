@@ -2,9 +2,9 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_core::why::{Facts, facts_of_a_turn, facts_of_an_edit};
-use ade_core::{Checkpoint, SessionId, Store, TraceEvent, TraceKind, TracePayload};
-use ade_git::why::{Edited, Group, Source, Told, grouped, is_the_file, told};
+use ade_core::why::{Facts, facts_of_a_turn, facts_of_an_edit, message_of, text_of};
+use ade_core::{Checkpoint, Moment, SessionId, Store, TraceEvent, TraceKind, TracePayload};
+use ade_git::why::{Edited, Group, Reason, Source, Told, grouped, is_the_file, told};
 use ade_git::{Checkpoints, FileDiff, GitError};
 use chrono::TimeDelta;
 use gpui_kit::{App, AppContext as _, Task};
@@ -34,6 +34,7 @@ struct Talk {
     folder: PathBuf,
     told: Vec<Arc<TraceEvent>>,
     store: Option<Arc<Store>>,
+    has_no_git: bool,
 }
 
 impl Talk {
@@ -83,7 +84,59 @@ fn asked_at(events: &[Arc<TraceEvent>], message: &Checkpoint) -> Option<Arc<Trac
     (apart(nearest) <= BELONGS_WITHIN).then(|| Arc::clone(nearest))
 }
 
+fn is_an_edit_of(event: &TraceEvent, wanted: &str) -> bool {
+    matches!(&event.payload, TracePayload::FileEdit { path, .. } if path.ends_with(wanted))
+}
+
+fn staged(talk: &Talk, asked: &Asked) -> Option<Why> {
+    let events = talk.events();
+    let edit = events
+        .iter()
+        .rfind(|event| is_an_edit_of(event, &asked.path))?;
+    let source = Source::Edit {
+        event: edit.id,
+        turn: None,
+    };
+    Some(Why {
+        source,
+        facts: facts_of_an_edit(&events, edit.id, &talk.folder),
+        message: None,
+    })
+}
+
+fn staged_groups(talk: &Talk, files: &[FileDiff]) -> Vec<Group> {
+    let events = talk.events();
+    let mut groups: Vec<Group> = Vec::new();
+    for file in files {
+        let edit = events
+            .iter()
+            .rfind(|event| is_an_edit_of(event, &file.path));
+        let asked = edit.and_then(|edit| events.get(message_of(&events, edit)?));
+        let reason = asked.map_or(Reason::NotKnown, |asked| {
+            Reason::Message(Checkpoint {
+                id: asked.id.to_string(),
+                note: text_of(asked).to_owned(),
+                taken_at: asked.started_at,
+                left_out: Vec::new(),
+                late: false,
+                moment: Moment::Before,
+            })
+        });
+        match groups.iter_mut().find(|group| group.reason == reason) {
+            Some(group) => group.files.push(file.clone()),
+            None => groups.push(Group {
+                reason,
+                files: vec![file.clone()],
+            }),
+        }
+    }
+    groups
+}
+
 fn explained(talk: &Talk, asked: &Asked) -> Result<Why, GitError> {
+    if let Some(why) = talk.has_no_git.then(|| staged(talk, asked)).flatten() {
+        return Ok(why);
+    }
     let (kept, events) = (talk.kept()?, talk.events());
     let before = asked.before.as_deref();
     let edits = edits_of(&kept, &events, [Some(&asked.path), before]);
@@ -117,6 +170,9 @@ fn explained(talk: &Talk, asked: &Asked) -> Result<Why, GitError> {
 }
 
 fn by_messages(talk: &Talk, files: &[FileDiff]) -> Result<Vec<Group>, GitError> {
+    if talk.has_no_git {
+        return Ok(staged_groups(talk, files));
+    }
     let (kept, events) = (talk.kept()?, talk.events());
     let stories: Vec<Option<Told>> = files
         .iter()
@@ -143,6 +199,7 @@ impl Cockpit {
                 .flat_map(|timeline| timeline.told_events().cloned())
                 .collect(),
             store: self.store.clone(),
+            has_no_git: self.reasons_need_no_git,
         })
     }
 
@@ -165,7 +222,18 @@ impl Cockpit {
     }
 
     pub fn messages_kept(&self, session: SessionId) -> usize {
-        self.messages_to_go_back_to(session).len()
+        let timeline = self.state.timeline(session);
+        match self.reasons_need_no_git {
+            true => timeline.map_or(0, |timeline| {
+                let items = timeline.items().iter();
+                items.filter(|item| item.is_prompt()).count()
+            }),
+            false => self.messages_to_go_back_to(session).len(),
+        }
+    }
+
+    pub fn tells_reasons_without_git(&mut self) {
+        self.reasons_need_no_git = true;
     }
 }
 
