@@ -43,8 +43,10 @@ pub fn room(width: Pixels) -> Room {
         Room::Roomy
     } else if width >= width::COMPOSER_TIGHT {
         Room::Snug
-    } else {
+    } else if width >= width::COMPOSER_LEAST {
         Room::Tight
+    } else {
+        Room::Least
     }
 }
 
