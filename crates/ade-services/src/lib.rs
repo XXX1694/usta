@@ -11,6 +11,7 @@ mod place;
 mod port;
 mod ring;
 mod seen;
+mod ssh;
 mod watch;
 
 pub use act::{Act, Order, Ready, Taken, port_that_was_taken, reason_in};
@@ -26,4 +27,5 @@ pub use place::{Place, compose_file};
 pub use port::Port;
 pub use ring::{Line, Page, Ring};
 pub use seen::{Names, Other, Seen, Service};
+pub use ssh::{Server, Servers};
 pub use watch::{News, Pace, Watch};

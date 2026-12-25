@@ -123,6 +123,7 @@ ade-services/src/container.rs
 ade-services/src/docker.rs
 ade-services/src/faults.rs
 ade-services/src/holder.rs
+ade-services/src/ssh.rs
 ade-terminal/
 ade-ui/src/about/details.rs
 ade-ui/src/app.rs
