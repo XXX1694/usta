@@ -65,7 +65,7 @@ impl CodePage {
                 };
                 page.open(&file.path, how, window, cx);
                 if let (Some(spot), Some(front)) = (file.spot.clone(), page.front().cloned()) {
-                    front.update(cx, |document, cx| document.goes_to(spot, cx));
+                    front.update(cx, |document, cx| document.goes_to_a_spot(spot, cx));
                 }
             }),
             cx.subscribe_in(

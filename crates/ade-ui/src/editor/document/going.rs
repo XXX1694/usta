@@ -10,7 +10,7 @@ pub(super) struct Going {
 }
 
 impl Document {
-    pub fn goes_to(&mut self, spot: Spot, cx: &mut Context<Self>) {
+    pub fn goes_to_a_spot(&mut self, spot: Spot, cx: &mut Context<Self>) {
         let Some(field) = self.field().cloned() else {
             self.going.to = Some(spot);
             return;
@@ -25,7 +25,7 @@ impl Document {
 
     pub(super) fn goes_on(&mut self, cx: &mut Context<Self>) {
         if let Some(spot) = self.going.to.take() {
-            self.goes_to(spot, cx);
+            self.goes_to_a_spot(spot, cx);
         }
     }
 
