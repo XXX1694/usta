@@ -266,6 +266,8 @@ impl Holder {
             | ToWindow::Event(_)
             | ToWindow::Lagged(_)
             | ToWindow::Heard(_)
+            | ToWindow::Written(..)
+            | ToWindow::Ledger(_)
             | ToWindow::Leaving(..) => {}
         }
     }
