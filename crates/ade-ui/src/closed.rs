@@ -48,7 +48,11 @@ impl Part {
 
     pub fn behind(self) -> Behind {
         match self {
-            Part::Code | Part::Links | Part::Host => NOTHING,
+            Part::Code | Part::Links => NOTHING,
+            Part::Host => Behind {
+                actions: &["usta::NewTask"],
+                ..NOTHING
+            },
         }
     }
 }

@@ -43,6 +43,7 @@ fn the_tasks_of_the_queue_stand_on_home_in_their_order(cx: &mut TestAppContext) 
         .map(|(at, it)| task(&harbor, it, at))
         .collect();
     let (_shell, cx) = home(cx, &harbor, &tasks);
+    assert!(bounds(cx, ids::QUEUE_IN_THE_SIDEBAR).is_some());
     for width in WIDTHS {
         cx.simulate_resize(size(px(width), px(800.)));
         frame(cx);

@@ -149,7 +149,7 @@ pub fn home(
     let leaf = columns.leaf;
     let away = Away::of(cockpit, window, cx);
     let entries = entries(cockpit, &away, cx);
-    let in_the_queue = queue::listed(cockpit.read(cx)).len();
+    let in_the_queue = in_the_queue(cockpit.read(cx));
     let is_empty = entries.is_empty() && in_the_queue == 0;
     let quiet = Quiet::of(cockpit, columns, is_empty, window, cx);
     let stand = Stand::of(&entries, in_the_queue);
@@ -208,6 +208,10 @@ pub fn home(
         })
         .child(page::scrolled(ids::HOME_SCROLL, &scroll, body, cx))
         .into_any_element()
+}
+
+pub(crate) fn in_the_queue(cockpit: &Cockpit) -> usize {
+    queue::listed(cockpit).len()
 }
 
 pub(crate) fn center_width(cockpit: &Entity<Cockpit>, cx: &App) -> gpui_kit::Pixels {

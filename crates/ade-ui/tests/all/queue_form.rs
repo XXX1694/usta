@@ -42,6 +42,11 @@ fn paused_queue(cx: &mut TestAppContext) -> (Stand, &mut VisualTestContext) {
     (stand, cx)
 }
 
+fn opens_the_form(stand: &Stand, cx: &mut VisualTestContext) {
+    cx.update(|window, cx| new_task::open(&stand.cockpit, window, cx));
+    frame(cx);
+}
+
 fn tasks(stand: &Stand, cx: &mut VisualTestContext) -> Vec<QueuedTask> {
     stand.cockpit.read_with(cx, |it, _| {
         let tasks = it.state().queue().tasks().iter();
@@ -66,8 +71,7 @@ fn writes_and_adds(stand: &Stand, text: &str, cx: &mut VisualTestContext) {
 #[gpui_kit::test]
 fn five_tasks_go_into_the_queue_with_the_keyboard_alone(cx: &mut TestAppContext) {
     let (stand, cx) = paused_queue(cx);
-    press(cx, "cmd-shift-n");
-    frame(cx);
+    opens_the_form(&stand, cx);
     assert!(bounds(cx, ids::NEW_TASK_FORM).is_some(), "the form is open");
     for text in TEXTS {
         writes_and_adds(&stand, text, cx);
@@ -87,8 +91,7 @@ fn five_tasks_go_into_the_queue_with_the_keyboard_alone(cx: &mut TestAppContext)
 #[gpui_kit::test]
 fn a_task_of_the_queue_is_changed_in_the_same_form(cx: &mut TestAppContext) {
     let (stand, cx) = paused_queue(cx);
-    press(cx, "cmd-shift-n");
-    frame(cx);
+    opens_the_form(&stand, cx);
     writes_and_adds(&stand, TEXTS[0], cx);
     writes_and_adds(&stand, TEXTS[1], cx);
     press(cx, "escape");
@@ -127,8 +130,7 @@ fn a_task_of_the_queue_is_changed_in_the_same_form(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_last_one_is_taken_back(cx: &mut TestAppContext) {
     let (stand, cx) = paused_queue(cx);
-    press(cx, "cmd-shift-n");
-    frame(cx);
+    opens_the_form(&stand, cx);
     writes_and_adds(&stand, TEXTS[0], cx);
     writes_and_adds(&stand, TEXTS[1], cx);
     let undo = bounds(cx, ids::NEW_TASK_UNDO).expect("the undo of the last");
