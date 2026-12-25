@@ -46,7 +46,8 @@ pub fn home_begin(id: ProjectId) -> ElementId {
 }
 
 pub const HOME_HEADLINE: &str = "home-headline";
-pub const HOME_HEADLINE_REST: &str = "home-headline-rest";
+pub const HOME_NIGHT_ROOMS: &str = "home-night-rooms";
+pub const HOME_NIGHT_OPENED: &str = "home-night-opened";
 pub const HOME_SENTENCE: &str = "home-sentence";
 pub const HOME_ROOMS: &str = "home-rooms";
 pub const HOME_ROWS: &str = "home-rows";

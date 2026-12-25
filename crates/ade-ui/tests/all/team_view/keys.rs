@@ -1,34 +1,9 @@
 use super::stage::{NARROW, Set, WIDE, set};
 use crate::support::next_reply;
-use crate::support::wakeups::live_for;
 use ade_core::{PermissionDecision, Scene, UserReply};
 use ade_ui::cockpit::PanelTab;
-use ade_ui::team::TeamView;
-use ade_ui::{ids, prefs};
+use ade_ui::ids;
 use gpui_kit::TestAppContext;
-use std::time::Duration;
-
-fn replays(set: &mut Set<'_>) -> bool {
-    let replays = |team: &TeamView, _: &_| team.is_a_replay();
-    set.team.read_with(set.cx, replays)
-}
-
-#[gpui_kit::test]
-fn a_replay_is_started_and_left_without_a_mouse(cx: &mut TestAppContext) {
-    let mut set = set(Scene::Team, WIDE, cx);
-    set.press("cmd-shift-t");
-    set.tab_to(ids::TEAM_REPLAY);
-    set.press("enter");
-    assert_eq!(set.opened(), None, "no page opens instead");
-    assert!(replays(&mut set));
-    set.press("escape");
-    assert!(!replays(&mut set));
-
-    set.click(ids::TEAM_REPLAY);
-    assert!(replays(&mut set));
-    set.press("escape");
-    assert!(!replays(&mut set), "the keys go along with the mouse");
-}
 
 #[gpui_kit::test]
 fn allow_by_the_keyboard_allows_and_opens_nothing(cx: &mut TestAppContext) {
@@ -49,25 +24,6 @@ fn allow_by_the_keyboard_allows_and_opens_nothing(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_replay_in_steps_stands_when_it_is_told_to(cx: &mut TestAppContext) {
-    let mut set = set(Scene::Team, WIDE, cx);
-    set.cx
-        .update(|_, cx| prefs::change(cx, |prefs| prefs.reduce_motion = Some(true)));
-    set.click(ids::TEAM_REPLAY);
-    let (count, _watching) = set.wakeups();
-    live_for(Duration::from_secs(3), set.cx);
-    assert!(count.get() > 0, "it goes from stop to stop");
-    set.click(ids::TEAM_FILM_PLAY);
-    count.set(0);
-    live_for(Duration::from_secs(4), set.cx);
-    assert_eq!(count.get(), 0, "it was told to stand");
-    set.click(ids::TEAM_FILM_PLAY);
-    count.set(0);
-    live_for(Duration::from_secs(3), set.cx);
-    assert!(count.get() > 0, "and to go on");
-}
-
-#[gpui_kit::test]
 fn everything_one_can_click_is_reached_by_tab(cx: &mut TestAppContext) {
     let mut set = set(Scene::Team, WIDE, cx);
     let left = set.cues_left();
@@ -80,10 +36,10 @@ fn everything_one_can_click_is_reached_by_tab(cx: &mut TestAppContext) {
         set.press("enter");
     };
     set.press("cmd-shift-t");
-    after(&mut set, ids::TEAM_REPLAY, 1);
+    after(&mut set, ids::TEAM_WHOLE, 1);
     assert_eq!(set.opened(), Some(None), "the result leads to who told it");
     set.press("escape");
-    after(&mut set, ids::TEAM_REPLAY, 3);
+    after(&mut set, ids::TEAM_WHOLE, 3);
     assert_eq!(set.tab(), PanelTab::Changes, "the file two of them changed");
 
     set.turn_to(PanelTab::Team);

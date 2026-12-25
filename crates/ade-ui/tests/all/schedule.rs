@@ -216,6 +216,7 @@ fn a_finding_is_read_in_the_morning(cx: &mut TestAppContext) {
             proof: None,
             notices,
             cost: Cost::default(),
+            stretches: Vec::new(),
             made_at: now,
         }))
     };

@@ -33,7 +33,8 @@ impl SessionView {
             .word(cx.theme().muted_foreground, cx)
             .on_click(cx.listener(|this, _, _, cx| {
                 cx.stop_propagation();
-                this.cockpit.update(cx, |cockpit, cx| cockpit.show_team(cx));
+                this.cockpit
+                    .update(cx, |cockpit, cx| cockpit.show_the_team_it_called(cx));
             }));
         let ground = fill::hover(cx);
         let way = div().flex_none().child(button).when(!open, |way| {

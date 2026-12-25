@@ -170,11 +170,10 @@ impl TeamView {
         let said = picture.words.iter().filter(|word| is_said(word, picture));
         let said: Vec<&Word> = said.collect();
         let line = div().flex_none().w_full().h(team::NEWEST);
-        let Some(last) = said.last().filter(|_| around.rewinds.is_none()) else {
+        let Some(last) = said.last() else {
             return Some(line.into_any_element());
         };
-        let is_a_film = around.eye.is_a_film();
-        let word = Some(last).filter(|word| is_a_film || !is_told_above(word, picture));
+        let word = Some(last).filter(|word| !is_told_above(word, picture));
         let all = say::team::so_many_messages(said.len());
         let theme = cx.theme();
         let came = around.eye.share(last.id(), last.at, motion::WORDS_COME);

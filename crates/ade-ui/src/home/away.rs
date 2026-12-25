@@ -57,6 +57,10 @@ impl Away {
         }
     }
 
+    pub(super) fn absence(&self) -> Option<Absence> {
+        self.absence
+    }
+
     pub(super) fn covers(&self, at: DateTime<Utc>) -> bool {
         self.absence.is_some_and(|absence| absence.covers(at))
     }

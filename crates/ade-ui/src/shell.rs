@@ -235,7 +235,7 @@ impl Render for Shell {
         let reads = view.commit_read().is_some();
         let fit = view.fit();
         let reads_here = reads && !fit.panel;
-        let maximized = in_session && !reads && view.terminal_maximized();
+        let maximized = in_session && !reads && view.panel_is_whole();
         let widest = self.widest_panel(cx);
         if fit.panel {
             self.size_revealed_panel(widest, window, cx);

@@ -193,6 +193,7 @@ mod shelf_waiting;
 mod side_panel;
 mod sidebar_keys;
 mod sidebar_order;
+mod sidebar_quiet;
 mod sizes;
 mod slept;
 mod slide;

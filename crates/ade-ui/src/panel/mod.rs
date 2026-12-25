@@ -240,22 +240,29 @@ impl Render for Panel {
             (&*window, &**cx),
         );
         let view = self.cockpit.read(cx);
-        let row = if view.terminal_maximized() {
+        let row = if view.panel_is_whole() {
             column_head::row(&self.cockpit, space::S5, true, window, cx).gap(space::S5)
         } else if view.panel_is_apart() {
             h_flex().pl(column_head::lights_room(window)).pr(space::S3)
         } else {
             h_flex().pl(space::S5).pr(space::S3)
         };
-        let way = (!view.terminal_maximized()).then(|| self.way_apart(cx));
+        let way = (!view.panel_is_whole()).then(|| self.way_apart(cx));
+        let back = view
+            .team_is_whole()
+            .then(|| self.team.read(cx).way_back(cx));
         let whose = self.whose_it_is(&session, cx);
         let air = whose.is_none().then(|| div().flex_1());
+        let row = match back.flatten() {
+            Some(back) => row.child(back),
+            None => row.child(head).children(air).children(whose).children(way),
+        };
         v_flex()
             .size_full()
             .child(column_head::column_head(
                 ids::PANEL_HEAD,
                 Rule::Open,
-                row.child(head).children(air).children(whose).children(way),
+                row,
                 cx,
             ))
             .child(div().id(ids::PANEL_BODY).flex_1().min_h_0().child(body))
