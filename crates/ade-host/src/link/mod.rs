@@ -15,8 +15,8 @@ use std::time::Duration;
 
 use ade_bridge::{Falls, Tools};
 use ade_core::{
-    Arrives, BusEvent, DraftRefused, EventBus, QueueAsk, QueueDo, SessionId, StoreAsk, StoreTrouble,
-    TerminalId, WindowId, Writes,
+    Arrives, BusEvent, DraftRefused, EventBus, QueueAsk, QueueDo, SessionId, StoreAsk,
+    StoreTrouble, TerminalId, WindowId, Writes,
 };
 use ade_terminal::{FarOrder, SpawnOptions, Terminal, TerminalEvent};
 use serde_json::Value;

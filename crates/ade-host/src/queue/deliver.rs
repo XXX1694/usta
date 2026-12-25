@@ -3,19 +3,17 @@ use std::time::Duration;
 
 use ade_core::{
     AgentStatus, BusEvent, BusQueue, EventBus, QueueSend, SendState, SendWhy, SessionId, Store,
-    StoreError, TaskSession, TerminalId, TraceKind, TracePayload, enclosed, time,
+    StoreError, TaskSession, TerminalId, TraceKind, TracePayload, time,
 };
-use ade_terminal::Why;
 use chrono::{DateTime, Utc};
 use tokio::task::spawn_blocking;
 use tokio::time::sleep;
 
+use crate::own_words::OwnWords;
 use crate::seats::{Seat, Seats};
 
 pub(crate) const HEARD_WITHIN: Duration = Duration::from_secs(20);
 const BEFORE_ENTER: Duration = Duration::from_millis(150);
-const ENTER: &[u8] = b"\r";
-const ESCAPE: &[u8] = b"\x1b";
 const MENU_CLOSES: Duration = Duration::from_millis(250);
 const LAST_WORDS: Duration = Duration::from_secs(1);
 
@@ -34,16 +32,6 @@ pub(crate) struct Desk {
     pub(crate) bus: EventBus,
     pub(crate) seats: Arc<Seats>,
     pub(crate) patience: Duration,
-}
-
-fn why(send: SendWhy) -> Why {
-    match send {
-        SendWhy::Task => Why::Task,
-        SendWhy::Mend => Why::Mend,
-        SendWhy::Reset => Why::Reset,
-        SendWhy::Repair => Why::Repair,
-        SendWhy::Said => Why::Said,
-    }
 }
 
 fn squeezed(text: &str) -> String {
@@ -129,7 +117,7 @@ impl Desk {
     async fn closes_the_menu(&self, terminal: TerminalId) {
         let seat = self.seats.seat(terminal);
         if let Some(seat) = seat.filter(|seat| seat.shows_a_menu()) {
-            seat.writes(ESCAPE.to_vec(), Why::Reset);
+            seat.leaves_its_menu();
             sleep(MENU_CLOSES).await;
         }
     }
@@ -152,10 +140,11 @@ impl Desk {
     async fn types(
         &self,
         planned: QueueSend,
-        words: &str,
+        own: &OwnWords,
         terminal: TerminalId,
         session: &TaskSession,
     ) -> Result<Delivered, String> {
+        let words = own.text();
         let key = planned.key.clone();
         let known = self.asks(move |store| store.send(&key)).await?;
         let mut send = known.unwrap_or(planned);
@@ -179,16 +168,11 @@ impl Desk {
         let typed = time::now();
         (send.state, send.typed_at) = (SendState::Typed, Some(typed));
         self.keeps(&send).await?;
-        let why = why(send.why);
-        let whole = match enclosed::ends_in_a_mention(words) {
-            true => format!("{words} "),
-            false => words.to_owned(),
-        };
-        if !seat.pastes(&whole, why) {
+        if !seat.hears(own) {
             return Ok(Delivered::NotFree);
         }
         sleep(BEFORE_ENTER).await;
-        seat.writes(ENTER.to_vec(), why);
+        seat.takes_what_it_heard(own);
         let heard = tokio::select! {
             biased;
             heard = self.hears(&mut prompts, words) => Some(heard),
@@ -208,7 +192,7 @@ impl Desk {
     pub(crate) async fn delivers(
         &self,
         planned: QueueSend,
-        words: &str,
+        words: &OwnWords,
         terminal: TerminalId,
         session: &TaskSession,
     ) -> Delivered {

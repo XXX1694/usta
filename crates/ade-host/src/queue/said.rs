@@ -11,6 +11,7 @@ use super::Word;
 use super::deliver::{Delivered, Desk};
 use super::drive::{Drive, said};
 use crate::launch::{About, From};
+use crate::own_words::OwnWords;
 
 pub(crate) enum Carried {
     Nothing,
@@ -72,8 +73,9 @@ impl Desk {
         let Some(going) = sets_off.await? else {
             return Ok(Carried::Nothing);
         };
+        let words = OwnWords::put_ahead_by_the_person(&going);
         let how = self
-            .delivers(send_of(&going), &going.text, terminal, session)
+            .delivers(send_of(&going), &words, terminal, session)
             .await;
         match how {
             Delivered::Heard(at) | Delivered::Before(at) => {

@@ -15,6 +15,7 @@ mod letters;
 mod link;
 mod lock;
 mod outbox;
+mod own_words;
 pub mod parent;
 mod place;
 mod processes;

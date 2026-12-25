@@ -12,10 +12,10 @@ use super::Word;
 use super::drive::{Drive, Live};
 use crate::exit::Exit;
 use crate::launch::{From, Kit, SETUP_TAB};
+use crate::own_words::{After, OwnWords};
 use crate::seats::Seat;
 use crate::wire::Spawn;
 
-pub(super) const GO_ON: &str = "continue";
 const LAST_LINES: usize = 12;
 
 fn of_its_copy(
@@ -174,9 +174,10 @@ impl Drive {
         if matches!(task.step, QueueStep::Asked | QueueStep::Limited) {
             return;
         }
-        let words = match live.knows_the_task && why != SendWhy::Task {
-            true => GO_ON.to_owned(),
-            false => task.text.clone(),
+        let words = match (live.knows_the_task, why) {
+            (true, SendWhy::Mend) => OwnWords::that_it_goes_on(After::AFall),
+            (true, SendWhy::Reset) => OwnWords::that_it_goes_on(After::APause),
+            _ => OwnWords::of_a_task(&task),
         };
         let Some(send) = task.send(why, u32::from(live.tries) + 1, time::now()) else {
             return;

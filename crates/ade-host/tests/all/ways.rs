@@ -43,7 +43,7 @@ fn every_way_to_an_agent_is_named() {
     let mut files = Vec::new();
     sources_in(&own, &mut files);
     let mut ways: BTreeMap<(String, String), usize> = BTreeMap::new();
-    let mut presses = Vec::new();
+    let (mut presses, mut makes) = (Vec::new(), Vec::new());
     for file in files {
         let name = file.strip_prefix(&own).unwrap().display().to_string();
         let text = fs::read_to_string(&file).unwrap();
@@ -55,6 +55,9 @@ fn every_way_to_an_agent_is_named() {
             if line.contains("line.write(") {
                 presses.push(name.clone());
             }
+            if line.contains("OwnWords {") && !line.contains("impl") {
+                makes.push(format!("{name}: {}", line.trim()));
+            }
         }
     }
     let ways: Vec<(&str, &str, usize)> = ways
@@ -64,17 +67,36 @@ fn every_way_to_an_agent_is_named() {
     assert_eq!(
         ways,
         [
-            ("queue/deliver.rs", "Mend", 1),
-            ("queue/deliver.rs", "Repair", 1),
-            ("queue/deliver.rs", "Reset", 2),
-            ("queue/deliver.rs", "Said", 1),
-            ("queue/deliver.rs", "Task", 1),
+            ("own_words.rs", "Mend", 1),
+            ("own_words.rs", "Reset", 1),
+            ("own_words.rs", "Said", 1),
+            ("own_words.rs", "Task", 1),
             ("seats.rs", "Answer", 1),
-            ("serve.rs", "Person", 1),
+            ("seats.rs", "Person", 1),
+            ("seats.rs", "Reset", 1),
         ],
         "a new way to type into an agent is a decision, not a detail"
     );
-    assert_eq!(presses, ["seats.rs", "seats.rs"], "nobody goes past a seat");
+    assert_eq!(presses, ["seats.rs"; 5], "nobody goes past a seat");
+    assert_eq!(makes, ["own_words.rs: pub(crate) struct OwnWords {"]);
+}
+
+#[test]
+fn words_of_usta_are_made_in_three_ways_only() {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/own_words.rs");
+    let text = fs::read_to_string(file).unwrap();
+    let made = text.lines().filter(|line| line.contains("-> Self {"));
+    let named = made.map(|line| line.split(['(', ')']).nth(2).unwrap().trim());
+    let named: Vec<&str> = named.map(|name| name.trim_start_matches("fn ")).collect();
+    let three = ["of_a_task", "that_it_goes_on", "put_ahead_by_the_person"];
+    assert_eq!(
+        named, three,
+        "docs/VISION.md names what Usta sends by itself"
+    );
+    let fields = text
+        .lines()
+        .filter(|line| line.contains("pub(crate) text:"));
+    assert_eq!(fields.count(), 0, "nobody makes them from outside");
 }
 
 fn pasted(text: &str) -> String {

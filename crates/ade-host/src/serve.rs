@@ -282,7 +282,7 @@ impl Host {
             ToHost::Input(terminal, bytes) => {
                 let count = bytes.len() as u64;
                 if let Some(seat) = self.seats.seat(terminal)
-                    && !seat.writes(bytes, Why::Person)
+                    && !seat.types_for_the_person(bytes)
                     && seat.is_live()
                 {
                     outbox.say(ToWindow::NotTyped(terminal, count));
