@@ -45,6 +45,8 @@ fn broken() -> Broken {
         is_back: false,
         stops: None,
         was_renewed: false,
+        is_earlier: false,
+        looks_left: 0,
         unsaid: Unsaid::default(),
         queue: Queue::default(),
     };
@@ -78,6 +80,7 @@ fn welcome(terminal: TerminalId, ended: Option<End>) -> Welcome {
         heard: 0,
         refused: Vec::new(),
         ledger: LedgerIs::Nowhere,
+        leaves_somebody: false,
     }
 }
 
@@ -93,9 +96,13 @@ async fn a_word_that_did_not_go_out_waits_a_moment_and_is_told_back_then() {
     assert_eq!(broken.holder.unsaid.again(&known), [first, second.clone()]);
 
     broken.holder.puts_by(Order::Say(second));
-    broken.holder.was_tried(2, "nobody is there");
+    broken
+        .holder
+        .was_tried(2, StoreTrouble::HostIsSilent, "nobody is there");
     assert!(broken.events.try_recv().is_err(), "it may still come back");
-    broken.holder.was_tried(3, "nobody is there");
+    broken
+        .holder
+        .was_tried(3, StoreTrouble::HostIsSilent, "nobody is there");
     let told = broken.events.try_recv().unwrap();
     assert_eq!(told, TerminalEvent::NotTyped(4));
     assert_eq!(broken.holder.unsaid.again(&known), []);

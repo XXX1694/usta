@@ -93,6 +93,14 @@ pub(crate) fn about_history(shut: &Shut) -> Fault {
         )
         .mended_by(again())
         .or_by(with_a_new_host()),
+        StoreTrouble::HostIsForeign => Fault::new(
+            "history-host-foreign",
+            IconName::CircleArrowUp,
+            say::fault::host_is_foreign,
+            say::fault::restart_stops_agents,
+        )
+        .mended_by(with_a_new_host())
+        .or_by(again()),
         StoreTrouble::Unknown => Fault::new(
             "history-unknown",
             IconName::TriangleAlert,
@@ -284,6 +292,7 @@ mod tests {
         StoreTrouble::NotCopied,
         StoreTrouble::HostIsSilent,
         StoreTrouble::HostIsEarlier,
+        StoreTrouble::HostIsForeign,
         StoreTrouble::Unknown,
     ];
 

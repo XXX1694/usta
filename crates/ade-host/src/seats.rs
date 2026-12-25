@@ -294,6 +294,13 @@ impl Seats {
         self.has_a_queue.load(Ordering::Acquire) || !held(&self.sessions).is_empty()
     }
 
+    pub(crate) fn leaves_somebody(&self) -> bool {
+        self.forgets_the_gone();
+        let live: BTreeSet<u32> = self.live().iter().map(|seat| seat.process()).collect();
+        let sessions = held(&self.sessions);
+        sessions.iter().any(|session| !live.contains(session))
+    }
+
     pub(crate) fn serve_a_queue(&self, has_work: bool) {
         if self.has_a_queue.swap(has_work, Ordering::AcqRel) != has_work {
             self.changes.notify_waiters();

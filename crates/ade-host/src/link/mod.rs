@@ -29,7 +29,7 @@ use crate::start::sends_who_stops_it;
 use crate::stop::stop;
 use crate::wire::{LedgerIs, NotWritten, Outfit, Seen, Spawn, ToHost};
 use ends::{Ends, Kept, held};
-use holder::{Holder, Order};
+use holder::{Holder, LOOKS, Order};
 use lent::Lent;
 use queue::Queue;
 use speech::{Answer, Speech, Tells};
@@ -47,7 +47,7 @@ pub struct Link {
     trouble: watch::Receiver<Option<String>>,
     tells: Tells,
     here: Option<Arrives>,
-    there: watch::Receiver<Vec<Seen>>,
+    there: watch::Receiver<Option<Vec<Seen>>>,
     flushes: mpsc::UnboundedSender<oneshot::Sender<bool>>,
     runtime: Handle,
     place: Place,
@@ -69,7 +69,7 @@ impl Link {
         let (flushes, flushed) = mpsc::unbounded_channel();
         let speech = Speech::over(bus, told.clone());
         let here = speech.here();
-        let (tells_there, there) = watch::channel(Vec::new());
+        let (tells_there, there) = watch::channel(None);
         let ends = Ends::default();
         let holder = Holder {
             place: place.clone(),
@@ -85,6 +85,8 @@ impl Link {
             is_back: false,
             stops: None,
             was_renewed: false,
+            is_earlier: false,
+            looks_left: LOOKS,
             unsaid: Unsaid::default(),
             queue: Queue::default(),
         };
@@ -105,7 +107,26 @@ impl Link {
     }
 
     pub fn there(&self) -> Vec<Seen> {
-        self.there.borrow().clone()
+        self.there.borrow().clone().unwrap_or_default()
+    }
+
+    pub fn living(&self) -> Option<usize> {
+        if self.trouble.borrow().is_some() {
+            return None;
+        }
+        let there = self.there.borrow();
+        let is_living = |seen: &&Seen| seen.ended.is_none();
+        there
+            .as_ref()
+            .map(|there| there.iter().filter(is_living).count())
+    }
+
+    pub fn lets_go(&self) {
+        let _ = self.orders.send(Order::LetGo);
+    }
+
+    pub fn is_earlier(&self) {
+        let _ = self.orders.send(Order::IsEarlier);
     }
 
     pub fn asks_for_the_living(&self) {

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::Tools;
-use ade_core::{DraftRefused, QueueAsk, StoreAsk, TerminalId, WindowId};
+use ade_core::{DraftRefused, QueueAsk, StoreAsk, StoreTrouble, TerminalId, WindowId};
 use tokio::io::AsyncWriteExt as _;
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
@@ -19,13 +19,15 @@ use super::unsaid::Unsaid;
 use crate::frame::{Frame, LONGEST_TYPED};
 use crate::place::Place;
 use crate::serve::BUILD;
-use crate::start::enter;
+use crate::start::{StartError, enter};
 use crate::wire::{Hello, Outfit, PROTOCOL, Seen, Spawn, ToHost, ToWindow, Welcome, When};
 
 const FIRST_PAUSE: Duration = Duration::from_millis(100);
 const LONGEST_PAUSE: Duration = Duration::from_secs(5);
 const A_FRAME_IS_WHOLE_WITHIN: Duration = Duration::from_millis(150);
 const MOST_READ_AHEAD: usize = 64;
+const LOOKS_AGAIN_AFTER: Duration = Duration::from_secs(5);
+pub(super) const LOOKS: u8 = 3;
 
 pub(super) enum Order {
     Say(ToHost),
@@ -34,6 +36,8 @@ pub(super) enum Order {
     StopAll(oneshot::Sender<()>),
     Wear(Outfit),
     Queue(QueueAsk, oneshot::Sender<Result<(), DraftRefused>>),
+    IsEarlier,
+    LetGo,
 }
 
 pub(super) struct Holder {
@@ -44,12 +48,14 @@ pub(super) struct Holder {
     pub(super) given: mpsc::UnboundedReceiver<Order>,
     pub(super) flushed: mpsc::UnboundedReceiver<oneshot::Sender<bool>>,
     pub(super) tells: watch::Sender<Option<String>>,
-    pub(super) tells_there: watch::Sender<Vec<Seen>>,
+    pub(super) tells_there: watch::Sender<Option<Vec<Seen>>>,
     pub(super) speech: Speech,
     pub(super) lent: Lent,
     pub(super) is_back: bool,
     pub(super) stops: Option<oneshot::Sender<()>>,
     pub(super) was_renewed: bool,
+    pub(super) is_earlier: bool,
+    pub(super) looks_left: u8,
     pub(super) unsaid: Unsaid,
     pub(super) queue: Queue,
 }
@@ -57,6 +63,7 @@ pub(super) struct Holder {
 enum Left {
     ByUs,
     ByTheHost,
+    ToLookAgain,
 }
 
 async fn reads(mut from: OwnedReadHalf, to: mpsc::Sender<ToWindow>) {
@@ -84,6 +91,7 @@ impl Holder {
                 window: self.window,
                 number: String::new(),
             };
+            let mut trouble = StoreTrouble::HostIsSilent;
             let error = match enter(&self.place, &self.program, hello).await {
                 Ok((stream, welcome)) if self.may_be_renewed(&welcome) => {
                     drop(stream);
@@ -98,12 +106,20 @@ impl Holder {
                     in_vain = 0;
                     match self.talks(stream, welcome).await {
                         Ok(Left::ByUs) => return,
+                        Ok(Left::ToLookAgain) => {
+                            self.looks_left = self.looks_left.saturating_sub(1);
+                            continue;
+                        }
                         Ok(Left::ByTheHost) => {
                             pause = FIRST_PAUSE;
                             "the connection to the host broke".to_owned()
                         }
                         Err(error) => error.to_string(),
                     }
+                }
+                Err(StartError::Stranger) => {
+                    trouble = StoreTrouble::HostIsForeign;
+                    StartError::Stranger.to_string()
                 }
                 Err(error) => error.to_string(),
             };
@@ -112,7 +128,7 @@ impl Holder {
             }
             tracing::warn!(%error, "the host is not there");
             in_vain += 1;
-            self.was_tried(in_vain, &error);
+            self.was_tried(in_vain, trouble, &error);
             self.tells.send_replace(Some(error));
             if !self.waits(pause).await {
                 return;
@@ -129,8 +145,8 @@ impl Holder {
         if std::mem::replace(&mut self.is_back, true) {
             self.speech.missed(1);
         }
-        let there = welcome.terminals.clone();
-        self.tells_there.send_replace(there);
+        self.tells_there
+            .send_replace(Some(welcome.terminals.clone()));
         for said in self.speech.begins_again(&welcome) {
             says(&mut to, &said).await?;
         }
@@ -150,6 +166,7 @@ impl Holder {
         }
         let left = loop {
             let is_waiting = self.is_a_frame_held_back();
+            let looks_again = self.looks_again(&welcome);
             tokio::select! {
                 said = told.recv() => match said {
                     Some(ToWindow::Leaving(..)) if self.stops.is_some() => {
@@ -184,7 +201,12 @@ impl Holder {
                     Some(Order::Lend(tools)) => {
                         says(&mut to, &self.lent.are(tools)).await?;
                     }
-                    None => break Left::ByUs,
+                    Some(Order::IsEarlier) => {
+                        self.is_earlier = true;
+                        self.looks_left = LOOKS;
+                        break Left::ToLookAgain;
+                    }
+                    Some(Order::LetGo) | None => break Left::ByUs,
                 },
                 Some(answer) = self.flushed.recv() => {
                     for said in self.speech.flushes(answer) {
@@ -199,6 +221,9 @@ impl Holder {
                     }
                 }
                 () = sleep(A_FRAME_IS_WHOLE_WITHIN), if is_waiting => self.shows_held_frames(),
+                () = sleep(LOOKS_AGAIN_AFTER), if looks_again && !is_waiting => {
+                    break Left::ToLookAgain;
+                }
             }
         };
         reading.abort();
@@ -299,6 +324,12 @@ impl Holder {
                 }
             }
             ToWindow::Exited(terminal, end) => {
+                self.tells_there.send_modify(|there| {
+                    let mut there = there.iter_mut().flatten();
+                    if let Some(seen) = there.find(|seen| seen.terminal == terminal) {
+                        seen.ended = Some(end.clone());
+                    }
+                });
                 if let Some(kept) = ends.get(&terminal) {
                     kept.end.ended(end.code, end.signal);
                 }

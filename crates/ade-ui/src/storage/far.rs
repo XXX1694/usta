@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use ade_core::{BusEvent, Held, Store, StoreAsk, StoreError, prepare};
+use ade_core::{BusEvent, Held, Store, StoreAsk, StoreError, StoreTrouble, prepare};
 use ade_host::Link;
 use ade_host::wire::LedgerIs;
 use anyhow::{Context as _, Result, bail};
@@ -60,8 +60,12 @@ pub(super) async fn reads(
     is_open(&host, copy_begins).await?;
     let shows = Arc::clone(&host);
     let store = spawn_blocking(move || {
-        let store =
-            Store::open_at_a_host(&file).with_context(|| format!("opening {}", file.display()))?;
+        let store = Store::open_at_a_host(&file).inspect_err(|error| {
+            if error.trouble() == StoreTrouble::HostIsEarlier {
+                shows.is_earlier();
+            }
+        });
+        let store = store.with_context(|| format!("opening {}", file.display()))?;
         shown(&store, &shows).with_context(|| format!("reading {}", file.display()))?;
         Ok::<_, anyhow::Error>((store, left_aside(&file)))
     });

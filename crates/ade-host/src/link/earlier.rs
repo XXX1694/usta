@@ -1,18 +1,23 @@
 use ade_core::StoreTrouble;
 
+use super::ends::held;
 use super::holder::Holder;
 use crate::serve::BUILD;
 use crate::stop::stop;
-use crate::wire::Welcome;
+use crate::wire::{Seen, Welcome};
 
-fn is_another_build_nobody_needs(welcome: &Welcome) -> bool {
-    let is_empty = welcome.terminals.iter().all(|seen| seen.ended.is_some());
-    is_empty && welcome.build != BUILD
+fn may_go(welcome: &Welcome, is_earlier: bool) -> bool {
+    let has_ended = |seen: &Seen| seen.ended.is_some();
+    let is_empty = match is_earlier {
+        true => welcome.terminals.iter().all(has_ended),
+        false => welcome.terminals.is_empty(),
+    };
+    is_empty && !welcome.leaves_somebody && (is_earlier || welcome.build != BUILD)
 }
 
 impl Holder {
     pub(super) fn may_be_renewed(&self, welcome: &Welcome) -> bool {
-        !self.was_renewed && !self.is_back && is_another_build_nobody_needs(welcome)
+        !self.was_renewed && may_go(welcome, self.is_earlier)
     }
 
     pub(super) async fn renews(&mut self, welcome: &Welcome) {
@@ -24,7 +29,14 @@ impl Holder {
         }
     }
 
-    pub(super) fn speaks_otherwise(&self, welcome: &Welcome) -> String {
+    pub(super) fn looks_again(&self, welcome: &Welcome) -> bool {
+        let has_nobody_here = held(&self.ends).is_empty();
+        let is_another = self.is_earlier || welcome.build != BUILD;
+        is_another && !self.was_renewed && self.looks_left > 0 && has_nobody_here
+    }
+
+    pub(super) fn speaks_otherwise(&mut self, welcome: &Welcome) -> String {
+        self.is_earlier = true;
         let said = format!(
             "the host of version {} speaks another protocol",
             welcome.build
@@ -41,7 +53,7 @@ mod tests {
     use serde_json::Value;
 
     use super::*;
-    use crate::wire::{End, LedgerIs, PROTOCOL, Seen};
+    use crate::wire::{End, LedgerIs, PROTOCOL};
 
     fn welcome(build: &str, ended: &[bool]) -> Welcome {
         let seen = |ended: &bool| Seen {
@@ -63,19 +75,24 @@ mod tests {
             heard: 0,
             refused: Vec::new(),
             ledger: LedgerIs::Open,
+            leaves_somebody: false,
         }
     }
 
     #[test]
-    fn a_host_of_another_version_is_ended_only_when_nobody_works_there() {
-        for (build, ended, is_ended) in [
-            ("0.0.1", &[][..], true),
-            ("0.0.1", &[true, true][..], true),
-            ("0.0.1", &[true, false][..], false),
-            (BUILD, &[][..], false),
+    fn a_host_of_another_version_is_ended_only_when_nobody_needs_it() {
+        for (build, ended, is_earlier, may) in [
+            ("0.0.1", &[][..], false, true),
+            ("0.0.1", &[true][..], false, false),
+            ("0.0.1", &[true, true][..], true, true),
+            ("0.0.1", &[true, false][..], true, false),
+            (BUILD, &[][..], false, false),
+            (BUILD, &[][..], true, true),
         ] {
-            let welcome = welcome(build, ended);
-            assert_eq!(is_another_build_nobody_needs(&welcome), is_ended);
+            let mut welcome = welcome(build, ended);
+            assert_eq!(may_go(&welcome, is_earlier), may, "{build} {ended:?}");
+            welcome.leaves_somebody = true;
+            assert!(!may_go(&welcome, is_earlier), "a server still runs there");
         }
     }
 }

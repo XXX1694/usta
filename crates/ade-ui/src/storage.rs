@@ -232,13 +232,18 @@ impl Keeper {
         }
     }
 
-    pub fn open_with_a_new_host(&self) -> impl Future<Output = Result<Stored, Shut>> + use<> {
-        let keeper = self.clone();
+    pub fn ends_its_host(&self, for_good: bool) -> impl Future<Output = bool> + use<> {
+        let host = self.host.clone();
         async move {
-            if let Some(host) = &keeper.host {
-                host.starts_over().await;
+            match host {
+                Some(host) => {
+                    if for_good {
+                        host.lets_go();
+                    }
+                    host.starts_over().await
+                }
+                None => false,
             }
-            keeper.open().await
         }
     }
 

@@ -1223,6 +1223,10 @@ ru = "Перезапустить"
 en = "The part that runs your agents is silent"
 ru = "Часть Usta с вашими агентами молчит"
 
+[host_is_foreign]
+en = "Your agents run in another build of Usta"
+ru = "Агенты работают в другой сборке Usta"
+
 [restart_stops_agents]
 en = "A restart stops agents that still run there. Their chats stay and can go on."
 ru = "Перезапуск остановит работающих там агентов. Чаты останутся, их можно продолжить."

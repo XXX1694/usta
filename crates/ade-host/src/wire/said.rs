@@ -192,6 +192,8 @@ pub struct Welcome {
     pub refused: Vec<u64>,
     #[serde(default)]
     pub ledger: LedgerIs,
+    #[serde(default)]
+    pub leaves_somebody: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

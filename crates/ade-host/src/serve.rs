@@ -218,6 +218,7 @@ impl Host {
             heard,
             refused,
             ledger,
+            leaves_somebody: self.seats.leaves_somebody(),
         })
     }
 

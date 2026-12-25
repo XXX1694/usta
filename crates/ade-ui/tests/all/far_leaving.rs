@@ -2,7 +2,8 @@ use std::cell::Cell;
 use std::process::Command;
 use std::rc::Rc;
 
-use ade_core::{AgentStatus, SessionId, Store};
+use ade_core::{AgentStatus, QueueDo, QueueDraft, SessionId, Store, TaskAfter, time};
+use ade_ui::cockpit::Cockpit;
 use ade_ui::ids;
 use ade_ui::quit::{self, Staying};
 use gpui_kit::component::WindowExt as _;
@@ -10,8 +11,8 @@ use gpui_kit::{TestAppContext, VisualTestContext};
 
 use crate::far_reopen::{begins_a_turn, starts_an_agent};
 use crate::support::settings::click;
-use crate::support::stored::{Stand, stand_at_a_host};
-use crate::support::{agent_screen, frame, use_fake_agent, wait_until};
+use crate::support::stored::{Stand, stand_at_a_host, the_next_window};
+use crate::support::{agent_screen, frame, project, use_fake_agent, wait_until};
 
 fn an_agent(stand: &Stand, works: bool, cx: &mut VisualTestContext) -> (SessionId, String) {
     let folder = stand.folder.path().join("agent");
@@ -106,6 +107,7 @@ fn the_question_counts_what_goes_on() {
             in_a_turn: working.min(2),
             asking,
             others,
+            queued: 0,
         };
         staying
             .words()
@@ -156,4 +158,44 @@ fn the_question_counts_what_goes_on() {
         note, "It goes on without the window.",
         "only a command runs"
     );
+}
+
+#[gpui_kit::test]
+fn a_window_without_its_history_does_not_stop_who_works(cx: &mut TestAppContext) {
+    let (stand, cx) = stand_at_a_host(cx);
+    stand.opens(cx);
+    let (_, process) = an_agent(&stand, true, cx);
+    let host = stand.host.clone().unwrap();
+    host.leaves_all_working();
+    let (next, cx) = the_next_window(stand, cx);
+    wait_until(cx, "the link to know who lives there", |_| {
+        next.host.as_ref().unwrap().living() == Some(1)
+    });
+    assert!(!asks_to_quit(&next, cx), "somebody works, so it asks");
+    assert!(is_asked(cx));
+    click(ids::QUESTION_ANSWER, cx);
+    assert!(cx.update(|_, cx| quit::ready_to_leave(cx)).is_none() || lives(&process));
+    assert!(lives(&process), "it goes on");
+}
+
+#[gpui_kit::test]
+fn a_queue_that_waits_is_not_stopped_without_a_word(cx: &mut TestAppContext) {
+    let (stand, cx) = stand_at_a_host(cx);
+    let shop = project("shop");
+    let store = Store::open(&stand.file()).unwrap();
+    store.upsert_project(&shop).unwrap();
+    stand.opens(cx);
+    let host = stand.host.clone().unwrap();
+    let mut draft = QueueDraft::new(shop.id, "Cover the exporter");
+    draft.after = TaskAfter::Time(time::now() + chrono::TimeDelta::hours(3));
+    stand.cockpit.update(cx, |it, cx| {
+        it.queue_lives_at(host, cx);
+        it.tells_the_queue(QueueDo::Add(draft), cx);
+    });
+    wait_until(cx, "the task to stand in the queue", |cx| {
+        let queue = |it: &Cockpit| it.state().queue().waiting().count();
+        stand.cockpit.read_with(cx, |it, _| queue(it)) == 1
+    });
+    assert!(!asks_to_quit(&stand, cx));
+    assert!(is_asked(cx), "the queue has work for the night");
 }

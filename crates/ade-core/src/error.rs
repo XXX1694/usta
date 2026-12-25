@@ -57,6 +57,7 @@ pub enum StoreTrouble {
     NotCopied,
     HostIsSilent,
     HostIsEarlier,
+    HostIsForeign,
     Unknown,
 }
 

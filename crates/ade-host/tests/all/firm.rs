@@ -1,5 +1,5 @@
 use ade_core::{StoreTrouble, WindowId};
-use ade_host::wire::LedgerIs;
+use ade_host::wire::{LedgerIs, ToHost};
 use ade_host::{holder, is_held};
 use serde_json::Value;
 use tokio::time::timeout;
@@ -75,4 +75,46 @@ async fn an_agent_that_is_still_opened_when_the_person_leaves_goes_on() {
     let there = Window::opens(&room).await.welcome.terminals;
     let live = there.iter().filter(|seen| seen.ended.is_none());
     assert_eq!(live.count(), 3, "{there:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_host_of_an_earlier_schema_goes_as_soon_as_its_agents_have_ended() {
+    let room = Room::new();
+    let link = links(&room, WindowId::new());
+    let agent = shell("echo here; sleep 600");
+    let (terminal, _events) = link.opens(None, agent, Value::Null).await.unwrap();
+    shows(&terminal, "here").await;
+    let first = holder(&room.place).unwrap().unwrap();
+    link.is_earlier();
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    let stays = holder(&room.place).unwrap();
+    assert_eq!(stays, Some(first), "an agent works there");
+
+    drop(terminal);
+    link.leaves_all_working();
+    let mut others = Window::opens(&room).await;
+    let seen = others.welcome.terminals[0].terminal;
+    others.says(ToHost::End(seen)).await;
+    link.is_earlier();
+    until("another host to stand there", || {
+        holder(&room.place)
+            .unwrap()
+            .is_some_and(|host| host != first)
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_link_knows_how_many_live_there_or_that_it_does_not_know() {
+    let room = Room::new();
+    let link = links(&room, WindowId::new());
+    let agent = shell("echo here; sleep 600");
+    let (terminal, _events) = link.opens(None, agent, Value::Null).await.unwrap();
+    shows(&terminal, "here").await;
+    let next = links(&room, WindowId::new());
+    until("the next window to know", || next.living() == Some(1)).await;
+    freezes(&room);
+    let last = links(&room, WindowId::new());
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    assert_eq!(last.living(), None);
 }

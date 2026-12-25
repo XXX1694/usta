@@ -50,13 +50,21 @@ pub struct Staying {
     pub in_a_turn: usize,
     pub asking: usize,
     pub others: usize,
+    pub queued: usize,
 }
 
 impl Staying {
     fn of(cockpit: &Entity<Cockpit>, cx: &App) -> Self {
         let view = cockpit.read(cx);
         let terminals = view.terminals().read(cx);
-        let mut staying = Self::default();
+        let queue = view.state().queue();
+        let mut staying = Self {
+            queued: match queue.rules().paused {
+                true => 0,
+                false => queue.waiting().count(),
+            },
+            ..Self::default()
+        };
         for session in view.state().sessions() {
             let running = terminals.running_in(session.id, cx);
             let has_its_agent = terminals.running_agent(session.id, cx).is_some();
@@ -118,7 +126,20 @@ impl Staying {
                     say::leaving::leave_them_working(),
                 ),
             ),
-            Self { others: 0, .. } => return None,
+            Self {
+                others: 0,
+                queued: 0,
+                ..
+            } => return None,
+            Self {
+                others: 0, queued, ..
+            } => (
+                say::leaving::tasks_wait(queued),
+                (
+                    say::leaving::the_queue_goes_on(),
+                    say::leaving::leave_the_queue(),
+                ),
+            ),
             Self { others, .. } => (say::leaving::terminals_run(others), go_on(others)),
         };
         Some((title, note, answer))
@@ -128,6 +149,19 @@ impl Staying {
 fn stop_all_and_leave(cx: &mut App) {
     stops_all_at_the_end(cx);
     leave(cx);
+}
+
+fn living_there(cx: &App) -> Option<usize> {
+    cx.try_global::<Host>()?.0.living()
+}
+
+fn leaves_all_working(cx: &mut App) {
+    if cx.has_global::<StopsAll>() {
+        cx.remove_global::<StopsAll>();
+    }
+    if let Some(Host(host)) = cx.try_global::<Host>() {
+        host.leaves_all_working();
+    }
 }
 
 pub(super) fn asked(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Option<bool> {
@@ -143,8 +177,19 @@ pub(super) fn asked(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App
     if plays {
         return None;
     }
-    let Some((title, note, answer)) = Staying::of(cockpit, cx).words() else {
-        stops_all_at_the_end(cx);
+    let knows_who_works = cockpit.read(cx).has_its_history();
+    let staying = match knows_who_works {
+        true => Staying::of(cockpit, cx),
+        false => Staying {
+            others: living_there(cx).unwrap_or(0),
+            ..Staying::default()
+        },
+    };
+    let Some((title, note, answer)) = staying.words() else {
+        match knows_who_works {
+            true => stops_all_at_the_end(cx),
+            false => leaves_all_working(cx),
+        }
         return Some(leave(cx));
     };
     if is_asking(window, cx) {
@@ -158,12 +203,7 @@ pub(super) fn asked(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App
     };
     let left = move |_: &mut Window, cx: &mut App| {
         let _open = &asking;
-        if cx.has_global::<StopsAll>() {
-            cx.remove_global::<StopsAll>();
-        }
-        if let Some(Host(host)) = cx.try_global::<Host>() {
-            host.leaves_all_working();
-        }
+        leaves_all_working(cx);
         leave(cx);
     };
     let body = move |_: &App| div().child(note);
