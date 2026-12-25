@@ -64,6 +64,9 @@ impl Panel {
             }
         }
         review.unfolds.turns(id, is_at_rest(session), at);
+        if !review.presses.was_open(id) {
+            review.dots.is_new_here();
+        }
         review.presses.turns(id, answered.next.is_some(), at);
         review.words.turns(id, has_words, at);
         review.dots.turns(id, has_dots, at);

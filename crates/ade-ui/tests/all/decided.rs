@@ -223,8 +223,16 @@ fn a_decision_outlives_its_conversation(cx: &mut TestAppContext) {
 fn the_mark_of_a_decision_takes_no_room_in_the_chat(cx: &mut TestAppContext) {
     let (harbor, cx) = harbor(cx);
     open_session(&harbor.shell, cx, harbor.session.id);
+    let mark = ids::decision_mark(harbor.answer.id);
+    cx.update(|window, cx| {
+        assert!(window.try_find(mark.clone()).is_none(), "nobody points");
+        window.hover(ids::timeline_event(harbor.answer.id), cx);
+    });
+    frame(cx);
     cx.update(|window, _| {
-        let mark = window.find(ids::decision_mark(harbor.answer.id)).bounds();
+        let mark = window.find(mark);
+        assert!(mark.visible(), "the pointer is on the answer");
+        let mark = mark.bounds();
         let text = window.find(ids::timeline_event(harbor.answer.id)).bounds();
         assert!(mark.size.height <= text.size.height, "{mark:?} {text:?}");
         assert!(mark.top() >= text.top() && mark.bottom() <= text.bottom());
