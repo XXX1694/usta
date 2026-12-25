@@ -1,7 +1,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::{AgentStatus, BusEvent, Prefs, SessionId, TaskSession, TraceKind, TracePayload};
+use ade_core::{
+    AgentStatus, BusEvent, EventBus, Prefs, SessionId, TaskSession, TraceKind, TracePayload,
+};
 use ade_ui::cockpit::Cockpit;
 use ade_ui::prefs::{self, Loaded, SAVE_DELAY};
 use ade_ui::tips::{self, Tip};
@@ -25,7 +27,7 @@ struct Set<'a> {
 }
 
 fn set(cx: &mut TestAppContext) -> Set<'_> {
-    let (shell, cx) = open(cx, None);
+    let (shell, cx) = open(cx, Some(EventBus::new(256)));
     cx.simulate_resize(size(px(1440.), px(900.)));
     let cockpit = bind(&shell, cx);
     cx.update(|_, cx| tips::begin(cx));
