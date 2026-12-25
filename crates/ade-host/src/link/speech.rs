@@ -135,7 +135,8 @@ impl Speech {
             ToWindow::Refused(refusal) => {
                 let lost = refusal.event.and_then(|it| self.letters.was_refused(it));
                 if lost.is_some() {
-                    tracing::error!(why = refusal.why, "the host did not take a word");
+                    let why = &refusal.why;
+                    tracing::error!(%why, "the host did not take a word");
                 }
                 self.are_lost(lost);
             }
