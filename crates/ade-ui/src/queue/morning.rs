@@ -29,7 +29,10 @@ pub fn notice(morning: Option<&Morning>, went_on: u32) -> Option<String> {
         Notice::PrivateFiles(files) => {
             Some((0, say::queue::holds_a_secret(files.first()?.as_str())))
         }
-        Notice::ChecksDidNotRun | Notice::NoChecksChosen | Notice::AsksAtTheEnd => None,
+        Notice::ChecksDidNotRun
+        | Notice::NoChecksChosen
+        | Notice::AsksAtTheEnd
+        | Notice::WithoutAPhone(_) => None,
         Notice::WentOnAfterAFall => Some((2, say::queue::went_on_after_a_fall().to_owned())),
         Notice::SharedItsFolder => Some((3, say::queue::shared_its_folder().to_owned())),
     };

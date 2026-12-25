@@ -1,4 +1,6 @@
+mod afterwards;
 mod again;
+mod answers;
 mod asks;
 mod brief;
 mod crew;
@@ -14,6 +16,7 @@ mod letters;
 mod loops;
 mod messages;
 mod neighbours;
+mod phone;
 mod post;
 mod questions;
 mod room;
@@ -31,7 +34,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use ade_core::{
-    AgentStatus, EventBus, Line, PermissionMode, Stage, TaskSession, TraceEvent, TraceKind,
+    AgentStatus, EventBus, Line, PermissionMode, PhoneLink, Stage, TaskSession, TraceEvent,
+    TraceKind,
 };
 use tokio::time::Instant;
 
@@ -90,6 +94,7 @@ pub(crate) struct Live {
     stands_at: Option<PathBuf>,
     real_root: Option<(PathBuf, PathBuf)>,
     step_over: Option<StepOver>,
+    hooks_without_a_phone: u8,
 }
 
 impl Live {
@@ -129,6 +134,7 @@ impl Live {
             stands_at: None,
             real_root: None,
             step_over: None,
+            hooks_without_a_phone: 0,
         }
     }
 
@@ -181,6 +187,9 @@ impl Live {
 
     fn settle(&mut self, before: &TaskSession, bus: &EventBus) {
         self.session.waits_for_subagents = self.waits_for_subagents();
+        if self.session.agent_status.is_ended() {
+            self.session.phone.link = PhoneLink::Off;
+        }
         self.session.may_have_come_to_rest(before.agent_status);
         if self.session != *before {
             self.session.touch();

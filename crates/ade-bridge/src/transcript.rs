@@ -7,6 +7,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::paste::without_paste_marks;
+use crate::phone::as_a_link;
 use crate::report::is_a_note;
 use crate::status::Usage;
 
@@ -15,7 +16,13 @@ const LONGEST_LINE: usize = 4 * 1024 * 1024;
 const AT_ONCE: u64 = 8 * 1024 * 1024;
 const QUEUED: &str = "queue-operation";
 const ENQUEUED: &str = "enqueue";
-const WANTED: [&[u8]; 3] = [b"\"assistant\"", b"\"ai-title\"", b"<task-notification>"];
+const BRIDGE: &str = "bridge_status";
+const WANTED: [&[u8]; 4] = [
+    b"\"assistant\"",
+    b"\"ai-title\"",
+    b"<task-notification>",
+    BRIDGE.as_bytes(),
+];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Entry {
@@ -23,6 +30,7 @@ pub enum Entry {
     Text(String),
     Usage { used_tokens: u64 },
     Note(String),
+    Phone(String),
 }
 
 #[derive(Debug)]
@@ -50,6 +58,10 @@ struct Line {
     operation: Option<String>,
     #[serde(default)]
     content: Value,
+    #[serde(default)]
+    subtype: Option<String>,
+    #[serde(default)]
+    url: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -202,6 +214,12 @@ fn entries(line: &[u8]) -> Vec<Entry> {
             .collect(),
         "assistant" if line.sidechain != Some(true) && line.failure != Some(true) => {
             line.message.map(spoken).unwrap_or_default()
+        }
+        "system" if line.subtype.as_deref() == Some(BRIDGE) => {
+            let link = line.url.as_deref().and_then(as_a_link);
+            link.map(|link| Entry::Phone(link.to_owned()))
+                .into_iter()
+                .collect()
         }
         QUEUED if line.operation.as_deref() == Some(ENQUEUED) => {
             let note = line.content.as_str().filter(|text| is_a_note(text));

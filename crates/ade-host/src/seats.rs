@@ -2,11 +2,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ade_core::{SessionId, TerminalId};
+use ade_core::{AgentKind, SessionId, TerminalId};
+use ade_terminal::reading::Reading;
 use ade_terminal::{Asks, Emulator, GridSize, Hears, Line, Palette, TerminalError, Why, hold};
 use serde_json::Value;
 use tokio::sync::Notify;
 
+use crate::launch::{About, From, PHONE_IS_OFF};
 use crate::outbox::Outbox;
 use crate::processes::inhabited;
 use crate::stop::end_one;
@@ -117,6 +119,24 @@ impl Seat {
     pub(crate) fn is_free_for_a_message(&self) -> bool {
         let page = self.page();
         page.ended.is_none() && page.emulator.is_free_for_a_message()
+    }
+
+    pub(crate) fn reading(&self) -> Reading {
+        self.page().emulator.reading()
+    }
+
+    fn from(&self) -> Option<About> {
+        serde_json::from_value(self.about.clone()).ok()
+    }
+
+    fn is_the_agent(&self) -> bool {
+        let from = self.from().map(|about| about.from);
+        matches!(from, Some(From::Agent(AgentKind::Claude, _)))
+    }
+
+    pub(crate) fn was_started_without_the_phone(&self) -> bool {
+        let about = self.from();
+        about.is_some_and(|about| about.args.iter().any(|arg| arg.contains(PHONE_IS_OFF)))
     }
 
     pub(crate) fn pastes(&self, text: &str, why: Why) -> bool {
@@ -262,6 +282,13 @@ impl Seats {
 
     pub(crate) fn seat(&self, terminal: TerminalId) -> Option<Arc<Seat>> {
         held(&self.all).get(&terminal).cloned()
+    }
+
+    pub(crate) fn agent_of(&self, session: SessionId) -> Option<Arc<Seat>> {
+        let is_it = |seat: &&Arc<Seat>| {
+            seat.session == Some(session) && seat.is_live() && seat.is_the_agent()
+        };
+        held(&self.all).values().rev().find(is_it).cloned()
     }
 
     pub(crate) fn everyone(&self) -> Vec<Arc<Seat>> {

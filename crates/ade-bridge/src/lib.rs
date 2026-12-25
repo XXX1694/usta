@@ -24,6 +24,7 @@ mod overwrite;
 mod paste;
 mod patch;
 mod patience;
+pub mod phone;
 mod private;
 mod proofs;
 mod reach;
@@ -194,6 +195,7 @@ impl Bridge {
             Guards::on(&bus).heeding(halts.clone()),
             tools,
             patience,
+            home,
         );
         let address = Address::new(&forwarder, &bound, &key)?;
         let doorstep = address.doorstep().clone();

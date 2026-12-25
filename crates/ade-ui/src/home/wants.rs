@@ -147,6 +147,7 @@ mod tests {
             options,
             answer: None,
             about: Vec::new(),
+            settled: None,
         })
     }
 
@@ -171,6 +172,7 @@ mod tests {
             detail: "npm install left-pad".to_owned(),
             asked: Some(card),
             decision: None,
+            settled: None,
         });
         assert_eq!(
             wants.title,
@@ -187,6 +189,7 @@ mod tests {
                 detail: "npm install".to_owned(),
                 asked: None,
                 decision: None,
+                settled: None,
             })
         };
         let command = request("Bash");
@@ -207,6 +210,7 @@ mod tests {
             detail: card.text.clone(),
             asked: Some(card),
             decision: None,
+            settled: None,
         });
         wants.grant.is_some()
     }

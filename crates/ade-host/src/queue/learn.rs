@@ -11,6 +11,7 @@ impl Drive {
         match event {
             BusEvent::Session(session) => {
                 self.learns_the_plan(&session).await;
+                self.learns_of_the_phone(&session);
                 self.sessions.insert(session.id, session);
             }
             BusEvent::SessionDeleted(id) => {
@@ -20,6 +21,7 @@ impl Drive {
                 self.signs.remove(&id);
                 self.proofs.remove(&id);
                 self.carried.remove(&id);
+                self.without_a_phone.remove(&id);
             }
             BusEvent::Project(project) => {
                 self.roots.insert(project.id, project.root.clone());

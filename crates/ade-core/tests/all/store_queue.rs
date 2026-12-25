@@ -44,7 +44,7 @@ fn a_task_comes_back_whole_in_every_shape() {
             model: ModelChoice::Haiku,
             effort: Effort::Xhigh,
             mode: PermissionMode::AcceptEdits,
-            phone: true,
+            phone: Some(true),
             ..QueueDraft::new(project, "Next")
         };
         expected.push(put(&store, draft));
@@ -230,6 +230,7 @@ fn a_morning_is_kept_with_its_task_and_the_last_one_counts() {
             proofs: Vec::new(),
             private_files: Vec::new(),
             was_alone,
+            without_a_phone: None,
         };
         let morning = Morning::of(&task, facts, time::now());
         store.keep_morning(&morning).unwrap();

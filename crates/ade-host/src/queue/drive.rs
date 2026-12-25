@@ -4,9 +4,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{
-    BusEvent, BusQueue, Cause, Move, PlanSeen, ProjectId, Proof, QueueNews, QueueRules, QueueRun,
-    QueueSend, QueueStep, QueueTaskId, QueuedTask, RunWhy, SendWhy, SessionId, StoreError,
-    TaskSession, TerminalId, TraceEvent, TraceKind, time,
+    BusEvent, BusQueue, Cause, Move, PhoneLack, PlanSeen, ProjectId, Proof, QueueNews, QueueRules,
+    QueueRun, QueueSend, QueueStep, QueueTaskId, QueuedTask, RunWhy, SendWhy, SessionId,
+    StoreError, TaskSession, TerminalId, TraceEvent, TraceKind, time,
 };
 use chrono::{DateTime, Utc};
 use tokio::sync::mpsc;
@@ -78,6 +78,7 @@ pub(crate) struct Drive {
     pub(super) live: HashMap<QueueTaskId, Live>,
     pub(super) outfit: Option<Outfit>,
     pub(super) rising: Vec<(QueueTaskId, Rise)>,
+    pub(super) without_a_phone: HashMap<SessionId, PhoneLack>,
 }
 
 fn is_about_the_queue(event: &BusEvent) -> bool {
@@ -142,6 +143,7 @@ impl Drive {
             live: HashMap::new(),
             outfit,
             rising: Vec::new(),
+            without_a_phone: HashMap::new(),
             tasks,
         };
         drive.rises(&sends).await;

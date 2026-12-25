@@ -5,7 +5,7 @@ use ade_terminal::{Command, SpawnOptions};
 use gpui_kit::{App, Context, Entity, Window};
 
 use ade_bridge::readiness::{CliVersion, Installed};
-use ade_host::launch::{Kit, pinned_models};
+use ade_host::launch::{Kit, NightPhone, pinned_models};
 use ade_host::wire::Outfit;
 
 use super::preset::{Host, Offer, Preset, ToolServer, agent_command, resume_command};
@@ -112,7 +112,11 @@ impl Terminals {
             pins: pins.collect(),
             ..host.kit(self.offer(cx))
         };
-        Outfit { kit, worktrees }
+        Outfit {
+            kit,
+            worktrees,
+            phone: NightPhone::default(),
+        }
     }
 
     pub fn claude_version(&self) -> Option<CliVersion> {

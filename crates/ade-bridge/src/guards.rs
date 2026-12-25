@@ -89,11 +89,26 @@ impl Guards {
         let HookKind::PreToolUse(call) = &event.kind else {
             return None;
         };
-        let folder = event.common.cwd.clone()?;
-        let (tool, input) = (call.tool_name.clone(), call.tool_input.clone());
-        let looks = move || secret_guard::verdict(&tool, &input, &folder);
-        tokio::task::spawn_blocking(looks).await.ok().flatten()
+        asks_about(event, &call.tool_name, &call.tool_input).await
     }
+
+    pub(crate) async fn would_ask(&self, event: &HookEvent) -> bool {
+        match &event.kind {
+            HookKind::PermissionRequest {
+                tool_name,
+                tool_input,
+                ..
+            } => asks_about(event, tool_name, tool_input).await.is_some(),
+            _ => false,
+        }
+    }
+}
+
+async fn asks_about(event: &HookEvent, tool: &str, input: &Value) -> Option<Value> {
+    let folder = event.common.cwd.clone()?;
+    let (tool, input) = (tool.to_owned(), input.clone());
+    let looks = move || secret_guard::verdict(&tool, &input, &folder);
+    tokio::task::spawn_blocking(looks).await.ok().flatten()
 }
 
 impl Duties {

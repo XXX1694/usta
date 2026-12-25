@@ -141,6 +141,7 @@ fn question(session: &TaskSession) -> BusEvent {
         options: vec!["3000".to_owned(), "8080".to_owned()],
         answer: None,
         about: Vec::new(),
+        settled: None,
     };
     asks(session, TraceKind::Question, payload)
 }
@@ -152,6 +153,7 @@ fn request(session: &TaskSession) -> BusEvent {
         detail: "npm install".to_owned(),
         asked: None,
         decision: None,
+        settled: None,
     };
     asks(session, TraceKind::Permission, payload)
 }

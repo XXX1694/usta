@@ -198,6 +198,7 @@ fn three_agents_of_one_kind_are_three_in_the_chat_too(cx: &mut TestAppContext) {
         detail: "make".to_owned(),
         asked: None,
         decision: None,
+        settled: None,
     });
     let card = by_a_nameless(three.nameless[1], card);
     feed(&set.shell, set.cx, vec![BusEvent::Trace(Arc::new(card))]);
@@ -313,6 +314,7 @@ fn when_claude_itself_asks_it_is_named_and_not_counted(cx: &mut TestAppContext) 
         detail: "make".to_owned(),
         asked: None,
         decision: None,
+        settled: None,
     });
     feed(&set.shell, set.cx, vec![BusEvent::Trace(Arc::new(card))]);
     set.rest();

@@ -28,6 +28,9 @@ const UPSERT: &str = "INSERT INTO queue_tasks (id, position, project_id, text, p
     resets = excluded.resets, changed_at = excluded.changed_at, \
     started_at = excluded.started_at, ended_at = excluded.ended_at, seen_at = excluded.seen_at";
 
+const ON_THE_PHONE: u8 = 1;
+const NOT_ON_THE_PHONE: u8 = 2;
+
 struct Place(&'static str, Option<QueueTaskId>);
 
 struct After {
@@ -35,6 +38,22 @@ struct After {
     task: Option<QueueTaskId>,
     rule: Option<AfterRule>,
     at: Option<i64>,
+}
+
+fn phone_of(phone: Option<bool>) -> u8 {
+    match phone {
+        None => 0,
+        Some(true) => ON_THE_PHONE,
+        Some(false) => NOT_ON_THE_PHONE,
+    }
+}
+
+fn phone(written: u8) -> Option<bool> {
+    match written {
+        ON_THE_PHONE => Some(true),
+        NOT_ON_THE_PHONE => Some(false),
+        _ => None,
+    }
 }
 
 fn place_of(place: TaskPlace) -> Place {
@@ -103,7 +122,7 @@ pub(super) fn upsert(connection: &Connection, task: &QueuedTask) -> Result<(), S
             ":model": encode_tag(&task.model)?,
             ":effort": encode_tag(&task.effort)?,
             ":mode": encode_tag(&task.mode)?,
-            ":phone": task.phone,
+            ":phone": phone_of(task.phone),
             ":state": encode_tag(&task.step)?,
             ":reason": reason,
             ":session_id": task.session_id.map(|session| session.to_string()),
@@ -198,7 +217,7 @@ fn read(row: &Row<'_>) -> Result<QueuedTask, StoreError> {
         model: decode_tag(row.get("model")?)?,
         effort: decode_tag(row.get("effort")?)?,
         mode: decode_tag(row.get("mode")?)?,
-        phone: row.get("phone")?,
+        phone: phone(row.get("phone")?),
         step: decode_tag(row.get("state")?)?,
         reason: reason.as_deref().map(serde_json::from_str).transpose()?,
         session_id: optional_id(

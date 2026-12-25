@@ -1,0 +1,3 @@
+❯ /remote-control
+  ⎿  Remote Control requires claude.ai subscription auth. apiKeyHelper is set, so this session
+     is using API-key auth.

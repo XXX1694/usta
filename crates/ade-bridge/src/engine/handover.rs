@@ -1,12 +1,11 @@
-use ade_core::{EventBus, PermissionDecision, TraceEvent, TracePayload};
+use ade_core::{EventBus, PermissionDecision, Settled, TraceEvent, TracePayload};
 use ade_words::Told;
 
 use super::Live;
-use super::asks::{Ask, decided};
+use super::answers::decided;
+use super::asks::Ask;
 use super::gates::Checks;
 use super::questions::hand_over;
-use crate::agent::Agent;
-use crate::event::ToolCall;
 use crate::visit::Visit;
 
 fn moved_to_the_terminal(event: &TraceEvent) -> TraceEvent {
@@ -49,7 +48,10 @@ impl Live {
                 **event = if expired {
                     moved_to_the_terminal(event)
                 } else {
-                    decided(event, PermissionDecision::Cancelled)
+                    {
+                        let how = Some(Settled::Elsewhere);
+                        decided(event, PermissionDecision::Cancelled, how)
+                    }
                 };
                 bus.publish_trace(TraceEvent::clone(event));
                 expired
@@ -79,22 +81,6 @@ impl Live {
         match waits {
             true => self.needs_you(Told::WaitsInTheTerminal),
             false => self.resume(),
-        }
-    }
-
-    pub(super) fn moves_on(&mut self, by: &Agent, call: &ToolCall, bus: &EventBus) {
-        let is_past = |ask: &mut Ask| {
-            matches!(ask, Ask::Permission { by: asker, tool_name, tool_input, in_terminal: true, .. }
-                if asker == by && !(*tool_name == call.tool_name && *tool_input == call.tool_input))
-        };
-        let past: Vec<Ask> = self.asks.extract_if(.., is_past).collect();
-        for ask in &past {
-            if let Ask::Permission { event, .. } = ask {
-                bus.publish_trace(decided(event, PermissionDecision::Cancelled));
-            }
-        }
-        if !past.is_empty() {
-            self.resume();
         }
     }
 }

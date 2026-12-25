@@ -19,6 +19,7 @@ fn permission(session: SessionId, decision: Option<PermissionDecision>) -> Trace
         detail: "/x/.env".to_owned(),
         asked: decision.is_none().then_some(asked),
         decision,
+        settled: None,
     })
 }
 
@@ -36,6 +37,7 @@ fn question(session: SessionId, answer: Option<QuestionAnswer>) -> TraceEvent {
         options: vec!["File".to_owned(), "Keychain".to_owned()],
         answer,
         about: Vec::new(),
+        settled: None,
     })
 }
 

@@ -12,7 +12,7 @@ use ade_core::{
     Unsent, WindowId,
 };
 use ade_host::Letters;
-use ade_host::launch::{From, Kit};
+use ade_host::launch::{From, Kit, NightPhone};
 use ade_host::wire::{LedgerIs, Outfit, Spawn, ToHost, ToWindow};
 use ade_terminal::SpawnOptions;
 
@@ -134,6 +134,7 @@ fn outfit(folder: &Path) -> Outfit {
     Outfit {
         kit,
         worktrees: root.join("worktrees"),
+        phone: NightPhone::default(),
     }
 }
 

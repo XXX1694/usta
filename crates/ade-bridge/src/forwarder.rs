@@ -15,6 +15,8 @@ pub const SCRIPT_NAME: &str = "usta-hook";
 pub const SESSION_VARIABLE: &str = "USTA_SESSION";
 pub const SESSION_HEADER: &str = "x-usta-session";
 pub(crate) const ASK_HEADER: &str = "x-usta-ask";
+pub(crate) const PHONE_HEADER: &str = "x-usta-bridge";
+const PHONE_VARIABLE: &str = "CLAUDE_CODE_BRIDGE_SESSION_ID";
 pub(crate) const ASK_SECONDS: u32 = 3_600;
 const MODES: [&str; 5] = ["ask", "guard", "keep", "notify", "status"];
 const TRIES_AT_A_SOCKET: u32 = 8;
@@ -186,6 +188,8 @@ pause={PAUSE_SECONDS}
 patience={TRIES_OF_A_QUESTION}
 [ -e "$endpoint" ] || exit 0
 curl="$(command -v curl)" || exit 0
+phone="${{{PHONE_VARIABLE}:-}}"
+case "$phone" in *[!A-Za-z0-9_-]*) phone= ;; esac
 
 is_a_number() {{
   case "$1" in
@@ -206,7 +210,7 @@ finds_usta() {{
 }}
 
 call() {{
-  exec "$curl" -q --noproxy '*' ${{socket:+--unix-socket "$socket"}} -s -f -m "$1" -X POST -H 'Content-Type: application/json' -H 'Expect:' -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" ${{ask:+-H "X-Usta-Ask: $ask"}} --data-binary @- "$usta/$2" 2>/dev/null
+  exec "$curl" -q --noproxy '*' ${{socket:+--unix-socket "$socket"}} -s -f -m "$1" -X POST -H 'Content-Type: application/json' -H 'Expect:' -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" ${{ask:+-H "X-Usta-Ask: $ask"}} ${{phone:+-H "X-Usta-Bridge: $phone"}} --data-binary @- "$usta/$2" 2>/dev/null
 }}
 
 is_recent() {{

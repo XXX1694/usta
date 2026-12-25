@@ -4,6 +4,7 @@ use ade_words::{Told, Tongue, said_in};
 use serde_json::Value;
 
 use super::Live;
+use super::afterwards::End;
 use super::running::goes_on_in_the_background;
 use crate::agent::Agent;
 use crate::describe::{first_line, said_line, shorten};
@@ -15,6 +16,7 @@ use crate::trouble::Failure;
 
 const TITLE: usize = 72;
 const SUMMARY: usize = 120;
+const DENIED: &str = "permission_denied";
 
 fn key_of(id: &Value) -> String {
     match id {
@@ -165,7 +167,13 @@ impl Live {
             } if by.is_main() => self.task(&task_id, &task_subject, TaskState::Done),
             HookKind::PreCompact { trigger } if by.is_main() => self.compacting(&trigger),
             HookKind::PostCompact if by.is_main() => self.compacted(),
-            HookKind::Interrupt => self.interrupted(&by, bus),
+            HookKind::Interrupt { reason } => {
+                let end = match reason == DENIED {
+                    true => End::Denied,
+                    false => End::Interrupted,
+                };
+                self.interrupted(&by, end, bus);
+            }
             HookKind::SessionEnd { .. } => {
                 self.leave(bus);
                 if matches!(

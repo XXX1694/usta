@@ -42,6 +42,7 @@ fn request(of: &TaskSession, tool: &str, asked: Asked) -> TraceEvent {
         detail,
         asked: Some(asked),
         decision: None,
+        settled: None,
     })
 }
 

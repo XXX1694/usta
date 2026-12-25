@@ -81,6 +81,11 @@ impl TaskSession {
         self
     }
 
+    pub fn wanting_the_phone(mut self, wanted: Option<bool>) -> Self {
+        self.phone.wanted = wanted;
+        self
+    }
+
     pub fn with_timestamps(mut self, created_at: DateTime<Utc>, updated_at: DateTime<Utc>) -> Self {
         self.created_at = created_at;
         self.updated_at = updated_at;

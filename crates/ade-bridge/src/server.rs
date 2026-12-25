@@ -25,10 +25,11 @@ use tokio::sync::{mpsc, oneshot};
 use crate::doorstep::Bound;
 use crate::engine::{Step, Told};
 use crate::event::{HookEvent, HookKind};
-use crate::forwarder::SESSION_HEADER;
+use crate::forwarder::{PHONE_HEADER, SESSION_HEADER};
 use crate::guards::Guards;
 use crate::key::Key;
 use crate::overwrite::{LONGEST_LOOK, within};
+use crate::phone::as_a_sign;
 use crate::private::OUR_TOOLS;
 use crate::status::StatusLine;
 use crate::tools::{Asked, Caller, TOOL_USE_HEADER, Tools, as_tool_use};
@@ -46,6 +47,7 @@ pub(crate) struct Looked {
     pub(crate) is_password: bool,
     pub(crate) plan: Option<String>,
     pub(crate) is_refused: bool,
+    pub(crate) may_be_shown: bool,
 }
 
 #[derive(Debug)]
@@ -116,6 +118,7 @@ pub(crate) struct Shared {
     visits: Arc<AtomicU64>,
     tools: Option<Arc<dyn Tools>>,
     patience: Duration,
+    prefs: Arc<Path>,
 }
 
 impl Shared {
@@ -125,6 +128,7 @@ impl Shared {
         guards: Guards,
         tools: Option<Arc<dyn Tools>>,
         patience: Duration,
+        prefs: &Path,
     ) -> Self {
         Self {
             key,
@@ -133,6 +137,7 @@ impl Shared {
             visits: Arc::default(),
             tools,
             patience,
+            prefs: Arc::from(prefs),
         }
     }
 
@@ -234,6 +239,11 @@ fn session_in(headers: &HeaderMap) -> Option<SessionId> {
     given.to_str().ok()?.trim().parse().ok()
 }
 
+fn phone_in(headers: &HeaderMap) -> Option<String> {
+    let given = headers.get(PHONE_HEADER)?.to_str().ok()?;
+    as_a_sign(given.trim()).map(str::to_owned)
+}
+
 fn same(left: &[u8], right: &[u8]) -> bool {
     left.len() == right.len()
         && left
@@ -264,6 +274,7 @@ async fn notify(
     };
     match event(&name, &body) {
         Ok(mut event) => {
+            event.common.phone = phone_in(&headers);
             tell_who_calls(&shared, session, &event);
             name_what_it_is_about(&shared, session, &mut event).await;
             let _ = shared.incoming.send(Incoming::Event { session, event });

@@ -124,7 +124,7 @@ impl Live {
         response: &Value,
         bus: &EventBus,
     ) {
-        self.permission_settled(by, tool, input, PermissionDecision::AllowOnce, bus);
+        self.it_ran(by, tool, input, bus);
         if tool == QUESTION_TOOL {
             self.questions_answered(by, response, bus);
             return;
@@ -194,7 +194,7 @@ impl Live {
         error: &Value,
         bus: &EventBus,
     ) {
-        self.permission_settled(by, tool, input, PermissionDecision::Deny, bus);
+        self.it_ran(by, tool, input, bus);
         if is_silent(tool) {
             return;
         }
@@ -258,6 +258,7 @@ impl Live {
                 detail: what,
                 asked: None,
                 decision: Some(PermissionDecision::Deny),
+                settled: None,
             });
         bus.publish_trace(event.finished());
         if let Some(row) = self.tools.end_known(call.tool_use_id.as_deref()) {

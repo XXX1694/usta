@@ -186,6 +186,8 @@ const MIGRATIONS: &[&str] = &[
     );
     INSERT OR IGNORE INTO spending_totals (session_id, total) SELECT id, -1 FROM sessions;",
     super::queue::TABLES,
+    "ALTER TABLE sessions ADD COLUMN phone_wanted INTEGER;
+    ALTER TABLE sessions ADD COLUMN phone_seen_at INTEGER;",
 ];
 
 pub(super) fn supported_version() -> u32 {

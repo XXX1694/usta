@@ -82,6 +82,7 @@ fn an_answer_the_host_does_not_take_brings_the_card_back(cx: &mut TestAppContext
         detail: "make ship".to_owned(),
         asked: None,
         decision: None,
+        settled: None,
     };
     let request = trace(&running, TraceKind::Permission, "Bash").with_payload(request);
     let card = request.id;

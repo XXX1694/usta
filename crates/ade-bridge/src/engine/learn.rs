@@ -1,13 +1,22 @@
 use std::path::PathBuf;
 
 use ade_core::wish::Place;
-use ade_core::{AgentStatus, EventBus, ModelChoice, PermissionMode, TaskSession};
+use ade_core::{AgentStatus, EventBus, ModelChoice, OnThePhone, PermissionMode, TaskSession};
 use ade_words::{Told, Tongue, said_in};
 
 use super::trouble::known_to_both;
 use super::{Live, MODE_GRACE};
 use crate::agent::Agent;
 use crate::event::Common;
+
+fn learned(heard: &TaskSession, ours: &TaskSession) -> OnThePhone {
+    let (heard, ours) = (&heard.phone, &ours.phone);
+    OnThePhone {
+        link: ours.link.clone(),
+        wanted: ours.wanted.or(heard.wanted),
+        seen_at: ours.seen_at.max(heard.seen_at),
+    }
+}
 
 impl Live {
     pub(super) fn place(&self) -> Place<'_> {
@@ -122,6 +131,7 @@ impl Live {
         merged.cleared_at = ours.cleared_at.max(heard.cleared_at);
         merged.turn_started_at = ours.turn_started_at;
         merged.waits_for_subagents = ours.waits_for_subagents;
+        merged.phone = learned(heard, ours);
         merged.commands_left_running = ours.commands_left_running;
         merged.gate_status = ours.gate_status;
         merged.tasks.clone_from(&ours.tasks);

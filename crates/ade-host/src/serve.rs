@@ -22,6 +22,7 @@ use crate::frame::{Frame, LONGEST_FROM_A_WINDOW};
 use crate::greeting::is_met;
 use crate::lock::Lock;
 use crate::outbox::{Next, Outbox};
+use crate::phone::Phone;
 use crate::place::Place;
 use crate::queue::Grounds;
 use crate::seats::Seats;
@@ -60,10 +61,12 @@ pub async fn run(
         None => None,
     };
     let need = watch::Sender::new(Need::default());
+    let seats = Arc::<Seats>::default();
+    let phone = Phone::beside(&bus, &seats);
     let needs = who_needs_more(who_works(&bus), need.subscribe());
+    let needs = who_needs_more(needs, phone.need.clone());
     let awake = keeps_awake(needs, MacDoor::default());
     let mut door = Door::opens(place, lock)?;
-    let seats = Arc::<Seats>::default();
     let windows = watch::Sender::new(0);
     let grounds = bridge.as_ref().map(|bridge| Grounds {
         seats: Arc::clone(&seats),
@@ -117,6 +120,7 @@ pub async fn run(
         }
     };
     let lock = door.closes();
+    drop(phone);
     host.clerk.lets_the_queue_rest().await;
     let stopped = end_all(&host.seats).await;
     if let Some(bridge) = bridge {

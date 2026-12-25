@@ -68,6 +68,7 @@ impl Live {
                     }
                 }
                 Entry::Note(note) => self.takes_the_cost(&note, bus),
+                Entry::Phone(link) => self.has_a_link(link),
                 Entry::Text(text) => {
                     if !self.streamed {
                         self.say(&text, bus);

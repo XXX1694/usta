@@ -182,6 +182,7 @@ pub(in super::super) fn permission(
         detail,
         asked,
         decision,
+        settled,
     } = &event.payload
     else {
         return div().into_any_element();

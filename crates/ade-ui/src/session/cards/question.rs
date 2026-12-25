@@ -40,6 +40,7 @@ pub(in super::super) fn question(
         options,
         about,
         answer,
+        settled,
     } = &event.payload
     else {
         return div().into_any_element();

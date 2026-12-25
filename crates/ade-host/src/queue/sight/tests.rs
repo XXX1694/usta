@@ -32,6 +32,7 @@ fn permission(tool: &str, decision: Option<PermissionDecision>) -> TracePayload 
         detail: String::new(),
         asked: None,
         decision,
+        settled: None,
     }
 }
 
@@ -42,6 +43,7 @@ fn question(answer: Option<QuestionAnswer>) -> TracePayload {
         options: Vec::new(),
         about: Vec::new(),
         answer,
+        settled: None,
     }
 }
 

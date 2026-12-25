@@ -16,6 +16,7 @@ use thiserror::Error;
 pub use self::appearance::{Density, LookChoice, TEXT_SIZES, TextSize};
 pub use self::written::NotUnderstood;
 use crate::model::{Effort, ModelChoice};
+use crate::phone::PhoneAsks;
 use crate::session::PermissionMode;
 
 pub const PREFS_FILE: &str = "settings.json";
@@ -68,6 +69,10 @@ pub struct Prefs {
     pub text_size: TextSize,
     #[serde(deserialize_with = "known_or_usual")]
     pub density: Density,
+    #[serde(deserialize_with = "known_or_usual")]
+    pub phone_asks: PhoneAsks,
+    #[serde(deserialize_with = "known_or_usual")]
+    pub queue_phone: bool,
     #[serde(with = "appearance::tongue")]
     pub tongue: Option<Tongue>,
     #[serde(skip)]
@@ -93,6 +98,8 @@ impl Default for Prefs {
             look: LookChoice::default(),
             text_size: TextSize::default(),
             density: Density::default(),
+            phone_asks: PhoneAsks::default(),
+            queue_phone: false,
             tongue: None,
             not_understood: NotUnderstood::default(),
         }

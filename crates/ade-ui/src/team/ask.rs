@@ -48,6 +48,7 @@ fn read(event: &TraceEvent) -> Option<Asked> {
             detail,
             asked,
             decision: None,
+            ..
         } => {
             let asked = asked.as_ref();
             let text = asked.map_or(detail.as_str(), |asked| asked.text.as_str());
