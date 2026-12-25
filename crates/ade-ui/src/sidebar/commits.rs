@@ -14,7 +14,7 @@ use gpui_kit::{
 };
 
 use super::Sidebar;
-use super::floors::Floor;
+use super::floors::{self, Floor};
 use crate::column_head::edge;
 use crate::commits::{Chronicle, Tree, distance};
 use crate::files::Files;
@@ -54,7 +54,7 @@ impl Commits {
             chronicle,
             tree,
             files,
-            floors: HashMap::new(),
+            floors: floors::kept(cx),
             hidden: false,
             asked: None,
             was_open: false,

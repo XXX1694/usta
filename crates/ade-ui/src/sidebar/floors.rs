@@ -1,3 +1,6 @@
+use std::collections::HashMap;
+
+use ade_core::ProjectId;
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -10,7 +13,7 @@ use crate::closed::Part;
 use crate::files::Files;
 use crate::focus::Keyboard as _;
 use crate::tokens::space;
-use crate::{fill, ids};
+use crate::{fill, ids, layout_memory};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Floor {
@@ -33,6 +36,11 @@ impl Floor {
             Floor::Commits => ids::FLOOR_COMMITS,
         }
     }
+}
+
+pub(super) fn kept(cx: &App) -> HashMap<ProjectId, Floor> {
+    let with_files = layout_memory::current(cx).with_files.into_iter();
+    with_files.map(|project| (project, Floor::Files)).collect()
 }
 
 impl Sidebar {
@@ -59,6 +67,12 @@ impl Sidebar {
             return;
         };
         if self.commits.floors.insert(project, floor) != Some(floor) {
+            layout_memory::change(cx, |kept| {
+                kept.with_files.retain(|known| *known != project);
+                if floor == Floor::Files {
+                    kept.with_files.push(project);
+                }
+            });
             let is_shown = !self.commits_hidden();
             self.show_commits(is_shown, cx);
         }
