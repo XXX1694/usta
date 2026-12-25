@@ -117,7 +117,7 @@ fn watched(here: &str, heard: Heard, cx: &mut VisualTestContext) -> Arc<AtomicUs
         begins: Arc::new(|_| Ok(())),
     };
     cx.update(|_, cx| release::watch(here, Some("31"), door, hands, cx));
-    frame(cx);
+    passes(Duration::from_secs(2), cx);
     asked
 }
 

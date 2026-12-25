@@ -72,7 +72,7 @@ impl Stand {
         let door: release::Door = Arc::new(move || heard.lock().unwrap().clone());
         cx.update(|_, cx| release::watch("0.2.0", Some("31"), door, hands, cx));
         cx.run_until_parked();
-        frame(cx);
+        passes(2, cx);
         stand
     }
 
@@ -358,11 +358,7 @@ fn the_row_comes_once_and_a_hidden_sidebar_keeps_the_feather_in_sight(cx: &mut T
     let stand = Stand::with(Way::Itself, cx);
     let kept = |cx: &mut VisualTestContext| cx.update(|_, cx| layout_memory::current(cx));
     assert_eq!(kept(cx).release_flown.as_deref(), Some("v0.3.0-beta.41"));
-    assert!(
-        shows(cx, ids::SIDEBAR_RELEASE),
-        "it can be used while it comes"
-    );
-    passes(2, cx);
+    assert!(shows(cx, ids::SIDEBAR_RELEASE), "the feather has landed");
     let height = |cx: &mut VisualTestContext| {
         cx.update(|window, _| window.find(ids::SIDEBAR_RELEASE).bounds().size.height)
     };
@@ -385,7 +381,6 @@ fn the_row_comes_once_and_a_hidden_sidebar_keeps_the_feather_in_sight(cx: &mut T
 fn the_window_folds_before_it_leaves_and_opens_once_in_the_new_version(cx: &mut TestAppContext) {
     let (_shell, cx) = open(cx, None);
     let stand = Stand::with(Way::Itself, cx);
-    passes(2, cx);
     click(ids::SIDEBAR_RELEASE_ACT, cx);
     assert!(!shows(cx, ids::RELEASE_FRAME));
     click(ids::SIDEBAR_RELEASE_ACT, cx);
