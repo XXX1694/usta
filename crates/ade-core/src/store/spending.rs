@@ -124,7 +124,7 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::session::Spent;
+    use crate::spent::Spent;
 
     #[test]
     fn only_what_is_new_is_counted() {
@@ -160,7 +160,7 @@ mod tests {
 
     #[test]
     fn a_conversation_that_was_resumed_counts_from_nothing() {
-        let store = Store::in_memory().unwrap();
+        let store = Store::open_in_memory().unwrap();
         let mut session = TaskSession::new("Trip totals", "", "/work/harbor");
         let begun = time::now();
         let mut spends = |dollars: f64, began: DateTime<Utc>| {
