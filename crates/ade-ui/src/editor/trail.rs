@@ -20,12 +20,15 @@ impl Stop {
     fn is_near(&self, other: &Self) -> bool {
         self.path == other.path && self.line.abs_diff(other.line) <= NEAR
     }
+
+    fn is_here(&self, other: &Self) -> bool {
+        self.path == other.path && self.line == other.line
+    }
 }
 
 fn put(stops: &mut Vec<Stop>, stop: Stop) {
-    if stops.last().is_none_or(|last| !last.is_near(&stop)) {
-        stops.push(stop);
-    }
+    stops.pop_if(|last| last.is_near(&stop));
+    stops.push(stop);
     if stops.len() > LONGEST {
         stops.remove(0);
     }
@@ -34,7 +37,7 @@ fn put(stops: &mut Vec<Stop>, stop: Stop) {
 fn step(from: &mut Vec<Stop>, to: &mut Vec<Stop>, here: Option<Stop>) -> Option<Stop> {
     let mut next = from.pop()?;
     while let Some(here) = &here
-        && next.is_near(here)
+        && next.is_here(here)
     {
         next = from.pop()?;
     }
@@ -96,11 +99,20 @@ mod tests {
         let mut trail = Trail::default();
         trail.leaves(at("a", 10));
         trail.leaves(at("a", 12));
-        assert_eq!(trail.goes_back(Some(at("b", 1))), Some(at("a", 10)));
+        assert_eq!(trail.goes_back(Some(at("b", 1))), Some(at("a", 12)));
         trail.leaves(at("a", 40));
         assert_eq!(trail.goes_ahead(Some(at("c", 1))), None);
         trail.moves(Path::new("a"), Path::new("z"));
         assert_eq!(trail.goes_back(Some(at("c", 1))), Some(at("z", 40)));
         assert_eq!(trail.goes_back(Some(at("z", 41))), None);
+    }
+
+    #[test]
+    fn a_leap_of_two_lines_is_taken_back_too() {
+        let mut trail = Trail::default();
+        trail.leaves(at("a", 90));
+        trail.leaves(at("a", 3));
+        assert_eq!(trail.goes_back(Some(at("a", 1))), Some(at("a", 3)));
+        assert_eq!(trail.goes_back(Some(at("a", 3))), Some(at("a", 90)));
     }
 }
