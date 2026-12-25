@@ -84,6 +84,7 @@ impl Flow<'_> {
             Item::More(key, rest) => self.more(*key, *rest, window, cx),
             Item::QueueTop(top) => top.drawn(cockpit, cx),
             Item::Task(line) => line.drawn(cockpit, keys, window, cx),
+            Item::Routine(line) => line.drawn(cockpit, keys, window, cx),
             Item::Over(over, _) => over.drawn(cockpit, keys, window, cx),
             Item::Collision(piece) => piece.drawn(cockpit, keys, window, cx),
             Item::AddTask => queue::add_task(cockpit, keys, window, cx),
