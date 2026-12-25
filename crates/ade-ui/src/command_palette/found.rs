@@ -7,6 +7,7 @@ use ade_files::search::Hit;
 use ade_words as say;
 use gpui_kit::SharedString;
 
+use super::asked::Sign;
 use super::face::Face;
 use super::foot::nothing_with;
 use super::rows::{Kind, Row, Target, found_row};
@@ -105,10 +106,15 @@ pub(super) fn rest_row(kind: Kind, left: usize) -> Row {
     found_row(label, Target::Rest(kind), Face::Quiet)
 }
 
-pub(super) fn in_text_row(words: &str) -> Row {
+pub(super) fn in_text_row(words: &str, is_instead: bool) -> Row {
     let label = say::commands::search_the_text(words);
     let target = Target::InText(words.to_owned());
-    found_row(label, target, Face::Sign("%"))
+    let sign = Sign::Text.letter();
+    let face = match is_instead {
+        true => Face::Instead(sign),
+        false => Face::Sign(sign),
+    };
+    found_row(label, target, face)
 }
 
 pub(super) fn nowhere_row(told: String) -> Row {

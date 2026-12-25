@@ -65,6 +65,7 @@ pub(super) enum AtRest {
 pub struct Section {
     pub kind: Kind,
     pub title: &'static str,
+    pub told: Option<SharedString>,
     pub rows: Vec<Rc<Row>>,
 }
 
@@ -239,7 +240,12 @@ pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
     ]
     .into_iter()
     .filter(|(_, _, rows)| !rows.is_empty())
-    .map(|(kind, title, rows)| Section { kind, title, rows })
+    .map(|(kind, title, rows)| Section {
+        kind,
+        title,
+        told: None,
+        rows,
+    })
     .collect()
 }
 
@@ -278,6 +284,7 @@ impl Row {
             Face::More
             | Face::Quiet
             | Face::Nothing
+            | Face::Instead(_)
             | Face::Plain
             | Face::Sign(_)
             | Face::File(_)
@@ -306,6 +313,7 @@ fn at_rest(sections: &[Section]) -> Vec<Section> {
         Section {
             kind: section.kind,
             title: section.title,
+            told: None,
             rows: rows.cloned().collect(),
         }
     });
@@ -343,7 +351,15 @@ fn found_as_typed(
     let among = |rows: &[Rc<Row>], kind, title| {
         let (best, rows) = ranked(rows, |row| row.hit(sought));
         let rows = rows.into_iter().cloned().collect();
-        best.map(|best| (best, Section { kind, title, rows }))
+        best.map(|best| {
+            let section = Section {
+                kind,
+                title,
+                told: None,
+                rows,
+            };
+            (best, section)
+        })
     };
     let (earlier, stands) = earlier;
     let earlier = among(earlier, Kind::Earlier, say::commands::earlier());

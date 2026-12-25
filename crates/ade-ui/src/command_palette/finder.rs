@@ -12,6 +12,7 @@ use gpui_kit::{App, Context, Entity, Global, Task};
 use super::Palette;
 use super::arranged::{Sources, arranged, only_commands, resting, section};
 use super::asked::{Asked, Sign};
+use super::foot::nothing_with;
 use super::found::{Look, in_text_row, new_file_row, nothing_row, nowhere_row, spot_row};
 use super::in_text::InText;
 use super::rows::{Kind, Row, Section};
@@ -130,20 +131,25 @@ impl Finder {
         }
     }
 
-    fn further(&self, is_nothing: bool) -> Vec<Rc<Row>> {
+    fn further(&self, is_told: bool, has_found: bool) -> Section {
         let words = self.asked.words.trim();
-        let rows = match (is_nothing, self.asked.spot.is_some()) {
+        let is_for_a_line = self.asked.spot.is_some();
+        let rows = match (has_found, is_told) {
             _ if words.is_empty() => Vec::new(),
-            (true, true) => vec![nothing_row(words)],
-            (false, true) => Vec::new(),
-            (true, false) => vec![
-                nothing_row(words),
-                in_text_row(words),
+            (true, _) if is_for_a_line => Vec::new(),
+            (true, _) => vec![in_text_row(words, false)],
+            (false, false) => Vec::new(),
+            (false, true) if is_for_a_line => vec![nothing_row(words)],
+            (false, true) => vec![
+                in_text_row(words, true),
                 new_file_row(&self.look.root, self.in_front.as_deref(), words),
             ],
-            (false, false) => vec![in_text_row(words)],
         };
-        rows.into_iter().map(Rc::new).collect()
+        let is_instead = !has_found && is_told && !is_for_a_line && !words.is_empty();
+        Section {
+            told: is_instead.then(|| nothing_with(words).into()),
+            ..section(Kind::Further, rows.into_iter().map(Rc::new).collect())
+        }
     }
 }
 
@@ -251,7 +257,7 @@ impl Palette {
         };
         let from = finder.sources(self);
         let (mut best, mut meant) = (None, self.sought.clone());
-        let shown: Vec<Section> = match finder.asked.sign {
+        let mut shown: Vec<Section> = match finder.asked.sign {
             Sign::Text => vec![section(Kind::Best, finder.in_text.rows())],
             Sign::Line => vec![section(Kind::Best, vec![Rc::new(finder.at_a_line(cx))])],
             Sign::Commands => {
@@ -270,14 +276,18 @@ impl Palette {
                 best = arranged.best.map(|row| (finder.asked.clone(), row));
                 meant = arranged.sought;
                 let talks = self.talks.section();
-                let is_told = !self.talks.is_asked() && finder.index.is_some();
-                let is_nothing = best.is_none() && talks.is_none() && is_told;
-                let further = finder.further(is_nothing);
+                let is_read = finder.index.is_some() && !finder.is_ranking;
+                let is_told = is_read && !self.talks.is_asked();
+                let has_found = best.is_some() || talks.is_some();
+                let further = finder.further(is_told, has_found);
                 let talks = talks.unwrap_or_else(|| section(Kind::Talks, Vec::new()));
-                let last = [talks, section(Kind::Further, further)];
+                let last = [talks, further];
                 arranged.sections.into_iter().chain(last).collect()
             }
         };
+        let is_empty = |section: &Section| section.rows.is_empty();
+        let ahead = shown.iter().take_while(|section| is_empty(section)).count();
+        shown.drain(..ahead);
         (self.shown, self.meant) = (shown, meant);
         if let Some(finder) = &mut self.finder {
             finder.best = best;

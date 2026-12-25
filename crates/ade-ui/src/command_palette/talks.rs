@@ -37,6 +37,7 @@ impl Talks {
         (!self.rows.is_empty()).then(|| Section {
             kind: Kind::Talks,
             title: say::commands::in_conversations(),
+            told: None,
             rows: self.rows.clone(),
         })
     }

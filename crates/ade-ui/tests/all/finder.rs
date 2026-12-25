@@ -158,8 +158,8 @@ fn the_text_of_the_project_is_searched_with_what_is_not_saved(cx: &mut TestAppCo
 #[gpui_kit::test]
 fn nothing_found_leads_into_the_text_and_to_a_new_file(cx: &mut TestAppContext) {
     let mut yard = yard(cx, &SHOP);
-    yard.writes("README.md", "The basket is empty.\n");
-    yard.seeks("basket");
+    yard.writes("README.md", "The harbour is empty.\n");
+    yard.seeks("harbour");
     assert!(yard.finds_nothing(), "no name is like it");
     yard.presses("enter");
     assert!(yard.has_a_palette(), "the word is looked for in the text");
