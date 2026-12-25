@@ -107,8 +107,8 @@ fn usual_bindings() -> Vec<KeyBinding> {
 }
 
 pub fn bind_keys(cx: &mut App) {
-    let of_others = own::of_others(cx);
     let of_usta = Layout::in_force(cx).bindings(cx);
+    let of_others = own::of_others(&of_usta, cx);
     cx.clear_key_bindings();
     cx.bind_keys(of_others);
     cx.bind_keys(closed::open_bindings(of_usta));

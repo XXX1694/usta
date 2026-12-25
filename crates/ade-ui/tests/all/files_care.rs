@@ -73,6 +73,13 @@ impl Yard<'_> {
         self.presses("enter");
     }
 
+    fn waits_for_the_file(&mut self, name: &str) {
+        let path = self.path(name);
+        wait_until(self.cx, "the file under its new name", |_| path.is_file());
+        frame(self.cx);
+        frame(self.cx);
+    }
+
     fn makes(&mut self, name: &str) {
         self.cx.dispatch_action(shortcuts::NewCodeFile);
         frame(self.cx);
@@ -169,7 +176,7 @@ fn an_unsaved_text_goes_with_its_file_when_the_tab_is_closed(cx: &mut TestAppCon
     yard.takes_the_keyboard();
     yard.presses("end");
     yard.renames("NOTES.md");
-    assert!(yard.path("NOTES.md").is_file());
+    yard.waits_for_the_file("NOTES.md");
     yard.opens("NOTES.md");
     assert_eq!(yard.text(), "mine text\n");
 }
@@ -181,7 +188,7 @@ fn an_unsaved_text_goes_with_its_folder(cx: &mut TestAppContext) {
     yard.takes_the_keyboard();
     yard.presses("home");
     yard.renames("src");
-    assert!(yard.path("src/basket/total.dart").is_file());
+    yard.waits_for_the_file("src/basket/total.dart");
     yard.opens("src/basket/total.dart");
     assert_eq!(yard.text(), "mine text\n");
 }
