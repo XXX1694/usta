@@ -8,8 +8,10 @@ use tokio::net::UnixStream;
 use crate::window::{PATIENCE, Room, Window, program};
 
 fn lives(process: &str) -> bool {
-    let told = Command::new("/bin/ps").args(["-o", "stat=", "-p", process]);
-    let told = { told }.output().unwrap();
+    let told = Command::new("/bin/ps")
+        .args(["-o", "stat=", "-p", process])
+        .output()
+        .unwrap();
     let told = String::from_utf8(told.stdout).unwrap();
     !told.trim().is_empty() && !told.trim().starts_with('Z')
 }
