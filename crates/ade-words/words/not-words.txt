@@ -179,6 +179,9 @@ ade-ui/src/trouble/report.rs
 # not moved yet
 ade-bridge/src/engine/
 ade-git/src/error.rs
+ade-lsp/src/recipe.rs
+ade-lsp/src/wire.rs
+ade-ui/src/outside.rs
 ade-project/src/config.rs
 ade-project/src/gates.rs
 ade-project/src/gates/
@@ -266,6 +269,10 @@ Report: {}
  passed on 
  was stopped, 
 '
+CodePage || (CodePage > Input)
+CodePage AtAPlace
+qwertyuiop[]asdfghjkl;'zxcvbnm,.`QWERTYUIOP{}ASDFGHJKL:\"ZXCVBNM<>~
+(CodePage && AtAPlace) || ((CodePage && AtAPlace) > Input)
 usta-host run --data <folder> [--store <file>] [--journal <folder>]\nusta-host stop --data <folder>\nusta-host --version
 usta-host {}
 The host of Usta {} starts
@@ -278,7 +285,10 @@ Helvetica
 Arial
 IBM Plex Sans
 Lilex
+(?P<path>(?:~|\.{1,2})?/?(?:[\w@+.\-]+/)*[\w@+\-]*\.?[\w@+\-]*(?:\.[\w@+\-]+)*)
+Aa
 Process completed with exit code
 panicked at
 Error:
 not ok
+Pods

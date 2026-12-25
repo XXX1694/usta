@@ -26,7 +26,7 @@ pub use aside::{Board, DOOR, LIMIT, fetch, read_with, serve};
 pub(crate) use delivery::{Delivery, News};
 pub use picture::Failed;
 pub(crate) use picture::{has_to_be_turned, settle, settle_guarded, turned};
-pub(crate) use seen::{Kind, Seen, is_a_picture, look};
+pub(crate) use seen::{Kind, Seen, is_a_picture, look, look_at, without_lines};
 
 const INBOX: &str = "dropped";
 const KEPT_FOR: Duration = Duration::from_secs(30 * 24 * 60 * 60);

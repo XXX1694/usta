@@ -95,6 +95,21 @@ pub fn ask_with_another_way(
     put(question.title, question.note, choice, window, cx);
 }
 
+pub fn ask_with_another_way_out_of_the_blue(
+    question: Question,
+    label: &'static str,
+    window: &mut Window,
+    cx: &mut App,
+    answered: impl Fn(&mut Window, &mut App) + 'static,
+    taken: impl Fn(&mut Window, &mut App) + 'static,
+) {
+    let mut choice = Choice::new(question.answer, question.weight, answered, cx);
+    choice.other = Some(Other::new(label, Weight::Usual, taken, cx));
+    let safe = choice.no.clone();
+    put(question.title, question.note, choice, window, cx);
+    safe.focus(window, cx);
+}
+
 pub fn tell_with_another_way(
     question: Question,
     told: SharedString,

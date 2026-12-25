@@ -42,6 +42,7 @@ mod message_acts;
 pub(crate) mod notice;
 mod pages;
 mod pair;
+mod paths;
 mod prompt;
 pub(crate) mod queue;
 pub(crate) mod reader;
@@ -90,7 +91,7 @@ use gpui_kit::{
 };
 
 use crate::board::Moved;
-use crate::cockpit::{Change, Cockpit};
+use crate::cockpit::{Change, Cockpit, ToTheChat};
 use crate::drawing;
 use crate::focus::Walk;
 use crate::look::Look;
@@ -158,7 +159,7 @@ pub struct SessionView {
     pair: pair::Paired,
     life: life::Life,
     pointed: Option<EventId>,
-    _subscriptions: [Subscription; 10],
+    _subscriptions: [Subscription; 11],
 }
 
 impl SessionView {
@@ -199,6 +200,15 @@ impl SessionView {
                     }
                 }),
                 cx.subscribe_in(
+                    &cockpit,
+                    window,
+                    |this, _, given: &ToTheChat, window, cx| {
+                        if !this.is_behind() {
+                            this.takes_a_place(given.0.as_deref(), window, cx);
+                        }
+                    },
+                ),
+                cx.subscribe_in(
                     &composer,
                     window,
                     |this, _, event: &InputEvent, window, cx| match event {
@@ -230,6 +240,7 @@ impl SessionView {
                 cx.subscribe(&desk, |_, _, _: &Moved, cx| cx.notify()),
                 cx.on_app_quit(Self::save_unsent),
             ];
+        paths::stands(cockpit.downgrade(), cx);
         Self {
             cockpit,
             shown: None,
@@ -334,6 +345,8 @@ impl Render for SessionView {
         self.hide_what_is_told_below(cx);
         self.begin_frame();
         let sheet = self.sheet();
+        let is_aside = self.cockpit.read(cx).shows_the_chat_aside();
+        let head = (!is_aside).then(|| self.head(&session, project.as_deref(), window, cx));
         v_flex()
             .relative()
             .size_full()
@@ -342,7 +355,7 @@ impl Render for SessionView {
                 |at| at.size.width,
                 cx.entity(),
             ))
-            .child(self.head(&session, project.as_deref(), window, cx))
+            .children(head.map(IntoElement::into_any_element))
             .children(tasks::checklist(
                 &session,
                 (

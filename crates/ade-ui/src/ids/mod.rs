@@ -7,6 +7,7 @@ mod back;
 mod bar;
 mod board;
 mod changes;
+mod code;
 mod commits;
 mod composer;
 mod connections;
@@ -38,6 +39,7 @@ pub use back::*;
 pub use bar::*;
 pub use board::*;
 pub use changes::*;
+pub use code::*;
 pub use commits::*;
 pub use composer::*;
 pub use connections::*;
@@ -103,6 +105,7 @@ pub const CHANGES_PR: &str = "changes-pr";
 pub const CHANGES_PR_OVER: &str = "changes-pr-over";
 pub const CHANGES_PR_UNDER: &str = "changes-pr-under";
 pub const CHANGES_MORE: &str = "changes-more";
+pub const CHANGES_FINISH_MERGE: &str = "changes-finish-merge";
 pub const CHANGES_CONFLICTS: &str = "changes-conflicts";
 pub const CHANGES_BEGIN_BRANCH: &str = "changes-begin-branch";
 pub const CHANGES_MERGE_SLOT: &str = "changes-merge-slot";
@@ -212,6 +215,10 @@ pub fn timeline_row(id: EventId) -> ElementId {
 
 pub fn timeline_detail(id: EventId) -> ElementId {
     scoped("timeline-detail", id.to_string())
+}
+
+pub fn told_place(id: EventId, line: usize) -> ElementId {
+    scoped("told-place", format!("{id}-{line}"))
 }
 
 pub fn emblem(id: EventId) -> ElementId {
@@ -347,6 +354,10 @@ pub fn sidebar_waiting(id: SessionId) -> ElementId {
 
 fn scoped(scope: &'static str, key: String) -> ElementId {
     ElementId::from((ElementId::from(scope), key))
+}
+
+pub fn palette_sign(letter: &str) -> ElementId {
+    scoped("palette-sign", letter.to_owned())
 }
 
 pub fn decided(card: EventId) -> ElementId {

@@ -10,6 +10,7 @@ mod back;
 mod begin;
 mod board;
 mod choices;
+mod code;
 mod commands;
 mod commits;
 mod decisions;
@@ -47,6 +48,7 @@ mod questions;
 mod queue_acts;
 mod queued;
 mod readiness;
+mod receive;
 mod rehouse;
 mod repair;
 mod review;
@@ -73,11 +75,12 @@ mod unsent;
 mod whereabouts;
 
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_bridge::{Health, Installer};
 use ade_core::{
-    AgentKind, BusRecv, BusSubscription, EventBus, Project, ProjectId, SessionId, Store, Surface,
+    AgentKind, BusSubscription, EventBus, Project, ProjectId, SessionId, Store, Surface,
     TaskSession, time, title_of,
 };
 use gpui_kit::prelude::*;
@@ -95,7 +98,8 @@ pub use commits::ReadCommit;
 pub use decisions::Kept as KeptDecision;
 pub use devices::surface_of;
 pub use docker::{AsksDocker, FindsDocker};
-pub use files::ShowFile;
+pub(crate) use files::is_a_file_near;
+pub use files::{EditFile, FileMoved, ShowFile, ToTheChat};
 pub use forge::{CheckLog, Drafted, Heard, PrDeed, Refusal, TakenIssue};
 pub(crate) use forge::{holds_a_key, issue_closed_by, order_of};
 pub use frame::{Fit, Lead, Want, Widths, fit};
@@ -119,6 +123,7 @@ pub use review::{GitAction, GitNote};
 pub use run::RunState;
 pub(crate) use server::TAKES_LONG;
 pub use setup::{ProjectSetup, Saved};
+pub use sharing::{Does, Edited, Hand, Where};
 pub use slots::{Along, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use spoken::{SpokenPlace, Talked};
 pub use stand_in::ForTheStage;
@@ -142,6 +147,7 @@ pub enum CenterView {
     Session,
     Project(ade_core::ProjectId),
     Board,
+    Code,
     Settings,
 }
 
@@ -151,6 +157,8 @@ pub struct Cockpit {
     terminals: Entity<Terminals>,
     selected: Option<SessionId>,
     view: CenterView,
+    before_code: CenterView,
+    file_in_front: Option<PathBuf>,
     leads_to: Option<navigation::Chapter>,
     pinned: Vec<SessionId>,
     panel_tab: PanelTab,
@@ -219,7 +227,7 @@ impl Cockpit {
         cx: &mut Context<Self>,
     ) -> Self {
         let terminals = cx.new(|_| Terminals::default());
-        let terminal_events = cx.subscribe(&terminals, Self::on_terminal_event);
+        let terminal_events = Self::hears_the_terminals(&terminals, cx);
         cx.observe_global::<crate::look::Look>(Self::holds_the_words)
             .detach();
         cx.observe_global::<crate::tongue::Spoken>(Self::says_it_anew)
@@ -232,6 +240,8 @@ impl Cockpit {
             terminals,
             selected: None,
             view: CenterView::Home,
+            before_code: CenterView::Home,
+            file_in_front: None,
             leads_to: None,
             pinned: Vec::new(),
             panel_tab: PanelTab::Changes,
@@ -364,68 +374,5 @@ impl Cockpit {
 
     pub fn skipped_events(&self) -> u64 {
         self.skipped
-    }
-
-    pub fn receive(&mut self, batch: Vec<BusRecv>, cx: &mut Context<Self>) {
-        let mut changes = Vec::new();
-        let busy = self.terminals.read(cx).busy_sessions(cx);
-        self.state.protect(
-            self.in_use()
-                .chain(self.earlier.wanted)
-                .chain(self.pinned.iter().copied())
-                .chain(busy),
-        );
-        self.looks_at_the_front();
-        let mut lagged = false;
-        for message in &batch {
-            match message {
-                BusRecv::Event(event) => self.state.apply(event, &mut changes),
-                BusRecv::Lagged(skipped) => {
-                    lagged = true;
-                    self.skipped += skipped;
-                    tracing::warn!(
-                        skipped,
-                        total = self.skipped,
-                        "the cockpit missed events from the bus"
-                    );
-                }
-                BusRecv::Closed => {}
-            }
-        }
-        for change in &changes {
-            if let Change::SessionRemoved(id) = *change {
-                self.lets_go_of(id, cx);
-            }
-            if let Change::TimelineTrimmed(id) = *change {
-                self.begins_anew(id);
-            }
-            cx.emit(*change);
-        }
-        self.follow_devices(&batch, cx);
-        self.hear_the_points(&batch, cx);
-        self.follow_edits(&batch);
-        self.hear_proofs(&batch);
-        self.hear_prs(&batch, cx);
-        self.hear_commits(&batch);
-        self.show_the_first_work(cx);
-        if changes.contains(&Change::Projects) {
-            self.review_hooks(cx);
-            self.look_at_the_ground(cx);
-        }
-        self.hear_answers(&changes);
-        self.confirm_modes(&changes, cx);
-        self.follow_questions(&changes, cx);
-        self.follow_setups(&changes, cx);
-        self.follow_git(&changes, cx);
-        self.follow_the_queue(&changes, cx);
-        self.follow_small_jobs(&changes, cx);
-        if lagged {
-            self.resync(cx);
-        }
-        if !batch.is_empty() {
-            self.follow_earlier(cx);
-            self.keep_looking(cx);
-            cx.notify();
-        }
     }
 }

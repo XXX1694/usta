@@ -76,6 +76,24 @@ impl SessionView {
         cx.notify();
     }
 
+    pub(in crate::session) fn takes_a_place(
+        &mut self,
+        path: Option<&Path>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let session = self.cockpit.read(cx).selected_session();
+        let Some(session) = session.map(|session| session.id) else {
+            return;
+        };
+        self.cockpit
+            .update(cx, |cockpit, cx| cockpit.comes_to_the_chat(session, cx));
+        if let Some(path) = path {
+            self.put_files(session, &[path.to_owned()], window, cx);
+        }
+        self.focus_composer(window, cx);
+    }
+
     pub fn put_files(
         &mut self,
         session: SessionId,

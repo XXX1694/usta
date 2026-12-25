@@ -382,6 +382,9 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         window.update(cx, |_, window, cx| {
             let cockpit = shell.read(cx).cockpit().clone();
             cockpit.update(cx, |cockpit, _| cockpit.use_worktrees(worktrees));
+            shell.update(cx, |shell, cx| {
+                shell.keeps_code_at(home.as_deref(), window, cx)
+            });
             connect(
                 &cockpit,
                 hearing,

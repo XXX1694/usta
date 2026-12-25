@@ -15,6 +15,8 @@ use crate::cockpit::{CenterView, Change, Cockpit, PanelWanted, Trouble};
 use crate::column_head::{self, Rule};
 use crate::commits::{Chronicle, Reader};
 use crate::demo;
+use crate::editor::page::CodePage;
+use crate::editor::tabs;
 use crate::fault;
 use crate::field;
 use crate::hints;
@@ -62,6 +64,7 @@ pub struct Shell {
     _opening: Task<()>,
     project: Entity<ProjectView>,
     board: Entity<BoardPage>,
+    code: Entity<CodePage>,
     chronicle: Entity<Chronicle>,
     reader: Entity<Reader>,
     columns: Entity<ResizableState>,
@@ -92,6 +95,7 @@ impl Shell {
         let panel = cx.new(|cx| Panel::new(cockpit.clone(), session.clone(), window, cx));
         let project = cx.new(|cx| ProjectView::new(cockpit.clone(), window, cx));
         let board = cx.new(|cx| BoardPage::new(cockpit.clone(), window, cx));
+        let code = cx.new(|cx| CodePage::new(cockpit.clone(), window, cx));
         let columns = cx.new(|_| ResizableState::default());
         let width = window.viewport_size().width;
         cockpit.update(cx, |cockpit, cx| {
@@ -172,6 +176,7 @@ impl Shell {
             sidebar: sidebar.clone(),
             session: session.clone(),
             services: panel.read(cx).services().clone(),
+            code: code.clone(),
         };
         let bar = cx.new(|cx| Bar::new(cockpit.clone(), around, cx));
         Self {
@@ -189,6 +194,7 @@ impl Shell {
             _opening: Task::ready(()),
             project,
             board,
+            code,
             chronicle,
             reader,
             columns,
@@ -248,7 +254,10 @@ impl Render for Shell {
             || fit.beside
             || matches!(
                 shown,
-                CenterView::Project(_) | CenterView::Board | CenterView::Settings
+                CenterView::Project(_)
+                    | CenterView::Board
+                    | CenterView::Code
+                    | CenterView::Settings
             ) {
             Vec::new()
         } else if in_session {
@@ -278,6 +287,8 @@ impl Render for Shell {
             self.project.clone().into_any_element()
         } else if shown == CenterView::Board {
             kept(&self.board)
+        } else if shown == CenterView::Code {
+            self.code.clone().into_any_element()
         } else if shown == CenterView::Settings {
             settings::settings(&self.cockpit, window, cx)
         } else {
@@ -292,6 +303,7 @@ impl Render for Shell {
             false => Pixels::ZERO,
         };
         let backdrop = (!zones.is_empty()).then(|| field::field(zones, foot, live, window, cx));
+        let code_tabs = (shown == CenterView::Code).then(|| tabs::tabs(&self.code, window, cx));
         let theme = cx.theme();
         let head = (!in_session && !reads_here).then(|| {
             column_head::column_head(
@@ -300,7 +312,8 @@ impl Render for Shell {
                 column_head::row(&self.cockpit, space::S3, true, window, cx)
                     .when(shown == CenterView::Board, |row| {
                         row.child(board::way_back(&self.cockpit, cx))
-                    }),
+                    })
+                    .children(code_tabs),
                 cx,
             )
         });

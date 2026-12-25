@@ -12,20 +12,26 @@ use crate::{about, command_palette, new_session, new_task, projects, quit, relea
 
 const SOUNDS: &str = "sounds";
 
+mod areas;
 mod bar;
 mod beside;
+mod code;
 mod command;
 mod ide;
+mod lines;
 mod menu;
 mod own;
 mod refused;
 mod step;
 mod text;
 
+pub use areas::*;
 pub use bar::{ShowBar, ToggleBar};
 pub use beside::{CloseColumn, OpenBeside, PanelApart, ToTheLeft, ToTheRight};
+pub use code::*;
 pub use command::{Command, commands, every_command, the_palette, titled};
 pub use ide::*;
+pub use lines::*;
 pub use menu::*;
 pub use own::Layout;
 pub use refused::{Refusal, shown};
@@ -97,12 +103,15 @@ fn usual_bindings() -> Vec<KeyBinding> {
         .chain(ide::bindings())
         .chain(menu::bindings())
         .chain(text::bindings())
+        .chain(code::bindings())
+        .chain(lines::bindings())
+        .chain(areas::bindings())
         .collect()
 }
 
 pub fn bind_keys(cx: &mut App) {
-    let of_others = own::of_others(cx);
     let of_usta = Layout::in_force(cx).bindings(cx);
+    let of_others = own::of_others(&of_usta, cx);
     cx.clear_key_bindings();
     cx.bind_keys(of_others);
     cx.bind_keys(closed::open_bindings(of_usta));
@@ -179,6 +188,9 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     bar::bind(shell, handle, cx);
     beside::bind(shell, handle, cx);
     ide::bind(shell, handle, cx);
+    code::bind(shell, handle, cx);
+    lines::bind(shell, handle, cx);
+    areas::bind(shell, handle, cx);
     menu::bind(shell, handle, cx);
     step::bind(shell, handle, cx);
     let cockpit = shell.read(cx).cockpit().clone();
@@ -270,7 +282,7 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
             let shell = shell.read(cx);
             (shell.cockpit().clone(), shell.sidebar().clone())
         };
-        let hides = cockpit.read(cx).sidebar_shown() && sidebar.read(cx).commits_shown(cx);
+        let hides = cockpit.read(cx).sidebar_shown() && sidebar.read(cx).commits_in_view(cx);
         cockpit.update(cx, |cockpit, cx| cockpit.show_sidebar(cx));
         sidebar.update(cx, |sidebar, cx| match hides {
             true => sidebar.show_commits(false, cx),

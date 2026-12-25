@@ -10,6 +10,7 @@ use super::answers::{Act, Shown};
 use super::merging::may_merge_anyway;
 use super::next::Foot;
 use super::steps::Steps;
+use crate::closed::Part;
 use crate::cockpit::{Cockpit, GitAction, Heard, PrDeed};
 use crate::fault::{Errand, Mend};
 use crate::forge::{PrOther, PrStep, about_conflicts};
@@ -192,7 +193,12 @@ impl Panel {
                     .update(cx, |cockpit, cx| cockpit.run_the_checks_again(session, cx));
             }
             PrStep::SeeComments => cx.open_url(&page(FILES)),
-            PrStep::SeeConflicts => cx.open_url(&page(CONFLICTS)),
+            PrStep::SeeConflicts => match self.base_of_the_pr(session, cx) {
+                Some(base) if Part::Code.is_open() => {
+                    self.act(session, GitAction::MeetTheBase(base), cx);
+                }
+                _ => cx.open_url(&page(CONFLICTS)),
+            },
             PrStep::Merge { .. } => self.ask_to_merge(session, false, window, cx),
             PrStep::OpenPage => cx.open_url(&page("")),
             PrStep::Get => {

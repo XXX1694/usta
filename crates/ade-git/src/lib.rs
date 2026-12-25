@@ -3,6 +3,7 @@ mod backup;
 mod begin;
 mod checkpoint;
 mod collect;
+mod committed;
 mod diff;
 mod discard;
 mod error;
@@ -21,6 +22,7 @@ mod listing;
 mod made;
 mod merge;
 mod only_here;
+mod parted;
 mod passing;
 mod patch;
 mod pool;
@@ -53,6 +55,7 @@ pub use actions::{commit, commit_within, exclude, stage, unstage};
 pub use begin::{begin, introduce, introduces_everywhere};
 pub use checkpoint::Checkpoints;
 pub use collect::{Collected, Fate};
+pub use committed::{LineChange, committed_bytes, committed_text, line_changes};
 pub use diff::{FileDiff, Stamp, changes};
 pub use discard::{Left, Stopped, discard_every, discard_file};
 pub use error::{GitError, NotReady};
@@ -73,6 +76,10 @@ pub use listing::{files_of, ignored_among};
 pub use made::{Made, Since, commits_made};
 pub use merge::MergeOutcome;
 pub use only_here::{OnlyHere, Own};
+pub use parted::{
+    Begun, Merging, Parted, Side, Sides, finish_merging, give_up_merging, is_parted, merge_here,
+    merging, settle, take_a_side,
+};
 pub use passing::{Passing, passing};
 pub use pool::{MOST_FOR_A_PERSON, Pool, Slot};
 pub use ports::{Lent, Ports, free_ports_of_the_gone, port_env, port_of, port_to_run};

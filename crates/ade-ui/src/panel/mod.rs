@@ -240,6 +240,7 @@ impl Render for Panel {
             }
             PanelTab::Terminal => terminal::terminal(self, &session, cx),
             PanelTab::Team => kept(&self.team),
+            PanelTab::Chat => self.chat.clone().into_any_element(),
         };
         let head = segmented_within(
             self.room_for_tabs(window, cx),

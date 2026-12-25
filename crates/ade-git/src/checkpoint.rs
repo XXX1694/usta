@@ -1,3 +1,4 @@
+mod by_hand;
 mod files;
 mod foresee;
 mod going;

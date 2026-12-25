@@ -35,6 +35,7 @@ fn view(unmerged: u32) -> GitView {
         server: Some("GitHub"),
         repo: None,
         under_way: None,
+        merging: None,
         made: vec![made; usize::from(unmerged > 0)],
     }
 }

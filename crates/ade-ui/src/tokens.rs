@@ -11,13 +11,18 @@ pub mod cursor;
 pub mod drawing;
 pub mod feather;
 pub mod folio;
+pub mod gutter;
 pub mod home;
+pub mod hunt;
 pub mod kit;
 pub mod leaf;
 pub mod motion;
 pub mod news;
 pub mod night;
+pub mod offers;
+pub mod radius;
 pub mod reading;
+pub mod review;
 pub mod road;
 pub mod scale;
 pub mod score;
@@ -26,6 +31,7 @@ pub mod share;
 pub mod shelf;
 pub mod team;
 pub mod toc;
+pub mod tree;
 pub mod usage;
 pub mod waits;
 pub mod welcome;
@@ -109,14 +115,6 @@ pub mod device {
     pub const NOTCH: (f32, f32, f32) = (0.42, 0.082, 0.051);
     pub const HOLE: (f32, f32) = (0.073, 0.079);
     pub const HOME: f32 = 0.176;
-}
-
-pub mod radius {
-    use gpui_kit::{Pixels, px};
-
-    pub const MD: Pixels = px(5.);
-    pub const LG: Pixels = px(7.);
-    pub const XL: Pixels = px(12.);
 }
 
 use self::scale::{Size, at};

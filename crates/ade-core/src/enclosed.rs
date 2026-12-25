@@ -6,6 +6,26 @@ pub struct Opened<'a> {
     pub files: Vec<&'a str>,
 }
 
+const LINES: &str = "#L";
+
+pub fn with_lines(path: &str, first: usize, last: usize) -> String {
+    match first == last {
+        true => format!("{path}{LINES}{first}"),
+        false => format!("{path}{LINES}{first}-{last}"),
+    }
+}
+
+pub fn parted(path: &str) -> (&str, Option<(usize, usize)>) {
+    let Some((file, lines)) = path.rsplit_once(LINES) else {
+        return (path, None);
+    };
+    let (first, last) = lines.split_once('-').unwrap_or((lines, lines));
+    match (first.parse(), last.parse()) {
+        (Ok(first), Ok(last)) if !file.is_empty() => (file, Some((first, last))),
+        _ => (path, None),
+    }
+}
+
 pub fn mention(path: &str) -> String {
     if path.contains(['"', '\n']) {
         return path.replace('\n', " ");
@@ -128,6 +148,20 @@ mod tests {
         assert_eq!(words_of_a_line(&line), "/goal it stands still");
         assert_eq!(words_of_a_line("/goal say \"hi\""), "/goal say \"hi\"");
         assert_eq!(in_a_line("/goal", [""; 0]), "/goal");
+    }
+
+    #[test]
+    fn a_file_may_be_given_with_its_lines() {
+        let some = with_lines("lib/total.dart", 28, 30);
+        assert_eq!(some, "lib/total.dart#L28-30");
+        assert_eq!(parted(&some), ("lib/total.dart", Some((28, 30))));
+        let one = with_lines("lib/total.dart", 28, 28);
+        assert_eq!(parted(&one), ("lib/total.dart", Some((28, 28))));
+        for plain in ["lib/total.dart", "a#Lb", "#L3", "notes#L", "a#L3-"] {
+            assert_eq!(parted(plain), (plain, None));
+        }
+        let text = enclose("Why?", [some.as_str()]);
+        assert_eq!(opened(&text).files, [some.as_str()]);
     }
 
     #[test]

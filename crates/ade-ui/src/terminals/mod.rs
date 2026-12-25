@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::{ProjectId, SessionId};
+use ade_files::link::Place;
 use ade_host::Link;
 use ade_terminal::{Command, default_shell};
 use gpui_kit::prelude::*;
@@ -23,7 +24,7 @@ pub use self::preset::{
 };
 pub use self::run::{PUSH_TAB, RUN_TAB, SERVICE_SHELL_TAB, SERVICES_TAB, SETUP_TAB};
 use crate::terminal::palette::palette;
-use crate::terminal::{TerminalView, TerminalViewEvent};
+use crate::terminal::{PlacePressed, TerminalView, TerminalViewEvent};
 pub use ade_bridge::readiness::CliVersion;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -134,6 +135,13 @@ pub struct Terminals {
 }
 
 impl EventEmitter<TerminalsEvent> for Terminals {}
+
+pub struct PlaceTold {
+    pub session: SessionId,
+    pub place: Place,
+}
+
+impl EventEmitter<PlaceTold> for Terminals {}
 
 impl Default for Terminals {
     fn default() -> Self {
@@ -346,7 +354,11 @@ impl Terminals {
         let events = cx.subscribe(&view, move |this, _, event: &TerminalViewEvent, cx| {
             this.relay(session, tab, *event, cx);
         });
-        (view, events)
+        let places = cx.subscribe(&view, move |_, _, pressed: &PlacePressed, cx| {
+            let place = pressed.0.clone();
+            cx.emit(PlaceTold { session, place });
+        });
+        (view, Subscription::join(events, places))
     }
 
     fn starts_again(&self, session: SessionId, tab: TabId, cx: &mut Context<Self>) -> bool {

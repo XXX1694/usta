@@ -3,12 +3,13 @@ use ade_git::{DiffLine, FileDiff};
 use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Escape;
-use gpui_kit::component::{ActiveTheme, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, TestSupportExt, Window, div};
 
 use super::Target;
 use super::lines::place_of;
+use super::one_line::{change_button, edit_box};
 use crate::fill;
 use crate::folio::{blank, parted};
 use crate::ids;
@@ -49,8 +50,7 @@ pub(super) fn left_behind(
     path: &str,
     cx: &Context<Panel>,
 ) -> Option<AnyElement> {
-    target_in(panel, session, path)
-        .map(|target| comment_box(panel, Some(target), cx).into_any_element())
+    target_in(panel, session, path).map(|target| comment_box(panel, Some(target), cx))
 }
 
 pub(super) fn without_its_file(
@@ -65,14 +65,17 @@ pub(super) fn without_its_file(
         .as_ref()
         .filter(|target| target.session == session)?;
     let listed = files.iter().any(|file| file.path == target.path);
-    (!listed).then(|| comment_box(panel, Some(target), cx).into_any_element())
+    (!listed).then(|| comment_box(panel, Some(target), cx))
 }
 
 pub(super) fn comment_box(
     panel: &Panel,
     apart_from: Option<&Target>,
     cx: &Context<Panel>,
-) -> impl IntoElement {
+) -> AnyElement {
+    if let Some(edits) = edit_box(panel, cx).filter(|_| apart_from.is_none()) {
+        return edits;
+    }
     let theme = cx.theme();
     let empty = !panel.comments(cx);
     let send = Button::new(ids::COMMENT_SEND)
@@ -87,6 +90,10 @@ pub(super) fn comment_box(
             this.cancel_comment(cx);
             this.back_to_the_line(window, cx);
         }));
+    let beside = h_flex()
+        .gap(space::S2)
+        .children(change_button(panel, cx))
+        .child(cancel);
     v_flex()
         .id(ids::COMMENT_BOX)
         .w_full()
@@ -110,8 +117,9 @@ pub(super) fn comment_box(
                 }))
                 .child(blank(ids::COMMENT_INPUT, &panel.review.comment)),
         )
-        .child(parted(send, Some(cancel.into_any_element())))
+        .child(parted(send, Some(beside.into_any_element())))
         .test_support()
+        .into_any_element()
 }
 
 impl Panel {
@@ -132,6 +140,7 @@ impl Panel {
         cx: &mut Context<Self>,
     ) {
         let starts = self.review.target.is_none();
+        self.review.line = None;
         self.review.target = Some(Target {
             session,
             path,
@@ -149,6 +158,7 @@ impl Panel {
 
     pub fn cancel_comment(&mut self, cx: &mut Context<Self>) {
         self.review.target = None;
+        self.review.line = None;
         cx.notify();
     }
 

@@ -26,6 +26,7 @@ mod listing;
 mod made;
 mod meanwhile;
 mod merge_tries;
+mod merged_here;
 mod merged_like_git;
 mod pool;
 mod pool_holders;

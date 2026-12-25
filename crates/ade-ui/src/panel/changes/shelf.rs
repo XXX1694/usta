@@ -1,5 +1,6 @@
 use std::mem::replace;
 use std::ops::Range;
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
@@ -33,6 +34,13 @@ impl Shown {
             (Shown::Review(known), Shown::Review(now)) => Arc::ptr_eq(known, now),
             (Shown::Edits(known), Shown::Edits(now)) => Rc::ptr_eq(known, now),
             _ => false,
+        }
+    }
+
+    pub(super) fn root(&self) -> Option<&Path> {
+        match self {
+            Shown::Review(view) => Some(&view.snapshot.root),
+            Shown::Edits(_) => None,
         }
     }
 

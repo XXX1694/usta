@@ -243,11 +243,19 @@ impl Layout {
     }
 }
 
-pub(super) fn of_others(cx: &App) -> Vec<KeyBinding> {
+fn is_the_same(one: &KeyBinding, other: &KeyBinding) -> bool {
+    one.action().name() == other.action().name()
+        && one.keystrokes() == other.keystrokes()
+        && one.predicate() == other.predicate()
+}
+
+pub(super) fn of_others(ours: &[KeyBinding], cx: &App) -> Vec<KeyBinding> {
     let keymap = cx.key_bindings();
     let keymap = keymap.borrow();
-    let others = keymap
-        .bindings()
-        .filter(|binding| !binding.action().name().starts_with(OURS));
+    let is_ours = |binding: &KeyBinding| {
+        binding.action().name().starts_with(OURS)
+            || ours.iter().any(|own| is_the_same(own, binding))
+    };
+    let others = keymap.bindings().filter(|binding| !is_ours(binding));
     others.cloned().collect()
 }

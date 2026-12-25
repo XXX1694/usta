@@ -16,9 +16,11 @@ mod merging;
 mod more;
 mod moves;
 mod next;
+mod one_line;
 mod opening;
 mod parting;
 mod passing;
+mod pictures;
 mod pr;
 mod road;
 mod sheet;
@@ -85,6 +87,8 @@ pub(super) struct Target {
 pub(super) struct ReviewState {
     columns: Columns,
     pub(super) target: Option<Target>,
+    pictures: pictures::Pictures,
+    line: Option<one_line::LineEdit>,
     pub(super) comment: Entity<InputState>,
     pub(super) message: Entity<InputState>,
     proposed: Option<String>,
@@ -149,6 +153,8 @@ impl ReviewState {
         Self {
             columns: Columns::default(),
             target: None,
+            pictures: pictures::Pictures::default(),
+            line: None,
             comment,
             message,
             proposed: None,
@@ -210,6 +216,7 @@ pub(super) fn changes(panel: &mut Panel, session: &TaskSession, cx: &Context<Pan
             let listed = panel.what_is_listed(&view, cx);
             panel.follow_files(session.id, Shown::Review(listed), cx);
             panel.lead_to_the_wanted(session.id);
+            panel.looks_at_pictures(&view, cx);
             panel.glides_on(cx);
             panel.drop_a_stale_question(session.id, cx);
             let tip = tips::line(Tip::AskAboutALine, &panel.cockpit, cx);

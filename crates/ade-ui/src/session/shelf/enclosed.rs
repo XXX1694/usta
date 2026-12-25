@@ -12,7 +12,7 @@ use gpui_kit::{AnyElement, App, Context, Role, TestSupportExt, Window, div};
 use super::album::Face;
 use super::tile::{developed, name_of, note_of, room_for, short, signed, square, still, told};
 use super::{SessionView, large};
-use crate::carried::{Kind, Seen, is_a_picture};
+use crate::carried::{Kind, Seen, is_a_picture, without_lines};
 use crate::ids;
 use crate::tokens::{radius, shelf as shape, size, space};
 
@@ -38,13 +38,14 @@ pub(in crate::session) fn enclosed_files(
             _ => (false, plain(path, face, window, cx)),
         };
         let is_picture = is_a_picture(path);
+        let has_lines = without_lines(path) != *path;
         let tile = div()
             .id(ids::enclosed(prompt, at))
             .rounded(radius::LG)
             .cursor_pointer()
             .role(Role::Button)
             .aria_label(name)
-            .when(!is_picture, |tile| {
+            .when(!is_picture && !has_lines, |tile| {
                 tile.tooltip(|window, cx| {
                     Tooltip::new(say::common::show_in_finder()).build(window, cx)
                 })
