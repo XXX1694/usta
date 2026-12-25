@@ -1,3 +1,4 @@
+use ade_words::Told;
 const OPENING: &str = "<task-notification>";
 const CLOSING: &str = "</task-notification>";
 const RUNNING: &str = "running";
@@ -7,8 +8,6 @@ const MESSAGE_END: &str = "\n</agent-message>";
 const HAND_BACK: &str = "[Subagent hand-back]";
 const PREAMBLE_END: &str = "The report follows:\n";
 const MARGIN: &str = "  ";
-const REPORTED: &str = "Subagent reported back";
-const WROTE: &str = ade_core::SUBAGENT_WROTE;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Report {
@@ -92,7 +91,10 @@ fn message(text: &str) -> Option<(Report, &str)> {
     let report = Report {
         task: sender.to_owned(),
         status: handed_back.then(|| COMPLETED.to_owned()),
-        summary: if handed_back { REPORTED } else { WROTE }.to_owned(),
+        summary: match handed_back {
+            true => Told::SubagentReported.in_english(),
+            false => Told::MessageFromASubagent.in_english(),
+        },
         result: Some(said.trim().to_owned()),
         used: None,
         call: None,
@@ -160,7 +162,7 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].task, "a1");
         assert!(!found[0].is_final());
-        assert_eq!(found[0].summary, WROTE);
+        assert_eq!(found[0].summary, "Message from a subagent");
         assert_eq!(found[0].result.as_deref(), Some("Half way there."));
     }
 }

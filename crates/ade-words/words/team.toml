@@ -1,0 +1,268 @@
+[waiting]
+en = "Waiting"
+ru = "Ждёт"
+
+[thinking]
+en = "Thinking"
+ru = "Думает"
+
+[main_works]
+en = "Main agent at work"
+ru = "Работает главный агент"
+
+[main_within]
+en = "the main agent"
+ru = "главный агент"
+
+[needs_you_for]
+with = ["what"]
+en = "Needs you: {what}"
+ru = "Ждёт вас: {what}"
+
+[replay]
+en = "Replay"
+ru = "Повтор"
+
+[play_again]
+en = "See how the work went, from the start"
+ru = "Посмотреть с начала, как шла работа"
+
+[play]
+en = "Play"
+ru = "Пуск"
+
+[pause]
+en = "Pause"
+ru = "Пауза"
+
+[moment]
+en = "Moment of the replay"
+ru = "Момент повтора"
+
+[tree]
+en = "Tree"
+ru = "Дерево"
+
+[in_time]
+en = "Time"
+ru = "Время"
+
+[back_to_now]
+en = "Back to now"
+ru = "К настоящему"
+
+[main_decides]
+en = "The main agent decides what to do next."
+ru = "Что дальше, решает главный агент."
+
+[outer_decides]
+en = "The agent above it decides what to do next."
+ru = "Что дальше, решает агент над ним."
+
+[found]
+en = "What the check found"
+ru = "Что нашла проверка"
+
+[not_delivered]
+en = "not delivered"
+ru = "не доставлено"
+
+[failed]
+en = "failed"
+ru = "не вышло"
+
+[waits_for]
+with = ["names"]
+en = "Waits for {names}"
+ru = "Ждёт: {names}"
+
+[waits_for_agents]
+en = "Waits for agents"
+ru = "Ждёт агентов"
+
+[state_and_act]
+with = ["state", "act"]
+en = "{state}: {act}"
+ru = "{state}: {act}"
+
+[runs]
+with = ["n: count"]
+en = { one = "{n} run", other = "{n} runs" }
+ru = { one = "{n} заход", few = "{n} захода", many = "{n} заходов" }
+
+[context]
+with = ["tokens"]
+en = "{tokens} context"
+ru = "контекст {tokens}"
+
+[price]
+with = ["dollars"]
+en = "The whole session has cost ${dollars} so far"
+ru = "Вся сессия пока стоила ${dollars}"
+
+[so_far]
+with = ["time"]
+en = "{time} so far"
+ru = "Идёт {time}"
+
+[ended_in]
+with = ["time"]
+en = "Ended in {time}"
+ru = "Завершено за {time}"
+
+[stopped_after]
+with = ["time"]
+en = "Stopped after {time}"
+ru = "Остановлено через {time}"
+
+[all_done_in]
+with = ["time"]
+en = "All done in {time}"
+ru = "Всё готово за {time}"
+
+[need_you]
+with = ["n: count"]
+en = { one = "{n} needs you", other = "{n} need you" }
+ru = { one = "{n} ждёт вас", few = "{n} ждут вас", many = "{n} ждут вас" }
+
+[claude_needs_you]
+en = "Claude needs you"
+ru = "Claude ждёт вас"
+
+[at_work]
+with = ["n: count"]
+en = { one = "{n} at work", other = "{n} at work" }
+ru = { one = "{n} работает", few = "{n} работают", many = "{n} работают" }
+
+[so_many_wait]
+with = ["n: count"]
+en = { one = "{n} waits for others", other = "{n} wait for others" }
+ru = { one = "{n} ждёт других", few = "{n} ждут других", many = "{n} ждут других" }
+
+[so_many_done]
+with = ["n: count"]
+en = { one = "{n} done", other = "{n} done" }
+ru = { one = "{n} закончил", few = "{n} закончили", many = "{n} закончили" }
+
+[so_many_failed]
+with = ["n: count"]
+en = { one = "{n} failed", other = "{n} failed" }
+ru = { one = "{n} не справился", few = "{n} не справились", many = "{n} не справились" }
+
+[so_many_stopped]
+with = ["n: count"]
+en = { one = "{n} stopped", other = "{n} stopped" }
+ru = { one = "{n} остановлен", few = "{n} остановлены", many = "{n} остановлены" }
+
+[without_a_report]
+with = ["n: count"]
+en = { one = "{n} without a report", other = "{n} without a report" }
+ru = { one = "{n} без отчёта", few = "{n} без отчёта", many = "{n} без отчёта" }
+
+[so_many_more]
+with = ["n: count"]
+en = { one = "{n} more", other = "{n} more" }
+ru = { one = "ещё {n}", few = "ещё {n}", many = "ещё {n}" }
+
+[more_and]
+with = ["more", "asking"]
+en = "{more}, {asking}"
+ru = "{more}, {asking}"
+
+[answered]
+en = "answered"
+ru = "ответ дан"
+
+[allowed]
+en = "allowed"
+ru = "разрешено"
+
+[denied]
+en = "denied"
+ru = "отказано"
+
+[not_answered]
+en = "not answered"
+ru = "без ответа"
+
+[messages]
+en = "Messages"
+ru = "Сообщения"
+
+[so_many_messages]
+with = ["n: count"]
+en = { one = "{n} message", other = "{n} messages" }
+ru = { one = "{n} сообщение", few = "{n} сообщения", many = "{n} сообщений" }
+
+[changed_by]
+with = ["names"]
+en = "changed by {names}"
+ru = "правили: {names}"
+
+[to]
+with = ["who"]
+en = "to {who}"
+ru = "→ {who}"
+
+[from_to]
+with = ["from", "to"]
+en = "{from} to {to}"
+ru = "{from} → {to}"
+
+[show_all]
+en = "Show all"
+ru = "Показать все"
+
+[back]
+en = "Team"
+ru = "Команда"
+
+[in_the_chat]
+en = "Show in the chat"
+ru = "Показать в чате"
+
+[its_changes]
+en = "Show changes"
+ru = "Показать правки"
+
+[task]
+en = "Task"
+ru = "Задача"
+
+[report]
+en = "Report"
+ru = "Отчёт"
+
+[steps]
+en = "Steps"
+ru = "Шаги"
+
+[earlier_steps]
+with = ["n: count"]
+en = { one = "{n} earlier step", other = "{n} earlier steps" }
+ru = { one = "Раньше ещё {n} шаг", few = "Раньше ещё {n} шага", many = "Раньше ещё {n} шагов" }
+
+[files]
+en = "Files"
+ru = "Файлы"
+
+[allow]
+en = "Allow"
+ru = "Разрешить"
+
+[deny]
+en = "Deny"
+ru = "Отказать"
+
+[read_in_the_chat]
+en = "Read it in the chat"
+ru = "Прочитать в чате"
+
+[asks_you]
+en = "asks you something"
+ru = "спрашивает вас"
+
+[also]
+with = ["task"]
+en = "also: {task}"
+ru = "ещё: {task}"

@@ -3,6 +3,7 @@ use std::time::Instant;
 use ade_core::team::Member;
 use ade_core::timeline::file_name;
 use ade_core::{Picture, Word, WordKind};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -96,7 +97,7 @@ fn files(member: &Member, around: &Around<'_>) -> Option<String> {
     match all.len() - told {
         _ if all.is_empty() => None,
         0 => Some(first),
-        more => Some(format!("{first} and {more} more")),
+        more => Some(say::roles::and_more(first, more)),
     }
 }
 
@@ -107,8 +108,11 @@ fn last_message(member: &Member, around: &Around<'_>) -> Option<String> {
     };
     let word = around.picture.words.iter().rev().find(is_one)?;
     let (from, to) = parties(word, around.cast);
-    let to = to.map(|to| format!(" to {to}")).unwrap_or_default();
-    Some(format!("{from}{to}: {}", told(word, around.cast)))
+    let whose = match to {
+        Some(to) => say::team::from_to(from, to),
+        None => from,
+    };
+    Some(format!("{whose}: {}", told(word, around.cast)))
 }
 
 fn now_icon(member: &Member) -> IconName {

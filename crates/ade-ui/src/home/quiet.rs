@@ -17,7 +17,7 @@ use super::line::{beside, last_place, line_frame, logo, named, sign, under_the_p
 use crate::cockpit::{Cockpit, nothing_was_said};
 use crate::fault::sign_in_a_list;
 use crate::fill;
-use crate::format::{age, counted};
+use crate::format::{age, counted, is_now};
 use crate::motion::{self, Reveal};
 use crate::status::status_label;
 use crate::tokens::{Type, home, size, space};
@@ -178,12 +178,12 @@ impl Quiet {
 
 fn ended(last: &TaskSession, now: DateTime<Utc>) -> String {
     let age = age(last.updated_at, now);
-    let is_now = age == "now";
+    let is_new = is_now(last.updated_at, now);
     match &last.trouble {
         Some(trouble) if last.agent_status == AgentStatus::Failed => {
-            let brief = trouble.cause.brief();
-            return match is_now {
-                true => brief.to_owned(),
+            let brief = trouble.cause.said();
+            return match is_new {
+                true => brief,
                 false => format!("{brief}, {age} ago"),
             };
         }
@@ -192,7 +192,7 @@ fn ended(last: &TaskSession, now: DateTime<Utc>) -> String {
         _ => {}
     }
     let how = status_label(last.agent_status);
-    match is_now {
+    match is_new {
         true => format!("{how} now"),
         false => format!("{how} {age} ago"),
     }

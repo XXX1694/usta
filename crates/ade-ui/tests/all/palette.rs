@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, Project, TaskSession};
+use ade_core::{AgentKind, AgentStatus, BusEvent, Project, SessionId, TaskSession};
 use ade_ui::cockpit::CenterView;
 use ade_ui::command_palette::{Earlier, Section, Sought, found, sections};
-use ade_ui::{Shell, ids, toasts};
+use ade_ui::{Shell, ids, session_menu, toasts};
 use ade_words::{Tongue, here};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
@@ -224,6 +224,36 @@ fn merge_and_the_end_of_a_session_are_a_word_away(cx: &mut TestAppContext) {
     desk.cockpit
         .read_with(cx, |cockpit, cx| assert!(!cockpit.is_running(id, cx)));
     assert!(!has_focus(cx, ids::PALETTE));
+}
+
+#[gpui_kit::test]
+fn the_question_promises_a_way_back_only_where_there_is_one(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let harbor = project("harbor");
+    let talked = |agent: AgentKind| {
+        let mut session = session(&harbor, "Count the cart", AgentStatus::Idle);
+        session.agent = agent;
+        session.prompt = "Count the cart twice".to_owned();
+        session.agent_session = (agent == AgentKind::Claude).then(|| "a-talk".to_owned());
+        session
+    };
+    let claude = talked(AgentKind::Claude);
+    let mut silent = talked(AgentKind::Claude);
+    silent.agent_session = None;
+    let others = [talked(AgentKind::Codex), talked(AgentKind::Shell), silent];
+    let mut events = vec![BusEvent::Project(Arc::new(harbor.clone()))];
+    for known in others.iter().chain([&claude]) {
+        events.push(BusEvent::Session(Arc::new(known.clone())));
+    }
+    feed(&shell, cx, events);
+    let stays = |id: SessionId, cx: &mut VisualTestContext| {
+        cockpit(&shell, cx).read_with(cx, |cockpit, _| session_menu::what_stays(cockpit, id))
+    };
+    assert!(stays(claude.id, cx).contains("can be resumed"));
+    for other in others {
+        let told = stays(other.id, cx);
+        assert!(told.contains("cannot be resumed"), "{:?}", other.agent);
+    }
 }
 
 #[gpui_kit::test]

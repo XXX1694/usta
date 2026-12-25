@@ -123,6 +123,7 @@ impl Team {
         if self.left_behind.is_some_and(|left| left <= at) {
             picture.lead_is_done();
         }
+        picture.merged = owners;
         picture.tells_nobody_twice();
         picture.settles();
         picture

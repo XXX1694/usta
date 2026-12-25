@@ -4,7 +4,7 @@ use toml::de::{DeTable, DeValue};
 
 use super::{Choices, Kind, Param, Piece, Room, Said, TONGUES, Word};
 
-const KNOWN: [&str; 5] = ["with", "room", "en", "ru", "kk"];
+const KNOWN: [&str; 6] = ["with", "room", "was", "en", "ru", "kk"];
 const CAPITAL: char = '^';
 
 fn line_of(text: &str, at: usize) -> usize {
@@ -72,6 +72,17 @@ fn word(area: &str, key: &str, line: usize, value: &DeValue<'_>) -> Result<Word,
             *place = Some(said_of(value.get_ref())?);
         }
     }
+    let was = match table.get("was") {
+        Some(_) if area != super::facts::AREA => {
+            return Err("only a fact has sentences of earlier versions".to_owned());
+        }
+        Some(was) => strings(was.get_ref()).ok_or("“was” is a list of sentences")?,
+        None => Vec::new(),
+    };
+    let was = was
+        .iter()
+        .map(|text| pieces(text))
+        .collect::<Result<_, _>>()?;
     let room = table.get("room").map(|room| room_of(room.get_ref()));
     Ok(Word {
         area: area.to_owned(),
@@ -80,6 +91,7 @@ fn word(area: &str, key: &str, line: usize, value: &DeValue<'_>) -> Result<Word,
         with,
         said,
         room: room.transpose()?,
+        was,
     })
 }
 

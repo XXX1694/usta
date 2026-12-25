@@ -10,6 +10,7 @@ pub mod demo;
 pub mod disk;
 pub mod enclosed;
 pub mod error;
+pub mod fact;
 pub mod handoff;
 pub mod ids;
 pub mod journal;
@@ -25,6 +26,7 @@ pub mod recorder;
 pub mod reply;
 pub mod rested;
 pub mod session;
+mod shell;
 pub mod spent;
 pub mod store;
 pub mod team;
@@ -39,6 +41,7 @@ pub mod trouble;
 pub mod unsent;
 pub mod veil;
 pub mod wire;
+pub mod wish;
 
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use alone::{ready_to_fork, starts_alone, takes_nothing_along};
@@ -51,6 +54,7 @@ pub use checkpoint::{Checkpoint, CheckpointNews, GoBack, WentBack};
 pub use child_output::{ChildOutput, output_of};
 pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged};
 pub use error::{StoreError, StoreTrouble};
+pub use fact::{Fact, Line};
 pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId, TerminalId, WindowId};
 pub use layout::{LAYOUT_FILE, Layout, WindowPlace};
@@ -65,7 +69,8 @@ pub use recorder::{Recorder, Writes, spawn_recorder};
 pub use reply::UserReply;
 pub use rested::rested;
 pub use session::{
-    AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession, title_of,
+    AgentKind, AgentStatus, DiffStat, Doing, GateStatus, PermissionMode, Stage, TaskSession,
+    title_of,
 };
 pub use spent::{AgentSpent, Spent};
 pub use store::{
@@ -83,9 +88,9 @@ pub use timeline::{
 pub use toil::Toil;
 pub use toll::Toll;
 pub use trace::{
-    BOARD, PermissionDecision, QuestionAnswer, STOPPED_BY_THE_PERSON, SUBAGENT_LEFT,
-    SUBAGENT_WROTE, ToolStatus, TraceEvent, TraceKind, TracePayload, board_platform,
-    refused_by_claude,
+    BOARD, PermissionDecision, QuestionAnswer, ToolStatus, TraceEvent, TraceKind, TracePayload,
+    board_platform, refused_by_claude,
 };
 pub use trouble::{Cause, Limit, Trouble};
 pub use unsent::Unsent;
+pub use wish::Wish;

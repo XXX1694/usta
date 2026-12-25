@@ -1,6 +1,7 @@
 use std::time::Instant;
 
 use ade_core::TaskSession;
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -15,21 +16,14 @@ use crate::tokens::{Type, size, space};
 use crate::trouble::Act;
 use crate::words::Words as _;
 
-const STARTING: &str = "Claude Code is starting";
-const STILL_STARTING: &str = "Claude Code is still starting";
-const ENDED: &str = "Session ended";
-const NEVER_BEGUN: &str = "Nothing was said in this session";
-const WORKTREE_TAKEN: &str = "Another session holds the worktree. Resume when it is done.";
-const WORKTREE_GONE: &str = "The worktree was removed, its branch is still there";
-
 fn words(line: &Line) -> &'static str {
     match line {
-        Line::Starting => STARTING,
-        Line::StillStarting(_) => STILL_STARTING,
-        Line::Ended => ENDED,
-        Line::NeverBegun => NEVER_BEGUN,
-        Line::Taken => WORKTREE_TAKEN,
-        Line::Gone => WORKTREE_GONE,
+        Line::Starting => say::status::starting(),
+        Line::StillStarting(_) => say::status::still_starting(),
+        Line::Ended => say::status::ended(),
+        Line::NeverBegun => say::status::never_begun(),
+        Line::Taken => say::status::worktree_taken(),
+        Line::Gone => say::status::worktree_gone(),
     }
 }
 
@@ -44,8 +38,8 @@ impl SessionView {
         let sheet = self.sheet();
         let since = since.map(|since| now(cx).saturating_duration_since(since));
         let elapsed = self.turn_took(session.id, cx).or(since).unwrap_or_default();
-        let told = session.activity.as_deref();
-        let counted = told.and_then(|told| self.cockpit.read(cx).counted_crew(told));
+        let awaited = self.cockpit.read(cx).awaited();
+        let counted = awaited.map(|awaited| awaited.of_claude());
         let at_work = thinking::thinking_bar(session, elapsed, counted, sheet, cx);
         let notice = self.notice(session, sheet, cx);
         let quiet = match (&at_work, &notice) {

@@ -1,7 +1,7 @@
+use ade_words::Told;
+
 use crate::session::{AgentKind, AgentStatus, GateStatus, TaskSession};
 use crate::trouble::{Cause, Trouble};
-
-const ENDED_WITH_USTA: &str = "Ended when Usta quit";
 
 fn cut_with_usta(session: &TaskSession) -> Option<Trouble> {
     let known = session.trouble.clone().filter(|known| known.cut_short);
@@ -21,21 +21,24 @@ fn cut_with_usta(session: &TaskSession) -> Option<Trouble> {
 pub fn rested(mut session: TaskSession) -> TaskSession {
     if session.is_active() {
         let cut = cut_with_usta(&session);
-        let last_words = session.activity.take().filter(|_| {
-            let status = session.agent_status;
-            !session.prompt.is_empty()
-                && matches!(status, AgentStatus::Idle | AgentStatus::ReadyForReview)
-        });
+        let rested = matches!(
+            session.agent_status,
+            AgentStatus::Idle | AgentStatus::ReadyForReview
+        );
+        let keeps_its_words = rested && !session.prompt.is_empty() && session.activity.is_some();
+        let before = session.agent_status;
         session.agent_status = match cut {
             Some(_) => AgentStatus::Failed,
             None => AgentStatus::Done,
         };
-        session.activity = Some(match &cut {
-            Some(trouble) => trouble.cause.brief().to_owned(),
-            None => last_words.unwrap_or_else(|| ENDED_WITH_USTA.to_owned()),
-        });
+        session.may_have_come_to_rest(before);
+        match &cut {
+            Some(trouble) => session.does(trouble.cause.told()),
+            None if keeps_its_words => {}
+            None => session.does(Told::EndedWhenUstaQuit),
+        }
         session.trouble = cut;
-        session.attention = None;
+        session.asks_for_nothing();
     }
     if session.gate_status == GateStatus::Running {
         session.gate_status = GateStatus::NotRun;

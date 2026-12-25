@@ -126,12 +126,12 @@ impl Panel {
         let open = self.review.answers.acting.iter();
         let ended: Vec<(SessionId, bool, Option<String>)> = open
             .filter(|(session, own)| own.answer.is_open() && !cockpit.git_busy(**session))
-            .map(|(session, own)| {
+            .map(|(session, _)| {
                 let note = cockpit.git_note(*session);
                 let went_well = note.is_some_and(|note| note.is_done);
                 let is_seen = Some(*session) == open_session;
                 let told = note.filter(|_| went_well && is_seen);
-                let said = told.filter(|note| own.deed.says_it_all(&note.text));
+                let said = told.filter(|note| !note.says_more);
                 (*session, went_well, said.map(|note| note.text.clone()))
             })
             .collect();

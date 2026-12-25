@@ -121,6 +121,11 @@ en = { january = "Jan", february = "Feb", march = "Mar", april = "Apr", may = "M
 ru = { january = "янв", february = "фев", march = "мар", april = "апр", may = "мая", june = "июн", july = "июл", august = "авг", september = "сен", october = "окт", november = "ноя", december = "дек" }
 kk = { january = "қаң", february = "ақп", march = "нау", april = "сәу", may = "мам", june = "мау", july = "шіл", august = "там", september = "қыр", october = "қаз", november = "қар", december = "жел" }
 
+[day_in_full]
+with = ["of: month", "day"]
+en = { january = "{day} January", february = "{day} February", march = "{day} March", april = "{day} April", may = "{day} May", june = "{day} June", july = "{day} July", august = "{day} August", september = "{day} September", october = "{day} October", november = "{day} November", december = "{day} December" }
+ru = { january = "{day} января", february = "{day} февраля", march = "{day} марта", april = "{day} апреля", may = "{day} мая", june = "{day} июня", july = "{day} июля", august = "{day} августа", september = "{day} сентября", october = "{day} октября", november = "{day} ноября", december = "{day} декабря" }
+
 [day]
 with = ["day", "month"]
 en = "{month} {day}"

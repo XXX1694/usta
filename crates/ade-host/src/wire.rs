@@ -7,8 +7,8 @@ use serde::de::DeserializeOwned;
 use crate::frame::Frame;
 
 pub use said::{
-    End, Hello, Leaves, LedgerIs, NotWritten, Protocol, Refusal, Seen, Shades, Shown, Size, Spawn,
-    Welcome, When,
+    Challenge, End, Hello, Leaves, LedgerIs, NotWritten, Protocol, Refusal, Seen, Shades, Shown,
+    Size, Spawn, Welcome, When,
 };
 
 pub const PROTOCOL: Protocol = Protocol { major: 1, minor: 0 };
@@ -39,6 +39,7 @@ pub enum ToHost {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ToWindow {
+    Challenge(Challenge),
     Welcome(Welcome),
     Snapshot(Shown, Vec<u8>),
     Output(TerminalId, u64, Vec<u8>),
@@ -48,6 +49,7 @@ pub enum ToWindow {
     Heard(u64),
     Leaving(Leaves, usize),
     Refused(Refusal),
+    NotTyped(TerminalId, u64),
     Written(u64, Option<NotWritten>),
     Ledger(LedgerIs),
 }
@@ -64,6 +66,7 @@ mod kind {
     pub(super) const WRITE: u8 = 9;
     pub(super) const STOP: u8 = 10;
     pub(super) const END: u8 = 12;
+    pub(super) const CHALLENGE: u8 = 64;
     pub(super) const WELCOME: u8 = 65;
     pub(super) const SNAPSHOT: u8 = 66;
     pub(super) const OUTPUT: u8 = 67;
@@ -73,8 +76,9 @@ mod kind {
     pub(super) const REFUSED: u8 = 72;
     pub(super) const LAGGED: u8 = 73;
     pub(super) const HEARD: u8 = 74;
-    pub(super) const WRITTEN: u8 = 75;
-    pub(super) const LEDGER: u8 = 76;
+    pub(super) const NOT_TYPED: u8 = 75;
+    pub(super) const WRITTEN: u8 = 76;
+    pub(super) const LEDGER: u8 = 77;
 }
 
 fn json(kind: u8, said: &impl Serialize) -> Result<Frame, WireError> {
@@ -181,6 +185,7 @@ impl ToHost {
 impl ToWindow {
     pub fn frame(&self) -> Result<Frame, WireError> {
         match self {
+            ToWindow::Challenge(challenge) => json(kind::CHALLENGE, challenge),
             ToWindow::Welcome(welcome) => json(kind::WELCOME, welcome),
             ToWindow::Snapshot(shown, ansi) => {
                 let mut head = serde_json::to_vec(shown)?;
@@ -200,6 +205,10 @@ impl ToWindow {
             ToWindow::Heard(number) => Ok(Frame::new(kind::HEARD, &[&number.to_be_bytes()])),
             ToWindow::Leaving(why, stopped) => json(kind::LEAVING, &(why, stopped)),
             ToWindow::Refused(refusal) => json(kind::REFUSED, refusal),
+            ToWindow::NotTyped(terminal, count) => {
+                let count = count.to_be_bytes();
+                Ok(Frame::new(kind::NOT_TYPED, &[&name(*terminal), &count]))
+            }
             ToWindow::Written(number, error) => json_numbered(kind::WRITTEN, *number, error),
             ToWindow::Ledger(ledger) => json(kind::LEDGER, ledger),
         }
@@ -208,6 +217,7 @@ impl ToWindow {
     pub fn read(frame: &Frame) -> Result<Option<Self>, WireError> {
         let short = || WireError::Short(frame.kind);
         Ok(Some(match frame.kind {
+            kind::CHALLENGE => ToWindow::Challenge(told(&frame.body)?),
             kind::WELCOME => ToWindow::Welcome(told(&frame.body)?),
             kind::SNAPSHOT => {
                 let end = frame.body.iter().position(|byte| *byte == b'\n');
@@ -231,6 +241,11 @@ impl ToWindow {
                 ToWindow::Leaving(why, stopped)
             }
             kind::REFUSED => ToWindow::Refused(told(&frame.body)?),
+            kind::NOT_TYPED => {
+                let (terminal, count) = named(frame)?;
+                let count = count.split_first_chunk().ok_or_else(short)?.0;
+                ToWindow::NotTyped(terminal, u64::from_be_bytes(*count))
+            }
             kind::WRITTEN => {
                 let (number, error) = numbered(frame)?;
                 ToWindow::Written(number, told(error)?)

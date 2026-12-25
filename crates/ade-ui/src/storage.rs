@@ -7,6 +7,7 @@ use ade_core::{
     EventBus, Held, Recorder, Store, StoreError, StoreTrouble, Tidies, WayBack, disk, go_back,
     left_aside, renew, spawn_recorder, time, way_back,
 };
+use ade_words::Told;
 use anyhow::{Context as _, Result};
 use tokio::runtime::Handle;
 use tokio::sync::watch;

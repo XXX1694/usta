@@ -1,16 +1,16 @@
 use std::sync::Arc;
 
 use ade_core::{
-    AgentKind, AgentStatus, BusEvent, BusRecv, Cause, Project, ProjectId, SessionChange, SessionId,
-    TaskSession, Trouble, reordered,
+    AgentKind, AgentStatus, BusEvent, BusRecv, Cause, Line, Project, ProjectId, SessionChange,
+    SessionId, TaskSession, Trouble, reordered,
 };
+use ade_words::Told;
 use gpui_kit::{App, Context, Entity, Focusable as _, Window};
 
 use super::{CenterView, Choices, Cockpit, PanelTab};
 use crate::terminals::{Preset, Terminals, TerminalsEvent};
 
 pub(super) const NEW_SESSION_TITLE: &str = "New session";
-const IN_TERMINAL: &str = "Running in the terminal";
 
 pub fn nothing_was_said(session: &TaskSession) -> bool {
     let never_ran = session
@@ -132,7 +132,7 @@ impl Cockpit {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> SessionId {
-        session.activity = Some(IN_TERMINAL.to_owned());
+        session.does(Told::RunningInTheTerminal);
         let id = session.id;
         self.loaded.insert(id);
         self.terminals.update(cx, |terminals, cx| {
@@ -254,7 +254,7 @@ impl Cockpit {
             TerminalsEvent::AgentStarted(session) => {
                 self.agent_started(session, cx);
                 let cut = self.trouble_of_a_turn(session);
-                let note = IN_TERMINAL.to_owned();
+                let note = Told::RunningInTheTerminal;
                 self.settle_with(session, AgentStatus::Idle, note, cut, cx);
             }
             TerminalsEvent::AgentPrinted(session) => self.agent_printed(session, cx),
@@ -274,7 +274,7 @@ impl Cockpit {
         &mut self,
         id: SessionId,
         status: AgentStatus,
-        note: String,
+        note: impl Into<Line>,
         cx: &mut Context<Self>,
     ) {
         let known = self
@@ -295,13 +295,13 @@ impl Cockpit {
         &mut self,
         id: SessionId,
         status: AgentStatus,
-        note: String,
+        note: impl Into<Line>,
         trouble: Option<Trouble>,
         cx: &mut Context<Self>,
     ) {
         let settled = SessionChange::Settled {
             status,
-            note,
+            note: note.into(),
             trouble,
         };
         self.change(id, &settled, cx);

@@ -72,10 +72,26 @@ impl SessionView {
     pub(super) fn crew_at(&self, ix: usize, cx: &App) -> Option<Part> {
         let items = self.told_items(cx);
         let lead = lead_of(items, ix)?;
-        Some(match lead == ix {
-            true => Part::Leads(members(items, lead)),
-            false => Part::Follows,
+        if lead != ix {
+            return Some(Part::Follows);
+        }
+        let cockpit = self.cockpit.read(cx);
+        let mut crew = members(items, lead);
+        crew.retain(|member| !cockpit.is_unplaced(member.key()));
+        Some(match crew.is_empty() {
+            true => Part::Follows,
+            false => Part::Leads(crew),
         })
+    }
+
+    pub(super) fn heard_of(&self, member: &Subagent, cx: &App) -> Vec<TimelineItem> {
+        let others = self.cockpit.read(cx).also_heard_as(member.key());
+        let told = self.told_items(cx).iter().filter_map(|item| match item {
+            TimelineItem::Subagent(other) if others.contains(&other.key()) => Some(other),
+            _ => None,
+        });
+        let heard = told.flat_map(|other| other.items());
+        heard.chain(member.items()).cloned().collect()
     }
 
     pub(super) fn crew_of_several(&self, ix: usize, cx: &App) -> Option<Vec<EventId>> {
