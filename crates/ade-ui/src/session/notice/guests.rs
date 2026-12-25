@@ -3,8 +3,8 @@ use gpui_kit::SharedString;
 
 use super::stands::{Line, Stands, sign};
 use crate::cockpit::{Cockpit, Link};
-use crate::trouble::Case;
 use crate::trouble::guests::{acts_of_a_guest, command_for, told_of_a_guest};
+use crate::trouble::{Act, Case};
 
 pub(super) fn guest_of(session: &TaskSession) -> Option<&Guest> {
     let guest = session.guest.as_ref();
@@ -22,9 +22,13 @@ pub(super) fn stands_of(cockpit: &Cockpit, session: &TaskSession, guest: &Guest)
         ..Case::default()
     };
     let now = time::now();
+    let mut acts = acts_of_a_guest(trouble, now, case);
+    acts.main = acts
+        .main
+        .filter(|act| *act != Act::SeeChanges || !cockpit.sees_the_changes(session.id));
     Some(Stands {
         told: told_of_a_guest(trouble, guest, now, case),
-        acts: acts_of_a_guest(trouble, now, case),
+        acts,
         sign: sign(trouble, now),
         waits: true,
     })

@@ -6,7 +6,7 @@ use ade_core::{
     Setting, SettingChoice, SettingKind, TaskSession, TraceKind, TracePayload, Trouble, UserReply,
     time,
 };
-use ade_ui::cockpit::Cockpit;
+use ade_ui::cockpit::{Cockpit, PanelTab};
 use ade_ui::{Shell, ids, shortcuts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
@@ -282,8 +282,18 @@ fn a_dead_agent_offers_only_what_it_can(cx: &mut TestAppContext) {
     desk.changes(|session| {
         session.trouble = Some(Trouble::new(Cause::RanUnasked).with_words("rm -r build"));
     });
-    assert_eq!(desk.label(ids::SESSION_NOTICE_MAIN), "See the changes");
+    let cockpit = desk.cockpit.clone();
+    cockpit.update(desk.cx, |cockpit, cx| {
+        cockpit.show_panel(PanelTab::Preview, cx);
+    });
+    frame(desk.cx);
     assert!(desk.shows(ids::SESSION_NOTICE_RAW));
+    assert_eq!(desk.label(ids::SESSION_NOTICE_MAIN), "See the changes");
+    desk.cx
+        .update(|window, cx| window.click(ids::SESSION_NOTICE_MAIN, cx));
+    frame(desk.cx);
+    assert!(!desk.shows(ids::SESSION_NOTICE_MAIN), "they are in sight");
+    assert_eq!(desk.label(ids::SESSION_NOTICE_ALSO), "Resume");
     desk.changes(|session| {
         session.agent_status = AgentStatus::Done;
         session.trouble = None;

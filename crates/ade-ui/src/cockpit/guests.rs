@@ -6,7 +6,7 @@ use ade_core::{
 use ade_words::Told;
 use gpui_kit::{Context, Window};
 
-use super::{Availability, CenterView, Cockpit};
+use super::{Availability, CenterView, Cockpit, PanelTab};
 use crate::terminals::AGENT_TAB;
 
 impl Cockpit {
@@ -18,6 +18,12 @@ impl Cockpit {
     pub fn has_a_guest(&self, id: SessionId) -> bool {
         let session = self.state.session(id);
         session.is_some_and(|session| session.agent == AgentKind::Acp && session.is_active())
+    }
+
+    pub fn sees_the_changes(&self, id: SessionId) -> bool {
+        self.shown_session() == Some(id)
+            && self.panel_in_view()
+            && self.panel_tab() == PanelTab::Changes
     }
 
     pub fn availability_of(&self, guest: &Guest) -> Availability {
