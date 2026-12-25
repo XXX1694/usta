@@ -12,6 +12,7 @@ ade-board/src/lane.rs
 ade-board/src/lane/
 ade-board/src/limit.rs
 ade-board/src/list.rs
+ade-board/src/looks/
 ade-board/src/plan.rs
 ade-board/src/playback.rs
 ade-board/src/reading.rs

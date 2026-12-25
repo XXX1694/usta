@@ -18,6 +18,7 @@ thread_local! {
 pub enum Part {
     Code,
     Links,
+    Schedule,
     Point,
     Before,
 }
@@ -45,14 +46,21 @@ const OF_THE_LINKS: &[&str] = &[
     ids::ADD_A_LOG,
     ids::TASK_LINK,
 ];
+const OF_THE_SCHEDULE: &[&str] = &[ids::NEW_TASK_DAYS];
 const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
 
 impl Part {
-    pub const ALL: [Part; 4] = [Part::Code, Part::Links, Part::Point, Part::Before];
+    pub const ALL: [Part; 5] = [
+        Part::Code,
+        Part::Links,
+        Part::Schedule,
+        Part::Point,
+        Part::Before,
+    ];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Point | Part::Before => !IS_RELEASED.get(),
+            Part::Code | Part::Schedule | Part::Point | Part::Before => !IS_RELEASED.get(),
             Part::Links => true,
         }
     }
@@ -62,6 +70,10 @@ impl Part {
             Part::Links => Behind {
                 marks: OF_THE_LINKS,
                 scenes: OF_THE_PRS,
+                ..NOTHING
+            },
+            Part::Schedule => Behind {
+                marks: OF_THE_SCHEDULE,
                 ..NOTHING
             },
             Part::Point => Behind {

@@ -32,6 +32,28 @@ pub struct Named {
     pub name: String,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Place {
+    pub left: i32,
+    pub top: i32,
+    pub width: i32,
+    pub height: i32,
+    pub on: (i32, i32),
+}
+
+impl Place {
+    fn told(self) -> String {
+        let Self {
+            left,
+            top,
+            width,
+            height,
+            on: (across, down),
+        } = self;
+        format!("{left}, {top}, {width} x {height} on a screen of {across} x {down}")
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pointed {
     pub element: Named,
@@ -40,7 +62,7 @@ pub struct Pointed {
     pub inside: Vec<Named>,
     pub beside: Vec<Named>,
     pub id: String,
-    pub place: Option<String>,
+    pub place: Option<Place>,
     pub device: String,
     pub tool: String,
     pub reference: String,
@@ -105,7 +127,7 @@ impl Pointed {
         say("Inside", &listed(&self.inside));
         say("Beside", &listed(&self.beside));
         say("Identifier", &in_a_line(&self.id));
-        say("Place", self.place.as_deref().unwrap_or_default());
+        say("Place", &self.place.map(Place::told).unwrap_or_default());
         let known = [("device", &self.tool), ("ref", &self.reference)];
         let known = known.into_iter().filter(|(_, what)| !what.is_empty());
         let known: Vec<String> = known.map(|(name, what)| format!("{name} {what}")).collect();

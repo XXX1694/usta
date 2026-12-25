@@ -2,7 +2,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
-use ade_core::pointed::{self, Compared, Named, Pointed, Seen};
+use ade_core::pointed::{self, Compared, Named, Place, Pointed, Seen};
 use ade_core::veil::Values;
 use ade_core::{SessionId, enclosed};
 use tempfile::TempDir;
@@ -13,7 +13,13 @@ fn sign_in() -> Pointed {
         inside: vec![Named::new("screen", "Harbor")],
         beside: vec![Named::new("textbox", "Password"), Named::new("button", "")],
         id: "signInButton".to_owned(),
-        place: Some("24, 603, 354 x 52 on a screen of 402 x 874".to_owned()),
+        place: Some(Place {
+            left: 24,
+            top: 603,
+            width: 354,
+            height: 52,
+            on: (402, 874),
+        }),
         device: "Harbor phone (ios)".to_owned(),
         tool: "ios:harbor-phone".to_owned(),
         reference: "e5".to_owned(),

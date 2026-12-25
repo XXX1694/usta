@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::enclosed;
-use ade_core::pointed::{Named, Pointed as Element};
+use ade_core::pointed::{Named, Place as Spot, Pointed as Element};
 use ade_core::{SessionId, Surface};
 use ade_devices::Part;
 use ade_mcp::ScreenView;
@@ -38,12 +38,12 @@ fn told(pick: &Pick, place: &Place) -> Option<Element> {
     let (sketch, at) = (&pick.sketch, pick.at);
     let part = sketch.part(at)?;
     let on = sketch.size().zip(part.bounds);
-    let on = on.map(|((width, height), at)| {
-        let (x, y) = (at.x, at.y);
-        format!(
-            "{x}, {y}, {} x {} on a screen of {width} x {height}",
-            at.width, at.height
-        )
+    let on = on.map(|(on, at)| Spot {
+        left: at.x,
+        top: at.y,
+        width: at.width,
+        height: at.height,
+        on,
     });
     Some(Element {
         element: named(part),

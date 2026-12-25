@@ -30,6 +30,10 @@ ru = "Экран не прочитан"
 en = "The element was not added to the message"
 ru = "Элемент не попал в сообщение"
 
+[no_picture]
+en = "The live screen gave no picture"
+ru = "Живой экран не дал снимка"
+
 [covered]
 with = ["kind"]
 en = "{kind}, its text is covered"
