@@ -9,7 +9,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Action, App, Div, Empty, HighlightStyle, SharedString, StyledText, Window, div};
 
 use super::found::{FileFace, LineFace};
-use super::found_face::nothing_line;
+use super::found_face::{instead_line, nothing_line};
 use crate::files::bold;
 use crate::key_caps::key_caps;
 use crate::names::Script;
@@ -55,6 +55,7 @@ pub(super) enum Face {
     Plain,
     Quiet,
     Nothing,
+    Instead(&'static str),
     More,
 }
 
@@ -206,6 +207,7 @@ impl Face {
             Face::File(face) => return face.row(cx),
             Face::Line(face) => return face.row(cx),
             Face::Nothing => return nothing_line(label, cx),
+            Face::Instead(sign) => return instead_line(label, sign, cx),
             Face::Sign(sign) => (
                 Empty.into_any_element(),
                 h_flex().text_color(quiet).child(*sign),

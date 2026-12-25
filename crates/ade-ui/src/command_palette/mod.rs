@@ -331,9 +331,10 @@ impl Render for Palette {
         self.shown.iter().fold(list, |list, section| {
             let rows = section.rows.iter().map(|row| item(row, lit));
             let group = CommandGroup::new().items(rows);
-            list.group(match section.title {
-                "" => group,
-                title => group.label(title),
+            list.group(match (&section.told, section.title) {
+                (Some(told), _) => group.label(told.clone()),
+                (None, "") => group,
+                (None, title) => group.label(title),
             })
         })
     }

@@ -182,9 +182,10 @@ fn a_file_does_not_take_the_name_of_an_unsaved_text(cx: &mut TestAppContext) {
         }
         yard.goes_to("pubspec.yaml");
         yard.renames("README.md");
-        let problem = yard.named().and_then(|(_, problem)| problem);
-        let wanted = "An unsaved text has this name";
-        assert_eq!(problem.as_deref(), Some(wanted), "open: {is_open}");
+        let problem = "An unsaved text has this name".to_owned();
+        let wanted = Some(("README.md".to_owned(), Some(problem)));
+        let seen = (yard.rows(), yard.told(), yard.tabs(), yard.here());
+        assert_eq!(yard.named(), wanted, "open: {is_open}, {seen:?}");
         assert!(yard.path("pubspec.yaml").is_file());
         yard.presses("escape");
         fs::write(yard.path("README.md"), "text\n").unwrap();

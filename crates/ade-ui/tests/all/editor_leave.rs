@@ -190,13 +190,15 @@ fn the_mac_hears_of_an_unsaved_text_before_it_goes(cx: &mut TestAppContext) {
 fn a_tab_whose_save_was_refused_stays_and_goes_on_listening(cx: &mut TestAppContext) {
     let (_shell, mut bench) = bench(cx);
     let path = bench.types_in(".env");
-    fs::remove_file(&path).unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o444)).unwrap();
     bench.presses("cmd-w");
     assert!(bench.asks());
     bench.answers(ids::QUESTION_ANSWER);
     assert_eq!(bench.front(), Some(path.clone()));
-    assert!(bench.reasons(&path).contains(&Reason::Gone));
+    let refused = Reason::NotSaved(Unsaved::NoAccess);
+    assert!(bench.reasons(&path).contains(&refused));
     assert!(bench.sees(ids::CODE_REASON));
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
     bench.presses("cmd-s");
     assert_eq!(fs::read_to_string(&path).unwrap(), "mineKEY=1\n");
     assert_eq!(bench.front(), Some(path), "a later save closes nothing");

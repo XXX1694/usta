@@ -1,5 +1,5 @@
 use super::act::{Act, Weight};
-use super::call::{Call, may_hold_a_password};
+use super::call::Call;
 use super::databases;
 use super::doubts::{self, Reach};
 use super::files;
@@ -8,6 +8,7 @@ use super::ground::Ground;
 use super::servers;
 use super::things::Things;
 use super::tools::{self, Inner};
+use crate::private::may_hold_a_secret;
 use crate::shell::Step;
 
 const KNOWN_PLACES: [&str; 4] = [
@@ -266,7 +267,7 @@ fn reads_a_password(act: &Act, call: Call<'_>) -> bool {
     let last = call.rest().last().copied().filter(|_| into.is_none());
     let is_a_source = |word: &&str| *act != Act::CopyFiles || Some(*word) != into.or(last);
     let mut read = call.words().filter(is_a_source);
-    hides_a_password(act) && read.any(may_hold_a_password)
+    hides_a_password(act) && read.any(may_hold_a_secret)
 }
 
 fn named(found: Found, call: Call<'_>, step: &Step, ground: &Ground) -> Found {
