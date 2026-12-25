@@ -1,12 +1,16 @@
 use std::sync::Arc;
 
 use ade_core::forge::{MendAsk, MendStand, Mending, Outcome, Wait, WhyOff};
-use ade_core::{BusEvent, BusRecv, EventBus, TraceKind, TracePayload};
+use ade_core::{
+    BusEvent, BusRecv, BusSubscription, EventBus, SessionId, TraceKind, TracePayload, WindowId,
+};
+use ade_host::{Link, Place};
 use ade_ui::ids;
 use gpui_kit::TestAppContext;
 use gpui_kit::VisualTestContext;
 use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
+use tokio::runtime::Runtime;
 
 use crate::support::forge::{Server, followed_on, pr_42};
 use crate::support::review::Desk;
@@ -36,6 +40,60 @@ fn stands(desk: &Desk, stand: Option<MendStand>, cx: &mut VisualTestContext) {
     let told = BusRecv::Event(BusEvent::Mending(desk.session, told));
     desk.cockpit
         .update(cx, |cockpit, cx| cockpit.receive(vec![told], cx));
+}
+
+fn what_was_asked(asked: &mut BusSubscription) -> Option<(SessionId, Arc<MendAsk>)> {
+    std::iter::from_fn(|| asked.try_recv()).find_map(|event| match event {
+        BusRecv::Event(BusEvent::Mends(session, ask)) => Some((session, ask)),
+        _ => None,
+    })
+}
+
+fn offers(cx: &mut VisualTestContext) -> bool {
+    frame(cx);
+    cx.update(|window, _| window.try_find(ids::PR_LET_CLAUDE_FIX).is_some())
+}
+
+#[gpui_kit::test]
+fn with_a_host_claude_may_fix_it_after_one_question(cx: &mut TestAppContext) {
+    let runtime = Runtime::new().unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    let server = Server::saying(pr_42(&[("test", Outcome::Failed)]));
+    let bus = EventBus::default();
+    let mut asked = bus.subscribe();
+    let (desk, _shell, cx) = followed_on(cx, &server, &bus);
+    let link = Link::begins(
+        runtime.handle(),
+        Place::of(folder.path()),
+        "/nowhere/usta-host".into(),
+        WindowId::new(),
+        Some(&bus),
+    );
+    desk.cockpit
+        .update(cx, |it, cx| it.write_at_the_host(Arc::new(link), cx));
+    wait_until(cx, "the offer under the log", offers);
+
+    click(ids::PR_LET_CLAUDE_FIX, cx);
+    let told = all(cx);
+    for words in [
+        "Let Claude fix the checks of PR 42?",
+        "This spends your plan. Comments are never sent.",
+    ] {
+        assert!(told.contains(words), "{words} in {told}");
+    }
+    assert_eq!(what_was_asked(&mut asked), None, "it asks first");
+    click(ids::QUESTION_ANSWER, cx);
+    frame(cx);
+    let on = MendAsk::On(pr_42(&[]).id);
+    assert_eq!(
+        what_was_asked(&mut asked),
+        Some((desk.session, Arc::new(on)))
+    );
+
+    stands(&desk, Some(MendStand::Armed), cx);
+    assert!(!offers(cx), "it is on already");
+    stands(&desk, Some(MendStand::Stopped(WhyOff::Person)), cx);
+    assert!(offers(cx), "and may be asked for again");
 }
 
 #[gpui_kit::test]
@@ -68,11 +126,8 @@ fn the_foot_says_which_try_it_is_and_why_it_stopped(cx: &mut TestAppContext) {
         .read_with(cx, |cockpit, _| cockpit.pr_told(desk.session).unwrap().1);
     assert_eq!(in_the_list, "PR 42: fixing test, 2 of 3");
     click(ids::CHANGES_PR, cx);
-    let ask = std::iter::from_fn(|| asked.try_recv()).find_map(|event| match event {
-        BusRecv::Event(BusEvent::Mends(session, ask)) => Some((session, ask)),
-        _ => None,
-    });
-    assert_eq!(ask, Some((desk.session, Arc::new(MendAsk::Off))));
+    let off = (desk.session, Arc::new(MendAsk::Off));
+    assert_eq!(what_was_asked(&mut asked), Some(off));
 
     for (stand, words) in [
         (
