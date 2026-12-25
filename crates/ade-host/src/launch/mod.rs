@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use line::launch_line;
 
-pub use line::{Conversation, tab_line};
+pub use line::{Conversation, tab_line, told_to_the_lead};
 pub use models::pinned_models;
 
 pub const CLAUDE: &str = "claude";
