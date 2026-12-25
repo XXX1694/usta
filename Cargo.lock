@@ -423,7 +423,7 @@ dependencies = [
 
 [[package]]
 name = "ade-small"
-version = "0.6.4"
+version = "0.7.0"
 dependencies = [
  "ade-core",
  "http-body-util",
