@@ -170,6 +170,7 @@ mod two_sessions;
 mod unsent;
 mod update;
 mod usage;
+mod wide_words;
 mod win;
 mod window;
 mod window_asks;

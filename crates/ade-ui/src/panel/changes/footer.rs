@@ -147,6 +147,7 @@ fn told(foot: &Foot, stat: DiffStat, seen: usize, session: SessionId, cx: &App) 
     let line = div()
         .id(ids::CHANGES_REVIEW)
         .min_w_0()
+        .truncate()
         .type_meta()
         .child(SharedString::from(foot.line.clone()))
         .test_support();
@@ -233,8 +234,10 @@ pub(super) fn footer(
                 .child(branch(view, cx))
                 .child(
                     h_flex()
-                        .flex_none()
+                        .min_w_0()
                         .ml_auto()
+                        .flex_wrap()
+                        .justify_end()
                         .gap(space::S1)
                         .children(steps.others(&foot, cx))
                         .children(steps.next(&foot, cx)),

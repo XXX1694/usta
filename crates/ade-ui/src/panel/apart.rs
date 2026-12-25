@@ -7,13 +7,15 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Window};
+use gpui_kit::{App, Context, Pixels, Window};
 
 use super::Panel;
 use super::changes::Written;
 use crate::cockpit::PanelTab;
+use crate::column_head;
 use crate::ids;
 use crate::shortcuts::PanelApart;
+use crate::tokens::{size, space};
 
 pub(crate) struct Left {
     viewed: HashMap<(SessionId, String), u64>,
@@ -43,6 +45,22 @@ impl Panel {
         if let Some(terminal) = active.map(|tab| tab.view.clone()) {
             terminal.update(cx, |terminal, cx| terminal.stands_in(window, cx));
         }
+    }
+
+    pub(super) fn width(&self, window: &Window, cx: &App) -> Pixels {
+        let view = self.cockpit.read(cx);
+        match view.panel_is_apart() {
+            true => window.viewport_size().width,
+            false => view.panel_width(),
+        }
+    }
+
+    pub(super) fn room_for_tabs(&self, window: &Window, cx: &App) -> Pixels {
+        let before = match self.cockpit.read(cx).panel_is_apart() {
+            true => column_head::lights_room(window),
+            false => space::S5,
+        };
+        self.width(window, cx) - before - size::ROW_SM - space::S3
     }
 
     pub(super) fn way_apart(&self, cx: &App) -> Button {

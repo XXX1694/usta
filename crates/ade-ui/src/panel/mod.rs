@@ -23,7 +23,7 @@ use crate::cockpit::{Change, Cockpit, PanelTab, ShowFile};
 use crate::column_head::{self, Rule};
 use crate::ids;
 use crate::kept::kept;
-use crate::segmented::{Segment, segmented};
+use crate::segmented::{Segment, segmented_within};
 use crate::session::SessionView;
 use crate::team::TeamView;
 use crate::tokens::space;
@@ -156,7 +156,7 @@ impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.watch_run(cx);
         self.follow_needs(cx);
-        self.measure_columns(cx);
+        self.measure_columns(window, cx);
         self.step_into_diff(window);
         self.see_who_writes(window, cx);
         self.seats_the_terminal(window, cx);
@@ -185,12 +185,13 @@ impl Render for Panel {
             PanelTab::Changes => changes::changes(self, &session, cx),
             PanelTab::Preview => {
                 let told = self.outputs.told(&session, timeline);
-                preview::preview(self, &session, &told.steps, &told.checks, cx)
+                preview::preview(self, &session, &told.steps, &told.checks, (&*window, &*cx))
             }
             PanelTab::Terminal => terminal::terminal(self, &session, cx),
             PanelTab::Team => kept(&self.team),
         };
-        let head = segmented(
+        let head = segmented_within(
+            self.room_for_tabs(window, cx),
             ids::PANEL_TABS,
             all.iter().map(|tab| {
                 let (count, ink) = match tab {
@@ -210,7 +211,7 @@ impl Render for Panel {
                     tabs.update(cx, |cockpit, cx| cockpit.pick_panel(tab, window, cx));
                 }
             },
-            cx,
+            (&*window, &**cx),
         );
         let view = self.cockpit.read(cx);
         let row = if view.terminal_maximized() {
