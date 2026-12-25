@@ -6,7 +6,9 @@ use ade_core::forge::{Check, Outcome, Pr};
 use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, Hsla, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, App, Context, Div, Hsla, IntoElement, SharedString, TestSupportExt, Window, div,
+};
 
 use super::checks::key_of;
 use crate::forge::name_of;
