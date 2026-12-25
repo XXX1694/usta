@@ -32,7 +32,7 @@ fn a_pr_is_created_from_a_file_with_the_words_of_the_person() {
     let body = folder.path().join("body");
     let keeps = format!(
         "for word; do case \"$word\" in --body-file=*) file=${{word#--body-file=}};; esac; done\n\
-         cat \"$file\" > '{0}'\nstat -f %Lp \"$file\" > '{0}.mode'\n\
+         cat \"$file\" > '{0}'\nls -l \"$file\" | cut -c1-10 > '{0}.mode'\n\
          echo; echo https://github.com/harbor/app/pull/43",
         body.display()
     );
@@ -44,7 +44,7 @@ fn a_pr_is_created_from_a_file_with_the_words_of_the_person() {
     assert_eq!(made, harbor().pr(43));
     assert_eq!(std::fs::read_to_string(&body).unwrap(), draft().body);
     let mode = std::fs::read_to_string(body.with_extension("mode")).unwrap();
-    assert_eq!(mode.trim(), "600", "nobody else reads it");
+    assert_eq!(mode.trim(), "-rw-------", "nobody else reads it");
     let calls = room.calls();
     let create = calls.iter().find(|call| call.args[1] == "create").unwrap();
     for word in [
