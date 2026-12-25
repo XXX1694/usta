@@ -12,10 +12,17 @@ pub mod reasons;
 pub(crate) mod tabs;
 mod typing;
 
+use std::path::Path;
+
 use gpui_kit::component::input::EditorState;
 use gpui_kit::{App, Context, SharedString, Window};
 
 pub(crate) const KEY_CONTEXT: &str = "CodePage";
+pub(crate) const ON_THE_PAGE: &str = "CodePage || (CodePage > Input)";
+
+pub(crate) fn is_private(path: &Path) -> bool {
+    path.to_str().is_none_or(ade_git::is_private)
+}
 
 pub fn prepare(cx: &mut App) {
     langs::learn();
@@ -40,4 +47,18 @@ pub fn field(
         field.set_highlighter_factory(lexed::factory(), cx);
     }
     field
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_that_is_no_text_is_taken_for_a_private_one() {
+        use std::ffi::OsStr;
+        use std::os::unix::ffi::OsStrExt as _;
+        assert!(is_private(Path::new("/web/.env")));
+        assert!(!is_private(Path::new("/web/page.ts")));
+        assert!(is_private(Path::new(OsStr::from_bytes(b"/web/\xff"))));
+    }
 }

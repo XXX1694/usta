@@ -85,9 +85,9 @@ pub fn bind_keys(cx: &mut App) {
     let all = own
         .into_iter()
         .chain(ide::bindings())
-        .chain(code::bindings())
         .chain(menu::bindings())
-        .chain(text::bindings());
+        .chain(text::bindings())
+        .chain(code::bindings());
     cx.bind_keys(closed::open_bindings(all));
 }
 

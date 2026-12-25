@@ -6,7 +6,7 @@ use super::command::command;
 use super::{Command, on};
 use crate::closed::Part;
 use crate::cockpit::CenterView;
-use crate::editor::KEY_CONTEXT;
+use crate::editor::ON_THE_PAGE;
 use crate::editor::page::CodePage;
 use crate::shell::Shell;
 
@@ -52,7 +52,7 @@ pub(super) fn commands() -> Vec<Command> {
 }
 
 pub(super) fn bindings() -> Vec<KeyBinding> {
-    let here = Some(KEY_CONTEXT);
+    let here = Some(ON_THE_PAGE);
     vec![
         KeyBinding::new("cmd-e", ToggleCode, None),
         KeyBinding::new("cmd-s", SaveFile, here),

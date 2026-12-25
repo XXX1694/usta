@@ -8,6 +8,7 @@ use ade_files::{
     Save, Saved, Spans, Taken, Turn, Why, at_start, create, meet, open, save,
 };
 
+use super::is_private;
 use super::reasons::{Reason, Unsaved};
 
 const KEPT: &str = "kept";
@@ -61,10 +62,6 @@ pub struct Done {
 pub enum Wrote {
     Saved(Box<Done>),
     Refused(Reason),
-}
-
-pub fn is_private(path: &Path) -> bool {
-    path.to_str().is_none_or(ade_git::is_private)
 }
 
 impl From<Found> for Read {
@@ -305,14 +302,5 @@ mod tests {
             let found = edits.map(|edits| edits.apply(now).unwrap());
             assert_eq!(found.as_deref(), wanted, "{now:?} and {written:?}");
         }
-    }
-
-    #[test]
-    fn a_path_that_is_no_text_is_taken_for_a_private_one() {
-        use std::ffi::OsStr;
-        use std::os::unix::ffi::OsStrExt as _;
-        assert!(is_private(Path::new("/web/.env")));
-        assert!(!is_private(Path::new("/web/page.ts")));
-        assert!(is_private(Path::new(OsStr::from_bytes(b"/web/\xff"))));
     }
 }

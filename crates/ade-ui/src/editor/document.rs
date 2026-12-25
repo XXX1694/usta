@@ -64,7 +64,7 @@ impl Document {
         Self {
             path: path.to_owned(),
             disk,
-            is_private: disk::is_private(path),
+            is_private: super::is_private(path),
             body: Body::Reading,
             is_edited: false,
             saving: Saving::No,
