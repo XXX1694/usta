@@ -23,6 +23,7 @@ pub(super) fn name_of(snag: Snag) -> &'static str {
         Snag::MergeStands => "merge-stands",
         Snag::MergePartlyThere => "merge-partly-there",
         Snag::Disturbed => "merge-disturbed",
+        Snag::DisturbedWhileHidden => "merge-disturbed-while-hidden",
         Snag::WentOn => "merge-went-on",
         Snag::PrivateInTheWay => "private-file-in-the-way",
         Snag::Unfinished(_) => "git-unfinished",
@@ -62,6 +63,7 @@ pub(super) fn names_nobody(snag: Snag) -> bool {
             | Snag::Protected
             | Snag::MergeTooLong
             | Snag::Disturbed
+            | Snag::DisturbedWhileHidden
             | Snag::WentOn
             | Snag::Unfinished(_)
             | Snag::Busy

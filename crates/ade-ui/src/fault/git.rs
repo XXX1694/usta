@@ -245,6 +245,12 @@ fn about_snag(snag: Snag, doing: &Doing, around: Around) -> Fault {
             say::fault::usta_stepped_back_and,
         )
         .maybe(doing.again()),
+        Snag::DisturbedWhileHidden => fault(
+            IconName::UsersRound,
+            say::fault::edits_wait_in_the_stash,
+            say::fault::a_check_put_them_aside,
+        )
+        .maybe(doing.again()),
         Snag::WentOn => fault(
             IconName::UsersRound,
             say::fault::merge_is_made_and,
