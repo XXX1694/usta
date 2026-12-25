@@ -506,6 +506,7 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 - "At rest" holds what neither works nor is ready: answered, stopped, not started.
 - "Open the chat" stands at the end of the line with the name of who asks. The lit row keeps 8 from the sidebar at every width.
 - Toasts stand at the bottom on Home, at the top elsewhere.
+- State 26 of the row (steps are left after a change) has the check of "Ready", not the quiet one.
 
 ## A request, since 0.6.0
 
