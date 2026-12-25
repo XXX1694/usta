@@ -7,8 +7,8 @@ en = "Approve"
 ru = "Принять план"
 
 [approve_with_edits]
-en = "Approve and accept edits"
-ru = "Принять план и разрешить правки"
+en = "Approve and edit without asking"
+ru = "Принять и править без вопросов"
 
 [keep_planning]
 en = "Keep planning"
@@ -30,6 +30,10 @@ ru = "Разрешать всегда"
 with = ["what"]
 en = "Always allow {what}"
 ru = "Всегда разрешать {what}"
+
+[allow_edits]
+en = "Allow edits for this session"
+ru = "Разрешить правки до конца сессии"
 
 [in_this_project]
 with = ["what"]
@@ -76,6 +80,10 @@ ru = "Разрешено"
 [always_allowed]
 en = "Always allowed"
 ru = "Разрешено всегда"
+
+[edits_allowed]
+en = "Edits allowed for this session"
+ru = "Правки разрешены до конца сессии"
 
 [allowed_with_edits]
 en = "Allowed, edits accepted"
@@ -240,3 +248,8 @@ ru = "команды, которые начинаются с {what}"
 with = ["what"]
 en = "the command {what}"
 ru = "команды {what}"
+
+[quoted]
+with = ["what"]
+en = "\"{what}\""
+ru = "«{what}»"

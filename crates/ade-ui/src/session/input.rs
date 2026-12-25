@@ -2,22 +2,21 @@ use std::path::PathBuf;
 
 use ade_core::enclosed::{self, Opened};
 use ade_core::{AgentKind, SessionId};
+use ade_words as say;
 use gpui_kit::{Context, PathPromptOptions, Window};
 
 use super::SessionView;
 use crate::status::agent_name;
 
 const ADD: &str = "Add";
-const GOAL_PLACEHOLDER: &str = "What done means";
-pub(super) const CARD_OPEN: &str = "Answer above first";
 
 pub(super) fn placeholder(agent: AgentKind, goal: bool, card: bool) -> String {
     if card {
-        CARD_OPEN.to_owned()
+        say::composer::answer_above_first().to_owned()
     } else if goal {
-        GOAL_PLACEHOLDER.to_owned()
+        say::composer::what_done_means().to_owned()
     } else {
-        format!("Message {}", agent_name(agent))
+        say::composer::write_to(agent_name(agent))
     }
 }
 

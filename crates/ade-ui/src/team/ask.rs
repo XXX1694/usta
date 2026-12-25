@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use ade_core::team::Entry;
+use ade_core::wish::Consequence;
 use ade_core::{
     AskedKind, EventId, PermissionDecision, Picture, SessionId, TraceEvent, TracePayload,
     UserReply, Wish,
@@ -35,11 +36,12 @@ struct Asked {
     request: String,
     title: String,
     text: String,
+    follows: Vec<Consequence>,
     is_plain: bool,
 }
 
 fn read(event: &TraceEvent) -> Option<Asked> {
-    let (request, title, text, is_plain) = match &event.payload {
+    let (request, title, text, follows, is_plain) = match &event.payload {
         TracePayload::Permission {
             request_id,
             tool,
@@ -49,15 +51,17 @@ fn read(event: &TraceEvent) -> Option<Asked> {
         } => {
             let asked = asked.as_ref();
             let text = asked.map_or(detail.as_str(), |asked| asked.text.as_str());
+            let wish = Wish::asked(tool, detail, asked);
             let is_plain = asked.is_some_and(|asked| {
                 let is_command = asked.kind == AskedKind::Command;
                 is_command && asked.hidden == 0 && asked.notes.is_empty() && !asked.in_terminal
             });
             (
                 request_id,
-                Wish::asked(tool, detail, asked).wants(),
+                wish.wants(),
                 text,
-                is_plain,
+                wish.consequences(),
+                is_plain && wish.may_be_allowed_for_good(),
             )
         }
         TracePayload::Question {
@@ -69,6 +73,7 @@ fn read(event: &TraceEvent) -> Option<Asked> {
             request_id,
             say::team::asks_you().to_owned(),
             question.as_str(),
+            Vec::new(),
             false,
         ),
         _ => return None,
@@ -78,6 +83,7 @@ fn read(event: &TraceEvent) -> Option<Asked> {
         request: request.clone(),
         title,
         text: ade_core::asked::revealed(text.trim_end()).into_owned(),
+        follows,
         is_plain,
     })
 }
@@ -289,11 +295,17 @@ impl TeamView {
                             )
                             .child(
                                 div()
-                                    .truncate()
                                     .type_meta()
                                     .text_color(cx.theme().muted_foreground)
                                     .child(SharedString::from(asked.title)),
-                            ),
+                            )
+                            .children(asked.follows.into_iter().map(|what| {
+                                let ink = match what.is_quiet() {
+                                    true => cx.theme().muted_foreground,
+                                    false => cx.theme().foreground,
+                                };
+                                div().type_meta().text_color(ink).child(what.said())
+                            })),
                     ),
             )
             .child(

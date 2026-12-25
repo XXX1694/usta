@@ -15,7 +15,7 @@ use gpui_kit::{
 
 use super::body::{body, count, noted_card};
 use super::rest::not_yet;
-use super::worded::{lasting, note};
+use super::worded::{is_about_every_edit, lasting, note};
 use super::{Held, moved, quiet, slip, title_line, waits};
 use crate::ids;
 use crate::motion::Reveal;
@@ -82,24 +82,28 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
         .track_focus(&held.deny)
         .word(ink, cx)
         .idle(cx, sent);
-    let (wider, wider_button) = if plan {
-        (
-            PermissionDecision::AllowAcceptingEdits,
-            button("accept").label(say::cards::approve_with_edits()),
-        )
-    } else {
-        let label = always(asked);
-        let whole = asked.filter(|asked| asked.lasting.is_some());
-        let whole = whole.map(|asked| sentence(&rules(asked)));
-        let spoken = whole.as_ref().map(|whole| format!("{label}. {whole}"));
-        let always = button("always").label(label);
-        (
-            PermissionDecision::AllowAlways,
-            always
+    let wider = match plan {
+        true => {
+            let accept = button("accept").label(say::cards::approve_with_edits());
+            Some((PermissionDecision::AllowAcceptingEdits, accept))
+        }
+        false if is_final => None,
+        false => {
+            let label = always(asked);
+            let whole = asked.filter(|asked| asked.lasting.is_some());
+            let whole = whole.map(|asked| sentence(&rules(asked)));
+            let spoken = whole.as_ref().map(|whole| format!("{label}. {whole}"));
+            let always = button("always")
+                .label(label)
                 .when_some(spoken, |always, spoken| always.accessibility_label(spoken))
-                .when_some(whole, |always, whole| always.tooltip(whole)),
-        )
+                .when_some(whole, |always, whole| always.tooltip(whole));
+            Some((PermissionDecision::AllowAlways, always))
+        }
     };
+    let wider = wider.map(|(decision, button)| {
+        let is_shut = sent || (says && !plan);
+        (decision, button.word(ink, cx).idle(cx, is_shut))
+    });
     let once = button("allow").label(match plan {
         true => say::cards::approve(),
         false => say::cards::allow(),
@@ -110,18 +114,10 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
     };
     let once = once.ml(press::TIGHT).px(space::S4).min_w(press::ANSWER);
     let once = (PermissionDecision::AllowOnce, once);
-    let quiet = cx.theme().muted_foreground;
-    let wider_ink = if is_final { quiet } else { ink };
-    let wider = (
-        wider,
-        wider_button
-            .word(wider_ink, cx)
-            .idle(cx, sent || (says && !plan)),
-    );
     let deny = (PermissionDecision::Deny, deny);
     match plan {
-        true => vec![once, wider, deny],
-        false => vec![once, deny, wider],
+        true => [once].into_iter().chain(wider).chain([deny]).collect(),
+        false => [once, deny].into_iter().chain(wider).collect(),
     }
 }
 
@@ -136,7 +132,14 @@ fn rules(asked: &Asked) -> String {
     rules.collect::<Vec<_>>().join("; ")
 }
 
+pub(super) fn is_about_edits(asked: &Asked) -> bool {
+    matches!(asked.always.as_slice(), [only] if is_about_every_edit(only))
+}
+
 fn always(asked: Option<&Asked>) -> String {
+    if asked.is_some_and(is_about_edits) {
+        return say::cards::allow_edits().to_owned();
+    }
     match asked.and_then(|asked| asked.lasting.as_deref()) {
         Some(short) => say::cards::always_allow(lasting(short)),
         None => say::cards::allow_always().to_owned(),
@@ -172,7 +175,11 @@ fn warning(text: String, cx: &App) -> Div {
         .child(div().flex_1().min_w_0().child(SharedString::from(text)))
 }
 
-fn consequence(told: &'static str) -> Div {
+fn consequence(what: Consequence, cx: &App) -> Div {
+    let told = what.said();
+    if what.is_quiet() {
+        return beneath(told, cx);
+    }
     let first = told.find(". ").map_or(told.len(), |at| at + 1);
     let strong = HighlightStyle {
         font_weight: Some(FontWeight::MEDIUM),
@@ -207,19 +214,15 @@ pub(crate) fn face(
     } = face;
     let plan = is_plan(tool);
     let title = title(agent, tool, wish);
-    let follows: Vec<&str> = match plan {
+    let follows = match plan {
         true => Vec::new(),
-        false => wish
-            .consequences()
-            .into_iter()
-            .map(Consequence::said)
-            .collect(),
+        false => wish.consequences(),
     };
     let task = task.map(|task| SharedString::from(revealed(task).into_owned()));
     let who = task.clone().unwrap_or_default();
     let kind = kind.map(|kind| revealed(kind).into_owned());
     let first = title.trim_end_matches('.');
-    let follows_aloud = follows.iter().map(|told| told.trim_end_matches('.'));
+    let follows_aloud = follows.iter().map(|what| what.said().trim_end_matches('.'));
     let whose = [kind.as_deref(), task.as_deref()].into_iter().flatten();
     let spoken: Vec<&str> = [first]
         .into_iter()
@@ -235,6 +238,7 @@ pub(crate) fn face(
     let in_terminal = asked.is_some_and(|asked| asked.in_terminal);
     let lasting = asked
         .filter(|asked| !in_terminal && !asked.always.is_empty() && asked.lasting.is_none())
+        .filter(|asked| !held.is_final && !is_about_edits(asked))
         .map(|asked| {
             let name = match plan {
                 true => say::cards::approve_with_edits(),
@@ -283,7 +287,7 @@ pub(crate) fn face(
                         .items_start()
                         .gap(space::S2)
                         .children(sign)
-                        .child(title_line(title).flex_1().min_w_0()),
+                        .child(heading(id, title, path.filter(|_| plan))),
                 )
                 .children(task.map(|task| {
                     beneath(task, cx)
@@ -292,13 +296,13 @@ pub(crate) fn face(
                         .tooltip(move |window, cx| Tooltip::new(who.clone()).build(window, cx))
                         .test_support()
                 }))
-                .children(path.map(|path| {
+                .children(path.filter(|_| !plan).map(|path| {
                     beneath(revealed(path).into_owned(), cx)
                         .font_family(theme.mono_font_family.clone())
                         .type_code()
                 })),
         )
-        .children(follows.into_iter().map(consequence))
+        .children(follows.into_iter().map(|what| consequence(what, cx)))
         .children(notes.iter().map(|told| warning(note(told), cx)))
         .when(hidden > 0, |card| {
             card.child(
@@ -315,6 +319,15 @@ pub(crate) fn face(
         })
         .child(decide)
         .children(field)
+}
+
+fn heading(id: EventId, title: String, path: Option<&str>) -> Stateful<Div> {
+    let path = path.map(|path| SharedString::from(revealed(path).into_owned()));
+    let title = title_line(title).flex_1().min_w_0();
+    let title = title.id(ids::permission_action(id, "title"));
+    title.when_some(path, |title, path| {
+        title.tooltip(move |window, cx| Tooltip::new(path.clone()).build(window, cx))
+    })
 }
 
 fn row(buttons: impl IntoIterator<Item = Button>) -> Div {

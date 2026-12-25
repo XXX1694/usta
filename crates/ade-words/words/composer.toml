@@ -1,0 +1,12 @@
+[answer_above_first]
+en = "Answer above first"
+ru = "Сначала ответьте выше"
+
+[what_done_means]
+en = "What done means"
+ru = "Что значит «готово»"
+
+[write_to]
+with = ["agent"]
+en = "Message {agent}"
+ru = "Сообщение для {agent}"

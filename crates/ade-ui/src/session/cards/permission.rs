@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use ade_core::deeds::SHELL_TOOL;
 use ade_core::{
-    EventId, PermissionDecision, TimelineItem, TraceEvent, TracePayload, UserReply, Wish,
+    Asked, EventId, PermissionDecision, TimelineItem, TraceEvent, TracePayload, UserReply, Wish,
 };
 use ade_words as say;
 use gpui_kit::assets::IconName;
@@ -19,7 +19,7 @@ use super::super::entry;
 use super::super::sheet::Sheet;
 use super::asker::Asker;
 use super::beside;
-use super::face::{Asks, Face, actions, face, is_plan, says};
+use super::face::{Asks, Face, actions, face, is_about_edits, is_plan, says};
 use crate::emblem::emblem;
 use crate::ids;
 use crate::motion::Reveal;
@@ -29,21 +29,25 @@ use crate::tokens::{sheet as paper, size, space};
 use crate::widgets::mono;
 use crate::words::Words as _;
 
-fn decision_word(decision: PermissionDecision, plan: bool) -> &'static str {
+pub(crate) fn decided(
+    decision: PermissionDecision,
+    tool: &str,
+    asked: Option<&Asked>,
+) -> &'static str {
+    let plan = is_plan(tool);
     match decision {
         PermissionDecision::AllowOnce if plan => say::cards::approved(),
         PermissionDecision::AllowAcceptingEdits if plan => say::cards::approved_with_edits(),
         PermissionDecision::Deny if plan => say::cards::kept_planning(),
         PermissionDecision::AllowOnce => say::cards::allowed(),
+        PermissionDecision::AllowAlways if asked.is_some_and(is_about_edits) => {
+            say::cards::edits_allowed()
+        }
         PermissionDecision::AllowAlways => say::cards::always_allowed(),
         PermissionDecision::AllowAcceptingEdits => say::cards::allowed_with_edits(),
         PermissionDecision::Deny => say::cards::denied(),
         PermissionDecision::Cancelled => say::cards::cancelled(),
     }
-}
-
-pub(crate) fn decided(decision: PermissionDecision, tool: &str) -> &'static str {
-    decision_word(decision, is_plan(tool))
 }
 
 pub(crate) fn icon_of(decision: PermissionDecision) -> IconName {
@@ -56,13 +60,13 @@ pub(crate) fn icon_of(decision: PermissionDecision) -> IconName {
 
 fn answered(
     event: &TraceEvent,
-    tool: &str,
+    (tool, asked): (&str, Option<&Asked>),
     detail: &str,
     decision: PermissionDecision,
     sheet: Sheet,
     cx: &Context<SessionView>,
 ) -> AnyElement {
-    let word = decision_word(decision, is_plan(tool));
+    let word = decided(decision, tool, asked);
     let icon = icon_of(decision);
     let detail = ade_core::asked::revealed(detail).into_owned();
     let is_of_a_subagent = event.subagent().is_some();
@@ -168,7 +172,7 @@ pub(in super::super) fn permission(
         return div().into_any_element();
     };
     if let Some(decision) = decision {
-        return answered(event, tool, detail, *decision, sheet, cx);
+        return answered(event, (tool, asked.as_ref()), detail, *decision, sheet, cx);
     }
     let id = event.id;
     let Some(held) = view.cards.get(id) else {

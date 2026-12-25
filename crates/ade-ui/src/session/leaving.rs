@@ -148,9 +148,13 @@ impl SessionView {
 
     pub(super) fn decision_on(&self, card: EventId, cx: &App) -> Option<(IconName, &'static str)> {
         match &self.event_of(card, cx)?.payload {
-            TracePayload::Permission { tool, decision, .. } => {
-                decision.map(|decision| (icon_of(decision), decided(decision, tool)))
-            }
+            TracePayload::Permission {
+                tool,
+                decision,
+                asked,
+                ..
+            } => decision
+                .map(|decision| (icon_of(decision), decided(decision, tool, asked.as_ref()))),
             _ => None,
         }
     }
