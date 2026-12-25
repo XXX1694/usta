@@ -48,6 +48,7 @@ impl Far {
             place,
             nobody,
             WindowId::new(),
+            None,
         ))
     }
 }

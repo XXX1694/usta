@@ -1,10 +1,12 @@
+mod speech;
+
 use std::collections::HashMap;
 use std::io;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use ade_core::{SessionId, TerminalId, WindowId};
+use ade_core::{EventBus, SessionId, StoreAsk, TerminalId, WindowId};
 use ade_terminal::{FarEnd, FarOrder, SpawnOptions, Terminal, TerminalEvent};
 use tokio::io::AsyncWriteExt as _;
 use tokio::net::UnixStream;
@@ -17,7 +19,8 @@ use crate::frame::Frame;
 use crate::place::Place;
 use crate::serve::BUILD;
 use crate::start::reach;
-use crate::wire::{Hello, PROTOCOL, Spawn, ToHost, ToWindow, Welcome};
+use crate::wire::{Hello, LedgerIs, NotWritten, PROTOCOL, Spawn, ToHost, ToWindow, Welcome};
+use speech::{Answer, Speech};
 
 const FIRST_PAUSE: Duration = Duration::from_millis(100);
 const LONGEST_PAUSE: Duration = Duration::from_secs(5);
@@ -38,16 +41,31 @@ fn held(ends: &Ends) -> MutexGuard<'_, HashMap<TerminalId, Kept>> {
     ends.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+enum Order {
+    Say(ToHost),
+    Write(StoreAsk, Answer),
+}
+
 pub struct Link {
-    orders: mpsc::UnboundedSender<ToHost>,
+    orders: mpsc::UnboundedSender<Order>,
     ends: Ends,
     trouble: watch::Receiver<Option<String>>,
+    ledger: watch::Receiver<LedgerIs>,
+    missed: watch::Receiver<u64>,
 }
 
 impl Link {
-    pub fn begins(runtime: &Handle, place: Place, program: PathBuf, window: WindowId) -> Self {
+    pub fn begins(
+        runtime: &Handle,
+        place: Place,
+        program: PathBuf,
+        window: WindowId,
+        bus: Option<&EventBus>,
+    ) -> Self {
         let (orders, given) = mpsc::unbounded_channel();
         let (tells, trouble) = watch::channel(None);
+        let (tells_ledger, ledger) = watch::channel(LedgerIs::Opening { copies: false });
+        let (tells_missed, missed) = watch::channel(0);
         let ends = Ends::default();
         let holder = Holder {
             place,
@@ -56,13 +74,33 @@ impl Link {
             ends: Arc::clone(&ends),
             given,
             tells,
+            speech: Speech::over(bus, tells_missed, tells_ledger),
+            is_back: false,
         };
         runtime.spawn(holder.holds());
         Self {
             orders,
             ends,
             trouble,
+            ledger,
+            missed,
         }
+    }
+
+    pub fn ledger(&self) -> watch::Receiver<LedgerIs> {
+        self.ledger.clone()
+    }
+
+    pub fn missed(&self) -> watch::Receiver<u64> {
+        self.missed.clone()
+    }
+
+    pub async fn writes(&self, ask: StoreAsk) -> Result<(), NotWritten> {
+        let (answer, written) = oneshot::channel();
+        if self.orders.send(Order::Write(ask, answer)).is_err() {
+            return Err(NotWritten::nowhere());
+        }
+        written.await.unwrap_or_else(|_| Err(NotWritten::nowhere()))
     }
 
     pub fn trouble(&self) -> watch::Receiver<Option<String>> {
@@ -84,7 +122,7 @@ impl Link {
                 FarOrder::Leave => ToHost::Detach(id),
                 FarOrder::End => ToHost::End(id),
             };
-            orders.send(order).is_ok()
+            orders.send(Order::Say(order)).is_ok()
         });
         let (begins, begun) = oneshot::channel();
         let kept = Kept {
@@ -94,7 +132,9 @@ impl Link {
         };
         held(&self.ends).insert(id, kept);
         let gone = || "the host is gone".to_owned();
-        self.orders.send(ToHost::Spawn(spawn)).map_err(|_| gone())?;
+        self.orders
+            .send(Order::Say(ToHost::Spawn(spawn)))
+            .map_err(|_| gone())?;
         begun.await.map_err(|_| gone())??;
         Ok((terminal, events))
     }
@@ -105,8 +145,10 @@ struct Holder {
     program: PathBuf,
     window: WindowId,
     ends: Ends,
-    given: mpsc::UnboundedReceiver<ToHost>,
+    given: mpsc::UnboundedReceiver<Order>,
     tells: watch::Sender<Option<String>>,
+    speech: Speech,
+    is_back: bool,
 }
 
 enum Left {
@@ -164,6 +206,13 @@ impl Holder {
             return Err(io::ErrorKind::UnexpectedEof.into());
         };
         self.tells.send_replace(None);
+        if std::mem::replace(&mut self.is_back, true) {
+            self.speech.missed(1);
+        }
+        let ledger = welcome.ledger.clone();
+        for said in self.speech.begins_again(welcome.heard, ledger) {
+            says(&mut to, &said).await?;
+        }
         for terminal in self.still_there(&welcome) {
             says(&mut to, &ToHost::Attach(terminal)).await?;
         }
@@ -175,12 +224,22 @@ impl Holder {
                     None => break Left::ByTheHost,
                 },
                 order = self.given.recv() => match order {
-                    Some(order) => {
+                    Some(Order::Say(order)) => {
                         self.notes(&order);
                         says(&mut to, &order).await?;
                     }
+                    Some(Order::Write(ask, answer)) => {
+                        let ask = self.speech.asks(ask, answer);
+                        says(&mut to, &ask).await?;
+                    }
                     None => break Left::ByUs,
                 },
+                event = self.speech.leaves() => {
+                    let letter = event.and_then(|event| self.speech.letter(&event));
+                    if let Some(letter) = letter {
+                        says(&mut to, &letter).await?;
+                    }
+                }
                 () = sleep(A_FRAME_IS_WHOLE_WITHIN), if is_waiting => self.shows_held_frames(),
             }
         };
@@ -234,7 +293,7 @@ impl Holder {
         }
     }
 
-    fn hears(&self, said: ToWindow) {
+    fn hears(&mut self, said: ToWindow) {
         let mut ends = held(&self.ends);
         match said {
             ToWindow::Snapshot(shown, ansi) => {
@@ -262,11 +321,8 @@ impl Holder {
                     None => tracing::warn!(why = refusal.why, "the host refused"),
                 }
             }
-            ToWindow::Welcome(_)
-            | ToWindow::Event(_)
-            | ToWindow::Lagged(_)
-            | ToWindow::Heard(_)
-            | ToWindow::Leaving(..) => {}
+            ToWindow::Welcome(_) | ToWindow::Leaving(..) => {}
+            other => self.speech.hears(other),
         }
     }
 }

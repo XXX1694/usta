@@ -47,7 +47,7 @@ pub fn link_to_the_host(runtime: &Handle, data: &Path) -> Option<Arc<Link>> {
         return None;
     };
     let place = Place::of(data);
-    let link = Link::begins(runtime, place, program, WindowId::new());
+    let link = Link::begins(runtime, place, program, WindowId::new(), None);
     Some(Arc::new(link))
 }
 

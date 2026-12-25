@@ -1,6 +1,10 @@
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ade_core::WindowId;
+use ade_core::{
+    BusEvent, BusQueue, EventBus, SessionChange, Store, StoreAsk, TaskSession, WindowId,
+};
+use ade_host::wire::LedgerIs;
 use ade_host::{Link, holder};
 use ade_terminal::{GridSize, Terminal, TerminalEvent};
 use tokio::net::UnixStream;
@@ -11,7 +15,13 @@ use crate::window::{PATIENCE, Room, Window, program, shell};
 
 fn links(room: &Room, window: WindowId) -> Link {
     let program = program().to_owned();
-    Link::begins(&Handle::current(), room.place.clone(), program, window)
+    Link::begins(
+        &Handle::current(),
+        room.place.clone(),
+        program,
+        window,
+        None,
+    )
 }
 
 async fn until(what: &str, mut is_so: impl FnMut() -> bool) {
@@ -131,4 +141,96 @@ async fn what_cannot_be_started_is_told_with_its_reason() {
     let options = shell("true").in_directory("/nowhere/at/all");
     let error = link.opens(None, options).await.err().unwrap();
     assert!(error.contains("does not exist"), "{error}");
+}
+
+fn with_a_bus(room: &Room) -> (Link, EventBus) {
+    let bus = EventBus::new(256);
+    let program = program().to_owned();
+    let place = room.place.clone();
+    let id = WindowId::new();
+    let link = Link::begins(&Handle::current(), place, program, id, Some(&bus));
+    (link, bus)
+}
+
+async fn heard(queue: &mut BusQueue, wanted: impl Fn(&TaskSession) -> bool) -> TaskSession {
+    loop {
+        let event = tokio::time::timeout(PATIENCE, queue.recv()).await.unwrap();
+        if let Some(BusEvent::Session(session)) = event
+            && wanted(&session)
+        {
+            return TaskSession::clone(&session);
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_window_and_its_host_hear_each_other_and_the_host_writes() {
+    let room = Room::keeping();
+    let (link, bus) = with_a_bus(&room);
+    let mut hears = bus.queue(|_| true);
+    let session = TaskSession::new("Checkout", "", "/work/harbor");
+    bus.publish_session(session.clone());
+    let change = SessionChange::Model("Opus".to_owned());
+    bus.publish(BusEvent::Change(session.id, Arc::new(change)));
+    let changed = heard(&mut hears, |known| known.model.is_some()).await;
+    assert_eq!(
+        (changed.id, changed.model.as_deref()),
+        (session.id, Some("Opus"))
+    );
+
+    let mut ledger = link.ledger();
+    let open = ledger.wait_for(|ledger| *ledger == LedgerIs::Open);
+    drop(tokio::time::timeout(PATIENCE, open).await.unwrap().unwrap());
+    let reads = Store::open(room.place.store.as_ref().unwrap()).unwrap();
+    until("the session to be written", || {
+        let known = reads.session(session.id).unwrap();
+        known.is_some_and(|known| known.model.is_some())
+    })
+    .await;
+    let ask = StoreAsk::Delete {
+        session: session.id,
+    };
+    assert_eq!(link.writes(ask).await, Ok(()));
+    assert_eq!(reads.session(session.id).unwrap(), None);
+    assert_eq!(*link.missed().borrow(), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_was_said_to_a_dying_host_is_said_to_the_next_one() {
+    let room = Room::keeping();
+    let (link, bus) = with_a_bus(&room);
+    let session = TaskSession::new("Checkout", "", "/work/harbor");
+    let marks = |title: &str| {
+        let mut marked = session.clone();
+        marked.rename(title);
+        StoreAsk::Marks {
+            session: Box::new(marked),
+        }
+    };
+    bus.publish_session(session.clone());
+    link.writes(marks("Before")).await.unwrap();
+    let host = holder(&room.place).unwrap().unwrap();
+    unsafe { libc::kill(i32::try_from(host).unwrap(), libc::SIGSTOP) };
+    let mut second = session.clone();
+    second.id = ade_core::SessionId::new();
+    bus.publish_session(second.clone());
+    let asked = link.writes(marks("After"));
+    let killed = async {
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        unsafe { libc::kill(i32::try_from(host).unwrap(), libc::SIGKILL) };
+    };
+    let (written, ()) = tokio::join!(asked, killed);
+    assert_eq!(written, Ok(()));
+    assert_ne!(holder(&room.place).unwrap(), Some(host));
+    let reads = Store::open(room.place.store.as_ref().unwrap()).unwrap();
+    let kept = reads.session(session.id).unwrap().unwrap();
+    assert_eq!(kept.title, "After");
+    until("the second session to be written", || {
+        reads.session(second.id).unwrap().is_some()
+    })
+    .await;
+    assert!(
+        *link.missed().borrow() > 0,
+        "the window reads the store anew"
+    );
 }

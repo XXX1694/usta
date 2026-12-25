@@ -25,6 +25,12 @@ impl Room {
         let place = Place::of(folder.path());
         Self { folder, place }
     }
+
+    pub fn keeping() -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let place = Place::of(folder.path()).keeping(&folder.path().join("usta.db"));
+        Self { folder, place }
+    }
 }
 
 impl Drop for Room {
