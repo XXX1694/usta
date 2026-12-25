@@ -181,6 +181,7 @@ fn take(current: Prefs, file: PathBuf, cx: &mut App) {
     follow_motion(current.reduce_motion, cx);
     tongue::follow(current.tongue, cx);
     text_size::follow(current.text_size, cx);
+    text_size::follow_density(current.density, cx);
     look::follow(&current.look, cx);
     let prefs = cx.default_global::<AppPrefs>();
     prefs.current = current;
@@ -242,6 +243,7 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     let motion_changed = prefs.current.reduce_motion != wanted.reduce_motion;
     let look_changed = prefs.current.look != wanted.look;
     let text_changed = prefs.current.text_size != wanted.text_size;
+    let density_changed = prefs.current.density != wanted.density;
     prefs.current = wanted.clone();
     if motion_changed {
         follow_motion(wanted.reduce_motion, cx);
@@ -254,6 +256,9 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     }
     if text_changed {
         text_size::follow(wanted.text_size, cx);
+    }
+    if density_changed {
+        text_size::follow_density(wanted.density, cx);
     }
     let prefs = cx.default_global::<AppPrefs>();
     let (file, outbox) = (prefs.file.clone(), prefs.outbox.clone());

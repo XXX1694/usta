@@ -98,6 +98,26 @@ ru = "Киіз"
 en = "Dala"
 ru = "Дала"
 
+[density]
+en = "Density"
+ru = "Плотность"
+
+[rows_and_the_air]
+en = "How high the rows are and how much air is between them"
+ru = "Высота строк и воздух между ними"
+
+[tight]
+en = "Tight"
+ru = "Плотно"
+
+[usual]
+en = "Usual"
+ru = "Обычно"
+
+[roomy]
+en = "Roomy"
+ru = "Просторно"
+
 [language]
 en = "Language"
 ru = "Язык"

@@ -1,9 +1,9 @@
-use ade_core::{BusEvent, Prefs, TextSize, TraceKind};
+use ade_core::{BusEvent, Density, Prefs, TextSize, TraceKind};
 use ade_ui::prefs::{self, Loaded};
 use ade_ui::{Shell, demo, ids, look, shortcuts};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::mac::{Mac, until};
 use crate::support::{cockpit, feed, frame, open, open_session, trace, world};
@@ -64,8 +64,14 @@ fn the_chosen_size_is_there_after_a_restart(cx: &mut TestAppContext) {
     assert_eq!(text(cx), (120, 18.));
 }
 
-#[gpui_kit::test]
-fn rows_take_the_height_of_the_new_text_and_none_lies_on_another(cx: &mut TestAppContext) {
+type Places = [Bounds<Pixels>; 2];
+
+fn two_messages(
+    cx: &mut TestAppContext,
+) -> (
+    impl Fn(&mut VisualTestContext) -> Places,
+    &mut VisualTestContext,
+) {
     let (_, working, _, mut events) = world();
     let rows = [
         trace(
@@ -82,9 +88,15 @@ fn rows_take_the_height_of_the_new_text_and_none_lies_on_another(cx: &mut TestAp
     cx.simulate_resize(size(px(1440.), px(900.)));
     feed(&shell, cx, events);
     open_session(&shell, cx, working.id);
-    let places = |cx: &mut VisualTestContext| {
+    let places = move |cx: &mut VisualTestContext| {
         cx.update(|window, _| keys.map(|key| window.find(ids::timeline_event(key)).bounds()))
     };
+    (places, cx)
+}
+
+#[gpui_kit::test]
+fn rows_take_the_height_of_the_new_text_and_none_lies_on_another(cx: &mut TestAppContext) {
+    let (places, cx) = two_messages(cx);
     let before = places(cx);
     press(cx, "cmd-= cmd-= cmd-=");
     let [first, second] = places(cx);
@@ -92,6 +104,27 @@ fn rows_take_the_height_of_the_new_text_and_none_lies_on_another(cx: &mut TestAp
     assert!(second.top() >= first.bottom(), "{first:?} {second:?}");
     press(cx, "cmd-0");
     assert_eq!(places(cx), before);
+}
+
+#[gpui_kit::test]
+fn the_density_moves_the_rows_and_leaves_the_letters(cx: &mut TestAppContext) {
+    let (places, cx) = two_messages(cx);
+    let (usual, letters) = (places(cx), text(cx));
+    let step = |density: Density, cx: &mut VisualTestContext| {
+        cx.update(|_, cx| prefs::change(cx, |prefs| prefs.density = density));
+        frame(cx);
+        assert_eq!(text(cx), letters);
+        let [first, second] = places(cx);
+        assert!(second.top() >= first.bottom(), "{first:?} {second:?}");
+        second.top() - first.top()
+    };
+    let (roomy, tight) = (step(Density::Roomy, cx), step(Density::Tight, cx));
+    let between = usual[1].top() - usual[0].top();
+    assert!(
+        tight < between && between < roomy,
+        "{tight:?} {between:?} {roomy:?}"
+    );
+    assert_eq!(step(Density::Usual, cx), between);
 }
 
 #[gpui_kit::test]

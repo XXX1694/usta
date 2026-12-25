@@ -66,6 +66,10 @@ pub enum Density {
     Roomy,
 }
 
+impl Density {
+    pub const ALL: [Density; 3] = [Density::Tight, Density::Usual, Density::Roomy];
+}
+
 pub(super) mod tongue {
     use ade_words::Tongue;
     use serde::{Deserialize, Deserializer, Serialize, Serializer};

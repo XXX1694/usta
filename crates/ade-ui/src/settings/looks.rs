@@ -1,4 +1,4 @@
-use ade_core::{LookChoice, Prefs};
+use ade_core::{Density, LookChoice, Prefs};
 use ade_words as say;
 use gpui_kit::{App, Div, IntoElement};
 
@@ -28,6 +28,14 @@ fn themes(
         },
         cx,
     )
+}
+
+fn name_of_density(density: Density) -> &'static str {
+    match density {
+        Density::Tight => say::settings::tight(),
+        Density::Usual => say::settings::usual(),
+        Density::Roomy => say::settings::roomy(),
+    }
 }
 
 pub(super) fn look(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
@@ -91,6 +99,18 @@ pub(super) fn look(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
         say::settings::text_size,
         Aside::told(say::settings::text_grows()),
         Stepper::of_the_text(chosen.text_size).drawn(cx),
+        cx,
+    ));
+    rows.push(page::setting(
+        say::settings::density,
+        Aside::told(say::settings::rows_and_the_air()),
+        choice(
+            ids::SETTINGS_DENSITY,
+            Hang::End,
+            Options::known(chosen.density, &Density::ALL, name_of_density),
+            |density, cx| prefs::change(cx, |prefs| prefs.density = density),
+            cx,
+        ),
         cx,
     ));
     rows.push(page::setting(
