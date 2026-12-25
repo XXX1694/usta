@@ -27,7 +27,7 @@ pub(super) struct PanelWindow {
     shell: WeakEntity<Shell>,
     focus: FocusHandle,
     title: String,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
 }
 
 pub(super) type Stand = (AnyWindowHandle, Entity<Panel>);
@@ -70,6 +70,7 @@ impl PanelWindow {
         let subscriptions = [
             cx.observe(&cockpit, |_, _, cx| cx.notify()),
             cx.observe_window_bounds(window, |_, window, cx| remembers(window, cx)),
+            cx.on_focus_lost(window, |this, window, cx| window.focus(&this.focus, cx)),
         ];
         remembers(window, cx);
         Self {

@@ -1401,6 +1401,16 @@ What two reviews of the update found, all of it repaired:
 - 2026-12-25. **Programs of others are run from one place.** `Program`, `find_program` and `Leash` moved from `ade-devices` to `ade-core::program`; `ade-devices` turns their errors into its own and behaves as before, except that a limit now ends the whole process group and not only the program itself. `Program::ask` gives the exit code and both voices, `asked` turns a failure into `Lack`: what is missing, and `Lack::remedy`, what can be pressed. `unattended` closes every way to ask a person (closed input, a session without a terminal, `GH_PROMPT_DISABLED` and its like), `as_in_the_terminal` starts the program through the login shell, so that a `GH_TOKEN` that only stands in `.zshrc` reaches `gh` without Usta reading it. An answer is bounded (64 MB, `at_most`): a flood ends at its bound, not at the time limit.
 - `crates/ade-core/tests/shared/pretend.rs` is the one stand-in for `gh`, `glab`, `docker`, `claude`, `lsof` and `ssh` in tests: it answers in turn, stays silent, hangs, floods, and writes down every call. A call that would show a key, remove something or merge past the rules fails the test by itself (`Called::is_forbidden`).
 
+**after the train**
+
+- 2026-12-25. **A message after Stop stuck to the stopped one.** Seen on Claude Code 2.1.358: Escape right after a message puts its words back into the line of Claude, and what is pasted next goes on right behind them. Before a message that follows a stop Usta sends Ctrl+U, two for every line the last message takes at 40 columns (`clears_what_was_given_back`): each deletes one line on the screen or the break before it, and an empty line does not mind. Tried live: three lines, one long wrapped line, an empty line, and all of it in one write with the paste.
+- 2026-12-25. **Secrets beside a key, in another folder and on their way into a file.** The lines of a key are read between BEGIN and END, the rest of a file name by name. The private files of the whole repository are read, those of the project a worktree was made from, and those in a folder git ignores whole. A command that names a private file elsewhere teaches Usta its values; one Usta cannot read itself hides all that was printed. Not known: a file with secrets whose name does not say so.
+
+**card-auto**
+
+- The answer to the hook is `{"behavior":"allow","updatedPermissions":[{"type":"setMode","mode":"auto","destination":"session"}]}`, tried on Claude Code 2.1.358. It is `PermissionDecision::AllowInAuto`; the verdicts to Claude Code moved into `ade-bridge/src/engine/verdict.rs`.
+- The word is there in the modes Default and Accept edits of Claude Code (`Cockpit::offers_auto`), on the card of a helper too. It is not on a plan, on what cannot be undone, on a card that moved into the terminal, on Home, or once Claude Code has shown that the account has no Auto. Whether it has is not known before the first try: if the mode stays, the chat says so and the word is not offered again.
+
 ## Known issues
 
 - When the history on the disk is found broken and a new one is begun, it starts from what the window holds. For a chat aside that is what it held when the damage was found: its last 450 to 600 events, not up to 1500 rows.

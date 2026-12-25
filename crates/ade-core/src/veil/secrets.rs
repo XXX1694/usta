@@ -188,7 +188,7 @@ pub(super) fn is_padded(word: &str, after: &str) -> bool {
     word.len() >= PADDED && rest.len() < after.len() && ends
 }
 
-pub(crate) fn names_a_secret(word: &str) -> bool {
+pub fn names_a_secret(word: &str) -> bool {
     let name = word.to_lowercase();
     let is_whole = |known: &str| {
         let before = name.strip_suffix(known);

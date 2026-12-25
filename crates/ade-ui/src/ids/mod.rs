@@ -260,6 +260,18 @@ pub fn prompt_more(id: EventId) -> ElementId {
     scoped("prompt-more", id.to_string())
 }
 
+pub fn prompt_change(id: EventId) -> ElementId {
+    scoped("prompt-change", id.to_string())
+}
+
+pub fn prompt_words(id: EventId) -> ElementId {
+    scoped("prompt-words", id.to_string())
+}
+
+pub fn prompt_line(id: EventId, at: usize) -> ElementId {
+    scoped("prompt-line", format!("{id}-{at}"))
+}
+
 pub fn prompt_page(id: EventId) -> ElementId {
     scoped("prompt-page", id.to_string())
 }

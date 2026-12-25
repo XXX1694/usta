@@ -46,7 +46,7 @@ fn told(harbor: &Project, sessions: &[TaskSession]) -> Vec<BusEvent> {
 }
 
 pub fn side_by_side(cx: &mut TestAppContext) -> Desk<'_> {
-    let (shell, cx) = open(cx, None);
+    let (shell, cx) = open(cx, Some(EventBus::new(256)));
     cx.simulate_resize(size(px(1440.), px(900.)));
     let cockpit = bind(&shell, cx);
     let harbor = project("harbor_app");
@@ -199,6 +199,9 @@ fn a_session_opens_beside_from_its_menu_and_by_a_click_with_option(cx: &mut Test
     assert_eq!(desk.stand(), (splits, Some(third.id)));
 
     desk.cx.update(|window, cx| {
+        let row = window.find(ids::sidebar_session(table));
+        let list = window.find(ids::SIDEBAR_GROUPS);
+        assert!(row.visible(), "{:?} in {:?}", row.bounds(), list.bounds());
         window.click_with_modifiers(ids::sidebar_session(table), Modifiers::alt(), cx);
     });
     pass(STANDS, desk.cx);
