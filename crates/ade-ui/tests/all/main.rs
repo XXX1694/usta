@@ -174,6 +174,7 @@ mod window_cards;
 mod window_feed;
 mod window_requests;
 mod window_subagents;
+mod without_a_mouse;
 mod worktree_arrival;
 mod worktree_files;
 mod worktree_names;

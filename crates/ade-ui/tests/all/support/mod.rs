@@ -19,6 +19,7 @@ pub mod settings;
 pub mod shelf;
 pub mod stand;
 pub mod stored;
+pub mod tour;
 pub mod wakeups;
 pub mod yard;
 
