@@ -243,7 +243,8 @@ impl Host {
                 }
             }
             ToHost::End(terminal) => {
-                if let Some(seat) = self.seats.seat(terminal) {
+                let seat = self.seats.seat(terminal);
+                if let Some(seat) = seat.filter(|seat| self.seats.may_be_ended(seat)) {
                     tokio::spawn(end_one(seat));
                 }
             }

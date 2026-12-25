@@ -225,6 +225,7 @@ impl Terminals {
             return;
         };
         let launch = known.launch.clone();
+        self.ends(session, tab, cx);
         let (view, events) = self.start(session, tab, &launch, window, cx);
         if let Some(known) = self
             .docks

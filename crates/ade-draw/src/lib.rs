@@ -11,6 +11,7 @@ pub mod sequence;
 pub mod shape;
 pub mod table;
 pub mod timeline;
+mod tint;
 pub mod words;
 pub mod write;
 
@@ -21,6 +22,7 @@ pub use model::{
 };
 pub use ruler::{Guess, Ruler};
 pub use shape::{Area, Point};
+pub use tint::Shade;
 
 impl Drawing {
     pub fn figure(&self, room: f32, ruler: &dyn Ruler) -> Figure {

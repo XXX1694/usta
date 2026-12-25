@@ -4,6 +4,7 @@ use gpui_kit::component::Icon;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Image, ImageFormat, Pixels, img};
 
+use crate::look::{ActiveLook as _, logo};
 use crate::marks::stack_icon;
 use crate::widgets::glyph;
 
@@ -125,11 +126,29 @@ const WEB: [&str; 9] = [
 ];
 const SERVER: [&str; 6] = ["NestJS", "Express", "Fastify", "Hono", "Koa", "Django"];
 
+const DARK_ALREADY: &str = "Next.js";
+
 static IMAGES: LazyLock<Vec<Arc<Image>>> = LazyLock::new(|| {
-    ART.iter()
-        .map(|art| Arc::new(Image::from_bytes(ImageFormat::Svg, art.colour.to_vec())))
-        .collect()
+    let images = ART.iter().map(|art| image(art.colour.to_vec()));
+    images.collect()
 });
+
+static ON_LIGHT: LazyLock<Vec<Arc<Image>>> = LazyLock::new(|| {
+    let images = ART.iter().map(|art| image(on_light(art)));
+    images.collect()
+});
+
+fn image(svg: Vec<u8>) -> Arc<Image> {
+    Arc::new(Image::from_bytes(ImageFormat::Svg, svg))
+}
+
+fn on_light(art: &Art) -> Vec<u8> {
+    let svg = String::from_utf8_lossy(art.colour).into_owned();
+    if art.label == DARK_ALREADY {
+        return svg.into_bytes();
+    }
+    logo::on_light(&svg).into_bytes()
+}
 
 fn rank(part: &str) -> u8 {
     if CLIENT.contains(&part) {
@@ -157,7 +176,11 @@ fn lead(stack: Option<&str>) -> Option<usize> {
 }
 
 pub fn stack_mark(stack: Option<&str>, size: Pixels, cx: &App) -> AnyElement {
-    match lead(stack).and_then(|index| IMAGES.get(index)) {
+    let images = match cx.look().is_dark {
+        true => &IMAGES,
+        false => &ON_LIGHT,
+    };
+    match lead(stack).and_then(|index| images.get(index)) {
         Some(image) => img(Arc::clone(image))
             .flex_none()
             .size(size)

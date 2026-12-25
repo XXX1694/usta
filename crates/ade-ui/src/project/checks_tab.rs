@@ -12,6 +12,7 @@ use gpui_kit::{
 use super::ProjectView;
 use super::limits::limit_rows;
 use crate::cockpit::ProjectSetup;
+use crate::fill;
 use crate::folio::{blank, measure, slip};
 use crate::ids;
 use crate::page::{self, Leaf};
@@ -143,7 +144,7 @@ fn check_row(
                 div()
                     .flex_none()
                     .type_meta()
-                    .text_color(theme.warning)
+                    .text_color(fill::waiting_word(cx))
                     .child(NOT_APPROVED),
             )
         })

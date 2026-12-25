@@ -127,20 +127,31 @@ impl Screen {
                 state.tooltip(move |window, cx| Tooltip::new(note.clone()).build(window, cx))
             })
             .test_support();
+        let who = h_flex()
+            .h(size::ROW)
+            .flex_auto()
+            .max_w_full()
+            .gap(space::S3)
+            .child(state)
+            .children(second)
+            .child(self.holder(cx));
+        let acts = h_flex()
+            .h(size::ROW)
+            .flex_none()
+            .ml_auto()
+            .gap(space::S3)
+            .children(self.take_over(cx))
+            .children(self.buttons(cx));
         h_flex()
             .flex_none()
             .w_full()
-            .h(size::ROW)
-            .gap(space::S3)
+            .flex_wrap()
+            .gap_x(space::S3)
             .bg(cx.theme().background)
             .type_meta()
             .text_color(muted)
-            .child(state)
-            .children(second)
-            .child(self.holder(cx))
-            .child(div().flex_1())
-            .children(self.take_over(cx))
-            .children(self.buttons(cx))
+            .child(who)
+            .child(acts)
             .into_any_element()
     }
 
@@ -251,7 +262,7 @@ impl Screen {
                 .max_w(width::NAME)
                 .text_center()
                 .type_meta()
-                .text_color(cx.theme().muted_foreground)
+                .text_color(fill::on_bezel(cx))
                 .child(SharedString::from(step.to_owned())),
         )
     }
