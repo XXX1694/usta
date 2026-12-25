@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod manners;
+mod told;
 mod wire;
 
 use std::path::PathBuf;
@@ -17,6 +18,8 @@ struct Agent {
     manner: Manner,
     session: String,
     folder: PathBuf,
+    told: String,
+    made: u64,
 }
 
 fn told(value: &Value, key: &str) -> String {
@@ -67,6 +70,8 @@ impl Agent {
                 self.wire.answers(id, Value::Null);
             }
             "session/prompt" => {
+                let blocks = about["prompt"].as_array().unwrap();
+                self.told = told(blocks.last().unwrap(), "text");
                 let reason = self.acts();
                 self.wire.answers(id, json!({ "stopReason": reason }));
             }
@@ -86,6 +91,8 @@ fn main() {
         manner,
         session: "pretend-1".to_owned(),
         folder: PathBuf::new(),
+        told: String::new(),
+        made: 0,
     };
     agent.lives();
 }

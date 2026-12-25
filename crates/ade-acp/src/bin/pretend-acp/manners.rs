@@ -10,6 +10,7 @@ const FLOOD: usize = 20 * 1024 * 1024;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Manner {
     Polite,
+    AsTold,
     Poor,
     V2,
     NoLogin,
@@ -23,6 +24,7 @@ pub enum Manner {
 impl Manner {
     pub fn named(name: &str) -> Self {
         match name {
+            "as_told" => Manner::AsTold,
             "poor" => Manner::Poor,
             "v2" => Manner::V2,
             "no_login" => Manner::NoLogin,
@@ -45,18 +47,18 @@ fn choices() -> Value {
 }
 
 impl Agent {
-    fn tells(&self, update: Value) {
+    pub fn tells(&self, update: Value) {
         self.wire.tells(&self.session, update);
     }
 
-    fn says(&self, text: &str) {
+    pub fn says(&self, text: &str) {
         self.tells(json!({
             "sessionUpdate": "agent_message_chunk",
             "content": { "type": "text", "text": text },
         }));
     }
 
-    fn thinks(&self, text: &str) {
+    pub fn thinks(&self, text: &str) {
         self.tells(json!({
             "sessionUpdate": "agent_thought_chunk",
             "content": { "type": "text", "text": text },
@@ -168,6 +170,7 @@ impl Agent {
 
     pub fn acts(&mut self) -> &'static str {
         match self.manner {
+            Manner::AsTold => self.acts_as_told(),
             Manner::Noise => self.makes_noise(),
             Manner::Babbles => {
                 for line in 0..12 {

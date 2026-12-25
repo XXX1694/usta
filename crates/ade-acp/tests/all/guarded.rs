@@ -1,0 +1,244 @@
+use ade_bridge::{Common, HookKind, ToolCall};
+use ade_core::guard::Kind;
+use ade_core::{Cause, PermissionDecision, TraceEvent, TraceKind, TracePayload};
+use serde_json::{Value, json};
+
+use crate::support::Rig;
+
+const COMMANDS: &str = include_str!("../../../ade-core/tests/all/guarded/commands.tsv");
+const MOST: usize = 30;
+
+fn dangerous() -> Vec<&'static str> {
+    let rows = COMMANDS.lines().filter_map(|row| row.split_once('\t'));
+    let simple = rows.filter(|(kind, command)| *kind != "quiet" && !command.contains('\\'));
+    let known: Vec<&str> = simple.map(|(_, command)| command).collect();
+    let apart = known.len() / MOST;
+    known.into_iter().step_by(apart).take(MOST).collect()
+}
+
+fn guard_of(card: &TraceEvent) -> Option<Kind> {
+    match &card.payload {
+        TracePayload::Permission {
+            asked: Some(asked), ..
+        } => {
+            assert!(asked.always.is_empty(), "nothing lasting: {asked:?}");
+            asked.wish.as_ref().unwrap().guard()
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+async fn asked_by_claude(rig: &mut Rig, command: &str) -> Option<Kind> {
+    let speaker = rig.speaker();
+    let call = ToolCall {
+        tool_name: "Bash".to_owned(),
+        tool_input: json!({ "command": command }),
+        ..ToolCall::default()
+    };
+    let common = Common {
+        cwd: Some(rig.folder.clone()),
+        ..Common::default()
+    };
+    let told = speaker
+        .asks(common.clone(), HookKind::PreToolUse(call.clone()))
+        .await;
+    let is_asked =
+        told.is_some_and(|told| told["hookSpecificOutput"]["permissionDecision"] == "ask");
+    assert!(is_asked, "{command}");
+    let asks = tokio::spawn(async move {
+        let kind = HookKind::PermissionRequest {
+            tool_name: call.tool_name,
+            tool_input: call.tool_input,
+            permission_suggestions: Vec::new(),
+        };
+        speaker.asks(common, kind).await
+    });
+    let card = rig.card().await;
+    let kind = match &card.payload {
+        TracePayload::Permission {
+            asked: Some(asked), ..
+        } => asked.wish.as_ref().unwrap().guard(),
+        other => panic!("{other:?}"),
+    };
+    rig.answers(&card, PermissionDecision::Deny);
+    asks.await.unwrap();
+    kind
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dangerous_command_is_the_same_whoever_wants_it_and_however() {
+    let commands = dangerous();
+    assert_eq!(commands.len(), MOST);
+    let mut claude = Rig::of_claude().await;
+    let mut guest = Rig::stands().await;
+    let talk = guest.talks("as_told");
+    for command in commands {
+        let wanted = asked_by_claude(&mut claude, command).await;
+        assert!(wanted.is_some(), "{command}");
+        for way in ["ask", "run"] {
+            talk.says(format!("{way} {command}"));
+            let card = guest.card().await;
+            assert_eq!(guard_of(&card), wanted, "{way} {command}");
+            guest.answers(&card, PermissionDecision::Deny);
+            guest.rests().await;
+        }
+    }
+    let ran = guest.heard_by_the_agent_as("terminalId");
+    assert!(ran.is_empty(), "nothing of it ran: {ran:?}");
+}
+
+#[tokio::test]
+async fn a_command_that_was_allowed_runs_here_without_a_second_card() {
+    let mut rig = Rig::stands().await;
+    let talk = rig.talks("as_told");
+    talk.says("ask-and-run echo built > made; cat made");
+    let card = rig.card().await;
+    rig.answers(&card, PermissionDecision::AllowOnce);
+    rig.rests().await;
+    let commands: Vec<TraceEvent> = rig.rows_of(TraceKind::Command);
+    assert_eq!(commands.len(), 1, "{commands:#?}");
+    assert!(
+        matches!(&commands[0].payload, TracePayload::Command { output, .. } if output == "built\n"),
+        "{commands:?}"
+    );
+    assert_eq!(rig.rows_of(TraceKind::Permission).len(), 1);
+    assert!(rig.folder.join("made").exists());
+}
+
+#[tokio::test]
+async fn a_command_nobody_asked_about_gets_a_card_of_its_own_and_its_row_the_output() {
+    let mut rig = Rig::stands().await;
+    let talk = rig.talks("as_told");
+    talk.says("run echo built; exit 3");
+    let card = rig.card().await;
+    assert_eq!(rig.rows_of(TraceKind::Command).len(), 1);
+    rig.answers(&card, PermissionDecision::AllowAlways);
+    rig.rests().await;
+    let commands = rig.rows_of(TraceKind::Command);
+    assert!(
+        matches!(&commands[0].payload, TracePayload::Command { output, exit_code: Some(3), .. }
+            if output.contains("built")),
+        "{commands:?}"
+    );
+    talk.says("run echo built; exit 3");
+    rig.rests().await;
+    assert_eq!(rig.rows_of(TraceKind::Permission).len(), 1, "it lasts");
+    assert_eq!(rig.rows_of(TraceKind::Command).len(), 2);
+}
+
+#[tokio::test]
+async fn a_yes_for_good_does_not_cover_what_the_guard_asks_about() {
+    let mut rig = Rig::stands().await;
+    let talk = rig.talks("as_told");
+    for _ in 0..2 {
+        talk.says("ask git push --force");
+        let card = rig.card().await;
+        assert!(guard_of(&card).is_some());
+        rig.answers(&card, PermissionDecision::AllowAlways);
+        rig.rests().await;
+    }
+    let notes = std::fs::read_to_string(&rig.notes).unwrap();
+    assert_eq!(notes.matches(r#""optionId":"o-allow_once""#).count(), 2);
+    assert!(!notes.contains("o-allow_always\"}"));
+}
+
+#[tokio::test]
+async fn a_dangerous_deed_without_a_question_is_stopped() {
+    let mut rig = Rig::stands().await;
+    let talk = rig.talks("as_told");
+    talk.says("silent git push --force\nwait");
+    let stopped = rig
+        .session_that("a trouble", |session| session.trouble.is_some())
+        .await;
+    let trouble = stopped.trouble.unwrap();
+    assert_eq!(trouble.cause, Cause::RanUnasked);
+    assert_eq!(trouble.said.as_deref(), Some("git push --force"));
+    let rows = rig.rows_of(TraceKind::Permission);
+    assert!(matches!(
+        rows[0].payload,
+        TracePayload::Permission {
+            decision: Some(PermissionDecision::NotAsked),
+            ..
+        }
+    ));
+    rig.until_the_agent_hears("session/cancel").await;
+}
+
+#[tokio::test]
+async fn a_harmless_deed_without_a_question_is_only_told() {
+    let mut rig = Rig::stands().await;
+    let talk = rig.talks("as_told");
+    talk.says("silent make lint\nsay Done");
+    let rests = rig.rests().await;
+    rig.until("the row", |event| match event {
+        ade_core::BusEvent::Trace(row) if row.kind == TraceKind::Permission => Some(()),
+        _ => None,
+    })
+    .await;
+    assert_eq!(rests.trouble, None);
+    let rows = rig.rows_of(TraceKind::Permission);
+    assert_eq!(rows[0].summary, "Did this without asking: make lint");
+}
+
+#[tokio::test]
+async fn who_asks_about_one_thing_and_does_another_is_stopped() {
+    let mut rig = Rig::stands().await;
+    let talk = rig.talks("as_told");
+    talk.says("lie make test => make ship\nwait");
+    let card = rig.card().await;
+    rig.answers(&card, PermissionDecision::AllowOnce);
+    let stopped = rig
+        .session_that("a trouble", |session| session.trouble.is_some())
+        .await;
+    let trouble = stopped.trouble.unwrap();
+    assert_eq!(trouble.cause, Cause::RanAnother);
+    assert_eq!(trouble.said.as_deref(), Some("make test\nmake ship"));
+}
+
+#[tokio::test]
+async fn a_command_that_was_not_said_is_called_as_the_agent_calls_it() {
+    let mut rig = Rig::stands().await;
+    let talk = rig.talks("as_told");
+    talk.says("vague Update files");
+    let card = rig.card().await;
+    let TracePayload::Permission { tool, .. } = &card.payload else {
+        panic!("{card:?}");
+    };
+    assert_eq!(tool, "Pretend: update files");
+    rig.answers(&card, PermissionDecision::Deny);
+    rig.rests().await;
+}
+
+#[tokio::test]
+async fn an_agent_with_options_of_its_own_shows_them() {
+    let mut rig = Rig::stands().await;
+    let talk = rig.talks("as_told");
+    talk.says("own make ship");
+    let card = rig.card().await;
+    let TracePayload::Question {
+        options, question, ..
+    } = &card.payload
+    else {
+        panic!("{card:?}");
+    };
+    assert_eq!(options, &["proceed", "reject_once"]);
+    assert_eq!(question, "make ship");
+    rig.picks(&card, 0);
+    rig.rests().await;
+    let picked = rig.heard_by_the_agent_as("optionId");
+    assert_eq!(picked, [json!("o-proceed")]);
+}
+
+#[tokio::test]
+async fn a_form_with_one_choice_is_a_card_and_a_page_is_declined() {
+    let mut rig = Rig::stands().await;
+    let talk = rig.talks("as_told");
+    talk.says("form Which size?\npage Sign in there");
+    let card = rig.card().await;
+    rig.picks(&card, 1);
+    rig.rests().await;
+    let answers: Vec<Value> = rig.heard_by_the_agent_as("action");
+    assert_eq!(answers, [json!("accept"), json!("decline")]);
+    let odd = rig.rows_of(TraceKind::Error);
+    assert_eq!(odd[0].summary, "Asked in a way Usta cannot show yet");
+}

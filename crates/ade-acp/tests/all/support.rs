@@ -3,11 +3,12 @@ use std::process::Command;
 use std::time::Duration;
 
 use ade_acp::{Begins, Over, Talk};
-use ade_bridge::Bridge;
+use ade_bridge::{Bridge, Speaker};
 use ade_core::{
-    BusEvent, BusRecv, BusSubscription, EventBus, EventId, Guest, PermissionDecision, SessionId,
-    TaskSession, TraceEvent, TraceKind, TracePayload, UserReply,
+    AgentStatus, BusEvent, BusRecv, BusSubscription, EventBus, EventId, Guest, PermissionDecision,
+    QuestionAnswer, SessionId, TaskSession, TraceEvent, TraceKind, TracePayload, UserReply,
 };
+use chrono::{DateTime, Utc};
 use serde_json::Value;
 
 pub const PATIENCE: Duration = Duration::from_secs(60);
@@ -18,6 +19,7 @@ pub struct Rig {
     pub folder: PathBuf,
     pub notes: PathBuf,
     pub seen: Vec<BusEvent>,
+    last_turn: Option<DateTime<Utc>>,
     heard: BusSubscription,
     bridge: Bridge,
     _home: tempfile::TempDir,
@@ -25,6 +27,15 @@ pub struct Rig {
 
 impl Rig {
     pub async fn stands() -> Self {
+        let guest = Guest::named("pretend", "Pretend").always_asking(true);
+        Self::with(|session| session.with_guest(guest)).await
+    }
+
+    pub async fn of_claude() -> Self {
+        Self::with(|session| session).await
+    }
+
+    async fn with(whose: impl FnOnce(TaskSession) -> TaskSession) -> Self {
         let home = tempfile::tempdir().unwrap();
         let folder = home.path().canonicalize().unwrap().join("harbor");
         std::fs::create_dir(&folder).unwrap();
@@ -33,8 +44,7 @@ impl Rig {
         let bridge = Bridge::start_with(home.path(), bus.clone(), "/bin/sh");
         let bridge = bridge.await.unwrap();
         let heard = bus.subscribe();
-        let guest = Guest::named("pretend", "Pretend").always_asking(true);
-        let session = TaskSession::new("New session", "", &folder).with_guest(guest);
+        let session = whose(TaskSession::new("New session", "", &folder));
         bus.publish_session(session.clone());
         Self {
             notes: home.path().join("notes"),
@@ -42,6 +52,7 @@ impl Rig {
             session,
             folder,
             seen: Vec::new(),
+            last_turn: None,
             heard,
             bridge,
             _home: home,
@@ -50,6 +61,10 @@ impl Rig {
 
     pub fn id(&self) -> SessionId {
         self.session.id
+    }
+
+    pub fn speaker(&self) -> Speaker {
+        self.bridge.speaker(self.id())
     }
 
     pub fn talks(&self, manner: &str) -> Talk {
@@ -70,7 +85,7 @@ impl Rig {
             conversation: conversation.map(str::to_owned),
             servers: Vec::new(),
         };
-        Talk::begins(begins, self.bridge.speaker(self.id()))
+        Talk::begins(begins, self.speaker())
     }
 
     pub async fn until<T>(
@@ -110,6 +125,21 @@ impl Rig {
         .await
     }
 
+    pub async fn rests(&mut self) -> TaskSession {
+        let before = self.last_turn;
+        let rests = self
+            .session_that("the end of the turn", |session| {
+                let is_at_rest = matches!(
+                    session.agent_status,
+                    AgentStatus::Idle | AgentStatus::ReadyForReview
+                );
+                is_at_rest && session.turn_started_at > before
+            })
+            .await;
+        self.last_turn = rests.turn_started_at;
+        rests
+    }
+
     pub async fn card(&mut self) -> TraceEvent {
         self.until("a card", |event| match event {
             BusEvent::Trace(row) if row.awaits_user() => Some((**row).clone()),
@@ -130,6 +160,23 @@ impl Rig {
         });
     }
 
+    pub fn picks(&self, card: &TraceEvent, index: usize) {
+        let TracePayload::Question { request_id, .. } = &card.payload else {
+            panic!("not a question: {card:?}");
+        };
+        self.bus.publish_reply(UserReply::Question {
+            session_id: self.id(),
+            request_id: request_id.clone(),
+            answer: QuestionAnswer::Chosen { index },
+        });
+    }
+
+    pub fn rows_of(&self, kind: TraceKind) -> Vec<TraceEvent> {
+        let mut rows = self.rows();
+        rows.retain(|row| row.kind == kind);
+        rows
+    }
+
     pub fn rows(&self) -> Vec<TraceEvent> {
         let mut order: Vec<EventId> = Vec::new();
         let mut last = std::collections::HashMap::new();
@@ -148,11 +195,39 @@ impl Rig {
         rows.map(|row| (row.kind, row.summary)).collect()
     }
 
-    pub fn heard_by_the_agent(&self, method: &str) -> Vec<Value> {
+    pub async fn until_the_agent_hears(&self, method: &str) {
+        let hears = async {
+            while self.heard_by_the_agent(method).is_empty() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        };
+        let heard = tokio::time::timeout(PATIENCE, hears).await;
+        heard.expect("the agent is not told");
+    }
+
+    fn lines(&self) -> Vec<Value> {
         let notes = std::fs::read_to_string(&self.notes).unwrap_or_default();
         let lines = notes.lines().filter(|line| line.starts_with('{'));
-        let lines = lines.map(|line| serde_json::from_str::<Value>(line).unwrap());
-        lines.filter(|said| said["method"] == method).collect()
+        let whole = lines.filter_map(|line| serde_json::from_str(line).ok());
+        whole.collect()
+    }
+
+    pub fn heard_by_the_agent_as(&self, key: &str) -> Vec<Value> {
+        let results = self
+            .lines()
+            .into_iter()
+            .map(|mut said| said["result"].take());
+        let named = results.filter_map(|result| {
+            let inside = result.get("outcome").and_then(|outcome| outcome.get(key));
+            inside.or_else(|| result.get(key)).cloned()
+        });
+        named.collect()
+    }
+
+    pub fn heard_by_the_agent(&self, method: &str) -> Vec<Value> {
+        let mut said = self.lines();
+        said.retain(|said| said["method"] == method);
+        said
     }
 }
 

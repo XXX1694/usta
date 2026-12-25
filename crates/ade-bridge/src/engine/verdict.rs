@@ -38,7 +38,7 @@ pub(super) fn permission_answer(
                 .unwrap_or(DENIED);
             json!({ "behavior": "deny", "message": message })
         }
-        PermissionDecision::Cancelled => return None,
+        PermissionDecision::Cancelled | PermissionDecision::NotAsked => return None,
     };
     if let Some(plan) = plan.filter(|_| decision["behavior"] == "allow") {
         decision["updatedInput"] = plan;

@@ -178,6 +178,7 @@ dependencies = [
  "ade-bridge",
  "ade-core",
  "ade-git",
+ "chrono",
  "serde",
  "serde_json",
  "tempfile",
