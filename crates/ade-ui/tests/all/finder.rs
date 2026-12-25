@@ -206,3 +206,19 @@ fn the_first_row_is_the_one_that_enter_takes_after_every_letter(cx: &mut TestApp
     yard.presses("enter");
     assert_eq!(yard.front().as_deref(), Some("settle_up.dart"));
 }
+
+#[gpui_kit::test]
+fn an_enter_before_the_first_answer_is_not_lost(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.writes("README.md", "The harbour is empty.\n");
+    yard.presses("cmd-p");
+    yard.types("%harbour");
+    yard.presses("enter");
+    assert!(yard.has_a_palette(), "it waits for the answer");
+    wait_until(yard.cx, "the file with the word", |cx| {
+        live_for(ANSWERED, cx);
+        !cx.update(|window, cx| window.has_active_dialog(cx))
+    });
+    frame(yard.cx);
+    assert_eq!(yard.front().as_deref(), Some("README.md"));
+}
