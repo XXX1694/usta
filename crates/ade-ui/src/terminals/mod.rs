@@ -1,11 +1,9 @@
 mod about;
 mod agents;
-mod claude;
 mod host;
 mod preset;
 mod relay;
 mod run;
-mod version;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -23,7 +21,6 @@ pub use self::preset::{
     Host, Offer, Preset, ToolServer, agent_command, agent_program, resume_command,
 };
 pub use self::run::{PUSH_TAB, RUN_TAB, SETUP_TAB};
-pub use self::version::pinned_models;
 use crate::terminal::palette::palette;
 use crate::terminal::{TerminalView, TerminalViewEvent};
 pub use ade_bridge::readiness::CliVersion;
@@ -151,7 +148,7 @@ impl Terminals {
             shell: shell.into(),
             tools: None,
             claude: None,
-            claude_program: self::preset::CLAUDE.to_owned(),
+            claude_program: ade_host::launch::CLAUDE.to_owned(),
             status_line: None,
             with_its_own_line: HashSet::new(),
             host: None,

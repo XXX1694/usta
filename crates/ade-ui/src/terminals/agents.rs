@@ -3,10 +3,10 @@ use ade_terminal::Command;
 use gpui_kit::{App, Context, Entity, Window};
 
 use ade_bridge::readiness::{CliVersion, Installed};
+use ade_host::launch::pinned_models;
 
 use super::preset::{Host, Offer, Preset, ToolServer, agent_command, resume_command};
 use super::run::PUSH_TAB;
-use super::version::pinned_models;
 use super::{Launch, TabId, Terminals};
 use crate::prefs;
 use crate::terminal::TerminalView;

@@ -24,7 +24,6 @@ use gpui_kit::{
     Task, TestSupportExt, Window, canvas, div, point, size,
 };
 
-pub(crate) use self::choice::without_gaps;
 use self::ime::TerminalInput;
 use self::paint::{Frame, Metrics, Scene};
 use crate::closed;

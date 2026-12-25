@@ -6,7 +6,7 @@ Everything Usta puts around Claude Code: what the orchestrator is told, the agen
 
 | Part | Where | What it does |
 | - | - | - |
-| Instructions for the main agent | `crates/ade-ui/src/terminals/orchestrator.txt` | Added to the system prompt of a session that orchestrates |
+| Instructions for the main agent | `crates/ade-host/src/launch/orchestrator.txt` | Added to the system prompt of a session that orchestrates |
 | Agents of the library | `crates/ade-project/library/agents` | Suggested for a project, copied only when the person accepts |
 | Hooks | `crates/ade-bridge/src/install.rs`, `forwarder.rs` | `notify` watches and never blocks, `guard` is asked before a command or an edit, `ask` waits for a person or for the checks |
 | Checks | `crates/ade-project/src/gates.rs`, `gates/`, `crates/ade-bridge/src/engine/gates.rs` | Run when the main agent stops |
