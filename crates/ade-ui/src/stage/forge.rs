@@ -108,9 +108,9 @@ impl Pretend {
             merged_as: None,
             commits: Vec::new(),
             commit_count: if is_on_the_road { 1 } else { 3 },
-            files: 4,
-            added: 61,
-            removed: 9,
+            files: if is_on_the_road { 3 } else { 4 },
+            added: if is_on_the_road { 49 } else { 61 },
+            removed: if is_on_the_road { 2 } else { 9 },
             changed_at: ago(1),
         }
     }
