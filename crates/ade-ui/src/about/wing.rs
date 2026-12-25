@@ -49,10 +49,7 @@ impl Perch {
 
     fn tip(&self) -> Spot {
         let (sin, cos) = self.points.to_radians().sin_cos();
-        (
-            self.root.0 + self.long * cos,
-            self.root.1 - self.long * sin,
-        )
+        (self.root.0 + self.long * cos, self.root.1 - self.long * sin)
     }
 
     fn far_from(&self, spot: Spot) -> f32 {
@@ -101,8 +98,12 @@ pub(super) fn wing(count: usize) -> Vec<Perch> {
 
 pub(super) fn under(perches: &[Perch], spot: Spot) -> Option<usize> {
     let far = perches.iter().map(|perch| perch.far_from(spot));
-    let nearest = far.enumerate().min_by(|one, other| one.1.total_cmp(&other.1));
-    nearest.filter(|(_, far)| *far <= NEAR).map(|(index, _)| index)
+    let nearest = far
+        .enumerate()
+        .min_by(|one, other| one.1.total_cmp(&other.1));
+    nearest
+        .filter(|(_, far)| *far <= NEAR)
+        .map(|(index, _)| index)
 }
 
 #[cfg(test)]

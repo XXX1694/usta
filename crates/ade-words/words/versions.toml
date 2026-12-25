@@ -1,11 +1,3 @@
-[about]
-en = "About Usta"
-ru = "О программе Usta"
-
-[report_a_problem]
-en = "Report a problem"
-ru = "Сообщить о неполадке"
-
 [of_a_day]
 with = ["version", "day"]
 en = "{version}, {day}"

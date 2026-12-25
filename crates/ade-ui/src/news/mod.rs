@@ -22,6 +22,10 @@ use crate::{ids, layout_memory, release};
 const BEFORE: &str = "v0.5.2";
 const LOOKS: usize = 20;
 
+pub(crate) fn titles_of(here: &Release) -> Vec<&'static str> {
+    told::titles_of(here)
+}
+
 pub(crate) fn soon(window: &mut Window, cx: &mut App) {
     let was_here = layout_memory::current(cx).release_asked_at.is_some();
     window

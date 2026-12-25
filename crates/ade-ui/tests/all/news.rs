@@ -1,9 +1,14 @@
-use ade_release::Release;
+use std::sync::Arc;
+
+use ade_release::{Fault, Release};
+use ade_ui::release::{self, Hands, Heard, Way};
+use ade_ui::shortcuts::ShowVersions;
 use ade_ui::{ids, layout_memory, news};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
+use crate::support::keys::bind;
 use crate::support::settings::click;
 use crate::support::{frame, open};
 
@@ -52,4 +57,38 @@ fn only_what_came_since_the_last_look_is_shown(cx: &mut TestAppContext) {
     });
     assert!(starts("v0.6.1-beta.31", true, cx));
     assert_eq!(films(cx), 1);
+}
+
+#[gpui_kit::test]
+fn about_shows_the_wing_and_the_keys_walk_along_it(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    bind(&shell, cx);
+    let hands = Hands {
+        finds: Arc::new(|| Way::Itself),
+        brings: Arc::new(|_, _, _| Err(Fault::Damaged)),
+        begins: Arc::new(|_| Ok(())),
+    };
+    let door: release::Door = Arc::new(|| Heard::Nobody);
+    cx.update(|_, cx| release::watch("0.6.0", Some("30"), door, hands, cx));
+    cx.update(|window, cx| window.dispatch_action(Box::new(ShowVersions), cx));
+    frame(cx);
+    let called = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| {
+            let found = window.find(ids::ABOUT_WING);
+            found.label().map(ToString::to_string).unwrap_or_default()
+        })
+    };
+    assert_eq!(called(cx), "Usta 0.6, 25 December");
+    for (key, wanted) in [
+        ("right", "Usta 0.6, 25 December"),
+        ("left", "Usta 0.5.2, 25 December"),
+        ("left", "Usta 0.5.1, 25 December"),
+        ("right", "Usta 0.5.2, 25 December"),
+    ] {
+        cx.update(|window, cx| window.press(key, cx));
+        frame(cx);
+        assert_eq!(called(cx), wanted, "{key}");
+    }
+    click(ids::ABOUT_DONE, cx);
+    assert!(!cx.update(|window, cx| window.has_active_dialog(cx)));
 }

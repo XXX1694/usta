@@ -1,9 +1,13 @@
 mod details;
+mod page;
+mod versions;
+mod wing;
 
 use gpui_kit::prelude::*;
 use gpui_kit::{App, ClipboardItem, Entity, Global, SharedString, Window};
 
 use self::details::Facts;
+pub(crate) use self::page::show;
 use crate::cockpit::Cockpit;
 use crate::dialogs::{Question, Weight, tell_with_another_way};
 use crate::toasts::{self, Toast};
@@ -62,13 +66,13 @@ pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
     window
         .spawn(cx, async move |cx| {
             let (usta, told) = read.await;
-            cx.update(|window, cx| show(&usta, told.into(), window, cx))
+            cx.update(|window, cx| report(&usta, told.into(), window, cx))
                 .ok();
         })
         .detach();
 }
 
-fn show(usta: &str, told: SharedString, window: &mut Window, cx: &mut App) {
+fn report(usta: &str, told: SharedString, window: &mut Window, cx: &mut App) {
     let question = Question {
         title: format!("Usta {usta}").into(),
         note: LEFT_OUT.into(),

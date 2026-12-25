@@ -40,6 +40,7 @@ actions!(
         ShowPreview,
         ShowBoard,
         ShowAbout,
+        ShowVersions,
         ShowTeam,
         NextSession,
         PreviousSession,
@@ -176,6 +177,10 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     on::<AddProject>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
         projects::pick_to_begin(&cockpit, window, cx);
+    });
+    on::<ShowVersions>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        about::show(&cockpit, window, cx);
     });
     on::<ShowAbout>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();

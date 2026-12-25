@@ -65,6 +65,15 @@ pub(super) fn between(seen: &Release, here: &Release) -> Vec<&'static Piece> {
     NEWEST_FIRST.iter().filter(is_new).take(MOST).collect()
 }
 
+pub(super) fn titles_of(here: &Release) -> Vec<&'static str> {
+    let is_own = |piece: &&Piece| {
+        let since = Release::tagged(piece.since);
+        since.is_some_and(|since| !since.is_after(here) && !here.is_after(&since))
+    };
+    let own = NEWEST_FIRST.iter().filter(is_own);
+    own.map(|piece| (piece.title)()).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

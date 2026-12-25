@@ -15,10 +15,13 @@ use self::shape::{Barb, HIGH, Shape, Spot, Tone};
 use crate::fill;
 use crate::look::ActiveLook as _;
 use crate::pulse::in_time;
+use crate::tokens::feather::OUTLINE;
 use crate::tokens::motion::WAVE;
 
 const BREAKS_AT: f32 = 0.6;
 const BROKEN_OFF: Spot = (5.5, 1.5);
+const QUILL: Spot = (14.0, 88.0);
+const LEANS: f32 = 45.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Mood {
@@ -142,28 +145,42 @@ fn drawn(shape: Rc<Shape>, extent: Pixels, ink: Ink, look: Look) -> impl IntoEle
 }
 
 fn paint(shape: &Shape, bounds: Bounds<Pixels>, ink: Ink, look: Look, window: &mut Window) {
-    let place = Place::of(bounds, look.tilt);
-    let outlines = |tone: Option<Tone>, share: f32| -> Vec<Vec<Spot>> {
-        let barbs = shape.barbs.iter();
-        let meant = barbs.filter(|barb| tone.is_none_or(|tone| look.tone(barb) == tone));
-        let stands = |barb: &Barb| {
-            let spots = barb.grown(share).into_iter();
-            spots.map(|spot| look.stands(barb, spot)).collect()
-        };
-        meant.map(stands).collect()
+    Place::of(bounds, look.tilt).whole(shape, ink, look, window);
+}
+
+#[derive(Clone, Copy)]
+pub struct Perched {
+    pub root: Point<Pixels>,
+    pub side: Pixels,
+    pub points: f32,
+    pub is_chosen: bool,
+}
+
+pub fn paint_perched(release: &Release, perched: Perched, window: &mut Window, cx: &App) {
+    let shape = Shape::of(&Traits::of(release), f32::from(perched.side));
+    let place = Place {
+        stands: perched.root,
+        pivot: QUILL,
+        scale: f32::from(perched.side) / HIGH,
+        turned: (LEANS - perched.points).to_radians().sin_cos(),
     };
-    if look.grown < 1.0 {
-        place.fill(outlines(None, 1.0), ink.bare, window);
-    }
-    if look.grown > 0.0 {
-        place.fill(outlines(Some(Tone::Quiet), look.grown), ink.quiet, window);
-        place.fill(outlines(Some(Tone::Bright), look.grown), ink.bright, window);
-    }
-    place.fill(vec![shape.stem.clone()], ink.bright, window);
+    let ink = match perched.is_chosen {
+        true => Ink::of(cx),
+        false => Ink {
+            bright: fill::idle(cx),
+            quiet: fill::off(cx),
+            bare: cx.look().drawn.edge,
+        },
+    };
+    let barbs = shape.barbs.iter().map(|barb| barb.grown(1.0));
+    let outlines = barbs.chain([shape.stem.clone()]).collect();
+    place.outline(outlines, cx.theme().background, window);
+    place.whole(&shape, ink, Look::from(Mood::Whole), window);
 }
 
 struct Place {
-    middle: Point<Pixels>,
+    stands: Point<Pixels>,
+    pivot: Spot,
     scale: f32,
     turned: (f32, f32),
 }
@@ -171,25 +188,60 @@ struct Place {
 impl Place {
     fn of(bounds: Bounds<Pixels>, tilt: f32) -> Self {
         Self {
-            middle: bounds.center(),
+            stands: bounds.center(),
+            pivot: (HIGH / 2.0, HIGH / 2.0),
             scale: f32::from(bounds.size.width) / HIGH,
             turned: tilt.to_radians().sin_cos(),
         }
     }
 
     fn at(&self, (x, y): Spot) -> Point<Pixels> {
-        let half = HIGH / 2.0;
-        let (across, down) = ((x - half) * self.scale, (y - half) * self.scale);
+        let (across, down) = (x - self.pivot.0, y - self.pivot.1);
+        let (across, down) = (across * self.scale, down * self.scale);
         let (sin, cos) = self.turned;
         let turned = (across * cos - down * sin, across * sin + down * cos);
-        self.middle + point(turned.0.into(), turned.1.into())
+        self.stands + point(turned.0.into(), turned.1.into())
+    }
+
+    fn whole(&self, shape: &Shape, ink: Ink, look: Look, window: &mut Window) {
+        let outlines = |tone: Option<Tone>, share: f32| -> Vec<Vec<Spot>> {
+            let barbs = shape.barbs.iter();
+            let meant = barbs.filter(|barb| tone.is_none_or(|tone| look.tone(barb) == tone));
+            let stands = |barb: &Barb| {
+                let spots = barb.grown(share).into_iter();
+                spots.map(|spot| look.stands(barb, spot)).collect()
+            };
+            meant.map(stands).collect()
+        };
+        if look.grown < 1.0 {
+            self.fill(outlines(None, 1.0), ink.bare, window);
+        }
+        if look.grown > 0.0 {
+            self.fill(outlines(Some(Tone::Quiet), look.grown), ink.quiet, window);
+            self.fill(outlines(Some(Tone::Bright), look.grown), ink.bright, window);
+        }
+        self.fill(vec![shape.stem.clone()], ink.bright, window);
+    }
+
+    fn outline(&self, outlines: Vec<Vec<Spot>>, ink: Hsla, window: &mut Window) {
+        self.trace(outlines, || PathBuilder::stroke(OUTLINE), ink, window);
     }
 
     fn fill(&self, outlines: Vec<Vec<Spot>>, ink: Hsla, window: &mut Window) {
+        self.trace(outlines, PathBuilder::fill, ink, window);
+    }
+
+    fn trace(
+        &self,
+        outlines: Vec<Vec<Spot>>,
+        begun: impl Fn() -> PathBuilder,
+        ink: Hsla,
+        window: &mut Window,
+    ) {
         for outline in outlines {
             let mut spots = outline.into_iter().map(|spot| self.at(spot));
             let Some(first) = spots.next() else { continue };
-            let mut path = PathBuilder::fill();
+            let mut path = begun();
             path.move_to(first);
             spots.for_each(|spot| path.line_to(spot));
             path.close();

@@ -5,59 +5,68 @@ use crate::news;
 
 type Words = fn() -> &'static str;
 
+#[derive(Clone, Copy)]
+pub(super) struct Day(u32, usize);
+
+impl Day {
+    pub(super) fn told(self) -> String {
+        say::figures::day_in_full(self.1, self.0)
+    }
+}
+
 pub(super) struct Version {
     tag: &'static str,
-    day: Option<(u32, u32)>,
+    day: Option<Day>,
     lines: &'static [Words],
 }
 
 pub(super) struct Shown {
     pub release: Release,
-    pub day: Option<(u32, u32)>,
+    pub day: Option<Day>,
     pub lines: Vec<&'static str>,
 }
 
-const DECEMBER: u32 = 12;
+const DECEMBER: usize = 11;
 
 static OLDEST_FIRST: [Version; 8] = [
     Version {
         tag: "0.1.0-beta.12",
-        day: Some((23, DECEMBER)),
+        day: Some(Day(23, DECEMBER)),
         lines: &[say::versions::first_agents],
     },
     Version {
         tag: "0.2.0-beta.15",
-        day: Some((23, DECEMBER)),
+        day: Some(Day(23, DECEMBER)),
         lines: &[say::versions::first_start, say::versions::demo],
     },
     Version {
         tag: "0.3.0-beta.18",
-        day: Some((24, DECEMBER)),
+        day: Some(Day(24, DECEMBER)),
         lines: &[say::versions::commits, say::versions::team],
     },
     Version {
         tag: "0.4.0-beta.25",
-        day: Some((24, DECEMBER)),
+        day: Some(Day(24, DECEMBER)),
         lines: &[say::versions::one_question, say::versions::calm],
     },
     Version {
         tag: "0.5.0-beta.27",
-        day: Some((24, DECEMBER)),
+        day: Some(Day(24, DECEMBER)),
         lines: &[say::versions::pictures],
     },
     Version {
         tag: "0.5.1-beta.28",
-        day: Some((25, DECEMBER)),
+        day: Some(Day(25, DECEMBER)),
         lines: &[say::versions::plain_words, say::versions::text_size],
     },
     Version {
         tag: "0.5.2-beta.29",
-        day: Some((25, DECEMBER)),
+        day: Some(Day(25, DECEMBER)),
         lines: &[say::versions::signed],
     },
     Version {
         tag: "0.6.0-beta.30",
-        day: Some((25, DECEMBER)),
+        day: Some(Day(25, DECEMBER)),
         lines: &[say::news::first, say::news::looks],
     },
 ];
