@@ -6,10 +6,10 @@
 ## Progress
 
 - **Why the chat jumped.** `TextViewState` parses a text over 4 KiB in the background, so its row was 45 pt high for a frame and 1,800 to 4,100 pt a moment later. GPUI's list remembers a row and an offset from its top, so whoever scrolled up into such an answer was thrown to its beginning. The state of a text was dropped as soon as its row was out of sight, so every return began anew. A second cause: the list computes a turn of the wheel from the row it painted last, and between two frames an earlier page or a trimmed row changes the numbers of the rows.
-- **What holds now.** `crate::steady` wraps GPUI's list. It remembers which rows stood where in the last frame and how far the wheel turned since. After the layout it compares the first whole row with its due place, and lays the list out again (`Window::transact`) only when that differs by more than 0.5 pt. Whatever changes its height above is absorbed above. It holds nothing while the tail is followed, while a row folds, after a jump by code or a drag of the scroll bar, and when the width changes.
+- **What holds now.** `crate::steady` wraps GPUI's list. It remembers which rows stood where in the last frame and how far the wheel turned since. After the layout it compares the first whole row with its due place, and lays the list out again (`Window::transact`) only when that differs by more than 0.5 pt. Whatever changes its height above is absorbed above; when rows come or go above, the row is held by its foot, since its own head may change. It holds nothing while the tail is followed, while a row folds, after a jump by code or a drag of the scroll bar, and when the width changes.
 - A row whose text is still parsed or whose diagram is only guessed is not measured for good (`set_item_measurement_readiness`), so a short chat of unparsed rows is not taken for its end. The last 48 texts stay parsed. A diagram whose row went out of sight is laid out to its end and kept.
 - Whoever changes the rows of the chat above the reader does it inside `Steady::shifts`; whoever leads the reader elsewhere calls `goes_elsewhere` or `goes_to_the_end`, which let go of the place.
-- **Numbers**, `tests/all/steady.rs`, a chat of 28 turns with answers up to 9 KB, wheel steps of 18 to 320 pt, a jump is more than 1 pt off:
+- **Numbers**, `tests/all/steady.rs`, a chat of 28 turns with answers up to 9 KB (21 turns in the test that stays), wheel steps of 18 to 320 pt, a jump is more than 1 pt off:
 
 | Run | Before | After |
 | - | - | - |

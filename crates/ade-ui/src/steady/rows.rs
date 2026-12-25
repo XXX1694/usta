@@ -52,6 +52,15 @@ struct Grip {
     by_the_foot: bool,
 }
 
+impl Grip {
+    fn off(&self, row: Bounds<Pixels>, view: Bounds<Pixels>) -> Pixels {
+        match self.by_the_foot {
+            true => row.bottom() - view.top() - self.bottom,
+            false => row.top() - view.top() - self.top,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Step {
     By(Pixels),
@@ -101,10 +110,7 @@ impl<K: Copy + 'static> SteadyList<K> {
         let first = grips.first()?;
         let off = grips.iter().find_map(|grip| {
             let row = self.rows.bounds_for_item(grip.ix)?;
-            Some(match grip.by_the_foot {
-                true => row.bottom() - view.top() - grip.bottom,
-                false => row.top() - view.top() - grip.top,
-            })
+            Some(grip.off(row, view))
         });
         match off {
             Some(by) if by.abs() <= layout::LIST_IS_IN_PLACE || self.is_at_an_end(by, view) => None,
@@ -236,5 +242,26 @@ impl<K: Copy + 'static> Element for SteadyList<K> {
         });
         self.drawn
             .paint(None, None, bounds, requested, laid, window, cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::{point, px, size};
+
+    use super::*;
+
+    #[test]
+    fn a_row_whose_head_became_shorter_is_held_by_its_foot() {
+        let at = |top: f32, tall: f32| Bounds::new(point(px(0.), px(top)), size(px(10.), px(tall)));
+        let grip = |by_the_foot| Grip {
+            ix: 0,
+            top: px(20.),
+            bottom: px(80.),
+            by_the_foot,
+        };
+        let (view, shorter) = (at(100., 500.), at(120., 48.));
+        assert_eq!(grip(false).off(shorter, view), px(0.));
+        assert_eq!(grip(true).off(shorter, view), px(-12.));
     }
 }
