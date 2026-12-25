@@ -19,8 +19,6 @@ use super::mends::Mends;
 use super::network::Network;
 use super::rise::{Rise, rises, waits_for_the_person};
 use super::{Grounds, Word};
-use crate::outbox::Outbox;
-use crate::windows::told as in_a_letter;
 use crate::wire::Outfit;
 
 const LOOKS_EVERY: Duration = Duration::from_secs(2);
@@ -267,20 +265,6 @@ impl Drive {
             Word::Feels(is_there) => self.network.was_felt(is_there),
             Word::Carried(id, carried) => self.was_carried(id, carried),
             Word::Mend(word) => self.mend_hears(word).await,
-        }
-    }
-
-    fn tells(&self, outbox: &Outbox) {
-        let rules = BusEvent::QueueState(Arc::new(self.rules.clone()));
-        let tasks = self.tasks.iter().cloned().map(Arc::new);
-        let tasks = tasks.map(BusEvent::QueueTask);
-        let routines = self.routines.iter().cloned().map(Arc::new);
-        let routines = routines.map(BusEvent::QueueRoutine);
-        for event in std::iter::once(rules).chain(tasks).chain(routines) {
-            outbox.say(in_a_letter(&event));
-        }
-        for event in self.mends.told() {
-            outbox.say(in_a_letter(&event));
         }
     }
 

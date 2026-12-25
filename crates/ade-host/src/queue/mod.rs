@@ -15,6 +15,7 @@ mod round;
 mod routines;
 mod said;
 mod sight;
+mod tells;
 
 use std::path::PathBuf;
 use std::sync::Arc;
