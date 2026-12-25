@@ -128,6 +128,7 @@ impl SessionView {
             starts_with_a_word: false,
             raw: None,
             command: None,
+            to_copy: None,
         };
         face(drawn, sheet, cx)
     }

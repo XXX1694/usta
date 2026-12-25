@@ -76,6 +76,7 @@ pub fn the_palette() -> Command {
         nick: None,
         also: None,
         aside: None,
+        needs: None,
         action: || Box::new(OpenPalette),
     }
 }

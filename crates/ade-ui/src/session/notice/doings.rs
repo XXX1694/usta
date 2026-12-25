@@ -1,4 +1,4 @@
-use ade_core::{AgentKind, Cause, Limit, ModelChoice, SessionId};
+use ade_core::{Cause, Limit, ModelChoice, SessionId};
 use ade_words as say;
 use gpui_kit::{App, AppContext as _, ClipboardItem, Context, Focusable as _, Window};
 

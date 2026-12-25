@@ -6,7 +6,7 @@ use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Pixels, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Context, Pixels, SharedString, TestSupportExt, Window, div};
 
 use super::SessionView;
 use super::notice::waits_for_the_terminal;

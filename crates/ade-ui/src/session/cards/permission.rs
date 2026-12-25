@@ -122,7 +122,8 @@ pub(super) fn asker_of(view: &SessionView, event: &TraceEvent, cx: &App) -> Aske
     let session_id = event.session_id;
     let main = state
         .session(session_id)
-        .map_or_else(say::cards::the_agent, |session| name_of(session));
+        .map(|session| name_of(session))
+        .unwrap_or_else(say::cards::the_agent);
     let launch = event
         .parent_id
         .and_then(|launch| state.timeline(session_id)?.event(launch));
