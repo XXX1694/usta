@@ -121,6 +121,7 @@ fn the_morning_says_what_kept_the_phone_away(cx: &mut TestAppContext) {
         notices: vec![Notice::WithoutAPhone(PhoneLack::SignedOut)],
         cost: Cost::default(),
         made_at: time::now(),
+        stretches: Vec::new(),
     };
     let told = ade_ui::queue::morning::notice(Some(&morning), 0).unwrap_or_default();
     assert!(told.contains("phone"), "{told}");
