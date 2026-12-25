@@ -26,7 +26,7 @@ impl Shell {
 
     pub(super) fn widest_panel(&self, cx: &App) -> Pixels {
         let view = self.cockpit.read(cx);
-        if view.sidebar_shown() {
+        if view.sidebar_shown() && !view.fit().beside {
             layout::panel_range().end
         } else {
             view.widest_panel()

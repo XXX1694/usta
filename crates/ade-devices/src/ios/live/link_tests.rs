@@ -2,13 +2,14 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
+use ade_core::Program;
+
 use super::canvas::Canvas;
 use super::fault::Fault;
 use super::link::{Helper, Wanted};
 use super::way::{End, Event, Power, Running, Stage, Turns};
 use crate::ios::clipboard::Clipboard;
 use crate::live::{Act, Grip, Live, Pace, Phase, Place, Source, Touch};
-use crate::program::Program;
 
 const BOOTED: &str = r"printf '\005\0\0\0\003\0\0\0\0\0\0\0\0\0\0\0'; ";
 const PATIENCE: Duration = Duration::from_secs(5);

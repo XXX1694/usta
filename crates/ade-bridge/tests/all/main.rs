@@ -22,6 +22,7 @@ mod forwarder;
 mod gate_memory;
 mod gates;
 mod git;
+mod hushed;
 mod in_terminal;
 mod install;
 mod killed;

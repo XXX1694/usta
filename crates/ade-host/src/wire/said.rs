@@ -1,10 +1,12 @@
 use std::path::PathBuf;
 
-use ade_core::{SessionId, TerminalId, WindowId};
+use ade_bridge::{Asked, Caller};
+use ade_core::{SessionId, StoreError, StoreTrouble, TerminalId, WindowId};
 use ade_terminal::{
     Command, Contrast, DEFAULT_SCROLLBACK, GridSize, Palette, Rgb, SpawnOptions, environment,
 };
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Protocol {
@@ -105,6 +107,8 @@ pub struct Spawn {
     pub palette: Shades,
     #[serde(default = "usual_scrollback")]
     pub scrollback: usize,
+    #[serde(default)]
+    pub about: Value,
 }
 
 fn usual_scrollback() -> usize {
@@ -126,7 +130,12 @@ impl Spawn {
             size: options.size.into(),
             palette: options.palette.into(),
             scrollback: options.scrollback,
+            about: Value::Null,
         }
+    }
+
+    pub fn about(self, about: Value) -> Self {
+        Self { about, ..self }
     }
 
     pub fn options(&self) -> SpawnOptions {
@@ -164,6 +173,8 @@ pub struct Seen {
     pub size: Size,
     #[serde(default)]
     pub ended: Option<End>,
+    #[serde(default)]
+    pub about: Value,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -177,6 +188,8 @@ pub struct Welcome {
     pub heard: u64,
     #[serde(default)]
     pub refused: Vec<u64>,
+    #[serde(default)]
+    pub ledger: LedgerIs,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -202,4 +215,77 @@ pub struct Refusal {
     #[serde(default)]
     pub event: Option<u64>,
     pub why: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NotWritten {
+    pub trouble: StoreTrouble,
+    #[serde(default)]
+    pub is_damage: bool,
+    pub said: String,
+}
+
+impl NotWritten {
+    pub(crate) fn nowhere() -> Self {
+        Self {
+            trouble: StoreTrouble::Unknown,
+            is_damage: false,
+            said: "this host has no history".to_owned(),
+        }
+    }
+}
+
+impl From<NotWritten> for StoreError {
+    fn from(refused: NotWritten) -> Self {
+        let NotWritten {
+            trouble,
+            is_damage,
+            said,
+        } = refused;
+        StoreError::AtTheHost {
+            trouble,
+            is_damage,
+            said,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LedgerIs {
+    #[default]
+    Nowhere,
+    Opening {
+        copies: bool,
+    },
+    Open,
+    Failing(StoreTrouble),
+    Shut(NotWritten),
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", content = "of", rename_all = "snake_case")]
+pub enum ToolAsked {
+    Call(Asked),
+    Names(Asked),
+    Heard {
+        session: SessionId,
+        tool_use: String,
+        by: Caller,
+    },
+    PlanOf {
+        session: SessionId,
+        tool: String,
+        arguments: Value,
+    },
+    TypesAPassword {
+        session: SessionId,
+        arguments: Value,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ToolAsk {
+    pub call: u64,
+    pub asked: ToolAsked,
 }

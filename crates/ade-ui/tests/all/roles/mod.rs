@@ -42,12 +42,14 @@ const CLOCKS: &[&str] = &[
     "cockpit/answers.rs",
     "cockpit/arrival.rs",
     "cockpit/devices.rs",
+    "cockpit/door.rs",
     "cockpit/ground.rs",
     "cockpit/history.rs",
     "cockpit/keeping.rs",
     "cockpit/lacks.rs",
     "cockpit/link.rs",
     "cockpit/outlived.rs",
+    "cockpit/ports.rs",
     "cockpit/questions.rs",
     "cockpit/readiness.rs",
     "cockpit/repair.rs",
@@ -60,6 +62,7 @@ const CLOCKS: &[&str] = &[
     "prefs.rs",
     "projects/moving.rs",
     "quit.rs",
+    "quit/apart.rs",
     "quit/system.rs",
     "readiness/step.rs",
     "release/asks.rs",
@@ -69,8 +72,6 @@ const CLOCKS: &[&str] = &[
     "smoke.rs",
     "sounds/mod.rs",
     "stage/phones.rs",
-    "storage/listens.rs",
-    "storage/tidy.rs",
 ];
 
 fn views() -> Vec<(String, Vec<Token>)> {

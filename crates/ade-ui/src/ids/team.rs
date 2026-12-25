@@ -14,6 +14,7 @@ pub const TEAM_LAST: &str = "team-last";
 pub const TEAM_FILTER: &str = "team-filter";
 pub const TEAM_VIEW: &str = "team-view";
 pub const TEAM_PLATE: &str = "team-plate";
+pub const TEAM_COUNT: &str = "team-count";
 pub(crate) const TEAM_HEADLINE: &str = "team-headline";
 pub const TEAM_REST: &str = "team-rest";
 pub const TEAM_BESIDE_THE_FIGURE: &str = "team-beside-the-figure";
