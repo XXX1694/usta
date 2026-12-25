@@ -1,6 +1,11 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::thread;
+use std::time::Duration;
+
+const KNOCKS: usize = 100;
+const PAUSE: Duration = Duration::from_millis(10);
 
 pub struct SlowDisk {
     pub transcript: PathBuf,
@@ -21,11 +26,17 @@ impl SlowDisk {
         let usual = self.spare.with_extension("usual");
         fs::write(&usual, "").unwrap();
         fs::rename(&usual, &self.transcript).unwrap();
-        fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(&self.spare)
-            .unwrap();
+        let spare = self.spare.clone();
+        thread::spawn(move || wakes_who_reads(&spare));
+    }
+}
+
+fn wakes_who_reads(pipe: &Path) {
+    for _ in 0..KNOCKS {
+        let knocks = fs::OpenOptions::new().read(true).write(true).open(pipe);
+        thread::sleep(PAUSE);
+        drop(knocks);
+        thread::sleep(PAUSE);
     }
 }
 
