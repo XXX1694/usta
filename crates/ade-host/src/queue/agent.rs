@@ -179,7 +179,7 @@ impl Drive {
 
     pub(super) async fn gives_up_on_the_start(&mut self, id: QueueTaskId) {
         self.ends_the_agent(id);
-        self.moves(id, QueueNews::Fell(Cause::NotStarted)).await;
+        self.falls(id, Cause::NotStarted).await;
     }
 
     pub(super) async fn has_ended(
@@ -198,14 +198,18 @@ impl Drive {
             }
             return;
         }
-        let cause = cause.unwrap_or(Cause::Crashed { code: 0 });
-        let (is_gone, why) = (cause == Cause::ConversationGone, cause.clone());
-        let session = self.sessions.get(&live.session).cloned();
-        let step = self.task(id).map(|task| task.step);
-        if step == Some(QueueStep::Limited) || step == Some(QueueStep::Checking) {
+        if self.task(id).map(|task| task.step) == Some(QueueStep::Limited) {
             self.live.remove(&id);
             return;
         }
+        self.falls(id, cause.unwrap_or(Cause::Crashed { code: 0 }))
+            .await;
+    }
+
+    async fn falls(&mut self, id: QueueTaskId, cause: Cause) {
+        let (is_gone, why) = (cause == Cause::ConversationGone, cause.clone());
+        let session = self.live.get(&id).map(|live| live.session);
+        let session = session.and_then(|id| self.sessions.get(&id).cloned());
         let moved = self
             .moves_with(id, QueueNews::Fell(cause), Some(RunWhy::Mend))
             .await;

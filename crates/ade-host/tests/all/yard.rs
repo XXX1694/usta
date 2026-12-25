@@ -33,6 +33,12 @@ while IFS= read -r line; do
   case "$text" in
   *crash*) exit 3 ;;
   continue) [ ! -e '@ROOT@/falls-again' ] || exit 3 ;;
+  *leaves*)
+    echo "$text" >> result.txt
+    hook ask Stop ',"last_assistant_message":"It is done"' > /dev/null &
+    until [ -e checking ]; do sleep 0.05; done
+    exit 3
+    ;;
   *holds*) while [ ! -e '@ROOT@/let-go' ]; do sleep 0.05; done ;;
   *asks*) hook ask PermissionRequest ',"tool_name":"Bash","tool_input":{"command":"make harbour"}' >> '@ROOT@/answers' ;;
   esac

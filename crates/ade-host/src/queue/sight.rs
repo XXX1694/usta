@@ -7,6 +7,7 @@ use ade_words::Told;
 use chrono::{DateTime, TimeDelta, Utc};
 
 const A_MINUTE: TimeDelta = TimeDelta::minutes(1);
+const AGENT_MAY_BE_GONE: TimeDelta = TimeDelta::seconds(5);
 const TRIES_AFTER: [i64; 4] = [30, 60, 120, 300];
 const WHOLE: u8 = 100;
 
@@ -113,10 +114,16 @@ impl Sight<'_> {
             (GateStatus::Failed, _) if !self.could_not_run() => {
                 Some(QueueNews::DidNotPass(self.words()))
             }
+            (GateStatus::NotRun, _) if self.has_just_rested() => None,
             (GateStatus::Failed | GateStatus::NotRun, _) => {
                 Some(QueueNews::ChecksDidNotRun(self.words()))
             }
         }
+    }
+
+    fn has_just_rested(&self) -> bool {
+        let rested = self.session.rested_at;
+        rested.is_some_and(|rested| self.now - rested < AGENT_MAY_BE_GONE)
     }
 
     fn could_not_run(&self) -> bool {
