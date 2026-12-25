@@ -2,9 +2,11 @@ use ade_core::AgentStatus;
 use ade_ui::ids;
 use ade_ui::{layout_memory, new_session};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{TestAppContext, VisualTestContext};
+use gpui_kit::{TestAppContext, VisualTestContext, px, size};
 
+use crate::support::agent::settle;
 use crate::support::keys::{bind, press};
+use crate::support::review;
 use crate::support::settings::{click, typed};
 use crate::support::yard::{branch_of, desk};
 use crate::support::{feed, frame, open, use_fake_agent, wait_until, world};
@@ -34,16 +36,18 @@ fn the_first_session_that_is_opened_can_be_written_to_at_once(cx: &mut TestAppCo
 #[gpui_kit::test]
 fn a_session_opened_over_a_text_leaves_the_keyboard_there(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
-    let (_, running, ready, events) = world();
-    feed(&shell, cx, events);
+    let desk = review::desk(&shell, cx);
+    let other = desk.start_another(cx);
     bind(&shell, cx);
-    click(ids::sidebar_session(running.id), cx);
-    cx.update(|window, cx| window.click(ids::SIDEBAR_SEARCH, cx));
-    frame(cx);
-    write("Curr", cx);
-    click(ids::sidebar_session(ready.id), cx);
-    write("ency", cx);
-    assert_eq!(written(&shell, cx), "", "the search still has the keyboard");
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    settle(cx);
+    desk.open(desk.session, cx);
+    desk.edit(cx);
+    click(ids::CHANGES_MESSAGE, cx);
+    write("Reword", cx);
+    click(ids::sidebar_session(other), cx);
+    write("it", cx);
+    assert_eq!(written(&shell, cx), "", "the commit still has the keyboard");
 }
 
 #[gpui_kit::test]

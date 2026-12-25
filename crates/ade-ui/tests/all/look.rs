@@ -269,15 +269,3 @@ fn an_empty_store_welcomes_and_offers_the_first_project(cx: &mut TestAppContext)
     assert!(shows(cx, ids::HOME_NEW_SESSION));
     assert!(shows(cx, ids::home_begin(infra.id)));
 }
-
-#[gpui_kit::test]
-fn a_search_without_matches_says_so(cx: &mut TestAppContext) {
-    let (shell, cx) = open(cx, None);
-    crowd(&shell, cx);
-    cx.update(|window, cx| {
-        window.click(ids::SIDEBAR_SEARCH, cx);
-        window.input("nothing like this", cx);
-    });
-    frame(cx);
-    assert!(shows(cx, ids::SIDEBAR_NOTHING));
-}

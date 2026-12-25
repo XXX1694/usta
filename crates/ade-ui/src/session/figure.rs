@@ -202,7 +202,7 @@ pub(super) fn changed(
         ids::emblem(key),
         tool_icon(row.kind()),
         CHANGED,
-        sheet::ENTRY,
+        sheet::ENTRY.px(),
         quiet,
     );
     let (beside, inline) = page.placed(sign.into_any_element());

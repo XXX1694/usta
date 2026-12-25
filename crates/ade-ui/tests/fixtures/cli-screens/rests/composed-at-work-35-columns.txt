@@ -1,0 +1,10 @@
+⏺ Reading the parser
+
+✻ Thinking… (12s · esc to
+  interrupt)
+───────────────────────────────────
+❯
+───────────────────────────────────
+  Opus 5.6 · 40%
+  ⏵⏵ auto mode on (shift+tab to
+  cycle)

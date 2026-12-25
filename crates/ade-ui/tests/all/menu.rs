@@ -1,7 +1,7 @@
-use crate::support::{cockpit, frame, open, use_plain_shell, wait_until};
+use crate::support::{cockpit, frame, open, quitting_warns, use_plain_shell, wait_until};
 use ade_core::{AgentKind, Project};
 use ade_ui::cockpit::Choices;
-use ade_ui::{quit, shortcuts};
+use ade_ui::shortcuts;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{MenuItem, TestAppContext};
 
@@ -35,7 +35,7 @@ fn closing_the_window_asks_what_quitting_asks(cx: &mut TestAppContext) {
     })
     .unwrap();
     wait_until(cx, "the terminal to run", |cx| {
-        cx.update(|_, cx| quit::blocker(&view, cx)).is_some()
+        cx.update(|_, cx| quitting_warns(&view, cx)).is_some()
     });
     cx.update(|window, cx| {
         shortcuts::bind_keys(cx);

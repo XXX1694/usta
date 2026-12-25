@@ -13,6 +13,7 @@ mod hunk;
 mod ignored;
 mod join;
 mod lease;
+mod leftover;
 mod limit;
 mod merge;
 mod only_here;

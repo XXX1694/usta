@@ -35,7 +35,7 @@ pub(super) fn sign(place: &'static str, fault: &Fault, line: Pixels, cx: &App) -
 }
 
 pub(crate) fn sign_in_a_list(place: &'static str, fault: &Fault, cx: &App) -> AnyElement {
-    drawn_sign(place, fault, size::ICON, cx.theme().foreground)
+    drawn_sign(place, fault, size::ICON.px(), cx.theme().foreground)
 }
 
 fn drawn_sign(place: &'static str, fault: &Fault, line: Pixels, ink: Hsla) -> AnyElement {
@@ -98,7 +98,7 @@ impl Notice {
     ) -> Div {
         let beside = leaf
             .annotated()
-            .then(|| div().child(sign(place, &fault, size::LIVING_LINE, cx)));
+            .then(|| div().child(sign(place, &fault, size::LIVING_LINE.px(), cx)));
         let mut notice = Self::new(place, fault, cockpit);
         notice.sign_stands_beside = beside.is_some();
         leaf.row(beside, notice).pt(space::S6)
@@ -183,8 +183,8 @@ impl RenderOnce for Notice {
         });
         let starts_with_a_word = main.is_none();
         let answers: Vec<Button> = [main, also, details, copy].into_iter().flatten().collect();
-        let sign =
-            (!self.sign_stands_beside).then(|| sign(place, &self.fault, size::LIVING_LINE, cx));
+        let sign = (!self.sign_stands_beside)
+            .then(|| sign(place, &self.fault, size::LIVING_LINE.px(), cx));
         let command = self.fault.command;
         let told = self.fault.told;
         let words = match self.alone {

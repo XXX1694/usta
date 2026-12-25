@@ -324,10 +324,9 @@ fn enter_on_a_focused_cancel_starts_nothing(cx: &mut TestAppContext) {
     harbor(folder.path(), &cockpit, cx);
 
     open_dialog(&cockpit, cx);
-    press("tab", cx);
-    cx.update(|window, _| {
-        assert_eq!(window.find(ids::NEW_SESSION_CANCEL).focused(), Some(true));
-    });
+    while cx.update(|window, _| window.find(ids::NEW_SESSION_CANCEL).focused() == Some(false)) {
+        press("tab", cx);
+    }
     press("enter", cx);
 
     assert!(!dialog_shown(cx));

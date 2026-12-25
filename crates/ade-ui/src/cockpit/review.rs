@@ -5,6 +5,7 @@ use ade_core::SessionId;
 use ade_git::{Brought, CommitId, Committed, FileDiff, GitError, Reverted};
 use gpui_kit::{AppContext as _, Context, Task, Window};
 
+use super::at_work::GitWork;
 use super::outlived::Mark;
 use super::{Change, Cockpit, GitView, PanelTab};
 use crate::fault::{Doing, Fault, about_an_address, about_conflict, about_git, leads_nowhere};
@@ -104,7 +105,7 @@ impl Done {
 
 #[derive(Default)]
 pub(super) struct Reviews {
-    busy: Vec<PathBuf>,
+    pub(super) busy: Vec<(PathBuf, Option<GitWork>)>,
     pub(super) notes: Vec<(PathBuf, GitNote)>,
     drafts: Vec<(SessionId, String)>,
     pub(super) waits: HashMap<PathBuf, Task<()>>,
@@ -112,16 +113,8 @@ pub(super) struct Reviews {
 }
 
 impl Reviews {
-    pub(super) fn begin(&mut self, root: &Path) -> bool {
-        if self.busy.iter().any(|busy| busy == root) {
-            return false;
-        }
-        self.busy.push(root.to_owned());
-        true
-    }
-
     pub(super) fn finish(&mut self, root: &Path, note: Option<GitNote>) {
-        self.busy.retain(|busy| busy != root);
+        self.busy.retain(|(busy, _)| busy != root);
         self.notes.retain(|(noted, _)| noted != root);
         if let Some(note) = note {
             self.notes.push((root.to_owned(), note));
@@ -244,16 +237,6 @@ fn go_on(
 }
 
 impl Cockpit {
-    pub(super) fn begin_review(&mut self, root: &Path) -> bool {
-        self.reviews.begin(root)
-    }
-
-    pub fn git_busy(&self, session: SessionId) -> bool {
-        self.state
-            .session(session)
-            .is_some_and(|session| self.reviews.busy.contains(&session.project_root))
-    }
-
     pub fn git_note(&self, session: SessionId) -> Option<&GitNote> {
         let root = &self.state.session(session)?.project_root;
         self.reviews
@@ -281,7 +264,7 @@ impl Cockpit {
         let (Some(root), Some(seen)) = (self.git_root_of(session), seen) else {
             return false;
         };
-        if !self.reviews.begin(&root) {
+        if !self.begin_review(&root, action.work()) {
             return false;
         }
         let doing = Doing {

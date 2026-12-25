@@ -154,10 +154,6 @@ impl EventBus {
         self.publish(BusEvent::Session(Arc::new(session)))
     }
 
-    pub fn publish_handoff(&self, packet: HandoffPacket) -> usize {
-        self.publish(BusEvent::Handoff(Arc::new(packet)))
-    }
-
     pub fn publish_project(&self, project: Project) -> usize {
         self.publish(BusEvent::Project(Arc::new(project)))
     }

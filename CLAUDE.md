@@ -54,6 +54,7 @@ The dev profile keeps no debug information and no incremental state, so a full r
 | `ade-devices` | iOS Simulator, Android emulator, web preview |
 | `ade-words` | Every word a person reads, in all languages side by side (`words/*.toml`), and numbers, dates and sizes in words |
 | `ade-draw` | Diagrams and charts of the chat, from text to a picture, without GPUI |
+| `ade-files` | Files of the code editor, without GPUI: open and save without spoiling them, earlier versions, unsaved text, the race with the agent |
 | `ade-bench` | Tasks with a hidden check that measure the harness; not part of the app |
 
 Create a crate in the phase that first needs it. Never add empty placeholder crates. Dependencies flow toward `ade-core`; `ade-ui` is the only crate that depends on `gpui-kit`.
