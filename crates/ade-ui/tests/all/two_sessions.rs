@@ -199,6 +199,9 @@ fn a_session_opens_beside_from_its_menu_and_by_a_click_with_option(cx: &mut Test
     assert_eq!(desk.stand(), (splits, Some(third.id)));
 
     desk.cx.update(|window, cx| {
+        let row = window.find(ids::sidebar_session(table));
+        let list = window.find(ids::SIDEBAR_GROUPS);
+        assert!(row.visible(), "{:?} in {:?}", row.bounds(), list.bounds());
         window.click_with_modifiers(ids::sidebar_session(table), Modifiers::alt(), cx);
     });
     pass(STANDS, desk.cx);
