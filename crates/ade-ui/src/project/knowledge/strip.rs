@@ -51,11 +51,11 @@ fn parts(shares: &Shares, cx: &App) -> [Part; 4] {
     ]
 }
 
-pub(super) fn phrase(shares: &Shares) -> String {
-    say::knowledge::before_your_first_word(
-        grouped(about(shares.whole())),
-        grouped(about(shares.ours)),
-    )
+fn phrase(shares: &Shares) -> [String; 2] {
+    [
+        say::knowledge::before_your_first_word(grouped(about(shares.whole()))),
+        say::knowledge::yours_are(grouped(about(shares.ours))),
+    ]
 }
 
 pub(super) fn strip(looked: &Looked, leaf: Leaf, cx: &App) -> Div {
@@ -75,7 +75,8 @@ pub(super) fn strip(looked: &Looked, leaf: Leaf, cx: &App) -> Div {
         .map(|part| format!("{} {}", part.name, weight(part.tokens)))
         .collect::<Vec<_>>()
         .join(", ");
-    let said = SharedString::from(phrase(shares));
+    let quiet = cx.theme().muted_foreground;
+    let [whole_said, ours_said] = phrase(shares);
     let last = looked.last_session.map(|at| {
         page::hint(
             say::knowledge::last_session(reset_time(at, time::now())),
@@ -123,8 +124,15 @@ pub(super) fn strip(looked: &Looked, leaf: Leaf, cx: &App) -> Div {
                         .flex_1()
                         .min_w_0()
                         .type_title()
-                        .text_color(cx.theme().foreground)
-                        .child(said)
+                        .child(
+                            h_flex()
+                                .flex_wrap()
+                                .gap_x(space::S1)
+                                .child(SharedString::from(whole_said))
+                                .child(
+                                    div().text_color(quiet).child(SharedString::from(ours_said)),
+                                ),
+                        )
                         .test_support(),
                 )
                 .children(last),

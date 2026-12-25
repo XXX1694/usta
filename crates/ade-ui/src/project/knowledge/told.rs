@@ -8,6 +8,7 @@ use ade_words as say;
 use ade_words::figures::grouped;
 use chrono::DateTime;
 
+use crate::format::age;
 use crate::trouble::reset_time;
 
 pub(super) fn owner(owner: &Owner) -> String {
@@ -30,6 +31,10 @@ pub(super) fn label(source: &Source, names: impl Fn(&std::path::Path) -> String)
 
 pub(super) fn loaded(at: SystemTime) -> String {
     say::knowledge::loaded_at(reset_time(DateTime::from(at), time::now()))
+}
+
+pub(super) fn age_of(at: SystemTime) -> String {
+    age(DateTime::from(at), time::now())
 }
 
 pub(super) fn weight(tokens: usize) -> String {

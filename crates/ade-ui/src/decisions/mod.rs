@@ -66,7 +66,7 @@ pub fn ask(cockpit: &Entity<Cockpit>, said: Said, window: &mut Window, cx: &mut 
     window.open_dialog(cx, move |dialog, window, cx| {
         let confirmed = form.clone();
         let answers = form.update(cx, |form, cx| form.answers(cx));
-        dialogs::form(dialog, say::knowledge::decision(), window, cx)
+        dialogs::form(dialog, say::knowledge::new_decision(), window, cx)
             .on_ok(move |_, window, cx| {
                 confirmed.update(cx, |form, cx| form.save(window, cx));
                 false

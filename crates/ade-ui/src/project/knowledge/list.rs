@@ -18,7 +18,7 @@ use crate::page::{self, Leaf};
 use crate::project::kit;
 use crate::project::model::model_word;
 use crate::tokens::{Type, size, space, width};
-use crate::widgets::inline_icon;
+use crate::widgets::{inline_icon, mono};
 
 pub(super) fn list(
     view: &ProjectView,
@@ -116,37 +116,49 @@ fn row(
         .type_body()
         .text_color(ink)
         .child(SharedString::from(line.name.clone()));
-    let label = line.label.clone().map(|label| {
+    let is_a_fold = matches!(line.act, Act::Fold(_));
+    let count = line.label.clone().filter(|_| is_a_fold);
+    let count = count.map(|count| page::hint(count, cx).tabular().flex_none());
+    let label = line.label.clone().filter(|_| !is_a_fold).map(|label| {
         page::hint(label, cx)
             .flex_none()
             .max_w(width::KNOWN)
             .truncate()
     });
-    let note = line.note.clone().map(|note| {
-        h_flex()
-            .min_w_0()
-            .gap(space::S1)
-            .when(line.is_missing, |note| {
-                note.child(inline_icon(IconName::Close).text_color(fill::idle(cx)))
-            })
-            .child(page::hint(note, cx).truncate())
+    let cross = line.is_missing.then(|| {
+        inline_icon(IconName::Close)
+            .flex_none()
+            .text_color(fill::idle(cx))
     });
+    let small = |said: &Option<String>| {
+        let said = said.clone().filter(|said| !said.is_empty());
+        said.map(|said| page::hint(said, cx).truncate())
+    };
     let right = line.right.clone().map(|right| {
         page::hint(right, cx)
             .tabular()
             .flex_none()
+            .min_w(width::FIGURE)
             .max_w(width::KNOWN)
+            .text_right()
             .truncate()
     });
     let hint = line.hint.clone().map(SharedString::from);
-    let words = h_flex()
+    let words = v_flex()
         .flex_1()
         .min_w_0()
-        .gap(space::S3)
-        .child(name)
-        .children(label)
-        .children(model.map(|model| page::hint(model, cx).flex_none()))
-        .children(note);
+        .children(line.over.clone().map(|over| mono(over, cx).truncate()))
+        .child(
+            h_flex()
+                .min_w_0()
+                .gap(space::S2)
+                .children(cross)
+                .child(name)
+                .children(count)
+                .children(model.map(|model| page::hint(model, cx).flex_none())),
+        )
+        .children(small(&line.beneath))
+        .children(small(&line.note));
     let spoken = [
         Some(&line.name),
         line.label.as_ref(),
@@ -164,6 +176,7 @@ fn row(
             _ => ids::knowledge_row(&line.id),
         })
         .min_h(size::ROW_XL)
+        .py(space::S2)
         .gap(space::S3)
         .role(Role::ListItem)
         .aria_label(SharedString::from(spoken))
@@ -175,6 +188,7 @@ fn row(
                 .children(sign.map(|sign| inline_icon(sign).text_color(fill::idle(cx)))),
         )
         .child(words)
+        .children(label)
         .children(right)
         .children(pencil(line, key, cx))
         .children(line.removal.is_some().then(|| bin(line, key, cx)))

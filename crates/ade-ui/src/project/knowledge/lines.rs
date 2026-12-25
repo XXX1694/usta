@@ -93,7 +93,7 @@ fn clashes(looked: &Looked, unfolded: &Unfolded) -> Vec<Line> {
             let place = format!("{}:{}", spot.name, spot.line);
             told.push(Line {
                 is_inside: true,
-                label: (!spot.text.is_empty()).then_some(place),
+                over: (!spot.text.is_empty()).then_some(place),
                 right: Some(say::knowledge::open().to_owned()),
                 ..Line::new(
                     format!("{id}-{at}"),
@@ -255,7 +255,8 @@ fn of_a_note(note: &Note, section: Section) -> Line {
     Line {
         is_inside: true,
         label: note.kind.map(|kind| told::kind(kind).to_owned()),
-        hint: (!note.about.is_empty()).then(|| note.about.clone()),
+        beneath: (!note.about.is_empty()).then(|| note.about.clone()),
+        right: note.modified.map(told::age_of),
         note: (!note.is_in_the_index).then(|| say::knowledge::will_not_find_it().to_owned()),
         removal: Some(Removal::Note(note.file.clone())),
         ..Line::new(

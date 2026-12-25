@@ -209,8 +209,8 @@ impl Render for DecisionForm {
             .w_full()
             .gap(space::S4)
             .child(labelled(
-                say::knowledge::its_title(),
-                blank(ids::DECISION_TITLE, &self.title).named(say::knowledge::its_title()),
+                say::knowledge::decision(),
+                blank(ids::DECISION_TITLE, &self.title).named(say::knowledge::decision()),
                 cx,
             ))
             .child(labelled(

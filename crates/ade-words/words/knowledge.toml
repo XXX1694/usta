@@ -3,9 +3,14 @@ en = "Knowledge"
 ru = "Знания"
 
 [before_your_first_word]
-with = ["all", "yours"]
-en = "About {all} tokens before your first word. Yours are {yours}."
-ru = "Около {all} токенов до вашего первого слова. Ваших {yours}."
+with = ["all"]
+en = "About {all} tokens before your first word."
+ru = "Около {all} токенов до вашего первого слова."
+
+[yours_are]
+with = ["yours"]
+en = "Yours are {yours}."
+ru = "Ваших {yours}."
 
 [known_after_the_first]
 en = "The whole is known after the first session"
@@ -371,9 +376,9 @@ ru = "Решение"
 en = "Save as a decision…"
 ru = "Сохранить решение…"
 
-[its_title]
-en = "Title"
-ru = "Заголовок"
+[new_decision]
+en = "New decision"
+ru = "Новое решение"
 
 [what_is_decided]
 en = "What"
