@@ -14,6 +14,7 @@ use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use crate::support::keys::bind;
 use crate::support::pointer::bounds;
+use crate::support::wakeups::let_cards_rest;
 use crate::support::{cockpit, feed, frame, open_on, open_session, project, trace};
 
 const NAME: &str = "Gemini CLI";
@@ -242,12 +243,14 @@ fn a_message_a_stop_and_a_choice_reach_the_agent(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_lasting_yes_is_offered_only_when_there_is_one(cx: &mut TestAppContext) {
-    let mut desk = Desk::with(poor(), cx);
     let mut asked = Asked::new(AskedKind::Command, "make");
-    let always = desk.asks(asked.clone());
-    assert!(bounds(desk.cx, always).is_none());
+    let mut without = Desk::with(poor(), cx);
+    let always = without.asks(asked.clone());
+    assert!(bounds(without.cx, always).is_none());
     asked.always = vec!["Bash(make)".to_owned()];
+    let mut desk = Desk::with(poor(), cx);
     let always = desk.asks(asked);
+    let_cards_rest(desk.cx);
     let label = desk.cx.update(|window, _| {
         let found = window.try_find(always.clone());
         found.and_then(|found| found.label().map(str::to_owned))

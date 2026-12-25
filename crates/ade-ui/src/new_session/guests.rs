@@ -111,6 +111,10 @@ impl NewSessionForm {
         matches!(self.choices.agent, AgentKind::Claude | AgentKind::Acp)
     }
 
+    pub fn cockpit(&self) -> &Entity<Cockpit> {
+        &self.cockpit
+    }
+
     pub(super) fn chosen_name(&self) -> String {
         match (&self.choices.guest, self.choices.agent) {
             (Some(guest), AgentKind::Acp) => guest.name.clone(),

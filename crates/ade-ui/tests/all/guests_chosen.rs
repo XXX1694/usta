@@ -1,4 +1,5 @@
 use ade_core::{AgentKind, Guest, Project};
+use ade_ui::cockpit::Availability;
 use ade_ui::new_session::NewSessionForm;
 use ade_ui::{closed, ids, prefs};
 use gpui_kit::component::WindowExt as _;
@@ -76,8 +77,18 @@ fn an_agent_that_is_not_here_is_told_with_its_command_and_looked_for_again(
     };
     assert!(!start(cx));
     mac.link("bin/gemini", &known_to_macos("gemini", "#!/bin/sh\n"));
+    let asked = mac.questions();
     cx.update(|window, cx| window.click(ids::NEW_SESSION_LOOK_AGAIN, cx));
-    until(cx, "the agent to be found", |cx| {
+    until(cx, "the shell to be asked again", |_| {
+        mac.questions() > asked
+    });
+    assert!(mac.asked().contains("gemini"), "{}", mac.asked());
+    let desk = form.read_with(cx, |form, _| form.cockpit().clone());
+    until(cx, "the cockpit to know the agent", |cx| {
+        let known = desk.read_with(cx, |cockpit, _| cockpit.availability_of(&gemini()));
+        known == Availability::Found
+    });
+    until(cx, "the row to go", |cx| {
         bounds(cx, ids::NEW_SESSION_IN_THE_WAY).is_none()
     });
     assert!(start(cx));
