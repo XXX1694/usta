@@ -193,7 +193,7 @@ impl Guests {
     }
 
     fn is_gone(&self, session: SessionId, over: &Over) {
-        tracing::info!(%session, ?over, "a guest left");
+        tracing::info!(%session, "a guest left");
         held(&self.all).remove(&session);
         self.settles(session, settled(over));
         self.seats.changes.notify_waiters();
