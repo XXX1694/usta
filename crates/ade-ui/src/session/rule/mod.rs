@@ -7,7 +7,6 @@ use std::collections::HashSet;
 use ade_core::{EventId, RowKind, TimelineItem};
 use ade_project::knowledge::NewRule;
 use gpui_kit::base::TextSelection;
-use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, FocusHandle, Window};
 
 pub(super) use self::card::{offered, under};

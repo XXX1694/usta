@@ -17,7 +17,7 @@ const SOONEST: Duration = Duration::from_millis(1);
 
 #[derive(Default)]
 pub(super) struct Devices {
-    toolbox: Option<Toolbox>,
+    pub(super) toolbox: Option<Toolbox>,
     surfaces: HashMap<SessionId, Vec<Surface>>,
     listed: Vec<Listed>,
     places: HashMap<SessionId, Place>,

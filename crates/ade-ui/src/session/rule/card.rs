@@ -17,7 +17,7 @@ use crate::ids;
 use crate::motion::Reveal;
 use crate::session::SessionView;
 use crate::session::sheet::Sheet;
-use crate::tokens::{Type, press, sheet, space};
+use crate::tokens::{Type, sheet, space};
 use crate::widgets::inline_icon;
 use crate::words::Words as _;
 
