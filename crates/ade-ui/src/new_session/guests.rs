@@ -162,7 +162,7 @@ impl NewSessionForm {
             cx.new(|cx| InputState::new(window, cx).placeholder(hint))
         };
         let name = field(say::new_session::name_of_the_agent(), window, cx);
-        let line = field("opencode acp", window, cx);
+        let line = field(say::new_session::command_for_example(), window, cx);
         name.update(cx, |name, cx| name.focus(window, cx));
         self.own = Some(OwnAgent { name, line });
         cx.notify();

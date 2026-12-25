@@ -126,6 +126,10 @@ ru = "Имя"
 en = "Command"
 ru = "Команда"
 
+[command_for_example]
+en = "opencode acp"
+ru = "opencode acp"
+
 [usta_speaks_acp_with_it]
 en = "Usta speaks ACP with it"
 ru = "Usta говорит с ним по ACP"
