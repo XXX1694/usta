@@ -1,0 +1,19 @@
+[needs_you]
+en = "Needs you"
+ru = "Ждёт вас"
+
+[checks_failed]
+en = "Checks failed"
+ru = "Проверки упали"
+
+[ready]
+en = "Ready for review"
+ru = "Можно смотреть"
+
+[finished]
+en = "Finished"
+ru = "Готово"
+
+[agent_stopped]
+en = "The agent stopped"
+ru = "Агент остановился"

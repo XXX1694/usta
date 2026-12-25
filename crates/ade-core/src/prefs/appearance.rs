@@ -61,12 +61,17 @@ pub enum Density {
     Roomy,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Tongue {
-    #[serde(rename = "en")]
-    English,
-    #[serde(rename = "ru")]
-    Russian,
-    #[serde(rename = "kk")]
-    Kazakh,
+pub(super) mod tongue {
+    use ade_words::Tongue;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    use serde_json::Value;
+
+    pub fn serialize<S: Serializer>(chosen: &Option<Tongue>, into: S) -> Result<S::Ok, S::Error> {
+        chosen.map(Tongue::code).serialize(into)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Option<Tongue>, D::Error> {
+        let written = Value::deserialize(from)?;
+        Ok(written.as_str().and_then(Tongue::of_code))
+    }
 }

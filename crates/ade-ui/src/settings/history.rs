@@ -1,4 +1,5 @@
 use ade_core::{StoreSize, time};
+use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, Entity, Stateful, Task, TestSupportExt, Window, div};
@@ -8,8 +9,6 @@ use crate::format::disk;
 use crate::ids;
 use crate::page::{self, Aside};
 use crate::tokens::space;
-
-const NOTHING_IS_LOST: &str = "Details older than 30 days are packed, nothing is deleted.";
 
 struct Weighed {
     size: Option<StoreSize>,
@@ -52,7 +51,7 @@ pub(super) fn row(
     let old = (size.old_details > 0).then(|| {
         div()
             .text_color(cx.theme().muted_foreground)
-            .child(format!("{} older than 30 days", disk(size.old_details)))
+            .child(say::settings::old_details(disk(size.old_details)))
     });
     let weight = h_flex()
         .id(ids::SETTINGS_HISTORY)
@@ -62,8 +61,8 @@ pub(super) fn row(
         .test_support();
     let copies = match size.copies {
         0 => String::new(),
-        copies => format!(" Copies from before updates take {} more.", disk(copies)),
+        copies => format!(" {}", say::settings::copies_take(disk(copies))),
     };
-    let told = Aside::told(format!("{NOTHING_IS_LOST}{copies}"));
-    Some(page::setting("Session history", told, weight, cx))
+    let told = Aside::told(format!("{}{copies}", say::settings::nothing_is_lost()));
+    Some(page::setting(say::settings::history, told, weight, cx))
 }
