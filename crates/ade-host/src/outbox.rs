@@ -86,14 +86,17 @@ impl Outbox {
         self.room.notify_waiters();
     }
 
+    fn is_full(&self) -> bool {
+        let waiting = self.waiting();
+        !waiting.is_closed && waiting.said.len() >= MOST_SAID
+    }
+
     pub(crate) async fn has_room(&self) {
         loop {
             let leaves = self.room.notified();
-            let waiting = self.waiting();
-            if waiting.is_closed || waiting.said.len() < MOST_SAID {
+            if !self.is_full() {
                 return;
             }
-            drop(waiting);
             leaves.await;
         }
     }
