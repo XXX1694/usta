@@ -38,6 +38,12 @@ while IFS= read -r line; do
     until hook guard PreToolUse ',"tool_name":"Bash","tool_use_id":"t1","tool_input":{"command":"ls"}' | grep -q '"continue":false'; do sleep 0.2; done
     continue
     ;;
+  *leaves*)
+    echo "$text" >> result.txt
+    hook ask Stop ',"last_assistant_message":"It is done"' > /dev/null &
+    until [ -e checking ]; do sleep 0.05; done
+    exit 3
+    ;;
   *holds*) while [ ! -e '@ROOT@/let-go' ]; do sleep 0.05; done ;;
   *asks*) hook ask PermissionRequest ',"tool_name":"Bash","tool_input":{"command":"make harbour"}' >> '@ROOT@/answers' ;;
   esac

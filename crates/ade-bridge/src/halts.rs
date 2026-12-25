@@ -31,6 +31,15 @@ impl Halts {
         self.known().remove(&session);
     }
 
+    pub(crate) fn begins_a_turn(&self, session: SessionId) {
+        self.known()
+            .retain(|halted, halt| *halted != session || halt.stopped_at.is_none());
+    }
+
+    pub fn holds(&self, session: SessionId) -> bool {
+        self.known().contains_key(&session)
+    }
+
     pub fn stopped_at(&self, session: SessionId) -> Option<DateTime<Utc>> {
         self.known().get(&session)?.stopped_at
     }
@@ -69,6 +78,16 @@ mod tests {
         assert_eq!(halts.stopped_at(session), stopped, "the first one counts");
         assert_eq!(halts.verdict(SessionId::new()), None);
         halts.lets_go_on(session);
+        assert_eq!(halts.verdict(session), None);
+    }
+
+    #[test]
+    fn a_new_turn_is_free_only_if_the_halted_one_was_stopped() {
+        let (halts, session) = (Halts::default(), SessionId::new());
+        halts.stops(session, "the reserve is kept");
+        halts.begins_a_turn(session);
+        assert!(halts.verdict(session).is_some(), "it was not stopped yet");
+        halts.begins_a_turn(session);
         assert_eq!(halts.verdict(session), None);
     }
 }

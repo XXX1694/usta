@@ -7,7 +7,7 @@ use ade_core::{
 use ade_words::Told;
 use chrono::{DateTime, TimeDelta, Utc};
 
-use super::drive::Drive;
+use super::drive::{Drive, Live};
 use super::places::Plan;
 
 const QUIET_FOR: TimeDelta = TimeDelta::seconds(3);
@@ -84,7 +84,8 @@ impl Drive {
         now: DateTime<Utc>,
     ) -> Option<Halt> {
         let signs = self.signs.get(&session);
-        let circles = signs.map_or(&[][..], |signs| &signs.circles);
+        let circles = signs.map(|signs| signs.circles.as_slice());
+        let circles = circles.unwrap_or_default();
         if circles.len() >= CIRCLES_STOP_IT {
             return circles.last().cloned().map(Halt::Circles);
         }
@@ -95,10 +96,11 @@ impl Drive {
         }
     }
 
-    fn is_silent(&self, session: &TaskSession, now: DateTime<Utc>) -> bool {
+    fn is_silent(&self, live: &Live, session: &TaskSession, now: DateTime<Utc>) -> bool {
         let signs = self.signs.get(&session.id);
         let has_a_tool = signs.is_some_and(|signs| !signs.at_work.is_empty());
-        let last = session.heard_at.unwrap_or(session.updated_at);
+        let heard = session.heard_at.max(live.heard);
+        let last = heard.map_or(live.since, |heard| heard.max(live.since));
         !has_a_tool && now - last >= SILENT_FOR
     }
 
@@ -115,7 +117,7 @@ impl Drive {
         let Some(session) = self.sessions.get(&live.session).cloned() else {
             return;
         };
-        if self.is_silent(&session, now) {
+        if self.is_silent(live, &session, now) {
             self.is_stopped(id, QueueReason::Silent).await;
             return;
         }
@@ -124,6 +126,9 @@ impl Drive {
         let Some(live) = self.live.get_mut(&id) else {
             return;
         };
+        if !halts.holds(session.id) {
+            live.halt = None;
+        }
         let is_for_the_reserve = matches!(live.halt, Some(Halt::Reserve(_)));
         let has_stopped = halts.stopped_at(session.id).is_some();
         match why {

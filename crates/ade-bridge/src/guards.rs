@@ -68,6 +68,9 @@ impl Guards {
     }
 
     pub(crate) async fn refusal(&self, session: SessionId, event: &HookEvent) -> Option<Value> {
+        if matches!(event.kind, HookKind::UserPromptSubmit { .. }) {
+            self.halts.begins_a_turn(session);
+        }
         let HookKind::PreToolUse(call) = &event.kind else {
             return None;
         };

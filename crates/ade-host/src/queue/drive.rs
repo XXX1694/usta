@@ -268,6 +268,11 @@ impl Drive {
             .await;
         said(written);
         let has_ended = task.step.is_over() && task.step != QueueStep::Skipped;
+        if task.step.is_over()
+            && let Some(session) = task.session_id
+        {
+            self.grounds.halts.lets_go_on(session);
+        }
         self.is_now(task);
         if has_ended {
             self.tells_the_morning(id).await;

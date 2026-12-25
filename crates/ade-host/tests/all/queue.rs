@@ -187,6 +187,21 @@ async fn the_check_a_person_typed_decides_and_not_the_agent() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_agent_that_leaves_in_the_middle_of_its_checks_goes_on_once() {
+    let mut yard = Yard::opens().await;
+    let check = "touch checking; grep -q continue result.txt || sleep 600";
+    let draft = QueueDraft {
+        check: TaskCheck::Own(check.to_owned()),
+        ..yard.draft("this one leaves")
+    };
+    let id = yard.adds(draft).await;
+    let done = yard.is_in(id, QueueStep::Done).await;
+    assert!(done.mended);
+    assert_eq!(yard.read("heard"), "this one leaves\ncontinue\n");
+    assert_eq!(yard.read("started").lines().count(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_task_that_was_stopped_takes_its_agent_along() {
     let mut yard = Yard::opens().await;
     let id = yard.adds(yard.draft("one holds")).await;
