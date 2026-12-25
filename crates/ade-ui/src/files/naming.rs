@@ -112,6 +112,14 @@ impl Files {
         }
     }
 
+    pub(super) fn has_lost(&self, naming: &Naming) -> bool {
+        let folder = self.model.folder(&naming.place.folder);
+        let (Some(of), Some(Folder::Read(entries))) = (&naming.place.of, folder) else {
+            return false;
+        };
+        !entries.iter().any(|entry| entry.path == *of)
+    }
+
     fn is_taken(&self, naming: &Naming, name: &str) -> bool {
         let Some(Folder::Read(entries)) = self.model.folder(&naming.place.folder) else {
             return false;
