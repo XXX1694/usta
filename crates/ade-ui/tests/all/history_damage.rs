@@ -15,6 +15,7 @@ pub fn hurt(file: &Path) {
                   PRAGMA schema_version=4242;";
     let hurt = std::process::Command::new("/usr/bin/sqlite3")
         .arg("-unsafe-testing")
+        .args(["-cmd", ".timeout 60000"])
         .arg(file)
         .arg(damage)
         .status()
