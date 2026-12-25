@@ -54,10 +54,15 @@ echo "$PWD $*" >> '@ROOT@/started'
 hook notify SessionStart ',"source":"startup"'
 echo ready
 while IFS= read -r line; do
+  while case "$line" in *201~*) false ;; *200~*) true ;; *) false ;; esac && IFS= read -r more; do
+    line="$line
+$more"
+  done
   printf '%s\n' "$line" >> '@ROOT@/raw'
   text="$(printf '%s' "$line" | sed 's/.*200~//; s/.\[201~.*//')"
-  echo "$text" >> '@ROOT@/heard'
-  quoted="$(printf '%s' "$text" | sed 's/"/\\"/g')"
+  printf '%s' "$text" | tr '\n' '\t' >> '@ROOT@/heard'
+  echo >> '@ROOT@/heard'
+  quoted="$(printf '%s' "$text" | sed 's/"/\\"/g' | awk 'NR > 1 { printf "\\n" } { printf "%s", $0 }')"
   hook notify UserPromptSubmit ",\"prompt\":\"$quoted\""
   case "$text" in
   *crash*) exit 3 ;;

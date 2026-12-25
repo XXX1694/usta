@@ -68,7 +68,8 @@ async fn a_red_check_of_the_real_server_is_mended_and_its_comments_stay_there() 
     let heard = yard.read("heard");
     println!("the agent heard:\n{heard}");
     let first = heard.lines().find(|line| line.contains("failed on PR"));
-    let file = enclosed::opened(first.unwrap()).files[0].to_owned();
+    let first = first.unwrap().replace('\t', "\n");
+    let file = enclosed::opened(&first).files[0].to_owned();
     let log = std::fs::read_to_string(file).unwrap();
     println!("the log it was given:\n{log}");
     assert!(log.contains("Actual: 99"), "{log}");

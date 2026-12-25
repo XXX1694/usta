@@ -202,7 +202,7 @@ fn sent(yard: &Yard) -> Vec<String> {
     let sent = heard
         .lines()
         .filter(|line| line.contains("failed on PR 42"));
-    sent.map(str::to_owned).collect()
+    sent.map(|line| line.replace('\t', "\n")).collect()
 }
 
 #[tokio::test(flavor = "multi_thread")]
