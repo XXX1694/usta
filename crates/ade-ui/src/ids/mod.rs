@@ -47,6 +47,7 @@ pub const SIDEBAR_LIST: &str = "sidebar-list";
 pub const SIDEBAR_PLATE: &str = "sidebar-plate";
 pub const SIDEBAR_SEARCH: &str = "sidebar-search";
 pub const PALETTE_NOTHING: &str = "palette-nothing";
+pub const PALETTE_NOTE: &str = "palette-note";
 pub const SHELL_COLUMNS: &str = "shell-columns";
 pub const TITLE_WAITING: &str = "title-waiting";
 pub const TITLE_MISSED: &str = "title-missed";

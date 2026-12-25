@@ -146,6 +146,7 @@ mod sidebar_order;
 mod sizes;
 mod slept;
 mod slide;
+mod spoken_search;
 mod starts;
 mod status_line;
 mod still_text;

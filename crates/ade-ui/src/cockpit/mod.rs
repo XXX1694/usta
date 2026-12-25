@@ -41,6 +41,7 @@ mod setup;
 mod sharing;
 mod side;
 mod slots;
+mod spoken;
 mod stand_in;
 mod start;
 mod state;
@@ -87,6 +88,7 @@ pub use review::{GitAction, GitNote};
 pub use run::RunState;
 pub use setup::{ProjectSetup, Saved};
 pub use slots::{LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
+pub use spoken::{SpokenPlace, Talked};
 pub use start::Link;
 pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;
@@ -133,6 +135,7 @@ pub struct Cockpit {
     away: away::Away,
     turns: Turns,
     resync: history::Resync,
+    search: spoken::Search,
     pages: pages::Pages,
     links: link::AgentLinks,
     repairs: repair::Repairs,
@@ -193,6 +196,7 @@ impl Cockpit {
             away: away::Away::default(),
             turns: Turns::default(),
             resync: history::Resync::default(),
+            search: spoken::Search::default(),
             pages: pages::Pages::default(),
             links: link::AgentLinks::default(),
             repairs: repair::Repairs::default(),

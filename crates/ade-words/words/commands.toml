@@ -357,3 +357,23 @@ ru = "Обычный размер текста"
 [usual_text_also]
 en = "reset text size zoom font"
 ru = "сбросить размер текста шрифт масштаб"
+
+[in_conversations]
+en = "In conversations"
+ru = "В разговорах"
+
+[in_the_archive]
+en = "Archived"
+ru = "В архиве"
+
+[searching]
+en = "Searching…"
+ru = "Идёт поиск…"
+
+[older_are_read]
+en = "Older conversations are still being read"
+ru = "Старые разговоры ещё читаются"
+
+[show_more]
+en = "Show more"
+ru = "Показать ещё"
