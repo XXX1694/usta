@@ -1,4 +1,6 @@
+use std::cell::Cell;
 use std::process::Command;
+use std::rc::Rc;
 
 use ade_core::{AgentStatus, SessionId, Store};
 use ade_ui::ids;
@@ -45,6 +47,18 @@ fn asks_to_quit(stand: &Stand, cx: &mut VisualTestContext) -> bool {
     left
 }
 
+fn leaves(cx: &mut VisualTestContext) {
+    let has_left = Rc::new(Cell::new(false));
+    let tells = Rc::clone(&has_left);
+    let ready = cx.update(|_, cx| quit::ready_to_leave(cx)).unwrap();
+    cx.spawn(async move |_| {
+        ready.await;
+        tells.set(true);
+    })
+    .detach();
+    wait_until(cx, "Usta to be ready to leave", |_| has_left.get());
+}
+
 #[gpui_kit::test]
 fn agents_that_are_left_go_on_and_stopping_all_ends_them(cx: &mut TestAppContext) {
     let (stand, cx) = stand_at_a_host(cx);
@@ -53,10 +67,7 @@ fn agents_that_are_left_go_on_and_stopping_all_ends_them(cx: &mut TestAppContext
     assert!(!asks_to_quit(&stand, cx));
     assert!(is_asked(cx));
     click(ids::QUESTION_ANSWER, cx);
-    let ready = cx.update(|_, cx| quit::ready_to_leave(cx));
-    if let Some(ready) = ready {
-        stand.runtime.block_on(ready);
-    }
+    leaves(cx);
     let reads = Store::open(&stand.file()).unwrap();
     let known = reads.session(id).unwrap().unwrap();
     assert_eq!(known.agent_status, AgentStatus::Working);
@@ -64,6 +75,7 @@ fn agents_that_are_left_go_on_and_stopping_all_ends_them(cx: &mut TestAppContext
 
     assert!(!asks_to_quit(&stand, cx));
     click(ids::QUESTION_OTHER, cx);
+    leaves(cx);
     wait_until(cx, "everything to be stopped", |_| {
         let known = reads.session(id).unwrap().unwrap();
         !known.is_active()
@@ -78,6 +90,7 @@ fn an_idle_agent_asks_nothing(cx: &mut TestAppContext) {
     let (id, process) = an_agent(&stand, false, cx);
     asks_to_quit(&stand, cx);
     assert!(!is_asked(cx));
+    leaves(cx);
     let reads = Store::open(&stand.file()).unwrap();
     wait_until(cx, "the agent to be stopped", |_| {
         !reads.session(id).unwrap().unwrap().is_active()
