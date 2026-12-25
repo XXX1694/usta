@@ -1,7 +1,7 @@
 use std::sync::{Arc, MutexGuard, PoisonError};
 
 use ade_devices::live::{Area, Live};
-use ade_devices::{Before, Device, DeviceError, Frame, Key, Node, Setting, Target};
+use ade_devices::{Before, Device, DeviceError, Frame, Key, Node, Setting, Sketch, Target};
 
 use super::acting::HELD;
 use super::registry::{Book, Common};
@@ -93,6 +93,10 @@ impl Device for Handle {
         let tree = device.tree()?;
         self.common.looks(self.user);
         Ok(tree)
+    }
+
+    fn sketch(&mut self) -> Result<Sketch, DeviceError> {
+        self.looking()?.sketch()
     }
 
     fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {

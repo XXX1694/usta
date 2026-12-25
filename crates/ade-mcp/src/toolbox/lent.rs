@@ -1,5 +1,5 @@
 use ade_devices::live::{Area, Live};
-use ade_devices::{Before, Device, DeviceError, Frame, Key, Loan, Node, Setting, Target};
+use ade_devices::{Before, Device, DeviceError, Frame, Key, Loan, Node, Setting, Sketch, Target};
 
 pub(super) struct Lent {
     device: Box<dyn Device>,
@@ -40,6 +40,10 @@ impl Device for Lent {
 
     fn tree(&mut self) -> Result<Node, DeviceError> {
         self.device.tree()
+    }
+
+    fn sketch(&mut self) -> Result<Sketch, DeviceError> {
+        self.device.sketch()
     }
 
     fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {

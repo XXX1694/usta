@@ -1,5 +1,7 @@
 use ade_words as say;
 
+use crate::pointed::words_of;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Opened<'a> {
     pub words: &'a str,
@@ -18,11 +20,25 @@ fn mentioned(text: &str) -> Option<&str> {
     (!path.is_empty() && !path.contains('"')).then_some(path)
 }
 
+fn mentions<P: AsRef<str>>(files: impl IntoIterator<Item = P>) -> Vec<String> {
+    let mut mentions = Vec::new();
+    for file in files {
+        mentions.extend(words_of(file.as_ref()).map(|words| mention(&words)));
+        mentions.push(mention(file.as_ref()));
+    }
+    mentions
+}
+
+fn without_their_words(files: Vec<&str>) -> Vec<&str> {
+    let words: Vec<String> = files.iter().filter_map(|file| words_of(file)).collect();
+    let is_shown = |file: &&str| !words.iter().any(|words| words == file);
+    files.into_iter().filter(is_shown).collect()
+}
+
 pub fn in_a_line<P: AsRef<str>>(words: &str, files: impl IntoIterator<Item = P>) -> String {
-    let mentions = files.into_iter().map(|file| mention(file.as_ref()));
     let parts: Vec<String> = [words.trim_end().to_owned()]
         .into_iter()
-        .chain(mentions)
+        .chain(mentions(files))
         .filter(|part| !part.is_empty())
         .collect();
     parts.join(" ")
@@ -40,10 +56,7 @@ pub fn words_of_a_line(text: &str) -> &str {
 
 pub fn enclose<P: AsRef<str>>(words: &str, files: impl IntoIterator<Item = P>) -> String {
     let words = words.trim_end();
-    let mentions: Vec<String> = files
-        .into_iter()
-        .map(|file| mention(file.as_ref()))
-        .collect();
+    let mentions = mentions(files);
     match (words.is_empty(), mentions.is_empty()) {
         (_, true) => words.to_owned(),
         (true, false) => mentions.join("\n"),
@@ -77,7 +90,7 @@ pub fn opened(text: &str) -> Opened<'_> {
     files.reverse();
     Opened {
         words: rest.trim_end(),
-        files,
+        files: without_their_words(files),
     }
 }
 

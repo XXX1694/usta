@@ -1,5 +1,6 @@
 mod bell;
 mod clock;
+mod cut;
 mod doing;
 mod feed;
 mod hand;
@@ -24,6 +25,7 @@ use tokio::sync::watch;
 
 pub use bell::Bell;
 pub use clock::Clock;
+pub use cut::Cut;
 pub use doing::Handed;
 pub use feed::Feed;
 pub use hand::{Act, Button, Hand, Phase, Roll, Side, Touch, Wheel};

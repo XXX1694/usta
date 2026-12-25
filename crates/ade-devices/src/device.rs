@@ -2,6 +2,7 @@ use crate::error::DeviceError;
 use crate::frame::Frame;
 use crate::live::{Area, Live};
 use crate::setting::{Before, Setting};
+use crate::sketch::{Sketch, Spot};
 use crate::tree::Node;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -87,6 +88,12 @@ pub trait Device: Send {
 
     fn locate(&mut self, target: &Target) -> Option<Area> {
         self.place_of(target)
+    }
+
+    fn sketch(&mut self) -> Result<Sketch, DeviceError> {
+        let tree = self.tree()?;
+        let place = |node: &Node| self.place_of(&Target::Element(node.reference.clone()));
+        Ok(Sketch::of(&tree, |node| place(node).map(Spot::from)))
     }
 
     fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {

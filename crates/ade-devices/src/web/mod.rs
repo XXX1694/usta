@@ -1,8 +1,10 @@
+mod address;
 mod area;
 mod axtree;
 mod chrome;
 mod inbox;
 mod keys;
+mod laid;
 mod live;
 mod settings;
 mod wire;
@@ -16,6 +18,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 
+pub use address::web_address;
 pub use axtree::convert as convert_tree;
 pub use chrome::{INSTALL_HINT, VIEWPORT, locate};
 
@@ -25,6 +28,7 @@ use crate::frame::Frame;
 use crate::live::{Area, Live, Place};
 use crate::loans::Loans;
 use crate::setting::{Before, Setting};
+use crate::sketch::Sketch;
 use crate::tree::Node;
 use area::{area_of, is_in_sight, whole_view};
 use chrome::Chrome;
@@ -35,7 +39,6 @@ const KEEP_FILES_OUT: (&str, &str) = ("Browser.setDownloadBehavior", "deny");
 const LOAD_PATIENCE: Duration = Duration::from_secs(15);
 const SETTLE: Duration = Duration::from_millis(120);
 const GLANCE: Duration = Duration::from_millis(20);
-const ONLY_WEB: &str = "The web preview opens http and https addresses only.";
 
 pub struct WebDevice {
     wire: Wire,
@@ -218,26 +221,6 @@ fn stale(error: DeviceError, reference: &str) -> DeviceError {
     }
 }
 
-pub fn web_address(target: &str) -> Result<String, DeviceError> {
-    let target = target.trim();
-    let lower = target.to_ascii_lowercase();
-    if lower.starts_with("http://") || lower.starts_with("https://") {
-        return Ok(target.to_owned());
-    }
-    let has_scheme = match target.split_once(':') {
-        Some((before, after)) => {
-            target.contains("://")
-                || (before.chars().all(|letter| letter.is_ascii_alphabetic())
-                    && !after.starts_with(|digit: char| digit.is_ascii_digit()))
-        }
-        None => false,
-    };
-    if has_scheme || target.is_empty() || target.contains(char::is_whitespace) {
-        return Err(DeviceError::Refused(ONLY_WEB.to_owned()));
-    }
-    Ok(format!("http://{target}"))
-}
-
 impl Device for WebDevice {
     fn platform(&self) -> &'static str {
         "web"
@@ -270,6 +253,13 @@ impl Device for WebDevice {
         let mut page = axtree::convert(&nodes);
         page.bounds = page.bounds.or_else(whole_view);
         Ok(page)
+    }
+
+    fn sketch(&mut self) -> Result<Sketch, DeviceError> {
+        let tree = self.tree()?;
+        let seen = self.ask(laid::QUESTION, laid::asked())?;
+        let laid = laid::out(&seen);
+        Ok(Sketch::of(&tree, |node| laid.get(&node.reference).cloned()))
     }
 
     fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {

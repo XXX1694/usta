@@ -25,6 +25,7 @@ pub mod made;
 pub mod model;
 pub mod open_files;
 mod plain;
+pub mod pointed;
 pub mod prefs;
 mod private;
 pub mod program;
