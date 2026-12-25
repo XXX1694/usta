@@ -26,8 +26,8 @@ use crate::motion::Reveal;
 use crate::role::Role;
 use crate::status::agent_name;
 use crate::tips::{self, Tip};
-use crate::tokens::{sheet as paper, size, space};
-use crate::widgets::mono;
+use crate::tokens::{press, sheet as paper, size, space};
+use crate::widgets::{Idle as _, mono};
 use crate::words::Words as _;
 
 pub(crate) fn decided(
@@ -46,6 +46,7 @@ pub(crate) fn decided(
         }
         PermissionDecision::AllowAlways => say::cards::always_allowed(),
         PermissionDecision::AllowAcceptingEdits => say::cards::allowed_with_edits(),
+        PermissionDecision::AllowInAuto => say::cards::allowed_then_auto(),
         PermissionDecision::Deny => say::cards::denied(),
         PermissionDecision::Cancelled => say::cards::cancelled(),
     }
@@ -102,6 +103,15 @@ fn answered(
     )
 }
 
+fn into_auto(id: EventId, is_shut: bool, cx: &App) -> Button {
+    Button::new(ids::permission_action(id, "auto"))
+        .px(press::TIGHT)
+        .label(say::cards::switch_to_auto())
+        .tooltip(say::cards::claude_decides_from_here())
+        .word(cx.theme().muted_foreground, cx)
+        .idle(cx, is_shut)
+}
+
 pub(super) fn asker_of(view: &SessionView, event: &TraceEvent, cx: &App) -> Asker {
     let cockpit = view.cockpit.read(cx);
     let state = cockpit.state();
@@ -148,7 +158,12 @@ pub(in super::super) fn allowed_command(event: &TraceEvent) -> Option<&str> {
         TracePayload::Permission {
             tool,
             detail,
-            decision: Some(PermissionDecision::AllowOnce | PermissionDecision::AllowAlways),
+            decision:
+                Some(
+                    PermissionDecision::AllowOnce
+                    | PermissionDecision::AllowAlways
+                    | PermissionDecision::AllowInAuto,
+                ),
             ..
         } if tool == SHELL_TOOL && event.subagent().is_some() => Some(detail),
         _ => None,
@@ -207,30 +222,38 @@ pub(in super::super) fn permission(
         says: held.says,
         writes: held.words(cx).is_some(),
     };
-    let answers = actions(&asks, held, cx)
-        .into_iter()
-        .map(|(decision, button)| {
-            let request_id = request_id.clone();
-            button.on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
-                let reason = (decision == PermissionDecision::Deny)
-                    .then(|| this.cards.get(id).and_then(|held| held.words(cx)))
-                    .flatten();
-                let reply = UserReply::Permission {
-                    session_id,
-                    request_id: request_id.clone(),
-                    decision,
-                    reason,
-                };
-                this.reply_if_meant(id, Some(click), reply, window, cx);
-            }))
-        });
+    let offers_auto =
+        !held.is_final && !is_plan(tool) && view.cockpit.read(cx).offers_auto(session_id);
+    let auto = offers_auto.then(|| {
+        let is_shut = sent || held.says;
+        (PermissionDecision::AllowInAuto, into_auto(id, is_shut, cx))
+    });
+    let given = |(decision, button): (PermissionDecision, Button)| {
+        let request_id = request_id.clone();
+        button.on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
+            let reason = (decision == PermissionDecision::Deny)
+                .then(|| this.cards.get(id).and_then(|held| held.words(cx)))
+                .flatten();
+            let reply = UserReply::Permission {
+                session_id,
+                request_id: request_id.clone(),
+                decision,
+                reason,
+            };
+            this.reply_if_meant(id, Some(click), reply, window, cx);
+        }))
+    };
+    let answers = actions(&asks, held, cx).into_iter().map(given);
     let says = says(id, held.says, sent, cx).on_click(
         cx.listener(move |this, _: &ClickEvent, window, cx| this.say_instead(id, window, cx)),
     );
     let (footer, terminal) = if moved {
         (terminal.into_iter().collect(), None)
     } else {
-        (answers.chain([says]).collect(), terminal)
+        (
+            answers.chain([says]).chain(auto.map(given)).collect(),
+            terminal,
+        )
     };
     let sign = sign_of(&asker, id, cx);
     let (beside_it, inline) = match sheet.has_a_lane() {

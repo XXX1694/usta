@@ -90,13 +90,14 @@ impl Screen {
                 let ink = cx.theme().muted_foreground;
                 self.held_by(sign, emblem(id, icon, kind, LINE.px(), ink))
             }
-            None => {
-                let name = match self.is_narrow() {
-                    true => say::glass::agent(),
-                    false => say::glass::agent_uses_it(),
-                };
-                self.held_by(sign, SharedString::from(name))
-            }
+            None => self.held_by(sign, SharedString::from(self.agent_has_it())),
+        }
+    }
+
+    pub(super) fn agent_has_it(&self) -> &'static str {
+        match self.is_narrow() {
+            true => say::glass::agent(),
+            false => say::glass::agent_uses_it(),
         }
     }
 

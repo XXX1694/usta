@@ -1,5 +1,6 @@
 use ade_core::{
-    Asked, AskedKind, BusEvent, PermissionDecision, TraceEvent, TracePayload, UserReply,
+    Asked, AskedKind, BusEvent, PermissionDecision, PermissionMode, TraceEvent, TracePayload,
+    UserReply,
 };
 use serde_json::{Value, json};
 
@@ -364,4 +365,29 @@ async fn a_write_over_an_existing_file_says_so() {
         let held = ask(&mut rig, "Write", input).await;
         assert_eq!(held.asked().notes, notes, "{name}");
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_switch_to_auto_allows_this_and_turns_the_mode_at_once() {
+    let mut rig = rig().await;
+    let suggestions = json!([{ "type": "addRules", "rules": [{ "toolName": "Bash" }] }]);
+    let input = json!({ "command": "cargo test" });
+    let held = ask_with(&mut rig, "Bash", input, suggestions).await;
+    let (decision, decided) = held
+        .reply(&mut rig, PermissionDecision::AllowInAuto, None)
+        .await;
+    assert_eq!(
+        decision.to_string(),
+        r#"{"behavior":"allow","updatedPermissions":[{"type":"setMode","mode":"auto","destination":"session"}]}"#,
+        "nothing of the suggestions goes along"
+    );
+    assert!(matches!(
+        decided.payload,
+        TracePayload::Permission {
+            decision: Some(PermissionDecision::AllowInAuto),
+            ..
+        }
+    ));
+    rig.quiet().await;
+    assert_eq!(rig.latest_session().permission_mode, PermissionMode::Auto);
 }

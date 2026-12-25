@@ -1,9 +1,11 @@
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use super::printed::without_named;
 use super::values::Values;
 use crate::bus::BusEvent;
 use crate::change::SessionChange;
@@ -106,6 +108,18 @@ fn without_the_content(payload: &TracePayload) -> Option<TracePayload> {
             removed: *removed,
             diff: String::new(),
         }),
+        TracePayload::Command {
+            command,
+            exit_code,
+            output,
+        } => match without_named(output) {
+            Cow::Owned(output) => Some(TracePayload::Command {
+                command: command.clone(),
+                exit_code: *exit_code,
+                output,
+            }),
+            Cow::Borrowed(_) => None,
+        },
         TracePayload::Tool {
             tool,
             input,

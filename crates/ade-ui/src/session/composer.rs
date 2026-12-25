@@ -15,7 +15,7 @@ use gpui_kit::{
 
 use super::SessionView;
 use super::controls::{Controls, Room};
-use super::{composer_keys, effort, goal, notice, shelf, slash_list, usage};
+use super::{composer_keys, effort, goal, message_acts, notice, shelf, slash_list, usage};
 use crate::cockpit::{SendBlock, Wait};
 use crate::emblem::emblem;
 use crate::motion::entering;
@@ -60,6 +60,15 @@ fn wider_than_english(session: &TaskSession, window: &Window, cx: &App) -> Pixel
     let here = width(&words_in_the_row(session));
     let english = width(&said_in(Tongue::English, || words_in_the_row(session)));
     px((here - english).max(0.)) + space::S2
+}
+
+fn wider_than_send(stops_first: bool, window: &Window, cx: &App) -> Pixels {
+    let width = |words: &str| width_of(words, face::BODY.px(), FontWeight::SEMIBOLD, window, cx);
+    let longer = width(say::editing::stop_and_send()) - width(say::session::send());
+    match stops_first {
+        true => px(longer.max(0.)),
+        false => Pixels::ZERO,
+    }
 }
 
 fn room_for(session: &TaskSession, width: Pixels, window: &Window, cx: &App) -> Room {
@@ -118,6 +127,8 @@ pub(super) fn composer(
     let mode_locked = !view.cockpit.read(cx).can_switch_mode(session.id, cx);
     let too_long = goal_mode && view.message(cx).chars().count() > goal::LIMIT;
     let is_waiting = view.waits_for_a_file();
+    let stops_first = view.stops_before_it_sends(cx);
+    let wide = view.composer_width.get() - wider_than_send(stops_first, window, cx);
     let is_promised = view.shelf.is_promised(session.id);
     let shelf = shelf::shelf(view, session.id, window, cx);
     let is_landed_on = view.shelf.is_landed_on();
@@ -127,7 +138,7 @@ pub(super) fn composer(
         session,
         enabled: can_send,
         blocked: hint(""),
-        room: room_for(session, view.composer_width.get(), window, cx),
+        room: room_for(session, wide, window, cx),
     };
     let shows_goal = controls.room > Room::Tight || goal_mode;
     let tools = h_flex()
@@ -160,10 +171,14 @@ pub(super) fn composer(
             }
             (false, _) => Some(hint("").into()),
             (true, true) => None,
+            _ if stops_first => Some(say::editing::stops_first().into()),
             (true, false) => later(view, session, can_send, cx),
         };
         Button::new(ids::COMPOSER_SEND)
-            .label(say::session::send())
+            .label(match stops_first {
+                true => say::editing::stop_and_send(),
+                false => say::session::send(),
+            })
             .map(|send| match (takes && empty, yields) {
                 (true, _) => send.at_rest(cx),
                 (false, true) if takes => send.word(theme.foreground, cx),
@@ -201,6 +216,7 @@ pub(super) fn composer(
             cx,
         ))
     })
+    .children(message_acts::strip(view, cx))
     .children(shelf)
     .child(
         div().ml(-size::FIELD_INSET).child(

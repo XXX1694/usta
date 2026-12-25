@@ -1,4 +1,4 @@
-use ade_core::{EventId, UserReply};
+use ade_core::{EventId, PermissionDecision, UserReply};
 use gpui_kit::{Context, Window};
 
 use super::SessionView;
@@ -53,9 +53,21 @@ impl SessionView {
             return;
         }
         let is_a_decision = matches!(reply, UserReply::Permission { .. });
+        let goes_auto = matches!(
+            reply,
+            UserReply::Permission {
+                decision: PermissionDecision::AllowInAuto,
+                ..
+            }
+        );
+        let session = reply.session_id();
         if self.cockpit.read(cx).reply(reply) {
             if is_a_decision {
                 tips::followed(Tip::Answer, cx);
+            }
+            if goes_auto {
+                self.cockpit
+                    .update(cx, |cockpit, _| cockpit.waits_for_auto(session));
             }
             self.replied.insert(card);
             self.give_back(card, window, cx);

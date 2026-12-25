@@ -1,3 +1,5 @@
+pub(super) mod fetches;
+
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -30,12 +32,15 @@ const GIT_ONLY_NAMES: [&str; 7] = [
     "check-ignore",
     "restore",
 ];
+const DOORS: [&str; 4] = ["ssh", "scp", "sftp", "rsync"];
+const WITH_A_KEY: &str = "-i";
 const HOMES: [&str; 2] = ["~/", "$HOME/"];
 
 #[derive(Debug, Default)]
 pub(super) struct Named {
     pub(super) words: Vec<String>,
     pub(super) files: BTreeSet<PathBuf>,
+    pub(super) read: BTreeSet<PathBuf>,
     pub(super) is_out_of_sight: bool,
 }
 
@@ -99,16 +104,31 @@ impl Places {
                 is_lost |= !self.goes_to(words.get(at + 1).copied());
             }
             let only_names = only_names_files(&words);
+            named.is_out_of_sight |= fetches::fetches_a_secret(&words);
+            let words = without_the_key_of_a_door(&words);
             for word in words.into_iter().filter(|word| is_private_word(word)) {
                 let files = self.files(word);
                 let is_unknown = is_lost || files.is_empty() && is_surely_a_file(word);
                 named.is_out_of_sight |= !only_names && (is_far_away || is_unknown);
                 named.words.push(word.to_owned());
+                if !only_names {
+                    named.read.extend(files.iter().cloned());
+                }
                 named.files.extend(files);
             }
         }
         named
     }
+}
+
+fn without_the_key_of_a_door<'a>(words: &[&'a str]) -> Vec<&'a str> {
+    let opens_a_door = words.iter().any(|word| DOORS.contains(word));
+    let is_its_key = |at: usize| opens_a_door && at > 0 && words[at - 1] == WITH_A_KEY;
+    let words = words.iter().enumerate();
+    words
+        .filter(|(at, _)| !is_its_key(*at))
+        .map(|(_, word)| *word)
+        .collect()
 }
 
 fn standing(path: &Path) -> Vec<PathBuf> {
@@ -123,6 +143,11 @@ fn standing(path: &Path) -> Vec<PathBuf> {
         .map(|entry| entry.path())
         .filter(|path| is_private(&path.to_string_lossy()) && path.is_file())
         .collect()
+}
+
+pub(super) fn fetches_a_secret(command: &str) -> bool {
+    let mut deeds = command.split(ENDS_A_DEED);
+    deeds.any(|deed| fetches::fetches_a_secret(&words(deed).collect::<Vec<_>>()))
 }
 
 fn reads_far_away(words: &[&str]) -> bool {
@@ -238,6 +263,8 @@ mod tests {
             "cargo test token",
             "git switch -c feature/secret-page",
             "docker compose --env-file ../shop/.env up",
+            "ssh -i ~/.ssh/id_ed25519 dev@shop.example.com uptime",
+            "scp -i ../shop/server.pem a.rs dev@shop.example.com:/srv",
         ] {
             assert!(!read(&shop, command).1, "{command}");
         }
