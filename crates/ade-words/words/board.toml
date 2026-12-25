@@ -24,7 +24,7 @@ ru = "Пауза"
 
 [there_is_no_picture]
 en = "There is no picture of this moment"
-ru = "Снимка этого мига нет"
+ru = "Снимка этого момента нет"
 
 [play]
 en = "Play"
@@ -275,7 +275,7 @@ ru = "Шаг {n}, {words}. {note}"
 [when_it_failed]
 with = ["name"]
 en = "{name} at the moment it failed"
-ru = "{name} в миг, когда не вышло"
+ru = "{name} в момент сбоя"
 
 [fill_in]
 with = ["name"]
@@ -290,12 +290,12 @@ ru = "В сценарии нет приложения для {kind}"
 [at_once]
 with = ["n"]
 en = "{n} at once"
-ru = "{n} сразу"
+ru = "Сразу {n}"
 
 [the_rest_waits]
 with = ["n"]
 en = "{n} at once, the rest waits"
-ru = "{n} сразу, остальные ждут"
+ru = "Сразу {n}, остальные ждут"
 
 [run_on]
 with = ["n: count"]
@@ -381,7 +381,7 @@ ru = { one = "1 идёт, {n} ждёт", few = "1 идёт, {n} ждут", many 
 [some_run]
 with = ["going", "n: count"]
 en = { one = "{going} at once, {n} waits", other = "{going} at once, {n} wait" }
-ru = { one = "{going} сразу, {n} ждёт", few = "{going} сразу, {n} ждут", many = "{going} сразу, {n} ждут" }
+ru = { one = "Сразу {going}, {n} ждёт", few = "Сразу {going}, {n} ждут", many = "Сразу {going}, {n} ждут" }
 
 [passed_in]
 with = ["time"]

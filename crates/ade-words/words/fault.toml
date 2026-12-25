@@ -104,7 +104,7 @@ ru = "Доверять папке…"
 
 [use_xcode_dots]
 en = "Use Xcode…"
-ru = "Взять Xcode…"
+ru = "Переключить на Xcode…"
 
 [download_it_dots]
 en = "Download it…"
@@ -128,7 +128,7 @@ ru = "Доверять этой папке"
 
 [use_xcode]
 en = "Use Xcode"
-ru = "Взять Xcode"
+ru = "Переключить на Xcode"
 
 [download_iphone_simulator]
 en = "Download the iPhone simulator"

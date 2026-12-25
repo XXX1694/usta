@@ -12,7 +12,7 @@ ru = "создать начать агент чат"
 
 [next_needs_you]
 en = "Next that needs you"
-ru = "Где ждут вас"
+ru = "Следующая, где ждут вас"
 
 [next_needs_you_also]
 en = "session waiting attention inbox review"

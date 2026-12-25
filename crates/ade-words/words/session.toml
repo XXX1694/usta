@@ -565,3 +565,15 @@ ru = "Строк: {lines}, остальное ниже"
 [goal_is_active]
 en = "Goal, active"
 ru = "Цель, в работе"
+
+[over_the_limit]
+en = "Over 4,000 characters"
+ru = "Больше 4000 знаков"
+
+[model_command]
+en = "Model: /model"
+ru = "Модель: /model"
+
+[effort_command]
+en = "Effort: /effort"
+ru = "Глубина: /effort"

@@ -98,7 +98,7 @@ ru = "контекст {tokens}"
 [price]
 with = ["dollars"]
 en = "The whole session has cost ${dollars} so far"
-ru = "Вся сессия пока стоила ${dollars}"
+ru = "Сессия пока обошлась в ${dollars}"
 
 [so_far]
 with = ["time"]

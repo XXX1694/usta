@@ -112,7 +112,7 @@ ru = "Проверки остановлены."
 [spoken]
 with = ["line"]
 en = "Proof: {line}"
-ru = "Доказательство: {line}"
+ru = "Проверка: {line}"
 
 [project_checks]
 en = "Checks of the project"
