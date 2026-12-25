@@ -89,7 +89,10 @@ pub fn open_with(
     window: &mut Window,
     cx: &mut App,
 ) {
-    cx.default_global::<Written>().0 = task.to_owned();
+    *cx.default_global::<Written>() = Written {
+        words: task.to_owned(),
+        issue: None,
+    };
     open(cockpit, project, window, cx);
 }
 

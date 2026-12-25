@@ -87,7 +87,7 @@ impl NewSessionForm {
         let Some(task) = self.written_task(cx) else {
             return;
         };
-        cx.default_global::<Written>().0.clear();
+        *cx.default_global::<Written>() = Written::default();
         window.close_dialog(cx);
         window.defer(cx, move |_, cx| demo::begin(&task, cx));
     }
