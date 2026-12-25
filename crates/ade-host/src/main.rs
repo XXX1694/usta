@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use ade_core::{EventBus, journal};
 use ade_host::{Place, READY, Stopped, claim_or_find, run, stop};
+use ade_words::{Tongue, say};
 use anyhow::{Context as _, bail};
 use tracing_subscriber::layer::SubscriberExt as _;
 use tracing_subscriber::util::SubscriberInitExt as _;
@@ -13,7 +14,14 @@ use tracing_subscriber::util::SubscriberInitExt as _;
 const IDLE: Duration = Duration::from_secs(60);
 const HELP: &str = "usta-host run --data <folder> [--store <file>] [--journal <folder>]\nusta-host stop --data <folder>\nusta-host --version";
 
+fn tongue_of_the_shell() -> Option<Tongue> {
+    let mut known = ["LC_ALL", "LC_MESSAGES", "LANG"].into_iter();
+    let told = known.find_map(|name| env::var(name).ok().filter(|value| !value.is_empty()));
+    Tongue::of_code(&told?)
+}
+
 fn main() -> ExitCode {
+    ade_words::speak(tongue_of_the_shell().unwrap_or_default());
     let words: Vec<String> = env::args().skip(1).collect();
     match does(&words) {
         Ok(()) => ExitCode::SUCCESS,
@@ -51,7 +59,7 @@ fn runtime() -> anyhow::Result<tokio::runtime::Runtime> {
         .worker_threads(2)
         .enable_all()
         .build()
-        .context("the host has no threads")
+        .context(say::host::no_threads())
 }
 
 fn is_ready() {
@@ -70,12 +78,12 @@ fn notes_down(folder: Option<&Path>) {
         )
     });
     if installed.is_err() || begun.is_some_and(|begun| begun.is_err()) {
-        eprintln!("the host has no journal");
+        eprintln!("{}", say::host::no_journal());
     }
 }
 
 fn holds(place: &Place) -> anyhow::Result<()> {
-    let found = claim_or_find(place).context("the folder of the host cannot be locked")?;
+    let found = claim_or_find(place).context(say::host::no_lock())?;
     let Some(lock) = found else {
         is_ready();
         return Ok(());
@@ -85,15 +93,15 @@ fn holds(place: &Place) -> anyhow::Result<()> {
     let bus = EventBus::default();
     runtime()?
         .block_on(run(place, Some(lock), bus, IDLE, is_ready))
-        .context("the host cannot listen")
+        .context(say::host::deaf())
 }
 
 fn ends(place: &Place) -> anyhow::Result<()> {
-    match runtime()?.block_on(stop(place))? {
-        Stopped::NobodyWasThere => println!("No agent runs without a window."),
-        Stopped::Agents(1) => println!("Stopped 1 terminal."),
-        Stopped::Agents(count) => println!("Stopped {count} terminals."),
-        Stopped::ByForce => println!("The host did not answer and was ended."),
-    }
+    let said = match runtime()?.block_on(stop(place))? {
+        Stopped::NobodyWasThere => say::host::nobody().to_owned(),
+        Stopped::Agents(count) => say::host::stopped(count),
+        Stopped::ByForce => say::host::by_force().to_owned(),
+    };
+    println!("{said}");
     Ok(())
 }

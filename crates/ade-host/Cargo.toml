@@ -21,6 +21,7 @@ path = "src/main.rs"
 ade-bridge.workspace = true
 ade-core.workspace = true
 ade-terminal.workspace = true
+ade-words.workspace = true
 anyhow.workspace = true
 libc.workspace = true
 serde.workspace = true

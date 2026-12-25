@@ -123,7 +123,6 @@ ade-git/src/remote.rs
 ade-git/src/snag.rs
 ade-git/src/snapshot.rs
 ade-git/src/undo.rs
-ade-host/src/main.rs
 ade-project/src/concern.rs
 ade-project/src/config.rs
 ade-project/src/detect.rs
