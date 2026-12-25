@@ -24,6 +24,10 @@ jobs:
     outputs:
       parts: ${{ steps.touched.outputs.parts }}
       crates: ${{ steps.touched.outputs.crates }}
+      warm: ${{ steps.touched.outputs.warm }}
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -32,6 +36,9 @@ jobs:
 
       - name: What this branch touches
         id: touched
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: ./scripts/touched.sh "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
 
       - uses: actions/cache@v6
@@ -95,6 +102,7 @@ jobs:
       - name: The check
         env:
           USTA_CRATES: ${{ needs.quick.outputs.crates }}
+          USTA_WARM: ${{ needs.quick.outputs.warm }}
           RUN: ${{ matrix.of.run }}
         run: |
           for part in $RUN; do ./scripts/check.sh "$part"; done
@@ -102,6 +110,12 @@ jobs:
       - name: Report
         if: always()
         run: cat target/check/*.txt >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: What crashed
+        if: failure()
+        run: |
+          sleep 15
+          find "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports -name '*.ips' -size -2000k -exec cp {} target/check/ ';' 2>/dev/null || true
 
       - uses: actions/upload-artifact@v7
         if: always()
