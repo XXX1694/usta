@@ -22,6 +22,10 @@ fn makes_room(row: &Row<Cell>, next: Option<&Row<Cell>>, column: usize) -> bool 
         && next.is_some_and(|next| is_whole(next, 0))
 }
 
+fn must_wrap(row: &Row<Cell>, column: usize) -> bool {
+    column + 1 == row.len() && flags(row, column).contains(Flags::WRAPLINE)
+}
+
 pub(super) fn glyph(pen: &mut Pen, row: &Row<Cell>, column: usize) -> usize {
     let cell = &row[Column(column)];
     let is_whole = is_whole(row, column);
@@ -33,10 +37,19 @@ pub(super) fn glyph(pen: &mut Pen, row: &Row<Cell>, column: usize) -> usize {
     for sign in cell.zerowidth().into_iter().flatten() {
         pen.sign(*sign);
     }
-    if cell.c == '\t' {
+    if cell.c == '\t' && !is_whole && !must_wrap(row, column) {
         pen.say(&format!("\x1b[{}G\t\x1b[{}G", column + 1, column + 2));
     }
     column + 1 + usize::from(is_whole)
+}
+
+pub(super) fn edge(pen: &mut Pen, row: &Row<Cell>, column: usize) {
+    if row[Column(column)].c == '\t' {
+        pen.looks_like(&row[Column(column)]);
+        pen.sign(' ');
+    } else {
+        glyph(pen, row, column);
+    }
 }
 
 fn end_of(row: &Row<Cell>) -> usize {

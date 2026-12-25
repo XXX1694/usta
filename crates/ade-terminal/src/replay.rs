@@ -116,7 +116,7 @@ fn stand_in<T>(pen: &mut Pen, term: &Term<T>, cursor: &Cursor<Cell>, origin: i32
     };
     pen.say(&format!("\x1b[{};{}H", line.0 - origin + 1, begin + 1));
     if cursor.input_needs_wrap {
-        rows::glyph(pen, row, begin);
+        rows::edge(pen, row, begin);
     }
     pen.looks_like(&cursor.template);
     for (index, sign) in GROUPS {

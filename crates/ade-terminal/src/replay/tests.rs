@@ -38,9 +38,14 @@ impl Stand {
 
 fn cell(row: &Row<Cell>, column: usize, meant: Flags) -> String {
     let cell = &row[Column(column)];
+    let odd = Flags::WRAPLINE | Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER;
+    let sign = match cell.c {
+        '\t' if cell.flags.intersects(odd) => ' ',
+        sign => sign,
+    };
     format!(
         "{:?} {:?} {:?} {:?} {:?} {:?} {:?}",
-        cell.c,
+        sign,
         cell.fg,
         cell.bg,
         cell.flags & meant,
