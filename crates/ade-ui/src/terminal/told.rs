@@ -88,6 +88,13 @@ impl TerminalView {
         }
     }
 
+    pub fn history(&self) -> usize {
+        match &self.link {
+            Link::Live(terminal) => terminal.history(),
+            _ => 0,
+        }
+    }
+
     pub fn whole_text(&self) -> Option<String> {
         match &self.link {
             Link::Live(terminal) => Some(terminal.whole_text()),

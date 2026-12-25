@@ -219,3 +219,139 @@ async fn a_host_that_froze_behind_its_socket_is_left_alone_as_one_behind_a_port(
     assert!(forwarder.stalled().exists());
     drop(frozen);
 }
+
+fn pass(rig: &Rig) -> String {
+    std::fs::read_to_string(&rig.bridge.forwarder().pass).unwrap()
+}
+
+async fn is_told_of_it(rig: &Rig) {
+    let mut falls = rig.bridge.falls();
+    let told = falls.wait_for(|falls| falls.is_misled());
+    drop(tokio::time::timeout(PATIENCE, told).await.unwrap());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_socket_that_was_deleted_or_replaced_is_the_hosts_again_with_a_new_key() {
+    let mut rig = rig_at_a_socket().await;
+    let socket = socket_in(rig.home.path());
+    for is_replaced in [false, true] {
+        let key = pass(&rig);
+        std::fs::remove_file(&socket).unwrap();
+        let strangers = is_replaced.then(|| UnixListener::bind(&socket).unwrap());
+        is_told_of_it(&rig).await;
+        assert_ne!(pass(&rig), key, "whoever listened there has an old key");
+        let asked = rig.hears(["ask", "PermissionRequest"], bash("toolu_1", "make"));
+        rig.allows_the_next_card().await;
+        assert!(asked.await.unwrap().contains("\"allow\""));
+        let mut settled = rig.bridge.falls();
+        let settled = settled.wait_for(|falls| !falls.is_misled());
+        drop(tokio::time::timeout(PATIENCE, settled).await.unwrap());
+        drop(strangers);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_bridge_that_leaves_takes_only_its_own_socket_along() {
+    let home = tempfile::tempdir().unwrap();
+    let socket = socket_in(home.path());
+    let (old_bus, new_bus) = (EventBus::new(64), EventBus::new(64));
+    let old = stands(home.path(), &old_bus).await;
+    let tools = Arc::new(Echo);
+    let new = Bridge::start_at_a_socket(&socket, home.path(), new_bus, tools);
+    let new = new.await.unwrap();
+    drop(old);
+    assert!(socket.exists(), "the next one stands there already");
+    new.address().announce().unwrap();
+    let endpoint = std::fs::read_to_string(&new.forwarder().endpoint).unwrap();
+    assert_eq!(endpoint.lines().next(), socket.to_str());
+    drop(new);
+    assert!(!socket.exists());
+}
+
+#[tokio::test]
+async fn a_folder_that_leads_elsewhere_is_not_stood_in() {
+    let (home, others) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let open = std::fs::Permissions::from_mode(0o755);
+    std::fs::set_permissions(others.path(), open).unwrap();
+    std::os::unix::fs::symlink(others.path(), home.path().join("host")).unwrap();
+    let (socket, bus) = (socket_in(home.path()), EventBus::new(64));
+    let refused = Bridge::start_at_a_socket(&socket, home.path(), bus, Arc::new(Echo));
+    assert!(refused.await.is_err());
+    let mode = others.path().metadata().unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o755);
+    assert!(!others.path().join("bridge.sock").exists());
+}
+
+fn script_that_finds(home: &Path, doorstep: Doorstep) -> Forwarder {
+    let forwarder = Forwarder::at(home);
+    forwarder.write_script().unwrap();
+    macos_has_looked_at(&forwarder.script);
+    forwarder.publish(doorstep, "a key").unwrap();
+    forwarder
+}
+
+fn guards(forwarder: &Forwarder, event: &'static str) -> JoinHandle<String> {
+    let session = SessionId::new().to_string();
+    let body = hook(event, bash("toolu_1", "rm -r build"));
+    runs(&forwarder.script, &session, ["guard", event], body)
+}
+
+fn answers_once(socket: &Path, answer: &'static str) -> std::thread::JoinHandle<String> {
+    let listener = UnixListener::bind(socket).unwrap();
+    std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut lines = BufReader::new(stream.try_clone().unwrap());
+        let (mut length, mut line) = (0, String::new());
+        while lines.read_line(&mut line).unwrap() > 2 {
+            let told = line.to_lowercase();
+            if let Some(told) = told.strip_prefix("content-length:") {
+                length = told.trim().parse().unwrap();
+            }
+            line.clear();
+        }
+        let mut body = vec![0; length];
+        std::io::Read::read_exact(&mut lines, &mut body).unwrap();
+        let head = format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n",
+            answer.len()
+        );
+        stream.write_all((head + answer).as_bytes()).unwrap();
+        String::from_utf8(body).unwrap()
+    })
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_crowded_socket_is_knocked_at_again_with_the_whole_call() {
+    let home = tempfile::tempdir().unwrap();
+    let socket = home.path().join("door");
+    drop(UnixListener::bind(&socket).unwrap());
+    let forwarder = script_that_finds(home.path(), Doorstep::Socket(socket.clone()));
+    let asked = guards(&forwarder, "PreToolUse");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    std::fs::remove_file(&socket).unwrap();
+    let heard = answers_once(&socket, "no, not this");
+    assert_eq!(asked.await.unwrap(), "no, not this");
+    let heard: Value = serde_json::from_str(&heard.join().unwrap()).unwrap();
+    assert_eq!(heard["tool_input"]["command"], "rm -r build");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_host_that_is_gone_lets_no_call_pass_and_a_window_that_is_gone_does() {
+    let mut gone = Command::new("/usr/bin/true").spawn().unwrap();
+    let nobody = gone.id();
+    gone.wait().unwrap();
+    for (doorstep, is_refused) in [("/nowhere/bridge.sock", true), ("4242", false)] {
+        let home = tempfile::tempdir().unwrap();
+        let forwarder = script_that_finds(home.path(), Doorstep::Port(4242));
+        std::fs::write(&forwarder.endpoint, format!("{doorstep}\n{nobody}\n")).unwrap();
+        for _ in 0..2 {
+            let said = guards(&forwarder, "PreToolUse").await.unwrap();
+            assert_eq!(said.contains("\"deny\""), is_refused, "{doorstep}: {said}");
+            assert_eq!(said.contains("nobody checked"), is_refused, "{said}");
+        }
+        assert_eq!(guards(&forwarder, "SessionStart").await.unwrap(), "");
+        std::fs::remove_file(&forwarder.endpoint).unwrap();
+        let said = guards(&forwarder, "PreToolUse").await.unwrap();
+        assert_eq!(said, "", "it left in order");
+    }
+}

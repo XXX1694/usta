@@ -15,6 +15,7 @@ mod idle;
 mod live;
 mod overview;
 mod review;
+mod rows;
 #[cfg(target_os = "macos")]
 mod simulator;
 mod team;
@@ -34,6 +35,7 @@ const FRAME_BUDGET: Duration = Duration::from_micros(16_600);
 const BACKLOG: usize = 6_000;
 const BATCH: usize = 100;
 const FRAMES: usize = 300;
+const TICK: Duration = Duration::from_micros(16_667);
 const EDITED_FILES: usize = 24;
 const WIDE_CHANGE: usize = 300;
 const DIFF: &str = "@@ -12,7 +12,9 @@\n fn total(items: &[Item]) -> Money {\n-    items.iter().map(|item| item.price).sum()\n+    items\n+        .iter()\n+        .map(|item| item.price * item.count)\n+        .sum()\n }\n";

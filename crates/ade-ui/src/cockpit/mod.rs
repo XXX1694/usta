@@ -1,6 +1,7 @@
 mod agent;
 mod answers;
 mod arrival;
+mod aside;
 mod at_work;
 mod begin;
 mod board;
@@ -42,6 +43,7 @@ mod slots;
 mod stand_in;
 mod start;
 mod state;
+mod steady;
 mod stumble;
 mod teams;
 mod trouble;
@@ -87,11 +89,13 @@ pub use setup::{ProjectSetup, Saved};
 pub use slots::{LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use start::Link;
 pub use state::{Change, CockpitState, rests};
+pub(crate) use teams::Awaited;
 pub use trouble::Trouble;
 
 use crate::board::Desk;
 use crate::bridge;
 use crate::pen::Pen;
+use crate::signal::Turns;
 use crate::terminals::Terminals;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -127,6 +131,8 @@ pub struct Cockpit {
     pen: Option<Pen>,
     loaded: HashSet<SessionId>,
     earlier: earlier::Earlier,
+    steady: steady::Steady,
+    turns: Turns,
     resync: history::Resync,
     pages: pages::Pages,
     links: link::AgentLinks,
@@ -185,6 +191,8 @@ impl Cockpit {
             pen: None,
             loaded: HashSet::new(),
             earlier: earlier::Earlier::default(),
+            steady: steady::Steady::default(),
+            turns: Turns::default(),
             resync: history::Resync::default(),
             pages: pages::Pages::default(),
             links: link::AgentLinks::default(),
@@ -245,6 +253,10 @@ impl Cockpit {
             .and_then(|session| self.state.project_of(session))
     }
 
+    pub(crate) fn turns(&self) -> &Turns {
+        &self.turns
+    }
+
     pub fn pinned(&self) -> &[SessionId] {
         &self.pinned
     }
@@ -268,6 +280,7 @@ impl Cockpit {
                 .copied()
                 .chain(busy),
         );
+        self.looks_at_the_front();
         let mut lagged = false;
         for message in &batch {
             match message {
@@ -292,6 +305,7 @@ impl Cockpit {
                 self.servers.forget(id);
                 self.loaded.remove(&id);
                 self.pages.forget(id);
+                self.turns.forget(id);
                 self.pinned.retain(|pinned| *pinned != id);
                 if self.selected == Some(id) {
                     self.selected = None;

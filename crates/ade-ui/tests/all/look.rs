@@ -204,13 +204,19 @@ fn the_session_head_keeps_its_buttons_in_a_narrow_window(cx: &mut TestAppContext
 }
 
 #[gpui_kit::test]
-fn active_rows_take_two_lines_and_resting_ones_take_one(cx: &mut TestAppContext) {
+fn a_row_takes_two_lines_and_an_ended_one_takes_one(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let crowd = crowd(&shell, cx);
+    let ended = session(&crowd.project, "Old task", AgentStatus::Done);
+    let events = vec![BusEvent::Session(Arc::new(ended.clone()))];
+    feed(&shell, cx, events);
+    cockpit(&shell, cx).update(cx, |cockpit, cx| cockpit.toggle_pin(ended.id, cx));
+    pass(30, cx);
     cx.update(|window, _| {
         let height = |id| window.find(ids::sidebar_session(id)).bounds().size.height;
         assert_eq!(height(crowd.asking.id), px(48.));
-        assert_eq!(height(crowd.idle.id), px(32.));
+        assert_eq!(height(crowd.idle.id), px(48.));
+        assert_eq!(height(ended.id), px(32.));
         assert!(window.find(ids::sidebar_waiting(crowd.asking.id)).visible());
         let search = window.find(ids::SIDEBAR_SEARCH).bounds();
         let home = window.find(ids::SIDEBAR_HOME).bounds();

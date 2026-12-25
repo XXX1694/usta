@@ -52,7 +52,7 @@ impl SessionView {
         self.hold(item, window, cx);
         if let Some(first) = self.first_stop(item.key()) {
             if row + 1 < self.list.item_count() {
-                self.list.pause_following_tail();
+                self.goes_elsewhere();
             }
             self.list.scroll_to_reveal_item(row);
             window.focus(&first, cx);
@@ -104,7 +104,7 @@ impl SessionView {
             .collect();
         for card in answered {
             self.give_back(card, window, cx);
-            self.cards.forget(card);
+            self.last_seen = self.cards.let_go(card);
             self.close_slip(card, cx);
         }
     }

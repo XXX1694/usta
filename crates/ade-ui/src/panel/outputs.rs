@@ -91,7 +91,7 @@ impl Outputs {
     pub fn count(&mut self, session: &TaskSession, timeline: Option<&Timeline>) -> usize {
         let key = key(session, timeline);
         let count = known(&self.count, key)
-            .unwrap_or_else(|| timeline.map_or(0, |timeline| timeline.edited_files().len()));
+            .unwrap_or_else(|| timeline.map_or(0, |timeline| timeline.edited_count()));
         self.count = Some((key, count));
         count
     }

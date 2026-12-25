@@ -1,0 +1,55 @@
+use ade_core::{AgentStatus, TaskSession, Timeline, TimelineItem};
+
+use super::Turn;
+use crate::cockpit::{Awaited, Cockpit, Link};
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Around {
+    pub(crate) awaited: Option<Awaited>,
+    pub is_open: bool,
+    pub starts: bool,
+    pub queued: usize,
+    pub asks_in_the_terminal: bool,
+    pub turn: Turn,
+    pub is_clean: bool,
+    pub approved: Vec<String>,
+}
+
+impl Around {
+    pub fn of(session: &TaskSession, cockpit: &Cockpit) -> Self {
+        let state = cockpit.state();
+        let timeline = state.timeline(session.id);
+        let is_asked = session.agent_status == AgentStatus::NeedsYou;
+        let asks_in_the_terminal = timeline
+            .filter(|_| is_asked)
+            .and_then(Timeline::awaiting_user)
+            .is_some_and(waits_in_the_terminal);
+        let has_rested = !is_asked && !session.main_agent_works();
+        let turn = timeline.filter(|_| has_rested);
+        let turn = turn.map(|timeline| cockpit.turns().of(session.id, timeline));
+        let is_clean = cockpit.git_of(session).is_some()
+            && session.diff.files == 0
+            && !cockpit.has_new_commits(session);
+        let approved = session.project_id.map(|id| cockpit.approved_checks(id));
+        let approved = approved.unwrap_or_default().iter();
+        Self {
+            awaited: state.awaited(session),
+            is_open: state.is_open(session),
+            starts: cockpit.agent_link(session) == Link::Starting,
+            queued: cockpit.queued_for(session.id),
+            asks_in_the_terminal,
+            turn: turn.unwrap_or_default(),
+            is_clean,
+            approved: approved.map(|check| check.name.clone()).collect(),
+        }
+    }
+}
+
+fn waits_in_the_terminal(item: &TimelineItem) -> bool {
+    match item {
+        TimelineItem::Permission(event) | TimelineItem::Question(event) => {
+            event.waits_in_terminal()
+        }
+        _ => false,
+    }
+}

@@ -17,10 +17,12 @@ use crate::proxy::{Order, Proxy, Shared, Way};
 use crate::screen::{self, CellPoint, Scroll, SelectionKind};
 use crate::snapshot::{self, Snapshot};
 use crate::spawn::{SpawnOptions, open};
+use crate::tidy::Tidying;
 
 pub struct Terminal {
     pub(crate) term: Arc<FairMutex<Term<Proxy>>>,
     pub(crate) shared: Arc<Shared>,
+    pub(crate) tidying: Arc<Tidying>,
 }
 
 pub(crate) fn blank(options: &SpawnOptions, size: GridSize, proxy: Proxy) -> Term<Proxy> {
@@ -44,7 +46,13 @@ impl Terminal {
         let event_loop = EventLoop::new(Arc::clone(&term), proxy, pty, true, false)?;
         shared.connect(Way::Own(event_loop.channel()));
         drop(event_loop.spawn());
-        Ok((Self { term, shared }, receiver))
+        let tidying = Arc::default();
+        let terminal = Self {
+            term,
+            shared,
+            tidying,
+        };
+        Ok((terminal, receiver))
     }
 
     pub fn ends(&self) -> bool {
@@ -94,12 +102,16 @@ impl Terminal {
     }
 
     pub fn resize(&self, size: GridSize) {
-        if size == self.shared.size() {
+        let known = self.shared.size();
+        if size == known {
             return;
         }
         self.shared.set_size(size);
         screen::resize(&mut self.term.lock(), size);
         self.shared.send(Order::Resize(size));
+        if size.columns != known.columns {
+            self.tidying.ask(&self.term);
+        }
     }
 
     pub fn size(&self) -> GridSize {
@@ -116,7 +128,11 @@ impl Terminal {
 
     pub fn snapshot(&self) -> Snapshot {
         self.shared.take_dirty();
-        snapshot::capture(&self.term.lock(), self.shared.palette())
+        let term = self.term.lock();
+        if !screen::modes(&term).alt_screen && self.tidying.takes_what_is_owed() {
+            self.tidying.ask(&self.term);
+        }
+        snapshot::capture(&term, self.shared.palette())
     }
 
     pub fn screen_text(&self) -> String {
@@ -129,6 +145,10 @@ impl Terminal {
 
     pub fn whole_text(&self) -> String {
         screen::whole_text(&self.term.lock())
+    }
+
+    pub fn history(&self) -> usize {
+        screen::history(&self.term.lock())
     }
 
     pub fn modes(&self) -> InputModes {

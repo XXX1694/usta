@@ -5,6 +5,7 @@ use std::path::{Component, Path};
 use crate::only_here::brought::{Folder, Moment};
 use crate::run::Git;
 
+const ROOM_WITHOUT_CLONES: u64 = 200 * 1024 * 1024;
 const SHARED_CACHES: [(&str, &str); 2] =
     [("PUB_CACHE", ".pub-cache"), ("GRADLE_USER_HOME", ".gradle")];
 
@@ -26,6 +27,13 @@ pub(crate) fn seed(main: &Path, slot: &Path, names: &[String]) -> Vec<Folder> {
         .iter()
         .filter_map(|name| seed_directory(main, slot, name))
         .collect()
+}
+
+pub(crate) fn room_for_copies(project: &Path, slot: &Path) -> u64 {
+    match clone::supported(project, slot) {
+        true => u64::MAX,
+        false => ROOM_WITHOUT_CLONES,
+    }
 }
 
 fn seed_directory(main: &Path, slot: &Path, name: &str) -> Option<Folder> {

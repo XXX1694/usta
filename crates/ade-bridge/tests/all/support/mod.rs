@@ -198,7 +198,7 @@ impl Rig {
         post(
             self.bridge.port().unwrap(),
             path,
-            Some(self.bridge.token()),
+            Some(&self.bridge.token()),
             Some(&self.session.id.to_string()),
             body,
         )
@@ -209,7 +209,7 @@ impl Rig {
         open(
             self.bridge.port().unwrap(),
             path,
-            Some(self.bridge.token()),
+            Some(&self.bridge.token()),
             Some(&self.session.id.to_string()),
             body,
         )
@@ -235,7 +235,7 @@ impl Rig {
     pub fn hold(&self, event: &str, extra: Value) -> Answered {
         let (port, token, session) = (
             self.bridge.port().unwrap(),
-            self.bridge.token().to_owned(),
+            self.bridge.token(),
             self.session.id.to_string(),
         );
         let (path, body) = (format!("/ask/{event}"), hook(event, extra));

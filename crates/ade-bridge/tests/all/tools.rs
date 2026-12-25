@@ -154,7 +154,8 @@ async fn who_calls_a_tool_of_usta_is_told_from_the_hook_even_for_two_at_once() {
         if let Some(hook) = line.get("hook") {
             let (port, session) = (bridge.port().unwrap(), session.to_string());
             let path = "/notify/PreToolUse";
-            let token = Some(bridge.token());
+            let token = bridge.token();
+            let token = Some(token.as_str());
             support::post(port, path, token, Some(&session), &hook.to_string()).await;
         } else {
             let meta = &line["call"]["_meta"]["claudecode/toolUseId"];
