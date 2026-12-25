@@ -210,8 +210,12 @@ impl TeamView {
     }
 
     fn show_file(&mut self, path: &str, cx: &mut Context<Self>) {
-        self.cockpit
-            .update(cx, |cockpit, cx| cockpit.open_drawn_file(path, cx));
+        let Some(session) = self.shown else {
+            return;
+        };
+        self.cockpit.update(cx, |cockpit, cx| {
+            cockpit.open_drawn_file(session, path, cx);
+        });
     }
 
     fn show_changes(&mut self, key: Option<EventId>, cx: &mut Context<Self>) {
@@ -226,8 +230,18 @@ impl TeamView {
     }
 
     fn show_in_chat(&mut self, key: EventId, cx: &mut Context<Self>) {
-        self.session.update(cx, |session, cx| {
-            session.go_to(key, cx);
+        let elsewhere = self.cockpit.read(cx).selected() != self.shown;
+        let Some(shown) = self.shown.filter(|_| elsewhere) else {
+            self.session.update(cx, |session, cx| {
+                session.go_to(key, cx);
+            });
+            return;
+        };
+        self.cockpit
+            .update(cx, |cockpit, cx| cockpit.open_session(shown, cx));
+        let chat = self.session.clone();
+        cx.defer(move |cx| {
+            chat.update(cx, |session, cx| session.go_to(key, cx));
         });
     }
 

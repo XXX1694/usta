@@ -5,3 +5,8 @@ ru = "Новые коммиты у вас"
 [branch_begun]
 en = "You are on the new branch"
 ru = "Вы на новой ветке"
+
+[discarded_in_part]
+with = ["n: count", "all"]
+en = { one = "Stopped halfway: {n} of {all} files is discarded", other = "Stopped halfway: {n} of {all} files are discarded" }
+ru = { one = "Остановлено на полпути: отменён {n} файл из {all}", few = "Остановлено на полпути: отменены {n} файла из {all}", many = "Остановлено на полпути: отменены {n} файлов из {all}" }

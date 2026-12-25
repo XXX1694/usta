@@ -144,7 +144,7 @@ impl Panel {
     pub(in crate::panel) fn follow_the_acts(&mut self, cx: &mut Context<Self>) {
         let cockpit = self.cockpit.read(cx);
         let is_open = cockpit.panel_shown() && cockpit.panel_tab() == PanelTab::Changes;
-        let open_session = cockpit.shown_session().filter(|_| is_open);
+        let open_session = cockpit.panel_session_in_sight().filter(|_| is_open);
         let open = self.review.answers.acting.iter();
         let ended: Vec<(SessionId, bool, Option<String>)> = open
             .filter(|(session, own)| own.answer.is_open() && !cockpit.git_busy(**session))

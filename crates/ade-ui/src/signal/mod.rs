@@ -1,4 +1,5 @@
 mod around;
+mod closing;
 mod line;
 mod told;
 mod turn;
@@ -16,6 +17,8 @@ pub use line::{Line, Sign, line};
 pub use told::{Told, changed};
 pub(crate) use turn::Turns;
 pub use turn::{Files, Turn};
+
+use closing::Flag;
 
 use crate::berkut::small_sign;
 use crate::cockpit::Cockpit;
@@ -99,19 +102,18 @@ pub fn ended(agent: AgentKind, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-pub fn mark(
-    session: &TaskSession,
-    drawn: Sign,
-    lit: bool,
-    place: &'static str,
-    cx: &App,
-) -> AnyElement {
+pub fn mark(session: &TaskSession, drawn: Sign, lit: bool, place: &'static str) -> AnyElement {
     h_flex()
         .id(ids::flag(place, session.id))
         .flex_none()
         .size(size::ICON)
         .justify_center()
-        .child(sign(session.agent, drawn, lit, cx))
+        .child(Flag {
+            session: session.id,
+            agent: session.agent,
+            sign: drawn,
+            lit,
+        })
         .test_support()
         .into_any_element()
 }

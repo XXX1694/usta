@@ -48,8 +48,9 @@ impl Cockpit {
             self.away.absence = absence;
             cx.notify();
         }
-        if let Some(shown) = self.shown_session() {
-            self.sees(&[shown], cx);
+        let in_sight = [self.shown_session(), self.beside_shown()];
+        for id in in_sight.into_iter().flatten() {
+            self.sees(&[id], cx);
         }
     }
 

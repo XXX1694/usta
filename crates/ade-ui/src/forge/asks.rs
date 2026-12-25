@@ -17,7 +17,7 @@ pub(crate) fn about_conflicts(pr: &PrId, base: &str) -> String {
     )
 }
 
-pub(crate) fn short(sha: &str) -> &str {
+fn short(sha: &str) -> &str {
     sha.get(..SHORT_SHA).unwrap_or(sha)
 }
 

@@ -388,7 +388,7 @@ ru = "Нажать: {aim}"
 [step_type_into]
 with = ["quoted", "aim"]
 en = "Type {quoted} into {aim}"
-ru = "Ввести в {aim}: {quoted}"
+ru = "Ввести {quoted}: {aim}"
 
 [step_type]
 with = ["quoted"]

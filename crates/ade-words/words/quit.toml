@@ -155,6 +155,15 @@ with = ["n: count"]
 en = { one = "{n} git action is under way and won't be finished.", other = "{n} git actions are under way and won't be finished." }
 ru = { one = "Идёт {n} операция git, она не закончится.", few = "Идут {n} операции git, они не закончатся.", many = "Идут {n} операций git, они не закончатся." }
 
+[discard_stops]
+with = ["when"]
+en = "Discarding changes stops {when}"
+ru = "Отмена правок остановится, {when}"
+
+[discard_under_way]
+en = "Changes are being discarded, and it can stay half done."
+ru = "Идёт отмена правок, она может остаться на полпути."
+
 [push_under_way]
 en = "A push is under way and won't arrive."
 ru = "Идёт пуш, он не дойдёт."

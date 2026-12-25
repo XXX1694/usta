@@ -97,7 +97,7 @@ pub fn edge(cx: &App) -> Div {
         .bg(cx.theme().border)
 }
 
-fn lights_room(window: &Window) -> Pixels {
+pub(crate) fn lights_room(window: &Window) -> Pixels {
     if window.is_fullscreen() {
         space::S3
     } else {

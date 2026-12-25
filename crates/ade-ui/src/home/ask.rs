@@ -244,7 +244,6 @@ fn head(
         entry.line.sign,
         false,
         PLACE,
-        cx,
     ));
     h_flex()
         .relative()

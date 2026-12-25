@@ -79,7 +79,7 @@ impl Cockpit {
 
     fn shows_the_page_of(&self, id: SessionId) -> bool {
         let shown = self.panel_tab() == PanelTab::Preview && self.panel_shown();
-        shown && self.selected() == Some(id) && self.active_surface() == Some(Surface::Web)
+        shown && self.panel_session() == Some(id) && self.active_surface() == Some(Surface::Web)
     }
 
     pub fn knock_while_shown(&mut self, shown: Option<SessionId>, cx: &mut Context<Self>) {
@@ -257,7 +257,7 @@ impl Cockpit {
             .is_some_and(|known| self.surfaces_of(known).contains(&Surface::Web));
         if is_web && self.suggested_run(session).is_some() {
             self.show_surface(Surface::Web, cx);
-            self.show_panel(PanelTab::Preview, cx);
+            self.show_panel_of(session, PanelTab::Preview, cx);
         } else {
             self.open_session_project(session, cx);
         }
