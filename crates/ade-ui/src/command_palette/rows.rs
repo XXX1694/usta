@@ -8,10 +8,10 @@ use gpui_kit::{Action, App, SharedString};
 
 use super::face::Face;
 use super::rank::{Hit, Sought, ranked};
-use crate::cockpit::{Cockpit, sidebar_groups};
+use crate::cockpit::{Cockpit, HomeKey, sidebar_groups};
 use crate::format::{age, home_path};
 use crate::shortcuts;
-use crate::signal::Flag;
+use crate::signal;
 
 const AT_REST: usize = 3;
 
@@ -53,16 +53,21 @@ fn project_of(cockpit: &Cockpit, project: Option<ProjectId>) -> Option<SharedStr
 
 fn session_row(cockpit: &Cockpit, session: Arc<TaskSession>) -> Row {
     let project = project_of(cockpit, session.project_id);
-    let at_rest = match Flag::of(&session) {
+    let line = Rc::new(signal::of(&session, cockpit, time::now()));
+    let at_rest = match line.sign {
         _ if cockpit.shown_session() == Some(session.id) => AtRest::Never,
-        Some(Flag::NeedsYou) => AtRest::Always,
+        sign if sign.needs_me() => AtRest::Always,
         _ => AtRest::IfThereIsRoom,
     };
     Row {
         label: SharedString::from(session.title.clone()),
         keywords: project.iter().cloned().collect(),
         target: Target::Session(session.id),
-        face: Face::Session { session, project },
+        face: Face::Session {
+            session,
+            line,
+            project,
+        },
         other_names: Vec::new(),
         at_rest,
     }
@@ -74,7 +79,7 @@ fn session_rows(cockpit: &Cockpit) -> Vec<Rc<Row>> {
         .flat_map(|group| group.sessions)
         .map(Arc::clone)
         .collect();
-    sessions.sort_by_key(|session| Flag::of(session) != Some(Flag::NeedsYou));
+    sessions.sort_by_key(|session| HomeKey::of(session) != HomeKey::NeedsYou);
     let rows = sessions.into_iter();
     rows.map(|session| Rc::new(session_row(cockpit, session)))
         .collect()

@@ -15,6 +15,7 @@ mod waiting;
 mod wants;
 pub(crate) mod welcome;
 
+use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, TaskSession, time};
@@ -28,6 +29,7 @@ use self::keys::{Keys, Spot};
 use self::leaf::Columns;
 use self::quiet::Quiet;
 use crate::cockpit::{Cockpit, HomeKey, home_sections};
+use crate::signal::{self, Line};
 use crate::tokens::{Type, home as measure, size, space};
 use crate::{ids, page};
 
@@ -40,6 +42,7 @@ const COPYING: &str = "Copying your session history";
 struct Entry {
     session: Arc<TaskSession>,
     section: HomeKey,
+    line: Rc<Line>,
 }
 
 impl Entry {
@@ -139,12 +142,14 @@ pub(crate) fn center_width(cockpit: &Entity<Cockpit>, cx: &App) -> gpui_kit::Pix
 }
 
 fn entries(cockpit: &Entity<Cockpit>, cx: &App) -> Vec<Entry> {
-    let sections = home_sections(cockpit.read(cx).state()).into_iter();
+    let (cockpit, now) = (cockpit.read(cx), time::now());
+    let sections = home_sections(cockpit.state()).into_iter();
     let entries = sections.flat_map(|section| {
         let sessions = section.sessions.into_iter();
         sessions.map(move |session| Entry {
             session: session.clone(),
             section: section.key,
+            line: Rc::new(signal::of(session, cockpit, now)),
         })
     });
     entries.collect()
