@@ -1,6 +1,7 @@
 use std::env;
 use std::ffi::OsString;
 use std::io::Write as _;
+use std::iter;
 use std::path::Path;
 use std::process::ExitCode;
 use std::time::Duration;
@@ -94,8 +95,8 @@ fn notes_down(folder: Option<&Path>) {
 
 fn watches(words: &[&str]) -> anyhow::Result<()> {
     let program = env::current_exe()?;
-    let words = [&[WORKS], words].concat();
-    let words: Vec<OsString> = words.iter().map(OsString::from).collect();
+    let words = iter::once(WORKS).chain(words.iter().copied());
+    let words: Vec<OsString> = words.map(OsString::from).collect();
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
