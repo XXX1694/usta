@@ -3,7 +3,7 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_bridge::{Bridge, Falls};
+use ade_bridge::Bridge;
 use ade_core::EventBus;
 use ade_project::Approvals;
 use ade_terminal::Why;
@@ -16,6 +16,7 @@ use tokio::time::{MissedTickBehavior, interval, timeout};
 
 use crate::clerk::{Clerk, Errand};
 use crate::door::Door;
+use crate::falls::Fell;
 use crate::frame::{Frame, LONGEST_FROM_A_WINDOW};
 use crate::greeting::is_met;
 use crate::lock::Lock;
@@ -42,7 +43,7 @@ struct Host {
     windows: watch::Sender<usize>,
     wants_to_stop: watch::Sender<Option<When>>,
     everyone: watch::Sender<Option<(Leaves, usize)>>,
-    falls: Option<watch::Receiver<Falls>>,
+    fell: Option<Fell>,
 }
 
 pub async fn run(
@@ -66,15 +67,19 @@ pub async fn run(
         approvals: Approvals::at(&place.data),
         outfit: place.outfit(),
     });
+    let windows = watch::Sender::new(0);
+    let fell = bridge
+        .as_ref()
+        .map(|it| Fell::with(it.falls(), windows.subscribe()));
     let host = Arc::new(Host {
         seats,
         clerk: Clerk::sits_down(bus.clone(), place.store.clone(), grounds),
         tools,
         known: Arc::new(Windows::on(bus)),
-        windows: watch::Sender::new(0),
+        windows,
         wants_to_stop: watch::Sender::new(None),
         everyone: watch::Sender::new(None),
-        falls: bridge.as_ref().map(Bridge::falls),
+        fell,
     });
     let mut told = [
         signal(SignalKind::terminate())?,
@@ -319,16 +324,6 @@ async fn says(host: &Host, mut writes: OwnedWriteHalf, outbox: &Arc<Outbox>) -> 
     }
 }
 
-async fn tells_of_falls(falls: Option<watch::Receiver<Falls>>, outbox: &Outbox) {
-    if let Some(mut falls) = falls {
-        falls.mark_changed();
-        while falls.changed().await.is_ok() {
-            outbox.say(ToWindow::Falls(falls.borrow_and_update().clone()));
-        }
-    }
-    std::future::pending().await
-}
-
 async fn serve(host: &Host, who: Hello, stream: UnixStream) {
     let outbox = Arc::<Outbox>::default();
     let (reads, writes) = stream.into_split();
@@ -341,6 +336,12 @@ async fn serve(host: &Host, who: Hello, stream: UnixStream) {
         outbox.closes();
         std::future::pending::<()>().await;
     };
+    let falls = async {
+        if let Some(fell) = &host.fell {
+            fell.is_told_to(&outbox).await;
+        }
+        std::future::pending::<()>().await;
+    };
     let ledger = host.clerk.ledger();
     host.known
         .welcomes(who.window, &outbox, ledger, |heard, refused, ledger| {
@@ -350,7 +351,7 @@ async fn serve(host: &Host, who: Hello, stream: UnixStream) {
         () = hears(host, &who, reads, &outbox) => {}
         _ = says(host, writes, &outbox) => {}
         () = leaves => {}
-        () = tells_of_falls(host.falls.clone(), &outbox) => {}
+        () = falls => {}
         () = outbox.lets_go() => {}
     }
     host.known.goes(who.window, &outbox);

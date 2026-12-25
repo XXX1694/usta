@@ -3,6 +3,7 @@
 mod door;
 mod ends;
 mod events;
+mod falls;
 mod frames;
 mod heavy;
 mod house;
