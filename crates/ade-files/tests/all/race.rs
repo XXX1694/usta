@@ -277,15 +277,16 @@ fn nothing_an_agent_wrote_in_the_middle_of_an_exchange_is_lost() {
     let path = room.file("total.txt", "one\n");
     let spare = room.elsewhere().join("spare");
     let (kept, is_over) = (room.kept(), AtomicBool::new(false));
-    let (mut refused, mut told) = (0, Vec::new());
+    let (mut refused, mut told, mut saved) = (0, Vec::new(), Vec::new());
     let (written, came_out) = thread::scope(|scope| {
         let agent = scope.spawn(|| agent_exchanges(&path, &spare, &is_over));
         let ends = EndsTheAgent(&is_over);
         for turn in 0..150 {
             let before = opened(&path);
             told.push(before.text.to_string());
-            match put(&path, &before, &format!("mine {turn}\n"), &kept) {
-                Ok(_) => {}
+            let mine = format!("mine {turn}\n");
+            match put(&path, &before, &mine, &kept) {
+                Ok(_) => saved.push(mine),
                 Err(Refused::Changed(now)) => {
                     refused += 1;
                     if let Found::Text(now) = *now {
@@ -301,8 +302,9 @@ fn nothing_an_agent_wrote_in_the_middle_of_an_exchange_is_lost() {
     let there = fs::read_to_string(&path).unwrap();
     let elsewhere = [came_out, told, kept_texts(&kept, &path), vec![there]].concat();
     let elsewhere: BTreeSet<String> = elsewhere.into_iter().collect();
-    let lost: Vec<String> = (1..=written)
-        .map(|number| format!("theirs {number}\n"))
+    let theirs = (1..=written).map(|number| format!("theirs {number}\n"));
+    let lost: Vec<String> = theirs
+        .chain(saved)
         .filter(|text| !elsewhere.contains(text))
         .collect();
     println!("{written} texts of the agent, {refused} saves of 150 refused, lost {lost:?}");
