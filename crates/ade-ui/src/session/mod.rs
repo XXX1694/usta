@@ -148,7 +148,7 @@ pub struct SessionView {
     keeping: unsent::Keeping,
     pair: pair::Paired,
     life: life::Life,
-    _subscriptions: [Subscription; 10],
+    _subscriptions: [Subscription; 11],
 }
 
 impl SessionView {
