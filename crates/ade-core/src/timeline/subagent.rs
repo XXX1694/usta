@@ -192,6 +192,16 @@ impl Subagent {
             .or_else(|| self.rows.event(id))
     }
 
+    pub(super) fn first_event(&self) -> Option<&Arc<TraceEvent>> {
+        let step = || self.items().iter().find_map(TimelineItem::first_event);
+        let first = self.launch.as_ref().or_else(step);
+        first.or(self.report.as_ref())
+    }
+
+    pub(super) fn weight(&self) -> usize {
+        1 + self.items().iter().map(TimelineItem::weight).sum::<usize>()
+    }
+
     pub(super) fn event_ids(&self) -> Vec<EventId> {
         let own = [&self.launch, &self.report].into_iter().flatten();
         let steps = self.items().iter().flat_map(TimelineItem::event_ids);

@@ -159,7 +159,7 @@ impl Cockpit {
         let from = page.begins_at;
         open.prompts
             .retain(|(prompt, _)| from.is_some_and(|from| *prompt < from));
-        self.state.put_before(id, page.events);
+        self.state.put_before(id, page);
         cx.emit(Change::EarlierRead(id));
         cx.notify();
     }
@@ -186,11 +186,13 @@ impl CockpitState {
         if !stored.page.events.iter().any(|event| timeline.lacks(event)) {
             return None;
         }
+        let begins_at = stored.page.begins_at.map(PageMark::event);
         let page: Vec<_> = stored.page.events.into_iter().map(&as_it_stands).collect();
         let crew = stored.crew.into_iter().map(&as_it_stands);
         let everyone: Vec<TraceEvent> = crew.chain(page.clone()).collect();
         self.teams.retell(id, &everyone, timeline);
         timeline.retell(page);
+        timeline.begins_at(begins_at);
         if rests(status) {
             timeline.subagents_left();
             self.teams.rests(id);
@@ -221,14 +223,15 @@ impl CockpitState {
         }
     }
 
-    pub(super) fn put_before(&mut self, id: SessionId, events: Vec<TraceEvent>) {
+    pub(super) fn put_before(&mut self, id: SessionId, page: Page) {
         let rested = self.session(id).is_some_and(|it| rests(it.agent_status));
         let as_it_stands = self.as_it_stands(id);
         let Some(timeline) = self.timelines.get_mut(&id) else {
             return;
         };
         let before = Extent::of(timeline);
-        timeline.retell(events.into_iter().map(as_it_stands));
+        timeline.retell(page.events.into_iter().map(as_it_stands));
+        timeline.begins_at(page.begins_at.map(PageMark::event));
         if rested {
             timeline.subagents_left();
         }

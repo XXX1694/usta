@@ -35,17 +35,24 @@ fn edit(of: &TaskSession, file: usize) -> TraceEvent {
     })
 }
 
-fn turn(of: &TaskSession, number: usize) -> Vec<TraceEvent> {
-    let returned = launch(of, &format!("part {number}"));
-    let mut launched = returned.clone();
+fn at_work(of: &TaskSession, number: usize) -> TraceEvent {
+    let mut launched = launch(of, &format!("part {number}"));
     if let TracePayload::Tool { output, status, .. } = &mut launched.payload {
         (*output, *status) = (None, ToolStatus::Running);
     }
-    let steps = (0..STEPS).map(|step| {
-        let mut step = command(of, &format!("make {step}"));
-        step.parent_id = Some(launched.id);
-        step
-    });
+    launched
+}
+
+fn step_of(of: &TaskSession, agent: &TraceEvent, step: usize) -> TraceEvent {
+    let mut step = command(of, &format!("make {step}"));
+    step.parent_id = Some(agent.id);
+    step
+}
+
+fn turn(of: &TaskSession, number: usize) -> Vec<TraceEvent> {
+    let launched = at_work(of, number);
+    let returned = launch(of, &format!("part {number}")).with_id(launched.id);
+    let steps = (0..STEPS).map(|step| step_of(of, &launched, step));
     let mut events = vec![spoken(of, TraceKind::Prompt, format!("task {number}"))];
     events.push(launched.clone());
     events.extend(steps);
@@ -90,8 +97,12 @@ impl Two {
     }
 
     fn works(&mut self, of: &TaskSession, number: usize, cx: &mut VisualTestContext) {
+        self.hears(turn(of, number), cx);
+    }
+
+    fn hears(&mut self, events: Vec<TraceEvent>, cx: &mut VisualTestContext) {
         let mut told = Vec::new();
-        for event in turn(of, number) {
+        for event in events {
             let at = self.at();
             let runs = matches!(&event.payload, TracePayload::Tool { status, .. }
                 if *status == ToolStatus::Running);
@@ -101,6 +112,16 @@ impl Two {
         }
         self.store.record(&told).unwrap();
         feed(&self.shell, cx, told);
+    }
+
+    fn goes_to_the_beginning(&self, cx: &mut VisualTestContext) {
+        press(cx, "cmd-l");
+        while !has_focus(cx, ids::FEED_KEYS) {
+            press(cx, "shift-tab");
+        }
+        press(cx, "home");
+        frame(cx);
+        frame(cx);
     }
 
     fn held(&self) -> usize {
@@ -166,13 +187,7 @@ fn a_session_that_was_aside_tells_everything_when_it_is_opened(cx: &mut TestAppC
     });
     assert!(earlier.is_some(), "the arrow up finds the earlier messages");
 
-    press(cx, "cmd-l");
-    while !has_focus(cx, ids::FEED_KEYS) {
-        press(cx, "shift-tab");
-    }
-    press(cx, "home");
-    frame(cx);
-    frame(cx);
+    two.goes_to_the_beginning(cx);
     assert_eq!(two.rows(&aside, cx), TURNS * 4);
     assert_eq!(two.files(&aside, cx), TURNS);
 }
@@ -194,4 +209,53 @@ fn without_a_history_on_the_disk_a_session_aside_keeps_what_it_has(cx: &mut Test
         cockpit.state().timeline(aside.id).unwrap().len()
     });
     assert_eq!(rows, 40 * 4);
+}
+
+#[gpui_kit::test]
+fn a_chat_aside_keeps_its_task_while_ten_agents_work(cx: &mut TestAppContext) {
+    let (mut two, cx) = two(cx);
+    let aside = two.aside.clone();
+    for number in 0..TURNS {
+        two.works(&aside, number, cx);
+    }
+    let asked = spoken(&aside, TraceKind::Prompt, "Split the work".to_owned());
+    let task = asked.id;
+    let mut told = vec![asked];
+    let crew: Vec<TraceEvent> = (0..10).map(|agent| at_work(&aside, agent)).collect();
+    told.extend(crew.iter().cloned());
+    for step in 0..60 {
+        told.extend(crew.iter().map(|agent| step_of(&aside, agent, step)));
+    }
+    two.hears(told, cx);
+
+    open_session(&two.shell, cx, aside.id);
+    frame(cx);
+    let (tells, goes_back) = two.cockpit.read_with(cx, |cockpit, _| {
+        let told = cockpit.state().timeline(aside.id).unwrap();
+        (told.event(task).is_some(), cockpit.has_earlier(aside.id))
+    });
+    assert!(tells, "the task they work on is told");
+    assert!(goes_back, "and what came before it can be read");
+    two.goes_to_the_beginning(cx);
+    assert_eq!(two.rows(&aside, cx), TURNS * 4 + 11);
+}
+
+#[gpui_kit::test]
+fn a_task_worked_on_for_long_is_told_and_the_gap_after_it_is_read(cx: &mut TestAppContext) {
+    let (mut two, cx) = two(cx);
+    let aside = two.aside.clone();
+    let asked = spoken(&aside, TraceKind::Prompt, "Port everything".to_owned());
+    let task = asked.id;
+    let words = (0..1_000).map(|at| spoken(&aside, TraceKind::Message, format!("words {at}")));
+    two.hears(std::iter::once(asked).chain(words).collect(), cx);
+
+    open_session(&two.shell, cx, aside.id);
+    frame(cx);
+    let first = two.cockpit.read_with(cx, |cockpit, _| {
+        cockpit.state().timeline(aside.id).unwrap().items()[0].key()
+    });
+    assert_eq!(first, task);
+    assert!(two.rows(&aside, cx) < 700);
+    two.goes_to_the_beginning(cx);
+    assert_eq!(two.rows(&aside, cx), 1_001);
 }

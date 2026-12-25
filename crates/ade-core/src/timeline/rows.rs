@@ -15,6 +15,7 @@ pub(super) struct Rows {
     positions: HashMap<EventId, usize>,
     trimmed: u64,
     kept: usize,
+    begins: Option<Arc<TraceEvent>>,
 }
 
 impl Rows {
@@ -29,6 +30,7 @@ impl Rows {
     pub(super) fn replace(&mut self, gone: &Rows) {
         let rows = u64::try_from(gone.items.len()).unwrap_or(u64::MAX);
         self.trimmed += gone.trimmed.saturating_add(rows);
+        self.begins.clone_from(&gone.begins);
     }
 
     pub(super) fn event(&self, id: EventId) -> Option<&Arc<TraceEvent>> {
@@ -113,19 +115,39 @@ impl Rows {
         self.positions.len()
     }
 
+    pub(super) fn begins(&self) -> Option<&Arc<TraceEvent>> {
+        let first = || {
+            let mut loose = self.items.iter().filter(|item| !item.is_pinned());
+            loose.find_map(TimelineItem::first_event)
+        };
+        self.begins.as_ref().or_else(first)
+    }
+
+    pub(super) fn begins_at(&mut self, event: Option<EventId>) {
+        self.begins = event.and_then(|id| self.event(id)).cloned();
+    }
+
+    pub(super) fn kept_at_front(&self) -> usize {
+        let begins = self.begins.as_ref();
+        let tail = begins.and_then(|event| self.position(event.id));
+        tail.unwrap_or_else(|| {
+            let pinned = self.items.iter().take_while(|item| item.is_pinned());
+            pinned.count()
+        })
+    }
+
     pub(super) fn holds_more_than(&self, events: usize) -> bool {
         let held = self.held();
-        held > events && held > self.kept + events / 4
+        held > events && held > self.kept + events / 4 && self.loose() > events
+    }
+
+    fn loose(&self) -> usize {
+        let loose = self.items.iter().filter(|item| !item.is_pinned());
+        loose.map(TimelineItem::weight).sum()
     }
 
     pub(super) fn keep_events(&mut self, limit: usize) -> bool {
-        let mut held = 0;
-        let fits = |item: &&TimelineItem| {
-            held += item.event_ids().len();
-            held <= limit
-        };
-        let rows = self.items.iter().rev().take_while(fits).count();
-        let is_cut = self.keep_last(rows.max(1));
+        let is_cut = self.keep(limit, TimelineItem::weight);
         if !is_cut {
             self.positions = self.found();
         }
@@ -134,16 +156,31 @@ impl Rows {
     }
 
     pub(super) fn keep_last(&mut self, limit: usize) -> bool {
+        self.keep(limit, |_| 1)
+    }
+
+    fn keep(&mut self, limit: usize, weight: impl Fn(&TimelineItem) -> usize) -> bool {
         let before = self.items.len();
-        let surplus = before.saturating_sub(limit);
-        if surplus == 0 {
+        let (mut held, mut from) = (0, before);
+        let loose = self.items.iter().enumerate().rev();
+        for (at, item) in loose.filter(|(_, item)| !item.is_pinned()) {
+            held += weight(item);
+            if held > limit && from < before {
+                break;
+            }
+            from = at;
+        }
+        if from == 0 {
             return false;
         }
+        let begins = self.items.get(from).and_then(TimelineItem::first_event);
+        let begins = begins.cloned();
+        let asked = self.items.iter().rposition(TimelineItem::is_prompt);
         let mut at = 0;
         self.items.retain(|item| {
-            let kept = at >= surplus || item.is_pinned();
+            let stays = at >= from || item.is_pinned() || Some(at) == asked;
             at += 1;
-            kept
+            stays
         });
         let gone = before - self.items.len();
         if gone == 0 {
@@ -151,6 +188,7 @@ impl Rows {
         }
         self.trimmed += u64::try_from(gone).unwrap_or(u64::MAX);
         self.positions = self.found();
+        self.begins = begins;
         true
     }
 }
