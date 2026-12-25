@@ -452,8 +452,8 @@ en = "Leave the lid open and the power on, then the queue works all night."
 ru = "Оставьте крышку открытой, а питание включённым, тогда очередь проработает всю ночь."
 
 [looks_like_a_key]
-en = "This looks like a key. The agent gets it as written."
-ru = "Похоже на ключ. Агент получит его как есть."
+en = "This looks like a key. The agent gets it as written. Usta forgets it when the task is over."
+ru = "Похоже на ключ. Агент получит его как есть. Usta забудет его, когда задача закончится."
 
 [stops_with_a_plan]
 en = "It will stop with a plan and wait for you."

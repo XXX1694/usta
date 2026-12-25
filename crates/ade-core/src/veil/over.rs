@@ -53,12 +53,18 @@ impl Values {
 
     pub fn queued(&self, task: Arc<QueuedTask>) -> Arc<QueuedTask> {
         let reason = self.told(Arc::new(task.reason.clone()));
-        if *reason == task.reason {
+        let text = Arc::new(task.text.clone());
+        let text = match task.step.is_over() {
+            true => self.told(text),
+            false => text,
+        };
+        if *reason == task.reason && *text == task.text {
             return task;
         }
         let reason = Option::<QueueReason>::clone(&reason);
         Arc::new(QueuedTask {
             reason,
+            text: String::clone(&text),
             ..QueuedTask::clone(&task)
         })
     }

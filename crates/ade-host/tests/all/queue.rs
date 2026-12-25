@@ -157,6 +157,20 @@ async fn an_agent_that_falls_twice_is_left_and_its_session_says_why() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_finished_task_forgets_the_key() {
+    let mut yard = Yard::opens().await;
+    let key = format!("ghp_{}", "a1B2".repeat(9));
+    let id = yard.adds(yard.draft(&format!("sign in with {key}"))).await;
+    let done = yard.is_in(id, QueueStep::Done).await;
+    assert!(yard.read("heard").contains(&key), "the agent got it whole");
+    assert!(!done.text.contains(&key), "{}", done.text);
+    let store = Store::open(&yard.at("usta.db")).unwrap();
+    let kept = store.queue().unwrap().pop().unwrap();
+    assert!(kept.text.starts_with("sign in with"), "{}", kept.text);
+    assert!(!kept.text.contains(&key), "{}", kept.text);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_project_without_git_is_worked_on_in_its_own_folder() {
     let (folder, shop) = a_folder_with_a_shop();
     fs::remove_dir_all(shop.root.join(".git")).unwrap();
