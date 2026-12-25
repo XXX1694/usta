@@ -180,10 +180,20 @@ impl SessionView {
             let Opened { words: said, files } = enclosed::opened(draft);
             let root = self.root_of(session, cx).unwrap_or_default();
             let files: Vec<PathBuf> = files.into_iter().map(|file| root.join(file)).collect();
+            let known = self.attached(session);
+            if !files.is_empty() && files.iter().all(|file| known.contains(file)) {
+                continue;
+            }
             self.put_files(session, &files, window, cx);
             words.push(said);
         }
         let is_shown = self.shown == Some(session);
+        if words.is_empty() {
+            if is_shown {
+                self.focus_composer(window, cx);
+            }
+            return;
+        }
         let (written, goal) = match is_shown {
             true => (self.composer.read(cx).value().to_string(), self.goal.mode),
             false => self.drafts.of(session),
