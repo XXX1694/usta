@@ -200,7 +200,7 @@ ru = "элемент с идентификатором {id}"
 [a_place]
 with = ["across", "down"]
 en = "the place {across}%, {down}%"
-ru = "точка {across} %, {down} %"
+ru = "точка {across}%, {down}%"
 
 [role_button]
 en = "button"
