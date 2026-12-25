@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use ade_core::{ProjectId, SessionId};
-use ade_terminal::{Command, SpawnOptions, default_shell};
+use ade_terminal::{Command, default_shell};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, Focusable, Subscription, Window};
 
@@ -315,20 +315,7 @@ impl Terminals {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> (Entity<TerminalView>, Subscription) {
-        let mut options = SpawnOptions::new(launch.command.clone())
-            .in_directory(&launch.directory)
-            .with_palette(palette(cx));
-        if launch.origin.is_agent() {
-            options = options.with_env(ade_bridge::SESSION_VARIABLE, session.to_string());
-        }
-        if let Some(home) = std::env::home_dir().filter(|_| self.shared_caches.contains(&session)) {
-            for (name, value) in ade_git::cache_env(&home) {
-                options = options.with_env(name, value);
-            }
-        }
-        for (name, model) in self.pins(&launch.origin) {
-            options = options.with_env(*name, *model);
-        }
+        let options = self.options(session, launch).with_palette(palette(cx));
         let view = cx.new(|cx| TerminalView::new(tab.0, options, window, cx));
         let events = cx.subscribe(&view, move |this, _, event: &TerminalViewEvent, cx| {
             this.relay(session, tab, *event, cx);

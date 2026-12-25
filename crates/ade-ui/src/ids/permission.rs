@@ -3,6 +3,8 @@ use gpui_kit::ElementId;
 
 use super::scoped;
 
+pub const SESSION_WAITS: &str = "session-waits";
+
 pub fn permission_card(id: EventId) -> ElementId {
     scoped("permission-card", id.to_string())
 }
@@ -17,4 +19,12 @@ pub fn permission_body(id: EventId) -> ElementId {
 
 pub fn permission_reason(id: EventId) -> ElementId {
     scoped("permission-reason", id.to_string())
+}
+
+pub fn allowed_command(id: EventId) -> ElementId {
+    scoped("allowed-command", id.to_string())
+}
+
+pub fn decided_now(id: EventId) -> ElementId {
+    scoped("decided-now", id.to_string())
 }

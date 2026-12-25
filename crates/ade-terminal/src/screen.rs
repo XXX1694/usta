@@ -91,6 +91,10 @@ pub(crate) fn whole_text<L>(term: &Term<L>) -> String {
     text
 }
 
+pub(crate) fn history<L>(term: &Term<L>) -> usize {
+    term.history_size()
+}
+
 pub(crate) fn modes<L>(term: &Term<L>) -> InputModes {
     let mode = *term.mode();
     InputModes {
@@ -122,6 +126,25 @@ pub(crate) fn resize<L: EventListener>(term: &mut Term<L>, size: GridSize) {
     {
         term.resize(size);
     }
+}
+
+pub(crate) fn give_back_the_spare_room<L>(
+    term: &mut Term<L>,
+    from: usize,
+    rows: usize,
+) -> Option<usize> {
+    let grid = term.grid_mut();
+    if from == 0 {
+        grid.truncate();
+    }
+    let (bottom, total) = (grid.bottommost_line(), grid.total_lines());
+    let to = total.min(from.saturating_add(rows));
+    for above in from..to {
+        let line = bottom - above;
+        let exact = grid[line].clone();
+        grid[line] = exact;
+    }
+    (to < total).then_some(to)
 }
 
 pub(crate) fn begin_selection<L>(term: &mut Term<L>, kind: SelectionKind, at: CellPoint) {

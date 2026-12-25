@@ -1,3 +1,4 @@
+use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{AgentKind, TaskSession};
@@ -7,9 +8,10 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Action, App, Div, SharedString, Window, div};
 
 use crate::key_caps::key_caps;
+use crate::names::Script;
 use crate::sidebar::quiet_logo;
-use crate::signal::{self, Flag};
-use crate::tokens::{Type, size, space, width};
+use crate::signal::{self, Line};
+use crate::tokens::{Type, face, size, space, width};
 use crate::widgets::row_icon;
 
 const PLACE: &str = "palette";
@@ -18,6 +20,7 @@ const PLACE: &str = "palette";
 pub(super) enum Face {
     Session {
         session: Arc<TaskSession>,
+        line: Rc<Line>,
         project: Option<SharedString>,
     },
     Earlier {
@@ -36,14 +39,45 @@ pub(super) enum Face {
     },
 }
 
-fn state_of(session: &TaskSession, cx: &App) -> Div {
-    let lane = div().flex_none().w(width::LANE_STATE).text_right();
-    match Flag::of(session) {
-        Some(flag) => lane
-            .text_color(cx.theme().muted_foreground)
-            .child(flag.word()),
-        None => lane,
-    }
+fn told_by(line: &Line, cx: &App) -> Div {
+    let quiet = cx.theme().muted_foreground;
+    let steps = line.steps;
+    let steps = steps.map(|steps| SharedString::from(format!("{}/{}", steps.done, steps.total)));
+    h_flex()
+        .flex_none()
+        .w(width::LANE_TOLD)
+        .gap(space::S2)
+        .text_color(match line.sign.needs_me() {
+            true => cx.theme().foreground,
+            false => quiet,
+        })
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .children(line.said().map(SharedString::from)),
+        )
+        .children(steps.map(|steps| {
+            div()
+                .flex_none()
+                .tabular()
+                .type_caption()
+                .text_color(quiet)
+                .child(steps)
+        }))
+}
+
+fn has_room_beside(
+    label: &SharedString,
+    project: &SharedString,
+    window: &Window,
+    cx: &App,
+) -> bool {
+    let name = Script::words(face::BODY.px()).reaches(label, window, cx);
+    let project = Script::words(face::META.px()).reaches(project, window, cx);
+    let taken = size::ICON + space::S3 * 3. + name + project + width::LANE_TOLD;
+    taken <= width::FOUND.px()
 }
 
 impl Face {
@@ -58,11 +92,21 @@ impl Face {
                 .child(text)
         };
         let (mark, end) = match self {
-            Face::Session { session, project } => (
-                signal::mark(session, true, PLACE, cx),
+            Face::Session {
+                session,
+                line,
+                project,
+            } => (
+                signal::mark(session, line.sign, true, PLACE, cx),
                 h_flex()
-                    .children(project.clone().map(aside))
-                    .child(state_of(session, cx)),
+                    .gap(space::S3)
+                    .children(
+                        project
+                            .clone()
+                            .filter(|project| has_room_beside(label, project, window, cx))
+                            .map(aside),
+                    )
+                    .child(told_by(line, cx)),
             ),
             Face::Earlier {
                 agent,
