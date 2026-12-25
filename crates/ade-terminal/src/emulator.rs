@@ -2,15 +2,18 @@ use alacritty_terminal::event::VoidListener;
 use alacritty_terminal::term::{Config, Term};
 use alacritty_terminal::vte::ansi::Processor;
 
+use crate::boundary::Boundary;
 use crate::color::Palette;
 use crate::grid_size::GridSize;
 use crate::input::InputModes;
+use crate::replay;
 use crate::screen::{self, CellPoint, Scroll, SelectionKind};
 use crate::snapshot::{self, Snapshot};
 
 pub struct Emulator {
     term: Term<VoidListener>,
     parser: Processor,
+    boundary: Boundary,
     palette: Palette,
     size: GridSize,
 }
@@ -28,6 +31,7 @@ impl Emulator {
         Self {
             term: Term::new(config, &size, VoidListener),
             parser: Processor::new(),
+            boundary: Boundary::default(),
             palette: Palette::default(),
             size,
         }
@@ -39,7 +43,17 @@ impl Emulator {
     }
 
     pub fn feed(&mut self, bytes: impl AsRef<[u8]>) {
+        self.boundary.passes(bytes.as_ref());
         self.parser.advance(&mut self.term, bytes.as_ref());
+    }
+
+    pub fn replay(&mut self) -> Vec<u8> {
+        if self.parser.sync_bytes_count() > 0 {
+            self.parser.stop_sync(&mut self.term);
+        }
+        let mut all = replay::of(&mut self.term);
+        all.extend_from_slice(self.boundary.begun());
+        all
     }
 
     pub fn size(&self) -> GridSize {

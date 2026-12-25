@@ -68,9 +68,8 @@ fn keys_from_other_editors_reach_sessions_the_palette_and_the_search(cx: &mut Te
     press(cx, "cmd-b");
     assert!(!cockpit.read_with(cx, |cockpit, _| cockpit.sidebar_shown()));
     press(cx, "cmd-shift-f");
-    assert!(cockpit.read_with(cx, |cockpit, _| cockpit.sidebar_shown()));
-    let searching = shell.read_with(cx, |shell, cx| shell.sidebar().read(cx).searching(cx));
-    cx.update(|window, _| assert!(searching.is_focused(window)));
+    cx.update(|window, _| assert!(window.try_find(ids::PALETTE).is_some()));
+    assert!(!cockpit.read_with(cx, |cockpit, _| cockpit.sidebar_shown()));
 }
 
 fn two_sessions(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Entity<Cockpit> {

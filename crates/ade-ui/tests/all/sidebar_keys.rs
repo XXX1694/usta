@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::support::agent::settle;
 use crate::support::kept::{MENU, click, kept};
-use crate::support::keys::{bind, has_focus, press};
+use crate::support::keys::{bind, has_focus, onto_the_search_row, press};
 use crate::support::pointer::bounds;
 use crate::support::{self, cockpit, feed, frame, open, open_session, project, session};
 use ade_core::{AgentStatus, BusEvent, SessionId, TaskSession};
@@ -46,7 +46,7 @@ fn listed(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Vec<SessionId> {
 }
 
 fn into_the_list(cx: &mut VisualTestContext) {
-    press(cx, "cmd-shift-f");
+    onto_the_search_row(cx);
     press(cx, "tab");
     press(cx, "tab");
 }
@@ -55,7 +55,7 @@ fn into_the_list(cx: &mut VisualTestContext) {
 fn the_places_above_the_list_open_from_the_keyboard(cx: &mut TestAppContext) {
     let (crowd, cx) = crowd(2, cx);
     open_session(&crowd.shell, cx, crowd.sessions[0].id);
-    press(cx, "cmd-shift-f");
+    onto_the_search_row(cx);
     press(cx, "shift-tab");
     press(cx, "enter");
     let view = cockpit(&crowd.shell, cx).read_with(cx, |view, _| view.view());

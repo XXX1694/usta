@@ -44,6 +44,7 @@ pub const SIDEBAR_HOME: &str = "sidebar-home";
 pub const SIDEBAR_NEW_SESSION: &str = "sidebar-new-session";
 pub const SIDEBAR_GROUPS: &str = "sidebar-groups";
 pub const SIDEBAR_SEARCH: &str = "sidebar-search";
+pub const PALETTE_NOTHING: &str = "palette-nothing";
 pub const SHELL_COLUMNS: &str = "shell-columns";
 pub const TITLE_WAITING: &str = "title-waiting";
 pub const TITLE_MISSED: &str = "title-missed";

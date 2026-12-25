@@ -47,12 +47,12 @@ static BEST: OnceLock<Glass> = OnceLock::new();
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
 pub fn bind_keys(cx: &mut App) {
-    cx.bind_keys([
+    cx.bind_keys(crate::closed::open_bindings([
         KeyBinding::new("tab", NoAction, Some(KEY_CONTEXT)),
         KeyBinding::new("shift-tab", NoAction, Some(KEY_CONTEXT)),
         #[cfg(target_os = "macos")]
         KeyBinding::new("cmd-c", NoAction, Some(KEY_CONTEXT)),
-    ]);
+    ]));
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,6 +60,8 @@ pub enum Way {
     Best,
     Plain,
 }
+
+pub type Hides = Arc<dyn Fn(Instant) -> bool + Send + Sync>;
 
 #[derive(Clone)]
 pub struct Glass {
@@ -101,10 +103,18 @@ impl Glass {
     }
 
     pub fn face(&self, live: &Live, family: Family) -> Pane {
+        self.opened(live, family, Arc::new(|_| false))
+    }
+
+    pub fn face_until(&self, live: &Live, platform: &str, hides: Hides) -> Pane {
+        self.opened(live, Family::of(platform), hides)
+    }
+
+    fn opened(&self, live: &Live, family: Family, hides: Hides) -> Pane {
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         Pane {
             id,
-            face: self.desk.open(id, live.pictures(), family),
+            face: self.desk.open(id, live.pictures(), family, hides),
             desk: Arc::clone(&self.desk),
             family,
             aimed: None,
