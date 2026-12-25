@@ -2,7 +2,7 @@
 mod of_macos {
     use objc2::MainThreadMarker;
     use objc2_app_kit::{
-        NSAppearance, NSAppearanceCustomization as _, NSAppearanceNameAqua,
+        NSAppearance, NSAppearanceNameAqua,
         NSAppearanceNameDarkAqua, NSApplication,
     };
 
