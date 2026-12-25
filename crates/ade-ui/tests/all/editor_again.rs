@@ -169,3 +169,18 @@ fn a_closed_tab_does_not_come_back(cx: &mut TestAppContext) {
     bench.starts_again();
     assert_eq!(bench.tabs(), ["*one.rs"]);
 }
+
+#[gpui_kit::test]
+fn an_unsaved_text_of_a_closed_tab_comes_back_after_a_restart(cx: &mut TestAppContext) {
+    let (_shell, mut bench) = bench(cx);
+    let files = ["one.txt", "two.txt"].map(|name| bench.file(name, "a\n"));
+    bench.opens(&files[0]);
+    bench.opens(&files[1]);
+    bench.cx.simulate_input("mine ");
+    bench.rests();
+    bench.presses("cmd-w");
+    assert_eq!(bench.tabs(), ["*one.txt"]);
+    bench.rests();
+    bench.starts_again();
+    assert_eq!(bench.tabs(), ["*one.txt", "two.txt"]);
+}

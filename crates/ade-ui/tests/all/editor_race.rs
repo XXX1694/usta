@@ -187,3 +187,24 @@ fn the_line_of_the_cursor_stays_where_it_was(cx: &mut TestAppContext) {
     let moved = (after - before).abs();
     assert!(moved <= px(1.), "{before:?} became {after:?}");
 }
+
+#[gpui_kit::test]
+fn a_large_file_is_never_written_twice_into_itself(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    let text: String = (0..300_000).map(|at| format!("line {at}\n")).collect();
+    let path = desk.file("large.txt", &text);
+    let document = desk.open("large.txt");
+    fs::write(&path, text.replacen("line 7\n", "his 7\n", 1)).unwrap();
+    desk.looks(&document);
+    desk.types(&document, "line 299000\n", "mine\n");
+    frame(desk.cx);
+    for _ in 0..5 {
+        desk.passes(Duration::from_millis(250));
+    }
+    let now = desk.text(&document);
+    assert_eq!(now.matches("line 100\n").count(), 1, "{} bytes", now.len());
+    assert!(now.contains("mine\n"));
+    let is_brought = now.contains("his 7\n");
+    let waits = document.read_with(desk.cx, |document, _| document.waits_for_a_choice());
+    assert!(is_brought || waits, "his edit is there or is asked about");
+}

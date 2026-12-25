@@ -177,7 +177,8 @@ fn an_edit_of_the_agent_elsewhere_is_joined_when_the_person_saves(cx: &mut TestA
     let whole = "zero\none\ntwo\nthree\nfour\nmine\nfive\n";
     assert_eq!(fs::read_to_string(&path).unwrap(), whole);
     assert_eq!(desk.text(&document), whole);
-    assert!(!desk.is_edited(&document) && desk.reasons(&document).is_empty());
+    assert!(!desk.is_edited(&document));
+    assert_eq!(desk.reasons(&document), [Reason::Joined(1)], "it is told");
     let cursor = document.read_with(desk.cx, |document, cx| {
         document.field().unwrap().read(cx).cursor()
     });
@@ -236,11 +237,12 @@ fn an_unsaved_text_waits_for_the_next_opening(cx: &mut TestAppContext) {
     let again = desk.open("total.txt");
     let whole = "one\nmine\ntwo\nthree\nfour\nfive\nhis\n";
     assert_eq!(desk.text(&again), whole);
-    assert_eq!(desk.reasons(&again), [Reason::LeftUnsaved]);
+    let told = [Reason::LeftUnsaved, Reason::Joined(1)];
+    assert_eq!(desk.reasons(&again), told);
     desk.saves(&again);
     frame(desk.cx);
     assert_eq!(fs::read_to_string(&path).unwrap(), whole);
-    assert!(desk.reasons(&again).is_empty());
+    assert_eq!(desk.reasons(&again), [Reason::Joined(1)]);
     assert_eq!(desk.drafts(), 0, "what is saved needs no copy");
 }
 

@@ -16,16 +16,16 @@ use tempfile::TempDir;
 
 use crate::support::{feed, frame, open, open_session, session, trace, wait_until};
 
-struct Yard<'a> {
-    room: TempDir,
-    shell: Entity<Shell>,
-    files: Entity<Files>,
-    page: Entity<CodePage>,
-    session: TaskSession,
-    cx: &'a mut VisualTestContext,
+pub struct Yard<'a> {
+    pub room: TempDir,
+    pub shell: Entity<Shell>,
+    pub files: Entity<Files>,
+    pub page: Entity<CodePage>,
+    pub session: TaskSession,
+    pub cx: &'a mut VisualTestContext,
 }
 
-fn yard<'a>(cx: &'a mut TestAppContext, paths: &[&str]) -> Yard<'a> {
+pub fn yard<'a>(cx: &'a mut TestAppContext, paths: &[&str]) -> Yard<'a> {
     let room = tempfile::tempdir().unwrap();
     let root = room.path().canonicalize().unwrap().join("shop");
     for path in paths {
@@ -70,12 +70,12 @@ fn yard<'a>(cx: &'a mut TestAppContext, paths: &[&str]) -> Yard<'a> {
 }
 
 impl Yard<'_> {
-    fn path(&self, name: &str) -> PathBuf {
+    pub fn path(&self, name: &str) -> PathBuf {
         let root = self.room.path().canonicalize().unwrap();
         root.join("shop").join(name)
     }
 
-    fn takes_the_keyboard(&mut self) {
+    pub fn takes_the_keyboard(&mut self) {
         self.cx.update(|window, cx| {
             self.files
                 .update(cx, |files, cx| files.take_keyboard(window, cx));
@@ -83,7 +83,7 @@ impl Yard<'_> {
         frame(self.cx);
     }
 
-    fn rows(&self) -> Vec<String> {
+    pub fn rows(&self) -> Vec<String> {
         self.files.read_with(self.cx, |files, _| {
             let rows = files.rows().iter().map(|row| {
                 let name = match row.kind {
@@ -98,7 +98,7 @@ impl Yard<'_> {
         })
     }
 
-    fn presses(&mut self, keys: &str) {
+    pub fn presses(&mut self, keys: &str) {
         for key in keys.split(' ') {
             self.cx.update(|window, cx| window.press(key, cx));
             frame(self.cx);
@@ -106,7 +106,7 @@ impl Yard<'_> {
         frame(self.cx);
     }
 
-    fn types(&mut self, letters: &str) {
+    pub fn types(&mut self, letters: &str) {
         self.cx.simulate_input(letters);
         frame(self.cx);
         frame(self.cx);
@@ -119,7 +119,7 @@ impl Yard<'_> {
         })
     }
 
-    fn tabs(&self) -> Vec<(String, bool)> {
+    pub fn tabs(&self) -> Vec<(String, bool)> {
         self.page.read_with(self.cx, |page, _| {
             let tabs = page.desk().tabs().iter().map(|tab| {
                 let name = tab.path.file_name().unwrap().to_string_lossy();
@@ -129,20 +129,20 @@ impl Yard<'_> {
         })
     }
 
-    fn named(&self) -> Option<(String, Option<String>)> {
+    pub fn named(&self) -> Option<(String, Option<String>)> {
         self.files.read_with(self.cx, |files, cx| {
             let (name, problem) = files.name_in_question(cx)?;
             Some((name, problem.map(|problem| problem.to_string())))
         })
     }
 
-    fn told(&self) -> Option<String> {
+    pub fn told(&self) -> Option<String> {
         self.files
             .read_with(self.cx, |files, _| files.told().map(ToString::to_string))
     }
 }
 
-const SHOP: [&str; 6] = [
+pub const SHOP: [&str; 6] = [
     "lib/basket/basket.dart",
     "lib/basket/total.dart",
     "lib/main.dart",
