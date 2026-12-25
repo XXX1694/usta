@@ -12,6 +12,7 @@ use gpui_kit::{
 
 use super::SessionView;
 use super::items::body_of;
+use crate::decisions;
 use crate::fill;
 use crate::ids;
 use crate::tokens::{Type, inner_ring, size, space};
@@ -140,16 +141,30 @@ pub(super) fn menu(
         };
         let selected = TextSelection::selected_text(window, cx);
         let selected = Some(selected.trim().to_owned()).filter(|text| !text.is_empty());
+        let piece = selected.clone().unwrap_or_default();
         let menu = match selected {
             Some(selected) => menu.item(copies(say::editing::copy_selected(), selected)),
             None => menu,
         };
+        let keeper = view.clone();
+        let keeps = decisions::can_be_kept().then(|| {
+            PopupMenuItem::new(say::knowledge::save_a_decision()).on_click(move |_, window, cx| {
+                keeper.update(cx, |view, cx| {
+                    view.keep_a_piece(message, &piece, window, cx)
+                });
+            })
+        });
         let view = view.clone();
         let changes = PopupMenuItem::new(say::editing::change()).on_click(move |_, window, cx| {
             view.update(cx, |view, cx| view.changes_a_message(message, window, cx));
         });
-        menu.item(copies(say::editing::copy_message(), whole.clone()))
+        let menu = menu
+            .item(copies(say::editing::copy_message(), whole.clone()))
             .separator()
-            .item(changes)
+            .item(changes);
+        match keeps {
+            Some(keeps) => menu.item(keeps),
+            None => menu,
+        }
     }
 }
