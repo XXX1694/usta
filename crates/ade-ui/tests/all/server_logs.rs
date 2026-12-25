@@ -132,7 +132,7 @@ fn errors_of_a_server_stand_in_groups_and_one_goes_to_the_agent(cx: &mut TestApp
     let told = message(cx);
     assert!(told.contains("came 3 times"), "{told}");
     let given = ade_core::enclosed::opened(&told);
-    let written = fs::read_to_string(&given.files[0]).unwrap();
+    let written = fs::read_to_string(given.files[0]).unwrap();
     assert!(written.contains("Seen 3 times") && written.contains("at charge"));
     assert!(!written.contains(KEY), "{written}");
 

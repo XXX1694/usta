@@ -120,7 +120,7 @@ fn row(
             .type_body()
             .text_color(quiet)
             .child(SharedString::from(aside))
-            .when_some(detail, |aside, detail| tipped(aside, detail))
+            .when_some(detail, tipped)
     });
     page::entry(ids::connection(&id))
         .gap(space::S3)
