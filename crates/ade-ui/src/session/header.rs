@@ -60,13 +60,10 @@ impl SessionView {
             .child(
                 div()
                     .type_running_head()
-                    .map(|title| match tight {
-                        true => title.text_ellipsis().line_clamp(2),
-                        false => title.truncate(),
-                    })
+                    .truncate()
                     .child(SharedString::from(session.shown_title().to_owned())),
             )
-            .when(!place.is_empty() && !tight, |name| {
+            .when(!place.is_empty(), |name| {
                 name.child(
                     div()
                         .truncate()

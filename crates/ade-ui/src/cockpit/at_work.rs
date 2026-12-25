@@ -17,12 +17,14 @@ impl GitAction {
         match self {
             GitAction::Commit(_) => Some(GitWork::Commit),
             GitAction::Push | GitAction::OpenPr | GitAction::SetServer(_) => Some(GitWork::Push),
-            GitAction::BringIn(_) | GitAction::JoinIn(_) => Some(GitWork::Merge),
+            GitAction::Get | GitAction::BringIn(_) | GitAction::JoinIn(_) => Some(GitWork::Merge),
             GitAction::Introduce { then, .. } => then.as_deref().and_then(GitAction::work),
             GitAction::Stage(_)
             | GitAction::Unstage(_)
             | GitAction::RevertHunk { .. }
-            | GitAction::Discard(_) => None,
+            | GitAction::Discard(_)
+            | GitAction::DiscardAll(_)
+            | GitAction::BeginBranch(_) => None,
         }
     }
 }

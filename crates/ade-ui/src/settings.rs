@@ -26,6 +26,7 @@ mod history;
 mod looks;
 mod projects;
 mod stepper;
+mod usage;
 mod usta;
 
 fn switch(
@@ -322,6 +323,7 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .child(terminal(leaf, &chosen, cx))
         .child(attention(leaf, &chosen, cx))
         .child(projects::projects(leaf, cockpit, cx))
+        .child(usage::usage(leaf, cockpit, window, cx))
         .child(usta::usta(leaf, cockpit, &chosen, window, cx))
         .child(page::chapter(
             leaf,

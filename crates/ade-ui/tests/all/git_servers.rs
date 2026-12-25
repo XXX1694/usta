@@ -48,7 +48,8 @@ fn a_project_without_a_server_gets_one_where_push_is(cx: &mut TestAppContext) {
     });
     frame(cx);
     cx.update(|window, _| {
-        assert_eq!(window.find(ids::CHANGES_OPEN_PR).disabled(), Some(true));
+        let next = window.try_find(ids::CHANGES_OPEN_PR);
+        assert!(next.is_none(), "everything is on the server");
     });
 }
 

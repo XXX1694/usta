@@ -23,7 +23,7 @@ pub(super) fn instead(page: Option<Page>, chronicle: &Entity<Chronicle>, cx: &Ap
             let cockpit = chronicle.read(cx).cockpit();
             return div()
                 .id(ids::COMMITS_EMPTY)
-                .p(space::S3)
+                .p(space::S5)
                 .child(Notice::new(ids::COMMITS, *fault, cockpit))
                 .test_support()
                 .into_any_element();

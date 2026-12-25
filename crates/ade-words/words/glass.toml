@@ -2,10 +2,6 @@
 en = "Live"
 ru = "Живой"
 
-[still]
-en = "Still"
-ru = "Без движения"
-
 [nothing_changes_on_screen]
 en = "Nothing changes on the screen"
 ru = "На экране ничего не меняется"
@@ -106,10 +102,6 @@ ru = "Вы"
 en = "Agent"
 ru = "Агент"
 
-[you_agent_waits]
-en = "You, the agent waits"
-ru = "Вы, агент ждёт"
-
 [take_over]
 en = "Take over"
 ru = "Взять управление"
@@ -130,3 +122,15 @@ ru = "Агент продолжит"
 with = ["why"]
 en = "Restart the device, then touch the preview again. {why}"
 ru = "Перезапустите устройство и снова коснитесь превью. {why}"
+
+[you_have_it]
+en = "You have it"
+ru = "Управляете вы"
+
+[agent_uses_it]
+en = "Agent is using it"
+ru = "Управляет агент"
+
+[agent_waits]
+en = "You have it, the agent waits"
+ru = "Управляете вы, агент ждёт"

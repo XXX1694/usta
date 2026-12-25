@@ -9,6 +9,7 @@ use gpui_kit::{
 };
 
 use crate::cockpit::{CenterView, Cockpit, HomeKey};
+use crate::figures::figures;
 use crate::fill;
 use crate::ids;
 use crate::release;
@@ -144,14 +145,15 @@ fn waiting_button(cockpit: &Entity<Cockpit>, sign: Sign, worded: bool, cx: &App)
         true => told.clone(),
         false => count.to_string(),
     };
+    let shown = figures(ids::title_waiting_count(), shown);
     let button = Button::new(ids::TITLE_WAITING)
         .word(cx.theme().foreground, cx)
         .accessibility_label(told)
         .tooltip_with_action(say::window::next_that_needs_you(), &NextNeedsYou, None)
         .on_click(|_, window, cx| window.dispatch_action(Box::new(NextNeedsYou), cx));
     Some(match sign {
-        Sign::Bell if worded => button.label(shown),
-        Sign::Bell => button.icon(IconName::Bell).label(shown),
+        Sign::Bell if worded => button.child(shown),
+        Sign::Bell => button.icon(IconName::Bell).child(shown),
         Sign::Dot => button.child(
             h_flex()
                 .gap(space::S2)

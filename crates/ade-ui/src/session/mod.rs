@@ -53,10 +53,10 @@ mod thinking;
 mod unsent;
 pub(crate) mod usage;
 mod walk;
+mod win;
 
 use ade_words as say;
 use composer_state::{EffortState, GoalState, SlashState};
-use items::{Place, Shape};
 pub(crate) use jump::jump_button;
 use queue::QueueState;
 use reader::Reading;
@@ -67,7 +67,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Instant;
 
-use ade_core::{AgentKind, AgentStatus, EventId, SessionId, TimelineItem};
+use ade_core::{AgentKind, AgentStatus, EventId, SessionId};
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::slider::SliderEvent;
@@ -141,7 +141,7 @@ pub struct SessionView {
     blank: blank::Blank,
     keeping: unsent::Keeping,
     life: life::Life,
-    _subscriptions: [Subscription; 9],
+    _subscriptions: [Subscription; 10],
 }
 
 impl SessionView {
@@ -201,6 +201,7 @@ impl SessionView {
                     this.effort_slid(event, cx);
                 }),
                 cx.observe(&composer, |_, _, cx| cx.notify()),
+                cx.observe_window_activation(window, |_, _, cx| cx.notify()),
                 cx.observe(&effort_slider, |_, _, cx| cx.notify()),
                 cx.observe(&terminals, |_, _, cx| cx.notify()),
                 cx.subscribe(&desk, |_, _, _: &Moved, cx| cx.notify()),
@@ -272,22 +273,6 @@ impl SessionView {
         &self.composer
     }
 
-    fn item_at(&self, ix: usize, cx: &App) -> Option<(TimelineItem, Place)> {
-        let cockpit = self.cockpit.read(cx);
-        let session = cockpit.state().session(self.shown?)?;
-        let items = cockpit.state().timeline(session.id)?.items();
-        let item = items.get(ix)?.clone();
-        let before = ix.checked_sub(1).and_then(|before| items.get(before));
-        let leads_before = ix.checked_sub(1).and_then(|at| self.crew_lead(at, cx));
-        let place = Place {
-            before: match leads_before {
-                Some(_) => Some(Shape::Block),
-                None => before.map(Shape::of),
-            },
-        };
-        Some((item, place))
-    }
-
     fn shown_status(&self, cx: &App) -> AgentStatus {
         self.shown
             .and_then(|id| self.cockpit.read(cx).state().session(id))
@@ -312,9 +297,7 @@ impl Render for SessionView {
             return quiet(say::session::no_session_open(), cx).into_any_element();
         };
         let project = view.state().project_of(&session).cloned();
-        if self.folds.moving(cx) || self.crews_move(cx) {
-            self.list.pause_following_tail();
-        }
+        self.stand_while_rows_open(window, cx);
         self.stand_while_it_settles();
         self.texts.turn();
         self.step_into_feed(window, cx);
