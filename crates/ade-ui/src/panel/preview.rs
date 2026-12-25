@@ -12,7 +12,7 @@ use gpui_kit::{AnyElement, App, Context, TestSupportExt, div};
 use super::run_control::{RunControl, strip_control};
 use super::{Panel, live, runtime, verification};
 use crate::agent_look::{Sign, sign_of};
-use crate::cockpit::surface_of;
+use crate::cockpit::{TAKES_LONG, surface_of};
 use crate::fault::{Fault, Notice};
 use crate::format::is_web_address;
 use crate::ids;
@@ -27,7 +27,6 @@ const BOARD: &str = "Device board";
 const NO_ADDRESS: &str = "No preview address";
 const BAD_ADDRESS: &str = "The preview address has to start with http:// or https://";
 const NO_PROJECT: &str = "This session has no project";
-const SHOWS_TIME_AFTER: Duration = Duration::from_secs(3);
 const NO_SURFACE: &str = "No app, page or server in this project";
 
 pub(super) struct Stage {
@@ -57,7 +56,7 @@ fn open_settings(panel: &Panel, session: SessionId, cx: &App) -> AnyElement {
 
 fn starting(since: Duration) -> String {
     let starts = say::fault::app_starts();
-    match since < SHOWS_TIME_AFTER {
+    match since < TAKES_LONG {
         true => starts.to_owned(),
         false => format!("{starts} {}", say::units::seconds(since.as_secs())),
     }

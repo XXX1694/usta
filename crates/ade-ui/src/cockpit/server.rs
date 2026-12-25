@@ -24,6 +24,7 @@ const NO_COMMANDS: [Option<&str>; 2] = [None, None];
 const CHANGED_MEANWHILE: &str =
     "The run commands of this project changed while you were looking. Read them again.";
 const STARTS_WITHIN: Duration = Duration::from_secs(60);
+pub(crate) const TAKES_LONG: Duration = Duration::from_secs(3);
 
 #[derive(Default)]
 pub(super) struct Servers {
