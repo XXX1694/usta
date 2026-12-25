@@ -88,7 +88,7 @@ fn a_session_keeps_its_place_when_it_asks_or_fails_its_checks() {
     }
     let order = [unlock.id, picker.id, header.id];
     let active = |state: &CockpitState| -> Vec<SessionId> {
-        let groups = sidebar_groups(state, &[], "");
+        let groups = sidebar_groups(state, &[]);
         assert_eq!(groups[0].key, GroupKey::Active);
         groups[0]
             .sessions
@@ -250,7 +250,7 @@ fn failed_checks_are_told_the_same_way_everywhere() {
     );
     assert_eq!(state.needs_you_count(), 2);
     assert_eq!(ids(state.pending()), failing);
-    let active = sidebar_groups(&state, &[], "").remove(0);
+    let active = sidebar_groups(&state, &[]).remove(0);
     assert_eq!(active.key, GroupKey::Active);
     assert_eq!(
         ids(active.sessions),
@@ -265,7 +265,7 @@ fn an_ended_session_is_never_drawn_as_an_active_one() {
         let ended = session(&harbor, "Old task", status).with_gate_status(GateStatus::Failed);
         assert!(!is_moving(&ended), "{status:?}");
         let groups_of = state_of(&harbor, &[ended]);
-        let groups = sidebar_groups(&groups_of, &[], "");
+        let groups = sidebar_groups(&groups_of, &[]);
         assert!(groups.iter().all(|group| group.key != GroupKey::Active));
     }
 }

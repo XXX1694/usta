@@ -49,25 +49,15 @@ pub fn is_moving(session: &TaskSession) -> bool {
     session.is_active() && (moves || session.waits_for_time(time::now()))
 }
 
-pub fn sidebar_groups<'a>(
-    state: &'a CockpitState,
-    pinned: &[SessionId],
-    query: &str,
-) -> Vec<SidebarGroup<'a>> {
-    let needle = query.trim().to_lowercase();
-    let matches =
-        |session: &TaskSession| needle.is_empty() || session.title.to_lowercase().contains(&needle);
+pub fn sidebar_groups<'a>(state: &'a CockpitState, pinned: &[SessionId]) -> Vec<SidebarGroup<'a>> {
     let is_pinned = |session: &TaskSession| pinned.contains(&session.id);
 
-    let pinned_sessions: Vec<&Arc<TaskSession>> = pinned
-        .iter()
-        .filter_map(|id| state.session(*id))
-        .filter(|session| matches(session))
-        .collect();
+    let pinned_sessions: Vec<&Arc<TaskSession>> =
+        pinned.iter().filter_map(|id| state.session(*id)).collect();
     let free: Vec<&Arc<TaskSession>> = state
         .by_project()
         .into_iter()
-        .filter(|session| !is_pinned(session) && matches(session))
+        .filter(|session| !is_pinned(session))
         .collect();
     let (active, resting): (Vec<_>, Vec<_>) =
         free.into_iter().partition(|session| is_moving(session));
@@ -93,13 +83,11 @@ pub fn sidebar_groups<'a>(
             .copied()
             .filter(|session| session.project_id == Some(project.id))
             .collect();
-        if needle.is_empty() || !sessions.is_empty() {
-            groups.push(SidebarGroup {
-                key: GroupKey::Project(project.id),
-                title: project.name.clone(),
-                sessions,
-            });
-        }
+        groups.push(SidebarGroup {
+            key: GroupKey::Project(project.id),
+            title: project.name.clone(),
+            sessions,
+        });
     }
     let other: Vec<&Arc<TaskSession>> = resting
         .iter()

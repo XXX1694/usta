@@ -1,20 +1,13 @@
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::Input;
-use gpui_kit::component::kbd::Kbd;
 use gpui_kit::component::{ActiveTheme, StyledExt};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    Action, AnyElement, App, Context, Div, Focusable as _, Role, Stateful, TestSupportExt, Window,
-    div,
-};
+use gpui_kit::{Action, App, Div, Role, Stateful, Window, div};
 
-use super::Sidebar;
 use crate::fill;
 use crate::focus::Keyboard as _;
-use crate::ids;
-use crate::shortcuts::SearchSessions;
+use crate::key_caps::first_keys;
 use crate::surface::list_row;
-use crate::tokens::{Type, inner_ring, size, space};
+use crate::tokens::{Type, size};
 use crate::widgets::{ROW_GROUP, glyph};
 
 pub(super) fn nav_row(
@@ -43,47 +36,20 @@ pub(super) fn nav_row(
         .child(div().flex_1().min_w_0().truncate().child(label))
 }
 
-pub(super) fn hint(action: &dyn Action, window: &Window, cx: &App) -> Option<Div> {
-    Kbd::binding_for_action(action, None, window).map(|keys| {
+pub(super) fn keys(action: &dyn Action, window: &Window, cx: &App) -> Option<Div> {
+    first_keys(action, window).map(|keys| {
         div()
             .flex_none()
             .type_caption()
-            .text_color(fill::idle_lit(cx))
-            .invisible()
-            .group_hover(ROW_GROUP, |hint| hint.visible())
-            .child(keys.appearance(false))
+            .text_color(fill::idle(cx))
+            .child(keys)
     })
 }
 
-impl Sidebar {
-    pub(super) fn search_row(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let search = self.search.read(cx);
-        let focused = search.focus_handle(cx).is_focused(window);
-        let written = !search.value().is_empty();
-        let keys = (!focused && !written)
-            .then(|| hint(&SearchSessions, window, cx))
-            .flatten();
-        list_row(ids::SIDEBAR_SEARCH, false, window, cx)
-            .cursor_text()
-            .group(ROW_GROUP)
-            .when(focused, |row| row.shadow(inner_ring(fill::ring(cx))))
-            .on_click(cx.listener(|this, _, window, cx| this.focus_search(window, cx)))
-            .child(glyph(IconName::Search, size::ICON, focused, cx))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .when(written, |field| field.mr(-space::S2))
-                    .child(
-                        Input::new(&self.search)
-                            .appearance(false)
-                            .cleanable(true)
-                            .type_body()
-                            .p_0(),
-                    ),
-            )
-            .children(keys)
-            .test_support()
-            .into_any_element()
-    }
+pub(super) fn hint(action: &dyn Action, window: &Window, cx: &App) -> Option<Div> {
+    keys(action, window, cx).map(|keys| {
+        keys.text_color(fill::idle_lit(cx))
+            .invisible()
+            .group_hover(ROW_GROUP, |hint| hint.visible())
+    })
 }

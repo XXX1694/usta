@@ -34,10 +34,14 @@ impl Command {
         };
         let mut words: Vec<&'static str> = also().split(' ').collect();
         if say::tongue() != Tongue::English {
-            let english = say::said_in(Tongue::English, || [(self.said)(), also()]);
-            words.extend(english.into_iter().flat_map(|words| words.split(' ')));
+            words.extend(say::said_in(Tongue::English, also).split(' '));
         }
         words
+    }
+
+    pub fn in_english(&self) -> Option<&'static str> {
+        let is_other = say::tongue() != Tongue::English;
+        is_other.then(|| say::said_in(Tongue::English, self.said))
     }
 }
 

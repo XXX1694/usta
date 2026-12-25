@@ -191,22 +191,6 @@ fn the_fields_draw_every_letter_and_every_blink(cx: &mut TestAppContext) {
         (true, false),
         "the caret blinks in the chat"
     );
-
-    let sidebar = desk
-        .shell
-        .read_with(desk.cx, |shell, _| shell.sidebar().clone());
-    sidebar.update_in(desk.cx, |sidebar, window, cx| {
-        sidebar.focus_search(window, cx)
-    });
-    desk.cx.run_until_parked();
-    let focused = sidebar.read_with(desk.cx, |sidebar, cx| sidebar.searching(cx));
-    assert!(desk.cx.update(|window, _| focused.is_focused(window)));
-    desk.cx.simulate_input("bio");
-    desk.is_as_fresh_as_a_full_redraw("a search");
-    let left = desk
-        .cx
-        .update(|window, _| window.try_find(ids::sidebar_session(desk.resting.id)));
-    assert!(left.is_none(), "the search leaves one session");
 }
 
 #[gpui_kit::test]
