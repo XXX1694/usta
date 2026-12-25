@@ -17,6 +17,7 @@ pub const OVER_THE_PROJECTS: Pixels = px(20.);
 pub const UNDER_A_SECTION: Pixels = px(6.);
 pub const ROWS_AT_ONCE: usize = 6;
 pub const TASKS_AT_ONCE: usize = 8;
+pub const ROUTINES_AT_ONCE: usize = 4;
 pub const SPENT: Size = at(78.);
 pub const WAY: Size = at(76.);
 pub const WHY: Size = at(260.);

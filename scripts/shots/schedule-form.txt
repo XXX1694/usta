@@ -1,0 +1,12 @@
+# only 1440x900-en 1440x900-ru 880x640-ru
+# scene queue
+key cmd-shift-n
+wait 1200
+type Check the dependencies for known holes
+wait 300
+click id:new-task-start
+wait 500
+key up
+wait 200
+key enter
+wait 700

@@ -145,7 +145,10 @@ impl Over {
             .when(self.stands_in_columns(), |row| {
                 row.child(self.spent(cx)).child(self.lines(cx))
             })
-            .child(self.place_of_the_button().child(self.button(goes, cx)))
+            .child(
+                self.place_of_the_button()
+                    .child(self.button(goes, keys.is_here(spot, cx), cx)),
+            )
             .test_support()
             .map(|row| keys.stop(spot, row, cx));
         let frame = ids::queue_over_line(self.id);
@@ -257,7 +260,12 @@ impl Over {
         div().flex_none().w(home::LINES).text_right().children(diff)
     }
 
-    fn button(&self, goes: impl Fn(&mut Window, &mut App) + 'static, cx: &App) -> Button {
+    fn button(
+        &self,
+        goes: impl Fn(&mut Window, &mut App) + 'static,
+        is_here: bool,
+        cx: &App,
+    ) -> Button {
         let label = match self.way {
             Way::Review => say::home::review(),
             Way::Open => say::home::open(),
@@ -268,7 +276,7 @@ impl Over {
             .word(cx.theme().foreground, cx)
             .flex_none()
             .mr(-press::PAD)
-            .tab_stop(false)
+            .tab_stop(is_here)
             .on_click(move |_, window, cx| {
                 cx.stop_propagation();
                 goes(window, cx);
