@@ -107,7 +107,7 @@ impl Answering {
         if !is_new || !self.rest.is_meant(click, at) {
             return;
         }
-        if !self.cockpit.read(cx).answers_once(&reply) {
+        if self.cockpit.read(cx).is_answered_already(&reply) {
             return toasts::push(told::already_answered(), window, cx);
         }
         if !self.cockpit.read(cx).reply(reply) {

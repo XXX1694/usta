@@ -188,17 +188,24 @@ impl Cockpit {
         }
     }
 
-    pub fn answers_once(&self, reply: &UserReply) -> bool {
+    pub(super) fn notes_the_answer(&self, reply: &UserReply) {
+        if let Some(request) = reply.request_id() {
+            let mut answered = self.phones.answered.borrow_mut();
+            answered.insert(request.to_owned());
+        }
+    }
+
+    pub fn is_answered_already(&self, reply: &UserReply) -> bool {
         let request = reply.request_id().filter(|_| Part::Phone.is_open());
         let Some(request) = request else {
-            return true;
+            return false;
         };
         let timeline = self.state.timeline(reply.session_id());
         let cards = timeline.into_iter().flat_map(|it| it.told_events());
         let mut cards = cards.filter_map(|event| card_of(event));
         let known = cards.find(|(number, _)| *number == request);
-        known.is_none_or(|(_, is_open)| is_open)
-            && self.phones.answered.borrow_mut().insert(request.to_owned())
+        let is_closed = known.is_some_and(|(_, is_open)| !is_open);
+        is_closed || self.phones.answered.borrow().contains(request)
     }
 
     pub(super) fn hears_what_is_asked_again(&self, batch: &[BusRecv]) {

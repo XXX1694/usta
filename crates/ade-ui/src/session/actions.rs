@@ -61,7 +61,7 @@ impl SessionView {
             }
         );
         let session = reply.session_id();
-        if !self.cockpit.read(cx).answers_once(&reply) {
+        if self.cockpit.read(cx).is_answered_already(&reply) {
             return toasts::push(told::already_answered(), window, cx);
         }
         if self.cockpit.read(cx).reply(reply) {

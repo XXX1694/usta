@@ -262,10 +262,6 @@ ru = "Ответьте на телефоне или в терминале"
 en = "Allowing…"
 ru = "Разрешает…"
 
-[sending_the_answer]
-en = "Sending the answer…"
-ru = "Отправляет ответ…"
-
 [answered_elsewhere]
 en = "Answered elsewhere"
 ru = "Ответили не здесь"

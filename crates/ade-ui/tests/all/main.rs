@@ -130,6 +130,7 @@ mod panel_pinned;
 mod panel_window;
 #[cfg(target_os = "macos")]
 mod pasteboard;
+mod phone;
 mod ports;
 mod preview_follows;
 mod preview_touch;
