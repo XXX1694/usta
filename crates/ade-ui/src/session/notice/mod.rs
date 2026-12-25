@@ -61,6 +61,7 @@ impl SessionView {
         match stands(self.cockpit.read(cx), session, cx) {
             _ if folded => Foot::Folded,
             Some(_) => Foot::Noticed,
+            None if self.cockpit.read(cx).along(session.id).is_some() => Foot::Noticed,
             None => Foot::Open,
         }
     }

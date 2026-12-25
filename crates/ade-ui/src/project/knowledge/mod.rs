@@ -11,7 +11,6 @@ use std::sync::Arc;
 use ade_core::{ProjectId, SessionId};
 use ade_project::knowledge::{Memory, Note};
 use ade_words as say;
-use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, KeyDownEvent, Task, Window};
 
 pub use lines::{Act, Fold, Line, Opens, Removal, Section, Unfolded, lines};

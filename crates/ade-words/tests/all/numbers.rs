@@ -31,7 +31,10 @@ fn a_long_number_is_told_in_groups_of_three() {
         (1_234_567, "1,234,567", "1\u{a0}234\u{a0}567"),
     ] {
         assert_eq!(figures::grouped(count), english);
-        assert_eq!(said_in(Tongue::Russian, || figures::grouped(count)), russian);
+        assert_eq!(
+            said_in(Tongue::Russian, || figures::grouped(count)),
+            russian
+        );
     }
 }
 

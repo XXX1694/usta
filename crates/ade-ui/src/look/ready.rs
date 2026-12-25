@@ -4,7 +4,9 @@ use ade_core::LookChoice;
 use ade_words as say;
 use gpui_kit::{App, WindowAppearance};
 
-use super::{ActiveLook as _, Look, native, usual, wear_as};
+use super::own::file_of;
+use super::shelf::Shelf;
+use super::{ActiveLook as _, Look, accent, font, native, usual, wear_as};
 use crate::offscreen;
 
 const BLACK: &str = "black";
@@ -42,28 +44,49 @@ pub fn name_of(id: &str) -> &'static str {
     }
 }
 
-pub fn chosen(choice: &LookChoice, is_night: bool) -> &'static Look {
+pub fn wanted(choice: &LookChoice, is_night: bool) -> (Option<&str>, &'static str) {
     let (wanted, otherwise) = match (choice.follows_system, is_night) {
         (false, _) => (&choice.theme, BLACK),
         (true, true) => (&choice.by_night, BLACK),
         (true, false) => (&choice.by_day, LIGHT),
     };
-    let wanted = wanted.as_deref().and_then(named);
+    (wanted.as_deref(), otherwise)
+}
+
+pub fn chosen(choice: &LookChoice, is_night: bool) -> &'static Look {
+    let (wanted, otherwise) = wanted(choice, is_night);
+    let wanted = wanted.and_then(named);
     wanted.or_else(|| named(otherwise)).unwrap_or_else(usual)
 }
 
 pub fn follow(choice: &LookChoice, cx: &mut App) {
     if let Some(pretended) = offscreen::pretended_look() {
-        return put_on(named(&pretended).unwrap_or_else(usual), cx);
+        let look = named(&pretended).unwrap_or_else(usual);
+        return put_on(&with_what_was_chosen(look, choice, cx), cx);
     }
     if choice.follows_system {
         dress_the_app(None, cx);
     }
-    let look = chosen(choice, native::is_night(cx));
+    let is_night = native::is_night(cx);
+    let own = wanted(choice, is_night)
+        .0
+        .filter(|id| file_of(id).is_some());
+    let kept = own.and_then(|id| Some(cx.try_global::<Shelf>()?.own(id)?.look.clone()));
+    let look = match kept {
+        Some(kept) => kept,
+        None if own.is_some() && cx.has_global::<Look>() => return,
+        None => chosen(choice, is_night).clone(),
+    };
+    let look = &look;
     if !choice.follows_system {
         dress_the_app(Some(look.is_dark), cx);
     }
-    put_on(look, cx);
+    put_on(&with_what_was_chosen(look, choice, cx), cx);
+}
+
+fn with_what_was_chosen(look: &Look, choice: &LookChoice, cx: &App) -> Look {
+    let dyed = accent::with(look, choice.accent.as_deref());
+    font::with(dyed, choice.font.as_deref(), cx)
 }
 
 fn dress_the_app(is_dark: Option<bool>, cx: &App) {
@@ -76,8 +99,9 @@ fn dress_the_app(is_dark: Option<bool>, cx: &App) {
     }));
 }
 
-fn put_on(look: &'static Look, cx: &mut App) {
-    if cx.has_global::<Look>() && cx.look().id == look.id {
+fn put_on(look: &Look, cx: &mut App) {
+    let is_worn = |worn: &Look| worn.id == look.id && worn.is_like(look);
+    if cx.has_global::<Look>() && is_worn(cx.look()) {
         return;
     }
     wear_as(look, cx);

@@ -27,7 +27,7 @@ pub fn opened(passed: Duration) -> f32 {
     sprung(passed, SPRING, OPENS)
 }
 
-fn left(passed: Duration) -> f32 {
+pub fn left(passed: Duration) -> f32 {
     sprung(passed, SPRING_LEAVES, LEAVES)
 }
 

@@ -32,11 +32,15 @@ pub fn settle(
     match opened {
         Ok(stored) => {
             let (store, outage) = (Arc::clone(&stored.store), stored.recorder.outage());
-            let writes = stored.recorder.writes();
+            let (host, writes) = (stored.recorder.host(), stored.recorder.writes());
             cockpit.update(cx, |cockpit, cx| {
                 cockpit.reads_after(writes);
                 cockpit.history_opens(outage, door, cx);
                 cockpit.use_store(store, cx);
+                if let Some(host) = host {
+                    cockpit.finds_what_runs_at(&host, window, cx);
+                    cockpit.write_at_the_host(host, cx);
+                }
             });
             if let Some(aside) = stored.aside.clone() {
                 say_where_the_old_one_is(aside, window, cx);

@@ -314,8 +314,10 @@ fn a_pull_request_rests_until_the_branch_has_a_commit(cx: &mut TestAppContext) {
             button.map(|button| button.disabled() == Some(true))
         })
     };
-    wait_until(cx, "the button", |cx| rests(cx).is_some());
-    assert_eq!(rests(cx), Some(true));
+    wait_until(cx, "the foot", |cx| {
+        cx.update(|window, _| window.try_find(ids::CHANGES_REVIEW).is_some())
+    });
+    assert_eq!(rests(cx), None, "a worktree without work has no next step");
     write(&slot, "src/app.txt", "app, improved\n");
     commit_all(&slot, "improve the app");
     wait_until(cx, "the commit to be seen", |cx| rests(cx) == Some(false));

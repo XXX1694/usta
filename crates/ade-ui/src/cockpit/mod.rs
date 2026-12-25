@@ -1,6 +1,7 @@
 mod agent;
 mod anew;
 mod answers;
+mod apart;
 mod arrival;
 mod aside;
 mod at_work;
@@ -11,6 +12,7 @@ mod choices;
 mod commands;
 mod commits;
 mod devices;
+mod door;
 mod earlier;
 mod exits;
 mod farewell;
@@ -32,6 +34,8 @@ mod manage;
 mod navigation;
 mod outlived;
 mod pages;
+mod pair;
+mod ports;
 mod proofs;
 mod questions;
 mod readiness;
@@ -68,6 +72,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, FocusHandle, Subscription, Task};
 
 pub use answers::Wait;
+pub use apart::PanelWanted;
 pub use at_work::GitWork;
 pub use away::Absence;
 pub use choices::Choices;
@@ -85,13 +90,15 @@ pub use link::SendBlock;
 pub use manage::{Ending, given_name};
 pub use navigation::PanelTab;
 pub use pages::Back;
+pub use pair::Half;
 pub use readiness::Watching;
 pub use repair::{Going, Probe};
 pub(crate) use review::{FETCH_LINE, PUSH_LINE};
 pub use review::{GitAction, GitNote};
 pub use run::RunState;
+pub(crate) use server::TAKES_LONG;
 pub use setup::{ProjectSetup, Saved};
-pub use slots::{LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
+pub use slots::{Along, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use spoken::{SpokenPlace, Talked};
 pub use start::Link;
 pub use state::{Change, CockpitState, rests};
@@ -100,6 +107,7 @@ pub use trouble::Trouble;
 
 use crate::board::Desk;
 use crate::bridge;
+use crate::pen::Pen;
 use crate::signal::Turns;
 use crate::terminals::Terminals;
 
@@ -119,6 +127,7 @@ pub struct Cockpit {
     terminals: Entity<Terminals>,
     selected: Option<SessionId>,
     view: CenterView,
+    leads_to_usage: bool,
     pinned: Vec<SessionId>,
     panel_tab: PanelTab,
     panel_collapsed: bool,
@@ -133,10 +142,12 @@ pub struct Cockpit {
     health: HashMap<ProjectId, Health>,
     reviewed: HashSet<ProjectId>,
     store: Option<Arc<Store>>,
+    pen: Option<Pen>,
     loaded: HashSet<SessionId>,
     earlier: earlier::Earlier,
     steady: steady::Steady,
     away: away::Away,
+    pair: pair::Pair,
     page_focus: FocusHandle,
     turns: Turns,
     resync: history::Resync,
@@ -155,6 +166,7 @@ pub struct Cockpit {
     slots: slots::Slots,
     sharing: sharing::Sharing,
     servers: server::Servers,
+    ports: ports::Ports,
     lacks: lacks::Lacks,
     devices: devices::Devices,
     desk: Entity<Desk>,
@@ -185,6 +197,7 @@ impl Cockpit {
             terminals,
             selected: None,
             view: CenterView::Home,
+            leads_to_usage: false,
             pinned: Vec::new(),
             panel_tab: PanelTab::Changes,
             panel_collapsed: false,
@@ -199,10 +212,12 @@ impl Cockpit {
             health: HashMap::new(),
             reviewed: HashSet::new(),
             store: None,
+            pen: None,
             loaded: HashSet::new(),
             earlier: earlier::Earlier::default(),
             steady: steady::Steady::default(),
             away: away::Away::default(),
+            pair: pair::Pair::default(),
             page_focus: cx.focus_handle(),
             turns: Turns::default(),
             resync: history::Resync::default(),
@@ -221,6 +236,7 @@ impl Cockpit {
             slots: slots::Slots::default(),
             sharing: sharing::Sharing::default(),
             servers: server::Servers::default(),
+            ports: ports::Ports::default(),
             lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),
             desk: cx.new(|_| Desk::default()),
@@ -289,14 +305,6 @@ impl Cockpit {
         &self.turns
     }
 
-    pub fn pinned(&self) -> &[SessionId] {
-        &self.pinned
-    }
-
-    pub fn is_pinned(&self, id: SessionId) -> bool {
-        self.pinned.contains(&id)
-    }
-
     pub fn skipped_events(&self) -> u64 {
         self.skipped
     }
@@ -305,11 +313,9 @@ impl Cockpit {
         let mut changes = Vec::new();
         let busy = self.terminals.read(cx).busy_sessions(cx);
         self.state.protect(
-            self.selected
-                .iter()
-                .chain(&self.earlier.wanted)
-                .chain(&self.pinned)
-                .copied()
+            self.in_use()
+                .chain(self.earlier.wanted)
+                .chain(self.pinned.iter().copied())
                 .chain(busy),
         );
         self.looks_at_the_front();
@@ -339,7 +345,7 @@ impl Cockpit {
                 self.pages.forget(id);
                 self.turns.forget(id);
                 self.pinned.retain(|pinned| *pinned != id);
-                if self.selected == Some(id) {
+                if !self.leaves_its_column(id) && self.selected == Some(id) {
                     self.selected = None;
                     self.view = CenterView::Home;
                 }
@@ -374,18 +380,6 @@ impl Cockpit {
             self.keep_looking(cx);
             cx.notify();
         }
-    }
-
-    pub fn toggle_pin(&mut self, id: SessionId, cx: &mut Context<Self>) {
-        self.hold(id, cx);
-        match self.pinned.iter().position(|pinned| *pinned == id) {
-            Some(at) => {
-                self.pinned.remove(at);
-            }
-            None => self.pinned.push(id),
-        }
-        self.follow_earlier(cx);
-        cx.notify();
     }
 
     pub fn reply(&self, reply: UserReply) -> bool {

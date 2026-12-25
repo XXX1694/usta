@@ -1,11 +1,10 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use ade_core::{Program, ProgramError, find_program};
 use serde_json::Value;
 
 use crate::android::Sdk;
-use crate::error::DeviceError;
-use crate::program::{Program, find_program};
 use crate::web;
 
 const XCODE: &str = "/Applications/Xcode.app";
@@ -65,7 +64,7 @@ fn runtimes(xcrun: &Program) -> Result<String, String> {
     xcrun
         .text(&["simctl", "list", "runtimes", "--json"], PATIENCE)
         .map_err(|error| match error {
-            DeviceError::Failed { detail, .. } => detail,
+            ProgramError::Failed { detail, .. } => detail,
             other => other.to_string(),
         })
 }

@@ -7,8 +7,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use ade_core::Program;
+
 use crate::error::DeviceError;
-use crate::program::Program;
 
 use super::door::Door;
 use super::ending::{ask_to_end, end};

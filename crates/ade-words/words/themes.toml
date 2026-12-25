@@ -1,0 +1,102 @@
+[add_a_theme]
+en = "Add theme…"
+ru = "Добавить тему…"
+
+[save_as_a_file]
+en = "Save as file…"
+ru = "Сохранить в файл…"
+
+[add]
+en = "Add"
+ru = "Добавить"
+
+[themes_of_your_own]
+en = "Themes of your own"
+ru = "Свои темы"
+
+[a_theme_is_a_file]
+en = "A theme is a small text file, you can share it"
+ru = "Тема это небольшой текстовый файл, им можно поделиться"
+
+[was_not_added]
+en = "The theme was not added"
+ru = "Тема не добавлена"
+
+[was_not_saved]
+en = "The theme was not saved"
+ru = "Тема не сохранена"
+
+[too_large]
+en = "This file is too large for a theme"
+ru = "Этот файл велик для темы"
+
+[from_a_newer_usta]
+en = "This theme is made for a newer Usta"
+ru = "Эта тема сделана для новой Usta"
+
+[no_such_base]
+with = ["base"]
+en = "This theme starts from “{base}”, Usta has no such theme"
+ru = "Эта тема начинается с «{base}», такой темы в Usta нет"
+
+[taken_accent]
+en = "This accent looks like amber or red, they mean “waits for you” and “failed”"
+ru = "Этот акцент похож на янтарный или красный, они значат «ждёт вас» и «не вышло»"
+
+[nothing_reads]
+en = "No text can be read on this ground"
+ru = "На таком фоне текст не прочесть"
+
+[cannot_be_opened]
+with = ["why"]
+en = "This theme cannot be opened. {why}"
+ru = "Тема не открывается. {why}"
+
+[wrong_at_a_line]
+with = ["line", "what"]
+en = "This theme cannot be read. Line {line}: {what}"
+ru = "Тема не читается. Строка {line}: {what}"
+
+[wrong]
+with = ["what"]
+en = "This theme cannot be read: {what}"
+ru = "Тема не читается: {what}"
+
+[it_lacks]
+with = ["role"]
+en = "“{role}” is missing"
+ru = "нет «{role}»"
+
+[not_a_value]
+with = ["written"]
+en = "“{written}” is not a value here"
+ru = "«{written}» сюда не подходит"
+
+[last_look_stays]
+with = ["why"]
+en = "{why}. The last look stays"
+ru = "{why}. Остаётся прежний вид"
+
+[is_gone]
+en = "This theme is not there any more"
+ru = "Этой темы больше нет"
+
+[colours_were_moved]
+with = ["n: count"]
+en = { one = "{n} colour was moved so that the text reads", other = "{n} colours were moved so that the text reads" }
+ru = { one = "Подвинут {n} цвет, чтобы текст читался", few = "Подвинуты {n} цвета, чтобы текст читался", many = "Подвинуто {n} цветов, чтобы текст читался" }
+
+[no_such_font]
+with = ["font"]
+en = "This Mac has no font “{font}”"
+ru = "На этом Mac нет шрифта «{font}»"
+
+[system_font_stands_in]
+with = ["font"]
+en = "This Mac has no font “{font}”, the system one stands in"
+ru = "На этом Mac нет шрифта «{font}», стоит системный"
+
+[not_known_there]
+with = ["keys"]
+en = "Usta does not know {keys}"
+ru = "Usta не знает {keys}"

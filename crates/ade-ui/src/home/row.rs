@@ -1,4 +1,4 @@
-use ade_core::{TaskProgress, TaskSession, TaskState, time};
+use ade_core::{SessionId, TaskProgress, TaskSession, TaskState, time};
 use ade_words as say;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
@@ -16,6 +16,7 @@ use super::line::{clock, last_place, line_frame, sign};
 use super::turn::{turned, words as comes};
 use super::{Entry, PLACE};
 use crate::cockpit::{Cockpit, HomeKey};
+use crate::figures::figures;
 use crate::fill;
 use crate::lazy::{Lazy, lazy};
 use crate::signal::{self, Sign, Told, changed, mark};
@@ -109,13 +110,16 @@ fn steps_of(entry: &Entry, columns: Columns, cx: &App) -> Option<Div> {
     let told = SharedString::from(format!("{}/{}", steps.done, steps.total));
     Some(
         h_flex().flex_none().gap(space::S2).children(drawn).child(
-            div()
+            h_flex()
                 .min_w(home::STEPS)
-                .text_right()
+                .justify_end()
                 .type_meta()
                 .tabular()
                 .text_color(fill::idle(cx))
-                .child(told.clone())
+                .child(figures(
+                    ids::steps_of(PLACE, entry.session.id),
+                    told.clone(),
+                ))
                 .test_text(told),
         ),
     )
@@ -123,14 +127,15 @@ fn steps_of(entry: &Entry, columns: Columns, cx: &App) -> Option<Div> {
 
 fn lines_of(entry: &Entry, cx: &App) -> Div {
     let told = changed(entry.session.diff).filter(|_| entry.has_its_change);
-    div()
+    let id = ids::lines_of(PLACE, entry.session.id);
+    h_flex()
         .flex_none()
         .w(home::LINES)
-        .text_right()
+        .justify_end()
         .type_meta()
         .tabular()
         .text_color(fill::idle(cx))
-        .children(told.map(SharedString::from))
+        .children(told.map(|told| figures(id, told)))
 }
 
 fn way_on(cockpit: &Entity<Cockpit>, entry: &Entry, keys: &Keys, cx: &App) -> Option<Button> {
@@ -199,9 +204,8 @@ fn words(
     }
 }
 
-fn ink_of(entry: &Entry, window: &mut Window, cx: &mut App) -> Hsla {
-    let is_seen = entry.section == HomeKey::Away && !entry.session.has_news();
-    let since = turned(ids::home_seen(entry.session.id), &is_seen, window, cx);
+pub(super) fn ink_of(id: SessionId, is_seen: bool, window: &mut Window, cx: &mut App) -> Hsla {
+    let since = turned(ids::home_seen(id), &is_seen, window, cx);
     let share = comes(since, window, cx);
     let theme = cx.theme();
     match is_seen {
@@ -248,7 +252,8 @@ fn whole(
     let text = text_of(entry).map(SharedString::from);
     let steps = steps_of(entry, columns, cx).filter(|_| entry.section == HomeKey::Working);
     let way = way_on(cockpit, entry, keys, cx);
-    let bright = ink_of(entry, window, cx);
+    let is_seen = entry.section == HomeKey::Away && !session.has_news();
+    let bright = ink_of(id, is_seen, window, cx);
     let row = h_flex().id(ids::session_menu(PLACE, id)).size_full();
     let row = keys
         .walkable(row, spot, spoken(entry), press, cx)
@@ -260,7 +265,7 @@ fn whole(
                 .flex_1()
                 .min_w_0()
                 .h_full()
-                .child(sign(mark(session, line.sign, false, PLACE, cx)))
+                .child(sign(mark(session, line.sign, false, PLACE)))
                 .child(words(name, text, (columns.leaf, is_asked, bright), cx))
                 .tooltip(told.card()),
         )

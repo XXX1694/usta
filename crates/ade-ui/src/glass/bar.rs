@@ -73,7 +73,7 @@ impl Screen {
             },
             State::Live if self.is_still() => Said {
                 note: Some(say::glass::nothing_changes_on_screen().into()),
-                ..quiet(say::glass::still().into())
+                ..quiet(say::glass::live().into())
             },
             State::Live => Said {
                 color: theme.success,

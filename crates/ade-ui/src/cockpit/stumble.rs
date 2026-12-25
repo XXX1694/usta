@@ -124,8 +124,9 @@ impl Cockpit {
             self.keeping.stumble.unguarded = told.unguarded().to_vec();
         }
         self.keeping.deaf = told.is_deaf().then(|| told.said().to_owned());
-        if self.keeping.stumble.series != told.series() {
-            self.keeping.stumble.series = told.series();
+        let is_another = self.keeping.stumble.series != told.series();
+        self.keeping.stumble.series = told.series();
+        if is_another && told.series() > 0 {
             self.keeping.stumble.said = Some(told.said().to_owned());
             self.keeping.put_away.remove(STUMBLE);
             self.keeping.put_away.remove(ONE_UNHEARD);

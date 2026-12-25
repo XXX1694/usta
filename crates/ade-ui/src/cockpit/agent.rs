@@ -1,10 +1,9 @@
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::{Health, Installer};
 use ade_core::{
-    AgentKind, AgentStatus, BusEvent, Cause, ProjectId, SessionId, TaskSession, enclosed,
+    AgentKind, AgentStatus, Cause, ProjectId, SessionChange, SessionId, TaskSession, enclosed,
 };
 use ade_project::{Ground, has_its_own_status_line};
 use ade_words::{self as say, Told};
@@ -371,11 +370,12 @@ impl Cockpit {
             let note = Told::Resuming;
             self.settle_with(id, AgentStatus::Done, note, session.trouble.clone(), cx);
         }
-        session.agent_status = AgentStatus::Idle;
-        session.does(Told::Resuming);
-        session.asks_for_nothing();
-        session.touch();
-        self.dispatch(BusEvent::Session(Arc::new(session)), cx);
+        let resumed = SessionChange::Settled {
+            status: AgentStatus::Idle,
+            note: Told::Resuming.into(),
+            trouble: session.trouble,
+        };
+        self.change(id, &resumed, cx);
         cx.notify();
         true
     }

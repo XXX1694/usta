@@ -1,11 +1,9 @@
-use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use ade_bridge::Installer;
-use ade_core::{SessionId, time};
-use ade_git::{CommitId, GitError, Holders, MergeOutcome, OnlyHere, Pool, Slot};
+use ade_core::SessionId;
+use ade_git::{GitError, Holders, MergeOutcome, OnlyHere, Pool, Slot};
+use ade_host::copies::{Equipped, HOOK_SETTINGS, Yard, base_of, branch_of_a_session};
 use ade_words as say;
-use chrono::Local;
 use gpui_kit::Context;
 
 use super::{SlotRow, Worktrees};
@@ -14,30 +12,6 @@ use crate::cockpit::{Cockpit, Trouble};
 use crate::fault::{Doing, Fault, about_conflict, about_worktree};
 
 const STALE: Duration = Duration::from_secs(14 * 24 * 60 * 60);
-const BRANCH_OF_A_DAY: &str = "task/%b-%d";
-const LETTERS_OF_A_SESSION: usize = 4;
-const HOOK_SETTINGS: &str = ".claude/settings.local.json";
-
-#[derive(Clone)]
-pub(super) struct Yard {
-    pub(super) root: PathBuf,
-    pub(super) home: PathBuf,
-    pub(super) limit: u8,
-    pub(super) hooks: Option<Installer>,
-}
-
-impl Yard {
-    pub(super) fn pool(&self) -> Result<Option<Pool>, GitError> {
-        Pool::find(&self.root, &self.home, self.limit)
-    }
-
-    pub(super) fn takes_its_hooks_from(&self, worktree: &Path) {
-        let taken = self.hooks.as_ref().map(|hooks| hooks.remove(worktree));
-        if let Some(Err(error)) = taken {
-            tracing::warn!(%error, "Claude Code hooks were not removed from an unused worktree");
-        }
-    }
-}
 
 impl Cockpit {
     pub(super) fn settle_slot(
@@ -46,8 +20,17 @@ impl Cockpit {
         cx: &mut Context<Self>,
     ) -> Result<Slot, Box<Fault>> {
         equipped.map(|equipped| {
-            if let Some(trouble) = equipped.without_hooks {
+            let worktree = equipped.slot.path.display();
+            if let Some(error) = &equipped.without_hooks {
+                let trouble = Trouble::new(
+                    format!("hooks-{worktree}"),
+                    say::cockpit::claude_code_hooks_are(),
+                    say::cockpit::usta_will_not_show(HOOK_SETTINGS, error),
+                );
                 self.report(trouble, cx);
+            }
+            if let Some(port) = equipped.port {
+                self.lends(&equipped.slot.path, port, cx);
             }
             equipped.slot
         })
@@ -61,46 +44,6 @@ pub(super) fn explain(error: &GitError, yard: &Yard, session: Option<SessionId>)
         action: None,
     };
     Box::new(about_worktree(error, &doing))
-}
-
-fn base_of(root: &Path) -> Result<String, GitError> {
-    if let Some(base) = ade_git::default_branch(root)? {
-        return Ok(base);
-    }
-    ade_git::snapshot(root)?.branch.ok_or(GitError::Detached)
-}
-
-pub(super) struct Equipped {
-    slot: Slot,
-    without_hooks: Option<Trouble>,
-}
-
-fn equip(slot: Slot, yard: &Yard) -> Equipped {
-    let without_hooks = yard.hooks.as_ref().and_then(|hooks| {
-        let failed = hooks.install(&slot.path).err().map(|error| {
-            tracing::warn!(%error, slot = %slot.path.display(), "Claude Code hooks were not installed in the worktree");
-            Trouble::new(
-                format!("hooks-{}", slot.path.display()),
-                say::cockpit::claude_code_hooks_are(),
-                say::cockpit::usta_will_not_show(HOOK_SETTINGS, error),
-            )
-        });
-        if let Err(error) = ade_git::exclude(&slot.path, HOOK_SETTINGS) {
-            tracing::warn!(kind = %error.in_short(), "the hook settings are not excluded from git in the worktree");
-        }
-        failed
-    });
-    Equipped {
-        slot,
-        without_hooks,
-    }
-}
-
-fn branch_of_a_session(session: SessionId) -> String {
-    let today = time::now().with_timezone(&Local).format(BRANCH_OF_A_DAY);
-    let own = session.as_uuid().simple().to_string();
-    let letters = &own[own.len() - LETTERS_OF_A_SESSION..];
-    format!("{today}-{letters}").to_lowercase()
 }
 
 pub(super) fn survey(
@@ -120,6 +63,11 @@ pub(super) fn survey(
         has_commits,
         base,
         free_branch,
+        is_listed: yard.root.join(ade_git::INCLUDE_LIST).exists(),
+        stay: match measure {
+            true => ade_git::stays_in_the_project(&yard.root).unwrap_or_default(),
+            false => Vec::new(),
+        },
         ..Worktrees::default()
     };
     let Some(pool) = yard.pool()? else {
@@ -171,45 +119,6 @@ fn describe(yard: &Yard, pool: &Pool, slot: Slot, measure: bool) -> SlotRow {
 
 pub(super) fn only_here(yard: &Yard, pool: &Pool, index: u8) -> Result<OnlyHere, GitError> {
     pool.only_here(index, |worktree| yard.takes_its_hooks_from(worktree))
-}
-
-pub(super) fn prepare(
-    yard: &Yard,
-    session: SessionId,
-    (written, from): (&str, Option<CommitId>),
-    in_use: &Holders,
-) -> Result<Equipped, GitError> {
-    let pool = Pool::new(&yard.root, &yard.home, yard.limit)?;
-    pool.settle(in_use)?;
-    let base = base_of(&yard.root)?;
-    let seed = ade_git::ignored_directories(&yard.root)?;
-    let holder = session.to_string();
-    let taken = match written.is_empty() {
-        true => {
-            let wanted = branch_of_a_session(session);
-            pool.acquire_new(&holder, &wanted, (&base, from), &seed)
-        }
-        false => pool.acquire_from(&holder, written, (&base, from), &seed),
-    };
-    match taken {
-        Ok(slot) => Ok(equip(slot, yard)),
-        Err(GitError::PoolFull) if pool.hides_edits_of_nobody_here(in_use)? => {
-            Err(GitError::PoolKeeps)
-        }
-        Err(refused) => Err(refused),
-    }
-}
-
-pub(super) fn reclaim(
-    yard: &Yard,
-    index: u8,
-    holder: &str,
-    branch: &str,
-) -> Result<Equipped, GitError> {
-    let pool = yard.pool()?.ok_or(GitError::NoSuchSlot(index))?;
-    let base = base_of(&yard.root)?;
-    let slot = pool.reacquire(index, holder, branch, &base)?;
-    Ok(equip(slot, yard))
 }
 
 pub(super) fn merge(

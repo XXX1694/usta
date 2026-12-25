@@ -157,6 +157,21 @@ fn an_update_goes_from_its_offer_to_the_restart(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_new_version_says_what_it_is_good_for(cx: &mut TestAppContext) {
+    let (_shell, cx) = at_home(cx);
+    let _stand = Stand::with(Way::Itself, cx);
+    let headlines = ["ru Два чата рядом", "en Two chats side by side"].map(str::to_owned);
+    cx.update(|_, cx| {
+        layout_memory::change(cx, |kept| kept.release_headlines = headlines.into());
+    });
+    passes(1, cx);
+    let good_for = "Usta 0.3, Two chats side by side";
+    assert_eq!(says(cx), said(good_for, "Update"));
+    click(ids::SIDEBAR_RELEASE_ACT, cx);
+    assert_eq!(says(cx), said("Usta 0.3, Ready", "Restart"));
+}
+
+#[gpui_kit::test]
 fn what_went_wrong_is_named_and_has_a_button(cx: &mut TestAppContext) {
     let (_shell, cx) = at_home(cx);
     let stand = Stand::with(Way::Itself, cx);

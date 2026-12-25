@@ -55,6 +55,10 @@ fn why_only_read(owner: &Owner) -> Option<String> {
     }
 }
 
+fn is_private(file: &Path) -> bool {
+    ade_git::is_private(&file.to_string_lossy())
+}
+
 fn bad_line(file: &Path, text: &str) -> Option<usize> {
     let is_json = file.extension().is_some_and(|kind| kind == JSON);
     let read = is_json.then(|| serde_json::from_str::<serde_json::Value>(text));
@@ -177,7 +181,7 @@ impl ProjectView {
                     over: &opened.stamp,
                     in_place: false,
                 };
-                save(&ask, &Kept::new(versions, ade_git::is_private))
+                save(&ask, &Kept::new(versions, is_private))
             })
         };
         cx.spawn(async move |this, cx| {
