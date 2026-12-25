@@ -33,6 +33,7 @@ ade-draw.workspace = true
 ade-git.workspace = true
 ade-mcp.workspace = true
 ade-project.workspace = true
+ade-release.workspace = true
 ade-terminal.workspace = true
 ade-words.workspace = true
 anyhow.workspace = true

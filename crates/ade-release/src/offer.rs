@@ -17,13 +17,20 @@ pub struct Offer {
     pub release: Release,
     pub size: u64,
     pub sha256: String,
-    pub notes: Vec<String>,
 }
 
 impl Offer {
     pub fn tag_in(answer: &str) -> Option<String> {
         let answer: Value = serde_json::from_str(answer).ok()?;
         tag_of(&answer).map(|(tag, _)| tag)
+    }
+
+    pub fn notes_in(answer: &str) -> Vec<String> {
+        let answer: Option<Value> = serde_json::from_str(answer).ok();
+        let body = answer
+            .as_ref()
+            .and_then(|answer| answer.get("body")?.as_str());
+        body.map(changes_in).unwrap_or_default()
     }
 
     pub fn from_answer(answer: &str) -> Option<Self> {
@@ -35,13 +42,11 @@ impl Offer {
         let size = image.get("size")?.as_u64()?;
         let sha256 = image.get("digest")?.as_str()?.strip_prefix(HASH)?;
         let is_hash = sha256.len() == DIGITS && sha256.bytes().all(|it| it.is_ascii_hexdigit());
-        let notes = answer.get("body").and_then(Value::as_str);
         ((LEAST..=MOST).contains(&size) && is_hash).then(|| Self {
             tag,
             release,
             size,
             sha256: sha256.to_ascii_lowercase(),
-            notes: notes.map(changes_in).unwrap_or_default(),
         })
     }
 
@@ -117,7 +122,13 @@ mod tests {
             "v0.6.0-beta.31/Usta.dmg",
             "no address is taken"
         );
-        assert_eq!(offer.notes, ["A log one can read", "Bold words here"]);
+    }
+
+    #[test]
+    fn what_is_new_is_told_in_plain_words() {
+        let notes = Offer::notes_in(&answer("v0.6.0-beta.31", IMAGE, 31_293_975, DIGEST));
+        assert_eq!(notes, ["A log one can read", "Bold words here"]);
+        assert_eq!(Offer::notes_in("[]"), Vec::<String>::new());
     }
 
     #[test]

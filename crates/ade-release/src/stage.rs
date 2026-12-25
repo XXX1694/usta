@@ -45,6 +45,16 @@ pub fn stage(
     staged
 }
 
+pub fn examine(image: &Path, offer: &Offer, signer: &Signer, room: &Path) -> Result<(), Fault> {
+    let opened = Image::open(image, room)?;
+    let app = opened.app()?;
+    signer.proves(&app)?;
+    match Info::of(&app)?.release == offer.release {
+        true => Ok(()),
+        false => Err(Fault::AnotherVersion),
+    }
+}
+
 pub(crate) fn clear(beside: &Path) {
     if is_a_folder(beside) {
         fs::remove_dir_all(beside).ok();

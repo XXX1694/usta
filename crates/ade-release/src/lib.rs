@@ -19,5 +19,5 @@ pub use finish::{Came, FLAG, Opens, Patience, Plan, arrive, finish, finish_withi
 pub use offer::Offer;
 pub use place::Place;
 pub use proof::Signer;
-pub use stage::{Staged, stage};
+pub use stage::{Staged, examine, stage};
 pub use version::Release;

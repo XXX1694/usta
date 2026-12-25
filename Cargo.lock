@@ -414,6 +414,7 @@ dependencies = [
  "ade-git",
  "ade-mcp",
  "ade-project",
+ "ade-release",
  "ade-terminal",
  "ade-words",
  "anyhow",

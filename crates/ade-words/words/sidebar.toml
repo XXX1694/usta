@@ -57,15 +57,6 @@ with = ["n: count"]
 en = { one = "{n} update missed", other = "{n} updates missed" }
 ru = { one = "Пропущено {n} событие", few = "Пропущено {n} события", many = "Пропущено {n} событий" }
 
-[new_version]
-en = "New version"
-ru = "Новая версия"
-
-[opens_the_download_page]
-with = ["name"]
-en = "Usta {name}. Opens the download page"
-ru = "Usta {name}. Откроет страницу загрузки"
-
 [project_actions]
 en = "Project actions"
 ru = "Действия с проектом"

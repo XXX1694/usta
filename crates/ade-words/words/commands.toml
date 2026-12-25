@@ -357,3 +357,11 @@ ru = "Обычный размер текста"
 [usual_text_also]
 en = "reset text size zoom font"
 ru = "сбросить размер текста шрифт масштаб"
+
+[update_usta]
+en = "Update Usta"
+ru = "Обновить Usta"
+
+[update_usta_also]
+en = "new version release upgrade download check"
+ru = "новая версия выпуск обновление скачать проверить"

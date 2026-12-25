@@ -20,6 +20,7 @@ ade-host/src/serve.rs
 ade-host/src/signature.rs
 ade-host/src/windows.rs
 ade-mcp/
+ade-release/src
 ade-terminal/
 ade-ui/src/brands.rs
 ade-ui/src/contrast.rs

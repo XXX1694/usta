@@ -22,6 +22,7 @@ use crate::layout_memory;
 use crate::notify::Notifier;
 use crate::panel::Panel;
 use crate::project::ProjectView;
+use crate::release;
 use crate::session::SessionView;
 use crate::settings;
 use crate::sidebar::Sidebar;
@@ -53,7 +54,7 @@ pub struct Shell {
     kept_widths: (Pixels, Pixels),
     notifier: Notifier,
     _ages: Task<()>,
-    _subscriptions: [Subscription; 7],
+    _subscriptions: [Subscription; 8],
 }
 
 impl Shell {
@@ -99,6 +100,7 @@ impl Shell {
             sidebar.restore_folded(&kept.folded, cx);
             sidebar.restore_commits(kept.commits_hidden, kept.commits_height.map(px), cx);
         });
+        let updating = release::update(cx);
         let subscriptions = [
             cx.observe(&cockpit, |this, _, cx| {
                 this.drop_toasts_of_the_open_session(cx);
@@ -124,6 +126,11 @@ impl Shell {
                 }
             }),
             cx.observe(&columns, |this, _, cx| this.columns_changed(cx)),
+            cx.observe(&updating, |this, _, cx| {
+                if this.cockpit.read(cx).view() == CenterView::Settings {
+                    cx.notify();
+                }
+            }),
             Self::lets_go_of_command(window, cx),
         ];
         let ages = ages::kept_fresh(&cockpit, &sidebar, cx);

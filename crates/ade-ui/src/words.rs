@@ -16,6 +16,7 @@ pub trait Words: Sized {
     fn at_rest(self, cx: &App) -> Self;
     fn control(self, cx: &App) -> Self;
     fn offered(self, ink: Hsla, cx: &App) -> Self;
+    fn bright(self, cx: &App) -> Self;
     fn opens(self, cx: &App) -> Self;
 }
 
@@ -76,6 +77,19 @@ impl Words for Button {
                 .active(fill::pressed(cx)),
         )
         .font_weight(FontWeight::SEMIBOLD)
+    }
+
+    fn bright(self, cx: &App) -> Self {
+        let (ground, ink) = (cx.theme().foreground, cx.theme().background);
+        self.custom(
+            ButtonCustomVariant::new(cx)
+                .foreground(ink)
+                .hover_foreground(ink)
+                .hover(fill::control(cx))
+                .active(cx.theme().muted_foreground),
+        )
+        .bg(ground)
+        .font_weight(FontWeight::MEDIUM)
     }
 
     fn opens(self, cx: &App) -> Self {

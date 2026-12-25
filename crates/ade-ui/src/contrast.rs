@@ -102,6 +102,22 @@ fn text_reads_on_every_surface(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_words_of_a_bright_button_are_read(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        theme::apply(cx, false);
+        let theme = cx.theme();
+        for (place, surface) in [
+            ("at rest", theme.foreground),
+            ("under the pointer", fill::control(cx)),
+            ("pressed", theme.muted_foreground),
+        ] {
+            at_least(TEXT, "a bright button", theme.background, place, surface);
+        }
+    });
+}
+
+#[gpui_kit::test]
 fn controls_and_rings_stand_out_from_what_they_sit_on(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
