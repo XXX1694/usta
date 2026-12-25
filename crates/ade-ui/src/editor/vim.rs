@@ -9,7 +9,6 @@ use ade_lsp::Lead;
 use ade_vim::{Ask, Did, Mode, News, Scroll, View, Vim};
 use ade_words as say;
 use gpui_kit::component::input::{EditorState, Redo, RopeExt as _, Undo};
-use gpui_kit::prelude::*;
 use gpui_kit::{
     App, ClipboardItem, Context, Entity, Focusable as _, KeystrokeEvent, Subscription, Window,
 };

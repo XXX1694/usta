@@ -47,7 +47,7 @@ pub(super) fn key_of(stroke: &Keystroke, wants_a_letter: bool) -> Option<Key> {
 mod tests {
     use super::*;
 
-    fn stroke(written: &str, typed: Option<&str>) -> Keystroke {
+    fn stroke(written: &'static str, typed: Option<&str>) -> Keystroke {
         let mut stroke = Keystroke::parse(written).unwrap();
         stroke.key_char = typed.map(str::to_owned);
         stroke

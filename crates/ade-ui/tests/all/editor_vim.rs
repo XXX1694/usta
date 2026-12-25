@@ -24,7 +24,7 @@ impl Yard<'_> {
         self.has_vim();
     }
 
-    fn writes(&mut self, letters: &str) {
+    fn commands(&mut self, letters: &str) {
         for letter in letters.chars() {
             let key = match letter {
                 ' ' => "space".to_owned(),
@@ -40,7 +40,7 @@ impl Yard<'_> {
         self.page.read_with(self.cx, |page, _| mode(page))
     }
 
-    fn chosen(&self) -> std::ops::Range<usize> {
+    fn stands_on(&self) -> std::ops::Range<usize> {
         self.page.read_with(self.cx, |page, cx| {
             let field = page.front().unwrap().read(cx).field().unwrap();
             field.read(cx).selected_range()
@@ -61,22 +61,22 @@ fn letters_are_letters_until_vim_is_chosen(cx: &mut TestAppContext) {
 fn commands_change_the_text_and_insert_writes_into_it(cx: &mut TestAppContext) {
     let mut yard = yard(cx, &SHOP);
     yard.stands_with_vim(TEXT);
-    yard.writes("dw");
+    yard.commands("dw");
     assert_eq!(yard.text(), "two three\nfour five\n");
     assert_eq!(yard.mode(), Some(Mode::Normal));
-    yard.writes("w");
-    assert_eq!(yard.chosen(), 4..4);
-    yard.writes("cw");
+    yard.commands("w");
+    assert_eq!(yard.stands_on(), 4..4);
+    yard.commands("cw");
     assert_eq!(yard.mode(), Some(Mode::Insert));
     yard.types("3 ");
     yard.presses("escape");
     assert_eq!(yard.text(), "two 3 \nfour five\n");
-    yard.writes("j0.");
+    yard.commands("j0.");
     assert_eq!(yard.text(), "two 3 \n3  five\n");
-    yard.writes("ve");
+    yard.commands("ve");
     assert_eq!(yard.mode(), Some(Mode::Visual));
-    assert_eq!(yard.chosen(), 8..14);
-    yard.writes("d");
+    assert_eq!(yard.stands_on(), 8..14);
+    yard.commands("d");
     assert_eq!(yard.text(), "two 3 \n3\n");
 }
 
@@ -84,9 +84,9 @@ fn commands_change_the_text_and_insert_writes_into_it(cx: &mut TestAppContext) {
 fn what_vim_did_is_undone_by_one_letter(cx: &mut TestAppContext) {
     let mut yard = yard(cx, &SHOP);
     yard.stands_with_vim(TEXT);
-    yard.writes("dd");
+    yard.commands("dd");
     assert_eq!(yard.text(), "four five\n");
-    yard.writes("u");
+    yard.commands("u");
     frame(yard.cx);
     assert_eq!(yard.text(), TEXT);
     assert_eq!(yard.mode(), Some(Mode::Normal));
@@ -100,7 +100,7 @@ fn commands_after_a_colon_save_and_close(cx: &mut TestAppContext) {
     let mut yard = yard(cx, &SHOP);
     yard.stands_with_vim(TEXT);
     let path = yard.path("lib/total.dart");
-    yard.writes("dd");
+    yard.commands("dd");
     yard.presses(": w enter");
     wait_until(yard.cx, "the file to be written", |_| {
         fs::read_to_string(&path).unwrap() == "four five\n"
@@ -122,7 +122,7 @@ fn the_shortcuts_of_the_mac_stay(cx: &mut TestAppContext) {
     yard.cx.update(|_, cx| shortcuts::bind_keys(cx));
     yard.stands_with_vim(TEXT);
     let path = yard.path("lib/total.dart");
-    yard.writes("dd");
+    yard.commands("dd");
     yard.presses("cmd-s");
     wait_until(yard.cx, "the file to be written", |_| {
         fs::read_to_string(&path).unwrap() == "four five\n"

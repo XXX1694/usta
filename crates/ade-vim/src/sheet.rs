@@ -50,10 +50,6 @@ impl<'a> Sheet<'a> {
         self.text.to_mut().replace_range(place, new);
     }
 
-    pub(crate) fn is_touched(&self) -> bool {
-        self.touched.is_some()
-    }
-
     pub(crate) fn edit(&self) -> Option<(Range<usize>, String)> {
         let touched = self.touched?;
         let new = self.text[touched.from..touched.new_end].to_owned();
