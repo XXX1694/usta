@@ -23,13 +23,12 @@ pub struct EarlierTitle {
     pub updated_at: DateTime<Utc>,
 }
 
-pub(super) const HISTORY: [&str; 6] = [
+pub(super) const HISTORY: [&str; 5] = [
     "trace_events",
     "activity_items",
     "handoff_packets",
     "unsent",
     "session_commits",
-    "message_points",
 ];
 const NOT_HELD: &str = "id NOT IN (SELECT value FROM json_each(?1))";
 
