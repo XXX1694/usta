@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_core::{EventBus, SessionId, WindowId};
+use ade_core::{EventBus, SessionId, WindowId, journal};
 use ade_host::{Link, Place};
 use ade_terminal::{SpawnOptions, Terminal, TerminalEvent};
 use gpui_kit::{Context, Focusable as _, Window};
@@ -51,6 +51,10 @@ pub fn link_to_the_host(
         return None;
     };
     let place = Place::of(data).keeping(store);
+    let place = match journal::folder() {
+        Some(folder) => place.noting_in(folder),
+        None => place,
+    };
     let link = Link::begins(runtime, place, program, WindowId::new(), Some(bus));
     Some(Arc::new(link))
 }
