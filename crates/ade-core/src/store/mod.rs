@@ -13,6 +13,7 @@ mod project;
 mod renew;
 mod requests;
 mod session;
+mod spending;
 mod trace;
 mod unsent;
 

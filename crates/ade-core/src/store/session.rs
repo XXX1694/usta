@@ -248,7 +248,7 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
             session.rested_at.map(millis),
         ],
     )?;
-    Ok(())
+    spending::note(connection, session)
 }
 
 impl Store {

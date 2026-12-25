@@ -1,0 +1,62 @@
+[usage]
+en = "Usage"
+ru = "Расход"
+
+[most_of_the_week]
+with = ["project"]
+en = "Most of the week went to {project}."
+ru = "Больше всего за неделю ушло на {project}."
+
+[most_of_the_month]
+with = ["project"]
+en = "Most of the month went to {project}."
+ru = "Больше всего за месяц ушло на {project}."
+
+[estimate]
+en = "An estimate in API prices. Your plan is not billed by it."
+ru = "Оценка в ценах API. По подписке столько не списывают."
+
+[seven_days]
+en = "7 days"
+ru = "7 дней"
+
+[thirty_days]
+en = "30 days"
+ru = "30 дней"
+
+[projects]
+en = "Projects"
+ru = "Проекты"
+
+[models]
+en = "Models"
+ru = "Модели"
+
+[sessions]
+en = "Sessions"
+ru = "Сессии"
+
+[other]
+en = "Other"
+ru = "Прочее"
+
+[unknown_model]
+en = "Unknown model"
+ru = "Неизвестная модель"
+
+[total]
+en = "Total"
+ru = "Всего"
+
+[dollars]
+with = ["sum"]
+en = "${sum}"
+ru = "${sum}"
+
+[nothing]
+en = "Nothing was spent in these days."
+ru = "За эти дни ничего не потрачено."
+
+[counting]
+en = "Counting…"
+ru = "Считаю…"

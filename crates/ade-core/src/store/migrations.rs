@@ -145,6 +145,16 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE sessions ADD COLUMN attention_fact TEXT;",
     "ALTER TABLE sessions ADD COLUMN rested_at INTEGER;
     ALTER TABLE sessions ADD COLUMN seen_at INTEGER;",
+    "CREATE TABLE IF NOT EXISTS spending (
+        session_id TEXT NOT NULL,
+        project_id TEXT,
+        day TEXT NOT NULL,
+        model TEXT NOT NULL,
+        dollars REAL NOT NULL,
+        PRIMARY KEY (session_id, day, model)
+    );
+    CREATE INDEX IF NOT EXISTS spending_by_day ON spending (day);
+    CREATE TABLE IF NOT EXISTS spending_totals (session_id TEXT PRIMARY KEY NOT NULL, total REAL NOT NULL);",
 ];
 
 pub(super) fn supported_version() -> u32 {

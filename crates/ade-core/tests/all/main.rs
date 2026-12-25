@@ -41,6 +41,7 @@ mod store_private;
 mod store_projects;
 mod store_requests;
 mod store_roots;
+mod store_spending;
 mod store_sql;
 mod store_trouble;
 mod store_unsent;

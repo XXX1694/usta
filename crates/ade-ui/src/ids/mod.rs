@@ -20,6 +20,7 @@ mod readiness;
 mod shelf;
 mod subagent;
 mod team;
+mod usage;
 mod win;
 mod worktrees;
 
@@ -40,6 +41,7 @@ pub use readiness::*;
 pub use shelf::*;
 pub use subagent::*;
 pub use team::*;
+pub use usage::*;
 pub use win::*;
 pub use worktrees::*;
 

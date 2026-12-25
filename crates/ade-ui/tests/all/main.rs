@@ -139,6 +139,7 @@ mod session_memory;
 mod session_questions;
 mod session_toasts;
 mod sessions_manage;
+mod settings_usage;
 mod sharing;
 mod shelf;
 mod shelf_waiting;
