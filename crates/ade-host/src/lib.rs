@@ -38,4 +38,4 @@ pub use processes::program_of_the_host;
 pub use queue::Probe;
 pub use serve::{BUILD, run, run_feeling};
 pub use start::{READY, StartError, enter, reach};
-pub use stop::{StopError, Stopped, stop};
+pub use stop::{StopError, Stopped, stop, stop_for_the_person};

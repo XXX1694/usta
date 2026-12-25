@@ -153,8 +153,12 @@ impl Link {
         let _ = self.orders.send(Order::Lend(tools));
     }
 
-    pub fn stops_all(&self) -> impl Future<Output = bool> + Send + use<> {
+    pub fn stops_all(&self, by_the_person: bool) -> impl Future<Output = bool> + Send + use<> {
         let (answer, stopped) = oneshot::channel();
+        if by_the_person {
+            let ask = QueueAsk::new(QueueDo::WaitForThePerson);
+            let _ = self.orders.send(Order::Queue(ask, oneshot::channel().0));
+        }
         let is_asked = self.orders.send(Order::StopAll(answer)).is_ok();
         let (place, program) = (self.place.clone(), self.program.clone());
         let ended = self.runtime.spawn(async move {

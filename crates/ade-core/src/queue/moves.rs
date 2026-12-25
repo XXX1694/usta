@@ -25,6 +25,7 @@ pub enum QueueNews {
         continue_at: Option<DateTime<Utc>>,
     },
     WaitsUntil(DateTime<Utc>),
+    IsPutAside,
     GoesOn {
         agent_lives: bool,
     },
@@ -165,6 +166,13 @@ impl QueuedTask {
             (Step::Working, News::ReserveReached { continue_at }) => {
                 task.waits_for_the_plan(QueueReason::Reserve, continue_at, at)
             }
+            (Step::Starting | Step::Working | Step::Asked | Step::Checking, News::IsPutAside)
+                if self.started_at.is_some() =>
+            {
+                let mut task = task.goes(Step::Limited, Some(QueueReason::Paused), at);
+                task.stops += 1;
+                task
+            }
             (Step::Limited, News::WaitsUntil(until)) => {
                 let mut task = task;
                 task.continue_at = Some(until);
@@ -176,11 +184,12 @@ impl QueuedTask {
                     false => Step::Starting,
                 };
                 let was_a_fall = matches!(task.reason, Some(QueueReason::Fault(_)));
+                let was_put_aside = task.reason == Some(QueueReason::Paused);
                 let mut task = task.goes(step, None, at);
                 if was_a_fall {
                     return Ok(task.sending(SendWhy::Mend));
                 }
-                task.resets += 1;
+                task.resets += u32::from(!was_put_aside);
                 return Ok(task.sending(SendWhy::Reset));
             }
             (

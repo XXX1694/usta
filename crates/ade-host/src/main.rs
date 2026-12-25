@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use ade_core::{EventBus, journal};
 use ade_host::parent::{RAISED, Watched, watches_over};
-use ade_host::{Place, READY, Stopped, claim_or_find, raises, run, stop};
+use ade_host::{Place, READY, Stopped, claim_or_find, raises, run, stop_for_the_person};
 use ade_words::{self as say, Tongue};
 use anyhow::{Context as _, bail};
 use tracing_subscriber::layer::SubscriberExt as _;
@@ -134,7 +134,7 @@ fn holds(place: &Place) -> anyhow::Result<()> {
 }
 
 fn ends(place: &Place) -> anyhow::Result<()> {
-    let said = match runtime()?.block_on(stop(place))? {
+    let said = match runtime()?.block_on(stop_for_the_person(place))? {
         Stopped::NobodyWasThere => say::host::nobody().to_owned(),
         Stopped::Agents(count) => say::host::stopped(count),
         Stopped::ByForce => say::host::by_force().to_owned(),

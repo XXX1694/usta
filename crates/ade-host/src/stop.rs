@@ -3,7 +3,7 @@ use std::io;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::WindowId;
+use ade_core::{QueueAsk, QueueDo, WindowId};
 use tokio::io::AsyncWriteExt as _;
 use tokio::net::UnixStream;
 use tokio::time::{Instant, sleep, timeout};
@@ -83,6 +83,14 @@ async fn are_gone(sessions: &BTreeSet<u32>, within: Duration) -> bool {
 }
 
 pub async fn stop(place: &Place) -> Result<Stopped, StopError> {
+    stops(place, false).await
+}
+
+pub async fn stop_for_the_person(place: &Place) -> Result<Stopped, StopError> {
+    stops(place, true).await
+}
+
+async fn stops(place: &Place, by_the_person: bool) -> Result<Stopped, StopError> {
     let was_raising = !is_held(place)? && keeps_from_raising(place).await?;
     if !is_held(place)? {
         return Ok(match was_raising {
@@ -90,7 +98,7 @@ pub async fn stop(place: &Place) -> Result<Stopped, StopError> {
             false => Stopped::NobodyWasThere,
         });
     }
-    match timeout(ANSWERS, asks(place)).await {
+    match timeout(ANSWERS, asks(place, by_the_person)).await {
         Ok(Ok(Some(count))) if is_free(place, DIES).await? => return Ok(Stopped::Agents(count)),
         Ok(Err(StopError::Wire(error))) => return Err(error.into()),
         _ => {}
@@ -124,7 +132,7 @@ async fn keeps_from_raising(place: &Place) -> Result<bool, StopError> {
     Err(StopError::Stays)
 }
 
-async fn asks(place: &Place) -> Result<Option<usize>, StopError> {
+async fn asks(place: &Place, by_the_person: bool) -> Result<Option<usize>, StopError> {
     let mut stream = UnixStream::connect(&place.socket).await?;
     if !is_the_host_behind(&stream, None).await {
         return Ok(None);
@@ -138,6 +146,11 @@ async fn asks(place: &Place) -> Result<Option<usize>, StopError> {
     if let Err(error) = greets(&mut stream, None, hello).await {
         tracing::warn!(%error, "the host does not hear that it should stop");
         return Ok(None);
+    }
+    if by_the_person {
+        let waits = QueueAsk::new(QueueDo::WaitForThePerson);
+        let waits = ToHost::Queue(waits).frame()?;
+        stream.write_all(&waits.bytes()?).await?;
     }
     let stop = ToHost::Stop(When::Now).frame()?;
     stream.write_all(&stop.bytes()?).await?;

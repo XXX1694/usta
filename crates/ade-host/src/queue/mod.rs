@@ -56,6 +56,7 @@ pub(crate) struct Grounds {
 pub(crate) enum Word {
     Asked(QueueAsk, oneshot::Sender<Result<(), DraftRefused>>),
     Outfit(Outfit),
+    Rests(oneshot::Sender<()>),
     Tells(Arc<Outbox>),
     Ready(QueueTaskId, Result<Ready, QueueReason>),
     SetUp(QueueTaskId, Option<String>),
@@ -101,6 +102,12 @@ impl Queue {
         let (tell, told) = oneshot::channel();
         let _ = self.words.send(Word::Asked(ask, tell));
         told.await.unwrap_or(Ok(()))
+    }
+
+    pub(crate) async fn rests(&self) {
+        let (tell, told) = oneshot::channel();
+        let _ = self.words.send(Word::Rests(tell));
+        let _ = told.await;
     }
 
     pub(crate) fn wears(&self, outfit: Outfit) {

@@ -325,6 +325,32 @@ async fn a_host_that_left_goes_on_with_what_waited() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn who_was_stopped_by_the_person_goes_on_when_the_person_says_so() {
+    let mut yard = Yard::opens().await;
+    fs::write(yard.at("holds-on"), "").unwrap();
+    let id = yard.adds(yard.draft("this will crash")).await;
+    let went_on = |task: &QueuedTask| task.mended && task.step == QueueStep::Working;
+    yard.until("it to go on after its fall", went_on).await;
+    let shop = yard.shop.clone();
+    yard.asks(QueueDo::WaitForThePerson).await;
+    drop(yard.window);
+    let folder = yard.house.stops().await;
+    let kept = Store::open(&folder.path().join("usta.db")).unwrap();
+    assert!(kept.queue_rules().unwrap().paused);
+    fs::remove_file(folder.path().join("holds-on")).unwrap();
+    let mut yard = Yard::over(folder, shop).await;
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert_eq!(
+        yard.read("heard"),
+        "this will crash\ncontinue\n",
+        "nobody asked"
+    );
+    yard.asks(QueueDo::Resume).await;
+    yard.is_in(id, QueueStep::Done).await;
+    assert_eq!(yard.read("heard"), "this will crash\ncontinue\ncontinue\n");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn the_reserve_stops_a_task_in_the_middle_until_the_person_spends_it() {
     let mut yard = Yard::opens().await;
     let id = yard.adds(yard.draft("this uses the plan")).await;

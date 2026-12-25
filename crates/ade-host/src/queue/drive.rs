@@ -225,6 +225,10 @@ impl Drive {
             Word::Asked(ask, tell) => {
                 let _ = tell.send(self.is_asked(ask).await);
             }
+            Word::Rests(tell) => {
+                self.puts_aside_who_works().await;
+                let _ = tell.send(());
+            }
             Word::Outfit(outfit) => self.wears(outfit).await,
             Word::Tells(outbox) => {
                 self.tells(&outbox);

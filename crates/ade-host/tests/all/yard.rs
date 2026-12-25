@@ -61,6 +61,7 @@ while IFS= read -r line; do
   *crash*) exit 3 ;;
   continue)
     [ ! -e '@ROOT@/falls-again' ] || exit 3
+    while [ -e '@ROOT@/holds-on' ]; do sleep 0.05; done
     costs 0.75
     ;;
   *uses*)

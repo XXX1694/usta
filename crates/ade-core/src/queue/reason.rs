@@ -102,6 +102,7 @@ impl QueueReason {
                     | Why::Model(_)
                     | Why::Unnamed
                     | Why::Reserve
+                    | Why::Paused
                     | Why::Fault(Cause::Offline | Cause::ServerFault | Cause::Overloaded)
             ),
             QueueStep::Done => matches!(self, Why::AsksInWords),
