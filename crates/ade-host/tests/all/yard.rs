@@ -227,7 +227,7 @@ impl Yard {
             let (status, gate) = (it.agent_status, it.gate_status);
             let times = [it.turn_started_at, it.rested_at, it.heard_at];
             let (does, id) = (&it.activity, it.id);
-            format!("{id} {status:?} {gate:?} {does:?} turn, rest, heard {times:?}")
+            format!("{id} {status:?}, checks {gate:?}, {does:?}, turn, rest, heard {times:?}")
         };
         let sessions: Vec<String> = sessions.iter().map(of).collect();
         let sends = store.sends().unwrap();
