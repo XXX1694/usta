@@ -156,7 +156,7 @@ impl Triage {
                 if let Some(stood) = stood {
                     cockpit.puts_the_panel_back(stood, cx);
                 }
-                cockpit.open_session(matter.session, cx);
+                cockpit.open_chat(matter.session, cx);
                 return None;
             }
             let stands = stood.unwrap_or_else(|| cockpit.the_panel_stands());

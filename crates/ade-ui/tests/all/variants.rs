@@ -5,13 +5,15 @@ use ade_core::{
     QueuedTask, Size, TaskSession, VariantCheck, VariantChecks, VariantDraft, VariantGroup,
     VariantGroupId, VariantPicture, VariantsDraft, time,
 };
-use ade_ui::cockpit::CenterView;
+use ade_git::Met;
+use ade_ui::cockpit::{Between, CenterView};
 use ade_ui::{Shell, ids};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::keys::{bind, press};
 use crate::support::pointer::{bounds, click_on};
+use crate::support::triage::{KEY, asks};
 use crate::support::wakeups::{UNTIL_IT_STANDS, pass};
 use crate::support::{cockpit, feed, frame, open, project, session};
 
@@ -314,6 +316,50 @@ fn a_key_alone_never_takes_a_variant(cx: &mut TestAppContext) {
     frame(cx);
     let shown = cockpit(&shell, cx).read_with(cx, |it, _| it.shown_session());
     assert_eq!(shown, Some(tried.group.variants[2].session));
+}
+
+#[gpui_kit::test]
+fn variants_of_one_task_do_not_collide_with_each_other(cx: &mut TestAppContext) {
+    let mut tried = Tried::so_many(2);
+    tried.goes(&[QueueStep::Working; 2]);
+    let folders = ["/slots/one", "/slots/two"];
+    for (session, folder) in tried.sessions.iter_mut().zip(folders) {
+        session.project_root = folder.into();
+    }
+    let (shell, cx) = tried.opens(cx);
+    let found = |cx: &mut VisualTestContext| {
+        let between = Between {
+            roots: folders.map(Into::into),
+            files: vec![Met {
+                path: "lib/total.dart".to_owned(),
+                places: 2,
+            }],
+        };
+        cockpit(&shell, cx).update(cx, |it, cx| {
+            it.show_collisions(vec![between], cx);
+            it.collisions().len()
+        })
+    };
+    assert_eq!(found(cx), 0);
+    feed(&shell, cx, vec![BusEvent::VariantsGone(tried.group.id)]);
+    assert_eq!(found(cx), 1, "two usual sessions do");
+}
+
+#[gpui_kit::test]
+fn the_pass_over_what_waits_opens_the_chat_of_the_variant_that_asks(cx: &mut TestAppContext) {
+    let mut tried = Tried::so_many(3);
+    tried.goes(&[QueueStep::Done, QueueStep::Asked, QueueStep::Working]);
+    let (shell, cx) = tried.opens(cx);
+    let asking = tried.sessions[1].clone();
+    let card = asks(&asking, "Bash", "npm install");
+    feed(&shell, cx, vec![BusEvent::Trace(Arc::new(card))]);
+    let waiting = cockpit(&shell, cx).read_with(cx, |it, _| it.all_that_waits());
+    let waiting: Vec<_> = waiting.iter().map(|matter| matter.session).collect();
+    assert_eq!(waiting, [asking.id], "the group waits once");
+    press(cx, KEY);
+    frame(cx);
+    let shown = cockpit(&shell, cx).read_with(cx, |it, _| it.shown_session());
+    assert_eq!(shown, Some(asking.id));
 }
 
 #[gpui_kit::test]
