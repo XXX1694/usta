@@ -161,7 +161,7 @@ impl Triage {
             }
             let stands = stood.unwrap_or_else(|| cockpit.the_panel_stands());
             cockpit.review_session(matter.session, cx);
-            Some(stands).filter(|_| is_a_run)
+            is_a_run.then_some(stands)
         });
         self.panel_stood = kept;
         let this = cx.weak_entity();

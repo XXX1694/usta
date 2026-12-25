@@ -178,13 +178,19 @@ fn keys_step_through_the_sessions_in_the_order_of_the_sidebar(cx: &mut TestAppCo
     press(cx, "cmd-shift-a");
     assert_eq!(shown(&cockpit, cx).1, Some(waiting[1]));
     press(cx, "cmd-shift-a");
+    assert_eq!(shown(&cockpit, cx).1, Some(waiting[0]));
+    press(cx, "cmd-shift-a");
     assert_eq!(
         shown(&cockpit, cx).1,
         Some(waiting[0]),
-        "and wraps around too"
+        "the pass is over and leads back to where it began"
     );
     press(cx, "cmd-shift-a");
-    assert_eq!(shown(&cockpit, cx).1, Some(waiting[1]));
+    assert_eq!(
+        shown(&cockpit, cx).1,
+        Some(waiting[1]),
+        "and the next one begins anew"
+    );
 
     press(cx, "cmd-shift-h");
     assert_eq!(shown(&cockpit, cx), (CenterView::Home, None));

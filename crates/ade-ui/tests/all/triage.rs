@@ -115,7 +115,7 @@ impl Desk<'_> {
         frame(self.cx);
     }
 
-    fn presses(&mut self, key: &str, is_held: bool) {
+    fn presses(&mut self, key: &'static str, is_held: bool) {
         let keystroke = Keystroke::parse(key).unwrap();
         self.cx.simulate_event(KeyDownEvent {
             keystroke,
@@ -125,7 +125,7 @@ impl Desk<'_> {
         frame(self.cx);
     }
 
-    fn lets_go_of(&mut self, key: &str) {
+    fn lets_go_of(&mut self, key: &'static str) {
         let keystroke = Keystroke::parse(key).unwrap();
         self.cx.simulate_event(KeyUpEvent { keystroke });
         frame(self.cx);
