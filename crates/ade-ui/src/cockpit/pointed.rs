@@ -3,13 +3,13 @@ use std::path::PathBuf;
 
 use ade_core::SessionId;
 use ade_core::pointed::Pointed;
+use ade_words as say;
 use gpui_kit::{App, AppContext as _, Task};
 use image::imageops::{self, FilterType};
 use image::{ImageFormat, RgbImage};
 
 use super::Cockpit;
 
-const NO_PICTURE: &str = "the live screen gave no picture";
 const LONGEST: u32 = 1568;
 
 fn fitted(shot: RgbImage) -> RgbImage {
@@ -23,7 +23,7 @@ fn fitted(shot: RgbImage) -> RgbImage {
 }
 
 fn encoded(shot: Option<RgbImage>) -> io::Result<Vec<u8>> {
-    let shot = fitted(shot.ok_or_else(|| io::Error::other(NO_PICTURE))?);
+    let shot = fitted(shot.ok_or_else(|| io::Error::other(say::point::no_picture()))?);
     let mut png = Cursor::new(Vec::new());
     shot.write_to(&mut png, ImageFormat::Png)
         .map_err(io::Error::other)?;
