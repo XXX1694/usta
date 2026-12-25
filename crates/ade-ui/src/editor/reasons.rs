@@ -203,7 +203,7 @@ mod tests {
         let joined = [Reason::Joined(2)];
         assert_eq!(
             said_of(Some("Claude"), &joined, Tongue::Russian),
-            "Claude изменил здесь ещё 2 места. Ваши правки целы. | Показать, Отменить | "
+            "Claude изменил здесь 2 других места. Ваши правки целы. | Показать, Отменить | "
         );
         assert_eq!(
             said(&[Reason::Joined(1)], Tongue::English),

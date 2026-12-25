@@ -129,12 +129,12 @@ ru = "ещё {n}"
 [he_joined]
 with = ["n: count", "who"]
 en = { one = "{who} changed {n} other place here. Your edits are intact.", other = "{who} changed {n} other places here. Your edits are intact." }
-ru = { one = "{who} изменил здесь ещё {n} место. Ваши правки целы.", few = "{who} изменил здесь ещё {n} места. Ваши правки целы.", many = "{who} изменил здесь ещё {n} мест. Ваши правки целы." }
+ru = { one = "{who} изменил здесь {n} другое место. Ваши правки целы.", few = "{who} изменил здесь {n} других места. Ваши правки целы.", many = "{who} изменил здесь {n} других мест. Ваши правки целы." }
 
 [the_disk_joined]
 with = ["n: count"]
 en = { one = "{n} other place changed on disk. Your edits are intact.", other = "{n} other places changed on disk. Your edits are intact." }
-ru = { one = "На диске изменилось ещё {n} место. Ваши правки целы.", few = "На диске изменились ещё {n} места. Ваши правки целы.", many = "На диске изменилось ещё {n} мест. Ваши правки целы." }
+ru = { one = "На диске изменилось {n} другое место. Ваши правки целы.", few = "На диске изменились {n} других места. Ваши правки целы.", many = "На диске изменилось {n} других мест. Ваши правки целы." }
 
 [show]
 en = "Show"
