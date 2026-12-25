@@ -83,6 +83,7 @@ pub enum Scene {
     PrTalk,
     PrMerged,
     PrForm,
+    Road,
 }
 
 pub struct Staged {
@@ -97,7 +98,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 36] = [
+    pub const ALL: [Scene; 37] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::ChatSent,
@@ -134,6 +135,7 @@ impl Scene {
         Scene::PrTalk,
         Scene::PrMerged,
         Scene::PrForm,
+        Scene::Road,
     ];
 
     pub fn name(self) -> &'static str {
@@ -174,6 +176,7 @@ impl Scene {
             Scene::PrTalk => "pr-talk",
             Scene::PrMerged => "pr-merged",
             Scene::PrForm => "pr-form",
+            Scene::Road => "road",
         }
     }
 
@@ -214,7 +217,12 @@ impl Scene {
     pub fn has_a_pr(self) -> bool {
         matches!(
             self,
-            Scene::PrFailed | Scene::PrGreen | Scene::PrTalk | Scene::PrMerged | Scene::PrForm
+            Scene::PrFailed
+                | Scene::PrGreen
+                | Scene::PrTalk
+                | Scene::PrMerged
+                | Scene::PrForm
+                | Scene::Road
         )
     }
 
@@ -256,6 +264,7 @@ impl Scene {
             Scene::PrFailed | Scene::PrGreen | Scene::PrTalk | Scene::PrMerged | Scene::PrForm => {
                 &rested::SENT
             }
+            Scene::Road => &rested::ON_THE_ROAD,
         }
     }
 

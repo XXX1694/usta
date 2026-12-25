@@ -21,6 +21,17 @@ impl Sample {
     pub(crate) fn commit(&mut self, subject: &str, seconds: i64, parents: &[CommitId]) -> CommitId {
         let number = u32::try_from(self.telling.commits.len() + 1).unwrap_or(u32::MAX);
         let id = CommitId::numbered(number);
+        self.commit_called(id, subject, seconds, parents);
+        id
+    }
+
+    pub(crate) fn commit_called(
+        &mut self,
+        id: CommitId,
+        subject: &str,
+        seconds: i64,
+        parents: &[CommitId],
+    ) {
         self.telling.commits.push(Commit {
             id,
             parents: parents.into(),
@@ -28,7 +39,6 @@ impl Sample {
             author: Arc::clone(&self.author),
             seconds,
         });
-        id
     }
 
     pub(crate) fn written_by(&mut self, author: &str) {

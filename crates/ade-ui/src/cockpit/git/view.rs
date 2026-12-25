@@ -2,12 +2,14 @@ use std::path::Path;
 
 use ade_core::DiffStat;
 use ade_core::forge::Repo;
-use ade_git::{FileDiff, FileStatus, GitError, Halfway, Seen, Snapshot};
+use ade_git::{FileDiff, FileStatus, GitError, Halfway, Made, Seen, Since, Snapshot, commits_made};
 use ade_words as say;
 
 use crate::commits::Server;
 
 const DETACHED: &str = "detached";
+const ORIGIN: &str = "origin/";
+const MOST_MADE: usize = 6;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Review {
@@ -38,6 +40,27 @@ pub struct GitView {
     pub server: Option<&'static str>,
     pub repo: Option<Repo>,
     pub under_way: Option<Halfway>,
+    pub made: Vec<Made>,
+}
+
+fn is_on_a_copy_of_its_own(snapshot: &Snapshot) -> bool {
+    let branch = snapshot.branch.as_ref();
+    let own = branch.map(|branch| format!("{ORIGIN}{branch}"));
+    own.is_some() && snapshot.upstream == own
+}
+
+fn made(root: &Path, snapshot: &Snapshot, base: Option<&str>) -> Vec<Made> {
+    if snapshot.head.is_none() {
+        return Vec::new();
+    }
+    let base = base.filter(|base| snapshot.branch.as_deref() != Some(base));
+    let is_unsent = is_on_a_copy_of_its_own(snapshot) && snapshot.ahead > 0;
+    let since = match base {
+        _ if is_unsent => Since::TheServer,
+        Some(base) => Since::Base(base),
+        None => Since::TheOneBefore,
+    };
+    commits_made(root, since, MOST_MADE).unwrap_or_default()
 }
 
 impl GitView {
@@ -52,6 +75,10 @@ impl GitView {
             _ => 0,
         };
         let address = ade_git::origin_address(root);
+        let made = match files.is_empty() {
+            true => made(root, &snapshot, base.as_deref()),
+            false => Vec::new(),
+        };
         Ok(Self {
             snapshot,
             files,
@@ -61,6 +88,7 @@ impl GitView {
             server: address.as_deref().and_then(|at| Server::at(at).name()),
             repo: address.as_deref().and_then(Repo::at),
             under_way: ade_git::under_way(root),
+            made,
         })
     }
 
@@ -93,6 +121,10 @@ impl GitView {
     pub fn has_a_commit(&self) -> bool {
         let mut files = self.files.iter();
         self.staged().next().is_some() || files.any(|file| !ade_git::is_a_secret(file))
+    }
+
+    pub fn is_on_a_copy_of_its_own(&self) -> bool {
+        is_on_a_copy_of_its_own(&self.snapshot)
     }
 
     pub fn on_base(&self) -> bool {

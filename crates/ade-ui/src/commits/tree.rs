@@ -26,7 +26,7 @@ use super::shape::{Shape, uncut};
 use super::{state, words};
 use crate::cockpit::Cockpit;
 use crate::ids;
-use crate::motion::Edge;
+use crate::motion::{Edge, now};
 use crate::page::rolled;
 use crate::tokens::{commits as token, space};
 
@@ -241,7 +241,11 @@ impl Tree {
             return Arriving::NOTHING;
         };
         let edge = Edge::shown(true, Some(arrived.at), window, cx);
-        Arriving::new(arrived.rows, edge, stood)
+        let arriving = Arriving::new(arrived.rows, edge, stood);
+        match cx.reduce_motion() {
+            true => arriving,
+            false => arriving.since(now(cx).saturating_duration_since(arrived.at)),
+        }
     }
 
     fn rows(&self, look: Rc<Look>, window: &Window, cx: &Context<Self>) -> impl IntoElement {

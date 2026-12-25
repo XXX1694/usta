@@ -16,6 +16,19 @@ const RUSSIAN: [&str; 11] = [
     "девять",
     "десять",
 ];
+const KAZAKH: [&str; 11] = [
+    "нөл",
+    "бір",
+    "екі",
+    "үш",
+    "төрт",
+    "бес",
+    "алты",
+    "жеті",
+    "сегіз",
+    "тоғыз",
+    "он",
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Plural {
@@ -49,7 +62,7 @@ pub fn spelled(count: usize) -> String {
     let words = match tongue() {
         Tongue::English => ENGLISH.get(count),
         Tongue::Russian => RUSSIAN.get(count),
-        Tongue::Kazakh => None,
+        Tongue::Kazakh => KAZAKH.get(count),
     };
     words.map_or_else(|| count.to_string(), |word| (*word).to_owned())
 }

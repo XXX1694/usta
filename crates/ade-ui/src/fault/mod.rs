@@ -9,7 +9,6 @@ mod report;
 mod server;
 mod stage;
 mod storage;
-mod strip;
 mod way_back;
 mod worktree;
 
@@ -29,7 +28,6 @@ pub(crate) use storage::{
     about_a_stray, about_a_stumble, about_deafness, about_history, about_one_unheard, about_outage,
     about_settings, about_unguarded_time,
 };
-pub(crate) use strip::strip;
 pub(crate) use worktree::{
     FULL, about_a_changed_worktree, about_conflict, about_neighbour, about_worktree,
 };
@@ -168,7 +166,7 @@ pub(crate) mod rules {
     ];
 
     pub(crate) fn hold_for(faults: &[Fault]) {
-        for tongue in [Tongue::English, Tongue::Russian] {
+        for tongue in Tongue::ALL {
             let _here = here(tongue);
             hold_here_for(faults);
         }

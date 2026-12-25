@@ -22,13 +22,18 @@ pub fn is_in_the_history(root: &Path, sha: &str) -> bool {
     is_a_name && Git::at(root).succeeds(&asks).unwrap_or_default()
 }
 
-pub fn subjects_since(root: &Path, base: &str, most: usize) -> Result<Vec<String>, GitError> {
+pub(crate) fn where_it_left(git: &Git<'_>, base: &str) -> Result<String, GitError> {
     let theirs = format!("refs/remotes/origin/{base}");
-    let git = Git::at(root);
-    let from = match git.succeeds(&["rev-parse", "--quiet", "--verify", &theirs])? {
+    let is_there = git.succeeds(&["rev-parse", "--quiet", "--verify", &theirs])?;
+    Ok(match is_there {
         true => theirs,
         false => format!("refs/heads/{base}"),
-    };
+    })
+}
+
+pub fn subjects_since(root: &Path, base: &str, most: usize) -> Result<Vec<String>, GitError> {
+    let git = Git::at(root);
+    let from = where_it_left(&git, base)?;
     let (count, range) = (format!("--max-count={most}"), format!("{from}..HEAD"));
     let asks = ["log", "--no-merges", "--format=%s", &count, &range, "--"];
     let told = String::from_utf8_lossy(&git.run(&asks)?).into_owned();

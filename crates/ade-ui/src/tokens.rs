@@ -3,6 +3,7 @@ use std::sync::{Arc, LazyLock};
 use gpui_kit::{BoxShadow, FontFeatures, FontWeight, Hsla, Pixels, Rgba, Styled, point, px};
 
 pub mod answer;
+pub mod bar;
 pub mod beside;
 pub mod commits;
 pub mod crew;
@@ -14,8 +15,11 @@ pub mod home;
 pub mod kit;
 pub mod motion;
 pub mod news;
+pub mod night;
 pub mod reading;
+pub mod road;
 pub mod scale;
+pub mod score;
 pub mod services;
 pub mod share;
 pub mod shelf;
@@ -39,6 +43,7 @@ pub mod space {
     pub const S10: Pixels = px(40.);
     pub const S12: Pixels = px(48.);
     pub const ICON_EDGE: Pixels = px(6.);
+    pub const GLYPH: Pixels = px(9.);
     pub const CARD: Pixels = S4;
     pub const CARD_GAP: Pixels = S2;
 }
@@ -347,6 +352,7 @@ pub mod press {
     pub const TIGHT: Pixels = px(6.);
     pub const STOP: Size = at(52.);
     pub const ANSWER: Size = at(68.);
+    pub const LASTING: Size = at(150.);
 }
 
 pub mod width {
@@ -368,6 +374,7 @@ pub mod width {
     pub const CARD_SAMPLE: Size = at(760.);
     pub const POPOVER: Size = at(288.);
     pub const TOAST: Size = at(360.);
+    pub const COMPACT: Size = at(80.);
     pub const CHOICES: Size = at(464.);
     pub const EFFORT: Size = at(104.);
     pub const BRANCH: Size = at(72.);

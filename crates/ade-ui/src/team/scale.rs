@@ -31,9 +31,8 @@ impl Lanes {
 }
 
 impl Scale {
-    pub(super) fn of(picture: &Picture, now: DateTime<Utc>, ends: Option<DateTime<Utc>>) -> Self {
-        let ends = ends.or(picture.ended()).unwrap_or(now);
-        Self::between(picture.began, ends)
+    pub(super) fn of(picture: &Picture, now: DateTime<Utc>) -> Self {
+        Self::between(picture.began, picture.ended().unwrap_or(now))
     }
 
     pub(super) fn between(began: DateTime<Utc>, ends: DateTime<Utc>) -> Self {

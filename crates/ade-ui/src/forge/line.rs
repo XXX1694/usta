@@ -204,6 +204,10 @@ impl PrLine {
         })
     }
 
+    pub(crate) fn is_merged(&self) -> bool {
+        self.is_over && self.sign == Some(PrSign::Passed)
+    }
+
     pub(crate) fn is_dim(&self) -> bool {
         self.as_of.is_some()
     }
