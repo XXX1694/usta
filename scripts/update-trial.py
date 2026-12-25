@@ -91,10 +91,10 @@ class Page:
         return {"tag_name": self.tag, "assets": [asset], "body": body}
 
     def sends(self, guest, body, first):
-        is_image = body is self.image
+        mode = self.mode if body is self.image else ""
         whole = len(body)
-        ends = whole * 41 // 100 + 4096 if is_image and self.mode == "stops" else whole
-        if is_image and self.mode == "damaged":
+        ends = whole * 41 // 100 + 4096 if mode == "stops" else whole
+        if mode == "damaged":
             body = body[: whole // 2] + bytes([body[whole // 2] ^ 1]) + body[whole // 2 + 1 :]
         guest.send_response(206 if first else 200)
         if first:
@@ -104,7 +104,7 @@ class Page:
         step = max(1, whole // 100)
         for at in range(first, ends, step):
             guest.wfile.write(body[at : min(at + step, ends)])
-            if is_image and self.mode == "slow":
+            if mode == "slow":
                 time.sleep(0.1)
 
 
@@ -165,6 +165,9 @@ class Trial:
         if script:
             program.write_text(script)
             program.chmod(0o755)
+            resources = bundle / "Contents" / "Resources"
+            resources.mkdir()
+            (resources / "weight").write_bytes(os.urandom(2_000_000))
         else:
             shutil.copy(self.program, program)
         info = run(ROOT / "scripts/release/info-plist.sh", VERSION, build)
@@ -273,6 +276,7 @@ class Trial:
         self.shoot("coming")
         self.acts()
         self.shows("out")
+        time.sleep(1)
 
         self.page.offers(good, NEW, "damaged")
         self.acts()
