@@ -49,8 +49,9 @@ copy() {
   said="$room/$1"
   echo "$2" > "$said.name"
   code=0
+  mkdir "$room/tmp/$1"
   for binary in $binaries; do
-    (cd "$root/crates/$crate" && TMPDIR="$room/tmp" "$binary" "$2") >> "$said.out" 2>&1 || code=1
+    (cd "$root/crates/$crate" && TMPDIR="$room/tmp/$1" "$binary" "$2") >> "$said.out" 2>&1 || code=1
   done
   echo "$code" > "$said.code"
 }
