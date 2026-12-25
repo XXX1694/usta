@@ -197,7 +197,7 @@ impl Cockpit {
         is_let_go
     }
 
-    pub(crate) fn look_at_the_pr_again(&self, session: SessionId) {
+    pub fn look_at_the_pr_again(&self, session: SessionId) {
         if let Some(keeper) = &self.forge.keeper {
             keeper.again(session);
         }
