@@ -308,3 +308,15 @@ fn a_word_cut_at_the_edge_is_left_out() {
     assert_eq!(emulator.snapshot().row_text(0).chars().count(), 20);
     assert_eq!(emulator.whole_text(), "at\nready");
 }
+
+#[test]
+fn dim_steps_back_towards_a_light_ground_and_stays_as_it_was_on_a_dark_one() {
+    let night = Palette::default();
+    assert_eq!(night.dimmed(night.foreground), night.foreground.dim());
+    let day = Palette {
+        foreground: Rgb::hex(0x1a1a1a),
+        background: Rgb::hex(0xf5f5f5),
+        ..night
+    };
+    assert_eq!(day.dimmed(day.foreground), Rgb::hex(0x626262));
+}

@@ -11,7 +11,7 @@ use crate::support::{cockpit, feed, frame, open, open_session, trace, world};
 fn window(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
     let (shell, cx) = open(cx, None);
     cx.update(|window, cx| {
-        look::wear(look::black(), false, cx);
+        look::wear(look::usual(), false, cx);
         shortcuts::bind_keys(cx);
         shortcuts::bind_application(cx);
         shortcuts::bind(&shell, window, cx);

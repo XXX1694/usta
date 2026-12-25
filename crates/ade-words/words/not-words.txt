@@ -158,7 +158,6 @@ ade-ui/src/field/
 ade-ui/src/first_tasks.rs
 ade-ui/src/glass/
 ade-ui/src/history.rs
-ade-ui/src/home/
 ade-ui/src/marks.rs
 ade-ui/src/panel/
 ade-ui/src/prefs.rs
@@ -181,6 +180,8 @@ ade-ui/src/widgets.rs
 Usta
 Claude Code
 Codex
+Claude Code 2.1.357
+Claude Pro
 {:.0} px
 sudo xcodebuild -license
 sudo xcode-select --switch /Applications/Xcode.app

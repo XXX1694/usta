@@ -1,0 +1,116 @@
+format = 1
+id = "kiiz"
+name = "Kiiz"
+kind = "light"
+
+[ground]
+page = "#f6f2ea"
+inset = "#efeadf"
+card = "#ebe5d8"
+popover = "#fffcf6"
+hover = "#e8e2d4"
+selected = "#e0d8c8"
+menu = "#e9e3d6"
+pressed = "#d6cdbb"
+scrim = "#251f1859"
+
+[line]
+hair = "#e0d9ca"
+field = "#80776a"
+switch = "#7d7466"
+
+[ink]
+text = "#251e15"
+quiet = "#5b5346"
+soft = "#3c352a"
+idle = "#6b6254"
+at_rest = "#82796a"
+control = "#443a2d"
+off = "#978c7b"
+
+[accent]
+agent = "#01695e"
+agent_hover = "#135a51"
+agent_pressed = "#014f47"
+on_agent = "#ffffff"
+mark = "#018779"
+selection = "#018c7e33"
+ring = 1.0
+
+[state]
+waits = "#af6700"
+waits_hover = "#9e6017"
+waits_pressed = "#885105"
+failed = "#bb0f0b"
+failed_hover = "#a81711"
+failed_pressed = "#980303"
+passed = "#0b6c21"
+passed_hover = "#0c6023"
+passed_pressed = "#02541b"
+
+[diff]
+added = "#3cdc7f24"
+removed = "#ff636924"
+added_word = "#22b45e47"
+removed_word = "#f0383f3d"
+
+[code]
+text = "#2c241a"
+keyword = "#86302a"
+string = "#466613"
+number = "#894e09"
+function = "#7a4a1e"
+type = "#2c4a86"
+property = "#9a3b55"
+tag = "#9e3f1a"
+comment = "#655b4f"
+operator = "#574d41"
+added = "#1f6a1e"
+removed = "#a82222"
+
+[drawn]
+note = "#5b5346"
+edge = "#b8ad9a"
+series = ["#057d61", "#5057b8", "#a83e78", "#2d6fa6", "#8d8372"]
+
+[agents]
+signs = ["#3c73c5", "#875ec8", "#b74b90", "#6a7b04"]
+
+[team]
+works_share = 0.22
+held = "#d6cfc0"
+done = "#e2ddd1"
+waited = "#ebe7de"
+future = "#f2efe8"
+wire = "#c9bfae"
+
+[terminal]
+ground = "#efeadf"
+text = "#251e15"
+cursor = "#251f18"
+least_contrast = 4.5
+black = "#251f18"
+white = "#413b32"
+bright_black = "#5d564c"
+bright_white = "#251f18"
+normal = ["#a3393c", "#036c3c", "#7d5602", "#1a5dab", "#7448a0", "#016770"]
+bright = ["#af4547", "#027843", "#8b6002", "#2668b6", "#7f53ac", "#03737d"]
+
+[scroll]
+thumb = "#c8bda9"
+thumb_hover = "#a0937f"
+
+[device]
+bezel = "#1a1612"
+finger = "#ffffff99"
+finger_edge = "#1414144d"
+
+[shares]
+offered = 0.08
+grave = 0.16
+grave_near = 0.24
+back = 0.26
+
+[field]
+strength = 0.3
+glow = 0.45

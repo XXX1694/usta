@@ -28,6 +28,12 @@ impl Seat {
         matches!(self, Seat::FoundThere(..))
     }
 
+    pub(crate) fn ends(&self) {
+        if let Seat::FoundThere(link, terminal) = self {
+            link.ends(*terminal);
+        }
+    }
+
     pub async fn opens(
         self,
         options: SpawnOptions,

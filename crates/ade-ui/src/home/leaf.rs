@@ -56,15 +56,19 @@ impl Leaf {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Columns {
     pub(super) leaf: Leaf,
+    pub(super) side: Pixels,
     pub(super) text: Pixels,
     pub(super) title: Pixels,
 }
 
 impl Columns {
     pub(super) fn of(center: Pixels) -> Self {
-        let text = center.min(leaf::PAGE.px()) - space::S8 * 2.;
+        let beside = (center - leaf::PAGE.px()).max(Pixels::ZERO) / 2.;
+        let side = space::S8 + (space::S2 - beside).max(Pixels::ZERO);
+        let text = center.min(leaf::PAGE.px()) - side * 2.;
         Self {
             leaf: Leaf::of(center),
+            side,
             text,
             title: (text - home::AGE - space::S4) * home::TITLE_SHARE,
         }
