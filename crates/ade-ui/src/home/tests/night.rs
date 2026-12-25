@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, BusEvent, Cost, Morning, Outcome, QueueDraft, QueueStep, QueuedTask, Stretch,
-    TaskSession, time,
+    AgentStatus, BusEvent, Cost, Morning, Outcome, QueueDraft, QueueStep, QueuedTask, SessionId,
+    Stretch, TaskSession, time,
 };
 use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::TestAppContext;
@@ -33,7 +33,7 @@ impl Slept {
         let position = u32::try_from(self.tasks.len()).unwrap();
         let draft = QueueDraft::new(desk.project.id, text);
         let mut task = QueuedTask::new(draft, position, self.began);
-        task.step = step;
+        (task.step, task.session_id) = (step, Some(SessionId::new()));
         self.tasks.push(task);
         self.tasks.last_mut().unwrap()
     }

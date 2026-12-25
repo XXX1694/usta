@@ -19,6 +19,7 @@ pub enum Part {
     Code,
     Links,
     Schedule,
+    Kazakh,
     Point,
 }
 
@@ -56,11 +57,17 @@ const OF_THE_PRS: &[&str] = &[
 ];
 
 impl Part {
-    pub const ALL: [Part; 4] = [Part::Code, Part::Links, Part::Schedule, Part::Point];
+    pub const ALL: [Part; 5] = [
+        Part::Code,
+        Part::Links,
+        Part::Schedule,
+        Part::Kazakh,
+        Part::Point,
+    ];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Schedule | Part::Point => !IS_RELEASED.get(),
+            Part::Code | Part::Schedule | Part::Kazakh | Part::Point => !IS_RELEASED.get(),
             Part::Links => true,
         }
     }
@@ -81,7 +88,7 @@ impl Part {
                 marks: &[ids::PREVIEW_POINT],
                 ..NOTHING
             },
-            Part::Code => NOTHING,
+            Part::Code | Part::Kazakh => NOTHING,
         }
     }
 }
