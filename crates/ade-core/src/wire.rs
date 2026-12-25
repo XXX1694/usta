@@ -16,9 +16,9 @@ pub fn write(event: &BusEvent) -> Result<Vec<u8>, serde_json::Error> {
 }
 
 pub fn read(bytes: &[u8]) -> Result<BusEvent, Unread> {
-    serde_json::from_slice(bytes).or_else(|error| match kind_of(bytes) {
-        Some(kind) if !is_known(&kind) => Err(Unread::Unknown(kind)),
-        _ => Err(Unread::Broken(error)),
+    serde_json::from_slice(bytes).map_err(|error| match kind_of(bytes) {
+        Some(kind) if !is_known(&kind) => Unread::Unknown(kind),
+        _ => Unread::Broken(error),
     })
 }
 
