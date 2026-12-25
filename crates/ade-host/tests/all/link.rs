@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::task::{Context, Waker};
 use std::time::{Duration, Instant};
 
 use ade_core::{
@@ -12,7 +13,6 @@ use serde_json::{Value, json};
 use tokio::net::UnixStream;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedReceiver;
-use tokio::time::timeout;
 
 use crate::window::{PATIENCE, Room, Window, program, shell};
 
@@ -303,12 +303,17 @@ async fn the_next_window_finds_what_the_last_one_left_running() {
     shows(&terminal, "got word").await;
 }
 
-#[tokio::test(flavor = "multi_thread")]
+fn gives_up(asked: impl Future) {
+    let mut asked = Box::pin(asked);
+    let once = asked.as_mut().poll(&mut Context::from_waker(Waker::noop()));
+    assert!(once.is_pending(), "nobody else runs in between");
+}
+
+#[tokio::test]
 async fn a_terminal_nobody_waited_for_does_not_stay_at_the_host() {
     let room = Room::new();
     let link = links(&room, WindowId::new());
-    let given_up = link.opens(None, shell("sleep 600"), Value::Null);
-    assert!(timeout(Duration::ZERO, given_up).await.is_err());
+    gives_up(link.opens(None, shell("sleep 600"), Value::Null));
     let (_next, _events) = link
         .opens(None, shell("sleep 600"), Value::Null)
         .await
@@ -339,7 +344,7 @@ async fn a_program_learns_the_colours_the_window_wears_now() {
     shows(&terminal, "rgb:1212/3434/5656").await;
 }
 
-#[tokio::test(flavor = "multi_thread")]
+#[tokio::test]
 async fn a_window_that_did_not_wait_ends_what_it_began_and_not_what_it_found() {
     let room = Room::new();
     let first = links(&room, WindowId::new());
@@ -351,8 +356,7 @@ async fn a_window_that_did_not_wait_ends_what_it_began_and_not_what_it_found() {
     let second = links(&room, WindowId::new());
     until("the other window to see it", || !second.there().is_empty()).await;
     let found = second.there()[0].terminal;
-    let given_up = second.shows(found, shell(""));
-    assert!(timeout(Duration::ZERO, given_up).await.is_err());
+    gives_up(second.shows(found, shell("")));
     let (_next, _events) = second
         .opens(None, shell("sleep 600"), Value::Null)
         .await
