@@ -1,5 +1,12 @@
-use ade_core::{QueueSend, QueueStep, QueuedTask, SendState};
+use std::sync::Arc;
+
+use ade_core::{
+    Cause, QueueNews, QueueSend, QueueStep, QueueTaskId, QueuedTask, RunWhy, SendState, SendWhy,
+    TaskSession, time,
+};
 use chrono::{DateTime, TimeDelta, Utc};
+
+use super::drive::{Drive, said};
 
 const GOES_ON_ALONE_AFTER: TimeDelta = TimeDelta::minutes(10);
 
@@ -37,9 +44,73 @@ pub(crate) fn rises(task: &QueuedTask, send: Option<&QueueSend>) -> Rise {
     }
 }
 
+impl Drive {
+    pub(super) async fn goes_on(&mut self, id: QueueTaskId, rise: Rise) {
+        let Some(task) = self.task(id).cloned() else {
+            return;
+        };
+        let session = task
+            .session_id
+            .and_then(|id| self.sessions.get(&id).cloned());
+        match rise {
+            Rise::Stays | Rise::WaitsForItsReset => {}
+            Rise::Prepares => self.prepares(id),
+            Rise::StartsAnew => match session {
+                Some(session) => self.starts(id, &session, None, Some(SendWhy::Task)),
+                None => self.prepares(id),
+            },
+            Rise::AsksTheTalk => self.asks_the_talk(id, &task, session).await,
+            Rise::WasCut => self.was_cut(id, session).await,
+            Rise::ChecksAgain => {
+                let told = "Usta was closed while the checks ran".to_owned();
+                self.moves(id, QueueNews::ChecksDidNotRun(told)).await;
+            }
+        }
+    }
+
+    async fn asks_the_talk(
+        &mut self,
+        id: QueueTaskId,
+        task: &QueuedTask,
+        session: Option<Arc<TaskSession>>,
+    ) {
+        let Some(session) = session else {
+            return self.prepares(id);
+        };
+        let key = task.send_key(SendWhy::Task).unwrap_or_default();
+        let known = self.desk.asks(move |store| store.send(&key)).await;
+        let typed = known.ok().flatten().and_then(|send| send.typed_at);
+        let was_heard = match typed {
+            Some(typed) => self.desk.was_told(&session, &task.text, typed).await,
+            None => false,
+        };
+        if !was_heard {
+            return self.starts(id, &session, None, Some(SendWhy::Task));
+        }
+        if let Some(mut send) = task.send(SendWhy::Task, 1, time::now()) {
+            (send.state, send.typed_at, send.heard_at) = (SendState::Heard, typed, typed);
+            said(self.desk.asks(move |store| store.keep_send(&send)).await);
+        }
+        self.moves(id, QueueNews::Heard).await;
+        self.was_cut(id, Some(session)).await;
+    }
+
+    async fn was_cut(&mut self, id: QueueTaskId, session: Option<Arc<TaskSession>>) {
+        let news = QueueNews::Fell(Cause::Cut);
+        let moved = self.moves_with(id, news, Some(RunWhy::Mend)).await;
+        let (Some(moved), Some(session)) = (moved, session) else {
+            return;
+        };
+        if moved.task.step == QueueStep::Starting {
+            let conversation = session.agent_session.clone();
+            self.starts(id, &session, conversation.as_deref(), moved.sends);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use ade_core::{ProjectId, QueueDraft, SendWhy, time};
+    use ade_core::{ProjectId, QueueDraft};
 
     use super::*;
 

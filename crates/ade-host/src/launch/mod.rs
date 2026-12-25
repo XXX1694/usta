@@ -1,3 +1,4 @@
+mod about;
 mod line;
 mod models;
 
@@ -7,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use line::launch_line;
 
+pub use about::{About, From, about_an_agent};
 pub use line::{Conversation, tab_line};
 pub use models::pinned_models;
 
@@ -30,6 +32,8 @@ pub struct Kit {
     pub tools: Option<ToolKit>,
     #[serde(default)]
     pub compact_at: Option<u32>,
+    #[serde(default)]
+    pub pins: Vec<(String, String)>,
 }
 
 impl ToolKit {
@@ -48,6 +52,7 @@ impl Kit {
             status_line: None,
             tools: None,
             compact_at: None,
+            pins: Vec::new(),
         }
     }
 

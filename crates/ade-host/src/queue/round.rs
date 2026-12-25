@@ -56,7 +56,9 @@ impl Drive {
         let Some(task) = self.task(id) else {
             return;
         };
-        let session = task.session_id.and_then(|id| self.sessions.get(&id).cloned());
+        let session = task
+            .session_id
+            .and_then(|id| self.sessions.get(&id).cloned());
         let (Some(session), Some(live)) = (session, self.live.get(&id)) else {
             return;
         };
@@ -97,8 +99,11 @@ impl Drive {
     }
 
     fn busy(&self) -> HashSet<PathBuf> {
-        let of_the_queue: HashSet<SessionId> =
-            self.tasks.iter().filter_map(|task| task.session_id).collect();
+        let of_the_queue: HashSet<SessionId> = self
+            .tasks
+            .iter()
+            .filter_map(|task| task.session_id)
+            .collect();
         let others = self.sessions.values().filter(|session| {
             let is_at_work = matches!(
                 session.agent_status,
@@ -159,7 +164,13 @@ impl Drive {
             .iter()
             .filter(|task| matches!(task.step, QueueStep::Limited | QueueStep::Waiting))
             .collect();
-        order.sort_by_key(|task| (task.step == QueueStep::Waiting, task.position, task.created_at));
+        order.sort_by_key(|task| {
+            (
+                task.step == QueueStep::Waiting,
+                task.position,
+                task.created_at,
+            )
+        });
         order.into_iter().map(|task| task.id).collect()
     }
 

@@ -228,7 +228,7 @@ impl Host {
             ToHost::ToolAnswer(call, answer) => self.tools.hear(call, answer, outbox),
             ToHost::Reopen => self.clerk.takes(Errand::Reopens),
             ToHost::Spawn(spawn) => {
-                if let Err(why) = self.seats.begins(&spawn, outbox) {
+                if let Err(why) = self.seats.begins(&spawn, Some(outbox)) {
                     refuses(Some(spawn.terminal), None, why);
                 }
             }

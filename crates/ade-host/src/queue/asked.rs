@@ -7,16 +7,12 @@ use uuid::Uuid;
 use super::drive::{Drive, said};
 
 impl Drive {
-    async fn adds(
-        &mut self,
-        draft: QueueDraft,
-        request: Uuid,
-        again_of: Option<QueueTaskId>,
-    ) -> Result<(), DraftRefused> {
-        draft.fits(None, &self.tasks)?;
+    fn next_position(&self) -> u32 {
         let next = self.tasks.iter().map(|task| task.position + 1).max();
-        let mut task = QueuedTask::new(draft, next.unwrap_or_default(), time::now());
-        task.again_of = again_of;
+        next.unwrap_or_default()
+    }
+
+    async fn puts_in(&mut self, task: QueuedTask, request: Uuid) {
         let kept = self
             .desk
             .asks(move |store| store.put_in_the_queue(&task, request));
@@ -24,13 +20,12 @@ impl Drive {
             Ok(task) => self.is_now(task),
             Err(error) => said(Err(error)),
         }
-        Ok(())
     }
 
     async fn edits(&mut self, id: QueueTaskId, draft: QueueDraft) -> Result<(), DraftRefused> {
         let known = self.task(id).cloned().ok_or(DraftRefused::Unknown)?;
         draft.fits(Some(id), &self.tasks)?;
-        let task = known.changed_to(draft, time::now());
+        let task = known.changed(draft, time::now());
         let kept = task.clone();
         said(
             self.desk
@@ -118,7 +113,11 @@ impl Drive {
 
     pub(super) async fn is_asked(&mut self, ask: QueueAsk) -> Result<(), DraftRefused> {
         match ask.wants {
-            QueueDo::Add(draft) => self.adds(draft, ask.request, None).await?,
+            QueueDo::Add(draft) => {
+                draft.fits(None, &self.tasks)?;
+                let task = QueuedTask::new(draft, self.next_position(), time::now());
+                self.puts_in(task, ask.request).await;
+            }
             QueueDo::Edit(id, draft) => self.edits(id, draft).await?,
             QueueDo::Move { task, before } => self.puts_before(task, before).await,
             QueueDo::Remove(id) => self.takes_out(id).await?,
@@ -132,8 +131,9 @@ impl Drive {
             }
             QueueDo::Again(id) => {
                 let known = self.task(id).ok_or(DraftRefused::Unknown)?;
-                let draft = known.draft_again();
-                self.adds(draft, ask.request, Some(id)).await?;
+                if let Some(task) = known.once_more(self.next_position(), time::now()) {
+                    self.puts_in(task, ask.request).await;
+                }
             }
             QueueDo::Pause => {
                 (self.rules.paused, self.rules.why) = (true, None);

@@ -83,7 +83,7 @@ impl Desk {
         self.asks(move |store| store.keep_send(&send)).await
     }
 
-    async fn is_in_the_transcript(
+    pub(super) async fn was_told(
         &self,
         session: &TaskSession,
         words: &str,
@@ -142,7 +142,7 @@ impl Desk {
             return Ok(Delivered::Before);
         }
         if let Some(typed) = send.typed_at
-            && self.is_in_the_transcript(session, words, typed).await
+            && self.was_told(session, words, typed).await
         {
             return self.ends(send, SendState::Heard, typed).await;
         }
@@ -163,7 +163,7 @@ impl Desk {
         if let Ok(heard) = timeout(self.patience, hears(&mut prompts, words)).await {
             return self.ends(send, SendState::Heard, heard).await;
         }
-        let state = match self.is_in_the_transcript(session, words, typed).await {
+        let state = match self.was_told(session, words, typed).await {
             true => SendState::Heard,
             false => SendState::Typed,
         };

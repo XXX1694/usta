@@ -86,6 +86,17 @@ impl Seat {
         self.page().ended.is_none()
     }
 
+    pub(crate) fn end(&self) -> Option<End> {
+        self.page().ended
+    }
+
+    pub(crate) fn last_lines(&self, count: usize) -> String {
+        let text = self.page().emulator.whole_text();
+        let lines = text.lines().map(str::trim_end);
+        let lines: Vec<&str> = lines.filter(|line| !line.trim().is_empty()).collect();
+        lines[lines.len().saturating_sub(count)..].join("\n")
+    }
+
     pub(crate) fn process(&self) -> u32 {
         self.line.process()
     }
@@ -205,7 +216,7 @@ pub(crate) struct Seats {
 }
 
 impl Seats {
-    pub(crate) fn begins(&self, spawn: &Spawn, to: &Arc<Outbox>) -> Result<(), String> {
+    pub(crate) fn begins(&self, spawn: &Spawn, to: Option<&Arc<Outbox>>) -> Result<(), String> {
         let mut all = held(&self.all);
         if all.contains_key(&spawn.terminal) {
             return Err("this terminal is already open".to_owned());
@@ -215,7 +226,9 @@ impl Seats {
         drop(all);
         held(&self.sessions).insert(seat.process());
         self.forgets_the_oldest_ends();
-        seat.is_watched_by(to);
+        if let Some(to) = to {
+            seat.is_watched_by(to);
+        }
         self.changes.notify_waiters();
         Ok(())
     }
@@ -300,7 +313,7 @@ mod tests {
     fn runs(seats: &Seats, script: &str) -> Arc<Seat> {
         let options = SpawnOptions::new(Command::new("/bin/sh", ["-c", script]));
         let spawn = Spawn::of(TerminalId::new(), None, &options);
-        seats.begins(&spawn, &Arc::default()).unwrap();
+        seats.begins(&spawn, None).unwrap();
         seats.seat(spawn.terminal).unwrap()
     }
 

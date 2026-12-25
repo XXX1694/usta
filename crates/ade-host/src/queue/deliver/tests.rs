@@ -53,7 +53,7 @@ impl Rig {
         let options = SpawnOptions::new(Command::new("/bin/sh", ["-c", &script]));
         let terminal = TerminalId::new();
         let spawn = Spawn::of(terminal, None, &options);
-        desk.seats.begins(&spawn, &Arc::default()).unwrap();
+        desk.seats.begins(&spawn, None).unwrap();
         until("the agent to stand", || heard.exists()).await;
         let mut session = TaskSession::new("Rounding", "", "/work/shop");
         session.transcript = Some(folder.path().join("talk.jsonl"));
