@@ -1,6 +1,6 @@
 use ade_words as say;
 
-use super::{Act, Wish};
+use super::{Act, Count, Wish};
 
 impl Act {
     pub fn asked(&self) -> String {
@@ -30,12 +30,15 @@ impl Act {
             Act::CopyFiles => say::wish::to_copy_files().to_owned(),
             Act::MoveFiles => say::wish::to_move_files().to_owned(),
             Act::ChangeFiles => say::wish::to_change_files().to_owned(),
-            Act::ChangeFilesOutside => say::wish::to_change_files_outside().to_owned(),
+            Act::ChangeFilesOutside | Act::AddToFilesOutside => {
+                say::wish::to_change_files_outside().to_owned()
+            }
             Act::EmptyFiles => say::wish::to_empty_files().to_owned(),
             Act::LinkFile => say::wish::to_link_file().to_owned(),
             Act::ChangeRights => say::wish::to_change_rights().to_owned(),
             Act::DeleteFiles => say::wish::to_delete_files().to_owned(),
             Act::DeleteFolder => say::wish::to_delete_folder().to_owned(),
+            Act::DeleteFilesAndFolders => say::wish::to_delete_files_and_folders().to_owned(),
             Act::DeleteOutside => say::wish::to_delete_outside().to_owned(),
             Act::PickForCommit => say::wish::to_pick_for_commit().to_owned(),
             Act::Commit => say::wish::to_commit().to_owned(),
@@ -47,7 +50,9 @@ impl Act {
             Act::RewriteCommits => say::wish::to_rewrite_commits().to_owned(),
             Act::ThrowChangesAway => say::wish::to_throw_changes_away().to_owned(),
             Act::SwitchBranch => say::wish::to_switch_branch().to_owned(),
+            Act::CreateBranch => say::wish::to_create_branch().to_owned(),
             Act::DeleteBranch => say::wish::to_delete_branch().to_owned(),
+            Act::DeleteTag => say::wish::to_delete_tag().to_owned(),
             Act::ReplaceBranch => say::wish::to_replace_branch().to_owned(),
             Act::PutAside => say::wish::to_put_aside().to_owned(),
             Act::Tag => say::wish::to_tag().to_owned(),
@@ -108,12 +113,15 @@ impl Act {
             Act::CopyFiles => say::wish::now_copy_files().to_owned(),
             Act::MoveFiles => say::wish::now_move_files().to_owned(),
             Act::ChangeFiles => say::wish::now_change_files().to_owned(),
-            Act::ChangeFilesOutside => say::wish::now_change_files_outside().to_owned(),
+            Act::ChangeFilesOutside | Act::AddToFilesOutside => {
+                say::wish::now_change_files_outside().to_owned()
+            }
             Act::EmptyFiles => say::wish::now_empty_files().to_owned(),
             Act::LinkFile => say::wish::now_link_file().to_owned(),
             Act::ChangeRights => say::wish::now_change_rights().to_owned(),
             Act::DeleteFiles => say::wish::now_delete_files().to_owned(),
             Act::DeleteFolder => say::wish::now_delete_folder().to_owned(),
+            Act::DeleteFilesAndFolders => say::wish::now_delete_files_and_folders().to_owned(),
             Act::DeleteOutside => say::wish::now_delete_outside().to_owned(),
             Act::PickForCommit => say::wish::now_pick_for_commit().to_owned(),
             Act::Commit => say::wish::now_commit().to_owned(),
@@ -125,7 +133,9 @@ impl Act {
             Act::RewriteCommits => say::wish::now_rewrite_commits().to_owned(),
             Act::ThrowChangesAway => say::wish::now_throw_changes_away().to_owned(),
             Act::SwitchBranch => say::wish::now_switch_branch().to_owned(),
+            Act::CreateBranch => say::wish::now_create_branch().to_owned(),
             Act::DeleteBranch => say::wish::now_delete_branch().to_owned(),
+            Act::DeleteTag => say::wish::now_delete_tag().to_owned(),
             Act::ReplaceBranch => say::wish::now_replace_branch().to_owned(),
             Act::PutAside => say::wish::now_put_aside().to_owned(),
             Act::Tag => say::wish::now_tag().to_owned(),
@@ -160,13 +170,80 @@ impl Act {
     }
 }
 
+fn asked_for(act: &Act, count: Count) -> Option<String> {
+    Some(match (act, count) {
+        (Act::DeleteFiles, Count::Known(1)) => say::wish::to_delete_file().to_owned(),
+        (Act::DeleteContainers, Count::Known(1)) => say::wish::to_delete_container().to_owned(),
+        (_, Count::Unsaid | Count::Known(0 | 1)) => return None,
+        (Act::DeleteContainers, Count::Known(n)) => say::wish::to_delete_so_many_containers(n),
+        (Act::DeleteFiles, Count::Known(n)) => say::wish::to_delete_so_many_files(n),
+        (Act::DeleteFolder, Count::Known(n)) => say::wish::to_delete_so_many_folders(n),
+        (Act::DeleteFolder, Count::Many) => say::wish::to_delete_folders().to_owned(),
+        (Act::DeleteFilesAndFolders, Count::Known(n)) => {
+            say::wish::to_delete_so_many_files_and_folders(n)
+        }
+        (Act::DeleteBranch, Count::Known(n)) => say::wish::to_delete_so_many_branches(n),
+        (Act::DeleteBranch, Count::Many) => say::wish::to_delete_branches().to_owned(),
+        (Act::DeleteTag, Count::Known(n)) => say::wish::to_delete_so_many_tags(n),
+        (Act::DeleteTag, Count::Many) => say::wish::to_delete_tags().to_owned(),
+        (Act::CreateFolder, Count::Known(n)) => say::wish::to_create_so_many_folders(n),
+        (Act::CreateFolder, Count::Many) => say::wish::to_create_folders().to_owned(),
+        (Act::AddPackage, Count::Known(n)) => say::wish::to_add_packages(n),
+        (Act::AddPackage, Count::Many) => say::wish::to_add_some_packages().to_owned(),
+        (Act::RemovePackage, Count::Known(n)) => say::wish::to_remove_so_many_packages(n),
+        (Act::RemovePackage, Count::Many) => say::wish::to_remove_packages().to_owned(),
+        (Act::InstallProgram, Count::Known(n)) => say::wish::to_install_so_many_programs(n),
+        (Act::InstallProgram, Count::Many) => say::wish::to_install_programs().to_owned(),
+        (Act::RemoveProgram, Count::Known(n)) => say::wish::to_remove_so_many_programs(n),
+        (Act::RemoveProgram, Count::Many) => say::wish::to_remove_programs().to_owned(),
+        _ => return None,
+    })
+}
+
+fn being_done(act: &Act, count: Count) -> Option<String> {
+    let is_one = matches!(count, Count::Unsaid | Count::Known(0 | 1));
+    let told = match act {
+        Act::DeleteFiles if count == Count::Known(1) => say::wish::now_delete_file(),
+        _ if is_one => return None,
+        Act::DeleteFolder => say::wish::now_delete_folders(),
+        Act::DeleteBranch => say::wish::now_delete_branches(),
+        Act::DeleteTag => say::wish::now_delete_tags(),
+        Act::CreateFolder => say::wish::now_create_folders(),
+        Act::AddPackage => say::wish::now_add_some_packages(),
+        Act::RemovePackage => say::wish::now_remove_packages(),
+        Act::InstallProgram => say::wish::now_install_programs(),
+        Act::RemoveProgram => say::wish::now_remove_programs(),
+        _ => return None,
+    };
+    Some(told.to_owned())
+}
+
 impl Wish {
+    fn told(&self, at: usize, counted: fn(&Act, Count) -> Option<String>) -> Option<String> {
+        let count = self.counts.get(at).copied().unwrap_or_default();
+        counted(self.acts.get(at)?, count)
+    }
+
+    fn asked_at(&self, at: usize) -> String {
+        let plain = || self.acts.get(at).map(Act::asked).unwrap_or_default();
+        self.told(at, asked_for).unwrap_or_else(plain)
+    }
+
+    fn doing_at(&self, at: usize) -> String {
+        let plain = || self.acts.get(at).map(Act::doing).unwrap_or_default();
+        self.told(at, being_done).unwrap_or_else(plain)
+    }
+
     fn deed(&self) -> String {
-        let deed = match (self.acts.as_slice(), self.and_others) {
-            ([], _) => say::wish::run_a_command().to_owned(),
-            ([only], false) => only.asked(),
-            ([first, second], false) => say::wish::both(first.asked(), second.asked()),
-            ([first, ..], _) => say::wish::and_others(first.asked()),
+        let deed = match (self.acts.len(), self.and_others) {
+            (0, _) => say::wish::run_a_command().to_owned(),
+            (1, false) => self.asked_at(0),
+            (2, false) => say::wish::both(self.asked_at(0), self.asked_at(1)),
+            _ => say::wish::and_others(self.asked_at(0)),
+        };
+        let deed = match self.is_outside {
+            true => say::wish::outside_the_project(deed),
+            false => deed,
         };
         match self.as_admin {
             true => say::wish::with_rights(deed),
@@ -183,11 +260,11 @@ impl Wish {
     }
 
     pub fn doing(&self) -> String {
-        match (self.acts.as_slice(), self.and_others) {
-            ([], _) => say::wish::runs_a_command().to_owned(),
-            ([only], false) => only.doing(),
-            ([first, second], false) => say::wish::both(first.doing(), say::small(&second.doing())),
-            ([first, ..], _) => say::wish::and_more(first.doing()),
+        match (self.acts.len(), self.and_others) {
+            (0, _) => say::wish::runs_a_command().to_owned(),
+            (1, false) => self.doing_at(0),
+            (2, false) => say::wish::both(self.doing_at(0), say::small(&self.doing_at(1))),
+            _ => say::wish::and_more(self.doing_at(0)),
         }
     }
 }

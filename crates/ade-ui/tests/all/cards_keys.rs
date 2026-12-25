@@ -70,6 +70,7 @@ fn question(of: &TaskSession, options: &[&str]) -> TraceEvent {
         question: "Which one?".to_owned(),
         options: options.iter().map(|&option| option.to_owned()).collect(),
         answer: None,
+        about: Vec::new(),
     })
 }
 
@@ -176,14 +177,11 @@ fn a_question_is_answered_by_the_number_of_an_option(cx: &mut TestAppContext) {
     let (mut desk, id, cx) = asked(cx);
     press(cx, "cmd-shift-a");
     let_cards_rest(cx);
-    press(cx, "2");
-    assert_eq!(choice(&desk, id, cx), Some(1));
-    assert!(has_focus(cx, ids::question_option(id, 1)));
     press(cx, "9");
-    assert_eq!(choice(&desk, id, cx), Some(1), "there is no ninth option");
+    assert_eq!(choice(&desk, id, cx), None, "there is no ninth option");
     assert!(desk.replies.try_recv().is_none());
 
-    press(cx, "enter");
+    press(cx, "2");
 
     assert_eq!(
         next_reply(&mut desk.replies),
@@ -283,12 +281,9 @@ fn typing_after_an_answer_from_the_keyboard_lands_in_the_message_box(cx: &mut Te
     let mut card = card.unwrap();
     press(cx, "cmd-shift-a");
     let_cards_rest(cx);
-    for _ in 0..8 {
-        if has_focus(cx, ids::permission_action(card.id, "allow")) {
-            break;
-        }
-        press(cx, "tab");
-    }
+    assert!(has_focus(cx, ids::permission_action(card.id, "deny")));
+    press(cx, "shift-tab");
+    assert!(has_focus(cx, ids::permission_action(card.id, "allow")));
     press(cx, "enter");
     assert!(matches!(
         next_reply(&mut desk.replies),
