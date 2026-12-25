@@ -97,8 +97,8 @@ fn an_answer_the_host_does_not_take_brings_the_card_back(cx: &mut TestAppContext
         assert_ne!(allow.disabled(), Some(true), "it can be answered again");
         let told = toasts::shown(cx);
         assert_eq!(
-            told[0].title().as_ref(),
-            "Your answer did not reach the agent"
+            told[0].message().as_ref(),
+            "It still waits. Answer the card again."
         );
     });
 }
