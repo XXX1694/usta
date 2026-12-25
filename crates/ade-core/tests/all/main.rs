@@ -55,3 +55,4 @@ mod timeline_labels;
 mod timeline_outputs;
 mod trouble;
 mod whole;
+mod wishes;

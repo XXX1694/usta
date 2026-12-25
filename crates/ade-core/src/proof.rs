@@ -1,5 +1,4 @@
 mod ran;
-mod shell;
 
 use std::fmt::Write as _;
 

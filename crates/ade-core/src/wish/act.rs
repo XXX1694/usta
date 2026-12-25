@@ -1,0 +1,219 @@
+use ade_words as say;
+use serde::{Deserialize, Serialize};
+
+use crate::toil::Toil;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Weight {
+    #[default]
+    Usual,
+    Noticeable,
+    Final,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Consequence {
+    Undone,
+    PastTheTrash,
+    LeavesTheMac,
+    ChangesTheMac,
+    Unchecked,
+    ShowsSecrets,
+    AsAdministrator,
+    ReplacesAFile,
+    LosesWork,
+    SomewhereUnsaid,
+}
+
+impl Consequence {
+    pub fn said(self) -> &'static str {
+        match self {
+            Consequence::Undone => say::wish::undone(),
+            Consequence::PastTheTrash => say::wish::past_the_trash(),
+            Consequence::LeavesTheMac => say::wish::leaves_the_mac(),
+            Consequence::ChangesTheMac => say::wish::changes_the_mac(),
+            Consequence::Unchecked => say::wish::unchecked(),
+            Consequence::ShowsSecrets => say::wish::shows_secrets(),
+            Consequence::AsAdministrator => say::wish::as_administrator(),
+            Consequence::ReplacesAFile => say::wish::replaces_a_file(),
+            Consequence::LosesWork => say::wish::loses_work(),
+            Consequence::SomewhereUnsaid => say::wish::somewhere_unsaid(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Act {
+    ReadFiles,
+    LookThroughFolders,
+    SearchFiles,
+    ReadGit,
+    ReadSecrets,
+    Test,
+    CheckCode,
+    Format,
+    Build,
+    ProjectScript(String),
+    ScriptFile(String),
+    Serve,
+    RunOnDevice,
+    AddPackage,
+    AddPackages(usize),
+    InstallDependencies,
+    RemovePackage,
+    UpdatePackages,
+    InstallProgram,
+    RemoveProgram,
+    DownloadAndRun,
+    CreateFolder,
+    CopyFiles,
+    MoveFiles,
+    ChangeFiles,
+    ChangeFilesOutside,
+    LinkFile,
+    ChangeRights,
+    DeleteFiles,
+    DeleteFolder,
+    DeleteOutside,
+    PickForCommit,
+    Commit,
+    Push,
+    OverwriteBranch,
+    DeleteOnServer,
+    FetchCommits,
+    BringChanges,
+    RewriteCommits,
+    ThrowChangesAway,
+    SwitchBranch,
+    DeleteBranch,
+    PutAside,
+    Tag,
+    OpenPullRequest,
+    MergePullRequest,
+    ReadGithub,
+    ChangeGithub,
+    Download,
+    SendData,
+    RunFromInternet,
+    AnotherComputer,
+    StartContainers,
+    DeleteContainers,
+    AskDatabase,
+    DeleteData,
+    ChangeDatabase,
+    StopPrograms,
+    Publish,
+    Deploy,
+    DeleteOnAServer,
+    OpenThing,
+    ChangeMac,
+    EraseDisk,
+    EditFile(String),
+    CreateFile(String),
+    ReplaceFile(String),
+    OpenPage(String),
+    SearchWeb,
+    UseTool(String),
+}
+
+impl Act {
+    pub fn weight(&self) -> Weight {
+        match self {
+            Act::DeleteFiles
+            | Act::DeleteFolder
+            | Act::DeleteOutside
+            | Act::OverwriteBranch
+            | Act::DeleteOnServer
+            | Act::ThrowChangesAway
+            | Act::DeleteBranch
+            | Act::MergePullRequest
+            | Act::RunFromInternet
+            | Act::DeleteContainers
+            | Act::DeleteData
+            | Act::Publish
+            | Act::DeleteOnAServer
+            | Act::EraseDisk => Weight::Final,
+            Act::ReadSecrets
+            | Act::InstallProgram
+            | Act::RemoveProgram
+            | Act::DownloadAndRun
+            | Act::ChangeFilesOutside
+            | Act::ChangeRights
+            | Act::Push
+            | Act::RewriteCommits
+            | Act::OpenPullRequest
+            | Act::ChangeGithub
+            | Act::SendData
+            | Act::AnotherComputer
+            | Act::AskDatabase
+            | Act::ChangeDatabase
+            | Act::StopPrograms
+            | Act::Deploy
+            | Act::ChangeMac => Weight::Noticeable,
+            _ => Weight::Usual,
+        }
+    }
+
+    pub fn consequence(&self) -> Option<Consequence> {
+        Some(match self {
+            Act::DeleteFiles | Act::DeleteFolder | Act::DeleteOutside => Consequence::PastTheTrash,
+            Act::OverwriteBranch
+            | Act::DeleteOnServer
+            | Act::ThrowChangesAway
+            | Act::DeleteBranch
+            | Act::MergePullRequest
+            | Act::DeleteContainers
+            | Act::DeleteData
+            | Act::Publish
+            | Act::DeleteOnAServer
+            | Act::EraseDisk => Consequence::Undone,
+            Act::RunFromInternet | Act::DownloadAndRun => Consequence::Unchecked,
+            Act::ReadSecrets => Consequence::ShowsSecrets,
+            Act::InstallProgram | Act::RemoveProgram | Act::ChangeMac => Consequence::ChangesTheMac,
+            Act::Push
+            | Act::OpenPullRequest
+            | Act::ChangeGithub
+            | Act::SendData
+            | Act::AnotherComputer
+            | Act::Deploy => Consequence::LeavesTheMac,
+            Act::CopyFiles | Act::MoveFiles | Act::ChangeFilesOutside | Act::ReplaceFile(_) => {
+                Consequence::ReplacesAFile
+            }
+            Act::StopPrograms => Consequence::LosesWork,
+            _ => return None,
+        })
+    }
+
+    pub fn only_looks(&self) -> bool {
+        matches!(
+            self,
+            Act::ReadFiles | Act::LookThroughFolders | Act::SearchFiles | Act::ReadGit
+        )
+    }
+
+    pub fn toil(&self) -> Toil {
+        match self {
+            Act::ReadFiles
+            | Act::LookThroughFolders
+            | Act::SearchFiles
+            | Act::ReadGit
+            | Act::ReadSecrets
+            | Act::ReadGithub
+            | Act::OpenPage(_)
+            | Act::SearchWeb => Toil::Reads,
+            Act::Format
+            | Act::CreateFolder
+            | Act::CopyFiles
+            | Act::MoveFiles
+            | Act::ChangeFiles
+            | Act::ChangeFilesOutside
+            | Act::LinkFile
+            | Act::EditFile(_)
+            | Act::CreateFile(_)
+            | Act::ReplaceFile(_) => Toil::Writes,
+            Act::Test | Act::CheckCode => Toil::Checks,
+            _ => Toil::Thinks,
+        }
+    }
+}

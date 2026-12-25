@@ -24,6 +24,7 @@ pub mod proof;
 pub mod recorder;
 pub mod reply;
 pub mod session;
+mod shell;
 pub mod spent;
 pub mod store;
 pub mod team;
@@ -36,6 +37,7 @@ pub mod trace;
 pub mod trouble;
 pub mod unsent;
 pub mod veil;
+pub mod wish;
 
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use alone::{ready_to_fork, starts_alone, takes_nothing_along};

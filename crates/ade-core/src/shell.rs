@@ -4,17 +4,19 @@ use std::str::Chars;
 const NOWHERE: [&str; 4] = ["/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty"];
 
 #[derive(Debug, Default, PartialEq, Eq)]
-pub(super) struct Step {
-    pub(super) words: Vec<String>,
-    pub(super) text: String,
-    pub(super) writes: bool,
+pub(crate) struct Step {
+    pub(crate) words: Vec<String>,
+    pub(crate) text: String,
+    pub(crate) writes: bool,
+    pub(crate) into: Vec<String>,
+    pub(crate) is_fed: bool,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
-pub(super) struct Statement {
-    pub(super) steps: Vec<Step>,
-    pub(super) is_plain_chain: bool,
-    pub(super) is_background: bool,
+pub(crate) struct Statement {
+    pub(crate) steps: Vec<Step>,
+    pub(crate) is_plain_chain: bool,
+    pub(crate) is_background: bool,
 }
 
 #[derive(Default)]
@@ -50,10 +52,21 @@ struct Scanner<'a> {
     step: Step,
     steps: Vec<Step>,
     is_mixed: bool,
+    is_fed: bool,
+    opens_groups: bool,
+    is_after_a_group: bool,
     statements: Vec<Statement>,
 }
 
-pub(super) fn statements(command: &str) -> Option<Vec<Statement>> {
+pub(crate) fn statements(command: &str) -> Option<Vec<Statement>> {
+    read(command, false)
+}
+
+pub(crate) fn with_groups(command: &str) -> Option<Vec<Statement>> {
+    read(command, true)
+}
+
+fn read(command: &str, opens_groups: bool) -> Option<Vec<Statement>> {
     let mut scanner = Scanner {
         signs: command.chars().peekable(),
         word: None,
@@ -61,6 +74,9 @@ pub(super) fn statements(command: &str) -> Option<Vec<Statement>> {
         step: Step::default(),
         steps: Vec::new(),
         is_mixed: false,
+        is_fed: false,
+        opens_groups,
+        is_after_a_group: false,
         statements: Vec::new(),
     };
     while let Some(sign) = scanner.signs.next() {
@@ -73,6 +89,9 @@ pub(super) fn statements(command: &str) -> Option<Vec<Statement>> {
 impl Scanner<'_> {
     fn take(&mut self, sign: char) -> Option<()> {
         match sign {
+            '(' | ')' | '{' | '}' if self.opens_groups && self.is_a_group(sign) => {
+                self.group_turns()
+            }
             '`' | '(' | ')' => None,
             '$' if self.signs.peek() == Some(&'\'') => None,
             '\'' => self.single_quoted(),
@@ -95,9 +114,11 @@ impl Scanner<'_> {
             '\n' => self.line_ends(),
             ';' => self.statement_ends(false),
             '|' => {
-                let _ = self.signs.next_if(|sign| matches!(sign, '|' | '&'));
+                let is_or = self.signs.next_if(|sign| matches!(sign, '|' | '&')) == Some('|');
                 self.is_mixed = true;
-                self.step_ends()
+                self.step_ends()?;
+                self.is_fed = !is_or;
+                Some(())
             }
             '&' if self.signs.next_if_eq(&'&').is_some() => self.step_ends(),
             '&' if self.signs.next_if_eq(&'>').is_some() => {
@@ -112,6 +133,34 @@ impl Scanner<'_> {
                 Some(())
             }
         }
+    }
+
+    fn is_a_group(&mut self, sign: char) -> bool {
+        let is_bare = self.word.is_none() && self.target.is_none();
+        match sign {
+            ')' => self.target.is_none(),
+            '(' if !is_bare => {
+                let is_plain = self.word.as_ref().is_some_and(|word| {
+                    let mut signs = word.text.chars();
+                    signs.all(|sign| sign.is_ascii_alphanumeric() || matches!(sign, '_' | '-'))
+                });
+                is_plain && self.signs.peek() == Some(&')')
+            }
+            '(' => true,
+            _ => {
+                let ends = self.signs.peek();
+                is_bare && ends.is_none_or(|next| next.is_whitespace() || matches!(next, ';' | ')'))
+            }
+        }
+    }
+
+    fn group_turns(&mut self) -> Option<()> {
+        self.word_ends();
+        if !self.has_no_step() {
+            self.step_ends()?;
+        }
+        self.is_after_a_group = true;
+        Some(())
     }
 
     fn adds(&mut self, text: &[char], value: Option<char>) {
@@ -185,7 +234,10 @@ impl Scanner<'_> {
             return;
         };
         if let Some(target) = self.target.take() {
-            self.step.writes |= target.writes(&word.value);
+            if target.writes(&word.value) {
+                self.step.writes = true;
+                self.step.into.push(word.value);
+            }
             return;
         }
         if !self.step.text.is_empty() {
@@ -201,10 +253,16 @@ impl Scanner<'_> {
 
     fn step_ends(&mut self) -> Option<()> {
         self.word_ends();
+        let was_a_group = std::mem::take(&mut self.is_after_a_group);
+        if self.target.is_none() && self.has_no_step() && was_a_group {
+            return Some(());
+        }
         if self.target.is_some() || self.has_no_step() {
             return None;
         }
-        self.steps.push(std::mem::take(&mut self.step));
+        let mut step = std::mem::take(&mut self.step);
+        step.is_fed = std::mem::take(&mut self.is_fed);
+        self.steps.push(step);
         Some(())
     }
 
@@ -223,6 +281,9 @@ impl Scanner<'_> {
             return Some(());
         }
         self.step_ends()?;
+        if self.steps.is_empty() {
+            return Some(());
+        }
         self.statements.push(Statement {
             steps: std::mem::take(&mut self.steps),
             is_plain_chain: !std::mem::take(&mut self.is_mixed),
@@ -233,72 +294,4 @@ impl Scanner<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn texts(command: &str) -> Vec<Vec<String>> {
-        let read = statements(command).unwrap_or_default();
-        read.into_iter()
-            .map(|statement| statement.steps.into_iter().map(|step| step.text).collect())
-            .collect()
-    }
-
-    #[test]
-    fn separators_count_only_outside_quotes() {
-        for (command, wanted) in [
-            ("a; b && c", vec![vec!["a"], vec!["b", "c"]]),
-            ("a 'x; y' \"p && q\"", vec![vec!["a 'x; y' \"p && q\""]]),
-            (r"a x\;y \| z", vec![vec![r"a x\;y \| z"]]),
-            ("a &&\n b\nc", vec![vec!["a", "b"], vec!["c"]]),
-            ("a \\\n  --long", vec![vec!["a --long"]]),
-            ("a # b; it's\nc", vec![vec!["a"], vec!["c"]]),
-            (
-                "a 2>&1 | b >&2 & c &> /dev/null",
-                vec![vec!["a", "b"], vec!["c"]],
-            ),
-            ("a;", vec![vec!["a"]]),
-        ] {
-            assert_eq!(texts(command), wanted, "{command}");
-        }
-    }
-
-    #[test]
-    fn what_cannot_be_read_is_not_guessed() {
-        for command in [
-            "",
-            "a 'open",
-            "a \"open",
-            "a <<EOF\nb\nEOF",
-            "a $(b; c)",
-            "a \"$(b)\"",
-            "a `b`",
-            "(a; b)",
-            "a &&",
-            "a && ; b",
-            "a >",
-            "a \\",
-        ] {
-            assert_eq!(statements(command), None, "{command}");
-        }
-    }
-
-    #[test]
-    fn only_a_redirect_into_a_file_writes() {
-        let writes = |command: &str| statements(command).unwrap()[0].steps[0].writes;
-        for command in [
-            "a > b", "a >>b", "a &>b", "a 2>b", "a >|b", "a >& b", "a <> b",
-        ] {
-            assert!(writes(command), "{command}");
-        }
-        for command in [
-            "a 2>&1",
-            "a >&2",
-            "a 2>/dev/null",
-            "a < b",
-            "a '>' b",
-            "a 2>&-",
-        ] {
-            assert!(!writes(command), "{command}");
-        }
-    }
-}
+mod tests;
