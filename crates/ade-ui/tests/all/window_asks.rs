@@ -137,10 +137,10 @@ fn the_answers_stand_in_one_row_and_the_words_belong_to_the_refusal(cx: &mut Tes
                 .find(ids::permission_action(card.id, action))
                 .bounds()
         };
-        assert!(of("allow").right() < of("always").left());
-        assert!(of("always").right() < of("deny").left());
-        assert_eq!(of("allow").center().y, of("always").center().y);
-        assert_eq!(of("always").center().y, of("deny").center().y);
+        assert!(of("allow").right() < of("deny").left());
+        assert!(of("deny").right() < of("always").left());
+        assert_eq!(of("allow").center().y, of("deny").center().y);
+        assert_eq!(of("deny").center().y, of("always").center().y);
         let words = window.find(ids::permission_reason(card.id)).bounds();
         assert!(words.top() >= of("deny").bottom());
     });

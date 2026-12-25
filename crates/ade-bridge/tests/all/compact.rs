@@ -85,5 +85,5 @@ async fn compacting_in_the_middle_of_a_turn_goes_on_working() {
     rig.told("PreCompact", auto.clone()).await;
     let after = rig.told("PostCompact", auto).await;
     assert_eq!(after.agent_status, AgentStatus::Working);
-    assert_eq!(after.activity.as_deref(), Some("1 subagent working"));
+    assert_eq!(after.activity.as_deref(), Some("1 agent at work"));
 }

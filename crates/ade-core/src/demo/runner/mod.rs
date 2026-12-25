@@ -11,6 +11,7 @@ use super::script::{CONTEXT_WINDOW, Job, Step, Track};
 use crate::activity::ActivityState;
 use crate::asked::Asked;
 use crate::bus::{BusSubscription, EventBus};
+use crate::fact::Line;
 use crate::ids::EventId;
 use crate::project::Project;
 use crate::session::{AgentStatus, GateStatus, Stage, TaskSession};
@@ -67,7 +68,7 @@ impl Runner {
         self.close_activity(ActivityState::Done, None);
         self.note(TraceKind::Message, job.closing);
         self.session.agent_status = AgentStatus::ReadyForReview;
-        self.session.activity = Some("Ready for review".to_owned());
+        self.session.does("Ready for review");
         self.publish_session();
         sleep(self.config.review_hold).await;
         self.session.agent_status = AgentStatus::Done;
@@ -94,7 +95,7 @@ impl Runner {
             weekly_percent: Some(self.track.plan.1),
             ..PlanUsage::default()
         });
-        session.activity = Some("Reading the request".to_owned());
+        session.does("Reading the request");
         self.session = session;
         self.duty = Duty::default();
         self.denied = None;
@@ -330,7 +331,7 @@ impl Runner {
         self.publish_session();
     }
 
-    fn raw(&self, kind: TraceKind, summary: impl Into<String>) -> TraceEvent {
+    fn raw(&self, kind: TraceKind, summary: impl Into<Line>) -> TraceEvent {
         let main = self.track.agent.label();
         let activity = self.duty.activity.as_ref();
         let role = activity.map_or(main, |activity| activity.role.as_str());

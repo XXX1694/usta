@@ -4,6 +4,7 @@ use super::beat::{Move, Who};
 use super::teller::Teller;
 use crate::deeds::{self, Tense};
 use crate::demo::script::Step;
+use crate::fact::Line;
 use crate::session::{AgentStatus, GateStatus};
 use crate::trace::{ToolStatus, TraceKind, TracePayload};
 
@@ -183,13 +184,15 @@ impl Teller {
                 let author = self.crew.get(*at).cloned();
                 self.request(request, author.as_ref());
                 self.session.agent_status = AgentStatus::NeedsYou;
-                self.session.activity = Some(WAITING.to_owned());
-                self.session.attention = Some((*attention).to_owned());
+                let now = self.now;
+                self.session.goes_back_to(WAITING, now);
+                self.session.asks_for(Line::recalled(*attention));
             }
             Move::Turns { status, activity } => {
                 self.session.agent_status = *status;
-                self.session.activity = Some((*activity).to_owned());
-                self.session.attention = None;
+                let now = self.now;
+                self.session.goes_back_to(Line::recalled(*activity), now);
+                self.session.asks_for_nothing();
             }
             Move::Calls(..) => {}
             Move::Hires(by, hire) => self.hires(*by, hire),

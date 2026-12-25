@@ -27,8 +27,8 @@ pub(super) fn inside(
     let key = subagent.key();
     let trimmed = usize::try_from(subagent.trimmed()).unwrap_or(usize::MAX);
     let mut before = None;
-    let steps: Vec<AnyElement> = subagent
-        .items()
+    let steps: Vec<AnyElement> = view
+        .heard_of(subagent, cx)
         .iter()
         .map(|item| {
             let shape = Shape::of(item);

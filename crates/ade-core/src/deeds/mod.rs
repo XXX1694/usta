@@ -9,7 +9,11 @@ pub use table::{Deed, OURS, Tense};
 use names::{numbers, text};
 use table::{CLAUDES, FAILED_CHECK};
 
+use crate::toil::Toil;
+
 const SERVER: &str = "usta";
+pub const SHELL_TOOL: &str = "Bash";
+pub const WRITE_TOOL: &str = "Write";
 const SILENT: [&str; 5] = [
     "ToolSearch",
     "report_progress",
@@ -28,6 +32,10 @@ fn parts(tool: &str) -> Option<(&str, &str)> {
 pub fn of(tool: &str) -> Option<&'static Deed> {
     let (_, name) = parts(tool).filter(|(server, _)| *server == SERVER)?;
     OURS.iter().find(|deed| deed.tool == name)
+}
+
+pub(crate) fn is_known(tool: &str) -> bool {
+    of(tool).or_else(|| of_claude(tool)).is_some()
 }
 
 fn of_claude(tool: &str) -> Option<&'static Deed> {
@@ -82,6 +90,29 @@ pub fn say(tool: &str, tense: Tense, named: Option<&str>) -> String {
         Tense::Done => "Used",
     };
     format!("{verb} {}", act_of("", tool))
+}
+
+#[cfg(test)]
+pub(crate) fn tools() -> Vec<String> {
+    let ours = OURS.iter().map(|deed| format!("{SERVER}: {}", deed.tool));
+    let theirs = CLAUDES.iter().map(|deed| deed.tool.to_owned());
+    ours.chain(theirs).collect()
+}
+
+pub fn recalled(running: &str) -> Option<(String, Option<String>)> {
+    let ours = OURS
+        .iter()
+        .map(|deed| (format!("{SERVER}: {}", deed.tool), deed));
+    let theirs = CLAUDES.iter().map(|deed| (deed.tool.to_owned(), deed));
+    ours.chain(theirs).find_map(|(tool, deed)| {
+        let named = deed.does_now(running)?;
+        Some((tool, named.map(str::to_owned)))
+    })
+}
+
+pub fn toil(tool: &str) -> Toil {
+    let deed = of(tool).or_else(|| of_claude(tool));
+    deed.map(Deed::toil).unwrap_or_default()
 }
 
 pub fn label(tool: &str) -> String {

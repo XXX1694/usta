@@ -1,3 +1,4 @@
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
@@ -27,7 +28,7 @@ pub(crate) fn strip(cockpit: &Entity<Cockpit>, cx: &App) -> Option<AnyElement> {
             .ghost()
             .icon(IconName::X)
             .text_color(cx.theme().muted_foreground)
-            .tooltip("Dismiss")
+            .tooltip(say::fault::dismiss())
             .on_click(move |_, _, cx| {
                 cockpit.update(cx, |cockpit, cx| cockpit.put_away(name, cx));
             })

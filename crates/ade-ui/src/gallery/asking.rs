@@ -102,7 +102,7 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
     held.update(cx, |held, _| held.fit(plan, window));
     let held = held.read(cx);
     let id = sample_id(sample.key);
-    let footer = actions(id, sample.tool, Some(&asked), false, cx)
+    let footer = actions(id, sample.tool, Some(&asked), false, false, cx)
         .into_iter()
         .map(|(_, button)| button)
         .collect();

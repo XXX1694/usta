@@ -9,6 +9,7 @@ use gpui_kit::{App, AppContext as _, Global, Task, Window};
 use crate::fault::{Fault, about_settings};
 use crate::outbox::Outbox;
 use crate::sight;
+use crate::text_size;
 use crate::toasts::{self, Toast};
 use crate::tongue;
 
@@ -102,6 +103,7 @@ impl Global for AppPrefs {}
 pub fn install(loaded: Loaded, cx: &mut App) {
     follow_motion(loaded.prefs.reduce_motion, cx);
     tongue::follow(loaded.prefs.tongue, cx);
+    text_size::follow(loaded.prefs.text_size, cx);
     cx.set_global(AppPrefs {
         current: loaded.prefs,
         file: loaded.file,
@@ -177,6 +179,7 @@ fn tell(problem: Problem, cx: &mut App) {
 fn take(current: Prefs, file: PathBuf, cx: &mut App) {
     follow_motion(current.reduce_motion, cx);
     tongue::follow(current.tongue, cx);
+    text_size::follow(current.text_size, cx);
     let prefs = cx.default_global::<AppPrefs>();
     prefs.current = current;
     prefs.file = Some(file);
@@ -235,12 +238,16 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     }
     let tongue_changed = prefs.current.tongue != wanted.tongue;
     let motion_changed = prefs.current.reduce_motion != wanted.reduce_motion;
+    let text_changed = prefs.current.text_size != wanted.text_size;
     prefs.current = wanted.clone();
     if motion_changed {
         follow_motion(wanted.reduce_motion, cx);
     }
     if tongue_changed {
         tongue::follow(wanted.tongue, cx);
+    }
+    if text_changed {
+        text_size::follow(wanted.text_size, cx);
     }
     let prefs = cx.default_global::<AppPrefs>();
     let (file, outbox) = (prefs.file.clone(), prefs.outbox.clone());

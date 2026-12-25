@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{BusEvent, SessionId, TaskSession};
+use ade_words::{Told, Tongue, said_in};
 use gpui_kit::{AppContext as _, Context, Window};
 
 use super::arrival::Vantage;
@@ -101,7 +102,8 @@ impl Cockpit {
         else {
             return;
         };
-        session.activity = Some(format!("Not resumed. {}", fault.headline()));
+        let why = said_in(Tongue::English, || fault.headline());
+        session.does(Told::NotResumed { why });
         session.touch();
         self.dispatch(BusEvent::Session(Arc::new(session)), cx);
     }

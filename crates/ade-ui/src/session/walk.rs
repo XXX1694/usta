@@ -87,7 +87,7 @@ impl SessionView {
             let Some(Part::Leads(crew)) = self.crew_at(ix, cx) else {
                 continue;
             };
-            let lead = item.key();
+            let lead = crew.first().map_or(item.key(), |member| member.key());
             if crew.len() > 1 {
                 let key = Spot::Crew(lead);
                 stops.push(Stop { ix, key });
@@ -102,7 +102,8 @@ impl SessionView {
                     key: key.into(),
                 });
                 if self.is_expanded(key) {
-                    let steps = member.items().iter().filter(|step| is_stop(step));
+                    let steps = self.heard_of(&member, cx);
+                    let steps = steps.iter().filter(|step| is_stop(step));
                     stops.extend(steps.map(|step| Stop {
                         ix,
                         key: step.key().into(),

@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use rusqlite::{Connection, params};
 
-use super::codec::{bounded, decode_tag, optional_id, parse_id};
+use super::codec::{bounded, decode_tag, millis, optional_id, parse_id};
 use super::{Store, session};
 use crate::error::StoreError;
 use crate::ids::{ProjectId, SessionId};
@@ -57,11 +57,12 @@ fn listed(held: &[SessionId]) -> Result<String, StoreError> {
 
 fn mark(connection: &Connection, session: &TaskSession) -> Result<usize, StoreError> {
     Ok(connection.execute(
-        "UPDATE sessions SET given_title = ?2, archived = ?3 WHERE id = ?1",
+        "UPDATE sessions SET given_title = ?2, archived = ?3, seen_at = ?4 WHERE id = ?1",
         params![
             session.id.to_string(),
             session.given_title,
-            session.archived
+            session.archived,
+            session.seen_at.map(millis),
         ],
     )?)
 }

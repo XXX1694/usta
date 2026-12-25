@@ -51,15 +51,14 @@ impl Notifier {
         let (before, _) = known;
         let said = |fallback: &str| {
             session
-                .activity
-                .clone()
+                .activity_said()
                 .filter(|activity| !activity.is_empty())
                 .unwrap_or_else(|| fallback.to_owned())
         };
         let (message, urgent) = match now {
             AgentStatus::NeedsYou => (
                 trouble::line(session, at)
-                    .or_else(|| session.attention.clone())
+                    .or_else(|| session.attention_said())
                     .unwrap_or_else(|| say::notes::needs_you().to_owned()),
                 !rests,
             ),
