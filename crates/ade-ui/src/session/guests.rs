@@ -85,7 +85,7 @@ impl Controls<'_> {
                 chosen_name(setting)
             )))
             .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
-                choices.iter().fold(menu, |menu, choice| {
+                choices.iter().fold(menu.scrollable(true), |menu, choice| {
                     let (view, id) = (view.clone(), id.clone());
                     let value = choice.value.clone();
                     let item = PopupMenuItem::new(choice.name.clone()).checked(value == now);
@@ -124,6 +124,7 @@ impl Controls<'_> {
                 let attach = view.clone();
                 let files = PopupMenuItem::new(say::session::add_files_dots());
                 let menu = menu
+                    .scrollable(true)
                     .item(files.on_click(move |_, window, cx| {
                         attach.update(cx, |view, cx| view.attach(window, cx));
                     }))

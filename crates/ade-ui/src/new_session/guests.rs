@@ -128,7 +128,7 @@ impl NewSessionForm {
             .opens(cx)
             .dropdown_menu(move |menu: PopupMenu, _, cx| {
                 let all = Who::all(cx);
-                let menu = all.into_iter().fold(menu, |menu, who| {
+                let menu = all.into_iter().fold(menu.scrollable(true), |menu, who| {
                     let is_missing = who.is_missing(cockpit.read(cx));
                     let item = row(&who.name(), is_missing).checked(who.is_chosen(&chosen));
                     let form = form.clone();
