@@ -63,7 +63,7 @@ fn spoken(entry: &Entry) -> SharedString {
             let at = (steps.done + 1).min(steps.total);
             let step = say::home::spoken_step(at, steps.total);
             let working = say::signal::spoken_working();
-            [&session.title, working, &step, &text].join(", ")
+            [session.shown_title(), working, &step, &text].join(", ")
         }
         None => whole,
     };

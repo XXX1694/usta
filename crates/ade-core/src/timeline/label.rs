@@ -52,6 +52,8 @@ pub(super) fn merged_label(kind: RowKind, events: &[Arc<TraceEvent>]) -> RowLabe
     }
 }
 
+type Counted = (usize, fn(usize) -> String);
+
 fn work_label(events: &[Arc<TraceEvent>]) -> RowLabel {
     let count = |kinds: &[RowKind]| {
         events
@@ -70,7 +72,7 @@ fn work_label(events: &[Arc<TraceEvent>]) -> RowLabel {
         targets.len()
     };
     let commands = count(&[RowKind::Command, RowKind::Git]);
-    let told: [(usize, fn(usize) -> String); 6] = [
+    let told: [Counted; 6] = [
         (files(RowKind::Edit, false), |n| {
             say::labels::edited_files(n)
         }),

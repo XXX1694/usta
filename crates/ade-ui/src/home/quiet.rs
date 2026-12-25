@@ -210,7 +210,7 @@ fn project_line(
     let said = match (&fault, last) {
         (Some(fault), _) => fault.headline().to_owned(),
         (None, Some(_)) if columns.leaf == Leaf::Plain => String::new(),
-        (None, Some(last)) => last.title.clone(),
+        (None, Some(last)) => last.shown_title().to_owned(),
         (None, None) => say::home::no_sessions_yet().to_owned(),
     };
     let ink = cx.theme().foreground;

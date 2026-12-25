@@ -1,0 +1,9 @@
+"NSAppleEventsUsageDescription" = "A program you run in Usta wants to control another app.";
+"NSMicrophoneUsageDescription" = "A program you run in Usta wants to use the microphone.";
+"NSCameraUsageDescription" = "A program you run in Usta wants to use the camera.";
+"NSDesktopFolderUsageDescription" = "Your project, or a program you run in Usta, needs files on the Desktop.";
+"NSDocumentsFolderUsageDescription" = "Your project, or a program you run in Usta, needs files in Documents.";
+"NSDownloadsFolderUsageDescription" = "Your project, or a program you run in Usta, needs files in Downloads.";
+"NSRemovableVolumesUsageDescription" = "Your project, or a program you run in Usta, needs files on this disk.";
+"NSNetworkVolumesUsageDescription" = "Your project, or a program you run in Usta, needs files on this server.";
+"NSLocalNetworkUsageDescription" = "Preview and the programs you run in Usta talk to devices of your network.";

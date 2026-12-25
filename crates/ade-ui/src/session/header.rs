@@ -44,8 +44,8 @@ impl SessionView {
         let panel = self.cockpit.clone();
         let place = place(session, project);
         let hint = match place.is_empty() {
-            true => session.title.clone(),
-            false => format!("{}\n{place}", session.title),
+            true => session.shown_title().to_owned(),
+            false => format!("{}\n{place}", session.shown_title()),
         };
         let status = match session.waits_for_time(time::now()) {
             true => AgentStatus::Idle,
@@ -64,7 +64,7 @@ impl SessionView {
                         true => title.text_ellipsis().line_clamp(2),
                         false => title.truncate(),
                     })
-                    .child(SharedString::from(session.title.clone())),
+                    .child(SharedString::from(session.shown_title().to_owned())),
             )
             .when(!place.is_empty() && !tight, |name| {
                 name.child(
