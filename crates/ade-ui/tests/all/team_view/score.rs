@@ -9,6 +9,7 @@ use gpui_kit::{Modifiers, MouseButton, Pixels, Point, TestAppContext, point};
 use std::time::Duration;
 
 const MOST_IN_A_FRAME: f32 = 0.2;
+const NEAR_NOW: f32 = 0.95;
 
 impl Set<'_> {
     fn is_whole(&mut self) -> bool {
@@ -96,7 +97,7 @@ fn four_helpers_open_as_a_score_from_the_chat_and_fewer_do_not(cx: &mut TestAppC
 fn the_line_pulled_back_shows_the_past_and_returns_when_it_is_let_go(cx: &mut TestAppContext) {
     let mut set = score(Scene::Team, WIDE, cx);
     let live = set.moment();
-    set.pulls(1.0, 0.3);
+    set.pulls(NEAR_NOW, 0.3);
     assert!(set.replays());
     let past = set.moment();
     assert_ne!(past, live);
@@ -113,7 +114,7 @@ fn the_line_pulled_back_shows_the_past_and_returns_when_it_is_let_go(cx: &mut Te
 #[gpui_kit::test]
 fn the_line_glides_back_and_does_not_jump(cx: &mut TestAppContext) {
     let mut set = score(Scene::Team, WIDE, cx);
-    set.pulls(1.0, 0.2);
+    set.pulls(NEAR_NOW, 0.2);
     set.lets_go(0.2);
     let seconds = |moment: String| {
         let parts = moment.split(':').map(|part| part.parse::<f32>().unwrap());
@@ -125,6 +126,7 @@ fn the_line_glides_back_and_does_not_jump(cx: &mut TestAppContext) {
         at.push(seconds(set.moment()));
     }
     let whole = at.last().unwrap() - at[0];
+    assert!(whole > 0.0, "the line was not pulled: {at:?}");
     let steps = at.windows(2).map(|pair| (pair[1] - pair[0]) / whole);
     assert!(steps.fold(0.0, f32::max) < MOST_IN_A_FRAME, "{at:?}");
 }
@@ -177,7 +179,8 @@ fn with_reduced_motion_the_line_is_there_at_once(cx: &mut TestAppContext) {
         .update(|_, cx| prefs::change(cx, |prefs| prefs.reduce_motion = Some(true)));
     set.rest();
     let live = set.moment();
-    set.pulls(1.0, 0.3);
+    set.pulls(NEAR_NOW, 0.3);
+    assert!(set.replays());
     set.lets_go(0.3);
     frame(set.cx);
     assert_eq!(set.moment(), live, "no glide");

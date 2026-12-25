@@ -16,6 +16,7 @@ use crate::support::{cockpit, feed, frame, later, open, session, trace, wait_unt
 
 const THEME: &str = "lib/theme.dart";
 const SOON: Duration = Duration::from_secs(5);
+const A_FRAME: Duration = Duration::from_millis(16);
 
 fn lines(marked: &[(usize, &str)]) -> String {
     let line = |at: usize| {
@@ -309,7 +310,10 @@ fn six_sessions_in_one_file_do_not_fill_home(cx: &mut TestAppContext) {
     }
     let took = desk.waits("fifteen pairs", |all| all.len() == 15);
     assert!(took < SOON * 2, "{took:?}");
+    let begun = Instant::now();
     let all = found(&desk.cockpit, desk.cx);
+    let told = begun.elapsed();
+    assert!(told < A_FRAME, "{told:?} for fifteen pairs");
     let shown = all.iter().filter(|it| desk.sees(ids::collision(it.both)));
     assert_eq!(shown.count(), 2);
     assert!(desk.sees(ids::home_more("collisions")));

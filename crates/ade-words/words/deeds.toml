@@ -438,3 +438,13 @@ ru = "вправо"
 with = ["counts"]
 en = "the check, {counts}"
 ru = "проверку, {counts}"
+
+[with_a_name]
+with = ["verb", "name"]
+en = "{verb} {name}"
+ru = "{verb} {name}"
+
+[with_a_thing]
+with = ["verb", "thing"]
+en = "{verb} {thing}"
+ru = "{verb} {thing}"

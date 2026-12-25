@@ -6,7 +6,7 @@ use super::{Choices, Kind, Param, Piece, Said, Word};
 
 const TONGUES: [&str; 3] = ["English", "Russian", "Kazakh"];
 const PLURALS: [&str; 3] = ["english", "russian", "kazakh"];
-const RUSSIAN: usize = 1;
+const ENGLISH: usize = 0;
 
 pub fn rust(words: &[Word], choices: &Choices) -> String {
     let mut out = String::new();
@@ -69,7 +69,7 @@ fn argument(param: &Param) -> String {
 }
 
 fn said_in(word: &Word, at: usize) -> Option<&Said> {
-    word.said[at].as_ref().or(word.said[RUSSIAN].as_ref())
+    word.said[at].as_ref().or(word.said[ENGLISH].as_ref())
 }
 
 fn function(out: &mut String, word: &Word) -> fmt::Result {
@@ -98,7 +98,7 @@ fn function(out: &mut String, word: &Word) -> fmt::Result {
     writeln!(out, "        match crate::tongue() {{")?;
     for (at, tongue) in TONGUES.iter().enumerate() {
         let own = word.said[at].is_some();
-        let plural = PLURALS[if own { at } else { RUSSIAN }];
+        let plural = PLURALS[if own { at } else { ENGLISH }];
         let said = said_in(word, at).map(|said| spoken(word, said, plural));
         writeln!(
             out,

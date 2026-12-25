@@ -219,3 +219,11 @@ ru = "Не нарисовано: {why}"
 with = ["path"]
 en = "Open {path}"
 ru = "Открыть {path}"
+
+[checks_passed]
+en = "Checks passed"
+ru = "Проверки прошли"
+
+[checks_did_not_pass]
+en = "Checks failed"
+ru = "Проверки не прошли"

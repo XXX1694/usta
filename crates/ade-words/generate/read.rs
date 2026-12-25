@@ -4,14 +4,14 @@ use toml::de::{DeTable, DeValue};
 
 use super::{Choices, Kind, Param, Piece, Room, Said, TONGUES, Word};
 
-const KNOWN: [&str; 6] = ["with", "room", "was", "en", "ru", "kk"];
+const KNOWN: [&str; 5] = ["with", "room", "was", "en", "ru"];
 const CAPITAL: char = '^';
 
-fn line_of(text: &str, at: usize) -> usize {
+pub(super) fn line_of(text: &str, at: usize) -> usize {
     text.get(..at).unwrap_or(text).matches('\n').count() + 1
 }
 
-fn parsed<'a>(area: &str, text: &'a str) -> Result<DeTable<'a>, Vec<String>> {
+pub(super) fn parsed<'a>(area: &str, text: &'a str) -> Result<DeTable<'a>, Vec<String>> {
     DeTable::parse(text)
         .map(|table| table.into_inner())
         .map_err(|error| {
@@ -88,6 +88,7 @@ fn word(area: &str, key: &str, line: usize, value: &DeValue<'_>) -> Result<Word,
         area: area.to_owned(),
         key: key.to_owned(),
         line,
+        kazakh_line: 0,
         with,
         said,
         room: room.transpose()?,
@@ -127,7 +128,7 @@ fn room_of(value: &DeValue<'_>) -> Result<Room, String> {
     })
 }
 
-fn said_of(value: &DeValue<'_>) -> Result<Said, String> {
+pub(super) fn said_of(value: &DeValue<'_>) -> Result<Said, String> {
     if let Some(text) = value.as_str() {
         return pieces(text).map(Said::Plain);
     }
