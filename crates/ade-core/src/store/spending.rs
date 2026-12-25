@@ -14,23 +14,23 @@ fn day_of(at: DateTime<Utc>) -> NaiveDate {
 
 struct Counted {
     total: f64,
-    cleared_at: Option<i64>,
+    began_at: Option<i64>,
 }
 
 impl Counted {
-    fn began_anew(&self, cleared_at: Option<i64>) -> bool {
-        cleared_at.is_some_and(|at| self.cleared_at.is_none_or(|known| at > known))
+    fn began_anew(&self, began_at: Option<i64>) -> bool {
+        began_at.is_some_and(|at| self.began_at.is_none_or(|known| at > known))
     }
 
     fn is_from_before(&self) -> bool {
         self.total < 0.0
     }
 
-    fn fresh(&self, total: f64, cleared_at: Option<i64>) -> f64 {
+    fn fresh(&self, total: f64, began_at: Option<i64>) -> f64 {
         if self.is_from_before() || total == self.total {
             return 0.0;
         }
-        match total < self.total || self.began_anew(cleared_at) {
+        match total < self.total || self.began_anew(began_at) {
             true => total,
             false => total - self.total,
         }
@@ -43,7 +43,7 @@ pub(super) fn note(connection: &Connection, session: &TaskSession) -> Result<(),
         return Ok(());
     };
     let id = session.id.to_string();
-    let cleared_at = session.cleared_at.map(millis);
+    let began_at = session.cleared_at.max(session.counts_from).map(millis);
     let before = connection
         .query_row(
             "SELECT total, cleared_at FROM spending_totals WHERE session_id = ?1",
@@ -51,14 +51,14 @@ pub(super) fn note(connection: &Connection, session: &TaskSession) -> Result<(),
             |row| {
                 Ok(Counted {
                     total: row.get(0)?,
-                    cleared_at: row.get(1)?,
+                    began_at: row.get(1)?,
                 })
             },
         )
         .optional()?;
     let fresh = before
         .as_ref()
-        .map_or(total, |before| before.fresh(total, cleared_at));
+        .map_or(total, |before| before.fresh(total, began_at));
     let is_known = before.is_some_and(|before| !before.is_from_before());
     if is_known && fresh <= 0.0 {
         return Ok(());
@@ -67,7 +67,7 @@ pub(super) fn note(connection: &Connection, session: &TaskSession) -> Result<(),
         "INSERT INTO spending_totals (session_id, total, cleared_at) VALUES (?1, ?2, ?3) \
          ON CONFLICT (session_id) DO UPDATE SET total = excluded.total, \
          cleared_at = COALESCE(excluded.cleared_at, cleared_at)",
-        params![id, total, cleared_at],
+        params![id, total, began_at],
     )?;
     if fresh > 0.0 {
         connection.execute(
@@ -124,6 +124,7 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::session::Spent;
 
     #[test]
     fn only_what_is_new_is_counted() {
@@ -135,7 +136,7 @@ mod tests {
         ] {
             let before = Counted {
                 total: before,
-                cleared_at: None,
+                began_at: None,
             };
             assert_eq!(before.fresh(total, None), counted, "{total}");
         }
@@ -145,7 +146,7 @@ mod tests {
     fn after_a_clear_the_count_begins_from_nothing() {
         let before = Counted {
             total: 0.3,
-            cleared_at: Some(10),
+            began_at: Some(10),
         };
         assert_eq!(before.fresh(0.5, Some(20)), 0.5);
         assert_eq!(
@@ -155,5 +156,32 @@ mod tests {
         );
         assert_eq!(before.fresh(0.5, Some(10)), 0.5 - 0.3);
         assert_eq!(before.fresh(0.5, None), 0.5 - 0.3, "Usta was started again");
+    }
+
+    #[test]
+    fn a_conversation_that_was_resumed_counts_from_nothing() {
+        let store = Store::in_memory().unwrap();
+        let mut session = TaskSession::new("Trip totals", "", "/work/harbor");
+        let begun = time::now();
+        let mut spends = |dollars: f64, began: DateTime<Utc>| {
+            session.spent = Some(Spent {
+                dollars,
+                ..Spent::default()
+            });
+            session.counts_from = Some(began);
+            session.touch();
+            store.upsert_session(&session).unwrap();
+            let all = store.spending_of(1).unwrap();
+            all.iter().map(|it| it.dollars).sum::<f64>()
+        };
+        let resumed = begun + chrono::TimeDelta::minutes(5);
+        for (dollars, began, whole) in [
+            (0.25, begun, 0.25),
+            (0.25, resumed, 0.25),
+            (0.75, resumed, 1.0),
+            (1.0, resumed, 1.25),
+        ] {
+            assert_eq!(spends(dollars, began), whole, "{dollars}");
+        }
     }
 }
