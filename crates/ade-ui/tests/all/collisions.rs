@@ -28,7 +28,7 @@ fn lines(marked: &[(usize, &str)]) -> String {
 struct Desk<'a> {
     shell: Entity<Shell>,
     cockpit: Entity<Cockpit>,
-    _repo: Repo,
+    _repo: Option<Repo>,
     project: Project,
     sessions: Vec<TaskSession>,
     cx: &'a mut VisualTestContext,
@@ -41,44 +41,61 @@ fn copy(repo: &Repo, name: &str) -> PathBuf {
     path.canonicalize().unwrap()
 }
 
-fn desk<'a>(names: &[&str], cx: &'a mut TestAppContext) -> Desk<'a> {
-    let repo = Repo::new();
-    repo.write(THEME, &lines(&[]));
-    repo.commit_all("theme");
+fn stand<'a>(
+    project: Project,
+    sessions: Vec<TaskSession>,
+    repo: Option<Repo>,
+    cx: &'a mut TestAppContext,
+) -> Desk<'a> {
     let (shell, cx) = open(cx, None);
     let cockpit = cockpit(&shell, cx);
-    let project = Project::new("harbor", &repo.root);
-    let sessions: Vec<TaskSession> = names
-        .iter()
-        .map(|name| {
-            let mut known = session(&project, name, AgentStatus::Working);
-            known.project_root = copy(&repo, &format!("copy-{name}"));
-            known
-        })
-        .collect();
     let told = sessions
         .iter()
         .map(|it| BusEvent::Session(Arc::new(it.clone())));
     let project_told = BusEvent::Project(Arc::new(project.clone()));
     let events = std::iter::once(project_told).chain(told).collect();
     feed(&shell, cx, events);
-    let desk = Desk {
+    Desk {
         shell,
         cockpit,
         _repo: repo,
         project,
         sessions,
         cx,
-    };
+    }
+}
+
+fn desk<'a>(names: &[&str], cx: &'a mut TestAppContext) -> Desk<'a> {
+    let repo = Repo::new();
+    repo.write(THEME, &lines(&[]));
+    repo.commit_all("theme");
+    let project = Project::new("harbor", &repo.root);
+    let sessions = names.iter().map(|name| {
+        let mut known = session(&project, name, AgentStatus::Working);
+        known.project_root = copy(&repo, &format!("copy-{name}"));
+        known
+    });
+    let sessions = sessions.collect();
+    let desk = stand(project, sessions, Some(repo), cx);
     let known = desk.sessions.clone();
     wait_until(desk.cx, "every copy to be read", |cx| {
         desk.cockpit.read_with(cx, |cockpit, _| {
-            known
-                .iter()
-                .all(|session| cockpit.git_of(session).is_some())
+            let is_read = |session: &TaskSession| cockpit.git_of(session).is_some();
+            known.iter().all(is_read)
         })
     });
     desk
+}
+
+fn without_git<'a>(names: &[&str], cx: &'a mut TestAppContext) -> Desk<'a> {
+    let project = Project::new("harbor", "/work/harbor");
+    let sessions = names.iter().map(|name| {
+        let mut known = session(&project, name, AgentStatus::Working);
+        known.project_root = format!("/slots/{name}").into();
+        known
+    });
+    let sessions = sessions.collect();
+    stand(project, sessions, None, cx)
 }
 
 fn found(cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext) -> Vec<Collision> {
@@ -237,7 +254,7 @@ fn both_are_opened_and_warned_and_nothing_is_sent(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn what_was_put_away_comes_back_only_with_another_file(cx: &mut TestAppContext) {
-    let mut desk = desk(&["Pay", "Profile"], cx);
+    let mut desk = without_git(&["Pay", "Profile"], cx);
     assert_eq!(desk.shows(&[(THEME, 1)]), 1);
     let id = desk.id(0);
     let told = desk.cockpit.read_with(desk.cx, |cockpit, _| {
