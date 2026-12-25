@@ -310,6 +310,10 @@ impl Drive {
         if let Some(session) = self.task(id).and_then(|task| task.session_id) {
             self.grounds.halts.lets_go_on(session);
         }
+        let session = live.map(|live| live.session).filter(|_| agent_lives);
+        if let Some(session) = session {
+            self.comes_to_rest(session, Told::Resuming);
+        }
         let news = QueueNews::GoesOn { agent_lives };
         let moved = self.moves_with(id, news, Some(RunWhy::Reset)).await;
         let Some(moved) = moved else {
