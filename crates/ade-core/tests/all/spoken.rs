@@ -278,3 +278,56 @@ fn keys_never_come_into_the_index_nor_out_of_it() {
         }
     }
 }
+
+#[test]
+fn keys_in_addresses_in_paths_and_passwords_in_three_languages_stay_out() {
+    let session = session("Uneven splits");
+    let secret = [
+        [
+            "Post to https://hooks.slack",
+            ".com/services/T0AB12CD3/B0EF45GH6/q7Rk2LmN8pXw3TzY5vBc9dFg then",
+        ],
+        ["or https://hooks.slack", ".com/services/T0/B0/Zz12 later"],
+        [
+            "curl https://api.telegram.org/bot123456789:AAHdqTcv",
+            "CH1vGWJxfSeofSAs0K5PALDsaw/sendMessage now",
+        ],
+        ["curl https://api.telegram.org/bot123:", "AA77/getMe again"],
+        [
+            "the pair is wJalrXUtnFEMI/K7MDENG",
+            "/bPxRfiCYEXAMPLEKEY here",
+        ],
+        ["Пароль: qwerty", ""],
+        ["токен = zxcvbn", ""],
+        ["Құпия сөз: almaty", ""],
+        ["кілт: baiterek", ""],
+    ];
+    let events = secret.map(|parts| said(&session, TraceKind::Prompt, &parts.concat()));
+    let store = kept(&session, events.into());
+    for key in [
+        "q7Rk2LmN8pXw3TzY5vBc9dFg",
+        "T0AB12CD3",
+        "Zz12",
+        "CH1vGWJxfSeofSAs0K5PALDsaw",
+        "AA77",
+        "K7MDENG",
+        "bPxRfiCYEXAMPLEKEY",
+        "qwerty",
+        "zxcvbn",
+        "almaty",
+        "baiterek",
+    ] {
+        assert!(found(&store, key).is_empty(), "{key}");
+    }
+    for word in ["then", "later", "sendMessage", "getMe", "pair", "пароль"] {
+        assert_eq!(texts(&store, word).len(), 1, "{word}");
+    }
+}
+
+#[test]
+fn the_end_of_a_very_long_line_is_found() {
+    let session = session("Uneven splits");
+    let long = format!("{}lighthouse", "a boat ".repeat(2_000));
+    let store = kept(&session, vec![said(&session, TraceKind::Prompt, &long)]);
+    assert_eq!(texts(&store, "lighthouse").len(), 1);
+}

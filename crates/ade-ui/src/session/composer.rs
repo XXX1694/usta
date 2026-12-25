@@ -1,16 +1,16 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use ade_core::{AgentKind, PermissionMode, TaskSession};
-use ade_words as say;
+use ade_core::{AgentKind, Effort, PermissionMode, TaskSession};
+use ade_words::{self as say, Tongue, said_in};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Textarea;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Entity, Focusable, Hsla, MouseButton, Pixels, SharedString,
-    TestSupportExt, Window, canvas, div,
+    AnyElement, App, Context, Div, Entity, Focusable, FontWeight, Hsla, MouseButton, Pixels,
+    SharedString, TestSupportExt, Window, canvas, div, px,
 };
 
 use super::SessionView;
@@ -20,10 +20,9 @@ use crate::cockpit::{SendBlock, Wait};
 use crate::emblem::emblem;
 use crate::ids;
 use crate::status::agent_with_model;
-use crate::tokens::{Type, press, size, space, width};
+use crate::team::measure::width_of;
+use crate::tokens::{Type, face, press, size, space, width};
 use crate::words::Words as _;
-
-const TOO_LONG: &str = "Over 4,000 characters";
 
 pub fn room(width: Pixels) -> Room {
     if width >= width::COMPOSER_ROOMY {
@@ -36,18 +35,34 @@ pub fn room(width: Pixels) -> Room {
 }
 
 fn taken(session: &TaskSession) -> Pixels {
-    let shortest = PermissionMode::Auto.label().chars().count();
-    let longer = session
-        .permission_mode
-        .label()
-        .chars()
-        .count()
-        .saturating_sub(shortest);
+    let letters = |mode: PermissionMode| {
+        let english = said_in(Tongue::English, || mode.label());
+        english.chars().count()
+    };
+    let shortest = letters(PermissionMode::Auto);
+    let longer = letters(session.permission_mode).saturating_sub(shortest);
     width::LETTER * longer as f32 + press::SIGNS.px()
 }
 
-fn room_for(session: &TaskSession, width: Pixels) -> Room {
-    let left = width - taken(session);
+fn words_in_the_row(session: &TaskSession) -> String {
+    let mode = session.permission_mode.label();
+    let effort = session.effort.map_or(say::session::effort(), Effort::label);
+    let context = session.context.map(usage::named).unwrap_or_default();
+    [mode, effort, &context].concat()
+}
+
+fn wider_than_english(session: &TaskSession, window: &Window, cx: &App) -> Pixels {
+    if say::tongue() == Tongue::English {
+        return Pixels::ZERO;
+    }
+    let width = |words: &str| width_of(words, face::BODY.px(), FontWeight::NORMAL, window, cx);
+    let here = width(&words_in_the_row(session));
+    let english = width(&said_in(Tongue::English, || words_in_the_row(session)));
+    px((here - english).max(0.)) + space::S2
+}
+
+fn room_for(session: &TaskSession, width: Pixels, window: &Window, cx: &App) -> Room {
+    let left = width - taken(session) - wider_than_english(session, window, cx);
     match usage::is_full(session) {
         _ if left < width::COMPOSER_LEAST => Room::Least,
         true => room(left - width::COMPACT),
@@ -111,7 +126,7 @@ pub(super) fn composer(
         session,
         enabled: can_send,
         blocked: hint(""),
-        room: room_for(session, view.composer_width.get()),
+        room: room_for(session, view.composer_width.get(), window, cx),
     };
     let shows_goal = controls.room > Room::Tight || goal_mode;
     let tools = h_flex()
@@ -131,7 +146,7 @@ pub(super) fn composer(
         start_goal()
             .commit(!can_send || no_words || too_long || is_waiting, cx)
             .tooltip(if too_long {
-                TOO_LONG
+                say::session::over_the_limit()
             } else {
                 hint(say::session::work_until_this_is())
             })

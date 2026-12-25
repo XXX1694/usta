@@ -8,6 +8,7 @@ use gpui_kit::{AnyWindowHandle, App, AsyncApp, Entity, WeakEntity, Window};
 
 use crate::cockpit::{Cockpit, Door};
 use crate::quit;
+use crate::release;
 use crate::storage::{Keeper, Opening, Shut, Stored};
 use crate::toasts::{self, Toast};
 
@@ -47,6 +48,7 @@ pub fn settle(
             let stored = Arc::new(stored);
             quit::save_first(Arc::clone(&stored), cx);
             kept.replace(Some(stored));
+            release::has_its_history(cx);
         }
         Err(shut) => {
             tracing::error!(kind = ?shut.trouble, "the store is not available");

@@ -1,3 +1,6 @@
+mod look;
+mod stays;
+
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -72,7 +75,7 @@ impl Stand {
         let door: release::Door = Arc::new(move || heard.lock().unwrap().clone());
         cx.update(|_, cx| release::watch("0.2.0", Some("31"), door, hands, cx));
         cx.run_until_parked();
-        frame(cx);
+        passes(2, cx);
         stand
     }
 
@@ -352,16 +355,4 @@ fn the_restart_comes_by_itself_when_everybody_has_finished(cx: &mut TestAppConte
     desk.finish(session, cx);
     passes(5, cx);
     assert_eq!(stand.begun(), 1);
-}
-
-#[gpui_kit::test]
-fn a_new_version_that_did_not_start_is_told(cx: &mut TestAppContext) {
-    cx.executor().allow_parking();
-    let (_shell, cx) = at_home(cx);
-    let _stand = Stand::with(Way::Itself, cx);
-    let room = tempfile::tempdir().unwrap();
-    std::fs::write(room.path().join("came-back"), "").unwrap();
-    cx.update(|_, cx| release::arrive(room.path().to_owned(), cx));
-    cx.run_until_parked();
-    assert_eq!(says(cx), said("Usta 0.3, Did not start", "Retry"));
 }

@@ -11,6 +11,8 @@ use crate::storage;
 const WORKTREES: &str = "worktrees";
 const JOURNAL: &str = "usta-logs";
 const UPDATE: &str = "update";
+const SOUNDS: &str = "--write-sounds";
+const SOUNDS_NEED: &str = "`--write-sounds` needs a folder";
 const PLAN_NEEDS: &str = "`--finish-update` needs a plan";
 pub const USAGE: &str = "usage: ade-ui [--smoke] [--demo [--scene <name>]] [--gallery] [--data <file>] [project folder]...";
 const SCREEN_NEEDS: &str = "`--simulator-screen` needs a simulator and a port";
@@ -29,6 +31,7 @@ pub struct Launch {
     pub screen: Option<Screening>,
     pub fetch: Option<Board>,
     pub finish: Option<Plan>,
+    pub sounds: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -80,6 +83,10 @@ impl Launch {
                         written: written.parse().context(BOARD_NEEDS)?,
                         folder: PathBuf::from(folder),
                     });
+                }
+                SOUNDS => {
+                    let folder = args.next().map(PathBuf::from);
+                    launch.sounds = Some(folder.context(SOUNDS_NEED)?);
                 }
                 ade_release::FLAG => {
                     let plan = args.next().and_then(|words| Plan::read(&words));

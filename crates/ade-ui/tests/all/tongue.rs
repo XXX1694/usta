@@ -106,7 +106,9 @@ fn whole_sentences() -> HashSet<&'static str> {
     let differs = |entry: &&Entry| entry.said[0] != entry.said[1];
     let texts = ade_words::ALL.iter().filter(differs);
     let texts = texts.flat_map(|entry| entry.said[0].iter().copied());
-    texts.filter(|text| !text.contains('{')).collect()
+    let has_letters = |text: &&str| text.chars().any(char::is_alphabetic);
+    let whole = texts.filter(|text| !text.contains('{'));
+    whole.filter(has_letters).collect()
 }
 
 fn walks_through(shell: &Entity<Shell>, cx: &mut VisualTestContext, stage: &Stage) {

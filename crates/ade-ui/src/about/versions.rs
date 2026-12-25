@@ -1,0 +1,129 @@
+use ade_release::Release;
+use ade_words as say;
+
+use crate::news;
+
+type Words = fn() -> &'static str;
+
+#[derive(Clone, Copy)]
+pub(super) struct Day(u32, usize);
+
+impl Day {
+    pub(super) fn told(self) -> String {
+        say::figures::day_in_full(self.1, self.0)
+    }
+}
+
+pub(super) struct Version {
+    tag: &'static str,
+    day: Option<Day>,
+    lines: &'static [Words],
+}
+
+pub(super) struct Shown {
+    pub release: Release,
+    pub day: Option<Day>,
+    pub lines: Vec<&'static str>,
+}
+
+const DECEMBER: usize = 11;
+
+static OLDEST_FIRST: [Version; 8] = [
+    Version {
+        tag: "0.1.0-beta.12",
+        day: Some(Day(23, DECEMBER)),
+        lines: &[say::versions::first_agents],
+    },
+    Version {
+        tag: "0.2.0-beta.15",
+        day: Some(Day(23, DECEMBER)),
+        lines: &[say::versions::first_start, say::versions::demo],
+    },
+    Version {
+        tag: "0.3.0-beta.18",
+        day: Some(Day(24, DECEMBER)),
+        lines: &[say::versions::commits, say::versions::team],
+    },
+    Version {
+        tag: "0.4.0-beta.25",
+        day: Some(Day(24, DECEMBER)),
+        lines: &[say::versions::one_question, say::versions::calm],
+    },
+    Version {
+        tag: "0.5.0-beta.27",
+        day: Some(Day(24, DECEMBER)),
+        lines: &[say::versions::pictures],
+    },
+    Version {
+        tag: "0.5.1-beta.28",
+        day: Some(Day(25, DECEMBER)),
+        lines: &[say::versions::plain_words, say::versions::text_size],
+    },
+    Version {
+        tag: "0.5.2-beta.29",
+        day: Some(Day(25, DECEMBER)),
+        lines: &[say::versions::signed],
+    },
+    Version {
+        tag: "0.6.0-beta.30",
+        day: Some(Day(25, DECEMBER)),
+        lines: &[say::news::first, say::news::looks],
+    },
+];
+
+impl Version {
+    fn shown(&self) -> Option<Shown> {
+        Some(Shown {
+            release: Release::tagged(self.tag)?,
+            day: self.day,
+            lines: self.lines.iter().map(|line| line()).collect(),
+        })
+    }
+}
+
+pub(super) fn up_to(here: &Release) -> Vec<Shown> {
+    let known = OLDEST_FIRST.iter().filter_map(Version::shown);
+    let mut shown: Vec<Shown> = known
+        .filter(|version| !version.release.is_after(here))
+        .collect();
+    match shown.last_mut() {
+        Some(last) if !here.is_after(&last.release) => last.release = here.clone(),
+        _ => shown.push(Shown {
+            release: here.clone(),
+            day: None,
+            lines: news::titles_of(here),
+        }),
+    }
+    shown
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tags(here: &str) -> Vec<String> {
+        let here = Release::tagged(here).unwrap();
+        let shown = up_to(&here);
+        shown.iter().map(|version| version.release.tag()).collect()
+    }
+
+    #[test]
+    fn the_wing_ends_with_the_version_that_runs() {
+        assert_eq!(tags("0.6.0-beta.30").len(), OLDEST_FIRST.len());
+        assert_eq!(tags("0.6.0-beta.33").last().unwrap(), "0.6.0-beta.33");
+        assert_eq!(tags("0.6.0-beta.33").len(), OLDEST_FIRST.len());
+        let next = tags("0.7.0-beta.40");
+        assert_eq!(next.last().unwrap(), "0.7.0-beta.40");
+        assert_eq!(next.len(), OLDEST_FIRST.len() + 1);
+        assert_eq!(tags("0.3.0-beta.18").len(), 3, "nothing of the future");
+    }
+
+    #[test]
+    fn each_version_is_newer_than_the_one_before_it() {
+        let of = |version: &Version| Release::tagged(version.tag).unwrap();
+        for pair in OLDEST_FIRST.windows(2) {
+            assert!(of(&pair[1]).is_newer_than(&of(&pair[0])), "{}", pair[1].tag);
+            assert!((1..=3).contains(&pair[1].lines.len()));
+        }
+    }
+}

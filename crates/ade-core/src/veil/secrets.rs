@@ -44,7 +44,10 @@ const HARMLESS: [&str; 3] = ["req_", "claude-", "msg_"];
 const LONG: usize = 20;
 const TURNS_OF_CASE: usize = 6;
 const PADDED: usize = 8;
-const NAMES: [&str; 18] = [
+const SHORTEST_PART: usize = 8;
+const TURNS_TO_DIGITS: usize = 4;
+const OF_AMAZON: usize = 40;
+const NAMES: [&str; 40] = [
     "password",
     "passwd",
     "passphrase",
@@ -63,8 +66,41 @@ const NAMES: [&str; 18] = [
     "cookie",
     "cookies",
     "connectionstring",
+    "пароль",
+    "пароля",
+    "паролем",
+    "пароли",
+    "токен",
+    "токена",
+    "токены",
+    "секрет",
+    "секреты",
+    "пинкод",
+    "пин-код",
+    "пин код",
+    "код доступа",
+    "кодовое слово",
+    "құпиясөз",
+    "құпиясөзі",
+    "құпия сөз",
+    "құпия сөзі",
+    "құпия код",
+    "құпия кілт",
+    "кілтсөз",
+    "паролі",
 ];
-const WHOLE_NAMES: [&str; 3] = ["pass", "key", "pin"];
+const WHOLE_NAMES: [&str; 9] = [
+    "pass",
+    "key",
+    "pin",
+    "ключ",
+    "ключи",
+    "пин",
+    "құпия",
+    "кілт",
+    "кілті",
+];
+const BEGIN_A_PHRASE: [char; 6] = ['п', 'П', 'к', 'К', 'қ', 'Қ'];
 const SCHEMES: [&str; 2] = ["bearer", "basic"];
 const PEOPLE_AND_PLACES: [&str; 9] = [
     "host", "hostname", "server", "user", "username", "login", "uid", "id", "dbname",
@@ -93,6 +129,57 @@ pub(super) fn looks_like_a_key(word: &str) -> bool {
     let turns = cases.windows(2).filter(|pair| pair[0] != pair[1]).count();
     let is_mixed = turns >= TURNS_OF_CASE && word.chars().all(|it| it.is_ascii_alphanumeric());
     is_mixed || has(char::is_ascii_digit) && has(char::is_ascii_alphabetic)
+}
+
+fn turns<T: PartialEq>(text: &str, kind: impl Fn(char) -> Option<T>) -> usize {
+    let kinds: Vec<T> = text.chars().filter_map(kind).collect();
+    kinds.windows(2).filter(|pair| pair[0] != pair[1]).count()
+}
+
+fn is_random(segment: &str) -> bool {
+    let to_digits = turns(segment, |it| Some(it.is_ascii_digit()));
+    let of_case = turns(segment, |it| {
+        it.is_ascii_alphabetic().then(|| it.is_ascii_uppercase())
+    });
+    let is_dense = of_case * 5 >= segment.len() * 2;
+    to_digits >= TURNS_TO_DIGITS || of_case >= TURNS_OF_CASE && is_dense
+}
+
+pub(super) fn hides_a_key(part: &str) -> bool {
+    let is_harmless = HARMLESS.iter().any(|known| part.starts_with(known));
+    let is_long = part.len() >= LONG && part.is_ascii();
+    let mut segments = part.split(|letter: char| !letter.is_ascii_alphanumeric());
+    let has_a_key = |segment: &str| segment.len() >= SHORTEST_PART && is_random(segment);
+    is_long && !is_harmless && segments.any(has_a_key)
+}
+
+pub(super) fn is_a_key_with_slashes(word: &str) -> bool {
+    let is_of_a_key = |it: char| it.is_ascii_alphanumeric() || matches!(it, '/' | '+');
+    if word.len() < OF_AMAZON || !word.contains('/') || !word.chars().all(is_of_a_key) {
+        return false;
+    }
+    let mixed = turns(word, |it| {
+        let kind = (it.is_ascii_digit(), it.is_ascii_uppercase());
+        it.is_ascii_alphanumeric().then_some(kind)
+    });
+    let least = match word.len() == OF_AMAZON {
+        true => word.len() * 3 / 10,
+        false => word.len() * 9 / 20,
+    };
+    word.contains(|it: char| it.is_ascii_digit()) && mixed >= least
+}
+
+pub(super) fn length_of_a_phrase(rest: &str) -> Option<usize> {
+    if !rest.starts_with(BEGIN_A_PHRASE) {
+        return None;
+    }
+    let opens = |known: &&&str| {
+        let begins = rest.get(..known.len());
+        let is_it = begins.is_some_and(|begins| begins.to_lowercase() == **known);
+        is_it && !rest[known.len()..].starts_with(char::is_alphanumeric)
+    };
+    let mut phrases = NAMES.iter().filter(|known| known.contains(' '));
+    phrases.find(opens).map(|known| known.len())
 }
 
 pub(super) fn is_padded(word: &str, after: &str) -> bool {
