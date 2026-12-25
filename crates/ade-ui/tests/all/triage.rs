@@ -1,164 +1,18 @@
 use std::sync::Arc;
 
-use ade_core::{
-    AgentStatus, BusEvent, BusSubscription, Cause, EventBus, GateStatus, PermissionDecision,
-    Project, QuestionAnswer, TaskSession, TraceEvent, TraceKind, TracePayload, Trouble, UserReply,
-};
+use ade_core::{AgentStatus, BusEvent, Cause, GateStatus, Project, Trouble, UserReply};
 use ade_ui::cockpit::{CenterView, HomeKey};
-use ade_ui::triage::{Kind, Matter};
-use ade_ui::{Shell, ids, toasts};
-use gpui_kit::{
-    Entity, KeyDownEvent, KeyUpEvent, Keystroke, TestAppContext, VisualTestContext, px, size,
-};
+use ade_ui::ids;
+use ade_ui::triage::Kind;
+use gpui_kit::TestAppContext;
 
-use crate::support::keys::{bind, has_focus, press};
+use crate::support::keys::{has_focus, press};
 use crate::support::pointer::bounds;
+use crate::support::triage::{Desk, KEY, asks, desk, question, two_questions};
 use crate::support::wakeups::{let_cards_rest, pass};
-use crate::support::{
-    cockpit, feed, frame, next_reply, open, open_session, project, session, trace,
-};
+use crate::support::{cockpit, next_reply, open_session, project, session};
 
-const KEY: &str = "cmd-shift-a";
-const UNTIL_THE_NEXT: usize = 24;
 const UNTIL_A_DEED_IS_SEEN: usize = 60;
-const MOST_STOPS: usize = 12;
-
-struct Desk<'a> {
-    shell: Entity<Shell>,
-    replies: BusSubscription,
-    cx: &'a mut VisualTestContext,
-}
-
-fn desk(cx: &mut TestAppContext) -> Desk<'_> {
-    let bus = EventBus::new(256);
-    let replies = bus.subscribe();
-    let (shell, cx) = open(cx, Some(bus));
-    bind(&shell, cx);
-    cx.simulate_resize(size(px(1440.), px(900.)));
-    Desk { shell, replies, cx }
-}
-
-fn asks(of: &TaskSession, request: &str, tool_says: &str) -> TraceEvent {
-    trace(of, TraceKind::Permission, "Bash").with_payload(TracePayload::Permission {
-        request_id: request.to_owned(),
-        tool: "Bash".to_owned(),
-        detail: tool_says.to_owned(),
-        asked: None,
-        decision: None,
-    })
-}
-
-fn question(of: &TaskSession, request: &str) -> TraceEvent {
-    let text = format!("Which one for {request}?");
-    trace(of, TraceKind::Question, &text).with_payload(TracePayload::Question {
-        request_id: request.to_owned(),
-        question: text.clone(),
-        options: ["One", "Two"].map(str::to_owned).to_vec(),
-        answer: None,
-        about: Vec::new(),
-    })
-}
-
-fn closed(mut card: TraceEvent) -> TraceEvent {
-    match &mut card.payload {
-        TracePayload::Permission { decision, .. } => *decision = Some(PermissionDecision::Deny),
-        TracePayload::Question { answer, .. } => {
-            *answer = Some(QuestionAnswer::Chosen { index: 0 });
-        }
-        other => panic!("no card: {other:?}"),
-    }
-    card.finished()
-}
-
-impl Desk<'_> {
-    fn hears(&mut self, events: Vec<BusEvent>) {
-        feed(&self.shell, self.cx, events);
-    }
-
-    fn tells(&mut self, event: TraceEvent) {
-        self.hears(vec![BusEvent::Trace(Arc::new(event))]);
-    }
-
-    fn knows(&mut self, session: &TaskSession) {
-        self.hears(vec![BusEvent::Session(Arc::new(session.clone()))]);
-    }
-
-    fn is_answered_in_the_terminal(&mut self, card: TraceEvent) {
-        let mut session = cockpit(&self.shell, self.cx).read_with(self.cx, |cockpit, _| {
-            TaskSession::clone(cockpit.state().session(card.session_id).unwrap())
-        });
-        session.agent_status = AgentStatus::Working;
-        session.attention = None;
-        self.tells(closed(card));
-        self.knows(&session);
-    }
-
-    fn asking(&mut self, of: &Project, title: &str) -> TaskSession {
-        let mut waiting = session(of, title, AgentStatus::NeedsYou);
-        waiting.attention = Some("Asks something".to_owned());
-        self.knows(&waiting);
-        waiting
-    }
-
-    fn here(&mut self) -> Option<Matter> {
-        self.shell
-            .read_with(self.cx, |shell, cx| shell.triage().read(cx).here())
-    }
-
-    fn place(&mut self) -> Option<(usize, usize)> {
-        self.shell
-            .read_with(self.cx, |shell, cx| shell.triage().read(cx).place())
-    }
-
-    fn waiting(&mut self) -> Vec<Matter> {
-        cockpit(&self.shell, self.cx).read_with(self.cx, |cockpit, _| cockpit.all_that_waits())
-    }
-
-    fn stands_at(&mut self) -> (CenterView, Option<ade_core::SessionId>) {
-        cockpit(&self.shell, self.cx).read_with(self.cx, |cockpit, _| {
-            (cockpit.view(), cockpit.shown_session())
-        })
-    }
-
-    fn goes_on(&mut self) {
-        pass(UNTIL_THE_NEXT, self.cx);
-        frame(self.cx);
-    }
-
-    fn presses(&mut self, key: &'static str, is_held: bool) {
-        let keystroke = Keystroke::parse(key).unwrap();
-        self.cx.simulate_event(KeyDownEvent {
-            keystroke,
-            is_held,
-            prefer_character_input: false,
-        });
-        frame(self.cx);
-    }
-
-    fn lets_go_of(&mut self, key: &'static str) {
-        let keystroke = Keystroke::parse(key).unwrap();
-        self.cx.simulate_event(KeyUpEvent { keystroke });
-        frame(self.cx);
-    }
-
-    fn walks_to(&mut self, card: ade_core::EventId, action: &'static str) {
-        let wanted = ids::permission_action(card, action);
-        for _ in 0..MOST_STOPS {
-            if has_focus(self.cx, wanted.clone()) {
-                return;
-            }
-            press(self.cx, "tab");
-        }
-        panic!("Tab never comes to {action}");
-    }
-
-    fn last_line(&mut self) -> Option<String> {
-        self.cx.update(|_, cx| {
-            let shown = toasts::shown(cx);
-            shown.first().map(|toast| toast.message().to_string())
-        })
-    }
-}
 
 fn projects(count: usize) -> Vec<Project> {
     let named = |at: usize| project(&format!("project_{at}"));
@@ -249,19 +103,6 @@ fn ten_matters_of_five_projects_are_gone_through_without_a_mouse(cx: &mut TestAp
         cockpit.state().section_of(session)
     });
     assert_eq!(section, HomeKey::NeedsYou);
-}
-
-fn two_questions<'a>(cx: &'a mut TestAppContext) -> (Desk<'a>, [TraceEvent; 3]) {
-    let mut desk = desk(cx);
-    let harbor = project("harbor_app");
-    desk.hears(vec![BusEvent::Project(Arc::new(harbor.clone()))]);
-    let cards = ["first", "second", "third"].map(|name| {
-        let waiting = desk.asking(&harbor, name);
-        let card = question(&waiting, name);
-        desk.tells(card.clone());
-        card
-    });
-    (desk, cards)
 }
 
 #[gpui_kit::test]
