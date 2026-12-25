@@ -7,6 +7,7 @@ pub mod follow;
 mod glow;
 mod gutter;
 pub mod hunt;
+mod indents;
 pub mod langs;
 mod lexed;
 pub mod lines;

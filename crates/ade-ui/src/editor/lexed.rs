@@ -8,6 +8,7 @@ use gpui_kit::component::input::{
 };
 use gpui_kit::{Context, HighlightStyle, SharedString, Window};
 
+use super::indents;
 use super::opens::{Opens, line};
 use crate::syntax::{Lang, Lexer, Token};
 
@@ -101,8 +102,8 @@ impl InputHighlighter for Lexed {
         whole
     }
 
-    fn fold_ranges(&self, _: &Rope) -> Vec<FoldRange> {
-        Vec::new()
+    fn fold_ranges(&self, text: &Rope) -> Vec<FoldRange> {
+        indents::folds(&text.to_string())
     }
 }
 
