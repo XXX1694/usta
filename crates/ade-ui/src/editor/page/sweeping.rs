@@ -260,7 +260,7 @@ impl CodePage {
         cx.notify();
     }
 
-    pub(in crate::editor) fn reason_of_the_sweep(&self, path: &Path) -> Option<Reason> {
+    pub fn reason_of_the_sweep(&self, path: &Path) -> Option<Reason> {
         let swept = self.swept.as_ref().filter(|swept| swept.from == path)?;
         Some(Reason::Swept {
             places: swept.places,

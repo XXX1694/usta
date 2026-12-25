@@ -11,7 +11,7 @@ use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt as _;
 
 use crate::files_tree::{Yard, yard};
-use crate::pretend::{LOG, MODE};
+use crate::pretend::{LOG, MODE, OTHER};
 use crate::support::{frame, wait_until};
 
 const CRATE: [&str; 2] = ["Cargo.toml", "src/total.rs"];
@@ -21,11 +21,14 @@ const TEXT: &str =
 impl Yard<'_> {
     fn has_a_server(&mut self, mode: &'static str) {
         let log = self.room.path().join("log");
+        let other = fs::read_to_string(self.room.path().join("other"));
+        let other = other.unwrap_or_default();
         let finds = move |_: &'static str| {
             let me = env::current_exe().unwrap();
             let program = Program::at("/usr/bin/env").with(&[
                 &format!("{MODE}={mode}"),
                 &format!("{LOG}={}", log.display()),
+                &format!("{OTHER}={other}"),
                 &me.to_string_lossy(),
                 "--exact",
                 "pretend::serves",
@@ -243,6 +246,24 @@ impl Yard<'_> {
         frame(self.cx);
     }
 
+    fn sweep(&self) -> Option<Reason> {
+        let path = self.path("src/total.rs");
+        self.page
+            .read_with(self.cx, |page, _| page.reason_of_the_sweep(&path))
+    }
+
+    fn waits_for_the_sweep(&mut self) {
+        let (page, path) = (self.page.clone(), self.path("src/total.rs"));
+        wait_until(self.cx, "the count of what changed", |cx| {
+            page.read_with(cx, |page, _| page.reason_of_the_sweep(&path).is_some())
+        });
+    }
+
+    fn knows_of_another(&self, other: &std::path::Path) {
+        let address = ade_lsp::uri::of(other);
+        fs::write(self.room.path().join("other"), address).unwrap();
+    }
+
     fn has_a_ready_server(&mut self, text: &str) {
         self.has_a_server("knows-all");
         self.opens_the_crate(text);
@@ -309,4 +330,84 @@ fn nothing_is_offered_in_a_comment_or_after_escape(cx: &mut TestAppContext) {
         .advance_clock(std::time::Duration::from_millis(500));
     frame(yard.cx);
     assert!(yard.labels().is_empty());
+}
+
+#[gpui_kit::test]
+fn a_symbol_is_renamed_where_it_stands(cx: &mut TestAppContext) {
+    const TWO: &str = "fn total() {}\nfn rate() { total() }\n";
+    let mut yard = yard(cx, &CRATE);
+    yard.has_a_ready_server(TWO);
+    yard.presses("cmd-up right right right");
+    yard.presses("f2");
+    frame(yard.cx);
+    yard.cx.simulate_input("sum");
+    yard.presses("enter");
+    let page = yard.page.clone();
+    wait_until(yard.cx, "the new name", |cx| {
+        page.read_with(cx, |page, _| page.renaming().is_none())
+    });
+    let renamed = "fn sum() {}\nfn rate() { sum() }\n";
+    assert_eq!(yard.text(), renamed);
+    let path = yard.path("src/total.rs");
+    wait_until(yard.cx, "the file on the disk", |_| {
+        fs::read_to_string(&path).unwrap() == renamed
+    });
+    let swept = Reason::Swept {
+        places: 2,
+        files: 1,
+    };
+    assert_eq!(yard.sweep(), Some(swept));
+    frame(yard.cx);
+    yard.answers(0);
+    assert_eq!(yard.text(), TWO, "all of it at once");
+    assert_eq!(yard.sweep(), None);
+}
+
+#[gpui_kit::test]
+fn a_symbol_of_two_files_is_shown_before_it_is_renamed(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &["Cargo.toml", "src/total.rs", "src/other.rs"]);
+    let other = yard.path("src/other.rs");
+    fs::write(&other, "total();\n").unwrap();
+    yard.knows_of_another(&other);
+    yard.has_a_ready_server("fn total() {}\n");
+    yard.presses("cmd-up right right right");
+    yard.presses("f2");
+    frame(yard.cx);
+    yard.cx.simulate_input("sum");
+    yard.presses("enter");
+    let page = yard.page.clone();
+    wait_until(yard.cx, "the files", |cx| {
+        page.read_with(cx, |page, _| {
+            page.renaming().is_some_and(|it| it.sweeps().len() == 2)
+        })
+    });
+    assert_eq!(fs::read_to_string(&other).unwrap(), "total();\n", "not yet");
+    frame(yard.cx);
+    yard.presses("enter");
+    wait_until(yard.cx, "the other file", |_| {
+        fs::read_to_string(&other).unwrap() == "sum();\n"
+    });
+    assert_eq!(yard.text(), "fn sum() {}\n");
+    yard.waits_for_the_sweep();
+    frame(yard.cx);
+    yard.answers(0);
+    wait_until(yard.cx, "the other file as it was", |_| {
+        fs::read_to_string(&other).unwrap() == "total();\n"
+    });
+    assert_eq!(yard.text(), "fn total() {}\n");
+}
+
+#[gpui_kit::test]
+fn a_file_is_formatted_by_its_server(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &CRATE);
+    yard.has_a_ready_server("fn  a()  {}\n");
+    yard.page
+        .update_in(yard.cx, |page, window, cx| page.forms(window, cx));
+    let page = yard.page.clone();
+    wait_until(yard.cx, "the form", |cx| {
+        page.read_with(cx, |page, cx| {
+            let field = page.front().unwrap().read(cx).field().unwrap();
+            *field.read(cx).text() == *"fn a() {}\n"
+        })
+    });
 }

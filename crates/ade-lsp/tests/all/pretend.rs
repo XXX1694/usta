@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 pub const MODE: &str = "USTA_TEST_SERVER_MODE";
 pub const LOG: &str = "USTA_TEST_SERVER_LOG";
-const OTHER: &str = "USTA_TEST_SERVER_OTHER";
+pub const OTHER: &str = "USTA_TEST_SERVER_OTHER";
 const LATE: Duration = Duration::from_millis(400);
 
 fn hears(from: &mut impl io::BufRead) -> Option<Value> {
@@ -223,8 +223,8 @@ fn serves() {
                 let edits = edits.map(|it| json!({ "range": it["range"], "newText": new }));
                 let edits: Value = edits.collect();
                 let mut changes = json!({ address.as_str().unwrap(): edits });
-                if let Some(other) = env::var_os(OTHER) {
-                    let other = other.to_string_lossy().into_owned();
+                let other = env::var(OTHER).unwrap_or_default();
+                if !other.is_empty() {
                     changes[other] =
                         json!([{ "range": range(&Lines::of("total"), 0, 5), "newText": new }]);
                 }
