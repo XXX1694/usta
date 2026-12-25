@@ -96,9 +96,14 @@ impl SessionView {
     }
 
     fn new_plate(&self, id: EventId, sheet: Sheet, cx: &mut Context<Self>) -> Entity<Plate> {
-        let cockpit = self.cockpit.downgrade();
+        let (cockpit, session) = (self.cockpit.downgrade(), self.shown);
         let opens: Opens = Rc::new(move |path, _, cx| {
-            let _ = cockpit.update(cx, |cockpit, cx| cockpit.open_drawn_file(path, cx));
+            let Some(session) = session else {
+                return;
+            };
+            let _ = cockpit.update(cx, |cockpit, cx| {
+                cockpit.open_drawn_file(session, path, cx);
+            });
         });
         let arrives = self.is_fresh(id, cx);
         cx.new(|cx| Plate::new(ids::drawing(id), sheet, arrives, cx).opening(opens))

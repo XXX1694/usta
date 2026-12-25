@@ -16,7 +16,7 @@ pub use leash::Leash;
 
 use crate::child_output::ChildOutput;
 use answer::last_lines;
-use leash::end;
+use leash::{end, kill_group};
 
 const POLL: Duration = Duration::from_millis(20);
 const MOST: usize = 64 * 1024 * 1024;
@@ -255,6 +255,9 @@ impl Program {
             output.listen(POLL);
         };
         let said = output.to_the_end();
+        if said.is_held && self.is_unattended {
+            kill_group(child.id());
+        }
         let printed = match self.shell {
             Some(_) => quiet::after_the_greeting(said.printed),
             None => said.printed,

@@ -39,6 +39,10 @@ pub(super) struct Held {
 }
 
 impl Held {
+    pub(super) fn asks_again(&mut self, card: EventId) {
+        self.sent.take_if(|sent| sent.card == card);
+    }
+
     pub(super) fn goes_on_from(&mut self, answered: SessionId) {
         self.follows = Some(answered);
     }

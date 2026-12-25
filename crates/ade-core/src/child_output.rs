@@ -41,6 +41,7 @@ pub struct Said {
     pub printed: Vec<u8>,
     pub complained: Vec<u8>,
     pub is_too_much: bool,
+    pub is_held: bool,
 }
 
 pub struct ChildOutput {
@@ -120,6 +121,7 @@ impl ChildOutput {
         }
         Said {
             is_too_much: self.is_too_much(),
+            is_held: self.is_open(),
             printed: self.printed.said,
             complained: self.complained.said,
         }

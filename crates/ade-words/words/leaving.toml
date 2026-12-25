@@ -1,0 +1,42 @@
+[agents_work]
+with = ["n: count"]
+en = { one = "{n} agent is working", other = "{n} agents are working" }
+ru = { one = "{n} агент работает", few = "{n} агента работают", many = "{n} агентов работают" }
+
+[agents_wait]
+with = ["n: count"]
+en = { one = "{n} agent waits for you", other = "{n} agents wait for you" }
+ru = { one = "{n} агент ждёт вас", few = "{n} агента ждут вас", many = "{n} агентов ждут вас" }
+
+[terminals_run]
+with = ["n: count"]
+en = { one = "{n} terminal is still running", other = "{n} terminals are still running" }
+ru = { one = "{n} терминал ещё работает", few = "{n} терминала ещё работают", many = "{n} терминалов ещё работают" }
+
+[go_on]
+en = "They go on without the window."
+ru = "Они продолжат без окна."
+
+[goes_on]
+en = "It goes on without the window."
+ru = "Он продолжит без окна."
+
+[questions_stay]
+en = "Their questions stay until you answer."
+ru = "Вопросы дождутся ответа."
+
+[question_stays]
+en = "Its question stays until you answer."
+ru = "Вопрос дождётся ответа."
+
+[leave_them_working]
+en = "Leave them working"
+ru = "Оставить работать"
+
+[leave_it_working]
+en = "Leave it working"
+ru = "Оставить работать"
+
+[stop_all]
+en = "Stop all and quit"
+ru = "Остановить всех"

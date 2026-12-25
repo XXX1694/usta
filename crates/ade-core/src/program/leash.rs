@@ -50,7 +50,7 @@ pub(super) fn end(child: &mut Child) -> io::Result<()> {
     child.wait().map(drop)
 }
 
-fn kill_group(leader: u32) {
+pub(super) fn kill_group(leader: u32) {
     let leader = i32::try_from(leader).ok().filter(|leader| *leader > 1);
     if let Some(leader) = leader {
         unsafe {

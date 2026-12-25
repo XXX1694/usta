@@ -2,7 +2,10 @@ use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
-use ade_core::{Project, Store, disk, renew, time};
+use ade_core::{
+    BusEvent, Project, Stage, Store, TaskSession, TraceEvent, TraceKind, TracePayload, disk, renew,
+    time,
+};
 
 fn mode(path: &Path) -> u32 {
     fs::metadata(path).unwrap().permissions().mode() & 0o777
@@ -67,4 +70,49 @@ fn only_a_folder_that_is_named_is_closed() {
     assert_eq!(mode(&shared), 0o700);
     disk::close_file(&shared).unwrap();
     assert_eq!(mode(&shared), 0o700, "a folder is not a file");
+}
+
+fn talk(store: &Store, word: &str) -> TaskSession {
+    let session = TaskSession::new(format!("A boat to {word}"), word, "/work/harbor_app");
+    store
+        .record(&[BusEvent::Session(session.clone().into())])
+        .unwrap();
+    for times in [1, 40, 9_000] {
+        let text = format!("to {word} and back, ").repeat(times);
+        let event = TraceEvent::new(session.id, Stage::Direct, "claude", TraceKind::Prompt, word);
+        let event = event.with_payload(TracePayload::Text { text });
+        store.record(&[BusEvent::Trace(event.into())]).unwrap();
+    }
+    session
+}
+
+fn files_with(folder: &Path, word: &str) -> Vec<String> {
+    let has = |name: &String| {
+        let bytes = fs::read(folder.join(name)).unwrap();
+        bytes
+            .windows(word.len())
+            .any(|part| part == word.as_bytes())
+    };
+    let names = all_in(folder).into_iter().map(|(name, _)| name);
+    names.filter(has).collect()
+}
+
+#[test]
+fn the_words_of_a_deleted_talk_are_in_no_byte_of_the_closed_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("usta.db");
+    let store = Store::open(&file).unwrap();
+    let (gone, stays) = (talk(&store, "zanzibar"), talk(&store, "harbour"));
+    drop(store);
+    assert_eq!(files_with(folder.path(), "zanzibar"), ["usta.db"]);
+
+    let store = Store::open(&file).unwrap();
+    store.delete_session(gone.id).unwrap();
+    while store.forget_the_deleted(64).unwrap() {}
+    drop(store);
+    assert!(files_with(folder.path(), "zanzibar").is_empty());
+    assert_eq!(files_with(folder.path(), "harbour"), ["usta.db"]);
+    let store = Store::open(&file).unwrap();
+    let found = store.find_spoken("harbour", 5).unwrap();
+    assert_eq!(found[0].session, stays.id);
 }

@@ -135,7 +135,8 @@ fn an_older_store_with_duplicate_folders_keeps_the_oldest_project_and_its_sessio
                  DROP TABLE forge_prs;
                  DROP TABLE forge_watch;
                  DROP TABLE forge_repairs;
-                 DROP TABLE issue_links;",
+                 DROP TABLE issue_links;
+                 DROP TABLE copy_ports;",
             )
             .unwrap();
         connection
@@ -156,7 +157,7 @@ fn an_older_store_with_duplicate_folders_keeps_the_oldest_project_and_its_sessio
 
     let store = Store::open(&path).unwrap();
 
-    assert_eq!(store.schema_version().unwrap(), 14);
+    assert_eq!(store.schema_version().unwrap(), 16);
     assert_eq!(names(&store), ["ledger", "atlas"]);
     let moved = store.session(on_copy.id).unwrap().unwrap();
     assert_eq!(moved.project_id, Some(oldest.id));

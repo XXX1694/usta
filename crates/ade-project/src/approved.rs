@@ -10,6 +10,7 @@ use crate::safe::{private_folder, replace_as};
 
 const FOLDER: &str = "gates";
 const RUN_FOLDER: &str = "runs";
+const LEFT_FOLDER: &str = "files-left";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Standing {
@@ -33,6 +34,7 @@ pub fn standing(configured: Option<&Gates>, approved: Option<&Gates>) -> Standin
 pub struct Approvals {
     folder: PathBuf,
     runs: PathBuf,
+    left: PathBuf,
 }
 
 impl Approvals {
@@ -40,6 +42,7 @@ impl Approvals {
         Self {
             folder: home.join(FOLDER),
             runs: home.join(RUN_FOLDER),
+            left: home.join(LEFT_FOLDER),
         }
     }
 
@@ -86,6 +89,17 @@ impl Approvals {
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
             Err(source) => Err(ProjectError::Unwritable { path, source }),
         }
+    }
+
+    pub fn leaves_files(&self, project: ProjectId) -> bool {
+        self.left.join(project.to_string()).exists()
+    }
+
+    pub fn leave_files(&self, project: ProjectId) -> Result<(), ProjectError> {
+        let path = self.left.join(project.to_string());
+        private_folder(&self.left)
+            .and_then(|()| replace_as(&path, b"", Some(0o600)))
+            .map_err(|source| ProjectError::Unwritable { path, source })
     }
 
     fn run_path(&self, project: ProjectId) -> PathBuf {

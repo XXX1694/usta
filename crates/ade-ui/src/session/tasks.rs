@@ -8,6 +8,7 @@ use gpui_kit::{AnyElement, App, Context, Div, Role, SharedString, TestSupportExt
 
 use super::SessionView;
 use super::sheet::Sheet;
+use crate::figures::figures;
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
@@ -59,7 +60,7 @@ pub(super) fn checklist(
         .child(
             div()
                 .top(drop_to_baseline(face::NOTE, face::BODY))
-                .child(title),
+                .child(figures(ids::steps_of("tasks", session.id), title)),
         )
         .tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx))
         .test_support()

@@ -1,14 +1,16 @@
 mod said;
 
-use ade_core::TerminalId;
+use ade_bridge::Falls;
+use ade_core::{StoreAsk, TerminalId};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 
 use crate::frame::Frame;
 
 pub use said::{
-    Challenge, End, Hello, Leaves, Protocol, Refusal, Seen, Shades, Shown, Size, Spawn, Welcome,
-    When,
+    Challenge, End, Hello, Leaves, LedgerIs, NotWritten, Protocol, Refusal, Seen, Shades, Shown,
+    Size, Spawn, ToolAsk, ToolAsked, Welcome, When,
 };
 
 pub const PROTOCOL: Protocol = Protocol { major: 1, minor: 0 };
@@ -22,7 +24,7 @@ pub enum WireError {
     Broken(#[from] serde_json::Error),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum ToHost {
     Hello(Hello),
     Spawn(Spawn),
@@ -34,9 +36,14 @@ pub enum ToHost {
     Publish(u64, Vec<u8>),
     Stop(When),
     End(TerminalId),
+    Write(u64, StoreAsk),
+    Reopen,
+    LendTools,
+    TellTheLiving,
+    ToolAnswer(u64, Value),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum ToWindow {
     Challenge(Challenge),
     Welcome(Welcome),
@@ -49,6 +56,10 @@ pub enum ToWindow {
     Leaving(Leaves, usize),
     Refused(Refusal),
     NotTyped(TerminalId, u64),
+    Written(u64, Option<NotWritten>),
+    Ledger(LedgerIs),
+    ToolAsk(ToolAsk),
+    Falls(Falls),
 }
 
 mod kind {
@@ -60,19 +71,28 @@ mod kind {
     pub(super) const RESIZE: u8 = 6;
     pub(super) const PALETTE: u8 = 7;
     pub(super) const PUBLISH: u8 = 8;
+    pub(super) const WRITE: u8 = 9;
     pub(super) const STOP: u8 = 10;
     pub(super) const END: u8 = 12;
+    pub(super) const TOOL_ANSWER: u8 = 11;
+    pub(super) const REOPEN: u8 = 13;
+    pub(super) const LEND_TOOLS: u8 = 14;
+    pub(super) const TELL_THE_LIVING: u8 = 15;
     pub(super) const CHALLENGE: u8 = 64;
     pub(super) const WELCOME: u8 = 65;
     pub(super) const SNAPSHOT: u8 = 66;
     pub(super) const OUTPUT: u8 = 67;
     pub(super) const EXITED: u8 = 68;
     pub(super) const EVENT: u8 = 69;
+    pub(super) const TOOL_ASK: u8 = 70;
     pub(super) const LEAVING: u8 = 71;
     pub(super) const REFUSED: u8 = 72;
     pub(super) const LAGGED: u8 = 73;
     pub(super) const HEARD: u8 = 74;
     pub(super) const NOT_TYPED: u8 = 75;
+    pub(super) const WRITTEN: u8 = 76;
+    pub(super) const LEDGER: u8 = 77;
+    pub(super) const FALLS: u8 = 78;
 }
 
 fn json(kind: u8, said: &impl Serialize) -> Result<Frame, WireError> {
@@ -80,6 +100,11 @@ fn json(kind: u8, said: &impl Serialize) -> Result<Frame, WireError> {
         kind,
         body: serde_json::to_vec(said)?,
     })
+}
+
+fn json_numbered(kind: u8, number: u64, said: &impl Serialize) -> Result<Frame, WireError> {
+    let said = serde_json::to_vec(said)?;
+    Ok(Frame::new(kind, &[&number.to_be_bytes(), &said]))
 }
 
 fn told<T: DeserializeOwned>(body: &[u8]) -> Result<T, WireError> {
@@ -135,7 +160,12 @@ impl ToHost {
             ToHost::Publish(number, event) => {
                 Ok(Frame::new(kind::PUBLISH, &[&number.to_be_bytes(), event]))
             }
+            ToHost::Write(number, ask) => json_numbered(kind::WRITE, *number, ask),
             ToHost::Stop(when) => json(kind::STOP, when),
+            ToHost::Reopen => Ok(Frame::new(kind::REOPEN, &[])),
+            ToHost::LendTools => Ok(Frame::new(kind::LEND_TOOLS, &[])),
+            ToHost::TellTheLiving => Ok(Frame::new(kind::TELL_THE_LIVING, &[])),
+            ToHost::ToolAnswer(call, answer) => json_numbered(kind::TOOL_ANSWER, *call, answer),
             ToHost::End(terminal) => Ok(Frame::new(kind::END, &[&name(*terminal)])),
         }
     }
@@ -159,7 +189,18 @@ impl ToHost {
                 let (number, event) = numbered(frame)?;
                 ToHost::Publish(number, event.to_vec())
             }
+            kind::WRITE => {
+                let (number, ask) = numbered(frame)?;
+                ToHost::Write(number, told(ask)?)
+            }
             kind::STOP => ToHost::Stop(told(&frame.body)?),
+            kind::REOPEN => ToHost::Reopen,
+            kind::LEND_TOOLS => ToHost::LendTools,
+            kind::TELL_THE_LIVING => ToHost::TellTheLiving,
+            kind::TOOL_ANSWER => {
+                let (call, answer) = numbered(frame)?;
+                ToHost::ToolAnswer(call, told(answer)?)
+            }
             kind::END => ToHost::End(named(frame)?.0),
             _ => return Ok(None),
         }))
@@ -193,6 +234,10 @@ impl ToWindow {
                 let count = count.to_be_bytes();
                 Ok(Frame::new(kind::NOT_TYPED, &[&name(*terminal), &count]))
             }
+            ToWindow::Written(number, error) => json_numbered(kind::WRITTEN, *number, error),
+            ToWindow::Ledger(ledger) => json(kind::LEDGER, ledger),
+            ToWindow::ToolAsk(ask) => json(kind::TOOL_ASK, ask),
+            ToWindow::Falls(falls) => json(kind::FALLS, falls),
         }
     }
 
@@ -228,6 +273,13 @@ impl ToWindow {
                 let count = count.split_first_chunk().ok_or_else(short)?.0;
                 ToWindow::NotTyped(terminal, u64::from_be_bytes(*count))
             }
+            kind::WRITTEN => {
+                let (number, error) = numbered(frame)?;
+                ToWindow::Written(number, told(error)?)
+            }
+            kind::LEDGER => ToWindow::Ledger(told(&frame.body)?),
+            kind::TOOL_ASK => ToWindow::ToolAsk(told(&frame.body)?),
+            kind::FALLS => ToWindow::Falls(told(&frame.body)?),
             _ => return Ok(None),
         }))
     }

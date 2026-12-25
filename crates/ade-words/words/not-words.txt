@@ -34,6 +34,7 @@ ade-bridge/src/install.rs
 ade-bridge/src/orchestrator_guard.rs
 ade-bridge/src/paste.rs
 ade-bridge/src/readiness/
+ade-bridge/src/refusals.rs
 ade-bridge/src/report.rs
 ade-bridge/src/reset.rs
 ade-bridge/src/server/
@@ -99,12 +100,15 @@ ade-git/src/snapshot.rs
 ade-git/src/undo.rs
 ade-host/src/files.rs
 ade-host/src/frame.rs
-ade-host/src/link.rs
-ade-host/src/main.rs
+ade-host/src/launch/
+ade-host/src/ledger.rs
+ade-host/src/link/
 ade-host/src/seats.rs
 ade-host/src/serve.rs
 ade-host/src/signature.rs
+ade-host/src/tools.rs
 ade-host/src/windows.rs
+ade-host/src/wire/
 ade-mcp/
 ade-project/src/concern.rs
 ade-project/src/detect.rs
@@ -132,11 +136,13 @@ ade-ui/src/glass/metal.rs
 ade-ui/src/ids
 ade-ui/src/instance.rs
 ade-ui/src/launch.rs
+ade-ui/src/look/write.rs
 ade-ui/src/main.rs
 ade-ui/src/marks.rs
 ade-ui/src/offscreen
 ade-ui/src/smoke.rs
 ade-ui/src/stage
+ade-ui/src/storage/far.rs
 ade-ui/src/syntax
 ade-ui/src/terminal/mod.rs
 ade-ui/src/terminals
@@ -227,3 +233,15 @@ Report: {}
  passed on 
  was stopped, 
 '
+usta-host run --data <folder> [--store <file>] [--journal <folder>]\nusta-host stop --data <folder>\nusta-host --version
+usta-host {}
+The host of Usta {} starts
+New York
+Helvetica Neue
+PT Sans
+Georgia
+Charter
+Helvetica
+Arial
+IBM Plex Sans
+Lilex

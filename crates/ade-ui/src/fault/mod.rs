@@ -16,11 +16,13 @@ mod worktree;
 pub(crate) use devices::{Around, about_lack};
 pub(crate) use errand::Errand;
 pub(crate) use face::{Notice, sign_in_a_list};
-pub(crate) use git::{Doing, about_an_address, about_git, leads_nowhere};
+pub(crate) use git::{Doing, RESOLVE_THE_MERGE, about_an_address, about_git, leads_nowhere};
 pub(crate) use mend::{Mend, Pane};
 pub(crate) use phrase::{Phrase, Phrased};
 pub(crate) use project::{about_concern, about_ground, about_place, about_usta_file};
-pub(crate) use server::{about_an_app_at_rest, about_an_app_that_never_ran, about_an_ended_app};
+pub(crate) use server::{
+    about_a_copy_at_rest, about_an_app_at_rest, about_an_app_that_never_ran, about_an_ended_app,
+};
 pub(crate) use stage::alone;
 pub(crate) use storage::{
     MISLED, ONE_UNHEARD, STUMBLE, UNGUARDED, about_a_changed_address, about_a_hurt_history,

@@ -2,7 +2,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use ade_core::{TerminalId, WindowId};
-use ade_host::wire::{End, Hello, PROTOCOL, Shown, Spawn, ToHost, ToWindow, Welcome};
+use ade_host::wire::{End, Hello, LedgerIs, PROTOCOL, Shown, Spawn, ToHost, ToWindow, Welcome};
 use ade_host::{Frame, Place, reach};
 use ade_terminal::{Command, Emulator, GridSize, SpawnOptions};
 use tokio::io::AsyncWriteExt as _;
@@ -23,6 +23,12 @@ impl Room {
     pub fn new() -> Self {
         let folder = tempfile::tempdir().unwrap();
         let place = Place::of(folder.path());
+        Self { folder, place }
+    }
+
+    pub fn keeping() -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let place = Place::of(folder.path()).keeping(&folder.path().join("usta.db"));
         Self { folder, place }
     }
 }
@@ -65,6 +71,7 @@ impl Window {
                 terminals: Vec::new(),
                 heard: 0,
                 refused: Vec::new(),
+                ledger: LedgerIs::Nowhere,
             },
         };
         let ToWindow::Challenge(challenge) = window.hears().await else {

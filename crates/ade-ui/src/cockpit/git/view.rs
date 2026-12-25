@@ -4,6 +4,8 @@ use ade_core::DiffStat;
 use ade_git::{ChangeKind, FileDiff, GitError, Halfway, Seen, Snapshot};
 use ade_words as say;
 
+use crate::commits::Server;
+
 const DETACHED: &str = "detached";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +34,7 @@ pub struct GitView {
     pub base: Option<String>,
     pub unmerged: u32,
     pub remote: bool,
+    pub server: Option<&'static str>,
     pub under_way: Option<Halfway>,
 }
 
@@ -52,6 +55,7 @@ impl GitView {
             base,
             unmerged,
             remote: ade_git::has_origin(root).unwrap_or_default(),
+            server: ade_git::origin_address(root).and_then(|at| Server::at(&at).name()),
             under_way: ade_git::under_way(root),
         })
     }

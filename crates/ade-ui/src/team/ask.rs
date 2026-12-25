@@ -188,6 +188,9 @@ impl TeamView {
 
     pub(super) fn shown_beside(&self, picture: &Picture, cx: &App) -> Option<EventId> {
         let everyone = std::iter::once(&picture.main).chain(&picture.members);
+        if self.cockpit.read(cx).panel_is_apart() {
+            return None;
+        }
         let session = self.session.read(cx);
         let open = everyone.flat_map(|member| member.asks());
         let open = open.filter(|ask| !session.shows_card(ask.id));
@@ -202,6 +205,9 @@ impl TeamView {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let mut everyone = std::iter::once(&picture.main).chain(&picture.members);
+        let session = self.session.read(cx);
+        let mut asked = everyone.clone().flat_map(|member| member.asks());
+        let leads = !asked.any(|ask| session.shows_card(ask.id));
         let (member, ask) = everyone.find_map(|member| {
             let mut asks = member.asks().iter();
             let ask = asks.find(|ask| Some(ask.id) == beside)?;
@@ -209,12 +215,12 @@ impl TeamView {
         })?;
         let sign = mark(member, size::TITLE_LINE.px(), cx);
         let name = cast.name(member.key());
-        self.ask_card(ask, sign, &name, window, cx)
+        self.ask_card((ask, leads), sign, &name, window, cx)
     }
 
     fn ask_card(
         &mut self,
-        ask: &Entry,
+        (ask, leads): (&Entry, bool),
         sign: AnyElement,
         name: &str,
         window: &mut Window,
@@ -254,7 +260,7 @@ impl TeamView {
                 .opacity(not_yet(ready))
                 .child(
                     button((ALLOW, say::team::allow()), PermissionDecision::AllowOnce)
-                        .commit(is_sent, cx)
+                        .first(leads, is_sent, cx)
                         .min_w(press::ANSWER),
                 )
                 .child(
@@ -263,7 +269,7 @@ impl TeamView {
                         .idle(cx, is_sent),
                 )
                 .child(in_the_chat.word(cx.theme().muted_foreground, cx)),
-            false => h_flex().child(in_the_chat.commit(false, cx)),
+            false => h_flex().child(in_the_chat.first(leads, false, cx)),
         };
         let card = v_flex()
             .id(ids::team_ask(id, "card"))

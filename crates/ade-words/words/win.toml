@@ -1,0 +1,8 @@
+[checks_again]
+en = "Checks pass again"
+ru = "Проверки снова проходят"
+
+[checks_again_in]
+with = ["time"]
+en = "Checks pass again, {time}"
+ru = "Проверки снова проходят, {time}"
