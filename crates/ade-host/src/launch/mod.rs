@@ -5,6 +5,7 @@ mod models;
 use ade_core::{AgentKind, SessionId, TaskSession};
 use ade_terminal::Command;
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 use line::launch_line;
 
@@ -13,6 +14,7 @@ pub use line::{Conversation, tab_line};
 pub use models::pinned_models;
 
 pub const CLAUDE: &str = "claude";
+const GOES_ON_BY_ITSELF: &str = "autoContinueAtUsageLimit";
 pub const CODEX: &str = "codex";
 pub const OF_THE_SESSION: &str = "usta-names-the-session-here";
 
@@ -53,6 +55,16 @@ impl Kit {
             tools: None,
             compact_at: None,
             pins: Vec::new(),
+        }
+    }
+
+    pub fn for_the_queue(&self) -> Self {
+        let settings = self.status_line.as_deref().unwrap_or("{}");
+        let mut settings: Map<String, Value> = serde_json::from_str(settings).unwrap_or_default();
+        settings.insert(GOES_ON_BY_ITSELF.to_owned(), Value::Bool(false));
+        Self {
+            status_line: Some(Value::Object(settings).to_string()),
+            ..self.clone()
         }
     }
 

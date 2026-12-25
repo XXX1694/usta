@@ -15,6 +15,7 @@ mod event;
 mod forwarder;
 mod greeting;
 mod guards;
+mod halts;
 mod install;
 mod key;
 mod mended;
@@ -70,6 +71,7 @@ pub use error::BridgeError;
 pub use event::{BackgroundTask, Common, ContextWindow, HookEvent, HookKind, ToolCall};
 pub use forwarder::{Forwarder, SESSION_HEADER, SESSION_VARIABLE, new_token, quote};
 pub use greeting::{Greeting, config_file, greeting};
+pub use halts::Halts;
 pub use install::{Health, Installer, OBSERVED};
 pub use patch::{FileChange, file_change};
 pub use reach::reaches_claude;
@@ -109,6 +111,7 @@ pub struct Bridge {
     news: News,
     engine: mpsc::UnboundedSender<Incoming>,
     checks: Checks,
+    halts: Halts,
     parts: Vec<Kept>,
 }
 
@@ -176,13 +179,19 @@ impl Bridge {
         let key = Key::new()?;
         let (incoming, received) = mpsc::unbounded_channel();
         let checks = Checks::of(Approvals::at(home), shell, incoming.clone());
-        let chosen = checks.clone();
+        let (chosen, halts) = (checks.clone(), Halts::default());
         let proofs = Arc::new(Mutex::new(Proofs::of(home, &bus)));
         let news = News::default();
         let engine = Engine::new(bus.clone(), checks, news.clone(), received);
         let engine = Arc::new(Mutex::new(engine));
         let engine_door = incoming.clone();
-        let served = Shared::new(key.clone(), incoming, Guards::on(&bus), tools, patience);
+        let served = Shared::new(
+            key.clone(),
+            incoming,
+            Guards::on(&bus).heeding(halts.clone()),
+            tools,
+            patience,
+        );
         let address = Address::new(&forwarder, &bound, &key)?;
         let doorstep = address.doorstep().clone();
         let hatch = Door::over(bound, served);
@@ -232,6 +241,7 @@ impl Bridge {
             parts,
             engine: engine_door,
             checks: chosen,
+            halts,
         })
     }
 
@@ -243,6 +253,10 @@ impl Bridge {
         Ending {
             engine: self.engine.clone(),
         }
+    }
+
+    pub fn halts(&self) -> Halts {
+        self.halts.clone()
     }
 
     pub fn own_checks(&self) -> OwnChecks {

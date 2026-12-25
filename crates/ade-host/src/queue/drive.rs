@@ -14,6 +14,7 @@ use tokio::task::spawn_blocking;
 use tokio::time::{MissedTickBehavior, interval};
 
 use super::deliver::Desk;
+use super::line::{Halt, Signs, is_a_sign};
 use super::rise::{Rise, rises, waits_for_the_person};
 use super::{Grounds, Word};
 use crate::cards::number_of;
@@ -34,6 +35,7 @@ pub(crate) struct Live {
     pub(crate) is_typing: bool,
     pub(crate) tries: u8,
     pub(crate) is_let_go: bool,
+    pub(crate) halt: Option<Halt>,
 }
 
 impl Live {
@@ -48,6 +50,7 @@ impl Live {
             is_typing: false,
             tries: 0,
             is_let_go: false,
+            halt: None,
         }
     }
 }
@@ -64,6 +67,7 @@ pub(crate) struct Drive {
     pub(super) sessions: HashMap<SessionId, Arc<TaskSession>>,
     pub(super) cards: HashMap<SessionId, Arc<TraceEvent>>,
     pub(super) said: HashMap<SessionId, String>,
+    pub(super) signs: HashMap<SessionId, Signs>,
     pub(super) roots: HashMap<ProjectId, PathBuf>,
     pub(super) live: HashMap<QueueTaskId, Live>,
     pub(super) outfit: Option<Outfit>,
@@ -76,7 +80,7 @@ fn is_about_the_queue(event: &BusEvent) -> bool {
         | BusEvent::SessionDeleted(_)
         | BusEvent::Project(_)
         | BusEvent::ProjectRemoved(_) => true,
-        BusEvent::Trace(row) => row.is_a_card() || row.kind == TraceKind::Message,
+        BusEvent::Trace(row) => row.is_a_card() || row.kind == TraceKind::Message || is_a_sign(row),
         _ => false,
     }
 }
@@ -119,6 +123,7 @@ impl Drive {
                 .collect(),
             cards: HashMap::new(),
             said: HashMap::new(),
+            signs: HashMap::new(),
             roots: projects.into_iter().map(|it| (it.id, it.root)).collect(),
             live: HashMap::new(),
             outfit,
@@ -226,6 +231,7 @@ impl Drive {
                 self.sessions.remove(&id);
                 self.cards.remove(&id);
                 self.said.remove(&id);
+                self.signs.remove(&id);
             }
             BusEvent::Project(project) => {
                 self.roots.insert(project.id, project.root.clone());
@@ -239,6 +245,9 @@ impl Drive {
                 for task in gone {
                     self.desk.bus.publish(BusEvent::QueueTaskRemoved(task.id));
                 }
+            }
+            BusEvent::Trace(row) if is_a_sign(&row) => {
+                Signs::learn(&mut self.signs, &row);
             }
             BusEvent::Trace(row) => match number_of(&row) {
                 Some((_, true)) => {

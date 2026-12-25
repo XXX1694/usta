@@ -64,7 +64,11 @@ impl Ground<'_> {
         if !resets.is_empty() {
             return Plan::IsKept(resets.into_iter().max().flatten());
         }
-        match known.any(|seen| self.now - seen.seen_at <= KNOWN_FOR) {
+        let is_of_now = |seen: &PlanSeen| {
+            let was_reset = seen.resets_at.is_some_and(|reset| reset <= self.now);
+            !was_reset && self.now - seen.seen_at <= KNOWN_FOR
+        };
+        match known.any(is_of_now) {
             true => Plan::Allows,
             false => Plan::IsNotKnown,
         }
@@ -136,10 +140,17 @@ impl Ground<'_> {
         if let Some(why) = self.room_of(task) {
             return waits(why);
         }
+        match self.may_go(task) {
+            true => Look::Goes,
+            false => waits(QueueReason::Reserve),
+        }
+    }
+
+    pub(crate) fn may_go(&self, task: &QueuedTask) -> bool {
         match self.plan_for(task) {
-            Plan::Allows => Look::Goes,
-            Plan::IsNotKnown if self.count(QueueStep::holds_a_place) == 0 => Look::Goes,
-            Plan::IsNotKnown | Plan::IsKept(_) => waits(QueueReason::Reserve),
+            Plan::Allows => true,
+            Plan::IsNotKnown => self.count(QueueStep::holds_a_place) == 0,
+            Plan::IsKept(_) => false,
         }
     }
 }

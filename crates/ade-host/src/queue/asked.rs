@@ -84,8 +84,11 @@ impl Drive {
     }
 
     async fn stops(&mut self, id: QueueTaskId) {
-        let news = QueueNews::StoppedBy(QueueReason::Person);
-        let stopped = self.moves(id, news).await;
+        self.is_stopped(id, QueueReason::Person).await;
+    }
+
+    pub(super) async fn is_stopped(&mut self, id: QueueTaskId, why: QueueReason) {
+        let stopped = self.moves(id, QueueNews::StoppedBy(why)).await;
         if let Some(session) = stopped.and_then(|stopped| stopped.task.session_id) {
             self.settles(session, None);
         }

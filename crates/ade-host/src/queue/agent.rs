@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{
-    AgentKind, AgentStatus, BusEvent, Cause, QueueNews, QueueStep, QueueTaskId, RunWhy, SendWhy,
+    AgentKind, AgentStatus, Cause, QueueNews, QueueStep, QueueTaskId, RunWhy, SendWhy,
     SessionChange, SessionId, TaskCheck, TaskSession, TerminalId, Trouble, time,
 };
 use ade_project::{Check, Gates};
@@ -73,7 +73,8 @@ impl Drive {
         let Some(outfit) = &self.outfit else {
             return;
         };
-        let Some(options) = Self::options(&outfit.kit, session, conversation) else {
+        let Some(options) = Self::options(&outfit.kit.for_the_queue(), session, conversation)
+        else {
             return;
         };
         self.is_checked_as_asked(id, session.id);
@@ -239,19 +240,16 @@ impl Drive {
             note: note.into(),
             trouble: fell.map(|cause| Trouble::new(cause).cutting_short(was_active)),
         };
-        if let Some(settled) = change.on(&known) {
-            let settled = Arc::new(settled);
-            self.desk
-                .bus
-                .publish(BusEvent::Session(Arc::clone(&settled)));
-            self.sessions.insert(session, settled);
-        }
+        self.changes(session, &change);
     }
 
     pub(super) async fn goes_on_after_a_limit(&mut self, id: QueueTaskId) {
         let live = self.live.get(&id);
         let seat = live.and_then(|live| self.desk.seats.seat(live.terminal));
         let agent_lives = seat.is_some_and(|seat| seat.is_live());
+        if let Some(session) = self.task(id).and_then(|task| task.session_id) {
+            self.grounds.halts.lets_go_on(session);
+        }
         let news = QueueNews::GoesOn { agent_lives };
         let run = (!agent_lives).then_some(RunWhy::Reset);
         let Some(moved) = self.moves_with(id, news, run).await else {

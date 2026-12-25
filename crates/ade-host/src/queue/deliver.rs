@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use ade_core::{
     AgentStatus, BusEvent, BusQueue, EventBus, QueueSend, SendState, SendWhy, SessionId, Store,
-    StoreError, TaskSession, TerminalId, TraceKind, TracePayload, time,
+    StoreError, TaskSession, TerminalId, TraceKind, TracePayload, enclosed, time,
 };
 use ade_terminal::Why;
 use chrono::{DateTime, Utc};
@@ -15,6 +15,8 @@ use crate::seats::{Seat, Seats};
 pub(crate) const HEARD_WITHIN: Duration = Duration::from_secs(20);
 const BEFORE_ENTER: Duration = Duration::from_millis(150);
 const ENTER: &[u8] = b"\r";
+const ESCAPE: &[u8] = b"\x1b";
+const MENU_CLOSES: Duration = Duration::from_millis(250);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Delivered {
@@ -113,6 +115,15 @@ impl Desk {
         seat.filter(|seat| is_resting && seat.is_free_for_a_message())
     }
 
+    async fn closes_the_menu(&self, terminal: TerminalId) {
+        let seat = self.seats.seat(terminal);
+        let shows_a_menu = |seat: &Arc<Seat>| seat.is_live() && !seat.is_free_for_a_message();
+        if let Some(seat) = seat.filter(shows_a_menu) {
+            seat.writes(ESCAPE.to_vec(), Why::Reset);
+            sleep(MENU_CLOSES).await;
+        }
+    }
+
     async fn ends(
         &self,
         mut send: QueueSend,
@@ -147,6 +158,9 @@ impl Desk {
         {
             return self.ends(send, SendState::Heard, typed).await;
         }
+        if send.why == SendWhy::Reset {
+            self.closes_the_menu(terminal).await;
+        }
         let Some(seat) = self.seat_of(session, terminal) else {
             return Ok(Delivered::NotFree);
         };
@@ -156,7 +170,11 @@ impl Desk {
         (send.state, send.typed_at) = (SendState::Typed, Some(typed));
         self.keeps(&send).await?;
         let why = why(send.why);
-        if !seat.pastes(words, why) {
+        let whole = match enclosed::ends_in_a_mention(words) {
+            true => format!("{words} "),
+            false => words.to_owned(),
+        };
+        if !seat.pastes(&whole, why) {
             return Ok(Delivered::NotFree);
         }
         sleep(BEFORE_ENTER).await;

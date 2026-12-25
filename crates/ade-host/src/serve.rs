@@ -63,6 +63,7 @@ pub async fn run(
     let grounds = bridge.as_ref().map(|bridge| Grounds {
         seats: Arc::clone(&seats),
         checks: bridge.own_checks(),
+        halts: bridge.halts(),
         hooks: bridge.installer(),
         approvals: Approvals::at(&place.data),
         outfit: place.outfit(),

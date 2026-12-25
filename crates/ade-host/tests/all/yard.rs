@@ -33,6 +33,11 @@ while IFS= read -r line; do
   case "$text" in
   *crash*) exit 3 ;;
   continue) [ ! -e '@ROOT@/falls-again' ] || exit 3 ;;
+  *uses*)
+    printf '{"session_id":"talk","rate_limits":{"five_hour":{"used_percentage":85,"resets_at":%s}}}' "$(($(date +%s) + 7200))" | '@HOOK@' status > /dev/null
+    until hook guard PreToolUse ',"tool_name":"Bash","tool_use_id":"t1","tool_input":{"command":"ls"}' | grep -q '"continue":false'; do sleep 0.2; done
+    continue
+    ;;
   *holds*) while [ ! -e '@ROOT@/let-go' ]; do sleep 0.05; done ;;
   *asks*) hook ask PermissionRequest ',"tool_name":"Bash","tool_input":{"command":"make harbour"}' >> '@ROOT@/answers' ;;
   esac

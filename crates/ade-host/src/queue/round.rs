@@ -10,7 +10,7 @@ use tokio::task::spawn_blocking;
 
 use super::deliver::Delivered;
 use super::drive::Drive;
-use super::places::{Ground, Look, Plan};
+use super::places::{Ground, Look};
 use super::sight::Sight;
 
 const STARTS_WITHIN: TimeDelta = TimeDelta::seconds(60);
@@ -46,6 +46,7 @@ impl Drive {
         }
         let now = time::now();
         for id in self.tasks.iter().map(|task| task.id).collect::<Vec<_>>() {
+            self.holds_the_line(id, now).await;
             self.looks_at(id, now).await;
         }
         self.types_what_it_owes();
@@ -69,6 +70,9 @@ impl Drive {
         let (Some(session), Some(live)) = (session, self.live.get(&id)) else {
             return;
         };
+        if self.has_been_halted(id) {
+            return;
+        }
         let is_silent = session.heard_at.is_none_or(|heard| heard < live.since);
         let is_late = task.step == QueueStep::Starting && now - live.since > STARTS_WITHIN;
         let news = self.sight(&session, now).news(task);
@@ -79,7 +83,7 @@ impl Drive {
         }
     }
 
-    fn ground<'a>(
+    pub(super) fn ground<'a>(
         &'a self,
         busy: &'a HashSet<PathBuf>,
         copies: &'a HashMap<ProjectId, usize>,
@@ -149,7 +153,7 @@ impl Drive {
             let ground = self.ground(&busy, &copies, free, now);
             if task.step == QueueStep::Limited {
                 let is_due = task.continue_at.is_none_or(|at| at <= now);
-                let may = ground.has_a_place() && ground.plan_for(&task) == Plan::Allows;
+                let may = ground.has_a_place() && ground.may_go(&task);
                 if is_due && may && !self.rules.paused {
                     self.goes_on_after_a_limit(id).await;
                 }

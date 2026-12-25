@@ -215,3 +215,21 @@ async fn a_host_that_left_goes_on_with_what_waited() {
     let heard: Vec<&str> = heard.lines().collect();
     assert_eq!(heard, ["one holds", "continue", "two"]);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_reserve_stops_a_task_in_the_middle_until_the_person_spends_it() {
+    let mut yard = Yard::opens().await;
+    let id = yard.adds(yard.draft("this uses the plan")).await;
+    let kept = yard.is_in(id, QueueStep::Limited).await;
+    assert_eq!(kept.reason, Some(QueueReason::Reserve));
+    assert!(kept.continue_at.is_some(), "the reset is known");
+    let other = yard.adds(yard.draft("another")).await;
+    let waits = |task: &QueuedTask| task.id == other && task.reason == Some(QueueReason::Reserve);
+    yard.until("a new one to wait as well", waits).await;
+    yard.asks(QueueDo::SpendReserve).await;
+    yard.is_in(id, QueueStep::Done).await;
+    yard.is_in(other, QueueStep::Done).await;
+    let heard = yard.read("heard");
+    assert!(heard.starts_with("this uses the plan\n"), "{heard}");
+    assert_eq!(heard.matches("continue\n").count(), 1, "{heard}");
+}

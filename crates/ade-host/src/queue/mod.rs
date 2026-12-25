@@ -3,6 +3,7 @@ mod asked;
 mod begin;
 mod deliver;
 mod drive;
+mod line;
 mod places;
 mod rise;
 mod round;
@@ -11,7 +12,7 @@ mod sight;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_bridge::{Installer, OwnChecks};
+use ade_bridge::{Halts, Installer, OwnChecks};
 use ade_core::{
     Cause, DraftRefused, EventBus, QueueAsk, QueueNews, QueueReason, QueueTaskId, SendWhy, Store,
     StoreError, TerminalId,
@@ -31,6 +32,7 @@ use drive::Drive;
 pub(crate) struct Grounds {
     pub(crate) seats: Arc<Seats>,
     pub(crate) checks: OwnChecks,
+    pub(crate) halts: Halts,
     pub(crate) hooks: Installer,
     pub(crate) approvals: Approvals,
     pub(crate) outfit: PathBuf,

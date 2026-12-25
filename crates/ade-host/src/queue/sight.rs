@@ -7,6 +7,7 @@ use ade_words::Told;
 use chrono::{DateTime, TimeDelta, Utc};
 
 const A_MINUTE: TimeDelta = TimeDelta::minutes(1);
+const COMES_AGAIN_AFTER: TimeDelta = TimeDelta::minutes(15);
 const TRIES_AFTER: [i64; 4] = [30, 60, 120, 300];
 const WHOLE: u8 = 100;
 
@@ -44,8 +45,12 @@ pub(crate) fn goes_on_at(
         let window = windows.find(|seen| seen.window == PlanWindow::FiveHour)?;
         window.resets_at.filter(|reset| *reset > now)
     };
+    let soonest = match resets {
+        0 => now,
+        _ => now + COMES_AGAIN_AFTER,
+    };
     match named.or_else(of_five_hours) {
-        Some(reset) => reset.max(now) + A_MINUTE,
+        Some(reset) => (reset + A_MINUTE).max(soonest),
         None => {
             let nth = usize::try_from(resets).unwrap_or(usize::MAX);
             now + TimeDelta::minutes(TRIES_AFTER[nth.min(TRIES_AFTER.len() - 1)])
