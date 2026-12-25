@@ -143,16 +143,32 @@ pub(super) fn copies_in_use(kept: &Path) -> HashSet<PathBuf> {
 }
 
 pub(super) fn is_under_way(entry: &Path) -> bool {
+    let Ok(known) = fs::metadata(entry) else {
+        return true;
+    };
     let writer = entry
         .file_name()
         .and_then(|name| name.to_str()?.split_once('-')?.0.parse().ok());
-    let is_young = fs::metadata(entry).is_ok_and(|known| {
-        let changed = Duration::from_secs(known.ctime().try_into().unwrap_or(0));
-        let since = (UNIX_EPOCH + changed).elapsed();
-        since.unwrap_or_default() < LONGEST_WRITING
-    });
+    let changed = UNIX_EPOCH + Duration::from_secs(known.ctime().try_into().unwrap_or(0));
+    let is_young = changed.elapsed().unwrap_or_default() < LONGEST_WRITING;
     writer.is_some_and(|writer: i32| {
         u32::try_from(writer) == Ok(process::id())
             || (is_young && unsafe { libc::kill(writer, 0) } == 0)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_entry_that_is_gone_was_ended_by_its_writer_and_an_old_one_was_left() {
+        let folder = tempfile::TempDir::new().unwrap();
+        let entry = |writer: u32| folder.path().join(format!("{writer}-0-key.json"));
+        let (mine, nobody) = (entry(process::id()), entry(999_999));
+        assert!(is_under_way(&mine) && is_under_way(&nobody));
+        fs::write(&mine, b"{}").unwrap();
+        fs::write(&nobody, b"{}").unwrap();
+        assert!(is_under_way(&mine) && !is_under_way(&nobody));
+    }
 }

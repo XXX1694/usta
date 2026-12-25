@@ -521,6 +521,11 @@ fn a_difference_of_spaces_is_not_told() {
             first.replace("1;", "1;  "),
             first.replace("b()", "bee()"),
         ),
+        (
+            "one of many braces",
+            format!("{first}}}\n"),
+            format!("}}\n{first}"),
+        ),
     ] {
         for name in ["total.rs", ".env"] {
             let met = met_after_a_save(name, first, &mine, &theirs);

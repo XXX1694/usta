@@ -104,52 +104,37 @@ pub fn meet(base: &str, ours: &str, theirs: &str) -> Meeting {
 }
 
 pub(crate) fn given_back(earlier: &str, saved: &str, now: &str) -> Vec<Place> {
-    let mut places = undone(earlier, saved, now);
+    let places = undone(earlier, saved, now);
     let is_what_it_was = |(place, from): &(Place, Side)| {
         let is_whole = now == earlier && place.theirs == (0..now.len());
         *from == Side::OnlyOurs || is_whole
     };
     if !places.iter().any(is_what_it_was) {
-        places.clear();
+        return Vec::new();
     }
     places.into_iter().map(|(place, _)| place).collect()
 }
 
 pub(crate) fn gone(earlier: &str, saved: &str, now: &str) -> Vec<Place> {
-    let is_gone = |(place, _): &(Place, Side)| {
-        let before = Counted::of(&earlier[place.base.clone()]);
-        let mine = Counted::of(&saved[place.ours.clone()]);
-        let there = Counted::of(&now[place.theirs.clone()]);
-        mine.0
-            .iter()
-            .any(|(line, times)| *times > before.times(line) && there.times(line) < *times)
-            || before.0.iter().any(|(line, times)| {
-                *times > mine.times(line) && there.times(line) > mine.times(line)
-            })
-    };
-    let mut places = undone(earlier, saved, now);
-    places.retain(is_gone);
+    let places = undone(earlier, saved, now);
     places.into_iter().map(|(place, _)| place).collect()
 }
 
 fn undone(earlier: &str, saved: &str, now: &str) -> Vec<(Place, Side)> {
-    let differs = |place: &Place| {
-        !is_the_same_but_for_spaces(&saved[place.ours.clone()], &now[place.theirs.clone()])
+    let (in_saved, in_now) = (Counted::of(saved), Counted::of(now));
+    let is_undone = |place: &Place| {
+        let before = Counted::of(&earlier[place.base.clone()]);
+        let mine = Counted::of(&saved[place.ours.clone()]);
+        let is_missing = |line: &str| in_now.times(line) < in_saved.times(line);
+        let is_back = |line: &str| in_now.times(line) > in_saved.times(line);
+        mine.beyond(&before).any(is_missing) || before.beyond(&mine).any(is_back)
     };
     parts(earlier, saved, now)
         .into_iter()
         .filter(|part| matches!(part.from, Side::OnlyOurs | Side::Nobody))
-        .filter(|part| differs(&part.place))
+        .filter(|part| is_undone(&part.place))
         .map(|part| (part.place, part.from))
         .collect()
-}
-
-fn is_the_same_but_for_spaces(one: &str, other: &str) -> bool {
-    let letters = |text: &str| -> String {
-        let letters = text.chars().filter(|letter| !letter.is_whitespace());
-        letters.collect()
-    };
-    letters(one) == letters(other)
 }
 
 struct Counted<'a>(HashMap<&'a str, usize>);
@@ -161,6 +146,14 @@ impl<'a> Counted<'a> {
             *lines.entry(line).or_default() += 1;
         }
         Self(lines)
+    }
+
+    fn beyond(&self, other: &Self) -> impl Iterator<Item = &'a str> {
+        let more = self
+            .0
+            .iter()
+            .filter(|(line, times)| **times > other.times(line));
+        more.map(|(line, _)| *line)
     }
 
     fn times(&self, line: &str) -> usize {

@@ -379,3 +379,24 @@ fn a_private_link_stays_private_after_a_crash() {
         "a secret went to the versions"
     );
 }
+
+#[test]
+fn what_a_living_usta_writes_in_place_is_never_told_as_torn() {
+    let room = Room::new();
+    let path = room.file("total.txt", long('a'));
+    let mut writer = writer(&room, true);
+    let began = Instant::now();
+    while desk(&room).is_empty() {
+        assert!(began.elapsed() < HANGS, "the writer never wrote");
+    }
+    let torn: usize = (0..3_000).map(|_| room.kept().after_a_crash().len()).sum();
+    let is_alive = writer.try_wait().unwrap().is_none();
+    writer.kill().unwrap();
+    writer.wait().unwrap();
+    assert!(is_alive, "somebody took its copy away");
+    assert_eq!(torn, 0);
+    for torn in room.kept().after_a_crash() {
+        room.kept().put_back(&torn).unwrap();
+    }
+    assert!(is_whole(&fs::read(&path).unwrap()));
+}

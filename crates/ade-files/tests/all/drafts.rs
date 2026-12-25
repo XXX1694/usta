@@ -286,3 +286,21 @@ fn at_the_start_everything_that_was_left_is_put_in_order() {
     assert!(room.drafts().of(&old).is_none());
     assert!(names(&writing).is_empty(), "a secret was left");
 }
+
+#[test]
+fn what_another_usta_is_writing_is_not_cleared() {
+    let room = Room::new();
+    let path = draft_of(&room, "total.txt", b"one\n", "mine\n");
+    let folder = room.data().join("drafts");
+    fs::write(folder.join("half-written.base"), b"one\n").unwrap();
+    let held = fs::File::open(folder.join("lock")).unwrap();
+    held.lock().unwrap();
+    make_older(&room, 31);
+    assert_eq!(room.drafts().tidy(|file| fs::remove_file(file)), 0);
+    fs::write(&path, b"mine\n").unwrap();
+    assert!(room.drafts().left().is_empty(), "it is on the disk already");
+    assert_eq!(files(&room).len(), 3);
+    drop(held);
+    room.drafts().tidy(|file| fs::remove_file(file));
+    assert!(files(&room).is_empty());
+}
