@@ -37,11 +37,11 @@ pub(super) fn look(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
             .filter(move |look| look.is_dark == dark);
         looks.map(|look| look.id.as_str()).collect::<Vec<_>>()
     };
-    let choice = &chosen.look;
+    let wished = &chosen.look;
     let mut rows = Vec::new();
-    if choice.follows_system {
-        let day = look::chosen(choice, false);
-        let night = look::chosen(choice, true);
+    if wished.follows_system {
+        let day = look::chosen(wished, false);
+        let night = look::chosen(wished, true);
         rows.push(page::setting(
             say::settings::by_day,
             Aside::default(),
@@ -67,7 +67,7 @@ pub(super) fn look(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
             cx,
         ));
     } else {
-        let worn = look::chosen(choice, true);
+        let worn = look::chosen(wished, true);
         let all = look::ready().iter().map(|look| look.id.as_str()).collect();
         rows.push(page::setting(
             say::settings::theme,
@@ -82,7 +82,7 @@ pub(super) fn look(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
         switch(
             ids::SETTINGS_FOLLOWS_MACOS,
             say::settings::as_in_macos(),
-            choice.follows_system,
+            wished.follows_system,
             |prefs, on| prefs.look.follows_system = on,
         ),
         cx,
