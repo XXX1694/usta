@@ -19,6 +19,7 @@ pub enum Part {
     Code,
     Links,
     Host,
+    Knowledge,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -47,11 +48,11 @@ const OF_THE_LINKS: &[&str] = &[
 const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
 
 impl Part {
-    pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Host];
+    pub const ALL: [Part; 4] = [Part::Code, Part::Links, Part::Host, Part::Knowledge];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code => !IS_RELEASED.get(),
+            Part::Code | Part::Knowledge => !IS_RELEASED.get(),
             Part::Links => true,
             Part::Host => is_asked_for(),
         }
@@ -62,6 +63,10 @@ impl Part {
             Part::Links => Behind {
                 marks: OF_THE_LINKS,
                 scenes: OF_THE_PRS,
+                ..NOTHING
+            },
+            Part::Knowledge => Behind {
+                actions: &["usta::SaveDecision"],
                 ..NOTHING
             },
             Part::Code | Part::Host => NOTHING,
@@ -194,7 +199,7 @@ mod tests {
     fn a_release_opens_no_part_that_is_not_ready() {
         assert!(Part::Code.is_open() && Part::Links.is_open());
         as_in_a_release(|| {
-            for part in [Part::Code, Part::Host] {
+            for part in [Part::Code, Part::Host, Part::Knowledge] {
                 assert!(!part.is_open(), "{part:?}");
             }
             assert!(Part::Links.is_open(), "this one is ready");

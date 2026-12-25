@@ -11,6 +11,7 @@ mod board;
 mod choices;
 mod commands;
 mod commits;
+mod decisions;
 mod devices;
 mod docker;
 mod door;
@@ -29,11 +30,13 @@ mod groups;
 mod history;
 mod keeping;
 mod kit;
+mod knowledge;
 mod lacks;
 mod left_open;
 mod link;
 mod manage;
 mod navigation;
+mod notes;
 mod outlived;
 mod pages;
 mod pair;
@@ -51,6 +54,7 @@ mod setup;
 mod sharing;
 mod side;
 mod slots;
+mod small;
 mod spoken;
 mod ssh;
 mod stand_in;
@@ -82,6 +86,7 @@ pub use away::Absence;
 pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;
+pub use decisions::Kept as KeptDecision;
 pub use devices::surface_of;
 pub use docker::{AsksDocker, FindsDocker};
 pub use files::ShowFile;
@@ -93,6 +98,7 @@ pub use given::{Gift, Kind, Wrapped};
 pub use ground::Look;
 pub use groups::{GroupKey, HomeKey, SidebarGroup, is_moving, sidebar_groups};
 pub use keeping::Door;
+pub use knowledge::{Looked, Person};
 pub use link::SendBlock;
 pub use manage::{Ending, given_name};
 pub use navigation::PanelTab;
@@ -115,6 +121,7 @@ pub use trouble::Trouble;
 
 use crate::board::Desk;
 use crate::bridge;
+use crate::demo_ground::DemoGround;
 use crate::pen::Pen;
 use crate::signal::Turns;
 use crate::terminals::Terminals;
@@ -181,6 +188,10 @@ pub struct Cockpit {
     lacks: lacks::Lacks,
     devices: devices::Devices,
     desk: Entity<Desk>,
+    person: Option<Person>,
+    demo_ground: Option<DemoGround>,
+    decided: decisions::Decisions,
+    small: small::Small,
     stand_ins: stand_in::StandIns,
     _pump: Option<Task<()>>,
     _events: [Subscription; 3],
@@ -254,6 +265,10 @@ impl Cockpit {
             lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),
             desk: cx.new(|_| Desk::default()),
+            person: None,
+            demo_ground: None,
+            decided: decisions::Decisions::default(),
+            small: small::Small::default(),
             stand_ins: stand_in::StandIns::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [
@@ -265,6 +280,14 @@ impl Cockpit {
                 setups,
             ],
         }
+    }
+
+    pub fn use_demo_ground(&mut self, ground: Option<DemoGround>) {
+        self.demo_ground = ground;
+    }
+
+    pub fn use_person(&mut self, person: Option<Person>) {
+        self.person = person;
     }
 
     pub fn terminals(&self) -> &Entity<Terminals> {
@@ -386,6 +409,7 @@ impl Cockpit {
         self.follow_questions(&changes, cx);
         self.follow_setups(&changes, cx);
         self.follow_git(&changes, cx);
+        self.follow_small_jobs(&changes, cx);
         if lagged {
             self.resync(cx);
         }

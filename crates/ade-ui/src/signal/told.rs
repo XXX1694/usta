@@ -1,4 +1,5 @@
 use ade_core::{DiffStat, TaskSession, TimelineItem, TracePayload};
+use ade_words as say;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -57,7 +58,10 @@ impl Told {
         let note = match (line.sign.works(), line.sign.needs_me()) {
             (true, _) => session.activity_note.clone(),
             (false, true) => None,
-            (false, false) => came_out(session, state),
+            (false, false) => cockpit
+                .small_summary(session)
+                .map(say::settings::said_by_a_local_model)
+                .or_else(|| came_out(session, state)),
         };
         let place = state.project_of(session);
         Self {

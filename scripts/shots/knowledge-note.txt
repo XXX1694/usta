@@ -1,0 +1,11 @@
+# scene home
+key cmd-k
+wait 700
+type cart merged
+wait 900
+key enter
+wait 1800
+click id:knowledge-row-skills
+wait 500
+click id:knowledge-row-hooks
+wait 500

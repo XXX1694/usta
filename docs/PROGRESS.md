@@ -1444,7 +1444,7 @@ What two reviews of the update found, all of it repaired:
 - Not touched: a long paste (`prompt.rs`) has plain lines whose height is known at once, the conversation in Team is not virtual and only grows at its end. Both were read, neither moves by itself.
 - Known: within 1 pt of the end GPUI follows the end again, so a turn of the wheel shorter than that does not leave it.
 
-### 0.6.4: what cannot be undone is asked first, and the first minute (2026-12-26)
+### 0.7.0: agents outlive the window, what cannot be undone is asked first, the first minute (2026-12-26)
 
 **connections**
 
