@@ -157,9 +157,14 @@ fn has_a_way_out(stand: &Stand, cx: &mut VisualTestContext) {
         })
     });
     hurt(&stand.file());
-    stand.cockpit.update(cx, |cockpit, cx| {
-        cockpit.rename_session(session.id, "Fix the sum", cx);
-    });
+    let more = TraceEvent::new(
+        session.id,
+        Stage::Direct,
+        "claude",
+        TraceKind::Message,
+        "And the tax too",
+    );
+    stand.bus.publish(BusEvent::Trace(Arc::new(more)));
     let told = |cx: &mut VisualTestContext| {
         stand.cockpit.update(cx, |cockpit, cx| {
             let fault = cockpit.fault_of_the_app(cx)?;
