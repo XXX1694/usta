@@ -39,6 +39,7 @@ pub mod layout {
     pub const REFUSAL_WIDTH: Pixels = px(440.);
     pub const REFUSAL_HEIGHT: Pixels = px(240.);
     pub const SIDEBAR_WIDTH: Pixels = px(264.);
+    pub const SIDEBAR_NARROW: Pixels = px(240.);
     pub const SIDEBAR_WORDED: Size = at(248.);
     pub const SIDEBAR_RANGE: Range<Pixels> = px(216.)..px(360.);
     pub const PANEL_WIDTH: Pixels = px(480.);

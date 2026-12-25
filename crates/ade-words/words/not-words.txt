@@ -156,7 +156,6 @@ ade-ui/src/quit/
 ade-ui/src/readiness/
 ade-ui/src/segmented.rs
 ade-ui/src/session/
-ade-ui/src/signal.rs
 ade-ui/src/status.rs
 ade-ui/src/storage.rs
 ade-ui/src/terminal/

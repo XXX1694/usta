@@ -61,7 +61,7 @@ fn is_report(event: &TraceEvent) -> bool {
     event.kind == TraceKind::Subagent && !is_launch(event) && !is_message(event)
 }
 
-fn was_denied(event: &TraceEvent) -> bool {
+pub(crate) fn was_denied(event: &TraceEvent) -> bool {
     matches!(
         event.payload,
         TracePayload::Permission {
@@ -190,6 +190,16 @@ impl Subagent {
             .or_else(|| self.rows.event(id))
     }
 
+    pub(super) fn first_event(&self) -> Option<&Arc<TraceEvent>> {
+        let step = || self.items().iter().find_map(TimelineItem::first_event);
+        let first = self.launch.as_ref().or_else(step);
+        first.or(self.report.as_ref())
+    }
+
+    pub(super) fn weight(&self) -> usize {
+        1 + self.items().iter().map(TimelineItem::weight).sum::<usize>()
+    }
+
     pub(super) fn event_ids(&self) -> Vec<EventId> {
         let own = [&self.launch, &self.report].into_iter().flatten();
         let steps = self.items().iter().flat_map(TimelineItem::event_ids);
@@ -245,9 +255,7 @@ impl Subagent {
             }
             self.steps += usize::from(RowKind::of(&event).is_some());
         }
-        if was_denied(&event) && !self.denied.contains(&event.id) {
-            self.denied.push(event.id);
-        }
+        self.counts_a_refusal(&event);
         if event.kind == TraceKind::Error {
             self.ending = Some(Ending {
                 state: SubagentState::Failed,
@@ -263,6 +271,13 @@ impl Subagent {
         self.heard_at = self.heard_at.max(event.started_at);
         if event.awaits_user() {
             self.asks.push(event.id);
+        }
+        self.counts_a_refusal(event);
+    }
+
+    fn counts_a_refusal(&mut self, event: &TraceEvent) {
+        if was_denied(event) && !self.denied.contains(&event.id) {
+            self.denied.push(event.id);
         }
     }
 
