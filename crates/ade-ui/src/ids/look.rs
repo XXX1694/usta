@@ -47,11 +47,17 @@ pub const HOME_QUIET_LINE: &str = "home-quiet-line";
 pub const HOME_ASK: &str = "home-ask";
 pub const HOME_ASK_CHAT: &str = "home-ask-chat";
 pub const HOME_ROOT: &str = "home-root";
+pub const HOME_AWAY: &str = "home-away";
+pub const HOME_AWAY_MORE: &str = "home-away-more";
 
 pub const HOME_OPTIONS: &str = "home-options";
 
 pub fn home_grant(id: SessionId, answer: &str) -> ElementId {
     scoped("home-grant", format!("{id}-{answer}"))
+}
+
+pub fn home_seen(id: SessionId) -> ElementId {
+    scoped("home-seen", id.to_string())
 }
 
 pub fn home_option(id: SessionId, index: usize) -> ElementId {

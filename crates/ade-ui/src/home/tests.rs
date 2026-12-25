@@ -1,4 +1,5 @@
 mod allow;
+mod away;
 mod stands;
 
 use std::cell::RefCell;

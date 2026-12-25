@@ -71,6 +71,7 @@ impl Cockpit {
         self.turn_from_commit();
         self.view = CenterView::Session;
         self.load_history(id, cx);
+        self.sees(&[id], cx);
         self.look_at_the_ground(cx);
         self.follow_git(&[], cx);
         self.review_its_worktree(id, cx);

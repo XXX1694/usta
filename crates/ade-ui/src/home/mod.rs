@@ -1,5 +1,6 @@
 mod answering;
 mod ask;
+mod away;
 mod choice;
 mod cut;
 mod flow;
@@ -33,6 +34,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, FocusHandle, TestSupportExt, Window, div};
 
 use self::ask::Ask;
+use self::away::Away;
 use self::flow::Flow;
 use self::keys::{Keys, Spot};
 use self::leaf::Columns;
@@ -80,6 +82,10 @@ impl Entry {
             has_its_change: session.diff.files > 0 && was_begun && is_its_own,
             asked: works.then(|| cockpit.last_request(session)).flatten(),
         }
+    }
+
+    fn can_be_reviewed(&self) -> bool {
+        self.line.sign == Sign::Ready && self.has_its_change
     }
 
     fn waits_for_an_answer(&self) -> bool {
@@ -138,7 +144,8 @@ pub fn home(
     let now = time::now();
     let columns = Columns::of(center_width(cockpit, cx));
     let leaf = columns.leaf;
-    let entries = entries(cockpit, cx);
+    let away = Away::of(cockpit, window, cx);
+    let entries = entries(cockpit, &away, cx);
     let is_empty = entries.is_empty();
     let quiet = Quiet::of(cockpit, columns, is_empty, window, cx);
     let stand = Stand::of(&entries);
@@ -167,6 +174,7 @@ pub fn home(
         held: &ask.held,
         keys: &keys,
         columns,
+        away: &away,
     };
     let rows = flow.rows(items, window, cx);
     let projects = quiet.drawn(cockpit, &keys, now, window, cx);
@@ -208,7 +216,7 @@ pub(crate) fn center_width(cockpit: &Entity<Cockpit>, cx: &App) -> gpui_kit::Pix
     }
 }
 
-fn entries(cockpit: &Entity<Cockpit>, cx: &App) -> Vec<Entry> {
+fn entries(cockpit: &Entity<Cockpit>, away: &Away, cx: &App) -> Vec<Entry> {
     let (cockpit, now) = (cockpit.read(cx), time::now());
     let shown = cockpit.state().on_home();
     let mut folders: HashMap<&Path, usize> = HashMap::new();
@@ -218,8 +226,12 @@ fn entries(cockpit: &Entity<Cockpit>, cx: &App) -> Vec<Entry> {
     let is_alone = |session: &TaskSession| folders.get(&*session.project_root) == Some(&1);
     let mut entries: Vec<Entry> = shown
         .iter()
-        .map(|session| Entry::of(session, is_alone(session), cockpit, now))
+        .map(|session| away.places(Entry::of(session, is_alone(session), cockpit, now)))
         .collect();
-    entries.sort_by_key(|entry| HomeKey::ORDER.iter().position(|key| *key == entry.section));
+    entries.sort_by_key(|entry| {
+        let section = HomeKey::ORDER.iter().position(|key| *key == entry.section);
+        let is_fine = entry.section == HomeKey::Away && entry.line.sign != Sign::Failed;
+        (section, is_fine)
+    });
     entries
 }

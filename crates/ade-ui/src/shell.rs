@@ -94,7 +94,9 @@ impl Shell {
             cockpit.let_the_panel_wait_for_work(kept.panel_waits);
             cockpit.restore_pins(kept.pinned.clone(), cx);
             cockpit.restore_left_open(kept.left_open.clone(), cx);
+            cockpit.was_closed_at(kept.left_at);
         });
+        layout_memory::change(cx, |kept| kept.left_at = None);
         sidebar.update(cx, |sidebar, cx| {
             sidebar.restore_folded(&kept.folded, cx);
             sidebar.restore_commits(kept.commits_hidden, kept.commits_height.map(px), cx);

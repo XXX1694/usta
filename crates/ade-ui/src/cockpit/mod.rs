@@ -3,6 +3,7 @@ mod answers;
 mod arrival;
 mod aside;
 mod at_work;
+mod away;
 mod begin;
 mod board;
 mod choices;
@@ -64,6 +65,7 @@ use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 
 pub use answers::Wait;
 pub use at_work::GitWork;
+pub use away::Absence;
 pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;
@@ -128,6 +130,7 @@ pub struct Cockpit {
     loaded: HashSet<SessionId>,
     earlier: earlier::Earlier,
     steady: steady::Steady,
+    away: away::Away,
     turns: Turns,
     resync: history::Resync,
     pages: pages::Pages,
@@ -187,6 +190,7 @@ impl Cockpit {
             loaded: HashSet::new(),
             earlier: earlier::Earlier::default(),
             steady: steady::Steady::default(),
+            away: away::Away::default(),
             turns: Turns::default(),
             resync: history::Resync::default(),
             pages: pages::Pages::default(),

@@ -41,6 +41,8 @@ pub struct Layout {
     #[serde(deserialize_with = "readable")]
     pub commits_height: Option<f32>,
     #[serde(deserialize_with = "readable")]
+    pub left_at: Option<i64>,
+    #[serde(deserialize_with = "readable")]
     pub release_asked_at: Option<i64>,
     #[serde(deserialize_with = "readable")]
     pub release: Option<String>,
