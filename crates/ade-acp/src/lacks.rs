@@ -4,6 +4,8 @@ use crate::process::Exit;
 use crate::speech::{Refusal, WANTS_A_SIGN_IN};
 
 const NOT_FOUND: i32 = 127;
+const NOT_RUN: i32 = 126;
+const NO_SUCH_FILE: &str = "no such file or directory";
 const PLAIN_REFUSAL: &str = "authentication required";
 const NOT_TRUSTED: [&str; 3] = ["untrustedworkspace", "not trusted", "untrusted"];
 const NO_NODE: [&str; 4] = [
@@ -72,11 +74,19 @@ impl Lacks {
             Lacks::Trust
         } else if says(&NO_SUCH_FLAG) {
             Lacks::Update
-        } else if exit.code == Some(NOT_FOUND) {
+        } else if is_not_there(exit.code, &words) {
             Lacks::Program
         } else {
             Lacks::Unknown(exit.said.clone())
         }
+    }
+}
+
+fn is_not_there(code: Option<i32>, words: &str) -> bool {
+    match code {
+        Some(NOT_FOUND) => true,
+        Some(NOT_RUN) => words.contains(NO_SUCH_FILE),
+        _ => false,
     }
 }
 
@@ -99,6 +109,14 @@ mod tests {
     #[test]
     fn a_program_that_left_says_what_it_lacks() {
         assert_eq!(left(127, "sh: opencode: command not found"), Lacks::Program);
+        assert_eq!(
+            left(126, "sh: /work/agent: No such file or directory"),
+            Lacks::Program
+        );
+        assert_eq!(
+            left(126, "sh: /work/agent: Permission denied"),
+            Lacks::Unknown("sh: /work/agent: Permission denied".to_owned())
+        );
         assert_eq!(
             left(127, "env: node: No such file or directory"),
             Lacks::Node
