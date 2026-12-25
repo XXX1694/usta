@@ -20,6 +20,7 @@ impl Reading {
                 line: place.line,
                 column: place.letter,
             }),
+            mode: told.mode,
         })
     }
 }

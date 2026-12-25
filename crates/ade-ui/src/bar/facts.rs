@@ -23,6 +23,7 @@ pub struct Reading {
     pub errors: usize,
     pub first_error: Option<String>,
     pub place: Option<Spot>,
+    pub mode: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

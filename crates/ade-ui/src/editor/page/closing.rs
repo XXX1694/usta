@@ -9,6 +9,18 @@ use crate::editor::desk::How;
 use crate::toasts::{self, Toast};
 
 impl CodePage {
+    pub(in crate::editor) fn saves_everything(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let edited = self.opened.values().map(|opened| opened.document.clone());
+        let edited = edited.filter(|document| document.read(cx).is_edited());
+        for document in edited.collect::<Vec<_>>() {
+            document.update(cx, |document, cx| document.save(window, cx));
+        }
+    }
+
     pub fn close_the_front(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.path_in_front().map(Path::to_owned) {
             Some(front) => self.close(&front, window, cx),
@@ -65,7 +77,12 @@ impl CodePage {
         );
     }
 
-    fn saves_and_closes(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::editor) fn saves_and_closes(
+        &mut self,
+        path: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(document) = self.document(path).cloned() else {
             return;
         };
@@ -85,7 +102,12 @@ impl CodePage {
         .detach();
     }
 
-    fn throws_away(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::editor) fn throws_away(
+        &mut self,
+        path: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(thrown) = self.opened.remove(path) {
             self.disk.leave(path);
             thrown

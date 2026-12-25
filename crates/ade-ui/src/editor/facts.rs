@@ -4,6 +4,7 @@ use gpui_kit::component::input::{EditorState, RopeExt as _};
 
 use super::page::CodePage;
 use super::page::leaving::page;
+use super::vim;
 use crate::closed::Part;
 use crate::cockpit::CenterView;
 
@@ -35,6 +36,7 @@ pub struct Speaker {
 pub struct Facts {
     pub place: Option<Place>,
     pub speaker: Option<Speaker>,
+    pub mode: Option<String>,
 }
 
 impl From<&Standing> for Speaks {
@@ -70,6 +72,7 @@ impl CodePage {
         let standing = self.tongues().standing(path);
         let mut mistakes = front.mistakes().iter();
         Facts {
+            mode: vim::told_mode(self),
             place: front.field().map(|field| place_in(field.read(cx))),
             speaker: name.zip(standing).map(|(name, standing)| Speaker {
                 name,

@@ -8,6 +8,7 @@ use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, div};
 
 use super::document::Document;
 use super::page::CodePage;
+use super::vim;
 use crate::bar;
 use crate::format::home_path;
 use crate::tokens::{Type, size, space};
@@ -67,8 +68,18 @@ pub(super) fn path(
         .child(div().flex_none().text_color(ink).child(file))
         .child(div().flex_1())
         .children(told(page, document, is_told_below, cx))
+        .children(mode(page, document, cx))
         .children(follows)
         .test_support()
+}
+
+fn mode(page: &CodePage, document: &Document, cx: &Context<CodePage>) -> Option<AnyElement> {
+    let is_front = page.path_in_front() == Some(document.path());
+    let is_told_below = bar::is_shown(page.cockpit.read(cx), cx);
+    let words = vim::told_mode(page).filter(|_| is_front && !is_told_below)?;
+    let mode = div().id(ids::CODE_VIM).flex_none().tabular();
+    let mode = mode.text_color(cx.theme().muted_foreground).child(words);
+    Some(mode.test_support().into_any_element())
 }
 
 fn told(

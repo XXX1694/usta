@@ -11,6 +11,7 @@ use gpui_kit::{
 use self::leads::Anchors;
 use self::stepper::Stepper;
 use crate::choice::{Hang, Options, choice};
+use crate::closed::Part;
 use crate::cockpit::Cockpit;
 use crate::connections::connections;
 use crate::fault::{Notice, Pane};
@@ -214,6 +215,17 @@ fn terminal(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
     )
 }
 
+fn editor(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
+    let keys = switch(
+        ids::SETTINGS_VIM,
+        say::vim::keys(),
+        chosen.vim_keys,
+        |prefs, on| prefs.vim_keys = on,
+    );
+    let keys = page::setting(say::vim::keys, Aside::told(say::vim::keys_told()), keys, cx);
+    page::section(leaf, say::vim::editor(), [keys], cx)
+}
+
 fn attention(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
     page::section(
         leaf,
@@ -301,6 +313,7 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .children(connections(leaf, cockpit, cx))
         .child(small::small(leaf, &chosen, window, cx))
         .child(looks::look(leaf, &chosen, cx))
+        .children(Part::Code.is_open().then(|| editor(leaf, &chosen, cx)))
         .child(terminal(leaf, &chosen, cx))
         .child(attention(leaf, &chosen, cx))
         .child(projects::projects(leaf, cockpit, cx))

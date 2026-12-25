@@ -14,7 +14,7 @@ use crate::editor::disk::Shut;
 use crate::editor::document::Document;
 use crate::editor::reasons::told;
 use crate::editor::tongue::{menu, naming as naming_of, remedies};
-use crate::editor::{find, glow, gutter, path, reason, saying};
+use crate::editor::{find, glow, gutter, path, reason, saying, vim};
 use crate::fill;
 use crate::tokens::{Type, size, space};
 
@@ -96,6 +96,7 @@ impl CodePage {
         let glow = glow::glow(field, read.lit());
         let marks = gutter::gutter(document, field, cx);
         let saying = saying::saying(read, field, cx);
+        let block = vim::block(self, field, cx);
         let is_front = self.front() == Some(document);
         let offers = self.offering().filter(|_| is_front);
         let offers = offers.map(|offering| menu(offering, field, cx));
@@ -118,6 +119,7 @@ impl CodePage {
             .pl(room)
             .child(glow)
             .child(field)
+            .children(block)
             .child(marks)
             .child(saying)
             .child(blocks)
@@ -126,6 +128,7 @@ impl CodePage {
             .children(naming)
             .capture_any_mouse_down(cx.listener(move |page, _: &MouseDownEvent, _, cx| {
                 page.is_touched(&pressed, cx);
+                page.is_pressed_by_the_mouse();
             }))
             .on_scroll(cx.listener(move |page, _: &ScrollEvent, _, cx| {
                 page.is_touched(&scrolled, cx);

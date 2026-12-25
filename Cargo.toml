@@ -19,6 +19,7 @@ members = [
     "crates/ade-small",
     "crates/ade-terminal",
     "crates/ade-ui",
+    "crates/ade-vim",
     "crates/ade-words",
 ]
 
@@ -47,6 +48,7 @@ ade-release = { path = "crates/ade-release" }
 ade-services = { path = "crates/ade-services" }
 ade-small = { path = "crates/ade-small" }
 ade-terminal = { path = "crates/ade-terminal" }
+ade-vim = { path = "crates/ade-vim" }
 ade-words = { path = "crates/ade-words" }
 alacritty_terminal = { version = "0.26.0", default-features = false }
 anyhow = "1.0.105"

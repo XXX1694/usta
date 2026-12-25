@@ -87,6 +87,7 @@ mod editor_place;
 mod editor_race;
 mod editor_two;
 mod editor_typing;
+mod editor_vim;
 mod failures;
 mod far_door;
 mod far_history;

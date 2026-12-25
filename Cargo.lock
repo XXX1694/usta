@@ -493,6 +493,7 @@ dependencies = [
  "ade-services",
  "ade-small",
  "ade-terminal",
+ "ade-vim",
  "ade-words",
  "anyhow",
  "block2 0.6.2",
@@ -521,6 +522,13 @@ dependencies = [
  "tracing-subscriber",
  "tree-sitter-dart",
  "uuid",
+]
+
+[[package]]
+name = "ade-vim"
+version = "0.7.0"
+dependencies = [
+ "regex",
 ]
 
 [[package]]
