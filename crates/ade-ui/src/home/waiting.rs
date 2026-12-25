@@ -14,7 +14,7 @@ use super::ask::to_the_chat;
 use super::cut::{Cut, Face, cut};
 use super::held::Held;
 use super::keys::{Keys, Spot};
-use super::line::{clock, last_place, line_frame};
+use super::line::{clock, last_place, line_frame, when};
 use super::wants::Wants;
 use super::{Entry, PLACE};
 use crate::cockpit::Cockpit;
@@ -144,7 +144,7 @@ impl Waiting {
                 cockpit,
                 (id, PLACE),
                 acts,
-                clock(session, now, cx),
+                when(session, now).map(|said| clock(said, cx)),
             ));
         let sign = h_flex()
             .flex_none()
