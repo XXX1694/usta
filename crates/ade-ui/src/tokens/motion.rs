@@ -4,6 +4,7 @@ pub const FAST: Duration = Duration::from_millis(120);
 pub const BASE: Duration = Duration::from_millis(160);
 pub const REST: Duration = Duration::from_millis(300);
 pub const REPEAT: Duration = Duration::from_secs(2);
+pub const DRAFT_IS_SEEN: Duration = Duration::from_millis(700);
 pub const SERIES: Duration = Duration::from_secs(1);
 pub const DEVELOP: Duration = Duration::from_millis(420);
 pub const TURN: Duration = Duration::from_millis(240);

@@ -37,7 +37,7 @@ pub(super) struct Teller {
     pub(super) crew: Vec<Member>,
     pub(super) hired: Vec<(EventId, String)>,
     touched: Vec<&'static str>,
-    traces: Vec<BusEvent>,
+    pub(super) traces: Vec<BusEvent>,
 }
 
 impl Teller {

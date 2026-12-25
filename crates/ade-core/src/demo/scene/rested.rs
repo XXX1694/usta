@@ -1,9 +1,12 @@
 use super::beat::{Beat, Cue, Move, Role, Who};
 use super::others::{CURRENCY, WIDGET};
 use super::teller::Teller;
+use crate::bus::BusEvent;
 use crate::demo::harbor_fixes::CURRENCY_PICKER;
 use crate::demo::script::Step;
+use crate::proof::Proof;
 use crate::session::{AgentStatus, GateStatus};
+use crate::trace::TraceKind;
 
 const MINUTE: u32 = 60;
 pub(super) const LEFT: u32 = 200 * MINUTE;
@@ -85,6 +88,25 @@ impl Teller {
             AgentStatus::ReadyForReview | AgentStatus::GateFailed
         ) {
             self.session.rested_at = Some(self.session.updated_at);
+            let proof = self.proof();
+            self.traces.extend(proof);
         }
+    }
+
+    fn proof(&self) -> Option<BusEvent> {
+        let told = self.traces.iter().filter_map(|event| match event {
+            BusEvent::Trace(trace) => Some(trace),
+            _ => None,
+        });
+        let told: Vec<_> = told.collect();
+        let asked = told
+            .iter()
+            .rposition(|trace| trace.kind == TraceKind::Prompt)?;
+        let (asked, since) = (told[asked], &told[asked + 1..]);
+        let mut proof = Proof::begins(self.session.id, &asked.summary, asked.started_at);
+        since.iter().for_each(|trace| proof.hear(trace));
+        proof
+            .says_something()
+            .then(|| BusEvent::Proof(proof.into()))
     }
 }
