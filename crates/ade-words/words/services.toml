@@ -260,6 +260,10 @@ with = ["name", "program"]
 en = "{name} runs {program} on this Mac itself"
 ru = "{name} запускает {program} прямо на этом Mac"
 
+[env_files_are_not_known]
+en = "Not checked: which env files are read. This Docker Compose is too old to tell."
+ru = "Не проверено, какие env-файлы читаются: этот Docker Compose слишком старый"
+
 [allow_and_start]
 en = "Allow and start"
 ru = "Разрешить и запустить"

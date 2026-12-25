@@ -168,6 +168,12 @@ fn without_a_port(place: &str) -> Option<&str> {
     Some(host).filter(|host| !host.is_empty() && !host.contains('$'))
 }
 
+pub(super) fn names_this_mac(address: &str) -> bool {
+    let place = address.strip_prefix("tcp://").unwrap_or(address);
+    let place = place.split('/').next().and_then(without_a_port);
+    place.is_some_and(|host| HERE.contains(&host))
+}
+
 fn is_here(host: &str) -> bool {
     HERE.contains(&host)
         || HERE_AS.iter().any(|end| host.ends_with(end))

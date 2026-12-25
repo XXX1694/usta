@@ -151,6 +151,7 @@ fn answer(which: &str) -> Option<(Act, Ready)> {
             let socket = Danger::ControlsDocker(PathBuf::from("/var/run/docker.sock"));
             let file = Blueprint {
                 project: "harbor".to_owned(),
+                are_env_files_known: true,
                 print: String::new(),
                 plans: vec![plan("db", Vec::new()), plan("worker", vec![socket])],
             };

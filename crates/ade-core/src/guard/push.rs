@@ -40,9 +40,12 @@ pub(super) fn goes_to_a_branch(call: Call<'_>) -> Option<&str> {
     let moves = after(git, &VALUED)?;
     let named = moves.rest().first().copied().unwrap_or("-");
     let last = named.rsplit('/').next().unwrap_or(named);
+    let makes_one = ['b', 'B', 't'].iter().any(|it| moves.has_letter(*it));
+    let is_alone = moves.rest().len() < 2 && !named.starts_with('.');
     match moves.program {
         "switch" => Some(named),
-        "checkout" if !moves.has(&["--"]) && !last.contains('.') => Some(named),
+        "checkout" if moves.has(&["--"]) => None,
+        "checkout" if makes_one || is_alone || !last.contains('.') => Some(named),
         _ => None,
     }
 }

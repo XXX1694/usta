@@ -3,6 +3,8 @@ use std::net::Shutdown;
 use std::os::unix::net;
 use std::sync::Mutex;
 
+use ade_core::strangers::Strangers;
+use ade_core::{BusEvent, EventBus, SessionId, UserReply};
 use ade_terminal::{Command, Rgb, SpawnOptions, Terminal, TerminalEvent};
 use serde_json::Value;
 
@@ -181,4 +183,38 @@ async fn the_colours_are_said_once_and_again_to_the_next_host() {
     assert!(!broken.holder.fits(&colours), "every tab says the same");
     let known = welcome(broken.terminal, None);
     assert_eq!(broken.holder.unsaid.again(&known), [colours]);
+}
+
+#[tokio::test]
+async fn a_mark_said_before_the_typing_is_heard_before_it() {
+    let bus = EventBus::default();
+    let mut broken = broken();
+    broken.holder.speech = Speech::over(Some(&bus), Tells::default());
+    bus.publish_reply(UserReply::HasTextOf {
+        session_id: SessionId::new(),
+        strangers: Strangers::person("devon"),
+    });
+    let word = ToHost::Input(broken.terminal, b"go on".to_vec());
+    broken.holder.puts_by(Order::Say(word.clone()));
+
+    let (ours, theirs) = UnixStream::pair().unwrap();
+    let (_kept, mut to) = ours.into_split();
+    let known = welcome(broken.terminal, None);
+    for order in broken.holder.unsaid.again(&known) {
+        broken.holder.gives(&mut to, order).await.unwrap();
+    }
+    let (mut from, _open) = theirs.into_split();
+    let mut heard = Vec::new();
+    for _ in 0..2 {
+        let frame = Frame::read(&mut from).await.unwrap().unwrap();
+        heard.push(ToHost::read(&frame).unwrap().unwrap());
+    }
+    let ToHost::Publish(1, written) = &heard[0] else {
+        panic!("{heard:?}");
+    };
+    let BusEvent::Reply(mark) = ade_core::wire::read(written).unwrap() else {
+        panic!("{written:?}");
+    };
+    assert!(matches!(&*mark, UserReply::HasTextOf { .. }), "{mark:?}");
+    assert_eq!(heard[1], word);
 }
