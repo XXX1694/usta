@@ -193,7 +193,8 @@ fn symbols_and_references_are_found_in_the_palette(cx: &mut TestAppContext) {
     yard.waits_until_it_stands(|it| *it == Standing::Ready);
     let is_shut = |yard: &mut Yard<'_>| {
         wait_until(yard.cx, "the palette to go", |cx| {
-            cx.update(|window, _| window.try_find(ids::PALETTE).is_none())
+            live_for(std::time::Duration::from_millis(50), cx);
+            !cx.update(|window, cx| window.has_active_dialog(cx))
         });
         frame(yard.cx);
     };
@@ -212,7 +213,8 @@ fn symbols_and_references_are_found_in_the_palette(cx: &mut TestAppContext) {
     yard.presses("cmd-up right right right");
     yard.presses("shift-f12");
     wait_until(yard.cx, "the places", |cx| {
-        cx.update(|window, _| window.try_find(ids::PALETTE).is_some())
+        live_for(std::time::Duration::from_millis(50), cx);
+        cx.update(|window, cx| window.has_active_dialog(cx))
     });
     yard.presses("down enter");
     is_shut(&mut yard);
