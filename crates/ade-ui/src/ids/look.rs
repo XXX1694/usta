@@ -21,8 +21,6 @@ pub const PANEL_OF: &str = "panel-of";
 pub const PAGE_HEAD: &str = "page-head";
 pub const SIDEBAR_FOOT: &str = "sidebar-foot";
 pub const SIDEBAR_PROJECTS: &str = "sidebar-projects";
-pub const PLAN_USAGE: &str = "plan-usage";
-pub const PLAN_NEAR: &str = "plan-near";
 pub const HOME_WELCOME: &str = "home-welcome";
 
 pub fn flag(place: &'static str, id: SessionId) -> ElementId {
@@ -46,7 +44,8 @@ pub fn home_begin(id: ProjectId) -> ElementId {
 }
 
 pub const HOME_HEADLINE: &str = "home-headline";
-pub const HOME_HEADLINE_REST: &str = "home-headline-rest";
+pub const HOME_NIGHT_ROOMS: &str = "home-night-rooms";
+pub const HOME_NIGHT_OPENED: &str = "home-night-opened";
 pub const HOME_SENTENCE: &str = "home-sentence";
 pub const HOME_ROOMS: &str = "home-rooms";
 pub const HOME_ROWS: &str = "home-rows";

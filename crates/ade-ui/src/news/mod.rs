@@ -96,7 +96,7 @@ fn open(here: Release, pieces: Vec<&'static Piece>, window: &mut Window, cx: &mu
             .children(columns.collect::<Vec<_>>());
         let done = Button::new(ids::NEWS_DONE)
             .label(say::news::done())
-            .bright(cx)
+            .commit(false, cx)
             .track_focus(&focus)
             .on_click(|_, window, cx| window.close_dialog(cx));
         dialog
@@ -114,7 +114,7 @@ fn open(here: Release, pieces: Vec<&'static Piece>, window: &mut Window, cx: &mu
                     .gap(space::S6)
                     .child(head(&here, cx))
                     .child(columns)
-                    .child(h_flex().w_full().justify_end().child(done))
+                    .child(h_flex().w_full().child(done))
                     .test_support(),
             )
     });

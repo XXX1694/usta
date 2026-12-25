@@ -197,8 +197,8 @@ fn sessions_get_their_room_first_and_the_tree_the_rest(cx: &mut TestAppContext) 
         .update(cx, |cockpit, cx| cockpit.show_sidebar(cx));
     frame(cx);
     assert!(floor(cx).size.height <= px(256.), "{:?}", floor(cx));
-    let below = place(cx, ids::SIDEBAR_SETTINGS).top() - floor(cx).bottom();
-    assert!(below <= px(9.), "no gap under it: {below}");
+    let below = place(cx, ids::BAR).top() - floor(cx).bottom();
+    assert!(below <= px(1.), "no gap under it: {below}");
     cx.simulate_resize(size(px(1440.), px(900.)));
     let more = (0..30).map(|number| {
         let mut session = told.session.clone();

@@ -174,10 +174,7 @@ impl Net {
     }
 }
 
-pub(super) fn wires(around: &Around<'_>, places: &Places, cx: &App) -> Option<impl IntoElement> {
-    if around.turn.tree <= 0.0 {
-        return None;
-    }
+pub(super) fn wires(around: &Around<'_>, places: &Places, cx: &App) -> impl IntoElement + use<> {
     let rows = &around.plan.rows;
     let seen: Vec<Place> = rows.iter().map(Row::place).collect();
     let stands_for = |key: Key| {
@@ -224,11 +221,5 @@ pub(super) fn wires(around: &Around<'_>, places: &Places, cx: &App) -> Option<im
         bright: theme.foreground,
     };
     let drawn = sketch(move |bounds| net.marks(bounds));
-    Some(
-        div()
-            .absolute()
-            .inset_0()
-            .opacity(around.turn.tree)
-            .child(drawn),
-    )
+    div().absolute().inset_0().child(drawn)
 }

@@ -13,6 +13,7 @@ use super::SessionView;
 use super::items::{Place, Shape, body_of};
 use super::leaving::{answer_shown, told_aloud};
 use super::sheet::Sheet;
+use crate::flight;
 use crate::ids;
 use crate::motion::{self, Edge};
 use crate::surface::Card as _;
@@ -34,6 +35,7 @@ pub(super) struct Arrivals {
     silent: HashSet<EventId>,
     told: HashSet<EventId>,
     at_work: bool,
+    stood: Option<(EventId, Instant)>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -77,6 +79,13 @@ fn runs_alone(item: &TimelineItem) -> Option<DateTime<Utc>> {
         .map(|event| event.started_at)
 }
 
+fn is_in_the_air(item: &TimelineItem, cx: &App) -> bool {
+    let TimelineItem::Prompt(event) = item else {
+        return false;
+    };
+    flight::of(enclosed::opened(body_of(event)).words, cx).is_some()
+}
+
 fn is_brief(begun: DateTime<Utc>, status: AgentStatus) -> bool {
     let runs = (time::now() - begun).to_std().unwrap_or_default();
     match status {
@@ -98,6 +107,11 @@ impl SessionView {
         self.arrivals
             .fresh
             .retain(|_, since| now.saturating_duration_since(*since) < timing::FRESH);
+        if self.stood_since(item.key()).is_some() || is_in_the_air(&item, cx) {
+            return;
+        }
+        self.forget_heights();
+        self.hold_from_the_first();
         if item.awaits_user() {
             self.makes_room_for_a_card(item.key(), cx);
         }
@@ -114,6 +128,15 @@ impl SessionView {
             now
         };
         self.arrivals.fresh.insert(item.key(), begins);
+    }
+
+    pub(super) fn takes_its_place(&mut self, prompt: EventId, came: Instant) {
+        self.arrivals.stood = Some((prompt, came));
+    }
+
+    pub(super) fn stood_since(&self, prompt: EventId) -> Option<Instant> {
+        let stood = self.arrivals.stood.filter(|(stood, _)| *stood == prompt);
+        stood.map(|(_, came)| came)
     }
 
     pub(super) fn fresh_since(&self, key: EventId, cx: &App) -> Option<Instant> {
@@ -231,13 +254,13 @@ impl SessionView {
             }
             _ => edge.words,
         };
-        let body = div().w_full().opacity(ink).child(body).into_any_element();
+        let body = self.whole(key, body).opacity(ink).into_any_element();
         MotionReveal::new(ids::entered(key), edge.opened, body).into_any_element()
     }
 
-    fn opened(&self, key: EventId, body: AnyElement, window: &Window, cx: &App) -> AnyElement {
+    fn whole(&self, key: EventId, body: AnyElement) -> Div {
         let tall = self.arrivals.tall.clone();
-        let body = div().relative().w_full().child(body).child(
+        div().relative().w_full().child(body).child(
             canvas(
                 move |bounds, _, _| {
                     tall.borrow_mut().insert(key, bounds.size.height);
@@ -246,7 +269,30 @@ impl SessionView {
             )
             .absolute()
             .inset_0(),
-        );
+        )
+    }
+
+    fn forget_heights(&self) {
+        let fresh = &self.arrivals.fresh;
+        let mut tall = self.arrivals.tall.borrow_mut();
+        tall.retain(|key, _| fresh.contains_key(key) || self.cards.holds(*key));
+    }
+
+    pub(super) fn pushes_by(&self, last: EventId, room: Pixels, cx: &App) -> Pixels {
+        let tall = self.arrivals.tall.borrow().get(&last).copied();
+        let Some((tall, since)) = tall.zip(self.fresh_since(last, cx)) else {
+            return Pixels::ZERO;
+        };
+        let passed = motion::now(cx).saturating_duration_since(since);
+        let opened = match cx.reduce_motion() {
+            true => 1.0,
+            false => motion::opened(passed),
+        };
+        (tall + space::S6 - room).max(Pixels::ZERO) * opened
+    }
+
+    fn opened(&self, key: EventId, body: AnyElement, window: &Window, cx: &App) -> AnyElement {
+        let body = self.whole(key, body);
         let edge = Edge::shown(true, self.fresh_since(key, cx), window, cx);
         if edge == Edge::WHOLE {
             return body.into_any_element();

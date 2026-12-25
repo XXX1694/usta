@@ -157,7 +157,7 @@ impl StartForm {
                 };
                 this.add_variant(dark, cx);
             }));
-        let body = page::ruled(rows, cx).child(h_flex().pt(space::S2).child(add));
+        let body = page::listed(rows).child(h_flex().pt(space::S2).child(add));
         page::chapter(leaf, say::board::variants(), body, cx)
     }
 }

@@ -1,8 +1,10 @@
 mod allow;
 mod away;
+mod night;
 mod stands;
 mod still;
 mod still_session;
+mod takes_over;
 mod watched;
 
 use std::cell::RefCell;
@@ -25,7 +27,7 @@ use crate::tokens::home;
 use crate::{Shell, ids};
 
 const TICK: Duration = Duration::from_millis(17);
-const RESTED: usize = 40;
+const RESTED: usize = 80;
 const LONGEST_WALK: usize = 20;
 
 struct Desk<'a> {

@@ -4,10 +4,8 @@ use ade_core::team::Member;
 use ade_core::{EventId, Picture};
 
 use super::eye::Eye;
-use super::plan::{Key, Plan};
+use super::plan::Plan;
 use super::scale::{Lanes, Scale};
-use super::spots::Spot;
-use super::view::Turn;
 use super::who::Cast;
 use super::words::{Urgent, urgent};
 
@@ -20,12 +18,9 @@ pub(super) struct Around<'a> {
     pub(super) plan: &'a Plan<'a>,
     pub(super) scale: Scale,
     pub(super) lanes: Lanes,
-    pub(super) spots: &'a HashMap<Key, Spot>,
     pub(super) eye: &'a Eye<'a>,
-    pub(super) turn: Turn,
-    pub(super) rewinds: Option<f32>,
-    pub(super) fresh: f32,
-    pub(super) before: Option<&'a Picture>,
+    pub(super) line: f32,
+    pub(super) is_a_score: bool,
 }
 
 impl Around<'_> {
@@ -34,19 +29,6 @@ impl Around<'_> {
         let tool = ask.and_then(|ask| self.tools.get(&ask.id));
         let told = urgent(member, self.picture, tool.map(String::as_str))?;
         Some(told.near(self.cast))
-    }
-
-    pub(super) fn uncovered(&self, key: Key, spot: Spot) -> f32 {
-        if key.is_none() {
-            return 1.0;
-        }
-        if let Some(line) = self.rewinds {
-            let from = spot.dot.min(spot.name);
-            let past = self.lanes.at(line) - from;
-            return (past / (spot.name + spot.wide - from)).clamp(0.0, 1.0);
-        }
-        let was_there = self.before.is_none_or(|before| before.who(key).is_some());
-        if was_there { 1.0 } else { self.fresh }
     }
 
     pub(super) fn is_asked_beside(&self, member: &Member) -> bool {
