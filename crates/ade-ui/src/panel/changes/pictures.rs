@@ -167,3 +167,21 @@ impl Panel {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::carried::Kind;
+
+    #[test]
+    fn a_picture_is_told_by_its_size() {
+        let seen = Seen {
+            kind: Kind::Picture,
+            bytes: 41 * 1024,
+            size: Some((640, 480)),
+            still: None,
+        };
+        let told = told("Before", &seen);
+        assert!(told.starts_with("Before, 640 × 480, "), "{told}");
+    }
+}
