@@ -134,7 +134,10 @@ fn three_variants_are_one_line_and_one_who_needs_you(cx: &mut TestAppContext) {
         let mut window = TestAppContext::clone(cx);
         let (shell, cx) = tried.opens(&mut window);
         let cards = tried.group.variants.iter();
-        let cards = cards.filter(|it| bounds(cx, ids::home_card(it.session)).is_some());
+        let cards = cards.filter(|it| {
+            let told = ids::session_menu("home", it.session);
+            bounds(cx, told).is_some()
+        });
         assert_eq!(cards.count(), 1, "{steps:?}: one line on Home");
         let (counted, queued) = cockpit(&shell, cx).read_with(cx, |it, _| {
             let state = it.state();

@@ -45,9 +45,13 @@ fn bar_of(forecast: &Forecast) -> Option<Bar> {
     })
 }
 
+fn part_of(percent: f32) -> f32 {
+    percent / WHOLE
+}
+
 fn drawn(bar: Bar, cx: &App) -> Div {
     let theme = cx.theme();
-    let share = |percent: f32| relative(percent / WHOLE);
+    let share = |percent: f32| relative(part_of(percent));
     div()
         .relative()
         .flex_none()
