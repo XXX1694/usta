@@ -26,10 +26,13 @@ fn with_air(area: Area, (width, height): (u32, u32)) -> Area {
 }
 
 impl Sketch {
+    pub fn frame_of(&self, at: usize, shown: (u32, u32)) -> Option<Area> {
+        Some(with_air(self.parts.get(at)?.area, shown))
+    }
+
     pub fn shot(&self, picture: &Picture, at: usize) -> Option<RgbImage> {
-        let part = self.parts.get(at)?;
         let shown = picture.shown_size();
-        let cut = Cut::of(with_air(part.area, shown), shown)?;
+        let cut = Cut::of(self.frame_of(at, shown)?, shown)?;
         let mut shot = picture.cut(cut)?;
         self.cover_what_is_private(&mut shot, cut, shown);
         Some(shot)

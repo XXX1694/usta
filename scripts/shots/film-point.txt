@@ -1,0 +1,18 @@
+# only 1440x900-en 880x640-ru
+# scene preview
+wait 600
+key cmd-shift-s
+wait 900
+record start @OUT@.mp4
+wait 100
+key down
+wait 450
+key right
+wait 450
+key right
+key right
+key right
+wait 600
+key enter
+wait 1300
+record stop

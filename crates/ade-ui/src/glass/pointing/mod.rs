@@ -12,7 +12,7 @@ use ade_devices::live::{Area, Live, Picture, Place};
 use ade_devices::{Part, Sketch};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Context, Entity, EventEmitter, FocusHandle, Pixels, Point, SharedString, Task, Window,
+    Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, Point, SharedString, Task, Window,
 };
 use tokio::sync::watch;
 
@@ -31,6 +31,7 @@ pub struct Pick {
     pub sketch: Arc<Sketch>,
     pub at: usize,
     pub picture: Arc<Picture>,
+    pub from: Option<Bounds<Pixels>>,
 }
 
 pub enum Pointed {
@@ -217,7 +218,10 @@ impl Pointing {
         let Some((sketch, picture)) = self.sketch.clone().zip(picture) else {
             return;
         };
+        let frame = sketch.frame_of(at, picture.shown_size());
+        let from = self.laid.get().zip(frame);
         cx.emit(Pointed::At(Pick {
+            from: from.map(|(laid, area)| face::cut_out(&laid, area)),
             sketch,
             at,
             picture,

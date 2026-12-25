@@ -37,6 +37,7 @@ jobs:
       - name: What drives a simulator
         run: |
           brew tap cameroncooke/axe
+          brew trust cameroncooke/axe
           brew install axe
           axe --version
           xcrun simctl list devices available | grep iPhone | head
