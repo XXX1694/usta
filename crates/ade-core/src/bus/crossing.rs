@@ -16,13 +16,11 @@ pub enum Way {
 impl Way {
     fn may_skip(self, event: &BusEvent) -> bool {
         self == Way::ToAWindow
-            && matches!(
-                event,
-                BusEvent::Trace(_)
-                    | BusEvent::Session(_)
-                    | BusEvent::Handoff(_)
-                    | BusEvent::Activity(_)
-            )
+            && match event {
+                BusEvent::Trace(row) => !row.is_a_card(),
+                BusEvent::Session(_) | BusEvent::Handoff(_) | BusEvent::Activity(_) => true,
+                _ => false,
+            }
     }
 }
 

@@ -322,6 +322,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "ade-host"
+version = "0.5.1"
+dependencies = [
+ "ade-core",
+ "ade-terminal",
+ "anyhow",
+ "core-foundation",
+ "libc",
+ "security-framework",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "ade-mcp"
 version = "0.5.1"
 dependencies = [
@@ -362,9 +381,11 @@ dependencies = [
  "ade-core",
  "alacritty_terminal",
  "libc",
+ "polling",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
+ "tracing",
 ]
 
 [[package]]

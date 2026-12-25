@@ -1,0 +1,143 @@
+use std::collections::BTreeSet;
+use std::io;
+use std::time::Duration;
+
+use ade_core::WindowId;
+use tokio::io::AsyncWriteExt as _;
+use tokio::net::UnixStream;
+use tokio::time::{Instant, sleep, timeout};
+
+use crate::frame::Frame;
+use crate::greeting::{greets, is_the_host_behind};
+use crate::lock::{holder, is_held};
+use crate::place::Place;
+use crate::processes::{children_of, groups_in, is_anybody_in, is_named_as_a_host, number};
+use crate::seats::Seats;
+use crate::serve::BUILD;
+use crate::wire::{Hello, PROTOCOL, ToHost, ToWindow, When, WireError};
+
+const GOES_BY_ITSELF: Duration = Duration::from_secs(3);
+const DIES: Duration = Duration::from_secs(2);
+const ANSWERS: Duration = Duration::from_secs(8);
+const LOOKS_EVERY: Duration = Duration::from_millis(20);
+
+#[derive(Debug, thiserror::Error)]
+pub enum StopError {
+    #[error("the host cannot be reached: {0}")]
+    Io(#[from] io::Error),
+    #[error(transparent)]
+    Wire(#[from] WireError),
+    #[error("process {0} holds the lock and is not the host of Usta")]
+    Stranger(u32),
+    #[error("the host does not end")]
+    Stays,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stopped {
+    NobodyWasThere,
+    Agents(usize),
+    ByForce,
+}
+
+fn signals(sessions: &BTreeSet<u32>, signal: libc::c_int) {
+    for group in groups_in(sessions) {
+        unsafe { libc::killpg(group, signal) };
+    }
+}
+
+async fn end(sessions: &BTreeSet<u32>) {
+    for signal in [libc::SIGHUP, libc::SIGCONT] {
+        signals(sessions, signal);
+    }
+    if !are_gone(sessions, GOES_BY_ITSELF).await {
+        signals(sessions, libc::SIGKILL);
+        are_gone(sessions, DIES).await;
+    }
+}
+
+pub(crate) async fn end_all(seats: &Seats) -> usize {
+    let all = seats.live().len();
+    seats.forgets_the_gone();
+    end(&seats.sessions()).await;
+    all
+}
+
+async fn are_gone(sessions: &BTreeSet<u32>, within: Duration) -> bool {
+    let until = Instant::now() + within;
+    while is_anybody_in(sessions) {
+        if Instant::now() >= until {
+            return false;
+        }
+        sleep(LOOKS_EVERY).await;
+    }
+    true
+}
+
+pub async fn stop(place: &Place) -> Result<Stopped, StopError> {
+    if !is_held(place)? {
+        return Ok(Stopped::NobodyWasThere);
+    }
+    match timeout(ANSWERS, asks(place)).await {
+        Ok(Ok(Some(count))) if is_free(place, DIES).await? => return Ok(Stopped::Agents(count)),
+        Ok(Err(StopError::Wire(error))) => return Err(error.into()),
+        _ => {}
+    }
+    forces(place).await
+}
+
+async fn asks(place: &Place) -> Result<Option<usize>, StopError> {
+    let mut stream = UnixStream::connect(&place.socket).await?;
+    if !is_the_host_behind(&stream, None).await {
+        return Ok(None);
+    }
+    let hello = Hello {
+        protocol: PROTOCOL,
+        build: BUILD.to_owned(),
+        window: WindowId::new(),
+        number: String::new(),
+    };
+    if let Err(error) = greets(&mut stream, None, hello).await {
+        tracing::warn!(%error, "the host does not hear that it should stop");
+        return Ok(None);
+    }
+    let stop = ToHost::Stop(When::Now).frame()?;
+    stream.write_all(&stop.bytes()?).await?;
+    while let Some(frame) = Frame::read(&mut stream).await? {
+        if let Some(ToWindow::Leaving(_, count)) = ToWindow::read(&frame)? {
+            return Ok(Some(count));
+        }
+    }
+    Ok(None)
+}
+
+async fn is_free(place: &Place, within: Duration) -> io::Result<bool> {
+    let until = Instant::now() + within;
+    while is_held(place)? {
+        if Instant::now() >= until {
+            return Ok(false);
+        }
+        sleep(LOOKS_EVERY).await;
+    }
+    Ok(true)
+}
+
+async fn forces(place: &Place) -> Result<Stopped, StopError> {
+    let Some(process) = holder(place)? else {
+        return Ok(Stopped::ByForce);
+    };
+    if !is_named_as_a_host(process) {
+        return Err(StopError::Stranger(process));
+    }
+    let sessions = children_of(process);
+    for signal in [libc::SIGTERM, libc::SIGKILL] {
+        if let Some(process) = number(process) {
+            unsafe { libc::kill(process, signal) };
+        }
+        if is_free(place, GOES_BY_ITSELF + DIES).await? {
+            end(&sessions).await;
+            return Ok(Stopped::ByForce);
+        }
+    }
+    Err(StopError::Stays)
+}
