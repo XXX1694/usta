@@ -89,6 +89,17 @@ pub fn secrets_unkept(folder: &Path) -> Result<Unkept, GitError> {
     Ok(found)
 }
 
+pub fn secrets_ignored(folder: &Path) -> Result<Vec<String>, GitError> {
+    let root = repo::root(&repo::open(folder)?)?;
+    let hidden = paths_in(&Git::at(&root).run(&HIDDEN)?);
+    let (folders, mut paths): (Vec<PathBuf>, Vec<PathBuf>) =
+        hidden.into_iter().partition(|path| is_a_folder(path));
+    paths.retain(|path| is_private(&path.to_string_lossy()));
+    paths.extend(within::private_within(&root, &folders));
+    let names = paths.iter().map(|path| path.to_string_lossy().into_owned());
+    Ok(names.collect())
+}
+
 fn private_files(folder: &Path) -> Result<Vec<PathBuf>, GitError> {
     let git = Git::at(folder);
     let hidden = paths_in(&git.run(&HIDDEN)?);

@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::pointer::bounds;
+use crate::support::wakeups::{UNTIL_IT_STANDS, pass};
 use crate::support::{cockpit, feed, frame, open, project, session};
 use ade_core::{
     AgentStatus, BusEvent, Cost, Morning, Notice, Outcome, Project, QueueDraft, QueueReason,
@@ -74,10 +75,11 @@ fn a_task_that_waits_for_its_limit_is_told_only_in_the_queue(cx: &mut TestAppCon
     let (shell, cx) = home(cx, &harbor, &[limited.clone(), works.clone()]);
     let sessions = [&first, &second].map(|one| BusEvent::Session(Arc::new(one.clone())));
     feed(&shell, cx, sessions.to_vec());
-    frame(cx);
+    pass(UNTIL_IT_STANDS, cx);
     let shown =
         |cx: &mut VisualTestContext, id: SessionId| bounds(cx, ids::home_card(id)).is_some();
-    assert!(!shown(cx, first.id) && shown(cx, second.id));
+    assert!(!shown(cx, first.id), "it waits, the queue tells of it");
+    assert!(shown(cx, second.id), "it works, it is a session");
     let row = |id| ids::queue_task(id);
     assert!(bounds(cx, row(limited.id)).is_some());
     assert!(bounds(cx, row(works.id)).is_none());

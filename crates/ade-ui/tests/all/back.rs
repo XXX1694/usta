@@ -12,6 +12,7 @@ use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
 
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::repo::Repo;
+use crate::support::wakeups::{UNTIL_IT_STANDS, pass};
 use crate::support::{cockpit, command, feed, frame, open_on, trace, wait_until};
 
 struct Desk {
@@ -74,6 +75,7 @@ fn click(id: impl Into<ElementId>, cx: &mut VisualTestContext) {
 }
 
 fn desk(cx: &mut TestAppContext) -> (Desk, &mut VisualTestContext) {
+    cx.executor().allow_parking();
     let bus = EventBus::new(256);
     let wanted = bus.queue(|event| matches!(event, BusEvent::GoBack(_)));
     let (shell, cx) = open_on(cx, &bus);
@@ -241,7 +243,7 @@ fn the_row_of_a_return_leads_to_what_was_before_it(cx: &mut TestAppContext) {
             cockpit.point_kept(session, &went.saved.id).is_some()
         })
     });
-    frame(cx);
+    pass(UNTIL_IT_STANDS, cx);
     click(ids::timeline_row(row), cx);
     wait_until(cx, "the files to be compared", |cx| sees(ids::BACK_YES, cx));
     assert!(sees(ids::back_file("change", "cart.rs"), cx));

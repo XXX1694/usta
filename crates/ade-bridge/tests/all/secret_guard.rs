@@ -67,4 +67,14 @@ async fn an_agent_that_commits_the_env_asks_first() {
     assert!(unstaged.success());
     let ignored = asked(&rig, shop, everything).await;
     assert_eq!(ignored, None, "git leaves it out by itself");
+    for forced in ["git add -f .env && git commit -m env", "git add -Af"] {
+        assert!(asked(&rig, shop, forced).await.is_some(), "{forced}");
+    }
+    let elsewhere = tempfile::tempdir().unwrap();
+    let there = |command: &str| format!("cd '{}' && {command}", shop.display());
+    let forced = there("git add -f .env");
+    assert!(asked(&rig, elsewhere.path(), &forced).await.is_some());
+    std::fs::remove_file(shop.join(".gitignore")).unwrap();
+    let everything = there(everything);
+    assert!(asked(&rig, elsewhere.path(), &everything).await.is_some());
 }
