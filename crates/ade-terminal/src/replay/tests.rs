@@ -99,7 +99,7 @@ fn told(stand: &mut Stand, with_wraps: bool) -> Vec<String> {
         let shown = term.grid().clone();
         term.swap_alt();
         told.extend(
-            lines_of(term)
+            lines_of(term, with_wraps)
                 .into_iter()
                 .map(|line| format!("under {line}")),
         );
