@@ -2,9 +2,7 @@ use std::fs;
 use std::sync::Arc;
 
 use ade_core::strangers::Strangers;
-use ade_core::{
-    AgentStatus, BusEvent, BusSubscription, EventBus, Project, ProjectId, Surface, UserReply,
-};
+use ade_core::{AgentStatus, BusEvent, BusQueue, EventBus, Project, ProjectId, Surface, UserReply};
 use ade_project::{LogSource, LogSources};
 use ade_ui::cockpit::{Cockpit, PanelTab};
 use ade_ui::sources::{Flowing, Place};
@@ -24,7 +22,7 @@ struct Yard {
     view: Entity<ServicesView>,
     room: TempDir,
     project: ProjectId,
-    replies: BusSubscription,
+    replies: BusQueue,
 }
 
 fn yard<'a>(
@@ -41,7 +39,7 @@ fn yard<'a>(
     source.was_on = was_on;
     let home = room.path().join("home");
     LogSources::at(&home).save(project.id, &[source]).unwrap();
-    let bus = EventBus::new();
+    let bus = EventBus::default();
     let replies = bus.queue(|event| matches!(event, BusEvent::Reply(_)));
     let (shell, cx) = open(cx, Some(bus));
     use_plain_shell(&shell, cx);
