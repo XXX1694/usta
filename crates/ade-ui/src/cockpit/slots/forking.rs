@@ -113,6 +113,12 @@ impl Cockpit {
         let Some(session) = self.state.session(of) else {
             return Forks::default();
         };
+        if self.stands_in(of) {
+            return Forks {
+                here: session.slot.is_none(),
+                in_its_own: true,
+            };
+        }
         let is_known = session.agent_session.is_some() && session.transcript.is_some();
         if session.agent != AgentKind::Claude || !is_known {
             return Forks::default();
