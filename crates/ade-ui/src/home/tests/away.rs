@@ -189,6 +189,7 @@ fn a_name_that_was_seen_goes_quiet_in_170_ms(cx: &mut TestAppContext) {
     let frames = WORDS_COME.as_millis().div_ceil(TICK.as_millis());
     assert!(is(inks[0], bright), "{inks:?}");
     assert_eq!(took as u128, frames, "{inks:?}");
-    let goes_down = inks.windows(2).all(|two| two[1].l <= two[0].l);
-    assert!(goes_down, "it only grows quieter");
+    let left = |ink: Hsla| (ink.l - quiet.l).abs();
+    let goes_down = inks.windows(2).all(|two| left(two[1]) <= left(two[0]));
+    assert!(goes_down, "it only grows quieter: {inks:?}");
 }

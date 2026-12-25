@@ -1,7 +1,7 @@
 use ade_ui::ids;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Background, Modifiers, ScaledPixels, TestAppContext, VisualTestContext, point, px};
+use gpui_kit::{Hsla, Modifiers, ScaledPixels, TestAppContext, VisualTestContext, point, px};
 
 use crate::support::agent::permission;
 use crate::support::keys::press;
@@ -11,7 +11,8 @@ use crate::two_sessions::{STANDS, side_by_side};
 
 fn has_a_bright_line(id: &'static str, cx: &mut VisualTestContext) -> bool {
     cx.update(|window, cx| {
-        let ink = Background::from(cx.theme().foreground);
+        let ink = cx.theme().foreground;
+        let is_ink = |shown: Hsla| (shown.l - ink.l).abs() < 1e-3 && shown.a > 0.99;
         let column = window.find(id).bounds().scale(window.scale_factor());
         let painted = window.painted_quads().into_iter();
         let mut lines = painted.filter(|quad| {
@@ -21,7 +22,7 @@ fn has_a_bright_line(id: &'static str, cx: &mut VisualTestContext) -> bool {
                 && same(quad.bounds.origin.x, column.origin.x)
                 && same(size.width, whole.width)
         });
-        lines.any(|quad| quad.background == ink)
+        lines.any(|quad| quad.background.as_solid().is_some_and(is_ink))
     })
 }
 

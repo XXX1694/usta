@@ -6,7 +6,7 @@ use crate::bus::BusEvent;
 use crate::fact::Line;
 use crate::ids::SessionId;
 use crate::reply::UserReply;
-use crate::session::AgentStatus;
+use crate::session::{AgentStatus, PermissionMode};
 use crate::time;
 use crate::trace::{PermissionDecision, QuestionAnswer, TracePayload};
 
@@ -98,6 +98,15 @@ impl Player {
         };
         let refused = answer(&mut card.payload, reply);
         teller.publish(card, 0);
+        if matches!(
+            reply,
+            UserReply::Permission {
+                decision: PermissionDecision::AllowInAuto,
+                ..
+            }
+        ) {
+            teller.session.permission_mode = PermissionMode::Auto;
+        }
         teller.works(BACK_TO_WORK);
         if refused {
             teller.say(REFUSED);

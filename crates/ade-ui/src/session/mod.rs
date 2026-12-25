@@ -6,6 +6,8 @@ pub(crate) mod beside;
 mod blank;
 mod board_line;
 pub(crate) mod cards;
+mod changing;
+mod chapter;
 mod clear;
 mod clock;
 pub(crate) mod composer;
@@ -33,6 +35,7 @@ mod keys;
 mod leads;
 mod leaving;
 mod life;
+mod message_acts;
 pub(crate) mod notice;
 mod pages;
 mod pair;
@@ -129,6 +132,9 @@ pub struct SessionView {
     walking: bool,
     way_back: FocusHandle,
     drafts: drafts::Drafts,
+    changes: changing::Changes,
+    pencil: FocusHandle,
+    tells_the_way_up: Option<SessionId>,
     shelf: shelf::Shelf,
     recall: Option<recall::Recall>,
     composer_width: Rc<Cell<Pixels>>,
@@ -194,6 +200,7 @@ impl SessionView {
                         InputEvent::Change => {
                             this.recall = None;
                             this.spent = None;
+                            this.tells_the_way_up = None;
                             this.slash.restart();
                             if let Some(shown) = this.shown {
                                 this.shelf.take_the_promise_back(shown);
@@ -251,6 +258,9 @@ impl SessionView {
             walking: false,
             way_back: cx.focus_handle(),
             drafts: drafts::Drafts::default(),
+            changes: changing::Changes::default(),
+            pencil: cx.focus_handle().tab_stop(true),
+            tells_the_way_up: None,
             shelf: shelf::Shelf::default(),
             recall: None,
             composer_width: Rc::new(Cell::new(crate::tokens::width::COMPOSER_ROOMY.px())),

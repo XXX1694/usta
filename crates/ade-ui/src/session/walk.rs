@@ -75,14 +75,9 @@ impl SessionView {
         else {
             return Vec::new();
         };
-        let cockpit = self.cockpit.read(cx);
-        let leads_back = |item: &TimelineItem| match item {
-            TimelineItem::Prompt(event) => cockpit.point_before(event).is_ok(),
-            _ => false,
-        };
         let mut stops = Vec::new();
         for (ix, item) in timeline.items().iter().enumerate() {
-            if !is_stop(item) && !leads_back(item) {
+            if !is_stop(item) && !matches!(item, TimelineItem::Prompt(_)) {
                 continue;
             }
             let TimelineItem::Subagent(_) = item else {
@@ -240,10 +235,13 @@ impl SessionView {
                 self.walk.go(spot);
                 return;
             };
-            if self.open_the_board(key, cx)
-                || self.open_the_drawing(key, window, cx)
-                || self.opens_the_return(key, window, cx)
-            {
+            if self.open_the_board(key, cx) || self.open_the_drawing(key, window, cx) {
+                return;
+            }
+            if self.is_a_short_message(key, cx) {
+                return self.changes_a_message(key, window, cx);
+            }
+            if !self.is_a_message(key, cx) && self.opens_the_return(key, window, cx) {
                 return;
             }
             self.toggle(key, ix, cx);
@@ -259,6 +257,19 @@ impl SessionView {
         if let Some(first) = first {
             self.walk.go(first);
         }
+    }
+
+    fn item_of<'a>(&self, key: EventId, cx: &'a App) -> Option<&'a TimelineItem> {
+        let timeline = self.cockpit.read(cx).state().timeline(self.shown?)?;
+        timeline.items().get(timeline.row_of(key)?)
+    }
+
+    fn is_a_message(&self, key: EventId, cx: &App) -> bool {
+        matches!(self.item_of(key, cx), Some(TimelineItem::Prompt(_)))
+    }
+
+    fn is_a_short_message(&self, key: EventId, cx: &App) -> bool {
+        self.is_a_message(key, cx) && !self.item_of(key, cx).is_some_and(is_stop)
     }
 
     fn is_unfolded(&self, spot: Spot) -> bool {

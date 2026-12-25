@@ -112,6 +112,6 @@ pub use trace::{
     board_platform, refused_by_claude,
 };
 pub use trouble::{Cause, Limit, Trouble};
-pub use unsent::{Going, Unsent};
+pub use unsent::{Changing, Going, Unsent};
 pub use untitled::UNTITLED;
 pub use wish::Wish;

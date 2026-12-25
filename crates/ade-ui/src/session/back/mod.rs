@@ -4,7 +4,7 @@ mod row;
 mod sign;
 
 pub(super) use row::row;
-pub(super) use sign::sign;
+pub(super) use sign::{explained, sign};
 
 use std::time::Instant;
 

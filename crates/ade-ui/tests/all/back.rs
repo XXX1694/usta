@@ -266,6 +266,8 @@ fn the_sign_of_a_message_is_reached_by_keys(cx: &mut TestAppContext) {
         .read_with(cx, |shell, cx| shell.session().read(cx).feed_stop());
     assert_eq!(here, Some(desk.message.id));
     press(cx, "tab");
+    assert!(has_focus(cx, ids::prompt_change(desk.message.id)));
+    press(cx, "tab");
     assert!(has_focus(cx, ids::back_sign(desk.message.id)));
     press(cx, "enter");
     wait_until(cx, "the files to be compared", |cx| sees(ids::BACK_YES, cx));

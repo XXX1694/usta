@@ -7,25 +7,21 @@ use gpui_kit::{AnyElement, App, Context, Role, SharedString, TestSupportExt, Win
 
 use crate::emblem::emblem;
 use crate::marks::tool_icon;
-use crate::session::items::body_of;
-use crate::session::prompt::folds;
+use crate::session::SessionView;
 use crate::session::sheet::Sheet;
-use crate::session::{SessionView, walk};
 use crate::tokens::{Type, inner_ring, radius, sheet, space};
 use crate::widgets::ROW_GROUP;
 use crate::{fill, ids};
 
 impl SessionView {
-    fn leads_back_to(&self, key: EventId, cx: &App) -> Option<Checkpoint> {
+    pub(super) fn leads_back_to(&self, key: EventId, cx: &App) -> Option<Checkpoint> {
         let cockpit = self.cockpit.read(cx);
         let event = cockpit.state().timeline(self.shown?)?.event(key)?;
         match &event.payload {
             TracePayload::WentBack { before, .. } => {
                 cockpit.point_kept(event.session_id, &before.id).cloned()
             }
-            _ if event.kind == TraceKind::Prompt && !folds(body_of(event)) => {
-                cockpit.point_before(event).ok().cloned()
-            }
+            _ if event.kind == TraceKind::Prompt => cockpit.point_before(event).ok().cloned(),
             _ => None,
         }
     }
@@ -41,11 +37,6 @@ impl SessionView {
         };
         super::open(&self.cockpit, session, &point, window, cx);
         true
-    }
-
-    pub(super) fn leads_by_key(&self, key: EventId, window: &Window) -> bool {
-        let stands = self.walk.is_here(walk::Spot::One(key));
-        stands && (self.walk.is_focused(window) || self.way_back.is_focused(window))
     }
 }
 

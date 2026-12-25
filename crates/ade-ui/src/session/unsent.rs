@@ -36,6 +36,7 @@ impl SessionView {
             queued: self.queued(session),
             is_held: self.queue_is_held(session),
             going: None,
+            changing: self.changes.of(session).cloned(),
         }
     }
 
@@ -103,6 +104,10 @@ impl SessionView {
                 self.hold_queue(session, cx);
             }
             let is_shown = self.shown == Some(session);
+            let is_free = !is_shown || self.has_nothing_to_say(cx);
+            if let Some(changing) = unsent.changing.filter(|_| is_free) {
+                self.changes.put(session, changing);
+            }
             if !is_shown {
                 let Opened { words, files } = enclosed::opened(&unsent.text);
                 self.drafts
