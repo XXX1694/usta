@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::Sender;
 use std::time::Duration;
 
+use ade_files::RootWatch;
 use serde_json::{Value, json};
 
 use super::{Job, Worker};
@@ -96,6 +98,17 @@ fn settings_asked(tongue: Tongue, params: &Value) -> Value {
     items.into_iter().flatten().map(setting).collect()
 }
 
+fn watches(key: &Key, jobs: Sender<Job>) -> Option<RootWatch> {
+    let tongue = key.tongue;
+    let is_wanted = move |path: &Path| Tongue::of_path(path) == Some(tongue);
+    let watch = RootWatch::begin(&key.root, is_wanted, move |paths| {
+        jobs.send(Job::ChangedOnTheDisk(paths)).ok();
+    });
+    watch
+        .inspect_err(|error| tracing::warn!(%error, "a language server does not hear of the disk"))
+        .ok()
+}
+
 impl Worker {
     pub(super) fn starts(&mut self, key: &Key) {
         self.makes_room(key);
@@ -166,6 +179,7 @@ impl Worker {
         match answer {
             Ok(answer) => {
                 server.able = Able::told(&answer);
+                server.watch = watches(key, self.jobs.clone());
                 self.happens(key, Happened::Answered);
             }
             Err(error) => {

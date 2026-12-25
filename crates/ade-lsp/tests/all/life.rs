@@ -109,3 +109,23 @@ fn a_question_it_was_not_made_for_is_refused_at_once() {
     assert_eq!(nobody, Err(LspError::Nobody));
     until("the log", || (!desk.log().is_empty()).then_some(()));
 }
+
+#[test]
+fn a_server_hears_of_every_source_that_changes_under_its_root() {
+    let desk = Desk::new("");
+    desk.opens(TEXT);
+    desk.stands(|it| *it == Standing::Ready);
+    let root = desk.path.parent().unwrap().to_owned();
+    std::fs::write(root.join("notes.txt"), "no source").unwrap();
+    std::fs::create_dir(root.join("cart")).unwrap();
+    let log = desk.room.path().join("log");
+    let mut turn = 0;
+    until("the word of the disk", || {
+        turn += 1;
+        std::fs::write(root.join("cart/one.rs"), format!("// {turn}\n")).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        let log = std::fs::read_to_string(&log).unwrap();
+        log.contains("workspace/didChangeWatchedFiles")
+            .then_some(())
+    });
+}

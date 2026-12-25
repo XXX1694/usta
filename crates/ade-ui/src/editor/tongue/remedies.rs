@@ -1,4 +1,5 @@
 use std::ops::Range;
+use std::sync::Arc;
 use std::time::Duration;
 
 use ade_lsp::{LspError, Remedy, Rewritten};
@@ -10,7 +11,7 @@ use gpui_kit::{App, Context, Entity, SharedString, Task, WeakEntity, Window};
 use lsp_types::CodeAction;
 
 use super::ask::Asker;
-use super::rename::swept;
+use super::rename::{Known, swept};
 use crate::editor::page::CodePage;
 use crate::toasts::{self, Toast};
 
@@ -44,6 +45,13 @@ impl CodeActionProvider for Remedies {
         let Asker { servers, path } = &self.asker;
         let page = self.page.upgrade();
         let document = page.and_then(|page| page.read(cx).document(path).cloned());
+        let asks = self.page.clone();
+        cx.defer(move |cx| {
+            asks.update(cx, |page, cx| {
+                page.tongues.asked_of = Some(Arc::new(Known::now(page.opened_texts(cx))));
+            })
+            .ok();
+        });
         let mistakes = document.map(|document| {
             let mistakes = document.read(cx).mistakes().iter();
             let here = mistakes.filter(|mistake| {
@@ -105,6 +113,8 @@ impl CodePage {
         cx: &mut Context<Self>,
     ) {
         cx.spawn_in(window, async move |page, cx| {
+            let known = page.read_with(cx, |page, _| page.tongues.asked_of.clone());
+            let known = known.ok().flatten();
             let whole = made_whole(&asker, remedy).await;
             let is_done = match &whole {
                 Ok(whole) => {
@@ -112,9 +122,10 @@ impl CodePage {
                     let has_edits = edits.is_some();
                     cx.update(|window, cx| {
                         page.update(cx, |page, cx| {
-                            page.tongues.awaits_edits = whole.has_a_command();
-                            if let Some(edits) = edits {
-                                page.takes_what_was_rewritten(edits, window, cx);
+                            let texts = whole.has_a_command().then(|| page.opened_texts(cx));
+                            page.tongues.awaits_edits = texts.map(Known::now).map(Arc::new);
+                            if let (Some(edits), Some(known)) = (edits, known) {
+                                page.takes_what_was_rewritten(edits, known, window, cx);
                             }
                         })
                         .ok();
@@ -135,7 +146,7 @@ impl CodePage {
                 .ok();
             }
             cx.background_executor().timer(AFTER_A_COMMAND).await;
-            page.update(cx, |page, _| page.tongues.awaits_edits = false)
+            page.update(cx, |page, _| page.tongues.awaits_edits = None)
                 .ok();
         })
         .detach();
@@ -146,16 +157,16 @@ impl CodePage {
         rewritten: Vec<Rewritten>,
         cx: &mut Context<Self>,
     ) {
-        if !self.tongues.awaits_edits {
+        let Some(known) = self.tongues.awaits_edits.clone() else {
             tracing::warn!("a language server wanted to change files on its own");
             return;
-        }
+        };
         let handle = self.window;
         cx.spawn(async move |page, cx| {
             handle
                 .update(cx, |_, window, cx| {
                     page.update(cx, |page, cx| {
-                        page.takes_what_was_rewritten(rewritten, window, cx);
+                        page.takes_what_was_rewritten(rewritten, known, window, cx);
                     })
                     .ok();
                 })
@@ -167,11 +178,12 @@ impl CodePage {
     fn takes_what_was_rewritten(
         &mut self,
         rewritten: Vec<Rewritten>,
+        known: Arc<Known>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (count, texts) = (rewritten.len(), self.opened_texts(cx));
-        let made = cx.background_spawn(async move { swept(rewritten, &texts) });
+        let count = rewritten.len();
+        let made = cx.background_spawn(async move { swept(rewritten, &known) });
         cx.spawn_in(window, async move |page, cx| {
             let sweeps = made.await;
             cx.update(|window, cx| {

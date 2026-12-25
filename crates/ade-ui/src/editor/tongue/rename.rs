@@ -1,8 +1,10 @@
 use std::collections::HashMap;
+use std::fs;
 use std::ops::Range;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
-use ade_files::{Access, Found, open};
+use ade_files::{Access, Found, Spans, open};
 use ade_lsp::{LspError, Rewritten};
 use ade_words as say;
 use gpui_kit::component::input::{InputEvent, InputState, Rope};
@@ -31,10 +33,40 @@ pub struct Renaming {
     _hears: Subscription,
 }
 
-pub(super) fn swept(rewritten: Vec<Rewritten>, open_texts: &HashMap<PathBuf, Rope>) -> Vec<Sweep> {
+pub(super) struct Known {
+    pub(super) open: HashMap<PathBuf, Rope>,
+    pub(super) asked_at: SystemTime,
+    pub(super) was: Option<String>,
+}
+
+impl Known {
+    pub(super) fn now(open: HashMap<PathBuf, Rope>) -> Self {
+        Self {
+            open,
+            asked_at: SystemTime::now(),
+            was: None,
+        }
+    }
+
+    fn is_younger(&self, path: &Path) -> bool {
+        let changed_at = fs::metadata(path).and_then(|known| known.modified());
+        changed_at.is_ok_and(|changed_at| changed_at > self.asked_at)
+    }
+
+    fn still_holds(&self, edits: &Spans, text: &str) -> bool {
+        let Some(was) = &self.was else {
+            return true;
+        };
+        let mut held = edits.iter().filter(|span| !span.old.is_empty()).peekable();
+        let is_named = held.peek().is_some();
+        is_named && held.all(|span| text[span.old.clone()].contains(was.as_str()))
+    }
+}
+
+pub(super) fn swept(rewritten: Vec<Rewritten>, known: &Known) -> Vec<Sweep> {
     let sweep = |rewritten: Rewritten| {
         let places = rewritten.edits.len();
-        if let Some(text) = open_texts.get(&rewritten.path) {
+        if let Some(text) = known.open.get(&rewritten.path) {
             return Some(Sweep {
                 edits: rewritten.spans(&text.to_string())?,
                 stood: Stood::Open(text.clone()),
@@ -45,9 +77,12 @@ pub(super) fn swept(rewritten: Vec<Rewritten>, open_texts: &HashMap<PathBuf, Rop
         let Ok(Found::Text(opened)) = open(&rewritten.path) else {
             return None;
         };
-        (opened.access == Access::Free).then_some(())?;
-        Some(Sweep {
-            edits: rewritten.spans(&opened.text)?,
+        let edits = rewritten.spans(&opened.text)?;
+        let is_sound = opened.access == Access::Free
+            && !known.is_younger(&rewritten.path)
+            && known.still_holds(&edits, &opened.text);
+        is_sound.then_some(Sweep {
+            edits,
             stood: Stood::Closed(Box::new(opened)),
             path: rewritten.path,
             places,
@@ -168,11 +203,15 @@ impl CodePage {
         let Some(servers) = self.tongues.servers() else {
             return;
         };
+        let known = Known {
+            was: Some(renaming.was.clone()),
+            ..Known::now(texts)
+        };
         let asked = servers.renames(&renaming.of, renaming.place.start, &name);
         let found = cx.background_spawn(async move {
             let rewritten = asked.await?;
             let count = rewritten.len();
-            let sweeps = swept(rewritten, &texts);
+            let sweeps = swept(rewritten, &known);
             Ok((count, sweeps))
         });
         renaming.stands = Stands::Asking;
@@ -213,5 +252,38 @@ impl CodePage {
             }
         };
         renaming.stands = Stands::Refused(refused);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_files::Span;
+
+    use super::*;
+
+    #[test]
+    fn a_closed_file_that_moved_under_the_server_is_not_touched() {
+        let room = tempfile::tempdir().unwrap();
+        let path = room.path().join("cart.rs");
+        fs::write(&path, "total();\n").unwrap();
+        let known = |was: Option<&str>| Known {
+            was: was.map(str::to_owned),
+            ..Known::now(HashMap::new())
+        };
+        let edits = |old: Range<usize>, text: &str| {
+            let new = "sum".to_owned();
+            Spans::new(vec![Span { old, new }], text).unwrap()
+        };
+        let text = "total();\n";
+        assert!(known(Some("total")).still_holds(&edits(0..5, text), text));
+        let moved = "let a = 1;\ntotal();\n";
+        assert!(!known(Some("total")).still_holds(&edits(0..5, moved), moved));
+        assert!(!known(Some("total")).still_holds(&edits(0..0, text), text));
+        assert!(known(None).still_holds(&edits(0..5, moved), moved));
+        let earlier = Known {
+            asked_at: SystemTime::UNIX_EPOCH,
+            ..known(None)
+        };
+        assert!(earlier.is_younger(&path) && !known(None).is_younger(&path));
     }
 }

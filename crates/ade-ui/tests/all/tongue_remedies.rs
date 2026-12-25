@@ -1,3 +1,4 @@
+use ade_files::{Span, Spans};
 use ade_ui::toasts;
 use gpui_kit::TestAppContext;
 
@@ -62,4 +63,29 @@ fn a_command_changes_files_only_after_it_was_chosen(cx: &mut TestAppContext) {
     yard.waits_for_the_text("fn TOTAL() {}\n");
     let told = yard.cx.update(|_, cx| toasts::shown(cx));
     assert!(told.is_empty(), "nothing went wrong");
+}
+
+#[gpui_kit::test]
+fn a_fix_that_was_counted_on_an_earlier_text_changes_nothing(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &CRATE);
+    yard.has_a_ready_server(TEXT);
+    yard.waits_for_one_mistake();
+    yard.presses("cmd-up down right");
+    yard.is_offered_remedies();
+    yard.cx.update(|window, cx| window.press("enter", cx));
+    let his = Span {
+        old: 0..0,
+        new: "// his\n".to_owned(),
+    };
+    let edits = Spans::new(vec![his], TEXT).unwrap();
+    let front = yard
+        .page
+        .read_with(yard.cx, |page, _| page.front().cloned());
+    front.unwrap().update_in(yard.cx, |document, window, cx| {
+        document.replaces(&edits, window, cx);
+    });
+    wait_until(yard.cx, "the word that nothing was done", |cx| {
+        !cx.update(|_, cx| toasts::shown(cx)).is_empty()
+    });
+    assert_eq!(yard.text(), "// his\nfn total() {}\nbad\n");
 }

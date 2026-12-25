@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::Program;
+use ade_files::RootWatch;
 use serde_json::Value;
 
 use super::Question;
@@ -21,6 +22,7 @@ pub(super) struct Server {
     pub(super) book: Book,
     pub(super) able: Able,
     pub(super) process: Option<Process>,
+    pub(super) watch: Option<RootWatch>,
     pub(super) program: Option<Program>,
     pub(super) said: Vec<String>,
     pub(super) turn: u64,
@@ -93,6 +95,7 @@ impl Server {
     }
 
     pub(super) fn forgets_the_process(&mut self) {
+        self.watch = None;
         self.forgets_what_was_told();
         for question in self.questions.drain(..) {
             question.gives.send(Err(LspError::Gone)).ok();

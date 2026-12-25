@@ -50,7 +50,8 @@ pub struct Tongues {
     pub(super) homes: HashMap<PathBuf, Option<Home>>,
     standings: HashMap<Key, Standing>,
     pub(super) hears: Option<Task<()>>,
-    awaits_edits: bool,
+    awaits_edits: Option<Arc<rename::Known>>,
+    asked_of: Option<Arc<rename::Known>>,
 }
 
 pub(super) fn home_of(path: &Path, within: &Path) -> Option<Home> {
