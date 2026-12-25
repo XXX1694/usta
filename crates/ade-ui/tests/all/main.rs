@@ -217,6 +217,8 @@ mod two_sessions_hands;
 mod unsent;
 mod update;
 mod usage;
+mod variants;
+mod variants_form;
 mod wide_words;
 mod win;
 mod window;

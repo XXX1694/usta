@@ -77,6 +77,11 @@ fn a_scene_is_the_same_every_time_and_announces_before_it_tells() {
                     assert!(task.session_id.is_none_or(|id| known.contains(&id)));
                 }
                 BusEvent::QueueState(_) | BusEvent::QueueMorning(_) => {}
+                BusEvent::Variants(group) => {
+                    assert!(places.contains(&group.project_id));
+                    let mut own = group.variants.iter();
+                    assert!(own.any(|variant| known.contains(&variant.session)));
+                }
                 BusEvent::Proof(proof) => {
                     assert!(known.contains(&proof.session_id));
                     assert!(proof.says_something(), "{}", proof.asked);

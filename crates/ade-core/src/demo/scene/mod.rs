@@ -28,6 +28,7 @@ mod splits;
 mod splits_crew;
 mod squad;
 mod teller;
+mod variants;
 
 use std::time::Duration;
 
@@ -82,6 +83,9 @@ pub enum Scene {
     PrTalk,
     PrMerged,
     PrForm,
+    Variants,
+    VariantsHome,
+    VariantsChosen,
 }
 
 pub struct Staged {
@@ -95,7 +99,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 35] = [
+    pub const ALL: [Scene; 38] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
@@ -131,6 +135,9 @@ impl Scene {
         Scene::PrTalk,
         Scene::PrMerged,
         Scene::PrForm,
+        Scene::Variants,
+        Scene::VariantsHome,
+        Scene::VariantsChosen,
     ];
 
     pub fn name(self) -> &'static str {
@@ -170,6 +177,9 @@ impl Scene {
             Scene::PrTalk => "pr-talk",
             Scene::PrMerged => "pr-merged",
             Scene::PrForm => "pr-form",
+            Scene::Variants => "variants",
+            Scene::VariantsHome => "variants-home",
+            Scene::VariantsChosen => "variants-chosen",
         }
     }
 
@@ -180,7 +190,7 @@ impl Scene {
     pub fn is_home(self) -> bool {
         matches!(
             self,
-            Scene::Home | Scene::HomeAway | Scene::Queue | Scene::Morning
+            Scene::Home | Scene::HomeAway | Scene::Queue | Scene::Morning | Scene::VariantsHome
         )
     }
 
@@ -224,6 +234,8 @@ impl Scene {
             Scene::ChatStart => &others::JUST_STARTED,
             Scene::Home | Scene::HomeAway => &others::PAYMENTS,
             Scene::Queue | Scene::Morning => &splits::ROLE,
+            Scene::Variants | Scene::VariantsHome => &splits::ROLE,
+            Scene::VariantsChosen => &rested::READY,
             Scene::Win => &rested::WINNING,
             Scene::Permission => &invoices::ROLE,
             Scene::PermissionEdit => &offline::EDITING,
@@ -266,6 +278,7 @@ impl Scene {
             Scene::HomeAway => cast::who_rested(star),
             Scene::Queue => queue::AT_WORK.to_vec(),
             Scene::Morning => queue::AFTER_THE_NIGHT.to_vec(),
+            Scene::VariantsHome => variants::AT_WORK.to_vec(),
             _ => cast::company(star),
         };
         for role in company {
@@ -285,6 +298,9 @@ impl Scene {
         events.extend(match self {
             Scene::Queue => queue::evening(now),
             Scene::Morning => queue::morning(now),
+            Scene::Variants => variants::ready(star, now),
+            Scene::VariantsHome => variants::at_work(star, now),
+            Scene::VariantsChosen => variants::chosen(star, now),
             _ => Vec::new(),
         });
         let left = match self {

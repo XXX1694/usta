@@ -154,15 +154,23 @@ pub(super) fn picture(
     match &variant.proof.picture {
         VariantPicture::Taken { file, .. } => {
             let file = PathBuf::from(file);
-            let shown = img(file.clone()).size_full().object_fit(ObjectFit::Cover);
+            let is_there = file.is_absolute();
+            let shown = match is_there {
+                true => img(file.clone()),
+                false => img(SharedString::from(file.to_string_lossy().into_owned())),
+            };
+            let shown = shown.size_full().object_fit(ObjectFit::Cover);
             let all = VariantsPage::pictures(group);
             let shown = div().size_full().child(shown);
             let id = ids::variant_picture_comes(no);
             frame(motion::entering_in(timing::WORDS_COME, shown, id, cx))
                 .role(Role::Image)
                 .aria_label(say::variants::variant(no))
-                .cursor_pointer()
-                .on_click(move |_, window, cx| open_large(&all, &file, window, cx))
+                .when(is_there, |picture| {
+                    picture
+                        .cursor_pointer()
+                        .on_click(move |_, window, cx| open_large(&all, &file, window, cx))
+                })
                 .test_support()
                 .into_any_element()
         }

@@ -70,6 +70,10 @@ impl VariantsPage {
         }
     }
 
+    pub fn taking(&self) -> Option<u8> {
+        self.taking
+    }
+
     pub(super) fn group(&self, cx: &gpui_kit::App) -> Option<Arc<VariantGroup>> {
         let view = self.cockpit.read(cx);
         let CenterView::Variants(id) = view.view() else {

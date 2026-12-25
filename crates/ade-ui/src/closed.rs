@@ -70,7 +70,7 @@ impl Part {
             Part::Code => NOTHING,
             Part::Variants => Behind {
                 actions: &["usta::CompareVariants"],
-                scenes: &["variants", "variants-chosen"],
+                scenes: &["variants", "variants-home", "variants-chosen"],
                 ..NOTHING
             },
         }
