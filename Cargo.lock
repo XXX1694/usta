@@ -366,6 +366,7 @@ name = "ade-project"
 version = "0.5.2"
 dependencies = [
  "ade-core",
+ "ade-words",
  "libc",
  "serde",
  "serde_json",

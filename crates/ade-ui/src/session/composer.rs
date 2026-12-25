@@ -36,11 +36,12 @@ pub fn room(width: Pixels) -> Room {
 }
 
 fn taken(session: &TaskSession) -> Pixels {
-    let shortest = PermissionMode::Auto.label().len();
+    let shortest = PermissionMode::Auto.label().chars().count();
     let longer = session
         .permission_mode
         .label()
-        .len()
+        .chars()
+        .count()
         .saturating_sub(shortest);
     width::LETTER * longer as f32 + press::SIGNS.px()
 }

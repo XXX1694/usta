@@ -101,7 +101,7 @@ impl Command {
             INIT => say::session::write_claude_md(),
             GOAL => say::session::goal(),
             EFFORT => say::session::effort(),
-            _ => say::session::clear_conversation(),
+            _ => say::session::clear_it_all(),
         }
     }
 }

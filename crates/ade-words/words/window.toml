@@ -8,7 +8,7 @@ ru = "Показать боковую панель"
 
 [next_that_needs_you]
 en = "Next that needs you"
-ru = "К следующей, где ждут вас"
+ru = "Где ждут вас"
 
 [checks_failed]
 en = "Checks failed"
@@ -113,3 +113,29 @@ ru = "… ещё строк: {n}"
 with = ["why"]
 en = "The terminal did not start: {why}"
 ru = "Терминал не запустился: {why}"
+
+[an_agent_works_here]
+en = "an agent works here"
+ru = "здесь работает агент"
+
+[first_tasks_to_try]
+en = "First tasks to try"
+ru = "С чего можно начать"
+
+[new_file]
+en = "New file"
+ru = "Новый файл"
+
+[deleted_file]
+en = "Deleted file"
+ru = "Удалённый файл"
+
+[line_at]
+with = ["n"]
+en = "Line {n}"
+ru = "Строка {n}"
+
+[unchanged_lines]
+with = ["n: count"]
+en = { one = "{n} unchanged line", other = "{n} unchanged lines" }
+ru = { one = "{n} строка без правок", few = "{n} строки без правок", many = "{n} строк без правок" }

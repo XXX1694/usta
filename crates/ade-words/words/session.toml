@@ -50,10 +50,6 @@ ru = "Отправить"
 en = "Resumes the session"
 ru = "Возобновит сессию"
 
-[enter_sends_it_at]
-en = "⌘Enter sends it at once"
-ru = "⌘Enter отправит сразу"
-
 [start_goal]
 en = "Start goal"
 ru = "Поставить цель"
@@ -454,7 +450,7 @@ ru = "Ревью безопасности"
 en = "Write CLAUDE.md"
 ru = "Написать CLAUDE.md"
 
-[clear_conversation_too]
+[clear_it_all]
 en = "Clear conversation"
 ru = "Очистить разговор"
 
@@ -465,10 +461,6 @@ ru = "Запускается"
 [no_steps_seen]
 en = "No steps seen"
 ru = "Шагов не видно"
-
-[tasks]
-en = "Tasks"
-ru = "Задачи"
 
 [all_done]
 en = "All done"
@@ -499,11 +491,6 @@ ru = "Сообщение {when}"
 with = ["when"]
 en = "It {when}. ⌘Enter sends it at once"
 ru = "Сообщение {when}. ⌘Enter отправит сразу"
-
-[hours_and_minutes]
-with = ["hours", "minutes"]
-en = "{hours} h {minutes} min"
-ru = "{hours} ч {minutes} мин"
 
 [worktree]
 with = ["slot"]

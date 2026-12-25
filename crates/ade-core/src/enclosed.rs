@@ -1,3 +1,5 @@
+use ade_words as say;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Opened<'a> {
     pub words: &'a str,
@@ -91,9 +93,7 @@ pub fn told(text: &str) -> String {
     let Opened { words, files } = opened(text);
     match (words.trim(), files.as_slice()) {
         ("", [only]) => file_name(only).to_owned(),
-        ("", [first, others @ ..]) => {
-            format!("{} and {} more", file_name(first), others.len())
-        }
+        ("", [first, others @ ..]) => say::labels::file_and_more(file_name(first), others.len()),
         (words, _) => words.to_owned(),
     }
 }

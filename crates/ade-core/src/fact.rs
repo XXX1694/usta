@@ -4,6 +4,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
 use crate::deeds::{self, Tense};
+use crate::letter;
+use crate::session::PermissionMode;
 use crate::toil::Toil;
 use crate::wish::Wish;
 
@@ -36,6 +38,14 @@ impl Fact {
             Fact::Told(Told::NotResumed { why }) => {
                 let why = turned(why).to_owned();
                 Told::NotResumed { why }.say()
+            }
+            Fact::Told(Told::WritingTo { who }) => {
+                let who = letter::shown(who).to_owned();
+                Told::WritingTo { who }.say()
+            }
+            Fact::Told(Told::InAnotherMode { now, wanted }) => {
+                let (now, wanted) = (PermissionMode::shown(now), PermissionMode::shown(wanted));
+                Told::InAnotherMode { now, wanted }.say()
             }
             Fact::Told(told) => told.say(),
             Fact::Deed { tool, named } => deeds::say(tool, Tense::Running, named.as_deref()),

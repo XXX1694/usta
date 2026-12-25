@@ -1,3 +1,5 @@
+use ade_words::{self as say, Tongue, said_in, tongue};
+
 use crate::toil::Toil;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -7,129 +9,270 @@ pub enum Tense {
     Done,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Verb {
+    Start,
+    Stop,
+    Open,
+    Read,
+    Tap,
+    Type,
+    Press,
+    Swipe,
+    TapThrough,
+    Begin,
+    Check,
+    Miss,
+    Finish,
+    Take,
+    Save,
+    LookAt,
+    LookFor,
+    Tell,
+    Draw,
+    Use,
+    Watch,
+    WriteTo,
+}
+
+impl Verb {
+    fn said(self, tense: Tense) -> &'static str {
+        match (self, tense) {
+            (Self::Start, Tense::Asked) => say::deeds::start_asked(),
+            (Self::Stop, Tense::Asked) => say::deeds::stop_asked(),
+            (Self::Open, Tense::Asked) => say::deeds::open_asked(),
+            (Self::Read, Tense::Asked) => say::deeds::read_asked(),
+            (Self::Tap, Tense::Asked) => say::deeds::tap_asked(),
+            (Self::Type, Tense::Asked) => say::deeds::type_asked(),
+            (Self::Press, Tense::Asked) => say::deeds::press_asked(),
+            (Self::Swipe, Tense::Asked) => say::deeds::swipe_asked(),
+            (Self::TapThrough, Tense::Asked) => say::deeds::tap_through_asked(),
+            (Self::Begin, Tense::Asked) => say::deeds::begin_asked(),
+            (Self::Check, Tense::Asked) => say::deeds::check_asked(),
+            (Self::Miss, Tense::Asked) => say::deeds::miss_asked(),
+            (Self::Finish, Tense::Asked) => say::deeds::finish_asked(),
+            (Self::Take, Tense::Asked) => say::deeds::take_asked(),
+            (Self::Save, Tense::Asked) => say::deeds::save_asked(),
+            (Self::LookAt, Tense::Asked) => say::deeds::look_at_asked(),
+            (Self::LookFor, Tense::Asked) => say::deeds::look_for_asked(),
+            (Self::Tell, Tense::Asked) => say::deeds::tell_asked(),
+            (Self::Draw, Tense::Asked) => say::deeds::draw_asked(),
+            (Self::Use, Tense::Asked) => say::deeds::employ_asked(),
+            (Self::Watch, Tense::Asked) => say::deeds::watch_asked(),
+            (Self::WriteTo, Tense::Asked) => say::deeds::write_to_asked(),
+            (Self::Start, Tense::Running) => say::deeds::start_running(),
+            (Self::Stop, Tense::Running) => say::deeds::stop_running(),
+            (Self::Open, Tense::Running) => say::deeds::open_running(),
+            (Self::Read, Tense::Running) => say::deeds::read_running(),
+            (Self::Tap, Tense::Running) => say::deeds::tap_running(),
+            (Self::Type, Tense::Running) => say::deeds::type_running(),
+            (Self::Press, Tense::Running) => say::deeds::press_running(),
+            (Self::Swipe, Tense::Running) => say::deeds::swipe_running(),
+            (Self::TapThrough, Tense::Running) => say::deeds::tap_through_running(),
+            (Self::Begin, Tense::Running) => say::deeds::begin_running(),
+            (Self::Check, Tense::Running) => say::deeds::check_running(),
+            (Self::Miss, Tense::Running) => say::deeds::miss_running(),
+            (Self::Finish, Tense::Running) => say::deeds::finish_running(),
+            (Self::Take, Tense::Running) => say::deeds::take_running(),
+            (Self::Save, Tense::Running) => say::deeds::save_running(),
+            (Self::LookAt, Tense::Running) => say::deeds::look_at_running(),
+            (Self::LookFor, Tense::Running) => say::deeds::look_for_running(),
+            (Self::Tell, Tense::Running) => say::deeds::tell_running(),
+            (Self::Draw, Tense::Running) => say::deeds::draw_running(),
+            (Self::Use, Tense::Running) => say::deeds::employ_running(),
+            (Self::Watch, Tense::Running) => say::deeds::watch_running(),
+            (Self::WriteTo, Tense::Running) => say::deeds::write_to_running(),
+            (Self::Start, Tense::Done) => say::deeds::start_done(),
+            (Self::Stop, Tense::Done) => say::deeds::stop_done(),
+            (Self::Open, Tense::Done) => say::deeds::open_done(),
+            (Self::Read, Tense::Done) => say::deeds::read_done(),
+            (Self::Tap, Tense::Done) => say::deeds::tap_done(),
+            (Self::Type, Tense::Done) => say::deeds::type_done(),
+            (Self::Press, Tense::Done) => say::deeds::press_done(),
+            (Self::Swipe, Tense::Done) => say::deeds::swipe_done(),
+            (Self::TapThrough, Tense::Done) => say::deeds::tap_through_done(),
+            (Self::Begin, Tense::Done) => say::deeds::begin_done(),
+            (Self::Check, Tense::Done) => say::deeds::check_done(),
+            (Self::Miss, Tense::Done) => say::deeds::miss_done(),
+            (Self::Finish, Tense::Done) => say::deeds::finish_done(),
+            (Self::Take, Tense::Done) => say::deeds::take_done(),
+            (Self::Save, Tense::Done) => say::deeds::save_done(),
+            (Self::LookAt, Tense::Done) => say::deeds::look_at_done(),
+            (Self::LookFor, Tense::Done) => say::deeds::look_for_done(),
+            (Self::Tell, Tense::Done) => say::deeds::tell_done(),
+            (Self::Draw, Tense::Done) => say::deeds::draw_done(),
+            (Self::Use, Tense::Done) => say::deeds::employ_done(),
+            (Self::Watch, Tense::Done) => say::deeds::watch_done(),
+            (Self::WriteTo, Tense::Done) => say::deeds::write_to_done(),
+        }
+    }
+
+    fn written(self, tense: Tense) -> &'static str {
+        said_in(Tongue::English, || self.said(tense))
+    }
+}
+
 pub struct Deed {
     pub tool: &'static str,
     pub step: &'static str,
-    asked: &'static str,
-    running: &'static str,
-    done: &'static str,
-    unnamed: &'static str,
+    verb: Verb,
+    unnamed: fn() -> &'static str,
 }
 
 const fn deed(
     (tool, step): (&'static str, &'static str),
-    [asked, running, done]: [&'static str; 3],
-    unnamed: &'static str,
+    verb: Verb,
+    unnamed: fn() -> &'static str,
 ) -> Deed {
     Deed {
         tool,
         step,
-        asked,
-        running,
-        done,
+        verb,
         unnamed,
     }
 }
 
-const START: [&str; 3] = ["Start", "Starting", "Started"];
-const STOP: [&str; 3] = ["Stop", "Stopping", "Stopped"];
-const OPEN: [&str; 3] = ["Open", "Opening", "Opened"];
-const READ: [&str; 3] = ["Read", "Reading", "Read"];
-const TAP: [&str; 3] = ["Tap", "Tapping", "Tapped"];
-const TYPE: [&str; 3] = ["Type", "Typing", "Typed"];
-const PRESS: [&str; 3] = ["Press", "Pressing", "Pressed"];
-const SWIPE: [&str; 3] = ["Swipe", "Swiping", "Swiped"];
-const TAP_THROUGH: [&str; 3] = ["Tap through", "Tapping through", "Tapped through"];
-const BEGIN: [&str; 3] = ["Begin to check", "Beginning to check", "Began to check"];
-const CHECK: [&str; 3] = ["Check", "Checking", "Checked"];
-const MISS: [&str; 3] = ["Check", "Checking", "Did not find"];
-const FINISH: [&str; 3] = ["Finish", "Finishing", "Finished"];
-const TAKE: [&str; 3] = ["Take", "Taking", "Took"];
-const SAVE: [&str; 3] = ["Save", "Saving", "Saved"];
-const LOOK_AT: [&str; 3] = ["Look at", "Looking at", "Looked at"];
-const LOOK_FOR: [&str; 3] = ["Look for", "Looking for", "Looked for"];
-const TELL: [&str; 3] = ["Tell", "Telling", "Told"];
-const DRAW: [&str; 3] = ["Draw", "Drawing", "Drew"];
-const USE: [&str; 3] = ["Use", "Using", "Used"];
-const WATCH: [&str; 3] = ["Watch", "Watching", "Watched"];
-const WRITE_TO: [&str; 3] = ["Write to", "Writing to", "Wrote to"];
-
 pub const OURS: [Deed; 24] = [
-    deed(("report_progress", ""), TELL, "how it goes"),
-    deed(("list_devices", ""), LOOK_FOR, "devices"),
-    deed(("device_start", "device_start"), START, "a device"),
-    deed(("device_stop", "device_stop"), STOP, "the device"),
-    deed(("open_app", "open_app"), OPEN, "an app"),
+    deed(("report_progress", ""), Verb::Tell, say::deeds::how_it_goes),
+    deed(("list_devices", ""), Verb::LookFor, say::deeds::devices),
+    deed(
+        ("device_start", "device_start"),
+        Verb::Start,
+        say::deeds::a_device,
+    ),
+    deed(
+        ("device_stop", "device_stop"),
+        Verb::Stop,
+        say::deeds::the_device,
+    ),
+    deed(("open_app", "open_app"), Verb::Open, say::deeds::an_app),
     deed(
         ("get_accessibility_tree", "read_screen"),
-        READ,
-        "the screen",
+        Verb::Read,
+        say::deeds::the_screen,
     ),
-    deed(("device_tap", "tap"), TAP, "the screen"),
-    deed(("device_type", "type"), TYPE, "text"),
-    deed(("device_key", "key"), PRESS, "a key"),
-    deed(("device_swipe", "swipe"), SWIPE, "the screen"),
-    deed(("device_steps", "steps"), TAP_THROUGH, "the app"),
-    deed(("verify_begin", "verify_begin"), BEGIN, "the app"),
-    deed(("verify_check", "check_passed"), CHECK, "the screen"),
-    deed(("verify_finish", "verify_finish"), FINISH, "the check"),
-    deed(("device_screenshot", "screenshot"), TAKE, "a screenshot"),
-    deed(("web_console", ""), READ, "the console"),
-    deed(("scenario_save", ""), SAVE, "the scenario"),
-    deed(("scenario_list", ""), LOOK_AT, "the scenarios"),
-    deed(("scenario_run", "scenario_run"), START, "a scenario"),
-    deed(("scenario_result", ""), LOOK_AT, "the result"),
-    deed(("scenario_stop", ""), STOP, "the scenario"),
-    deed(("draw_diagram", ""), DRAW, "a diagram"),
-    deed(("draw_chart", ""), DRAW, "a chart"),
-    deed(("draw_picture", ""), DRAW, "a picture"),
+    deed(("device_tap", "tap"), Verb::Tap, say::deeds::the_screen),
+    deed(("device_type", "type"), Verb::Type, say::deeds::some_text),
+    deed(("device_key", "key"), Verb::Press, say::deeds::a_key),
+    deed(
+        ("device_swipe", "swipe"),
+        Verb::Swipe,
+        say::deeds::the_screen,
+    ),
+    deed(
+        ("device_steps", "steps"),
+        Verb::TapThrough,
+        say::deeds::the_app,
+    ),
+    deed(
+        ("verify_begin", "verify_begin"),
+        Verb::Begin,
+        say::deeds::the_app,
+    ),
+    deed(
+        ("verify_check", "check_passed"),
+        Verb::Check,
+        say::deeds::the_screen,
+    ),
+    deed(
+        ("verify_finish", "verify_finish"),
+        Verb::Finish,
+        say::deeds::the_check,
+    ),
+    deed(
+        ("device_screenshot", "screenshot"),
+        Verb::Take,
+        say::deeds::a_screenshot,
+    ),
+    deed(("web_console", ""), Verb::Read, say::deeds::the_console),
+    deed(("scenario_save", ""), Verb::Save, say::deeds::the_scenario),
+    deed(
+        ("scenario_list", ""),
+        Verb::LookAt,
+        say::deeds::the_scenarios,
+    ),
+    deed(
+        ("scenario_run", "scenario_run"),
+        Verb::Start,
+        say::deeds::a_scenario,
+    ),
+    deed(
+        ("scenario_result", ""),
+        Verb::LookAt,
+        say::deeds::the_result,
+    ),
+    deed(("scenario_stop", ""), Verb::Stop, say::deeds::the_scenario),
+    deed(("draw_diagram", ""), Verb::Draw, say::deeds::a_diagram),
+    deed(("draw_chart", ""), Verb::Draw, say::deeds::a_chart),
+    deed(("draw_picture", ""), Verb::Draw, say::deeds::a_picture),
 ];
 
-pub(super) const FAILED_CHECK: Deed = deed(("", "check_failed"), MISS, "it");
+pub(super) const FAILED_CHECK: Deed = deed(("", "check_failed"), Verb::Miss, say::deeds::it_itself);
 
 pub(super) const CLAUDES: [Deed; 9] = [
-    deed(("WebFetch", ""), READ, "a page"),
-    deed(("Skill", ""), USE, "a skill"),
-    deed(("SlashCommand", ""), USE, "a command"),
-    deed(("KillShell", ""), STOP, "a command"),
-    deed(("TaskStop", ""), STOP, "a task"),
-    deed(("BashOutput", ""), READ, "the output"),
-    deed(("TaskOutput", ""), READ, "the output"),
-    deed(("Monitor", ""), WATCH, "a command"),
-    deed(("SendMessage", ""), WRITE_TO, "an agent"),
+    deed(("WebFetch", ""), Verb::Read, say::deeds::a_page),
+    deed(("Skill", ""), Verb::Use, say::deeds::a_skill),
+    deed(("SlashCommand", ""), Verb::Use, say::deeds::a_command),
+    deed(("KillShell", ""), Verb::Stop, say::deeds::a_command),
+    deed(("TaskStop", ""), Verb::Stop, say::deeds::a_task),
+    deed(("BashOutput", ""), Verb::Read, say::deeds::the_output),
+    deed(("TaskOutput", ""), Verb::Read, say::deeds::the_output),
+    deed(("Monitor", ""), Verb::Watch, say::deeds::a_watched_command),
+    deed(
+        ("SendMessage", ""),
+        Verb::WriteTo,
+        say::deeds::an_agent_to_write_to,
+    ),
 ];
+
+const THINGS: [fn() -> &'static str; 11] = [
+    say::deeds::a_web_page,
+    say::deeds::an_ios_simulator,
+    say::deeds::an_android_emulator,
+    say::deeds::settings_app,
+    say::deeds::messages_app,
+    say::deeds::photos_app,
+    say::deeds::the_home_screen,
+    say::deeds::up,
+    say::deeds::down,
+    say::deeds::left,
+    say::deeds::right,
+];
+
+fn shown(named: &str) -> &str {
+    if tongue() == Tongue::English {
+        return named;
+    }
+    let mut things = THINGS.into_iter();
+    let known = things.find(|thing| said_in(Tongue::English, *thing) == named);
+    known.map_or(named, |thing| thing())
+}
 
 impl Deed {
     pub(super) fn toil(&self) -> Toil {
-        match [self.asked, self.running, self.done] {
-            READ | LOOK_AT | LOOK_FOR | OPEN | CHECK => Toil::Reads,
-            WRITE_TO => Toil::Writes,
+        match self.verb {
+            Verb::Read | Verb::LookAt | Verb::LookFor | Verb::Open | Verb::Check => Toil::Reads,
+            Verb::WriteTo => Toil::Writes,
             _ => Toil::Thinks,
-        }
-    }
-
-    pub fn verb(&self, tense: Tense) -> &'static str {
-        match tense {
-            Tense::Asked => self.asked,
-            Tense::Running => self.running,
-            Tense::Done => self.done,
         }
     }
 
     pub fn say(&self, tense: Tense, named: Option<&str>) -> String {
         let named = named.map(str::trim).filter(|named| !named.is_empty());
-        format!("{} {}", self.verb(tense), named.unwrap_or(self.unnamed))
+        let thing = named.map_or_else(self.unnamed, shown);
+        format!("{} {thing}", self.verb.said(tense))
     }
 
     pub(super) fn does_now<'a>(&self, running: &'a str) -> Option<Option<&'a str>> {
-        let named = running.strip_prefix(self.running)?.strip_prefix(' ')?;
-        Some((named != self.unnamed).then_some(named))
+        let verb = self.verb.written(Tense::Running);
+        let named = running.strip_prefix(verb)?.strip_prefix(' ')?;
+        let unnamed = said_in(Tongue::English, self.unnamed);
+        Some((named != unnamed).then_some(named))
     }
 
     pub(super) fn named_in<'a>(&self, said: &'a str) -> Option<&'a str> {
-        [self.running, self.done, self.asked]
-            .into_iter()
-            .find_map(|verb| said.strip_prefix(verb)?.strip_prefix(' '))
+        let tenses = [Tense::Running, Tense::Done, Tense::Asked].into_iter();
+        let mut verbs = tenses.map(|tense| self.verb.written(tense));
+        verbs.find_map(|verb| said.strip_prefix(verb)?.strip_prefix(' '))
     }
 }

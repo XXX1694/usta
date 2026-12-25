@@ -62,7 +62,7 @@ pub fn elapsed(since: Instant, now: Instant) -> String {
     match minutes {
         0 => say::session::just_now().to_owned(),
         1..60 => say::units::whole_minutes(minutes),
-        _ => say::session::hours_and_minutes(minutes / 60, minutes % 60),
+        _ => say::units::whole_hours_and_minutes(minutes / 60, minutes % 60),
     }
 }
 

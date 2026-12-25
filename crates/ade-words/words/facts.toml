@@ -129,12 +129,12 @@ ru = "Помощник отчитался"
 [writing_to]
 with = ["who"]
 en = "Writing to {who}"
-ru = "Пишет для {who}"
+ru = "Пишет {who}"
 
 [in_another_mode]
 with = ["now", "wanted"]
 en = "Claude Code is in {now} mode, not {wanted}"
-ru = "Claude Code в режиме {now}, а не {wanted}"
+ru = "Claude Code в режиме «{now}», а не «{wanted}»"
 
 [goes_in_circles]
 en = "The agent goes round in circles"

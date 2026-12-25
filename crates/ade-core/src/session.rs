@@ -5,6 +5,7 @@ pub use doing::Doing;
 
 use std::path::PathBuf;
 
+use ade_words::{self as say, Tongue, said_in};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -74,13 +75,13 @@ pub enum AgentStatus {
 impl AgentStatus {
     pub fn label(self) -> &'static str {
         match self {
-            AgentStatus::Idle => "Idle",
-            AgentStatus::Working => "Working",
-            AgentStatus::NeedsYou => "Needs you",
+            AgentStatus::Idle => say::labels::idle(),
+            AgentStatus::Working => say::labels::working(),
+            AgentStatus::NeedsYou => say::labels::needs_you(),
             AgentStatus::GateFailed => "Gate failed",
-            AgentStatus::ReadyForReview => "Ready for review",
-            AgentStatus::Done => "Done",
-            AgentStatus::Failed => "Failed",
+            AgentStatus::ReadyForReview => say::labels::ready(),
+            AgentStatus::Done => say::labels::done(),
+            AgentStatus::Failed => say::labels::failed(),
         }
     }
 
@@ -147,12 +148,18 @@ impl PermissionMode {
         PermissionMode::Auto,
     ];
 
+    pub(crate) fn shown(label: &str) -> String {
+        let written = |mode: &Self| said_in(Tongue::English, || mode.label()) == label;
+        let mode = Self::ALL.into_iter().find(written);
+        mode.map_or(label, Self::label).to_owned()
+    }
+
     pub fn label(self) -> &'static str {
         match self {
-            PermissionMode::Default => "Default",
-            PermissionMode::AcceptEdits => "Accept edits",
-            PermissionMode::Plan => "Plan",
-            PermissionMode::Auto => "Auto",
+            PermissionMode::Default => say::labels::mode_default(),
+            PermissionMode::AcceptEdits => say::labels::mode_accept_edits(),
+            PermissionMode::Plan => say::labels::mode_plan(),
+            PermissionMode::Auto => say::labels::mode_auto(),
         }
     }
 }
