@@ -103,7 +103,10 @@ impl Document {
         if also.is_empty() || !is_untouched {
             return;
         }
-        let (document, also) = (cx.entity(), also.clone());
+        let also = Spans::new(also.iter().cloned().collect(), &text.to_string());
+        let (Ok(also), document) = (also, cx.entity()) else {
+            return;
+        };
         cx.defer(move |cx| {
             window
                 .update(cx, |_, window, cx| {
