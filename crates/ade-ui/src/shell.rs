@@ -158,6 +158,7 @@ impl Shell {
             Self::lets_go_of_command(window, cx),
             Self::leads_back_to_the_search(&cockpit, window, cx),
             Self::follows_the_keyboard_beside(&beside_focus, window, cx),
+            Self::keeps_the_keyboard(window, cx),
             cx.subscribe(&cockpit, |this, _, wanted: &PanelWanted, cx| {
                 this.shows_the_panel_window(wanted.types, cx);
             }),
@@ -322,9 +323,13 @@ impl Render for Shell {
             false => Side::Top,
         };
         let [aside, beside] = moving;
+        let page = self.cockpit.read(cx).page_focus().clone();
         let center = v_flex()
             .relative()
             .size_full()
+            .when(shown != CenterView::Home, |center| {
+                center.track_focus(&page)
+            })
             .children(head)
             .child(
                 div()

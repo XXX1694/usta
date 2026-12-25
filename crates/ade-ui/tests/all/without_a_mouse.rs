@@ -1,18 +1,29 @@
 use std::collections::BTreeSet;
 
 use ade_core::Scene;
+use ade_ui::ids;
 use gpui_kit::base::test_support::snapshots;
+use gpui_kit::test::TestWindowExt;
 use gpui_kit::{FocusHandle, Role, TestAppContext, VisualTestContext};
 
 use crate::support::frame;
 use crate::support::keys::press;
-use crate::support::tour::{controls, every_dialog, every_place, nameless, opens, places, told};
+use crate::support::tour::{
+    comes_in, controls, every_dialog, every_place, nameless, opens, places, told,
+};
 
 const MOST_STOPS: usize = 90;
 const MOST_ROWS: usize = 60;
 const MOST_IN_A_ROW: usize = 4;
 const AT_ONCE: usize = 6;
 const WHERE_IT_OPENS: usize = 1;
+const HELD_BY_A_LIST: [(&str, &str); 5] = [
+    ("timeline-row", ids::FEED_KEYS),
+    ("crew", ids::FEED_KEYS),
+    ("subagent", ids::FEED_KEYS),
+    ("changes-index-file", ids::DIFF_KEYS),
+    ("home-answer", "session-menu"),
+];
 const IN_EVERY_PLACE: [Scene; 6] = [
     Scene::Home,
     Scene::Chat,
@@ -134,7 +145,14 @@ fn out_of_reach(cx: &mut VisualTestContext) -> Vec<String> {
         wanted.into_iter().partition(|it| it.try_focused().is_ok());
     let wanted: BTreeSet<String> = seen.iter().map(told).collect();
     let reached = reached(cx);
-    let mut missed: Vec<String> = wanted.difference(&reached.kinds).cloned().collect();
+    let is_held = |missed: &str| {
+        let own = |kind: &str, name: &str| kind.split(' ').next() == Some(name);
+        let lists = HELD_BY_A_LIST.iter().filter(|(row, _)| own(missed, row));
+        let mut lists = lists.map(|(_, list)| list);
+        lists.any(|list| reached.kinds.iter().any(|kind| own(kind, list)))
+    };
+    let missed = wanted.difference(&reached.kinds).cloned();
+    let mut missed: Vec<String> = missed.filter(|it| !is_held(it)).collect();
     if reached.unnamed_stops < blind.len() {
         let kinds: BTreeSet<String> = blind.iter().map(told).collect();
         missed.push(format!(
@@ -200,4 +218,21 @@ fn the_keyboard_alone_reaches_every_control_of_the_third_scenes(cx: &mut TestApp
 #[gpui_kit::test]
 fn the_keyboard_alone_reaches_every_control_of_the_last_scenes(cx: &mut TestAppContext) {
     walks(3, cx);
+}
+
+#[gpui_kit::test]
+fn the_keyboard_never_stays_on_what_is_gone(cx: &mut TestAppContext) {
+    let (_, cockpit, cx) = opens(Scene::Chat, cx);
+    cx.update(|window, cx| window.click(ids::COMPOSER, cx));
+    frame(cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    comes_in(cx);
+    press(cx, "tab");
+    let first = held(cx);
+    assert!(
+        !first.places.is_empty(),
+        "Tab begins with the page that came"
+    );
+    press(cx, "tab");
+    assert_ne!(held(cx).places, first.places, "and goes on");
 }

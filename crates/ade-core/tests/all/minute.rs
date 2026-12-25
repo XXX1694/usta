@@ -9,6 +9,7 @@ use chrono::TimeDelta;
 
 use crate::common::{sessions, traces};
 
+const BEFORE_THE_FIRST_STEP: Duration = Duration::from_millis(200);
 const BAD: [&str; 5] = ["failed", "error", "exception", "panic", "denied"];
 
 #[derive(Default)]
@@ -214,6 +215,7 @@ fn whoever_is_hired_is_known_at_once() {
         told.retain(|event| event.session_id == star && event.kind == TraceKind::Subagent);
         told.len()
     };
+    std::thread::sleep(BEFORE_THE_FIRST_STEP);
     while hired(&events) == 0 {
         events.extend(staged.player.play().unwrap().events);
     }

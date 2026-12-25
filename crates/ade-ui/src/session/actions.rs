@@ -61,9 +61,10 @@ impl SessionView {
             }
         );
         let session = reply.session_id();
+        let is_a_hint_followed = is_a_decision && tips::due(&self.cockpit, cx) == Some(Tip::Answer);
         if self.cockpit.read(cx).reply(reply) {
-            if is_a_decision {
-                tips::followed(Tip::Answer, cx);
+            if is_a_hint_followed {
+                tips::did(Tip::Answer, cx);
             }
             if goes_auto {
                 self.cockpit

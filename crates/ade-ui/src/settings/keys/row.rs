@@ -3,16 +3,16 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Animation, AnimationExt as _, AnyElement, Context, Role, SharedString, TestSupportExt, Window,
-    div, transparent_black,
+    AnimationExt as _, AnyElement, Context, Role, SharedString, TestSupportExt, Window, div,
+    transparent_black,
 };
 
 use super::{Asked, KeysList};
 use crate::focus::Keyboard as _;
 use crate::key_caps::caps;
-use crate::motion::entering;
+use crate::motion::{eased, entering};
 use crate::shortcuts::{Command, Layout, shown, titled};
-use crate::tokens::{Type, ease_out, motion, press, radius, size, space};
+use crate::tokens::{Type, motion, press, radius, size, space};
 use crate::widgets::{ROW_GROUP, dot};
 use crate::words::Words as _;
 use crate::{fill, ids};
@@ -126,7 +126,7 @@ impl KeysList {
             return row.into_any_element();
         };
         let ground = fill::pressed(cx);
-        let fades = Animation::new(motion::SECOND).with_easing(ease_out);
+        let fades = eased(motion::SECOND);
         let row = div().w_full().child(row);
         row.with_animation(ids::keys_lost(name, turn), fades, move |row, at| {
             row.bg(ground.opacity(1. - at))
