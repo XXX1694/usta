@@ -19,7 +19,7 @@ use crate::tokens::{Type, size, space, width};
 use crate::turning::Deed;
 use crate::widgets::{Idle as _, dot, inline_icon};
 use crate::words::Words as _;
-use crate::{figures, fill, ids, publish};
+use crate::{evidence, figures, fill, ids, publish};
 
 const PUSHES: &str = "Push and open a pull request";
 const NEEDS_A_BRANCH: &str = "Switch to a branch first";
@@ -327,6 +327,7 @@ pub(super) fn footer(
     };
     let stat = view.stat();
     let shown = !view.files.is_empty();
+    let evidence = panel.cockpit.read(cx).evidence_of(session);
     let line = match panel.review.writes {
         true => cx.theme().ring,
         false => cx.theme().input,
@@ -347,6 +348,13 @@ pub(super) fn footer(
                         .child(layout_button(panel.shows_split(), cx))
                 }),
         )
+        .children(evidence.map(|evidence| {
+            div()
+                .id(ids::CHANGES_PROOF)
+                .pb(space::S2)
+                .child(evidence::note(evidence, cx))
+                .test_support()
+        }))
         .child(
             div()
                 .id(ids::CHANGES_MESSAGE)

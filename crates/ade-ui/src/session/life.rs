@@ -12,6 +12,7 @@ use crate::motion::now;
 pub(super) struct Life {
     turns: HashMap<SessionId, Turn>,
     blinks: HashMap<SessionId, Blink>,
+    pub(super) proof_open: Option<SessionId>,
 }
 
 fn passed<'a>(running: &str, mut all: impl ExactSizeIterator<Item = &'a str>) -> f32 {

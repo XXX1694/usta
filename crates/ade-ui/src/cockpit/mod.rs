@@ -29,6 +29,7 @@ mod manage;
 mod navigation;
 mod outlived;
 mod pages;
+mod proofs;
 mod questions;
 mod readiness;
 mod rehouse;
@@ -131,6 +132,7 @@ pub struct Cockpit {
     turns: Turns,
     resync: history::Resync,
     pages: pages::Pages,
+    proofs: proofs::Proofs,
     links: link::AgentLinks,
     repairs: repair::Repairs,
     kept: unsent::Kept,
@@ -190,6 +192,7 @@ impl Cockpit {
             turns: Turns::default(),
             resync: history::Resync::default(),
             pages: pages::Pages::default(),
+            proofs: proofs::Proofs::default(),
             links: link::AgentLinks::default(),
             repairs: repair::Repairs::default(),
             kept: unsent::Kept::default(),
@@ -330,6 +333,7 @@ impl Cockpit {
         }
         self.follow_devices(&batch, cx);
         self.follow_edits(&batch);
+        self.hear_proofs(&batch);
         self.hear_commits(&batch);
         self.show_the_first_work(cx);
         if changes.contains(&Change::Projects) {

@@ -141,6 +141,31 @@ fn sentences(parts: impl IntoIterator<Item = Option<String>>) -> String {
     parts.into_iter().flatten().collect::<Vec<_>>().join(" ")
 }
 
+impl ProvenCheck {
+    pub fn tone(&self) -> Tone {
+        match self.passed {
+            true if self.is_outdated => Tone::Open,
+            true => Tone::Proven,
+            false if self.is_failed() => Tone::Failed,
+            false => Tone::Unable,
+        }
+    }
+
+    pub fn said(&self) -> String {
+        capital(&Name::of(self).said())
+    }
+}
+
+impl SeenOnDevice {
+    pub fn tone(&self) -> Tone {
+        match self.passed {
+            Some(false) => Tone::Failed,
+            Some(true) if !self.is_outdated => Tone::Proven,
+            _ => Tone::Open,
+        }
+    }
+}
+
 impl Proof {
     fn all(&self) -> impl Iterator<Item = &ProvenCheck> {
         self.checks.iter().chain(&self.ran)
