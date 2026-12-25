@@ -51,8 +51,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::EventBus;
-use ade_project::Approvals;
+use ade_core::{EventBus, SessionId};
+use ade_project::{Approvals, Gates};
 use tokio::sync::{Mutex, mpsc, oneshot, watch};
 
 use doorstep::Bound;
@@ -64,6 +64,7 @@ use server::{Door, Incoming, Shared, is_there};
 use supervisor::{Ended, Kept, News, always_beats, keep_up};
 
 pub use address::Address;
+pub use asked::PLAN_TOOL;
 pub use doorstep::Doorstep;
 pub use error::BridgeError;
 pub use event::{BackgroundTask, Common, ContextWindow, HookEvent, HookKind, ToolCall};
@@ -76,7 +77,7 @@ pub use rested::Unguarded;
 pub use status::StatusLine;
 pub use supervisor::{Falls, Part};
 pub use tools::{Answering, Asked, CallError, Caller, TOOL_USE_HEADER, Tools, call};
-pub use transcript::{Entry, Tail};
+pub use transcript::{Entry, Tail, was_told};
 
 const FALLBACK_SHELL: &str = "/bin/sh";
 
@@ -87,6 +88,19 @@ fn shell() -> String {
         .unwrap_or_else(|| FALLBACK_SHELL.to_owned())
 }
 
+#[derive(Clone)]
+pub struct OwnChecks(Checks);
+
+impl OwnChecks {
+    pub fn are(&self, session: SessionId, gates: Gates) {
+        self.0.chosen().insert(session, gates);
+    }
+
+    pub fn are_the_projects(&self, session: SessionId) {
+        self.0.chosen().remove(&session);
+    }
+}
+
 pub struct Bridge {
     doorstep: Doorstep,
     key: Key,
@@ -94,6 +108,7 @@ pub struct Bridge {
     address: Address,
     news: News,
     engine: mpsc::UnboundedSender<Incoming>,
+    checks: Checks,
     parts: Vec<Kept>,
 }
 
@@ -160,11 +175,8 @@ impl Bridge {
         }
         let key = Key::new()?;
         let (incoming, received) = mpsc::unbounded_channel();
-        let checks = Checks {
-            approvals: Approvals::at(home),
-            shell: shell.to_owned(),
-            own: incoming.clone(),
-        };
+        let checks = Checks::of(Approvals::at(home), shell, incoming.clone());
+        let chosen = checks.clone();
         let proofs = Arc::new(Mutex::new(Proofs::of(home, &bus)));
         let news = News::default();
         let engine = Engine::new(bus.clone(), checks, news.clone(), received);
@@ -219,6 +231,7 @@ impl Bridge {
             news,
             parts,
             engine: engine_door,
+            checks: chosen,
         })
     }
 
@@ -230,6 +243,10 @@ impl Bridge {
         Ending {
             engine: self.engine.clone(),
         }
+    }
+
+    pub fn own_checks(&self) -> OwnChecks {
+        OwnChecks(self.checks.clone())
     }
 
     pub fn address(&self) -> Address {

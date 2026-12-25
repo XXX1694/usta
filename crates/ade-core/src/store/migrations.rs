@@ -145,6 +145,7 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE sessions ADD COLUMN attention_fact TEXT;",
     "ALTER TABLE sessions ADD COLUMN rested_at INTEGER;
     ALTER TABLE sessions ADD COLUMN seen_at INTEGER;",
+    super::queue::TABLES,
 ];
 
 pub(super) fn supported_version() -> u32 {
