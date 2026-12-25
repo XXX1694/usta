@@ -23,7 +23,7 @@ use gpui_kit::{App, Context, Entity, Global, Task};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use crate::bridge;
-use crate::cockpit::{Cockpit, ForTheStage, PanelTab, question_beside};
+use crate::cockpit::{Cockpit, ForTheStage, PanelTab};
 use crate::demo;
 use crate::glass::Screen;
 use crate::panel::Panel;
@@ -263,9 +263,7 @@ fn hear(mut prompts: UnboundedReceiver<ForTheStage>, cx: &mut Context<Stage>) ->
                 }
                 ForTheStage::Commit(session, message) => stage.commits(session, &message, cx),
                 ForTheStage::Push(session) => stage.goes_to(road::Place::Pushed, session, cx),
-                ForTheStage::Prompt(session, text) if question_beside(&text).is_some() => {
-                    Stage::answers_beside(session, cx);
-                }
+                ForTheStage::Prompt(id, text) if side_talk::asks(&text) => Stage::whispers(id, cx),
                 ForTheStage::Prompt(_, text) if text.starts_with(COMMAND) => {}
                 ForTheStage::Prompt(session, text) => {
                     let events = stage.player.prompt(session, &text);

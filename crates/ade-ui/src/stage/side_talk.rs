@@ -4,6 +4,7 @@ use ade_core::{BusEvent, SessionId, Whisper};
 use gpui_kit::Context;
 
 use super::Stage;
+use crate::cockpit::question_beside;
 use crate::tokens::waits;
 
 const FIRST: &str = "In `lib/expenses/draft_queue.dart`. I read it at the start of this turn: a \
@@ -12,8 +13,12 @@ const THEN: &str = "Nobody asks for it by hand: `Connectivity` calls `flush` as 
      a network again. What fails stays in the queue.";
 const NOBODY: &str = "a1";
 
+pub(super) fn asks(text: &str) -> bool {
+    question_beside(text).is_some()
+}
+
 impl Stage {
-    pub(super) fn answers_beside(session: SessionId, cx: &mut Context<Self>) {
+    pub(super) fn whispers(session: SessionId, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(waits::A_DEED_IS_SEEN).await;
             this.update(cx, |stage, cx| {
