@@ -6,7 +6,6 @@ use ade_services::{
     Act, Blueprint, Condition, Danger, Holder, Line, News, Other, Page, Part, Plan, Port, Ready,
     Seen, Service, Taken,
 };
-use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity};
 
 use super::phones::named_in;
