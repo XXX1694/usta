@@ -212,14 +212,31 @@ async fn a_link_in_the_place_of_a_file_or_a_folder_is_not_followed() {
     assert_eq!(mode(others.path()), 0o755);
 }
 
+fn a_variable_of_this_window() -> String {
+    const CHANGED_BY_A_SHELL: [&str; 6] = ["PWD", "OLDPWD", "SHLVL", "_", "COLUMNS", "LINES"];
+    let handed_over = ["HOME", "LANG", "LOGNAME", "PATH", "SHELL", "TMPDIR", "USER"];
+    let is_usable = |name: &str| {
+        let is_plain = |it: char| it.is_ascii_uppercase() || it == '_';
+        name.chars().all(is_plain)
+            && !name.starts_with("LC_")
+            && !name.starts_with("RUST_")
+            && !CHANGED_BY_A_SHELL.contains(&name)
+            && !handed_over.contains(&name)
+    };
+    let all = ade_terminal::environment().into_iter();
+    let mut names = all.map(|(name, _)| name).filter(|name| is_usable(name));
+    names.next().expect("a variable of its own")
+}
+
 #[tokio::test]
 async fn a_program_gets_the_environment_of_its_window_and_nothing_older() {
     let room = Room::new();
     let mut window = Window::opens(&room).await;
-    let counts = "echo \"own $(env | grep -c '^CARGO_MANIFEST_DIR='), given $AGENT_KEY.\"; read x";
-    let mut screen = window.runs(counts).await;
+    let own = a_variable_of_this_window();
+    let counts = format!("echo \"own $(env | grep -c '^{own}='), given $AGENT_KEY.\"; read x");
+    let mut screen = window.runs(&counts).await;
     window.until(&mut screen, "own 1, given .").await;
-    let mut spawn = Spawn::of(TerminalId::new(), None, &shell(counts));
+    let mut spawn = Spawn::of(TerminalId::new(), None, &shell(&counts));
     spawn.env = vec![("AGENT_KEY".to_owned(), "k".to_owned())];
     let terminal = spawn.terminal;
     window.says(ToHost::Spawn(spawn)).await;
