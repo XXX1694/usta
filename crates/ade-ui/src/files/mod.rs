@@ -45,6 +45,7 @@ pub struct Files {
     in_front: Option<PathBuf>,
     focus: FocusHandle,
     at: Option<PathBuf>,
+    waits_for_a_place: bool,
     scroll: UniformListScrollHandle,
     filter: Filter,
     naming: Option<Naming>,
@@ -75,6 +76,7 @@ impl Files {
             in_front: None,
             focus: cx.focus_handle().tab_stop(true),
             at: None,
+            waits_for_a_place: false,
             scroll: UniformListScrollHandle::new(),
             filter: Filter::default(),
             naming: None,
@@ -174,7 +176,17 @@ impl Files {
             None if self.has_a_folder() => Rc::new(self.model.rows(naming.as_ref())),
             None => Rc::default(),
         };
+        if self.waits_for_a_place {
+            self.stands_somewhere();
+        }
         cx.notify();
+    }
+
+    fn stands_somewhere(&mut self) {
+        if self.at.is_none() {
+            self.at = self.rows.first().map(|row| row.path.clone());
+        }
+        self.waits_for_a_place = self.at.is_none();
     }
 
     fn place_of(&self, path: &Path) -> Option<usize> {
@@ -192,9 +204,7 @@ impl Files {
     }
 
     pub fn take_keyboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.at.is_none() {
-            self.at = self.rows.first().map(|row| row.path.clone());
-        }
+        self.stands_somewhere();
         self.focus.focus(window, cx);
         cx.notify();
     }
