@@ -1,6 +1,7 @@
 use gpui_kit::component::input::RopeExt as _;
 use gpui_kit::{Context, Window};
 
+use super::folds::opens_around;
 use super::{Document, bringing};
 use crate::cockpit::Where;
 use crate::editor::spot::Spot;
@@ -22,6 +23,7 @@ impl Document {
         };
         let place = spot.place_in(field.read(cx).text());
         field.update(cx, |field, cx| {
+            opens_around(field, place.start, cx);
             field.set_selected_range(place.clone(), cx);
         });
         self.going.shows = Some(place.start);

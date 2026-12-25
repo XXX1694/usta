@@ -665,3 +665,23 @@ ru = "внешний редактор"
 [format_on_save]
 en = "Format this language on save, on or off"
 ru = "Форматировать этот язык при сохранении, вкл или выкл"
+
+[fold_here]
+en = "Fold"
+ru = "Свернуть"
+
+[open_here]
+en = "Unfold"
+ru = "Развернуть"
+
+[fold_everything]
+en = "Fold everything"
+ru = "Свернуть всё"
+
+[open_everything]
+en = "Unfold everything"
+ru = "Развернуть всё"
+
+[folds_also]
+en = "collapse expand block lines"
+ru = "складка скрыть блок строки"

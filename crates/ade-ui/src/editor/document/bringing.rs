@@ -2,6 +2,8 @@ use ade_files::Spans;
 use gpui_kit::component::input::{EditorState, RopeExt as _};
 use gpui_kit::{App, Context, Entity, Window};
 
+use super::folds::{is_hidden, opens_around};
+
 struct Stays {
     place: usize,
     from_the_top: f64,
@@ -76,6 +78,9 @@ pub(super) fn bring(field: &Entity<EditorState>, edits: &Spans, window: &mut Win
 }
 
 pub(super) fn is_seen(field: &EditorState, place: usize) -> bool {
+    if is_hidden(field, place) {
+        return false;
+    }
     let Some(height) = height_of_a_line(field) else {
         return false;
     };
@@ -89,6 +94,7 @@ pub(super) fn shows(field: &Entity<EditorState>, place: usize, cx: &mut App) {
         let Some(height) = height_of_a_line(field) else {
             return;
         };
+        opens_around(field, place, cx);
         let seen = f64::from(f32::from(field.input_bounds().size.height));
         let middle = row_of(field, place) * height - (seen - height) / 2.;
         field.set_scroll_y_f64(-middle.max(0.), cx);

@@ -40,11 +40,19 @@ actions!(
         StepBack,
         StepAhead,
         OpenOutside,
-        FormatOnSave
+        FormatOnSave,
+        FoldHere,
+        OpenTheFold,
+        FoldEverything,
+        OpenEveryFold
     ]
 );
 
-pub(super) const NEED_A_FILE: [&str; 25] = [
+pub(super) const NEED_A_FILE: [&str; 29] = [
+    "usta::FoldHere",
+    "usta::OpenTheFold",
+    "usta::FoldEverything",
+    "usta::OpenEveryFold",
     "usta::FormatOnSave",
     "usta::OpenOutside",
     "usta::StepBack",
@@ -214,6 +222,30 @@ pub(super) fn commands() -> Vec<Command> {
             say::commands::open_outside_also,
             || Box::new(OpenOutside),
         ),
+        line(
+            say::commands::fold_here,
+            IconName::ChevronRight,
+            say::commands::folds_also,
+            || Box::new(FoldHere),
+        ),
+        line(
+            say::commands::open_here,
+            IconName::ChevronDown,
+            say::commands::folds_also,
+            || Box::new(OpenTheFold),
+        ),
+        line(
+            say::commands::fold_everything,
+            IconName::ChevronRight,
+            say::commands::folds_also,
+            || Box::new(FoldEverything),
+        ),
+        line(
+            say::commands::open_everything,
+            IconName::ChevronDown,
+            say::commands::folds_also,
+            || Box::new(OpenEveryFold),
+        ),
     ]
 }
 
@@ -241,6 +273,8 @@ pub(super) fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("f2", RenameSymbol, here),
         KeyBinding::new("cmd-.", ToggleCodeActions, here),
         KeyBinding::new("cmd-l", GiveToTheChat, here),
+        KeyBinding::new("cmd-alt-[", FoldHere, here),
+        KeyBinding::new("cmd-alt-]", OpenTheFold, here),
         KeyBinding::new("cmd-shift-f", FindInProject, None),
         KeyBinding::new("cmd-shift-f", FindInProject, here),
     ]
@@ -283,6 +317,18 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
     });
     on_the_page::<ChooseEverySame>(shell, handle, cx, |page, window, cx| {
         page.shapes(window, cx, |it, _, cx| it.chooses_every_same(cx));
+    });
+    on_the_page::<FoldHere>(shell, handle, cx, |page, window, cx| {
+        page.shapes(window, cx, |it, _, cx| it.folds_here(cx));
+    });
+    on_the_page::<OpenTheFold>(shell, handle, cx, |page, window, cx| {
+        page.shapes(window, cx, |it, _, cx| it.opens_here(cx));
+    });
+    on_the_page::<FoldEverything>(shell, handle, cx, |page, window, cx| {
+        page.shapes(window, cx, |it, _, cx| it.folds_everything(cx));
+    });
+    on_the_page::<OpenEveryFold>(shell, handle, cx, |page, window, cx| {
+        page.shapes(window, cx, |it, _, cx| it.opens_everything(cx));
     });
     on_the_page::<FindInFile>(shell, handle, cx, |page, window, cx| {
         page.finds(false, window, cx);

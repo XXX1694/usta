@@ -1,11 +1,13 @@
 mod after_a_crash;
 mod bringing;
 mod contest;
+mod folds;
 mod git_marks;
 mod going;
 mod keeping;
 mod looking;
 mod mistakes;
+mod pair;
 mod places;
 mod rooms;
 mod saving;
@@ -33,6 +35,7 @@ use self::keeping::Keeping;
 pub use self::looking::Lit;
 use self::looking::{Looking, News};
 use self::mistakes::Mistakes;
+use self::pair::Pair;
 use self::rooms::Rooms;
 use self::saving::Saving;
 use self::stops::Stops;
@@ -46,7 +49,7 @@ struct Page {
     access: Access,
     trouble: Option<Reason>,
     is_left: bool,
-    _hears: [Subscription; 2],
+    _hears: [Subscription; 3],
 }
 
 enum Body {
@@ -72,6 +75,7 @@ pub struct Document {
     going: Going,
     git: GitMarks,
     mistakes: Mistakes,
+    pair: Pair,
     stops: Stops,
 }
 
@@ -103,6 +107,7 @@ impl Document {
             going: Going::default(),
             git: GitMarks::default(),
             mistakes: Mistakes::default(),
+            pair: Pair::default(),
             stops: Stops::in_a_window(window.window_handle()),
         }
     }
@@ -243,7 +248,9 @@ impl Document {
         let name = self.path.to_string_lossy();
         let field = cx.new(|cx| super::field(&name, text.to_string(), window, cx));
         field.update(cx, |field, cx| field.set_selected_range(cursor, cx));
+        self.pair = Pair::default();
         let hears = [
+            cx.observe(&field, |this, _, cx| this.pairs_up(cx)),
             cx.subscribe(&field, |this, _, event: &InputEditsEvent, cx| {
                 this.hears_the_edits(event, cx);
             }),
@@ -276,6 +283,7 @@ impl Document {
         self.steps_back(&text);
         self.marks_follow(cx);
         self.lays_the_mistakes(cx);
+        self.pairs_up_again(cx);
         cx.emit(Happening::Typed);
         self.news.follows(&text);
         let Body::Text(page) = &mut self.body else {
