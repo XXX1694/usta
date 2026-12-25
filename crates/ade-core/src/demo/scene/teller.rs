@@ -279,6 +279,7 @@ impl Teller {
             question: question.to_owned(),
             options: options.iter().map(|option| (*option).to_owned()).collect(),
             answer,
+            about: Vec::new(),
         };
         let event = self
             .event(self.main, TraceKind::Question, question)

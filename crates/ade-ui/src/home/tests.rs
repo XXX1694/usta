@@ -136,6 +136,7 @@ fn question(session: &TaskSession) -> BusEvent {
         question: "Which port?".to_owned(),
         options: vec!["3000".to_owned(), "8080".to_owned()],
         answer: None,
+        about: Vec::new(),
     };
     asks(session, TraceKind::Question, payload)
 }

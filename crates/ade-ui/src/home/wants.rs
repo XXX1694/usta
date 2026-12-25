@@ -122,6 +122,7 @@ mod tests {
             question: "Which port?".to_owned(),
             options,
             answer: None,
+            about: Vec::new(),
         })
     }
 

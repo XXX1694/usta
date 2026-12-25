@@ -177,6 +177,8 @@ pub enum TracePayload {
         request_id: String,
         question: String,
         options: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        about: Vec<String>,
         answer: Option<QuestionAnswer>,
     },
     Drawing {

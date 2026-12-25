@@ -105,6 +105,7 @@ fn question(of: &TaskSession, request: &str, answer: Option<QuestionAnswer>) -> 
         question: text.clone(),
         options: ["One", "Two", "Three"].map(str::to_owned).to_vec(),
         answer,
+        about: Vec::new(),
     })
 }
 

@@ -249,6 +249,7 @@ fn question_payloads_and_user_replies_round_trip() {
         question: "How should it be triggered?".to_owned(),
         options: vec!["Gesture".to_owned(), "Keyboard shortcut".to_owned()],
         answer: Some(ade_core::QuestionAnswer::Chosen { index: 1 }),
+        about: Vec::new(),
     });
     let text = serde_json::to_string(&question).unwrap();
     assert_eq!(serde_json::from_str::<TraceEvent>(&text).unwrap(), question);

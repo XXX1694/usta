@@ -1,7 +1,7 @@
 use super::act::Act;
 use super::ground::Place;
 use super::{Wish, from};
-use crate::asked::{ASKED_BYTES, revealed};
+use crate::asked::{ASKED_BYTES, Asked, revealed};
 use crate::deeds;
 
 const CUT: char = '…';
@@ -30,6 +30,16 @@ fn host_of(url: &str) -> String {
     let kept: String = host.chars().take(LONGEST_HOST).collect();
     let cut = if is_long { "…" } else { "" };
     format!("{}{cut}", revealed(&kept))
+}
+
+impl Wish {
+    pub fn asked(tool: &str, detail: &str, asked: Option<&Asked>) -> Self {
+        let known = asked.and_then(|asked| asked.wish.clone());
+        known.unwrap_or_else(|| match asked {
+            Some(asked) if asked.hidden > 0 => Self::default(),
+            _ => Self::of_request(tool, detail),
+        })
+    }
 }
 
 impl Request<'_> {
