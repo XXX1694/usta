@@ -2,7 +2,7 @@ use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::{AgentStatus, BusEvent, ToolStatus, TraceEvent, TraceKind, TracePayload};
+use ade_core::{AgentStatus, BusEvent, ToolStatus, TraceKind, TracePayload};
 use ade_ui::editor::desk::How;
 use ade_ui::editor::follow::Pace;
 use gpui_kit::TestAppContext;
@@ -30,7 +30,7 @@ impl Yard<'_> {
         frame(self.cx);
     }
 
-    fn begins_to_edit(&mut self, name: &str, helper: Option<&str>) {
+    fn begins_to_edit(&mut self, name: &str) {
         let path = self.path(name).to_string_lossy().into_owned();
         let input = serde_json::json!({ "file_path": path, "old_string": "line 9" });
         let event = trace(&self.session, TraceKind::ToolCall, "Edits a file").with_payload(
@@ -41,10 +41,6 @@ impl Yard<'_> {
                 status: ToolStatus::Running,
             },
         );
-        let event = TraceEvent {
-            agent_id: helper.map(str::to_owned),
-            ..event
-        };
         feed(&self.shell, self.cx, vec![BusEvent::Trace(Arc::new(event))]);
         frame(self.cx);
         frame(self.cx);
@@ -180,7 +176,7 @@ fn an_edit_that_was_broken_off_does_not_hold_the_page(cx: &mut TestAppContext) {
     let mut yard = yard(cx, &SHOP);
     yard.reads_a_file("README.md");
     yard.presses("cmd-alt-f");
-    yard.begins_to_edit("lib/a.dart", None);
+    yard.begins_to_edit("lib/a.dart");
     assert_eq!(yard.shown().as_deref(), Some("a.dart"));
     yard.waits(1_600);
     yard.edits("lib/b.dart", 5);
