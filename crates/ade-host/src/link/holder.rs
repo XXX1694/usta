@@ -9,12 +9,13 @@ use ade_core::{StoreAsk, TerminalId, WindowId};
 use ade_terminal::FarEnd;
 use tokio::io::AsyncWriteExt as _;
 use tokio::net::UnixStream;
-use tokio::net::unix::OwnedReadHalf;
+use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::sleep;
 
 use super::lent::Lent;
 use super::speech::{Answer, Speech};
+use super::unsaid::Unsaid;
 use crate::frame::{Frame, LONGEST_FROM_A_WINDOW};
 use crate::place::Place;
 use crate::serve::BUILD;
@@ -57,6 +58,7 @@ pub(super) struct Holder {
     pub(super) speech: Speech,
     pub(super) lent: Lent,
     pub(super) is_back: bool,
+    pub(super) unsaid: Unsaid,
 }
 
 enum Left {
@@ -128,6 +130,11 @@ impl Holder {
         for terminal in self.still_there(&welcome) {
             says(&mut to, &ToHost::Attach(terminal)).await?;
         }
+        for order in self.unsaid.again(&welcome) {
+            if self.is_still_wanted(&order) {
+                self.gives(&mut to, order).await?;
+            }
+        }
         let left = loop {
             let is_waiting = self.is_a_frame_held_back();
             tokio::select! {
@@ -138,8 +145,7 @@ impl Holder {
                 order = self.given.recv() => match order {
                     Some(Order::Say(order)) => {
                         if self.fits(&order) {
-                            self.notes(&order);
-                            says(&mut to, &order).await?;
+                            self.gives(&mut to, order).await?;
                         }
                     }
                     Some(Order::Write(ask, answer)) => {
@@ -198,11 +204,38 @@ impl Holder {
         }
     }
 
+    async fn gives(&mut self, to: &mut OwnedWriteHalf, order: ToHost) -> io::Result<()> {
+        self.unsaid.is_to_be_said(&order);
+        if let Err(error) = says(to, &order).await {
+            self.was_not_said(order);
+            return Err(error);
+        }
+        self.notes(&order);
+        Ok(())
+    }
+
+    fn was_not_said(&mut self, order: ToHost) {
+        if let ToHost::Input(terminal, bytes) = &order {
+            if let Some(kept) = held(&self.ends).get(terminal) {
+                kept.end.was_not_given(bytes.len() as u64);
+            }
+        } else {
+            self.unsaid.keeps(order);
+        }
+    }
+
+    fn is_still_wanted(&self, order: &ToHost) -> bool {
+        match order {
+            ToHost::Spawn(spawn) => held(&self.ends).contains_key(&spawn.terminal),
+            _ => true,
+        }
+    }
+
     fn fits(&self, order: &ToHost) -> bool {
         let (terminal, bytes) = match order {
             ToHost::Input(terminal, bytes) => (terminal, bytes),
-            ToHost::Spawn(spawn) => return held(&self.ends).contains_key(&spawn.terminal),
-            _ => return true,
+            ToHost::Palette(shades) => return !self.unsaid.was_told_of(shades),
+            _ => return self.is_still_wanted(order),
         };
         let is_short = bytes.len() + NAMED < LONGEST_FROM_A_WINDOW;
         if !is_short && let Some(kept) = held(&self.ends).get(terminal) {
@@ -299,3 +332,6 @@ async fn says(to: &mut (impl tokio::io::AsyncWrite + Unpin), order: &ToHost) -> 
     let frame = order.frame().map_err(io::Error::other)?;
     to.write_all(&frame.bytes()?).await
 }
+
+#[cfg(test)]
+mod tests;

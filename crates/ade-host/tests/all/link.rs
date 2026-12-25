@@ -6,10 +6,11 @@ use ade_core::{
 };
 use ade_host::wire::LedgerIs;
 use ade_host::{Link, holder};
-use ade_terminal::{GridSize, Terminal, TerminalEvent};
+use ade_terminal::{GridSize, Rgb, Terminal, TerminalEvent};
 use tokio::net::UnixStream;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedReceiver;
+use tokio::time::timeout;
 
 use crate::window::{PATIENCE, Room, Window, program, shell};
 
@@ -263,4 +264,37 @@ async fn what_was_said_to_a_dying_host_is_said_to_the_next_one() {
         *link.missed().borrow() > 0,
         "the window reads the store anew"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_terminal_nobody_waited_for_does_not_stay_at_the_host() {
+    let room = Room::new();
+    let link = links(&room, WindowId::new());
+    let given_up = link.opens(None, shell("sleep 600"));
+    assert!(timeout(Duration::ZERO, given_up).await.is_err());
+    let (_next, _events) = link.opens(None, shell("sleep 600")).await.unwrap();
+    let begun = Instant::now();
+    loop {
+        let known = Window::opens(&room).await.welcome.terminals;
+        if known.iter().filter(|seen| seen.ended.is_none()).count() == 1 {
+            break;
+        }
+        assert!(begun.elapsed() < PATIENCE, "{known:?}");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_program_learns_the_colours_the_window_wears_now() {
+    let room = Room::new();
+    let link = links(&room, WindowId::new());
+    let script = "read go; stty raw -echo; printf '\\033]11;?\\007'; \
+                  dd bs=1 count=24 2>/dev/null | tr -d '\\033\\007'; sleep 600";
+    let options = shell(script);
+    let mut palette = options.palette;
+    let (terminal, _events) = link.opens(None, options).await.unwrap();
+    palette.background = Rgb::new(0x12, 0x34, 0x56);
+    terminal.set_palette(palette);
+    terminal.send_text("go\r");
+    shows(&terminal, "rgb:1212/3434/5656").await;
 }

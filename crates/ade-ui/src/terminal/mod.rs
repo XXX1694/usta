@@ -29,6 +29,7 @@ use self::ime::TerminalInput;
 use self::paint::{Frame, Metrics, Scene};
 use crate::closed;
 use crate::fill;
+use crate::look::Look;
 use crate::prefs;
 use crate::terminals::Seat;
 use crate::theme::layout;
@@ -123,6 +124,7 @@ impl TerminalView {
         let launched_at = time::now();
         let spare = Some((seat.clone(), options.clone()));
         let pump = Self::pump(seat, options, cx);
+        cx.observe_global::<Look>(Self::takes_the_colours).detach();
         let focus_changes = [
             cx.on_focus(&focus, window, |this, _, cx| this.focus_changed(true, cx)),
             cx.on_blur(&focus, window, |this, _, cx| this.focus_changed(false, cx)),
@@ -156,6 +158,17 @@ impl TerminalView {
         if let Link::Live(terminal) = &self.link {
             terminal.ends();
         }
+    }
+
+    fn takes_the_colours(&mut self, cx: &mut Context<Self>) {
+        let palette = palette::palette(cx);
+        if let Link::Live(terminal) = &self.link {
+            terminal.set_palette(palette);
+        }
+        let spare = self.spare.take();
+        self.spare = spare.map(|(seat, options)| (seat, options.with_palette(palette)));
+        self.stale = true;
+        cx.notify();
     }
 
     pub fn is_running(&self) -> bool {
@@ -207,6 +220,7 @@ impl TerminalView {
     }
 
     fn attach(&mut self, terminal: Terminal, cx: &mut Context<Self>) {
+        terminal.set_palette(palette::palette(cx));
         self.link = Link::Live(terminal);
         self.stale = true;
         cx.emit(TerminalViewEvent::Started);

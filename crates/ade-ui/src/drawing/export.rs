@@ -11,10 +11,11 @@ use gpui_kit::{
 };
 use image::{DynamicImage, RgbaImage};
 
-use super::ink::hex;
+use super::ink::{self, hex};
 use super::laid::{Laying, Sheet, lay};
 use super::paint::sign;
 use crate::assets::FineIcons;
+use crate::look::{self, ActiveLook as _, Placed};
 use crate::toasts::{self, Toast};
 
 const ROOM: f32 = 600.0;
@@ -34,7 +35,9 @@ fn body_of(kind: Kind) -> Option<String> {
 
 fn written(sheet: &Sheet, figure: &Figure, cx: &App) -> String {
     if let Body::Picture(picture) = &sheet.drawing.body {
-        return on_ground(picture, &hex(Ink::Ground, cx));
+        let Placed { picture, ground } = look::place(cx.look(), picture.clone());
+        let ground = ground.map_or_else(|| hex(Ink::Ground, cx), ink::written);
+        return on_ground(&picture, &ground);
     }
     let palette = Palette {
         ink: &|own| hex(own, cx),

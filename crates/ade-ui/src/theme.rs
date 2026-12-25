@@ -1,6 +1,7 @@
 use gpui_kit::App;
 
 use crate::look;
+use crate::prefs;
 
 pub const UI_FONT: &str = ".SystemUIFont";
 #[cfg(target_os = "macos")]
@@ -10,7 +11,9 @@ pub const MONO_FONT: &str = "JetBrains Mono";
 pub const TERMINAL_FONT: &str = "JetBrains Mono";
 
 pub fn apply(cx: &mut App, bundled_fonts: bool) {
-    look::wear(look::black(), bundled_fonts, cx);
+    let choice = prefs::read(cx).look.clone();
+    look::wear(look::usual(), bundled_fonts, cx);
+    look::follow(&choice, cx);
 }
 
 pub mod layout {
