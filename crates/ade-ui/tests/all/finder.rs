@@ -196,3 +196,13 @@ fn the_files_that_were_open_stand_there_before_a_letter_is_typed(cx: &mut TestAp
     assert_eq!(yard.front().as_deref(), Some("settle_up.dart"));
     assert_eq!(yard.view(), CenterView::Code);
 }
+
+#[gpui_kit::test]
+fn the_first_row_is_the_one_that_enter_takes_after_every_letter(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.presses("cmd-p");
+    yard.presses("down down");
+    yard.says("sett");
+    yard.presses("enter");
+    assert_eq!(yard.front().as_deref(), Some("settle_up.dart"));
+}
