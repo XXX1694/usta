@@ -9,6 +9,7 @@ mod choices;
 mod commands;
 mod commits;
 mod devices;
+mod door;
 mod earlier;
 mod exits;
 mod farewell;
@@ -29,6 +30,7 @@ mod manage;
 mod navigation;
 mod outlived;
 mod pages;
+mod ports;
 mod questions;
 mod readiness;
 mod rehouse;
@@ -84,7 +86,7 @@ pub(crate) use review::{FETCH_LINE, PUSH_LINE};
 pub use review::{GitAction, GitNote};
 pub use run::RunState;
 pub use setup::{ProjectSetup, Saved};
-pub use slots::{LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
+pub use slots::{Along, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use start::Link;
 pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;
@@ -143,6 +145,7 @@ pub struct Cockpit {
     slots: slots::Slots,
     sharing: sharing::Sharing,
     servers: server::Servers,
+    ports: ports::Ports,
     lacks: lacks::Lacks,
     devices: devices::Devices,
     desk: Entity<Desk>,
@@ -202,6 +205,7 @@ impl Cockpit {
             slots: slots::Slots::default(),
             sharing: sharing::Sharing::default(),
             servers: server::Servers::default(),
+            ports: ports::Ports::default(),
             lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),
             desk: cx.new(|_| Desk::default()),

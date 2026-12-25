@@ -4,8 +4,8 @@ mod print;
 
 use std::collections::{BTreeSet, HashSet};
 use std::ffi::OsStr;
-use std::fs;
-use std::io::ErrorKind;
+use std::fs::{self, OpenOptions};
+use std::io::{ErrorKind, Write as _};
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 
@@ -43,6 +43,33 @@ pub fn stays_in_the_project(project: &Path) -> Result<Vec<String>, GitError> {
         .map(|path| path.to_string_lossy().into_owned())
         .filter(|path| is_private(path))
         .collect())
+}
+
+pub fn begin_list(project: &Path, names: &[String]) -> Result<(), GitError> {
+    let lines: String = names.iter().map(|name| as_a_pattern(name) + "\n").collect();
+    let begun = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(project.join(LIST))
+        .and_then(|mut list| list.write_all(lines.as_bytes()));
+    match begun {
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(()),
+        begun => Ok(begun?),
+    }
+}
+
+fn as_a_pattern(name: &str) -> String {
+    let mut pattern = String::from("/");
+    for letter in name.chars() {
+        if ['\\', '*', '?', '['].contains(&letter) {
+            pattern.push('\\');
+        }
+        pattern.push(letter);
+    }
+    if pattern.ends_with(' ') {
+        pattern.insert(pattern.len() - 1, '\\');
+    }
+    pattern
 }
 
 pub(crate) fn files(project: &Path) -> Result<Vec<PathBuf>, GitError> {

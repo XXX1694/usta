@@ -103,6 +103,7 @@ fn tidy(yard: &Yard, in_use: &Holders) -> Result<Vec<LeftBehind>, GitError> {
     let collected = pool.collect_after(in_use, Duration::ZERO, |worktree| {
         yard.takes_its_hooks_from(worktree);
     })?;
+    yard.frees_the_ports();
     let slots = pool.slots()?.into_iter();
     slots
         .filter(|slot| collected.kept_files.contains(&slot.index))
@@ -118,6 +119,7 @@ fn tidy(yard: &Yard, in_use: &Holders) -> Result<Vec<LeftBehind>, GitError> {
 
 fn remove(yard: &Yard, in_use: &Holders, left: &LeftBehind, fate: Fate) -> Result<(), GitError> {
     let pool = yard.pool()?.ok_or(GitError::NoSuchSlot(left.index))?;
-    pool.remove(left.index, in_use, (&left.files, fate))
-        .map(|_| ())
+    pool.remove(left.index, in_use, (&left.files, fate))?;
+    yard.frees_the_ports();
+    Ok(())
 }

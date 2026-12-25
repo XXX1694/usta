@@ -47,7 +47,7 @@ pub use asked::{Asked, AskedKind};
 pub use bus::{
     Arrives, BusEvent, BusQueue, BusRecv, BusSubscription, Crossing, EventBus, Listening, Way,
 };
-pub use checkpoint::{Checkpoint, CheckpointNews, GoBack, WentBack};
+pub use checkpoint::{Checkpoint, CheckpointNews, Foreseen, GoBack, Mine, Moment, Stays, WentBack};
 pub use child_output::{ChildOutput, output_of};
 pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged};
 pub use error::{StoreError, StoreTrouble};

@@ -171,7 +171,7 @@ fn a_web_preview_opens_only_web_addresses(cx: &mut TestAppContext) {
     frame(cx);
     desk.cockpit.read_with(cx, |cockpit, _| {
         assert_eq!(
-            cockpit.preview_address(desk.session),
+            cockpit.preview_address(desk.session).as_deref(),
             Some("file:///etc/passwd")
         );
     });

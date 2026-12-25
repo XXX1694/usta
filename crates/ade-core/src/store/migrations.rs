@@ -145,6 +145,11 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE sessions ADD COLUMN attention_fact TEXT;",
     "ALTER TABLE sessions ADD COLUMN rested_at INTEGER;
     ALTER TABLE sessions ADD COLUMN seen_at INTEGER;",
+    "CREATE TABLE copy_ports (
+        first INTEGER PRIMARY KEY NOT NULL,
+        copy TEXT UNIQUE NOT NULL,
+        since INTEGER NOT NULL
+    );",
 ];
 
 pub(super) fn supported_version() -> u32 {

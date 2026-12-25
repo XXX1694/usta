@@ -107,6 +107,8 @@ pub const SESSION_NOTICE_ALSO: &str = "session-notice-also";
 pub const SESSION_NOTICE_DETAILS: &str = "session-notice-details";
 pub const SESSION_NOTICE_COPY: &str = "session-notice-copy";
 pub const SESSION_NOTICE_RAW: &str = "session-notice-raw";
+pub const SESSION_ALONG_MAIN: &str = "session-along-main";
+pub const SESSION_ALONG_ALSO: &str = "session-along-also";
 pub const SESSION_INSTALL_HOOKS: &str = "session-install-hooks";
 
 pub fn gallery_section(title: &str) -> ElementId {
