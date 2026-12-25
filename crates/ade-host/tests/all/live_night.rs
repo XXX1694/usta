@@ -8,7 +8,7 @@ use ade_core::{
     BusEvent, ModelChoice, PermissionMode, Project, QuestionAnswer, QueueAsk, QueueDo, QueueDraft,
     QueueStep, QueuedTask, Store, TaskCheck, TraceEvent, TracePayload, UserReply,
 };
-use ade_host::launch::Kit;
+use ade_host::launch::{Kit, NightPhone};
 use ade_host::wire::{LedgerIs, Outfit, ToHost, ToWindow};
 use ade_host::{Place, reach, stop_for_the_person};
 
@@ -93,6 +93,7 @@ impl Ground {
     }
 
     fn outfit(&self) -> Outfit {
+        phone: NightPhone::default(),
         let installer = Installer::new(Forwarder::at(self.data.path()));
         let mut kit = Kit::plain(env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_owned()));
         kit.status_line = Some(installer.for_one_session());
