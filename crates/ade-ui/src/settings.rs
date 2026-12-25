@@ -18,6 +18,7 @@ use crate::key_caps::key_caps;
 use crate::page::{self, Aside, Leaf, Opening};
 use crate::prefs;
 use crate::shortcuts::{self, Command};
+use crate::sounds;
 use crate::tokens::{Type, size, space};
 use crate::words::Words as _;
 
@@ -257,6 +258,12 @@ fn attention(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
                 cx,
             ),
             page::setting(
+                say::settings::sounds,
+                Aside::told(say::settings::sounds_when()),
+                sounds_choice(chosen.sounds, cx),
+                cx,
+            ),
+            page::setting(
                 say::settings::reduce_motion,
                 motion_aside(chosen.reduce_motion),
                 motion_choice(chosen.reduce_motion, cx),
@@ -265,6 +272,20 @@ fn attention(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
         ],
         cx,
     )
+}
+
+fn sounds_choice(on: bool, cx: &App) -> Div {
+    let listen = Button::new(ids::SETTINGS_LISTEN)
+        .label(say::settings::listen())
+        .word(cx.theme().muted_foreground, cx)
+        .on_click(|_, _, cx| sounds::listen(cx));
+    let switch = switch(
+        ids::SETTINGS_SOUNDS,
+        say::settings::sounds(),
+        on,
+        |prefs, on| prefs.sounds = on,
+    );
+    h_flex().gap(space::S2).child(listen).child(switch)
 }
 
 fn allowed_by_macos(cx: &App) -> Button {
