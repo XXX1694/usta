@@ -218,9 +218,8 @@ fn a_low_battery_lets_nothing_new_begin_and_leaves_who_works() {
 #[test]
 fn without_a_network_nothing_new_begins() {
     let mut yard = Yard::quiet();
-    let waits = yard.puts(QueueStep::Waiting, |_| {});
-    assert_eq!(yard.looks(waits), Look::Goes);
+    assert_eq!(yard.looks(|_| {}), Look::Goes);
     yard.is_offline = true;
     let offline = QueueReason::Fault(Cause::Offline);
-    assert_eq!(yard.looks(waits), Look::Waits(offline));
+    assert_eq!(yard.looks(|_| {}), Look::Waits(offline));
 }
