@@ -3,11 +3,9 @@ use std::time::{Duration, Instant};
 use ade_core::asked::revealed;
 use ade_core::{EventId, TraceEvent, TracePayload};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::ActiveTheme;
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, App, Context, Div, Pixels, Role, SharedString, TestSupportExt, Window, div,
-};
+use gpui_kit::{AnyElement, App, Context, Pixels, Role, SharedString, TestSupportExt, Window, div};
 
 use super::SessionView;
 use super::arrivals::{Closed, closing};
@@ -65,13 +63,18 @@ impl SessionView {
         let Some((before, _)) = before.filter(|_| is_fresh) else {
             return;
         };
-        let event = self.event_of(card, cx);
+        let is_allowed = self
+            .event_of(card, cx)
+            .is_some_and(|event| allowed_command(event).is_some());
+        let another_asks = self
+            .shown
+            .is_some_and(|session| self.cockpit.read(cx).has_open_card(session));
         let leaving = Leaving {
             card,
             after: before.key(),
             before: Shape::of(&before),
             closed,
-            stays: event.is_some_and(|event| allowed_command(event).is_some()),
+            stays: is_allowed && !another_asks,
         };
         if leaving.stays {
             self.wake_to_leave(leaving.stands_until() - at, cx);
@@ -126,14 +129,13 @@ impl SessionView {
         let event = self.event_of(leaving.card, cx)?;
         let command = first_line(allowed_command(event)?);
         let word = self.word_of(leaving.card, cx);
-        let theme = cx.theme();
-        let said = Div::flex(div())
+        let said = h_flex()
             .gap(space::S2)
             .child(
                 mono(command, cx)
+                    .line_height(sheet::ENTRY)
                     .min_w_0()
-                    .truncate()
-                    .text_color(theme.foreground),
+                    .truncate(),
             )
             .child(div().flex_none().child(word));
         let row = entry::answered(

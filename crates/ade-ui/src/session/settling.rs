@@ -6,6 +6,7 @@ use super::SessionView;
 use crate::tokens::{motion, space};
 
 pub(super) struct Settling {
+    was_followed: bool,
     _ends: Task<()>,
 }
 
@@ -13,13 +14,12 @@ const FOOT_IS_MEASURED: Duration = motion::BASE;
 
 impl SessionView {
     pub(super) fn follows_the_end(&self) -> bool {
-        self.settling.is_some() || self.list.is_following_tail()
+        let was_followed = self.settling.as_ref().map(|settling| settling.was_followed);
+        was_followed.unwrap_or_else(|| self.list.is_following_tail())
     }
 
     pub(super) fn settles(&mut self, cx: &mut Context<Self>) {
-        if !self.follows_the_end() {
-            return;
-        }
+        let was_followed = self.follows_the_end();
         let lasts = match cx.reduce_motion() {
             true => FOOT_IS_MEASURED,
             false => motion::LEAVES + motion::STEP,
@@ -29,14 +29,20 @@ impl SessionView {
             over.await;
             let _ = this.update(cx, |view, cx| view.has_settled(cx));
         });
-        self.settling = Some(Settling { _ends });
+        self.settling = Some(Settling {
+            was_followed,
+            _ends,
+        });
     }
 
     fn has_settled(&mut self, cx: &mut Context<Self>) {
+        let was_followed = self.follows_the_end();
         self.settling = None;
         self.last_seen = None;
-        if self.text_stands() {
-            self.list.set_follow_mode(FollowMode::Tail);
+        match (self.text_stands(), was_followed) {
+            (true, true) => self.list.set_follow_mode(FollowMode::Tail),
+            (true, false) => self.measure_the_end_once(),
+            (false, _) => {}
         }
         cx.notify();
     }

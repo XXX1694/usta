@@ -22,7 +22,7 @@ use crate::ids;
 use crate::motion::Reveal;
 use crate::role::Role;
 use crate::status::agent_name;
-use crate::tokens::{size, space};
+use crate::tokens::{sheet as paper, size, space};
 use crate::widgets::mono;
 use crate::words::Words as _;
 
@@ -62,7 +62,7 @@ fn answered(
     let said = if plan {
         div().child(detail)
     } else {
-        mono(detail, cx)
+        mono(detail, cx).line_height(paper::ENTRY)
     };
     let body = h_flex()
         .gap(space::S2)

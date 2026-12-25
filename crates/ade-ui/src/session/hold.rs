@@ -49,6 +49,7 @@ pub(super) struct Hold {
     measured: Rc<RefCell<Measured>>,
     last: Cell<Option<(EventId, Pixels)>>,
     is_under: Cell<bool>,
+    measures_once: bool,
 }
 
 impl SessionView {
@@ -67,8 +68,16 @@ impl SessionView {
 
     pub(super) fn hold_the_text(&mut self) {
         if self.follows_the_end() {
-            self.hold.anchor = self.hold.measured.borrow().seen;
+            self.hold_where_it_stands();
         }
+    }
+
+    pub(super) fn hold_where_it_stands(&mut self) {
+        self.hold.anchor = self.hold.measured.borrow().seen;
+    }
+
+    pub(super) fn measure_the_end_once(&mut self) {
+        self.hold.measures_once = true;
     }
 
     pub(super) fn text_stands(&self) -> bool {
@@ -86,9 +95,10 @@ impl SessionView {
     }
 
     pub(super) fn begin_frame(&mut self) {
+        let measures = std::mem::take(&mut self.hold.measures_once);
         self.hold.frame = Frame {
             entries: self.list.item_count(),
-            at_the_end: self.follows_the_end(),
+            at_the_end: self.follows_the_end() || self.settling.is_some() || measures,
         };
     }
 

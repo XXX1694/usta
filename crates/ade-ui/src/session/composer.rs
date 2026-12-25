@@ -94,6 +94,7 @@ pub(super) fn composer(
             .is_some_and(Wait::is_firm);
     let can_stop = view.cockpit.read(cx).can_interrupt(session.id, cx);
     let folded = block == Some(SendBlock::CardOpen);
+    let leans_in = view.leans_in || !view.has_nothing_to_say(cx);
     let hint = |ready: &'static str| match block {
         None => ready,
         Some(SendBlock::NotRunning) if takes => GOES_AFTER,
@@ -110,6 +111,7 @@ pub(super) fn composer(
     let is_promised = view.shelf.is_promised(session.id);
     let shelf = shelf::shelf(view, session.id, window, cx);
     let is_landed_on = view.shelf.is_landed_on();
+    let is_lit = (focused && (!folded || leans_in)) || is_landed_on;
     let controls = Controls {
         view: cx.entity(),
         session,
@@ -163,13 +165,15 @@ pub(super) fn composer(
         send
     };
     let frame = composer_keys::bound(
-        shell(edge_of(focused || is_landed_on, goal_mode, folded, cx)).id(ids::COMPOSER),
+        shell(edge_of(is_lit, goal_mode, folded, cx)).id(ids::COMPOSER),
         cx,
     )
     .capture_key_up(cx.listener(SessionView::enter_let_go))
     .on_mouse_down(
         MouseButton::Left,
         cx.listener(|view, _, window, cx| {
+            view.leans_in = true;
+            cx.notify();
             view.composer
                 .update(cx, |composer, cx| composer.focus(window, cx));
         }),

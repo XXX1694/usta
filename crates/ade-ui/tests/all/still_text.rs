@@ -9,7 +9,8 @@ use ade_core::{
 use ade_ui::{Shell, ids, stage};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    ElementId, Entity, Pixels, Subscription, TestAppContext, VisualTestContext, px, size,
+    ElementId, Entity, Pixels, ScrollDelta, Subscription, TestAppContext, VisualTestContext, point,
+    px, size,
 };
 use serde_json::json;
 
@@ -19,6 +20,7 @@ use crate::support::{cockpit, command, frame, open_on, trace};
 
 const SIZES: [(f32, f32); 3] = [(1440., 900.), (1000., 700.), (880., 640.)];
 const FRAMES: usize = 38;
+const UNTIL_THE_ROW_LEFT: usize = 130;
 const A_BREATH: Pixels = px(1.);
 const ASKS_FOR: &str = "npm install left-pad";
 
@@ -123,10 +125,20 @@ impl Desk<'_> {
     }
 
     fn stands_still(&mut self, told: Vec<TraceEvent>, status: AgentStatus, what: &str) {
+        self.stands_still_for(FRAMES, told, status, what);
+    }
+
+    fn stands_still_for(
+        &mut self,
+        frames: usize,
+        told: Vec<TraceEvent>,
+        status: AgentStatus,
+        what: &str,
+    ) {
         let before = self.top();
         let (seen, _watch) = self.watched();
         self.tell(told, status);
-        for _ in 0..FRAMES {
+        for _ in 0..frames {
             let top = self.top();
             seen.borrow_mut().push(top);
             pass(1, self.cx);
@@ -284,4 +296,115 @@ fn the_end_is_followed_again_after_an_answer(cx: &mut TestAppContext) {
     pass(FRAMES, desk.cx);
     assert!(desk.shows(ids::timeline_event(last)));
     assert!(!desk.shows(ids::JUMP_TO_LATEST));
+}
+
+#[gpui_kit::test]
+fn an_answer_with_reduced_motion_does_not_move_the_text(cx: &mut TestAppContext) {
+    for window in SIZES {
+        let mut asked = None;
+        let mut desk = desk(cx, window, Scene::Chat, |of| of_a_subagent(of, &mut asked));
+        desk.cx.update(|_, cx| cx.set_reduce_motion(true));
+        let_cards_rest(desk.cx);
+        let answered = with_an_answer(&asked.unwrap(), PermissionDecision::Deny);
+        let what = format!("without motion at {window:?}");
+        desk.stands_still(vec![answered], AgentStatus::Working, &what);
+    }
+}
+
+#[gpui_kit::test]
+fn an_answer_does_not_move_whoever_reads_further_up(cx: &mut TestAppContext) {
+    let mut asked = None;
+    let mut desk = desk(cx, SIZES[0], Scene::Chat, |of| {
+        of_a_subagent(of, &mut asked)
+    });
+    let up = ScrollDelta::Pixels(point(px(0.), px(120.)));
+    desk.cx
+        .update(|window, cx| window.scroll(ids::SESSION_TIMELINE, up, cx));
+    pass(FRAMES, desk.cx);
+    assert!(desk.shows(ids::JUMP_TO_LATEST));
+    let answered = with_an_answer(&asked.unwrap(), PermissionDecision::AllowOnce);
+    let what = "read further up";
+    desk.stands_still_for(
+        UNTIL_THE_ROW_LEFT,
+        vec![answered],
+        AgentStatus::Working,
+        what,
+    );
+}
+
+#[gpui_kit::test]
+fn an_allowed_command_stands_under_its_agent_for_a_moment(cx: &mut TestAppContext) {
+    for window in SIZES {
+        let mut asked = None;
+        let mut desk = desk(cx, window, Scene::Chat, |of| of_a_subagent(of, &mut asked));
+        let asked = asked.unwrap();
+        let answered = with_an_answer(&asked, PermissionDecision::AllowOnce);
+        desk.tell(vec![answered], AgentStatus::Working);
+        pass(FRAMES, desk.cx);
+        assert!(desk.shows(ids::allowed_command(asked.id)), "{window:?}");
+        assert!(!desk.shows(ids::permission_card(asked.id)));
+        pass(UNTIL_THE_ROW_LEFT, desk.cx);
+        assert!(!desk.shows(ids::allowed_command(asked.id)), "{window:?}");
+        assert!(!desk.shows(ids::JUMP_TO_LATEST), "the end is followed");
+    }
+    let mut asked = None;
+    let mut desk = desk(cx, SIZES[0], Scene::Chat, |of| {
+        of_a_subagent(of, &mut asked)
+    });
+    let answered = with_an_answer(&asked.unwrap(), PermissionDecision::AllowOnce);
+    desk.stands_still_for(
+        UNTIL_THE_ROW_LEFT,
+        vec![answered],
+        AgentStatus::Working,
+        "until the row has left",
+    );
+}
+
+#[gpui_kit::test]
+fn a_refusal_is_told_while_the_card_folds(cx: &mut TestAppContext) {
+    for with_an_answer_of_claude in [false, true] {
+        let mut asked = None;
+        let mut desk = desk(cx, SIZES[0], Scene::Chat, |of| {
+            of_a_subagent(of, &mut asked)
+        });
+        let asked = asked.unwrap();
+        let told = ids::decided_now(asked.id);
+        let mut batch = vec![with_an_answer(&asked, PermissionDecision::Deny)];
+        batch.extend(with_an_answer_of_claude.then(|| note(&desk.session)));
+        desk.tell(batch, AgentStatus::Working);
+        pass(6, desk.cx);
+        assert!(desk.shows(told.clone()), "{with_an_answer_of_claude}");
+        let word = desk.cx.update(|window, _| {
+            let word = window.find(told.clone());
+            word.label().unwrap_or_default().to_owned()
+        });
+        assert_eq!(word, "Denied");
+        pass(FRAMES, desk.cx);
+        assert!(!desk.shows(told));
+    }
+}
+
+#[gpui_kit::test]
+fn words_that_come_with_the_answer_do_not_move_the_text(cx: &mut TestAppContext) {
+    for window in SIZES {
+        let mut asked = None;
+        let mut desk = desk(cx, window, Scene::Chat, |of| of_a_subagent(of, &mut asked));
+        let answered = with_an_answer(&asked.unwrap(), PermissionDecision::Deny);
+        let said = note(&desk.session);
+        let what = format!("a refusal with words at {window:?}");
+        desk.stands_still(vec![answered, said], AgentStatus::Working, &what);
+    }
+}
+
+#[gpui_kit::test]
+fn under_an_open_card_the_line_says_who_waits(cx: &mut TestAppContext) {
+    for (window, is_said) in SIZES.into_iter().zip([true, true, false]) {
+        let mut asked = None;
+        let mut desk = desk(cx, window, Scene::Chat, |of| of_a_subagent(of, &mut asked));
+        assert_eq!(desk.shows(ids::SESSION_WAITS), is_said, "{window:?}");
+        let answered = with_an_answer(&asked.unwrap(), PermissionDecision::AllowOnce);
+        desk.tell(vec![answered], AgentStatus::Working);
+        assert!(!desk.shows(ids::SESSION_WAITS));
+        assert!(desk.shows(ids::SESSION_THINKING));
+    }
 }

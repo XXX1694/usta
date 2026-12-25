@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use crate::support::agent::settle;
 use crate::support::pointer::bounds;
+use crate::support::wakeups::live_for;
 use crate::support::{cockpit, command, feed, open, open_session, trace, world};
 use ade_core::{
     BusEvent, EventId, PermissionDecision, TaskSession, ToolStatus, TraceEvent, TraceKind,
@@ -11,6 +12,9 @@ use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 use serde_json::json;
+use std::time::Duration;
+
+const ROW_STANDS: Duration = Duration::from_millis(2_100);
 
 fn launch(of: &TaskSession, task: &str) -> TraceEvent {
     trace(of, TraceKind::Subagent, task)
@@ -101,6 +105,7 @@ fn an_answered_request_is_found_among_the_steps_of_its_subagent(cx: &mut TestApp
 
     assert_eq!(rows(&shell, cx), 3);
     assert!(bounds(cx, ids::permission_card(card)).is_none());
+    live_for(ROW_STANDS, cx);
     settle(cx);
     assert!(bounds(cx, ids::subagent_denied(block)).is_none());
     let (head, text) = (
@@ -135,7 +140,7 @@ fn an_answered_card_folds_where_it_stood(cx: &mut TestAppContext) {
         };
         let at_first = hole(cx);
         assert_eq!(at_first > px(60.), !is_still, "{at_first:?}");
-        settle(cx);
+        live_for(ROW_STANDS, cx);
         settle(cx);
         assert!(hole(cx) < px(24.));
     }

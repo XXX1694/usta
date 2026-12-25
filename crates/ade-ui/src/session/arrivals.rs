@@ -17,7 +17,7 @@ use crate::ids;
 use crate::motion::{self, Edge};
 use crate::surface::Card as _;
 use crate::tokens::motion as timing;
-use crate::tokens::sheet as paper;
+use crate::tokens::{sheet as paper, space};
 
 const MOST_OPENING: usize = 3;
 
@@ -176,7 +176,7 @@ impl SessionView {
                 foot: self.foot_height(),
             };
             self.arrivals.closed.insert(card, closed);
-            self.hold_the_text();
+            self.hold_where_it_stands();
             self.settles(cx);
         }
     }
@@ -274,7 +274,7 @@ pub(super) fn closing(
     let gap = Shape::Row.gap_after(place.before);
     let settled = gap + paper::ENTRY;
     let height = settled + (tall - settled).max(Pixels::ZERO) * edge.opened;
-    let ghost = ghost(height - gap, 1.0 - edge.opened, cx).children(look);
+    let ghost = ghost(height - space::S6, 1.0 - edge.opened, cx).children(look);
     div()
         .relative()
         .w_full()
@@ -283,7 +283,7 @@ pub(super) fn closing(
         .child(
             div()
                 .absolute()
-                .top(gap)
+                .top(space::S6)
                 .left_0()
                 .right_0()
                 .child(sheet.row(None, ghost)),

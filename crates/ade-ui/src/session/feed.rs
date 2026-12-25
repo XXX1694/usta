@@ -85,8 +85,8 @@ impl SessionView {
         if self.list.item_count() > self.timeline_extent(cx).0 {
             self.hold_the_text();
             self.list.splice(row..row + 1, 0);
-            self.leaves_after(item, row, cx);
         }
+        self.leaves_after(item, row, cx);
         self.remeasure(row.saturating_sub(1), usize::MAX);
     }
 

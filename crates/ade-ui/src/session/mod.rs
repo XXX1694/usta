@@ -71,8 +71,8 @@ use gpui_kit::component::slider::SliderEvent;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Context, Entity, FollowMode, ListAlignment, ListState, Pixels, Subscription,
-    TestSupportExt, Window, div, list, Task,
+    App, Context, Entity, FollowMode, ListAlignment, ListState, Pixels, Subscription, Task,
+    TestSupportExt, Window, div, list,
 };
 
 use crate::board::Moved;
@@ -106,6 +106,7 @@ pub struct SessionView {
     leaves: Task<()>,
     last_seen: Option<cards::LastSeen>,
     settling: Option<settling::Settling>,
+    leans_in: bool,
     tasks_open: Option<bool>,
     tasks_since: Option<Instant>,
     composer: Entity<TextareaState>,
@@ -214,6 +215,7 @@ impl SessionView {
             leaves: Task::ready(()),
             last_seen: None,
             settling: None,
+            leans_in: false,
             tasks_open: None,
             tasks_since: None,
             composer,
@@ -311,6 +313,7 @@ impl Render for SessionView {
             block != Some(crate::cockpit::SendBlock::NotRunning),
         );
         let folded = block == Some(crate::cockpit::SendBlock::CardOpen);
+        self.leans_in &= folded;
         let is_tall = window.viewport_size().height >= answer::TALL_WINDOW;
         let has_a_line = !folded || is_tall || !self.follows_the_end();
         let foot = self.foot_under(&session, folded, window, cx);
@@ -379,9 +382,7 @@ impl Render for SessionView {
                         queue::queued_rows(self, session.id, cx)
                             .map(|queue| sheet.row(None, queue)),
                     )
-                    .children(
-                        has_a_line.then(|| self.status(&session, since, window, cx)),
-                    )
+                    .children(has_a_line.then(|| self.status(&session, since, window, cx)))
                     .child(sheet.row(None, composer::composer(self, &session, window, cx))),
             )
             .into_any_element()
