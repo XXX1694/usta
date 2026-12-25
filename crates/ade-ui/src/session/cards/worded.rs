@@ -42,7 +42,7 @@ fn phrase(told: &str, known: &[Phrase]) -> Option<String> {
     Some(own().to_owned())
 }
 
-fn within<'a>(told: &'a str, template: Template) -> Option<&'a str> {
+fn within(told: &str, template: Template) -> Option<&str> {
     let english = said_in(Tongue::English, || template(HERE));
     let (before, after) = english.split_once(HERE)?;
     told.strip_prefix(before)?.strip_suffix(after)

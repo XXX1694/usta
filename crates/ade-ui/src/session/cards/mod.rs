@@ -5,6 +5,7 @@ mod faded;
 mod held;
 mod keys;
 mod permission;
+mod plan;
 mod question;
 mod rest;
 mod spent;
