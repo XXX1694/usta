@@ -7,7 +7,7 @@ use ade_ui::cockpit::{CenterView, Cockpit, PanelTab};
 use ade_ui::new_session::NewSessionForm;
 use ade_ui::{ids, new_session, projects};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext, Window};
 
 use crate::support::settings::click;
 use crate::support::{
@@ -48,15 +48,19 @@ fn projects_are_registered_once_reordered_and_removed_with_their_sessions(cx: &m
         names(&cockpit, cx),
         ["harbor_app", "ledger_api", "atlas_web"]
     );
+    let is_seen = |menu: ProjectId, window: &Window| {
+        let menu = window.try_find(ids::project_menu(menu));
+        menu.is_some_and(|menu| menu.visible())
+    };
     cx.update(|window, cx| {
         assert!(window.find(ids::SIDEBAR_ADD_PROJECT).visible());
-        assert!(window.try_find(ids::project_menu(harbor)).is_none());
+        assert!(!is_seen(harbor, window));
         window.hover(ids::sidebar_project(harbor), cx);
     });
     frame(cx);
     cx.update(|window, _| {
-        assert!(window.find(ids::project_menu(harbor)).visible());
-        assert!(window.try_find(ids::project_menu(ledger)).is_none());
+        assert!(is_seen(harbor, window));
+        assert!(!is_seen(ledger, window));
     });
 
     cockpit.update(cx, |cockpit, cx| cockpit.move_project(atlas, 0, cx));
