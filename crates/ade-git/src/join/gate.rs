@@ -5,6 +5,7 @@ use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::io::ErrorKind;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::back::lets_go;
 use crate::error::GitError;
@@ -23,6 +24,8 @@ const STATE: &str = "usta/gate";
 const MARK: &str = "mark";
 const CAME: &str = "came";
 const REFUSED: &str = "refused";
+
+static DRAFTS: AtomicU32 = AtomicU32::new(0);
 
 pub(super) struct Gate {
     hooks: PathBuf,
@@ -86,7 +89,7 @@ impl Gate {
 
     fn stands(&self) -> Result<(), GitError> {
         fs::create_dir_all(&self.hooks)?;
-        let runner = known_to_macos()?;
+        let runner = known_to_macos(&std::env::temp_dir().join(RUNNERS))?;
         let mut wanted = self.hooks_of_the_project();
         wanted.extend(OF_USTA.map(OsString::from));
         for entry in fs::read_dir(&self.hooks)? {
@@ -122,16 +125,16 @@ impl Drop for Gate {
     }
 }
 
-fn known_to_macos() -> Result<PathBuf, GitError> {
+fn known_to_macos(folder: &Path) -> Result<PathBuf, GitError> {
     let mut hasher = DefaultHasher::new();
     SCRIPT.hash(&mut hasher);
-    let folder = std::env::temp_dir().join(RUNNERS);
     let runner = folder.join(format!("{:016x}", hasher.finish()));
     if fs::read_to_string(&runner).is_ok_and(|text| text == SCRIPT) {
         return Ok(runner);
     }
-    fs::create_dir_all(&folder)?;
-    let draft = folder.join(format!("{:016x}-{}", hasher.finish(), std::process::id()));
+    fs::create_dir_all(folder)?;
+    let draft = DRAFTS.fetch_add(1, Ordering::Relaxed);
+    let draft = folder.join(format!("draft-{}-{draft}", std::process::id()));
     fs::write(&draft, SCRIPT)?;
     fs::set_permissions(&draft, fs::Permissions::from_mode(0o755))?;
     fs::rename(&draft, &runner)?;
@@ -142,5 +145,35 @@ fn gone(removed: std::io::Result<()>) -> Result<(), GitError> {
     match removed {
         Err(error) if error.kind() != ErrorKind::NotFound => Err(error.into()),
         _ => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Barrier;
+    use std::thread;
+
+    use super::*;
+
+    const AT_ONCE: usize = 8;
+    const FRESH_MACS: usize = 50;
+
+    #[test]
+    fn merges_that_begin_at_once_all_get_a_whole_gate() {
+        for _ in 0..FRESH_MACS {
+            let fresh = tempfile::tempdir().unwrap();
+            let begin = Barrier::new(AT_ONCE);
+            let stands = || {
+                begin.wait();
+                let runner = known_to_macos(fresh.path())?;
+                Ok::<String, GitError>(fs::read_to_string(runner)?)
+            };
+            thread::scope(|scope| {
+                let gates = [(); AT_ONCE].map(|()| scope.spawn(stands));
+                for gate in gates {
+                    assert_eq!(gate.join().unwrap().unwrap(), SCRIPT);
+                }
+            });
+        }
     }
 }
