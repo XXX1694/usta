@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use ade_core::forge::{Author, Note, Outcome, Pr, Standing, Thread};
 use ade_core::strangers::Strangers;
-use ade_core::{BusEvent, BusRecv, EventBus, UserReply, time};
+use ade_core::{BusEvent, BusRecv, BusSubscription, EventBus, UserReply, time};
 use ade_ui::{Shell, ids};
 use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
@@ -62,6 +62,23 @@ fn composer(
         let session = shell.session().read(cx);
         let words = session.composer().read(cx).value().to_string();
         (words, session.attached(desk.session))
+    })
+}
+
+fn mark_in(replies: &mut BusSubscription) -> Option<Strangers> {
+    std::iter::from_fn(|| replies.try_recv()).find_map(|event| match event {
+        BusRecv::Event(BusEvent::Reply(reply)) => match &*reply {
+            UserReply::HasTextOf { strangers, .. } => Some(strangers.clone()),
+            _ => None,
+        },
+        _ => None,
+    })
+}
+
+fn mark_of(desk: &Desk, cx: &mut VisualTestContext) -> Option<Strangers> {
+    desk.cockpit.read_with(cx, |cockpit, _| {
+        let session = cockpit.selected_session()?;
+        session.strangers.clone()
     })
 }
 
@@ -218,16 +235,15 @@ fn comments_name_who_is_outside_and_go_to_the_agent_as_quotes(cx: &mut TestAppCo
     });
     let (words, files) = composer(&shell, &desk, cx);
     assert_eq!(words, "Look at the review comments on PR 42.");
-    let marked = std::iter::from_fn(|| replies.try_recv()).find_map(|event| match event {
-        BusRecv::Event(BusEvent::Reply(reply)) => match &*reply {
-            UserReply::HasTextOf { strangers, .. } => Some(strangers.clone()),
-            _ => None,
-        },
-        _ => None,
-    });
+    let marked = mark_in(&mut replies);
     let mut both = Strangers::person("maria");
     both.meet(&Strangers::person("devon"));
-    assert_eq!(marked, Some(both), "the agent is watched before it reads");
+    assert_eq!(
+        marked.as_ref(),
+        Some(&both),
+        "it is watched before it reads"
+    );
+    assert_eq!(mark_of(&desk, cx), Some(both), "and after a long rest too");
     let given = std::fs::read_to_string(&files[0]).unwrap();
     assert!(given.contains("(review by @devon, outside)\n> The field jumps."));
 }
@@ -331,4 +347,33 @@ fn comments_stay_when_they_could_not_be_read_again(cx: &mut TestAppContext) {
         before + 1,
         "and not asked in a circle"
     );
+}
+
+fn marks_by_the_log(from_a_fork: bool, cx: &mut TestAppContext) -> [Option<Strangers>; 2] {
+    let server = failing();
+    server.says(Ok(Pr {
+        from_a_fork,
+        ..pr_42(&[("test", Outcome::Failed)])
+    }));
+    let bus = EventBus::default();
+    let mut replies = bus.subscribe();
+    let (desk, shell, cx) = followed_on(cx, &server, &bus);
+    let _home = lives_somewhere(&desk, cx);
+    wait_for(cx, "Some tests failed.");
+    click(ids::CHANGES_PR, cx);
+    wait_until(cx, "the log to lie in the field", |cx| {
+        !composer(&shell, &desk, cx).1.is_empty()
+    });
+    [mark_in(&mut replies), mark_of(&desk, cx)]
+}
+
+#[gpui_kit::test]
+fn the_log_of_a_fork_marks_the_session(cx: &mut TestAppContext) {
+    let github = Some(Strangers::place("GitHub"));
+    assert_eq!(marks_by_the_log(true, cx), [github.clone(), github]);
+}
+
+#[gpui_kit::test]
+fn the_log_of_my_own_branch_marks_nothing(cx: &mut TestAppContext) {
+    assert_eq!(marks_by_the_log(false, cx), [None, None]);
 }

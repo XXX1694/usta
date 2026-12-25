@@ -135,8 +135,20 @@ impl ServicesView {
         }
     }
 
-    pub fn stands_apart(&mut self) {
+    pub fn stands_apart(&mut self, cx: &mut Context<Self>) {
         self.stands_apart = true;
+        let this = cx.weak_entity();
+        cx.defer(move |cx| {
+            this.update(cx, |this, cx| this.follow(cx)).ok();
+        });
+    }
+
+    fn tell_of_a_list_nobody_read(&mut self, cx: &Context<Self>) {
+        let sources = self.cockpit.read(cx).sources().read(cx);
+        let unread = self.of.and_then(|project| sources.unread(project));
+        if let Some(error) = unread.filter(|_| self.trouble.is_none()) {
+            self.trouble = Some(told::could_not_be_kept(error));
+        }
     }
 
     pub fn session(&self) -> &Entity<SessionView> {
@@ -239,6 +251,7 @@ impl ServicesView {
             self.open_a_far_log(key, cx);
         }
         self.follow_a_far_log(cx);
+        self.tell_of_a_list_nobody_read(cx);
         cx.notify();
     }
 

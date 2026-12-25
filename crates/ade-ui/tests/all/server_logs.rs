@@ -2,13 +2,15 @@ use std::fs;
 use std::sync::Arc;
 
 use ade_core::strangers::Strangers;
-use ade_core::{AgentStatus, BusEvent, BusQueue, EventBus, Project, ProjectId, Surface, UserReply};
+use ade_core::{
+    AgentStatus, BusEvent, BusQueue, BusRecv, EventBus, Project, ProjectId, Surface, UserReply,
+};
 use ade_project::{LogSource, LogSources};
 use ade_ui::cockpit::{Cockpit, PanelTab};
-use ade_ui::sources::{Flowing, Place};
+use ade_ui::sources::{Flowing, Place, Sources};
 use ade_ui::{ServicesView, ids};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{AppContext as _, ElementId, Entity, TestAppContext, VisualTestContext};
 use tempfile::TempDir;
 
 use crate::support::{
@@ -200,4 +202,68 @@ fn a_question_in_the_terminal_is_shown_on_its_row(cx: &mut TestAppContext) {
     press(ids::far_log_act("harbor-web"), cx);
     let tab = yard.cockpit.read_with(cx, |cockpit, _| cockpit.panel_tab());
     assert_eq!(tab, PanelTab::Terminal);
+}
+
+#[gpui_kit::test]
+fn a_held_panel_starts_the_log_of_its_own_project(cx: &mut TestAppContext) {
+    let (yard, cx) = yard(cx, "echo 'a line'; sleep 60", false);
+    let there = yard.room.path().join("lagoon");
+    fs::create_dir_all(&there).unwrap();
+    let lagoon = Project::new("lagoon", &there);
+    let other = session(&lagoon, "Tide tables", AgentStatus::Idle);
+    let (its, id) = (lagoon.id, other.id);
+    let held = yard.cockpit.update(cx, |cockpit, cx| {
+        let told = [
+            BusEvent::Project(Arc::new(lagoon)),
+            BusEvent::Session(Arc::new(other)),
+        ];
+        cockpit.receive(told.into_iter().map(BusRecv::Event).collect(), cx);
+        let held = cockpit.selected();
+        cockpit.panel_stands_apart(true, cx);
+        cockpit.keep_the_panel_with(held, cx);
+        cockpit.open_session(id, cx);
+        held.unwrap()
+    });
+    cx.update(|window, cx| {
+        yard.cockpit.update(cx, |cockpit, cx| {
+            cockpit.start_a_source("harbor-web", window, cx);
+        });
+    });
+    wait_until(cx, "the log of the held panel", |cx| {
+        frame(cx);
+        yard.flowing(cx) == Flowing::Flows
+    });
+    yard.cockpit.read_with(cx, |cockpit, cx| {
+        let terminals = cockpit.terminals().read(cx);
+        assert_eq!(terminals.tabs(held).len(), 1);
+        assert!(terminals.tabs(id).is_empty(), "{its:?} has nothing to run");
+    });
+}
+
+#[gpui_kit::test]
+fn a_list_that_cannot_be_read_is_not_written_over(cx: &mut TestAppContext) {
+    let (yard, cx) = yard(cx, "echo 'a line'", false);
+    let folder = yard.room.path().join("home");
+    let kept = folder.join("log-sources");
+    let kept = kept.join(format!("{}.toml", yard.project));
+    assert!(kept.exists());
+    let broken = "[[sources]\nname = \"harbor-web\"\n";
+    fs::write(&kept, broken).unwrap();
+    let again = cx.update(|_, cx| {
+        let terminals = yard.cockpit.read(cx).terminals().clone();
+        cx.new(|cx| Sources::new(terminals, cx))
+    });
+    again.update(cx, |again, cx| {
+        again.use_home(folder);
+        again.look(yard.project, cx);
+    });
+    wait_until(cx, "the list to be found broken", |cx| {
+        again.read_with(cx, |again, _| again.unread(yard.project).is_some())
+    });
+    again.update(cx, |again, cx| {
+        let another = LogSource::new("harbor-db", "echo 'b'").unwrap();
+        again.keep(yard.project, another, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(fs::read_to_string(&kept).unwrap(), broken);
 }
