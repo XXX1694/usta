@@ -97,11 +97,18 @@ impl Drive {
         }
     }
 
-    fn is_silent(&self, live: &Live, session: &TaskSession, now: DateTime<Utc>) -> bool {
+    fn is_silent(
+        &self,
+        task: &QueuedTask,
+        live: &Live,
+        session: &TaskSession,
+        now: DateTime<Utc>,
+    ) -> bool {
         let signs = self.signs.get(&session.id);
         let has_a_tool = signs.is_some_and(|signs| !signs.at_work.is_empty());
         let heard = session.heard_at.max(live.heard);
-        let last = heard.map_or(live.since, |heard| heard.max(live.since));
+        let began = live.since.max(task.changed_at);
+        let last = heard.map_or(began, |heard| heard.max(began));
         !has_a_tool && now - last >= SILENT_FOR
     }
 
@@ -118,7 +125,7 @@ impl Drive {
         let Some(session) = self.sessions.get(&live.session).cloned() else {
             return;
         };
-        if self.is_silent(live, &session, now) {
+        if self.is_silent(&task, live, &session, now) {
             self.is_stopped(id, QueueReason::Silent).await;
             return;
         }
