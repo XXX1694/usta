@@ -4,9 +4,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{
-    BusEvent, BusQueue, Move, PlanSeen, ProjectId, Proof, QueueNews, QueueReason, QueueRules,
-    QueueRun, QueueSend, QueueStep, QueueTaskId, QueuedTask, RunWhy, SendWhy, SessionId,
-    StoreError, TaskSession, TerminalId, TraceEvent, TraceKind, time,
+    BusEvent, BusQueue, Move, PlanSeen, ProjectId, Proof, QueueNews, QueueRules, QueueRun,
+    QueueSend, QueueStep, QueueTaskId, QueuedTask, RunWhy, SendWhy, SessionId, StoreError,
+    TaskSession, TerminalId, TraceEvent, TraceKind, time,
 };
 use chrono::{DateTime, Utc};
 use tokio::sync::mpsc;
@@ -242,6 +242,10 @@ impl Drive {
         run: Option<RunWhy>,
     ) -> Option<Move> {
         let at = time::now();
+        let exit = match &news {
+            QueueNews::Fell(cause) => Some(cause.clone()),
+            _ => None,
+        };
         let moved = match self.task(id)?.meets(news, at) {
             Ok(moved) => moved,
             Err(not_now) => {
@@ -250,10 +254,6 @@ impl Drive {
             }
         };
         let task = moved.task.clone();
-        let exit = match &task.reason {
-            Some(QueueReason::Fault(cause) | QueueReason::CrashAgain(cause)) => Some(cause.clone()),
-            _ => None,
-        };
         let has_paused = task.step.is_over() || task.step == QueueStep::Limited;
         if run.is_some() || has_paused && task.step != self.task(id)?.step {
             self.closes_the_run(id, exit).await;
