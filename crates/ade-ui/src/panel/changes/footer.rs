@@ -280,7 +280,9 @@ pub(super) fn footer(
         cockpit.someone_works_beside(session),
     );
     let pr = cockpit.pr_of(session.id).filter(|_| Part::Links.is_open());
-    let pr = pr.and_then(|pr| PrLine::of(pr, time::now()));
+    let now = time::now();
+    let mending = cockpit.mending_of(session.id).map(|mending| &**mending);
+    let pr = pr.and_then(|pr| Some(PrLine::of(pr, now)?.mended_by(mending, now)));
     let busy = busy || panel.was_just_refused(session.id, cx);
     let foot = foot.with(pr, view).also(
         panel.other_things_to_do(session.id, cx),

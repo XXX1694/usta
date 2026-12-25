@@ -19,7 +19,7 @@ const WHOLE: u8 = 100;
 const PLAN_IS_ASKED_AGAIN: TimeDelta = TimeDelta::hours(1);
 
 pub(crate) enum MendWord {
-    Seen(News),
+    Seen(Box<News>),
     Read(SessionId, String, Result<Vec<Fall>, Lack>),
     Sent(SessionId, Try, Delivered),
 }
@@ -145,7 +145,7 @@ impl Drive {
     fn keeps_an_eye(&mut self) -> Option<&Keeper> {
         if self.mends.keeper.is_none() {
             let own = self.own.clone();
-            let hears = move |news| drop(own.send(Word::Mend(MendWord::Seen(news))));
+            let hears = move |news| drop(own.send(Word::Mend(MendWord::Seen(Box::new(news)))));
             match Keeper::start(Arc::clone(&self.grounds.doors), hears) {
                 Ok(keeper) => {
                     keeper.window(true);
@@ -242,7 +242,8 @@ impl Drive {
 
     pub(super) async fn mend_hears(&mut self, word: MendWord) {
         match word {
-            MendWord::Seen(News { session, followed }) => {
+            MendWord::Seen(news) => {
+                let News { session, followed } = *news;
                 let seen = followed.and_then(|followed| followed.seen);
                 let is_over = seen.as_ref().is_some_and(Pr::is_over);
                 let Some(mend) = self.mends.known.get_mut(&session) else {

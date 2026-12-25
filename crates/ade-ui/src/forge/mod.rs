@@ -4,6 +4,7 @@ use ade_forge::OnThisMac;
 
 mod files;
 mod line;
+mod mend;
 mod mood;
 mod sign;
 
@@ -12,6 +13,7 @@ pub(crate) use ade_forge::asks::{
 };
 pub(crate) use files::told_by_its_file;
 pub(crate) use line::{PrLine, PrOther, PrStep, name_of};
+pub(crate) use mend::in_short;
 pub use mood::PrMood;
 pub(crate) use sign::sign;
 

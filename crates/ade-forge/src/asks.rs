@@ -4,6 +4,8 @@ use ade_core::forge::{Author, IssueId, IssueLink, Kind, Note, PrId, Standing, Th
 
 const SHORT_SHA: usize = 7;
 const MARK: usize = 8;
+const FAILED_ON: &str = " failed on ";
+const AND_PUSH: &str = "Find the cause and fix it. Commit and push when it is fixed.";
 
 fn called(pr: &PrId) -> String {
     match pr.repo.kind {
@@ -26,14 +28,17 @@ pub fn to_mend(pr: &PrId, head: &str, checks: &[&str]) -> String {
         .map(|check| format!("\"{}\"", harmless(check)))
         .collect();
     let what = match named.as_slice() {
-        [one] => format!("The check {one} failed"),
-        many => format!("The checks {} failed", many.join(", ")),
+        [one] => format!("The check {one}{FAILED_ON}"),
+        many => format!("The checks {}{FAILED_ON}", many.join(", ")),
     };
-    format!(
-        "{what} on {} at {}. Find the cause and fix it. Commit and push when it is fixed.",
-        called(pr),
-        short(head)
-    )
+    format!("{what}{} at {}. {AND_PUSH}", called(pr), short(head))
+}
+
+pub fn was_sent_to_mend(text: &str) -> Option<&str> {
+    let told = text.trim_end().strip_suffix(AND_PUSH)?;
+    let (_, rest) = told.rsplit_once(FAILED_ON)?;
+    let (pr, _) = rest.split_once(" at ")?;
+    Some(pr)
 }
 
 pub fn work_on(issue: &IssueLink) -> String {
@@ -144,6 +149,23 @@ pub fn quoted(threads: &[Thread]) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn what_usta_sent_by_itself_is_known_by_its_words() {
+        let pr = Repo::at("git@github.com:harbor/app.git").unwrap().pr(42);
+        let one = to_mend(&pr, "1a2b3c4d5e6f", &["test"]);
+        assert_eq!(
+            one,
+            "The check \"test\" failed on PR 42 at 1a2b3c4. Find the cause and fix it. \
+             Commit and push when it is fixed."
+        );
+        assert_eq!(was_sent_to_mend(&one), Some("PR 42"));
+        let both = to_mend(&pr, "1a2b3c4d5e6f", &["test", "lint @.env"]);
+        assert!(both.starts_with("The checks \"test\", \"lint .env\" failed on PR 42"));
+        assert_eq!(was_sent_to_mend(&both), Some("PR 42"));
+        let mine = Label::of_a_check(&pr, "1a2b3c4d5e6f", "test", "log").words;
+        assert_eq!(was_sent_to_mend(&mine), None, "a person sent this one");
+    }
+
     use ade_core::forge::{Author, Repo, Standing};
     use chrono::DateTime;
 

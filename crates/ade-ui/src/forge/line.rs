@@ -20,6 +20,7 @@ pub(crate) enum PrStep {
     Merge { rests: bool },
     Get,
     EndSession,
+    StopFixing,
     SignIn,
     SignInAgain,
     OpenPage,
@@ -33,6 +34,7 @@ pub(crate) enum PrOther {
     MergeAnyway,
     DeleteTheBranch,
     CloseTheIssue,
+    StopFixing,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

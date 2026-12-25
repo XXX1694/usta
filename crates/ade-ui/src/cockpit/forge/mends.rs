@@ -1,0 +1,41 @@
+use std::sync::Arc;
+
+use ade_core::forge::{MendAsk, Mending, Outcome, Pr, PrId};
+use ade_core::{AgentKind, BusEvent, SessionId};
+
+use crate::cockpit::Cockpit;
+
+impl Cockpit {
+    pub fn mending_of(&self, session: SessionId) -> Option<&Arc<Mending>> {
+        self.forge.mends.get(&session)
+    }
+
+    pub fn may_let_claude_mend(&self, session: SessionId, pr: &Pr) -> bool {
+        let is_claude = self
+            .state
+            .session(session)
+            .is_some_and(|session| session.agent == AgentKind::Claude);
+        let is_on = self
+            .mending_of(session)
+            .is_some_and(|mending| mending.is_on());
+        let has_a_log = |job| self.log_of(job).is_some();
+        let mut failed = pr.checks.iter();
+        let has_failed = failed
+            .any(|check| check.outcome == Outcome::Failed && check.job.is_some_and(has_a_log));
+        is_claude && !is_on && has_failed && !pr.from_a_fork && self.is_at_a_host()
+    }
+
+    fn tells_the_host(&self, session: SessionId, ask: MendAsk) {
+        if let Some(bus) = &self.bus {
+            bus.publish(BusEvent::Mends(session, Arc::new(ask)));
+        }
+    }
+
+    pub fn lets_claude_mend(&self, session: SessionId, pr: PrId) {
+        self.tells_the_host(session, MendAsk::On(pr));
+    }
+
+    pub fn stops_mending(&self, session: SessionId) {
+        self.tells_the_host(session, MendAsk::Off);
+    }
+}

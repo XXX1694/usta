@@ -48,6 +48,7 @@ impl PrStep {
             PrStep::Merge { .. } => say::panel::merge().to_owned(),
             PrStep::Get => say::acts::get_them().to_owned(),
             PrStep::EndSession => say::commands::end_session().to_owned(),
+            PrStep::StopFixing => say::pr::stop_fixing().to_owned(),
             PrStep::SignIn => say::pr::sign_in().to_owned(),
             PrStep::SignInAgain => say::pr::sign_in_again().to_owned(),
             PrStep::OpenPage => say::pr::open_page(server),
@@ -181,6 +182,9 @@ impl Panel {
                     self.act(session, GitAction::GetTheBase(base), cx);
                 }
             }
+            PrStep::StopFixing => self
+                .cockpit
+                .update(cx, |cockpit, _| cockpit.stops_mending(session)),
             PrStep::EndSession => {
                 let cockpit = self.cockpit.clone();
                 window.defer(cx, move |window, cx| {
