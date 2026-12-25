@@ -1,4 +1,6 @@
-use ade_core::forge::{Followed, Gate, Joins, Pr, PrStage, PrState, Repo, Review};
+use ade_core::forge::{
+    Followed, Gate, IssueId, IssueLink, Joins, Pr, PrStage, PrState, Repo, Review,
+};
 use ade_core::{Lack, Store, TaskSession, time};
 
 fn seen() -> Followed {
@@ -86,4 +88,27 @@ fn a_deleted_session_takes_its_pr_along() {
     store.keep_pr(session.id, &seen()).unwrap();
     let late = store.prs().unwrap();
     assert!(late.is_empty(), "a late write brings nothing back");
+}
+
+#[test]
+fn a_session_remembers_its_issue_and_when_it_was_closed() {
+    let store = Store::open_in_memory().unwrap();
+    let session = TaskSession::new("Splits", "prompt", "/work");
+    store.upsert_session(&session).unwrap();
+    let repo = Repo::at("git@github.com:harbor/app.git");
+    let open = IssueLink {
+        id: IssueId::named("#12", repo.as_ref()).unwrap(),
+        title: "Percent field accepts 120".to_owned(),
+        closed_at: None,
+    };
+    store.keep_issue(session.id, &open).unwrap();
+    assert_eq!(store.issues().unwrap()[&session.id], open);
+    let closed = IssueLink {
+        closed_at: Some(time::now()),
+        ..open
+    };
+    store.keep_issue(session.id, &closed).unwrap();
+    assert_eq!(store.issues().unwrap()[&session.id], closed);
+    store.delete_session(session.id).unwrap();
+    assert!(store.issues().unwrap().is_empty());
 }

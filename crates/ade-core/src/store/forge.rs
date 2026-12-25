@@ -5,7 +5,7 @@ use rusqlite::params;
 use super::Store;
 use super::codec::{count, decode_tag, encode_tag, millis, parse_id, timestamp, uncount};
 use crate::error::StoreError;
-use crate::forge::{Followed, Kind, Repo};
+use crate::forge::{Followed, IssueId, IssueLink, Kind, Repo};
 use crate::ids::SessionId;
 
 struct Row {
@@ -103,5 +103,66 @@ impl Store {
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         rows.into_iter().map(Row::followed).collect()
+    }
+
+    pub fn keep_issue(&self, session: SessionId, link: &IssueLink) -> Result<(), StoreError> {
+        self.lock()?.execute(
+            "INSERT INTO issue_links \
+             (session_id, kind, domain, path, number, title, closed_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) \
+             ON CONFLICT (session_id) DO UPDATE SET kind = excluded.kind, \
+             domain = excluded.domain, path = excluded.path, number = excluded.number, \
+             title = excluded.title, closed_at = excluded.closed_at",
+            params![
+                session.to_string(),
+                encode_tag(&link.id.repo.kind)?,
+                link.id.repo.domain,
+                link.id.repo.path,
+                count(link.id.number),
+                link.title,
+                link.closed_at.map(millis),
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn issues(&self) -> Result<HashMap<SessionId, IssueLink>, StoreError> {
+        let connection = self.lock()?;
+        let mut statement = connection.prepare(
+            "SELECT session_id, kind, domain, path, number, title, closed_at FROM issue_links",
+        )?;
+        let rows = statement
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    (row.get(2)?, row.get(3)?),
+                    row.get::<_, i64>(4)?,
+                    row.get(5)?,
+                    row.get::<_, Option<i64>>(6)?,
+                ))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let linked =
+            rows.into_iter()
+                .map(|(session, kind, (domain, path), number, title, closed)| {
+                    let session = parse_id("issue_links.session_id", &session)?;
+                    let closed_at = closed.map(|at| timestamp("issue_links.closed_at", at));
+                    let repo = Repo {
+                        kind: decode_tag::<Kind>(kind)?,
+                        domain,
+                        path,
+                    };
+                    let link = IssueLink {
+                        id: IssueId {
+                            repo,
+                            number: uncount(number),
+                        },
+                        title,
+                        closed_at: closed_at.transpose()?,
+                    };
+                    Ok((session, link))
+                });
+        linked.collect()
     }
 }

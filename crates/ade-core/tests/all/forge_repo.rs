@@ -1,4 +1,6 @@
-use ade_core::forge::{Kind, LONGEST_NAME, Merging, PrId, Repo, Rules, named, plain, uncovered};
+use ade_core::forge::{
+    IssueId, Kind, LONGEST_NAME, Merging, PrId, Repo, Rules, named, plain, uncovered,
+};
 
 fn harbor() -> Repo {
     Repo::at("git@github.com:harbor/app.git").unwrap()
@@ -172,4 +174,39 @@ fn a_page_of_a_pr_is_known_and_a_page_like_it_is_not() {
     ] {
         assert_eq!(PrId::at(page), None, "{page}");
     }
+}
+
+#[test]
+fn an_issue_is_named_by_a_number_or_a_link_and_by_nothing_else() {
+    let here = harbor();
+    for named in [
+        "12",
+        "#12",
+        " #12 ",
+        "https://github.com/harbor/app/issues/12",
+    ] {
+        let id = IssueId::named(named, Some(&here)).unwrap();
+        assert_eq!((&id.repo, id.number), (&here, 12), "{named}");
+    }
+    let link = "https://github.com/harbor/docs/issues/7#issuecomment-1";
+    let elsewhere = IssueId::named(link, Some(&here)).unwrap();
+    assert_eq!(elsewhere.page(), "https://github.com/harbor/docs/issues/7");
+    let there = "https://gitlab.com/harbor/apps/shop/-/issues/3";
+    assert_eq!(IssueId::named(there, None).unwrap().page(), there);
+    for other in [
+        "",
+        "0",
+        "#",
+        "012",
+        "12345678",
+        "fix 12",
+        "look at https://github.com/harbor/app/issues/12",
+        "http://github.com/harbor/app/issues/12",
+        "https://example.com/harbor/app/issues/12",
+        "https://github.com/harbor/app/pull/12",
+        "https://github.com/harbor/app/issues/new",
+    ] {
+        assert_eq!(IssueId::named(other, Some(&here)), None, "{other}");
+    }
+    assert_eq!(IssueId::named("#12", None), None, "no server, no issue");
 }

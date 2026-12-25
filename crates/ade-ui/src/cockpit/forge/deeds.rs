@@ -72,7 +72,7 @@ impl Cockpit {
         let refusal = self.forge.deeds.refused.get(&session)?;
         let seen = self.pr_of(session)?.seen.as_ref()?;
         let is_so = refusal.why == Lack::Moved || seen.head == refusal.head;
-        Some(refusal).filter(|_| is_so && !seen.is_over())
+        (is_so && !seen.is_over()).then_some(refusal)
     }
 
     pub fn newer_there(&self, session: SessionId) -> &[Commit] {

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Store;
 use crate::error::StoreError;
-use crate::forge::Followed;
+use crate::forge::{Followed, IssueLink};
 use crate::ids::{ProjectId, SessionId};
 use crate::rested::rested;
 use crate::session::TaskSession;
@@ -41,6 +41,10 @@ pub enum StoreAsk {
         session: SessionId,
         followed: Option<Box<Followed>>,
     },
+    Issue {
+        session: SessionId,
+        link: Box<IssueLink>,
+    },
     Flush,
 }
 
@@ -61,6 +65,7 @@ impl Store {
                 Some(followed) => self.keep_pr(*session, followed),
                 None => self.forget_pr(*session),
             },
+            StoreAsk::Issue { session, link } => self.keep_issue(*session, link),
             StoreAsk::Flush => Ok(()),
             StoreAsk::ChangeOver { file } => self.change_over(file, time::now()).map(drop),
         }
