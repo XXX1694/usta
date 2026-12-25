@@ -1,6 +1,6 @@
 ## Changelog
 
-- ⌘⇧L asks Claude something on the side while the agent works: the answer comes in a small sheet above the message box and does not become part of the conversation. `/btw` in the message box does the same.
+- ⌘⇧L asks Claude something on the side while the agent works: the answer comes in a small sheet above the message box and does not become part of the conversation. `/btw` in the message box does the same, it stands in the list of commands.
 
 ## Progress
 

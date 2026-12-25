@@ -78,7 +78,7 @@ impl SessionView {
         }
     }
 
-    fn opens_the_side_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn opens_the_side_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.shown.is_none() || self.cockpit.read(cx).shown_session().is_none() {
             return;
         }

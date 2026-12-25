@@ -148,6 +148,16 @@ fn the_command_of_claude_code_opens_the_sheet_with_its_question(cx: &mut TestApp
 }
 
 #[gpui_kit::test]
+fn the_list_of_commands_leads_to_the_empty_sheet(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    write(desk.cx, "/bt", "enter");
+    assert!(bounds(desk.cx, ids::SIDE_SHEET).is_some());
+    assert_eq!(written(&desk.shell, desk.cx), "");
+    desk.asks("what is left?");
+    assert_eq!(desk.answers(), [Answered::NotYet], "the keyboard is there");
+}
+
+#[gpui_kit::test]
 fn nothing_is_typed_into_an_open_question(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
     press(desk.cx, KEY);
