@@ -46,3 +46,11 @@ ru = "Usta не может связаться со своими агентами
 [tries_again]
 en = "It tries again by itself. New sessions cannot start until then."
 ru = "Она пробует снова сама. До тех пор новые сессии не начнутся."
+
+[never_stood]
+en = "The host did not start, see the lines above"
+ru = "Хозяин не запустился, причина строкой выше"
+
+[fell_too_often]
+en = "The host fell four times in a row and is left alone"
+ru = "Хозяин упал четыре раза подряд, больше его не поднимаем"

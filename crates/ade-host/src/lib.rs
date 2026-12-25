@@ -14,6 +14,7 @@ mod letters;
 mod link;
 mod lock;
 mod outbox;
+pub mod parent;
 mod place;
 mod processes;
 mod queue;

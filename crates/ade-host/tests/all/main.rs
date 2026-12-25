@@ -10,6 +10,7 @@ mod house;
 mod ledger;
 mod link;
 mod queue;
+mod raised;
 mod safe;
 mod survives;
 mod tools;

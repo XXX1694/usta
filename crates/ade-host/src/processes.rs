@@ -83,6 +83,10 @@ pub(crate) fn groups_in(sessions: &BTreeSet<u32>) -> BTreeSet<libc::pid_t> {
     groups
 }
 
+pub(crate) fn raiser_of(process: u32) -> Option<u32> {
+    parent_of(process).filter(|parent| is_named_as_a_host(*parent))
+}
+
 pub(crate) fn children_of(process: u32) -> BTreeSet<u32> {
     let is_child = |other: &u32| parent_of(*other) == Some(process);
     all().into_iter().filter(is_child).collect()
