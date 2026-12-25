@@ -6,8 +6,8 @@ use gpui_kit::component::input::Textarea;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Entity, Focusable, FontWeight, Hsla, MouseButton, Pixels, Role,
-    SharedString, TestSupportExt, Window, canvas, div, px,
+    AnyElement, App, Context, Div, Focusable, Hsla, MouseButton, Pixels, Role, SharedString,
+    TestSupportExt, Window, div,
 };
 
 use super::SessionView;
@@ -18,8 +18,7 @@ use crate::cockpit::{SendBlock, Wait};
 use crate::emblem::emblem;
 use crate::motion::entering;
 use crate::status::agent_with_model;
-use crate::team::measure::width_of;
-use crate::tokens::{Type, face, press, size, space, width};
+use crate::tokens::{Type, press, size, space, width};
 use crate::words::Words as _;
 use crate::{ids, page};
 

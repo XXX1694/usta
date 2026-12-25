@@ -16,7 +16,7 @@ use super::slash::{self, CLEAR, COMMANDS, Command, Pick};
 use crate::ids;
 use crate::key_caps::first_keys;
 use crate::shortcuts::AddFiles;
-use crate::tokens::{Type, press, space};
+use crate::tokens::{Type, space};
 use crate::widgets::row_icon;
 use crate::words::Words as _;
 
