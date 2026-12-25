@@ -19,7 +19,7 @@ use tempfile::TempDir;
 
 use crate::support::frame;
 
-const FIRST: &str = "one\ntwo\nthree\nfour\nfive\n";
+pub const FIRST: &str = "one\ntwo\nthree\nfour\nfive\n";
 const A_PAUSE: Duration = Duration::from_millis(600);
 
 struct Page {
@@ -33,14 +33,14 @@ impl Render for Page {
     }
 }
 
-struct Desk<'a> {
-    room: TempDir,
-    disk: Arc<Disk>,
-    cx: &'a mut VisualTestContext,
+pub struct Desk<'a> {
+    pub room: TempDir,
+    pub disk: Arc<Disk>,
+    pub cx: &'a mut VisualTestContext,
 }
 
 impl<'a> Desk<'a> {
-    fn new(cx: &'a mut TestAppContext) -> Self {
+    pub fn new(cx: &'a mut TestAppContext) -> Self {
         cx.update(gpui_kit::init);
         cx.update(editor::prepare);
         let room = tempfile::tempdir().unwrap();
@@ -50,17 +50,17 @@ impl<'a> Desk<'a> {
         Self { room, disk, cx }
     }
 
-    fn path(&self, name: &str) -> PathBuf {
+    pub fn path(&self, name: &str) -> PathBuf {
         self.room.path().join("project").join(name)
     }
 
-    fn file(&self, name: &str, bytes: impl AsRef<[u8]>) -> PathBuf {
+    pub fn file(&self, name: &str, bytes: impl AsRef<[u8]>) -> PathBuf {
         let path = self.path(name);
         fs::write(&path, bytes).unwrap();
         path
     }
 
-    fn drafts(&self) -> usize {
+    pub fn drafts(&self) -> usize {
         let folder = self.room.path().join("data").join("drafts");
         let files = fs::read_dir(folder).into_iter().flatten().flatten();
         let texts = files.filter(|file| {
@@ -70,7 +70,7 @@ impl<'a> Desk<'a> {
         texts.count()
     }
 
-    fn open(&mut self, name: &str) -> Entity<Document> {
+    pub fn open(&mut self, name: &str) -> Entity<Document> {
         let (path, disk) = (self.path(name), Arc::clone(&self.disk));
         let document = self.cx.update(|window, cx| {
             let document = cx.new(|cx| Document::open(&path, disk, window, cx));
@@ -84,7 +84,7 @@ impl<'a> Desk<'a> {
         document
     }
 
-    fn types(&mut self, document: &Entity<Document>, before: &str, text: &str) {
+    pub fn types(&mut self, document: &Entity<Document>, before: &str, text: &str) {
         let text = text.to_owned();
         self.cx.update(|window, cx| {
             let field = document.read(cx).field().unwrap().clone();
@@ -96,28 +96,28 @@ impl<'a> Desk<'a> {
         });
     }
 
-    fn saves(&mut self, document: &Entity<Document>) {
+    pub fn saves(&mut self, document: &Entity<Document>) {
         self.cx.update(|window, cx| {
             document.update(cx, |document, cx| document.save(window, cx));
         });
     }
 
-    fn passes(&mut self, time: Duration) {
+    pub fn passes(&mut self, time: Duration) {
         self.cx.executor().advance_clock(time);
         frame(self.cx);
     }
 
-    fn text(&self, document: &Entity<Document>) -> String {
+    pub fn text(&self, document: &Entity<Document>) -> String {
         document.read_with(self.cx, |document, cx| {
             document.field().unwrap().read(cx).text().to_string()
         })
     }
 
-    fn is_edited(&self, document: &Entity<Document>) -> bool {
+    pub fn is_edited(&self, document: &Entity<Document>) -> bool {
         document.read_with(self.cx, |document, _| document.is_edited())
     }
 
-    fn reasons(&self, document: &Entity<Document>) -> Vec<Reason> {
+    pub fn reasons(&self, document: &Entity<Document>) -> Vec<Reason> {
         document.read_with(self.cx, |document, _| document.reasons())
     }
 }

@@ -19,6 +19,7 @@ pub enum Reason {
     OnlyRead(Why),
     TooLarge(u64),
     NotText,
+    Joined(usize),
     Private,
 }
 
@@ -29,6 +30,9 @@ pub enum Act {
     Discard,
     ShowInFinder,
     OpenIn,
+    Close,
+    ShowJoined,
+    TakeJoinedBack,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -49,11 +53,12 @@ impl Reason {
             Reason::OnlyRead(Why::NoPermission | Why::Locked) => 4,
             Reason::TooLarge(_) => 5,
             Reason::NotText => 6,
-            Reason::Private => 7,
+            Reason::Joined(_) => 7,
+            Reason::Private => 8,
         }
     }
 
-    fn words(self) -> SharedString {
+    fn words(self, who: Option<&str>) -> SharedString {
         match self {
             Reason::Gone => say::code::gone().into(),
             Reason::NotSaved(why) => why.words().into(),
@@ -63,13 +68,17 @@ impl Reason {
             Reason::OnlyRead(Why::Locked) => say::code::locked().into(),
             Reason::TooLarge(bytes) => say::code::too_large(say::figures::disk(bytes)).into(),
             Reason::NotText => say::code::not_text().into(),
+            Reason::Joined(places) => match who {
+                Some(who) => say::code::he_joined(places, who).into(),
+                None => say::code::the_disk_joined(places).into(),
+            },
             Reason::Private => say::code::private_file().into(),
         }
     }
 
     fn acts(self) -> &'static [Act] {
         match self {
-            Reason::Gone => &[Act::CreateAgain],
+            Reason::Gone => &[Act::CreateAgain, Act::Close],
             Reason::NotSaved(Unsaved::ChangedThere) | Reason::Private => &[],
             Reason::NotSaved(Unsaved::DiskFull | Unsaved::WriteFailed) => &[Act::TryAgain],
             Reason::NotSaved(Unsaved::Locked | Unsaved::NoAccess) => {
@@ -80,6 +89,7 @@ impl Reason {
             Reason::OnlyRead(Why::NotUtf8(_)) | Reason::TooLarge(_) | Reason::NotText => {
                 &[Act::OpenIn]
             }
+            Reason::Joined(_) => &[Act::ShowJoined, Act::TakeJoinedBack],
         }
     }
 }
@@ -104,16 +114,19 @@ impl Act {
             Act::Discard => say::code::discard(),
             Act::ShowInFinder => say::common::show_in_finder(),
             Act::OpenIn => say::code::open_in_dots(),
+            Act::Close => say::common::close(),
+            Act::ShowJoined => say::code::show(),
+            Act::TakeJoinedBack => say::code::take_back(),
         }
     }
 }
 
-pub fn told(reasons: &[Reason]) -> Option<Told> {
+pub fn told(reasons: &[Reason], who: Option<&str>) -> Option<Told> {
     let reason = *reasons.iter().min_by_key(|reason| reason.rank())?;
     let more = reasons.len() - 1;
     Some(Told {
         reason,
-        words: reason.words(),
+        words: reason.words(who),
         acts: reason.acts(),
         more: (more > 0).then(|| say::code::more_reasons(more).into()),
     })
@@ -125,7 +138,7 @@ mod tests {
 
     use super::*;
 
-    const EVERY: [Reason; 9] = [
+    const EVERY: [Reason; 10] = [
         Reason::Gone,
         Reason::NotSaved(Unsaved::DiskFull),
         Reason::LeftUnsaved,
@@ -134,6 +147,7 @@ mod tests {
         Reason::OnlyRead(Why::Locked),
         Reason::TooLarge(68 * 1024 * 1024),
         Reason::NotText,
+        Reason::Joined(2),
         Reason::Private,
     ];
 
@@ -143,26 +157,27 @@ mod tests {
             for younger in &EVERY[at + 1..] {
                 let is_the_same = elder.rank() == younger.rank();
                 for pair in [[elder, *younger], [*younger, elder]] {
-                    let told = told(&pair).unwrap();
+                    let told = told(&pair, None).unwrap();
                     let wanted = if is_the_same { pair[0] } else { elder };
                     assert_eq!(told.reason, wanted, "{pair:?}");
                     assert!(told.more.is_some());
                 }
             }
         }
-        assert_eq!(told(&[]), None);
+        assert_eq!(told(&[], None), None);
     }
 
     #[test]
     fn a_reason_says_what_happened_and_what_can_be_done() {
-        let said = |reasons: &[Reason], tongue| {
+        let said_of = |who: Option<&str>, reasons: &[Reason], tongue| {
             said_in(tongue, || {
-                let told = told(reasons).unwrap();
+                let told = told(reasons, who).unwrap();
                 let acts: Vec<&str> = told.acts.iter().map(|act| act.label()).collect();
                 let more = told.more.unwrap_or_default();
                 format!("{} | {} | {more}", told.words, acts.join(", "))
             })
         };
+        let said = |reasons: &[Reason], tongue| said_of(None, reasons, tongue);
         let full = Reason::NotSaved(Unsaved::DiskFull);
         let foreign = Reason::OnlyRead(Why::NotUtf8("Windows-1251"));
         assert_eq!(
@@ -184,6 +199,15 @@ mod tests {
         assert_eq!(
             said(&[Reason::NotSaved(Unsaved::Locked)], Tongue::English),
             "Not saved: the file is locked. Your text is here. | Try again, Show in Finder | "
+        );
+        let joined = [Reason::Joined(2)];
+        assert_eq!(
+            said_of(Some("Claude"), &joined, Tongue::Russian),
+            "Claude изменил здесь ещё 2 места. Ваши правки целы. | Показать, Отменить | "
+        );
+        assert_eq!(
+            said(&[Reason::Joined(1)], Tongue::English),
+            "1 other place changed on disk. Your edits are intact. | Show, Undo | "
         );
     }
 }

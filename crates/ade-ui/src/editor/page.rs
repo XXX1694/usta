@@ -1,5 +1,6 @@
 mod closing;
 pub(crate) mod leaving;
+mod watching;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -11,14 +12,14 @@ use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Entity, FocusHandle, PathPromptOptions, Pixels, SharedString,
-    Subscription, TestSupportExt, Window, div, relative,
+    Subscription, Task, TestSupportExt, Window, div, relative,
 };
 
 use super::desk::{Desk, How};
 use super::disk::{Disk, Shut};
 use super::document::Document;
 use super::reasons::{Act, told};
-use super::{KEY_CONTEXT, nothing, path, reason};
+use super::{KEY_CONTEXT, glow, nothing, path, reason};
 use crate::cockpit::{Cockpit, EditFile};
 use crate::tokens::{Type, size, space};
 use crate::{fill, ids};
@@ -40,7 +41,8 @@ pub struct CodePage {
     let_go: HashMap<PathBuf, Opened>,
     focus: FocusHandle,
     wants_the_keyboard: bool,
-    _follows: [Subscription; 2],
+    _listens: Task<()>,
+    _follows: [Subscription; 3],
 }
 
 impl CodePage {
@@ -50,24 +52,29 @@ impl CodePage {
             cx.subscribe_in(&cockpit, window, |page, _, file: &EditFile, window, cx| {
                 page.open(&file.path, How::ToStay, window, cx);
             }),
+            watching::looks_on_return(window, cx),
         ];
         leaving::stands(cx);
         let trial = format!("{TRIAL_HOME}-{}", std::process::id());
+        let disk = Arc::new(Disk::at(&std::env::temp_dir().join(trial)));
+        let listens = watching::listens(&disk, window, cx);
         Self {
             cockpit,
             first_tab: 0,
-            disk: Arc::new(Disk::at(&std::env::temp_dir().join(trial))),
+            disk,
             desk: Desk::default(),
             opened: HashMap::new(),
             let_go: HashMap::new(),
             focus: cx.focus_handle(),
             wants_the_keyboard: false,
+            _listens: listens,
             _follows: follows,
         }
     }
 
-    pub fn keeps_at(&mut self, home: &Path, cx: &mut Context<Self>) {
+    pub fn keeps_at(&mut self, home: &Path, window: &Window, cx: &mut Context<Self>) {
         self.disk = Arc::new(Disk::at(home));
+        self._listens = watching::listens(&self.disk, window, cx);
         let disk = Arc::clone(&self.disk);
         cx.background_spawn(async move { disk.begin() }).detach();
     }
@@ -179,13 +186,20 @@ impl CodePage {
             Act::Discard => front.update(cx, |document, cx| document.discard(window, cx)),
             Act::ShowInFinder => cx.reveal_path(&path),
             Act::OpenIn => cx.open_with_system(&path),
+            Act::Close => self.close(&path, window, cx),
+            Act::ShowJoined => front.update(cx, |document, cx| document.shows_what_was_joined(cx)),
+            Act::TakeJoinedBack => front.update(cx, |document, cx| {
+                document.takes_back_what_was_joined(window, cx);
+            }),
         }
     }
 
     fn shows(&self, document: &Entity<Document>, cx: &Context<Self>) -> Vec<AnyElement> {
         let read = document.read(cx);
         let mut parts = vec![path::path(self, read.path(), cx).into_any_element()];
-        if let Some(told) = told(&read.reasons()) {
+        let changed_at = read.changed_there_at();
+        let who = changed_at.and_then(|at| self.cockpit.read(cx).hand_in(read.path(), at));
+        if let Some(told) = told(&read.reasons(), who.as_deref()) {
             parts.push(reason::reason(told, cx).into_any_element());
         }
         let body = div()
@@ -211,6 +225,7 @@ impl CodePage {
             .with_line_number_color(fill::off(cx))
             .with_active_line_number_color(fill::off(cx));
         let name = read.path().file_name().unwrap_or_default();
+        let glow = glow::glow(field, read.lit());
         let field = Editor::new(field)
             .appearance(false)
             .bordered(false)
@@ -218,7 +233,13 @@ impl CodePage {
             .gutter_style(numbers)
             .aria_label(say::code::spoken(name.to_string_lossy()))
             .h(relative(1.));
-        div().size_full().pl(room).child(field).into_any_element()
+        div()
+            .relative()
+            .size_full()
+            .pl(room)
+            .child(glow)
+            .child(field)
+            .into_any_element()
     }
 }
 

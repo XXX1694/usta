@@ -249,6 +249,13 @@ impl Cockpit {
         short.map(str::to_owned)
     }
 
+    pub(crate) fn helper_named(&self, agent_id: &str) -> Option<String> {
+        let known = self.known_team()?;
+        let mut members = known.pictures.iter().flat_map(|picture| &picture.members);
+        let member = members.find(|member| member.agent_id() == Some(agent_id))?;
+        self.short_name_of(member.key()?)
+    }
+
     pub(crate) fn standing_of(&self, member: EventId) -> Option<Standing> {
         Some(self.known_team()?.member(member)?.standing())
     }

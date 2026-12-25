@@ -1,8 +1,9 @@
+mod bringing;
 mod keeping;
+mod looking;
 mod saving;
 
 use std::mem;
-use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -13,7 +14,10 @@ use gpui_kit::{
     Window,
 };
 
+use self::bringing::bring;
 use self::keeping::Keeping;
+pub use self::looking::Lit;
+use self::looking::{Looking, News};
 use self::saving::Saving;
 use super::disk::{Disk, Read, Sheet, Shut};
 use super::reasons::Reason;
@@ -39,14 +43,37 @@ pub struct Document {
     is_private: bool,
     body: Body,
     is_edited: bool,
+    stands: u64,
     saving: Saving,
     keeping: Keeping,
+    looking: Looking,
+    news: News,
 }
 
 impl Document {
     pub fn open(path: &Path, disk: Arc<Disk>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::arrives_soon(path, &disk, window, cx);
+        Self {
+            path: path.to_owned(),
+            disk,
+            is_private: super::is_private(path),
+            body: Body::Reading,
+            is_edited: false,
+            stands: 0,
+            saving: Saving::default(),
+            keeping: Keeping::default(),
+            looking: Looking::default(),
+            news: News::default(),
+        }
+    }
+
+    fn reads(&self, window: &Window, cx: &mut Context<Self>) {
+        Self::arrives_soon(&self.path, &self.disk, window, cx);
+    }
+
+    fn arrives_soon(path: &Path, disk: &Arc<Disk>, window: &Window, cx: &mut Context<Self>) {
         let read = cx.background_spawn({
-            let (path, disk) = (path.to_owned(), Arc::clone(&disk));
+            let (path, disk) = (path.to_owned(), Arc::clone(disk));
             async move { disk.read(&path) }
         });
         let handle = window.window_handle();
@@ -57,14 +84,13 @@ impl Document {
             });
         })
         .detach();
-        Self {
-            path: path.to_owned(),
-            disk,
-            is_private: super::is_private(path),
-            body: Body::Reading,
-            is_edited: false,
-            saving: Saving::default(),
-            keeping: Keeping::default(),
+    }
+
+    fn stands_on(&mut self, basis: Basis) {
+        if let Body::Text(page) = &mut self.body {
+            page.basis = basis;
+            self.stands += 1;
+            self.keeping.edited();
         }
     }
 
@@ -113,7 +139,7 @@ impl Document {
         };
         let left = page.is_left.then_some(Reason::LeftUnsaved);
         let private = self.is_private.then_some(Reason::Private);
-        let all = [page.trouble, left, only_read, private];
+        let all = [page.trouble, left, only_read, private, self.news.reason()];
         all.into_iter().flatten().collect()
     }
 
@@ -166,7 +192,9 @@ impl Document {
         let Body::Text(page) = &mut self.body else {
             return;
         };
-        let is_edited = *page.field.read(cx).text() != *page.basis.text;
+        let text = page.field.read(cx).text();
+        let is_edited = *text != *page.basis.text;
+        self.news.follows(text);
         page.is_left &= is_edited;
         if !is_edited {
             page.trouble = page.trouble.filter(|reason| *reason == Reason::Gone);
@@ -204,11 +232,11 @@ impl Document {
         let Body::Text(page) = &mut self.body else {
             return;
         };
-        page.basis = Basis::found(opened);
         page.access = opened.access;
         page.trouble = None;
         page.is_left = false;
         let field = page.field.clone();
+        self.stands_on(Basis::found(opened));
         let edits = Spans::between(&field.read(cx).text().to_string(), &opened.text);
         bring(&field, &edits, window, cx);
         self.changed(cx);
@@ -226,16 +254,4 @@ fn back_in(
         this.update(cx, |this, cx| act(this, window, cx)).ok();
     };
     window.update(cx, |_, window, cx| acts(window, cx)).ok();
-}
-
-fn bring(field: &Entity<EditorState>, edits: &Spans, window: &mut Window, cx: &mut App) {
-    field.update(cx, |field, cx| {
-        let Some(whole) = edits.whole(&field.text().to_string()) else {
-            return;
-        };
-        let Range { start, end } = field.selected_range();
-        field.set_selected_range(whole.old, cx);
-        field.replace(whole.new, window, cx);
-        field.set_selected_range(edits.carry(start)..edits.carry(end), cx);
-    });
 }

@@ -1,3 +1,5 @@
+mod looks;
+
 use std::io;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -8,6 +10,8 @@ use ade_files::{
     Save, Saved, Spans, Taken, Turn, Why, at_start, create, meet, open, save,
 };
 
+use self::looks::Eye;
+pub use self::looks::{Came, Looked, Stirred};
 use super::is_private;
 use super::reasons::{Reason, Unsaved};
 
@@ -19,6 +23,7 @@ pub struct Disk {
     kept: Kept,
     drafts: Drafts,
     begun: OnceLock<()>,
+    eye: Eye,
 }
 
 #[derive(Debug)]
@@ -93,6 +98,7 @@ impl Disk {
             kept: Kept::new(home.join(KEPT), is_private),
             drafts: Drafts::new(home.join(DRAFTS), is_private),
             begun: OnceLock::new(),
+            eye: Eye::default(),
         }
     }
 
@@ -109,10 +115,12 @@ impl Disk {
 
     pub fn read(&self, path: &Path) -> Read {
         self.begin();
-        match self.drafts.of(path) {
+        let read = match self.drafts.of(path) {
             Some(left) => self.read_left(path, left),
             None => open(path).map_or(Read::Shut(Shut::Unreadable), Read::from),
-        }
+        };
+        self.follows(path, &read);
+        read
     }
 
     pub fn read_afresh(&self, path: &Path) -> Option<Opened> {

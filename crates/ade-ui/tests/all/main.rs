@@ -60,6 +60,7 @@ mod earlier;
 mod editor_file;
 mod editor_leave;
 mod editor_page;
+mod editor_race;
 mod editor_typing;
 mod failures;
 mod far_terminal;

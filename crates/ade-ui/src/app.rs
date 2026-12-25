@@ -365,7 +365,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
             cockpit.update(cx, |cockpit, _| cockpit.use_worktrees(worktrees));
             if let Some(home) = home.as_deref().filter(|_| Part::Code.is_open()) {
                 let code = shell.read(cx).code().clone();
-                code.update(cx, |code, cx| code.keeps_at(home, cx));
+                code.update(cx, |code, cx| code.keeps_at(home, window, cx));
             }
             connect(&cockpit, hearing, stored.zip(keeper), home, window, cx);
             if let Some(updates) = updates {

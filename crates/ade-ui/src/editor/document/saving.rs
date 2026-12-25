@@ -5,7 +5,8 @@ use ade_files::{Access, Taken};
 use gpui_kit::{AppContext as _, Context, Task, Window};
 use tokio::sync::oneshot;
 
-use super::{Body, Document, back_in, bring};
+use super::bringing::bring;
+use super::{Body, Document, back_in};
 use crate::editor::disk::{self, Ask, Done, Wrote};
 use crate::editor::reasons::Reason;
 
@@ -14,6 +15,12 @@ pub(super) struct Saving {
     is_under_way: bool,
     is_asked_again: bool,
     waiting: Vec<oneshot::Sender<bool>>,
+}
+
+impl Saving {
+    pub(super) fn is_under_way(&self) -> bool {
+        self.is_under_way
+    }
 }
 
 impl Document {
@@ -82,10 +89,12 @@ impl Document {
                 } = *done;
                 page.trouble = None;
                 page.is_left = false;
-                page.basis = basis;
-                let now = page.field.read(cx).text().to_string();
-                if let Some(edits) = disk::catch_up(&asked, &now, &page.basis.text) {
-                    bring(&page.field.clone(), &edits, window, cx);
+                let field = page.field.clone();
+                let now = field.read(cx).text().to_string();
+                let edits = disk::catch_up(&asked, &now, &basis.text);
+                self.stands_on(basis);
+                if let Some(edits) = edits {
+                    bring(&field, &edits, window, cx);
                 }
                 if let Some(taken) = taken {
                     self.looks_again(taken, window, cx);
@@ -103,6 +112,7 @@ impl Document {
                 waits.send(is_saved).ok();
             }
         }
+        self.looks_if_asked(window, cx);
     }
 
     fn looks_again(&self, taken: Taken, window: &Window, cx: &mut Context<Self>) {

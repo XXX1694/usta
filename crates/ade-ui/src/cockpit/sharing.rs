@@ -1,14 +1,26 @@
 use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use ade_core::{AgentKind, BusEvent, BusRecv, SessionId, TaskSession, TracePayload};
 use gpui_kit::Context;
 
 use super::Cockpit;
+use crate::crew::capitalized;
 use crate::fault::{Fault, about_neighbour};
+
+const AT_ONCE: Duration = Duration::from_secs(5);
+
+struct Hand {
+    session: SessionId,
+    helper: Option<String>,
+    at: Instant,
+}
 
 #[derive(Default)]
 pub(super) struct Sharing {
+    hands: HashMap<PathBuf, Hand>,
     edits: HashMap<SessionId, HashSet<String>>,
     changed: HashSet<SessionId>,
     dismissed: HashSet<(SessionId, SessionId)>,
@@ -17,6 +29,7 @@ pub(super) struct Sharing {
 impl Sharing {
     pub(super) fn forget(&mut self, id: SessionId) {
         self.edits.remove(&id);
+        self.hands.retain(|_, hand| hand.session != id);
         self.changed.remove(&id);
         self.dismissed
             .retain(|(viewer, other)| *viewer != id && *other != id);
@@ -36,19 +49,36 @@ fn works_there(session: &TaskSession) -> bool {
 }
 
 impl Cockpit {
-    pub(super) fn follow_edits(&mut self, batch: &[BusRecv]) {
+    pub(super) fn follow_edits(&mut self, batch: &[BusRecv], at: Instant) {
         for message in batch {
             let BusRecv::Event(BusEvent::Trace(event)) = message else {
                 continue;
             };
             if let TracePayload::FileEdit { path, .. } = &event.payload {
                 self.sharing.note_changed_files(event.session_id);
+                let hand = Hand {
+                    session: event.session_id,
+                    helper: event.agent_id.clone(),
+                    at,
+                };
+                self.sharing.hands.insert(PathBuf::from(path), hand);
                 let edits = self.sharing.edits.entry(event.session_id).or_default();
                 if !edits.contains(path) {
                     edits.insert(path.clone());
                 }
             }
         }
+    }
+
+    pub fn hand_in(&self, path: &Path, at: Instant) -> Option<String> {
+        let hand = self.sharing.hands.get(path)?;
+        let apart = hand.at.max(at) - hand.at.min(at);
+        if apart > AT_ONCE {
+            return None;
+        }
+        let helper = hand.helper.as_deref().and_then(|id| self.helper_named(id));
+        let lead = self.state.session(hand.session)?.agent;
+        Some(helper.unwrap_or_else(|| capitalized(lead.label())))
     }
 
     pub fn agent_in(&self, project: ade_core::ProjectId) -> Option<&Arc<TaskSession>> {

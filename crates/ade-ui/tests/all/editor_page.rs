@@ -31,7 +31,9 @@ pub fn bench(cx: &mut TestAppContext) -> (Entity<Shell>, Bench<'_>) {
     let cockpit = cockpit(&shell, cx);
     let page = shell.read_with(cx, |shell, _| shell.code().clone());
     let home = room.path().join("data");
-    page.update(cx, |page, cx| page.keeps_at(&home, cx));
+    cx.update(|window, cx| {
+        page.update(cx, |page, cx| page.keeps_at(&home, window, cx));
+    });
     frame(cx);
     let bench = Bench {
         room,

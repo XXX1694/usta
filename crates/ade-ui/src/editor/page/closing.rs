@@ -85,6 +85,7 @@ impl CodePage {
 
     fn throws_away(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(thrown) = self.opened.remove(path) {
+            self.disk.leave(path);
             thrown
                 .document
                 .update(cx, |document, cx| document.forgets(cx));
@@ -136,6 +137,7 @@ impl CodePage {
         };
         if opened.document.read(cx).is_safe() {
             self.let_go.remove(path);
+            self.disk.leave(path);
         } else if !is_kept {
             self.open(path, How::ToStay, window, cx);
             self.asks_to_close(path, window, cx);

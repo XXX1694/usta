@@ -99,6 +99,7 @@ pub use trouble::Trouble;
 
 use crate::board::Desk;
 use crate::bridge;
+use crate::motion::now;
 use crate::signal::Turns;
 use crate::terminals::Terminals;
 
@@ -349,7 +350,7 @@ impl Cockpit {
             cx.emit(*change);
         }
         self.follow_devices(&batch, cx);
-        self.follow_edits(&batch);
+        self.follow_edits(&batch, now(cx));
         self.hear_proofs(&batch);
         self.hear_commits(&batch);
         self.show_the_first_work(cx);
