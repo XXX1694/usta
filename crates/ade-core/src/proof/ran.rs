@@ -1,6 +1,10 @@
+use std::path::PathBuf;
+
+use super::place::{Place, walked};
+use super::reach::{self, Reach, runs};
 use crate::shell::{Statement, Step, statements};
 
-const RUNNERS: [&str; 41] = [
+pub(super) const RUNNERS: [&str; 41] = [
     "cargo test",
     "cargo nextest",
     "cargo clippy",
@@ -92,9 +96,18 @@ const GIT_READERS: [&str; 14] = [
 const FIND_ACTS: [&str; 5] = ["-exec", "-ok", "-delete", "-fprint", "-fls"];
 const LEAVES_EARLY: [&str; 4] = ["exit", "return", "exec", "trap"];
 
+struct Run {
+    suite: String,
+    is_part: bool,
+    runs_tests: bool,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Known {
     pub(super) command: String,
+    pub(super) suites: Vec<String>,
+    pub(super) is_part: bool,
+    pub(super) runs_tests: bool,
     pub(super) is_followed_by_a_change: bool,
 }
 
@@ -103,6 +116,7 @@ pub(super) struct Reading {
     pub(super) may_change: bool,
     pub(super) whole: String,
     pub(super) checks: Vec<Known>,
+    pub(super) stands: Option<PathBuf>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -112,7 +126,7 @@ enum Kind {
     Change,
 }
 
-pub(super) fn read(command: &str, passed: Option<bool>) -> Reading {
+pub(super) fn read(command: &str, passed: Option<bool>, place: &Place) -> Reading {
     let Some(script) = statements(command) else {
         return Reading {
             may_change: true,
@@ -121,6 +135,7 @@ pub(super) fn read(command: &str, passed: Option<bool>) -> Reading {
     };
     let mut reading = Reading {
         may_change: script.iter().any(changes_something),
+        stands: (passed == Some(true)).then(|| went(place, steps_of(&script))),
         ..Reading::default()
     };
     if let (Some(passed), Some((last, earlier))) = (passed, script.split_last())
@@ -133,18 +148,62 @@ pub(super) fn read(command: &str, passed: Option<bool>) -> Reading {
     {
         reading.whole = chain(earlier, &last.steps);
         reading.checks = if passed {
-            each_check(earlier, &last.steps)
+            each_check(earlier, &last.steps, place)
         } else {
-            vec![Known {
-                command: reading.whole.clone(),
-                is_followed_by_a_change: false,
-            }]
+            vec![all_of(earlier, &last.steps, place)]
         };
     }
     reading
 }
 
-fn each_check(earlier: &[Statement], steps: &[Step]) -> Vec<Known> {
+fn steps_of(script: &[Statement]) -> impl Iterator<Item = &Step> {
+    let here = script.iter().filter(|statement| !statement.is_background);
+    here.flat_map(|statement| &statement.steps)
+}
+
+fn went<'a>(place: &Place, steps: impl Iterator<Item = &'a Step>) -> PathBuf {
+    let moves = steps.filter(|step| is_a_move(step));
+    moves.fold(place.stands.clone(), |at, step| {
+        walked(&at, called(step).get(1).map(String::as_str))
+    })
+}
+
+fn reach_of(step: &Step) -> Option<Reach> {
+    let words: Vec<&str> = called(step).iter().map(String::as_str).collect();
+    reach::of(&words)
+}
+
+fn run_at(earlier: &[Statement], steps: &[Step], at: usize, place: &Place) -> Option<Run> {
+    let step = &steps[at];
+    let reach = reach_of(step).filter(|_| kind(step) == Kind::Check)?;
+    let there = went(place, steps_of(earlier).chain(&steps[..at]));
+    Some(Run {
+        suite: format!("{} @ {}", reach.runner, there.display()),
+        is_part: !(reach.is_whole && place.is_all_of_it(&there)),
+        runs_tests: reach::runs_tests(reach.runner),
+    })
+}
+
+fn known(command: String, runs: &[Run]) -> Known {
+    Known {
+        command,
+        suites: runs.iter().map(|run| run.suite.clone()).collect(),
+        is_part: runs.iter().any(|run| run.is_part),
+        runs_tests: !runs.is_empty() && runs.iter().all(|run| run.runs_tests),
+        is_followed_by_a_change: false,
+    }
+}
+
+fn all_of(earlier: &[Statement], steps: &[Step], place: &Place) -> Known {
+    let runs = (0..steps.len()).filter_map(|at| run_at(earlier, steps, at, place));
+    known(chain(earlier, steps), &runs.collect::<Vec<_>>())
+}
+
+pub(super) fn of_the_project(command: &str, place: &Place) -> Option<Known> {
+    read(command, Some(false), place).checks.pop()
+}
+
+fn each_check(earlier: &[Statement], steps: &[Step], place: &Place) -> Vec<Known> {
     let changes_beside = earlier
         .iter()
         .any(|statement| statement.is_background && changes_something(statement));
@@ -154,12 +213,13 @@ fn each_check(earlier: &[Statement], steps: &[Step]) -> Vec<Known> {
         .map(|(at, step)| {
             let before = steps[..at].iter().filter(|step| is_a_move(step));
             let path: Vec<&Step> = before.chain([step]).collect();
+            let run = run_at(earlier, steps, at, place);
             Known {
-                command: chain(earlier, path),
                 is_followed_by_a_change: changes_beside
                     || steps[at + 1..]
                         .iter()
                         .any(|step| kind(step) == Kind::Change),
+                ..known(chain(earlier, path), run.as_slice())
             }
         })
         .collect()
@@ -216,10 +276,7 @@ fn kind(step: &Step) -> Kind {
 }
 
 fn is_a_check(words: &[&str]) -> bool {
-    let is_run = |runner: &&str| {
-        let mut words = words.iter();
-        runner.split(' ').all(|part| words.next() == Some(&part))
-    };
+    let is_run = |runner: &&str| runs(runner, words);
     let is_refused = |word: &&str| {
         REWRITES.contains(word) || RUNS_NOTHING.contains(word) || word.starts_with("-list=")
     };
