@@ -66,7 +66,7 @@ impl Entry {
         cockpit: &Cockpit,
         now: DateTime<Utc>,
     ) -> Self {
-        let line = signal::kept(session, cockpit, now);
+        let line = Rc::new(signal::of(session, cockpit, now));
         let section = HomeKey::told_by(line.sign, session);
         let has_edited = cockpit.has_edited(session);
         let is_its_own = match has_edited {
