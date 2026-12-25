@@ -5,6 +5,7 @@ use ade_core::disk;
 
 use crate::bundle::is_a_folder;
 use crate::fault::Fault;
+use crate::proof::Signer;
 use crate::tool;
 
 const HDIUTIL: &str = "/usr/bin/hdiutil";
@@ -17,7 +18,8 @@ pub(crate) struct Image {
 }
 
 impl Image {
-    pub(crate) fn open(file: &Path, room: &Path) -> Result<Self, Fault> {
+    pub(crate) fn open(file: &Path, room: &Path, signer: &Signer) -> Result<Self, Fault> {
+        signer.proves_the_image(file)?;
         let disk = room.join(DISK);
         put_away(&disk);
         disk::create_own_folder(&disk).map_err(|_| Fault::NoRights {
@@ -33,7 +35,7 @@ impl Image {
         ];
         let opened = tool::succeeds(TOOL, HDIUTIL, &with, &[&disk, file]);
         let image = Self { disk };
-        opened.map_err(|_| Fault::Damaged)?;
+        opened?;
         Ok(image)
     }
 

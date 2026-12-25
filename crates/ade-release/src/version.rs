@@ -68,6 +68,34 @@ impl Release {
         }
     }
 
+    pub fn is_after(&self, other: &Self) -> bool {
+        self.number > other.number
+    }
+
+    pub fn tag(&self) -> String {
+        let (major, minor, patch) = self.number;
+        match self.step {
+            Step::Beta(build) => format!("{major}.{minor}.{patch}-beta.{build}"),
+            Step::Final | Step::Unknown => format!("{major}.{minor}.{patch}"),
+        }
+    }
+
+    pub fn place_in_the_row(&self) -> usize {
+        let (major, minor, patch) = self.number;
+        let build = match self.step {
+            Step::Beta(build) => build,
+            Step::Final | Step::Unknown => 0,
+        };
+        let numbers = [
+            u64::from(major) * 4,
+            u64::from(minor) * 3,
+            u64::from(patch),
+            build,
+        ];
+        let place = numbers.into_iter().fold(0, u64::wrapping_add);
+        usize::try_from(place).unwrap_or_default()
+    }
+
     pub fn name(&self) -> String {
         let (major, minor, patch) = self.number;
         match self.step {

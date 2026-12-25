@@ -7,6 +7,12 @@ pub const REFUSAL_MARK: &str = "refusal-mark";
 pub const SIDEBAR_RELEASE: &str = "sidebar-release";
 pub const SIDEBAR_RELEASE_ACT: &str = "sidebar-release-act";
 pub const SIDEBAR_RELEASE_LINE: &str = "sidebar-release-line";
+pub const ABOUT_WING: &str = "about-wing";
+pub const ABOUT_REPORT: &str = "about-report";
+pub const ABOUT_DONE: &str = "about-done";
+pub const NEWS: &str = "news";
+pub const NEWS_DONE: &str = "news-done";
+pub const RELEASE_FRAME: &str = "release-frame";
 pub const RELEASE_NEWS: &str = "release-news";
 pub const QUESTION_TOLD: &str = "question-told";
 pub const QUESTION_ANSWER: &str = "question-answer";
@@ -51,6 +57,8 @@ pub fn shortcut_row(at: usize) -> ElementId {
 
 pub const SETTINGS_SCROLL: &str = "settings-scroll";
 pub const SETTINGS_LEAVE: &str = "settings-leave";
+pub const SETTINGS_SOUNDS: &str = "settings-sounds";
+pub const SETTINGS_LISTEN: &str = "settings-listen";
 pub const SETTINGS_MAC_NOTES: &str = "settings-mac-notes";
 pub const SETTINGS_FAULT: &str = "settings";
 pub const SETTINGS_VERSION: &str = "settings-version";
@@ -78,3 +86,7 @@ pub const SETTINGS_TEXT_LARGER: &str = "settings-text-larger";
 pub const SETTINGS_FONT_SIZE: &str = "settings-font-size";
 pub const SETTINGS_FONT_SMALLER: &str = "settings-font-smaller";
 pub const SETTINGS_FONT_LARGER: &str = "settings-font-larger";
+
+pub fn news_film(name: &'static str) -> ElementId {
+    scoped(NEWS, name.to_owned())
+}
