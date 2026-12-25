@@ -122,6 +122,7 @@ ade-services/src/act.rs
 ade-services/src/container.rs
 ade-services/src/docker.rs
 ade-services/src/faults.rs
+ade-services/src/groups.rs
 ade-services/src/holder.rs
 ade-services/src/mcp.rs
 ade-services/src/mcp/
@@ -174,6 +175,9 @@ Claude Code 2.1.357
 Claude Pro
 {:.0} px
 sudo xcodebuild -license
+gh auth login
+glab auth login
+Docker
 sudo xcode-select --switch /Applications/Xcode.app
 xcodebuild -downloadPlatform iOS
 git config --global --add safe.directory '{quoted}'
