@@ -83,13 +83,13 @@ impl<'a> Runs<'a> {
             .iter()
             .map(|task| {
                 let runs = self.of(task, variant);
-                let sum: f64 = runs.iter().map(|it| measured(it, rule)).sum();
+                let sum = runs.iter().fold(0.0, |all, it| all + measured(it, rule));
                 match rule.measure {
                     Measure::Cost | Measure::Seconds => sum / as_number(runs.len().max(1)),
                     _ => sum,
                 }
             })
-            .sum()
+            .fold(0.0, |all, one| all + one)
     }
 
     fn judged(&self, rule: &'a Rule) -> Judged {
@@ -114,7 +114,11 @@ impl<'a> Runs<'a> {
         } else {
             format!(" in {}", places.join(", "))
         };
-        let sign = if holds { "holds " } else { "BROKEN" };
+        let sign = match (self.all().len() < self.wanted(), holds) {
+            (true, _) => "so far",
+            (false, true) => "holds ",
+            (false, false) => "BROKEN",
+        };
         Judged {
             holds,
             line: format!(
@@ -287,6 +291,11 @@ mod tests {
         let (verdict, text) = verdict(&outcomes);
         assert_eq!(verdict, Verdict::Unfinished);
         assert!(text.contains("11 of 12 runs"), "{text}");
+        assert!(
+            text.contains("so far") && !text.contains("holds "),
+            "{text}"
+        );
+        assert!(!text.contains("-0"), "{text}");
     }
 
     #[test]
