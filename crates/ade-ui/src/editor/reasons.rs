@@ -214,7 +214,7 @@ mod tests {
 
     use super::*;
 
-    const EVERY: [Reason; 20] = [
+    const EVERY: [Reason; 21] = [
         Reason::Clash { at: 0, places: 2 },
         Reason::WrittenOver { at: 0, places: 2 },
         Reason::Torn,

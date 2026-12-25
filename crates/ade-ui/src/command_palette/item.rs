@@ -2,7 +2,6 @@ use std::rc::Rc;
 
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::command::CommandItem;
-use gpui_kit::prelude::*;
 
 use super::rank::Sought;
 use super::rows::{Row, Target};
