@@ -9,6 +9,7 @@ mod support;
 
 mod beside;
 mod commits;
+mod editor;
 #[cfg(target_os = "macos")]
 mod emulator;
 mod idle;

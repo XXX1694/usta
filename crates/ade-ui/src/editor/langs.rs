@@ -2,8 +2,11 @@ use std::sync::Once;
 
 use gpui_kit::component::highlighter::{GrammarConfig, LanguageRegistry};
 
+use crate::syntax::Lang;
+
 pub const PLAIN: &str = "text";
 const DART: &str = "dart";
+const LEXED: [&str; 6] = ["c", "java", "less", "ruby", "shell", "sql"];
 
 pub fn learn() {
     static LEARNT: Once = Once::new();
@@ -23,7 +26,25 @@ pub fn learn() {
 pub fn of_path(path: &str) -> &'static str {
     let file = path.rsplit('/').next().unwrap_or(path).to_ascii_lowercase();
     let by_extension = || of_extension(file.rsplit_once('.')?.1);
-    of_name(&file).or_else(by_extension).unwrap_or(PLAIN)
+    let by_lexer = || lexed(Lang::of_path(&file)?);
+    let known = of_name(&file).or_else(by_extension).or_else(by_lexer);
+    known.unwrap_or(PLAIN)
+}
+
+pub fn is_lexed(language: &str) -> bool {
+    LEXED.contains(&language)
+}
+
+fn lexed(lang: Lang) -> Option<&'static str> {
+    Some(match lang {
+        Lang::C => "c",
+        Lang::Kotlin => "java",
+        Lang::Css => "less",
+        Lang::Ruby => "ruby",
+        Lang::Shell => "shell",
+        Lang::Sql => "sql",
+        _ => return None,
+    })
 }
 
 fn of_name(file: &str) -> Option<&'static str> {
@@ -143,11 +164,20 @@ mod tests {
             (".env.local", "bash"),
             ("ios/Info.plist", "html"),
             ("README.md", "markdown"),
+            ("db/schema.sql", "sql"),
+            ("Dockerfile", "shell"),
+            ("ios/Podfile", "ruby"),
+            ("src/Main.java", "java"),
+            ("src/total.hpp", "c"),
             ("notes.d/README", PLAIN),
             ("total.xls", PLAIN),
             ("", PLAIN),
         ] {
             assert_eq!(of_path(path), language, "{path}");
+        }
+        for language in LEXED {
+            let lang = Lang::named(language).unwrap();
+            assert_eq!(lexed(lang), Some(language));
         }
     }
 }

@@ -56,6 +56,7 @@ mod drawings;
 mod drop;
 mod e2e;
 mod earlier;
+mod editor_typing;
 mod failures;
 mod far_terminal;
 mod feed_keys;
