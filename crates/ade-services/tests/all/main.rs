@@ -6,6 +6,7 @@ mod pretend;
 #[path = "../../../ade-core/tests/shared/script.rs"]
 mod script;
 
+mod acts;
 mod faults;
 mod holders;
 mod log;

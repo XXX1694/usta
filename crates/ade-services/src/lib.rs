@@ -1,5 +1,8 @@
+mod act;
+mod blueprint;
 mod condition;
 mod container;
+mod danger;
 mod docker;
 mod faults;
 mod holder;
@@ -10,8 +13,11 @@ mod ring;
 mod seen;
 mod watch;
 
+pub use act::{Act, Order, Ready, Taken, port_that_was_taken, reason_in};
+pub use blueprint::{Blueprint, Plan};
 pub use condition::Condition;
 pub use container::Container;
+pub use danger::Danger;
 pub use docker::Docker;
 pub use faults::{Part, is_a_fault};
 pub use holder::{Holder, Lsof};

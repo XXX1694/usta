@@ -1,4 +1,4 @@
-const MOST_IN_A_RANGE: u16 = 64;
+pub(crate) const MOST_IN_A_RANGE: u16 = 64;
 const HERE_ONLY: [&str; 2] = ["::1", "localhost"];
 const HERE_ONLY_BEGINS: &str = "127.";
 const SECURE: [u16; 2] = [443, 8443];
@@ -78,7 +78,7 @@ fn published(part: &str) -> Vec<Port> {
     read().unwrap_or_default()
 }
 
-fn range(told: &str) -> Option<(u16, u16)> {
+pub(crate) fn range(told: &str) -> Option<(u16, u16)> {
     let (first, last) = told.split_once('-').unwrap_or((told, told));
     Some((first.parse().ok()?, last.parse().ok()?))
 }

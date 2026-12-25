@@ -17,7 +17,7 @@ mod served;
 mod suggest;
 mod weight;
 
-pub use approved::{Approvals, Standing, standing};
+pub use approved::{Approvals, ApprovedServices, Standing, standing};
 pub use concern::{Concern, concern};
 pub use config::{
     CONFIG_FILE, Check, Config, DEFAULT_RETRIES, DEFAULT_SLOTS, DEFAULT_TIMEOUT_SECONDS, Gates,

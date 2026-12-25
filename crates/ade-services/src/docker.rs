@@ -53,6 +53,10 @@ impl Docker {
         }
     }
 
+    pub(crate) fn program(&self) -> &Program {
+        &self.program
+    }
+
     #[must_use]
     pub fn with_the_app(mut self, app: &Path) -> Self {
         app.clone_into(&mut self.app);
