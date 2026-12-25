@@ -5,7 +5,8 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TextView;
 use gpui_kit::component::ActiveTheme;
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{Sizable, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Pixels, TestSupportExt, Window, div, px};
 
@@ -16,8 +17,9 @@ use super::sheet::{Sheet, note};
 use super::{SessionView, cards, crew, figure, rows};
 use crate::decisions;
 use crate::ids;
-use crate::tokens::{Type, drawing, radius, sheet, space};
-use crate::widgets::ROW_GROUP;
+use crate::tokens::{Type, drawing, radius, sheet, size, space};
+use crate::widgets::{ROW_GROUP, inline_icon};
+use crate::words::Words as _;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Shape {
@@ -159,16 +161,24 @@ fn decision_mark(
         false => say::knowledge::save_a_decision(),
     };
     let button = Button::new(ids::decision_mark(id))
-        .ghost()
-        .icon(IconName::Bookmark)
-        .text_color(cx.theme().muted_foreground)
+        .xsmall()
+        .icon(inline_icon(IconName::Bookmark))
+        .word(cx.theme().muted_foreground, cx)
+        .accessibility_label(word)
         .tooltip(word)
+        .tab_stop(false)
         .on_click(cx.listener(move |this, _, window, cx| this.keep_decision(id, window, cx)));
-    let mark = div().child(button).when(!is_kept, |mark| {
-        mark.invisible()
-            .group_hover(ROW_GROUP, |mark| mark.visible())
-    });
-    Some(mark.into_any_element())
+    let mark = h_flex()
+        .absolute()
+        .top_0()
+        .right_0()
+        .h(size::PROSE_LINE)
+        .child(button)
+        .when(!is_kept, |mark| {
+            mark.invisible()
+                .group_hover(ROW_GROUP, |mark| mark.visible())
+        });
+    Some(div().relative().w_full().child(mark).into_any_element())
 }
 
 fn text(

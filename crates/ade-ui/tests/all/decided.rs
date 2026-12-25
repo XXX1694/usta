@@ -186,3 +186,16 @@ fn a_decision_outlives_its_conversation(cx: &mut TestAppContext) {
     let rules = fs::read_to_string(harbor.root().join("CLAUDE.md")).unwrap();
     assert_eq!(rules, format!("- Одна корзина (.ade/decisions/{name})\n"));
 }
+
+#[gpui_kit::test]
+fn the_mark_of_a_decision_takes_no_room_in_the_chat(cx: &mut TestAppContext) {
+    let (harbor, cx) = harbor(cx);
+    open_session(&harbor.shell, cx, harbor.session.id);
+    cx.update(|window, _| {
+        let mark = window.find(ids::decision_mark(harbor.answer.id)).bounds();
+        let text = window.find(ids::timeline_event(harbor.answer.id)).bounds();
+        assert!(mark.size.height <= text.size.height, "{mark:?} {text:?}");
+        assert!(mark.top() >= text.top() && mark.bottom() <= text.bottom());
+        assert!(mark.right() <= text.left());
+    });
+}
