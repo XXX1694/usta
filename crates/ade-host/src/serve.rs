@@ -22,7 +22,7 @@ use crate::greeting::is_met;
 use crate::lock::Lock;
 use crate::outbox::{Next, Outbox};
 use crate::place::Place;
-use crate::queue::Grounds;
+use crate::queue::{Grounds, Need};
 use crate::seats::Seats;
 use crate::stop::end_all;
 use crate::tools::FarTools;
@@ -69,6 +69,8 @@ pub async fn run(
         approvals: Approvals::at(&place.data),
         outfit: place.outfit(),
         windows: windows.subscribe(),
+        battery_is_low: watch::channel(false).1,
+        need: watch::Sender::new(Need::default()),
     });
     let fell = bridge
         .as_ref()

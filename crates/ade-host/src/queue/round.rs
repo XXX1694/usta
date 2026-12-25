@@ -10,6 +10,7 @@ use tokio::task::spawn_blocking;
 
 use super::deliver::Delivered;
 use super::drive::Drive;
+use super::need::{Need, need_of};
 use super::places::{Ground, Look};
 use super::sight::Sight;
 
@@ -58,6 +59,9 @@ impl Drive {
         };
         let has_work = self.tasks.iter().any(is_at_work);
         self.desk.seats.serve_a_queue(has_work);
+        let need = need_of(&self.tasks, &self.rules, now);
+        let is_news = |known: &mut Need| std::mem::replace(known, need) != need;
+        self.grounds.need.send_if_modified(is_news);
     }
 
     async fn looks_at(&mut self, id: QueueTaskId, now: DateTime<Utc>) {
@@ -99,6 +103,7 @@ impl Drive {
             roots: &self.roots,
             copies,
             free_space,
+            battery_is_low: *self.grounds.battery_is_low.borrow(),
             now,
         }
     }
@@ -154,8 +159,7 @@ impl Drive {
             if task.step == QueueStep::Limited {
                 let waits_for_the_plan = task.reason == Some(QueueReason::Reserve);
                 let is_due = waits_for_the_plan || task.continue_at.is_none_or(|at| at <= now);
-                let may = ground.has_a_place() && ground.may_go(&task);
-                if is_due && may && !self.rules.paused {
+                if is_due && !self.rules.paused && ground.may_go_on(&task) {
                     self.goes_on_after_a_limit(id).await;
                 }
                 continue;

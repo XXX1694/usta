@@ -6,6 +6,7 @@ mod drive;
 mod learn;
 mod line;
 mod morning;
+mod need;
 mod places;
 mod rise;
 mod round;
@@ -32,6 +33,7 @@ use deliver::{Delivered, Desk, HEARD_WITHIN};
 use drive::Drive;
 use said::Carried;
 
+pub(crate) use need::Need;
 pub(crate) use said::picks_up_the_messages;
 
 #[derive(Clone)]
@@ -43,6 +45,8 @@ pub(crate) struct Grounds {
     pub(crate) approvals: Approvals,
     pub(crate) outfit: PathBuf,
     pub(crate) windows: watch::Receiver<usize>,
+    pub(crate) battery_is_low: watch::Receiver<bool>,
+    pub(crate) need: watch::Sender<Need>,
 }
 
 pub(crate) enum Word {

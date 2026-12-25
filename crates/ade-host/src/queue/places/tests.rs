@@ -12,6 +12,7 @@ struct Yard {
     busy: HashSet<PathBuf>,
     copies: HashMap<ProjectId, usize>,
     free_space: Option<u64>,
+    battery_is_low: bool,
     plan_is_told: bool,
     now: DateTime<Utc>,
 }
@@ -36,6 +37,7 @@ impl Yard {
             busy: HashSet::new(),
             copies: HashMap::new(),
             free_space: Some(LEAST_SPACE),
+            battery_is_low: false,
             plan_is_told: true,
             now,
         }
@@ -64,6 +66,7 @@ impl Yard {
             roots: &roots,
             copies: &self.copies,
             free_space: self.free_space,
+            battery_is_low: self.battery_is_low,
             now: self.now,
         };
         ground.looks_at(&task)
@@ -194,6 +197,17 @@ fn a_pause_and_a_host_that_was_down_wait_for_the_person() {
     let mut yard = Yard::quiet();
     let was_down = |task: &mut QueuedTask| task.reason = Some(QueueReason::HostWasDown);
     assert_eq!(yard.looks(was_down), Look::Waits(QueueReason::HostWasDown));
+    yard.rules.paused = true;
+    assert_eq!(yard.looks(plain), Look::Waits(QueueReason::Paused));
+}
+
+#[test]
+fn a_low_battery_lets_nothing_new_begin_and_leaves_who_works() {
+    let mut yard = Yard::quiet();
+    yard.puts(QueueStep::Working, plain);
+    assert_eq!(yard.looks(plain), Look::Goes);
+    yard.battery_is_low = true;
+    assert_eq!(yard.looks(plain), Look::Waits(QueueReason::Battery));
     yard.rules.paused = true;
     assert_eq!(yard.looks(plain), Look::Waits(QueueReason::Paused));
 }

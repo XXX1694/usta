@@ -23,6 +23,7 @@ pub(crate) struct Ground<'a> {
     pub(crate) roots: &'a HashMap<ProjectId, PathBuf>,
     pub(crate) copies: &'a HashMap<ProjectId, usize>,
     pub(crate) free_space: Option<u64>,
+    pub(crate) battery_is_low: bool,
     pub(crate) now: DateTime<Utc>,
 }
 
@@ -131,6 +132,9 @@ impl Ground<'_> {
         if self.rules.paused {
             return waits(QueueReason::Paused);
         }
+        if self.battery_is_low {
+            return waits(QueueReason::Battery);
+        }
         if self.count(|step| step == QueueStep::Asked) >= MOST_ASKED {
             return waits(QueueReason::AskedMany);
         }
@@ -146,7 +150,11 @@ impl Ground<'_> {
         }
     }
 
-    pub(crate) fn may_go(&self, task: &QueuedTask) -> bool {
+    pub(crate) fn may_go_on(&self, task: &QueuedTask) -> bool {
+        !self.battery_is_low && self.has_a_place() && self.may_go(task)
+    }
+
+    fn may_go(&self, task: &QueuedTask) -> bool {
         match self.plan_for(task) {
             Plan::Allows => true,
             Plan::IsNotKnown => self.count(QueueStep::holds_a_place) == 0,

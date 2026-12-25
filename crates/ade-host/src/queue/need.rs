@@ -1,0 +1,93 @@
+use ade_core::{QueueRules, QueueStep, QueuedTask, TaskAfter};
+use chrono::{DateTime, TimeDelta, Utc};
+
+const WORTH_WAITING: TimeDelta = TimeDelta::hours(6);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Need {
+    #[default]
+    Nothing,
+    OnlyWhenPlugged,
+    Works,
+}
+
+fn begins_at(task: &QueuedTask) -> Option<DateTime<Utc>> {
+    match (task.step, task.after) {
+        (QueueStep::Limited, _) => task.continue_at,
+        (QueueStep::Waiting, TaskAfter::Time(at)) => Some(at),
+        _ => None,
+    }
+}
+
+fn of_a_task(task: &QueuedTask, rules: &QueueRules, now: DateTime<Utc>) -> Need {
+    if matches!(
+        task.step,
+        QueueStep::Preparing | QueueStep::Starting | QueueStep::Working | QueueStep::Checking
+    ) {
+        return Need::Works;
+    }
+    let is_soon = begins_at(task).is_some_and(|at| at - now <= WORTH_WAITING);
+    match is_soon && !rules.paused {
+        true => Need::OnlyWhenPlugged,
+        false => Need::Nothing,
+    }
+}
+
+pub(crate) fn need_of(tasks: &[QueuedTask], rules: &QueueRules, now: DateTime<Utc>) -> Need {
+    let needs = tasks.iter().map(|task| of_a_task(task, rules, now));
+    needs.max().unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_core::{ProjectId, QueueDraft, time};
+
+    use super::*;
+
+    fn in_step(step: QueueStep) -> QueuedTask {
+        let draft = QueueDraft::new(ProjectId::new(), "Fix it");
+        let mut task = QueuedTask::new(draft, 0, time::now());
+        task.step = step;
+        task
+    }
+
+    #[test]
+    fn the_mac_stays_awake_for_work_and_not_for_a_question() {
+        let (rules, now) = (QueueRules::default(), time::now());
+        for step in QueueStep::ALL {
+            let is_work = matches!(
+                step,
+                QueueStep::Preparing
+                    | QueueStep::Starting
+                    | QueueStep::Working
+                    | QueueStep::Checking
+            );
+            let expected = match is_work {
+                true => Need::Works,
+                false => Need::Nothing,
+            };
+            assert_eq!(need_of(&[in_step(step)], &rules, now), expected, "{step:?}");
+        }
+        assert_eq!(need_of(&[], &rules, now), Need::Nothing);
+    }
+
+    #[test]
+    fn a_reset_or_an_hour_that_is_near_is_waited_for_on_the_mains_only() {
+        let (mut rules, now) = (QueueRules::default(), time::now());
+        let limited = |hours| {
+            let mut task = in_step(QueueStep::Limited);
+            task.continue_at = Some(now + TimeDelta::hours(hours));
+            task
+        };
+        let mut at_two = in_step(QueueStep::Waiting);
+        at_two.after = TaskAfter::Time(now + TimeDelta::hours(3));
+        assert_eq!(need_of(&[limited(2)], &rules, now), Need::OnlyWhenPlugged);
+        assert_eq!(need_of(&[at_two], &rules, now), Need::OnlyWhenPlugged);
+        assert_eq!(need_of(&[limited(70)], &rules, now), Need::Nothing);
+        let both = [limited(2), in_step(QueueStep::Working)];
+        assert_eq!(need_of(&both, &rules, now), Need::Works);
+        rules.paused = true;
+        assert_eq!(need_of(&[limited(2)], &rules, now), Need::Nothing);
+        assert_eq!(need_of(&both, &rules, now), Need::Works, "it finishes");
+    }
+}
