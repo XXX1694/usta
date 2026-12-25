@@ -131,6 +131,17 @@ fn a_path_told_from_a_folder_further_down_is_there() {
 }
 
 #[test]
+fn a_path_in_the_repository_of_somebody_else_is_not_ours_to_find() {
+    let ours = "# Ours\nThe cart is `src/cart.ts`.\n";
+    let theirs = "# Theirs\nThe site is another repo.\nIts cart is `src/their.ts`.\n";
+    let named = "# Names\nLike Prettier's `src/main/core.js` it cuts.\n";
+    let mut home = with_rules(&format!("{ours}{theirs}{named}"));
+    home.has(&["src/price.ts"]);
+    let path = "src/cart.ts".to_owned();
+    assert_eq!(abouts(&home.clashes(&[])), [&About::NoFile { path }]);
+}
+
+#[test]
 fn a_command_that_nobody_wrote_is_told() {
     let mut home = with_rules(
         "Run `npm run lint` and `npm run test`.\nThen `make ship`, `make fmt` and `just go`.\n\

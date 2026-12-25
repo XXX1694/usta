@@ -2,12 +2,21 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use super::super::imports::{imports, leads_to};
+use super::super::lines::code_in;
 use super::text::{Said, Text, has};
 use super::{About, Clash, Ground, Spot};
 
 const LONGEST_KIND: usize = 5;
 const NOT_A_PATH: [char; 14] = [
     '*', '<', '>', '{', '}', '$', ' ', '(', ')', '|', '=', '"', '\'', ',',
+];
+const OF_OTHERS: [&str; 6] = [
+    "repo",
+    "repos",
+    "upstream",
+    "installed",
+    "репозитор",
+    "установлен",
 ];
 const KINDS_BROUGHT: [&str; 8] = ["md", "mdx", "txt", "json", "yml", "yaml", "toml", "rst"];
 const MAY_BE_ABSENT: [&str; 40] = [
@@ -73,11 +82,17 @@ pub fn missing(texts: &[Text], ground: &Ground) -> Vec<Clash> {
             .and_then(Path::parent)
             .unwrap_or(&ground.places.root);
         let mut met = HashSet::new();
-        for said in text.said().iter().filter(|said| !said.is_code) {
-            if may_be_absent(said) {
+        let lines = text.said();
+        let about_others: HashSet<usize> = lines
+            .iter()
+            .filter(|said| said.has(&OF_OTHERS))
+            .map(|said| said.part)
+            .collect();
+        for said in lines.iter().filter(|said| !said.is_code) {
+            if may_be_absent(said) || about_others.contains(&said.part) {
                 continue;
             }
-            for path in said.code().into_iter().filter_map(a_path) {
+            for path in own_code(said.text).into_iter().filter_map(a_path) {
                 let is_there = there.has(path)
                     || ground.places.root.join(path).exists()
                     || beside.join(path).exists();
@@ -95,6 +110,18 @@ pub fn missing(texts: &[Text], ground: &Ground) -> Vec<Clash> {
     let ignored = (ground.ignored)(&asked);
     found.retain(|clash| path_of(clash).is_none_or(|path| !ignored.contains(&path)));
     found
+}
+
+fn own_code(line: &str) -> Vec<&str> {
+    let is_of_another = |at: usize| {
+        let before = line[..at].trim_end();
+        before.ends_with("'s") || before.ends_with("’s")
+    };
+    code_in(line)
+        .into_iter()
+        .filter(|(at, _)| !is_of_another(*at))
+        .map(|(_, code)| code)
+        .collect()
 }
 
 struct There {
