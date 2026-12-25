@@ -213,7 +213,9 @@ fn escape_leads_from_the_list_back_to_the_form(cx: &mut TestAppContext) {
     frame(cx);
     click(ids::NEW_SESSION_FROM_ISSUE, cx);
     assert!(stands(cx, ids::NEW_SESSION_PICKS));
+    assert!(!stands(cx, ids::NEW_SESSION_START), "nothing to begin yet");
     press(cx, "escape");
     assert!(!stands(cx, ids::NEW_SESSION_PICKS));
+    assert!(stands(cx, ids::NEW_SESSION_START));
     assert!(stands(cx, ids::NEW_SESSION_FORM), "the form is still open");
 }

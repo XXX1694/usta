@@ -243,7 +243,7 @@ impl Cockpit {
                     this.goes_back(wanted, cx);
                 }
                 Err(error) => {
-                    tracing::warn!(%error, "a return is not undone, its files were not compared");
+                    tracing::warn!(kind = %error.in_short(), "a return is not undone, its files were not compared");
                     this.undo_was_not_compared(session, cx);
                 }
             })
