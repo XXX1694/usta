@@ -188,3 +188,6 @@ xcodebuild -downloadPlatform iOS
 git config --global --add safe.directory '{quoted}'
 git {command}\n{stderr}
 --exclude-from={LIST}
+usta-host run --data <folder> [--store <file>] [--journal <folder>]\nusta-host stop --data <folder>\nusta-host --version
+usta-host {}
+The host of Usta {} starts
