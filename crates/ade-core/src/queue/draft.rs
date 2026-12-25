@@ -46,6 +46,10 @@ pub enum DraftRefused {
     Awaited,
     #[error("the task has already begun")]
     Begun,
+    #[error("a schedule is kept for long and cannot hold a key")]
+    HoldsAKey,
+    #[error("the last run of this schedule still goes")]
+    StillGoes,
 }
 
 impl QueueDraft {

@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::QueueDraft;
-use crate::ids::QueueTaskId;
+use super::{QueueDraft, RoutineDraft};
+use crate::ids::{QueueTaskId, RoutineId};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QueueAsk {
@@ -46,4 +46,15 @@ pub enum QueueDo {
         reserve: Option<u8>,
     },
     Seen(Vec<QueueTaskId>),
+    Routine(RoutineDo),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RoutineDo {
+    Add(RoutineDraft),
+    Edit(RoutineId, RoutineDraft),
+    Turn(RoutineId, bool),
+    RunNow(RoutineId),
+    Remove(RoutineId),
 }
