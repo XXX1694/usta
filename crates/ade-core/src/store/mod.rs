@@ -15,6 +15,7 @@ mod ports;
 mod project;
 mod queue;
 mod renew;
+mod repair;
 mod requests;
 mod session;
 mod spending;
