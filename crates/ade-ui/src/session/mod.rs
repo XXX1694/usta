@@ -328,6 +328,8 @@ impl Render for SessionView {
         self.hide_what_is_told_below(cx);
         self.begin_frame();
         let sheet = self.sheet();
+        let is_aside = self.cockpit.read(cx).shows_the_chat_aside();
+        let head = (!is_aside).then(|| self.head(&session, project.as_deref(), window, cx));
         v_flex()
             .relative()
             .size_full()
@@ -336,7 +338,7 @@ impl Render for SessionView {
                 |at| at.size.width,
                 cx.entity(),
             ))
-            .child(self.head(&session, project.as_deref(), window, cx))
+            .children(head.map(IntoElement::into_any_element))
             .children(tasks::checklist(
                 &session,
                 (

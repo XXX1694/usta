@@ -12,6 +12,6 @@ pub(crate) fn kept<V: Render>(view: &Entity<V>) -> AnyElement {
 pub(crate) fn side_panel(panel: &Entity<Panel>, cockpit: &Entity<Cockpit>, cx: &App) -> AnyElement {
     match cockpit.read(cx).panel_tab() {
         PanelTab::Changes | PanelTab::Team => kept(panel),
-        PanelTab::Preview | PanelTab::Terminal => panel.clone().into_any_element(),
+        PanelTab::Preview | PanelTab::Terminal | PanelTab::Chat => panel.clone().into_any_element(),
     }
 }

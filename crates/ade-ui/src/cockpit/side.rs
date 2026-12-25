@@ -31,6 +31,9 @@ impl Cockpit {
     }
 
     pub fn panel_tab(&self) -> PanelTab {
+        if self.has_the_chat_aside() {
+            return PanelTab::Chat;
+        }
         match self.panel_tab {
             PanelTab::Team if self.team_of_the_panel().is_none() => PanelTab::Changes,
             PanelTab::Terminal if self.frame.has_no_terminal => PanelTab::Changes,
@@ -39,6 +42,10 @@ impl Cockpit {
     }
 
     pub(super) fn turn_the_panel_to(&mut self, tab: PanelTab) {
+        self.frame.chat_is_aside = tab == PanelTab::Chat;
+        if tab == PanelTab::Chat {
+            return;
+        }
         self.panel_tab = tab;
         self.frame.has_no_terminal = false;
     }

@@ -201,6 +201,7 @@ impl Render for Panel {
             }
             PanelTab::Terminal => terminal::terminal(self, &session, cx),
             PanelTab::Team => kept(&self.team),
+            PanelTab::Chat => self.chat.clone().into_any_element(),
         };
         let head = segmented_within(
             self.room_for_tabs(window, cx),
@@ -209,7 +210,7 @@ impl Render for Panel {
                 let (count, ink) = match tab {
                     PanelTab::Changes => (changed, theme.muted_foreground),
                     PanelTab::Team if !tells_the_team => (at_work, theme.muted_foreground),
-                    PanelTab::Team | PanelTab::Preview | PanelTab::Terminal => {
+                    PanelTab::Team | PanelTab::Preview | PanelTab::Terminal | PanelTab::Chat => {
                         (0, theme.muted_foreground)
                     }
                 };

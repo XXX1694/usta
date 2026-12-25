@@ -12,6 +12,7 @@ pub enum PanelTab {
     Preview,
     Terminal,
     Team,
+    Chat,
 }
 
 impl PanelTab {
@@ -28,6 +29,7 @@ impl PanelTab {
             PanelTab::Preview => say::cockpit::preview(),
             PanelTab::Terminal => say::cockpit::terminal(),
             PanelTab::Team => say::cockpit::team(),
+            PanelTab::Chat => say::code::chat(),
         }
     }
 }
@@ -41,7 +43,9 @@ impl Cockpit {
     pub fn panel_tabs(&self) -> impl Iterator<Item = PanelTab> + use<> {
         let has_a_team = self.team_of_the_panel().is_some();
         let is_there = move |tab: &PanelTab| *tab != PanelTab::Team || has_a_team;
-        PanelTab::ALL.into_iter().filter(is_there)
+        let chat = self.may_have_the_chat_aside().then_some(PanelTab::Chat);
+        chat.into_iter()
+            .chain(PanelTab::ALL.into_iter().filter(is_there))
     }
 
     pub fn show_team(&mut self, cx: &mut Context<Self>) -> bool {
@@ -75,6 +79,7 @@ impl Cockpit {
         }
         self.look_for_a_terminal(cx);
         self.turn_from_commit();
+        self.takes_the_panel_back();
         self.view = CenterView::Session;
         for id in self.in_use() {
             self.load_history(id, cx);
@@ -167,7 +172,8 @@ impl Cockpit {
     }
 
     pub fn shown_session(&self) -> Option<SessionId> {
-        self.selected.filter(|_| self.view == CenterView::Session)
+        let is_shown = self.view == CenterView::Session || self.shows_the_chat_aside();
+        self.selected.filter(|_| is_shown)
     }
 }
 
