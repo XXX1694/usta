@@ -35,8 +35,6 @@ impl Listed {
 #[derive(Deserialize)]
 pub(super) struct Pipeline {
     pub(super) id: u64,
-    #[serde(default)]
-    pub(super) status: String,
 }
 
 #[derive(Deserialize)]

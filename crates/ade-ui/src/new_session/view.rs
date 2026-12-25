@@ -303,7 +303,7 @@ impl Render for NewSessionForm {
             .gap(space::S1)
             .children(self.task_row(cx))
             .children(self.issue_row(cx))
-            .children(self.from_an_issue(cx))
+            .children(self.offer_of_issues(cx))
             .child(labelled(say::new_session::project(), project, cx))
             .children(self.place_rows(place, cx))
             .children(self.choice_rows(cx))

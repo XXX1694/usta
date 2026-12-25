@@ -1,5 +1,5 @@
 use ade_core::forge::Issue;
-use ade_core::time;
+use ade_core::{Lack, time};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -20,19 +20,28 @@ use crate::tokens::{Type, press, size, space};
 use crate::widgets::plain;
 use crate::words::Words as _;
 
+fn why_not_read(lack: &Lack, server: &str) -> String {
+    match lack {
+        Lack::NoProgram | Lack::NoSignIn => say::pr::not_signed_in(server),
+        Lack::SignInExpired => say::pr::sign_in_expired(server),
+        Lack::Offline => say::pr::no_connection(server),
+        _ => say::issue::not_read(server),
+    }
+}
+
 fn told(picks: &Picks, words: &str) -> Option<String> {
     let server = picks.repo.kind.name();
     let is_empty = picks.shown(words).is_empty();
     if let Some((sought, all)) = picks.all.as_ref().filter(|(sought, _)| sought == words) {
         return match all {
             Listed::Reading => Some(say::issue::reading_all().to_owned()),
-            Listed::Missing(_) => Some(say::issue::not_read(server)),
+            Listed::Missing(lack) => Some(why_not_read(lack, server)),
             Listed::Here(_) => is_empty.then(|| say::issue::nothing_there(server, sought)),
         };
     }
     match &picks.mine {
         Listed::Reading => Some(say::issue::reading_all().to_owned()),
-        Listed::Missing(_) => Some(say::issue::not_read(server)),
+        Listed::Missing(lack) => Some(why_not_read(lack, server)),
         Listed::Here(mine) if mine.is_empty() => Some(say::issue::none_yours().to_owned()),
         Listed::Here(_) => is_empty.then(|| say::issue::nothing_with(words)),
     }
@@ -47,7 +56,7 @@ fn spoken(issue: &Issue) -> String {
 }
 
 impl NewSessionForm {
-    pub(super) fn from_an_issue(&self, cx: &Context<Self>) -> Option<Div> {
+    pub(super) fn offer_of_issues(&self, cx: &Context<Self>) -> Option<Div> {
         let button = self.offers_issues(cx).then(|| {
             Button::new(ids::NEW_SESSION_FROM_ISSUE)
                 .label(say::issue::from_an_issue())
