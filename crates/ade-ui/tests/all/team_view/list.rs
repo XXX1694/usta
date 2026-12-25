@@ -95,6 +95,10 @@ fn fifteen_agents_and_one_fit_a_narrow_window(cx: &mut TestAppContext) {
     set.press("end");
     set.press("up");
     set.press("enter");
+    assert_eq!(set.opened(), None, "the last ones stood under a fold");
+    set.press("end");
+    set.press("up");
+    set.press("enter");
     assert_eq!(set.opened(), Some(Some(last)));
     set.press("escape");
     set.press("home");
