@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use ade_core::AgentStatus;
+use ade_core::{AgentStatus, Changing, EventId, Unsent, time};
 use ade_ui::ids;
 use gpui_kit::TestAppContext;
 
@@ -74,4 +74,31 @@ fn a_draft_that_was_sent_or_wiped_does_not_come_back(cx: &mut TestAppContext) {
     until(cx, "the draft to be forgotten", |_| {
         kept.store.unsent().unwrap().is_empty()
     });
+}
+
+#[gpui_kit::test]
+fn a_changed_message_comes_back_with_the_draft_under_it(cx: &mut TestAppContext) {
+    let kept = kept(0);
+    let coupons = session(&kept.project, "Coupons", AgentStatus::Idle);
+    let changing = Changing {
+        message: EventId::new(),
+        said_at: time::now(),
+        before: "half a thought".to_owned(),
+        was_a_goal: false,
+    };
+    let words = Unsent {
+        text: "Add the sheet of payment".to_owned(),
+        changing: Some(changing),
+        ..Unsent::default()
+    };
+    kept.store.upsert_session(&coupons).unwrap();
+    kept.store.keep_unsent(coupons.id, &words).unwrap();
+    let (shell, cx) = open(cx, &kept, &[&coupons]);
+    open_session(&shell, cx, coupons.id);
+    until(cx, "the words to come back", |cx| {
+        written(&shell, cx) == "Add the sheet of payment"
+    });
+    assert!(shows(ids::COMPOSER_CHANGING, cx));
+    write(cx, "", "escape");
+    assert_eq!(written(&shell, cx), "half a thought");
 }

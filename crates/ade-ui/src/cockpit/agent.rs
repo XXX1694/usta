@@ -246,7 +246,13 @@ impl Cockpit {
             true => format!("{text} "),
             false => text.clone(),
         };
-        view.update(cx, |view, cx| view.paste_text(&whole, cx));
+        let clears = self.clears_what_was_given_back(session);
+        view.update(cx, |view, cx| {
+            if let Some(clears) = clears {
+                view.type_text(&clears, cx);
+            }
+            view.paste_text(&whole, cx);
+        });
         let pause = cx.background_executor().timer(SUBMIT_DELAY);
         cx.spawn(async move |this, cx| {
             pause.await;

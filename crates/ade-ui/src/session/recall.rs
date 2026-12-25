@@ -57,6 +57,7 @@ impl SessionView {
     ) {
         self.write(text, window, cx);
         let text = self.composer.read(cx).value().to_string();
+        self.tells_the_way_up = None;
         self.slash.closed = Some(text.clone());
         self.recall = Some(Recall { back, text });
         cx.notify();
