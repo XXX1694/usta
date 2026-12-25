@@ -389,7 +389,7 @@ async fn the_ports_of_worktrees_are_lent_by_the_host_and_read_by_the_window() {
         ports.free(one).unwrap();
         (first.first, second.first, two.clone())
     });
-    let (first, second, two) = timeout(PATIENCE, lent).await.unwrap().unwrap();
+    let (first, second, two) = tokio::time::timeout(PATIENCE, lent).await.unwrap().unwrap();
     assert_eq!(first, 42_000);
     assert_ne!(first, second);
     assert_eq!(reads.ports_lent().unwrap(), [(second, two)]);
