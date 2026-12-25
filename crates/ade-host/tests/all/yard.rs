@@ -165,6 +165,7 @@ pub struct Yard {
     pub window: Window,
     pub shop: Project,
     seen: Vec<QueuedTask>,
+    replies: u64,
 }
 
 pub fn executable(file: &Path, text: &str) {
@@ -242,6 +243,7 @@ impl Yard {
             window,
             shop,
             seen: Vec::new(),
+            replies: 0,
         }
     }
 
@@ -359,7 +361,9 @@ impl Yard {
             reason: None,
         };
         let written = ade_core::wire::write(&BusEvent::Reply(reply.into())).unwrap();
-        self.window.says(ToHost::Publish(1, written)).await;
+        self.replies += 1;
+        let reply = ToHost::Publish(self.replies, written);
+        self.window.says(reply).await;
     }
 
     pub async fn terminal_of(&self, session: SessionId) -> Option<TerminalId> {

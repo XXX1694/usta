@@ -198,45 +198,67 @@ impl Steps<'_> {
 
     pub(super) fn others(&self, foot: &Foot, cx: &Context<Panel>) -> Option<AnyElement> {
         let doer = self.doer(foot, cx);
-        let busy = self.busy;
-        match (foot.next, foot.others.as_slice()) {
-            (_, []) => None,
-            (None, [only]) => {
-                let only = *only;
-                let ink = match busy {
-                    true => fill::off(cx),
-                    false => cx.theme().foreground,
-                };
-                let button = Button::new(ids::CHANGES_OPEN_PR)
-                    .label(only.label(&doer.base, doer.server()))
-                    .word(ink, cx)
-                    .idle(cx, busy)
-                    .on_click(move |_, window, cx| doer.does(only, window, cx));
-                Some(button.into_any_element())
-            }
-            (_, others) => {
-                let others = others.to_vec();
-                let sign = inline_icon(IconName::Ellipsis);
-                let button = Button::new(ids::CHANGES_MORE)
-                    .ghost()
-                    .flex_none()
-                    .child(sign.text_color(cx.theme().muted_foreground))
-                    .tooltip(say::next::more())
-                    .accessibility_label(say::next::more())
-                    .idle(cx, busy);
-                let build = move |menu: PopupMenu, _: &mut Window, _: &mut Context<PopupMenu>| {
-                    others.iter().fold(menu, |menu, other| {
-                        let (other, doer) = (*other, doer.clone());
-                        let item = PopupMenuItem::new(other.label(&doer.base, doer.server()));
-                        menu.item(item.on_click(move |_, window, cx| {
-                            doer.does(other, window, cx);
-                        }))
-                    })
-                };
-                let menu = menu_of(ids::CHANGES_MORE, button, Anchor::BottomRight, build);
-                Some(menu.into_any_element())
-            }
+        let columns = self.panel.columns_on_offer(self.view, cx);
+        match (foot.next, foot.others.as_slice(), columns) {
+            (_, [], None) => None,
+            (None, [only], _) => Some(self.word(*only, doer, cx)),
+            (_, others, columns) => Some(self.dots(others.to_vec(), columns, doer, cx)),
         }
+    }
+
+    fn word(&self, only: Other, doer: Doer, cx: &Context<Panel>) -> AnyElement {
+        let ink = match self.busy {
+            true => fill::off(cx),
+            false => cx.theme().foreground,
+        };
+        Button::new(ids::CHANGES_OPEN_PR)
+            .label(only.label(&doer.base, doer.server()))
+            .word(ink, cx)
+            .idle(cx, self.busy)
+            .on_click(move |_, window, cx| doer.does(only, window, cx))
+            .into_any_element()
+    }
+
+    fn dots(
+        &self,
+        others: Vec<Other>,
+        columns: Option<bool>,
+        doer: Doer,
+        cx: &Context<Panel>,
+    ) -> AnyElement {
+        let sign = inline_icon(IconName::Ellipsis);
+        let button = Button::new(ids::CHANGES_MORE)
+            .ghost()
+            .flex_none()
+            .child(sign.text_color(cx.theme().muted_foreground))
+            .tooltip(say::next::more())
+            .accessibility_label(say::next::more())
+            .idle(
+                cx,
+                self.busy || self.panel.is_answering(self.session.id, cx),
+            );
+        let build = move |menu: PopupMenu, _: &mut Window, _: &mut Context<PopupMenu>| {
+            let menu = others.iter().fold(menu, |menu, other| {
+                let (other, doer) = (*other, doer.clone());
+                let item = PopupMenuItem::new(other.label(&doer.base, doer.server()));
+                menu.item(item.on_click(move |_, window, cx| doer.does(other, window, cx)))
+            });
+            let Some(split) = columns else {
+                return menu;
+            };
+            let panel = doer.panel.clone();
+            let turns = PopupMenuItem::new(match split {
+                true => say::panel::one_column(),
+                false => say::panel::side_by_side(),
+            });
+            menu.item(turns.on_click(move |_, _, cx| {
+                let turns = |panel: &mut Panel, cx: &mut Context<Panel>| {
+                    panel.set_split(!split, cx);
+                };
+                panel.update(cx, turns).ok();
+            }))
+        };
+        menu_of(ids::CHANGES_MORE, button, Anchor::BottomRight, build).into_any_element()
     }
 
     pub(super) fn next(&self, foot: &Foot, cx: &Context<Panel>) -> Option<Button> {
@@ -298,6 +320,7 @@ impl Steps<'_> {
             button,
             ink,
             ground,
+            rests: None,
         };
         Some(self.panel.answering(self.session.id, shown, cx))
     }
@@ -344,6 +367,7 @@ impl Steps<'_> {
             button,
             ink,
             ground,
+            rests: None,
         };
         self.panel.answering(session, shown, cx)
     }

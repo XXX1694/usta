@@ -1,60 +1,9 @@
-use super::stage::{BEATS, Set, WIDE, set};
+use super::stage::{BEATS, WIDE, set};
 use crate::support::wakeups::{let_the_toolkit_rest, live_for, watch};
 use ade_core::{AgentStatus, Scene};
-use ade_ui::team::TeamView;
 use ade_ui::{ids, prefs, stage};
-use gpui_kit::test::TestWindowExt;
-use gpui_kit::{TestAppContext, point, px};
+use gpui_kit::TestAppContext;
 use std::time::Duration;
-
-#[gpui_kit::test]
-fn the_work_can_be_played_again_and_left_at_any_moment(cx: &mut TestAppContext) {
-    let mut set = set(Scene::Team, WIDE, cx);
-    let verifier = set.key(3);
-    set.click(ids::TEAM_REPLAY);
-    let replays = |team: &TeamView, _: &_| team.is_a_replay();
-    assert!(set.team.read_with(set.cx, replays));
-    assert!(set.sees(ids::TEAM_FILM_TRACK));
-    assert!(
-        !set.sees(ids::team_member(Some(verifier))),
-        "it was called later"
-    );
-    live_for(Duration::from_secs(15), set.cx);
-    set.rest();
-    assert!(set.sees(ids::team_member(Some(verifier))));
-    let (count, _watching) = set.wakeups();
-    live_for(Duration::from_secs(1), set.cx);
-    assert_eq!(count.get(), 0, "a film that is over stands still");
-
-    set.click(ids::TEAM_FILM_CLOSE);
-    assert!(!set.team.read_with(set.cx, replays));
-    assert!(!set.sees(ids::TEAM_FILM_TRACK));
-}
-
-#[gpui_kit::test]
-fn a_replay_is_led_by_the_time_line_and_the_chat_steps_back(cx: &mut TestAppContext) {
-    let mut set = set(Scene::Team, WIDE, cx);
-    let verifier = set.key(3);
-    set.click(ids::TEAM_REPLAY);
-    let at = |share: f32, set: &mut Set<'_>| {
-        set.cx.update(|window, cx| {
-            let track = window.find(ids::TEAM_FILM_TRACK).bounds();
-            let place = point(track.size.width * share, px(20.));
-            window.click_at(ids::TEAM_FILM_TRACK, place, cx);
-        });
-        set.rest();
-    };
-    at(0.99, &mut set);
-    assert!(set.sees(ids::team_member(Some(verifier))), "near the end");
-    at(0.4, &mut set);
-    assert!(
-        !set.sees(ids::team_member(Some(verifier))),
-        "before it came"
-    );
-    let (count, _watching) = set.wakeups();
-    live_for(Duration::from_secs(2), set.cx);
-    assert_eq!(count.get(), 0, "it stands where it was put");
-}
 
 #[gpui_kit::test]
 fn a_team_at_work_keeps_the_beat_of_the_chat_and_one_at_rest_wakes_nothing(

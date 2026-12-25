@@ -5,9 +5,8 @@ use std::time::Duration;
 
 use ade_bridge::Bridge;
 use ade_core::EventBus;
-use ade_forge::{Doors, OnThisMac};
+use ade_forge::Doors;
 use ade_project::Approvals;
-use ade_terminal::default_shell;
 use tokio::io::{AsyncWriteExt as _, BufReader};
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
@@ -26,6 +25,7 @@ use crate::outbox::{Next, Outbox};
 use crate::place::Place;
 use crate::queue::{Grounds, Probe};
 use crate::seats::Seats;
+use crate::servers::on_this_mac;
 use crate::stop::end_all;
 use crate::tools::FarTools;
 use crate::windows::Windows;
@@ -56,8 +56,7 @@ pub async fn run(
     is_ready: impl FnOnce(),
 ) -> io::Result<()> {
     let feels = Arc::new(ade_bridge::reaches_claude);
-    let doors = OnThisMac::new(default_shell(), ade_git::is_in_the_history);
-    run_feeling(place, lock, bus, idle, is_ready, feels, Arc::new(doors)).await
+    run_feeling(place, lock, bus, idle, is_ready, feels, on_this_mac()).await
 }
 
 pub async fn run_feeling(

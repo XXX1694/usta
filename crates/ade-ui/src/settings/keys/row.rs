@@ -169,8 +169,6 @@ impl KeysList {
             .id(ids::keys_row(name))
             .group(ROW_GROUP)
             .w_full()
-            .border_b_1()
-            .border_color(theme.border)
             .child(line)
             .children(told)
             .test_support();

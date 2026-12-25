@@ -25,7 +25,9 @@ use super::reader::to_the_end;
 use super::sheet::rule;
 use super::shelf::enclosed_files;
 use crate::fill;
+use crate::flight::flying;
 use crate::ids;
+use crate::motion::risen;
 use crate::theme::layout;
 use crate::tokens::{Type, face, inner_ring, radius, size, space};
 use crate::widgets::{ROW_GROUP, inline_icon};
@@ -254,6 +256,8 @@ pub(super) fn prompt(
 ) -> AnyElement {
     let key = event.id;
     let text = enclosed::opened(body_of(event)).words;
+    let coming = view.coming(key, text, window, cx);
+    let is_sent = !view.is_given(key);
     let files = view.enclosed_in(event, cx);
     let long = folds(text);
     let open = long && view.is_expanded(key);
@@ -271,14 +275,30 @@ pub(super) fn prompt(
     };
     let chapter = opens_a_chapter(text);
     let at = hour(event, size::CHAPTER_LINE.px(), face::CHAPTER.px(), cx);
-    let at = beside_the_hour(view, event, at, window, cx);
+    let at = match is_sent {
+        true => beside_the_hour(view, event, at, window, cx),
+        false => at,
+    };
+    let (beside, whole) = match coming.air {
+        Some(_) => (coming.ink, 1.0),
+        None => (1.0, coming.ink),
+    };
+    let at = match beside < 1.0 {
+        true => div().opacity(beside).child(at).into_any_element(),
+        false => at,
+    };
+    let said = match coming.air {
+        Some(air) => flying(said, air).into_any_element(),
+        None => said,
+    };
     let menu = message_acts::menu(cx.entity(), event);
     let column = view.sheet().measure(view.room.get());
     let narrower = chapter
         .then(|| written(text).next())
         .flatten()
         .and_then(|line| measure_of(line, column, window));
-    view.sheet()
+    let row = view
+        .sheet()
         .row(
             Some(at),
             v_flex()
@@ -293,7 +313,9 @@ pub(super) fn prompt(
                         said.type_living()
                     }
                 })
-                .child(rule(ink_of_the_rule(text, cx)))
+                .child(
+                    rule(ink_of_the_rule(text, cx)).when(beside < 1.0, |rule| rule.opacity(beside)),
+                )
                 .when(!text.is_empty(), |row| {
                     row.child(div().w_full().when_some(narrower, Div::max_w).child(said))
                 })
@@ -313,10 +335,16 @@ pub(super) fn prompt(
                     )
                 })
                 .test_support()
-                .context_menu(menu),
+                .map(|said| match is_sent {
+                    true => said.context_menu(menu).into_any_element(),
+                    false => said.into_any_element(),
+                }),
         )
-        .group(ROW_GROUP)
-        .into_any_element()
+        .group(ROW_GROUP);
+    match whole < 1.0 {
+        true => risen(row, whole).into_any_element(),
+        false => row.into_any_element(),
+    }
 }
 
 #[cfg(test)]

@@ -11,11 +11,13 @@ use gpui_kit::{
 
 use crate::cockpit::Cockpit;
 use crate::column_head::edge;
-use crate::folio::{above, aside, measure};
+use crate::folio::above;
 use crate::home::center_width;
 pub(crate) use crate::home::leaf::Leaf;
 use crate::ids;
-use crate::tokens::{Type, face, leaf as paper, press, size, space};
+use crate::motion::entering;
+use crate::theme::layout;
+use crate::tokens::{Type, home, leaf as paper, press, size, space};
 
 pub fn leaf(cockpit: &Entity<Cockpit>, cx: &App) -> Leaf {
     Leaf::of(center_width(cockpit, cx))
@@ -54,6 +56,11 @@ pub struct Opening {
     pub actions: Option<AnyElement>,
 }
 
+pub fn sheet(leaf: Leaf, within: impl IntoElement) -> Div {
+    leaf.column()
+        .child(div().w_full().max_w(paper::LINE).child(within))
+}
+
 pub fn opening(leaf: Leaf, page: Opening) -> Div {
     let Opening {
         title,
@@ -81,9 +88,58 @@ pub fn opening(leaf: Leaf, page: Opening) -> Div {
         .w_full()
         .items_start()
         .gap(space::S4)
+        .children(sign)
         .child(words)
         .children(actions.map(|actions| h_flex().flex_none().h(size::DISPLAY_LINE).child(actions)));
-    leaf.row(sign, body)
+    leaf.row(body)
+}
+
+fn is_past_its_title(scroll: &ScrollHandle) -> bool {
+    -scroll.offset().y > paper::TOP + size::DISPLAY_LINE.px()
+}
+
+pub fn running_head(
+    cockpit: &Entity<Cockpit>,
+    scroll: &ScrollHandle,
+    name: impl Into<SharedString>,
+    cx: &App,
+) -> Option<AnyElement> {
+    let corner = !cockpit.read(cx).sidebar_shown();
+    is_past_its_title(scroll).then(|| {
+        let name = div()
+            .min_w_0()
+            .truncate()
+            .type_running_head()
+            .child(name.into());
+        let line = h_flex()
+            .w_full()
+            .max_w(paper::PAGE)
+            .h_full()
+            .mx_auto()
+            .px(space::S8)
+            .when(corner, |line| line.pl(layout::CORNER_ROOM))
+            .child(entering(name, ids::PAGE_RUNNING_HEAD.into(), cx));
+        let head = div()
+            .absolute()
+            .top(-size::HEAD)
+            .left_0()
+            .right_0()
+            .h(size::HEAD)
+            .child(line);
+        head.into_any_element()
+    })
+}
+
+pub fn heading(title: impl Into<SharedString>, cx: &App) -> Div {
+    div()
+        .w_full()
+        .pb(home::UNDER_A_SECTION)
+        .border_b_1()
+        .border_color(cx.theme().border)
+        .type_caption()
+        .line_height(size::META_LINE)
+        .text_color(cx.theme().muted_foreground)
+        .child(title.into())
 }
 
 pub fn chapter(
@@ -92,15 +148,11 @@ pub fn chapter(
     body: impl IntoElement,
     cx: &App,
 ) -> Div {
-    let (title, quiet) = (title.into(), cx.theme().muted_foreground);
-    let (beside, over) = if leaf.annotated() {
-        let label = aside(title, face::BODY.px(), size::TITLE_LINE.px(), quiet);
-        (Some(div().w_full().pt(measure::ROW).child(label)), None)
-    } else {
-        (None, Some(above(title, quiet)))
-    };
-    leaf.row(beside, v_flex().w_full().children(over).child(body))
-        .pt(paper::SECTION)
+    let body = v_flex()
+        .w_full()
+        .child(heading(title, cx))
+        .child(div().w_full().pt(space::S1).child(body));
+    leaf.row(body).pt(paper::SECTION)
 }
 
 pub fn section(
@@ -109,19 +161,22 @@ pub fn section(
     rows: impl IntoIterator<Item = Stateful<Div>>,
     cx: &App,
 ) -> Div {
-    chapter(leaf, title, ruled(rows, cx), cx)
+    chapter(leaf, title, listed(rows), cx)
 }
 
-pub fn ruled(rows: impl IntoIterator<Item = Stateful<Div>>, cx: &App) -> Div {
-    let line = cx.theme().border;
-    v_flex().w_full().children(
-        rows.into_iter()
-            .map(|row| row.w_full().border_b_1().border_color(line).test_support()),
-    )
+pub fn listed(rows: impl IntoIterator<Item = Stateful<Div>>) -> Div {
+    let rows = rows.into_iter();
+    v_flex()
+        .w_full()
+        .children(rows.map(|row| row.w_full().test_support()))
 }
 
 pub fn entry(id: impl Into<ElementId>) -> Stateful<Div> {
-    h_flex().id(id).py(measure::ROW).gap(space::S6)
+    h_flex()
+        .id(id)
+        .min_h(size::ROW_XL)
+        .py(space::S1)
+        .gap(space::S6)
 }
 
 pub fn quiet_row(
@@ -166,8 +221,8 @@ pub fn setting(
     let Aside { regret, told } = aside;
     let named = say::said_in(Tongue::English, title);
     let room = match regret {
-        Some(_) => measure::ROW,
-        None => space::S2,
+        Some(_) => space::S2,
+        None => space::S1,
     };
     let name = v_flex()
         .id(ids::setting_name(named))
@@ -180,7 +235,6 @@ pub fn setting(
         });
     entry(ids::setting(named))
         .py(room)
-        .min_h(size::ROW_TWO)
         .child(name)
         .child(div().flex_none().child(control))
 }
@@ -193,23 +247,17 @@ pub fn field(
     cx: &App,
 ) -> Stateful<Div> {
     let quiet = cx.theme().muted_foreground;
-    let (beside, over) = if leaf.annotated() {
-        let label = aside(label, face::BODY.px(), measure::FIELD.px(), quiet);
-        (Some(div().w_full().child(label)), None)
-    } else {
-        (None, Some(above(label, quiet)))
-    };
     let body = v_flex()
         .w_full()
-        .children(over)
+        .child(above(label, quiet))
         .child(control)
         .children(below.map(|below| div().w_full().pt(space::S1).child(below)));
-    leaf.row(beside, body).id(ids::setting(label)).pt(space::S5)
+    leaf.row(body).id(ids::setting(label)).pt(space::S5)
 }
 
 pub fn tools(leaf: Leaf, actions: impl IntoElement) -> Div {
     let body = h_flex().w_full().flex_wrap().ml(-press::PAD).child(actions);
-    leaf.row(None, body).pt(space::S6)
+    leaf.row(body).pt(space::S6)
 }
 
 pub fn remark(
@@ -225,5 +273,5 @@ pub fn remark(
         .text_color(ink)
         .child(text.into())
         .test_support();
-    leaf.row(None, line).pt(space::S5)
+    leaf.row(line).pt(space::S5)
 }

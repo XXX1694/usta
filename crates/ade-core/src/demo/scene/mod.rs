@@ -49,6 +49,7 @@ const HELD_AT: i64 = 1_797_935_076;
 pub enum Scene {
     Chat,
     ChatStart,
+    ChatSent,
     Home,
     HomeAway,
     Queue,
@@ -84,6 +85,7 @@ pub enum Scene {
     PrForm,
     PrMends,
     PrStopped,
+    Road,
 }
 
 pub struct Staged {
@@ -94,12 +96,14 @@ pub struct Staged {
     pub left_at: Option<DateTime<Utc>>,
     pub player: Player,
     pub returns: Returns,
+    pub task: Option<&'static str>,
 }
 
 impl Scene {
-    pub const ALL: [Scene; 37] = [
+    pub const ALL: [Scene; 39] = [
         Scene::Chat,
         Scene::ChatStart,
+        Scene::ChatSent,
         Scene::Home,
         Scene::HomeAway,
         Scene::Queue,
@@ -135,12 +139,14 @@ impl Scene {
         Scene::PrForm,
         Scene::PrMends,
         Scene::PrStopped,
+        Scene::Road,
     ];
 
     pub fn name(self) -> &'static str {
         match self {
             Scene::Chat => "chat",
             Scene::ChatStart => "chat-start",
+            Scene::ChatSent => "chat-sent",
             Scene::Home => "home",
             Scene::HomeAway => "home-away",
             Scene::Queue => "queue",
@@ -176,6 +182,7 @@ impl Scene {
             Scene::PrForm => "pr-form",
             Scene::PrMends => "pr-mends",
             Scene::PrStopped => "pr-stopped",
+            Scene::Road => "road",
         }
     }
 
@@ -223,6 +230,7 @@ impl Scene {
                 | Scene::PrForm
                 | Scene::PrMends
                 | Scene::PrStopped
+                | Scene::Road
         )
     }
 
@@ -234,6 +242,7 @@ impl Scene {
         match self {
             Scene::Chat => &splits::ROLE,
             Scene::ChatStart => &others::JUST_STARTED,
+            Scene::ChatSent => &others::GIVEN_AT_ONCE,
             Scene::Home | Scene::HomeAway => &others::PAYMENTS,
             Scene::Queue | Scene::Morning => &splits::ROLE,
             Scene::Win => &rested::WINNING,
@@ -267,6 +276,7 @@ impl Scene {
             | Scene::PrForm
             | Scene::PrMends
             | Scene::PrStopped => &rested::SENT,
+            Scene::Road => &rested::ON_THE_ROAD,
         }
     }
 
@@ -320,6 +330,7 @@ impl Scene {
             left_at: is_away.then(|| now - left),
             player: Player::new(tellers, lead, star.cues),
             returns,
+            task: (self == Scene::ChatSent).then_some(star.prompt),
         }
     }
 }

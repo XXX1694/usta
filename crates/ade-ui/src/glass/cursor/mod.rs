@@ -25,6 +25,7 @@ use self::paint::{Easel, Inks};
 use super::Shown;
 use super::draw::Shared;
 use super::glance::Glance;
+use crate::agent_look::Sign;
 use crate::motion;
 
 pub(super) struct SomebodyElse;
@@ -133,6 +134,11 @@ impl Cursors {
 
     pub fn who(&self) -> Option<&Caller> {
         self.known.as_ref()
+    }
+
+    pub fn sign(&self) -> Sign {
+        let who = self.known.clone().unwrap_or_default();
+        self.crew.sign_of(&who)
     }
 
     fn tell_who(&mut self, cx: &mut Context<Self>) {

@@ -18,6 +18,7 @@ mod lease;
 mod leftover;
 mod limit;
 mod listing;
+mod made;
 mod merge;
 mod only_here;
 mod passing;
@@ -68,6 +69,7 @@ pub use include::{
 pub use lease::Holders;
 pub use limit::Limit;
 pub use listing::{files_of, ignored_among};
+pub use made::{Made, Since, commits_made};
 pub use merge::MergeOutcome;
 pub use only_here::{OnlyHere, Own};
 pub use passing::{Passing, passing};

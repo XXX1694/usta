@@ -138,7 +138,8 @@ impl SessionView {
             let measured = self.hold.measured.borrow();
             above += measured.heights.get(&at.1).copied().unwrap_or_default();
         }
-        let height = (free - above).max(px(0.)) + self.room_to_settle();
+        let room = (free - above).max(px(0.));
+        let height = room + self.pushes_by(key, room, cx) + self.room_to_settle();
         self.hold.last.set(Some((key, height)));
         Some(height)
     }

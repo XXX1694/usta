@@ -5,7 +5,7 @@ mod flight;
 mod frame;
 mod hands;
 mod known;
-mod row;
+mod offered;
 mod stage;
 mod stays;
 mod told;
@@ -26,11 +26,15 @@ pub(crate) use self::flight::steps_of_a_fall;
 pub(crate) use self::frame::frame;
 pub use self::hands::{Brought, Hands, Way};
 pub(crate) use self::known::{here, turns};
-pub(crate) use self::row::{beside_the_toggle, flying, row, setting};
+pub use self::offered::Offered;
+pub(crate) use self::offered::{
+    flying, has_its_sign, is_on_its_way, offered, place_of_the_sign, setting, sign, takes, words,
+};
 pub(crate) use self::stays::begins_here;
 pub use self::stays::{PROVES_ITSELF, begins, has_its_history};
 pub use self::update::watch;
 pub(crate) use self::update::{unfolds, update};
+pub(crate) use self::window::{open as tells_what_is_new, puts_off};
 use crate::{demo, offscreen};
 
 const CURL: &str = "/usr/bin/curl";

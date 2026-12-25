@@ -24,6 +24,10 @@ impl Absence {
         (self.from..=self.to).contains(&at)
     }
 
+    pub fn ended_at(&self) -> DateTime<Utc> {
+        self.to
+    }
+
     pub fn is_a_night(&self) -> bool {
         let (from, to) = (
             self.from.with_timezone(&Local),

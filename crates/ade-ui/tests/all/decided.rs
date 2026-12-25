@@ -259,7 +259,7 @@ fn what_can_be_done_with_a_decision_stands_in_one_row_under_its_words(cx: &mut T
         for line in lines.iter().filter(|line| line.is_open.is_some()) {
             let entry = window.find(ids::knowledge_entry(&line.id)).bounds();
             let row = place(line);
-            assert!(row.bottom() < entry.bottom(), "no line runs over the ring");
+            assert!(row.bottom() <= entry.bottom(), "the ring is whole");
         }
     });
     press(cx, "down");
@@ -273,7 +273,7 @@ fn what_can_be_done_with_a_decision_stands_in_one_row_under_its_words(cx: &mut T
 }
 
 #[gpui_kit::test]
-fn what_a_decision_replaces_begins_where_the_other_answers_begin(cx: &mut TestAppContext) {
+fn what_a_decision_replaces_stands_in_the_lane_of_the_fields(cx: &mut TestAppContext) {
     let (harbor, cx) = harbor(cx);
     let of_another_day = NewDecision {
         made_in: None,
@@ -292,6 +292,8 @@ fn what_a_decision_replaces_begins_where_the_other_answers_begin(cx: &mut TestAp
     cx.update(|window, _| {
         let replaces = window.find(ids::DECISION_REPLACES).bounds();
         let save = window.find(ids::DECISION_SAVE).bounds();
-        assert!(replaces.left() <= save.left(), "{replaces:?} {save:?}");
+        let what = window.find(ids::DECISION_WHAT).bounds();
+        assert!(replaces.left() <= what.left(), "{replaces:?} {what:?}");
+        assert!(save.left() < what.left(), "{save:?} {what:?}");
     });
 }

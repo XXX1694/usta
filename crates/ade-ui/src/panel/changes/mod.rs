@@ -1,4 +1,5 @@
 mod answers;
+mod came;
 mod columns;
 mod comment;
 mod drafting;
@@ -6,18 +7,26 @@ mod drafts;
 mod file;
 mod footer;
 mod git;
+mod glide;
 mod head;
 mod index;
 mod lines;
+mod made;
 mod merging;
 mod more;
+mod moves;
 mod next;
+mod opening;
+mod parting;
+mod passing;
 mod pr;
+mod road;
 mod sheet;
 mod shelf;
 mod steps;
 mod takes;
 mod timeline;
+mod top;
 mod walk;
 
 use std::collections::HashMap;
@@ -30,7 +39,9 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Entity, TestSupportExt, Window, div, list, transparent_black};
+use gpui_kit::{
+    AnyElement, Context, Entity, ScrollHandle, TestSupportExt, Window, div, list, transparent_black,
+};
 
 pub(crate) use self::file::{hidden_lines, story};
 pub(crate) use self::head::{file_place, sunk};
@@ -41,13 +52,19 @@ use self::columns::Columns;
 use self::drafting::Form;
 use self::drafts::Draft;
 pub(super) use self::drafts::Written;
+use self::glide::Glides;
 use self::index::Index;
 use self::merging::Asks;
+use self::next::Foot;
+use self::opening::Opening;
+use self::parting::Parting;
+use self::passing::{Fold, Passing};
+use self::road::Road;
 use self::sheet::Sheet;
 pub(super) use self::shelf::{Shelf, Shown};
 use self::walk::Stop;
 use super::Panel;
-use crate::cockpit::{Cockpit, GitAction, ShowFile};
+use crate::cockpit::{Cockpit, GitAction, GitView, ShowFile};
 use crate::dialogs::{Question, Weight, ask};
 use crate::focus::Walk;
 use crate::ids;
@@ -85,6 +102,22 @@ pub(super) struct ReviewState {
     sheet: Sheet,
     asks: Option<Asks>,
     forms: HashMap<SessionId, Form>,
+    opening: Option<Opening>,
+    road: Passing<Road>,
+    unfolds: Fold,
+    presses: Fold,
+    words: Fold,
+    dots: Fold,
+    stood: Option<(SessionId, Arc<GitView>)>,
+    parting: Option<Parting>,
+    glides: Glides,
+    page: ScrollHandle,
+}
+
+pub(super) struct Stands {
+    foot: Foot,
+    answered: Foot,
+    road: Option<Road>,
 }
 
 impl ReviewState {
@@ -133,6 +166,16 @@ impl ReviewState {
             sheet: Sheet::default(),
             asks: None,
             forms: HashMap::new(),
+            opening: None,
+            road: Passing::default(),
+            unfolds: Fold::default(),
+            presses: Fold::default(),
+            words: Fold::default(),
+            dots: Fold::default(),
+            stood: None,
+            parting: None,
+            glides: Glides::default(),
+            page: ScrollHandle::new(),
         }
     }
 
@@ -162,11 +205,15 @@ pub(super) fn changes(panel: &mut Panel, session: &TaskSession, cx: &Context<Pan
     let view = panel.cockpit.read(cx).git_of(session).map(Arc::clone);
     match view {
         Some(view) => {
-            panel.follow_files(session.id, Shown::Review(Arc::clone(&view)));
+            let view = panel.what_stands(session.id, view, cx);
+            let stands = panel.what_it_says(session, &view, cx);
+            let listed = panel.what_is_listed(&view, cx);
+            panel.follow_files(session.id, Shown::Review(listed), cx);
             panel.lead_to_the_wanted(session.id);
+            panel.glides_on(cx);
             panel.drop_a_stale_question(session.id, cx);
             let tip = tips::line(Tip::AskAboutALine, &panel.cockpit, cx);
-            let review = git::review(panel, session, &view, cx);
+            let review = git::review(panel, session, &view, &stands, cx);
             let Some(tip) = tip else {
                 return review;
             };
@@ -177,8 +224,10 @@ pub(super) fn changes(panel: &mut Panel, session: &TaskSession, cx: &Context<Pan
                 .into_any_element()
         }
         None => {
+            panel.review.stands_still();
             let files = panel.edited_files(session, cx);
-            panel.follow_files(session.id, Shown::Edits(files.clone()));
+            panel.follow_files(session.id, Shown::Edits(files.clone()), cx);
+            panel.glides_on(cx);
             timeline::changes(panel, session, &files, cx)
         }
     }
@@ -195,7 +244,9 @@ fn file_rows(panel: &Panel, cx: &Context<Panel>) -> AnyElement {
         .child(
             list(
                 rows.clone(),
-                cx.processor(|panel: &mut Panel, at: usize, _, cx| panel.file_row(at, cx)),
+                cx.processor(|panel: &mut Panel, at: usize, window, cx| {
+                    panel.file_row(at, window, cx)
+                }),
             )
             .size_full(),
         )
