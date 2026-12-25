@@ -104,7 +104,7 @@ if [ "$share" = all ] || [ "$share" = lint ]; then
   step clippy cargo clippy --workspace --all-targets --keep-going -- -D warnings
   step clippy-driver cargo clippy -p ade-ui --all-targets --keep-going --features driver -- -D warnings
 fi
-case "$share" in window | window-built) step host cargo build -p ade-host ;; esac
+if [ "$share" = window ]; then step host cargo build -p ade-host; fi
 case "$share" in
   window-built) step packed ./scripts/window-linux.sh pack ;;
   window-list) step list ./scripts/window-linux.sh list ;;

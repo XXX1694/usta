@@ -41,7 +41,18 @@ impl SessionView {
             BackStands::Went { went, .. } if !went.failed.is_empty() => {
                 return Some(self.some_failed(session.id, went, sheet, cx));
             }
-            BackStands::Went { to, went } => self.went(session.id, *to, went, cx),
+            BackStands::Went {
+                to,
+                went,
+                was_not_compared,
+            } => {
+                let left = went.left_mine.len();
+                let beside = match was_not_compared {
+                    true => Some(say::back::could_not_compare().to_owned()),
+                    false => (left > 0).then(|| say::back::mine_left(left)),
+                };
+                self.went(session.id, *to, beside, cx)
+            }
         };
         Some(sheet.row(None, line).into_any_element())
     }
@@ -74,11 +85,9 @@ impl SessionView {
         &self,
         id: SessionId,
         to: DateTime<Utc>,
-        went: &WentBack,
+        told: Option<String>,
         cx: &Context<Self>,
     ) -> AnyElement {
-        let left = went.left_mine.len();
-        let left = (left > 0).then(|| say::back::mine_left(left));
         let beside = h_flex()
             .flex_1()
             .min_w_0()
@@ -89,7 +98,7 @@ impl SessionView {
                     .min_w_0()
                     .truncate()
                     .text_color(cx.theme().muted_foreground)
-                    .children(left),
+                    .children(told),
             )
             .child(self.undo(id, cx));
         let words = say::back::went(hour(to));

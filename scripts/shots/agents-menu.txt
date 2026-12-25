@@ -1,4 +1,5 @@
 # scene home
+# env USTA_GUESTS=1
 click id:sidebar-new-session
 wait 900
 click id:new-session-choices

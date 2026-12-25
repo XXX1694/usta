@@ -19,6 +19,7 @@ pub(super) fn page_of(page: &FilePage, leaf: Leaf, cx: &Context<ProjectView>) ->
     let theme = cx.theme();
     let is_kept = !page.can_be_written();
     let is_raced = page.said == Some(Said::ChangedOutside);
+    let is_a_draft = page.said == Some(Said::DraftIsBack);
     let back = Button::new(ids::KNOWLEDGE_BACK)
         .icon(IconName::ArrowLeft)
         .label(say::knowledge::back())
@@ -94,6 +95,14 @@ pub(super) fn page_of(page: &FilePage, leaf: Leaf, cx: &Context<ProjectView>) ->
                     .label(say::common::save())
                     .commit(is_idle, cx)
                     .on_click(cx.listener(|this, _, _, cx| this.save_knowledge(cx))),
+            )
+        })
+        .when(is_a_draft, |row| {
+            row.child(
+                Button::new(ids::KNOWLEDGE_DROP)
+                    .label(say::knowledge::drop_the_draft())
+                    .word(theme.foreground, cx)
+                    .on_click(cx.listener(|this, _, window, cx| this.take_theirs(window, cx))),
             )
         });
     v_flex()

@@ -36,3 +36,8 @@ impl From {
         serde_json::to_value(about).unwrap_or_default()
     }
 }
+
+pub(crate) fn is_an_agent(about: &Value) -> bool {
+    let about = About::deserialize(about);
+    about.is_ok_and(|about| matches!(about.from, From::Agent(..)))
+}

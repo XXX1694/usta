@@ -7,7 +7,8 @@ use crate::ids;
 use crate::shortcuts::Command;
 
 const HOST: &str = "USTA_HOST";
-const ON: &str = "1";
+const GUESTS: &str = "USTA_GUESTS";
+const OFF: &str = "0";
 
 thread_local! {
     static IS_RELEASED: Cell<bool> = const { Cell::new(!cfg!(debug_assertions)) };
@@ -19,8 +20,6 @@ thread_local! {
 pub enum Part {
     Code,
     Links,
-    Host,
-    Knowledge,
     Acp,
 }
 
@@ -52,19 +51,15 @@ const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "
 const OF_THE_GUESTS: &[&str] = &[ids::NEW_SESSION_AGENTS, ids::NEW_SESSION_OWN];
 
 impl Part {
-    pub const ALL: [Part; 5] = [
-        Part::Code,
-        Part::Links,
-        Part::Host,
-        Part::Knowledge,
-        Part::Acp,
-    ];
+    pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Acp];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Links | Part::Knowledge => !IS_RELEASED.get(),
-            Part::Host => is_asked_for(),
-            Part::Acp => !IS_RELEASED.get() && (is_asked_for() || cfg!(test) || IS_LENT.get()),
+            Part::Code => !IS_RELEASED.get(),
+            Part::Links => true,
+            Part::Acp => {
+                !IS_RELEASED.get() && (cfg!(test) || IS_LENT.get() || guests_are_asked_for())
+            }
         }
     }
 
@@ -75,28 +70,24 @@ impl Part {
                 scenes: OF_THE_PRS,
                 ..NOTHING
             },
-            Part::Knowledge => Behind {
-                actions: &["usta::SaveDecision"],
-                ..NOTHING
-            },
             Part::Code => NOTHING,
             Part::Acp => Behind {
                 marks: OF_THE_GUESTS,
                 scenes: &["guest", "guest-poor", "guest-asks", "guest-stopped"],
                 ..NOTHING
             },
-            Part::Host => Behind {
-                actions: &["usta::NewTask"],
-                scenes: &["queue", "morning"],
-                ..NOTHING
-            },
         }
     }
 }
 
-fn is_asked_for() -> bool {
+pub(crate) fn agents_outlive_the_window() -> bool {
+    static SHUT: OnceLock<bool> = OnceLock::new();
+    !*SHUT.get_or_init(|| std::env::var_os(HOST).is_some_and(|value| value == OFF))
+}
+
+fn guests_are_asked_for() -> bool {
     static ASKED: OnceLock<bool> = OnceLock::new();
-    *ASKED.get_or_init(|| std::env::var_os(HOST).is_some_and(|value| value == ON))
+    *ASKED.get_or_init(|| std::env::var_os(GUESTS).is_some())
 }
 
 pub fn lends_the_guests() {
@@ -223,9 +214,8 @@ mod tests {
     fn a_release_opens_no_part_that_is_not_ready() {
         assert!(Part::Code.is_open() && Part::Links.is_open());
         as_in_a_release(|| {
-            for part in Part::ALL {
-                assert!(!part.is_open(), "{part:?}");
-            }
+            assert!(!Part::Code.is_open(), "the editor is not ready");
+            assert!(Part::Links.is_open(), "this one is ready");
         });
         assert!(Part::Code.is_open(), "and only while it looks");
     }

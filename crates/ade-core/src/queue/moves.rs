@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, TimeDelta, Utc};
 
 use super::{QueueReason, QueueStep, QueuedTask, SendWhy};
 use crate::ids::SessionId;
@@ -25,6 +25,7 @@ pub enum QueueNews {
         continue_at: Option<DateTime<Utc>>,
     },
     WaitsUntil(DateTime<Utc>),
+    IsPutAside,
     GoesOn {
         agent_lives: bool,
     },
@@ -67,6 +68,20 @@ fn goes_on_after(cause: &Cause) -> bool {
             | Cause::Overloaded
             | Cause::Offline
     )
+}
+
+fn is_waited_out(cause: &Cause) -> bool {
+    matches!(
+        cause,
+        Cause::Offline | Cause::ServerFault | Cause::Overloaded
+    )
+}
+
+fn rests_for(cause: &Cause) -> TimeDelta {
+    match cause {
+        Cause::Offline => TimeDelta::seconds(30),
+        _ => TimeDelta::minutes(5),
+    }
 }
 
 fn waits_for_a_reset(cause: &Cause) -> bool {
@@ -151,6 +166,13 @@ impl QueuedTask {
             (Step::Working, News::ReserveReached { continue_at }) => {
                 task.waits_for_the_plan(QueueReason::Reserve, continue_at, at)
             }
+            (Step::Starting | Step::Working | Step::Asked | Step::Checking, News::IsPutAside)
+                if self.started_at.is_some() =>
+            {
+                let mut task = task.goes(Step::Limited, Some(QueueReason::Paused), at);
+                task.stops += 1;
+                task
+            }
             (Step::Limited, News::WaitsUntil(until)) => {
                 let mut task = task;
                 task.continue_at = Some(until);
@@ -161,8 +183,13 @@ impl QueuedTask {
                     true => Step::Working,
                     false => Step::Starting,
                 };
+                let was_a_fall = matches!(task.reason, Some(QueueReason::Fault(_)));
+                let was_put_aside = task.reason == Some(QueueReason::Paused);
                 let mut task = task.goes(step, None, at);
-                task.resets += 1;
+                if was_a_fall {
+                    return Ok(task.sending(SendWhy::Mend));
+                }
+                task.resets += u32::from(!was_put_aside);
                 return Ok(task.sending(SendWhy::Reset));
             }
             (
@@ -241,6 +268,12 @@ impl QueuedTask {
         if self.mended {
             let why = QueueReason::CrashAgain(cause);
             return task.goes(QueueStep::Stopped, Some(why), at).moved();
+        }
+        if is_waited_out(&cause) {
+            let continue_at = Some(at + rests_for(&cause));
+            let mut task = task.goes(QueueStep::Limited, Some(QueueReason::Fault(cause)), at);
+            (task.mended, task.continue_at) = (true, continue_at);
+            return task.moved();
         }
         let step = match cause.ended_the_agent() || self.started_at.is_none() {
             true => QueueStep::Starting,

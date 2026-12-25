@@ -1,0 +1,4 @@
+# only 1440x900-en 1440x900-ru 880x640-ru
+# scene queue
+key cmd-q
+wait 900

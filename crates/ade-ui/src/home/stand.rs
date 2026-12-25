@@ -107,8 +107,10 @@ impl Stand {
             (1, Some(name)) => Some(say::home::one_is_ready(name)),
             (many, _) => Some(say::home::are_ready(many)),
         };
-        let night = self.night.map(|(night, when)| night.told(when));
-        let away = night.or_else(|| self.away.told(is_named));
+        if let Some((night, when)) = self.night {
+            return (first, format!(" {}", night.told(when)));
+        }
+        let away = self.away.told(is_named);
         let ready = ready.filter(|_| away.is_none());
         let queued = (self.queued > 0).then(|| say::queue::so_many_in_the_queue(self.queued));
         let rest = away.into_iter().chain(working).chain(queued).chain(ready);
@@ -225,6 +227,32 @@ mod tests {
         assert_eq!(
             told(1, news(0, 1), 200, Tongue::Russian),
             "Одна сессия ждёт вас. Пока вас не было, одна не вышла. Три в работе."
+        );
+    }
+
+    #[test]
+    fn after_a_night_the_sentence_is_short() {
+        let night = Night {
+            done: 3,
+            checked: 2,
+            failed: 1,
+            works: 4,
+            ..Night::default()
+        };
+        let stand = Stand {
+            waiting: 2,
+            working: 1,
+            queued: 3,
+            ready: 1,
+            the_ready_one: None,
+            away: News::default(),
+            night: Some((night, When::Overnight)),
+            is_empty: false,
+        };
+        let (first, second) = said_in(Tongue::Russian, || stand.said(|_| true));
+        assert_eq!(
+            first + &second,
+            "Две сессии ждут вас. За ночь готово 3 из 8, проверено 2."
         );
     }
 }

@@ -1,0 +1,6 @@
+# only 1440x900-en 880x640-ru
+# scene queue
+key cmd-shift-n
+wait 900
+type Count swims in metres everywhere
+wait 700

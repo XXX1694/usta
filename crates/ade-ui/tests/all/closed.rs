@@ -1,11 +1,13 @@
 use ade_core::Scene;
 use ade_ui::closed::{Part, as_in_a_release, as_in_a_release_without, hides};
 use ade_ui::cockpit::CenterView;
-use ade_ui::shortcuts::OpenSettings;
+use ade_ui::project::ProjectTab;
+use ade_ui::shortcuts::{OpenSettings, SaveDecision};
 use ade_ui::{gallery, ids, shortcuts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Action as _, MenuItem, TestAppContext, VisualTestContext};
 
+use crate::support::settings::desk;
 use crate::support::{cockpit, feed, frame, open, open_session, world};
 
 #[test]
@@ -24,6 +26,19 @@ fn no_command_menu_or_key_of_a_release_leads_to_what_is_not_ready() {
     });
 }
 
+#[gpui_kit::test]
+fn a_release_has_knowledge_with_its_command_and_its_tab(cx: &mut TestAppContext) {
+    as_in_a_release(|| {
+        let commands = shortcuts::commands();
+        let mut names = commands.iter().map(|command| (command.action)().name());
+        assert!(names.any(|name| name == SaveDecision.name()));
+        let (shell, cx) = open(cx, None);
+        let desk = desk(&shell, |_| {}, cx);
+        desk.show(ProjectTab::Kit, cx);
+        cx.update(|window, _| assert!(window.try_find(ids::KNOWLEDGE_LIST).is_some()));
+    });
+}
+
 fn walks_past(place: &'static str, keys: &str, cx: &mut VisualTestContext) {
     if !keys.is_empty() {
         cx.update(|window, cx| window.press(keys, cx));
@@ -31,7 +46,7 @@ fn walks_past(place: &'static str, keys: &str, cx: &mut VisualTestContext) {
     frame(cx);
     cx.update(|window, _| {
         assert!(window.try_find(place).is_some(), "{place} is on the screen");
-        for part in Part::ALL {
+        for part in Part::ALL.into_iter().filter(|part| !part.is_open()) {
             for mark in part.behind().marks {
                 assert!(window.try_find(*mark).is_none(), "{mark} in {place}");
             }

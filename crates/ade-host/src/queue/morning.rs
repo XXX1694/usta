@@ -71,6 +71,7 @@ impl Drive {
         let proofs = task.session_id.and_then(|it| self.proofs.get(&it));
         let proofs = proofs.cloned().unwrap_or_default();
         let private_files = private_files_of(&proofs);
+        let left_a_command = self.left_a_command.contains(&id);
         let made = self.desk.asks(move |store| {
             let runs = store.runs_of(id)?;
             let facts = Facts {
@@ -78,6 +79,7 @@ impl Drive {
                 proofs,
                 private_files,
                 was_alone,
+                left_a_command,
             };
             let morning = Morning::of(&task, facts, time::now());
             store.keep_morning(&morning)?;

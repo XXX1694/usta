@@ -15,7 +15,7 @@ use crate::queue::{Grounds, Queue};
 use crate::windows::{Windows, told};
 use crate::wire::{LedgerIs, NotWritten, Outfit, ToWindow};
 
-const QUEUE_RESTS_WITHIN: Duration = Duration::from_secs(1);
+const QUEUE_RESTS_WITHIN: Duration = Duration::from_secs(2);
 
 pub(crate) enum Errand {
     Tells(Arrives, BusEvent),
@@ -220,7 +220,9 @@ async fn works(
                 }
             }
             (Errand::QueueRests(tell), _) => {
-                queue = None;
+                if let Some(queue) = queue.take() {
+                    queue.rests().await;
+                }
                 let _ = tell.send(());
             }
             (Errand::Closes(tell), ledger) => {

@@ -78,6 +78,7 @@ pub mod layout {
     pub const STAGE_WIDTH: Size = at(720.);
     pub const BACK_WIDTH: Size = at(560.);
     pub const BACK_LIST_HEIGHT: Size = at(360.);
+    pub const BACK_AROUND_THE_LIST: Size = at(310.);
     pub const PALETTE_WIDTH: Size = at(640.);
     pub const PALETTE_HEIGHT: Size = at(420.);
 

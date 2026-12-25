@@ -113,7 +113,7 @@ pub fn every_command() -> Vec<Command> {
             || Box::new(NewSession),
         ),
         command(
-            Some(Part::Host),
+            FOR_EVERYBODY,
             say::queue::new_task,
             IconName::ListPlus,
             say::queue::new_task_also,
@@ -179,7 +179,7 @@ pub fn every_command() -> Vec<Command> {
             || Box::new(StopAgent),
         ),
         command(
-            Some(Part::Knowledge),
+            FOR_EVERYBODY,
             say::knowledge::save_a_decision,
             IconName::Bookmark,
             say::knowledge::save_a_decision_also,
