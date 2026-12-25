@@ -4,7 +4,6 @@ use gpui_kit::component::set_locale;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, Global, Window};
 
-use crate::closed::Part;
 use crate::offscreen;
 use crate::shortcuts;
 use crate::toasts;
@@ -27,7 +26,7 @@ pub fn follow(chosen: Option<Tongue>, cx: &mut App) {
         return speak(pretended, cx);
     }
     let known = cx.try_global::<OfMacOs>().and_then(|of| of.0);
-    let chosen = chosen.filter(|tongue| is_open(*tongue)).or(known);
+    let chosen = chosen.filter(|tongue| tongue.is_ready()).or(known);
     speak(chosen.unwrap_or_default(), cx);
 }
 
@@ -43,13 +42,9 @@ pub fn speak(tongue: Tongue, cx: &mut App) {
     cx.refresh_windows();
 }
 
-fn is_open(tongue: Tongue) -> bool {
-    tongue.is_ready() || Part::Kazakh.is_open()
-}
-
 pub fn offered() -> Vec<Option<Tongue>> {
-    let open = Tongue::ALL.into_iter().filter(|tongue| is_open(*tongue));
-    [None].into_iter().chain(open.map(Some)).collect()
+    let ready = Tongue::ALL.into_iter().filter(|tongue| tongue.is_ready());
+    [None].into_iter().chain(ready.map(Some)).collect()
 }
 
 pub fn name_of(tongue: Option<Tongue>) -> &'static str {
@@ -83,37 +78,22 @@ fn preferred() -> Option<Tongue> {
 
 fn first_known(codes: impl IntoIterator<Item = String>) -> Option<Tongue> {
     let mut known = codes.into_iter().filter_map(|code| Tongue::of_code(&code));
-    known.find(|tongue| is_open(*tongue))
+    known.find(|tongue| tongue.is_ready())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::closed::as_in_a_release;
 
     fn first(codes: &[&str]) -> Option<Tongue> {
         first_known(codes.iter().map(|code| (*code).to_owned()))
     }
 
     #[test]
-    fn the_first_tongue_of_macos_that_is_open_is_taken() {
+    fn the_first_tongue_of_macos_that_is_ready_is_taken() {
         assert_eq!(first(&["en-KZ", "kk-KZ", "ru-KZ"]), Some(Tongue::English));
         assert_eq!(first(&["de-DE", "ru-RU", "en-US"]), Some(Tongue::Russian));
         assert_eq!(first(&["ja-JP"]), None);
         assert_eq!(first(&["kk-KZ", "ru-KZ"]), Some(Tongue::Kazakh));
-    }
-
-    #[test]
-    fn a_release_does_not_know_a_tongue_that_is_not_ready() {
-        let is_ready = Tongue::Kazakh.is_ready();
-        let taken = match is_ready {
-            true => Tongue::Kazakh,
-            false => Tongue::Russian,
-        };
-        as_in_a_release(|| {
-            assert_eq!(first(&["kk-KZ", "ru-KZ"]), Some(taken));
-            assert_eq!(offered().contains(&Some(Tongue::Kazakh)), is_ready);
-        });
-        assert!(offered().contains(&Some(Tongue::Kazakh)));
     }
 }
