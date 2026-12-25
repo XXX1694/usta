@@ -202,6 +202,9 @@ impl TeamView {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let mut everyone = std::iter::once(&picture.main).chain(&picture.members);
+        let session = self.session.read(cx);
+        let mut asked = everyone.clone().flat_map(|member| member.asks());
+        let leads = !asked.any(|ask| session.shows_card(ask.id));
         let (member, ask) = everyone.find_map(|member| {
             let mut asks = member.asks().iter();
             let ask = asks.find(|ask| Some(ask.id) == beside)?;
@@ -209,12 +212,12 @@ impl TeamView {
         })?;
         let sign = mark(member, size::TITLE_LINE.px(), cx);
         let name = cast.name(member.key());
-        self.ask_card(ask, sign, &name, window, cx)
+        self.ask_card((ask, leads), sign, &name, window, cx)
     }
 
     fn ask_card(
         &mut self,
-        ask: &Entry,
+        (ask, leads): (&Entry, bool),
         sign: AnyElement,
         name: &str,
         window: &mut Window,
@@ -254,16 +257,16 @@ impl TeamView {
                 .opacity(not_yet(ready))
                 .child(
                     button((ALLOW, say::team::allow()), PermissionDecision::AllowOnce)
-                        .first(false, is_sent, cx)
+                        .first(leads, is_sent, cx)
                         .min_w(press::ANSWER),
                 )
                 .child(
                     button((DENY, say::team::deny()), PermissionDecision::Deny)
-                        .word(ink, cx)
+                        .offered(ink, cx)
                         .idle(cx, is_sent),
                 )
                 .child(in_the_chat.word(cx.theme().muted_foreground, cx)),
-            false => h_flex().child(in_the_chat.first(false, false, cx)),
+            false => h_flex().child(in_the_chat.first(leads, false, cx)),
         };
         let card = v_flex()
             .id(ids::team_ask(id, "card"))
