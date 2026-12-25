@@ -1,3 +1,7 @@
+## Changelog
+
+- On its first start this version writes `.claude/settings.local.json` anew, once in every project that has the hooks of Usta: it adds the hook `InstructionsLoaded`, which says what rules a session has read. Your own hooks, permissions and their order stay, the indent becomes two spaces. If a project keeps that file in git, git shows it as changed.
+
 ## Progress
 
 - `ade-small` calls a model of Ollama on this Mac for three small jobs: the title of a new session, the draft of a commit, the summary of a finished turn. Off by default, and while it is off no connection is made. Only a loopback address is ever called, no redirect is followed, a model that goes to a cloud is not offered.

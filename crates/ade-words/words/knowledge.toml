@@ -453,3 +453,7 @@ ru = "это тратит ваш план"
 [draft_is_back]
 en = "Your unsaved text is back"
 ru = "Ваш несохранённый текст на месте"
+
+[drop_the_draft]
+en = "Discard my text"
+ru = "Выбросить мой текст"
