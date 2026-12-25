@@ -9,7 +9,7 @@ use crate::support::frame;
 const SHOP: [&str; 2] = ["lib/total.dart", "README.md"];
 
 impl Yard<'_> {
-    fn is_wide(&mut self, width: f32) {
+    pub fn is_wide(&mut self, width: f32) {
         self.cx.simulate_resize(size(px(width), px(900.)));
         frame(self.cx);
         frame(self.cx);

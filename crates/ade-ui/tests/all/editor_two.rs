@@ -5,7 +5,7 @@ use ade_ui::editor::follow::Pace;
 use ade_ui::editor::page::Side;
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{Modifiers, TestAppContext, px, size};
+use gpui_kit::{Modifiers, TestAppContext};
 
 use crate::files_tree::{Yard, yard};
 use crate::support::frame;
@@ -18,12 +18,6 @@ fn name(path: Option<&std::path::Path>) -> Option<String> {
 }
 
 impl Yard<'_> {
-    fn is_wide(&mut self, width: f32) {
-        self.cx.simulate_resize(size(px(width), px(900.)));
-        frame(self.cx);
-        frame(self.cx);
-    }
-
     fn reads_both(&mut self, names: [&str; 2]) {
         for name in names {
             let path = self.path(name);
