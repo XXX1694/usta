@@ -97,7 +97,9 @@ impl Over {
 
     fn figures(&self) -> Vec<SharedString> {
         let all = [&self.lasted, &self.price, &self.diff];
-        all.into_iter().flatten().cloned().collect()
+        let has_worked = self.way != Way::Again;
+        let all = all.into_iter().flatten().filter(|_| has_worked);
+        all.cloned().collect()
     }
 
     fn spoken(&self) -> SharedString {
@@ -236,13 +238,18 @@ impl Over {
         }
     }
 
-    fn spent(&self, cx: &App) -> Div {
-        v_flex().flex_none().w(home::SPENT).items_end().children(
-            [&self.lasted, &self.price]
-                .into_iter()
-                .flatten()
-                .map(|figure| Self::quiet(figure.clone(), false, cx)),
-        )
+    fn spent(&self, cx: &App) -> impl IntoElement + use<> {
+        let figures = [&self.lasted, &self.price].into_iter().flatten();
+        let figures: Vec<_> = figures
+            .map(|figure| Self::quiet(figure.clone(), false, cx))
+            .collect();
+        v_flex()
+            .id(ids::queue_over_spent(self.id))
+            .flex_none()
+            .w(home::SPENT)
+            .items_end()
+            .children(figures)
+            .test_support()
     }
 
     fn lines(&self, cx: &App) -> Div {
