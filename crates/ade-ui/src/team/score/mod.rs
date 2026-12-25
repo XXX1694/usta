@@ -5,6 +5,7 @@ mod told;
 mod voice;
 mod words_at;
 
+use ade_core::Picture;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Pixels, Window, div, px};
@@ -15,7 +16,6 @@ use super::plan::Room;
 use super::scale::Lanes;
 use crate::ids;
 use crate::tokens::{home, score, size, space};
-use ade_core::Picture;
 
 pub(super) fn side(room: Room) -> Pixels {
     match room.width >= score::LEAST.points() {

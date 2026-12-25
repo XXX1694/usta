@@ -19,6 +19,7 @@ use crate::session::first_words;
 use crate::tokens::{Type, face, radius, score, size, space};
 
 const ENDS: &str = ".";
+const A_BOLD_WORD: f32 = 0.94;
 
 fn ended(words: String) -> String {
     match words.is_empty() || words.ends_with(ENDS) {
@@ -47,7 +48,7 @@ impl TeamView {
         let bold = gpui_kit::FontWeight::SEMIBOLD;
         let taken = super::super::measure::width_of(&first, size.px(), bold, window, cx);
         let left = around.plan.width - taken - size.points();
-        let rest = as_many_as_fit(&told.rest, left * WIDER, (size.px(), window, cx));
+        let rest = as_many_as_fit(&told.rest, left * A_BOLD_WORD, (size.px(), window, cx));
         let hint = self.whole_price(around.picture, cx);
         h_flex()
             .id(ids::TEAM_FIGURES)
@@ -133,5 +134,3 @@ impl TeamView {
         line.child(told)
     }
 }
-
-const WIDER: f32 = 0.94;
