@@ -69,8 +69,14 @@ impl FarTools {
         }
     }
 
-    pub(crate) fn hear(&self, call: u64, answer: Value) {
-        let waits = self.bench().waiting.remove(&call);
+    pub(crate) fn hear(&self, call: u64, answer: Value, from: &Arc<Outbox>) {
+        let mut bench = self.bench();
+        let lent = bench.lender.as_ref();
+        if !lent.is_some_and(|lender| Arc::ptr_eq(lender, from)) {
+            return;
+        }
+        let waits = bench.waiting.remove(&call);
+        drop(bench);
         if let Some(waits) = waits {
             waits.hears(answer);
         }

@@ -220,7 +220,7 @@ impl Host {
                 self.clerk.takes(errand);
             }
             ToHost::LendTools => self.tools.are_lent_by(outbox),
-            ToHost::ToolAnswer(call, answer) => self.tools.hear(call, answer),
+            ToHost::ToolAnswer(call, answer) => self.tools.hear(call, answer, outbox),
             ToHost::Reopen => self.clerk.takes(Errand::Reopens),
             ToHost::Spawn(spawn) => {
                 if let Err(why) = self.seats.begins(&spawn, outbox) {
