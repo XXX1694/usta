@@ -16,6 +16,7 @@ doctest = false
 [dependencies]
 ade-core.workspace = true
 ade-words.workspace = true
+globset.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
