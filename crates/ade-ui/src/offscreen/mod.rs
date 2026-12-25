@@ -29,6 +29,7 @@ const BOARD: &str = "USTA_DRIVER_BOARD";
 const SCRIPT: &str = "USTA_SCRIPT";
 const RELEASE: &str = "USTA_DRIVER_RELEASE";
 const UPDATES: &str = "USTA_DRIVER_UPDATES";
+const TEAM: &str = "USTA_DRIVER_TEAM";
 const OWN_PAGE: &str = "http://127.0.0.1:";
 const LOOK: &str = "USTA_LOOK";
 const TEXT: &str = "USTA_TEXT";
@@ -115,6 +116,12 @@ pub fn pretended_web() -> Option<Web> {
         home,
         speaks: "=http",
     })
+}
+
+pub fn pretended_team() -> Option<String> {
+    let team = std::env::var(TEAM).ok()?;
+    let is_plain = team.bytes().all(|letter| letter.is_ascii_alphanumeric());
+    (is_driven() && !team.is_empty() && is_plain).then_some(team)
 }
 
 pub fn pretended_tongue() -> Option<Tongue> {

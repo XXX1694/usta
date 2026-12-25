@@ -23,6 +23,19 @@ fn what_nobody_of_usta_has_signed_is_refused() {
 }
 
 #[test]
+fn a_trial_asks_for_its_own_team() {
+    let yard = Yard::new();
+    let refused = yard.staged(
+        &image_with(&App::default()),
+        31,
+        &Signer::on_trial(Some("T")),
+    );
+    assert_eq!(refused, Err(Fault::WrongSignature), "nobody has signed it");
+    assert_eq!(Signer::on_trial(None), Signer::nobody());
+    stands(&yard);
+}
+
+#[test]
 fn an_app_with_another_name_or_changed_inside_is_refused() {
     let yard = Yard::new();
     let other = image_with(&App {

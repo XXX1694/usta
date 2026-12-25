@@ -7,7 +7,7 @@ use crate::offscreen;
 
 fn signer() -> Signer {
     match offscreen::pretended_web() {
-        Some(_) => Signer::nobody(),
+        Some(_) => Signer::on_trial(offscreen::pretended_team().as_deref()),
         None => Signer::usta(),
     }
 }

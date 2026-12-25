@@ -35,7 +35,7 @@ pub(super) fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App)
         update(cx).update(cx, |update, cx| update.put_off(cx));
     };
     let act = match told.act {
-        Some(Act::Details) => Act::Retry,
+        Some(Act::Details | Act::Show(_)) => Act::Retry,
         Some(act) => act,
         None => return,
     };

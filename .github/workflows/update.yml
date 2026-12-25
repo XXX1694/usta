@@ -1,0 +1,69 @@
+name: update
+
+on:
+  push:
+    branches: ["super/**"]
+    paths:
+      - ".github/workflows/update.yml"
+      - "scripts/update-trial.py"
+      - "scripts/trial-certificate.sh"
+      - "crates/ade-release/src/**"
+      - "crates/ade-ui/src/release/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trial:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Rust
+        id: rust
+        run: echo "version=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: check-window-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock') }}
+          restore-keys: |
+            check-window-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+            check-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+
+      - name: Metal compiler
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+
+      - name: Usta with the driver
+        run: cargo build -p ade-ui --features driver
+        env:
+          CARGO_INCREMENTAL: 0
+
+      - name: One build takes the place of another, signed
+        run: |
+          ./scripts/trial-certificate.sh TRIALTEAM1 > "$RUNNER_TEMP/signer"
+          USTA_TRIAL_SIGN="$(sed -n 's/^USTA_TRIAL_SIGN=//p' "$RUNNER_TEMP/signer")"
+          USTA_TRIAL_TEAM="$(sed -n 's/^USTA_TRIAL_TEAM=//p' "$RUNNER_TEMP/signer")"
+          export USTA_TRIAL_SIGN USTA_TRIAL_TEAM
+          python3 scripts/update-trial.py target/debug/ade-ui target/trial en
+
+      - name: The same in Russian
+        run: python3 scripts/update-trial.py target/debug/ade-ui target/trial ru
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: trial
+          path: target/trial
+          if-no-files-found: ignore

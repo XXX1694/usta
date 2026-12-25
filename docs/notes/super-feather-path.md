@@ -17,6 +17,10 @@
 - The old Usta starts itself once more with `--finish-update`, which waits for the old process to end, exchanges both folders in one step (`renamex_np`, `RENAME_SWAP`) and opens the new one. The old one is kept until the new one has opened its store. When she does not come, the folders are exchanged back and the old one says Did not start.
 - A broken download goes on where it was.
 - `release_opened` in the layout file became `release_later`: a click no longer hides a version nobody has installed.
+- `scripts/update-trial.py` walks the real path with a real window (the driver, no picture on the screen): two builds of one program, an own web server, an own folder. It checks the download with its cancel, a damaged file, a broken connection, a folder without rights, a wrong signature, a new version that does not start, and the good one, and takes a picture of each state at three sizes. The workflow `update` runs it on GitHub when the path changes, signed by a certificate made for the run (`scripts/trial-certificate.sh`), in English and in Russian.
+- Only a build with the driver can be told another web server or another signer (`USTA_DRIVER_UPDATES`, `USTA_DRIVER_TEAM`). A release build knows GitHub and the team of Usta, nothing else.
+- What only a real install shows: the proof of Apple (`=notarized`) on a released image, `open -n` of an app in /Applications, and whether macOS asks about App Management.
+- The host of the agents (`USTA_HOST=1`) is not known to the restart yet: a terminal that lives there is counted as one that stops.
 - Known: a restart asks about agents that work or wait for an answer, because they live in the window until the host does.
 
 ## Design

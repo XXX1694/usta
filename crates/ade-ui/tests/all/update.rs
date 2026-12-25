@@ -174,6 +174,16 @@ fn what_went_wrong_is_named_and_has_a_button(cx: &mut TestAppContext) {
         assert_eq!(says(cx), said(&line, act), "{fault:?}");
     }
     assert_eq!(stand.begun(), 0);
+
+    click(ids::SIDEBAR_RELEASE, cx);
+    assert_eq!(
+        label(ids::QUESTION_ANSWER, cx),
+        "Retry",
+        "once the folder is open"
+    );
+    stand.brings(Ok(Brought::Staged(staged("v0.3.0-beta.41"))));
+    click(ids::QUESTION_ANSWER, cx);
+    assert_eq!(says(cx), said("Usta 0.3, Ready", "Restart"));
 }
 
 #[gpui_kit::test]
