@@ -39,6 +39,7 @@ impl Cockpit {
         self.pen = Some(Pen::Own(Arc::clone(&store)));
         self.store = Some(store);
         self.read_unsent(cx);
+        self.read_the_ports(cx);
         self.hydrate_pins(cx);
         self.refresh_earlier(cx);
         if let Some(shown) = self.selected {

@@ -29,6 +29,9 @@ impl Cockpit {
                 );
                 self.report(trouble, cx);
             }
+            if let Some(port) = equipped.port {
+                self.lends(&equipped.slot.path, port, cx);
+            }
             equipped.slot
         })
     }
@@ -60,6 +63,11 @@ pub(super) fn survey(
         has_commits,
         base,
         free_branch,
+        is_listed: yard.root.join(ade_git::INCLUDE_LIST).exists(),
+        stay: match measure {
+            true => ade_git::stays_in_the_project(&yard.root).unwrap_or_default(),
+            false => Vec::new(),
+        },
         ..Worktrees::default()
     };
     let Some(pool) = yard.pool()? else {

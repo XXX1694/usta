@@ -11,6 +11,7 @@ mod source;
 
 mod about;
 mod after_lag;
+mod along;
 mod app_run;
 mod arriving;
 mod board;
@@ -119,6 +120,7 @@ mod pages_beside;
 mod palette;
 #[cfg(target_os = "macos")]
 mod pasteboard;
+mod ports;
 mod preview_follows;
 mod preview_touch;
 mod project;

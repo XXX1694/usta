@@ -23,13 +23,16 @@ const WRITTEN_FROM: [&str; 8] = [
     "tool = %call.tool",
     "why = %shut",
 ];
-const BESIDE_GIT: [&str; 6] = [
+const BESIDE_GIT: [&str; 9] = [
     "the proof of a task could not be written",
     "who made the commits is not known",
     "who made the commit is not kept",
     "older sessions still name the old folder",
     "Claude Code hooks were not removed from an unused worktree",
     "Claude Code hooks were not installed in the worktree",
+    "the ports of the worktrees were not read",
+    "the worktree got no port",
+    "the ports of removed worktrees were not freed",
 ];
 const TOLD_IN_WORDS: [&str; 5] = [
     r#"begin(&folder, &format!("Usta {} starts", env!("CARGO_PKG_VERSION")))"#,

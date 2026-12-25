@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::{SessionId, Surface, TaskSession, TraceEvent, TracePayload};
 use ade_words as say;
@@ -6,7 +7,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, div};
+use gpui_kit::{AnyElement, App, Context, TestSupportExt, div};
 
 use super::run_control::{RunControl, strip_control};
 use super::{Panel, live, runtime, verification};
@@ -18,9 +19,11 @@ use crate::ids;
 use crate::segmented::{Segment, segmented};
 use crate::shortcuts::ShowBoard;
 use crate::theme::layout;
-use crate::tokens::{size, space, width};
+use crate::tokens::{Type, size, space, width};
 use crate::widgets::{empty_state, inline_icon};
 use crate::words::Words as _;
+
+const SHOWS_TIME_AFTER: Duration = Duration::from_secs(3);
 
 pub(super) struct Stage {
     pub(super) body: AnyElement,
@@ -47,12 +50,31 @@ fn open_settings(panel: &Panel, session: SessionId, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
+fn starting(since: Duration) -> String {
+    let starts = say::fault::app_starts();
+    match since < SHOWS_TIME_AFTER {
+        true => starts.to_owned(),
+        false => format!("{starts} {}", say::units::seconds(since.as_secs())),
+    }
+}
+
+fn left_a_port(panel: &Panel, session: SessionId, cx: &App) -> Option<AnyElement> {
+    let (taken, port) = panel.cockpit.read(cx).left_a_taken_port(session)?;
+    let told = div()
+        .id(ids::PREVIEW_PORT)
+        .flex_none()
+        .w_full()
+        .px(space::S5)
+        .pb(space::S2)
+        .type_note()
+        .text_color(cx.theme().muted_foreground)
+        .child(say::fault::port_left_to_another(taken, port))
+        .test_support();
+    Some(told.into_any_element())
+}
+
 fn web(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> Stage {
-    let address = panel
-        .cockpit
-        .read(cx)
-        .preview_address(session)
-        .map(str::to_owned);
+    let address = panel.cockpit.read(cx).preview_address(session);
     let view = panel.cockpit.read(cx);
     let is_page = address.as_deref().is_none_or(is_web_address);
     if let Some(fault) = view.fault_of_the_app_in(session, cx).filter(|_| is_page) {
@@ -60,6 +82,9 @@ fn web(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> Stage {
             body: in_the_middle(ids::SERVER, fault, panel),
             runs_here: true,
         };
+    }
+    if let Some(since) = view.starts_for(session, cx) {
+        return Stage::filled(empty_state(starting(since), None, cx).into_any_element());
     }
     let blind = view.fault_of_device(Surface::Web);
     let (title, action) = match address {
@@ -165,6 +190,7 @@ pub(super) fn preview(
     v_flex()
         .size_full()
         .children(strip)
+        .children(left_a_port(panel, session.id, cx))
         .child(div().flex_1().min_h_0().child(stage.body))
         .when(!steps.is_empty(), |body| {
             body.child(verification::verification(&steps, cx))
@@ -248,4 +274,15 @@ fn surfaces(
         },
         cx,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_start_shows_its_time_when_it_takes_long() {
+        assert_eq!(starting(Duration::from_millis(2_900)), "Starting…");
+        assert_eq!(starting(Duration::from_secs(4)), "Starting… 4s");
+    }
 }
