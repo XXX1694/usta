@@ -1,6 +1,6 @@
 use ade_core::{
-    Asked, AskedKind, Packing, PermissionDecision, QuestionAnswer, SessionId, Stage, Store,
-    TaskSession, TraceEvent, TraceKind, TracePayload, time,
+    Asked, AskedKind, Packing, PermissionDecision, QuestionAnswer, SessionId, Settled, Stage,
+    Store, TaskSession, TraceEvent, TraceKind, TracePayload, time,
 };
 use chrono::TimeDelta;
 
@@ -140,4 +140,44 @@ fn a_card_that_cannot_be_read_keeps_no_other_open() {
     }
     assert_eq!(store.close_requests().unwrap(), 1);
     assert_eq!(store.close_requests().unwrap(), 0);
+}
+
+fn how(mut card: TraceEvent, by: Settled) -> TraceEvent {
+    if let TracePayload::Permission { settled, .. } | TracePayload::Question { settled, .. } =
+        &mut card.payload
+    {
+        *settled = Some(by);
+    }
+    card
+}
+
+#[test]
+fn a_card_nobody_saw_through_claims_no_answer_after_a_restart() {
+    let store = Store::open_in_memory().unwrap();
+    let session = SessionId::new();
+    let allowed = || permission(session, Some(PermissionDecision::AllowOnce)).finished();
+    let left = [
+        how(permission(session, None), Settled::Elsewhere),
+        how(question(session, None), Settled::Elsewhere),
+        how(allowed(), Settled::Sent),
+    ];
+    let known = how(allowed(), Settled::Elsewhere);
+    for event in left.iter().chain([&known]) {
+        store.upsert_trace_event(event).unwrap();
+    }
+    assert_eq!(store.close_requests().unwrap(), 3);
+    assert_eq!(store.close_requests().unwrap(), 0);
+    let kept = store.trace_events(session).unwrap();
+    let of = |event: &TraceEvent| kept.iter().find(|row| row.id == event.id).unwrap();
+    for event in &left {
+        assert_eq!(of(event).settled_by(), None, "nobody knows who answered");
+        assert!(!matches!(
+            of(event).payload,
+            TracePayload::Permission {
+                decision: Some(PermissionDecision::AllowOnce),
+                ..
+            }
+        ));
+    }
+    assert_eq!(of(&known), &known, "what is known stays");
 }

@@ -46,6 +46,11 @@ impl TraceEvent {
         self.awaits_user() && self.settled_by() == Some(Settled::Elsewhere)
     }
 
+    pub fn is_left_open(&self) -> bool {
+        let is_a_request = matches!(self.payload, TracePayload::Permission { .. });
+        self.awaits_user() || is_a_request && self.settled_by() == Some(Settled::Sent)
+    }
+
     pub fn was_asked(&self) -> bool {
         match &self.payload {
             TracePayload::Permission { request_id, .. } => {

@@ -364,12 +364,18 @@ impl TraceEvent {
     pub fn settled(mut self) -> Self {
         match &mut self.payload {
             TracePayload::Permission {
-                decision, asked, ..
-            } if decision.is_none() => {
-                *asked = None;
+                decision,
+                asked,
+                settled,
+                ..
+            } if decision.is_none() || *settled == Some(Settled::Sent) => {
+                (*asked, *settled) = (None, None);
                 *decision = Some(PermissionDecision::Cancelled);
             }
-            TracePayload::Question { answer, .. } if answer.is_none() => {
+            TracePayload::Question {
+                answer, settled, ..
+            } if answer.is_none() => {
+                *settled = None;
                 *answer = Some(QuestionAnswer::Skipped);
             }
             _ => {}
