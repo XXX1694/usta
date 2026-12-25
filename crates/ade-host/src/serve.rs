@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use ade_bridge::Bridge;
 use ade_core::EventBus;
+use ade_terminal::Why;
 use tokio::io::{AsyncWriteExt as _, BufReader};
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
@@ -239,7 +240,7 @@ impl Host {
             ToHost::Input(terminal, bytes) => {
                 let count = bytes.len() as u64;
                 if let Some(seat) = self.seats.seat(terminal)
-                    && !seat.writes(bytes)
+                    && !seat.writes(bytes, Why::Person)
                     && seat.is_live()
                 {
                     outbox.say(ToWindow::NotTyped(terminal, count));

@@ -74,7 +74,7 @@ pub use rested::Unguarded;
 pub use status::StatusLine;
 pub use supervisor::{Falls, Part};
 pub use tools::{Answering, Asked, CallError, Caller, TOOL_USE_HEADER, Tools, call};
-pub use transcript::{Entry, Tail};
+pub use transcript::{Entry, Tail, was_told};
 
 const FALLBACK_SHELL: &str = "/bin/sh";
 

@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ade_core::{SessionId, TerminalId};
-use ade_terminal::{Asks, Emulator, GridSize, Hears, Line, Palette, TerminalError, hold};
+use ade_terminal::{Asks, Emulator, GridSize, Hears, Line, Palette, TerminalError, Why, hold};
 use serde_json::Value;
 use tokio::sync::Notify;
 
@@ -90,8 +90,18 @@ impl Seat {
         self.line.process()
     }
 
-    pub(crate) fn writes(&self, bytes: Vec<u8>) -> bool {
-        self.line.write(bytes)
+    pub(crate) fn writes(&self, bytes: Vec<u8>, why: Why) -> bool {
+        self.line.write(bytes, why)
+    }
+
+    pub(crate) fn is_free_for_a_message(&self) -> bool {
+        let page = self.page();
+        page.ended.is_none() && page.emulator.is_free_for_a_message()
+    }
+
+    pub(crate) fn pastes(&self, text: &str, why: Why) -> bool {
+        let pasted = self.page().emulator.pasted(text);
+        self.writes(pasted, why)
     }
 
     pub(crate) fn resizes(&self, size: GridSize, who: &Arc<Outbox>) {
@@ -161,7 +171,7 @@ impl Hears for Ear {
         for ask in page.emulator.asks() {
             match ask {
                 Asks::Answer(answer) => {
-                    seat.line.write(answer);
+                    seat.line.write(answer, Why::Answer);
                 }
                 Asks::Title(title) => page.title = title,
                 Asks::Copy(_) | Asks::Bell => {}

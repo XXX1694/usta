@@ -12,11 +12,13 @@ pub mod input;
 mod locale;
 mod probe;
 mod proxy;
+pub mod reading;
 mod replay;
 mod screen;
 mod snapshot;
 mod spawn;
 mod terminal;
+mod why;
 
 pub use asks::Asks;
 pub use color::{Palette, Rgb};
@@ -32,3 +34,4 @@ pub use screen::{CellPoint, CellSide, Scroll, SelectionKind};
 pub use snapshot::{Cursor, CursorShape, RowRange, Snapshot, Span, Style};
 pub use spawn::{DEFAULT_SCROLLBACK, SpawnOptions, environment};
 pub use terminal::Terminal;
+pub use why::Why;

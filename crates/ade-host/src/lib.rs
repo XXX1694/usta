@@ -15,6 +15,7 @@ mod lock;
 mod outbox;
 mod place;
 mod processes;
+mod queue;
 mod seats;
 mod serve;
 mod signature;

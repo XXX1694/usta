@@ -1,5 +1,4 @@
 mod again;
-mod choice;
 mod ime;
 mod keys;
 mod mouse;
