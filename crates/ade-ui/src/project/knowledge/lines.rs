@@ -321,6 +321,13 @@ fn memory(looked: &Looked, unfolded: &Unfolded) -> Vec<Line> {
             )
         });
     }
+    if !memory.notes.is_empty() {
+        let shared = say::knowledge::shared_by_all();
+        told.push(Line {
+            is_inside: true,
+            ..Line::new("memory-shared", section, shared, Act::Nothing)
+        });
+    }
     if memory.notes.is_empty() && memory.lost.is_empty() {
         let nothing = say::knowledge::remembered_nothing();
         told.push(Line {
@@ -399,13 +406,17 @@ fn of_a_source(looked: &Looked, source: &Source, section: Section) -> Line {
             line: 1,
         }),
     };
-    let has_a_line_of_its_own = !matches!(source.sort, Sort::Told | Sort::Rules);
+    let hint = match source.sort {
+        Sort::Rules => source.seen_at.map(told::loaded),
+        Sort::Told => None,
+        _ => Some(source.about.clone()).filter(|about| !about.is_empty()),
+    };
     Line {
         label: Some(told::label(source, |file| looked.places.name_of(file))),
         right: source.tokens.map(told::weight),
         note: told::not_loaded(source),
         is_missing: matches!(source.loads, Loads::Not(_)),
-        hint: (has_a_line_of_its_own && !source.about.is_empty()).then(|| source.about.clone()),
+        hint,
         removal: kit.map(|kind| Removal::Kit(kind, source.name.clone())),
         ..Line::new(
             format!("source-{section:?}-{}", source.name),

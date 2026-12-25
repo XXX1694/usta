@@ -250,7 +250,7 @@ pub(super) fn page_of(page: &FilePage, leaf: Leaf, cx: &Context<ProjectView>) ->
     let is_raced = page.said == Some(Said::ChangedOutside);
     let back = Button::new(ids::KNOWLEDGE_BACK)
         .icon(IconName::ArrowLeft)
-        .label(say::knowledge::title())
+        .label(say::knowledge::back())
         .word(theme.muted_foreground, cx)
         .on_click(cx.listener(|this, _, _, cx| this.close_knowledge(cx)));
     let place = page.opens.file.as_deref().map(home_path);
