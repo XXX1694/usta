@@ -8,6 +8,7 @@ use super::codec::{
     count, decode_fact, decode_tag, encode_fact, encode_tag, millis, optional_id, parse_id,
     timestamp, uncount,
 };
+use super::spending;
 use crate::error::StoreError;
 use crate::ids::{ProjectId, SessionId};
 use crate::model::Effort;
@@ -248,7 +249,7 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
             session.rested_at.map(millis),
         ],
     )?;
-    Ok(())
+    spending::note(connection, session)
 }
 
 impl Store {

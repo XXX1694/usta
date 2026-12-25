@@ -258,5 +258,6 @@ pub fn every_command() -> Vec<Command> {
         .into_iter()
         .chain(code::commands())
         .chain(text::commands());
+    let more = beside::commands().into_iter().chain(more);
     all.into_iter().chain(more).collect()
 }

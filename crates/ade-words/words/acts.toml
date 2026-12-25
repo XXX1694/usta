@@ -14,10 +14,6 @@ ru = "Закоммичено"
 en = "Push"
 ru = "Запушить"
 
-[push_somewhere]
-en = "Push…"
-ru = "Запушить…"
-
 [pushing]
 en = "Pushing"
 ru = "Идёт пуш"
@@ -41,3 +37,15 @@ ru = "Идёт слияние"
 [merged]
 en = "Merged"
 ru = "Слито"
+
+[get_them]
+en = "Get them"
+ru = "Забрать"
+
+[getting]
+en = "Getting"
+ru = "Забираю"
+
+[got_them]
+en = "Got them"
+ru = "Забрано"

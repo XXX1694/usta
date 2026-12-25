@@ -1,3 +1,4 @@
+mod carried;
 mod commits;
 mod earlier;
 mod floors;
@@ -34,6 +35,7 @@ use crate::page::scrolled;
 use crate::shortcuts::{NewSession, OpenPalette};
 use crate::tokens::space;
 use crate::{command_palette, ids, new_session, release};
+pub(crate) use carried::CarriedSession;
 pub(crate) use group::quiet_logo;
 use keys::Spot;
 use lines::Line;

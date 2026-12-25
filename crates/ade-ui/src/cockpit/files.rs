@@ -123,8 +123,8 @@ impl Cockpit {
         session.or_else(|| Some(self.state.project(project?)?.root.clone()))
     }
 
-    pub fn open_drawn_file(&mut self, path: &str, cx: &mut Context<Self>) {
-        let Some(session) = self.selected_session().cloned() else {
+    pub fn open_drawn_file(&mut self, session: SessionId, path: &str, cx: &mut Context<Self>) {
+        let Some(session) = self.state.session(session).cloned() else {
             return;
         };
         let root = session.project_root.clone();
@@ -133,7 +133,7 @@ impl Cockpit {
                 .is_some_and(|view| view.files.iter().any(|file| file.path == *path))
         });
         if let Some(path) = changed {
-            self.show_panel(PanelTab::Changes, cx);
+            self.show_panel_of(session.id, PanelTab::Changes, cx);
             cx.emit(ShowFile {
                 session: session.id,
                 path,

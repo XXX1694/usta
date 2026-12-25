@@ -1,6 +1,7 @@
 mod agent;
 mod anew;
 mod answers;
+mod apart;
 mod arrival;
 mod aside;
 mod at_work;
@@ -33,6 +34,7 @@ mod manage;
 mod navigation;
 mod outlived;
 mod pages;
+mod pair;
 mod ports;
 mod proofs;
 mod questions;
@@ -71,6 +73,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, FocusHandle, Subscription, Task};
 
 pub use answers::Wait;
+pub use apart::PanelWanted;
 pub use at_work::GitWork;
 pub use away::Absence;
 pub use choices::Choices;
@@ -87,6 +90,7 @@ pub use link::SendBlock;
 pub use manage::{Ending, given_name};
 pub use navigation::PanelTab;
 pub use pages::Back;
+pub use pair::Half;
 pub use readiness::Watching;
 pub use repair::{Going, Probe};
 pub(crate) use review::{FETCH_LINE, PUSH_LINE};
@@ -128,6 +132,7 @@ pub struct Cockpit {
     view: CenterView,
     before_code: CenterView,
     file_in_front: Option<PathBuf>,
+    leads_to_usage: bool,
     pinned: Vec<SessionId>,
     panel_tab: PanelTab,
     panel_collapsed: bool,
@@ -147,6 +152,7 @@ pub struct Cockpit {
     earlier: earlier::Earlier,
     steady: steady::Steady,
     away: away::Away,
+    pair: pair::Pair,
     page_focus: FocusHandle,
     turns: Turns,
     resync: history::Resync,
@@ -197,6 +203,7 @@ impl Cockpit {
             view: CenterView::Home,
             before_code: CenterView::Home,
             file_in_front: None,
+            leads_to_usage: false,
             pinned: Vec::new(),
             panel_tab: PanelTab::Changes,
             panel_collapsed: false,
@@ -216,6 +223,7 @@ impl Cockpit {
             earlier: earlier::Earlier::default(),
             steady: steady::Steady::default(),
             away: away::Away::default(),
+            pair: pair::Pair::default(),
             page_focus: cx.focus_handle(),
             turns: Turns::default(),
             resync: history::Resync::default(),
@@ -298,10 +306,6 @@ impl Cockpit {
         &self.turns
     }
 
-    pub fn pinned(&self) -> &[SessionId] {
-        &self.pinned
-    }
-
     pub fn skipped_events(&self) -> u64 {
         self.skipped
     }
@@ -310,11 +314,9 @@ impl Cockpit {
         let mut changes = Vec::new();
         let busy = self.terminals.read(cx).busy_sessions(cx);
         self.state.protect(
-            self.selected
-                .iter()
-                .chain(&self.earlier.wanted)
-                .chain(&self.pinned)
-                .copied()
+            self.in_use()
+                .chain(self.earlier.wanted)
+                .chain(self.pinned.iter().copied())
                 .chain(busy),
         );
         self.looks_at_the_front();
@@ -344,7 +346,7 @@ impl Cockpit {
                 self.pages.forget(id);
                 self.turns.forget(id);
                 self.pinned.retain(|pinned| *pinned != id);
-                if self.selected == Some(id) {
+                if !self.leaves_its_column(id) && self.selected == Some(id) {
                     self.selected = None;
                     self.view = CenterView::Home;
                 }

@@ -123,7 +123,7 @@ pub(super) fn in_the_middle(place: &'static str, fault: Fault, panel: &Panel) ->
             div()
                 .w_full()
                 .max_w(width::NOTE)
-                .child(Notice::new(place, fault, &panel.cockpit)),
+                .child(Notice::new(place, fault, &panel.cockpit).yields_when(panel.chat_leads)),
         )
         .into_any_element()
 }
@@ -136,7 +136,7 @@ pub(super) fn below_it(place: &'static str, fault: Fault, panel: &Panel, cx: &Ap
         .py(space::S3)
         .border_t_1()
         .border_color(cx.theme().border)
-        .child(Notice::new(place, fault, &panel.cockpit))
+        .child(Notice::new(place, fault, &panel.cockpit).yields_when(panel.chat_leads))
         .into_any_element()
 }
 
@@ -221,8 +221,9 @@ fn has_room_for_the_board(panel: &Panel, session: &TaskSession, window: &Window,
     });
     let between = space::S6 * surfaces.len() as f32;
     let button = size::ICON.px() + space::S2 + press::PAD.px() * 2.;
-    let room = cockpit.panel_width() - space::S5 * 2. - between - button;
-    let is_wide = cockpit.fit_widths().panel >= layout::PANEL_WIDTH;
+    let wide = panel.width(window, cx);
+    let room = wide - space::S5 * 2. - between - button;
+    let is_wide = wide >= layout::PANEL_WIDTH;
     is_wide && px(words.sum()) <= room
 }
 

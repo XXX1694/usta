@@ -7,6 +7,7 @@ pub const WHOLE_TYPING: Duration = Duration::from_millis(420);
 pub const NO_BUFFER: Duration = Duration::from_millis(4);
 pub const NOT_ASKED_FOR: Duration = Duration::from_secs(24 * 60 * 60);
 pub const PATIENT_AFTER: Duration = Duration::from_millis(700);
+pub const A_WIN_IS_NEWS: Duration = Duration::from_secs(600);
 pub const GOAL_CLOCK: Duration = Duration::from_secs(30);
 pub const QUEUE_SETTLES: Duration = Duration::from_secs(3);
 pub const PICTURE_IN_SIGHT: Duration = Duration::from_secs(2);

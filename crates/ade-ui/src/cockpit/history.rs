@@ -42,7 +42,7 @@ impl Cockpit {
         self.read_the_ports(cx);
         self.hydrate_pins(cx);
         self.refresh_earlier(cx);
-        if let Some(shown) = self.selected {
+        for shown in self.in_use() {
             self.load_history(shown, cx);
         }
     }
@@ -208,8 +208,8 @@ impl Cockpit {
         }
         let writes = self.resync.writes.clone();
         let clock = cx.background_executor().clone();
-        let shown = self.selected;
-        let begins_at = shown.and_then(|id| self.pages.begins_at(id));
+        let begins_at = |id| (id, self.pages.begins_at(id));
+        let shown: Vec<_> = self.in_use().map(begins_at).collect();
         let read = cx.background_spawn(async move {
             clock.timer(RESYNC_DELAY).await;
             let is_behind = match &writes {
@@ -229,11 +229,14 @@ impl Cockpit {
                 None => false,
             };
             let sessions = store.sessions()?;
-            let traces = match (shown, begins_at) {
-                (Some(id), Some(begins_at)) => store.last_page_from(id, begins_at)?,
-                (Some(id), None) => whole(store.trace_events(id)?),
-                (None, _) => LastPage::default(),
-            };
+            let mut traces = Vec::with_capacity(shown.len());
+            for (id, begins_at) in shown {
+                let last = match begins_at {
+                    Some(begins_at) => store.last_page_from(id, begins_at)?,
+                    None => whole(store.trace_events(id)?),
+                };
+                traces.push((id, last));
+            }
             Ok::<_, StoreError>((sessions, traces, is_behind))
         });
         cx.spawn(async move |this, cx| {
@@ -245,7 +248,7 @@ impl Cockpit {
                     this.read_anew(is_behind, cx);
                 }
                 match read {
-                    Ok((sessions, traces, _)) => this.repair(sessions, shown, traces, cx),
+                    Ok((sessions, traces, _)) => this.repair(sessions, traces, cx),
                     Err(error) => {
                         this.store_failed(
                             &error,
@@ -267,8 +270,7 @@ impl Cockpit {
     fn repair(
         &mut self,
         sessions: Vec<TaskSession>,
-        shown: Option<SessionId>,
-        traces: LastPage,
+        traces: Vec<(SessionId, LastPage)>,
         cx: &mut Context<Self>,
     ) {
         let mut batch = Vec::new();
@@ -283,8 +285,8 @@ impl Cockpit {
         }
         self.skipped = 0;
         self.receive(batch, cx);
-        if let Some(id) = shown {
-            self.retell(id, traces, cx);
+        for (id, last) in traces {
+            self.retell(id, last, cx);
         }
     }
 

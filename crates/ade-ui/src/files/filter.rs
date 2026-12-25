@@ -10,7 +10,8 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, Window, div};
 
 use super::Files;
-use super::model::{Row, filtered};
+use super::found::filtered;
+use super::model::Row;
 use crate::theme::layout;
 use crate::tokens::{Type, size, space};
 use crate::words::Words as _;

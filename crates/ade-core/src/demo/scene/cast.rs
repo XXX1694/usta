@@ -1,7 +1,7 @@
 use chrono::{DateTime, TimeDelta, Utc};
 
 use super::beat::{Role, project_id};
-use super::{invoices, offline, others, sign_in, splits};
+use super::{invoices, offline, others, rested, sign_in, splits};
 use crate::bus::BusEvent;
 use crate::demo::script::ProjectSpec;
 use crate::demo::{atlas, harbor, ledger, pulse};
@@ -56,6 +56,16 @@ pub(super) fn company(star: &'static Role) -> Vec<&'static Role> {
     {
         Some(at) => company[at] = star,
         None => company.insert(0, star),
+    }
+    company
+}
+
+pub(super) fn who_rested(star: &'static Role) -> Vec<&'static Role> {
+    let mut company = company(star);
+    for rested in [&rested::READY, &rested::RED_AT_THE_END] {
+        if let Some(known) = company.iter_mut().find(|known| known.key == rested.key) {
+            *known = rested;
+        }
     }
     company
 }

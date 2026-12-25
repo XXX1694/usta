@@ -15,6 +15,7 @@ mod emulator;
 mod idle;
 mod live;
 mod overview;
+mod pair;
 mod review;
 mod rows;
 #[cfg(target_os = "macos")]

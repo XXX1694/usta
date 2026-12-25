@@ -263,12 +263,12 @@ impl Cockpit {
     }
 
     pub(super) fn surface_of_the_agent(&self) -> Option<Surface> {
-        let place = self.devices.places.get(&self.selected?)?;
+        let place = self.devices.places.get(&self.panel_session()?)?;
         place.agents.surface()
     }
 
     pub(super) fn stay_on(&mut self, surface: Surface) {
-        if let Some(session) = self.selected {
+        if let Some(session) = self.panel_session() {
             let place = self.devices.places.entry(session).or_default();
             place.agents.choose(surface);
         }

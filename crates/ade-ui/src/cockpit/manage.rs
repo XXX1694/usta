@@ -23,6 +23,26 @@ pub struct Ending {
 }
 
 impl Cockpit {
+    pub fn pinned(&self) -> &[SessionId] {
+        &self.pinned
+    }
+
+    pub fn is_pinned(&self, id: SessionId) -> bool {
+        self.pinned.contains(&id)
+    }
+
+    pub fn toggle_pin(&mut self, id: SessionId, cx: &mut Context<Self>) {
+        self.hold(id, cx);
+        match self.pinned.iter().position(|pinned| *pinned == id) {
+            Some(at) => {
+                self.pinned.remove(at);
+            }
+            None => self.pinned.push(id),
+        }
+        self.follow_earlier(cx);
+        cx.notify();
+    }
+
     pub fn is_running(&self, id: SessionId, cx: &App) -> bool {
         self.state
             .session(id)
@@ -74,7 +94,7 @@ impl Cockpit {
         }
         if archived {
             self.pinned.retain(|pinned| *pinned != id);
-            if self.shown_session() == Some(id) {
+            if !self.leaves_its_column(id) && self.shown_session() == Some(id) {
                 self.view = CenterView::Home;
             }
         }
@@ -166,22 +186,6 @@ impl Cockpit {
         if let (Some(project), Some(_)) = (session.project_id, session.slot) {
             self.review_worktrees(project, false, cx);
         }
-        cx.notify();
-    }
-
-    pub fn is_pinned(&self, id: SessionId) -> bool {
-        self.pinned.contains(&id)
-    }
-
-    pub fn toggle_pin(&mut self, id: SessionId, cx: &mut Context<Self>) {
-        self.hold(id, cx);
-        match self.pinned.iter().position(|pinned| *pinned == id) {
-            Some(at) => {
-                self.pinned.remove(at);
-            }
-            None => self.pinned.push(id),
-        }
-        self.follow_earlier(cx);
         cx.notify();
     }
 

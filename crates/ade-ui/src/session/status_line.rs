@@ -11,6 +11,7 @@ use gpui_kit::{AnyElement, Context, Div, SharedString, TestSupportExt, Window, d
 
 use super::notice::{Line, line};
 use super::sheet::Sheet;
+use super::win::win_line;
 use super::{SessionView, jump, thinking};
 use crate::craft::clock;
 use crate::ids;
@@ -67,11 +68,10 @@ impl SessionView {
         if waits.is_none() {
             self.eye_rests(session.id);
         }
-        let done = match (&at_work, &notice, &quiet) {
-            (None, None, None) if waits.is_none() => self.finished(session),
-            _ => None,
-        };
-        let done = done.map(|done| thinking::done_line(session, done, sheet, window, cx));
+        let rests = at_work.is_none() && notice.is_none() && quiet.is_none() && waits.is_none();
+        let done = rests
+            .then(|| self.done(session, sheet, window, cx))
+            .flatten();
         let proof = match (&at_work, &notice, &waits) {
             (None, None, None) => self.proof_line(session, sheet, cx),
             _ => None,
@@ -101,6 +101,21 @@ impl SessionView {
                     .children(proof),
             )
             .children(jump::jump(self, cx))
+    }
+
+    fn done(
+        &mut self,
+        session: &TaskSession,
+        sheet: Sheet,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let finished = self.finished(session);
+        match (self.win_now(session, window, cx), finished) {
+            (Some(win), _) => Some(win_line(session, (win, finished), sheet, window, cx)),
+            (None, Some(done)) => Some(thinking::done_line(session, done, sheet, window, cx)),
+            (None, None) => None,
+        }
     }
 
     fn waiting(
