@@ -15,6 +15,7 @@ use crate::support::settings::click;
 use crate::support::{frame, wait_until};
 
 const HEAD: &str = "1a2b3c4d5e6f";
+const STEP: Duration = Duration::from_millis(50);
 
 fn green() -> Arc<Server> {
     Server::saying(pr_42(&[("test", Outcome::Passed)]))
@@ -93,11 +94,15 @@ fn a_green_pr_is_merged_after_one_question(cx: &mut TestAppContext) {
     assert_eq!(server.heard("merge"), [format!("merge 42 Squash {HEAD}")]);
     let mut words: Vec<String> = Vec::new();
     for _ in 0..80 {
-        cx.executor().advance_clock(Duration::from_millis(50));
+        cx.executor().advance_clock(STEP);
         cx.run_until_parked();
         words.extend(label(cx, ids::CHANGES_PR));
-        words.dedup();
     }
+    let stood = words.iter().filter(|word| *word == "Merged").count();
+    let stood = STEP * u32::try_from(stood).unwrap();
+    let read = Duration::from_millis(600);
+    assert!(stood.abs_diff(read) <= STEP, "Merged stood for {stood:?}");
+    words.dedup();
     assert_eq!(words, ["Merging", "Merged", "End session"]);
 }
 
