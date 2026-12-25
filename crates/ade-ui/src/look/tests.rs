@@ -275,3 +275,32 @@ fn the_kit_shows_no_colour_of_its_own(cx: &mut TestAppContext) {
         .collect();
     assert_eq!(strange, KIT_OWN);
 }
+
+#[gpui_kit::test]
+fn code_is_painted_in_the_colours_of_its_roles(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    for look in ready() {
+        cx.update(|cx| wear(look, false, cx));
+        let theme = cx.read(|cx| cx.theme().highlight_theme.clone());
+        let Ok(Value::Object(names)) = serde_json::to_value(&theme.style.syntax) else {
+            panic!("the colours of code are not read");
+        };
+        assert!(names.len() > 40, "{} names were read", names.len());
+        let roles = look.code.colours();
+        let ours: Vec<String> = roles
+            .iter()
+            .map(|(_, role)| hex(*role).to_string())
+            .collect();
+        let is_ours = |style: &Value| {
+            let color = serde_json::from_value::<Option<Hsla>>(style["color"].clone());
+            color.is_ok_and(|color| {
+                color.is_some_and(|color| ours.contains(&hex(color).to_string()))
+            })
+        };
+        let strange = names.iter().filter(|(_, style)| !is_ours(style));
+        let strange: Vec<&String> = strange.map(|(name, _)| name).collect();
+        assert!(strange.is_empty(), "{}: {strange:?}", look.id);
+        let page = theme.style.editor_background.map(hex);
+        assert_eq!(page, Some(hex(look.ground.page)), "{}", look.id);
+    }
+}

@@ -1,3 +1,4 @@
+mod code;
 mod file;
 mod kit;
 pub mod logo;
@@ -15,6 +16,8 @@ use gpui_kit::{App, Global};
 
 use self::file::Source;
 pub use self::file::{Mistake, Wrong};
+#[cfg(test)]
+pub(crate) use self::kit::written as hex;
 pub use self::parts::{
     Accent, Agents, Code, Device, Diff, Drawn, Field, Ground, Ink, Line, Scroll, Shares, State,
     Team, Terminal,

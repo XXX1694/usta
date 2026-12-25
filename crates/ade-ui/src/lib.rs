@@ -23,6 +23,7 @@ pub mod demo;
 pub mod detail;
 mod dialogs;
 mod drawing;
+pub mod editor;
 mod emblem;
 pub mod fault;
 pub mod field;

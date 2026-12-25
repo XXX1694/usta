@@ -83,6 +83,7 @@ tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread", "sync", "
 toml = "1.2.3"
 tracing = "0.1.45"
 tracing-subscriber = "0.3.24"
+tree-sitter-dart = "0.3.0"
 uuid = { version = "1.29.3", features = ["serde", "v7"] }
 
 [workspace.lints.clippy]
