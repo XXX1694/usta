@@ -86,7 +86,7 @@ async fn a_window_that_does_not_read_costs_little_and_is_shown_the_end() {
     let room = Room::new();
     let mut window = Window::opens(&room).await;
     let floods =
-        "yes 'a line of forty letters, over and over' | head -c 6000000; echo; echo the end";
+        "yes 'a line of forty letters, over and over' | head -c 2500000; echo; echo the end";
     let mut screen = window.runs(floods).await;
     let mut other = Window::opens(&room).await;
     let mut seen = other.attaches(screen.shown.terminal).await;

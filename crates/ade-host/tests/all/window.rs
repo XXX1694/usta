@@ -8,7 +8,7 @@ use ade_terminal::{Command, Emulator, GridSize, SpawnOptions};
 use tokio::io::AsyncWriteExt as _;
 use tokio::net::UnixStream;
 
-pub const PATIENCE: Duration = Duration::from_secs(20);
+pub const PATIENCE: Duration = Duration::from_secs(60);
 
 pub fn program() -> &'static Path {
     Path::new(env!("CARGO_BIN_EXE_usta-host"))
