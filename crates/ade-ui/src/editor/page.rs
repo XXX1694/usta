@@ -246,6 +246,9 @@ impl CodePage {
     }
 
     pub fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.saves_in_form(window, cx) {
+            return;
+        }
         if let Some(front) = self.front().cloned() {
             front.update(cx, |document, cx| document.save(window, cx));
         }

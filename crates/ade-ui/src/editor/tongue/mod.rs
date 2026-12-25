@@ -1,6 +1,7 @@
 mod ask;
 mod choice;
 mod consent;
+mod form;
 mod leads;
 mod menu;
 mod naming;
@@ -11,7 +12,7 @@ pub mod snippet;
 mod speaks;
 mod ways;
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -44,6 +45,7 @@ pub struct Tongues {
     servers: Option<Arc<Servers>>,
     finds: Option<Finds>,
     pub(super) consent: Consent,
+    pub(super) formed: BTreeSet<String>,
     pub(super) homes: HashMap<PathBuf, Option<Home>>,
     standings: HashMap<Key, Standing>,
     pub(super) hears: Option<Task<()>>,

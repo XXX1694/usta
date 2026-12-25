@@ -108,3 +108,27 @@ fn a_file_is_formatted_by_its_server(cx: &mut TestAppContext) {
         })
     });
 }
+
+#[gpui_kit::test]
+fn a_file_is_formatted_on_save_only_when_it_was_asked_for(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &CRATE);
+    yard.has_a_ready_server("fn  a() {}\n");
+    let path = yard.path("src/total.rs");
+    let save = |yard: &mut Yard<'_>, typed: &str, wanted: &str| {
+        yard.presses("cmd-up");
+        yard.cx.simulate_input(typed);
+        yard.presses("cmd-s");
+        wait_until(yard.cx, "the file on the disk", |_| {
+            fs::read_to_string(&path).unwrap() == wanted
+        });
+    };
+    save(&mut yard, "//  1\n", "//  1\nfn  a() {}\n");
+    yard.page.update_in(yard.cx, |page, window, cx| {
+        page.turns_the_form_on_save(window, cx);
+    });
+    save(&mut yard, "//  2\n", "// 2\n// 1\nfn a() {}\n");
+    yard.page.update_in(yard.cx, |page, window, cx| {
+        page.turns_the_form_on_save(window, cx);
+    });
+    save(&mut yard, "//  3\n", "//  3\n// 2\n// 1\nfn a() {}\n");
+}

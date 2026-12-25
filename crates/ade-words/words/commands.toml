@@ -661,3 +661,7 @@ ru = "Открыть этот файл в другой программе"
 [open_outside_also]
 en = "external editor xcode studio code"
 ru = "внешний редактор"
+
+[format_on_save]
+en = "Format this language on save, on or off"
+ru = "Форматировать этот язык при сохранении, вкл или выкл"

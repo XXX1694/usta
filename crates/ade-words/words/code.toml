@@ -735,3 +735,17 @@ ru = "Править строку"
 [a_line_is_changed]
 en = "The line is changed. Click to undo."
 ru = "Строка изменена. Щёлкните, чтобы отменить."
+
+[saved_without_a_form]
+en = "Saved as it was: the server did not format it in time"
+ru = "Сохранено как было: сервер не успел отформатировать"
+
+[is_formed_on_save]
+with = ["language"]
+en = "{language} is formatted on every save now"
+ru = "{language}: теперь форматируется при каждом сохранении"
+
+[is_not_formed_on_save]
+with = ["language"]
+en = "{language} is no longer formatted on save"
+ru = "{language}: при сохранении больше не форматируется"

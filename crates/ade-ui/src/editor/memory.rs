@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -20,6 +21,8 @@ pub struct Memory {
     pub recent: Vec<PathBuf>,
     #[serde(default)]
     pub servers: Consent,
+    #[serde(default)]
+    pub formed: BTreeSet<String>,
     #[serde(default)]
     pub opens_in: Option<String>,
     #[serde(default)]
@@ -56,6 +59,7 @@ mod tests {
             front: 0,
             recent: vec!["/work/shop/total.dart".into()],
             servers: Consent::default(),
+            formed: BTreeSet::from(["Dart".into()]),
             opens_in: Some("Zed".into()),
             is_over: true,
         };

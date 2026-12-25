@@ -12,8 +12,6 @@ use gpui_kit::{Context, Entity, SharedString, Subscription, Task, Window};
 use super::put::word_around;
 use crate::editor::page::CodePage;
 use crate::editor::page::sweeping::{Stood, Sweep};
-use crate::editor::typing::indent_in;
-use crate::toasts::{self, Toast};
 
 pub enum Stands {
     Naming,
@@ -215,36 +213,5 @@ impl CodePage {
             }
         };
         renaming.stands = Stands::Refused(refused);
-    }
-
-    pub fn forms(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(front) = self.front().cloned() else {
-            return;
-        };
-        let read = front.read(cx);
-        let (Some(field), Some(servers)) = (read.field(), self.tongues.servers()) else {
-            return;
-        };
-        let text = field.read(cx).text().clone();
-        let indent = indent_in(&text, read.path());
-        let asked = servers.forms(read.path(), indent.tab_size, !indent.hard_tabs);
-        cx.spawn_in(window, async move |_, cx| {
-            let formed = asked.await;
-            cx.update(|window, cx| {
-                let now = front.read(cx).field().map(|field| field.read(cx).text());
-                let is_the_same = now == Some(&text);
-                match formed.ok().filter(|_| is_the_same) {
-                    Some(edits) => front.update(cx, |document, cx| {
-                        document.replaces(&edits, window, cx);
-                    }),
-                    None => {
-                        let words = say::code::not_formatted();
-                        toasts::push(Toast::info(words), window, cx);
-                    }
-                }
-            })
-            .ok();
-        })
-        .detach();
     }
 }

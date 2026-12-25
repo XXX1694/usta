@@ -38,11 +38,13 @@ actions!(
         FollowTheAgent,
         StepBack,
         StepAhead,
-        OpenOutside
+        OpenOutside,
+        FormatOnSave
     ]
 );
 
-pub(super) const NEED_A_FILE: [&str; 24] = [
+pub(super) const NEED_A_FILE: [&str; 25] = [
+    "usta::FormatOnSave",
     "usta::OpenOutside",
     "usta::StepBack",
     "usta::StepAhead",
@@ -168,6 +170,12 @@ pub(super) fn commands() -> Vec<Command> {
             IconName::Code,
             say::commands::format_file_also,
             || Box::new(FormatFile),
+        ),
+        line(
+            say::commands::format_on_save,
+            IconName::Code,
+            say::commands::format_file_also,
+            || Box::new(FormatOnSave),
         ),
         line(
             say::commands::find_in_project,
@@ -306,6 +314,9 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
     });
     on_the_page::<GiveToTheChat>(shell, handle, cx, |page, window, cx| {
         page.gives_to_the_chat(window, cx);
+    });
+    on_the_page::<FormatOnSave>(shell, handle, cx, |page, window, cx| {
+        page.turns_the_form_on_save(window, cx);
     });
     on_the_page::<FindInProject>(shell, handle, cx, |page, window, cx| {
         page.hunts(window, cx);
