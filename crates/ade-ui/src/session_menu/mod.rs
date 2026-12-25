@@ -75,9 +75,10 @@ fn items(
             },
         ))
     };
-    let menu = match archived || view.has_a_column(id) {
-        true => menu,
-        false => menu.item(entry(
+    let has_an_open_one = view.selected_session().is_some();
+    let menu = match has_an_open_one && !archived && !view.has_a_column(id) {
+        false => menu,
+        true => menu.item(entry(
             say::columns::open_beside(),
             cockpit,
             move |cockpit, _, cx| {

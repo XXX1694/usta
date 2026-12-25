@@ -122,6 +122,7 @@ impl Shell {
                     this.turn_to(half, window, cx);
                 }),
             )
+            .on_drop(cx.listener(Self::dropped))
             .test_support();
         div()
             .id(ids::CHAT_BESIDE)

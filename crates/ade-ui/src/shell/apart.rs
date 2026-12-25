@@ -9,6 +9,7 @@ use super::Shell;
 use crate::cockpit::Cockpit;
 use crate::column_head;
 use crate::layout_memory;
+use crate::offscreen;
 use crate::panel::Panel;
 use crate::session::SessionView;
 use crate::shortcuts::{CloseWindow, PanelApart};
@@ -187,7 +188,7 @@ impl Shell {
                 .update(cx, |_, window, _| window.remove_window())
                 .ok();
             here.0
-                .update(cx, |_, window, _| window.activate_window())
+                .update(cx, |_, window, cx| offscreen::bring_forward(window, cx))
                 .ok();
         });
     }
@@ -196,7 +197,7 @@ impl Shell {
         if let Some(window) = self.panel_window() {
             cx.defer(move |cx| {
                 window
-                    .update(cx, |_, window, _| window.activate_window())
+                    .update(cx, |_, window, cx| offscreen::bring_forward(window, cx))
                     .ok();
             });
         }

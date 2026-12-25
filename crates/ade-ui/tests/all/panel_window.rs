@@ -42,7 +42,7 @@ fn panel_window(shell: &Entity<Shell>, cx: &VisualTestContext) -> Option<AnyWind
 }
 
 fn has_the_panel(cx: &mut VisualTestContext) -> bool {
-    cx.update(|window, _| window.try_find(ids::PANEL_BODY).is_some())
+    cx.update(|window, _| window.try_find(ids::PANEL_HEAD).is_some())
 }
 
 #[gpui_kit::test]
@@ -54,7 +54,7 @@ fn the_panel_goes_to_a_window_of_its_own_and_comes_back(cx: &mut TestAppContext)
     assert!(!has_the_panel(cx), "it takes no room in the main window");
     let there = window.update(cx, |_, window, cx| {
         window.render_frame(cx);
-        window.try_find(ids::PANEL_BODY).is_some()
+        window.try_find(ids::PANEL_HEAD).is_some()
     });
     assert!(there.unwrap());
 

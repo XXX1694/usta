@@ -10,6 +10,7 @@ use gpui_kit::{
 };
 
 use crate::support::agent::{ready, start, status, write, written};
+use crate::support::kept::{BESIDE, choose};
 use crate::support::keys::{bind, press};
 use crate::support::pointer::drop_on;
 use crate::support::wakeups::pass;
@@ -184,6 +185,24 @@ fn keys_and_the_list_lead_from_column_to_column(cx: &mut TestAppContext) {
     assert!(!desk.has(ids::CHAT_BESIDE));
     open_session(&desk.shell, desk.cx, desk.splits.id);
     assert_eq!(desk.stand(), (both.0, Some(third.id)), "both come back");
+}
+
+#[gpui_kit::test]
+fn a_session_opens_beside_from_its_menu_and_by_a_click_with_option(cx: &mut TestAppContext) {
+    let desk = side_by_side(cx);
+    let (splits, table) = (Some(desk.splits.id), desk.table.id);
+    let third = session(&desk.harbor, "Empty state", AgentStatus::Working);
+    let told = vec![BusEvent::Session(Arc::new(third.clone()))];
+    feed(&desk.shell, desk.cx, told);
+    choose(desk.cx, third.id, BESIDE);
+    pass(STANDS, desk.cx);
+    assert_eq!(desk.stand(), (splits, Some(third.id)));
+
+    desk.cx.update(|window, cx| {
+        window.click_with_modifiers(ids::sidebar_session(table), Modifiers::alt(), cx);
+    });
+    pass(STANDS, desk.cx);
+    assert_eq!(desk.stand(), (splits, Some(table)));
 }
 
 #[gpui_kit::test]
