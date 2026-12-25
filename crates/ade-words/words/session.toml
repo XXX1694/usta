@@ -56,7 +56,7 @@ ru = "Поставить цель"
 
 [work_until_this_is]
 en = "Work until this is done: /goal"
-ru = "Работать, пока это не будет готово: /goal"
+ru = "Работать, пока не будет готово: /goal"
 
 [goal]
 en = "Goal"
@@ -216,7 +216,7 @@ ru = "Claude Code настраивается"
 
 [its_look_changes_nothing]
 en = "Its look changes nothing in Usta. Enter takes the marked answer and goes on."
-ru = "Его вид ничего не меняет в Usta. Enter примет отмеченный ответ и пойдёт дальше."
+ru = "Оформление Claude Code на Usta не влияет. Enter примет отмеченный ответ и пойдёт дальше."
 
 [claude_code_asks_if]
 en = "Claude Code asks if you trust this folder"
@@ -565,3 +565,15 @@ ru = "Строк: {lines}, остальное ниже"
 [goal_is_active]
 en = "Goal, active"
 ru = "Цель, в работе"
+
+[over_the_limit]
+en = "Over 4,000 characters"
+ru = "Больше 4000 знаков"
+
+[model_command]
+en = "Model: /model"
+ru = "Модель: /model"
+
+[effort_command]
+en = "Effort: /effort"
+ru = "Глубина: /effort"

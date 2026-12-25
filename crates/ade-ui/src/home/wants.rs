@@ -86,7 +86,7 @@ impl Wants {
             } => {
                 let wish = Wish::asked(tool, detail, asked.as_ref());
                 let is_plain = asked.as_ref().is_some_and(may_be_granted_here);
-                let may_be_granted = is_plain && wish.may_be_allowed_for_good();
+                let may_be_granted = is_plain && wish.may_be_allowed_beside_the_chat();
                 let text = asked
                     .as_ref()
                     .map_or(detail.as_str(), |asked| asked.shown());
@@ -216,7 +216,14 @@ mod tests {
         let command = |text: &str| Asked::new(AskedKind::Command, text);
         assert!(granted("Bash", command("npm install left-pad")));
         assert!(granted("Bash", command("frobnicate --all")));
-        for text in ["rm -rf build", "git push --force", "sudo npm install"] {
+        for text in [
+            "rm -rf build",
+            "git push --force",
+            "sudo npm install",
+            "rm -rf \"$(pwd)/build\"",
+            "git push --force origin `git branch --show-current`",
+            "psql shop <<EOF\nDROP TABLE orders;\nEOF",
+        ] {
             assert!(!granted("Bash", command(text)), "{text}");
         }
         let mut cut = command("npm test");

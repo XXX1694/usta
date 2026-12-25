@@ -61,7 +61,7 @@ fn read(event: &TraceEvent) -> Option<Asked> {
                 wish.wants(),
                 text,
                 wish.consequences(),
-                is_plain && wish.may_be_allowed_for_good(),
+                is_plain && wish.may_be_allowed_beside_the_chat(),
             )
         }
         TracePayload::Question {

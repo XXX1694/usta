@@ -35,6 +35,7 @@ mod revert;
 mod run;
 mod seed;
 mod seen;
+mod since;
 mod snag;
 mod snapshot;
 mod taken_out;
@@ -74,6 +75,7 @@ pub use revert::{Reverted, discard_file, restore, revert_hunk};
 pub use run::isolate;
 pub use seed::cache_env;
 pub use seen::{Committed, Seen, commit_seen};
+pub use since::{paths_since, stands_at};
 pub use snag::{Snag, snag, untrusted_folder};
 pub use snapshot::{
     ChangeKind, FileStatus, Snapshot, ahead_of, default_branch, free_branch, has_commits,

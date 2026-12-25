@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Elsewhere {
@@ -19,6 +19,10 @@ pub enum Fault {
     NoRoom { needs: u64, folder: PathBuf },
     #[error("{} cannot be written", folder.display())]
     NoRights { folder: PathBuf },
+    #[error("macOS did not let Usta change {}", folder.display())]
+    Forbidden { folder: PathBuf },
+    #[error("somebody else is updating Usta in {}", folder.display())]
+    Taken { folder: PathBuf },
     #[error("Usta does not run from a place where it can be replaced")]
     Elsewhere(Elsewhere),
     #[error("the signature is not Usta's")]
@@ -32,6 +36,16 @@ pub enum Fault {
 }
 
 impl Fault {
+    pub(crate) fn folder(&self) -> Option<&Path> {
+        match self {
+            Fault::NoRoom { folder, .. }
+            | Fault::NoRights { folder }
+            | Fault::Forbidden { folder }
+            | Fault::Taken { folder } => Some(folder),
+            _ => None,
+        }
+    }
+
     pub fn kind(&self) -> &'static str {
         match self {
             Fault::Cancelled => "cancelled",
@@ -39,6 +53,8 @@ impl Fault {
             Fault::Damaged => "damaged",
             Fault::NoRoom { .. } => "no room",
             Fault::NoRights { .. } => "no rights",
+            Fault::Forbidden { .. } => "forbidden by macOS",
+            Fault::Taken { .. } => "taken",
             Fault::Elsewhere(Elsewhere::NoApp) => "no app",
             Fault::Elsewhere(Elsewhere::Image) => "runs from an image",
             Fault::Elsewhere(Elsewhere::Moved) => "moved by macOS",

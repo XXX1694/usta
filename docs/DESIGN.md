@@ -527,3 +527,29 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 - A colour is a role of `look/`, never a value in a view. A new look is one file in `crates/ade-ui/src/look/ready/`, and the tests in `contrast.rs` say whether it can be read: words 4.5:1, signs 3:1, High contrast 7:1.
 - Kiiz is felt: warm paper, words of the code in madder, indigo and grass. Dala is the steppe at night: blue ground, warm ink. Neither carries an ornament.
 - In a light look amber is a dot and a line, never a word.
+
+## Since 0.6.1
+
+- Settings, Look: a row "Language" under "Text size", the names of tongues are in their own tongue.
+- `Words::bright` is a new role of a button: the ground is the ink of the text, its words are the page. It is the one action of the update, so that neither turquoise nor amber speaks for it. `Weight::Bright` is the same in a dialog (`dialogs::propose`).
+- The row is 52 high and 84 with the button on a storey of its own when the sidebar is narrower than 240 (`tokens/feather.rs`). An action that is not the main one (Cancel, Now, Details) is a quiet word.
+- A reason is told in the tooltip and in the window of the version, never in a toast.
+- The window of a version shows plain words from the release, without links or markup.
+- `FALL` is the one motion outside the common spring, 1.2 s, once for a version.
+- The feather uses the ink of the text and `fill::idle`, what is not here yet the outline of a drawing (`drawn.edge`). Neither turquoise nor amber.
+- Usta → About Usta opens the wing (720 wide), Help → Report a Problem the details as before.
+- The wing has no motion. Chosen in the ink of the text, the others in `fill::idle` and `fill::off`.
+- A row of a talk has two lines: the name with project and age, beneath it the excerpt, quiet, with what was found in the bright ink. "Archived" stands before the age.
+- The found line in the chat stands on `fill::hover` for 1.2 s and goes in 120 ms; with Reduce motion it goes at once.
+- Nothing on the screen yet.
+- "While you were away" stands between the question and Working, with the length of the absence at its end; what failed comes first and stands only here, though it counts among what needs you.
+- The question of a command: the wish, what follows from it, the command, then Allow, Deny and "Open the chat". Allow is the one turquoise action of the page. After the answer "Allowed" or "Denied" stands in their place for a moment.
+- "Always allow" is not on Home.
+- **The proof of a turn** stands under "Done in", `type_body`, its sign in the margin: a green check proven, an empty square not checked, a dash could not check, a red cross failed. It is there while the session rests and goes with the next request.
+- "passed" stands only beside the name of what passed and is never the first word of a line about something that did not.
+- **Five states of the agent** (`berkut`, 2.4 s a round, `motion::MARK`): reads, writes, thinks, checks, waits for you. An old state goes in 60 ms, the new one comes in 120, and never sooner than 400 ms after the last one. The head keeps its place and its size.
+- **In a list** the signs do not move (`berkut::small_sign`, `size::DOT`): two lines reads, a slanted stroke writes, three dots thinks, an empty square checks, a full circle waits for you. A ring stays for a session that waits for its agents, a quiet ring for a silent or a starting one.
+- **Reduce motion**: all lines lit, half the head written, the thought in its middle, the border with its fill, the eye open.
+- The sign of a note stands where the number of the step is, only under the pointer. The text does not move and is never covered.
+- While something is written, Keep planning is the filled button and both approvals are shut: an approval cannot carry words, and they would be lost.
+- An empty note leaves with Escape, or when another one opens. A note with words stays.

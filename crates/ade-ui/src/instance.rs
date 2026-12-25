@@ -1,6 +1,6 @@
 use std::fs::{File, TryLockError};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use ade_core::{AgentKind, AgentStatus, disk};
 use gpui_kit::component::button::Button;
@@ -36,6 +36,10 @@ pub fn claim(folder: &Path) -> Option<Instance> {
     }
 }
 
+pub(crate) fn lock_of(folder: &Path) -> PathBuf {
+    folder.join(LOCK_FILE)
+}
+
 fn lock(folder: &Path) -> Result<File, TryLockError> {
     let file = open(folder).map_err(TryLockError::Error)?;
     file.try_lock()?;
@@ -48,7 +52,7 @@ fn open(folder: &Path) -> io::Result<File> {
         .create(true)
         .truncate(false)
         .write(true)
-        .open(folder.join(LOCK_FILE))
+        .open(lock_of(folder))
 }
 
 pub fn taken_message(folder: &Path) -> String {

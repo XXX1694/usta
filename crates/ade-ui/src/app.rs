@@ -24,8 +24,10 @@ use crate::hearing::{Ear, Heard};
 use crate::instance;
 use crate::launch::Launch;
 use crate::look;
+use crate::news;
 use crate::offscreen;
 use crate::shell::Shell;
+use crate::sounds;
 use crate::stage;
 use crate::storage::{Keeper, Shut, Stored};
 use crate::terminals;
@@ -61,6 +63,9 @@ pub fn run(launch: Launch) -> Result<()> {
     }
     if let Some(board) = &launch.fetch {
         return carried::serve(board).context("reading the pasteboard");
+    }
+    if let Some(folder) = &launch.sounds {
+        return sounds::write_into(folder).context("writing the sounds");
     }
     offscreen::check()?;
     if let Some(plan) = &launch.finish {
@@ -206,8 +211,14 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
         demo::stand_here(cx);
     } else if !launch.smoke {
         demo::open_through(demo::another_usta, cx);
+        if !offscreen::is_driven() {
+            sounds::play_aloud(cx);
+        }
     }
     learn_the_version(release::hands_for(&launch), cx);
+    if let Some(room) = launch.update_room() {
+        release::unfolds(&room, cx);
+    }
     open_main_window(launch, feeds, cx);
 }
 
@@ -349,7 +360,6 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
             Some(opened) => Some(opened.await),
             None => None,
         };
-        let is_whole = stored.as_ref().is_none_or(Result::is_ok);
         window.update(cx, |_, window, cx| {
             let cockpit = shell.read(cx).cockpit().clone();
             cockpit.update(cx, |cockpit, _| cockpit.use_worktrees(worktrees));
@@ -358,8 +368,9 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
                 code.update(cx, |code, cx| code.keeps_at(home, cx));
             }
             connect(&cockpit, hearing, stored.zip(keeper), home, window, cx);
-            if let Some(updates) = updates.filter(|_| is_whole) {
-                release::arrive(updates, cx);
+            if let Some(updates) = updates {
+                release::begins_here(&cockpit, updates, window, cx);
+                news::soon(window, cx);
             }
             for folder in folders {
                 let folder = std::path::absolute(&folder).unwrap_or(folder);
