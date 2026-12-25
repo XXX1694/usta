@@ -29,6 +29,7 @@ impl Deed {
     pub const PUSH: Self = Self::called("Push", "Pushing", "Pushed");
     pub const PUSH_SOMEWHERE: Self = Self::called("Push…", "Pushing", "Pushed");
     pub const OPEN_PR: Self = Self::called("Open PR", "Pushing", "Pushed");
+    pub const GET: Self = Self::called("Get them", "Getting", "Got them");
     pub const MERGE: Self = Self::called("Merge", "Merging", "Merged");
 
     pub const fn called(rests: &'static str, does: &'static str, did: &'static str) -> Self {

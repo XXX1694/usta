@@ -16,6 +16,7 @@ const HEAD: &str = "HEAD";
 const HUNK_DISCARDED: &str = "Change discarded";
 const FILE_DISCARDED: &str = "Changes discarded";
 const PUSHED: &str = "Pushed";
+const GOT: &str = "The newer commits are here";
 const PUSHED_ELSEWHERE: &str = "Pushed. Open the pull request on your git host.";
 pub(crate) const PUSH_LINE: &str = "git push --set-upstream origin HEAD";
 pub(crate) const FETCH_LINE: &str = "git fetch origin";
@@ -32,6 +33,7 @@ pub enum GitAction {
     Commit(String),
     Push,
     OpenPr,
+    Get,
     BringIn(Box<GitAction>),
     JoinIn(Box<GitAction>),
     SetServer(String),
@@ -176,6 +178,10 @@ fn perform(doing: &Doing, action: GitAction, seen: &GitView) -> Result<Done, Box
                 ..Done::told(url.map_or(PUSHED_ELSEWHERE, |_| PUSHED))
             })
         }
+        GitAction::Get => match ade_git::bring_in(root).map_err(stopped)? {
+            Brought::Conflicts(files) => Err(Box::new(stands_in_the_way((&files, ""), doing))),
+            _ => Ok(Done::told(GOT)),
+        },
         GitAction::BringIn(then) => go_on(
             ade_git::bring_in(root).map_err(stopped)?,
             "",
@@ -233,10 +239,14 @@ fn go_on(
     let Brought::Conflicts(files) = brought else {
         return perform(doing, then, seen);
     };
+    Err(Box::new(stands_in_the_way((&files, remark), doing)))
+}
+
+fn stands_in_the_way((files, remark): (&[String], &str), doing: &Doing) -> Fault {
     let here = ade_git::snapshot(&doing.root).ok();
     let branch = here.and_then(|seen| seen.branch).unwrap_or_default();
     let theirs = format!("origin/{branch}{remark}");
-    Err(Box::new(about_conflict(&files, &theirs, doing)))
+    about_conflict(files, &theirs, doing)
 }
 
 impl Cockpit {

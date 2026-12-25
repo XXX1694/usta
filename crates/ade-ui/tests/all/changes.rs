@@ -168,3 +168,28 @@ fn a_folder_without_git_keeps_the_plain_list_of_edits(cx: &mut TestAppContext) {
         assert!(window.try_find(ids::CHANGES_COMMIT).is_none());
     });
 }
+
+#[gpui_kit::test]
+fn one_button_leads_and_the_rest_stands_behind_the_dots(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    cx.update(|window, _| {
+        assert!(window.try_find(ids::CHANGES_COMMIT).is_none());
+        assert!(window.try_find(ids::CHANGES_MESSAGE).is_none());
+        assert!(window.try_find(ids::CHANGES_MORE).is_none());
+        let server = window.find(ids::CHANGES_OPEN_PR);
+        assert_eq!(server.label(), Some("Add a server…"));
+    });
+
+    desk.edit(cx);
+    frame(cx);
+    cx.update(|window, _| {
+        assert!(window.find(ids::CHANGES_COMMIT).visible());
+        assert!(window.find(ids::CHANGES_MESSAGE).visible());
+        assert!(window.try_find(ids::CHANGES_OPEN_PR).is_none());
+    });
+    choose(ids::CHANGES_MORE, 1, cx);
+    cx.update(|window, _| {
+        assert!(window.find(ids::QUESTION_NAME).visible(), "it asks where");
+    });
+}

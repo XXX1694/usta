@@ -1,0 +1,91 @@
+[files]
+with = ["n: count"]
+en = { one = "{n} file", other = "{n} files" }
+ru = { one = "{n} файл", few = "{n} файла", many = "{n} файлов" }
+
+[still_changing]
+with = ["files"]
+en = "{files}, still changing"
+ru = "{files}, ещё меняются"
+
+[conflicts]
+with = ["n: count"]
+en = { one = "{n} file conflicts", other = "{n} files conflict" }
+ru = { one = "{n} файл в конфликте", few = "{n} файла в конфликте", many = "{n} файлов в конфликте" }
+
+[a_merge]
+en = "A merge is not finished"
+ru = "Слияние не закончено"
+
+[a_rebase]
+en = "A rebase is not finished"
+ru = "Перенос коммитов не закончен"
+
+[half_done]
+en = "Git has something unfinished here"
+ru = "Git здесь что-то не закончил"
+
+[newer_there]
+with = ["n: count"]
+en = { one = "The server has {n} newer commit", other = "The server has {n} newer commits" }
+ru = { one = "На сервере {n} новый коммит", few = "На сервере {n} новых коммита", many = "На сервере {n} новых коммитов" }
+
+[to_push]
+with = ["n: count"]
+en = { one = "{n} commit to push", other = "{n} commits to push" }
+ru = { one = "{n} коммит не отправлен", few = "{n} коммита не отправлены", many = "{n} коммитов не отправлены" }
+
+[all_there]
+with = ["n: count"]
+en = { one = "{n} commit, it is on the server", other = "{n} commits, all on the server" }
+ru = { one = "{n} коммит, он на сервере", few = "{n} коммита, все на сервере", many = "{n} коммитов, все на сервере" }
+
+[only_here]
+with = ["n: count"]
+en = { one = "{n} commit, only on this Mac", other = "{n} commits, only on this Mac" }
+ru = { one = "{n} коммит, только на этом Mac", few = "{n} коммита, только на этом Mac", many = "{n} коммитов, только на этом Mac" }
+
+[everything_there]
+en = "Everything is on the server"
+ru = "Всё на сервере"
+
+[everything_here]
+en = "Only on this Mac"
+ru = "Только на этом Mac"
+
+[no_changes]
+en = "No changes yet"
+ru = "Правок пока нет"
+
+[no_branch]
+en = "Not on a branch"
+ru = "Не на ветке"
+
+[more]
+en = "More git actions"
+ru = "Другие действия git"
+
+[push]
+en = "Push"
+ru = "Отправить"
+
+[open_pr]
+en = "Open PR"
+ru = "Открыть PR"
+
+[merge_here]
+with = ["base"]
+en = "Merge into {base} here…"
+ru = "Влить в {base} здесь…"
+
+[add_a_server]
+en = "Add a server…"
+ru = "Добавить сервер…"
+
+[open_terminal]
+en = "Open terminal"
+ru = "Открыть терминал"
+
+[not_sent]
+en = "Not on the server yet"
+ru = "На сервере этого ещё нет"
