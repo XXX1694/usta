@@ -188,6 +188,7 @@ impl Live {
 
     fn subagent_started(&mut self, by: &Agent) {
         if let Agent::Sub(id) = by {
+            self.forget_those_who_left_long_ago();
             let launches = self.tools.launches(self.crew.signature(id).0);
             self.crew.launched_by_one_of(id, &launches);
             self.roster.begins(id, None);
@@ -222,7 +223,9 @@ impl Live {
                 self.subagent_stopped(&by, bus);
             }
             let sender = report.task.clone();
-            let mut row = self.report_row(&by, report, late);
+            let Some(mut row) = self.report_row(&by, report, late) else {
+                continue;
+            };
             if by.is_main() {
                 row.agent = sender;
             }

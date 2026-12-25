@@ -1,6 +1,7 @@
 mod agent;
 mod answers;
 mod arrival;
+mod aside;
 mod at_work;
 mod begin;
 mod board;
@@ -276,6 +277,7 @@ impl Cockpit {
                 .copied()
                 .chain(busy),
         );
+        self.looks_at_the_front();
         let mut lagged = false;
         for message in &batch {
             match message {
