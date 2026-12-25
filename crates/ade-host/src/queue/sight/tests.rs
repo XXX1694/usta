@@ -1,0 +1,182 @@
+use ade_core::{
+    Limit, PermissionDecision, ProjectId, QuestionAnswer, QueueDraft, Stage, TraceKind, time,
+};
+
+use super::*;
+
+fn task(step: QueueStep) -> QueuedTask {
+    let mut task = QueuedTask::new(QueueDraft::new(ProjectId::new(), "Fix"), 0, time::now());
+    task.step = step;
+    let has_begun = !matches!(step, QueueStep::Waiting | QueueStep::Starting);
+    task.started_at = has_begun.then(time::now);
+    task
+}
+
+fn session(status: AgentStatus, gate: GateStatus) -> TaskSession {
+    let mut session = TaskSession::new("Fix", "Fix it", "/work/shop");
+    session.agent_status = status;
+    session.gate_status = gate;
+    session
+}
+
+fn card(session: &TaskSession, payload: TracePayload) -> TraceEvent {
+    let kind = TraceKind::Permission;
+    TraceEvent::new(session.id, Stage::Direct, "claude", kind, "").with_payload(payload)
+}
+
+fn permission(tool: &str, decision: Option<PermissionDecision>) -> TracePayload {
+    TracePayload::Permission {
+        request_id: "r".to_owned(),
+        tool: tool.to_owned(),
+        detail: String::new(),
+        asked: None,
+        decision,
+    }
+}
+
+fn question(answer: Option<QuestionAnswer>) -> TracePayload {
+    TracePayload::Question {
+        request_id: "q".to_owned(),
+        question: "Which?".to_owned(),
+        options: Vec::new(),
+        answer,
+    }
+}
+
+fn sees<'a>(session: &'a TaskSession) -> Sight<'a> {
+    Sight {
+        session,
+        card: None,
+        last_said: None,
+        shows_a_menu: false,
+        greeting: None,
+        plan: &[],
+        now: time::now(),
+    }
+}
+
+#[test]
+fn a_card_says_what_the_agent_waits_for() {
+    let asking = session(AgentStatus::NeedsYou, GateStatus::NotRun);
+    for (payload, why) in [
+        (permission("Bash", None), QueueReason::Permission),
+        (permission(PLAN_TOOL, None), QueueReason::Plan),
+        (question(None), QueueReason::Question),
+    ] {
+        let card = card(&asking, payload);
+        let sight = Sight {
+            card: Some(&card),
+            ..sees(&asking)
+        };
+        let news = sight.news(&task(QueueStep::Working));
+        assert_eq!(news, Some(QueueNews::Asks(why)));
+    }
+    let news = sees(&asking).news(&task(QueueStep::Working));
+    assert_eq!(news, Some(QueueNews::Asks(QueueReason::Terminal)));
+}
+
+#[test]
+fn a_menu_before_the_first_word_is_about_trust_or_signing_in() {
+    let quiet = session(AgentStatus::Idle, GateStatus::NotRun);
+    for (greeting, why) in [
+        (Greeting::Trust, QueueReason::Trust),
+        (Greeting::FirstSetup, QueueReason::SignIn),
+    ] {
+        let sight = Sight {
+            shows_a_menu: true,
+            greeting: Some(greeting),
+            ..sees(&quiet)
+        };
+        let news = sight.news(&task(QueueStep::Starting));
+        assert_eq!(news, Some(QueueNews::Asks(why)));
+    }
+    let mut asked = task(QueueStep::Asked);
+    asked.started_at = None;
+    assert_eq!(sees(&quiet).news(&asked), Some(QueueNews::Answered));
+    assert_eq!(sees(&quiet).news(&task(QueueStep::Starting)), None);
+}
+
+#[test]
+fn a_turn_ends_with_checks_or_without_and_not_while_helpers_work() {
+    let ended = |has_checks, asks_in_words| {
+        Some(QueueNews::TurnEnded {
+            has_checks,
+            asks_in_words,
+        })
+    };
+    let working = task(QueueStep::Working);
+    let idle = session(AgentStatus::Idle, GateStatus::NotRun);
+    let sight = Sight {
+        last_said: Some("Shall I push it?**"),
+        ..sees(&idle)
+    };
+    assert_eq!(sight.news(&working), ended(false, true));
+    let checked = session(AgentStatus::Idle, GateStatus::Running);
+    assert_eq!(sees(&checked).news(&working), ended(true, false));
+    let mut waits = idle.clone();
+    waits.waits_for_subagents = true;
+    assert_eq!(sees(&waits).news(&working), None);
+    let at_work = session(AgentStatus::Working, GateStatus::NotRun);
+    assert_eq!(sees(&at_work).news(&working), None);
+}
+
+#[test]
+fn checks_pass_fail_or_send_the_agent_back() {
+    let checking = task(QueueStep::Checking);
+    let news = |status, gate| sees(&session(status, gate)).news(&checking);
+    assert_eq!(news(AgentStatus::Idle, GateStatus::Running), None);
+    assert_eq!(
+        news(AgentStatus::Working, GateStatus::Failed),
+        Some(QueueNews::SentBack)
+    );
+    assert!(matches!(
+        news(AgentStatus::ReadyForReview, GateStatus::Passed),
+        Some(QueueNews::Passed { .. })
+    ));
+    assert!(matches!(
+        news(AgentStatus::GateFailed, GateStatus::Failed),
+        Some(QueueNews::DidNotPass(_))
+    ));
+}
+
+#[test]
+fn a_trouble_counts_once_and_an_old_one_not_at_all() {
+    let mut fallen = session(AgentStatus::Failed, GateStatus::NotRun);
+    fallen.trouble = Some(Trouble::new(Cause::ServerFault));
+    let mut working = task(QueueStep::Working);
+    working.changed_at -= A_MINUTE;
+    let fell = Some(QueueNews::Fell(Cause::ServerFault));
+    assert_eq!(sees(&fallen).news(&working), fell);
+    working.changed_at += A_MINUTE + A_MINUTE;
+    assert_eq!(sees(&fallen).news(&working), None);
+}
+
+#[test]
+fn a_limit_is_waited_for_until_the_last_empty_window_is_reset() {
+    let now = time::now();
+    let hours = |hours| Some(now + TimeDelta::hours(hours));
+    let window = |window, used, resets_at| PlanSeen {
+        window,
+        used,
+        resets_at,
+        seen_at: now,
+    };
+    let trouble = Trouble::new(Cause::Limit(Limit::FiveHour)).resetting(hours(2));
+    let plan = [
+        window(PlanWindow::FiveHour, 100, hours(2)),
+        window(PlanWindow::Weekly, 100, hours(30)),
+    ];
+    let at = |trouble: &Trouble, plan: &[PlanSeen], resets| goes_on_at(trouble, plan, resets, now);
+    assert_eq!(
+        at(&trouble, &plan, 0),
+        now + TimeDelta::hours(30) + A_MINUTE
+    );
+    assert_eq!(at(&trouble, &[], 0), now + TimeDelta::hours(2) + A_MINUTE);
+    let unnamed = Trouble::new(Cause::Limit(Limit::Unnamed));
+    let half = [window(PlanWindow::FiveHour, 60, hours(3))];
+    assert_eq!(at(&unnamed, &half, 0), now + TimeDelta::hours(3) + A_MINUTE);
+    let tries: Vec<i64> = (0..6)
+        .map(|resets| (at(&unnamed, &[], resets) - now).num_minutes())
+        .collect();
+    assert_eq!(tries, [30, 60, 120, 300, 300, 300]);
+}
