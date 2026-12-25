@@ -1,4 +1,4 @@
-use ade_core::{SessionId, time};
+use ade_core::SessionId;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::ContextMenuExt as _;
@@ -59,7 +59,7 @@ impl Ask {
         let asked = answered.or_else(|| {
             let is_chosen = |entry: &&Entry| Some(entry.session.id) == chosen;
             let entry = waiting.iter().find(is_chosen).or(waiting.first())?.clone();
-            let wants = Wants::of(&entry.session, cockpit.read(cx).state(), time::now());
+            let wants = Wants::of(&entry, cockpit.read(cx).state());
             Some((entry, wants))
         });
         let shown = asked.clone();
@@ -202,7 +202,7 @@ fn head(
 ) -> Div {
     let session = &entry.session;
     let id = session.id;
-    let told = Told::of(session, cockpit.read(cx).state(), time::now());
+    let told = Told::of(session, &entry.line, cockpit.read(cx));
     let spot = Spot::Session(id);
     let (entered, held) = (cockpit.clone(), held.clone());
     let press = move |_: &mut Window, cx: &mut App| {
@@ -217,7 +217,7 @@ fn head(
         .map(|place| div().flex_none().text_color(quiet).child(place));
     let who = h_flex().id(ids::session_menu(PLACE, id));
     let who = keys
-        .walkable(who, spot, spoken(session), press, cx)
+        .walkable(who, spot, spoken(session, &entry.line), press, cx)
         .cursor_pointer()
         .min_w_0()
         .max_w_full()
@@ -229,11 +229,13 @@ fn head(
         .map(|who| keys.stop(spot, who, cx))
         .context_menu(session_menu::menu(cockpit, id))
         .occlude(true);
-    let sign = h_flex()
-        .absolute()
-        .left(-home::SIGNS)
-        .h_full()
-        .child(mark(session, false, PLACE, cx));
+    let sign = h_flex().absolute().left(-home::SIGNS).h_full().child(mark(
+        session,
+        entry.line.sign,
+        false,
+        PLACE,
+        cx,
+    ));
     h_flex()
         .relative()
         .w_full()

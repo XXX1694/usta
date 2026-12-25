@@ -105,6 +105,7 @@ mod one_tick;
 mod other_agents;
 mod own_terminal;
 mod pages;
+mod pages_aside;
 mod pages_beside;
 mod palette;
 #[cfg(target_os = "macos")]
@@ -138,6 +139,7 @@ mod shelf;
 mod shelf_waiting;
 mod side_panel;
 mod sidebar_keys;
+mod sidebar_order;
 mod sizes;
 mod slept;
 mod slide;

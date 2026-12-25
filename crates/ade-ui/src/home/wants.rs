@@ -1,9 +1,9 @@
 use ade_core::asked::revealed;
-use ade_core::{EventId, TaskSession, TimelineItem, TraceEvent, TracePayload, Wish};
-use chrono::{DateTime, Utc};
+use ade_core::{EventId, TimelineItem, TraceEvent, TracePayload, Wish};
+use ade_words as say;
 
+use super::Entry;
 use crate::cockpit::CockpitState;
-use crate::signal;
 
 const PLAN_TOOL: &str = "ExitPlanMode";
 const PLAN: &str = "The plan is ready";
@@ -80,9 +80,9 @@ impl Wants {
         }
     }
 
-    pub(super) fn of(session: &TaskSession, state: &CockpitState, now: DateTime<Utc>) -> Self {
+    pub(super) fn of(entry: &Entry, state: &CockpitState) -> Self {
         let open = state
-            .timeline(session.id)
+            .timeline(entry.session.id)
             .and_then(|timeline| timeline.awaiting_user());
         let asked = open.and_then(|item| match item {
             TimelineItem::Permission(event) | TimelineItem::Question(event) => {
@@ -91,8 +91,8 @@ impl Wants {
             _ => None,
         });
         asked.unwrap_or_else(|| {
-            let told = signal::line(session, state, now);
-            Self::said(told.unwrap_or_else(|| signal::state_word(session).to_owned()))
+            let told = entry.line.text.clone();
+            Self::said(told.unwrap_or_else(|| say::signal::wait_for_you().to_owned()))
         })
     }
 }

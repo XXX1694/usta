@@ -175,7 +175,7 @@ fn a_card_says_what_allow_always_will_do_under_that_button(cx: &mut TestAppConte
         assert!(lasting.bounds().top() >= always.bottom());
         assert!(lasting.bounds().top() - always.bottom() <= px(8.));
         let own_edge = lasting.bounds().left() - always.left();
-        assert!(own_edge.abs() <= px(1.), "{own_edge:?}");
+        assert_eq!(own_edge, px(6.), "it stands under the words");
     });
 }
 

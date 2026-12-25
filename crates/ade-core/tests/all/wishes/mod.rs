@@ -315,7 +315,7 @@ fn what_it_does_now_is_told_without_the_command() {
     assert_eq!(doing("npm run build"), "Running the “build” script");
     let _here = here(Tongue::Russian);
     let both = wish::of("cargo fmt && cargo test").doing();
-    assert_eq!(both, "Форматирует файлы и запускает тесты");
+    assert_eq!(both, "Форматирует файлы и прогоняет тесты");
 }
 
 #[test]

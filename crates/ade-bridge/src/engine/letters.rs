@@ -58,7 +58,7 @@ impl Live {
             self.roster.learn(id, pinned.unwrap_or_default());
             if went == Delivery::Woke {
                 self.roster.begins(id, call);
-                if self.roster.round(id, call).handed_in.is_none() {
+                if !self.roster.round(id, call).has_handed_in() {
                     self.crew.woken(id);
                 }
             }

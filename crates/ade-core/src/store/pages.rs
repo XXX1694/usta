@@ -46,6 +46,10 @@ impl PageMark {
             id: event.id,
         }
     }
+
+    pub fn event(self) -> EventId {
+        self.id
+    }
 }
 
 const IN_ORDER: &str = "ORDER BY started_at, id";
@@ -76,6 +80,19 @@ impl Store {
         let reader = Reader::of(&connection, session);
         let page = reader.page_from(from, None)?;
         reader.with_what_came_before(page)
+    }
+
+    pub fn what_came_before(
+        &self,
+        session: SessionId,
+        mark: PageMark,
+    ) -> Result<LastPage, StoreError> {
+        let connection = self.lock()?;
+        let page = Page {
+            events: Vec::new(),
+            begins_at: Some(mark),
+        };
+        Reader::of(&connection, session).outputs_before(page, mark)
     }
 
     pub fn page_before(
@@ -230,6 +247,13 @@ impl<'a> Reader<'a> {
                 ..LastPage::default()
             });
         };
+        Ok(LastPage {
+            crew: self.crew_before(from)?,
+            ..self.outputs_before(page, from)?
+        })
+    }
+
+    fn outputs_before(&self, page: Page, from: PageMark) -> Result<LastPage, StoreError> {
         let earlier = |among: &str, kind: &str, most: usize| {
             let rest = format!(
                 "{BEFORE} AND {among} AND kind = '{kind}' \
@@ -245,7 +269,7 @@ impl<'a> Reader<'a> {
         let mut outputs = earlier(OUTPUT, "file_edit", MOST_EDITS)?;
         outputs.extend(earlier(OUTPUT, "gate_check", EARLIER_CHECKS)?);
         Ok(LastPage {
-            crew: self.crew_before(from)?,
+            crew: Vec::new(),
             steps: earlier(LANDMARK, "device_action", EARLIER_STEPS)?,
             outputs,
             prompts: earlier(LANDMARK, "prompt", EARLIER_PROMPTS)?,

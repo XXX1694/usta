@@ -108,7 +108,7 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
         true => once.offered(ink, cx),
         false => once.commit(sent, cx),
     };
-    let once = once.px(space::S4).min_w(press::ANSWER);
+    let once = once.ml(press::TIGHT).px(space::S4).min_w(press::ANSWER);
     let once = (PermissionDecision::AllowOnce, once);
     let quiet = cx.theme().muted_foreground;
     let wider_ink = if is_final { quiet } else { ink };
@@ -318,7 +318,12 @@ pub(crate) fn face(
 }
 
 fn row(buttons: impl IntoIterator<Item = Button>) -> Div {
-    h_flex().flex_wrap().gap(space::S1).children(buttons)
+    let words_start_with_the_text = -press::TIGHT;
+    h_flex()
+        .flex_wrap()
+        .gap(space::S1)
+        .ml(words_start_with_the_text)
+        .children(buttons)
 }
 
 fn decide(mut buttons: Vec<Button>, lasting: Option<AnyElement>, plan: bool) -> Div {
@@ -331,7 +336,7 @@ fn decide(mut buttons: Vec<Button>, lasting: Option<AnyElement>, plan: bool) -> 
         return rows.child(row(buttons).w_full()).child(under_the_wider);
     }
     let wider = buttons.split_off(buttons.len().min(AT_ONCE));
-    let under_the_wider = v_flex().flex_1().min_w_0().gap(space::S1);
+    let under_the_wider = v_flex().flex_1().min_w_0().pl(press::TIGHT).gap(space::S1);
     h_flex()
         .w_full()
         .items_start()
