@@ -145,9 +145,9 @@ impl TeamsOf {
 
 impl CockpitState {
     pub(crate) fn counted_crew(&self, session: &TaskSession) -> Option<String> {
-        let waits = session.doing().is_some_and(|doing| {
-            matches!(doing.act, Fact::Told(Told::SubagentsWorking { .. }))
-        });
+        let waits = session
+            .doing()
+            .is_some_and(|doing| matches!(doing.act, Fact::Told(Told::SubagentsWorking { .. })));
         if !waits {
             return None;
         }
