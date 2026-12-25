@@ -130,21 +130,6 @@ impl OpenLog {
     pub(super) fn ends_choosing(&mut self) {
         self.is_choosing = false;
     }
-
-    pub(super) fn given(&self) -> &[Line] {
-        let (from, to) = match self.chosen() {
-            Some(chosen) => {
-                let before = |line: &Line| line.number < *chosen.start();
-                let within = |line: &Line| line.number <= *chosen.end();
-                (
-                    self.lines.partition_point(before),
-                    self.lines.partition_point(within),
-                )
-            }
-            None => (0, self.lines.len()),
-        };
-        &self.lines[from.max(to.saturating_sub(services::MOST_GIVEN))..to]
-    }
 }
 
 impl ServicesView {
@@ -334,21 +319,25 @@ mod tests {
     }
 
     #[test]
-    fn what_is_chosen_is_given_and_else_the_last_lines() {
+    fn a_press_a_drag_and_shift_choose_lines() {
         let mut log = log();
-        log.takes(page(0, 1_000));
-        assert_eq!(log.given().len(), services::MOST_GIVEN);
-        assert_eq!(log.given().last().map(|line| line.number), Some(999));
+        log.takes(page(0, 100));
+        let chosen = |log: &OpenLog| {
+            let lines = log.lines.iter().map(|line| line.number);
+            lines
+                .filter(|line| log.is_chosen(*line))
+                .collect::<Vec<_>>()
+        };
         log.choose_from(20, false);
-        assert!(log.choose_to(12));
+        assert!(log.choose_to(17));
         log.ends_choosing();
         assert!(!log.choose_to(90), "the button is up");
-        assert_eq!(numbers(log.given()), (12..=20).collect::<Vec<_>>());
+        assert_eq!(chosen(&log), [17, 18, 19, 20]);
         log.choose_from(22, true);
-        assert_eq!(numbers(log.given()), (20..=22).collect::<Vec<_>>());
+        assert_eq!(chosen(&log), [20, 21, 22]);
         log.choose_from(5, false);
-        assert_eq!(numbers(log.given()), [5]);
+        assert_eq!(chosen(&log), [5]);
         log.choose_from(5, false);
-        assert_eq!(log.given().len(), services::MOST_GIVEN);
+        assert!(chosen(&log).is_empty());
     }
 }
