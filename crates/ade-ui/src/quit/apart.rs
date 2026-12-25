@@ -17,6 +17,18 @@ struct Host(Arc<Link>);
 
 impl Global for Host {}
 
+struct PlayedHost;
+
+impl Global for PlayedHost {}
+
+pub fn plays_a_host(cx: &mut App) {
+    cx.set_global(PlayedHost);
+}
+
+fn agents_outlive_this_window(cx: &App) -> bool {
+    cx.has_global::<Host>() || cx.has_global::<PlayedHost>()
+}
+
 struct StopsAll {
     by_the_person: bool,
 }
@@ -68,8 +80,9 @@ impl Staying {
             ..Self::default()
         };
         for session in view.state().sessions() {
+            let has_its_agent = view.has_agent(session.id, cx);
             let running = terminals.running_in(session.id, cx);
-            let has_its_agent = terminals.running_agent(session.id, cx).is_some();
+            let running = running.max(usize::from(has_its_agent));
             staying.adds(session, running, has_its_agent);
         }
         staying
@@ -170,7 +183,7 @@ fn leaves_all_working(cx: &mut App) {
 }
 
 pub(super) fn asked(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Option<bool> {
-    if !cx.has_global::<Host>() {
+    if !agents_outlive_this_window(cx) {
         return None;
     }
     let plays = !cockpit

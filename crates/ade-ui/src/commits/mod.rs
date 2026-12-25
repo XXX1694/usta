@@ -22,7 +22,7 @@ mod state;
 mod tree;
 mod words;
 
-pub(crate) use around::fade_below;
+pub(crate) use around::{fade_below, fade_into};
 pub use chronicle::Chronicle;
 pub use reader::Reader;
 pub(crate) use reader::changed;

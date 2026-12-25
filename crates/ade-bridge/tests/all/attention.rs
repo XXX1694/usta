@@ -217,6 +217,9 @@ async fn a_clear_typed_in_the_terminal_is_told_by_session_start() {
     assert_eq!(started.cleared_at, None);
     let resumed = told(&mut rig, "SessionStart", json!({ "source": "resume" })).await;
     assert_eq!(resumed.cleared_at, None);
+    assert!(resumed.counts_from >= started.counts_from && started.counts_from.is_some());
+    let compacted = told(&mut rig, "SessionStart", json!({ "source": "compact" })).await;
+    assert_eq!(compacted.counts_from, resumed.counts_from);
     let cleared = told(&mut rig, "SessionStart", json!({ "source": "clear" })).await;
     assert!(cleared.cleared_at.is_some());
 }

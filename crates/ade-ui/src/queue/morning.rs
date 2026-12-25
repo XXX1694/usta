@@ -10,14 +10,39 @@ pub fn outcome(task: &QueuedTask, queued: &Queued) -> Option<Outcome> {
     queued.morning(task.id).map(|morning| morning.outcome)
 }
 
-pub fn result(task: &QueuedTask, queued: &Queued) -> String {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ended {
+    pub result: String,
+    pub more: Option<String>,
+}
+
+fn in_two(told: String) -> Ended {
+    match told.split_once(". ") {
+        Some((result, more)) => Ended {
+            result: format!("{result}."),
+            more: Some(more.to_owned()),
+        },
+        None => Ended {
+            result: told,
+            more: None,
+        },
+    }
+}
+
+pub fn ended(task: &QueuedTask, queued: &Queued) -> Ended {
     let is_done = task.step == QueueStep::Done && task.reason.is_none();
     let known = queued.morning(task.id).filter(|_| is_done);
     let evidence = known.and_then(|morning| morning.proof.as_ref()?.evidence());
     match (evidence, known.map(|morning| morning.outcome)) {
-        (Some(evidence), _) => evidence.line,
-        (None, Some(Outcome::Proven)) => say::queue::checked().to_owned(),
-        (None, _) => reason(task, queued),
+        (Some(evidence), _) => in_two(evidence.line),
+        (None, Some(Outcome::Proven)) => Ended {
+            result: say::queue::checked().to_owned(),
+            more: None,
+        },
+        (None, _) => Ended {
+            result: reason(task, queued),
+            more: None,
+        },
     }
 }
 
@@ -58,9 +83,10 @@ pub(crate) fn written(dollars: f64) -> String {
     format!("{dollars:.2}").replace('.', say::units::decimal_point())
 }
 
-pub fn spent(cost: &Cost) -> (String, Option<String>) {
+pub fn spent(cost: &Cost) -> (Option<String>, Option<String>) {
     let dollars = dollars(cost).map(|dollars| say::queue::about_dollars(written(dollars)));
-    (figures::left(cost.seconds), dollars)
+    let lasted = (cost.seconds > 0).then(|| figures::left(cost.seconds));
+    (lasted, dollars)
 }
 
 pub fn spent_meanwhile(lasted: String, queued: &Queued) -> String {
@@ -122,18 +148,10 @@ impl Night {
         if self.checked == all {
             return say::queue::all_are_good(when, all);
         }
-        let first = say::queue::so_many_are_done(when, self.done, all, self.checked);
-        let of = |many: usize, told: fn(usize) -> String| (many > 0).then(|| told(many));
-        let rest = [
-            of(self.failed, say::queue::some_failed),
-            of(self.stopped, say::queue::some_stopped),
-            of(self.skipped, say::queue::some_skipped),
-            of(self.works, say::queue::some_still_work),
-        ];
-        let rest: Vec<String> = rest.into_iter().flatten().collect();
-        match rest.is_empty() {
-            true => first,
-            false => format!("{first} {}.", say::capital(&rest.join(", "))),
+        match (self.done, self.checked) {
+            (0, _) => say::queue::nothing_is_done(when),
+            (done, 0) => say::queue::so_many_are_done(when, done, all),
+            (done, checked) => say::queue::so_many_are_checked(when, done, all, checked),
         }
     }
 }
@@ -162,14 +180,23 @@ mod tests {
         let told = |night: Night, tongue| said_in(tongue, || night.told(When::Overnight));
         assert_eq!(
             told(night, Tongue::English),
-            "Overnight 3 of 8 are done, 2 of them checked. \
-             One failed, one stopped, one skipped, two still work."
+            "Overnight 3 of 8 are done, 2 checked."
         );
         assert_eq!(
             told(night, Tongue::Russian),
-            "За ночь закончено 3 из 8, проверено 2. \
-             Одна не вышла, одна остановлена, одна пропущена, две ещё идут."
+            "За ночь готово 3 из 8, проверено 2."
         );
+        let unchecked = Night {
+            checked: 0,
+            ..night
+        };
+        assert_eq!(told(unchecked, Tongue::Russian), "За ночь готово 3 из 8.");
+        let bad = Night {
+            failed: 2,
+            ..Night::default()
+        };
+        assert_eq!(told(bad, Tongue::English), "Overnight nothing got done.");
+        assert_eq!(told(bad, Tongue::Russian), "За ночь ничего не закончено.");
         let good = Night {
             done: 8,
             checked: 8,
@@ -195,8 +222,9 @@ mod tests {
         let told = |tongue| said_in(tongue, || spent(&cost).1.unwrap());
         assert_eq!(told(Tongue::English), "≈ $2.80");
         assert_eq!(told(Tongue::Russian), "≈ $2,80");
-        assert_eq!(spent(&Cost::default()).1, None);
+        assert_eq!(spent(&Cost::default()), (None, None));
     }
+
     #[test]
     fn a_finished_task_says_what_was_checked_and_when_that_is_old() {
         let now = time::now();
@@ -222,11 +250,14 @@ mod tests {
                 made_at: now,
             };
             queued.hears(&BusEvent::QueueMorning(Arc::new(morning)));
-            said_in(Tongue::English, || result(&task, &queued))
+            said_in(Tongue::English, || ended(&task, &queued))
         };
         assert_eq!(
             told(&proof, Outcome::NotProven),
-            "Not checked. Nothing ran after the last change."
+            Ended {
+                result: "Not checked.".to_owned(),
+                more: Some("Nothing ran after the last change.".to_owned()),
+            }
         );
         proof.checks = vec![ProvenCheck {
             name: "tests".to_owned(),
@@ -240,8 +271,9 @@ mod tests {
             is_part: false,
             suites: Vec::new(),
         }];
-        assert!(told(&proof, Outcome::Proven).starts_with("Tests passed."));
+        assert_eq!(told(&proof, Outcome::Proven).result, "Tests passed.");
         proof.checks[0].is_outdated = true;
-        assert!(told(&proof, Outcome::NotProven).starts_with("Not checked since"));
+        let old = told(&proof, Outcome::NotProven).result;
+        assert!(old.starts_with("Not checked since"), "{old}");
     }
 }
