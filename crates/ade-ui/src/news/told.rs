@@ -34,6 +34,27 @@ fn piece(
 pub(super) static NEWEST_FIRST: LazyLock<Vec<Piece>> = LazyLock::new(|| {
     vec![
         piece(
+            "night",
+            "0.7.0",
+            say::news::night,
+            say::news::night_line,
+            include_str!("clips/night.json"),
+        ),
+        piece(
+            "merged",
+            "0.7.0",
+            say::news::to_merged,
+            say::news::to_merged_line,
+            include_str!("clips/merged.json"),
+        ),
+        piece(
+            "bar",
+            "0.7.0",
+            say::news::bar,
+            say::news::bar_line,
+            include_str!("clips/bar.json"),
+        ),
+        piece(
             "beside",
             "0.6.2",
             say::news::beside,
@@ -101,6 +122,8 @@ mod tests {
         assert_eq!(count("v0.6.1-beta.31", "v0.6.1-beta.32"), 0);
         assert_eq!(count("v0.6.1-beta.31", "v0.6.0-beta.30"), 0);
         assert_eq!(count("v0.6.1-beta.31", "v0.6.2-beta.32"), 1);
+        assert_eq!(count("v0.6.3-beta.33", "v0.7.0-beta.34"), 3);
+        assert_eq!(count("v0.7.0-beta.34", "v0.7.0-beta.35"), 0);
     }
 
     #[test]

@@ -37,3 +37,27 @@ ru = "Два чата рядом"
 [beside_line]
 en = "⌘\\ opens the second one"
 ru = "⌘\\ открывает второй"
+
+[night]
+en = "Agents work at night"
+ru = "Агенты работают ночью"
+
+[night_line]
+en = "Close the window, they go on"
+ru = "Закройте окно, они продолжат"
+
+[to_merged]
+en = "From PR to merged"
+ru = "От PR до слияния"
+
+[to_merged_line]
+en = "Checks, comments and the merge"
+ru = "Проверки, замечания, слияние"
+
+[bar]
+en = "A bar at the bottom"
+ru = "Полоса внизу"
+
+[bar_line]
+en = "All that matters in one line"
+ru = "Всё важное в одной строке"

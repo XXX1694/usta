@@ -18,3 +18,4 @@
 
 - Three parts need 640 points of width. In less the other side stands under my lines, as in a dispute with the agent.
 - One bright deed: "Finish the merge", and only when nothing is left.
+- The words of the editor are said in Kazakh too (`words/kk/code.toml` and the commands). They were written with the dictionary of `kazakh-words` and nobody has proofread them yet.
