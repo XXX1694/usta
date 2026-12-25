@@ -41,6 +41,7 @@ pub(in crate::session) fn sign(
         .accessibility_label(label.clone())
         .tooltip(label)
         .word(cx.theme().muted_foreground, cx)
+        .tab_stop(false)
         .on_click(move |_, window, cx| {
             super::open(&cockpit, session, &point, window, cx);
         });

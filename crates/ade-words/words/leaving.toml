@@ -21,6 +21,14 @@ ru = "Они продолжат без окна."
 en = "It goes on without the window."
 ru = "Он продолжит без окна."
 
+[go_on_awake]
+en = "They go on without the window, and this Mac stays awake while they work."
+ru = "Они продолжат без окна, и Mac не уснёт, пока они работают."
+
+[goes_on_awake]
+en = "It goes on without the window, and this Mac stays awake while it works."
+ru = "Он продолжит без окна, и Mac не уснёт, пока он работает."
+
 [questions_stay]
 en = "Their questions stay until you answer."
 ru = "Вопросы дождутся ответа."

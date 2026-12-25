@@ -300,7 +300,7 @@ impl Cockpit {
         cx.notify();
     }
 
-    fn is_at_a_host(&self) -> bool {
+    pub(crate) fn is_at_a_host(&self) -> bool {
         self.pen.as_ref().is_some_and(Pen::is_at_the_host)
     }
 
