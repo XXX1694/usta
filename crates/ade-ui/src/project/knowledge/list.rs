@@ -125,7 +125,8 @@ fn row(
             .max_w(width::KNOWN)
             .truncate()
     });
-    let cross = line.is_missing.then(|| {
+    let is_a_fault = line.is_missing && !matches!(line.act, Act::Decision(_));
+    let cross = is_a_fault.then(|| {
         inline_icon(IconName::Close)
             .flex_none()
             .text_color(fill::idle(cx))
@@ -161,7 +162,9 @@ fn row(
         .children(small(&line.note));
     let spoken = [
         Some(&line.name),
+        line.over.as_ref(),
         line.label.as_ref(),
+        line.beneath.as_ref(),
         line.note.as_ref(),
         line.right.as_ref(),
     ]
