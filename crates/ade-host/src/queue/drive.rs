@@ -65,6 +65,7 @@ pub(crate) struct Drive {
     pub(super) cards: HashMap<SessionId, Arc<TraceEvent>>,
     pub(super) said: HashMap<SessionId, String>,
     pub(super) roots: HashMap<ProjectId, PathBuf>,
+    pub(super) ports: HashMap<PathBuf, u16>,
     pub(super) live: HashMap<QueueTaskId, Live>,
     pub(super) outfit: Option<Outfit>,
     pub(super) rising: Vec<(QueueTaskId, Rise)>,
@@ -99,11 +100,11 @@ impl Drive {
             let sessions = tasks.iter().filter_map(|task| task.session_id);
             let sessions = sessions.filter_map(|id| store.session(id).transpose());
             let sessions = sessions.collect::<Result<Vec<_>, _>>()?;
-            let projects = store.projects()?;
+            let (projects, ports) = (store.projects()?, store.ports_lent()?);
             let (rules, plan) = (store.queue_rules()?, store.plan_seen()?);
-            Ok::<_, StoreError>((tasks, sends, sessions, projects, rules, plan, outfit))
+            Ok::<_, StoreError>((tasks, sends, sessions, projects, ports, rules, plan, outfit))
         });
-        let (tasks, sends, sessions, projects, rules, plan, outfit) =
+        let (tasks, sends, sessions, projects, ports, rules, plan, outfit) =
             read.await.map_err(|error| StoreError::Io(error.into()))??;
         let mut drive = Self {
             desk,
@@ -120,6 +121,10 @@ impl Drive {
             cards: HashMap::new(),
             said: HashMap::new(),
             roots: projects.into_iter().map(|it| (it.id, it.root)).collect(),
+            ports: ports
+                .into_iter()
+                .map(|(first, copy)| (copy, first))
+                .collect(),
             live: HashMap::new(),
             outfit,
             rising: Vec::new(),
