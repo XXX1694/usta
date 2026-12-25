@@ -7,6 +7,7 @@ use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Anchor, App, Entity, Pixels, SharedString, Window, div};
 
+use super::KEY_CONTEXT;
 use super::desk::{How, Name, in_view};
 use super::document::Document;
 use super::hunt;
@@ -169,6 +170,7 @@ pub(crate) fn tabs(
     let row: Vec<Tab> = hunt.into_iter().chain(files).collect();
     let more = (hidden > 0).then(|| more_tabs(page, names, hidden, cx));
     h_flex()
+        .key_context(KEY_CONTEXT)
         .flex_1()
         .min_w_0()
         .h_full()

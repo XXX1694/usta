@@ -54,8 +54,9 @@ impl Document {
             return;
         };
         field.update(cx, |field, cx| {
-            let (row, map) = (row_of_the_cursor(field), field.display_map());
-            let Some(start) = to_fold(map.fold_candidates(), map.folded_ranges(), row) else {
+            let row = row_of_the_cursor(field);
+            let folded = field.display_map().folded_ranges();
+            let Some(start) = to_fold(field.fold_candidates(), folded, row) else {
                 return;
             };
             if row > start {
@@ -83,7 +84,7 @@ impl Document {
         };
         field.update(cx, |field, cx| {
             let row = row_of_the_cursor(field);
-            let all = field.display_map().fold_candidates().iter();
+            let all = field.fold_candidates().iter();
             let around = all.filter(|fold| hides(fold, row));
             if let Some(start) = around.map(|fold| fold.start_line).min() {
                 stands_at_the_end_of(field, start, cx);

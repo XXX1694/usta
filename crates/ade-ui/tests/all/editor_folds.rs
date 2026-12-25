@@ -2,8 +2,10 @@ use std::fs;
 
 use ade_ui::editor::desk::How;
 use ade_ui::editor::spot::Spot;
+use ade_ui::ids;
 use gpui_kit::TestAppContext;
 use gpui_kit::component::input::RopeExt as _;
+use gpui_kit::test::TestWindowExt as _;
 
 use crate::files_tree::{Yard, yard};
 use crate::support::{frame, wait_until};
@@ -23,8 +25,7 @@ impl Yard<'_> {
         wait_until(self.cx, "what can be folded", |cx| {
             page.read_with(cx, |page, cx| {
                 let field = page.front().and_then(|front| front.read(cx).field());
-                field
-                    .is_some_and(|field| !field.read(cx).display_map().fold_candidates().is_empty())
+                field.is_some_and(|field| !field.read(cx).fold_candidates().is_empty())
             })
         });
     }
@@ -84,4 +85,21 @@ fn a_bracket_beside_the_cursor_shows_its_other_end(cx: &mut TestAppContext) {
     assert_eq!(yard.paired(), [open, close]);
     yard.presses("home");
     assert!(yard.paired().is_empty());
+}
+
+#[gpui_kit::test]
+fn the_closing_key_closes_the_file_whose_tab_has_the_keyboard(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &CRATE);
+    yard.reads_the_total();
+    let tab = ids::code_tab(&yard.path("src/total.rs"));
+    let is_reached = (0..200).any(|_| {
+        yard.cx.update(|window, cx| window.focus_prev(cx));
+        frame(yard.cx);
+        let tab = tab.clone();
+        yard.cx
+            .update(|window, _| window.find(tab).focused() == Some(true))
+    });
+    assert!(is_reached, "the keyboard never comes to the tab");
+    yard.presses("cmd-w");
+    assert!(yard.tabs().is_empty(), "the window has it no more");
 }
