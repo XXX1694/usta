@@ -15,16 +15,18 @@ use gpui_kit::component::dialog::DialogEntrance;
 use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, FocusHandle, SharedString, Task, TestSupportExt, Window, div,
+    AnyElement, App, Context, Entity, FocusHandle, Pixels, ScrollHandle, SharedString, Task,
+    TestSupportExt, Window, div,
 };
 
 use self::groups::{Group, group};
 use crate::cockpit::{Cockpit, hour};
+use crate::commits::fade_into;
 use crate::folio::parted;
 use crate::ids;
 use crate::text_size::within;
 use crate::theme::layout;
-use crate::tokens::{Type, press, radius, space, waits};
+use crate::tokens::{Type, press, radius, size, space, waits};
 use crate::words::Words as _;
 
 const MOST_OF_A_NOTE: usize = 60;
@@ -44,6 +46,7 @@ struct Back {
     changed_at: Option<Instant>,
     unfolded: Vec<Group>,
     yes: FocusHandle,
+    scroll: ScrollHandle,
     _looks: Task<()>,
     _watches: Task<()>,
 }
@@ -61,6 +64,8 @@ pub(crate) fn open(
     let view = cx.new(|cx| Back::new(cockpit.clone(), session, point.clone(), cx));
     let first = view.read(cx).yes.clone();
     window.open_dialog(cx, move |dialog, window, cx| {
+        let confirmed = view.clone();
+        let answers = view.update(cx, |back, cx| back.answers(cx).into_any_element());
         dialog
             .entrance(DialogEntrance::Fade)
             .rounded(radius::LG)
@@ -69,7 +74,12 @@ pub(crate) fn open(
             .py(space::S5)
             .w(within(layout::BACK_WIDTH, window))
             .close_button(false)
+            .on_ok(move |_, window, cx| {
+                confirmed.update(cx, |back, cx| back.takes_the_main_answer(window, cx));
+                false
+            })
             .child(view.clone())
+            .footer(answers)
     });
     first.focus(window, cx);
 }
@@ -99,6 +109,7 @@ impl Back {
             changed_at: None,
             unfolded: Vec::new(),
             yes: cx.focus_handle(),
+            scroll: ScrollHandle::new(),
             _looks: Task::ready(()),
             _watches: watches,
         };
@@ -119,6 +130,16 @@ impl Back {
             })
             .ok();
         });
+    }
+
+    fn takes_the_main_answer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Sight::Seen(seen) = &self.sight else {
+            return;
+        };
+        if !seen.is_nothing() && !seen.is_only_mine() {
+            let keeps_mine = !seen.mine.is_empty();
+            self.goes(keeps_mine, window, cx);
+        }
     }
 
     fn goes(&mut self, keeps_mine: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -279,7 +300,36 @@ impl Back {
         parted(answers, Some(cancel(say::back::cancel())))
     }
 
-    fn body(&self, cx: &Context<Self>) -> AnyElement {
+    fn listed(
+        &self,
+        groups: impl Iterator<Item = impl IntoElement>,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let room = window.viewport_size().height - layout::BACK_AROUND_THE_LIST;
+        let most = room
+            .min(layout::BACK_LIST_HEIGHT.px())
+            .max(size::ROW_XL.px());
+        let below = self.scroll.max_offset().y + self.scroll.offset().y;
+        let fade = (below > Pixels::ZERO).then(|| fade_into(cx.theme().popover));
+        div()
+            .relative()
+            .w_full()
+            .child(
+                v_flex()
+                    .id(ids::BACK_LIST)
+                    .w_full()
+                    .max_h(most)
+                    .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
+                    .gap(space::S4)
+                    .children(groups)
+                    .test_support(),
+            )
+            .children(fade)
+    }
+
+    fn body(&self, window: &Window, cx: &Context<Self>) -> AnyElement {
         let quiet = |words: SharedString| {
             div()
                 .type_body()
@@ -313,29 +363,20 @@ impl Back {
             .w_full()
             .gap(space::S4)
             .children(news)
-            .child(
-                v_flex()
-                    .id(ids::BACK_LIST)
-                    .w_full()
-                    .max_h(layout::BACK_LIST_HEIGHT)
-                    .overflow_y_scroll()
-                    .gap(space::S4)
-                    .children(groups),
-            )
+            .child(self.listed(groups, window, cx))
             .child(self.told(seen, cx))
             .into_any_element()
     }
 }
 
 impl Render for Back {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         v_flex()
             .id(ids::BACK)
             .w_full()
             .gap(space::S5)
             .child(self.head(cx))
-            .child(self.body(cx))
-            .child(self.answers(cx))
+            .child(self.body(window, cx))
             .test_support()
     }
 }
