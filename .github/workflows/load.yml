@@ -1,0 +1,75 @@
+name: load
+
+on:
+  push:
+    branches: ["load/**"]
+  workflow_dispatch:
+    inputs:
+      crate:
+        description: The crate whose tests run
+        default: ade-git
+      copies:
+        description: How many copies run at once
+        default: "30"
+      rounds:
+        description: How many times all of them run
+        default: "2"
+      tests:
+        description: Names of tests, one copy takes one of them
+        default: "checks_that_stash:: a_reset_made_by_the_check a_mark_that_a_killed meanwhile::"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  load:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Rust
+        id: rust
+        run: echo "version=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: check-crates-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock') }}
+          restore-keys: |
+            check-crates-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+            check-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+
+      - name: A shell profile
+        run: '[ -f "$HOME/.profile" ] || echo true > "$HOME/.profile"'
+
+      - name: A sleep of 15 ms takes 15 ms
+        run: sudo sysctl -w kern.timer.coalescing_enabled=0
+
+      - name: The copies under load
+        env:
+          CRATE: ${{ inputs.crate || 'ade-git' }}
+          COPIES: ${{ inputs.copies || '30' }}
+          ROUNDS: ${{ inputs.rounds || '2' }}
+          TESTS: ${{ inputs.tests || 'checks_that_stash:: a_reset_made_by_the_check a_mark_that_a_killed meanwhile::' }}
+        run: ./scripts/load.sh "$CRATE" "$COPIES" "$ROUNDS" $TESTS
+
+      - name: Report
+        if: always()
+        run: cat target/load/report.txt >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: load
+          path: target/load
+          if-no-files-found: ignore

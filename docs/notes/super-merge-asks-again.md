@@ -11,6 +11,7 @@
   - **A person's `git reset` is final** (the log of HEAD says "reset: …", a check says "merge …"), also when the check gives the merge back before Usta looks.
   - Without a stash of its own a check may hide nothing, as before. In `prepare-commit-msg` and `commit-msg` git itself fails after a stash, because it takes `MERGE_HEAD` away. A check like lint-staged passes in all three. `checks_that_stash.rs` compares each with what `git merge` does.
 - **A question git could not answer decides nothing.** When `git merge-base` or `git diff-index` could not be started on a loaded Mac, that counted as "the merge has not come", and a finished merge was stopped in its `post-merge` hook. Now Usta asks again at the next look.
+- **Repeats under load run on GitHub** (`scripts/load.sh`, `load.yml`): so many copies of chosen tests at once beside two `yes` for each core, some rounds, and a count of what passed, what failed and which processes the tests left behind. Until the file is on beta GitHub starts it only for a push to a branch `load/**`; after that "Run workflow" takes the crate, the copies, the rounds and the tests.
 
 ## Known issues
 
