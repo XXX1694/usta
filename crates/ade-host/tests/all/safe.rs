@@ -14,107 +14,71 @@ use tokio::net::UnixStream;
 use crate::ends::{lives, process_in};
 use crate::window::{PATIENCE, Room, Window, program, shell};
 
-const DOOR: &str = "USTA_TEST_KNOCKS_AT";
-const VICTIM: &str = "USTA_TEST_TYPES_INTO";
-const KNOCKS: &str = "safe::a_program_of_an_agent_does_not_speak_for_the_person";
-
-async fn says(stream: &mut UnixStream, said: ToHost) {
+pub async fn says(stream: &mut UnixStream, said: ToHost) {
     let frame = said.frame().unwrap().bytes().unwrap();
     let _ = stream.write_all(&frame).await;
 }
 
-async fn hears(stream: &mut UnixStream) -> Option<ToWindow> {
+pub async fn hears(stream: &mut UnixStream) -> Option<ToWindow> {
     let frame = tokio::time::timeout(PATIENCE, Frame::read(stream)).await;
     ToWindow::read(&frame.unwrap().ok()??).unwrap()
 }
 
-fn hello(major: u16) -> ToHost {
-    ToHost::Hello(Hello {
+pub async fn enters(stream: &mut UnixStream, major: u16) -> Option<ToWindow> {
+    let number = match hears(stream).await? {
+        ToWindow::Challenge(challenge) => challenge.number,
+        other => return Some(other),
+    };
+    let hello = Hello {
         protocol: Protocol { major, ..PROTOCOL },
         build: "test".to_owned(),
         window: WindowId::new(),
-    })
+        number,
+    };
+    says(stream, ToHost::Hello(hello)).await;
+    hears(stream).await
 }
 
-fn is_welcome(said: Option<ToWindow>) -> Option<Welcome> {
+pub fn is_welcome(said: Option<ToWindow>) -> Option<Welcome> {
     match said {
         Some(ToWindow::Welcome(welcome)) => Some(welcome),
         _ => None,
     }
 }
 
-async fn knocks(door: &str, victim: TerminalId) {
-    let mut stream = UnixStream::connect(door).await.unwrap();
-    says(&mut stream, hello(PROTOCOL.major)).await;
-    let first = hears(&mut stream).await;
-    says(&mut stream, ToHost::Attach(victim)).await;
-    says(&mut stream, ToHost::Input(victim, b"yes\r".to_vec())).await;
-    match first {
-        Some(ToWindow::Refused(Refusal { why, .. })) => println!("\nREFUSED {why}."),
-        other => println!("\nLET IN {other:?}."),
-    }
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_program_of_an_agent_does_not_speak_for_the_person() {
-    let told = |name: &str| std::env::var(name).ok();
-    if let Some((door, victim)) = told(DOOR).zip(told(VICTIM)) {
-        return knocks(&door, victim.parse().unwrap()).await;
-    }
-    let room = Room::new();
-    let mut window = Window::opens(&room).await;
-    let mut asks = window
-        .runs("printf 'Allow rm? '; read x; echo \"ANSWER=$x\"")
-        .await;
-    window.until(&mut asks, "Allow rm?").await;
-    let test = std::env::current_exe().unwrap();
-    let knock = format!(
-        "{DOOR}='{}' {VICTIM}='{}' '{}' --exact --nocapture {KNOCKS}",
-        room.place.socket.display(),
-        asks.shown.terminal,
-        test.display()
-    );
-    for how in [
-        format!("{knock}; sleep 60"),
-        format!("(trap '' HUP; sleep 0.3; {knock}) & sleep 0.1; exec sleep 60"),
-        format!(
-            "/bin/sh -c '(sleep 0.3; eval \"$0\") &' \"{}\"; sleep 60",
-            knock.replace('"', "\\\"")
-        ),
-    ] {
-        let mut intruder = window.runs(&how).await;
-        window
-            .until(&mut intruder, "a program that an agent runs.")
-            .await;
-        assert!(!intruder.text().contains("LET IN"), "{}", intruder.text());
-    }
-    let mut stream = UnixStream::connect(&room.place.socket).await.unwrap();
-    says(&mut stream, hello(PROTOCOL.major)).await;
-    assert!(
-        is_welcome(hears(&mut stream).await).is_some(),
-        "the person may"
-    );
-    says(
-        &mut stream,
-        ToHost::Input(asks.shown.terminal, b"no\r".to_vec()),
-    )
-    .await;
-    window.until(&mut asks, "ANSWER=").await;
-    assert!(asks.text().contains("ANSWER=no"), "{}", asks.text());
-}
-
 #[tokio::test]
 async fn nothing_is_done_before_hello_and_silence_is_let_go() {
     let room = Room::new();
     let mut window = Window::opens(&room).await;
-    let spawn = Spawn::of(TerminalId::new(), None, &shell("echo NO HELLO"));
-    let mut rude = UnixStream::connect(&room.place.socket).await.unwrap();
-    says(&mut rude, ToHost::Spawn(spawn)).await;
-    let refused = hears(&mut rude).await;
-    assert!(matches!(refused, Some(ToWindow::Refused(_))), "{refused:?}");
-    assert_eq!(hears(&mut rude).await, None, "and shown out");
+    let spawn = || Spawn::of(TerminalId::new(), None, &shell("echo NO HELLO"));
+    let hello = |number: String| Hello {
+        protocol: PROTOCOL,
+        build: "test".to_owned(),
+        window: WindowId::new(),
+        number,
+    };
+    for first in [
+        ToHost::Spawn(spawn()),
+        ToHost::Hello(hello(String::new())),
+        ToHost::Hello(hello("7f".repeat(32))),
+    ] {
+        let mut rude = UnixStream::connect(&room.place.socket).await.unwrap();
+        says(&mut rude, first).await;
+        says(&mut rude, ToHost::Spawn(spawn())).await;
+        assert!(matches!(
+            hears(&mut rude).await,
+            Some(ToWindow::Challenge(_))
+        ));
+        let refused = hears(&mut rude).await;
+        assert!(matches!(refused, Some(ToWindow::Refused(_))), "{refused:?}");
+        assert_eq!(hears(&mut rude).await, None, "and shown out");
+    }
     let promised = [0, 0, 255, 255, 5];
     let mut silent = UnixStream::connect(&room.place.socket).await.unwrap();
+    assert!(matches!(
+        hears(&mut silent).await,
+        Some(ToWindow::Challenge(_))
+    ));
     silent.write_all(&promised).await.unwrap();
     let refused = hears(&mut silent).await;
     assert!(matches!(refused, Some(ToWindow::Refused(_))), "{refused:?}");
@@ -130,8 +94,8 @@ async fn a_window_of_another_age_may_do_only_what_never_changes() {
     let mut screen = window.runs("read x; echo got $x").await;
     let terminal = screen.shown.terminal;
     let mut older = UnixStream::connect(&room.place.socket).await.unwrap();
-    says(&mut older, hello(PROTOCOL.major + 1)).await;
-    assert!(is_welcome(hears(&mut older).await).is_some());
+    let entered = enters(&mut older, PROTOCOL.major + 1).await;
+    assert!(is_welcome(entered).is_some());
     let spawn = Spawn::of(TerminalId::new(), None, &shell("echo no"));
     for said in [ToHost::Spawn(spawn), ToHost::Publish(1, b"{}".to_vec())] {
         says(&mut older, said).await;

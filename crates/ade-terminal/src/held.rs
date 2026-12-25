@@ -48,7 +48,7 @@ impl Line {
         let bytes = bytes.into();
         let fits = |unread: usize| {
             let all = unread + bytes.len();
-            (all <= MOST_UNREAD).then_some(all)
+            (unread == 0 || all <= MOST_UNREAD).then_some(all)
         };
         let has_room = self.unread.try_update(SeqCst, SeqCst, fits).is_ok();
         !bytes.is_empty() && has_room && self.orders(Order::Write(bytes))
@@ -242,5 +242,22 @@ mod tests {
             thread::sleep(Duration::from_millis(20));
         }
         until("word");
+    }
+    #[test]
+    fn a_paste_of_three_megabytes_arrives_whole() {
+        let script = "stty raw -echo; echo up; head -c 3000000 | wc -c; echo counted";
+        let options = SpawnOptions::new(Command::new("/bin/sh", ["-c", script]));
+        let (tell, told) = channel();
+        let line = hold(&options, |_| Tells(tell)).unwrap();
+        let mut seen = Vec::new();
+        let mut until = |words: &str| {
+            while !String::from_utf8_lossy(&seen).contains(words) {
+                seen.extend(told.recv_timeout(Duration::from_secs(60)).unwrap());
+            }
+        };
+        until("up");
+        assert!(line.write(vec![b'p'; 3_000_000]));
+        assert!(!line.write(vec![b'p'; MOST_UNREAD]), "one at a time");
+        until("3000000");
     }
 }

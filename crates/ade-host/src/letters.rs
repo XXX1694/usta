@@ -53,6 +53,11 @@ impl Letters {
         self.unheard.remove(at).map(|letter| letter.event)
     }
 
+    pub fn were_refused(&mut self, numbers: &[u64]) -> Vec<BusEvent> {
+        let numbers = numbers.iter();
+        numbers.filter_map(|it| self.was_refused(*it)).collect()
+    }
+
     pub fn again(&mut self, heard: u64) -> Vec<ToHost> {
         self.were_heard(heard);
         let unheard = self.unheard.iter();

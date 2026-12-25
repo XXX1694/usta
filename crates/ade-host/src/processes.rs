@@ -1,6 +1,12 @@
 use std::collections::BTreeSet;
+use std::fs;
+use std::os::unix::fs::MetadataExt as _;
+use std::path::{Path, PathBuf};
+
+use crate::caller::Stranger;
 
 const DEEPEST: usize = 128;
+const HOST: &str = "usta-host";
 
 pub(crate) fn number(process: u32) -> Option<libc::pid_t> {
     libc::pid_t::try_from(process)
@@ -13,18 +19,47 @@ pub(crate) fn session_of(process: u32) -> Option<u32> {
     u32::try_from(leader).ok().filter(|leader| *leader > 0)
 }
 
-pub(crate) fn descends_from(process: u32, ancestor: u32) -> bool {
+pub(crate) fn comes_from(
+    process: u32,
+    host: u32,
+    terminals: &BTreeSet<u32>,
+) -> Result<bool, Stranger> {
+    session_of(process).ok_or(Stranger::Gone)?;
     let mut at = process;
     for _ in 0..DEEPEST {
-        if at == ancestor {
-            return true;
+        if at == host || is_in(at, terminals) {
+            return Ok(true);
         }
         match parent_of(at).filter(|parent| *parent > 1) {
             Some(parent) => at = parent,
-            None => return false,
+            None => return Ok(false),
         }
     }
-    true
+    Ok(true)
+}
+
+fn is_a_host(program: &Path) -> bool {
+    program.file_name().is_some_and(|name| name == HOST)
+}
+
+pub(crate) fn is_named_as_a_host(process: u32) -> bool {
+    program_of(process).is_some_and(|program| is_a_host(&program))
+}
+
+pub(crate) fn is_run_from(process: u32, program: &Path) -> bool {
+    let runs = program_of(process);
+    if runs.is_some() && runs == fs::canonicalize(program).ok() {
+        return true;
+    }
+    let began_before_it_was_put_there = started_at(process)
+        .zip(fs::metadata(program).ok())
+        .is_some_and(|(started, program)| started < program.ctime());
+    began_before_it_was_put_there && runs.is_none_or(|runs| is_a_host(&runs))
+}
+
+pub(crate) fn inhabited(sessions: &BTreeSet<u32>) -> BTreeSet<u32> {
+    let leaders = all().into_iter().filter_map(session_of);
+    leaders.filter(|leader| sessions.contains(leader)).collect()
 }
 
 fn is_in(process: u32, sessions: &BTreeSet<u32>) -> bool {
@@ -55,7 +90,10 @@ pub(crate) fn children_of(process: u32) -> BTreeSet<u32> {
 
 #[cfg(target_os = "macos")]
 mod asked {
+    use std::ffi::OsString;
     use std::mem::{MaybeUninit, size_of};
+    use std::os::unix::ffi::OsStringExt as _;
+    use std::path::PathBuf;
 
     const ROOM: usize = 256;
 
@@ -73,6 +111,10 @@ mod asked {
         known(process).map(|known| known.pbi_ppid)
     }
 
+    pub(crate) fn started_at(process: u32) -> Option<i64> {
+        i64::try_from(known(process)?.pbi_start_tvsec).ok()
+    }
+
     pub(crate) fn all() -> Vec<u32> {
         let many = unsafe { libc::proc_listallpids(std::ptr::null_mut(), 0) };
         let room = usize::try_from(many).unwrap_or(0) + ROOM;
@@ -84,20 +126,25 @@ mod asked {
         found
     }
 
-    pub(crate) fn program_of(process: u32) -> Option<String> {
+    pub(crate) fn program_of(process: u32) -> Option<PathBuf> {
         const LONGEST: usize = 4 * 1024;
         let mut path = vec![0_u8; LONGEST];
         let room = u32::try_from(path.len()).ok()?;
         let process = libc::c_int::try_from(process).ok()?;
         let length = unsafe { libc::proc_pidpath(process, path.as_mut_ptr().cast(), room) };
         path.truncate(usize::try_from(length).ok().filter(|length| *length > 0)?);
-        String::from_utf8(path).ok()
+        Some(PathBuf::from(OsString::from_vec(path)))
     }
 }
 
 #[cfg(not(target_os = "macos"))]
 mod asked {
     use std::fs;
+    use std::path::PathBuf;
+
+    pub(crate) fn started_at(_: u32) -> Option<i64> {
+        None
+    }
 
     pub(crate) fn parent_of(process: u32) -> Option<u32> {
         let told = fs::read_to_string(format!("/proc/{process}/stat")).ok()?;
@@ -112,14 +159,12 @@ mod asked {
             .collect()
     }
 
-    pub(crate) fn program_of(process: u32) -> Option<String> {
-        let program = fs::read_link(format!("/proc/{process}/exe")).ok()?;
-        program.into_os_string().into_string().ok()
+    pub(crate) fn program_of(process: u32) -> Option<PathBuf> {
+        fs::read_link(format!("/proc/{process}/exe")).ok()
     }
 }
 
-pub(crate) use asked::program_of;
-use asked::{all, parent_of};
+use asked::{all, parent_of, program_of, started_at};
 
 #[cfg(test)]
 mod tests {
@@ -129,18 +174,51 @@ mod tests {
 
     #[test]
     fn a_child_is_found_from_both_sides() {
-        let own = std::process::id();
+        let (own, nobody) = (std::process::id(), BTreeSet::new());
         let mut child = Command::new("/bin/sleep").arg("60").spawn().unwrap();
-        assert!(descends_from(child.id(), own));
-        assert!(!descends_from(own, child.id()));
-        assert!(children_of(own).contains(&child.id()));
-        assert_eq!(session_of(child.id()), session_of(own));
-        assert!(program_of(child.id()).unwrap().ends_with("sleep"));
+        let id = child.id();
+        assert_eq!(comes_from(id, own, &nobody), Ok(true));
+        assert_eq!(comes_from(own, id, &nobody), Ok(false));
+        let session = BTreeSet::from([session_of(own).unwrap()]);
+        assert_eq!(comes_from(id, 0, &session), Ok(true), "through its session");
+        assert!(children_of(own).contains(&id));
+        assert!(is_run_from(id, Path::new("/bin/sleep")));
+        assert!(
+            !is_run_from(id, Path::new("/bin/ls")),
+            "older than this child"
+        );
+        assert!(!is_named_as_a_host(id));
         child.kill().unwrap();
         child.wait().unwrap();
+        assert_eq!(comes_from(id, own, &nobody), Err(Stranger::Gone));
+    }
+
+    #[test]
+    fn a_host_from_before_an_update_is_still_the_host() {
+        let folder = tempfile::tempdir().unwrap();
+        let (old, new) = (folder.path().join("old"), folder.path().join("new"));
+        for place in [&old, &new] {
+            fs::create_dir(place).unwrap();
+        }
+        let begins = |program: &str| {
+            let program = old.join(program);
+            fs::copy("/bin/sleep", &program).unwrap();
+            Command::new(program).arg("60").spawn().unwrap()
+        };
+        let (mut host, mut other) = (begins(HOST), begins("other"));
+        std::thread::sleep(std::time::Duration::from_millis(2_100));
+        let updated = new.join(HOST);
+        fs::copy("/bin/sleep", &updated).unwrap();
+        assert!(is_run_from(host.id(), &updated));
+        assert!(!is_run_from(other.id(), &updated));
+        let mut later = Command::new(old.join(HOST)).arg("60").spawn().unwrap();
         assert!(
-            !descends_from(child.id(), own),
-            "who is gone descends from nobody"
+            !is_run_from(later.id(), &updated),
+            "it began after the update"
         );
+        for child in [&mut host, &mut other, &mut later] {
+            child.kill().unwrap();
+            child.wait().unwrap();
+        }
     }
 }
