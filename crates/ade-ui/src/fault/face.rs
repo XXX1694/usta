@@ -93,7 +93,6 @@ impl Notice {
         fault: Fault,
         cockpit: &Entity<Cockpit>,
         leaf: Leaf,
-        cx: &App,
     ) -> Div {
         leaf.row(Self::new(place, fault, cockpit)).pt(space::S6)
     }

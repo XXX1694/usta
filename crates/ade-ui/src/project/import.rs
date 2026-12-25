@@ -15,7 +15,7 @@ use crate::cockpit::CenterView;
 use crate::folio::{blank, measure, parted};
 use crate::ids;
 use crate::page::Leaf;
-use crate::tokens::{Type, leaf as paper, press, space};
+use crate::tokens::{Type, leaf as paper, space};
 use crate::words::Words as _;
 
 fn file_name(draft: &Draft) -> String {

@@ -301,8 +301,8 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         under: None,
         actions: None,
     };
-    let problem = prefs::fault(cx)
-        .map(|fault| Notice::on_a_page(ids::SETTINGS_FAULT, fault, cockpit, leaf, cx));
+    let problem =
+        prefs::fault(cx).map(|fault| Notice::on_a_page(ids::SETTINGS_FAULT, fault, cockpit, leaf));
     let told = v_flex()
         .w_full()
         .id(ids::SETTINGS)

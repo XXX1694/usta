@@ -291,9 +291,7 @@ impl Render for ProjectView {
         let told = v_flex()
             .w_full()
             .child(header::header(self, &project, leaf, asks, cx))
-            .children(
-                fault.map(|fault| Notice::on_a_page(ids::GROUND, fault, &self.cockpit, leaf, cx)),
-            )
+            .children(fault.map(|fault| Notice::on_a_page(ids::GROUND, fault, &self.cockpit, leaf)))
             .when(reachable, |column| {
                 column
                     .child(leaf.row(div().flex().child(tabs)).pt(space::S6))

@@ -17,7 +17,7 @@ use crate::folio::{blank, labelled, lines, measure, parted};
 use crate::ids;
 use crate::page;
 use crate::toasts::{self, Toast};
-use crate::tokens::{Type, press, space};
+use crate::tokens::{Type, space};
 use crate::words::Words as _;
 
 const TEXT_LINES: usize = 10;

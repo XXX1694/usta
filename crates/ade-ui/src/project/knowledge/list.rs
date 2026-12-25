@@ -100,9 +100,10 @@ fn acts<'a>(
     let words: Vec<_> = words
         .map(|line| {
             let is_here = fields.walk.is_here(line.key());
-            word(fields, line, cx).when(is_here, |word| {
+            let word = word(fields, line, cx).when(is_here, |word| {
                 word.relative().child(fields.walk.sight_in(&view.scroll))
-            })
+            });
+            word.test_support()
         })
         .collect();
     page::entry(ids::KNOWLEDGE_ACTS)
@@ -135,8 +136,7 @@ fn word(fields: &Fields, line: &Line, cx: &Context<ProjectView>) -> Stateful<Div
                 .hover(|style| style.bg(fill::hover(cx)))
                 .on_click(cx.listener(move |this, _, window, cx| this.act_on(key, window, cx)))
         })
-        .keyboard_ring(cx)
-        .test_support();
+        .keyboard_ring(cx);
     fields.walk.stop(key, word)
 }
 

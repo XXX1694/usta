@@ -208,7 +208,7 @@ pub(super) fn worktrees_tab(
     let problem = cockpit
         .slot_fault(project)
         .cloned()
-        .map(|fault| Notice::on_a_page(ids::WORKTREE, fault, &view.cockpit, leaf, cx));
+        .map(|fault| Notice::on_a_page(ids::WORKTREE, fault, &view.cockpit, leaf));
     let frame = v_flex().id(ids::WORKTREES).w_full();
     if !known.repository {
         let none = page::quiet_row(ids::WORKTREES_NONE, say::project::not_git_repository(), cx);

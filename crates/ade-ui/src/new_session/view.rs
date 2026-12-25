@@ -10,7 +10,7 @@ use super::place::usual_place;
 use super::{NewSessionForm, Place};
 use crate::cockpit::Choices;
 use crate::fault::Notice;
-use crate::folio::{blank, labelled, lines, measure, parted};
+use crate::folio::{blank, labelled, lines, parted};
 use crate::ids;
 use crate::page::hint;
 use crate::readiness::mend;

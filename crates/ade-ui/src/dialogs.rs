@@ -17,7 +17,7 @@ use crate::ids;
 use crate::look::ActiveLook as _;
 use crate::text_size::within;
 use crate::theme::layout;
-use crate::tokens::{Type, press, radius, space};
+use crate::tokens::{Type, radius, space};
 use crate::widgets::mono;
 use crate::words::Words as _;
 
