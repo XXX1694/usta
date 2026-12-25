@@ -165,9 +165,11 @@ impl Head {
             Stands::AskedMany(many) => say::queue::asked_many(*many),
             Stands::NotKnownYet => say::queue::not_known_yet().to_owned(),
             Stands::Usual => match self.bar {
-                Some(Bar { of, stops, .. }) if of == Window::Week => {
-                    say::queue::used_of_the_week(used, stops)
-                }
+                Some(Bar {
+                    of: Window::Week,
+                    stops,
+                    ..
+                }) => say::queue::used_of_the_week(used, stops),
                 Some(Bar { stops, .. }) => say::queue::used_of_five_hours(used, stops),
                 None => say::queue::not_known_yet().to_owned(),
             },
