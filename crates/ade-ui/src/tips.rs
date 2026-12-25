@@ -6,9 +6,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, App, Entity, Global, IntoElement, Role, SharedString, TestSupportExt, Window, div,
-};
+use gpui_kit::{App, Entity, Global, IntoElement, Role, SharedString, TestSupportExt, Window, div};
 
 use crate::cockpit::{CenterView, Cockpit, HomeKey, PanelTab};
 use crate::demo;
