@@ -24,6 +24,7 @@ const EVERY: [Snag; 41] = [
     Snag::MergeStands,
     Snag::MergePartlyThere,
     Snag::Disturbed,
+    Snag::DisturbedWhileHidden,
     Snag::WentOn,
     Snag::PrivateInTheWay,
     Snag::Unfinished(Halfway::CherryPick),
