@@ -175,7 +175,7 @@ ade-git/src/join/
 Usta
 Claude Code
 Codex
-{current:.0} px
+{:.0} px
 sudo xcodebuild -license
 sudo xcode-select --switch /Applications/Xcode.app
 xcodebuild -downloadPlatform iOS

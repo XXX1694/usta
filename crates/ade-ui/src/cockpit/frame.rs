@@ -121,7 +121,7 @@ impl Cockpit {
     }
 
     pub fn widest_panel(&self) -> Pixels {
-        let Range { start, end } = layout::PANEL_RANGE;
+        let Range { start, end } = layout::panel_range();
         (self.frame.widths.window - layout::CENTER_MIN).clamp(start, end)
     }
 
@@ -236,7 +236,16 @@ impl Cockpit {
         );
     }
 
+    pub(super) fn holds_the_words(&mut self, cx: &mut Context<Self>) {
+        self.set_widths(self.frame.widths, cx);
+        cx.notify();
+    }
+
     fn set_widths(&mut self, widths: Widths, cx: &mut Context<Self>) {
+        let widths = Widths {
+            panel: widths.panel.max(layout::panel_range().start),
+            ..widths
+        };
         if self.frame.widths == widths {
             return;
         }

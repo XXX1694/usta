@@ -16,6 +16,7 @@ use gpui_kit::{
 use crate::cockpit::Cockpit;
 use crate::terminal::TerminalView;
 use crate::terminal::palette::palette;
+use crate::text_size::within;
 use crate::theme::layout;
 use crate::tokens::{Type, press, radius, size, space};
 use crate::widgets::mono;
@@ -123,13 +124,13 @@ pub(super) fn open(cockpit: &Entity<Cockpit>, errand: Errand, window: &mut Windo
     let named = errand.title();
     let view = cx.new(|cx| ErrandView::new(cockpit.clone(), errand, window, cx));
     let shown = view.clone();
-    let dialog = window.open_dialog(cx, move |dialog, _, cx| {
+    let dialog = window.open_dialog(cx, move |dialog, window, cx| {
         dialog
             .rounded(radius::LG)
             .bg(cx.theme().popover)
             .px(space::S6)
             .py(space::S5)
-            .w(layout::PALETTE_WIDTH)
+            .w(within(layout::PALETTE_WIDTH, window))
             .close_button(false)
             .overlay_closable(false)
             .title(div().type_title().child(named))

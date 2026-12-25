@@ -168,7 +168,7 @@ ru = "На этом Mac нет Xcode"
 
 [iphone_simulator_comes_with]
 en = "The iPhone simulator comes with it. It is free in the App Store, and large."
-ru = "В нём есть симулятор iPhone. Он бесплатный, лежит в App Store и большой."
+ru = "С ним идёт симулятор iPhone. Xcode бесплатный, из App Store, и большой."
 
 [xcode_is_here_but]
 en = "Xcode is here, but this Mac uses other tools"

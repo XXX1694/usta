@@ -335,7 +335,7 @@ impl Render for Shell {
                         .child(
                             resizable_panel()
                                 .size(self.kept_widths.1)
-                                .size_range(layout::PANEL_RANGE.start..widest)
+                                .size_range(layout::panel_range().start..widest)
                                 .fixed()
                                 .visible(fit.panel)
                                 .child(beside.over(

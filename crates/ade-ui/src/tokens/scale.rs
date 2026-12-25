@@ -13,7 +13,6 @@ pub fn scale() -> f32 {
     SCALE.get()
 }
 
-#[cfg(test)]
 pub fn set_scale(scale: f32) {
     SCALE.set(scale);
 }

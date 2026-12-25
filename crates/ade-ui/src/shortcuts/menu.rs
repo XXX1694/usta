@@ -4,6 +4,7 @@ use gpui_kit::{
     AnyWindowHandle, App, Entity, KeyBinding, Menu, MenuItem, OsAction, SystemMenuType, actions,
 };
 
+use super::text::{LargerText, SmallerText, UsualText};
 use super::{
     GoHome, NewSession, NextNeedsYou, OpenPalette, OpenSettings, Quit, ShowAbout, ShowBoard,
     ShowChanges, ShowPreview, ShowTeam, StopAgent, ToggleCommits, TogglePanel, ToggleSidebar,
@@ -51,6 +52,7 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
 }
 
 pub fn bind_application(cx: &mut App) {
+    super::text::bind(cx);
     cx.on_action(|_: &Hide, cx| cx.hide());
     cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
     cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
@@ -100,6 +102,10 @@ pub fn menus() -> Vec<Menu> {
             say::menu::view(),
             vec![
                 MenuItem::action(say::menu::home(), GoHome),
+                MenuItem::separator(),
+                MenuItem::action(say::menu::larger_text(), LargerText),
+                MenuItem::action(say::menu::smaller_text(), SmallerText),
+                MenuItem::action(say::menu::usual_text(), UsualText),
                 MenuItem::separator(),
                 MenuItem::action(say::menu::sidebar(), ToggleSidebar),
                 MenuItem::action(say::menu::commits(), ToggleCommits),

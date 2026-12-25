@@ -12,10 +12,12 @@ use crate::{about, command_palette, new_session, projects, quit};
 mod command;
 mod ide;
 mod menu;
+mod text;
 
 pub use command::{Command, commands, the_palette};
 pub use ide::*;
 pub use menu::*;
+pub use text::{LargerText, SmallerText, UsualText};
 
 actions!(
     usta,
@@ -72,6 +74,7 @@ pub fn bind_keys(cx: &mut App) {
     ]);
     cx.bind_keys(ide::bindings());
     cx.bind_keys(menu::bindings());
+    cx.bind_keys(text::bindings());
 }
 
 fn anywhere<A: Action>(

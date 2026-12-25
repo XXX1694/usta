@@ -265,3 +265,27 @@ ru = "Раньше"
 [project_also]
 en = "project run checks worktrees"
 ru = "проект запуск проверки копии"
+
+[larger_text]
+en = "Larger text"
+ru = "Крупнее текст"
+
+[larger_text_also]
+en = "text size zoom in bigger font"
+ru = "размер текста крупнее больше шрифт масштаб"
+
+[smaller_text]
+en = "Smaller text"
+ru = "Мельче текст"
+
+[smaller_text_also]
+en = "text size zoom out font"
+ru = "размер текста мельче меньше шрифт масштаб"
+
+[usual_text]
+en = "Usual text size"
+ru = "Обычный размер текста"
+
+[usual_text_also]
+en = "reset text size zoom font"
+ru = "сбросить размер текста шрифт масштаб"

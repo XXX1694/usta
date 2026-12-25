@@ -71,7 +71,7 @@ pub fn sidebar_width(kept: &Layout) -> Pixels {
 }
 
 pub fn panel_width(kept: &Layout) -> Pixels {
-    width_within(kept.panel_width, layout::PANEL_RANGE, layout::PANEL_WIDTH)
+    width_within(kept.panel_width, layout::panel_range(), layout::PANEL_WIDTH)
 }
 
 fn width_within(kept: Option<f32>, range: std::ops::Range<Pixels>, usual: Pixels) -> Pixels {

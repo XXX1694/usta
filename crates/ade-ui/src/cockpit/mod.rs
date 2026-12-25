@@ -154,6 +154,8 @@ impl Cockpit {
     ) -> Self {
         let terminals = cx.new(|_| Terminals::default());
         let terminal_events = cx.subscribe(&terminals, Self::on_terminal_event);
+        cx.observe_global::<crate::look::Look>(Self::holds_the_words)
+            .detach();
         Self {
             state: CockpitState::since(time::now()),
             bus,

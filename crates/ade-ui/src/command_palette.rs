@@ -19,6 +19,7 @@ use crate::key_caps::key_caps;
 use crate::shortcuts;
 use crate::sidebar::quiet_logo;
 use crate::signal::{self, Flag};
+use crate::text_size::within;
 use crate::theme::layout;
 use crate::tokens::{Type, radius, size, space, width};
 use crate::widgets::row_icon;
@@ -154,7 +155,7 @@ pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
     let state = cx.new(|cx| CommandState::new(window, cx));
     let cockpit = cockpit.clone();
     let focused = state.clone();
-    window.open_dialog(cx, move |dialog, _, cx| {
+    window.open_dialog(cx, move |dialog, window, cx| {
         let chosen = sections.clone();
         let cockpit = cockpit.clone();
         let (past, typed) = (earlier.clone(), searching.clone());
@@ -197,7 +198,7 @@ pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
             list
         };
         dialog
-            .w(layout::PALETTE_WIDTH)
+            .w(within(layout::PALETTE_WIDTH, window))
             .rounded(radius::LG)
             .close_button(false)
             .p_0()

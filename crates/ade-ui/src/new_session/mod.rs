@@ -83,9 +83,9 @@ pub fn open_from(
 
 fn show(form: Entity<NewSessionForm>, window: &mut Window, cx: &mut App) {
     let opened = form.clone();
-    window.open_dialog(cx, move |dialog, _, cx| {
+    window.open_dialog(cx, move |dialog, window, cx| {
         let (confirmed, dismissed) = (form.clone(), form.clone());
-        dialogs::form(dialog, TITLE, cx)
+        dialogs::form(dialog, TITLE, window, cx)
             .on_ok(move |_, window, cx| {
                 confirmed.update(cx, |form, cx| form.confirm(window, cx));
                 false

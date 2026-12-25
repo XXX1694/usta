@@ -188,5 +188,6 @@ pub fn commands() -> Vec<Command> {
     ]
     .into_iter()
     .chain(ide::commands())
+    .chain(text::commands())
     .collect()
 }
