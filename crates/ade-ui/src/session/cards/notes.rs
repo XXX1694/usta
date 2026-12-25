@@ -13,8 +13,8 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Escape, InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Bounds, Context, Div, Entity, EventEmitter, Hsla, KeyDownEvent, Pixels, Point,
-    Stateful, Subscription, Window, canvas, div,
+    AnyElement, App, Bounds, Context, Entity, EventEmitter, Focusable, Hsla, KeyDownEvent, Pixels,
+    Point, Subscription, TestSupportExt, Window, canvas, div,
 };
 
 use super::face::written;
@@ -180,7 +180,10 @@ impl Notes {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.reading.focus.is_focused(window) || event.keystroke.modifiers.modified() {
+        let mut notes = self.notes.values();
+        let writes = notes.any(|note| note.words.focus_handle(cx).is_focused(window));
+        let is_read = self.reading.focus.contains_focused(window, cx) && !writes;
+        if !is_read || event.keystroke.modifiers.modified() {
             return;
         }
         let number = event.keystroke.key.parse::<usize>().ok();
@@ -223,7 +226,11 @@ fn field(notes: &Entity<Notes>, step: usize, sent: bool, cx: &App) -> Option<Any
     let line = line.on_action(move |_: &Escape, window, cx| {
         leaves.update(cx, |notes, cx| notes.is_left(step, window, cx));
     });
-    let place = div().relative().w_full().py(space::S2).child(line);
+    let place = div()
+        .relative()
+        .w_full()
+        .py(space::S2)
+        .child(line.test_support());
     Some(
         place
             .child(looked_for.absolute().inset_0())
@@ -272,10 +279,10 @@ pub(super) fn noted_steps(
     notes: &Entity<Notes>,
     ground: Hsla,
     cx: &App,
-) -> Stateful<Div> {
+) -> AnyElement {
     let own = notes.read(cx);
     let frame = Rc::clone(&own.frame);
-    let (points, leaves, hears) = (notes.clone(), notes.clone(), notes.clone());
+    let (points, leaves) = (notes.clone(), notes.clone());
     div()
         .id(ids::plan_steps(own.card))
         .relative()
@@ -288,9 +295,6 @@ pub(super) fn noted_steps(
                 leaves.update(cx, |notes, cx| notes.points_at(None, cx));
             }
         })
-        .on_key_down(move |event, window, cx| {
-            hears.update(cx, |notes, cx| notes.hears_a_number(event, window, cx));
-        })
         .child(content.into_any_element())
         .child(
             canvas(move |bounds, _, _| frame.set(bounds), |_, (), _, _| {})
@@ -298,4 +302,15 @@ pub(super) fn noted_steps(
                 .inset_0(),
         )
         .children(sign(notes, ground, cx))
+        .test_support()
+        .into_any_element()
+}
+
+pub(super) fn hears_numbers(
+    notes: &Entity<Notes>,
+) -> impl Fn(&KeyDownEvent, &mut Window, &mut App) + use<> {
+    let notes = notes.clone();
+    move |event, window, cx| {
+        notes.update(cx, |notes, cx| notes.hears_a_number(event, window, cx));
+    }
 }

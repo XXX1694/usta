@@ -61,7 +61,7 @@ impl Desk<'_> {
 
     fn writes(&mut self, words: &str) {
         self.cx.update(|window, cx| window.input(words, cx));
-        frame(self.cx);
+        let_cards_rest(self.cx);
     }
 
     fn click(&mut self, action: &'static str) {
@@ -90,10 +90,13 @@ fn a_number_opens_a_note_under_its_step_and_enter_sends_it(cx: &mut TestAppConte
     press(desk.cx, "2");
     frame(desk.cx);
     assert!(desk.has_a_note(1), "under the second step");
-    desk.writes("keep the order 1 2 3");
+    press(desk.cx, "3");
+    frame(desk.cx);
+    assert!(!desk.has_a_note(2), "a number inside a note is a number");
+    desk.writes(" things in order");
     assert!(desk.replies.try_recv().is_none());
     press(desk.cx, "enter");
-    assert_eq!(desk.refused_with(), "Step 2: keep the order 1 2 3");
+    assert_eq!(desk.refused_with(), "Step 2: 3 things in order");
 }
 
 #[gpui_kit::test]

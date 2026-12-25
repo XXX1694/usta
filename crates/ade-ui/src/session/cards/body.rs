@@ -13,7 +13,7 @@ use gpui_kit::{
 
 use super::Held;
 use super::held::Measured;
-use super::notes::{noted_steps, with_notes};
+use super::notes::{hears_numbers, noted_steps, with_notes};
 use crate::code::code_block;
 use crate::detail::{DetailLine, LineTone};
 use crate::fill;
@@ -220,6 +220,9 @@ pub(super) fn body(
             div()
                 .relative()
                 .w_full()
+                .when_some(held.notes.as_ref(), |block, notes| {
+                    block.on_key_down(hears_numbers(notes))
+                })
                 .child(
                     reader(
                         ids::permission_body(id),
