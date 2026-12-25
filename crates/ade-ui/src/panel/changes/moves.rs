@@ -52,7 +52,9 @@ impl Panel {
         let (id, at) = (session.id, now(cx));
         let foot = self.foot_of(session, view, cx);
         let answered = self.foot_while_it_answers(id, foot.clone(), cx);
+        let waits = self.is_on_its_way_to_main(id, cx);
         let road = Road::of(view, &foot);
+        let road = road.map(|road| if waits { road.before_its_end() } else { road });
         let has_words = self.has_words_in_the_foot(id, view, &answered, cx);
         let has_dots = self.has_dots_in_the_foot(view, &answered, cx);
         let review = &mut self.review;
