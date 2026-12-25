@@ -188,10 +188,15 @@ impl SessionView {
         let caption = self.caption(session, given, window, cx);
         let caption = caption.map(|caption| self.sheet().row(None, caption));
         let told = v_flex()
+            .id(match given.message {
+                Some(message) => ids::queued(session, message),
+                None => ids::prompt(given.event.id),
+            })
             .w_full()
             .pt(space::S6)
             .child(prompt(self, 0, &given.event, window, cx))
-            .children(caption);
+            .children(caption)
+            .test_support();
         let first = div()
             .id(ids::SESSION_FIRST)
             .w_full()
