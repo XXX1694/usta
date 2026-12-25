@@ -2,8 +2,10 @@ use ade_words as say;
 use gpui_kit::component::kbd::Kbd;
 use gpui_kit::{App, KeyBinding, KeyBindingContextPredicate, Keystroke};
 
-const OF_MACOS: [&str; 24] = [
+const OF_MACOS: [&str; 26] = [
     "cmd-q",
+    "cmd-shift-q",
+    "cmd-alt-d",
     "cmd-h",
     "cmd-alt-h",
     "cmd-m",
@@ -51,7 +53,7 @@ const SHIFTED: [(&str, &str); 21] = [
     (".", ">"),
     ("/", "?"),
 ];
-const NOT_FOR_A_TERMINAL: [&str; 3] = ["tab", "`", "~"];
+const NOT_FOR_A_TERMINAL: [&str; 6] = ["tab", "`", "~", "0", "1", "9"];
 const EDITS_TEXT: [&str; 10] = [
     "left",
     "right",
@@ -178,11 +180,7 @@ fn is_of_a_terminal(key: &Keystroke) -> bool {
     if held.platform {
         return false;
     }
-    if held.control {
-        let is_digit = key.key.len() == 1 && key.key.chars().all(|sign| sign.is_ascii_digit());
-        return !is_digit && !NOT_FOR_A_TERMINAL.contains(&&*key.key);
-    }
-    key.key.chars().count() == 1 || key.key == "space"
+    held.alt || !NOT_FOR_A_TERMINAL.contains(&&*key.key)
 }
 
 pub fn refusal(key: &Keystroke, of_fields: &[Keystroke]) -> Option<Refusal> {

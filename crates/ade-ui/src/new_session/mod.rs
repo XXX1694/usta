@@ -60,7 +60,7 @@ pub fn open(
     window: &mut Window,
     cx: &mut App,
 ) {
-    if demo::refuses(window, cx) {
+    if !demo::is_waiting(cx) && demo::refuses(window, cx) {
         return;
     }
     let form = cx.new(|cx| NewSessionForm::new(cockpit.clone(), project, window, cx));

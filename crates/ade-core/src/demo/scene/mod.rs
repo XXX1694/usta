@@ -31,7 +31,7 @@ use std::time::Duration;
 use chrono::{DateTime, TimeDelta, Utc};
 
 pub use beat::{Call, Shows, Telling};
-pub use minute::{MINUTE_COMMIT, MINUTE_TASK, minute};
+pub use minute::{MINUTE_TASK, minute};
 pub use player::{Called, Played, Player};
 
 use crate::bus::BusEvent;

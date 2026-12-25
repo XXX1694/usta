@@ -60,6 +60,7 @@ struct Draft {
     kind: Kind,
     words: String,
     gone: BTreeSet<&'static str>,
+    is_posted: bool,
 }
 
 impl Global for Draft {}
@@ -96,7 +97,12 @@ pub(super) fn show(window: &mut Window, cx: &mut App) -> Entity<Report> {
 
 impl Report {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let draft = cx.default_global::<Draft>().clone();
+        let kept = std::mem::take(cx.default_global::<Draft>());
+        let draft = match kept.is_posted {
+            true => Draft::default(),
+            false => kept,
+        };
+        *cx.default_global::<Draft>() = draft.clone();
         let words = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(3, MOST_LINES)
@@ -107,6 +113,7 @@ impl Report {
             if matches!(event, InputEvent::Change) {
                 report.draft.words = words.read(cx).value().to_string();
                 report.is_copied = false;
+                report.draft.is_posted = false;
                 report.keeps(cx);
             }
         });
@@ -180,8 +187,9 @@ impl Report {
         cx.write_to_clipboard(ClipboardItem::new_string(whole));
         if opens {
             self.is_copied = true;
+            self.draft.is_posted = true;
+            self.keeps(cx);
             cx.open_url(ISSUES);
-            cx.notify();
             return;
         }
         let told = Toast::info(say::about::details_copied()).key(COPIED_KEY);

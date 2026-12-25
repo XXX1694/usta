@@ -21,6 +21,8 @@ use crate::tokens::{Type, motion, size, space};
 use crate::widgets::inline_icon;
 use crate::words::Words as _;
 
+const PLAN_TOOL: &str = "ExitPlanMode";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tip {
     Answer,
@@ -60,12 +62,20 @@ impl Tip {
     }
 
     fn said(self, window: &Window) -> SharedString {
+        let keys = first_keys(&NextNeedsYou, window);
         match self {
-            Tip::Answer => say::tips::answer().into(),
-            Tip::NextNeedsYou => match first_keys(&NextNeedsYou, window) {
-                Some(keys) => say::tips::next_needs_you(keys).into(),
-                None => say::tips::next_needs_you_without_keys().into(),
-            },
+            Tip::Answer => keys
+                .map_or_else(
+                    || say::tips::answer_without_keys().to_owned(),
+                    say::tips::answer,
+                )
+                .into(),
+            Tip::NextNeedsYou => keys
+                .map_or_else(
+                    || say::tips::next_needs_you_without_keys().to_owned(),
+                    say::tips::next_needs_you,
+                )
+                .into(),
             Tip::AskAboutALine => say::tips::ask_about_a_line().into(),
             Tip::TouchTheScreen => say::tips::touch_the_screen().into(),
         }
@@ -81,8 +91,8 @@ impl Tip {
                 let asked = timeline.and_then(|it| it.event(it.awaiting_user()?.key()));
                 cockpit.view() == CenterView::Session
                     && asked.is_some_and(|event| {
-                        matches!(&event.payload, TracePayload::Permission { asked, .. }
-                            if !asked.as_ref().is_some_and(|asked| asked.in_terminal))
+                        matches!(&event.payload, TracePayload::Permission { tool, asked, .. }
+                            if tool != PLAN_TOOL && !asked.as_ref().is_some_and(|asked| asked.in_terminal))
                     })
             }
             Tip::NextNeedsYou => {

@@ -18,6 +18,10 @@ ru = "Зовут, когда нужны вы."
 en = "Done. You decided two things."
 ru = "Готово. От вас было два решения."
 
+[not_done_yet]
+en = "The agent is still at work. Commit when it is done."
+ru = "Агент ещё работает. Закоммитьте, когда закончит."
+
 [watch_again]
 en = "Watch again"
 ru = "Посмотреть ещё раз"

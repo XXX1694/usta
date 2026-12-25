@@ -14,7 +14,6 @@ use crate::demo::script::Step;
 use crate::session::AgentStatus;
 
 pub const MINUTE_TASK: &str = "Add Face ID to the sign-in screen";
-pub const MINUTE_COMMIT: &str = "feat: Face ID on the sign-in screen";
 
 const QUESTION: &str = "What should happen on a phone with no Face ID?";
 const MAIN: Who = Who::Main;

@@ -8,6 +8,7 @@ use ade_words::Told;
 use gpui_kit::{App, Context, Entity, Focusable as _, Window};
 
 use super::{CenterView, Choices, Cockpit, PanelTab};
+use crate::demo;
 use crate::terminals::{Preset, Terminals, TerminalsEvent};
 
 pub(super) use ade_core::UNTITLED as NEW_SESSION_TITLE;
@@ -169,6 +170,9 @@ impl Cockpit {
     }
 
     pub fn toggle_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if demo::refuses(window, cx) {
+            return;
+        }
         let Some(session) = self.selected.filter(|_| self.view == CenterView::Session) else {
             return;
         };
@@ -238,6 +242,9 @@ impl Cockpit {
     }
 
     pub fn new_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if demo::refuses(window, cx) {
+            return;
+        }
         let Some(session) = self
             .selected_session()
             .filter(|_| self.view == CenterView::Session)

@@ -137,8 +137,7 @@ pub(crate) fn enter(window: &mut Window, cx: &mut App) {
 }
 
 pub(crate) fn refuses(window: &mut Window, cx: &mut App) -> bool {
-    let demo = known(cx);
-    let refused = demo.here && demo.begins.is_none();
+    let refused = is_here(cx);
     if refused {
         toasts::push(
             Toast::info(say::window::this_is_demo_close()).key(KEY),

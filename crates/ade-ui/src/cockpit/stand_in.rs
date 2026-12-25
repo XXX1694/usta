@@ -22,6 +22,7 @@ pub enum Heard {
 #[derive(Default)]
 pub(super) struct StandIns {
     sessions: HashSet<SessionId>,
+    not_yet: HashSet<SessionId>,
     ear: Option<UnboundedSender<Heard>>,
 }
 
@@ -34,6 +35,7 @@ impl Cockpit {
     ) {
         self.stand_ins = StandIns {
             sessions: sessions.into_iter().collect(),
+            not_yet: HashSet::new(),
             ear: Some(ear),
         };
         self.watch = std::mem::take(&mut self.watch).stand_in();
@@ -44,6 +46,13 @@ impl Cockpit {
     pub fn stand_in_too(&mut self, session: SessionId, cx: &mut Context<Self>) {
         self.stand_ins.sessions.insert(session);
         cx.notify();
+    }
+
+    pub(crate) fn holds_commits_of(&mut self, session: SessionId, holds: bool) {
+        match holds {
+            true => self.stand_ins.not_yet.insert(session),
+            false => self.stand_ins.not_yet.remove(&session),
+        };
     }
 
     pub fn has_agent(&self, session: SessionId, cx: &App) -> bool {
@@ -74,12 +83,15 @@ impl Cockpit {
             return true;
         };
         let note = match action {
+            GitAction::Commit(_) if self.stand_ins.not_yet.contains(&session) => {
+                GitNote::said(say::demo::not_done_yet())
+            }
             GitAction::Commit(_) => {
                 self.tells_the_stage(Heard::Commit(session));
                 cx.emit(Change::Committed(session));
                 GitNote::done(say::cockpit::committed_as(PRETENDED))
             }
-            _ => GitNote::done(say::window::this_is_demo_close()),
+            _ => GitNote::said(say::window::this_is_demo_close()),
         };
         self.finish_review(&root, Some(note), cx);
         cx.notify();

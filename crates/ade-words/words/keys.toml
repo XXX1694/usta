@@ -7,8 +7,8 @@ en = "Press new keys. Esc cancels, ⌫ removes."
 ru = "Нажмите новое. Esc отменит, ⌫ уберёт."
 
 [add_a_held_key]
-en = "Add ⌘, ⌥ or ⌃."
-ru = "Добавьте ⌘, ⌥ или ⌃."
+en = "Add ⌘."
+ru = "Добавьте ⌘."
 
 [macos_keeps]
 with = ["keys"]

@@ -229,6 +229,9 @@ fn what_macos_the_terminal_and_the_fields_need_is_refused(cx: &mut TestAppContex
         ] {
             assert_eq!(refused(taken), Some(Refusal::OfMacOs), "{taken}");
         }
+        for taken in ["cmd-shift-q", "cmd-alt-d"] {
+            assert_eq!(refused(taken), Some(Refusal::OfMacOs), "{taken}");
+        }
         assert_eq!(refused("cmd-shift-4"), Some(Refusal::OfMacOs));
         assert_eq!(
             refused("cmd-$"),
@@ -242,6 +245,8 @@ fn what_macos_the_terminal_and_the_fields_need_is_refused(cx: &mut TestAppContex
             "ctrl-[",
             "ctrl-space",
             "alt-b",
+            "alt-up",
+            "ctrl-6",
         ] {
             assert_eq!(refused(taken), Some(Refusal::OfTerminal), "{taken}");
         }
@@ -256,7 +261,7 @@ fn what_macos_the_terminal_and_the_fields_need_is_refused(cx: &mut TestAppContex
             "ctrl-tab",
             "ctrl-`",
             "ctrl-cmd-r",
-            "cmd-alt-d",
+            "cmd-alt-g",
             "cmd-j",
         ] {
             assert_eq!(refused(free), None, "{free}");

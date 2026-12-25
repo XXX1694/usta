@@ -59,8 +59,8 @@ pub use change::SessionChange;
 pub use checkpoint::{Checkpoint, CheckpointNews, Foreseen, GoBack, Mine, Moment, Stays, WentBack};
 pub use child_output::{ChildOutput, output_of};
 pub use demo::{
-    Call, Called, DemoConfig, DemoFeed, MINUTE_COMMIT, MINUTE_TASK, Played, Player, Scene, Shows,
-    Staged, Telling, minute,
+    Call, Called, DemoConfig, DemoFeed, MINUTE_TASK, Played, Player, Scene, Shows, Staged, Telling,
+    minute,
 };
 pub use error::{StoreError, StoreTrouble};
 pub use fact::{Fact, Line};

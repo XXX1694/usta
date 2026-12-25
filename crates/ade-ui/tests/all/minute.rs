@@ -1,10 +1,8 @@
 use std::time::Duration;
 
-use ade_core::{
-    AgentStatus, EventBus, MINUTE_COMMIT, QuestionAnswer, SessionId, TracePayload, UserReply,
-};
+use ade_core::{AgentStatus, EventBus, QuestionAnswer, SessionId, TracePayload, UserReply};
 use ade_ui::cockpit::{CenterView, Cockpit, GitAction, PanelTab};
-use ade_ui::{demo, ids, stage};
+use ade_ui::{Shell, demo, ids, stage};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
@@ -16,6 +14,7 @@ const A_STEP: Duration = Duration::from_millis(500);
 const LONGEST: usize = 100;
 
 struct Set<'a> {
+    shell: Entity<Shell>,
     cockpit: Entity<Cockpit>,
     bus: EventBus,
     cx: &'a mut VisualTestContext,
@@ -36,6 +35,22 @@ fn begin(cx: &mut TestAppContext) -> Set<'_> {
 }
 
 impl Set<'_> {
+    fn commits(&mut self) {
+        let star = self.star().unwrap();
+        self.cockpit.update(self.cx, |cockpit, cx| {
+            assert!(cockpit.git_act(star, GitAction::Commit("Too early".to_owned()), cx));
+        });
+        frame(self.cx);
+    }
+
+    fn files(&mut self) -> usize {
+        let star = self.star().unwrap();
+        self.cockpit.read_with(self.cx, |cockpit, _| {
+            let session = cockpit.state().session(star).unwrap();
+            cockpit.git_of(session).map_or(0, |git| git.files.len())
+        })
+    }
+
     fn sees(&mut self, id: impl Into<ElementId>) -> bool {
         let id = id.into();
         self.cx.update(|window, _| window.try_find(id).is_some())
@@ -148,10 +163,20 @@ fn the_demo_waits_for_the_two_things_a_person_decides(cx: &mut TestAppContext) {
     );
 
     let star = set.star().unwrap();
-    set.cockpit.update(set.cx, |cockpit, cx| {
-        assert!(cockpit.can_commit());
-        assert!(cockpit.git_act(star, GitAction::Commit(MINUTE_COMMIT.to_owned()), cx));
+    let written = set.shell.read_with(set.cx, |shell, cx| {
+        let composer = shell.session().read(cx).composer().read(cx);
+        composer.value().to_string()
     });
+    assert_eq!(written, "", "nothing is put into the message to the agent");
+    set.until("the name of the commit", |set| {
+        set.cx.update(|window, _| {
+            let commit = window.try_find(ids::CHANGES_COMMIT);
+            commit.is_some_and(|commit| commit.disabled() != Some(true))
+        })
+    });
+    set.cx
+        .update(|window, cx| window.click(ids::CHANGES_COMMIT, cx));
+    frame(set.cx);
     set.until("the last line", |set| set.status() == AgentStatus::Done);
     let is_clean = set.cockpit.read_with(set.cx, |cockpit, _| {
         let session = cockpit.state().session(star).unwrap();
@@ -171,4 +196,42 @@ fn a_person_who_went_elsewhere_is_not_carried_away(cx: &mut TestAppContext) {
         set.told() == ade_words::demo::they_check()
     });
     assert_eq!(set.place().0, CenterView::Settings);
+}
+
+#[gpui_kit::test]
+fn a_commit_before_its_time_changes_nothing_of_the_story(cx: &mut TestAppContext) {
+    let mut set = begin(cx);
+    set.starts();
+    set.until("the first file", |set| set.files() > 0);
+    let files = set.files();
+    set.commits();
+    assert_eq!(set.files(), files, "the work of the agent stays in sight");
+    assert_eq!(set.status(), AgentStatus::Working);
+
+    set.until("the question", |set| set.status() == AgentStatus::NeedsYou);
+    set.commits();
+    for _ in 0..20 {
+        set.cx.executor().advance_clock(A_STEP);
+        frame(set.cx);
+    }
+    assert_eq!(set.status(), AgentStatus::NeedsYou, "it is no answer");
+
+    set.answers();
+    set.until("the end of the work", |set| {
+        set.status() == AgentStatus::ReadyForReview
+    });
+    assert_eq!(set.files(), 4);
+    set.commits();
+    set.until("the last line", |set| set.status() == AgentStatus::Done);
+    assert_eq!(set.files(), 0);
+}
+
+#[gpui_kit::test]
+fn a_demo_that_waits_for_start_opens_no_folder_and_no_terminal(cx: &mut TestAppContext) {
+    let set = begin(cx);
+    press(set.cx, "escape");
+    press(set.cx, "cmd-o");
+    assert!(!set.cx.did_prompt_for_paths());
+    press(set.cx, "cmd-n");
+    assert!(set.cx.update(|window, cx| window.has_active_dialog(cx)));
 }

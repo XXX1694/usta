@@ -120,3 +120,16 @@ fn what_was_written_outlives_the_window_and_a_key_is_noticed(cx: &mut TestAppCon
     asks(cx);
     assert!(told(cx).starts_with("It says sk-ant-"));
 }
+
+#[gpui_kit::test]
+fn what_was_posted_is_not_offered_again(cx: &mut TestAppContext) {
+    let cx = report(ROOMS[0], cx);
+    writes("Show the weather.", cx);
+    click(ids::report_drop("sessions"), cx);
+    click(ids::REPORT_OPEN, cx);
+    click(ids::REPORT_CANCEL, cx);
+    asks(cx);
+    let told = told(cx);
+    assert!(!told.contains("weather"), "{told}");
+    assert!(told.contains("Projects:"), "the next report is whole again");
+}

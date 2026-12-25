@@ -2,7 +2,7 @@ use ade_core::OwnKeys;
 use gpui_kit::{Action, App, KeyBinding, Keystroke, OperatingSystem};
 
 use super::refused::{Refusal, has, is_a_key, keys_of_fields, only_key, refusal, same, typed};
-use super::{Quit, every_command, the_palette, usual_bindings};
+use super::{Quit, commands, every_command, the_palette, usual_bindings};
 use crate::prefs;
 
 const OURS: &str = "usta::";
@@ -32,6 +32,11 @@ fn alike(some: &[Keystroke], others: &[Keystroke]) -> bool {
     some.len() == others.len() && some.iter().zip(others).all(|(one, other)| same(one, other))
 }
 
+fn is_behind_a_door(name: &str) -> bool {
+    let mut all = every_command().into_iter();
+    all.any(|command| command.name() == name) && !commands().iter().any(|it| it.name() == name)
+}
+
 fn places(usual: &[KeyBinding]) -> Vec<Place> {
     let everywhere = |name: &str| -> Vec<Keystroke> {
         let bindings = usual.iter().filter(|binding| binding.predicate().is_none());
@@ -40,7 +45,7 @@ fn places(usual: &[KeyBinding]) -> Vec<Place> {
             .filter_map(only_key)
             .collect()
     };
-    let commands = [the_palette()].into_iter().chain(every_command());
+    let commands = [the_palette()].into_iter().chain(commands());
     commands
         .map(|command| {
             let usual = everywhere(command.name());
@@ -88,6 +93,9 @@ impl Layout {
         let mut taken: Vec<Keystroke> = Vec::new();
         let mut chosen: Vec<(&str, Vec<Keystroke>)> = Vec::new();
         for (name, written) in own.written() {
+            if is_behind_a_door(name) {
+                continue;
+            }
             let is_known = self.places.iter().any(|place| place.name == name);
             let keys = written.filter(|_| is_known).and_then(|it| self.read(&it));
             match keys.filter(|keys| !keys.iter().any(|key| has(&taken, key))) {

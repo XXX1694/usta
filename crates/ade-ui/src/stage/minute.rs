@@ -1,6 +1,4 @@
-use ade_core::{
-    BusEvent, BusRecv, EventBus, MINUTE_COMMIT, MINUTE_TASK, SessionId, Shows, Staged, minute, time,
-};
+use ade_core::{BusEvent, BusRecv, EventBus, MINUTE_TASK, SessionId, Shows, Staged, minute, time};
 use ade_mcp::Toolbox;
 use gpui_kit::{App, Context, Entity, Window};
 
@@ -77,6 +75,7 @@ impl Stage {
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.receive(events.into_iter().map(BusRecv::Event).collect(), cx);
             cockpit.stand_in_too(star, cx);
+            cockpit.holds_commits_of(star, true);
             show_git(cockpit, star, cx);
             cockpit.watch_devices(star, cx);
             cockpit.show_panel(PanelTab::Changes, cx);
@@ -100,9 +99,7 @@ impl Stage {
         };
         let is_followed = minute.left_at == Some(Stand::of(self.cockpit.read(cx)));
         self.cockpit.update(cx, |cockpit, cx| {
-            if place == Shows::Changes {
-                cockpit.offer_draft(star, MINUTE_COMMIT.to_owned(), cx);
-            }
+            cockpit.holds_commits_of(star, place != Shows::Changes);
             if !is_followed {
                 return;
             }

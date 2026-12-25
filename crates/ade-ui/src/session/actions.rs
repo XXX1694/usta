@@ -55,7 +55,7 @@ impl SessionView {
         let is_a_decision = matches!(reply, UserReply::Permission { .. });
         if self.cockpit.read(cx).reply(reply) {
             if is_a_decision {
-                tips::did(Tip::Answer, cx);
+                tips::followed(Tip::Answer, cx);
             }
             self.replied.insert(card);
             self.give_back(card, window, cx);

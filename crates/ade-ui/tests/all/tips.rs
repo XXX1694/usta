@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::{AgentStatus, BusEvent, Prefs, SessionId, TaskSession};
+use ade_core::{AgentStatus, BusEvent, Prefs, SessionId, TaskSession, TraceKind, TracePayload};
 use ade_ui::cockpit::Cockpit;
 use ade_ui::prefs::{self, Loaded, SAVE_DELAY};
 use ade_ui::tips::{self, Tip};
@@ -11,11 +11,13 @@ use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::agent::permission;
 use crate::support::keys::{bind, press};
-use crate::support::{feed, frame, open, open_session, project, session};
+use crate::support::wakeups::let_cards_rest;
+use crate::support::{feed, frame, open, open_session, project, session, trace};
 
 const GONE: Duration = Duration::from_millis(900);
 
 struct Set<'a> {
+    shell: Entity<Shell>,
     cockpit: Entity<Cockpit>,
     asking: TaskSession,
     other: TaskSession,
@@ -37,6 +39,7 @@ fn set(cx: &mut TestAppContext) -> Set<'_> {
     permission(&shell, asking.id, cx);
     settles(cx);
     Set {
+        shell,
         cockpit,
         asking,
         other,
@@ -131,7 +134,7 @@ fn who_closes_two_in_a_row_sees_no_more_until_asking(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_demo_and_a_window_that_did_not_ask_show_no_hints(cx: &mut TestAppContext) {
+fn a_demo_shows_no_hints(cx: &mut TestAppContext) {
     let set = set(cx);
     set.cx.update(|window, cx| {
         ade_ui::demo::stand_here(cx);
@@ -139,4 +142,48 @@ fn a_demo_and_a_window_that_did_not_ask_show_no_hints(cx: &mut TestAppContext) {
     });
     settles(set.cx);
     assert!(shown(set.cx).is_empty());
+}
+
+#[gpui_kit::test]
+fn a_window_that_did_not_ask_for_hints_has_none(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let harbor = project("harbor_app");
+    let asking = session(&harbor, "Asks to run", AgentStatus::NeedsYou);
+    let events = vec![
+        BusEvent::Project(Arc::new(harbor)),
+        BusEvent::Session(Arc::new(asking.clone())),
+    ];
+    feed(&shell, cx, events);
+    opens(&shell, asking.id, cx);
+    permission(&shell, asking.id, cx);
+    settles(cx);
+    assert!(shown(cx).is_empty());
+}
+
+#[gpui_kit::test]
+fn a_plan_neither_shows_nor_spends_the_hint_about_a_request(cx: &mut TestAppContext) {
+    let set = set(cx);
+    set.cx.update(|_, cx| {
+        prefs::change(cx, |prefs| prefs.hints.did("next-needs-you"));
+    });
+    let plan = trace(&set.asking, TraceKind::Permission, "Plan ready for review").with_payload(
+        TracePayload::Permission {
+            request_id: "permission-1".to_owned(),
+            tool: "ExitPlanMode".to_owned(),
+            detail: "Add unlock".to_owned(),
+            asked: None,
+            decision: None,
+        },
+    );
+    let other = set.other.id;
+    let mut plan = plan;
+    plan.session_id = other;
+    let card = plan.id;
+    feed(&set.shell, set.cx, vec![BusEvent::Trace(Arc::new(plan))]);
+    opens(&set.shell, other, set.cx);
+    assert!(shown(set.cx).is_empty(), "a plan explains itself");
+    let_cards_rest(set.cx);
+    click(ids::permission_action(card, "allow"), set.cx);
+    opens(&set.shell, set.asking.id, set.cx);
+    assert_eq!(shown(set.cx), ["answer"], "it is still to come");
 }
