@@ -6,6 +6,7 @@ use ade_core::disk;
 const FOLDER: &str = "host";
 const SOCKET: &str = "host.sock";
 const LOCK: &str = "host.lock";
+const BRIDGE: &str = "hook.sock";
 const LOG: &str = "host.log";
 const LONGEST: usize = 103;
 const SEED: u64 = 0xcbf2_9ce4_8422_2325;
@@ -16,6 +17,7 @@ pub struct Place {
     pub data: PathBuf,
     pub folder: PathBuf,
     pub socket: PathBuf,
+    pub store: Option<PathBuf>,
 }
 
 impl Place {
@@ -36,7 +38,19 @@ impl Place {
             data: data.to_owned(),
             folder,
             socket,
+            store: None,
         }
+    }
+
+    pub fn keeping(self, store: &Path) -> Self {
+        Self {
+            store: Some(store.to_owned()),
+            ..self
+        }
+    }
+
+    pub fn bridge(&self) -> PathBuf {
+        self.socket.with_file_name(BRIDGE)
     }
 
     pub(crate) fn lock(&self) -> PathBuf {

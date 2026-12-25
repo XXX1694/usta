@@ -1,6 +1,6 @@
 use std::env;
 use std::io::Write as _;
-use std::path::PathBuf;
+use std::path::Path;
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -9,10 +9,13 @@ use ade_host::{Place, READY, Stopped, claim, run, stop};
 use anyhow::{Context as _, bail};
 
 const IDLE: Duration = Duration::from_secs(60);
-const HELP: &str =
-    "usta-host run --data <folder>\nusta-host stop --data <folder>\nusta-host --version";
+const HELP: &str = "usta-host run --data <folder> [--store <file>]\nusta-host stop --data <folder>\nusta-host --version";
 
 fn main() -> ExitCode {
+    tracing_subscriber::fmt()
+        .with_writer(std::io::stderr)
+        .with_ansi(false)
+        .init();
     let words: Vec<String> = env::args().skip(1).collect();
     match does(&words) {
         Ok(()) => ExitCode::SUCCESS,
@@ -27,8 +30,11 @@ fn does(words: &[String]) -> anyhow::Result<()> {
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     match words.as_slice() {
         ["--version"] => println!("usta-host {}", env!("CARGO_PKG_VERSION")),
-        ["run", "--data", folder] => holds(&Place::of(&PathBuf::from(folder)))?,
-        ["stop", "--data", folder] => ends(&Place::of(&PathBuf::from(folder)))?,
+        ["run", "--data", folder] => holds(&Place::of(Path::new(folder)))?,
+        ["run", "--data", folder, "--store", store] => {
+            holds(&Place::of(Path::new(folder)).keeping(Path::new(store)))?;
+        }
+        ["stop", "--data", folder] => ends(&Place::of(Path::new(folder)))?,
         _ => bail!("{HELP}"),
     }
     Ok(())

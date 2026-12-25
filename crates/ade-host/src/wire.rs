@@ -1,13 +1,14 @@
 mod said;
 
-use ade_core::TerminalId;
+use ade_core::{StoreAsk, TerminalId};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::frame::Frame;
 
 pub use said::{
-    End, Hello, Leaves, Protocol, Refusal, Seen, Shades, Shown, Size, Spawn, Welcome, When,
+    End, Hello, Leaves, LedgerIs, NotWritten, Protocol, Refusal, Seen, Shades, Shown, Size, Spawn,
+    Welcome, When,
 };
 
 pub const PROTOCOL: Protocol = Protocol { major: 1, minor: 0 };
@@ -21,7 +22,7 @@ pub enum WireError {
     Broken(#[from] serde_json::Error),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum ToHost {
     Hello(Hello),
     Spawn(Spawn),
@@ -33,6 +34,7 @@ pub enum ToHost {
     Publish(u64, Vec<u8>),
     Stop(When),
     End(TerminalId),
+    Write(u64, StoreAsk),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,6 +48,8 @@ pub enum ToWindow {
     Heard(u64),
     Leaving(Leaves, usize),
     Refused(Refusal),
+    Written(u64, Option<NotWritten>),
+    Ledger(LedgerIs),
 }
 
 mod kind {
@@ -57,6 +61,7 @@ mod kind {
     pub(super) const RESIZE: u8 = 6;
     pub(super) const PALETTE: u8 = 7;
     pub(super) const PUBLISH: u8 = 8;
+    pub(super) const WRITE: u8 = 9;
     pub(super) const STOP: u8 = 10;
     pub(super) const END: u8 = 12;
     pub(super) const WELCOME: u8 = 65;
@@ -68,6 +73,8 @@ mod kind {
     pub(super) const REFUSED: u8 = 72;
     pub(super) const LAGGED: u8 = 73;
     pub(super) const HEARD: u8 = 74;
+    pub(super) const WRITTEN: u8 = 75;
+    pub(super) const LEDGER: u8 = 76;
 }
 
 fn json(kind: u8, said: &impl Serialize) -> Result<Frame, WireError> {
@@ -75,6 +82,11 @@ fn json(kind: u8, said: &impl Serialize) -> Result<Frame, WireError> {
         kind,
         body: serde_json::to_vec(said)?,
     })
+}
+
+fn json_numbered(kind: u8, number: u64, said: &impl Serialize) -> Result<Frame, WireError> {
+    let said = serde_json::to_vec(said)?;
+    Ok(Frame::new(kind, &[&number.to_be_bytes(), &said]))
 }
 
 fn told<T: DeserializeOwned>(body: &[u8]) -> Result<T, WireError> {
@@ -119,6 +131,7 @@ impl ToHost {
             ToHost::Publish(number, event) => {
                 Ok(Frame::new(kind::PUBLISH, &[&number.to_be_bytes(), event]))
             }
+            ToHost::Write(number, ask) => json_numbered(kind::WRITE, *number, ask),
             ToHost::Stop(when) => json(kind::STOP, when),
             ToHost::End(terminal) => Ok(Frame::new(kind::END, &[&name(*terminal)])),
         }
@@ -142,6 +155,10 @@ impl ToHost {
             kind::PUBLISH => {
                 let (number, event) = numbered(frame)?;
                 ToHost::Publish(number, event.to_vec())
+            }
+            kind::WRITE => {
+                let (number, ask) = numbered(frame)?;
+                ToHost::Write(number, told(ask)?)
             }
             kind::STOP => ToHost::Stop(told(&frame.body)?),
             kind::END => ToHost::End(named(frame)?.0),
@@ -172,6 +189,8 @@ impl ToWindow {
             ToWindow::Heard(number) => Ok(Frame::new(kind::HEARD, &[&number.to_be_bytes()])),
             ToWindow::Leaving(why, stopped) => json(kind::LEAVING, &(why, stopped)),
             ToWindow::Refused(refusal) => json(kind::REFUSED, refusal),
+            ToWindow::Written(number, error) => json_numbered(kind::WRITTEN, *number, error),
+            ToWindow::Ledger(ledger) => json(kind::LEDGER, ledger),
         }
     }
 
@@ -201,6 +220,11 @@ impl ToWindow {
                 ToWindow::Leaving(why, stopped)
             }
             kind::REFUSED => ToWindow::Refused(told(&frame.body)?),
+            kind::WRITTEN => {
+                let (number, error) = numbered(frame)?;
+                ToWindow::Written(number, told(error)?)
+            }
+            kind::LEDGER => ToWindow::Ledger(told(&frame.body)?),
             _ => return Ok(None),
         }))
     }

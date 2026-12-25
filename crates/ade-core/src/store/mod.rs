@@ -1,5 +1,6 @@
 mod activity;
 mod aside;
+mod asks;
 mod codec;
 mod copies;
 mod details;
@@ -28,6 +29,7 @@ use crate::time;
 
 pub use aside::set_aside;
 use aside::{BESIDE, with};
+pub use asks::StoreAsk;
 pub use copies::{Since, StoreCopy, WayBack, way_back};
 pub use details::{Packing, StoreSize};
 pub use manage::{EarlierCount, EarlierTitle};

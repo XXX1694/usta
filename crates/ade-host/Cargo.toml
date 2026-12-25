@@ -18,6 +18,7 @@ name = "usta-host"
 path = "src/main.rs"
 
 [dependencies]
+ade-bridge.workspace = true
 ade-core.workspace = true
 ade-terminal.workspace = true
 anyhow.workspace = true
@@ -27,6 +28,7 @@ serde_json.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "signal"] }
 tracing.workspace = true
+tracing-subscriber.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

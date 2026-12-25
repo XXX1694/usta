@@ -2,7 +2,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use ade_core::{TerminalId, WindowId};
-use ade_host::wire::{End, Hello, PROTOCOL, Shown, Spawn, ToHost, ToWindow, Welcome};
+use ade_host::wire::{End, Hello, LedgerIs, PROTOCOL, Shown, Spawn, ToHost, ToWindow, Welcome};
 use ade_host::{Frame, Place, reach};
 use ade_terminal::{Command, Emulator, GridSize, SpawnOptions};
 use tokio::io::AsyncWriteExt as _;
@@ -64,6 +64,7 @@ impl Window {
                 pid: 0,
                 terminals: Vec::new(),
                 heard: 0,
+                ledger: LedgerIs::Nowhere,
             },
         };
         let hello = Hello {

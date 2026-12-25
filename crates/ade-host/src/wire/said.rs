@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use ade_core::{SessionId, TerminalId, WindowId};
+use ade_core::{SessionId, StoreTrouble, TerminalId, WindowId};
 use ade_terminal::{Command, GridSize, Palette, Rgb, SpawnOptions};
 use serde::{Deserialize, Serialize};
 
@@ -154,6 +154,8 @@ pub struct Welcome {
     pub terminals: Vec<Seen>,
     #[serde(default)]
     pub heard: u64,
+    #[serde(default)]
+    pub ledger: LedgerIs,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -177,4 +179,31 @@ pub struct Refusal {
     #[serde(default)]
     pub terminal: Option<TerminalId>,
     pub why: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NotWritten {
+    pub trouble: StoreTrouble,
+    pub said: String,
+}
+
+impl NotWritten {
+    pub(crate) fn nowhere() -> Self {
+        Self {
+            trouble: StoreTrouble::Unknown,
+            said: "this host has no history".to_owned(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LedgerIs {
+    #[default]
+    Nowhere,
+    Opening {
+        copies: bool,
+    },
+    Open,
+    Shut(NotWritten),
 }

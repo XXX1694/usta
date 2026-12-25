@@ -6,52 +6,13 @@ use ade_core::{
     TracePayload, UserReply, WindowId, wire,
 };
 use ade_host::wire::{ToHost, ToWindow};
-use ade_host::{LONGEST_EVENT, LetterError, Letters, Place, run};
+use ade_host::{LONGEST_EVENT, LetterError, Letters};
 use serde_json::{Value, json};
-use tokio::net::UnixStream;
-use tokio::task::JoinHandle;
 
-use crate::window::{PATIENCE, Window};
+use crate::house::House;
+use crate::window::Window;
 
 const SOON: Duration = Duration::from_millis(200);
-
-struct House {
-    _folder: tempfile::TempDir,
-    place: Place,
-    bus: EventBus,
-    host: JoinHandle<std::io::Result<()>>,
-}
-
-impl Drop for House {
-    fn drop(&mut self) {
-        self.host.abort();
-    }
-}
-
-impl House {
-    async fn stands() -> Self {
-        let folder = tempfile::tempdir().unwrap();
-        let place = Place::of(folder.path());
-        std::fs::create_dir_all(&place.folder).unwrap();
-        let bus = EventBus::new(64);
-        let (own, heard) = (place.clone(), bus.clone());
-        let host = tokio::spawn(async move { run(&own, heard, PATIENCE, || {}).await });
-        while UnixStream::connect(&place.socket).await.is_err() {
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-        Self {
-            _folder: folder,
-            place,
-            bus,
-            host,
-        }
-    }
-
-    async fn lets_in(&self, window: WindowId) -> Window {
-        let stream = UnixStream::connect(&self.place.socket).await.unwrap();
-        Window::greets_as(window, stream).await
-    }
-}
 
 fn state(title: &str) -> BusEvent {
     BusEvent::Session(Arc::new(TaskSession::new(title, "", "/work")))

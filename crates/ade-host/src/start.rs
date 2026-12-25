@@ -1,4 +1,5 @@
-use std::fs::OpenOptions;
+use std::ffi::OsStr;
+use std::fs::{File, OpenOptions};
 use std::io::{self, Read as _};
 use std::os::unix::process::CommandExt as _;
 use std::path::Path;
@@ -13,6 +14,7 @@ use tokio::time::timeout;
 use crate::place::Place;
 
 const READY_WITHIN: Duration = Duration::from_secs(5);
+const LONGEST_LOG: u64 = 1024 * 1024;
 pub const READY: u8 = b'+';
 
 #[derive(Debug, thiserror::Error)]
@@ -33,17 +35,33 @@ pub async fn reach(place: &Place, program: &Path) -> Result<UnixStream, StartErr
     Ok(UnixStream::connect(&place.socket).await?)
 }
 
+fn log_of(place: &Place) -> io::Result<File> {
+    let file = place.log();
+    let is_long = file.metadata().is_ok_and(|log| log.len() > LONGEST_LOG);
+    ade_core::disk::create_own_file(&file)?;
+    let log = OpenOptions::new().append(true).open(&file)?;
+    if is_long {
+        log.set_len(0)?;
+    }
+    Ok(log)
+}
+
+fn store_of(place: &Place) -> Vec<&OsStr> {
+    let store = place.store.as_ref();
+    store.map_or_else(Vec::new, |store| {
+        vec![OsStr::new("--store"), store.as_os_str()]
+    })
+}
+
 async fn starts(place: &Place, program: &Path) -> Result<(), StartError> {
     place.is_made()?;
-    let log = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(place.log())?;
+    let log = log_of(place)?;
     let mut command = Command::new(program);
     command
         .arg("run")
         .arg("--data")
         .arg(&place.data)
+        .args(store_of(place))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(log);

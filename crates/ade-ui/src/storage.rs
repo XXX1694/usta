@@ -3,9 +3,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::{
-    AgentKind, AgentStatus, Cause, EventBus, GateStatus, Held, Recorder, Store, StoreError,
-    StoreTrouble, TaskSession, Trouble, WayBack, disk, go_back, left_aside, renew, spawn_recorder,
-    time, way_back,
+    EventBus, Held, Recorder, Store, StoreError, StoreTrouble, Tidies, WayBack, disk, go_back,
+    left_aside, renew, spawn_recorder, time, way_back,
 };
 use anyhow::{Context as _, Result};
 use tokio::runtime::Handle;
@@ -16,7 +15,8 @@ const FILE_NAME: &str = "usta.db";
 const KEEPING: &str = "keeping the old history";
 const GOING_BACK: &str = "going back to the copy";
 const RESTORED_SESSIONS: usize = 48;
-const ENDED_WITH_USTA: &str = "Ended when Usta quit";
+
+pub use ade_core::rested;
 
 pub fn default_path() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from)?;
@@ -50,10 +50,6 @@ fn data_directory(home: &Path) -> PathBuf {
         .unwrap_or_else(|| home.join(".local/share"))
         .join("usta")
 }
-
-mod tidy;
-
-use tidy::Tidies;
 
 pub struct Stored {
     pub store: Arc<Store>,
@@ -291,44 +287,4 @@ pub fn restore(store: &Store, bus: &EventBus) -> Result<()> {
         bus.publish_session(rested(session));
     }
     Ok(())
-}
-
-fn cut_with_usta(session: &TaskSession) -> Option<Trouble> {
-    let known = session.trouble.clone().filter(|known| known.cut_short);
-    let was_in_a_turn = session.agent == AgentKind::Claude
-        && !session.prompt.is_empty()
-        && matches!(
-            session.agent_status,
-            AgentStatus::Working | AgentStatus::NeedsYou
-        );
-    known.or(was_in_a_turn.then(|| {
-        let mut cut = Trouble::new(Cause::Cut).cutting_short(true);
-        cut.since = session.updated_at;
-        cut
-    }))
-}
-
-pub fn rested(mut session: TaskSession) -> TaskSession {
-    if session.is_active() {
-        let cut = cut_with_usta(&session);
-        let last_words = session.activity.take().filter(|_| {
-            let status = session.agent_status;
-            !session.prompt.is_empty()
-                && matches!(status, AgentStatus::Idle | AgentStatus::ReadyForReview)
-        });
-        session.agent_status = match cut {
-            Some(_) => AgentStatus::Failed,
-            None => AgentStatus::Done,
-        };
-        session.activity = Some(match &cut {
-            Some(trouble) => trouble.cause.brief().to_owned(),
-            None => last_words.unwrap_or_else(|| ENDED_WITH_USTA.to_owned()),
-        });
-        session.trouble = cut;
-        session.attention = None;
-    }
-    if session.gate_status == GateStatus::Running {
-        session.gate_status = GateStatus::NotRun;
-    }
-    session
 }

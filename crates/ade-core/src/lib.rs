@@ -23,11 +23,13 @@ pub mod project;
 pub mod proof;
 pub mod recorder;
 pub mod reply;
+pub mod rested;
 pub mod session;
 pub mod spent;
 pub mod store;
 pub mod team;
 pub mod telemetry;
+pub mod tidies;
 pub mod time;
 pub mod timeline;
 pub mod toil;
@@ -61,16 +63,19 @@ pub use project::{Project, Surface, reordered};
 pub use proof::{Proof, ProvenChange, ProvenCheck, SeenOnDevice};
 pub use recorder::{Recorder, spawn_recorder};
 pub use reply::UserReply;
+pub use rested::rested;
 pub use session::{
     AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession,
 };
 pub use spent::{AgentSpent, Spent};
 pub use store::{
-    EarlierCount, EarlierTitle, Held, LastPage, Packing, Page, PageMark, Since, Store, StoreCopy,
-    StoreSize, WayBack, go_back, left_aside, projects_left_in, renew, set_aside, way_back,
+    EarlierCount, EarlierTitle, Held, LastPage, Packing, Page, PageMark, Since, Store, StoreAsk,
+    StoreCopy, StoreSize, WayBack, go_back, left_aside, projects_left_in, renew, set_aside,
+    way_back,
 };
 pub use team::{Party, Picture, Reel, Standing, Team, Teams, Word, WordKind};
 pub use telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
+pub use tidies::Tidies;
 pub use timeline::{
     FileChange, RowKind, RowLabel, Subagent, SubagentState, Timeline, TimelineChange, TimelineItem,
     ToolRow,

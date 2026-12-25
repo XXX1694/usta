@@ -2,6 +2,7 @@ use std::io;
 use std::sync::Arc;
 use std::time::Duration;
 
+use ade_bridge::Bridge;
 use ade_core::{EventBus, WindowId};
 use tokio::io::{AsyncWriteExt as _, BufReader};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
@@ -10,19 +11,22 @@ use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
 use tokio::time::timeout;
 
+use crate::clerk::{Clerk, Errand};
 use crate::frame::Frame;
 use crate::outbox::{Next, Outbox};
 use crate::place::Place;
 use crate::seats::Seats;
 use crate::stop::{end_all, end_one};
+use crate::tools::NoWindow;
 use crate::windows::Windows;
-use crate::wire::{Hello, Leaves, PROTOCOL, Refusal, ToHost, ToWindow, Welcome, When};
+use crate::wire::{Hello, Leaves, LedgerIs, PROTOCOL, Refusal, ToHost, ToWindow, Welcome, When};
 
 pub const BUILD: &str = env!("CARGO_PKG_VERSION");
 const LAST_WORDS: Duration = Duration::from_secs(1);
 
 struct Host {
     seats: Seats,
+    clerk: Clerk,
     known: Windows,
     windows: watch::Sender<usize>,
     wants_to_stop: watch::Sender<Option<When>>,
@@ -35,11 +39,16 @@ pub async fn run(
     idle: Duration,
     is_ready: impl FnOnce(),
 ) -> io::Result<()> {
+    let bridge = match &place.store {
+        Some(_) => Some(stands_at_its_socket(place, &bus).await?),
+        None => None,
+    };
     let _ = std::fs::remove_file(&place.socket);
     let listener = UnixListener::bind(&place.socket)?;
     ade_core::disk::close_socket(&place.socket)?;
     let host = Arc::new(Host {
         seats: Seats::default(),
+        clerk: Clerk::sits_down(bus.clone(), place.store.clone()),
         known: Windows::on(bus),
         windows: watch::Sender::new(0),
         wants_to_stop: watch::Sender::new(None),
@@ -72,10 +81,23 @@ pub async fn run(
     drop(listener);
     let _ = std::fs::remove_file(&place.socket);
     let stopped = end_all(&host.seats).await;
+    if let Some(bridge) = bridge {
+        bridge.ending().settles().await;
+    }
+    host.clerk.finishes().await;
     host.everyone.send_replace(Some((why, stopped)));
     let mut windows = host.windows.subscribe();
     let _ = timeout(LAST_WORDS, windows.wait_for(|count| *count == 0)).await;
     Ok(())
+}
+
+async fn stands_at_its_socket(place: &Place, bus: &EventBus) -> io::Result<Bridge> {
+    let tools = Arc::new(NoWindow);
+    let bridge = Bridge::start_at_a_socket(&place.bridge(), &place.data, bus.clone(), tools)
+        .await
+        .map_err(io::Error::other)?;
+    bridge.address().announce()?;
+    Ok(bridge)
 }
 
 fn is_ours(stream: &UnixStream) -> bool {
@@ -120,13 +142,14 @@ impl Host {
         }
     }
 
-    fn welcome(&self, heard: u64) -> ToWindow {
+    fn welcome(&self, heard: u64, ledger: LedgerIs) -> ToWindow {
         ToWindow::Welcome(Welcome {
             protocol: PROTOCOL,
             build: BUILD.to_owned(),
             pid: std::process::id(),
             terminals: self.seats.seen(),
             heard,
+            ledger,
         })
     }
 
@@ -142,15 +165,23 @@ impl Host {
                     tracing::warn!("a window speaks another protocol");
                 }
                 *who = Some(window);
+                let ledger = self.clerk.ledger();
                 self.known
-                    .welcomes(window, outbox, |heard| self.welcome(heard));
+                    .welcomes(window, outbox, ledger, |heard, ledger| {
+                        self.welcome(heard, ledger)
+                    });
             }
             ToHost::Publish(number, event) => {
-                let heard = who.and_then(|window| self.known.says(window, number, &event));
+                let heard =
+                    who.and_then(|window| self.known.says(window, number, &event, &self.clerk));
                 match heard {
                     Some(heard) => outbox.say(ToWindow::Heard(heard)),
                     None => refuses(None, "say hello first".to_owned()),
                 }
+            }
+            ToHost::Write(number, ask) => {
+                let errand = Errand::Writes(number, ask, Arc::clone(outbox));
+                self.clerk.takes(errand);
             }
             ToHost::Spawn(spawn) => {
                 if let Err(why) = self.seats.begins(&spawn, outbox) {

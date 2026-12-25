@@ -2,11 +2,13 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ade_core::{Arrives, BusEvent, BusRecv, Crossing, EventBus, Way, WindowId, wire};
+use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
+use crate::clerk::{Clerk, Errand};
 use crate::letters::LONGEST_EVENT;
 use crate::outbox::Outbox;
-use crate::wire::ToWindow;
+use crate::wire::{LedgerIs, ToWindow};
 
 const MOST_REMEMBERED: usize = 64;
 
@@ -52,12 +54,24 @@ fn told(event: &BusEvent) -> ToWindow {
     }
 }
 
-async fn carries(mut crossing: Crossing, outbox: Arc<Outbox>) {
+async fn carries(
+    mut crossing: Crossing,
+    mut ledger: watch::Receiver<LedgerIs>,
+    outbox: Arc<Outbox>,
+) {
+    let mut may_change = true;
     loop {
-        let said = match crossing.leaves().await {
-            BusRecv::Event(event) => told(&event),
-            BusRecv::Lagged(count) => ToWindow::Lagged(count),
-            BusRecv::Closed => return,
+        let said = tokio::select! {
+            biased;
+            changed = ledger.changed(), if may_change => {
+                may_change = changed.is_ok();
+                ToWindow::Ledger(ledger.borrow_and_update().clone())
+            }
+            left = crossing.leaves() => match left {
+                BusRecv::Event(event) => told(&event),
+                BusRecv::Lagged(count) => ToWindow::Lagged(count),
+                BusRecv::Closed => return,
+            },
         };
         outbox.has_room().await;
         outbox.say(said);
@@ -80,7 +94,8 @@ impl Windows {
         &self,
         window: WindowId,
         outbox: &Arc<Outbox>,
-        welcome: impl FnOnce(u64) -> ToWindow,
+        mut ledger: watch::Receiver<LedgerIs>,
+        welcome: impl FnOnce(u64, LedgerIs) -> ToWindow,
     ) {
         let mut all = self.all();
         all.clock += 1;
@@ -89,16 +104,23 @@ impl Windows {
         known.seen = now;
         known.bridge = None;
         let crossing = self.bus.crossing(Way::ToAWindow);
-        outbox.say(welcome(known.heard));
+        let now = ledger.borrow_and_update().clone();
+        outbox.say(welcome(known.heard, now));
         known.bridge = Some(Bridge {
             arrives: crossing.arrives(),
             outbox: Arc::clone(outbox),
-            carries: tokio::spawn(carries(crossing, Arc::clone(outbox))),
+            carries: tokio::spawn(carries(crossing, ledger, Arc::clone(outbox))),
         });
         all.forgets_the_oldest();
     }
 
-    pub(crate) fn says(&self, window: WindowId, number: u64, written: &[u8]) -> Option<u64> {
+    pub(crate) fn says(
+        &self,
+        window: WindowId,
+        number: u64,
+        written: &[u8],
+        clerk: &Clerk,
+    ) -> Option<u64> {
         let mut all = self.all();
         let known = all.known.get_mut(&window)?;
         if number <= known.heard {
@@ -110,7 +132,7 @@ impl Windows {
         match wire::read(written) {
             Ok(event) => {
                 if let Some(arrives) = arrives {
-                    arrives.publish(event);
+                    clerk.takes(Errand::Tells(arrives, event));
                 }
             }
             Err(error) => tracing::warn!(%error, "a window said what the host cannot read"),
