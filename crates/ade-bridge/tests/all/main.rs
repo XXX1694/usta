@@ -17,6 +17,7 @@ mod ended;
 mod endings;
 mod events;
 mod expired;
+mod fallen;
 mod forwarder;
 mod gate_memory;
 mod gates;
