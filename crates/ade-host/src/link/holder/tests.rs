@@ -97,8 +97,9 @@ async fn an_end_is_asked_for_again_until_the_program_is_gone() {
             .is_err()
     );
     let alive = welcome(broken.terminal, None);
-    assert_eq!(broken.holder.unsaid.again(&alive), [end.clone()]);
-    assert_eq!(broken.holder.unsaid.again(&alive), [end]);
+    let end = [end];
+    assert_eq!(broken.holder.unsaid.again(&alive), end);
+    assert_eq!(broken.holder.unsaid.again(&alive), end, "until it is gone");
     let ended = End {
         code: Some(0),
         signal: None,
