@@ -34,6 +34,18 @@ pub(crate) fn about_an_app_at_rest(session: SessionId, command: &str) -> Fault {
     .quiet()
 }
 
+pub(crate) fn about_a_copy_at_rest(session: SessionId, command: &str, port: u16) -> Fault {
+    Fault::new(
+        "copy-at-rest",
+        IconName::Play,
+        say::fault::not_running,
+        move || say::fault::a_page_of_its_own(port),
+    )
+    .mended_by(Mend::RunApp(session))
+    .by_command(command)
+    .quiet()
+}
+
 pub(crate) fn about_an_ended_app(
     session: SessionId,
     printed: &str,
@@ -133,6 +145,7 @@ mod tests {
             ended("boom"),
             about_an_app_that_never_ran(SessionId::new(), long),
             about_an_app_at_rest(SessionId::new(), long),
+            about_a_copy_at_rest(SessionId::new(), long, 42_010),
         ];
         rules::hold_for(&faults);
         assert!(faults.iter().all(|fault| fault.answer().is_some()));

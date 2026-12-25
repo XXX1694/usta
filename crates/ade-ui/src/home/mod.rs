@@ -1,7 +1,10 @@
+mod answering;
 mod ask;
+mod away;
 mod choice;
 mod cut;
 mod flow;
+mod granting;
 mod held;
 mod keys;
 pub(crate) mod leaf;
@@ -28,9 +31,10 @@ use ade_words as say;
 use chrono::{DateTime, Utc};
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Entity, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Entity, FocusHandle, TestSupportExt, Window, div};
 
 use self::ask::Ask;
+use self::away::Away;
 use self::flow::Flow;
 use self::keys::{Keys, Spot};
 use self::leaf::Columns;
@@ -80,6 +84,10 @@ impl Entry {
         }
     }
 
+    fn can_be_reviewed(&self) -> bool {
+        self.line.sign == Sign::Ready && self.has_its_change
+    }
+
     fn waits_for_an_answer(&self) -> bool {
         self.session.agent_status == AgentStatus::NeedsYou && self.session.trouble.is_none()
     }
@@ -107,7 +115,26 @@ fn still_reading(is_copying: bool, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> AnyElement {
+fn takes_the_keyboard(is_free: bool, window: &mut Window, cx: &mut App) -> FocusHandle {
+    let mut has_just_opened = false;
+    let root = window.use_keyed_state(ids::HOME_ROOT, cx, |_, cx| {
+        has_just_opened = true;
+        cx.focus_handle()
+    });
+    let root = root.read(cx).clone();
+    if has_just_opened && is_free {
+        let opened = root.clone();
+        window.defer(cx, move |window, cx| window.focus(&opened, cx));
+    }
+    root
+}
+
+pub fn home(
+    cockpit: &Entity<Cockpit>,
+    is_free: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
     if cockpit.read(cx).is_reading_the_store() {
         return still_reading(cockpit.read(cx).is_copying_the_store(), cx);
     }
@@ -117,7 +144,8 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
     let now = time::now();
     let columns = Columns::of(center_width(cockpit, cx));
     let leaf = columns.leaf;
-    let entries = entries(cockpit, cx);
+    let away = Away::of(cockpit, window, cx);
+    let entries = entries(cockpit, &away, cx);
     let is_empty = entries.is_empty();
     let quiet = Quiet::of(cockpit, columns, is_empty, window, cx);
     let stand = Stand::of(&entries);
@@ -146,6 +174,7 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
         held: &ask.held,
         keys: &keys,
         columns,
+        away: &away,
     };
     let rows = flow.rows(items, window, cx);
     let projects = quiet.drawn(cockpit, &keys, now, window, cx);
@@ -161,11 +190,13 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
         .children(begin)
         .children(question)
         .child(rows);
-    let (scroll, held) = (keys.scroll(cx), ask.held.clone());
+    let (scroll, held, answers) = (keys.scroll(cx), ask.held.clone(), cockpit.clone());
+    let root = takes_the_keyboard(is_free, window, cx);
     div()
         .size_full()
+        .track_focus(&root)
         .on_key_down(move |event, window, cx| {
-            if choice::walked(&held, event, window, cx) {
+            if choice::walked((&held, &answers, &keys), event, window, cx) {
                 cx.stop_propagation();
             } else {
                 keys.walked(event, window, cx);
@@ -185,7 +216,7 @@ pub(crate) fn center_width(cockpit: &Entity<Cockpit>, cx: &App) -> gpui_kit::Pix
     }
 }
 
-fn entries(cockpit: &Entity<Cockpit>, cx: &App) -> Vec<Entry> {
+fn entries(cockpit: &Entity<Cockpit>, away: &Away, cx: &App) -> Vec<Entry> {
     let (cockpit, now) = (cockpit.read(cx), time::now());
     let shown = cockpit.state().on_home();
     let mut folders: HashMap<&Path, usize> = HashMap::new();
@@ -195,8 +226,12 @@ fn entries(cockpit: &Entity<Cockpit>, cx: &App) -> Vec<Entry> {
     let is_alone = |session: &TaskSession| folders.get(&*session.project_root) == Some(&1);
     let mut entries: Vec<Entry> = shown
         .iter()
-        .map(|session| Entry::of(session, is_alone(session), cockpit, now))
+        .map(|session| away.places(Entry::of(session, is_alone(session), cockpit, now)))
         .collect();
-    entries.sort_by_key(|entry| HomeKey::ORDER.iter().position(|key| *key == entry.section));
+    entries.sort_by_key(|entry| {
+        let section = HomeKey::ORDER.iter().position(|key| *key == entry.section);
+        let is_fine = entry.section == HomeKey::Away && entry.line.sign != Sign::Failed;
+        (section, is_fine)
+    });
     entries
 }

@@ -3,6 +3,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use ade_core::{BusEvent, Held, StoreError, StoreTrouble};
+use ade_words as say;
 use gpui_kit::{App, AppContext as _, Context, Task};
 use tokio::sync::watch;
 
@@ -16,7 +17,6 @@ use crate::prefs;
 use crate::storage::{Opening, Shut};
 
 const TRIES_EVERY: Duration = Duration::from_secs(5);
-const NOT_BEGUN: &str = "A new history could not begin";
 pub(super) const LASTS: Duration = Duration::from_secs(3);
 
 pub type Door = Rc<dyn Fn(Opening, &mut App)>;
@@ -167,13 +167,18 @@ impl Cockpit {
     pub(crate) fn history_stays_as_it_is(&mut self, why: StoreTrouble, cx: &mut Context<Self>) {
         self.keeping.opening = false;
         let advice = match why {
-            StoreTrouble::Full => "Free some space on the disk first. The old one stays in use.",
-            StoreTrouble::Closed => {
-                "Usta may not write in its own folder. The old one stays in use."
-            }
-            _ => "The old one stays in use. Try again, or restart Usta.",
+            StoreTrouble::Full => say::cockpit::free_some_space_on(),
+            StoreTrouble::Closed => say::cockpit::usta_may_not_write(),
+            _ => say::cockpit::old_one_stays_in(),
         };
-        self.report(Trouble::new("history-anew", NOT_BEGUN, advice), cx);
+        self.report(
+            Trouble::new(
+                "history-anew",
+                say::cockpit::new_history_could_not(),
+                advice,
+            ),
+            cx,
+        );
         cx.notify();
     }
 

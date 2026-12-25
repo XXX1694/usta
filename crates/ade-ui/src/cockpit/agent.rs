@@ -6,7 +6,7 @@ use ade_core::{
     AgentKind, AgentStatus, Cause, ProjectId, SessionChange, SessionId, TaskSession, enclosed,
 };
 use ade_project::{Ground, has_its_own_status_line};
-use ade_words::Told;
+use ade_words::{self as say, Told};
 use gpui_kit::{App, AppContext as _, Context, Entity, Window};
 
 use super::{CenterView, Cockpit, Trouble, nothing_was_said};
@@ -14,21 +14,17 @@ use crate::terminal::TerminalView;
 use crate::trouble::GO_ON;
 
 const SUBMIT_DELAY: Duration = Duration::from_millis(150);
-const NOT_SENT: &str = "The message was not sent";
-const PRESS_ENTER: &str =
-    "The agent started asking something. Answer it, then press Enter in the terminal.";
-const ANSWER_FIRST: &str = "Claude Code asks something in its terminal. Answer it there first.";
-const NOT_INSTALLED: &str = "Usta cannot hear Claude Code in this project";
-const NOT_REMOVED: &str = "Usta's lines stay in the project's settings";
-const HARMLESS: &str =
-    "They do nothing without Usta. To remove them, open .claude/settings.local.json.";
 const ESCAPE: &str = "\u{1b}";
 const MENU_CLOSES: Duration = Duration::from_millis(250);
 
 const SCRIPT_NAME: &str = "usta-hook";
 
 pub(super) fn lines_stay(project: ProjectId) -> Trouble {
-    Trouble::new(format!("hooks-{project}"), NOT_REMOVED, HARMLESS)
+    Trouble::new(
+        format!("hooks-{project}"),
+        say::cockpit::ustas_lines_stay_in(),
+        say::cockpit::they_do_nothing_without(),
+    )
 }
 
 struct Hooks {
@@ -139,7 +135,11 @@ impl Cockpit {
             match hooks.ground {
                 Some(ground) => self.learn_ground(project, Some(ground), cx),
                 None => self.report(
-                    Trouble::new(format!("hooks-{project}"), NOT_INSTALLED, said),
+                    Trouble::new(
+                        format!("hooks-{project}"),
+                        say::cockpit::usta_cannot_hear_claude(),
+                        said,
+                    ),
                     cx,
                 ),
             }
@@ -154,7 +154,7 @@ impl Cockpit {
         let job = cx.background_spawn(async move {
             installer.remove(&root).err().map(|error| {
                 tracing::warn!(%error, root = %root.display(), "Claude Code hooks were not removed");
-                Trouble::new(format!("hooks-{}", root.display()), NOT_REMOVED, HARMLESS)
+                Trouble::new(format!("hooks-{}", root.display()), say::cockpit::ustas_lines_stay_in(), say::cockpit::they_do_nothing_without())
             })
         });
         cx.spawn(async move |this, cx| {
@@ -217,7 +217,11 @@ impl Cockpit {
             return self.paste(session, view, text, cx);
         }
         self.report(
-            Trouble::new(format!("unsent-{session}"), NOT_SENT, ANSWER_FIRST),
+            Trouble::new(
+                format!("unsent-{session}"),
+                say::cockpit::message_was_not_sent(),
+                say::cockpit::claude_code_asks_something(),
+            ),
             cx,
         );
         if text != GO_ON {
@@ -268,7 +272,11 @@ impl Cockpit {
             self.expect_an_answer(session, text, cx);
         } else {
             self.report(
-                Trouble::new(format!("unsent-{session}"), NOT_SENT, PRESS_ENTER),
+                Trouble::new(
+                    format!("unsent-{session}"),
+                    say::cockpit::message_was_not_sent(),
+                    say::cockpit::agent_started_asking_something(),
+                ),
                 cx,
             );
         }

@@ -1,4 +1,5 @@
 use ade_core::{AgentStatus, GateStatus, Project, TaskSession, time};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
@@ -12,10 +13,11 @@ use crate::column_head::{self, Rule};
 use crate::emblem::emblem;
 use crate::figures::quiet_stat;
 use crate::ids;
+use crate::status::gate_label;
 use crate::status::{Tone, gate_sign, status_label};
 use crate::theme::layout;
 use crate::tokens::{Type, sheet, size, space};
-use crate::widgets::{dot, gate_label};
+use crate::widgets::dot;
 
 impl SessionView {
     pub(super) fn header(
@@ -42,8 +44,8 @@ impl SessionView {
         let panel = self.cockpit.clone();
         let place = place(session, project);
         let hint = match place.is_empty() {
-            true => session.title.clone(),
-            false => format!("{}\n{place}", session.title),
+            true => session.shown_title().to_owned(),
+            false => format!("{}\n{place}", session.shown_title()),
         };
         let status = match session.waits_for_time(time::now()) {
             true => AgentStatus::Idle,
@@ -62,7 +64,7 @@ impl SessionView {
                         true => title.text_ellipsis().line_clamp(2),
                         false => title.truncate(),
                     })
-                    .child(SharedString::from(session.title.clone())),
+                    .child(SharedString::from(session.shown_title().to_owned())),
             )
             .when(!place.is_empty() && !tight, |name| {
                 name.child(
@@ -122,7 +124,11 @@ impl SessionView {
                         } else {
                             IconName::Pin
                         })
-                        .tooltip(if pinned { "Unpin" } else { "Pin" })
+                        .tooltip(if pinned {
+                            say::session::unpin()
+                        } else {
+                            say::session::pin()
+                        })
                         .on_click(move |_, _, cx| {
                             pin.update(cx, |cockpit, cx| cockpit.toggle_pin(id, cx));
                         })
@@ -137,9 +143,9 @@ impl SessionView {
                             IconName::PanelRightClose
                         })
                         .tooltip(if collapsed {
-                            "Show panel"
+                            say::session::show_panel()
                         } else {
-                            "Hide panel"
+                            say::session::hide_panel()
                         })
                         .on_click(move |_, _, cx| {
                             panel.update(cx, |cockpit, cx| cockpit.toggle_panel(cx));
@@ -161,7 +167,7 @@ fn place(session: &TaskSession, project: Option<&Project>) -> String {
     [
         project.map(|project| project.name.clone()),
         session.branch.clone(),
-        session.slot.map(|slot| format!("worktree {slot}")),
+        session.slot.map(say::session::worktree),
     ]
     .into_iter()
     .flatten()

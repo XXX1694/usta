@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use ade_core::{EventId, TraceEvent, enclosed};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::scroll::ScrollableElement;
@@ -19,13 +20,11 @@ use super::reader::to_the_end;
 use super::sheet::rule;
 use super::shelf::enclosed_files;
 use crate::fill;
-use crate::format::counted;
 use crate::ids;
 use crate::theme::layout;
 use crate::tokens::{Type, face, inner_ring, radius, sheet, size, space};
 use crate::widgets::inline_icon;
 
-const LESS: &str = "Show less";
 const ROW_CHARS: usize = 72;
 const FOLDS_OVER: usize = 14;
 const FOLDED_ROWS: usize = 11;
@@ -104,8 +103,8 @@ fn beginning(text: &str) -> Vec<String> {
 
 fn all_of(text: &str) -> String {
     match written(text).count() {
-        0 | 1 => format!("Show all {}", counted(text.chars().count(), "character")),
-        lines => format!("Show all {}", counted(lines, "line")),
+        0 | 1 => say::session::show_all_characters(text.chars().count()),
+        lines => say::session::show_all_lines(lines),
     }
 }
 
@@ -185,7 +184,7 @@ fn more(
     let hover = fill::hover(cx);
     let (ringed, sight) = keys;
     let (label, icon) = if open {
-        (LESS.to_owned(), IconName::ChevronDown)
+        (say::session::show_less().to_owned(), IconName::ChevronDown)
     } else {
         (all_of(text), IconName::ChevronRight)
     };

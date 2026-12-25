@@ -1,10 +1,10 @@
 use ade_core::{Cause, Limit, Trouble};
+use ade_words as say;
 use chrono::{DateTime, Utc};
 
 const USAGE: &str = "https://claude.ai/settings/usage";
 const BILLING: &str = "https://claude.ai/settings/billing";
 const KEY_BILLING: &str = "https://platform.claude.com/settings/billing";
-const FIND_THE_FOLDER: &str = "Find the folder…";
 const ON_HOLD: &str = "https://claude.ai/restricted";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,22 +33,22 @@ impl Act {
 
     pub fn label(self) -> &'static str {
         match self {
-            Act::GoOn => "Continue",
-            Act::Resume => "Resume",
-            Act::StartAgain => "Start again",
-            Act::SignIn => "Sign in…",
-            Act::Install => "Install Claude Code…",
-            Act::InstallHooks => "Install hooks",
-            Act::PickModel => "Choose another model",
-            Act::Compact => "Compact",
-            Act::EditMessage => "Edit message",
-            Act::SendAgain => "Send again",
-            Act::ShowTerminal => "Show terminal",
-            Act::AnswerThere => "Answer in terminal",
-            Act::OpenShell => "Open terminal",
-            Act::OpenPage(USAGE) => "Open usage settings",
-            Act::OpenPage(ON_HOLD) => "Open account page",
-            Act::OpenPage(_) => "Open billing",
+            Act::GoOn => say::trouble::go_on(),
+            Act::Resume => say::trouble::resume(),
+            Act::StartAgain => say::trouble::start_again(),
+            Act::SignIn => say::trouble::sign_in_dots(),
+            Act::Install => say::trouble::install_claude_code_dots(),
+            Act::InstallHooks => say::trouble::install_hooks(),
+            Act::PickModel => say::trouble::choose_another_model(),
+            Act::Compact => say::trouble::compact(),
+            Act::EditMessage => say::trouble::edit_message(),
+            Act::SendAgain => say::trouble::send_again(),
+            Act::ShowTerminal => say::trouble::show_terminal(),
+            Act::AnswerThere => say::trouble::answer_in_terminal(),
+            Act::OpenShell => say::trouble::open_terminal(),
+            Act::OpenPage(USAGE) => say::trouble::open_usage_settings(),
+            Act::OpenPage(ON_HOLD) => say::trouble::open_account_page(),
+            Act::OpenPage(_) => say::trouble::open_billing(),
             Act::Repair(label) => label,
         }
     }
@@ -121,7 +121,9 @@ pub fn acts(trouble: &Trouble, now: DateTime<Utc>, case: Case) -> Acts {
         Cause::Unknown => looking(Acts::only(on)),
         Cause::NotInstalled => Acts::only(Act::Install),
         Cause::NotStarted => looking(Acts::only(Act::StartAgain)),
-        Cause::FolderMissing => Acts::only(Act::StartAgain).and(Act::Repair(FIND_THE_FOLDER)),
+        Cause::FolderMissing => {
+            Acts::only(Act::StartAgain).and(Act::Repair(say::trouble::find_folder_dots()))
+        }
         Cause::FolderRefused | Cause::ConversationGone => Acts::only(Act::StartAgain),
         Cause::Crashed { .. } | Cause::Killed { .. } | Cause::Cut => Acts::only(going_on),
     }

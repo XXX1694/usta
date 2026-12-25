@@ -1,5 +1,6 @@
 use ade_core::{ProjectId, SessionId};
-use ade_project::{ProjectError, Run};
+use ade_project::{ProjectError, Run, on_port};
+use ade_words as say;
 use gpui_kit::{App, Context, Window};
 
 use super::{Cockpit, PanelTab, ProjectSetup};
@@ -21,9 +22,6 @@ impl RunState {
         }
     }
 }
-
-const RUN_CHANGED_MEANWHILE: &str =
-    "The run commands in .ade/config.toml changed while you were looking. Read them again.";
 
 impl ProjectSetup {
     pub fn run_reviewed(&self) -> bool {
@@ -47,14 +45,17 @@ impl Cockpit {
         setup.approved_run.as_ref().filter(|_| setup.run_reviewed())
     }
 
-    pub fn preview_address(&self, session: SessionId) -> Option<&str> {
-        self.servers
-            .stands_at(session)
-            .or_else(|| self.planned_address(session))
+    pub fn preview_address(&self, session: SessionId) -> Option<String> {
+        let said = self.servers.stands_at(session).map(str::to_owned);
+        said.or_else(|| self.planned_address(session))
     }
 
-    pub(super) fn planned_address(&self, session: SessionId) -> Option<&str> {
-        self.setup_of(session)?.config.run.preview.as_deref()
+    pub(super) fn planned_address(&self, session: SessionId) -> Option<String> {
+        let planned = self.setup_of(session)?.config.run.preview.as_deref()?;
+        if self.copy_of(session).is_none() || on_port(planned, 0).is_none() {
+            return Some(planned.to_owned());
+        }
+        on_port(planned, self.port_of(session)?.first)
     }
 
     pub fn project_setup_command(&self, project: ProjectId) -> Option<&str> {
@@ -81,10 +82,8 @@ impl Cockpit {
         let Some(command) = self.reviewed_run(session).and_then(|run| run.dev.clone()) else {
             return RunState::Unreviewed;
         };
-        if self
-            .terminals
-            .read(cx)
-            .is_running_named(session, RUN_TAB, cx)
+        let terminals = self.terminals.read(cx);
+        if self.is_asking_for_its_port(session) || terminals.is_running_named(session, RUN_TAB, cx)
         {
             RunState::Running(command)
         } else {
@@ -92,7 +91,7 @@ impl Cockpit {
         }
     }
 
-    fn run_named(
+    pub(super) fn run_named(
         &mut self,
         session: SessionId,
         name: &'static str,
@@ -120,8 +119,12 @@ impl Cockpit {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let line = self.run_state(session, cx).command().map(str::to_owned);
-        if !self.run_named(session, RUN_TAB, line, window, cx) {
+        let Some(line) = self.run_state(session, cx).command().map(str::to_owned) else {
+            return false;
+        };
+        if !self.runs_on_its_port(session, &line, window, cx)
+            && !self.run_named(session, RUN_TAB, Some(line), window, cx)
+        {
             return false;
         }
         self.starts_anew(session);
@@ -191,6 +194,7 @@ impl Cockpit {
     }
 
     pub fn stop_dev(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        self.needs_no_port(session);
         self.terminals.update(cx, |terminals, cx| {
             terminals.stop_named(session, RUN_TAB, cx)
         });
@@ -221,7 +225,9 @@ impl Cockpit {
             project,
             move |place| {
                 if place.config()?.run.commands() != seen.commands() {
-                    return Err(ProjectError::Invalid(RUN_CHANGED_MEANWHILE.to_owned()));
+                    return Err(ProjectError::Invalid(
+                        say::cockpit::run_commands_in_ade().to_owned(),
+                    ));
                 }
                 place.approvals()?.approve_run(place.project, &seen)
             },

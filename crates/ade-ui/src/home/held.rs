@@ -5,7 +5,7 @@ use ade_core::{EventId, SessionId};
 use gpui_kit::{App, FocusHandle, Pixels};
 
 use super::Entry;
-use super::wants::Wants;
+use super::wants::{Choice, Wants};
 use crate::motion::opened;
 use crate::session::cards::Rest;
 use crate::tokens::motion::{OPENS, REST, TURN};
@@ -29,6 +29,7 @@ pub(super) struct Held {
     pub(super) chosen: Option<SessionId>,
     pub(super) sent: Option<Sent>,
     pub(super) since: Option<Instant>,
+    pub(super) is_in_sight: bool,
     last: Option<(Entry, Wants)>,
     shown: Option<SessionId>,
     height: Option<Pixels>,
@@ -92,11 +93,13 @@ impl Held {
         let sent = self.sent?;
         let is_fresh = at.saturating_duration_since(sent.at) < TURN;
         let last = self.last.as_ref().filter(|_| is_fresh);
-        let answered = |(_, wants): &&(Entry, Wants)| {
-            let choice = wants.choice.as_ref();
-            choice.is_some_and(|choice| choice.card == sent.card)
-        };
+        let answered = |(_, wants): &&(Entry, Wants)| wants.card() == Some(sent.card);
         last.filter(answered).cloned()
+    }
+
+    pub(super) fn asks(&self) -> Option<(SessionId, Choice)> {
+        let (entry, wants) = self.last.as_ref()?;
+        Some((entry.session.id, wants.choice.clone()?))
     }
 
     pub(super) fn measured(&mut self, height: Pixels) -> bool {

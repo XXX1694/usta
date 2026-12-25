@@ -99,7 +99,11 @@ fn an_older_store_with_duplicate_folders_keeps_the_oldest_project_and_its_sessio
         let connection = Connection::open(&path).unwrap();
         connection
             .execute_batch(
-                "DROP INDEX projects_by_root;
+                "DROP TABLE heard_words;
+                 DROP TABLE heard_events;
+                 DROP INDEX sessions_not_heard;
+                 ALTER TABLE sessions DROP COLUMN heard;
+                 DROP INDEX projects_by_root;
                  ALTER TABLE sessions DROP COLUMN effort;
                  ALTER TABLE sessions DROP COLUMN orchestrates;
                  ALTER TABLE sessions DROP COLUMN given_title;
@@ -132,7 +136,8 @@ fn an_older_store_with_duplicate_folders_keeps_the_oldest_project_and_its_sessio
                  DROP TRIGGER deleted_session_event;
                  DROP TRIGGER deleted_session_activity;
                  DROP TRIGGER deleted_session_handoff;
-                 DROP TABLE deleted_sessions;",
+                 DROP TABLE deleted_sessions;
+                 DROP TABLE copy_ports;",
             )
             .unwrap();
         connection
@@ -153,7 +158,7 @@ fn an_older_store_with_duplicate_folders_keeps_the_oldest_project_and_its_sessio
 
     let store = Store::open(&path).unwrap();
 
-    assert_eq!(store.schema_version().unwrap(), 13);
+    assert_eq!(store.schema_version().unwrap(), 15);
     assert_eq!(names(&store), ["ledger", "atlas"]);
     let moved = store.session(on_copy.id).unwrap().unwrap();
     assert_eq!(moved.project_id, Some(oldest.id));

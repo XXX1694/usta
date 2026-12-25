@@ -3,6 +3,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_draw::{Body, Figure, Point as Spot};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, Sizable as _, WindowExt as _, h_flex, v_flex};
@@ -257,7 +258,7 @@ impl Large {
                     .ghost()
                     .xsmall()
                     .label(format!("{}%", (scale * 100.0).round()))
-                    .tooltip("Fit to the window")
+                    .tooltip(say::window::fit_to_window())
                     .on_click(cx.listener(|large, _, _, cx| large.fit(cx))),
             )
             .child(menu::button(ids::LARGE_MORE.into(), &self.sheet, true))
@@ -266,7 +267,7 @@ impl Large {
                     .ghost()
                     .xsmall()
                     .icon(IconName::X)
-                    .tooltip("Close")
+                    .tooltip(say::window::close())
                     .on_click(|_, window, cx| window.close_dialog(cx)),
             )
     }

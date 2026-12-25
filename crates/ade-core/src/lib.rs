@@ -16,10 +16,12 @@ pub mod ids;
 pub mod journal;
 pub mod layout;
 pub mod letter;
+pub mod listens;
 pub mod made;
 pub mod model;
 pub mod open_files;
 pub mod prefs;
+mod private;
 pub mod project;
 pub mod proof;
 pub mod queue;
@@ -40,6 +42,7 @@ pub mod toll;
 pub mod trace;
 pub mod trouble;
 pub mod unsent;
+mod untitled;
 pub mod veil;
 pub mod wire;
 pub mod wish;
@@ -51,7 +54,7 @@ pub use bus::{
     Arrives, BusEvent, BusQueue, BusRecv, BusSubscription, Crossing, EventBus, Listening, Way,
 };
 pub use change::SessionChange;
-pub use checkpoint::{Checkpoint, CheckpointNews, GoBack, WentBack};
+pub use checkpoint::{Checkpoint, CheckpointNews, Foreseen, GoBack, Mine, Moment, Stays, WentBack};
 pub use child_output::{ChildOutput, output_of};
 pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged};
 pub use error::{StoreError, StoreTrouble};
@@ -62,16 +65,18 @@ pub use ids::{
 };
 pub use layout::{LAYOUT_FILE, Layout, WindowPlace};
 pub use letter::{Delivery, Letter};
+pub use listens::Listens;
 pub use made::{Claim, GitCommand};
 pub use model::{Effort, ModelChoice};
 pub use open_files::allow_many_files;
 pub use prefs::{Density, LookChoice, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, TextSize};
+pub use private::is_private;
 pub use project::{Project, Surface, reordered};
-pub use proof::{Proof, ProvenChange, ProvenCheck, SeenOnDevice};
+pub use proof::{Ended, Evidence, Proof, ProvenChange, ProvenCheck, SeenOnDevice, Tone};
 pub use queue::{
-    AfterRule, DraftRefused, MOST_AT_ONCE, MOST_RESETS, Move, NotNow, PlanSeen, PlanWindow,
-    QueueAsk, QueueDo, QueueDraft, QueueNews, QueueReason, QueueRules, QueueRun, QueueSend,
-    QueueStep, QueuedTask, RunWhy, SendState, SendWhy, Spent, TaskAfter, TaskCheck, TaskPlace,
+    AfterRule, DraftRefused, MOST_AT_ONCE, MOST_RESETS, Move, NotNow, PlanSeen, PlanSpent,
+    PlanWindow, QueueAsk, QueueDo, QueueDraft, QueueNews, QueueReason, QueueRules, QueueRun,
+    QueueSend, QueueStep, QueuedTask, RunWhy, SendState, SendWhy, TaskAfter, TaskCheck, TaskPlace,
     may_be_removed,
 };
 pub use recorder::{Recorder, Writes, spawn_recorder};
@@ -83,9 +88,9 @@ pub use session::{
 };
 pub use spent::{AgentSpent, Spent};
 pub use store::{
-    EarlierCount, EarlierTitle, Held, LastPage, Packing, Page, PageMark, Since, Store, StoreAsk,
-    StoreCopy, StoreSize, WayBack, go_back, left_aside, prepare, projects_left_in, renew,
-    set_aside, way_back,
+    EarlierCount, EarlierTitle, Excerpt, Hearing, Held, LastPage, Packing, Page, PageMark, Since,
+    Spoken, Store, StoreAsk, StoreCopy, StoreSize, WayBack, go_back, left_aside, prepare,
+    projects_left_in, renew, set_aside, way_back,
 };
 pub use team::{Party, Picture, Reel, Standing, Team, Teams, Word, WordKind};
 pub use telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
@@ -102,4 +107,5 @@ pub use trace::{
 };
 pub use trouble::{Cause, Limit, Trouble};
 pub use unsent::Unsent;
+pub use untitled::UNTITLED;
 pub use wish::Wish;

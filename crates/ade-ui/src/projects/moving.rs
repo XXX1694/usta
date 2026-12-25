@@ -3,21 +3,16 @@ use std::time::Duration;
 
 use ade_core::{Project, ProjectId};
 use ade_project::{Concern, concern};
+use ade_words as say;
 use gpui_kit::{App, AppContext as _, Entity, Task, Window};
 
-use super::{CHOOSE_ANOTHER, NOT_ADDED, Seen, choose_a_folder, not_added};
+use super::{Seen, choose_a_folder, not_added};
 use crate::cockpit::Cockpit;
 use crate::dialogs::{Question, Weight, ask, ask_with_another_way};
 use crate::fault::{about_concern, about_place};
 use crate::toasts::{self, Toast};
 
 const PATIENCE: Duration = Duration::from_secs(2);
-const HERE: &str = "It is here";
-const SAME: &str = "It is the same";
-const UNPROVEN: &str =
-    "Nothing in this folder tells Usta so. The sessions of the project go along with it.";
-const NOT_MOVED: &str = "The project stays as it was";
-const TAKEN: &str = "That folder is already another project here.";
 
 pub(crate) fn find_again(
     cockpit: &Entity<Cockpit>,
@@ -26,9 +21,14 @@ pub(crate) fn find_again(
     cx: &mut App,
 ) {
     let cockpit = cockpit.clone();
-    choose_a_folder(HERE, window, cx, move |root, window, cx| {
-        move_to(&cockpit, project, root, window, cx).detach();
-    });
+    choose_a_folder(
+        say::projects::it_is_here(),
+        window,
+        cx,
+        move |root, window, cx| {
+            move_to(&cockpit, project, root, window, cx).detach();
+        },
+    );
 }
 
 pub fn move_to(
@@ -61,7 +61,7 @@ pub fn move_to(
                     let fault = about_place(&ground, &root);
                     let toast = Toast::error(fault.advice().to_owned())
                         .title(fault.headline().to_owned())
-                        .key(NOT_ADDED);
+                        .key(say::projects::folder_was_not_added());
                     return toasts::push(toast, window, cx);
                 }
                 (_, Err(error)) => return not_added(&error, window, cx),
@@ -120,8 +120,8 @@ fn doubt_about(
         });
     }
     (!is_known).then(|| Doubt {
-        title: format!("Is “{}” the same project as {}?", found.name, known.name),
-        note: UNPROVEN.to_owned(),
+        title: say::projects::is_it_the_same(&found.name, &known.name),
+        note: say::projects::nothing_in_this_folder().to_owned(),
         may_be_meant: true,
     })
 }
@@ -137,9 +137,9 @@ fn ask_before_moving(
         title: doubt.title.into(),
         note: doubt.note.into(),
         answer: if doubt.may_be_meant {
-            SAME
+            say::projects::it_is_same()
         } else {
-            CHOOSE_ANOTHER
+            say::projects::choose_another_folder_dots()
         },
         weight: Weight::Usual,
     };
@@ -153,7 +153,14 @@ fn ask_before_moving(
     let settled = move |window: &mut Window, cx: &mut App| {
         move_there(&owner, step.clone(), window, cx);
     };
-    ask_with_another_way(question, CHOOSE_ANOTHER, window, cx, settled, choose);
+    ask_with_another_way(
+        question,
+        say::projects::choose_another_folder_dots(),
+        window,
+        cx,
+        settled,
+        choose,
+    );
 }
 
 fn move_there(cockpit: &Entity<Cockpit>, step: Step, window: &mut Window, cx: &mut App) {
@@ -161,7 +168,9 @@ fn move_there(cockpit: &Entity<Cockpit>, step: Step, window: &mut Window, cx: &m
         cockpit.rehouse(step.project, step.found, step.old_stands, cx)
     }) {
         toasts::push(
-            Toast::error(TAKEN).title(NOT_MOVED).key(NOT_ADDED),
+            Toast::error(say::projects::that_folder_is_already())
+                .title(say::projects::project_stays_as_it())
+                .key(say::projects::folder_was_not_added()),
             window,
             cx,
         );

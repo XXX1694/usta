@@ -1,9 +1,16 @@
+mod check;
 mod ran;
+mod told;
 
 use std::fmt::Write as _;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+
+pub use check::{Ended, ProvenCheck};
+pub use told::{Evidence, Tone};
+
+use check::verdict;
 
 use crate::ids::SessionId;
 use crate::session::GateStatus;
@@ -29,7 +36,6 @@ const SCREENS: [&str; 14] = [
 const MOST: usize = 200;
 const LINE: usize = 240;
 const REFUSED: &str = "Not allowed";
-const NOT_RUN_AGAIN: &str = "not run again, no file changed since it passed";
 const SHARED: &str =
     "Another session worked in this folder at the same time, its changes may be counted here";
 
@@ -38,39 +44,6 @@ pub struct ProvenChange {
     pub path: String,
     pub added: u32,
     pub removed: u32,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ProvenCheck {
-    pub name: String,
-    pub command: String,
-    pub passed: bool,
-    pub at: DateTime<Utc>,
-    #[serde(default)]
-    pub started_at: DateTime<Utc>,
-    #[serde(default)]
-    pub is_outdated: bool,
-    #[serde(default)]
-    pub is_from_earlier: bool,
-}
-
-impl ProvenCheck {
-    pub fn not_run_again(name: &str) -> String {
-        format!("{name}: {NOT_RUN_AGAIN}")
-    }
-
-    fn holds(&self) -> bool {
-        self.passed && !self.is_outdated
-    }
-
-    fn verdict(&self) -> String {
-        let when = match (self.passed, self.is_from_earlier, self.is_outdated) {
-            (true, true, _) => " earlier, not run again",
-            (true, false, true) => ", and something changed after it",
-            _ => "",
-        };
-        format!("{}{when}", verdict(self.passed))
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -166,13 +139,15 @@ impl Proof {
             TracePayload::Gate {
                 check,
                 command,
-                status: status @ (GateStatus::Passed | GateStatus::Failed),
+                status,
                 output,
-            } => {
+                ended,
+            } if ended.is_some() || matches!(status, GateStatus::Passed | GateStatus::Failed) => {
                 let mut heard = self.check_heard(event.started_at, at);
                 heard.name.clone_from(check);
                 heard.command.clone_from(command);
                 heard.passed = *status == GateStatus::Passed;
+                heard.ended.clone_from(ended);
                 heard.is_from_earlier =
                     *output == ProvenCheck::not_run_again(check) && !self.has_run(&heard);
                 latest(&mut self.checks, heard);
@@ -214,6 +189,7 @@ impl Proof {
             name: String::new(),
             command: String::new(),
             passed: false,
+            ended: None,
             at,
             started_at,
             is_outdated: self.is_outdated(started_at),
@@ -296,7 +272,7 @@ impl Proof {
     pub fn unproven(&self) -> Vec<String> {
         let mut open = Vec::new();
         let failed = self.checks.iter().filter(|check| !check.passed);
-        open.extend(failed.map(|check| format!("The check {} fails", check.name)));
+        open.extend(failed.map(ProvenCheck::trouble));
         let failed = self.ran.iter().filter(|check| !check.passed);
         open.extend(failed.map(|check| format!("`{}` failed", short(&check.command))));
         let failed = self.seen.iter().filter(|seen| seen.passed == Some(false));
@@ -366,10 +342,6 @@ impl Proof {
         self.said = said;
         self.ended_at = self.ended_at.max(time::now());
     }
-}
-
-fn verdict(passed: bool) -> &'static str {
-    if passed { "passed" } else { "failed" }
 }
 
 fn section<T>(text: &mut String, title: &str, items: &[T], line: impl Fn(&T) -> String) {

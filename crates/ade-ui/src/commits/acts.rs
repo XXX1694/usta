@@ -1,5 +1,6 @@
 use ade_core::SessionId;
 use ade_git::{CommitId, GitError};
+use ade_words as say;
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::prelude::*;
@@ -11,18 +12,7 @@ use crate::dialogs::{Naming, ask_for_name};
 use crate::new_session;
 use crate::toasts::{self, Toast};
 
-pub(super) const COPY: &str = "Copy hash";
-pub(super) const ON_GITHUB: &str = "Open on GitHub";
-pub(super) const BRANCH: &str = "New branch here…";
-pub(super) const SESSION: &str = "New session from here…";
-pub(super) const MAKER: &str = "Go to its session";
-const NAME_IT: &str = "New branch";
-const CREATE: &str = "Create branch";
-const COPIED: &str = "Hash copied";
-const TAKEN: &str = "There is already a branch with this name";
-const NOT_A_NAME: &str = "Git does not take this name";
 const CREATED: &str = "created";
-const NOT_MADE: &str = "The branch was not created";
 const NOTE: &str = "commit-act";
 
 pub(super) fn menu(
@@ -38,18 +28,22 @@ pub(super) fn menu(
                 PopupMenuItem::new(label)
                     .on_click(move |_, window, cx| run(&chronicle, id, window, cx))
             };
-        let menu = menu.item(entry(COPY, copy_hash));
+        let menu = menu.item(entry(say::commits::copy_hash(), copy_hash));
         let menu = if is_on_the_server(&chronicle, id, cx) {
-            menu.item(entry(ON_GITHUB, open_page))
+            menu.item(entry(say::commits::open_on_github(), open_page))
         } else {
             menu
         };
         let menu = menu
             .separator()
-            .item(entry(BRANCH, name_a_branch))
-            .item(entry(SESSION, begin_a_session));
+            .item(entry(say::commits::new_branch_here_dots(), name_a_branch))
+            .item(entry(
+                say::commits::new_session_from_here_dots(),
+                begin_a_session,
+            ));
         if maker.is_some() {
-            menu.separator().item(entry(MAKER, go_to_maker))
+            menu.separator()
+                .item(entry(say::commits::go_to_its_session(), go_to_maker))
         } else {
             menu
         }
@@ -75,7 +69,7 @@ fn say(text: &'static str, failed: bool, window: &mut Window, cx: &mut App) {
 
 pub(super) fn copy_hash(_: &Entity<Chronicle>, id: CommitId, window: &mut Window, cx: &mut App) {
     cx.write_to_clipboard(ClipboardItem::new_string(id.to_string()));
-    say(COPIED, false, window, cx);
+    say(say::commits::hash_copied(), false, window, cx);
 }
 
 pub(super) fn open_page(chronicle: &Entity<Chronicle>, id: CommitId, _: &mut Window, cx: &mut App) {
@@ -102,9 +96,9 @@ pub(super) fn name_a_branch(
     }
     let field = cx.new(|cx| InputState::new(window, cx).placeholder("fix/login-button"));
     let naming = Naming {
-        title: NAME_IT,
+        title: say::commits::new_branch(),
         field,
-        answer: CREATE,
+        answer: say::commits::create_branch(),
     };
     let chronicle = chronicle.clone();
     ask_for_name(naming, window, cx, move |name, window, cx| {
@@ -144,9 +138,9 @@ fn create_branch(
                 return;
             };
             let said = match &error {
-                GitError::BranchExists(_) => TAKEN,
-                GitError::InvalidName(_) => NOT_A_NAME,
-                _ => NOT_MADE,
+                GitError::BranchExists(_) => say::commits::there_is_already_branch(),
+                GitError::InvalidName(_) => say::commits::git_does_not_take(),
+                _ => say::commits::branch_was_not_created(),
             };
             tracing::warn!(kind = %error.in_short(), "a branch was not created");
             cx.update(|window, cx| say(said, true, window, cx)).ok();

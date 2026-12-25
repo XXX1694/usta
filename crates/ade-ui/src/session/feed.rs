@@ -38,7 +38,11 @@ impl SessionView {
             self.slash.closed = None;
             self.restart_list(cx);
             self.restore_draft(window, cx);
+            self.cockpit.update(cx, |cockpit, _| {
+                cockpit.goes_elsewhere_than_found(selected);
+            });
         }
+        self.go_where_it_was_found(window, cx);
         cx.notify();
     }
 

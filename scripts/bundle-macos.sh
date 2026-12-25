@@ -24,6 +24,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$root/target/release/ade-ui" "$app/Contents/MacOS/Usta"
 cp "$root/target/release/usta-host" "$app/Contents/MacOS/usta-host"
 cp "$root/assets/icon/usta-dark.icns" "$app/Contents/Resources/Usta.icns"
+cp -R "$root/assets/tongues/" "$app/Contents/Resources/"
 "$root/scripts/release/info-plist.sh" "$version" "$build" > "$app/Contents/Info.plist"
 plutil -lint "$app/Contents/Info.plist" >/dev/null
 exec "$root/scripts/release/wrap.sh" "$app"

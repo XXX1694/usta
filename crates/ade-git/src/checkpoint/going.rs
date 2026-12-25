@@ -22,14 +22,18 @@ pub(super) struct Way {
     pub(super) failed: Vec<String>,
 }
 
-pub(super) struct Going<'a> {
+pub(super) struct Ground<'a> {
     pub(super) root: &'a Path,
     pub(super) shadow: &'a Shadow,
+    pub(super) modes: &'a BTreeMap<String, u32>,
+}
+
+pub(super) struct Going<'a> {
+    pub(super) ground: Ground<'a>,
     pub(super) now: HashSet<String>,
     pub(super) unknown_now: &'a [String],
     pub(super) unknown_then: &'a [String],
     pub(super) may_remove: bool,
-    pub(super) modes: &'a BTreeMap<String, u32>,
 }
 
 impl Going<'_> {
@@ -37,7 +41,7 @@ impl Going<'_> {
         let mut way = Way::default();
         let mut wanted = Vec::new();
         let unknown = |places: &[String], path: &str| places.iter().any(|it| covers(it, path));
-        for change in self.shadow.differences(from, to)? {
+        for change in self.ground.shadow.differences(from, to)? {
             repo::relative(&change.path)?;
             if !change.is_gone {
                 wanted.push(change.path);
@@ -48,10 +52,13 @@ impl Going<'_> {
             }
         }
         let removed: HashSet<&str> = way.removed.iter().map(String::as_str).collect();
-        let files = self.files_behind(&way.removed);
+        let files = self.ground.files_behind(&way.removed);
         let mut stays = HashSet::new();
         for path in wanted {
-            let same = self.file_behind(&path).and_then(|file| files.get(&file));
+            let same = self
+                .ground
+                .file_behind(&path)
+                .and_then(|file| files.get(&file));
             let is_same = same.is_some_and(|name| *name != path);
             let is_unknown = unknown(self.unknown_now, &path);
             if is_unknown || (!is_same && self.is_in_the_way(&path, &removed)) {
@@ -69,6 +76,30 @@ impl Going<'_> {
         Ok(way)
     }
 
+    fn is_in_the_way(&self, path: &str, removed: &HashSet<&str>) -> bool {
+        let mut folder = Path::new(path).parent();
+        while let Some(inside) = folder.filter(|inside| !inside.as_os_str().is_empty()) {
+            let about = fs::symlink_metadata(self.ground.root.join(inside));
+            let inside_name = inside.to_string_lossy();
+            if about.is_ok_and(|about| !about.is_dir()) {
+                return !removed.contains(&*inside_name);
+            }
+            folder = inside.parent();
+        }
+        let file = self.ground.root.join(path);
+        let Ok(about) = fs::symlink_metadata(&file) else {
+            return false;
+        };
+        if !about.is_dir() {
+            return !self.now.contains(path);
+        }
+        let mut inside = Vec::new();
+        files_in(&file, self.ground.root, &mut inside);
+        inside.iter().any(|name| !removed.contains(name.as_str()))
+    }
+}
+
+impl Ground<'_> {
     fn file_behind(&self, path: &str) -> Option<(u64, u64)> {
         let about = fs::symlink_metadata(self.root.join(path)).ok()?;
         (!about.is_dir()).then(|| (about.dev(), about.ino()))
@@ -79,28 +110,6 @@ impl Going<'_> {
             .iter()
             .filter_map(|path| Some((self.file_behind(path)?, path.clone())))
             .collect()
-    }
-
-    fn is_in_the_way(&self, path: &str, removed: &HashSet<&str>) -> bool {
-        let mut folder = Path::new(path).parent();
-        while let Some(inside) = folder.filter(|inside| !inside.as_os_str().is_empty()) {
-            let about = fs::symlink_metadata(self.root.join(inside));
-            let inside_name = inside.to_string_lossy();
-            if about.is_ok_and(|about| !about.is_dir()) {
-                return !removed.contains(&*inside_name);
-            }
-            folder = inside.parent();
-        }
-        let file = self.root.join(path);
-        let Ok(about) = fs::symlink_metadata(&file) else {
-            return false;
-        };
-        if !about.is_dir() {
-            return !self.now.contains(path);
-        }
-        let mut inside = Vec::new();
-        files_in(&file, self.root, &mut inside);
-        inside.iter().any(|name| !removed.contains(name.as_str()))
     }
 
     pub(super) fn go(&self, to: &str, mut way: Way) -> Result<Way, GitError> {

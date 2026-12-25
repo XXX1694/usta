@@ -1,3 +1,4 @@
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
@@ -10,9 +11,6 @@ use crate::tokens::{press, size};
 use crate::widgets::inline_icon;
 use crate::words::Words as _;
 
-const HINT: &str = "Jump to the latest";
-const LATEST: &str = "Latest";
-
 impl SessionView {
     pub fn jump_to_latest(&mut self, cx: &mut Context<Self>) {
         self.goes_to_the_end();
@@ -23,9 +21,9 @@ impl SessionView {
 pub fn jump_button(cx: &App) -> Button {
     Button::new(ids::JUMP_TO_LATEST)
         .icon(inline_icon(IconName::ArrowDown))
-        .label(LATEST)
+        .label(say::session::latest())
         .word(cx.theme().foreground, cx)
-        .tooltip(HINT)
+        .tooltip(say::session::jump_to_latest())
 }
 
 pub(super) fn jump(view: &SessionView, cx: &Context<SessionView>) -> Option<Div> {

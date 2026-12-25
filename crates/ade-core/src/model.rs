@@ -1,3 +1,4 @@
+use ade_words as say;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -77,11 +78,11 @@ impl Effort {
 
     pub fn label(self) -> &'static str {
         match self {
-            Effort::Low => "Low",
-            Effort::Medium => "Medium",
-            Effort::High => "High",
-            Effort::Xhigh => "Extra high",
-            Effort::Max => "Max",
+            Effort::Low => say::labels::low(),
+            Effort::Medium => say::labels::medium(),
+            Effort::High => say::labels::high(),
+            Effort::Xhigh => say::labels::extra_high(),
+            Effort::Max => say::labels::max(),
         }
     }
 

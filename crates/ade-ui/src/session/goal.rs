@@ -1,6 +1,7 @@
 use std::time::Instant;
 
 use ade_core::enclosed;
+use ade_words as say;
 use chrono::{DateTime, Utc};
 
 const CONVERSATION_CLEARS: [&str; 3] = ["/clear", "/reset", "/new"];
@@ -59,9 +60,9 @@ impl Goal {
 pub fn elapsed(since: Instant, now: Instant) -> String {
     let minutes = now.saturating_duration_since(since).as_secs() / 60;
     match minutes {
-        0 => "just now".to_owned(),
-        1..60 => format!("{minutes} min"),
-        _ => format!("{} h {} min", minutes / 60, minutes % 60),
+        0 => say::session::just_now().to_owned(),
+        1..60 => say::units::whole_minutes(minutes),
+        _ => say::units::whole_hours_and_minutes(minutes / 60, minutes % 60),
     }
 }
 
