@@ -147,7 +147,11 @@ impl Cockpit {
     }
 
     pub fn use_home(&mut self, home: PathBuf, cx: &mut Context<Self>) {
+        self.sources()
+            .clone()
+            .update(cx, |sources, _| sources.use_home(home.clone()));
         self.setups.home = Some(home);
+        self.forget_what_was_given_long_ago(cx);
         let projects: Vec<ProjectId> = self.state.projects().iter().map(|known| known.id).collect();
         for project in projects {
             self.refresh_setup(project, cx);
@@ -183,6 +187,9 @@ impl Cockpit {
     }
 
     pub fn refresh_setup(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        self.sources()
+            .clone()
+            .update(cx, |sources, cx| sources.look(project, cx));
         self.change_setup(project, |_| Ok(()), cx);
     }
 

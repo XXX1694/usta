@@ -55,6 +55,11 @@ impl<T: Copy + PartialEq> Options<T> {
         self
     }
 
+    pub fn shown_as(mut self, shown: impl Into<SharedString>) -> Self {
+        self.shown = shown.into();
+        self
+    }
+
     pub fn known(current: T, all: &[T], label: fn(T) -> &'static str) -> Self {
         Self::named(current, all, |option| label(option).to_owned())
     }

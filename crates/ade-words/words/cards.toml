@@ -129,6 +129,10 @@ ru = "Показать в терминале"
 en = "Moved to the terminal"
 ru = "Перешло в терминал"
 
+[asks_in_auto_too]
+en = "Usta asks about this in Auto too"
+ru = "Об этом Usta спрашивает и в режиме Auto"
+
 [skip]
 en = "Skip"
 ru = "Пропустить"

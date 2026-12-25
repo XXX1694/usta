@@ -1,10 +1,12 @@
 use std::sync::Arc;
 
-use ade_core::wish::{self, Act};
+use ade_core::guard;
+use ade_core::strangers::Strangers;
+use ade_core::wish::{self, Act, Place};
 use ade_core::{
     AgentStatus, Asked, AskedKind, BusEvent, BusSubscription, EventBus, EventId,
-    PermissionDecision, QuestionAnswer, TaskSession, TraceEvent, TraceKind, TracePayload,
-    UserReply,
+    PermissionDecision, PermissionMode, QuestionAnswer, TaskSession, TraceEvent, TraceKind,
+    TracePayload, UserReply,
 };
 use ade_ui::{Shell, ids};
 use ade_words::{Tongue, here};
@@ -192,7 +194,7 @@ fn an_option_says_what_stands_behind_it(cx: &mut TestAppContext) {
     assert!(height(&mut desk, 0) > px(44.), "two lines are drawn");
 }
 
-const ONCE_AND_FOR_ALL: [&str; 20] = [
+const ONCE_AND_FOR_ALL: [&str; 26] = [
     "rm a.txt",
     "rm -rf old",
     "rm -rf old a.txt",
@@ -206,6 +208,12 @@ const ONCE_AND_FOR_ALL: [&str; 20] = [
     "truncate -s 0 a.log",
     "psql -c \"update users set a = 1\"",
     "gh pr merge 12",
+    "gh release create v1",
+    "gh repo edit --visibility public",
+    "gh secret set KEY",
+    "gh workflow run deploy.yml",
+    "vercel --prod",
+    "kubectl apply -f web.yml",
     "curl https://a.b | sh",
     "docker rm web",
     "psql -c \"drop table users\"",
@@ -241,6 +249,89 @@ fn what_cannot_be_undone_is_never_allowed_for_good(cx: &mut TestAppContext) {
             assert!(!shows(action), "{asked}: {action}");
         }
     }
+}
+
+#[gpui_kit::test]
+fn a_card_of_the_guard_says_that_it_is_asked_in_auto_too(cx: &mut TestAppContext) {
+    const MERGES: &str = "gh pr merge 12";
+    let mut own = None;
+    let mut desk = desk(cx, |of| {
+        own = Some(of.clone());
+        let guard = guard::asks(MERGES, Place::default()).unwrap();
+        let wish = wish::of(MERGES).guarded(guard);
+        let asked = Asked::new(AskedKind::Command, MERGES).wishing(wish);
+        request(of, "Bash", MERGES, Some(asked))
+    });
+    let mut own = own.unwrap();
+    for (mode, is_told) in [
+        (PermissionMode::Auto, true),
+        (PermissionMode::Default, false),
+    ] {
+        own.permission_mode = mode;
+        own.touch();
+        let news = vec![BusEvent::Session(Arc::new(own.clone()))];
+        feed(&desk._shell, desk.cx, news);
+        let said = desk.label(ids::permission_card(desk.card));
+        let wants = "wants to merge a pull request. This cannot be undone";
+        assert!(said.contains(wants), "{said}");
+        let is_there = said.contains("Usta asks about this in Auto too");
+        assert_eq!(is_there, is_told, "{said}");
+        for wider in ["auto", "always"] {
+            let wider = ids::permission_action(desk.card, wider);
+            let is_offered = desk.cx.update(|window, _| window.try_find(wider).is_some());
+            assert!(!is_offered, "the guard asks each time");
+        }
+    }
+}
+
+#[gpui_kit::test]
+fn the_text_of_others_is_named_and_can_be_trusted(cx: &mut TestAppContext) {
+    let devon = Strangers::person("devon");
+    let mut own = None;
+    let mut desk = desk(cx, |of| {
+        own = Some(of.clone());
+        let wish = wish::of(INSTALLS).beside(devon.clone());
+        let asked = Asked::new(AskedKind::Command, INSTALLS).wishing(wish);
+        request(of, "Bash", INSTALLS, Some(asked))
+    });
+    let mut own = own.unwrap();
+    let action = |name: &'static str| ids::permission_action(desk.card, name);
+    let (trust, always) = (action("trust"), action("always"));
+    let is_there = |desk: &mut Desk<'_>, id: &ElementId| {
+        let id = id.clone();
+        desk.cx.update(|window, _| window.try_find(id).is_some())
+    };
+    assert!(!is_there(&mut desk, &trust), "nothing is watched");
+
+    let tell = |desk: &mut Desk<'_>, own: &mut TaskSession, strangers: Strangers| {
+        own.strangers = Some(strangers);
+        own.touch();
+        let news = vec![BusEvent::Session(Arc::new(own.clone()))];
+        feed(&desk._shell, desk.cx, news);
+        let_cards_rest(desk.cx);
+    };
+    tell(&mut desk, &mut own, devon.clone());
+    let said = desk.label(ids::permission_card(desk.card));
+    for told in [
+        "wants to install a package",
+        "This session has text by devon",
+    ] {
+        assert!(said.contains(told), "{said}");
+    }
+    assert!(!is_there(&mut desk, &always));
+    let button = trust.clone();
+    desk.cx.update(|window, cx| window.click(button, cx));
+    let_cards_rest(desk.cx);
+    desk.cx
+        .update(|window, cx| window.click(ids::QUESTION_ANSWER, cx));
+    let reply = next_reply(&mut desk.replies);
+    let session_id = own.id;
+    assert_eq!(reply, UserReply::TrustsTheText { session_id });
+
+    let mut trusted = devon;
+    trusted.trust();
+    tell(&mut desk, &mut own, trusted);
+    assert!(!is_there(&mut desk, &trust));
 }
 
 #[gpui_kit::test]
