@@ -4,7 +4,7 @@ use ade_words as say;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Action, AnyWindowHandle, App, Context, Entity, KeyBinding, Window, actions};
 
-use crate::closed;
+use crate::closed::{self, Part};
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::shell::Shell;
 use crate::toasts::{self, Toast};
@@ -12,22 +12,32 @@ use crate::{about, command_palette, new_session, new_task, projects, quit, relea
 
 const SOUNDS: &str = "sounds";
 
+mod areas;
+mod bar;
 mod beside;
+mod code;
 mod command;
 mod ide;
+mod lines;
 mod menu;
 mod own;
 mod refused;
 mod step;
+mod talk;
 mod text;
 
+pub use areas::*;
+pub use bar::{ShowBar, ToggleBar};
 pub use beside::{CloseColumn, OpenBeside, PanelApart, ToTheLeft, ToTheRight};
+pub use code::*;
 pub use command::{Command, commands, every_command, the_palette, titled};
 pub use ide::*;
+pub use lines::*;
 pub use menu::*;
 pub use own::Layout;
 pub use refused::{Refusal, shown};
 pub use step::*;
+pub use talk::{AskOnTheSide, ContinueApart};
 pub use text::{LargerText, SmallerText, UsualText};
 
 actions!(
@@ -49,6 +59,7 @@ actions!(
         ShowChanges,
         ShowPreview,
         ShowBoard,
+        PointAtElement,
         ShowAbout,
         ShowVersions,
         ShowTeam,
@@ -80,6 +91,7 @@ fn usual_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-shift-g", ShowChanges, None),
         KeyBinding::new("cmd-shift-v", ShowPreview, None),
         KeyBinding::new("cmd-shift-d", ShowBoard, None),
+        KeyBinding::new("cmd-shift-s", PointAtElement, None),
         KeyBinding::new("cmd-shift-t", ShowTeam, None),
         KeyBinding::new("ctrl-tab", NextSession, None),
         KeyBinding::new("ctrl-shift-tab", PreviousSession, None),
@@ -91,16 +103,21 @@ fn usual_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-shift-.", StopAgent, None),
     ];
     own.into_iter()
+        .chain(bar::bindings())
         .chain(beside::bindings())
         .chain(ide::bindings())
         .chain(menu::bindings())
+        .chain(talk::bindings())
         .chain(text::bindings())
+        .chain(code::bindings())
+        .chain(lines::bindings())
+        .chain(areas::bindings())
         .collect()
 }
 
 pub fn bind_keys(cx: &mut App) {
-    let of_others = own::of_others(cx);
     let of_usta = Layout::in_force(cx).bindings(cx);
+    let of_others = own::of_others(&of_usta, cx);
     cx.clear_key_bindings();
     cx.bind_keys(of_others);
     cx.bind_keys(closed::open_bindings(of_usta));
@@ -174,10 +191,15 @@ fn toggle_beside_the_chat(
 
 pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     let handle = window.window_handle();
+    bar::bind(shell, handle, cx);
     beside::bind(shell, handle, cx);
     ide::bind(shell, handle, cx);
+    code::bind(shell, handle, cx);
+    lines::bind(shell, handle, cx);
+    areas::bind(shell, handle, cx);
     menu::bind(shell, handle, cx);
     step::bind(shell, handle, cx);
+    talk::bind(shell, handle, cx);
     let cockpit = shell.read(cx).cockpit().clone();
     let closing = cockpit.clone();
     window.on_window_should_close(cx, move |window, cx| quit::request(&closing, window, cx));
@@ -272,7 +294,7 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
             let shell = shell.read(cx);
             (shell.cockpit().clone(), shell.sidebar().clone())
         };
-        let hides = cockpit.read(cx).sidebar_shown() && sidebar.read(cx).commits_shown(cx);
+        let hides = cockpit.read(cx).sidebar_shown() && sidebar.read(cx).commits_in_view(cx);
         cockpit.update(cx, |cockpit, cx| cockpit.show_sidebar(cx));
         sidebar.update(cx, |sidebar, cx| match hides {
             true => sidebar.show_commits(false, cx),
@@ -292,6 +314,10 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
         cockpit.show_panel(PanelTab::Preview, cx);
     });
     in_cockpit::<ShowBoard>(shell, handle, cx, |cockpit, _, cx| cockpit.open_board(cx));
+    on::<PointAtElement>(shell, handle, cx, |shell, window, cx| {
+        let panel = shell.read(cx).panel().clone();
+        panel.update(cx, |panel, cx| panel.point_from_the_keyboard(window, cx));
+    });
     on::<ShowTeam>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
         if !cockpit.update(cx, |cockpit, cx| cockpit.show_team(cx)) {
@@ -315,6 +341,10 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
         cockpit.step_session(-1, cx);
     });
     on::<NextNeedsYou>(shell, handle, cx, |shell, window, cx| {
+        if Part::Triage.is_open() {
+            let triage = shell.read(cx).triage().clone();
+            return triage.update(cx, |triage, cx| triage.next(window, cx));
+        }
         let (cockpit, session) = (
             shell.read(cx).cockpit().clone(),
             shell.read(cx).session().clone(),

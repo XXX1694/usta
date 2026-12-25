@@ -1,5 +1,7 @@
+pub mod asks;
 mod cut;
 mod door;
+mod falls;
 mod hub;
 mod lab;
 mod mac;
@@ -12,6 +14,7 @@ pub use ade_core::forge::{
 pub use ade_core::lack::Lack;
 pub use cut::{Cut, cut};
 pub use door::{Body, Door, Draft, Marks, Read, Sought};
+pub use falls::{Fall, falls_of};
 pub use hub::Hub;
 pub use lab::Lab;
 pub use mac::{OnThisMac, is_signed_in, program_of};

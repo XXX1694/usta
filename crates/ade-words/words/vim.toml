@@ -1,0 +1,42 @@
+[normal]
+en = "Normal"
+ru = "Команды"
+
+[insert]
+en = "Insert"
+ru = "Вставка"
+
+[visual]
+en = "Visual"
+ru = "Выделение"
+
+[visual_lines]
+en = "Visual, lines"
+ru = "Выделение строк"
+
+[not_a_pattern]
+with = ["words"]
+en = "The expression is not finished: {words}"
+ru = "Выражение не закончено: {words}"
+
+[not_a_command]
+with = ["words"]
+en = "There is no such command: {words}"
+ru = "Нет такой команды: {words}"
+
+[replaced]
+with = ["n: count", "places"]
+en = { one = "{places} on {n} line", other = "{places} on {n} lines" }
+ru = { one = "{places} в {n} строке", few = "{places} в {n} строках", many = "{places} в {n} строках" }
+
+[editor]
+en = "Editor"
+ru = "Редактор"
+
+[keys]
+en = "Vim keys"
+ru = "Клавиши Vim"
+
+[keys_told]
+en = "Commands, insert and visual modes, as in Vim. The shortcuts with ⌘ stay."
+ru = "Режимы команд, вставки и выделения, как в Vim. Сочетания с ⌘ остаются."

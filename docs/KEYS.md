@@ -15,8 +15,12 @@ Every key can be changed in Settings → Shortcuts: click it, or press Enter on 
 | `⌘R` / `⌘.` | Run / stop the project |
 | ``⌃` `` / ``⌃⇧` `` | Terminal / new terminal tab |
 | `⌘⇧D` | Device board |
-| `⌘⇧A` | The next session that needs you |
+| `⌘⇧S` | Point at an element of the live screen |
+| `⌘⇧A` | Through everything that waits for you, one after another; again puts one off |
 | `⌘⇧G` | Commit |
 | `⌘⇧T` | The team |
+| `⌘⇧E` | Model, effort and permissions |
+| `⌘\` / `⌘⇧\` | A second chat beside the first / close it |
+| `F6` | The bar at the bottom: ← → walk it, Enter opens |
 | `⌘⇧.` | Stop the agent |
 | `⌘,` | Settings, with every shortcut |

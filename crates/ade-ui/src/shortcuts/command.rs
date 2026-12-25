@@ -36,6 +36,10 @@ pub(super) fn command(
 }
 
 impl Command {
+    pub fn needs_a_file(&self) -> bool {
+        code::NEED_A_FILE.contains(&(self.action)().name())
+    }
+
     pub fn name(&self) -> &'static str {
         own::name_of(&*(self.action)())
     }
@@ -194,6 +198,13 @@ pub fn every_command() -> Vec<Command> {
             || Box::new(ShowBoard),
         ),
         command(
+            Some(Part::Point),
+            say::point::point_at_an_element,
+            IconName::SquareDashedMousePointer,
+            say::point::point_also,
+            || Box::new(PointAtElement),
+        ),
+        command(
             FOR_EVERYBODY,
             say::commands::team,
             IconName::Users,
@@ -285,7 +296,14 @@ pub fn every_command() -> Vec<Command> {
             || Box::new(Quit),
         ),
     ];
-    let more = ide::commands().into_iter().chain(text::commands());
+    let more = ide::commands()
+        .into_iter()
+        .chain(code::commands())
+        .chain(lines::commands())
+        .chain(areas::commands())
+        .chain(text::commands())
+        .chain(talk::commands());
     let more = beside::commands().into_iter().chain(more);
+    let more = bar::commands().into_iter().chain(more);
     all.into_iter().chain(more).collect()
 }

@@ -1,24 +1,12 @@
-use std::cell::Cell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use ade_core::{Picture, Reel, Team};
-use ade_words as say;
-use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
-use gpui_kit::prelude::*;
-use gpui_kit::{Bounds, Context, Div, Pixels, div};
+use chrono::{DateTime, Utc};
 
-use super::TeamView;
 use super::scale::Scale;
-use super::view::View;
-use crate::ids;
-use crate::motion::{Edge, opened};
+use crate::motion::opened;
 use crate::tokens::motion::OPENS;
-use crate::tokens::{Type, space};
-
-const SLOWER: u32 = 2;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Line {
@@ -36,45 +24,34 @@ impl Line {
 
     pub(super) fn towards(self, to: f32, at: Instant) -> f32 {
         let passed = self.since.map(|since| at.saturating_duration_since(since));
-        passed.map_or(to, |passed| {
-            self.from + (to - self.from) * opened(passed / SLOWER)
-        })
-    }
-
-    pub(super) fn words(self, at: Instant) -> f32 {
-        let passed = self.since.map(|since| at.saturating_duration_since(since));
-        passed.map_or(1.0, |passed| Edge::opening(passed).words)
-    }
-
-    pub(super) fn rests(self) -> Option<Instant> {
-        self.since.map(|since| since + OPENS * SLOWER)
+        passed.map_or(to, |passed| self.from + (to - self.from) * opened(passed))
     }
 
     pub(super) fn moves(self, at: Instant) -> bool {
-        self.rests().is_some_and(|rests| at < rests)
+        let rests = self.since.map(|since| since + OPENS);
+        rests.is_some_and(|rests| at < rests)
     }
 }
 
 pub(super) struct Film {
     pub(super) reel: Reel,
-    pub(super) whole: Option<Rc<Picture>>,
-    pub(super) comes_back_to: View,
+    pub(super) whole: Rc<Picture>,
+    scale: Scale,
     stands: Duration,
+    sought: Option<f32>,
     plays: Option<Instant>,
-    pub(super) track: Rc<Cell<Option<Bounds<Pixels>>>>,
 }
 
 impl Film {
-    pub(super) fn of(team: &Team, comes_back_to: View) -> Self {
-        let reel = Reel::of(team);
-        let whole = reel.picture(reel.length()).map(Rc::new);
+    pub(super) fn of(team: &Team, whole: Rc<Picture>) -> Self {
+        let ends = whole.ended().unwrap_or(whole.at);
         Self {
-            reel,
+            reel: Reel::of(team),
+            scale: Scale::between(whole.began, ends),
             whole,
-            comes_back_to,
             stands: Duration::ZERO,
+            sought: None,
             plays: None,
-            track: Rc::default(),
         }
     }
 
@@ -86,6 +63,10 @@ impl Film {
         self.stands
     }
 
+    pub(super) fn scale(&self) -> Scale {
+        self.scale
+    }
+
     pub(super) fn at(&self, now: Instant) -> Duration {
         let passed = self
             .plays
@@ -93,21 +74,22 @@ impl Film {
         (self.stands + passed).min(self.reel.length())
     }
 
-    pub(super) fn share_of_the_whole(&self, now: Instant) -> f32 {
-        let at = self.reel.time_at(self.at(now));
-        let ends = self.reel.time_at(self.reel.length());
-        let whole = self.whole.as_ref();
-        let share = whole
-            .zip(at)
-            .zip(ends)
-            .map(|((whole, at), ends)| Scale::between(whole.began, ends).share(at));
-        share.unwrap_or(1.0)
+    pub(super) fn share(&self, now: Instant) -> f32 {
+        self.sought.unwrap_or_else(|| {
+            let at = self.reel.time_at(self.at(now));
+            at.map_or(1.0, |at| self.scale.share(at))
+        })
     }
 
-    pub(super) fn picture_at(&self, share: f32) -> Option<Picture> {
-        let ends = self.reel.time_at(self.reel.length())?;
-        let scale = Scale::between(self.whole.as_ref()?.began, ends);
-        self.reel.picture(self.reel.film_at(scale.at(share)))
+    pub(super) fn story(&self, now: Instant) -> DateTime<Utc> {
+        self.scale.at(self.share(now))
+    }
+
+    pub(super) fn picture(&self, now: Instant) -> Option<Rc<Picture>> {
+        match self.share(now) >= 1.0 {
+            true => Some(Rc::clone(&self.whole)),
+            false => self.reel.picture(self.at(now)).map(Rc::new),
+        }
     }
 
     pub(super) fn is_over(&self, now: Instant) -> bool {
@@ -118,6 +100,7 @@ impl Film {
         if self.is_over(now) {
             self.stands = Duration::ZERO;
         }
+        self.sought = None;
         self.plays = Some(now);
     }
 
@@ -126,69 +109,26 @@ impl Film {
         self.plays = None;
     }
 
-    pub(super) fn seek(&mut self, to: Duration) {
-        self.stands = to.min(self.reel.length());
+    pub(super) fn begin(&mut self) {
+        (self.stands, self.sought, self.plays) = (Duration::ZERO, None, None);
+    }
+
+    pub(super) fn seek(&mut self, share: f32) {
+        self.stands = self.reel.film_at(self.scale.at(share));
+        self.sought = Some(share);
         self.plays = None;
     }
 
-    pub(super) fn step(&mut self, forward: bool, now: Instant) {
+    pub(super) fn step(&mut self, forward: bool, now: Instant) -> bool {
         let at = self.at(now);
         let to = match forward {
-            true => self.reel.next_stop(at).unwrap_or(self.reel.length()),
-            false => self.reel.stop_before(at).unwrap_or_default(),
+            true => self.reel.next_stop(at),
+            false => Some(self.reel.stop_before(at).unwrap_or_default()),
         };
-        self.seek(to);
-    }
-
-    fn share_at(&self, x: Pixels) -> Option<f32> {
-        let track = self.track.get()?;
-        let share = (x - track.left()) / track.size.width.max(Pixels::from(1.));
-        Some(share.clamp(0.0, 1.0))
-    }
-}
-
-impl TeamView {
-    pub(super) fn seek_to(&mut self, x: Pixels, scale: Scale, cx: &mut Context<Self>) {
-        if let Some(film) = &mut self.film
-            && let Some(share) = film.share_at(x)
-        {
-            film.seek(film.reel.film_at(scale.at(share)));
-            self.line = Line::default();
-            self.stepping = None;
-            cx.notify();
-        }
-    }
-
-    pub(super) fn film_keys(&self, cx: &Context<Self>) -> Option<Div> {
-        self.film.as_ref()?;
-        let (icon, word) = match self.film_goes_on() {
-            true => (IconName::Pause, say::team::pause()),
-            false => (IconName::Play, say::team::play()),
+        let Some(to) = to else {
+            return false;
         };
-        let keys = h_flex()
-            .flex_none()
-            .gap(space::S1)
-            .child(
-                div()
-                    .type_meta()
-                    .font_medium()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(say::team::replay()),
-            )
-            .child(
-                Button::new(ids::TEAM_FILM_PLAY)
-                    .ghost()
-                    .icon(icon)
-                    .tooltip(word)
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_film(cx))),
-            )
-            .child(
-                Button::new(ids::TEAM_FILM_CLOSE)
-                    .ghost()
-                    .icon(IconName::X)
-                    .tooltip(say::team::back_to_now())
-                    .on_click(cx.listener(|this, _, _, cx| this.close_film(cx))),
-            );
-        Some(keys)
+        (self.stands, self.sought, self.plays) = (to, None, None);
+        true
     }
 }

@@ -2,6 +2,7 @@ mod album;
 mod coming;
 mod enclosed;
 mod face;
+mod flight;
 mod keys;
 mod large;
 mod state;
@@ -17,6 +18,7 @@ use gpui_kit::{App, Context, Window};
 
 pub(super) use self::enclosed::enclosed_files;
 pub(super) use self::face::shelf;
+pub(crate) use self::flight::lifts;
 pub(crate) use self::large::open as open_large;
 pub(super) use self::state::Shelf;
 use self::state::{Landing, Piece, Stands};
@@ -75,6 +77,24 @@ impl SessionView {
         }
         self.keep_unsent(session, cx);
         cx.notify();
+    }
+
+    pub(in crate::session) fn takes_a_place(
+        &mut self,
+        path: Option<&Path>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let session = self.cockpit.read(cx).selected_session();
+        let Some(session) = session.map(|session| session.id) else {
+            return;
+        };
+        self.cockpit
+            .update(cx, |cockpit, cx| cockpit.comes_to_the_chat(session, cx));
+        if let Some(path) = path {
+            self.put_files(session, &[path.to_owned()], window, cx);
+        }
+        self.focus_composer(window, cx);
     }
 
     pub fn put_files(

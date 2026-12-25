@@ -10,7 +10,7 @@ use super::place::usual_place;
 use super::{NewSessionForm, Place};
 use crate::cockpit::Choices;
 use crate::fault::Notice;
-use crate::folio::{blank, labelled, lines, measure, parted};
+use crate::folio::{blank, labelled, lines, parted};
 use crate::ids;
 use crate::page::hint;
 use crate::readiness::mend;
@@ -280,11 +280,7 @@ impl NewSessionForm {
             true => h_flex().w_full().justify_end().child(cancel),
             false => parted(start, Some(cancel.into_any_element())),
         };
-        div()
-            .w_full()
-            .pl(measure::LABEL + measure::LABEL_GAP)
-            .pt(space::S1)
-            .child(answers)
+        div().w_full().pt(space::S1).child(answers)
     }
 
     fn task_row(&self, cx: &App) -> Option<Div> {

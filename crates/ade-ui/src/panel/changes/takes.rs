@@ -80,6 +80,8 @@ mod tests {
             server: None,
             repo: None,
             under_way: None,
+            merging: None,
+            made: Vec::new(),
         }
     }
 

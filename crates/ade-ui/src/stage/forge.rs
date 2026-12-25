@@ -2,15 +2,16 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::forge::{
-    Author, Check, Gate, Issue, JobId, Joins, Kind, Merging, Note, Outcome, Pr, PrId, PrState,
-    Repo, Review, Rules, Standing, Thread,
+    Author, Check, Gate, Issue, JobId, Joins, Kind, MendStand, Mending, Merging, Note, Outcome, Pr,
+    PrId, PrState, Repo, Review, Rules, Standing, Thread, WhyOff,
 };
 use ade_core::{Lack, Scene};
 use ade_forge::{Body, Door, Doors, Draft, Marks, Read, Sought};
 use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::Context;
 
-use crate::cockpit::{Cockpit, GitView, PanelTab};
+use super::road::{Place, Way};
+use crate::cockpit::{Cockpit, GitView, PanelTab, pretended};
 
 const ADDRESS: &str = "git@github.com:harbor/app.git";
 const NUMBER: u64 = 42;
@@ -28,11 +29,11 @@ test\tflutter test\t2026-12-22T09:14:09.8Z 00:48 +231 -1: Some tests failed.
 test\tflutter test\t2026-12-22T09:14:09.9Z ##[error]Process completed with exit code 1.
 ";
 
-struct Pretend(Scene);
+struct Pretend(Scene, Way);
 
 impl Doors for Pretend {
     fn door(&self, _kind: Kind) -> Result<Arc<dyn Door>, Lack> {
-        Ok(Arc::new(Pretend(self.0)))
+        Ok(Arc::new(Pretend(self.0, self.1.clone())))
     }
 
     fn is_in_the_history(&self, _root: &Path, _sha: &str) -> bool {
@@ -62,11 +63,16 @@ fn check(name: &str, job: u64, outcome: Outcome, seconds: i64) -> Check {
 impl Pretend {
     fn pr(&self, id: &PrId) -> Pr {
         let test = match self.0 {
-            Scene::PrFailed => Outcome::Failed,
+            Scene::PrFailed | Scene::PrMends | Scene::PrStopped => Outcome::Failed,
+            Scene::Road if self.1.stands_at() < Place::Proven => Outcome::Runs,
             _ => Outcome::Passed,
         };
         let is_asked = self.0 == Scene::PrTalk;
-        let is_merged = self.0 == Scene::PrMerged;
+        let is_on_the_road = self.0 == Scene::Road;
+        let is_merged = match is_on_the_road {
+            true => self.1.stands_at() == Place::Merged,
+            false => self.0 == Scene::PrMerged,
+        };
         Pr {
             id: id.clone(),
             url: id.page(),
@@ -76,7 +82,10 @@ impl Pretend {
                 false => PrState::Open,
             },
             is_draft: false,
-            head: HEAD.to_owned(),
+            head: match is_on_the_road {
+                true => pretended().to_string(),
+                false => HEAD.to_owned(),
+            },
             branch: BRANCH.to_owned(),
             base: "main".to_owned(),
             from_a_fork: false,
@@ -98,10 +107,10 @@ impl Pretend {
             closes: Vec::new(),
             merged_as: None,
             commits: Vec::new(),
-            commit_count: 3,
-            files: 4,
-            added: 61,
-            removed: 9,
+            commit_count: if is_on_the_road { 1 } else { 3 },
+            files: if is_on_the_road { 3 } else { 4 },
+            added: if is_on_the_road { 49 } else { 61 },
+            removed: if is_on_the_road { 2 } else { 9 },
             changed_at: ago(1),
         }
     }
@@ -127,7 +136,11 @@ impl Door for Pretend {
         _branch: &str,
         _is_known_here: &dyn Fn(&str) -> bool,
     ) -> Result<Vec<PrId>, Lack> {
-        let is_there = self.0 != Scene::PrForm;
+        let is_there = match self.0 {
+            Scene::PrForm => false,
+            Scene::Road => self.1.stands_at() >= Place::Checked,
+            _ => true,
+        };
         Ok(is_there.then(|| repo.pr(NUMBER)).into_iter().collect())
     }
 
@@ -177,10 +190,12 @@ impl Door for Pretend {
     }
 
     fn create(&self, repo: &Repo, _draft: &Draft) -> Result<PrId, Lack> {
+        self.1.comes_to(Place::Checked);
         Ok(repo.pr(NUMBER))
     }
 
     fn merge(&self, _pr: &PrId, _way: Merging, _seen: &str) -> Result<(), Lack> {
+        self.1.comes_to(Place::Merged);
         Ok(())
     }
 
@@ -205,6 +220,10 @@ impl Door for Pretend {
     }
 }
 
+pub(super) fn has_an_address(view: &mut GitView) {
+    view.repo = Repo::at(ADDRESS);
+}
+
 pub(super) fn sent(view: &mut GitView) {
     let branch = view.snapshot.branch.clone().unwrap_or_default();
     view.snapshot.upstream = Some(format!("origin/{branch}"));
@@ -212,10 +231,28 @@ pub(super) fn sent(view: &mut GitView) {
     view.snapshot.files.clear();
     view.files.clear();
     view.unmerged = COMMITS;
-    view.repo = Repo::at(ADDRESS);
+    has_an_address(view);
 }
 
-pub(super) fn follow(scene: Scene, cockpit: &mut Cockpit, cx: &mut Context<Cockpit>) {
-    cockpit.follow_prs(Arc::new(Pretend(scene)), cx);
+fn mend_of(scene: Scene) -> Option<MendStand> {
+    match scene {
+        Scene::PrMends => Some(MendStand::Fixes {
+            nth: 2,
+            checks: vec!["test".to_owned()],
+        }),
+        Scene::PrStopped => Some(MendStand::Stopped(WhyOff::ThreeTries)),
+        _ => None,
+    }
+}
+
+pub(super) fn follow((scene, way): (Scene, Way), cockpit: &mut Cockpit, cx: &mut Context<Cockpit>) {
+    cockpit.follow_prs(Arc::new(Pretend(scene, way)), cx);
+    let pr = Repo::at(ADDRESS).map(|repo| repo.pr(NUMBER));
+    let mending = pr.zip(mend_of(scene));
+    cockpit.stages_a_mend(mending.map(|(pr, stand)| Mending {
+        pr,
+        head: Some(HEAD.to_owned()),
+        stand,
+    }));
     cockpit.show_panel(PanelTab::Changes, cx);
 }

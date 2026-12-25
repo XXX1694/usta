@@ -127,6 +127,8 @@ pub(super) struct Frame {
     pub(super) has_no_terminal: bool,
     pub(super) panel_is_apart: bool,
     pub(super) panel_stays_with: Option<SessionId>,
+    pub(super) chat_is_aside: bool,
+    pub(super) hidden_before_the_code: Option<bool>,
 }
 
 impl Cockpit {
@@ -142,11 +144,11 @@ impl Cockpit {
         }
         Want {
             sidebar: !self.frame.sidebar_hidden && !self.stands_alone(),
-            panel: in_session
+            panel: (in_session || self.may_have_the_chat_aside())
                 && !self.panel_collapsed
                 && !self.frame.panel_is_apart
-                && !self.terminal_maximized(),
-            beside: in_session && self.beside().is_some() && !self.terminal_maximized(),
+                && !self.panel_is_whole(),
+            beside: in_session && self.beside().is_some() && !self.panel_is_whole(),
             lead: self.frame.lead,
         }
     }
@@ -245,7 +247,7 @@ impl Cockpit {
     }
 
     pub(super) fn panel_in_view(&self) -> bool {
-        self.panel_shown() || self.terminal_maximized()
+        self.panel_shown() || self.panel_is_whole()
     }
 
     pub(super) fn hide_panel(&mut self, cx: &mut Context<Self>) {

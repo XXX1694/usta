@@ -41,6 +41,17 @@ pub(super) fn put_back(simctl: &Program, udid: &str, before: &Before) -> Result<
     Ok(())
 }
 
+pub(super) fn mood(simctl: &Program, udid: &str) -> String {
+    let asked = [
+        vec!["ui", udid, THEME],
+        vec!["ui", udid, TEXT],
+        vec!["spawn", udid, "defaults", "read", "-g", "AppleLanguages"],
+    ];
+    let said = asked.map(|words| simctl.text(&words, QUICK).unwrap_or_default());
+    let said = said.map(|said| said.split_whitespace().collect::<String>());
+    said.join(" ")
+}
+
 fn category_of(size: TextSize) -> &'static str {
     match size {
         TextSize::Small => "small",

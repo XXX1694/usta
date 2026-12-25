@@ -5,7 +5,7 @@ use ade_core::{
     GroupState, Judging, ProjectId, Store, TaskCheck, VariantCheck, VariantChecks, VariantGroupId,
     WhatIsJudged,
 };
-use ade_project::gates::{self, Report};
+use ade_project::gates::{self, Report, Where};
 use ade_project::{Approvals, Gates};
 use tokio::sync::mpsc::UnboundedSender;
 use tokio::task::spawn_blocking;
@@ -29,7 +29,14 @@ pub(super) struct Work {
     pub(super) check: Option<TaskCheck>,
     pub(super) page: Option<String>,
     pub(super) album: PathBuf,
-    pub(super) folders: Vec<(u8, Option<PathBuf>)>,
+    pub(super) places: Vec<Place>,
+}
+
+#[derive(Clone)]
+pub(super) struct Place {
+    pub(super) no: u8,
+    pub(super) folder: Option<PathBuf>,
+    pub(super) env: Vec<(String, String)>,
 }
 
 fn told_by(report: Report) -> VariantChecks {
@@ -68,14 +75,16 @@ impl Work {
 
     async fn checks(&self, check: &TaskCheck) {
         let gates = self.gates(check).await;
-        for (no, folder) in &self.folders {
+        for Place { no, folder, env } in &self.places {
             let folder = folder.as_ref().filter(|folder| folder.is_dir());
             let checks = match (&gates, folder) {
                 (Err(none), _) => none.clone(),
                 (Ok(_), None) => VariantChecks::FolderGone,
                 (Ok(gates), Some(folder)) => {
                     self.is_at(*no, WhatIsJudged::Checks);
-                    told_by(gates::run(&self.shell, folder, gates, |_| {}).await)
+                    let shell = &self.shell;
+                    let at = Where { shell, folder, env };
+                    told_by(gates::run_with(at, gates, |_| {}).await)
                 }
             };
             self.says(News::Checked(self.group, *no, checks));
@@ -110,9 +119,10 @@ impl Work {
             self.checks(check).await;
         }
         let scene = self.scene().await;
-        for (no, folder) in &self.folders {
+        for place in &self.places {
+            let no = &place.no;
             self.is_at(*no, WhatIsJudged::Picture);
-            let picture = scene.picture_of(*no, folder.as_deref()).await;
+            let picture = scene.picture_of(place).await;
             self.says(News::Pictured(self.group, *no, picture));
         }
         self.says(News::IsJudged(self.group));
@@ -122,7 +132,15 @@ impl Work {
 impl Drive {
     fn work(&self, id: VariantGroupId, page: Option<String>, has_checks: bool) -> Option<Work> {
         let group = self.variants.group(id)?;
-        let folders = group.variants.iter();
+        let places = group.variants.iter().map(|variant| {
+            let folder = self.folder_of(variant);
+            let env = folder.as_ref().and_then(|it| self.copies.env.get(it));
+            Place {
+                no: variant.no,
+                env: env.cloned().unwrap_or_default(),
+                folder,
+            }
+        });
         Some(Work {
             own: self.own.clone(),
             store: Arc::clone(&self.desk.store),
@@ -136,7 +154,7 @@ impl Drive {
             check: has_checks.then(|| group.check.clone()),
             page,
             album: album_of(&self.grounds.outfit, id),
-            folders: folders.map(|it| (it.no, self.folder_of(it))).collect(),
+            places: places.collect(),
         })
     }
 

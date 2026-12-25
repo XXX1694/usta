@@ -1,4 +1,5 @@
 mod act;
+mod base;
 mod blueprint;
 mod condition;
 mod container;
@@ -18,6 +19,7 @@ mod ssh;
 mod watch;
 
 pub use act::{Act, Order, Ready, Taken, Unread, port_that_was_taken, reason_in};
+pub use base::{Bases, Found, Given, Trouble, Unsure};
 pub use blueprint::{Blueprint, Plan};
 pub use condition::Condition;
 pub use container::Container;

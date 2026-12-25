@@ -55,6 +55,7 @@ impl Copy {
             self.yard.takes_its_hooks_from(path);
         });
         self.yard.frees_the_ports();
+        self.yard.takes_the_bases_back();
         retired
     }
 
@@ -66,6 +67,7 @@ impl Copy {
             self.yard.takes_its_hooks_from(path);
         });
         self.yard.frees_the_ports();
+        self.yard.takes_the_bases_back();
         kept
     }
 

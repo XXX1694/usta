@@ -11,6 +11,8 @@ use crate::cockpit::{CenterView, Cockpit, GroupKey};
 use crate::tokens::{size, space, toc};
 use crate::{home, signal};
 
+const FOLDS_FROM: usize = 2;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Place {
     Spot(Spot),
@@ -40,7 +42,14 @@ pub(super) enum Line {
         archived: bool,
     },
     Queue(usize),
+    Quiet(Quiet),
     Air(GroupKey),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Quiet {
+    pub(super) count: usize,
+    pub(super) are_all: bool,
 }
 
 #[derive(Clone)]
@@ -89,6 +98,7 @@ impl Placed for Line {
             } => Place::Spot(Spot::Earlier(*project, *archived)),
             Self::More { project, archived } => Place::Spot(Spot::More(*project, *archived)),
             Self::Queue(_) => Place::Spot(Spot::Queue),
+            Self::Quiet(_) => Place::Spot(Spot::Quiet),
             Self::Air(key) => Place::Air(*key),
         }
     }
@@ -124,9 +134,11 @@ impl Line {
         match self {
             Self::Label { .. } | Self::Projects => toc::OVER_A_CAPTION + size::ROW_SM,
             Self::Session(row) => row.height(),
-            Self::Project { .. } | Self::Earlier { .. } | Self::More { .. } | Self::Queue(_) => {
-                size::ROW_SM.px()
-            }
+            Self::Project { .. }
+            | Self::Earlier { .. }
+            | Self::More { .. }
+            | Self::Queue(_)
+            | Self::Quiet(_) => size::ROW_SM.px(),
             Self::Air(_) => space::S2,
         }
     }
@@ -221,9 +233,29 @@ impl Sidebar {
             .collect()
     }
 
+    fn is_quiet(&self, project: ProjectId, cx: &App) -> bool {
+        let view = self.cockpit.read(cx);
+        let waits = view.fault_of_project(project);
+        let is_told = view.view() == CenterView::Project(project);
+        self.quiet_unfolded || !(is_told || waits.is_some_and(|fault| fault.waits))
+    }
+
+    fn with_the_quiet_folded(&self, projects: Vec<(bool, Vec<Line>)>) -> Vec<Line> {
+        let (quiet, told): (Vec<_>, Vec<_>) = projects.into_iter().partition(|it| it.0);
+        let line = Line::Quiet(Quiet {
+            count: quiet.len(),
+            are_all: told.is_empty(),
+        });
+        let quiet = quiet.into_iter().filter(|_| self.quiet_unfolded);
+        let quiet = quiet.flat_map(|(_, lines)| lines);
+        let told = told.into_iter().flat_map(|(_, lines)| lines);
+        told.chain([line]).chain(quiet).collect()
+    }
+
     pub(super) fn lines(&self, cx: &App) -> Vec<Line> {
         let view = self.cockpit.read(cx);
-        let (mut above, mut projects, mut other) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut above, mut other) = (Vec::new(), Vec::new());
+        let mut projects: Vec<(bool, Vec<Line>)> = Vec::new();
         for group in view.listed_groups() {
             let sessions: Vec<Arc<TaskSession>> = group.sessions.into_iter().cloned().collect();
             match group.key {
@@ -233,13 +265,22 @@ impl Sidebar {
                     };
                     let holds = self.holds(id, !sessions.is_empty(), cx);
                     let inside = self.inside(&project, &sessions, cx);
-                    projects.push(Line::Project { project, holds });
-                    projects.extend(inside);
+                    let lines = std::iter::once(Line::Project { project, holds }).chain(inside);
+                    let is_quiet = !holds.live && self.is_quiet(id, cx);
+                    projects.push((is_quiet, lines.collect()));
                 }
                 key @ GroupKey::Other => other = self.labelled(key, group.title, &sessions, cx),
                 key => above.extend(self.labelled(key, group.title, &sessions, cx)),
             }
         }
+        let has_sessions = !above.is_empty()
+            || !other.is_empty()
+            || projects.iter().any(|(_, lines)| lines.len() > 1);
+        let quiet = projects.iter().filter(|(is_quiet, _)| *is_quiet).count();
+        let projects = match has_sessions && quiet >= FOLDS_FROM {
+            true => self.with_the_quiet_folded(projects),
+            false => projects.into_iter().flat_map(|(_, lines)| lines).collect(),
+        };
         let queued = home::in_the_queue(view);
         above.extend((queued > 0).then_some(Line::Queue(queued)));
         above.push(Line::Projects);

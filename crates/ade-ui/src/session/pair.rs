@@ -12,7 +12,7 @@ use gpui_kit::{
     AnyElement, App, Context, Div, Entity, Hsla, SharedString, TestSupportExt, Window, div,
 };
 
-use super::header::place;
+use super::header::whole_place;
 use super::sheet::Sheet;
 use super::{SessionView, edge, input, jump, sheet};
 use crate::cockpit::{Cockpit, Half};
@@ -172,7 +172,7 @@ impl SessionView {
             Half::Left => column_head::row(&self.cockpit, inset, false, window, cx),
             Half::Right => h_flex().pr(space::S3).gap(space::S2).pl(inset),
         };
-        let place = place(session, project);
+        let place = whole_place(session, project);
         let name = div()
             .truncate()
             .type_running_head()
@@ -318,7 +318,7 @@ impl SessionView {
             .w_full()
             .flex_none()
             .gap(space::S1)
-            .pb(space::S4)
+            .pb(space::S2)
             .child(self.measured_foot())
             .child(sheet.row(note, told))
             .child(sheet.row(None, field))

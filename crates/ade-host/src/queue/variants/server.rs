@@ -71,7 +71,7 @@ impl Server {
         shell: &str,
         folder: &Path,
         line: &str,
-        env: impl IntoIterator<Item = (&'static str, String)>,
+        env: impl IntoIterator<Item = (String, String)>,
     ) -> std::io::Result<Self> {
         let mut command = Command::new(shell);
         command

@@ -39,8 +39,10 @@ impl Cockpit {
         self.read_the_prs(Arc::clone(&store), cx);
         self.pen = Some(Pen::Own(Arc::clone(&store)));
         self.store = Some(store);
+        self.lends_the_rulebook();
         self.read_unsent(cx);
         self.read_the_ports(cx);
+        self.read_the_bases(cx);
         self.hydrate_pins(cx);
         self.refresh_earlier(cx);
         for shown in self.in_use() {

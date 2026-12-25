@@ -152,6 +152,7 @@ impl Live {
                 let worked = matches!(&by, Agent::Sub(id) if self.crew.is_on_duty(id));
                 self.subagent_stopped(&by, bus);
                 self.hands_in(&by, last_assistant_message.as_deref(), worked, bus);
+                self.whispers(&by, last_assistant_message.as_deref(), worked, bus);
             }
             HookKind::TeammateIdle { teammate_name } => {
                 self.teammate_rests(&by, &teammate_name, bus);

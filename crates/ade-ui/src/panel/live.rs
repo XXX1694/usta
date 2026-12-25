@@ -3,9 +3,12 @@ use ade_mcp::Viewport;
 use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, Entity, Task, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, App, Context, Div, Entity, Subscription, Task, TestSupportExt, Window, div,
+};
 
 use super::Panel;
+use super::pointing::listened_to;
 use super::preview::{Stage, in_the_middle};
 use super::run_control::RunControl;
 use crate::cockpit::{PanelTab, surface_of};
@@ -29,6 +32,7 @@ struct LiveScreen {
     platform: &'static str,
     label: String,
     view: Entity<Screen>,
+    _pointed: Subscription,
 }
 
 fn shown_on(platform: &str, surface: Option<Surface>) -> bool {
@@ -153,6 +157,7 @@ impl Panel {
                     screen
                 });
                 LiveScreen {
+                    _pointed: listened_to(&screen, session, &view, window, cx),
                     id,
                     platform,
                     label: view.name(),
@@ -173,6 +178,13 @@ impl Panel {
 
     pub fn screens(&self, session: SessionId) -> Vec<Entity<Screen>> {
         self.live_screens(session)
+            .map(|screen| screen.view.clone())
+            .collect()
+    }
+
+    pub(super) fn screens_on(&self, session: SessionId, surface: Surface) -> Vec<Entity<Screen>> {
+        self.live_screens(session)
+            .filter(|screen| shown_on(screen.platform, Some(surface)))
             .map(|screen| screen.view.clone())
             .collect()
     }

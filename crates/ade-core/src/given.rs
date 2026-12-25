@@ -121,6 +121,17 @@ pub fn write(home: &Path, session: SessionId, given: Given<'_>) -> io::Result<Pa
     Ok(path)
 }
 
+pub fn beside(words: &Path, kind: &str, bytes: &[u8]) -> io::Result<PathBuf> {
+    let path = words.with_extension(kind);
+    let opened = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(ONLY_FOR_ME)
+        .open(&path);
+    opened?.write_all(bytes)?;
+    Ok(path)
+}
+
 fn new_file(folder: &Path, name: &str) -> io::Result<(fs::File, PathBuf)> {
     let mut number = 1;
     loop {

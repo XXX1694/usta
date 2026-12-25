@@ -49,12 +49,14 @@ impl Other {
             Other::AddServer => say::next::add_a_server().to_owned(),
             Other::Terminal => say::next::open_terminal().to_owned(),
             Other::AskToResolve => say::next::ask_to_resolve().to_owned(),
+            Other::GiveUpMerge => say::code::give_up_dots().to_owned(),
             Other::DiscardAll => say::next::discard_all().to_owned(),
             Other::Pr(PrOther::OpenPage) => say::pr::open_page(server),
             Other::Pr(PrOther::RunAgain) => say::pr::run_again().to_owned(),
             Other::Pr(PrOther::MergeAnyway) => say::pr::merge_anyway().to_owned(),
             Other::Pr(PrOther::DeleteTheBranch) => say::pr::delete_the_branch().to_owned(),
             Other::Pr(PrOther::CloseTheIssue) => say::issue::close_dots().to_owned(),
+            Other::Pr(PrOther::StopFixing) => say::pr::stop_fixing().to_owned(),
             Other::Pr(PrOther::AskToResolve) => say::next::ask_to_resolve().to_owned(),
         }
     }
@@ -122,6 +124,13 @@ impl Doer {
                 };
                 self.panel.update(cx, asks).ok();
             }
+            Other::GiveUpMerge => {
+                let session = self.session;
+                let gives_up = |panel: &mut Panel, cx: &mut Context<Panel>| {
+                    panel.give_up_the_merge(session, window, cx);
+                };
+                self.panel.update(cx, gives_up).ok();
+            }
             Other::DiscardAll => {
                 let session = self.session;
                 let asks = |panel: &mut Panel, cx: &mut Context<Panel>| {
@@ -149,6 +158,9 @@ impl Doer {
                         panel.ask_to_delete_the_branch(session, window, cx);
                     }
                     PrOther::CloseTheIssue => panel.ask_to_close_the_issue(session, window, cx),
+                    PrOther::StopFixing => panel
+                        .cockpit
+                        .update(cx, |cockpit, _| cockpit.stops_mending(session)),
                 };
                 self.panel.update(cx, goes).ok();
             }
@@ -194,45 +206,67 @@ impl Steps<'_> {
 
     pub(super) fn others(&self, foot: &Foot, cx: &Context<Panel>) -> Option<AnyElement> {
         let doer = self.doer(foot, cx);
-        let busy = self.busy;
-        match (foot.next, foot.others.as_slice()) {
-            (_, []) => None,
-            (None, [only]) => {
-                let only = *only;
-                let ink = match busy {
-                    true => fill::off(cx),
-                    false => cx.theme().foreground,
-                };
-                let button = Button::new(ids::CHANGES_OPEN_PR)
-                    .label(only.label(&doer.base, doer.server()))
-                    .word(ink, cx)
-                    .idle(cx, busy)
-                    .on_click(move |_, window, cx| doer.does(only, window, cx));
-                Some(button.into_any_element())
-            }
-            (_, others) => {
-                let others = others.to_vec();
-                let sign = inline_icon(IconName::Ellipsis);
-                let button = Button::new(ids::CHANGES_MORE)
-                    .ghost()
-                    .flex_none()
-                    .child(sign.text_color(cx.theme().muted_foreground))
-                    .tooltip(say::next::more())
-                    .accessibility_label(say::next::more())
-                    .idle(cx, busy);
-                let build = move |menu: PopupMenu, _: &mut Window, _: &mut Context<PopupMenu>| {
-                    others.iter().fold(menu, |menu, other| {
-                        let (other, doer) = (*other, doer.clone());
-                        let item = PopupMenuItem::new(other.label(&doer.base, doer.server()));
-                        menu.item(item.on_click(move |_, window, cx| {
-                            doer.does(other, window, cx);
-                        }))
-                    })
-                };
-                let menu = menu_of(ids::CHANGES_MORE, button, Anchor::BottomRight, build);
-                Some(menu.into_any_element())
-            }
+        let columns = self.panel.columns_on_offer(self.view, cx);
+        match (foot.next, foot.others.as_slice(), columns) {
+            (_, [], None) => None,
+            (None, [only], _) => Some(self.word(*only, doer, cx)),
+            (_, others, columns) => Some(self.dots(others.to_vec(), columns, doer, cx)),
         }
+    }
+
+    fn word(&self, only: Other, doer: Doer, cx: &Context<Panel>) -> AnyElement {
+        let ink = match self.busy {
+            true => fill::off(cx),
+            false => cx.theme().foreground,
+        };
+        Button::new(ids::CHANGES_OPEN_PR)
+            .label(only.label(&doer.base, doer.server()))
+            .word(ink, cx)
+            .idle(cx, self.busy)
+            .on_click(move |_, window, cx| doer.does(only, window, cx))
+            .into_any_element()
+    }
+
+    fn dots(
+        &self,
+        others: Vec<Other>,
+        columns: Option<bool>,
+        doer: Doer,
+        cx: &Context<Panel>,
+    ) -> AnyElement {
+        let sign = inline_icon(IconName::Ellipsis);
+        let button = Button::new(ids::CHANGES_MORE)
+            .ghost()
+            .flex_none()
+            .child(sign.text_color(cx.theme().muted_foreground))
+            .tooltip(say::next::more())
+            .accessibility_label(say::next::more())
+            .idle(
+                cx,
+                self.busy || self.panel.is_answering(self.session.id, cx),
+            );
+        let build = move |menu: PopupMenu, _: &mut Window, _: &mut Context<PopupMenu>| {
+            let menu = others.iter().fold(menu, |menu, other| {
+                let (other, doer) = (*other, doer.clone());
+                let item = PopupMenuItem::new(other.label(&doer.base, doer.server()));
+                menu.item(item.on_click(move |_, window, cx| doer.does(other, window, cx)))
+            });
+            let Some(split) = columns else {
+                return menu;
+            };
+            let panel = doer.panel.clone();
+            let turns = PopupMenuItem::new(match split {
+                true => say::panel::one_column(),
+                false => say::panel::side_by_side(),
+            });
+            menu.item(turns.on_click(move |_, _, cx| {
+                let turns = |panel: &mut Panel, cx: &mut Context<Panel>| {
+                    panel.set_split(!split, cx);
+                };
+                panel.update(cx, turns).ok();
+            }))
+        };
+        menu_of(ids::CHANGES_MORE, button, Anchor::BottomRight, build).into_any_element()
     }
 
     pub(super) fn next(&self, foot: &Foot, cx: &Context<Panel>) -> Option<Button> {
@@ -248,6 +282,7 @@ impl Steps<'_> {
         match next {
             Next::Commit => return Some(self.commit(cx)),
             Next::SeeConflicts => return Some(self.see_conflicts(cx)),
+            Next::FinishMerge => return Some(self.finish_the_merge(cx)),
             Next::BeginBranch => return Some(self.begin_branch(cx)),
             Next::Pr(step) => return Some(self.pr_step(step, foot, cx)),
             _ => {}
@@ -294,6 +329,7 @@ impl Steps<'_> {
             button,
             ink,
             ground,
+            rests: None,
         };
         Some(self.panel.answering(self.session.id, shown, cx))
     }
@@ -304,6 +340,15 @@ impl Steps<'_> {
             .label(say::next::see_conflicts())
             .offered(cx.theme().foreground, cx)
             .on_click(cx.listener(move |this, _, _, cx| this.see_the_conflicts(session, cx)))
+    }
+
+    fn finish_the_merge(&self, cx: &Context<Panel>) -> Button {
+        let session = self.session.id;
+        let button = Button::new(ids::CHANGES_FINISH_MERGE).label(say::code::finish_the_merge());
+        let button = button.first(self.panel.leads_with_a_step(cx), self.busy, cx);
+        button.on_click(cx.listener(move |this, _, _, cx| {
+            this.act(session, GitAction::FinishTheMerge, cx);
+        }))
     }
 
     fn begin_branch(&self, cx: &Context<Panel>) -> Button {
@@ -340,6 +385,7 @@ impl Steps<'_> {
             button,
             ink,
             ground,
+            rests: None,
         };
         self.panel.answering(session, shown, cx)
     }

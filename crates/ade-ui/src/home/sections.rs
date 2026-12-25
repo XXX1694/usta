@@ -3,12 +3,14 @@ use gpui_kit::{App, Entity, Pixels, SharedString, Window};
 
 use super::Entry;
 use super::away::Away;
+use super::collide::{self, Part, Piece};
 use super::keys::Spot;
 use super::leaf::{Columns, Leaf};
+use super::night::{self, Rung};
 use super::queue::{self, Over, QueueLine, QueueTop, RoutineLine};
 use super::row::height;
 use super::waiting::Waiting;
-use crate::cockpit::{Cockpit, HomeKey};
+use crate::cockpit::{Both, Cockpit, HomeKey};
 use crate::ids;
 use crate::names::{Names, Script};
 use crate::sidebar::Placed;
@@ -24,13 +26,17 @@ const SECTIONS: [HomeKey; 4] = [
 ];
 
 const QUEUE: &str = "queue";
+const NIGHT: &str = "night";
 const ROUTINES: &str = "routines";
+const COLLISIONS: &str = "collisions";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Fold {
     Section(HomeKey),
     Queue,
+    Night,
     Routines,
+    Collisions,
 }
 
 impl Fold {
@@ -38,7 +44,9 @@ impl Fold {
         match self {
             Self::Section(key) => key.name(),
             Self::Queue => QUEUE,
+            Self::Night => NIGHT,
             Self::Routines => ROUTINES,
+            Self::Collisions => COLLISIONS,
         }
     }
 }
@@ -46,6 +54,7 @@ impl Fold {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Place {
     Session(SessionId, HomeKey),
+    Collision(Both, Part),
     Heading(HomeKey),
     More(Fold),
     QueueTop,
@@ -53,11 +62,14 @@ pub(super) enum Place {
     Routine(RoutineId),
     AddTask,
     Over(QueueTaskId, HomeKey),
+    NightTop,
+    Rung(QueueTaskId),
 }
 
 #[derive(Clone)]
 pub(super) enum Item {
     Waiting(Waiting),
+    Collision(Piece),
     Row(Entry, SharedString, Leaf),
     Heading(HomeKey),
     More(Fold, Option<usize>),
@@ -66,6 +78,8 @@ pub(super) enum Item {
     Routine(RoutineLine),
     AddTask,
     Over(Over, HomeKey),
+    NightTop(night::Top),
+    Rung(Rung),
 }
 
 #[derive(Default)]
@@ -74,6 +88,10 @@ pub(super) struct Unfolded(Vec<Fold>);
 impl Unfolded {
     pub(super) fn kept(window: &mut Window, cx: &mut App) -> Entity<Self> {
         window.use_keyed_state(ids::HOME_UNFOLDED, cx, |_, _| Self::default())
+    }
+
+    pub(super) fn has(&self, key: Fold) -> bool {
+        self.0.contains(&key)
     }
 
     pub(super) fn turn(&mut self, key: Fold) {
@@ -92,11 +110,14 @@ impl Item {
             Self::Waiting(waiting) => Some(&waiting.entry),
             Self::Row(entry, ..) => Some(entry),
             Self::Heading(_)
+            | Self::Collision(_)
             | Self::More(..)
             | Self::QueueTop(_)
             | Self::Task(_)
             | Self::Routine(_)
             | Self::AddTask
+            | Self::NightTop(_)
+            | Self::Rung(_)
             | Self::Over(..) => None,
         }
     }
@@ -108,10 +129,12 @@ impl Item {
     pub(super) fn spot(&self) -> Option<Spot> {
         match self {
             Self::More(key, _) => Some(Spot::More(*key)),
+            Self::Collision(piece) => piece.spot(),
             Self::Task(line) => Some(Spot::Task(line.id)),
             Self::Routine(line) => Some(Spot::Routine(line.id)),
             Self::AddTask => Some(Spot::AddTask),
             Self::Over(over, _) => Some(Spot::Over(over.id)),
+            Self::Rung(rung) => Some(Spot::Over(rung.id)),
             _ => self.session().map(Spot::Session),
         }
     }
@@ -125,6 +148,7 @@ impl Placed for Item {
             Self::Waiting(Waiting { entry, .. }) | Self::Row(entry, ..) => {
                 Place::Session(entry.session.id, entry.section)
             }
+            Self::Collision(piece) => Place::Collision(piece.both(), piece.part()),
             Self::Heading(key) => Place::Heading(*key),
             Self::More(key, _) => Place::More(*key),
             Self::QueueTop(_) => Place::QueueTop,
@@ -132,12 +156,24 @@ impl Placed for Item {
             Self::Routine(line) => Place::Routine(line.id),
             Self::AddTask => Place::AddTask,
             Self::Over(over, key) => Place::Over(over.id, *key),
+            Self::NightTop(_) => Place::NightTop,
+            Self::Rung(rung) => Place::Rung(rung.id),
         }
+    }
+
+    fn is_another_kind(&self, was: &Self) -> bool {
+        let is_whole = |item: &Self| match item {
+            Self::Waiting(_) => true,
+            Self::Rung(rung) => rung.is_open,
+            _ => false,
+        };
+        is_whole(self) != is_whole(was)
     }
 
     fn room(&self) -> Pixels {
         match self {
             Self::Waiting(waiting) => waiting.height(),
+            Self::Collision(piece) => piece.room(),
             Self::Row(_, _, leaf) => height(*leaf),
             Self::Heading(_) => {
                 home::OVER_A_SECTION + size::META_LINE + home::UNDER_A_SECTION + layout::HAIRLINE
@@ -147,6 +183,8 @@ impl Placed for Item {
             Self::Task(line) => line.height(),
             Self::Routine(line) => line.height(),
             Self::Over(over, _) => over.height(),
+            Self::NightTop(top) => top.height(),
+            Self::Rung(rung) => rung.height(),
         }
     }
 }
@@ -154,7 +192,7 @@ impl Placed for Item {
 fn room_for_a_name(columns: Columns) -> Pixels {
     match columns.leaf {
         Leaf::Annotated => home::NAME.px(),
-        Leaf::Plain => columns.text - space::S4 * 3. - home::STEPS - home::LINES - home::AGE,
+        Leaf::Plain => columns.text - space::S4 * 3. - home::SEGMENTS - home::AGE,
     }
 }
 
@@ -181,15 +219,35 @@ fn named(
     entries.into_iter().zip(named).collect()
 }
 
+fn collisions(
+    cockpit: &Entity<Cockpit>,
+    columns: Columns,
+    unfolded: &Unfolded,
+    window: &mut Window,
+    cx: &mut App,
+) -> Vec<Item> {
+    let all = collide::pieces(cockpit, columns, window, cx);
+    let rest = all.len().saturating_sub(home::COLLISIONS_AT_ONCE);
+    let is_open = unfolded.has(Fold::Collisions);
+    let shown = match is_open {
+        true => all.len(),
+        false => home::COLLISIONS_AT_ONCE,
+    };
+    let pieces = all.into_iter().take(shown).flatten();
+    let more = || Item::More(Fold::Collisions, (!is_open).then_some(rest));
+    let more = (rest > 0).then(more);
+    pieces.map(Item::Collision).chain(more).collect()
+}
+
 pub(super) fn items(
     cockpit: &Entity<Cockpit>,
     entries: Vec<Entry>,
-    (has_asked, away): (bool, &Away),
+    (has_asked, away, night_is_told): (bool, &Away, bool),
     columns: Columns,
     window: &mut Window,
     cx: &mut App,
 ) -> Vec<Item> {
-    let unfolded = Unfolded::kept(window, cx).read(cx).0.clone();
+    let unfolded = Unfolded(Unfolded::kept(window, cx).read(cx).0.clone());
     let mut sections = named(entries, columns, window, cx);
     let mut taken = |key: HomeKey| -> Vec<(Entry, SharedString)> {
         let all = std::mem::take(&mut sections).into_iter();
@@ -207,19 +265,22 @@ pub(super) fn items(
             false => row((entry, name)),
         });
     }
+    items.extend(collisions(cockpit, columns, &unfolded, window, cx));
     for key in SECTIONS {
         let these = taken(key);
         if key == HomeKey::Review {
-            let is_open = |fold| unfolded.contains(&fold);
+            let is_open = |fold| unfolded.has(fold);
             items.extend(queue::items(cockpit, columns, is_open, window, cx));
         }
-        let mut over = queue::over(cockpit, away, key, columns.leaf, cx).peekable();
+        let over = queue::over(cockpit, away, key, columns.leaf, cx);
+        let is_told = night_is_told && key == HomeKey::Away;
+        let mut over = over.filter(|_| !is_told).peekable();
         if these.is_empty() && over.peek().is_none() {
             continue;
         }
         let fold = Fold::Section(key);
         let rest = these.len().saturating_sub(home::ROWS_AT_ONCE);
-        let is_open = unfolded.contains(&fold);
+        let is_open = unfolded.has(fold);
         let shown = match is_open {
             true => these.len(),
             false => home::ROWS_AT_ONCE,

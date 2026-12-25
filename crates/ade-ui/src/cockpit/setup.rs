@@ -3,7 +3,7 @@ use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_core::ProjectId;
+use ade_core::{Base, ProjectId};
 use ade_project::{
     Approvals, Check, Config, Gates, Kit, KitItem, KitKind, ProjectError, Run, Standing,
     Suggestion, standing, suggest,
@@ -20,6 +20,7 @@ pub struct ProjectSetup {
     pub config: Config,
     pub approved: Option<Gates>,
     pub approved_run: Option<Run>,
+    pub approved_bases: Vec<Base>,
     pub suggestion: Suggestion,
     pub kit: Vec<KitItem>,
     pub library: Vec<KitItem>,
@@ -114,6 +115,10 @@ impl Place {
                 Ok(approved) => setup.approved_run = approved,
                 Err(error) => problems.push(error.to_string()),
             }
+            match approvals.load_bases(self.project) {
+                Ok(approved) => setup.approved_bases = approved,
+                Err(error) => problems.push(error.to_string()),
+            }
         }
         if let Some(library) = self.library() {
             match library.seed().and_then(|()| library.list()) {
@@ -155,6 +160,7 @@ impl Cockpit {
         self.sources()
             .clone()
             .update(cx, |sources, _| sources.use_home(home.clone()));
+        ade_git::keep_trust_in(&home);
         self.setups.home = Some(home);
         self.forget_what_was_given_long_ago(cx);
         let projects: Vec<ProjectId> = self.state.projects().iter().map(|known| known.id).collect();

@@ -9,6 +9,7 @@ use crate::error::GitError;
 use crate::hidden::unseen_edits;
 use crate::include::LeftOut;
 use crate::lease::{self, Holders, Lease};
+use crate::only_here::brought;
 use crate::recycle;
 use crate::repo;
 use crate::run::Git;
@@ -167,6 +168,10 @@ impl Pool {
         usage::bytes(&self.existing(index)?)
     }
 
+    pub fn folder(&self) -> &Path {
+        &self.home
+    }
+
     pub(crate) fn slot_path(&self, index: u8) -> PathBuf {
         self.home.join(format!("slot-{index}"))
     }
@@ -176,7 +181,7 @@ impl Pool {
     }
 
     pub(crate) fn brought_path(&self, index: u8) -> PathBuf {
-        self.home.join(format!("slot-{index}.brought.json"))
+        self.home.join(format!("slot-{index}.{}", brought::RECORD))
     }
 
     pub(crate) fn drafts_path(&self, index: u8) -> PathBuf {

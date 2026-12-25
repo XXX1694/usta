@@ -43,6 +43,7 @@ impl Values {
             BusEvent::Activity(activity) => BusEvent::Activity(self.told(activity)),
             BusEvent::Handoff(packet) => BusEvent::Handoff(self.told(packet)),
             BusEvent::Proof(proof) => BusEvent::Proof(self.told(proof)),
+            BusEvent::Whisper(session, said) => BusEvent::Whisper(session, self.told(said)),
             BusEvent::Checkpoint(session, news) => BusEvent::Checkpoint(session, self.told(news)),
             BusEvent::QueueTask(task) => BusEvent::QueueTask(self.queued(task)),
             BusEvent::QueueMorning(morning) => BusEvent::QueueMorning(self.told(morning)),

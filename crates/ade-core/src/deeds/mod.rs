@@ -15,12 +15,14 @@ use crate::toil::Toil;
 const SERVER: &str = "usta";
 pub const SHELL_TOOL: &str = "Bash";
 pub const WRITE_TOOL: &str = "Write";
-const SILENT: [&str; 5] = [
+pub const OFFERS_A_RULE: &str = "usta: suggest_rule";
+const SILENT: [&str; 6] = [
     "ToolSearch",
     "report_progress",
     "draw_diagram",
     "draw_chart",
     "draw_picture",
+    "suggest_rule",
 ];
 
 fn parts(tool: &str) -> Option<(&str, &str)> {
@@ -90,7 +92,7 @@ pub fn say(tool: &str, tense: Tense, named: Option<&str>) -> String {
         Tense::Running => say::deeds::employ_running(),
         Tense::Done => say::deeds::employ_done(),
     };
-    format!("{verb} {}", act_of("", tool))
+    say::deeds::with_a_name(verb, act_of("", tool))
 }
 
 #[cfg(test)]

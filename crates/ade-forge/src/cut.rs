@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::ops::Range;
 
 const ERROR: &str = "##[error]";
@@ -12,6 +13,7 @@ const MOST_LINES: usize = 290;
 const MOST_BYTES: usize = 23 * 1024;
 const LONGEST: usize = 500;
 const LEFT_OUT: &str = "…";
+const SPELLED_ESCAPE: &str = "^[[";
 const SAYS_WHY: [&str; 9] = [
     "error:",
     "error[",
@@ -155,7 +157,26 @@ fn near(lines: &[Line<'_>], at: usize, most: usize) -> String {
     kept.join("\n")
 }
 
+fn without_spelled_colours(log: &str) -> Cow<'_, str> {
+    let mut parts = log.split(SPELLED_ESCAPE);
+    let first = parts.next().unwrap_or_default();
+    let mut text = String::new();
+    for part in parts {
+        let is_a_number = |sign: char| sign.is_ascii_digit() || sign == ';';
+        let after = part.trim_start_matches(is_a_number);
+        match after.strip_prefix(['m', 'K']) {
+            Some(after) => text.push_str(after),
+            None => text.extend([SPELLED_ESCAPE, part]),
+        }
+    }
+    match first.len() == log.len() {
+        true => Cow::Borrowed(log),
+        false => Cow::Owned(format!("{first}{text}")),
+    }
+}
+
 pub fn cut(log: &str, most_near: usize) -> Option<Cut> {
+    let log = without_spelled_colours(log);
     let lines: Vec<Line<'_>> = log.lines().map(line_of).collect();
     let last = lines.iter().rposition(|line| !is_noise(line.text))?;
     let places = errors(&lines);

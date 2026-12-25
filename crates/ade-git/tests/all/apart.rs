@@ -1,80 +1,181 @@
+#![cfg(unix)]
+
 use std::fs;
+use std::os::unix::fs::{PermissionsExt as _, symlink};
+use std::path::Path;
+use std::sync::atomic::AtomicBool;
 
-use ade_git::{ChangeKind, Weighed, between, stand, weighed_since};
+use ade_core::Moment;
+use ade_git::{Apart, ChangeKind, Checkpoints, Stand};
 
-use crate::support::{self, Repo};
+use crate::support::{Repo, git};
 
-fn one(path: &str, added: u32, removed: u32, was_there: bool) -> Weighed {
-    Weighed {
-        path: path.to_owned(),
-        added,
-        removed,
-        was_there,
-    }
+const SESSION: &str = "6020c294-1a2b-4c3d-8e9f-001122334455";
+
+fn kept(folder: &Path) -> Checkpoints {
+    Checkpoints::of(folder, SESSION).unwrap()
 }
 
-#[test]
-fn committed_uncommitted_and_new_files_are_weighed_against_the_base() {
+fn a_shop() -> Repo {
     let repo = Repo::new();
-    repo.write("tests/total.rs", "one\ntwo\nthree\n");
-    repo.write("keep.txt", "keep\n");
-    repo.write("goes.txt", "goes\n");
-    repo.write(".gitignore", "build/\n");
-    repo.commit_all("project");
-    let base = repo.git(&["rev-parse", "HEAD"]);
-    let copy = repo.worktree("copy", "task/a");
-    support::write(&copy, "committed.txt", b"a\nb\n");
-    support::git(&copy, &["add", "-A"]);
-    support::git(&copy, &["commit", "--quiet", "-m", "own"]);
-    support::write(&copy, "tests/total.rs", b"one\nthree\n");
-    support::write(&copy, "new.txt", b"x\ny\nz\n");
-    support::write(&copy, "build/out.o", b"built\n");
-    fs::remove_file(copy.join("goes.txt")).unwrap();
-    let expected = [
-        one("committed.txt", 2, 0, false),
-        one("goes.txt", 0, 1, true),
-        one("new.txt", 3, 0, false),
-        one("tests/total.rs", 0, 1, true),
+    repo.write(".gitignore", "node_modules/\n.env\n");
+    repo.write("app/src/cart.rs", "one\n");
+    repo.write("app/src/old.rs", "old\n");
+    repo.commit_all("shop");
+    repo.git(&["tag", "v1"]);
+    repo.write("node_modules/left-pad/index.js", "pad\n");
+    repo.write(".env", "KEY=1\n");
+    repo
+}
+
+fn whole(repo: &Repo) -> (String, Vec<(String, Vec<u8>)>) {
+    let git = [
+        vec!["status", "--porcelain=v2", "--branch", "--ignored"],
+        vec!["ls-files", "--stage"],
+        vec!["for-each-ref"],
+        vec!["worktree", "list"],
+        vec!["count-objects"],
     ];
-    assert_eq!(weighed_since(&copy, &base).unwrap(), expected);
+    let git: String = git.iter().map(|it| repo.git(it)).collect();
+    let mut files = Vec::new();
+    let mut folders = vec![repo.root.clone()];
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(folder).unwrap().flatten() {
+            let path = entry.path();
+            match entry.file_type().unwrap().is_dir() {
+                true if path.ends_with(".git") => {}
+                true => folders.push(path),
+                false => files.push((path.display().to_string(), fs::read(&path).unwrap())),
+            }
+        }
+    }
+    files.sort();
+    (git, files)
+}
+
+fn two_turns(repo: &Repo) -> Vec<Stand> {
+    let kept = kept(&repo.root);
+    kept.take("Add coupons").unwrap();
+    repo.write("app/src/cart.rs", "two\n");
+    repo.write("app/src/new.rs", "new and never added\n");
+    fs::remove_file(repo.path("app/src/old.rs")).unwrap();
+    kept.mark(Moment::After).unwrap();
+    kept.take("Only a question").unwrap();
+    kept.mark(Moment::After).unwrap();
+    repo.write("app/src/cart.rs", "by hand\n");
+    kept.holds_the_stands().unwrap()
 }
 
 #[test]
-fn two_copies_are_compared_with_each_other_and_not_with_the_base() {
-    let repo = Repo::new();
-    repo.write("shared.txt", "one\ntwo\n");
-    repo.commit_all("project");
-    let base = repo.git(&["rev-parse", "HEAD"]);
-    let (first, second) = (
-        repo.worktree("first", "task/a"),
-        repo.worktree("second", "task/b"),
-    );
-    for copy in [&first, &second] {
-        support::write(copy, "same.txt", b"the same\n");
-    }
-    support::write(&first, "shared.txt", b"one\ntwo\nthree\n");
-    support::write(&second, "only.txt", b"here\n");
-    let found = between(&first, &second, &base).unwrap();
-    let told: Vec<_> = found
-        .iter()
-        .map(|file| (file.path.as_str(), file.kind, file.added, file.removed))
+fn equal_states_are_one_and_the_last_is_what_lies_there_now() {
+    let repo = a_shop();
+    let stands = two_turns(&repo);
+    let points: Vec<usize> = stands.iter().map(|stand| stand.points.len()).collect();
+    assert_eq!(points, [1, 3, 0]);
+    let none = Checkpoints::of(&repo.root, "nobody").unwrap();
+    assert!(none.stands().unwrap().is_empty());
+    let counted = kept(&repo.root);
+    let counted = counted.counted_between(&stands[0].tree, &stands[1].tree);
+    assert_eq!(counted.unwrap().len(), 3);
+    let edits = kept(&repo.root);
+    let edits = edits.edits_between(&stands[0].tree, &stands[1].tree);
+    let told: Vec<(String, ChangeKind, u32, u32)> = edits
+        .unwrap()
+        .into_iter()
+        .map(|file| (file.path, file.kind, file.added, file.removed))
         .collect();
-    let expected = [
-        ("only.txt", ChangeKind::Added, 1, 0),
-        ("shared.txt", ChangeKind::Modified, 0, 1),
+    let file = |name: &str| format!("app/src/{name}");
+    let wanted = [
+        (file("cart.rs"), ChangeKind::Modified, 1, 1),
+        (file("new.rs"), ChangeKind::Added, 1, 0),
+        (file("old.rs"), ChangeKind::Deleted, 0, 1),
     ];
-    assert_eq!(told, expected);
+    assert_eq!(told, wanted);
 }
 
 #[test]
-fn where_a_project_stands_is_told_with_what_is_not_committed() {
-    assert_eq!(stand(&Repo::empty().root).unwrap(), None);
-    let repo = Repo::new();
-    repo.write("README.md", "changed\n");
-    repo.write("new.txt", "new\n");
-    repo.write(".claude/settings.local.json", "{}\n");
-    let found = stand(&repo.root).unwrap().unwrap();
-    assert_eq!(found.commit, repo.git(&["rev-parse", "HEAD"]));
-    assert_eq!(found.branch.as_deref(), Some("main"));
-    assert_eq!(found.not_committed, 2);
+fn a_copy_shows_every_state_and_the_folder_of_the_person_stays_as_it_was() {
+    let repo = a_shop();
+    let stands = two_turns(&repo);
+    let before = whole(&repo);
+    let home = repo.base.join("apart");
+    let apart = Apart::begin(&kept(&repo.root), &repo.path("app"), &home).unwrap();
+    let place = apart.place().to_path_buf();
+    let work = apart.folder().parent().unwrap().to_path_buf();
+    let read = |name: &str| fs::read_to_string(work.join(name)).ok();
+    let now = stands.last().unwrap();
+    apart.lays(now).unwrap();
+    apart.brings(now, &AtomicBool::new(false)).unwrap();
+    assert!(apart.folder().ends_with("work/app"));
+    assert_eq!(read("app/src/cart.rs").as_deref(), Some("by hand\n"));
+    assert_eq!(read(".env").as_deref(), Some("KEY=1\n"));
+    assert_eq!(
+        read("node_modules/left-pad/index.js").as_deref(),
+        Some("pad\n")
+    );
+    let mode = fs::metadata(&home).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o700);
+
+    fs::write(work.join("app/src/cart.rs"), "a check wrote here\n").unwrap();
+    fs::write(work.join("app/left.snap"), "a check left this\n").unwrap();
+    apart.lays(&stands[0]).unwrap();
+    assert_eq!(read("app/src/cart.rs").as_deref(), Some("one\n"));
+    assert_eq!(read("app/src/old.rs").as_deref(), Some("old\n"));
+    assert_eq!(
+        (read("app/src/new.rs"), read("app/left.snap")),
+        (None, None)
+    );
+    assert_eq!(read(".env").as_deref(), Some("KEY=1\n"));
+    assert_eq!(git(&work, &["describe", "--tags"]), "v1");
+    assert_eq!(git(&work, &["status", "--porcelain"]), "");
+
+    apart.lays(&stands[1]).unwrap();
+    assert_eq!(
+        read("app/src/new.rs").as_deref(),
+        Some("new and never added\n")
+    );
+    assert_eq!(read("app/src/old.rs"), None);
+    assert_eq!(whole(&repo), before);
+
+    let deep = work.join("node_modules/closed");
+    fs::create_dir(&deep).unwrap();
+    fs::write(deep.join("file"), "x").unwrap();
+    fs::set_permissions(&deep, fs::Permissions::from_mode(0o500)).unwrap();
+    drop(apart);
+    assert!(!place.exists());
+    assert_eq!(fs::read_dir(&home).unwrap().count(), 0);
+    kept(&repo.root).lets_the_stands_go().unwrap();
+    assert_eq!(whole(&repo), before);
+}
+
+#[test]
+fn a_link_into_the_project_leads_into_the_copy_and_what_is_gone_is_named() {
+    let repo = a_shop();
+    repo.write(".gitignore", "node_modules/\n.env*\nlink\n");
+    repo.write(".env.local", "KEY=2\n");
+    symlink(repo.path("app/src"), repo.path("node_modules/shop")).unwrap();
+    symlink("/usr/share", repo.path("link")).unwrap();
+    let stands = two_turns(&repo);
+    fs::remove_file(repo.path(".env.local")).unwrap();
+    let home = repo.base.join("apart");
+    let apart = Apart::begin(&kept(&repo.root), &repo.root, &home).unwrap();
+    let now = kept(&repo.root).holds_the_stands().unwrap().pop().unwrap();
+    apart.lays(&now).unwrap();
+    apart.brings(&now, &AtomicBool::new(false)).unwrap();
+    let leads = fs::read_link(apart.folder().join("node_modules/shop")).unwrap();
+    assert_eq!(leads, apart.folder().join("app/src"));
+    assert_eq!(apart.lacks(&stands[0]), [".env.local", "link"]);
+}
+
+#[test]
+fn a_copy_somebody_left_is_cleared_and_one_in_use_is_not() {
+    let repo = a_shop();
+    two_turns(&repo);
+    let home = repo.base.join("apart");
+    let apart = Apart::begin(&kept(&repo.root), &repo.root, &home).unwrap();
+    fs::create_dir_all(home.join("1-1/work")).unwrap();
+    fs::write(home.join("1-1.lock"), "").unwrap();
+    Apart::clears_what_was_left(&home);
+    assert!(!home.join("1-1").exists() && !home.join("1-1.lock").exists());
+    assert!(apart.place().exists());
 }

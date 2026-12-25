@@ -7,6 +7,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, SharedString, Stateful, TestSupportExt, Window, div};
 
 use super::ProjectView;
+use super::bases::bases;
 use super::left_behind::taken_out;
 use super::limits::picked;
 use super::lost::{Lies, lost_variant};
@@ -65,6 +66,11 @@ fn slot_row(
         Some(holder) => cockpit
             .holder_title(holder)
             .map_or_else(|| say::project::deleted_session().to_owned(), str::to_owned),
+    };
+    let own_base = cockpit.base_of_the_copy(&row.slot.path);
+    let holder = match own_base.map(say::bases::base_of_the_copy) {
+        Some(base) => format!("{holder}, {base}"),
+        None => holder,
     };
     let branch = row
         .slot
@@ -196,6 +202,7 @@ fn tidying(project: ProjectId, cx: &Context<ProjectView>) -> impl IntoElement {
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.cockpit.update(cx, |cockpit, cx| {
                         cockpit.review_worktrees(project, true, cx);
+                        cockpit.looks_for_bases(project, cx);
                     });
                 })),
         )
@@ -213,12 +220,12 @@ pub(super) fn worktrees_tab(
     let problem = cockpit
         .slot_fault(project)
         .cloned()
-        .map(|fault| Notice::on_a_page(ids::WORKTREE, fault, &view.cockpit, leaf, cx));
+        .map(|fault| Notice::on_a_page(ids::WORKTREE, fault, &view.cockpit, leaf));
     let frame = v_flex().id(ids::WORKTREES).w_full();
     if !known.repository {
         let none = page::quiet_row(ids::WORKTREES_NONE, say::project::not_git_repository(), cx);
         return frame
-            .child(leaf.row(None, none).pt(paper::SECTION - measure::ROW))
+            .child(leaf.row(none).pt(paper::SECTION - measure::ROW))
             .test_support()
             .into_any_element();
     }
@@ -234,6 +241,7 @@ pub(super) fn worktrees_tab(
         .chain(none);
     let along = files_that_go_along(project, &known, cx);
     let along = along.map(|row| page::section(leaf, say::along::go_along(), [row], cx));
+    let own_base = bases(view, project, setup, leaf, cx);
     let limit = limit_row(project, setup.config.worktrees.slots, base, cx);
     frame
         .child(page::tools(leaf, tidying(project, cx)))
@@ -241,6 +249,7 @@ pub(super) fn worktrees_tab(
         .child(page::section(leaf, say::project::worktrees(), rows, cx))
         .children(taken_out(&known.taken_out, leaf, cx))
         .children(along)
+        .children(own_base)
         .child(page::section(leaf, say::project::limit(), [limit], cx))
         .test_support()
         .into_any_element()

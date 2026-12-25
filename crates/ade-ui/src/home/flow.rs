@@ -10,6 +10,7 @@ use gpui_kit::{
 
 use super::Entry;
 use super::away::Away;
+use super::entrance::{Pace, Steps};
 use super::held::Held;
 use super::keys::{Keys, Spot};
 use super::leaf::Columns;
@@ -18,9 +19,10 @@ use super::queue;
 use super::rows::Rows;
 use super::sections::{Fold, Item, Unfolded};
 use super::shown::{Hand, Shown};
+use super::turn::coming;
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::motion::{Reveal, now};
-use crate::sidebar::{Block, Placed as _, Rooms, Stay};
+use crate::sidebar::{Block, Growth, Placed as _, Rooms, Stay};
 use crate::tokens::{Type, home, leaf as paper, size, space};
 use crate::widgets::inline_icon;
 use crate::{fill, ids};
@@ -32,6 +34,12 @@ pub(super) struct Flow<'a> {
     pub(super) columns: Columns,
     pub(super) away: &'a Away,
     pub(super) rows: &'a Entity<Rows>,
+    pub(super) night_is_told: bool,
+    pub(super) steps: Steps,
+}
+
+pub(super) fn rooms(id: &'static str, window: &mut Window, cx: &mut App) -> Entity<Rooms<Item>> {
+    window.use_keyed_state(id, cx, |_, _| Rooms::default())
 }
 
 pub(super) fn heading(
@@ -76,7 +84,7 @@ impl Flow<'_> {
             Item::Row(entry, name, _) => self.row(entry, name, window, cx),
             Item::Heading(key) => {
                 let aside = self.away.beside_the_title(cockpit, cx);
-                let aside = aside.filter(|_| *key == HomeKey::Away);
+                let aside = aside.filter(|_| *key == HomeKey::Away && !self.night_is_told);
                 let is_kept = *key == HomeKey::Working && cockpit.read(cx).is_at_a_host();
                 let hint = is_kept.then(say::home::stays_awake);
                 heading((key.name(), key.title()), item.room(), aside, hint, cx)
@@ -86,7 +94,10 @@ impl Flow<'_> {
             Item::Task(line) => line.drawn(cockpit, keys, window, cx),
             Item::Routine(line) => line.drawn(cockpit, keys, window, cx),
             Item::Over(over, _) => over.drawn(cockpit, keys, window, cx),
+            Item::Collision(piece) => piece.drawn(cockpit, keys, window, cx),
             Item::AddTask => queue::add_task(cockpit, keys, window, cx),
+            Item::NightTop(top) => top.drawn(cockpit, self.away, self.columns, window, cx),
+            Item::Rung(rung) => rung.drawn(cockpit, keys, window, cx),
         }
     }
 
@@ -143,18 +154,36 @@ impl Flow<'_> {
             .into_any_element()
     }
 
-    fn block(&self, block: &Block<Item>, window: &mut Window, cx: &mut App) -> Vec<AnyElement> {
-        let lines = block.lines.iter();
-        lines.map(|item| self.drawn(item, window, cx)).collect()
+    fn block(
+        &self,
+        block: &Block<Item>,
+        pace: &mut Pace,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Vec<AnyElement> {
+        let lines = block.lines.iter().map(|item| {
+            let shown = pace.step(item).shown(self.steps, window, cx);
+            let line = self.drawn(item, window, cx);
+            match shown < 1.0 {
+                true => coming(shown).flex_none().child(line).into_any_element(),
+                false => line,
+            }
+        });
+        lines.collect()
+    }
+
+    pub(super) fn forgets_who_left(&self, rooms: &Entity<Rooms<Item>>, cx: &mut App) {
+        let listed: Vec<SessionId> = rooms.read(cx).held().filter_map(Item::session).collect();
+        self.rows.update(cx, |rows, _| rows.leaves_only(&listed));
     }
 
     pub(super) fn rows(
         &self,
         items: Vec<Item>,
+        rooms: &Entity<Rooms<Item>>,
         window: &mut Window,
         cx: &mut App,
     ) -> Vec<AnyElement> {
-        let rooms = window.use_keyed_state(ids::HOME_ROOMS, cx, |_, _| Rooms::<Item>::default());
         let (moves, at) = (!cx.reduce_motion(), now(cx));
         let blocks = rooms.update(cx, |rooms, _| {
             rooms.settle(items, moves, at);
@@ -169,14 +198,16 @@ impl Flow<'_> {
             });
             blocks.collect::<Vec<_>>()
         });
-        let lines = blocks.iter().flat_map(|(block, _)| &block.lines);
-        let listed: Vec<SessionId> = lines.filter_map(Item::session).collect();
-        self.rows.update(cx, |rows, _| rows.leaves_only(&listed));
+        let mut pace = Pace::new(self.night_is_told);
         let mut drawn = Vec::new();
         for (block, moved) in blocks {
             let (open, since) = match block.stay {
                 Stay::Stands => {
-                    drawn.extend(self.block(&block, window, cx));
+                    let lines = self.block(&block, &mut pace, window, cx);
+                    match block.grows {
+                        Some(growth) => drawn.push(growing(&block, growth, lines, window, cx)),
+                        None => drawn.extend(lines),
+                    }
                     continue;
                 }
                 Stay::Comes(since) => (true, since),
@@ -187,12 +218,32 @@ impl Flow<'_> {
             let reveal = Reveal::new(&ids::HOME_ROOMS.into(), open, Some(since), window, cx);
             let body = match moved {
                 true => vec![div().flex_none().h(natural).into_any_element()],
-                false => self.block(&block, window, cx),
+                false => self.block(&block, &mut pace, window, cx),
             };
             drawn.push(hanging(|body| reveal.clip(body, natural), body));
         }
         drawn
     }
+}
+
+fn growing(
+    block: &Block<Item>,
+    growth: Growth,
+    lines: Vec<AnyElement>,
+    window: &Window,
+    cx: &App,
+) -> AnyElement {
+    let natural = block.lines.iter().map(Item::room);
+    let natural = natural.fold(Pixels::ZERO, |total, height| total + height);
+    let room = growth.room(natural, now(cx));
+    if room != natural {
+        window.request_animation_frame();
+    }
+    let clip = |body: Div| {
+        let clip = div().w_full().h(room).overflow_hidden().child(body);
+        clip.into_any_element()
+    };
+    hanging(clip, lines)
 }
 
 pub(super) fn hanging(clip: impl FnOnce(Div) -> AnyElement, rows: Vec<AnyElement>) -> AnyElement {

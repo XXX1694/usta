@@ -13,6 +13,7 @@ use crate::refusals::{FROZEN, NOBODY_CHECKS, NOT_CHECKED};
 
 pub const SCRIPT_NAME: &str = "usta-hook";
 pub const SESSION_VARIABLE: &str = "USTA_SESSION";
+pub const NO_SUGGESTIONS: (&str, &str) = ("CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION", "false");
 pub const SESSION_HEADER: &str = "x-usta-session";
 pub(crate) const ASK_HEADER: &str = "x-usta-ask";
 pub(crate) const ASK_SECONDS: u32 = 43_200;

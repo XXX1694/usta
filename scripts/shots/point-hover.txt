@@ -1,0 +1,11 @@
+# scene preview
+wait 600
+key cmd-shift-s
+wait 900
+key down
+wait 300
+key right
+key right
+key right
+key right
+wait 700

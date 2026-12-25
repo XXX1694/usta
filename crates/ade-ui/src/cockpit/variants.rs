@@ -38,7 +38,7 @@ pub enum Lacks {
 
 impl Before {
     fn of(root: &std::path::Path, home: Option<PathBuf>) -> Result<Self, GitError> {
-        let Some(stand) = ade_git::stand(root)? else {
+        let Some(stand) = ade_git::head_now(root)? else {
             return Ok(Self::default());
         };
         let mut before = Self {

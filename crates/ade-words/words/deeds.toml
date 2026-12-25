@@ -262,6 +262,18 @@ ru = "Пишет"
 en = "Wrote to"
 ru = "Написал"
 
+[offer_asked]
+en = "Offer"
+ru = "Предложить"
+
+[offer_running]
+en = "Offering"
+ru = "Предлагает"
+
+[offer_done]
+en = "Offered"
+ru = "Предложил"
+
 [how_it_goes]
 en = "how it goes"
 ru = "как идут дела"
@@ -337,6 +349,10 @@ ru = "график"
 [a_picture]
 en = "a picture"
 ru = "картинку"
+
+[a_rule]
+en = "a rule"
+ru = "правило"
 
 [it_itself]
 en = "it"
@@ -422,3 +438,13 @@ ru = "вправо"
 with = ["counts"]
 en = "the check, {counts}"
 ru = "проверку, {counts}"
+
+[with_a_name]
+with = ["verb", "name"]
+en = "{verb} {name}"
+ru = "{verb} {name}"
+
+[with_a_thing]
+with = ["verb", "thing"]
+en = "{verb} {thing}"
+ru = "{verb} {thing}"

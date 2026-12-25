@@ -74,7 +74,7 @@ async fn three_ways_begin_at_one_commit_each_in_a_copy_of_its_own() {
     folders.dedup();
     assert_eq!(folders.len(), 3, "a copy for each");
     let heard = yard.read("heard");
-    assert_eq!(heard.matches("Fix the total\n").count(), 3, "{heard}");
+    assert_eq!(heard.matches("Fix the total").count(), 3, "{heard}");
     assert_eq!(heard.matches("Keep the names\n").count(), 1, "{heard}");
     let started = yard.read("started");
     assert_eq!(started.matches("--model haiku").count(), 1, "{started}");

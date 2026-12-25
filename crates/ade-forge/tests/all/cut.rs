@@ -132,3 +132,18 @@ fn a_log_as_the_server_really_sends_it_keeps_only_what_failed() {
         assert!(!cut.text.contains(never), "{never:?} in {}", cut.text);
     }
 }
+
+#[test]
+fn a_colour_that_gh_spells_out_is_no_text() {
+    let lines = [
+        "^[[36;1msh forge/test.sh^[[0m",
+        "  Actual: ^[[31m99^[[39m^[[K",
+        "a^[[b] stays, and so does ^[[12",
+        "##[error]Process completed with exit code 1.",
+    ];
+    let cut = cut(&log(lines.map(str::to_owned)), NEAR).unwrap();
+    let lines: Vec<&str> = cut.text.lines().collect();
+    assert_eq!(lines[0], "sh forge/test.sh");
+    assert_eq!(lines[1], "  Actual: 99");
+    assert_eq!(lines[2], "a^[[b] stays, and so does ^[[12");
+}

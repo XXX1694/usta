@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use ade_bridge::Bridge;
 use ade_core::EventBus;
+use ade_forge::Doors;
 use ade_project::Approvals;
 use tokio::io::{AsyncWriteExt as _, BufReader};
 use tokio::net::UnixStream;
@@ -15,6 +16,7 @@ use tokio::time::{MissedTickBehavior, interval, timeout};
 
 use crate::awake::{MacDoor, Need, keeps_awake, who_needs_more, who_works};
 use crate::clerk::{Clerk, Errand};
+use crate::copies::knows_the_trusted_folders;
 use crate::door::Door;
 use crate::falls::Fell;
 use crate::frame::{Frame, LONGEST_FROM_A_WINDOW};
@@ -24,6 +26,7 @@ use crate::outbox::{Next, Outbox};
 use crate::place::Place;
 use crate::queue::{Grounds, Probe};
 use crate::seats::Seats;
+use crate::servers::on_this_mac;
 use crate::stop::end_all;
 use crate::tools::FarTools;
 use crate::windows::Windows;
@@ -54,7 +57,7 @@ pub async fn run(
     is_ready: impl FnOnce(),
 ) -> io::Result<()> {
     let feels = Arc::new(ade_bridge::reaches_claude);
-    run_feeling(place, lock, bus, idle, is_ready, feels).await
+    run_feeling(place, lock, bus, idle, is_ready, feels, on_this_mac()).await
 }
 
 pub async fn run_feeling(
@@ -64,7 +67,9 @@ pub async fn run_feeling(
     idle: Duration,
     is_ready: impl FnOnce(),
     feels: Probe,
+    doors: Arc<dyn Doors>,
 ) -> io::Result<()> {
+    knows_the_trusted_folders(&place.data);
     let tools = Arc::<FarTools>::default();
     let bridge = match &place.store {
         Some(_) => Some(stands_at_its_socket(place, &bus, Arc::clone(&tools)).await?),
@@ -89,6 +94,8 @@ pub async fn run_feeling(
         stands: awake.stands.clone(),
         need: need.clone(),
         feels,
+        data: place.data.clone(),
+        doors: Arc::clone(&doors),
     });
     let fell = bridge
         .as_ref()

@@ -7,6 +7,7 @@ mod pretend;
 mod script;
 
 mod acts;
+mod bases;
 mod dangers;
 mod environment;
 mod faults;

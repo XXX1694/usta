@@ -41,6 +41,7 @@ pub enum Change {
     AnswerLost(EventId),
     PrNeedsYou(SessionId),
     PrMade(SessionId),
+    RuleCard(EventId),
     Queue,
     Ways,
 }

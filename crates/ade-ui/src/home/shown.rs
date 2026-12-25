@@ -123,14 +123,13 @@ fn spoken(entry: &Entry) -> SharedString {
     }
 }
 
-pub(super) fn segments_width(steps: TaskProgress) -> Pixels {
-    home::SEGMENT * steps.total as f32 + space::S1 * steps.total as f32 + space::S1
+pub(super) fn segment_width(steps: TaskProgress) -> Pixels {
+    let share = (home::SEGMENTS + space::S1) / steps.total.max(1) as f32 - space::S1;
+    share.min(home::SEGMENT.px())
 }
 
 fn has_room_for_segments(steps: TaskProgress, columns: Columns) -> bool {
-    let taken = home::NAME + space::S4 * 4. + home::STEPS + home::LINES + home::AGE;
-    let left = columns.text - taken - segments_width(steps);
-    columns.leaf.annotated() && steps.total <= MOST_SEGMENTS && left >= home::LEAST_TEXT
+    steps.total <= MOST_SEGMENTS && columns.text >= home::LEAST_FOR_SEGMENTS
 }
 
 fn steps_of(entry: &Entry, columns: Columns) -> Option<Steps> {
@@ -143,7 +142,8 @@ fn steps_of(entry: &Entry, columns: Columns) -> Option<Steps> {
 }
 
 fn changed_of(entry: &Entry) -> Option<SharedString> {
-    let told = changed(entry.session.diff).filter(|_| entry.has_its_change);
+    let is_told = matches!(entry.section, HomeKey::Review | HomeKey::Away);
+    let told = changed(entry.session.diff).filter(|_| is_told && entry.has_its_change);
     told.map(SharedString::from)
 }
 

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use super::shadow::{Shadow, text};
 use crate::error::GitError;
 
-const REFS: &str = "refs/usta";
+pub(super) const REFS: &str = "refs/usta";
 const MOST_KILOBYTES: u64 = 1024 * 1024;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -37,7 +37,7 @@ fn name(session: &str, id: &str) -> String {
     format!("{REFS}/{session}/{id}")
 }
 
-fn read(message: &str) -> (String, About) {
+pub(super) fn read(message: &str) -> (String, About) {
     let note = message.lines().next().unwrap_or_default().to_owned();
     let about = message
         .lines()

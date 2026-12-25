@@ -9,7 +9,7 @@ use crate::activity::ActivityItem;
 use crate::asked::AskedKind;
 use crate::change::SessionChange;
 use crate::checkpoint::{Checkpoint, CheckpointNews, GoBack, Moment};
-use crate::forge::{Followed, Repo};
+use crate::forge::{Followed, MendAsk, MendStand, Mending, Repo, Wait};
 use crate::handoff::HandoffPacket;
 use crate::ids::{RoutineId, SessionId, VariantGroupId};
 use crate::lack::Lack;
@@ -25,8 +25,9 @@ use crate::spent::AgentSpent;
 use crate::time;
 use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
 use crate::variants::{VariantDraft, VariantGroup, VariantsDraft};
+use crate::whisper::Whisper;
 
-const KINDS: [&str; 22] = [
+const KINDS: [&str; 25] = [
     "activity",
     "agent_spent",
     "change",
@@ -34,6 +35,8 @@ const KINDS: [&str; 22] = [
     "forge",
     "go_back",
     "handoff",
+    "mending",
+    "mends",
     "project",
     "project_removed",
     "proof",
@@ -49,6 +52,7 @@ const KINDS: [&str; 22] = [
     "trace",
     "variants",
     "variants_gone",
+    "whisper",
 ];
 
 fn name(event: &BusEvent) -> &'static str {
@@ -65,7 +69,10 @@ fn name(event: &BusEvent) -> &'static str {
         BusEvent::GoBack(_) => "go_back",
         BusEvent::Proof(_) => "proof",
         BusEvent::AgentSpent(..) => "agent_spent",
+        BusEvent::Whisper(..) => "whisper",
         BusEvent::Forge(..) => "forge",
+        BusEvent::Mends(..) => "mends",
+        BusEvent::Mending(..) => "mending",
         BusEvent::Change(..) => "change",
         BusEvent::QueueTask(_) => "queue_task",
         BusEvent::QueueTaskRemoved(_) => "queue_task_removed",
@@ -132,6 +139,9 @@ fn one_of_each() -> Vec<BusEvent> {
         private_files: vec![".env".to_owned()],
         was_alone: true,
         left_a_command: false,
+        without_a_base: false,
+        changed_nothing: true,
+        said: Some("Two packages are old.".to_owned()),
     };
     let morning = Morning::of(&queued, facts, now);
     let each = [VariantDraft::default(), VariantDraft::default()];
@@ -141,6 +151,11 @@ fn one_of_each() -> Vec<BusEvent> {
     let shop = Repo::at("git@github.com:harbor/app.git").unwrap();
     let mut followed = Followed::found(&shop.pr(42), "feature/splits");
     followed.lack = Some(Lack::Limited { until: Some(now) });
+    let mending = Mending {
+        pr: shop.pr(42),
+        head: Some("3f9c2ab7".to_owned()),
+        stand: MendStand::Waits(Wait::Plan(now)),
+    };
     vec![
         BusEvent::QueueMorning(Arc::new(morning)),
         BusEvent::VariantsGone(group.id),
@@ -171,6 +186,15 @@ fn one_of_each() -> Vec<BusEvent> {
         })),
         BusEvent::Proof(Arc::new(proof)),
         BusEvent::AgentSpent(id, Arc::new(AgentSpent::default())),
+        BusEvent::Mends(id, Arc::new(MendAsk::On(mending.pr.clone()))),
+        BusEvent::Mending(id, Some(Arc::new(mending))),
+        BusEvent::Whisper(
+            id,
+            Arc::new(Whisper {
+                agent: "a3b2".to_owned(),
+                text: "heron".to_owned(),
+            }),
+        ),
         BusEvent::Forge(id, Some(Arc::new(followed))),
         BusEvent::Change(id, Arc::new(SessionChange::Model("Opus".to_owned()))),
         BusEvent::SessionDeleted(id),

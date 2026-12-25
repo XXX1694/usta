@@ -1,3 +1,4 @@
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -7,11 +8,13 @@ use ade_core::{
 };
 use ade_git::{CommitId, GitError, Holders, Ports};
 use ade_project::Approvals;
+use ade_services::{Docker, Given};
 use ade_words::Told;
 use tokio::task::spawn_blocking;
 
 use super::Word;
 use super::drive::{Drive, said};
+use crate::bases::OwnBases;
 use crate::copies::Yard;
 use crate::wire::Outfit;
 
@@ -23,6 +26,15 @@ pub(crate) struct Ready {
     branch: Option<String>,
     setup: Option<String>,
     port: Option<u16>,
+    base: Given,
+    head: Option<String>,
+}
+
+#[derive(Default)]
+pub(crate) struct Copies {
+    pub(super) heads: HashMap<QueueTaskId, String>,
+    pub(super) env: HashMap<PathBuf, Vec<(String, String)>>,
+    pub(super) without_a_base: HashSet<QueueTaskId>,
 }
 
 #[derive(Clone)]
@@ -65,11 +77,13 @@ impl Ground {
             return Err(QueueReason::Hooks(error));
         }
         Ok(Ready {
+            head: ade_git::stands_at(&equipped.slot.path),
             root: equipped.slot.path,
             slot: Some(equipped.slot.index),
             branch: equipped.slot.branch,
             setup: self.setup(),
             port: equipped.port.map(|lent| lent.first),
+            base: equipped.base,
         })
     }
 
@@ -81,6 +95,10 @@ impl Ground {
 
     fn is_the_main_folder(&self) -> Result<Ready, QueueReason> {
         let root = self.yard.root.clone();
+        let brings = ade_git::untrusted_commands(&root);
+        if !brings.is_empty() {
+            return Err(not_ready(&GitError::Untrusted(brings)));
+        }
         if let Some(hooks) = &self.yard.hooks {
             let installed = hooks.install(&root);
             installed.map_err(|error| QueueReason::Hooks(error.to_string()))?;
@@ -91,6 +109,8 @@ impl Ground {
             branch: None,
             setup: None,
             port: None,
+            base: Given::default(),
+            head: None,
         })
     }
 
@@ -101,6 +121,8 @@ impl Ground {
             branch: before.branch.clone(),
             setup: None,
             port: None,
+            base: Given::default(),
+            head: None,
         })
     }
 }
@@ -122,7 +144,31 @@ impl Drive {
             limit: COPIES,
             hooks: Some(self.grounds.hooks.clone()),
             ports: Some(ports),
+            bases: Some(self.bases_of(project)),
         })
+    }
+
+    pub(super) fn bases_of(&self, project: ProjectId) -> OwnBases {
+        let approvals = self.grounds.approvals.clone();
+        OwnBases::of(approvals, project, Arc::new(Docker::locate))
+    }
+
+    pub(super) async fn knows_the_bases(&mut self) {
+        let sessions = self.sessions.values().filter(|it| it.slot.is_some());
+        let copies = sessions.filter_map(|session| {
+            let project = session.project_id?;
+            let root = self.roots.get(&project)?.clone();
+            Some((self.bases_of(project), root, session.project_root.clone()))
+        });
+        let copies: Vec<_> = copies.collect();
+        let read = spawn_blocking(move || {
+            let known = copies.into_iter().map(|(bases, root, copy)| {
+                let env = bases.known_to(&root, &copy).env;
+                (copy, env)
+            });
+            known.filter(|(_, env)| !env.is_empty()).collect()
+        });
+        self.copies.env = read.await.unwrap_or_default();
     }
 
     pub(super) fn in_use(&self) -> Vec<String> {
@@ -192,6 +238,16 @@ impl Drive {
         };
         if let Some(port) = ready.port {
             self.ports.insert(ready.root.clone(), port);
+        }
+        if !ready.base.troubles.is_empty() {
+            tracing::warn!(troubles = ?ready.base.troubles, "a worktree has no base of its own");
+            self.copies.without_a_base.insert(id);
+        }
+        self.copies
+            .env
+            .insert(ready.root.clone(), ready.base.env.clone());
+        if let Some(head) = ready.head.clone() {
+            self.copies.heads.insert(id, head);
         }
         let session = Arc::new(Self::session_of(&task, session, &ready));
         self.desk

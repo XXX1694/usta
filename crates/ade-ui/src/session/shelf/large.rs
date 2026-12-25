@@ -15,6 +15,7 @@ use gpui_kit::{
 
 use super::tile::note_of;
 use crate::carried::{self, Seen};
+use crate::editor::page::known;
 use crate::ids;
 use crate::motion;
 use crate::tokens::{Type, motion as timing, radius, shelf, size, space};
@@ -22,6 +23,10 @@ use crate::widgets::quiet;
 use crate::words::Words as _;
 
 pub(crate) fn open(files: &[PathBuf], at: &Path, window: &mut Window, cx: &mut App) {
+    let at_a_place = at.to_str().map(enclosed::parted);
+    if let Some((file, Some((line, _)))) = at_a_place {
+        return known::shows_a_line(Path::new(file), line, cx);
+    }
     if !carried::is_a_picture(at) {
         cx.reveal_path(at);
         return;

@@ -27,6 +27,7 @@ pub(crate) fn hand_over(
     }
     let heir = Shadow::open(project, common, common)?;
     move_over(&shadow.own(OBJECTS), &heir.own(OBJECTS))?;
+    heir.inherits_what_was_saved_by_hand(&shadow)?;
     heir.run(&["update-ref", "--stdin"], &points)?;
     Ok(())
 }

@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use crate::drawing;
+use crate::{drawing, rule};
 
 pub const SERVER: &str = "usta";
 pub const INSTRUCTIONS: &str = "Device tools of Usta. When the user asks to start, open or check \
@@ -92,6 +92,7 @@ pub fn entries() -> Vec<Entry> {
         }
     }
     entries.extend(drawing::entries());
+    entries.push(rule::entry());
     entries
 }
 

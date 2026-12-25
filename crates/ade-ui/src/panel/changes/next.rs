@@ -1,10 +1,9 @@
 use ade_git::Halfway;
 use ade_words as say;
 
+use crate::closed::Part;
 use crate::cockpit::GitView;
 use crate::forge::{PrLine, PrOther, PrStep};
-
-const ORIGIN: &str = "origin/";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Next {
@@ -14,6 +13,7 @@ pub(super) enum Next {
     OpenPr,
     Merge,
     SeeConflicts,
+    FinishMerge,
     BeginBranch,
     Pr(PrStep),
 }
@@ -26,6 +26,7 @@ pub(super) enum Other {
     AddServer,
     Terminal,
     AskToResolve,
+    GiveUpMerge,
     DiscardAll,
     Pr(PrOther),
 }
@@ -39,21 +40,16 @@ pub(super) struct Foot {
     pub(super) over: Option<String>,
 }
 
-fn is_on_a_copy_of_its_own(view: &GitView) -> bool {
-    let snapshot = &view.snapshot;
-    let own = snapshot
-        .branch
-        .as_ref()
-        .map(|branch| format!("{ORIGIN}{branch}"));
-    own.is_some() && snapshot.upstream == own
-}
-
 fn unfinished(what: Halfway) -> &'static str {
     match what {
         Halfway::Merge => say::next::a_merge(),
         Halfway::Rebase => say::next::a_rebase(),
         _ => say::next::half_done(),
     }
+}
+
+fn is_open_here(view: &GitView) -> bool {
+    view.merging.is_some() && Part::Code.is_open()
 }
 
 fn known(all: impl IntoIterator<Item = Option<Other>>) -> Vec<Other> {
@@ -71,7 +67,7 @@ impl Foot {
         }
     }
 
-    fn does(line: impl Into<String>, next: Next, others: Vec<Other>) -> Self {
+    pub(super) fn does(line: impl Into<String>, next: Next, others: Vec<Other>) -> Self {
         Self {
             next: Some(next),
             others,
@@ -146,13 +142,19 @@ impl Foot {
         let clashes = clashes.count();
         if clashes > 0 {
             let line = say::next::conflicts(clashes);
-            return Self::does(line, Next::SeeConflicts, vec![Other::AskToResolve]);
+            let gives_up = is_open_here(view).then_some(Other::GiveUpMerge);
+            let others = known([Some(Other::AskToResolve), gives_up]);
+            return Self::does(line, Next::SeeConflicts, others);
+        }
+        if is_open_here(view) {
+            let others = vec![Other::GiveUpMerge, Other::Terminal];
+            return Self::does(say::next::a_merge(), Next::FinishMerge, others);
         }
         if let Some(what) = view.under_way {
             return Self::offers(unfinished(what), vec![Other::Terminal]);
         }
         let has_a_branch = snapshot.branch.is_some() && snapshot.head.is_some();
-        let own_copy = is_on_a_copy_of_its_own(view);
+        let own_copy = view.is_on_a_copy_of_its_own();
         let on_base = view.base.is_none() || view.on_base();
         let commits = view.unmerged as usize;
         let unsent = match (own_copy, on_base) {

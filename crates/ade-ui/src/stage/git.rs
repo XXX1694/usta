@@ -1,8 +1,10 @@
 use ade_core::timeline::FileChange;
-use ade_core::{TaskSession, Timeline};
+use ade_core::{DiffStat, TaskSession, Timeline};
 use ade_git::{ChangeKind, DiffLine, FileDiff, FileStatus, Hunk, LineKind, Snapshot};
 
-use crate::cockpit::GitView;
+pub(super) use ade_git::Made;
+
+use crate::cockpit::{GitView, pretended};
 
 const BASE: &str = "main";
 const HEAD: &str = "3f9c2ab";
@@ -36,13 +38,46 @@ pub(super) fn view_of(session: &TaskSession, timeline: Option<&Timeline>) -> Git
         server: Some("GitHub"),
         repo: None,
         under_way: None,
+        merging: None,
+        made: Vec::new(),
     }
 }
 
-pub(super) fn after_the_commit(session: &TaskSession) -> GitView {
+pub(super) fn made_of(message: &str, stat: DiffStat) -> Made {
+    Made {
+        id: pretended(),
+        subject: message.to_owned(),
+        files: stat.files,
+        added: stat.added,
+        removed: stat.removed,
+    }
+}
+
+pub(super) fn after_the_commit(session: &TaskSession, made: Made) -> GitView {
+    let view = view_of(session, None);
     GitView {
         remote: false,
-        ..view_of(session, None)
+        snapshot: Snapshot {
+            head: Some(made.id.short()),
+            ..view.snapshot
+        },
+        made: vec![made],
+        ..view
+    }
+}
+
+pub(super) fn on_the_road(session: &TaskSession, made: &Made, is_sent: bool) -> GitView {
+    let view = after_the_commit(session, made.clone());
+    let branch = session.branch.as_ref().filter(|_| is_sent);
+    GitView {
+        remote: true,
+        unmerged: 1,
+        snapshot: Snapshot {
+            upstream: branch.map(|branch| format!("origin/{branch}")),
+            head: Some(made.id.to_string()),
+            ..view.snapshot
+        },
+        ..view
     }
 }
 

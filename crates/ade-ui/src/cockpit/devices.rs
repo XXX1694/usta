@@ -10,6 +10,7 @@ use tokio::sync::broadcast::error::RecvError;
 
 use super::Cockpit;
 use super::whereabouts::Whereabouts;
+use crate::closed::Part;
 use crate::motion;
 use crate::terminals::ToolServer;
 
@@ -17,7 +18,7 @@ const SOONEST: Duration = Duration::from_millis(1);
 
 #[derive(Default)]
 pub(super) struct Devices {
-    toolbox: Option<Toolbox>,
+    pub(super) toolbox: Option<Toolbox>,
     surfaces: HashMap<SessionId, Vec<Surface>>,
     listed: Vec<Listed>,
     places: HashMap<SessionId, Place>,
@@ -60,9 +61,14 @@ impl Cockpit {
             toolbox.works_in(session.id, &session.project_root);
         }
         let lent = toolbox.clone();
-        self.desk
-            .update(cx, |desk, cx| desk.attach(move || lent.board(), cx));
+        let board = move || {
+            let board = lent.board();
+            board.keep_looks(Part::Before.is_open());
+            board
+        };
+        self.desk.update(cx, |desk, cx| desk.attach(board, cx));
         self.devices.toolbox = Some(toolbox);
+        self.lends_the_rulebook();
         cx.notify();
         if let Some(server) = server {
             self.terminals

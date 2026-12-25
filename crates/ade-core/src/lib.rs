@@ -1,6 +1,8 @@
 pub mod activity;
 pub mod alone;
 pub mod asked;
+pub mod base;
+pub mod broke;
 pub mod bus;
 pub mod change;
 pub mod checkpoint;
@@ -13,6 +15,7 @@ pub mod error;
 pub mod fact;
 pub mod forecast;
 pub mod forge;
+pub mod gist;
 pub mod given;
 pub mod guard;
 pub mod handoff;
@@ -26,6 +29,7 @@ pub mod made;
 pub mod model;
 pub mod open_files;
 mod plain;
+pub mod pointed;
 pub mod prefs;
 mod private;
 pub mod program;
@@ -40,6 +44,7 @@ mod shell;
 pub mod shell_steps;
 pub mod spending;
 pub mod spent;
+mod still_git;
 pub mod store;
 pub mod strangers;
 pub mod team;
@@ -55,12 +60,15 @@ pub mod unsent;
 mod untitled;
 pub mod variants;
 pub mod veil;
+mod whisper;
+pub mod why;
 pub mod wire;
 pub mod wish;
 
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use alone::{HELD_BY, ready_to_fork, starts_alone, takes_nothing_along};
 pub use asked::{Asked, AskedKind};
+pub use base::{Base, Engine};
 pub use bus::{
     Arrives, BusEvent, BusQueue, BusRecv, BusSubscription, Crossing, EventBus, Listening, Way,
 };
@@ -103,7 +111,7 @@ pub use queue::{
     AfterRule, Cost, DraftRefused, Due, Facts, MOST_AT_ONCE, MOST_RESETS, Morning, Move, NotNow,
     Notice, OnSchedule, Outcome, PlanSeen, PlanSpent, PlanWindow, QueueAsk, QueueDo, QueueDraft,
     QueueNews, QueueReason, QueueRules, QueueRun, QueueSend, QueueStep, QueuedTask, RESERVES,
-    Routine, RoutineDays, RoutineDo, RoutineDraft, RunWhy, SendState, SendWhy, TaskAfter,
+    Routine, RoutineDays, RoutineDo, RoutineDraft, RunWhy, SendState, SendWhy, Stretch, TaskAfter,
     TaskCheck, TaskPlace, may_be_removed,
 };
 pub use recorder::{Recorder, Writes, spawn_recorder};
@@ -115,6 +123,7 @@ pub use session::{
 };
 pub use spending::Spending;
 pub use spent::{AgentSpent, Spent};
+pub use still_git::{git_is_told, git_starts_nothing};
 pub use store::{
     EarlierCount, EarlierTitle, Excerpt, Hearing, Held, LastPage, Packing, Page, PageMark, Since,
     Spoken, Store, StoreAsk, StoreCopy, StoreSize, WayBack, go_back, left_aside, prepare,
@@ -142,4 +151,5 @@ pub use variants::{
     VariantChecks, VariantDraft, VariantGroup, VariantPicture, VariantProof, VariantsDo,
     VariantsDraft, WhatIsJudged, WhyStays,
 };
+pub use whisper::Whisper;
 pub use wish::Wish;

@@ -5,6 +5,7 @@ mod codec;
 mod copies;
 mod details;
 mod forge;
+mod fork;
 mod handoff;
 mod hurry;
 mod made;
@@ -13,8 +14,10 @@ mod migrations;
 mod pages;
 mod ports;
 mod project;
+mod prompts;
 mod queue;
 mod renew;
+mod repair;
 mod requests;
 mod session;
 mod spending;
@@ -195,7 +198,10 @@ impl Store {
                 | BusEvent::GoBack(_)
                 | BusEvent::Proof(_)
                 | BusEvent::AgentSpent(..)
+                | BusEvent::Whisper(..)
                 | BusEvent::Forge(..)
+                | BusEvent::Mends(..)
+                | BusEvent::Mending(..)
                 | BusEvent::Change(..)
                 | BusEvent::QueueTask(_)
                 | BusEvent::QueueTaskRemoved(_)
@@ -215,9 +221,20 @@ impl Store {
             )
         };
         if events.iter().any(deletes) {
-            self.deletions.notify_one();
+            self.has_forgotten(&connection);
         }
         Ok(())
+    }
+
+    fn has_forgotten(&self, connection: &Connection) {
+        if let Err(error) = copies::forget_a_talk(connection, time::now()) {
+            tracing::warn!(%error, "a copy of the history still holds a deleted talk");
+        }
+        self.deletions.notify_one();
+    }
+
+    pub fn forget_old_copies(&self) -> Result<(), StoreError> {
+        Ok(copies::forget_the_old(&*self.lock()?, time::now())?)
     }
 
     fn lock(&self) -> Result<MutexGuard<'_, Connection>, StoreError> {

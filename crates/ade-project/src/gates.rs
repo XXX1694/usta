@@ -1,4 +1,5 @@
 mod digest;
+mod fault;
 mod running;
 #[cfg(unix)]
 mod state;
@@ -14,6 +15,7 @@ use tokio::process::Command;
 use crate::config::{Check, Gates};
 pub use ade_core::plain;
 use digest::digest;
+pub use fault::{Fault, fault_in};
 pub use running::stop_all;
 use running::{Group, stopped};
 #[cfg(unix)]
@@ -129,12 +131,24 @@ impl Report {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct Where<'a> {
+    pub shell: &'a str,
+    pub folder: &'a Path,
+    pub env: &'a [(String, String)],
+}
+
 pub async fn run(
     shell: &str,
     folder: &Path,
     gates: &Gates,
-    mut progress: impl FnMut(Progress),
+    progress: impl FnMut(Progress),
 ) -> Report {
+    let env = &[];
+    run_with(Where { shell, folder, env }, gates, progress).await
+}
+
+pub async fn run_with(at: Where<'_>, gates: &Gates, mut progress: impl FnMut(Progress)) -> Report {
     let deadline = Instant::now() + Duration::from_secs(gates.timeout_seconds);
     let mut report = Report::default();
     let mut out_of_time = false;
@@ -148,7 +162,7 @@ pub async fn run(
             }
         } else {
             progress(Progress::Started(check.clone()));
-            one(shell, folder, check, deadline).await
+            one(at, check, deadline).await
         };
         if stopped() {
             std::future::pending::<()>().await;
@@ -160,7 +174,7 @@ pub async fn run(
     report
 }
 
-async fn one(shell: &str, folder: &Path, check: &Check, deadline: Instant) -> Checked {
+async fn one(at: Where<'_>, check: &Check, deadline: Instant) -> Checked {
     let started = Instant::now();
     let done = |outcome: Outcome, output: String| Checked {
         check: check.clone(),
@@ -168,10 +182,11 @@ async fn one(shell: &str, folder: &Path, check: &Check, deadline: Instant) -> Ch
         output,
         took: started.elapsed(),
     };
-    let mut command = Command::new(shell);
+    let mut command = Command::new(at.shell);
     command
         .args(["-l", "-i", "-c", &through_sh()])
-        .current_dir(folder)
+        .current_dir(at.folder)
+        .envs(at.env.iter().map(|(name, value)| (name, value)))
         .env(COMMAND_VARIABLE, &check.run)
         .env("CI", "true")
         .env("NO_COLOR", "1")

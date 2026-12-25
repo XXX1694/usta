@@ -4,9 +4,6 @@ use super::scoped;
 
 pub const REFUSAL_QUIT: &str = "refusal-quit";
 pub const REFUSAL_MARK: &str = "refusal-mark";
-pub const SIDEBAR_RELEASE: &str = "sidebar-release";
-pub const SIDEBAR_RELEASE_ACT: &str = "sidebar-release-act";
-pub const SIDEBAR_RELEASE_LINE: &str = "sidebar-release-line";
 pub const ABOUT_WING: &str = "about-wing";
 pub const ABOUT_REPORT: &str = "about-report";
 pub const REPORT: &str = "report";
@@ -104,6 +101,7 @@ pub const SETTINGS_ORCHESTRATOR: &str = "settings-orchestrator";
 pub const SETTINGS_DEVICE_TOOLS: &str = "settings-device-tools";
 pub const SETTINGS_ASKS_BEFORE_FINAL: &str = "settings-asks-before-final";
 pub const SETTINGS_OPTION_META: &str = "settings-option-meta";
+pub const SETTINGS_VIM: &str = "settings-vim";
 pub const SETTINGS_REDUCE_MOTION: &str = "settings-reduce-motion";
 pub const SETTINGS_MOTION_SYSTEM: &str = "settings-motion-system";
 pub const SETTINGS_SYSTEM_NOTES: &str = "settings-system-notes";

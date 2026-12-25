@@ -1,7 +1,7 @@
 use std::sync::{Arc, MutexGuard, PoisonError};
 
 use ade_devices::live::{Area, Live};
-use ade_devices::{Before, Device, DeviceError, Frame, Key, Node, Setting, Target};
+use ade_devices::{Before, Device, DeviceError, Frame, Key, Node, Setting, Sketch, Target};
 
 use super::acting::HELD;
 use super::registry::{Book, Common};
@@ -95,6 +95,10 @@ impl Device for Handle {
         Ok(tree)
     }
 
+    fn sketch(&mut self) -> Result<Sketch, DeviceError> {
+        self.looking()?.sketch()
+    }
+
     fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {
         self.moving(is_reference(target))?.tap(target)
     }
@@ -137,6 +141,11 @@ impl Device for Handle {
 
     fn is_loading(&mut self) -> bool {
         self.looking().is_ok_and(|mut device| device.is_loading())
+    }
+
+    fn mood(&mut self) -> String {
+        self.looking()
+            .map_or_else(|_| String::new(), |mut device| device.mood())
     }
 
     fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {

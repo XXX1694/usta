@@ -47,7 +47,7 @@ fn a_conflict_changes_nothing_and_goes_to_the_agent_as_a_draft(cx: &mut TestAppC
     assert_eq!(desk.said(cx), "Both sides changed the same lines");
     assert_eq!(desk.repo.read(FILE), "mine\n");
 
-    click(ids::fault_main(ids::GIT), cx);
+    click(ids::fault_also(ids::GIT), cx);
     frame(cx);
     let draft = written(&shell, cx);
     assert!(draft.contains(FILE), "{draft}");

@@ -67,7 +67,7 @@ impl Drive {
         }
         let root = self.roots.get(&draft.project_id).cloned();
         let root = root.ok_or(DraftRefused::NothingToCopy)?;
-        let stand = spawn_blocking(move || ade_git::stand(&root)).await;
+        let stand = spawn_blocking(move || ade_git::head_now(&root)).await;
         let stand = stand.ok().and_then(Result::ok).flatten();
         let stand = stand.ok_or(DraftRefused::NothingToCopy)?;
         let base = (stand.commit, stand.branch);

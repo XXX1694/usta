@@ -10,6 +10,7 @@ use ade_devices::{Device as _, DeviceError};
 use ade_project::Config;
 use tokio::task::spawn_blocking;
 
+use super::judge::Place;
 use super::server::Server;
 
 const SIZE: (u32, u32) = (1440, 900);
@@ -117,7 +118,11 @@ impl Scene {
         Some(lent.first)
     }
 
-    async fn takes(&self, no: u8, folder: &Path) -> Result<VariantPicture, NoPicture> {
+    async fn takes(
+        &self,
+        folder: &Path,
+        (no, env): (u8, &[(String, String)]),
+    ) -> Result<VariantPicture, NoPicture> {
         let (place, base) = (folder.to_path_buf(), self.base.clone());
         let changed = spawn_blocking(move || changed_a_screen(&place, &base));
         if !changed.await.unwrap_or_default() {
@@ -130,7 +135,10 @@ impl Scene {
         let did_not_start = |why: String| NoPicture::ServerDidNotStart(why);
         let port = self.port_for(folder).await;
         let port = port.ok_or_else(|| did_not_start(String::new()))?;
-        let server = Server::starts(&self.shell, folder, dev, ade_git::port_env(port));
+        let of_the_port = ade_git::port_env(port).into_iter();
+        let of_the_port = of_the_port.map(|(name, value)| (name.to_owned(), value));
+        let env = env.iter().cloned().chain(of_the_port);
+        let server = Server::starts(&self.shell, folder, dev, env);
         let mut server = server.map_err(|error| did_not_start(error.to_string()))?;
         let stands = server
             .stands_at(&self.address_on(port), STARTS_WITHIN)
@@ -151,9 +159,9 @@ impl Scene {
         })
     }
 
-    pub(super) async fn picture_of(&self, no: u8, folder: Option<&Path>) -> VariantPicture {
-        let taken = match folder {
-            Some(folder) if folder.is_dir() => self.takes(no, folder).await,
+    pub(super) async fn picture_of(&self, place: &Place) -> VariantPicture {
+        let taken = match &place.folder {
+            Some(folder) if folder.is_dir() => self.takes(folder, (place.no, &place.env)).await,
             _ => Err(NoPicture::FolderGone),
         };
         taken.unwrap_or_else(VariantPicture::Missing)

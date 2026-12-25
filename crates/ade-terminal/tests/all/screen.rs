@@ -320,3 +320,43 @@ fn dim_steps_back_towards_a_light_ground_and_stays_as_it_was_on_a_dark_one() {
     };
     assert_eq!(day.dimmed(day.foreground), Rgb::hex(0x626262));
 }
+
+#[test]
+fn a_wrapped_line_is_told_whole_and_knows_its_cells() {
+    let mut emulator = screen(12, 6);
+    emulator.feed("see lib/total.dart:12 ok\r\n\u{65e5} a.rs");
+    let snapshot = emulator.snapshot();
+
+    for row in [0, 1] {
+        assert_eq!(snapshot.whole_line(row).text(), "see lib/total.dart:12 ok");
+    }
+    let line = snapshot.whole_line(1);
+    assert_eq!(line.byte_at(0, 4), Some(4));
+    assert_eq!(line.byte_at(1, 0), Some(12));
+    assert_eq!(line.byte_at(2, 0), None);
+    let cells: Vec<_> = line
+        .rows_of(&(4..21))
+        .iter()
+        .map(|cells| (cells.row, cells.start, cells.end))
+        .collect();
+    assert_eq!(cells, [(0, 4, 12), (1, 0, 9)]);
+
+    let wide = snapshot.whole_line(2);
+    assert_eq!(wide.text(), "\u{65e5} a.rs");
+    assert_eq!((wide.byte_at(2, 0), wide.byte_at(2, 1)), (Some(0), Some(0)));
+    assert_eq!(wide.byte_at(2, 3), Some(4));
+}
+
+#[test]
+fn a_wrapped_name_of_two_byte_letters_keeps_its_cells() {
+    let mut emulator = screen(12, 4);
+    emulator.feed("see lib/\u{43a}\u{43e}\u{440}\u{437}\u{438}\u{43d}\u{430}.dart:3");
+    let line = emulator.snapshot().whole_line(0);
+    assert_eq!(line.byte_at(1, 0), Some(16));
+    let cells = line.rows_of(&(4..line.text().len()));
+    let cells: Vec<_> = cells
+        .iter()
+        .map(|cells| (cells.row, cells.start, cells.end))
+        .collect();
+    assert_eq!(cells, [(0, 4, 12), (1, 0, 10)]);
+}

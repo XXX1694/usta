@@ -11,7 +11,8 @@ impl SessionView {
         };
         let repairs = notice::stands(cockpit, session, cx)
             .is_some_and(|stands| stands.acts.main.is_some() && !stands.acts.rests);
-        cockpit.has_open_card(session.id) || repairs || !self.has_nothing_to_say(cx)
+        let judges = self.judging_of(session.id, cx).is_some();
+        cockpit.has_open_card(session.id) || repairs || judges || !self.has_nothing_to_say(cx)
     }
 
     pub(super) fn card_leads(&self, card: EventId, cx: &App) -> bool {

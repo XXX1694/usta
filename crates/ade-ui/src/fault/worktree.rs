@@ -10,15 +10,20 @@ use gpui_kit::assets::IconName;
 
 use super::git::{Doing, about_git};
 use super::{Fault, Mend};
+use crate::closed::Part;
 
 const NAMED: usize = 26;
 const TITLED: usize = 20;
 
-pub(crate) fn about_neighbour(title: &str, path: &str, other: SessionId) -> Fault {
-    let title: String = match title.chars().count() > TITLED {
+fn titled(title: &str) -> String {
+    match title.chars().count() > TITLED {
         true => title.chars().take(TITLED - 1).chain(['…']).collect(),
         false => title.to_owned(),
-    };
+    }
+}
+
+pub(crate) fn about_neighbour(title: &str, path: &str, other: SessionId) -> Fault {
+    let title = titled(title);
     Fault::new(
         "same-files",
         IconName::UsersRound,
@@ -32,11 +37,34 @@ pub(crate) fn about_neighbour(title: &str, path: &str, other: SessionId) -> Faul
     .quiet()
 }
 
+pub(crate) fn about_a_collision(title: &str, path: &str, other: SessionId) -> Fault {
+    Fault::new(
+        "will-collide",
+        IconName::GitMerge,
+        say::collide::will_collide,
+        {
+            let (title, file) = (titled(title), short(path));
+            move || say::collide::changes_the_same_lines(&title, &file)
+        },
+    )
+    .mended_by(Mend::OpenSession(other))
+    .quiet()
+}
+
 pub(crate) const FULL: &str = "worktrees-full";
+
+fn settles_here(theirs: &str, doing: &Doing) -> Option<Mend> {
+    let is_a_name = !theirs.is_empty() && !theirs.contains(' ');
+    let is_offered = is_a_name && Part::Code.is_open();
+    let session = doing.session.filter(|_| is_offered)?;
+    Some(Mend::SettleHere(session, theirs.to_owned()))
+}
 
 pub(crate) fn about_conflict(files: &[String], theirs: &str, doing: &Doing) -> Fault {
     let first = files.first().map_or("", String::as_str);
     let (first, others) = (short(first), files.len().saturating_sub(1));
+    let settles = settles_here(theirs, doing);
+    let asks = doing.asks(asks::to_resolve(theirs, files));
     let place = move || match others {
         0 => first.clone(),
         others => say::fault::file_and_more(&first, others),
@@ -47,7 +75,8 @@ pub(crate) fn about_conflict(files: &[String], theirs: &str, doing: &Doing) -> F
         say::fault::both_sides_changed_same,
         move || say::fault::conflict_in(place()),
     )
-    .maybe(doing.asks(asks::to_resolve(theirs, files)))
+    .maybe(settles.clone().or_else(|| asks.clone()))
+    .maybe_also(settles.and(asks))
     .said(files.join("\n"))
     .shows_the_work()
 }
@@ -186,12 +215,12 @@ mod tests {
     }
 
     #[test]
-    fn a_conflict_names_its_files_and_asks_the_agent() {
+    fn a_conflict_names_its_files_and_is_settled_here_or_by_the_agent() {
         let files = ["src/cart.ts".to_owned(), "src/api.ts".to_owned()];
         let fault = about_conflict(&files, "main", &doing());
         assert!(fault.advice().starts_with("In cart.ts and 1 more."));
-        assert_eq!(fault.answer(), Some("Ask the agent"));
-        let Some(Mend::Ask(_, words)) = &fault.main else {
+        assert_eq!(fault.answer(), Some(say::fault::settle_it_here()));
+        let Some(Mend::Ask(_, words)) = &fault.also else {
             panic!("the agent is asked");
         };
         assert!(words.contains("src/cart.ts, src/api.ts"), "{words}");
@@ -204,6 +233,7 @@ mod tests {
         let mut faults = vec![
             about_conflict(&files, "main", &doing()),
             about_neighbour(&long, &files[0], SessionId::new()),
+            about_a_collision(&long, &files[0], SessionId::new()),
             about_a_changed_worktree(),
         ];
         for error in [

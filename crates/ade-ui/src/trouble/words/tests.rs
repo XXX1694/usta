@@ -53,6 +53,13 @@ fn every() -> Vec<Cause> {
 
 #[test]
 fn no_two_causes_share_their_words_and_none_shows_a_code() {
+    for tongue in say::Tongue::ALL {
+        let _here = say::here(tongue);
+        every_cause_has_words_of_its_own();
+    }
+}
+
+fn every_cause_has_words_of_its_own() {
     let mut seen = std::collections::HashSet::new();
     for cause in every() {
         let named = trouble(cause.clone()).with_code("rate_limit");
@@ -68,6 +75,17 @@ fn no_two_causes_share_their_words_and_none_shows_a_code() {
         assert!(told.headline.chars().count() <= 48, "{}", told.headline);
         assert!(told.advice.chars().count() <= 90, "{}", told.advice);
         assert!(cause.brief().chars().count() <= 32, "{}", cause.brief());
+    }
+}
+
+#[test]
+fn a_model_that_nobody_named_is_called_a_model_once() {
+    for tongue in say::Tongue::ALL {
+        let _here = say::here(tongue);
+        let told = told_in(&trouble(Cause::ModelMissing), now(), &zone());
+        let headline = told.headline.to_lowercase();
+        let named = ["model", "модел"].map(|word| headline.matches(word).count());
+        assert_eq!(named.iter().sum::<usize>(), 1, "{headline}");
     }
 }
 

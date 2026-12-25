@@ -159,18 +159,18 @@ fn the_counter_opens_a_session_that_needs_the_person(cx: &mut TestAppContext) {
     let cockpit = bind(&shell, cx);
     let crowd = crowd(&shell, cx);
     open_session(&shell, cx, crowd.ready.id);
-    cx.update(|window, cx| window.click(ids::TITLE_WAITING, cx));
+    cx.update(|window, cx| window.click(ids::BAR_AGENTS, cx));
     frame(cx);
     cockpit.read_with(cx, |cockpit, _| {
         assert_eq!(cockpit.shown_session(), Some(crowd.asking.id));
     });
-    cx.update(|window, cx| window.click(ids::TITLE_WAITING, cx));
+    cx.update(|window, cx| window.click(ids::BAR_AGENTS, cx));
     frame(cx);
     cockpit.read_with(cx, |cockpit, _| {
         assert_eq!(
             cockpit.shown_session(),
-            Some(crowd.asking.id),
-            "a session that is only ready for review does not need the person yet"
+            Some(crowd.ready.id),
+            "who asks comes first, the changes to read after that"
         );
     });
 }
@@ -231,7 +231,7 @@ fn a_row_takes_two_lines_and_an_ended_one_takes_one(cx: &mut TestAppContext) {
         let home = window.find(ids::SIDEBAR_HOME).bounds();
         assert_eq!(search.size, home.size);
         assert_eq!(search.left(), home.left());
-        assert!(window.find(ids::PLAN_USAGE).visible());
+        assert!(window.find(ids::BAR_PLAN).visible());
     });
 }
 

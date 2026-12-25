@@ -70,7 +70,7 @@ fn an_edit_comes_before_the_pr_and_the_pr_stays_in_sight(cx: &mut TestAppContext
     let (desk, _shell, cx) = followed(cx, &server);
     wait_for_the_line(cx, "PR 42: test failed");
     desk.write(cx, FILE, "a fix\n", 1);
-    wait_for_the_line(cx, "1 file");
+    wait_for_the_line(cx, "Ready to commit");
     cx.update(|window, _| {
         assert!(window.find(ids::CHANGES_PR_OVER).visible());
         assert!(window.find(ids::CHANGES_COMMIT).visible());

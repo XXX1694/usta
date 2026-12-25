@@ -31,6 +31,7 @@ mod ios_web_page;
 mod live;
 mod quiet;
 mod settings;
+mod sketch;
 mod support;
 mod web_dialogs;
 mod web_live;

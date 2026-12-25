@@ -1,0 +1,64 @@
+mod chat;
+mod machine;
+
+use ade_core::time;
+use gpui_kit::{App, Entity};
+
+pub use self::chat::{Branch, Chat, Checked, Checks, Context, Fares, Port, Pr, Server};
+pub use self::machine::{Agents, Goes, InTheWay, Limit, Limits, Queue, Services};
+use crate::about;
+use crate::cockpit::{CenterView, Cockpit};
+use crate::panel::ServicesView;
+use crate::release::{self, Offered};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Spot {
+    pub line: usize,
+    pub column: usize,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Reading {
+    pub server: Option<String>,
+    pub errors: usize,
+    pub first_error: Option<String>,
+    pub place: Option<Spot>,
+    pub mode: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Facts {
+    pub is_in_settings: bool,
+    pub in_the_way: Option<InTheWay>,
+    pub chat: Option<Chat>,
+    pub reading: Option<Reading>,
+    pub services: Option<Services>,
+    pub queue: Option<Queue>,
+    pub agents: Agents,
+    pub limits: Limits,
+    pub version: String,
+    pub offered: Option<Offered>,
+}
+
+impl Facts {
+    pub fn has_a_fault_of_the_app(&self) -> bool {
+        matches!(self.in_the_way, Some(InTheWay::App(_)))
+    }
+
+    pub fn of(cockpit: &Entity<Cockpit>, services: &Entity<ServicesView>, cx: &App) -> Self {
+        let view = cockpit.read(cx);
+        let plan = view.state().plan();
+        Self {
+            is_in_settings: view.view() == CenterView::Settings,
+            in_the_way: InTheWay::of(view, cx),
+            chat: Chat::of(view, cx),
+            reading: None,
+            services: Services::of(services, view, cx),
+            queue: Queue::of(view),
+            agents: Agents::of(view),
+            limits: plan.map_or_else(Limits::default, |plan| Limits::of(plan, time::now())),
+            version: about::number(cx),
+            offered: release::offered(cockpit, cx).filter(|_| release::has_room(cx)),
+        }
+    }
+}

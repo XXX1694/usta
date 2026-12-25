@@ -19,14 +19,6 @@ with = ["n: count"]
 en = { one = "{n} earlier", other = "{n} earlier" }
 ru = { one = "{n} прежняя", few = "{n} прежние", many = "{n} прежних" }
 
-[five_hours]
-en = "5h"
-ru = "5\u00A0ч"
-
-[week]
-en = "Week"
-ru = "Неделя"
-
 [five_hours_used]
 with = ["percent"]
 en = "{percent}% of the 5-hour limit"
@@ -46,11 +38,6 @@ ru = "{percent}% лимита на неделю"
 with = ["percent", "at"]
 en = "{percent}% of the weekly limit, resets {at}"
 ru = "{percent}% лимита на неделю, сброс в {at}"
-
-[nearly_spent]
-with = ["window", "percent", "at"]
-en = "{window} {percent}%, resets {at}"
-ru = "{window} {percent}%, сброс в {at}"
 
 [missed]
 with = ["n: count"]
@@ -96,3 +83,8 @@ ru = "Хуки Claude Code выключены"
 [remove_from_usta]
 en = "Remove from Usta…"
 ru = "Убрать из Usta…"
+
+[more_projects]
+with = ["n: count"]
+en = { one = "{n} more project", other = "{n} more projects" }
+ru = { one = "Ещё {n} проект", few = "Ещё {n} проекта", many = "Ещё {n} проектов" }
