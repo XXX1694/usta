@@ -178,6 +178,7 @@ mod tests {
             "За ночь закончены и проверены все 8."
         );
     }
+
     #[test]
     fn a_price_is_short_and_says_that_it_is_about() {
         let cost = Cost {
