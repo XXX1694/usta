@@ -3,10 +3,10 @@ use std::path::Path;
 
 use ade_core::{AgentStatus, BusEvent, Project, TaskSession, TraceEvent, TraceKind, TracePayload};
 use ade_project::{MadeIn, NewDecision, decide, decisions};
+use ade_ui::Shell;
 use ade_ui::ids;
 use ade_ui::project::ProjectTab;
 use ade_ui::project::knowledge::{Act, Fold, Line};
-use ade_ui::shell::Shell;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use tempfile::TempDir;
@@ -28,10 +28,7 @@ struct Harbor {
 fn harbor(cx: &mut TestAppContext) -> (Harbor, &mut VisualTestContext) {
     let folder = TempDir::new().unwrap();
     let project = Project::new("harbor", folder.path());
-    let session = TaskSession {
-        project_root: folder.path().to_path_buf(),
-        ..session(&project, "Carts", AgentStatus::Done)
-    };
+    let session = session(&project, "Carts", AgentStatus::Done);
     let answer = trace(&session, TraceKind::Message, ANSWER).with_payload(TracePayload::Text {
         text: ANSWER.to_owned(),
     });
