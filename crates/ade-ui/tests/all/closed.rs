@@ -46,7 +46,7 @@ fn nothing_in_the_window_of_a_release_shows_what_is_not_ready(cx: &mut TestAppCo
             shortcuts::bind_keys(cx);
             shortcuts::bind(&shell, window, cx);
         });
-        walks_past(ids::HOME, "cmd-shift-h", cx);
+        walks_past(ids::HOME_SCROLL, "cmd-shift-h", cx);
         open_session(&shell, cx, running.id);
         walks_past(ids::COMPOSER, "", cx);
         walks_past(ids::SETTINGS, "cmd-,", cx);
