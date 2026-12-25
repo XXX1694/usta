@@ -10,6 +10,7 @@ pub mod keys;
 pub mod mac;
 pub mod newcomer;
 pub mod pointer;
+pub mod release_yard;
 pub mod repo;
 pub mod review;
 pub mod scripted;

@@ -1,0 +1,150 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use tempfile::TempDir;
+
+use crate::script::script;
+
+const VERSION: &str = "0.5.0";
+const SCRIPTS: [&str; 6] = [
+    "build-of.sh",
+    "tag.sh",
+    "upload.sh",
+    "identity.sh",
+    "notes.sh",
+    "sign.sh",
+];
+const GH: &str = r#"echo "$*" >> "$0.asked"
+case "$1 $2" in
+"release list") cat "$0.tags" ;;
+"release view") cat "$0.draft" 2>/dev/null || exit 1 ;;
+"api repos/{owner}/{repo}/commits/tags/"*) cat "$0.named" 2>/dev/null || git rev-parse --verify --quiet "refs/tags/${2##*/}^{commit}" ;;
+esac"#;
+
+const BUNDLE: &str = r#"mkdir -p target/bundle
+echo "build $USTA_BUILD, signed $USTA_SIGN, told $USTA_NOTARY" > target/bundle/Usta-0.5.0.dmg
+[ ! -f bin/meanwhile ] || . bin/meanwhile"#;
+const IMAGE: &str = r#"echo "$2 ($3)" >> "$1""#;
+const SECURITY: &str = r#"cat "$0.keys" 2>/dev/null || true"#;
+const CODESIGN: &str = r#"echo "codesign $*" >> "$0.asked"
+case "$1" in -dv) cat "$0.team" >&2 ;; esac"#;
+const XCRUN: &str = r#"echo "xcrun $*" >> "$(dirname "$0")/codesign.asked"
+case "$1 $2" in
+"notarytool history") [ -f "$0.profile" ] ;;
+"notarytool submit") cat "$0.verdict" ;;
+"notarytool log") echo "the log of $3" ;;
+"stapler validate") [ -f "$0.ticket" ] ;;
+esac"#;
+const KEYS: &str = r#"  1) 11AA "Apple Development: Somebody (AAAAAAAAAA)"
+  2) 22BB "Developer ID Application: Somebody (BBBBBBBBBB)"
+     2 valid identities found
+"#;
+
+pub struct Yard {
+    pub room: TempDir,
+}
+
+impl Yard {
+    pub fn with(published: &[&str]) -> Self {
+        let yard = Self {
+            room: tempfile::tempdir().unwrap(),
+        };
+        let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts");
+        fs::create_dir_all(yard.path("scripts/release")).unwrap();
+        for name in SCRIPTS {
+            let to = yard.path("scripts/release").join(name);
+            fs::copy(from.join("release").join(name), to).unwrap();
+        }
+        fs::copy(from.join("publish.sh"), yard.path("scripts/publish.sh")).unwrap();
+        let manifest = format!("[workspace.package]\nversion = \"{VERSION}\"\n");
+        fs::write(yard.path("Cargo.toml"), manifest).unwrap();
+        fs::write(yard.path(".gitignore"), "bin/\ntarget/\n").unwrap();
+        script(&yard.path("bin/gh"), GH);
+        script(&yard.path("scripts/bundle-macos.sh"), BUNDLE);
+        script(&yard.path("scripts/release/image.sh"), IMAGE);
+        script(&yard.path("bin/security"), SECURITY);
+        script(&yard.path("bin/codesign"), CODESIGN);
+        script(&yard.path("bin/xcrun"), XCRUN);
+        fs::write(yard.path("bin/gh.tags"), published.join("\n")).unwrap();
+        yard.git(&["init", "--quiet"]);
+        yard.git(&["add", "-A"]);
+        yard.commit("a release");
+        yard.git(&["update-ref", "refs/remotes/origin/beta", "HEAD"]);
+        yard
+    }
+
+    pub fn path(&self, relative: &str) -> PathBuf {
+        self.room.path().join(relative)
+    }
+
+    pub fn git(&self, args: &[&str]) {
+        let mut git = Command::new("/usr/bin/git");
+        let git = git.current_dir(self.room.path());
+        let git = git.args([
+            "-c",
+            "user.name=Usta",
+            "-c",
+            "user.email=usta@example.invalid",
+        ]);
+        assert!(git.args(args).status().unwrap().success(), "{args:?}");
+    }
+
+    pub fn commit(&self, message: &str) {
+        self.git(&[
+            "commit",
+            "--quiet",
+            "--allow-empty",
+            "--no-gpg-sign",
+            "-m",
+            message,
+        ]);
+    }
+
+    pub fn run(&self, name: &str, args: &[&str]) -> Output {
+        let bin = self.path("bin");
+        Command::new("/bin/sh")
+            .arg(self.path("scripts").join(name))
+            .args(args)
+            .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+            .output()
+            .unwrap()
+    }
+
+    pub fn asks(&self, tag: &str) -> Result<String, String> {
+        self.git(&["tag", "--force", "--no-sign", tag]);
+        let told = self.run("release/tag.sh", &[tag]);
+        let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim().to_owned();
+        match told.status.success() {
+            true => Ok(text(&told.stdout)),
+            false => Err(text(&told.stderr)),
+        }
+    }
+
+    pub fn asked_of_github(&self) -> String {
+        fs::read_to_string(self.path("bin/gh.asked")).unwrap_or_default()
+    }
+}
+
+pub fn a_yard_with_a_tag() -> Yard {
+    let yard = Yard::with(&["v0.5.0-beta.27"]);
+    yard.git(&["clone", "--quiet", "--bare", ".", "target/origin.git"]);
+    yard.git(&["remote", "add", "origin", "target/origin.git"]);
+    yard.git(&["push", "--quiet", "origin", "HEAD:refs/heads/beta"]);
+    yard.git(&["tag", "--no-sign", "v0.5.0-beta.28"]);
+    yard
+}
+
+pub fn checked(yard: &Yard, result: &str) {
+    let mut asked = Command::new("/usr/bin/git");
+    let asked = asked.current_dir(yard.room.path());
+    let head = asked.args(["rev-parse", "HEAD"]).output().unwrap().stdout;
+    let head = String::from_utf8(head).unwrap();
+    let report = yard.path(&format!("target/check/{}.txt", head.trim()));
+    fs::create_dir_all(report.parent().unwrap()).unwrap();
+    fs::write(
+        report,
+        format!("commit         {head}result         {result}\n"),
+    )
+    .unwrap();
+}
