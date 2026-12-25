@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, BusEvent, BusSubscription, EventBus, GateStatus, PermissionDecision, Project,
-    QuestionAnswer, TaskSession, TraceEvent, TraceKind, TracePayload, UserReply,
+    AgentStatus, BusEvent, BusSubscription, Cause, EventBus, GateStatus, PermissionDecision,
+    Project, QuestionAnswer, TaskSession, TraceEvent, TraceKind, TracePayload, Trouble, UserReply,
 };
 use ade_ui::cockpit::{CenterView, HomeKey};
 use ade_ui::triage::{Kind, Matter};
@@ -81,6 +81,16 @@ impl Desk<'_> {
 
     fn knows(&mut self, session: &TaskSession) {
         self.hears(vec![BusEvent::Session(Arc::new(session.clone()))]);
+    }
+
+    fn is_answered_in_the_terminal(&mut self, card: TraceEvent) {
+        let mut session = cockpit(&self.shell, self.cx).read_with(self.cx, |cockpit, _| {
+            TaskSession::clone(cockpit.state().session(card.session_id).unwrap())
+        });
+        session.agent_status = AgentStatus::Working;
+        session.attention = None;
+        self.tells(closed(card));
+        self.knows(&session);
     }
 
     fn asking(&mut self, of: &Project, title: &str) -> TaskSession {
@@ -175,7 +185,8 @@ fn ten_matters_of_five_projects_are_gone_through_without_a_mouse(cx: &mut TestAp
     let mut failed = session(&all[0], "Checks", AgentStatus::GateFailed);
     failed.gate_status = GateStatus::Failed;
     desk.knows(&failed);
-    let fell = session(&all[1], "Crash", AgentStatus::Failed);
+    let mut fell = session(&all[1], "Crash", AgentStatus::Failed);
+    fell.trouble = Some(Trouble::new(Cause::Cut).cutting_short(true));
     desk.knows(&fell);
     for (at, title) in [(2, "Export"), (3, "Import"), (4, "Search")] {
         desk.knows(&session(&all[at], title, AgentStatus::ReadyForReview));
@@ -217,6 +228,7 @@ fn ten_matters_of_five_projects_are_gone_through_without_a_mouse(cx: &mut TestAp
     let mut mended = mended.clone();
     mended.gate_status = GateStatus::NotRun;
     mended.agent_status = AgentStatus::Working;
+    mended.trouble = None;
     desk.knows(&mended);
     pass(UNTIL_A_DEED_IS_SEEN, desk.cx);
     assert_eq!(desk.place(), Some((7, 10)));
@@ -319,14 +331,14 @@ fn a_card_that_the_terminal_answered_leaves_the_count(cx: &mut TestAppContext) {
     let (mut desk, [first, second, third]) = two_questions(cx);
     press(desk.cx, KEY);
     assert_eq!(desk.place(), Some((1, 3)));
-    desk.tells(closed(third));
+    desk.is_answered_in_the_terminal(third);
     assert_eq!(desk.place(), Some((1, 2)));
     let here = desk.here().unwrap().card.unwrap();
     let (shown, other) = match here == first.id {
         true => (first, second),
         false => (second, first),
     };
-    desk.tells(closed(shown));
+    desk.is_answered_in_the_terminal(shown);
     desk.goes_on();
     assert_eq!(desk.place(), Some((1, 1)));
     assert_eq!(desk.here().unwrap().card, Some(other.id));
