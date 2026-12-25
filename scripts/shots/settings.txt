@@ -1,0 +1,3 @@
+# scene home
+click id:sidebar-settings
+wait 900

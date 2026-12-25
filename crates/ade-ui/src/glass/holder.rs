@@ -19,11 +19,6 @@ use crate::tokens::space;
 use crate::widgets::dot;
 use crate::words::Words as _;
 
-const TAKE_OVER: &str = "Take over";
-const TAKE_OVER_NOTE: &str = "The agent waits while you use the screen";
-const GIVE_BACK: &str = "Give back";
-const GIVE_BACK_NOTE: &str = "The agent goes on";
-
 impl Screen {
     pub(super) fn hear_who_holds(live: &Live, cx: &mut Context<Self>) -> Task<()> {
         let hold = live.hold().clone();
@@ -121,9 +116,9 @@ impl Screen {
         }
         let held = self.live().hold().is_held();
         let (label, note) = if held {
-            (GIVE_BACK, GIVE_BACK_NOTE)
+            (say::glass::give_back(), say::glass::agent_goes_on())
         } else {
-            (TAKE_OVER, TAKE_OVER_NOTE)
+            (say::glass::take_over(), say::glass::agent_waits_while_you())
         };
         let button = Button::new(ids::live_button(&self.key, "hold"))
             .xsmall()

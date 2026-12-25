@@ -1,0 +1,55 @@
+[commit]
+en = "Commit"
+ru = "Закоммитить"
+
+[committing]
+en = "Committing"
+ru = "Идёт коммит"
+
+[committed]
+en = "Committed"
+ru = "Закоммичено"
+
+[push]
+en = "Push"
+ru = "Запушить"
+
+[push_somewhere]
+en = "Push…"
+ru = "Запушить…"
+
+[pushing]
+en = "Pushing"
+ru = "Идёт пуш"
+
+[pushed]
+en = "Pushed"
+ru = "Запушено"
+
+[open_pr]
+en = "Open PR"
+ru = "Открыть PR"
+
+[merge]
+en = "Merge"
+ru = "Слить"
+
+[merging]
+en = "Merging"
+ru = "Идёт слияние"
+
+[merged]
+en = "Merged"
+ru = "Слито"
+
+[get_them]
+en = "Get them"
+ru = "Забрать"
+
+[getting]
+en = "Getting"
+ru = "Забираю"
+
+[got_them]
+en = "Got them"
+ru = "Забрано"

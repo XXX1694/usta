@@ -2,6 +2,7 @@ use std::path::Path;
 
 use ade_core::DiffStat;
 use ade_git::{ChangeKind, FileDiff, GitError, Halfway, Seen, Snapshot};
+use ade_words as say;
 
 use crate::commits::Server;
 
@@ -18,10 +19,10 @@ pub enum Review {
 impl Review {
     pub fn label(self) -> &'static str {
         match self {
-            Review::Conflicts => "Conflicts",
-            Review::Uncommitted => "Uncommitted",
-            Review::ReadyToMerge => "Ready to merge",
-            Review::Clean => "Nothing to merge",
+            Review::Conflicts => say::cockpit::conflicts(),
+            Review::Uncommitted => say::cockpit::uncommitted(),
+            Review::ReadyToMerge => say::cockpit::ready_to_merge(),
+            Review::Clean => say::cockpit::nothing_to_merge(),
         }
     }
 }

@@ -1,38 +1,7 @@
-[change_discarded]
-en = "Change discarded"
-ru = "Правка отменена"
-
-[changes_discarded]
-en = "Changes discarded"
-ru = "Правки отменены"
-
-[pushed]
-en = "Pushed"
-ru = "Отправлено"
-
 [newer_are_here]
 en = "The newer commits are here"
 ru = "Новые коммиты у вас"
 
-[pushed_elsewhere]
-en = "Pushed. Open the pull request on your git host."
-ru = "Отправлено. Запрос на слияние откройте на своём сервере."
-
 [branch_begun]
 en = "You are on the new branch"
 ru = "Вы на новой ветке"
-
-[committed_as]
-with = ["commit"]
-en = "Committed as {commit}"
-ru = "Коммит {commit} готов"
-
-[committed_without]
-with = ["commit", "file"]
-en = "Committed as {commit} without {file}, it changed since you looked"
-ru = "Коммит {commit} готов без {file}: файл изменился после вашего просмотра"
-
-[committed_without_files]
-with = ["n: count", "commit"]
-en = { one = "Committed as {commit} without {n} file, it changed since you looked", other = "Committed as {commit} without {n} files, they changed since you looked" }
-ru = { one = "Коммит {commit} готов без {n} файла: он изменился после вашего просмотра", few = "Коммит {commit} готов без {n} файлов: они изменились после вашего просмотра", many = "Коммит {commit} готов без {n} файлов: они изменились после вашего просмотра" }

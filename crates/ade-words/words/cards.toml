@@ -268,3 +268,78 @@ ru = "Пункт {n} («{name}»): {words}"
 with = ["what"]
 en = "“{what}”"
 ru = "«{what}»"
+
+[deletes_a_cell]
+en = "Deletes a cell"
+ru = "Удалит ячейку"
+
+[inserts_a_cell_at_the_top]
+en = "Inserts a cell at the top"
+ru = "Вставит ячейку в начало"
+
+[replaces_a_cell]
+en = "Replaces a cell"
+ru = "Заменит ячейку"
+
+[deletes_the_cell]
+with = ["cell"]
+en = "Deletes cell {cell}"
+ru = "Удалит ячейку {cell}"
+
+[inserts_a_cell_after]
+with = ["cell"]
+en = "Inserts a cell after {cell}"
+ru = "Вставит ячейку после {cell}"
+
+[replaces_the_cell]
+with = ["cell"]
+en = "Replaces cell {cell}"
+ru = "Заменит ячейку {cell}"
+
+[nothing_to_remember]
+en = "allows this once, Claude Code offers nothing to remember here"
+ru = "разрешает один раз, запомнить здесь Claude Code ничего не предлагает"
+
+[changes_an_unknown_setting]
+en = "changes a permission setting Usta does not know"
+ru = "меняет настройку разрешений, которую Usta не знает"
+
+[changes_the_setting]
+with = ["kind"]
+en = "changes a permission setting Usta does not know, {kind}"
+ru = "меняет настройку разрешений, которую Usta не знает, {kind}"
+
+[takes_back_the_rule]
+with = ["uses"]
+en = "takes back the rule for {uses}"
+ru = "отменяется правило про {uses}"
+
+[works_in]
+with = ["folders"]
+en = "lets the agent work in {folders}"
+ru = "агент сможет работать в {folders}"
+
+[no_longer_works_in]
+with = ["folders"]
+en = "no longer lets the agent work in {folders}"
+ru = "агент больше не сможет работать в {folders}"
+
+[switches_to_the_mode]
+with = ["mode"]
+en = "switches to the {mode} mode"
+ru = "включается режим {mode}"
+
+[replaces_the_rules]
+with = ["rules"]
+en = "replaces the earlier rules: {rules}"
+ru = "прежние правила заменяются: {rules}"
+
+[a_use_for]
+with = ["tool", "what"]
+en = "{tool} for {what}"
+ru = "{tool} для {what}"
+
+[and_the_last]
+with = ["rest", "last"]
+en = "{rest} and {last}"
+ru = "{rest} и {last}"

@@ -71,8 +71,9 @@ pub use session::{
 pub use spending::Spending;
 pub use spent::{AgentSpent, Spent};
 pub use store::{
-    EarlierCount, EarlierTitle, Held, LastPage, Packing, Page, PageMark, Since, Store, StoreCopy,
-    StoreSize, WayBack, go_back, left_aside, projects_left_in, renew, set_aside, way_back,
+    EarlierCount, EarlierTitle, Excerpt, Hearing, Held, LastPage, Packing, Page, PageMark, Since,
+    Spoken, Store, StoreCopy, StoreSize, WayBack, go_back, left_aside, projects_left_in, renew,
+    set_aside, way_back,
 };
 pub use team::{Party, Picture, Reel, Standing, Team, Teams, Word, WordKind};
 pub use telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};

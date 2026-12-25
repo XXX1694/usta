@@ -1,4 +1,4 @@
-use ade_core::{AgentKind, AgentStatus, GateStatus, Toil};
+use ade_core::{AgentKind, AgentStatus, Toil};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, Disableable, Icon, StyledExt, h_flex, v_flex};
@@ -10,7 +10,6 @@ use crate::fill;
 use crate::look::ActiveLook as _;
 use crate::marks::SHELL_ICON;
 use crate::pulse::in_time;
-use crate::status::gate_word;
 use crate::tokens::{Type, mix, motion, share, size, space, width};
 
 pub fn row_icon(icon: impl Into<Icon>) -> Icon {
@@ -135,10 +134,6 @@ pub fn still_mark(agent: AgentKind, status: AgentStatus, proud: f32, cx: &App) -
         _ => (theme.muted_foreground, Mood::Still),
     };
     berkut(size::ICON.px(), ink(color, cx), mood).into_any_element()
-}
-
-pub fn gate_label(status: GateStatus) -> String {
-    format!("Checks {}", gate_word(status))
 }
 
 pub fn quiet(text: impl Into<SharedString>, cx: &App) -> Div {

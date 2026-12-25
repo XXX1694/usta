@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{Project, ProjectId, TaskSession};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
@@ -18,13 +19,6 @@ use crate::tokens::{size, space};
 use crate::widgets::{Idle as _, inline_icon, mono};
 use crate::words::Words as _;
 
-const NO_SESSION: &str = "Start a session first";
-const NO_COMMAND: &str = "Set a dev command first";
-const NOT_APPROVED: &str = "Approve the commands first";
-const RUNS: &str = "Run in the latest session";
-const STOPS: &str = "Stop the app";
-const AWAY: &str = "The folder is out of reach";
-
 fn latest(cockpit: &Cockpit, project: ProjectId) -> Option<&Arc<TaskSession>> {
     cockpit
         .state()
@@ -41,16 +35,16 @@ fn run_button(view: &ProjectView, project: ProjectId, cx: &Context<ProjectView>)
     let running = matches!(state, Some(RunState::Running(_)));
     let ready = running || matches!(state, Some(RunState::Idle(_)));
     let hint = match &state {
-        None => NO_SESSION,
-        Some(RunState::NoCommand) => NO_COMMAND,
-        Some(RunState::Unreviewed) => NOT_APPROVED,
-        Some(RunState::Idle(_)) => RUNS,
-        Some(RunState::Running(_)) => STOPS,
+        None => say::project::start_session_first(),
+        Some(RunState::NoCommand) => say::project::set_dev_command_first(),
+        Some(RunState::Unreviewed) => say::project::approve_commands_first(),
+        Some(RunState::Idle(_)) => say::project::run_in_latest_session(),
+        Some(RunState::Running(_)) => say::project::stop_app(),
     };
     let (icon, label) = if running {
-        (IconName::Square, "Stop")
+        (IconName::Square, say::project::stop())
     } else {
-        (IconName::Play, "Run")
+        (IconName::Play, say::project::run_it())
     };
     let target = view.cockpit.clone();
     Button::new(ids::PROJECT_RUN)
@@ -99,12 +93,12 @@ pub(super) fn header(
     let (cockpit, id) = (view.cockpit.clone(), project.id);
     let away = cockpit.read(cx).is_out_of_reach(id);
     let begin = Button::new(ids::PROJECT_NEW_SESSION)
-        .label("New session")
+        .label(say::project::new_session())
         .map(|begin| {
             if away {
                 begin
                     .word(cx.theme().foreground, cx)
-                    .tooltip(AWAY)
+                    .tooltip(say::project::folder_is_out_of())
                     .idle(cx, true)
             } else if asked {
                 begin.word(cx.theme().foreground, cx)

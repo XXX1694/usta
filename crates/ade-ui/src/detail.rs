@@ -1,5 +1,6 @@
 use ade_core::timeline::target_of;
 use ade_core::{Delivery, ToolStatus, TraceEvent, TracePayload, deeds};
+use ade_words as say;
 
 const TAB: &str = "    ";
 
@@ -128,7 +129,7 @@ pub fn event_detail(event: &TraceEvent, limit: usize) -> Vec<DetailLine> {
             lines.push(quiet(&format!("$ {command}")));
             lines.extend(plain(output));
             if let Some(code) = exit_code.filter(|code| *code != 0) {
-                lines.push(quiet(&format!("exit {code}")));
+                lines.push(quiet(&say::window::exit_code(code)));
             }
         }
         TracePayload::Gate {
@@ -199,7 +200,7 @@ fn cut(mut lines: Vec<DetailLine>, whole: usize, limit: usize) -> Vec<DetailLine
         let kept = limit.saturating_sub(1);
         let hidden = whole - kept;
         lines.truncate(kept);
-        lines.push(quiet(&format!("… {hidden} more lines")));
+        lines.push(quiet(&say::window::more_lines(hidden)));
     }
     lines
 }

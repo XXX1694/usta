@@ -18,6 +18,7 @@ pub(crate) mod effort_face;
 mod entry;
 mod feed;
 mod figure;
+mod found;
 mod goal;
 pub(crate) mod goal_card;
 mod header;
@@ -54,8 +55,8 @@ pub(crate) mod usage;
 mod walk;
 mod win;
 
+use ade_words as say;
 use composer_state::{EffortState, GoalState, SlashState};
-use items::{Place, Shape};
 pub(crate) use jump::jump_button;
 use queue::QueueState;
 use reader::Reading;
@@ -66,7 +67,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Instant;
 
-use ade_core::{AgentKind, AgentStatus, EventId, SessionId, TimelineItem};
+use ade_core::{AgentKind, AgentStatus, EventId, SessionId};
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::slider::SliderEvent;
@@ -102,6 +103,7 @@ pub struct SessionView {
     page_room: Pixels,
     trimmed: u64,
     sought: Option<pages::Sought>,
+    found: found::Found,
     working: HashMap<SessionId, Instant>,
     finished: HashMap<SessionId, thinking::Finished>,
     folds: Toggles<EventId>,
@@ -217,6 +219,7 @@ impl SessionView {
             page_room: size::PLAN.px(),
             trimmed: 0,
             sought: None,
+            found: found::Found::default(),
             working: HashMap::new(),
             finished: HashMap::new(),
             folds: Toggles::default(),
@@ -270,22 +273,6 @@ impl SessionView {
         &self.composer
     }
 
-    fn item_at(&self, ix: usize, cx: &App) -> Option<(TimelineItem, Place)> {
-        let cockpit = self.cockpit.read(cx);
-        let session = cockpit.state().session(self.shown?)?;
-        let items = cockpit.state().timeline(session.id)?.items();
-        let item = items.get(ix)?.clone();
-        let before = ix.checked_sub(1).and_then(|before| items.get(before));
-        let leads_before = ix.checked_sub(1).and_then(|at| self.crew_lead(at, cx));
-        let place = Place {
-            before: match leads_before {
-                Some(_) => Some(Shape::Block),
-                None => before.map(Shape::of),
-            },
-        };
-        Some((item, place))
-    }
-
     fn shown_status(&self, cx: &App) -> AgentStatus {
         self.shown
             .and_then(|id| self.cockpit.read(cx).state().session(id))
@@ -307,7 +294,7 @@ impl Render for SessionView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let view = self.cockpit.read(cx);
         let Some(session) = view.selected_session().cloned() else {
-            return quiet("No session open", cx).into_any_element();
+            return quiet(say::session::no_session_open(), cx).into_any_element();
         };
         let project = view.state().project_of(&session).cloned();
         self.stand_while_rows_open(window, cx);

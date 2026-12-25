@@ -2,6 +2,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use ade_core::{AgentKind, SessionId, TaskSession};
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
@@ -18,10 +19,6 @@ use crate::theme::layout;
 use crate::tokens::{Type, face, size, space, welcome, width};
 use crate::words::Words as _;
 
-const IN_TERMINAL: &str = "Runs in the terminal";
-const OPEN_TERMINAL: &str = "Open terminal";
-const ASK: &str = "What should Claude do first?";
-const NOTHING_LEFT: &str = "No messages";
 const EXAMPLES: f32 = 3.;
 
 pub(super) struct Blank {
@@ -45,14 +42,20 @@ impl Default for Blank {
 fn state(cockpit: &Cockpit, session: &TaskSession, cx: &App) -> (Option<&'static str>, bool) {
     let runs = cockpit.has_agent(session.id, cx);
     if session.agent != AgentKind::Claude || !runs && session.is_active() {
-        return (Some(IN_TERMINAL), true);
+        return (Some(say::session::runs_in_terminal()), true);
     }
     if runs {
         let is_untouched = cockpit.queued_for(session.id) == 0;
-        return (is_untouched.then_some(ASK), false);
+        return (
+            is_untouched.then_some(say::session::what_should_claude_do()),
+            false,
+        );
     }
     let is_told_below = session.trouble.is_some() || nothing_was_said(session);
-    ((!is_told_below).then_some(NOTHING_LEFT), false)
+    (
+        (!is_told_below).then_some(say::session::no_messages()),
+        false,
+    )
 }
 
 fn place_of_the_question(window: Pixels) -> Pixels {
@@ -100,7 +103,7 @@ fn first_question(
                         false => asked.type_opening().text_size(face::OPENING),
                     })
                     .text_color(look.ink(cx.theme().foreground, cx))
-                    .child(ASK),
+                    .child(say::session::what_should_claude_do()),
             )
             .children(first_tasks::examples(&view.cockpit, session, look, cx))
     });
@@ -132,7 +135,7 @@ pub(super) fn blank(
     cx: &Context<SessionView>,
 ) -> AnyElement {
     let (sentence, opens) = state(view.cockpit.read(cx), session, cx);
-    if sentence == Some(ASK) {
+    if sentence == Some(say::session::what_should_claude_do()) {
         return first_question(view, session, window, cx);
     }
     let cockpit = view.cockpit.clone();
@@ -148,7 +151,7 @@ pub(super) fn blank(
         .children(sentence.map(|said| div().max_w(width::SAMPLE).text_center().child(said)))
         .children(opens.then(|| {
             Button::new(ids::SESSION_OPEN_TERMINAL)
-                .label(OPEN_TERMINAL)
+                .label(say::session::open_terminal())
                 .offered(cx.theme().foreground, cx)
                 .on_click(move |_, window, cx| {
                     cockpit.update(cx, |cockpit, cx| cockpit.open_terminal(window, cx));

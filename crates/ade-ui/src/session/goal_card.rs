@@ -1,4 +1,5 @@
 use ade_core::{SessionId, TaskSession};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -16,11 +17,6 @@ use crate::tokens::{Type, press, sheet, space, waits};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
-const TITLE: &str = "Goal, active";
-const STATUS: &str = "Status";
-const STATUS_HINT: &str = "How the goal stands: /goal";
-const STOP: &str = "Stop goal";
-const STOP_HINT: &str = "Stop the goal: /goal clear";
 const STOP_COMMAND: &str = "/goal clear";
 const STATUS_COMMAND: &str = "/goal";
 
@@ -151,18 +147,18 @@ pub(super) fn card(
     let goal = view.goal.active.get(&session.id)?;
     let spent = goal::elapsed(goal.since, motion::now(cx));
     let status = Button::new(ids::GOAL_STATUS)
-        .label(STATUS)
+        .label(say::session::status())
         .word(cx.theme().muted_foreground, cx)
         .idle(cx, !enabled)
-        .tooltip(STATUS_HINT)
+        .tooltip(say::session::how_goal_stands_goal())
         .on_click(cx.listener(|view, _, _, cx| {
             view.run_command(STATUS_COMMAND, cx);
         }));
     let stop = Button::new(ids::GOAL_STOP)
-        .label(STOP)
+        .label(say::session::stop_goal())
         .word(cx.theme().foreground, cx)
         .idle(cx, !enabled)
-        .tooltip(STOP_HINT)
+        .tooltip(say::session::stop_goal_goal_clear())
         .on_click(cx.listener(|view, _, _, cx| {
             view.run_command(STOP_COMMAND, cx);
         }));
@@ -178,7 +174,7 @@ pub fn sign(cx: &App) -> AnyElement {
     emblem(
         ids::GOAL_SIGN.into(),
         IconName::Target,
-        TITLE,
+        say::session::goal_is_active(),
         sheet::ENTRY.px(),
         ink,
     )

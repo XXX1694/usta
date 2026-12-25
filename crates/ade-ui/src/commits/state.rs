@@ -1,3 +1,4 @@
+use ade_words as say;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::tooltip::Tooltip;
@@ -14,9 +15,9 @@ use crate::words::Words as _;
 
 pub(super) fn instead(page: Option<Page>, chronicle: &Entity<Chronicle>, cx: &App) -> AnyElement {
     let told = match page {
-        None => words::NO_PROJECT,
-        Some(Page::Reading) => words::READING,
-        Some(Page::Written(_)) => words::NO_COMMITS,
+        None => say::commits::no_project_open(),
+        Some(Page::Reading) => say::commits::reading_history_dots(),
+        Some(Page::Written(_)) => say::commits::no_commits_yet(),
         Some(Page::NoGit) => return without_git(chronicle, cx),
         Some(Page::Failed(fault)) => {
             let cockpit = chronicle.read(cx).cockpit();
@@ -46,11 +47,11 @@ fn without_git(chronicle: &Entity<Chronicle>, cx: &App) -> AnyElement {
     let chronicle = chronicle.clone();
     v_flex()
         .items_start()
-        .child(line(words::NO_GIT, cx))
+        .child(line(say::commits::no_git_in_this(), cx))
         .child(
             div().px(space::S5).child(
                 Button::new(ids::COMMITS_SET_UP_GIT)
-                    .label(words::SET_UP)
+                    .label(say::commits::set_up_git())
                     .offered(cx.theme().foreground, cx)
                     .on_click(move |_, _, cx| {
                         chronicle.update(cx, |chronicle, cx| chronicle.set_up_git(cx));

@@ -115,6 +115,15 @@ pub(super) struct Reviews {
 }
 
 impl Reviews {
+    pub(super) fn says_it_anew(&mut self) {
+        self.notes.retain(|(_, note)| !note.only_tells());
+        for (_, note) in &mut self.notes {
+            if let Some(fault) = &note.fault {
+                note.text = fault.headline().to_owned();
+            }
+        }
+    }
+
     pub(super) fn finish(&mut self, root: &Path, note: Option<GitNote>) {
         self.busy.retain(|(busy, _)| busy != root);
         self.notes.retain(|(noted, _)| noted != root);

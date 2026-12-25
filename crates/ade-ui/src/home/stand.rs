@@ -4,6 +4,7 @@ use ade_words as say;
 use super::Entry;
 use crate::cockpit::HomeKey;
 use crate::names::short_title;
+use crate::signal::Sign;
 
 const NAME_IN_A_SENTENCE: usize = 24;
 
@@ -13,7 +14,44 @@ pub(super) struct Stand {
     pub(super) working: usize,
     pub(super) ready: usize,
     pub(super) the_ready_one: Option<String>,
+    pub(super) away: News,
     pub(super) is_empty: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct News {
+    pub(super) ready: usize,
+    pub(super) failed: usize,
+    pub(super) the_one: Option<String>,
+}
+
+impl News {
+    fn of(entries: &[Entry]) -> Self {
+        let away = entries
+            .iter()
+            .filter(|entry| entry.section == HomeKey::Away);
+        let (failed, ready): (Vec<&Entry>, Vec<&Entry>) =
+            away.partition(|entry| entry.line.sign == Sign::Failed);
+        Self {
+            ready: ready.len(),
+            failed: failed.len(),
+            the_one: ready
+                .first()
+                .map(|entry| name_in_a_sentence(&entry.session)),
+        }
+    }
+
+    fn told(&self, is_named: bool) -> Option<String> {
+        let name = self.the_one.as_deref().filter(|_| is_named);
+        let ready = match (self.ready, name) {
+            (0, _) => None,
+            (1, Some(name)) => Some(say::home::away_the_one(name)),
+            (many, _) => Some(say::home::away_ready(many)),
+        };
+        let failed = (self.failed > 0).then(|| say::home::away_failed(self.failed));
+        let what: Vec<String> = ready.into_iter().chain(failed).collect();
+        (!what.is_empty()).then(|| say::home::while_away_what(what.join(", ")))
+    }
 }
 
 fn name_in_a_sentence(session: &TaskSession) -> String {
@@ -28,24 +66,27 @@ impl Stand {
         let mut ready = entries
             .iter()
             .filter(|entry| entry.section == HomeKey::Review);
+        let away = News::of(entries);
         Self {
-            waiting: count(HomeKey::NeedsYou),
+            waiting: count(HomeKey::NeedsYou) + away.failed,
             working: count(HomeKey::Working),
             ready: count(HomeKey::Review),
             the_ready_one: ready.next().map(|entry| name_in_a_sentence(&entry.session)),
+            away,
             is_empty: entries.is_empty(),
         }
     }
 
     pub(super) fn said(&self, fits: impl Fn(&str) -> bool) -> (String, String) {
-        let named = self.told(self.the_ready_one.as_deref());
-        match self.ready == 1 && !fits(&[named.0.as_str(), &named.1].concat()) {
-            true => self.told(None),
-            false => named,
+        let named = self.told(true);
+        match fits(&[named.0.as_str(), &named.1].concat()) {
+            true => named,
+            false => self.told(false),
         }
     }
 
-    fn told(&self, the_ready_one: Option<&str>) -> (String, String) {
+    fn told(&self, is_named: bool) -> (String, String) {
+        let the_ready_one = self.the_ready_one.as_deref().filter(|_| is_named);
         let first = match (self.waiting, self.is_empty) {
             (0, true) => say::home::nothing_is_running().to_owned(),
             (0, false) => say::home::nothing_needs_you().to_owned(),
@@ -57,7 +98,9 @@ impl Stand {
             (1, Some(name)) => Some(say::home::one_is_ready(name)),
             (many, _) => Some(say::home::are_ready(many)),
         };
-        let rest = working.into_iter().chain(ready);
+        let away = self.away.told(is_named);
+        let ready = ready.filter(|_| away.is_none());
+        let rest = away.into_iter().chain(working).chain(ready);
         (first, rest.map(|part| format!(" {part}")).collect())
     }
 }
@@ -76,6 +119,7 @@ mod tests {
             ready,
             the_ready_one: Some("Rate limit headers".to_owned()),
             is_empty: waiting + working + ready == 0,
+            away: News::default(),
         };
         let fits = |whole: &str| whole.chars().count() <= room;
         let (first, second) = said_in(tongue, || stand.said(fits));
@@ -113,6 +157,7 @@ mod tests {
             assert_eq!(said(Tongue::Russian), russian);
         }
     }
+
     #[test]
     fn the_ready_one_is_named_only_in_a_sentence_of_one_line() {
         let calm = (0, 5, 1);
@@ -123,6 +168,48 @@ mod tests {
         assert_eq!(
             told_in(40, calm, Tongue::Russian),
             "Ничего не ждёт вас. Пять в работе. Готова одна."
+        );
+    }
+
+    #[test]
+    fn what_happened_while_nobody_looked_comes_first() {
+        let news = |ready, failed| News {
+            ready,
+            failed,
+            the_one: Some("Rate limit headers".to_owned()),
+        };
+        let told = |waiting, away, room, tongue| {
+            let stand = Stand {
+                waiting,
+                working: 3,
+                ready: 1,
+                the_ready_one: Some("Seen before".to_owned()),
+                away,
+                is_empty: false,
+            };
+            let fits = |whole: &str| whole.chars().count() <= room;
+            let (first, second) = said_in(tongue, || stand.said(fits));
+            first + &second
+        };
+        assert_eq!(
+            told(3, news(2, 1), 200, Tongue::English),
+            "Three need you. While you were away two got ready, one failed. Three working."
+        );
+        assert_eq!(
+            told(3, news(2, 1), 200, Tongue::Russian),
+            "Три задачи ждут вас. Пока вас не было, две закончены, одна упала. Три в работе."
+        );
+        assert_eq!(
+            told(0, news(1, 0), 200, Tongue::English),
+            "Nothing needs you. While you were away Rate limit headers got ready. Three working."
+        );
+        assert_eq!(
+            told(0, news(1, 0), 60, Tongue::Russian),
+            "Ничего не ждёт вас. Пока вас не было, одна закончена. Три в работе."
+        );
+        assert_eq!(
+            told(1, news(0, 1), 200, Tongue::Russian),
+            "Одна задача ждёт вас. Пока вас не было, одна упала. Три в работе."
         );
     }
 }

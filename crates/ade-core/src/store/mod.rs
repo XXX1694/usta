@@ -14,6 +14,7 @@ mod renew;
 mod requests;
 mod session;
 mod spending;
+mod spoken;
 mod trace;
 mod unsent;
 
@@ -37,6 +38,7 @@ pub use manage::{EarlierCount, EarlierTitle};
 pub use pages::{LastPage, Page, PageMark};
 pub use project::projects_left_in;
 pub use renew::{Held, go_back, left_aside, renew};
+pub use spoken::{Excerpt, Hearing, Spoken};
 
 #[derive(Debug)]
 pub struct Store {

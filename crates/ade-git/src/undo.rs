@@ -12,6 +12,7 @@ use crate::halfway::{Halfway, halfway};
 use crate::join::Joined;
 use crate::join::back::takes_back;
 use crate::leftover;
+use crate::quiet::Staged;
 use crate::repo;
 use crate::run::Git;
 
@@ -75,8 +76,20 @@ impl Before {
         self.merged.as_deref()
     }
 
-    pub(crate) fn holds_theirs(&self, git: &Git<'_>) -> bool {
-        self.brought.is_empty() || self.is_not_there(git).map_or(true, |is_gone| !is_gone)
+    pub(crate) fn holds_theirs(&self, git: &Git<'_>) -> Result<bool, GitError> {
+        Ok(self.brought.is_empty() || !self.is_not_there(git)?)
+    }
+
+    pub(crate) fn stands_now(&self, git: &Git<'_>) -> Result<Staged, GitError> {
+        let tree = staged(git)?;
+        let differs = match tree.as_deref() {
+            Some(tree) => changed(git, "ACDMT", &self.head, tree)?
+                .into_iter()
+                .collect(),
+            None => differs_from(git, &self.head)?,
+        };
+        let is_whole = self.brought.is_subset(&differs);
+        Ok(Staged { tree, is_whole })
     }
 
     pub(crate) fn arrives(&self, git: &Git<'_>) -> Result<Joined, GitError> {

@@ -1,7 +1,7 @@
 mod block;
 mod disc;
 mod order;
-mod row;
+pub(crate) mod row;
 mod sight;
 mod told;
 

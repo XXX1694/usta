@@ -30,12 +30,7 @@ pub(super) fn usta(
         .gap(space::S3)
         .child(report)
         .child(div().child(SharedString::from(about::version(cx))));
-    let newer = release::newer(cx).map(|there| {
-        Button::new(ids::SETTINGS_RELEASE)
-            .label(say::settings::get_version(there.name()))
-            .word(cx.theme().foreground, cx)
-            .on_click(|_, _, cx| release::open_the_page(cx))
-    });
+    let newer = release::setting(cockpit, cx);
     let looks = h_flex().gap(space::S2).children(newer).child(switch(
         ids::SETTINGS_RELEASES,
         say::settings::new_versions(),

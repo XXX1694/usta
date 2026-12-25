@@ -1,5 +1,6 @@
 use ade_core::ProjectId;
 use ade_project::{Document, KitKind, plain_name, valid_name};
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Textarea;
@@ -16,9 +17,6 @@ use crate::ids;
 use crate::page::{self, Leaf};
 use crate::tokens::{Type, leaf as paper, press, radius, space};
 use crate::words::Words as _;
-
-const BAD_NAME: &str = "The name takes lowercase letters, digits and dashes only.";
-const NO_DESCRIPTION: &str = "Add a one-line description.";
 
 impl ProjectView {
     fn fill_editor(&mut self, document: &Document, window: &mut Window, cx: &mut Context<Self>) {
@@ -152,14 +150,14 @@ impl ProjectView {
                 .is_some_and(|setup| setup.in_project(kind, &name));
         let renamed = original.as_deref() != Some(name.as_str());
         let problem = if !valid_name(&name) || (renamed && !plain_name(&name)) {
-            Some(BAD_NAME.to_owned())
+            Some(say::project::name_takes_lowercase_letters().to_owned())
         } else if description.is_empty() {
-            Some(NO_DESCRIPTION.to_owned())
+            Some(say::project::add_one_line_description().to_owned())
         } else if taken {
-            Some(format!(
-                "This project already has the {} {name}.",
-                kind.label()
-            ))
+            Some(match kind {
+                KitKind::Agent => say::project::has_this_agent(&name),
+                KitKind::Skill => say::project::has_this_skill(&name),
+            })
         } else {
             None
         };
@@ -195,30 +193,31 @@ pub(super) fn editor(
             .iter()
             .any(|item| item.kind == kind && item.name == name)
     });
-    let title = if existing {
-        format!("Edit {}", kind.label())
-    } else {
-        format!("New {}", kind.label())
+    let title = match (existing, kind) {
+        (true, KitKind::Agent) => say::project::edit_agent(),
+        (true, KitKind::Skill) => say::project::edit_skill(),
+        (false, KitKind::Agent) => say::project::new_agent(),
+        (false, KitKind::Skill) => say::project::new_skill(),
     };
     let keep = Checkbox::new(ids::KIT_KEEP)
         .small()
         .checked(fields.keep)
         .label(if in_library {
-            "Replace the copy in the library"
+            say::project::replace_copy_in_library()
         } else {
-            "Also add to the library"
+            say::project::also_add_to_library()
         })
         .on_click(cx.listener(|this, keep: &bool, _, cx| {
             this.set_keep_in_library(*keep, cx);
         }));
     let save = Button::new(ids::KIT_SAVE)
-        .label("Save")
+        .label(say::common::save())
         .commit(false, cx)
         .on_click(cx.listener(move |this, _, _, cx| {
             this.save_kit_item(project, cx);
         }));
     let cancel = Button::new(ids::KIT_CANCEL)
-        .label("Cancel")
+        .label(say::common::cancel())
         .word(cx.theme().foreground, cx)
         .mr(-press::PAD)
         .on_click(cx.listener(|this, _, _, cx| this.close_kit_form(cx)));
@@ -231,7 +230,7 @@ pub(super) fn editor(
     let chooser = match &fields.mode {
         Mode::Edit { extra, .. } if kind == KitKind::Agent => Some(page::field(
             leaf,
-            "Model",
+            say::project::model(),
             model_choice(extra, cx),
             None,
             cx,
@@ -246,22 +245,22 @@ pub(super) fn editor(
         )
         .child(page::field(
             leaf,
-            "Name",
-            blank(ids::KIT_NAME, &fields.name).named("Name"),
+            say::project::name(),
+            blank(ids::KIT_NAME, &fields.name).named(say::project::name()),
             None,
             cx,
         ))
         .child(page::field(
             leaf,
-            "Description",
-            blank(ids::KIT_DESCRIPTION, &fields.description).named("Description"),
+            say::project::description(),
+            blank(ids::KIT_DESCRIPTION, &fields.description).named(say::project::description()),
             None,
             cx,
         ))
         .children(chooser)
         .child(page::field(
             leaf,
-            "Instructions",
+            say::project::instructions(),
             instructions(view, cx),
             None,
             cx,
@@ -279,7 +278,7 @@ fn instructions(view: &ProjectView, cx: &Context<ProjectView>) -> impl IntoEleme
         .bg(fill::inset(cx))
         .child(
             Textarea::new(&view.forms.kit.body)
-                .aria_label("Instructions")
+                .aria_label(say::project::instructions())
                 .appearance(false),
         )
         .test_support()

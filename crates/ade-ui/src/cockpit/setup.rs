@@ -8,15 +8,11 @@ use ade_project::{
     Approvals, Check, Config, Gates, Kit, KitItem, KitKind, ProjectError, Run, Standing,
     Suggestion, standing, suggest,
 };
+use ade_words as say;
 use gpui_kit::{AppContext as _, Context, Task};
 use tokio::sync::oneshot;
 
 use super::{CenterView, Change, Cockpit};
-
-const CHANGED_MEANWHILE: &str =
-    "The checks in .ade/config.toml changed while you were looking. Read them again.";
-pub(super) const NO_HOME: &str =
-    "Usta's data folder is not available, so checks cannot be approved.";
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ProjectSetup {
@@ -63,7 +59,7 @@ impl Place {
         self.home
             .as_deref()
             .map(Approvals::at)
-            .ok_or_else(|| ProjectError::Invalid(NO_HOME.to_owned()))
+            .ok_or_else(|| ProjectError::Invalid(say::cockpit::ustas_data_folder_is().to_owned()))
     }
 
     pub(super) fn config(&self) -> Result<Config, ProjectError> {
@@ -242,7 +238,9 @@ impl Cockpit {
             project,
             move |place| {
                 if place.config()?.gates != seen {
-                    return Err(ProjectError::Invalid(CHANGED_MEANWHILE.to_owned()));
+                    return Err(ProjectError::Invalid(
+                        say::cockpit::checks_in_ade_config().to_owned(),
+                    ));
                 }
                 if seen.checks.is_empty() {
                     return place.approvals()?.revoke(place.project);

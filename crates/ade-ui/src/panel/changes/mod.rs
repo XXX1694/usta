@@ -21,6 +21,7 @@ use std::sync::Arc;
 
 use ade_core::{SessionId, TaskSession};
 use ade_git::{ChangeKind, FileDiff};
+use ade_words as say;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::prelude::*;
@@ -32,20 +33,18 @@ pub(crate) use self::lines::side_of;
 
 use self::answers::{Act, Answers};
 use self::columns::Columns;
-use self::drafts::{Draft, MESSAGE};
+use self::drafts::Draft;
 use self::index::Index;
 pub(super) use self::shelf::{Shelf, Shown};
 use self::walk::Stop;
 use super::Panel;
 use crate::cockpit::{Cockpit, GitAction, ShowFile};
-use crate::dialogs::{MERGE_NOTE, Question, Weight, ask};
+use crate::dialogs::{Question, Weight, ask};
 use crate::focus::Walk;
 use crate::ids;
 use crate::text_size;
+use crate::tongue;
 use crate::turning::Deed;
-
-const DISCARD_NOTE: &str = "It goes back to the last commit. A patch is kept.";
-const DISCARD_NEW_NOTE: &str = "The new file is deleted. A patch is kept.";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Target {
@@ -61,6 +60,7 @@ pub(super) struct ReviewState {
     pub(super) comment: Entity<InputState>,
     pub(super) message: Entity<InputState>,
     proposed: Option<String>,
+    named_in: say::Tongue,
     writes: bool,
     pub(super) shelf: Shelf,
     index: Index,
@@ -75,8 +75,9 @@ pub(super) struct ReviewState {
 
 impl ReviewState {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Panel>) -> Self {
-        let comment = cx.new(|cx| InputState::new(window, cx).placeholder("Comment"));
-        let message = cx.new(|cx| InputState::new(window, cx).placeholder(MESSAGE));
+        let comment = tongue::field(say::panel::comment, window, cx);
+        let message =
+            cx.new(|cx| InputState::new(window, cx).placeholder(say::panel::commit_message()));
         cx.subscribe_in(
             &comment,
             window,
@@ -104,6 +105,7 @@ impl ReviewState {
             comment,
             message,
             proposed: None,
+            named_in: say::tongue(),
             writes: false,
             shelf,
             index: Index::default(),
@@ -195,13 +197,13 @@ impl Panel {
         cx: &mut Context<Self>,
     ) {
         let question = Question {
-            title: format!("Discard the changes in {}?", file.path).into(),
+            title: say::panel::discard_changes_in(&file.path).into(),
             note: match file.kind {
-                ChangeKind::Added | ChangeKind::Untracked => DISCARD_NEW_NOTE,
-                _ => DISCARD_NOTE,
+                ChangeKind::Added | ChangeKind::Untracked => say::panel::new_file_is_deleted(),
+                _ => say::panel::it_goes_back_to(),
             }
             .into(),
-            answer: "Discard changes",
+            answer: say::panel::discard_changes(),
             weight: Weight::Destructive,
         };
         let cockpit = self.cockpit.clone();
@@ -222,8 +224,8 @@ impl Panel {
     ) {
         let question = Question {
             title: title.into(),
-            note: MERGE_NOTE.into(),
-            answer: "Merge",
+            note: say::window::in_project_folder_on().into(),
+            answer: say::panel::merge(),
             weight: Weight::Usual,
         };
         let panel = cx.weak_entity();

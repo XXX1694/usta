@@ -38,8 +38,8 @@ struct Doer {
 impl Other {
     fn label(self, base: &str) -> String {
         match self {
-            Other::Push => say::next::push().to_owned(),
-            Other::OpenPr => say::next::open_pr().to_owned(),
+            Other::Push => say::acts::push().to_owned(),
+            Other::OpenPr => say::acts::open_pr().to_owned(),
             Other::Merge => say::next::merge_here(base),
             Other::AddServer => say::next::add_a_server().to_owned(),
             Other::Terminal => say::next::open_terminal().to_owned(),
@@ -82,7 +82,7 @@ impl Doer {
                 publish::ask_for_a_server(None, window, cx, pushes);
             }
             Other::Merge => {
-                let question = format!("Merge {} into {}?", self.branch, self.base);
+                let question = say::panel::merge_a_branch(&self.branch, &self.base);
                 let session = self.session;
                 let asks = |panel: &mut Panel, cx: &mut Context<Panel>| {
                     panel.confirm_merge(session, question, window, cx);

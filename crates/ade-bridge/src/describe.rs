@@ -2,7 +2,7 @@ use ade_core::asked::revealed;
 use ade_core::deeds::{self, Tense};
 use ade_core::wish::{Place, Request, Wish};
 use ade_core::{Fact, Line};
-use ade_words::Told;
+use ade_words::{Told, Tongue, said_in};
 use serde_json::Value;
 
 use crate::asked::PLAN_TOOL;
@@ -158,7 +158,8 @@ pub fn is_silent(tool: &str) -> bool {
 pub fn deed(tool: &str, tense: Tense, input: &Value, named: Option<&str>) -> Option<String> {
     let deed = deeds::of(tool)?;
     let own = named.is_none().then(|| deeds::named(tool, input)).flatten();
-    Some(deed.say(tense, named.or(own.as_deref())))
+    let named = named.or(own.as_deref());
+    Some(said_in(Tongue::English, || deed.say(tense, named)))
 }
 
 pub fn uncapitalized(text: &str) -> String {

@@ -1,0 +1,180 @@
+[quit_usta]
+en = "Quit Usta?"
+ru = "Завершить Usta?"
+
+[quit_usta_too]
+en = "Quit Usta"
+ru = "Завершить Usta"
+
+[stop_and_log_out]
+en = "Stop and log out"
+ru = "Остановить и выйти"
+
+[stop_and_restart]
+en = "Stop and restart"
+ru = "Остановить и перезагрузить"
+
+[stop_and_shut_down]
+en = "Stop and shut down"
+ru = "Остановить и выключить"
+
+[what_runs_in_it]
+en = "What runs in it ends."
+ru = "То, что в нём запущено, закончится."
+
+[what_runs_in_them]
+en = "What runs in them ends."
+ru = "То, что в них запущено, закончится."
+
+[cancel_keeps_it_here]
+en = "Cancel keeps it here."
+ru = "«Отмена» оставит его здесь."
+
+[cancel_keeps_them_here]
+en = "Cancel keeps them here."
+ru = "«Отмена» оставит их здесь."
+
+[when_usta_quits]
+en = "when Usta quits"
+ru = "когда Usta закроется"
+
+[when_you_log_out]
+en = "when you log out"
+ru = "когда вы выйдете"
+
+[when_the_mac_restarts]
+en = "when the Mac restarts"
+ru = "когда Mac перезагрузится"
+
+[when_the_mac_shuts_down]
+en = "when the Mac shuts down"
+ru = "когда Mac выключится"
+
+[sessions_stop]
+with = ["n: count", "when"]
+en = { one = "{n} session stops {when}", other = "{n} sessions stop {when}" }
+ru = { one = "{n} сессия остановится, {when}", few = "{n} сессии остановятся, {when}", many = "{n} сессий остановятся, {when}" }
+
+[terminals_stop]
+with = ["n: count", "when"]
+en = { one = "{n} terminal stops {when}", other = "{n} terminals stop {when}" }
+ru = { one = "{n} терминал остановится, {when}", few = "{n} терминала остановятся, {when}", many = "{n} терминалов остановятся, {when}" }
+
+[scenarios_stop]
+with = ["n: count", "when"]
+en = { one = "{n} scenario stops {when}", other = "{n} scenarios stop {when}" }
+ru = { one = "{n} сценарий остановится, {when}", few = "{n} сценария остановятся, {when}", many = "{n} сценариев остановятся, {when}" }
+
+[queue_is_lost]
+with = ["n: count", "when"]
+en = { one = "A queued message is lost {when}", other = "{n} queued messages are lost {when}" }
+ru = { one = "{n} сообщение из очереди потеряется, {when}", few = "{n} сообщения из очереди потеряются, {when}", many = "{n} сообщений из очереди потеряются, {when}" }
+
+[chat_lines_wait]
+with = ["n: count"]
+en = { one = "One line of your chats is not saved yet", other = "{n} lines of your chats are not saved yet" }
+ru = { one = "{n} строка из ваших разговоров ещё не сохранена", few = "{n} строки из ваших разговоров ещё не сохранены", many = "{n} строк из ваших разговоров ещё не сохранены" }
+
+[chat_lines_may_be_lost]
+with = ["n: count"]
+en = { one = "One line of your chats is not saved yet and may be lost.", other = "{n} lines of your chats are not saved yet and may be lost." }
+ru = { one = "{n} строка из ваших разговоров ещё не сохранена и может потеряться.", few = "{n} строки из ваших разговоров ещё не сохранены и могут потеряться.", many = "{n} строк из ваших разговоров ещё не сохранены и могут потеряться." }
+
+[lines_are_lost]
+with = ["n: count", "when"]
+en = { one = "It may be lost {when}. Cancel leaves the disk time.", other = "They may be lost {when}. Cancel leaves the disk time." }
+ru = { one = "Она может потеряться, {when}. «Отмена» даст диску время.", few = "Они могут потеряться, {when}. «Отмена» даст диску время.", many = "Они могут потеряться, {when}. «Отмена» даст диску время." }
+
+[talks_are_saved]
+with = ["n: count"]
+en = { one = "Its conversation and changes are saved. Open Usta again to go on.", other = "Their conversations and changes are saved. Open Usta again to go on." }
+ru = { one = "Её разговор и правки сохранены. Чтобы продолжить, откройте Usta снова.", few = "Их разговоры и правки сохранены. Чтобы продолжить, откройте Usta снова.", many = "Их разговоры и правки сохранены. Чтобы продолжить, откройте Usta снова." }
+
+[talks_cannot_be_saved]
+with = ["n: count"]
+en = { one = "Its conversation cannot be saved now, the changes stay.", other = "Their conversations cannot be saved now, the changes stay." }
+ru = { one = "Её разговор сейчас не сохранить, правки останутся.", few = "Их разговоры сейчас не сохранить, правки останутся.", many = "Их разговоры сейчас не сохранить, правки останутся." }
+
+[more_terminals_stop]
+with = ["n: count"]
+en = { one = "One more terminal stops too.", other = "{n} more terminals stop too." }
+ru = { one = "Остановится ещё {n} терминал.", few = "Остановятся ещё {n} терминала.", many = "Остановятся ещё {n} терминалов." }
+
+[queued_will_be_lost]
+with = ["n: count"]
+en = { one = "One queued message will be lost.", other = "{n} queued messages will be lost." }
+ru = { one = "{n} сообщение из очереди потеряется.", few = "{n} сообщения из очереди потеряются.", many = "{n} сообщений из очереди потеряются." }
+
+[the_scenario_runs]
+with = ["name"]
+en = "The scenario “{name}” is still running. Usta stops it and gives the devices their settings back first."
+ru = "Сценарий «{name}» ещё идёт. Usta сначала остановит его и вернёт устройствам настройки."
+
+[scenarios_run]
+with = ["n: count"]
+en = { one = "{n} scenario is still running. Usta stops it and gives the devices their settings back first.", other = "{n} scenarios are still running. Usta stops them and gives the devices their settings back first." }
+ru = { one = "{n} сценарий ещё идёт. Usta сначала остановит его и вернёт устройствам настройки.", few = "{n} сценария ещё идут. Usta сначала остановит их и вернёт устройствам настройки.", many = "{n} сценариев ещё идут. Usta сначала остановит их и вернёт устройствам настройки." }
+
+[sessions_still_work]
+with = ["n: count"]
+en = { one = "One session is still working.", other = "{n} sessions are still working." }
+ru = { one = "Ещё работает {n} сессия.", few = "Ещё работают {n} сессии.", many = "Ещё работают {n} сессий." }
+
+[sessions_left_commands]
+with = ["n: count"]
+en = { one = "One session left a command running.", other = "{n} sessions left commands running." }
+ru = { one = "{n} сессия оставила работающую команду.", few = "{n} сессии оставили работающие команды.", many = "{n} сессий оставили работающие команды." }
+
+[terminals_still_run]
+with = ["n: count"]
+en = { one = "One terminal is still running and will be stopped.", other = "{n} terminals are still running and will be stopped." }
+ru = { one = "Ещё работает {n} терминал, он будет остановлен.", few = "Ещё работают {n} терминала, они будут остановлены.", many = "Ещё работают {n} терминалов, они будут остановлены." }
+
+[git_stops]
+with = ["n: count", "when"]
+en = { one = "{n} git action stops {when}", other = "{n} git actions stop {when}" }
+ru = { one = "{n} операция git остановится, {when}", few = "{n} операции git остановятся, {when}", many = "{n} операций git остановятся, {when}" }
+
+[merge_stops]
+with = ["when"]
+en = "A merge stops {when}"
+ru = "Слияние остановится, {when}"
+
+[commit_stops]
+with = ["when"]
+en = "A commit stops {when}"
+ru = "Коммит остановится, {when}"
+
+[push_stops]
+with = ["when"]
+en = "A push stops {when}"
+ru = "Пуш остановится, {when}"
+
+[git_under_way]
+with = ["n: count"]
+en = { one = "{n} git action is under way and won't be finished.", other = "{n} git actions are under way and won't be finished." }
+ru = { one = "Идёт {n} операция git, она не закончится.", few = "Идут {n} операции git, они не закончатся.", many = "Идут {n} операций git, они не закончатся." }
+
+[push_under_way]
+en = "A push is under way and won't arrive."
+ru = "Идёт пуш, он не дойдёт."
+
+[merge_under_way]
+en = "A merge is under way and can stay half done."
+ru = "Идёт слияние, оно может остаться на полпути."
+
+[commit_under_way]
+en = "A commit is under way and can stay half done."
+ru = "Идёт коммит, он может остаться на полпути."
+
+[it_wont_arrive]
+en = "It won't arrive. Cancel lets it finish."
+ru = "Он не дойдёт. «Отмена» даст закончить."
+
+[it_can_stay_half_done]
+en = "It can stay half done. Cancel lets it finish."
+ru = "Может остаться на полпути. «Отмена» даст закончить."
+
+[they_wont_be_finished]
+en = "They won't be finished. Cancel lets them finish."
+ru = "Они не закончатся. «Отмена» даст закончить."

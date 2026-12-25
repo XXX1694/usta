@@ -4,6 +4,7 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use ade_words as say;
 use gpui_kit::RenderImage;
 use gpui_kit::assets::IconName;
 use image::imageops::FilterType;
@@ -89,15 +90,15 @@ impl Kind {
 
     pub(crate) fn word(self) -> &'static str {
         match self {
-            Kind::Picture => "Picture",
-            Kind::Film => "Film",
-            Kind::Sound => "Sound",
-            Kind::Table => "Table",
-            Kind::Paper => "Document",
-            Kind::Archive => "Archive",
-            Kind::Code => "Code",
-            Kind::Folder => "Folder",
-            Kind::File => "File",
+            Kind::Picture => say::window::picture(),
+            Kind::Film => say::window::film(),
+            Kind::Sound => say::window::sound(),
+            Kind::Table => say::window::table(),
+            Kind::Paper => say::window::document(),
+            Kind::Archive => say::window::archive(),
+            Kind::Code => say::window::code(),
+            Kind::Folder => say::window::folder(),
+            Kind::File => say::window::file(),
         }
     }
 }

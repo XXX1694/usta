@@ -31,13 +31,13 @@ pub(super) fn perform(
         GitAction::Stage(path) => ade_git::stage(root, &path).map(quiet).map_err(stopped),
         GitAction::Unstage(path) => ade_git::unstage(root, &path).map(quiet).map_err(stopped),
         GitAction::RevertHunk { file, hunk } => ade_git::revert_hunk(root, &file, hunk)
-            .map(|reverted| kept(say::git::change_discarded(), reverted))
+            .map(|reverted| kept(say::cockpit::change_discarded(), reverted))
             .map_err(stopped),
         GitAction::Discard(file) => ade_git::discard_file(root, &file)
-            .map(|reverted| kept(say::git::changes_discarded(), reverted))
+            .map(|reverted| kept(say::cockpit::changes_discarded(), reverted))
             .map_err(stopped),
         GitAction::DiscardAll(files) => ade_git::discard_every(root, &files)
-            .map(|reverted| kept(say::git::changes_discarded(), reverted))
+            .map(|reverted| kept(say::cockpit::changes_discarded(), reverted))
             .map_err(stopped),
         GitAction::BeginBranch(name) => ade_git::begin_branch(root, &name)
             .map(|()| Done::told(say::git::branch_begun()))
@@ -52,7 +52,7 @@ pub(super) fn perform(
             })
             .map_err(stopped),
         GitAction::Push => ade_git::push(root)
-            .map(|()| Done::told(say::git::pushed()))
+            .map(|()| Done::told(say::cockpit::pushed()))
             .map_err(stopped),
         GitAction::OpenPr => {
             ade_git::push(root).map_err(stopped)?;
@@ -61,7 +61,9 @@ pub(super) fn perform(
             Ok(Done {
                 says_more: url.is_none(),
                 open: url.clone(),
-                ..Done::told(url.map_or(say::git::pushed_elsewhere(), |_| say::git::pushed()))
+                ..Done::told(url.map_or(say::cockpit::pushed_open_pull_request(), |_| {
+                    say::cockpit::pushed()
+                }))
             })
         }
         GitAction::Get => match ade_git::bring_in(root).map_err(stopped)? {
@@ -102,11 +104,10 @@ pub(super) fn perform(
 }
 
 fn told_of(done: &Committed) -> String {
-    let made = done.commit.to_string();
     match done.left_out.as_slice() {
-        [] => say::git::committed_as(made),
-        [one] => say::git::committed_without(made, one),
-        many => say::git::committed_without_files(many.len(), made),
+        [] => say::cockpit::committed_as(&done.commit),
+        [one] => say::cockpit::committed_without_one(&done.commit, one),
+        many => say::cockpit::committed_without(many.len(), &done.commit),
     }
 }
 

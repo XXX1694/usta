@@ -1,4 +1,5 @@
 use ade_core::{AgentStatus, DiffStat, SessionId, TaskSession};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{Escape, Input};
@@ -8,7 +9,6 @@ use gpui_kit::{
     AnyElement, App, Context, Div, Focusable as _, Hsla, SharedString, TestSupportExt, Window, div,
 };
 
-use super::drafts::MESSAGE;
 use super::next::Foot;
 use super::steps::Steps;
 use crate::cockpit::GitView;
@@ -18,10 +18,6 @@ use crate::tokens::{Type, size, space, width};
 use crate::widgets::inline_icon;
 use crate::words::Words as _;
 use crate::{evidence, figures, fill, ids};
-
-const NO_REPOSITORY: &str = "Without git: only the agent's edits";
-const SET_UP: &str = "Set up git";
-const SETS_UP: &str = "Keeps a history here, sends nothing anywhere";
 
 fn frame(cx: &App) -> Div {
     v_flex()
@@ -40,7 +36,7 @@ fn quiet(text: impl Into<SharedString>, cx: &App) -> Div {
 }
 
 fn viewed(stat: DiffStat, seen: usize) -> Option<String> {
-    (seen > 0).then(|| format!("{seen} of {} viewed", stat.files))
+    (seen > 0).then(|| say::panel::viewed_of(seen, stat.files))
 }
 
 fn summary(session: SessionId, stat: DiffStat, seen: usize, cx: &App) -> Div {
@@ -67,10 +63,10 @@ pub(super) fn without_git(
 ) -> AnyElement {
     let set_up = || {
         Button::new(ids::CHANGES_SET_UP_GIT)
-            .label(SET_UP)
+            .label(say::panel::set_up_git())
             .offered(cx.theme().foreground, cx)
             .flex_none()
-            .tooltip(SETS_UP)
+            .tooltip(say::panel::keeps_history_here_sends())
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.cockpit
                     .update(cx, |cockpit, cx| cockpit.begin_git(session, cx));
@@ -78,17 +74,22 @@ pub(super) fn without_git(
     };
     frame(cx)
         .child(summary(session, stat, seen, cx).when(known, |row| {
-            row.child(quiet(NO_REPOSITORY, cx).flex_1().min_w_0().truncate())
-                .child(set_up())
+            row.child(
+                quiet(say::panel::without_git_only_agents(), cx)
+                    .flex_1()
+                    .min_w_0()
+                    .truncate(),
+            )
+            .child(set_up())
         }))
         .into_any_element()
 }
 
 fn layout_button(split: bool, cx: &Context<Panel>) -> Button {
     let (icon, hint) = if split {
-        (IconName::Rows2, "One column")
+        (IconName::Rows2, say::panel::one_column())
     } else {
-        (IconName::Columns2, "Side by side")
+        (IconName::Columns2, say::panel::side_by_side())
     };
     Button::new(ids::CHANGES_VIEW)
         .ghost()
@@ -163,7 +164,7 @@ fn message(panel: &Panel, cx: &App) -> impl IntoElement {
         false => cx.theme().input,
     };
     let field = Input::new(&panel.review.message)
-        .aria_label(MESSAGE)
+        .aria_label(say::panel::commit_message())
         .appearance(false)
         .type_body();
     div()

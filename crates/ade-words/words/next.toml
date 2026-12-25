@@ -56,14 +56,6 @@ ru = "Не на ветке"
 en = "More git actions"
 ru = "Другие действия git"
 
-[push]
-en = "Push"
-ru = "Отправить"
-
-[open_pr]
-en = "Open PR"
-ru = "Открыть PR"
-
 [merge_here]
 with = ["base"]
 en = "Merge into {base} here…"
