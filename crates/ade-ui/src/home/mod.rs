@@ -1,7 +1,9 @@
+mod answering;
 mod ask;
 mod choice;
 mod cut;
 mod flow;
+mod granting;
 mod held;
 mod keys;
 pub(crate) mod leaf;
@@ -28,7 +30,7 @@ use ade_words as say;
 use chrono::{DateTime, Utc};
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Entity, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Entity, FocusHandle, TestSupportExt, Window, div};
 
 use self::ask::Ask;
 use self::flow::Flow;
@@ -107,7 +109,26 @@ fn still_reading(is_copying: bool, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> AnyElement {
+fn takes_the_keyboard(is_free: bool, window: &mut Window, cx: &mut App) -> FocusHandle {
+    let mut has_just_opened = false;
+    let root = window.use_keyed_state(ids::HOME_ROOT, cx, |_, cx| {
+        has_just_opened = true;
+        cx.focus_handle()
+    });
+    let root = root.read(cx).clone();
+    if has_just_opened && is_free {
+        let opened = root.clone();
+        window.defer(cx, move |window, cx| window.focus(&opened, cx));
+    }
+    root
+}
+
+pub fn home(
+    cockpit: &Entity<Cockpit>,
+    is_free: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
     if cockpit.read(cx).is_reading_the_store() {
         return still_reading(cockpit.read(cx).is_copying_the_store(), cx);
     }
@@ -161,11 +182,13 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
         .children(begin)
         .children(question)
         .child(rows);
-    let (scroll, held) = (keys.scroll(cx), ask.held.clone());
+    let (scroll, held, answers) = (keys.scroll(cx), ask.held.clone(), cockpit.clone());
+    let root = takes_the_keyboard(is_free, window, cx);
     div()
         .size_full()
+        .track_focus(&root)
         .on_key_down(move |event, window, cx| {
-            if choice::walked(&held, event, window, cx) {
+            if choice::walked((&held, &answers, &keys), event, window, cx) {
                 cx.stop_propagation();
             } else {
                 keys.walked(event, window, cx);

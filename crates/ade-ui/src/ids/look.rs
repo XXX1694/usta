@@ -46,8 +46,13 @@ pub const HOME_QUIET: &str = "home-quiet";
 pub const HOME_QUIET_LINE: &str = "home-quiet-line";
 pub const HOME_ASK: &str = "home-ask";
 pub const HOME_ASK_CHAT: &str = "home-ask-chat";
+pub const HOME_ROOT: &str = "home-root";
 
 pub const HOME_OPTIONS: &str = "home-options";
+
+pub fn home_grant(id: SessionId, answer: &str) -> ElementId {
+    scoped("home-grant", format!("{id}-{answer}"))
+}
 
 pub fn home_option(id: SessionId, index: usize) -> ElementId {
     ElementId::from((scoped("home-option", id.to_string()), index.to_string()))

@@ -277,7 +277,11 @@ impl Render for Shell {
         } else if shown == CenterView::Settings {
             settings::settings(&self.cockpit, window, cx)
         } else {
-            home::home(&self.cockpit, window, cx)
+            let left_the_chat = self.session.read(cx).holds_the_keyboard(window, cx);
+            let by_the_mouse = !window.last_input_was_keyboard();
+            let is_free = left_the_chat || by_the_mouse || window.focused(cx).is_none();
+            let is_free = is_free && !window.has_active_dialog(cx);
+            home::home(&self.cockpit, is_free, window, cx)
         };
         let foot = match in_session {
             true => self.session.read(cx).foot_height(),
