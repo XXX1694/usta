@@ -168,8 +168,8 @@ impl ServicesView {
                     why: Why::Said(why),
                 });
             }
-            Err(lack) => {
-                tracing::warn!(?lack, "a service was not touched");
+            Err(_) => {
+                tracing::warn!("a service was not touched");
                 self.look_again();
             }
         }
