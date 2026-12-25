@@ -10,6 +10,7 @@ mod events;
 mod falls;
 mod firm;
 mod frames;
+mod guarded;
 mod heavy;
 mod house;
 mod ledger;
