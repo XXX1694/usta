@@ -1,4 +1,5 @@
 use ade_draw::{Body, Figure, Part};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -12,24 +13,24 @@ use super::laid::Sheet;
 use super::{Opens, export, open_large};
 use crate::ids;
 
-const LARGE: &str = "Open large";
-const COPY: &str = "Copy as picture";
-const SAVE: &str = "Save as SVG…";
-const MORE: &str = "Drawing actions";
-
 pub(super) fn items(menu: PopupMenu, sheet: &Sheet, is_large: bool) -> PopupMenu {
     let (large, copied, saved) = (sheet.clone(), sheet.clone(), sheet.clone());
     let menu = if is_large {
         menu
     } else {
         menu.item(
-            PopupMenuItem::new(LARGE).on_click(move |_, window, cx| open_large(&large, window, cx)),
+            PopupMenuItem::new(say::window::open_large())
+                .on_click(move |_, window, cx| open_large(&large, window, cx)),
         )
     };
     menu.item(
-        PopupMenuItem::new(COPY).on_click(move |_, window, cx| export::copy(&copied, window, cx)),
+        PopupMenuItem::new(say::window::copy_as_picture())
+            .on_click(move |_, window, cx| export::copy(&copied, window, cx)),
     )
-    .item(PopupMenuItem::new(SAVE).on_click(move |_, window, cx| export::save(&saved, window, cx)))
+    .item(
+        PopupMenuItem::new(say::window::save_as_svg_dots())
+            .on_click(move |_, window, cx| export::save(&saved, window, cx)),
+    )
 }
 
 pub(super) fn button(id: ElementId, sheet: &Sheet, is_large: bool) -> impl IntoElement + use<> {
@@ -38,7 +39,7 @@ pub(super) fn button(id: ElementId, sheet: &Sheet, is_large: bool) -> impl IntoE
         .ghost()
         .xsmall()
         .icon(IconName::Ellipsis)
-        .tooltip(MORE)
+        .tooltip(say::window::drawing_actions())
         .dropdown_menu_with_anchor(
             Anchor::TopRight,
             move |menu: PopupMenu, _: &mut Window, _: &mut Context<PopupMenu>| {
@@ -80,7 +81,7 @@ pub(super) fn places(
                 .h(px(area.height * scale))
                 .cursor_pointer()
                 .role(Role::Button)
-                .aria_label(format!("Open {path}"))
+                .aria_label(say::window::open_a_path(path))
                 .tooltip(move |window, cx| Tooltip::new(shown.clone()).build(window, cx))
                 .on_click(move |_, window, cx| {
                     cx.stop_propagation();

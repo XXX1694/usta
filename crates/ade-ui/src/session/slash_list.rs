@@ -150,7 +150,7 @@ pub fn row(pick: Pick, chosen: bool, divided: bool, cx: &App) -> Stateful<Div> {
                 .type_body()
                 .font_weight(FontWeight::MEDIUM)
                 .when(danger, |label| label.text_color(theme.danger))
-                .child(SharedString::from(command.label)),
+                .child(SharedString::from(command.label())),
         )
         .child(
             div()

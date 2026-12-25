@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{SessionId, Surface, TaskSession, TraceEvent, TracePayload};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -21,12 +22,6 @@ use crate::tokens::{size, space, width};
 use crate::widgets::{empty_state, inline_icon};
 use crate::words::Words as _;
 
-const BOARD: &str = "Device board";
-const NO_ADDRESS: &str = "No preview address";
-const BAD_ADDRESS: &str = "The preview address has to start with http:// or https://";
-const NO_PROJECT: &str = "This session has no project";
-const NO_SURFACE: &str = "No app, page or server in this project";
-
 pub(super) struct Stage {
     pub(super) body: AnyElement,
     pub(super) runs_here: bool,
@@ -44,7 +39,7 @@ impl Stage {
 fn open_settings(panel: &Panel, session: SessionId, cx: &App) -> AnyElement {
     let cockpit = panel.cockpit.clone();
     Button::new(ids::PREVIEW_SETTINGS)
-        .label("Project settings")
+        .label(say::panel::project_settings())
         .offered(cx.theme().foreground, cx)
         .on_click(move |_, _, cx| {
             cockpit.update(cx, |cockpit, cx| cockpit.open_session_project(session, cx));
@@ -68,14 +63,18 @@ fn web(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> Stage {
     }
     let blind = view.fault_of_device(Surface::Web);
     let (title, action) = match address {
-        None => (NO_ADDRESS.to_owned(), open_settings(panel, session, cx)),
-        Some(address) if !is_web_address(&address) => {
-            (BAD_ADDRESS.to_owned(), open_settings(panel, session, cx))
-        }
+        None => (
+            say::panel::no_preview_address().to_owned(),
+            open_settings(panel, session, cx),
+        ),
+        Some(address) if !is_web_address(&address) => (
+            say::panel::preview_address_has_to().to_owned(),
+            open_settings(panel, session, cx),
+        ),
         Some(address) => {
             let opened = address.clone();
             let open = Button::new(ids::PREVIEW_OPEN)
-                .label("Open in browser")
+                .label(say::panel::open_in_browser())
                 .offered(cx.theme().foreground, cx)
                 .on_click(move |_, _, cx| cx.open_url(&opened));
             (address, open.into_any_element())
@@ -126,11 +125,11 @@ pub(super) fn preview(
 ) -> AnyElement {
     let view = panel.cockpit.read(cx);
     if view.state().project_of(session).is_none() {
-        return empty_state(NO_PROJECT, None, cx).into_any_element();
+        return empty_state(say::panel::this_session_has_no(), None, cx).into_any_element();
     }
     let Some(active) = view.active_surface() else {
         let action = open_settings(panel, session.id, cx);
-        return empty_state(NO_SURFACE, Some(action), cx).into_any_element();
+        return empty_state(say::panel::no_app_page_or(), Some(action), cx).into_any_element();
     };
     let run = RunControl::of(panel, session.id, cx);
     let stage = match active {
@@ -190,9 +189,9 @@ fn several_devices(panel: &Panel, cx: &App) -> Button {
     let roomy = panel.cockpit.read(cx).fit_widths().panel >= layout::PANEL_WIDTH;
     Button::new(ids::PREVIEW_BOARD)
         .icon(inline_icon(IconName::Columns3))
-        .when(roomy, |button| button.label(BOARD))
-        .accessibility_label(BOARD)
-        .tooltip_with_action(BOARD, &ShowBoard, None)
+        .when(roomy, |button| button.label(say::panel::device_board()))
+        .accessibility_label(say::panel::device_board())
+        .tooltip_with_action(say::panel::device_board(), &ShowBoard, None)
         .word(cx.theme().muted_foreground, cx)
         .on_click(move |_, _, cx| {
             cockpit.update(cx, |cockpit, cx| cockpit.open_board(cx));

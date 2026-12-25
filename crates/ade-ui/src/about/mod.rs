@@ -1,5 +1,6 @@
 mod details;
 
+use ade_words as say;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, ClipboardItem, Entity, Global, SharedString, Window};
 
@@ -10,10 +11,6 @@ use crate::toasts::{self, Toast};
 use crate::trouble::report::Versions;
 
 const ISSUES: &str = "https://github.com/XXX1694/usta/issues/new";
-const LEFT_OUT: &str = "Never in it: paths, names, code and keys.";
-const REPORT: &str = "Copy and open GitHub";
-const COPY: &str = "Copy details";
-const COPIED: &str = "Details copied";
 const COPIED_KEY: &str = "about-copied";
 
 #[derive(Default)]
@@ -35,7 +32,11 @@ pub(crate) fn version(cx: &App) -> String {
 
 fn copy(text: &SharedString, window: &mut Window, cx: &mut App) {
     cx.write_to_clipboard(ClipboardItem::new_string(text.to_string()));
-    toasts::push(Toast::info(COPIED).key(COPIED_KEY), window, cx);
+    toasts::push(
+        Toast::info(say::about::details_copied()).key(COPIED_KEY),
+        window,
+        cx,
+    );
 }
 
 fn details(
@@ -71,15 +72,15 @@ pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
 fn show(usta: &str, told: SharedString, window: &mut Window, cx: &mut App) {
     let question = Question {
         title: format!("Usta {usta}").into(),
-        note: LEFT_OUT.into(),
-        answer: REPORT,
+        note: say::about::never_in_it_paths().into(),
+        answer: say::about::copy_and_open_github(),
         weight: Weight::Usual,
     };
     let (reported, copied) = (told.clone(), told.clone());
     tell_with_another_way(
         question,
         told,
-        COPY,
+        say::common::copy_details(),
         window,
         cx,
         move |window, cx| {

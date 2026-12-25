@@ -8,6 +8,7 @@ pub mod commits;
 pub mod crew;
 pub mod cursor;
 pub mod drawing;
+pub mod feather;
 pub mod folio;
 pub mod home;
 pub mod kit;

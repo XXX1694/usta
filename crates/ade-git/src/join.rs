@@ -112,9 +112,14 @@ struct Watched<'a> {
 }
 
 impl Watch for Watched<'_> {
+    fn begins(&mut self, leader: u32) {
+        self.quiet.leader = Some(leader);
+    }
+
     fn is_alone(&mut self) -> bool {
         let is_there = || self.before.holds_theirs(self.git);
-        self.quiet.lasts(self.git, is_there)
+        let stands_now = || self.before.stands_now(self.git);
+        self.quiet.lasts(self.git, is_there, stands_now)
     }
 
     fn writes(&self) -> bool {

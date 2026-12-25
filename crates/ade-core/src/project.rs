@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use ade_words as say;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -25,10 +26,10 @@ impl Surface {
 
     pub fn label(self) -> &'static str {
         match self {
-            Surface::IosSim => "iOS Sim",
+            Surface::IosSim => say::labels::ios_sim(),
             Surface::Android => "Android",
-            Surface::Web => "Web",
-            Surface::Runtime => "Runtime",
+            Surface::Web => say::labels::web(),
+            Surface::Runtime => say::labels::runtime(),
         }
     }
 }

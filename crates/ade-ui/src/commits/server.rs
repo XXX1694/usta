@@ -1,4 +1,5 @@
-const SOMEWHERE: &str = "the server";
+use ade_words as say;
+
 const HOSTS: [(&str, &str); 6] = [
     ("github.com", "GitHub"),
     ("gitlab.com", "GitLab"),
@@ -14,7 +15,7 @@ pub(super) struct Server(&'static str);
 
 impl Default for Server {
     fn default() -> Self {
-        Self(SOMEWHERE)
+        Self(say::commits::server())
     }
 }
 
@@ -42,11 +43,19 @@ impl Server {
     }
 
     pub(super) fn on(self) -> String {
-        format!("on {}", self.0)
+        say::commits::on_a_server(self.0)
     }
 
     pub(super) fn not_yet(self) -> String {
-        format!("not on {}", self.0)
+        say::commits::not_on_a_server(self.0)
+    }
+
+    pub(super) fn is_only_here(self) -> String {
+        say::commits::only_here(self.0)
+    }
+
+    pub(super) fn is_only_there(self) -> String {
+        say::commits::only_there(self.0)
     }
 }
 

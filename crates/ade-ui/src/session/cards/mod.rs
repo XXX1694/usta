@@ -4,11 +4,13 @@ mod face;
 mod faded;
 mod held;
 mod keys;
+mod notes;
 mod permission;
 mod plan;
 mod question;
 mod rest;
 mod spent;
+mod steps;
 mod worded;
 
 pub(crate) use face::{Asks, Face, actions, face};

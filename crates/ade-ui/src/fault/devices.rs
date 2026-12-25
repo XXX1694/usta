@@ -1,7 +1,7 @@
-use ade_words as say;
 use std::path::PathBuf;
 
 use ade_devices::Lack;
+use ade_words as say;
 use gpui_kit::assets::IconName;
 
 use super::mend::Program;

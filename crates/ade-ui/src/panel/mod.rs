@@ -13,6 +13,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
 use ade_core::{SessionId, Surface, TaskSession};
+use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EntityId, Subscription, Window, div};
@@ -163,7 +164,7 @@ impl Render for Panel {
         let theme = cx.theme();
         let view = self.cockpit.read(cx);
         let Some(session) = view.selected_session().cloned() else {
-            return quiet("No session open", cx).into_any_element();
+            return quiet(say::panel::no_session_open(), cx).into_any_element();
         };
         let tab = view.panel_tab();
         let all: Rc<[PanelTab]> = view.panel_tabs().collect();

@@ -1,0 +1,224 @@
+[read_it]
+en = "Read"
+ru = "Прочитал"
+
+[read_files]
+with = ["n: count"]
+en = { one = "Read {n} file", other = "Read {n} files" }
+ru = { one = "Прочитал {n} файл", few = "Прочитал {n} файла", many = "Прочитал {n} файлов" }
+
+[edited]
+en = "Edited"
+ru = "Изменил"
+
+[edited_files]
+with = ["n: count"]
+en = { one = "Edited {n} file", other = "Edited {n} files" }
+ru = { one = "Изменил {n} файл", few = "Изменил {n} файла", many = "Изменил {n} файлов" }
+
+[tried_to_edit]
+with = ["n: count"]
+en = { one = "Tried to edit {n} file", other = "Tried to edit {n} files" }
+ru = { one = "Пытался изменить {n} файл", few = "Пытался изменить {n} файла", many = "Пытался изменить {n} файлов" }
+
+[ran_searches]
+with = ["n: count"]
+en = { one = "Ran {n} search", other = "Ran {n} searches" }
+ru = { one = "Искал {n} раз", few = "Искал {n} раза", many = "Искал {n} раз" }
+
+[ran_commands]
+with = ["n: count"]
+en = { one = "Ran {n} command", other = "Ran {n} commands" }
+ru = { one = "Выполнил {n} команду", few = "Выполнил {n} команды", many = "Выполнил {n} команд" }
+
+[device_actions]
+with = ["n: count"]
+en = { one = "{n} device action", other = "{n} device actions" }
+ru = { one = "{n} действие на устройстве", few = "{n} действия на устройстве", many = "{n} действий на устройстве" }
+
+[made_device_actions]
+with = ["n: count"]
+en = { one = "Made {n} device action", other = "Made {n} device actions" }
+ru = { one = "Сделал {n} действие на устройстве", few = "Сделал {n} действия на устройстве", many = "Сделал {n} действий на устройстве" }
+
+[subagents]
+with = ["n: count"]
+en = { one = "{n} subagent", other = "{n} subagents" }
+ru = { one = "{n} помощник", few = "{n} помощника", many = "{n} помощников" }
+
+[drawings]
+with = ["n: count"]
+en = { one = "{n} drawing", other = "{n} drawings" }
+ru = { one = "{n} рисунок", few = "{n} рисунка", many = "{n} рисунков" }
+
+[messages]
+with = ["n: count"]
+en = { one = "{n} message", other = "{n} messages" }
+ru = { one = "{n} сообщение", few = "{n} сообщения", many = "{n} сообщений" }
+
+[tools]
+with = ["n: count"]
+en = { one = "{n} tool", other = "{n} tools" }
+ru = { one = "{n} инструмент", few = "{n} инструмента", many = "{n} инструментов" }
+
+[times]
+with = ["what", "n: count"]
+en = { one = "{what} {n} time", other = "{what} {n} times" }
+ru = { one = "{what} {n} раз", few = "{what} {n} раза", many = "{what} {n} раз" }
+
+[both]
+with = ["one", "other"]
+en = "{one} and {other}"
+ru = "{one} и {other}"
+
+[services]
+with = ["n: count"]
+en = { one = "{n} service", other = "{n} services" }
+ru = { one = "{n} сервис", few = "{n} сервиса", many = "{n} сервисов" }
+
+[used]
+with = ["what"]
+en = "Used {what}"
+ru = "Использовал {what}"
+
+[reading]
+en = "Reading"
+ru = "Читает"
+
+[edit_it]
+en = "Edit"
+ru = "Изменить"
+
+[searching]
+en = "Searching"
+ru = "Ищет"
+
+[searched]
+en = "Searched"
+ru = "Искал"
+
+[running]
+en = "Running"
+ru = "Выполняет"
+
+[ran]
+en = "Ran"
+ru = "Выполнил"
+
+[checking]
+en = "Checking"
+ru = "Проверяет"
+
+[checked]
+en = "Checked"
+ru = "Проверил"
+
+[the_skill]
+with = ["skill"]
+en = "the {skill} skill"
+ru = "навык {skill}"
+
+[writing_to]
+with = ["to"]
+en = "Writing to {to}"
+ru = "Пишет {to}"
+
+[did_not_reach]
+with = ["to"]
+en = "Did not reach {to}"
+ru = "Не дошло {to}"
+
+[wrote_to]
+with = ["to"]
+en = "Wrote to {to}"
+ru = "Написал {to}"
+
+[the_main_agent]
+en = "the main agent"
+ru = "главному агенту"
+
+[an_agent]
+en = "an agent"
+ru = "агенту"
+
+[exit_code]
+with = ["code"]
+en = "exit {code}"
+ru = "код {code}"
+
+[file_and_more]
+with = ["file", "n"]
+en = "{file} and {n} more"
+ru = "{file} и ещё {n}"
+
+[low]
+en = "Low"
+ru = "Низкая"
+
+[medium]
+en = "Medium"
+ru = "Средняя"
+
+[high]
+en = "High"
+ru = "Высокая"
+
+[extra_high]
+en = "Extra high"
+ru = "Очень высокая"
+
+[max]
+en = "Max"
+ru = "Максимум"
+
+[mode_default]
+en = "Default"
+ru = "Обычный"
+
+[mode_accept_edits]
+en = "Accept edits"
+ru = "Принимать правки"
+
+[mode_plan]
+en = "Plan"
+ru = "План"
+
+[mode_auto]
+en = "Auto"
+ru = "Авто"
+
+[idle]
+en = "Idle"
+ru = "Простаивает"
+
+[working]
+en = "Working"
+ru = "Работает"
+
+[needs_you]
+en = "Needs you"
+ru = "Ждёт вас"
+
+[ready]
+en = "Ready for review"
+ru = "Можно смотреть"
+
+[done]
+en = "Done"
+ru = "Готово"
+
+[failed]
+en = "Failed"
+ru = "Не вышло"
+
+[ios_sim]
+en = "iOS Sim"
+ru = "Симулятор iOS"
+
+[web]
+en = "Web"
+ru = "Веб"
+
+[runtime]
+en = "Runtime"
+ru = "Процессы"

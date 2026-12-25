@@ -1,9 +1,9 @@
 use std::collections::HashSet;
 
 use ade_core::{LastPage, PageMark, SessionId, StoreError, Timeline};
+use ade_words as say;
 use gpui_kit::{AppContext as _, Context};
 
-use super::pages::{OPEN_AGAIN, UNREAD};
 use super::{Cockpit, CockpitState, Trouble};
 
 const MOST_ROWS: usize = 1_500;
@@ -140,7 +140,15 @@ impl Cockpit {
             }
             Err(error) => {
                 self.state.aside.shortened.insert(id);
-                self.store_failed(&error, Trouble::new("history", UNREAD, OPEN_AGAIN), cx);
+                self.store_failed(
+                    &error,
+                    Trouble::new(
+                        "history",
+                        say::cockpit::earlier_messages_could_not(),
+                        say::cockpit::open_session_again_to(),
+                    ),
+                    cx,
+                );
             }
         }
     }

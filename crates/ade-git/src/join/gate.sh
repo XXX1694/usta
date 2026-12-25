@@ -12,10 +12,20 @@ another_merge_stands() {
 
 case $name in
 reference-transaction) ;;
+post-index-change)
+    index=${lock%.lock}
+    if [ -z "${GIT_INDEX_FILE:-}" ] || [ "$GIT_INDEX_FILE" -ef "$index" ]; then
+        ls -i "$index" >"$USTA_GATE/own.$$" && mv -f "$USTA_GATE/own.$$" "$USTA_GATE/own"
+    fi
+    [ ! -x "$own" ] || exec "$own" "$@"
+    exit 0
+    ;;
 pre-merge-commit | prepare-commit-msg | commit-msg)
     : >"$USTA_GATE/came"
+    [ "$name" != pre-merge-commit ] || : >"$USTA_GATE/runs"
     "$own" "$@"
     code=$?
+    rm -f "$USTA_GATE/runs"
     if another_merge_stands; then
         : >"$USTA_GATE/refused"
         kill -INT "$PPID"

@@ -1,4 +1,5 @@
 mod agent;
+mod anew;
 mod answers;
 mod apart;
 mod arrival;
@@ -32,6 +33,7 @@ mod navigation;
 mod outlived;
 mod pages;
 mod pair;
+mod proofs;
 mod questions;
 mod readiness;
 mod rehouse;
@@ -142,6 +144,7 @@ pub struct Cockpit {
     resync: history::Resync,
     search: spoken::Search,
     pages: pages::Pages,
+    proofs: proofs::Proofs,
     links: link::AgentLinks,
     repairs: repair::Repairs,
     kept: unsent::Kept,
@@ -174,6 +177,8 @@ impl Cockpit {
         let terminal_events = cx.subscribe(&terminals, Self::on_terminal_event);
         cx.observe_global::<crate::look::Look>(Self::holds_the_words)
             .detach();
+        cx.observe_global::<crate::tongue::Spoken>(Self::says_it_anew)
+            .detach();
         let setups = cx.observe(&terminals, |this, _, cx| this.follow_the_setups(cx));
         Self {
             state: CockpitState::since(time::now()),
@@ -204,6 +209,7 @@ impl Cockpit {
             resync: history::Resync::default(),
             search: spoken::Search::default(),
             pages: pages::Pages::default(),
+            proofs: proofs::Proofs::default(),
             links: link::AgentLinks::default(),
             repairs: repair::Repairs::default(),
             kept: unsent::Kept::default(),
@@ -342,6 +348,7 @@ impl Cockpit {
         }
         self.follow_devices(&batch, cx);
         self.follow_edits(&batch);
+        self.hear_proofs(&batch);
         self.hear_commits(&batch);
         self.show_the_first_work(cx);
         if changes.contains(&Change::Projects) {

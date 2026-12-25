@@ -7,3 +7,8 @@ ru = { one = "{n} сессия", few = "{n} сессии", many = "{n} сесс�
 with = ["n: count"]
 en = { one = "{n} project", other = "{n} projects" }
 ru = { one = "{n} проект", few = "{n} проекта", many = "{n} проектов" }
+
+[files]
+with = ["n: count"]
+en = { one = "{n} file", other = "{n} files" }
+ru = { one = "{n} файл", few = "{n} файла", many = "{n} файлов" }

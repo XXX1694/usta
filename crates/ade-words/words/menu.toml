@@ -2,6 +2,10 @@
 en = "About Usta"
 ru = "О программе Usta"
 
+[update]
+en = "Check for Updates…"
+ru = "Проверить обновления…"
+
 [settings]
 en = "Settings…"
 ru = "Настройки…"

@@ -231,6 +231,7 @@ pub fn result(run: &RunState) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::heard::{heard, left_in_english};
     use crate::state::{Difference, DifferenceIs, StepState};
 
     fn run(lanes: &[(&str, LaneIs)]) -> RunState {
@@ -325,5 +326,43 @@ mod tests {
         let text = result(&run);
         assert!(text.chars().count() <= LONGEST, "{}", text.chars().count());
         assert!(text.ends_with("Report: /data/reports/1/report.html"));
+    }
+    #[test]
+    fn a_person_hears_the_whole_conclusion_in_russian() {
+        let why = |why: &str| LaneIs::Failed {
+            step: None,
+            why: why.to_owned(),
+        };
+        let crashed = || why("the app or the page crashed");
+        let passed = || LaneIs::Passed;
+        let mut runs = vec![
+            run(&[("A", crashed())]),
+            run(&[("A", failed(1)), ("B", passed()), ("C", passed())]),
+            run(&[("A", failed(1)), ("B", failed(1))]),
+            run(&[("A", failed(0)), ("B", failed(1)), ("C", failed(1))]),
+            run(&[("A", passed()), ("B", passed())]),
+            run(&[("A", passed())]),
+            run(&[("A", passed()), ("B", LaneIs::Stopped)]),
+        ];
+        runs[0].lanes[0].left_changed = vec![
+            "The text size could not be put back (it did not answer), it was large.".to_owned(),
+            "The theme could not be put back (it did not answer), it was not set before."
+                .to_owned(),
+        ];
+        runs[4].differences = vec![Difference {
+            step: 1,
+            lane: 0,
+            is: DifferenceIs::Text,
+            words: "A shows \"1\", the other \"2\".".to_owned(),
+        }];
+        runs[5].lanes[0].steps[0].is = StepIs::NotChecked;
+        let mut stopped = run(&[("A", passed()), ("B", LaneIs::Stopped)]);
+        stopped.is = RunIs::Stopped;
+        runs.push(stopped);
+        for run in &runs {
+            let told = conclude(run);
+            let left = left_in_english(&told, &["Sign", "in"]);
+            assert!(left.is_empty(), "{left:?}\n{told}\n{}", heard(&told));
+        }
     }
 }

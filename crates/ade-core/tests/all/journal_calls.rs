@@ -13,10 +13,11 @@ const WRITTEN_AS_THEY_ARE: [&str; 14] = [
     "also", "ended", "error", "fault", "part", "pause", "platform", "problem", "reason", "refused",
     "scene", "since", "until", "why",
 ];
-const WRITTEN_FROM: [&str; 7] = [
+const WRITTEN_FROM: [&str; 8] = [
     "kind = %error.in_short()",
     "kind = ?shut.trouble",
     "kind = ?trouble",
+    "kind = fault.kind()",
     "setting = before.setting",
     "setting = debt.setting",
     "tool = %call.tool",

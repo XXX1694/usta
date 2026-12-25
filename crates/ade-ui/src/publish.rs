@@ -1,4 +1,5 @@
 use ade_core::SessionId;
+use ade_words as say;
 use gpui_kit::component::input::InputState;
 use gpui_kit::{App, AppContext as _, Entity, Window};
 
@@ -10,8 +11,6 @@ const SCHEME: &str = "://";
 const EXAMPLE: &str = "https://github.com/you/project.git";
 const WHOSE: &str = "Ada Lovelace";
 const WHERE: &str = "ada@example.com";
-const PUSH_NOTE: &str = "Everybody who may read the repository sees the commits then.";
-const OPEN_PR_NOTE: &str = "The browser then opens a new pull request.";
 
 fn with_its_key(before: Option<&str>, typed: &str) -> String {
     let Some((scheme, place)) = before.and_then(|before| before.split_once(SCHEME)) else {
@@ -56,12 +55,12 @@ pub(crate) fn ask_for_a_server(
     let shown = before.as_deref().map(without_credentials);
     let naming = Naming {
         title: match before {
-            Some(_) => "Address of the repository",
-            None => "Address of an empty repository",
+            Some(_) => say::publish::address_of_repository(),
+            None => say::publish::address_of_empty_repository(),
         },
         answer: match before {
-            Some(_) => "Change and push",
-            None => "Add and push",
+            Some(_) => say::publish::change_and_push(),
+            None => say::publish::add_and_push(),
         },
         field: cx.new(|cx| {
             InputState::new(window, cx)
@@ -87,9 +86,9 @@ pub(crate) fn introduce(
 ) {
     let cockpit = cockpit.clone();
     let naming = Naming {
-        title: "Your name in commits",
+        title: say::publish::your_name_in_commits(),
         field: blank(WHOSE, window, cx),
-        answer: "Next",
+        answer: say::publish::next(),
     };
     ask_for_name(naming, window, cx, move |name, window, cx| {
         let name = name.trim().to_owned();
@@ -98,9 +97,9 @@ pub(crate) fn introduce(
         }
         let (cockpit, then) = (cockpit.clone(), then.clone());
         let naming = Naming {
-            title: "Your email in commits",
+            title: say::publish::your_email_in_commits(),
             field: blank(WHERE, window, cx),
-            answer: "Save",
+            answer: say::common::save(),
         };
         ask_for_name(naming, window, cx, move |email, _, cx| {
             if email.trim().is_empty() {
@@ -125,9 +124,18 @@ pub(crate) fn confirm(
 ) {
     let opens = action == GitAction::OpenPr;
     let question = Question {
-        title: format!("Push {branch} to origin?").into(),
-        note: if opens { OPEN_PR_NOTE } else { PUSH_NOTE }.into(),
-        answer: if opens { "Push and open" } else { "Push" },
+        title: say::publish::push_to_origin(branch).into(),
+        note: if opens {
+            say::publish::browser_then_opens_new()
+        } else {
+            say::publish::everybody_who_may_read()
+        }
+        .into(),
+        answer: if opens {
+            say::publish::push_and_open()
+        } else {
+            say::publish::push()
+        },
         weight: Weight::Usual,
     };
     ask(question, window, cx, move |_, cx| {

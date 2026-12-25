@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use ade_core::timeline::event_label;
 use ade_core::{EventId, GateStatus, RowKind, RowLabel, ToolRow, TraceEvent, TracePayload};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -22,9 +23,6 @@ use crate::status::{Tone, gate_sign, gate_word};
 use crate::theme::layout;
 use crate::tokens::{Type, space};
 use crate::widgets::{diff_stat, mono};
-
-const CHECK: &str = "Check";
-const PROBLEM: &str = "Error";
 
 fn folded(
     view: &SessionView,
@@ -70,7 +68,7 @@ fn failed(count: usize, danger: Hsla) -> AnyElement {
     div()
         .flex_none()
         .text_color(danger)
-        .child(SharedString::from(format!("{count} failed")))
+        .child(SharedString::from(say::session::failed_count(count)))
         .into_any_element()
 }
 
@@ -81,13 +79,13 @@ fn said_by_the_sign(kind: RowKind, label: RowLabel) -> (String, RowLabel) {
             let (verb, text) = (verb.to_owned(), rest.to_owned());
             return (verb, RowLabel { text, ..label });
         }
-        RowKind::Subagent => "Subagent",
-        RowKind::Device => "Device",
-        RowKind::Board => "Device board",
-        RowKind::Redrawn => "Drawing",
-        RowKind::Letter => "Message",
-        RowKind::Tool => "Tool",
-        RowKind::Work => "Work",
+        RowKind::Subagent => say::session::subagent(),
+        RowKind::Device => say::session::device(),
+        RowKind::Board => say::session::device_board(),
+        RowKind::Redrawn => say::session::drawing(),
+        RowKind::Letter => say::session::message(),
+        RowKind::Tool => say::session::tool(),
+        RowKind::Work => say::session::work(),
     };
     (named.to_owned(), label)
 }
@@ -244,7 +242,7 @@ pub(super) fn check(
         id: ids::timeline_row(event.id),
         key: event.id,
         icon,
-        named: CHECK.to_owned(),
+        named: say::session::check().to_owned(),
         at_work: false,
         tint,
         label,
@@ -276,7 +274,7 @@ pub(super) fn error(
         id: ids::timeline_row(event.id),
         key: event.id,
         icon: IconName::TriangleAlert,
-        named: PROBLEM.to_owned(),
+        named: say::session::error().to_owned(),
         at_work: false,
         tint: Some(cx.theme().danger),
         label: RowLabel::default(),

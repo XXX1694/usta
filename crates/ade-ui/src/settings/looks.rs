@@ -7,7 +7,7 @@ use super::switch;
 use crate::choice::{Hang, Options, choice};
 use crate::look::{self, Look};
 use crate::page::{self, Aside, Leaf};
-use crate::{ids, prefs};
+use crate::{ids, prefs, tongue};
 
 type Place = fn(&mut LookChoice) -> &mut Option<String>;
 
@@ -91,6 +91,18 @@ pub(super) fn look(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
         say::settings::text_size,
         Aside::told(say::settings::text_grows()),
         Stepper::of_the_text(chosen.text_size).drawn(cx),
+        cx,
+    ));
+    rows.push(page::setting(
+        say::settings::language,
+        Aside::told(say::settings::programs_speak_their_own()),
+        choice(
+            ids::SETTINGS_TONGUE,
+            Hang::End,
+            Options::known(chosen.tongue, &tongue::offered(), tongue::name_of),
+            |tongue, cx| prefs::change(cx, |prefs| prefs.tongue = tongue),
+            cx,
+        ),
         cx,
     ));
     page::section(leaf, say::settings::look(), rows, cx)

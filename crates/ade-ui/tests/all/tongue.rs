@@ -1,14 +1,18 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 
+use ade_core::{ProjectId, SessionId, TextSize};
+use ade_ui::cockpit::PanelTab;
 use ade_ui::ids;
 use ade_ui::prefs::{self, Loaded};
-use ade_ui::tongue;
-use ade_words::Tongue;
+use ade_ui::{Shell, tongue};
+use ade_words::{Entry, Tongue};
 use gpui_kit::test::TestWindowExt;
+use gpui_kit::{Entity, VisualTestContext, px, size};
 
 use crate::own_process::ran_in_its_own_process;
 use crate::support::heard::Heard;
-use crate::support::{cockpit, frame, open};
+use crate::support::{cockpit, feed, frame, open, open_session, world};
 
 #[test]
 fn the_tongue_changes_in_an_open_window() {
@@ -70,7 +74,7 @@ fn the_tongue_changes_in_an_open_window() {
 }
 
 #[test]
-fn a_tongue_that_is_not_offered_yet_is_kept_and_not_spoken() {
+fn the_chosen_tongue_is_spoken_from_the_start_and_can_be_let_go() {
     if ran_in_its_own_process() {
         return;
     }
@@ -79,11 +83,74 @@ fn a_tongue_that_is_not_offered_yet_is_kept_and_not_spoken() {
     std::fs::write(&file, r#"{ "tongue": "ru" }"#).unwrap();
     let heard = Arc::new(Heard::default());
     let mut cx = heard.context();
-    let (_, cx) = open(&mut cx, None);
+    let (shell, cx) = open(&mut cx, None);
     cx.update(|_, cx| prefs::install(Loaded::read(Some(file)), cx));
-    assert_eq!(
-        cx.update(|_, cx| prefs::current(cx)).tongue,
-        Some(Tongue::Russian)
-    );
+    assert_eq!(ade_words::tongue(), Tongue::Russian);
+    let cockpit = cockpit(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    frame(cx);
+    assert!(heard.told().iter().any(|line| line == "Русский"));
+    cx.update(|window, _| assert!(window.try_find(ids::SETTINGS_TONGUE).is_some()));
+    cx.update(|_, cx| prefs::change(cx, |prefs| prefs.tongue = None));
+    frame(cx);
     assert_eq!(ade_words::tongue(), Tongue::English);
+    assert!(heard.told().iter().any(|line| line == "As in macOS"));
+}
+
+struct Stage {
+    project: ProjectId,
+    sessions: [SessionId; 2],
+}
+
+fn whole_sentences() -> HashSet<&'static str> {
+    let differs = |entry: &&Entry| entry.said[0] != entry.said[1];
+    let texts = ade_words::ALL.iter().filter(differs);
+    let texts = texts.flat_map(|entry| entry.said[0].iter().copied());
+    texts.filter(|text| !text.contains('{')).collect()
+}
+
+fn walks_through(shell: &Entity<Shell>, cx: &mut VisualTestContext, stage: &Stage) {
+    let cockpit = cockpit(shell, cx);
+    for session in stage.sessions {
+        open_session(shell, cx, session);
+        for tab in PanelTab::ALL {
+            cockpit.update(cx, |cockpit, cx| cockpit.show_panel(tab, cx));
+            frame(cx);
+        }
+    }
+    cockpit.update(cx, |cockpit, cx| cockpit.show_home(cx));
+    frame(cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.open_project(stage.project, cx));
+    frame(cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    frame(cx);
+}
+
+#[test]
+fn no_english_sentence_is_left_on_the_main_screens_after_the_change() {
+    if ran_in_its_own_process() {
+        return;
+    }
+    let (project, working, ready, events) = world();
+    let stage = Stage {
+        project: project.id,
+        sessions: [working.id, ready.id],
+    };
+    let heard = Arc::new(Heard::default());
+    let mut cx = heard.context();
+    let (shell, cx) = open(&mut cx, None);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    feed(&shell, cx, events);
+    walks_through(&shell, cx, &stage);
+    let english = whole_sentences();
+    let is_english = |line: &String| english.contains(line.as_str());
+    assert!(heard.told().iter().filter(|line| is_english(line)).count() > 20);
+
+    cx.update(|_, cx| tongue::speak(Tongue::Russian, cx));
+    cx.update(|_, cx| prefs::change(cx, |prefs| prefs.text_size = TextSize::nearest(120)));
+    heard.told();
+    walks_through(&shell, cx, &stage);
+
+    let left: Vec<String> = heard.told().into_iter().filter(is_english).collect();
+    assert!(left.is_empty(), "{left:#?}");
 }

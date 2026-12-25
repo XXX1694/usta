@@ -8,8 +8,6 @@ use gpui_kit::{App, Context, Focusable as _, PathPromptOptions, Window};
 use super::SessionView;
 use crate::status::agent_name;
 
-const ADD: &str = "Add";
-
 pub(super) fn placeholder(agent: AgentKind, goal: bool, card: bool) -> String {
     if card {
         say::composer::answer_above_first().to_owned()
@@ -111,7 +109,7 @@ impl SessionView {
             files: true,
             directories: true,
             multiple: true,
-            prompt: Some(ADD.into()),
+            prompt: Some(say::project::add().into()),
         });
         let view = cx.weak_entity();
         window

@@ -1,4 +1,5 @@
 use ade_core::{AgentStatus, GateStatus, Project, TaskSession, time};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
@@ -12,10 +13,11 @@ use crate::column_head::{self, Rule};
 use crate::emblem::emblem;
 use crate::figures::quiet_stat;
 use crate::ids;
+use crate::status::gate_label;
 use crate::status::{Tone, gate_sign, status_label};
 use crate::theme::layout;
 use crate::tokens::{Type, sheet, size, space};
-use crate::widgets::{dot, gate_label};
+use crate::widgets::dot;
 
 impl SessionView {
     pub(super) fn header(
@@ -122,7 +124,11 @@ impl SessionView {
                         } else {
                             IconName::Pin
                         })
-                        .tooltip(if pinned { "Unpin" } else { "Pin" })
+                        .tooltip(if pinned {
+                            say::session::unpin()
+                        } else {
+                            say::session::pin()
+                        })
                         .on_click(move |_, _, cx| {
                             pin.update(cx, |cockpit, cx| cockpit.toggle_pin(id, cx));
                         })
@@ -137,9 +143,9 @@ impl SessionView {
                             IconName::PanelRightClose
                         })
                         .tooltip(if collapsed {
-                            "Show panel"
+                            say::session::show_panel()
                         } else {
-                            "Hide panel"
+                            say::session::hide_panel()
                         })
                         .on_click(move |_, _, cx| {
                             panel.update(cx, |cockpit, cx| cockpit.toggle_panel(cx));
@@ -161,7 +167,7 @@ pub(super) fn place(session: &TaskSession, project: Option<&Project>) -> String 
     [
         project.map(|project| project.name.clone()),
         session.branch.clone(),
-        session.slot.map(|slot| format!("worktree {slot}")),
+        session.slot.map(say::session::worktree),
     ]
     .into_iter()
     .flatten()

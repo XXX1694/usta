@@ -24,6 +24,7 @@ use crate::layout_memory;
 use crate::notify::Notifier;
 use crate::panel::Panel;
 use crate::project::ProjectView;
+use crate::release;
 use crate::session::SessionView;
 use crate::settings;
 use crate::sidebar::Sidebar;
@@ -37,6 +38,7 @@ mod columns;
 mod drops;
 mod holds;
 mod notes;
+mod remembers;
 mod slide;
 mod way_back;
 
@@ -65,7 +67,7 @@ pub struct Shell {
     kept_widths: (Pixels, Pixels),
     notifier: Notifier,
     _ages: Task<()>,
-    _subscriptions: [Subscription; 10],
+    _subscriptions: [Subscription; 11],
 }
 
 impl Shell {
@@ -116,6 +118,7 @@ impl Shell {
             sidebar.restore_folded(&kept.folded, cx);
             sidebar.restore_commits(kept.commits_hidden, kept.commits_height.map(px), cx);
         });
+        let updating = release::update(cx);
         let subscriptions = [
             cx.observe(&cockpit, |this, _, cx| {
                 this.drop_toasts_of_the_open_session(cx);
@@ -141,6 +144,11 @@ impl Shell {
                 }
             }),
             cx.observe(&columns, |this, _, cx| this.columns_changed(cx)),
+            cx.observe(&updating, |this, _, cx| {
+                if this.cockpit.read(cx).view() == CenterView::Settings {
+                    cx.notify();
+                }
+            }),
             Self::lets_go_of_command(window, cx),
             Self::leads_back_to_the_search(&cockpit, window, cx),
             Self::follows_the_keyboard_beside(&beside_focus, window, cx),
@@ -173,33 +181,6 @@ impl Shell {
             _ages: ages,
             _subscriptions: subscriptions,
         }
-    }
-
-    fn remember(&self, cx: &mut Context<Self>) {
-        let view = self.cockpit.read(cx);
-        let widths = view.fit_widths();
-        let wished_panel = view.wished_panel();
-        let sidebar_hidden = view.sidebar_hidden();
-        let (panel_hidden, panel_waits) = view.panel_to_keep();
-        let pinned = view.pinned().to_vec();
-        let left_open = view.open_now();
-        let beside = view.pair_to_keep();
-        let sidebar = self.sidebar.read(cx);
-        let folded = sidebar.folded();
-        let (commits_hidden, commits_height) = (sidebar.commits_hidden(), sidebar.commits_height());
-        layout_memory::change(cx, |kept| {
-            kept.sidebar_width = Some(widths.sidebar.into());
-            kept.panel_width = Some(wished_panel.into());
-            kept.sidebar_hidden = sidebar_hidden;
-            kept.panel_hidden = panel_hidden;
-            kept.panel_waits = panel_waits;
-            kept.pinned = pinned;
-            kept.left_open = left_open;
-            kept.beside = beside;
-            kept.folded = folded;
-            kept.commits_hidden = commits_hidden;
-            kept.commits_height = commits_height.map(f32::from);
-        });
     }
 
     pub fn cockpit(&self) -> &Entity<Cockpit> {

@@ -1,10 +1,11 @@
-use ade_core::Asked;
+use ade_core::{Asked, EventId};
 use gpui_kit::App;
 use gpui_kit::base::text::TextViewState;
 use gpui_kit::prelude::*;
 
 use super::Held;
 use super::body::markdown;
+use super::notes::Notes;
 
 impl Held {
     pub(super) fn is_drawn(&self, cx: &App) -> bool {
@@ -22,6 +23,16 @@ impl Held {
             })
             .clone();
         plan.update(cx, |plan, cx| plan.set_text(&text, cx));
+    }
+
+    pub(super) fn takes_notes(&mut self, card: EventId, asked: &Asked, title: &str, cx: &mut App) {
+        let text = markdown(asked);
+        let text = without_its_title(&text, title).to_owned();
+        let reading = self.reading.clone();
+        self.notes = self
+            .plan
+            .clone()
+            .map(|plan| cx.new(|_| Notes::new(card, text, plan, reading)));
     }
 }
 

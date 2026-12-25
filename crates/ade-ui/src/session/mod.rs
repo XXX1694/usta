@@ -29,6 +29,7 @@ mod items;
 mod jump;
 mod keys;
 mod leaving;
+mod life;
 pub(crate) mod notice;
 mod pages;
 mod pair;
@@ -54,6 +55,7 @@ mod unsent;
 pub(crate) mod usage;
 mod walk;
 
+use ade_words as say;
 use composer_state::{EffortState, GoalState, SlashState};
 pub(crate) use jump::jump_button;
 use queue::QueueState;
@@ -135,6 +137,7 @@ pub struct SessionView {
     blank: blank::Blank,
     keeping: unsent::Keeping,
     pair: pair::Paired,
+    life: life::Life,
     _subscriptions: [Subscription; 9],
 }
 
@@ -254,6 +257,7 @@ impl SessionView {
             blank: blank::Blank::default(),
             keeping: unsent::Keeping::default(),
             pair: pair::Paired::default(),
+            life: life::Life::default(),
             _subscriptions: subscriptions,
         }
     }
@@ -278,7 +282,7 @@ impl Render for SessionView {
         }
         let view = self.cockpit.read(cx);
         let Some(session) = view.selected_session().cloned() else {
-            return quiet("No session open", cx).into_any_element();
+            return quiet(say::session::no_session_open(), cx).into_any_element();
         };
         let project = view.state().project_of(&session).cloned();
         if self.folds.moving(cx) || self.crews_move(cx) {
