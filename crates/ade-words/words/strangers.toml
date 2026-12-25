@@ -32,7 +32,7 @@ ru = "Доверять тексту в этой сессии?"
 
 [runs_in_auto_again]
 en = "Claude will run commands in Auto again. What cannot be undone still asks."
-ru = "Claude снова будет выполнять команды в режиме Auto. О необратимом спросит всё равно."
+ru = "Claude снова будет выполнять команды в режиме «Авто». О необратимом спросит всё равно."
 
 [stop_asking_now]
 en = "Stop asking"
