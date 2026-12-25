@@ -130,6 +130,7 @@ ade-ui/src/commits/demo_story.rs
 ade-ui/src/commits/show.rs
 ade-ui/src/contrast.rs
 ade-ui/src/fault/git/asks.rs
+ade-ui/src/stage/forge.rs
 ade-ui/src/fault/report.rs
 ade-ui/src/field/rows.rs
 ade-ui/src/forge/asks.rs

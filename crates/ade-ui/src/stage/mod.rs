@@ -1,5 +1,6 @@
 mod agents;
 mod board;
+mod forge;
 mod git;
 mod memory;
 mod phones;
@@ -82,6 +83,9 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         for agent in agents {
             show_git(cockpit, agent, cx);
         }
+        if let Some(sent) = shown.filter(|_| scene.has_a_pr()) {
+            show_what_was_sent(cockpit, sent, cx);
+        }
         cockpit.use_tools(toolbox.clone(), None, cx);
         if let Some(shown) = shown {
             cockpit.open_session(shown, cx);
@@ -92,6 +96,9 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         }
         if scene.has_a_team() {
             cockpit.show_panel(PanelTab::Team, cx);
+        }
+        if scene.has_a_pr() {
+            forge::follow(scene, cockpit, cx);
         }
     });
     session.update(cx, |view, cx| {
@@ -126,6 +133,15 @@ fn show_git(cockpit: &mut Cockpit, session: SessionId, cx: &mut Context<Cockpit>
         return;
     };
     let view = git::view_of(&known, cockpit.state().timeline(session));
+    cockpit.show_git(known.project_root.clone(), view, cx);
+}
+
+fn show_what_was_sent(cockpit: &mut Cockpit, session: SessionId, cx: &mut Context<Cockpit>) {
+    let Some(known) = cockpit.state().session(session).cloned() else {
+        return;
+    };
+    let mut view = git::view_of(&known, None);
+    forge::sent(&mut view);
     cockpit.show_git(known.project_root.clone(), view, cx);
 }
 

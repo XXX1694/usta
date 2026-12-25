@@ -36,6 +36,11 @@ const NOTHING: Behind = Behind {
     scenes: &[],
 };
 
+const PULL_REQUESTS: Behind = Behind {
+    scenes: &["pr-failed", "pr-green", "pr-talk", "pr-merged"],
+    ..NOTHING
+};
+
 impl Part {
     pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Host];
 
@@ -48,7 +53,8 @@ impl Part {
 
     pub fn behind(self) -> Behind {
         match self {
-            Part::Code | Part::Links | Part::Host => NOTHING,
+            Part::Links => PULL_REQUESTS,
+            Part::Code | Part::Host => NOTHING,
         }
     }
 }

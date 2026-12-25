@@ -63,6 +63,10 @@ pub enum Scene {
     TeamNamed,
     TeamLong,
     TeamCrowd,
+    PrFailed,
+    PrGreen,
+    PrTalk,
+    PrMerged,
 }
 
 pub struct Staged {
@@ -75,7 +79,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 23] = [
+    pub const ALL: [Scene; 27] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
@@ -99,6 +103,10 @@ impl Scene {
         Scene::TeamNamed,
         Scene::TeamLong,
         Scene::TeamCrowd,
+        Scene::PrFailed,
+        Scene::PrGreen,
+        Scene::PrTalk,
+        Scene::PrMerged,
     ];
 
     pub fn name(self) -> &'static str {
@@ -126,6 +134,10 @@ impl Scene {
             Scene::TeamNamed => "team-named",
             Scene::TeamLong => "team-long",
             Scene::TeamCrowd => "team-crowd",
+            Scene::PrFailed => "pr-failed",
+            Scene::PrGreen => "pr-green",
+            Scene::PrTalk => "pr-talk",
+            Scene::PrMerged => "pr-merged",
         }
     }
 
@@ -150,6 +162,13 @@ impl Scene {
 
     pub fn has_a_board(self) -> bool {
         matches!(self, Scene::Board | Scene::BoardReport)
+    }
+
+    pub fn has_a_pr(self) -> bool {
+        matches!(
+            self,
+            Scene::PrFailed | Scene::PrGreen | Scene::PrTalk | Scene::PrMerged
+        )
     }
 
     pub fn held_at() -> DateTime<Utc> {
@@ -180,6 +199,7 @@ impl Scene {
             Scene::TeamNamed => &receipts::NAMED,
             Scene::TeamLong => &receipts::LONG,
             Scene::TeamCrowd => &crowd::ROLE,
+            Scene::PrFailed | Scene::PrGreen | Scene::PrTalk | Scene::PrMerged => &rested::SENT,
         }
     }
 
