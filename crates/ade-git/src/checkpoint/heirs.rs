@@ -6,7 +6,7 @@ use super::oldest;
 use super::shadow::Shadow;
 use crate::error::GitError;
 
-const OBJECTS: &str = "objects";
+pub(super) const OBJECTS: &str = "objects";
 const TOLD_AS: &str = "--format=update %(refname) %(objectname)";
 
 pub(crate) fn hand_over(
@@ -31,7 +31,7 @@ pub(crate) fn hand_over(
     Ok(())
 }
 
-fn move_over(from: &Path, to: &Path) -> Result<(), GitError> {
+pub(super) fn move_over(from: &Path, to: &Path) -> Result<(), GitError> {
     fs::create_dir_all(to)?;
     for entry in fs::read_dir(from)? {
         let entry = entry?;

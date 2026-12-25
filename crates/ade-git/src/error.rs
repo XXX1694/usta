@@ -61,6 +61,8 @@ pub enum GitError {
     Detached,
     #[error("every slot of the pool is in use")]
     PoolFull,
+    #[error("{needed} slots are needed at once, {free} are free")]
+    TooFewSlots { needed: usize, free: usize },
     #[error("no slot of the pool is free, some hold files that only they have")]
     PoolKeeps,
     #[error("slot {0} holds files that only it has")]

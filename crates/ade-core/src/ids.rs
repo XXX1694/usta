@@ -64,6 +64,7 @@ define_id!(ActivityId);
 define_id!(TerminalId);
 define_id!(WindowId);
 define_id!(QueueTaskId);
+define_id!(VariantGroupId);
 
 const SEEDS: [u64; 2] = [0xcbf2_9ce4_8422_2325, 0x6c62_272e_07bb_0142];
 const PRIME: u64 = 0x0000_0100_0000_01b3;

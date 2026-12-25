@@ -1,4 +1,5 @@
 mod actions;
+mod apart;
 mod backup;
 mod begin;
 mod checkpoint;
@@ -33,6 +34,7 @@ mod rehouse;
 mod relevance;
 mod remote;
 mod repo;
+mod retire;
 mod revert;
 mod run;
 mod seed;
@@ -46,8 +48,9 @@ mod usage;
 mod watch;
 
 pub use actions::{commit, commit_within, exclude, stage, unstage};
+pub use apart::{Stand, Weighed, between, stand, weighed_since};
 pub use begin::{begin, introduce, introduces_everywhere};
-pub use checkpoint::Checkpoints;
+pub use checkpoint::{Checkpoints, Keepsake};
 pub use collect::{Collected, Fate};
 pub use diff::{FileDiff, Stamp, changes};
 pub use discard::{Left, Stopped, discard_every, discard_file};
@@ -68,7 +71,7 @@ pub use limit::Limit;
 pub use merge::MergeOutcome;
 pub use only_here::{OnlyHere, Own};
 pub use passing::{Passing, passing};
-pub use pool::{MOST_FOR_A_PERSON, Pool, Slot};
+pub use pool::{MOST_FOR_A_PERSON, Pool, Slot, Wanted};
 pub use ports::{Lent, Ports, free_ports_of_the_gone, port_env, port_of, port_to_run};
 pub use private::{
     Unkept, is_private, read_secrets, secrets_ignored, secrets_in, secrets_of, secrets_unkept,
@@ -79,6 +82,7 @@ pub use remote::{
     compare_url, has_met_origin, has_origin, home_page, origin_address, push, restore_origin,
     set_origin,
 };
+pub use retire::{Retired, StaysFor, forget_branch};
 pub use revert::{Reverted, restore, revert_hunk};
 pub use run::isolate;
 pub use seed::cache_env;

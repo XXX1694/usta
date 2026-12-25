@@ -2,6 +2,7 @@ mod files;
 mod foresee;
 mod going;
 mod heirs;
+mod keepsake;
 mod mine;
 mod points;
 mod shadow;
@@ -20,6 +21,7 @@ use points::About;
 use shadow::Shadow;
 
 pub(crate) use heirs::hand_over;
+pub use keepsake::Keepsake;
 
 const KEPT_DAYS: i64 = 30;
 const KEPT_IN_A_SESSION: usize = 200;

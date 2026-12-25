@@ -13,7 +13,7 @@ use crate::activity::ActivityItem;
 use crate::change::SessionChange;
 use crate::checkpoint::{CheckpointNews, GoBack};
 use crate::handoff::HandoffPacket;
-use crate::ids::{ProjectId, QueueTaskId, SessionId};
+use crate::ids::{ProjectId, QueueTaskId, SessionId, VariantGroupId};
 use crate::project::Project;
 use crate::proof::Proof;
 use crate::queue::{Morning, QueueRules, QueuedTask};
@@ -21,6 +21,7 @@ use crate::reply::UserReply;
 use crate::session::TaskSession;
 use crate::spent::AgentSpent;
 use crate::trace::TraceEvent;
+use crate::variants::VariantGroup;
 use crate::veil::Values;
 
 pub use crossing::{Arrives, Crossing, Way};
@@ -46,6 +47,8 @@ pub enum BusEvent {
     QueueTaskRemoved(QueueTaskId),
     QueueState(Arc<QueueRules>),
     QueueMorning(Arc<Morning>),
+    Variants(Arc<VariantGroup>),
+    VariantsGone(VariantGroupId),
 }
 
 impl BusEvent {
@@ -67,7 +70,9 @@ impl BusEvent {
             | BusEvent::QueueTask(_)
             | BusEvent::QueueTaskRemoved(_)
             | BusEvent::QueueState(_)
-            | BusEvent::QueueMorning(_) => false,
+            | BusEvent::QueueMorning(_)
+            | BusEvent::Variants(_)
+            | BusEvent::VariantsGone(_) => false,
         }
     }
 }

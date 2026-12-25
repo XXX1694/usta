@@ -186,6 +186,7 @@ const MIGRATIONS: &[&str] = &[
     );
     INSERT OR IGNORE INTO spending_totals (session_id, total) SELECT id, -1 FROM sessions;",
     super::queue::TABLES,
+    super::variants::TABLES,
 ];
 
 pub(super) fn supported_version() -> u32 {

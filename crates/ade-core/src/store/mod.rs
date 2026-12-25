@@ -20,6 +20,7 @@ mod spending;
 mod spoken;
 mod trace;
 mod unsent;
+mod variants;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -197,7 +198,9 @@ impl Store {
                 | BusEvent::QueueTask(_)
                 | BusEvent::QueueTaskRemoved(_)
                 | BusEvent::QueueState(_)
-                | BusEvent::QueueMorning(_) => {}
+                | BusEvent::QueueMorning(_)
+                | BusEvent::Variants(_)
+                | BusEvent::VariantsGone(_) => {}
             }
         }
         transaction.commit()?;

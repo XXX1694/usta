@@ -11,6 +11,7 @@ pub mod disk;
 pub mod enclosed;
 pub mod error;
 pub mod fact;
+pub mod forecast;
 pub mod handoff;
 pub mod ids;
 pub mod journal;
@@ -46,6 +47,7 @@ pub mod trace;
 pub mod trouble;
 pub mod unsent;
 mod untitled;
+pub mod variants;
 pub mod veil;
 pub mod wire;
 pub mod wish;
@@ -62,9 +64,11 @@ pub use child_output::{ChildOutput, output_of};
 pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Returns, Scene, Staged};
 pub use error::{StoreError, StoreTrouble};
 pub use fact::{Fact, Line};
+pub use forecast::{Expected, Forecast, PlanStep};
 pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{
-    ActivityId, EventId, HandoffId, ProjectId, QueueTaskId, SessionId, TerminalId, WindowId,
+    ActivityId, EventId, HandoffId, ProjectId, QueueTaskId, SessionId, TerminalId, VariantGroupId,
+    WindowId,
 };
 pub use lack::{Lack, Remedy};
 pub use layout::{Beside, LAYOUT_FILE, Layout, WindowPlace};
@@ -77,7 +81,9 @@ pub use prefs::{Density, LookChoice, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, 
 pub use private::is_private;
 pub use program::{Answer, Leash, Program, ProgramError, find_program};
 pub use project::{Project, Surface, reordered};
-pub use proof::{Ended, Evidence, Proof, ProvenChange, ProvenCheck, SeenOnDevice, Tone};
+pub use proof::{
+    Ended, Evidence, Proof, ProvenChange, ProvenCheck, SeenOnDevice, Tone, is_of_a_screen,
+};
 pub use queue::{
     AfterRule, Cost, DraftRefused, Facts, MOST_AT_ONCE, MOST_RESETS, Morning, Move, NotNow, Notice,
     Outcome, PlanSeen, PlanSpent, PlanWindow, QueueAsk, QueueDo, QueueDraft, QueueNews,
@@ -114,4 +120,9 @@ pub use trace::{
 pub use trouble::{Cause, Limit, Trouble};
 pub use unsent::{Changing, Going, Unsent};
 pub use untitled::UNTITLED;
+pub use variants::{
+    Begins, Course, Folder, GroupHeld, GroupState, Judging, Kept, NoPicture, Size, Touched,
+    Variant, VariantCheck, VariantChecks, VariantDraft, VariantGroup, VariantPicture, VariantProof,
+    VariantsDo, VariantsDraft, WhatIsJudged, WhyStays,
+};
 pub use wish::Wish;

@@ -9,7 +9,7 @@ use crate::asked::AskedKind;
 use crate::change::SessionChange;
 use crate::checkpoint::{Checkpoint, CheckpointNews, GoBack, Moment};
 use crate::handoff::HandoffPacket;
-use crate::ids::SessionId;
+use crate::ids::{SessionId, VariantGroupId};
 use crate::project::Project;
 use crate::proof::Proof;
 use crate::queue::{Facts, Morning, QueueDraft, QueueReason, QueueRules, QueuedTask};
@@ -18,8 +18,9 @@ use crate::session::{Stage, TaskSession};
 use crate::spent::AgentSpent;
 use crate::time;
 use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
+use crate::variants::{VariantDraft, VariantGroup, VariantsDraft};
 
-const KINDS: [&str; 17] = [
+const KINDS: [&str; 19] = [
     "activity",
     "agent_spent",
     "change",
@@ -37,6 +38,8 @@ const KINDS: [&str; 17] = [
     "session",
     "session_deleted",
     "trace",
+    "variants",
+    "variants_gone",
 ];
 
 fn name(event: &BusEvent) -> &'static str {
@@ -58,6 +61,8 @@ fn name(event: &BusEvent) -> &'static str {
         BusEvent::QueueTaskRemoved(_) => "queue_task_removed",
         BusEvent::QueueState(_) => "queue_state",
         BusEvent::QueueMorning(_) => "queue_morning",
+        BusEvent::Variants(_) => "variants",
+        BusEvent::VariantsGone(_) => "variants_gone",
     }
 }
 
@@ -108,8 +113,14 @@ fn one_of_each() -> Vec<BusEvent> {
         was_alone: true,
     };
     let morning = Morning::of(&queued, facts, now);
+    let each = [VariantDraft::default(), VariantDraft::default()];
+    let tried = VariantsDraft::new(project.id, "Fix the rounding", each);
+    let base = ("7c2e91a".to_owned(), Some("main".to_owned()));
+    let (group, _) = VariantGroup::of(VariantGroupId::new(), &tried, base, 0, now);
     vec![
         BusEvent::QueueMorning(Arc::new(morning)),
+        BusEvent::VariantsGone(group.id),
+        BusEvent::Variants(Arc::new(group)),
         BusEvent::QueueTaskRemoved(queued.id),
         BusEvent::QueueTask(Arc::new(queued)),
         BusEvent::QueueState(Arc::new(QueueRules::default())),

@@ -14,6 +14,10 @@ pub(crate) fn why_refused(why: DraftRefused) -> &'static str {
         DraftRefused::Empty => say::queue::refused_empty(),
         DraftRefused::NoCheck => say::queue::refused_no_check(),
         DraftRefused::Circle => say::queue::refused_circle(),
+        DraftRefused::HowManyVariants => say::queue::refused_how_many(),
+        DraftRefused::LongHint => say::queue::refused_long_hint(),
+        DraftRefused::NoPlansInVariants => say::queue::refused_plan_in_variants(),
+        DraftRefused::NothingToCopy => say::queue::refused_nothing_to_copy(),
         DraftRefused::Unknown | DraftRefused::OtherProject | DraftRefused::NotAfterItsCopy => {
             say::queue::refused_unknown()
         }

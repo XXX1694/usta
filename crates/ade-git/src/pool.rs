@@ -1,4 +1,5 @@
 mod acquire;
+mod together;
 
 use std::fs::{self, File, OpenOptions};
 use std::path::{Path, PathBuf};
@@ -15,6 +16,7 @@ use crate::snapshot;
 use crate::usage;
 
 pub(crate) use acquire::Ground;
+pub use together::Wanted;
 
 const FEWEST_SLOTS: u8 = 1;
 const MOST_SLOTS: u8 = 16;

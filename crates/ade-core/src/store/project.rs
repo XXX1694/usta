@@ -104,6 +104,7 @@ pub(super) fn remove(connection: &Connection, id: ProjectId) -> Result<(), Store
         )?;
     }
     super::queue::forget_project(connection, &id)?;
+    super::variants::forget_project(connection, &id)?;
     connection.execute("DELETE FROM sessions WHERE project_id = ?1", params![id])?;
     connection.execute("DELETE FROM projects WHERE id = ?1", params![id])?;
     Ok(())

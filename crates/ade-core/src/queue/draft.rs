@@ -46,6 +46,14 @@ pub enum DraftRefused {
     Awaited,
     #[error("the task has already begun")]
     Begun,
+    #[error("a task is tried in two to four ways")]
+    HowManyVariants,
+    #[error("what to do differently is too long")]
+    LongHint,
+    #[error("a plan cannot be compared, variants have to do the work")]
+    NoPlansInVariants,
+    #[error("variants live in copies, and a copy needs a commit")]
+    NothingToCopy,
 }
 
 impl QueueDraft {
