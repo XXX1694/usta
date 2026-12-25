@@ -69,6 +69,7 @@ pub struct SlotStart {
     pub branch: String,
     pub from: Option<CommitId>,
     pub setup: bool,
+    pub task: Option<String>,
 }
 
 impl Cockpit {
@@ -265,6 +266,9 @@ impl Cockpit {
         let front = self.has_not_moved(vantage, window, cx);
         self.launch(wanted.choices.apply(session), front, window, cx);
         self.slots.arriving.remove(&id);
+        if let Some(task) = wanted.task.clone() {
+            self.say_first(id, task, cx);
+        }
         if wanted.setup {
             self.start_setup(id, window, cx);
         }

@@ -35,6 +35,7 @@ fn an_ended_session_resumes_in_its_worktree_until_another_session_takes_it(
                     branch: branch.to_owned(),
                     from: None,
                     setup: false,
+                    task: None,
                 };
                 cockpit.start_in_slot(wanted, window, cx)
             })
@@ -181,6 +182,7 @@ fn removing_unused_worktrees_while_a_session_resumes_leaves_its_worktree_alone(
                 branch: "usta/again".to_owned(),
                 from: None,
                 setup: false,
+                task: None,
             };
             cockpit.start_in_slot(wanted, window, cx)
         })

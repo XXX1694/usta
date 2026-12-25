@@ -38,6 +38,15 @@ impl Cockpit {
         .detach();
     }
 
+    pub fn say_first(&mut self, session: SessionId, words: String, cx: &mut Context<Self>) {
+        let unsent = Unsent {
+            queued: vec![words],
+            ..Unsent::default()
+        };
+        self.kept.unsent.insert(session, unsent);
+        cx.notify();
+    }
+
     pub fn take_unsent(&mut self) -> HashMap<SessionId, Unsent> {
         std::mem::take(&mut self.kept.unsent)
     }

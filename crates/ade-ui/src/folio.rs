@@ -1,4 +1,4 @@
-use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -78,6 +78,47 @@ impl RenderOnce for Blank {
                     field.child(input.type_body())
                 }
             })
+            .test_support()
+    }
+}
+
+#[derive(IntoElement)]
+pub struct Lines {
+    id: ElementId,
+    state: Entity<TextareaState>,
+    name: SharedString,
+}
+
+pub fn lines(
+    id: impl Into<ElementId>,
+    state: &Entity<TextareaState>,
+    name: impl Into<SharedString>,
+) -> Lines {
+    Lines {
+        id: id.into(),
+        state: state.clone(),
+        name: name.into(),
+    }
+}
+
+impl RenderOnce for Lines {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = cx.theme();
+        let written = self.state.focus_handle(cx).is_focused(window);
+        let line = if written { theme.ring } else { theme.input };
+        div()
+            .id(self.id)
+            .w_full()
+            .border_b_1()
+            .border_color(line)
+            .child(
+                div().ml(-size::FIELD_INSET).child(
+                    Textarea::new(&self.state)
+                        .aria_label(self.name)
+                        .appearance(false)
+                        .type_body(),
+                ),
+            )
             .test_support()
     }
 }

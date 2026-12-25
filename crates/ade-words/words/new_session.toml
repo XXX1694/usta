@@ -1,0 +1,102 @@
+[task]
+en = "Task"
+ru = "Задача"
+
+[what_should_claude_do]
+en = "What should Claude do?"
+ru = "Что сделать Claude?"
+
+[project]
+en = "Project"
+ru = "Проект"
+
+[choose_a_folder]
+en = "Choose a folder"
+ru = "Выбрать папку"
+
+[add_project]
+en = "Add project…"
+ru = "Добавить проект…"
+
+[runs_in]
+en = "Runs in"
+ru = "Где"
+
+[project_folder]
+en = "Project folder"
+ru = "Папка проекта"
+
+[new_worktree]
+en = "New worktree"
+ru = "Новая копия"
+
+[a_separate_copy]
+en = "A separate copy of the project, on a branch of its own"
+ru = "Отдельная копия проекта на своей ветке"
+
+[works_here_too]
+with = ["title"]
+en = "“{title}” works here too. A new worktree keeps them apart."
+ru = "Здесь уже работает «{title}». Новая копия их разведёт."
+
+[branch]
+en = "Branch"
+ru = "Ветка"
+
+[from]
+with = ["base"]
+en = "from {base}"
+ru = "от {base}"
+
+[the_current_branch]
+en = "the current branch"
+ru = "текущей ветки"
+
+[setup]
+en = "Setup"
+ru = "Подготовка"
+
+[run_the_setup_first]
+en = "Run the setup first"
+ru = "Сначала выполнить подготовку"
+
+[agent]
+en = "Agent"
+ru = "Агент"
+
+[agent_and_its_choices]
+en = "Agent, model, effort and permissions"
+ru = "Агент, модель, глубина и разрешения"
+
+[fewer_choices]
+en = "Fewer choices"
+ru = "Свернуть"
+
+[not_installed]
+en = "not installed"
+ru = "не установлен"
+
+[not_on_this_mac]
+with = ["agent"]
+en = "{agent} is not on this Mac"
+ru = "На этом Mac нет {agent}"
+
+[start]
+en = "Start"
+ru = "Начать"
+
+[start_anyway]
+en = "Start anyway"
+ru = "Всё равно начать"
+
+[try_again]
+en = "Try again"
+ru = "Попробовать ещё раз"
+
+[preparing]
+en = "Preparing…"
+ru = "Готовлю…"
+
+[cancel]
+en = "Cancel"
+ru = "Отмена"
