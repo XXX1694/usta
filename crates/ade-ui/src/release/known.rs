@@ -37,6 +37,7 @@ pub(super) fn note(heard: &Heard, cx: &mut App) {
         if let Heard::Answer(answer) = heard {
             kept.release = Offer::tag_in(answer).or(kept.release.take());
             kept.release_notes = Offer::notes_in(answer);
+            kept.release_headlines = Offer::headlines_in(answer);
         }
     });
 }
@@ -46,6 +47,16 @@ pub(super) fn newer(cx: &App) -> Option<Release> {
     let tag = layout_memory::current(cx).release?;
     let there = Release::tagged(&tag)?;
     (prefs::read(cx).look_for_releases && there.is_newer_than(here)).then_some(there)
+}
+
+pub(super) fn headline(cx: &App) -> Option<String> {
+    let kept = layout_memory::current(cx).release_headlines;
+    let said = |code: &str| {
+        let mut all = kept.iter().filter_map(|line| line.split_once(' '));
+        all.find(|(tongue, _)| *tongue == code)
+            .map(|(_, words)| words.to_owned())
+    };
+    said(ade_words::tongue().code())
 }
 
 pub(super) fn is_shown(cx: &App) -> bool {
