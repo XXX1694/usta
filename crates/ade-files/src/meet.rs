@@ -103,37 +103,29 @@ pub fn meet(base: &str, ours: &str, theirs: &str) -> Meeting {
     }
 }
 
-pub(crate) fn given_back(earlier: &str, saved: &str, now: &str) -> Vec<Place> {
-    let places = undone(earlier, saved, now);
-    let is_what_it_was = |(place, from): &(Place, Side)| {
-        let is_whole = now == earlier && place.theirs == (0..now.len());
-        *from == Side::OnlyOurs || is_whole
-    };
-    if !places.iter().any(is_what_it_was) {
-        return Vec::new();
-    }
-    places.into_iter().map(|(place, _)| place).collect()
+pub(crate) struct Gone {
+    pub(crate) place: Place,
+    pub(crate) is_as_before: bool,
 }
 
-pub(crate) fn gone(earlier: &str, saved: &str, now: &str) -> Vec<Place> {
-    let places = undone(earlier, saved, now);
-    places.into_iter().map(|(place, _)| place).collect()
-}
-
-fn undone(earlier: &str, saved: &str, now: &str) -> Vec<(Place, Side)> {
+pub(crate) fn gone(earlier: &str, saved: &str, now: &str) -> Vec<Gone> {
     let (in_saved, in_now) = (Counted::of(saved), Counted::of(now));
-    let is_undone = |place: &Place| {
+    let is_missing = |line: &str| in_now.times(line) < in_saved.times(line);
+    let is_back = |line: &str| in_now.times(line) > in_saved.times(line);
+    let what_became_of = |Part { place, from }: Part| {
         let before = Counted::of(&earlier[place.base.clone()]);
         let mine = Counted::of(&saved[place.ours.clone()]);
-        let is_missing = |line: &str| in_now.times(line) < in_saved.times(line);
-        let is_back = |line: &str| in_now.times(line) > in_saved.times(line);
-        mine.beyond(&before).any(is_missing) || before.beyond(&mine).any(is_back)
+        let has_come_back = before.beyond(&mine).any(is_back);
+        let is_gone = has_come_back || mine.beyond(&before).any(is_missing);
+        is_gone.then(|| Gone {
+            is_as_before: has_come_back || from == Side::OnlyOurs || now == earlier,
+            place,
+        })
     };
     parts(earlier, saved, now)
         .into_iter()
         .filter(|part| matches!(part.from, Side::OnlyOurs | Side::Nobody))
-        .filter(|part| is_undone(&part.place))
-        .map(|part| (part.place, part.from))
+        .filter_map(what_became_of)
         .collect()
 }
 

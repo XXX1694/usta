@@ -38,6 +38,7 @@ struct Person<'a> {
     taken: Option<Taken>,
     text: String,
     told: Vec<String>,
+    written_over: BTreeSet<String>,
     tally: Tally,
 }
 
@@ -48,6 +49,10 @@ impl Person<'_> {
 
     fn meets(&mut self, now: &Opened) {
         let met = self.basis.meets(self.path, &self.text, now, self.kept);
+        for over in met.overwritten.iter().flat_map(|over| &over.places) {
+            let lines = over.mine.lines().map(str::to_owned);
+            self.written_over.extend(lines);
+        }
         self.follows(met.meeting);
         self.basis = Basis::found(now);
     }
@@ -186,6 +191,7 @@ fn race(lane: usize, seed: usize) -> Tally {
         taken: None,
         text: opened(&path).text.to_string(),
         told: Vec::new(),
+        written_over: BTreeSet::new(),
         tally: Tally::default(),
     };
     let mut written = BTreeSet::new();
@@ -216,9 +222,8 @@ fn race(lane: usize, seed: usize) -> Tally {
                     elsewhere.contains(line),
                     "lane {lane}, round {round}: {line} is lost"
                 );
-                let is_silent = line.starts_with("theirs") && !person.closes_the_tab;
                 assert!(
-                    !is_silent,
+                    person.closes_the_tab || person.written_over.contains(line),
                     "lane {lane}, round {round}: nobody told of {line}"
                 );
             }
