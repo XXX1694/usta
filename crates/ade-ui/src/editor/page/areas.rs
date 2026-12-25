@@ -149,8 +149,8 @@ impl CodePage {
             return;
         };
         if areas.sidebar == Sidebar::Hidden {
-            self.cockpit
-                .update(cx, |cockpit, cx| cockpit.show_sidebar(cx));
+            let cockpit = self.cockpit.clone();
+            cx.defer(move |cx| cockpit.update(cx, |cockpit, cx| cockpit.show_sidebar(cx)));
         }
         cx.notify();
     }

@@ -53,7 +53,10 @@ fn look(root: &Path, path: &str, before: &str) -> Sides {
     let is_small = std::fs::metadata(&file).is_ok_and(|known| known.len() <= LARGEST);
     Sides {
         was: was.and_then(|bytes| carried::look_at(bytes, LONGEST)),
-        is: is_small.then(|| carried::look(&file, LONGEST)).flatten(),
+        is: is_small
+            .then(|| carried::look(&file, LONGEST))
+            .flatten()
+            .filter(|seen| seen.still.is_some()),
     }
 }
 
