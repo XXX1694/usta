@@ -1,4 +1,5 @@
 use ade_core::{SessionId, TaskSession};
+use ade_words as say;
 use gpui_kit::component::input::InputState;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, Window};
@@ -7,17 +8,6 @@ use crate::cockpit::{Cockpit, Ending};
 use crate::dialogs::{Naming, Question, Weight, ask, ask_for_name};
 use crate::quit;
 
-const RENAME_TITLE: &str = "Rename session";
-const RENAME: &str = "Rename";
-const END: &str = "End session";
-const DELETE: &str = "Delete";
-const STILL_WORKING: &str = "The agent is still working.";
-const FORGOTTEN: &str = "Its history leaves Usta. A copy from before an update keeps it until newer copies replace it. Claude Code's own transcript stays.";
-
-fn named(session: &TaskSession, verb: &str) -> String {
-    format!("{verb} “{}”?", session.title)
-}
-
 pub(super) fn rename(cockpit: &Entity<Cockpit>, id: SessionId, window: &mut Window, cx: &mut App) {
     let Some(session) = cockpit.read(cx).known_session(id) else {
         return;
@@ -25,9 +15,9 @@ pub(super) fn rename(cockpit: &Entity<Cockpit>, id: SessionId, window: &mut Wind
     let title = session.title.clone();
     let field = cx.new(|cx| InputState::new(window, cx).default_value(title));
     let naming = Naming {
-        title: RENAME_TITLE,
+        title: say::session_menu::rename_title(),
         field,
-        answer: RENAME,
+        answer: say::session_menu::renames(),
     };
     let cockpit = cockpit.clone();
     ask_for_name(naming, window, cx, move |name, _, cx| {
@@ -44,7 +34,7 @@ fn ask_to_end(ending: Ending) -> Option<String> {
             queued: ending.queued,
             ..quit::Work::default()
         })
-        .unwrap_or_else(|| STILL_WORKING.to_owned())
+        .unwrap_or_else(|| say::session_menu::still_working().to_owned())
     })
 }
 
@@ -53,14 +43,39 @@ pub(super) fn end(cockpit: &Entity<Cockpit>, id: SessionId, window: &mut Window,
     let Some(session) = view.known_session(id) else {
         return;
     };
-    let Some(note) = ask_to_end(view.ending(id, cx)) else {
-        cockpit.update(cx, |cockpit, cx| cockpit.end_session(id, cx));
+    match ask_to_end(view.ending(id, cx)) {
+        Some(note) => ask_and_end(cockpit, &session, note, window, cx),
+        None => cockpit.update(cx, |cockpit, cx| cockpit.end_session(id, cx)),
+    }
+}
+
+pub(crate) fn end_after_a_question(
+    cockpit: &Entity<Cockpit>,
+    id: SessionId,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let view = cockpit.read(cx);
+    let Some(session) = view.known_session(id) else {
         return;
     };
+    let note = ask_to_end(view.ending(id, cx));
+    let note = note.unwrap_or_else(|| say::session_menu::conversation_stays().to_owned());
+    ask_and_end(cockpit, &session, note, window, cx);
+}
+
+fn ask_and_end(
+    cockpit: &Entity<Cockpit>,
+    session: &TaskSession,
+    note: String,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let id = session.id;
     let question = Question {
-        title: named(&session, "End").into(),
+        title: say::session_menu::end_title(&session.title).into(),
         note: note.into(),
-        answer: END,
+        answer: say::commands::end_session(),
         weight: Weight::Destructive,
     };
     let cockpit = cockpit.clone();
@@ -71,8 +86,12 @@ pub(super) fn end(cockpit: &Entity<Cockpit>, id: SessionId, window: &mut Window,
 
 fn forgotten(session: &TaskSession) -> String {
     match session.slot {
-        Some(slot) => format!("{FORGOTTEN} Worktree {slot} keeps its files."),
-        None => FORGOTTEN.to_owned(),
+        Some(slot) => [
+            say::session_menu::forgotten(),
+            &say::session_menu::keeps_its_files(slot),
+        ]
+        .join(" "),
+        None => say::session_menu::forgotten().to_owned(),
     }
 }
 
@@ -81,9 +100,9 @@ pub(super) fn delete(cockpit: &Entity<Cockpit>, id: SessionId, window: &mut Wind
         return;
     };
     let question = Question {
-        title: named(&session, "Delete").into(),
+        title: say::session_menu::delete_title(&session.title).into(),
         note: forgotten(&session).into(),
-        answer: DELETE,
+        answer: say::session_menu::deletes(),
         weight: Weight::Destructive,
     };
     let cockpit = cockpit.clone();

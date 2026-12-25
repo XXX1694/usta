@@ -10,6 +10,7 @@ const ON: &str = "1";
 
 thread_local! {
     static IS_RELEASED: Cell<bool> = const { Cell::new(!cfg!(debug_assertions)) };
+    static ALSO_SHUT: Cell<&'static [&'static str]> = const { Cell::new(&[]) };
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,14 +20,20 @@ pub enum Part {
     Host,
 }
 
-struct Behind {
-    actions: &'static [&'static str],
-    marks: &'static [&'static str],
+pub const FOR_EVERYBODY: Option<Part> = None;
+
+pub struct Behind {
+    pub actions: &'static [&'static str],
+    pub marks: &'static [&'static str],
+    pub samples: &'static [&'static str],
+    pub scenes: &'static [&'static str],
 }
 
 const NOTHING: Behind = Behind {
     actions: &[],
     marks: &[],
+    samples: &[],
+    scenes: &[],
 };
 
 impl Part {
@@ -39,14 +46,10 @@ impl Part {
         }
     }
 
-    fn behind(self) -> Behind {
+    pub fn behind(self) -> Behind {
         match self {
             Part::Code | Part::Links | Part::Host => NOTHING,
         }
-    }
-
-    pub fn marks(self) -> &'static [&'static str] {
-        self.behind().marks
     }
 }
 
@@ -56,24 +59,43 @@ fn is_asked_for() -> bool {
 }
 
 pub fn as_in_a_release<R>(look: impl FnOnce() -> R) -> R {
-    let before = IS_RELEASED.replace(true);
+    as_in_a_release_without(&[], look)
+}
+
+pub fn as_in_a_release_without<R>(actions: &'static [&'static str], look: impl FnOnce() -> R) -> R {
+    let before = (IS_RELEASED.replace(true), ALSO_SHUT.replace(actions));
     let seen = look();
-    IS_RELEASED.set(before);
+    IS_RELEASED.set(before.0);
+    ALSO_SHUT.set(before.1);
     seen
 }
 
-pub fn hides(action: &dyn Action) -> bool {
+fn is_shut(names: impl Fn(&Behind) -> &'static [&'static str], name: &str) -> bool {
     let shut = Part::ALL.into_iter().filter(|part| !part.is_open());
-    is_behind(action, shut.map(|part| part.behind().actions))
+    is_behind(name, shut.map(|part| names(&part.behind())))
 }
 
-fn is_behind<'a>(action: &dyn Action, mut shut: impl Iterator<Item = &'a [&'a str]>) -> bool {
-    shut.any(|actions| actions.contains(&action.name()))
+fn is_behind<'a>(name: &str, mut shut: impl Iterator<Item = &'a [&'a str]>) -> bool {
+    shut.any(|names| names.contains(&name))
+}
+
+pub fn hides(action: &dyn Action) -> bool {
+    let name = action.name();
+    ALSO_SHUT.get().contains(&name) || is_shut(|behind| behind.actions, name)
+}
+
+pub(crate) fn hides_sample(name: &str) -> bool {
+    is_shut(|behind| behind.samples, name)
+}
+
+pub(crate) fn hides_scene(name: &str) -> bool {
+    is_shut(|behind| behind.scenes, name)
 }
 
 pub(crate) fn open_commands(commands: impl IntoIterator<Item = Command>) -> Vec<Command> {
     commands
         .into_iter()
+        .filter(|command| command.part.is_none_or(Part::is_open))
         .filter(|command| !hides(&*(command.action)()))
         .collect()
 }
@@ -85,14 +107,30 @@ pub(crate) fn open_bindings(bindings: impl IntoIterator<Item = KeyBinding>) -> V
         .collect()
 }
 
-pub(crate) fn open_menus(mut menus: Vec<Menu>) -> Vec<Menu> {
-    for menu in &mut menus {
-        menu.items.retain(|item| match item {
-            MenuItem::Action { action, .. } => !hides(&**action),
-            _ => true,
-        });
+pub(crate) fn open_menus(menus: Vec<Menu>) -> Vec<Menu> {
+    menus.into_iter().map(open_menu).collect()
+}
+
+fn open_menu(mut menu: Menu) -> Menu {
+    let mut items = Vec::new();
+    for item in menu.items {
+        match item {
+            MenuItem::Action { ref action, .. } if hides(&**action) => {}
+            MenuItem::Submenu(inner) => {
+                let inner = open_menu(inner);
+                if !inner.items.is_empty() {
+                    items.push(MenuItem::Submenu(inner));
+                }
+            }
+            MenuItem::Separator if matches!(items.last(), None | Some(MenuItem::Separator)) => {}
+            shown => items.push(shown),
+        }
     }
-    menus
+    if matches!(items.last(), Some(MenuItem::Separator)) {
+        items.pop();
+    }
+    menu.items = items;
+    menu
 }
 
 #[cfg(test)]
@@ -101,11 +139,39 @@ mod tests {
     use crate::shortcuts::{GoHome, OpenPalette};
 
     #[test]
-    fn an_action_behind_a_shut_door_is_known_by_its_name() {
+    fn what_is_behind_a_shut_door_is_known_by_its_name() {
         let shut: [&[&str]; 2] = [&["usta::GoHome"], &[]];
-        assert!(is_behind(&GoHome, shut.into_iter()));
-        assert!(!is_behind(&OpenPalette, shut.into_iter()));
-        assert!(!is_behind(&GoHome, std::iter::empty()));
+        assert!(is_behind(GoHome.name(), shut.into_iter()));
+        assert!(!is_behind(OpenPalette.name(), shut.into_iter()));
+        assert!(!is_behind(GoHome.name(), std::iter::empty()));
+    }
+
+    #[test]
+    fn a_menu_without_its_closed_items_has_no_line_too_many() {
+        let inner = Menu {
+            name: "Empty".into(),
+            items: Vec::new(),
+            disabled: false,
+        };
+        let menu = Menu {
+            name: "View".into(),
+            items: vec![
+                MenuItem::separator(),
+                MenuItem::action("Home", GoHome),
+                MenuItem::separator(),
+                MenuItem::submenu(inner),
+                MenuItem::separator(),
+                MenuItem::action("Palette", OpenPalette),
+                MenuItem::separator(),
+            ],
+            disabled: false,
+        };
+        let lines: Vec<bool> = open_menu(menu)
+            .items
+            .iter()
+            .map(|item| matches!(item, MenuItem::Separator))
+            .collect();
+        assert_eq!(lines, [false, true, false]);
     }
 
     #[test]

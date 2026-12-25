@@ -11,6 +11,7 @@ mod child_output;
 mod choices;
 mod cockpit_models;
 mod common;
+mod crossing;
 mod deeds;
 mod demo;
 mod demo_replies;

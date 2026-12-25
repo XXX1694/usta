@@ -97,6 +97,7 @@ mod moved;
 mod names;
 mod never_ran;
 mod new_session;
+mod new_session_task;
 mod no_news;
 mod notice_above_a_feed;
 mod one_tick;
@@ -105,6 +106,7 @@ mod own_terminal;
 mod pages;
 mod pages_aside;
 mod pages_beside;
+mod palette;
 #[cfg(target_os = "macos")]
 mod pasteboard;
 mod preview_follows;

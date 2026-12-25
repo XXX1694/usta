@@ -88,7 +88,7 @@ impl Cockpit {
 
     pub fn listed_sessions(&self) -> Vec<SessionId> {
         let mut listed = Vec::new();
-        for group in sidebar_groups(&self.state, &self.pinned, "") {
+        for group in sidebar_groups(&self.state, &self.pinned) {
             for session in group.sessions {
                 if !listed.contains(&session.id) {
                     listed.push(session.id);
