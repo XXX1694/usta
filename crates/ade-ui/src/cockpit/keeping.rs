@@ -135,8 +135,8 @@ impl Cockpit {
         }
     }
 
-    pub(super) fn has_an_outage(&self) -> bool {
-        self.keeping.outage.is_some()
+    pub(super) fn can_be_read_again(&self) -> bool {
+        self.keeping.outage.is_none() && !self.keeping.is_hurt
     }
 
     fn told_here(&self) -> impl Iterator<Item = BusEvent> + '_ {

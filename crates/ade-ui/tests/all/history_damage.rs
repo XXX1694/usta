@@ -9,7 +9,7 @@ use crate::support::settings::click;
 use crate::support::stored::{files, stand};
 use crate::support::{self, frame, wait_until};
 
-fn hurt(file: &Path) {
+pub fn hurt(file: &Path) {
     let damage = "PRAGMA writable_schema=ON; \
                   UPDATE sqlite_master SET rootpage=99999 WHERE name='trace_events'; \
                   PRAGMA schema_version=4242;";

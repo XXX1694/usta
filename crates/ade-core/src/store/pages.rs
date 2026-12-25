@@ -46,6 +46,10 @@ impl PageMark {
             id: event.id,
         }
     }
+
+    pub fn event(self) -> EventId {
+        self.id
+    }
 }
 
 const IN_ORDER: &str = "ORDER BY started_at, id";

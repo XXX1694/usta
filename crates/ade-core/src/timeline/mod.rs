@@ -104,8 +104,11 @@ impl Timeline {
     }
 
     pub fn begins_with(&self) -> Option<&Arc<TraceEvent>> {
-        let first = self.items().iter().find(|item| !item.is_pinned())?;
-        first.event(first.key())
+        self.rows.begins()
+    }
+
+    pub fn begins_at(&mut self, event: Option<EventId>) {
+        self.rows.begins_at(event);
     }
 
     fn starts_at(&self) -> Option<DateTime<Utc>> {
@@ -263,10 +266,7 @@ impl Timeline {
     }
 
     pub fn pinned_at_front(&self) -> usize {
-        self.items()
-            .iter()
-            .take_while(|item| item.is_pinned())
-            .count()
+        self.rows.kept_at_front()
     }
 
     pub fn events_of(&self, kind: RowKind) -> impl Iterator<Item = &Arc<TraceEvent>> {
