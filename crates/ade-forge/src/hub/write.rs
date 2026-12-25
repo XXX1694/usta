@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io::Write as _;
 use std::time::Duration;
@@ -110,11 +111,21 @@ impl Hub {
         self.does(&asks).map(drop)
     }
 
-    pub(super) fn runs_again(&self, pr: &PrId, job: JobId) -> Result<(), Lack> {
-        let (run, number) = (job.run.to_string(), job.job.to_string());
+    pub(super) fn runs_again(&self, pr: &PrId, jobs: &[JobId]) -> Result<(), Lack> {
         let place = pr.repo.to_string();
-        let asks = ["run", "rerun", &run, "-R", &place, "--job", &number];
-        self.does(&asks).map(drop)
+        let mut runs: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+        for job in jobs {
+            runs.entry(job.run).or_default().push(job.job);
+        }
+        for (run, jobs) in runs {
+            let run = run.to_string();
+            let which = match jobs.as_slice() {
+                [only] => format!("--job={only}"),
+                _ => "--failed".to_owned(),
+            };
+            self.does(&["run", "rerun", &run, "-R", &place, &which])?;
+        }
+        Ok(())
     }
 
     pub(super) fn drops_a_branch(&self, repo: &Repo, branch: &str, seen: &str) -> Result<(), Lack> {

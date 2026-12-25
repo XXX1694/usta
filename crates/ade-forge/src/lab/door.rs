@@ -76,8 +76,9 @@ impl Door for Lab {
         self.merges(pr, way, seen)
     }
 
-    fn run_again(&self, pr: &PrId, job: JobId) -> Result<(), Lack> {
-        self.runs_again(&pr.repo, job)
+    fn run_again(&self, pr: &PrId, jobs: &[JobId]) -> Result<(), Lack> {
+        jobs.iter()
+            .try_for_each(|job| self.runs_again(&pr.repo, *job))
     }
 
     fn delete_branch(&self, repo: &Repo, branch: &str, seen: &str) -> Result<(), Lack> {

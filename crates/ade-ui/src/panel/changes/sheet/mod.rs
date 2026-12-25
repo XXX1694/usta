@@ -23,7 +23,7 @@ use crate::motion::now;
 use crate::panel::Panel;
 use crate::shortcuts::FocusComposer;
 use crate::theme::layout;
-use crate::tokens::{Type, size, space, waits};
+use crate::tokens::{Type, press, size, space, waits};
 use crate::widgets::{inline_icon, plain, section_label};
 use crate::words::Words as _;
 use crate::{figures, ids, page};
@@ -150,6 +150,7 @@ fn opening(
             .label(say::pr::files())
             .icon(IconName::ChevronLeft)
             .word(theme.muted_foreground, cx)
+            .ml(-press::PAD)
             .on_click(cx.listener(move |this, _, _, cx| this.turn_the_sheet(session, false, cx)))
     });
     let counted = |count: usize| u32::try_from(count).unwrap_or(u32::MAX);
@@ -181,6 +182,8 @@ fn opening(
                     Button::new(ids::PR_PAGE)
                         .label(say::pr::open_page(server))
                         .word(theme.muted_foreground, cx)
+                        .child(inline_icon(IconName::ExternalLink))
+                        .mr(-press::PAD)
                         .on_click(move |_, _, cx| cx.open_url(&page)),
                 ),
         )

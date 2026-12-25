@@ -181,7 +181,7 @@ impl Door for Pretend {
         Ok(())
     }
 
-    fn run_again(&self, _pr: &PrId, _job: JobId) -> Result<(), Lack> {
+    fn run_again(&self, _pr: &PrId, _jobs: &[JobId]) -> Result<(), Lack> {
         Ok(())
     }
 

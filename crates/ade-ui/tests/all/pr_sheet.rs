@@ -232,3 +232,15 @@ fn over_the_files_the_sheet_opens_by_its_line_and_leads_back(cx: &mut TestAppCon
     assert!(sheet(cx).is_empty());
     cx.update(|window, _| assert!(window.find(ids::changed_file(FILE)).visible()));
 }
+
+#[gpui_kit::test]
+fn a_failed_check_is_run_again_from_under_its_log(cx: &mut TestAppContext) {
+    let server = failing();
+    let (_desk, _shell, cx) = followed(cx, &server);
+    wait_for(cx, "Some tests failed.");
+    click(ids::PR_RUN_AGAIN, cx);
+    wait_until(cx, "the job to start", |_| {
+        !server.heard("again").is_empty()
+    });
+    assert_eq!(server.heard("again"), ["again 4"]);
+}

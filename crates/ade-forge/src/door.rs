@@ -58,7 +58,7 @@ pub trait Door: Send + Sync {
 
     fn merge(&self, pr: &PrId, way: Merging, seen: &str) -> Result<(), Lack>;
 
-    fn run_again(&self, pr: &PrId, job: JobId) -> Result<(), Lack>;
+    fn run_again(&self, pr: &PrId, jobs: &[JobId]) -> Result<(), Lack>;
 
     fn delete_branch(&self, repo: &Repo, branch: &str, seen: &str) -> Result<(), Lack>;
 

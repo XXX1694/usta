@@ -13,7 +13,7 @@ use crate::cockpit::Cockpit;
 use crate::ids;
 use crate::panel::Panel;
 use crate::theme::layout;
-use crate::tokens::{Type, space};
+use crate::tokens::{Type, press, space};
 use crate::widgets::{mono, plain};
 use crate::words::Words as _;
 
@@ -71,6 +71,7 @@ fn comment(session: SessionId, thread: &Thread, cx: &Context<Panel>) -> AnyEleme
     let gives = Button::new(ids::pr_give_comment(&thread.id))
         .label(say::pr::give_this())
         .word(theme.muted_foreground, cx)
+        .ml(-press::PAD)
         .on_click(cx.listener(move |this, _, _, cx| {
             let gives = |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
                 let seen = cockpit.pr_of(session).and_then(|known| known.seen.clone());
@@ -122,6 +123,7 @@ pub(super) fn comments(
         Button::new(ids::PR_MORE_COMMENTS)
             .label(say::pr::more_comments(left))
             .word(cx.theme().muted_foreground, cx)
+            .ml(-press::PAD)
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.review.sheet.shows_every_comment.insert(session);
                 cx.notify();

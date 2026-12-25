@@ -3,6 +3,7 @@ use ade_core::forge::{Check, JobId, Outcome, Pr, PrId};
 use ade_words::{self as say, figures};
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
+use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, KeyDownEvent, Role, SharedString, TestSupportExt, div};
@@ -12,8 +13,9 @@ use super::head;
 use crate::cockpit::{Cockpit, Heard, order_of};
 use crate::focus::Keyboard as _;
 use crate::panel::Panel;
-use crate::tokens::{Type, radius, size, space};
-use crate::widgets::{dot, inline_icon, mono, plain};
+use crate::tokens::{Type, press, radius, size, space};
+use crate::widgets::{Idle as _, dot, inline_icon, mono, plain};
+use crate::words::Words as _;
 use crate::{fill, ids};
 
 const ERROR: &str = "##[error]";
@@ -128,6 +130,25 @@ impl Panel {
     }
 }
 
+fn runs_again(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> Button {
+    let rests = panel.cockpit.read(cx).pr_deed(session).is_some();
+    let ink = match rests {
+        true => fill::off(cx),
+        false => cx.theme().foreground,
+    };
+    Button::new(ids::PR_RUN_AGAIN)
+        .label(say::pr::run_again())
+        .word(ink, cx)
+        .ml(-press::PAD)
+        .idle(cx, rests)
+        .on_click(cx.listener(move |this, _, _, cx| {
+            let runs = |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
+                cockpit.run_the_checks_again(session, cx);
+            };
+            this.cockpit.update(cx, runs);
+        }))
+}
+
 fn row(
     panel: &Panel,
     session: SessionId,
@@ -197,11 +218,20 @@ fn row(
         .child(quiet(state, cx).flex_none())
         .test_support();
     let log = is_open.then(|| log(panel, check, server, cx)).flatten();
+    let again = is_open && is_first;
+    let again = again.then(|| h_flex().pt(space::S1).child(runs_again(panel, session, cx)));
     let inset = size::ICON_SM + space::S2;
     v_flex()
         .w_full()
         .child(line)
-        .children(log.map(|log| div().w_full().pl(inset).pb(space::S2).child(log)))
+        .children(log.map(|log| {
+            div()
+                .w_full()
+                .pl(inset)
+                .pb(space::S2)
+                .child(log)
+                .children(again)
+        }))
         .into_any_element()
 }
 

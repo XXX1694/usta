@@ -67,8 +67,8 @@ impl Door for Hub {
         self.merges(pr, way, seen)
     }
 
-    fn run_again(&self, pr: &PrId, job: JobId) -> Result<(), Lack> {
-        self.runs_again(pr, job)
+    fn run_again(&self, pr: &PrId, jobs: &[JobId]) -> Result<(), Lack> {
+        self.runs_again(pr, jobs)
     }
 
     fn delete_branch(&self, repo: &Repo, branch: &str, seen: &str) -> Result<(), Lack> {

@@ -126,8 +126,9 @@ impl Door for Server {
         self.does.lock().unwrap().clone()
     }
 
-    fn run_again(&self, _pr: &PrId, job: JobId) -> Result<(), Lack> {
-        self.hears(&format!("again {}", job.job));
+    fn run_again(&self, _pr: &PrId, jobs: &[JobId]) -> Result<(), Lack> {
+        let jobs: Vec<String> = jobs.iter().map(|job| job.job.to_string()).collect();
+        self.hears(&format!("again {}", jobs.join(" ")));
         self.does.lock().unwrap().clone()
     }
 

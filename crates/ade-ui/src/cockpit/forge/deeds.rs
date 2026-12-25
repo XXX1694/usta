@@ -306,8 +306,7 @@ impl Cockpit {
             let these = pr.checks.iter().filter(|check| check.outcome == wanted);
             let mut jobs: Vec<JobId> = these.filter_map(|check| check.job).collect();
             jobs.dedup();
-            jobs.into_iter()
-                .try_for_each(|job| door.run_again(&pr.id, job))
+            door.run_again(&pr.id, &jobs)
         };
         self.does_there(session, PrDeed::RunningAgain, does, cx)
     }

@@ -115,14 +115,21 @@ fn a_new_commit_on_the_server_stops_the_merge() {
 }
 
 #[test]
-fn one_job_is_run_again() {
+fn jobs_of_one_run_start_together_because_a_second_word_would_be_refused() {
     let folder = tempfile::tempdir().unwrap();
     let room = Pretend::within(folder.path());
     let hub = hub(room.tool("gh").on(&["run", "rerun"], Says::silent()));
-    assert_eq!(hub.run_again(&pr_42(), JobId { run: 7, job: 1 }), Ok(()));
+    let job = |run, job| JobId { run, job };
+    hub.run_again(&pr_42(), &[job(7, 1)]).unwrap();
+    let three = [job(8, 3), job(7, 1), job(7, 2)];
+    hub.run_again(&pr_42(), &three).unwrap();
     assert_eq!(
         room.lines(),
-        ["gh run rerun 7 -R github.com/harbor/app --job 1"]
+        [
+            "gh run rerun 7 -R github.com/harbor/app --job=1",
+            "gh run rerun 7 -R github.com/harbor/app --failed",
+            "gh run rerun 8 -R github.com/harbor/app --job=3",
+        ]
     );
 }
 
