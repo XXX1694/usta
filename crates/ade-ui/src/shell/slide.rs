@@ -8,17 +8,11 @@ use gpui_kit::component::resizable::resize_handle_appearance;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, Pixels, Window, div};
 
-use crate::cockpit::{CenterView, Fit};
+use crate::cockpit::{CenterView, Fit, Half as Side};
 use crate::motion::{Edge, now, turned_at};
 use crate::theme::layout;
 
 pub(super) type Page = (CenterView, Option<SessionId>, bool);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Side {
-    Left,
-    Right,
-}
 
 #[derive(Clone, Copy, Debug)]
 struct Column {
@@ -41,6 +35,35 @@ pub(super) struct Moving {
 pub(super) struct Slides {
     page: Option<Page>,
     columns: Option<[Column; 2]>,
+}
+
+#[derive(Debug, Default)]
+pub(super) struct Halves(Option<Column>);
+
+impl Halves {
+    pub(super) fn follow(
+        &mut self,
+        open: bool,
+        (side, width): (Side, Pixels),
+        window: &Window,
+        cx: &App,
+    ) -> Moving {
+        let column = self.0.get_or_insert(Column {
+            side,
+            open,
+            since: None,
+            width,
+        });
+        if column.open != open {
+            column.side = side;
+        }
+        column.follow(open, width, true, now(cx));
+        column.moving(window, cx)
+    }
+
+    pub(super) fn are_away(&mut self) {
+        self.0 = None;
+    }
 }
 
 impl Column {

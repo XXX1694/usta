@@ -55,7 +55,7 @@ pub use error::{StoreError, StoreTrouble};
 pub use fact::{Fact, Line};
 pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId, TerminalId, WindowId};
-pub use layout::{LAYOUT_FILE, Layout, WindowPlace};
+pub use layout::{Beside, LAYOUT_FILE, Layout, WindowPlace};
 pub use letter::{Delivery, Letter};
 pub use made::{Claim, GitCommand};
 pub use model::{Effort, ModelChoice};

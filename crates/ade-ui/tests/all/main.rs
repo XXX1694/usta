@@ -112,6 +112,7 @@ mod pages;
 mod pages_aside;
 mod pages_beside;
 mod palette;
+mod panel_window;
 #[cfg(target_os = "macos")]
 mod pasteboard;
 mod preview_follows;
@@ -165,6 +166,7 @@ mod toasts;
 mod tongue;
 mod troubles;
 mod troubles_kept;
+mod two_sessions;
 mod unsent;
 mod update;
 mod usage;

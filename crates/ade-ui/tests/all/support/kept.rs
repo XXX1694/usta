@@ -14,6 +14,7 @@ use super::{cockpit, feed, frame, open_on, project, session};
 
 pub const MENU: &str = "popup-menu";
 pub const RENAME: usize = 0;
+pub const BESIDE: usize = 2;
 pub const ACT: usize = 3;
 pub const ARCHIVE: usize = 4;
 pub const DELETE: usize = 6;

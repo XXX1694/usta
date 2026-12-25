@@ -24,6 +24,7 @@ pub(super) struct Lent {
 impl Cockpit {
     pub fn terminal_maximized(&self) -> bool {
         self.terminal_maximized
+            && !self.frame.panel_is_apart
             && !self.panel_collapsed
             && self.panel_tab() == PanelTab::Terminal
             && self.view == CenterView::Session

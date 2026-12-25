@@ -350,6 +350,8 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
             (None, _) => {}
         }
         shortcuts::bind(&shell, window, cx);
+        let opened = shell.clone();
+        cx.defer(move |cx| opened.update(cx, |shell, cx| shell.restores_the_panel(cx)));
         carried::install(inbox.as_deref(), window, cx);
         shell
     });

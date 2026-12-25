@@ -1,5 +1,6 @@
 use ade_core::{SessionId, TaskSession};
 use chrono::{DateTime, Utc};
+use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
@@ -10,6 +11,7 @@ use gpui_kit::{
 };
 
 use super::Sidebar;
+use super::carried::CarriedSession;
 use super::keys::Spot;
 use super::lines::Row;
 use super::moves::Plated;
@@ -20,7 +22,7 @@ use crate::signal::{Sign, Told, mark, spoken};
 use crate::surface::pointed_row;
 use crate::theme::layout;
 use crate::tokens::{Type, face, mix, size, space, toc};
-use crate::widgets::ROW_GROUP;
+use crate::widgets::{ROW_GROUP, inline_icon};
 use crate::{fill, ids, session_menu};
 
 const PLACE: &str = "sidebar";
@@ -48,6 +50,7 @@ fn line_id(row: &Row) -> Option<ElementId> {
 pub(crate) struct Look {
     pub(crate) selected: bool,
     pub(crate) near: bool,
+    pub(crate) in_a_pair: bool,
     pub(crate) sidebar: Pixels,
 }
 
@@ -121,6 +124,10 @@ pub(crate) fn words(
                 .truncate()
                 .child(row.name.clone())
                 .test_text(row.name.clone()),
+        )
+        .children(
+            look.in_a_pair
+                .then(|| inline_icon(IconName::Columns2).text_color(theme.muted_foreground)),
         )
         .children(age)
         .when(look.near, |title| {
@@ -200,11 +207,17 @@ impl Sidebar {
         let look = Look {
             selected,
             near: near || self.over == Some(id),
+            in_a_pair: cockpit.beside_shown().is_some() && cockpit.has_a_column(id),
             sidebar: cockpit.fit_widths().sidebar,
         };
         let words = words(shown, look, now, window, cx).tooltip(told.card());
         let menu = session_menu::menu(&self.cockpit, id);
+        let carried = CarriedSession {
+            id,
+            name: shown.name.clone(),
+        };
         self.walkable(row, spot, spoken(session, line), cx)
+            .on_drag(carried, CarriedSession::shadow)
             .group(ROW_GROUP)
             .when(plate == Plated::Beneath, |row| row.bg(transparent_black()))
             .h(shown.height())

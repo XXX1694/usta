@@ -1,0 +1,59 @@
+[open_beside]
+en = "Open beside"
+ru = "Открыть рядом"
+
+[open_beside_also]
+en = "split two sessions columns"
+ru = "две сессии колонки разделить"
+
+[close]
+en = "Close this column"
+ru = "Закрыть колонку"
+
+[close_also]
+en = "split one session columns"
+ru = "одна сессия колонки"
+
+[to_the_left]
+en = "Go to the left column"
+ru = "Перейти в левую колонку"
+
+[to_the_left_also]
+en = "split focus session"
+ru = "фокус сессия"
+
+[to_the_right]
+en = "Go to the right column"
+ru = "Перейти в правую колонку"
+
+[to_the_right_also]
+en = "split focus session"
+ru = "фокус сессия"
+
+[first]
+en = "Session 1 of 2"
+ru = "Сессия 1 из 2"
+
+[first_active]
+en = "Session 1 of 2, active"
+ru = "Сессия 1 из 2, активная"
+
+[second]
+en = "Session 2 of 2"
+ru = "Сессия 2 из 2"
+
+[second_active]
+en = "Session 2 of 2, active"
+ru = "Сессия 2 из 2, активная"
+
+[panel_in_a_window]
+en = "Open the panel in a window"
+ru = "Открыть панель в окне"
+
+[panel_in_a_window_also]
+en = "separate detach side changes terminal"
+ru = "отдельное окно вынести правки терминал"
+
+[put_the_panel_back]
+en = "Put the panel back"
+ru = "Вернуть панель"

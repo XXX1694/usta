@@ -207,7 +207,7 @@ impl Cockpit {
         self.state
             .sessions()
             .iter()
-            .filter(|session| session.is_active() || self.selected == Some(session.id))
+            .filter(|session| session.is_active() || self.has_a_column(session.id))
     }
 
     fn follow_the_account(&mut self, cx: &mut Context<Self>) {

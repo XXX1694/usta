@@ -1,3 +1,4 @@
+mod apart;
 pub(crate) mod changes;
 mod live;
 mod outputs;
@@ -158,6 +159,7 @@ impl Render for Panel {
         self.measure_columns(cx);
         self.step_into_diff(window);
         self.see_who_writes(window, cx);
+        self.seats_the_terminal(window, cx);
         let theme = cx.theme();
         let view = self.cockpit.read(cx);
         let Some(session) = view.selected_session().cloned() else {
@@ -210,17 +212,21 @@ impl Render for Panel {
             },
             cx,
         );
-        let row = if self.cockpit.read(cx).terminal_maximized() {
+        let view = self.cockpit.read(cx);
+        let row = if view.terminal_maximized() {
             column_head::row(&self.cockpit, space::S5, true, window, cx).gap(space::S5)
+        } else if view.panel_is_apart() {
+            h_flex().pl(column_head::lights_room(window)).pr(space::S3)
         } else {
-            h_flex().px(space::S5)
+            h_flex().pl(space::S5).pr(space::S3)
         };
+        let way = (!view.terminal_maximized()).then(|| self.way_apart(cx));
         v_flex()
             .size_full()
             .child(column_head::column_head(
                 ids::PANEL_HEAD,
                 Rule::Open,
-                row.child(head),
+                row.child(head).child(div().flex_1()).children(way),
                 cx,
             ))
             .child(div().id(ids::PANEL_BODY).flex_1().min_h_0().child(body))
