@@ -42,22 +42,22 @@ ru = "Перезапустить"
 [after_agents]
 with = ["n: count"]
 en = { one = "After {n} agent", other = "After {n} agents" }
-ru = { one = "Ждём {n} агента", few = "Ждём {n} агентов", many = "Ждём {n} агентов" }
+ru = { one = "После {n} агента", few = "После {n} агентов", many = "После {n} агентов" }
 
 [after_terminals]
 with = ["n: count"]
 en = { one = "After {n} terminal", other = "After {n} terminals" }
-ru = { one = "Ждём {n} терминал", few = "Ждём {n} терминала", many = "Ждём {n} терминалов" }
+ru = { one = "После {n} терминала", few = "После {n} терминалов", many = "После {n} терминалов" }
 
 [after_the_scenario]
 room = { px = 130, face = "note" }
 en = "After the scenario"
-ru = "Ждём сценарий"
+ru = "После сценария"
 
 [after_git]
 room = { px = 130, face = "note" }
 en = "After git"
-ru = "Ждём git"
+ru = "После git"
 
 [now]
 en = "Now"
@@ -70,7 +70,7 @@ ru = "Файл повреждён"
 
 [retry]
 en = "Retry"
-ru = "Снова"
+ru = "Ещё раз"
 
 [stopped_at]
 with = ["percent"]
@@ -85,7 +85,7 @@ ru = "Нужно {size}"
 [cannot_write]
 room = { px = 130, face = "note" }
 en = "Can’t write here"
-ru = "Нет прав"
+ru = "Нет доступа"
 
 [show]
 en = "Show"

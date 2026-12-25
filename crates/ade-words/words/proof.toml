@@ -31,7 +31,7 @@ ru = "{names} прошли."
 
 [tests_failed]
 en = "Tests failed."
-ru = "Тесты упали."
+ru = "Тесты не прошли."
 
 [one_failed]
 with = ["name"]
@@ -41,7 +41,7 @@ ru = "{name}: не прошло."
 [many_failed]
 with = ["names"]
 en = "{names} failed."
-ru = "{names} упали."
+ru = "{names} не прошли."
 
 [failed_on_a_device]
 en = "It did not work on a device."
@@ -112,7 +112,7 @@ ru = "Проверки остановлены."
 [spoken]
 with = ["line"]
 en = "Proof: {line}"
-ru = "Доказательство: {line}"
+ru = "Проверка: {line}"
 
 [project_checks]
 en = "Checks of the project"

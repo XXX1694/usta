@@ -24,7 +24,7 @@ ru = "Пауза"
 
 [there_is_no_picture]
 en = "There is no picture of this moment"
-ru = "Снимка этого мига нет"
+ru = "Снимка этого момента нет"
 
 [play]
 en = "Play"
@@ -128,7 +128,7 @@ ru = "Открыть отчёт в браузере"
 
 [home]
 en = "Home"
-ru = "Домой"
+ru = "Главная"
 
 [this_run_is_no]
 en = "This run is no longer kept"
@@ -275,7 +275,7 @@ ru = "Шаг {n}, {words}. {note}"
 [when_it_failed]
 with = ["name"]
 en = "{name} at the moment it failed"
-ru = "{name} в миг, когда не вышло"
+ru = "{name} в момент сбоя"
 
 [fill_in]
 with = ["name"]

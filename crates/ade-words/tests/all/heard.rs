@@ -56,7 +56,7 @@ const TOLD: [(&str, &str); 14] = [
     ),
     (
         "This Mac runs about 3 simulators, 1 emulator or 12 web pages at once, in half of its memory.",
-        "Этот Mac в половине памяти держит сразу: 3 симулятора, 1 эмулятор или 12 веб-страниц.",
+        "В половину памяти этого Mac помещается сразу: 3 симулятора, 1 эмулятор или 12 веб-страниц.",
     ),
     ("Type \"Ada\" into \"Name\"", "Ввести «Ada»: «Name»"),
     ("Swipe up", "Смахнуть вверх"),

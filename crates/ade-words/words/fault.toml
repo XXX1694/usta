@@ -104,7 +104,7 @@ ru = "Доверять папке…"
 
 [use_xcode_dots]
 en = "Use Xcode…"
-ru = "Взять Xcode…"
+ru = "Переключить на Xcode…"
 
 [download_it_dots]
 en = "Download it…"
@@ -128,7 +128,7 @@ ru = "Доверять этой папке"
 
 [use_xcode]
 en = "Use Xcode"
-ru = "Взять Xcode"
+ru = "Переключить на Xcode"
 
 [download_iphone_simulator]
 en = "Download the iPhone simulator"
@@ -140,11 +140,11 @@ ru = "Установить AXe"
 
 [go_on_in_apples]
 en = "Go on in Apple's window. This closes by itself when git is there"
-ru = "Продолжите в окне Apple. Это закроется само, когда git появится"
+ru = "Продолжите в окне Apple. Окно закроется само, когда git появится"
 
 [space_turns_pages_then]
 en = "Space turns the pages, then type agree. This closes by itself"
-ru = "Пробел листает страницы, потом напечатайте agree. Это закроется само"
+ru = "Пробел листает страницы, потом напечатайте agree. Окно закроется само"
 
 [working_dots]
 en = "Working…"
@@ -176,7 +176,7 @@ ru = "Xcode есть, но Mac берёт другие инструменты"
 
 [point_it_at_xcode]
 en = "Point it at Xcode once, it asks for the password of this Mac."
-ru = "Укажите ему на Xcode один раз. Понадобится пароль этого Mac."
+ru = "Один раз переключите Mac на Xcode. Понадобится пароль этого Mac."
 
 [xcode_waits_for_consent]
 en = "Xcode waits for a consent"
@@ -372,7 +372,7 @@ ru = "Агенты там её уже видят. Отдельным проек�
 
 [there_is_no_way]
 en = "There is no way to this address"
-ru = "До этого адреса не дойти"
+ru = "Адрес не отвечает"
 
 [look_for_typing_mistake]
 en = "Look for a typing mistake, or this Mac is offline. It was not kept."
@@ -564,7 +564,7 @@ ru = "Ничего не потеряно. Посмотрите «Правки»:
 
 [server_brings_file_you]
 en = "The server brings a file you keep to yourself"
-ru = "С сервера идёт файл, который есть только у вас"
+ru = "С сервера приходит файл, а у вас есть свой с тем же именем"
 
 [yours_is_only_on]
 en = "Yours is only on this Mac and stays as it is. Rename it, then try again."
@@ -1176,7 +1176,7 @@ ru = { one = "В ней нет последних сообщений {n} сес�
 [lacks_both]
 with = ["n: count", "others"]
 en = { one = "It lacks {n} session begun later and the latest messages of {others} more.", other = "It lacks {n} sessions begun later and the latest messages of {others} more." }
-ru = { one = "В ней нет {n} сессии, начатой позже, и последних сообщений ещё {others}.", few = "В ней нет {n} сессий, начатых позже, и последних сообщений ещё {others}.", many = "В ней нет {n} сессий, начатых позже, и последних сообщений ещё {others}." }
+ru = { one = "В ней нет {n} сессии, начатой позже. Ещё сессий без последних сообщений: {others}.", few = "В ней нет {n} сессий, начатых позже. Ещё сессий без последних сообщений: {others}.", many = "В ней нет {n} сессий, начатых позже. Ещё сессий без последних сообщений: {others}." }
 
 [from_until]
 with = ["from", "until"]
