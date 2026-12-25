@@ -133,6 +133,7 @@ async fn a_night_of_eight_tasks_and_every_trouble_ends_with_a_true_morning() {
         let notices = &of(id).notices;
         assert_eq!(notices.contains(&Notice::WentOnAfterAFall), went_on);
     }
+    assert_eq!(of(night.kept).cost.dollars, Some(0.75), "both parts of it");
     assert_eq!(store.runs_of(night.fell).unwrap().len(), 2);
     let ends = store.runs_of(night.fell).unwrap();
     assert_eq!(ends[0].exit, Some(Cause::Crashed { code: 3 }));
