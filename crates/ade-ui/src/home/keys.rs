@@ -5,6 +5,7 @@ use gpui_kit::{
     App, Div, Entity, KeyDownEvent, Role, ScrollHandle, SharedString, Stateful, Window,
 };
 
+use crate::cockpit::HomeKey;
 use crate::focus::{Keyboard as _, Walk};
 use crate::ids;
 use crate::theme::layout;
@@ -13,6 +14,7 @@ use crate::tokens::radius;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Spot {
     Session(SessionId),
+    More(HomeKey),
     Projects,
     Project(ProjectId),
 }

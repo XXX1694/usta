@@ -3,27 +3,57 @@ use std::sync::Arc;
 use ade_draw::Body;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Bounds, Context, Corners, DevicePixels, Div, Pixels, RenderImage, SvgSize, Task, Window,
-    canvas, div, size,
+    App, Bounds, Context, Corners, DevicePixels, Div, Hsla, Pixels, RenderImage, SvgSize, Task,
+    Window, canvas, div, fill, size,
 };
 
 use super::laid::Sheet;
 use super::plate::Plate;
+use crate::look::{self, ActiveLook as _, Placed};
+use crate::tokens::{radius, space};
 
 const SHARPER: f32 = 1.35;
 const LARGEST: f32 = 4096.0;
 
+#[derive(Clone)]
+pub(super) struct Painted {
+    image: Arc<RenderImage>,
+    ground: Option<Hsla>,
+}
+
+impl Painted {
+    pub(super) fn leave(self, cx: &mut App) {
+        cx.drop_image(self.image, None);
+    }
+
+    pub(super) fn paint(&self, bounds: Bounds<Pixels>, window: &mut Window) {
+        let flat = Corners::default();
+        let image = Arc::clone(&self.image);
+        let painted = window.paint_image(bounds, bounds, flat, image, 0, false);
+        if let Err(error) = painted {
+            tracing::debug!(%error, "a picture was not painted");
+        }
+    }
+
+    pub(super) fn paint_on_its_ground(&self, bounds: Bounds<Pixels>, window: &mut Window) {
+        if let Some(ground) = self.ground {
+            window.paint_quad(fill(bounds, ground));
+        }
+        self.paint(bounds, window);
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Raster {
-    image: Option<(f32, Arc<RenderImage>)>,
-    wanted: Option<f32>,
+    image: Option<Painted>,
+    wanted: Option<(f32, u32)>,
     painting: Option<Task<()>>,
 }
 
 impl Raster {
     pub(super) fn forget(&mut self, cx: &mut App) {
-        if let Some((_, image)) = self.image.take() {
-            cx.drop_image(image, None);
+        if let Some(image) = self.image.take() {
+            image.leave(cx);
         }
         self.wanted = None;
         self.painting = None;
@@ -35,27 +65,28 @@ impl Raster {
         scale: f32,
         window: &Window,
         cx: &mut Context<Plate>,
-    ) -> Option<Arc<RenderImage>> {
-        let wanted = wanted(sheet, scale * window.scale_factor())?;
+    ) -> Option<Painted> {
+        let scale = wanted(sheet, scale * window.scale_factor())?;
+        let wanted = (scale, cx.look().revision);
         if self.wanted != Some(wanted) {
             self.wanted = Some(wanted);
-            let painted = painted(sheet, wanted, cx)?;
+            let painted = painted(sheet, scale, cx)?;
             self.painting = Some(cx.spawn(async move |plate, cx| {
                 let Some(image) = painted.await else {
                     return;
                 };
                 let _ = plate.update(cx, |plate, cx| {
-                    plate.raster().take(wanted, image, cx);
+                    plate.raster().take(image, cx);
                     cx.notify();
                 });
             }));
         }
-        self.image.as_ref().map(|(_, image)| Arc::clone(image))
+        self.image.clone()
     }
 
-    pub(super) fn take(&mut self, scale: f32, image: Arc<RenderImage>, cx: &mut App) {
-        if let Some((_, old)) = self.image.replace((scale, image)) {
-            cx.drop_image(old, None);
+    fn take(&mut self, image: Painted, cx: &mut App) {
+        if let Some(old) = self.image.replace(image) {
+            old.leave(cx);
         }
     }
 }
@@ -72,22 +103,19 @@ pub(super) fn wanted(sheet: &Sheet, scale: f32) -> Option<f32> {
     Some(wanted.max(scale.min(1.0)).min(LARGEST / widest))
 }
 
-pub(super) fn painted(
-    sheet: &Sheet,
-    scale: f32,
-    cx: &App,
-) -> Option<Task<Option<Arc<RenderImage>>>> {
+pub(super) fn painted(sheet: &Sheet, scale: f32, cx: &App) -> Option<Task<Option<Painted>>> {
     let Body::Picture(picture) = &sheet.drawing.body else {
         return None;
     };
-    let (renderer, picture) = (cx.svg_renderer(), picture.clone());
+    let (renderer, picture, look) = (cx.svg_renderer(), picture.clone(), cx.look().clone());
     let side = |long: f32| DevicePixels((long * scale).ceil().max(1.0) as i32);
     let pixels = size(side(picture.width), side(picture.height));
     Some(cx.background_spawn(async move {
+        let Placed { picture, ground } = look::place(&look, picture);
         let read = renderer.parse_svg(picture.svg.as_bytes());
         let drawn = read.and_then(|svg| renderer.render_parsed(&svg, SvgSize::Size(pixels)));
         match drawn {
-            Ok(image) => Some(image),
+            Ok(image) => Some(Painted { image, ground }),
             Err(error) => {
                 tracing::warn!(%error, "a picture could not be drawn");
                 None
@@ -96,20 +124,19 @@ pub(super) fn painted(
     }))
 }
 
-pub(super) fn shown(image: Arc<RenderImage>, develop: f32) -> Div {
-    div().absolute().inset_0().opacity(develop).child(
-        canvas(
-            |_, _, _| (),
-            move |bounds, (), window, _| paint(&image, bounds, window),
-        )
-        .size_full(),
-    )
-}
-
-pub(super) fn paint(image: &Arc<RenderImage>, bounds: Bounds<Pixels>, window: &mut Window) {
-    let flat = Corners::default();
-    let painted = window.paint_image(bounds, bounds, flat, Arc::clone(image), 0, false);
-    if let Err(error) = painted {
-        tracing::debug!(%error, "a picture was not painted");
-    }
+pub(super) fn shown(painted: Painted, develop: f32) -> Div {
+    let plate = div().absolute().inset_0().opacity(develop);
+    let plate = match painted.ground {
+        Some(dark) => plate
+            .top(-space::S2)
+            .bottom(-space::S2)
+            .left(-space::S2)
+            .right(-space::S2)
+            .p(space::S2)
+            .rounded(radius::MD)
+            .bg(dark),
+        None => plate,
+    };
+    let paints = move |bounds, (), window: &mut Window, _: &mut App| painted.paint(bounds, window);
+    plate.child(canvas(|_, _, _| (), paints).size_full())
 }

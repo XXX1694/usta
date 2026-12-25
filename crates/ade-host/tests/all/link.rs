@@ -6,11 +6,12 @@ use ade_core::{
 };
 use ade_host::wire::LedgerIs;
 use ade_host::{Link, holder};
-use ade_terminal::{GridSize, Terminal, TerminalEvent};
+use ade_terminal::{GridSize, Rgb, Terminal, TerminalEvent};
 use serde_json::{Value, json};
 use tokio::net::UnixStream;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedReceiver;
+use tokio::time::timeout;
 
 use crate::window::{PATIENCE, Room, Window, program, shell};
 
@@ -299,4 +300,64 @@ async fn the_next_window_finds_what_the_last_one_left_running() {
     shows(&terminal, "left").await;
     terminal.send_text("word\r");
     shows(&terminal, "got word").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_terminal_nobody_waited_for_does_not_stay_at_the_host() {
+    let room = Room::new();
+    let link = links(&room, WindowId::new());
+    let given_up = link.opens(None, shell("sleep 600"), Value::Null);
+    assert!(timeout(Duration::ZERO, given_up).await.is_err());
+    let (_next, _events) = link
+        .opens(None, shell("sleep 600"), Value::Null)
+        .await
+        .unwrap();
+    let begun = Instant::now();
+    loop {
+        let known = Window::opens(&room).await.welcome.terminals;
+        if known.iter().filter(|seen| seen.ended.is_none()).count() == 1 {
+            break;
+        }
+        assert!(begun.elapsed() < PATIENCE, "{known:?}");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_program_learns_the_colours_the_window_wears_now() {
+    let room = Room::new();
+    let link = links(&room, WindowId::new());
+    let script = "read go; stty raw -echo; printf '\\033]11;?\\007'; \
+                  dd bs=1 count=24 2>/dev/null | tr -d '\\033\\007'; sleep 600";
+    let options = shell(script);
+    let mut palette = options.palette;
+    let (terminal, _events) = link.opens(None, options, Value::Null).await.unwrap();
+    palette.background = Rgb::new(0x12, 0x34, 0x56);
+    terminal.set_palette(palette);
+    terminal.send_text("go\r");
+    shows(&terminal, "rgb:1212/3434/5656").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_window_that_did_not_wait_ends_what_it_began_and_not_what_it_found() {
+    let room = Room::new();
+    let (first, second) = (links(&room, WindowId::new()), links(&room, WindowId::new()));
+    let (left, _events) = first
+        .opens(None, shell("echo here; sleep 600"), Value::Null)
+        .await
+        .unwrap();
+    shows(&left, "here").await;
+    until("the other window to see it", || !second.there().is_empty()).await;
+    let found = second.there()[0].terminal;
+    let given_up = second.shows(found, shell(""));
+    assert!(timeout(Duration::ZERO, given_up).await.is_err());
+    let (_next, _events) = second
+        .opens(None, shell("sleep 600"), Value::Null)
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    left.send_text("still\r");
+    shows(&left, "still").await;
+    second.ends(found);
+    until("it to end when the person closes it", || left.has_exited()).await;
 }

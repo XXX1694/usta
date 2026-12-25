@@ -39,10 +39,15 @@ pub(super) enum Face {
     },
 }
 
-fn told_by(line: &Line, cx: &App) -> Div {
+fn told_by(line: &Line, window: &Window, cx: &App) -> Div {
     let quiet = cx.theme().muted_foreground;
     let steps = line.steps;
     let steps = steps.map(|steps| SharedString::from(format!("{}/{}", steps.done, steps.total)));
+    let script = Script::words(face::META.px());
+    let taken = steps.as_ref();
+    let taken = taken.map(|steps| script.reaches(steps, window, cx) + space::S2);
+    let room = width::LANE_TOLD - taken.unwrap_or_default();
+    let said = line.fitted(|said| script.reaches(said, window, cx) <= room);
     h_flex()
         .flex_none()
         .w(width::LANE_TOLD)
@@ -56,7 +61,7 @@ fn told_by(line: &Line, cx: &App) -> Div {
                 .flex_1()
                 .min_w_0()
                 .truncate()
-                .children(line.said().map(SharedString::from)),
+                .children(said.map(SharedString::from)),
         )
         .children(steps.map(|steps| {
             div()
@@ -106,7 +111,7 @@ impl Face {
                             .filter(|project| has_room_beside(label, project, window, cx))
                             .map(aside),
                     )
-                    .child(told_by(line, cx)),
+                    .child(told_by(line, window, cx)),
             ),
             Face::Earlier {
                 agent,

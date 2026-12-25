@@ -1,6 +1,7 @@
 mod holder;
 mod lent;
 mod speech;
+mod unsaid;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -19,6 +20,7 @@ use crate::wire::{LedgerIs, NotWritten, Seen, Spawn, ToHost};
 use holder::{Ends, Holder, Kept, Order, held};
 use lent::Lent;
 use speech::{Answer, Speech, Tells};
+use unsaid::Unsaid;
 
 type Opened = (Terminal, mpsc::UnboundedReceiver<TerminalEvent>);
 
@@ -60,6 +62,7 @@ impl Link {
             speech,
             lent: Lent::default(),
             is_back: false,
+            unsaid: Unsaid::default(),
         };
         runtime.spawn(holder.holds());
         Self {
@@ -154,6 +157,10 @@ impl Link {
         self.begins_with(id, options, ToHost::Attach(id)).await
     }
 
+    pub fn ends(&self, terminal: TerminalId) {
+        let _ = self.orders.send(Order::Say(ToHost::End(terminal)));
+    }
+
     async fn begins_with(
         &self,
         id: TerminalId,
@@ -165,6 +172,7 @@ impl Link {
             let order = match order {
                 FarOrder::Input(bytes) => ToHost::Input(id, bytes),
                 FarOrder::Resize(size) => ToHost::Resize(id, size.into()),
+                FarOrder::Palette(palette) => ToHost::Palette(palette.into()),
                 FarOrder::Leave => ToHost::Detach(id),
                 FarOrder::End => ToHost::End(id),
             };
@@ -178,8 +186,21 @@ impl Link {
         };
         held(&self.ends).insert(id, kept);
         let gone = || "the host is gone".to_owned();
+        let is_ours = matches!(first, ToHost::Spawn(_));
         self.orders.send(Order::Say(first)).map_err(|_| gone())?;
+        let mut waited_for = WaitedFor(is_ours.then(|| (self.orders.clone(), id)));
         begun.await.map_err(|_| gone())??;
+        waited_for.0 = None;
         Ok((terminal, events))
+    }
+}
+
+struct WaitedFor(Option<(mpsc::UnboundedSender<Order>, TerminalId)>);
+
+impl Drop for WaitedFor {
+    fn drop(&mut self) {
+        if let Some((orders, terminal)) = self.0.take() {
+            let _ = orders.send(Order::Say(ToHost::End(terminal)));
+        }
     }
 }
