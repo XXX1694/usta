@@ -18,6 +18,7 @@ use crate::files::marks::{Mark, Marks};
 
 #[derive(Clone, Debug)]
 pub(super) struct FileFace {
+    pub is_a_file: bool,
     pub name: SharedString,
     pub folder: SharedString,
     pub letters: Vec<Range<usize>>,
@@ -72,6 +73,7 @@ impl Look {
         let who = who.map(|hand| say::code::is_edited_by(&hand.name).into());
         let mark = self.marks.file(path);
         let face = FileFace {
+            is_a_file: true,
             name: name.to_owned().into(),
             folder: folder.to_owned().into(),
             letters: letters_of_the_name(path, letters),
@@ -116,6 +118,7 @@ pub(super) fn symbol_row(symbol: &Symbol, is_here: bool, letters: Vec<Range<usiz
     };
     let of = symbol.of.clone().filter(|_| !is_here);
     let face = FileFace {
+        is_a_file: false,
         name: symbol.name.clone().into(),
         folder: of.unwrap_or_default().into(),
         letters,

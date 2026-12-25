@@ -1,5 +1,6 @@
 use std::ops::Range;
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, SharedString, TestSupportExt, div};
@@ -7,6 +8,7 @@ use gpui_kit::{App, Div, SharedString, TestSupportExt, div};
 use super::found::{FileFace, LineFace};
 use crate::files::{bold, mark_ink};
 use crate::tokens::{Type, size, space};
+use crate::widgets::row_icon;
 use crate::{fill, ids};
 
 fn line() -> Div {
@@ -63,6 +65,10 @@ impl FileFace {
         let mark = self.mark;
         line()
             .pl(space::S3 * self.depth as f32)
+            .children(
+                self.is_a_file
+                    .then(|| row_icon(IconName::File).text_color(quiet)),
+            )
             .child(
                 div()
                     .min_w_0()
