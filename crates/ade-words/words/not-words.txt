@@ -17,10 +17,15 @@ ade-draw/src/mermaid
 ade-draw/src/picture.rs
 ade-host/src/files.rs
 ade-host/src/frame.rs
+ade-host/src/launch/
+ade-host/src/ledger.rs
+ade-host/src/link/
 ade-host/src/seats.rs
 ade-host/src/serve.rs
 ade-host/src/signature.rs
+ade-host/src/tools.rs
 ade-host/src/windows.rs
+ade-host/src/wire/
 ade-mcp/
 ade-terminal/
 ade-ui/src/brands.rs
@@ -35,6 +40,7 @@ ade-ui/src/main.rs
 ade-ui/src/offscreen
 ade-ui/src/smoke.rs
 ade-ui/src/stage
+ade-ui/src/storage/far.rs
 ade-ui/src/syntax
 ade-ui/src/terminals
 ade-ui/src/theme.rs
@@ -172,6 +178,7 @@ ade-ui/src/toasts.rs
 ade-ui/src/trouble/
 ade-ui/src/turning.rs
 ade-ui/src/widgets.rs
+ade-host/src/exit.rs
 # single texts
 Usta
 Claude Code
@@ -183,3 +190,6 @@ xcodebuild -downloadPlatform iOS
 git config --global --add safe.directory '{quoted}'
 git {command}\n{stderr}
 --exclude-from={LIST}
+usta-host run --data <folder> [--store <file>] [--journal <folder>]\nusta-host stop --data <folder>\nusta-host --version
+usta-host {}
+The host of Usta {} starts
