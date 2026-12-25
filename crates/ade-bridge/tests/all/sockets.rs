@@ -212,7 +212,7 @@ async fn what_a_dead_host_left_does_not_stand_in_the_way() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_host_that_froze_behind_its_socket_is_left_alone_as_one_behind_a_port() {
+async fn a_host_that_froze_behind_its_socket_lets_nothing_pass_as_one_behind_a_port() {
     let home = tempfile::tempdir().unwrap();
     let forwarder = Forwarder::at(home.path());
     forwarder.write_script().unwrap();
@@ -225,8 +225,10 @@ async fn a_host_that_froze_behind_its_socket_is_left_alone_as_one_behind_a_port(
     let body = hook("PreToolUse", bash("toolu_1", "make"));
     let said = runs(&forwarder.script, "s-1", ["guard", "PreToolUse"], body);
     let said = tokio::time::timeout(Duration::from_secs(60), said).await;
-    assert_eq!(said.unwrap().unwrap(), "");
-    assert!(forwarder.stalled().exists());
+    let said = said.unwrap().unwrap();
+    assert!(said.contains("\"deny\""), "{said}");
+    assert!(said.contains("stopped answering"), "{said}");
+    assert!(!forwarder.stalled().exists(), "the guards do not rest");
     drop(frozen);
 }
 

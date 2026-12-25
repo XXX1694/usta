@@ -22,8 +22,10 @@ mod unsent;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread;
+use std::time::{Duration, Instant};
 
-use rusqlite::Connection;
+use rusqlite::{Connection, ErrorCode};
 use tokio::sync::Notify;
 
 use crate::bus::BusEvent;
@@ -43,6 +45,9 @@ pub use pages::{LastPage, Page, PageMark};
 pub use project::projects_left_in;
 pub use renew::{Held, go_back, left_aside, prepare, renew};
 pub use spoken::{Excerpt, Hearing, Spoken};
+
+const WAITS_FOR_THE_OTHERS: Duration = Duration::from_secs(5);
+const LOOKS_AGAIN_AFTER: Duration = Duration::from_millis(10);
 
 #[derive(Debug)]
 pub struct Store {
@@ -92,8 +97,23 @@ fn opened(file: &Path) -> Result<Connection, StoreError> {
     dressed(Connection::open(file)?)
 }
 
+fn once_the_others_let(change: impl Fn() -> rusqlite::Result<()>) -> rusqlite::Result<()> {
+    let begun = Instant::now();
+    loop {
+        match change() {
+            Err(error)
+                if error.sqlite_error_code() == Some(ErrorCode::DatabaseBusy)
+                    && begun.elapsed() < WAITS_FOR_THE_OTHERS =>
+            {
+                thread::sleep(LOOKS_AGAIN_AFTER);
+            }
+            done => return done,
+        }
+    }
+}
+
 fn dressed(connection: Connection) -> Result<Connection, StoreError> {
-    connection.pragma_update(None, "journal_mode", "WAL")?;
+    once_the_others_let(|| connection.pragma_update(None, "journal_mode", "WAL"))?;
     connection.pragma_update(None, "foreign_keys", true)?;
     Ok(connection)
 }

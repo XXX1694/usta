@@ -116,6 +116,29 @@ async fn a_host_that_froze_before_it_fell_leaves_no_way_past_the_checks() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_host_that_froze_never_lets_its_agent_go_unchecked() {
+    let home = tempfile::tempdir().unwrap();
+    let socket = home.path().join("door");
+    let _frozen = UnixListener::bind(&socket).unwrap();
+    let left = Left::by(std::process::id(), socket.to_str().unwrap(), home);
+    let its_agent = [SESSION, (HELD_BY, left.owner.as_str())];
+    let (stalled, unheard) = (left.forwarder.stalled(), left.forwarder.unheard());
+    let now = ade_core::time::now().timestamp();
+    std::fs::write(&stalled, format!("{now}\n")).unwrap();
+    let said = left.says_to(&its_agent, "PreToolUse").await;
+    assert!(said.contains("\"deny\""), "a mark lets nobody by: {said}");
+    assert!(said.contains("stopped answering"), "{said}");
+    std::fs::remove_file(&stalled).unwrap();
+    for _ in 0..2 {
+        std::fs::write(&unheard, format!("{} 59\n", now - 5)).unwrap();
+        let said = left.says_to(&its_agent, "PreToolUse").await;
+        assert!(said.contains("\"deny\""), "a minute has passed: {said}");
+        assert!(said.contains("open Usta"), "{said}");
+        assert!(!stalled.exists(), "the guards do not rest");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn another_program_with_the_number_of_the_host_is_not_a_silent_host() {
     let home = tempfile::tempdir().unwrap();
     let socket = home.path().join("door");
