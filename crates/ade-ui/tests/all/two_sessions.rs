@@ -174,7 +174,11 @@ fn keys_and_the_list_lead_from_column_to_column(cx: &mut TestAppContext) {
     assert_eq!(desk.active(), both.0);
     press(desk.cx, "cmd-\\");
     pass(STANDS, desk.cx);
-    assert_eq!(desk.stand(), (both.0, Some(third.id)), "the one just closed");
+    assert_eq!(
+        desk.stand(),
+        (both.0, Some(third.id)),
+        "the one just closed"
+    );
 
     press(desk.cx, "cmd-shift-h");
     assert!(!desk.has(ids::CHAT_BESIDE));
