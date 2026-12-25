@@ -151,7 +151,7 @@ impl Pr {
         let seen = followed.seen.as_ref().filter(|_| !told.is_dim());
         let stands = seen.map(|pr| pr.stands());
         let line = match &stands {
-            Some(Stands::Failed(checks)) => say::bar::checks_failed_in(&name, checks.len()),
+            Some(Stands::Failed(checks)) => say::pr::failed(&name, checks.len()),
             Some(Stands::ChangesAsked(_)) => say::pr::changes_asked(&name),
             Some(_) => told.line.clone(),
             None => name.clone(),
