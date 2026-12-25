@@ -8,10 +8,11 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::dialog::DialogEntrance;
 use gpui_kit::component::{ActiveTheme, StyledExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, Pixels, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Div, Pixels, SharedString, TestSupportExt, Window, div};
 
-use self::film::film;
-use self::told::{Piece, between};
+use self::clip::Clip;
+use self::film::{film, still};
+use self::told::{NEWEST_FIRST, Piece, between};
 use crate::feather::{Mood, feather};
 use crate::text_size::within;
 use crate::tokens::motion::UNFOLDED;
@@ -57,6 +58,20 @@ pub fn show_once(here: &Release, was_here: bool, window: &mut Window, cx: &mut A
     if !pieces.is_empty() {
         open(here.clone(), pieces, window, cx);
     }
+}
+
+pub(crate) fn stills(moments: &[u32], cx: &App) -> Vec<Vec<AnyElement>> {
+    let Some(release) = Release::tagged(BEFORE) else {
+        return Vec::new();
+    };
+    let films = NEWEST_FIRST.iter().filter_map(|piece| piece.clip.as_ref());
+    let stills = |clip: &'static Clip| {
+        let moments = moments.iter();
+        moments
+            .map(|ms| still(clip, *ms, release.clone(), cx))
+            .collect()
+    };
+    films.map(stills).collect()
 }
 
 fn wide(count: usize) -> Pixels {

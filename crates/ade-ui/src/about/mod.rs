@@ -8,7 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, ClipboardItem, Entity, Global, SharedString, Window};
 
 use self::details::Facts;
-pub(crate) use self::page::show;
+pub(crate) use self::page::{sample, show};
 use crate::cockpit::Cockpit;
 use crate::dialogs::{Question, Weight, tell_with_another_way};
 use crate::toasts::{self, Toast};

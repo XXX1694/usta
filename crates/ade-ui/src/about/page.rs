@@ -1,14 +1,16 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use ade_release::Release;
 use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::dialog::DialogEntrance;
 use gpui_kit::component::{ActiveTheme, StyledExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Bounds, Context, Div, Entity, FocusHandle, KeyDownEvent, MouseButton, MouseDownEvent,
-    Pixels, Point, Role, SharedString, TestSupportExt, Window, canvas, div, point, px,
+    App, Bounds, Canvas, Context, Div, Entity, FocusHandle, KeyDownEvent, MouseButton,
+    MouseDownEvent, Pixels, Point, Role, SharedString, TestSupportExt, Window, canvas, div, point,
+    px,
 };
 
 use super::versions::{Day, Shown, up_to};
@@ -85,29 +87,11 @@ impl Versions {
     }
 
     fn feathers(&self, called: SharedString, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let (shown, perches) = (Rc::clone(&self.shown), Rc::clone(&self.perches));
-        let (at, chosen) = (Rc::clone(&self.at), self.chosen);
-        let painted = canvas(
-            move |bounds: Bounds<Pixels>, _, _| at.set(bounds.origin),
-            move |bounds, (), window, cx| {
-                let paints = |index: usize, window: &mut Window| {
-                    let (Some(perch), Some(version)) = (perches.get(index), shown.get(index))
-                    else {
-                        return;
-                    };
-                    let perched = Perched {
-                        root: bounds.origin + point(px(perch.root.0), px(perch.root.1)),
-                        side: px(perch.side()),
-                        points: perch.points,
-                        is_chosen: index == chosen,
-                    };
-                    paint_perched(&version.release, perched, window, cx);
-                };
-                for index in (0..perches.len()).filter(|index| *index != chosen) {
-                    paints(index, window);
-                }
-                paints(chosen, window);
-            },
+        let painted = painted(
+            Rc::clone(&self.shown),
+            Rc::clone(&self.perches),
+            self.chosen,
+            Rc::clone(&self.at),
         );
         div()
             .id(ids::ABOUT_WING)
@@ -123,6 +107,46 @@ impl Versions {
             .child(painted.size_full())
             .test_support()
     }
+}
+
+fn painted(
+    shown: Rc<Vec<Shown>>,
+    perches: Rc<Vec<Perch>>,
+    chosen: usize,
+    at: Rc<Cell<Point<Pixels>>>,
+) -> Canvas<()> {
+    canvas(
+        move |bounds: Bounds<Pixels>, _, _| at.set(bounds.origin),
+        move |bounds, (), window, cx| {
+            let paints = |index: usize, window: &mut Window| {
+                let (Some(perch), Some(version)) = (perches.get(index), shown.get(index)) else {
+                    return;
+                };
+                let perched = Perched {
+                    root: bounds.origin + point(px(perch.root.0), px(perch.root.1)),
+                    side: px(perch.side()),
+                    points: perch.points,
+                    is_chosen: index == chosen,
+                };
+                paint_perched(&version.release, perched, window, cx);
+            };
+            for index in (0..perches.len()).filter(|index| *index != chosen) {
+                paints(index, window);
+            }
+            paints(chosen, window);
+        },
+    )
+}
+
+pub(crate) fn sample(here: &Release) -> impl IntoElement + use<> {
+    let shown = up_to(here);
+    let perches = wing(shown.len());
+    let chosen = shown.len().saturating_sub(1);
+    let painted = painted(Rc::new(shown), Rc::new(perches), chosen, Rc::default());
+    div()
+        .w_full()
+        .h(feather::WING_ROOM)
+        .child(painted.size_full())
 }
 
 fn name(version: &Shown) -> SharedString {

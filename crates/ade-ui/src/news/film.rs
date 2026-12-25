@@ -71,6 +71,22 @@ pub(super) fn film(
         .into_any_element()
 }
 
+pub(super) fn still(clip: &'static Clip, ms: u32, release: Release, cx: &App) -> AnyElement {
+    let painted = canvas(
+        |_, _, _| (),
+        move |bounds, (), window, cx| paint(clip, ms, &release, bounds, window, cx),
+    );
+    div()
+        .flex_none()
+        .w(news::CELL)
+        .h(news::FILM)
+        .rounded(radius::LG)
+        .border_1()
+        .border_color(cx.theme().border)
+        .child(painted.size_full())
+        .into_any_element()
+}
+
 fn ink(ink: Ink, cx: &App) -> Hsla {
     match ink {
         Ink::Text => cx.theme().foreground,

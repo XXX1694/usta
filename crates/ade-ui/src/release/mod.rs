@@ -20,6 +20,7 @@ use ade_release::Web;
 pub(crate) use self::acts::look_now;
 use self::acts::perform;
 pub(crate) use self::begin::{finish, hands_for};
+pub(crate) use self::flight::steps_of_a_fall;
 pub(crate) use self::frame::frame;
 pub use self::hands::{Brought, Hands, Way};
 pub(crate) use self::known::{here, turns};

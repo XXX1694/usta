@@ -9,9 +9,11 @@ use gpui_kit::{Bounds, Pixels, Point, Window, canvas, point};
 
 use crate::feather::{Mood, paint_at};
 use crate::motion::opened;
-use crate::tokens::feather::{FALLS_FROM, SWAYS, TILTS, TURNS};
+use crate::tokens::feather::{FALLS_FROM, FALLS_TO, SWAYS, TILTS, TURNS};
 use crate::tokens::motion::{FALL, FALL_ROOM, FALL_SEEN, OPENS, WORDS_COME, WORDS_WAIT};
 use crate::tokens::size;
+
+const STEPS: u32 = 12;
 
 pub(super) type Slot = Rc<Cell<Option<Point<Pixels>>>>;
 
@@ -95,6 +97,26 @@ pub(super) fn over_the_sidebar(
             let place = Bounds::centered_at(at, gpui_kit::size(extent, extent));
             let mood = Mood::Falls(fallen.tilt);
             paint_at(&release, place, mood, fallen.seen, window, cx);
+        },
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full()
+}
+
+pub(crate) fn steps_of_a_fall(release: Release) -> impl IntoElement + use<> {
+    canvas(
+        |_, _, _| (),
+        move |bounds: Bounds<Pixels>, (), window: &mut Window, cx| {
+            let extent = size::LOGO.px();
+            let to = (FALLS_TO.0, f32::from(bounds.size.height) - FALLS_TO.1);
+            for step in 0..=STEPS {
+                let fallen = Flight(FALL * step / STEPS).fallen(to);
+                let at = bounds.origin + point(fallen.at.0.into(), fallen.at.1.into());
+                let place = Bounds::centered_at(at, gpui_kit::size(extent, extent));
+                paint_at(&release, place, Mood::Falls(fallen.tilt), 1.0, window, cx);
+            }
         },
     )
     .absolute()
