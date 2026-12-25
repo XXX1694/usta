@@ -84,6 +84,7 @@ impl From<Shades> for Palette {
             foreground: color(shades.foreground),
             background: color(shades.background),
             cursor: color(shades.cursor),
+            ..Self::default()
         }
     }
 }
