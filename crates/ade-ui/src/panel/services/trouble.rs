@@ -1,13 +1,16 @@
+use std::path::Path;
+
 use ade_services::Holder;
 use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, Context, Div, Hsla, SharedString, TestSupportExt, div};
 
 use super::acts::{Trouble, Why};
 use super::{ServicesView, told};
 use crate::cockpit::PanelTab;
+use crate::format::home_path;
 use crate::ids;
 use crate::tokens::{Type, press, size, space};
 use crate::widgets::mono;
@@ -33,6 +36,20 @@ fn way_out(holder: Option<&Holder>, file: &str) -> String {
     }
 }
 
+fn name_line(project: &str, folder: Option<&Path>) -> String {
+    match folder {
+        Some(folder) => say::services::name_is_taken(project, home_path(folder)),
+        None => say::services::name_is_taken_somewhere(project),
+    }
+}
+
+fn fact(first: String, next: String, quiet: Hsla) -> Div {
+    let (first, next) = (SharedString::from(first), SharedString::from(next));
+    v_flex()
+        .child(div().type_body().font_semibold().child(first))
+        .child(div().type_body().text_color(quiet).child(next))
+}
+
 impl ServicesView {
     pub(super) fn trouble_of(&self, service: Option<&str>) -> Option<&Trouble> {
         let trouble = self.trouble.as_ref()?;
@@ -46,11 +63,11 @@ impl ServicesView {
             Why::PortIsTaken(port, holder) => {
                 let file = self.file(cx);
                 let holder = holder.as_ref();
-                let first = SharedString::from(port_line(*port, holder));
-                let next = SharedString::from(way_out(holder, &file));
-                v_flex()
-                    .child(div().type_body().font_semibold().child(first))
-                    .child(div().type_body().text_color(quiet).child(next))
+                fact(port_line(*port, holder), way_out(holder, &file), quiet)
+            }
+            Why::NameIsTaken(project, folder) => {
+                let first = name_line(project, folder.as_deref());
+                fact(first, say::services::name_it_apart(self.file(cx)), quiet)
             }
             Why::Said(why) => {
                 let open = Button::new(ids::SERVICES_TERMINAL)
@@ -91,6 +108,7 @@ impl ServicesView {
 pub(super) fn first_line(trouble: &Trouble) -> String {
     match &trouble.why {
         Why::PortIsTaken(port, holder) => port_line(*port, holder.as_ref()),
+        Why::NameIsTaken(project, folder) => name_line(project, folder.as_deref()),
         Why::Said(why) => why.clone(),
     }
 }

@@ -16,6 +16,7 @@ const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 const ANY: char = '…';
+const HIDDEN: &str = "•••";
 const QUOTES: [char; 3] = ['"', '\'', '`'];
 const BETWEEN: [char; 7] = ['-', ':', '.', ',', '/', '_', '+'];
 const SHORTEST_HEX: usize = 6;
@@ -121,6 +122,7 @@ pub(crate) fn titled(line: &str) -> String {
     let line = line.trim();
     let said = said_in(line);
     let said = without_keys(said.as_deref().unwrap_or(line));
+    let said = said.replace(HIDDEN, &ANY.to_string());
     let bare = without_quotes(&said);
     let words: Vec<String> = after_the_time(&bare).map(without_numbers).collect();
     let mut title: String = words.join(" ").chars().take(LONGEST_TITLE).collect();

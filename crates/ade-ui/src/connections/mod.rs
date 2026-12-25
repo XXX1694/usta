@@ -6,7 +6,6 @@ mod row;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
 use ade_core::{Lack, Program, ProjectId, find_program, time};
 use ade_services::{Docker, Known, McpServer, McpServers};
@@ -15,10 +14,11 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Task};
 use serde_json::Value;
 
+use crate::tokens::services::ANSWER_COMES;
+
 pub(crate) use connect::{connect, sign_in};
 pub(crate) use page::{check_in, connections};
 
-const PATIENCE: Duration = Duration::from_secs(20);
 const PERSON: &str = "anya";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -43,7 +43,14 @@ pub struct Tools {
     pub docker: Option<Docker>,
 }
 
-pub type FindsTools = Arc<dyn Fn(&str) -> Tools + Send + Sync>;
+#[derive(Clone, Debug)]
+pub struct Around {
+    pub claude: String,
+    pub shell: PathBuf,
+    pub root: PathBuf,
+}
+
+pub type FindsTools = Arc<dyn Fn(&Around) -> Tools + Send + Sync>;
 
 #[derive(Clone, Debug)]
 pub struct Checked {
@@ -90,16 +97,25 @@ impl Tool {
 }
 
 impl Tools {
-    fn on_this_mac(claude: &str) -> Self {
-        let at = |name: &str| find_program(name, &[]).map(Program::at);
+    fn on_this_mac(around: &Around) -> Self {
+        let Around {
+            claude,
+            shell,
+            root,
+        } = around;
+        let known = |program: Program| program.as_in_the_terminal(shell);
+        let at = |name: &str| find_program(name, &[]).map(Program::at).map(known);
         Self {
             claude: match claude.contains('/') {
-                true => Some(Program::at(claude)),
+                true => Some(known(Program::at(claude))),
                 false => at(claude),
             },
             github: at(Tool::GitHub.program()),
             gitlab: at(Tool::GitLab.program()),
-            docker: Docker::locate(),
+            docker: Docker::locate().map(|docker| {
+                let as_there = docker.clone().as_in_the_terminal(shell, root);
+                as_there.unwrap_or(docker)
+            }),
         }
     }
 
@@ -118,13 +134,13 @@ impl Tools {
 
 fn github(program: Option<&Program>) -> Result<Reach, Lack> {
     let program = program.ok_or(Lack::NoProgram)?.clone().unattended();
-    let told = program.asked(&["api", "user", "--jq", ".login"], PATIENCE)?;
+    let told = program.asked(&["api", "user", "--jq", ".login"], ANSWER_COMES)?;
     Ok(Reach::Connected(told.text().trim().to_owned()))
 }
 
 fn gitlab(program: Option<&Program>) -> Result<Reach, Lack> {
     let program = program.ok_or(Lack::NoProgram)?.clone().unattended();
-    let told = program.asked(&["api", "user"], PATIENCE)?;
+    let told = program.asked(&["api", "user"], ANSWER_COMES)?;
     let told: Value = serde_json::from_str(&told.text()).unwrap_or_default();
     let name = told.get("username").and_then(Value::as_str);
     name.map(|name| Reach::Connected(name.to_owned()))
@@ -186,21 +202,15 @@ impl Connections {
         checked.servers.as_ref().ok()?.of_the(known)
     }
 
-    pub fn check(
-        &mut self,
-        project: ProjectId,
-        root: PathBuf,
-        claude: String,
-        cx: &mut Context<Self>,
-    ) {
+    pub fn check(&mut self, project: ProjectId, around: Around, cx: &mut Context<Self>) {
         let Some(finds) = self.finds.clone().filter(|_| self.checking.is_none()) else {
             return;
         };
         self.chosen = Some(project);
-        let (also_finds, also_claude) = (Arc::clone(&finds), claude.clone());
+        let (also_finds, also_around) = (Arc::clone(&finds), around.clone());
         let lists = cx.background_spawn(async move {
-            let program = finds(&claude).claude.ok_or(Lack::NoProgram)?;
-            McpServers::of(&program, &root).map(Arc::new)
+            let program = finds(&around).claude.ok_or(Lack::NoProgram)?;
+            McpServers::of(&program, &around.root).map(Arc::new)
         });
         let checking = cx.spawn(async move |this, cx| {
             let servers = lists.await;
@@ -213,7 +223,7 @@ impl Connections {
         });
         self.checking = Some((project, checking));
         let looks = cx.background_spawn(async move {
-            let tools = also_finds(&also_claude);
+            let tools = also_finds(&also_around);
             std::thread::scope(|scope| {
                 let asked = Tool::ALL.map(|tool| {
                     let tools = &tools;

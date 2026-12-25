@@ -1,3 +1,4 @@
+use ade_core::asked::revealed;
 use ade_project::LogSource;
 use ade_services::Condition;
 use ade_words as say;
@@ -18,7 +19,7 @@ use crate::ids;
 use crate::sources::{Flowing, Place};
 use crate::surface::pointed_row;
 use crate::tokens::{Type, press, services, size, space};
-use crate::widgets::inline_icon;
+use crate::widgets::{inline_icon, mono};
 use crate::words::Words as _;
 
 fn state(source: &LogSource, flowing: Flowing) -> String {
@@ -27,7 +28,7 @@ fn state(source: &LogSource, flowing: Flowing) -> String {
         Flowing::StoppedAt(at) => say::servers::stopped_at(told::clock(at)),
         Flowing::StoppedWithTheWindow => say::servers::stopped_with_the_window().to_owned(),
         Flowing::Asks => say::servers::asks_in_its_terminal().to_owned(),
-        Flowing::Flows => source.command.clone(),
+        Flowing::Flows => revealed(&source.command).into_owned(),
     }
 }
 
@@ -118,6 +119,15 @@ impl ServicesView {
             .justify_center()
             .child(told::sign(&shown(flowing), cx));
         let word = self.word(&place, flowing, is_here, cx);
+        let is_at_rest = flowing != Flowing::Flows;
+        let command = is_at_rest.then(|| {
+            let command = SharedString::from(revealed(&source.command).into_owned());
+            mono(command, cx)
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_color(fill::idle(cx))
+        });
         let words = h_flex()
             .flex_1()
             .min_w_0()
@@ -140,7 +150,8 @@ impl ServicesView {
                     .text_color(quiet)
                     .child(state.clone())
                     .test_text(state),
-            );
+            )
+            .children(command);
         let row = pointed_row(ids::far_log(&source.name), false, |_, _| (), window, cx)
             .relative()
             .flex_none()

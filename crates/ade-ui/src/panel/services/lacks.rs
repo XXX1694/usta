@@ -36,7 +36,7 @@ impl ServicesView {
     }
 
     fn open_docker(&mut self, cx: &mut Context<Self>) {
-        let Some(finds) = self.cockpit.read(cx).docker() else {
+        let Some(finds) = self.cockpit.read(cx).docker(cx) else {
             return;
         };
         let opening = async move { finds().map(|docker| docker.open_its_app()) };

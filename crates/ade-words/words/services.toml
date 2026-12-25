@@ -305,3 +305,49 @@ ru = "В поле"
 with = ["n: count"]
 en = { one = "{n} line, keys are cut out", other = "{n} lines, keys are cut out" }
 ru = { one = "{n} строка, ключи вырезаны", few = "{n} строки, ключи вырезаны", many = "{n} строк, ключи вырезаны" }
+
+[reading]
+en = "Reading the services…"
+ru = "Читаю службы…"
+
+[your_shell_did_not_answer]
+en = "Your shell did not answer, so nothing was started."
+ru = "Ваша оболочка не ответила, поэтому ничего не запущено."
+
+[in_a_form_not_known]
+en = "Docker described the file in a form Usta does not know."
+ru = "Docker описал файл в форме, которой Usta не знает."
+
+[ask_to_restart_too]
+with = ["names", "session"]
+en = "Restart {names} too? {session} is working with it"
+ru = "Перезапустить и {names}? С этим работает {session}"
+
+[their_file_changed]
+en = "The file changed since they were started. The data stays."
+ru = "Файл изменился после их запуска. Данные останутся."
+
+[name_is_taken]
+with = ["project", "folder"]
+en = "Docker already has a project {project}, from {folder}."
+ru = "У Docker уже есть проект {project}, из {folder}."
+
+[name_is_taken_somewhere]
+with = ["project"]
+en = "Docker already has another project {project}."
+ru = "У Docker уже есть другой проект {project}."
+
+[name_it_apart]
+with = ["file"]
+en = "Give this project its own name in {file}, so that the other one stays as it is."
+ru = "Дайте этому проекту своё имя в {file}, чтобы другой остался как есть."
+
+[sees_what_sees]
+with = ["name", "other"]
+en = "{name} sees what {other} sees"
+ru = "{name} видит всё, что видит {other}"
+
+[uses_the_ssh_keys]
+with = ["name"]
+en = "{name} uses the SSH keys of this Mac"
+ru = "{name} пользуется ключами SSH этого Mac"

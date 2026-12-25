@@ -10,7 +10,7 @@ use gpui_kit::{App, Div, Entity, SharedString, Stateful, Window, div};
 
 use super::connect::{connect, sign_in, sign_in_to};
 use super::row::{Told, Way, of_a_known, of_a_server, of_a_tool};
-use super::{Checked, Connections, Tool};
+use super::{Around, Checked, Connections, Tool};
 use crate::choice::{Hang, Options, choice};
 use crate::closed::Part;
 use crate::cockpit::{Cockpit, PanelTab};
@@ -36,10 +36,15 @@ pub(crate) fn check_in(cockpit: &Entity<Cockpit>, project: ProjectId, cx: &mut A
     let Some(root) = known.state().project(project).map(|it| it.root.clone()) else {
         return;
     };
-    let claude = known.terminals().read(cx).claude_program().to_owned();
+    let terminals = known.terminals().read(cx);
+    let around = Around {
+        claude: terminals.claude_program().to_owned(),
+        shell: terminals.shell().into(),
+        root,
+    };
     let connections = known.connections().clone();
     connections.update(cx, |connections, cx| {
-        connections.check(project, root, claude, cx);
+        connections.check(project, around, cx);
     });
 }
 

@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use ade_core::{Lack, SessionId};
 use ade_project::ApprovedServices;
 use ade_services::{Act, Blueprint, Holder, Lsof, Ready, Service, Taken};
@@ -15,6 +17,7 @@ const LAST_LINES: usize = 40;
 pub(super) struct Doing {
     pub(super) act: Act,
     session: SessionId,
+    is_agreed: bool,
     is_in_the_terminal: bool,
     _prepares: Option<Task<()>>,
 }
@@ -22,6 +25,7 @@ pub(super) struct Doing {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Why {
     PortIsTaken(u16, Option<Holder>),
+    NameIsTaken(String, Option<PathBuf>),
     Said(String),
 }
 
@@ -77,21 +81,29 @@ impl ServicesView {
     }
 
     pub fn act(&mut self, act: Act, window: &mut Window, cx: &mut Context<Self>) {
-        if self.doing.is_some() {
+        self.begins(act, false, window, cx);
+    }
+
+    fn begins(&mut self, act: Act, is_agreed: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.doing.is_some() || self.is_acting_elsewhere(cx) {
             return;
         }
         let cockpit = self.cockpit.read(cx);
         let place = self
             .of
             .and_then(|project| Some((project, cockpit.place_of_services(project)?)));
-        let known = (cockpit.panel_session(), cockpit.docker(), place);
-        let (Some(session), Some(finds), Some((project, place))) = known else {
+        let known = (
+            cockpit.panel_session(),
+            cockpit.docker_for_an_act(cx),
+            place,
+        );
+        let (Some(session), Some(asks), Some((project, place))) = known else {
             return;
         };
         let approvals = cockpit.kept_approvals();
         let wanted = act.clone();
         let prepares = cx.background_spawn(async move {
-            let docker = finds().ok_or(Lack::NoProgram)?;
+            let docker = asks()?;
             let kept = approvals.map(|approvals| approvals.load_services(project));
             let kept = kept.and_then(Result::ok).flatten();
             let is_allowed =
@@ -109,10 +121,43 @@ impl ServicesView {
         self.doing = Some(Doing {
             act,
             session,
+            is_agreed,
             is_in_the_terminal: false,
             _prepares: Some(task),
         });
         self.turned(cx);
+    }
+
+    fn is_acting_elsewhere(&self, cx: &Context<Self>) -> bool {
+        let cockpit = self.cockpit.read(cx);
+        cockpit.panel_session().is_some_and(|session| {
+            let terminals = cockpit.terminals().read(cx);
+            terminals.is_running_named(session, SERVICES_TAB, cx)
+        })
+    }
+
+    fn asks_about_the_others(
+        &self,
+        act: Act,
+        restarts: &[String],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(session) = self.shared.first().filter(|_| !restarts.is_empty()) else {
+            return false;
+        };
+        let question = Question {
+            title: say::services::ask_to_restart_too(restarts.join(", "), session).into(),
+            note: say::services::their_file_changed().into(),
+            answer: say::services::start(),
+            weight: Weight::Usual,
+        };
+        let view = cx.weak_entity();
+        dialogs::ask(question, window, cx, move |window, cx| {
+            let act = act.clone();
+            let _ = view.update(cx, |view, cx| view.begins(act, true, window, cx));
+        });
+        true
     }
 
     fn turned(&mut self, cx: &mut Context<Self>) {
@@ -126,6 +171,14 @@ impl ServicesView {
         };
         let of = whose(&doing.act);
         match ready {
+            Ok((Ready::Goes(order), _))
+                if !doing.is_agreed
+                    && self.asks_about_the_others(
+                        doing.act.clone(),
+                        &order.restarts,
+                        window,
+                        cx,
+                    ) => {}
             Ok((Ready::Goes(order), _)) => {
                 let session = doing.session;
                 let is_a_shell = matches!(doing.act, Act::Shell(_));
@@ -186,6 +239,14 @@ impl ServicesView {
             Ready::Unread(why) => Trouble {
                 of,
                 why: Why::Said(why),
+            },
+            Ready::NotUnderstood => Trouble {
+                of,
+                why: Why::Said(say::services::in_a_form_not_known().to_owned()),
+            },
+            Ready::NameIsTaken { project, folder } => Trouble {
+                of,
+                why: Why::NameIsTaken(project, folder),
             },
             Ready::IsGone | Ready::Goes(_) => return self.look_again(),
         };

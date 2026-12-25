@@ -55,6 +55,8 @@ fn danger(name: &str, danger: &Danger) -> (String, Option<String>) {
             let told = say::services::sees_outside(name, folder.display());
             (told, None)
         }
+        Danger::SeesWhatSees(other) => (say::services::sees_what_sees(name, other), None),
+        Danger::UsesTheKeys => (say::services::uses_the_ssh_keys(name), None),
         Danger::SharesTheNetwork => (say::services::shares_the_network(name), None),
         Danger::RunsHere(program) => (say::services::runs_here(name, program), None),
     }

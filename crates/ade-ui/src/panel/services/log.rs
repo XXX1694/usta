@@ -234,7 +234,7 @@ impl ServicesView {
             log.takes(page);
             return;
         }
-        let Some(finds) = cockpit.docker() else {
+        let Some(finds) = cockpit.docker(cx) else {
             return;
         };
         let (project, name) = (log.project.clone(), log.name.clone());

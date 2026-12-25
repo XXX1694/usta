@@ -19,6 +19,7 @@ use std::path::PathBuf;
 
 use ade_core::ProjectId;
 use ade_services::{News, Pace, Seen, Service, Watch};
+use ade_words as say;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -31,6 +32,7 @@ use crate::cockpit::Cockpit;
 use crate::focus::Walk;
 use crate::ids;
 use crate::session::SessionView;
+use crate::widgets::empty_state;
 use acts::{Doing, Trouble};
 use allow::Asks;
 use log::OpenLog;
@@ -64,6 +66,7 @@ pub struct ServicesView {
     news: Option<(ProjectId, News)>,
     order: Vec<Key>,
     is_pointed_at: bool,
+    stands_apart: bool,
     shows_others: bool,
     shared: Vec<String>,
     watch: Option<Watch>,
@@ -106,6 +109,7 @@ impl ServicesView {
             news: None,
             order: Vec::new(),
             is_pointed_at: false,
+            stands_apart: false,
             shows_others: false,
             shared: Vec::new(),
             watch: None,
@@ -127,6 +131,10 @@ impl ServicesView {
             _hears: None,
             _follows: follows,
         }
+    }
+
+    pub fn stands_apart(&mut self) {
+        self.stands_apart = true;
     }
 
     pub fn session(&self) -> &Entity<SessionView> {
@@ -161,7 +169,8 @@ impl ServicesView {
 
     fn follow(&mut self, cx: &mut Context<Self>) {
         let cockpit = self.cockpit.read(cx);
-        let wanted = cockpit.services_in_view();
+        let is_here = cockpit.panel_is_apart() == self.stands_apart;
+        let wanted = cockpit.services_in_view().filter(|_| is_here);
         let shared = wanted.map_or(Vec::new(), |project| cockpit.who_shares_services(project));
         if self.shared != shared {
             self.shared = shared;
@@ -199,7 +208,7 @@ impl ServicesView {
         if cockpit.compose_file_of(project).is_none() {
             return;
         }
-        let docker = cockpit.docker();
+        let docker = cockpit.docker(cx);
         let (Some(finds), Some(place)) = (docker, cockpit.place_of_services(project)) else {
             return;
         };
@@ -296,6 +305,9 @@ impl Render for ServicesView {
         let news = self.news.as_ref().map(|(_, news)| news.clone());
         let is_listed = matches!(news, Some(News::Seen(_)));
         let body = match news {
+            None if self.watch.is_some() => {
+                empty_state(say::services::reading(), None, cx).into_any_element()
+            }
             None => div().into_any_element(),
             Some(News::Lacks {
                 lack,

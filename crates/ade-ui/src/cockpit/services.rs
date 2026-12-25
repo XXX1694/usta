@@ -4,16 +4,15 @@ use std::sync::Arc;
 
 use ade_core::{AgentStatus, ProjectId, SessionId, TaskSession};
 use ade_project::Approvals;
-use ade_services::{Docker, News, Order, Page, Place, compose_file};
+use ade_services::{News, Order, Page, Place, compose_file};
 use gpui_kit::{App, AppContext as _, Context, Entity, Task, Window};
 
+use super::docker::Asking;
 use super::{Cockpit, PanelTab};
 use crate::closed::Part;
 use crate::connections::Connections;
 use crate::sources::{Place as SourcePlace, Sources};
 use crate::terminals::{SERVICE_SHELL_TAB, SERVICES_TAB, Terminals};
-
-pub type FindsDocker = Arc<dyn Fn() -> Option<Docker> + Send + Sync>;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Chosen {
@@ -26,7 +25,7 @@ enum Chosen {
 pub(super) struct Services {
     sources: Entity<Sources>,
     connections: Entity<Connections>,
-    finds: Option<FindsDocker>,
+    pub(super) asking: Asking,
     pretended: HashMap<ProjectId, News>,
     logs: HashMap<(ProjectId, String), Arc<Page>>,
     files: HashMap<ProjectId, PathBuf>,
@@ -46,7 +45,7 @@ impl Services {
         Self {
             sources,
             connections,
-            finds: None,
+            asking: Asking::default(),
             pretended: HashMap::new(),
             logs: HashMap::new(),
             files: HashMap::new(),
@@ -81,21 +80,6 @@ impl Cockpit {
 
     pub fn connections(&self) -> &Entity<Connections> {
         &self.services.connections
-    }
-
-    pub fn may_ask_docker(&mut self, cx: &mut Context<Self>) {
-        self.services.finds = Some(Arc::new(Docker::locate));
-        let connections = &self.services.connections;
-        connections.update(cx, |connections, _| connections.may_look_around());
-    }
-
-    pub fn use_docker(&mut self, finds: FindsDocker, cx: &mut Context<Self>) {
-        self.services.finds = Some(finds);
-        cx.notify();
-    }
-
-    pub fn docker(&self) -> Option<FindsDocker> {
-        self.services.finds.clone()
     }
 
     pub fn pretend_services(
@@ -205,10 +189,11 @@ impl Cockpit {
             let status = session.agent_status;
             matches!(status, AgentStatus::Working | AgentStatus::NeedsYou)
         };
+        let open = self.panel_session();
         let sessions = self.state.sessions().iter();
         sessions
             .filter(|session| session.project_id == Some(project))
-            .filter(|session| Some(session.id) != self.selected && is_at_work(session))
+            .filter(|session| Some(session.id) != open && is_at_work(session))
             .map(|session| session.shown_title().to_owned())
             .collect()
     }
@@ -277,7 +262,7 @@ impl Cockpit {
     }
 
     pub fn look_for_services(&mut self, is_shown: bool, cx: &mut Context<Self>) {
-        let may_look = is_shown && Part::Links.is_open() && self.services.finds.is_some();
+        let may_look = is_shown && Part::Links.is_open() && self.services.asking.may_be_asked();
         let session = self.session_of_the_panel().filter(|_| may_look);
         let wanted = session.and_then(|session| self.state.project_of(session));
         let wanted = wanted.cloned();

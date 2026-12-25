@@ -5,7 +5,7 @@ use std::sync::Arc;
 use ade_core::{AgentStatus, BusEvent, Program, Project, ProjectId};
 use ade_services::Docker;
 use ade_ui::cockpit::Cockpit;
-use ade_ui::connections::Tools;
+use ade_ui::connections::{Around, Tools};
 use ade_ui::{Shell, ids};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
@@ -57,7 +57,7 @@ fn desk(cx: &mut TestAppContext) -> (Desk, &mut VisualTestContext) {
     feed(&shell, cx, events);
     let cockpit = cockpit(&shell, cx);
     cockpit.update(cx, |cockpit, cx| {
-        let finds = move |_: &str| Tools {
+        let finds = move |_: &Around| Tools {
             claude: Some(Program::at(claude.clone())),
             github: Some(Program::at(github.clone())),
             gitlab: None,
