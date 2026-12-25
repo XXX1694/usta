@@ -14,6 +14,7 @@ mod open;
 mod place;
 pub mod rank;
 mod save;
+pub mod search;
 mod spans;
 mod stamp;
 mod start;

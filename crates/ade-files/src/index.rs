@@ -29,7 +29,7 @@ impl Drop for Handful<'_> {
     }
 }
 
-fn walk(root: &Path, with_ignored: bool) -> WalkBuilder {
+pub(crate) fn walk(root: &Path, with_ignored: bool) -> WalkBuilder {
     let mut walk = WalkBuilder::new(root);
     walk.standard_filters(false)
         .hidden(false)
@@ -83,7 +83,7 @@ impl Files {
     }
 }
 
-fn file_in(root: &Path, entry: &DirEntry) -> Option<String> {
+pub(crate) fn file_in(root: &Path, entry: &DirEntry) -> Option<String> {
     let is_folder = entry.file_type().is_none_or(|kind| kind.is_dir());
     if is_folder || entry.file_name() == OF_THE_FINDER {
         return None;

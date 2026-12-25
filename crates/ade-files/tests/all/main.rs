@@ -14,6 +14,7 @@ mod other_disks;
 mod race;
 mod rank;
 mod saves;
+mod search;
 mod spans;
 mod support;
 mod tree;
