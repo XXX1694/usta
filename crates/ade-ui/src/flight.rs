@@ -69,14 +69,6 @@ pub(crate) fn flying(words: impl IntoElement, air: Air) -> Flying {
     }
 }
 
-impl IntoElement for Flying {
-    type Element = Self;
-
-    fn into_element(self) -> Self {
-        self
-    }
-}
-
 impl Element for Flying {
     type RequestLayoutState = ();
     type PrepaintState = ();
