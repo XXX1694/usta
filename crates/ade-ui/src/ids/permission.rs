@@ -28,3 +28,15 @@ pub fn allowed_command(id: EventId) -> ElementId {
 pub fn decided_now(id: EventId) -> ElementId {
     scoped("decided-now", id.to_string())
 }
+
+pub fn plan_steps(id: EventId) -> ElementId {
+    scoped("plan-steps", id.to_string())
+}
+
+pub fn plan_step(id: EventId, step: usize) -> ElementId {
+    ElementId::from((scoped("plan-step", id.to_string()), step.to_string()))
+}
+
+pub fn plan_note(id: EventId, step: usize) -> ElementId {
+    ElementId::from((scoped("plan-note", id.to_string()), step.to_string()))
+}

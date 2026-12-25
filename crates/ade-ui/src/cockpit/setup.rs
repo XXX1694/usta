@@ -142,6 +142,10 @@ pub(super) struct Setups {
 }
 
 impl Cockpit {
+    pub(super) fn home(&self) -> Option<PathBuf> {
+        self.setups.home.clone()
+    }
+
     pub fn use_home(&mut self, home: PathBuf, cx: &mut Context<Self>) {
         self.setups.home = Some(home);
         let projects: Vec<ProjectId> = self.state.projects().iter().map(|known| known.id).collect();
