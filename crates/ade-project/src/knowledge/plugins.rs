@@ -82,7 +82,7 @@ fn installed(places: &Places) -> Result<Map<String, Value>, Unread> {
 
 fn beside_the_skills(places: &Places, state: &State) -> Vec<PathBuf> {
     let shared = places.folder.join(".claude").join(SKILLS);
-    let shared = Some(shared).filter(|_| state.is_trusted());
+    let shared = state.is_trusted().then_some(shared);
     let mut folders: Vec<PathBuf> = std::iter::once(places.config.join(SKILLS))
         .chain(shared)
         .filter_map(|folder| fs::read_dir(folder).ok())
