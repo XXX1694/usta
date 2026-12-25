@@ -6,8 +6,11 @@ mod crowd;
 mod drawings;
 mod invoices;
 mod long;
+mod minute;
+mod minute_steps;
 mod moves;
 mod offline;
+mod opening;
 mod others;
 mod pair;
 mod phones;
@@ -28,7 +31,8 @@ use std::time::Duration;
 
 use chrono::{DateTime, TimeDelta, Utc};
 
-pub use beat::Call;
+pub use beat::{Call, Shows, Telling};
+pub use minute::{MINUTE_TASK, minute};
 pub use player::{Called, Played, Player};
 
 use crate::bus::BusEvent;

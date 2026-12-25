@@ -35,4 +35,11 @@ impl Shell {
             }
         })
     }
+
+    pub(super) fn keeps_the_keyboard(window: &mut Window, cx: &mut Context<Self>) -> Subscription {
+        cx.on_focus_lost(window, |this, window, cx| {
+            let page = this.cockpit.read(cx).page_focus().clone();
+            window.focus(&page, cx);
+        })
+    }
 }

@@ -38,6 +38,7 @@ const TEXT: &str = "USTA_TEXT";
 const TONGUE: &str = "USTA_TONGUE";
 const DENSITY: &str = "USTA_DENSITY";
 const MOTION: &str = "USTA_MOTION";
+const TIPS: &str = "USTA_TIPS";
 #[cfg(all(feature = "driver", debug_assertions))]
 const STRETCH: &str = "USTA_STRETCH";
 const ABLE: bool = cfg!(all(feature = "driver", debug_assertions));
@@ -131,6 +132,10 @@ pub fn pretended_team() -> Option<String> {
 pub fn pretended_tongue() -> Option<Tongue> {
     let code = std::env::var(TONGUE).ok()?;
     is_driven().then(|| Tongue::of_code(&code)).flatten()
+}
+
+pub fn wants_tips() -> bool {
+    is_driven() && std::env::var_os(TIPS).is_some_and(|value| !value.is_empty())
 }
 
 pub fn pretended_look() -> Option<String> {

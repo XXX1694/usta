@@ -20,6 +20,7 @@ use crate::segmented::{Segment, segmented};
 use crate::shortcuts::ShowBoard;
 use crate::team::measure::width_of;
 use crate::theme::layout;
+use crate::tips::{self, Tip};
 use crate::tokens::{Type, face, press, size, space, width};
 use crate::widgets::{empty_state, inline_icon};
 use crate::words::Words as _;
@@ -192,6 +193,10 @@ pub(super) fn preview(
         .children(strip)
         .children(left_a_port(panel, session.id, cx))
         .child(div().flex_1().min_h_0().child(stage.body))
+        .children(
+            tips::line(Tip::TouchTheScreen, &panel.cockpit, cx)
+                .map(|tip| div().flex_none().px(space::S5).child(tip)),
+        )
         .when(!steps.is_empty(), |body| {
             body.child(verification::verification(&steps, cx))
         })

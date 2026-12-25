@@ -12,6 +12,7 @@ use crate::look;
 use crate::look::shelf::{self, Shelf};
 use crate::offscreen;
 use crate::outbox::Outbox;
+use crate::shortcuts;
 use crate::sight;
 use crate::text_size;
 use crate::toasts::{self, Toast};
@@ -197,6 +198,7 @@ fn take(current: Prefs, file: PathBuf, cx: &mut App) {
     prefs.current = current;
     prefs.file = Some(file);
     prefs.problem = None;
+    shortcuts::follow(cx);
     cx.refresh_windows();
 }
 
@@ -253,6 +255,7 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     let motion_changed = prefs.current.reduce_motion != wanted.reduce_motion;
     let look_changed = prefs.current.look != wanted.look;
     let text_changed = prefs.current.text_size != wanted.text_size;
+    let keys_changed = prefs.current.keys != wanted.keys;
     let density_changed = prefs.current.density != wanted.density;
     prefs.current = wanted.clone();
     if motion_changed {
@@ -266,6 +269,9 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     }
     if text_changed {
         text_size::follow(wanted.text_size, cx);
+    }
+    if keys_changed {
+        shortcuts::follow(cx);
     }
     if density_changed {
         text_size::follow_density(wanted.density, cx);

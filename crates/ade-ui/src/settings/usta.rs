@@ -10,7 +10,7 @@ use crate::cockpit::Cockpit;
 use crate::page::{self, Aside, Leaf};
 use crate::tokens::{press, space};
 use crate::words::Words as _;
-use crate::{about, ids, release};
+use crate::{about, ids, release, tips};
 
 pub(super) fn usta(
     leaf: Leaf,
@@ -47,6 +47,14 @@ pub(super) fn usta(
         ),
     ];
     rows.extend(history);
+    rows.extend((!chosen.hints.is_fresh()).then(|| {
+        let again = Button::new(ids::SETTINGS_HINTS)
+            .label(say::tips::show_again())
+            .word(cx.theme().foreground, cx)
+            .mr(-press::PAD)
+            .on_click(|_, _, cx| tips::show_again(cx));
+        page::setting(say::tips::hints, Aside::default(), again, cx)
+    }));
     rows.extend(journal::folder().map(|folder| {
         let show = Button::new(ids::SETTINGS_LOG)
             .label(say::settings::show_log())

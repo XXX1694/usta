@@ -7,7 +7,7 @@ use ade_words as say;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants};
 use gpui_kit::component::dialog::{Dialog, DialogEntrance};
 use gpui_kit::component::input::InputState;
-use gpui_kit::component::{ActiveTheme, StyledExt, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, WindowExt as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, FocusHandle, SharedString, TestSupportExt, Window, div};
 
@@ -88,30 +88,6 @@ pub fn ask_with_another_way(
     let mut choice = Choice::new(question.answer, question.weight, answered, cx);
     choice.other = Some(Other::new(label, Weight::Usual, taken, cx));
     put(question.title, question.note, choice, window, cx);
-}
-
-pub fn tell_with_another_way(
-    question: Question,
-    told: SharedString,
-    label: &'static str,
-    window: &mut Window,
-    cx: &mut App,
-    answered: impl Fn(&mut Window, &mut App) + 'static,
-    taken: impl Fn(&mut Window, &mut App) + 'static,
-) {
-    let mut choice = Choice::new(question.answer, question.weight, answered, cx);
-    choice.other = Some(Other::new(label, Weight::Usual, taken, cx));
-    let first = choice.yes.clone();
-    let note = question.note;
-    let body = move |cx: &App| {
-        v_flex()
-            .w_full()
-            .gap(space::S3)
-            .child(told_text(told.clone(), cx))
-            .child(note.clone())
-    };
-    open(question.title, body, choice, window, cx);
-    first.focus(window, cx);
 }
 
 pub struct Decision {

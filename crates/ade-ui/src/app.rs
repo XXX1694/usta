@@ -1,9 +1,7 @@
 use std::path::PathBuf;
 
 use ade_core::journal::Pen;
-use ade_core::{
-    BusSubscription, DemoFeed, EventBus, Layout, Scene, allow_many_files, journal, time,
-};
+use ade_core::{BusSubscription, EventBus, Layout, Scene, allow_many_files, journal, time};
 use ade_mcp::Toolbox;
 use anyhow::{Context as _, Result};
 use gpui_kit::{
@@ -34,7 +32,7 @@ use crate::tongue;
 use crate::trouble::report::Versions;
 use crate::{
     about, assets, carried, gallery, hearing, history, layout_memory, prefs, projects, quit,
-    release, shortcuts, smoke, storage, terminal, theme, tools,
+    release, shortcuts, smoke, storage, terminal, theme, tips, tools,
 };
 
 const APP_ID: &str = "dev.usta.app";
@@ -99,15 +97,8 @@ pub fn run(launch: Launch) -> Result<()> {
     let subscription = bus.subscribe();
     let pretend = launch.demo.then(|| match launch.scene {
         Some(scene) => stage::toolbox_for(scene),
-        None => stage::demo_toolbox(&bus),
+        None => stage::scene_toolbox(),
     });
-    let demo = pretend
-        .clone()
-        .filter(|_| launch.scene.is_none())
-        .map(|toolbox| {
-            runtime.spawn(stage::hand_out(bus.subscribe(), toolbox));
-            runtime.spawn(DemoFeed::new(bus.clone()).run())
-        });
     let host = launch.bridge_home().zip(launch.store_path());
     let host = host.and_then(|(home, store)| {
         terminals::link_to_the_host(runtime.handle(), &home, &store, &bus)
@@ -146,9 +137,6 @@ pub fn run(launch: Launch) -> Result<()> {
                 script.play(cx);
             }
         });
-    if let Some(demo) = demo {
-        demo.abort();
-    }
     drop(claimed);
     Ok(())
 }
@@ -211,8 +199,12 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
     }
     if launch.demo && launch.scene.is_none() {
         demo::stand_here(cx);
+        demo::open_through(demo::another_usta, cx);
     } else if !launch.smoke {
         demo::open_through(demo::another_usta, cx);
+        if launch.scene.is_none() || offscreen::wants_tips() {
+            tips::begin(cx);
+        }
         if !offscreen::is_driven() {
             sounds::play_aloud(cx);
         }
@@ -337,7 +329,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
                 cockpit.tell_of_a_copy(copies, cx);
             }
         });
-        if !launch.smoke && launch.scene.is_none() {
+        if !launch.smoke && !launch.demo {
             cockpit.update(cx, |cockpit, cx| {
                 cockpit.read_greetings_from(ade_bridge::config_file());
                 cockpit.feel_the_connection(std::sync::Arc::new(ade_bridge::reaches_claude));
@@ -350,9 +342,10 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
                 stage::set(scene, &shell, toolbox, &bus, cx);
                 stage::remembers(scene, &cockpit, cx);
             }
-            (Some(toolbox), None) => {
+            (Some(toolbox), None) if launch.smoke => {
                 cockpit.update(cx, |cockpit, cx| cockpit.use_tools(toolbox, None, cx));
             }
+            (Some(toolbox), None) => stage::begin(&shell, toolbox, &bus, window, cx),
             (None, _) => {}
         }
         shortcuts::bind(&shell, window, cx);

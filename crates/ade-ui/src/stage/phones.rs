@@ -2,9 +2,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use ade_core::{
-    BusEvent, BusRecv, BusSubscription, EventBus, ProjectId, Scene, SessionId, TaskSession,
-};
+use ade_core::{EventBus, Scene};
 use ade_devices::{Beats, Device, DeviceError};
 use ade_mcp::{DemoMachine, Listed, Machine, ThisMac, Toolbox};
 
@@ -13,9 +11,7 @@ use crate::offscreen;
 
 pub(super) const PHONE: &str = ade_devices::DEMO_PHONE;
 const BOTH: [&str; 2] = ["ios:harbor-17-pro", "android:harbor-pixel"];
-const PROJECT: &str = "harbor_app";
 const FOLDER: &str = "usta-demo";
-const MOST: usize = 4;
 const UNHEARD: usize = 16;
 const AN_ACT: Duration = Duration::from_millis(180);
 const A_LOOK: Duration = Duration::from_millis(240);
@@ -128,39 +124,4 @@ fn beats() -> &'static Beats {
         };
         beats.with_acts_of(AN_ACT)
     })
-}
-
-pub async fn hand_out(mut heard: BusSubscription, toolbox: Toolbox) {
-    let mut project: Option<ProjectId> = None;
-    let mut holders: VecDeque<SessionId> = VecDeque::new();
-    loop {
-        match heard.recv().await {
-            BusRecv::Event(BusEvent::Project(known)) if known.name == PROJECT => {
-                project = Some(known.id);
-            }
-            BusRecv::Event(BusEvent::Session(session)) if wants_one(&session, project) => {
-                if !holders.contains(&session.id) {
-                    give(&toolbox, &mut holders, session.id);
-                }
-            }
-            BusRecv::Closed => return,
-            _ => {}
-        }
-    }
-}
-
-fn wants_one(session: &TaskSession, project: Option<ProjectId>) -> bool {
-    project.is_some() && session.project_id == project && session.is_active()
-}
-
-fn give(toolbox: &Toolbox, holders: &mut VecDeque<SessionId>, session: SessionId) {
-    if holders.len() >= MOST
-        && let Some(oldest) = holders.pop_front()
-    {
-        toolbox.close(oldest);
-    }
-    match toolbox.hand_over(session, PHONE) {
-        Ok(()) => holders.push_back(session),
-        Err(error) => tracing::warn!(%error, "the demo phone was not handed over"),
-    }
 }

@@ -99,12 +99,16 @@ pub fn entering(element: impl IntoElement, id: ElementId, cx: &App) -> AnyElemen
     entering_in(motion::WORDS_COME, body, id, cx)
 }
 
+pub fn eased(length: Duration) -> Animation {
+    Animation::new(length).with_easing(ease_out)
+}
+
 pub fn entering_in(length: Duration, body: Div, id: ElementId, cx: &App) -> AnyElement {
     if cx.reduce_motion() {
         return body.relative().into_any_element();
     }
-    let comes = Animation::new(length).with_easing(ease_out);
-    body.with_animation(id, comes, risen).into_any_element()
+    body.with_animation(id, eased(length), risen)
+        .into_any_element()
 }
 
 #[derive(Clone)]

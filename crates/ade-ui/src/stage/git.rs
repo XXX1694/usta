@@ -38,6 +38,13 @@ pub(super) fn view_of(session: &TaskSession, timeline: Option<&Timeline>) -> Git
     }
 }
 
+pub(super) fn after_the_commit(session: &TaskSession) -> GitView {
+    GitView {
+        remote: false,
+        ..view_of(session, None)
+    }
+}
+
 fn status(file: &FileDiff) -> FileStatus {
     let kind = Some(file.kind);
     FileStatus {
