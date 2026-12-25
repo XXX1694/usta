@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use super::*;
 use crate::activity::ActivityItem;
 use crate::asked::AskedKind;
+use crate::beside::Beside;
 use crate::change::SessionChange;
 use crate::checkpoint::{Checkpoint, CheckpointNews, GoBack, Moment};
 use crate::forge::{Followed, Repo};
@@ -21,9 +22,10 @@ use crate::spent::AgentSpent;
 use crate::time;
 use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
 
-const KINDS: [&str; 18] = [
+const KINDS: [&str; 19] = [
     "activity",
     "agent_spent",
+    "beside",
     "change",
     "checkpoint",
     "forge",
@@ -56,6 +58,7 @@ fn name(event: &BusEvent) -> &'static str {
         BusEvent::GoBack(_) => "go_back",
         BusEvent::Proof(_) => "proof",
         BusEvent::AgentSpent(..) => "agent_spent",
+        BusEvent::Beside(..) => "beside",
         BusEvent::Forge(..) => "forge",
         BusEvent::Change(..) => "change",
         BusEvent::QueueTask(_) => "queue_task",
@@ -142,6 +145,13 @@ fn one_of_each() -> Vec<BusEvent> {
         })),
         BusEvent::Proof(Arc::new(proof)),
         BusEvent::AgentSpent(id, Arc::new(AgentSpent::default())),
+        BusEvent::Beside(
+            id,
+            Arc::new(Beside {
+                agent: "a3b2".to_owned(),
+                text: "heron".to_owned(),
+            }),
+        ),
         BusEvent::Forge(id, Some(Arc::new(followed))),
         BusEvent::Change(id, Arc::new(SessionChange::Model("Opus".to_owned()))),
         BusEvent::SessionDeleted(id),

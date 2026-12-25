@@ -72,7 +72,9 @@ pub use asked::PLAN_TOOL;
 pub use doorstep::Doorstep;
 pub use error::BridgeError;
 pub use event::{BackgroundTask, Common, ContextWindow, HookEvent, HookKind, ToolCall};
-pub use forwarder::{Forwarder, SESSION_HEADER, SESSION_VARIABLE, new_token, quote};
+pub use forwarder::{
+    Forwarder, NO_SUGGESTIONS, SESSION_HEADER, SESSION_VARIABLE, new_token, quote,
+};
 pub use greeting::{Greeting, config_file, greeting};
 pub use halts::Halts;
 pub use install::{Health, Installer, OBSERVED};

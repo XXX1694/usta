@@ -10,6 +10,7 @@ use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 use tokio::sync::{broadcast, mpsc};
 
 use crate::activity::ActivityItem;
+use crate::beside::Beside;
 use crate::change::SessionChange;
 use crate::checkpoint::{CheckpointNews, GoBack};
 use crate::forge::Followed;
@@ -42,6 +43,7 @@ pub enum BusEvent {
     GoBack(Arc<GoBack>),
     Proof(Arc<Proof>),
     AgentSpent(SessionId, Arc<AgentSpent>),
+    Beside(SessionId, Arc<Beside>),
     Forge(SessionId, Option<Arc<Followed>>),
     Change(SessionId, Arc<SessionChange>),
     QueueTask(Arc<QueuedTask>),
@@ -65,6 +67,7 @@ impl BusEvent {
             | BusEvent::GoBack(_)
             | BusEvent::Proof(_)
             | BusEvent::AgentSpent(..)
+            | BusEvent::Beside(..)
             | BusEvent::Forge(..)
             | BusEvent::Change(..)
             | BusEvent::QueueTask(_)

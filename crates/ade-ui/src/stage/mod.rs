@@ -6,6 +6,7 @@ mod memory;
 mod minute;
 mod phones;
 mod services;
+mod side_talk;
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -20,7 +21,7 @@ use gpui_kit::{App, Context, Entity, Global, Task};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use crate::bridge;
-use crate::cockpit::{Cockpit, ForTheStage, PanelTab};
+use crate::cockpit::{Cockpit, ForTheStage, PanelTab, question_beside};
 use crate::demo;
 use crate::glass::Screen;
 use crate::panel::Panel;
@@ -239,6 +240,9 @@ fn hear(mut prompts: UnboundedReceiver<ForTheStage>, cx: &mut Context<Stage>) ->
         while let Some(heard) = prompts.recv().await {
             let heard = this.update(cx, |stage, cx| match heard {
                 ForTheStage::Commit(session) => stage.commits(session, cx),
+                ForTheStage::Prompt(session, text) if question_beside(&text).is_some() => {
+                    Stage::answers_beside(session, cx);
+                }
                 ForTheStage::Prompt(_, text) if text.starts_with(COMMAND) => {}
                 ForTheStage::Prompt(session, text) => {
                     let events = stage.player.prompt(session, &text);

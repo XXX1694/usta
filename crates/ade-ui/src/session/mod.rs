@@ -53,6 +53,7 @@ mod setting;
 mod settling;
 pub(crate) mod sheet;
 pub(crate) mod shelf;
+mod side_talk;
 pub(crate) mod slash;
 pub(crate) mod slash_list;
 mod standing;
@@ -160,6 +161,7 @@ pub struct SessionView {
     pair: pair::Paired,
     life: life::Life,
     triage: Option<WeakEntity<Triage>>,
+    side_sheet: side_talk::SideSheet,
     _subscriptions: [Subscription; 10],
 }
 
@@ -289,6 +291,7 @@ impl SessionView {
             pair: pair::Paired::default(),
             life: life::Life::default(),
             triage: None,
+            side_sheet: side_talk::SideSheet::default(),
             _subscriptions: subscriptions,
         }
     }
@@ -337,6 +340,7 @@ impl Render for SessionView {
         self.hide_what_is_told_below(cx);
         self.begin_frame();
         let sheet = self.sheet();
+        let side_sheet = self.side_sheet(&session, sheet, window, cx);
         v_flex()
             .relative()
             .size_full()
@@ -375,7 +379,8 @@ impl Render for SessionView {
                             .map(|queue| sheet.row(None, queue)),
                     )
                     .children(has_a_line.then(|| self.status(&session, since, window, cx)))
-                    .child(sheet.row(None, composer::composer(self, &session, window, cx))),
+                    .child(sheet.row(None, composer::composer(self, &session, window, cx)))
+                    .children(side_sheet),
             )
             .into_any_element()
     }

@@ -29,7 +29,7 @@ pub use menu::*;
 pub use own::Layout;
 pub use refused::{Refusal, shown};
 pub use step::*;
-pub use talk::ContinueApart;
+pub use talk::{AskOnTheSide, ContinueApart};
 pub use text::{LargerText, SmallerText, UsualText};
 
 actions!(
@@ -95,6 +95,7 @@ fn usual_bindings() -> Vec<KeyBinding> {
         .chain(beside::bindings())
         .chain(ide::bindings())
         .chain(menu::bindings())
+        .chain(talk::bindings())
         .chain(text::bindings())
         .collect()
 }

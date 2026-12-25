@@ -56,6 +56,7 @@ mod services;
 mod setup;
 mod sharing;
 mod side;
+mod side_talk;
 mod slots;
 mod small;
 mod spoken;
@@ -118,6 +119,7 @@ pub use review::{GitAction, GitNote};
 pub use run::RunState;
 pub(crate) use server::TAKES_LONG;
 pub use setup::{ProjectSetup, Saved};
+pub use side_talk::{Answered, SideQuestion, question_beside};
 pub use slots::{Along, Fork, Forks, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use spoken::{SpokenPlace, Talked};
 pub use stand_in::ForTheStage;
@@ -204,6 +206,7 @@ pub struct Cockpit {
     small: small::Small,
     stand_ins: stand_in::StandIns,
     at_the_host: queued::AtTheHost,
+    side_talks: side_talk::SideTalks,
     _pump: Option<Task<()>>,
     _events: [Subscription; 3],
 }
@@ -284,6 +287,7 @@ impl Cockpit {
             small: small::Small::default(),
             stand_ins: stand_in::StandIns::default(),
             at_the_host: queued::AtTheHost::default(),
+            side_talks: side_talk::SideTalks::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [
                 terminal_events,
@@ -402,6 +406,7 @@ impl Cockpit {
         self.hear_the_points(&batch, cx);
         self.follow_edits(&batch);
         self.hear_proofs(&batch);
+        self.hear_what_is_beside(&batch, cx);
         self.hear_prs(&batch, cx);
         self.hear_commits(&batch);
         self.show_the_first_work(cx);

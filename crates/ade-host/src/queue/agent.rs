@@ -57,7 +57,8 @@ impl Drive {
         let command = command.unwrap_or_else(|| kit.starts(session));
         let options = SpawnOptions::new(command)
             .in_directory(&session.project_root)
-            .with_env(ade_bridge::SESSION_VARIABLE, session.id.to_string());
+            .with_env(ade_bridge::SESSION_VARIABLE, session.id.to_string())
+            .with_env(ade_bridge::NO_SUGGESTIONS.0, ade_bridge::NO_SUGGESTIONS.1);
         let mut options = of_its_copy(options, session, self.port_of(session));
         for (name, value) in &kit.pins {
             options = options.with_env(name, value);

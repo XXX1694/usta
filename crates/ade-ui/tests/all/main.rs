@@ -191,6 +191,7 @@ mod sharing;
 mod shelf;
 mod shelf_waiting;
 mod side_panel;
+mod side_talk;
 mod sidebar_keys;
 mod sidebar_order;
 mod sizes;

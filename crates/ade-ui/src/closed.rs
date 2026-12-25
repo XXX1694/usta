@@ -20,6 +20,7 @@ pub enum Part {
     Links,
     Triage,
     Fork,
+    SideTalk,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -48,11 +49,17 @@ const OF_THE_LINKS: &[&str] = &[
 const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
 
 impl Part {
-    pub const ALL: [Part; 4] = [Part::Code, Part::Links, Part::Triage, Part::Fork];
+    pub const ALL: [Part; 5] = [
+        Part::Code,
+        Part::Links,
+        Part::Triage,
+        Part::Fork,
+        Part::SideTalk,
+    ];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Triage | Part::Fork => !IS_RELEASED.get(),
+            Part::Code | Part::Triage | Part::Fork | Part::SideTalk => !IS_RELEASED.get(),
             Part::Links => true,
         }
     }
@@ -70,6 +77,11 @@ impl Part {
             },
             Part::Fork => Behind {
                 actions: &["usta::ContinueApart"],
+                ..NOTHING
+            },
+            Part::SideTalk => Behind {
+                actions: &["usta::AskOnTheSide"],
+                marks: &[ids::SIDE_SHEET],
                 ..NOTHING
             },
             Part::Code => NOTHING,

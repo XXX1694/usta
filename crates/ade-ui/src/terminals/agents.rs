@@ -74,7 +74,9 @@ impl Terminals {
     pub(super) fn options(&self, session: SessionId, launch: &Launch) -> SpawnOptions {
         let mut options = SpawnOptions::new(launch.command.clone()).in_directory(&launch.directory);
         if launch.origin.is_told_in_the_chat() {
+            let (name, value) = ade_bridge::NO_SUGGESTIONS;
             options = options.with_scrollback(HISTORY_BESIDE_THE_CHAT);
+            options = options.with_env(name, value);
         }
         if launch.origin.is_agent() {
             options = options.with_env(ade_bridge::SESSION_VARIABLE, session.to_string());

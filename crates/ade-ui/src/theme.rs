@@ -56,6 +56,7 @@ pub mod layout {
     pub const NOTE_SHARE: f32 = 0.45;
     pub const DETAIL_LINES: usize = 28;
     pub const GOAL_LINES: usize = 2;
+    pub const SIDE_QUESTION_LINES: usize = 3;
     pub const TOAST_LINES: usize = 3;
     pub const PR_TITLE_LINES: usize = 3;
     pub const COMMENT_LINES: usize = 6;

@@ -178,7 +178,7 @@ impl Cockpit {
         if self.has_open_card(session.id) {
             return Some(SendBlock::CardOpen);
         }
-        if self.agent_link(session) != Link::Heard {
+        if self.agent_link(session) != Link::Heard || self.is_asked_beside(id) {
             return Some(SendBlock::NotHeard);
         }
         let may_ask = self.asks_in_the_terminal(id) || self.lies_unseen(id);
