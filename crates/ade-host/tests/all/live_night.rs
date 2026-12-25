@@ -93,13 +93,13 @@ impl Ground {
     }
 
     fn outfit(&self) -> Outfit {
-        phone: NightPhone::default(),
         let installer = Installer::new(Forwarder::at(self.data.path()));
         let mut kit = Kit::plain(env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_owned()));
         kit.status_line = Some(installer.for_one_session());
         Outfit {
             kit,
             worktrees: self.root.join("worktrees"),
+            phone: NightPhone::default(),
         }
     }
 
