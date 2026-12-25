@@ -176,6 +176,7 @@ mod sounds;
 mod spoken_search;
 mod starts;
 mod status_line;
+mod steady;
 mod still_text;
 mod storage;
 mod subagent_answers;

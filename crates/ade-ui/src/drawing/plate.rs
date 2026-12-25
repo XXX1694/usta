@@ -11,7 +11,7 @@ use gpui_kit::{
     Pixels, Role, StyledText, Task, TestSupportExt, Window, canvas, div, px,
 };
 
-use super::laid::{Laying, Sheet, lay};
+use super::laid::{Laying, Sheet, guesses, lay};
 use super::lit::{Lit, part_at, stop_at};
 use super::paint::{Easel, Show};
 use super::reading::reading;
@@ -72,7 +72,13 @@ pub(super) fn shown(figure: &Figure, part: Part, elapsed: Duration) -> Show {
 
 impl Plate {
     pub(crate) fn new(id: ElementId, sheet: Sheet, arrives: bool, cx: &mut Context<Self>) -> Self {
-        cx.on_release(|plate, cx| plate.raster.forget(cx)).detach();
+        cx.on_release(|plate, cx| {
+            plate.raster.forget(cx);
+            if let Some(laying) = plate.laying.take() {
+                laying.detach();
+            }
+        })
+        .detach();
         Self {
             id,
             sheet,
@@ -274,6 +280,7 @@ impl Plate {
 impl Render for Plate {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(figure) = self.figure.clone() else {
+            guesses(cx);
             return div()
                 .w_full()
                 .h(self.sheet.guess(self.room))

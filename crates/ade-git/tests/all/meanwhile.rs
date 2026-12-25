@@ -306,10 +306,11 @@ fn a_merge_whose_changes_somebody_took_back_is_never_made() {
                 takes_the_changes_back(repo, way);
             });
             let what = format!("{hook} {}", way[0]);
-            assert!(
-                matches!(ended, Err(GitError::Disturbed)),
-                "{what}: {ended:?}"
-            );
+            let is_told = match way[0] {
+                "stash" => matches!(ended, Err(GitError::DisturbedWhileHidden)),
+                _ => matches!(ended, Err(GitError::Disturbed)),
+            };
+            assert!(is_told, "{what}: {ended:?}");
             assert_eq!(
                 repo.git(&["rev-parse", "HEAD"]),
                 head,
