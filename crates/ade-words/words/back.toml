@@ -228,4 +228,4 @@ ru = "Вернуться к {at}…"
 
 [command_also]
 en = "undo restore files checkpoint return"
-ru = "вернуть откатить отменить файлы точка"
+ru = "вернуть откатить отменить файлы точка undo restore"

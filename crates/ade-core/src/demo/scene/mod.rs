@@ -17,6 +17,7 @@ mod receipts_crew;
 mod receipts_long;
 mod receipts_steps;
 mod receipts_talk;
+mod returns;
 mod sign_in;
 mod splits;
 mod splits_crew;
@@ -29,6 +30,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 
 pub use beat::Call;
 pub use player::{Called, Played, Player};
+pub use returns::Returns;
 
 use crate::bus::BusEvent;
 use crate::ids::SessionId;
@@ -60,6 +62,8 @@ pub enum Scene {
     TeamNamed,
     TeamLong,
     TeamCrowd,
+    Return,
+    ReturnBusy,
 }
 
 pub struct Staged {
@@ -68,10 +72,11 @@ pub struct Staged {
     pub phone: Option<SessionId>,
     pub turns: Vec<(SessionId, Duration)>,
     pub player: Player,
+    pub returns: Returns,
 }
 
 impl Scene {
-    pub const ALL: [Scene; 21] = [
+    pub const ALL: [Scene; 23] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
@@ -93,6 +98,8 @@ impl Scene {
         Scene::TeamNamed,
         Scene::TeamLong,
         Scene::TeamCrowd,
+        Scene::Return,
+        Scene::ReturnBusy,
     ];
 
     pub fn name(self) -> &'static str {
@@ -118,6 +125,8 @@ impl Scene {
             Scene::TeamNamed => "team-named",
             Scene::TeamLong => "team-long",
             Scene::TeamCrowd => "team-crowd",
+            Scene::Return => "return",
+            Scene::ReturnBusy => "return-busy",
         }
     }
 
@@ -134,6 +143,10 @@ impl Scene {
             self,
             Scene::Team | Scene::TeamOne | Scene::TeamNamed | Scene::TeamLong | Scene::TeamCrowd
         )
+    }
+
+    fn has_points(self) -> bool {
+        matches!(self, Scene::Return | Scene::ReturnBusy)
     }
 
     pub fn has_a_board(self) -> bool {
@@ -167,6 +180,8 @@ impl Scene {
             Scene::TeamNamed => &receipts::NAMED,
             Scene::TeamLong => &receipts::LONG,
             Scene::TeamCrowd => &crowd::ROLE,
+            Scene::Return => &returns::ROLE,
+            Scene::ReturnBusy => &returns::BUSY,
         }
     }
 
@@ -187,12 +202,17 @@ impl Scene {
             tellers.push(teller);
         }
         let shown = (self != Scene::Home).then_some(lead);
+        let returns = match self.has_points() {
+            true => Returns::of(&events, lead),
+            false => Returns::default(),
+        };
         Staged {
             events,
             shown,
             phone: shown.filter(|_| self.has_a_phone()),
             turns,
             player: Player::new(tellers, lead, star.cues),
+            returns,
         }
     }
 }

@@ -7,7 +7,8 @@ use std::collections::VecDeque;
 use std::time::Duration;
 
 use ade_core::{
-    BusEvent, BusRecv, BusSubscription, EventBus, Played, Player, Scene, SessionId, Staged,
+    BusEvent, BusRecv, BusSubscription, EventBus, GoBack, Played, Player, Returns, Scene,
+    SessionId, Staged,
 };
 use ade_mcp::Toolbox;
 use gpui_kit::prelude::*;
@@ -30,6 +31,7 @@ pub struct Stage {
     panel: Entity<Panel>,
     agents: Agents,
     player: Player,
+    returns: Returns,
     phone: Option<SessionId>,
     errands: Option<VecDeque<Errand>>,
     board: Option<board::OnTheBoard>,
@@ -48,6 +50,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         phone,
         turns,
         player,
+        returns,
     } = scene.set();
     let (ear, prompts) = unbounded_channel();
     let view = shell.read(cx);
@@ -80,6 +83,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         }
         cockpit.use_tools(toolbox.clone(), None, cx);
         if let Some(shown) = shown {
+            cockpit.stages_the_points(shown, &returns.points);
             cockpit.open_session(shown, cx);
         }
         if let Some(phone) = phone {
@@ -104,6 +108,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         panel,
         agents: Agents::with(toolbox),
         player,
+        returns,
         phone,
         errands: phones::errands_of_the_film(),
         board: run,
@@ -128,8 +133,13 @@ fn show_git(cockpit: &mut Cockpit, session: SessionId, cx: &mut Context<Cockpit>
 fn listen(replies: BusSubscription, cx: &mut Context<Stage>) -> Task<()> {
     bridge::pump(replies, cx, |stage, batch, cx| {
         for message in batch {
-            let BusRecv::Event(BusEvent::Reply(reply)) = message else {
-                continue;
+            let reply = match message {
+                BusRecv::Event(BusEvent::Reply(reply)) => reply,
+                BusRecv::Event(BusEvent::GoBack(wanted)) => {
+                    stage.goes_back(&wanted, cx);
+                    continue;
+                }
+                _ => continue,
             };
             let events = stage.player.hear(&reply);
             let card_closed = events
@@ -232,6 +242,14 @@ impl Stage {
                 }
             }
         }));
+    }
+
+    fn goes_back(&mut self, wanted: &GoBack, cx: &mut Context<Self>) {
+        let events = self.returns.plays(wanted);
+        self.cockpit.update(cx, |cockpit, _| {
+            cockpit.stages_the_points(wanted.session_id, &self.returns.points);
+        });
+        self.tell(events, cx);
     }
 
     fn tell(&self, events: Vec<BusEvent>, cx: &mut Context<Self>) {

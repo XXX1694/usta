@@ -55,7 +55,7 @@ pub use bus::{
 pub use change::SessionChange;
 pub use checkpoint::{Checkpoint, CheckpointNews, Foreseen, GoBack, Mine, Moment, Stays, WentBack};
 pub use child_output::{ChildOutput, output_of};
-pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged};
+pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Returns, Scene, Staged};
 pub use error::{StoreError, StoreTrouble};
 pub use fact::{Fact, Line};
 pub use handoff::{GateResult, HandoffPacket};

@@ -40,6 +40,7 @@ struct Known {
 pub(super) struct Backs {
     known: HashMap<SessionId, Known>,
     stands: HashMap<SessionId, BackStands>,
+    staged: HashMap<String, Foreseen>,
 }
 
 impl Backs {
@@ -104,7 +105,8 @@ impl Cockpit {
     }
 
     pub(super) fn learn_the_points(&mut self, session: SessionId, cx: &mut Context<Self>) {
-        let Some(known) = self.state.session(session) else {
+        let is_staged = !self.backs.staged.is_empty();
+        let Some(known) = self.state.session(session).filter(|_| !is_staged) else {
             return;
         };
         let folder = known.project_root.clone();
@@ -134,6 +136,18 @@ impl Cockpit {
             .ok();
         })
         .detach();
+    }
+
+    pub fn stages_the_points(&mut self, session: SessionId, all: &[(Checkpoint, Foreseen)]) {
+        let staged = all
+            .iter()
+            .map(|(point, seen)| (point.id.clone(), seen.clone()));
+        self.backs.staged = staged.collect();
+        let known = Known {
+            points: all.iter().map(|(point, _)| point.clone()).collect(),
+            has_no_git: false,
+        };
+        self.backs.known.insert(session, known);
     }
 
     pub(super) fn hear_the_points(&mut self, batch: &[BusRecv], cx: &mut Context<Self>) {
@@ -181,6 +195,9 @@ impl Cockpit {
         point: &str,
         cx: &Context<Self>,
     ) -> Task<Result<Foreseen, GitError>> {
+        if let Some(staged) = self.backs.staged.get(point) {
+            return Task::ready(Ok(staged.clone()));
+        }
         let known = self.state.session(session);
         let folder = known.map(|known| known.project_root.clone());
         let point = point.to_owned();
