@@ -154,22 +154,29 @@ impl TeamsOf {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Awaited {
-    Named(String),
+    Named { names: String, at_work: usize },
     Many { at_work: usize },
 }
 
 impl Awaited {
     pub(crate) fn in_a_list(&self) -> String {
         match self {
-            Self::Named(names) => say::crew::waiting_for(names),
-            Self::Many { at_work: 0 } => say::crew::waiting_for_agents().to_owned(),
-            Self::Many { at_work } => say::crew::so_many_at_work(*at_work),
+            Self::Named { names, .. } => say::crew::waiting_for(names),
+            Self::Many { .. } => self.in_a_number(),
+        }
+    }
+
+    pub(crate) fn in_a_number(&self) -> String {
+        let (Self::Named { at_work, .. } | Self::Many { at_work }) = self;
+        match at_work {
+            0 => say::crew::waiting_for_agents().to_owned(),
+            at_work => say::crew::so_many_at_work(*at_work),
         }
     }
 
     pub(crate) fn of_claude(&self) -> String {
         match self {
-            Self::Named(names) => say::crew::claude_waits_for(names),
+            Self::Named { names, .. } => say::crew::claude_waits_for(names),
             Self::Many { .. } => say::crew::claude_waits().to_owned(),
         }
     }
@@ -193,13 +200,13 @@ impl CockpitState {
         let names = known.names.last()?;
         let named = awaited.iter().filter_map(|key| names.short(*key));
         let named: Vec<String> = named.map(str::to_owned).collect();
+        let at_work = picture.at_work();
         Some(match awaited.len() {
-            1..=MOST_AWAITED if named.len() == awaited.len() => {
-                Awaited::Named(together(&named, MOST_AWAITED))
-            }
-            _ => Awaited::Many {
-                at_work: picture.at_work(),
+            1..=MOST_AWAITED if named.len() == awaited.len() => Awaited::Named {
+                names: together(&named, MOST_AWAITED),
+                at_work,
             },
+            _ => Awaited::Many { at_work },
         })
     }
 }

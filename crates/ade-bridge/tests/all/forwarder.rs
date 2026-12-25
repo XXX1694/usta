@@ -243,7 +243,7 @@ async fn quitting_one_usta_leaves_the_address_another_published() {
     let published = std::fs::read_to_string(&forwarder.endpoint).unwrap();
     assert_eq!(
         published.lines().next(),
-        Some(newer.port().to_string().as_str())
+        Some(newer.port().unwrap().to_string().as_str())
     );
     assert!(forwarder.pass.exists());
     drop(newer);

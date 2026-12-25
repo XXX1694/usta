@@ -16,7 +16,7 @@ use crate::fill;
 use crate::format::split_path;
 use crate::ids;
 use crate::panel::Panel;
-use crate::tokens::{Type, inner_ring, size, space};
+use crate::tokens::{Type, inner_ring, size, space, width};
 use crate::widgets::ROW_GROUP;
 
 const VIEWED: &str = "Viewed";
@@ -169,12 +169,14 @@ pub(crate) fn file_place(id: ElementId, path: &str, quiet: bool, cx: &App) -> St
     let (folder, name) = split_path(path);
     let folder = folder.trim_end_matches('/');
     let path = SharedString::from(path.to_owned());
-    h_flex()
-        .id(id)
-        .tooltip(move |window, cx| Tooltip::new(path.clone()).build(window, cx))
-        .flex_1()
+    let whole = width::LETTER * folder.chars().count() as f32;
+    let least = whole.px().min(width::FOLDER.px());
+    let told = h_flex()
+        .h(size::META_LINE.px().max(size::TITLE_LINE.px()))
         .min_w_0()
-        .gap(space::S2)
+        .flex_wrap()
+        .content_start()
+        .gap_x(space::S2)
         .overflow_hidden()
         .child(
             div()
@@ -191,12 +193,21 @@ pub(crate) fn file_place(id: ElementId, path: &str, quiet: bool, cx: &App) -> St
         .when(!folder.is_empty(), |row| {
             row.child(
                 div()
-                    .min_w_0()
+                    .flex_1()
+                    .min_w(least)
                     .truncate()
                     .text_ellipsis_start()
                     .type_meta()
                     .text_color(theme.muted_foreground)
                     .child(SharedString::from(folder.to_owned())),
             )
-        })
+        });
+    h_flex()
+        .id(id)
+        .tooltip(move |window, cx| Tooltip::new(path.clone()).build(window, cx))
+        .flex_1()
+        .min_w_0()
+        .gap(space::S2)
+        .overflow_hidden()
+        .child(told)
 }

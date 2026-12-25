@@ -1,13 +1,13 @@
 use std::time::Duration;
 
-use ade_ui::ids;
 use ade_ui::toasts::{self, Toast};
+use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{TestAppContext, VisualTestContext, px};
+use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::settings::click;
 use crate::support::wakeups::live_for;
-use crate::support::{frame, open};
+use crate::support::{cockpit, feed, frame, open, world};
 
 const OPENED: Duration = Duration::from_millis(500);
 
@@ -68,9 +68,31 @@ fn a_passing_note_goes_away_by_itself_and_a_problem_stays(cx: &mut TestAppContex
     });
 }
 
+fn away_from_home(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
+    cockpit(shell, cx).update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    frame(cx);
+}
+
+#[gpui_kit::test]
+fn a_toast_never_covers_the_first_words_of_home(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    cx.simulate_resize(size(px(880.), px(640.)));
+    let (_, _, _, events) = world();
+    feed(&shell, cx, events);
+    cx.update(|window, cx| toasts::push(Toast::error("not saved"), window, cx));
+    live_for(OPENED, cx);
+    let bounds = |id: &'static str, cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.find(id).bounds())
+    };
+    let (words, toast) = (bounds(ids::HOME_HEADLINE, cx), bounds(ids::TOASTS, cx));
+    assert!(toast.top() > words.bottom());
+    assert!(toast.bottom() <= px(640.), "it is whole");
+}
+
 #[gpui_kit::test]
 fn what_stays_glides_into_the_place_of_what_leaves(cx: &mut TestAppContext) {
-    let (_shell, cx) = open(cx, None);
+    let (shell, cx) = open(cx, None);
+    away_from_home(&shell, cx);
     cx.update(|window, cx| {
         for text in ["first", "second"] {
             toasts::push(Toast::error(text), window, cx);
@@ -96,7 +118,8 @@ fn what_stays_glides_into_the_place_of_what_leaves(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn with_reduce_motion_a_toast_is_there_and_gone_at_once(cx: &mut TestAppContext) {
-    let (_shell, cx) = open(cx, None);
+    let (shell, cx) = open(cx, None);
+    away_from_home(&shell, cx);
     cx.update(|window, cx| {
         cx.set_reduce_motion(true);
         toasts::push(Toast::error("first"), window, cx);

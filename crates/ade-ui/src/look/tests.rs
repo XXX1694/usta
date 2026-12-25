@@ -197,7 +197,7 @@ fn black_is_what_it_was(cx: &mut TestAppContext) {
         let found = found.map(|(_, color)| written(whole(*color)).to_string());
         assert_eq!(found.as_deref(), Some(hex), "{name}");
     }
-    let look = black();
+    let look = usual();
     let all = colours(look);
     for (role, hexes) in ROLES_BEFORE {
         let found: Vec<String> = all
@@ -228,11 +228,11 @@ fn a_look_of_another_kind_starts_from_the_whole_one() {
             ..
         })
     ));
-    let mine = Look::read(text, Some(black())).ok().unwrap();
+    let mine = Look::read(text, Some(usual())).ok().unwrap();
     assert_eq!(mine.id, "mine");
     assert!(!mine.is_dark);
     assert_eq!(written(mine.accent.agent).to_string(), "#0a6b8f");
-    assert_eq!(mine.ground, black().ground);
+    assert_eq!(mine.ground, usual().ground);
     let Rgba { a, .. } = mine.accent.selection.into();
     assert!(a < 1.0);
 }
@@ -245,7 +245,7 @@ fn what_is_worn_reaches_the_roles_and_the_kit(cx: &mut TestAppContext) {
         crate::theme::apply(cx, false);
         let before = cx.look().revision;
         let text = "id = \"mine\"\nkind = \"light\"\n[ground]\npage = \"#fafafa\"\n";
-        let mine = Look::read(text, Some(black())).ok().unwrap();
+        let mine = Look::read(text, Some(usual())).ok().unwrap();
         wear(&mine, false, cx);
         assert_ne!(
             cx.look().revision,
@@ -264,7 +264,7 @@ fn the_kit_shows_no_colour_of_its_own(cx: &mut TestAppContext) {
         crate::theme::apply(cx, false);
     });
     let bare = |color: Hsla| written(color.alpha(1.)).to_string();
-    let ours: Vec<String> = colours(black())
+    let ours: Vec<String> = colours(usual())
         .into_iter()
         .map(|(_, color)| bare(color))
         .collect();

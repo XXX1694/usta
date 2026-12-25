@@ -683,6 +683,14 @@ Stage 1 of the new plan, version 0.5.1 (criteria F-01 to F-17 of `.ade/runtime/s
 - GitHub sometimes finds no Mac for 15 minutes and drops the job ("not acquired by Runner"). It says nothing of the code; `gh run rerun` asks again.
 - 2026-12-25. Run 51697257449 (`cace815c`): the six passed. The run itself was red on one other test, `journal::the_last_line_before_a_crash_is_written` (3 112 passed, 1 failed), which is about the end of the log that was repaired after that commit (The journal below). Run 51710522808 is green from end to end.
 
+### Signed and checked by Apple
+
+- 2026-12-25. **Releases are signed and notarized** (`scripts/release/{identity,sign,notes,keychain}.sh`). `publish.sh` takes the Developer ID and the profile `usta-notary` from the keychain of the Mac it runs on; the app gets the hardened runtime, the time of Apple and its ticket, then the image does. `image.sh` opens the finished image and refuses it when any of these is missing. The page of a release says what macOS will really say (`notes.sh` looks at the image).
+- GitHub signs only when the secrets are there; without them it checks and builds, but publishes nothing, so nobody gets an unsigned image over a signed one.
+- The entitlements are what a terminal needs for the programs inside it: Apple events, the microphone, the camera. No library validation is turned off and nothing may write code at run time.
+- `Info.plist` had no word on why a program asks for the microphone, the camera or a folder: macOS refuses the microphone and the camera without a word then.
+- 2026-12-25. Two tests of New session started the real `claude` of this Mac on every run, because they gave their window no agent of their own; on GitHub, where there is none, they failed. Every window of a test now has a shell that knows no agents (`tests/fixtures/shell-without-agents`), `new_session_task::a_test_never_starts_the_agent_of_this_mac` holds it.
+
 ### Parts that are not ready
 
 - 2026-12-25. **A door for parts that are not ready.** `closed::Part::{Code, Links, Host}` and `is_open()`. In a release `Code` and `Links` are shut, in debug builds and tests they are open; `Host` is shut everywhere and opens with `USTA_HOST=1`. Whoever makes something visible for such a part names it in `Part::behind`: its actions (`"usta::OpenCode"`) disappear from the palette, the menu bar and the keys by themselves, its element ids (`marks`) are looked for by the test. What it draws itself asks `is_open()`.
@@ -973,6 +981,85 @@ The owner's word on 2026-12-25: what is ready goes out as it lands, without wait
 - `EventBus::crossing(Way)` is one end of a bridge between two buses. What `arrives()` publishes never leaves by the same crossing, so nothing comes back as an echo, and a second window still hears it. One bridge for one window: two between the same buses would hand an event round for ever.
 - On its way to a window: with 8,192 events waiting, the rows, sessions, handoffs and activities that follow are left out until the window has read everything older, then `Lagged` says once how many. Whoever reads the store then reads the newest. Replies, projects, deletions, proofs are never left out. On its way to the host nothing is: what a window says is in no store yet.
 - A crossing holds the bus weakly: it is `Closed` once the bus is gone, and the recorder can finish.
+- 2026-12-25. **The host as a program of its own (step 5 of N-01).** `crates/ade-host` builds `usta-host`: it holds terminals, a window connects to it, looks, types and goes away, the programs go on. Nothing in Usta starts it yet; what is seen of it later is behind `closed::Part::Host`.
+- `usta-host run --data <folder>` takes `host/host.lock`, listens at `host/host.sock` (folder 0700, socket 0600, the user on the other side must be the same) and says `+` on its output once it is ready. A second one waits until the first answers, says `+` as well and leaves, so whoever starts it connects to the one that is there; if the first was just ending, the second takes its place. It leaves by itself after 60 s without a window and once nobody is left in the sessions of its terminals: a server left in the background keeps it. A path too long for a socket gets one in the temporary folder.
+- `usta-host stop --data <folder>` ends every group of processes (SIGHUP, after 3 s SIGKILL), prints how many there were and returns 0. A host that does not answer is ended by its number from the lock, after a look that it is `usta-host`.
+- **Frames** (`frame.rs`, `wire.rs`): length, kind, body; words in JSON, output of a terminal in raw bytes with its place in the stream. A kind nobody knows is passed over, a field nobody knows as well. Up to 64 MiB to a window, 8 MiB from it, 64 KiB for `Hello`. `tests/all/frames.rs` holds the numbers and the shape of the first frames, they never change.
+- **A window that looks** gets one `Snapshot` (step 3) and from then on every byte. More than 1 MiB waiting for one terminal is thrown away, and once the rest is out a fresh snapshot follows. The terminal itself never waits for a window. When one window changes the size, the others are shown the terminal anew.
+- The host answers the questions of programs (where is the cursor, what colour), a window must not answer them a second time: its emulator puts them into `Emulator::asks()` and forgets them with the next bytes.
+- **Events.** The host has a bus, every window a crossing over it. A window says who it is (`Hello.window`, the same for its whole life); when it comes again, its old bridge goes before the new one stands, two would hand an event round for ever. After `Welcome` it reads the store and hears everything that follows.
+- What a window says has a number. The host answers `Heard {number}` and tells in `Welcome.heard` how far it got, so after a break the window says the rest again (`Letters`), and what came twice counts once. The host remembers 64 windows.
+- One event is 4 MiB at most (`LONGEST_EVENT`). A longer one, such as the call that writes a large file, is not sent to a window: it is told as `Lagged(1)` and read from the store. A card is an exception, it always arrives and is never skipped: the store does not keep the command of a private tool. A word the host cannot read comes back as `Refused` with its number, so the window can say which answer did not arrive; if the connection broke before that, `Welcome.refused` says it.
+- **For step 7.** Events that cross at the same moment arrive in another order on each side. A window must not send its copy of a session: it asks for a change (rename, settle, archive) and the host, the only one who writes, publishes the session. Otherwise the two sides differ until the next event of that session.
+- **Who may speak (decisions 19 and 20).** The host looks at who knocks, sends a random number (frame 64) and does nothing before a `Hello` that carries it, within 5 s; what came before the number is dropped, and after `Hello` it has to be the same program as before (the audit token changes with `exec`). A caller must be the same user; neither it nor any of its ancestors may be the host or live in the session of one of its terminals, also of a terminal that ended while something is left of it. So a program that an agent runs cannot answer for the person. In a build signed with a team the caller must carry the same team and be `dev.usta.app` or `usta-host`; such a build has to be signed with `--options runtime`, which comes with R-01.
+- **What stays open in a build that nobody signed, as today's:** a program of the same user that left both the session and the family of its agent is let in. Seen to work: `setsid` with a double fork, `osascript` started from there, `launchctl submit`. The mark of the responsible process would close all but the last one, it is a private API of Apple and is not used.
+- **Who answers for the host.** A window and `usta-host stop` look at the program behind the socket before they say a word, and once more after `Welcome`: it has to be the `usta-host` beside this Usta, or one that began before that file was put there (an update). A stranger's socket is not spoken to, the living host puts its own back within 2 s, and a new host does not wait for a stranger.
+- A window may say only what a window says (new sessions, projects, deletions, answers, going back); an answer is taken only for a card this window was shown. A window of another major protocol may look, type, resize and stop, nothing else.
+- **What it may weigh.** 1 MiB of typing or answers that a program does not read, then they are dropped and the window is told (`NotTyped`); one paste of up to 8 MiB passes whole when nothing waits; one picture per terminal waiting for a window, 32 MiB at most with the newest lines; a window that leaves 4,096 words unread is let go. A string (title, clipboard) is passed on only once it ends, and one longer than 1 MiB is dropped.
+- **What it stands on.** The lock is on the folder `host` and on `host.lock`. Every 2 s the host looks whether its lock and its socket are still there and puts them back; whoever starts meanwhile finds the living host. Links are not followed, the folder has to belong to the user.
+- `stop` ends whole sessions, with jobs of their own group that do not hear a hang-up, also behind a frozen host. TERM, INT and HUP to the host do the same. A frozen host cannot say what its closed terminals left in the background, that stays. After `kill -9` of the host a program that ignores a hang-up lives on, nobody is left to end it.
+- An ended program is kept for the next window with its last 256 KiB and no open file, the last 32 of them.
+- The host gets a short environment (`HOME`, `PATH`, `SHELL`, `TMPDIR`, the user, the language); everything else comes with each program from the window that starts it. It writes into the journal of F-09 (`--journal`); `host.log` has only what the system prints.
+- `ade-terminal`: `hold()` runs a program in a terminal and gives its bytes to whoever `Hears`; `Terminal` for the window stays as it was. `polling` was in the tree through `alacritty_terminal` and is named now.
+- 2026-12-25. **Hooks can reach the bridge through a Unix socket (decision 16).** `Bridge::start_at_a_socket` stands at a socket file (0600, in a folder 0700) instead of a port, for the host. The first line of `bridge/endpoint` is then the path of the socket, the hook script calls `curl --unix-socket`, and so does the tool proxy. The window's own bridge stays at its port. Another user of the Mac cannot stand in that folder. A program of the same user can: every 2 s the bridge looks whether the socket is its own (device and inode); a missing or foreign one is replaced, the key changes with it, and `Falls::is_misled` tells the person. Up to 2 s of that stay open.
+- Retries, the number of a question, the silence that is counted and the frozen host work the same behind both; `sockets.rs` checks each through the real script. A bridge that leaves removes `endpoint` only if the key beside it is its own, since the next host stands at the same path.
+- A bridge that leaves removes the socket only if it is still its own. A folder that is a link is not stood in.
+- At a socket a hook that finds nobody (a full queue of connections) knocks up to eight more times within a second, with the whole call.
+- **A host that is gone lets no call of its own agent pass.** Agents of a host work without a window, so nobody would see that what Usta forbids is not checked. `hold` puts `USTA_HELD_BY` (the process id of the host) into everything it runs. `guard PreToolUse` refuses by itself only if all of this is so: `USTA_SESSION` is set, the first line of `endpoint` is a socket, its owner is dead and is the one in `USTA_HELD_BY`. Everybody else passes: a `claude` the person started in a terminal has no `USTA_SESSION` and leaves the script at its first line, without looking for Usta. A host that leaves in order removes `endpoint`, and a window at a port behaves as before.
+- The mark that a host is frozen (`endpoint.stalled`) counts only while its owner lives, and at a socket "nobody listens" after all tries is a refusal, not a silence: only the silence of a living host lets calls pass for a while. A hook does not go through a folder that became a link.
+- What stays open: if `endpoint` is deleted while the host is dead, its agent passes, because that looks like a host that left in order; and an agent that outlived two hosts passes, because the second one did not hold it.
+
+### Files a new worktree needs
+
+- 2026-12-25. **`.worktreeinclude`** (`ade-git/src/include.rs`, `include/{arrive,print}.rs`). The list has the syntax of `.gitignore` and stands in the root of the project. A file comes when it matches the list, git ignores it and nobody tracks it, in the project and on the branch of the worktree: a file the branch does not ignore would show up as a new one.
+  - **Into a folder git ignores only by its name.** `.env` finds `node_modules/pkg/.env` too, and that is not what was meant. Such a file comes only when a pattern names the folder (`node_modules/`, `node_modules/pkg/.env`). Whether the folder itself is ignored says `git check-ignore` about each folder above the file. `git ls-files --directory` cannot be asked: it also names an ordinary folder whose files are all ignored.
+  - **How it is written:** a clone on APFS, otherwise up to 200 MB for a worktree; beside its place first, then put there in one step that never replaces a file of somebody else. Rights are those of the project, also when they are closed later; the lock of the Finder does not come along. A link stays a link when it leads inside the project by a relative path; an absolute one would let an agent change the file of the project through it, so it stays behind and is named.
+  - **What Usta brought is known by its SHA-256** in `slot-N.brought.json` (600, no contents). An untouched file is renewed when the worktree is given out again, goes when the project or the list has it no more, and does not hold the worktree from being removed. A changed one stays and holds it. A file that is already the same as in the project becomes ours, so an old key never stays behind.
+  - **A secret never reaches the git of the project.** On an older commit, or a branch whose `.gitignore` does not know it, git sees a `.env` Usta brought as a new file, and what was left in a worktree used to go into a patch (`recycle.rs`, `git add -A`). Usta now takes its own untouched files away before it judges, releases or gives out a worktree. One an agent changed is private work: the worktree is not given out again. The patches themselves are closed (600).
+  - **Nothing here refuses a worktree.** What did not come is in `Slot::left_out` with a reason (`LeadsOut`, `TooBig`, `Changed`, `Stands`, `Shown`, `Refused`); a list nobody can read is named too and takes nothing away. The window shows it in the piece about ports.
+  - `ade_git::stays_in_the_project` names the private files that stay behind when there is no list yet.
+- Build folders (`node_modules`, `target`) are cloned again into a worktree that is used again when they are gone there. Before, only a new worktree got them.
+- The pool holds up to 16 worktrees of a project; a person's own setting still ends at 4 (`MOST_FOR_A_PERSON`), the rest is for the queue of the night.
+
+## Seen at a glance (2026-12-25)
+
+Stage 2 of the new plan, version 0.6.0 (criteria L, S and U): what happens is seen in one look, and the window comes alive. Released piece by piece, as the owner asked; the update inside Usta, the proof after a turn, the search in all talks and the languages follow.
+
+### Home (S-03)
+
+- `home/stand.rs`: the one sentence of Home, counted from the same rows that stand below it. `home/sections.rs`: which rows and headings stand, `home/row.rs`: a row, `home/flow.rs`: their motion.
+- A section of Home follows the sign of the row (`HomeKey::told_by`), not the size of what is not committed: `Ready` is "Ready", `Answered`, `Stopped`, `NotStarted` and `Paused` are "At rest". Work that Claude committed itself is ready too; of three talks in one folder only the one that edited is.
+- "Review" and the size of a change stand only where there are files to look at and the change is the session's own: it has a worktree, or it has edited a file, or nobody else works in the folder. The size is still that of the folder.
+- A session that waits for the limit to reset does not work: "Waiting for the limit, until 14:00", at rest on Home and under its project in the sidebar.
+- Who works without a plan is told by the last request (`Turns::last_request`), never by the first one; when it repeats the name, the row says what is being done.
+- `Line::proof` is what Home says of a finished session ("Tests passed", "Not checked", "2 steps left"); the proof of S-08 takes its place when it reaches the window. `Line::shorter` is said when a line does not fit: "2 agents at work" instead of two names.
+- A new prompt drops the finished steps of the last plan (`leave_the_plan_behind`), so the count begins anew.
+- `names::Script` measures a text in a size and a weight; `plural::spelled` speaks of tasks in Russian: одна, две, три.
+- The folder `home/` is struck from `not-words.txt`.
+
+### What a request says (S-06)
+
+- `Wish::asked(tool, detail, asked)` is the one way from a request to its words; the four places that had their own are gone.
+- `TracePayload::Question` carries `about`, the explanations of the options; an old row without them reads as before.
+- The words of the cards are in the catalogue (`cards.toml`). What the bridge wrote in English (notes, lasting rules) is recalled by the English template and said in the tongue of the window (`cards/worded.rs`); a sentence it does not know stays as it is.
+- `Wish` keeps the count of each act (`Count::{Unsaid, Many, Known}`), different names in one command are counted once; an old row without counts reads as before. `Act::FINAL` is the list of what cannot be undone.
+- Without a wish from the bridge a card reads the text it shows (`asked.text`), not the short line.
+- The demo has the scene `permission-delete`.
+
+### Looks (L-02, L-03)
+
+- Six looks: Black (as before), Graphite, High contrast, Light, Kiiz, Dala. Each is one file in `crates/ade-ui/src/look/ready/`; `look::ready()` gives them, `look::follow(&prefs.look, cx)` puts on the one that is chosen. Settings, Look: Theme, or As in macOS with By day and By night.
+- A look reaches what is open: `Look` is a global, lists forget their heights, terminals take the new palette (`Terminal::set_palette`).
+- A terminal of a light look has a least contrast (`[terminal] least_contrast`): a colour that a program chose for a black ground is moved towards black until it reads. Black has none, so nothing is moved there. Lines and blocks that fill their cell keep their colour.
+- Contrast is held for every ready look by the tests in `contrast.rs`: words, code on the page and on both bands of a diff, the signs of a diff, the terminal, words on an unlit phone. Amber is 3:1 on light grounds and 4.5:1 on dark ones: on light it is a dot and a line; a word in amber is `fill::waiting_word`.
+- A word that a program puts on a filled row of the terminal, where it would be lost, is brought to 7:1.
+- `USTA_LOOK=light` puts a look on in a driven debug build. `USTA_MEASURED_LOOK=light` does the same for the windows of the tests, for frame times: `USTA_MEASURED_LOOK=light cargo test -p ade-ui --release --test perf -- --ignored`.
+- Dim text of a terminal steps back towards a light ground; on a dark one it is two thirds, as before.
+- A picture that an agent drew wears the look: greys follow the ladder of its roles, turquoise, amber, red, green and the colours of charts become its own (`look/picture.rs`, `Picture::tinted`). A picture with any other colour stays as it was drawn, in a light look on a black plate. The same holds for the large view and for the saved file. Black repaints nothing.
+- `[drawn] note` is the ink of words in such a picture; High contrast has white there. `[ink] at_rest` can be set by hand, the light looks do.
+- Words on an unlit phone are light in every look (`fill::on_bezel`). Logos are repainted for light grounds in `look/logo.rs`.
+- What gives way in a narrow panel: the folder of a file goes, the branch and the buttons under a phone take a second row.
+- An unknown field inside `look` in settings.json is written back.
 
 ## Known issues
 
@@ -1022,6 +1109,9 @@ The owner's word on 2026-12-25: what is ready goes out as it lands, without wait
 - A program that locks a repository, closes the file and goes on working under the lock without being called git (JGit writes its locks so) is not seen. A lock it makes while Usta stops a merge, and holds for longer than two seconds, would go. A git in a container or on another Mac that shares the folder is not seen either.
 - When Usta ends in the 2 ms git stands still, it stays so and holds its lock. `kill -CONT` wakes it.
 - ⌘Q does not ask while a merge runs: git ends it alone, and nobody takes it back or clears its locks. A logout asks.
+- 20 000 listed files take about 12 s in a debug build; a list of a few keys costs nothing one sees. The pool is locked meanwhile.
+- Files inside a build folder that came with the worktree are compared one by one when the list names that folder: 20 000 of them cost 7 to 10 s in a debug build, a file of 4 GiB 5 s.
+- A disk without hard links (exFAT) keeps new files out, they are named as refused.
 
 ### Open questions from design pass 2
 

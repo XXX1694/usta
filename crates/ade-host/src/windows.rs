@@ -1,0 +1,216 @@
+use std::collections::{BTreeSet, HashMap, VecDeque};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use ade_core::{Arrives, BusEvent, BusRecv, Crossing, EventBus, UserReply, Way, WindowId, wire};
+use tokio::task::JoinHandle;
+
+use crate::cards::{Cards, number_of};
+use crate::frame::LONGEST;
+use crate::letters::LONGEST_EVENT;
+use crate::outbox::Outbox;
+use crate::wire::ToWindow;
+
+const MOST_REMEMBERED: usize = 64;
+const MOST_REFUSED: usize = 64;
+const NOT_READ: &str = "the host cannot read this";
+const NOT_ITS_WORD: &str = "a window does not say this";
+const NOT_SHOWN: &str = "this card was not shown here";
+const NO_HELLO: &str = "say hello first";
+
+type Shown = Arc<Mutex<BTreeSet<String>>>;
+
+#[derive(Default)]
+struct Known {
+    heard: u64,
+    refused: VecDeque<u64>,
+    bridge: Option<Bridge>,
+    seen: u64,
+}
+
+struct Bridge {
+    arrives: Arrives,
+    outbox: Arc<Outbox>,
+    shown: Shown,
+    carries: JoinHandle<()>,
+}
+
+impl Drop for Bridge {
+    fn drop(&mut self) {
+        self.carries.abort();
+        self.outbox.closes();
+    }
+}
+
+#[derive(Default)]
+struct All {
+    known: HashMap<WindowId, Known>,
+    clock: u64,
+}
+
+pub(crate) struct Windows {
+    bus: EventBus,
+    cards: Cards,
+    all: Mutex<All>,
+}
+
+fn held<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
+    what.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn told(event: &BusEvent) -> ToWindow {
+    let longest = match event {
+        BusEvent::Trace(row) if row.is_a_card() => LONGEST,
+        _ => LONGEST_EVENT,
+    };
+    match wire::write(event) {
+        Ok(written) if written.len() <= longest => ToWindow::Event(written),
+        Ok(_) => ToWindow::Lagged(1),
+        Err(error) => {
+            tracing::error!(%error, "an event cannot be told to a window");
+            ToWindow::Lagged(1)
+        }
+    }
+}
+
+fn notes(shown: &Shown, event: &BusEvent) {
+    let BusEvent::Trace(row) = event else {
+        return;
+    };
+    match number_of(row) {
+        Some((number, true)) => held(shown).insert(number.to_owned()),
+        Some((number, false)) => held(shown).remove(number),
+        None => false,
+    };
+}
+
+async fn carries(mut crossing: Crossing, outbox: Arc<Outbox>, shown: Shown) {
+    loop {
+        let said = match crossing.leaves().await {
+            BusRecv::Event(event) => {
+                notes(&shown, &event);
+                told(&event)
+            }
+            BusRecv::Lagged(count) => ToWindow::Lagged(count),
+            BusRecv::Closed => return,
+        };
+        outbox.has_room().await;
+        outbox.say(said);
+    }
+}
+
+fn may_come(event: &BusEvent, shown: &Shown) -> Result<(), &'static str> {
+    match event {
+        BusEvent::Reply(reply) => match &**reply {
+            UserReply::Permission { request_id, .. } | UserReply::Question { request_id, .. } => {
+                let was_shown = held(shown).contains(request_id);
+                was_shown.then_some(()).ok_or(NOT_SHOWN)
+            }
+            UserReply::PermissionMode { .. }
+            | UserReply::AsksInTerminal { .. }
+            | UserReply::AnsweredInTerminal { .. } => Ok(()),
+        },
+        BusEvent::Session(_)
+        | BusEvent::SessionDeleted(_)
+        | BusEvent::Project(_)
+        | BusEvent::ProjectRemoved(_)
+        | BusEvent::GoBack(_) => Ok(()),
+        _ => Err(NOT_ITS_WORD),
+    }
+}
+
+impl Windows {
+    pub(crate) fn on(bus: EventBus) -> Self {
+        Self {
+            cards: Cards::on(&bus),
+            bus,
+            all: Mutex::default(),
+        }
+    }
+
+    pub(crate) fn welcomes(
+        &self,
+        window: WindowId,
+        outbox: &Arc<Outbox>,
+        welcome: impl FnOnce(u64, Vec<u64>) -> ToWindow,
+    ) {
+        let mut all = held(&self.all);
+        all.clock += 1;
+        let now = all.clock;
+        let known = all.known.entry(window).or_default();
+        known.seen = now;
+        known.bridge = None;
+        let crossing = self.bus.crossing(Way::ToAWindow);
+        let refused = known.refused.iter().copied().collect();
+        outbox.say(welcome(known.heard, refused));
+        let shown = Shown::default();
+        for card in self.cards.waiting() {
+            let card = BusEvent::Trace(card);
+            notes(&shown, &card);
+            outbox.say(told(&card));
+        }
+        known.bridge = Some(Bridge {
+            arrives: crossing.arrives(),
+            outbox: Arc::clone(outbox),
+            shown: Arc::clone(&shown),
+            carries: tokio::spawn(carries(crossing, Arc::clone(outbox), shown)),
+        });
+        all.forgets_the_oldest();
+    }
+
+    pub(crate) fn says(
+        &self,
+        window: Option<WindowId>,
+        number: u64,
+        written: &[u8],
+    ) -> Result<u64, &'static str> {
+        let mut all = held(&self.all);
+        let known = window.and_then(|window| all.known.get_mut(&window));
+        let known = known.ok_or(NO_HELLO)?;
+        if number <= known.heard {
+            return Ok(known.heard);
+        }
+        let bridge = known.bridge.as_ref().ok_or(NO_HELLO)?;
+        let read = wire::read(written).map_err(|error| {
+            tracing::warn!(%error, "a window said what the host cannot read");
+            NOT_READ
+        });
+        let taken = read.and_then(|event| may_come(&event, &bridge.shown).map(|()| event));
+        let arrives = bridge.arrives.clone();
+        known.heard = number;
+        match taken {
+            Ok(event) => {
+                drop(all);
+                arrives.publish(event);
+                Ok(number)
+            }
+            Err(why) => {
+                known.refused.push_back(number);
+                let too_many = known.refused.len().saturating_sub(MOST_REFUSED);
+                known.refused.drain(..too_many);
+                Err(why)
+            }
+        }
+    }
+
+    pub(crate) fn goes(&self, window: WindowId, outbox: &Arc<Outbox>) {
+        if let Some(known) = held(&self.all).known.get_mut(&window) {
+            let is_this = |bridge: &mut Bridge| Arc::ptr_eq(&bridge.outbox, outbox);
+            known.bridge.take_if(is_this);
+        }
+    }
+}
+
+impl All {
+    fn forgets_the_oldest(&mut self) {
+        while self.known.len() > MOST_REMEMBERED {
+            let gone = self
+                .known
+                .iter()
+                .filter(|(_, known)| known.bridge.is_none());
+            let Some(oldest) = gone.min_by_key(|(_, known)| known.seen).map(|(id, _)| *id) else {
+                return;
+            };
+            self.known.remove(&oldest);
+        }
+    }
+}

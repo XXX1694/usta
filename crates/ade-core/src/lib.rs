@@ -41,7 +41,7 @@ pub mod wire;
 pub mod wish;
 
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
-pub use alone::{ready_to_fork, starts_alone, takes_nothing_along};
+pub use alone::{HELD_BY, ready_to_fork, starts_alone, takes_nothing_along};
 pub use asked::{Asked, AskedKind};
 pub use bus::{
     Arrives, BusEvent, BusQueue, BusRecv, BusSubscription, Crossing, EventBus, Listening, Way,
@@ -52,7 +52,7 @@ pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged
 pub use error::{StoreError, StoreTrouble};
 pub use fact::{Fact, Line};
 pub use handoff::{GateResult, HandoffPacket};
-pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId};
+pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId, TerminalId, WindowId};
 pub use layout::{LAYOUT_FILE, Layout, WindowPlace};
 pub use letter::{Delivery, Letter};
 pub use made::{Claim, GitCommand};

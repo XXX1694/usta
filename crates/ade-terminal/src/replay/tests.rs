@@ -257,7 +257,7 @@ fn a_replay_goes_on_like_the_first(seed: u64, has_wide: bool) {
             first.feed(&step);
         }
         let before = told(&mut first, true);
-        let replay = of(&mut first.term);
+        let replay = of(&mut first.term, usize::MAX);
         let looked = told(&mut first, true);
         is_the_same(
             &before,
@@ -354,7 +354,7 @@ fn a_replay_taken_in_the_middle_of_a_sequence_is_finished_by_the_next_bytes() {
         first.feed(begin);
         let mut second = Emulator::new(size);
         second.feed(first.replay());
-        second.feed(rest);
+        second.feed(first.takes(rest));
         assert_eq!(second.snapshot(), expected.snapshot(), "cut at {cut}");
         assert_eq!(second.whole_text(), expected.whole_text(), "cut at {cut}");
     }
@@ -374,6 +374,29 @@ fn a_long_history_comes_back_whole_and_is_not_large() {
     let replay = first.replay();
     let mut second = Emulator::with_scrollback(size, 10_000);
     second.feed(&replay);
-    assert_eq!(second.whole_text(), first.whole_text());
+    assert_eq!(second.replay(), replay, "every line of the history");
     assert!(replay.len() < 4 * 1024 * 1024);
+}
+
+#[test]
+fn a_history_too_large_for_a_frame_comes_back_with_its_newest_lines() {
+    let size = GridSize::new(40, 5);
+    let mut first = Emulator::with_scrollback(size, 2_000);
+    for line in 0..3_000 {
+        first.feed(format!("\x1b[3{}mline {line}\r\n", line % 8));
+    }
+    let whole = first.replay().len();
+    for most in [whole / 2, whole / 20, 100] {
+        let replay = first.replay_within(most);
+        let mut second = Emulator::with_scrollback(size, 2_000);
+        second.feed(&replay);
+        assert_eq!(second.whole_text(), first.whole_text());
+        assert!(
+            replay.len() <= most || most == 100,
+            "{} {most}",
+            replay.len()
+        );
+        assert!(replay.len() * 3 > most, "as much as fits: {}", replay.len());
+    }
+    assert_eq!(first.replay_within(whole).len(), whole);
 }

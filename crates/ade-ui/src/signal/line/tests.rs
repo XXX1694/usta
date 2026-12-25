@@ -4,7 +4,6 @@ use chrono::{Local, TimeZone as _};
 
 use super::*;
 use crate::gallery::samples::SAMPLES;
-use crate::signal::Turn;
 
 type Expected = (
     &'static str,
@@ -152,8 +151,8 @@ const EXPECTED: [Expected; 30] = [
     (
         "21 is at its limit",
         Sign::Paused,
-        "Limit, resets 15:45",
-        "Лимит, сброс в 15:45",
+        "Waiting for the limit, until 15:45",
+        "Ждёт сброса лимита, до 15:45",
         Some((3, 5)),
     ),
     (
@@ -186,9 +185,9 @@ const EXPECTED: [Expected; 30] = [
     ),
     (
         "26 steps are left",
-        Sign::Answered,
-        "Answered, 2 steps left",
-        "Ответил, осталось 2 шага",
+        Sign::Ready,
+        "2 steps left",
+        "Осталось 2 шага",
         None,
     ),
     (
