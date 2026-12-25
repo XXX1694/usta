@@ -1,5 +1,5 @@
 use std::future::ready;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
@@ -42,6 +42,7 @@ impl Rig {
         let folder = home.path().canonicalize().unwrap().join("harbor");
         std::fs::create_dir(&folder).unwrap();
         std::fs::write(folder.join("cart.rs"), "fn total() {}\n").unwrap();
+        is_a_repository(&folder);
         let bus = EventBus::default();
         let bridge = Bridge::start_with(home.path(), bus.clone(), "/bin/sh");
         let bridge = bridge.await.unwrap();
@@ -231,6 +232,20 @@ impl Rig {
         let mut said = self.lines();
         said.retain(|said| said["method"] == method);
         said
+    }
+}
+
+fn is_a_repository(folder: &Path) {
+    let steps: [&[&str]; 5] = [
+        &["init", "-q", "-b", "main"],
+        &["config", "user.name", "Somebody"],
+        &["config", "user.email", "somebody@example.com"],
+        &["add", "."],
+        &["commit", "-qm", "first"],
+    ];
+    for step in steps {
+        let done = Command::new("git").current_dir(folder).args(step).output();
+        assert!(done.unwrap().status.success(), "{step:?}");
     }
 }
 

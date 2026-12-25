@@ -21,7 +21,7 @@ use crate::process::Process;
 use crate::requests::Errand;
 use crate::shell::Shells;
 use crate::speech::{Answer, Heard};
-use crate::start::{Opened, opens};
+use crate::start::{NoStart, Opened, opens};
 use crate::tale::Tale;
 use crate::talk::{Begins, Order, Over, Said, Stage};
 use crate::turn::Turn;
@@ -79,7 +79,7 @@ impl Life {
         };
         let command = std::mem::replace(&mut begins.command, std::process::Command::new(""));
         let shells = Shells::with(&command, Arc::clone(&begins.notes));
-        let (process, reads, writes) = match Process::begins(command) {
+        let (mut process, reads, writes) = match Process::begins(command) {
             Ok(begun) => begun,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 return Over::Lacks(Lacks::Program);
@@ -93,6 +93,7 @@ impl Life {
         let opened = tokio::select! {
             opened = opens(&begins, &mut link, &mut words) => opened,
             () = is_told_to_close(&mut orders, &mut said_early) => return Over::Closed,
+            () = process.is_gone() => Err(NoStart::IsGone),
         };
         let Opened { conversation, can } = match opened {
             Ok(opened) => opened,
@@ -133,7 +134,7 @@ impl Life {
         if let Some(text) = life.waiting.pop_front() {
             life.is_told(text).await;
         }
-        let left = life.talks(&mut orders, &mut words).await;
+        let left = life.talks(&mut orders, &mut words, &mut process).await;
         life.says_goodbye().await;
         life.ends(left, process).await
     }
@@ -163,6 +164,7 @@ impl Life {
         &mut self,
         orders: &mut mpsc::UnboundedReceiver<Order>,
         words: &mut mpsc::Receiver<Word>,
+        process: &mut Process,
     ) -> Option<Over> {
         loop {
             let deadline = self.turn.as_ref().and_then(Turn::deadline);
@@ -183,6 +185,7 @@ impl Life {
                 Some(done) = self.questions.join_next() => self.may_be_done(done.ok()).await,
                 Some(done) = self.jobs.join_next() => self.may_be_done(done.ok()).await,
                 Some(done) = self.checks.join_next() => self.may_be_done(done.ok()).await,
+                () = process.is_gone() => return None,
                 word = words.recv() => match word {
                     None => return None,
                     Some(Word::Babbles) => return Some(Over::Lacks(Lacks::Acp)),
