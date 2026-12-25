@@ -241,7 +241,14 @@ fn an_example_lands_in_the_message_box_and_is_not_sent(cx: &mut TestAppContext) 
         agent_screen(&shell, id, cx).contains("ready")
     });
 
+    assert!(
+        !shows(cx, ids::COMPOSER_BEGINS),
+        "an empty box asks nothing"
+    );
     click(cx, ids::first_task(1));
+    until(cx, "the word about Enter", |cx| {
+        shows(cx, ids::COMPOSER_BEGINS)
+    });
     let site = written(&shell, cx);
     assert!(site.contains("Open the site"), "{site}");
     click(cx, ids::first_task(0));

@@ -8,22 +8,23 @@ use gpui_kit::component::dialog::DialogId;
 use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, AsyncWindowContext, Context, Entity, Focusable as _, Role, SharedString, Subscription,
-    Task, TestSupportExt, WeakEntity, Window, div,
+    App, AsyncWindowContext, ClipboardItem, Context, Entity, Focusable as _, Role, SharedString,
+    Subscription, Task, TestSupportExt, WeakEntity, Window, div,
 };
 
+use super::patience::{A_SECOND, LONG_LOOK, counted, is_counted, is_slow, slow, way_out};
+use super::step_words::{checking, title, to_do, under_way, unfinished};
 use crate::cockpit::{Cockpit, Watching};
 use crate::terminal::palette::palette;
 use crate::terminal::{TerminalView, TerminalViewEvent};
 use crate::text_size::within;
 use crate::theme::layout;
-use crate::tokens::{Type, press, radius, size, space};
+use crate::tokens::{Type, press, radius, size, space, tabular_figures};
 use crate::widgets::mono;
 use crate::words::Words as _;
 use crate::{fill, ids, motion};
 
 const GRACE: Duration = Duration::from_secs(2);
-const LONG_LOOK: Duration = Duration::from_secs(4);
 const TERMINAL_KEY: u64 = 0;
 
 pub(crate) struct Start {
@@ -43,63 +44,17 @@ pub(crate) struct StepView {
     ended: Option<Option<i32>>,
     done: bool,
     gone: bool,
+    began: Instant,
+    is_copied: bool,
     looks_since: Option<Instant>,
     _long_look: Task<()>,
+    _ticks: Task<()>,
     terminal: Entity<TerminalView>,
     dialog: Option<DialogId>,
     _watching: Watching,
     _events: Subscription,
     _cockpit: Subscription,
     _leaving: Task<()>,
-}
-
-fn title(step: Step) -> &'static str {
-    match step {
-        Step::Install => say::readiness::install_claude_code(),
-        Step::Update => say::readiness::update_claude_code(),
-        Step::SignIn | Step::SignInToConsole => say::readiness::sign_in_to_claude(),
-    }
-}
-
-fn to_do(step: Step) -> &'static str {
-    match step {
-        Step::Install | Step::Update => title(step),
-        Step::SignIn | Step::SignInToConsole => say::readiness::go_on_in_your(),
-    }
-}
-
-fn under_way(step: Step) -> &'static str {
-    match step {
-        Step::Install | Step::Update => say::readiness::it_shows_no_progress(),
-        Step::SignIn | Step::SignInToConsole => say::readiness::sign_in_to_claude_there(),
-    }
-}
-
-fn checking(step: Step) -> &'static str {
-    match step {
-        Step::Install => say::readiness::checking_that_it_starts_dots(),
-        Step::Update => say::readiness::checking_new_version_dots(),
-        Step::SignIn | Step::SignInToConsole => {
-            say::readiness::checking_that_you_are_signed_in_dots()
-        }
-    }
-}
-
-fn unfinished(step: Step) -> &'static str {
-    match step {
-        Step::Install => say::readiness::claude_code_is_not(),
-        Step::Update => say::readiness::claude_code_was_not(),
-        Step::SignIn | Step::SignInToConsole => say::readiness::you_are_not_signed(),
-    }
-}
-
-fn way_out(has_ended: bool, is_done: bool, looks_for: Option<Duration>) -> Option<&'static str> {
-    match looks_for {
-        _ if is_done => None,
-        _ if !has_ended => Some(say::common::cancel()),
-        Some(spent) if spent < LONG_LOOK => None,
-        _ => Some(say::common::close()),
-    }
 }
 
 fn named(headline: &'static str) -> impl IntoElement {
@@ -177,13 +132,45 @@ impl StepView {
             ended: None,
             done: false,
             gone: false,
+            began: motion::now(cx),
+            is_copied: false,
             looks_since: None,
             _long_look: Task::ready(()),
+            _ticks: Self::ticks(cx),
             terminal,
             dialog: None,
             _watching: start.watching,
             _leaving: Task::ready(()),
         }
+    }
+
+    fn ticks(cx: &mut Context<Self>) -> Task<()> {
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(A_SECOND).await;
+                let goes_on = this.update(cx, |step, cx| {
+                    let goes_on = step.ended.is_none() && is_counted(step.step);
+                    if goes_on {
+                        cx.notify();
+                    }
+                    goes_on
+                });
+                if !goes_on.unwrap_or_default() {
+                    return;
+                }
+            }
+        })
+    }
+
+    fn waited(&self, cx: &App) -> Option<Duration> {
+        let waits = self.ended.is_none() && !self.done && is_counted(self.step);
+        waits.then(|| motion::now(cx).saturating_duration_since(self.began))
+    }
+
+    fn copies(&mut self, cx: &mut Context<Self>) {
+        cx.write_to_clipboard(ClipboardItem::new_string(self.line.clone()));
+        self.is_copied = true;
+        cx.notify();
     }
 
     pub(crate) fn come_forward(&self, window: &mut Window, cx: &mut App) {
@@ -278,6 +265,9 @@ impl StepView {
 
     fn again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.ended = None;
+        self.began = motion::now(cx);
+        self.is_copied = false;
+        self._ticks = Self::ticks(cx);
         self.terminal = terminal(&self.shell, &self.line, window, cx);
         self._events = cx.subscribe_in(&self.terminal, window, Self::on_terminal);
         self.come_forward(window, cx);
@@ -312,16 +302,38 @@ impl Render for StepView {
         let stopped = self.ended.is_some() && !self.done && !checks;
         let command = div()
             .id(ids::STEP_COMMAND)
+            .aria_label(SharedString::from(self.line.clone()))
             .flex_1()
             .min_w_0()
             .truncate()
             .child(mono(SharedString::from(self.line.clone()), cx).text_color(quiet))
             .test_support();
+        let waited = self.waited(cx);
+        let slow = waited.filter(|spent| is_slow(*spent)).map(|_| {
+            let copy = Button::new(ids::STEP_COPY)
+                .label(match self.is_copied {
+                    true => say::about::details_copied(),
+                    false => say::readiness::copy_command(),
+                })
+                .on_click(cx.listener(|this, _, _, cx| this.copies(cx)));
+            motion::entering(slow(copy, cx), ids::STEP_SLOW.into(), cx)
+        });
+        let count = waited.map(|spent| {
+            div()
+                .id(ids::STEP_WAITED)
+                .flex_none()
+                .type_meta()
+                .text_color(quiet)
+                .font_features(tabular_figures())
+                .child(SharedString::from(counted(spent)))
+                .test_support()
+        });
         let state = div()
             .id(ids::STEP_STATE)
             .role(Role::Status)
             .aria_label(self.state(cx))
-            .w_full()
+            .flex_1()
+            .min_w_0()
             .type_body()
             .child(self.state(cx))
             .test_support();
@@ -349,7 +361,15 @@ impl Render for StepView {
             .aria_label(title(self.step))
             .w_full()
             .gap(space::S3)
-            .child(state)
+            .child(
+                h_flex()
+                    .w_full()
+                    .items_start()
+                    .gap(space::S3)
+                    .child(state)
+                    .children(count),
+            )
+            .children(slow)
             .child(
                 div()
                     .id(ids::STEP_TERMINAL)
@@ -371,20 +391,5 @@ impl Render for StepView {
                     .children(cancel),
             )
             .test_support()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_short_look_has_no_way_out_and_a_long_one_can_be_closed() {
-        let long = LONG_LOOK + Duration::from_secs(1);
-        assert_eq!(way_out(false, false, None), Some("Cancel"));
-        assert_eq!(way_out(true, false, Some(Duration::ZERO)), None);
-        assert_eq!(way_out(true, false, Some(long)), Some("Close"));
-        assert_eq!(way_out(true, false, None), Some("Close"));
-        assert_eq!(way_out(true, true, None), None);
     }
 }
