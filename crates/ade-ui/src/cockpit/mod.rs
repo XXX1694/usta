@@ -297,14 +297,6 @@ impl Cockpit {
         &self.turns
     }
 
-    pub fn pinned(&self) -> &[SessionId] {
-        &self.pinned
-    }
-
-    pub fn is_pinned(&self, id: SessionId) -> bool {
-        self.pinned.contains(&id)
-    }
-
     pub fn skipped_events(&self) -> u64 {
         self.skipped
     }
@@ -380,18 +372,6 @@ impl Cockpit {
             self.keep_looking(cx);
             cx.notify();
         }
-    }
-
-    pub fn toggle_pin(&mut self, id: SessionId, cx: &mut Context<Self>) {
-        self.hold(id, cx);
-        match self.pinned.iter().position(|pinned| *pinned == id) {
-            Some(at) => {
-                self.pinned.remove(at);
-            }
-            None => self.pinned.push(id),
-        }
-        self.follow_earlier(cx);
-        cx.notify();
     }
 
     pub fn reply(&self, reply: UserReply) -> bool {
