@@ -74,8 +74,8 @@ const FACTS: [Fact; 20] = [
             session.tasks[2].state = TaskState::InProgress;
         });
     }),
-    fact("the figures of the change", Who::Works, |it| {
-        it.turns(Who::Works, |session| session.diff.added = 40);
+    fact("the figures of the change", Who::Ready, |it| {
+        it.turns(Who::Ready, |session| session.diff.added = 40);
     }),
     fact("the question", Who::Waits(3), |it| {
         it.turns(Who::Waits(3), |session| {

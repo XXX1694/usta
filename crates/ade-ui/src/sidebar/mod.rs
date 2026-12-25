@@ -47,9 +47,12 @@ pub(crate) use room::{Block, Placed, Rooms};
 pub(crate) use row::{Look, name_script, room_for_a_name, words};
 pub(crate) use stay::{Growth, Stay};
 
+const QUIET_UNFOLDED: &str = "quiet-projects-unfolded";
+
 pub struct Sidebar {
     cockpit: Entity<Cockpit>,
     collapsed: HashSet<GroupKey>,
+    quiet_unfolded: bool,
     rooms: Rooms<Line>,
     names: Names,
     plate: Plate,
@@ -75,6 +78,7 @@ impl Sidebar {
         Self {
             cockpit,
             collapsed: HashSet::new(),
+            quiet_unfolded: false,
             rooms: Rooms::default(),
             names: Names::default(),
             plate: Plate::default(),
@@ -112,6 +116,7 @@ impl Sidebar {
 
     pub fn folded(&self) -> Vec<String> {
         let mut folded: Vec<String> = self.collapsed.iter().map(|key| key.name()).collect();
+        folded.extend(self.quiet_unfolded.then(|| QUIET_UNFOLDED.to_owned()));
         folded.sort_unstable();
         folded
     }
@@ -121,6 +126,7 @@ impl Sidebar {
             .iter()
             .filter_map(|name| GroupKey::named(name))
             .collect();
+        self.quiet_unfolded = names.iter().any(|name| name == QUIET_UNFOLDED);
         cx.notify();
     }
 
@@ -151,6 +157,7 @@ impl Sidebar {
                 count,
             } => self.earlier_line((*project, *archived, *count), window, cx),
             Line::More { project, archived } => self.more_line(*project, *archived, window, cx),
+            Line::Quiet(quiet) => self.quiet_projects(*quiet, window, cx),
             Line::Queue(count) => self.queue_line(*count, window, cx),
             Line::Air(_) => div()
                 .flex_none()

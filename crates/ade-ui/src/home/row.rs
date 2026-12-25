@@ -127,17 +127,17 @@ impl Row {
                 .children(inks.map(|ink| segment(width, ink)));
         }
         let told = SharedString::from(format!("{}/{}", all.done, all.total));
-        h_flex()
-            .flex_none()
-            .map(|column| match self.shown.leaf {
-                Leaf::Annotated => column.w(home::SEGMENTS),
-                Leaf::Plain => column.min_w(home::STEPS).justify_end(),
-            })
+        let count = h_flex()
             .type_meta()
             .tabular()
             .text_color(fill::idle(cx))
             .child(figures(ids::steps_of(PLACE, self.shown.id), told.clone()))
-            .test_text(told)
+            .test_text(told);
+        let column = h_flex().flex_none().child(count);
+        match self.shown.leaf {
+            Leaf::Annotated => column.w(home::SEGMENTS),
+            Leaf::Plain => column.min_w(home::STEPS).justify_end(),
+        }
     }
 
     fn lines(&self, cx: &App) -> Div {

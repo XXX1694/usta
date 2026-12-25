@@ -127,3 +127,38 @@ pub(super) fn begin(cockpit: &Entity<Cockpit>, cx: &App) -> Button {
             new_session::open(&launcher, None, window, cx);
         })
 }
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+
+    #[test]
+    fn only_the_sentence_that_changed_is_said_anew() {
+        let start = Instant::now();
+        let later = start + Duration::from_secs(5);
+        let said = |you: &str, works: &str| {
+            let you = (About::You, you.to_owned());
+            vec![you, (About::Working, works.to_owned())]
+        };
+        let mut spoken = Spoken(Vec::new());
+        spoken.hears(said("Two need you.", "Three working."), None);
+        let since = |spoken: &Spoken| -> Vec<Option<Instant>> {
+            spoken.0.iter().map(|part| part.since).collect()
+        };
+        assert_eq!(since(&spoken), [None, None], "the first look stands");
+        spoken.hears(said("Two need you.", "Four working."), Some(start));
+        assert_eq!(since(&spoken), [None, Some(start)]);
+        spoken.hears(said("One needs you.", "Four working."), Some(later));
+        assert_eq!(since(&spoken), [Some(later), Some(start)]);
+        spoken.hears(vec![(About::You, "One needs you.".to_owned())], Some(start));
+        assert_eq!(since(&spoken), [Some(later)]);
+    }
+
+    #[test]
+    fn new_words_are_never_an_empty_place() {
+        assert!(begun(0.) > 0.2);
+        assert_eq!(begun(1.), 1.);
+    }
+}

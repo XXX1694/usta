@@ -7,6 +7,7 @@ pub const QUEUE_ACT: &str = "queue-act";
 pub const QUEUE_PAUSE: &str = "queue-pause";
 pub const QUEUE_SETTINGS: &str = "queue-settings";
 pub const QUEUE_IN_THE_SIDEBAR: &str = "queue-in-the-sidebar";
+pub const QUIET_PROJECTS: &str = "quiet-projects";
 pub const QUEUE_ADD: &str = "queue-add";
 pub const QUEUE_ADD_LINE: &str = "queue-add-line";
 pub const NEW_TASK_FORM: &str = "new-task-form";
