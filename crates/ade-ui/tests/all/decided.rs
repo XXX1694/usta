@@ -166,7 +166,7 @@ fn a_decision_is_found_by_a_russian_word_and_leads_to_its_place(cx: &mut TestApp
     click(ids::knowledge_row(&place.id), cx);
     frame(cx);
     let shown = cockpit.read_with(cx, |cockpit, _| cockpit.shown_session());
-    assert_eq!(shown, Some(harbor.session.id));
+    assert_eq!(shown, Some(harbor.session.id), "the chat it came from");
 }
 
 #[gpui_kit::test]
