@@ -99,7 +99,9 @@ impl Cockpit {
 
     pub fn panel_to_keep(&self) -> (bool, bool) {
         let lent = self.frame.lent.as_ref();
-        let hidden = lent.map_or(self.panel_collapsed, |lent| lent.hidden);
+        let before = self.frame.hidden_before_the_code;
+        let hidden = before.unwrap_or(self.panel_collapsed);
+        let hidden = lent.map_or(hidden, |lent| lent.hidden);
         (hidden, self.frame.panel_waits)
     }
 
