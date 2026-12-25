@@ -4,15 +4,11 @@ use std::fmt;
 use std::sync::Arc;
 
 use super::address::without_credentials;
-use super::secrets::{holds_a_key, looks_like_a_key, names_a_secret};
+use super::secrets::holds_a_key;
+use super::written::Written;
 use super::{KEY, PEM_BEGINS, PEM_ENDS};
 
-const SHORTEST: usize = 8;
 const SHORTEST_KEY: usize = 20;
-const MOST: usize = 2_000;
-const SIGNS: [char; 4] = ['"', '\'', '`', ' '];
-const PLACES: [&str; 5] = ["/", "~", "./", "../", "file:"];
-const HERE: [&str; 3] = ["localhost", "127.0.0.1", "0.0.0.0"];
 const APART: [char; 16] = [
     '"', '\'', '`', '(', ')', '[', ']', '{', '}', '<', '>', ',', ';', '|', '=', '&',
 ];
@@ -28,18 +24,11 @@ impl fmt::Debug for Values {
 
 impl Values {
     pub fn written_in(texts: impl IntoIterator<Item = String>) -> Self {
-        let mut found = BTreeSet::new();
+        let mut found = Written::default();
         for text in texts {
-            let is_a_key = text.contains(PEM_BEGINS);
-            for line in text.lines().map(str::trim) {
-                match is_a_key {
-                    true if !line.starts_with("---") => found.extend(long_enough(line)),
-                    true => {}
-                    false => found.extend(value_of(line)),
-                }
-            }
+            found.reads(&text);
         }
-        Self::of(found)
+        Self::of(found.all())
     }
 
     pub fn together<'a>(all: impl IntoIterator<Item = &'a Self>) -> Self {
@@ -48,7 +37,7 @@ impl Values {
     }
 
     fn of(found: BTreeSet<String>) -> Self {
-        let mut values: Vec<String> = found.into_iter().take(MOST).collect();
+        let mut values: Vec<String> = found.into_iter().collect();
         values.sort_by_key(|value| Reverse(value.len()));
         Self(Arc::new(values))
     }
@@ -69,38 +58,6 @@ impl Values {
         }
         let told = without_known_keys(&told);
         (told != text).then_some(told)
-    }
-}
-
-fn long_enough(value: &str) -> Option<String> {
-    (value.chars().count() >= SHORTEST).then(|| value.to_owned())
-}
-
-fn value_of(line: &str) -> Option<String> {
-    if line.starts_with(['#', ';']) || line.starts_with("//") {
-        return None;
-    }
-    let (name, value) = line.split_once('=').or_else(|| line.split_once(':'))?;
-    let name = name
-        .trim()
-        .trim_start_matches("export ")
-        .trim_matches(SIGNS);
-    let value = value.split(" #").next().unwrap_or(value);
-    let value = value
-        .trim()
-        .trim_end_matches([',', ';'])
-        .trim_matches(SIGNS);
-    let is_a_place = PLACES.iter().any(|place| value.starts_with(place));
-    let is_here = HERE.iter().any(|host| value.contains(host)) && !value.contains('@');
-    let has = |is: fn(&char) -> bool| value.chars().any(|letter| is(&letter));
-    let is_mixed = has(char::is_ascii_digit) && has(char::is_ascii_alphabetic);
-    let is_secret = names_a_secret(name) || holds_a_key(value) || looks_like_a_key(value);
-    let is_an_address = value.contains("://") && !value.contains('@');
-    let is_one_word = !value.contains(char::is_whitespace);
-    let is_told = is_secret || (is_mixed && is_one_word && !is_an_address);
-    match is_told && !is_a_place && !is_here {
-        true => long_enough(value),
-        false => None,
     }
 }
 
@@ -170,9 +127,10 @@ mod tests {
     #[test]
     fn ordinary_words_of_a_private_file_stay_readable() {
         let env = "APP_ENV=production\nHOST=localhost:5432\nDEBUG=true\nDB=harbor_dev\n\
-                   PORT=3000\nROOT=/Users/dev/shop-2024\nAPI=http://localhost:8080/v1\n";
+                   PORT=3000\nDB_PASSWORD=postgres\n\
+                   DB_URL=postgres://postgres:postgres@localhost/shop\nROOT=/Users/dev/shop-2024\nAPI=http://localhost:8080/v1\n";
         assert!(values(env).is_empty(), "{:?}", values(env));
-        let text = "harbor_dev runs in production, see src/cart2.rs at 3f1c2ab9";
+        let text = "harbor_dev of postgres runs in production, see src/cart2.rs at 3f1c2ab9";
         assert_eq!(values(env).veiled(text), None);
     }
 
@@ -205,6 +163,95 @@ mod tests {
         assert_eq!(told, "cat key\n<key>\ndone");
         let told = values(&pem).veiled(&format!("tail: {line}")).unwrap();
         assert_eq!(told, "tail: <key>");
+    }
+
+    const LINE: &str = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASC";
+    const LAST: &str = "Ab3dEf6hIj9kLm==";
+
+    fn hides_the_password_and_the_key(file: &str) {
+        let values = values(file);
+        for secret in ["correct-horse", LINE, LAST] {
+            let told = values.veiled(&format!("it says {secret} and stops"));
+            assert_eq!(told.as_deref(), Some("it says <key> and stops"), "{file}");
+        }
+        let plain = "production runs shop-web at https://shop.example.com";
+        assert_eq!(values.veiled(plain), None, "{file}");
+    }
+
+    #[test]
+    fn a_key_of_a_server_does_not_cover_what_lies_beside_it() {
+        let begins = "-----BEGIN PRIVATE KEY-----";
+        let ends = "-----END PRIVATE KEY-----";
+        let one_line = format!("KEY=\"{begins}\\n{LINE}\\n{LAST}\\n{ends}\\n\"");
+        let lines = format!("KEY=\"{begins}\n{LINE}\n{LAST}\n{ends}\"");
+        let beside = "DB_PASSWORD=\"correct-horse\"";
+        for key in [&one_line, &lines] {
+            hides_the_password_and_the_key(&format!("APP_ENV=production\n{key}\n{beside}\n"));
+            hides_the_password_and_the_key(&format!("{beside}\nAPP_ENV=production\n{key}\n"));
+        }
+        let cut_short = format!("KEY=\"{begins}\n{LINE}\n{LAST}\n{beside}\n");
+        hides_the_password_and_the_key(&cut_short);
+    }
+
+    #[test]
+    fn an_account_of_a_service_is_read_field_by_field() {
+        let id = "3f1c2ab9d0e4f5a6b7c8";
+        let account = serde_json::json!({
+            "type": "service_account",
+            "project_id": "shop-web",
+            "private_key_id": id,
+            "private_key": format!(
+                "-----BEGIN PRIVATE KEY-----\n{LINE}\n{LAST}\n-----END PRIVATE KEY-----\n"
+            ),
+            "database": { "password": "correct-horse" },
+            "auth_uri": "https://shop.example.com",
+        });
+        for file in [
+            serde_json::to_string(&account).unwrap(),
+            serde_json::to_string_pretty(&account).unwrap(),
+        ] {
+            hides_the_password_and_the_key(&file);
+            assert!(values(&file).veiled(&format!("key {id}")).is_some());
+        }
+    }
+
+    #[test]
+    fn a_public_certificate_is_no_secret() {
+        let file = format!(
+            "-----BEGIN CERTIFICATE-----\n{LINE}\n-----END CERTIFICATE-----\nPASSWORD=correct-horse\n"
+        );
+        assert_eq!(values(&file).veiled(LINE), None);
+        assert!(values(&file).veiled("correct-horse").is_some());
+    }
+
+    #[test]
+    fn a_value_ends_where_its_own_file_says() {
+        for (file, secret) in [
+            ("password: abc=defgh1", "abc=defgh1"),
+            (
+                "//npm.example.com/:_authToken=abcd-1234-efgh",
+                "abcd-1234-efgh",
+            ),
+            (
+                "db.example.com:5432:shop:dev:correct-horse",
+                "correct-horse",
+            ),
+            (
+                "machine shop.example.com login dev password correct-horse",
+                "correct-horse",
+            ),
+            (
+                "DB=postgres://dev:correct-horse@db.example.com/shop",
+                "correct-horse",
+            ),
+            (
+                "aws_secret_access_key = wJalrXUt/nFEMI+K7MDENG",
+                "wJalrXUt/nFEMI+K7MDENG",
+            ),
+        ] {
+            let told = values(file).veiled(&format!("it says {secret}"));
+            assert_eq!(told.as_deref(), Some("it says <key>"), "{file}");
+        }
     }
 
     #[test]
