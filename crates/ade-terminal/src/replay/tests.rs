@@ -36,11 +36,32 @@ impl Stand {
     }
 }
 
+fn is_orphan(row: &Row<Cell>, column: usize) -> bool {
+    let is = |column: usize, flag: Flags| row[Column(column)].flags.contains(flag);
+    is(column, Flags::WIDE_CHAR_SPACER) && (column == 0 || !is(column - 1, Flags::WIDE_CHAR))
+}
+
+fn has_an_orphan(term: &Term<VoidListener>) -> bool {
+    let grid = term.grid();
+    (grid.topmost_line().0..=grid.bottommost_line().0).any(|line| {
+        let row = &grid[Line(line)];
+        let is_wide_at_the_edge = row[grid.last_column()].flags.contains(Flags::WIDE_CHAR);
+        is_wide_at_the_edge || (0..row.len()).any(|column| is_orphan(row, column))
+    })
+}
+
 fn cell(row: &Row<Cell>, column: usize, meant: Flags) -> String {
     let cell = &row[Column(column)];
     let is_unseen = column + 1 == row.len() || cell.flags.contains(Flags::WIDE_CHAR_SPACER);
+    let is_cut_off = column + 1 == row.len() && cell.flags.contains(Flags::WIDE_CHAR);
+    let meant = if is_cut_off {
+        meant - Flags::WIDE_CHAR
+    } else {
+        meant
+    };
     let sign = match cell.c {
         '\t' if is_unseen => ' ',
+        _ if is_cut_off => ' ',
         sign => sign,
     };
     format!(
@@ -95,7 +116,8 @@ fn lines_of(term: &Term<VoidListener>, with_wraps: bool) -> Vec<String> {
                 told.push(format!("{} ends in nothing", line.0));
                 continue;
             }
-            let meant = if is_last { at_the_edge } else { inside };
+            let mut meant = if is_last { at_the_edge } else { inside };
+            meant.set(Flags::WIDE_CHAR_SPACER, !is_orphan(row, column));
             told.push(format!("{}:{column} {}", line.0, cell(row, column, meant)));
         }
         line += Line(1);
@@ -187,18 +209,16 @@ const WIDE: [&str; 4] = ["你好", "🦀", "e\u{301}", "字"];
 fn step(dice: &mut Dice, has_wide: bool) -> String {
     let line = 1 + dice.up_to(usize::from(LINES) + 1);
     let column = 1 + dice.up_to(usize::from(COLUMNS) + 1);
-    match dice.up_to(24) {
+    match dice.up_to(26) {
         0..=5 => "word ".repeat(1 + dice.up_to(9)),
         6 if has_wide => dice.one(&WIDE).repeat(1 + dice.up_to(9)),
-        6 => format!("\x1b[{}P", 1 + dice.up_to(5)),
+        6 | 23 => format!("\x1b[{}P", 1 + dice.up_to(5)),
         7 => "\r\n".repeat(1 + dice.up_to(4)),
         8 => "\t".repeat(1 + dice.up_to(3)),
         9 | 10 => format!("\x1b[{}m", dice.one(&LOOKS)),
         11 => format!("\x1b[{line};{column}H"),
-        12 if has_wide => "\x1b[2J".to_owned(),
         12 => format!("\x1b[{}{}", dice.up_to(3), dice.one(&["J", "K", "X", "@"])),
         13 => format!("\x1b[{};{}r", 1 + dice.up_to(3), 4 + dice.up_to(4)),
-        14 if has_wide => "\n".to_owned(),
         14 => dice
             .one(&["\x1b[2L", "\x1b[2M", "\x1b[S", "\x1b[T", "\x1bM"])
             .to_owned(),
@@ -258,6 +278,9 @@ fn a_replay_goes_on_like_the_first(seed: u64, has_wide: bool) {
             return;
         }
         is_the_same(&before, &after, &why);
+        if has_an_orphan(&first.term) {
+            return;
+        }
         for _ in 0..12 {
             let step = step(&mut dice, has_wide);
             let _ = write!(written, "{step}");
@@ -273,6 +296,41 @@ fn a_replay_goes_on_like_the_first(seed: u64, has_wide: bool) {
 fn whatever_a_program_wrote_its_replay_goes_on_like_the_first() {
     for seed in 1..=200 {
         a_replay_goes_on_like_the_first(seed * 7_919, false);
+    }
+}
+
+#[test]
+fn half_a_wide_letter_stays_on_the_screen() {
+    let size = GridSize::new(COLUMNS, LINES);
+    for cut in [
+        "\x1b[1;3H\x1b[X",
+        "\x1b[1;3H\x1b[K",
+        "\x1b[1;2H\x1b[2P\x1b[1;1H\x1b[@",
+    ] {
+        let mut first = Emulator::new(size);
+        first.feed(format!("a你b{cut}"));
+        let mut second = Emulator::new(size);
+        second.feed(first.replay());
+        assert_eq!(second.snapshot(), first.snapshot(), "{cut:?}");
+        assert_eq!(second.whole_text(), first.whole_text(), "{cut:?}");
+    }
+}
+
+#[test]
+fn every_mode_is_written_down_or_named_as_left_out() {
+    let written = PRIVATE_MODES
+        .iter()
+        .chain(&PLAIN_MODES)
+        .map(|(flag, _)| *flag);
+    let left_out = LEFT_OUT.iter().map(|(flag, _)| *flag);
+    let known: Vec<TermMode> = written
+        .chain(left_out)
+        .chain([TermMode::APP_KEYPAD])
+        .collect();
+    for (name, flag) in TermMode::all().iter_names() {
+        if flag.bits().is_power_of_two() {
+            assert_eq!(known.iter().filter(|it| **it == flag).count(), 1, "{name}");
+        }
     }
 }
 

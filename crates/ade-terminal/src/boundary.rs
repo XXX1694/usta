@@ -1,6 +1,9 @@
 const ESCAPE: u8 = 0x1b;
 const BELL: u8 = 0x07;
 const CANCELS: [u8; 2] = [0x18, 0x1a];
+const MOST_KEPT: usize = 1024 * 1024;
+const A_TITLE_NOBODY_KNOWS: &[u8] = b"\x1b]x";
+const BEGINS: usize = 2;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Within {
@@ -17,6 +20,7 @@ enum Within {
 pub(crate) struct Boundary {
     within: Within,
     begun: Vec<u8>,
+    is_cut: bool,
 }
 
 fn letter(byte: u8) -> Within {
@@ -70,9 +74,24 @@ impl Boundary {
             };
             if begins {
                 self.begun.clear();
+                self.is_cut = false;
             }
-            self.begun.push(*byte);
+            if !self.is_cut {
+                self.begun.push(*byte);
+            }
+            if self.begun.len() > MOST_KEPT {
+                self.cuts();
+            }
         }
+    }
+
+    fn cuts(&mut self) {
+        self.is_cut = true;
+        self.begun.truncate(BEGINS);
+        if self.within == Within::Title {
+            self.begun = A_TITLE_NOBODY_KNOWS.to_vec();
+        }
+        self.begun.shrink_to_fit();
     }
 
     pub(crate) fn begun(&self) -> &[u8] {
@@ -83,6 +102,27 @@ impl Boundary {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{Emulator, GridSize};
+
+    #[test]
+    fn a_string_that_never_ends_is_not_kept_for_ever() {
+        for begins in ["\x1bP", "\x1b]0;", "\x1b]52;c;", "\x1b["] {
+            let size = GridSize::new(40, 5);
+            let mut first = Emulator::new(size);
+            first.feed(format!("before{begins}"));
+            for _ in 0..40 {
+                first.feed("1".repeat(64 * 1024));
+            }
+            let replay = first.replay();
+            assert!(replay.len() < 1024, "{begins:?}: {}", replay.len());
+            let mut second = Emulator::new(size);
+            second.feed(&replay);
+            for emulator in [&mut first, &mut second] {
+                emulator.feed("still inside\x07\x1b\\ after");
+            }
+            assert_eq!(second.whole_text(), first.whole_text(), "{begins:?}");
+        }
+    }
 
     fn left_after(bytes: &[u8]) -> Vec<u8> {
         let mut boundary = Boundary::default();

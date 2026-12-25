@@ -28,16 +28,23 @@ fn must_wrap(row: &Row<Cell>, column: usize) -> bool {
 
 pub(super) fn glyph(pen: &mut Pen, row: &Row<Cell>, column: usize) -> usize {
     let cell = &row[Column(column)];
+    let is_wide = cell.flags.contains(Flags::WIDE_CHAR);
     let is_whole = is_whole(row, column);
+    let is_cut_off = is_wide && column + 1 == row.len();
     pen.looks_like(cell);
-    match (cell.c, is_whole || !cell.flags.contains(Flags::WIDE_CHAR)) {
-        ('\t', _) | (_, false) => pen.sign(' '),
-        (sign, true) => pen.sign(sign),
-    }
+    pen.sign(match cell.c {
+        '\t' => ' ',
+        _ if is_cut_off => ' ',
+        sign => sign,
+    });
     for sign in cell.zerowidth().into_iter().flatten() {
         pen.sign(*sign);
     }
-    if cell.c == '\t' && !is_whole && !must_wrap(row, column) {
+    if is_wide && !is_whole && !is_cut_off {
+        pen.rests();
+        pen.say(&format!("\x1b[{}G\x1b[X", column + 2));
+    }
+    if cell.c == '\t' && !is_wide && !must_wrap(row, column) {
         pen.say(&format!("\x1b[{}G\t\x1b[{}G", column + 1, column + 2));
     }
     column + 1 + usize::from(is_whole)
