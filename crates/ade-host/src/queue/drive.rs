@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use ade_core::{
     BusEvent, BusQueue, Cause, Move, PlanSeen, ProjectId, Proof, QueueNews, QueueRules, QueueRun,
-    QueueSend, QueueStep, QueueTaskId, QueuedTask, RunWhy, SendWhy, SessionId, StoreError,
+    QueueSend, QueueStep, QueueTaskId, QueuedTask, Routine, RunWhy, SendWhy, SessionId, StoreError,
     TaskSession, TerminalId, TraceEvent, TraceKind, time,
 };
 use chrono::{DateTime, Utc};
@@ -67,6 +67,7 @@ pub(crate) struct Drive {
     told: mpsc::UnboundedReceiver<Word>,
     heard: BusQueue,
     pub(super) tasks: Vec<QueuedTask>,
+    pub(super) routines: Vec<Routine>,
     pub(super) rules: QueueRules,
     pub(super) plan: Vec<PlanSeen>,
     pub(super) sessions: HashMap<SessionId, Arc<TaskSession>>,
@@ -111,19 +112,19 @@ impl Drive {
         let read = spawn_blocking(move || {
             let outfit = std::fs::read(&kept).ok();
             let outfit = outfit.and_then(|outfit| serde_json::from_slice(&outfit).ok());
-            let tasks = store.queue()?;
-            let sends = store.sends()?;
+            let (tasks, routines, sends) = (store.queue()?, store.routines()?, store.sends()?);
             let sessions = tasks.iter().filter_map(|task| task.session_id);
             let sessions = sessions.filter_map(|id| store.session(id).transpose());
             let sessions = sessions.collect::<Result<Vec<_>, _>>()?;
             let (projects, ports) = (store.projects()?, store.ports_lent()?);
             let (rules, plan) = (store.queue_rules()?, store.plan_seen()?);
-            let ways = (store.variant_groups()?, outfit);
-            Ok::<_, StoreError>((tasks, sends, sessions, projects, ports, rules, plan, ways))
+            let (queue, ways) = ((tasks, routines, sends, sessions), store.variant_groups()?);
+            Ok::<_, StoreError>((queue, projects, ports, rules, plan, (ways, outfit)))
         });
-        let (tasks, sends, sessions, projects, ports, rules, plan, (groups, outfit)) = read
+        let (queue, projects, ports, rules, plan, (groups, outfit)) = read
             .await
             .map_err(|error| StoreError::Files(error.into()))??;
+        let (tasks, routines, sends, sessions) = queue;
         let mut drive = Self {
             desk,
             grounds,
@@ -154,6 +155,7 @@ impl Drive {
             is_at_rest: false,
             left_a_command: HashSet::new(),
             tasks,
+            routines,
         };
         for task in drive.tasks.clone() {
             if task.step == QueueStep::Limited {
@@ -267,7 +269,9 @@ impl Drive {
         let rules = BusEvent::QueueState(Arc::new(self.rules.clone()));
         let tasks = self.tasks.iter().cloned().map(Arc::new);
         let tasks = tasks.map(BusEvent::QueueTask);
-        for event in std::iter::once(rules).chain(tasks) {
+        let routines = self.routines.iter().cloned().map(Arc::new);
+        let routines = routines.map(BusEvent::QueueRoutine);
+        for event in std::iter::once(rules).chain(tasks).chain(routines) {
             outbox.say(in_a_letter(&event));
         }
     }
@@ -334,6 +338,7 @@ impl Drive {
         self.is_now(task);
         if has_ended {
             self.tells_the_morning(id).await;
+            self.sees_what_it_repeats(id).await;
         }
         if let Some(cause) = &moved.pauses {
             (self.rules.paused, self.rules.why) = (true, Some(cause.clone()));

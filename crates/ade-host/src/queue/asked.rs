@@ -13,7 +13,7 @@ impl Drive {
         next.unwrap_or_default()
     }
 
-    async fn placed(&self, mut draft: QueueDraft) -> QueueDraft {
+    pub(super) async fn placed(&self, mut draft: QueueDraft) -> QueueDraft {
         let root = self.roots.get(&draft.project_id).cloned();
         let Some(root) = root.filter(|_| draft.place == TaskPlace::NewCopy) else {
             return draft;
@@ -25,7 +25,7 @@ impl Drive {
         draft
     }
 
-    async fn puts_in(&mut self, task: QueuedTask, request: Uuid) {
+    pub(super) async fn puts_in(&mut self, task: QueuedTask, request: Uuid) {
         let kept = self
             .desk
             .asks(move |store| store.put_in_the_queue(&task, request));
@@ -197,6 +197,7 @@ impl Drive {
             QueueDo::Variants(wants) => {
                 self.is_asked_of_variants(ask.request, wants).await?;
             }
+            QueueDo::Routine(wants) => self.is_asked_for_a_routine(wants, ask.request).await?,
         }
         Ok(())
     }

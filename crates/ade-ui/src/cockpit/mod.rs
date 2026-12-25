@@ -68,6 +68,7 @@ mod stumble;
 mod teams;
 mod trouble;
 mod undo;
+mod unopened;
 mod unsent;
 mod variants;
 mod ways;
@@ -207,6 +208,7 @@ pub struct Cockpit {
     tried: variants::Tried,
     small: small::Small,
     stand_ins: stand_in::StandIns,
+    unopened: unopened::Unopened,
     at_the_host: queued::AtTheHost,
     _pump: Option<Task<()>>,
     _events: [Subscription; 3],
@@ -288,6 +290,7 @@ impl Cockpit {
             tried: variants::Tried::default(),
             small: small::Small::default(),
             stand_ins: stand_in::StandIns::default(),
+            unopened: unopened::Unopened::default(),
             at_the_host: queued::AtTheHost::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [
@@ -422,6 +425,7 @@ impl Cockpit {
         self.follow_questions(&changes, cx);
         self.follow_setups(&changes, cx);
         self.follow_git(&changes, cx);
+        self.follow_the_queue(&changes, cx);
         self.follow_small_jobs(&changes, cx);
         if lagged {
             self.resync(cx);

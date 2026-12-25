@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use chrono::{NaiveTime, Weekday};
 use serde_json::{Value, json};
 
 use super::*;
@@ -10,11 +11,14 @@ use crate::change::SessionChange;
 use crate::checkpoint::{Checkpoint, CheckpointNews, GoBack, Moment};
 use crate::forge::{Followed, Repo};
 use crate::handoff::HandoffPacket;
-use crate::ids::{SessionId, VariantGroupId};
+use crate::ids::{RoutineId, SessionId, VariantGroupId};
 use crate::lack::Lack;
 use crate::project::Project;
 use crate::proof::Proof;
-use crate::queue::{Facts, Morning, QueueDraft, QueueReason, QueueRules, QueuedTask};
+use crate::queue::{
+    Facts, Morning, QueueDraft, QueueReason, QueueRules, QueuedTask, Routine, RoutineDays,
+    RoutineDraft,
+};
 use crate::reply::UserReply;
 use crate::session::{Stage, TaskSession};
 use crate::spent::AgentSpent;
@@ -22,7 +26,7 @@ use crate::time;
 use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
 use crate::variants::{VariantDraft, VariantGroup, VariantsDraft};
 
-const KINDS: [&str; 20] = [
+const KINDS: [&str; 22] = [
     "activity",
     "agent_spent",
     "change",
@@ -34,6 +38,8 @@ const KINDS: [&str; 20] = [
     "project_removed",
     "proof",
     "queue_morning",
+    "queue_routine",
+    "queue_routine_removed",
     "queue_state",
     "queue_task",
     "queue_task_removed",
@@ -67,6 +73,8 @@ fn name(event: &BusEvent) -> &'static str {
         BusEvent::QueueMorning(_) => "queue_morning",
         BusEvent::Variants(_) => "variants",
         BusEvent::VariantsGone(_) => "variants_gone",
+        BusEvent::QueueRoutine(_) => "queue_routine",
+        BusEvent::QueueRoutineRemoved(_) => "queue_routine_removed",
     }
 }
 
@@ -108,7 +116,15 @@ fn one_of_each() -> Vec<BusEvent> {
         reason: None,
     };
     let draft = QueueDraft::new(project.id, "Fix the rounding");
-    let mut queued = QueuedTask::new(draft, 1, now);
+    let mut queued = QueuedTask::new(draft.clone(), 1, now);
+    let nine = NaiveTime::from_hms_opt(9, 0, 0).unwrap();
+    let days = RoutineDays::On(Weekday::Mon);
+    let draft = RoutineDraft {
+        task: draft,
+        days,
+        clock: nine,
+    };
+    let routine = Routine::new(RoutineId::new(), draft, now);
     queued.reason = Some(QueueReason::AfterTask(queued.id));
     let facts = Facts {
         runs: &[],
@@ -129,6 +145,8 @@ fn one_of_each() -> Vec<BusEvent> {
         BusEvent::QueueMorning(Arc::new(morning)),
         BusEvent::VariantsGone(group.id),
         BusEvent::Variants(Arc::new(group)),
+        BusEvent::QueueRoutineRemoved(routine.id),
+        BusEvent::QueueRoutine(Arc::new(routine)),
         BusEvent::QueueTaskRemoved(queued.id),
         BusEvent::QueueTask(Arc::new(queued)),
         BusEvent::QueueState(Arc::new(QueueRules::default())),

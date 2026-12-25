@@ -202,7 +202,9 @@ impl Store {
                 | BusEvent::QueueState(_)
                 | BusEvent::QueueMorning(_)
                 | BusEvent::Variants(_)
-                | BusEvent::VariantsGone(_) => {}
+                | BusEvent::VariantsGone(_)
+                | BusEvent::QueueRoutine(_)
+                | BusEvent::QueueRoutineRemoved(_) => {}
             }
         }
         transaction.commit()?;

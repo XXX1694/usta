@@ -56,6 +56,10 @@ pub enum DraftRefused {
     NothingToCopy,
     #[error("this variant cannot be taken now")]
     NotToBeTaken,
+    #[error("a schedule is kept for long and cannot hold a key")]
+    HoldsAKey,
+    #[error("the last run of this schedule still goes")]
+    StillGoes,
 }
 
 impl QueueDraft {
