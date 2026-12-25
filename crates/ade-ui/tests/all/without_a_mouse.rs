@@ -15,7 +15,7 @@ use crate::support::tour::{
 const MOST_STOPS: usize = 90;
 const MOST_ROWS: usize = 60;
 const MOST_IN_A_ROW: usize = 4;
-const AT_ONCE: usize = 6;
+const AT_ONCE: usize = 8;
 const WHERE_IT_OPENS: usize = 1;
 const HELD_BY_A_LIST: [(&str, &str); 5] = [
     ("timeline-row", ids::FEED_KEYS),
