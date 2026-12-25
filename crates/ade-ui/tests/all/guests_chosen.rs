@@ -1,6 +1,7 @@
 use ade_core::{AgentKind, Guest, Project};
 use ade_ui::new_session::NewSessionForm;
 use ade_ui::{closed, ids, prefs};
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 
@@ -103,6 +104,14 @@ fn an_agent_of_ones_own_is_added_once_and_kept(cx: &mut TestAppContext) {
         });
         assert_eq!(added, is_added, "{name} {line}");
     }
+    cx.update(|window, cx| {
+        form.update(cx, |form, cx| {
+            form.write_another(("Open Code", "opencode acp --quiet"), window, cx);
+        });
+        window.press("enter", cx);
+    });
+    frame(cx);
+    assert!(cx.update(|window, cx| window.has_active_dialog(cx)));
     let chosen = form.read_with(cx, |form, _| form.choices());
     let guest = chosen.guest.unwrap();
     assert_eq!(chosen.agent, AgentKind::Acp);

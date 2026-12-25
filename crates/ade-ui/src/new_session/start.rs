@@ -15,6 +15,19 @@ pub(super) struct Coming {
 }
 
 impl NewSessionForm {
+    pub(super) fn mend(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.missing_guest(cx).is_some() {
+            self.cockpit
+                .update(cx, |cockpit, cx| cockpit.check_readiness(cx));
+        } else if let Some(step) = self.in_the_way(cx).and_then(|told| told.step) {
+            self.cockpit
+                .update(cx, |cockpit, cx| cockpit.take_step(step, window, cx));
+        } else if let Some(mend) = self.fault(cx).and_then(|fault| fault.main) {
+            let cockpit = self.cockpit.clone();
+            window.defer(cx, move |window, cx| mend.run(&cockpit, window, cx));
+        }
+    }
+
     pub(super) fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.is_waiting() {
             window.close_dialog(cx);

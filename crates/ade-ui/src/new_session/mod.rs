@@ -323,6 +323,8 @@ impl NewSessionForm {
     fn confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.cancel_focus.is_focused(window) {
             self.cancel(window, cx);
+        } else if self.is_naming_another() {
+            self.add_another(window, cx);
         } else if self.mend_focus.is_focused(window) {
             self.mend(window, cx);
         } else {
@@ -377,16 +379,6 @@ impl NewSessionForm {
             AgentKind::Claude => ground.keeps_usta_deaf(),
             AgentKind::Codex | AgentKind::Shell | AgentKind::Acp => ground.is_out_of_reach(),
         })
-    }
-
-    fn mend(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(step) = self.in_the_way(cx).and_then(|told| told.step) {
-            self.cockpit
-                .update(cx, |cockpit, cx| cockpit.take_step(step, window, cx));
-        } else if let Some(mend) = self.fault(cx).and_then(|fault| fault.main) {
-            let cockpit = self.cockpit.clone();
-            window.defer(cx, move |window, cx| mend.run(&cockpit, window, cx));
-        }
     }
 
     fn show_every_choice(&mut self, every: bool, cx: &mut Context<Self>) {

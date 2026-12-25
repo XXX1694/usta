@@ -7,7 +7,9 @@ use gpui_kit::component::h_flex;
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenu, PopupMenuItem};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, Entity, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, App, Context, Div, Entity, SharedString, Subscription, TestSupportExt, Window, div,
+};
 
 use super::NewSessionForm;
 use crate::cockpit::{Availability, Choices, Cockpit};
@@ -18,11 +20,21 @@ use crate::prefs;
 use crate::readiness::mend;
 use crate::status::agent_name;
 use crate::tokens::{Type, press, space};
+use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
 pub(super) struct OwnAgent {
     name: Entity<InputState>,
     line: Entity<InputState>,
+    was: Option<String>,
+    _written: [Subscription; 2],
+}
+
+impl OwnAgent {
+    fn guest(&self, cx: &App) -> Option<Guest> {
+        let written = |field: &Entity<InputState>| field.read(cx).value().to_string();
+        Described::own_guest(&written(&self.name), &written(&self.line))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -192,6 +204,7 @@ impl NewSessionForm {
 
     fn names_another(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let own = self.chosen_own().cloned();
+        let was = own.as_ref().map(|guest| guest.id.clone());
         let (known, runs) = own.map_or_else(Default::default, |guest| {
             (guest.name, guest.line.unwrap_or_default())
         });
@@ -206,7 +219,15 @@ impl NewSessionForm {
         let name = field(say::new_session::name_of_the_agent(), known, window, cx);
         let line = field(say::new_session::command_for_example(), runs, window, cx);
         name.update(cx, |name, cx| name.focus(window, cx));
-        self.own = Some(OwnAgent { name, line });
+        let follows = |field: &Entity<InputState>, cx: &mut Context<Self>| {
+            cx.observe(field, |_, _, cx| cx.notify())
+        };
+        self.own = Some(OwnAgent {
+            _written: [follows(&name, cx), follows(&line, cx)],
+            name,
+            line,
+            was,
+        });
         cx.notify();
     }
 
@@ -231,18 +252,22 @@ impl NewSessionForm {
         let Some(own) = &self.own else {
             return false;
         };
-        let written = |field: &Entity<InputState>| field.read(cx).value().to_string();
-        let (name, line) = (written(&own.name), written(&own.line));
-        let Some(guest) = Described::own_guest(&name, &line) else {
+        let Some(guest) = own.guest(cx) else {
             return false;
         };
-        let added = guest.clone();
+        let (added, was) = (guest.clone(), own.was.clone());
         prefs::change(cx, move |prefs| {
-            prefs.own_agents.retain(|known| known.id != added.id);
+            let is_replaced =
+                |known: &Guest| known.id == added.id || Some(&known.id) == was.as_ref();
+            prefs.own_agents.retain(|known| !is_replaced(known));
             prefs.own_agents.push(added);
         });
         self.takes(Who::Guest(guest), window, cx);
         true
+    }
+
+    pub(super) fn is_naming_another(&self) -> bool {
+        self.own.is_some()
     }
 
     pub(super) fn own_rows(&self, cx: &Context<Self>) -> Vec<Div> {
@@ -257,6 +282,7 @@ impl NewSessionForm {
         let add = Button::new(ids::NEW_SESSION_OWN)
             .label(say::new_session::add_the_agent())
             .offered(cx.theme().foreground, cx)
+            .idle(cx, own.guest(cx).is_none())
             .on_click(cx.listener(|form, _, window, cx| {
                 form.add_another(window, cx);
             }));
