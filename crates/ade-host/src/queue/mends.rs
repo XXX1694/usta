@@ -82,9 +82,7 @@ impl Drive {
                     keeper.window(true);
                     self.mends.keeper = Some(keeper);
                 }
-                Err(error) => {
-                    tracing::error!(error = ?error.kind(), "nobody can follow the pull requests");
-                }
+                Err(error) => tracing::error!(%error, "nobody can follow the pull requests"),
             }
         }
         self.mends.keeper.as_ref()

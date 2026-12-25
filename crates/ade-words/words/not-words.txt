@@ -51,6 +51,7 @@ ade-core/src/deeds/table.rs
 ade-core/src/demo
 ade-core/src/disk.rs
 ade-core/src/given.rs
+ade-core/src/guard/downloaded.rs
 ade-core/src/guard/foreign.rs
 ade-core/src/handoff.rs
 ade-core/src/journal
