@@ -1,4 +1,4 @@
-# only 1000x700-ru 1440x900-en
+# only 1440x900-en
 # scene queue
 click id:routine-00000000-0000-0000-0000-0000000002e4
 wait 1200

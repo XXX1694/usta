@@ -1,6 +1,5 @@
 board_scenes::the_report_of_the_scene_has_a_picture_and_a_film_that_plays
 drawing::export::tests::every_sign_can_be_written_into_a_file
-far_terminal::a_shell_of_the_window_runs_at_the_host_and_ends_with_its_tab
 glass::tests::an_encoded_picture_is_read_away_from_the_other_screens
 launch::tests::flags_choose_the_feed_and_the_store
 looks::a_font_that_this_mac_lacks_gives_way_to_the_system_one
