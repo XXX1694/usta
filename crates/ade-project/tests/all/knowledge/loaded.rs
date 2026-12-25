@@ -1,9 +1,7 @@
 use std::fs;
 use std::time::{Duration, SystemTime};
 
-use ade_project::knowledge::{
-    Included, Loads, NotLoaded, Owner, Places, Seen, SeenAs, Sort, imports,
-};
+use ade_project::knowledge::{Included, Loads, NotLoaded, Owner, Seen, SeenAs, Sort, imports};
 use serde_json::json;
 
 use super::home::{Home, named, names};
@@ -142,15 +140,10 @@ fn a_copy_of_the_project_does_not_read_the_rules_twice_but_keeps_my_notes() {
         home.places.root.display()
     );
     home.write("harbor/.claude/worktrees/blue/.git", &link);
-    let around = Places::around(&copy, &home.places.home, None);
-    assert_eq!((&around.root, &around.main), (&copy, &home.places.root));
-    let copy = Home {
-        places: Places {
-            organization: home.places.organization.clone(),
-            ..around
-        },
-        ..home
-    };
+    let main = home.places.root.clone();
+    let copy = home.seen_from(&copy);
+    assert_eq!(copy.places.main, main);
+    assert_ne!(copy.places.root, main);
     let rules = copy.knows();
     assert_eq!(
         names(&rules, Sort::Rules),

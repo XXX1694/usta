@@ -9,7 +9,7 @@ pub const HOOK_MARK: &str = "usta-forward";
 pub const TOLD: &str = "You lead the other agents of this window.";
 
 pub struct Home {
-    pub kept: TempDir,
+    _kept: TempDir,
     pub places: Places,
     pub tree: Vec<String>,
 }
@@ -31,10 +31,18 @@ impl Home {
             ..Places::around(&home.join(folder), &home, None)
         };
         Self {
-            kept,
+            _kept: kept,
             places,
             tree: Vec::new(),
         }
+    }
+
+    pub fn seen_from(self, folder: &Path) -> Self {
+        let places = Places {
+            organization: self.places.organization.clone(),
+            ..Places::around(folder, &self.places.home, None)
+        };
+        Self { places, ..self }
     }
 
     pub fn write(&self, file: impl AsRef<Path>, text: &str) -> PathBuf {
