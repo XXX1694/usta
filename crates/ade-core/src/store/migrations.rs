@@ -165,6 +165,11 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE sessions ADD COLUMN heard INTEGER NOT NULL DEFAULT 1;
     UPDATE sessions SET heard = 0;
     CREATE INDEX sessions_not_heard ON sessions (updated_at) WHERE heard = 0;",
+    "CREATE TABLE copy_ports (
+        first INTEGER PRIMARY KEY NOT NULL,
+        copy TEXT UNIQUE NOT NULL,
+        since INTEGER NOT NULL
+    );",
 ];
 
 pub(super) fn supported_version() -> u32 {

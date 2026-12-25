@@ -1,6 +1,8 @@
 mod crossing;
 
+use std::collections::HashMap;
 use std::fmt;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use serde::{Deserialize, Serialize};
@@ -8,6 +10,7 @@ use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 use tokio::sync::{broadcast, mpsc};
 
 use crate::activity::ActivityItem;
+use crate::change::SessionChange;
 use crate::checkpoint::{CheckpointNews, GoBack};
 use crate::handoff::HandoffPacket;
 use crate::ids::{ProjectId, SessionId};
@@ -17,6 +20,7 @@ use crate::reply::UserReply;
 use crate::session::TaskSession;
 use crate::spent::AgentSpent;
 use crate::trace::TraceEvent;
+use crate::veil::Values;
 
 pub use crossing::{Arrives, Crossing, Way};
 
@@ -36,6 +40,7 @@ pub enum BusEvent {
     GoBack(Arc<GoBack>),
     Proof(Arc<Proof>),
     AgentSpent(SessionId, Arc<AgentSpent>),
+    Change(SessionId, Arc<SessionChange>),
 }
 
 impl BusEvent {
@@ -52,7 +57,8 @@ impl BusEvent {
             | BusEvent::Checkpoint(..)
             | BusEvent::GoBack(_)
             | BusEvent::Proof(_)
-            | BusEvent::AgentSpent(..) => false,
+            | BusEvent::AgentSpent(..)
+            | BusEvent::Change(..) => false,
         }
     }
 }
@@ -64,6 +70,8 @@ type Listener = Box<dyn Fn(&BusEvent, u64) + Send + Sync>;
 struct Listeners {
     next: u64,
     all: Vec<(u64, Listener)>,
+    secrets: HashMap<PathBuf, Values>,
+    hidden: Values,
 }
 
 impl Default for Listeners {
@@ -71,6 +79,8 @@ impl Default for Listeners {
         Self {
             next: FROM_HERE + 1,
             all: Vec::new(),
+            secrets: HashMap::new(),
+            hidden: Values::default(),
         }
     }
 }
@@ -123,8 +133,29 @@ impl EventBus {
         self.publish_from(FROM_HERE, event)
     }
 
-    fn publish_from(&self, who: u64, event: BusEvent) -> usize {
+    pub fn hides(&self, folder: &Path, values: Values) {
+        let mut listeners = held(&self.listeners);
+        listeners.secrets.insert(folder.to_owned(), values);
+        listeners.hidden = Values::together(listeners.secrets.values());
+    }
+
+    pub fn publish_made(&self, make: impl FnOnce() -> Option<BusEvent>) -> bool {
         let listeners = held(&self.listeners);
+        let Some(event) = make() else {
+            return false;
+        };
+        let event = listeners.hidden.over(event);
+        self.tells(&listeners, FROM_HERE, event);
+        true
+    }
+
+    fn publish_from(&self, who: u64, event: BusEvent) -> usize {
+        let hidden = held(&self.listeners).hidden.clone();
+        let event = hidden.over(event);
+        self.tells(&held(&self.listeners), who, event)
+    }
+
+    fn tells(&self, listeners: &Listeners, who: u64, event: BusEvent) -> usize {
         for (_, hears) in &listeners.all {
             hears(&event, who);
         }

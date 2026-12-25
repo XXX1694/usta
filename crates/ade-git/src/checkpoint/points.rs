@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use ade_core::Checkpoint;
+use ade_core::{Checkpoint, Moment};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -8,6 +8,7 @@ use super::shadow::{Shadow, text};
 use crate::error::GitError;
 
 const REFS: &str = "refs/usta";
+const MOST_KILOBYTES: u64 = 1024 * 1024;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(super) struct About {
@@ -21,6 +22,8 @@ pub(super) struct About {
     pub(super) modes: BTreeMap<String, u32>,
     #[serde(default)]
     pub(super) late: bool,
+    #[serde(default)]
+    pub(super) moment: Moment,
 }
 
 pub(super) fn moment(id: &str) -> DateTime<Utc> {
@@ -85,6 +88,7 @@ impl Shadow {
             taken_at: moment(&id),
             left_out: about.left_out.clone(),
             late: about.late,
+            moment: about.moment,
             id,
         })
     }
@@ -104,11 +108,17 @@ impl Shadow {
                     taken_at: moment(id),
                     left_out: about.left_out,
                     late: about.late,
+                    moment: about.moment,
                 }
             })
             .collect();
         kept.sort_by_key(|kept| kept.id.parse::<u64>().unwrap_or_default());
         Ok(kept)
+    }
+
+    pub(super) fn drops(&self, session: &str, id: &str) -> Result<(), GitError> {
+        self.run(&["update-ref", "-d", &name(session, id)], &[])
+            .map(drop)
     }
 
     fn all(&self) -> Result<Vec<String>, GitError> {
@@ -136,7 +146,37 @@ impl Shadow {
         );
         gone.sort_unstable();
         gone.dedup();
-        self.drop_refs(&gone, all.len())
+        let left = all.len() - gone.len();
+        let Some(kept) = self.drop_refs(&gone, all.len())? else {
+            return Ok(());
+        };
+        kept.gives_room(left)
+    }
+
+    fn gives_room(self, mut left: usize) -> Result<(), GitError> {
+        let mut kept = self;
+        while left > 1 && kept.kilobytes()? > MOST_KILOBYTES {
+            let mut all = kept.all()?;
+            all.sort_by_key(|name| moment(name.rsplit('/').next().unwrap_or_default()));
+            all.truncate((left / 4).max(1));
+            let dropped = kept.drop_refs(&all, left)?;
+            left -= all.len();
+            let Some(still) = dropped else {
+                return Ok(());
+            };
+            still.pack_anew()?;
+            kept = still;
+        }
+        Ok(())
+    }
+
+    fn kilobytes(&self) -> Result<u64, GitError> {
+        let told = text(&self.run(&["count-objects", "-v"], &[])?);
+        let sizes = told.lines().filter_map(|line| {
+            let (what, size) = line.split_once(": ")?;
+            matches!(what, "size" | "size-pack").then(|| size.trim().parse::<u64>().ok())?
+        });
+        Ok(sizes.sum())
     }
 
     pub(super) fn drop_all_of(self, session: &str) -> Result<(), GitError> {
@@ -148,18 +188,20 @@ impl Shadow {
             .cloned()
             .collect();
         self.start_anew()?;
-        self.drop_refs(&gone, all.len())
+        self.drop_refs(&gone, all.len()).map(drop)
     }
 
-    fn drop_refs(self, gone: &[String], all: usize) -> Result<(), GitError> {
+    fn drop_refs(self, gone: &[String], all: usize) -> Result<Option<Self>, GitError> {
         if gone.len() == all {
-            return self.vanish();
+            self.vanish()?;
+            return Ok(None);
         }
         if gone.is_empty() {
-            return Ok(());
+            return Ok(Some(self));
         }
         let orders: String = gone.iter().map(|name| format!("delete {name}\n")).collect();
         self.run(&["update-ref", "--stdin"], orders.as_bytes())?;
-        self.tidy()
+        self.tidy()?;
+        Ok(Some(self))
     }
 }
