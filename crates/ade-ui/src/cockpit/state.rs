@@ -132,6 +132,10 @@ impl CockpitState {
         self.sessions.iter().filter(|session| was_cut_off(session))
     }
 
+    pub fn is_listed(&self, session: &TaskSession) -> bool {
+        self.is_open(session) || was_cut_off(session)
+    }
+
     pub fn on_home(&self) -> Vec<&Arc<TaskSession>> {
         let mut shown = self.by_project();
         shown.extend(self.cut_off().filter(|session| !self.is_open(session)));
@@ -183,8 +187,8 @@ impl CockpitState {
     }
 
     pub fn needs_you_count(&self) -> usize {
-        self.active_sessions()
-            .chain(self.cut_off())
+        let shown = self.on_home().into_iter();
+        shown
             .filter(|session| HomeKey::of(session) == HomeKey::NeedsYou)
             .count()
     }

@@ -41,6 +41,7 @@ mod slots;
 mod stand_in;
 mod start;
 mod state;
+mod steady;
 mod stumble;
 mod teams;
 mod trouble;
@@ -86,6 +87,7 @@ pub use setup::{ProjectSetup, Saved};
 pub use slots::{LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use start::Link;
 pub use state::{Change, CockpitState, rests};
+pub(crate) use teams::Awaited;
 pub use trouble::Trouble;
 
 use crate::board::Desk;
@@ -124,6 +126,7 @@ pub struct Cockpit {
     store: Option<Arc<Store>>,
     loaded: HashSet<SessionId>,
     earlier: earlier::Earlier,
+    steady: steady::Steady,
     resync: history::Resync,
     pages: pages::Pages,
     links: link::AgentLinks,
@@ -178,6 +181,7 @@ impl Cockpit {
             store: None,
             loaded: HashSet::new(),
             earlier: earlier::Earlier::default(),
+            steady: steady::Steady::default(),
             resync: history::Resync::default(),
             pages: pages::Pages::default(),
             links: link::AgentLinks::default(),

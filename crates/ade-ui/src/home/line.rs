@@ -13,13 +13,13 @@ use gpui_kit::{
 use super::keys::{Acts, Keys, Spot};
 use super::leaf::{Columns, Leaf};
 use super::{Entry, PLACE};
-use crate::cockpit::{Cockpit, CockpitState, HomeKey};
+use crate::cockpit::{Cockpit, HomeKey};
 use crate::fill;
 use crate::format::{age, is_now};
 use crate::lazy::{Lazy, lazy};
 use crate::motion::hover_fill;
 use crate::session_menu;
-use crate::signal::{self, Flag, Told, mark, spoken};
+use crate::signal::{Sign, Told, mark, spoken};
 use crate::tokens::{Type, home, radius, size, space};
 use crate::widgets::ROW_GROUP;
 use crate::words::Words as _;
@@ -144,14 +144,14 @@ pub(super) fn clock(session: &TaskSession, now: DateTime<Utc>, cx: &App) -> Opti
     Some(clock.into_any_element())
 }
 
-fn said(session: &TaskSession, state: &CockpitState, now: DateTime<Utc>) -> Option<SharedString> {
-    let told = signal::line(session, state, now).map(SharedString::from);
-    told.or_else(|| first_of(&enclosed::told(&session.prompt)))
+fn said(entry: &Entry) -> Option<SharedString> {
+    let told = entry.line.said().map(SharedString::from);
+    told.or_else(|| first_of(&enclosed::told(&entry.session.prompt)))
 }
 
-pub(super) fn height(session: &TaskSession, state: &CockpitState, leaf: Leaf) -> Pixels {
+pub(super) fn height(entry: &Entry, leaf: Leaf) -> Pixels {
     match leaf {
-        Leaf::Plain if said(session, state, time::now()).is_some() => size::ROW_TWO.px(),
+        Leaf::Plain if said(entry).is_some() => size::ROW_TWO.px(),
         _ => size::ROW_LG.px(),
     }
 }
@@ -177,7 +177,7 @@ pub(super) fn session_line(
     let here = keys.is_here(Spot::Session(entry.session.id), cx);
     let (cockpit, entry, keys) = (cockpit.clone(), entry.clone(), keys.clone());
     lazy(height, here, move |window, cx| {
-        whole_line(&cockpit, &entry.session, height, &keys, columns, window, cx)
+        whole_line(&cockpit, &entry, height, &keys, columns, window, cx)
     })
 }
 
@@ -203,19 +203,19 @@ fn in_two_lines(told: &Told, said: Option<SharedString>, cx: &App) -> Div {
 
 fn whole_line(
     cockpit: &Entity<Cockpit>,
-    session: &TaskSession,
+    entry: &Entry,
     height: Pixels,
     keys: &Keys,
     columns: Columns,
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
+    let (session, line) = (&entry.session, &entry.line);
     let id = session.id;
     let now = time::now();
     let spot = Spot::Session(id);
-    let state = cockpit.read(cx).state();
-    let told = Told::of(session, state, now);
-    let said = said(session, state, now);
+    let told = Told::of(session, line, cockpit.read(cx));
+    let said = said(entry);
     let acts = keys.acts(spot, window, cx);
     let entered = cockpit.clone();
     let press = move |_: &mut Window, cx: &mut App| {
@@ -225,10 +225,10 @@ fn whole_line(
         Leaf::Annotated => in_one_line(&told, said, columns.title, cx),
         Leaf::Plain => in_two_lines(&told, said, cx),
     };
-    let (line, pad) = band(height);
+    let (lane, pad) = band(height);
     let row = h_flex().id(ids::session_menu(PLACE, id)).size_full();
     let row = keys
-        .walkable(row, spot, spoken(session), press, cx)
+        .walkable(row, spot, spoken(session, line), press, cx)
         .cursor_pointer()
         .items_start()
         .py(pad)
@@ -240,15 +240,15 @@ fn whole_line(
                 .min_w_0()
                 .h_full()
                 .items_start()
-                .child(sign(mark(session, false, PLACE, cx)).h(line))
+                .child(sign(mark(session, line.sign, false, PLACE, cx)).h(lane))
                 .child(words)
                 .tooltip(told.card()),
         )
         .children(
-            review(cockpit, session, keys, acts, cx)
-                .map(|review| h_flex().flex_none().h(line).child(review)),
+            review(cockpit, entry, keys, acts, cx)
+                .map(|review| h_flex().flex_none().h(lane).child(review)),
         )
-        .child(last_place(cockpit, (id, PLACE), acts, clock(session, now, cx)).h(line))
+        .child(last_place(cockpit, (id, PLACE), acts, clock(session, now, cx)).h(lane))
         .test_support()
         .map(|row| keys.stop(spot, row, cx))
         .context_menu(session_menu::menu(cockpit, id))
@@ -264,13 +264,13 @@ fn whole_line(
 
 fn review(
     cockpit: &Entity<Cockpit>,
-    session: &TaskSession,
+    entry: &Entry,
     keys: &Keys,
     acts: Acts,
     cx: &App,
 ) -> Option<Div> {
-    let id = session.id;
-    let is_ready = Flag::of(session) == Some(Flag::Ready);
+    let id = entry.session.id;
+    let is_ready = entry.line.sign == Sign::Ready && entry.section == HomeKey::Review;
     if !is_ready || acts == Acts::Unasked {
         return None;
     }

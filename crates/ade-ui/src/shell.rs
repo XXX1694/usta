@@ -31,6 +31,7 @@ use crate::tokens::{space, team};
 
 mod columns;
 mod drops;
+mod holds;
 mod notes;
 mod slide;
 
@@ -312,6 +313,7 @@ impl Render for Shell {
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
+            .on_modifiers_changed(cx.listener(Self::holds_a_key))
             .on_drag_move(carried::wakes_the_pointer)
             .on_drag_move(cx.listener(Self::carried_over))
             .on_file_drop_exit(cx.listener(|shell, _, _, cx| shell.carried_away(cx)))

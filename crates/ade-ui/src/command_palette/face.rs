@@ -1,6 +1,8 @@
+use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{AgentKind, TaskSession};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
@@ -8,7 +10,7 @@ use gpui_kit::{Action, App, Div, SharedString, Window, div};
 
 use crate::key_caps::key_caps;
 use crate::sidebar::quiet_logo;
-use crate::signal::{self, Flag};
+use crate::signal::{self, Line, Sign};
 use crate::tokens::{Type, size, space, width};
 use crate::widgets::row_icon;
 
@@ -18,6 +20,7 @@ const PLACE: &str = "palette";
 pub(super) enum Face {
     Session {
         session: Arc<TaskSession>,
+        line: Rc<Line>,
         project: Option<SharedString>,
     },
     Earlier {
@@ -36,14 +39,20 @@ pub(super) enum Face {
     },
 }
 
-fn state_of(session: &TaskSession, cx: &App) -> Div {
-    let lane = div().flex_none().w(width::LANE_STATE).text_right();
-    match Flag::of(session) {
-        Some(flag) => lane
-            .text_color(cx.theme().muted_foreground)
-            .child(flag.word()),
-        None => lane,
-    }
+fn state_of(line: &Line, cx: &App) -> Div {
+    let word = match line.sign {
+        Sign::NeedsYou => Some(say::signal::wait_for_you().to_owned()),
+        Sign::Ready => Some(say::signal::ready().to_owned()),
+        Sign::Failed => line.text.clone(),
+        _ => None,
+    };
+    div()
+        .flex_none()
+        .w(width::LANE_STATE)
+        .truncate()
+        .text_right()
+        .text_color(cx.theme().muted_foreground)
+        .children(word)
 }
 
 impl Face {
@@ -58,11 +67,15 @@ impl Face {
                 .child(text)
         };
         let (mark, end) = match self {
-            Face::Session { session, project } => (
-                signal::mark(session, true, PLACE, cx),
+            Face::Session {
+                session,
+                line,
+                project,
+            } => (
+                signal::mark(session, line.sign, true, PLACE, cx),
                 h_flex()
                     .children(project.clone().map(aside))
-                    .child(state_of(session, cx)),
+                    .child(state_of(line, cx)),
             ),
             Face::Earlier {
                 agent,

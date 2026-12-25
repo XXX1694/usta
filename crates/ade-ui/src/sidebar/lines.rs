@@ -1,12 +1,14 @@
+use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::{Project, ProjectId, TaskSession};
-use gpui_kit::{App, Pixels};
+use ade_core::{Project, ProjectId, TaskSession, time};
+use gpui_kit::{App, Pixels, SharedString, Window};
 
 use super::keys::Spot;
 use super::room::Placed;
 use super::{Sidebar, row};
-use crate::cockpit::{GroupKey, sidebar_groups};
+use crate::cockpit::{CenterView, Cockpit, GroupKey};
+use crate::signal;
 use crate::tokens::{size, space, toc};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -27,10 +29,7 @@ pub(super) enum Line {
         project: Arc<Project>,
         holds: Holds,
     },
-    Session {
-        session: Arc<TaskSession>,
-        height: Pixels,
-    },
+    Session(Row),
     Earlier {
         project: ProjectId,
         archived: bool,
@@ -41,6 +40,22 @@ pub(super) enum Line {
         archived: bool,
     },
     Air(GroupKey),
+}
+
+#[derive(Clone)]
+pub(crate) struct Row {
+    pub(crate) session: Arc<TaskSession>,
+    pub(crate) line: Rc<signal::Line>,
+    pub(crate) name: SharedString,
+}
+
+impl Row {
+    pub(crate) fn height(&self) -> Pixels {
+        match self.line.text {
+            Some(_) => size::ROW_TWO.px(),
+            None => size::ROW.px(),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,7 +82,7 @@ impl Placed for Line {
             Self::Project { project, .. } => {
                 Place::Spot(Spot::Group(GroupKey::Project(project.id)))
             }
-            Self::Session { session, .. } => Place::Spot(Spot::Session(session.id)),
+            Self::Session(row) => Place::Spot(Spot::Session(row.session.id)),
             Self::Earlier {
                 project, archived, ..
             } => Place::Spot(Spot::Earlier(*project, *archived)),
@@ -75,9 +90,21 @@ impl Placed for Line {
             Self::Air(key) => Place::Air(*key),
         }
     }
+
+    fn room(&self) -> Pixels {
+        self.height()
+    }
 }
 
 impl Line {
+    pub(super) fn is_selected(&self, view: &Cockpit) -> bool {
+        match self {
+            Self::Session(row) => view.shown_session() == Some(row.session.id),
+            Self::Project { project, .. } => view.view() == CenterView::Project(project.id),
+            _ => false,
+        }
+    }
+
     pub(super) fn spot(&self) -> Option<Spot> {
         match self.place() {
             Place::Spot(spot) => Some(spot),
@@ -88,7 +115,7 @@ impl Line {
     pub(super) fn height(&self) -> Pixels {
         match self {
             Self::Label { .. } | Self::Projects => toc::OVER_A_CAPTION + size::ROW_SM,
-            Self::Session { height, .. } => *height,
+            Self::Session(row) => row.height(),
             Self::Project { .. } | Self::Earlier { .. } | Self::More { .. } => size::ROW_SM.px(),
             Self::Air(_) => space::S2,
         }
@@ -97,10 +124,12 @@ impl Line {
 
 impl Sidebar {
     fn session_line(&self, session: &Arc<TaskSession>, cx: &App) -> Line {
-        Line::Session {
+        let line = signal::of(session, self.cockpit.read(cx), time::now());
+        Line::Session(Row {
             session: Arc::clone(session),
-            height: row::height(session, self.cockpit.read(cx).state()),
-        }
+            line: Rc::new(line),
+            name: SharedString::default(),
+        })
     }
 
     pub(super) fn holds(&self, project: ProjectId, live: bool, cx: &App) -> Holds {
@@ -186,7 +215,7 @@ impl Sidebar {
     pub(super) fn lines(&self, cx: &App) -> Vec<Line> {
         let view = self.cockpit.read(cx);
         let (mut above, mut projects, mut other) = (Vec::new(), Vec::new(), Vec::new());
-        for group in sidebar_groups(view.state(), view.pinned()) {
+        for group in view.listed_groups() {
             let sessions: Vec<Arc<TaskSession>> = group.sessions.into_iter().cloned().collect();
             match group.key {
                 GroupKey::Project(id) => {
@@ -208,9 +237,29 @@ impl Sidebar {
         above
     }
 
+    pub(super) fn name_them(&mut self, lines: &mut [Line], window: &Window, cx: &App) {
+        let width = row::room_for_a_name(self.cockpit.read(cx).fit_widths().sidebar);
+        let mut rows: Vec<&mut Row> = lines
+            .iter_mut()
+            .filter_map(|line| match line {
+                Line::Session(row) => Some(row),
+                _ => None,
+            })
+            .collect();
+        let asked = rows.iter().map(|row| {
+            let session = &row.session;
+            (session.title.clone(), session.given_title.is_some())
+        });
+        let asked = asked.collect();
+        let names = self.names.of(asked, width, window, cx);
+        for (row, name) in rows.iter_mut().zip(names) {
+            row.name = name.clone();
+        }
+    }
+
     pub(super) fn has_live(&self, project: ProjectId, cx: &App) -> bool {
         let view = self.cockpit.read(cx);
-        let groups = sidebar_groups(view.state(), view.pinned());
+        let groups = view.listed_groups();
         groups
             .iter()
             .any(|group| group.key == GroupKey::Project(project) && !group.sessions.is_empty())

@@ -1,0 +1,248 @@
+use ade_core::{
+    AgentKind, AgentStatus, Cause, Doing, Fact, GateStatus, Limit, TaskProgress, TaskSession, Toil,
+};
+use ade_words::{self as say, Told, figures};
+use chrono::{DateTime, TimeDelta, Utc};
+
+use super::around::Around;
+use crate::trouble::{self, reset_time};
+
+const LONG: TimeDelta = TimeDelta::seconds(60);
+const TESTS: [&str; 2] = ["test", "tests"];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sign {
+    Works(Toil),
+    WaitsForAgents,
+    Silent,
+    Starts,
+    NeedsYou,
+    Failed,
+    Paused,
+    Ready,
+    Answered,
+    NotStarted,
+    Stopped,
+    Ended,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Line {
+    pub sign: Sign,
+    pub text: Option<String>,
+    pub lasts: Option<String>,
+    pub steps: Option<TaskProgress>,
+}
+
+impl Line {
+    pub fn said(&self) -> Option<String> {
+        let text = self.text.as_deref()?;
+        Some(match &self.lasts {
+            Some(lasts) => say::signal::lasting(text, lasts),
+            None => text.to_owned(),
+        })
+    }
+}
+
+impl Sign {
+    pub fn needs_me(self) -> bool {
+        matches!(self, Self::NeedsYou | Self::Failed)
+    }
+
+    pub fn works(self) -> bool {
+        matches!(
+            self,
+            Self::Works(_) | Self::WaitsForAgents | Self::Silent | Self::Starts
+        )
+    }
+}
+
+fn told(sign: Sign, text: impl Into<String>) -> (Sign, String) {
+    (sign, text.into())
+}
+
+fn minutes(lasts: TimeDelta) -> String {
+    figures::left(u64::try_from(lasts.num_seconds()).unwrap_or(0) / 60 * 60)
+}
+
+fn held_up(session: &TaskSession, now: DateTime<Utc>) -> Option<(Sign, String)> {
+    let is_held = matches!(
+        session.agent_status,
+        AgentStatus::NeedsYou | AgentStatus::Failed
+    );
+    let trouble = session.trouble.as_ref().filter(|_| is_held)?;
+    Some(match (&trouble.cause, trouble.resets_at) {
+        (Cause::Crashed { .. }, _) => told(Sign::Failed, say::signal::closed_with_an_error()),
+        (Cause::Limit(_), _) if trouble.is_over_at(now) => {
+            told(Sign::NeedsYou, say::signal::limit_is_back())
+        }
+        (Cause::Limit(limit), Some(at)) => {
+            let at = reset_time(at, now);
+            let words = match limit {
+                Limit::Model(model) => say::signal::limit_of_a_model_until(model, at),
+                _ => say::signal::limit_until(at),
+            };
+            match session.waits_for_time(now) {
+                true => told(Sign::Paused, words),
+                false => told(Sign::NeedsYou, words),
+            }
+        }
+        _ => told(
+            Sign::NeedsYou,
+            trouble::line(session, now).unwrap_or_default(),
+        ),
+    })
+}
+
+fn failed(names: &[String]) -> String {
+    match names {
+        [one] if TESTS.contains(&one.as_str()) => say::signal::tests_failed().to_owned(),
+        [one] => say::signal::check_failed(one),
+        _ => say::signal::checks_failed().to_owned(),
+    }
+}
+
+fn passed(names: &[String]) -> String {
+    match names {
+        [one] if TESTS.contains(&one.as_str()) => say::signal::ready_tests_passed().to_owned(),
+        [one] => say::signal::ready_check_passed(one),
+        _ => say::signal::ready_checks_passed().to_owned(),
+    }
+}
+
+fn asks(session: &TaskSession, around: &Around) -> String {
+    let asked = session.asking();
+    let is_there = |known: Told| asked.as_ref().is_some_and(|fact| fact.is(&known));
+    if is_there(Told::PlanReady) {
+        return say::signal::plan_ready().to_owned();
+    }
+    if around.asks_in_the_terminal || is_there(Told::WaitsInTheTerminal) {
+        return say::signal::answer_in_the_terminal().to_owned();
+    }
+    if let Some(Fact::Wants(wish)) = &asked {
+        return wish.wants();
+    }
+    let said = session.attention_said();
+    said.unwrap_or_else(|| say::signal::wait_for_you().to_owned())
+}
+
+fn step_of(doing: &Doing, around: &Around) -> String {
+    match &doing.act {
+        Fact::Told(Told::Checking { name }) if around.approved.len() > 1 => {
+            let at = around.approved.iter().position(|check| check == name);
+            match at {
+                Some(at) => say::signal::checking_one_of(name, at + 1, around.approved.len()),
+                None => doing.act.say(),
+            }
+        }
+        act => act.say(),
+    }
+}
+
+type Works = ((Sign, String), Option<String>);
+
+fn works(session: &TaskSession, around: &Around, now: DateTime<Utc>) -> Works {
+    if let Some(awaited) = &around.awaited {
+        return (told(Sign::WaitsForAgents, awaited.in_a_list()), None);
+    }
+    if let Some(silence) = session.silent_for(now) {
+        return (
+            told(Sign::Silent, say::signal::silent(minutes(silence))),
+            None,
+        );
+    }
+    let Some(doing) = session.doing() else {
+        return (
+            told(Sign::Works(Toil::Thinks), say::signal::thinking()),
+            None,
+        );
+    };
+    if doing.act.is(&Told::Working) {
+        return (
+            told(Sign::Works(Toil::Thinks), say::signal::thinking()),
+            None,
+        );
+    }
+    let step = step_of(&doing, around);
+    let lasts = doing.lasts(now);
+    let is_long = lasts >= LONG && !doing.act.is(&Told::Thinking);
+    let lasts = is_long.then(|| minutes(lasts));
+    (told(Sign::Works(doing.toil()), step), lasts)
+}
+
+fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
+    let was_stopped = session
+        .doing()
+        .is_some_and(|doing| doing.act.is(&Told::Interrupted));
+    if around.queued > 0 {
+        return told(Sign::Paused, say::signal::message_waits());
+    }
+    if was_stopped {
+        return told(Sign::Stopped, say::signal::you_stopped_it());
+    }
+    if session.prompt.is_empty() && session.turn_started_at.is_none() {
+        return told(Sign::NotStarted, say::signal::not_started());
+    }
+    let steps = session.task_progress();
+    let left = steps.total.saturating_sub(steps.done);
+    if left > 0 {
+        return told(Sign::Ready, say::signal::finished_steps_left(left));
+    }
+    match session.gate_status {
+        GateStatus::Passed => told(Sign::Ready, passed(&around.checks)),
+        _ if session.diff.files == 0 => told(Sign::Answered, say::signal::answered()),
+        _ => told(Sign::Ready, say::signal::finished_not_checked()),
+    }
+}
+
+pub fn line(session: &TaskSession, around: &Around, now: DateTime<Utc>) -> Line {
+    let steps = Some(session.task_progress()).filter(|steps| steps.total > 0);
+    let silent = |sign| Line {
+        sign,
+        text: None,
+        lasts: None,
+        steps: None,
+    };
+    let status = session.agent_status;
+    let is_asked = status == AgentStatus::NeedsYou;
+    let checks_failed = session.is_active() && session.gate_status == GateStatus::Failed;
+    let mut lasts = None;
+    let (sign, text) = if around.starts && !session.main_agent_works() && !is_asked {
+        told(Sign::Starts, say::signal::starting())
+    } else if let Some(held) = held_up(session, now) {
+        held
+    } else if status == AgentStatus::GateFailed {
+        told(Sign::Failed, failed(&around.checks))
+    } else if status == AgentStatus::Failed {
+        told(Sign::Failed, say::signal::closed_with_an_error())
+    } else if is_asked {
+        told(Sign::NeedsYou, asks(session, around))
+    } else if status == AgentStatus::Working {
+        let (told, since) = works(session, around, now);
+        lasts = since;
+        told
+    } else if checks_failed {
+        told(Sign::Failed, failed(&around.checks))
+    } else if !around.is_open {
+        return silent(Sign::Ended);
+    } else if session.agent != AgentKind::Claude && status != AgentStatus::ReadyForReview {
+        return silent(Sign::NotStarted);
+    } else {
+        rests(session, around)
+    };
+    let tells_steps = match sign {
+        Sign::Paused => session.trouble.is_some(),
+        Sign::Stopped => true,
+        sign => sign.works(),
+    };
+    Line {
+        sign,
+        text: Some(text),
+        lasts,
+        steps: steps.filter(|_| tells_steps),
+    }
+}
+
+#[cfg(test)]
+#[path = "line_tests.rs"]
+mod tests;
