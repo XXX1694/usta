@@ -1,4 +1,5 @@
 mod appearance;
+mod keys;
 mod written;
 
 use std::fs::{self, OpenOptions};
@@ -14,6 +15,7 @@ use serde_json::Value;
 use thiserror::Error;
 
 pub use self::appearance::{Density, LookChoice, TEXT_SIZES, TextSize};
+pub use self::keys::OwnKeys;
 pub use self::written::NotUnderstood;
 use crate::model::{Effort, ModelChoice};
 use crate::session::PermissionMode;
@@ -70,6 +72,8 @@ pub struct Prefs {
     pub density: Density,
     #[serde(with = "appearance::tongue")]
     pub tongue: Option<Tongue>,
+    #[serde(deserialize_with = "known_or_usual")]
+    pub keys: OwnKeys,
     #[serde(skip)]
     pub not_understood: NotUnderstood,
 }
@@ -94,6 +98,7 @@ impl Default for Prefs {
             text_size: TextSize::default(),
             density: Density::default(),
             tongue: None,
+            keys: OwnKeys::default(),
             not_understood: NotUnderstood::default(),
         }
     }

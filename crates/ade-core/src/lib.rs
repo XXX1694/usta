@@ -59,7 +59,9 @@ pub use letter::{Delivery, Letter};
 pub use made::{Claim, GitCommand};
 pub use model::{Effort, ModelChoice};
 pub use open_files::allow_many_files;
-pub use prefs::{Density, LookChoice, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, TextSize};
+pub use prefs::{
+    Density, LookChoice, OwnKeys, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, TextSize,
+};
 pub use project::{Project, Surface, reordered};
 pub use proof::{Ended, Evidence, Proof, ProvenChange, ProvenCheck, SeenOnDevice, Tone};
 pub use recorder::{Recorder, Writes, spawn_recorder};

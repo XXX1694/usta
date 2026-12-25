@@ -15,12 +15,16 @@ const SOUNDS: &str = "sounds";
 mod command;
 mod ide;
 mod menu;
+mod own;
+mod refused;
 mod step;
 mod text;
 
-pub use command::{Command, commands, every_command, the_palette};
+pub use command::{Command, commands, every_command, the_palette, titled};
 pub use ide::*;
 pub use menu::*;
+pub use own::Layout;
+pub use refused::{Refusal, shown};
 pub use step::*;
 pub use text::{LargerText, SmallerText, UsualText};
 
@@ -56,7 +60,7 @@ actions!(
     ]
 );
 
-pub fn bind_keys(cx: &mut App) {
+fn usual_bindings() -> Vec<KeyBinding> {
     let own = [
         KeyBinding::new("cmd-q", Quit, None),
         KeyBinding::new("cmd-n", NewSession, None),
@@ -80,12 +84,24 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("cmd-shift-e", OpenEffort, None),
         KeyBinding::new("cmd-shift-.", StopAgent, None),
     ];
-    let all = own
-        .into_iter()
+    own.into_iter()
         .chain(ide::bindings())
         .chain(menu::bindings())
-        .chain(text::bindings());
-    cx.bind_keys(closed::open_bindings(all));
+        .chain(text::bindings())
+        .collect()
+}
+
+pub fn bind_keys(cx: &mut App) {
+    let of_others = own::of_others(cx);
+    let of_usta = Layout::in_force(cx).bindings(cx);
+    cx.clear_key_bindings();
+    cx.bind_keys(of_others);
+    cx.bind_keys(closed::open_bindings(of_usta));
+}
+
+pub fn follow(cx: &mut App) {
+    bind_keys(cx);
+    cx.set_menus(menus());
 }
 
 fn anywhere<A: Action>(

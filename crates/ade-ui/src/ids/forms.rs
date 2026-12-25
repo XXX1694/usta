@@ -51,10 +51,6 @@ pub fn setting_name(title: &str) -> ElementId {
     scoped("setting-name", title.to_owned())
 }
 
-pub fn shortcut_row(at: usize) -> ElementId {
-    ElementId::from(("shortcut-row", at))
-}
-
 pub const SETTINGS_SCROLL: &str = "settings-scroll";
 pub const SETTINGS_LEAVE: &str = "settings-leave";
 pub const SETTINGS_SOUNDS: &str = "settings-sounds";

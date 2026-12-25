@@ -107,6 +107,7 @@ mod no_news;
 mod notice_above_a_feed;
 mod one_tick;
 mod other_agents;
+mod own_keys;
 mod own_terminal;
 mod pages;
 mod pages_aside;
