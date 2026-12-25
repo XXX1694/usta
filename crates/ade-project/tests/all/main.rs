@@ -10,5 +10,5 @@ mod gates;
 mod gates_quit;
 mod ground;
 mod kit;
+mod knowledge;
 mod suggest;
-mod weight;

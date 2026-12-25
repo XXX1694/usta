@@ -368,6 +368,7 @@ version = "0.6.1"
 dependencies = [
  "ade-core",
  "ade-words",
+ "globset",
  "libc",
  "serde",
  "serde_json",

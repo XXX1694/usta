@@ -10,12 +10,12 @@ pub mod gates;
 mod ground;
 mod import;
 mod kit;
+pub mod knowledge;
 mod node;
 mod requests;
 pub mod safe;
 mod served;
 mod suggest;
-mod weight;
 
 pub use approved::{Approvals, Standing, standing};
 pub use concern::{Concern, concern};
@@ -34,4 +34,3 @@ pub use kit::{Kit, KitItem, KitKind, plain_name, slug, valid_name};
 pub use requests::{Request, requests};
 pub use served::where_it_stands;
 pub use suggest::{Suggestion, suggest};
-pub use weight::{ContextPart, LoadedBy, context_parts};

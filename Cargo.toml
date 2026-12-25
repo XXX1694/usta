@@ -52,6 +52,7 @@ dispatch2 = "0.3.1"
 encoding_rs = "0.8.44"
 futures-channel = "0.3.34"
 gix = { version = "0.91.0", default-features = false, features = ["status", "revision", "sha1", "parallel"] }
+globset = { version = "0.4.22", default-features = false }
 gpui-kit = "1.0.0"
 h2 = "0.4.21"
 http = "1.6.0"
