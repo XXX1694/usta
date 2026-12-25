@@ -75,7 +75,7 @@ impl Described {
             id: format!("{OWN}{id}"),
             name: name.to_owned(),
             command: SHELL.to_owned(),
-            args: vec!["-c".to_owned(), format!("exec {line}")],
+            args: vec!["-c".to_owned(), ["exec", line].join(" ")],
             install: None,
             update: None,
             always_asks: false,
