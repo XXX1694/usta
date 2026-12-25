@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use ade_core::asked::revealed;
 use ade_core::{QuestionAnswer, TraceEvent, TracePayload, UserReply};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -16,7 +17,7 @@ use super::super::SessionView;
 use super::super::entry;
 use super::super::sheet::Sheet;
 use super::rest::not_yet;
-use super::{WAITS, beside, moved, slip, title_line, waits};
+use super::{beside, moved, slip, title_line, waits};
 use crate::emblem::emblem;
 use crate::fill;
 use crate::focus::Keyboard as _;
@@ -25,7 +26,6 @@ use crate::tokens::{Type, press, radius, size, space};
 use crate::widgets::{Idle as _, row_icon};
 use crate::words::Words as _;
 
-const ASKED: &str = "Asked";
 const ASKS: IconName = IconName::MessageCircleQuestionMark;
 
 pub(in super::super) fn question(
@@ -38,6 +38,7 @@ pub(in super::super) fn question(
         request_id,
         question,
         options,
+        about,
         answer,
     } = &event.payload
     else {
@@ -49,10 +50,10 @@ pub(in super::super) fn question(
     if let Some(answer) = answer {
         let chosen = match answer {
             QuestionAnswer::Chosen { index } => options.get(*index).map_or_else(
-                || format!("option {}", index + 1),
+                || say::cards::option(index + 1),
                 |option| option.to_string(),
             ),
-            QuestionAnswer::Skipped => "Skipped".to_owned(),
+            QuestionAnswer::Skipped => say::cards::skipped().to_owned(),
         };
         let theme = cx.theme();
         let text = SharedString::from(format!("{question}  {chosen}"));
@@ -64,7 +65,15 @@ pub(in super::super) fn question(
         let from = text.len() - chosen.len();
         let whole = from..text.len();
         let body = div().child(StyledText::new(text).with_highlights([(whole, answer)]));
-        return entry::answered(ids::question_card(id), id, ASKS, ASKED, body, sheet, cx);
+        return entry::answered(
+            ids::question_card(id),
+            id,
+            ASKS,
+            say::cards::asked(),
+            body,
+            sheet,
+            cx,
+        );
     }
     let Some(keys) = view.cards.options(id) else {
         return div().into_any_element();
@@ -95,9 +104,9 @@ pub(in super::super) fn question(
     let skip = Button::new(ids::question_action(id, "skip"))
         .word(theme.muted_foreground, cx)
         .label(if in_terminal {
-            "Answer in terminal"
+            say::cards::answer_in_terminal()
         } else {
-            "Skip"
+            say::cards::skip()
         })
         .idle(cx, sent)
         .on_click(skip);
@@ -118,10 +127,16 @@ pub(in super::super) fn question(
                 .children(options.iter().zip(&keys.options).enumerate().map(
                     |(index, (label, focus))| {
                         let stop = index == choice.unwrap_or_default();
-                        option(label, index, choice == Some(index), cx)
+                        let about = about.get(index).map(|about| revealed(about));
+                        let about = about.filter(|about| !about.is_empty());
+                        let spoken = match &about {
+                            Some(about) => say::cards::label_and_about(label, about),
+                            None => label.to_string(),
+                        };
+                        option(label, about.as_deref(), index, choice == Some(index), cx)
                             .id(ids::question_option(id, index))
                             .role(Role::Button)
-                            .aria_label(label.to_string())
+                            .aria_label(spoken)
                             .aria_selected(choice == Some(index))
                             .aria_position_in_set(index + 1)
                             .aria_size_of_set(options.len())
@@ -152,7 +167,7 @@ pub(in super::super) fn question(
     let sign = emblem(
         ids::emblem(id),
         ASKS,
-        WAITS,
+        say::crew::asks_you(),
         size::HEADLINE.px(),
         cx.theme().muted_foreground,
     );
@@ -162,7 +177,20 @@ pub(in super::super) fn question(
         .into_any_element()
 }
 
-pub(crate) fn option(label: &str, index: usize, chosen: bool, cx: &App) -> Div {
+pub(crate) fn option(
+    label: &str,
+    about: Option<&str>,
+    index: usize,
+    chosen: bool,
+    cx: &App,
+) -> Div {
+    let about = about.map(|about| {
+        div()
+            .type_body()
+            .font_weight(FontWeight::NORMAL)
+            .text_color(cx.theme().muted_foreground)
+            .child(SharedString::from(about.to_owned()))
+    });
     let theme = cx.theme();
     h_flex()
         .w_full()
@@ -177,7 +205,8 @@ pub(crate) fn option(label: &str, index: usize, chosen: bool, cx: &App) -> Div {
             div()
                 .flex_1()
                 .min_w_0()
-                .child(SharedString::from(label.to_owned())),
+                .child(SharedString::from(label.to_owned()))
+                .children(about),
         )
         .children(chosen.then(|| {
             h_flex()

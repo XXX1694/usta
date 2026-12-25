@@ -4,7 +4,8 @@ use std::rc::Rc;
 
 use ade_core::team::Entry;
 use ade_core::{
-    AskedKind, EventId, PermissionDecision, Picture, SessionId, TraceEvent, TracePayload, UserReply,
+    AskedKind, EventId, PermissionDecision, Picture, SessionId, TraceEvent, TracePayload,
+    UserReply, Wish,
 };
 use ade_words as say;
 use gpui_kit::component::button::Button;
@@ -20,7 +21,7 @@ use super::who::{Cast, mark};
 use crate::fill;
 use crate::ids;
 use crate::motion::now;
-use crate::session::cards::{Rest, aimed, not_yet, waits, watched, wish};
+use crate::session::cards::{Rest, aimed, not_yet, waits, watched};
 use crate::surface::Card as _;
 use crate::tokens::{Type, face, press, radius, sheet, size, space, team};
 use crate::widgets::{Idle as _, mono};
@@ -52,7 +53,12 @@ fn read(event: &TraceEvent) -> Option<Asked> {
                 let is_command = asked.kind == AskedKind::Command;
                 is_command && asked.hidden == 0 && asked.notes.is_empty() && !asked.in_terminal
             });
-            (request_id, wish(tool), text, is_plain)
+            (
+                request_id,
+                Wish::asked(tool, detail, asked).wants(),
+                text,
+                is_plain,
+            )
         }
         TracePayload::Question {
             request_id,

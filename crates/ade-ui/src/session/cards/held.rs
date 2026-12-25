@@ -3,10 +3,12 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Instant;
 
+use ade_core::wish::Weight;
 use ade_core::{
     Asked, AskedKind, EventId, PermissionDecision, SessionId, TimelineItem, TraceEvent,
-    TracePayload, UserReply,
+    TracePayload, UserReply, Wish,
 };
+use ade_words as say;
 use gpui_kit::base::text::TextViewState;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
@@ -26,6 +28,8 @@ pub(crate) struct Held {
     pub reading: Reading,
     pub card: FocusHandle,
     pub field: FocusHandle,
+    pub deny: FocusHandle,
+    pub is_final: bool,
     pub room: Pixels,
     pub plan: Option<Entity<TextViewState>>,
     pub whole: bool,
@@ -43,13 +47,17 @@ pub(crate) struct Measured {
 
 impl Held {
     pub(crate) fn new(plan: bool, window: &mut Window, cx: &mut App) -> Self {
-        let refusal = if plan { "Keep planning" } else { "Deny" };
-        let placeholder = format!("{refusal}, and say what to do instead");
+        let placeholder = match plan {
+            true => say::cards::keep_planning_and_say(),
+            false => say::cards::deny_and_say(),
+        };
         Self {
             reason: cx.new(|cx| InputState::new(window, cx).placeholder(placeholder)),
             reading: Reading::new(cx),
             card: cx.focus_handle(),
             field: cx.focus_handle(),
+            deny: cx.focus_handle(),
+            is_final: false,
             room: size::ASKED.px(),
             plan: None,
             whole: false,
@@ -68,8 +76,9 @@ impl Held {
         plan.is_none_or(|plan| !plan.read(cx).is_parsing())
     }
 
-    pub(crate) fn read_as_a_plan(&mut self, asked: &Asked, cx: &mut App) {
+    pub(crate) fn read_as_a_plan(&mut self, asked: &Asked, title: &str, cx: &mut App) {
         let text = markdown(asked);
+        let text = without_its_title(&text, title).to_owned();
         let plan = self
             .plan
             .get_or_insert_with(|| {
@@ -96,6 +105,18 @@ impl Held {
     pub(crate) fn words(&self, cx: &App) -> Option<String> {
         let words = self.reason.read(cx).value().trim().to_owned();
         (self.says && !words.is_empty()).then_some(words)
+    }
+}
+
+fn without_its_title<'a>(text: &'a str, title: &str) -> &'a str {
+    let told = text.trim_start();
+    let (first, rest) = told.split_once('\n').unwrap_or((told, ""));
+    let heading = first.trim_start_matches('#');
+    let is_a_heading = heading.len() < first.len() && heading.starts_with(' ');
+    let is_the_same = heading.trim().to_lowercase() == title.trim().to_lowercase();
+    match is_a_heading && is_the_same && !rest.trim().is_empty() {
+        true => rest.trim_start(),
+        false => text,
     }
 }
 
@@ -292,7 +313,11 @@ impl SessionView {
     fn hold_permission(&mut self, event: &TraceEvent, window: &mut Window, cx: &mut Context<Self>) {
         let id = event.id;
         let TracePayload::Permission {
-            request_id, asked, ..
+            request_id,
+            tool,
+            detail,
+            asked,
+            ..
         } = &event.payload
         else {
             return;
@@ -306,10 +331,16 @@ impl SessionView {
             return;
         }
         let session_id = event.session_id;
+        let known = self.cockpit.read(cx).state().session(session_id);
+        let title = known
+            .map(|session| session.title.clone())
+            .unwrap_or_default();
         let mut held = Held::new(plan.is_some(), window, cx);
         held.fit_beside(feed);
+        let wish = Wish::asked(tool, detail, asked.as_ref());
+        held.is_final = plan.is_none() && wish.weight() == Weight::Final;
         if let Some(plan) = plan {
-            held.read_as_a_plan(plan, cx);
+            held.read_as_a_plan(plan, &title, cx);
         }
         let request_id = request_id.clone();
         let subscription = cx.subscribe_in(
@@ -364,15 +395,29 @@ mod tests {
         let plan = Asked::new(AskedKind::Plan, &step.repeat(200));
         let mut held = cx.update(|window, cx| {
             let mut held = Held::new(true, window, cx);
-            held.read_as_a_plan(&plan, cx);
+            held.read_as_a_plan(&plan, "", cx);
             held
         });
         cx.update(|_, cx| assert!(!held.is_drawn(cx), "nothing of it can be read yet"));
         cx.run_until_parked();
         cx.update(|_, cx| {
             assert!(held.is_drawn(cx));
-            held.read_as_a_plan(&plan, cx);
+            held.read_as_a_plan(&plan, "", cx);
             assert!(held.is_drawn(cx), "the same plan is not read again");
         });
+    }
+
+    #[test]
+    fn a_plan_does_not_repeat_the_name_of_its_session() {
+        let plan = "# Uneven splits\n\n1. Read\n2. Write";
+        assert_eq!(
+            without_its_title(plan, "uneven splits"),
+            "1. Read\n2. Write"
+        );
+        for other in ["Receipts", ""] {
+            assert_eq!(without_its_title(plan, other), plan);
+        }
+        assert_eq!(without_its_title("# Only this", "Only this"), "# Only this");
+        assert_eq!(without_its_title("#tag\nmore", "tag"), "#tag\nmore");
     }
 }

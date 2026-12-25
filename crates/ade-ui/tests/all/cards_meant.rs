@@ -327,12 +327,14 @@ fn keys_wait_for_the_card_as_the_pointer_does(cx: &mut TestAppContext) {
     desk.tell(card);
     press(desk.cx, "cmd-shift-a");
     press(desk.cx, "2");
+    assert_eq!(desk.choice(id), None);
+    press(desk.cx, "down");
     press(desk.cx, "enter");
     assert_eq!(desk.choice(id), Some(1));
     assert!(desk.nobody_answered());
 
     pass(AT_REST, desk.cx);
-    press(desk.cx, "enter");
+    press(desk.cx, "2");
     assert_eq!(chosen(&mut desk), ("first".to_owned(), 1));
 }
 

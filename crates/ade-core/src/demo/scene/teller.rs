@@ -103,7 +103,11 @@ impl Teller {
                 let author = self.duty.clone();
                 self.request(request, author.as_ref());
             }
-            Beat::Question { question, options } => self.question(question, options, None),
+            Beat::Question {
+                question,
+                options,
+                about,
+            } => self.question(question, (options, about), None),
             Beat::Retold(role) => {
                 for beat in role.beats.iter().filter(|beat| beat.is_over()) {
                     self.tell(beat);
@@ -171,7 +175,7 @@ impl Teller {
                 question, options, ..
             } => {
                 let first = QuestionAnswer::Chosen { index: 0 };
-                self.question(question, options, Some(first));
+                self.question(question, (options, &[]), Some(first));
             }
             step => {
                 let author = self.duty.clone();
@@ -273,13 +277,18 @@ impl Teller {
         self.show(event);
     }
 
-    fn question(&mut self, question: &str, options: &[&str], answer: Option<QuestionAnswer>) {
+    fn question(
+        &mut self,
+        question: &str,
+        (options, about): (&[&str], &[&str]),
+        answer: Option<QuestionAnswer>,
+    ) {
         let payload = TracePayload::Question {
             request_id: format!("question:{question}"),
             question: question.to_owned(),
             options: options.iter().map(|option| (*option).to_owned()).collect(),
             answer,
-            about: Vec::new(),
+            about: about.iter().map(|about| (*about).to_owned()).collect(),
         };
         let event = self
             .event(self.main, TraceKind::Question, question)

@@ -1,5 +1,7 @@
 use ade_core::asked::revealed;
+use ade_core::deeds::SHELL_TOOL;
 use ade_core::{Asked, AskedKind, EventId};
+use ade_words as say;
 use gpui_kit::base::TextView;
 use gpui_kit::base::text::TextViewState;
 use gpui_kit::component::button::Button;
@@ -21,12 +23,14 @@ use crate::syntax::Lang;
 use crate::tokens::{DIM_ALPHA, Type, press, size, space};
 use crate::words::Words as _;
 
-const SHELL_TOOL: &str = "Bash";
-const LESS: &str = "Show less";
 const PROBES: [f32; 4] = [0.02, 0.1, 0.25, 0.5];
 
+pub(super) fn count(hidden: u64) -> usize {
+    usize::try_from(hidden).unwrap_or(usize::MAX)
+}
+
 fn gap_note(hidden: u64) -> String {
-    format!("⋯ {hidden} characters hidden here ⋯")
+    say::cards::hidden_here(count(hidden))
 }
 
 fn without_final_newline(text: &str) -> &str {
@@ -79,8 +83,8 @@ pub(super) fn markdown(asked: &Asked) -> String {
 
 fn all_of(lines: &[DetailLine]) -> String {
     match lines {
-        [only] => format!("Show all {} characters", only.text.chars().count()),
-        many => format!("Show all {} lines", many.len()),
+        [only] => say::cards::show_all_characters(only.text.chars().count()),
+        many => say::cards::show_all_lines(many.len()),
     }
 }
 
@@ -220,7 +224,7 @@ pub(super) fn body(
         )
         .when(cut || held.whole, |block| {
             let label = match held.whole {
-                true => LESS.to_owned(),
+                true => say::cards::show_less().to_owned(),
                 false => all_of(&lines),
             };
             block.child(

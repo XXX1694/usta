@@ -1,7 +1,10 @@
 use std::sync::Arc;
 
 use ade_core::deeds::SHELL_TOOL;
-use ade_core::{EventId, PermissionDecision, TimelineItem, TraceEvent, TracePayload, UserReply};
+use ade_core::{
+    EventId, PermissionDecision, TimelineItem, TraceEvent, TracePayload, UserReply, Wish,
+};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
@@ -16,7 +19,7 @@ use super::super::entry;
 use super::super::sheet::Sheet;
 use super::asker::Asker;
 use super::beside;
-use super::face::{Face, actions, face, is_plan, says};
+use super::face::{Asks, Face, actions, face, is_plan, says};
 use crate::emblem::emblem;
 use crate::ids;
 use crate::motion::Reveal;
@@ -28,14 +31,14 @@ use crate::words::Words as _;
 
 fn decision_word(decision: PermissionDecision, plan: bool) -> &'static str {
     match decision {
-        PermissionDecision::AllowOnce if plan => "Approved",
-        PermissionDecision::AllowAcceptingEdits if plan => "Approved, edits accepted",
-        PermissionDecision::Deny if plan => "Kept planning",
-        PermissionDecision::AllowOnce => "Allowed",
-        PermissionDecision::AllowAlways => "Always allowed",
-        PermissionDecision::AllowAcceptingEdits => "Allowed, edits accepted",
-        PermissionDecision::Deny => "Denied",
-        PermissionDecision::Cancelled => "Cancelled",
+        PermissionDecision::AllowOnce if plan => say::cards::approved(),
+        PermissionDecision::AllowAcceptingEdits if plan => say::cards::approved_with_edits(),
+        PermissionDecision::Deny if plan => say::cards::kept_planning(),
+        PermissionDecision::AllowOnce => say::cards::allowed(),
+        PermissionDecision::AllowAlways => say::cards::always_allowed(),
+        PermissionDecision::AllowAcceptingEdits => say::cards::allowed_with_edits(),
+        PermissionDecision::Deny => say::cards::denied(),
+        PermissionDecision::Cancelled => say::cards::cancelled(),
     }
 }
 
@@ -100,12 +103,24 @@ pub(super) fn asker_of(view: &SessionView, event: &TraceEvent, cx: &App) -> Aske
     let session_id = event.session_id;
     let main = state
         .session(session_id)
-        .map_or("The agent", |session| agent_name(session.agent));
+        .map_or_else(say::cards::the_agent, |session| agent_name(session.agent));
     let launch = event
         .parent_id
         .and_then(|launch| state.timeline(session_id)?.event(launch));
     let short = event.parent_id.and_then(|key| cockpit.short_name_of(key));
     Asker::of(event, main, launch.map(Arc::as_ref), short)
+}
+
+pub(super) fn wish_of(event: &TraceEvent) -> Wish {
+    match &event.payload {
+        TracePayload::Permission {
+            tool,
+            detail,
+            asked,
+            ..
+        } => Wish::asked(tool, detail, asked.as_ref()),
+        _ => Wish::default(),
+    }
 }
 
 pub(super) fn sign_of(asker: &Asker, id: EventId, cx: &App) -> Option<AnyElement> {
@@ -168,16 +183,24 @@ pub(in super::super) fn permission(
         Button::new(ids::permission_action(id, "terminal"))
             .word(cx.theme().foreground, cx)
             .label(if moved {
-                "Answer in terminal"
+                say::cards::answer_in_terminal()
             } else {
-                "Show in terminal"
+                say::cards::show_in_terminal()
             })
             .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                 this.cockpit
                     .update(cx, |cockpit, cx| cockpit.open_agent_terminal(window, cx));
             }))
     });
-    let answers = actions(id, tool, asked.as_ref(), sent, held.says, cx)
+    let asks = Asks {
+        id,
+        tool,
+        asked: asked.as_ref(),
+        is_final: held.is_final,
+        sent,
+        says: held.says,
+    };
+    let answers = actions(&asks, held, cx)
         .into_iter()
         .map(|(decision, button)| {
             let request_id = request_id.clone();
@@ -208,6 +231,7 @@ pub(in super::super) fn permission(
         false => (None, sign),
     };
     let card = held.card.clone();
+    let wish = wish_of(event);
     let shown = Face {
         id,
         agent: &asker.name,
@@ -217,6 +241,7 @@ pub(in super::super) fn permission(
         tool,
         asked: asked.as_ref(),
         detail,
+        wish: &wish,
         held,
         sent,
         ready: view.ready_share(id, cx),

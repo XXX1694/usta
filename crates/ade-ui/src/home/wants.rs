@@ -1,10 +1,8 @@
 use ade_core::asked::revealed;
-use ade_core::{EventId, TaskSession, TimelineItem, TraceEvent, TracePayload};
+use ade_core::{EventId, TaskSession, TimelineItem, TraceEvent, TracePayload, Wish};
 use chrono::{DateTime, Utc};
 
 use crate::cockpit::CockpitState;
-use crate::crew::capitalized;
-use crate::session::cards::wish;
 use crate::signal;
 
 const PLAN_TOOL: &str = "ExitPlanMode";
@@ -73,7 +71,7 @@ impl Wants {
                     .map_or(detail.as_str(), |asked| asked.shown());
                 let text = revealed(text.trim()).into_owned();
                 Some(Self {
-                    title: capitalized(&wish(tool)),
+                    title: Wish::asked(tool, detail, asked.as_ref()).wants(),
                     command: (!text.is_empty()).then_some(text),
                     choice: None,
                 })
@@ -148,7 +146,7 @@ mod tests {
             })
         };
         let command = request("Bash");
-        assert_eq!(command.title, "Wants to run a command");
+        assert_eq!(command.title, "Wants to install the project's packages");
         assert_eq!(command.command.as_deref(), Some("npm install"));
         assert_eq!(command.choice, None);
         let plan = request(PLAN_TOOL);
