@@ -2,21 +2,91 @@
 
 ## 0.7.0-beta, not out yet
 
+- **Agents work without the window.** Put tasks in a queue for the night, close Usta and go. In the morning Home says what is done, what was checked and what went wrong.
+- **From a pull request to the merge.** Open it, watch its checks, read the comments and merge, without leaving Changes.
+- **Docker, servers and logs.** The services of a project and the logs of your servers stand beside the app, and one press puts an error into the message for Claude.
+- **Knowledge.** One page shows what Claude reads before your first word: rules, memory, skills, and which rules quarrel.
+- **A bar at the bottom and a calmer look.** One thin line says where you are, who needs you and how much of the plan is left. Home, the chat and Changes were drawn anew around it.
+
 ### Added
+
+#### The night
+
+- A queue of tasks (⌘⇧N). Two run at a time, each in a worktree of its own, and a fifth of your plan stays yours. A task can begin after another one or at an hour you set.
+- Agents outlive the window. Close it, and they work on; quitting asks whether to leave them or to stop all.
+- After a used up limit, a lost network or a crash the queue goes on by itself. Without a network nothing new begins.
+- A question of an agent waits in its card for twelve hours, and the other tasks go on.
+- The night on Home is a ladder: every task is a bar on one scale from the evening to now, with the time the limit stood still. A click unfolds the price, the time and the change. An agent that changed nothing tells what it found.
+- The Mac does not fall asleep while an agent works, and may a minute after the last one is done. On a battery under 20 % it is left alone.
+- A project Claude was never opened in says so before the night, with a button that opens it: its question about trust would stop everything.
+- Every message of yours leads back to the files as they were before it. A list shows first what would change, what you edited yourself is left alone, and one Undo takes it back.
+
+#### GitHub and GitLab
+
+- Changes shows the road of the work, Commit, Push, PR, Merged, with one button on one place for the next step. It ends with "Merged into main".
+- Open PR is a form inside Changes: a title, a text with the commits or the template of the repository, the branch it goes into and a draft switch. What you wrote stays when the form is closed or GitHub refuses.
+- The checks of a pull request are a strip of short lines that fill as they end. A failed one is unfolded with the lines of its log around the error, and the comments nobody resolved stand under it.
+- Give to Claude puts the log or the comments into the message box, beside what you have already written. Nothing is sent until you send it.
+- A green pull request is merged after one question, in the way the repository allows. A commit pushed meanwhile stops the merge, and you see what is new on the server. A check that did not run is run again from the same place, and a merged branch can be deleted on the server.
+- A session at rest stands on Home where its pull request puts it: a failed check or asked changes under Needs you, running checks under Working, a green one under Ready. A failed check is announced once.
+- Paste a link to an issue or type its number into Task: Claude gets its title and text as a file, the branch is named after it, and the pull request closes it.
+- Merge requests of GitLab work the same way through `glab`. This part was written after the documentation of GitLab, so tell us when yours answers otherwise.
+
+#### Docker, servers and logs
+
+- Services in Preview: the containers of the compose file of a project, what is healthy and what fell, their ports and their logs with "Errors" alone. Start, Stop, Restart and Shell run in a terminal you see. Before the first start Usta names what is dangerous in the file and which port is taken by whom.
+- The log of a service goes to Claude with one press, without keys and passwords, as a file beside your message.
+- A log from a server is a command you write once. It starts only when you press Start, and its errors stand in groups: `×14`, the line, the last time.
+- The servers of `~/.ssh/config` open from the plus of the terminal and from the palette.
+- Settings, Connections: GitHub, GitLab, Docker, Linear, Jira, Sentry and Figma, what is connected and the command that connects the rest.
+
+#### Knowledge of a project
+
+- Everything a session begins with stands in one place, with its weight in tokens and whose it is: your rules and those of the project, what they import, the memory of Claude Code, skills, agents, servers and hooks. What did not load says why.
+- Usta names rules that ask for opposite things, and a file or a command that is not there. Any finding can be hidden.
+- Your own files are written right there. One that changed outside meanwhile is never written over without your yes. A note of the memory can be read, changed and put into the Trash.
+- "Save as a decision…" keeps an answer of Claude as a file in `.ade/decisions` of the project, with the why and its place in the chat. The palette finds it, and it becomes a line of `CLAUDE.md` when you say so. An agent that commits everything commits these files too.
+- Small jobs on a local model: if Ollama runs on this Mac, it can name sessions, draft commits and sum up what was done. Off until you switch it on in Settings, and nothing leaves the Mac.
+
+#### The bar and the look
+
+- The bar at the bottom is 24 points high. On the left stand the branch with what is not pushed, the edits, the checks, the pull request and the context, on the right the services, the queue, who works and who needs you, the limits of the plan and the version.
+- Every cell is a button, and its tooltip says the rest. F6 leads into the bar, the arrows walk it, Enter opens. What failed or waits for you is bright, everything else is quiet, and in a narrow window the least important leaves first. A right click hides the bar.
+- A task stands at once as the first message of its chat and flies there from the form. The empty page after Start is gone.
+- Under the message box there is one choice, "Opus · High · Auto". It opens the model, the effort and the permissions (⇧⌘E).
+- A check is told as a sentence, "Tests passed", or "Tests failed" with the first line of the trouble. Its log is one click away.
+- An answer on Home stands for a moment, then its place folds and the next question comes: nothing jumps. The sidebar is quieter than the page beside it.
+- A commit takes its diff along: the files go down into it and "Committed" stands there. A click on a file glides to its diff, Viewed folds it, and a merge draws itself into the tree of commits.
+- The team opens over the whole window as a score: who called whom, what everybody does and when. Pull its line back to see how the work went.
+- Usage begins with the sum: "$40.82 this week. Half went to harbor_app."
+- The ring of the keyboard is seen only when the keyboard is used.
+
+#### Asked first
 
 - Claude asks before what cannot be undone, in Auto too: merging a pull request, publishing or deleting a release, a repository or a secret, a forced push to a branch of somebody else, deleting data of Docker. The same for servers: anything that is not plain reading over `ssh`, copying to a server, clusters, deploys, and migrations of a database that is not on this Mac. Settings, "Ask before what cannot be undone". It is a belt, not a wall: a script can still get around it.
 - A card names the server and the deed: "wants to restart harbor on harbor-web".
 - A session that has read text by other people (Linear, Jira, Sentry, Slack, mail, an issue or a talk on GitHub or GitLab) asks before everything but reading, in Auto too: a task written by somebody else cannot make Claude run a command. The card names who wrote it, and "Stop asking here…" trusts the text of this session.
+- A private file such as `.env` no longer goes into a commit by itself. Stage it by hand if it has to be there. When an agent is about to commit one, it asks you first.
+
+#### The first minutes
+
+- "See a demo" tells a story of one minute: the task is written, you press Start, two helpers work, a phone is walked through, a question waits for you on Home, the tests pass and you commit.
 - While Claude Code is being installed the wait is counted. After a minute and a half Usta offers the command to run in your own Terminal.
-- With a first task in the message box a quiet word says that Enter starts it.
-- Four small hints, each at the moment it is of use: on the first request, when another session waits, over the first change, beside the first phone an agent drives. One at a time, gone for ever once you did it or closed it. Settings shows them again.
-- Your own shortcuts: click the keys of a command in Settings, or press Enter on them, and press the new ones. A key that belongs to another command moves only after you say so. The menu bar, the palette and the tooltips show what you chose.
-- "See a demo" tells a story of one minute: the task is written, you press Start, two helpers work, a phone is walked through, a question waits for you on Home, the tests pass and you commit. Nothing in it fails, and nothing is answered for you.
-- The page of the repository says in half a minute what Usta is, in English, Russian and Kazakh.
-- "Report a problem" is one window: what happened in your own words, and under it exactly the text that goes with it. Any group of lines can be taken out. "Idea" takes only your words and the version of Usta. Usta still sends nothing itself.
+- Four small hints, each at the moment it is of use, gone for ever once you did it or closed it. Settings shows them again.
+- Your own shortcuts: click the keys of a command in Settings and press the new ones. A key that belongs to another command moves only after you say so.
+- "Report a problem" is one window: what happened in your own words, and under it exactly the text that goes with it. Any group of lines can be taken out. Usta still sends nothing itself.
+
+### Changed
+
+- Settings are behind the gear in the left corner of the bar, and the plan limits moved there from the foot of the sidebar.
+- The tab "Agents and skills" of a project is "Knowledge" now. Time and Replay of the Team tab are the line of the score.
+- On its first start this version writes `.claude/settings.local.json` anew, once in every project that has the hooks of Usta: it adds the hook `InstructionsLoaded`, which says what rules a session has read. Your own hooks, permissions and their order stay, the indent becomes two spaces. If a project keeps that file in git, git shows it as changed.
 
 ### Fixed
 
+- A project or a setting that turns all hooks of Claude Code off no longer turns the guard of Usta off with them.
+- Home stays light with fifty sessions at work: a line that did not change is not drawn again.
+- VoiceOver no longer loses the sidebar and the chat while something else on the window moves.
 - ⌘⇧], ⌘⇧[ and ⌃⇧` work on a real keyboard: macOS reports them as ⌘}, ⌘{ and ⌃~, and Usta now knows both spellings.
 - In a low window the words about a lost project folder no longer lie on Settings: the floor of the commits gives them their room, and scrolls when even that is not enough.
 - The label "Usage" stands level with its tabs.
