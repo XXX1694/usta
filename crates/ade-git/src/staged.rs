@@ -5,7 +5,7 @@ use crate::private::is_private;
 use crate::run::Git;
 
 const MOST_NEW_FILES: usize = 50;
-const NEW: &str = "new file:";
+const NEW: &str = "new_file:";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ToCommit {

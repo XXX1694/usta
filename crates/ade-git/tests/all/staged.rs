@@ -15,7 +15,7 @@ fn what_goes_into_a_commit_is_told_without_the_secret_files() {
     repo.write("src/total.ts", "new\n");
     repo.write(".env", "TOKEN=another-private-word\n");
     let told = to_commit(&root).unwrap();
-    assert!(told.files.contains("new file: src/total.ts"));
+    assert!(told.files.contains("new_file: src/total.ts"));
     assert!(told.files.contains("src/cart.ts") && told.diff.contains("+two"));
     let whole = format!("{}{}", told.files, told.diff);
     assert!(!whole.contains(".env") && !whole.contains("private-word"));
