@@ -113,6 +113,106 @@ fn text_reads_on_every_surface(cx: &mut TestAppContext) {
     });
 }
 
+fn layered(top: Hsla, below: Hsla) -> Hsla {
+    Hsla::from(over(top, below))
+}
+
+#[gpui_kit::test]
+fn code_reads_as_it_is_and_on_what_a_change_adds_and_removes(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        for look in look::ready() {
+            look::wear(look, false, cx);
+            let least = if look.id == "contrast" { HIGH } else { TEXT };
+            let code = &look.code;
+            let words = [
+                ("plain code", code.text),
+                ("a keyword", code.keyword),
+                ("a string", code.string),
+                ("a number", code.number),
+                ("a function", code.function),
+                ("a type", code.kind),
+                ("a property", code.property),
+                ("a tag", code.tag),
+                ("a comment", code.comment),
+                ("an operator", code.operator),
+                ("the text of the page", look.ink.text),
+            ];
+            for (ground, below) in [
+                ("the page", look.ground.page),
+                ("an inset", look.ground.inset),
+                ("a card", look.ground.card),
+            ] {
+                let added = layered(look.diff.added, below);
+                let removed = layered(look.diff.removed, below);
+                for (band, surface) in [("", below), (", added", added), (", removed", removed)] {
+                    let place = format!("{ground}{band} in {}", look.id);
+                    for (name, ink) in words {
+                        at_least(least, name, ink, &place, surface);
+                    }
+                    at_least(
+                        LARGE_OR_CONTROL,
+                        "a number of a line",
+                        look.ink.idle,
+                        &place,
+                        surface,
+                    );
+                }
+                at_least(least, "a new line", code.added, ground, added);
+                at_least(least, "an old line", code.removed, ground, removed);
+                at_least(TEXT, "a plus", look.state.passed, ground, added);
+                at_least(TEXT, "a minus", look.state.failed, ground, removed);
+            }
+            for (place, surface) in [
+                ("the page", look.ground.page),
+                ("an inset", look.ground.inset),
+            ] {
+                let place = format!("{place} in {}", look.id);
+                at_least(
+                    LARGE_OR_CONTROL,
+                    "an arrow at rest",
+                    fill::at_rest(cx),
+                    &place,
+                    surface,
+                );
+            }
+        }
+    });
+}
+
+#[gpui_kit::test]
+fn a_terminal_and_an_unlit_phone_read_too(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        for look in look::ready() {
+            look::wear(look, false, cx);
+            let least = if look.id == "contrast" { HIGH } else { TEXT };
+            let terminal = &look.terminal;
+            let named = [
+                terminal.text,
+                terminal.white,
+                terminal.bright_black,
+                terminal.bright_white,
+            ];
+            let all = named
+                .into_iter()
+                .chain(terminal.normal)
+                .chain(terminal.bright);
+            for (at, ink) in all.enumerate() {
+                let name = format!("colour {at} of a terminal");
+                at_least(least, &name, ink, &look.id, terminal.ground);
+            }
+            at_least(
+                TEXT,
+                "a word on a phone",
+                fill::on_bezel(cx),
+                &look.id,
+                fill::bezel(cx),
+            );
+        }
+    });
+}
+
 #[gpui_kit::test]
 fn controls_and_rings_stand_out_from_what_they_sit_on(cx: &mut TestAppContext) {
     cx.update(|cx| {

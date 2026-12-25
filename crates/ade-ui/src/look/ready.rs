@@ -56,16 +56,24 @@ pub fn follow(choice: &LookChoice, cx: &mut App) {
     if let Some(pretended) = offscreen::pretended_look() {
         return put_on(named(&pretended).unwrap_or_else(usual), cx);
     }
-    native::follows_macos(choice.follows_system);
-    let is_night = matches!(
-        cx.window_appearance(),
-        WindowAppearance::Dark | WindowAppearance::VibrantDark
-    );
-    let look = chosen(choice, is_night);
+    if choice.follows_system {
+        dress_the_app(None, cx);
+    }
+    let look = chosen(choice, native::is_night(cx));
     if !choice.follows_system {
-        native::is_always(look.is_dark);
+        dress_the_app(Some(look.is_dark), cx);
     }
     put_on(look, cx);
+}
+
+fn dress_the_app(is_dark: Option<bool>, cx: &App) {
+    if offscreen::is_driven() {
+        return;
+    }
+    cx.set_window_appearance(is_dark.map(|is_dark| match is_dark {
+        true => WindowAppearance::Dark,
+        false => WindowAppearance::Light,
+    }));
 }
 
 fn put_on(look: &'static Look, cx: &mut App) {

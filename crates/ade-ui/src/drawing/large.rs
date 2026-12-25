@@ -9,17 +9,18 @@ use gpui_kit::component::{ActiveTheme, Sizable as _, WindowExt as _, h_flex, v_f
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Bounds, Context, CursorStyle, FocusHandle, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, PinchEvent, Pixels, Point, RenderImage, Role, ScrollDelta, ScrollEvent,
-    SharedString, Task, TestSupportExt, Window, canvas, div, fill, point, px,
+    MouseMoveEvent, PinchEvent, Pixels, Point, Role, ScrollDelta, ScrollEvent, SharedString, Task,
+    TestSupportExt, Window, canvas, div, point, px,
 };
 
 use super::laid::{Laying, Sheet, lay};
 use super::lit::{Lit, part_at, stop_at};
+use super::menu;
 use super::paint::{Easel, Show};
+use super::raster::{self, Painted};
 use super::reading::reading;
 use super::ruler::Faces;
 use super::view::View;
-use super::{menu, raster};
 use crate::ids;
 use crate::look::ActiveLook as _;
 use crate::tokens::{Type, drawing, radius, size, space};
@@ -62,8 +63,8 @@ pub(crate) struct Large {
     view: Option<View>,
     dragged: Option<Point<Pixels>>,
     pointer: Option<Spot>,
-    image: Option<(f32, Arc<RenderImage>)>,
-    wanted: Option<f32>,
+    image: Option<Painted>,
+    wanted: Option<(f32, u32)>,
     focus: FocusHandle,
     bounds: Rc<Cell<Bounds<Pixels>>>,
     laying: Option<Task<()>>,
@@ -102,8 +103,8 @@ impl Large {
             }
         }
         cx.on_release(|large, cx| {
-            if let Some((_, image)) = large.image.take() {
-                cx.drop_image(image, None);
+            if let Some(image) = large.image.take() {
+                image.leave(cx);
             }
         })
         .detach();
@@ -200,29 +201,26 @@ impl Large {
         true
     }
 
-    fn picture(
-        &mut self,
-        scale: f32,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) -> Option<Arc<RenderImage>> {
-        let wanted = raster::wanted(&self.sheet, scale * window.scale_factor())?;
-        if self.wanted.is_none_or(|known| known < wanted) {
-            self.wanted = Some(wanted);
-            let painted = raster::painted(&self.sheet, wanted, cx)?;
+    fn picture(&mut self, scale: f32, window: &Window, cx: &mut Context<Self>) -> Option<Painted> {
+        let sharp = raster::wanted(&self.sheet, scale * window.scale_factor())?;
+        let look = cx.look().revision;
+        let is_known = |(known, worn): (f32, u32)| known >= sharp && worn == look;
+        if !self.wanted.is_some_and(is_known) {
+            self.wanted = Some((sharp, look));
+            let painted = raster::painted(&self.sheet, sharp, cx)?;
             self.painting = Some(cx.spawn(async move |this, cx| {
                 let Some(image) = painted.await else {
                     return;
                 };
                 let _ = this.update(cx, |large, cx| {
-                    if let Some((_, old)) = large.image.replace((wanted, image)) {
-                        cx.drop_image(old, None);
+                    if let Some(old) = large.image.replace(image) {
+                        old.leave(cx);
                     }
                     cx.notify();
                 });
             }));
         }
-        self.image.as_ref().map(|(_, image)| Arc::clone(image))
+        self.image.clone()
     }
 
     fn head(&self, scale: f32, cx: &Context<Self>) -> impl IntoElement + use<> {
@@ -316,10 +314,7 @@ impl Render for Large {
                 };
                 if let Some(picture) = &picture {
                     let whole = ade_draw::Area::new(0.0, 0.0, figure.width, figure.height);
-                    if let Some(dark) = raster::ground(cx) {
-                        window.paint_quad(fill(easel.bounds(whole), dark));
-                    }
-                    raster::paint(picture, easel.bounds(whole), window);
+                    picture.paint_on_its_ground(easel.bounds(whole), window);
                 }
                 if let Some(stop) = stop {
                     easel.cross(stop, window, cx);

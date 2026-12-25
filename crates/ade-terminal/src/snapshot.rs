@@ -108,11 +108,12 @@ pub(crate) fn capture<L: EventListener>(term: &Term<L>, palette: &Palette) -> Sn
     let columns = term.columns();
     let rows = term.screen_lines();
     let offset = content.display_offset;
+    let background = palette.default_background(content.colors);
     let mut look = Look {
         palette,
         overrides: content.colors,
-        background: palette.default_background(content.colors),
-        readable: Readable::at_least(palette.least_contrast),
+        background,
+        readable: Readable::at_least(palette.least_contrast, background),
     };
     let mut lines: Vec<Vec<Span>> = vec![Vec::new(); rows];
     for indexed in content.display_iter {

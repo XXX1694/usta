@@ -24,6 +24,7 @@ text = "#1a1a1a"
 quiet = "#5d5d5d"
 soft = "#383838"
 idle = "#6b6b6b"
+at_rest = "#7f7f7f"
 control = "#3a3a3a"
 off = "#949494"
 
@@ -40,10 +41,10 @@ ring = 1.0
 waits = "#c07200"
 waits_hover = "#a8671a"
 waits_pressed = "#975a05"
-failed = "#d10217"
+failed = "#cb0216"
 failed_hover = "#b3181c"
 failed_pressed = "#a4000f"
-passed = "#017835"
+passed = "#017634"
 passed_hover = "#106730"
 passed_pressed = "#035a27"
 
@@ -68,6 +69,7 @@ added = "#02682e"
 removed = "#aa232b"
 
 [drawn]
+note = "#5d5d5d"
 edge = "#b4b4b4"
 series = ["#01826b", "#5059d6", "#b53a82", "#1f74b8", "#8a8a8a"]
 

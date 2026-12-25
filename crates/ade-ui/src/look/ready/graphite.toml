@@ -68,6 +68,7 @@ added = "#7be290"
 removed = "#febdb8"
 
 [drawn]
+note = "#aeaeae"
 edge = "#565656"
 series = ["#1bac9b", "#8890f0", "#d86ba8", "#46a0e2", "#7d7d7d"]
 

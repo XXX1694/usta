@@ -1,43 +1,58 @@
-#[cfg(target_os = "macos")]
-mod of_macos {
-    use objc2::MainThreadMarker;
-    use objc2_app_kit::{
-        NSAppearance, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplication,
-    };
+use gpui_kit::{App, WindowAppearance};
 
-    use crate::offscreen;
-
-    fn dress(appearance: impl FnOnce() -> Option<objc2::rc::Retained<NSAppearance>>) {
-        if offscreen::is_driven() {
-            return;
-        }
-        if let Some(main) = MainThreadMarker::new() {
-            NSApplication::sharedApplication(main).setAppearance(appearance().as_deref());
-        }
-    }
-
-    pub(in crate::look) fn follows_macos(follows: bool) {
-        if follows {
-            dress(|| None);
-        }
-    }
-
-    pub(in crate::look) fn is_always(dark: bool) {
-        dress(|| {
-            let name = match dark {
-                true => unsafe { NSAppearanceNameDarkAqua },
-                false => unsafe { NSAppearanceNameAqua },
-            };
-            NSAppearance::appearanceNamed(name)
-        });
-    }
+pub(super) fn is_night(cx: &App) -> bool {
+    of_the_system().unwrap_or_else(|| {
+        matches!(
+            cx.window_appearance(),
+            WindowAppearance::Dark | WindowAppearance::VibrantDark
+        )
+    })
 }
 
 #[cfg(target_os = "macos")]
-pub(super) use of_macos::{follows_macos, is_always};
+fn of_the_system() -> Option<bool> {
+    let main = objc2::MainThreadMarker::new()?;
+    let app = objc2_app_kit::NSApplication::sharedApplication(main);
+    is_nearer_to_night(&app.effectiveAppearance())
+}
+
+#[cfg(target_os = "macos")]
+fn is_nearer_to_night(worn: &objc2_app_kit::NSAppearance) -> Option<bool> {
+    use objc2_app_kit::{NSAppearanceNameAqua, NSAppearanceNameDarkAqua};
+    use objc2_foundation::NSArray;
+
+    let (day, night) = unsafe { (NSAppearanceNameAqua, NSAppearanceNameDarkAqua) };
+    let nearest = worn.bestMatchFromAppearancesWithNames(&NSArray::from_slice(&[day, night]))?;
+    Some(&*nearest == night)
+}
 
 #[cfg(not(target_os = "macos"))]
-pub(super) fn follows_macos(_: bool) {}
+fn of_the_system() -> Option<bool> {
+    None
+}
 
-#[cfg(not(target_os = "macos"))]
-pub(super) fn is_always(_: bool) {}
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use objc2_app_kit::{
+        NSAppearance, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSAppearanceNameVibrantDark,
+        NSAppearanceNameVibrantLight,
+    };
+
+    use super::*;
+
+    #[test]
+    fn every_appearance_is_nearer_to_the_day_or_to_the_night() {
+        let names = unsafe {
+            [
+                (NSAppearanceNameAqua, false),
+                (NSAppearanceNameVibrantLight, false),
+                (NSAppearanceNameDarkAqua, true),
+                (NSAppearanceNameVibrantDark, true),
+            ]
+        };
+        for (name, is_night) in names {
+            let worn = NSAppearance::appearanceNamed(name).unwrap();
+            assert_eq!(is_nearer_to_night(&worn), Some(is_night), "{name}");
+        }
+    }
+}
