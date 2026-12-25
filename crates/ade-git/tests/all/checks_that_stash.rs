@@ -79,7 +79,10 @@ fn a_check_that_does_not_give_the_changes_back_makes_no_merge() {
     );
     let head = repo.git(&["rev-parse", "HEAD"]);
     let ended = bring_in(&repo.root);
-    assert!(matches!(ended, Err(GitError::Disturbed)), "{ended:?}");
+    assert!(
+        matches!(ended, Err(GitError::DisturbedWhileHidden)),
+        "{ended:?}"
+    );
     assert_eq!(repo.git(&["rev-parse", "HEAD"]), head);
     assert_eq!(repo.git(&["status", "--porcelain"]), "");
     assert_eq!(under_way(&repo.root), None);

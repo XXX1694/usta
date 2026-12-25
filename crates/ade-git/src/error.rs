@@ -28,6 +28,8 @@ pub enum GitError {
     PartlyThere(#[source] Box<GitError>),
     #[error("somebody else worked in this folder while the merge ran, so it stepped back")]
     Disturbed,
+    #[error("somebody else worked in this folder while a check kept the changes in the stash")]
+    DisturbedWhileHidden,
     #[error("the merge is made, and somebody went on working in this folder meanwhile")]
     WentOn,
     #[error("these files have changes nobody committed: {}", .0.join(", "))]

@@ -95,12 +95,16 @@ fn join_foreseen(
     if !matches!(ended, Ended::Itself(_)) {
         let _ = before.clears_locks(root, began);
     }
+    let disturbed = match watched.quiet.leaves_a_stash() {
+        true => GitError::DisturbedWhileHidden,
+        false => GitError::Disturbed,
+    };
     let stopped = match ended {
         Ended::Itself(output) if output.status.success() => return before.arrives(&git),
-        Ended::Itself(_) if is_refused => GitError::Disturbed,
+        Ended::Itself(_) if is_refused => disturbed,
         Ended::Itself(output) => failure(&merge, &output),
         Ended::TooLate => GitError::MergeStopped(limit.length()),
-        Ended::Disturbed => GitError::Disturbed,
+        Ended::Disturbed => disturbed,
     };
     before.restore(root, stopped)
 }

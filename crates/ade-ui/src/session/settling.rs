@@ -49,11 +49,13 @@ impl SessionView {
 
     pub(super) fn goes_elsewhere(&self) {
         self.reads_on.set(true);
+        self.steady.lets_go();
         self.list.pause_following_tail();
     }
 
     pub(super) fn goes_to_the_end(&mut self) {
         self.settling = None;
+        self.steady.lets_go();
         self.list.set_follow_mode(FollowMode::Tail);
         self.list.scroll_to_end();
     }
