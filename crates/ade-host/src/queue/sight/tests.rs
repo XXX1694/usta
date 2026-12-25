@@ -40,6 +40,7 @@ fn question(answer: Option<QuestionAnswer>) -> TracePayload {
         request_id: "q".to_owned(),
         question: "Which?".to_owned(),
         options: Vec::new(),
+        about: Vec::new(),
         answer,
     }
 }

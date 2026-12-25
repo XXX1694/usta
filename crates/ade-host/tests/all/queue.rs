@@ -95,7 +95,8 @@ async fn who_asks_gives_its_place_away_and_goes_on_after_the_answer() {
     let reply = UserReply::Permission {
         session_id: card.session_id,
         request_id,
-        decision: PermissionDecision::Allow,
+        decision: PermissionDecision::AllowOnce,
+        reason: None,
     };
     let written = ade_core::wire::write(&BusEvent::Reply(reply.into())).unwrap();
     yard.window.says(ToHost::Publish(1, written)).await;
