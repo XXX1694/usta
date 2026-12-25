@@ -4,8 +4,9 @@ use ade_core::queue::{
     TaskCheck, TaskPlace,
 };
 use ade_core::{
-    Cause, Effort, Limit, ModelChoice, PermissionMode, Project, ProjectId, QueueDraft, QueueReason,
-    QueueRules, QueueStep, QueuedTask, SessionId, Store, TaskSession, time,
+    Cause, Effort, Facts, Limit, ModelChoice, Morning, PermissionMode, Project, ProjectId,
+    QueueDraft, QueueReason, QueueRules, QueueStep, QueuedTask, SessionId, Store, TaskSession,
+    time,
 };
 use uuid::Uuid;
 
@@ -203,4 +204,36 @@ fn the_rules_and_the_plan_outlive_the_host() {
     let store = Store::open(&file).unwrap();
     assert_eq!(store.queue_rules().unwrap(), rules);
     assert_eq!(store.plan_seen().unwrap(), seen);
+}
+
+#[test]
+fn a_morning_is_kept_with_its_task_and_the_last_one_counts() {
+    let store = Store::open_in_memory().unwrap();
+    let mut task = put(&store, QueueDraft::new(ProjectId::new(), "Fix it"));
+    assert_eq!(store.mornings().unwrap(), []);
+    task.step = QueueStep::Done;
+    let run = QueueRun::begins(task.id, 1, SessionId::new(), RunWhy::First, time::now());
+    store
+        .keep_queued(std::slice::from_ref(&task), Some(&run), None)
+        .unwrap();
+    let ended = QueueRun {
+        ended_at: Some(time::now()),
+        dollars: Some(0.5),
+        ..run
+    };
+    store.keep_run(&ended).unwrap();
+    let runs = store.runs_of(task.id).unwrap();
+    assert_eq!(runs, [ended]);
+    for was_alone in [false, true] {
+        let facts = Facts {
+            runs: &runs,
+            proofs: Vec::new(),
+            private_files: Vec::new(),
+            was_alone,
+        };
+        let morning = Morning::of(&task, facts, time::now());
+        store.keep_morning(&morning).unwrap();
+        assert_eq!(store.mornings().unwrap(), [morning]);
+    }
+    assert_eq!(store.queue().unwrap(), [task], "the task itself stays");
 }

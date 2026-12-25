@@ -1,3 +1,4 @@
+mod joined;
 mod ran;
 
 use std::fmt::Write as _;

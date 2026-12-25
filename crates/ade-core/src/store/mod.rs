@@ -160,7 +160,8 @@ impl Store {
                 | BusEvent::Change(..)
                 | BusEvent::QueueTask(_)
                 | BusEvent::QueueTaskRemoved(_)
-                | BusEvent::QueueState(_) => {}
+                | BusEvent::QueueState(_)
+                | BusEvent::QueueMorning(_) => {}
             }
         }
         transaction.commit()?;

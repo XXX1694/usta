@@ -14,7 +14,7 @@ use crate::handoff::HandoffPacket;
 use crate::ids::{ProjectId, QueueTaskId, SessionId};
 use crate::project::Project;
 use crate::proof::Proof;
-use crate::queue::{QueueRules, QueuedTask};
+use crate::queue::{Morning, QueueRules, QueuedTask};
 use crate::reply::UserReply;
 use crate::session::TaskSession;
 use crate::spent::AgentSpent;
@@ -42,6 +42,7 @@ pub enum BusEvent {
     QueueTask(Arc<QueuedTask>),
     QueueTaskRemoved(QueueTaskId),
     QueueState(Arc<QueueRules>),
+    QueueMorning(Arc<Morning>),
 }
 
 impl BusEvent {
@@ -62,7 +63,8 @@ impl BusEvent {
             | BusEvent::Change(..)
             | BusEvent::QueueTask(_)
             | BusEvent::QueueTaskRemoved(_)
-            | BusEvent::QueueState(_) => false,
+            | BusEvent::QueueState(_)
+            | BusEvent::QueueMorning(_) => false,
         }
     }
 }

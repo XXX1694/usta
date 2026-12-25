@@ -12,7 +12,7 @@ use crate::handoff::HandoffPacket;
 use crate::ids::SessionId;
 use crate::project::Project;
 use crate::proof::Proof;
-use crate::queue::{QueueDraft, QueueReason, QueueRules, QueuedTask};
+use crate::queue::{Facts, Morning, QueueDraft, QueueReason, QueueRules, QueuedTask};
 use crate::reply::UserReply;
 use crate::session::{Stage, TaskSession};
 use crate::spent::AgentSpent;
@@ -29,6 +29,7 @@ const KINDS: [&str; 16] = [
     "project",
     "project_removed",
     "proof",
+    "queue_morning",
     "queue_state",
     "queue_task",
     "queue_task_removed",
@@ -56,6 +57,7 @@ fn name(event: &BusEvent) -> &'static str {
         BusEvent::QueueTask(_) => "queue_task",
         BusEvent::QueueTaskRemoved(_) => "queue_task_removed",
         BusEvent::QueueState(_) => "queue_state",
+        BusEvent::QueueMorning(_) => "queue_morning",
     }
 }
 
@@ -107,7 +109,15 @@ fn one_of_each() -> Vec<BusEvent> {
     let draft = QueueDraft::new(project.id, "Fix the rounding");
     let mut queued = QueuedTask::new(draft, 1, now);
     queued.reason = Some(QueueReason::AfterTask(queued.id));
+    let facts = Facts {
+        runs: &[],
+        proofs: vec![proof.clone()],
+        private_files: vec![".env".to_owned()],
+        was_alone: true,
+    };
+    let morning = Morning::of(&queued, facts, now);
     vec![
+        BusEvent::QueueMorning(Arc::new(morning)),
         BusEvent::QueueTaskRemoved(queued.id),
         BusEvent::QueueTask(Arc::new(queued)),
         BusEvent::QueueState(Arc::new(QueueRules::default())),

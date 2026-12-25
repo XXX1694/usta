@@ -4,9 +4,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{
-    BusEvent, BusQueue, Move, PlanSeen, PlanWindow, ProjectId, QueueNews, QueueRules, QueueRun,
-    QueueSend, QueueTaskId, QueuedTask, RunWhy, SendWhy, SessionId, StoreError, TaskSession,
-    TerminalId, TraceEvent, TraceKind, TracePayload, time,
+    BusEvent, BusQueue, Move, PlanSeen, ProjectId, Proof, QueueNews, QueueReason, QueueRules,
+    QueueRun, QueueSend, QueueStep, QueueTaskId, QueuedTask, RunWhy, SendWhy, SessionId,
+    StoreError, TaskSession, TerminalId, TraceEvent, TraceKind, time,
 };
 use chrono::{DateTime, Utc};
 use tokio::sync::mpsc;
@@ -17,7 +17,6 @@ use super::deliver::Desk;
 use super::line::{Halt, Signs, is_a_sign};
 use super::rise::{Rise, rises, waits_for_the_person};
 use super::{Grounds, Word};
-use crate::cards::number_of;
 use crate::outbox::Outbox;
 use crate::windows::told as in_a_letter;
 use crate::wire::Outfit;
@@ -68,6 +67,7 @@ pub(crate) struct Drive {
     pub(super) cards: HashMap<SessionId, Arc<TraceEvent>>,
     pub(super) said: HashMap<SessionId, String>,
     pub(super) signs: HashMap<SessionId, Signs>,
+    pub(super) proofs: HashMap<SessionId, Vec<Proof>>,
     pub(super) roots: HashMap<ProjectId, PathBuf>,
     pub(super) live: HashMap<QueueTaskId, Live>,
     pub(super) outfit: Option<Outfit>,
@@ -79,7 +79,8 @@ fn is_about_the_queue(event: &BusEvent) -> bool {
         BusEvent::Session(_)
         | BusEvent::SessionDeleted(_)
         | BusEvent::Project(_)
-        | BusEvent::ProjectRemoved(_) => true,
+        | BusEvent::ProjectRemoved(_)
+        | BusEvent::Proof(_) => true,
         BusEvent::Trace(row) => row.is_a_card() || row.kind == TraceKind::Message || is_a_sign(row),
         _ => false,
     }
@@ -124,6 +125,7 @@ impl Drive {
             cards: HashMap::new(),
             said: HashMap::new(),
             signs: HashMap::new(),
+            proofs: HashMap::new(),
             roots: projects.into_iter().map(|it| (it.id, it.root)).collect(),
             live: HashMap::new(),
             outfit,
@@ -131,6 +133,7 @@ impl Drive {
             tasks,
         };
         drive.rises(&sends).await;
+        drive.catches_up_with_mornings().await;
         Ok(drive)
     }
 
@@ -221,92 +224,6 @@ impl Drive {
         }
     }
 
-    async fn learns(&mut self, event: BusEvent) {
-        match event {
-            BusEvent::Session(session) => {
-                self.learns_the_plan(&session).await;
-                self.sessions.insert(session.id, session);
-            }
-            BusEvent::SessionDeleted(id) => {
-                self.sessions.remove(&id);
-                self.cards.remove(&id);
-                self.said.remove(&id);
-                self.signs.remove(&id);
-            }
-            BusEvent::Project(project) => {
-                self.roots.insert(project.id, project.root.clone());
-            }
-            BusEvent::ProjectRemoved(id) => {
-                self.roots.remove(&id);
-                let (gone, left): (Vec<_>, Vec<_>) = std::mem::take(&mut self.tasks)
-                    .into_iter()
-                    .partition(|task| task.project_id == id);
-                self.tasks = left;
-                for task in gone {
-                    self.desk.bus.publish(BusEvent::QueueTaskRemoved(task.id));
-                }
-            }
-            BusEvent::Trace(row) if is_a_sign(&row) => {
-                Signs::learn(&mut self.signs, &row);
-            }
-            BusEvent::Trace(row) => match number_of(&row) {
-                Some((_, true)) => {
-                    self.cards.insert(row.session_id, row);
-                }
-                Some((_, false)) => {
-                    self.cards.remove(&row.session_id);
-                }
-                None => {
-                    if let TracePayload::Text { text } = &row.payload {
-                        self.said.insert(row.session_id, text.clone());
-                    }
-                }
-            },
-            _ => {}
-        }
-    }
-
-    async fn learns_the_plan(&mut self, session: &TaskSession) {
-        let Some(plan) = &session.plan else {
-            return;
-        };
-        let now = time::now();
-        let told = [
-            (
-                PlanWindow::FiveHour,
-                plan.five_hour_percent,
-                plan.five_hour_resets_at,
-            ),
-            (
-                PlanWindow::Weekly,
-                plan.weekly_percent,
-                plan.weekly_resets_at,
-            ),
-        ];
-        for (window, used, resets_at) in told {
-            let Some(used) = used else {
-                continue;
-            };
-            let told = PlanSeen {
-                window: window.clone(),
-                used,
-                resets_at,
-                seen_at: now,
-            };
-            let known = self.plan.iter().position(|seen| seen.window == window);
-            let known = known.map(|at| self.plan.swap_remove(at));
-            let latest = match known.clone() {
-                Some(known) => known.learns(told),
-                None => told,
-            };
-            self.plan.push(latest.clone());
-            if known.as_ref().map(|it| (it.used, it.resets_at)) != Some((latest.used, resets_at)) {
-                let kept = self.desk.asks(move |store| store.keep_plan_seen(&latest));
-                said(kept.await);
-            }
-        }
-    }
-
     pub(super) fn task(&self, id: QueueTaskId) -> Option<&QueuedTask> {
         self.tasks.iter().find(|task| task.id == id)
     }
@@ -330,9 +247,19 @@ impl Drive {
             }
         };
         let task = moved.task.clone();
+        let exit = match &task.reason {
+            Some(QueueReason::Fault(cause) | QueueReason::CrashAgain(cause)) => Some(cause.clone()),
+            _ => None,
+        };
+        let has_paused = task.step.is_over() || task.step == QueueStep::Limited;
+        if run.is_some() || has_paused && task.step != self.task(id)?.step {
+            self.closes_the_run(id, exit).await;
+        }
         let number = self.next_run(id).await;
         let run = run.zip(task.session_id);
-        let run = run.map(|(why, session)| QueueRun::begins(id, number, session, why, at));
+        let run = run.map(|(why, session)| {
+            self.begins_with_the_plan(QueueRun::begins(id, number, session, why, at))
+        });
         let send = moved.sends.and_then(|why| task.send(why, number, at));
         let kept = task.clone();
         let written = self
@@ -340,7 +267,11 @@ impl Drive {
             .asks(move |store| store.keep_queued(&[kept], run.as_ref(), send.as_ref()))
             .await;
         said(written);
+        let has_ended = task.step.is_over() && task.step != QueueStep::Skipped;
         self.is_now(task);
+        if has_ended {
+            self.tells_the_morning(id).await;
+        }
         if let Some(cause) = &moved.pauses {
             (self.rules.paused, self.rules.why) = (true, Some(cause.clone()));
             self.keeps_the_rules().await;

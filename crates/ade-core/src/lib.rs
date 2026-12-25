@@ -69,10 +69,10 @@ pub use prefs::{Density, LookChoice, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, 
 pub use project::{Project, Surface, reordered};
 pub use proof::{Proof, ProvenChange, ProvenCheck, SeenOnDevice};
 pub use queue::{
-    AfterRule, DraftRefused, MOST_AT_ONCE, MOST_RESETS, Move, NotNow, PlanSeen, PlanWindow,
-    QueueAsk, QueueDo, QueueDraft, QueueNews, QueueReason, QueueRules, QueueRun, QueueSend,
-    QueueStep, QueuedTask, RunWhy, SendState, SendWhy, Spent, TaskAfter, TaskCheck, TaskPlace,
-    may_be_removed,
+    AfterRule, Cost, DraftRefused, Facts, MOST_AT_ONCE, MOST_RESETS, Morning, Move, NotNow, Notice,
+    Outcome, PlanSeen, PlanWindow, QueueAsk, QueueDo, QueueDraft, QueueNews, QueueReason,
+    QueueRules, QueueRun, QueueSend, QueueStep, QueuedTask, RunWhy, SendState, SendWhy, Spent,
+    TaskAfter, TaskCheck, TaskPlace, may_be_removed,
 };
 pub use recorder::{Recorder, Writes, spawn_recorder};
 pub use reply::UserReply;

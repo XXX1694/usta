@@ -9,7 +9,7 @@ use uuid::Uuid;
 use super::Store;
 use crate::error::StoreError;
 use crate::ids::QueueTaskId;
-use crate::queue::{QueueRun, QueueSend, QueuedTask};
+use crate::queue::{Morning, QueueRun, QueueSend, QueuedTask};
 
 pub(super) const TABLES: &str = include_str!("tables.sql");
 
@@ -113,5 +113,25 @@ impl Store {
             .optional()?
             .flatten();
         Ok(last.map_or(0, |last| last + 1))
+    }
+
+    pub fn keep_run(&self, run: &QueueRun) -> Result<(), StoreError> {
+        runs::upsert(&*self.lock()?, run)
+    }
+
+    pub fn keep_morning(&self, morning: &Morning) -> Result<(), StoreError> {
+        self.lock()?.execute(
+            "UPDATE queue_tasks SET morning = ?2 WHERE id = ?1",
+            params![morning.task.to_string(), serde_json::to_string(morning)?],
+        )?;
+        Ok(())
+    }
+
+    pub fn mornings(&self) -> Result<Vec<Morning>, StoreError> {
+        let connection = self.lock()?;
+        let sql = "SELECT morning FROM queue_tasks WHERE morning IS NOT NULL ORDER BY position";
+        let mut statement = connection.prepare(sql)?;
+        let told = statement.query_map([], |row| row.get::<_, String>(0))?;
+        told.map(|told| Ok(serde_json::from_str(&told?)?)).collect()
     }
 }

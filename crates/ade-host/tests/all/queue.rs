@@ -2,8 +2,8 @@ use std::fs;
 use std::time::{Duration, Instant};
 
 use ade_core::{
-    BusEvent, Cause, PermissionDecision, QueueDo, QueueDraft, QueueReason, QueueStep, QueuedTask,
-    Store, TaskCheck, TaskPlace, TracePayload, UserReply, WindowId,
+    BusEvent, Cause, Notice, Outcome, PermissionDecision, QueueDo, QueueDraft, QueueReason,
+    QueueStep, QueuedTask, Store, TaskCheck, TaskPlace, TracePayload, UserReply, WindowId,
 };
 use ade_host::wire::ToHost;
 use ade_project::{Approvals, Run};
@@ -40,8 +40,19 @@ async fn a_task_goes_to_its_own_copy_and_is_done_without_a_hand() {
     let result = fs::read_to_string(known.project_root.join("result.txt")).unwrap();
     assert_eq!(result, "Fix the rounding\n");
     assert!(!yard.shop.root.join("result.txt").exists());
+    let begun = Instant::now();
+    let morning = loop {
+        if let Some(morning) = store.mornings().unwrap().pop() {
+            break morning;
+        }
+        assert!(begun.elapsed() < PATIENCE, "nothing is told in the morning");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    };
+    assert_eq!((morning.task, morning.outcome), (id, Outcome::NotProven));
+    assert_eq!(morning.notices, [Notice::NoChecksChosen]);
     let runs = store.runs_of(id).unwrap();
     assert_eq!((runs.len(), runs[0].session_id), (1, session));
+    assert!(runs[0].ended_at.is_some(), "its time is known");
 }
 
 #[tokio::test(flavor = "multi_thread")]
