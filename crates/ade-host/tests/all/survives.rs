@@ -162,3 +162,12 @@ async fn a_folder_with_a_long_name_has_a_host_too() {
     window.until(&mut screen, "far away").await;
     ade_host::stop(&place).await.unwrap();
 }
+
+#[tokio::test]
+async fn what_a_host_runs_knows_who_holds_it() {
+    let room = Room::new();
+    let mut window = Window::opens(&room).await;
+    let mut screen = window.runs("echo \"held by $USTA_HELD_BY.\"; read x").await;
+    let holder = format!("held by {}.", window.welcome.pid);
+    window.until(&mut screen, &holder).await;
+}
