@@ -31,13 +31,15 @@ use crate::widgets::quiet;
 
 pub struct Panel {
     cockpit: Entity<Cockpit>,
+    chat: Entity<SessionView>,
+    chat_leads: bool,
     viewed: HashMap<(SessionId, String), u64>,
     outputs: Outputs,
     watched: Option<(EntityId, Subscription)>,
     live: Option<live::Live>,
     review: changes::ReviewState,
     team: Entity<TeamView>,
-    _subscriptions: [Subscription; 4],
+    _subscriptions: [Subscription; 5],
 }
 
 impl Panel {
@@ -47,13 +49,18 @@ impl Panel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let team = cx.new(|cx| TeamView::new(cockpit.clone(), session, cx));
+        let team = cx.new(|cx| TeamView::new(cockpit.clone(), session.clone(), cx));
         let observer = cx.observe_in(&cockpit, window, |this, _, window, cx| {
             this.keep_drafts_per_session(window, cx);
             this.name_the_commit(window, cx);
             this.follow_the_acts(cx);
             this.follow_device(window, cx);
             cx.notify();
+        });
+        let chat = cx.observe(&session, |this, chat, cx| {
+            if this.chat_leads != chat.read(cx).leads(cx) {
+                cx.notify();
+            }
         });
         let terminals = cockpit.read(cx).terminals().clone();
         let docks = cx.observe(&terminals, |_, _, cx| cx.notify());
@@ -76,13 +83,15 @@ impl Panel {
         });
         Self {
             cockpit,
+            chat: session,
+            chat_leads: false,
             viewed: HashMap::new(),
             outputs: Outputs::default(),
             watched: None,
             live: None,
             review: changes::ReviewState::new(window, cx),
             team,
-            _subscriptions: [observer, changes, docks, wanted],
+            _subscriptions: [observer, chat, changes, docks, wanted],
         }
     }
 
@@ -159,6 +168,7 @@ impl Render for Panel {
         self.measure_columns(window, cx);
         self.step_into_diff(window);
         self.see_who_writes(window, cx);
+        self.chat_leads = self.chat.read(cx).leads(cx);
         self.seats_the_terminal(window, cx);
         let theme = cx.theme();
         let view = self.cockpit.read(cx);

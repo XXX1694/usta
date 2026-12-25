@@ -100,7 +100,7 @@ pub(super) fn in_the_middle(place: &'static str, fault: Fault, panel: &Panel) ->
             div()
                 .w_full()
                 .max_w(width::NOTE)
-                .child(Notice::new(place, fault, &panel.cockpit)),
+                .child(Notice::new(place, fault, &panel.cockpit).yields_when(panel.chat_leads)),
         )
         .into_any_element()
 }
@@ -113,7 +113,7 @@ pub(super) fn below_it(place: &'static str, fault: Fault, panel: &Panel, cx: &Ap
         .py(space::S3)
         .border_t_1()
         .border_color(cx.theme().border)
-        .child(Notice::new(place, fault, &panel.cockpit))
+        .child(Notice::new(place, fault, &panel.cockpit).yields_when(panel.chat_leads))
         .into_any_element()
 }
 

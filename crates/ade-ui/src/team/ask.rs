@@ -254,16 +254,16 @@ impl TeamView {
                 .opacity(not_yet(ready))
                 .child(
                     button((ALLOW, say::team::allow()), PermissionDecision::AllowOnce)
-                        .commit(is_sent, cx)
+                        .first(false, is_sent, cx)
                         .min_w(press::ANSWER),
                 )
                 .child(
                     button((DENY, say::team::deny()), PermissionDecision::Deny)
-                        .offered(ink, cx)
+                        .word(ink, cx)
                         .idle(cx, is_sent),
                 )
                 .child(in_the_chat.word(cx.theme().muted_foreground, cx)),
-            false => h_flex().child(in_the_chat.commit(false, cx)),
+            false => h_flex().child(in_the_chat.first(false, false, cx)),
         };
         let card = v_flex()
             .id(ids::team_ask(id, "card"))
