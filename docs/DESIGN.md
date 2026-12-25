@@ -446,11 +446,13 @@ A click on a row never takes the keyboard from where it was, so typing goes on i
 
 ## Words
 
-Every word a person reads comes from one catalogue, the crate `ade-words`: `words/<area>.toml` holds the languages side by side. A view writes `say::area::key()` with `use ade_words as say;`.
+Every word a person reads comes from one catalogue, the crate `ade-words`: `words/<area>.toml` holds English and Russian side by side, `words/kk/<area>.toml` holds Kazakh by the same keys. A view writes `say::area::key()` with `use ade_words as say;`.
 
 - A sentence with values declares them, `with = ["name", "n: count"]`, and is called `say::area::key(name, n)`. A number beside a noun is `count` and has its forms: `one`, `other` in English, `one`, `few`, `many` in Russian. One sentence holds one number.
 - Never build a sentence from pieces and never inflect what is put in: "в проекте {name}", not "в {name}е".
 - The Russian voice: the agent is "он" and has verbs ("Читает split.rs"), a button is an infinitive ("Разрешить"), a place is a noun ("Правки"), "вы" is small, no "пожалуйста", no "успешно", no exclamation mark. `voice::the_voice_holds` keeps it for every key.
+- Kazakh is a flat file, `key = "…"`. A key that is not there is said in English and counted by `kazakh::what_is_not_said_in_kazakh_is_counted`, so a new phrase needs no Kazakh to be merged. A noun after a number stays single ("5 агент"), so a counted phrase is one text; `one` and `other` are written only where the rest of the sentence changes. An ending never touches a value: a noun stands behind it ("{file} файлын өзгерткісі"), or the verb comes first with a colon ("Оқып жатыр: {file}"). A phrase may be longer than the longer of English and Russian by a tenth and five letters, and by one noun more where it holds a value.
+- `KAZAKH_IS_READY` in `ade-words/src/tongue.rs` is the one switch. While it is off a release does not know Kazakh: not in Settings, not by the language of macOS, not in the bundle; a debug build offers it. Once it is on, a missing phrase is a red test.
 - An `ElementId` never comes from a shown word: `page::setting` takes the word as a function and names the row by its English text.
 
 - The words of `fault/` come from the catalogue (`words/fault.toml`, `common.toml`, `count.toml`), English and Russian. A fault keeps the way to say its headline and advice (`fault::Phrase`), not the text, so it follows a change of language. `Fault::new(name, sign, headline, advice)` takes a function of the catalogue without its brackets, `say::fault::xcode_is_not_on`, or a closure where the sentence has values: `move || say::fault::line_of_settings(line)`.

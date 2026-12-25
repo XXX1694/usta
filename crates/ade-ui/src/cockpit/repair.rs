@@ -83,6 +83,11 @@ fn wants_claude(session: &TaskSession) -> bool {
 }
 
 impl Cockpit {
+    pub(crate) fn is_offline(&self) -> bool {
+        let mut active = self.state.active_sessions();
+        active.any(|session| session.trouble.as_ref().is_some_and(is_offline))
+    }
+
     pub fn feel_the_connection(&mut self, probe: Probe) {
         self.repairs.probe = Some(probe);
     }

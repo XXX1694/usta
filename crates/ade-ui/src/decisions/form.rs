@@ -17,7 +17,7 @@ use crate::folio::{blank, labelled, lines, measure, parted};
 use crate::ids;
 use crate::page;
 use crate::toasts::{self, Toast};
-use crate::tokens::{Type, press, space};
+use crate::tokens::{Type, space};
 use crate::words::Words as _;
 
 const TEXT_LINES: usize = 10;
@@ -150,11 +150,9 @@ impl DecisionForm {
         let cancel = Button::new(ids::DECISION_CANCEL)
             .label(say::common::cancel())
             .word(cx.theme().foreground, cx)
-            .mr(-press::PAD)
             .on_click(|_, window, cx| window.close_dialog(cx));
         div()
             .w_full()
-            .pl(measure::LABEL + measure::LABEL_GAP)
             .pt(space::S1)
             .child(parted(save, Some(cancel.into_any_element())))
     }

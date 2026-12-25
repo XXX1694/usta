@@ -51,6 +51,7 @@ fn a_bridge_that_fell_is_one_line_in_the_window_however_often(cx: &mut TestAppCo
     assert_eq!(told(&stand, cx).as_deref(), Some(LOST));
     assert!(cx.update(|_, cx| toasts::shown(cx)).is_empty(), "no toasts");
 
+    click(ids::BAR_FAULT, cx);
     click(ids::STRIP_CLOSE, cx);
     falls_at(began);
     frame(cx);
@@ -119,6 +120,7 @@ fn a_changed_address_is_one_line_until_the_person_takes_it_away(cx: &mut TestApp
     });
     frame(cx);
     assert_eq!(told(&stand, cx).as_deref(), Some(CHANGED), "it was changed");
+    click(ids::BAR_FAULT, cx);
     click(ids::STRIP_CLOSE, cx);
     assert_eq!(told(&stand, cx), None);
     falls.send_modify(|falls| {
@@ -182,6 +184,7 @@ fn a_time_without_guards_is_told_until_the_person_takes_it_away(cx: &mut TestApp
     };
     tells(0, "from 10:00 to 10:01.", cx);
     tells(60, "from 11:00 to 11:01 and once before.", cx);
+    click(ids::BAR_FAULT, cx);
     click(ids::STRIP_CLOSE, cx);
     assert_eq!(told(&stand, cx), None);
     tells(120, "from 12:00 to 12:01.", cx);

@@ -1,24 +1,17 @@
-use crate::widgets::Idle as _;
 use ade_core::{Effort, SessionId};
 use ade_words as say;
 use gpui_kit::base::transition;
-use gpui_kit::component::button::Button;
-use gpui_kit::component::popover::Popover;
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Anchor, AnyElement, App, Context, Entity, KeyDownEvent, TestSupportExt, Window,
-    transparent_black,
+    AnyElement, App, Context, Entity, KeyDownEvent, TestSupportExt, Window, transparent_black,
 };
 
 use super::SessionView;
-use super::controls::Controls;
 use super::effort_face::face;
 use super::slash::Scale;
 use crate::ids;
 use crate::motion::glides;
-use crate::tokens::space;
-use crate::words::Words as _;
 
 fn level(view: &SessionView, session: SessionId, scale: Scale, cx: &App) -> Option<f32> {
     view.effort
@@ -39,39 +32,7 @@ fn animated(session: SessionId, target: f32, window: &mut Window, cx: &mut App) 
     transition(ids::effort_level(session), target, glides(), window, cx)
 }
 
-pub(super) fn chip(
-    state: &SessionView,
-    controls: &Controls,
-    cx: &Context<SessionView>,
-) -> AnyElement {
-    let session = controls.session.id;
-    let view = controls.view.clone();
-    let open = state.effort.open;
-    let scale = Scale::of(model_of(state, session, cx).as_deref());
-    let target = level(state, session, scale, cx);
-    let label = target.map_or(say::session::effort(), |at| scale.at(at).label());
-    let trigger = Button::new(ids::COMPOSER_EFFORT)
-        .map(|button| controls.set(button, cx))
-        .idle(cx, !controls.enabled)
-        .tooltip(controls.hint(say::session::effort_command()))
-        .label(label)
-        .opens(cx);
-    let opened = view.clone();
-    let content_view = view.clone();
-    Popover::new(ids::EFFORT_POPOVER)
-        .anchor(Anchor::BottomLeft)
-        .offset(space::S2)
-        .open(open && controls.enabled)
-        .track_focus(&state.effort.focus)
-        .on_open_change(move |open, window, cx| {
-            opened.update(cx, |view, cx| view.effort_opened(*open, window, cx));
-        })
-        .trigger(trigger)
-        .content(move |_, window, cx| panel(&content_view, session, window, cx))
-        .into_any_element()
-}
-
-fn panel(
+pub(super) fn track(
     view: &Entity<SessionView>,
     session: SessionId,
     window: &mut Window,
@@ -80,8 +41,6 @@ fn panel(
     let state = view.read(cx);
     let slider = state.effort.slider.clone();
     let focus = state.effort.focus.clone();
-    let unsent =
-        state.effort.preview.is_some() && state.effort.preview != state.effort_of(session, cx);
     let reported = model_of(state, session, cx);
     let scale = Scale::of(reported.as_deref());
     let at = level(state, session, scale, cx).map(|target| animated(session, target, window, cx));
@@ -93,7 +52,7 @@ fn panel(
         .bg(transparent_black())
         .text_color(transparent_black())
         .into_any_element();
-    face(at, unsent, Some(overlay), scale, cx)
+    face(at, Some(overlay), scale, cx)
         .id(ids::EFFORT_PANEL)
         .track_focus(&focus)
         .on_key_down(move |event: &KeyDownEvent, window, cx| {
@@ -115,6 +74,11 @@ pub fn slider_state() -> SliderState {
 }
 
 impl SessionView {
+    pub(super) fn has_an_effort_to_apply(&self, session: SessionId, cx: &App) -> bool {
+        let preview = self.effort.preview;
+        preview.is_some() && preview != self.effort_of(session, cx)
+    }
+
     pub(super) fn effort_opened(
         &mut self,
         open: bool,

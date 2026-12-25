@@ -1,4 +1,4 @@
-use ade_core::{ContextUsage, Effort};
+use ade_core::Effort;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -7,7 +7,6 @@ use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, div};
 
 use crate::cockpit::Wait;
 use crate::session::composer::{edge_of, goal_cancel, goal_strip, shell, start_goal, stop_button};
-use crate::session::controls::Room;
 use crate::session::controls::command_row;
 use crate::session::effort_face::face;
 use crate::session::goal_card;
@@ -15,7 +14,6 @@ use crate::session::jump_button;
 use crate::session::queue::{queue_list, queue_row};
 use crate::session::slash::{COMMANDS, Scale, effort_command, picks};
 use crate::session::slash_list;
-use crate::session::usage::{compact_button, context_figure};
 use crate::surface::Card as _;
 use crate::toasts::{Toast, card as toast_card};
 use crate::tokens::{Type, space, width};
@@ -39,7 +37,11 @@ fn labelled(label: impl Into<SharedString>, sample: impl IntoElement, cx: &App) 
 
 fn popover(content: impl IntoElement, cx: &App) -> Div {
     let theme = cx.theme();
-    div().card(cx).bg(theme.popover).child(content)
+    div()
+        .card(cx)
+        .w(width::LANE)
+        .bg(theme.popover)
+        .child(content)
 }
 
 fn chips(cx: &App) -> Div {
@@ -66,22 +68,22 @@ pub fn effort(cx: &App) -> AnyElement {
                 .gap(space::S6)
                 .child(labelled(
                     "applied",
-                    popover(face(Some(2.0), false, None, Scale::FULL, cx), cx),
+                    popover(face(Some(2.0), None, Scale::FULL, cx), cx),
                     cx,
                 ))
                 .child(labelled(
                     "arrows · not applied yet",
-                    popover(face(Some(3.0), true, None, Scale::FULL, cx), cx),
+                    popover(face(Some(3.0), None, Scale::FULL, cx), cx),
                     cx,
                 ))
                 .child(labelled(
                     "Opus 4.6 · no xhigh",
-                    popover(face(Some(3.0), false, None, Scale::WITHOUT_XHIGH, cx), cx),
+                    popover(face(Some(3.0), None, Scale::WITHOUT_XHIGH, cx), cx),
                     cx,
                 ))
                 .child(labelled(
                     "level not known",
-                    popover(face(None, false, None, Scale::FULL, cx), cx),
+                    popover(face(None, None, Scale::FULL, cx), cx),
                     cx,
                 )),
         )
@@ -210,32 +212,6 @@ pub fn toasts(cx: &App) -> AnyElement {
                 .icon(IconName::X);
             toast_card(gallery_id("toast", index), toast, close, cx)
         }))
-        .into_any_element()
-}
-
-pub fn context(cx: &App) -> AnyElement {
-    let used = |used_tokens: u64| ContextUsage {
-        used_tokens,
-        window_tokens: 200_000,
-    };
-    h_flex()
-        .flex_wrap()
-        .items_end()
-        .gap(space::S6)
-        .child(labelled("calm", context_figure(used(28_400), cx), cx))
-        .child(labelled(
-            "from 70 %",
-            h_flex()
-                .gap(space::S1)
-                .child(compact_button(used(151_000), Room::Roomy, cx))
-                .child(context_figure(used(151_000), cx)),
-            cx,
-        ))
-        .child(labelled(
-            "from 70 %, narrow: a click compacts",
-            compact_button(used(151_000), Room::Tight, cx),
-            cx,
-        ))
         .into_any_element()
 }
 

@@ -142,10 +142,9 @@ ru = "Не удалось проверить. Не хватило времени
 en = "Checks stopped."
 ru = "Проверки остановлены."
 
-[spoken]
-with = ["line"]
-en = "Proof: {line}"
-ru = "Проверка: {line}"
+[seen_there]
+en = "Seen on a device"
+ru = "Видели на устройстве"
 
 [project_checks]
 en = "Checks of the project"
@@ -154,10 +153,6 @@ ru = "Проверки проекта"
 [agent_ran]
 en = "Run by the agent"
 ru = "Запускал агент"
-
-[seen_there]
-en = "Seen on a device"
-ru = "Видели на устройстве"
 
 [add_checks]
 en = "Add checks for this project"
