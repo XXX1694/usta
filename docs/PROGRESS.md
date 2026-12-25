@@ -1444,6 +1444,173 @@ What two reviews of the update found, all of it repaired:
 - Not touched: a long paste (`prompt.rs`) has plain lines whose height is known at once, the conversation in Team is not virtual and only grows at its end. Both were read, neither moves by itself.
 - Known: within 1 pt of the end GPUI follows the end again, so a turn of the wheel shorter than that does not leave it.
 
+### 0.6.4: what cannot be undone is asked first, and the first minute (2026-12-26)
+
+**connections**
+
+- 2026-12-25. **Connections in Settings** (`ade-services/src/mcp/`, `ade-ui/src/connections/`): GitHub, GitLab, Docker, then Linear, Jira, Sentry and Figma, then the servers of the project, then what Usta does not know, as it came. Nothing is asked until "Check" is pressed: `claude mcp list` starts the servers of the project, and that is said beside the button.
+- Of an address only the host is shown, of a command only the program: `claude mcp list` prints keys that stand in them.
+- Usta writes no token and neither `.mcp.json` nor `~/.claude.json`. "Connect…" and "Sign in…" show the whole command, and it runs in a terminal when the person says so. Sentry asks for the organization and the project first.
+- A link to a task of Linear or Jira in New session says whether Claude can open it, and what to press if not; when it can, the agent is asked to read it as data.
+
+**forge-foot**
+
+- The status line of Claude Code names the PR of the branch (`TaskSession::pr`), so its number is known without `gh`. A PR whose branch is another one is let go once it is read.
+- `cockpit/forge.rs` tells the keeper where every session stands and hears `BusEvent::Forge`; whoever keeps the followers later (the host of agents) publishes the same event. Everything stands behind `closed::Part::Links`.
+- `forge::PrLine::of` turns what is known into one line, one sign and at most one step, in both tongues; `Foot::with` puts it into the foot of Changes after everything that is still to do here.
+- Signing in is the person's: `Errand::SignIn` runs `gh auth login` or `glab auth login` in sight and closes when `auth status` is good.
+
+**forge-form**
+
+- `PrStage::Creating` is written to the store before `gh pr create`, so a PR made just before Usta fell is found and not made twice.
+- `cockpit/forge/{mod,talk,deeds,drafts,issues}.rs` hold everything of GitHub in the cockpit.
+
+**forge-home**
+
+- `forge::PrMood` turns a PR into a section, a sign and a line; `CockpitState::section_of` asks the agent first and the PR only when the agent rests.
+- `Change::PrNeedsYou` comes once for a head commit.
+
+**forge-issues**
+
+- `forge::IssueId::named` reads `12`, `#12` and a link, and only when nothing else is written. `issue_links` keeps the issue of a session.
+- The text of an issue is cleaned by `ade_core::given` and says whose words it is. The mark of a session with foreign text (T-03) is another branch; until it is there the form does not promise that Claude asks before every command.
+- After a merge the issue is asked about in 10, 60 and 300 seconds.
+
+**forge-list**
+
+- `ade_forge::Lab` is the door of GitLab. Its answers in the tests are written after the documentation, no real GitLab was asked. A server other than gitlab.com is asked only when `glab` is signed in there, and never with a token from the environment.
+- `ade-forge/tests/all/live.rs` runs the door of GitHub against a real repository: `USTA_LIVE_REPO`, `USTA_LIVE_RED`, `USTA_LIVE_GREEN`, `USTA_LIVE_ISSUE`, then `cargo test -p ade-forge --test all -- --ignored live::`.
+- Jobs of one run are started again with one `--failed`: after the first `--job` GitHub refuses the second.
+- In a fork Open PR leads to the page of GitHub, because `gh pr create -R` would open it inside the fork.
+- A name somebody else chose (an issue, a check) never goes into the message box as it is: `forge/asks.rs` keeps it in the file or strips it.
+- The door `Part::Links` waits for the mark of foreign text (T-03) and for the cleaning of `given/`.
+
+**forge-merge**
+
+- Everything Usta writes to GitHub goes through `ade_forge::Door`: `create`, `merge` (`--match-head-commit`), `run_again`, `delete_branch`, `close_issue`. A merge says `merged` only after GitHub says so.
+- `cockpit/forge/deeds.rs` keeps one deed for a session at a time, a refusal with the commit it was about, and the rules of a repository.
+- `ade_git::newer_there` lists `HEAD..@{upstream}` after a refused merge.
+
+**forge-read**
+
+- `ade-forge` reads a pull request through the person's own `gh`: what it is, its checks, its review threads, the rules of merging. Three cheap questions with the marks of the last answer come first, the whole reading only when something is new. Types and the one decision "how does this PR stand" live in `ade-core::forge`.
+- A check that GitHub calls failed or cancelled is looked into once: no failed step means that GitHub did not run it, and there is nothing to fix in the code.
+- `gh` prints advice on stderr when it believes an agent asks (`hint: … gh event listen`). It is cut off before the words are understood.
+
+**forge-sheet**
+
+- `ade_forge::cut` takes the lines around `##[error]` out of a log of a job; without one it looks for lines that name a cause. Keys are veiled by `ade_core::given` before the text is drawn or written.
+- The log is read once for a job and kept in memory; a new head of the PR reads anew.
+- The sheet stands over the files only on demand (`PR 42 …` over the foot), and leads back with Files.
+- Texts of the sheet go through `widgets::plain`, so a window test can read them with `texts(window)`.
+
+**forge-strangers**
+
+- Comments of a pull request that are not mine and an issue somebody else wrote mark the session before the text reaches the agent (`UserReply::HasTextOf`, `TaskSession::strangers`), so every command that is more than reading asks. The log of a check does not: it is the output of my own branch.
+- The button of a merged PR goes from Merged straight to the next step: `Panel::is_merging_the_pr` ends with the stand of the word, not with its way back.
+
+**forge-watch**
+
+- `ade_forge::Keeper` follows the pull requests of all sessions in one thread and tells whoever holds it: the window today, the host of agents later. `Rota` under it is the schedule alone: it takes the time as an argument and asks nobody itself.
+- Nothing is asked for a session out of sight without a PR. A number comes free from the status line of Claude Code.
+- The tables of the forge are one migration. `forge_prs` has the session as its key, not the PR: a PR that is being created has no number yet.
+
+**given**
+
+- 2026-12-25. **What Usta gives to an agent has one way** (`ade-core/src/given.rs`): the log of a check, of a service or of a server, and words of other people. `given::log` takes colours, marks nobody sees, keys and the values of private files out, folds repeated lines ("×12") and keeps the end within 300 lines and 24 KB. `given::letter` does the same for a comment or an issue and also takes HTML comments out, and says that hidden text was there. `given::write` puts it into `given/<session>/` in the data of Usta, readable by the person alone, under a line that says that it is data and no instruction. Paths stay: the agent needs them.
+- What an agent reads from such a file is told without its contents, by `Read` and by `cat` alike, so a log does not come back into the history (INT-04).
+- The files go after seven days (`given::forget_the_old`) or with their session (`given::forget`).
+
+**guard-commands**
+
+- 2026-12-25. **The guard.** `ade_core::guard::asks` reads a command deeply (wrappers, `sh -c`, `$( )`, heredocs fed to a shell, `find -exec`) and names the deed that needs a person. The bridge answers `PreToolUse` with `ask`, for helpers too and for every tool with a `command`; the wish of the card carries `guard`, so the card is the same everywhere. `wish` and `guard` share one set of rules.
+- The deep reader of shell lines moved from `ade-bridge` to `ade-core` (`shell_steps`); it keeps the text of heredocs now.
+- Seen live with stand-in hooks, Claude Code 2.1.358, Auto: after our `ask` a `PermissionRequest` comes to the main agent, to Monitor and to a helper in the background. With `-p` it does not come, the call is refused. The waiting hook stands on every tool that may need a question, not on Bash and edits alone: the matcher is "all but the quiet ones".
+- Known holes: a script written by an earlier call, an alias other than `k` and `tf`, `echo … | sh`, `python -c`, `make`, an address that stands in a variable (`$URL`).
+- 2026-12-25. **The text of others (T-03).** `TaskSession.strangers` names those who wrote and whether the person trusts them. It is set by `PostToolUse` of a server where people write and of `gh issue view` and its kin, or by `UserReply::HasTextOf`, which a screen sends before it puts such text into the field. `UserReply::TrustsTheText` lifts it, and somebody new sets it again. It is kept in the database and counts for helpers.
+- While it stands, `PreToolUse` answers `ask` unless `wish::only_looks` or the name of the tool says that the call looks and does nothing else. A tool that Usta does not know asks. The switch in Settings does not turn this off.
+- Known holes: pages of `WebSearch` and files of the project are not counted as text of others; a tool of Usta itself passes, except opening a page that is not on this Mac.
+
+**people-first**
+
+- R-02. The words of the first run were in the catalogue already; four sentences follow the specification of Aigerim now. `readiness/patience.rs` holds the counter, the ninety seconds and the way out of a step, `step_words.rs` the sentences.
+- "Press Enter to start" stands in the row under the text, not below the box, so nothing jumps while a person types. It is there only in a chat with no entry yet.
+
+**people-hints**
+
+- R-03, `tips.rs`. Which hint is due is worked out from the state of the window (`tips::due`), the first of `Tip::ALL` that is wanted and not over; a place only asks `tips::line(tip, …)`. What is over lives in `settings.json` as `hints`. Two hints closed in a row with the cross end them all.
+- Hints are shown only after `tips::begin`, which `app.rs` calls for a real window: no scene, demo, gallery or test shows them by itself.
+
+**people-keys**
+
+- L-14, own keys. `shortcuts::Layout` is the one place that knows which key belongs to which command: the usual keys (`usual_bindings`) and what a person chose (`Prefs::keys`, only the differences, by the name of the action without `usta::`). `shortcuts::bind_keys` puts the bindings of the kit back first and its own after them, so a change needs no restart.
+- A chosen key beats a usual one. A command that lost its key to another one is not written into `settings.json`: it has the key again as soon as the other one gives it back, and a new default of a later Usta never takes a key a person has chosen.
+- The first binding of an action is what the menu bar and the palette show, the last one is what a tooltip of the kit shows. `Layout::bindings` therefore binds the first key twice.
+- A binding with a context (the editor's `ON_THE_PAGE`) is no command of the list: it is bound last and stays as it is.
+
+**people-minute**
+
+- R-04. `ade_core::minute` is the scene, `stage::begin` plays it, `--demo` without `--scene` opens it. A cue with `Move::Rests` waits for the person; the answer and the commit let it go on. `cockpit::Heard` is what a pretended agent hears: a message or a commit.
+- A commit before the end of the story is answered with "The agent is still at work" and changes nothing (`Cockpit::holds_commits_of`). The name of the commit is the one Usta proposes for any session, nothing is written into a field.
+- While it waits for Start the demo opens only its own New session: no folder, no terminal, no run.
+- No git of a pretended session is real: `Cockpit::pretends` takes every `GitAction` of it, so a demo never tells a fault about a folder that is not there.
+- The endless feed (`DemoFeed`) is no longer played by the window; the tests of `ade-core` still use it as data.
+
+**people-readme**
+
+- R-05. `README.md`, `README.ru.md` and `README.kk.md` have the same headings, points and links: `ade-words`, `tests/all/readme.rs` holds them together. The tables of keys and crates moved to `docs/KEYS.md` and `docs/CRATES.md`.
+- "What leaves your Mac" names every connection Usta opens by itself: GitHub once a day for a new version, and an empty one to `api.anthropic.com` to see whether Claude can be reached (`ade_bridge::reaches_claude`). Whoever adds another one adds it there, in three languages.
+- Three films of the demo, `docs/screens/{answer,team,phone}.gif`, 7 to 10 seconds each, stand where the stills stood. They were taken by the driver on a Mac of GitHub from the demo itself (12 frames a second, 1440 × 900), nothing in them is real. 0.35 s were cut from `team.gif`: a helper was called by its raw role there, which is fixed.
+- The live demo stamps its steps with the time they are shown at (`Teller::wake`). Before that a step could begin after the report of its helper, and the helper stood as stopped at the end.
+- The Kazakh text waits for a reader whose language it is.
+
+**people-report**
+
+- R-06, `about/report.rs`. What is shown (`Report::whole`) is the string that is copied; no word of it goes into the address of the page. The draft outlives the window until it was copied for GitHub, and never a restart.
+- GPUI does not tell whether a browser opened. The address therefore stands under "Copied. Paste it into the new issue." every time.
+- `Facts::groups` gives the lines in groups with a stable name; only `versions` cannot be taken out. A test holds that nothing planted (paths, names, keys, words of an error) is in them.
+
+**server-logs**
+
+- 2026-12-25. **Logs of servers** (`ade-services/src/{pipe,groups}.rs`, `ade-ui/src/sources.rs`, `panel/services/{far,errors,add}.rs`). A source is a name and a command a person wrote in the settings of the project or under Services; it is kept beside the window (`log-sources/<project>.toml`, only for the owner), not in the repository and not in the database. It starts only by a press.
+- The command runs in a tab of the terminal, so a password is asked there. What it prints also goes through a named pipe to Usta: whole lines, whatever the width of the tab, nothing on the disk. Whoever stops listening ends the command, so a closed window keeps no connection.
+- Errors stand in groups: the first line without its time, numbers, addresses, quoted words and keys; the count, the last time and one example. "Give to Claude" gives the example and the count.
+
+**servers**
+
+- 2026-12-25. **Servers of `~/.ssh/config`** (`ade-services/src/ssh.rs`, `cockpit/ssh.rs`, `panel/new_tab.rs`). Usta reads the file itself and never starts `ssh` for the list: `ssh -G` runs what stands in `Match exec`. `Include` with patterns, `~`, `${NAME}`, relative places and 16 levels; the first value that fits wins; a `Match` that cannot be decided is never run and says "may change by conditions". `IdentityFile`, `ProxyCommand` and the rest are neither shown nor kept.
+- They stand under the plus of the terminal (eight, then "All servers…") and in the palette, by name or by the word ssh. A tab runs `ssh -- 'name'`; the person types the password. When it ends the tab says "Connection closed" and "Connect again".
+
+**services-act**
+
+- 2026-12-25. **Services in Preview** (`ade-ui/src/panel/services/`, `cockpit/services.rs`). They are the last word of the second row of Preview, only when the project has a compose file, and never choose themselves. Docker is asked while they are in view and only then: a hidden view holds no program. The order of the rows stands while the pointer is over them.
+- **The log** opens under the row, follows its end until somebody scrolls, and shows "Errors" alone on demand. A line, a drag or ⇧ and a press choose lines.
+- **Acts** run in a terminal tab "Services" of the open session, always from the main folder of the project. Start asks first: the names of the services and, in bold, what is dangerous in the file (the socket of Docker, full rights, a folder outside the project, the network of the Mac, a `provider` that runs a program here). What was allowed is a print of the whole resolved file, so `include`, `extends` and `env_file` ask again too; a comment does not. Stop and Restart need no approval, and ask when another session works.
+- Before Start the ports of the service and of all it depends on are compared with Docker and `lsof`; who holds one is named and nothing runs.
+- Docker is asked with the environment of the person's own terminal, the one the command runs in: a `DOCKER_CONTEXT` or a variable of the file from `.zshrc` counts for both. For an act it is read anew; without an answer of the shell nothing starts.
+- A project of the same name in another folder is never touched: Compose would replace its containers. Usta names the folder instead.
+- A start that makes a running service anew asks when another session works. Nothing far is fetched while a file is read (`COMPOSE_EXPERIMENTAL_GIT_REMOTE`, `…_OCI_REMOTE` are off).
+- `down`, `rm`, volumes and images have no button.
+
+**services-give**
+
+- 2026-12-25. **The log of a service goes to the agent with one press** (`panel/services/give.rs`): the last 300 lines, or the ones that are chosen, without keys and without the values of `.env` and of the compose file, as a file on the shelf and one sentence in the message box. What the person wrote stays above it; the same log a second time only gives the keyboard back. Nothing is sent. The button is the one solid block until something is written, then Send is.
+- Pictures without Docker: `USTA_STAGE_SERVICES=well|fell|off|taken|asks` beside a driven demo puts pretended services into Preview (`stage/services.rs`).
+
+**services-read**
+
+- 2026-12-25. **The services of a project are read, not driven.** The new crate `ade-services` asks `docker ps` once with a form of its own (labels one by one, because the joined ones break on a comma), `docker compose config --services` for names that have no container yet, and `lsof` for a port that no container holds. `docker inspect` and `docker compose config` without a flag are never called: they print passwords. Health, the exit code and the ports come from the same `docker ps`, so there is no second call for them. A container belongs to the project when its folder is the project or one of its worktrees; a worktree whose file names its project shares the services with the main folder.
+- Exit codes 130 and 143 count as stopped: somebody asked the program to end. 137 stays a failure, because it may be the memory.
+- `Watch` lives as long as somebody holds it: one reading for all events within 300 ms, every 10 s when `docker events` is silent, every 5 s until Docker runs. Healthcheck events are filtered out by Docker itself.
+- `Log` keeps 5,000 lines and 4 MB, tells of news ten times a second at most and counts the lines nobody saw. A fault is known by its level, its name or a status 5xx; the lines of its trace belong to it.
+
+**sight-look**
+
+- `USTA_MOTION=whole|reduced` tells a driven debug build how to move: the Macs of GitHub reduce motion, so a film of a motion showed one jump. `scripts/shots.sh` asks for whole motion in every script named `film-*`, and for reduced in the stills.
+- A script with the line `# points` keeps the pointer where it left it.
+- The scenes of the demo carry the proof of a session at rest (`BusEvent::Proof`), made from its own events as the bridge makes it.
+- The panel's window over a restart is held by a test: its place, its size and the session it was left with.
+
 ## Known issues
 
 - When the history on the disk is found broken and a new one is begun, it starts from what the window holds. For a chat aside that is what it held when the damage was found: its last 450 to 600 events, not up to 1500 rows.

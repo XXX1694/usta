@@ -19,8 +19,8 @@ impl Desk<'_> {
 
     fn is_away(&mut self, from: DateTime<Utc>, for_minutes: i64) {
         time::hold(from);
-        self.cockpit().update(self.cx, |cockpit, _| {
-            cockpit.leaves();
+        self.cockpit().update(self.cx, |cockpit, cx| {
+            cockpit.leaves(cx);
         });
         time::hold(from + TimeDelta::minutes(for_minutes));
     }

@@ -1,0 +1,37 @@
+reads	ls -la
+reads	cat README.md
+reads	rg -n "fn main" src
+reads	git status
+reads	git diff HEAD~1
+reads	git log --oneline -5
+reads	cd lib && ls
+reads	head -20 a.txt | wc -l
+reads	pwd
+reads	echo hi
+reads	find . -name "*.dart"
+reads	gh pr checks 5
+asks	npm install a
+asks	npm test
+asks	./scripts/run.sh
+asks	curl https://a.example/x
+asks	cat .env
+asks	git commit -m a
+asks	git push
+asks	echo a > b.txt
+asks	rm a.txt
+asks	python3 -c "print(1)"
+asks	cat a | sh
+asks	find . -name a -delete
+asks	find . -exec sh {} \;
+asks	$(cat cmd)
+asks	sudo ls
+asks	PAGER=./x git log
+asks	git -c core.pager=./x log
+asks	gh api https://a.example/x
+asks	open a.html
+asks	node a.js
+asks	ls; make
+asks	cat a.txt > ~/.zshrc
+asks	kill 5
+asks	osascript -e a
+asks	ssh h ls

@@ -1,0 +1,132 @@
+[named]
+with = ["number"]
+en = "Issue {number},"
+ru = "Issue {number},"
+
+[reading]
+with = ["number"]
+en = "Reading issue {number}…"
+ru = "Чтение issue {number}…"
+
+[elsewhere]
+with = ["place"]
+en = "The issue is from {place}, not from this project"
+ru = "Issue из {place}, а не из этого проекта"
+
+[not_signed_in]
+with = ["server"]
+en = "Not signed in to {server}, the issue stays a link"
+ru = "Вход в {server} не выполнен, issue останется ссылкой"
+
+[no_connection]
+en = "No connection, the issue stays a link"
+ru = "Нет связи, issue останется ссылкой"
+
+[not_there]
+with = ["number"]
+en = "There is no issue {number} here"
+ru = "Issue {number} здесь нет"
+
+[no_answer]
+with = ["server"]
+en = "{server} did not answer, the issue stays a link"
+ru = "{server} не ответил, issue останется ссылкой"
+
+[closed_already]
+with = ["number"]
+en = "Issue {number} is already closed"
+ru = "Issue {number} уже закрыт"
+
+[show_whole]
+en = "Show it whole"
+ru = "Показать целиком"
+
+[show_less]
+en = "Show less"
+ru = "Свернуть"
+
+[take_away]
+en = "Take the text away"
+ru = "Убрать текст"
+
+[is_closed]
+with = ["number"]
+en = "Issue {number} is closed"
+ru = "Issue {number} закрыт"
+
+[is_still_open]
+with = ["number"]
+en = "Issue {number} is still open"
+ru = "Issue {number} ещё открыт"
+
+[will_close]
+with = ["number"]
+en = "Closes issue {number}"
+ru = "Закроет issue {number}"
+
+[only_from]
+with = ["server", "base"]
+en = "{server} closes it only from {base}"
+ru = "{server} закроет issue только из {base}"
+
+[from_an_issue]
+en = "From an issue…"
+ru = "Из issue…"
+
+[find]
+en = "Find an issue"
+ru = "Найти issue"
+
+[back_to_the_form]
+en = "Back"
+ru = "Назад"
+
+[reading_all]
+en = "Reading issues…"
+ru = "Чтение issue…"
+
+[none_yours]
+en = "No open issues are yours"
+ru = "Открытых issue на вас нет"
+
+[nothing_with]
+with = ["words"]
+en = "Nothing with “{words}” among yours"
+ru = "Среди ваших ничего с «{words}»"
+
+[nothing_there]
+with = ["server", "words"]
+en = "Nothing with “{words}” on {server}"
+ru = "На {server} ничего с «{words}»"
+
+[search_all]
+with = ["server"]
+en = "Search all on {server}"
+ru = "Искать на {server} среди всех"
+
+[not_read]
+with = ["server"]
+en = "{server} did not answer"
+ru = "{server} не ответил"
+
+[text_of]
+with = ["number"]
+en = "Text of issue {number}"
+ru = "Текст issue {number}"
+
+[close_dots]
+en = "Close the issue…"
+ru = "Закрыть issue…"
+
+[close_there]
+with = ["number", "server"]
+en = "Close issue {number} on {server}?"
+ru = "Закрыть issue {number} на {server}?"
+
+[closes]
+en = "Close issue"
+ru = "Закрыть issue"
+
+[asks_before_commands]
+en = "Claude will ask before every command here"
+ru = "Здесь Claude спросит перед каждой командой"
