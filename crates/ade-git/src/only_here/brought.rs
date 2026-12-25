@@ -1,10 +1,13 @@
+use std::collections::BTreeMap;
 use std::fs::{self, Metadata};
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use ade_core::disk;
 use serde::{Deserialize, Serialize};
 
 use crate::error::GitError;
+use crate::include::Print;
 use crate::lease;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -24,6 +27,8 @@ pub(crate) struct Folder {
 pub(crate) struct Brought {
     #[serde(default)]
     folders: Vec<Folder>,
+    #[serde(default)]
+    pub(crate) files: BTreeMap<String, Print>,
 }
 
 impl Moment {
@@ -63,11 +68,22 @@ impl Folder {
 }
 
 impl Brought {
-    pub(crate) fn of(folders: Vec<Folder>) -> Self {
-        Self { folders }
+    pub(crate) fn takes(&mut self, folders: Vec<Folder>) {
+        self.folders
+            .retain(|known| folders.iter().all(|new| new.path != known.path));
+        self.folders.extend(folders);
     }
 
-    pub(super) fn holds_untouched(&self, path: &Path, meta: &Metadata) -> bool {
+    pub(super) fn holds_untouched(&self, path: &Path, place: &Path, meta: &Metadata) -> bool {
+        self.holds_a_file(path, place) || self.holds_a_folder(path, meta)
+    }
+
+    fn holds_a_file(&self, path: &Path, place: &Path) -> bool {
+        let known = path.to_str().and_then(|path| self.files.get(path));
+        known.is_some_and(|known| Print::of(place).is_ok_and(|here| here.as_ref() == Some(known)))
+    }
+
+    fn holds_a_folder(&self, path: &Path, meta: &Metadata) -> bool {
         let Some(touched) = Moment::touched(meta) else {
             return false;
         };
@@ -85,7 +101,7 @@ pub(crate) fn read(path: &Path) -> Brought {
 }
 
 pub(crate) fn write(path: &Path, brought: &Brought) -> Result<(), GitError> {
-    if brought.folders.is_empty() {
+    if brought.folders.is_empty() && brought.files.is_empty() {
         return lease::clear(path);
     }
     let text = serde_json::to_vec(brought).map_err(|error| GitError::Lease {
@@ -93,6 +109,7 @@ pub(crate) fn write(path: &Path, brought: &Brought) -> Result<(), GitError> {
         reason: error.to_string(),
     })?;
     let draft = path.with_extension("json.tmp");
+    disk::create_own_file(&draft)?;
     fs::write(&draft, text)?;
     fs::rename(&draft, path)?;
     Ok(())

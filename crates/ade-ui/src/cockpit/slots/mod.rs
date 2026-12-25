@@ -100,7 +100,8 @@ impl Cockpit {
                 .setup(project)
                 .map_or(ade_project::DEFAULT_SLOTS, |setup| {
                     setup.config.worktrees.slots
-                }),
+                })
+                .min(ade_git::MOST_FOR_A_PERSON),
             hooks: self.hooks.clone(),
         })
     }

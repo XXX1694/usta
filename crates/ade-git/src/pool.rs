@@ -6,6 +6,8 @@ use std::time::SystemTime;
 
 use crate::error::GitError;
 use crate::hidden::unseen_edits;
+use crate::ignored::ignored_directories;
+use crate::include::LeftOut;
 use crate::lease::{self, Holders, Lease};
 use crate::recycle;
 use crate::repo;
@@ -16,7 +18,8 @@ use crate::usage;
 pub(crate) use acquire::Ground;
 
 const FEWEST_SLOTS: u8 = 1;
-const MOST_SLOTS: u8 = 4;
+const MOST_SLOTS: u8 = 16;
+pub const MOST_FOR_A_PERSON: u8 = 4;
 const FNV_OFFSET: u32 = 0x811c_9dc5;
 const FNV_PRIME: u32 = 0x0100_0193;
 
@@ -38,6 +41,7 @@ pub struct Slot {
     pub ahead: u32,
     pub published: bool,
     pub hides_edits: bool,
+    pub left_out: Vec<LeftOut>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -124,7 +128,11 @@ impl Pool {
             Fit::Keeps => return Err(GitError::SlotKeeps(index)),
         }
         recycle::recycle(self, &path, &ground)?;
-        self.lease_out(index, holder, branch, base)
+        let left_out = self.equip(index, &path, &ignored_directories(&self.repo)?)?;
+        Ok(Slot {
+            left_out,
+            ..self.lease_out(index, holder, branch, base)?
+        })
     }
 
     pub fn release(&self, index: u8, holder: &str) -> Result<bool, GitError> {
@@ -199,6 +207,10 @@ impl Pool {
 
     pub(crate) fn brought_path(&self, index: u8) -> PathBuf {
         self.home.join(format!("slot-{index}.brought.json"))
+    }
+
+    pub(crate) fn drafts_path(&self, index: u8) -> PathBuf {
+        self.home.join(format!("slot-{index}.coming"))
     }
 
     pub(crate) fn lock(&self) -> Result<File, GitError> {
@@ -276,6 +288,7 @@ impl Pool {
                 ahead: 0,
                 published: false,
                 hides_edits: false,
+                left_out: Vec::new(),
             });
         };
         let ahead = match base {
@@ -292,6 +305,7 @@ impl Pool {
             ahead,
             published: ahead > 0 && snapshot::published(&repo)?,
             hides_edits,
+            left_out: Vec::new(),
         })
     }
 

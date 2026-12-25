@@ -1,9 +1,11 @@
 use std::fs;
+use std::path::Path;
 
 use super::{FEWEST_SLOTS, Fit, MOST_SLOTS, Pool, Slot};
 use crate::error::GitError;
 use crate::history::CommitId;
-use crate::only_here::brought::{self, Brought};
+use crate::include::{LeftOut, Place, arrive};
+use crate::only_here::brought;
 use crate::recycle;
 use crate::run::Git;
 use crate::snapshot::{self, free_branch};
@@ -93,7 +95,11 @@ impl Pool {
             match self.fit(index, &path, base, ground)? {
                 Fit::Free => {
                     recycle::recycle(self, &path, ground)?;
-                    return self.lease_out(index, holder, branch, base);
+                    let left_out = self.equip(index, &path, seed)?;
+                    return Ok(Slot {
+                        left_out,
+                        ..self.lease_out(index, holder, branch, base)?
+                    });
                 }
                 Fit::Keeps => some_keep = true,
                 Fit::Busy => {}
@@ -108,11 +114,36 @@ impl Pool {
                 false => GitError::PoolFull,
             });
         };
-        self.create(index, ground, seed)?;
-        self.lease_out(index, holder, branch, base)
+        self.create(index, ground)?;
+        let left_out = self.equip(index, &self.slot_path(index), seed)?;
+        Ok(Slot {
+            left_out,
+            ..self.lease_out(index, holder, branch, base)?
+        })
     }
 
-    fn create(&self, index: u8, ground: &Ground<'_>, seed: &[String]) -> Result<(), GitError> {
+    pub(super) fn equip(
+        &self,
+        index: u8,
+        path: &Path,
+        seed: &[String],
+    ) -> Result<Vec<LeftOut>, GitError> {
+        let record = self.brought_path(index);
+        let mut brought = brought::read(&record);
+        brought.takes(seed::seed(&self.repo, path, seed));
+        let place = Place {
+            project: &self.repo,
+            slot: path,
+            drafts: &self.drafts_path(index),
+            room: seed::room_for_copies(&self.repo, path),
+        };
+        let left_out = arrive(&place, &mut brought.files);
+        brought::write(&record, &brought)?;
+        Ok(left_out)
+    }
+
+    fn create(&self, index: u8, ground: &Ground<'_>) -> Result<(), GitError> {
+        lease::clear(&self.brought_path(index))?;
         let path = self.slot_path(index);
         let target = repo::utf8(&path)?;
         let branch = ground.branch;
@@ -124,7 +155,6 @@ impl Pool {
             let add = ["worktree", "add", "--quiet", "-b", branch, target];
             main.run(&[add.as_slice(), &[ground.start]].concat())?;
         }
-        let folders = seed::seed(&self.repo, &path, seed);
-        brought::write(&self.brought_path(index), &Brought::of(folders))
+        Ok(())
     }
 }

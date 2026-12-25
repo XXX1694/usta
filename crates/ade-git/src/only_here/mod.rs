@@ -233,7 +233,7 @@ impl<'a> Sieve<'a> {
             false => made::is_file(place),
         };
         is_made
-            || self.brought.holds_untouched(path, meta)
+            || self.brought.holds_untouched(path, place, meta)
             || is_same(place, meta, &self.project.join(path))
     }
 }
