@@ -5,11 +5,12 @@ use gpui_kit::base::test_support::snapshots;
 use gpui_kit::{FocusHandle, TestAppContext, VisualTestContext};
 
 use crate::support::keys::press;
-use crate::support::tour::{controls, every_dialog, every_place, nameless, opens, told};
+use crate::support::tour::{controls, every_dialog, every_place, nameless, opens, places, told};
 
 const MOST_STOPS: usize = 90;
 const MOST_ROWS: usize = 60;
 const AT_ONCE: usize = 6;
+const WHERE_IT_OPENS: usize = 1;
 const IN_EVERY_PLACE: [Scene; 6] = [
     Scene::Home,
     Scene::Chat,
@@ -87,12 +88,11 @@ fn out_of_reach(cx: &mut VisualTestContext) -> Vec<String> {
 fn walks(part: usize, cx: &mut TestAppContext) {
     let mut all: Vec<String> = Vec::new();
     for scene in Scene::ALL.into_iter().skip(part * AT_ONCE).take(AT_ONCE) {
-        let mut is_first = true;
-        every_place(scene, cx, |place, cx| {
-            if !is_first && !IN_EVERY_PLACE.contains(&scene) {
-                return;
-            }
-            is_first = false;
+        let count = match IN_EVERY_PLACE.contains(&scene) {
+            true => usize::MAX,
+            false => WHERE_IT_OPENS,
+        };
+        places(scene, count, cx, |place, cx| {
             let found = out_of_reach(cx);
             all.extend(found.iter().map(|it| format!("{scene:?}, {place}: {it}")));
         });

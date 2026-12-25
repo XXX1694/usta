@@ -60,17 +60,26 @@ pub fn comes_in(cx: &mut VisualTestContext) {
     frame(cx);
 }
 
-pub fn every_place(
+pub fn places(
     scene: Scene,
+    count: usize,
     cx: &mut TestAppContext,
     mut look: impl FnMut(&str, &mut VisualTestContext),
 ) {
     let (_, cockpit, cx) = opens(scene, cx);
-    for (name, go) in PLACES {
+    for (name, go) in PLACES.into_iter().take(count) {
         cockpit.update(cx, go);
         comes_in(cx);
         look(name, cx);
     }
+}
+
+pub fn every_place(
+    scene: Scene,
+    cx: &mut TestAppContext,
+    look: impl FnMut(&str, &mut VisualTestContext),
+) {
+    places(scene, PLACES.len(), cx, look);
 }
 
 pub fn every_dialog(
