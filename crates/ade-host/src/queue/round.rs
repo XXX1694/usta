@@ -33,6 +33,7 @@ impl Drive {
             shows_a_menu: seat.is_some_and(|seat| seat.is_live() && !seat.is_free_for_a_message()),
             greeting,
             plan: &self.plan,
+            heard: live.and_then(|live| live.heard),
             now,
         }
     }
@@ -193,8 +194,9 @@ impl Drive {
         };
         live.is_typing = false;
         match how {
-            Delivered::Heard | Delivered::Before => {
+            Delivered::Heard(at) | Delivered::Before(at) => {
                 live.owes = live.owes.filter(|owed| *owed != why);
+                live.heard = Some(at);
                 self.moves(id, QueueNews::Heard).await;
             }
             Delivered::NotFree => {}

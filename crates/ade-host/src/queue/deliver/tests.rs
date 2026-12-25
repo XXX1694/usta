@@ -118,9 +118,9 @@ async fn a_text_is_typed_once_however_often_it_is_asked_for() {
         rig.says_the_hook("Fix the rounding and   say why");
     };
     let (delivered, ()) = tokio::join!(rig.delivers(), answers);
-    assert_eq!(delivered, Delivered::Heard);
+    assert!(matches!(delivered, Delivered::Heard(_)));
     assert_eq!(rig.state(), Some(SendState::Heard));
-    assert_eq!(rig.delivers().await, Delivered::Before);
+    assert!(matches!(rig.delivers().await, Delivered::Before(_)));
     assert_eq!(written(&rig.heard()), PASTED, "not one byte more");
 }
 
@@ -133,7 +133,7 @@ async fn what_the_hook_did_not_say_is_looked_for_in_the_conversation() {
         rig.says_the_transcript(TEXT);
     };
     let (delivered, ()) = tokio::join!(rig.delivers(), answers);
-    assert_eq!(delivered, Delivered::Heard);
+    assert!(matches!(delivered, Delivered::Heard(_)));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -144,7 +144,7 @@ async fn a_text_nobody_heard_may_be_tried_again_unless_the_conversation_has_it()
     assert_eq!(rig.delivers().await, Delivered::NotHeard);
     assert_eq!(written(&rig.heard()), PASTED.repeat(2));
     rig.says_the_transcript(TEXT);
-    assert_eq!(rig.delivers().await, Delivered::Heard);
+    assert!(matches!(rig.delivers().await, Delivered::Heard(_)));
     assert_eq!(written(&rig.heard()), PASTED.repeat(2), "nothing is typed");
 }
 

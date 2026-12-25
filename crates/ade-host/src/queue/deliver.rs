@@ -18,8 +18,8 @@ const ENTER: &[u8] = b"\r";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Delivered {
-    Heard,
-    Before,
+    Heard(DateTime<Utc>),
+    Before(DateTime<Utc>),
     NotFree,
     NotHeard,
     NotKept(String),
@@ -123,7 +123,7 @@ impl Desk {
         send.heard_at = state.is_settled().then_some(at);
         self.keeps(&send).await?;
         Ok(match state.is_settled() {
-            true => Delivered::Heard,
+            true => Delivered::Heard(at),
             false => Delivered::NotHeard,
         })
     }
@@ -139,7 +139,8 @@ impl Desk {
         let known = self.asks(move |store| store.send(&key)).await?;
         let mut send = known.unwrap_or(planned);
         if send.state.is_settled() {
-            return Ok(Delivered::Before);
+            let heard = send.heard_at.or(send.typed_at);
+            return Ok(Delivered::Before(heard.unwrap_or(send.planned_at)));
         }
         if let Some(typed) = send.typed_at
             && self.was_told(session, words, typed).await

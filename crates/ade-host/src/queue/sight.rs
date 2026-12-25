@@ -16,6 +16,7 @@ pub(crate) struct Sight<'a> {
     pub(crate) shows_a_menu: bool,
     pub(crate) greeting: Option<Greeting>,
     pub(crate) plan: &'a [PlanSeen],
+    pub(crate) heard: Option<DateTime<Utc>>,
     pub(crate) now: DateTime<Utc>,
 }
 
@@ -86,9 +87,12 @@ impl Sight<'_> {
             AgentStatus::Idle | AgentStatus::ReadyForReview | AgentStatus::GateFailed
         );
         let is_alone = !session.waits_for_subagents;
-        (is_resting && is_alone).then(|| QueueNews::TurnEnded {
-            has_checks: session.gate_status == GateStatus::Running,
-            asks_in_words: self.asks_in_words(),
+        let rested_since = session.rested_at >= self.heard;
+        (is_resting && is_alone && self.heard.is_some() && rested_since).then(|| {
+            QueueNews::TurnEnded {
+                has_checks: session.gate_status == GateStatus::Running,
+                asks_in_words: self.asks_in_words(),
+            }
         })
     }
 

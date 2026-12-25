@@ -16,6 +16,7 @@ fn session(status: AgentStatus, gate: GateStatus) -> TaskSession {
     let mut session = TaskSession::new("Fix", "Fix it", "/work/shop");
     session.agent_status = status;
     session.gate_status = gate;
+    session.rested_at = Some(time::now());
     session
 }
 
@@ -51,6 +52,7 @@ fn sees<'a>(session: &'a TaskSession) -> Sight<'a> {
         shows_a_menu: false,
         greeting: None,
         plan: &[],
+        heard: session.rested_at,
         now: time::now(),
     }
 }
@@ -118,6 +120,22 @@ fn a_turn_ends_with_checks_or_without_and_not_while_helpers_work() {
     assert_eq!(sees(&waits).news(&working), None);
     let at_work = session(AgentStatus::Working, GateStatus::NotRun);
     assert_eq!(sees(&at_work).news(&working), None);
+}
+
+#[test]
+fn a_rest_from_before_the_message_is_not_the_end_of_its_turn() {
+    let idle = session(AgentStatus::Idle, GateStatus::NotRun);
+    let working = task(QueueStep::Working);
+    let heard_later = Sight {
+        heard: idle.rested_at.map(|at| at + A_MINUTE),
+        ..sees(&idle)
+    };
+    assert_eq!(heard_later.news(&working), None);
+    let not_heard = Sight {
+        heard: None,
+        ..sees(&idle)
+    };
+    assert_eq!(not_heard.news(&working), None);
 }
 
 #[test]
