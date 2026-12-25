@@ -99,7 +99,7 @@ fn ways(knock: &str) -> [Way; 6] {
                 .to_owned(),
         ),
         Way {
-            script: format!("{LATER}=2500 nohup {knock} > /dev/null 2>&1 & exit 0"),
+            script: format!("{LATER}=3500 nohup {knock} > /dev/null 2>&1 & sleep 1"),
             closes: true,
         },
     ]

@@ -304,7 +304,7 @@ mod tests {
     fn the_number_of_an_ended_program_is_forgotten_once_nobody_is_left_of_it() {
         let seats = Seats::default();
         let gone = runs(&seats, "exit 0");
-        let leaves_one_behind = runs(&seats, "nohup /bin/sleep 5 > /dev/null 2>&1 & exit 0");
+        let leaves_one_behind = runs(&seats, "nohup /bin/sleep 6 > /dev/null 2>&1 & sleep 1");
         until("both to end", || seats.live().is_empty());
         let remembers = |seat: &Seat| {
             seats.forgets_the_gone();
