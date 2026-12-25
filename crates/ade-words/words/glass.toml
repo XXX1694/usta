@@ -28,7 +28,7 @@ ru = "Клавиши"
 
 [keys_go_here_esc]
 en = "Keys go here, Esc leaves"
-ru = "Клавиши идут сюда, для выхода Esc"
+ru = "Клавиши идут сюда, Esc — выйти"
 
 [not_drawn]
 en = "Not drawn"

@@ -85,7 +85,7 @@ ru = "Проверки не прошли"
 
 [not_run]
 en = "not run"
-ru = "не запускалась"
+ru = "не запускалось"
 
 [running]
 en = "running"
@@ -93,11 +93,11 @@ ru = "идёт"
 
 [passed]
 en = "passed"
-ru = "прошла"
+ru = "прошло"
 
 [failed]
 en = "failed"
-ru = "не прошла"
+ru = "не прошло"
 
 [exit_code]
 with = ["code"]

@@ -59,6 +59,16 @@ room = { px = 130, face = "note" }
 en = "After git"
 ru = "После git"
 
+[after_the_disk]
+room = { px = 130, face = "note" }
+en = "After the disk"
+ru = "Ждём диск"
+
+[after_the_queue]
+room = { px = 130, face = "note" }
+en = "After the queue"
+ru = "Ждём очередь"
+
 [now]
 en = "Now"
 ru = "Сейчас"
@@ -90,6 +100,20 @@ ru = "Нет доступа"
 [show]
 en = "Show"
 ru = "Показать"
+
+[macos_said_no]
+room = { px = 130, face = "note" }
+en = "macOS said no"
+ru = "macOS не пустила"
+
+[allow]
+en = "Allow"
+ru = "Разрешить"
+
+[taken]
+room = { px = 130, face = "note" }
+en = "Taken by another"
+ru = "Занята другой"
 
 [wrong_signature]
 room = { px = 130, face = "note" }
@@ -165,6 +189,16 @@ ru = "Вам нельзя менять {folder}. Спросите того, кт
 en = "Usta runs from the disk image or a temporary place. Drag it into Applications and open it there."
 ru = "Usta запущена из образа или временного места. Перетащите её в «Программы» и откройте оттуда."
 
+[why_macos_said_no]
+with = ["folder"]
+en = "macOS keeps apps in {folder} from being changed. Turn on Usta in System Settings, Privacy & Security, App Management, then try again."
+ru = "macOS не даёт менять программы в {folder}. Включите Usta в Системных настройках, «Конфиденциальность и безопасность», «Управление приложениями», и повторите."
+
+[why_taken]
+with = ["folder"]
+en = "Another Usta is updating the app in {folder}, or somebody else keeps the place of the new copy. Close the other one and try again."
+ru = "Программу в {folder} уже обновляет другая Usta, или место новой копии занято. Закройте другую и повторите."
+
 [why_wrong_signature]
 en = "The app inside is not signed by the developer of Usta. It was not installed."
 ru = "Приложение внутри подписано не разработчиком Usta. Оно не установлено."
@@ -224,6 +258,10 @@ ru = "Перезапуск сейчас его остановит."
 with = ["n: count"]
 en = { one = "{n} more terminal stops too.", other = "{n} more terminals stop too." }
 ru = { one = "Остановится и ещё {n} терминал.", few = "Остановятся и ещё {n} терминала.", many = "Остановятся и ещё {n} терминалов." }
+
+[when_usta_restarts]
+en = "when Usta restarts"
+ru = "когда Usta перезапустится"
 
 [when_they_finish]
 en = "When they finish"

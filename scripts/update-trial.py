@@ -17,6 +17,9 @@ ROOT = Path(__file__).resolve().parent.parent
 USAGE = "usage: update-trial.py <ade-ui with the driver> <folder for pictures> [en | ru]"
 IMAGE = "Usta.dmg"
 BESIDE = ".Usta.app.update"
+LAYOUT = "layout.json"
+GALLERY = ["Feathers of versions", "The fall of a feather", "The wing", "Films"]
+ABOUT = {"en": "About Usta", "ru": "О программе"}
 OLD, NEW, LAME = 30, 31, 32
 WORDS = {
     "en": {
@@ -179,6 +182,8 @@ class Trial:
         self.app(source / "Usta.app", build, identity, script)
         image = self.room / f"{name}.dmg"
         run("hdiutil", "create", "-quiet", "-fs", "HFS+", "-format", "UDZO", "-srcfolder", source, image)
+        if TEAM:
+            run("codesign", "--force", "--timestamp=none", "--sign", IDENTITY, image)
         shutil.rmtree(source)
         return image
 
@@ -227,6 +232,31 @@ class Trial:
             self.window.does(f"screenshot {self.pictures / f'{self.tongue}-{name}-{width}.png'}")
         self.window.does("resize 1440 900")
 
+    def burst(self, name, count):
+        for turn in range(count):
+            try:
+                self.window.says(f"screenshot {self.pictures / f'{self.tongue}-{name}-{turn:02}.png'}")
+            except (OSError, ValueError):
+                return False
+        return True
+
+    def remembers(self, seen):
+        self.data.parent.mkdir(parents=True)
+        kept = {"release_asked_at": 1, "release_seen": seen}
+        (self.data.parent / LAYOUT).write_text(json.dumps(kept))
+
+    def looks_around(self):
+        self.window.does("key cmd-k")
+        self.window.does("wait 400")
+        self.window.does(f"type {ABOUT[self.tongue]}")
+        self.window.does("wait 400")
+        self.window.does("key enter")
+        self.until("the wing is there", lambda: self.window.label("about-wing"))
+        self.shoot("wing")
+        self.window.does("key left")
+        self.shoot("wing-left")
+        self.window.does("click id:about-done")
+
     def acts(self):
         self.window.does("click id:sidebar-release-act")
 
@@ -257,7 +287,10 @@ class Trial:
             return closed.is_set() and self.build() == build
 
         self.acts()
+        if not self.burst(f"folds-{build}", 30):
+            closed.set()
         self.until(what, is_back, seconds)
+        self.burst(f"unfolds-{build}", 8)
 
     def goes(self):
         own = IDENTITY
@@ -266,8 +299,13 @@ class Trial:
         lame = self.image("lame", LAME, own, "#!/bin/sh\nexit 1\n")
         self.app(self.place, OLD, own)
         self.page.offers(good, NEW, "slow")
+        self.remembers("0.5.2-beta.29")
         self.opens()
         self.until("the old Usta is open", self.window.is_open)
+        self.burst("fall", 16)
+        self.until("what is new is told", lambda: self.window.label("news-done"))
+        self.shoot("news")
+        self.window.does("click id:news-done")
         self.shows("out")
         self.shoot("out")
 
@@ -306,6 +344,16 @@ class Trial:
             self.stands(OLD, "after a wrong signature")
 
         if self.tongue == "en":
+            self.page.offers(good, NEW)
+            self.answers("ready-window")
+            self.shows("ready")
+            self.apps.chmod(0o555)
+            self.restarts(OLD, "without rights at the last moment the old one opens again", 60)
+            self.shows("closed")
+            self.shoot("closed-at-last")
+            self.apps.chmod(0o755)
+            self.until("the copy is gone", lambda: not (self.apps / BESIDE).exists())
+
             self.page.offers(lame, LAME)
             self.answers("foreign-window")
             self.shows("ready")
@@ -327,10 +375,33 @@ class Trial:
         self.until("the row is gone", lambda: not self.window.label("sidebar-release"))
         self.until("the image is gone", lambda: not list((self.room / "data/update").glob("*.dmg")))
         self.shoot("new")
+        self.looks_around()
         ranges = [line for line in self.page.asked if "bytes=" in line]
         if not ranges:
             self.fails("a broken download goes on where it was")
         self.told(f"a broken download went on: {ranges[0]}")
+        if self.tongue == "en":
+            self.shows_the_gallery()
+
+    def shows_the_gallery(self):
+        self.window.says("quit")
+        self.until("the window is closed", lambda: not self.window.is_open())
+        environment = {
+            **os.environ,
+            "GPUI_KIT_DRIVER": f"socket:{self.window.door}",
+            "GPUI_KIT_DRIVER_SIZE": "1000x900",
+            "USTA_TONGUE": self.tongue,
+        }
+        shown = subprocess.Popen([self.program, "--gallery"], env=environment, start_new_session=True)
+        threading.Thread(target=shown.wait, daemon=True).start()
+        self.until("the gallery is open", self.window.is_open)
+        for title in GALLERY:
+            named = title.lower().replace(" ", "-")
+            self.window.does(f"click id:gallery-contents-{named}")
+            self.window.does("wait 400")
+            self.window.does(f"screenshot {self.pictures / f'gallery-{named}.png'}")
+            self.window.does("scroll 500 450 0 200000")
+        self.told("the gallery shows the feathers")
 
     def ends(self):
         with contextlib.suppress(OSError, ValueError):

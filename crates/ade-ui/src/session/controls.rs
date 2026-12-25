@@ -17,7 +17,6 @@ use crate::tokens::{Type, press, space};
 use crate::widgets::row_icon;
 use crate::words::Words as _;
 
-const MODEL_HINT: &str = "Model: /model";
 const ADD_KEY: &str = "⌘U";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -155,7 +154,7 @@ impl Controls<'_> {
             .label(label)
             .opens(cx)
             .idle(cx, !self.enabled)
-            .tooltip(self.hint(MODEL_HINT));
+            .tooltip(self.hint(say::session::model_command()));
         button
             .dropdown_menu_with_anchor(Anchor::BottomLeft, model_menu(view, current))
             .into_any_element()
