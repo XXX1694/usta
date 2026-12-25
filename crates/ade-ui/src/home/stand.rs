@@ -17,9 +17,11 @@ pub(super) struct Stand {
 }
 
 fn name_in_a_sentence(session: &TaskSession) -> String {
-    short_title(&session.title, session.given_title.is_some(), |name| {
-        name.chars().count() <= NAME_IN_A_SENTENCE
-    })
+    short_title(
+        session.shown_title(),
+        session.given_title.is_some(),
+        |name| name.chars().count() <= NAME_IN_A_SENTENCE,
+    )
 }
 
 impl Stand {

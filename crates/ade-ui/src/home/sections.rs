@@ -111,7 +111,10 @@ fn named(
     let names = window.use_keyed_state(ids::HOME_NAMES, cx, |_, _| Names::default());
     let asked = entries.iter().map(|entry| {
         let session = &entry.session;
-        (session.title.clone(), session.given_title.is_some())
+        (
+            session.shown_title().to_owned(),
+            session.given_title.is_some(),
+        )
     });
     let asked: Vec<(String, bool)> = asked.collect();
     let script = Script::name(face::BODY.px());
