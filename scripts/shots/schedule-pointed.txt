@@ -1,0 +1,4 @@
+# only 1440x900-ru
+# scene queue
+# points
+move id:routine-00000000-0000-0000-0000-0000000002e4

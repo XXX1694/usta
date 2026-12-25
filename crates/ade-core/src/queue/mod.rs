@@ -3,6 +3,7 @@ mod draft;
 mod morning;
 mod moves;
 mod reason;
+mod routine;
 mod rules;
 mod runs;
 mod sends;
@@ -12,11 +13,12 @@ mod task;
 #[cfg(test)]
 mod tests;
 
-pub use ask::{QueueAsk, QueueDo};
+pub use ask::{QueueAsk, QueueDo, RoutineDo};
 pub use draft::{DraftRefused, QueueDraft, may_be_removed};
 pub use morning::{Cost, Facts, Morning, Notice, Outcome};
 pub use moves::{MOST_RESETS, Move, NotNow, QueueNews};
 pub use reason::QueueReason;
+pub use routine::{Due, OnSchedule, Routine, RoutineDays, RoutineDraft};
 pub use rules::{MOST_AT_ONCE, PlanSeen, PlanWindow, QueueRules, RESERVES};
 pub use runs::{PlanSpent, QueueRun, RunWhy, Stretch};
 pub use sends::{QueueSend, SendState, SendWhy};

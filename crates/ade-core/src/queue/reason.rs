@@ -44,6 +44,8 @@ pub enum QueueReason {
     Circles(String),
     Silent,
     LimitAgain,
+    Missed(u32),
+    StillGoes(u32),
 }
 
 impl QueueReason {
@@ -122,7 +124,10 @@ impl QueueReason {
                 self,
                 Why::Person | Why::CrashAgain(_) | Why::Circles(_) | Why::Silent | Why::LimitAgain
             ),
-            QueueStep::Skipped => matches!(self, Why::BeforeNotGood),
+            QueueStep::Skipped => matches!(
+                self,
+                Why::BeforeNotGood | Why::Missed(_) | Why::StillGoes(_)
+            ),
             QueueStep::Preparing
             | QueueStep::Starting
             | QueueStep::Working

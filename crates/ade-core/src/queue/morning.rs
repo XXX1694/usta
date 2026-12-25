@@ -145,6 +145,18 @@ impl Morning {
         }
     }
 
+    pub fn left_only_words(&self) -> bool {
+        let changed_nothing = |proof: &Proof| proof.changes.is_empty();
+        let has_no_changes = self.proof.as_ref().is_some_and(changed_nothing);
+        let is_worth_a_look = |notice: &Notice| {
+            matches!(
+                notice,
+                Notice::PrivateFiles(_) | Notice::AsksAtTheEnd | Notice::LeftACommand
+            )
+        };
+        has_no_changes && !self.notices.iter().any(is_worth_a_look)
+    }
+
     pub fn in_order(mut all: Vec<Self>) -> Vec<Self> {
         all.sort_by_key(|morning| (morning.outcome, morning.made_at));
         all

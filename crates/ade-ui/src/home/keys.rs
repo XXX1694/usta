@@ -1,4 +1,4 @@
-use ade_core::{ProjectId, QueueTaskId, SessionId};
+use ade_core::{ProjectId, QueueTaskId, RoutineId, SessionId};
 use gpui_kit::component::button::Button;
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -15,6 +15,7 @@ use crate::tokens::radius;
 pub(super) enum Spot {
     Session(SessionId),
     Task(QueueTaskId),
+    Routine(RoutineId),
     AddTask,
     Over(QueueTaskId),
     More(Fold),

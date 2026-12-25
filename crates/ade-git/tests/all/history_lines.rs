@@ -1,7 +1,7 @@
 use crate::support::Repo;
 use crate::support::log;
 use crate::support::log::{Script, assert_told_of_its_branches, look, read};
-use ade_git::{History, Part, View};
+use ade_git::{History, MOST_LANES, Part, View};
 
 fn row(history: &History, subject: &str) -> usize {
     let mut commits = history.commits().iter();
@@ -99,6 +99,40 @@ fn a_merge_goes_down_to_the_commit_it_brought_and_not_into_the_line_above_it() {
     assert!(lines.any(|line| line.lane == lane && line.part == Part::Above));
 }
 
+#[test]
+fn a_line_without_a_lane_of_its_own_ends_at_its_own_commit() {
+    let repo = Repo::empty();
+    let mut script = Script::new();
+    let root = script.commit("main", "root", &[]);
+    let brought = script.commit("other", "brought", &[root]);
+    let mut main = root;
+    let left: Vec<usize> = (0..MOST_LANES + 2)
+        .map(|step| {
+            main = script.commit("main", &format!("step {step}"), &[main]);
+            main
+        })
+        .collect();
+    let mine = script.commit("other", "mine", &[brought]);
+    for (side, from) in left.iter().enumerate() {
+        script.commit(&format!("side-{side}"), &format!("side {side}"), &[*from]);
+    }
+    script.commit("main", "merge", &[main, brought]);
+    script.commit("other", "newest", &[mine]);
+    script.put_into(&repo.root);
+    repo.git(&["reset", "--quiet", "--hard", "main"]);
+    let every = log::assert_same(&repo.root);
+    log::assert_no_dot_under_a_line(&every);
+    log::assert_no_row_costs_more_than_the_lanes(&every);
+    let link = |at: usize, part: Part| {
+        let mut lines = every.lines(at).iter();
+        lines.find(|line| line.merges && line.part == part)
+    };
+    let from = link(row(&every, "merge"), Part::Below).unwrap();
+    let to = link(row(&every, "brought"), Part::Above).unwrap();
+    assert!(from.lane >= MOST_LANES, "every lane is taken here");
+    assert_eq!(from.lane, to.lane);
+}
+
 struct Dice(u64);
 
 impl Dice {
@@ -111,49 +145,85 @@ impl Dice {
     }
 }
 
-#[test]
-fn histories_nobody_thought_of_are_what_git_tells() {
-    for seed in 1..=20 {
-        let mut dice = Dice(seed);
-        let repo = Repo::empty();
-        let mut script = Script::new();
-        let mut tips = vec![script.commit("b0", "root", &[])];
-        for step in 0..45 {
-            let on = dice.roll(tips.len());
-            let from = tips[dice.roll(tips.len())];
-            match dice.roll(6) {
-                0 if tips.len() < 7 => {
-                    let branch = format!("b{}", tips.len());
-                    tips.push(script.commit(&branch, &format!("leave {step}"), &[from]));
-                }
-                1 if from != tips[on] => {
-                    let parents = [tips[on], from];
-                    tips[on] = script.commit(&format!("b{on}"), &format!("merge {step}"), &parents);
-                }
-                _ => {
-                    let own = tips[on];
-                    tips[on] = script.commit(&format!("b{on}"), &format!("work {step}"), &[own]);
-                }
+struct Shape {
+    branches: usize,
+    steps: usize,
+    sides: usize,
+}
+
+fn told_by_dice(dice: &mut Dice, shape: &Shape) -> (Script, usize) {
+    let mut script = Script::new();
+    let mut tips = vec![script.commit("b0", "root", &[])];
+    for step in 0..shape.steps {
+        let on = dice.roll(tips.len());
+        let from = tips[dice.roll(tips.len())];
+        match dice.roll(shape.sides) {
+            0 if tips.len() < shape.branches => {
+                let branch = format!("b{}", tips.len());
+                tips.push(script.commit(&branch, &format!("leave {step}"), &[from]));
+            }
+            1 if from != tips[on] => {
+                let parents = [tips[on], from];
+                tips[on] = script.commit(&format!("b{on}"), &format!("merge {step}"), &parents);
+            }
+            _ => {
+                let own = tips[on];
+                tips[on] = script.commit(&format!("b{on}"), &format!("work {step}"), &[own]);
             }
         }
-        script.put_into(&repo.root);
-        repo.git(&["checkout", "--quiet", "-f", "b0"]);
-        let mut few = look(&repo.root, View::default());
-        let mut every = read(&repo.root);
-        for drawn in [&few, &every] {
-            log::assert_a_lane_rests_before_it_is_taken_again(drawn);
-        }
-        for minutes in 0..4 {
-            assert_told_of_its_branches(&repo.root, &few);
-            log::assert_told(&repo.root, &every);
-            log::assert_no_dot_under_a_line(&every);
-            log::assert_merges_meet_what_they_brought(&few);
-            log::assert_merges_meet_what_they_brought(&every);
-            let branch = format!("b{}", dice.roll(tips.len()));
-            let made = log::commit_later(&repo.root, &branch, minutes);
-            repo.git(&["update-ref", &format!("refs/heads/{branch}"), &made]);
-            few = few.after(&repo.root).unwrap();
-            every = every.after(&repo.root).unwrap();
-        }
+    }
+    (script, tips.len())
+}
+
+fn assert_all_of_it_is_what_git_tells(seed: u64, shape: &Shape) -> u16 {
+    let mut dice = Dice(seed);
+    let repo = Repo::empty();
+    let (script, branches) = told_by_dice(&mut dice, shape);
+    script.put_into(&repo.root);
+    repo.git(&["checkout", "--quiet", "-f", "b0"]);
+    let mut few = look(&repo.root, View::default());
+    let mut every = read(&repo.root);
+    let width = every.width();
+    for drawn in [&few, &every] {
+        log::assert_a_lane_rests_before_it_is_taken_again(drawn);
+    }
+    for minutes in 0..4 {
+        assert_told_of_its_branches(&repo.root, &few);
+        log::assert_told(&repo.root, &every);
+        log::assert_no_dot_under_a_line(&every);
+        log::assert_no_row_costs_more_than_the_lanes(&every);
+        log::assert_merges_meet_what_they_brought(&few);
+        log::assert_merges_meet_what_they_brought(&every);
+        let branch = format!("b{}", dice.roll(branches));
+        let made = log::commit_later(&repo.root, &branch, minutes);
+        repo.git(&["update-ref", &format!("refs/heads/{branch}"), &made]);
+        few = few.after(&repo.root).unwrap();
+        every = every.after(&repo.root).unwrap();
+    }
+    width
+}
+
+#[test]
+fn histories_nobody_thought_of_are_what_git_tells() {
+    let shape = Shape {
+        branches: 7,
+        steps: 45,
+        sides: 6,
+    };
+    for seed in 1..=20 {
+        assert_all_of_it_is_what_git_tells(seed, &shape);
+    }
+}
+
+#[test]
+fn histories_with_more_lines_than_lanes_are_what_git_tells() {
+    let shape = Shape {
+        branches: 90,
+        steps: 400,
+        sides: 3,
+    };
+    for seed in 21..=32 {
+        let width = assert_all_of_it_is_what_git_tells(seed, &shape);
+        assert!(width > MOST_LANES, "{seed} is not wide enough: {width}");
     }
 }
