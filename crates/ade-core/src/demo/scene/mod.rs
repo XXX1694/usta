@@ -80,7 +80,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 23] = [
+    pub const ALL: [Scene; 25] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
