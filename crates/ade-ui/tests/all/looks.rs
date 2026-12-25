@@ -97,3 +97,32 @@ fn a_new_look_reaches_what_is_open(cx: &mut TestAppContext) {
     frame(cx);
     assert!(!has(cx, ids::SETTINGS_THEME) && has(cx, ids::SETTINGS_BY_DAY));
 }
+
+#[gpui_kit::test]
+fn a_chosen_accent_dyes_the_look_that_is_worn(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    cx.update(|_, cx| look::wear(look::usual(), false, cx));
+    let accent = |cx: &mut VisualTestContext| cx.update(|_, cx| cx.look().accent.agent);
+    let own = accent(cx);
+    cx.update(|_, cx| {
+        prefs::change(cx, |prefs| {
+            prefs.look.accent = Some(look::accent::READY[1].to_owned());
+        });
+    });
+    let blue = accent(cx);
+    assert_ne!(blue, own);
+    assert_eq!(cx.update(|_, cx| cx.theme().primary), blue);
+    cx.update(|_, cx| prefs::change(cx, |prefs| prefs.look.theme = Some("light".to_owned())));
+    assert_ne!(accent(cx), blue, "it is darker on a light page");
+    let cockpit = cockpit(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    frame(cx);
+    cx.update(|window, _| assert!(window.try_find(ids::SETTINGS_ACCENT).is_some()));
+    cx.update(|_, cx| {
+        prefs::change(cx, |prefs| {
+            prefs.look.accent = None;
+            prefs.look.theme = None;
+        });
+    });
+    assert_eq!(accent(cx), own);
+}

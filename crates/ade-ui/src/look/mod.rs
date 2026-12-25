@@ -1,17 +1,20 @@
+pub mod accent;
 mod file;
 mod kit;
 pub mod logo;
 mod native;
+pub(crate) mod pairs;
 mod parts;
 mod picture;
 mod ready;
+pub(crate) mod shade;
 #[cfg(test)]
 mod tests;
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, LazyLock};
 
-use gpui_kit::{App, Global};
+use gpui_kit::{App, Global, Hsla, Rgba};
 
 use self::file::Source;
 pub use self::file::{Mistake, Wrong};
@@ -67,6 +70,10 @@ impl ActiveLook for App {
     fn look(&self) -> &Look {
         self.try_global::<Look>().unwrap_or_else(|| usual())
     }
+}
+
+fn colour(written: &str) -> Option<Hsla> {
+    Rgba::try_from(written).ok().map(Hsla::from)
 }
 
 pub fn usual() -> &'static Look {

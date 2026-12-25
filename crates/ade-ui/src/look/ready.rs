@@ -4,7 +4,7 @@ use ade_core::LookChoice;
 use ade_words as say;
 use gpui_kit::{App, WindowAppearance};
 
-use super::{ActiveLook as _, Look, native, usual, wear_as};
+use super::{ActiveLook as _, Look, accent, native, usual, wear_as};
 use crate::offscreen;
 
 const BLACK: &str = "black";
@@ -54,7 +54,8 @@ pub fn chosen(choice: &LookChoice, is_night: bool) -> &'static Look {
 
 pub fn follow(choice: &LookChoice, cx: &mut App) {
     if let Some(pretended) = offscreen::pretended_look() {
-        return put_on(named(&pretended).unwrap_or_else(usual), cx);
+        let look = named(&pretended).unwrap_or_else(usual);
+        return put_on(&accent::with(look, choice.accent.as_deref()), cx);
     }
     if choice.follows_system {
         dress_the_app(None, cx);
@@ -63,7 +64,7 @@ pub fn follow(choice: &LookChoice, cx: &mut App) {
     if !choice.follows_system {
         dress_the_app(Some(look.is_dark), cx);
     }
-    put_on(look, cx);
+    put_on(&accent::with(look, choice.accent.as_deref()), cx);
 }
 
 fn dress_the_app(is_dark: Option<bool>, cx: &App) {
@@ -76,8 +77,9 @@ fn dress_the_app(is_dark: Option<bool>, cx: &App) {
     }));
 }
 
-fn put_on(look: &'static Look, cx: &mut App) {
-    if cx.has_global::<Look>() && cx.look().id == look.id {
+fn put_on(look: &Look, cx: &mut App) {
+    let is_worn = |worn: &Look| worn.id == look.id && worn.accent == look.accent;
+    if cx.has_global::<Look>() && is_worn(cx.look()) {
         return;
     }
     wear_as(look, cx);

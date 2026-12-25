@@ -98,6 +98,50 @@ ru = "Киіз"
 en = "Dala"
 ru = "Дала"
 
+[accent]
+en = "Accent"
+ru = "Акцент"
+
+[colour_of_the_agent]
+en = "The colour of the agent and of the main button"
+ru = "Цвет агента и главной кнопки"
+
+[as_in_the_theme]
+en = "As in the theme"
+ru = "Как в теме"
+
+[your_own]
+en = "Your own"
+ru = "Свой"
+
+[sky]
+en = "Sky"
+ru = "Небо"
+
+[blue]
+en = "Blue"
+ru = "Синий"
+
+[indigo]
+en = "Indigo"
+ru = "Индиго"
+
+[violet]
+en = "Violet"
+ru = "Фиолетовый"
+
+[orchid]
+en = "Orchid"
+ru = "Орхидея"
+
+[moss]
+en = "Moss"
+ru = "Мох"
+
+[silver]
+en = "Silver"
+ru = "Серебро"
+
 [density]
 en = "Density"
 ru = "Плотность"

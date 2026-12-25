@@ -5,7 +5,7 @@ use gpui_kit::{App, Div, IntoElement};
 use super::stepper::Stepper;
 use super::switch;
 use crate::choice::{Hang, Options, choice};
-use crate::look::{self, Look};
+use crate::look::{self, Look, accent};
 use crate::page::{self, Aside, Leaf};
 use crate::{ids, prefs, tongue};
 
@@ -25,6 +25,23 @@ fn themes(
         Options::known(known, &all, look::name_of),
         move |theme: &'static str, cx| {
             prefs::change(cx, |prefs| *place(&mut prefs.look) = Some(theme.to_owned()));
+        },
+        cx,
+    )
+}
+
+fn accents(worn: Option<&str>, cx: &App) -> impl IntoElement {
+    let ready = (0..accent::READY.len()).map(Some);
+    let all: Vec<Option<usize>> = [None].into_iter().chain(ready).collect();
+    choice(
+        ids::SETTINGS_ACCENT,
+        Hang::End,
+        Options::known(accent::place_of(worn), &all, accent::name_of),
+        |place, cx| {
+            let ready = place.and_then(|place| accent::READY.get(place));
+            prefs::change(cx, |prefs| {
+                prefs.look.accent = ready.map(|accent| (*accent).to_owned());
+            });
         },
         cx,
     )
@@ -93,6 +110,12 @@ pub(super) fn look(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
             choice.follows_system,
             |prefs, on| prefs.look.follows_system = on,
         ),
+        cx,
+    ));
+    rows.push(page::setting(
+        say::settings::accent,
+        Aside::told(say::settings::colour_of_the_agent()),
+        accents(chosen.look.accent.as_deref(), cx),
         cx,
     ));
     rows.push(page::setting(
