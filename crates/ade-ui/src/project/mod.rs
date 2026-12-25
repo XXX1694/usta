@@ -16,8 +16,8 @@ use std::collections::HashMap;
 
 use ade_core::ProjectId;
 use ade_words as say;
-use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, ScrollHandle, Subscription, Window, div};
 
@@ -285,19 +285,25 @@ impl Render for ProjectView {
         let fault = view.fault_of_project(id).or(broken);
         let reachable = !view.is_out_of_reach(id);
         let asks = self.asks(&setup, cx) || fault.as_ref().is_some_and(|fault| fault.waits);
-        let column = leaf
-            .column()
+        let name = project.name.clone();
+        let told = v_flex()
+            .w_full()
             .child(header::header(self, &project, leaf, asks, cx))
-            .children(
-                fault.map(|fault| Notice::on_a_page(ids::GROUND, fault, &self.cockpit, leaf, cx)),
-            )
+            .children(fault.map(|fault| Notice::on_a_page(ids::GROUND, fault, &self.cockpit, leaf)))
             .when(reachable, |column| {
                 column
-                    .child(leaf.row(None, div().flex().child(tabs)).pt(space::S6))
+                    .child(leaf.row(div().flex().child(tabs)).pt(space::S6))
                     .children(own_line)
                     .children(problem)
                     .child(body)
             });
-        page::scrolled(ids::PROJECT_SCROLL, &self.scroll, column, cx).into_any_element()
+        page::scrolled(
+            ids::PROJECT_SCROLL,
+            &self.scroll,
+            page::sheet(leaf, told),
+            cx,
+        )
+        .children(page::running_head(&self.cockpit, &self.scroll, name, cx))
+        .into_any_element()
     }
 }

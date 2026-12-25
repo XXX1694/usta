@@ -6,6 +6,7 @@ use ade_mcp::{Act, Caller, News};
 
 use super::pace::Next;
 use super::track::{Shown, Track};
+use crate::agent_look::{Sign, sign_of};
 use crate::tokens::cursor::time;
 
 struct Unproven {
@@ -19,6 +20,7 @@ struct Unproven {
 pub(super) struct Crew {
     tracks: Vec<Track>,
     unproven: Vec<Unproven>,
+    shares: bool,
 }
 
 impl Crew {
@@ -62,6 +64,20 @@ impl Crew {
     pub(super) fn forget(&mut self) {
         self.tracks.clear();
         self.unproven.clear();
+        self.shares = false;
+    }
+
+    fn note_who_shares(&mut self) {
+        self.shares = match self.tracks.len() {
+            0 => false,
+            1 => self.shares,
+            _ => true,
+        };
+    }
+
+    pub(super) fn sign_of(&self, who: &Caller) -> Sign {
+        let own = who.agent.as_deref();
+        sign_of(own.filter(|_| self.shares))
     }
 
     pub(super) fn who(&self) -> Option<&Caller> {
@@ -73,6 +89,7 @@ impl Crew {
 
     pub(super) fn look(&mut self, now: Instant, calm: bool) -> (Vec<Shown>, Next) {
         self.give_up_waiting_for_a_proof(now, calm);
+        self.note_who_shares();
         let mut next = self
             .unproven
             .iter()
@@ -86,6 +103,9 @@ impl Crew {
             shown.extend(seen);
             stays
         });
+        for one in &mut shown {
+            one.sign = self.sign_of(&one.by);
+        }
         (shown, next)
     }
 

@@ -4,16 +4,16 @@ use gpui_kit::base::MotionReveal;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Hsla, SharedString, StyledText, TestSupportExt, TextRun, Window,
-    div, px,
+    AnyElement, App, Context, Div, FontWeight, Hsla, SharedString, StyledText, TestSupportExt,
+    TextRun, Window, div, px,
 };
 
 use super::TeamView;
 use super::around::Around;
 use super::fold::{Came, Fold};
+use super::measure::width_of;
 use super::plan::{Place, text_left};
 use super::ring::{Mood, state};
-use super::spots::Spot;
 use super::who::mark;
 use super::whole;
 use super::words::{self, Urgent};
@@ -56,8 +56,7 @@ fn idle(is_lit: bool, cx: &App) -> Hsla {
 }
 
 fn clock(member: &Member, is_lit: bool, around: &Around<'_>, cx: &App) -> Option<AnyElement> {
-    let stands = cx.reduce_motion() && !around.eye.is_a_film();
-    if member.is_main() || !is_at_work(member) || stands {
+    if member.is_main() || !is_at_work(member) || cx.reduce_motion() {
         return None;
     }
     let spent = words::span(member.worked(around.eye.at));
@@ -73,21 +72,11 @@ fn clock(member: &Member, is_lit: bool, around: &Around<'_>, cx: &App) -> Option
     Some(clock.into_any_element())
 }
 
-fn runs(member: &Member, around: &Around<'_>, cx: &App) -> bool {
-    is_at_work(member) && !around.eye.is_a_film() && !cx.reduce_motion()
+fn runs(member: &Member, cx: &App) -> bool {
+    is_at_work(member) && !cx.reduce_motion()
 }
 
-fn cleared(left: f32, depth: usize) -> f32 {
-    let over = left - text_left(depth) - f32::from(space::S3);
-    (1.0 - over / f32::from(space::S6)).clamp(0.0, 1.0)
-}
-
-fn task(
-    member: &Member,
-    (is_lit, cleared): (bool, f32),
-    around: &Around<'_>,
-    cx: &App,
-) -> Option<Div> {
+fn task(member: &Member, is_lit: bool, around: &Around<'_>, cx: &App) -> Option<Div> {
     let folded = around.eye.folded(member);
     let is_done = member.standing() == Standing::Done;
     let words = folded.words();
@@ -120,8 +109,8 @@ fn task(
         .min_w_0()
         .truncate()
         .text_color(base)
-        .opacity(ink * cleared);
-    Some(match runs(member, around, cx) {
+        .opacity(ink);
+    Some(match runs(member, cx) {
         true => {
             let bright = theme.foreground;
             line.child(in_time(motion::LIGHT, move |at| {
@@ -136,133 +125,112 @@ fn asks_openly(member: &Member, around: &Around<'_>) -> bool {
     member.standing() == Standing::AsksYou && !around.is_asked_beside(member)
 }
 
-fn amber(member: &Member, spot: Spot, around: &Around<'_>, cx: &App) -> Option<AnyElement> {
-    let turn = around.turn;
+fn amber(member: &Member, around: &Around<'_>, cx: &App) -> Option<AnyElement> {
     let side = f32::from(size::DOT);
     let at_the_edge = around.lanes.right - (f32::from(team::SLOT) + side) / 2.0;
-    let (left, ink) = match turn.tree > 0.0 {
-        true => (at_the_edge, turn.tree),
-        false => (spot.dot, turn.time * spot.ink_of_the_dot()),
-    };
     asks_openly(member, around).then(|| {
         dot(fill::waiting(cx))
             .id(ids::team_asks(member.key()))
             .absolute()
             .top(px((team::ROW.points() - side) / 2.0))
-            .left(px(left))
-            .opacity(ink)
+            .left(px(at_the_edge))
             .test_support()
             .into_any_element()
     })
+}
+
+fn name_width(name: &str, depth: usize, around: &Around<'_>, window: &Window, cx: &App) -> f32 {
+    let wide = width_of(name, face::BODY.px(), FontWeight::MEDIUM, window, cx);
+    let room = around.plan.width - text_left(depth) - f32::from(space::S2);
+    wide.min(room * team::NAME_SHARE)
 }
 
 impl TeamView {
     pub(super) fn head_of_a_row(
         &self,
         (member, depth): (&Member, usize),
-        spot: Spot,
         came: Came,
         around: &Around<'_>,
+        window: &Window,
         cx: &Context<Self>,
     ) -> Div {
-        let turn = around.turn;
-        let is_over = !member.is_open();
-        let quiet = match is_over {
-            true => around.eye.folded(member).share(),
-            false => 0.0,
+        let quiet = match member.is_open() {
+            true => 0.0,
+            false => around.eye.folded(member).share(),
         };
         let theme = cx.theme();
         let name_ink = mix(theme.foreground, theme.muted_foreground, quiet);
-        let shown = came.words * around.uncovered(member.key(), spot);
         let icon = div()
             .absolute()
             .top_0()
             .left(space::S2 + px(depth as f32 * team::LANE.points()))
-            .opacity(turn.tree)
             .child(mark(member, px(team::ROW.points()), cx));
-        let left = turn.between(text_left(depth), spot.name);
+        let name = around.cast.name(member.key());
+        let wide = name_width(&name, depth, around, window, cx);
         let name = div()
             .absolute()
             .top(px((team::ROW.points() - team::LINE.points()) / 2.0))
-            .left(px(left))
-            .w(px(spot.wide + 1.0))
+            .left(px(text_left(depth)))
+            .w(px(wide + 1.0))
             .truncate()
             .type_body()
             .font_medium()
             .text_color(name_ink)
-            .child(SharedString::from(around.cast.name(member.key())));
+            .child(SharedString::from(name));
         let is_lit = self.plate.is_over(Place::Member(member.key()));
         let mood = Mood {
             is_asked_beside: around.is_asked_beside(member),
-            turns: !around.eye.is_a_film(),
+            turns: true,
         };
         let state = match asks_openly(member, around) {
             true => div().flex_none().size(team::SLOT).into_any_element(),
             false => state(member, mood, cx),
         };
-        let tail = (turn.tree > 0.0).then(|| {
-            h_flex()
-                .absolute()
-                .top_0()
-                .bottom_0()
-                .left(px(text_left(depth) + spot.wide + f32::from(space::S3)))
-                .right(space::S2)
-                .justify_end()
-                .gap(space::S2)
-                .type_body()
-                .opacity(turn.tree)
-                .children(task(member, (is_lit, cleared(left, depth)), around, cx))
-                .children(clock(member, is_lit, around, cx))
-                .child(state)
-        });
+        let tail = h_flex()
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .left(px(text_left(depth) + wide + f32::from(space::S3)))
+            .right(space::S2)
+            .justify_end()
+            .gap(space::S2)
+            .type_body()
+            .children(task(member, is_lit, around, cx))
+            .children(clock(member, is_lit, around, cx))
+            .child(state);
         div()
             .relative()
             .flex_none()
             .w_full()
             .h(px(team::ROW.points()))
-            .opacity(shown)
+            .opacity(came.words)
             .child(icon)
             .child(name)
-            .children(tail)
-            .children(amber(member, spot, around, cx))
+            .child(tail)
+            .children(amber(member, around, cx))
     }
 
     pub(super) fn told_under(
         &self,
         (member, depth): (&Member, usize),
-        spot: Spot,
         around: &Around<'_>,
         window: &Window,
         cx: &Context<Self>,
     ) -> Option<MotionReveal> {
         let key = member.key();
         let (urgent, opening) = self.told.of(key)?;
-        let (edge, turn) = (opening.edge(window, cx), around.turn);
+        let edge = opening.edge(window, cx);
         let (whole, runs) = wish(urgent, window, cx);
         let system = window.text_system();
         let line = system.shape_line(whole.clone(), face::META.px(), &runs, None);
         let room = around.lanes.right - text_left(depth);
         let wide = (f32::from(line.width()) + 1.0).min(room);
         let (shown, runs) = whole::within((whole, runs), urgent.most_lines(), px(wide), window);
-        let last = around.lanes.right - team::BAR_PAD.points() - wide;
-        let under_the_bar = spot.name.min(last).max(around.lanes.left);
-        let (left, ink, opened) = match urgent.is_asked {
-            true => (
-                turn.between(text_left(depth), under_the_bar),
-                edge.words,
-                edge.opened,
-            ),
-            false => (
-                text_left(depth),
-                edge.words * turn.tree,
-                edge.opened * (1.0 - turn.share),
-            ),
-        };
         let told = div()
             .w_full()
-            .pl(px(left))
+            .pl(px(text_left(depth)))
             .pb(px(team::UNDER.points()))
-            .opacity(ink)
+            .opacity(edge.words)
             .child(
                 div()
                     .w(px(wide))
@@ -270,21 +238,6 @@ impl TeamView {
                     .child(StyledText::new(shown).with_runs(runs)),
             );
         let id = ids::team_told(key, "urgent");
-        Some(MotionReveal::new(id, opened, told.into_any_element()))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_task_waits_until_the_name_has_left_its_place() {
-        let home = text_left(1);
-        assert_eq!(cleared(home, 1), 1.0);
-        assert_eq!(cleared(home + 200.0, 1), 0.0);
-        assert_eq!(cleared(8.0, 1), 1.0, "it went the other way");
-        let on_the_way = cleared(home + 24.0, 1);
-        assert!(on_the_way > 0.0 && on_the_way < 1.0);
+        Some(MotionReveal::new(id, edge.opened, told.into_any_element()))
     }
 }

@@ -11,17 +11,17 @@ use gpui_kit::{AnyElement, App, Context, Hsla, SharedString, TestSupportExt, Win
 use super::SessionView;
 use super::back;
 use super::board_line;
-use super::entry::{Line, Toggle, line};
+use super::entry::{Line, Said, Toggle, line};
 use super::figure;
 use super::rule;
 use super::sheet::Sheet;
 use super::walk::opens;
 use crate::cockpit::Cockpit;
 use crate::code::{code_block, lang_of};
-use crate::detail::{event_detail, last_line};
+use crate::detail::{event_detail, first_trouble};
 use crate::emblem::deed_icon;
 use crate::ids;
-use crate::status::{Tone, gate_sign, gate_word};
+use crate::status::{gate_sign, gate_told, gate_word};
 use crate::theme::layout;
 use crate::tokens::{Type, space};
 use crate::widgets::{diff_stat, mono};
@@ -201,6 +201,32 @@ fn detail(
         .into_any_element()
 }
 
+type Told = (Option<Said>, Option<AnyElement>, RowLabel);
+
+fn told_of_a_check(check: &str, status: GateStatus, output: &str, cx: &App) -> Told {
+    let Some(told) = gate_told(check, status) else {
+        let word = div()
+            .flex_none()
+            .child(gate_word(status))
+            .into_any_element();
+        let label = RowLabel {
+            code: Some(check.to_owned()),
+            ..RowLabel::default()
+        };
+        return (None, Some(word), label);
+    };
+    let failed = status == GateStatus::Failed;
+    let ink = match failed {
+        true => cx.theme().foreground,
+        false => cx.theme().muted_foreground,
+    };
+    let label = RowLabel {
+        note: failed.then(|| first_trouble(output)).flatten(),
+        ..RowLabel::default()
+    };
+    (Some(Said { words: told, ink }), None, label)
+}
+
 pub(super) fn check(
     view: &SessionView,
     ix: usize,
@@ -213,36 +239,21 @@ pub(super) fn check(
         TracePayload::Gate { status, .. } => gate_sign(*status, cx),
         _ => (IconName::CircleDashed, None),
     };
-    let (extra, label) = match &event.payload {
+    let (said, extra, label) = match &event.payload {
         TracePayload::Gate {
             check,
             status,
             output,
             ..
-        } => {
-            let tone = match status {
-                GateStatus::Passed | GateStatus::Failed => Tone::from(*status).color(cx),
-                GateStatus::NotRun | GateStatus::Running => cx.theme().muted_foreground,
-            };
-            let word = div()
-                .flex_none()
-                .text_color(tone)
-                .child(gate_word(*status))
-                .into_any_element();
+        } => told_of_a_check(check, *status, output, cx),
+        _ => {
+            let text = event.said();
             let label = RowLabel {
-                text: String::new(),
-                code: Some(check.clone()),
-                note: last_line(output),
-            };
-            (Some(word), label)
-        }
-        _ => (
-            None,
-            RowLabel {
-                text: event.said(),
+                text,
                 ..RowLabel::default()
-            },
-        ),
+            };
+            (None, None, label)
+        }
     };
     let line = Line {
         id: ids::timeline_row(event.id),
@@ -253,7 +264,7 @@ pub(super) fn check(
         tint,
         label,
         extra,
-        said: None,
+        said,
         toggle: None,
     };
     let events = std::slice::from_ref(event);
@@ -285,7 +296,10 @@ pub(super) fn error(
         tint: Some(cx.theme().danger),
         label: RowLabel::default(),
         extra: None,
-        said: Some(event.said()),
+        said: Some(Said {
+            words: event.said(),
+            ink: cx.theme().foreground,
+        }),
         toggle: None,
     };
     let events = std::slice::from_ref(event);

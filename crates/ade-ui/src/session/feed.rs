@@ -57,6 +57,7 @@ impl SessionView {
         let (length, trimmed) = self.timeline_extent(cx);
         self.trimmed = trimmed;
         self.steady.forgets();
+        self.texts.begin_anew();
         self.list.reset(length);
         self.list.set_follow_mode(FollowMode::Tail);
         self.list.scroll_to_end();
@@ -115,6 +116,7 @@ impl SessionView {
     pub(super) fn apply(&mut self, change: Change, window: &mut Window, cx: &mut Context<Self>) {
         if let Change::Timeline { session, .. } = change {
             self.drop_answered(session, window, cx);
+            self.first_is_told(session, cx);
         }
         match change {
             Change::Timeline {

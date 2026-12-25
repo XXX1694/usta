@@ -4,6 +4,7 @@ mod away;
 mod choice;
 mod collide;
 mod cut;
+mod entrance;
 mod entry;
 mod flow;
 mod granting;
@@ -11,7 +12,9 @@ mod held;
 mod keys;
 pub(crate) mod leaf;
 mod line;
+mod night;
 mod opening;
+mod passing;
 mod queue;
 mod quiet;
 mod row;
@@ -30,22 +33,27 @@ use ade_core::time;
 use ade_words as say;
 use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Entity, FocusHandle, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, App, Context, Entity, FocusHandle, Pixels, TestSupportExt, Window, div,
+};
 
 use self::ask::Ask;
 use self::away::Away;
+use self::entrance::{Entrance, Step};
 use self::entry::{Entry, entries};
 use self::flow::Flow;
 use self::keys::{Keys, Spot};
 use self::leaf::Columns;
+use self::night::Ladder;
 use self::quiet::Quiet;
 use self::rows::Rows;
 use self::sections::Item;
 use self::stand::Stand;
+use self::turn::coming;
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::queue::morning::{Night, When};
 use crate::tokens::{Type, home as measure, size, space};
-use crate::{ids, page};
+use crate::{ids, motion, page};
 
 pub use crate::tokens::leaf::PAGE;
 
@@ -89,6 +97,7 @@ fn takes_the_keyboard(
 pub struct Home {
     cockpit: Entity<Cockpit>,
     is_free: bool,
+    entrance: Entrance,
 }
 
 impl Home {
@@ -96,6 +105,7 @@ impl Home {
         Self {
             cockpit,
             is_free: false,
+            entrance: Entrance::default(),
         }
     }
 }
@@ -107,17 +117,25 @@ pub(crate) fn placed(home: &Entity<Home>, is_free: bool, cx: &mut App) -> AnyEle
 
 impl Render for Home {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        home(&self.cockpit, self.is_free, window, cx)
+        let is_free = self.is_free;
+        home(&self.cockpit, is_free, &mut self.entrance, window, cx)
     }
 }
 
-fn home(cockpit: &Entity<Cockpit>, is_free: bool, window: &mut Window, cx: &mut App) -> AnyElement {
+fn home(
+    cockpit: &Entity<Cockpit>,
+    is_free: bool,
+    entrance: &mut Entrance,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
     if cockpit.read(cx).is_reading_the_store() {
         return still_reading(cockpit.read(cx).is_copying_the_store(), cx);
     }
     if cockpit.read(cx).is_arriving() {
         return welcome::welcome(cockpit, window, cx);
     }
+    let steps = entrance.steps(cockpit.read(cx).absence(), motion::now(cx));
     let now = time::now();
     let columns = Columns::of(center_width(cockpit, cx));
     let leaf = columns.leaf;
@@ -129,33 +147,48 @@ fn home(cockpit: &Entity<Cockpit>, is_free: bool, window: &mut Window, cx: &mut 
         && Night::of(cockpit.read(cx).state().queue()).is_none();
     let quiet = Quiet::of(cockpit, columns, is_empty, window, cx);
     let stand = Stand::of(&entries, in_the_queue, night(cockpit, &away, cx));
+    let ladder = Ladder::of(cockpit, &away, columns, window, cx);
     let waits = |entry: &&Entry| entry.section == HomeKey::NeedsYou;
     let waiting: Vec<Entry> = entries.iter().filter(waits).cloned().collect();
-    let ask = Ask::of(cockpit, &waiting, opening::grows(leaf), window, cx);
+    let rooms = flow::rooms(ids::HOME_ROOMS, window, cx);
+    let night_rooms = flow::rooms(ids::HOME_NIGHT_ROOMS, window, cx);
+    let grows = match ladder {
+        Some(_) => Pixels::ZERO,
+        None => opening::grows(leaf),
+    };
+    let ask = Ask::of(cockpit, &waiting, (grows, &rooms), window, cx);
     let asked = ask.session();
-    let others = entries.into_iter();
-    let others: Vec<Entry> = others
-        .filter(|entry| Some(entry.session.id) != asked)
-        .collect();
+    let is_told = |entry: &Entry| {
+        let id = entry.session.id;
+        let is_in_the_night = ladder.as_ref().is_some_and(|ladder| ladder.tells_of(id));
+        Some(id) == asked || (is_in_the_night && !waits(&entry))
+    };
+    let others = entries.into_iter().filter(|entry| !is_told(entry));
+    let others: Vec<Entry> = others.collect();
+    let night_is_told = ladder.is_some();
     let items = sections::items(
         cockpit,
         others,
-        (asked.is_some(), &away),
+        (asked.is_some(), &away, night_is_told),
         columns,
         window,
         cx,
     );
-    let listed = items.iter().filter_map(Item::spot);
-    let order = asked.into_iter().map(Spot::Session).chain(listed);
+    let night = ladder.map(|ladder| ladder.items(window, cx));
+    let night = night.unwrap_or_default();
+    let order = night.iter().filter_map(Item::spot);
+    let order = order.chain(asked.map(Spot::Session));
+    let order = order.chain(items.iter().filter_map(Item::spot));
     let order = order.chain(quiet.spots(cx)).collect();
     let keys = Keys::of(order, window, cx);
     let next = ask.held.update(cx, |held, _| held.goes_on_to(asked));
     if let Some((from, to)) = next {
         keys.go_on(Spot::Session(from), Spot::Session(to), cx);
     }
-    let sentence = opening::headline(&stand, columns, &ask, window, cx);
+    let steps_back = asked.is_some() && !night_is_told;
+    let sentence = opening::headline(&stand, columns, (&ask, steps_back), window, cx);
     let begin = is_empty.then(|| h_flex().pt(space::S5).child(opening::begin(cockpit, cx)));
-    let question = ask.drawn(cockpit, &keys, columns.text, window, cx);
+    let questions = ask.drawn(cockpit, &keys, columns.text, window, cx);
     let flow = Flow {
         cockpit,
         held: &ask.held,
@@ -163,20 +196,31 @@ fn home(cockpit: &Entity<Cockpit>, is_free: bool, window: &mut Window, cx: &mut 
         columns,
         away: &away,
         rows: &Rows::kept(window, cx),
+        night_is_told,
+        steps,
     };
-    let rows = flow.rows(items, window, cx);
+    let night = flow.rows(night, &night_rooms, window, cx);
+    let rows = flow.rows(items, &rooms, window, cx);
+    flow.forgets_who_left(&rooms, cx);
     let projects = quiet.drawn(cockpit, &keys, now, window, cx);
+    let shown = |step: Step, window: &Window, cx: &App| coming(step.shown(steps, window, cx));
+    let projects = projects.map(|projects| {
+        let place = shown(Step::projects(), window, cx);
+        place.pt(measure::OVER_THE_PROJECTS).child(projects)
+    });
     let rows = div()
         .w_full()
         .pt(measure::OVER_THE_LINES)
         .children(rows)
-        .children(projects.map(|projects| div().pt(measure::OVER_THE_PROJECTS).child(projects)));
+        .children(projects);
+    let questions = shown(Step::question(night_is_told), window, cx).children(questions);
     let body = leaf
         .column()
         .px(columns.side)
-        .child(sentence)
+        .child(shown(Step::SENTENCE, window, cx).child(sentence))
         .children(begin)
-        .children(question)
+        .children(night)
+        .child(questions)
         .child(rows);
     let (scroll, held, answers) = (keys.scroll(cx), ask.held.clone(), cockpit.clone());
     let root = takes_the_keyboard(cockpit, is_free, window, cx);
