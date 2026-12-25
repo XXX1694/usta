@@ -32,7 +32,7 @@ pub(crate) mod first_tasks;
 mod focus;
 mod folio;
 mod format;
-mod gallery;
+pub mod gallery;
 pub mod glass;
 pub mod hearing;
 mod hints;

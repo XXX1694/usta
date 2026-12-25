@@ -178,13 +178,62 @@ ru = "Завершить Usta"
 en = "exit close"
 ru = "выйти закрыть"
 
-[search_sessions]
-en = "Search sessions"
-ru = "Найти сессию"
+[commit]
+en = "Commit"
+ru = "Закоммитить"
 
-[search_sessions_also]
-en = "find filter sidebar"
-ru = "поиск искать"
+[commit_nick]
+en = "Commit"
+ru = "Коммит"
+
+[commit_also]
+en = "git save record changes message"
+ru = "гит сохранить записать правки сообщение"
+
+[push]
+en = "Push"
+ru = "Запушить"
+
+[push_nick]
+en = "Push"
+ru = "Пуш"
+
+[push_also]
+en = "git send upload server commits"
+ru = "гит отправить сервер коммиты"
+
+[open_pr]
+en = "Open PR"
+ru = "Открыть PR"
+
+[open_pr_also]
+en = "git pull request review push"
+ru = "гит пулреквест запрос слияние ревью"
+
+[merge]
+en = "Merge"
+ru = "Слить"
+
+[merge_nick]
+en = "Merge"
+ru = "Мерж"
+
+[merge_also]
+en = "git branch into base worktree"
+ru = "гит влить ветка слияние копия"
+
+[merge_into]
+with = ["branch", "base"]
+en = "Merge {branch} into {base}?"
+ru = "Слить {branch} в {base}?"
+
+[end_session]
+en = "End session"
+ru = "Завершить сессию"
+
+[end_session_also]
+en = "close stop finish exit agent"
+ru = "закрыть остановить закончить агент"
 
 [first_session]
 en = "First session"
@@ -243,8 +292,27 @@ en = "No agent runs in this session"
 ru = "В этой сессии агент не запущен"
 
 [go_to]
-en = "Go to"
-ru = "Куда перейти"
+en = "Session, project or command"
+ru = "Сессия, проект или команда"
+
+[files]
+with = ["n: count"]
+en = { one = "{n} file", other = "{n} files" }
+ru = { one = "{n} файл", few = "{n} файла", many = "{n} файлов" }
+
+[not_any_more]
+en = "Not possible any more"
+ru = "Уже не получится"
+
+[nothing_with_the_word]
+with = ["word"]
+en = "Nothing with “{word}”"
+ru = "Ничего со словом «{word}»"
+
+[nothing_with_the_words]
+with = ["words"]
+en = "Nothing with “{words}”"
+ru = "Ничего со словами «{words}»"
 
 [sessions]
 en = "Sessions"

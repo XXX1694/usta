@@ -77,6 +77,14 @@ impl Asked {
         self
     }
 
+    pub(crate) fn unsaved(&self) -> Option<&str> {
+        self.unsaved.as_deref()
+    }
+
+    pub(crate) fn puts_back(&mut self, unsaved: String) {
+        self.unsaved = Some(unsaved);
+    }
+
     pub fn shown(&self) -> &str {
         self.unsaved.as_deref().unwrap_or(&self.text)
     }

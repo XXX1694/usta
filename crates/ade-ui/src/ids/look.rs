@@ -11,7 +11,6 @@ pub const PANEL_HEAD: &str = "panel-head";
 pub const PAGE_HEAD: &str = "page-head";
 pub const SIDEBAR_FOOT: &str = "sidebar-foot";
 pub const SIDEBAR_PROJECTS: &str = "sidebar-projects";
-pub const SIDEBAR_NOTHING: &str = "sidebar-nothing";
 pub const PLAN_USAGE: &str = "plan-usage";
 pub const PLAN_NEAR: &str = "plan-near";
 pub const HOME_WELCOME: &str = "home-welcome";

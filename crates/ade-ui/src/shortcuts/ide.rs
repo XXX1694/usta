@@ -4,13 +4,13 @@ use gpui_kit::{Action, AnyWindowHandle, App, Entity, KeyBinding, actions};
 
 use super::command::command;
 use super::{Command, in_cockpit, on};
+use crate::closed::FOR_EVERYBODY;
 use crate::shell::Shell;
 use crate::toasts::{self, Toast};
 
 actions!(
     usta,
     [
-        SearchSessions,
         RunProject,
         StopProject,
         NewTerminal,
@@ -31,42 +31,42 @@ actions!(
 pub(super) fn commands() -> Vec<Command> {
     vec![
         command(
-            say::commands::search_sessions,
-            IconName::Search,
-            say::commands::search_sessions_also,
-            || Box::new(SearchSessions),
-        ),
-        command(
+            FOR_EVERYBODY,
             say::commands::first_session,
             IconName::ArrowUpToLine,
             say::commands::first_session_also,
             || Box::new(GoToSession1),
         ),
         command(
+            FOR_EVERYBODY,
             say::commands::run_project,
             IconName::Play,
             say::commands::run_project_also,
             || Box::new(RunProject),
         ),
         command(
+            FOR_EVERYBODY,
             say::commands::stop_project,
             IconName::Square,
             say::commands::stop_project_also,
             || Box::new(StopProject),
         ),
         command(
+            FOR_EVERYBODY,
             say::commands::new_terminal,
             IconName::SquareTerminal,
             say::commands::new_terminal_also,
             || Box::new(NewTerminal),
         ),
         command(
+            FOR_EVERYBODY,
             say::commands::add_files,
             IconName::Paperclip,
             say::commands::add_files_also,
             || Box::new(AddFiles),
         ),
         command(
+            FOR_EVERYBODY,
             say::commands::agent_terminal,
             IconName::Bot,
             say::commands::agent_terminal_also,
@@ -81,7 +81,7 @@ pub(super) fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-p", super::OpenPalette, None),
         KeyBinding::new("cmd-shift-]", super::NextSession, None),
         KeyBinding::new("cmd-shift-[", super::PreviousSession, None),
-        KeyBinding::new("cmd-shift-f", SearchSessions, None),
+        KeyBinding::new("cmd-shift-f", super::OpenPalette, None),
         KeyBinding::new("cmd-r", RunProject, None),
         KeyBinding::new("cmd-.", StopProject, None),
         KeyBinding::new("ctrl-shift-`", NewTerminal, None),
@@ -105,12 +105,6 @@ fn go_to<A: Action>(shell: &Entity<Shell>, handle: AnyWindowHandle, place: usize
 }
 
 pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App) {
-    on::<SearchSessions>(shell, handle, cx, |shell, window, cx| {
-        let cockpit = shell.read(cx).cockpit().clone();
-        cockpit.update(cx, |cockpit, cx| cockpit.show_sidebar(cx));
-        let sidebar = shell.read(cx).sidebar().clone();
-        sidebar.update(cx, |sidebar, cx| sidebar.focus_search(window, cx));
-    });
     in_cockpit::<RunProject>(shell, handle, cx, |cockpit, window, cx| {
         cockpit.run_project(window, cx);
     });
