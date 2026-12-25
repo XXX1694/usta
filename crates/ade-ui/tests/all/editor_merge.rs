@@ -26,10 +26,11 @@ struct Bench<'a> {
 fn two_branches<'a>(shell: &Entity<Shell>, cx: &'a mut VisualTestContext) -> Bench<'a> {
     let desk = desk(shell, cx);
     let repo = &desk.repo;
+    let notes = lines(200);
+    repo.write(FILE, &notes);
     repo.write(LEFT, "left\n");
     repo.commit_all("left");
     repo.git(&["checkout", "--quiet", "-b", "theirs"]);
-    let notes = lines(200);
     let theirs = notes
         .replace("line 3\n", "THREE\n")
         .replace("line 150\n", "150, theirs\n");
