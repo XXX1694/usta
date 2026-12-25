@@ -15,11 +15,11 @@ use gpui_kit::{
 
 use super::SessionView;
 use super::controls::{Controls, Room};
-use super::{composer_keys, effort, goal, message_acts, notice, shelf, slash_list, usage};
+use super::{composer_keys, effort, goal, guests, message_acts, notice, shelf, slash_list, usage};
 use crate::cockpit::{SendBlock, Wait};
 use crate::emblem::emblem;
 use crate::ids;
-use crate::status::agent_with_model;
+use crate::status::agent_line;
 use crate::team::measure::width_of;
 use crate::tokens::{Type, face, press, size, space, width};
 use crate::words::Words as _;
@@ -122,6 +122,7 @@ pub(super) fn composer(
         Some(SendBlock::Asks) => say::session::goes_after_you_answer(),
     };
     let picks_mode = session.agent == AgentKind::Claude;
+    let is_a_guest = session.agent == AgentKind::Acp;
     let modes = view.cockpit.read(cx).offered_modes(session.permission_mode);
     let mode_locked = !view.cockpit.read(cx).can_switch_mode(session.id, cx);
     let too_long = goal_mode && view.message(cx).chars().count() > goal::LIMIT;
@@ -144,7 +145,12 @@ pub(super) fn composer(
         .flex_shrink_1()
         .min_w_0()
         .gap(space::S0_5)
-        .child(whole(controls.plus(picks_mode, cx)))
+        .child(whole(match is_a_guest {
+            true => controls.plus_of_the_guest(cx),
+            false => controls.plus(picks_mode, cx),
+        }))
+        .children((is_a_guest && guests::wants_a_word(session)).then(|| guests::may_not_ask(cx)))
+        .children(controls.settings_of_the_guest(cx).into_iter().map(whole))
         .when(picks_mode, |row| {
             let mode = controls.mode(modes, mode_locked, view.cockpit.clone(), cx);
             row.child(div().flex_shrink_1().min_w_0().child(mode))
@@ -238,10 +244,7 @@ pub(super) fn composer(
                         .px(space::S1)
                         .type_meta()
                         .text_color(theme.muted_foreground)
-                        .child(SharedString::from(agent_with_model(
-                            session.agent,
-                            session.model.as_deref(),
-                        ))),
+                        .child(SharedString::from(agent_line(session))),
                 )
             })
             .children(usage::context(session, can_send, controls.room, cx))

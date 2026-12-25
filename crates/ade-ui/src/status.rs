@@ -1,4 +1,4 @@
-use ade_core::{AgentKind, AgentStatus, GateStatus};
+use ade_core::{AgentKind, AgentStatus, GateStatus, TaskSession};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
@@ -62,6 +62,20 @@ pub fn agent_name(agent: AgentKind) -> &'static str {
         AgentKind::Codex => "Codex",
         AgentKind::Shell => say::window::shell(),
         AgentKind::Acp => "ACP",
+    }
+}
+
+pub fn name_of(session: &TaskSession) -> &str {
+    match &session.guest {
+        Some(guest) if session.agent == AgentKind::Acp => &guest.name,
+        _ => agent_name(session.agent),
+    }
+}
+
+pub fn agent_line(session: &TaskSession) -> String {
+    match session.agent {
+        AgentKind::Acp => name_of(session).to_owned(),
+        agent => agent_with_model(agent, session.model.as_deref()),
     }
 }
 

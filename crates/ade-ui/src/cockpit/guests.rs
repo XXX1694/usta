@@ -4,9 +4,10 @@ use ade_core::{
     AgentKind, AgentStatus, BusEvent, Guest, GuestWish, SessionChange, SessionId, TaskSession,
 };
 use ade_words::Told;
-use gpui_kit::Context;
+use gpui_kit::{Context, Window};
 
 use super::{Availability, CenterView, Cockpit};
+use crate::terminals::AGENT_TAB;
 
 impl Cockpit {
     pub fn is_a_guest(&self, id: SessionId) -> bool {
@@ -82,6 +83,23 @@ impl Cockpit {
         };
         bus.asks_a_guest(session.id, GuestWish::Begin(Box::new(start)));
         true
+    }
+
+    pub fn open_the_guest(&mut self, id: SessionId, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = self.state.session(id) else {
+            return;
+        };
+        let guest = session.guest.as_ref();
+        let known = guest.and_then(|guest| ade_host::known_guest(&guest.id));
+        let own = guest.and_then(|guest| guest.line.as_deref()?.split_whitespace().next());
+        let Some(line) = own.or(known.map(|known| known.command.as_str())) else {
+            return;
+        };
+        let (line, folder) = (line.to_owned(), session.project_root.clone());
+        self.terminals.update(cx, |terminals, cx| {
+            terminals.run_line(id, &folder, AGENT_TAB, &line, window, cx);
+        });
+        self.open_terminal_of(id, window, cx);
     }
 
     pub(super) fn guest_goes_on(&mut self, id: SessionId, cx: &mut Context<Self>) -> bool {

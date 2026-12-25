@@ -20,7 +20,7 @@ mod step;
 mod text;
 
 pub use beside::{CloseColumn, OpenBeside, PanelApart, ToTheLeft, ToTheRight};
-pub use command::{Command, commands, every_command, the_palette};
+pub use command::{Command, commands, commands_for, every_command, the_palette};
 pub use ide::*;
 pub use menu::*;
 pub use step::*;

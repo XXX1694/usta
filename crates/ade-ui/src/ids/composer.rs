@@ -7,6 +7,7 @@ pub const COMPOSER_SEND: &str = "composer-send";
 pub const COMPOSER_STOP: &str = "composer-stop";
 pub const COMPOSER_MODEL: &str = "composer-model";
 pub const COMPOSER_EFFORT: &str = "composer-effort";
+pub const COMPOSER_MAY_NOT_ASK: &str = "composer-may-not-ask";
 pub const COMPOSER_PLUS: &str = "composer-plus";
 pub const COMPOSER_GOAL_SIGN: &str = "composer-goal-sign";
 pub const COMPOSER_GOAL_CANCEL: &str = "composer-goal-cancel";

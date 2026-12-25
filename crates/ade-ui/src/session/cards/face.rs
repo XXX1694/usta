@@ -60,6 +60,7 @@ pub(crate) struct Asks<'a> {
     pub tool: &'a str,
     pub asked: Option<&'a Asked>,
     pub is_final: bool,
+    pub is_a_guest: bool,
     pub leads: bool,
     pub sent: bool,
     pub says: bool,
@@ -72,6 +73,7 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
         tool,
         asked,
         is_final,
+        is_a_guest,
         leads,
         sent,
         says,
@@ -97,8 +99,12 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
             Some((PermissionDecision::AllowAcceptingEdits, accept))
         }
         false if is_final => None,
+        false if is_a_guest && asked.is_none_or(|asked| asked.always.is_empty()) => None,
         false => {
-            let label = always(asked);
+            let label = match is_a_guest {
+                true => say::guests::for_this_session().to_owned(),
+                false => always(asked),
+            };
             let whole = asked.filter(|asked| asked.lasting.is_some());
             let whole = whole.map(|asked| sentence(&rules(asked)));
             let spoken = whole.as_ref().map(|whole| format!("{label}. {whole}"));

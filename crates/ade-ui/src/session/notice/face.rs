@@ -8,6 +8,7 @@ use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Anchor, AnyElement, App, Context, Div, Role, SharedString, TestSupportExt, div};
 
+use super::guests::what_to_run;
 use super::{Stands, waits_for_the_terminal};
 use crate::emblem::emblem;
 use crate::fill;
@@ -31,6 +32,7 @@ pub(crate) struct Face {
     pub starts_with_a_word: bool,
     pub raw: Option<String>,
     pub command: Option<SharedString>,
+    pub to_copy: Option<SharedString>,
 }
 
 pub(crate) fn face(face: Face, sheet: Sheet, cx: &App) -> AnyElement {
@@ -72,6 +74,7 @@ pub(crate) fn face(face: Face, sheet: Sheet, cx: &App) -> AnyElement {
         .child(words)
         .children(face.raw.map(|raw| spelled(raw, cx)))
         .children(face.command.map(|line| what_runs(line, cx)))
+        .children(face.to_copy.map(|line| mend::to_copy(line, cx)))
         .child(answers(face.answers, face.starts_with_a_word))
         .test_support();
     sheet.row(beside, body).pt(space::S2).into_any_element()
@@ -156,6 +159,7 @@ impl SessionView {
             .main
             .and_then(|act| step_of(act, readiness))
             .map(|step| step.line(readiness).into());
+        let to_copy = what_to_run(session);
         let main = acts.main.map(|act| {
             let id = match act {
                 Act::InstallHooks => ids::SESSION_INSTALL_HOOKS,
@@ -208,6 +212,7 @@ impl SessionView {
             answers: [main, also, details, copy].into_iter().flatten().collect(),
             raw: raw.filter(|_| is_open),
             command,
+            to_copy,
         };
         face(drawn, sheet, cx)
     }

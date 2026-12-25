@@ -139,7 +139,7 @@ fn only_claude_with_old_or_unknown_aliases_is_given_the_latest_models(cx: &mut T
                 terminals.use_claude_version(CliVersion::parse(version));
             });
         });
-        let id = start(&cockpit, folder.path(), choices.of(agent_kind), cx);
+        let id = start(&cockpit, folder.path(), choices.clone().of(agent_kind), cx);
         wait_until(cx, "the program to start", |cx| {
             agent_screen(&shell, id, cx).contains("ready")
         });

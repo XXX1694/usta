@@ -25,6 +25,7 @@ mod figure;
 mod found;
 mod goal;
 pub(crate) mod goal_card;
+mod guests;
 mod header;
 mod hold;
 mod input;
@@ -91,6 +92,7 @@ use crate::drawing;
 use crate::focus::Walk;
 use crate::look::Look;
 use crate::motion::{Edge, Toggles};
+use crate::status::{agent_name, name_of};
 use crate::steady::Steady;
 use crate::text_size;
 use crate::theme::layout;
@@ -159,7 +161,7 @@ pub struct SessionView {
 
 impl SessionView {
     pub fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let placeholder = input::placeholder(AgentKind::Claude, false, false);
+        let placeholder = input::placeholder(agent_name(AgentKind::Claude), false, false);
         let composer = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(1, 8)
@@ -313,7 +315,7 @@ impl Render for SessionView {
         self.stand_while_it_settles();
         self.texts.turn();
         self.step_into_feed(window, cx);
-        self.sync_placeholder(session.agent, window, cx);
+        self.sync_placeholder(name_of(&session), window, cx);
         let since = self.working_since(&session, cx);
         let block = self.cockpit.read(cx).send_block(cx);
         self.forget_goal_if_gone(

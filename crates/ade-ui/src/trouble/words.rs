@@ -158,7 +158,7 @@ pub fn told_of(trouble: &Trouble, now: DateTime<Utc>, case: Case) -> Told {
     told
 }
 
-fn kept(trouble: &Trouble) -> &'static str {
+pub(super) fn kept(trouble: &Trouble) -> &'static str {
     if trouble.cut_short {
         say::trouble::conversation_is_saved_continue()
     } else {

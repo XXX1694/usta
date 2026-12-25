@@ -283,7 +283,8 @@ pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
     let shown = cockpit.shown_session();
     let steps = shortcuts::steps(cockpit, cx).into_iter();
     let steps = steps.map(|step| command_row(step, shown));
-    let commands = shortcuts::commands().into_iter();
+    let session = shown.and_then(|id| cockpit.state().session(id));
+    let commands = shortcuts::commands_for(session.map(|it| &**it)).into_iter();
     let commands = steps.chain(commands.map(|command| command_row(command, None)));
     let commands = commands.chain(page_rows(cockpit));
     let commands = commands.chain(back_rows(cockpit));

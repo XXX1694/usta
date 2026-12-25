@@ -1,28 +1,27 @@
 use std::path::PathBuf;
 
+use ade_core::SessionId;
 use ade_core::enclosed::{self, Opened};
-use ade_core::{AgentKind, SessionId};
 use ade_words as say;
 use gpui_kit::{App, Context, Focusable as _, PathPromptOptions, Window};
 
 use super::SessionView;
 use crate::layout_memory;
-use crate::status::agent_name;
 
-pub(super) fn placeholder(agent: AgentKind, goal: bool, card: bool) -> String {
+pub(super) fn placeholder(agent: &str, goal: bool, card: bool) -> String {
     if card {
         say::composer::answer_above_first().to_owned()
     } else if goal {
         say::composer::what_done_means().to_owned()
     } else {
-        say::composer::write_to(agent_name(agent))
+        say::composer::write_to(agent)
     }
 }
 
 impl SessionView {
     pub(super) fn sync_placeholder(
         &mut self,
-        agent: AgentKind,
+        agent: &str,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
