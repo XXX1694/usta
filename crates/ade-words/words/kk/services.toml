@@ -79,3 +79,4 @@ sees_what_sees = "{other} көретіннің бәрі {name} үшін де а�
 uses_the_ssh_keys = "{name} осы Mac-тың SSH кілттерін қолданады"
 new = "жаңа"
 env_files_are_not_known = "Қай env файлдар оқылатыны тексерілмеген: бұл Docker Compose тым ескі"
+on_your_network = "{port}, желіде"
