@@ -61,7 +61,7 @@ use self::sheet::Sheet;
 pub(super) use self::shelf::{Shelf, Shown};
 use self::walk::Stop;
 use super::Panel;
-use crate::cockpit::{Cockpit, GitAction, ShowFile};
+use crate::cockpit::{Cockpit, GitAction, GitView, ShowFile};
 use crate::dialogs::{Question, Weight, ask};
 use crate::focus::Walk;
 use crate::ids;

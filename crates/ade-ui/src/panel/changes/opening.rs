@@ -160,7 +160,12 @@ impl Panel {
         }
     }
 
-    fn over_the_files(&self, session: SessionId, view: &GitView, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn over_the_files(
+        &self,
+        session: SessionId,
+        view: &GitView,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let contents = self.review.shelf.contents();
         let passage = self.review.road.passage(cx);
         let opening = self.review.opening.as_ref();
