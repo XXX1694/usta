@@ -206,15 +206,9 @@ impl Told {
         let said = self.reply.to_lowercase();
         self.refused_by_plan
             || self.is_error
-                && [
-                    "usage limit",
-                    "session limit",
-                    "weekly limit",
-                    "rate limit",
-                    "overloaded",
-                ]
-                .iter()
-                .any(|sign| said.contains(sign))
+                && ["usage limit", "session limit", "weekly limit"]
+                    .iter()
+                    .any(|sign| said.contains(sign))
     }
 }
 
