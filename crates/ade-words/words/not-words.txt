@@ -152,6 +152,7 @@ ade-bridge/src/engine/
 ade-git/src/error.rs
 ade-lsp/src/recipe.rs
 ade-lsp/src/wire.rs
+ade-ui/src/outside.rs
 ade-project/src/config.rs
 ade-project/src/gates.rs
 ade-project/src/gates/
