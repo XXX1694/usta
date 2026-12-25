@@ -12,7 +12,6 @@ use gpui_kit::{App, Entity, Window};
 
 pub use form::DecisionForm;
 
-use crate::closed::Part;
 use crate::cockpit::Cockpit;
 use crate::dialogs;
 
@@ -26,10 +25,6 @@ pub struct Said {
     pub is_in_a_copy: bool,
     pub made_in: MadeIn,
     pub text: String,
-}
-
-pub fn can_be_kept() -> bool {
-    Part::Knowledge.is_open()
 }
 
 pub fn said_in(cockpit: &Cockpit, session: SessionId, event: EventId, text: &str) -> Option<Said> {

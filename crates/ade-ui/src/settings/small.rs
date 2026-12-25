@@ -7,7 +7,6 @@ use gpui_kit::{App, Div, Entity, Task, Window};
 
 use super::switch;
 use crate::choice::{Hang, Options, choice};
-use crate::closed::Part;
 use crate::ids;
 use crate::local_model::away_from_the_window;
 use crate::page::{self, Aside, Leaf};
@@ -65,9 +64,6 @@ impl Finder {
 }
 
 pub(super) fn small(leaf: Leaf, chosen: &Prefs, window: &mut Window, cx: &mut App) -> Div {
-    if !Part::Knowledge.is_open() {
-        return gpui_kit::div();
-    }
     let local = &chosen.local_model;
     let mut rows = vec![page::setting(
         say::settings::small_jobs,

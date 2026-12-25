@@ -189,6 +189,11 @@ with = ["commit", "file"]
 en = "Committed as {commit} without {file}, it changed since you looked"
 ru = "Закоммичено, {commit}, без {file}: файл изменился, пока вы смотрели"
 
+[committed_without_a_secret]
+with = ["commit", "file"]
+en = "Committed as {commit} without {file}, it looks private"
+ru = "Закоммичено, {commit}, без {file}: он похож на личный"
+
 [committed_without]
 with = ["n: count", "commit"]
 en = { one = "Committed as {commit} without {n} file, it changed since you looked", other = "Committed as {commit} without {n} files, they changed since you looked" }

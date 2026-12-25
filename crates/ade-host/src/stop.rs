@@ -3,16 +3,18 @@ use std::io;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::WindowId;
+use ade_core::{QueueAsk, QueueDo, WindowId};
 use tokio::io::AsyncWriteExt as _;
 use tokio::net::UnixStream;
 use tokio::time::{Instant, sleep, timeout};
 
 use crate::frame::Frame;
 use crate::greeting::{greets, is_the_host_behind};
-use crate::lock::{holder, is_held};
+use crate::lock::{holder, is_held, raiser};
 use crate::place::Place;
-use crate::processes::{children_of, groups_in, is_anybody_in, is_named_as_a_host, number};
+use crate::processes::{
+    children_of, groups_in, is_anybody_in, is_named_as_a_host, number, raiser_of,
+};
 use crate::seats::{Seat, Seats};
 use crate::serve::BUILD;
 use crate::wire::{Hello, PROTOCOL, ToHost, ToWindow, When, WireError};
@@ -20,6 +22,7 @@ use crate::wire::{Hello, PROTOCOL, ToHost, ToWindow, When, WireError};
 const GOES_BY_ITSELF: Duration = Duration::from_secs(3);
 const DIES: Duration = Duration::from_secs(2);
 const ANSWERS: Duration = Duration::from_secs(8);
+const WRITES_ITS_LAST: Duration = Duration::from_secs(10);
 const LOOKS_EVERY: Duration = Duration::from_millis(20);
 
 #[derive(Debug, thiserror::Error)]
@@ -80,18 +83,56 @@ async fn are_gone(sessions: &BTreeSet<u32>, within: Duration) -> bool {
 }
 
 pub async fn stop(place: &Place) -> Result<Stopped, StopError> {
+    stops(place, false).await
+}
+
+pub async fn stop_for_the_person(place: &Place) -> Result<Stopped, StopError> {
+    stops(place, true).await
+}
+
+async fn stops(place: &Place, by_the_person: bool) -> Result<Stopped, StopError> {
+    let was_raising = !is_held(place)? && keeps_from_raising(place).await?;
     if !is_held(place)? {
-        return Ok(Stopped::NobodyWasThere);
+        return Ok(match was_raising {
+            true => Stopped::Agents(0),
+            false => Stopped::NobodyWasThere,
+        });
     }
-    match timeout(ANSWERS, asks(place)).await {
+    match timeout(ANSWERS, asks(place, by_the_person)).await {
         Ok(Ok(Some(count))) if is_free(place, DIES).await? => return Ok(Stopped::Agents(count)),
         Ok(Err(StopError::Wire(error))) => return Err(error.into()),
         _ => {}
     }
+    let is_leaving = !place.socket.exists();
+    if is_leaving && is_free(place, WRITES_ITS_LAST).await? {
+        return Ok(Stopped::Agents(0));
+    }
     forces(place).await
 }
 
-async fn asks(place: &Place) -> Result<Option<usize>, StopError> {
+async fn keeps_from_raising(place: &Place) -> Result<bool, StopError> {
+    let Some(raiser_there) = raiser(place)? else {
+        return Ok(false);
+    };
+    if !is_named_as_a_host(raiser_there) {
+        return Err(StopError::Stranger(raiser_there));
+    }
+    for signal in [libc::SIGTERM, libc::SIGKILL] {
+        if let Some(process) = number(raiser_there) {
+            unsafe { libc::kill(process, signal) };
+        }
+        let begun = Instant::now();
+        while begun.elapsed() < GOES_BY_ITSELF {
+            if raiser(place)?.is_none() {
+                return Ok(true);
+            }
+            sleep(LOOKS_EVERY).await;
+        }
+    }
+    Err(StopError::Stays)
+}
+
+async fn asks(place: &Place, by_the_person: bool) -> Result<Option<usize>, StopError> {
     let mut stream = UnixStream::connect(&place.socket).await?;
     if !is_the_host_behind(&stream, None).await {
         return Ok(None);
@@ -105,6 +146,11 @@ async fn asks(place: &Place) -> Result<Option<usize>, StopError> {
     if let Err(error) = greets(&mut stream, None, hello).await {
         tracing::warn!(%error, "the host does not hear that it should stop");
         return Ok(None);
+    }
+    if by_the_person {
+        let waits = QueueAsk::new(QueueDo::WaitForThePerson);
+        let waits = ToHost::Queue(waits).frame()?;
+        stream.write_all(&waits.bytes()?).await?;
     }
     let stop = ToHost::Stop(When::Now).frame()?;
     stream.write_all(&stop.bytes()?).await?;
@@ -135,8 +181,9 @@ async fn forces(place: &Place) -> Result<Stopped, StopError> {
         return Err(StopError::Stranger(process));
     }
     let sessions = children_of(process);
+    let raiser = raiser_of(process);
     for signal in [libc::SIGTERM, libc::SIGKILL] {
-        if let Some(process) = number(process) {
+        for process in raiser.into_iter().chain([process]).filter_map(number) {
             unsafe { libc::kill(process, signal) };
         }
         if is_free(place, GOES_BY_ITSELF + DIES).await? {

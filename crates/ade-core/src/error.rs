@@ -25,6 +25,10 @@ pub enum StoreError {
     RootTaken { root: String, owner: String },
     #[error("database schema version {found} is newer than supported version {supported}")]
     SchemaTooNew { found: u32, supported: u32 },
+    #[error(
+        "database schema version {found} is older than {supported} and its host still writes it"
+    )]
+    SchemaOfAnEarlierHost { found: u32, supported: u32 },
     #[error("files: {0}")]
     Files(#[from] io::Error),
     #[error("a copy needs {needs} bytes and was not made")]
@@ -51,6 +55,9 @@ pub enum StoreTrouble {
     Busy,
     NoRoomForACopy,
     NotCopied,
+    HostIsSilent,
+    HostIsEarlier,
+    HostIsForeign,
     Unknown,
 }
 
@@ -76,6 +83,7 @@ impl StoreError {
 
         match self {
             StoreError::SchemaTooNew { .. } => StoreTrouble::Newer,
+            StoreError::SchemaOfAnEarlierHost { .. } => StoreTrouble::HostIsEarlier,
             StoreError::Files(error) => StoreTrouble::of_the_disk(error),
             StoreError::AtTheHost { trouble, .. } => *trouble,
             StoreError::NotCopied { source, .. } => match source.trouble() {

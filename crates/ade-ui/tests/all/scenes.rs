@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-use ade_core::{AgentStatus, EventBus, Scene, SessionId, TimelineItem, time};
-use ade_ui::cockpit::{CenterView, Cockpit, PanelTab, Review};
+use ade_core::{AgentStatus, EventBus, GoBack, Scene, SessionId, TimelineItem, time};
+use ade_ui::cockpit::{BackStands, CenterView, Cockpit, PanelTab, Review};
 use ade_ui::{Shell, ids, stage};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
@@ -204,4 +204,30 @@ fn the_phone_of_the_preview_is_live_and_takes_a_tap(cx: &mut TestAppContext) {
     wait_until(set.cx, "the tap to change the screen", |cx| {
         picture(cx) != first
     });
+}
+
+#[gpui_kit::test]
+fn the_messages_of_a_scene_can_be_gone_back_to(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Return, cx);
+    let id = set.shown();
+    let messages = set
+        .cockpit
+        .read_with(set.cx, |cockpit, _| cockpit.messages_to_go_back_to(id));
+    assert_eq!(messages.len(), 4, "{messages:?}");
+    let wanted = GoBack {
+        session_id: id,
+        checkpoint: messages[3].0.id.clone(),
+        seen: None,
+        leave: vec!["docs/notes.md".to_owned()],
+    };
+    let cockpit = set.cockpit.clone();
+    cockpit.update(set.cx, |cockpit, cx| cockpit.goes_back(wanted, cx));
+    wait_until(set.cx, "the files to go back", |cx| {
+        cockpit.read_with(cx, |cockpit, _| {
+            let stands = cockpit.how_the_return_stands(id);
+            matches!(stands, Some(BackStands::Went { .. }))
+        })
+    });
+    frame(set.cx);
+    assert!(set.sees(ids::SESSION_WENT_BACK));
 }

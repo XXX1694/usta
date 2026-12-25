@@ -1,0 +1,231 @@
+[go_back_to_here]
+with = ["at"]
+en = "Go back to here, {at}"
+ru = "Вернуться сюда, {at}"
+
+[not_kept_any_more]
+en = "The files of this message are no longer kept"
+ru = "Файлы этого сообщения уже не хранятся"
+
+[no_git]
+en = "The files were not kept: the project has no git"
+ru = "Файлы не сохранялись: в проекте нет git"
+
+[go_back_to]
+with = ["at"]
+en = "Go back to {at}?"
+ru = "Вернуться к {at}?"
+
+[comparing]
+en = "Comparing files…"
+ru = "Сравнивает файлы…"
+
+[could_not_compare]
+en = "The files could not be compared"
+ru = "Сравнить файлы не вышло"
+
+[change]
+with = ["n"]
+en = "Come back, {n}"
+ru = "Станут прежними, {n}"
+
+[go]
+with = ["n"]
+en = "Go away, made after it, {n}"
+ru = "Исчезнут, созданы позже, {n}"
+
+[come_again]
+with = ["n"]
+en = "Return, deleted after it, {n}"
+ru = "Вернутся, удалены позже, {n}"
+
+[mine]
+with = ["n"]
+en = "Changed by you, {n}"
+ru = "Меняли вы, {n}"
+
+[stay]
+with = ["n"]
+en = "Stay as they are, {n}"
+ru = "Останутся как есть, {n}"
+
+[more]
+with = ["n"]
+en = "{n} more"
+ru = "Ещё {n}"
+
+[too_large]
+en = "too large"
+ru = "большой"
+
+[ignored]
+en = "ignored by git"
+ru = "git его не хранит"
+
+[own_repository]
+en = "a repository of its own"
+ru = "отдельный репозиторий"
+
+[not_kept]
+en = "was not kept"
+ru = "не сохранялся"
+
+[agent_too]
+en = "The agent changed it too"
+ru = "Агент его тоже менял"
+
+[counts_as_his]
+en = "What you changed while the agent worked counts as his."
+ru = "Ваши правки во время хода считаются правками агента."
+
+[nobody_knows]
+en = "Usta does not know which of these you changed yourself."
+ru = "Usta не знает, что из этого меняли вы."
+
+[only_files]
+en = "Only files of the project come back. Not commits, branches, a database, packages, containers, or what went to the network."
+ru = "Вернутся только файлы проекта. Не вернутся коммиты, ветки, база, пакеты, контейнеры и отправленное в сеть."
+
+[since_then]
+with = ["deeds"]
+en = "Since then: {deeds}."
+ru = "После этого: {deeds}."
+
+[conversation_stays]
+en = "The conversation stays as it is."
+ru = "Разговор останется как есть."
+
+[look_again]
+en = "The files changed meanwhile, look again."
+ru = "Файлы за это время изменились, посмотрите ещё раз."
+
+[nothing_changed]
+with = ["at"]
+en = "Nothing has changed since {at}."
+ru = "С {at} ничего не изменилось."
+
+[keep_mine]
+en = "Go back, keep mine"
+ru = "Вернуть, кроме моих"
+
+[with_mine]
+en = "Go back with mine too"
+ru = "Вернуть всё"
+
+[with_mine_hint]
+en = "Your text is kept. Undo brings it back."
+ru = "Ваш текст сохранится, отмена возврата вернёт его."
+
+[go_back]
+en = "Go back"
+ru = "Вернуть"
+
+[cancel]
+en = "Cancel"
+ru = "Отмена"
+
+[close]
+en = "Close"
+ru = "Закрыть"
+
+[stop_first]
+en = "Stop the agent first"
+ru = "Сначала остановите агента"
+
+[goes]
+en = "Going back"
+ru = "Возвращает"
+
+[went]
+with = ["at"]
+en = "Files are as they were at {at}."
+ru = "Файлы такие, как в {at}."
+
+[mine_left]
+with = ["n"]
+en = "{n} of yours were left alone."
+ru = "Ваши {n} не тронуты."
+
+[before_the_return]
+en = "Before the files went back"
+ru = "Перед возвратом файлов"
+
+[returned]
+en = "Return"
+ru = "Возврат"
+
+[undo]
+en = "Undo"
+ru = "Отменить возврат"
+
+[some_failed]
+with = ["n"]
+en = "Files that did not come back: {n}"
+ru = "Не вернулись файлы: {n}"
+
+[others_are_back]
+with = ["n"]
+en = "The other {n} are back."
+ru = "Остальные {n} вернулись."
+
+[try_again]
+en = "Try these again"
+ru = "Ещё раз"
+
+[did_not_go]
+en = "The files did not come back"
+ru = "Файлы не вернулись"
+
+[made_a_commit]
+en = "made a commit"
+ru = "сделан коммит"
+
+[changed_branches]
+en = "changed branches"
+ru = "изменены ветки"
+
+[sent_commits]
+en = "sent commits to the server"
+ru = "коммиты отправлены на сервер"
+
+[changed_packages]
+en = "changed packages"
+ru = "изменены пакеты"
+
+[changed_containers]
+en = "started or removed containers"
+ru = "запущены или удалены контейнеры"
+
+[changed_a_database]
+en = "changed a database"
+ru = "изменена база"
+
+[published]
+en = "published a version"
+ru = "опубликована версия"
+
+[changed_a_server]
+en = "changed something on a server"
+ru = "изменено что-то на сервере"
+
+[sent_data]
+en = "sent data to the network"
+ru = "данные отправлены в сеть"
+
+[changed_the_mac]
+en = "changed something on this Mac"
+ru = "изменено что-то на этом Mac"
+
+[and_more]
+with = ["deeds", "n"]
+en = "{deeds} and {n} more"
+ru = "{deeds} и ещё {n}"
+
+[command_label]
+with = ["at"]
+en = "Go back to {at}…"
+ru = "Вернуться к {at}…"
+
+[command_also]
+en = "undo restore files checkpoint return"
+ru = "вернуть откатить отменить файлы точка undo restore"

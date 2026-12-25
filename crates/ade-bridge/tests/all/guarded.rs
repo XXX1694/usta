@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use ade_core::guard::{self, Kind};
 use ade_core::strangers::Strangers;
-use ade_core::{Asked, TaskSession, TracePayload, UserReply};
+use ade_core::{Asked, SessionChange, TaskSession, TracePayload, UserReply};
 use serde_json::{Value, json};
 
 use crate::own_process::ran_in_its_own_process;
@@ -228,5 +228,19 @@ async fn the_person_trusts_the_text_until_somebody_new_writes() {
     hears(&mut rig, text_of("devon")).await;
     assert!(!is_a_question(answer(&rig, npm()).await.as_ref()));
     hears(&mut rig, text_of("maria")).await;
+    assert!(is_a_question(answer(&rig, npm()).await.as_ref()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_session_that_comes_with_a_mark_asks_from_its_first_command() {
+    let mut rig = on_its_branch().await;
+    let npm = || bash("toolu_1", "npm run seed");
+    let old = TaskSession::new("Uneven splits", "Split by percent", "/work/harbor_app");
+    let text = SessionChange::Reads(Strangers::person("devon"));
+    let marked = text.on(&old).unwrap();
+    rig.bus.publish_session(marked.clone());
+    rig.quiet().await;
+    assert!(!is_a_question(answer(&rig, npm()).await.as_ref()));
+    rig.session = marked;
     assert!(is_a_question(answer(&rig, npm()).await.as_ref()));
 }

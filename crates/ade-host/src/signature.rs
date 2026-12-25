@@ -2,6 +2,13 @@ use crate::caller::Token;
 
 const PROGRAMS: [&str; 2] = ["dev.usta.app", "usta-host"];
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Team {
+    Nobody,
+    Named(String),
+    NotRead,
+}
+
 fn wanted(team: &str) -> Option<String> {
     let is_plain = !team.is_empty() && team.chars().all(|it| it.is_ascii_alphanumeric());
     let programs = PROGRAMS.map(|program| format!("identifier \"{program}\""));
@@ -13,12 +20,18 @@ fn wanted(team: &str) -> Option<String> {
     })
 }
 
-pub(crate) fn is_wrong(token: Option<Token>) -> bool {
-    let Some(team) = asked::own_team() else {
-        return false;
+fn is_wrong_beside(own: &Team, token: Option<Token>) -> bool {
+    let team = match own {
+        Team::Nobody => return false,
+        Team::NotRead => return true,
+        Team::Named(team) => team,
     };
-    let is_signed = |token| wanted(&team).is_some_and(|wanted| asked::meets(token, &wanted));
+    let is_signed = |token| wanted(team).is_some_and(|wanted| asked::meets(token, &wanted));
     !token.is_some_and(is_signed)
+}
+
+pub(crate) fn is_wrong(token: Option<Token>) -> bool {
+    is_wrong_beside(&asked::own_team(), token)
 }
 
 #[cfg(target_os = "macos")]
@@ -34,7 +47,7 @@ mod asked {
         Flags, GuestAttributes, SecCode, SecRequirement,
     };
 
-    use super::Token;
+    use super::{Team, Token};
 
     const SIGNING_INFORMATION: u32 = 1 << 1;
 
@@ -48,24 +61,30 @@ mod asked {
         ) -> i32;
     }
 
-    fn team_of(code: &SecCode) -> Option<String> {
+    fn team_of(code: &SecCode) -> Team {
         let mut told: CFDictionaryRef = null_mut();
         let code = code.as_concrete_TypeRef().cast_const().cast();
         let done =
             unsafe { SecCodeCopySigningInformation(code, SIGNING_INFORMATION, &raw mut told) };
         if done != 0 || told.is_null() {
-            return None;
+            return Team::NotRead;
         }
         let told: CFDictionary<CFString, CFType> =
             unsafe { CFDictionary::wrap_under_create_rule(told) };
         let name = unsafe { CFString::wrap_under_get_rule(kSecCodeInfoTeamIdentifier) };
-        let team = told.find(&name)?.downcast::<CFString>()?;
-        Some(team.to_string())
+        let Some(team) = told.find(&name) else {
+            return Team::Nobody;
+        };
+        let team = team.downcast::<CFString>();
+        team.map_or(Team::NotRead, |team| Team::Named(team.to_string()))
     }
 
-    pub(super) fn own_team() -> Option<String> {
-        static OWN: OnceLock<Option<String>> = OnceLock::new();
-        let read = || team_of(&SecCode::for_self(Flags::NONE).ok()?);
+    pub(super) fn own_team() -> Team {
+        static OWN: OnceLock<Team> = OnceLock::new();
+        let read = || {
+            let own = SecCode::for_self(Flags::NONE);
+            own.map_or(Team::NotRead, |own| team_of(&own))
+        };
         OWN.get_or_init(read).clone()
     }
 
@@ -85,10 +104,10 @@ mod asked {
 
 #[cfg(not(target_os = "macos"))]
 mod asked {
-    use super::Token;
+    use super::{Team, Token};
 
-    pub(super) fn own_team() -> Option<String> {
-        None
+    pub(super) fn own_team() -> Team {
+        Team::Nobody
     }
 
     pub(super) fn meets(_: Token, _: &str) -> bool {
@@ -123,8 +142,19 @@ mod tests {
         assert!(!asked::meets(Token::default(), "anchor apple"));
         apples.kill().unwrap();
         apples.wait().unwrap();
-        assert_eq!(asked::own_team(), None, "the tests are signed by nobody");
+        assert_eq!(
+            asked::own_team(),
+            Team::Nobody,
+            "the tests are signed by nobody"
+        );
         assert!(!is_wrong(Some(token)));
+        let ours = Team::Named("ABCDE12345".to_owned());
+        assert!(is_wrong_beside(&ours, Some(token)), "nc is not of our team");
+        assert!(is_wrong_beside(&Team::NotRead, Some(token)));
+        assert!(
+            is_wrong_beside(&Team::NotRead, None),
+            "in doubt nobody comes in"
+        );
     }
 
     #[test]

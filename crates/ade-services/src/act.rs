@@ -4,7 +4,7 @@ use std::time::Duration;
 use ade_core::Lack;
 
 use crate::blueprint::{Blueprint, Plan};
-use crate::docker::{Docker, first_complaint};
+use crate::docker::{Docker, first_complaint, told_to_stay_near};
 use crate::holder::{Holder, Lsof};
 use crate::place::Place;
 use crate::seen::{Seen, Service};
@@ -174,7 +174,7 @@ impl Docker {
             }
         };
         let program = self.program().path().to_string_lossy().into_owned();
-        let line = std::iter::once(program).chain(words);
+        let line = told_to_stay_near().chain([program]).chain(words);
         let line: Vec<String> = line.map(|word| quoted(&word)).collect();
         Order {
             line: line.join(" "),

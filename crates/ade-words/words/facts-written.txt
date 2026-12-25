@@ -47,6 +47,7 @@ interrupted = Interrupted
 key_not_accepted = API key not accepted
 killed = Claude Code was stopped
 message_from_a_subagent = Message from a subagent
+message_not_taken = Claude Code did not take this message, it is here for you to send again
 model_missing = Model not available
 no_cloud_access = No access to your cloud
 no_messages_yet = No messages yet

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::forge::{Followed, Outcome, Pr, PrState, Repo, Review};
-use ade_core::{AgentStatus, BusEvent, SessionId, TaskSession};
+use ade_core::{AgentStatus, BusEvent, GateStatus, SessionId, TaskSession};
 use ade_ui::cockpit::{Change, GroupKey, HomeKey, PanelTab, sidebar_groups};
 use ade_ui::ids;
 use gpui_kit::base::test_support::texts;
@@ -10,7 +10,7 @@ use gpui_kit::{TestAppContext, VisualTestContext, px, size};
 
 use crate::support::forge::pr_42;
 use crate::support::settings::click;
-use crate::support::{cockpit, feed, frame, open, project, session};
+use crate::support::{cockpit, feed, frame, open, open_session, project, session};
 
 fn numbered(number: u64, pr: Pr) -> Followed {
     let id = Repo::at("git@github.com:harbor/app.git")
@@ -171,4 +171,32 @@ fn a_failed_check_is_announced_once_for_a_commit(cx: &mut TestAppContext) {
     let green = pr_42(&[("test", Outcome::Passed)]);
     feed(&shell, cx, vec![told(resting.id, numbered(42, green))]);
     assert_eq!(heard.get(), 2, "green is no news");
+}
+
+#[gpui_kit::test]
+fn the_head_of_the_chat_shows_the_sign_of_its_row(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    let harbor = project("harbor_app");
+    let mut resting = session(&harbor, "Uneven splits", AgentStatus::ReadyForReview);
+    resting.gate_status = GateStatus::Passed;
+    let events = vec![
+        BusEvent::Project(Arc::new(harbor)),
+        BusEvent::Session(Arc::new(resting.clone())),
+    ];
+    feed(&shell, cx, events);
+    open_session(&shell, cx, resting.id);
+    let sign = |cx: &mut VisualTestContext| {
+        frame(cx);
+        cx.update(|window, _| {
+            let sign = window.find(ids::SESSION_CHECKS);
+            sign.label().unwrap_or_default().to_owned()
+        })
+    };
+    let own = sign(cx);
+    assert!(!own.contains("PR 42"), "{own}");
+    let failed = numbered(42, pr_42(&[("test", Outcome::Failed)]));
+    feed(&shell, cx, vec![told(resting.id, failed)]);
+    let of_the_pr = sign(cx);
+    assert!(of_the_pr.contains("PR 42: test failed"), "{of_the_pr}");
 }

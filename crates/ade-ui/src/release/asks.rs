@@ -144,12 +144,12 @@ fn go(cockpit: &Entity<Cockpit>, cx: &mut App) {
         return;
     }
     if cx.reduce_motion() {
-        quit::leave(cx);
+        quit::leave_for_the_new_one(cx);
         return;
     }
     cx.spawn(async move |cx| {
         cx.background_executor().timer(FOLDED).await;
-        cx.update(quit::leave);
+        cx.update(quit::leave_for_the_new_one);
     })
     .detach();
 }
