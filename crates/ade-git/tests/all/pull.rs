@@ -3,8 +3,9 @@ use std::path::PathBuf;
 
 use crate::support::{Repo, git};
 use ade_git::{
-    Brought, GitError, Snag, begin, bring_in, bring_in_a_stranger, commit, has_commits,
-    has_met_origin, introduce, introduces_everywhere, push, snag, snapshot,
+    Brought, GitError, Snag, begin, bring_in, bring_in_a_stranger, bring_in_the_base, commit,
+    has_commits, has_met_origin, introduce, introduces_everywhere, is_in_the_history, push, snag,
+    snapshot,
 };
 
 fn colleague(repo: &Repo, file: &str, text: &str) -> PathBuf {
@@ -255,4 +256,29 @@ fn a_server_that_answered_once_is_known() {
     let repo = Repo::new();
     repo.git(&["remote", "add", "origin", "https://nowhere.invalid/x.git"]);
     assert!(!has_met_origin(&repo.root));
+}
+
+#[test]
+fn a_branch_behind_its_base_takes_the_commits_of_the_base() {
+    let repo = Repo::with_origin();
+    repo.git(&["switch", "--quiet", "-c", "feature/splits"]);
+    repo.write("mine.txt", "mine\n");
+    repo.commit_all("mine");
+    let other = colleague(&repo, "theirs.txt", "theirs\n");
+    let theirs = git(&other, &["rev-parse", "HEAD"]);
+    assert!(
+        !is_in_the_history(&repo.root, &theirs),
+        "nobody knows it yet"
+    );
+
+    let brought = bring_in_the_base(&repo.root, "main").unwrap();
+
+    assert_eq!(brought, Brought::Commits(1));
+    assert!(repo.path("theirs.txt").exists() && repo.path("mine.txt").exists());
+    assert_eq!(repo.git(&["branch", "--show-current"]), "feature/splits");
+    assert!(is_in_the_history(&repo.root, &theirs));
+    assert!(!is_in_the_history(&repo.root, "--help"));
+    assert!(!is_in_the_history(&repo.root, "HEAD"));
+    let again = bring_in_the_base(&repo.root, "main").unwrap();
+    assert_eq!(again, Brought::Nothing);
 }

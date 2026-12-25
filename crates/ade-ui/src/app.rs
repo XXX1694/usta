@@ -5,6 +5,7 @@ use ade_core::journal::Pen;
 use ade_core::{
     BusSubscription, DemoFeed, EventBus, Layout, Scene, allow_many_files, journal, time,
 };
+use ade_forge::OnThisMac;
 use ade_mcp::Toolbox;
 use anyhow::{Context as _, Result};
 use gpui_kit::{
@@ -15,6 +16,7 @@ use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::layer::{Layer as _, SubscriberExt as _};
 use tracing_subscriber::util::SubscriberInitExt as _;
 
+use crate::closed::Part;
 use crate::cockpit::Cockpit;
 use crate::column_head;
 use crate::demo;
@@ -340,6 +342,11 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
                 cockpit.feel_the_connection(std::sync::Arc::new(ade_bridge::reaches_claude));
                 cockpit.check_readiness(cx);
                 cockpit.look_where_usta_stands(cx);
+                if Part::Links.is_open() {
+                    let shell = cockpit.terminals().read(cx).shell().to_owned();
+                    let doors = OnThisMac::new(shell, ade_git::is_in_the_history);
+                    cockpit.follow_prs(std::sync::Arc::new(doors), cx);
+                }
             });
         }
         match (pretend, launch.scene) {

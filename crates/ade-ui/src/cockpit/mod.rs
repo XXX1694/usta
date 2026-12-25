@@ -16,6 +16,7 @@ mod exits;
 mod farewell;
 mod files;
 mod first_tasks;
+mod forge;
 mod frame;
 mod gateways;
 mod git;
@@ -147,6 +148,7 @@ pub struct Cockpit {
     keeping: keeping::Keeping,
     setups: setup::Setups,
     gits: git::Gits,
+    forge: forge::Forge,
     commits: commits::Commits,
     grounds: ground::Grounds,
     reviews: review::Reviews,
@@ -212,6 +214,7 @@ impl Cockpit {
             keeping: keeping::Keeping::default(),
             setups: setup::Setups::default(),
             gits: git::Gits::default(),
+            forge: forge::Forge::default(),
             commits: commits::Commits::default(),
             grounds: ground::Grounds::default(),
             reviews: review::Reviews::default(),
@@ -225,7 +228,10 @@ impl Cockpit {
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [
                 terminal_events,
-                cx.observe_self(|this, cx| this.follow_troubles(cx)),
+                cx.observe_self(|this, cx| {
+                    this.follow_troubles(cx);
+                    this.follow_the_branches(cx);
+                }),
                 setups,
             ],
         }
@@ -347,6 +353,7 @@ impl Cockpit {
         self.follow_devices(&batch, cx);
         self.follow_edits(&batch);
         self.hear_proofs(&batch);
+        self.hear_prs(&batch);
         self.hear_commits(&batch);
         self.show_the_first_work(cx);
         if changes.contains(&Change::Projects) {

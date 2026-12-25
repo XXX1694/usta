@@ -65,7 +65,7 @@ pub use only_here::{OnlyHere, Own};
 pub use passing::{Passing, passing};
 pub use pool::{MOST_FOR_A_PERSON, Pool, Slot};
 pub use private::is_private;
-pub use pull::{Brought, bring_in, bring_in_a_stranger, bring_in_within};
+pub use pull::{Brought, bring_in, bring_in_a_stranger, bring_in_the_base, bring_in_within};
 pub use rehouse::rehouse;
 pub use remote::{
     compare_url, has_met_origin, has_origin, home_page, origin_address, push, restore_origin,
@@ -75,7 +75,7 @@ pub use revert::{Reverted, discard_every, discard_file, restore, revert_hunk};
 pub use run::isolate;
 pub use seed::cache_env;
 pub use seen::{Committed, Seen, commit_seen};
-pub use since::{paths_since, stands_at};
+pub use since::{is_in_the_history, paths_since, stands_at};
 pub use snag::{Snag, snag, untrusted_folder};
 pub use snapshot::{
     ChangeKind, FileStatus, Snapshot, ahead_of, default_branch, free_branch, has_commits,

@@ -1,3 +1,4 @@
+use ade_core::forge::PrId;
 use ade_core::{AgentStatus, TaskSession};
 use ade_words as say;
 use gpui_kit::assets::IconName;
@@ -14,6 +15,7 @@ use super::next::{Foot, Next, Other};
 use super::takes::what_goes_in;
 use crate::choice::menu_of;
 use crate::cockpit::{Cockpit, GitAction, GitView, PanelTab};
+use crate::forge::PrOther;
 use crate::panel::Panel;
 use crate::turning::Deed;
 use crate::widgets::{Idle as _, inline_icon};
@@ -33,10 +35,11 @@ struct Doer {
     session: ade_core::SessionId,
     branch: String,
     base: String,
+    pr: Option<PrId>,
 }
 
 impl Other {
-    fn label(self, base: &str) -> String {
+    fn label(self, base: &str, server: &str) -> String {
         match self {
             Other::Push => say::acts::push().to_owned(),
             Other::OpenPr => say::acts::open_pr().to_owned(),
@@ -45,11 +48,17 @@ impl Other {
             Other::Terminal => say::next::open_terminal().to_owned(),
             Other::AskToResolve => say::next::ask_to_resolve().to_owned(),
             Other::DiscardAll => say::next::discard_all().to_owned(),
+            Other::Pr(PrOther::OpenPage) => say::pr::open_page(server),
+            Other::Pr(PrOther::AskToResolve) => say::next::ask_to_resolve().to_owned(),
         }
     }
 }
 
 impl Doer {
+    fn server(&self) -> &'static str {
+        self.pr.as_ref().map_or("", |pr| pr.repo.kind.name())
+    }
+
     fn acts(&self, act: (Act, Deed), action: GitAction, cx: &mut App) {
         let (session, (act, deed)) = (self.session, act);
         let told = (act, deed, transparent_black());
@@ -103,6 +112,19 @@ impl Doer {
                 };
                 self.panel.update(cx, asks).ok();
             }
+            Other::Pr(other) => {
+                let Some(pr) = self.pr.clone() else {
+                    return;
+                };
+                let (session, step) = (self.session, other);
+                let goes = |panel: &mut Panel, cx: &mut Context<Panel>| match step {
+                    PrOther::OpenPage => cx.open_url(&pr.page()),
+                    PrOther::AskToResolve => {
+                        panel.ask_about_the_conflicts(session, &pr, window, cx);
+                    }
+                };
+                self.panel.update(cx, goes).ok();
+            }
             Other::Terminal => {
                 let shows = |panel: &mut Panel, cx: &mut Context<Panel>| {
                     let shows = |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
@@ -117,16 +139,17 @@ impl Doer {
 }
 
 impl Steps<'_> {
-    fn doer(&self, cx: &Context<Panel>) -> Doer {
+    fn doer(&self, foot: &Foot, cx: &Context<Panel>) -> Doer {
         Doer {
             panel: cx.weak_entity(),
             session: self.session.id,
             branch: self.view.branch_label(),
             base: self.view.base.clone().unwrap_or_default(),
+            pr: foot.pr.as_ref().map(|pr| pr.id.clone()),
         }
     }
 
-    fn is_free(&self) -> bool {
+    pub(super) fn is_free(&self) -> bool {
         !matches!(
             self.session.agent_status,
             AgentStatus::Working | AgentStatus::NeedsYou
@@ -134,7 +157,7 @@ impl Steps<'_> {
     }
 
     pub(super) fn others(&self, foot: &Foot, cx: &Context<Panel>) -> Option<AnyElement> {
-        let doer = self.doer(cx);
+        let doer = self.doer(foot, cx);
         let busy = self.busy;
         match (foot.next, foot.others.as_slice()) {
             (_, []) => None,
@@ -145,7 +168,7 @@ impl Steps<'_> {
                     false => cx.theme().foreground,
                 };
                 let button = Button::new(ids::CHANGES_OPEN_PR)
-                    .label(only.label(&doer.base))
+                    .label(only.label(&doer.base, doer.server()))
                     .word(ink, cx)
                     .idle(cx, busy)
                     .on_click(move |_, window, cx| doer.does(only, window, cx));
@@ -164,7 +187,7 @@ impl Steps<'_> {
                 let build = move |menu: PopupMenu, _: &mut Window, _: &mut Context<PopupMenu>| {
                     others.iter().fold(menu, |menu, other| {
                         let (other, doer) = (*other, doer.clone());
-                        let item = PopupMenuItem::new(other.label(&doer.base));
+                        let item = PopupMenuItem::new(other.label(&doer.base, doer.server()));
                         menu.item(item.on_click(move |_, window, cx| {
                             doer.does(other, window, cx);
                         }))
@@ -182,6 +205,7 @@ impl Steps<'_> {
             Next::Commit => return Some(self.commit(cx)),
             Next::SeeConflicts => return Some(self.see_conflicts(cx)),
             Next::BeginBranch => return Some(self.begin_branch(cx)),
+            Next::Pr(step) => return Some(self.pr_step(step, foot, cx)),
             _ => {}
         }
         let (act, deed) = match next {
@@ -195,7 +219,7 @@ impl Steps<'_> {
             Next::Merge => ids::CHANGES_MERGE_SLOT,
             _ => ids::CHANGES_OPEN_PR,
         };
-        let doer = self.doer(cx);
+        let doer = self.doer(foot, cx);
         let theme = cx.theme();
         let (button, ink) = match (self.busy, self.is_free()) {
             (true, _) => (Button::new(id).commit(true, cx), fill::off(cx)),

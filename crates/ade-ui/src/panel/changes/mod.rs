@@ -10,6 +10,7 @@ mod index;
 mod lines;
 mod more;
 mod next;
+mod pr;
 mod shelf;
 mod steps;
 mod takes;

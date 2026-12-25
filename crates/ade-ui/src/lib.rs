@@ -33,6 +33,7 @@ mod fill;
 pub(crate) mod first_tasks;
 mod focus;
 mod folio;
+mod forge;
 mod format;
 pub mod gallery;
 pub mod glass;

@@ -79,6 +79,7 @@ impl Panel {
         Foot {
             next: Some(next),
             others: Vec::new(),
+            pr: None,
             ..foot
         }
     }

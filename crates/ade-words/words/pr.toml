@@ -178,10 +178,6 @@ ru = "Запустить ещё раз"
 en = "See the comments"
 ru = "Замечания"
 
-[end_session]
-en = "End session"
-ru = "Завершить сессию"
-
 [sign_in]
 en = "Sign in…"
 ru = "Войти…"
@@ -194,10 +190,6 @@ ru = "Войти снова…"
 with = ["server"]
 en = "Open on {server}"
 ru = "Открыть на {server}"
-
-[ask_about_conflicts]
-en = "Ask Claude to resolve"
-ru = "Попросить Claude решить"
 
 [sign_in_to_github]
 en = "Sign in to GitHub"

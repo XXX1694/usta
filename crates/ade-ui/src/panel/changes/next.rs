@@ -2,6 +2,7 @@ use ade_git::Halfway;
 use ade_words as say;
 
 use crate::cockpit::GitView;
+use crate::forge::{PrLine, PrOther, PrStep};
 
 const ORIGIN: &str = "origin/";
 
@@ -14,6 +15,7 @@ pub(super) enum Next {
     Merge,
     SeeConflicts,
     BeginBranch,
+    Pr(PrStep),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,6 +27,7 @@ pub(super) enum Other {
     Terminal,
     AskToResolve,
     DiscardAll,
+    Pr(PrOther),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,6 +35,8 @@ pub(super) struct Foot {
     pub(super) line: String,
     pub(super) next: Option<Next>,
     pub(super) others: Vec<Other>,
+    pub(super) pr: Option<PrLine>,
+    pub(super) over: Option<String>,
 }
 
 fn is_on_a_copy_of_its_own(view: &GitView) -> bool {
@@ -61,14 +66,16 @@ impl Foot {
             line: line.into(),
             next: None,
             others: Vec::new(),
+            pr: None,
+            over: None,
         }
     }
 
     fn does(line: impl Into<String>, next: Next, others: Vec<Other>) -> Self {
         Self {
-            line: line.into(),
             next: Some(next),
             others,
+            ..Self::stands(line)
         }
     }
 
@@ -76,6 +83,37 @@ impl Foot {
         Self {
             others,
             ..Self::stands(line)
+        }
+    }
+
+    pub(super) fn with(self, pr: Option<PrLine>, view: &GitView) -> Self {
+        let head = view.snapshot.head.as_deref();
+        let Some(pr) = pr.filter(|pr| pr.is_about(head)) else {
+            return self;
+        };
+        let is_settled = match self.next {
+            None => view.under_way.is_none(),
+            Some(Next::Push) => pr.is_over,
+            Some(next) => matches!(next, Next::OpenPr | Next::Merge),
+        };
+        if !is_settled {
+            return Self {
+                over: Some(pr.line),
+                ..self
+            };
+        }
+        let here = self.others.into_iter().chain(match self.next {
+            Some(Next::Merge) => Some(Other::Merge),
+            _ => None,
+        });
+        let here = here.filter(|other| !matches!(other, Other::OpenPr | Other::Push));
+        let others = pr.others.iter().copied().map(Other::Pr).chain(here);
+        Self {
+            line: pr.line.clone(),
+            next: pr.step.map(Next::Pr),
+            others: others.collect(),
+            pr: Some(pr),
+            over: None,
         }
     }
 

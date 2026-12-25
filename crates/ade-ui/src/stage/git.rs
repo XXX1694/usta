@@ -34,6 +34,7 @@ pub(super) fn view_of(session: &TaskSession, timeline: Option<&Timeline>) -> Git
         unmerged: 0,
         remote: true,
         server: Some("GitHub"),
+        repo: None,
         under_way: None,
     }
 }

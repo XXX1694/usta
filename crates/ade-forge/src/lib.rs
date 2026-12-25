@@ -1,5 +1,6 @@
 mod door;
 mod hub;
+mod mac;
 mod watch;
 
 pub use ade_core::forge::{
@@ -9,4 +10,5 @@ pub use ade_core::forge::{
 pub use ade_core::lack::Lack;
 pub use door::{Door, Marks, Read};
 pub use hub::Hub;
+pub use mac::{OnThisMac, is_signed_in_to_github};
 pub use watch::{Ask, Doors, Keeper, News, Place, Rota};

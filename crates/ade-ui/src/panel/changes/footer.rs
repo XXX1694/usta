@@ -1,4 +1,4 @@
-use ade_core::{AgentStatus, DiffStat, SessionId, TaskSession};
+use ade_core::{AgentStatus, DiffStat, SessionId, TaskSession, time};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -11,7 +11,9 @@ use gpui_kit::{
 
 use super::next::Foot;
 use super::steps::Steps;
+use crate::closed::Part;
 use crate::cockpit::GitView;
+use crate::forge::{PrLine, sign as sign_of};
 use crate::panel::Panel;
 use crate::shortcuts::FocusComposer;
 use crate::tokens::{Type, size, space, width};
@@ -144,18 +146,47 @@ fn is_changing(session: &TaskSession) -> bool {
 }
 
 fn told(foot: &Foot, stat: DiffStat, seen: usize, session: SessionId, cx: &App) -> Div {
+    let pr = foot.pr.as_ref();
+    let is_dim = pr.is_some_and(PrLine::is_dim);
+    let sign = pr.and_then(|pr| pr.sign);
     let line = div()
         .id(ids::CHANGES_REVIEW)
         .min_w_0()
         .type_meta()
+        .when(pr.is_some(), Styled::truncate)
+        .when(is_dim, |line| line.text_color(cx.theme().muted_foreground))
         .child(SharedString::from(foot.line.clone()))
         .test_support();
     h_flex()
         .min_w_0()
         .flex_1()
         .gap(space::S3)
-        .child(line)
-        .child(summary(session, stat, seen, cx).flex_none())
+        .child(
+            h_flex()
+                .min_w_0()
+                .gap(space::S2)
+                .children(sign.map(|kind| sign_of(kind, is_dim, cx)))
+                .child(line),
+        )
+        .children(
+            pr.and_then(|pr| pr.as_of.clone())
+                .map(|as_of| quiet(as_of, cx).flex_none().ml_auto()),
+        )
+        .when(pr.is_none(), |row| {
+            row.child(summary(session, stat, seen, cx).flex_none())
+        })
+}
+
+fn over(foot: &Foot, cx: &App) -> Option<impl IntoElement + use<>> {
+    let line = foot.over.clone()?;
+    let line = quiet(line, cx).id(ids::CHANGES_PR_OVER).truncate();
+    Some(line.pt(space::S3).test_support())
+}
+
+fn under(foot: &Foot, cx: &App) -> Option<impl IntoElement + use<>> {
+    let line = foot.pr.as_ref()?.under.clone()?;
+    let line = quiet(line, cx).id(ids::CHANGES_PR_UNDER);
+    Some(line.pb(space::S1).test_support())
 }
 
 fn message(panel: &Panel, cx: &App) -> impl IntoElement {
@@ -194,7 +225,9 @@ pub(super) fn footer(
         cockpit.can_merge_slot(session.id),
         is_changing(session),
     );
-    let foot = panel.foot_while_it_answers(session.id, foot);
+    let pr = cockpit.pr_of(session.id).filter(|_| Part::Links.is_open());
+    let pr = pr.and_then(|pr| PrLine::of(pr, time::now()));
+    let foot = panel.foot_while_it_answers(session.id, foot.with(pr, view));
     let evidence = cockpit.evidence_of(session);
     let is_short = !shown && foot.next.is_none() && foot.others.is_empty();
     let steps = Steps {
@@ -205,6 +238,7 @@ pub(super) fn footer(
     };
     frame(cx)
         .when(!is_short, |frame| frame.pb(space::S3))
+        .children(over(&foot, cx))
         .child(
             h_flex()
                 .min_h(size::SUBBAR)
@@ -216,6 +250,7 @@ pub(super) fn footer(
                         .child(layout_button(panel.shows_split(), cx))
                 }),
         )
+        .children(under(&foot, cx))
         .children(evidence.map(|evidence| {
             div()
                 .id(ids::CHANGES_PROOF)

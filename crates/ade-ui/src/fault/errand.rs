@@ -35,6 +35,7 @@ pub(crate) enum Errand {
     ChooseXcode,
     DownloadSimulator,
     InstallAxe,
+    SignInToGitHub,
 }
 
 impl Errand {
@@ -46,6 +47,7 @@ impl Errand {
             Errand::ChooseXcode => say::fault::use_xcode_dots(),
             Errand::DownloadSimulator => say::fault::download_it_dots(),
             Errand::InstallAxe => say::fault::install_axe_dots(),
+            Errand::SignInToGitHub => say::pr::sign_in(),
         }
     }
 
@@ -57,6 +59,7 @@ impl Errand {
             Errand::ChooseXcode => say::fault::use_xcode(),
             Errand::DownloadSimulator => say::fault::download_iphone_simulator(),
             Errand::InstallAxe => say::fault::install_axe(),
+            Errand::SignInToGitHub => say::pr::sign_in_to_github(),
         }
     }
 
@@ -67,6 +70,7 @@ impl Errand {
             Errand::ChooseXcode => "sudo xcode-select --switch /Applications/Xcode.app".to_owned(),
             Errand::DownloadSimulator => "xcodebuild -downloadPlatform iOS".to_owned(),
             Errand::InstallAxe => ade_devices::ios::AXE_HINT.to_owned(),
+            Errand::SignInToGitHub => "gh auth login --hostname github.com".to_owned(),
             Errand::TrustFolder(root) => {
                 let quoted = root.to_string_lossy().replace('\'', "'\\''");
                 format!("git config --global --add safe.directory '{quoted}'")
@@ -82,6 +86,7 @@ impl Errand {
             Errand::ChooseXcode => say::fault::type_password_of_this(),
             Errand::DownloadSimulator => say::fault::it_closes_by_itself(),
             Errand::InstallAxe => say::fault::it_closes_by_itself_when(),
+            Errand::SignInToGitHub => say::pr::answer_in_the_terminal(),
         }
     }
 
@@ -105,6 +110,7 @@ impl Errand {
                 !matches!(lacks_for_ios(), Some(lack) if lack != Lack::Axe)
             }
             Errand::InstallAxe => lacks_for_ios() != Some(Lack::Axe),
+            Errand::SignInToGitHub => ade_forge::is_signed_in_to_github(),
             Errand::TrustFolder(root) => {
                 succeeds("git", &["-C", &root.to_string_lossy(), "rev-parse"])
             }

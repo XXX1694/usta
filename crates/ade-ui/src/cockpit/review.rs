@@ -32,6 +32,7 @@ pub enum GitAction {
     Push,
     OpenPr,
     Get,
+    GetTheBase(String),
     BringIn(Box<GitAction>),
     JoinIn(Box<GitAction>),
     SetServer(String),
@@ -215,6 +216,9 @@ impl Cockpit {
             self.refresh_git(&root, cx);
         }
         self.look_at_the_ground(cx);
+        if let Some(shown) = self.shown_session() {
+            self.look_at_the_pr_again(shown);
+        }
         cx.notify();
     }
 
