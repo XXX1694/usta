@@ -72,6 +72,7 @@ pub fn notice(morning: Option<&Morning>, went_on: u32) -> Option<String> {
         | Notice::AsksAtTheEnd
         | Notice::ChangedNothing(_) => None,
         Notice::LeftACommand => Some((1, say::queue::left_a_command().to_owned())),
+        Notice::NoOwnBase => Some((1, say::queue::no_own_base().to_owned())),
         Notice::WentOnAfterAFall => Some((2, say::queue::went_on_after_a_fall().to_owned())),
         Notice::SharedItsFolder => Some((3, say::queue::shared_its_folder().to_owned())),
     };

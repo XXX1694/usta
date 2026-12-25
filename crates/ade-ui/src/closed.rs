@@ -28,6 +28,7 @@ pub enum Part {
     Point,
     Before,
     Why,
+    OwnBase,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -57,6 +58,7 @@ const OF_WHEN_IT_BROKE: &[&str] = &[ids::BROKE];
 const SCENES_OF_WHEN_IT_BROKE: &[&str] = &["broke", "broke-seeks", "broke-found", "broke-unsteady"];
 const OF_THE_SCHEDULE: &[&str] = &[ids::NEW_TASK_DAYS];
 const OF_WHY: &[&str] = &[ids::WHY, ids::WHY_SWITCH];
+const OF_THE_BASES: &[&str] = &[ids::BASES_SWITCH];
 const OF_THE_PRS: &[&str] = &[
     "pr-failed",
     "pr-green",
@@ -67,7 +69,7 @@ const OF_THE_PRS: &[&str] = &[
 ];
 
 impl Part {
-    pub const ALL: [Part; 12] = [
+    pub const ALL: [Part; 13] = [
         Part::Broke,
         Part::Code,
         Part::Links,
@@ -80,6 +82,7 @@ impl Part {
         Part::Point,
         Part::Before,
         Part::Why,
+        Part::OwnBase,
     ];
 
     pub fn is_open(self) -> bool {
@@ -90,7 +93,8 @@ impl Part {
             | Part::SideTalk
             | Part::Point
             | Part::Before
-            | Part::Why => !IS_RELEASED.get(),
+            | Part::Why
+            | Part::OwnBase => !IS_RELEASED.get(),
             Part::Links | Part::Triage | Part::Fork | Part::Collisions | Part::Rules => true,
         }
     }
@@ -158,6 +162,10 @@ impl Part {
             },
             Part::Before => Behind {
                 scenes: &["looks"],
+                ..NOTHING
+            },
+            Part::OwnBase => Behind {
+                marks: OF_THE_BASES,
                 ..NOTHING
             },
         }

@@ -80,7 +80,7 @@ pub use limit::Limit;
 pub use listing::{files_of, ignored_among};
 pub use made::{Made, Since, commits_made};
 pub use merge::MergeOutcome;
-pub use only_here::{OnlyHere, Own};
+pub use only_here::{OnlyHere, Own, bases_are_given};
 pub use parted::{
     Begun, Merging, Parted, Side, Sides, finish_merging, give_up_merging, is_parted, merge_here,
     merging, settle, take_a_side,

@@ -1,3 +1,4 @@
+mod bases;
 mod checks;
 mod checks_tab;
 mod editor;
@@ -155,6 +156,7 @@ impl ProjectView {
             if let (ProjectTab::Worktrees, Some(project)) = (tab, self.shown(cx)) {
                 self.cockpit.update(cx, |cockpit, cx| {
                     cockpit.review_worktrees(project, true, cx);
+                    cockpit.looks_for_bases(project, cx);
                 });
             }
             self.look_for_scenarios(cx);

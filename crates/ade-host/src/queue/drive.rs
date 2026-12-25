@@ -167,6 +167,7 @@ impl Drive {
                 drive.may_have_lost_the_network(&task);
             }
         }
+        drive.knows_the_bases().await;
         drive.rises(&sends).await;
         drive.mends_rise().await;
         drive.catches_up_with_mornings().await;

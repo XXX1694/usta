@@ -19,6 +19,7 @@ mod app_run;
 mod arriving;
 mod back;
 mod bar;
+mod bases;
 mod before;
 mod board;
 mod board_scenes;

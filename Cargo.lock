@@ -350,6 +350,7 @@ dependencies = [
  "ade-forge",
  "ade-git",
  "ade-project",
+ "ade-services",
  "ade-terminal",
  "ade-words",
  "anyhow",
@@ -438,10 +439,12 @@ dependencies = [
  "ade-core",
  "chrono",
  "libc",
+ "rusqlite",
  "serde",
  "serde_json",
  "sha2",
  "tempfile",
+ "thiserror 2.0.21",
  "tracing",
 ]
 

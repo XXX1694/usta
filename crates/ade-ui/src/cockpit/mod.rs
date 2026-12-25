@@ -7,6 +7,7 @@ mod aside;
 mod at_work;
 mod away;
 mod back;
+mod bases;
 mod before;
 mod begin;
 mod board;
@@ -220,6 +221,7 @@ pub struct Cockpit {
     servers: server::Servers,
     ssh: ssh::Ssh,
     ports: ports::Ports,
+    shelf: bases::Shelf,
     backs: back::Backs,
     hunts: broke::Hunts,
     reasons_need_no_git: bool,
@@ -311,6 +313,7 @@ impl Cockpit {
             servers: server::Servers::default(),
             ssh: ssh::Ssh::default(),
             ports: ports::Ports::default(),
+            shelf: bases::Shelf::default(),
             backs: back::Backs::default(),
             hunts: broke::Hunts::default(),
             reasons_need_no_git: false,

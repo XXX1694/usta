@@ -22,7 +22,11 @@ fn of_its_copy(
     mut options: SpawnOptions,
     session: &TaskSession,
     port: Option<u16>,
+    base: &[(String, String)],
 ) -> SpawnOptions {
+    for (name, value) in base {
+        options = options.with_env(name, value);
+    }
     for (name, value) in port.map(ade_git::port_env).into_iter().flatten() {
         options = options.with_env(name, value);
     }
@@ -47,6 +51,11 @@ impl Drive {
         self.ports.get(&session.project_root).copied()
     }
 
+    fn base_of(&self, session: &TaskSession) -> &[(String, String)] {
+        let own = self.copies.env.get(&session.project_root);
+        own.map(Vec::as_slice).unwrap_or_default()
+    }
+
     fn options(
         &self,
         kit: &Kit,
@@ -59,7 +68,12 @@ impl Drive {
             .in_directory(&session.project_root)
             .with_env(ade_bridge::SESSION_VARIABLE, session.id.to_string())
             .with_env(ade_bridge::NO_SUGGESTIONS.0, ade_bridge::NO_SUGGESTIONS.1);
-        let mut options = of_its_copy(options, session, self.port_of(session));
+        let mut options = of_its_copy(
+            options,
+            session,
+            self.port_of(session),
+            self.base_of(session),
+        );
         for (name, value) in &kit.pins {
             options = options.with_env(name, value);
         }
@@ -147,7 +161,12 @@ impl Drive {
         };
         let command = Command::in_login_shell(outfit.kit.shell.as_str(), line);
         let options = SpawnOptions::new(command).in_directory(&session.project_root);
-        let options = of_its_copy(options, session, self.port_of(session));
+        let options = of_its_copy(
+            options,
+            session,
+            self.port_of(session),
+            self.base_of(session),
+        );
         let about = From::Line(SETUP_TAB.to_owned()).about(&options);
         let terminal = TerminalId::new();
         let spawn = Spawn::of(terminal, Some(session.id), &options).about(about);
