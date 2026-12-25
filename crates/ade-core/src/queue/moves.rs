@@ -142,12 +142,12 @@ impl QueuedTask {
             }
             (_, News::LimitReached { limit, continue_at }) if is_in_a_turn => {
                 match QueueReason::of_a_limit(&limit) {
-                    Some(why) => task.is_limited(why, Some(continue_at), at),
+                    Some(why) => task.waits_for_the_plan(why, Some(continue_at), at),
                     None => return Ok(self.falls(Cause::Limit(limit), at)),
                 }
             }
             (Step::Working, News::ReserveReached { continue_at }) => {
-                task.is_limited(QueueReason::Reserve, continue_at, at)
+                task.waits_for_the_plan(QueueReason::Reserve, continue_at, at)
             }
             (Step::Limited, News::WaitsUntil(until)) => {
                 let mut task = task;
@@ -171,10 +171,10 @@ impl QueuedTask {
                 },
             ) if is_in_a_turn => match has_checks {
                 true => task.goes(Step::Checking, None, at),
-                false => task.is_done(asks_in_words, at),
+                false => task.ends_well(asks_in_words, at),
             },
             (Step::Checking, News::SentBack) => task.goes(Step::Working, None, at),
-            (Step::Checking, News::Passed { asks_in_words }) => task.is_done(asks_in_words, at),
+            (Step::Checking, News::Passed { asks_in_words }) => task.ends_well(asks_in_words, at),
             (Step::Checking, News::DidNotPass(told)) => {
                 task.goes(Step::Failed, Some(QueueReason::Checks(told)), at)
             }
@@ -196,7 +196,7 @@ impl QueuedTask {
         Ok(task.moved())
     }
 
-    fn is_limited(
+    fn waits_for_the_plan(
         self,
         why: QueueReason,
         continue_at: Option<DateTime<Utc>>,
@@ -211,7 +211,7 @@ impl QueuedTask {
         task
     }
 
-    fn is_done(self, asks_in_words: bool, at: DateTime<Utc>) -> Self {
+    fn ends_well(self, asks_in_words: bool, at: DateTime<Utc>) -> Self {
         let why = asks_in_words.then_some(QueueReason::AsksInWords);
         self.goes(QueueStep::Done, why, at)
     }
