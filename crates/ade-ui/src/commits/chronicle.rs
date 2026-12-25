@@ -103,6 +103,10 @@ impl Chronicle {
         self.book(self.project?)
     }
 
+    pub(crate) fn has_a_fault(&self) -> bool {
+        matches!(self.page(), Some(Page::Failed(_)))
+    }
+
     pub(crate) fn page(&self) -> Option<Page> {
         self.shown().map(|book| book.page.clone())
     }

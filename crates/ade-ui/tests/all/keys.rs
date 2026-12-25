@@ -104,7 +104,8 @@ fn the_palette_lists_sessions_projects_and_every_command(cx: &mut TestAppContext
         );
         let commands = shortcuts::commands().into_iter();
         let commands = commands.filter(|command| !command.needs_a_file());
-        assert_eq!(sections[2].rows.len(), commands.count());
+        let pages = ["Connections"].len();
+        assert_eq!(sections[2].rows.len(), commands.count() + pages);
     });
 }
 
@@ -241,6 +242,20 @@ fn keys_reach_the_panel_the_composer_and_the_settings(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_guard_is_turned_off_and_on_again_in_settings(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let cockpit = with_keys(&shell, cx);
+    press(cx, "cmd-,");
+    assert_eq!(shown(&cockpit, cx).0, CenterView::Settings);
+    for asks in [false, true] {
+        cx.update(|window, cx| window.click(ids::SETTINGS_ASKS_BEFORE_FINAL, cx));
+        frame(cx);
+        let kept = cx.update(|_, cx| prefs::current(cx).asks_before_final);
+        assert_eq!(kept, asks);
+    }
+}
+
+#[gpui_kit::test]
 fn settings_change_at_once_and_are_kept_in_their_file(cx: &mut TestAppContext) {
     let home = TempDir::new().unwrap();
     let file = home.path().join("settings.json");
@@ -248,6 +263,7 @@ fn settings_change_at_once_and_are_kept_in_their_file(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|_, cx| prefs::install(Loaded::read(Some(file.clone())), cx));
     let cockpit = with_keys(&shell, cx);
+    cx.simulate_resize(size(px(1440.), px(2600.)));
     assert_eq!(cx.update(|_, cx| prefs::current(cx)), Prefs::default());
 
     press(cx, "cmd-,");
@@ -301,7 +317,7 @@ fn a_settings_file_that_cannot_be_read_is_said_and_left_alone(cx: &mut TestAppCo
     cx.executor().allow_parking();
     cx.update(|_, cx| prefs::install(Loaded::read(Some(file.clone())), cx));
     let cockpit = with_keys(&shell, cx);
-    cx.simulate_resize(size(px(1440.), px(1600.)));
+    cx.simulate_resize(size(px(1440.), px(2_000.)));
 
     press(cx, "cmd-,");
     assert_eq!(shown(&cockpit, cx).0, CenterView::Settings);

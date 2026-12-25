@@ -134,6 +134,8 @@ fn may_come(event: &BusEvent, shown: &Shown) -> Result<(), &'static str> {
                 was_shown.then_some(()).ok_or(NOT_SHOWN)
             }
             UserReply::PermissionMode { .. }
+            | UserReply::HasTextOf { .. }
+            | UserReply::TrustsTheText { .. }
             | UserReply::AsksInTerminal { .. }
             | UserReply::AnsweredInTerminal { .. } => Ok(()),
         },

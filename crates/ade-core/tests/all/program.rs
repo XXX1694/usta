@@ -218,6 +218,30 @@ fn what_only_the_shell_of_a_person_knows_reaches_the_program() {
 }
 
 #[test]
+fn nothing_that_flows_outlives_the_window() {
+    let room = TempDir::new().unwrap();
+    let file = room.path().join("process");
+    let line = format!("echo $$ > '{}'; exec sleep 600", file.display());
+    let flow = Program::at("/bin/sh")
+        .flows(&["-c", &line], |_| {})
+        .unwrap();
+    let begun = Instant::now();
+    let written = || fs::read_to_string(&file).unwrap_or_default();
+    while !written().ends_with('\n') {
+        assert!(begun.elapsed() < LONG);
+        thread::sleep(Duration::from_millis(10));
+    }
+    let process = written().trim().to_owned();
+    assert!(is_running(&process));
+    ade_core::end_all_flows();
+    while is_running(&process) {
+        assert!(begun.elapsed() < LONG);
+        thread::sleep(Duration::from_millis(10));
+    }
+    drop(flow);
+}
+
+#[test]
 fn every_usual_shell_starts_a_program() {
     for shell in ["/bin/zsh", "/bin/bash", "/bin/sh"] {
         let echo = Program::at("/bin/echo").as_in_the_terminal(shell);
