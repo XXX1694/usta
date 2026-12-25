@@ -133,6 +133,7 @@ impl SessionView {
                 .update(cx, |composer, cx| composer.set_value("", window, cx));
             self.clear_the_shelf(session, cx);
             self.leave_goal_mode(cx);
+            self.gives_the_draft_back(window, cx);
         }
     }
 }
