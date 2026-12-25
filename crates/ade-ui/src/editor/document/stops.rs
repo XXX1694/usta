@@ -13,10 +13,17 @@ pub(super) struct Stops {
     at: usize,
     length: usize,
     has_typed: bool,
-    pub(super) window: Option<AnyWindowHandle>,
+    window: Option<AnyWindowHandle>,
 }
 
 impl Stops {
+    pub(super) fn in_a_window(window: AnyWindowHandle) -> Self {
+        Self {
+            window: Some(window),
+            ..Self::default()
+        }
+    }
+
     pub(super) fn follow(&mut self, old: &Range<usize>, now: usize) {
         for place in self.all.iter_mut().flatten() {
             *place = carried(place, old, now);
