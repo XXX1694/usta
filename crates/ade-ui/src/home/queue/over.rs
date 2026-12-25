@@ -143,8 +143,14 @@ impl Over {
             .walkable(row, spot, self.spoken(), goes.clone(), cx)
             .cursor_pointer()
             .gap(space::S4)
-            .child(sign(self.sign(cx)))
-            .child(self.words(cx))
+            .child(
+                h_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .child(sign(self.sign(cx)))
+                    .child(self.words(cx)),
+            )
             .when(self.stands_in_columns(), |row| {
                 row.child(self.spent(cx)).child(self.lines(cx))
             })

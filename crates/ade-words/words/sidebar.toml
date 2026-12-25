@@ -83,3 +83,8 @@ ru = "Хуки Claude Code выключены"
 [remove_from_usta]
 en = "Remove from Usta…"
 ru = "Убрать из Usta…"
+
+[more_projects]
+with = ["n: count"]
+en = { one = "{n} more project", other = "{n} more projects" }
+ru = { one = "Ещё {n} проект", few = "Ещё {n} проекта", many = "Ещё {n} проектов" }

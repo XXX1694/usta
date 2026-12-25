@@ -88,6 +88,10 @@ impl Fold {
         *self = Self::default();
     }
 
+    pub(super) fn was_open(&self, session: SessionId) -> bool {
+        self.shown == Some((session, true))
+    }
+
     fn is_open(&self) -> bool {
         self.shown.is_some_and(|(_, open)| open)
     }
