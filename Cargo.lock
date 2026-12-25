@@ -308,7 +308,7 @@ dependencies = [
 
 [[package]]
 name = "ade-forge"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "ade-core",
  "chrono",
@@ -408,7 +408,7 @@ dependencies = [
 
 [[package]]
 name = "ade-services"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "ade-core",
  "chrono",
