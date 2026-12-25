@@ -2,7 +2,7 @@ use ade_core::{Cause, Trouble, time};
 use ade_words as say;
 
 use crate::bar::cell::{Cell, Run, Sign, Turn, What};
-use crate::bar::facts::{Goes, InTheWay, Port, Queue, Reading, Services};
+use crate::bar::facts::{Goes, InTheWay, Port, Queue, Reading, Services, Spot};
 use crate::trouble::{Told, told};
 
 pub(in crate::bar) fn told_of(what: &InTheWay) -> Told {
@@ -91,10 +91,12 @@ pub(super) fn server(reading: &Reading) -> Option<Cell> {
     Some(cell.tells(reading.first_error.clone()))
 }
 
-pub(super) fn place(reading: &Reading) -> Cell {
-    let tip = say::bar::place_in_the_file(reading.line, reading.column);
-    let shown = Run::quiet(format!("{}:{}", reading.line, reading.column));
-    Cell::new(What::Place, vec![shown], &*tip)
+pub(super) fn place(reading: &Reading) -> Option<Cell> {
+    let Spot { line, column } = reading.place?;
+    let tip = say::bar::place_in_the_file(line, column);
+    let shown = Run::quiet(format!("{line}:{column}"));
+    let cell = Cell::new(What::Place, vec![shown], &*tip)
         .tells([tip.clone()])
-        .goes(Turn::Place)
+        .goes(Turn::Place);
+    Some(cell)
 }

@@ -1617,7 +1617,7 @@ What two reviews of the update found, all of it repaired:
 - Edits are counted once a second at most, the figures would never stand still while an agent writes.
 - Services are told only while somebody watches them. The view of the services now goes on watching when its tab is left, as long as a chat of the same project is open and the bar is there; on Home it stops. Before Services were opened once in a project the bar says nothing of them: it starts no Docker by itself.
 - "No connection to Claude" comes from a session that is open and offline (`Cockpit::is_offline`), it goes with the notice of that session.
-- The entry for the editor is `Bar::reads(Some(Reading { server, errors, first_error, line, column }))`; clicks come back as `bar::Asks::{NextError, GoToLine}`. No cell is shown until somebody calls it.
+- The entry for the editor is `Bar::reads(Some(Reading { server, errors, first_error, place }))`; clicks come back as `bar::Asks::{NextError, GoToLine}`. No cell is shown until somebody calls it.
 - `USTA_STAGE_BAR=ahead,passed/failed/newer` puts the states on the stage of the demo for pictures, a slash waits four seconds.
 
 **candy-changes**

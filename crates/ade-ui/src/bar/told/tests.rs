@@ -5,7 +5,7 @@ use super::row;
 use crate::bar::cell::{Cell, Row, Sign, Turn, What};
 use crate::bar::facts::{
     Agents, Branch, Chat, Checked, Checks, Context, Facts, Fares, Goes, InTheWay, Limit, Limits,
-    Port, Pr, Queue, Reading, Server, Services,
+    Port, Pr, Queue, Reading, Server, Services, Spot,
 };
 use crate::release::Offered;
 
@@ -373,8 +373,10 @@ fn an_open_file_says_its_errors_and_its_place() {
             server: Some("rust-analyzer".to_owned()),
             errors,
             first_error: None,
-            line: 42,
-            column: 7,
+            place: Some(Spot {
+                line: 42,
+                column: 7,
+            }),
         }),
         ..Facts::default()
     };

@@ -56,7 +56,7 @@ impl Sidebar {
     ) -> AnyElement {
         let told = SharedString::from(match quiet.are_all {
             true => say::home::projects(quiet.count),
-            false => say::home::more(quiet.count),
+            false => say::sidebar::more_projects(quiet.count),
         });
         let spoken = SharedString::from(say::home::projects(quiet.count));
         let sign = match self.quiet_unfolded {
