@@ -75,6 +75,7 @@ fn cards_wait_for_the_user_until_they_are_answered() {
             command: "flutter analyze".to_owned(),
             status: GateStatus::Passed,
             output: String::new(),
+            ended: None,
         });
     push(&mut timeline, gate);
     assert!(matches!(timeline.items()[2], TimelineItem::Gate(_)));

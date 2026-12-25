@@ -111,6 +111,7 @@ ade-project/src/frontmatter.rs
 ade-project/src/ground.rs
 ade-project/src/node.rs
 ade-project/src/suggest.rs
+ade-release/src
 ade-terminal/
 ade-ui/src/about/details.rs
 ade-ui/src/app.rs

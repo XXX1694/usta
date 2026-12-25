@@ -189,6 +189,24 @@ fn a_terminal_and_an_unlit_phone_read_too(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_words_of_a_bright_button_are_read(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        for look in look::ready() {
+            look::wear(look, false, cx);
+            let theme = cx.theme();
+            for (place, surface) in [
+                ("itself at rest", theme.foreground),
+                ("itself under the pointer", fill::control(cx)),
+                ("itself pressed", theme.muted_foreground),
+            ] {
+                at_least(TEXT, "a bright button", theme.background, place, surface);
+            }
+        }
+    });
+}
+
+#[gpui_kit::test]
 fn controls_and_rings_stand_out_from_what_they_sit_on(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);

@@ -12,12 +12,12 @@ ru = "Показать ещё"
 
 [earlier_sessions]
 en = "Earlier sessions"
-ru = "Прошлые сессии"
+ru = "Прежние сессии"
 
 [count_earlier]
 with = ["n: count"]
 en = { one = "{n} earlier", other = "{n} earlier" }
-ru = { one = "{n} прошлая", few = "{n} прошлые", many = "{n} прошлых" }
+ru = { one = "{n} прежняя", few = "{n} прежние", many = "{n} прежних" }
 
 [five_hours]
 en = "5h"
@@ -56,15 +56,6 @@ ru = "{window} {percent}%, сброс в {at}"
 with = ["n: count"]
 en = { one = "{n} update missed", other = "{n} updates missed" }
 ru = { one = "Пропущено {n} событие", few = "Пропущено {n} события", many = "Пропущено {n} событий" }
-
-[new_version]
-en = "New version"
-ru = "Новая версия"
-
-[opens_the_download_page]
-with = ["name"]
-en = "Usta {name}. Opens the download page"
-ru = "Usta {name}. Откроет страницу загрузки"
 
 [project_actions]
 en = "Project actions"

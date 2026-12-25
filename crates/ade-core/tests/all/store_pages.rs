@@ -83,6 +83,7 @@ impl Long {
             command: check.to_owned(),
             status,
             output: String::new(),
+            ended: None,
         };
         self.put(TraceKind::GateCheck, payload, None)
     }

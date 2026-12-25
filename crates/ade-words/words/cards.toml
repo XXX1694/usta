@@ -249,6 +249,21 @@ with = ["what"]
 en = "the command {what}"
 ru = "команды {what}"
 
+[note_to_a_step]
+with = ["n"]
+en = "Comment on step {n}"
+ru = "Замечание к пункту {n}"
+
+[about_a_step]
+with = ["n", "words"]
+en = "Step {n}: {words}"
+ru = "Пункт {n}: {words}"
+
+[about_a_named_step]
+with = ["n", "name", "words"]
+en = "Step {n} (“{name}”): {words}"
+ru = "Пункт {n} («{name}»): {words}"
+
 [quoted]
 with = ["what"]
 en = "“{what}”"

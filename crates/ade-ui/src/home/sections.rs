@@ -14,7 +14,12 @@ use crate::theme::layout;
 use crate::tokens::{face, home, size, space};
 
 const TOLD_WHOLE: usize = 2;
-const SECTIONS: [HomeKey; 3] = [HomeKey::Working, HomeKey::Review, HomeKey::Idle];
+const SECTIONS: [HomeKey; 4] = [
+    HomeKey::Away,
+    HomeKey::Working,
+    HomeKey::Review,
+    HomeKey::Idle,
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Place {

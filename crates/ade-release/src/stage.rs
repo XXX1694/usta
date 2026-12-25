@@ -1,0 +1,133 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use ade_core::disk;
+
+use crate::bundle::{Info, is_a_folder, plist_value, weight};
+use crate::fault::Fault;
+use crate::fetch::Going;
+use crate::image::Image;
+use crate::offer::Offer;
+use crate::place::Place;
+use crate::proof::Signer;
+use crate::tool;
+use crate::version::Release;
+
+const DITTO: &str = "/usr/bin/ditto";
+const SYSTEM: &str = "/System/Library/CoreServices/SystemVersion.plist";
+const SPARE: u64 = 32 * 1024 * 1024;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Staged {
+    pub bundle: PathBuf,
+    pub place: PathBuf,
+    pub release: Release,
+    pub code_hash: String,
+}
+
+pub fn stage(
+    image: &Path,
+    offer: &Offer,
+    place: &Place,
+    signer: &Signer,
+    room: &Path,
+    going: &Going,
+) -> Result<Staged, Fault> {
+    let opened = Image::open(image, room)?;
+    let app = opened.app()?;
+    let beside = place.beside();
+    let staged = copied(&app, &beside, place)
+        .and_then(|()| going.goes_on())
+        .and_then(|()| proven(&beside, offer, place, signer));
+    if staged.is_err() {
+        clear(&beside);
+    }
+    staged
+}
+
+pub fn examine(image: &Path, offer: &Offer, signer: &Signer, room: &Path) -> Result<(), Fault> {
+    let opened = Image::open(image, room)?;
+    let app = opened.app()?;
+    signer.proves(&app)?;
+    match Info::of(&app)?.release == offer.release {
+        true => Ok(()),
+        false => Err(Fault::AnotherVersion),
+    }
+}
+
+pub(crate) fn clear(beside: &Path) {
+    if is_a_folder(beside) {
+        fs::remove_dir_all(beside).ok();
+    } else {
+        fs::remove_file(beside).ok();
+    }
+}
+
+fn copied(app: &Path, beside: &Path, place: &Place) -> Result<(), Fault> {
+    clear(beside);
+    let folder = place.folder();
+    let needs = weight(app).saturating_add(SPARE);
+    let has_room = || disk::free_space(folder).is_none_or(|free| free >= needs);
+    let no_room = Fault::NoRoom {
+        needs,
+        folder: folder.to_owned(),
+    };
+    if !has_room() {
+        return Err(no_room);
+    }
+    let done = tool::succeeds("ditto", DITTO, &[], &[app, beside]);
+    done.map_err(|_| match has_room() {
+        true => Fault::NoRights {
+            folder: folder.to_owned(),
+        },
+        false => no_room,
+    })
+}
+
+fn proven(beside: &Path, offer: &Offer, place: &Place, signer: &Signer) -> Result<Staged, Fault> {
+    let code_hash = signer.proves(beside)?;
+    let inside = Info::of(beside)?;
+    let is_newer = |here: &Info| inside.release.is_newer_than(&here.release);
+    let stands = Info::of(place.bundle());
+    if inside.release != offer.release || !stands.as_ref().is_ok_and(is_newer) {
+        return Err(Fault::AnotherVersion);
+    }
+    if let Some(needs) = inside.least_macos.filter(|needs| !runs_on_this_mac(needs)) {
+        return Err(Fault::OldMacos { needs });
+    }
+    Ok(Staged {
+        bundle: beside.to_owned(),
+        place: place.bundle().to_owned(),
+        release: inside.release,
+        code_hash,
+    })
+}
+
+fn runs_on_this_mac(needs: &str) -> bool {
+    let here = fs::read_to_string(SYSTEM).ok();
+    let here = here.and_then(|text| plist_value(&text, "ProductVersion"));
+    here.is_none_or(|here| parts(needs) <= parts(&here))
+}
+
+fn parts(version: &str) -> Vec<u32> {
+    let parts = version.split('.').map(|part| part.parse().unwrap_or(0));
+    let mut parts: Vec<u32> = parts.collect();
+    while parts.last() == Some(&0) {
+        parts.pop();
+    }
+    parts
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_version_of_macos_is_compared_by_its_numbers() {
+        assert!(parts("13.0") <= parts("13"));
+        assert!(parts("9.9") <= parts("13.0"));
+        assert!(parts("15.10") > parts("15.9.1"));
+        assert!(runs_on_this_mac("13.0"));
+        assert!(!runs_on_this_mac("99.0"));
+    }
+}

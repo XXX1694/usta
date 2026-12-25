@@ -4,6 +4,7 @@ mod answers;
 mod arrival;
 mod aside;
 mod at_work;
+mod away;
 mod begin;
 mod board;
 mod choices;
@@ -30,6 +31,7 @@ mod manage;
 mod navigation;
 mod outlived;
 mod pages;
+mod proofs;
 mod questions;
 mod readiness;
 mod rehouse;
@@ -41,6 +43,7 @@ mod setup;
 mod sharing;
 mod side;
 mod slots;
+mod spoken;
 mod stand_in;
 mod start;
 mod state;
@@ -65,6 +68,7 @@ use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 
 pub use answers::Wait;
 pub use at_work::GitWork;
+pub use away::Absence;
 pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;
@@ -86,6 +90,7 @@ pub use review::{GitAction, GitNote};
 pub use run::RunState;
 pub use setup::{ProjectSetup, Saved};
 pub use slots::{LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
+pub use spoken::{SpokenPlace, Talked};
 pub use start::Link;
 pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;
@@ -129,9 +134,12 @@ pub struct Cockpit {
     loaded: HashSet<SessionId>,
     earlier: earlier::Earlier,
     steady: steady::Steady,
+    away: away::Away,
     turns: Turns,
     resync: history::Resync,
+    search: spoken::Search,
     pages: pages::Pages,
+    proofs: proofs::Proofs,
     links: link::AgentLinks,
     repairs: repair::Repairs,
     kept: unsent::Kept,
@@ -190,9 +198,12 @@ impl Cockpit {
             loaded: HashSet::new(),
             earlier: earlier::Earlier::default(),
             steady: steady::Steady::default(),
+            away: away::Away::default(),
             turns: Turns::default(),
             resync: history::Resync::default(),
+            search: spoken::Search::default(),
             pages: pages::Pages::default(),
+            proofs: proofs::Proofs::default(),
             links: link::AgentLinks::default(),
             repairs: repair::Repairs::default(),
             kept: unsent::Kept::default(),
@@ -333,6 +344,7 @@ impl Cockpit {
         }
         self.follow_devices(&batch, cx);
         self.follow_edits(&batch);
+        self.hear_proofs(&batch);
         self.hear_commits(&batch);
         self.show_the_first_work(cx);
         if changes.contains(&Change::Projects) {

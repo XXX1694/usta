@@ -136,20 +136,7 @@ impl Sidebar {
             window,
             cx,
         );
-        let newer = release::unread(cx).map(|there| {
-            let told = SharedString::from(say::sidebar::opens_the_download_page(there.name()));
-            nav_row(
-                ids::SIDEBAR_RELEASE,
-                IconName::Download,
-                say::sidebar::new_version(),
-                false,
-                window,
-                cx,
-            )
-            .tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
-            .on_click(|_, _, cx| release::open_the_page(cx))
-            .test_support()
-        });
+        let newer = release::row(&self.cockpit, window, cx);
         let theme = cx.theme();
         let opener = self.cockpit.clone();
         v_flex()

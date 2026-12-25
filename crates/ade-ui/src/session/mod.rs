@@ -18,6 +18,7 @@ pub(crate) mod effort_face;
 mod entry;
 mod feed;
 mod figure;
+mod found;
 mod goal;
 pub(crate) mod goal_card;
 mod header;
@@ -28,6 +29,7 @@ mod items;
 mod jump;
 mod keys;
 mod leaving;
+mod life;
 pub(crate) mod notice;
 mod pages;
 mod prompt;
@@ -101,6 +103,7 @@ pub struct SessionView {
     page_room: Pixels,
     trimmed: u64,
     sought: Option<pages::Sought>,
+    found: found::Found,
     working: HashMap<SessionId, Instant>,
     finished: HashMap<SessionId, thinking::Finished>,
     folds: Toggles<EventId>,
@@ -137,6 +140,7 @@ pub struct SessionView {
     notice: notice::NoticeState,
     blank: blank::Blank,
     keeping: unsent::Keeping,
+    life: life::Life,
     _subscriptions: [Subscription; 9],
 }
 
@@ -214,6 +218,7 @@ impl SessionView {
             page_room: size::PLAN.px(),
             trimmed: 0,
             sought: None,
+            found: found::Found::default(),
             working: HashMap::new(),
             finished: HashMap::new(),
             folds: Toggles::default(),
@@ -250,6 +255,7 @@ impl SessionView {
             notice: notice::NoticeState::default(),
             blank: blank::Blank::default(),
             keeping: unsent::Keeping::default(),
+            life: life::Life::default(),
             _subscriptions: subscriptions,
         }
     }

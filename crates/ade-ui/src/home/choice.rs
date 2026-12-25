@@ -1,14 +1,15 @@
-use ade_core::{QuestionAnswer, SessionId, UserReply};
+use std::rc::Rc;
+
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, ClickEvent, Div, Entity, KeyDownEvent, Role, SharedString, TestSupportExt,
-    Window, div,
+    AnyElement, App, Div, Entity, KeyDownEvent, Role, SharedString, TestSupportExt, Window, div,
 };
 
-use super::held::{Held, Sent};
-use super::keys::{Keys, Spot};
+use super::answering::{Asker, chosen};
+use super::held::Held;
+use super::keys::Keys;
 use super::wants::Choice;
 use crate::cockpit::Cockpit;
 use crate::fill;
@@ -19,71 +20,28 @@ use crate::session::cards::{aimed, not_yet, watched};
 use crate::tokens::{Type, radius, size, space};
 use crate::widgets::row_icon;
 
-pub(super) struct Options<'a> {
-    pub(super) held: &'a Entity<Held>,
-    pub(super) cockpit: &'a Entity<Cockpit>,
-    pub(super) session: SessionId,
-    pub(super) choice: &'a Choice,
-    pub(super) question: &'a str,
-    pub(super) keys: &'a Keys,
-}
-
-impl Options<'_> {
-    fn answer(
+impl Asker<'_> {
+    pub(super) fn options(
         &self,
-        index: usize,
+        choice: &Choice,
+        question: &str,
+        window: &mut Window,
         cx: &mut App,
-    ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
-        let card = self.choice.card;
-        let rest = self.held.update(cx, |held, _| held.rest(card));
-        let (held, cockpit) = (self.held.clone(), self.cockpit.clone());
-        let (session, request) = (self.session, self.choice.request.clone());
-        let keys = self.keys.clone();
-        move |click, window, cx| {
-            let at = now(cx);
-            let is_new = held.read(cx).sent.is_none_or(|sent| sent.card != card);
-            if !is_new || !rest.is_meant(Some(click), at) {
-                return;
-            }
-            let reply = UserReply::Question {
-                session_id: session,
-                request_id: request.clone(),
-                answer: QuestionAnswer::Chosen { index },
-            };
-            if !cockpit.read(cx).reply(reply) {
-                cockpit.update(cx, |cockpit, cx| cockpit.open_session(session, cx));
-                return;
-            }
-            let options = held.read(cx).focuses().iter();
-            let has_the_keyboard = options.clone().any(|option| option.is_focused(window));
-            held.update(cx, |held, cx| {
-                held.sent = Some(Sent { card, index, at });
-                if has_the_keyboard {
-                    held.goes_on_from(session);
-                }
-                cx.notify();
-            });
-            if has_the_keyboard {
-                keys.take(Spot::Session(session), window, cx);
-            }
-        }
-    }
-
-    pub(super) fn drawn(&self, window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
-        let Choice { card, options, .. } = self.choice;
+    ) -> impl IntoElement + use<> {
+        let Choice { card, options, .. } = choice;
         let count = options.len();
-        let rest = self.held.update(cx, |held, _| held.rest(*card));
-        let focuses = self
-            .held
-            .update(cx, |held, cx| held.options(*card, count, cx));
+        let answering = Rc::new(self.answering(*card, count, cx));
+        let rest = answering.rest();
         let sent = self.held.read(cx).sent.filter(|sent| sent.card == *card);
         let ready = rest.share(now(cx));
         if ready < 1.0 {
             window.request_animation_frame();
         }
-        let rows = options.iter().zip(focuses).enumerate();
+        let rows = options.iter().zip(answering.focuses()).enumerate();
         let rows = rows.map(|(index, (label, focus))| {
             let hover = fill::hover(cx);
+            let reply = chosen(self.session, choice, index);
+            let answers = Rc::clone(&answering);
             option(label, index, sent.map(|sent| sent.index == index), cx)
                 .id(ids::home_option(self.session, index))
                 .test_support()
@@ -97,29 +55,31 @@ impl Options<'_> {
                         .hover(move |row| row.bg(hover))
                         .keyboard_ring(cx)
                         .kept_by_keyboard()
-                        .track_focus(&focus)
+                        .track_focus(focus)
                 })
-                .on_click(self.answer(index, cx))
+                .on_click(move |click, window, cx| {
+                    answers.send(reply.clone(), index, Some(click), window, cx);
+                })
                 .into_any_element()
         });
         let rows: Vec<AnyElement> = rows.collect();
         v_flex()
             .id(ids::HOME_OPTIONS)
             .role(Role::Group)
-            .aria_label(SharedString::from(self.question.to_owned()))
+            .aria_label(SharedString::from(question.to_owned()))
             .relative()
             .mx(-space::S3)
             .pt(space::S4)
             .gap(space::S0_5)
             .opacity(not_yet(ready))
-            .child(watched(&rest))
-            .capture_any_mouse_down(aimed(&rest))
+            .child(watched(rest))
+            .capture_any_mouse_down(aimed(rest))
             .children(rows)
     }
 }
 
 pub(super) fn walked(
-    held: &Entity<Held>,
+    (held, cockpit, keys): (&Entity<Held>, &Entity<Cockpit>, &Keys),
     event: &KeyDownEvent,
     window: &mut Window,
     cx: &mut App,
@@ -127,14 +87,34 @@ pub(super) fn walked(
     if event.keystroke.modifiers.modified() {
         return false;
     }
+    let Some((session, choice)) = held.read(cx).asks() else {
+        return false;
+    };
+    let count = choice.options.len();
+    let key = event.keystroke.key.as_str();
+    let number = key.parse::<usize>().ok().and_then(|at| at.checked_sub(1));
+    if let Some(index) = number.filter(|index| *index < count) {
+        if !event.is_held && held.read(cx).is_in_sight {
+            let asker = Asker {
+                held,
+                cockpit,
+                session,
+                keys,
+            };
+            let reply = chosen(session, &choice, index);
+            let answering = asker.answering(choice.card, count, cx);
+            answering.send(reply, index, None, window, cx);
+        }
+        return true;
+    }
     let options = held.read(cx).focuses().to_vec();
     let on = options.iter().position(|option| option.is_focused(window));
-    let next = match (event.keystroke.key.as_str(), on) {
-        ("up", Some(on)) => Some(on.saturating_sub(1)),
-        ("down", Some(on)) => Some(on + 1),
-        (key, _) => key.parse::<usize>().ok().and_then(|at| at.checked_sub(1)),
+    let next = match (key, on) {
+        ("up", Some(on)) => on.saturating_sub(1),
+        ("down", Some(on)) => on + 1,
+        _ => return false,
     };
-    let Some(next) = next.and_then(|next| options.get(next)) else {
+    let Some(next) = options.get(next) else {
         return false;
     };
     window.focus(next, cx);

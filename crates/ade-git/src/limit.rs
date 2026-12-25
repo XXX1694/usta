@@ -43,6 +43,7 @@ impl Limit {
 }
 
 pub(crate) trait Watch {
+    fn begins(&mut self, leader: u32);
     fn is_alone(&mut self) -> bool;
     fn writes(&self) -> bool;
 }
@@ -50,6 +51,8 @@ pub(crate) trait Watch {
 struct Nobody;
 
 impl Watch for Nobody {
+    fn begins(&mut self, _: u32) {}
+
     fn is_alone(&mut self) -> bool {
         true
     }
@@ -82,6 +85,7 @@ pub(crate) fn output_while(
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()?;
+    watch.begins(child.id());
     let complaints = child.stderr.take().map(Complaints::gather);
     let begun = Instant::now();
     let mut stops: Option<(Ended, Instant)> = None;
@@ -254,6 +258,8 @@ mod tests {
     struct WritesFor(Instant, Duration);
 
     impl Watch for WritesFor {
+        fn begins(&mut self, _: u32) {}
+
         fn is_alone(&mut self) -> bool {
             true
         }

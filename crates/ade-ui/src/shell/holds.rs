@@ -1,6 +1,7 @@
 use gpui_kit::{Context, ModifiersChangedEvent, Subscription, Window};
 
 use super::Shell;
+use crate::layout_memory;
 use crate::look::shelf;
 
 impl Shell {
@@ -17,11 +18,20 @@ impl Shell {
 
     pub(super) fn lets_go_of_command(window: &mut Window, cx: &mut Context<Self>) -> Subscription {
         cx.observe_window_activation(window, |this, window, cx| {
-            if window.is_window_active() {
+            let is_here = window.is_window_active();
+            let left_at = this.cockpit.update(cx, |cockpit, cx| match is_here {
+                true => {
+                    cockpit.comes_back(cx);
+                    None
+                }
+                false => {
+                    cockpit.hold_command(false, cx);
+                    Some(cockpit.leaves().timestamp_millis())
+                }
+            });
+            layout_memory::change(cx, |kept| kept.left_at = left_at);
+            if is_here {
                 shelf::look_again(cx);
-            } else {
-                this.cockpit
-                    .update(cx, |cockpit, cx| cockpit.hold_command(false, cx));
             }
         })
     }

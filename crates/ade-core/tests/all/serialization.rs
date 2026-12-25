@@ -32,6 +32,7 @@ fn payloads() -> Vec<TracePayload> {
             command: "cargo test".into(),
             status: GateStatus::Failed,
             output: "1 failed".into(),
+            ended: None,
         },
         TracePayload::Permission {
             request_id: "req-1".into(),

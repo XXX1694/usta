@@ -1,0 +1,131 @@
+[tests]
+en = "tests"
+ru = "тесты"
+
+[code_check]
+en = "code check"
+ru = "проверка кода"
+
+[build]
+en = "build"
+ru = "сборка"
+
+[and]
+with = ["rest", "last"]
+en = "{rest} and {last}"
+ru = "{rest} и {last}"
+
+[tests_passed]
+en = "Tests passed."
+ru = "Тесты прошли."
+
+[one_passed]
+with = ["name"]
+en = "{name} passed."
+ru = "{name}: прошло."
+
+[many_passed]
+with = ["names"]
+en = "{names} passed."
+ru = "{names} прошли."
+
+[tests_failed]
+en = "Tests failed."
+ru = "Тесты не прошли."
+
+[one_failed]
+with = ["name"]
+en = "{name} failed."
+ru = "{name}: не прошло."
+
+[many_failed]
+with = ["names"]
+en = "{names} failed."
+ru = "{names} не прошли."
+
+[failed_on_a_device]
+en = "It did not work on a device."
+ru = "На устройстве не работает."
+
+[nothing_changed]
+en = "Nothing changed since."
+ru = "После них ничего не менялось."
+
+[seen_on_a_device]
+en = "Seen on a device."
+ru = "Проверено на устройстве."
+
+[screen_not_seen]
+en = "The screen was not looked at."
+ru = "Экран не смотрели."
+
+[another_session]
+en = "Another session worked here too."
+ru = "Здесь работала и другая сессия."
+
+[passed_before]
+with = ["before"]
+en = "Not checked since the last change. Before it: {before}"
+ru = "После последней правки не проверено. До неё: {before}"
+
+[nothing_ran]
+en = "Not checked. Nothing ran after the last change."
+ru = "Не проверено. После последней правки ничего не запускали."
+
+[only_seen]
+en = "No checks ran. It was seen on a device."
+ru = "Проверок не было. Посмотрели на устройстве."
+
+[tests_did_not_start]
+with = ["why"]
+en = "Could not check. Tests did not start: {why}."
+ru = "Не удалось проверить. Тесты не запустились: {why}."
+
+[did_not_start]
+with = ["name", "why"]
+en = "Could not check. {name} did not start: {why}."
+ru = "Не удалось проверить. {name} не запускается: {why}."
+
+[no_program]
+en = "the program was not found"
+ru = "программа не найдена"
+
+[tests_too_long]
+with = ["n: count"]
+en = { one = "Could not check. Tests took longer than {n} minute.", other = "Could not check. Tests took longer than {n} minutes." }
+ru = { one = "Не удалось проверить. Тесты шли дольше {n} минуты.", few = "Не удалось проверить. Тесты шли дольше {n} минут.", many = "Не удалось проверить. Тесты шли дольше {n} минут." }
+
+[too_long]
+with = ["name", "n: count"]
+en = { one = "Could not check. {name} took longer than {n} minute.", other = "Could not check. {name} took longer than {n} minutes." }
+ru = { one = "Не удалось проверить. {name}: дольше {n} минуты.", few = "Не удалось проверить. {name}: дольше {n} минут.", many = "Не удалось проверить. {name}: дольше {n} минут." }
+
+[left_out]
+with = ["name"]
+en = "Could not check. There was no time left for {name}."
+ru = "Не удалось проверить. {name}: не хватило времени."
+
+[stopped]
+en = "Checks stopped."
+ru = "Проверки остановлены."
+
+[spoken]
+with = ["line"]
+en = "Proof: {line}"
+ru = "Проверка: {line}"
+
+[project_checks]
+en = "Checks of the project"
+ru = "Проверки проекта"
+
+[agent_ran]
+en = "Run by the agent"
+ru = "Запускал агент"
+
+[seen_there]
+en = "Seen on a device"
+ru = "Видели на устройстве"
+
+[add_checks]
+en = "Add checks for this project"
+ru = "Добавить проверки проекта"

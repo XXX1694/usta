@@ -43,7 +43,7 @@ ru = "Проверяет: {name}, {at} из {all}"
 
 [plan_ready]
 en = "Plan ready to read"
-ru = "План готов, прочитайте"
+ru = "Прочтите план"
 
 [answer_in_the_terminal]
 en = "Answer in the terminal"
@@ -51,7 +51,7 @@ ru = "Ответьте в терминале"
 
 [tests_failed]
 en = "Tests failed"
-ru = "Тесты упали"
+ru = "Тесты не прошли"
 
 [check_failed]
 with = ["name"]
@@ -60,7 +60,7 @@ ru = "Не прошло: {name}"
 
 [checks_failed]
 en = "Checks failed"
-ru = "Проверки упали"
+ru = "Проверки не прошли"
 
 [closed_with_an_error]
 en = "Claude Code closed with an error"
@@ -83,7 +83,7 @@ ru = "Лимит {model}, сброс в {at}"
 
 [limit_is_back]
 en = "Your limit has reset"
-ru = "Лимит снова есть"
+ru = "Лимит восстановился"
 
 [message_waits]
 en = "Message queued"
@@ -104,7 +104,7 @@ ru = "Готово, проверки прошли"
 
 [finished_not_checked]
 en = "Finished, not checked"
-ru = "Закончено, не проверено"
+ru = "Готово, не проверено"
 
 [answered_steps_left]
 with = ["n: count"]
@@ -113,7 +113,7 @@ ru = { one = "Ответил, остался {n} шаг", few = "Ответил,
 
 [finished]
 en = "Finished"
-ru = "Закончено"
+ru = "Готово"
 
 [cut_off]
 en = "Cut off when Usta closed"
@@ -125,7 +125,7 @@ ru = "тесты"
 
 [answered]
 en = "Answered, no files changed"
-ru = "Ответил, файлы не менял"
+ru = "Ответил без правок"
 
 [not_started]
 en = "Not started"

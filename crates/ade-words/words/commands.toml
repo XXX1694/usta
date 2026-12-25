@@ -12,7 +12,7 @@ ru = "создать начать агент чат"
 
 [next_needs_you]
 en = "Next that needs you"
-ru = "Где ждут вас"
+ru = "Следующая, где ждут вас"
 
 [next_needs_you_also]
 en = "session waiting attention inbox review"
@@ -302,12 +302,12 @@ ru = "Уже не получится"
 [nothing_with_the_word]
 with = ["word"]
 en = "Nothing with “{word}”"
-ru = "Ничего со словом «{word}»"
+ru = "Не нашлось: «{word}»"
 
 [nothing_with_the_words]
 with = ["words"]
 en = "Nothing with “{words}”"
-ru = "Ничего со словами «{words}»"
+ru = "Не нашлось: «{words}»"
 
 [sessions]
 en = "Sessions"
@@ -352,3 +352,31 @@ ru = "Обычный размер текста"
 [usual_text_also]
 en = "reset text size zoom font"
 ru = "сбросить размер текста шрифт масштаб"
+
+[update_usta]
+en = "Update Usta"
+ru = "Обновить Usta"
+
+[update_usta_also]
+en = "new version release upgrade download check"
+ru = "новая версия выпуск обновление скачать проверить"
+
+[in_conversations]
+en = "In conversations"
+ru = "В разговорах"
+
+[in_the_archive]
+en = "Archived"
+ru = "В архиве"
+
+[searching]
+en = "Searching…"
+ru = "Идёт поиск…"
+
+[older_are_read]
+en = "Older conversations are still being read"
+ru = "Старые разговоры ещё не прочитаны"
+
+[show_more]
+en = "Show more"
+ru = "Показать ещё"

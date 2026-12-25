@@ -12,6 +12,7 @@ members = [
     "crates/ade-host",
     "crates/ade-mcp",
     "crates/ade-project",
+    "crates/ade-release",
     "crates/ade-terminal",
     "crates/ade-ui",
     "crates/ade-words",
@@ -35,6 +36,7 @@ ade-git = { path = "crates/ade-git" }
 ade-host = { path = "crates/ade-host" }
 ade-mcp = { path = "crates/ade-mcp" }
 ade-project = { path = "crates/ade-project" }
+ade-release = { path = "crates/ade-release" }
 ade-terminal = { path = "crates/ade-terminal" }
 ade-words = { path = "crates/ade-words" }
 alacritty_terminal = { version = "0.26.0", default-features = false }

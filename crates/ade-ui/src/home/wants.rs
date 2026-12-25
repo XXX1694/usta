@@ -1,5 +1,6 @@
 use ade_core::asked::revealed;
-use ade_core::{EventId, TimelineItem, TraceEvent, TracePayload, Wish};
+use ade_core::wish::Consequence;
+use ade_core::{Asked, AskedKind, EventId, TimelineItem, TraceEvent, TracePayload, Wish};
 use ade_words as say;
 
 use super::Entry;
@@ -17,19 +18,36 @@ pub(super) struct Choice {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Grant {
+    pub(super) card: EventId,
+    pub(super) request: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Wants {
     pub(super) title: String,
     pub(super) command: Option<String>,
+    pub(super) follows: Vec<Consequence>,
     pub(super) choice: Option<Choice>,
+    pub(super) grant: Option<Grant>,
+}
+
+fn may_be_granted_here(asked: &Asked) -> bool {
+    let is_whole = asked.hidden == 0 && asked.notes.is_empty();
+    asked.kind == AskedKind::Command && is_whole && !asked.in_terminal
 }
 
 impl Wants {
     fn said(title: String) -> Self {
         Self {
             title,
-            command: None,
-            choice: None,
+            ..Self::default()
         }
+    }
+
+    pub(super) fn card(&self) -> Option<EventId> {
+        let choice = self.choice.as_ref().map(|choice| choice.card);
+        choice.or(self.grant.as_ref().map(|grant| grant.card))
     }
 
     fn of_event(event: &TraceEvent) -> Option<Self> {
@@ -48,31 +66,41 @@ impl Wants {
                 let fits = !options.is_empty() && options.len() <= MOST_OPTIONS;
                 Some(Self {
                     title: revealed(question.trim()).into_owned(),
-                    command: None,
                     choice: (fits && length <= LONGEST).then(|| Choice {
                         card: event.id,
                         request: request_id.clone(),
                         options,
                     }),
+                    ..Self::default()
                 })
             }
             TracePayload::Permission { tool, .. } if tool == PLAN_TOOL => {
                 Some(Self::said(say::signal::plan_ready().to_owned()))
             }
             TracePayload::Permission {
+                request_id,
                 tool,
                 detail,
                 asked,
                 ..
             } => {
+                let wish = Wish::asked(tool, detail, asked.as_ref());
+                let is_plain = asked.as_ref().is_some_and(may_be_granted_here);
+                let may_be_granted = is_plain && wish.may_be_allowed_for_good();
                 let text = asked
                     .as_ref()
                     .map_or(detail.as_str(), |asked| asked.shown());
                 let text = revealed(text.trim()).into_owned();
+                let has_text = !text.is_empty();
                 Some(Self {
-                    title: Wish::asked(tool, detail, asked.as_ref()).wants(),
-                    command: (!text.is_empty()).then_some(text),
+                    title: wish.wants(),
+                    command: has_text.then_some(text),
+                    follows: wish.consequences(),
                     choice: None,
+                    grant: (may_be_granted && has_text).then(|| Grant {
+                        card: event.id,
+                        request: request_id.clone(),
+                    }),
                 })
             }
             _ => None,
@@ -151,7 +179,7 @@ mod tests {
     }
 
     #[test]
-    fn a_request_is_shown_and_never_answered_on_home() {
+    fn a_request_nobody_can_read_whole_is_not_granted_on_home() {
         let request = |tool: &str| {
             asked(TracePayload::Permission {
                 request_id: "r1".to_owned(),
@@ -164,11 +192,42 @@ mod tests {
         let command = request("Bash");
         assert_eq!(command.title, "Wants to install the project's packages");
         assert_eq!(command.command.as_deref(), Some("npm install"));
-        assert_eq!(command.choice, None);
+        assert_eq!((command.choice, command.grant), (None, None));
         let plan = request(PLAN_TOOL);
         assert_eq!(
-            (plan.title.as_str(), plan.command),
-            ("Plan ready to read", None)
+            (plan.title.as_str(), plan.command, plan.grant),
+            ("Plan ready to read", None, None)
         );
+    }
+
+    fn granted(tool: &str, card: Asked) -> bool {
+        let wants = asked(TracePayload::Permission {
+            request_id: "r1".to_owned(),
+            tool: tool.to_owned(),
+            detail: card.text.clone(),
+            asked: Some(card),
+            decision: None,
+        });
+        wants.grant.is_some()
+    }
+
+    #[test]
+    fn only_a_whole_command_that_can_be_undone_is_granted_on_home() {
+        let command = |text: &str| Asked::new(AskedKind::Command, text);
+        assert!(granted("Bash", command("npm install left-pad")));
+        assert!(granted("Bash", command("frobnicate --all")));
+        for text in ["rm -rf build", "git push --force", "sudo npm install"] {
+            assert!(!granted("Bash", command(text)), "{text}");
+        }
+        let mut cut = command("npm test");
+        cut.hidden = 1;
+        assert!(!granted("Bash", cut), "a part of it is not shown");
+        let mut moved = command("npm test");
+        moved.in_terminal = true;
+        assert!(!granted("Bash", moved), "the terminal asks");
+        let noted = command("npm test").noting("It has letters nobody sees");
+        assert!(!granted("Bash", noted));
+        let change = Asked::new(AskedKind::Change, "-old\n+new");
+        assert!(!granted("Edit", change));
     }
 }
