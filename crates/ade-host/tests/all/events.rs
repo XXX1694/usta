@@ -10,7 +10,7 @@ use ade_host::{LONGEST_EVENT, LetterError, Letters};
 use serde_json::{Value, json};
 
 use crate::house::House;
-use crate::window::Window;
+use crate::window::{PATIENCE, Window};
 
 const SOON: Duration = Duration::from_millis(200);
 

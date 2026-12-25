@@ -216,6 +216,17 @@ impl Usta {
         });
     }
 
+    fn opens_the_form(&self) {
+        until("the form of a new session", || {
+            let is_open = self.tries("find id:new-session-start")?["ok"] == json!(true);
+            if !is_open {
+                self.tries("key cmd-n");
+                sleep(Duration::from_secs(1));
+            }
+            is_open.then_some(())
+        });
+    }
+
     fn dies(mut self) {
         self.process.kill().unwrap();
         self.process.wait().unwrap();
@@ -236,7 +247,7 @@ fn lives(process: &str) -> bool {
 fn sharp_a_killed_window_costs_the_agent_nothing_and_the_next_one_answers_its_card() {
     let house = House::stands();
     let first = house.opens();
-    first.does("key cmd-n");
+    first.opens_the_form();
     first.does("click id:new-session-start");
     until("the agent", || house.at("started").exists().then_some(()));
     first.does("click id:composer");
@@ -270,6 +281,7 @@ fn sharp_a_killed_window_costs_the_agent_nothing_and_the_next_one_answers_its_ca
     );
 
     let second = house.opens();
+    second.does("click label:Answer");
     second.does("click label:Allow");
     let answer = until("the answer", || fs::read_to_string(house.at("answer")).ok());
     assert!(answer.contains("\"allow\""), "{answer}");
