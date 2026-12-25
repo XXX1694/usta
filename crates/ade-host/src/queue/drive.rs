@@ -286,6 +286,7 @@ impl Drive {
             QueueNews::Fell(cause) => Some(cause.clone()),
             _ => None,
         };
+        let was_answered = matches!(news, QueueNews::TurnEnded { .. });
         let moved = match self.task(id)?.meets(news, at) {
             Ok(moved) => moved,
             Err(not_now) => {
@@ -311,6 +312,9 @@ impl Drive {
             .await;
         said(written);
         let has_ended = task.step.is_over();
+        if was_answered {
+            self.network.somebody_worked(at);
+        }
         if task.step != before {
             self.may_have_lost_the_network(&task);
         }
