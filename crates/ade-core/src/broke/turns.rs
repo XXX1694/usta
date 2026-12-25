@@ -9,6 +9,16 @@ pub enum Hand {
     NotKnown,
 }
 
+impl Hand {
+    #[must_use]
+    pub fn among_others(self) -> Self {
+        match self {
+            Hand::Agent => Hand::Agent,
+            Hand::Person | Hand::NotKnown => Hand::NotKnown,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Turn {
     pub message: Checkpoint,

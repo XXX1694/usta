@@ -83,6 +83,7 @@ impl Talk {
             output: String::new(),
             ended: None,
             records: Vec::new(),
+            is_shared: false,
         }
     }
 
@@ -206,6 +207,12 @@ async fn what_the_person_changed_by_hand_is_not_put_down_to_the_agent() {
     assert_eq!(culprit.turns[0].hand, Hand::Person);
     assert_eq!(culprit.turns[0].message.note, "Add coupons");
     assert_eq!(culprit.changes[0].path, "total.txt");
+
+    let mut shared = talk.quest("test ! -e total.txt");
+    shared.is_shared = true;
+    let heard = seek(shared).await;
+    let hand = self::culprit(&heard).turns[0].hand;
+    assert_eq!(hand, Hand::NotKnown, "another session works in this folder");
 }
 
 #[tokio::test(flavor = "multi_thread")]

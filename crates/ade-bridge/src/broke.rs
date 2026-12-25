@@ -28,6 +28,7 @@ pub struct Quest {
     pub output: String,
     pub ended: Option<Ended>,
     pub records: Vec<(DateTime<Utc>, bool)>,
+    pub is_shared: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -256,8 +257,14 @@ impl Seeking {
         let kept = self.kept.clone();
         let counted = spawn_blocking(move || kept.counted_between(&from, &to)).await;
         let counted = counted.map_err(|error| Way::Lost(std::io::Error::other(error).into()))?;
+        let mut turns = turns_between(&points_of(&self.stands), good, bad);
+        if self.quest.is_shared {
+            turns
+                .iter_mut()
+                .for_each(|turn| turn.hand = turn.hand.among_others());
+        }
         Ok(Finding::Broke(Box::new(Culprit {
-            turns: turns_between(&points_of(&self.stands), good, bad),
+            turns,
             changes: counted?,
             back_to: self.stands[good].points.last().cloned(),
             not_checked: self.unknown.len(),
