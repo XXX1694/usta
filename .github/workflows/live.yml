@@ -14,7 +14,7 @@ concurrency:
 jobs:
   pointed-mac:
     name: page and simulator
-    if: startsWith(github.ref, 'refs/heads/live/point')
+    if: startsWith(github.ref, 'refs/heads/live/point') || startsWith(github.ref, 'refs/heads/live/before')
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -48,6 +48,14 @@ jobs:
       - name: A page in the simulator
         run: cargo test -p ade-devices --test pointing_live --locked -- ios --ignored
 
+      - name: Before and after, the page
+        run: cargo test -p ade-mcp --test looks_live --locked -- web --ignored
+
+      - name: Before and after, the simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone 17"))][0].udid')
+          cargo test -p ade-mcp --test looks_live --locked -- ios "ios:$udid" --ignored
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -57,7 +65,7 @@ jobs:
 
   pointed-android:
     name: page in the emulator
-    if: startsWith(github.ref, 'refs/heads/live/point')
+    if: startsWith(github.ref, 'refs/heads/live/point') || startsWith(github.ref, 'refs/heads/live/before')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -107,6 +115,9 @@ jobs:
       - name: A page in the emulator
         run: cargo test -p ade-devices --test pointing_live --locked -- android --ignored
 
+      - name: Before and after, the emulator
+        run: cargo test -p ade-mcp --test looks_live --locked -- android android:emulator-5554 --ignored
+
       - name: What the emulator said
         if: failure()
         run: |
@@ -122,7 +133,7 @@ jobs:
           if-no-files-found: ignore
 
   live:
-    if: "!startsWith(github.ref, 'refs/heads/live/point')"
+    if: "!startsWith(github.ref, 'refs/heads/live/point') && !startsWith(github.ref, 'refs/heads/live/before')"
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
