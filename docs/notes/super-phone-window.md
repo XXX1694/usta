@@ -10,6 +10,7 @@
 - What is missing is known before anybody asks (`ade_bridge::phone::known_before`: the version, the sign-in) and goes to the host with the outfit, so a night without a sign-in for the phone starts its tasks without it and says so in the queue and in the morning.
 - A request that has an answer takes no second one, wherever the second is pressed (`Cockpit::is_answered_already`).
 - Only a denial that was given in this window calls the person with a system notification when the command ran all the same; an old row of a race read again after a start calls nobody.
+- The words of the phone are said in Kazakh too (`words/kk/phone.toml`), nobody has proofread them yet.
 - What a guard asks about (`Guards::would_ask`: what is final, text of strangers, a secret in a commit) is held even when other questions are shown on the phone.
 
 ## Design
