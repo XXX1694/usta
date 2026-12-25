@@ -19,13 +19,14 @@ const WALKS: usize = 8;
 const AT_ONCE: usize = Scene::ALL.len().div_ceil(WALKS);
 const WHERE_IT_OPENS: usize = 1;
 const A_DASH_AND_AN_ID: usize = 37;
-const HELD_BY_A_LIST: [(&str, &str); 6] = [
+const HELD_BY_A_LIST: [(&str, &str); 7] = [
     ("timeline-row", ids::FEED_KEYS),
     ("crew", ids::FEED_KEYS),
     ("subagent", ids::FEED_KEYS),
     ("changes-index-file", ids::DIFF_KEYS),
     ("home-answer", "session-menu"),
     ("queue-over-way", "queue-over"),
+    ("routine-turns", "routine"),
 ];
 const IN_EVERY_PLACE: [Scene; 6] = [
     Scene::Home,

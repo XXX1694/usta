@@ -41,7 +41,7 @@ fn red_from(first: usize) -> impl FnMut(usize) -> Answer {
 fn of_sixteen_turns_the_one_that_broke_it_is_found_in_five_places() {
     for culprit in 1..=16 {
         let search = Search::among(17);
-        let most = search.most_runs();
+        let most = search.about_runs();
         let went = seek(search, red_from(culprit));
         let wanted = Verdict::Broke {
             good: culprit - 1,
@@ -71,6 +71,7 @@ fn every_length_ends_and_names_the_right_turn() {
 #[test]
 fn what_was_seen_in_the_talk_makes_the_way_shorter_and_is_still_checked() {
     let told = || Search::among(17).told(Some(9), Some(10));
+    assert!(told().about_runs() + 3 < Search::among(17).about_runs());
     let went = seek(told(), red_from(10));
     assert_eq!(went.verdict, Verdict::Broke { good: 9, bad: 10 });
     assert_eq!(went.states.len(), 2);

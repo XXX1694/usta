@@ -184,8 +184,9 @@ impl Search {
         })
     }
 
-    pub fn most_runs(&self) -> usize {
-        let runs = (0..=self.now()).map(|first_bad| {
+    pub fn about_runs(&self) -> usize {
+        let (good, bad) = self.range();
+        let runs = (good.map_or(0, |good| good + 1)..=bad).map(|first_bad| {
             let mut search = self.clone();
             while let Next::Run(at) = search.step() {
                 search.hears(

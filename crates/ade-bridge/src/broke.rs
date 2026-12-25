@@ -34,7 +34,7 @@ pub struct Quest {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Survey {
     pub states: Vec<Vec<Checkpoint>>,
-    pub most_runs: usize,
+    pub about_runs: usize,
 }
 
 struct Seeking {
@@ -82,7 +82,7 @@ impl Quest {
     pub fn survey(&self) -> Result<Survey, GitError> {
         let stands = self.kept()?.stands()?;
         Ok(Survey {
-            most_runs: self.search(&stands).most_runs(),
+            about_runs: self.search(&stands).about_runs(),
             states: points_of(&stands),
         })
     }
@@ -178,7 +178,7 @@ impl Seeking {
         tell: &UnboundedSender<BrokeNews>,
     ) -> Result<Finding, Way> {
         let _ = tell.send(BrokeNews::Stands(Survey {
-            most_runs: self.search.most_runs(),
+            about_runs: self.search.about_runs(),
             states: points_of(&self.stands),
         }));
         loop {
@@ -189,7 +189,7 @@ impl Seeking {
             let _ = tell.send(BrokeNews::Runs {
                 at,
                 done: self.search.runs(),
-                most: self.search.most_runs(),
+                about: self.search.about_runs(),
             });
             if self.laid != at {
                 let (apart, stand) = (Arc::clone(&self.apart), self.stands[at].clone());

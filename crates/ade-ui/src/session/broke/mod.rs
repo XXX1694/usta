@@ -86,7 +86,7 @@ fn words(text: impl Into<SharedString>, ink: Hsla) -> Div {
 
 fn offered(session: SessionId, hunted: &Hunted, cx: &Context<SessionView>) -> Div {
     let theme = cx.theme();
-    let most = say::broke::most_runs(&hunted.check, hunted.survey.most_runs);
+    let about = say::broke::about_runs(&hunted.check, hunted.survey.about_runs);
     let took = hunted
         .took
         .map(|took| say::broke::last_run_took(clock(took)));
@@ -99,7 +99,7 @@ fn offered(session: SessionId, hunted: &Hunted, cx: &Context<SessionView>) -> Di
             view.cockpit
                 .update(cx, |cockpit, cx| cockpit.begins_the_hunt(session, cx));
         }));
-    v_flex().child(row().child(find).child(words(most, fill::idle(cx))))
+    v_flex().child(row().child(find).child(words(about, fill::idle(cx))))
 }
 
 fn goes(session: SessionId, hunted: &Hunted, window: &Window, cx: &Context<SessionView>) -> Div {
@@ -108,12 +108,12 @@ fn goes(session: SessionId, hunted: &Hunted, window: &Window, cx: &Context<Sessi
         Hunt::Runs {
             at,
             run,
-            most,
+            about,
             since,
             ..
         } => {
             let spent = clock(now(cx).saturating_duration_since(since));
-            let count = say::broke::run_of(run, most.max(run));
+            let count = say::broke::run_of(run, about.max(run));
             let count = format!("{count}, {spent}");
             (checks(&hunted.survey.states, at), Some(count))
         }

@@ -29,7 +29,7 @@ pub enum Hunt {
         at: usize,
         from: usize,
         run: usize,
-        most: usize,
+        about: usize,
         since: Instant,
     },
     Over(Finding),
@@ -75,7 +75,7 @@ impl Hunted {
             BrokeNews::Runs {
                 at: state,
                 done,
-                most,
+                about,
             } => {
                 let from = match self.hunt {
                     Hunt::Runs { at, .. } => at,
@@ -85,7 +85,7 @@ impl Hunted {
                     at: state,
                     from,
                     run: done + 1,
-                    most,
+                    about,
                     since: at,
                 };
             }
@@ -118,8 +118,8 @@ fn on_its_own(quest: Quest, stop: watch::Receiver<bool>) -> UnboundedReceiver<Br
                 }
             }
         });
-    if let Err(error) = begun {
-        tracing::warn!(%error, "the search for a broken check has no thread");
+    if begun.is_err() {
+        tracing::warn!("the search for a broken check has no thread");
     }
     told
 }
@@ -336,7 +336,7 @@ impl Cockpit {
             took: self.took(session, red),
             survey: Survey {
                 states: Vec::new(),
-                most_runs: 0,
+                about_runs: 0,
             },
             answers: Vec::new(),
             hunt: Hunt::Offered,

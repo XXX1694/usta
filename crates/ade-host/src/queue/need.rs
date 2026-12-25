@@ -22,16 +22,24 @@ fn of_a_task(task: &QueuedTask, rules: &QueueRules, now: DateTime<Utc>) -> Need 
     ) {
         return Need::Works;
     }
-    let is_soon = begins_at(task).is_some_and(|at| at - now <= WORTH_WAITING);
+    waits_until(begins_at(task), rules, now)
+}
+
+fn waits_until(at: Option<DateTime<Utc>>, rules: &QueueRules, now: DateTime<Utc>) -> Need {
+    let is_soon = at.is_some_and(|at| at - now <= WORTH_WAITING);
     match is_soon && !rules.paused {
         true => Need::OnlyWhenPlugged,
         false => Need::Nothing,
     }
 }
 
-pub(crate) fn need_of(tasks: &[QueuedTask], rules: &QueueRules, now: DateTime<Utc>) -> Need {
+pub(crate) fn need_of(
+    (tasks, next_call): (&[QueuedTask], Option<DateTime<Utc>>),
+    rules: &QueueRules,
+    now: DateTime<Utc>,
+) -> Need {
     let needs = tasks.iter().map(|task| of_a_task(task, rules, now));
-    needs.max().unwrap_or_default()
+    needs.fold(waits_until(next_call, rules, now), Need::max)
 }
 
 #[cfg(test)]
@@ -62,9 +70,13 @@ mod tests {
                 true => Need::Works,
                 false => Need::Nothing,
             };
-            assert_eq!(need_of(&[in_step(step)], &rules, now), expected, "{step:?}");
+            assert_eq!(
+                need_of((&[in_step(step)], None), &rules, now),
+                expected,
+                "{step:?}"
+            );
         }
-        assert_eq!(need_of(&[], &rules, now), Need::Nothing);
+        assert_eq!(need_of((&[], None), &rules, now), Need::Nothing);
     }
 
     #[test]
@@ -77,19 +89,41 @@ mod tests {
         };
         let mut at_two = in_step(QueueStep::Waiting);
         at_two.after = TaskAfter::Time(now + TimeDelta::hours(3));
-        assert_eq!(need_of(&[limited(2)], &rules, now), Need::OnlyWhenPlugged);
         assert_eq!(
-            need_of(std::slice::from_ref(&at_two), &rules, now),
+            need_of((&[limited(2)], None), &rules, now),
+            Need::OnlyWhenPlugged
+        );
+        assert_eq!(
+            need_of((std::slice::from_ref(&at_two), None), &rules, now),
             Need::OnlyWhenPlugged
         );
         at_two.reason = Some(QueueReason::Late);
-        let late = need_of(&[at_two], &rules, now);
+        let late = need_of((&[at_two], None), &rules, now);
         assert_eq!(late, Need::Nothing, "it waits for the person now");
-        assert_eq!(need_of(&[limited(70)], &rules, now), Need::Nothing);
+        assert_eq!(need_of((&[limited(70)], None), &rules, now), Need::Nothing);
         let both = [limited(2), in_step(QueueStep::Working)];
-        assert_eq!(need_of(&both, &rules, now), Need::Works);
+        assert_eq!(need_of((&both, None), &rules, now), Need::Works);
         rules.paused = true;
-        assert_eq!(need_of(&[limited(2)], &rules, now), Need::Nothing);
-        assert_eq!(need_of(&both, &rules, now), Need::Works, "it finishes");
+        assert_eq!(need_of((&[limited(2)], None), &rules, now), Need::Nothing);
+        assert_eq!(
+            need_of((&both, None), &rules, now),
+            Need::Works,
+            "it finishes"
+        );
+    }
+
+    #[test]
+    fn a_schedule_keeps_the_mac_awake_as_a_task_with_an_hour_does() {
+        let (mut rules, now) = (QueueRules::default(), time::now());
+        let in_hours = |hours| Some(now + TimeDelta::hours(hours));
+        assert_eq!(
+            need_of((&[], in_hours(5)), &rules, now),
+            Need::OnlyWhenPlugged
+        );
+        assert_eq!(need_of((&[], in_hours(11)), &rules, now), Need::Nothing);
+        let works = [in_step(QueueStep::Working)];
+        assert_eq!(need_of((&works, in_hours(5)), &rules, now), Need::Works);
+        rules.paused = true;
+        assert_eq!(need_of((&[], in_hours(5)), &rules, now), Need::Nothing);
     }
 }
