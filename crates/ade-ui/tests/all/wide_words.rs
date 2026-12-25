@@ -63,8 +63,10 @@ fn the_tabs_and_the_buttons_of_the_changes_stay_in_the_window(cx: &mut TestAppCo
         assert!(last.right() <= edge, "{told}: the last tab {last:?}");
         let commit = there(cx, ids::CHANGES_COMMIT, told);
         assert!(commit.right() <= edge, "{told}: commit {commit:?}");
-        let branch = there(cx, ids::CHANGES_BRANCH, told);
-        assert!(!branch.intersects(&commit), "{told}: {branch:?} {commit:?}");
+        if let Some(more) = bounds(cx, ids::CHANGES_MORE) {
+            assert!(!more.intersects(&commit), "{told}: {more:?} {commit:?}");
+            assert!(more.right() <= edge, "{told}: more {more:?}");
+        }
     });
 }
 

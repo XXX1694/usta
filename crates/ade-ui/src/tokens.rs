@@ -16,6 +16,7 @@ pub mod motion;
 pub mod news;
 pub mod night;
 pub mod reading;
+pub mod road;
 pub mod scale;
 pub mod score;
 pub mod services;
@@ -41,6 +42,7 @@ pub mod space {
     pub const S10: Pixels = px(40.);
     pub const S12: Pixels = px(48.);
     pub const ICON_EDGE: Pixels = px(6.);
+    pub const GLYPH: Pixels = px(9.);
     pub const CARD: Pixels = S4;
     pub const CARD_GAP: Pixels = S2;
 }
@@ -373,7 +375,6 @@ pub mod width {
     pub const POPOVER: Size = at(288.);
     pub const TOAST: Size = at(360.);
     pub const COMPACT: Size = at(80.);
-    pub const BRANCH: Size = at(72.);
     pub const FOLDER: Size = at(88.);
     pub const LETTER: Size = at(7.);
     pub const COMPOSER_ROOMY: Size = at(500.);
