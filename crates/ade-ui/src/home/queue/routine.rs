@@ -25,6 +25,8 @@ use crate::widgets::ROW_GROUP;
 use crate::words::Words as _;
 use crate::{fill, ids, new_task};
 
+const OFF: f32 = 0.55;
+
 #[derive(Clone)]
 pub(in crate::home) struct Line {
     pub(in crate::home) id: RoutineId,
@@ -34,6 +36,7 @@ pub(in crate::home) struct Line {
     project: SharedString,
     leaf: Leaf,
     is_leaving: bool,
+    stands_apart: bool,
 }
 
 fn turns(cockpit: &mut Cockpit, id: RoutineId, on: bool, cx: &mut gpui_kit::Context<Cockpit>) {
@@ -41,7 +44,12 @@ fn turns(cockpit: &mut Cockpit, id: RoutineId, on: bool, cx: &mut gpui_kit::Cont
 }
 
 impl Line {
-    pub(super) fn of(known: &Arc<Routine>, leaf: Leaf, cockpit: &Cockpit) -> Self {
+    pub(super) fn of(
+        known: &Arc<Routine>,
+        leaf: Leaf,
+        stands_apart: bool,
+        cockpit: &Cockpit,
+    ) -> Self {
         let project = cockpit.state().project(known.project());
         Self {
             id: known.id,
@@ -51,10 +59,22 @@ impl Line {
             project: project.map(|it| it.name.clone()).unwrap_or_default().into(),
             leaf,
             is_leaving: cockpit.is_leaving_its_schedule(known.id),
+            stands_apart,
+        }
+    }
+
+    fn air(&self) -> Pixels {
+        match self.stands_apart {
+            true => space::S3,
+            false => Pixels::ZERO,
         }
     }
 
     pub(in crate::home) fn height(&self) -> Pixels {
+        self.air() + self.line_height()
+    }
+
+    fn line_height(&self) -> Pixels {
         match self.leaf {
             Leaf::Annotated => size::ROW_XL.px(),
             Leaf::Plain => home::LINE_TWO.px(),
@@ -91,7 +111,8 @@ impl Line {
             .child(self.last_place(cockpit, acts, cx))
             .test_support()
             .map(|row| keys.stop(spot, row, cx));
-        line_frame(ids::routine_line(id), self.height(), keys, spot, window, cx)
+        let frame = ids::routine_line(id);
+        let line = line_frame(frame, self.line_height(), keys, spot, window, cx)
             .on_key_down(move |event, _, cx| {
                 let pressed = &event.keystroke;
                 if pressed.key == "backspace" && !pressed.modifiers.modified() {
@@ -99,8 +120,8 @@ impl Line {
                     leaves.update(cx, |it, cx| it.takes_off_the_schedule(id, cx));
                 }
             })
-            .child(row)
-            .into_any_element()
+            .child(row);
+        div().pt(self.air()).child(line).into_any_element()
     }
 
     fn switch(&self, cockpit: &Entity<Cockpit>, cx: &App) -> impl IntoElement {
@@ -112,6 +133,7 @@ impl Line {
         div()
             .id(ids::routine_switch(id))
             .when(self.is_leaving, |switch| switch.invisible())
+            .when(!self.is_on, |switch| switch.opacity(OFF))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
                 Switch::new(ids::routine_turns(id))

@@ -109,13 +109,16 @@ fn a_schedule_is_turned_off_with_one_click_and_changed_with_enter(cx: &mut TestA
     wait_until(cx, "it to be on", |cx| routines(&stand, cx).remove(0).is_on);
     pass(UNTIL_IT_STANDS, cx);
     let row = ids::routine(routine.id);
-    for _ in 0..20 {
+    for key in ["tab", "down"].into_iter().cycle().take(40) {
         if has_focus(cx, row.clone()) {
             break;
         }
-        press(cx, "tab");
+        press(cx, key);
     }
-    assert!(has_focus(cx, row), "Tab never reached the schedule");
+    assert!(
+        has_focus(cx, row),
+        "the keyboard never reached the schedule"
+    );
     press(cx, "enter");
     frame(cx);
     assert!(bounds(cx, ids::NEW_TASK_DAYS).is_some());

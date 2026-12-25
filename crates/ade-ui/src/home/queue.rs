@@ -107,12 +107,12 @@ pub(super) fn items(
     let lines = tasks.into_iter().take(shown).enumerate();
     items.extend(lines.map(|(at, task)| Item::Task(Line::of(&task, (at + 1, all), leaf, view))));
     items.extend((rest > 0).then(|| Item::More(Fold::Queue, (!is_whole).then_some(rest))));
-    items.extend(routines(view, leaf, is_open(Fold::Routines)));
+    items.extend(routines(view, leaf, all > 0, is_open(Fold::Routines)));
     items.push(Item::AddTask);
     items
 }
 
-fn routines(cockpit: &Cockpit, leaf: Leaf, is_whole: bool) -> Vec<Item> {
+fn routines(cockpit: &Cockpit, leaf: Leaf, has_tasks: bool, is_whole: bool) -> Vec<Item> {
     let known = cockpit.state().queue().routines();
     let all = known.len();
     if all == 0 || !Part::Schedule.is_open() {
@@ -120,8 +120,11 @@ fn routines(cockpit: &Cockpit, leaf: Leaf, is_whole: bool) -> Vec<Item> {
     }
     let rest = all.saturating_sub(home::ROUTINES_AT_ONCE);
     let shown = all - if is_whole { 0 } else { rest };
-    let lines = known.iter().take(shown);
-    let lines = lines.map(|it| Item::Routine(RoutineLine::of(it, leaf, cockpit)));
+    let lines = known.iter().take(shown).enumerate();
+    let lines = lines.map(|(at, routine)| {
+        let stands_apart = has_tasks && at == 0;
+        Item::Routine(RoutineLine::of(routine, leaf, stands_apart, cockpit))
+    });
     let more = || Item::More(Fold::Routines, (!is_whole).then_some(rest));
     lines.chain((rest > 0).then(more)).collect()
 }

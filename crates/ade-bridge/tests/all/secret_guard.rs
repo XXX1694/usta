@@ -50,7 +50,7 @@ async fn an_agent_that_commits_the_env_asks_first() {
     let both = both.unwrap();
     assert!(both.starts_with(".env looks private"), "{both}");
     assert!(
-        both.contains("push"),
+        both.contains("overwrite a branch"),
         "the other reason is told too: {both}"
     );
     for harmless in ["git add cart.rs", "git commit -am 'A cart'", "git status"] {
