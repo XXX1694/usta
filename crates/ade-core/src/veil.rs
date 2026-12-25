@@ -12,6 +12,7 @@ use scan::{Care, clean};
 const PATH: &str = "<path>";
 const EMAIL: &str = "<email>";
 const KEY: &str = "<key>";
+const HIDDEN_KEY: &str = "•••";
 const NAME: &str = "<name>";
 const HOST: &str = "<host>";
 const DENIED: &str = " denied to ";
@@ -27,6 +28,20 @@ pub fn scrubbed(line: &str) -> String {
         format!(" {}", clean(rest, Care::Report))
     });
     format!("{}{DENIED}{NAME}{rest}", clean(before, Care::Report))
+}
+
+pub fn without_keys(text: &str) -> String {
+    let mut in_a_key = false;
+    let mut told: Vec<String> = Vec::new();
+    for line in text.lines() {
+        in_a_key |= line.contains(PEM_BEGINS);
+        told.push(match in_a_key {
+            true => HIDDEN_KEY.to_owned(),
+            false => clean(line, Care::Search).replace(KEY, HIDDEN_KEY),
+        });
+        in_a_key &= !line.contains(PEM_ENDS);
+    }
+    told.join("\n")
 }
 
 pub fn scrubbed_lines(text: &str) -> Vec<String> {

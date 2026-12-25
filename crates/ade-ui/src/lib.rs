@@ -24,6 +24,7 @@ pub mod detail;
 mod dialogs;
 mod drawing;
 mod emblem;
+mod evidence;
 pub mod fault;
 mod feather;
 pub mod field;

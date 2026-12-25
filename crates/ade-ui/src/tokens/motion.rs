@@ -26,6 +26,7 @@ pub const LINE_GONE: Duration = Duration::from_millis(570);
 pub const FOLDED: Duration = Duration::from_millis(790);
 pub const UNFOLDED: Duration = Duration::from_millis(600);
 pub const VERB: Duration = Duration::from_millis(3_200);
+pub const FOUND: Duration = Duration::from_millis(1_200);
 pub const FRESH: Duration = Duration::from_millis(600);
 pub const SECOND: Duration = Duration::from_secs(1);
 pub const LONG_STEP: Duration = Duration::from_secs(5);

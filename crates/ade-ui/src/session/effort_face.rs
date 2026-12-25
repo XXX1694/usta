@@ -1,14 +1,11 @@
 use ade_core::Effort;
+use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, FontWeight, Pixels, div, relative};
 
 use super::slash::Scale;
 use crate::tokens::{TRACK_MIX, Type, mix, size, space, width};
-
-pub const LABEL: &str = "Effort";
-const UNSENT: &str = "Enter applies";
-const UNKNOWN: &str = "Not known";
 
 pub fn face(
     at: Option<f32>,
@@ -20,7 +17,7 @@ pub fn face(
     let theme = cx.theme();
     let shown = at.map(|at| scale.at(at));
     let fade = at.map_or(1.0, |at| 1.0 - ((at - at.round()).abs() * 2.0).min(1.0));
-    let title = shown.map_or(UNKNOWN, Effort::label);
+    let title = shown.map_or(say::session::not_known(), Effort::label);
     v_flex()
         .w(width::POPOVER)
         .gap(space::S3)
@@ -38,7 +35,7 @@ pub fn face(
                     div()
                         .type_meta()
                         .text_color(theme.muted_foreground)
-                        .child(UNSENT)
+                        .child(say::session::enter_applies())
                 })),
         )
         .child(track(at, overlay, scale, cx))

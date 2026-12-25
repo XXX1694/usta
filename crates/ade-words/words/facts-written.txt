@@ -1,6 +1,10 @@
 a_subagent_reported = A subagent reported back
 account_not_allowed = This account is not allowed
 account_on_hold = Account on hold
+agent_did_not_start = The agent did not start
+agent_exited = The agent exited
+agent_exited_with_code = The agent exited with code {code}
+agent_stopped_by_signal = The agent was stopped by a signal
 agent_went_quiet = The agent went quiet
 allow_tool = Allow {tool}: {what}
 allow_usta_to = Allow Usta to {act}

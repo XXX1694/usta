@@ -1,5 +1,5 @@
 use super::secrets::holds_a_key;
-use super::{HOST, PATH};
+use super::{HOST, KEY, PATH};
 
 pub(super) const SCHEME: &str = "://";
 const OF_A_FILE: &str = "file";
@@ -48,6 +48,14 @@ pub(super) fn hidden(address: &str) -> String {
     match path.is_empty() {
         true => format!("{scheme}{SCHEME}{host}"),
         false => format!("{scheme}{SCHEME}{host}/{PATH}"),
+    }
+}
+
+pub(super) fn told(address: &str) -> String {
+    let bare = address.split(['?', '#']).next().unwrap_or(address);
+    match holds_a_key(bare) {
+        true => KEY.to_owned(),
+        false => without_credentials(bare),
     }
 }
 

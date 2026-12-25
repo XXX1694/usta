@@ -98,6 +98,14 @@ ru = "Киіз"
 en = "Dala"
 ru = "Дала"
 
+[language]
+en = "Language"
+ru = "Язык"
+
+[programs_speak_their_own]
+en = "Claude Code and your programs speak their own"
+ru = "У Claude Code и ваших программ язык свой"
+
 [text_size]
 en = "Text size"
 ru = "Размер текста"

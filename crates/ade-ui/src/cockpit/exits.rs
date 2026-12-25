@@ -2,15 +2,13 @@ use std::ops::Range;
 
 use ade_bridge::Greeting;
 use ade_core::{AgentKind, AgentStatus, BusEvent, Cause, SessionId, TaskSession, Trouble, time};
+use ade_words::Told;
 use chrono::TimeDelta;
 use gpui_kit::{App, Context};
 
 use super::{Cockpit, Link};
 use crate::terminal::without_gaps;
 
-const EXITED: &str = "The agent exited";
-const STOPPED: &str = "The agent was stopped by a signal";
-const NOT_STARTED: &str = "The agent did not start";
 const AT_ONCE: TimeDelta = TimeDelta::seconds(15);
 const NOT_FOUND: i32 = 127;
 const DECLINED: i32 = 1;
@@ -90,11 +88,14 @@ impl Exit {
     }
 }
 
-fn plain_end(code: Option<i32>) -> (AgentStatus, String) {
+fn plain_end(code: Option<i32>) -> (AgentStatus, Told) {
     match code {
-        Some(0) => (AgentStatus::Done, EXITED.to_owned()),
-        Some(code) => (AgentStatus::Failed, format!("{EXITED} with code {code}")),
-        None => (AgentStatus::Failed, STOPPED.to_owned()),
+        Some(0) => (AgentStatus::Done, Told::AgentExited),
+        Some(code) => {
+            let code = code.to_string();
+            (AgentStatus::Failed, Told::AgentExitedWithCode { code })
+        }
+        None => (AgentStatus::Failed, Told::AgentStoppedBySignal),
     }
 }
 
@@ -146,7 +147,7 @@ impl Cockpit {
             said: self.last_words(id, cx),
         };
         let Some(cause) = exit.cause() else {
-            return self.settle(id, AgentStatus::Done, EXITED.to_owned(), cx);
+            return self.settle(id, AgentStatus::Done, Told::AgentExited, cx);
         };
         let was_at_work = session.agent_status == AgentStatus::Working
             || session
@@ -176,7 +177,7 @@ impl Cockpit {
             .session(id)
             .is_some_and(|session| session.agent == AgentKind::Claude);
         if !is_claude {
-            return self.settle(id, AgentStatus::Failed, NOT_STARTED.to_owned(), cx);
+            return self.settle(id, AgentStatus::Failed, Told::AgentDidNotStart, cx);
         }
         self.look_at_the_ground(cx);
         let cause = if reason.starts_with(NO_FOLDER) {

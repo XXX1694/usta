@@ -1,0 +1,223 @@
+[hide_sidebar]
+en = "Hide sidebar"
+ru = "Скрыть боковую панель"
+
+[show_sidebar]
+en = "Show sidebar"
+ru = "Показать боковую панель"
+
+[next_that_needs_you]
+en = "Next that needs you"
+ru = "Где ждут вас"
+
+[checks_failed]
+en = "Checks failed"
+ru = "Проверки упали"
+
+[shell]
+en = "Shell"
+ru = "Оболочка"
+
+[picture_didnt_arrive]
+en = "The picture didn't arrive"
+ru = "Картинка не пришла"
+
+[save_it_then_drop]
+en = "Save it, then drop the file"
+ru = "Сохраните и перетащите файл"
+
+[in_project_folder_on]
+en = "In the project folder. On a conflict nothing changes."
+ru = "В папке проекта. При конфликте ничего не изменится."
+
+[dismiss]
+en = "Dismiss"
+ru = "Скрыть"
+
+[history_from_before_is]
+en = "The history from before is kept"
+ru = "Прежняя история сохранена"
+
+[your_old_settings_are]
+en = "Your old settings are kept"
+ru = "Прежние настройки сохранены"
+
+[this_is_demo_nothing]
+en = "This is a demo. Nothing in it is real."
+ru = "Это демо. В нём нет ничего настоящего."
+
+[close_demo]
+en = "Close the demo"
+ru = "Закрыть демо"
+
+[this_is_demo_close]
+en = "This is a demo. Close it to work in your own project."
+ru = "Это демо. Закройте его, чтобы работать в своём проекте."
+
+[demo_opens_in_window]
+en = "The demo opens in a window of its own."
+ru = "Демо откроется в отдельном окне."
+
+[demo_did_not_open]
+en = "The demo did not open"
+ru = "Демо не открылось"
+
+[need_you]
+with = ["n: count"]
+en = { one = "{n} needs you", other = "{n} need you" }
+ru = { one = "{n} ждёт вас", few = "{n} ждут вас", many = "{n} ждут вас" }
+
+[checks_not_run]
+en = "Checks not run"
+ru = "Проверки не запускались"
+
+[checks_running]
+en = "Checks running"
+ru = "Проверки идут"
+
+[checks_passed]
+en = "Checks passed"
+ru = "Проверки прошли"
+
+[checks_did_not_pass]
+en = "Checks failed"
+ru = "Проверки упали"
+
+[not_run]
+en = "not run"
+ru = "не запускалась"
+
+[running]
+en = "running"
+ru = "идёт"
+
+[passed]
+en = "passed"
+ru = "прошла"
+
+[failed]
+en = "failed"
+ru = "упала"
+
+[exit_code]
+with = ["code"]
+en = "exit {code}"
+ru = "код {code}"
+
+[more_lines]
+with = ["n"]
+en = "… {n} more lines"
+ru = "… ещё строк: {n}"
+
+[terminal_did_not_start]
+with = ["why"]
+en = "The terminal did not start: {why}"
+ru = "Терминал не запустился: {why}"
+
+[an_agent_works_here]
+en = "an agent works here"
+ru = "здесь работает агент"
+
+[first_tasks_to_try]
+en = "First tasks to try"
+ru = "С чего можно начать"
+
+[new_file]
+en = "New file"
+ru = "Новый файл"
+
+[deleted_file]
+en = "Deleted file"
+ru = "Удалённый файл"
+
+[line_at]
+with = ["n"]
+en = "Line {n}"
+ru = "Строка {n}"
+
+[unchanged_lines]
+with = ["n: count"]
+en = { one = "{n} unchanged line", other = "{n} unchanged lines" }
+ru = { one = "{n} строка без правок", few = "{n} строки без правок", many = "{n} строк без правок" }
+
+[other_app_didnt_answer]
+en = "The other app didn't answer"
+ru = "Другое приложение не ответило"
+
+[picture]
+en = "Picture"
+ru = "Картинка"
+
+[film]
+en = "Film"
+ru = "Видео"
+
+[sound]
+en = "Sound"
+ru = "Звук"
+
+[table]
+en = "Table"
+ru = "Таблица"
+
+[document]
+en = "Document"
+ru = "Документ"
+
+[archive]
+en = "Archive"
+ru = "Архив"
+
+[code]
+en = "Code"
+ru = "Код"
+
+[folder]
+en = "Folder"
+ru = "Папка"
+
+[file]
+en = "File"
+ru = "Файл"
+
+[drawing_was_not_copied]
+en = "The drawing was not copied"
+ru = "Рисунок не скопирован"
+
+[drawing_was_not_saved]
+en = "The drawing was not saved"
+ru = "Рисунок не сохранён"
+
+[fit_to_window]
+en = "Fit to the window"
+ru = "По размеру окна"
+
+[close]
+en = "Close"
+ru = "Закрыть"
+
+[open_large]
+en = "Open large"
+ru = "Открыть крупно"
+
+[copy_as_picture]
+en = "Copy as picture"
+ru = "Скопировать картинкой"
+
+[save_as_svg_dots]
+en = "Save as SVG…"
+ru = "Сохранить как SVG…"
+
+[drawing_actions]
+en = "Drawing actions"
+ru = "Действия с рисунком"
+
+[not_drawn]
+with = ["why"]
+en = "Not drawn: {why}"
+ru = "Не нарисовано: {why}"
+
+[open_a_path]
+with = ["path"]
+en = "Open {path}"
+ru = "Открыть {path}"

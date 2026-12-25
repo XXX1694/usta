@@ -1,3 +1,5 @@
+use ade_words as say;
+
 use crate::widgets::Idle as _;
 use ade_core::{Cause, ContextUsage, TaskSession};
 use gpui_kit::component::button::Button;
@@ -16,8 +18,6 @@ use crate::tokens::{Type, space};
 use crate::words::Words as _;
 
 const COMPACT_AT: u8 = 70;
-const COMPACT: &str = "Compact";
-const COMPACT_HINT: &str = "Context is filling up: /compact";
 
 pub(super) fn context(
     session: &TaskSession,
@@ -33,7 +33,7 @@ pub(super) fn context(
     let compact = (fills_up(context) && !is_told_above).then(|| {
         compact_button(context, room, cx)
             .idle(cx, !enabled)
-            .tooltip(COMPACT_HINT)
+            .tooltip(say::session::context_is_filling_up())
             .on_click(cx.listener(|view, _, _, cx| {
                 view.run_command(COMMANDS[0].text, cx);
             }))
@@ -64,7 +64,7 @@ pub fn compact_button(context: ContextUsage, room: Room, cx: &App) -> Button {
     let label = match room {
         Room::Least => format!("{}%", context.percent()),
         Room::Tight => named(context),
-        _ => COMPACT.to_owned(),
+        _ => say::session::compact().to_owned(),
     };
     Button::new(ids::USAGE_COMPACT)
         .label(label)
@@ -72,7 +72,7 @@ pub fn compact_button(context: ContextUsage, room: Room, cx: &App) -> Button {
 }
 
 fn named(context: ContextUsage) -> String {
-    format!("Context {}%", context.percent())
+    say::session::context_share(context.percent())
 }
 
 pub fn context_figure(context: ContextUsage, cx: &App) -> Stateful<Div> {
@@ -81,10 +81,9 @@ pub fn context_figure(context: ContextUsage, cx: &App) -> Stateful<Div> {
 
 fn figure_in(room: Room, context: ContextUsage, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();
-    let whole = SharedString::from(format!(
-        "{} of {} tokens",
+    let whole = SharedString::from(say::session::tokens_of(
         format::tokens(context.used_tokens),
-        format::tokens(context.window_tokens)
+        format::tokens(context.window_tokens),
     ));
     div()
         .id(ids::USAGE_CONTEXT)

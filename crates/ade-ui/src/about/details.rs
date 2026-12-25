@@ -1,6 +1,7 @@
 use ade_bridge::readiness::{Account, ClaudeCode, Method, Readiness};
 use ade_core::veil::scrubbed;
 use ade_core::{Prefs, TaskSession};
+use ade_words::{Tongue, said_in};
 use gpui_kit::{App, Pixels, Size};
 
 use crate::cockpit::Cockpit;
@@ -44,6 +45,10 @@ fn trouble_of(session: &TaskSession) -> Option<String> {
     Some(format!("{}{code}", trouble.cause.brief()))
 }
 
+fn english(label: impl FnOnce() -> &'static str) -> &'static str {
+    said_in(Tongue::English, label)
+}
+
 impl Facts {
     pub(super) fn of(cockpit: &Cockpit, window: Size<Pixels>, cx: &App) -> Self {
         let state = cockpit.state();
@@ -68,7 +73,7 @@ impl Facts {
         troubles.dedup();
         let mut sessions: Vec<&'static str> = open
             .iter()
-            .map(|session| status_label(session.agent_status))
+            .map(|session| english(|| status_label(session.agent_status)))
             .collect();
         sessions.sort_unstable();
         Self {
@@ -103,8 +108,8 @@ impl Facts {
             format!(
                 "New sessions: {}, {}, {}",
                 default_model.label(),
-                default_effort.label(),
-                default_mode.label()
+                english(|| default_effort.label()),
+                english(|| default_mode.label())
             ),
             format!("Orchestrator: {}", on(*orchestrator)),
             format!("Projects: {}, {} connected", self.projects, self.connected),

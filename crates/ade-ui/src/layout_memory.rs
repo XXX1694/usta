@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use ade_core::{Layout, WindowPlace};
+use ade_core::{Layout, WindowPlace, time};
 use gpui_kit::{App, AppContext as _, Bounds, DisplayId, Global, Pixels, Size, Task, Window, px};
 
 use crate::outbox::Outbox;
@@ -17,6 +17,16 @@ struct AppLayout {
 
 impl Global for AppLayout {}
 
+impl AppLayout {
+    fn is_closed(&mut self) {
+        let now = time::now().timestamp_millis();
+        self.current.left_at.get_or_insert(now);
+        if let Some(file) = self.file.clone() {
+            self.outbox.put(file, self.current.clone());
+        }
+    }
+}
+
 pub fn install(file: Option<PathBuf>, current: Layout, cx: &mut App) {
     cx.set_global(AppLayout {
         current,
@@ -24,7 +34,9 @@ pub fn install(file: Option<PathBuf>, current: Layout, cx: &mut App) {
         ..AppLayout::default()
     });
     cx.on_app_quit(|cx| {
-        let outbox = cx.default_global::<AppLayout>().outbox.clone();
+        let kept = cx.default_global::<AppLayout>();
+        kept.is_closed();
+        let outbox = kept.outbox.clone();
         cx.background_spawn(async move {
             if let Some(Err(error)) = outbox.write() {
                 tracing::warn!(%error, "the window layout was not saved at quit");

@@ -295,11 +295,6 @@ ru = "В этой сессии агент не запущен"
 en = "Session, project or command"
 ru = "Сессия, проект или команда"
 
-[files]
-with = ["n: count"]
-en = { one = "{n} file", other = "{n} files" }
-ru = { one = "{n} файл", few = "{n} файла", many = "{n} файлов" }
-
 [not_any_more]
 en = "Not possible any more"
 ru = "Уже не получится"
@@ -381,3 +376,23 @@ ru = "Звуки выключены"
 [sounds_also]
 en = "sound mute quiet silence volume notification"
 ru = "звук тишина тихо громкость уведомление"
+
+[in_conversations]
+en = "In conversations"
+ru = "В разговорах"
+
+[in_the_archive]
+en = "Archived"
+ru = "В архиве"
+
+[searching]
+en = "Searching…"
+ru = "Идёт поиск…"
+
+[older_are_read]
+en = "Older conversations are still being read"
+ru = "Старые разговоры ещё читаются"
+
+[show_more]
+en = "Show more"
+ru = "Показать ещё"

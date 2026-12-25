@@ -1,3 +1,6 @@
+use std::net::Shutdown;
+use std::os::unix::net;
+
 use ade_terminal::{Command, Rgb};
 
 use super::*;
@@ -32,8 +35,10 @@ fn broken() -> Broken {
         tells: watch::Sender::new(None),
         unsaid: Unsaid::default(),
     };
-    let (ours, theirs) = UnixStream::pair().unwrap();
-    drop(theirs);
+    let (ours, _theirs) = net::UnixStream::pair().unwrap();
+    ours.shutdown(Shutdown::Write).unwrap();
+    ours.set_nonblocking(true).unwrap();
+    let ours = UnixStream::from_std(ours).unwrap();
     Broken {
         holder,
         to: ours.into_split().1,

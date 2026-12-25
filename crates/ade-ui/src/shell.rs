@@ -35,6 +35,7 @@ mod drops;
 mod holds;
 mod notes;
 mod slide;
+mod way_back;
 
 use slide::Slides;
 
@@ -54,7 +55,7 @@ pub struct Shell {
     kept_widths: (Pixels, Pixels),
     notifier: Notifier,
     _ages: Task<()>,
-    _subscriptions: [Subscription; 8],
+    _subscriptions: [Subscription; 9],
 }
 
 impl Shell {
@@ -95,7 +96,9 @@ impl Shell {
             cockpit.let_the_panel_wait_for_work(kept.panel_waits);
             cockpit.restore_pins(kept.pinned.clone(), cx);
             cockpit.restore_left_open(kept.left_open.clone(), cx);
+            cockpit.was_closed_at(kept.left_at);
         });
+        layout_memory::change(cx, |kept| kept.left_at = None);
         sidebar.update(cx, |sidebar, cx| {
             sidebar.restore_folded(&kept.folded, cx);
             sidebar.restore_commits(kept.commits_hidden, kept.commits_height.map(px), cx);
@@ -138,6 +141,7 @@ impl Shell {
                 }
             }),
             Self::lets_go_of_command(window, cx),
+            Self::leads_back_to_the_search(&cockpit, window, cx),
         ];
         let ages = ages::kept_fresh(&cockpit, &sidebar, cx);
         Self {
@@ -290,7 +294,11 @@ impl Render for Shell {
         } else if shown == CenterView::Settings {
             settings::settings(&self.cockpit, window, cx)
         } else {
-            home::home(&self.cockpit, window, cx)
+            let left_the_chat = self.session.read(cx).holds_the_keyboard(window, cx);
+            let by_the_mouse = !window.last_input_was_keyboard();
+            let is_free = left_the_chat || by_the_mouse || window.focused(cx).is_none();
+            let is_free = is_free && !window.has_active_dialog(cx);
+            home::home(&self.cockpit, is_free, window, cx)
         };
         let foot = match in_session {
             true => self.session.read(cx).foot_height(),
@@ -333,6 +341,7 @@ impl Render for Shell {
             .bg(theme.background)
             .text_color(theme.foreground)
             .on_modifiers_changed(cx.listener(Self::holds_a_key))
+            .capture_any_mouse_down(cx.listener(Self::stays_here))
             .on_drag_move(carried::wakes_the_pointer)
             .on_drag_move(cx.listener(Self::carried_over))
             .on_file_drop_exit(cx.listener(|shell, _, _, cx| shell.carried_away(cx)))
