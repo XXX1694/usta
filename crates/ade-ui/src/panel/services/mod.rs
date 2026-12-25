@@ -1,10 +1,15 @@
+mod acts;
+mod allow;
 mod lacks;
 mod list;
 mod log;
+mod menu;
 mod reader;
 mod row;
 mod told;
+mod trouble;
 
+use std::collections::HashSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use ade_core::ProjectId;
@@ -12,17 +17,24 @@ use ade_services::{News, Pace, Seen, Service, Watch};
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Context, Entity, KeyDownEvent, ListState, ScrollHandle, Subscription, Task, Window, div,
+    Context, Entity, EventEmitter, KeyDownEvent, ListState, ScrollHandle, Subscription, Task,
+    Window, div,
 };
 use tokio::sync::mpsc::unbounded_channel;
 
 use crate::cockpit::Cockpit;
 use crate::focus::Walk;
 use crate::ids;
+use acts::{Doing, Trouble};
+use allow::Asks;
 use log::OpenLog;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) struct Key(u64);
+
+pub struct Turned;
+
+impl EventEmitter<Turned> for ServicesView {}
 
 impl Key {
     fn of(service: &Service) -> Self {
@@ -42,18 +54,27 @@ pub struct ServicesView {
     shared: Vec<String>,
     watch: Option<Watch>,
     starting: Option<Task<()>>,
+    doing: Option<Doing>,
+    trouble: Option<Trouble>,
+    asks: Option<Asks>,
+    allowing: Option<Task<()>>,
+    stopped_by_hand: HashSet<Key>,
     log: Option<OpenLog>,
     reopens: Option<Key>,
     rows: ListState,
     walk: Walk<Key>,
     scroll: ScrollHandle,
     _hears: Option<Task<()>>,
-    _follows: Subscription,
+    _follows: [Subscription; 2],
 }
 
 impl ServicesView {
     pub fn new(cockpit: Entity<Cockpit>, cx: &mut Context<Self>) -> Self {
-        let follows = cx.observe(&cockpit, |this, _, cx| this.follow(cx));
+        let terminals = cockpit.read(cx).terminals().clone();
+        let follows = [
+            cx.observe(&cockpit, |this, _, cx| this.follow(cx)),
+            cx.observe(&terminals, |this, _, cx| this.hear_the_terminal(cx)),
+        ];
         Self {
             cockpit,
             of: None,
@@ -64,6 +85,11 @@ impl ServicesView {
             shared: Vec::new(),
             watch: None,
             starting: None,
+            doing: None,
+            trouble: None,
+            asks: None,
+            allowing: None,
+            stopped_by_hand: HashSet::new(),
             log: None,
             reopens: None,
             rows: Self::rows_of_a_log(cx),
@@ -91,6 +117,7 @@ impl ServicesView {
         } else {
             self.put_the_log_away();
         }
+        cx.emit(Turned);
         cx.notify();
     }
 
@@ -122,6 +149,9 @@ impl ServicesView {
             self.news = None;
             self.shows_others = false;
             self.reopens = None;
+            self.trouble = None;
+            self.asks = None;
+            self.stopped_by_hand.clear();
         }
         let cockpit = self.cockpit.read(cx);
         if let Some(news) = cockpit.pretended_services(project).cloned() {

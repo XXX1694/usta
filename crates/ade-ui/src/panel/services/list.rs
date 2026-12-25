@@ -25,7 +25,7 @@ fn quiet_line(text: String, cx: &Context<ServicesView>) -> Div {
 }
 
 impl ServicesView {
-    fn file(&self, cx: &Context<Self>) -> String {
+    pub(super) fn file(&self, cx: &Context<Self>) -> String {
         let project = self.of;
         let file = project.and_then(|project| self.cockpit.read(cx).compose_file_of(project));
         file.map(told::file_name).unwrap_or_default()
@@ -82,7 +82,9 @@ impl ServicesView {
             .pb(space::S4)
             .gap(space::S2)
             .children(self.unread(seen, cx))
+            .children(self.why(None, cx))
             .child(rows)
+            .children(self.question(cx))
             .children(self.shared(cx))
             .children(self.others(seen, window, cx))
             .into_any_element()

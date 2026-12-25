@@ -16,6 +16,18 @@ pub const SERVICE_LOG_SKIPPED: &str = "service-log-skipped";
 pub fn service_log_line(number: u64) -> ElementId {
     scoped("service-log-line", number.to_string())
 }
+pub const SERVICES_ALL: &str = "services-all";
+pub const SERVICES_ALLOW: &str = "services-allow";
+pub const SERVICES_OPEN_FILE: &str = "services-open-file";
+pub const SERVICES_QUESTION: &str = "services-question";
+pub const SERVICES_TERMINAL: &str = "services-terminal";
+pub const SERVICE_TROUBLE: &str = "service-trouble";
+pub fn service_start(name: &str) -> ElementId {
+    scoped("service-start", name.to_owned())
+}
+pub fn service_more(name: &str) -> ElementId {
+    scoped("service-more", name.to_owned())
+}
 pub fn service(name: &str) -> ElementId {
     scoped("service", name.to_owned())
 }

@@ -1,15 +1,46 @@
 use std::path::Path;
 
-use ade_services::{Condition, Port, Service};
+use ade_project::ProjectError;
+use ade_services::{Act, Condition, Port, Service};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, Hsla, div};
 
+use super::acts::{Trouble, Why};
+use super::trouble::first_line;
+use super::{Key, ServicesView};
 use crate::fill;
 use crate::tokens::size;
 use crate::widgets::{dot, inline_icon};
+
+const KILLED: i64 = 137;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Shown {
+    Is(Condition),
+    Stopping,
+    NotStarted,
+}
+
+impl ServicesView {
+    pub(super) fn shown(&self, service: &Service) -> Shown {
+        let was_stopped = self.stopped_by_hand.contains(&Key::of(service));
+        let is_ours = service.copy.is_none();
+        let is_in_trouble = is_ours && self.trouble_of(Some(&service.name)).is_some();
+        match self.covers(service) {
+            Some(Act::Stop(_) | Act::StopAll) => return Shown::Stopping,
+            Some(_) => return Shown::Is(Condition::Starting),
+            None => {}
+        }
+        match &service.condition {
+            Condition::Failed(KILLED) if was_stopped => Shown::Is(Condition::Stopped),
+            known if is_in_trouble && !known.is_up() => Shown::NotStarted,
+            known => Shown::Is(known.clone()),
+        }
+    }
+}
 
 fn circle(line: Hsla) -> Div {
     div()
@@ -19,16 +50,20 @@ fn circle(line: Hsla) -> Div {
         .border_color(line)
 }
 
-pub(super) fn sign(condition: &Condition, cx: &App) -> AnyElement {
+pub(super) fn sign(shown: &Shown, cx: &App) -> AnyElement {
     let theme = cx.theme();
+    let cross = || inline_icon(IconName::X).text_color(theme.danger);
+    let condition = match shown {
+        Shown::Is(condition) => condition,
+        Shown::Stopping => &Condition::Starting,
+        Shown::NotStarted => return cross().into_any_element(),
+    };
     match condition {
         Condition::Healthy | Condition::Running => dot(theme.success).into_any_element(),
         Condition::Starting => circle(theme.foreground).border_2().into_any_element(),
         Condition::Stopped => circle(fill::idle(cx)).border_1().into_any_element(),
         Condition::Failed(_) | Condition::Unhealthy | Condition::Restarting => {
-            inline_icon(IconName::X)
-                .text_color(theme.danger)
-                .into_any_element()
+            cross().into_any_element()
         }
         Condition::Paused | Condition::Dead | Condition::Unknown(_) => inline_icon(IconName::Minus)
             .text_color(fill::idle(cx))
@@ -36,7 +71,15 @@ pub(super) fn sign(condition: &Condition, cx: &App) -> AnyElement {
     }
 }
 
-pub(super) fn condition(condition: &Condition) -> String {
+pub(super) fn state(shown: &Shown) -> String {
+    match shown {
+        Shown::Is(known) => condition(known),
+        Shown::Stopping => say::services::stopping().to_owned(),
+        Shown::NotStarted => say::services::not_started().to_owned(),
+    }
+}
+
+fn condition(condition: &Condition) -> String {
     let said = match condition {
         Condition::Healthy => say::services::healthy(),
         Condition::Running => say::services::running(),
@@ -76,9 +119,20 @@ pub(super) fn name(service: &Service) -> String {
     }
 }
 
-pub(super) fn spoken(service: &Service) -> String {
+pub(super) fn could_not_be_kept(error: &ProjectError) -> Trouble {
+    Trouble {
+        of: None,
+        why: Why::Said(error.to_string()),
+    }
+}
+
+pub(super) fn spoken_trouble(trouble: &Trouble) -> String {
+    first_line(trouble)
+}
+
+pub(super) fn spoken(service: &Service, shown: &Shown) -> String {
     let ports = ports(&service.ports).map(say::services::spoken_port);
-    let parts = [name(service), condition(&service.condition)];
+    let parts = [name(service), state(shown)];
     parts
         .into_iter()
         .chain(ports)
@@ -115,14 +169,20 @@ mod tests {
 
     #[test]
     fn a_service_is_spoken_whole() {
+        let said = |service: &Service| {
+            let shown = Shown::Is(service.condition.clone());
+            spoken(service, &shown)
+        };
         let fell = service(Condition::Failed(3), vec![door(false)]);
-        assert_eq!(spoken(&fell), "api, failed, exit 3, port 8080");
+        assert_eq!(said(&fell), "api, failed, exit 3, port 8080");
+        let not_started = spoken(&fell, &Shown::NotStarted);
+        assert_eq!(not_started, "api, not started, port 8080");
         let open = service(Condition::Healthy, vec![door(true)]);
         let wanted = "api, healthy, port 8080, open to your network";
-        assert_eq!(spoken(&open), wanted);
+        assert_eq!(said(&open), wanted);
         let mut copy = service(Condition::Running, Vec::new());
         copy.copy = Some("/copies/percent-field".into());
-        assert_eq!(spoken(&copy), "api in percent-field, running");
+        assert_eq!(said(&copy), "api in percent-field, running");
     }
 
     #[test]

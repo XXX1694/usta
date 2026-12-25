@@ -39,7 +39,7 @@ pub struct Panel {
     review: changes::ReviewState,
     team: Entity<TeamView>,
     services: Entity<ServicesView>,
-    _subscriptions: [Subscription; 4],
+    _subscriptions: [Subscription; 5],
 }
 
 impl Panel {
@@ -73,6 +73,7 @@ impl Panel {
                     _ => {}
                 },
             );
+        let turned = cx.subscribe(&services, |_, _, _: &services::Turned, cx| cx.notify());
         let wanted = cx.subscribe(&cockpit, |this, _, file: &ShowFile, cx| {
             this.review.wanted = Some(file.clone());
             cx.notify();
@@ -86,7 +87,7 @@ impl Panel {
             review: changes::ReviewState::new(window, cx),
             team,
             services,
-            _subscriptions: [observer, changes, docks, wanted],
+            _subscriptions: [observer, changes, docks, wanted, turned],
         }
     }
 

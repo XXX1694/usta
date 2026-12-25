@@ -141,3 +141,148 @@ ru = "Лог не прочитан"
 [new_lines]
 en = "New lines"
 ru = "Новые строки"
+
+[start]
+en = "Start"
+ru = "Запустить"
+
+[start_all]
+en = "Start all"
+ru = "Запустить все"
+
+[stop]
+en = "Stop"
+ru = "Остановить"
+
+[stop_all]
+en = "Stop all"
+ru = "Остановить все"
+
+[restart]
+en = "Restart"
+ru = "Перезапустить"
+
+[shell]
+en = "Shell"
+ru = "Оболочка"
+
+[copy_address]
+en = "Copy address"
+ru = "Скопировать адрес"
+
+[more_about_it]
+en = "Service actions"
+ru = "Действия со службой"
+
+[stopping]
+en = "stopping"
+ru = "останавливается"
+
+[not_started]
+en = "not started"
+ru = "не запущена"
+
+[port_used_by_a_service]
+with = ["port", "name", "project"]
+en = "Port {port} is used by {name} of {project}."
+ru = "Порт {port} занят: {name} из {project}."
+
+[port_used_by_a_program]
+with = ["port", "name", "process"]
+en = "Port {port} is used by {name}, PID {process}."
+ru = "Порт {port} занят: {name}, PID {process}."
+
+[port_is_used]
+with = ["port"]
+en = "Port {port} is already used."
+ru = "Порт {port} уже занят."
+
+[stop_it_there]
+with = ["file"]
+en = "Stop it there, or change the port in {file}."
+ru = "Остановите её там или смените порт в {file}."
+
+[quit_that_program]
+with = ["file"]
+en = "Quit that program, or change the port in {file}."
+ru = "Закройте эту программу или смените порт в {file}."
+
+[open_terminal]
+en = "Open terminal"
+ru = "Открыть терминал"
+
+[allow_these]
+en = "Allow Usta to start these services?"
+ru = "Разрешить Usta запускать эти службы?"
+
+[file_changed]
+with = ["file"]
+en = "{file} changed since you allowed it"
+ru = "{file} изменился после вашего разрешения"
+
+[new_service]
+with = ["name"]
+en = "New service {name}"
+ru = "Новая служба {name}"
+
+[service_changed]
+with = ["name"]
+en = "{name} is set up in another way"
+ru = "Служба {name} настроена иначе"
+
+[service_is_gone]
+with = ["name"]
+en = "{name} is no longer there"
+ru = "Службы {name} больше нет"
+
+[controls_docker]
+with = ["name"]
+en = "{name} controls Docker on this Mac"
+ru = "{name} управляет Docker на этом Mac"
+
+[sees_outside]
+with = ["name", "folder"]
+en = "{name} sees {folder} outside the project"
+ru = "{name} видит {folder} вне проекта"
+
+[has_full_rights]
+with = ["name"]
+en = "{name} has full rights on this Mac’s Docker"
+ru = "{name} получает полные права в Docker"
+
+[shares_the_network]
+with = ["name"]
+en = "{name} shares the network of this Mac"
+ru = "{name} работает в сети этого Mac"
+
+[runs_here]
+with = ["name", "program"]
+en = "{name} runs {program} on this Mac itself"
+ru = "{name} запускает {program} прямо на этом Mac"
+
+[allow_and_start]
+en = "Allow and start"
+ru = "Разрешить и запустить"
+
+[open_the_file]
+en = "Open the file"
+ru = "Открыть файл"
+
+[ask_to_stop]
+with = ["name", "session"]
+en = "Stop {name}? {session} is working with it"
+ru = "Остановить {name}? С ней работает {session}"
+
+[ask_to_restart]
+with = ["name", "session"]
+en = "Restart {name}? {session} is working with it"
+ru = "Перезапустить {name}? С ней работает {session}"
+
+[ask_to_stop_all]
+with = ["session"]
+en = "Stop all? {session} is working with them"
+ru = "Остановить все? С ними работает {session}"
+
+[the_data_stays]
+en = "The data stays."
+ru = "Данные останутся."

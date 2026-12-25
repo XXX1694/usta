@@ -2,12 +2,14 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, ProjectId, TaskSession};
-use ade_services::{Docker, News, Page, Place, compose_file};
-use gpui_kit::{AppContext as _, Context, Task};
+use ade_core::{AgentStatus, ProjectId, SessionId, TaskSession};
+use ade_project::Approvals;
+use ade_services::{Docker, News, Order, Page, Place, compose_file};
+use gpui_kit::{App, AppContext as _, Context, Task, Window};
 
 use super::{Cockpit, PanelTab};
 use crate::closed::Part;
+use crate::terminals::{SERVICE_SHELL_TAB, SERVICES_TAB};
 
 pub type FindsDocker = Arc<dyn Fn() -> Option<Docker> + Send + Sync>;
 
@@ -136,6 +138,69 @@ impl Cockpit {
             .filter(|session| Some(session.id) != self.selected && is_at_work(session))
             .map(|session| session.shown_title().to_owned())
             .collect()
+    }
+
+    pub fn kept_approvals(&self) -> Option<Approvals> {
+        self.home().map(|home| Approvals::at(&home))
+    }
+
+    fn runs_an_order(
+        &mut self,
+        session: SessionId,
+        name: &'static str,
+        order: &Order,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.state.session(session).is_none() {
+            return false;
+        }
+        self.terminals.update(cx, |terminals, cx| {
+            terminals.run_line(session, &order.folder, name, &order.line, window, cx);
+        });
+        true
+    }
+
+    pub fn run_a_service_order(
+        &mut self,
+        session: SessionId,
+        order: &Order,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        self.runs_an_order(session, SERVICES_TAB, order, window, cx)
+    }
+
+    pub fn open_a_service_shell(
+        &mut self,
+        session: SessionId,
+        order: &Order,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let runs = self.runs_an_order(session, SERVICE_SHELL_TAB, order, window, cx);
+        self.turn_to_the_tab(session, SERVICE_SHELL_TAB, cx);
+        self.show_panel(PanelTab::Terminal, cx);
+        runs
+    }
+
+    fn turn_to_the_tab(&mut self, session: SessionId, name: &str, cx: &mut Context<Self>) {
+        self.terminals.update(cx, |terminals, cx| {
+            if let Some(tab) = terminals.named(session, name).map(|tab| tab.id) {
+                terminals.select(session, tab, cx);
+            }
+        });
+    }
+
+    pub fn has_a_services_terminal(&self, session: SessionId, cx: &App) -> bool {
+        let terminals = self.terminals.read(cx);
+        terminals.named(session, SERVICES_TAB).is_some()
+    }
+
+    pub fn show_the_services_terminal(&mut self, cx: &mut Context<Self>) {
+        if let Some(session) = self.selected {
+            self.turn_to_the_tab(session, SERVICES_TAB, cx);
+        }
     }
 
     pub fn look_for_services(&mut self, is_shown: bool, cx: &mut Context<Self>) {

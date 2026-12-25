@@ -1,19 +1,21 @@
-use ade_services::{Other, Service};
+use ade_services::{Act, Other, Service};
 use ade_words as say;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
+use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Div, MouseButton, Role, SharedString, TestSupportExt, Window, div,
 };
 
-use super::{Key, ServicesView, told};
+use super::{Key, ServicesView, menu, told};
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::surface::pointed_row;
 use crate::tokens::{Type, press, services, size, space};
+use crate::widgets::{Idle as _, ROW_GROUP};
 use crate::words::Words as _;
 
 fn figure(text: String, cx: &App) -> AnyElement {
@@ -29,6 +31,13 @@ fn figure(text: String, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
+fn apart(button: Button) -> Div {
+    h_flex()
+        .flex_none()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(button)
+}
+
 fn page(service: &Service, is_here: bool, cx: &App) -> Option<Div> {
     let page = service.page()?.page();
     let button = Button::new(ids::service_page(&told::name(service)))
@@ -40,15 +49,45 @@ fn page(service: &Service, is_here: bool, cx: &App) -> Option<Div> {
             cx.stop_propagation();
             cx.open_url(&page);
         });
-    Some(
-        h_flex()
-            .flex_none()
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(button),
-    )
+    Some(apart(button))
 }
 
 impl ServicesView {
+    fn start(&self, service: &Service, is_here: bool, cx: &mut Context<Self>) -> Option<Div> {
+        let is_ours = service.copy.is_none();
+        if service.condition.is_up() || !is_ours || self.covers(service).is_some() {
+            return None;
+        }
+        let name = service.name.clone();
+        let button = Button::new(ids::service_start(&name))
+            .label(say::services::start())
+            .word(cx.theme().foreground, cx)
+            .idle(cx, self.is_busy())
+            .mr(-press::PAD)
+            .tab_stop(is_here)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                this.act(Act::Start(name.clone()), window, cx);
+            }));
+        Some(apart(button))
+    }
+
+    fn more(&self, service: &Service, is_here: bool, cx: &mut Context<Self>) -> Div {
+        let slot = h_flex()
+            .flex_none()
+            .w(size::ICON)
+            .justify_center()
+            .mr(-space::S1);
+        if !menu::has_one(service) {
+            return slot;
+        }
+        let more = menu::more(service, cx.weak_entity());
+        slot.child(more.when(!is_here, |more| {
+            more.invisible()
+                .group_hover(ROW_GROUP, |more| more.visible())
+        }))
+    }
+
     pub(super) fn row(
         &self,
         service: &Service,
@@ -61,14 +100,17 @@ impl ServicesView {
         let theme = cx.theme();
         let (bright, quiet) = (theme.foreground, theme.muted_foreground);
         let name = SharedString::from(told::name(service));
-        let state = SharedString::from(told::condition(&service.condition));
+        let shown = self.shown(service);
+        let state = SharedString::from(told::state(&shown));
         let ports = told::ports(&service.ports).map(|ports| figure(ports, cx));
-        let page = page(service, is_here, cx);
+        let act = self.start(service, is_here, cx);
+        let act = act.or_else(|| page(service, is_here, cx));
+        let more = self.more(service, is_held, cx);
         let sign = h_flex()
             .flex_none()
             .size(size::ICON)
             .justify_center()
-            .child(told::sign(&service.condition, cx));
+            .child(told::sign(&shown, cx));
         let words = h_flex()
             .flex_1()
             .min_w(services::STATE)
@@ -108,7 +150,8 @@ impl ServicesView {
             .gap(space::S3)
             .when(is_open, |row| row.bg(fill::selected(cx)))
             .role(Role::Button)
-            .aria_label(told::spoken(service))
+            .group(ROW_GROUP)
+            .aria_label(told::spoken(service, &shown))
             .aria_expanded(is_open)
             .on_click(cx.listener(move |this, _, _, cx| this.turn_the_log(key, cx)))
             .keyboard_ring(cx)
@@ -116,9 +159,24 @@ impl ServicesView {
             .child(sign)
             .child(words)
             .children(ports)
-            .children(page)
+            .children(act)
+            .child(more)
             .when(is_held, |row| row.child(self.walk.sight_in(&self.scroll)));
-        self.walk.stop(key, row.test_support()).into_any_element()
+        let row = self.walk.stop(key, row.test_support());
+        let row = match menu::has_one(service) {
+            true => row
+                .context_menu(menu::menu(service, cx.weak_entity()))
+                .into_any_element(),
+            false => row.into_any_element(),
+        };
+        let name = service.name.as_str();
+        let why = self.why(Some(name).filter(|_| service.copy.is_none()), cx);
+        let why = why.filter(|_| service.copy.is_none());
+        v_flex()
+            .w_full()
+            .child(row)
+            .children(why)
+            .into_any_element()
     }
 }
 

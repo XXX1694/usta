@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{SessionId, Surface, TaskSession, TraceEvent, TracePayload};
+use ade_services::Act;
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -19,8 +20,8 @@ use crate::kept::kept;
 use crate::segmented::{Segment, segmented};
 use crate::shortcuts::ShowBoard;
 use crate::theme::layout;
-use crate::tokens::{size, space, width};
-use crate::widgets::{empty_state, inline_icon};
+use crate::tokens::{press, size, space, width};
+use crate::widgets::{Idle as _, empty_state, inline_icon};
 use crate::words::Words as _;
 
 pub(super) struct Stage {
@@ -177,19 +178,43 @@ pub(super) fn preview(
 }
 
 fn services(panel: &Panel, session: &TaskSession, cx: &Context<Panel>) -> AnyElement {
-    let strip = surfaces(panel, session, None, cx).map(|surfaces| {
+    let surfaces = surfaces(panel, session, None, cx);
+    let for_all = for_all(panel, cx);
+    let strip = (surfaces.is_some() || for_all.is_some()).then(|| {
         h_flex()
             .flex_none()
             .h(size::SUBBAR)
             .px(space::S5)
             .bg(cx.theme().background)
-            .child(surfaces)
+            .children(surfaces)
+            .child(div().flex_1())
+            .children(for_all)
     });
     v_flex()
         .size_full()
         .children(strip)
         .child(div().flex_1().min_h_0().child(kept(&panel.services)))
         .into_any_element()
+}
+
+fn for_all(panel: &Panel, cx: &Context<Panel>) -> Option<Button> {
+    let services = panel.services.read(cx);
+    let act = services.for_all()?;
+    let label = match act {
+        Act::StopAll => say::services::stop_all(),
+        _ => say::services::start_all(),
+    };
+    let view = panel.services.clone();
+    let button = Button::new(ids::SERVICES_ALL)
+        .label(label)
+        .word(cx.theme().muted_foreground, cx)
+        .idle(cx, services.is_busy())
+        .mr(-press::PAD)
+        .on_click(move |_, window, cx| {
+            let act = act.clone();
+            view.update(cx, |view, cx| view.asks_or_acts(act, window, cx));
+        });
+    Some(button)
 }
 
 fn steps_on(active: Surface, tabs: &[Surface], steps: &[Arc<TraceEvent>]) -> Vec<Arc<TraceEvent>> {
