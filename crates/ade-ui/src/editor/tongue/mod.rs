@@ -110,6 +110,10 @@ impl Tongues {
         self.standings.insert(key, standing);
     }
 
+    pub fn program_of(&self, path: &Path) -> Option<&'static str> {
+        Some(self.home(path)?.program)
+    }
+
     pub fn standing(&self, path: &Path) -> Option<&Standing> {
         self.standings.get(&self.home(path)?.key)
     }

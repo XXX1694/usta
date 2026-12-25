@@ -5,6 +5,7 @@ use std::sync::Arc;
 use ade_core::Program;
 use ade_lsp::Standing;
 use ade_ui::editor::desk::How;
+use ade_ui::editor::facts::{self, Facts, Place, Speaker, Speaks};
 use ade_ui::editor::reasons::Reason;
 use ade_ui::ids;
 use gpui_kit::TestAppContext;
@@ -236,4 +237,30 @@ fn symbols_and_references_are_found_in_the_palette(cx: &mut TestAppContext) {
     is_shut(&mut yard);
     let second = TWO.match_indices("total").nth(1).unwrap().0;
     assert_eq!(yard.cursor(), (second, second + 5));
+}
+
+#[gpui_kit::test]
+fn the_bar_below_hears_where_the_cursor_is_and_what_the_server_found(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &CRATE);
+    let nothing = yard.cx.update(|_, cx| facts::facts(cx));
+    assert_eq!(nothing, Facts::default());
+    yard.has_a_ready_server(TEXT);
+    yard.waits_for_one_mistake();
+    yard.presses("cmd-up down cmd-right");
+    let told = yard.cx.update(|_, cx| facts::facts(cx));
+    let letters = TEXT.lines().nth(1).unwrap().chars().count();
+    let place = Place {
+        line: 2,
+        letter: letters + 1,
+    };
+    let speaker = Speaker {
+        name: "rust-analyzer",
+        speaks: Speaks::Ready,
+        errors: 1,
+        first: Some("bad!".to_owned()),
+    };
+    assert_eq!((told.place, told.speaker), (Some(place), Some(speaker)));
+    yard.presses("cmd-e");
+    let nothing = yard.cx.update(|_, cx| facts::facts(cx));
+    assert_eq!(nothing, Facts::default(), "the chat stands in the middle");
 }

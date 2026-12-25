@@ -3,6 +3,7 @@ mod beside;
 pub mod desk;
 pub mod disk;
 pub mod document;
+pub mod facts;
 pub mod find;
 pub mod follow;
 mod glow;
