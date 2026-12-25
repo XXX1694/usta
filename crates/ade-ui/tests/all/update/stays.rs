@@ -126,10 +126,13 @@ fn the_old_version_says_why_it_is_back(cx: &mut TestAppContext) {
             "macOS said no",
             "Allow",
         ),
-        ("wrong signature\n", "Wrong signature", "Details"),
+        ("wrong signature\n", "Wrong signature", "Retry"),
         ("another version\n", "Did not work", "Retry"),
     ] {
         let told = comes_back_with(words, room.path(), cx);
-        assert_eq!(told, said(&format!("Usta 0.3, {line}"), act), "{words}");
+        assert_eq!(told, said(&format!("Usta 0.3, {line}"), line), "{words}");
+        click(ids::BAR_VERSION, cx);
+        assert_eq!(label(ids::QUESTION_ANSWER, cx), act, "{words}");
+        click(ids::QUESTION_CANCEL, cx);
     }
 }
