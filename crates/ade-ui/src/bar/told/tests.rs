@@ -143,8 +143,7 @@ fn agents_say_who_works_and_who_waits() {
 #[test]
 fn a_crowd_is_named_up_to_five() {
     let [english, russian] = said(&agents(9, 2, true), What::Agents).map(Option::unwrap);
-    assert_eq!(english.tip.len(), 6);
-    assert_eq!(english.tip[5], "and 6 more");
+    assert_eq!(english.tip[5..], ["and 6 more"]);
     assert_eq!(russian.tip[5], "и ещё 6");
 }
 
