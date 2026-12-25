@@ -22,6 +22,7 @@ use crate::glass;
 use crate::hearing::{Ear, Heard};
 use crate::instance;
 use crate::launch::Launch;
+use crate::look;
 use crate::offscreen;
 use crate::shell::Shell;
 use crate::stage;
@@ -299,6 +300,12 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
             smoke::arm(window, cx);
         }
         offscreen::put_the_pointer_aside(window, cx);
+        window
+            .observe_window_appearance(|_, cx| {
+                let choice = prefs::read(cx).look.clone();
+                look::follow(&choice, cx);
+            })
+            .detach();
         let shell = cx.new(|cx| Shell::new(Some(subscription), Some(bus.clone()), window, cx));
         let cockpit = shell.read(cx).cockpit().clone();
         let reading = launch.store_path().is_some();

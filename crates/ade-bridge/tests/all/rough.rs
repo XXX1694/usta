@@ -152,9 +152,9 @@ fn a_hundred_megabytes(path: &Path) {
 async fn guarded(rig: &Rig, session: &TaskSession) -> Duration {
     let began = Instant::now();
     let (status, _) = support::post(
-        rig.bridge.port(),
+        rig.bridge.port().unwrap(),
         "/ask/PreToolUse",
-        Some(rig.bridge.token()),
+        Some(&rig.bridge.token()),
         Some(&session.id.to_string()),
         &hook("PreToolUse", bash("toolu_guard", "ls")),
     )

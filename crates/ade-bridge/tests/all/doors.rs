@@ -123,7 +123,13 @@ pub async fn asks(rig: &Rig, ask: &str, body: Value) -> TcpStream {
         ("X-Usta-Ask", ask),
     ];
     let body = hook("PermissionRequest", body);
-    open_with(rig.bridge.port(), "/ask/PermissionRequest", &headers, &body).await
+    open_with(
+        rig.bridge.port().unwrap(),
+        "/ask/PermissionRequest",
+        &headers,
+        &body,
+    )
+    .await
 }
 
 pub fn allow(rig: &Rig, card: &TraceEvent) {
@@ -180,7 +186,7 @@ async fn status_without_a_body(port: u16, head: &str) -> String {
 #[tokio::test(flavor = "multi_thread")]
 async fn nobody_without_the_key_is_told_or_read_anything() {
     let rig = rig().await;
-    let port = rig.bridge.port();
+    let port = rig.bridge.port().unwrap();
     let session = rig.session.id.to_string();
     for route in [
         "/ask/Stop",

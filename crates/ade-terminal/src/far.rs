@@ -5,6 +5,7 @@ use alacritty_terminal::term::Term;
 use alacritty_terminal::vte::ansi::Processor;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
+use crate::color::Palette;
 use crate::event::TerminalEvent;
 use crate::grid_size::GridSize;
 use crate::proxy::{Order, Proxy, Shared, Way};
@@ -15,6 +16,7 @@ use crate::terminal::{Terminal, blank};
 pub enum FarOrder {
     Input(Vec<u8>),
     Resize(GridSize),
+    Palette(Palette),
     Leave,
     End,
 }
@@ -24,6 +26,7 @@ impl From<Order> for FarOrder {
         match order {
             Order::Input(bytes) => FarOrder::Input(bytes.into_owned()),
             Order::Resize(size) => FarOrder::Resize(size),
+            Order::Palette(palette) => FarOrder::Palette(palette),
             Order::Leave => FarOrder::Leave,
             Order::End => FarOrder::End,
         }

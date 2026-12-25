@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::io;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -8,7 +8,7 @@ use ade_core::{SessionId, TerminalId, WindowId};
 use ade_terminal::{FarEnd, FarOrder, SpawnOptions, Terminal, TerminalEvent};
 use tokio::io::AsyncWriteExt as _;
 use tokio::net::UnixStream;
-use tokio::net::unix::OwnedReadHalf;
+use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::sleep;
@@ -17,7 +17,7 @@ use crate::frame::{Frame, LONGEST_FROM_A_WINDOW};
 use crate::place::Place;
 use crate::serve::BUILD;
 use crate::start::enter;
-use crate::wire::{Hello, PROTOCOL, Spawn, ToHost, ToWindow, Welcome};
+use crate::wire::{Hello, PROTOCOL, Shades, Spawn, ToHost, ToWindow, Welcome};
 
 const FIRST_PAUSE: Duration = Duration::from_millis(100);
 const LONGEST_PAUSE: Duration = Duration::from_secs(5);
@@ -57,6 +57,7 @@ impl Link {
             ends: Arc::clone(&ends),
             given,
             tells,
+            unsaid: Unsaid::default(),
         };
         runtime.spawn(holder.holds());
         Self {
@@ -82,6 +83,7 @@ impl Link {
             let order = match order {
                 FarOrder::Input(bytes) => ToHost::Input(id, bytes),
                 FarOrder::Resize(size) => ToHost::Resize(id, size.into()),
+                FarOrder::Palette(palette) => ToHost::Palette(palette.into()),
                 FarOrder::Leave => ToHost::Detach(id),
                 FarOrder::End => ToHost::End(id),
             };
@@ -96,8 +98,20 @@ impl Link {
         held(&self.ends).insert(id, kept);
         let gone = || "the host is gone".to_owned();
         self.orders.send(ToHost::Spawn(spawn)).map_err(|_| gone())?;
+        let mut waited_for = WaitedFor(Some((self.orders.clone(), id)));
         begun.await.map_err(|_| gone())??;
+        waited_for.0 = None;
         Ok((terminal, events))
+    }
+}
+
+struct WaitedFor(Option<(mpsc::UnboundedSender<ToHost>, TerminalId)>);
+
+impl Drop for WaitedFor {
+    fn drop(&mut self) {
+        if let Some((orders, terminal)) = self.0.take() {
+            let _ = orders.send(ToHost::End(terminal));
+        }
     }
 }
 
@@ -108,6 +122,14 @@ struct Holder {
     ends: Ends,
     given: mpsc::UnboundedReceiver<ToHost>,
     tells: watch::Sender<Option<String>>,
+    unsaid: Unsaid,
+}
+
+#[derive(Default)]
+struct Unsaid {
+    order: Option<ToHost>,
+    ended: BTreeSet<TerminalId>,
+    palette: Option<Shades>,
 }
 
 enum Left {
@@ -165,6 +187,9 @@ impl Holder {
         for terminal in self.still_there(&welcome) {
             says(&mut to, &ToHost::Attach(terminal)).await?;
         }
+        for order in self.said_again(&welcome) {
+            self.gives(&mut to, order).await?;
+        }
         let left = loop {
             let is_waiting = self.is_a_frame_held_back();
             tokio::select! {
@@ -174,8 +199,7 @@ impl Holder {
                 },
                 order = self.given.recv() => match order {
                     Some(order) if self.fits(&order) => {
-                        self.notes(&order);
-                        says(&mut to, &order).await?;
+                        self.gives(&mut to, order).await?;
                     }
                     Some(_) => {}
                     None => break Left::ByUs,
@@ -204,7 +228,51 @@ impl Holder {
         told.map(|(id, _)| *id).collect()
     }
 
+    fn said_again(&mut self, welcome: &Welcome) -> Vec<ToHost> {
+        let live = welcome.terminals.iter().filter(|seen| seen.ended.is_none());
+        let live: BTreeSet<TerminalId> = live.map(|seen| seen.terminal).collect();
+        self.unsaid.ended.retain(|terminal| live.contains(terminal));
+        let palette = self.unsaid.palette.map(ToHost::Palette);
+        let ended = self.unsaid.ended.iter().copied().map(ToHost::End);
+        palette
+            .into_iter()
+            .chain(ended)
+            .chain(self.unsaid.order.take())
+            .collect()
+    }
+
+    async fn gives(&mut self, to: &mut OwnedWriteHalf, order: ToHost) -> io::Result<()> {
+        match &order {
+            ToHost::End(terminal) => {
+                self.unsaid.ended.insert(*terminal);
+            }
+            ToHost::Palette(shades) => self.unsaid.palette = Some(*shades),
+            _ => {}
+        }
+        if let Err(error) = says(to, &order).await {
+            self.was_not_said(order);
+            return Err(error);
+        }
+        self.notes(&order);
+        Ok(())
+    }
+
+    fn was_not_said(&mut self, order: ToHost) {
+        match &order {
+            ToHost::Input(terminal, bytes) => {
+                if let Some(kept) = held(&self.ends).get(terminal) {
+                    kept.end.was_not_given(bytes.len() as u64);
+                }
+            }
+            ToHost::Spawn(_) | ToHost::Resize(..) => self.unsaid.order = Some(order),
+            _ => {}
+        }
+    }
+
     fn fits(&self, order: &ToHost) -> bool {
+        if let ToHost::Palette(shades) = order {
+            return self.unsaid.palette.as_ref() != Some(shades);
+        }
         let ToHost::Input(terminal, bytes) = order else {
             return true;
         };
@@ -303,3 +371,6 @@ async fn says(to: &mut (impl tokio::io::AsyncWrite + Unpin), order: &ToHost) -> 
     let frame = order.frame().map_err(io::Error::other)?;
     to.write_all(&frame.bytes()?).await
 }
+
+#[cfg(test)]
+mod tests;

@@ -233,6 +233,11 @@ impl Seats {
         held(&self.sessions).clone()
     }
 
+    pub(crate) fn may_be_ended(&self, seat: &Seat) -> bool {
+        self.forgets_the_gone();
+        held(&self.sessions).contains(&seat.process())
+    }
+
     pub(crate) fn is_anybody_left(&self) -> bool {
         !held(&self.sessions).is_empty()
     }
@@ -313,6 +318,8 @@ mod tests {
         assert!(remembers(&leaves_one_behind));
         until("the first to be forgotten", || !remembers(&gone));
         assert_eq!(seats.everyone().len(), 2, "both can still be looked at");
+        assert!(!seats.may_be_ended(&gone), "its number may be another's");
+        assert!(seats.may_be_ended(&leaves_one_behind));
         until("the second to be forgotten", || {
             !remembers(&leaves_one_behind)
         });
