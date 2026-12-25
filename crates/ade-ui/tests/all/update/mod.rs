@@ -180,7 +180,7 @@ fn a_new_version_says_what_it_is_good_for(cx: &mut TestAppContext) {
     cx.update(|_, cx| {
         layout_memory::change(cx, |kept| kept.release_headlines = headlines.into());
     });
-    passes(1, cx);
+    passes(21, cx);
     let good_for = "Usta 0.3, Two chats side by side";
     assert_eq!(says(cx), said(good_for, "Update to 0.3"));
     click(ids::BAR_VERSION, cx);

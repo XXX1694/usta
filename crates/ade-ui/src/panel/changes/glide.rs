@@ -58,6 +58,12 @@ impl Glides {
     pub(super) fn stands_still(&mut self) {
         *self = Self::default();
     }
+
+    pub(super) fn fold_mark(&self, session: SessionId, path: &str, now: Instant) -> u128 {
+        let fold = self.folds.get(&(session, path.to_owned()));
+        let passed = fold.map(|fold| now.saturating_duration_since(fold.since));
+        passed.map_or(0, |passed| 1 + passed.min(OPENS).as_millis())
+    }
 }
 
 impl Panel {
@@ -72,14 +78,18 @@ impl Panel {
         let way = rows.bounds_for_item(at);
         let way = way.map(|file| file.top() - page.top() + over);
         let near = way.filter(|way| way.abs() <= page.size.height * FAR);
+        let last = rows.item_count().saturating_sub(1);
+        let left = rows.max_offset_for_scrollbar().y + rows.scroll_px_offset_for_scrollbar().y;
+        let left = rows.bounds_for_item(last).map(|_| left);
+        let ends_before = left.zip(near).is_some_and(|(left, way)| way > left);
         self.review.glides.glide = near.filter(|_| !cx.reduce_motion()).map(|way| Glide {
             to: at,
-            whole: way.into(),
+            whole: left.map_or(way, |left| way.min(left)).into(),
             gone: 0.0,
             since: now(cx),
             stands: rows.logical_scroll_top(),
         });
-        if near.is_none() {
+        if near.is_none() || ends_before {
             self.light_the_file(at, cx);
         }
         if self.review.glides.glide.is_none() {

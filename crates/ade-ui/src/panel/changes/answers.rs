@@ -57,6 +57,7 @@ pub(super) struct Shown {
     pub(super) button: Button,
     pub(super) ink: Hsla,
     pub(super) ground: Hsla,
+    pub(super) rests: Option<&'static str>,
 }
 
 fn ground_at(turn: Turn, pressed: Hsla, rests: Hsla) -> Hsla {
@@ -149,6 +150,12 @@ impl Panel {
         }
     }
 
+    pub(super) fn is_on_its_way_to_main(&self, session: SessionId, cx: &App) -> bool {
+        let own = self.review.answers.acting.get(&session);
+        let own = own.filter(|own| own.act == Act::MergePr);
+        own.is_some_and(|own| own.answer.turn(now(cx)).to == Stage::Does)
+    }
+
     pub(super) fn is_merging_the_pr(&self, session: SessionId, cx: &App) -> bool {
         let own = self.review.answers.acting.get(&session);
         let own = own.filter(|own| own.act == Act::MergePr);
@@ -162,12 +169,13 @@ impl Panel {
             button,
             ink,
             ground,
+            rests,
         } = shown;
         let own = self.review.answers.acting.get(&session);
         let own = own.map(|own| (own, own.answer.turn(now(cx))));
         let own = own.filter(|(own, turn)| own.act == act || turn.to == Stage::Rests);
         let turn = own.map_or(Turn::RESTS, |(_, turn)| turn);
-        let next = deed.word(Stage::Rests);
+        let next = rests.unwrap_or_else(|| deed.word(Stage::Rests));
         let deed = own.map_or(deed, |(own, _)| own.deed);
         let theme = cx.theme();
         let inks = Inks {

@@ -11,13 +11,18 @@ use crate::cockpit::{CenterView, Cockpit};
 use crate::panel::ServicesView;
 use crate::release::{self, Offered};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Spot {
+    pub line: usize,
+    pub column: usize,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Reading {
     pub server: Option<String>,
     pub errors: usize,
     pub first_error: Option<String>,
-    pub line: u32,
-    pub column: u32,
+    pub place: Option<Spot>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -52,7 +57,7 @@ impl Facts {
             agents: Agents::of(view),
             limits: plan.map_or_else(Limits::default, |plan| Limits::of(plan, time::now())),
             version: about::number(cx),
-            offered: release::offered(cockpit, cx),
+            offered: release::offered(cockpit, cx).filter(|_| release::has_room(cx)),
         }
     }
 }

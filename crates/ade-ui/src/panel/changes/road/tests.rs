@@ -121,7 +121,8 @@ fn the_road_leads_from_the_edits_to_the_merge() {
 fn a_failed_check_waits_at_the_pr_and_an_edit_leads_back_to_the_beginning() {
     let failed = || Some(followed(PrState::Open, "failed"));
     let stands = road(&sent(view(1)), false, failed()).unwrap();
-    assert!(stands.needs_you && stands.has_passed(2));
+    assert!(stands.needs_you);
+    assert_eq!(stands.stop(), Some(Stop::Pr), "the merge is not next yet");
     let again = road(&edited(sent(view(1))), false, failed()).unwrap();
     assert_eq!(again.stop(), Some(Stop::Commit));
     assert!(again.has_passed(2), "the PR is there all the while");
@@ -154,4 +155,6 @@ fn the_road_says_where_one_stands() {
     let merged = Some(followed(PrState::Merged, "passed"));
     let over = road(&sent(view(1)), false, merged).unwrap();
     assert_eq!(over.spoken(), "Merged");
+    let waits = over.before_its_end();
+    assert_eq!(waits.stop(), Some(Stop::Merged), "until the button says it");
 }

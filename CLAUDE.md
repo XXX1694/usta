@@ -1,6 +1,6 @@
 # Usta
 
-Usta is a native, GPU-accelerated Agentic Development Environment (ADE) written in Rust on GPUI Kit. The brain is the user's real interactive Claude Code CLI running in an embedded terminal dock; Usta surrounds it with a cross-project overview, a human-language activity feed, git review, live device / web / backend previews and deterministic gates. Usta observes the agent through Claude Code hooks, the status line, the transcript and git, and never types into an agent session on its own.
+Usta is a native, GPU-accelerated Agentic Development Environment (ADE) written in Rust on GPUI Kit. The brain is the user's real interactive Claude Code CLI running in an embedded terminal dock; Usta surrounds it with a cross-project overview, a human-language activity feed, git review, live device / web / backend previews and deterministic gates. Usta observes the agent through Claude Code hooks, the status line, the transcript and git, and on its own sends an agent only what a person put there or switched on before: the tasks of the queue, also by a schedule of theirs, one "continue" after a crash and after a limit, and the log of a failed check where the repair of a pull request was switched on. Nothing else, a test holds the list (`docs/VISION.md`, `ade-host/tests/all/ways.rs`).
 
 - Product vision: `docs/VISION.md`
 - Phases and acceptance criteria: `docs/ROADMAP.md`
