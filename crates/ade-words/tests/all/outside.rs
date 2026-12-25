@@ -130,7 +130,10 @@ pub fn is_word(text: &str) -> bool {
     if text.chars().all(is_plain) || bare.chars().all(is_a_key) || bare.chars().all(is_a_constant) {
         return false;
     }
-    let groups: Vec<&str> = bare.split([' ', '\n']).collect();
+    let groups = bare.split([' ', '\n']);
+    let groups: Vec<&str> = groups
+        .filter(|it| it.contains(char::is_alphabetic))
+        .collect();
     let follow = groups.windows(2).any(|pair| {
         let ends = pair[0].trim_end_matches([',', '.', ':', ';', '?', ')', '”', '’', '"']);
         let is_end = ends.chars().last().is_some_and(char::is_alphabetic);
@@ -327,6 +330,7 @@ fn the_guard_knows_a_word_from_a_name() {
         "Read-only",
         "On/Off",
         "Top 5",
+        "Over 4,000 characters",
     ] {
         assert!(is_word(word), "{word}");
     }

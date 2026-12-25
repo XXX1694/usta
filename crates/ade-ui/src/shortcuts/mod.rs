@@ -8,7 +8,9 @@ use crate::closed;
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::shell::Shell;
 use crate::toasts::{self, Toast};
-use crate::{about, command_palette, new_session, projects, quit, release};
+use crate::{about, command_palette, new_session, projects, quit, release, sounds};
+
+const SOUNDS: &str = "sounds";
 
 mod command;
 mod ide;
@@ -31,6 +33,7 @@ actions!(
         OpenPalette,
         OpenSettings,
         LookForUpdate,
+        ToggleSounds,
         GoHome,
         AddProject,
         TogglePanel,
@@ -40,6 +43,7 @@ actions!(
         ShowPreview,
         ShowBoard,
         ShowAbout,
+        ShowVersions,
         ShowTeam,
         NextSession,
         PreviousSession,
@@ -177,6 +181,10 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
         let cockpit = shell.read(cx).cockpit().clone();
         projects::pick_to_begin(&cockpit, window, cx);
     });
+    on::<ShowVersions>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        about::show(&cockpit, window, cx);
+    });
     on::<ShowAbout>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
         about::open(&cockpit, window, cx);
@@ -206,6 +214,10 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     });
     in_cockpit::<OpenSettings>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.show_settings(cx);
+    });
+    on::<ToggleSounds>(shell, handle, cx, |_, window, cx| {
+        let told = sounds::turn(cx);
+        toasts::push(Toast::info(told).key(SOUNDS), window, cx);
     });
     on::<LookForUpdate>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();

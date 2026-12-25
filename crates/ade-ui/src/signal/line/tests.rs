@@ -117,7 +117,7 @@ const EXPECTED: [Expected; 30] = [
         "16 has a plan",
         Sign::NeedsYou,
         "Plan ready to read",
-        "План готов, прочитайте",
+        "Прочтите план",
         None,
     ),
     (
@@ -138,7 +138,7 @@ const EXPECTED: [Expected; 30] = [
         "19 the checks failed",
         Sign::Failed,
         "Tests failed",
-        "Тесты упали",
+        "Тесты не прошли",
         None,
     ),
     (
@@ -159,7 +159,7 @@ const EXPECTED: [Expected; 30] = [
         "22 its limit is over",
         Sign::NeedsYou,
         "Your limit has reset",
-        "Лимит снова есть",
+        "Лимит восстановился",
         None,
     ),
     (
@@ -180,7 +180,7 @@ const EXPECTED: [Expected; 30] = [
         "25 ready and not checked",
         Sign::Ready,
         "Finished, not checked",
-        "Закончено, не проверено",
+        "Готово, не проверено",
         None,
     ),
     (
@@ -194,7 +194,7 @@ const EXPECTED: [Expected; 30] = [
         "27 only answered",
         Sign::Answered,
         "Answered, no files changed",
-        "Ответил, файлы не менял",
+        "Ответил без правок",
         None,
     ),
     (

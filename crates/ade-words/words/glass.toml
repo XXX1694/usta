@@ -4,7 +4,7 @@ ru = "Живой"
 
 [still]
 en = "Still"
-ru = "Замер"
+ru = "Без движения"
 
 [nothing_changes_on_screen]
 en = "Nothing changes on the screen"
@@ -28,7 +28,7 @@ ru = "Клавиши"
 
 [keys_go_here_esc]
 en = "Keys go here, Esc leaves"
-ru = "Клавиши идут сюда, Esc выйти"
+ru = "Клавиши идут сюда, Esc — выйти"
 
 [not_drawn]
 en = "Not drawn"

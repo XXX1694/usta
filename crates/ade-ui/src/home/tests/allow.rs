@@ -111,11 +111,19 @@ fn what_is_not_seen_whole_or_cannot_be_undone_is_answered_in_the_chat(cx: &mut T
         (lines(9), false),
         ("rm -rf build".to_owned(), false),
     ] {
-        let session = desk.waits_to_run(&command, &command);
+        let session = desk.waits_to_run("Run it", &command);
         let allow = desk.sees(ids::home_grant(session.id, "allow"));
         assert_eq!(allow, is_granted, "{command}");
         let answer = desk.sees(ids::home_answer(session.id));
         assert_eq!(answer, !is_granted, "{command}");
         desk.goes_on(&session);
     }
+}
+
+#[gpui_kit::test]
+fn a_name_of_several_lines_does_not_stop_the_window(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    let session = desk.session("Fix the total\nand the tax", AgentStatus::Working);
+    desk.hears(vec![told(&session)]);
+    assert!(desk.sees(ids::home_card(session.id)));
 }

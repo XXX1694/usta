@@ -56,7 +56,7 @@ ru = "Отменить эту правку"
 
 [push_and_open_pull]
 en = "Push and open a pull request"
-ru = "Запушить и открыть pull request"
+ru = "Запушить и открыть PR"
 
 [switch_to_branch_first]
 en = "Switch to a branch first"

@@ -9,7 +9,7 @@ use ade_core::{
     AgentStatus, BusEvent, BusQueue, CheckpointNews, EventBus, Proof, ProvenChange, SessionId,
     TaskSession, TraceEvent, TraceKind, TracePayload,
 };
-use ade_git::Checkpoints;
+use ade_git::{Checkpoints, GitError};
 use ade_project::safe::{private_folder, replace_as};
 use chrono::{DateTime, Utc};
 
@@ -20,6 +20,7 @@ const SETTLING: Duration = Duration::from_millis(400);
 struct Place {
     folder: PathBuf,
     is_at_work: bool,
+    stands: Option<PathBuf>,
 }
 
 struct Task {
@@ -68,9 +69,12 @@ impl Proofs {
         loop {
             match heard.recv().await {
                 Some(BusEvent::Session(session)) => {
+                    let known = places.remove(&session.id);
+                    let known = known.filter(|known| known.folder == session.project_root);
                     let place = Place {
                         folder: session.project_root.clone(),
                         is_at_work: is_at_work(&session),
+                        stands: known.and_then(|known| known.stands),
                     };
                     if place.is_at_work {
                         let others = tasks.iter_mut().filter(|(id, _)| **id != session.id);
@@ -78,10 +82,11 @@ impl Proofs {
                             task.beside.insert(place.folder.clone());
                         }
                     }
-                    places.insert(session.id, place);
+                    let place = places.entry(session.id).insert_entry(place).into_mut();
                     if has_come_to_rest(&session)
                         && let Some(task) = tasks.remove(&session.id)
                     {
+                        place.stands = Some(task.proof.stands_in().to_path_buf());
                         let due = Due {
                             session: session.id,
                             task,
@@ -100,11 +105,15 @@ impl Proofs {
                 Some(BusEvent::Trace(event)) => {
                     let session = event.session_id;
                     if let Some(asked) = asked_in(&event) {
+                        let before = tasks.remove(&session);
+                        let place = places.get(&session);
+                        let stands = match before {
+                            Some(task) => Some(task.proof.stands_in().to_path_buf()),
+                            None => place.and_then(|place| place.stands.clone()),
+                        };
+                        let folder = place.map(|place| place.folder.clone()).unwrap_or_default();
                         let proof = Proof::begins(session, asked, event.started_at);
-                        let folder = places
-                            .get(&session)
-                            .map(|place| place.folder.clone())
-                            .unwrap_or_default();
+                        let proof = proof.works_in(&folder, stands);
                         let beside = places
                             .iter()
                             .filter(|(id, place)| **id != session && place.is_at_work)
@@ -179,14 +188,35 @@ pub fn latest_proof(
     let written = fs::read_dir(kept).ok()?;
     let written = written.filter_map(|entry| Some(entry.ok()?.path()));
     let newest = written.filter(|file| file.extension().is_some_and(|end| end == "json"));
-    let mut proof: Proof = serde_json::from_slice(&fs::read(newest.max()?).ok()?).ok()?;
+    let page = newest.max()?;
+    let mut proof: Proof = serde_json::from_slice(&fs::read(&page).ok()?).ok()?;
+    let arrived = arrived_since(folder, proof.head.as_deref());
     let own = proof.changes.iter().map(|change| change.path.as_str());
-    let all: Vec<&str> = own.chain(files.iter().map(String::as_str)).collect();
-    let touched = last_touched(folder, all);
-    if let Some(at) = touched.filter(|at| *at > proof.ended_at) {
+    let all = own.chain(files.iter().map(String::as_str));
+    let touched = match &arrived {
+        Ok(arrived) => last_touched(folder, all.chain(arrived.iter().map(String::as_str))),
+        Err(_) => (proof.changed_at <= Some(proof.ended_at)).then(Utc::now),
+    };
+    if let Some(at) = touched.filter(|at| Some(*at) > proof.changed_at.max(Some(proof.ended_at))) {
         proof.may_have_changed(at);
+        remember(&page, &proof);
     }
     Some(proof)
+}
+
+fn arrived_since(folder: &Path, head: Option<&str>) -> Result<Vec<String>, GitError> {
+    let now = ade_git::stands_at(folder);
+    match head.filter(|head| now.as_deref().is_some_and(|now| now != *head)) {
+        Some(head) => ade_git::paths_since(folder, head),
+        None => Ok(Vec::new()),
+    }
+}
+
+fn remember(page: &Path, proof: &Proof) {
+    let written = serde_json::to_vec_pretty(proof).map_err(std::io::Error::from);
+    if let Err(error) = written.and_then(|whole| replace_as(page, &whole, Some(0o600))) {
+        tracing::warn!(%error, "a proof does not remember that something changed since");
+    }
 }
 
 fn paths(changes: &[ProvenChange]) -> impl Iterator<Item = &str> {
@@ -246,6 +276,7 @@ async fn write_down(home: PathBuf, bus: EventBus, due: Due) {
             proof.may_have_changed(at);
         }
         proof.changes = counted.unwrap_or(proof.changes);
+        proof.head = ade_git::stands_at(&task.folder);
         let shares = |other: &PathBuf| share_files(&task.folder, other, session);
         proof.shared = task.beside.iter().any(shares);
         if !proof.says_something() {
