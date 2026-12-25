@@ -25,6 +25,7 @@ mod history;
 mod looks;
 mod projects;
 mod stepper;
+mod themes;
 mod usta;
 
 fn switch(
@@ -189,7 +190,7 @@ fn claude_code(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
         [page::setting(
             say::settings::device_tools,
             Aside {
-                regret: Some(say::settings::device_tools_reach()),
+                regret: Some(say::settings::device_tools_reach().into()),
                 told: Some(say::settings::device_tools_told().into()),
             },
             switch(

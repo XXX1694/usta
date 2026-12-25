@@ -9,6 +9,7 @@ use gpui_kit::{App, AppContext as _, Global, Task, Window};
 
 use crate::fault::{Fault, about_settings};
 use crate::look;
+use crate::look::shelf::Shelf;
 use crate::outbox::Outbox;
 use crate::sight;
 use crate::text_size;
@@ -63,15 +64,18 @@ pub struct Loaded {
     pub prefs: Prefs,
     pub file: Option<PathBuf>,
     pub problem: Option<Problem>,
+    pub themes: Shelf,
 }
 
 impl Loaded {
     pub fn read(file: Option<PathBuf>) -> Self {
+        let themes = Shelf::beside(file.as_deref());
         let Some(file) = file else {
             return Self {
                 prefs: Prefs::default(),
                 file: None,
                 problem: None,
+                themes,
             };
         };
         match Prefs::load(&file) {
@@ -79,11 +83,13 @@ impl Loaded {
                 prefs,
                 file: Some(file),
                 problem: None,
+                themes,
             },
             Err(error) => Self {
                 prefs: Prefs::default(),
                 file: None,
                 problem: Some(error.into()),
+                themes,
             },
         }
     }
@@ -102,6 +108,7 @@ struct AppPrefs {
 impl Global for AppPrefs {}
 
 pub fn install(loaded: Loaded, cx: &mut App) {
+    cx.set_global(loaded.themes);
     follow_motion(loaded.prefs.reduce_motion, cx);
     tongue::follow(loaded.prefs.tongue, cx);
     text_size::follow(loaded.prefs.text_size, cx);

@@ -4,6 +4,8 @@ use ade_core::LookChoice;
 use ade_words as say;
 use gpui_kit::{App, WindowAppearance};
 
+use super::own::file_of;
+use super::shelf::Shelf;
 use super::{ActiveLook as _, Look, accent, native, usual, wear_as};
 use crate::offscreen;
 
@@ -42,13 +44,18 @@ pub fn name_of(id: &str) -> &'static str {
     }
 }
 
-pub fn chosen(choice: &LookChoice, is_night: bool) -> &'static Look {
+pub fn wanted(choice: &LookChoice, is_night: bool) -> (Option<&str>, &'static str) {
     let (wanted, otherwise) = match (choice.follows_system, is_night) {
         (false, _) => (&choice.theme, BLACK),
         (true, true) => (&choice.by_night, BLACK),
         (true, false) => (&choice.by_day, LIGHT),
     };
-    let wanted = wanted.as_deref().and_then(named);
+    (wanted.as_deref(), otherwise)
+}
+
+pub fn chosen(choice: &LookChoice, is_night: bool) -> &'static Look {
+    let (wanted, otherwise) = wanted(choice, is_night);
+    let wanted = wanted.and_then(named);
     wanted.or_else(|| named(otherwise)).unwrap_or_else(usual)
 }
 
@@ -60,7 +67,15 @@ pub fn follow(choice: &LookChoice, cx: &mut App) {
     if choice.follows_system {
         dress_the_app(None, cx);
     }
-    let look = chosen(choice, native::is_night(cx));
+    let is_night = native::is_night(cx);
+    let own = wanted(choice, is_night).0.filter(|id| file_of(id).is_some());
+    let kept = own.and_then(|id| Some(cx.try_global::<Shelf>()?.own(id)?.look.clone()));
+    let look = match kept {
+        Some(kept) => kept,
+        None if own.is_some() && cx.has_global::<Look>() => return,
+        None => chosen(choice, is_night).clone(),
+    };
+    let look = &look;
     if !choice.follows_system {
         dress_the_app(Some(look.is_dark), cx);
     }
@@ -78,7 +93,7 @@ fn dress_the_app(is_dark: Option<bool>, cx: &App) {
 }
 
 fn put_on(look: &Look, cx: &mut App) {
-    let is_worn = |worn: &Look| worn.id == look.id && worn.accent == look.accent;
+    let is_worn = |worn: &Look| worn.id == look.id && worn.is_like(look);
     if cx.has_global::<Look>() && is_worn(cx.look()) {
         return;
     }

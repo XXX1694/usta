@@ -56,6 +56,12 @@ fn config(look: &Look, bundled_fonts: bool) -> ThemeConfig {
         config.font_family = Some(UI_FONT.into());
         config.mono_font_family = Some(MONO_FONT.into());
     }
+    if let Some(words) = &look.fonts.words {
+        config.font_family = Some(words.clone().into());
+    }
+    if let Some(code) = &look.fonts.code {
+        config.mono_font_family = Some(code.clone().into());
+    }
     let Look {
         ground,
         line,
