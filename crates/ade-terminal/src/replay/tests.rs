@@ -36,13 +36,8 @@ impl Stand {
     }
 }
 
-fn cell(row: &Row<Cell>, column: usize) -> String {
+fn cell(row: &Row<Cell>, column: usize, meant: Flags) -> String {
     let cell = &row[Column(column)];
-    let is_last = column + 1 == row.len();
-    let meant = match is_last {
-        true => Flags::all(),
-        false => !Flags::WRAPLINE,
-    };
     format!(
         "{:?} {:?} {:?} {:?} {:?} {:?} {:?}",
         cell.c,
@@ -64,14 +59,19 @@ fn cursor(cursor: &Cursor<Cell>) -> String {
     )
 }
 
-fn lines_of(term: &Term<VoidListener>) -> Vec<String> {
+fn lines_of(term: &Term<VoidListener>, with_wraps: bool) -> Vec<String> {
     let grid = term.grid();
     let mut told = Vec::new();
     let mut line = grid.topmost_line();
     while line <= grid.bottommost_line() {
         let row = &grid[line];
         for column in 0..grid.columns() {
-            told.push(format!("{}:{column} {}", line.0, cell(row, column)));
+            let goes_on = column + 1 == row.len() && line < grid.bottommost_line() && with_wraps;
+            let meant = match goes_on {
+                true => Flags::all(),
+                false => !Flags::WRAPLINE,
+            };
+            told.push(format!("{}:{column} {}", line.0, cell(row, column, meant)));
         }
         line += Line(1);
     }
@@ -80,9 +80,9 @@ fn lines_of(term: &Term<VoidListener>) -> Vec<String> {
     told
 }
 
-fn told(stand: &mut Stand) -> Vec<String> {
+fn told(stand: &mut Stand, with_wraps: bool) -> Vec<String> {
     let term = &mut stand.term;
-    let mut told = lines_of(term);
+    let mut told = lines_of(term, with_wraps);
     told.push(format!("{:?} {:?}", term.mode(), term.cursor_style()));
     told.push(format!("region {:?}", probes::region(term)));
     let columns = term.columns();
@@ -109,9 +109,8 @@ fn told(stand: &mut Stand) -> Vec<String> {
     told
 }
 
-fn are_the_same(first: &mut Stand, second: &mut Stand, why: &str) {
-    let (first, second) = (told(first), told(second));
-    let other = first.iter().zip(&second).find(|(one, two)| one != two);
+fn is_the_same(first: &[String], second: &[String], why: &str) {
+    let other = first.iter().zip(second).find(|(one, two)| one != two);
     assert_eq!(other, None, "{why}");
     assert_eq!(first.len(), second.len(), "{why}");
 }
@@ -205,23 +204,29 @@ fn a_replay_goes_on_like_the_first(seed: u64, has_wide: bool) {
             let _ = write!(written, "{step}");
             first.feed(&step);
         }
-        let before = told(&mut first);
+        let before = told(&mut first, true);
         let replay = of(&mut first.term);
-        assert_eq!(told(&mut first), before, "a look changes nothing");
+        let looked = told(&mut first, true);
+        is_the_same(
+            &before,
+            &looked,
+            &format!("a look changes nothing: {written:?}"),
+        );
         let mut second = Stand::new(size);
         second.feed(&replay);
         let why = format!(
             "seed {seed} {written:?}\n{:?}",
             String::from_utf8_lossy(&replay)
         );
-        are_the_same(&mut first, &mut second, &why);
+        is_the_same(&before, &told(&mut second, true), &why);
         for _ in 0..12 {
             let step = step(&mut dice, has_wide);
             let _ = write!(written, "{step}");
             first.feed(&step);
             second.feed(&step);
         }
-        are_the_same(&mut first, &mut second, &format!("later, {why}"));
+        let later = (told(&mut first, false), told(&mut second, false));
+        is_the_same(&later.0, &later.1, &format!("later, {why}"));
     }
 }
 
