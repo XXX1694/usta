@@ -44,9 +44,7 @@ pub(super) fn bound(frame: Stateful<Div>, cx: &mut Context<SessionView>) -> Stat
             } else if view.goal.mode {
                 view.leave_goal_mode(cx);
                 cx.stop_propagation();
-            } else if view.leaves_it_as_it_was(window, cx) {
-                cx.stop_propagation();
-            } else if typing && view.stop_agent(cx) {
+            } else if view.leaves_it_as_it_was(window, cx) || typing && view.stop_agent(cx) {
                 cx.stop_propagation();
             }
         }))
