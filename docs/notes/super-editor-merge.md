@@ -3,6 +3,8 @@
 - A merge conflict is settled in Usta: mine on the left, theirs on the right, the result below, and the result can be edited. Mine, Theirs and Both are buttons and keys, the count says which place it is.
 - A merge can be given up at any moment: every file goes back to what it was. Work that nobody committed is never mixed into a merge.
 - A file deleted on one side, or a file that is no text, is settled as a whole.
+- Two files side by side are side by side again after a restart.
+- The way back (⌃-) returns to the very line a leap began at, even two lines away.
 
 ## Progress
 
