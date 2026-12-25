@@ -87,6 +87,7 @@ final	glab variable set KEY
 final	gh release upload v1 a.dmg --clobber
 final	gh issue delete 5
 final	op run -- gh pr merge 5
+final	find . -name '*.sh' -exec sh -c 'gh pr merge 5' {} +
 server	ssh h 'cd app && python manage.py migrate'
 server	kubectl exec web -- python manage.py migrate
 server	docker --context far compose exec web rails db:migrate
@@ -290,3 +291,4 @@ quiet	gcloud compute ssh vm --command=uptime
 quiet	PGHOST=localhost alembic upgrade head
 quiet	docker --context orbstack compose up -d
 quiet	docker --context prod exec web cat f
+quiet	find . -exec grep -l 'gh pr merge' {} +
