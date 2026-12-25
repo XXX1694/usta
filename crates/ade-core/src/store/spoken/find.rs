@@ -17,7 +17,7 @@ const BEST_OF_EACH: &str = "WITH hit AS (
     JOIN heard_events ON heard_events.place = heard_words.rowid
     WHERE heard_words MATCH ?1
 ), ranked AS (
-    SELECT *, ROW_NUMBER() OVER (
+    SELECT event_id, session_id, at, weight, ROW_NUMBER() OVER (
         PARTITION BY session_id ORDER BY weight, at DESC, place DESC
     ) AS rank FROM hit
 )

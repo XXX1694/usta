@@ -120,7 +120,11 @@ fn a_store_from_the_previous_version_opens_with_its_sessions_unchanged() {
         let connection = Connection::open(&path).unwrap();
         connection
             .execute_batch(
-                "ALTER TABLE sessions DROP COLUMN effort;
+                "DROP TABLE heard_words;
+                 DROP TABLE heard_events;
+                 DROP INDEX sessions_not_heard;
+                 ALTER TABLE sessions DROP COLUMN heard;
+                 ALTER TABLE sessions DROP COLUMN effort;
                  ALTER TABLE sessions DROP COLUMN orchestrates;
                  ALTER TABLE sessions DROP COLUMN given_title;
                  ALTER TABLE sessions DROP COLUMN archived;

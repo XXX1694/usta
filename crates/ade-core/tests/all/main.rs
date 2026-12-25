@@ -31,6 +31,7 @@ mod proof;
 mod scenes;
 mod serialization;
 mod spoken;
+mod spoken_weight;
 mod store;
 mod store_cockpit;
 mod store_history;

@@ -78,6 +78,9 @@ impl Store {
     }
 
     pub fn hear_older(&self, hearing: &mut Hearing, at_once: usize) -> Result<bool, StoreError> {
+        if self.hurry.is_leaving() {
+            return Ok(false);
+        }
         let mut connection = self.lock()?;
         let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let next = || {

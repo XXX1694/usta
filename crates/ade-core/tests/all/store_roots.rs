@@ -99,7 +99,11 @@ fn an_older_store_with_duplicate_folders_keeps_the_oldest_project_and_its_sessio
         let connection = Connection::open(&path).unwrap();
         connection
             .execute_batch(
-                "DROP INDEX projects_by_root;
+                "DROP TABLE heard_words;
+                 DROP TABLE heard_events;
+                 DROP INDEX sessions_not_heard;
+                 ALTER TABLE sessions DROP COLUMN heard;
+                 DROP INDEX projects_by_root;
                  ALTER TABLE sessions DROP COLUMN effort;
                  ALTER TABLE sessions DROP COLUMN orchestrates;
                  ALTER TABLE sessions DROP COLUMN given_title;
