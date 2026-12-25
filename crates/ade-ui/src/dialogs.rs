@@ -11,6 +11,7 @@ use crate::fill;
 use crate::folio::{blank, measure, parted};
 use crate::ids;
 use crate::look::ActiveLook as _;
+use crate::text_size::within;
 use crate::theme::layout;
 use crate::tokens::{Type, press, radius, space};
 use crate::widgets::mono;
@@ -227,7 +228,7 @@ fn open<B: IntoElement + 'static>(
     window: &mut Window,
     cx: &mut App,
 ) {
-    window.open_alert_dialog(cx, move |alert, _, cx| {
+    window.open_alert_dialog(cx, move |alert, window, cx| {
         let (confirmed, refused) = (Rc::clone(&choice.answered), choice.no.clone());
         let other = choice.other.clone();
         alert
@@ -236,7 +237,7 @@ fn open<B: IntoElement + 'static>(
             .bg(cx.theme().popover)
             .px(space::S6)
             .py(space::S5)
-            .width(layout::ALERT_WIDTH)
+            .width(within(layout::ALERT_WIDTH, window))
             .title(title.clone())
             .description(body(cx))
             .footer(buttons(&choice, cx))
@@ -299,7 +300,7 @@ fn buttons(choice: &Choice, cx: &App) -> impl IntoElement + use<> {
     parted(answers, Some(cancel.into_any_element()))
 }
 
-pub fn form(dialog: Dialog, title: &'static str, cx: &App) -> Dialog {
+pub fn form(dialog: Dialog, title: &'static str, window: &Window, cx: &App) -> Dialog {
     let head = div()
         .pl(measure::LABEL + measure::LABEL_GAP)
         .type_title()
@@ -310,7 +311,7 @@ pub fn form(dialog: Dialog, title: &'static str, cx: &App) -> Dialog {
         .bg(cx.theme().popover)
         .px(space::S6)
         .py(space::S5)
-        .w(layout::DIALOG_WIDTH)
+        .w(within(layout::DIALOG_WIDTH, window))
         .close_button(false)
         .title(head)
 }

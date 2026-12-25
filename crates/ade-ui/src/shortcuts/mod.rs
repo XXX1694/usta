@@ -14,11 +14,13 @@ mod command;
 mod ide;
 mod menu;
 mod step;
+mod text;
 
 pub use command::{Command, commands, every_command, the_palette};
 pub use ide::*;
 pub use menu::*;
 pub use step::*;
+pub use text::{LargerText, SmallerText, UsualText};
 
 actions!(
     usta,
@@ -76,7 +78,8 @@ pub fn bind_keys(cx: &mut App) {
     let all = own
         .into_iter()
         .chain(ide::bindings())
-        .chain(menu::bindings());
+        .chain(menu::bindings())
+        .chain(text::bindings());
     cx.bind_keys(closed::open_bindings(all));
 }
 

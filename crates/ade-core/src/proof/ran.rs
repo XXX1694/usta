@@ -1,4 +1,4 @@
-use super::shell::{Statement, Step, statements};
+use crate::shell::{Statement, Step, statements};
 
 const RUNNERS: [&str; 41] = [
     "cargo test",

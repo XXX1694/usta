@@ -7,7 +7,7 @@ pub(super) fn at_its_widest(told: &str) -> String {
     told.replace(|letter: char| letter.is_ascii_digit(), WIDEST)
 }
 
-pub(super) fn width_of(
+pub(crate) fn width_of(
     text: &str,
     size: Pixels,
     weight: FontWeight,

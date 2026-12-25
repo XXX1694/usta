@@ -1,3 +1,4 @@
+use ade_words::Told;
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -62,38 +63,47 @@ const OF_ONE_AGENT: [Cause; 13] = [
 
 impl Cause {
     pub fn told_by(brief: &str) -> Option<Self> {
+        let told = Told::exactly(brief.trim())?;
         let mut known = OF_ONE_AGENT.iter();
-        known.find(|cause| cause.brief() == brief.trim()).cloned()
+        known.find(|cause| cause.told() == told).cloned()
     }
 
-    pub fn brief(&self) -> &'static str {
+    pub fn told(&self) -> Told {
         match self {
-            Cause::Limit(Limit::Spend) => "Spend limit reached",
-            Cause::Limit(_) => "Plan limit used up",
-            Cause::Overloaded => "Claude is overloaded",
-            Cause::ServerFault => "Claude had a server error",
-            Cause::SignedOut => "Not signed in",
-            Cause::SignInExpired => "Sign-in expired",
-            Cause::AccountRefused => "This account is not allowed",
-            Cause::AccountOnHold => "Account on hold",
-            Cause::KeyRefused => "API key not accepted",
-            Cause::Billing => "Payment problem",
-            Cause::Offline => "No connection to Claude",
-            Cause::ModelMissing => "Model not available",
-            Cause::ContextFull => "Conversation too long",
-            Cause::AnswerTooLong => "Answer cut off",
-            Cause::Refused => "Request not accepted",
-            Cause::CloudAccess => "No access to your cloud",
-            Cause::Unknown => "Stopped, reason unknown",
-            Cause::NotInstalled => "Claude Code is not installed",
-            Cause::NotStarted => "Claude Code did not start",
-            Cause::FolderMissing => "Project folder is missing",
-            Cause::FolderRefused => "Folder not trusted",
-            Cause::ConversationGone => "Conversation is gone",
-            Cause::Crashed { .. } => "Claude Code closed with an error",
-            Cause::Killed { .. } => "Claude Code was stopped",
-            Cause::Cut => "Usta closed while it worked",
+            Cause::Limit(Limit::Spend) => Told::SpendLimit,
+            Cause::Limit(_) => Told::PlanLimit,
+            Cause::Overloaded => Told::Overloaded,
+            Cause::ServerFault => Told::ServerError,
+            Cause::SignedOut => Told::SignedOut,
+            Cause::SignInExpired => Told::SignInExpired,
+            Cause::AccountRefused => Told::AccountNotAllowed,
+            Cause::AccountOnHold => Told::AccountOnHold,
+            Cause::KeyRefused => Told::KeyNotAccepted,
+            Cause::Billing => Told::PaymentProblem,
+            Cause::Offline => Told::Offline,
+            Cause::ModelMissing => Told::ModelMissing,
+            Cause::ContextFull => Told::ConversationTooLong,
+            Cause::AnswerTooLong => Told::AnswerCutOff,
+            Cause::Refused => Told::RequestRefused,
+            Cause::CloudAccess => Told::NoCloudAccess,
+            Cause::Unknown => Told::StoppedUnknown,
+            Cause::NotInstalled => Told::NotInstalled,
+            Cause::NotStarted => Told::NotStarted,
+            Cause::FolderMissing => Told::FolderMissing,
+            Cause::FolderRefused => Told::FolderNotTrusted,
+            Cause::ConversationGone => Told::ConversationGone,
+            Cause::Crashed { .. } => Told::Crashed,
+            Cause::Killed { .. } => Told::Killed,
+            Cause::Cut => Told::UstaClosed,
         }
+    }
+
+    pub fn brief(&self) -> String {
+        self.told().in_english()
+    }
+
+    pub fn said(&self) -> String {
+        self.told().say()
     }
 
     pub fn ended_the_agent(&self) -> bool {
@@ -262,7 +272,7 @@ mod tests {
     #[test]
     fn a_cause_is_known_by_its_short_words() {
         for cause in OF_ONE_AGENT {
-            assert_eq!(Cause::told_by(cause.brief()), Some(cause));
+            assert_eq!(Cause::told_by(&cause.brief()), Some(cause));
         }
         assert_eq!(Cause::told_by("The tests are red"), None);
     }

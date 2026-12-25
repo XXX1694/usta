@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ade_core::{
     BusEvent, BusQueue, EventBus, SessionId, Stage, TaskSession, ToolStatus, TraceEvent, TraceKind,
@@ -201,6 +201,48 @@ async fn a_card_reaches_the_window_however_long_it_is_and_however_far_it_fell_be
         }
     }
     assert_eq!(cards, ["card late", "card long"]);
+}
+
+#[tokio::test]
+async fn a_refusal_lost_with_the_connection_is_told_with_the_welcome() {
+    let house = House::stands().await;
+    let (id, mut letters) = (WindowId::new(), Letters::default());
+    let mut window = house.lets_in(id).await;
+    let plain = letters.writes(&state("plain")).unwrap();
+    let answer = letters.writes(&reply("guessed")).unwrap();
+    window.says(plain).await;
+    window.says(answer).await;
+    drop(window);
+    let begun = Instant::now();
+    let again = loop {
+        let again = house.lets_in(id).await;
+        if again.welcome.heard == 2 {
+            break again;
+        }
+        assert!(begun.elapsed() < PATIENCE);
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    };
+    assert_eq!(again.welcome.refused, [2]);
+    let lost = letters.were_refused(&again.welcome.refused);
+    assert_eq!(lost.iter().map(name).collect::<Vec<_>>(), ["guessed"]);
+    assert!(letters.again(again.welcome.heard).is_empty());
+}
+
+#[tokio::test]
+async fn a_card_of_a_deleted_session_is_shown_to_nobody() {
+    let house = House::stands().await;
+    let card = card("late", "make".to_owned());
+    let BusEvent::Trace(row) = &card else {
+        panic!("a card is a row");
+    };
+    let session = row.session_id;
+    house.bus.publish(card.clone());
+    let mut window = house.lets_in(WindowId::new()).await;
+    assert_eq!(told(&mut window).await, "card late");
+    house.bus.publish(BusEvent::SessionDeleted(session));
+    let mut next = house.lets_in(WindowId::new()).await;
+    house.bus.publish(state("after it"));
+    assert_eq!(told(&mut next).await, "after it");
 }
 
 #[tokio::test]

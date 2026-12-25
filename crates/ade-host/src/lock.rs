@@ -1,9 +1,10 @@
-use std::fs::{File, TryLockError};
+use std::fs::{self, File, TryLockError};
 use std::io::{self, Read as _, Seek as _, Write as _};
 use std::os::unix::net::UnixStream;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::caller::Peer;
 use crate::files::{mark, mark_of, own_file};
 use crate::place::Place;
 
@@ -33,6 +34,13 @@ fn signs(file: &mut File) -> io::Result<()> {
     writeln!(file, "{}", std::process::id())
 }
 
+fn is_answered(place: &Place) -> bool {
+    let answers = UnixStream::connect(&place.socket).ok();
+    let program = std::env::current_exe().ok();
+    let peer = answers.as_ref().and_then(Peer::of);
+    peer.is_some_and(|peer| peer.is_the_host(program.as_deref()))
+}
+
 pub fn claim(place: &Place) -> io::Result<Option<Lock>> {
     place.is_made()?;
     let folder = File::open(&place.folder)?;
@@ -41,7 +49,7 @@ pub fn claim(place: &Place) -> io::Result<Option<Lock>> {
         return Ok(None);
     }
     let is_the_same = mark_of(&place.lock()) == Some(mark(&file.metadata()?));
-    if !is_the_same || UnixStream::connect(&place.socket).is_ok() {
+    if !is_the_same || is_answered(place) {
         return Ok(None);
     }
     signs(&mut file)?;
@@ -55,16 +63,23 @@ impl Lock {
         if is_there && has_its_folder {
             return Ok(false);
         }
-        place.is_made()?;
-        let folder = File::open(&place.folder)?;
+        if !has_its_folder {
+            place.is_made()?;
+            let folder = File::open(&place.folder)?;
+            if is_taken(&folder, false)? {
+                return Err(io::ErrorKind::ResourceBusy.into());
+            }
+            self.folder = folder;
+        }
+        match fs::remove_file(place.lock()) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
         let mut file = own_file(&place.lock())?;
-        if (!has_its_folder && is_taken(&folder, false)?) || is_taken(&file, false)? {
+        if is_taken(&file, false)? {
             return Err(io::ErrorKind::ResourceBusy.into());
         }
         signs(&mut file)?;
-        if !has_its_folder {
-            self.folder = folder;
-        }
         self.file = file;
         Ok(true)
     }
@@ -76,7 +91,7 @@ pub fn claim_or_find(place: &Place) -> io::Result<Option<Lock>> {
         if let Some(lock) = claim(place)? {
             return Ok(Some(lock));
         }
-        if UnixStream::connect(&place.socket).is_ok() {
+        if is_answered(place) {
             return Ok(None);
         }
         thread::sleep(LOOKS_EVERY);

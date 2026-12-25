@@ -90,6 +90,10 @@ impl FarEnd {
         self.shared.wake();
     }
 
+    pub fn was_not_given(&self, bytes: u64) {
+        self.shared.emit(TerminalEvent::NotTyped(bytes));
+    }
+
     pub fn ended(&self, code: Option<i32>, signal: Option<i32>) {
         if let Some(signal) = signal {
             self.shared.emit(TerminalEvent::Signalled(signal));

@@ -79,7 +79,9 @@ use crate::cockpit::{Change, Cockpit};
 use crate::column_head;
 use crate::focus::Walk;
 use crate::ids;
+use crate::look::Look;
 use crate::motion::{Edge, Reveal, Toggles};
+use crate::text_size;
 use crate::theme::layout;
 use crate::tokens::{sheet as paper, size, space};
 use crate::widgets::quiet;
@@ -146,6 +148,9 @@ impl SessionView {
         let desk = cockpit.read(cx).desk().clone();
         let list = ListState::new(0, ListAlignment::Top, layout::LIST_OVERDRAW);
         list.set_follow_mode(FollowMode::Tail);
+        text_size::keeps_its_rows_whole(&list, cx);
+        cx.observe_global::<Look>(|this, _| this.pastes.clear())
+            .detach();
         let subscriptions =
             [
                 cx.observe_in(&cockpit, window, |this, _, window, cx| {

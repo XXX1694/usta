@@ -1,0 +1,73 @@
+[done_in]
+with = ["time"]
+en = "Done in {time}"
+ru = "Готово за {time}"
+
+[starting]
+en = "Claude Code is starting"
+ru = "Claude Code запускается"
+
+[still_starting]
+en = "Claude Code is still starting"
+ru = "Claude Code всё ещё запускается"
+
+[ended]
+en = "Session ended"
+ru = "Сессия завершена"
+
+[never_begun]
+en = "Nothing was said in this session"
+ru = "В этой сессии ничего не сказано"
+
+[worktree_taken]
+en = "Another session holds the worktree. Resume when it is done."
+ru = "Рабочая копия занята другой сессией. Возобновите, когда та закончит."
+
+[worktree_gone]
+en = "The worktree was removed, its branch is still there"
+ru = "Рабочая копия удалена, её ветка на месте"
+
+[working]
+en = "Working"
+ru = "Работает"
+
+[verb]
+with = ["verb"]
+en = "{verb}…"
+ru = "{verb}…"
+
+[forging]
+en = "Forging"
+ru = "Куёт"
+
+[tempering]
+en = "Tempering"
+ru = "Закаляет"
+
+[chiseling]
+en = "Chiseling"
+ru = "Тешет"
+
+[measuring]
+en = "Measuring twice"
+ru = "Семь раз мерит"
+
+[joining]
+en = "Joining"
+ru = "Подгоняет"
+
+[sanding]
+en = "Sanding"
+ru = "Шлифует"
+
+[sharpening]
+en = "Sharpening"
+ru = "Точит"
+
+[weaving]
+en = "Weaving"
+ru = "Плетёт"
+
+[polishing]
+en = "Polishing"
+ru = "Наводит блеск"
