@@ -159,19 +159,16 @@ pub fn merge_here(root: &Path, other: &str) -> Result<Begun, GitError> {
                 let left = left.into_iter().map(|parted| parted.path);
                 return Ok(Begun::Parted(left.collect()));
             }
-            steps_back(&git, is_begun);
-            Err(failure(&merge, &output))
+            Err(steps_back(&git, is_begun, failure(&merge, &output)))
         }
-        Err(error) => {
-            steps_back(&git, is_begun);
-            Err(error)
-        }
+        Err(error) => Err(steps_back(&git, is_begun, error)),
     }
 }
 
-fn steps_back(git: &Git<'_>, is_begun: bool) {
-    if is_begun && let Err(error) = git.run(&["merge", "--abort"]) {
-        tracing::warn!(kind = %error.in_short(), "a merge that failed was not taken back");
+fn steps_back(git: &Git<'_>, is_begun: bool, stopped: GitError) -> GitError {
+    match is_begun && git.run(&["merge", "--abort"]).is_err() {
+        true => GitError::PartlyThere(Box::new(stopped)),
+        false => stopped,
     }
 }
 
@@ -294,9 +291,16 @@ mod tests {
 
     #[test]
     fn a_file_is_told_by_who_still_has_it() {
-        let listing = "100644 aa 1\tboth.rs\0100644 bb 2\tboth.rs\0100644 cc 3\tboth.rs\0\
-                       100644 aa 1\tmine only.rs\0100644 bb 2\tmine only.rs\0\
-                       100644 cc 3\ttheirs.rs\0100644 aa 1\tgone.rs\0";
+        let listing = [
+            "100644 aa 1\tboth.rs",
+            "100644 bb 2\tboth.rs",
+            "100644 cc 3\tboth.rs",
+            "100644 aa 1\tmine only.rs",
+            "100644 bb 2\tmine only.rs",
+            "100644 cc 3\ttheirs.rs",
+            "100644 aa 1\tgone.rs",
+        ]
+        .join("\0");
         let found = staged(listing.as_bytes());
         let found: Vec<(&str, Sides)> = found.iter().map(|it| (&*it.path, it.sides)).collect();
         let wanted = [
