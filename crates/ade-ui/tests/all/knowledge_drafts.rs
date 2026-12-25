@@ -17,6 +17,16 @@ fn stands(id: &'static str, cx: &mut VisualTestContext) -> bool {
     cx.update(|window, _| window.try_find(id).is_some())
 }
 
+fn makes_a_rule(reader: &Reader, cx: &mut VisualTestContext) {
+    let lines = reader.lines(cx);
+    let rule = lines
+        .iter()
+        .find(|line| matches!(line.act, Act::AddRule(_)));
+    let rule = rule.expect("a decision can become a rule");
+    click(ids::knowledge_row(&rule.id), cx);
+    frame(cx);
+}
+
 fn a_rule_left_unsaved(cx: &mut TestAppContext) -> (Reader, PathBuf, &mut VisualTestContext) {
     let decided = ".ade/decisions/2026-12-25-tea.md";
     let (reader, cx) = reader(|project, _| drop(write(project, decided, TEA)), cx);
@@ -26,13 +36,7 @@ fn a_rule_left_unsaved(cx: &mut TestAppContext) -> (Reader, PathBuf, &mut Visual
     frame(cx);
     reader.unfold(Fold::Decisions, cx);
     reader.press("Tea at four", cx);
-    let lines = reader.lines(cx);
-    let rule = lines
-        .iter()
-        .find(|line| matches!(line.act, Act::AddRule(_)));
-    let rule = rule.expect("a decision can become a rule");
-    click(ids::knowledge_row(&rule.id), cx);
-    frame(cx);
+    makes_a_rule(&reader, cx);
     click(ids::KNOWLEDGE_BACK, cx);
     frame(cx);
     assert!(!file.exists());
@@ -80,6 +84,16 @@ fn a_rule_not_saved_never_goes_over_a_file_that_came_meanwhile(cx: &mut TestAppC
     assert!(stands(ids::KNOWLEDGE_THEIRS, cx), "the person is asked");
 
     click(ids::KNOWLEDGE_MINE, cx);
+    frame(cx);
+    assert_eq!(fs::read_to_string(&file).unwrap(), RULE);
+}
+
+#[gpui_kit::test]
+fn a_rule_made_twice_is_one_line(cx: &mut TestAppContext) {
+    let (reader, file, cx) = a_rule_left_unsaved(cx);
+    makes_a_rule(&reader, cx);
+    assert!(stands(ids::KNOWLEDGE_DROP, cx), "the first one is back");
+    click(ids::KNOWLEDGE_SAVE, cx);
     frame(cx);
     assert_eq!(fs::read_to_string(&file).unwrap(), RULE);
 }

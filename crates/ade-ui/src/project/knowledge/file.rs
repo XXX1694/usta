@@ -59,6 +59,9 @@ fn with_a_line(mut text: String, line: Option<String>) -> String {
     let Some(line) = line else {
         return text;
     };
+    if text.lines().any(|known| known == line) {
+        return text;
+    }
     if !text.is_empty() && !text.ends_with('\n') {
         text.push('\n');
     }
