@@ -77,8 +77,7 @@ pub use forecast::{Expected, Forecast, PlanStep};
 pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{
     ActivityId, EventId, HandoffId, ProjectId, QueueTaskId, RoutineId, SessionId, TerminalId,
-    VariantGroupId,
-    WindowId,
+    VariantGroupId, WindowId,
 };
 pub use lack::{Lack, Remedy};
 pub use layout::{Beside, LAYOUT_FILE, Layout, WindowPlace};
