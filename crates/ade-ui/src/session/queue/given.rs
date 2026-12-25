@@ -126,10 +126,16 @@ impl SessionView {
         }
     }
 
-    pub(super) fn stands_first(&self, session: SessionId) -> Option<u64> {
+    fn first_of(&self, session: SessionId, cx: &App) -> Option<&Given> {
         let given = self.queue.given.get(&session)?;
-        let stands = self.shown == Some(session) && self.is_blank();
-        given.message.filter(|_| stands)
+        let known = self.cockpit.read(cx).state().session(session)?;
+        let is_first = given.went.is_some() || !known.main_agent_works();
+        let stands = is_first && self.shown == Some(session) && self.is_blank();
+        stands.then_some(given)
+    }
+
+    pub(super) fn stands_first(&self, session: SessionId, cx: &App) -> Option<u64> {
+        self.first_of(session, cx)?.message
     }
 
     pub fn given_first(&self, session: SessionId) -> Option<EventId> {
@@ -178,8 +184,7 @@ impl SessionView {
         window: &Window,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
-        let given = self.queue.given.get(&session);
-        let given = given.filter(|_| self.is_blank())?;
+        let given = self.first_of(session, cx)?;
         let caption = self.caption(session, given, window, cx);
         let caption = caption.map(|caption| self.sheet().row(None, caption));
         let told = v_flex()

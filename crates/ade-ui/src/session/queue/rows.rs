@@ -103,7 +103,7 @@ pub(in crate::session) fn queued_rows(
     session: SessionId,
     cx: &Context<SessionView>,
 ) -> Option<AnyElement> {
-    let stands = view.stands_first(session);
+    let stands = view.stands_first(session, cx);
     let pending = view.queue.pending.get(&session)?.iter();
     let mut pending = pending
         .filter(|queued| Some(queued.id) != stands)
@@ -118,7 +118,7 @@ pub(in crate::session) fn queued_rows(
             .into_any_element()
     });
     let waits = view.cockpit.read(cx).waits_for(session, cx);
-    let send_now = send_now(view, session, cx);
+    let send_now = send_now(view, session, cx).filter(|_| stands.is_none());
     Some(
         queue_list(rows, waits, send_now, cx)
             .id(ids::QUEUE)
