@@ -98,10 +98,6 @@ ru = "Файлы и команды"
 en = "Add files…"
 ru = "Добавить файлы…"
 
-[work_until_it_is]
-en = "Work until it is done: /goal"
-ru = "Работать, пока не будет готово: /goal"
-
 [permissions]
 en = "Permissions"
 ru = "Разрешения"
@@ -109,6 +105,10 @@ ru = "Разрешения"
 [effort]
 en = "Effort"
 ru = "Глубина"
+
+[model_effort_permissions]
+en = "Model, effort, permissions"
+ru = "Модель, глубина, разрешения"
 
 [enter_applies]
 en = "Enter applies"
@@ -574,10 +574,3 @@ ru = "Цель, в работе"
 en = "Over 4,000 characters"
 ru = "Больше 4000 знаков"
 
-[model_command]
-en = "Model: /model"
-ru = "Модель: /model"
-
-[effort_command]
-en = "Effort: /effort"
-ru = "Глубина: /effort"

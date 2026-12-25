@@ -17,6 +17,7 @@ use crate::ids;
 use crate::tokens::{Type, space};
 use crate::words::Words as _;
 
+const SEEN_FROM: u8 = 60;
 const COMPACT_AT: u8 = 70;
 
 pub(super) fn context(
@@ -25,7 +26,9 @@ pub(super) fn context(
     room: Room,
     cx: &Context<SessionView>,
 ) -> Option<AnyElement> {
-    let context = session.context?;
+    let context = session
+        .context
+        .filter(|context| context.percent() >= SEEN_FROM)?;
     let is_told_above = session
         .trouble
         .as_ref()
@@ -54,10 +57,6 @@ pub(super) fn context(
 
 fn fills_up(context: ContextUsage) -> bool {
     context.percent() >= COMPACT_AT
-}
-
-pub(super) fn is_full(session: &TaskSession) -> bool {
-    session.context.is_some_and(fills_up)
 }
 
 pub fn compact_button(context: ContextUsage, room: Room, cx: &App) -> Button {

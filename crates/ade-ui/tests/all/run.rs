@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::{
-    AgentKind, AgentStatus, BusEvent, GateStatus, Project, ProjectId, SessionId, Surface,
-    TaskSession, TraceKind, TracePayload, time,
+    AgentKind, BusEvent, GateStatus, Project, ProjectId, SessionId, Surface, TaskSession,
+    TraceKind, TracePayload, time,
 };
 use ade_project::{Config, Run};
 use ade_ui::cockpit::{CenterView, Choices, Cockpit, PanelTab, RunState};

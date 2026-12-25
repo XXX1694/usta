@@ -8,7 +8,7 @@ use gpui_kit::test::TestWindowExt;
 use crate::support::{feed, frame, open, open_session, project, session};
 
 #[gpui_kit::test]
-fn the_context_shows_as_a_bar_with_tokens_and_offers_compact_when_full(cx: &mut TestAppContext) {
+fn the_context_is_told_when_it_fills_and_offers_compact(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let harbor = project("harbor_app");
     let mut calm = session(&harbor, "Currency picker", AgentStatus::Idle);
@@ -33,9 +33,10 @@ fn the_context_shows_as_a_bar_with_tokens_and_offers_compact_when_full(cx: &mut 
     open_session(&shell, cx, calm.id);
     frame(cx);
     cx.update(|window, _| {
-        assert!(window.try_find(ids::USAGE_LINE).is_some(), "line");
-        assert!(window.try_find(ids::USAGE_CONTEXT).is_some());
-        assert!(window.try_find(ids::USAGE_COMPACT).is_none());
+        assert!(
+            window.try_find(ids::USAGE_LINE).is_none(),
+            "there is room enough, so nothing is said"
+        );
     });
     open_session(&shell, cx, full.id);
     frame(cx);

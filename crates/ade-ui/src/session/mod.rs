@@ -8,6 +8,7 @@ mod board_line;
 pub(crate) mod cards;
 mod changing;
 mod chapter;
+mod choices;
 mod clear;
 mod clock;
 pub(crate) mod composer;

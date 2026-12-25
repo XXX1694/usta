@@ -86,7 +86,6 @@ pub const SIDEBAR_TOGGLE: &str = "sidebar-toggle";
 pub const TITLE_RELEASE: &str = "title-release";
 pub const TASKS_TOGGLE: &str = "tasks-toggle";
 pub const TASKS_LIST: &str = "tasks-list";
-pub const EFFORT_POPOVER: &str = "effort-popover";
 pub const EFFORT_PANEL: &str = "effort-panel";
 pub const SLASH_LIST: &str = "slash-list";
 pub const GOAL_CARD: &str = "goal-card";

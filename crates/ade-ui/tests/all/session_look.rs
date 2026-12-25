@@ -43,7 +43,7 @@ fn desk<'a>(cx: &'a mut TestAppContext, title: &str, status: AgentStatus) -> Des
     let project = project("harbor_app");
     let mut session = session(&project, title, status).with_branch("feature/biometric-unlock");
     session.context = Some(ContextUsage {
-        used_tokens: 28_400,
+        used_tokens: 124_000,
         window_tokens: 200_000,
     });
     session.plan = Some(PlanUsage {

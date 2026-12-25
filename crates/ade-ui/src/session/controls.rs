@@ -1,19 +1,18 @@
 use ade_words as say;
 
 use crate::widgets::Idle as _;
-use ade_core::{Effort, ModelChoice, PermissionMode, SessionId, TaskSession};
+use ade_core::{Effort, ModelChoice, SessionId, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme, Selectable, h_flex};
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     Anchor, AnyElement, App, Context, Div, Entity, FontWeight, Hsla, SharedString, Window, div,
 };
 
 use super::SessionView;
-use super::slash::{self, CLEAR, COMMANDS, Command};
-use crate::cockpit::Cockpit;
+use super::slash::{self, CLEAR, COMMANDS, Command, Pick};
 use crate::ids;
 use crate::key_caps::first_keys;
 use crate::shortcuts::AddFiles;
@@ -85,11 +84,16 @@ impl Controls<'_> {
                     let ink = cx.theme().danger;
                     menu_line(CLEAR.icon, CLEAR.label(), CLEAR.text, ink, cx).text_color(ink)
                 });
+                let aims = view.clone();
+                let goal = command_item(Pick::Goal.command());
                 let menu = menu
                     .item(mention.on_click(move |_, window, cx| {
                         attach.update(cx, |view, cx| view.attach(window, cx));
                     }))
-                    .separator();
+                    .separator()
+                    .item(goal.on_click(move |_, window, cx| {
+                        aims.update(cx, |view, cx| view.enter_goal_mode(window, cx));
+                    }));
                 COMMANDS
                     .into_iter()
                     .fold(menu, |menu, command| {
@@ -106,72 +110,6 @@ impl Controls<'_> {
                     }))
             })
             .into_any_element()
-    }
-
-    pub fn mode(
-        &self,
-        modes: Vec<PermissionMode>,
-        locked: bool,
-        cockpit: Entity<Cockpit>,
-        cx: &App,
-    ) -> AnyElement {
-        let current = self.session.permission_mode;
-        let session = self.session.id;
-        let button = Button::new(ids::COMPOSER_MODE)
-            .map(|button| self.set(button, cx))
-            .label(current.label())
-            .opens(cx)
-            .idle(cx, locked)
-            .tooltip(format!(
-                "{}: {}",
-                say::session::permissions(),
-                current.label()
-            ))
-            .flex_shrink_1()
-            .min_w_0();
-        button
-            .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
-                modes.iter().fold(menu, |menu, mode| {
-                    let cockpit = cockpit.clone();
-                    let mode = *mode;
-                    menu.item(
-                        PopupMenuItem::new(mode.label())
-                            .checked(mode == current)
-                            .on_click(move |_, _, cx| {
-                                cockpit.update(cx, |cockpit, cx| {
-                                    cockpit.switch_mode(session, mode, cx);
-                                });
-                            }),
-                    )
-                })
-            })
-            .into_any_element()
-    }
-
-    pub fn model(&self, cx: &App) -> AnyElement {
-        let view = self.view.clone();
-        let current = self.session.model.as_deref().and_then(ModelChoice::named);
-        let label = current.map_or(say::session::model(), ModelChoice::label);
-        let button = Button::new(ids::COMPOSER_MODEL)
-            .map(|button| self.set(button, cx))
-            .label(label)
-            .opens(cx)
-            .idle(cx, !self.enabled)
-            .tooltip(self.hint(say::session::model_command()));
-        button
-            .dropdown_menu_with_anchor(Anchor::BottomLeft, model_menu(view, current))
-            .into_any_element()
-    }
-
-    pub fn goal(&self, on: bool, cx: &Context<SessionView>) -> AnyElement {
-        let button = Button::new(ids::COMPOSER_GOAL)
-            .map(|button| self.set(button, cx))
-            .label(say::session::goal())
-            .selected(on)
-            .idle(cx, !self.enabled)
-            .tooltip(self.hint(say::session::work_until_it_is()))
-            .on_click(cx.listener(|view, _, window, cx| view.toggle_goal_mode(window, cx)));
-        button.into_any_element()
     }
 }
 

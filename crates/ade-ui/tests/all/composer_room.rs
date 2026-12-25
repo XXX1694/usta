@@ -9,25 +9,17 @@ use ade_words::{Tongue, here};
 use gpui_kit::{Pixels, TestAppContext, VisualTestContext, px, size};
 
 const HANGING_PLUS: f32 = 9.4;
-const FOUR_LETTERS_AND_A_SIGN: f32 = 44.;
-const LEFT: [&str; 4] = [
-    ids::COMPOSER_PLUS,
-    ids::COMPOSER_MODE,
-    ids::COMPOSER_MODEL,
-    ids::COMPOSER_EFFORT,
-];
-const RIGHT: [&str; 5] = [
+const THREE_WORDS_AND_A_SIGN: f32 = 120.;
+const LEFT: [&str; 2] = [ids::COMPOSER_PLUS, ids::COMPOSER_CHOICES];
+const RIGHT: [&str; 4] = [
     ids::USAGE_COMPACT,
     ids::USAGE_CONTEXT,
-    ids::COMPOSER_GOAL,
     ids::COMPOSER_STOP,
     ids::COMPOSER_SEND,
 ];
-const ALWAYS: [&str; 5] = [
+const ALWAYS: [&str; 3] = [
     ids::COMPOSER_PLUS,
-    ids::COMPOSER_MODE,
-    ids::COMPOSER_MODEL,
-    ids::COMPOSER_EFFORT,
+    ids::COMPOSER_CHOICES,
     ids::COMPOSER_STOP,
 ];
 
@@ -89,7 +81,7 @@ fn no_control_of_the_message_box_is_cut_off(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_mode_is_a_whole_word_in_russian_in_the_smallest_window(cx: &mut TestAppContext) {
+fn the_choices_are_whole_in_russian_in_the_smallest_window(cx: &mut TestAppContext) {
     let _here = here(Tongue::Russian);
     let folder = tempfile::tempdir().unwrap();
     let (shell, cx) = open(cx, None);
@@ -112,6 +104,6 @@ fn the_mode_is_a_whole_word_in_russian_in_the_smallest_window(cx: &mut TestAppCo
     settle(cx);
     settle(cx);
     assert_in_a_row("in Russian", cx);
-    let mode = bounds(cx, ids::COMPOSER_MODE).unwrap().size.width;
-    assert!(mode >= px(FOUR_LETTERS_AND_A_SIGN), "{mode:?}");
+    let said = bounds(cx, ids::COMPOSER_CHOICES).unwrap().size.width;
+    assert!(said >= px(THREE_WORDS_AND_A_SIGN), "{said:?}");
 }

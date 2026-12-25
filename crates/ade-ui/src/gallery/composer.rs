@@ -39,7 +39,11 @@ fn labelled(label: impl Into<SharedString>, sample: impl IntoElement, cx: &App) 
 
 fn popover(content: impl IntoElement, cx: &App) -> Div {
     let theme = cx.theme();
-    div().card(cx).bg(theme.popover).child(content)
+    div()
+        .card(cx)
+        .w(width::LANE)
+        .bg(theme.popover)
+        .child(content)
 }
 
 fn chips(cx: &App) -> Div {
@@ -66,22 +70,22 @@ pub fn effort(cx: &App) -> AnyElement {
                 .gap(space::S6)
                 .child(labelled(
                     "applied",
-                    popover(face(Some(2.0), false, None, Scale::FULL, cx), cx),
+                    popover(face(Some(2.0), None, Scale::FULL, cx), cx),
                     cx,
                 ))
                 .child(labelled(
                     "arrows · not applied yet",
-                    popover(face(Some(3.0), true, None, Scale::FULL, cx), cx),
+                    popover(face(Some(3.0), None, Scale::FULL, cx), cx),
                     cx,
                 ))
                 .child(labelled(
                     "Opus 4.6 · no xhigh",
-                    popover(face(Some(3.0), false, None, Scale::WITHOUT_XHIGH, cx), cx),
+                    popover(face(Some(3.0), None, Scale::WITHOUT_XHIGH, cx), cx),
                     cx,
                 ))
                 .child(labelled(
                     "level not known",
-                    popover(face(None, false, None, Scale::FULL, cx), cx),
+                    popover(face(None, None, Scale::FULL, cx), cx),
                     cx,
                 )),
         )

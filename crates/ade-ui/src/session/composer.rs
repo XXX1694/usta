@@ -1,8 +1,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use ade_core::{AgentKind, Effort, PermissionMode, TaskSession};
-use ade_words::{self as say, Tongue, said_in};
+use ade_core::{AgentKind, TaskSession};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Textarea;
@@ -14,8 +14,9 @@ use gpui_kit::{
 };
 
 use super::SessionView;
+use super::choices::Modes;
 use super::controls::{Controls, Room};
-use super::{composer_keys, effort, goal, message_acts, notice, shelf, slash_list, usage};
+use super::{choices, composer_keys, goal, message_acts, notice, shelf, slash_list, usage};
 use crate::cockpit::{SendBlock, Wait};
 use crate::emblem::emblem;
 use crate::motion::entering;
@@ -35,33 +36,6 @@ pub fn room(width: Pixels) -> Room {
     }
 }
 
-fn taken(session: &TaskSession) -> Pixels {
-    let letters = |mode: PermissionMode| {
-        let english = said_in(Tongue::English, || mode.label());
-        english.chars().count()
-    };
-    let shortest = letters(PermissionMode::Auto);
-    let longer = letters(session.permission_mode).saturating_sub(shortest);
-    width::LETTER * longer as f32 + press::SIGNS.px()
-}
-
-fn words_in_the_row(session: &TaskSession) -> String {
-    let mode = session.permission_mode.label();
-    let effort = session.effort.map_or(say::session::effort(), Effort::label);
-    let context = session.context.map(usage::named).unwrap_or_default();
-    [mode, effort, &context].concat()
-}
-
-fn wider_than_english(session: &TaskSession, window: &Window, cx: &App) -> Pixels {
-    if say::tongue() == Tongue::English {
-        return Pixels::ZERO;
-    }
-    let width = |words: &str| width_of(words, face::BODY.px(), FontWeight::NORMAL, window, cx);
-    let here = width(&words_in_the_row(session));
-    let english = width(&said_in(Tongue::English, || words_in_the_row(session)));
-    px((here - english).max(0.)) + space::S2
-}
-
 fn wider_than_send(stops_first: bool, window: &Window, cx: &App) -> Pixels {
     let width = |words: &str| width_of(words, face::BODY.px(), FontWeight::SEMIBOLD, window, cx);
     let longer = width(say::editing::stop_and_send()) - width(say::session::send());
@@ -71,12 +45,16 @@ fn wider_than_send(stops_first: bool, window: &Window, cx: &App) -> Pixels {
     }
 }
 
-fn room_for(session: &TaskSession, width: Pixels, window: &Window, cx: &App) -> Room {
-    let left = width - taken(session) - wider_than_english(session, window, cx);
-    match usage::is_full(session) {
-        _ if left < width::COMPOSER_LEAST => Room::Least,
-        true => room(left - width::COMPACT),
-        false => room(left),
+fn room_for(session: &TaskSession, wide: Pixels, window: &Window, cx: &App) -> Room {
+    let said = choices::said(session);
+    let said = width_of(&said, face::BODY.px(), FontWeight::NORMAL, window, cx);
+    let left = wide - px(said) - press::SIGNS.px() - width::BESIDE_CHOICES.px();
+    if left >= width::COMPACT + width::CONTEXT {
+        Room::Roomy
+    } else if left >= width::CONTEXT {
+        Room::Tight
+    } else {
+        Room::Least
     }
 }
 
@@ -140,17 +118,18 @@ pub(super) fn composer(
         blocked: hint(""),
         room: room_for(session, wide, window, cx),
     };
-    let shows_goal = controls.room > Room::Tight || goal_mode;
     let tools = h_flex()
         .flex_shrink_1()
         .min_w_0()
         .gap(space::S0_5)
         .child(whole(controls.plus(picks_mode, cx)))
         .when(picks_mode, |row| {
-            let mode = controls.mode(modes, mode_locked, view.cockpit.clone(), cx);
-            row.child(div().flex_shrink_1().min_w_0().child(mode))
-                .child(whole(controls.model(cx)))
-                .child(whole(effort::chip(view, &controls, cx)))
+            let modes = Modes {
+                offered: modes,
+                locked: mode_locked,
+            };
+            let choices = choices::chip(view, &controls, modes, cx);
+            row.child(div().flex_shrink_1().min_w_0().child(choices))
         });
     let empty = view.has_nothing_to_say(cx) && !is_waiting;
     let no_words = view.composer.read(cx).value().trim().is_empty();
@@ -252,9 +231,6 @@ pub(super) fn composer(
                 )
             })
             .children(usage::context(session, can_send, controls.room, cx))
-            .when(picks_mode && shows_goal, |row| {
-                row.child(controls.goal(goal_mode, cx))
-            })
             .child(div().flex_none().pl(space::S1).child(send))
     }))
     .test_support();
