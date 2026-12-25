@@ -57,18 +57,22 @@ async fn nothing_is_done_before_hello_and_silence_is_let_go() {
         window: WindowId::new(),
         number,
     };
-    for first in [
+    let words = [
         ToHost::Spawn(spawn()),
         ToHost::Hello(hello(String::new())),
         ToHost::Hello(hello("7f".repeat(32))),
-    ] {
+    ];
+    for (first, is_early) in words.iter().flat_map(|it| [(it, true), (it, false)]) {
         let mut rude = UnixStream::connect(&room.place.socket).await.unwrap();
-        says(&mut rude, first).await;
+        if is_early {
+            says(&mut rude, first.clone()).await;
+        }
+        let asked = hears(&mut rude).await;
+        assert!(matches!(asked, Some(ToWindow::Challenge(_))), "{asked:?}");
+        if !is_early {
+            says(&mut rude, first.clone()).await;
+        }
         says(&mut rude, ToHost::Spawn(spawn())).await;
-        assert!(matches!(
-            hears(&mut rude).await,
-            Some(ToWindow::Challenge(_))
-        ));
         let refused = hears(&mut rude).await;
         assert!(matches!(refused, Some(ToWindow::Refused(_))), "{refused:?}");
         assert_eq!(hears(&mut rude).await, None, "and shown out");

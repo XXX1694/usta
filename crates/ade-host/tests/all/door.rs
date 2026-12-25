@@ -1,5 +1,5 @@
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command};
 use std::time::Duration;
 
 use ade_core::TerminalId;
@@ -77,6 +77,15 @@ async fn knocks(door: &str, victim: TerminalId, tells: &Path) {
         other => format!("LET IN {other:?}."),
     };
     std::fs::write(tells, told).unwrap();
+}
+
+struct Runs(Child);
+
+impl Drop for Runs {
+    fn drop(&mut self) {
+        self.0.kill().ok();
+        self.0.wait().ok();
+    }
 }
 
 struct Way {
@@ -201,18 +210,15 @@ async fn a_stranger_at_the_socket_does_not_keep_a_new_host_from_standing_up() {
         written(&room, "fake.pl", FAKE),
         room.folder.path().join("log"),
     );
-    let mut fake = Command::new(PERL)
-        .args([&fake, &room.place.socket, &log])
-        .spawn()
-        .unwrap();
+    let mut fake_host = Command::new(PERL);
+    fake_host.args([&fake, &room.place.socket, &log]);
+    let _runs = Runs(fake_host.spawn().unwrap());
     told_in(&log, "stands").await;
     let next = Window::opens(&room).await;
     assert_ne!(next.welcome.pid, first);
     assert_ne!(next.welcome.build, "fake");
     let told = std::fs::read_to_string(&log).unwrap();
     assert!(!told.contains("was given"), "{told}");
-    fake.kill().unwrap();
-    fake.wait().unwrap();
 }
 
 #[tokio::test]
@@ -227,14 +233,10 @@ async fn who_becomes_another_program_while_the_host_reads_is_not_let_in() {
         let words = ToHost::Spawn(spawn).frame().unwrap().bytes().unwrap();
         let file = room.folder.path().join("words");
         std::fs::write(&file, words).unwrap();
-        let mut knock = Command::new(PERL)
-            .arg(&turns)
-            .arg(&room.place.socket)
-            .arg(host.to_string())
-            .arg(&file)
-            .arg(becomes_another)
-            .spawn()
-            .unwrap();
+        let mut knock = Command::new(PERL);
+        knock.arg(&turns).arg(&room.place.socket);
+        knock.arg(host.to_string()).arg(&file).arg(becomes_another);
+        let _runs = Runs(knock.spawn().unwrap());
         tokio::time::sleep(Duration::from_millis(1_500)).await;
         let seen = Window::opens(&room).await.welcome.terminals.len();
         assert_eq!(seen, 1, "only the honest one: {becomes_another:?}");
@@ -242,7 +244,5 @@ async fn who_becomes_another_program_while_the_host_reads_is_not_let_in() {
             told_in(&mark, "taken").await;
         }
         assert_eq!(mark.exists(), is_taken);
-        knock.kill().unwrap();
-        knock.wait().unwrap();
     }
 }
