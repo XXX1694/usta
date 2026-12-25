@@ -1,3 +1,4 @@
+use ade_files::Choice;
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::{Action, AnyWindowHandle, App, Context, Entity, KeyBinding, Window, actions};
@@ -6,8 +7,8 @@ use super::command::command;
 use super::{Command, on};
 use crate::closed::Part;
 use crate::cockpit::CenterView;
-use crate::editor::ON_THE_PAGE;
 use crate::editor::page::CodePage;
+use crate::editor::{AT_A_PLACE, ON_THE_PAGE};
 use crate::shell::Shell;
 
 actions!(
@@ -18,17 +19,27 @@ actions!(
         SaveFile,
         CloseFile,
         NextFile,
-        PreviousFile
+        PreviousFile,
+        NextPlace,
+        PreviousPlace,
+        TakeMine,
+        TakeOther,
+        TakeBoth
     ]
 );
 
-pub const BEHIND_CODE: [&str; 6] = [
+pub const BEHIND_CODE: [&str; 11] = [
     "usta::ToggleCode",
     "usta::OpenCodeFile",
     "usta::SaveFile",
     "usta::CloseFile",
     "usta::NextFile",
     "usta::PreviousFile",
+    "usta::NextPlace",
+    "usta::PreviousPlace",
+    "usta::TakeMine",
+    "usta::TakeOther",
+    "usta::TakeBoth",
 ];
 
 pub(super) fn commands() -> Vec<Command> {
@@ -53,12 +64,18 @@ pub(super) fn commands() -> Vec<Command> {
 
 pub(super) fn bindings() -> Vec<KeyBinding> {
     let here = Some(ON_THE_PAGE);
+    let at_a_place = Some(AT_A_PLACE);
     vec![
         KeyBinding::new("cmd-e", ToggleCode, None),
         KeyBinding::new("cmd-s", SaveFile, here),
         KeyBinding::new("cmd-w", CloseFile, here),
         KeyBinding::new("cmd-shift-]", NextFile, here),
         KeyBinding::new("cmd-shift-[", PreviousFile, here),
+        KeyBinding::new("f8", NextPlace, here),
+        KeyBinding::new("shift-f8", PreviousPlace, here),
+        KeyBinding::new("alt-1", TakeMine, at_a_place),
+        KeyBinding::new("alt-2", TakeOther, at_a_place),
+        KeyBinding::new("alt-3", TakeBoth, at_a_place),
     ]
 }
 
@@ -96,5 +113,18 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
     });
     on_the_page::<PreviousFile>(shell, handle, cx, |page, window, cx| {
         page.step(-1, window, cx);
+    });
+    on_the_page::<NextPlace>(shell, handle, cx, |page, _, cx| page.goes_to_a_place(1, cx));
+    on_the_page::<PreviousPlace>(shell, handle, cx, |page, _, cx| {
+        page.goes_to_a_place(-1, cx);
+    });
+    on_the_page::<TakeMine>(shell, handle, cx, |page, window, cx| {
+        page.answers_here(Choice::Ours, window, cx);
+    });
+    on_the_page::<TakeOther>(shell, handle, cx, |page, window, cx| {
+        page.answers_here(Choice::Theirs, window, cx);
+    });
+    on_the_page::<TakeBoth>(shell, handle, cx, |page, window, cx| {
+        page.answers_here(Choice::Both, window, cx);
     });
 }

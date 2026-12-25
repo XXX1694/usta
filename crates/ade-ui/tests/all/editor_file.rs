@@ -8,7 +8,7 @@ use ade_files::Why;
 use ade_ui::editor;
 use ade_ui::editor::disk::{Disk, Shut};
 use ade_ui::editor::document::Document;
-use ade_ui::editor::reasons::{Reason, Unsaved};
+use ade_ui::editor::reasons::Reason;
 use gpui_kit::component::Root;
 use gpui_kit::component::input::Editor;
 use gpui_kit::{
@@ -199,8 +199,7 @@ fn the_same_lines_changed_by_both_are_not_written(cx: &mut TestAppContext) {
         FIRST.replace("two", "mine two"),
         "the text of the person is as it was"
     );
-    let reasons = desk.reasons(&document);
-    assert_eq!(reasons, [Reason::NotSaved(Unsaved::ChangedThere)]);
+    assert_eq!(desk.reasons(&document), [Reason::ChooseFirst(1)]);
 }
 
 #[gpui_kit::test]

@@ -143,3 +143,167 @@ ru = "Показать"
 [take_back]
 en = "Undo"
 ru = "Отменить"
+
+[he_changed_the_same]
+with = ["who"]
+en = "{who} changed the same lines. Your text is untouched."
+ru = "{who} изменил те же строки. Ваш текст не тронут."
+
+[the_same_changed]
+en = "The same lines changed on disk. Your text is untouched."
+ru = "На диске изменились те же строки. Ваш текст не тронут."
+
+[he_changed_a_large_file]
+with = ["who"]
+en = "{who} changed this large file too."
+ru = "{who} тоже изменил этот большой файл."
+
+[a_large_file_changed]
+en = "This large file changed on disk too."
+ru = "Этот большой файл изменился и на диске."
+
+[choose_first]
+with = ["n: count"]
+en = { one = "Not saved: choose in {n} place first.", other = "Not saved: choose in {n} places first." }
+ru = { one = "Не сохранено: сначала выберите в {n} месте.", few = "Не сохранено: сначала выберите в {n} местах.", many = "Не сохранено: сначала выберите в {n} местах." }
+
+[he_wrote_over]
+with = ["n: count", "who"]
+en = { one = "{who} wrote over your save in {n} place.", other = "{who} wrote over your save in {n} places." }
+ru = { one = "{who} записал поверх вашего сохранения в {n} месте.", few = "{who} записал поверх вашего сохранения в {n} местах.", many = "{who} записал поверх вашего сохранения в {n} местах." }
+
+[was_written_over]
+with = ["n: count"]
+en = { one = "Your save was written over in {n} place.", other = "Your save was written over in {n} places." }
+ru = { one = "Ваше сохранение перезаписали в {n} месте.", few = "Ваше сохранение перезаписали в {n} местах.", many = "Ваше сохранение перезаписали в {n} местах." }
+
+[he_rewrote]
+with = ["n: count", "who"]
+en = { one = "{who} rewrote {n} place you had saved.", other = "{who} rewrote {n} places you had saved." }
+ru = { one = "{who} переписал {n} место, которое вы сохранили.", few = "{who} переписал {n} места, которые вы сохранили.", many = "{who} переписал {n} мест, которые вы сохранили." }
+
+[was_rewritten]
+with = ["n: count"]
+en = { one = "{n} place you had saved was rewritten.", other = "{n} places you had saved were rewritten." }
+ru = { one = "Переписано {n} место, которое вы сохранили.", few = "Переписаны {n} места, которые вы сохранили.", many = "Переписано {n} мест, которые вы сохранили." }
+
+[all_settled]
+en = "All places are settled. ⌘S saves."
+ru = "Все места решены. ⌘S сохранит."
+
+[keep_all_mine]
+en = "Keep all mine"
+ru = "Оставить всё моё"
+
+[take_all_from]
+with = ["who"]
+en = "Take all from {who}"
+ru = "Взять всё от {who}"
+
+[take_all_from_disk]
+en = "Take all from disk"
+ru = "Взять всё с диска"
+
+[keep_mine]
+en = "Keep mine"
+ru = "Оставить мой"
+
+[take_from]
+with = ["who"]
+en = "Take from {who}"
+ru = "Взять от {who}"
+
+[take_from_disk]
+en = "Take from disk"
+ru = "Взять с диска"
+
+[next_place]
+en = "Next place"
+ru = "Следующее место"
+
+[put_all_back]
+en = "Put all mine back"
+ru = "Вернуть всё моё"
+
+[leave_it]
+en = "Leave it"
+ru = "Оставить так"
+
+[place_of]
+with = ["at", "all"]
+en = "{at} of {all}"
+ru = "{at} из {all}"
+
+[place_before]
+en = "Previous place"
+ru = "Предыдущее место"
+
+[in_this_file]
+with = ["n: count"]
+en = { one = "In {n} place of this file, ⌘Z brings it back", other = "In {n} places of this file, ⌘Z brings it back" }
+ru = { one = "В {n} месте этого файла, ⌘Z вернёт", few = "В {n} местах этого файла, ⌘Z вернёт", many = "В {n} местах этого файла, ⌘Z вернёт" }
+
+[version_of]
+with = ["who"]
+en = "{who}'s version"
+ru = "Версия {who}"
+
+[version_on_disk]
+en = "The version on disk"
+ru = "Версия с диска"
+
+[your_save]
+en = "Your save"
+ru = "Ваше сохранение"
+
+[he_removed]
+with = ["who"]
+en = "{who} removed these lines"
+ru = "{who} удалил эти строки"
+
+[removed_on_disk]
+en = "These lines are gone from the disk"
+ru = "На диске этих строк больше нет"
+
+[nothing_was_here]
+en = "Nothing was here"
+ru = "Здесь ничего не было"
+
+[mine]
+en = "Mine"
+ru = "Моё"
+
+[keep_this]
+en = "Keep this"
+ru = "Готово так"
+
+[from]
+with = ["who"]
+en = "From {who}"
+ru = "От {who}"
+
+[from_disk]
+en = "From disk"
+ru = "С диска"
+
+[both]
+en = "Both"
+ru = "Оба"
+
+[or_edit_yours]
+en = "or edit your line"
+ru = "или поправьте свою строку"
+
+[put_back]
+en = "Put back"
+ru = "Вернуть"
+
+[more_lines]
+with = ["n: count"]
+en = { one = "{n} more line", other = "{n} more lines" }
+ru = { one = "Ещё {n} строка", few = "Ещё {n} строки", many = "Ещё {n} строк" }
+
+[tab_disputed]
+with = ["name"]
+en = "{name}, a dispute"
+ru = "{name}, спор"

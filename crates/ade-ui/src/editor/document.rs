@@ -1,26 +1,33 @@
 mod bringing;
+mod contest;
 mod keeping;
 mod looking;
+mod places;
+mod rooms;
 mod saving;
 
 use std::mem;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_files::{Access, Basis, Opened, Spans};
-use gpui_kit::component::input::{EditorState, InputEvent};
+use gpui_kit::component::input::{EditorState, InputEditsEvent, InputEvent};
 use gpui_kit::{
     AnyWindowHandle, App, AppContext as _, AsyncApp, Context, Entity, Subscription, WeakEntity,
     Window,
 };
 
-use self::bringing::bring;
+use self::contest::Contest;
+pub use self::contest::Kind;
 use self::keeping::Keeping;
 pub use self::looking::Lit;
 use self::looking::{Looking, News};
+use self::rooms::Rooms;
 use self::saving::Saving;
 use super::disk::{Disk, Read, Sheet, Shut};
-use super::reasons::Reason;
+use super::reasons::{Reason, Unsaved};
+use crate::motion::now;
 
 struct Page {
     field: Entity<EditorState>,
@@ -28,7 +35,7 @@ struct Page {
     access: Access,
     trouble: Option<Reason>,
     is_left: bool,
-    _hears: Subscription,
+    _hears: [Subscription; 2],
 }
 
 enum Body {
@@ -48,6 +55,8 @@ pub struct Document {
     keeping: Keeping,
     looking: Looking,
     news: News,
+    contest: Contest,
+    rooms: Rc<Rooms>,
 }
 
 impl Document {
@@ -64,6 +73,8 @@ impl Document {
             keeping: Keeping::default(),
             looking: Looking::default(),
             news: News::default(),
+            contest: Contest::default(),
+            rooms: Rc::default(),
         }
     }
 
@@ -140,7 +151,10 @@ impl Document {
         let left = page.is_left.then_some(Reason::LeftUnsaved);
         let private = self.is_private.then_some(Reason::Private);
         let all = [page.trouble, left, only_read, private, self.news.reason()];
-        all.into_iter().flatten().collect()
+        all.into_iter()
+            .flatten()
+            .chain(self.contest.reasons())
+            .collect()
     }
 
     fn page(&self) -> Option<&Page> {
@@ -155,6 +169,10 @@ impl Document {
             Read::Shut(shut) => Body::Shut(shut),
             Read::Text(sheet) => Body::Text(Box::new(self.laid_out(*sheet, window, cx))),
         };
+        let changed_there = Some(Reason::NotSaved(Unsaved::ChangedThere));
+        if self.page().and_then(|page| page.trouble) == changed_there {
+            self.looks(window, cx);
+        }
         cx.notify();
     }
 
@@ -173,11 +191,18 @@ impl Document {
         let name = self.path.to_string_lossy();
         let field = cx.new(|cx| super::field(&name, text.to_string(), window, cx));
         field.update(cx, |field, cx| field.set_selected_range(cursor, cx));
-        let hears = cx.subscribe(&field, |this, _, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::Change) {
-                this.changed(cx);
-            }
-        });
+        let hears = [
+            cx.subscribe(&field, |this, _, event: &InputEditsEvent, cx| {
+                this.hears_the_edits(event, cx);
+            }),
+            cx.subscribe_in(&field, window, |this, _, event: &InputEvent, window, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.contest.typed_at = Some(now(cx));
+                    this.meets_again_soon(window, cx);
+                    this.changed(cx);
+                }
+            }),
+        ];
         Page {
             field,
             basis,
@@ -189,12 +214,16 @@ impl Document {
     }
 
     fn changed(&mut self, cx: &mut Context<Self>) {
+        let Some(field) = self.field() else {
+            return;
+        };
+        let text = field.read(cx).text().clone();
+        self.steps_back(&text);
+        self.news.follows(&text);
         let Body::Text(page) = &mut self.body else {
             return;
         };
-        let text = page.field.read(cx).text();
-        let is_edited = *text != *page.basis.text;
-        self.news.follows(text);
+        let is_edited = text != *page.basis.text;
         page.is_left &= is_edited;
         if !is_edited {
             page.trouble = page.trouble.filter(|reason| *reason == Reason::Gone);
@@ -236,9 +265,10 @@ impl Document {
         page.trouble = None;
         page.is_left = false;
         let field = page.field.clone();
+        self.contest.closes();
         self.stands_on(Basis::found(opened));
         let edits = Spans::between(&field.read(cx).text().to_string(), &opened.text);
-        bring(&field, &edits, window, cx);
+        self.brings(&edits, window, cx);
         self.changed(cx);
         cx.notify();
     }

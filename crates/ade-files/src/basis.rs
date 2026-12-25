@@ -96,11 +96,15 @@ impl Basis {
             mine: self.text[over.place.ours].to_owned(),
             is_as_before: over.is_as_before,
         });
-        let bytes = self.form.written(&self.text, &[]);
         Some(Overwritten {
             places: places.collect(),
-            is_kept: bytes.is_ok_and(|bytes| kept.keep(path, &bytes).unwrap_or(false)),
+            is_kept: self.puts_aside(path, &self.text, kept),
         })
+    }
+
+    pub fn puts_aside(&self, path: &Path, text: &str, kept: &Kept) -> bool {
+        let bytes = self.form.written(text, &[]);
+        bytes.is_ok_and(|bytes| kept.keep(path, &bytes).unwrap_or(false))
     }
 
     pub(crate) fn told(&self) -> Told {

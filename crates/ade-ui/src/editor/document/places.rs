@@ -1,0 +1,184 @@
+use std::ops::Range;
+use std::time::Duration;
+
+use ade_files::{Overwritten, Span, Spans};
+use gpui_kit::component::input::InputEditsEvent;
+use gpui_kit::{Context, Window};
+
+use super::Document;
+use super::bringing::{bring, shows};
+use super::contest::{Kind, Lost, carried};
+use crate::editor::settle::{Site, Typed};
+use crate::motion::now;
+
+const QUIET: Duration = Duration::from_millis(400);
+const LOOKS_EVERY: Duration = Duration::from_millis(100);
+
+impl Document {
+    pub fn sites(&self) -> Option<(Kind, &[Site])> {
+        self.contest.shown()
+    }
+
+    pub fn waits_for_a_choice(&self) -> bool {
+        self.contest.is_waiting()
+    }
+
+    pub fn is_quiet(&self) -> bool {
+        self.contest.waits_for_quiet.is_none()
+    }
+
+    pub(super) fn waits_for_quiet(&mut self, cx: &mut Context<Self>) {
+        let until = |this: &Self| this.contest.typed_at.map(|typed| typed + QUIET);
+        if until(self).is_none_or(|until| until <= now(cx)) {
+            return;
+        }
+        self.contest.waits_for_quiet = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(LOOKS_EVERY).await;
+                let is_over = this.update(cx, |this, cx| {
+                    let is_over = until(this).is_none_or(|until| until <= now(cx));
+                    if is_over {
+                        this.contest.waits_for_quiet = None;
+                        cx.notify();
+                    }
+                    is_over
+                });
+                if is_over.unwrap_or(true) {
+                    return;
+                }
+            }
+        }));
+    }
+
+    pub fn site_at_the_cursor(&self, cursor: usize) -> Option<usize> {
+        let (_, sites) = self.sites()?;
+        sites.iter().position(|site| site.holds(cursor))
+    }
+
+    pub(super) fn brings(&mut self, edits: &Spans, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(field) = self.field().cloned() else {
+            return;
+        };
+        bring(&field, edits, window, cx);
+        let text = field.read(cx).text().clone();
+        self.contest.carries(edits, text);
+    }
+
+    pub(super) fn hears_the_edits(&mut self, event: &InputEditsEvent, cx: &mut Context<Self>) {
+        let text = self.field().map(|field| field.read(cx).text());
+        let has_no_places = self.contest.sites_mut().next().is_none();
+        if has_no_places || self.contest.stands_for.as_ref() == text {
+            return;
+        }
+        for (edit, after) in event.edits() {
+            let typed = Typed {
+                from: edit.start_byte,
+                to: edit.old_end_byte,
+                now: edit.new_end_byte,
+                length_before: after.len() + edit.old_end_byte - edit.new_end_byte,
+            };
+            self.contest.sites_mut().for_each(|site| site.moves(typed));
+            self.contest.stands_for = Some(after.clone());
+        }
+    }
+
+    pub(super) fn loses(&mut self, over: Overwritten, now: &str, cx: &mut Context<Self>) {
+        let Some(field) = self.field() else {
+            return;
+        };
+        let known = field.read(cx).text().clone();
+        let text = known.to_string();
+        let is_as_before = over.places.iter().any(|place| place.is_as_before);
+        let sites = over.places.into_iter().map(|place| Site {
+            place: place.now,
+            other: place.mine.into(),
+            is_touched: false,
+            is_unfolded: false,
+        });
+        self.contest.lost = Some(Lost {
+            sites: carried(sites.collect(), now, &text),
+            is_as_before,
+            is_shown: is_as_before,
+        });
+        self.contest.stands_for = Some(known);
+        self.contest.at = 0;
+        self.waits_for_quiet(cx);
+    }
+
+    pub fn puts_back(&mut self, at: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(lost), Some(field)) = (&self.contest.lost, self.field().cloned()) else {
+            return;
+        };
+        let chosen = lost.sites.iter().enumerate();
+        let chosen = chosen.filter(|(place, _)| at.is_none_or(|at| at == *place));
+        let spans = chosen.map(|(_, site)| Span {
+            old: site.place.clone(),
+            new: site.other.to_string(),
+        });
+        let text = field.read(cx).text().to_string();
+        let edits = Spans::new(spans.collect(), &text);
+        self.leaves(at, cx);
+        if let Ok(edits) = edits {
+            self.brings(&edits, window, cx);
+        }
+    }
+
+    pub fn leaves(&mut self, at: Option<usize>, cx: &mut Context<Self>) {
+        let left = self.contest.lost.take().and_then(|mut lost| {
+            lost.sites = match at {
+                Some(at) => {
+                    let others = lost.sites.into_iter().enumerate();
+                    let others = others.filter(|(place, _)| *place != at);
+                    others.map(|(_, site)| site).collect()
+                }
+                None => Vec::new(),
+            };
+            (!lost.sites.is_empty()).then_some(lost)
+        });
+        self.contest.lost = left;
+        cx.notify();
+    }
+
+    pub fn shows_what_was_rewritten(&mut self, cx: &mut Context<Self>) {
+        if let Some(lost) = &mut self.contest.lost {
+            lost.is_shown = true;
+        }
+        self.goes_to_a_site(0, cx);
+    }
+
+    pub fn goes_to_a_site(&mut self, by: isize, cx: &mut Context<Self>) {
+        let Some((_, sites)) = self.sites() else {
+            return;
+        };
+        let count = sites.len().cast_signed();
+        let at = (self.contest.at.cast_signed() + by).rem_euclid(count.max(1));
+        let Some(place) = sites.get(at.cast_unsigned()).map(|site| site.place.clone()) else {
+            return;
+        };
+        self.contest.at = at.cast_unsigned();
+        self.goes_to(&place, cx);
+        cx.notify();
+    }
+
+    fn goes_to(&self, place: &Range<usize>, cx: &mut Context<Self>) {
+        let Some(field) = self.field().cloned() else {
+            return;
+        };
+        field.update(cx, |field, cx| {
+            field.set_selected_range(place.start..place.start, cx);
+        });
+        shows(&field, place.start, cx);
+    }
+
+    pub fn unfolds(&mut self, at: usize, cx: &mut Context<Self>) {
+        if let Some(site) = self.contest.sites_mut().nth(at) {
+            site.is_unfolded = true;
+            cx.notify();
+        }
+    }
+
+    pub fn site_place(&self, at: usize) -> Option<Range<usize>> {
+        let (_, sites) = self.sites()?;
+        Some(sites.get(at)?.place.clone())
+    }
+}

@@ -81,6 +81,10 @@ impl Disk {
         }
     }
 
+    pub fn puts_aside(&self, path: &Path, basis: &Basis, text: &str) {
+        basis.puts_aside(path, text, &self.kept);
+    }
+
     pub fn looks(&self, path: &Path, ours: &str, basis: &Basis) -> Looked {
         let now = match open_after(path, &basis.stamp) {
             Ok(None) => return Looked::AsItWas,

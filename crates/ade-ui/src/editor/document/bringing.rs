@@ -18,25 +18,30 @@ fn row_of(field: &EditorState, place: usize) -> f64 {
     row as f64
 }
 
+fn place_that_stays(field: &EditorState, height: f64) -> usize {
+    let scrolled = -field.scroll_y_f64();
+    let seen = f64::from(f32::from(field.input_bounds().size.height));
+    let top = row_of(field, field.cursor()) * height - scrolled;
+    if top >= 0. && top + height <= seen {
+        return field.cursor();
+    }
+    let first = (scrolled / height).ceil() as usize;
+    let line = field.display_map().display_row_to_buffer_line(first);
+    field.text().line_start_offset(line)
+}
+
+pub(super) fn line_that_stays(field: &EditorState) -> Option<usize> {
+    let place = place_that_stays(field, height_of_a_line(field)?);
+    Some(field.text().offset_to_point(place).row)
+}
+
 impl Stays {
     fn of(field: &EditorState) -> Option<Self> {
         let height = height_of_a_line(field)?;
-        let scrolled = -field.scroll_y_f64();
-        let seen = f64::from(f32::from(field.input_bounds().size.height));
-        let is_seen = |place: usize| {
-            let top = row_of(field, place) * height - scrolled;
-            top >= 0. && top + height <= seen
-        };
-        let place = if is_seen(field.cursor()) {
-            field.cursor()
-        } else {
-            let first = (scrolled / height).ceil() as usize;
-            let line = field.display_map().display_row_to_buffer_line(first);
-            field.text().line_start_offset(line)
-        };
+        let place = place_that_stays(field, height);
         Some(Self {
             place,
-            from_the_top: row_of(field, place) * height - scrolled,
+            from_the_top: row_of(field, place) * height + field.scroll_y_f64(),
         })
     }
 

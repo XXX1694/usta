@@ -8,6 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Anchor, App, Entity, Pixels, SharedString, Window, div};
 
 use super::desk::{How, Name, in_view};
+use super::document::Document;
 use super::page::CodePage;
 use crate::choice::menu_of;
 use crate::home::center_width;
@@ -36,13 +37,18 @@ fn tab(page: &Entity<CodePage>, at: usize, name: Name, cx: &App) -> Option<Tab> 
         read.desk().tabs().len(),
     );
     let is_front = read.desk().front() == Some(tab.path.as_path());
-    let is_edited = read
-        .document(&tab.path)
-        .is_some_and(|document| document.read(cx).is_edited());
+    let document = read.document(&tab.path).map(|document| document.read(cx));
+    let is_edited = document.is_some_and(Document::is_edited);
+    let is_disputed = document.is_some_and(Document::waits_for_a_choice);
     let (bright, quiet) = (cx.theme().foreground, cx.theme().muted_foreground);
-    let spoken = match is_edited {
-        true => say::code::tab_unsaved(&name.file),
-        false => name.file.clone(),
+    let spoken = match (is_disputed, is_edited) {
+        (true, _) => say::code::tab_disputed(&name.file),
+        (false, true) => say::code::tab_unsaved(&name.file),
+        (false, false) => name.file.clone(),
+    };
+    let mark = match is_disputed {
+        true => cx.theme().warning,
+        false => bright,
     };
     let (picks, closes) = (page.clone(), page.clone());
     let (picked, closed) = (tab.path.clone(), tab.path.clone());
@@ -53,12 +59,12 @@ fn tab(page: &Entity<CodePage>, at: usize, name: Name, cx: &App) -> Option<Tab> 
         .flex()
         .items_center()
         .justify_center()
-        .when(is_edited, |sign| {
+        .when(is_edited || is_disputed, |sign| {
             sign.child(
                 div()
                     .size(size::DOT)
                     .rounded_full()
-                    .bg(bright)
+                    .bg(mark)
                     .group_hover(ROW_GROUP, |dot| dot.invisible()),
             )
         })

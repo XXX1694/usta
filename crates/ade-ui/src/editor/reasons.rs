@@ -13,13 +13,19 @@ pub enum Unsaved {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reason {
+    Clash { at: usize, places: usize },
+    ChooseFirst(usize),
+    ClashOfLargeFiles,
+    WrittenOver { at: usize, places: usize },
     Gone,
     NotSaved(Unsaved),
     LeftUnsaved,
     OnlyRead(Why),
     TooLarge(u64),
     NotText,
+    Rewritten(usize),
     Joined(usize),
+    Settled,
     Private,
 }
 
@@ -33,6 +39,14 @@ pub enum Act {
     Close,
     ShowJoined,
     TakeJoinedBack,
+    KeepAllMine,
+    TakeAllOthers,
+    KeepMine,
+    TakeOther,
+    NextPlace,
+    PutAllBack,
+    LeaveIt,
+    ShowRewritten,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,25 +55,68 @@ pub struct Told {
     pub words: SharedString,
     pub acts: &'static [Act],
     pub more: Option<SharedString>,
+    pub place: Option<(usize, usize)>,
+    pub waits: bool,
 }
 
 impl Reason {
     fn rank(self) -> u8 {
         match self {
-            Reason::Gone => 0,
-            Reason::NotSaved(_) => 1,
-            Reason::LeftUnsaved => 2,
-            Reason::OnlyRead(Why::NotUtf8(_)) => 3,
-            Reason::OnlyRead(Why::NoPermission | Why::Locked) => 4,
-            Reason::TooLarge(_) => 5,
-            Reason::NotText => 6,
-            Reason::Joined(_) => 7,
-            Reason::Private => 8,
+            Reason::Clash { .. } | Reason::ChooseFirst(_) | Reason::ClashOfLargeFiles => 0,
+            Reason::WrittenOver { .. } => 1,
+            Reason::Gone => 2,
+            Reason::NotSaved(_) => 3,
+            Reason::LeftUnsaved => 4,
+            Reason::OnlyRead(Why::NotUtf8(_)) => 5,
+            Reason::OnlyRead(Why::NoPermission | Why::Locked) => 6,
+            Reason::TooLarge(_) => 7,
+            Reason::NotText => 8,
+            Reason::Settled => 9,
+            Reason::Rewritten(_) => 10,
+            Reason::Joined(_) => 11,
+            Reason::Private => 12,
+        }
+    }
+
+    fn waits(self) -> bool {
+        matches!(
+            self,
+            Reason::Clash { .. }
+                | Reason::ChooseFirst(_)
+                | Reason::ClashOfLargeFiles
+                | Reason::WrittenOver { .. }
+        )
+    }
+
+    fn place(self) -> Option<(usize, usize)> {
+        match self {
+            Reason::Clash { at, places } | Reason::WrittenOver { at, places } if places > 1 => {
+                Some((at + 1, places))
+            }
+            _ => None,
         }
     }
 
     fn words(self, who: Option<&str>) -> SharedString {
         match self {
+            Reason::Clash { .. } => match who {
+                Some(who) => say::code::he_changed_the_same(who).into(),
+                None => say::code::the_same_changed().into(),
+            },
+            Reason::ChooseFirst(places) => say::code::choose_first(places).into(),
+            Reason::ClashOfLargeFiles => match who {
+                Some(who) => say::code::he_changed_a_large_file(who).into(),
+                None => say::code::a_large_file_changed().into(),
+            },
+            Reason::WrittenOver { places, .. } => match who {
+                Some(who) => say::code::he_wrote_over(places, who).into(),
+                None => say::code::was_written_over(places).into(),
+            },
+            Reason::Rewritten(places) => match who {
+                Some(who) => say::code::he_rewrote(places, who).into(),
+                None => say::code::was_rewritten(places).into(),
+            },
+            Reason::Settled => say::code::all_settled().into(),
             Reason::Gone => say::code::gone().into(),
             Reason::NotSaved(why) => why.words().into(),
             Reason::LeftUnsaved => say::code::left_unsaved().into(),
@@ -78,6 +135,13 @@ impl Reason {
 
     fn acts(self) -> &'static [Act] {
         match self {
+            Reason::Clash { places: 1, .. } | Reason::Settled => &[],
+            Reason::Clash { .. } => &[Act::KeepAllMine, Act::TakeAllOthers],
+            Reason::ChooseFirst(_) => &[Act::NextPlace],
+            Reason::ClashOfLargeFiles => &[Act::KeepMine, Act::TakeOther],
+            Reason::WrittenOver { places: 1, .. } => &[],
+            Reason::WrittenOver { .. } => &[Act::PutAllBack, Act::LeaveIt],
+            Reason::Rewritten(_) => &[Act::ShowRewritten, Act::LeaveIt],
             Reason::Gone => &[Act::CreateAgain, Act::Close],
             Reason::NotSaved(Unsaved::ChangedThere) | Reason::Private => &[],
             Reason::NotSaved(Unsaved::DiskFull | Unsaved::WriteFailed) => &[Act::TryAgain],
@@ -107,17 +171,42 @@ impl Unsaved {
 }
 
 impl Act {
-    pub fn label(self) -> &'static str {
+    pub fn is_first(self) -> bool {
+        matches!(self, Act::CreateAgain | Act::NextPlace)
+    }
+
+    pub fn is_undone_by_a_key(self) -> bool {
+        matches!(
+            self,
+            Act::KeepAllMine | Act::TakeAllOthers | Act::PutAllBack
+        )
+    }
+
+    pub fn label(self, who: Option<&str>) -> SharedString {
         match self {
+            Act::TakeAllOthers => match who {
+                Some(who) => return say::code::take_all_from(who).into(),
+                None => say::code::take_all_from_disk(),
+            },
+            Act::TakeOther => match who {
+                Some(who) => return say::code::take_from(who).into(),
+                None => say::code::take_from_disk(),
+            },
             Act::TryAgain => say::common::try_again(),
             Act::CreateAgain => say::code::create_again(),
             Act::Discard => say::code::discard(),
             Act::ShowInFinder => say::common::show_in_finder(),
             Act::OpenIn => say::code::open_in_dots(),
             Act::Close => say::common::close(),
-            Act::ShowJoined => say::code::show(),
+            Act::ShowJoined | Act::ShowRewritten => say::code::show(),
             Act::TakeJoinedBack => say::code::take_back(),
+            Act::KeepAllMine => say::code::keep_all_mine(),
+            Act::KeepMine => say::code::keep_mine(),
+            Act::NextPlace => say::code::next_place(),
+            Act::PutAllBack => say::code::put_all_back(),
+            Act::LeaveIt => say::code::leave_it(),
         }
+        .into()
     }
 }
 
@@ -129,6 +218,8 @@ pub fn told(reasons: &[Reason], who: Option<&str>) -> Option<Told> {
         words: reason.words(who),
         acts: reason.acts(),
         more: (more > 0).then(|| say::code::more_reasons(more).into()),
+        place: reason.place(),
+        waits: reason.waits(),
     })
 }
 
@@ -138,7 +229,9 @@ mod tests {
 
     use super::*;
 
-    const EVERY: [Reason; 10] = [
+    const EVERY: [Reason; 14] = [
+        Reason::Clash { at: 0, places: 2 },
+        Reason::WrittenOver { at: 0, places: 2 },
         Reason::Gone,
         Reason::NotSaved(Unsaved::DiskFull),
         Reason::LeftUnsaved,
@@ -147,6 +240,8 @@ mod tests {
         Reason::OnlyRead(Why::Locked),
         Reason::TooLarge(68 * 1024 * 1024),
         Reason::NotText,
+        Reason::Settled,
+        Reason::Rewritten(1),
         Reason::Joined(2),
         Reason::Private,
     ];
@@ -172,7 +267,7 @@ mod tests {
         let said_of = |who: Option<&str>, reasons: &[Reason], tongue| {
             said_in(tongue, || {
                 let told = told(reasons, who).unwrap();
-                let acts: Vec<&str> = told.acts.iter().map(|act| act.label()).collect();
+                let acts: Vec<SharedString> = told.acts.iter().map(|act| act.label(who)).collect();
                 let more = told.more.unwrap_or_default();
                 format!("{} | {} | {more}", told.words, acts.join(", "))
             })
@@ -209,5 +304,22 @@ mod tests {
             said(&[Reason::Joined(1)], Tongue::English),
             "1 other place changed on disk. Your edits are intact. | Show, Undo | "
         );
+        let clash = [Reason::Clash { at: 0, places: 2 }, Reason::Private];
+        assert_eq!(
+            said_of(Some("Claude"), &clash, Tongue::Russian),
+            "Claude изменил те же строки. Ваш текст не тронут. | Оставить всё моё, Взять всё от \
+             Claude | ещё 1"
+        );
+        assert_eq!(
+            said(&[Reason::ChooseFirst(2)], Tongue::Russian),
+            "Не сохранено: сначала выберите в 2 местах. | Следующее место | "
+        );
+        let over = [Reason::WrittenOver { at: 0, places: 2 }];
+        assert_eq!(
+            said_of(Some("Claude"), &over, Tongue::English),
+            "Claude wrote over your save in 2 places. | Put all mine back, Leave it | "
+        );
+        assert_eq!(told(&over, None).unwrap().place, Some((1, 2)));
+        assert!(told(&over, None).unwrap().waits && !told(&joined, None).unwrap().waits);
     }
 }

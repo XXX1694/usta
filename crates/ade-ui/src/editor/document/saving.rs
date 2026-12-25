@@ -5,10 +5,9 @@ use ade_files::{Access, Taken};
 use gpui_kit::{AppContext as _, Context, Task, Window};
 use tokio::sync::oneshot;
 
-use super::bringing::bring;
 use super::{Body, Document, back_in};
 use crate::editor::disk::{self, Ask, Done, Wrote};
-use crate::editor::reasons::Reason;
+use crate::editor::reasons::{Reason, Unsaved};
 
 #[derive(Default)]
 pub(super) struct Saving {
@@ -40,6 +39,9 @@ impl Document {
     }
 
     pub fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_kept_from_saving(cx) {
+            return;
+        }
         let Some(page) = self.page() else {
             return;
         };
@@ -80,6 +82,10 @@ impl Document {
             return;
         };
         match wrote {
+            Wrote::Refused(Reason::NotSaved(Unsaved::ChangedThere)) => {
+                self.contest.waits_for_a_choice();
+                self.looking.asks_again();
+            }
             Wrote::Refused(reason) => page.trouble = Some(reason),
             Wrote::Saved(done) => {
                 let Done {
@@ -93,8 +99,9 @@ impl Document {
                 let now = field.read(cx).text().to_string();
                 let edits = disk::catch_up(&asked, &now, &basis.text);
                 self.stands_on(basis);
+                self.contest.closes();
                 if let Some(edits) = edits {
-                    bring(&field, &edits, window, cx);
+                    self.brings(&edits, window, cx);
                 }
                 if let Some(taken) = taken {
                     self.looks_again(taken, window, cx);
@@ -152,7 +159,7 @@ impl Document {
         };
         let now = field.read(cx).text().to_string();
         if let Some(edits) = disk::catch_up(asked, &now, wanted) {
-            bring(&field, &edits, window, cx);
+            self.brings(&edits, window, cx);
         }
     }
 }

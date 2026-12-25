@@ -1,11 +1,13 @@
 mod closing;
 pub(crate) mod leaving;
+mod places;
 mod watching;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use ade_files::Choice;
 use ade_words as say;
 use gpui_kit::component::input::{Editor, GutterStyle, RopeExt as _};
 use gpui_kit::component::v_flex;
@@ -15,11 +17,13 @@ use gpui_kit::{
     Subscription, Task, TestSupportExt, Window, div, relative,
 };
 
+use super::beside::{Block, beside};
 use super::desk::{Desk, How};
 use super::disk::{Disk, Shut};
 use super::document::Document;
 use super::reasons::{Act, told};
-use super::{KEY_CONTEXT, glow, nothing, path, reason};
+use super::settle::Pick;
+use super::{KEY_CONTEXT, STANDS_AT_A_PLACE, glow, nothing, path, reason};
 use crate::cockpit::{Cockpit, EditFile};
 use crate::tokens::{Type, size, space};
 use crate::{fill, ids};
@@ -191,27 +195,56 @@ impl CodePage {
             Act::TakeJoinedBack => front.update(cx, |document, cx| {
                 document.takes_back_what_was_joined(window, cx);
             }),
+            Act::KeepAllMine | Act::KeepMine => front.update(cx, |document, cx| {
+                document.picks(Pick::All(Choice::Ours), window, cx);
+            }),
+            Act::TakeAllOthers | Act::TakeOther => front.update(cx, |document, cx| {
+                document.picks(Pick::All(Choice::Theirs), window, cx);
+            }),
+            Act::NextPlace => self.goes_to_a_place(1, cx),
+            Act::PutAllBack => front.update(cx, |document, cx| {
+                document.puts_back(None, window, cx);
+            }),
+            Act::LeaveIt => front.update(cx, |document, cx| document.leaves(None, cx)),
+            Act::ShowRewritten => front.update(cx, |document, cx| {
+                document.shows_what_was_rewritten(cx);
+            }),
         }
     }
 
-    fn shows(&self, document: &Entity<Document>, cx: &Context<Self>) -> Vec<AnyElement> {
+    fn who_changed(&self, document: &Entity<Document>, cx: &App) -> Option<String> {
+        let read = document.read(cx);
+        let at = read.changed_there_at()?;
+        self.cockpit.read(cx).hand_in(read.path(), at)
+    }
+
+    fn shows(
+        &self,
+        document: &Entity<Document>,
+        blocks: Vec<Block>,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
         let read = document.read(cx);
         let mut parts = vec![path::path(self, read.path(), cx).into_any_element()];
-        let changed_at = read.changed_there_at();
-        let who = changed_at.and_then(|at| self.cockpit.read(cx).hand_in(read.path(), at));
+        let who = self.who_changed(document, cx);
         if let Some(told) = told(&read.reasons(), who.as_deref()) {
-            parts.push(reason::reason(told, cx).into_any_element());
+            parts.push(reason::reason(told, who.as_deref(), cx).into_any_element());
         }
         let body = div()
             .flex_1()
             .min_h_0()
             .pt(space::S1)
-            .child(self.body(document, cx));
+            .child(self.body(document, blocks, cx));
         parts.push(body.into_any_element());
         parts
     }
 
-    fn body(&self, document: &Entity<Document>, cx: &Context<Self>) -> AnyElement {
+    fn body(
+        &self,
+        document: &Entity<Document>,
+        blocks: Vec<Block>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let read = document.read(cx);
         let Some(field) = read.field() else {
             return shut(read, cx).into_any_element();
@@ -226,6 +259,7 @@ impl CodePage {
             .with_active_line_number_color(fill::off(cx));
         let name = read.path().file_name().unwrap_or_default();
         let glow = glow::glow(field, read.lit());
+        let blocks = beside(field, blocks);
         let field = Editor::new(field)
             .appearance(false)
             .bordered(false)
@@ -239,6 +273,7 @@ impl CodePage {
             .pl(room)
             .child(glow)
             .child(field)
+            .child(blocks)
             .into_any_element()
     }
 }
@@ -261,14 +296,22 @@ fn shut(document: &Document, cx: &Context<CodePage>) -> impl IntoElement + use<>
 }
 
 impl Render for CodePage {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let inside = match self.front() {
-            Some(front) => self.shows(front, cx),
-            None => vec![nothing::nothing(self, cx).into_any_element()],
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let front = self.front().cloned();
+        let blocks = front
+            .as_ref()
+            .map(|front| self.places_in(front, window, cx));
+        let inside = match (&front, blocks) {
+            (Some(front), Some(blocks)) => self.shows(front, blocks, cx),
+            _ => vec![nothing::nothing(self, cx).into_any_element()],
+        };
+        let context = match self.place_at_the_cursor(cx) {
+            Some(_) => STANDS_AT_A_PLACE,
+            None => KEY_CONTEXT,
         };
         v_flex()
             .id(ids::CODE_PAGE)
-            .key_context(KEY_CONTEXT)
+            .key_context(context)
             .track_focus(&self.focus)
             .size_full()
             .children(inside)

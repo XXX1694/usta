@@ -226,3 +226,5 @@ Report: {}
  was stopped, 
 '
 CodePage || (CodePage > Input)
+CodePage AtAPlace
+(CodePage && AtAPlace) || ((CodePage && AtAPlace) > Input)

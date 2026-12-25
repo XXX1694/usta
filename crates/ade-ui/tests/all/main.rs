@@ -57,6 +57,7 @@ mod drawings;
 mod drop;
 mod e2e;
 mod earlier;
+mod editor_clash;
 mod editor_file;
 mod editor_leave;
 mod editor_page;

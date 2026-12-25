@@ -2,7 +2,7 @@ use std::fs;
 use std::time::Duration;
 
 use ade_ui::editor::document::Document;
-use ade_ui::editor::reasons::{Reason, Unsaved};
+use ade_ui::editor::reasons::Reason;
 use gpui_kit::component::input::RopeExt as _;
 use gpui_kit::{Entity, Pixels, TestAppContext, px};
 
@@ -19,7 +19,7 @@ impl Desk<'_> {
         });
     }
 
-    fn undoes(&mut self, document: &Entity<Document>) {
+    pub fn undoes(&mut self, document: &Entity<Document>) {
         self.cx.update(|window, cx| {
             let field = document.read(cx).field().unwrap().clone();
             field.update(cx, |field, cx| field.focus(window, cx));
@@ -131,8 +131,8 @@ fn a_clash_leaves_the_text_of_the_person_alone(cx: &mut TestAppContext) {
     desk.looks(&document);
     frame(desk.cx);
     assert_eq!(desk.text(&document), FIRST.replace("two", "mine two"));
-    let reasons = desk.reasons(&document);
-    assert_eq!(reasons, [Reason::NotSaved(Unsaved::ChangedThere)]);
+    let clash = Reason::Clash { at: 0, places: 1 };
+    assert_eq!(desk.reasons(&document), [clash]);
 }
 
 #[gpui_kit::test]

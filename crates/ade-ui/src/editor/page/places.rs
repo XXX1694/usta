@@ -1,0 +1,49 @@
+use ade_files::Choice;
+use gpui_kit::{App, Context, Entity, Window};
+
+use super::CodePage;
+use crate::editor::beside::Block;
+use crate::editor::document::{Document, Kind};
+use crate::editor::settle::Pick;
+use crate::editor::sites;
+
+impl CodePage {
+    pub(super) fn places_in(
+        &self,
+        document: &Entity<Document>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<Block> {
+        let who = self.who_changed(document, cx);
+        let blocks = sites::blocks(document, who.as_deref(), window, cx);
+        let rooms = sites::rooms(&blocks, cx);
+        document.update(cx, |document, cx| document.makes_room(rooms, cx));
+        blocks
+    }
+
+    pub(super) fn place_at_the_cursor(&self, cx: &App) -> Option<usize> {
+        let front = self.front()?.read(cx);
+        let cursor = front.field()?.read(cx).cursor();
+        let (kind, _) = front.sites()?;
+        front
+            .site_at_the_cursor(cursor)
+            .filter(|_| kind == Kind::Clash)
+    }
+
+    pub fn goes_to_a_place(&mut self, by: isize, cx: &mut Context<Self>) {
+        if let Some(front) = self.front().cloned() {
+            front.update(cx, |document, cx| document.goes_to_a_site(by, cx));
+        }
+    }
+
+    pub fn answers_here(&mut self, choice: Choice, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(at), Some(front)) = (self.place_at_the_cursor(cx), self.front().cloned()) else {
+            return;
+        };
+        front.update(cx, |document, cx| {
+            if let Some(place) = document.site_place(at) {
+                document.picks(Pick::One(place, choice), window, cx);
+            }
+        });
+    }
+}

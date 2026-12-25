@@ -3,11 +3,11 @@ use std::ops::Range;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ade_files::{Basis, Meeting, Spans};
+use ade_files::{Basis, Meeting, Opened, Spans};
 use gpui_kit::component::input::Rope;
 use gpui_kit::{AppContext as _, Context, Task, Window};
 
-use super::bringing::{bring, shows};
+use super::bringing::shows;
 use super::{Body, Document, back_in};
 use crate::editor::disk::{self, Came, Looked};
 use crate::editor::reasons::{Reason, Unsaved};
@@ -21,6 +21,12 @@ const IS_COMPOSING: Duration = Duration::from_millis(200);
 pub(super) struct Looking {
     is_under_way: bool,
     is_asked_again: bool,
+}
+
+impl Looking {
+    pub(super) fn asks_again(&mut self) {
+        self.is_asked_again = true;
+    }
 }
 
 pub(super) struct Joined {
@@ -152,17 +158,42 @@ impl Document {
     }
 
     fn meets(&mut self, ours: &str, came: Came, window: &mut Window, cx: &mut Context<Self>) {
-        self.news.changed_at = Some(now(cx));
         let Came { now: found, met } = came;
-        let edits = match met.meeting {
-            Meeting::Same => Spans::default(),
-            Meeting::Theirs(edits) | Meeting::Both(edits) => edits,
-            Meeting::Clash(_) => {
-                self.is_in_trouble(Reason::NotSaved(Unsaved::ChangedThere));
-                cx.notify();
-                return;
+        if self.contest.is_with(&found) {
+            return;
+        }
+        self.news.changed_at = Some(now(cx));
+        let text = Arc::clone(&found.text);
+        let over = met.overwritten;
+        let over = over.filter(|_| !self.contest.is_settled_in_part());
+        match met.meeting {
+            Meeting::Same => self.joined(ours, found, &Spans::default(), window, cx),
+            Meeting::Theirs(edits) | Meeting::Both(edits) => {
+                self.joined(ours, found, &edits, window, cx);
             }
-        };
+            Meeting::Clash(clash) => {
+                if let Body::Text(page) = &mut self.body {
+                    page.trouble = None;
+                    page.access = found.access;
+                }
+                self.disputes(found, &clash, ours, cx);
+            }
+        }
+        if let Some(over) = over {
+            self.loses(over, &text, cx);
+        }
+        cx.notify();
+    }
+
+    fn joined(
+        &mut self,
+        ours: &str,
+        found: Opened,
+        edits: &Spans,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.contest.closes();
         let was_edited = self.is_edited;
         let Body::Text(page) = &mut self.body else {
             return;
@@ -174,7 +205,7 @@ impl Document {
         if let Some(after) = edits.apply(ours).filter(|_| !edits.is_empty()) {
             let before = field.read(cx).text().to_string();
             if let Some(brought) = disk::catch_up(ours, &before, &after) {
-                bring(&field, &brought, window, cx);
+                self.brings(&brought, window, cx);
                 let places = places_of(&brought);
                 if was_edited {
                     self.joins(before.into(), places.len(), cx);
@@ -183,7 +214,9 @@ impl Document {
             }
         }
         self.changed(cx);
-        cx.notify();
+        if self.contest.was_asked_to_save() {
+            self.save(window, cx);
+        }
     }
 
     fn joins(&mut self, before: Arc<str>, places: usize, cx: &mut Context<Self>) {
@@ -253,7 +286,7 @@ impl Document {
         };
         let text = field.read(cx).text().to_string();
         if let Some(edits) = disk::catch_up(&joined.after, &text, &joined.before) {
-            bring(&field, &edits, window, cx);
+            self.brings(&edits, window, cx);
         }
         cx.notify();
     }

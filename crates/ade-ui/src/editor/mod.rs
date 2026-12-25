@@ -1,3 +1,4 @@
+mod beside;
 pub mod desk;
 pub mod disk;
 pub mod document;
@@ -10,6 +11,8 @@ pub mod page;
 mod path;
 mod reason;
 pub mod reasons;
+pub mod settle;
+mod sites;
 pub(crate) mod tabs;
 mod typing;
 
@@ -20,6 +23,8 @@ use gpui_kit::{App, Context, SharedString, Window};
 
 pub(crate) const KEY_CONTEXT: &str = "CodePage";
 pub(crate) const ON_THE_PAGE: &str = "CodePage || (CodePage > Input)";
+pub(crate) const AT_A_PLACE: &str = "(CodePage && AtAPlace) || ((CodePage && AtAPlace) > Input)";
+const STANDS_AT_A_PLACE: &str = "CodePage AtAPlace";
 
 pub(crate) fn is_private(path: &Path) -> bool {
     path.to_str().is_none_or(ade_git::is_private)
