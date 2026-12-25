@@ -12,6 +12,7 @@ use table::{CLAUDES, FAILED_CHECK};
 use crate::toil::Toil;
 
 const SERVER: &str = "usta";
+pub(crate) const SHELL_TOOL: &str = "Bash";
 const SILENT: [&str; 5] = [
     "ToolSearch",
     "report_progress",

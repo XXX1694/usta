@@ -168,6 +168,7 @@ impl Live {
 
     fn settle(&mut self, before: &TaskSession, bus: &EventBus) {
         self.session.waits_for_subagents = self.waits_for_subagents();
+        self.session.may_have_come_to_rest(before.agent_status);
         if self.session != *before {
             self.session.touch();
             bus.publish_session(self.session.clone());

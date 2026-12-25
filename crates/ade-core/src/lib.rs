@@ -61,7 +61,7 @@ pub use proof::{Proof, ProvenChange, ProvenCheck, SeenOnDevice};
 pub use recorder::{Recorder, spawn_recorder};
 pub use reply::UserReply;
 pub use session::{
-    AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession,
+    AgentKind, AgentStatus, DiffStat, Doing, GateStatus, PermissionMode, Stage, TaskSession,
 };
 pub use spent::{AgentSpent, Spent};
 pub use store::{
@@ -82,3 +82,4 @@ pub use trace::{
 };
 pub use trouble::{Cause, Limit, Trouble};
 pub use unsent::Unsent;
+pub use wish::Wish;

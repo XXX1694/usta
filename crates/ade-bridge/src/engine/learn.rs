@@ -74,11 +74,17 @@ impl Live {
         if !heard.agent_status.is_ended() && !ours.agent_status.is_ended() {
             merged.agent_status = ours.agent_status;
             merged.activity.clone_from(&ours.activity);
+            merged.activity_fact.clone_from(&ours.activity_fact);
+            merged.activity_since = ours.activity_since;
+            merged.activity_until = ours.activity_until;
+            merged.activity_note.clone_from(&ours.activity_note);
             merged.attention.clone_from(&ours.attention);
+            merged.attention_fact.clone_from(&ours.attention_fact);
         }
         merged.trouble = known_to_both(heard, ours);
         merged.agent_mode = ours.agent_mode;
         merged.heard_at = ours.heard_at;
+        merged.rested_at = ours.rested_at.max(heard.rested_at);
         merged.cleared_at = ours.cleared_at.max(heard.cleared_at);
         merged.turn_started_at = ours.turn_started_at;
         merged.waits_for_subagents = ours.waits_for_subagents;

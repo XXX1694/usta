@@ -68,7 +68,7 @@ impl Runner {
         self.close_activity(ActivityState::Done, None);
         self.note(TraceKind::Message, job.closing);
         self.session.agent_status = AgentStatus::ReadyForReview;
-        self.session.activity = Some("Ready for review".to_owned());
+        self.session.does("Ready for review");
         self.publish_session();
         sleep(self.config.review_hold).await;
         self.session.agent_status = AgentStatus::Done;
@@ -95,7 +95,7 @@ impl Runner {
             weekly_percent: Some(self.track.plan.1),
             ..PlanUsage::default()
         });
-        session.activity = Some("Reading the request".to_owned());
+        session.does("Reading the request");
         self.session = session;
         self.duty = Duty::default();
         self.denied = None;

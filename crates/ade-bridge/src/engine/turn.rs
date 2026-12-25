@@ -9,6 +9,7 @@ use super::asks::Ask;
 use super::crew::commands_among;
 use super::running::{Outcome, settled};
 use crate::agent::{Agent, Whose};
+use crate::describe::{activity, note};
 use crate::event::BackgroundTask;
 
 const ON_COMMAND: &str = "manual";
@@ -71,11 +72,30 @@ impl Live {
         self.busy(&Agent::Main, Told::Thinking);
     }
 
-    pub(super) fn uses_a_tool(&mut self, by: &Agent, activity: Line) {
+    pub(super) fn uses_a_tool(&mut self, by: &Agent, step: Line, note: Option<String>) {
         let unannounced = by.is_main() && self.turn == Turn::Over;
-        self.busy(by, activity);
+        self.busy(by, step.clone());
+        if by.is_main() {
+            self.session.begins(step);
+            self.session.activity_note = note;
+        }
         if unannounced {
             self.turn = Turn::Unannounced;
+        }
+    }
+
+    pub(super) fn a_step_is_over(&mut self, by: &Agent) {
+        if !by.is_main() || self.turn == Turn::Over {
+            return;
+        }
+        match self.tools.goes_on(by) {
+            Some((tool, input, since)) => {
+                let folder = &self.session.project_root;
+                let (step, note) = (activity(tool, input, None, folder), note(tool, input));
+                self.session.goes_back_to(step, since);
+                self.session.activity_note = note;
+            }
+            None => self.session.step_is_over(),
         }
     }
 

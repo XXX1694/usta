@@ -1,6 +1,6 @@
 use ade_core::deeds::{self, Tense};
 use ade_core::{
-    EventBus, Line, PermissionDecision, QuestionAnswer, TraceEvent, TraceKind, TracePayload,
+    EventBus, Fact, Line, PermissionDecision, QuestionAnswer, TraceEvent, TraceKind, TracePayload,
     UserReply,
 };
 use ade_words::Told;
@@ -12,7 +12,7 @@ use super::running::{Outcome, settled};
 use crate::agent::{Agent, Whose};
 use crate::always;
 use crate::asked::{PLAN_TOOL, QUESTION_TOOL, asked};
-use crate::describe::{deed, detail, shorten, uncapitalized};
+use crate::describe::{deed, detail, shorten, uncapitalized, wants};
 use crate::event::{HookEvent, HookKind};
 use crate::server::Looked;
 use crate::visit::Visit;
@@ -52,8 +52,8 @@ pub(super) struct Question {
     pub(super) chosen: Option<QuestionAnswer>,
 }
 
-pub(super) fn in_brief(told: Told) -> Line {
-    Line::from(told).map(|text| shorten(text, 160))
+pub(super) fn in_brief(told: impl Into<Line>) -> Line {
+    told.into().map(|text| shorten(text, 160))
 }
 
 impl Ask {
@@ -202,6 +202,11 @@ impl Live {
                 if looked.replaces {
                     asked = asked.noting(REPLACES);
                 }
+                let folder = &self.session.project_root;
+                let wish = wants(&tool_name, &tool_input, looked.replaces, folder);
+                if tool_name != PLAN_TOOL {
+                    asked = asked.wishing(wish.clone());
+                }
                 asked.always = if tool_name == PLAN_TOOL {
                     always::meaning(&[accepting_edits()])
                 } else {
@@ -212,22 +217,16 @@ impl Live {
                 }
                 self.starts_to_ask(&by, bus);
                 let (summary, attention) = if tool_name == PLAN_TOOL {
-                    (Told::PlanReady, Told::PlanReady)
+                    (Told::PlanReady, Fact::from(Told::PlanReady))
                 } else if let Some(act) = deed(&tool_name, Tense::Asked, &tool_input, None) {
                     let act = uncapitalized(&act);
                     (
                         Told::UstaAsksTo { act: act.clone() },
-                        Told::AllowUstaTo { act },
+                        Told::AllowUstaTo { act }.into(),
                     )
                 } else {
                     let (tool, what) = (tool.clone(), what.clone());
-                    (
-                        Told::AsksToUse {
-                            tool: tool.clone(),
-                            what: what.clone(),
-                        },
-                        Told::AllowTool { tool, what },
-                    )
+                    (Told::AsksToUse { tool, what }, Fact::Wants(wish))
                 };
                 let (request_id, row) = visit.ask.card(self.session.id, "permission");
                 let event = self

@@ -143,6 +143,8 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE trace_events ADD COLUMN fact TEXT;
     ALTER TABLE sessions ADD COLUMN activity_fact TEXT;
     ALTER TABLE sessions ADD COLUMN attention_fact TEXT;",
+    "ALTER TABLE sessions ADD COLUMN rested_at INTEGER;
+    ALTER TABLE sessions ADD COLUMN seen_at INTEGER;",
 ];
 
 pub(super) fn supported_version() -> u32 {

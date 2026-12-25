@@ -118,8 +118,9 @@ impl Player {
 impl Teller {
     fn works(&mut self, activity: &str) {
         self.session.agent_status = AgentStatus::Working;
-        self.session.does(Line::recalled(activity));
-        self.session.attention = None;
+        let now = self.now;
+        self.session.goes_back_to(Line::recalled(activity), now);
+        self.session.asks_for_nothing();
     }
 }
 

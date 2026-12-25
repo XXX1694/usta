@@ -17,7 +17,7 @@ use super::running::{Outcome, settled};
 use crate::agent::Agent;
 use crate::asked::QUESTION_TOOL;
 use crate::describe::{
-    activity, detail, file_name, is_edit, is_silent, is_subagent, output, summary, tool_label,
+    activity, detail, file_name, is_edit, is_silent, is_subagent, note, output, summary, tool_label,
 };
 use crate::event::ToolCall;
 use crate::patch::file_change;
@@ -37,8 +37,11 @@ impl Live {
         let tool = call.tool_name.as_str();
         let named = call.named.as_deref();
         let doing = self.writing(tool, &call.tool_input);
-        let doing = doing.unwrap_or_else(|| activity(tool, &call.tool_input, named));
-        self.uses_a_tool(by, doing);
+        let doing = doing.unwrap_or_else(|| {
+            let folder = &self.session.project_root;
+            activity(tool, &call.tool_input, named, folder)
+        });
+        self.uses_a_tool(by, doing, note(tool, &call.tool_input));
         match tool {
             "TodoWrite" if by.is_main() => self.todos(&call.tool_input),
             "TaskUpdate" if by.is_main() => self.task_update(&call.tool_input),

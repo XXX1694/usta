@@ -1,5 +1,8 @@
-use ade_core::asked::revealed;
+use std::path::Path;
+
+use ade_core::asked::{ASKED_BYTES, revealed};
 use ade_core::deeds::{self, Tense};
+use ade_core::wish::{self, Act, Wish};
 use ade_core::{Fact, Line};
 use ade_words::Told;
 use serde_json::Value;
@@ -9,6 +12,7 @@ use crate::private::kept;
 
 const SUMMARY_LIMIT: usize = 96;
 const DETAIL_LIMIT: usize = 400;
+const HOST_LIMIT: usize = 48;
 const LINE_BREAK: &str = " ↵ ";
 
 pub fn file_name(path: &str) -> &str {
@@ -215,7 +219,37 @@ fn shown(text: &str) -> String {
     revealed(text).into_owned()
 }
 
-pub fn activity(tool: &str, input: &Value, named: Option<&str>) -> Line {
+pub fn note(tool: &str, input: &Value) -> Option<String> {
+    let said = text(input, "description").filter(|_| tool == "Bash")?;
+    Some(shown(&first_line(said, SUMMARY_LIMIT)))
+}
+
+pub fn wants(tool: &str, input: &Value, replaces: bool, folder: &Path) -> Wish {
+    let file = || path_name(input).map(shown);
+    let act = match tool {
+        "Bash" => {
+            let command = text(input, "command").filter(|command| command.len() <= ASKED_BYTES);
+            return command.map_or_else(Wish::default, |command| wish::inside(command, folder));
+        }
+        "Edit" | "MultiEdit" | "NotebookEdit" => file().map(Act::EditFile),
+        "Write" if replaces => file().map(Act::ReplaceFile),
+        "Write" => file().map(Act::CreateFile),
+        "WebFetch" => text(input, "url").map(host_of).map(Act::OpenPage),
+        "WebSearch" => Some(Act::SearchWeb),
+        _ => None,
+    };
+    act.unwrap_or_else(|| Act::UseTool(shown(&deeds::label(tool))))
+        .into()
+}
+
+fn host_of(url: &str) -> String {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let host = rest.split(['/', '?', '#']).next().unwrap_or(rest);
+    let host = host.rsplit('@').next().unwrap_or(host);
+    shown(&shorten(host, HOST_LIMIT))
+}
+
+pub fn activity(tool: &str, input: &Value, named: Option<&str>, folder: &Path) -> Line {
     let file = || path_name(input).map(shown);
     let told = |told: Told| Some(Line::from(told));
     let line = match tool {
@@ -225,12 +259,7 @@ pub fn activity(tool: &str, input: &Value, named: Option<&str>) -> Line {
         }
         "Write" => file().and_then(|file| told(Told::Writing { file })),
         "Glob" | "Grep" => told(Told::SearchingTheProject),
-        "Bash" => text(input, "description")
-            .map(|what| Line::from(first_line(what, SUMMARY_LIMIT)))
-            .or_else(|| {
-                let command = shown(&first_line(text(input, "command")?, 72));
-                told(Told::Running { command })
-            }),
+        "Bash" => Some(Fact::Runs(wants(tool, input, false, folder)).into()),
         "WebFetch" | "WebSearch" => told(Told::SearchingTheWeb),
         "Agent" | "Task" => text(input, "description")
             .map(shown)

@@ -23,8 +23,7 @@ const NEEDS_YOU: &str = "Needs you";
 const CHECKS_FAILED: &str = "Checks failed";
 const STOPPED: &str = "Failed";
 const READY: &str = "Ready for review";
-const WISHES: [(&str, &str); 7] = [
-    ("Bash", "Wants to run"),
+const WISHES: [(&str, &str); 6] = [
     ("Edit", "Wants to edit"),
     ("MultiEdit", "Wants to edit"),
     ("NotebookEdit", "Wants to edit"),
@@ -135,6 +134,7 @@ pub fn mark(session: &TaskSession, lit: bool, place: &'static str, cx: &App) -> 
 
 fn wish(session: &TaskSession) -> Option<String> {
     let known = session.asking().and_then(|fact| match fact {
+        Fact::Wants(wish) => Some(wish.wants()),
         Fact::Told(Asked::AllowTool { tool, what }) => {
             let (_, wish) = WISHES.iter().find(|(name, _)| *name == tool)?;
             Some(format!("{wish} {what}"))
@@ -276,7 +276,7 @@ mod tests {
             session.attention = Some(attention.to_owned());
             super::wish(&session).unwrap_or_default()
         };
-        assert_eq!(wish("Allow Bash: npm test"), "Wants to run npm test");
+        assert_eq!(wish("Allow Bash: npm test"), "Wants to run the tests");
         assert_eq!(
             wish("Allow Edit: lib/app.dart"),
             "Wants to edit lib/app.dart"
@@ -304,7 +304,10 @@ mod tests {
             Some("Waiting for an answer"),
             Some("Allow Bash: npm install"),
         );
-        assert_eq!(asked.as_deref(), Some("Wants to run npm install"));
+        assert_eq!(
+            asked.as_deref(),
+            Some("Wants to install the project's packages")
+        );
         assert_eq!(
             told(AgentStatus::NeedsYou, None, None).as_deref(),
             Some("Needs you")

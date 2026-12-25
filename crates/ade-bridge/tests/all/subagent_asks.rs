@@ -46,7 +46,7 @@ async fn a_subagents_card_outlives_whatever_the_main_agent_does() {
     assert_eq!(stopped.agent_status, AgentStatus::NeedsYou);
     assert_eq!(
         stopped.attention.as_deref(),
-        Some("Allow Bash: rm -r build")
+        Some("Wants to delete a folder with everything in it")
     );
 
     let reported = rig.told("UserPromptSubmit", report(B)).await;

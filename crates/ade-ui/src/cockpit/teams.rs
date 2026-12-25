@@ -34,7 +34,7 @@ impl Repose {
             (AgentStatus::Idle | AgentStatus::ReadyForReview, _)
                 if session
                     .doing()
-                    .is_some_and(|fact| fact.is(&Told::Interrupted)) =>
+                    .is_some_and(|doing| doing.act.is(&Told::Interrupted)) =>
             {
                 return Repose::Stopped;
             }
@@ -145,9 +145,12 @@ impl TeamsOf {
 
 impl CockpitState {
     pub(crate) fn counted_crew(&self, session: &TaskSession) -> Option<String> {
-        let Some(Fact::Told(Told::SubagentsWorking { .. })) = session.doing() else {
+        let waits = session.doing().is_some_and(|doing| {
+            matches!(doing.act, Fact::Told(Told::SubagentsWorking { .. }))
+        });
+        if !waits {
             return None;
-        };
+        }
         self.team(session.id)?;
         let known = self.teams.known(session.id, Repose::of(session))?;
         let picture = known.pictures.last()?;

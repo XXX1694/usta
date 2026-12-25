@@ -285,6 +285,7 @@ impl Cockpit {
         }
         let mut session = TaskSession::clone(current);
         session.agent_status = status;
+        session.may_have_come_to_rest(current.agent_status);
         if status.is_ended() && session.gate_status == GateStatus::Running {
             session.gate_status = GateStatus::NotRun;
         }

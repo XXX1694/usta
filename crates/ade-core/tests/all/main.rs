@@ -16,6 +16,7 @@ mod common;
 mod deeds;
 mod demo;
 mod demo_replies;
+mod doing;
 mod drawings;
 mod facts;
 mod held_time;

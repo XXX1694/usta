@@ -316,10 +316,12 @@ pub fn rested(mut session: TaskSession) -> TaskSession {
             AgentStatus::Idle | AgentStatus::ReadyForReview
         );
         let keeps_its_words = rested && !session.prompt.is_empty() && session.activity.is_some();
+        let before = session.agent_status;
         session.agent_status = match cut {
             Some(_) => AgentStatus::Failed,
             None => AgentStatus::Done,
         };
+        session.may_have_come_to_rest(before);
         match &cut {
             Some(trouble) => session.does(trouble.cause.told()),
             None if keeps_its_words => {}

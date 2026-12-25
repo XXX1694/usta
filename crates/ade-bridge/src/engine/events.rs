@@ -63,6 +63,7 @@ impl Live {
                     self.session.commands_left_running += 1;
                 }
                 self.call_is_over(tool_use_id.as_deref());
+                self.a_step_is_over(&by);
                 self.a_tool_worked(&by, &tool_name, &tool_input, bus);
             }
             HookKind::PostToolUseFailure {
@@ -81,6 +82,7 @@ impl Live {
                     bus,
                 );
                 self.call_is_over(tool_use_id.as_deref());
+                self.a_step_is_over(&by);
                 self.a_tool_failed(&by, &tool_name, &tool_input, &error, bus);
             }
             HookKind::PermissionDenied(call) => self.denied_by_claude(&by, &call, bus),
