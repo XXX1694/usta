@@ -18,6 +18,8 @@ thread_local! {
 pub enum Part {
     Code,
     Links,
+    Schedule,
+    Kazakh,
     Triage,
     Fork,
     SideTalk,
@@ -46,12 +48,22 @@ const OF_THE_LINKS: &[&str] = &[
     ids::ADD_A_LOG,
     ids::TASK_LINK,
 ];
-const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
+const OF_THE_SCHEDULE: &[&str] = &[ids::NEW_TASK_DAYS];
+const OF_THE_PRS: &[&str] = &[
+    "pr-failed",
+    "pr-green",
+    "pr-talk",
+    "pr-merged",
+    "pr-form",
+    "road",
+];
 
 impl Part {
-    pub const ALL: [Part; 5] = [
+    pub const ALL: [Part; 7] = [
         Part::Code,
         Part::Links,
+        Part::Schedule,
+        Part::Kazakh,
         Part::Triage,
         Part::Fork,
         Part::SideTalk,
@@ -59,8 +71,8 @@ impl Part {
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Triage | Part::Fork | Part::SideTalk => !IS_RELEASED.get(),
-            Part::Links => true,
+            Part::Code | Part::Schedule | Part::Kazakh | Part::SideTalk => !IS_RELEASED.get(),
+            Part::Links | Part::Triage | Part::Fork => true,
         }
     }
 
@@ -84,7 +96,11 @@ impl Part {
                 marks: &[ids::SIDE_SHEET],
                 ..NOTHING
             },
-            Part::Code => NOTHING,
+            Part::Schedule => Behind {
+                marks: OF_THE_SCHEDULE,
+                ..NOTHING
+            },
+            Part::Code | Part::Kazakh => NOTHING,
         }
     }
 }
@@ -215,7 +231,7 @@ mod tests {
         assert!(Part::Code.is_open() && Part::Links.is_open());
         as_in_a_release(|| {
             assert!(!Part::Code.is_open(), "the editor is not ready");
-            assert!(Part::Links.is_open(), "this one is ready");
+            assert!([Part::Links, Part::Triage, Part::Fork].map(Part::is_open) == [true; 3]);
         });
         assert!(Part::Code.is_open(), "and only while it looks");
     }

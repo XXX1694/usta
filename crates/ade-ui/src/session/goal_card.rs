@@ -30,6 +30,7 @@ impl SessionView {
     }
 
     pub(super) fn note_sent(&mut self, session: SessionId, text: &str, cx: &mut Context<Self>) {
+        self.first_went(session, text, cx);
         match goal::signal(text) {
             Some(GoalSignal::Set(condition)) => {
                 let since = motion::now(cx);

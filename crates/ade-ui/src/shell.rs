@@ -8,6 +8,7 @@ use gpui_kit::{
 };
 
 use crate::ages;
+use crate::bar::{self, Around, Bar};
 use crate::board::{self, BoardPage};
 use crate::carried;
 use crate::cockpit::{CenterView, Change, Cockpit, PanelWanted, Trouble};
@@ -39,6 +40,7 @@ mod columns;
 mod drops;
 mod holds;
 mod notes;
+mod parts;
 mod passes;
 mod remembers;
 mod slide;
@@ -51,6 +53,7 @@ pub struct Shell {
     cockpit: Entity<Cockpit>,
     home: Entity<Home>,
     sidebar: Entity<Sidebar>,
+    bar: Entity<Bar>,
     session: Entity<SessionView>,
     beside: Entity<SessionView>,
     beside_focus: FocusHandle,
@@ -169,10 +172,17 @@ impl Shell {
         ];
         let triage = Self::follows_the_triage((&cockpit, &session, &panel), window, cx);
         let ages = ages::kept_fresh(&cockpit, &sidebar, cx);
+        let around = Around {
+            sidebar: sidebar.clone(),
+            session: session.clone(),
+            services: panel.read(cx).services().clone(),
+        };
+        let bar = cx.new(|cx| Bar::new(cockpit.clone(), around, cx));
         Self {
             home: cx.new(|_| Home::new(cockpit.clone())),
             cockpit,
             sidebar,
+            bar,
             session,
             beside,
             beside_focus,
@@ -196,38 +206,6 @@ impl Shell {
             _subscriptions: subscriptions,
         }
     }
-
-    pub fn cockpit(&self) -> &Entity<Cockpit> {
-        &self.cockpit
-    }
-
-    pub fn home(&self) -> &Entity<Home> {
-        &self.home
-    }
-
-    pub fn sidebar(&self) -> &Entity<Sidebar> {
-        &self.sidebar
-    }
-
-    pub fn session(&self) -> &Entity<SessionView> {
-        &self.session
-    }
-
-    pub fn panel(&self) -> &Entity<Panel> {
-        &self.panel
-    }
-
-    pub fn project(&self) -> &Entity<ProjectView> {
-        &self.project
-    }
-
-    pub fn chronicle(&self) -> &Entity<Chronicle> {
-        &self.chronicle
-    }
-
-    pub fn board(&self) -> &Entity<BoardPage> {
-        &self.board
-    }
 }
 
 impl Render for Shell {
@@ -240,7 +218,7 @@ impl Render for Shell {
         let reads = view.commit_read().is_some();
         let fit = view.fit();
         let reads_here = reads && !fit.panel;
-        let maximized = in_session && !reads && view.terminal_maximized();
+        let maximized = in_session && !reads && view.panel_is_whole();
         let widest = self.widest_panel(cx);
         if fit.panel {
             self.size_revealed_panel(widest, window, cx);
@@ -398,8 +376,8 @@ impl Render for Shell {
                         ),
                 ),
             )
-            .children(fault::strip(&self.cockpit, cx))
             .children(demo::strip(cx))
+            .children(bar::placed(&self.bar, window, cx))
             .children(release::frame(window, cx))
     }
 }

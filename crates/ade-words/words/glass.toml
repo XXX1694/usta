@@ -51,6 +51,7 @@ en = "The screen is closed"
 ru = "Экран закрыт"
 
 [home]
+room = { px = 130, face = "note" }
 en = "Home"
 ru = "Домой"
 

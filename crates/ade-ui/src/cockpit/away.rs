@@ -24,6 +24,10 @@ impl Absence {
         (self.from..=self.to).contains(&at)
     }
 
+    pub fn ended_at(&self) -> DateTime<Utc> {
+        self.to
+    }
+
     pub fn is_a_night(&self) -> bool {
         let (from, to) = (
             self.from.with_timezone(&Local),
@@ -59,6 +63,7 @@ impl Cockpit {
 
     pub fn comes_back(&mut self, cx: &mut Context<Self>) {
         self.somebody_looks_at_the_prs();
+        self.looks_where_claude_was_opened(None, cx);
         let absence = self.away.left_at.take().and_then(Absence::since);
         if absence.is_some() {
             self.away.absence = absence;

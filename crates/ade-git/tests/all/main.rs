@@ -24,6 +24,7 @@ mod include;
 mod include_again;
 mod left_locks;
 mod listing;
+mod made;
 mod meanwhile;
 mod merge_tries;
 mod merged_like_git;

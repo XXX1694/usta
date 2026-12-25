@@ -100,6 +100,10 @@ impl SessionView {
         self.is_told_below(last, cx).then(|| last.key())
     }
 
+    pub(super) fn is_blank(&self) -> bool {
+        self.list.item_count() <= usize::from(self.notice.hidden.is_some())
+    }
+
     pub(super) fn hide_what_is_told_below(&mut self, cx: &Context<Self>) {
         let hidden = self.hidden_row(cx);
         if hidden != self.notice.hidden {

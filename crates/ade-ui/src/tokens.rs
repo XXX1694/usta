@@ -3,6 +3,7 @@ use std::sync::{Arc, LazyLock};
 use gpui_kit::{BoxShadow, FontFeatures, FontWeight, Hsla, Pixels, Rgba, Styled, point, px};
 
 pub mod answer;
+pub mod bar;
 pub mod beside;
 pub mod commits;
 pub mod crew;
@@ -14,8 +15,11 @@ pub mod home;
 pub mod kit;
 pub mod motion;
 pub mod news;
+pub mod night;
 pub mod reading;
+pub mod road;
 pub mod scale;
+pub mod score;
 pub mod services;
 pub mod share;
 pub mod shelf;
@@ -39,6 +43,7 @@ pub mod space {
     pub const S10: Pixels = px(40.);
     pub const S12: Pixels = px(48.);
     pub const ICON_EDGE: Pixels = px(6.);
+    pub const GLYPH: Pixels = px(9.);
     pub const CARD: Pixels = S4;
     pub const CARD_GAP: Pixels = S2;
 }
@@ -296,10 +301,9 @@ pub mod leaf {
     use super::scale::{Size, at};
 
     pub const PAGE: Size = at(912.);
-    pub const MARGIN: Size = at(132.);
-    pub const GAP: Pixels = px(24.);
+    pub const LINE: Size = at(720.);
     pub const TOP: Pixels = px(28.);
-    pub const SECTION: Pixels = px(30.);
+    pub const SECTION: Pixels = px(36.);
     pub const REACH: Pixels = px(24.);
     pub const ANNOTATED: Size = at(760.);
     pub const HEIGHT: Size = at(77.);
@@ -348,7 +352,7 @@ pub mod press {
     pub const TIGHT: Pixels = px(6.);
     pub const STOP: Size = at(52.);
     pub const ANSWER: Size = at(68.);
-    pub const SIGNS: Size = at(42.);
+    pub const LASTING: Size = at(150.);
 }
 
 pub mod width {
@@ -372,12 +376,13 @@ pub mod width {
     pub const TOAST: Size = at(360.);
     pub const SIDE_TALK: Size = at(380.);
     pub const COMPACT: Size = at(80.);
+    pub const CHOICES: Size = at(464.);
+    pub const EFFORT: Size = at(104.);
     pub const BRANCH: Size = at(72.);
     pub const FOLDER: Size = at(88.);
     pub const LETTER: Size = at(7.);
     pub const COMPOSER_ROOMY: Size = at(500.);
     pub const COMPOSER_TIGHT: Size = at(400.);
-    pub const COMPOSER_LEAST: Size = at(292.);
 }
 
 pub mod field {

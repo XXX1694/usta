@@ -28,6 +28,7 @@ use gpui_kit::{
 };
 use tokio::sync::mpsc::unbounded_channel;
 
+use crate::bar;
 use crate::cockpit::Cockpit;
 use crate::focus::Walk;
 use crate::ids;
@@ -63,6 +64,7 @@ impl Key {
 pub struct ServicesView {
     cockpit: Entity<Cockpit>,
     of: Option<ProjectId>,
+    is_in_view: bool,
     news: Option<(ProjectId, News)>,
     order: Vec<Key>,
     is_pointed_at: bool,
@@ -107,6 +109,7 @@ impl ServicesView {
         Self {
             cockpit,
             of: None,
+            is_in_view: false,
             news: None,
             order: Vec::new(),
             is_pointed_at: false,
@@ -160,6 +163,10 @@ impl ServicesView {
         seen.unwrap_or_default()
     }
 
+    pub(crate) fn is_watching_over(&self, project: ProjectId) -> bool {
+        self.of == Some(project) && matches!(self.news, Some((of, News::Seen(_))) if of == project)
+    }
+
     pub fn is_watching(&self) -> bool {
         self.watch.is_some()
     }
@@ -173,7 +180,9 @@ impl ServicesView {
         self.lay();
         if is_there {
             self.starting = None;
-            self.follow_the_log(cx);
+            if self.is_in_view {
+                self.follow_the_log(cx);
+            }
         } else if self.far_log().is_none() {
             self.put_the_log_away();
         }
@@ -184,13 +193,27 @@ impl ServicesView {
     fn follow(&mut self, cx: &mut Context<Self>) {
         let cockpit = self.cockpit.read(cx);
         let is_here = cockpit.panel_is_apart() == self.stands_apart;
-        let wanted = cockpit.services_in_view().filter(|_| is_here);
+        let in_view = cockpit.services_in_view().filter(|_| is_here);
+        let is_told_in_the_bar = is_here && !self.stands_apart && bar::is_shown(cockpit, cx);
+        let of_the_chat = self
+            .of
+            .filter(|project| is_told_in_the_bar && cockpit.shown_project() == Some(*project));
+        let wanted = in_view.or(of_the_chat);
         let shared = wanted.map_or(Vec::new(), |project| cockpit.who_shares_services(project));
         if self.shared != shared {
             self.shared = shared;
             cx.notify();
         }
+        let was_in_view = std::mem::replace(&mut self.is_in_view, in_view.is_some());
         if self.of == wanted {
+            match (was_in_view, self.is_in_view) {
+                (true, false) => self.put_the_log_away(),
+                (false, true) => {
+                    self.follow_the_log(cx);
+                    self.follow_a_source(cx);
+                }
+                _ => {}
+            }
             return;
         }
         self.of = wanted;

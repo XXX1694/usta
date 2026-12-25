@@ -156,6 +156,33 @@ fn code_reads_as_it_is_and_on_what_a_change_adds_and_removes(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
+fn a_task_reads_in_its_bar_of_the_score(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        for look in look::ready() {
+            look::wear(look, false, cx);
+            let least = if look.id == "contrast" { HIGH } else { TEXT };
+            let theme = cx.theme();
+            let works = theme.ring.opacity(look.team.works_share);
+            let works = over(works, theme.background);
+            for (name, ink, place, bar) in [
+                ("who works", theme.foreground, "turquoise", works),
+                ("who waits", fill::soft(cx), "grey", look.team.held),
+                (
+                    "who is done",
+                    theme.muted_foreground,
+                    "dark",
+                    look.team.done,
+                ),
+            ] {
+                let place = format!("{place} in {}", look.id);
+                at_least(least, name, ink, &place, bar);
+            }
+        }
+    });
+}
+
+#[gpui_kit::test]
 fn a_terminal_and_an_unlit_phone_read_too(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);

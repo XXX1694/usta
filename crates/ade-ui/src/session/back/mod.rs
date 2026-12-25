@@ -84,6 +84,10 @@ pub(crate) fn open(
     first.focus(window, cx);
 }
 
+fn alone(word: AnyElement) -> Div {
+    h_flex().w_full().ml(-press::PAD).child(word)
+}
+
 impl Back {
     fn new(
         cockpit: Entity<Cockpit>,
@@ -253,15 +257,14 @@ impl Back {
             Button::new(ids::BACK_CANCEL)
                 .label(label)
                 .word(ink, cx)
-                .mr(-press::PAD)
                 .on_click(|_, window, cx| window.close_dialog(cx))
                 .into_any_element()
         };
         let Sight::Seen(seen) = &self.sight else {
-            return parted(div(), Some(cancel(say::back::cancel())));
+            return alone(cancel(say::back::cancel()));
         };
         if seen.is_nothing() {
-            return parted(div(), Some(cancel(say::back::close())));
+            return alone(cancel(say::back::close()));
         }
         let works = self.cockpit.read(cx).somebody_works_beside(self.session);
         let waits = works || self.has_to_settle();

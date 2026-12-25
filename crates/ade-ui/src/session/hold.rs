@@ -72,6 +72,12 @@ impl SessionView {
         }
     }
 
+    pub(super) fn hold_from_the_first(&mut self) {
+        if self.hold.anchor.is_none() {
+            self.hold_the_text();
+        }
+    }
+
     pub(super) fn hold_where_it_stands(&mut self) {
         self.hold.anchor = self.hold.measured.borrow().seen;
     }
@@ -138,7 +144,8 @@ impl SessionView {
             let measured = self.hold.measured.borrow();
             above += measured.heights.get(&at.1).copied().unwrap_or_default();
         }
-        let height = (free - above).max(px(0.)) + self.room_to_settle();
+        let room = (free - above).max(px(0.));
+        let height = room + self.pushes_by(key, room, cx) + self.room_to_settle();
         self.hold.last.set(Some((key, height)));
         Some(height)
     }
