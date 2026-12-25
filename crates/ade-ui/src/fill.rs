@@ -2,6 +2,7 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::{App, Hsla};
 
 use crate::look::{self, ActiveLook as _};
+use crate::tokens::share;
 
 pub fn card(cx: &App) -> Hsla {
     cx.theme().group_box
@@ -68,6 +69,10 @@ pub fn off(cx: &App) -> Hsla {
 
 pub fn idle_lit(cx: &App) -> Hsla {
     cx.theme().muted_foreground
+}
+
+pub fn just_changed(left: f32, cx: &App) -> Hsla {
+    cx.theme().primary.opacity(share::JUST_CHANGED * left)
 }
 
 pub fn added(cx: &App) -> Hsla {

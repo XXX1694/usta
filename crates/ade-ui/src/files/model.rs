@@ -218,7 +218,10 @@ fn add_naming(naming: Option<&Naming>, depth: usize, rows: &mut Vec<Row>) {
     }
 }
 
-fn found_in(name: &str, typed: &str) -> Option<(usize, usize)> {
+type Letters = (usize, usize);
+type Met<'a> = (&'a str, Letters);
+
+fn found_in(name: &str, typed: &str) -> Option<Letters> {
     let low = name.to_lowercase();
     let at = low.find(typed)?;
     let is_as_long = low.len() == name.len();
@@ -231,7 +234,7 @@ fn found_in(name: &str, typed: &str) -> Option<(usize, usize)> {
 pub fn filtered(files: &index::Files, typed: &str) -> (Vec<Row>, usize) {
     let typed = typed.trim().to_lowercase();
     let other = on_the_other_layout(&typed);
-    let mut folders: BTreeMap<&str, Vec<(&str, (usize, usize))>> = BTreeMap::new();
+    let mut folders: BTreeMap<&str, Vec<Met<'_>>> = BTreeMap::new();
     let mut count = 0;
     for path in &files.paths {
         let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));

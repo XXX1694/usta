@@ -1,16 +1,14 @@
 use std::ops::Range;
 use std::time::Instant;
 
-use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::input::{EditorState, RopeExt as _};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Bounds, ContentMask, Entity, Pixels, Window, canvas, fill};
 
 use super::document::Lit;
+use crate::fill as roles;
 use crate::motion::now;
 use crate::tokens::motion;
-
-const SHARE: f32 = 0.10;
 
 fn left_of(since: Instant, at: Instant) -> f32 {
     let stood = at.saturating_duration_since(since).as_secs_f32();
@@ -46,7 +44,7 @@ pub(super) fn glow(field: &Entity<EditorState>, lit: Option<&Lit>) -> impl IntoE
                     left_of(since, now(cx))
                 }
             };
-            let ink = cx.theme().primary.opacity(SHARE * left);
+            let ink = roles::just_changed(left, cx);
             let field = field.read(cx);
             let lit = places.iter().filter_map(|place| {
                 let rows = rows_of(field, place);

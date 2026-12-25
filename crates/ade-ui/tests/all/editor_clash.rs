@@ -116,7 +116,7 @@ fn one_step_back_brings_the_text_and_the_dispute(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_place_goes_with_the_text_and_knows_that_it_was_edited(cx: &mut TestAppContext) {
     let (mut desk, document) = desk_in_dispute(cx);
-    desk.types(&document, "one", "above\n");
+    desk.types(&document, "four", "above\n");
     frame(desk.cx);
     desk.types(&document, "two", "own ");
     frame(desk.cx);

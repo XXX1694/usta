@@ -20,6 +20,7 @@ pub struct Bench<'a> {
 
 pub fn bench(cx: &mut TestAppContext) -> (Entity<Shell>, Bench<'_>) {
     let (shell, cx) = open(cx, None);
+    cx.executor().allow_parking();
     let (_, running, _, events) = world();
     feed(&shell, cx, events);
     open_session(&shell, cx, running.id);

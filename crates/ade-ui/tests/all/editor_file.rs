@@ -46,6 +46,7 @@ impl<'a> Desk<'a> {
         let room = tempfile::tempdir().unwrap();
         fs::create_dir(room.path().join("project")).unwrap();
         let disk = Arc::new(Disk::at(&room.path().join("data")));
+        cx.executor().allow_parking();
         let cx = cx.add_empty_window();
         Self { room, disk, cx }
     }

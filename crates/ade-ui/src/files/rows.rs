@@ -19,7 +19,7 @@ use super::model::{Kind, Note, Row};
 use crate::cockpit::{Does, Hand};
 use crate::marks::tool_icon;
 use crate::theme::layout;
-use crate::tokens::{Type, radius, size, space, tree as token};
+use crate::tokens::{Type, radius, space, tree as token};
 use crate::widgets::inline_icon;
 use crate::{fill, ids};
 

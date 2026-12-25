@@ -7,7 +7,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, AppContext as _, Context, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, Window, div};
 
 use super::Files;
 use super::model::{Row, filtered};

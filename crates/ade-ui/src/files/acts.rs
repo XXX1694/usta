@@ -6,7 +6,7 @@ use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, AppContext as _, Context, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, Window, div};
 
 use super::Files;
 use super::naming::about_a_name;
@@ -94,11 +94,9 @@ impl Files {
     }
 
     pub fn bins(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
-        let hands = self.hands.get(path).into_iter().flatten();
-        let editor = hands
-            .filter(|hand| hand.does == Does::Edits)
-            .map(|hand| hand.name.clone());
-        let (editor, name) = (editor.last(), name_of(path));
+        let mut hands = self.hands.get(path).into_iter().flatten();
+        let editor = hands.find(|hand| hand.does == Does::Edits);
+        let (editor, name) = (editor.map(|hand| hand.name.clone()), name_of(path));
         let is_unsaved = leaving::has_unsaved_under(path, cx);
         let path = path.to_owned();
         let counted = path.clone();

@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use gpui_kit::component::input::EditorState;
 use gpui_kit::{
-    AnyElement, App, AvailableSpace, Bounds, ContentMask, Element, ElementId, Entity,
+    AnyElement, App, AvailableSpace, Bounds, ContentMask, Edges, Element, ElementId, Entity,
     GlobalElementId, InspectorElementId, LayoutId, Pixels, Position, Style, Window, point,
     relative, size,
 };
@@ -71,6 +71,7 @@ impl Element for Beside {
     ) -> (LayoutId, ()) {
         let style = Style {
             position: Position::Absolute,
+            inset: Edges::all(Pixels::ZERO.into()),
             size: size(relative(1.).into(), relative(1.).into()),
             ..Style::default()
         };

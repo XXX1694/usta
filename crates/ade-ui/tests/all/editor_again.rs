@@ -126,8 +126,8 @@ fn a_file_written_by_half_is_offered_whole(cx: &mut TestAppContext) {
     let entry = serde_json::json!({
         "path": path,
         "is_private": false,
-        "old": [0_u8; 32],
-        "new": [1_u8; 32],
+        "old": vec![0_u8; 32],
+        "new": vec![1_u8; 32],
         "fresh": null,
         "copy": copy,
     });
