@@ -259,7 +259,10 @@ impl Deed {
 
     pub fn say(&self, tense: Tense, named: Option<&str>) -> String {
         let named = named.map(str::trim).filter(|named| !named.is_empty());
-        let thing = named.map_or_else(self.unnamed, shown);
+        let thing = match named {
+            Some(named) => shown(named),
+            None => (self.unnamed)(),
+        };
         format!("{} {thing}", self.verb.said(tense))
     }
 
