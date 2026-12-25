@@ -109,8 +109,8 @@ impl Cockpit {
             (CenterView::Session, Some(session)) => self.open_session(session, cx),
             (CenterView::Project(project), _) => self.open_project(project, cx),
             (CenterView::Settings, _) => self.show_settings(cx),
-            (CenterView::Board, _) => {
-                self.view = CenterView::Board;
+            (view @ (CenterView::Board | CenterView::Code), _) => {
+                self.view = view;
                 cx.notify();
             }
             (CenterView::Home | CenterView::Session, _) => self.show_home(cx),

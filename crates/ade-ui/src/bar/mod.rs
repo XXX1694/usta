@@ -16,8 +16,8 @@ use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, EntityId, EventEmitter, FocusHandle, Role, Size,
-    Subscription, Task, TestSupportExt, WeakFocusHandle, Window, div, point,
+    AnyElement, App, Context, Entity, EntityId, FocusHandle, Role, Size, Subscription, Task,
+    TestSupportExt, WeakFocusHandle, Window, div, point,
 };
 
 use self::cell::{Row, What};
