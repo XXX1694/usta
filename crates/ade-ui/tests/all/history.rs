@@ -88,6 +88,7 @@ fn a_newer_history_leaves_its_projects_in_a_new_one(cx: &mut TestAppContext) {
 
 fn sqlite(file: &Path, asked: &str) {
     let mut sqlite = Command::new("/usr/bin/sqlite3");
+    let sqlite = sqlite.args(["-cmd", ".timeout 10000"]);
     let done = sqlite.arg(file).arg(asked).status().unwrap();
     assert!(done.success(), "{asked}");
 }

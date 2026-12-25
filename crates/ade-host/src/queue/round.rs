@@ -124,7 +124,7 @@ impl Drive {
             copies,
             free_space,
             battery_is_low: self.grounds.stands.borrow().is_low,
-            is_offline: self.network.is_lost(),
+            is_offline: self.network.holds_back(now),
             now,
         }
     }
@@ -180,16 +180,20 @@ impl Drive {
             if task.step == QueueStep::Limited {
                 let waits_for_the_plan = task.reason == Some(QueueReason::Reserve);
                 let is_offline = task.reason == Some(QueueReason::Fault(Cause::Offline));
-                let is_lost = is_offline && self.network.is_lost();
+                let is_lost = is_offline && self.network.holds_back(now);
                 let is_past = task.continue_at.is_none_or(|at| at <= now);
                 let is_due = waits_for_the_plan || is_past && !is_lost;
                 if is_due && !self.rules.paused && ground.may_go_on(&task) {
+                    self.network.one_goes_on(now);
                     self.goes_on_after_a_limit(id).await;
                 }
                 continue;
             }
             match ground.looks_at(&task) {
-                Look::Goes => self.begins(id).await,
+                Look::Goes => {
+                    self.network.one_goes_on(now);
+                    self.begins(id).await;
+                }
                 Look::Never => drop(self.moves(id, QueueNews::WillNeverBegin).await),
                 Look::Waits(why) if task.reason.as_ref() != Some(&why) => {
                     self.moves(id, QueueNews::MustWait(why)).await;
