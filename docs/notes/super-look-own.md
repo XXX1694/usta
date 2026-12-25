@@ -1,6 +1,6 @@
 ## Changelog
 
-- Settings, Look, Accent: the colour of the agent and of the main button. Eight to choose from, each reads in every theme.
+- Settings, Look, Accent: the colour of the agent and of the main button. The one of the theme or seven more, each reads in every theme.
 - Themes of your own. A theme is a small text file: a name, a theme to start from and what differs, colours, accent, fonts, density. Settings add it, save the one you wear and show what is wrong with a broken one, the last look stays.
 
 ## Progress
