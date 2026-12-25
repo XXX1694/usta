@@ -7,7 +7,6 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{QueueStep, QueueTaskId, QueuedTask, SessionId, Stretch, time};
-use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, Window};
 
 use super::away::Away;
