@@ -1,3 +1,5 @@
+mod allows;
+mod clash;
 mod imports;
 mod lines;
 mod listed;
@@ -14,6 +16,7 @@ mod source;
 mod sources;
 mod weight;
 
+pub use clash::{About, Clash, Ground, Manager, Measure, Spot, clashes};
 pub use imports::{Import, imports, leads_to};
 pub use places::Places;
 pub use seen::{Seen, SeenAs};

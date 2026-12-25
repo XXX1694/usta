@@ -103,3 +103,19 @@ fn end_of_code(text: &str, length: usize) -> Option<usize> {
     }
     None
 }
+pub fn code_in(line: &str) -> Vec<(usize, &str)> {
+    let mut found = Vec::new();
+    let mut from = 0;
+    while let Some(at) = line[from..].find('`').map(|at| from + at) {
+        let length = run(&line[at..], '`');
+        let start = at + length;
+        match end_of_code(&line[start..], length) {
+            Some(end) => {
+                found.push((at, line[start..start + end].trim()));
+                from = start + end + length;
+            }
+            None => from = start,
+        }
+    }
+    found
+}

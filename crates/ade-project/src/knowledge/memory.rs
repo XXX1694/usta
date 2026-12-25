@@ -1,3 +1,4 @@
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
@@ -26,6 +27,11 @@ pub fn memory_folder(places: &Places, settings: &Settings, state: &State) -> Pat
             None => Path::new(path).is_absolute().then(|| PathBuf::from(path)),
         });
     chosen.unwrap_or_else(|| places.records().join(FOLDER))
+}
+
+pub fn left_out(index: &Path) -> usize {
+    let text = fs::read_to_string(index).unwrap_or_default();
+    index_read(&text).1
 }
 
 pub fn index_read(text: &str) -> (&str, usize) {

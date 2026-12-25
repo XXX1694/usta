@@ -3,6 +3,7 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 
+use super::allows::{Allow, allows};
 use super::listed::{agents, skills};
 use super::memory::{INDEX, index_read, memory_folder};
 use super::places::Places;
@@ -29,6 +30,7 @@ pub struct Knowledge {
     pub are_plugins_unread: bool,
     pub is_trusted: bool,
     pub unreadable: Vec<PathBuf>,
+    pub(super) allows: Vec<Allow>,
 }
 
 pub fn knowledge(places: &Places, tree: &[String], usta: &SaidByUsta) -> Knowledge {
@@ -49,6 +51,7 @@ pub fn knowledge(places: &Places, tree: &[String], usta: &SaidByUsta) -> Knowled
         most_for_skills: most_for_skills(&settings),
         are_plugins_unread,
         is_trusted: state.is_trusted(),
+        allows: allows(places, &settings),
         unreadable: settings.unreadable,
     }
 }

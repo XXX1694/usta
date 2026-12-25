@@ -1,0 +1,170 @@
+use std::collections::HashSet;
+use std::path::Path;
+
+use super::super::imports::{imports, leads_to};
+use super::text::{Said, Text, has};
+use super::{About, Clash, Ground, Spot};
+
+const LONGEST_KIND: usize = 5;
+const NOT_A_PATH: [char; 14] = [
+    '*', '<', '>', '{', '}', '$', ' ', '(', ')', '|', '=', '"', '\'', ',',
+];
+const KINDS_BROUGHT: [&str; 8] = ["md", "mdx", "txt", "json", "yml", "yaml", "toml", "rst"];
+const MAY_BE_ABSENT: [&str; 40] = [
+    "creat",
+    "add ",
+    "new ",
+    "exampl",
+    "e.g",
+    "eg.",
+    "i.e",
+    "such as",
+    "for instance",
+    "like ",
+    "generat",
+    "writ",
+    "output",
+    "produc",
+    "appear",
+    "sav",
+    "store",
+    "stored",
+    "remov",
+    "delet",
+    "renam",
+    "mov",
+    "former",
+    "legacy",
+    "old ",
+    "no longer",
+    "if ",
+    "optional",
+    "would",
+    "might",
+    "созда",
+    "добав",
+    "нов",
+    "наприм",
+    "пример",
+    "генерир",
+    "появ",
+    "удал",
+    "если",
+    "запис",
+];
+
+pub fn missing(texts: &[Text], ground: &Ground) -> Vec<Clash> {
+    let there: HashSet<String> = ground.tree.iter().map(|file| file.to_lowercase()).collect();
+    let folders: HashSet<&str> = ground
+        .tree
+        .iter()
+        .filter_map(|file| Some(file.split_once('/')?.0))
+        .collect();
+    let mut found = Vec::new();
+    for text in texts {
+        found.extend(not_brought(text, ground));
+        if !text.is_of_the_project() || ground.tree.is_empty() {
+            continue;
+        }
+        let beside = text
+            .source
+            .file
+            .as_deref()
+            .and_then(Path::parent)
+            .unwrap_or(&ground.places.root);
+        let mut met = HashSet::new();
+        for said in text.said().iter().filter(|said| !said.is_code) {
+            if may_be_absent(said) {
+                continue;
+            }
+            for path in said.code().into_iter().filter_map(a_path) {
+                let is_there = there.contains(&path.to_lowercase())
+                    || ground.places.root.join(path).exists()
+                    || beside.join(path).exists();
+                let first = path.split('/').next().unwrap_or_default();
+                if !is_there && folders.contains(first) && met.insert(path.to_owned()) {
+                    found.push(gone(text, said.number, said.text, path));
+                }
+            }
+        }
+    }
+    let asked: Vec<String> = found.iter().filter_map(path_of).collect();
+    if asked.is_empty() {
+        return found;
+    }
+    let ignored = (ground.ignored)(&asked);
+    found.retain(|clash| path_of(clash).is_none_or(|path| !ignored.contains(&path)));
+    found
+}
+
+fn may_be_absent(said: &Said) -> bool {
+    said.has(&MAY_BE_ABSENT) || has(said.heading, &MAY_BE_ABSENT)
+}
+
+fn path_of(clash: &Clash) -> Option<String> {
+    match &clash.about {
+        About::NoFile { path } if !path.starts_with(['/', '~']) && !path.contains("..") => {
+            Some(path.clone())
+        }
+        _ => None,
+    }
+}
+
+fn gone(text: &Text, line: usize, said: &str, path: &str) -> Clash {
+    Clash {
+        about: About::NoFile {
+            path: path.to_owned(),
+        },
+        spots: vec![Spot::of(text.source, line, said)],
+    }
+}
+
+fn a_path(code: &str) -> Option<&str> {
+    let path = code.strip_prefix("./").unwrap_or(code);
+    let path = match path.split_once(':') {
+        Some((path, line))
+            if line
+                .chars()
+                .all(|letter| letter.is_ascii_digit() || letter == '-') =>
+        {
+            path
+        }
+        Some(_) => return None,
+        None => path,
+    };
+    let is_plain = !path.contains(NOT_A_PATH)
+        && !path.contains("//")
+        && !path.contains("..")
+        && !path.starts_with(['/', '~', '-', '@', '#'])
+        && path.is_ascii();
+    let name = path.rsplit('/').next().filter(|name| *name != path)?;
+    let (stem, kind) = name.rsplit_once('.')?;
+    let is_a_file = !stem.is_empty()
+        && !stem.eq_ignore_ascii_case("x")
+        && !stem.eq_ignore_ascii_case("foo")
+        && (1..=LONGEST_KIND).contains(&kind.len())
+        && kind.chars().all(|letter| letter.is_ascii_alphanumeric())
+        && kind.chars().any(|letter| letter.is_ascii_alphabetic());
+    (is_plain && is_a_file).then_some(path)
+}
+
+fn not_brought(text: &Text, ground: &Ground) -> Vec<Clash> {
+    let Some(file) = text.source.file.as_deref() else {
+        return Vec::new();
+    };
+    let lines: Vec<&str> = text.whole().lines().collect();
+    imports(text.whole())
+        .into_iter()
+        .filter_map(|import| {
+            let path = import
+                .path
+                .trim_end_matches(['.', ',', ';', ':', ')', '!', '?']);
+            let (_, kind) = path.rsplit('/').next()?.rsplit_once('.')?;
+            let is_a_text = KINDS_BROUGHT.contains(&kind.to_lowercase().as_str());
+            let is_there = leads_to(path, file, &ground.places.home).exists();
+            let said = lines.get(import.line - 1).copied().unwrap_or_default();
+            (is_a_text && !is_there && !has(said, &MAY_BE_ABSENT))
+                .then(|| gone(text, import.line, said, path))
+        })
+        .collect()
+}
