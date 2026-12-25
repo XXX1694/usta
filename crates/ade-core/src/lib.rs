@@ -1,8 +1,7 @@
 pub mod activity;
 pub mod alone;
 pub mod asked;
-pub mod beside;
-mod bus;
+pub mod bus;
 pub mod change;
 pub mod checkpoint;
 pub mod child_output;
@@ -54,13 +53,13 @@ pub mod trouble;
 pub mod unsent;
 mod untitled;
 pub mod veil;
+mod whisper;
 pub mod wire;
 pub mod wish;
 
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use alone::{HELD_BY, ready_to_fork, starts_alone, takes_nothing_along};
 pub use asked::{Asked, AskedKind};
-pub use beside::Beside;
 pub use bus::{
     Arrives, BusEvent, BusQueue, BusRecv, BusSubscription, Crossing, EventBus, Listening, Way,
 };
@@ -131,4 +130,5 @@ pub use trace::{
 pub use trouble::{Cause, Limit, Trouble};
 pub use unsent::{Changing, Going, Unsent};
 pub use untitled::UNTITLED;
+pub use whisper::Whisper;
 pub use wish::Wish;

@@ -1,14 +1,14 @@
-use ade_core::{Beside, BusEvent};
+use ade_core::{BusEvent, Whisper};
 use serde_json::{Value, json};
 
 use crate::support::team::{A, stopped};
 use crate::support::{Rig, bash, by, rig, stop};
 
-fn answers(rig: &Rig) -> Vec<Beside> {
+fn answers(rig: &Rig) -> Vec<Whisper> {
     let said = rig.seen.iter().filter_map(|event| match event {
-        BusEvent::Beside(session, said) => {
+        BusEvent::Whisper(session, said) => {
             assert_eq!(*session, rig.session.id);
-            Some(Beside::clone(said))
+            Some(Whisper::clone(said))
         }
         _ => None,
     });

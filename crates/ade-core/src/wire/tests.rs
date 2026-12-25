@@ -6,7 +6,6 @@ use serde_json::{Value, json};
 use super::*;
 use crate::activity::ActivityItem;
 use crate::asked::AskedKind;
-use crate::beside::Beside;
 use crate::change::SessionChange;
 use crate::checkpoint::{Checkpoint, CheckpointNews, GoBack, Moment};
 use crate::forge::{Followed, Repo};
@@ -21,11 +20,11 @@ use crate::session::{Stage, TaskSession};
 use crate::spent::AgentSpent;
 use crate::time;
 use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
+use crate::whisper::Whisper;
 
 const KINDS: [&str; 19] = [
     "activity",
     "agent_spent",
-    "beside",
     "change",
     "checkpoint",
     "forge",
@@ -42,6 +41,7 @@ const KINDS: [&str; 19] = [
     "session",
     "session_deleted",
     "trace",
+    "whisper",
 ];
 
 fn name(event: &BusEvent) -> &'static str {
@@ -58,7 +58,7 @@ fn name(event: &BusEvent) -> &'static str {
         BusEvent::GoBack(_) => "go_back",
         BusEvent::Proof(_) => "proof",
         BusEvent::AgentSpent(..) => "agent_spent",
-        BusEvent::Beside(..) => "beside",
+        BusEvent::Whisper(..) => "whisper",
         BusEvent::Forge(..) => "forge",
         BusEvent::Change(..) => "change",
         BusEvent::QueueTask(_) => "queue_task",
@@ -145,9 +145,9 @@ fn one_of_each() -> Vec<BusEvent> {
         })),
         BusEvent::Proof(Arc::new(proof)),
         BusEvent::AgentSpent(id, Arc::new(AgentSpent::default())),
-        BusEvent::Beside(
+        BusEvent::Whisper(
             id,
-            Arc::new(Beside {
+            Arc::new(Whisper {
                 agent: "a3b2".to_owned(),
                 text: "heron".to_owned(),
             }),

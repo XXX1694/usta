@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::{AgentStatus, Beside, BusEvent, SessionId};
+use ade_core::{AgentStatus, BusEvent, SessionId, Whisper};
 use ade_ui::cockpit::{Answered, Cockpit, SendBlock};
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
@@ -63,11 +63,11 @@ impl Desk<'_> {
     }
 
     fn says_beside(&mut self, text: &str) {
-        let said = Beside {
+        let said = Whisper {
             agent: "a3b2".to_owned(),
             text: text.to_owned(),
         };
-        let told = BusEvent::Beside(self.session, Arc::new(said));
+        let told = BusEvent::Whisper(self.session, Arc::new(said));
         feed(&self.shell, self.cx, vec![told]);
     }
 

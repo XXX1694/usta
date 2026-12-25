@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::{Beside, BusEvent, SessionId};
+use ade_core::{BusEvent, SessionId, Whisper};
 use gpui_kit::Context;
 
 use super::Stage;
@@ -14,11 +14,11 @@ impl Stage {
     pub(super) fn answers_beside(session: SessionId, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(waits::A_DEED_IS_SEEN).await;
-            let said = Beside {
+            let said = Whisper {
                 agent: NOBODY.to_owned(),
                 text: SAID.to_owned(),
             };
-            let told = vec![BusEvent::Beside(session, Arc::new(said))];
+            let told = vec![BusEvent::Whisper(session, Arc::new(said))];
             this.update(cx, |stage, cx| stage.tell(told, cx)).ok();
         })
         .detach();

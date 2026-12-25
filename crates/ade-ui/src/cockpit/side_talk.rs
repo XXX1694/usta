@@ -165,7 +165,7 @@ impl Cockpit {
 
     pub(super) fn hear_what_is_beside(&mut self, batch: &[BusRecv], cx: &mut Context<Self>) {
         for message in batch {
-            let BusRecv::Event(BusEvent::Beside(session, said)) = message else {
+            let BusRecv::Event(BusEvent::Whisper(session, said)) = message else {
                 continue;
             };
             let waits = self
