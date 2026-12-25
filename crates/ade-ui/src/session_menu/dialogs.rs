@@ -80,7 +80,7 @@ fn ask_and_end(
 ) {
     let id = session.id;
     let question = Question {
-        title: say::session_menu::end_title(&session.title).into(),
+        title: say::session_menu::end_title(session.shown_title()).into(),
         note: note.into(),
         answer: say::commands::end_session(),
         weight: Weight::Destructive,
@@ -107,7 +107,7 @@ pub(super) fn delete(cockpit: &Entity<Cockpit>, id: SessionId, window: &mut Wind
         return;
     };
     let question = Question {
-        title: say::session_menu::delete_title(&session.title).into(),
+        title: say::session_menu::delete_title(session.shown_title()).into(),
         note: forgotten(&session).into(),
         answer: say::session_menu::deletes(),
         weight: Weight::Destructive,

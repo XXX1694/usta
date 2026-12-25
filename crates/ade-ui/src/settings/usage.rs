@@ -101,7 +101,7 @@ fn sessions(all: &[Spending], cockpit: &Cockpit) -> Vec<Line> {
     named(shares(all, known, MOST_ROWS), |id| {
         let session = state.session(*id);
         session.map_or_else(SharedString::default, |session| {
-            session.title.clone().into()
+            session.shown_title().to_owned().into()
         })
     })
 }

@@ -197,7 +197,7 @@ impl Reader {
         let chronicle = self.chronicle.read(cx);
         let maker = chronicle.maker_of(id)?;
         let known = chronicle.cockpit().read(cx).known_session(maker);
-        let title = known.map(|known| known.title.clone());
+        let title = known.map(|known| known.shown_title().to_owned());
         let theme = cx.theme();
         let lead = div()
             .type_meta()
