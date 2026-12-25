@@ -72,6 +72,7 @@ fn where_a_project_stands_is_told_with_what_is_not_committed() {
     let repo = Repo::new();
     repo.write("README.md", "changed\n");
     repo.write("new.txt", "new\n");
+    repo.write(".claude/settings.local.json", "{}\n");
     let found = stand(&repo.root).unwrap().unwrap();
     assert_eq!(found.commit, repo.git(&["rev-parse", "HEAD"]));
     assert_eq!(found.branch.as_deref(), Some("main"));

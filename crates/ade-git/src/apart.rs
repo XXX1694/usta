@@ -18,6 +18,7 @@ const COMPARE: [&str; 6] = [
     "-z",
 ];
 const NEW: &str = "A";
+const HOOKS: &str = ".claude/settings.local.json";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Weighed {
@@ -39,10 +40,11 @@ pub fn stand(root: &Path) -> Result<Option<Stand>, GitError> {
     let Some(commit) = repo.head()?.id().map(|id| id.detach().to_hex().to_string()) else {
         return Ok(None);
     };
+    let files = snapshot::statuses(&repo)?;
     Ok(Some(Stand {
         commit,
         branch: repo::branch(&repo)?,
-        not_committed: snapshot::statuses(&repo)?.len(),
+        not_committed: files.iter().filter(|file| file.path != HOOKS).count(),
     }))
 }
 
