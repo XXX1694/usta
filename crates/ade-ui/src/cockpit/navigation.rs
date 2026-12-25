@@ -94,6 +94,16 @@ impl Cockpit {
         }
     }
 
+    pub fn show_usage(&mut self, cx: &mut Context<Self>) {
+        self.leads_to_usage = true;
+        self.show_settings(cx);
+        cx.notify();
+    }
+
+    pub(crate) fn leads_to_usage(&mut self) -> bool {
+        std::mem::take(&mut self.leads_to_usage)
+    }
+
     pub fn listed_sessions(&self) -> Vec<SessionId> {
         let mut listed = Vec::new();
         for group in self.listed_groups() {

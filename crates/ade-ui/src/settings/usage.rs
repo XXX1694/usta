@@ -16,7 +16,7 @@ use crate::ids;
 use crate::page::{self, Leaf};
 use crate::segmented::{Segment, segmented};
 use crate::tokens::usage::{BAR, MOST_ROWS};
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, size, space, width};
 use crate::widgets::section_label;
 
 const WEEK: u32 = 7;
@@ -129,6 +129,13 @@ fn bar(share: f32, ink: Hsla, cx: &App) -> Div {
         )
 }
 
+fn percent(share: f32) -> SharedString {
+    match (share * 100.0).round() as u32 {
+        0 => "<1%".into(),
+        percent => format!("{percent}%").into(),
+    }
+}
+
 fn row(list: &'static str, at: usize, line: Line, sum: u64, cx: &App) -> AnyElement {
     let theme = cx.theme();
     let share = line.cents as f32 / sum.max(1) as f32;
@@ -149,7 +156,16 @@ fn row(list: &'static str, at: usize, line: Line, sum: u64, cx: &App) -> AnyElem
                 .child(
                     div()
                         .flex_none()
+                        .tabular()
                         .text_color(theme.muted_foreground)
+                        .child(percent(share)),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .min_w(width::TAG)
+                        .tabular()
+                        .text_right()
                         .child(price(line.cents)),
                 ),
         )

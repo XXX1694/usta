@@ -5,7 +5,8 @@ use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, Entity, ScrollHandle, TestSupportExt, Window, div,
+    AnyElement, App, Div, ElementId, Entity, ScrollAnchor, ScrollHandle, TestSupportExt, Window,
+    div,
 };
 
 use self::stepper::Stepper;
@@ -297,11 +298,26 @@ fn allowed_by_macos(cx: &App) -> Button {
         .on_click(|_, _, cx| cx.open_url(Pane::Notifications.address()))
 }
 
+fn comes_into_sight(chapter: &ScrollAnchor, window: &mut Window, cx: &mut App) {
+    let page = window.current_view();
+    chapter.scroll_to(window, cx);
+    window.on_next_frame(move |_, cx| cx.notify(page));
+}
+
 pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> AnyElement {
     let scroll = window
         .use_keyed_state(ids::SETTINGS_SCROLL, cx, |_, _| ScrollHandle::new())
         .read(cx)
         .clone();
+    let usage = window
+        .use_keyed_state(ids::SETTINGS_USAGE_CHAPTER, cx, |_, _| {
+            ScrollAnchor::for_handle(scroll.clone())
+        })
+        .read(cx)
+        .clone();
+    if cockpit.update(cx, |cockpit, _| cockpit.leads_to_usage()) {
+        comes_into_sight(&usage, window, cx);
+    }
     let leaf = page::leaf(cockpit, cx);
     let chosen = prefs::current(cx);
     let title = Opening {
@@ -323,7 +339,12 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .child(terminal(leaf, &chosen, cx))
         .child(attention(leaf, &chosen, cx))
         .child(projects::projects(leaf, cockpit, cx))
-        .child(usage::usage(leaf, cockpit, window, cx))
+        .child(
+            usage::usage(leaf, cockpit, window, cx)
+                .id(ids::SETTINGS_USAGE_CHAPTER)
+                .anchor_scroll(Some(usage))
+                .test_support(),
+        )
         .child(usta::usta(leaf, cockpit, &chosen, window, cx))
         .child(page::chapter(
             leaf,
