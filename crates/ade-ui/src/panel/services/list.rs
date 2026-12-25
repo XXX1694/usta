@@ -2,6 +2,7 @@ use ade_services::{Seen, Service};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
+use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -12,8 +13,9 @@ use super::{Key, ServicesView, row, told};
 use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::surface::pointed_row;
-use crate::tokens::{Type, services, size, space};
+use crate::tokens::{Type, press, services, size, space};
 use crate::widgets::{empty_state, inline_icon};
+use crate::words::Words as _;
 
 fn quiet_line(text: String, cx: &Context<ServicesView>) -> Div {
     let text = SharedString::from(text);
@@ -123,8 +125,13 @@ impl ServicesView {
         Some(list.into_any_element())
     }
 
-    fn unread(&self, seen: &Seen, cx: &Context<Self>) -> Option<AnyElement> {
+    fn unread(&self, seen: &Seen, cx: &mut Context<Self>) -> Option<AnyElement> {
         let why = seen.unread.clone()?;
+        let open = Button::new(ids::SERVICES_OPEN_UNREAD)
+            .label(say::services::open_the_file())
+            .word(cx.theme().foreground, cx)
+            .ml(-press::PAD)
+            .on_click(cx.listener(|this, _, _, cx| this.open_the_file(cx)));
         let line = quiet_line(say::services::could_not_be_read(self.file(cx)), cx);
         let line = line
             .text_color(cx.theme().foreground)
@@ -133,6 +140,7 @@ impl ServicesView {
                     .text_color(cx.theme().muted_foreground)
                     .child(SharedString::from(why)),
             )
+            .child(h_flex().child(open))
             .id(ids::SERVICES_UNREAD);
         Some(line.test_support().into_any_element())
     }

@@ -14,7 +14,7 @@ use gpui_kit::component::{ActiveTheme, Sizable, WindowExt as _};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, SharedString, Task, TestSupportExt, Window, div};
 
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Cockpit, PanelTab};
 use crate::text_size::within;
 use crate::theme::layout;
 use crate::tokens::{Type, radius, space};
@@ -138,6 +138,13 @@ impl Palette {
         };
         match &row.target {
             Target::Run(_) | Target::More => {}
+            Target::Services => self.cockpit.update(cx, |cockpit, cx| {
+                cockpit.show_panel(PanelTab::Preview, cx);
+                cockpit.show_services(cx);
+            }),
+            Target::Connections => self
+                .cockpit
+                .update(cx, |cockpit, cx| cockpit.show_settings(cx)),
             Target::Server(name) => {
                 self.cockpit
                     .update(cx, |cockpit, cx| cockpit.open_a_server(name, window, cx));
@@ -178,6 +185,8 @@ fn item(row: &Rc<Row>) -> CommandItem {
         | Target::Project(_)
         | Target::Place(_)
         | Target::Server(_)
+        | Target::Services
+        | Target::Connections
         | Target::More => item,
     }
 }

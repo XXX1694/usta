@@ -42,6 +42,7 @@ pub fn far_log_change(name: &str) -> ElementId {
 }
 pub const SERVICES_ALL: &str = "services-all";
 pub const SERVICES_ALLOW: &str = "services-allow";
+pub const SERVICES_OPEN_UNREAD: &str = "services-open-unread";
 pub const SERVICES_OPEN_FILE: &str = "services-open-file";
 pub const SERVICES_QUESTION: &str = "services-question";
 pub const SERVICES_TERMINAL: &str = "services-terminal";

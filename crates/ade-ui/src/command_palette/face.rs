@@ -45,8 +45,9 @@ pub(super) enum Face {
         archived: Option<&'static str>,
         excerpt: Rc<Excerpt>,
     },
-    Server {
-        place: SharedString,
+    Here {
+        icon: IconName,
+        place: Option<SharedString>,
     },
     More,
 }
@@ -190,11 +191,9 @@ impl Face {
                     .children(*archived)
                     .child(age.clone()),
             ),
-            Face::Server { place } => (
-                row_icon(IconName::SquareTerminal)
-                    .text_color(quiet)
-                    .into_any_element(),
-                h_flex().child(aside(place.clone())),
+            Face::Here { icon, place } => (
+                row_icon(*icon).text_color(quiet).into_any_element(),
+                h_flex().children(place.clone().map(aside)),
             ),
             Face::More => (
                 div().flex_none().size(size::ICON).into_any_element(),

@@ -141,7 +141,7 @@ impl ServicesView {
         Some(card.into_any_element())
     }
 
-    fn open_the_file(&self, cx: &mut Context<Self>) {
+    pub(super) fn open_the_file(&self, cx: &mut Context<Self>) {
         let project = self.of;
         let cockpit = self.cockpit.read(cx);
         let file = project.and_then(|project| cockpit.compose_file_of(project));

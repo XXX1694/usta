@@ -3,6 +3,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, BusEvent, SessionId};
+use ade_services::News;
 use ade_ui::command_palette::{Earlier, Sought, found, sections};
 use ade_ui::{Shell, ids};
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
@@ -139,4 +140,22 @@ fn the_menu_shows_eight_servers_and_the_way_to_the_rest(cx: &mut TestAppContext)
         assert!(!shows("box-8, deploy@box-8", window));
     });
     assert_eq!(typed(&desk, "ssh", cx).len(), 12);
+}
+
+#[gpui_kit::test]
+fn the_services_and_the_connections_are_a_word_away(cx: &mut TestAppContext) {
+    let (desk, cx) = desk(cx, "Host harbor-web\n");
+    assert_eq!(typed(&desk, "mcp", cx), ["Connections"]);
+    assert!(
+        typed(&desk, "docker", cx).is_empty(),
+        "there is no compose file"
+    );
+    let cockpit = cockpit(&desk.shell, cx);
+    let news = News::Seen(Arc::default());
+    cockpit.update(cx, |cockpit, cx| {
+        let project = cockpit.selected_project().unwrap().id;
+        cockpit.pretend_services(project, "/a/compose.yaml".into(), news, cx);
+    });
+    assert_eq!(typed(&desk, "docker", cx), ["Services"]);
+    assert_eq!(typed(&desk, "Службы", cx), ["Services"]);
 }
