@@ -60,7 +60,7 @@ impl Foot {
         }
     }
 
-    fn does(line: impl Into<String>, next: Next, others: Vec<Other>) -> Self {
+    pub(super) fn does(line: impl Into<String>, next: Next, others: Vec<Other>) -> Self {
         Self {
             next: Some(next),
             others,

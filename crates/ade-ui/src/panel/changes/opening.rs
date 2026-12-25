@@ -1,138 +1,80 @@
-use ade_core::{Evidence, SessionId, TaskSession};
+use ade_core::{Evidence, SessionId, TaskSession, Tone};
 use ade_words as say;
-use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, Pixels, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Context, Pixels, TestSupportExt, div};
 
 use super::footer::quiet;
 use super::index::index;
-use super::next::Foot;
+use super::next::{Foot, Next};
 use super::passing::Passage;
 use super::road::Road;
 use super::top::{
-    Heading, heading, heading_comes, height_of_the_proof, height_over_the_heading,
-    over_the_heading, proof,
+    Heading, heading, height_of_the_proof, height_over_the_heading, over_the_heading, parted, proof,
 };
 use crate::cockpit::GitView;
+use crate::ids;
 use crate::motion::Edge;
 use crate::panel::Panel;
 use crate::theme::layout;
-use crate::tokens::{Type, road, size, space, width};
-use crate::widgets::{inline_icon, plain};
-use crate::{figures, ids};
+use crate::tokens::{road, size, space};
 
 #[derive(Clone)]
 pub(super) struct Opening {
-    session: SessionId,
     road: Option<Road>,
-    line: String,
-    branch: String,
-    added: u32,
-    removed: u32,
+    words: String,
     seen: Option<String>,
     evidence: Option<Evidence>,
     edge: Edge,
 }
 
-pub(super) fn branch_of(label: String, cx: &App) -> impl IntoElement + use<> {
-    h_flex()
-        .id(ids::CHANGES_BRANCH)
-        .flex_1()
-        .min_w(width::BRANCH)
-        .gap(space::S1)
-        .type_meta()
-        .text_color(cx.theme().muted_foreground)
-        .child(inline_icon(IconName::GitBranch).flex_none())
-        .child(div().min_w_0().truncate().child(SharedString::from(label)))
-        .test_support()
+fn heading_of(foot: &Foot, evidence: Option<Evidence>) -> (String, Option<Evidence>) {
+    let is_ready = foot.next == Some(Next::Commit);
+    match evidence {
+        _ if !is_ready => (foot.line.clone(), evidence),
+        Some(it) if it.tone == Tone::Failed => {
+            let (words, rest) = parted(&it.line);
+            (words, rest.map(|line| Evidence { line, ..it }))
+        }
+        other => (say::road::ready().to_owned(), other),
+    }
 }
 
 impl Opening {
-    fn closed() -> Pixels {
-        size::SUBBAR.px()
-    }
-
     fn whole(&self) -> Pixels {
+        let seen = self.seen.as_ref();
         height_over_the_heading(self.road.as_ref())
             + road::HEADING
-            + road::UNDER_THE_HEADING
-            + size::META_LINE
+            + seen.map_or(Pixels::ZERO, |_| road::UNDER_THE_HEADING + size::META_LINE)
             + height_of_the_proof(self.evidence.as_ref())
             + road::FOOT
     }
 
     pub(super) fn height(&self) -> Pixels {
-        let closed = Self::closed();
-        closed + (self.whole() - closed) * self.edge.opened
-    }
-
-    fn figures(&self, cx: &App) -> Div {
-        let id = ids::changed_figures(self.session);
-        figures::stat(&id, self.added, self.removed, cx)
-    }
-
-    fn told(&self) -> SharedString {
-        SharedString::from(self.line.clone())
-    }
-
-    fn one_line(&self, cx: &App) -> AnyElement {
-        let line = div()
-            .id(ids::CHANGES_REVIEW)
-            .aria_label(self.told())
-            .min_w_0()
-            .truncate()
-            .type_body()
-            .child(plain(self.told()))
-            .test_support();
-        h_flex()
-            .w_full()
-            .h(Self::closed())
-            .gap(space::S3)
-            .child(line)
-            .child(branch_of(self.branch.clone(), cx))
-            .children(self.seen.clone().map(|seen| quiet(seen, cx).flex_none()))
-            .child(self.figures(cx))
-            .into_any_element()
-    }
-
-    fn in_full(&self, passage: &Passage<'_, Road>, cx: &App) -> AnyElement {
-        let words = Heading {
-            id: ids::CHANGES_REVIEW.into(),
-            words: self.line.clone(),
-            told: self.line.clone(),
-            is_the_end: false,
-            figures: Some(self.figures(cx)),
-        };
-        let under = h_flex()
-            .w_full()
-            .h(size::META_LINE)
-            .gap(space::S3)
-            .child(branch_of(self.branch.clone(), cx))
-            .children(self.seen.clone().map(|seen| quiet(seen, cx).flex_none()));
-        v_flex()
-            .w_full()
-            .pt(road::TOP)
-            .children(over_the_heading(self.road.as_ref(), passage, cx))
-            .child(heading(words, passage, cx).h(road::HEADING))
-            .child(
-                div()
-                    .w_full()
-                    .pt(road::UNDER_THE_HEADING)
-                    .opacity(heading_comes(passage))
-                    .child(under),
-            )
-            .children(self.evidence.clone().map(|it| proof(it, cx)))
-            .into_any_element()
+        self.whole() * self.edge.opened
     }
 
     pub(super) fn drawn(&self, passage: &Passage<'_, Road>, cx: &App) -> AnyElement {
-        let is_full = self.edge.opened > 0.0;
-        let body = match is_full {
-            true => self.in_full(passage, cx),
-            false => self.one_line(cx),
+        let words = Heading {
+            id: ids::CHANGES_REVIEW.into(),
+            told: self.words.clone(),
+            words: self.words.clone(),
+            is_the_end: false,
+            figures: None,
         };
-        let words = if is_full { self.edge.words } else { 1.0 };
+        let seen = self.seen.clone().map(|seen| {
+            quiet(seen, cx)
+                .h(size::META_LINE + road::UNDER_THE_HEADING)
+                .pt(road::UNDER_THE_HEADING)
+        });
+        let body = v_flex()
+            .w_full()
+            .pt(road::TOP)
+            .opacity(self.edge.words)
+            .children(over_the_heading(self.road.as_ref(), passage, cx))
+            .child(heading(words, passage, cx).h(road::HEADING))
+            .children(seen)
+            .children(self.evidence.clone().map(|it| proof(it, cx)));
         div()
             .id(ids::CHANGES_OPENING)
             .flex_none()
@@ -140,7 +82,7 @@ impl Opening {
             .h(self.height())
             .overflow_hidden()
             .px(space::S5)
-            .child(div().w_full().opacity(words).child(body))
+            .child(body)
             .test_support()
             .into_any_element()
     }
@@ -173,8 +115,9 @@ impl Panel {
             .w_full()
             .h(self.height_over_the_files())
             .overflow_hidden()
-            .border_b_1()
-            .border_color(cx.theme().border)
+            .when(self.height_over_the_files() > Pixels::ZERO, |over| {
+                over.border_b_1().border_color(cx.theme().border)
+            })
             .children(opening.map(|opening| opening.drawn(&passage, cx)))
             .children(index(self, session, view, contents, cx))
             .into_any_element()
@@ -187,18 +130,41 @@ impl Panel {
         foot: &Foot,
         cx: &App,
     ) -> Opening {
-        let stat = view.stat();
         let seen = self.viewed_files();
+        let evidence = self.cockpit.read(cx).evidence_of(session);
+        let (words, evidence) = heading_of(foot, evidence);
         Opening {
-            session: session.id,
             road: Road::of(view, foot),
-            line: foot.line.clone(),
-            branch: view.branch_label(),
-            added: stat.added,
-            removed: stat.removed,
-            seen: (seen > 0).then(|| say::panel::viewed_of(seen, stat.files)),
-            evidence: self.cockpit.read(cx).evidence_of(session),
+            words,
+            seen: (seen > 0).then(|| say::panel::viewed_of(seen, view.files.len())),
+            evidence,
             edge: self.review.unfolds.edge(cx),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_words::{Tongue, here};
+
+    use super::*;
+
+    #[test]
+    fn it_is_ready_unless_something_failed() {
+        let _english = here(Tongue::English);
+        let foot = Foot::does("4 files", Next::Commit, Vec::new());
+        let told = |tone, line: &str| {
+            let line = line.to_owned();
+            heading_of(&foot, Some(Evidence { tone, line }))
+        };
+        let (words, proof) = told(Tone::Proven, "Tests passed. Nothing changed since.");
+        assert_eq!(words, "Ready to commit");
+        assert!(proof.is_some());
+        let (words, proof) = told(Tone::Failed, "Tests failed. The rest was not run.");
+        assert_eq!(words, "Tests failed", "nothing is ready");
+        assert_eq!(proof.unwrap().line, "The rest was not run.");
+        assert_eq!(told(Tone::Failed, "Tests failed.").1, None);
+        let clash = Foot::does("1 file conflicts", Next::SeeConflicts, Vec::new());
+        assert_eq!(heading_of(&clash, None).0, "1 file conflicts");
     }
 }

@@ -226,11 +226,6 @@ impl Render for Panel {
         let at_work = self.team.read(cx).at_work(cx);
         let tells_the_team = tab == PanelTab::Team;
         let timeline = view.state().timeline(session.id);
-        let changed = match view.git_of(&session) {
-            Some(git) => git.files.len(),
-            None if tab == PanelTab::Changes => self.outputs.files(&session, timeline).len(),
-            None => self.outputs.count(&session, timeline),
-        };
         let tabs = self.cockpit.clone();
         let pick = Rc::clone(&all);
         let body = match tab {
@@ -251,11 +246,8 @@ impl Render for Panel {
             ids::PANEL_TABS,
             all.iter().map(|tab| {
                 let (count, ink) = match tab {
-                    PanelTab::Changes => (changed, theme.muted_foreground),
                     PanelTab::Team if !tells_the_team => (at_work, theme.muted_foreground),
-                    PanelTab::Team | PanelTab::Preview | PanelTab::Terminal => {
-                        (0, theme.muted_foreground)
-                    }
+                    _ => (0, theme.muted_foreground),
                 };
                 Segment::new(tab.label())
                     .counted(count, ink)

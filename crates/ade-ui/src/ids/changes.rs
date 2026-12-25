@@ -10,7 +10,6 @@ pub const CHANGES_ROAD: &str = "changes-road";
 pub const CHANGES_PAGE: &str = "changes-page";
 pub const CHANGES_MADE: &str = "changes-made";
 pub const CHANGES_OPENING: &str = "changes-opening";
-pub const CHANGES_BRANCH: &str = "changes-branch";
 pub const CHANGES_NOTE: &str = "changes-note";
 pub const CHANGES_NOTE_TEXT: &str = "changes-note-text";
 pub const CHANGES_SET_UP_GIT: &str = "changes-set-up-git";

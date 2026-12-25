@@ -7,12 +7,11 @@ use gpui_kit::component::input::{Escape, Input};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Focusable as _, Hsla, Role, SharedString, TestSupportExt,
-    Window, div,
+    AnyElement, App, Context, Div, Focusable as _, Hsla, Pixels, Role, SharedString,
+    TestSupportExt, Window, div,
 };
 
 use super::next::Foot;
-use super::opening::branch_of;
 use super::road::Road;
 use super::steps::Steps;
 use crate::closed::Part;
@@ -21,7 +20,7 @@ use crate::focus::Keyboard as _;
 use crate::forge::{PrLine, sign as sign_of};
 use crate::panel::Panel;
 use crate::shortcuts::FocusComposer;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, press, size, space};
 use crate::widgets::{inline_icon, plain};
 use crate::words::Words as _;
 use crate::{figures, fill, ids};
@@ -254,24 +253,58 @@ impl Panel {
     }
 }
 
-fn first_row(steps: &Steps<'_>, (foot, road): (&Foot, Option<&Road>), cx: &Context<Panel>) -> Div {
+impl Panel {
+    fn pr_in_the_foot<'a>(
+        &self,
+        session: SessionId,
+        view: &GitView,
+        foot: &'a Foot,
+        cx: &App,
+    ) -> Option<&'a PrLine> {
+        let pr = foot.pr.as_ref().filter(|pr| !pr.is_merged());
+        pr.filter(|_| self.sheet_of(session, view, cx).is_some())
+    }
+
+    pub(super) fn has_words_in_the_foot(
+        &self,
+        session: SessionId,
+        view: &GitView,
+        foot: &Foot,
+        cx: &App,
+    ) -> bool {
+        !view.files.is_empty()
+            || self.message_on_its_way(session, cx).is_some()
+            || self.pr_in_the_foot(session, view, foot, cx).is_some()
+            || (foot.next.is_none() && !foot.others.is_empty())
+    }
+}
+
+fn first_row(
+    steps: &Steps<'_>,
+    (foot, road): (&Foot, Option<&Road>),
+    cx: &Context<Panel>,
+) -> Option<Div> {
     let (panel, session, view) = (steps.panel, steps.session, steps.view);
-    let is_on_the_sheet = panel.sheet_of(session.id, view, cx).is_some();
-    let pr = foot.pr.as_ref();
-    let pr = pr.filter(|pr| is_on_the_sheet && !pr.is_merged());
+    let edge = panel.review.words.edge(cx);
+    let room = size::SUBBAR.px() * edge.opened;
+    if room <= Pixels::ZERO {
+        return None;
+    }
     let is_marked = road.is_some_and(|road| road.needs_you);
+    let others = foot.next.is_none().then(|| steps.others(foot, cx));
+    let others = others.flatten();
     let row = h_flex().w_full().h(size::SUBBAR).gap(space::S3);
     let row = if let Some(message) = panel.message_on_its_way(session.id, cx) {
-        row.child(named(message))
+        row.child(named(message)).children(others)
     } else if !view.files.is_empty() {
-        row.child(message(panel, cx))
-    } else if let Some(pr) = pr {
-        row.child(told(foot, pr, is_marked, cx))
+        row.child(message(panel, cx)).children(others)
+    } else if let Some(pr) = panel.pr_in_the_foot(session.id, view, foot, cx) {
+        row.child(told(foot, pr, is_marked, cx)).children(others)
     } else {
-        row.child(branch_of(view.branch_label(), cx))
+        row.children(others.map(|others| div().ml(-press::PAD).child(others)))
     };
-    let has_a_button = foot.next.is_some();
-    row.children((!has_a_button).then(|| steps.others(foot, cx)).flatten())
+    let clip = div().flex_none().w_full().h(room).overflow_hidden();
+    Some(clip.child(row.opacity(edge.words)))
 }
 
 fn buttons(steps: &Steps<'_>, foot: &Foot, cx: &Context<Panel>) -> Option<Div> {
@@ -300,13 +333,21 @@ pub(super) fn footer(
     steps: &Steps<'_>,
     (foot, road): (&Foot, Option<&Road>),
     cx: &Context<Panel>,
-) -> impl IntoElement + use<> {
+) -> Option<Div> {
     let (panel, session) = (steps.panel, steps.session);
     let refused = panel.why_it_was_refused(session.id, cx);
     let issue = told_of_the_issue(panel, session.id, cx);
-    frame(cx)
-        .children(over(foot, session.id, cx))
-        .children(under(foot, (refused, issue), cx))
-        .child(first_row(steps, (foot, road), cx))
-        .children(buttons(steps, foot, cx))
+    let over = over(foot, session.id, cx);
+    let under = under(foot, (refused, issue), cx);
+    let row = first_row(steps, (foot, road), cx);
+    let buttons = buttons(steps, foot, cx);
+    let has_words = over.is_some() || under.is_some() || row.is_some();
+    let is_there = has_words || buttons.is_some();
+    is_there.then(|| {
+        frame(cx)
+            .children(over)
+            .children(under)
+            .children(row)
+            .children(buttons)
+    })
 }

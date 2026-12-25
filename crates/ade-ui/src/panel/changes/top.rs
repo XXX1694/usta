@@ -79,7 +79,7 @@ pub(super) fn over_the_heading(
     Some(div().w_full().pb(road::OVER_THE_HEADING).child(line))
 }
 
-fn parted(told: &str) -> (String, Option<String>) {
+pub(super) fn parted(told: &str) -> (String, Option<String>) {
     match told.split_once(". ") {
         Some((first, rest)) => (first.to_owned(), Some(rest.to_owned())),
         None => (told.trim_end_matches('.').to_owned(), None),

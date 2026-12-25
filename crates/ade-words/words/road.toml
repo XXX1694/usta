@@ -23,6 +23,10 @@ with = ["at", "all", "name"]
 en = "Step {at} of {all}: {name}"
 ru = "Шаг {at} из {all}: {name}"
 
+[ready]
+en = "Ready to commit"
+ru = "Готово к коммиту"
+
 [committed]
 en = "Committed"
 ru = "Коммит сделан"

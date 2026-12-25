@@ -1,13 +1,20 @@
+use std::time::Duration;
+
 use ade_ui::ids;
+use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Pixels, TestAppContext, VisualTestContext, px, size};
 
+use crate::support::keys::press;
 use crate::support::repo::lines;
 use crate::support::review::{FILE, desk};
 use crate::support::settings::{choose, click};
+use crate::support::wakeups::live_for;
 use crate::support::{frame, open, wait_until};
 
 const SPLIT: f32 = 720.;
+const COLUMNS: usize = 3;
+const FOLDED: Duration = Duration::from_millis(400);
 
 fn resize(width: f32, cx: &mut VisualTestContext) {
     cx.simulate_resize(size(px(width), px(900.)));
@@ -17,6 +24,15 @@ fn resize(width: f32, cx: &mut VisualTestContext) {
 
 fn width(cx: &mut VisualTestContext) -> Pixels {
     cx.update(|window, _| window.find(ids::PANEL_HEAD).bounds().size.width)
+}
+
+fn offers(words: &str, cx: &mut VisualTestContext) -> bool {
+    click(ids::CHANGES_MORE, cx);
+    frame(cx);
+    let is_there = cx.update(|window, _| texts(window).iter().any(|it| it.text() == words));
+    press(cx, "escape");
+    frame(cx);
+    is_there
 }
 
 #[gpui_kit::test]
@@ -29,7 +45,7 @@ fn the_diff_can_be_read_side_by_side_and_a_file_can_be_put_aside(cx: &mut TestAp
     resize(1440., cx);
     let narrow = width(cx);
 
-    click(ids::CHANGES_VIEW, cx);
+    choose(ids::CHANGES_MORE, COLUMNS, cx);
     frame(cx);
     assert!(panel.read_with(cx, |panel, _| panel.shows_split()));
     assert!(
@@ -42,11 +58,12 @@ fn the_diff_can_be_read_side_by_side_and_a_file_can_be_put_aside(cx: &mut TestAp
     });
 
     click(ids::viewed(FILE), cx);
+    live_for(FOLDED, cx);
     cx.update(|window, _| {
         assert!(window.find(ids::changed_file(FILE)).visible());
         assert!(window.try_find(ids::hunk_revert(FILE, hunk)).is_none());
     });
-    click(ids::CHANGES_VIEW, cx);
+    choose(ids::CHANGES_MORE, COLUMNS, cx);
     frame(cx);
     assert!(!panel.read_with(cx, |panel, _| panel.shows_split()));
     assert_eq!(width(cx), narrow, "one column gives the room back");
@@ -60,16 +77,14 @@ fn a_window_without_room_for_two_columns_reads_the_diff_in_one(cx: &mut TestAppC
     let hunk = view.files[0].hunks[0].old_start;
     let panel = shell.read_with(cx, |shell, _| shell.panel().clone());
     let split = |cx: &mut VisualTestContext| panel.read_with(cx, |panel, _| panel.shows_split());
-    let offered = |cx: &mut VisualTestContext| {
-        cx.update(|window, _| window.try_find(ids::CHANGES_VIEW).is_some())
-    };
+    let offered = |cx: &mut VisualTestContext| offers("Side by side", cx);
 
     resize(1000., cx);
     assert!(!offered(cx));
 
     resize(1440., cx);
     assert!(offered(cx) && !split(cx));
-    click(ids::CHANGES_VIEW, cx);
+    choose(ids::CHANGES_MORE, COLUMNS, cx);
     frame(cx);
     assert!(split(cx));
 
@@ -143,6 +158,7 @@ fn a_file_marked_viewed_opens_again_when_it_changes(cx: &mut TestAppContext) {
     cx.update(|window, _| assert!(window.find(ids::hunk_revert(FILE, first)).visible()));
 
     click(ids::viewed(FILE), cx);
+    live_for(FOLDED, cx);
     cx.update(|window, _| assert!(window.try_find(ids::hunk_revert(FILE, first)).is_none()));
 
     let again = desk.repo.read(FILE).replace("line 14\n", "line fourteen\n");

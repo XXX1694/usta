@@ -73,10 +73,10 @@ pub(super) fn review(
         )
         .children(without_its_file(panel, session.id, &view.files, cx))
         .children(noted(panel, session.id, panel.a_fault_yields(view, cx), cx))
-        .child(match asks {
-            Some(asks) => asks,
-            None => footer(&steps, (&stands.answered, road), cx).into_any_element(),
-        })
+        .children(asks.or_else(|| {
+            let foot = footer(&steps, (&stands.answered, road), cx)?;
+            Some(foot.into_any_element())
+        }))
         .into_any_element()
 }
 
