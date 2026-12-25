@@ -10,7 +10,7 @@ use crate::change::SessionChange;
 use crate::private::is_private;
 use crate::trace::{TraceEvent, TracePayload};
 
-const CONTENT: &str = "<hidden, a file with secrets>";
+pub const HIDDEN: &str = "<hidden, a file with secrets>";
 const PATHS: [&str; 3] = ["file_path", "path", "notebook_path"];
 const HOLD_CONTENT: [&str; 4] = ["content", "old_string", "new_string", "edits"];
 const STAND_FOR_THINGS: [&str; 14] = [
@@ -116,14 +116,14 @@ fn without_the_content(payload: &TracePayload) -> Option<TracePayload> {
             if let Value::Object(input) = &mut input {
                 for name in HOLD_CONTENT {
                     if let Some(content) = input.get_mut(name) {
-                        *content = Value::from(CONTENT);
+                        *content = Value::from(HIDDEN);
                     }
                 }
             }
             Some(TracePayload::Tool {
                 tool: tool.clone(),
                 input,
-                output: output.as_ref().map(|_| CONTENT.to_owned()),
+                output: output.as_ref().map(|_| HIDDEN.to_owned()),
                 status: *status,
             })
         }
