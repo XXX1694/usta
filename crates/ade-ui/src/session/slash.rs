@@ -242,7 +242,7 @@ mod tests {
 
     #[test]
     fn typing_a_slash_lists_the_commands_that_match() {
-        assert_eq!(picks("/").len(), 7);
+        assert_eq!(picks("/").len(), 8);
         assert_eq!(picks("/").last(), Some(&Pick::Clear));
         assert_eq!(picks("/co"), vec![Pick::Run(COMMANDS[0])]);
         assert_eq!(picks("/sec"), vec![Pick::Run(COMMANDS[2])]);
