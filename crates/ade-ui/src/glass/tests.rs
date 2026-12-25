@@ -1,3 +1,5 @@
+use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -193,8 +195,13 @@ fn the_newest_of_many_pictures_is_shown_and_none_waits_in_a_line() {
     for _ in 0..300 {
         feed.show(picture((40, 60)));
     }
-    let shown = wait_for(&pane, |shown| shown.number() == 300);
-    assert!(shown.taken().elapsed() < Duration::from_secs(1));
+    let since_the_last = RefCell::new(BTreeSet::new());
+    wait_for(&pane, |shown| {
+        since_the_last.borrow_mut().insert(shown.number());
+        shown.number() == 300
+    });
+    let since_the_last = since_the_last.into_inner();
+    assert!(since_the_last.len() <= 3, "{since_the_last:?}");
     drop(live);
     std::thread::sleep(Duration::from_millis(20));
     assert_eq!(pane.latest().map(|shown| shown.number()), Some(300));

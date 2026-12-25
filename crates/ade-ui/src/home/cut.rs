@@ -58,7 +58,7 @@ pub(super) fn cut(
     style.font_weight = FontWeight::NORMAL;
     let run = style.to_run(text.len());
     let system = window.text_system();
-    let shaped = system.shape_text(text.to_owned().into(), size, &[run], Some(width), None);
+    let shaped = system.shape_text(text.to_owned().into(), size.px(), &[run], Some(width), None);
     let wraps: Vec<Vec<usize>> = match &shaped {
         Ok(lines) => lines
             .iter()

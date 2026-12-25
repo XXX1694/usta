@@ -6,7 +6,7 @@ use ade_ui::new_session::{NewSessionForm, Place};
 use ade_ui::{ids, toasts};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AppContext as _, Focusable as _, ParentElement as _};
+use gpui_kit::{AppContext as _, Focusable as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 use crate::support::settings::click;
@@ -150,8 +150,7 @@ fn the_terminal_has_the_keyboard_after_the_dialog_that_started_it_closes(cx: &mu
     let form = cx.update(|window, cx| {
         let cockpit = desk.cockpit.clone();
         let form = cx.new(|cx| NewSessionForm::new(cockpit, Some(desk.project), window, cx));
-        let shown = form.clone();
-        window.open_dialog(cx, move |dialog, _, _| dialog.child(shown.clone()));
+        ade_ui::new_session::show(form.clone(), window, cx);
         form
     });
     wait_until(cx, "the project to be known as a repository", |cx| {

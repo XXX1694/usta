@@ -13,10 +13,12 @@ use crate::{about, command_palette, new_session, projects, quit};
 mod command;
 mod ide;
 mod menu;
+mod step;
 
 pub use command::{Command, commands, every_command, the_palette};
 pub use ide::*;
 pub use menu::*;
+pub use step::*;
 
 actions!(
     usta,
@@ -143,6 +145,7 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     let handle = window.window_handle();
     ide::bind(shell, handle, cx);
     menu::bind(shell, handle, cx);
+    step::bind(shell, handle, cx);
     let cockpit = shell.read(cx).cockpit().clone();
     let closing = cockpit.clone();
     window.on_window_should_close(cx, move |window, cx| quit::request(&closing, window, cx));

@@ -82,6 +82,11 @@ impl Ledger {
         })
     }
 
+    pub(crate) async fn knows(&self, id: SessionId) -> bool {
+        self.learns(id).await;
+        held(&self.sessions).contains_key(&id)
+    }
+
     async fn learns(&self, id: SessionId) {
         if held(&self.sessions).contains_key(&id) {
             return;
@@ -92,7 +97,7 @@ impl Ledger {
                 let mut sessions = held(&self.sessions);
                 sessions.entry(id).or_insert_with(|| Arc::new(session));
             }
-            Ok(Ok(None)) => tracing::warn!(%id, "a change of a session nobody knows"),
+            Ok(Ok(None)) => {}
             Ok(Err(error)) => tracing::error!(%error, "a session cannot be read"),
             Err(error) => tracing::error!(%error, "a session cannot be read"),
         }

@@ -17,6 +17,7 @@ mod history_edges;
 mod history_lines;
 mod history_names;
 mod history_seen;
+mod left_locks;
 mod meanwhile;
 mod merge_tries;
 mod merged_like_git;

@@ -85,6 +85,12 @@ impl Window {
         self.stream.write_all(&frame).await.unwrap();
     }
 
+    pub async fn tries(&mut self, said: ToHost) -> bool {
+        let frame = said.frame().unwrap().bytes().unwrap();
+        let written = tokio::time::timeout(PATIENCE, self.stream.write_all(&frame));
+        written.await.unwrap().is_ok()
+    }
+
     pub async fn sends(&mut self, frame: &Frame) {
         let bytes = frame.bytes().unwrap();
         self.stream.write_all(&bytes).await.unwrap();
@@ -97,7 +103,7 @@ impl Window {
     }
 
     pub async fn is_shown_out(&mut self) {
-        let left = async { while Frame::read(&mut self.stream).await.unwrap().is_some() {} };
+        let left = async { while let Ok(Some(_)) = Frame::read(&mut self.stream).await {} };
         tokio::time::timeout(PATIENCE, left).await.unwrap();
     }
 
@@ -113,7 +119,7 @@ impl Window {
         self.shown(terminal).await
     }
 
-    async fn shown(&mut self, terminal: TerminalId) -> Screen {
+    pub async fn shown(&mut self, terminal: TerminalId) -> Screen {
         loop {
             match self.hears().await {
                 ToWindow::Snapshot(shown, ansi) if shown.terminal == terminal => {

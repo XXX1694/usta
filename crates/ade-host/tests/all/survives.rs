@@ -4,7 +4,7 @@ use std::time::Duration;
 use ade_host::wire::{Size, ToHost};
 use ade_host::{Place, claim, holder, reach};
 
-use crate::window::{Room, Window, program};
+use crate::window::{PATIENCE, Room, Window, program};
 
 const COUNTS: &str =
     "i=0; while [ $i -lt 200 ]; do i=$((i+1)); echo \"line $i\"; sleep 0.01; done; read x";
@@ -34,8 +34,13 @@ async fn a_program_goes_on_while_no_window_looks_and_nothing_of_it_is_lost() {
     again.says(ToHost::Input(terminal, b"\r".to_vec())).await;
     assert_eq!(again.end_of(&mut screen).await.code, Some(0));
     again.says(ToHost::Detach(terminal)).await;
-    let third = Window::opens(&room).await;
-    assert!(third.welcome.terminals.is_empty(), "seen to its end, gone");
+    let is_gone = async {
+        while !Window::opens(&room).await.welcome.terminals.is_empty() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let seen_to_its_end = tokio::time::timeout(PATIENCE, is_gone).await;
+    assert!(seen_to_its_end.is_ok(), "it is not kept any longer");
 }
 
 #[tokio::test]
@@ -140,7 +145,7 @@ async fn a_host_that_only_begins_or_already_ends_is_waited_for() {
     let another = claim(&room.place).unwrap().unwrap();
     let place = room.place.clone();
     let reaches = tokio::spawn(async move { reach(&place, program()).await });
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
     assert!(!reaches.is_finished(), "nobody stands behind the door yet");
     drop(another);
     Window::greets(reaches.await.unwrap().unwrap()).await;

@@ -1,0 +1,40 @@
+
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Haiku 5.5 · Claude Pro  
+ ▝▝   ▝▝   ~/work/harbor_app/tools/release/checks/ever__
+
+
+❯ Use the AskUserQuestion tool once with exactly one question: "Tea or coffee?" with options "Tea"
+  and "Coffee". After the answer, reply with only the chosen word. Do nothing else, use no other
+  tools.
+
+⏺ Answered Claude's questions:
+  ⎿  · Tea or coffee? → Coffee
+  ⎿  Allowed by PermissionRequest hook
+
+⏺ Coffee
+
+✻ Sautéed for 5s · done 12:45 AM
+
+❯ Again the AskUserQuestion tool, once, one question: "Which store?" with options "File",
+  "Keychain" and "Cloud". Then reply with only the chosen word.
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Store
+
+  Which store?
+    1. File
+       File
+  ❯ 2. Keychain
+       Keychain
+    3. Cloud
+       Cloud
+    4. Type something else
+
+  ↑/↓ to navigate · enter to select · esc to cancel

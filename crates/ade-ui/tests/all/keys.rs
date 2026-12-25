@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use crate::support::keys::onto_the_search_row;
 use crate::support::{self, cockpit, feed, frame, open, project, session, wait_until, world};
 use ade_core::{
     AgentKind, AgentStatus, BusEvent, Effort, ModelChoice, PermissionMode, Prefs, SessionId,
@@ -77,8 +78,8 @@ fn the_palette_runs_a_command_and_escape_leaves_it(cx: &mut TestAppContext) {
 fn the_palette_lists_sessions_projects_and_every_command(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let cockpit = cockpit(&shell, cx);
-    let empty: Vec<&str> = cockpit.read_with(cx, |cockpit, _| {
-        command_palette::sections(cockpit)
+    let empty: Vec<&str> = cockpit.read_with(cx, |cockpit, cx| {
+        command_palette::sections(cockpit, cx)
             .iter()
             .map(|section| section.title)
             .collect()
@@ -87,8 +88,8 @@ fn the_palette_lists_sessions_projects_and_every_command(cx: &mut TestAppContext
 
     let (_, running, ready, events) = world();
     feed(&shell, cx, events);
-    cockpit.read_with(cx, |cockpit, _| {
-        let sections = command_palette::sections(cockpit);
+    cockpit.read_with(cx, |cockpit, cx| {
+        let sections = command_palette::sections(cockpit, cx);
         let titles: Vec<&str> = sections.iter().map(|section| section.title).collect();
         assert_eq!(titles, ["Sessions", "Projects", "Commands"]);
         let sessions: Vec<&str> = sections[0].rows.iter().map(|row| &*row.label).collect();
@@ -118,8 +119,8 @@ fn the_palette_offers_the_sessions_that_wait_first(cx: &mut TestAppContext) {
     );
     feed(&shell, cx, events);
     let cockpit = cockpit(&shell, cx);
-    cockpit.read_with(cx, |cockpit, _| {
-        let sections = command_palette::sections(cockpit);
+    cockpit.read_with(cx, |cockpit, cx| {
+        let sections = command_palette::sections(cockpit, cx);
         let sessions: Vec<&str> = sections[0].rows.iter().map(|row| &*row.label).collect();
         assert_eq!(sessions, [&*asking.title, &*working.title, &*failed.title]);
     });
@@ -213,7 +214,7 @@ fn keys_reach_the_panel_the_composer_and_the_settings(cx: &mut TestAppContext) {
     let focused = |cx: &mut VisualTestContext| {
         cx.update(|window, cx| composer.focus_handle(cx).is_focused(window))
     };
-    press(cx, "cmd-shift-f");
+    onto_the_search_row(cx);
     assert!(!focused(cx));
     press(cx, "cmd-l");
     assert!(focused(cx));

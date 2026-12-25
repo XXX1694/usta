@@ -30,7 +30,7 @@ impl Panel {
         let width = self.cockpit.read(cx).panel_width();
         let wanted = if split {
             columns.before = (width < measure::SPLIT).then_some(width);
-            columns.before.map(|_| measure::SPLIT)
+            columns.before.map(|_| measure::SPLIT.px())
         } else {
             columns
                 .before
