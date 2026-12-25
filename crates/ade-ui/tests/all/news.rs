@@ -20,7 +20,8 @@ fn starts(tag: &str, was_here: bool, cx: &mut VisualTestContext) -> bool {
 }
 
 fn films(cx: &mut VisualTestContext) -> usize {
-    let mut is_there = |name| cx.update(|window, _| window.try_find(ids::news_film(name)).is_some());
+    let mut is_there =
+        |name| cx.update(|window, _| window.try_find(ids::news_film(name)).is_some());
     ["feather", "first", "looks"]
         .into_iter()
         .filter(|name| is_there(name))
