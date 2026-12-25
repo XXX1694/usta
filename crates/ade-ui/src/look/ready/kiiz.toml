@@ -39,7 +39,7 @@ ring = 1.0
 [state]
 waits = "#b56b00"
 waits_hover = "#9e6017"
-waits_pressed = "#905505"
+waits_pressed = "#8e5405"
 failed = "#c50606"
 failed_hover = "#a81711"
 failed_pressed = "#980303"

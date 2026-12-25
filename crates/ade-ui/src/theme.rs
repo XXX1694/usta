@@ -12,7 +12,7 @@ pub const TERMINAL_FONT: &str = "JetBrains Mono";
 
 pub fn apply(cx: &mut App, bundled_fonts: bool) {
     let choice = prefs::read(cx).look.clone();
-    look::wear(look::black(), bundled_fonts, cx);
+    look::wear(look::usual(), bundled_fonts, cx);
     look::follow(&choice, cx);
 }
 

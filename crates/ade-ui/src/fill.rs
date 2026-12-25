@@ -81,7 +81,7 @@ pub fn removed(cx: &App) -> Hsla {
 pub fn on_bezel(cx: &App) -> Hsla {
     match cx.look().is_dark {
         true => cx.theme().muted_foreground,
-        false => look::black().ink.quiet,
+        false => look::usual().ink.quiet,
     }
 }
 

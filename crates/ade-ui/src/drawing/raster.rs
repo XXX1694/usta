@@ -99,7 +99,7 @@ pub(super) fn painted(
 }
 
 pub(super) fn ground(cx: &App) -> Option<Hsla> {
-    (!cx.look().is_dark).then(|| look::black().ground.page)
+    (!cx.look().is_dark).then(|| look::usual().ground.page)
 }
 
 pub(super) fn shown(image: Arc<RenderImage>, develop: f32, cx: &App) -> Div {

@@ -4,7 +4,7 @@ use gpui_kit::component::Icon;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Image, ImageFormat, Pixels, img};
 
-use crate::look::ActiveLook as _;
+use crate::look::{ActiveLook as _, logo};
 use crate::marks::stack_icon;
 use crate::widgets::glyph;
 
@@ -126,12 +126,6 @@ const WEB: [&str; 9] = [
 ];
 const SERVER: [&str; 6] = ["NestJS", "Express", "Fastify", "Hono", "Koa", "Django"];
 
-const PALE: [(&str, &str); 3] = [
-    ("#ececee", "#2b2b2d"),
-    ("#ececec", "#2b2b2b"),
-    ("#d4d4d4", "#3a3a3a"),
-];
-const INSIDE: (&str, &str) = ("#151517", "#f4f4f6");
 const DARK_ALREADY: &str = "Next.js";
 
 static IMAGES: LazyLock<Vec<Arc<Image>>> = LazyLock::new(|| {
@@ -153,12 +147,7 @@ fn on_light(art: &Art) -> Vec<u8> {
     if art.label == DARK_ALREADY {
         return svg.into_bytes();
     }
-    let (inside, turned) = INSIDE;
-    let svg = svg.replace(inside, turned);
-    let turned = PALE
-        .iter()
-        .fold(svg, |svg, (pale, dark)| svg.replace(pale, dark));
-    turned.into_bytes()
+    logo::on_light(&svg).into_bytes()
 }
 
 fn rank(part: &str) -> u8 {

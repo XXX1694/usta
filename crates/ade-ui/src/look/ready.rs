@@ -4,7 +4,7 @@ use ade_core::LookChoice;
 use ade_words as say;
 use gpui_kit::{App, WindowAppearance};
 
-use super::{ActiveLook as _, Look, black, native, wear_as};
+use super::{ActiveLook as _, Look, native, usual, wear_as};
 use crate::offscreen;
 
 const BLACK: &str = "black";
@@ -20,7 +20,7 @@ const OTHERS: [&str; 5] = [
 
 static READY: LazyLock<Vec<Look>> = LazyLock::new(|| {
     let others = OTHERS.iter().filter_map(|text| Look::read(text, None).ok());
-    std::iter::once(black().clone()).chain(others).collect()
+    std::iter::once(usual().clone()).chain(others).collect()
 });
 
 pub fn ready() -> &'static [Look] {
@@ -43,18 +43,18 @@ pub fn name_of(id: &str) -> &'static str {
 }
 
 pub fn chosen(choice: &LookChoice, is_night: bool) -> &'static Look {
-    let (wanted, usual) = match (choice.follows_system, is_night) {
+    let (wanted, otherwise) = match (choice.follows_system, is_night) {
         (false, _) => (&choice.theme, BLACK),
         (true, true) => (&choice.by_night, BLACK),
         (true, false) => (&choice.by_day, LIGHT),
     };
     let wanted = wanted.as_deref().and_then(named);
-    wanted.or_else(|| named(usual)).unwrap_or_else(black)
+    wanted.or_else(|| named(otherwise)).unwrap_or_else(usual)
 }
 
 pub fn follow(choice: &LookChoice, cx: &mut App) {
     if let Some(pretended) = offscreen::pretended_look() {
-        return put_on(named(&pretended).unwrap_or_else(black), cx);
+        return put_on(named(&pretended).unwrap_or_else(usual), cx);
     }
     native::follows_macos(choice.follows_system);
     let is_night = matches!(

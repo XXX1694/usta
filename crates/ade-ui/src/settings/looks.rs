@@ -18,7 +18,7 @@ fn themes(
     place: Place,
     cx: &App,
 ) -> impl IntoElement {
-    let known = look::named(&worn.id).map_or_else(|| look::black().id.as_str(), |look| &look.id);
+    let known = look::named(&worn.id).map_or_else(|| look::usual().id.as_str(), |look| &look.id);
     choice(
         id,
         Hang::End,

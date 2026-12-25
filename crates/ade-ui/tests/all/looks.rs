@@ -69,7 +69,7 @@ fn a_new_look_reaches_what_is_open(cx: &mut TestAppContext) {
     let (_, working, _, events) = world();
     let (shell, cx) = open(cx, None);
     cx.update(|window, cx| {
-        look::wear(look::black(), false, cx);
+        look::wear(look::usual(), false, cx);
         shortcuts::bind_keys(cx);
         shortcuts::bind(&shell, window, cx);
     });
@@ -83,7 +83,7 @@ fn a_new_look_reaches_what_is_open(cx: &mut TestAppContext) {
     let light = look::named("light").unwrap();
     assert_eq!(cx.update(|_, cx| cx.look().id.clone()), "light");
     assert_eq!(cx.update(|_, cx| cx.theme().background), page(light));
-    let black = Background::from(page(look::black()));
+    let black = Background::from(page(look::usual()));
     assert!(!painted(cx).contains(&black), "a piece of black is left");
     let cockpit = cockpit(&shell, cx);
     cockpit.update(cx, |cockpit, cx| cockpit.show_settings(cx));

@@ -1,5 +1,6 @@
 mod file;
 mod kit;
+pub mod logo;
 mod native;
 mod parts;
 mod ready;
@@ -62,11 +63,11 @@ pub trait ActiveLook {
 
 impl ActiveLook for App {
     fn look(&self) -> &Look {
-        self.try_global::<Look>().unwrap_or_else(|| black())
+        self.try_global::<Look>().unwrap_or_else(|| usual())
     }
 }
 
-pub fn black() -> &'static Look {
+pub fn usual() -> &'static Look {
     &BLACK_LOOK
 }
 
