@@ -1,6 +1,7 @@
 mod block;
 mod disc;
-pub(crate) mod row;
+pub(crate) mod order;
+mod row;
 mod told;
 
 pub(super) use block::block;

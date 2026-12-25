@@ -262,6 +262,13 @@ impl Cockpit {
         picture.is_none_or(|picture| picture.counts(member))
     }
 
+    pub(crate) fn launched_by(&self, member: EventId) -> Option<EventId> {
+        let known = self.known_team();
+        let pictures = known.iter().flat_map(|known| &known.pictures);
+        let mut found = pictures.filter_map(|picture| picture.member(member));
+        found.next_back()?.launched_by()
+    }
+
     pub(crate) fn depth_of(&self, member: EventId) -> usize {
         let known = self.known_team();
         let pictures = known.iter().flat_map(|known| &known.pictures);
