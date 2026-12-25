@@ -27,7 +27,10 @@ fn begin(cx: &mut TestAppContext) -> Set<'_> {
     cx.executor().allow_parking();
     cx.simulate_resize(size(px(1440.), px(900.)));
     let cockpit = bind(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    frame(cx);
     cx.update(|window, cx| {
+        cockpit.update(cx, |cockpit, cx| cockpit.show_home(cx));
         demo::stand_here(cx);
         stage::begin(&shell, stage::scene_toolbox(), &bus, window, cx);
     });
