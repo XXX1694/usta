@@ -9,9 +9,8 @@ use ade_core::{
 };
 use ade_words::{self as say, Told, Tongue, tongue};
 use chrono::{DateTime, TimeDelta, Utc};
-use gpui_kit::Context;
 
-use super::{Cockpit, CockpitState, PanelTab, rests};
+use super::{Cockpit, CockpitState, rests};
 use crate::crew::{Names, together};
 
 const MOST_AWAITED: usize = 2;

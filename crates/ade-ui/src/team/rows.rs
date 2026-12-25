@@ -8,7 +8,7 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, Context, Div, Role as Aria, SharedString, Stateful, TestSupportExt, Window, canvas,
-    div, px,
+    px,
 };
 
 use super::TeamView;

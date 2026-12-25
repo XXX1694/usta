@@ -2,7 +2,7 @@ use ade_core::Picture;
 use ade_core::team::Member;
 use ade_words as say;
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Div, Role as Aria, SharedString, TestSupportExt, Window, div};
 

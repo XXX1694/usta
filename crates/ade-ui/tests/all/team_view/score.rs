@@ -5,7 +5,7 @@ use ade_core::Scene;
 use ade_ui::team::TeamView;
 use ade_ui::{ids, prefs};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Modifiers, MouseButton, Pixels, Point, TestAppContext, point, px};
+use gpui_kit::{Modifiers, MouseButton, Pixels, Point, TestAppContext, point};
 use std::time::Duration;
 
 const MOST_IN_A_FRAME: f32 = 0.2;
@@ -193,5 +193,6 @@ fn a_question_is_answered_under_the_score(cx: &mut TestAppContext) {
         set.sees(ids::team_ask(card, "card")),
         "the chat is not seen"
     );
-    assert!(set.sees(ids::team_asks(Some(set.key(1)))));
+    let who = set.key(1);
+    assert!(set.sees(ids::team_asks(Some(who))));
 }

@@ -50,7 +50,7 @@ fn fifteen_agents_at_work_are_drawn_within_the_frame_budget(cx: &mut TestAppCont
 #[gpui_kit::test]
 #[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
 fn a_score_of_fifteen_agents_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
-    let (shell, cx) = crowd(cx);
+    let (_, cx) = crowd(cx);
     cx.update(|window, cx| window.click(ids::TEAM_WHOLE, cx));
     pass(SETTLE_TICKS, cx);
     let mut frames = Frames::new("team_15_agents_score");

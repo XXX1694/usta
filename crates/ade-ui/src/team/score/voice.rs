@@ -12,7 +12,7 @@ use gpui_kit::{
 use super::super::TeamView;
 use super::super::around::Around;
 use super::super::measure::width_of;
-use super::super::plan::{Place, Row};
+use super::super::plan::Row;
 use super::super::rows::fold_words;
 use super::super::who::mark;
 use super::super::words;
@@ -20,7 +20,7 @@ use super::bars::Bar;
 use super::words_at::words_at;
 use crate::fill;
 use crate::ids;
-use crate::tokens::{Type, face, score, size, space, team};
+use crate::tokens::{Type, face, score, size, space};
 use crate::widgets::{dot, inline_icon};
 
 fn is_bright(member: &Member) -> bool {
