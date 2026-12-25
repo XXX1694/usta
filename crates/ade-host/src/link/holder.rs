@@ -107,7 +107,7 @@ impl Holder {
                 let _ = stopped.send(());
                 return;
             }
-            tracing::warn!(why = error, "the host is not there");
+            tracing::warn!(%error, "the host is not there");
             in_vain += 1;
             if in_vain >= TRIES_BEFORE_A_REFUSAL {
                 self.refuses_who_waits(&error);
@@ -281,7 +281,10 @@ impl Holder {
                 let refused = refusal.terminal.and_then(|terminal| ends.remove(&terminal));
                 match refused {
                     Some(kept) => kept.ends_because(&refusal.why),
-                    None => tracing::warn!(why = refusal.why, "the host refused"),
+                    None => {
+                        let why = &refusal.why;
+                        tracing::warn!(%why, "the host refused");
+                    }
                 }
             }
             ToWindow::ToolAsk(ask) => self.lent.asked(ask),
