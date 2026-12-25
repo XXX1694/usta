@@ -12,6 +12,8 @@ const GLAB: &str = "glab";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PrStep {
     SeeWhatFailed,
+    GiveTheLog { rests: bool },
+    GiveTheComments(usize),
     SeeConflicts,
     RunAgain,
     SeeComments,

@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+pub const GIVEN: Duration = Duration::from_millis(600);
 pub const STILL_LAST: Duration = Duration::from_millis(400);
 pub const COUNTED_AT_ONCE: Duration = Duration::from_millis(50);
 pub const SERVER_AGAIN: Duration = Duration::from_secs(30);

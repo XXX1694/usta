@@ -19,6 +19,7 @@ struct Told {
 #[derive(Default)]
 pub(super) struct Forge {
     keeper: Option<Keeper>,
+    doors: Option<Arc<dyn Doors>>,
     followed: HashMap<SessionId, Arc<Followed>>,
     told: HashMap<SessionId, Told>,
     shown: Option<SessionId>,
@@ -64,6 +65,7 @@ impl Cockpit {
             let followed = news.followed.map(Arc::new);
             bus.publish(BusEvent::Forge(news.session, followed));
         };
+        self.forge.doors = Some(Arc::clone(&doors));
         match Keeper::start(doors, tells) {
             Ok(keeper) => {
                 keeper.window(true);
@@ -74,6 +76,10 @@ impl Cockpit {
             }
             Err(error) => tracing::warn!(%error, "pull requests are not followed"),
         }
+    }
+
+    pub(super) fn doors(&self) -> Option<Arc<dyn Doors>> {
+        self.forge.doors.clone()
     }
 
     pub fn pr_of(&self, session: SessionId) -> Option<&Arc<Followed>> {

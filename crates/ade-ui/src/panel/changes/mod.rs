@@ -11,6 +11,7 @@ mod lines;
 mod more;
 mod next;
 mod pr;
+mod sheet;
 mod shelf;
 mod steps;
 mod takes;
@@ -36,6 +37,7 @@ use self::answers::{Act, Answers};
 use self::columns::Columns;
 use self::drafts::Draft;
 use self::index::Index;
+use self::sheet::Sheet;
 pub(super) use self::shelf::{Shelf, Shown};
 use self::walk::Stop;
 use super::Panel;
@@ -72,6 +74,7 @@ pub(super) struct ReviewState {
     drafts: HashMap<SessionId, Draft>,
     committing: HashMap<SessionId, String>,
     answers: Answers,
+    sheet: Sheet,
 }
 
 impl ReviewState {
@@ -117,6 +120,7 @@ impl ReviewState {
             drafts: HashMap::new(),
             committing: HashMap::new(),
             answers: Answers::default(),
+            sheet: Sheet::default(),
         }
     }
 
@@ -124,6 +128,7 @@ impl ReviewState {
         self.drafts.remove(&session);
         self.committing.remove(&session);
         self.answers.forget(session);
+        self.sheet.forget(session);
         self.shelf.forget(session);
         self.index.forget(session);
         if self

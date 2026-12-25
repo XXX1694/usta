@@ -198,3 +198,119 @@ ru = "Вход в GitHub"
 [answer_in_the_terminal]
 en = "Answer here. It closes by itself when you are signed in."
 ru = "Отвечайте здесь. Окно закроется само, когда вход выполнен."
+
+[into]
+with = ["base", "n: count"]
+en = { one = "Into {base}, {n} commit", other = "Into {base}, {n} commits" }
+ru = { one = "В {base}, {n} коммит", few = "В {base}, {n} коммита", many = "В {base}, {n} коммитов" }
+
+[checks]
+en = "Checks"
+ru = "Проверки"
+
+[comments]
+en = "Comments"
+ru = "Замечания"
+
+[passed]
+with = ["n: count"]
+en = { one = "{n} passed", other = "{n} passed" }
+ru = { one = "{n} прошла", few = "{n} прошли", many = "{n} прошли" }
+
+[waits]
+en = "waits"
+ru = "ждёт"
+
+[runs]
+en = "runs"
+ru = "идёт"
+
+[cancelled]
+en = "cancelled"
+ru = "отменена"
+
+[skipped]
+en = "skipped"
+ru = "пропущена"
+
+[did_not_run]
+en = "did not run"
+ru = "не запущена"
+
+[needs_a_person]
+with = ["server"]
+en = "waits for a person on {server}"
+ru = "ждёт человека на {server}"
+
+[reading_the_log]
+en = "Reading the log…"
+ru = "Чтение лога…"
+
+[no_log]
+with = ["server"]
+en = "{server} kept no log"
+ru = "{server} не сохранил лог"
+
+[log_not_read]
+en = "The log could not be read"
+ru = "Лог не прочитался"
+
+[give_to]
+with = ["agent"]
+en = "Give to {agent}"
+ru = "Отдать {agent}"
+
+[give_many_to]
+with = ["n: count", "agent"]
+en = { one = "Give {n} to {agent}", other = "Give {n} to {agent}" }
+ru = { one = "Отдать {agent} {n} замечание", few = "Отдать {agent} {n} замечания", many = "Отдать {agent} {n} замечаний" }
+
+[in_the_field]
+en = "In the field"
+ru = "В поле"
+
+[outside]
+en = "outside"
+ru = "со стороны"
+
+[hidden_text_removed]
+en = "Hidden text was removed"
+ru = "Скрытый текст убран"
+
+[code_changed]
+en = "The code has changed since"
+ru = "Код с тех пор изменился"
+
+[give_this]
+en = "Give this"
+ru = "Отдать это"
+
+[more_comments]
+with = ["n: count"]
+en = { one = "{n} more", other = "{n} more" }
+ru = { one = "Ещё {n}", few = "Ещё {n}", many = "Ещё {n}" }
+
+[files]
+en = "Files"
+ru = "Файлы"
+
+[check_told]
+with = ["name", "state"]
+en = "{name}, {state}"
+ru = "{name}, {state}"
+
+[failed_state]
+en = "failed"
+ru = "упала"
+
+[passed_state]
+en = "passed"
+ru = "прошла"
+
+[claude]
+en = "Claude"
+ru = "Claude"
+
+[codex]
+en = "Codex"
+ru = "Codex"

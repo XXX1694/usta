@@ -117,6 +117,17 @@ impl Foot {
         }
     }
 
+    pub(super) fn on_the_sheet(self, gives: Option<PrStep>) -> Self {
+        let sees = [PrStep::SeeWhatFailed, PrStep::SeeComments].map(Next::Pr);
+        match (self.next, gives) {
+            (Some(next), Some(gives)) if sees.contains(&next) => Self {
+                next: Some(Next::Pr(gives)),
+                ..self
+            },
+            _ => self,
+        }
+    }
+
     pub(super) fn of(view: &GitView, can_merge: bool, is_changing: bool) -> Self {
         let snapshot = &view.snapshot;
         let clashes = snapshot.files.iter().filter(|file| file.is_conflicted());

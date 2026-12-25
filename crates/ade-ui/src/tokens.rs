@@ -52,6 +52,7 @@ pub mod size {
     pub const DOT: Pixels = px(8.);
     pub const ROW_SM: Size = at(28.);
     pub const ROW: Size = at(32.);
+    pub const CHECK: Size = at(34.);
     pub const ROW_LG: Size = at(36.);
     pub const ROW_XL: Size = at(40.);
     pub const SUBBAR: Size = at(44.);

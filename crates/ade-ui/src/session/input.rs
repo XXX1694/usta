@@ -147,8 +147,16 @@ impl SessionView {
             let Opened { words: said, files } = enclosed::opened(draft);
             let root = self.root_of(session, cx).unwrap_or_default();
             let files: Vec<PathBuf> = files.into_iter().map(|file| root.join(file)).collect();
+            let known = self.attached(session);
+            if !files.is_empty() && files.iter().all(|file| known.contains(file)) {
+                continue;
+            }
             self.put_files(session, &files, window, cx);
             words.push(said);
+        }
+        if words.is_empty() {
+            self.focus_composer(window, cx);
+            return;
         }
         let written = self.composer.read(cx).value().to_string();
         let written = match ade_project::is_first_task(&written) {

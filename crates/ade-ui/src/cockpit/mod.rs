@@ -34,6 +34,7 @@ mod navigation;
 mod outlived;
 mod pages;
 mod ports;
+mod pr_talk;
 mod proofs;
 mod questions;
 mod readiness;
@@ -86,6 +87,8 @@ pub use link::SendBlock;
 pub use manage::{Ending, given_name};
 pub use navigation::PanelTab;
 pub use pages::Back;
+pub(crate) use pr_talk::order_of;
+pub use pr_talk::{CheckLog, Heard};
 pub use readiness::Watching;
 pub use repair::{Going, Probe};
 pub(crate) use review::{FETCH_LINE, PUSH_LINE};
@@ -154,6 +157,7 @@ pub struct Cockpit {
     setups: setup::Setups,
     gits: git::Gits,
     forge: forge::Forge,
+    talk: pr_talk::Talk,
     commits: commits::Commits,
     grounds: ground::Grounds,
     reviews: review::Reviews,
@@ -222,6 +226,7 @@ impl Cockpit {
             setups: setup::Setups::default(),
             gits: git::Gits::default(),
             forge: forge::Forge::default(),
+            talk: pr_talk::Talk::default(),
             commits: commits::Commits::default(),
             grounds: ground::Grounds::default(),
             reviews: review::Reviews::default(),
@@ -239,6 +244,7 @@ impl Cockpit {
                 cx.observe_self(|this, cx| {
                     this.follow_troubles(cx);
                     this.follow_the_branches(cx);
+                    this.read_what_is_shown(cx);
                 }),
                 setups,
             ],
@@ -338,6 +344,7 @@ impl Cockpit {
         for change in &changes {
             if let Change::SessionRemoved(id) = *change {
                 self.links.forget(id);
+                self.talk.forget(id);
                 self.repairs.forget(id);
                 self.sharing.forget(id);
                 self.servers.forget(id);
