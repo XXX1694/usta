@@ -14,10 +14,6 @@ ru = "Закоммичено"
 en = "Push"
 ru = "Запушить"
 
-[push_somewhere]
-en = "Push…"
-ru = "Запушить…"
-
 [pushing]
 en = "Pushing"
 ru = "Идёт пуш"

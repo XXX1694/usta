@@ -22,7 +22,6 @@ pub enum Stage {
 pub enum Deed {
     Commit,
     Push,
-    PushSomewhere,
     OpenPr,
     Get,
     Merge,
@@ -31,7 +30,6 @@ pub enum Deed {
 impl Deed {
     pub const COMMIT: Self = Self::Commit;
     pub const PUSH: Self = Self::Push;
-    pub const PUSH_SOMEWHERE: Self = Self::PushSomewhere;
     pub const OPEN_PR: Self = Self::OpenPr;
     pub const GET: Self = Self::Get;
     pub const MERGE: Self = Self::Merge;
@@ -40,7 +38,6 @@ impl Deed {
         match (stage, self) {
             (Stage::Rests, Self::Commit) => say::acts::commit(),
             (Stage::Rests, Self::Push) => say::acts::push(),
-            (Stage::Rests, Self::PushSomewhere) => say::acts::push_somewhere(),
             (Stage::Rests, Self::OpenPr) => say::acts::open_pr(),
             (Stage::Rests, Self::Get) => say::acts::get_them(),
             (Stage::Rests, Self::Merge) => say::acts::merge(),
