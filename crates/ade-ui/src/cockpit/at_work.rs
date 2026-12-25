@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use ade_core::SessionId;
+use ade_core::{AgentStatus, SessionId, TaskSession};
 
 use super::Cockpit;
 use super::review::{GitAction, Reviews};
@@ -10,6 +10,7 @@ pub enum GitWork {
     Merge,
     Commit,
     Push,
+    Discard,
 }
 
 impl GitAction {
@@ -18,12 +19,12 @@ impl GitAction {
             GitAction::Commit(_) => Some(GitWork::Commit),
             GitAction::Push | GitAction::OpenPr | GitAction::SetServer(_) => Some(GitWork::Push),
             GitAction::Get | GitAction::BringIn(_) | GitAction::JoinIn(_) => Some(GitWork::Merge),
+            GitAction::DiscardAll(_) => Some(GitWork::Discard),
             GitAction::Introduce { then, .. } => then.as_deref().and_then(GitAction::work),
             GitAction::Stage(_)
             | GitAction::Unstage(_)
             | GitAction::RevertHunk { .. }
             | GitAction::Discard(_)
-            | GitAction::DiscardAll(_)
             | GitAction::BeginBranch(_) => None,
         }
     }
@@ -46,6 +47,12 @@ impl Reviews {
 impl Cockpit {
     pub(crate) fn begin_review(&mut self, root: &Path, work: Option<GitWork>) -> bool {
         self.reviews.begin(root, work)
+    }
+
+    pub(crate) fn someone_works_beside(&self, session: &TaskSession) -> bool {
+        let known = self.state.sessions().iter();
+        let mut here = known.filter(|known| known.project_root == session.project_root);
+        here.any(|known| known.agent_status == AgentStatus::Working)
     }
 
     pub fn git_busy(&self, session: SessionId) -> bool {
@@ -80,6 +87,7 @@ mod tests {
             (GitAction::JoinIn(push()), Some(GitWork::Merge)),
             (named(Some(push())), Some(GitWork::Push)),
             (named(None), None),
+            (GitAction::DiscardAll(Vec::new()), Some(GitWork::Discard)),
             (GitAction::Stage("cart.rs".to_owned()), None),
         ] {
             assert_eq!(action.work(), work, "{action:?}");

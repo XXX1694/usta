@@ -47,12 +47,11 @@ fn what_a_session_costs_is_kept_by_day_and_model() {
 }
 
 #[test]
-fn a_session_from_before_is_not_counted_as_today() {
+fn the_first_answer_of_a_session_that_was_made_yesterday_is_counted() {
     let store = Store::open_in_memory().unwrap();
-    let mut old = session(ProjectId::new());
-    old.created_at -= TimeDelta::days(3);
-    costs(&store, &mut old, 40.0);
-    assert!(store.spending_of(30).unwrap().is_empty());
-    costs(&store, &mut old, 40.5);
-    assert_eq!(whole(&store.spending_of(30).unwrap()), 50);
+    let mut late = session(ProjectId::new());
+    late.created_at -= TimeDelta::days(1);
+    store.upsert_session(&late).unwrap();
+    costs(&store, &mut late, 0.4);
+    assert_eq!(whole(&store.spending_of(7).unwrap()), 40);
 }

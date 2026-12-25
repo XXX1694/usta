@@ -164,10 +164,6 @@ impl Panel {
     }
 }
 
-fn is_changing(session: &TaskSession) -> bool {
-    session.agent_status == AgentStatus::Working
-}
-
 fn told(foot: &Foot, stat: DiffStat, seen: usize, session: SessionId, cx: &App) -> Div {
     let line = div()
         .id(ids::CHANGES_REVIEW)
@@ -218,7 +214,7 @@ pub(super) fn footer(
     let foot = Foot::of(
         view,
         cockpit.can_merge_slot(session.id),
-        is_changing(session),
+        cockpit.someone_works_beside(session),
     );
     let foot = panel.foot_while_it_answers(session.id, foot);
     let evidence = cockpit.evidence_of(session);

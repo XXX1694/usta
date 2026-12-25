@@ -71,3 +71,21 @@ fn the_limit_at_the_foot_leads_to_where_it_went(cx: &mut TestAppContext) {
         );
     }
 }
+
+#[gpui_kit::test]
+fn a_book_that_cannot_be_read_is_not_told_as_nothing_spent(cx: &mut TestAppContext) {
+    let kept = kept(0);
+    kept.loses("spending");
+    let coupons = session(&kept.project, "Coupons", AgentStatus::Idle);
+    let (shell, cx) = open(cx, &kept, &[&coupons]);
+    cx.executor().allow_parking();
+    cockpit(&shell, cx).update(cx, |cockpit, cx| cockpit.show_usage(cx));
+    wait_until(cx, "the answer of the book", |cx| {
+        frame(cx);
+        let told = cx.update(|window, _| {
+            let told = window.try_find(ids::SETTINGS_USAGE_TOLD);
+            told.and_then(|told| told.label().map(str::to_owned))
+        });
+        told.as_deref() == Some(ade_words::usage::could_not_be_read())
+    });
+}

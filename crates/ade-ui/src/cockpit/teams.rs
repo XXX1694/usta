@@ -298,7 +298,7 @@ impl Cockpit {
     }
 
     pub(crate) fn launched_by(&self, member: EventId) -> Option<EventId> {
-        let known = self.known_team();
+        let known = self.team_with(member);
         let pictures = known.iter().flat_map(|known| &known.pictures);
         let mut found = pictures.filter_map(|picture| picture.member(member));
         found.next_back()?.launched_by()

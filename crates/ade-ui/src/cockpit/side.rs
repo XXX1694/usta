@@ -164,8 +164,8 @@ impl Cockpit {
             if let Some(tab) = terminals.agent(session).map(|tab| tab.id) {
                 terminals.select(session, tab, cx);
             }
-            terminals.focus_active(session, window, cx);
         });
+        self.types_in_the_terminal(session, window, cx);
         cx.notify();
     }
 

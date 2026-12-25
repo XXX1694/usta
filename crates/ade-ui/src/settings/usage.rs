@@ -27,9 +27,16 @@ const PROJECTS: &str = "usage-project";
 const MODELS: &str = "usage-model";
 const SESSIONS: &str = "usage-session";
 
+#[derive(Clone)]
+enum Read {
+    Counting,
+    Known(Arc<Vec<Spending>>),
+    Failed,
+}
+
 struct Usage {
     days: u32,
-    told: Option<Arc<Vec<Spending>>>,
+    read: Read,
     _asked: Task<()>,
 }
 
@@ -43,22 +50,24 @@ impl Usage {
     fn of(cockpit: &Entity<Cockpit>, days: u32, cx: &mut Context<Self>) -> Self {
         let store = cockpit.read(cx).store();
         let read = cx.background_spawn(async move {
-            let store = store?;
+            let Some(store) = store else {
+                return Read::Known(Arc::default());
+            };
             match store.spending_of(days) {
-                Ok(all) => Some(all),
+                Ok(all) => Read::Known(Arc::new(all)),
                 Err(error) => {
                     tracing::warn!(%error, "what was spent is not known");
-                    None
+                    Read::Failed
                 }
             }
         });
         Self {
             days,
-            told: None,
+            read: Read::Counting,
             _asked: cx.spawn(async move |this, cx| {
-                let told = read.await.unwrap_or_default();
+                let read = read.await;
                 this.update(cx, |this, cx| {
-                    this.told = Some(Arc::new(told));
+                    this.read = read;
                     cx.notify();
                 })
                 .ok();
@@ -240,9 +249,9 @@ pub(super) fn usage(
     let state = window.use_keyed_state(ids::SETTINGS_USAGE, cx, |_, cx| {
         Usage::of(cockpit, WEEK, cx)
     });
-    let (days, all) = {
+    let (days, read) = {
         let usage = state.read(cx);
-        (usage.days, usage.told.clone())
+        (usage.days, usage.read.clone())
     };
     let target = cockpit.clone();
     let choice = segmented(
@@ -263,13 +272,16 @@ pub(super) fn usage(
         },
         cx,
     );
-    let body = match all {
-        Some(all) => told(&all, days, cockpit.read(cx), cx),
-        None => div()
-            .type_body()
-            .text_color(cx.theme().muted_foreground)
-            .child(say::usage::counting()),
+    let quiet = |said: &'static str| {
+        let ink = cx.theme().muted_foreground;
+        div().type_body().text_color(ink).child(said)
     };
+    let body = match &read {
+        Read::Known(all) => told(all, days, cockpit.read(cx), cx),
+        Read::Counting => quiet(say::usage::counting()),
+        Read::Failed => quiet(say::usage::could_not_be_read()),
+    };
+    let failed = matches!(read, Read::Failed);
     let body = v_flex()
         .w_full()
         .gap(space::S4)
@@ -278,6 +290,9 @@ pub(super) fn usage(
             div()
                 .id(ids::SETTINGS_USAGE_TOLD)
                 .w_full()
+                .when(failed, |told| {
+                    told.aria_label(say::usage::could_not_be_read())
+                })
                 .child(body)
                 .test_support(),
         );

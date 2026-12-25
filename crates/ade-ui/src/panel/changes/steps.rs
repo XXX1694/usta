@@ -13,7 +13,7 @@ use super::answers::{Act, Shown};
 use super::next::{Foot, Next, Other};
 use super::takes::what_goes_in;
 use crate::choice::menu_of;
-use crate::cockpit::{Cockpit, GitAction, GitView, PanelTab};
+use crate::cockpit::{Cockpit, GitAction, GitView};
 use crate::panel::Panel;
 use crate::turning::Deed;
 use crate::widgets::{Idle as _, inline_icon};
@@ -104,9 +104,10 @@ impl Doer {
                 self.panel.update(cx, asks).ok();
             }
             Other::Terminal => {
+                let session = self.session;
                 let shows = |panel: &mut Panel, cx: &mut Context<Panel>| {
                     let shows = |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
-                        cockpit.show_panel(PanelTab::Terminal, cx);
+                        cockpit.open_terminal_of(session, window, cx);
                     };
                     panel.cockpit.update(cx, shows);
                 };

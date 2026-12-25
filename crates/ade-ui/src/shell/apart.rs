@@ -1,18 +1,22 @@
+use ade_core::SessionId;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyWindowHandle, App, Bounds, Context, DisplayId, Entity, FocusHandle, Pixels, Subscription,
-    WeakEntity, Window, WindowBounds, WindowOptions, div, size,
+    AnyView, AnyWindowHandle, App, Bounds, Context, DisplayId, Entity, FocusHandle, Pixels,
+    Subscription, WeakEntity, Window, WindowBounds, WindowOptions, div, size,
 };
 
 use super::Shell;
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Cockpit, PanelTab};
 use crate::column_head;
 use crate::layout_memory;
 use crate::offscreen;
 use crate::panel::Panel;
 use crate::session::SessionView;
-use crate::shortcuts::{CloseWindow, PanelApart};
+use crate::shortcuts::{
+    CloseWindow, NewTerminal, PanelApart, RunProject, ShowChanges, ShowPreview, ShowTeam,
+    ToggleTerminal,
+};
 use crate::theme::layout;
 
 type Place = (Option<DisplayId>, Bounds<Pixels>);
@@ -90,6 +94,24 @@ impl PanelWindow {
         }
     }
 
+    fn turns_to(&self, tab: PanelTab, window: &mut Window, cx: &mut Context<Self>) {
+        self.cockpit
+            .update(cx, |cockpit, cx| cockpit.pick_panel(tab, window, cx));
+    }
+
+    fn acts(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        act: impl FnOnce(&mut Cockpit, SessionId, &mut Window, &mut Context<Cockpit>),
+    ) {
+        self.cockpit.update(cx, |cockpit, cx| {
+            if let Some(session) = cockpit.panel_session() {
+                act(cockpit, session, window, cx);
+            }
+        });
+    }
+
     fn goes_back(&self, cx: &mut Context<Self>) {
         let shell = self.shell.clone();
         cx.defer(move |cx| {
@@ -111,6 +133,24 @@ impl Render for PanelWindow {
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, _: &CloseWindow, _, cx| this.goes_back(cx)))
             .on_action(cx.listener(|this, _: &PanelApart, _, cx| this.goes_back(cx)))
+            .on_action(cx.listener(|this, _: &ShowChanges, window, cx| {
+                this.turns_to(PanelTab::Changes, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ShowPreview, window, cx| {
+                this.turns_to(PanelTab::Preview, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ShowTeam, window, cx| {
+                this.turns_to(PanelTab::Team, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ToggleTerminal, window, cx| {
+                this.acts(window, cx, Cockpit::open_terminal_of);
+            }))
+            .on_action(cx.listener(|this, _: &NewTerminal, window, cx| {
+                this.acts(window, cx, Cockpit::new_terminal_of);
+            }))
+            .on_action(cx.listener(|this, _: &RunProject, window, cx| {
+                this.acts(window, cx, Cockpit::run_project_of);
+            }))
             .child(self.panel.clone())
     }
 }
@@ -118,6 +158,10 @@ impl Render for PanelWindow {
 impl Shell {
     pub fn panel_window(&self) -> Option<AnyWindowHandle> {
         self.apart.as_ref().map(|(window, _)| *window)
+    }
+
+    pub fn panel_in_its_window(&self) -> Option<&Entity<Panel>> {
+        self.apart.as_ref().map(|(_, panel)| panel)
     }
 
     pub fn turn_the_panel_apart(&mut self, cx: &mut Context<Self>) {
@@ -200,13 +244,21 @@ impl Shell {
         });
     }
 
-    pub(super) fn shows_the_panel_window(&self, cx: &mut App) {
-        if let Some(window) = self.panel_window() {
-            cx.defer(move |cx| {
-                window
-                    .update(cx, |_, window, cx| offscreen::bring_forward(window, cx))
-                    .ok();
-            });
-        }
+    pub(super) fn shows_the_panel_window(&self, types: Option<SessionId>, cx: &mut App) {
+        let Some(there) = self.panel_window() else {
+            return;
+        };
+        let terminals = self.cockpit.read(cx).terminals().clone();
+        cx.defer(move |cx| {
+            let shows = |_: AnyView, window: &mut Window, cx: &mut App| {
+                offscreen::bring_forward(window, cx);
+                if let Some(session) = types {
+                    terminals.update(cx, |terminals, cx| {
+                        terminals.focus_active(session, window, cx);
+                    });
+                }
+            };
+            there.update(cx, shows).ok();
+        });
     }
 }

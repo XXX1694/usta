@@ -1,11 +1,13 @@
 use std::sync::Arc;
 
 use ade_core::{SessionId, TaskSession, Team};
-use gpui_kit::{Context, EventEmitter};
+use gpui_kit::{Context, EventEmitter, Window};
 
-use super::Cockpit;
+use super::{Cockpit, PanelTab};
 
-pub struct PanelWanted;
+pub struct PanelWanted {
+    pub types: Option<SessionId>,
+}
 
 impl EventEmitter<PanelWanted> for Cockpit {}
 
@@ -60,6 +62,38 @@ impl Cockpit {
         cx.notify();
     }
 
+    pub(super) fn reveal_panel_of(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        let stays = self.panel_stays_with().filter(|kept| *kept == session);
+        self.reveal_panel(cx);
+        self.frame.panel_stays_with = stays;
+    }
+
+    pub(crate) fn show_panel_of(
+        &mut self,
+        session: SessionId,
+        tab: PanelTab,
+        cx: &mut Context<Self>,
+    ) {
+        let stays = self.panel_stays_with().filter(|kept| *kept == session);
+        self.show_panel(tab, cx);
+        self.frame.panel_stays_with = stays;
+    }
+
+    pub(super) fn types_in_the_terminal(
+        &mut self,
+        session: SessionId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.frame.panel_is_apart {
+            let types = Some(session);
+            return cx.emit(PanelWanted { types });
+        }
+        self.terminals.update(cx, |terminals, cx| {
+            terminals.focus_active(session, window, cx);
+        });
+    }
+
     pub(super) fn in_use(&self) -> impl Iterator<Item = SessionId> + use<> {
         let kept = self.panel_stays_with();
         let is_apart = kept.filter(|id| !self.has_a_column(*id));
@@ -72,7 +106,7 @@ impl Cockpit {
 
     pub(super) fn calls_the_panel(&self, cx: &mut Context<Self>) -> bool {
         if self.frame.panel_is_apart {
-            cx.emit(PanelWanted);
+            cx.emit(PanelWanted { types: None });
         }
         self.frame.panel_is_apart
     }

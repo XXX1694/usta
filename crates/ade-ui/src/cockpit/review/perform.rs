@@ -36,9 +36,16 @@ pub(super) fn perform(
         GitAction::Discard(file) => ade_git::discard_file(root, &file)
             .map(|reverted| kept(say::cockpit::changes_discarded(), reverted))
             .map_err(stopped),
-        GitAction::DiscardAll(files) => ade_git::discard_every(root, &files)
-            .map(|reverted| kept(say::cockpit::changes_discarded(), reverted))
-            .map_err(stopped),
+        GitAction::DiscardAll(files) => match ade_git::discard_every(root, &files) {
+            Ok(reverted) => Ok(kept(say::cockpit::changes_discarded(), reverted)),
+            Err(broken) => match broken.left {
+                Some(left) => Ok(kept(
+                    &say::git::discarded_in_part(left.files, files.len()),
+                    left.reverted,
+                )),
+                None => Err(stopped(broken.error)),
+            },
+        },
         GitAction::BeginBranch(name) => ade_git::begin_branch(root, &name)
             .map(|()| Done::told(say::git::branch_begun()))
             .map_err(|error| Box::new(about_worktree(&error, doing))),

@@ -158,8 +158,8 @@ impl Shell {
             Self::lets_go_of_command(window, cx),
             Self::leads_back_to_the_search(&cockpit, window, cx),
             Self::follows_the_keyboard_beside(&beside_focus, window, cx),
-            cx.subscribe(&cockpit, |this, _, _: &PanelWanted, cx| {
-                this.shows_the_panel_window(cx);
+            cx.subscribe(&cockpit, |this, _, wanted: &PanelWanted, cx| {
+                this.shows_the_panel_window(wanted.types, cx);
             }),
         ];
         let ages = ages::kept_fresh(&cockpit, &sidebar, cx);

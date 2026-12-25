@@ -22,7 +22,7 @@ pub const UNARCHIVE: usize = 3;
 const ROOM_IS_THERE: usize = 30;
 
 pub struct Kept {
-    _folder: tempfile::TempDir,
+    folder: tempfile::TempDir,
     pub store: Arc<Store>,
     pub project: Project,
     pub ended: Vec<TaskSession>,
@@ -42,10 +42,20 @@ pub fn kept(count: usize) -> Kept {
         })
         .collect();
     Kept {
-        _folder: folder,
+        folder,
         store: Arc::new(store),
         project: harbor,
         ended,
+    }
+}
+
+impl Kept {
+    pub fn loses(&self, table: &str) {
+        let done = std::process::Command::new("/usr/bin/sqlite3")
+            .arg(self.folder.path().join("usta.db"))
+            .arg(format!("DROP TABLE {table};"))
+            .status();
+        assert!(done.unwrap().success());
     }
 }
 
