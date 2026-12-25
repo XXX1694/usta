@@ -120,7 +120,7 @@ fn permission(of: &TaskSession, request: &str, decision: Option<PermissionDecisi
     trace(of, TraceKind::Permission, "Bash").with_payload(TracePayload::Permission {
         request_id: request.to_owned(),
         tool: "Bash".to_owned(),
-        detail: "rm -r build".to_owned(),
+        detail: "npm run build".to_owned(),
         asked: None,
         decision,
     })

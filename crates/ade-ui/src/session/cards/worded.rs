@@ -120,7 +120,7 @@ mod tests {
     #[test]
     fn what_the_bridge_wrote_in_english_is_said_in_the_tongue_of_the_window() {
         for (english, _) in RULES_OF_THE_BRIDGE {
-            assert_eq!(lasting(english), english);
+            assert_eq!(lasting(english).replace(['“', '”'], "\""), english);
         }
         let _here = here(Tongue::Russian);
         for (english, russian) in RULES_OF_THE_BRIDGE {

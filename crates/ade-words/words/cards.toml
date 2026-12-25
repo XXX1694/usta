@@ -251,5 +251,5 @@ ru = "команды {what}"
 
 [quoted]
 with = ["what"]
-en = "\"{what}\""
+en = "“{what}”"
 ru = "«{what}»"
