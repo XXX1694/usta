@@ -23,22 +23,24 @@ fn body(why: Option<&SharedString>, news: &[SharedString], cx: &App) -> impl Int
         .test_support()
 }
 
-pub(super) fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
-    let Some((name, told)) = super::row::said(cockpit, cx) else {
+pub(crate) fn puts_off(cx: &mut App) {
+    update(cx).update(cx, |update, cx| update.put_off(cx));
+}
+
+pub(crate) fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
+    let Some((name, told)) = super::offered::said(cockpit, cx) else {
         return;
     };
     let why = told.why.map(SharedString::from);
     let news = layout_memory::current(cx).release_notes;
     let news: Vec<SharedString> = news.into_iter().map(SharedString::from).collect();
     let body = move |cx: &App| body(why.as_ref(), &news, cx);
-    let later = |_: &mut Window, cx: &mut App| {
-        update(cx).update(cx, |update, cx| update.put_off(cx));
-    };
     let act = match told.act {
-        Some(Act::Details | Act::Show(_) | Act::Allow) => Act::Retry,
+        Some(Act::Details) => Act::Retry,
         Some(act) => act,
         None => return,
     };
+    let is_repaired_first = matches!(act, Act::Show(_) | Act::Allow);
     let answer = match act {
         Act::Cancel => say::update::stop_the_download(),
         Act::Now => say::update::restart_now(),
@@ -47,16 +49,23 @@ pub(super) fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App)
     let proposal = Proposal {
         title: name,
         answer,
-        other: say::update::later(),
+        other: match is_repaired_first {
+            true => Act::Retry.label(),
+            false => say::update::later(),
+        },
         weight: Weight::Usual,
     };
-    let cockpit = cockpit.clone();
+    let (cockpit, retries) = (cockpit.clone(), cockpit.clone());
+    let other = move |window: &mut Window, cx: &mut App| match is_repaired_first {
+        true => perform(&Act::Retry, &retries, window, cx),
+        false => puts_off(cx),
+    };
     propose(
         proposal,
         body,
         window,
         cx,
         move |window, cx| perform(&act, &cockpit, window, cx),
-        later,
+        other,
     );
 }

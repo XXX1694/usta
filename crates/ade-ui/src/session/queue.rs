@@ -1,28 +1,21 @@
+mod given;
+mod rows;
 mod when;
+
+pub(super) use given::Given;
+pub use rows::{queue_list, queue_row};
+pub(super) use rows::{queued_rows, send_now};
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::Instant;
 
-use ade_core::{AgentStatus, SessionId, TaskSession, enclosed};
-use ade_words as say;
-use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
-use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, App, Context, Div, ElementId, SharedString, Stateful, TestSupportExt, div,
-};
+use ade_core::{AgentStatus, SessionId, TaskSession};
+use gpui_kit::Context;
 
 use super::SessionView;
 use crate::cockpit::Wait;
-use crate::fill;
-use crate::ids;
 use crate::motion;
 use crate::tokens::waits;
-use crate::tokens::{Type, sheet, size, space};
-use crate::widgets::{Idle as _, ROW_GROUP, inline_icon};
-use crate::words::Words as _;
 
 fn takes_messages(session: &TaskSession) -> bool {
     match session.agent_status {
@@ -56,6 +49,7 @@ pub(super) struct QueueState {
     next: u64,
     awaiting: HashMap<SessionId, Instant>,
     held: HashSet<SessionId>,
+    given: HashMap<SessionId, Given>,
 }
 
 impl QueueState {
@@ -102,7 +96,7 @@ impl SessionView {
         true
     }
 
-    pub(super) fn queue_for(&mut self, session: SessionId, text: &str, cx: &mut Context<Self>) {
+    pub(crate) fn queue_for(&mut self, session: SessionId, text: &str, cx: &mut Context<Self>) {
         let queued = self.queue.wrapped(text);
         let pending = self.queue.pending.entry(session).or_default();
         pending.push_back(queued);
@@ -192,9 +186,11 @@ impl SessionView {
         self.queue.pending.remove(&session);
         self.queue.awaiting.remove(&session);
         self.queue.held.remove(&session);
+        self.queue.given.remove(&session);
     }
 
     fn count_queued(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        self.sets_the_first(session, cx);
         self.keep_unsent(session, cx);
         let count = self.queue.pending.get(&session).map_or(0, VecDeque::len);
         self.cockpit
@@ -275,124 +271,4 @@ impl SessionView {
             && cockpit.waits_for(session, cx).is_none()
             && cockpit.send_block_for(session, cx).is_none()
     }
-}
-
-pub fn queue_row(id: ElementId, text: &str, remove: Button, cx: &App) -> Stateful<Div> {
-    let theme = cx.theme();
-    let files = enclosed::opened(text).files.len();
-    let enclosed = (files > 0).then(|| {
-        h_flex()
-            .flex_none()
-            .gap(space::S1)
-            .type_note()
-            .text_color(fill::idle(cx))
-            .child(inline_icon(IconName::Paperclip))
-            .child(SharedString::from(files.to_string()))
-    });
-    h_flex()
-        .id(id)
-        .group(ROW_GROUP)
-        .w_full()
-        .h(sheet::ENTRY)
-        .gap(space::S2)
-        .type_body()
-        .text_color(theme.muted_foreground)
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .child(SharedString::from(enclosed::told(text).replace('\n', " "))),
-        )
-        .children(enclosed)
-        .child(
-            div().flex_none().mr(-space::ICON_EDGE).child(
-                remove
-                    .ghost()
-                    .icon(inline_icon(IconName::X))
-                    .text_color(fill::idle(cx))
-                    .tooltip(say::session::remove()),
-            ),
-        )
-}
-
-pub fn queue_list(
-    rows: impl IntoIterator<Item = AnyElement>,
-    waits: Option<&'static str>,
-    send_now: Option<Button>,
-    cx: &App,
-) -> Div {
-    let when = if send_now.is_some() {
-        say::session::waits_for_send_now()
-    } else {
-        say::session::sent_when_agent_finishes()
-    };
-    let send_now = send_now.map(|button| {
-        button
-            .label(say::session::send_now())
-            .word(cx.theme().foreground, cx)
-    });
-    v_flex()
-        .w_full()
-        .pb(space::S2)
-        .child(
-            h_flex()
-                .w_full()
-                .min_h(size::ROW_SM)
-                .gap(space::S2)
-                .type_note()
-                .text_color(fill::idle(cx))
-                .child(
-                    div()
-                        .id(ids::QUEUE_CAPTION)
-                        .flex_none()
-                        .child(say::session::queued())
-                        .tooltip(move |window, cx| Tooltip::new(when).build(window, cx)),
-                )
-                .children(waits.map(|told| div().min_w_0().truncate().child(told)))
-                .child(div().flex_1())
-                .children(send_now),
-        )
-        .children(rows)
-}
-
-pub(super) fn queued_rows(
-    view: &SessionView,
-    session: SessionId,
-    cx: &Context<SessionView>,
-) -> Option<AnyElement> {
-    let pending = view
-        .queue
-        .pending
-        .get(&session)
-        .filter(|pending| !pending.is_empty())?;
-    let rows = pending.iter().map(|queued| {
-        let id = queued.id;
-        let remove = Button::new(ids::queued_remove(session, id))
-            .on_click(cx.listener(move |view, _, _, cx| view.unqueue(session, id, cx)));
-        queue_row(ids::queued(session, id), &queued.text, remove, cx)
-            .test_support()
-            .into_any_element()
-    });
-    let waits = view.cockpit.read(cx).waits_for(session, cx);
-    let cannot_go = waits.is_some_and(Wait::is_firm);
-    let stuck = view
-        .cockpit
-        .read(cx)
-        .state()
-        .session(session)
-        .is_some_and(|known| !known.main_agent_works() && !takes_messages(known));
-    let held = stuck || waits.is_some() || view.queue.held.contains(&session);
-    let send_now = (held && !cannot_go).then(|| {
-        let blocked = view.cockpit.read(cx).send_block_for(session, cx).is_some();
-        Button::new(ids::QUEUE_SEND)
-            .idle(cx, blocked)
-            .on_click(cx.listener(move |view, _, _, cx| view.send_queued_now(session, cx)))
-    });
-    Some(
-        queue_list(rows, view.goes_when(session, cx), send_now, cx)
-            .id(ids::QUEUE)
-            .test_support()
-            .into_any_element(),
-    )
 }

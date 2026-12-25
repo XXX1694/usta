@@ -6,6 +6,8 @@ use gpui_kit::{App, Context, Window};
 use super::frame::Lead;
 use super::{CenterView, Cockpit, PanelTab};
 
+const A_SCORE_FROM: usize = 4;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Room {
     Beside,
@@ -22,12 +24,37 @@ pub(super) struct Lent {
 }
 
 impl Cockpit {
-    pub fn terminal_maximized(&self) -> bool {
+    pub fn panel_is_whole(&self) -> bool {
         self.terminal_maximized
             && !self.frame.panel_is_apart
             && !self.panel_collapsed
-            && self.panel_tab() == PanelTab::Terminal
+            && matches!(self.panel_tab(), PanelTab::Terminal | PanelTab::Team)
             && self.view == CenterView::Session
+    }
+
+    pub fn terminal_maximized(&self) -> bool {
+        self.panel_is_whole() && self.panel_tab() == PanelTab::Terminal
+    }
+
+    pub fn team_is_whole(&self) -> bool {
+        self.panel_is_whole() && self.panel_tab() == PanelTab::Team
+    }
+
+    pub fn show_the_whole_team(&mut self, cx: &mut Context<Self>) {
+        if self.show_team(cx) {
+            self.terminal_maximized = true;
+        }
+    }
+
+    pub fn show_the_team_it_called(&mut self, cx: &mut Context<Self>) {
+        let helpers = self.picture_of_the_team();
+        let helpers = helpers.map_or(0, |picture| picture.members.len());
+        match helpers >= A_SCORE_FROM && !self.frame.panel_is_apart {
+            true => self.show_the_whole_team(cx),
+            false => {
+                self.show_team(cx);
+            }
+        }
     }
 
     pub fn panel_tab(&self) -> PanelTab {
@@ -75,7 +102,7 @@ impl Cockpit {
     }
 
     pub fn show_chat(&mut self, cx: &mut Context<Self>) {
-        if !self.terminal_maximized() {
+        if !self.panel_is_whole() {
             return;
         }
         self.terminal_maximized = false;

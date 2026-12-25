@@ -5,7 +5,8 @@ use gpui_kit::{App, Context, Window};
 use super::place::remember_the_place;
 use super::{NewSessionForm, Place, Written};
 use crate::cockpit::{Availability, SlotStart};
-use crate::demo;
+use crate::session::opens_a_chapter;
+use crate::{demo, flight};
 
 #[derive(Clone, Copy)]
 pub(super) struct Coming {
@@ -43,6 +44,17 @@ impl NewSessionForm {
             .update(cx, |branch, cx| branch.set_disabled(rests, cx));
     }
 
+    fn the_task_takes_off(&self, cx: &mut Context<Self>) {
+        let Some(task) = self.whole_task(cx) else {
+            return;
+        };
+        let is_as_written = self.written_task(cx).as_ref() == Some(&task);
+        let stands = self.task.read(cx).text_bounds().map(|text| text.origin);
+        if let Some(from) = stands.filter(|_| is_as_written && opens_a_chapter(&task)) {
+            flight::begins(&task, from, cx);
+        }
+    }
+
     pub fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if demo::is_waiting(cx) {
             return self.start_the_demo(window, cx);
@@ -63,6 +75,7 @@ impl NewSessionForm {
         self.tell_whose_text_it_is(project, cx);
         let takes_the_task = task.is_some();
         if place == Place::Folder {
+            self.the_task_takes_off(cx);
             window.close_dialog(cx);
             let started = self.cockpit.update(cx, |cockpit, cx| {
                 cockpit.start_with(project, choices, task, window, cx)
@@ -101,6 +114,7 @@ impl NewSessionForm {
             return;
         };
         *cx.default_global::<Written>() = Written::default();
+        self.the_task_takes_off(cx);
         window.close_dialog(cx);
         window.defer(cx, move |_, cx| demo::begin(&task, cx));
     }
@@ -143,6 +157,9 @@ impl NewSessionForm {
                 *cx.default_global::<Written>() = Written::default();
             }
             if !failed {
+                if has_begun {
+                    self.the_task_takes_off(cx);
+                }
                 window.close_dialog(cx);
             }
         }

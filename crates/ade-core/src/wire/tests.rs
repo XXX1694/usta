@@ -130,6 +130,8 @@ fn one_of_each() -> Vec<BusEvent> {
         private_files: vec![".env".to_owned()],
         was_alone: true,
         left_a_command: false,
+        changed_nothing: true,
+        said: Some("Two packages are old.".to_owned()),
     };
     let morning = Morning::of(&queued, facts, now);
     let shop = Repo::at("git@github.com:harbor/app.git").unwrap();

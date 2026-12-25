@@ -77,7 +77,8 @@ fn a_new_session_is_an_orchestrator_on_the_latest_opus_with_high_effort(cx: &mut
     assert!(session.orchestrates);
     assert_eq!(session.effort, Some(Effort::High));
     cx.update(|window, _| {
-        assert_eq!(window.find(ids::COMPOSER_MODEL).label(), Some("Opus"));
+        let chosen = window.find(ids::COMPOSER_CHOICES);
+        assert_eq!(chosen.label(), Some("Opus · High · Auto"));
     });
 }
 

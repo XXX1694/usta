@@ -18,7 +18,7 @@ use super::page::BoardPage;
 use super::words::{begun_at, headline, result, when};
 use crate::cockpit::Cockpit;
 use crate::focus::Keyboard as _;
-use crate::page::ruled;
+use crate::page::listed;
 use crate::tokens::{Type, board, leaf, press, radius, size, space, width};
 use crate::widgets::inline_icon;
 use crate::words::Words as _;
@@ -151,7 +151,7 @@ pub(super) fn chapter(
             .w_full()
             .pt(leaf::SECTION)
             .child(beside(say::board::earlier_runs(), grid, cx).pb(space::S1))
-            .child(ruled(rows, cx))
+            .child(listed(rows))
             .children(rest)
             .into_any_element(),
     )

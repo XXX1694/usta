@@ -69,7 +69,7 @@ fn who_does_not_tell_its_price_is_named_once(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_limit_at_the_foot_leads_to_where_it_went(cx: &mut TestAppContext) {
+fn the_limit_in_the_bar_leads_to_where_it_went(cx: &mut TestAppContext) {
     for nearly in [false, true] {
         let kept = kept(0);
         let mut coupons = session(&kept.project, "Coupons", AgentStatus::Idle);
@@ -84,11 +84,7 @@ fn the_limit_at_the_foot_leads_to_where_it_went(cx: &mut TestAppContext) {
         coupons.touch();
         feed(&shell, cx, vec![BusEvent::Session(Arc::new(coupons))]);
         pass(3, cx);
-        let limit = match nearly {
-            true => ids::PLAN_NEAR,
-            false => ids::PLAN_USAGE,
-        };
-        click(limit, cx);
+        click(ids::BAR_PLAN, cx);
         pass(6, cx);
         let view = cockpit(&shell, cx).read_with(cx, |cockpit, _| cockpit.view());
         assert_eq!(view, CenterView::Settings);

@@ -5,7 +5,7 @@ use gpui_kit::Context;
 use crate::cockpit::Wait;
 use crate::session::SessionView;
 
-fn goes_when(wait: Wait, is_a_guest: bool) -> &'static str {
+pub(super) fn goes_when(wait: Wait, is_a_guest: bool) -> &'static str {
     match wait {
         Wait::Start if is_a_guest => say::guests::goes_when_it_is_ready_later(),
         Wait::Start => say::session::goes_when_claude_code_is(),

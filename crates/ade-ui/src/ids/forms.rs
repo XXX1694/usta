@@ -4,9 +4,6 @@ use super::scoped;
 
 pub const REFUSAL_QUIT: &str = "refusal-quit";
 pub const REFUSAL_MARK: &str = "refusal-mark";
-pub const SIDEBAR_RELEASE: &str = "sidebar-release";
-pub const SIDEBAR_RELEASE_ACT: &str = "sidebar-release-act";
-pub const SIDEBAR_RELEASE_LINE: &str = "sidebar-release-line";
 pub const ABOUT_WING: &str = "about-wing";
 pub const ABOUT_REPORT: &str = "about-report";
 pub const REPORT: &str = "report";

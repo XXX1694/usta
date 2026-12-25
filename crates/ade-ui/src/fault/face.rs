@@ -25,7 +25,7 @@ use crate::{fill, ids};
 
 const COPIED_KEY: &str = "details-copied";
 
-pub(super) fn sign(place: &'static str, fault: &Fault, line: Pixels, cx: &App) -> AnyElement {
+fn sign(place: &'static str, fault: &Fault, line: Pixels, cx: &App) -> AnyElement {
     let ink = match fault.waits {
         true => fill::waiting(cx),
         false => cx.theme().muted_foreground,
@@ -93,14 +93,8 @@ impl Notice {
         fault: Fault,
         cockpit: &Entity<Cockpit>,
         leaf: Leaf,
-        cx: &App,
     ) -> Div {
-        let beside = leaf
-            .annotated()
-            .then(|| div().child(sign(place, &fault, size::LIVING_LINE.px(), cx)));
-        let mut notice = Self::new(place, fault, cockpit);
-        notice.sign_stands_beside = beside.is_some();
-        leaf.row(beside, notice).pt(space::S6)
+        leaf.row(Self::new(place, fault, cockpit)).pt(space::S6)
     }
 
     pub(crate) fn yields_when(mut self, yields: bool) -> Self {

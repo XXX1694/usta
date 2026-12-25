@@ -18,13 +18,11 @@ use crate::support::wakeups::let_cards_rest;
 use crate::support::{cockpit, feed, frame, open_on, open_session, project, trace};
 
 const NAME: &str = "Gemini CLI";
-const BY_ABILITY: [(Ability, &str); 7] = [
-    (Ability::PicksAMode, ids::COMPOSER_MODE),
-    (Ability::PicksAModel, ids::COMPOSER_MODEL),
-    (Ability::PicksAnEffort, ids::COMPOSER_EFFORT),
-    (Ability::KeepsAGoal, ids::COMPOSER_GOAL),
-    (Ability::TellsItsRoom, ids::USAGE_LINE),
-    (Ability::Compacts, ids::USAGE_COMPACT),
+const BY_ABILITY: [(Ability, &str); 5] = [
+    (Ability::PicksAMode, ids::COMPOSER_CHOICES),
+    (Ability::PicksAModel, ids::COMPOSER_CHOICES),
+    (Ability::PicksAnEffort, ids::COMPOSER_CHOICES),
+    (Ability::Compacts, ids::BAR_COMPACT),
     (Ability::GoesOnAfterItsEnd, ids::SESSION_RESUME),
 ];
 
@@ -177,13 +175,10 @@ fn an_ability_that_comes_later_moves_nobody(cx: &mut TestAppContext) {
         settings: vec![mode],
         ..Can::default()
     });
-    assert_eq!(desk.label(ids::COMPOSER_MODE), "Default");
-    let before = [
-        ids::COMPOSER_PLUS,
-        ids::COMPOSER_MAY_NOT_ASK,
-        ids::COMPOSER_MODE,
-    ]
-    .map(|mark| (mark, bounds(desk.cx, mark).unwrap()));
+    assert_eq!(desk.label(ids::COMPOSER_CHOICES), "Default");
+    let marks = [ids::COMPOSER_PLUS, ids::COMPOSER_MAY_NOT_ASK];
+    let before = marks.map(|mark| (mark, bounds(desk.cx, mark).unwrap()));
+    let begins = bounds(desk.cx, ids::COMPOSER_CHOICES).unwrap().left();
     let model = setting(SettingKind::Model, "model", ["Pro", "Flash"]);
     desk.learns(Can {
         settings: vec![model],
@@ -193,12 +188,12 @@ fn an_ability_that_comes_later_moves_nobody(cx: &mut TestAppContext) {
         }],
         ..Can::default()
     });
-    assert_eq!(desk.label(ids::COMPOSER_MODEL), "Pro");
+    assert_eq!(desk.label(ids::COMPOSER_CHOICES), "Default · Pro");
     for (mark, stood) in before {
         assert_eq!(bounds(desk.cx, mark), Some(stood), "{mark} moved");
     }
-    let last = bounds(desk.cx, ids::COMPOSER_MODEL).unwrap();
-    assert!(last.left() >= bounds(desk.cx, ids::COMPOSER_MODE).unwrap().right());
+    let choices = bounds(desk.cx, ids::COMPOSER_CHOICES).unwrap();
+    assert_eq!(choices.left(), begins, "what is new comes at the end");
 }
 
 #[gpui_kit::test]

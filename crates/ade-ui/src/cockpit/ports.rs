@@ -50,6 +50,10 @@ impl Cockpit {
         Some(format!("{host}:{port}"))
     }
 
+    pub(crate) fn door_of_the_page(&self, session: SessionId) -> Option<(String, u16)> {
+        door_of(&self.preview_address(session)?)
+    }
+
     pub(super) fn is_asking_for_its_port(&self, session: SessionId) -> bool {
         self.ports.asked.contains(&session)
     }

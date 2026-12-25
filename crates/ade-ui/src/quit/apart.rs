@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::{AgentKind, AgentStatus, TaskSession};
+use ade_core::{AgentKind, AgentStatus, SessionId, TaskSession};
 use ade_host::Link;
 use ade_words as say;
 use gpui_kit::prelude::*;
@@ -185,6 +185,18 @@ fn leaves_all_working(cx: &mut App) {
     }
 }
 
+fn leaves_the_schedule_alone(cockpit: &Entity<Cockpit>, cx: &mut App) {
+    let view = cockpit.read(cx);
+    let sessions = view.state().sessions().iter().map(|session| session.id);
+    let resting: Vec<SessionId> = sessions.filter(|id| view.has_agent(*id, cx)).collect();
+    cockpit.update(cx, |cockpit, cx| {
+        for session in resting {
+            cockpit.end_session(session, cx);
+        }
+    });
+    leaves_all_working(cx);
+}
+
 pub(super) fn asked(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Option<bool> {
     if !agents_outlive_this_window(cx) {
         return None;
@@ -207,10 +219,11 @@ pub(super) fn asked(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App
         },
     };
     let Some((title, note, answer)) = staying.words() else {
-        let queue = cockpit.read(cx).state().queue();
-        match knows_who_works && !queue.has_a_schedule() {
-            true => stops_all_at_the_end(false, cx),
-            false => leaves_all_working(cx),
+        let has_a_schedule = cockpit.read(cx).state().queue().has_a_schedule();
+        match (knows_who_works, has_a_schedule) {
+            (true, true) => leaves_the_schedule_alone(cockpit, cx),
+            (true, false) => stops_all_at_the_end(false, cx),
+            (false, _) => leaves_all_working(cx),
         }
         return Some(leave(cx));
     };

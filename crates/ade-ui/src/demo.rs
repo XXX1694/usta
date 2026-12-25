@@ -228,7 +228,7 @@ pub(crate) fn strip(cx: &App) -> Option<AnyElement> {
             .border_color(cx.theme().border)
             .bg(cx.theme().background)
             .child(entering_in(
-                motion::BASE,
+                motion::WORDS_COME,
                 div().min_w_0().child(line),
                 comes,
                 cx,
