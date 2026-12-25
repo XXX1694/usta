@@ -16,7 +16,7 @@ const GOAL: &str = "/goal every coupon has a test";
 fn the_goal_leads_back_to_the_files_before_it(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     let bus = EventBus::new(256);
-    let wanted = bus.queue(|event| matches!(event, BusEvent::GoBack(_)));
+    let mut wanted = bus.queue(|event| matches!(event, BusEvent::GoBack(_)));
     let (shell, cx) = open_on(cx, &bus);
     let repo = Repo::new();
     repo.write("cart.rs", "one\n");
