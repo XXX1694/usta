@@ -17,7 +17,7 @@ use crate::spawn::{SpawnOptions, open};
 
 const AT_ONCE: usize = 64 * 1024;
 const MOST_AT_ONCE: usize = 1024 * 1024;
-const MOST_UNREAD: usize = 1024 * 1024;
+pub const MOST_UNREAD: usize = 1024 * 1024;
 const TOKEN: usize = 0;
 const NAME: &str = "usta-terminal";
 
