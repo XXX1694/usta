@@ -35,6 +35,12 @@ pub const CODE_CHANGE_LEAVE: &str = "code-change-leave";
 pub const CODE_SAYING: &str = "code-saying";
 pub const CODE_MISTAKES: &str = "code-mistakes";
 
+pub const CODE_OFFERS: &str = "code-offers";
+
+pub fn code_offer(at: usize) -> ElementId {
+    scoped("code-offer", at.to_string())
+}
+
 pub const FIND: &str = "find";
 pub const FIND_WORDS: &str = "find-words";
 pub const FIND_INSTEAD: &str = "find-instead";

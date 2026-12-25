@@ -10,6 +10,7 @@ mod places;
 mod rooms;
 mod saving;
 mod shaping;
+mod stops;
 
 use std::mem;
 use std::path::{Path, PathBuf};
@@ -34,6 +35,7 @@ use self::looking::{Looking, News};
 use self::mistakes::Mistakes;
 use self::rooms::Rooms;
 use self::saving::Saving;
+use self::stops::Stops;
 use super::disk::{Disk, Read, Sheet, Shut};
 use super::reasons::{Reason, Unsaved};
 use crate::motion::now;
@@ -70,6 +72,7 @@ pub struct Document {
     going: Going,
     git: GitMarks,
     mistakes: Mistakes,
+    stops: Stops,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,6 +103,10 @@ impl Document {
             going: Going::default(),
             git: GitMarks::default(),
             mistakes: Mistakes::default(),
+            stops: Stops {
+                window: Some(window.window_handle()),
+                ..Stops::default()
+            },
         }
     }
 
@@ -265,7 +272,10 @@ impl Document {
         let Some(field) = self.field() else {
             return;
         };
-        let text = field.read(cx).text().clone();
+        let state = field.read(cx);
+        let (text, cursor) = (state.text().clone(), state.cursor());
+        let cursors = state.selections().len();
+        self.stops.learns(&text, cursor, cursors);
         self.steps_back(&text);
         self.marks_follow(cx);
         self.lays_the_mistakes(cx);

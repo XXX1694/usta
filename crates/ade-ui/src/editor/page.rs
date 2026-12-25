@@ -1,5 +1,6 @@
 mod acting;
 mod again;
+mod body;
 mod closing;
 pub(crate) mod known;
 pub(crate) mod leaving;
@@ -14,28 +15,24 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_words as say;
-use gpui_kit::component::input::{Editor, GutterStyle, RopeExt as _};
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, FocusHandle, PathPromptOptions, Pixels, SharedString,
-    Subscription, Task, TestSupportExt, Window, div, relative,
+    AnyElement, App, Context, Entity, FocusHandle, PathPromptOptions, Subscription, Task,
+    TestSupportExt, Window, div,
 };
 
-use super::beside::{Block, beside};
+use super::beside::Block;
 use super::desk::{Desk, How};
-use super::disk::{Disk, Recall, Shut};
+use super::disk::{Disk, Recall};
 use super::document::{Document, Happening};
 use super::find::Finding;
 use super::reasons::told;
-use super::tongue::Tongues;
-use super::{KEY_CONTEXT, STANDS_AT_A_PLACE, find, glow, gutter, nothing, path, reason, saying};
+use super::tongue::{Offering, Tongues};
+use super::{KEY_CONTEXT, STANDS_AT_A_PLACE, find, nothing, path, reason};
 use crate::cockpit::{Cockpit, EditFile, FileMoved, GitView};
-use crate::tokens::{Type, size, space};
-use crate::{fill, ids};
-
-const FOUR_DIGITS: usize = 1_000;
+use crate::ids;
+use crate::tokens::space;
 const TRIAL_HOME: &str = "usta-code";
 
 struct Opened {
@@ -56,6 +53,8 @@ pub struct CodePage {
     remembering: Option<Task<()>>,
     pub(super) finding: Option<Finding>,
     pub(super) tongues: Tongues,
+    pub(super) offering: Option<Offering>,
+    pub(super) asking_for_offers: Option<Task<()>>,
     pub(super) seen_by_git: Option<Arc<GitView>>,
     _listens: Task<()>,
     _follows: [Subscription; 5],
@@ -105,6 +104,8 @@ impl CodePage {
             remembering: None,
             finding: None,
             tongues: Tongues::default(),
+            offering: None,
+            asking_for_offers: None,
             seen_by_git: None,
             _listens: listens,
             _follows: follows,
@@ -153,9 +154,16 @@ impl CodePage {
         let document = cx.new(|cx| Document::open(path, disk, window, cx));
         let hears = [
             cx.observe_in(&document, window, Self::hears),
-            cx.subscribe(&document, |page, document, happening: &Happening, cx| {
-                page.tells_the_servers(&document, *happening, cx);
-            }),
+            cx.subscribe_in(
+                &document,
+                window,
+                |page, document, happening: &Happening, window, cx| {
+                    page.tells_the_servers(document, *happening, cx);
+                    if *happening == Happening::Typed {
+                        page.offers_after_typing(document, window, cx);
+                    }
+                },
+            ),
         ];
         let opened = Opened {
             document,
@@ -259,65 +267,6 @@ impl CodePage {
         parts.push(body.into_any_element());
         parts
     }
-
-    fn body(
-        &self,
-        document: &Entity<Document>,
-        blocks: Vec<Block>,
-        cx: &Context<Self>,
-    ) -> AnyElement {
-        let read = document.read(cx);
-        let Some(field) = read.field() else {
-            return shut(read, cx).into_any_element();
-        };
-        let lines = field.read(cx).text().lines_len();
-        let room = match lines < FOUR_DIGITS {
-            true => size::DIGIT.px(),
-            false => Pixels::ZERO,
-        };
-        let numbers = GutterStyle::default()
-            .with_line_number_color(fill::off(cx))
-            .with_active_line_number_color(fill::off(cx));
-        let name = read.path().file_name().unwrap_or_default();
-        let glow = glow::glow(field, read.lit());
-        let marks = gutter::gutter(document, field, cx);
-        let saying = saying::saying(read, field, cx);
-        let blocks = beside(field, blocks);
-        let field = Editor::new(field)
-            .appearance(false)
-            .bordered(false)
-            .readonly(read.is_only_read())
-            .gutter_style(numbers)
-            .aria_label(say::code::spoken(name.to_string_lossy()))
-            .h(relative(1.));
-        div()
-            .relative()
-            .size_full()
-            .pl(room)
-            .child(glow)
-            .child(field)
-            .child(marks)
-            .child(saying)
-            .child(blocks)
-            .into_any_element()
-    }
-}
-
-fn shut(document: &Document, cx: &Context<CodePage>) -> impl IntoElement + use<> {
-    let name = document.path().file_name().unwrap_or_default();
-    let words: SharedString = match document.shut() {
-        Some(Shut::NotThere) => say::code::not_there(name.to_string_lossy()).into(),
-        Some(Shut::Unreadable) => say::code::not_readable().into(),
-        _ => SharedString::default(),
-    };
-    div()
-        .size_full()
-        .flex()
-        .items_center()
-        .justify_center()
-        .type_body()
-        .text_color(fill::idle(cx))
-        .child(words)
 }
 
 impl Render for CodePage {
@@ -333,6 +282,7 @@ impl Render for CodePage {
             });
         }
         self.finds_in_what_is_shown(cx);
+        self.offering_still_stands(cx);
         let blocks = front
             .as_ref()
             .map(|front| self.places_in(front, window, cx));

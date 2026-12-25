@@ -1,6 +1,10 @@
 mod ask;
+mod choice;
 mod consent;
 mod leads;
+mod menu;
+mod offering;
+mod put;
 pub mod snippet;
 mod speaks;
 mod ways;
@@ -16,6 +20,8 @@ use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 pub(super) use self::ask::Asker;
 pub use self::consent::Consent;
+pub(super) use self::menu::menu;
+pub use self::offering::Offering;
 use super::reasons::Reason;
 
 const MOST_ALIVE: usize = 6;

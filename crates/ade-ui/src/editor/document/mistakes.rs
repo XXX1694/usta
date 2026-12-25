@@ -15,7 +15,7 @@ pub(super) struct Mistakes {
     carrying: Option<Task<()>>,
 }
 
-fn carried(place: &Range<usize>, old: &Range<usize>, now: usize) -> Range<usize> {
+pub(super) fn carried(place: &Range<usize>, old: &Range<usize>, now: usize) -> Range<usize> {
     let carry = |at: usize| match at {
         at if at >= old.end => at - old.end + now,
         at if at > old.start => old.start,

@@ -597,3 +597,11 @@ ru = "Символы проекта"
 [symbols_also]
 en = "function class outline jump"
 ru = "функция класс список прыжок"
+
+[offer_words]
+en = "Suggest how to go on"
+ru = "Подсказать продолжение"
+
+[offer_words_also]
+en = "completion autocomplete hint"
+ru = "дополнение автодополнение подсказка"

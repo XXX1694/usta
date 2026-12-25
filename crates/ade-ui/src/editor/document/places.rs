@@ -66,8 +66,9 @@ impl Document {
 
     pub(super) fn hears_the_edits(&mut self, event: &InputEditsEvent, cx: &mut Context<Self>) {
         for (edit, _) in event.edits() {
-            self.mistakes
-                .follow(edit.start_byte..edit.old_end_byte, edit.new_end_byte);
+            let old = edit.start_byte..edit.old_end_byte;
+            self.stops.follow(&old, edit.new_end_byte);
+            self.mistakes.follow(old, edit.new_end_byte);
         }
         let text = self.field().map(|field| field.read(cx).text());
         let has_no_places = self.contest.sites_mut().next().is_none();

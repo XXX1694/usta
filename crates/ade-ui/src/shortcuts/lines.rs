@@ -29,11 +29,13 @@ actions!(
         GoToTheDefinition,
         FindTheReferences,
         SymbolsHere,
-        SymbolsOfTheProject
+        SymbolsOfTheProject,
+        OfferWords
     ]
 );
 
-pub(super) const NEED_A_FILE: [&str; 17] = [
+pub(super) const NEED_A_FILE: [&str; 18] = [
+    "usta::OfferWords",
     "usta::FindTheReferences",
     "usta::SymbolsHere",
     "usta::SymbolsOfTheProject",
@@ -135,6 +137,12 @@ pub(super) fn commands() -> Vec<Command> {
             say::commands::symbols_also,
             || Box::new(SymbolsOfTheProject),
         ),
+        line(
+            say::commands::offer_words,
+            IconName::Code,
+            say::commands::offer_words_also,
+            || Box::new(OfferWords),
+        ),
     ]
 }
 
@@ -156,6 +164,7 @@ pub(super) fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("shift-f12", FindTheReferences, here),
         KeyBinding::new("cmd-shift-o", SymbolsHere, here),
         KeyBinding::new("cmd-t", SymbolsOfTheProject, here),
+        KeyBinding::new("ctrl-space", OfferWords, here),
     ]
 }
 
@@ -205,6 +214,9 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
     });
     on_the_page::<GoToTheDefinition>(shell, handle, cx, |page, window, cx| {
         page.leads(Lead::Definition, window, cx);
+    });
+    on_the_page::<OfferWords>(shell, handle, cx, |page, _, cx| {
+        page.asks_for_offers_here(cx);
     });
     on_the_page::<FindTheReferences>(shell, handle, cx, |page, window, cx| {
         page.leads(Lead::References, window, cx);

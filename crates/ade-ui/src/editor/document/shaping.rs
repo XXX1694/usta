@@ -44,7 +44,7 @@ impl Document {
         self.chooses(selections, cx);
     }
 
-    fn chooses(&self, selections: Chosen, cx: &mut Context<Self>) {
+    pub(super) fn chooses(&self, selections: Chosen, cx: &mut Context<Self>) {
         let Some(field) = self.field() else {
             return;
         };
