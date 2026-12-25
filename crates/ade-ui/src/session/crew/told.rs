@@ -16,12 +16,22 @@ pub(super) enum Form {
     Whole,
     Names,
     Counts,
+    Short,
     Least,
 }
 
 impl Form {
-    pub(super) const FROM_THE_WIDEST: [Self; 4] =
-        [Self::Whole, Self::Names, Self::Counts, Self::Least];
+    pub(super) const FROM_THE_WIDEST: [Self; 5] = [
+        Self::Whole,
+        Self::Names,
+        Self::Counts,
+        Self::Short,
+        Self::Least,
+    ];
+
+    fn tells_what_is_over(self) -> bool {
+        !matches!(self, Self::Short | Self::Least)
+    }
 
     pub(super) fn names_the_workers(self) -> bool {
         matches!(self, Self::Whole | Self::Names)
@@ -37,9 +47,10 @@ pub(super) struct Head {
 
 impl Head {
     pub(super) fn in_words(&self) -> String {
-        let parts = [Some(&self.bright), Some(&self.quiet), self.failed.as_ref()];
-        let parts = parts.into_iter().flatten().filter(|part| !part.is_empty());
-        parts.cloned().collect::<Vec<_>>().join(" ")
+        let parts = [&self.bright, &self.quiet].into_iter();
+        let told = parts.filter(|part| !part.is_empty()).cloned();
+        let told = told.collect::<Vec<_>>().join(" ");
+        joined([told].into_iter().chain(self.failed.clone()))
     }
 }
 
@@ -131,10 +142,11 @@ impl<'a> Groups<'a> {
         done.into_iter().chain(gone)
     }
 
-    fn who_failed(&self) -> Option<String> {
+    fn who_failed(&self, form: Form) -> Option<String> {
         let count = self.failed.len();
         match count {
             0 => None,
+            _ if form == Form::Least => Some(say::team::so_many_failed(count)),
             1..=NAMED_IN_A_CROWD => {
                 let failed = say::crew::failed(crowd(count));
                 Some(say::crew::who_does(listed(&self.failed), failed))
@@ -167,8 +179,8 @@ fn joined(parts: impl IntoIterator<Item = String>) -> String {
 
 pub(super) fn head(crew: &[Named], form: Form) -> Head {
     let groups = Groups::of(crew);
-    let failed = groups.who_failed();
-    let has_room = form != Form::Least;
+    let failed = groups.who_failed(form);
+    let has_room = form.tells_what_is_over();
     let aside = || {
         let over = groups.over().filter(move |_| has_room);
         over.chain(groups.waiting().filter(|_| form == Form::Whole))
@@ -186,6 +198,10 @@ pub(super) fn head(crew: &[Named], form: Form) -> Head {
             false => say::crew::and_then(needs_you, rest),
         };
         (listed(asks), quiet)
+    } else if form == Form::Least && !works.is_empty() {
+        (say::team::at_work(works.len()), String::new())
+    } else if form == Form::Least && !waits.is_empty() {
+        (say::team::so_many_wait(waits.len()), String::new())
     } else if !works.is_empty() {
         let at_work = say::crew::at_work(crowd(works.len())).to_owned();
         let quiet = joined(std::iter::once(at_work).chain(aside()));
@@ -341,7 +357,13 @@ mod tests {
         use Standing::*;
         let crew = [("Builder 1", Works), ("Builder 2", Works), ("Tester", Done)];
         assert_eq!(whole(&crew, Form::Counts), "2 agents | at work, 1 done");
-        assert_eq!(whole(&crew, Form::Least), "2 agents | at work");
+        assert_eq!(whole(&crew, Form::Short), "2 agents | at work");
+        assert_eq!(whole(&crew, Form::Least), "2 at work");
+        let failed = [("Builder 1", Works), ("Tester", Failed)];
+        assert_eq!(whole(&failed, Form::Least), "1 at work | 1 failed");
+        let _here = here(Tongue::Russian);
+        assert_eq!(whole(&failed, Form::Least), "1 работает | 1 не справился");
+        drop(_here);
         let asks = [
             ("Builder 2", AsksYou),
             ("Builder 3", Works),

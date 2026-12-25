@@ -69,6 +69,6 @@ pub const FADES: f32 = 8.;
 pub const WIRE_AIR: f32 = 3.;
 pub const TICK_CORNER: f32 = 1.;
 pub const GLYPH: Size = at(7.4);
-pub const CONTROLS: Size = at(200.);
+pub const AROUND_CONTROLS: Size = at(104.);
 pub const GUESSED_WIDTH: Size = at(416.);
 pub const ABOVE_THE_LIST: Size = at(110.);

@@ -102,7 +102,8 @@ impl SessionView {
                     key: key.into(),
                 });
                 if self.is_expanded(key) {
-                    let steps = member.items().iter().filter(|step| is_stop(step));
+                    let steps = self.heard_of(&member, cx);
+                    let steps = steps.iter().filter(|step| is_stop(step));
                     stops.extend(steps.map(|step| Stop {
                         ix,
                         key: step.key().into(),
