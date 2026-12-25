@@ -105,7 +105,7 @@ pub use keeping::Door;
 pub use knowledge::{Looked, Person};
 pub use link::SendBlock;
 pub use manage::{Ending, given_name};
-pub use navigation::PanelTab;
+pub use navigation::{Chapter, PanelTab};
 pub use pages::Back;
 pub use pair::Half;
 pub(crate) use queue_acts::why_refused;
@@ -148,7 +148,7 @@ pub struct Cockpit {
     terminals: Entity<Terminals>,
     selected: Option<SessionId>,
     view: CenterView,
-    leads_to_usage: bool,
+    leads_to: Option<navigation::Chapter>,
     pinned: Vec<SessionId>,
     panel_tab: PanelTab,
     panel_collapsed: bool,
@@ -228,7 +228,7 @@ impl Cockpit {
             terminals,
             selected: None,
             view: CenterView::Home,
-            leads_to_usage: false,
+            leads_to: None,
             pinned: Vec::new(),
             panel_tab: PanelTab::Changes,
             panel_collapsed: false,

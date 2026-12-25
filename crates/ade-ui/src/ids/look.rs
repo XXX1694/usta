@@ -21,8 +21,6 @@ pub const PANEL_OF: &str = "panel-of";
 pub const PAGE_HEAD: &str = "page-head";
 pub const SIDEBAR_FOOT: &str = "sidebar-foot";
 pub const SIDEBAR_PROJECTS: &str = "sidebar-projects";
-pub const PLAN_USAGE: &str = "plan-usage";
-pub const PLAN_NEAR: &str = "plan-near";
 pub const HOME_WELCOME: &str = "home-welcome";
 
 pub fn flag(place: &'static str, id: SessionId) -> ElementId {

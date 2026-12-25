@@ -11,7 +11,7 @@ use gpui_kit::{
 
 use self::stepper::Stepper;
 use crate::choice::{Hang, Options, choice};
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Chapter, Cockpit};
 use crate::connections::connections;
 use crate::fault::{Notice, Pane};
 use crate::ids;
@@ -284,14 +284,15 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .use_keyed_state(ids::SETTINGS_SCROLL, cx, |_, _| ScrollHandle::new())
         .read(cx)
         .clone();
-    let usage = window
-        .use_keyed_state(ids::SETTINGS_USAGE_CHAPTER, cx, |_, _| {
-            ScrollAnchor::for_handle(scroll.clone())
-        })
-        .read(cx)
-        .clone();
-    if cockpit.update(cx, |cockpit, _| cockpit.leads_to_usage()) {
-        comes_into_sight(&usage, window, cx);
+    let [usage, version] = [ids::SETTINGS_USAGE_CHAPTER, ids::SETTINGS_USTA_CHAPTER].map(|id| {
+        let anchor =
+            window.use_keyed_state(id, cx, |_, _| ScrollAnchor::for_handle(scroll.clone()));
+        anchor.read(cx).clone()
+    });
+    match cockpit.update(cx, |cockpit, _| cockpit.leads_to()) {
+        Some(Chapter::Usage) => comes_into_sight(&usage, window, cx),
+        Some(Chapter::Usta) => comes_into_sight(&version, window, cx),
+        None => {}
     }
     let leaf = page::leaf(cockpit, cx);
     let chosen = prefs::current(cx);
@@ -322,7 +323,12 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
                 .anchor_scroll(Some(usage))
                 .test_support(),
         )
-        .child(usta::usta(leaf, cockpit, &chosen, window, cx))
+        .child(
+            usta::usta(leaf, cockpit, &chosen, window, cx)
+                .id(ids::SETTINGS_USTA_CHAPTER)
+                .anchor_scroll(Some(version))
+                .test_support(),
+        )
         .child(page::chapter(
             leaf,
             say::settings::shortcuts(),

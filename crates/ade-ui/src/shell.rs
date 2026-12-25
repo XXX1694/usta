@@ -8,6 +8,7 @@ use gpui_kit::{
 };
 
 use crate::ages;
+use crate::bar::{self, Bar};
 use crate::board::{self, BoardPage};
 use crate::carried;
 use crate::cockpit::{CenterView, Change, Cockpit, PanelWanted, Trouble};
@@ -49,6 +50,7 @@ pub struct Shell {
     cockpit: Entity<Cockpit>,
     home: Entity<Home>,
     sidebar: Entity<Sidebar>,
+    bar: Entity<Bar>,
     session: Entity<SessionView>,
     beside: Entity<SessionView>,
     beside_focus: FocusHandle,
@@ -165,10 +167,12 @@ impl Shell {
             }),
         ];
         let ages = ages::kept_fresh(&cockpit, &sidebar, cx);
+        let bar = cx.new(|cx| Bar::new(cockpit.clone(), sidebar.clone(), cx));
         Self {
             home: cx.new(|_| Home::new(cockpit.clone())),
             cockpit,
             sidebar,
+            bar,
             session,
             beside,
             beside_focus,
@@ -202,6 +206,10 @@ impl Shell {
 
     pub fn sidebar(&self) -> &Entity<Sidebar> {
         &self.sidebar
+    }
+
+    pub fn bar(&self) -> &Entity<Bar> {
+        &self.bar
     }
 
     pub fn session(&self) -> &Entity<SessionView> {
@@ -394,6 +402,7 @@ impl Render for Shell {
             )
             .children(fault::strip(&self.cockpit, cx))
             .children(demo::strip(cx))
+            .children(bar::placed(&self.bar, window, cx))
             .children(release::frame(window, cx))
     }
 }

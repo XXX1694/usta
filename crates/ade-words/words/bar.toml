@@ -1,0 +1,100 @@
+[status]
+en = "Status"
+ru = "Состояние"
+
+[working]
+with = ["n: count"]
+en = { one = "{n} working", other = "{n} working" }
+ru = { one = "{n} работает", few = "{n} работают", many = "{n} работают" }
+
+[one_works]
+with = ["name"]
+en = "{name}: working"
+ru = "{name}: работает"
+
+[one_waits]
+with = ["name"]
+en = "{name}: needs you"
+ru = "{name}: ждёт вас"
+
+[and_more]
+with = ["n: count"]
+en = { one = "and {n} more", other = "and {n} more" }
+ru = { one = "и ещё {n}", few = "и ещё {n}", many = "и ещё {n}" }
+
+[ahead]
+with = ["n: count"]
+en = { one = "{n} commit not pushed", other = "{n} commits not pushed" }
+ru = { one = "{n} коммит не отправлен", few = "{n} коммита не отправлены", many = "{n} коммитов не отправлены" }
+
+[behind]
+with = ["n: count"]
+en = { one = "{n} new on the server", other = "{n} new on the server" }
+ru = { one = "{n} новый на сервере", few = "{n} новых на сервере", many = "{n} новых на сервере" }
+
+[all_sent]
+en = "Same as on the server"
+ru = "На сервере то же самое"
+
+[only_here]
+en = "Not on the server yet"
+ru = "На сервере её ещё нет"
+
+[branch]
+with = ["name", "stands"]
+en = "Branch {name}, {stands}"
+ru = "Ветка {name}, {stands}"
+
+[branch_alone]
+with = ["name"]
+en = "Branch {name}"
+ru = "Ветка {name}"
+
+[not_committed]
+with = ["files"]
+en = "Not committed: {files}"
+ru = "Незакоммичено: {files}"
+
+[changes]
+with = ["files", "added", "removed"]
+en = "Changes, {files}, {added} added, {removed} removed"
+ru = "Правки, {files}, добавлено {added}, удалено {removed}"
+
+[five_hours]
+with = ["percent"]
+en = "5h {percent}%"
+ru = "5\u00A0ч {percent}%"
+
+[week]
+with = ["percent"]
+en = "week {percent}%"
+ru = "неделя {percent}%"
+
+[week_alone]
+with = ["percent"]
+en = "Week {percent}%"
+ru = "Неделя {percent}%"
+
+[both_limits]
+with = ["hours", "week"]
+en = "{hours}, {week}"
+ru = "{hours}, {week}"
+
+[limit_until]
+with = ["limit", "at"]
+en = "{limit}, until {at}"
+ru = "{limit}, до {at}"
+
+[update_to]
+with = ["version"]
+en = "Update to {version}"
+ru = "Обновить до {version}"
+
+[download]
+with = ["version"]
+en = "Download {version}"
+ru = "Скачать {version}"
+
+[hide]
+en = "Hide the bar"
+ru = "Скрыть полосу"
