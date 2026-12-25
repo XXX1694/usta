@@ -62,6 +62,7 @@ jobs:
   part:
     name: ${{ matrix.of.part }}
     needs: quick
+    if: needs.quick.outputs.parts != '[]'
     runs-on: macos-26
     timeout-minutes: 90
     strategy:
