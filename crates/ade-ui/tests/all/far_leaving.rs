@@ -1,40 +1,26 @@
 use std::process::Command;
 
-use ade_core::{AgentKind, AgentStatus, BusEvent, Project, SessionChange, SessionId, Store};
-use ade_ui::cockpit::Choices;
+use ade_core::{AgentStatus, SessionId, Store};
 use ade_ui::ids;
 use ade_ui::quit::{self, Staying};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
+use crate::far_reopen::{begins_a_turn, starts_an_agent};
 use crate::support::settings::click;
 use crate::support::stored::{Stand, stand_at_a_host};
 use crate::support::{agent_screen, frame, use_fake_agent, wait_until};
 
-fn an_agent(stand: &Stand, status: AgentStatus, cx: &mut VisualTestContext) -> (SessionId, String) {
+fn an_agent(stand: &Stand, works: bool, cx: &mut VisualTestContext) -> (SessionId, String) {
     let folder = stand.folder.path().join("agent");
     std::fs::create_dir_all(&folder).unwrap();
     let agent = use_fake_agent(&stand.shell, &folder, cx);
-    let id = cx.update(|window, cx| {
-        stand.cockpit.update(cx, |cockpit, cx| {
-            let project = cockpit.register_project(Project::new("shop", folder), cx);
-            let choices = Choices::default().of(AgentKind::Claude);
-            cockpit.start_session(project, choices, window, cx).unwrap()
-        })
-    });
+    let id = match works {
+        true => begins_a_turn(stand, cx),
+        false => starts_an_agent(stand, cx),
+    };
     wait_until(cx, "the agent to be ready", |cx| {
         agent_screen(&stand.shell, id, cx).contains("ready")
-    });
-    let settled = SessionChange::Settled {
-        status,
-        note: "Counting".into(),
-        trouble: None,
-    };
-    stand.bus.publish(BusEvent::Change(id, settled.into()));
-    wait_until(cx, "the state to be known", |cx| {
-        stand.cockpit.read_with(cx, |cockpit, _| {
-            cockpit.state().session(id).unwrap().agent_status == status
-        })
     });
     (id, agent.process())
 }
@@ -63,7 +49,7 @@ fn asks_to_quit(stand: &Stand, cx: &mut VisualTestContext) -> bool {
 fn agents_that_are_left_go_on_and_stopping_all_ends_them(cx: &mut TestAppContext) {
     let (stand, cx) = stand_at_a_host(cx);
     stand.opens(cx);
-    let (id, process) = an_agent(&stand, AgentStatus::Working, cx);
+    let (id, process) = an_agent(&stand, true, cx);
     assert!(!asks_to_quit(&stand, cx));
     assert!(is_asked(cx));
     click(ids::QUESTION_ANSWER, cx);
@@ -89,7 +75,7 @@ fn agents_that_are_left_go_on_and_stopping_all_ends_them(cx: &mut TestAppContext
 fn an_idle_agent_asks_nothing(cx: &mut TestAppContext) {
     let (stand, cx) = stand_at_a_host(cx);
     stand.opens(cx);
-    let (id, process) = an_agent(&stand, AgentStatus::Idle, cx);
+    let (id, process) = an_agent(&stand, false, cx);
     asks_to_quit(&stand, cx);
     assert!(!is_asked(cx));
     let reads = Store::open(&stand.file()).unwrap();
