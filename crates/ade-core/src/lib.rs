@@ -1,6 +1,7 @@
 pub mod activity;
 pub mod alone;
 pub mod asked;
+pub mod base;
 pub mod bus;
 pub mod change;
 pub mod checkpoint;
@@ -59,6 +60,7 @@ pub mod wish;
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use alone::{HELD_BY, ready_to_fork, starts_alone, takes_nothing_along};
 pub use asked::{Asked, AskedKind};
+pub use base::{Base, Engine};
 pub use bus::{
     Arrives, BusEvent, BusQueue, BusRecv, BusSubscription, Crossing, EventBus, Listening, Way,
 };
