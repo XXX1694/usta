@@ -59,7 +59,7 @@ pub(super) struct Target {
 pub(super) struct ReviewState {
     columns: Columns,
     pub(super) target: Option<Target>,
-    pub(super) line: Option<one_line::LineEdit>,
+    line: Option<one_line::LineEdit>,
     pub(super) comment: Entity<InputState>,
     pub(super) message: Entity<InputState>,
     proposed: Option<String>,
