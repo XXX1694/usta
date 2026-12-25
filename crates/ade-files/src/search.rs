@@ -13,6 +13,7 @@ use ignore::WalkState;
 use ignore::overrides::{Override, OverrideBuilder};
 
 use crate::index::{file_in, walk};
+use crate::spans::{Span, Spans};
 
 const MOST_HITS: usize = 10_000;
 const LARGEST: u64 = 10 * 1024 * 1024;
@@ -201,6 +202,28 @@ impl Search {
                 .filter(|_| is_met.ok() == Some(true))
         };
         filled().unwrap_or_else(|| with.to_owned())
+    }
+
+    pub fn edits(&self, text: &str, chosen: &[Hit], with: &str) -> Option<Spans> {
+        let now = self.in_text(text);
+        let now: HashMap<u32, &Hit> = now.iter().map(|hit| (hit.line, hit)).collect();
+        let mut starts = vec![0];
+        starts.extend(text.match_indices('\n').map(|(at, _)| at + 1));
+        let mut spans = Vec::new();
+        for hit in chosen {
+            if now.get(&hit.line) != Some(&hit) {
+                return None;
+            }
+            let start = *starts.get(usize::try_from(hit.line).ok()?.checked_sub(1)?)?;
+            spans.extend(hit.places.iter().map(|place| {
+                let old = start + place.start..start + place.end;
+                Span {
+                    new: self.instead(text, &old, with),
+                    old,
+                }
+            }));
+        }
+        Spans::new(spans, text).ok()
     }
 
     pub fn in_text(&self, text: &str) -> Vec<Hit> {
