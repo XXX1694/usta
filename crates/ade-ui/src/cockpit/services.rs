@@ -218,7 +218,8 @@ impl Cockpit {
                 let found = cx.background_spawn(look).await;
                 let told = this.update(cx, |this, cx| {
                     let known = this.services.files.get(&id);
-                    if known == found.as_ref() {
+                    let is_pretended = this.services.pretended.contains_key(&id);
+                    if is_pretended || known == found.as_ref() {
                         return;
                     }
                     match found {
