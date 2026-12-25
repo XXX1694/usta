@@ -35,6 +35,7 @@ pub(crate) struct Grounds {
     pub web: Web,
     pub signer: Signer,
     pub room: PathBuf,
+    pub lock: PathBuf,
     pub program: PathBuf,
     pub arguments: Vec<String>,
 }
@@ -65,7 +66,8 @@ impl Grounds {
     }
 
     fn begin(&self, staged: &Staged) -> io::Result<()> {
-        Plan::of(staged, &self.room, self.arguments.clone()).begin(&self.program)
+        let arguments = self.arguments.clone();
+        Plan::of(staged, &self.room, &self.lock, arguments).begin(&self.program)
     }
 }
 

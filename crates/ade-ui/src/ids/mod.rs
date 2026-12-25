@@ -63,6 +63,7 @@ pub const FEED_KEYS: &str = "feed-keys";
 pub const SESSION_TIMELINE: &str = "session-timeline";
 pub const SESSION_PANEL_TOGGLE: &str = "session-panel-toggle";
 pub const SIDEBAR_TOGGLE: &str = "sidebar-toggle";
+pub const TITLE_RELEASE: &str = "title-release";
 pub const TASKS_TOGGLE: &str = "tasks-toggle";
 pub const TASKS_LIST: &str = "tasks-list";
 pub const EFFORT_POPOVER: &str = "effort-popover";

@@ -70,20 +70,11 @@ fn one_of_each() -> Vec<BusEvent> {
         output: Some("fn total() {}\n\u{1b}[31m\0".to_owned()),
         status: ToolStatus::Completed,
     });
-    let proof = Proof {
-        session_id: id,
-        asked: "Fix the rounding".to_owned(),
-        began_at: now,
-        ended_at: now,
-        changes: Vec::new(),
-        checks: Vec::new(),
-        ran: Vec::new(),
-        seen: Vec::new(),
-        helpers: 1,
-        said: Some("Готово 🦀".to_owned()),
-        changed_at: Some(now),
-        shared: false,
-    };
+    let mut proof = Proof::begins(id, "Fix the rounding", now);
+    proof.helpers = 1;
+    proof.said = Some("Готово 🦀".to_owned());
+    proof.changed_at = Some(now);
+    proof.head = Some("4f1c".to_owned());
     let point = Checkpoint {
         id: "4f1".to_owned(),
         note: "Before the turn".to_owned(),

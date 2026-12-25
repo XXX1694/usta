@@ -10,6 +10,7 @@ use super::wants::Choice;
 use crate::cockpit::Cockpit;
 use crate::motion::now;
 use crate::session::cards::Rest;
+use crate::theme::layout;
 
 pub(super) struct Asker<'a> {
     pub(super) held: &'a Entity<Held>,
@@ -59,7 +60,8 @@ impl Asker<'_> {
 }
 
 fn stands_within(card: Bounds<Pixels>, page: Bounds<Pixels>) -> bool {
-    card.top() >= page.top() - px(1.) && card.bottom() <= page.bottom() + px(1.)
+    let near = layout::HAIRLINE;
+    card.top() >= page.top() - near && card.bottom() <= page.bottom() + near
 }
 
 pub(super) fn chosen(session_id: SessionId, choice: &Choice, index: usize) -> UserReply {
