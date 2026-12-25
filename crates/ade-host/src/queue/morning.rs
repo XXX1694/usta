@@ -1,8 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{
-    BusEvent, Cause, Facts, Morning, PlanWindow, Proof, QueueRun, QueueStep, QueueTaskId,
-    TaskSession, time,
+    BusEvent, Cause, Facts, Morning, PlanWindow, Proof, QueueRun, QueueTaskId, TaskSession, time,
 };
 use ade_git::is_private;
 use tokio::task::spawn_blocking;
@@ -95,7 +94,7 @@ impl Drive {
         let known = known.ok().and_then(Result::ok).unwrap_or_default();
         let owes = |task: &&ade_core::QueuedTask| {
             let has_one = known.iter().any(|morning| morning.task == task.id);
-            task.step.is_over() && task.step != QueueStep::Skipped && !has_one
+            task.step.is_over() && !has_one
         };
         let owed: Vec<QueueTaskId> = self.tasks.iter().filter(owes).map(|it| it.id).collect();
         for id in owed {
