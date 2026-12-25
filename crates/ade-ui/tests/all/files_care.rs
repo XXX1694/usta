@@ -75,6 +75,14 @@ impl Yard<'_> {
 }
 
 #[gpui_kit::test]
+fn the_first_row_is_stood_on_as_soon_as_the_files_are_read(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    assert_eq!(yard.here().as_deref(), Some("lib"));
+    yard.presses("right right");
+    assert_eq!(yard.here().as_deref(), Some("basket"));
+}
+
+#[gpui_kit::test]
 fn a_new_file_with_a_text_in_it_is_not_undone_without_a_question(cx: &mut TestAppContext) {
     let mut yard = yard(cx, &SHOP);
     yard.makes("rate.dart");
