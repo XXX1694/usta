@@ -6,7 +6,7 @@ use std::time::Duration;
 use ade_files::{Span, Spans, plain};
 use ade_git::{LineChange, committed_text, line_changes};
 use gpui_kit::component::input::RopeExt as _;
-use gpui_kit::{AppContext as _, Context, Task, Window};
+use gpui_kit::{App, AppContext as _, Context, Task, Window};
 
 use super::Document;
 use crate::tokens::motion;
@@ -17,6 +17,7 @@ pub(super) struct GitMarks {
     changes: Rc<Vec<LineChange>>,
     lines: usize,
     looked_at: Option<LineChange>,
+    seen_there: String,
     _reading: Option<Task<()>>,
     comparing: Option<Task<()>>,
 }
@@ -77,6 +78,8 @@ impl Document {
             let changes = self.git.changes.iter();
             let changes = changes.map(|change| shifted(change, from, by));
             self.git.changes = Rc::new(changes.collect());
+            let looked = self.git.looked_at.take();
+            self.git.looked_at = looked.map(|change| shifted(&change, from, by));
         }
         self.compares(motion::BASE, cx);
     }
@@ -121,6 +124,7 @@ impl Document {
             let mut changes = changes.iter();
             changes.find(|change| change.old == looked.old).cloned()
         });
+        self.git.seen_there = self.stands_in_the_mark(cx);
         if *self.git.changes != changes {
             self.git.changes = Rc::new(changes);
         }
@@ -129,10 +133,25 @@ impl Document {
 
     pub fn looks_at_the_change(&mut self, change: Option<LineChange>, cx: &mut Context<Self>) {
         self.git.looked_at = change.filter(|change| self.git.looked_at.as_ref() != Some(change));
+        self.git.seen_there = self.stands_in_the_mark(cx);
         cx.notify();
     }
 
+    fn stands_in_the_mark(&self, cx: &App) -> String {
+        let rows = self.git.looked_at.as_ref().map(|change| change.new.clone());
+        let (Some(rows), Some(field)) = (rows, self.field()) else {
+            return String::new();
+        };
+        let text = field.read(cx).text();
+        let last = rows.end.min(text.lines_len());
+        let lines = (rows.start..last).map(|row| text.slice_line(row).to_string());
+        lines.collect::<Vec<_>>().join("\n")
+    }
+
     pub fn puts_the_change_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.stands_in_the_mark(cx) != self.git.seen_there {
+            return self.compares(Duration::ZERO, cx);
+        }
         let Some((change, was)) = self.change_looked_at() else {
             return;
         };

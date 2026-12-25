@@ -344,7 +344,7 @@ impl CodePage {
     pub fn hunts_no_more(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.hunt = None;
         self.is_hunting = false;
-        self.swept = self.swept.take().filter(|swept| !swept.is_of_the_hunt());
+        self.reminds_of_the_swap(window, cx);
         match self.path_in_front().is_some() {
             true => self.takes_the_keyboard(window, cx),
             false => self

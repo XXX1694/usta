@@ -14,6 +14,24 @@ use crate::motion::now;
 const QUIET: Duration = Duration::from_millis(400);
 const LOOKS_EVERY: Duration = Duration::from_millis(100);
 
+fn one_after_another(mut spans: Vec<Span>) -> Vec<Span> {
+    spans.sort_by_key(|span| (span.old.start, span.old.end));
+    let mut apart: Vec<Span> = Vec::new();
+    for span in spans {
+        let met = apart.last_mut();
+        let met =
+            met.filter(|last| span.old.start < last.old.end || span.old.start == last.old.start);
+        match met {
+            Some(last) => {
+                last.old.end = last.old.end.max(span.old.end);
+                last.new.push_str(&span.new);
+            }
+            None => apart.push(span),
+        }
+    }
+    apart
+}
+
 impl Document {
     pub fn sites(&self) -> Option<(Kind, &[Site])> {
         self.contest.shown()
@@ -121,9 +139,8 @@ impl Document {
             new: site.other.to_string(),
         });
         let text = field.read(cx).text().to_string();
-        let edits = Spans::new(spans.collect(), &text);
-        self.leaves(at, cx);
-        if let Ok(edits) = edits {
+        if let Ok(edits) = Spans::new(one_after_another(spans.collect()), &text) {
+            self.leaves(at, cx);
             self.brings(&edits, window, cx);
         }
     }
@@ -185,5 +202,24 @@ impl Document {
     pub fn site_place(&self, at: usize) -> Option<Range<usize>> {
         let (_, sites) = self.sites()?;
         Some(sites.get(at)?.place.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn places_that_grew_together_are_put_back_one_after_another() {
+        let span = |old: Range<usize>, new: &str| Span {
+            old,
+            new: new.to_owned(),
+        };
+        let spans = vec![span(4..9, "b\n"), span(0..6, "a\n"), span(12..13, "c\n")];
+        let apart = one_after_another(spans);
+        assert_eq!(apart, [span(0..9, "a\nb\n"), span(12..13, "c\n")]);
+        assert!(Spans::new(apart, "0123456789abcdef").is_ok());
+        let same = one_after_another(vec![span(3..3, "x"), span(3..3, "y")]);
+        assert_eq!(same, [span(3..3, "xy")]);
     }
 }

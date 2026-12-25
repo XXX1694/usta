@@ -1,0 +1,72 @@
+use std::fs;
+use std::os::unix::fs::symlink;
+
+use ade_ui::editor::desk::How;
+use gpui_kit::TestAppContext;
+
+use crate::files_tree::{Yard, yard};
+use crate::support::{frame, wait_until};
+
+impl Yard<'_> {
+    fn looks_at(&mut self, name: &str) {
+        let path = self.path(name);
+        self.cx.update(|window, cx| {
+            self.page
+                .update(cx, |page, cx| page.open(&path, How::ToStay, window, cx));
+        });
+        frame(self.cx);
+        frame(self.cx);
+    }
+
+    fn waits_for_one_tab(&mut self, name: &str) {
+        let page = self.page.clone();
+        let path = self.path(name);
+        wait_until(self.cx, "one tab for both names", |cx| {
+            page.read_with(cx, |page, _| {
+                page.desk().tabs().len() == 1 && page.desk().front() == Some(path.as_path())
+            })
+        });
+    }
+}
+
+#[gpui_kit::test]
+fn a_file_and_a_link_to_it_have_one_tab_and_one_text(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &["AGENTS.md"]);
+    symlink("AGENTS.md", yard.path("CLAUDE.md")).unwrap();
+    yard.looks_at("AGENTS.md");
+    yard.cx.simulate_input("mine ");
+    yard.looks_at("CLAUDE.md");
+    yard.waits_for_one_tab("AGENTS.md");
+    frame(yard.cx);
+    yard.cx.simulate_input("too ");
+    assert_eq!(yard.text(), "mine too text\n", "nothing of it is lost");
+
+    yard.presses("cmd-s");
+    let file = yard.path("AGENTS.md");
+    wait_until(yard.cx, "the file", |_| {
+        fs::read_to_string(&file).unwrap() == "mine too text\n"
+    });
+    assert!(yard.path("CLAUDE.md").is_symlink());
+}
+
+#[gpui_kit::test]
+fn a_saved_file_that_was_deleted_does_not_come_back_by_habit(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &["AGENTS.md"]);
+    yard.looks_at("AGENTS.md");
+    let file = yard.path("AGENTS.md");
+    fs::remove_file(&file).unwrap();
+    let front = yard
+        .page
+        .read_with(yard.cx, |page, _| page.front().cloned());
+    let front = front.unwrap();
+    front.update_in(yard.cx, |document, window, cx| document.looks(window, cx));
+    wait_until(yard.cx, "the word that it is gone", |cx| {
+        front.read_with(cx, |document, _| document.is_only_gone())
+    });
+    yard.presses("cmd-s");
+    frame(yard.cx);
+    assert!(!file.exists(), "the agent moved it, not the person");
+    yard.cx.simulate_input("mine ");
+    yard.presses("cmd-s");
+    wait_until(yard.cx, "a text that was changed", |_| file.exists());
+}

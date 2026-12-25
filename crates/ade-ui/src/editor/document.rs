@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_files::{Access, Basis, Opened, Spans};
+use ade_files::{Access, Basis, Opened, Spans, real_name};
 use gpui_kit::component::input::{EditorState, InputEditsEvent, InputEvent};
 use gpui_kit::{
     AnyWindowHandle, App, AppContext as _, AsyncApp, Context, Entity, EventEmitter, Subscription,
@@ -60,6 +60,8 @@ enum Body {
 
 pub struct Document {
     path: PathBuf,
+    real: Option<PathBuf>,
+    has_just_arrived: bool,
     disk: Arc<Disk>,
     is_private: bool,
     body: Body,
@@ -92,6 +94,8 @@ impl Document {
         Self::arrives_soon(path, &disk, window, cx);
         Self {
             path: path.to_owned(),
+            real: None,
+            has_just_arrived: false,
             disk,
             is_private: super::is_private(path),
             body: Body::Reading,
@@ -119,12 +123,14 @@ impl Document {
     fn arrives_soon(path: &Path, disk: &Arc<Disk>, window: &Window, cx: &mut Context<Self>) {
         let read = cx.background_spawn({
             let (path, disk) = (path.to_owned(), Arc::clone(disk));
-            async move { disk.read(&path) }
+            async move { (disk.read(&path), real_name(&path)) }
         });
         let handle = window.window_handle();
         cx.spawn(async move |this, cx| {
-            let read = read.await;
+            let (read, real) = read.await;
             back_in(&this, handle, cx, |this, window, cx| {
+                this.real = Some(real);
+                this.has_just_arrived = true;
                 this.arrives(read, window, cx);
             });
         })
@@ -143,6 +149,7 @@ impl Document {
         self.disk.leave(&self.path);
         self.forgets(cx);
         self.path = path.to_owned();
+        self.real = None;
         self.is_private |= super::is_private(path);
         self.keeping.edited();
         if self.is_edited {
@@ -158,6 +165,14 @@ impl Document {
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    pub fn real(&self) -> Option<&Path> {
+        self.real.as_deref()
+    }
+
+    pub(super) fn has_just_arrived(&mut self) -> bool {
+        mem::take(&mut self.has_just_arrived)
     }
 
     pub fn field(&self) -> Option<&Entity<EditorState>> {

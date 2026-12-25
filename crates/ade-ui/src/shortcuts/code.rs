@@ -191,7 +191,7 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
         asks_by(Sign::Line, shell, window, cx);
     });
     on_the_page::<OpenCodeFile>(shell, handle, cx, CodePage::asks_for_a_file);
-    on_the_page::<SaveFile>(shell, handle, cx, CodePage::save);
+    on_the_page::<SaveFile>(shell, handle, cx, CodePage::save_by_key);
     on_the_page::<CloseFile>(shell, handle, cx, CodePage::close_the_front);
     on_the_page::<NextFile>(shell, handle, cx, |page, window, cx| {
         page.step(1, window, cx);

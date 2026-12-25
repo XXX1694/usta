@@ -236,3 +236,15 @@ fn a_name_goes_away_with_the_file_it_was_for(cx: &mut TestAppContext) {
     });
     assert_eq!(yard.rows(), ["> lib", "> test", "pubspec.yaml"]);
 }
+
+#[gpui_kit::test]
+fn a_folder_in_which_the_agent_writes_is_not_binned_without_a_question(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.edits("lib/basket/total.dart", 1);
+    yard.takes_the_keyboard();
+    yard.presses("home cmd-backspace");
+    wait_until(yard.cx, "the question", |cx| {
+        cx.update(|window, cx| window.has_active_dialog(cx))
+    });
+    assert!(yard.path("lib/basket/total.dart").exists());
+}

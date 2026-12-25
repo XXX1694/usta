@@ -1,5 +1,5 @@
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use ade_files::{Many, Opened, Planned, Refused, Spans, Taken};
 use ade_words as say;
@@ -7,7 +7,7 @@ use gpui_kit::component::input::Rope;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Window};
 
-use super::CodePage;
+use super::{CodePage, by_hand};
 use crate::editor::reasons::{Reason, Unsaved};
 use crate::toasts::{self, Toast};
 
@@ -45,6 +45,7 @@ pub struct Swept {
     from: Origin,
     places: usize,
     files: usize,
+    counts: Vec<(PathBuf, usize)>,
     turned: Vec<Turned>,
     written: Arc<Mutex<Many>>,
 }
@@ -62,6 +63,22 @@ pub(in crate::editor) fn says_what_was_left(left: &[PathBuf], window: &mut Windo
         let words = say::code::left_as_it_is(left.len(), names(left));
         toasts::push(Toast::warning(words), window, cx);
     }
+}
+
+pub(in crate::editor) fn says_what_is_not_back(
+    changed: &[PathBuf],
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if !changed.is_empty() {
+        let words = say::code::not_put_back(changed.len(), names(changed));
+        toasts::push(Toast::error(words), window, cx);
+    }
+}
+
+fn paths_of(many: &Many) -> Vec<PathBuf> {
+    let written = many.written.iter();
+    written.map(|written| written.path().to_owned()).collect()
 }
 
 fn planned(sweep: Sweep, was: Opened) -> Option<Planned> {
@@ -131,22 +148,26 @@ impl CodePage {
         let written = cx.background_spawn(async move { disk.writes_many(closed) });
         cx.spawn_in(window, async move |page, cx| {
             let mut many = written.await;
-            let stopped = many.stopped.take();
+            let (stopped, not_back) = (many.stopped.take(), many.not_back.clone());
             cx.update(|window, cx| {
                 page.update(cx, |page, cx| {
                     left.extend(many.left.iter().cloned());
+                    by_hand::are_saved(paths_of(&many), cx);
                     let is_left = |path: &PathBuf| left.contains(path);
                     let done = counts.iter().filter(|(path, _)| !is_left(path));
                     let swept = Swept {
                         from,
                         places: done.clone().map(|(_, places)| places).sum(),
                         files: done.count(),
+                        counts,
                         turned,
                         written: Arc::new(Mutex::new(many)),
                     };
                     says_what_was_left(&left, window, cx);
                     match stopped {
-                        Some(stopped) => page.has_stopped(&stopped, swept, window, cx),
+                        Some(stopped) => {
+                            page.has_stopped(&stopped, (swept, &not_back), window, cx);
+                        }
                         None => page.has_swept(swept, window, cx),
                     }
                 })
@@ -188,18 +209,31 @@ impl CodePage {
     fn has_stopped(
         &mut self,
         stopped: &Refused,
-        swept: Swept,
+        (mut swept, not_back): (Swept, &[PathBuf]),
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let error = stopped;
         tracing::warn!(%error, "a change of many files stopped");
-        self.turns_back(swept.turned, window, cx);
+        self.turns_back(std::mem::take(&mut swept.turned), window, cx);
         let why = match stopped {
             Refused::NoSpace => Unsaved::DiskFull,
             _ => Unsaved::WriteFailed,
         };
         toasts::push(Toast::error(why.words()), window, cx);
+        says_what_is_not_back(not_back, window, cx);
+        self.can_still_be_undone(swept);
+        cx.notify();
+    }
+
+    fn can_still_be_undone(&mut self, mut swept: Swept) {
+        let many = swept.written.lock().unwrap_or_else(PoisonError::into_inner);
+        let still = |path: &PathBuf| many.written.iter().any(|it| it.path() == path);
+        let places = swept.counts.iter().filter(|(path, _)| still(path));
+        let (files, places) = (many.written.len(), places.map(|(_, places)| places).sum());
+        drop(many);
+        (swept.files, swept.places) = (files, places);
+        self.swept = (files > 0).then_some(swept);
     }
 
     fn has_swept(&mut self, swept: Swept, window: &mut Window, cx: &mut Context<Self>) {
@@ -255,19 +289,36 @@ impl CodePage {
         not_open
     }
 
+    pub(in crate::editor) fn reminds_of_the_swap(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let of_the_hunt = self.swept.as_ref().filter(|swept| swept.is_of_the_hunt());
+        let Some(files) = of_the_hunt.map(|swept| swept.files) else {
+            return;
+        };
+        let page = cx.weak_entity();
+        let told = Toast::info(say::code::changed_in_files(files)).on_click(move |window, cx| {
+            page.update(cx, |page, cx| page.sweeps_back(window, cx))
+                .ok();
+        });
+        toasts::push(told, window, cx);
+    }
+
     pub fn sweeps_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(swept) = self.swept.take() else {
+        let Some(mut swept) = self.swept.take() else {
             return;
         };
         cx.notify();
-        let not_open = self.turns_back(swept.turned, window, cx);
+        let not_open = self.turns_back(std::mem::take(&mut swept.turned), window, cx);
         let (is_open, shut): (Vec<_>, Vec<_>) = not_open
             .into_iter()
             .partition(|turned| self.document(&turned.path).is_some());
         let mut left: Vec<PathBuf> = is_open.into_iter().map(|turned| turned.path).collect();
-        let disk = Arc::clone(&self.disk);
+        let (disk, written) = (Arc::clone(&self.disk), Arc::clone(&swept.written));
         let put = cx.background_spawn(async move {
-            let mut left = disk.puts_many_back(&swept.written);
+            let (mut left, mut stuck) = disk.puts_many_back(&written);
             let shut = shut.into_iter().filter_map(|turned| {
                 let was = disk.read_afresh(&turned.path);
                 let was = was.filter(|was| turned.after == *was.text);
@@ -283,14 +334,27 @@ impl CodePage {
                 })
             });
             let shut: Vec<Planned> = shut.collect();
-            left.extend(disk.writes_many(shut).left);
-            left
+            let names: Vec<PathBuf> = shut.iter().map(|it| it.path.clone()).collect();
+            let put = disk.writes_many(shut);
+            match put.stopped {
+                Some(_) => stuck.extend(names),
+                None => left.extend(put.left),
+            }
+            (left, stuck)
         });
         cx.spawn_in(window, async move |page, cx| {
-            left.extend(put.await);
+            let (others, stuck) = put.await;
+            left.extend(others);
             cx.update(|window, cx| {
                 says_what_was_left(&left, window, cx);
-                page.update(cx, |page, cx| page.hunts_again(cx)).ok();
+                says_what_is_not_back(&stuck, window, cx);
+                page.update(cx, |page, cx| {
+                    if !stuck.is_empty() {
+                        page.can_still_be_undone(swept);
+                    }
+                    page.hunts_again(cx);
+                })
+                .ok();
             })
             .ok();
         })

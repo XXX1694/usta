@@ -213,10 +213,14 @@ impl Disk {
         many.gives_way_to_the_late(&self.kept)
     }
 
-    pub fn puts_many_back(&self, many: &Mutex<Many>) -> Vec<PathBuf> {
+    pub fn puts_many_back(&self, many: &Mutex<Many>) -> (Vec<PathBuf>, Vec<PathBuf>) {
         let mut many = many.lock().unwrap_or_else(PoisonError::into_inner);
         let written = std::mem::take(&mut many.written);
-        put_back(written, &self.kept)
+        let back = put_back(written, &self.kept);
+        let stuck = back.stuck.iter().map(|written| written.path().to_owned());
+        let stuck = stuck.collect();
+        many.written = back.stuck;
+        (back.left, stuck)
     }
 }
 
@@ -237,7 +241,7 @@ fn read_left(left: Left) -> Read {
             sheet.access = now.access;
             sheet.trouble = Some(Reason::NotSaved(Unsaved::ChangedThere));
         }
-        Now::Changed(other) => return other.into(),
+        Now::Changed(_) => sheet.trouble = Some(Reason::NotSaved(Unsaved::ChangedThere)),
     }
     Read::Text(Box::new(sheet))
 }
@@ -345,5 +349,30 @@ mod tests {
         let (now, written) = (format!("mine\n{large}"), format!("{large}his\n"));
         assert_eq!(catch_up(&large, &now, &written), Err(NotNow));
         assert!(catch_up(&large, &large, &written).unwrap().is_some());
+    }
+
+    #[test]
+    fn an_unsaved_text_is_shown_when_its_file_became_a_picture() {
+        let room = tempfile::tempdir().unwrap();
+        let path = room.path().join("a.txt");
+        std::fs::write(&path, "one\n").unwrap();
+        let disk = Disk::at(&room.path().join("data"));
+        let Read::Text(sheet) = disk.read(&path) else {
+            panic!("it is a text");
+        };
+        let draft = Draft {
+            path: &path,
+            text: "mine\n",
+            basis: &sheet.basis,
+            cursors: &[],
+        };
+        assert!(disk.keep(disk.next_turn(), &draft));
+        std::fs::write(&path, b"\x89PNG\r\n\x1a\n\0\0").unwrap();
+        let Read::Text(sheet) = disk.read(&path) else {
+            panic!("the text of the person is hidden");
+        };
+        assert_eq!(&*sheet.text, "mine\n");
+        let told = Reason::NotSaved(Unsaved::ChangedThere);
+        assert_eq!(sheet.trouble, Some(told));
     }
 }

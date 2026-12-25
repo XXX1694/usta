@@ -2,6 +2,7 @@ mod acting;
 mod again;
 mod areas;
 mod body;
+mod by_hand;
 mod closing;
 mod giving;
 pub(crate) mod known;
@@ -13,6 +14,7 @@ mod places;
 mod shaping;
 mod stepping;
 pub mod sweeping;
+mod twins;
 mod watching;
 
 pub use areas::{Areas, Side};
@@ -211,8 +213,9 @@ impl CodePage {
                 window,
                 |page, document, happening: &Happening, window, cx| {
                     page.tells_the_servers(document, *happening, cx);
-                    if *happening == Happening::Typed {
-                        page.offers_after_typing(document, window, cx);
+                    match happening {
+                        Happening::Typed => page.offers_after_typing(document, window, cx),
+                        Happening::Saved => by_hand::is_saved(document, cx),
                     }
                 },
             ),
@@ -241,6 +244,9 @@ impl CodePage {
     }
 
     fn hears(&mut self, of: Entity<Document>, window: &mut Window, cx: &mut Context<Self>) {
+        if self.gives_way_to_its_twin(&of, window, cx) {
+            return;
+        }
         let document = of.read(cx);
         if document.is_edited() {
             self.desk.keep(document.path());
@@ -251,6 +257,13 @@ impl CodePage {
             self.takes_the_keyboard(window, cx);
         }
         cx.notify();
+    }
+
+    pub fn save_by_key(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let front = self.front().map(|front| front.read(cx));
+        if !front.is_some_and(Document::is_only_gone) {
+            self.save(window, cx);
+        }
     }
 
     pub fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {

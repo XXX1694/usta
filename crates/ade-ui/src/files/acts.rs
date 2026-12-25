@@ -120,7 +120,8 @@ impl Files {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let mut hands = self.hands.get(path).into_iter().flatten();
+        let inside = self.hands.iter().filter(|(at, _)| at.starts_with(path));
+        let mut hands = inside.flat_map(|(_, hands)| hands);
         let editor = hands.find(|hand| hand.does == Does::Edits);
         let (editor, name) = (editor.map(|hand| hand.name.clone()), name_of(path));
         let is_unsaved = leaving::has_unsaved_under(path, cx);

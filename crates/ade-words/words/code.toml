@@ -766,3 +766,13 @@ ru = { one = "{n} файл нельзя изменить, поэтому нич�
 [no_room_for_two]
 en = "Not enough room for two"
 ru = "Для двух областей мало места"
+
+[not_put_back]
+with = ["n: count", "names"]
+en = { one = "{n} file is changed and could not be put back: {names}. Undo can be asked again.", other = "{n} files are changed and could not be put back: {names}. Undo can be asked again." }
+ru = { one = "{n} файл изменён, вернуть не вышло: {names}. Отменить можно ещё раз.", few = "{n} файла изменены, вернуть не вышло: {names}. Отменить можно ещё раз.", many = "{n} файлов изменены, вернуть не вышло: {names}. Отменить можно ещё раз." }
+
+[changed_in_files]
+with = ["n: count"]
+en = { one = "Changed in {n} file. Click to undo.", other = "Changed in {n} files. Click to undo." }
+ru = { one = "Изменено в {n} файле. Щёлкните, чтобы отменить.", few = "Изменено в {n} файлах. Щёлкните, чтобы отменить.", many = "Изменено в {n} файлах. Щёлкните, чтобы отменить." }

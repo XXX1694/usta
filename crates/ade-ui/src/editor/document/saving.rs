@@ -43,6 +43,11 @@ impl Document {
         Some(cx.background_spawn(async move { told.await.unwrap_or(false) }))
     }
 
+    pub fn is_only_gone(&self) -> bool {
+        let trouble = self.page().and_then(|page| page.trouble);
+        !self.is_edited && trouble == Some(Reason::Gone)
+    }
+
     pub fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.is_kept_from_saving(cx) {
             return;

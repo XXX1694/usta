@@ -34,7 +34,8 @@ fn many_files_are_written_and_put_back_as_one() {
     assert!(many.left.is_empty() && many.stopped.is_none());
     let after = ["one.txt new\r\n", "two.txt new\r\n", "three.txt new\r\n"];
     assert_eq!(texts(&files), after);
-    assert!(put_back(many.written, &room.kept()).is_empty());
+    let back = put_back(many.written, &room.kept());
+    assert!(back.left.is_empty() && back.stuck.is_empty());
     assert_eq!(texts(&files), before);
 }
 
@@ -52,7 +53,7 @@ fn a_file_that_changed_meanwhile_is_left_as_it_is() {
     assert_eq!(texts(&files)[1], "theirs");
     fs::write(&files[2], "later").unwrap();
     let not_put = put_back(many.written, &room.kept());
-    assert_eq!(not_put, [files[2].clone()], "nobody's work is undone");
+    assert_eq!(not_put.left, [files[2].clone()], "nobody's work is undone");
     let now = texts(&files);
     assert_eq!(now, ["one.txt old\r\n", "theirs", "later"]);
 }
