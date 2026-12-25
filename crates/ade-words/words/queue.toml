@@ -590,3 +590,128 @@ ru = "{when} закончены и проверены все {all}."
 with = ["name", "result", "spent"]
 en = "{name}, {result} {spent}"
 ru = "{name}, {result} {spent}"
+
+[changed_nothing]
+en = "Finished, nothing was changed."
+ru = "Закончена, правок нет."
+
+[agent_says]
+with = ["words"]
+en = "The agent: {words}"
+ru = "Агент: {words}"
+
+[missed]
+with = ["at"]
+en = "Skipped: at {at} the Mac slept or Usta was closed."
+ru = "Пропущена: в {at} Mac спал или Usta была закрыта."
+
+[missed_times]
+with = ["n: count"]
+en = { one = "Skipped once: the Mac slept or Usta was closed.", other = "Skipped {n} times: the Mac slept or Usta was closed." }
+ru = { one = "Пропущена {n} раз: Mac спал или Usta была закрыта.", few = "Пропущена {n} раза: Mac спал или Usta была закрыта.", many = "Пропущена {n} раз: Mac спал или Usta была закрыта." }
+
+[still_went]
+with = ["at"]
+en = "Skipped: at {at} the run before it still went."
+ru = "Пропущена: в {at} ещё шёл прошлый запуск."
+
+[still_went_times]
+with = ["n: count"]
+en = { one = "Skipped once: the run before it still went.", other = "Skipped {n} times: the run before it still went." }
+ru = { one = "Пропущена {n} раз: ещё шёл прошлый запуск.", few = "Пропущена {n} раза: ещё шёл прошлый запуск.", many = "Пропущена {n} раз: ещё шёл прошлый запуск." }
+
+[on_a_schedule]
+en = "On a schedule"
+ru = "По расписанию"
+
+[on_weekdays]
+en = "on weekdays"
+ru = "по будням"
+
+[every_day]
+en = "every day"
+ru = "каждый день"
+
+[every_week]
+en = "every week"
+ru = "каждую неделю"
+
+[on_mondays]
+en = "on Mondays"
+ru = "по понедельникам"
+
+[on_tuesdays]
+en = "on Tuesdays"
+ru = "по вторникам"
+
+[on_wednesdays]
+en = "on Wednesdays"
+ru = "по средам"
+
+[on_thursdays]
+en = "on Thursdays"
+ru = "по четвергам"
+
+[on_fridays]
+en = "on Fridays"
+ru = "по пятницам"
+
+[on_saturdays]
+en = "on Saturdays"
+ru = "по субботам"
+
+[on_sundays]
+en = "on Sundays"
+ru = "по воскресеньям"
+
+[next_time]
+with = ["at", "often"]
+en = "{at}, {often}"
+ru = "{at}, {often}"
+
+[turned_off]
+with = ["days", "clock"]
+en = "off, {days} at {clock}"
+ru = "выключено, {days} в {clock}"
+
+[turn_on]
+en = "Turn on"
+ru = "Включить"
+
+[turn_off]
+en = "Turn off"
+ru = "Выключить"
+
+[run_now]
+en = "Run now"
+ru = "Запустить сейчас"
+
+[schedule_actions]
+en = "Schedule actions"
+ru = "Действия с расписанием"
+
+[schedule_spoken]
+with = ["name", "when", "project"]
+en = "On a schedule: {name}, {when}, {project}"
+ru = "По расписанию: {name}, {when}, {project}"
+
+[change_schedule]
+en = "Change the schedule"
+ru = "Изменить расписание"
+
+[put_on_a_schedule]
+en = "Put on a schedule"
+ru = "Поставить по расписанию"
+
+[first_run]
+with = ["at"]
+en = "First run: {at}. Each time in a new worktree. It starts without a window too, while the Mac is awake."
+ru = "Первый запуск: {at}. Каждый раз в новой рабочей копии. Начнётся и без окна, если Mac не спит."
+
+[schedule_holds_no_key]
+en = "There is a key in the text. A schedule is kept for long: take the key out."
+ru = "В тексте есть ключ. Расписание хранится долго: уберите ключ."
+
+[refused_still_goes]
+en = "Its last run still goes."
+ru = "Прошлый запуск ещё идёт."

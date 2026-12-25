@@ -18,7 +18,7 @@ const TEXTS: [&str; 5] = [
     "Shell completions",
 ];
 
-fn paused_queue(cx: &mut TestAppContext) -> (Stand, &mut VisualTestContext) {
+pub fn paused_queue(cx: &mut TestAppContext) -> (Stand, &mut VisualTestContext) {
     let (stand, cx) = stand_at_a_host(cx);
     Store::open(&stand.file())
         .unwrap()
@@ -42,7 +42,7 @@ fn paused_queue(cx: &mut TestAppContext) -> (Stand, &mut VisualTestContext) {
     (stand, cx)
 }
 
-fn opens_the_form(stand: &Stand, cx: &mut VisualTestContext) {
+pub fn opens_the_form(stand: &Stand, cx: &mut VisualTestContext) {
     cx.update(|window, cx| new_task::open(&stand.cockpit, window, cx));
     frame(cx);
 }
