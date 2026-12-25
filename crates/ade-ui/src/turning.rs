@@ -105,6 +105,10 @@ impl Answer {
         self.end.get_or_insert(End { at, went_well });
     }
 
+    pub fn did_at(&self) -> Option<Instant> {
+        self.end.filter(|end| end.went_well).map(|end| end.at)
+    }
+
     fn turns(&self) -> impl Iterator<Item = (Instant, Stage, Stage)> {
         let (did, rests) = match self.end {
             Some(End {

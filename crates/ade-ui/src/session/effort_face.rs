@@ -1,51 +1,33 @@
 use ade_core::Effort;
 use ade_words as say;
-use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, FontWeight, Pixels, div, relative};
 
 use super::slash::Scale;
 use crate::tokens::{TRACK_MIX, Type, mix, size, space, width};
 
-pub fn face(
-    at: Option<f32>,
-    unsent: bool,
-    overlay: Option<AnyElement>,
-    scale: Scale,
-    cx: &App,
-) -> Div {
-    let theme = cx.theme();
+pub fn face(at: Option<f32>, overlay: Option<AnyElement>, scale: Scale, cx: &App) -> Div {
     let shown = at.map(|at| scale.at(at));
     let fade = at.map_or(1.0, |at| 1.0 - ((at - at.round()).abs() * 2.0).min(1.0));
     let title = shown.map_or(say::session::not_known(), Effort::label);
-    v_flex()
-        .w(width::POPOVER)
-        .gap(space::S3)
+    h_flex()
+        .w_full()
+        .gap(space::S4)
         .child(
-            h_flex()
-                .justify_between()
-                .child(
-                    div()
-                        .type_title()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .opacity(fade)
-                        .child(title),
-                )
-                .children(unsent.then(|| {
-                    div()
-                        .type_meta()
-                        .text_color(theme.muted_foreground)
-                        .child(say::session::enter_applies())
-                })),
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(track(at, overlay, scale, cx)),
         )
-        .child(track(at, overlay, scale, cx))
         .child(
-            h_flex()
-                .justify_between()
-                .type_caption()
-                .text_color(theme.muted_foreground)
-                .child(Effort::Low.label())
-                .child(Effort::Max.label()),
+            div()
+                .flex_none()
+                .w(width::EFFORT)
+                .type_meta()
+                .font_weight(FontWeight::MEDIUM)
+                .opacity(fade)
+                .child(title),
         )
 }
 

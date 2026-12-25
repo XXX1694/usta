@@ -29,15 +29,28 @@ fn in_two(told: String) -> Ended {
     }
 }
 
+fn finding(morning: &Morning) -> Option<Option<String>> {
+    let mut found = morning.notices.iter().filter_map(|notice| match notice {
+        Notice::ChangedNothing(said) => Some(said.as_deref().map(say::queue::agent_says)),
+        _ => None,
+    });
+    found.next()
+}
+
 pub fn ended(task: &QueuedTask, queued: &Queued) -> Ended {
     let is_done = task.step == QueueStep::Done && task.reason.is_none();
     let known = queued.morning(task.id).filter(|_| is_done);
+    let known = known.map(|morning| &**morning);
     let evidence = known.and_then(|morning| morning.proof.as_ref()?.evidence());
     match (evidence, known.map(|morning| morning.outcome)) {
         (Some(evidence), _) => in_two(evidence.line),
         (None, Some(Outcome::Proven)) => Ended {
             result: say::queue::checked().to_owned(),
             more: None,
+        },
+        (None, Some(Outcome::NotProven)) if known.and_then(finding).is_some() => Ended {
+            result: say::queue::changed_nothing().to_owned(),
+            more: known.and_then(finding).flatten(),
         },
         (None, _) => Ended {
             result: reason(task, queued),
@@ -54,7 +67,10 @@ pub fn notice(morning: Option<&Morning>, went_on: u32) -> Option<String> {
         Notice::PrivateFiles(files) => {
             Some((0, say::queue::holds_a_secret(files.first()?.as_str())))
         }
-        Notice::ChecksDidNotRun | Notice::NoChecksChosen | Notice::AsksAtTheEnd => None,
+        Notice::ChecksDidNotRun
+        | Notice::NoChecksChosen
+        | Notice::AsksAtTheEnd
+        | Notice::ChangedNothing(_) => None,
         Notice::LeftACommand => Some((1, say::queue::left_a_command().to_owned())),
         Notice::WentOnAfterAFall => Some((2, say::queue::went_on_after_a_fall().to_owned())),
         Notice::SharedItsFolder => Some((3, say::queue::shared_its_folder().to_owned())),
@@ -247,6 +263,7 @@ mod tests {
                 proof: Some(proof.clone()),
                 notices: Vec::new(),
                 cost: Cost::default(),
+                stretches: Vec::new(),
                 made_at: now,
             };
             queued.hears(&BusEvent::QueueMorning(Arc::new(morning)));

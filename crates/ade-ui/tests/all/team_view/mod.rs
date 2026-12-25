@@ -4,6 +4,7 @@ mod hands;
 mod keys;
 mod list;
 mod motion;
+mod score;
 mod stage;
 mod told;
 mod view;

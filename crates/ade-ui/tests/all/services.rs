@@ -232,6 +232,13 @@ fn docker_is_asked_only_while_the_services_are_in_view(cx: &mut TestAppContext) 
 
     cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
     frame(cx);
+    assert!(
+        view.read_with(cx, |view, _| view.is_watching()),
+        "the bar tells of them"
+    );
+    assert_eq!(label(ids::BAR_SERVICES, cx), "1 of 1 service");
+    cockpit.update(cx, |cockpit, cx| cockpit.show_home(cx));
+    frame(cx);
     assert!(!view.read_with(cx, |view, _| view.is_watching()));
     let asked = pretend.calls().len();
     std::thread::sleep(Duration::from_millis(700));

@@ -19,37 +19,9 @@ with = ["what"]
 en = "Needs you: {what}"
 ru = "Ждёт вас: {what}"
 
-[replay]
-en = "Replay"
-ru = "Повтор"
-
-[play_again]
-en = "See how the work went, from the start"
-ru = "Посмотреть с начала, как шла работа"
-
-[play]
-en = "Play"
-ru = "Пуск"
-
-[pause]
-en = "Pause"
-ru = "Пауза"
-
 [moment]
 en = "Moment of the replay"
 ru = "Момент повтора"
-
-[tree]
-en = "Tree"
-ru = "Дерево"
-
-[in_time]
-en = "Time"
-ru = "По времени"
-
-[back_to_now]
-en = "Back to now"
-ru = "К настоящему"
 
 [main_decides]
 en = "The main agent decides what to do next."
@@ -266,3 +238,24 @@ ru = "спрашивает вас"
 with = ["task"]
 en = "also: {task}"
 ru = "ещё: {task}"
+
+[whole_window]
+en = "Whole window"
+ru = "На всё окно"
+
+[to_the_chat]
+en = "Chat"
+ru = "Чат"
+
+[pull_it_back]
+en = "Pull it back to see how the work went"
+ru = "Потяните назад, чтобы увидеть, как шла работа"
+
+[said_by]
+with = ["name", "words"]
+en = "{name}: {words}"
+ru = "{name}: {words}"
+
+[not_called_yet]
+en = "Not called yet"
+ru = "Ещё не вызван"

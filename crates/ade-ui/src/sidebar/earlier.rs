@@ -9,6 +9,7 @@ use gpui_kit::{
 
 use super::Sidebar;
 use super::keys::Spot;
+use super::lines::Quiet;
 use crate::surface::list_row;
 use crate::tokens::{Type, size, space};
 use crate::widgets::inline_icon;
@@ -44,6 +45,31 @@ impl Sidebar {
             .child(inline_icon(IconName::ChevronRight).text_color(fill::idle(cx)))
             .test_support()
             .map(|line| self.walk.stop(Spot::Queue, line))
+            .into_any_element()
+    }
+
+    pub(super) fn quiet_projects(
+        &self,
+        quiet: Quiet,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let told = SharedString::from(match quiet.are_all {
+            true => say::home::projects(quiet.count),
+            false => say::home::more(quiet.count),
+        });
+        let spoken = SharedString::from(say::home::projects(quiet.count));
+        let sign = match self.quiet_unfolded {
+            true => IconName::ChevronDown,
+            false => IconName::ChevronRight,
+        };
+        let line = quiet_line(ids::QUIET_PROJECTS.into(), window, cx);
+        self.walkable(line, Spot::Quiet, spoken, cx)
+            .aria_expanded(self.quiet_unfolded)
+            .child(told)
+            .child(inline_icon(sign).text_color(fill::idle(cx)))
+            .test_support()
+            .map(|line| self.walk.stop(Spot::Quiet, line))
             .into_any_element()
     }
 

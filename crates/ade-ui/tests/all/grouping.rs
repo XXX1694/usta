@@ -187,12 +187,15 @@ fn the_sidebar_draws_pinned_then_working_then_projects(cx: &mut TestAppContext) 
     open_session(&shell, cx, asking.id);
     cx.update(|window, cx| window.click(ids::SESSION_PIN, cx));
     support::wakeups::pass(30, cx);
+    cx.update(|window, cx| window.click(ids::QUIET_PROJECTS, cx));
+    support::wakeups::pass(30, cx);
 
     assert!(in_order(
         cx,
         vec![
             ids::sidebar_group(GroupKey::Pinned),
             ids::sidebar_group(GroupKey::Working),
+            ids::QUIET_PROJECTS.into(),
             ids::sidebar_group(GroupKey::Project(harbor.id)),
             ids::sidebar_group(GroupKey::Project(atlas.id)),
         ]

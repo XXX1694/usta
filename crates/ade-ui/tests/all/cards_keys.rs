@@ -164,9 +164,9 @@ fn whoever_goes_to_another_card_while_one_folds_stays_there(cx: &mut TestAppCont
 #[gpui_kit::test]
 fn the_counter_goes_to_the_card_as_its_key_does(cx: &mut TestAppContext) {
     let (_, id, cx) = asked(cx);
-    cx.update(|window, cx| window.click(ids::SIDEBAR_SETTINGS, cx));
+    cx.update(|window, cx| window.click(ids::BAR_SETTINGS, cx));
     frame(cx);
-    cx.update(|window, cx| window.click(ids::TITLE_WAITING, cx));
+    cx.update(|window, cx| window.click(ids::BAR_AGENTS, cx));
     frame(cx);
     frame(cx);
     assert!(has_focus(cx, ids::question_option(id, 0)));
