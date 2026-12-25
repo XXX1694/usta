@@ -1019,6 +1019,7 @@ The owner's word on 2026-12-25: what is ready goes out as it lands, without wait
 - A tab that is closed ends its program also when the terminal was not open yet, and a tab that starts anew (Setup, Push) ends the one before. The host ends only a program it still remembers: the number of one that is long gone may belong to somebody else.
 - If the connection breaks, what could not be sent is told back ("The program did not take what you typed"), a terminal that was asked for and an end that was asked for are said again to the next host. What was sent and not read by the host is lost in silence; on a socket of the same Mac this happens only when the host dies, and its programs with it.
 - A new theme reaches the host (`FarOrder::Palette`), so a program that asks for the colours is told those of today.
+- 2026-12-25. **A test of the host left it stopped.** `who_becomes_another_program_while_the_host_reads_is_not_let_in` stops the host, writes a hello and a terminal to it, and lets it go on. A socket of macOS holds 8192 bytes. The terminal carried the whole environment of the machine, so where that is larger the write to a stopped host never ended and nobody let it go on. The terminal has no environment now, a write that does not fit fails with its size, and every step waits for what happened: the host is stopped, the program became another, the host noted down the refusal. The host goes on after the test in every case.
 
 ### Files a new worktree needs
 
