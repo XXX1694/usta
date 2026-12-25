@@ -69,6 +69,7 @@ mod teams;
 mod trouble;
 mod undo;
 mod unsent;
+mod waits;
 mod whereabouts;
 
 use std::collections::{HashMap, HashSet};
@@ -124,6 +125,7 @@ pub use start::Link;
 pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;
 pub use trouble::Trouble;
+pub(crate) use waits::{PanelStood, Place};
 
 use crate::board::Desk;
 use crate::bridge;

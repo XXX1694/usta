@@ -4,7 +4,7 @@ use ade_words as say;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Action, AnyWindowHandle, App, Context, Entity, KeyBinding, Window, actions};
 
-use crate::closed;
+use crate::closed::{self, Part};
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::shell::Shell;
 use crate::toasts::{self, Toast};
@@ -309,6 +309,10 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
         cockpit.step_session(-1, cx);
     });
     on::<NextNeedsYou>(shell, handle, cx, |shell, window, cx| {
+        if Part::Triage.is_open() {
+            let triage = shell.read(cx).triage().clone();
+            return triage.update(cx, |triage, cx| triage.next(window, cx));
+        }
         let (cockpit, session) = (
             shell.read(cx).cockpit().clone(),
             shell.read(cx).session().clone(),

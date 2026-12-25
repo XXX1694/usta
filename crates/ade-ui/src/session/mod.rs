@@ -40,6 +40,7 @@ mod message_acts;
 pub(crate) mod notice;
 mod pages;
 mod pair;
+mod passing;
 mod prompt;
 pub(crate) mod queue;
 pub(crate) mod reader;
@@ -84,7 +85,7 @@ use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     Context, Entity, FocusHandle, FollowMode, ListAlignment, ListState, Pixels, Subscription,
-    Window,
+    WeakEntity, Window,
 };
 
 use crate::board::Moved;
@@ -97,6 +98,7 @@ use crate::steady::Steady;
 use crate::text_size;
 use crate::theme::layout;
 use crate::tokens::{answer, sheet as paper, size, space};
+use crate::triage::Triage;
 use crate::widgets::quiet;
 use crew::Crews;
 
@@ -156,6 +158,7 @@ pub struct SessionView {
     keeping: unsent::Keeping,
     pair: pair::Paired,
     life: life::Life,
+    triage: Option<WeakEntity<Triage>>,
     _subscriptions: [Subscription; 10],
 }
 
@@ -284,6 +287,7 @@ impl SessionView {
             keeping: unsent::Keeping::default(),
             pair: pair::Paired::default(),
             life: life::Life::default(),
+            triage: None,
             _subscriptions: subscriptions,
         }
     }
@@ -341,6 +345,7 @@ impl Render for SessionView {
                 cx.entity(),
             ))
             .child(self.head(&session, project.as_deref(), window, cx))
+            .children(self.strip_of_the_triage(sheet, window, cx))
             .children(tasks::checklist(
                 &session,
                 (

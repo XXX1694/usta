@@ -8,6 +8,7 @@ pub const AN_ISSUE_CLOSES: [Duration; 3] = [
     Duration::from_secs(60),
     Duration::from_secs(300),
 ];
+pub const A_DEED_IS_SEEN: Duration = Duration::from_millis(700);
 pub const AFTER_A_REFUSAL: Duration = Duration::from_secs(1);
 pub const STILL_LAST: Duration = Duration::from_millis(400);
 pub const COUNTED_AT_ONCE: Duration = Duration::from_millis(50);

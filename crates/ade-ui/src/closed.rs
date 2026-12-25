@@ -18,6 +18,7 @@ thread_local! {
 pub enum Part {
     Code,
     Links,
+    Triage,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -46,11 +47,11 @@ const OF_THE_LINKS: &[&str] = &[
 const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
 
 impl Part {
-    pub const ALL: [Part; 2] = [Part::Code, Part::Links];
+    pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Triage];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code => !IS_RELEASED.get(),
+            Part::Code | Part::Triage => !IS_RELEASED.get(),
             Part::Links => true,
         }
     }
@@ -60,6 +61,10 @@ impl Part {
             Part::Links => Behind {
                 marks: OF_THE_LINKS,
                 scenes: OF_THE_PRS,
+                ..NOTHING
+            },
+            Part::Triage => Behind {
+                marks: &[ids::TRIAGE],
                 ..NOTHING
             },
             Part::Code => NOTHING,
