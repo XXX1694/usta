@@ -66,7 +66,7 @@ fn line(step: &TraceEvent, cx: &App) -> Div {
         ids::emblem(step.id),
         device_icon(action),
         word,
-        size::TITLE_LINE,
+        size::TITLE_LINE.px(),
         ink,
     );
     let line = v_flex()

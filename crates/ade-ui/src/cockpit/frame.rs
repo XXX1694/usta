@@ -45,7 +45,7 @@ impl Default for Widths {
 
 pub fn fit(want: Want, widths: Widths) -> Fit {
     let room = |sidebar: bool, panel: bool| {
-        let mut taken = layout::CENTER_MIN;
+        let mut taken = layout::CENTER_MIN.px();
         if sidebar {
             taken += widths.sidebar;
         }

@@ -172,7 +172,7 @@ pub fn agents(cx: &App) -> AnyElement {
         let id = gallery_id("agent", name);
         labelled(
             name.to_owned(),
-            toiling_mark(AgentKind::Claude, toil, size::MARK, id, cx),
+            toiling_mark(AgentKind::Claude, toil, size::MARK.px(), id, cx),
             cx,
         )
     };
@@ -184,7 +184,7 @@ pub fn agents(cx: &App) -> AnyElement {
         )
     };
     row([
-        labelled("the mark", brand_mark(size::TILE, cx), cx),
+        labelled("the mark", brand_mark(size::TILE.px(), cx), cx),
         at_rest("idle", AgentKind::Claude, false),
         at_rest("idle · lit", AgentKind::Claude, true),
         at_work("thinks", Toil::Thinks),
@@ -238,7 +238,7 @@ fn both_marks(stack: Option<&str>, cx: &App) -> Div {
     h_flex()
         .flex_none()
         .gap(space::S1)
-        .child(stack_mark(stack, size::ICON, cx))
+        .child(stack_mark(stack, size::ICON.px(), cx))
         .child(
             command_icon(stack)
                 .size(size::ICON)
