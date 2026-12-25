@@ -7,6 +7,7 @@ mod script;
 #[path = "../all/support/mod.rs"]
 mod support;
 
+mod answers;
 mod beside;
 mod commits;
 mod editor;
