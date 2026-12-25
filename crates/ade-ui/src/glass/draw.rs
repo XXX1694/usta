@@ -71,7 +71,8 @@ impl Laid {
         }
         let share = (whole.height / body.height).min(whole.width / body.width);
         let share = share.min(1.);
-        let (from, to) = (self.body.center(), room.center());
+        let from = self.body.center();
+        let to = point(from.x, room.center().y);
         let placed = |one: Bounds<Pixels>| {
             let corner = |at: Point<Pixels>| to + (at - from) * share;
             Bounds::from_corners(corner(one.origin), corner(one.bottom_right()))
