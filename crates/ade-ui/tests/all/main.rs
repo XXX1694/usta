@@ -23,6 +23,7 @@ mod cached_panel;
 mod cards_keys;
 mod cards_meant;
 mod cards_told;
+mod cards_wish;
 mod changes;
 mod changes_answers;
 mod changes_comment;

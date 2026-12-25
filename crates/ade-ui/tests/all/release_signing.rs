@@ -35,6 +35,7 @@ fn signs(yard: &Yard, what: &str, identity: &str, notary: &str) -> (Output, Stri
     let path = format!("{}:/usr/bin:/bin", yard.path("bin").display());
     let sh = sh.arg(yard.path(what)).env("PATH", path);
     let sh = sh.env("USTA_SIGN", identity).env("USTA_NOTARY", notary);
+    let sh = sh.env("USTA_STAPLE_PAUSE", "0");
     let told = sh.output().unwrap();
     let asked = fs::read_to_string(yard.path("bin/codesign.asked")).unwrap_or_default();
     (told, asked)
@@ -88,6 +89,26 @@ fn what_apple_refuses_stops_the_image_and_says_why() {
     assert!(said.contains("the log of 77"), "{said}");
     assert!(said.contains("Apple did not notarize Usta.app"), "{said}");
     assert!(!asked.contains("stapler"));
+}
+
+#[test]
+fn a_ticket_that_does_not_come_at_once_is_asked_for_again() {
+    let yard = Yard::with(&[]);
+    fs::create_dir_all(yard.path("Usta.app")).unwrap();
+    fs::write(yard.path("bin/xcrun.verdict"), "status: Accepted\n").unwrap();
+    let staples = |busy: &str| {
+        fs::write(yard.path("bin/xcrun.busy"), busy).unwrap();
+        let (told, asked) = signs(&yard, "Usta.app", "22BB", "usta-notary");
+        (told, asked.matches("stapler staple").count())
+    };
+    let (told, asked) = staples("2");
+    assert!(told.status.success(), "{told:?}");
+    assert_eq!(asked, 3);
+    let (told, asked) = staples("99");
+    assert!(!told.status.success());
+    assert_eq!(asked, 6);
+    let said = String::from_utf8_lossy(&told.stderr).into_owned();
+    assert!(said.contains("the ticket of Apple for Usta.app did not come"));
 }
 
 #[test]

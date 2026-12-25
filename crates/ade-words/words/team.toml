@@ -122,8 +122,8 @@ ru = "Всё готово за {time}"
 
 [need_you]
 with = ["n: count"]
-en = { one = "{n} needs you", other = "{n} need you" }
-ru = { one = "{n} ждёт вас", few = "{n} ждут вас", many = "{n} ждут вас" }
+en = { one = "{n} agent needs you", other = "{n} agents need you" }
+ru = { one = "{n} агент ждёт вас", few = "{n} агента ждут вас", many = "{n} агентов ждут вас" }
 
 [claude_needs_you]
 en = "Claude needs you"

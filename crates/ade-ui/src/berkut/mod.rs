@@ -29,6 +29,7 @@ const GAP: f32 = 11.0;
 const WIDE_CURSOR: f32 = 44.0;
 const CURSOR: f32 = 20.0;
 const DIM: f32 = 0.3;
+pub const DENSE: f32 = 0.76;
 const MIND: Spot = (262.0, 176.0);
 const FAR: f32 = 330.0;
 const WAVE_FROM: f32 = -0.2;
@@ -112,6 +113,7 @@ pub struct Ink {
     pub body: Hsla,
     pub spark: Hsla,
     pub glow: Hsla,
+    pub is_dense: bool,
 }
 
 pub fn phase(id: &ElementId) -> f32 {
@@ -245,7 +247,8 @@ fn thinks(origin: Point<Pixels>, side: Pixels, ink: Ink, at: f32, window: &mut W
         ..Stance::default()
     };
     let frame = frame(origin, side, stance);
-    body(&frame, ink.body.opacity(DIM), window);
+    let seen = if ink.is_dense { DENSE } else { DIM };
+    body(&frame, ink.body.opacity(seen), window);
     let (grid, dots) = if frame.is_small() {
         (&COARSE, &COARSE_DOTS)
     } else {

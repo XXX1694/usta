@@ -2,6 +2,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use ade_core::{AgentKind, PermissionMode, TaskSession};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Textarea;
@@ -14,7 +15,6 @@ use gpui_kit::{
 
 use super::SessionView;
 use super::controls::{Controls, Room};
-use super::input::CARD_OPEN;
 use super::{composer_keys, effort, goal, notice, shelf, slash_list, usage};
 use crate::cockpit::{SendBlock, Wait};
 use crate::emblem::emblem;
@@ -106,7 +106,7 @@ pub(super) fn composer(
         Some(SendBlock::NotRunning) if takes => GOES_AFTER,
         Some(SendBlock::NotRunning) => NOT_RUNNING,
         Some(SendBlock::NotHeard) => GOES_LATER,
-        Some(SendBlock::CardOpen) => CARD_OPEN,
+        Some(SendBlock::CardOpen) => say::composer::answer_above_first(),
         Some(SendBlock::Asks) => GOES_AFTER_ANSWER,
     };
     let picks_mode = session.agent == AgentKind::Claude;
