@@ -1,12 +1,12 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use ade_core::Program;
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::error::DeviceError;
 use crate::live::{Bezel, Edge, Front, Shape, SideButton};
-use crate::program::Program;
 
 use super::devices::kind_of;
 use super::{QUICK, Simctl};

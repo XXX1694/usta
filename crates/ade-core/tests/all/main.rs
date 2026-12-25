@@ -2,6 +2,11 @@
 
 #[path = "../shared/own_process.rs"]
 mod own_process;
+#[allow(dead_code)]
+#[path = "../shared/pretend.rs"]
+mod pretend;
+#[path = "../shared/script.rs"]
+mod script;
 #[path = "../shared/source.rs"]
 mod source;
 
@@ -25,10 +30,12 @@ mod forge_stands;
 mod held_time;
 mod journal;
 mod journal_calls;
+mod lack;
 mod letters;
 mod open_files;
 mod phone_scenes;
 mod prefs;
+mod program;
 mod proof;
 mod proof_told;
 mod scenes;
