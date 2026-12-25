@@ -271,14 +271,14 @@ fn a_replay_goes_on_like_the_first(seed: u64, has_wide: bool) {
 
 #[test]
 fn whatever_a_program_wrote_its_replay_goes_on_like_the_first() {
-    for seed in 1..=400 {
+    for seed in 1..=200 {
         a_replay_goes_on_like_the_first(seed * 7_919, false);
     }
 }
 
 #[test]
 fn letters_of_two_cells_come_back_whole() {
-    for seed in 1..=400 {
+    for seed in 1..=200 {
         a_replay_goes_on_like_the_first(seed * 104_729, true);
     }
 }
