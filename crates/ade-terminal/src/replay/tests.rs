@@ -177,7 +177,7 @@ fn step(dice: &mut Dice, has_wide: bool) -> String {
         14 => dice
             .one(&["\x1b[2L", "\x1b[2M", "\x1b[S", "\x1b[T", "\x1bM"])
             .to_owned(),
-        15 => dice.one(&["\x1b[?1049h", "\x1b[?1049l"]).to_owned(),
+        15 => dice.one(&["\x1b[?1049h\x1b7", "\x1b[?1049l"]).to_owned(),
         16 => format!("\x1b[?{}{}", dice.one(&MODES), dice.one(&["h", "l"])),
         17 => dice
             .one(&["\x1b7", "\x1b8", "\r", "\x08", "\x1b=", "\x1b>"])
