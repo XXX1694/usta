@@ -63,9 +63,27 @@ fn in_sight(area: Area) -> Option<Area> {
     })
 }
 
-fn is_private(node: &Node) -> bool {
-    let is_named_so = names_a_password(&node.name) || names_a_password(&node.id);
-    node.secret || (node.is_field() && is_named_so)
+#[derive(Default)]
+struct Walk {
+    typed: Vec<String>,
+    asks_for_a_password: bool,
+}
+
+impl Walk {
+    fn is_private(&mut self, node: &Node) -> bool {
+        if !node.is_field() {
+            self.asks_for_a_password |= names_a_password(&node.name);
+            return node.secret;
+        }
+        let was_asked = std::mem::take(&mut self.asks_for_a_password);
+        let is_named_so = names_a_password(&node.name) || names_a_password(&node.id);
+        node.secret || is_named_so || (was_asked && says_no_name(node))
+    }
+}
+
+fn says_no_name(node: &Node) -> bool {
+    let name = node.name.trim();
+    name.is_empty() || is_hidden_already(name) || name == node.value.trim()
 }
 
 fn name_of(node: &Node, is_private: bool) -> String {
@@ -106,9 +124,9 @@ impl Sketch {
             parts: vec![whole],
             size: tree.extent(),
         };
-        let mut typed = Vec::new();
-        sketch.take(tree, 0, &spot, &mut typed);
-        sketch.without(&typed)
+        let mut walk = Walk::default();
+        sketch.take(tree, 0, &spot, &mut walk);
+        sketch.without(&walk.typed)
     }
 
     fn take(
@@ -116,12 +134,13 @@ impl Sketch {
         node: &Node,
         parent: usize,
         spot: &impl Fn(&Node) -> Option<Spot>,
-        typed: &mut Vec<String>,
+        walk: &mut Walk,
     ) {
         let found = spot(node);
-        let is_private = is_private(node) || found.as_ref().is_some_and(|spot| spot.is_private);
+        let is_told_private = found.as_ref().is_some_and(|spot| spot.is_private);
+        let is_private = walk.is_private(node) || is_told_private;
         if is_private {
-            typed_into(node, typed);
+            typed_into(node, &mut walk.typed);
         }
         let seen = found.and_then(|spot| Some((in_sight(spot.area)?, spot)));
         let at = match seen {
@@ -153,7 +172,7 @@ impl Sketch {
             return;
         }
         for child in &node.children {
-            self.take(child, at, spot, typed);
+            self.take(child, at, spot, walk);
         }
     }
 
