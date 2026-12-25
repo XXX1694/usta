@@ -19,6 +19,7 @@ pub mod news;
 pub mod offers;
 pub mod radius;
 pub mod reading;
+pub mod review;
 pub mod scale;
 pub mod share;
 pub mod shelf;

@@ -33,6 +33,11 @@ pub fn committed_text(file: &Path) -> Result<Option<String>, GitError> {
     })
 }
 
+pub fn committed_bytes(root: &Path, path: &str, at_most: u64) -> Result<Option<Vec<u8>>, GitError> {
+    let repo = repo::open(root)?;
+    Reader::new(&repo)?.committed_bytes(path, at_most)
+}
+
 pub fn line_changes(old: &str, new: &str) -> Vec<LineChange> {
     let old: Vec<&str> = old.lines().collect();
     let new: Vec<&str> = new.lines().collect();

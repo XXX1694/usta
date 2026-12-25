@@ -123,6 +123,25 @@ impl<'repo> Reader<'repo> {
         stored(self.repo, entry.mode(), entry.object_id())
     }
 
+    pub(crate) fn committed_bytes(
+        &self,
+        path: &str,
+        at_most: u64,
+    ) -> Result<Option<Vec<u8>>, GitError> {
+        let Some(tree) = &self.tree else {
+            return Ok(None);
+        };
+        let entry = tree.lookup_entry_by_path(path)?;
+        let Some(entry) = entry.filter(|entry| entry.mode().is_blob()) else {
+            return Ok(None);
+        };
+        let id = entry.object_id();
+        if self.repo.find_header(id)?.size() > at_most {
+            return Ok(None);
+        }
+        Ok(Some(self.repo.find_blob(id)?.take_data()))
+    }
+
     fn working(&self, path: &str) -> Result<Side, GitError> {
         let full = self.root.join(path);
         let meta = match fs::symlink_metadata(&full) {

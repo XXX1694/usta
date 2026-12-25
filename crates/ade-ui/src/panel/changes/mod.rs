@@ -11,6 +11,7 @@ mod lines;
 mod more;
 mod next;
 mod one_line;
+mod pictures;
 mod shelf;
 mod steps;
 mod takes;
@@ -59,6 +60,7 @@ pub(super) struct Target {
 pub(super) struct ReviewState {
     columns: Columns,
     pub(super) target: Option<Target>,
+    pictures: pictures::Pictures,
     line: Option<one_line::LineEdit>,
     pub(super) comment: Entity<InputState>,
     pub(super) message: Entity<InputState>,
@@ -105,6 +107,7 @@ impl ReviewState {
         Self {
             columns: Columns::default(),
             target: None,
+            pictures: pictures::Pictures::default(),
             line: None,
             comment,
             message,
@@ -145,6 +148,7 @@ pub(super) fn changes(panel: &mut Panel, session: &TaskSession, cx: &Context<Pan
         Some(view) => {
             panel.follow_files(session.id, Shown::Review(Arc::clone(&view)));
             panel.lead_to_the_wanted(session.id);
+            panel.looks_at_pictures(&view, cx);
             git::review(panel, session, &view, cx)
         }
         None => {

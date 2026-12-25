@@ -155,8 +155,22 @@ fn picture(path: &Path, longest: u32) -> Option<Found> {
     Some((drawn(picture, longest), Some(size)))
 }
 
+pub(crate) fn look_at(bytes: Vec<u8>, longest: u32) -> Option<Seen> {
+    let length = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    let picture = decoded(bytes)?;
+    Some(Seen {
+        kind: Kind::Picture,
+        bytes: length,
+        size: Some((picture.width(), picture.height())),
+        still: Some(drawn(picture, longest)),
+    })
+}
+
 fn read(path: &Path) -> Option<DynamicImage> {
-    let bytes = std::fs::read(path).ok()?;
+    decoded(std::fs::read(path).ok()?)
+}
+
+fn decoded(bytes: Vec<u8>) -> Option<DynamicImage> {
     let reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .ok()?;

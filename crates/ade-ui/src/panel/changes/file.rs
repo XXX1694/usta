@@ -11,6 +11,7 @@ use gpui_kit::{Anchor, AnyElement, App, Context, Div, Entity, Pixels, Svg, svg};
 use super::comment::{left_behind, targeted};
 use super::head::{Listed, pinned_head, section, sunk};
 use super::lines::{Shown, split_rows};
+use super::pictures::pictures;
 use super::shelf::Drawn;
 use crate::choice::menu_of;
 use crate::closed::Part;
@@ -185,7 +186,13 @@ fn hunks(
     let numbers = || file.hunks.iter().flat_map(|hunk| &hunk.lines);
     let gutter = gutter(numbers().flat_map(|line| [line.old_line, line.new_line]));
     let numbering = Numbering::of(numbers().map(|line| line.new_line));
-    let mut body = sunk(cx).children(story(file).map(|story| quiet_line(story, space::S3, cx)));
+    let shown = panel.review.shelf.shown();
+    let root = shown.and_then(|(_, shown)| shown.root());
+    let picture = pictures(panel, file, root, cx);
+    let story = story(file).filter(|_| picture.is_none());
+    let mut body = sunk(cx)
+        .children(picture)
+        .children(story.map(|story| quiet_line(story, space::S3, cx)));
     for (index, hunk) in file.hunks.iter().enumerate() {
         if left == 0 {
             hidden += hunk.lines.len();
