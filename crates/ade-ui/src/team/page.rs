@@ -1,6 +1,7 @@
 use ade_core::team::{Entry, Member, What};
 use ade_core::timeline::file_name;
 use ade_core::{EventId, Picture, RowLabel, Team, Word};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -17,7 +18,6 @@ use super::words::{self, cost, is_said, since};
 use crate::crew::capitalized;
 use crate::fill;
 use crate::focus::Keyboard as _;
-use crate::format::counted;
 use crate::ids;
 use crate::marks::tool_icon;
 use crate::session::said;
@@ -25,14 +25,6 @@ use crate::tokens::{Type, radius, sheet, size, space, team};
 use crate::widgets::{inline_icon, mono, section_label};
 use crate::words::Words as _;
 
-const BACK: &str = "Team";
-const IN_THE_CHAT: &str = "Show in the chat";
-const ITS_CHANGES: &str = "Show changes";
-const TASK: &str = "Task";
-const REPORT: &str = "Report";
-const STEPS: &str = "Steps";
-const FILES: &str = "Files";
-const MESSAGES: &str = "Messages";
 const MOST_STEPS: usize = 60;
 const ANY_KIND: [&str; 3] = ["", "claude", "general-purpose"];
 
@@ -107,8 +99,8 @@ impl TeamView {
             ..Mood::default()
         };
         let key = member.key();
-        let steps = (member.steps() > 0).then(|| counted(member.steps(), "step"));
-        let denied = (member.denied() > 0).then(|| format!("{} denied", member.denied()));
+        let steps = (member.steps() > 0).then(|| say::crew::steps(member.steps()));
+        let denied = (member.denied() > 0).then(|| say::crew::denied(member.denied()));
         let spent = (!member.is_main()).then(|| words::span(member.worked(eye.at)));
         let cost = member.toll().map(|toll| cost(toll.tokens));
         let is_known = !member.is_main() && !ANY_KIND.contains(&member.kind());
@@ -205,7 +197,7 @@ impl TeamView {
                                 .truncate()
                                 .type_meta()
                                 .text_color(cx.theme().muted_foreground)
-                                .child(SharedString::from(format!("also: {}", others.join(", ")))),
+                                .child(SharedString::from(say::team::also(others.join(", ")))),
                         )
                     })
                     .on_click(cx.listener(move |this, _, _, cx| this.show_file(&path, cx)))
@@ -213,7 +205,7 @@ impl TeamView {
                     .into_any_element()
             })
             .collect();
-        (!rows.is_empty()).then(|| part(FILES, cx).children(rows))
+        (!rows.is_empty()).then(|| part(say::team::files(), cx).children(rows))
     }
 
     pub(super) fn page(
@@ -229,10 +221,11 @@ impl TeamView {
             .and_then(|key| team.launch_of(key))
             .and_then(|launch| launch.prompt.clone());
         let report = member.report().map(|(id, text)| {
-            part(REPORT, cx).child(div().w_full().type_body().child(said(id, text, cx)))
+            part(say::team::report(), cx)
+                .child(div().w_full().type_body().child(said(id, text, cx)))
         });
         let task = asked.map(|asked| {
-            part(TASK, cx).child(
+            part(say::team::task(), cx).child(
                 div()
                     .id(ids::TEAM_TASK)
                     .w_full()
@@ -250,13 +243,13 @@ impl TeamView {
             .filter_map(|entry| step_line(entry, picture, cx))
             .collect();
         let steps = (!steps.is_empty()).then(|| {
-            part(STEPS, cx)
+            part(say::team::steps(), cx)
                 .when(hidden > 0, |list| {
                     list.child(
                         div()
                             .type_meta()
                             .text_color(fill::idle(cx))
-                            .child(SharedString::from(counted(hidden, "earlier step"))),
+                            .child(SharedString::from(say::team::earlier_steps(hidden))),
                     )
                 })
                 .children(steps)
@@ -269,7 +262,7 @@ impl TeamView {
         let talk = (!own.is_empty()).then(|| {
             let rows = own.iter().enumerate();
             let rows = rows.map(|(place, word)| self.word_row(word, place, (picture, cast), cx));
-            part(MESSAGES, cx).child(v_flex().w_full().mx(-space::S2).children(rows))
+            part(say::team::messages(), cx).child(v_flex().w_full().mx(-space::S2).children(rows))
         });
         let has_files = picture.files_of(key).next().is_some();
         let ink = theme.foreground;
@@ -279,14 +272,14 @@ impl TeamView {
             .gap(space::S2)
             .children(key.map(|key| {
                 Button::new(ids::TEAM_IN_CHAT)
-                    .label(IN_THE_CHAT)
+                    .label(say::team::in_the_chat())
                     .offered(ink, cx)
                     .on_click(cx.listener(move |this, _, _, cx| this.show_in_chat(key, cx)))
             }))
             .when(has_files, |ways| {
                 ways.child(
                     Button::new(ids::TEAM_CHANGES)
-                        .label(ITS_CHANGES)
+                        .label(say::team::its_changes())
                         .offered(ink, cx)
                         .on_click(cx.listener(move |this, _, _, cx| this.show_changes(key, cx))),
                 )
@@ -294,7 +287,7 @@ impl TeamView {
         let back = Button::new(ids::TEAM_BACK)
             .ghost()
             .icon(IconName::ChevronLeft)
-            .label(BACK)
+            .label(say::team::back())
             .ml(-space::S2)
             .on_click(cx.listener(|this, _, window, cx| {
                 this.close_member(cx);

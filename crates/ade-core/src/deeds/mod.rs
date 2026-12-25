@@ -34,6 +34,10 @@ pub fn of(tool: &str) -> Option<&'static Deed> {
     OURS.iter().find(|deed| deed.tool == name)
 }
 
+pub(crate) fn is_known(tool: &str) -> bool {
+    of(tool).or_else(|| of_claude(tool)).is_some()
+}
+
 fn of_claude(tool: &str) -> Option<&'static Deed> {
     CLAUDES.iter().find(|deed| deed.tool == tool)
 }

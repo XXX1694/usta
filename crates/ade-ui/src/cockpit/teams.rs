@@ -4,16 +4,17 @@ use std::rc::Rc;
 
 use ade_core::team::Member;
 use ade_core::{
-    AgentStatus, EventId, Fact, Picture, SessionId, Standing, TaskSession, Team, Teams, Timeline,
+    AgentStatus, EventId, Picture, SessionId, Standing, TaskSession, Team, Teams, Timeline, Toil,
     TraceEvent, time,
 };
-use ade_words::Told;
+use ade_words::{self as say, Told, Tongue, tongue};
 use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::Context;
 
 use super::{Cockpit, CockpitState, PanelTab, rests};
-use crate::crew::Names;
-use crate::format::counted;
+use crate::crew::{Names, together};
+
+const MOST_AWAITED: usize = 2;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Repose {
@@ -53,6 +54,7 @@ struct Known {
     revision: u64,
     second: i64,
     repose: Repose,
+    tongue: Tongue,
     pictures: Vec<Rc<Picture>>,
     names: Vec<Names>,
 }
@@ -74,13 +76,15 @@ impl Known {
             revision: teams.revision(),
             second: at.timestamp(),
             repose,
+            tongue: tongue(),
             names: pictures.iter().map(|picture| Names::of(picture)).collect(),
             pictures,
         }
     }
 
     fn is_fresh(&self, teams: &Teams, repose: &Repose, at: DateTime<Utc>) -> bool {
-        let is_the_same = self.revision == teams.revision() && self.repose == *repose;
+        let is_the_same =
+            self.revision == teams.revision() && self.repose == *repose && self.tongue == tongue();
         let stands = matches!(repose, Repose::AtRest | Repose::Stopped | Repose::Stuck(_));
         is_the_same && (stands || self.second == at.timestamp())
     }
@@ -145,21 +149,28 @@ impl TeamsOf {
 
 impl CockpitState {
     pub(crate) fn counted_crew(&self, session: &TaskSession) -> Option<String> {
-        let waits = session
+        session
             .doing()
-            .is_some_and(|doing| matches!(doing.act, Fact::Told(Told::SubagentsWorking { .. })));
-        if !waits {
-            return None;
-        }
+            .filter(|doing| doing.toil() == Toil::Waits)?;
         self.team(session.id)?;
         let known = self.teams.known(session.id, Repose::of(session))?;
         let picture = known.pictures.last()?;
         let open = picture.members.iter().filter(|member| member.is_open());
-        let own = picture.main.waits_for().len();
-        match (own, open.count()) {
-            (_, 0) => None,
-            (0, count) | (count, _) => Some(format!("Waiting for {}", counted(count, "agent"))),
+        let open: Vec<EventId> = open.filter_map(Member::key).collect();
+        let own = picture.main.waits_for();
+        let awaited = if own.is_empty() { &open } else { own };
+        if open.is_empty() {
+            return None;
         }
+        let names = known.names.last()?;
+        let named = awaited.iter().filter_map(|key| names.short(*key));
+        let named: Vec<String> = named.map(str::to_owned).collect();
+        Some(match awaited.len() {
+            1..=MOST_AWAITED if named.len() == awaited.len() => {
+                say::crew::waiting_for(together(&named, MOST_AWAITED))
+            }
+            many => say::crew::waiting_for_many(many),
+        })
     }
 }
 

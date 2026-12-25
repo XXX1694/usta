@@ -1,4 +1,4 @@
-use ade_words::{Told, Tongue, said_in, tongue};
+use ade_words::{self as say, Told, Tongue, said_in, tongue};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
@@ -37,6 +37,35 @@ impl Fact {
             Fact::Deed { tool, named } => deeds::say(tool, Tense::Running, named.as_deref()),
             Fact::Runs(wish) => wish.doing(),
             Fact::Wants(wish) => wish.wants(),
+        }
+    }
+
+    pub fn of_claude(&self) -> String {
+        let said = self.say();
+        let is_an_act = match self {
+            Fact::Runs(_) => true,
+            Fact::Wants(_) => false,
+            Fact::Deed { tool, .. } => tongue() == Tongue::English && deeds::is_known(tool),
+            Fact::Told(told) => matches!(
+                told,
+                Told::Reading { .. }
+                    | Told::Editing { .. }
+                    | Told::Writing { .. }
+                    | Told::WritingTo { .. }
+                    | Told::SearchingTheProject
+                    | Told::SearchingTheWeb
+                    | Told::AskingYou
+                    | Told::UpdatingTasks
+                    | Told::GettingTools
+                    | Told::Thinking
+                    | Told::Working
+                    | Told::FixingChecks
+                    | Told::Compacting
+            ),
+        };
+        match is_an_act {
+            true => say::crew::claude_does(say::small(&said)),
+            false => said,
         }
     }
 
@@ -322,6 +351,29 @@ mod tests {
         assert_eq!(shown("Editing a.rs"), "Editing a.rs");
         let any = said("Editing a.rs", None, Memory::AnySentence);
         assert_eq!(any, "Правит a.rs");
+    }
+
+    #[test]
+    fn who_does_it_is_named_only_with_a_verb() {
+        let runs = Fact::Runs(wish::of("npm test"));
+        let checks = Fact::from(Told::Checking {
+            name: "tests".to_owned(),
+        });
+        let tapping = Fact::recalled("Tapping Wait").unwrap();
+        for (fact, english, russian) in [
+            (
+                reading(),
+                "Claude is reading split.rs",
+                "Claude читает split.rs",
+            ),
+            (runs, "Claude is running tests", "Claude запускает тесты"),
+            (tapping, "Claude is tapping Wait", "Tapping Wait"),
+            (checks, "Checking: tests", "Проверяет: tests"),
+        ] {
+            assert_eq!(fact.of_claude(), english);
+            let _here = here(Tongue::Russian);
+            assert_eq!(fact.of_claude(), russian);
+        }
     }
 
     #[test]

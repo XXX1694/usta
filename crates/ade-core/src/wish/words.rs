@@ -160,12 +160,6 @@ impl Act {
     }
 }
 
-fn beside(text: &str) -> String {
-    let mut letters = text.chars();
-    let first = letters.next().map(char::to_lowercase);
-    first.into_iter().flatten().chain(letters).collect()
-}
-
 impl Wish {
     fn deed(&self) -> String {
         let deed = match (self.acts.as_slice(), self.and_others) {
@@ -192,7 +186,7 @@ impl Wish {
         match (self.acts.as_slice(), self.and_others) {
             ([], _) => say::wish::runs_a_command().to_owned(),
             ([only], false) => only.doing(),
-            ([first, second], false) => say::wish::both(first.doing(), beside(&second.doing())),
+            ([first, second], false) => say::wish::both(first.doing(), say::small(&second.doing())),
             ([first, ..], _) => say::wish::and_more(first.doing()),
         }
     }

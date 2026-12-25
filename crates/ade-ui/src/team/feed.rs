@@ -1,4 +1,5 @@
 use ade_core::{EventId, Party, Picture, Standing, Word, WordKind};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -10,18 +11,13 @@ use gpui_kit::{
 use super::around::Around;
 use super::plan::Place;
 use super::who::Cast;
-use super::words::{NOT_DELIVERED, answered, is_said, parties, since, told};
+use super::words::{answered, is_said, parties, since, told};
 use super::{Only, TeamView};
 use crate::fill;
 use crate::focus::Keyboard as _;
-use crate::format::counted;
 use crate::ids;
 use crate::tokens::{Type, motion, radius, space, team};
 use crate::widgets::inline_icon;
-
-const FAILED: &str = "failed";
-const TO: &str = "to";
-const SHOW_ALL: &str = "Show all";
 
 pub(super) fn told_ink(word: &Word, cx: &App) -> Hsla {
     match word.kind {
@@ -34,8 +30,8 @@ pub(super) fn told_ink(word: &Word, cx: &App) -> Hsla {
 pub(super) fn names(word: &Word, cast: &Cast, cx: &App) -> Div {
     let (from, to) = parties(word, cast);
     let trouble = match word.kind {
-        WordKind::Fault => Some(FAILED),
-        _ => word.is_lost().then_some(NOT_DELIVERED),
+        WordKind::Fault => Some(say::team::failed()),
+        _ => word.is_lost().then_some(say::team::not_delivered()),
     };
     h_flex()
         .min_w_0()
@@ -54,7 +50,7 @@ pub(super) fn names(word: &Word, cast: &Cast, cx: &App) -> Div {
             div()
                 .min_w_0()
                 .truncate()
-                .child(SharedString::from(format!("{TO} {to}")))
+                .child(SharedString::from(say::team::to(to)))
         }))
         .children(trouble.map(|trouble| {
             div()
@@ -179,15 +175,18 @@ impl TeamView {
         };
         let is_a_film = around.eye.is_a_film();
         let word = Some(last).filter(|word| is_a_film || !is_told_above(word, picture));
-        let all = counted(said.len(), "message");
+        let all = say::team::so_many_messages(said.len());
         let theme = cx.theme();
         let came = around.eye.share(last.id(), last.at, motion::WORDS_COME);
         let body = div().flex_1().min_w_0().truncate();
         let body = match word {
             Some(word) => {
                 let (from, to) = parties(word, around.cast);
-                let to = to.map(|to| format!(" {TO} {to}")).unwrap_or_default();
-                let whose = format!("{from}{to}: ");
+                let whose = match to {
+                    Some(to) => say::team::from_to(from, to),
+                    None => from,
+                };
+                let whose = format!("{whose}: ");
                 let line = format!("{whose}{}", told(word, around.cast)).replace('\n', " ");
                 let ink = HighlightStyle {
                     color: Some(fill::soft(cx)),
@@ -220,7 +219,7 @@ impl TeamView {
             .framed(
                 ids::TEAM_LAST,
                 Place::Talk,
-                format!("{SHOW_ALL} {all}"),
+                format!("{}, {all}", say::team::show_all()),
                 window,
                 cx,
             )

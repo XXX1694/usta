@@ -2,6 +2,7 @@ use std::rc::Rc;
 
 use ade_core::team::Member;
 use ade_core::{Word, WordKind};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -98,7 +99,7 @@ impl TeamView {
         let is_beside = around.is_asked_beside(member);
         let name = around.cast.name(key);
         let label = match is_beside {
-            true => format!("{name}, {}", words::NEEDS_YOU),
+            true => format!("{name}, {}", say::crew::asks_you()),
             false => format!("{name}, {}", words::spoken(member, around.cast)),
         };
         let under = self.told_under((member, depth), *spot, around, window, cx);
@@ -166,11 +167,11 @@ impl TeamView {
         let fold = |text: String| self.fold_row(row, text, window, cx);
         match row {
             Row::Member { member, depth } => self.member_row((member, *depth), around, window, cx),
-            Row::Done { count, .. } => fold(format!("{count} done")),
-            Row::More { count, asks: 0 } => fold(format!("{count} more")),
+            Row::Done { count, .. } => fold(say::team::so_many_done(*count)),
+            Row::More { count, asks: 0 } => fold(say::team::so_many_more(*count)),
             Row::More { count, asks } => {
-                let verb = if *asks == 1 { "needs you" } else { "need you" };
-                fold(format!("{count} more, {asks} {verb}"))
+                let (more, asking) = (say::team::so_many_more(*count), say::team::need_you(*asks));
+                fold(say::team::more_and(more, asking))
             }
         }
     }

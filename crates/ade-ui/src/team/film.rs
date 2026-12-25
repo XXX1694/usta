@@ -3,6 +3,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use ade_core::{Picture, Reel, Team};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
@@ -12,14 +13,11 @@ use gpui_kit::{Bounds, Context, Div, Pixels, div};
 use super::TeamView;
 use super::scale::Scale;
 use super::view::View;
-use super::words::{BACK_TO_NOW, REPLAY};
 use crate::ids;
 use crate::motion::{Edge, opened};
 use crate::tokens::motion::OPENS;
 use crate::tokens::{Type, space};
 
-const PLAY: &str = "Play";
-const PAUSE: &str = "Pause";
 const SLOWER: u32 = 2;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -164,8 +162,8 @@ impl TeamView {
     pub(super) fn film_keys(&self, cx: &Context<Self>) -> Option<Div> {
         self.film.as_ref()?;
         let (icon, word) = match self.film_goes_on() {
-            true => (IconName::Pause, PAUSE),
-            false => (IconName::Play, PLAY),
+            true => (IconName::Pause, say::team::pause()),
+            false => (IconName::Play, say::team::play()),
         };
         let keys = h_flex()
             .flex_none()
@@ -175,7 +173,7 @@ impl TeamView {
                     .type_meta()
                     .font_medium()
                     .text_color(cx.theme().muted_foreground)
-                    .child(REPLAY),
+                    .child(say::team::replay()),
             )
             .child(
                 Button::new(ids::TEAM_FILM_PLAY)
@@ -188,7 +186,7 @@ impl TeamView {
                 Button::new(ids::TEAM_FILM_CLOSE)
                     .ghost()
                     .icon(IconName::X)
-                    .tooltip(BACK_TO_NOW)
+                    .tooltip(say::team::back_to_now())
                     .on_click(cx.listener(|this, _, _, cx| this.close_film(cx))),
             );
         Some(keys)

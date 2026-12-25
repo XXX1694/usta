@@ -3,11 +3,12 @@ use std::collections::HashMap;
 use ade_core::asked::revealed;
 use ade_core::team::Member;
 use ade_core::{EventId, Picture};
+use ade_words as say;
 
 use crate::role::Role;
 
 const COMMON: [&str; 3] = ["", "claude", "general-purpose"];
-const THE_LEAD: [&str; 2] = ["main agent", "claude code"];
+const THE_LEAD: [&str; 2] = ["main-agent", "claude-code"];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Names {
@@ -37,8 +38,18 @@ fn noun(member: &Member) -> String {
 
 fn given(member: &Member) -> Option<String> {
     let name = capitalized(&revealed(member.name()?));
-    let is_the_lead = THE_LEAD.contains(&name.to_lowercase().as_str());
+    let is_the_lead = THE_LEAD.contains(&name.to_lowercase().replace(' ', "-").as_str());
     (!is_the_lead).then_some(name)
+}
+
+pub fn together(names: &[String], most: usize) -> String {
+    let told = names.len().min(most);
+    match (names[..told].split_last(), names.len() - told) {
+        (None, _) => String::new(),
+        (Some((only, [])), 0) => only.clone(),
+        (Some((last, first)), 0) => say::roles::two(first.join(", "), last),
+        (Some(_), more) => say::roles::and_more(names[..told].join(", "), more),
+    }
 }
 
 impl Names {

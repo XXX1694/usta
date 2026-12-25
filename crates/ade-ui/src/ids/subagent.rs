@@ -11,6 +11,10 @@ pub fn crew(lead: EventId) -> ElementId {
     scoped("crew", lead.to_string())
 }
 
+pub fn crew_told(lead: EventId) -> ElementId {
+    (crew(lead), "told").into()
+}
+
 pub fn crew_rows(lead: EventId) -> ElementId {
     scoped("crew-rows", lead.to_string())
 }

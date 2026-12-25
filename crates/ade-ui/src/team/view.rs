@@ -1,10 +1,10 @@
 use std::time::Instant;
 
+use ade_words as say;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, Window, div};
 
 use super::TeamView;
-use super::words::{IN_TIME, TREE};
 use crate::ids;
 use crate::motion::{Edge, now, turned_at};
 use crate::segmented::{Segment, segmented};
@@ -22,8 +22,8 @@ const ALL: [View; 2] = [View::Tree, View::Time];
 impl View {
     fn word(self) -> &'static str {
         match self {
-            View::Tree => TREE,
-            View::Time => IN_TIME,
+            View::Tree => say::team::tree(),
+            View::Time => say::team::in_time(),
         }
     }
 }

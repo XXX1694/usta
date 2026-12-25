@@ -6,7 +6,8 @@ use gpui_kit::base::MotionReveal;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Role as Aria, SharedString, TestSupportExt, Window, div,
+    AnyElement, App, Context, Div, FontWeight, Pixels, Role as Aria, SharedString, TestSupportExt,
+    Window, div,
 };
 
 use super::super::SessionView;
@@ -14,14 +15,24 @@ use super::super::subagent::inside;
 use super::super::walk::Spot;
 use super::disc::{closed_width, disc, flown, icon_of, origin, placed, stand};
 use super::row::{Shown, line};
-use super::told::{self, Head};
+use super::told::{self, Form, Head};
 use crate::fill;
 use crate::ids;
 use crate::motion::{Edge, now};
-use crate::tokens::{Type, crew, inner_ring, radius, space};
+use crate::team::measure::width_of;
+use crate::tokens::{Type, crew, face, inner_ring, radius, size, space};
 use crate::widgets::{ROW_GROUP, inline_icon};
 
-fn words(head: Head, edge: Edge, cx: &App) -> Div {
+fn fits(head: &Head, room: f32, window: &Window, cx: &App) -> bool {
+    let wide = |text: &str, weight| width_of(text, face::BODY, weight, window, cx);
+    let quiet = wide(&head.quiet, FontWeight::NORMAL);
+    let failed = head.failed.as_deref().unwrap_or_default();
+    let failed = wide(failed, FontWeight::NORMAL);
+    let gaps = f32::from(space::S2 * 3. + size::ICON_SM);
+    wide(&head.bright, FontWeight::MEDIUM) + quiet + failed + gaps <= room
+}
+
+fn words(lead: EventId, head: Head, edge: Edge, cx: &App) -> impl IntoElement + Styled + use<> {
     let theme = cx.theme();
     let is_failed = head.failed.is_some();
     let comma = if is_failed && !head.quiet.is_empty() {
@@ -29,7 +40,12 @@ fn words(head: Head, edge: Edge, cx: &App) -> Div {
     } else {
         ""
     };
+    let seen = [Some(&head.bright), Some(&head.quiet), head.failed.as_ref()];
+    let seen = seen.into_iter().flatten().cloned().collect::<Vec<_>>();
     h_flex()
+        .id(ids::crew_told(lead))
+        .aria_label(seen.join(" "))
+        .test_support()
         .min_w_0()
         .gap(space::S2)
         .type_body()
@@ -37,7 +53,7 @@ fn words(head: Head, edge: Edge, cx: &App) -> Div {
             div()
                 .flex_none()
                 .font_medium()
-                .child(SharedString::from(head.many)),
+                .child(SharedString::from(head.bright)),
         )
         .when(!head.quiet.is_empty(), |line| {
             line.child(
@@ -96,20 +112,26 @@ pub(in super::super) fn block(
         .iter()
         .map(|member| view.shown_member(ix, member, cx))
         .collect();
-    let standings: Vec<_> = shown.iter().map(|member| member.standing).collect();
-    let head = told::head(&standings);
-    let label = [
-        Some(head.many.clone()),
-        Some(head.quiet.clone()),
-        head.failed.clone(),
-    ];
-    let label: Vec<String> = label
-        .into_iter()
-        .flatten()
-        .filter(|it| !it.is_empty())
-        .collect();
+    let named = shown.iter();
+    let named = named.map(|member| (member.name.clone(), member.standing));
+    let named: Vec<told::Named> = named.collect();
     let beside = closed_width(members.len()) + space::S2;
     let is_the_last = view.is_of_the_latest_team(lead, cx);
+    let way = is_the_last
+        .then(|| view.way_to_the_team(is_open, cx))
+        .flatten();
+    let taken = match (&way, is_open) {
+        (Some(_), true) => view.width_of_the_way(window, cx),
+        (_, true) => Pixels::ZERO,
+        (_, false) => beside,
+    };
+    let room = f32::from(view.sheet().measure(view.room.get()) - taken);
+    let forms = Form::FROM_THE_WIDEST.map(|form| told::head(&named, form));
+    let [names, counts, least] = forms;
+    let head = [names, counts]
+        .into_iter()
+        .find(|head| fits(head, room, window, cx))
+        .unwrap_or(least);
     let hover = fill::hover(cx);
     let ring = inner_ring(cx.theme().ring);
     let spot = Spot::Crew(lead);
@@ -124,17 +146,13 @@ pub(in super::super) fn block(
         .rounded(radius::MD)
         .cursor_pointer()
         .role(Aria::Button)
-        .aria_label(label.join(", "))
+        .aria_label(told::spoken(&named))
         .aria_expanded(is_open)
         .hover(move |row| row.bg(hover))
         .when(view.rings(spot, window), |row| row.shadow(ring))
         .on_click(cx.listener(move |this, _, _, cx| this.toggle_crew(lead, ix, cx)))
-        .child(words(head, edge, cx).flex_1())
-        .children(
-            is_the_last
-                .then(|| view.way_to_the_team(is_open, cx))
-                .flatten(),
-        )
+        .child(words(lead, head, edge, cx).flex_1())
+        .children(way)
         .children(view.sighted(spot))
         .test_support();
     let is_whole = edge == Edge::WHOLE;

@@ -1,6 +1,7 @@
 use std::time::Instant;
 
 use ade_core::TaskSession;
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -15,21 +16,14 @@ use crate::tokens::{Type, size, space};
 use crate::trouble::Act;
 use crate::words::Words as _;
 
-const STARTING: &str = "Claude Code is starting";
-const STILL_STARTING: &str = "Claude Code is still starting";
-const ENDED: &str = "Session ended";
-const NEVER_BEGUN: &str = "Nothing was said in this session";
-const WORKTREE_TAKEN: &str = "Another session holds the worktree. Resume when it is done.";
-const WORKTREE_GONE: &str = "The worktree was removed, its branch is still there";
-
 fn words(line: &Line) -> &'static str {
     match line {
-        Line::Starting => STARTING,
-        Line::StillStarting(_) => STILL_STARTING,
-        Line::Ended => ENDED,
-        Line::NeverBegun => NEVER_BEGUN,
-        Line::Taken => WORKTREE_TAKEN,
-        Line::Gone => WORKTREE_GONE,
+        Line::Starting => say::status::starting(),
+        Line::StillStarting(_) => say::status::still_starting(),
+        Line::Ended => say::status::ended(),
+        Line::NeverBegun => say::status::never_begun(),
+        Line::Taken => say::status::worktree_taken(),
+        Line::Gone => say::status::worktree_gone(),
     }
 }
 

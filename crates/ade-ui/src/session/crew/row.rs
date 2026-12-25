@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use ade_core::{Standing, Subagent, time};
+use ade_words as say;
 use chrono::TimeDelta;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
@@ -18,7 +19,6 @@ use super::told::{beside, word};
 use crate::craft::shimmer;
 use crate::emblem::emblem;
 use crate::fill;
-use crate::format::counted;
 use crate::ids;
 use crate::pulse::in_time;
 use crate::tokens::{Type, crew, inner_ring, motion, radius, size, space};
@@ -90,14 +90,14 @@ fn denied(member: &Subagent, cx: &App) -> Option<impl IntoElement + use<>> {
             .flex_none()
             .type_note()
             .text_color(fill::idle(cx))
-            .child(SharedString::from(format!("{count} denied")))
+            .child(SharedString::from(say::crew::denied(count)))
             .test_support()
     })
 }
 
 fn hint(member: &Subagent, spent: Option<String>) -> String {
     let mut parts = vec![member.kind().to_owned()];
-    parts.extend((member.steps() > 0).then(|| counted(member.steps(), "step")));
+    parts.extend((member.steps() > 0).then(|| say::crew::steps(member.steps())));
     parts.extend(spent);
     let facts = parts.join(", ");
     match member.task() {

@@ -2,19 +2,18 @@ use std::path::{Path, PathBuf};
 
 use ade_core::team::Member;
 use ade_core::{EventId, Picture, Standing};
+use ade_words as say;
 use gpui_kit::component::{ActiveTheme, Icon, Sizable, Size, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Hsla, Pixels, Role as Aria, SharedString, div};
 
-use super::words::{AN_AGENT, MAIN};
-use crate::crew::{Names, capitalized, role_of};
+use crate::crew::{Names, capitalized, role_of, together};
 use crate::fill;
 use crate::format::without_the_machine;
 use crate::ids;
 use crate::look::ActiveLook as _;
 use crate::tokens::{size, team};
 
-const MAIN_WITHIN: &str = "the main agent";
 const MOST_NAMED: usize = 3;
 
 pub(super) struct Cast {
@@ -36,27 +35,25 @@ impl Cast {
 
     pub(super) fn name(&self, key: Option<EventId>) -> String {
         match key {
-            None => MAIN.to_owned(),
-            Some(key) => self.names.short(key).unwrap_or(AN_AGENT).to_owned(),
+            None => say::roles::main().to_owned(),
+            Some(key) => self
+                .names
+                .short(key)
+                .unwrap_or(say::roles::an_agent())
+                .to_owned(),
         }
     }
 
     pub(super) fn within(&self, key: Option<EventId>) -> String {
         match key {
             Some(_) => self.name(key),
-            None => MAIN_WITHIN.to_owned(),
+            None => say::team::main_within().to_owned(),
         }
     }
 
     pub(super) fn together(&self, keys: &[Option<EventId>]) -> String {
-        let told = keys.len().min(MOST_NAMED);
-        let names: Vec<String> = keys[..told].iter().map(|key| self.name(*key)).collect();
-        match (names.split_last(), keys.len() - told) {
-            (None, _) => String::new(),
-            (Some((only, [])), 0) => only.clone(),
-            (Some((last, first)), 0) => format!("{} and {last}", first.join(", ")),
-            (Some(_), more) => format!("{} and {more} more", names.join(", ")),
-        }
+        let names: Vec<String> = keys.iter().map(|key| self.name(*key)).collect();
+        together(&names, MOST_NAMED)
     }
 }
 

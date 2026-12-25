@@ -63,7 +63,7 @@ impl TeamView {
     }
 
     pub fn at_work(&self, cx: &App) -> usize {
-        self.live(cx).map_or(0, |picture| picture.busy())
+        self.live(cx).map_or(0, |picture| picture.at_work())
     }
 
     pub(super) fn lay_the_walk(&mut self, order: Vec<Place>, window: &Window, cx: &App) {
