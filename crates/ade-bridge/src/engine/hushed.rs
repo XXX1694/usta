@@ -166,7 +166,7 @@ fn hides_all(printed: &mut Value) {
             let mut instead = HIDDEN;
             for name in TOLD_IN {
                 let text = fields.get_mut(name);
-                if let Some(text) = text.filter(|text| **text != Value::from("")) {
+                if let Some(text) = text.filter(|text| text.as_str() != Some("")) {
                     *text = Value::from(std::mem::take(&mut instead));
                 }
             }
