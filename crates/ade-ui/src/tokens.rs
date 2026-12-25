@@ -12,6 +12,7 @@ pub mod folio;
 pub mod home;
 pub mod kit;
 pub mod motion;
+pub mod news;
 pub mod reading;
 pub mod scale;
 pub mod share;

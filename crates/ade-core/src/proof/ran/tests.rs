@@ -1,5 +1,9 @@
 use super::*;
 
+fn read(command: &str, passed: Option<bool>) -> Reading {
+    super::read(command, passed, &Place::default())
+}
+
 fn known(command: &str, passed: bool) -> Vec<String> {
     let checks = read(command, Some(passed)).checks.into_iter();
     checks.map(|check| check.command).collect()
@@ -122,4 +126,41 @@ fn a_runner_that_runs_nothing_proves_nothing() {
     ] {
         assert_eq!(read(command, Some(true)).checks.len(), 1, "{command}");
     }
+}
+
+#[test]
+fn a_run_knows_its_folder_and_how_much_of_it_it_took() {
+    let place = Place::at(PathBuf::from("/shop"));
+    let run = |command: &str| {
+        let checks = super::read(command, Some(true), &place).checks;
+        let checks = checks.into_iter();
+        let told = checks.map(|check| (check.suites.concat(), check.is_part));
+        told.collect::<Vec<_>>()
+    };
+    for (command, suite, is_part) in [
+        ("cargo test", "cargo test @ /shop", false),
+        ("cd /shop && cargo test", "cargo test @ /shop", false),
+        ("cargo test cart", "cargo test @ /shop", true),
+        ("cd api && cargo test", "cargo test @ /shop/api", true),
+        ("cd api\nnpm run test", "npm test @ /shop/api", true),
+        ("cd ~/shop && cargo test", "cargo test @ ?", true),
+    ] {
+        assert_eq!(run(command), [(suite.to_owned(), is_part)], "{command}");
+    }
+    let both = run("cargo clippy && cargo test -p api");
+    let suites = [("cargo clippy", false), ("cargo test", true)];
+    let suites = suites.map(|(runner, is_part)| (format!("{runner} @ /shop"), is_part));
+    assert_eq!(both, suites);
+    let failed = super::read("cargo clippy && cargo test", Some(false), &place);
+    assert_eq!(failed.checks[0].suites.len(), 2);
+}
+
+#[test]
+fn a_shell_stays_where_a_command_left_it() {
+    let place = Place::at(PathBuf::from("/shop"));
+    let stands = |command: &str, passed| super::read(command, passed, &place).stands;
+    let api = Some(PathBuf::from("/shop/api"));
+    assert_eq!(stands("cd api && ls", Some(true)), api);
+    assert_eq!(stands("cd api && ls", Some(false)), None);
+    assert_eq!(stands("ls", Some(true)), Some(PathBuf::from("/shop")));
 }

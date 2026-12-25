@@ -1,11 +1,11 @@
-use ade_core::{AgentStatus, TaskSession, time};
+use ade_core::{AgentStatus, LAYOUT_FILE, Layout, TaskSession, time};
 use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, Pixels, TestAppContext};
 
 use super::{Desk, RESTED, desk, edited, told};
 use crate::cockpit::Cockpit;
-use crate::ids;
+use crate::{ids, layout_memory};
 
 impl Desk<'_> {
     fn cockpit(&mut self) -> Entity<Cockpit> {
@@ -116,4 +116,32 @@ fn a_short_absence_is_no_absence(cx: &mut TestAppContext) {
     desk.comes_back();
     assert!(!desk.sees(ids::home_section("away")));
     assert!(desk.sees(ids::home_section("review")));
+}
+
+#[gpui_kit::test]
+fn what_ended_while_usta_was_closed_is_told_by_the_next_start(
+    cx: &mut TestAppContext,
+    next: &mut TestAppContext,
+) {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join(LAYOUT_FILE);
+    let closed = time::now();
+    time::hold(closed);
+    cx.executor().allow_parking();
+    let kept = file.clone();
+    cx.update(|cx| layout_memory::install(Some(kept), Layout::default(), cx));
+    cx.quit();
+    let left = Layout::load(&file);
+    assert_eq!(left.left_at, Some(closed.timestamp_millis()));
+
+    time::hold(closed + TimeDelta::minutes(200));
+    next.update(|cx| layout_memory::install(None, left, cx));
+    let mut desk = desk(next);
+    let ended = closed + TimeDelta::minutes(20);
+    let ready = rested(&desk, "Rate limits", AgentStatus::ReadyForReview, ended);
+    desk.hears(vec![told(&ready), edited(&ready)]);
+    desk.pass(RESTED);
+    assert!(desk.sees(ids::home_section("away")));
+    let left_at = desk.cx.update(|_, cx| layout_memory::current(cx).left_at);
+    assert_eq!(left_at, None, "it is told once");
 }

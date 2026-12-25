@@ -18,6 +18,7 @@ const NEW: &str = "INSERT INTO heard_events (event_id, session_id, at, weight, p
      VALUES (?1, ?2, ?3, ?4, ?5)";
 const CHANGED: &str = "UPDATE heard_events SET at = ?2, weight = ?3, print = ?4 WHERE place = ?1";
 const WORDS: &str = "INSERT OR REPLACE INTO heard_words (rowid, words) VALUES (?1, ?2)";
+const MOST_AT_ONCE: usize = 256 * 1024;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Hearing {
@@ -35,8 +36,12 @@ pub(in crate::store) fn hear(
     connection: &Connection,
     event: &TraceEvent,
 ) -> Result<(), StoreError> {
+    hear_so_much(connection, event).map(|_| ())
+}
+
+fn hear_so_much(connection: &Connection, event: &TraceEvent) -> Result<usize, StoreError> {
     let Some(heard) = heard_in(event) else {
-        return Ok(());
+        return Ok(0);
     };
     let words = heard.pieces.join("\n").replace('ё', "е").replace('Ё', "Е");
     let print = print_of(&words);
@@ -47,7 +52,7 @@ pub(in crate::store) fn hear(
         .optional()?;
     let at = millis(event.started_at);
     let place = match known {
-        Some((_, before)) if before == print => return Ok(()),
+        Some((_, before)) if before == print => return Ok(words.len()),
         Some((place, _)) => {
             let changed = params![place, at, heard.weight, print];
             connection.prepare_cached(CHANGED)?.execute(changed)?;
@@ -56,7 +61,7 @@ pub(in crate::store) fn hear(
         None => {
             let new = params![id, event.session_id.to_string(), at, heard.weight, print];
             if connection.prepare_cached(NEW)?.execute(new)? == 0 {
-                return Ok(());
+                return Ok(words.len());
             }
             connection.last_insert_rowid()
         }
@@ -64,7 +69,7 @@ pub(in crate::store) fn hear(
     connection
         .prepare_cached(WORDS)?
         .execute(params![place, words])?;
-    Ok(())
+    Ok(words.len())
 }
 
 impl Store {
@@ -99,12 +104,19 @@ impl Store {
             AFTER,
             params![session, at, id, bounded(at_once)],
         )?;
+        let (mut last, mut goes_on) = (page.last, page.rows == at_once);
+        let mut heard = 0;
         for event in &page.events {
-            hear(&transaction, event)?;
+            heard += hear_so_much(&transaction, event)?;
             hearing.events += 1;
+            if heard >= MOST_AT_ONCE {
+                last = Some((millis(event.started_at), event.id.to_string()));
+                goes_on = true;
+                break;
+            }
         }
-        match page.last {
-            Some((at, id)) if page.rows == at_once => hearing.at = Some((session, at, id)),
+        match last {
+            Some((at, id)) if goes_on => hearing.at = Some((session, at, id)),
             _ => {
                 transaction.execute("UPDATE sessions SET heard = 1 WHERE id = ?1", [session])?;
             }

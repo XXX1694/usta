@@ -20,8 +20,6 @@ use crate::motion::glides;
 use crate::tokens::space;
 use crate::words::Words as _;
 
-const HINT: &str = "Effort: /effort";
-
 fn level(view: &SessionView, session: SessionId, scale: Scale, cx: &App) -> Option<f32> {
     view.effort
         .preview
@@ -55,7 +53,7 @@ pub(super) fn chip(
     let trigger = Button::new(ids::COMPOSER_EFFORT)
         .map(|button| controls.set(button, cx))
         .idle(cx, !controls.enabled)
-        .tooltip(controls.hint(HINT))
+        .tooltip(controls.hint(say::session::effort_command()))
         .label(label)
         .opens(cx);
     let opened = view.clone();

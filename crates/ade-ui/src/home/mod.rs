@@ -115,13 +115,15 @@ fn still_reading(is_copying: bool, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-fn takes_the_keyboard(is_free: bool, window: &mut Window, cx: &mut App) -> FocusHandle {
+fn takes_the_keyboard(
+    cockpit: &Entity<Cockpit>,
+    is_free: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> FocusHandle {
     let mut has_just_opened = false;
-    let root = window.use_keyed_state(ids::HOME_ROOT, cx, |_, cx| {
-        has_just_opened = true;
-        cx.focus_handle()
-    });
-    let root = root.read(cx).clone();
+    window.use_keyed_state(ids::HOME_ROOT, cx, |_, _| has_just_opened = true);
+    let root = cockpit.read(cx).page_focus().clone();
     if has_just_opened && is_free {
         let opened = root.clone();
         window.defer(cx, move |window, cx| window.focus(&opened, cx));
@@ -191,7 +193,7 @@ pub fn home(
         .children(question)
         .child(rows);
     let (scroll, held, answers) = (keys.scroll(cx), ask.held.clone(), cockpit.clone());
-    let root = takes_the_keyboard(is_free, window, cx);
+    let root = takes_the_keyboard(cockpit, is_free, window, cx);
     div()
         .size_full()
         .track_focus(&root)

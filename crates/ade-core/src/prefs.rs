@@ -45,6 +45,8 @@ pub struct Prefs {
     pub option_as_meta: bool,
     pub terminal_font_size: f32,
     pub system_notifications: bool,
+    #[serde(deserialize_with = "on_unless_told")]
+    pub sounds: bool,
     pub allow_device_tools: bool,
     pub default_mode: PermissionMode,
     #[serde(deserialize_with = "known_or_usual")]
@@ -78,6 +80,7 @@ impl Default for Prefs {
             option_as_meta: true,
             terminal_font_size: USUAL_FONT,
             system_notifications: true,
+            sounds: true,
             allow_device_tools: false,
             default_mode: PermissionMode::Auto,
             default_model: ModelChoice::Opus,

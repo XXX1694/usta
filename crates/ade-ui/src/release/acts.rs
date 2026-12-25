@@ -1,11 +1,15 @@
+use std::path::PathBuf;
+
 use ade_words as say;
 use gpui_kit::{App, AppContext as _, Entity, Window};
 
 use super::asks::{ask_about, restart};
+use super::known::{is_shown, newer};
 use super::told::Act;
-use super::update::{is_shown, newer, update};
+use super::update::update;
 use super::{Heard, window};
 use crate::cockpit::Cockpit;
+use crate::fault::Pane;
 use crate::toasts::{self, Toast};
 
 const OPENER: &str = "/usr/bin/open";
@@ -19,19 +23,31 @@ pub(crate) fn perform(act: &Act, cockpit: &Entity<Cockpit>, window: &mut Window,
         Act::Restart => restart(cockpit, window, cx),
         Act::Now => ask_about(cockpit, window, cx),
         Act::Show(folder) => cx.reveal_path(folder),
-        Act::Open(image) => {
-            let image = image.clone();
-            cx.background_spawn(async move {
-                let mut opener = std::process::Command::new(OPENER);
-                opener.arg(&image);
-                if ade_core::output_of(ade_core::takes_nothing_along(&mut opener)).is_err() {
-                    tracing::warn!(kind = "open", "the update did not come");
-                }
-            })
-            .detach();
-        }
+        Act::Open(image) => open(image.clone(), cx),
+        Act::Allow => cx.open_url(Pane::Apps.address()),
         Act::Details => window::open(cockpit, window, cx),
     }
+}
+
+fn open(image: PathBuf, cx: &mut App) {
+    let opened = cx.background_spawn(async move {
+        if !ade_release::is_whole(&image) {
+            return false;
+        }
+        let mut opener = std::process::Command::new(OPENER);
+        opener.arg(&image);
+        if ade_core::output_of(ade_core::takes_nothing_along(&mut opener)).is_err() {
+            tracing::warn!(kind = "open", "the update did not come");
+        }
+        true
+    });
+    let own = update(cx);
+    cx.spawn(async move |cx| {
+        if !opened.await {
+            own.update(cx, |own, cx| own.is_spoiled(cx));
+        }
+    })
+    .detach();
 }
 
 pub(crate) fn look_now(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
