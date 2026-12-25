@@ -83,6 +83,8 @@ fn wide(count: usize) -> Pixels {
 }
 
 fn open(here: Release, pieces: Vec<&'static Piece>, window: &mut Window, cx: &mut App) {
+    let first = cx.focus_handle();
+    let focus = first.clone();
     window.open_dialog(cx, move |dialog, window, cx| {
         let columns = pieces.iter();
         let columns = columns.map(|piece| column(piece, wide(pieces.len()), &here, window, cx));
@@ -95,6 +97,7 @@ fn open(here: Release, pieces: Vec<&'static Piece>, window: &mut Window, cx: &mu
         let done = Button::new(ids::NEWS_DONE)
             .label(say::news::done())
             .bright(cx)
+            .track_focus(&focus)
             .on_click(|_, window, cx| window.close_dialog(cx));
         dialog
             .entrance(DialogEntrance::Fade)
@@ -115,6 +118,7 @@ fn open(here: Release, pieces: Vec<&'static Piece>, window: &mut Window, cx: &mu
                     .test_support(),
             )
     });
+    first.focus(window, cx);
 }
 
 fn head(here: &Release, cx: &App) -> Div {

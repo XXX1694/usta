@@ -359,13 +359,12 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
             Some(opened) => Some(opened.await),
             None => None,
         };
-        let is_whole = stored.as_ref().is_none_or(Result::is_ok);
         window.update(cx, |_, window, cx| {
             let cockpit = shell.read(cx).cockpit().clone();
             cockpit.update(cx, |cockpit, _| cockpit.use_worktrees(worktrees));
             connect(&cockpit, hearing, stored.zip(keeper), home, window, cx);
-            if let Some(updates) = updates.filter(|_| is_whole) {
-                release::arrive(updates, cx);
+            if let Some(updates) = updates {
+                release::begins_here(&cockpit, updates, window, cx);
                 news::soon(window, cx);
             }
             for folder in folders {

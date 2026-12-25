@@ -15,6 +15,7 @@ const CODE_HASH: &str = "CDHash=";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Signer {
     requirement: String,
+    of_the_image: Option<String>,
     asks_apple: bool,
 }
 
@@ -29,6 +30,9 @@ impl Signer {
                 "{DEVELOPER_ID} and identifier \"{IDENTITY}\" \
                  and certificate leaf[subject.OU] = \"{team}\""
             ),
+            of_the_image: Some(format!(
+                "anchor apple generic and certificate leaf[subject.OU] = \"{team}\""
+            )),
             asks_apple: true,
         }
     }
@@ -41,6 +45,7 @@ impl Signer {
             requirement: format!(
                 "identifier \"{IDENTITY}\" and certificate leaf[subject.OU] = \"{team}\""
             ),
+            of_the_image: Some(format!("certificate leaf[subject.OU] = \"{team}\"")),
             asks_apple: false,
         }
     }
@@ -48,6 +53,7 @@ impl Signer {
     pub fn nobody() -> Self {
         Self {
             requirement: format!("identifier \"{IDENTITY}\""),
+            of_the_image: None,
             asks_apple: false,
         }
     }
@@ -56,13 +62,32 @@ impl Signer {
         self.holds(&self.requirement, bundle).is_ok()
     }
 
+    pub(crate) fn proves_the_image(&self, image: &Path) -> Result<(), Fault> {
+        let Some(requirement) = &self.of_the_image else {
+            return Ok(());
+        };
+        let requirement = format!("={requirement}");
+        passes(&["--verify", "--strict", "-R", &requirement], image)?;
+        self.apple_has_seen(image)
+    }
+
     pub(crate) fn proves(&self, bundle: &Path) -> Result<String, Fault> {
         self.holds(&self.requirement, bundle)?;
-        if self.asks_apple {
-            let with = ["--verify", "--check-notarization", "-R", "=notarized"];
-            passes(&with, bundle)?;
-        }
+        self.apple_has_seen(bundle)?;
         code_hash(bundle)
+    }
+
+    pub(crate) fn knows(&self, bundle: &Path) -> Result<String, Fault> {
+        self.holds(&self.requirement, bundle)?;
+        code_hash(bundle)
+    }
+
+    fn apple_has_seen(&self, file: &Path) -> Result<(), Fault> {
+        if !self.asks_apple {
+            return Ok(());
+        }
+        let with = ["--verify", "--check-notarization", "-R", "=notarized"];
+        passes(&with, file)
     }
 
     pub(crate) fn proves_again(&self, bundle: &Path, code_hash: &str) -> Result<(), Fault> {

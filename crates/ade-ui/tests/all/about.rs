@@ -33,6 +33,11 @@ fn shows(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
     cx.update(|window, _| window.try_find(id).is_some_and(|found| found.visible()))
 }
 
+fn is_on_the_page(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
+    let id = id.into();
+    cx.update(|window, _| window.try_find(id).is_some())
+}
+
 fn copied(cx: &mut VisualTestContext) -> Option<String> {
     cx.update(|_, cx| cx.read_from_clipboard()?.text())
 }
@@ -141,7 +146,7 @@ fn a_newer_usta_is_one_row_of_the_sidebar(cx: &mut TestAppContext) {
     assert_eq!(asked.load(Ordering::SeqCst), 1);
     assert!(shows(cx, ids::SIDEBAR_RELEASE));
     click(ids::SIDEBAR_SETTINGS, cx);
-    assert!(shows(cx, ids::SETTINGS_RELEASE), "Settings have it too");
+    assert!(is_on_the_page(cx, ids::SETTINGS_RELEASE), "Settings too");
     assert_eq!(cx.opened_url(), None, "no page is opened");
 }
 

@@ -1,131 +1,12 @@
 use std::fs;
-use std::path::Path;
-use std::process::Command;
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use ade_release::{
-    Came, Fault, Going, Opens, Patience, Place, Plan, Signer, arrive, fetch, finish_within,
-};
+use ade_release::{Fault, Going, fetch, is_whole};
 
 use crate::page::{Page, Serves};
-use crate::yard::{App, Yard, image_with, offer, page_of, put_app};
-
-const SOON: Patience = Patience {
-    quits: Duration::from_secs(5),
-    starts: Duration::from_secs(8),
-};
-
-fn plan(yard: &Yard, does: &str) -> (Plan, std::path::PathBuf) {
-    let bytes = image_with(&App {
-        does,
-        ..App::default()
-    });
-    let staged = yard.staged(&bytes, 31, &Signer::nobody()).unwrap();
-    let told = yard.folder.path().join("told");
-    let words = vec![told.to_string_lossy().into_owned()];
-    let mut plan = Plan::of(&staged, &yard.room, words);
-    let mut quits = Command::new("/bin/sleep").arg("0.3").spawn().unwrap();
-    plan.pid = i32::try_from(quits.id()).unwrap();
-    thread::spawn(move || quits.wait());
-    (plan, told)
-}
-
-fn comes_to_say(told: &Path, words: &str) {
-    for _ in 0..200 {
-        if fs::read_to_string(told).is_ok_and(|it| it == words) {
-            return;
-        }
-        thread::sleep(Duration::from_millis(50));
-    }
-    panic!("{words:?} is not {:?}", fs::read_to_string(told));
-}
-
-#[test]
-fn a_new_usta_takes_the_place_of_the_old_one_and_the_old_one_goes_when_she_has_arrived() {
-    let yard = Yard::new();
-    let place = Place::at(&yard.place).unwrap();
-    let arrives = format!("sleep 0.5; : > '{}/arrived'; sleep 2", yard.room.display());
-    let (plan, told) = plan(&yard, &arrives);
-    assert_eq!(yard.build(), 30, "nothing is changed before the quit");
-    assert_eq!(yard.beside(), [".Usta.app.update", "Usta.app"]);
-
-    let done = finish_within(&plan, &Signer::nobody(), Opens::Plainly, SOON);
-
-    assert_eq!(done, Ok(true));
-    comes_to_say(&told, "31\n");
-    assert_eq!(yard.build(), 31);
-    assert_eq!(
-        yard.beside(),
-        [".Usta.app.update", "Usta.app"],
-        "the old one is kept"
-    );
-    let came = arrive(&yard.room, Some(&place));
-    assert_eq!(
-        came,
-        Came {
-            is_new: true,
-            did_not_start: false
-        }
-    );
-    assert_eq!(yard.beside(), ["Usta.app"]);
-    let left: Vec<_> = fs::read_dir(&yard.room)
-        .unwrap()
-        .flatten()
-        .map(|it| it.file_name())
-        .collect();
-    assert_eq!(left, ["arrived"]);
-    assert_eq!(arrive(&yard.room, Some(&place)), Came::default());
-}
-
-#[test]
-fn a_new_usta_that_does_not_start_gives_the_place_back() {
-    let yard = Yard::new();
-    let (plan, told) = plan(&yard, "exit 1");
-    let soon = Patience {
-        starts: Duration::from_secs(1),
-        ..SOON
-    };
-    let done = finish_within(&plan, &Signer::nobody(), Opens::Plainly, soon);
-    assert_eq!(done, Ok(false));
-    comes_to_say(&told, "31\n30\n");
-    assert_eq!(yard.build(), 30);
-    let came = arrive(&yard.room, Some(&Place::at(&yard.place).unwrap()));
-    assert!(came.did_not_start && !came.is_new);
-    assert_eq!(yard.beside(), ["Usta.app"]);
-}
-
-#[test]
-fn a_copy_that_was_changed_after_its_proof_is_not_put_in_place() {
-    let yard = Yard::new();
-    let (plan, told) = plan(&yard, "");
-    put_app(
-        &plan.staged,
-        &App {
-            build: 32,
-            ..App::default()
-        },
-    );
-    let done = finish_within(&plan, &Signer::nobody(), Opens::Plainly, SOON);
-    assert_eq!(done, Err(Fault::WrongSignature));
-    comes_to_say(&told, "30\n");
-    assert_eq!(yard.build(), 30);
-}
-
-#[test]
-fn nothing_is_changed_while_the_old_usta_still_runs() {
-    let yard = Yard::new();
-    let (mut plan, told) = plan(&yard, "");
-    plan.pid = i32::try_from(std::process::id()).unwrap();
-    let soon = Patience {
-        quits: Duration::from_millis(300),
-        ..SOON
-    };
-    assert!(finish_within(&plan, &Signer::nobody(), Opens::Plainly, soon).is_err());
-    assert_eq!(yard.build(), 30);
-    assert!(!told.exists());
-}
+use crate::yard::{App, image_with, offer, page_of};
 
 #[test]
 fn a_download_that_broke_off_goes_on_where_it_was() {
@@ -222,4 +103,18 @@ fn a_download_is_called_off_and_tells_how_far_it_is() {
         going.cancel();
         assert_eq!(get.join().unwrap(), Err(Fault::Cancelled));
     });
+}
+
+#[test]
+fn a_file_that_was_changed_later_is_noticed_before_it_is_opened() {
+    let bytes = image_with(&App::default());
+    let page = page_of(&bytes);
+    let folder = tempfile::tempdir().unwrap();
+    let offer = offer(&bytes, 31);
+    let image = fetch(&page.web, &offer, folder.path(), &Going::default()).unwrap();
+    assert!(is_whole(&image));
+    fs::write(&image, "something else").unwrap();
+    assert!(!is_whole(&image));
+    fs::remove_file(&image).unwrap();
+    assert!(!is_whole(&image));
 }

@@ -17,9 +17,8 @@ use super::versions::{Day, Shown, up_to};
 use super::wing::{MOST, Perch, under, wing};
 use crate::cockpit::Cockpit;
 use crate::feather::{Perched, paint_perched};
-use crate::focus::Keyboard as _;
 use crate::text_size::within;
-use crate::tokens::{Type, feather, radius, space};
+use crate::tokens::{Type, feather, press, radius, space};
 use crate::words::Words as _;
 use crate::{ids, release};
 
@@ -98,7 +97,6 @@ impl Versions {
             .role(Role::Image)
             .aria_label(called)
             .track_focus(&self.focus)
-            .keyboard_ring(cx)
             .w_full()
             .h(feather::WING_ROOM)
             .rounded(radius::LG)
@@ -181,6 +179,7 @@ impl Render for Versions {
         let report = Button::new(ids::ABOUT_REPORT)
             .label(say::commands::report_a_problem())
             .word(cx.theme().muted_foreground, cx)
+            .ml(-press::PAD)
             .on_click(move |_, window, cx| {
                 window.close_dialog(cx);
                 super::open(&cockpit, window, cx);

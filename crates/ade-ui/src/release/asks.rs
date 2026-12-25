@@ -6,7 +6,8 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, Entity, Window};
 
 use super::known::is_put_off;
-use super::update::{Stage, update};
+use super::stage::Stage;
+use super::update::update;
 use crate::cockpit::Cockpit;
 use crate::dialogs::{Proposal, Weight, propose};
 use crate::quit::{self, Holding};
@@ -63,27 +64,42 @@ fn question(holding: &Holding) -> (String, String) {
         1 => say::update::restart_stops_it(),
         _ => say::update::restart_stops_them(),
     };
-    let (title, first, others) = match holding {
-        Holding { agents, .. } if *agents > 0 => (
-            say::update::agents_are_working(*agents),
-            stops(*agents),
-            holding.terminals,
-        ),
-        Holding { terminals, .. } if *terminals > 0 => (
-            say::update::terminals_are_running(*terminals),
-            stops(*terminals),
-            0,
-        ),
-        _ => (
-            say::update::a_scenario_plays().to_owned(),
-            say::update::restart_stops_it(),
-            0,
-        ),
+    let when = say::update::when_usta_restarts();
+    let Holding {
+        agents,
+        terminals,
+        scenarios,
+        queued,
+        unsaved,
+        ..
+    } = *holding;
+    if agents + terminals + scenarios == 0 {
+        return match unsaved {
+            0 => (say::quit::queue_is_lost(queued, when), String::new()),
+            _ => (
+                say::quit::chat_lines_wait(unsaved),
+                say::quit::lines_are_lost(unsaved, when),
+            ),
+        };
+    }
+    let (title, first) = if agents > 0 {
+        (say::update::agents_are_working(agents), stops(agents))
+    } else if terminals > 0 {
+        (
+            say::update::terminals_are_running(terminals),
+            stops(terminals),
+        )
+    } else {
+        let plays = say::update::a_scenario_plays().to_owned();
+        (plays, say::update::restart_stops_it())
     };
-    let more = (others > 0).then(|| say::update::terminals_stop_too(others));
-    let note = [Some(first.to_owned()), more];
-    let note: Vec<String> = note.into_iter().flatten().collect();
-    (title, note.join(" "))
+    let more = [
+        (agents > 0 && terminals > 0).then(|| say::update::terminals_stop_too(terminals)),
+        (unsaved > 0).then(|| say::quit::chat_lines_may_be_lost(unsaved)),
+        (queued > 0).then(|| say::quit::queued_will_be_lost(queued)),
+    ];
+    let note = [Some(first.to_owned())].into_iter().chain(more);
+    (title, note.flatten().collect::<Vec<_>>().join(" "))
 }
 
 fn wait_for(
@@ -136,4 +152,39 @@ fn go(cockpit: &Entity<Cockpit>, cx: &mut App) {
         cx.update(quit::leave);
     })
     .detach();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn asked(holding: Holding) -> (String, String) {
+        question(&holding)
+    }
+
+    #[test]
+    fn a_restart_names_whatever_it_would_cost() {
+        let (title, note) = asked(Holding {
+            agents: 2,
+            terminals: 1,
+            queued: 3,
+            ..Holding::default()
+        });
+        assert_eq!(title, "2 agents are working");
+        let wanted = "Restarting now stops them. 1 more terminal stops too. \
+                      3 queued messages will be lost.";
+        assert_eq!(note, wanted);
+        let (title, note) = asked(Holding {
+            queued: 1,
+            ..Holding::default()
+        });
+        assert_eq!(title, "A queued message is lost when Usta restarts");
+        assert_eq!(note, "");
+        let (title, note) = asked(Holding {
+            unsaved: 12,
+            ..Holding::default()
+        });
+        assert_eq!(title, "12 lines of your chats are not saved yet");
+        assert!(note.contains("when Usta restarts"), "{note}");
+    }
 }

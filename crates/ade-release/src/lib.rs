@@ -1,8 +1,12 @@
+mod arrival;
+mod back;
 mod bundle;
 mod fault;
 mod fetch;
 mod finish;
+mod hold;
 mod image;
+mod kept_apart;
 mod offer;
 mod place;
 mod proof;
@@ -12,10 +16,13 @@ mod swap;
 mod tool;
 mod version;
 
+pub use arrival::Arrival;
+pub use back::{Back, came_back};
 pub use bundle::{IDENTITY, Info, plist_value};
 pub use fault::{Elsewhere, Fault};
-pub use fetch::{Going, Web, fetch, forget};
-pub use finish::{Came, FLAG, Opens, Patience, Plan, arrive, finish, finish_within, is_arriving};
+pub use fetch::{Going, Web, fetch, is_whole};
+pub use finish::{FLAG, Opens, Patience, Plan, finish, finish_within};
+pub use hold::Hold;
 pub use offer::Offer;
 pub use place::Place;
 pub use proof::Signer;

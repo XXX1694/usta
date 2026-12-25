@@ -182,6 +182,8 @@ class Trial:
         self.app(source / "Usta.app", build, identity, script)
         image = self.room / f"{name}.dmg"
         run("hdiutil", "create", "-quiet", "-fs", "HFS+", "-format", "UDZO", "-srcfolder", source, image)
+        if TEAM:
+            run("codesign", "--force", "--timestamp=none", "--sign", IDENTITY, image)
         shutil.rmtree(source)
         return image
 
@@ -342,6 +344,16 @@ class Trial:
             self.stands(OLD, "after a wrong signature")
 
         if self.tongue == "en":
+            self.page.offers(good, NEW)
+            self.answers("ready-window")
+            self.shows("ready")
+            self.apps.chmod(0o555)
+            self.restarts(OLD, "without rights at the last moment the old one opens again", 60)
+            self.shows("closed")
+            self.shoot("closed-at-last")
+            self.apps.chmod(0o755)
+            self.until("the copy is gone", lambda: not (self.apps / BESIDE).exists())
+
             self.page.offers(lame, LAME)
             self.answers("foreign-window")
             self.shows("ready")

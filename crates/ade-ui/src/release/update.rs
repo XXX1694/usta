@@ -3,59 +3,21 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ade_release::{Came, Fault, Going, Offer, Place, Release, Staged};
+use ade_release::{Arrival, Back, Fault, Going, Hold, Offer, Release, Staged};
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Pixels, Point, Task, Window, point};
 
 use super::flight::{Flight, Slot};
 use super::frame::{self, Frame};
 use super::hands::{Brought, Hands, Way};
 use super::known::{is_due, is_put_off, is_shown, newer, note};
-use super::{Door, Heard};
-use crate::feather::Mood;
+use super::stage::{Stage, Trouble};
+use super::stays::Stays;
+use super::{Door, Heard, stays};
 use crate::layout_memory;
 use crate::motion::now;
 
 const LOOKS_EVERY: Duration = Duration::from_secs(60 * 60);
-const WHOLE: u8 = 100;
 const TELLS_EVERY: Duration = Duration::from_millis(100);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum Trouble {
-    Fault(Fault),
-    DidNotStart,
-}
-
-#[derive(Clone, Debug, Default)]
-pub(crate) enum Stage {
-    #[default]
-    Out,
-    Coming(Arc<Going>),
-    Ready(Staged),
-    Waiting(Staged),
-    Leaving(Staged),
-    Downloaded(PathBuf),
-    Failed(Trouble),
-}
-
-impl Stage {
-    pub(super) fn mood(&self) -> Mood {
-        let of = |percent: u8| f32::from(percent) / f32::from(WHOLE);
-        match self {
-            Stage::Coming(going) if going.is_checking() => Mood::Checked,
-            Stage::Coming(going) => Mood::Filled(of(going.percent())),
-            Stage::Failed(Trouble::Fault(Fault::Stopped { at })) => Mood::Broken(of(*at)),
-            Stage::Failed(_) => Mood::Broken(1.0),
-            _ => Mood::Whole,
-        }
-    }
-
-    pub(super) fn staged(&self) -> Option<&Staged> {
-        match self {
-            Stage::Ready(staged) | Stage::Waiting(staged) | Stage::Leaving(staged) => Some(staged),
-            _ => None,
-        }
-    }
-}
 
 #[derive(Default)]
 pub(crate) struct Update {
@@ -72,6 +34,8 @@ pub(crate) struct Update {
     work: Option<Task<()>>,
     _looks: Option<Task<()>>,
     _tells: Option<Task<()>>,
+    pub(super) stays: Stays,
+    hold: Option<Hold>,
 }
 
 pub(super) struct Shared(pub(super) Entity<Update>);
@@ -86,7 +50,9 @@ pub(crate) fn update(cx: &mut App) -> Entity<Update> {
     cx.set_global(Shared(update.clone()));
     cx.on_app_quit(|cx| {
         let work = update_work(cx);
+        let stays = stays::leaves(cx);
         async move {
+            stays.await;
             if let Some(work) = work {
                 work.await;
             }
@@ -124,20 +90,6 @@ pub fn watch(version: &str, build: Option<&str>, door: Door, hands: Hands, cx: &
             }
         }));
     });
-}
-
-pub fn arrive(room: PathBuf, cx: &mut App) {
-    let looked = cx.background_spawn(async move {
-        let place = std::env::current_exe().ok();
-        let place = place.and_then(|program| Place::of(&program).ok());
-        ade_release::arrive(&room, place.as_ref())
-    });
-    let update = update(cx);
-    cx.spawn(async move |cx| {
-        let came = looked.await;
-        update.update(cx, |update, cx| update.came(came, cx));
-    })
-    .detach();
 }
 
 impl Update {
@@ -179,6 +131,9 @@ impl Update {
     pub(super) fn stands(&mut self, stage: Stage, cx: &mut Context<Self>) {
         self.stage = stage;
         self.waits = None;
+        if self.stage.staged().is_none() {
+            self.hold = None;
+        }
         cx.notify();
     }
 
@@ -202,14 +157,22 @@ impl Update {
         }
     }
 
-    fn came(&mut self, came: Came, cx: &mut Context<Self>) {
-        if came.did_not_start {
-            tracing::warn!("the new version did not start, the old one is back");
-            self.stands(Stage::Failed(Trouble::DidNotStart), cx);
+    pub(super) fn is_spoiled(&mut self, cx: &mut Context<Self>) {
+        if matches!(self.stage, Stage::Downloaded(_)) {
+            self.stands(Stage::Failed(Trouble::Fault(Fault::Damaged)), cx);
         }
-        if came.is_new {
-            tracing::info!("the new version stands in its place");
+    }
+
+    pub(super) fn is_back(&mut self, back: Back, cx: &mut Context<Self>) {
+        match &back {
+            Back::DidNotStart => {
+                tracing::warn!("the new version did not start, the old one is back");
+            }
+            Back::Refused(fault) => {
+                tracing::warn!(kind = fault.kind(), "the new version was not put in place");
+            }
         }
+        self.stands(Stage::Failed(back.into()), cx);
     }
 
     pub(super) fn ask(&mut self, cx: &mut Context<Self>) -> Task<Heard> {
@@ -277,7 +240,12 @@ impl Update {
             let heard = asked.await;
             let brought = cx.background_spawn(async move {
                 let offer = offered(&heard, &here)?;
-                (hands.brings)(&offer, way, &going)
+                let brought = (hands.brings)(&offer, way, &going)?;
+                let hold = match &brought {
+                    Brought::Staged(staged) => Some(Hold::on(&[&staged.bundle])),
+                    Brought::Image(_) => None,
+                };
+                Ok((brought, hold))
             });
             let brought = brought.await;
             this.update(cx, |update, cx| update.has_brought(brought, &own, cx))
@@ -287,7 +255,7 @@ impl Update {
 
     fn has_brought(
         &mut self,
-        brought: Result<Brought, Fault>,
+        brought: Result<(Brought, Option<Hold>), Fault>,
         own: &Arc<Going>,
         cx: &mut Context<Self>,
     ) {
@@ -296,8 +264,11 @@ impl Update {
             return;
         }
         let stage = match brought {
-            Ok(Brought::Staged(staged)) => Stage::Ready(staged),
-            Ok(Brought::Image(image)) => Stage::Downloaded(image),
+            Ok((Brought::Staged(staged), hold)) => {
+                self.hold = hold;
+                Stage::Ready(staged)
+            }
+            Ok((Brought::Image(image), _)) => Stage::Downloaded(image),
             Err(Fault::Cancelled) => Stage::Out,
             Err(fault) => {
                 tracing::warn!(kind = fault.kind(), "the update did not come");
@@ -352,12 +323,14 @@ impl Update {
 }
 
 pub(crate) fn unfolds(room: &Path, cx: &mut App) {
+    let program = std::env::current_exe().ok();
+    let arrival = program.and_then(|program| Arrival::of(&program, room));
     let folds_at = layout_memory::current(cx).release_folds_at;
     if folds_at.is_none() {
         return;
     }
     layout_memory::change(cx, |kept| kept.release_folds_at = None);
-    if !ade_release::is_arriving(room) {
+    if !arrival.is_some_and(|arrival| arrival.is_new()) {
         return;
     }
     update(cx).update(cx, |update, _| {
