@@ -4,9 +4,11 @@ mod over;
 mod scan;
 mod secrets;
 mod values;
+mod written;
 
 pub use address::without_credentials;
 pub use noted::{noted, panicked};
+pub use over::HIDDEN;
 pub(crate) use secrets::names_a_secret as is_the_name_of_a_secret;
 pub use values::Values;
 
