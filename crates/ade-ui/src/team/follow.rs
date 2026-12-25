@@ -29,7 +29,7 @@ impl Default for End {
 
 impl TeamView {
     pub(super) fn follow(&mut self, cx: &mut Context<Self>) {
-        let shown = self.cockpit.read(cx).selected();
+        let shown = self.cockpit.read(cx).panel_session();
         if self.shown != shown {
             self.shown = shown;
             self.film = None;
@@ -155,7 +155,7 @@ impl TeamView {
     }
 
     pub fn open_film(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(team) = self.cockpit.read(cx).team() else {
+        let Some(team) = self.cockpit.read(cx).team_of_the_panel() else {
             return;
         };
         let film = Film::of(team, self.view());

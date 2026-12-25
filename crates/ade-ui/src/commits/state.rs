@@ -24,7 +24,7 @@ pub(super) fn instead(page: Option<Page>, chronicle: &Entity<Chronicle>, cx: &Ap
             return div()
                 .id(ids::COMMITS_EMPTY)
                 .p(space::S5)
-                .child(Notice::new(ids::COMMITS, *fault, cockpit))
+                .child(Notice::new(ids::COMMITS, *fault, cockpit).yields_when(true))
                 .test_support()
                 .into_any_element();
         }

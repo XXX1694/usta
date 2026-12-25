@@ -4,41 +4,11 @@ use gpui_kit::{App, Hsla, Rgba, TestAppContext};
 
 use crate::agent_look::sign_of;
 use crate::drawing::ink as drawn;
+use crate::look::pairs::{HIGH, MARK as LARGE_OR_CONTROL, TEXT};
+use crate::look::shade::{luminance, over, ratio};
 use crate::{berkut, fill, look};
 
-const TEXT: f32 = 4.5;
-const HIGH: f32 = 7.0;
 const SAME_SHADE: f32 = 0.002;
-const LARGE_OR_CONTROL: f32 = 3.0;
-
-fn linear(channel: f32) -> f32 {
-    if channel <= 0.040_45 {
-        channel / 12.92
-    } else {
-        ((channel + 0.055) / 1.055).powf(2.4)
-    }
-}
-
-fn luminance(color: Rgba) -> f32 {
-    0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
-}
-
-fn over(ink: Hsla, surface: Hsla) -> Rgba {
-    let (ink, surface): (Rgba, Rgba) = (ink.into(), surface.into());
-    let blend = |front: f32, back: f32| back + (front - back) * ink.a;
-    Rgba {
-        r: blend(ink.r, surface.r),
-        g: blend(ink.g, surface.g),
-        b: blend(ink.b, surface.b),
-        a: 1.0,
-    }
-}
-
-fn ratio(ink: Hsla, surface: Hsla) -> f32 {
-    let front = luminance(over(ink, surface));
-    let back = luminance(surface.into());
-    (front.max(back) + 0.05) / (front.min(back) + 0.05)
-}
 
 fn surfaces(cx: &App) -> [(&'static str, Hsla); 8] {
     let theme = cx.theme();
@@ -113,10 +83,6 @@ fn text_reads_on_every_surface(cx: &mut TestAppContext) {
     });
 }
 
-fn layered(top: Hsla, below: Hsla) -> Hsla {
-    Hsla::from(over(top, below))
-}
-
 #[gpui_kit::test]
 fn code_reads_as_it_is_and_on_what_a_change_adds_and_removes(cx: &mut TestAppContext) {
     cx.update(|cx| {
@@ -143,8 +109,8 @@ fn code_reads_as_it_is_and_on_what_a_change_adds_and_removes(cx: &mut TestAppCon
                 ("an inset", look.ground.inset),
                 ("a card", look.ground.card),
             ] {
-                let added = layered(look.diff.added, below);
-                let removed = layered(look.diff.removed, below);
+                let added = over(look.diff.added, below);
+                let removed = over(look.diff.removed, below);
                 for (band, surface) in [("", below), (", added", added), (", removed", removed)] {
                     let place = format!("{ground}{band} in {}", look.id);
                     for (name, ink) in words {
@@ -166,8 +132,8 @@ fn code_reads_as_it_is_and_on_what_a_change_adds_and_removes(cx: &mut TestAppCon
             let (page, inset) = (look.ground.page, look.ground.inset);
             let stands = [("the page", page), ("an inset", inset)];
             let bands = [
-                ("an added line", layered(look.diff.added, inset)),
-                ("a removed line", layered(look.diff.removed, inset)),
+                ("an added line", over(look.diff.added, inset)),
+                ("a removed line", over(look.diff.removed, inset)),
             ];
             let bands = bands.into_iter().filter(|_| !look.is_dark);
             for (place, surface) in stands.into_iter().chain(bands) {
@@ -301,7 +267,7 @@ fn each_surface_is_a_step_above_the_one_below_it(cx: &mut TestAppContext) {
                 fill::selected(cx),
                 fill::menu_row(cx),
             ];
-            let levels: Vec<f32> = ladder
+            let levels: Vec<f64> = ladder
                 .into_iter()
                 .map(|surface| luminance(surface.into()))
                 .collect();

@@ -201,7 +201,7 @@ impl Cockpit {
         self.state
             .sessions()
             .iter()
-            .filter(|session| session.is_active() || self.selected == Some(session.id))
+            .filter(|session| session.is_active() || self.is_in_use(session.id))
     }
 
     fn follow_the_account(&mut self, cx: &mut Context<Self>) {

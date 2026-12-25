@@ -13,6 +13,7 @@ pub trait Words: Sized {
     fn word(self, ink: Hsla, cx: &App) -> Self;
     fn word_once_moved(self, has_moved: bool, ink: Hsla, cx: &App) -> Self;
     fn commit(self, disabled: bool, cx: &App) -> Self;
+    fn first(self, leads: bool, disabled: bool, cx: &App) -> Self;
     fn at_rest(self, cx: &App) -> Self;
     fn control(self, cx: &App) -> Self;
     fn offered(self, ink: Hsla, cx: &App) -> Self;
@@ -56,6 +57,13 @@ impl Words for Button {
             return self.at_rest(cx).idle(cx, true);
         }
         self.primary().font_weight(FontWeight::SEMIBOLD)
+    }
+
+    fn first(self, leads: bool, disabled: bool, cx: &App) -> Self {
+        match leads || disabled {
+            true => self.commit(disabled, cx),
+            false => self.offered(cx.theme().foreground, cx),
+        }
     }
 
     fn at_rest(self, cx: &App) -> Self {

@@ -9,10 +9,11 @@ use ade_core::forge::{Followed, Pr};
 use ade_core::{SessionId, TaskSession};
 use ade_words as say;
 use gpui_kit::assets::IconName;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, ScrollHandle, SharedString, div};
+use gpui_kit::{AnyElement, App, Context, Div, ScrollHandle, div};
 
 use crate::closed::Part;
 use crate::cockpit::GitView;
@@ -21,7 +22,7 @@ use crate::motion::now;
 use crate::panel::Panel;
 use crate::theme::layout;
 use crate::tokens::{Type, size, space, waits};
-use crate::widgets::{inline_icon, section_label};
+use crate::widgets::{inline_icon, plain, section_label};
 use crate::words::Words as _;
 use crate::{figures, ids, page};
 
@@ -54,7 +55,7 @@ fn head(title: &str, count: Option<usize>, cx: &App) -> Div {
         .justify_between()
         .border_b_1()
         .border_color(cx.theme().border)
-        .child(section_label(title.to_owned(), cx))
+        .child(section_label(title.to_owned(), cx).test_text(title.to_owned()))
         .children(count.map(|count| section_label(count.to_string(), cx)))
 }
 
@@ -144,7 +145,11 @@ fn opening(
                 .w_full()
                 .h(size::SUBBAR)
                 .justify_between()
-                .child(div().type_running_head().child(name_of(&pr.id)))
+                .child(
+                    div()
+                        .type_running_head()
+                        .child(plain(name_of(&pr.id).into())),
+                )
                 .child(
                     Button::new(ids::PR_PAGE)
                         .label(say::pr::open_page(server))
@@ -156,7 +161,7 @@ fn opening(
             div()
                 .type_title()
                 .line_clamp(layout::PR_TITLE_LINES)
-                .child(SharedString::from(pr.title.clone())),
+                .child(plain(pr.title.clone().into())),
         )
         .child(
             h_flex()
@@ -166,7 +171,7 @@ fn opening(
                 .text_color(theme.muted_foreground)
                 .cursor_pointer()
                 .on_click(move |_, _, cx| cx.open_url(&files))
-                .child(SharedString::from(into))
+                .child(plain(into.into()))
                 .child(stat)
                 .child(inline_icon(IconName::ChevronRight)),
         )

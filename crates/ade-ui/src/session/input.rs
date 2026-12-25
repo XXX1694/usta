@@ -132,18 +132,33 @@ impl SessionView {
     }
 
     pub fn take_drafts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = self.shown else {
-            return;
-        };
-        let drafts = self
-            .cockpit
-            .update(cx, |cockpit, _| cockpit.take_drafts(session));
-        if drafts.is_empty() {
-            return;
+        if self.cockpit.read(cx).selected() != self.shown {
+            self.follow_selection(window, cx);
         }
+        let mut offered = self
+            .cockpit
+            .update(cx, |cockpit, _| cockpit.take_drafts())
+            .into_iter()
+            .peekable();
+        while let Some((session, first)) = offered.next() {
+            let mut drafts = vec![first];
+            while let Some((_, next)) = offered.next_if(|(owner, _)| *owner == session) {
+                drafts.push(next);
+            }
+            self.takes_in(session, &drafts, window, cx);
+        }
+    }
+
+    fn takes_in(
+        &mut self,
+        session: SessionId,
+        drafts: &[String],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.shelf.take_the_promise_back(session);
         let mut words = Vec::with_capacity(drafts.len());
-        for draft in &drafts {
+        for draft in drafts {
             let Opened { words: said, files } = enclosed::opened(draft);
             let root = self.root_of(session, cx).unwrap_or_default();
             let files: Vec<PathBuf> = files.into_iter().map(|file| root.join(file)).collect();
@@ -154,11 +169,17 @@ impl SessionView {
             self.put_files(session, &files, window, cx);
             words.push(said);
         }
+        let is_shown = self.shown == Some(session);
         if words.is_empty() {
-            self.focus_composer(window, cx);
+            if is_shown {
+                self.focus_composer(window, cx);
+            }
             return;
         }
-        let written = self.composer.read(cx).value().to_string();
+        let (written, goal) = match is_shown {
+            true => (self.composer.read(cx).value().to_string(), self.goal.mode),
+            false => self.drafts.of(session),
+        };
         let written = match ade_project::is_first_task(&written) {
             true => String::new(),
             false => written,
@@ -169,6 +190,11 @@ impl SessionView {
             "\n"
         };
         let text = format!("{written}{glue}{}", words.join("\n"));
+        if !is_shown {
+            self.drafts.put(session, text, goal);
+            self.keep_unsent(session, cx);
+            return;
+        }
         self.write_words(text, window, cx);
         self.composer
             .update(cx, |composer, cx| composer.focus(window, cx));

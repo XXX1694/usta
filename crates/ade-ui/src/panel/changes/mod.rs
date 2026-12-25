@@ -37,6 +37,7 @@ pub(crate) use self::lines::side_of;
 use self::answers::{Act, Answers};
 use self::columns::Columns;
 use self::drafts::Draft;
+pub(super) use self::drafts::Written;
 use self::index::Index;
 use self::merging::Asks;
 use self::sheet::Sheet;

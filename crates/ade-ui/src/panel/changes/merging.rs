@@ -19,6 +19,7 @@ use crate::motion::now;
 use crate::panel::Panel;
 use crate::surface::Card as _;
 use crate::tokens::{Type, space, waits};
+use crate::widgets::plain;
 use crate::words::Words as _;
 
 pub(super) struct Asks {
@@ -183,7 +184,7 @@ fn the_way(panel: &Panel, pr: &Pr, cx: &Context<Panel>) -> Option<AnyElement> {
     let there = quiet(called_there(way), cx);
     let row = h_flex().gap(space::S2).type_body();
     if rules.ways.len() < 2 {
-        let named = SharedString::from(name_of_the_way(way, &pr.base));
+        let named = plain(name_of_the_way(way, &pr.base).into());
         return Some(row.child(named).child(there).into_any_element());
     }
     let options = Options::named(way, &rules.ways, |way| name_of_the_way(way, &pr.base));
@@ -220,7 +221,10 @@ pub(super) fn question(
         true => merges
             .label(say::pr::merges_anyway())
             .offered(theme.foreground, cx),
-        false => merges.label(say::acts::merge()).commit(false, cx),
+        false => {
+            let leads = panel.leads_with_a_step(cx);
+            merges.label(say::acts::merge()).first(leads, false, cx)
+        }
     };
     let cancels = Button::new(ids::PR_MERGES_NOT)
         .label(say::common::cancel())
@@ -242,8 +246,8 @@ pub(super) fn question(
         .w_full()
         .gap(space::S2)
         .card(cx)
-        .children(red.map(|red| div().type_body().child(SharedString::from(red))))
-        .child(div().type_title().child(SharedString::from(title)))
+        .children(red.map(|red| div().type_body().child(plain(red.into()))))
+        .child(div().type_title().child(plain(title.into())))
         .child(quiet(what, cx))
         .children(the_way(panel, pr, cx))
         .child(

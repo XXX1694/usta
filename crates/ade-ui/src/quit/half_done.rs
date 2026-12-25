@@ -24,6 +24,7 @@ fn headline(why: Why, git: &[GitWork]) -> String {
         [GitWork::Merge] => say::quit::merge_stops(when),
         [GitWork::Commit] => say::quit::commit_stops(when),
         [GitWork::Push] => say::quit::push_stops(when),
+        [GitWork::Discard] => say::quit::discard_stops(when),
         many => say::quit::git_stops(many.len(), when),
     }
 }
@@ -41,6 +42,7 @@ fn beside_others(git: &[GitWork]) -> String {
         [GitWork::Push] => say::quit::push_under_way().to_owned(),
         [GitWork::Merge] => say::quit::merge_under_way().to_owned(),
         [GitWork::Commit] => say::quit::commit_under_way().to_owned(),
+        [GitWork::Discard] => say::quit::discard_under_way().to_owned(),
         many => say::quit::git_under_way(many.len()),
     }
 }
@@ -82,6 +84,9 @@ mod tests {
             "Its conversation and changes are saved. Open Usta again to go on. A push is under \
              way and won't arrive."
         );
+        let (title, note, _) = asked(Why::LogOut, &[GitWork::Discard], 0).unwrap();
+        assert_eq!(title, "Discarding changes stops when you log out");
+        assert_eq!(note, "It can stay half done. Cancel lets it finish.");
         assert_eq!(asked(Why::LogOut, &[], 0), None);
     }
 }

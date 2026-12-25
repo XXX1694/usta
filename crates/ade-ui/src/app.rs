@@ -4,7 +4,6 @@ use ade_core::journal::Pen;
 use ade_core::{
     BusSubscription, DemoFeed, EventBus, Layout, Scene, allow_many_files, journal, time,
 };
-use ade_forge::OnThisMac;
 use ade_mcp::Toolbox;
 use anyhow::{Context as _, Result};
 use gpui_kit::{
@@ -346,20 +345,23 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
                 cockpit.check_readiness(cx);
                 cockpit.look_where_usta_stands(cx);
                 if Part::Links.is_open() {
-                    let shell = cockpit.terminals().read(cx).shell().to_owned();
-                    let doors = OnThisMac::new(shell, ade_git::is_in_the_history);
-                    cockpit.follow_prs(std::sync::Arc::new(doors), cx);
+                    cockpit.follow_the_prs_of_this_mac(cx);
                 }
             });
         }
         match (pretend, launch.scene) {
-            (Some(toolbox), Some(scene)) => stage::set(scene, &shell, toolbox, &bus, cx),
+            (Some(toolbox), Some(scene)) => {
+                stage::set(scene, &shell, toolbox, &bus, cx);
+                stage::remembers(scene, &cockpit, cx);
+            }
             (Some(toolbox), None) => {
                 cockpit.update(cx, |cockpit, cx| cockpit.use_tools(toolbox, None, cx));
             }
             (None, _) => {}
         }
         shortcuts::bind(&shell, window, cx);
+        let opened = shell.clone();
+        cx.defer(move |cx| opened.update(cx, |shell, cx| shell.restores_the_panel(cx)));
         carried::install(inbox.as_deref(), window, cx);
         shell
     });

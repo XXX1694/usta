@@ -144,7 +144,7 @@ pub fn hint(text: impl Into<SharedString>, cx: &App) -> Div {
 
 #[derive(Clone, Default)]
 pub struct Aside {
-    pub regret: Option<&'static str>,
+    pub regret: Option<SharedString>,
     pub told: Option<SharedString>,
 }
 

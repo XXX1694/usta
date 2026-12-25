@@ -80,7 +80,7 @@ ru = "Войти"
 
 [pay_per_use_instead]
 en = "Pay per use instead"
-ru = "Платить за использование"
+ru = "По расходу"
 
 [looking_for_claude_code]
 en = "Looking for Claude Code"
