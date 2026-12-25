@@ -1,0 +1,162 @@
+use std::time::Duration;
+
+use ade_core::AgentStatus;
+use ade_ui::ids;
+use gpui_kit::base::test_support::texts;
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{Pixels, TestAppContext, VisualTestContext, px};
+
+use crate::support::agent::status;
+use crate::support::forge::stands_on_a_sent_branch;
+use crate::support::pointer::bounds;
+use crate::support::repo::lines;
+use crate::support::review::{Desk, FILE, desk};
+use crate::support::settings::{click, typed};
+use crate::support::wakeups::{let_the_toolkit_rest, live_for, pass};
+use crate::support::{frame, open};
+
+const ANSWERED: Duration = Duration::from_millis(520);
+const GONE: Duration = Duration::from_millis(400);
+const HALF_WAY: Duration = Duration::from_millis(120);
+
+fn label(cx: &mut VisualTestContext, id: &'static str) -> Option<String> {
+    frame(cx);
+    cx.update(|window, _| {
+        let found = window.try_find(id)?;
+        found.label().map(ToString::to_string)
+    })
+}
+
+fn is_drawn(cx: &mut VisualTestContext, words: &str) -> bool {
+    cx.update(|window, _| texts(window).iter().any(|text| text.text() == words))
+}
+
+fn commits(desk: &Desk, cx: &mut VisualTestContext) {
+    desk.edit(cx);
+    typed(ids::CHANGES_MESSAGE, "Reword the notes", cx);
+    click(ids::CHANGES_COMMIT, cx);
+    desk.wait_for_git(cx);
+    desk.wait_for(cx, "the commit", |view| view.files.is_empty());
+}
+
+#[gpui_kit::test]
+fn after_a_commit_stands_what_was_made_and_the_next_step(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    stands_on_a_sent_branch(&desk);
+    desk.wait_for(cx, "the branch", |view| {
+        view.snapshot.upstream.is_some() && view.repo.is_some()
+    });
+    desk.edit(cx);
+    assert_eq!(
+        label(cx, ids::CHANGES_ROAD).as_deref(),
+        Some("Step 1 of 4: Commit")
+    );
+    assert_eq!(
+        label(cx, ids::CHANGES_REVIEW).as_deref(),
+        Some("Ready to commit")
+    );
+    commits(&desk, cx);
+    live_for(ANSWERED + GONE, cx);
+    assert_eq!(
+        label(cx, ids::CHANGES_ROAD).as_deref(),
+        Some("Step 2 of 4: Push")
+    );
+    assert_eq!(
+        label(cx, ids::CHANGES_REVIEW).as_deref(),
+        Some("1 commit to push")
+    );
+    for words in ["Committed", "Reword the notes", "1 file"] {
+        assert!(is_drawn(cx, words), "{words}");
+    }
+    live_for(Duration::from_secs(2), cx);
+    assert_eq!(label(cx, ids::CHANGES_OPEN_PR).as_deref(), Some("Push"));
+    let_the_toolkit_rest(cx);
+    assert_eq!(pass(30, cx), 0, "it rests");
+}
+
+#[gpui_kit::test]
+fn the_diff_stands_until_the_button_answers_and_then_goes_down_into_it(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    commits(&desk, cx);
+    frame(cx);
+    let of_the_list = |cx: &mut VisualTestContext| bounds(cx, ids::changed_file(FILE)).is_some();
+    let top = |cx: &mut VisualTestContext| -> Option<Pixels> {
+        frame(cx);
+        bounds(cx, ids::leaving_file(FILE)).map(|file| file.top())
+    };
+    assert!(of_the_list(cx), "it says Committing");
+    assert_eq!(top(cx), None);
+    live_for(ANSWERED, cx);
+    let begins = top(cx).expect("the file is on its way");
+    live_for(HALF_WAY, cx);
+    assert!(!of_the_list(cx));
+    let later = top(cx).expect("it is still seen");
+    assert!(later > begins, "{begins:?} and {later:?}");
+    live_for(GONE, cx);
+    assert_eq!(top(cx), None);
+    assert!(is_drawn(cx, "Committed"));
+}
+
+#[gpui_kit::test]
+fn with_reduce_motion_the_commit_is_simply_there(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    let desk = desk(&shell, cx);
+    commits(&desk, cx);
+    frame(cx);
+    assert!(bounds(cx, ids::leaving_file(FILE)).is_none());
+    assert!(bounds(cx, ids::changed_file(FILE)).is_none());
+    assert!(bounds(cx, ids::CHANGES_MADE).is_some());
+}
+
+#[gpui_kit::test]
+fn the_road_opens_over_the_files_when_the_agent_is_done(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    status(&shell, desk.session, AgentStatus::Working, cx);
+    desk.edit(cx);
+    let top = |cx: &mut VisualTestContext| {
+        frame(cx);
+        bounds(cx, ids::changed_file_name(FILE)).unwrap().top()
+    };
+    let working = top(cx);
+    status(&shell, desk.session, AgentStatus::ReadyForReview, cx);
+    live_for(HALF_WAY, cx);
+    let half = top(cx);
+    live_for(Duration::from_millis(500), cx);
+    let whole = top(cx);
+    assert!(
+        working < half && half < whole,
+        "{working:?} {half:?} {whole:?}"
+    );
+    assert_eq!(
+        label(cx, ids::CHANGES_REVIEW).as_deref(),
+        Some("Ready to commit")
+    );
+}
+
+#[gpui_kit::test]
+fn the_list_glides_to_a_file_that_is_near(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let path = |at: usize| format!("src/part_{at}.txt");
+    for at in 0..5 {
+        desk.repo.write(&path(at), &lines(12));
+    }
+    desk.wait_for(cx, "all files", |view| view.files.len() == 5);
+    live_for(GONE, cx);
+    let way = |cx: &mut VisualTestContext| {
+        frame(cx);
+        let page = bounds(cx, ids::CHANGES_SCROLL).unwrap();
+        bounds(cx, ids::changed_file(&path(1))).unwrap().top() - page.top()
+    };
+    let begins = way(cx);
+    click(ids::index_file(&path(1)), cx);
+    live_for(Duration::from_millis(60), cx);
+    let half = way(cx);
+    assert!(px(1.) < half && half < begins, "{begins:?} and {half:?}");
+    live_for(Duration::from_millis(500), cx);
+    assert!(way(cx).abs() < px(2.));
+}
