@@ -25,8 +25,14 @@ pub struct Ear {
 }
 
 pub enum Hears {
-    Here(Bridge),
+    Here(Box<Bridge>),
     AtTheHost,
+}
+
+impl From<Bridge> for Hears {
+    fn from(bridge: Bridge) -> Self {
+        Hears::Here(Box::new(bridge))
+    }
 }
 
 pub type Heard = Rc<RefCell<(Option<Bridge>, Option<Toolbox>)>>;
@@ -85,7 +91,7 @@ pub fn settle(
             let (falls, address) = (bridge.falls(), bridge.address());
             let (runtime, ending) = (ear.runtime.clone(), bridge.ending());
             let toolbox = ear.toolbox;
-            heard.replace((Some(bridge), Some(toolbox.clone())));
+            heard.replace((Some(*bridge), Some(toolbox.clone())));
             let playing = toolbox.clone();
             quit::end_runs_first(move || playing.end_runs(), cx);
             let hears_out = move || {
@@ -121,7 +127,7 @@ fn try_again(cockpit: &Entity<Cockpit>, ear: Ear, heard: &Heard, cx: &mut App) {
             .unwrap_or_else(|error| Err(error.to_string()));
         cx.update(|cx| {
             if let Some(cockpit) = cockpit.upgrade() {
-                settle(&cockpit, bridge.map(Hears::Here), ear, &heard, cx);
+                settle(&cockpit, bridge.map(Hears::from), ear, &heard, cx);
             }
         });
     })
