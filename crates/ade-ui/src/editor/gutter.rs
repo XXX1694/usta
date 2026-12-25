@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use ade_git::LineChange;
 use ade_words as say;
+use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::input::EditorState;
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -101,9 +102,9 @@ fn paint(kind: Kind, bounds: Bounds<Pixels>, ink: Hsla, window: &mut Window) {
 fn mark(document: &Entity<Document>, change: &LineChange, path: &Path, cx: &App) -> AnyElement {
     let kind = kind_of(change);
     let ink = match kind {
-        Kind::New => roles::added(cx),
+        Kind::New => cx.theme().success,
         Kind::Changed => roles::idle(cx),
-        Kind::Removed => roles::removed(cx),
+        Kind::Removed => cx.theme().danger,
     };
     let (document, change) = (document.clone(), change.clone());
     div()
