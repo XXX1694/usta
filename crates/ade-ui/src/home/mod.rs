@@ -11,6 +11,7 @@ mod keys;
 pub(crate) mod leaf;
 mod line;
 mod opening;
+mod passing;
 mod queue;
 mod quiet;
 mod row;
@@ -130,7 +131,9 @@ fn home(cockpit: &Entity<Cockpit>, is_free: bool, window: &mut Window, cx: &mut 
     let stand = Stand::of(&entries, in_the_queue, night(cockpit, &away, cx));
     let waits = |entry: &&Entry| entry.section == HomeKey::NeedsYou;
     let waiting: Vec<Entry> = entries.iter().filter(waits).cloned().collect();
-    let ask = Ask::of(cockpit, &waiting, opening::grows(leaf), window, cx);
+    let rooms = flow::rooms(window, cx);
+    let grows = opening::grows(leaf);
+    let ask = Ask::of(cockpit, &waiting, (grows, &rooms), window, cx);
     let asked = ask.session();
     let others = entries.into_iter();
     let others: Vec<Entry> = others
@@ -154,7 +157,7 @@ fn home(cockpit: &Entity<Cockpit>, is_free: bool, window: &mut Window, cx: &mut 
     }
     let sentence = opening::headline(&stand, columns, &ask, window, cx);
     let begin = is_empty.then(|| h_flex().pt(space::S5).child(opening::begin(cockpit, cx)));
-    let question = ask.drawn(cockpit, &keys, columns.text, window, cx);
+    let questions = ask.drawn(cockpit, &keys, columns.text, window, cx);
     let flow = Flow {
         cockpit,
         held: &ask.held,
@@ -162,6 +165,7 @@ fn home(cockpit: &Entity<Cockpit>, is_free: bool, window: &mut Window, cx: &mut 
         columns,
         away: &away,
         rows: &Rows::kept(window, cx),
+        rooms: &rooms,
     };
     let rows = flow.rows(items, window, cx);
     let projects = quiet.drawn(cockpit, &keys, now, window, cx);
@@ -175,7 +179,7 @@ fn home(cockpit: &Entity<Cockpit>, is_free: bool, window: &mut Window, cx: &mut 
         .px(columns.side)
         .child(sentence)
         .children(begin)
-        .children(question)
+        .children(questions)
         .child(rows);
     let (scroll, held, answers) = (keys.scroll(cx), ask.held.clone(), cockpit.clone());
     let root = takes_the_keyboard(cockpit, is_free, window, cx);

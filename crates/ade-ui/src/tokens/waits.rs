@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 pub const GIVEN: Duration = Duration::from_millis(600);
+pub const ANSWER_ON_HOME_STANDS: Duration = Duration::from_millis(600);
 pub const A_SERVER_ANSWERS: Duration = Duration::from_secs(60);
 pub const NOBODY_LOOKS: Duration = Duration::from_secs(600);
 pub const AN_ISSUE_CLOSES: [Duration; 3] = [

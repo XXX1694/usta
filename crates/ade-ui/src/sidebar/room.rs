@@ -1,11 +1,12 @@
 use std::collections::HashMap;
 use std::hash::Hash;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use gpui_kit::Pixels;
 
-use crate::motion::{Edge, closing_since, opened, turned_at};
-use crate::tokens::motion::{LEAVES, OPENS};
+use super::stay::{Growth, Stay, Travel};
+use crate::motion::closing_since;
+use crate::tokens::motion::OPENS;
 
 pub(crate) trait Placed: Clone {
     type Place: Copy + Eq + Hash;
@@ -13,93 +14,22 @@ pub(crate) trait Placed: Clone {
     fn place(&self) -> Self::Place;
 
     fn room(&self) -> Pixels;
-}
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Stay {
-    Stands,
-    Comes(Instant),
-    Leaves(Instant),
-    Moves(Instant),
-}
-
-impl Stay {
-    fn is_over(self, now: Instant) -> bool {
-        match self {
-            Self::Stands => false,
-            Self::Comes(since) => now.saturating_duration_since(since) >= OPENS,
-            Self::Leaves(since) => now.saturating_duration_since(since) >= LEAVES,
-            Self::Moves(since) => now.saturating_duration_since(since) >= OPENS,
-        }
-    }
-
-    fn is_gone(self) -> bool {
-        matches!(self, Self::Leaves(_) | Self::Moves(_))
-    }
-
-    pub(crate) fn share(self, now: Instant) -> f32 {
-        match self {
-            Self::Stands => 1.0,
-            Self::Comes(since) => Edge::at(true, Some(since), now).opened,
-            Self::Leaves(since) => Edge::at(false, Some(since), now).opened,
-            Self::Moves(since) => 1.0 - opened(now.saturating_duration_since(since)),
-        }
-    }
-
-    fn back(self, now: Instant) -> Self {
-        match self {
-            Self::Leaves(since) => Self::Comes(turned_at(true, Some(since), now)),
-            other => other,
-        }
-    }
-
-    fn away(self, now: Instant) -> Self {
-        match self {
-            Self::Stands => Self::Leaves(now),
-            Self::Comes(since) => Self::Leaves(turned_at(false, Some(since), now)),
-            leaving => leaving,
-        }
+    fn is_another_kind(&self, _was: &Self) -> bool {
+        false
     }
 }
 
 struct Held<T> {
     line: T,
     stay: Stay,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Travel<P> {
-    pub(crate) place: P,
-    from: Pixels,
-    to: Pixels,
-    since: Instant,
-}
-
-impl<P> Travel<P> {
-    pub(crate) fn passed(&self, now: Instant) -> Duration {
-        now.saturating_duration_since(self.since)
-    }
-
-    pub(crate) fn top(&self, now: Instant) -> Pixels {
-        self.to + (self.from - self.to) * (1.0 - opened(self.passed(now)))
-    }
-
-    pub(crate) fn begins(&self) -> Pixels {
-        self.from
-    }
-
-    pub(crate) fn ends(&self) -> Pixels {
-        self.to
-    }
-
-    pub(crate) fn way(&self) -> Pixels {
-        (self.from - self.to).abs()
-    }
+    grows: Option<Growth>,
 }
 
 pub(crate) struct Block<T> {
     pub(crate) lines: Vec<T>,
     pub(crate) stay: Stay,
+    pub(crate) grows: Option<Growth>,
 }
 
 pub(crate) struct Rooms<T: Placed> {
@@ -142,6 +72,7 @@ impl<T: Placed> Rooms<T> {
             let stands = |line| Held {
                 line,
                 stay: Stay::Stands,
+                grows: None,
             };
             self.held = lines.into_iter().map(stands).collect();
             self.travels.clear();
@@ -180,17 +111,18 @@ impl<T: Placed> Rooms<T> {
         let mut was = was.into_iter().enumerate().peekable();
         let mut held = Vec::with_capacity(lines.len());
         for (line, kept) in lines.into_iter().zip(order) {
-            let mut stay = Stay::Comes(now);
+            let (mut stay, mut grows) = (Stay::Comes(now), None);
             if let Some(kept) = kept {
                 while let Some((at, old)) = was.next_if(|(at, _)| *at <= kept) {
                     if at == kept {
                         stay = old.stay.back(now);
+                        grows = old.grown(&line, now);
                     } else {
                         held.push(gone(old));
                     }
                 }
             }
-            held.push(Held { line, stay });
+            held.push(Held { line, stay, grows });
         }
         held.extend(was.map(|(_, old)| gone(old)));
         for it in &mut held {
@@ -233,7 +165,7 @@ impl<T: Placed> Rooms<T> {
         let mut top = Pixels::ZERO;
         let tops = self.held.iter().map(|held| {
             let here = top;
-            top += held.line.room() * held.stay.share(now);
+            top += held.room(now);
             here
         });
         tops.collect()
@@ -260,14 +192,25 @@ impl<T: Placed> Rooms<T> {
         held.any(|it| !it.stay.is_gone() && is_it(&it.line))
     }
 
+    pub(crate) fn lets_go(&mut self, is_it: impl Fn(&T) -> bool, now: Instant) -> Option<Pixels> {
+        let is_it = |held: &Held<T>| !held.stay.is_gone() && is_it(&held.line);
+        let at = self.held.iter().position(is_it)?;
+        let gone = self.held.remove(at);
+        Some(gone.room(now))
+    }
+
     pub(crate) fn blocks(&self) -> Vec<Block<T>> {
         let mut blocks: Vec<Block<T>> = Vec::new();
         for held in &self.held {
-            match blocks.last_mut().filter(|block| block.stay == held.stay) {
+            let joins = |block: &&mut Block<T>| {
+                block.stay == held.stay && block.grows.is_none() && held.grows.is_none()
+            };
+            match blocks.last_mut().filter(joins) {
                 Some(block) => block.lines.push(held.line.clone()),
                 None => blocks.push(Block {
                     lines: vec![held.line.clone()],
                     stay: held.stay,
+                    grows: held.grows,
                 }),
             }
         }
@@ -275,7 +218,22 @@ impl<T: Placed> Rooms<T> {
     }
 }
 
-impl<T> Held<T> {
+impl<T: Placed> Held<T> {
+    fn room(&self, now: Instant) -> Pixels {
+        let to = self.line.room();
+        self.grows.map_or(to, |growth| growth.room(to, now)) * self.stay.share(now)
+    }
+
+    fn grown(&self, into: &T, now: Instant) -> Option<Growth> {
+        match into.is_another_kind(&self.line) {
+            true => Some(Growth {
+                from: self.room(now),
+                since: now,
+            }),
+            false => self.grows.filter(|growth| !growth.is_over(now)),
+        }
+    }
+
     fn gone(self, now: Instant) -> Self {
         Self {
             stay: self.stay.away(now),
@@ -286,6 +244,8 @@ impl<T> Held<T> {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use gpui_kit::px;
 
     use super::*;

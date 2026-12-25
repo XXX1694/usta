@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use ade_words as say;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
@@ -10,15 +12,14 @@ use gpui_kit::{
 
 use super::ask::Ask;
 use super::leaf::{Columns, Leaf};
-use super::stand::Stand;
+use super::stand::{About, Sentences, Stand};
 use super::turn::{turned, words};
 use crate::cockpit::Cockpit;
+use crate::motion::now;
 use crate::names::Script;
 use crate::tokens::{Type, face, home, mix, size, space};
 use crate::words::Words as _;
 use crate::{ids, new_session};
-
-type Sentence = (String, String);
 
 pub(super) fn grows(leaf: Leaf) -> Pixels {
     let large = match leaf {
@@ -28,13 +29,31 @@ pub(super) fn grows(leaf: Leaf) -> Pixels {
     (large - size::HEADLINE).px()
 }
 
-fn kept(fresh: Sentence, stands_still: bool, window: &mut Window, cx: &mut App) -> Sentence {
-    let first = fresh.clone();
-    let last = window.use_keyed_state(ids::HOME_SENTENCE, cx, move |_, _| first);
-    if !stands_still {
-        last.update(cx, |last, _| last.clone_from(&fresh));
+struct Part {
+    about: About,
+    said: String,
+    since: Option<Instant>,
+}
+
+struct Spoken(Vec<Part>);
+
+impl Spoken {
+    fn hears(&mut self, fresh: Sentences, at: Option<Instant>) {
+        let was = std::mem::take(&mut self.0);
+        let parts = fresh.into_iter().map(|(about, said)| {
+            let stands = |part: &&Part| part.about == about && part.said == said;
+            let since = match was.iter().find(stands) {
+                Some(part) => part.since,
+                None => at,
+            };
+            Part { about, said, since }
+        });
+        self.0 = parts.collect();
     }
-    last.read(cx).clone()
+}
+
+fn begun(share: f32) -> f32 {
+    home::WORDS_BEGIN + (1.0 - home::WORDS_BEGIN) * share
 }
 
 pub(super) fn headline(
@@ -50,26 +69,39 @@ pub(super) fn headline(
         (false, Leaf::Annotated) => Script::title(face::DISPLAY.px()),
         (false, Leaf::Plain) => Script::title(face::HEADING.px()),
     };
-    let fresh = stand.said(|whole| script.reaches(whole, window, cx) <= columns.text);
-    let (first, second) = kept(fresh, asks.stands_still(), window, cx);
-    let since = turned(ids::HOME_HEADLINE, &(first.clone(), steps_back), window, cx);
-    let whole = words(since, window, cx);
-    let after = turned(ids::HOME_HEADLINE_REST, &second, window, cx);
-    let rest = words(after, window, cx).min(whole);
-    let theme = cx.theme();
-    let quiet = HighlightStyle {
-        color: Some(mix(theme.background, theme.muted_foreground, rest)),
-        ..HighlightStyle::default()
-    };
-    let bright = HighlightStyle {
-        color: Some(mix(theme.background, theme.foreground, whole)),
-        ..HighlightStyle::default()
-    };
-    let from = first.len();
-    let sentence = SharedString::from(first + &second);
-    let end = sentence.len();
-    let drawn =
-        StyledText::new(sentence.clone()).with_highlights([(0..from, bright), (from..end, quiet)]);
+    let mut is_new = false;
+    let spoken = window.use_keyed_state(ids::HOME_SENTENCE, cx, |_, _| {
+        is_new = true;
+        Spoken(Vec::new())
+    });
+    if is_new || !asks.stands_still() {
+        let fresh = stand.said(|whole| script.reaches(whole, window, cx) <= columns.text);
+        let at = (!is_new).then(|| now(cx));
+        spoken.update(cx, |spoken, _| spoken.hears(fresh, at));
+    }
+    let turned = turned(ids::HOME_HEADLINE, &steps_back, window, cx);
+    let whole = begun(words(turned, window, cx));
+    let (mut sentence, mut inks) = (String::new(), Vec::new());
+    for part in &spoken.read(cx).0 {
+        let theme = cx.theme();
+        let ink = match part.about {
+            About::You => theme.foreground,
+            _ => theme.muted_foreground,
+        };
+        let shown = begun(words(part.since, window, cx)).min(whole);
+        let from = sentence.len();
+        if from > 0 {
+            sentence.push(' ');
+        }
+        sentence.push_str(&part.said);
+        let ink = HighlightStyle {
+            color: Some(mix(theme.background, ink, shown)),
+            ..HighlightStyle::default()
+        };
+        inks.push((from..sentence.len(), ink));
+    }
+    let sentence = SharedString::from(sentence);
+    let drawn = StyledText::new(sentence.clone()).with_highlights(inks);
     div()
         .id(ids::HOME_HEADLINE)
         .role(Role::Heading)

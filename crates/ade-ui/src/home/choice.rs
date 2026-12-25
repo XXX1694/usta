@@ -15,7 +15,7 @@ use crate::cockpit::Cockpit;
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
-use crate::motion::now;
+use crate::motion::{Edge, now};
 use crate::session::cards::{aimed, not_yet, watched};
 use crate::tokens::{Type, radius, size, space};
 use crate::widgets::row_icon;
@@ -37,6 +37,7 @@ impl Asker<'_> {
         if ready < 1.0 {
             window.request_animation_frame();
         }
+        let left = sent.map(|sent| Edge::shown(false, Some(sent.at), window, cx).words);
         let rows = options.iter().zip(answering.focuses()).enumerate();
         let rows = rows.map(|(index, (label, focus))| {
             let hover = fill::hover(cx);
@@ -56,6 +57,11 @@ impl Asker<'_> {
                         .keyboard_ring(cx)
                         .kept_by_keyboard()
                         .track_focus(focus)
+                })
+                .when_some(left, |row, left| {
+                    row.when(sent.is_some_and(|sent| sent.index != index), |row| {
+                        row.opacity(left)
+                    })
                 })
                 .on_click(move |click, window, cx| {
                     answers.send(reply.clone(), index, Some(click), window, cx);
@@ -121,7 +127,7 @@ pub(super) fn walked(
     true
 }
 
-fn option(label: &str, index: usize, chosen: Option<bool>, cx: &App) -> Div {
+pub(super) fn option(label: &str, index: usize, chosen: Option<bool>, cx: &App) -> Div {
     let theme = cx.theme();
     let is_chosen = chosen == Some(true);
     h_flex()
@@ -136,7 +142,6 @@ fn option(label: &str, index: usize, chosen: Option<bool>, cx: &App) -> Div {
             false => fill::inset(cx),
         })
         .type_prose()
-        .when(chosen == Some(false), |row| row.text_color(fill::idle(cx)))
         .child(
             div()
                 .flex_1()

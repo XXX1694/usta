@@ -20,7 +20,7 @@ use super::sections::{Fold, Item, Unfolded};
 use super::shown::{Hand, Shown};
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::motion::{Reveal, now};
-use crate::sidebar::{Block, Placed as _, Rooms, Stay};
+use crate::sidebar::{Block, Growth, Placed as _, Rooms, Stay};
 use crate::tokens::{Type, home, leaf as paper, size, space};
 use crate::widgets::inline_icon;
 use crate::{fill, ids};
@@ -32,6 +32,11 @@ pub(super) struct Flow<'a> {
     pub(super) columns: Columns,
     pub(super) away: &'a Away,
     pub(super) rows: &'a Entity<Rows>,
+    pub(super) rooms: &'a Entity<Rooms<Item>>,
+}
+
+pub(super) fn rooms(window: &mut Window, cx: &mut App) -> Entity<Rooms<Item>> {
+    window.use_keyed_state(ids::HOME_ROOMS, cx, |_, _| Rooms::default())
 }
 
 pub(super) fn heading(
@@ -153,9 +158,8 @@ impl Flow<'_> {
         window: &mut Window,
         cx: &mut App,
     ) -> Vec<AnyElement> {
-        let rooms = window.use_keyed_state(ids::HOME_ROOMS, cx, |_, _| Rooms::<Item>::default());
         let (moves, at) = (!cx.reduce_motion(), now(cx));
-        let blocks = rooms.update(cx, |rooms, _| {
+        let blocks = self.rooms.update(cx, |rooms, _| {
             rooms.settle(items, moves, at);
             let blocks = rooms.blocks().into_iter().map(|block| {
                 let goes_on = |item: &Item| {
@@ -175,7 +179,11 @@ impl Flow<'_> {
         for (block, moved) in blocks {
             let (open, since) = match block.stay {
                 Stay::Stands => {
-                    drawn.extend(self.block(&block, window, cx));
+                    let lines = self.block(&block, window, cx);
+                    match block.grows {
+                        Some(growth) => drawn.push(growing(&block, growth, lines, window, cx)),
+                        None => drawn.extend(lines),
+                    }
                     continue;
                 }
                 Stay::Comes(since) => (true, since),
@@ -192,6 +200,26 @@ impl Flow<'_> {
         }
         drawn
     }
+}
+
+fn growing(
+    block: &Block<Item>,
+    growth: Growth,
+    lines: Vec<AnyElement>,
+    window: &Window,
+    cx: &App,
+) -> AnyElement {
+    let natural = block.lines.iter().map(Item::room);
+    let natural = natural.fold(Pixels::ZERO, |total, height| total + height);
+    let room = growth.room(natural, now(cx));
+    if room != natural {
+        window.request_animation_frame();
+    }
+    let clip = |body: Div| {
+        let clip = div().w_full().h(room).overflow_hidden().child(body);
+        clip.into_any_element()
+    };
+    hanging(clip, lines)
 }
 
 pub(super) fn hanging(clip: impl FnOnce(Div) -> AnyElement, rows: Vec<AnyElement>) -> AnyElement {

@@ -1,5 +1,6 @@
 use ade_core::SessionId;
 use ade_words as say;
+use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::ContextMenuExt as _;
@@ -14,13 +15,14 @@ use super::ask::to_the_chat;
 use super::keys::{Keys, Spot};
 use super::leaf::Leaf;
 use super::line::{clock, last_place, line_frame, sign};
-use super::shown::{Shown, Steps, Way};
+use super::shown::{Shown, Steps, Way, segment_width};
 use super::turn::{turned, words as comes};
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::figures::figures;
 use crate::fill;
 use crate::signal::{Told, flag};
 use crate::tokens::{Type, home, mix, press, size, space};
+use crate::widgets::inline_icon;
 use crate::words::Words as _;
 use crate::{ids, session_menu};
 
@@ -31,10 +33,10 @@ pub(super) fn height(leaf: Leaf) -> Pixels {
     }
 }
 
-fn segment(ink: Hsla) -> Div {
+fn segment(width: Pixels, ink: Hsla) -> Div {
     div()
         .flex_none()
-        .w(home::SEGMENT)
+        .w(width)
         .h(size::STRIPE)
         .rounded_full()
         .bg(ink)
@@ -111,25 +113,31 @@ impl Row {
     fn steps(&self, steps: Steps, cx: &App) -> Div {
         let theme = cx.theme();
         let (all, works) = (steps.all, self.shown.sign.works());
-        let drawn = steps.are_drawn.then(|| {
+        if steps.are_drawn {
+            let width = segment_width(all);
             let inks = (0..all.total).map(|at| match at.cmp(&all.done) {
                 std::cmp::Ordering::Less => theme.muted_foreground,
                 std::cmp::Ordering::Equal if works => theme.ring,
                 _ => fill::off(cx),
             });
-            h_flex().gap(space::S1).children(inks.map(segment))
-        });
+            return h_flex()
+                .flex_none()
+                .w(home::SEGMENTS)
+                .gap(space::S1)
+                .children(inks.map(|ink| segment(width, ink)));
+        }
         let told = SharedString::from(format!("{}/{}", all.done, all.total));
-        h_flex().flex_none().gap(space::S2).children(drawn).child(
-            h_flex()
-                .min_w(home::STEPS)
-                .justify_end()
-                .type_meta()
-                .tabular()
-                .text_color(fill::idle(cx))
-                .child(figures(ids::steps_of(PLACE, self.shown.id), told.clone()))
-                .test_text(told),
-        )
+        h_flex()
+            .flex_none()
+            .map(|column| match self.shown.leaf {
+                Leaf::Annotated => column.w(home::SEGMENTS),
+                Leaf::Plain => column.min_w(home::STEPS).justify_end(),
+            })
+            .type_meta()
+            .tabular()
+            .text_color(fill::idle(cx))
+            .child(figures(ids::steps_of(PLACE, self.shown.id), told.clone()))
+            .test_text(told)
     }
 
     fn lines(&self, cx: &App) -> Div {
@@ -179,6 +187,11 @@ impl Row {
             HomeKey::Away => ink_of(id, shown.is_seen, window, cx),
             _ => cx.theme().foreground,
         };
+        let has_ended = matches!(shown.section, HomeKey::Review | HomeKey::Away);
+        let mut way = shown.way.map(|way| self.way(way, cx));
+        let asked = way
+            .take_if(|_| is_asked)
+            .map(|way| way.child(inline_icon(IconName::ChevronRight).text_color(fill::idle(cx))));
         let (name, text) = (shown.name.clone(), shown.text.clone());
         let row = h_flex().id(ids::session_menu(PLACE, id)).size_full();
         let row = keys
@@ -195,15 +208,16 @@ impl Row {
                     .child(words(name, text, (leaf, is_asked, bright), cx))
                     .tooltip(told),
             )
-            .children(shown.way.map(|way| self.way(way, cx)))
+            .children(way)
             .children(shown.steps.map(|steps| self.steps(steps, cx)))
-            .when(!is_asked, |row| row.child(self.lines(cx)))
+            .when(has_ended, |row| row.child(self.lines(cx)))
             .child(last_place(
                 cockpit,
                 (id, PLACE),
                 shown.hand.acts,
                 shown.age.clone().map(|age| clock(age, cx)),
             ))
+            .children(asked)
             .test_support()
             .map(|row| keys.stop(spot, row, cx))
             .context_menu(session_menu::menu(cockpit, id))

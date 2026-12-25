@@ -127,6 +127,11 @@ impl Placed for Item {
         }
     }
 
+    fn is_another_kind(&self, was: &Self) -> bool {
+        let is_whole = |item: &Self| matches!(item, Self::Waiting(_));
+        is_whole(self) != is_whole(was)
+    }
+
     fn room(&self) -> Pixels {
         match self {
             Self::Waiting(waiting) => waiting.height(),
@@ -145,7 +150,7 @@ impl Placed for Item {
 fn room_for_a_name(columns: Columns) -> Pixels {
     match columns.leaf {
         Leaf::Annotated => home::NAME.px(),
-        Leaf::Plain => columns.text - space::S4 * 3. - home::STEPS - home::LINES - home::AGE,
+        Leaf::Plain => columns.text - space::S4 * 3. - home::SEGMENTS - home::AGE,
     }
 }
 
