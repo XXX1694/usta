@@ -5,6 +5,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::error::BridgeError;
+use crate::loaded::LoadedRule;
 use crate::mended::without_odd_fields;
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -156,6 +157,7 @@ pub enum HookKind {
         #[serde(default)]
         last_assistant_message: Option<String>,
     },
+    InstructionsLoaded(LoadedRule),
     SubagentStart,
     SubagentStop {
         #[serde(default)]

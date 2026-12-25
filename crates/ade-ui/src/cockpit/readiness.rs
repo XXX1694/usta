@@ -28,6 +28,7 @@ pub struct Watching {
 
 pub(super) struct Watch {
     known: Readiness,
+    is_pretended: bool,
     places: Option<Places>,
     patience: Duration,
     usual_patience: Duration,
@@ -51,6 +52,7 @@ impl Default for Watch {
     fn default() -> Self {
         Self {
             known: Readiness::default(),
+            is_pretended: false,
             places: None,
             patience: PATIENCE,
             usual_patience: PATIENCE,
@@ -79,6 +81,7 @@ impl Watch {
                 claude: ClaudeCode::Found(Default::default()),
                 account: Account::SignedIn(Method::Subscription(None)),
             },
+            is_pretended: true,
             ..self
         }
     }
@@ -176,6 +179,9 @@ impl Cockpit {
     }
 
     pub fn take_step(&mut self, wanted: Step, window: &mut Window, cx: &mut Context<Self>) {
+        if self.watch.is_pretended {
+            return;
+        }
         if let Some(open) = self.open_step(cx) {
             open.update(cx, |open, cx| open.come_forward(window, cx));
             return;
@@ -235,6 +241,9 @@ impl Cockpit {
     }
 
     fn look(&mut self, cx: &mut Context<Self>) {
+        if self.watch.is_pretended {
+            return;
+        }
         if self.watch.looking {
             self.watch.again = true;
             return;

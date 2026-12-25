@@ -77,6 +77,10 @@ fn a_scene_is_the_same_every_time_and_announces_before_it_tells() {
                     assert!(task.session_id.is_none_or(|id| known.contains(&id)));
                 }
                 BusEvent::QueueState(_) | BusEvent::QueueMorning(_) => {}
+                BusEvent::Proof(proof) => {
+                    assert!(known.contains(&proof.session_id));
+                    assert!(proof.says_something(), "{}", proof.asked);
+                }
                 other => panic!("{other:?} does not belong to a scene"),
             }
         }
@@ -331,7 +335,8 @@ fn a_scene_moves_only_when_it_is_told_to() {
             events.extend(staged.player.play().unwrap().events);
         }
         assert!(staged.player.play().is_none());
-        assert_eq!(cues == 0, STILL.contains(&scene), "{}", scene.name());
+        let stands_still = STILL.contains(&scene) || scene.has_a_pr();
+        assert_eq!(cues == 0, stands_still, "{}", scene.name());
         let Some(shown) = staged.shown.filter(|_| cues > 0) else {
             continue;
         };
