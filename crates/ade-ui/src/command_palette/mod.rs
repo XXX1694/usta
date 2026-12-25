@@ -112,7 +112,7 @@ fn nothing(typed: &str, cx: &App) -> impl IntoElement + use<> {
     div()
         .id(ids::PALETTE_NOTHING)
         .w_full()
-        .px(space::S5)
+        .px(space::S2)
         .py(space::S6)
         .truncate()
         .type_body()

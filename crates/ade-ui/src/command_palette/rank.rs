@@ -73,7 +73,7 @@ impl Sought {
     }
 }
 
-pub fn ranked<'a, T>(rows: &'a [T], hit: impl Fn(&T) -> Option<Hit>) -> (Option<Hit>, Vec<&'a T>) {
+pub fn ranked<T>(rows: &[T], hit: impl Fn(&T) -> Option<Hit>) -> (Option<Hit>, Vec<&T>) {
     let mut found: Vec<(Hit, &T)> = rows
         .iter()
         .filter_map(|row| hit(row).map(|hit| (hit, row)))
