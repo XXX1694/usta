@@ -97,6 +97,13 @@ impl Fold {
         Edge::at(self.is_open(), since, now(cx))
     }
 
+    pub(super) fn leaves(&self, cx: &App) -> Edge {
+        match self.is_open() {
+            true => Edge::WHOLE,
+            false => self.edge(cx),
+        }
+    }
+
     pub(super) fn moves(&self, cx: &App) -> bool {
         let rests = if self.is_open() { OPENS } else { LEAVES };
         let passed = self

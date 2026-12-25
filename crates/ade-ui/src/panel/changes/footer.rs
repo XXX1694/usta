@@ -285,7 +285,7 @@ fn first_row(
     cx: &Context<Panel>,
 ) -> Option<Div> {
     let (panel, session, view) = (steps.panel, steps.session, steps.view);
-    let edge = panel.review.words.edge(cx);
+    let edge = panel.review.words.leaves(cx);
     let room = size::SUBBAR.px() * edge.opened;
     if room <= Pixels::ZERO {
         return None;
@@ -308,7 +308,7 @@ fn first_row(
 }
 
 fn buttons(steps: &Steps<'_>, foot: &Foot, cx: &Context<Panel>) -> Option<Div> {
-    let edge = steps.panel.review.presses.edge(cx);
+    let edge = steps.panel.review.presses.leaves(cx);
     let natural = space::S3 + size::ROW_XL + space::S5;
     let press = steps.next(foot, cx);
     let others = press.is_some().then(|| steps.others(foot, cx)).flatten();

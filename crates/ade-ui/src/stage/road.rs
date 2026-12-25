@@ -4,7 +4,6 @@ use std::time::Duration;
 
 use ade_core::SessionId;
 use ade_git::Made;
-use gpui_kit::prelude::*;
 use gpui_kit::{Context, Task};
 
 use super::git::{made_of, on_the_road};
