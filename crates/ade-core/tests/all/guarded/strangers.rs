@@ -52,6 +52,7 @@ fn a_tool_passes_when_its_name_says_that_it_looks() {
         "Grep",
         "Agent",
         "AskUserQuestion",
+        "SubagentHandback",
         "mcp__usta__device_tap",
         "mcp__linear__get_issue",
         "mcp__claude_ai_Linear__list_comments",
@@ -63,6 +64,8 @@ fn a_tool_passes_when_its_name_says_that_it_looks() {
     for tool in [
         "WebFetch",
         "Artifact",
+        "Monitor",
+        "RemoteTrigger",
         "ToolOfTomorrow",
         "mcp__linear__create_comment",
         "mcp__linear__save_issue",

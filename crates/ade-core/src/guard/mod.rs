@@ -27,7 +27,7 @@ pub use by_name::by_name;
 pub use push::own_branch;
 
 const DEEPEST: usize = 8;
-const FROM_A_FILE: &str = "from a file";
+const FROM_A_FILE: &str = "FROM_A_FILE";
 const SETS_A_NAME: [&str; 5] = ["export", "declare", "typeset", "readonly", "local"];
 const ENDS_A_PART: [char; 9] = [';', '&', '|', '\n', '(', ')', '`', '{', '}'];
 
