@@ -1,31 +1,19 @@
 use std::borrow::Cow;
 
 use ade_git::{Commit, Distance, End, History, Name, NameKind, Standing};
+use ade_words as say;
 use chrono::{DateTime, Datelike, Local, TimeDelta, Utc};
 
 use super::look::Look;
 use super::server::Server;
 use crate::format::{age, home_path};
 
-pub(super) const NO_GIT: &str = "No git in this folder";
-pub(super) const SET_UP: &str = "Set up git";
-pub(super) const NO_COMMITS: &str = "No commits yet";
-pub(super) const READING: &str = "Reading the history…";
-pub(super) const NO_PROJECT: &str = "No project open";
-const HERE: &str = "You are here";
-const AT_WORK: &str = "An agent works on this branch";
 const WORKTREE: &str = "slot-";
 const ORIGIN: &str = "origin/";
-const PACKED: &str = "Several lines run together here";
-const OLDER: &str = "Older commits are not on this Mac";
-const TOO_LONG: &str = "Older commits are not shown";
-const BROKEN: &str = "An older commit cannot be read";
-const UNBORN: &str = "No commit on this branch yet";
 const FEW_DAYS: i64 = 14;
 const JUST_NOW: TimeDelta = TimeDelta::minutes(5);
 const THIS_HOUR: TimeDelta = TimeDelta::hours(1);
 const NOW: &str = "now";
-const HOUR: &str = "this hour";
 const PREFIX: usize = 32;
 const MERGE: &str = "merge";
 const INTO: &str = " into ";
@@ -35,11 +23,11 @@ pub(super) fn when(at: DateTime<Utc>, now: DateTime<Utc>) -> String {
         return age(at, now);
     }
     let (day, today) = (at.with_timezone(&Local), now.with_timezone(&Local));
-    let form = match day.year() == today.year() {
-        true => "%-d %b",
-        false => "%b %Y",
-    };
-    day.format(form).to_string()
+    let month = say::figures::month(day.month0() as usize);
+    match day.year() == today.year() {
+        true => format!("{} {month}", day.day()),
+        false => format!("{month} {}", day.year()),
+    }
 }
 
 pub(super) fn begins_a_time(history: &History, at: usize, now: DateTime<Utc>) -> bool {
@@ -48,7 +36,7 @@ pub(super) fn begins_a_time(history: &History, at: usize, now: DateTime<Utc>) ->
         Some(if past < JUST_NOW {
             NOW.to_owned()
         } else if past < THIS_HOUR {
-            HOUR.to_owned()
+            say::commits::this_hour().to_owned()
         } else {
             when(now - past, now)
         })
@@ -59,7 +47,8 @@ pub(super) fn begins_a_time(history: &History, at: usize, now: DateTime<Utc>) ->
 
 pub(super) fn on_the_day(at: DateTime<Utc>) -> String {
     let day = at.with_timezone(&Local);
-    day.format("%-d %b %Y, %H:%M").to_string()
+    let month = say::figures::month(day.month0() as usize);
+    format!("{} {month} {}", day.day(), day.format("%Y, %H:%M"))
 }
 
 pub(super) fn prefix(subject: &str) -> usize {
@@ -79,6 +68,10 @@ fn quoted(text: &str) -> Vec<&str> {
     named.split('\'').skip(1).step_by(2).collect()
 }
 
+fn together(names: &[&str]) -> String {
+    names.join(&format!(" {} ", say::commits::and()))
+}
+
 fn merged(subject: &str) -> Option<String> {
     let kind = prefix(subject);
     if subject.starts_with(MERGE) && kind > 0 {
@@ -86,20 +79,20 @@ fn merged(subject: &str) -> Option<String> {
         let into = what.rsplit_once(INTO);
         let into = into.filter(|(_, branch)| !branch.contains(' '));
         let what = into.map_or(what, |(what, _)| what);
-        return Some(format!("Merge {what}"));
+        return Some(say::commits::merged(what));
     }
     let (kind, rest) = subject.strip_prefix("Merge ")?.split_once(' ')?;
     let names = match kind {
-        "branch" | "branches" | "tag" | "commit" => quoted(rest).join(" and "),
+        "branch" | "branches" | "tag" | "commit" => together(&quoted(rest)),
         "remote-tracking" => {
             let names = quoted(rest).into_iter();
             let own = names.map(|name| name.split_once('/').map_or(name, |(_, own)| own));
-            own.collect::<Vec<_>>().join(" and ")
+            together(&own.collect::<Vec<_>>())
         }
         "pull" => rest.split_once(" from ")?.1.split_once('/')?.1.to_owned(),
         _ => return None,
     };
-    (!names.is_empty()).then(|| format!("Merge {names}"))
+    (!names.is_empty()).then(|| say::commits::merged(names))
 }
 
 pub(super) fn shown(subject: &str, roomy: bool) -> (usize, Cow<'_, str>) {
@@ -146,11 +139,8 @@ pub(super) fn capital(words: &str) -> String {
 fn standing(history: &History, at: usize, server: Server) -> Option<String> {
     match history.standing(at) {
         Standing::Shared => history.has_server().then(|| capital(&server.on())),
-        Standing::OnlyHere => Some(format!(
-            "{} yet, only on this Mac",
-            capital(&server.not_yet())
-        )),
-        Standing::OnlyThere => Some(format!("{}, not on this Mac yet", capital(&server.on()))),
+        Standing::OnlyHere => Some(server.is_only_here()),
+        Standing::OnlyThere => Some(server.is_only_there()),
         Standing::Untold => None,
     }
 }
@@ -168,10 +158,12 @@ pub(super) fn whole_branch(name: &Name, history: &History, server: Server) -> Op
 
 pub(super) fn sign(look: &Look, at: usize) -> Option<String> {
     let lines = [
-        (look.here == Some(at)).then(|| HERE.to_owned()),
-        look.is_at_work(at).then(|| AT_WORK.to_owned()),
+        (look.here == Some(at)).then(|| say::commits::you_are_here().to_owned()),
+        look.is_at_work(at)
+            .then(|| say::commits::agent_works_on_this().to_owned()),
         standing(&look.history, at, look.server),
-        look.is_packed(at).then(|| PACKED.to_owned()),
+        look.is_packed(at)
+            .then(|| say::commits::several_lines_run_together().to_owned()),
     ];
     let lines: Vec<String> = lines.into_iter().flatten().collect();
     (!lines.is_empty()).then(|| lines.join("\n"))
@@ -180,22 +172,23 @@ pub(super) fn sign(look: &Look, at: usize) -> Option<String> {
 pub(super) fn end(end: End) -> Option<&'static str> {
     match end {
         End::First | End::Reading => None,
-        End::Shallow => Some(OLDER),
-        End::TooLong => Some(TOO_LONG),
-        End::Broken => Some(BROKEN),
+        End::Shallow => Some(say::commits::older_commits_are_not()),
+        End::TooLong => Some(say::commits::older_commits_are_not_shown()),
+        End::Broken => Some(say::commits::older_commit_cannot_be()),
     }
 }
 
 pub(super) fn more_branches(count: usize) -> String {
-    match count {
-        1 => "1 more branch".to_owned(),
-        _ => format!("{count} more branches"),
-    }
+    say::commits::more_branches(count)
 }
 
 pub(super) fn here(history: &History, server: Server) -> String {
-    let mut lines = vec![HERE.to_owned()];
-    lines.extend(history.unborn().map(|_| UNBORN.to_owned()));
+    let mut lines = vec![say::commits::you_are_here().to_owned()];
+    lines.extend(
+        history
+            .unborn()
+            .map(|_| say::commits::no_commit_on_this().to_owned()),
+    );
     let whole = history
         .here()
         .and_then(|name| whole_branch(name, history, server));
@@ -210,8 +203,8 @@ pub(super) fn in_its_folder(name: &Name) -> Option<String> {
     let slot = called.strip_prefix(WORKTREE);
     let slot = slot.filter(|slot| slot.bytes().all(|digit| digit.is_ascii_digit()));
     Some(match slot {
-        Some(slot) => format!("in worktree {slot}"),
-        None => format!("in {called}"),
+        Some(slot) => say::commits::in_a_worktree(slot),
+        None => say::commits::in_a_folder(called),
     })
 }
 
@@ -223,10 +216,10 @@ pub(super) fn distance(distance: Distance) -> Option<String> {
 }
 
 pub(super) fn distance_told(distance: Distance) -> String {
-    let part = |count: u32, what: &str| (count > 0).then(|| format!("{count} {what}"));
+    let part = |count: u32, told: fn(u32) -> String| (count > 0).then(|| told(count));
     [
-        part(distance.ahead, "to push"),
-        part(distance.behind, "to pull"),
+        part(distance.ahead, |count| say::commits::to_push(count)),
+        part(distance.behind, |count| say::commits::to_pull(count)),
     ]
     .into_iter()
     .flatten()

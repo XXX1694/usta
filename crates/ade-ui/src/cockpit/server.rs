@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use ade_core::{SessionId, Surface};
 use ade_project::{Ended, ProjectError, Run, where_it_stands, why_it_ended};
+use ade_words as say;
 use gpui_kit::{App, AppContext as _, Context, Task, Window};
 
 use super::{Cockpit, PanelTab, RunState, Saved};
@@ -18,8 +19,6 @@ const LOOKS_SOON: usize = 20;
 const PATIENCE: Duration = Duration::from_millis(400);
 const LAST_LINES: usize = 40;
 const NO_COMMANDS: [Option<&str>; 2] = [None, None];
-const CHANGED_MEANWHILE: &str =
-    "The run commands of this project changed while you were looking. Read them again.";
 const HTTP: u16 = 80;
 const HTTPS: u16 = 443;
 
@@ -322,7 +321,9 @@ impl Cockpit {
             move |place| {
                 let mut config = place.config()?;
                 if !keeps(&mut config.run) {
-                    return Err(ProjectError::Invalid(CHANGED_MEANWHILE.to_owned()));
+                    return Err(ProjectError::Invalid(
+                        say::cockpit::run_commands_of_this().to_owned(),
+                    ));
                 }
                 config.save(&place.root)?;
                 place.approvals()?.approve_run(place.project, &config.run)

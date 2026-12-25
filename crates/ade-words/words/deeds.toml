@@ -1,0 +1,424 @@
+[start_asked]
+en = "Start"
+ru = "Запустить"
+
+[start_running]
+en = "Starting"
+ru = "Запускает"
+
+[start_done]
+en = "Started"
+ru = "Запустил"
+
+[stop_asked]
+en = "Stop"
+ru = "Остановить"
+
+[stop_running]
+en = "Stopping"
+ru = "Останавливает"
+
+[stop_done]
+en = "Stopped"
+ru = "Остановил"
+
+[open_asked]
+en = "Open"
+ru = "Открыть"
+
+[open_running]
+en = "Opening"
+ru = "Открывает"
+
+[open_done]
+en = "Opened"
+ru = "Открыл"
+
+[read_asked]
+en = "Read"
+ru = "Прочитать"
+
+[read_running]
+en = "Reading"
+ru = "Читает"
+
+[read_done]
+en = "Read"
+ru = "Прочитал"
+
+[tap_asked]
+en = "Tap"
+ru = "Нажать на"
+
+[tap_running]
+en = "Tapping"
+ru = "Нажимает на"
+
+[tap_done]
+en = "Tapped"
+ru = "Нажал на"
+
+[type_asked]
+en = "Type"
+ru = "Ввести"
+
+[type_running]
+en = "Typing"
+ru = "Вводит"
+
+[type_done]
+en = "Typed"
+ru = "Ввёл"
+
+[press_asked]
+en = "Press"
+ru = "Нажать"
+
+[press_running]
+en = "Pressing"
+ru = "Нажимает"
+
+[press_done]
+en = "Pressed"
+ru = "Нажал"
+
+[swipe_asked]
+en = "Swipe"
+ru = "Смахнуть"
+
+[swipe_running]
+en = "Swiping"
+ru = "Смахивает"
+
+[swipe_done]
+en = "Swiped"
+ru = "Смахнул"
+
+[tap_through_asked]
+en = "Tap through"
+ru = "Пройти"
+
+[tap_through_running]
+en = "Tapping through"
+ru = "Проходит"
+
+[tap_through_done]
+en = "Tapped through"
+ru = "Прошёл"
+
+[begin_asked]
+en = "Begin to check"
+ru = "Начать проверять"
+
+[begin_running]
+en = "Beginning to check"
+ru = "Начинает проверять"
+
+[begin_done]
+en = "Began to check"
+ru = "Начал проверять"
+
+[check_asked]
+en = "Check"
+ru = "Проверить"
+
+[check_running]
+en = "Checking"
+ru = "Проверяет"
+
+[check_done]
+en = "Checked"
+ru = "Проверил"
+
+[miss_asked]
+en = "Check"
+ru = "Проверить"
+
+[miss_running]
+en = "Checking"
+ru = "Проверяет"
+
+[miss_done]
+en = "Did not find"
+ru = "Не нашёл"
+
+[finish_asked]
+en = "Finish"
+ru = "Закончить"
+
+[finish_running]
+en = "Finishing"
+ru = "Заканчивает"
+
+[finish_done]
+en = "Finished"
+ru = "Закончил"
+
+[take_asked]
+en = "Take"
+ru = "Сделать"
+
+[take_running]
+en = "Taking"
+ru = "Делает"
+
+[take_done]
+en = "Took"
+ru = "Сделал"
+
+[save_asked]
+en = "Save"
+ru = "Сохранить"
+
+[save_running]
+en = "Saving"
+ru = "Сохраняет"
+
+[save_done]
+en = "Saved"
+ru = "Сохранил"
+
+[look_at_asked]
+en = "Look at"
+ru = "Посмотреть"
+
+[look_at_running]
+en = "Looking at"
+ru = "Смотрит"
+
+[look_at_done]
+en = "Looked at"
+ru = "Посмотрел"
+
+[look_for_asked]
+en = "Look for"
+ru = "Найти"
+
+[look_for_running]
+en = "Looking for"
+ru = "Ищет"
+
+[look_for_done]
+en = "Looked for"
+ru = "Искал"
+
+[tell_asked]
+en = "Tell"
+ru = "Рассказать,"
+
+[tell_running]
+en = "Telling"
+ru = "Рассказывает,"
+
+[tell_done]
+en = "Told"
+ru = "Рассказал,"
+
+[draw_asked]
+en = "Draw"
+ru = "Нарисовать"
+
+[draw_running]
+en = "Drawing"
+ru = "Рисует"
+
+[draw_done]
+en = "Drew"
+ru = "Нарисовал"
+
+[employ_asked]
+en = "Use"
+ru = "Использовать"
+
+[employ_running]
+en = "Using"
+ru = "Использует"
+
+[employ_done]
+en = "Used"
+ru = "Использовал"
+
+[watch_asked]
+en = "Watch"
+ru = "Следить за"
+
+[watch_running]
+en = "Watching"
+ru = "Следит за"
+
+[watch_done]
+en = "Watched"
+ru = "Следил за"
+
+[write_to_asked]
+en = "Write to"
+ru = "Написать"
+
+[write_to_running]
+en = "Writing to"
+ru = "Пишет"
+
+[write_to_done]
+en = "Wrote to"
+ru = "Написал"
+
+[how_it_goes]
+en = "how it goes"
+ru = "как идут дела"
+
+[devices]
+en = "devices"
+ru = "устройства"
+
+[a_device]
+en = "a device"
+ru = "устройство"
+
+[the_device]
+en = "the device"
+ru = "устройство"
+
+[an_app]
+en = "an app"
+ru = "приложение"
+
+[the_screen]
+en = "the screen"
+ru = "экран"
+
+[some_text]
+en = "text"
+ru = "текст"
+
+[a_key]
+en = "a key"
+ru = "клавишу"
+
+[the_app]
+en = "the app"
+ru = "приложение"
+
+[the_check]
+en = "the check"
+ru = "проверку"
+
+[a_screenshot]
+en = "a screenshot"
+ru = "снимок экрана"
+
+[the_console]
+en = "the console"
+ru = "консоль"
+
+[the_scenario]
+en = "the scenario"
+ru = "сценарий"
+
+[the_scenarios]
+en = "the scenarios"
+ru = "сценарии"
+
+[a_scenario]
+en = "a scenario"
+ru = "сценарий"
+
+[the_result]
+en = "the result"
+ru = "результат"
+
+[a_diagram]
+en = "a diagram"
+ru = "схему"
+
+[a_chart]
+en = "a chart"
+ru = "график"
+
+[a_picture]
+en = "a picture"
+ru = "картинку"
+
+[it_itself]
+en = "it"
+ru = "это"
+
+[a_page]
+en = "a page"
+ru = "страницу"
+
+[a_skill]
+en = "a skill"
+ru = "навык"
+
+[a_command]
+en = "a command"
+ru = "команду"
+
+[a_task]
+en = "a task"
+ru = "задачу"
+
+[the_output]
+en = "the output"
+ru = "вывод"
+
+[a_watched_command]
+en = "a command"
+ru = "командой"
+
+[an_agent_to_write_to]
+en = "an agent"
+ru = "агенту"
+
+[a_web_page]
+en = "a web page"
+ru = "веб-страницу"
+
+[an_ios_simulator]
+en = "an iOS simulator"
+ru = "симулятор iOS"
+
+[an_android_emulator]
+en = "an Android emulator"
+ru = "эмулятор Android"
+
+[connector]
+en = "Connector"
+ru = "Подключение"
+
+[settings_app]
+en = "Settings"
+ru = "Настройки"
+
+[messages_app]
+en = "Messages"
+ru = "Сообщения"
+
+[photos_app]
+en = "Photos"
+ru = "Фото"
+
+[the_home_screen]
+en = "the Home Screen"
+ru = "экран «Домой»"
+
+[up]
+en = "up"
+ru = "вверх"
+
+[down]
+en = "down"
+ru = "вниз"
+
+[left]
+en = "left"
+ru = "влево"
+
+[right]
+en = "right"
+ru = "вправо"
+
+[check_with_counts]
+with = ["counts"]
+en = "the check, {counts}"
+ru = "проверку, {counts}"

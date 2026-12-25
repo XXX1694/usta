@@ -248,6 +248,7 @@ fn times(step: usize, lanes: &[(&Lane, &Done)]) -> Vec<Difference> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::heard::left_in_english;
 
     fn done(outcome: Outcome, seconds: u64, name: &str, on_screen: &[&str]) -> Done {
         Done {
@@ -275,7 +276,14 @@ mod tests {
         });
         let found = between(4, &lanes);
         assert!(found.iter().all(|found| found.step == 4));
-        found.into_iter().map(|found| found.words).collect()
+        let found: Vec<String> = found.into_iter().map(|found| found.words).collect();
+        for told in &found {
+            assert!(
+                left_in_english(told, &["looked", "for"]).is_empty(),
+                "{told}"
+            );
+        }
+        found
     }
 
     #[test]

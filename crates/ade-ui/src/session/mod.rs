@@ -52,6 +52,7 @@ mod unsent;
 pub(crate) mod usage;
 mod walk;
 
+use ade_words as say;
 use composer_state::{EffortState, GoalState, SlashState};
 use items::{Place, Shape};
 pub(crate) use jump::jump_button;
@@ -302,7 +303,7 @@ impl Render for SessionView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let view = self.cockpit.read(cx);
         let Some(session) = view.selected_session().cloned() else {
-            return quiet("No session open", cx).into_any_element();
+            return quiet(say::session::no_session_open(), cx).into_any_element();
         };
         let project = view.state().project_of(&session).cloned();
         if self.folds.moving(cx) || self.crews_move(cx) {

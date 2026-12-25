@@ -4,12 +4,11 @@ use std::sync::Arc;
 
 use ade_board::{Archived, BoardState, Kept, Limit, Order, RunIs, RunState, Shelf};
 use ade_mcp::{BoardView, Listed, ScreenView};
+use ade_words as say;
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, EventEmitter, Task};
 
 use super::form::Wish;
-
-const NO_ENGINE: &str = "The device tools of Usta are not ready yet.";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Place {
@@ -265,7 +264,7 @@ impl Desk {
 
     pub fn start(&mut self, order: Order, cx: &mut Context<Self>) {
         let Some(engine) = self.engine.clone() else {
-            self.trouble = Some(NO_ENGINE.to_owned());
+            self.trouble = Some(say::board::device_tools_of_usta().to_owned());
             cx.notify();
             return;
         };

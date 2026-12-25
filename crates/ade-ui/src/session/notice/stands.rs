@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use ade_bridge::{Greeting, Health};
 use ade_core::{AgentKind, AgentStatus, Cause, Limit, TaskSession, TimelineItem, Trouble, time};
+use ade_words as say;
 use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::App;
 use gpui_kit::assets::IconName;
@@ -10,7 +11,6 @@ use crate::cockpit::{Cockpit, Link, Standing, nothing_was_said};
 use crate::trouble::{Act, Acts, Case, Told, acts, countdown, told_of};
 
 const NEWS_DUE: TimeDelta = TimeDelta::minutes(3);
-const WAITS_THERE: &str = "Your messages wait until you have answered there.";
 
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::session) struct Stands {
@@ -124,8 +124,8 @@ pub(in crate::session) fn stands(
 fn not_taken(was_seen: bool) -> Stands {
     let looking = Acts::only(Act::ShowTerminal);
     Stands::asks(
-        "Claude Code did not take your message",
-        "It may be asking something in its terminal. Your words are kept.",
+        say::session::claude_code_did_not(),
+        say::session::it_may_be_asking(),
         match was_seen {
             true => looking.and(Act::SendAgain),
             false => looking,
@@ -137,9 +137,9 @@ fn question(session: &TaskSession) -> Stands {
     let asks = session
         .attention_said()
         .filter(|_| session.asks_in_its_terminal())
-        .unwrap_or_else(|| WAITS_THERE.to_owned());
+        .unwrap_or_else(|| say::session::your_messages_wait_until().to_owned());
     Stands::asks(
-        "Claude Code asks something in its terminal",
+        say::session::claude_code_asks_something(),
         asks,
         Acts::only(Act::AnswerThere),
     )
@@ -167,20 +167,20 @@ pub(in crate::session) fn waits_for_the_terminal(
 pub(crate) fn greeted(greeting: Greeting, is_open: bool) -> Told {
     let (headline, advice) = match (greeting, is_open) {
         (Greeting::FirstSetup, false) => (
-            "Claude Code has a few short questions",
-            "It asks in its own terminal. Then your message can go.",
+            say::session::claude_code_has_few(),
+            say::session::it_asks_in_its(),
         ),
         (Greeting::FirstSetup, true) => (
-            "Claude Code sets itself up",
-            "Its look changes nothing in Usta. Enter takes the marked answer and goes on.",
+            say::session::claude_code_sets_itself(),
+            say::session::its_look_changes_nothing(),
         ),
         (Greeting::Trust, false) => (
-            "Claude Code asks if you trust this folder",
-            "It may read, change and run what is inside. Choose Yes for a project you know.",
+            say::session::claude_code_asks_if(),
+            say::session::it_may_read_change(),
         ),
         (Greeting::Trust, true) => (
-            "Do you trust this folder?",
-            "Go to Yes with ↑ or ↓, then press Enter. Claude Code may then read, change and run it.",
+            say::session::do_you_trust_this(),
+            say::session::go_to_yes_with(),
         ),
     };
     Told::new(headline, advice)
@@ -207,13 +207,13 @@ fn at_the_start(
                 Acts::only(fault.answer().map_or(Act::ShowTerminal, Act::Repair)),
             ),
             (None, Health::Unreadable) => Stands::asks(
-                "Usta cannot hear Claude Code in this project",
-                "Fix .claude/settings.local.json, it is not valid JSON. The terminal works.",
+                say::session::usta_cannot_hear_claude(),
+                say::session::fix_claude_settings_local(),
                 Acts::only(Act::ShowTerminal),
             ),
             (None, _) => Stands::asks(
-                "Usta cannot hear Claude Code in this project",
-                "Its hooks are missing. Install them, and the chat comes alive.",
+                say::session::usta_cannot_hear_claude(),
+                say::session::its_hooks_are_missing(),
                 Acts::only(Act::InstallHooks),
             ),
         });
@@ -234,8 +234,8 @@ fn at_the_start(
         Link::Silent => Some(Stands {
             sign: IconName::TriangleAlert,
             ..Stands::asks(
-                "Claude Code has not answered yet",
-                "Usta does not know why. Its terminal may show a question.",
+                say::session::claude_code_has_not(),
+                say::session::usta_does_not_know(),
                 Acts::only(Act::ShowTerminal).and(Act::StartAgain),
             )
         }),
@@ -265,11 +265,8 @@ fn without_news(cockpit: &Cockpit, session: &TaskSession, now: DateTime<Utc>) ->
     (!runs_a_step).then(|| Stands {
         sign: IconName::TriangleAlert,
         ..Stands::asks(
-            "No news from Claude Code",
-            format!(
-                "Nothing for {}. It may still think, or ask something in its terminal.",
-                countdown(quiet)
-            ),
+            say::session::no_news_from_claude(),
+            say::session::nothing_for(countdown(quiet)),
             Acts::only(Act::ShowTerminal),
         )
     })

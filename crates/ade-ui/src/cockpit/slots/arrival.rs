@@ -1,11 +1,10 @@
 use ade_core::{AgentKind, SessionId};
+use ade_words as say;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Context, FocusHandle, Window};
 
 use crate::cockpit::{CenterView, Cockpit};
 use crate::toasts::{self, Toast};
-
-const STARTED: &str = "Started in its worktree";
 
 pub(super) struct Vantage {
     view: CenterView,
@@ -78,7 +77,7 @@ impl Cockpit {
         }
         let opener = cx.weak_entity();
         toasts::push(
-            Toast::info(STARTED)
+            Toast::info(say::cockpit::started_in_its_worktree())
                 .key(toasts::of_session(session))
                 .title(title)
                 .on_click(move |_, cx| {

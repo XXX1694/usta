@@ -4,6 +4,7 @@ use std::time::Duration;
 use ade_bridge::Installer;
 use ade_core::{SessionId, time};
 use ade_git::{CommitId, GitError, Holders, MergeOutcome, OnlyHere, Pool, Slot};
+use ade_words as say;
 use chrono::Local;
 use gpui_kit::Context;
 
@@ -16,7 +17,6 @@ const STALE: Duration = Duration::from_secs(14 * 24 * 60 * 60);
 const BRANCH_OF_A_DAY: &str = "task/%b-%d";
 const LETTERS_OF_A_SESSION: usize = 4;
 const HOOK_SETTINGS: &str = ".claude/settings.local.json";
-const UNHOOKED: &str = "Claude Code hooks are missing in the worktree";
 
 #[derive(Clone)]
 pub(super) struct Yard {
@@ -81,10 +81,8 @@ fn equip(slot: Slot, yard: &Yard) -> Equipped {
             tracing::warn!(%error, slot = %slot.path.display(), "Claude Code hooks were not installed in the worktree");
             Trouble::new(
                 format!("hooks-{}", slot.path.display()),
-                UNHOOKED,
-                format!(
-                    "Usta will not show what the agent does there until {HOOK_SETTINGS} is fixed. {error}"
-                ),
+                say::cockpit::claude_code_hooks_are(),
+                say::cockpit::usta_will_not_show(HOOK_SETTINGS, error),
             )
         });
         if let Err(error) = ade_git::exclude(&slot.path, HOOK_SETTINGS) {
@@ -224,11 +222,9 @@ pub(super) fn merge(
     let base = base_of(&yard.root).map_err(stopped)?;
     match pool.merge(index, &base).map_err(stopped)? {
         MergeOutcome::Merged { commit } => {
-            Ok(GitNote::done(format!("Merged into {base} as {commit}.")))
+            Ok(GitNote::done(say::cockpit::merged_into(&base, commit)))
         }
-        MergeOutcome::UpToDate => Ok(GitNote::said(format!(
-            "{base} already has everything from this worktree."
-        ))),
+        MergeOutcome::UpToDate => Ok(GitNote::said(say::cockpit::already_has_everything(&base))),
         MergeOutcome::Conflicts(files) => {
             let doing = Doing {
                 root: yard.root.clone(),

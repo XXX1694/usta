@@ -1,0 +1,53 @@
+[add_project]
+en = "Add project"
+ru = "Добавить проект"
+
+[add_it_anyway]
+en = "Add it anyway"
+ru = "Всё равно добавить"
+
+[choose_another_folder_dots]
+en = "Choose another folder…"
+ru = "Выбрать другую папку…"
+
+[folder_was_not_added]
+en = "The folder was not added"
+ru = "Папка не добавлена"
+
+[remove_project]
+en = "Remove project"
+ru = "Убрать проект"
+
+[its_sessions_and_their]
+en = "Its sessions and their history leave Usta. A copy from before an update keeps them until newer copies replace it. The files on disk stay."
+ru = "Его сессии и их история уйдут из Usta. Копия, сделанная перед обновлением, хранит их, пока её не сменят новые. Файлы на диске останутся."
+
+[it_is_here]
+en = "It is here"
+ru = "Он здесь"
+
+[it_is_same]
+en = "It is the same"
+ru = "Это он"
+
+[nothing_in_this_folder]
+en = "Nothing in this folder tells Usta so. The sessions of the project go along with it."
+ru = "В этой папке ничто на это не указывает. Сессии проекта перейдут вместе с ней."
+
+[project_stays_as_it]
+en = "The project stays as it was"
+ru = "Проект остался как был"
+
+[that_folder_is_already]
+en = "That folder is already another project here."
+ru = "Эта папка здесь уже другой проект."
+
+[remove_from_usta]
+with = ["name"]
+en = "Remove {name} from Usta?"
+ru = "Убрать {name} из Usta?"
+
+[is_it_the_same]
+with = ["found", "known"]
+en = "Is “{found}” the same project as {known}?"
+ru = "«{found}» это тот же проект, что и {known}?"

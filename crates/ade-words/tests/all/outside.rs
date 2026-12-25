@@ -25,6 +25,7 @@ const SAID_TO_NOBODY: [&str; 18] = [
     "option_env!",
     "expect",
 ];
+const HEARD: &str = "heard::";
 const OF_ANYHOW: [&str; 2] = ["context", "with_context"];
 const COMPARES: [&str; 10] = [
     "contains",
@@ -299,6 +300,7 @@ fn every_word_is_said() {
     let silent: Vec<&str> = ade_words::ALL
         .iter()
         .map(|entry| entry.name)
+        .filter(|name| !name.starts_with(HEARD))
         .filter(|name| {
             let name = as_it_is_called(name);
             let mut found = read.match_indices(&name);

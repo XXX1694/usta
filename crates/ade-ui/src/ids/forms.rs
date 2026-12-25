@@ -72,6 +72,7 @@ pub const SETTINGS_BY_DAY: &str = "settings-by-day";
 pub const SETTINGS_BY_NIGHT: &str = "settings-by-night";
 pub const SETTINGS_FOLLOWS_MACOS: &str = "settings-follows-macos";
 pub const SETTINGS_TEXT_SIZE: &str = "settings-text-size";
+pub const SETTINGS_TONGUE: &str = "settings-tongue";
 pub const SETTINGS_TEXT_SMALLER: &str = "settings-text-smaller";
 pub const SETTINGS_TEXT_LARGER: &str = "settings-text-larger";
 pub const SETTINGS_FONT_SIZE: &str = "settings-font-size";

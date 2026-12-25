@@ -1,4 +1,5 @@
 use ade_draw::{Body, Drawing, mermaid, picture};
+use ade_words as say;
 use gpui_kit::base::MarkdownExtensions;
 use gpui_kit::base::text::MarkdownNode;
 use gpui_kit::base::text::markdown_ast::Node;
@@ -72,7 +73,7 @@ pub(crate) fn drawn(extensions: MarkdownExtensions, look: Drawn) -> MarkdownExte
                     UNDRAWN,
                     Undrawn {
                         source: code.value.clone(),
-                        why: format!("Not drawn: {}", why.trim_end_matches('.')).into(),
+                        why: say::window::not_drawn(why.trim_end_matches('.')).into(),
                     },
                 ),
             };
