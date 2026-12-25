@@ -25,6 +25,8 @@ fn a_file_in_the_output_of_a_command_opens_with_a_press(cx: &mut TestAppContext)
     let told = [prompt, command].map(|event| BusEvent::Trace(Arc::new(event)));
     feed(&yard.shell, yard.cx, told.into());
     open_session(&yard.shell, yard.cx, yard.session.id);
+    live_for(UNFOLDED, yard.cx);
+    frame(yard.cx);
     yard.cx
         .update(|window, cx| window.click(ids::timeline_row(row), cx));
     live_for(UNFOLDED, yard.cx);
