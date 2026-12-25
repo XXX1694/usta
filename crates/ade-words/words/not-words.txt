@@ -1,5 +1,6 @@
 # english on purpose
 ade-bench/
+ade-bridge/src/doorstep.rs
 ade-bridge/src/falls_tests.rs
 ade-core/src/demo
 ade-core/src/disk.rs
