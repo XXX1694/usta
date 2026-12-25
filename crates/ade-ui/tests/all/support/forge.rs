@@ -154,6 +154,9 @@ pub fn stands_on_a_sent_branch(desk: &Desk) {
     desk.repo
         .git(&["commit", "--quiet", "-m", "Split by percent"]);
     desk.repo.git(&["remote", "add", "origin", ADDRESS]);
+    let nowhere = desk.repo.root.join("nowhere/");
+    let instead = format!("url.{}.insteadOf", nowhere.display());
+    desk.repo.git(&["config", &instead, "git@github.com:"]);
     let there = format!("refs/remotes/origin/{BRANCH}");
     desk.repo.git(&["update-ref", &there, "HEAD"]);
     desk.repo

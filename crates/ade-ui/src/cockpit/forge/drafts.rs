@@ -95,6 +95,12 @@ impl Cockpit {
         drafted: Drafted,
         cx: &mut Context<Self>,
     ) -> bool {
+        let known = self.state().session(session);
+        let git = known.and_then(|known| self.git_of(known));
+        let is_sent = git.is_some_and(|git| {
+            let own = format!("origin/{}", git.branch_label());
+            git.snapshot.ahead == 0 && git.snapshot.upstream == Some(own)
+        });
         let root = self
             .state()
             .session(session)
@@ -118,7 +124,7 @@ impl Cockpit {
         let followed = Some(Box::new(begun));
         self.write_the_prs(vec![StoreAsk::Pr { session, followed }], cx);
         let made = cx.background_spawn(async move {
-            if let Err(error) = ade_git::push(&root) {
+            if !is_sent && let Err(error) = ade_git::push(&root) {
                 tracing::warn!(kind = %error.in_short(), "the branch was not pushed before its PR");
             }
             doors.door(repo.kind)?.create(&repo, &draft)
