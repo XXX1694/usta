@@ -97,9 +97,7 @@ jobs:
           USTA_CRATES: ${{ needs.quick.outputs.crates }}
           RUN: ${{ matrix.of.run }}
         run: |
-          failed=0
-          for part in $RUN; do ./scripts/check.sh "$part" || failed=1; done
-          exit "$failed"
+          for part in $RUN; do ./scripts/check.sh "$part"; done
 
       - name: Report
         if: always()
