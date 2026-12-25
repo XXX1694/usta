@@ -1,5 +1,4 @@
 mod ran;
-mod shell;
 
 use std::fmt::Write as _;
 
@@ -336,8 +335,8 @@ impl Proof {
             minutes % 60,
             match self.helpers {
                 0 => String::new(),
-                1 => ", 1 subagent".to_owned(),
-                many => format!(", {many} subagents"),
+                1 => ", 1 agent".to_owned(),
+                many => format!(", {many} agents"),
             }
         );
         if let Some(said) = &self.said {

@@ -50,7 +50,7 @@ impl SessionView {
             false => session.agent_status,
         };
         let beside = self.sheet().annotated() && view.sidebar_shown();
-        let tight = room == Room::Tight;
+        let tight = room <= Room::Tight;
         let title = v_flex()
             .id(ids::SESSION_NAME)
             .flex_1()

@@ -2,14 +2,16 @@ use rusqlite::{Connection, Error, Params, Row, params};
 
 use super::Details;
 use crate::error::StoreError;
-use crate::store::codec::{decode_tag, encode_tag, millis, optional_id, parse_id, timestamp};
+use crate::store::codec::{
+    decode_fact, decode_tag, encode_fact, encode_tag, millis, optional_id, parse_id, timestamp,
+};
 use crate::trace::TraceEvent;
 
 pub(in crate::store) const THAT_RUN_GIT: &str = "INDEXED BY trace_events_git \
      WHERE kind = 'command' AND (runs_git = 1 OR instr(payload, 'git ') > 0)";
 
 const COLUMNS: &str = "id, session_id, parent_id, stage, agent, kind, summary, payload, started_at, \
-     finished_at, activity_id, level";
+     finished_at, activity_id, level, fact";
 
 struct TraceRow {
     id: String,
@@ -24,6 +26,7 @@ struct TraceRow {
     finished_at: Option<i64>,
     activity_id: Option<String>,
     level: String,
+    fact: Option<String>,
 }
 
 impl TraceRow {
@@ -41,6 +44,7 @@ impl TraceRow {
             finished_at: row.get(9)?,
             activity_id: row.get(10)?,
             level: row.get(11)?,
+            fact: row.get(12)?,
         })
     }
 
@@ -63,6 +67,7 @@ impl TraceRow {
             timestamp("trace_events.started_at", self.started_at)?,
             finished_at,
         );
+        event.fact = decode_fact(self.fact.as_deref());
         event.parent_id = optional_id("trace_events.parent_id", self.parent_id.as_deref())?;
         event.activity_id = optional_id("trace_events.activity_id", self.activity_id.as_deref())?;
         Ok(event)
@@ -123,14 +128,14 @@ pub(in crate::store) fn upsert(
 ) -> Result<(), StoreError> {
     connection.execute(
         "INSERT INTO trace_events (id, session_id, parent_id, stage, agent, kind, summary, \
-         payload, started_at, finished_at, activity_id, level) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12) \
+         payload, started_at, finished_at, activity_id, level, fact) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13) \
          ON CONFLICT (id) DO UPDATE SET parent_id = excluded.parent_id, stage = excluded.stage, \
          agent = excluded.agent, kind = excluded.kind, summary = excluded.summary, \
          payload = excluded.payload, started_at = CASE excluded.kind WHEN 'drawing' THEN \
          min(trace_events.started_at, excluded.started_at) ELSE excluded.started_at END, \
          finished_at = excluded.finished_at, activity_id = excluded.activity_id, \
-         level = excluded.level",
+         level = excluded.level, fact = excluded.fact",
         params![
             event.id.to_string(),
             event.session_id.to_string(),
@@ -144,6 +149,7 @@ pub(in crate::store) fn upsert(
             event.finished_at.map(millis),
             event.activity_id.map(|id| id.to_string()),
             encode_tag(&event.level)?,
+            encode_fact(event.fact.as_ref())?,
         ],
     )?;
     Ok(())

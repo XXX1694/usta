@@ -194,14 +194,14 @@ pub fn event_label(kind: RowKind, event: &TraceEvent) -> RowLabel {
         },
         RowKind::Letter => letter_label(event),
         RowKind::Subagent | RowKind::Redrawn => RowLabel {
-            text: event.summary.clone(),
+            text: event.said(),
             code: None,
             note: None,
         },
         RowKind::Board => RowLabel {
             text: match &event.payload {
                 TracePayload::Device { detail, .. } => detail.clone(),
-                _ => event.summary.clone(),
+                _ => event.said(),
             },
             code: None,
             note: None,
@@ -210,9 +210,11 @@ pub fn event_label(kind: RowKind, event: &TraceEvent) -> RowLabel {
             text: match &event.payload {
                 TracePayload::Device { action, detail, .. } => deeds::told_step(action, detail),
                 TracePayload::Tool { tool, input, .. } => {
-                    deeds::retold(tool, &event.summary, input, tense_of(event))
+                    let tense = tense_of(event);
+                    let known = event.deed_in(tense);
+                    known.unwrap_or_else(|| deeds::retold(tool, &event.summary, input, tense))
                 }
-                _ => event.summary.clone(),
+                _ => event.said(),
             },
             code: None,
             note: why_failed(event),
@@ -228,7 +230,7 @@ pub fn event_label(kind: RowKind, event: &TraceEvent) -> RowLabel {
                 }
             }
             _ => RowLabel {
-                text: event.summary.clone(),
+                text: event.said(),
                 code: None,
                 note: None,
             },
@@ -256,7 +258,7 @@ fn letter_label(event: &TraceEvent) -> RowLabel {
     }
 }
 
-fn tense_of(event: &TraceEvent) -> Tense {
+pub(crate) fn tense_of(event: &TraceEvent) -> Tense {
     if event.is_running() {
         Tense::Running
     } else if event_failed(event) {

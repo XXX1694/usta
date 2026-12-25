@@ -3,6 +3,7 @@ mod errand;
 mod face;
 mod git;
 mod mend;
+mod phrase;
 mod project;
 mod report;
 mod server;
@@ -17,6 +18,7 @@ pub(crate) use errand::Errand;
 pub(crate) use face::{Notice, sign_in_a_list};
 pub(crate) use git::{Doing, about_an_address, about_git, leads_nowhere};
 pub(crate) use mend::{Mend, Pane};
+pub(crate) use phrase::{Phrase, Phrased};
 pub(crate) use project::{about_concern, about_ground, about_place, about_usta_file};
 pub(crate) use server::{about_an_app_at_rest, about_an_app_that_never_ran, about_an_ended_app};
 pub(crate) use stage::alone;
@@ -39,7 +41,8 @@ use ade_core::veil::without_credentials;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fault {
     pub(crate) name: &'static str,
-    pub(crate) told: Told,
+    headline: Phrase,
+    advice: Phrase,
     pub(crate) sign: IconName,
     pub(crate) waits: bool,
     pub(crate) main: Option<Mend>,
@@ -54,12 +57,13 @@ impl Fault {
     pub(crate) fn new(
         name: &'static str,
         sign: IconName,
-        headline: impl Into<String>,
-        advice: impl Into<String>,
+        headline: impl Phrased,
+        advice: impl Phrased,
     ) -> Self {
         Self {
             name,
-            told: Told::new(headline, advice),
+            headline: headline.phrase(),
+            advice: advice.phrase(),
             sign,
             waits: true,
             main: None,
@@ -117,12 +121,16 @@ impl Fault {
         self
     }
 
-    pub fn headline(&self) -> &str {
-        &self.told.headline
+    pub fn headline(&self) -> String {
+        self.headline.say()
     }
 
-    pub fn advice(&self) -> &str {
-        &self.told.advice
+    pub fn advice(&self) -> String {
+        self.advice.say()
+    }
+
+    pub(crate) fn told(&self) -> Told {
+        Told::new(self.headline(), self.advice())
     }
 
     pub fn answer(&self) -> Option<&'static str> {
@@ -140,6 +148,8 @@ impl Fault {
 
 #[cfg(test)]
 pub(crate) mod rules {
+    use ade_words::{Tongue, here};
+
     use super::Fault;
 
     const LONGEST_HEADLINE: usize = 48;
@@ -156,6 +166,13 @@ pub(crate) mod rules {
     ];
 
     pub(crate) fn hold_for(faults: &[Fault]) {
+        for tongue in [Tongue::English, Tongue::Russian] {
+            let _here = here(tongue);
+            hold_here_for(faults);
+        }
+    }
+
+    fn hold_here_for(faults: &[Fault]) {
         let mut seen = std::collections::HashSet::new();
         for fault in faults {
             let (headline, advice) = (fault.headline(), fault.advice());

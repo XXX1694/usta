@@ -18,6 +18,13 @@ pub struct Hello {
     pub build: String,
     #[serde(default)]
     pub window: WindowId,
+    #[serde(default)]
+    pub number: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Challenge {
+    pub number: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -167,6 +174,8 @@ pub struct Welcome {
     pub terminals: Vec<Seen>,
     #[serde(default)]
     pub heard: u64,
+    #[serde(default)]
+    pub refused: Vec<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -66,6 +66,7 @@ pub struct Member {
     launched: bool,
     pub(super) is_one_of_several: bool,
     pub(super) is_a_double: bool,
+    pub(super) is_told_by_a_double: bool,
     pub(super) waits_for: Vec<EventId>,
 }
 
@@ -102,6 +103,7 @@ impl Member {
             launched: false,
             is_one_of_several: false,
             is_a_double: false,
+            is_told_by_a_double: false,
             waits_for: Vec::new(),
         }
     }
@@ -219,6 +221,10 @@ impl Member {
 
     pub fn is_one_of_several(&self) -> bool {
         self.is_one_of_several
+    }
+
+    pub fn stands_for_another(&self) -> bool {
+        self.is_a_double
     }
 
     pub(super) fn was_launched(&self) -> bool {

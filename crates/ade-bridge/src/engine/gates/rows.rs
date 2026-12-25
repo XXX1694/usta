@@ -1,6 +1,7 @@
 use ade_core::{GateStatus, ProvenCheck, TraceEvent, TracePayload};
 use ade_project::Check;
 use ade_project::gates::{self, Checked, Outcome, Report};
+use ade_words::Told;
 
 const SHOWN_OUTPUT: usize = 16 * 1024;
 
@@ -37,24 +38,26 @@ pub(super) fn settled(row: TraceEvent, checked: &Checked) -> TraceEvent {
     .finished()
 }
 
-pub(super) fn could_not_run(report: &Report) -> String {
+pub(super) fn could_not_run(report: &Report) -> Told {
     let reasons = report
         .failures()
         .map(|checked| format!("{} {}", checked.check.name, checked.outcome.label()))
         .collect::<Vec<_>>()
         .join("; ");
-    format!("Checks could not run: {reasons}")
+    Told::ChecksCouldNotRun { reasons }
 }
 
-pub(super) fn still_failing(report: &Report, tries: u32) -> String {
+pub(super) fn still_failing(report: &Report, tries: u32) -> Told {
     let names = report
         .failures()
         .map(|checked| checked.check.name.as_str())
         .collect::<Vec<_>>()
         .join(", ");
     match tries {
-        0 => format!("{names} failed"),
-        1 => format!("{names} failed again after 1 retry"),
-        tries => format!("{names} failed again after {tries} retries"),
+        0 => Told::ChecksFailed { names },
+        tries => Told::ChecksFailedAgain {
+            names,
+            tries: tries as usize,
+        },
     }
 }

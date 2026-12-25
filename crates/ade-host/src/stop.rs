@@ -1,6 +1,5 @@
 use std::collections::BTreeSet;
 use std::io;
-use std::path::Path;
 use std::time::Duration;
 
 use ade_core::WindowId;
@@ -9,9 +8,10 @@ use tokio::net::UnixStream;
 use tokio::time::{Instant, sleep, timeout};
 
 use crate::frame::Frame;
+use crate::greeting::{greets, is_the_host_behind};
 use crate::lock::{holder, is_held};
 use crate::place::Place;
-use crate::processes::{children_of, groups_in, is_anybody_in, number, program_of};
+use crate::processes::{children_of, groups_in, is_anybody_in, is_named_as_a_host, number};
 use crate::seats::Seats;
 use crate::serve::BUILD;
 use crate::wire::{Hello, PROTOCOL, ToHost, ToWindow, When, WireError};
@@ -20,7 +20,6 @@ const GOES_BY_ITSELF: Duration = Duration::from_secs(3);
 const DIES: Duration = Duration::from_secs(2);
 const ANSWERS: Duration = Duration::from_secs(8);
 const LOOKS_EVERY: Duration = Duration::from_millis(20);
-const NAME: &str = "usta-host";
 
 #[derive(Debug, thiserror::Error)]
 pub enum StopError {
@@ -59,6 +58,7 @@ async fn end(sessions: &BTreeSet<u32>) {
 
 pub(crate) async fn end_all(seats: &Seats) -> usize {
     let all = seats.live().len();
+    seats.forgets_the_gone();
     end(&seats.sessions()).await;
     all
 }
@@ -88,14 +88,21 @@ pub async fn stop(place: &Place) -> Result<Stopped, StopError> {
 
 async fn asks(place: &Place) -> Result<Option<usize>, StopError> {
     let mut stream = UnixStream::connect(&place.socket).await?;
+    if !is_the_host_behind(&stream, None).await {
+        return Ok(None);
+    }
     let hello = Hello {
         protocol: PROTOCOL,
         build: BUILD.to_owned(),
         window: WindowId::new(),
+        number: String::new(),
     };
-    for said in [ToHost::Hello(hello), ToHost::Stop(When::Now)] {
-        stream.write_all(&said.frame()?.bytes()?).await?;
+    if let Err(error) = greets(&mut stream, None, hello).await {
+        tracing::warn!(%error, "the host does not hear that it should stop");
+        return Ok(None);
     }
+    let stop = ToHost::Stop(When::Now).frame()?;
+    stream.write_all(&stop.bytes()?).await?;
     while let Some(frame) = Frame::read(&mut stream).await? {
         if let Some(ToWindow::Leaving(_, count)) = ToWindow::read(&frame)? {
             return Ok(Some(count));
@@ -119,7 +126,7 @@ async fn forces(place: &Place) -> Result<Stopped, StopError> {
     let Some(process) = holder(place)? else {
         return Ok(Stopped::ByForce);
     };
-    if !is_a_host(process) {
+    if !is_named_as_a_host(process) {
         return Err(StopError::Stranger(process));
     }
     let sessions = children_of(process);
@@ -133,11 +140,4 @@ async fn forces(place: &Place) -> Result<Stopped, StopError> {
         }
     }
     Err(StopError::Stays)
-}
-
-fn is_a_host(process: u32) -> bool {
-    program_of(process).is_some_and(|program| {
-        let name = Path::new(&program).file_name();
-        name.is_some_and(|name| name == NAME)
-    })
 }

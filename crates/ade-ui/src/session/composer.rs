@@ -55,11 +55,16 @@ fn taken(session: &TaskSession) -> Pixels {
         .label()
         .len()
         .saturating_sub(shortest);
-    let mut taken = width::LETTER * longer as f32 + press::SIGNS.px();
-    if usage::is_full(session) {
-        taken += width::COMPACT;
+    width::LETTER * longer as f32 + press::SIGNS.px()
+}
+
+fn room_for(session: &TaskSession, width: Pixels) -> Room {
+    let left = width - taken(session);
+    match usage::is_full(session) {
+        _ if left < width::COMPOSER_LEAST => Room::Least,
+        true => room(left - width::COMPACT),
+        false => room(left),
     }
-    taken
 }
 
 fn measured(cell: Rc<Cell<Pixels>>, view: Entity<SessionView>) -> impl IntoElement {
@@ -115,7 +120,7 @@ pub(super) fn composer(
         session,
         enabled: can_send,
         blocked: hint(""),
-        room: room(view.composer_width.get() - taken(session)),
+        room: room_for(session, view.composer_width.get()),
     };
     let shows_goal = controls.room > Room::Tight || goal_mode;
     let tools = h_flex()

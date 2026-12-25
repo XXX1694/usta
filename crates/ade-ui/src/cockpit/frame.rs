@@ -75,6 +75,7 @@ pub fn fit(want: Want, widths: Widths) -> Fit {
 #[derive(Debug, Default)]
 pub(super) struct Frame {
     widths: Widths,
+    narrower: Option<Pixels>,
     sidebar_hidden: bool,
     pub(super) lead: Lead,
     pub(super) panel_waits: bool,
@@ -121,7 +122,7 @@ impl Cockpit {
     }
 
     pub fn widest_panel(&self) -> Pixels {
-        let Range { start, end } = layout::PANEL_RANGE;
+        let Range { start, end } = layout::panel_range();
         (self.frame.widths.window - layout::CENTER_MIN).clamp(start, end)
     }
 
@@ -226,14 +227,36 @@ impl Cockpit {
     }
 
     pub fn set_column_widths(&mut self, sidebar: Pixels, panel: Pixels, cx: &mut Context<Self>) {
+        let least = layout::panel_range().start;
+        if (panel - self.frame.widths.panel).abs() >= layout::HAIRLINE {
+            self.frame.narrower = (panel < least).then_some(panel);
+        }
         self.set_widths(
             Widths {
                 sidebar,
+                panel: panel.max(least),
+                ..self.frame.widths
+            },
+            cx,
+        );
+    }
+
+    pub fn wished_panel(&self) -> Pixels {
+        self.frame.narrower.unwrap_or(self.frame.widths.panel)
+    }
+
+    pub(super) fn holds_the_words(&mut self, cx: &mut Context<Self>) {
+        let (wished, least) = (self.wished_panel(), layout::panel_range().start);
+        self.frame.narrower = (wished < least).then_some(wished);
+        let panel = wished.max(least);
+        self.set_widths(
+            Widths {
                 panel,
                 ..self.frame.widths
             },
             cx,
         );
+        cx.notify();
     }
 
     fn set_widths(&mut self, widths: Widths, cx: &mut Context<Self>) {

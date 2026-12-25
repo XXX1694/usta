@@ -188,7 +188,7 @@ impl Cockpit {
     }
 
     fn end_in_trouble(&mut self, id: SessionId, trouble: Trouble, cx: &mut Context<Self>) {
-        let note = trouble.cause.brief().to_owned();
+        let note = trouble.cause.told();
         self.settle_with(id, AgentStatus::Failed, note, Some(trouble), cx);
     }
 
