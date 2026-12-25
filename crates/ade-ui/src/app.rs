@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 
-use ade_bridge::Bridge;
 use ade_core::journal::Pen;
 use ade_core::{
     BusSubscription, DemoFeed, EventBus, Layout, Scene, allow_many_files, journal, time,
@@ -19,7 +18,7 @@ use crate::cockpit::Cockpit;
 use crate::column_head;
 use crate::demo;
 use crate::glass;
-use crate::hearing::{Ear, Heard};
+use crate::hearing::{Ear, Heard, Hears};
 use crate::instance;
 use crate::launch::Launch;
 use crate::look;
@@ -47,7 +46,7 @@ struct Feeds {
     subscription: BusSubscription,
     bus: EventBus,
     keeper: Option<Keeper>,
-    hearing: Option<(Result<Bridge, String>, Ear)>,
+    hearing: Option<(Result<Hears, String>, Ear)>,
     pretend: Option<Toolbox>,
     host: Option<std::sync::Arc<ade_host::Link>>,
 }
@@ -109,16 +108,20 @@ pub fn run(launch: Launch) -> Result<()> {
             runtime.spawn(stage::hand_out(bus.subscribe(), toolbox));
             runtime.spawn(DemoFeed::new(bus.clone()).run())
         });
+    let host = launch.bridge_home().zip(launch.store_path());
+    let host = host.and_then(|(home, store)| {
+        terminals::link_to_the_host(runtime.handle(), &home, &store, &bus)
+    });
     let hearing = launch.bridge_home().map(|home| {
         let ear = Ear::new(runtime.handle(), bus.clone(), home);
-        (runtime.block_on(ear.listen()), ear)
+        match &host {
+            Some(host) => (Ok(Hears::AtTheHost(std::sync::Arc::clone(host))), ear),
+            None => (runtime.block_on(ear.listen()).map(Hears::from), ear),
+        }
     });
-    let host = launch
-        .bridge_home()
-        .and_then(|home| terminals::link_to_the_host(runtime.handle(), &home));
     let keeper = launch
         .store_path()
-        .map(|path| Keeper::new(runtime.handle(), bus.clone(), path));
+        .map(|path| Keeper::new(runtime.handle(), bus.clone(), path).at_the_host(host.clone()));
     let feeds = Feeds {
         subscription,
         bus,
@@ -239,7 +242,7 @@ fn learn_the_version(hands: Option<release::Hands>, cx: &App) {
 
 fn connect(
     cockpit: &Entity<Cockpit>,
-    hearing: Option<(Result<Bridge, String>, Ear)>,
+    hearing: Option<(Result<Hears, String>, Ear)>,
     stored: Option<(Result<Stored, Shut>, Keeper)>,
     home: Option<PathBuf>,
     window: &mut Window,

@@ -2,13 +2,14 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ade_bridge::{Bridge, Falls, Part, Unguarded};
+use ade_host::Place;
 use ade_ui::{ids, toasts};
 use chrono::{Local, TimeDelta, TimeZone as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use tokio::sync::watch;
 
 use crate::support::settings::click;
-use crate::support::stored::{Stand, stand};
+use crate::support::stored::{Stand, stand, stand_at_a_host};
 use crate::support::{frame, wait_until};
 
 const LOST: &str = "Usta lost the agents for a moment";
@@ -126,6 +127,24 @@ fn a_changed_address_is_one_line_until_the_person_takes_it_away(cx: &mut TestApp
     wait_until(cx, "another change to be told", |cx| {
         told(&stand, cx).as_deref() == Some(CHANGED)
     });
+}
+
+#[gpui_kit::test]
+fn a_window_learns_that_the_socket_of_its_host_was_taken_away(cx: &mut TestAppContext) {
+    let (stand, cx) = stand_at_a_host(cx);
+    stand.opens(cx);
+    let host = stand.host.clone().unwrap();
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.hears(host.falls(), cx));
+    let socket = Place::of(&stand.folder.path().join("data")).bridge();
+    wait_until(cx, "the host to stand at its socket", |_| socket.exists());
+    assert_eq!(told(&stand, cx), None);
+    std::fs::remove_file(&socket).unwrap();
+    wait_until(cx, "the loss to be told", |cx| {
+        told(&stand, cx).as_deref() == Some(CHANGED)
+    });
+    assert!(socket.exists(), "it stands there again");
 }
 
 fn rest(minutes: i64) -> Unguarded {

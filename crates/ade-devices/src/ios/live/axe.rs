@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use ade_core::Program;
 use serde_json::Value;
 
 use super::typing::pressed;
@@ -11,7 +12,6 @@ use crate::ios::IosDevice;
 use crate::ios::panel::{Panel, panel_in};
 use crate::kept::Kept;
 use crate::live::{Act, Button, Phase, Place, Side, Touch, Turn};
-use crate::program::Program;
 
 const STILL: f32 = 0.015;
 const QUICKEST: f32 = 0.05;

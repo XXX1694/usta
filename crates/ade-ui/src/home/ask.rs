@@ -18,7 +18,7 @@ use super::keys::{Keys, Spot};
 use super::turn::{coming, words};
 use super::wants::Wants;
 use super::{Entry, PLACE};
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Change, Cockpit};
 use crate::fill;
 use crate::motion::now;
 use crate::signal::{Told, mark, spoken};
@@ -42,8 +42,15 @@ impl Ask {
         cx: &mut App,
     ) -> Self {
         let mut is_new = false;
-        let held = window.use_keyed_state(ids::HOME_ASK, cx, |_, _| {
+        let held = window.use_keyed_state(ids::HOME_ASK, cx, |_, cx| {
             is_new = true;
+            cx.subscribe(cockpit, |held: &mut Held, _, change: &Change, cx| {
+                if let Change::AnswerLost(card) = change {
+                    held.asks_again(*card);
+                    cx.notify();
+                }
+            })
+            .detach();
             Held::default()
         });
         let chosen = held.read(cx).chosen;

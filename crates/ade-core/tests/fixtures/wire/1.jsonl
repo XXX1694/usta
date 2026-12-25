@@ -10,3 +10,4 @@
 {"event":"proof","of":{"session_id":"01a2aa92-0f01-70e7-b20f-bac2fe0f87a9","asked":"Fix the rounding","began_at":"2026-12-25T00:20:28.545Z","ended_at":"2026-12-25T00:20:28.545Z","changes":[],"checks":[],"ran":[],"seen":[],"helpers":1,"said":"Готово 🦀","changed_at":"2026-12-25T00:20:28.545Z","shared":false}}
 {"event":"agent_spent","of":["01a2aa92-0f01-70e7-b20f-bac2fe0f87a9",{"agent_id":"","kind":"","model":null,"last_context_tokens":0,"tool_calls":0,"milliseconds":0}]}
 {"event":"session_deleted","of":"01a2aa92-0f01-70e7-b20f-bac2fe0f87a9"}
+{"event":"change","of":["01a2aa92-0f01-70e7-b20f-bac2fe0f87a9",{"type":"settled","to":{"status":"failed","note":{"text":"Usta closed while it worked"},"trouble":null}}]}

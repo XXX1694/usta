@@ -3,8 +3,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, BusEvent, PlanUsage, Project, ProjectId, SessionId, TaskSession, Team, Timeline,
-    TimelineChange, TraceEvent, time,
+    AgentStatus, BusEvent, EventId, PlanUsage, Project, ProjectId, SessionId, TaskSession, Team,
+    Timeline, TimelineChange, TraceEvent, time,
 };
 use chrono::{DateTime, TimeDelta, Utc};
 
@@ -33,6 +33,7 @@ pub enum Change {
     Draft(SessionId),
     Committed(SessionId),
     HistoryRenewed,
+    AnswerLost(EventId),
 }
 
 #[derive(Debug, Default)]
@@ -64,6 +65,10 @@ impl CockpitState {
             runs_since,
             ..Self::default()
         }
+    }
+
+    pub(super) fn goes_on_since_the_host_began(&mut self) {
+        self.runs_since = DateTime::<Utc>::MIN_UTC;
     }
 
     pub(super) fn as_it_stands(&self, id: SessionId) -> impl Fn(TraceEvent) -> TraceEvent + use<> {

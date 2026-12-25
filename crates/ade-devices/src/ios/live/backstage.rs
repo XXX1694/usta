@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use ade_core::Program;
+
 use super::axe::AxeHand;
 use super::fault::Fault;
 use super::link::{Helper, Wanted};
@@ -7,10 +9,10 @@ use super::own::Layout;
 use super::shots::Shots;
 use super::stream::Stream;
 use super::way::{Backstage, End, Power, Running, Stage, Way};
+use crate::error::DeviceError;
 use crate::ios::clipboard::Clipboard;
 use crate::ios::{IosDevice, QUICK, Simctl, keyboard, power_of};
 use crate::live::{Button, Grip, Pace};
-use crate::program::Program;
 
 pub(super) struct Simulated {
     pub simctl: Simctl,
@@ -108,7 +110,8 @@ impl Backstage for Simulated {
         let listed = self
             .simctl
             .simctl
-            .text(&["list", "devices", "--json"], QUICK);
+            .text(&["list", "devices", "--json"], QUICK)
+            .map_err(DeviceError::from);
         match listed.and_then(|json| power_of(&json, &self.udid)) {
             Ok(power) => power,
             Err(error) => {

@@ -149,7 +149,7 @@ fn beside(turn: Turn, side: Side, turns_over: bool) -> Turn {
 mod tests {
     use super::*;
     use crate::live::{Button, Place};
-    use crate::program::Program;
+    use ade_core::Program;
 
     fn hand(turns: &Turns, latin: bool, turns_over: bool) -> OwnHand<Vec<u8>> {
         let clipboard = Clipboard::of(Program::at("/usr/bin/false"), "udid");

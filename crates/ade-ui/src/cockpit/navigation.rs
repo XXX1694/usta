@@ -3,6 +3,7 @@ use ade_words as say;
 use gpui_kit::{Context, FocusHandle};
 
 use super::{CenterView, Cockpit, HomeKey};
+use crate::look::shelf;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PanelTab {
@@ -90,6 +91,7 @@ impl Cockpit {
         self.leave_commit(cx);
         if self.view != CenterView::Settings {
             self.view = CenterView::Settings;
+            shelf::learn_the_fonts(cx);
             cx.notify();
         }
     }

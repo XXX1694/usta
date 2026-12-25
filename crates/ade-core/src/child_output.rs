@@ -36,6 +36,14 @@ pub fn output_of(command: &mut Command) -> io::Result<Output> {
     })
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Said {
+    pub printed: Vec<u8>,
+    pub complained: Vec<u8>,
+    pub is_too_much: bool,
+    pub is_held: bool,
+}
+
 pub struct ChildOutput {
     printed: Pipe,
     complained: Pipe,
@@ -47,6 +55,17 @@ impl ChildOutput {
             printed: Pipe::from(child.stdout.take().map(OwnedFd::from)),
             complained: Pipe::from(child.stderr.take().map(OwnedFd::from)),
         }
+    }
+
+    #[must_use]
+    pub fn at_most(mut self, bytes: usize) -> Self {
+        self.printed.most = bytes;
+        self.complained.most = bytes;
+        self
+    }
+
+    pub fn is_too_much(&self) -> bool {
+        self.printed.is_too_much || self.complained.is_too_much
     }
 
     pub fn is_open(&self) -> bool {
@@ -83,7 +102,12 @@ impl ChildOutput {
         ready > 0
     }
 
-    pub fn rest(mut self) -> (Vec<u8>, Vec<u8>) {
+    pub fn rest(self) -> (Vec<u8>, Vec<u8>) {
+        let said = self.to_the_end();
+        (said.printed, said.complained)
+    }
+
+    pub fn to_the_end(mut self) -> Said {
         let (ended, before) = (Instant::now(), self.all_so_far());
         while self.is_open() {
             let has_come = self.listen(LOOK);
@@ -95,7 +119,12 @@ impl ChildOutput {
                 break;
             }
         }
-        (self.printed.said, self.complained.said)
+        Said {
+            is_too_much: self.is_too_much(),
+            is_held: self.is_open(),
+            printed: self.printed.said,
+            complained: self.complained.said,
+        }
     }
 
     fn all_so_far(&self) -> usize {
@@ -106,6 +135,8 @@ impl ChildOutput {
 struct Pipe {
     end: Option<File>,
     said: Vec<u8>,
+    most: usize,
+    is_too_much: bool,
 }
 
 impl From<Option<OwnedFd>> for Pipe {
@@ -113,6 +144,8 @@ impl From<Option<OwnedFd>> for Pipe {
         Self {
             end: end.map(File::from),
             said: Vec::new(),
+            most: usize::MAX,
+            is_too_much: false,
         }
     }
 }
@@ -133,7 +166,11 @@ impl Pipe {
         let mut part = [0; PART];
         match end.read(&mut part) {
             Ok(0) => self.end = None,
-            Ok(count) => self.said.extend_from_slice(&part[..count]),
+            Ok(count) => {
+                let room = self.most - self.said.len();
+                self.said.extend_from_slice(&part[..count.min(room)]);
+                self.is_too_much |= count > room;
+            }
             Err(error) if error.kind() == ErrorKind::Interrupted => {}
             Err(_) => self.end = None,
         }

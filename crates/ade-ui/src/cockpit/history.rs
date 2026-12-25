@@ -5,12 +5,15 @@ use ade_core::{
     BusEvent, BusRecv, LastPage, Page, SessionId, Store, StoreError, TaskSession, TraceEvent,
     Writes,
 };
+use ade_host::{Link, card_of};
 use ade_words as say;
-use gpui_kit::{AppContext as _, Context};
+use gpui_kit::{AppContext as _, Context, Window};
 
-use super::pages::{newest, settled};
+use super::pages::newest;
 use super::{Change, Cockpit, Trouble};
+use crate::pen::Pen;
 
+const BACK_WITHIN: Duration = Duration::from_secs(5);
 const RESYNC_DELAY: Duration = Duration::from_millis(400);
 const WRITTEN_WITHIN: Duration = Duration::from_millis(100);
 
@@ -33,8 +36,10 @@ fn whole(events: Vec<TraceEvent>) -> LastPage {
 
 impl Cockpit {
     pub fn use_store(&mut self, store: Arc<Store>, cx: &mut Context<Self>) {
+        self.pen = Some(Pen::Own(Arc::clone(&store)));
         self.store = Some(store);
         self.read_unsent(cx);
+        self.read_the_ports(cx);
         self.hydrate_pins(cx);
         self.refresh_earlier(cx);
         for shown in self.in_use() {
@@ -42,18 +47,94 @@ impl Cockpit {
         }
     }
 
+    fn tells_when_the_host_is_away(&mut self, host: &Link, cx: &mut Context<Self>) {
+        let mut trouble = host.trouble();
+        self.keeping._host = cx.spawn(async move |this, cx| {
+            while trouble.wait_for(Option::is_some).await.is_ok() {
+                cx.background_executor().timer(BACK_WITHIN).await;
+                if trouble.borrow_and_update().is_none() {
+                    continue;
+                }
+                let told = Trouble::new("host-away", say::host::away(), say::host::tries_again());
+                let is_told = this.update(cx, |this, cx| this.report(told, cx));
+                let is_back = trouble.wait_for(Option::is_none).await;
+                if is_told.is_err() || is_back.is_err() {
+                    return;
+                }
+            }
+        });
+    }
+
+    pub fn write_at_the_host(&mut self, host: Arc<Link>, cx: &mut Context<Self>) {
+        self.tells_when_the_host_is_away(&host, cx);
+        let (mut missed, mut lost) = (host.missed(), host.lost());
+        self.keeping._lost = cx.spawn(async move |this, cx| {
+            let mut told = 0;
+            while lost.changed().await.is_ok() {
+                let all = lost.borrow_and_update().clone();
+                let new = all.get(told..).unwrap_or_default();
+                told = all.len();
+                if this.update(cx, |this, cx| this.lost(new, cx)).is_err() {
+                    return;
+                }
+            }
+        });
+        self.pen = Some(Pen::AtTheHost(host));
+        self.state.goes_on_since_the_host_began();
+        self.keeping._missed = cx.spawn(async move |this, cx| {
+            while missed.changed().await.is_ok() {
+                if this.update(cx, |this, cx| this.resync(cx)).is_err() {
+                    return;
+                }
+            }
+        });
+    }
+
+    fn lost(&mut self, words: &[BusEvent], cx: &mut Context<Self>) {
+        for word in words {
+            let BusEvent::Reply(reply) = word else {
+                continue;
+            };
+            let session = reply.session_id();
+            let is_asked = |row: &&Arc<TraceEvent>| {
+                row.awaits_user() && card_of(row).map(|(number, _)| number) == reply.request_id()
+            };
+            let timeline = self.state.timeline(session);
+            let card = timeline.and_then(|timeline| timeline.told_events().find(is_asked));
+            if let Some(card) = card.map(|card| card.id) {
+                cx.emit(Change::AnswerLost(card));
+                let key = format!("lost-answer-{session}");
+                self.report(
+                    Trouble::new(key, say::host::answer_lost(), say::host::answer_again()),
+                    cx,
+                );
+            }
+        }
+    }
+
+    pub fn finds_what_runs_at(
+        &mut self,
+        host: &Arc<Link>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        for seen in host.there() {
+            self.terminals.update(cx, |terminals, cx| {
+                terminals.finds(host, seen, window, cx);
+            });
+        }
+        cx.notify();
+    }
+
     pub(super) fn load_history(&mut self, id: SessionId, cx: &mut Context<Self>) {
         let Some(store) = self.store.clone() else {
             return;
         };
-        let shown = self
-            .state
-            .timeline(id)
-            .is_some_and(|timeline| !timeline.is_empty());
+        let shown = self.shows_something_of(id);
         self.look_for_earlier(id);
         self.read_what_was_before(id, cx);
         self.read_the_proof(id, cx);
-        if shown || !self.loaded.insert(id) {
+        if shown && !self.is_at_a_host() || !self.loaded.insert(id) {
             return;
         }
         let read = cx.background_spawn(async move { newest(&store, id) });
@@ -82,11 +163,8 @@ impl Cockpit {
     }
 
     fn show_history(&mut self, id: SessionId, last: LastPage, cx: &mut Context<Self>) {
-        let shown = self
-            .state
-            .timeline(id)
-            .is_some_and(|timeline| !timeline.is_empty());
-        if shown {
+        let shown = self.shows_something_of(id);
+        if shown && !self.is_at_a_host() {
             self.look_for_earlier(id);
             return;
         }
@@ -94,6 +172,9 @@ impl Cockpit {
             return;
         }
         self.pages.opens(id, &last);
+        if shown {
+            return self.retell(id, last, cx);
+        }
         let LastPage {
             page,
             crew,
@@ -101,8 +182,9 @@ impl Cockpit {
             outputs,
             ..
         } = last;
-        let batch = settled(page.events)
-            .map(|event| BusRecv::Event(BusEvent::Trace(event)))
+        let events = page.events.into_iter().map(self.state.as_it_stands(id));
+        let batch = events
+            .map(|event| BusRecv::Event(BusEvent::Trace(Arc::new(event))))
             .collect();
         self.receive(batch, cx);
         self.state.know_what_was_before(id, crew, steps, outputs);
@@ -204,14 +286,27 @@ impl Cockpit {
         self.skipped = 0;
         self.receive(batch, cx);
         for (id, last) in traces {
-            let Some(is_cut) = self.state.retell(id, last) else {
-                continue;
-            };
-            if is_cut {
-                self.begins_anew(id);
-            }
-            cx.emit(Change::TimelineTrimmed(id));
-            cx.notify();
+            self.retell(id, last, cx);
         }
+    }
+
+    fn retell(&mut self, id: SessionId, stored: LastPage, cx: &mut Context<Self>) {
+        let Some(is_cut) = self.state.retell(id, stored) else {
+            return;
+        };
+        if is_cut {
+            self.begins_anew(id);
+        }
+        cx.emit(Change::TimelineTrimmed(id));
+        cx.notify();
+    }
+
+    fn is_at_a_host(&self) -> bool {
+        self.pen.as_ref().is_some_and(Pen::is_at_the_host)
+    }
+
+    fn shows_something_of(&self, id: SessionId) -> bool {
+        let timeline = self.state.timeline(id);
+        timeline.is_some_and(|timeline| !timeline.is_empty())
     }
 }

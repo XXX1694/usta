@@ -2,13 +2,13 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use ade_core::Program;
 use serde_json::Value;
 
 use super::ui::read_page;
 use super::{AXE_HINT, SLOW};
 use crate::error::DeviceError;
 use crate::kept::Kept;
-use crate::program::Program;
 
 const QUESTION: &str = "describe-ui";
 const MOST_SERVES: usize = 4;

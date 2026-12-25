@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{
-    AgentKind, AgentStatus, BusEvent, BusRecv, Cause, GateStatus, Line, Project, ProjectId,
+    AgentKind, AgentStatus, BusEvent, BusRecv, Cause, Line, Project, ProjectId, SessionChange,
     SessionId, TaskSession, Trouble, reordered,
 };
 use ade_words::Told;
@@ -46,6 +46,20 @@ impl Cockpit {
             bus.publish(event.clone());
         }
         self.receive(vec![BusRecv::Event(event)], cx);
+    }
+
+    pub(super) fn change(&mut self, id: SessionId, change: &SessionChange, cx: &mut Context<Self>) {
+        let known = self.state.session(id);
+        let Some(session) = known.and_then(|known| change.on(known)) else {
+            return;
+        };
+        let session = BusEvent::Session(Arc::new(session));
+        let host = self.pen.as_ref().filter(|pen| pen.is_at_the_host());
+        let Some(bus) = self.bus.as_ref().filter(|_| host.is_some()) else {
+            return self.dispatch(session, cx);
+        };
+        bus.publish(BusEvent::Change(id, Arc::new(change.clone())));
+        self.receive(vec![BusRecv::Event(session)], cx);
     }
 
     pub fn register_project(&mut self, project: Project, cx: &mut Context<Self>) -> ProjectId {
@@ -277,6 +291,7 @@ impl Cockpit {
                 let note = Told::RunningInTheTerminal;
                 self.settle_with(session, AgentStatus::Idle, note, cut, cx);
             }
+            TerminalsEvent::AgentFound(_) => cx.notify(),
             TerminalsEvent::AgentPrinted(session) => self.agent_printed(session, cx),
             TerminalsEvent::AgentMoved(session) => self.look_for_a_question(session, cx),
             TerminalsEvent::AgentTypedTo(session) => self.look_after_a_key(session, cx),
@@ -287,7 +302,7 @@ impl Cockpit {
             }
             TerminalsEvent::AgentFailed(session) => self.agent_failed(session, cx),
             TerminalsEvent::AgentClosed(session) => self.release_device(session, cx),
-            TerminalsEvent::NotTyped(session) => self.was_not_typed(session, cx),
+            TerminalsEvent::NotTyped(session, bytes) => self.was_not_typed(session, bytes, cx),
         }
     }
 
@@ -320,26 +335,11 @@ impl Cockpit {
         trouble: Option<Trouble>,
         cx: &mut Context<Self>,
     ) {
-        let Some(current) = self.state.session(id) else {
-            return;
+        let settled = SessionChange::Settled {
+            status,
+            note: note.into(),
+            trouble,
         };
-        let note = note.into();
-        if current.agent_status == status
-            && current.activity.as_deref() == Some(note.text())
-            && current.trouble == trouble
-        {
-            return;
-        }
-        let mut session = TaskSession::clone(current);
-        session.agent_status = status;
-        session.may_have_come_to_rest(current.agent_status);
-        if status.is_ended() && session.gate_status == GateStatus::Running {
-            session.gate_status = GateStatus::NotRun;
-        }
-        session.does(note);
-        session.asks_for_nothing();
-        session.trouble = trouble;
-        session.touch();
-        self.dispatch(BusEvent::Session(Arc::new(session)), cx);
+        self.change(id, &settled, cx);
     }
 }

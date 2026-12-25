@@ -36,7 +36,7 @@ pub(crate) fn nested() -> Div {
         .items_start()
         .pl(space::S4)
         .pt(space::S1)
-        .pb(sheet::HALF)
+        .pb(sheet::half())
 }
 
 pub(crate) fn report(

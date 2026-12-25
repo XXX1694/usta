@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_core::{BusEvent, ProjectId, SessionId, TaskSession};
+use ade_core::{ProjectId, SessionChange, SessionId, TaskSession};
 use ade_git::{GitError, Watch};
 use gpui_kit::{AppContext as _, Context, Task};
 use tokio::sync::mpsc::unbounded_channel;
@@ -313,22 +313,17 @@ impl Cockpit {
         };
         let branch = view.branch_label();
         let stat = view.stat();
-        let behind: Vec<TaskSession> = self
+        let behind: Vec<SessionId> = self
             .state
             .sessions()
             .iter()
             .filter(|session| session.project_root == root && session.is_active())
             .filter(|session| !self.left_its_worktree(session))
-            .filter(|session| {
-                session.branch.as_deref() != Some(branch.as_str()) || session.diff != stat
-            })
-            .map(|session| TaskSession::clone(session))
+            .map(|session| session.id)
             .collect();
-        for mut session in behind {
-            session.branch = Some(branch.clone());
-            session.diff = stat;
-            session.touch();
-            self.dispatch(BusEvent::Session(Arc::new(session)), cx);
+        let seen = SessionChange::Git { branch, diff: stat };
+        for id in behind {
+            self.change(id, &seen, cx);
         }
     }
 

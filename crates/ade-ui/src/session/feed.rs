@@ -132,6 +132,10 @@ impl SessionView {
                 }
             }
             Change::Session(session) => self.clock_work(session, cx),
+            Change::AnswerLost(card) => {
+                self.replied.remove(&card);
+                self.remeasure(0, usize::MAX);
+            }
             Change::SessionRemoved(session) => {
                 self.drafts.forget(session);
                 self.shelf.forget(session);
