@@ -121,7 +121,7 @@ impl<H: Hears> Holder<H> {
             }
             if let Some(ChildEvent::Exited(status)) = self.pty.next_child_event() {
                 while self.reads(&mut buffer) > 0 {}
-                break Some(status);
+                break status;
             }
             self.reads(&mut buffer);
             if let Err(error) = self.writes() {
