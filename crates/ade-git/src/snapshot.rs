@@ -98,6 +98,26 @@ fn committed_at(repo: &gix::Repository, id: gix::ObjectId) -> Option<i64> {
     Some(commit.time().ok()?.seconds)
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Tip {
+    pub branch: Option<String>,
+    pub head: String,
+    pub is_sent: bool,
+}
+
+pub fn tip(root: &Path) -> Result<Option<Tip>, GitError> {
+    let repo = repo::open(root)?;
+    let Some(head) = repo.head()?.id().map(|id| id.detach()) else {
+        return Ok(None);
+    };
+    let tracking = tracking(&repo, Some(head))?;
+    Ok(Some(Tip {
+        branch: repo::branch(&repo)?,
+        head: head.to_string(),
+        is_sent: tracking.is_some_and(|found| found.ahead == 0),
+    }))
+}
+
 pub fn ahead_of(root: &Path, base: &str) -> Result<u32, GitError> {
     ahead(&repo::open(root)?, base)
 }

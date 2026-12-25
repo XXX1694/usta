@@ -11,6 +11,7 @@ use ade_core::{
     QueueTaskId, QueuedTask, SessionId, Store, StoreAsk, TaskSession, TerminalId, TraceEvent,
     TracePayload, Unsent, UserReply, WindowId,
 };
+use ade_forge::Doors;
 use ade_host::Letters;
 use ade_host::launch::{From, Kit};
 use ade_host::wire::{LedgerIs, Outfit, Spawn, ToHost, ToWindow};
@@ -53,10 +54,16 @@ echo "$PWD $*" >> '@ROOT@/started'
 hook notify SessionStart ',"source":"startup"'
 echo ready
 while IFS= read -r line; do
+  while case "$line" in *201~*) false ;; *200~*) true ;; *) false ;; esac && IFS= read -r more; do
+    line="$line
+$more"
+  done
   printf '%s\n' "$line" >> '@ROOT@/raw'
   text="$(printf '%s' "$line" | sed 's/.*200~//; s/.\[201~.*//')"
-  echo "$text" >> '@ROOT@/heard'
-  hook notify UserPromptSubmit ",\"prompt\":\"$text\""
+  printf '%s' "$text" | tr '\n' '\t' >> '@ROOT@/heard'
+  echo >> '@ROOT@/heard'
+  quoted="$(printf '%s' "$text" | sed 's/"/\\"/g' | awk 'NR > 1 { printf "\\n" } { printf "%s", $0 }')"
+  hook notify UserPromptSubmit ",\"prompt\":\"$quoted\""
   case "$text" in
   *crash*) exit 3 ;;
   continue)
@@ -136,6 +143,16 @@ while IFS= read -r line; do
       fi
     done
     ;;
+  *'failed on PR'*)
+    if [ -x '@ROOT@/mends' ]; then
+      '@ROOT@/mends' >> '@ROOT@/mended' 2>&1
+    elif [ ! -e '@ROOT@/gives-up' ]; then
+      echo "$text" >> kept.txt
+      git add kept.txt
+      git commit -qm "fix: what the check found"
+      git update-ref refs/remotes/origin/splits HEAD
+    fi
+    ;;
   *asks*) hook ask PermissionRequest ',"tool_name":"Bash","tool_input":{"command":"make harbour"}' >> '@ROOT@/answers' ;;
   esac
   echo "$text" >> result.txt
@@ -151,15 +168,16 @@ pub struct Yard {
     replies: u64,
 }
 
-fn executable(file: &Path, text: &str) {
+pub fn executable(file: &Path, text: &str) {
     fs::write(file, text).unwrap();
     fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
-pub fn git(folder: &Path, args: &[&str]) {
+pub fn git(folder: &Path, args: &[&str]) -> String {
     let done = Command::new("git").current_dir(folder).args(args).output();
     let done = done.unwrap();
     assert!(done.status.success(), "{args:?}: {done:?}");
+    String::from_utf8_lossy(&done.stdout).trim().to_owned()
 }
 
 pub fn a_folder_with_a_shop() -> (tempfile::TempDir, Project) {
@@ -201,7 +219,14 @@ impl Yard {
     }
 
     pub async fn over(folder: tempfile::TempDir, shop: Project) -> Self {
-        let house = House::keeping(folder).await;
+        Self::in_the_house(House::keeping(folder).await, shop).await
+    }
+
+    pub async fn with(folder: tempfile::TempDir, shop: Project, doors: Arc<dyn Doors>) -> Self {
+        Self::in_the_house(House::keeping_with(folder, doors).await, shop).await
+    }
+
+    async fn in_the_house(house: House, shop: Project) -> Self {
         let mut window = house.lets_in(WindowId::new()).await;
         let mut ledger = window.welcome.ledger.clone();
         while ledger != LedgerIs::Open {

@@ -62,7 +62,7 @@ ru = "Это изменит весь Mac, а не только проект."
 
 [unchecked]
 en = "Nobody has checked what it does."
-ru = "Что он делает, никто не проверял."
+ru = "Что внутри, никто не проверял."
 
 [shows_secrets]
 en = "The agent will see what is in them."
@@ -528,8 +528,8 @@ en = "Sending data"
 ru = "Отправляет данные"
 
 [to_run_from_internet]
-en = "run a script from the internet"
-ru = "выполнить скрипт из интернета"
+en = "download from the internet and run it at once"
+ru = "скачать из интернета и сразу выполнить"
 
 [now_run_from_internet]
 en = "Running a script from the internet"

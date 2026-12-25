@@ -12,6 +12,7 @@ pub mod enclosed;
 pub mod error;
 pub mod fact;
 pub mod forge;
+pub mod gist;
 pub mod given;
 pub mod guard;
 pub mod handoff;

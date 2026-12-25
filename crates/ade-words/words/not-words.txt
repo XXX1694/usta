@@ -51,6 +51,7 @@ ade-core/src/deeds/table.rs
 ade-core/src/demo
 ade-core/src/disk.rs
 ade-core/src/given.rs
+ade-core/src/guard/downloaded.rs
 ade-core/src/guard/foreign.rs
 ade-core/src/handoff.rs
 ade-core/src/journal
@@ -155,7 +156,6 @@ ade-ui/src/fault/git/asks.rs
 ade-ui/src/stage/forge.rs
 ade-ui/src/fault/report.rs
 ade-ui/src/field/rows.rs
-ade-ui/src/forge/asks.rs
 ade-ui/src/gallery
 ade-ui/src/glass/buffer.rs
 ade-ui/src/glass/metal.rs

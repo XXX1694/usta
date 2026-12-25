@@ -15,6 +15,7 @@ mod ports;
 mod project;
 mod queue;
 mod renew;
+mod repair;
 mod requests;
 mod session;
 mod spending;
@@ -195,6 +196,8 @@ impl Store {
                 | BusEvent::Proof(_)
                 | BusEvent::AgentSpent(..)
                 | BusEvent::Forge(..)
+                | BusEvent::Mends(..)
+                | BusEvent::Mending(..)
                 | BusEvent::Change(..)
                 | BusEvent::QueueTask(_)
                 | BusEvent::QueueTaskRemoved(_)

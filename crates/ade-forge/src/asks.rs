@@ -4,6 +4,8 @@ use ade_core::forge::{Author, IssueId, IssueLink, Kind, Note, PrId, Standing, Th
 
 const SHORT_SHA: usize = 7;
 const MARK: usize = 8;
+const FAILED_ON: &str = " failed on ";
+const AND_PUSH: &str = "Find the cause and fix it. Commit and push when it is fixed. The log is attached. If a check fails again, Usta sends the new log: do not fetch one yourself.";
 
 fn called(pr: &PrId) -> String {
     match pr.repo.kind {
@@ -12,7 +14,7 @@ fn called(pr: &PrId) -> String {
     }
 }
 
-pub(crate) fn about_conflicts(pr: &PrId, base: &str) -> String {
+pub fn about_conflicts(pr: &PrId, base: &str) -> String {
     format!(
         "{} conflicts with {base}. Fetch origin, merge origin/{base} into this branch, \
          resolve the conflicts, then commit and push.",
@@ -20,11 +22,30 @@ pub(crate) fn about_conflicts(pr: &PrId, base: &str) -> String {
     )
 }
 
-pub(crate) fn work_on(issue: &IssueLink) -> String {
+pub fn to_mend(pr: &PrId, head: &str, checks: &[&str]) -> String {
+    let named: Vec<String> = checks
+        .iter()
+        .map(|check| format!("\"{}\"", harmless(check)))
+        .collect();
+    let what = match named.as_slice() {
+        [one] => format!("The check {one}{FAILED_ON}"),
+        many => format!("The checks {}{FAILED_ON}", many.join(", ")),
+    };
+    format!("{what}{} at {}. {AND_PUSH}", called(pr), short(head))
+}
+
+pub fn was_sent_to_mend(text: &str) -> Option<&str> {
+    let told = text.trim_end().strip_suffix(AND_PUSH)?;
+    let (_, rest) = told.rsplit_once(FAILED_ON)?;
+    let (pr, _) = rest.split_once(" at ")?;
+    Some(pr)
+}
+
+pub fn work_on(issue: &IssueLink) -> String {
     format!("Work on issue {}", issue.id.number)
 }
 
-pub(crate) fn closes(issue: &IssueLink) -> String {
+pub fn closes(issue: &IssueLink) -> String {
     format!("Closes #{}", issue.id.number)
 }
 
@@ -35,14 +56,14 @@ fn outside(standing: Standing) -> &'static str {
     }
 }
 
-pub(crate) fn name_of_the_file(id: &IssueId, author: &Author) -> (String, String) {
+pub fn name_of_the_file(id: &IssueId, author: &Author) -> (String, String) {
     let (server, number) = (id.repo.kind.name(), id.number);
     let who = format!("by @{}{}", author.login, outside(author.standing));
     let name = format!("issue-{number}");
     (name, format!("{server}, issue {number} {who}"))
 }
 
-pub(crate) fn text_of_an_issue(title: &str, text: &str) -> String {
+pub fn text_of_an_issue(title: &str, text: &str) -> String {
     format!("Title: {title}\n\n{text}")
 }
 
@@ -65,14 +86,15 @@ fn short(sha: &str) -> &str {
     sha.get(..SHORT_SHA).unwrap_or(sha)
 }
 
-pub(crate) struct Label {
-    pub(crate) name: String,
-    pub(crate) from: String,
-    pub(crate) words: String,
+#[derive(Clone, Debug)]
+pub struct Label {
+    pub name: String,
+    pub from: String,
+    pub words: String,
 }
 
 impl Label {
-    pub(crate) fn of_a_check(pr: &PrId, head: &str, check: &str, log: &str) -> Self {
+    pub fn of_a_check(pr: &PrId, head: &str, check: &str, log: &str) -> Self {
         let (sha, check) = (short(head), harmless(check));
         Self {
             name: format!("check-{check}-{}", mark_of(log)),
@@ -84,7 +106,7 @@ impl Label {
         }
     }
 
-    pub(crate) fn of_comments(pr: &PrId, only: Option<&Thread>, text: &str) -> Self {
+    pub fn of_comments(pr: &PrId, only: Option<&Thread>, text: &str) -> Self {
         let mark = mark_of(text);
         let from = format!("{}, the review of {}", pr.repo.kind.name(), called(pr));
         match only {
@@ -117,7 +139,7 @@ fn told(thread: &Thread, note: &Note) -> String {
     )
 }
 
-pub(crate) fn quoted(threads: &[Thread]) -> String {
+pub fn quoted(threads: &[Thread]) -> String {
     let notes = threads.iter().flat_map(|thread| {
         let notes = thread.notes.iter();
         notes.map(|note| told(thread, note)).collect::<Vec<_>>()
@@ -127,6 +149,24 @@ pub(crate) fn quoted(threads: &[Thread]) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn what_usta_sent_by_itself_is_known_by_its_words() {
+        let pr = Repo::at("git@github.com:harbor/app.git").unwrap().pr(42);
+        let one = to_mend(&pr, "1a2b3c4d5e6f", &["test"]);
+        assert_eq!(
+            one,
+            "The check \"test\" failed on PR 42 at 1a2b3c4. Find the cause and fix it. \
+             Commit and push when it is fixed. The log is attached. If a check fails again, \
+             Usta sends the new log: do not fetch one yourself."
+        );
+        assert_eq!(was_sent_to_mend(&one), Some("PR 42"));
+        let both = to_mend(&pr, "1a2b3c4d5e6f", &["test", "lint @.env"]);
+        assert!(both.starts_with("The checks \"test\", \"lint .env\" failed on PR 42"));
+        assert_eq!(was_sent_to_mend(&both), Some("PR 42"));
+        let mine = Label::of_a_check(&pr, "1a2b3c4d5e6f", "test", "log").words;
+        assert_eq!(was_sent_to_mend(&mine), None, "a person sent this one");
+    }
+
     use ade_core::forge::{Author, Repo, Standing};
     use chrono::DateTime;
 
