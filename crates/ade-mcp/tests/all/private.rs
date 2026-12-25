@@ -85,7 +85,7 @@ async fn a_password_goes_through_hooks_card_and_tool_without_being_written() {
     let session = TaskSession::new("Sign in", "", "/work/harbor_app");
     bus.publish_session(session.clone());
     let hooks = Arc::new(Hooks {
-        port: bridge.port(),
+        port: bridge.port().unwrap(),
         token: bridge.token().to_owned(),
         session: session.id.to_string(),
     });
