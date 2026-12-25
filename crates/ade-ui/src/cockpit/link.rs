@@ -1,9 +1,10 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use ade_core::{
-    AgentKind, Effort, PermissionMode, SessionChange, SessionId, TaskSession, UserReply, time,
+    AgentKind, Effort, PermissionMode, SessionChange, SessionId, TaskSession, TimelineItem,
+    TracePayload, UserReply, time,
 };
 use chrono::{DateTime, Utc};
 use gpui_kit::{App, Context};
@@ -17,6 +18,9 @@ use crate::motion;
 const SHIFT_TAB: &str = "\u{1b}[Z";
 const ESCAPE: &str = "\u{1b}";
 const STOP_PAUSE: Duration = Duration::from_secs(1);
+const DELETES_A_LINE: &str = "\u{15}";
+const LEAST_WIDTH: usize = 40;
+const MOST_LINES: usize = 1_000;
 const WITH_AUTO: [PermissionMode; 4] = [
     PermissionMode::Default,
     PermissionMode::AcceptEdits,
@@ -54,10 +58,18 @@ pub(super) struct AgentLinks {
     pub(super) sent: HashMap<SessionId, Sent>,
     pub(super) on_screen: OnScreen,
     stopped: HashMap<SessionId, Instant>,
+    given_back: HashSet<SessionId>,
     queued: HashMap<SessionId, usize>,
     pub(super) answering: Option<SessionId>,
     pub(super) begun: Option<SessionId>,
     auto: Option<bool>,
+}
+
+fn lines_taken_by(text: &str) -> usize {
+    let lines = text.lines();
+    lines
+        .map(|line| line.chars().count() / LEAST_WIDTH + 1)
+        .sum()
 }
 
 impl AgentLinks {
@@ -70,6 +82,7 @@ impl AgentLinks {
             self.answering = None;
         }
         self.stopped.remove(&id);
+        self.given_back.remove(&id);
         self.queued.remove(&id);
     }
 }
@@ -106,6 +119,32 @@ impl Cockpit {
                     || self.links.auto == Some(true)
             })
             .collect()
+    }
+
+    pub fn offers_auto(&self, id: SessionId) -> bool {
+        let asks_a_person = self.state.session(id).is_some_and(|session| {
+            session.agent == AgentKind::Claude
+                && matches!(
+                    session.permission_mode,
+                    PermissionMode::Default | PermissionMode::AcceptEdits
+                )
+        });
+        asks_a_person && self.links.auto != Some(false)
+    }
+
+    pub(crate) fn waits_for_auto(&mut self, id: SessionId) {
+        let Some(session) = self.state.session(id) else {
+            return;
+        };
+        let nothing_changes = WITHOUT_AUTO.len();
+        let ask = ModeAsk {
+            from: session.permission_mode,
+            to: PermissionMode::Auto,
+            presses: nothing_changes,
+            at: time::now(),
+            retried: true,
+        };
+        self.links.asks.insert(id, ask);
     }
 
     pub fn has_open_card(&self, id: SessionId) -> bool {
@@ -174,8 +213,27 @@ impl Cockpit {
         if let (false, Some(view)) = (just_sent, view) {
             view.update(cx, |view, cx| view.type_text(ESCAPE, cx));
             self.links.stopped.insert(id, now);
+            self.links.given_back.insert(id);
         }
         true
+    }
+
+    pub(super) fn clears_what_was_given_back(&mut self, id: SessionId) -> Option<String> {
+        if !self.links.given_back.remove(&id) {
+            return None;
+        }
+        let last = self.state.timeline(id).and_then(|timeline| {
+            let mut told = timeline.items().iter().rev();
+            told.find_map(|item| match item {
+                TimelineItem::Prompt(event) => match &event.payload {
+                    TracePayload::Text { text } => Some(lines_taken_by(text)),
+                    _ => None,
+                },
+                _ => None,
+            })
+        });
+        let lines = last.unwrap_or(1).min(MOST_LINES);
+        Some(DELETES_A_LINE.repeat(lines * 2))
     }
 
     pub fn note_queued(&mut self, id: SessionId, count: usize) {
