@@ -131,6 +131,7 @@ impl Cockpit {
             .chain(busy)
             .chain(self.slots.arriving.iter().copied())
             .chain(self.state.queue().keep_their_copies())
+            .chain(self.state.ways().keep_their_copies())
             .map(|id| id.to_string())
             .collect();
         Holders::now(in_use)

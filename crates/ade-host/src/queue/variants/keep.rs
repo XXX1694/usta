@@ -58,6 +58,17 @@ impl Copy {
         retired
     }
 
+    fn is_taken_away(&self) -> Result<Keepsake, GitError> {
+        let pool = self.pool()?.ok_or(GitError::NoSuchSlot(0))?;
+        let copy = pool.copy_of(&self.holder)?;
+        let (index, _) = copy.ok_or(GitError::NoSuchSlot(0))?;
+        let kept = pool.takes_away(index, &self.holder, &self.base, |path| {
+            self.yard.takes_its_hooks_from(path);
+        });
+        self.yard.frees_the_ports();
+        kept
+    }
+
     fn comes_back(&self, kept: &Kept) -> Result<Back, GitError> {
         let Yard {
             root, home, limit, ..
@@ -79,6 +90,17 @@ impl Copy {
             ade_git::forget_branch(&self.yard.root, branch, head)?;
         }
         Ok(())
+    }
+}
+
+fn kept_until(kept: Keepsake, leaves_at: DateTime<Utc>) -> Kept {
+    Kept {
+        point: kept.point,
+        print: kept.print,
+        left_out: kept.left_out,
+        branch: kept.branch,
+        head: kept.head,
+        leaves_at,
     }
 }
 
@@ -164,16 +186,7 @@ impl Drive {
                 return;
             };
             match kept {
-                Ok(Some(kept)) => {
-                    variant.kept = Some(Kept {
-                        point: kept.point,
-                        print: kept.print,
-                        left_out: kept.left_out,
-                        branch: kept.branch,
-                        head: kept.head,
-                        leaves_at: chosen_at + LIES_FOR,
-                    });
-                }
+                Ok(Some(kept)) => variant.kept = Some(kept_until(kept, chosen_at + LIES_FOR)),
                 Ok(None) => variant.folder = Folder::WithThePerson,
                 Err(why) => variant.folder = Folder::Stays(WhyStays::Failed(why)),
             }
@@ -237,6 +250,35 @@ impl Drive {
         self.variants.changes(id, |group| {
             if let Some(variant) = group.variant_mut(no) {
                 variant.folder = folder;
+            }
+        });
+    }
+
+    pub(super) fn takes_away(&mut self, id: VariantGroupId, no: u8) {
+        self.does((id, no), move |copy| {
+            let kept = copy.is_taken_away().map_err(|error| error.to_string());
+            News::TakenAway(id, no, kept)
+        });
+    }
+
+    pub(super) fn was_taken_away(
+        &mut self,
+        id: VariantGroupId,
+        no: u8,
+        how: Result<Keepsake, String>,
+        now: DateTime<Utc>,
+    ) {
+        self.variants.busy.remove(&(id, no));
+        self.variants.changes(id, |group| {
+            let Some(variant) = group.variant_mut(no) else {
+                return;
+            };
+            match how {
+                Ok(kept) => {
+                    variant.kept = Some(kept_until(kept, now));
+                    variant.folder = Folder::Gone(now);
+                }
+                Err(why) => variant.folder = Folder::Stays(WhyStays::Failed(why)),
             }
         });
     }

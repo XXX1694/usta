@@ -226,6 +226,7 @@ impl Drive {
             }
             News::Kept(id, no, kept) => self.was_kept(id, no, kept),
             News::Retired(id, no, how) => self.was_retired(id, no, how, time::now()),
+            News::TakenAway(id, no, how) => self.was_taken_away(id, no, how, time::now()),
             News::CameBack(id, no, back) => self.came_back(id, no, back).await,
             News::Forgotten(id, no) => self.was_forgotten(id, no).await,
             News::IsFree(id, no) => drop(self.variants.busy.remove(&(id, no))),

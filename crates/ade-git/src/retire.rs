@@ -1,3 +1,5 @@
+use std::fs;
+use std::io::ErrorKind;
 use std::path::Path;
 
 use crate::checkpoint::{Checkpoints, Keepsake};
@@ -51,6 +53,18 @@ fn has_loose_commits(path: &Path) -> Result<bool, GitError> {
     Ok(Git::at(path).run(&holders)?.is_empty())
 }
 
+fn move_out(from: &Path, to: &Path, file: &str) -> Result<(), GitError> {
+    let file = repo::relative(file)?;
+    let target = to.join(file);
+    if let Some(above) = target.parent() {
+        fs::create_dir_all(above)?;
+    }
+    match fs::rename(from.join(file), target) {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(error.into()),
+        _ => Ok(()),
+    }
+}
+
 pub fn forget_branch(project: &Path, branch: &str, head: &str) -> Result<bool, GitError> {
     let branch = repo::revision(branch)?;
     let git = Git::at(project);
@@ -72,7 +86,43 @@ pub fn forget_branch(project: &Path, branch: &str, head: &str) -> Result<bool, G
     git.succeeds(&["branch", "--quiet", "-D", branch])
 }
 
+const KEPT_BRANCH: &str = "task/kept";
+
 impl Pool {
+    pub fn takes_away(
+        &self,
+        index: u8,
+        holder: &str,
+        rests_on: &str,
+        leave: impl Fn(&Path),
+    ) -> Result<Keepsake, GitError> {
+        let _guard = self.lock()?;
+        let path = self.existing(index)?;
+        let lease = lease::read(&self.lease_path(index))?;
+        let is_its_own = lease.is_some_and(|lease| lease.holder == holder);
+        if !is_its_own || somebody_stands_in(&path) {
+            return Err(GitError::SlotTaken(index));
+        }
+        if has_loose_commits(&path)? {
+            let branch = snapshot::free_branch(&self.repo, KEPT_BRANCH)?;
+            Git::at(&path).run(&["switch", "--quiet", "-c", &branch])?;
+        }
+        self.takes_its_own_away(index, &path)?;
+        leave(&path);
+        let points = Checkpoints::of(&path, holder)?;
+        let mut kept = points.keep_for_long(&self.repo, rests_on)?;
+        let own = self.sieve(index, &path).finds()?;
+        if !own.is_empty() || !kept.left_out.is_empty() {
+            let place = self.place_for(&path)?;
+            own.move_to(&path, &place)?;
+            for file in std::mem::take(&mut kept.left_out) {
+                move_out(&path, &place, file.trim_end_matches('/'))?;
+            }
+        }
+        self.tears_down_what_is_saved(index, &path)?;
+        Ok(kept)
+    }
+
     fn why_it_stays(
         &self,
         (index, path): (u8, &Path),

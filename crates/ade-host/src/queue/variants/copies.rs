@@ -1,3 +1,4 @@
+use ade_core::variants::LEAST_SPACE;
 use ade_core::{GroupHeld, SessionId, VariantGroupId, time};
 use ade_git::{CommitId, GitError, Holders, Pool, Wanted};
 use chrono::TimeDelta;
@@ -8,7 +9,6 @@ use crate::copies::{Yard, branch_of_a_session};
 use crate::queue::Word;
 use crate::queue::drive::Drive;
 
-pub(super) const LEAST_SPACE: u64 = 15 * 1024 * 1024 * 1024;
 const ASKS_AGAIN_AFTER: TimeDelta = TimeDelta::seconds(60);
 
 struct Wants {

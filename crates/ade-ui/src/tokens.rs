@@ -22,6 +22,7 @@ pub mod shelf;
 pub mod team;
 pub mod toc;
 pub mod usage;
+pub mod variants;
 pub mod waits;
 pub mod welcome;
 

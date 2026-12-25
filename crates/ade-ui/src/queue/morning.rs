@@ -54,7 +54,7 @@ fn dollars(cost: &Cost) -> Option<f64> {
     cost.dollars.filter(|dollars| *dollars >= LEAST_TOLD)
 }
 
-fn written(dollars: f64) -> String {
+pub(crate) fn written(dollars: f64) -> String {
     format!("{dollars:.2}").replace('.', say::units::decimal_point())
 }
 

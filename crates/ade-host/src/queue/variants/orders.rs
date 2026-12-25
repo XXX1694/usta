@@ -29,6 +29,15 @@ impl Drive {
                 self.begins_to_judge(group, page, !is_judged);
                 Ok(())
             }
+            VariantsDo::TakeAway { group, no } => {
+                let known = self.variants.group(group);
+                let is_lost = known.is_some_and(|it| it.is_decided() && it.chosen != Some(no));
+                if !is_lost || self.variants.busy.contains(&(group, no)) {
+                    return Err(DraftRefused::NotToBeTaken);
+                }
+                self.takes_away(group, no);
+                Ok(())
+            }
             VariantsDo::LeaveToThePerson { group, no } => {
                 self.variants.changes(group, |group| {
                     if let Some(variant) = group.variant_mut(no) {

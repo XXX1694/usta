@@ -83,6 +83,19 @@ impl Queued {
         }
     }
 
+    pub(super) fn gives_away(
+        &mut self,
+        wanted: impl Iterator<Item = QueueTaskId>,
+    ) -> Vec<Arc<QueuedTask>> {
+        let wanted: Vec<QueueTaskId> = wanted.collect();
+        let (given, kept) = std::mem::take(&mut self.tasks)
+            .into_iter()
+            .partition(|task| wanted.contains(&task.id));
+        self.tasks = kept;
+        self.mornings.retain(|id, _| !wanted.contains(id));
+        given
+    }
+
     pub(super) fn keep_their_copies(&self) -> impl Iterator<Item = SessionId> {
         let held = self.tasks.iter().filter(|task| task.holds_its_copy());
         held.filter_map(|task| task.session_id)

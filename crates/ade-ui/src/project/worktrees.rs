@@ -9,6 +9,7 @@ use gpui_kit::{AnyElement, Context, Div, SharedString, Stateful, TestSupportExt,
 use super::ProjectView;
 use super::left_behind::taken_out;
 use super::limits::picked;
+use super::lost::{Lies, lost_variant};
 use crate::choice::{Hang, Options, choice};
 use crate::cockpit::{LeftBehind, ProjectSetup, SlotRow, Worktrees};
 use crate::dialogs::{Question, Weight, ask};
@@ -81,10 +82,14 @@ fn slot_row(
         )
         .child(page::hint(holder, cx).truncate());
     let size = row.bytes.map(disk).unwrap_or_default();
+    let lies = lost_variant(cockpit, row.slot.holder.as_deref());
+    let state = lies.as_ref().map_or_else(|| state_of(row), Lies::told);
+    let mergeable = mergeable && lies.is_none();
     page::entry(ids::worktree(index))
         .gap(space::S4)
         .child(words)
-        .child(page::hint(state_of(row), cx).flex_none())
+        .child(page::hint(state, cx).min_w_0().truncate())
+        .children(lies.and_then(|lies| lies.answers(&view.cockpit, cx)))
         .when(mergeable, |line| {
             line.child(
                 Button::new(ids::worktree_merge(index))

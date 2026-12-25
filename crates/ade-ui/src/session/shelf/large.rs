@@ -21,7 +21,7 @@ use crate::tokens::{Type, motion as timing, radius, shelf, size, space};
 use crate::widgets::quiet;
 use crate::words::Words as _;
 
-pub(super) fn open(files: &[PathBuf], at: &Path, window: &mut Window, cx: &mut App) {
+pub(crate) fn open(files: &[PathBuf], at: &Path, window: &mut Window, cx: &mut App) {
     if !carried::is_a_picture(at) {
         cx.reveal_path(at);
         return;

@@ -23,4 +23,8 @@ pub enum VariantsDo {
         group: VariantGroupId,
         no: u8,
     },
+    TakeAway {
+        group: VariantGroupId,
+        no: u8,
+    },
 }

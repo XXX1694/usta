@@ -70,6 +70,10 @@ impl Lost {
     }
 }
 
+fn read_in(folder: &Path, file: &str) -> String {
+    fs::read_to_string(folder.join(file)).unwrap()
+}
+
 fn everything_in(root: &Path) -> BTreeMap<String, (u32, Vec<u8>)> {
     let mut found = BTreeMap::new();
     let mut open = vec![root.to_path_buf()];
@@ -259,6 +263,34 @@ fn the_usual_tidying_never_takes_a_keepsake_or_its_copy() {
     assert!(lost.slot.path.is_dir(), "unsaved work is never collected");
     Checkpoints::forget_keepsakes(&lost.repo.root, LOSER).unwrap();
     assert!(!has());
+}
+
+#[test]
+fn who_is_sent_away_leaves_what_cannot_be_saved_beside() {
+    let lost = Lost::after(|copy| {
+        support::git(copy, &["switch", "--quiet", "--detach"]);
+        support::write(copy, "shared.txt", b"loose\n");
+        support::git(copy, &["commit", "--quiet", "-am", "loose"]);
+        support::write(copy, "notes.db", b"only here\n");
+        let film = File::create(copy.join("film.mov")).unwrap();
+        film.set_len(TOO_LARGE).unwrap();
+        support::write(copy, "new.txt", b"new\n");
+    });
+    let head = support::git(&lost.slot.path, &["rev-parse", "HEAD"]);
+    let kept = lost
+        .pool
+        .takes_away(lost.slot.index, LOSER, &lost.base, |_| {})
+        .unwrap();
+    assert!(!lost.slot.path.exists());
+    let branch = kept.branch.clone().unwrap();
+    assert_eq!(lost.repo.git(&["rev-parse", &branch]), head, "its commits");
+    let beside = lost.pool.taken_out().unwrap();
+    let place = &beside[0].path;
+    assert_eq!(read_in(place, "notes.db"), "only here\n");
+    let film = fs::metadata(place.join("film.mov")).unwrap();
+    assert_eq!(film.len(), TOO_LARGE);
+    let again = lost.comes_back(&kept);
+    assert_eq!(read_in(&again, "new.txt"), "new\n");
 }
 
 #[test]

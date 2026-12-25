@@ -108,6 +108,7 @@ mod tools;
 pub mod trash;
 mod trouble;
 pub(crate) mod turning;
+pub mod variants;
 mod widgets;
 mod words;
 

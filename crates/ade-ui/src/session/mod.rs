@@ -97,6 +97,7 @@ use crate::steady::Steady;
 use crate::text_size;
 use crate::theme::layout;
 use crate::tokens::{answer, sheet as paper, size, space};
+use crate::variants::strip::after_the_choice;
 use crate::widgets::quiet;
 use crew::Crews;
 
@@ -369,6 +370,10 @@ impl Render for SessionView {
                             .map(|queue| sheet.row(None, queue)),
                     )
                     .children(has_a_line.then(|| self.status(&session, since, window, cx)))
+                    .children(
+                        after_the_choice(&self.cockpit, session.id, cx)
+                            .map(|strip| sheet.row(None, strip)),
+                    )
                     .child(sheet.row(None, composer::composer(self, &session, window, cx))),
             )
             .into_any_element()

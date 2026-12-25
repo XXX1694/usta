@@ -60,7 +60,8 @@ actions!(
         CycleModel,
         OpenEffort,
         StopAgent,
-        SaveDecision
+        SaveDecision,
+        CompareVariants
     ]
 );
 
@@ -195,6 +196,11 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     on::<NewSession>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
         new_session::open(&cockpit, None, window, cx);
+    });
+    in_cockpit::<CompareVariants>(shell, handle, cx, |cockpit, _, cx| {
+        if let Some(group) = cockpit.latest_variants() {
+            cockpit.open_variants(group, cx);
+        }
     });
     on::<NewTask>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();

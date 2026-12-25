@@ -69,6 +69,8 @@ mod teams;
 mod trouble;
 mod undo;
 mod unsent;
+mod variants;
+mod ways;
 mod whereabouts;
 
 use std::collections::{HashMap, HashSet};
@@ -124,6 +126,8 @@ pub use start::Link;
 pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;
 pub use trouble::Trouble;
+pub use variants::{Before, Lacks};
+pub use ways::{Ways, lead, name_of, none_worked};
 
 use crate::board::Desk;
 use crate::bridge;
@@ -139,6 +143,7 @@ pub enum CenterView {
     Session,
     Project(ade_core::ProjectId),
     Board,
+    Variants(ade_core::VariantGroupId),
     Settings,
 }
 

@@ -103,6 +103,13 @@ pub fn every_command() -> Vec<Command> {
             || Box::new(NewTask),
         ),
         command(
+            Some(Part::Variants),
+            say::variants::compare_variants,
+            IconName::Columns2,
+            say::variants::find_compare,
+            || Box::new(CompareVariants),
+        ),
+        command(
             FOR_EVERYBODY,
             say::commands::next_needs_you,
             IconName::Bell,

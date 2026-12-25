@@ -79,7 +79,7 @@ fn is_kept(album: &Path, no: u8, png: &[u8]) -> std::io::Result<String> {
         disk::own_folder(above)?;
     }
     disk::own_folder(album)?;
-    let own = format!("{no}-");
+    let own = format!("variant-{no}-");
     for entry in std::fs::read_dir(album)?.flatten() {
         if entry.file_name().to_string_lossy().starts_with(&own) {
             std::fs::remove_file(entry.path())?;

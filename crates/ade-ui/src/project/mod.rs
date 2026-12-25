@@ -8,6 +8,7 @@ pub mod knowledge;
 mod left_behind;
 mod limits;
 mod logs;
+mod lost;
 mod model;
 mod run;
 mod worktrees;

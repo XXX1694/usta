@@ -10,6 +10,7 @@ use crate::session::PermissionMode;
 pub const FEWEST_VARIANTS: usize = 2;
 pub const MOST_VARIANTS: usize = 4;
 pub const LONGEST_HINT: usize = 2_000;
+pub const LEAST_SPACE: u64 = 15 * 1024 * 1024 * 1024;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VariantDraft {

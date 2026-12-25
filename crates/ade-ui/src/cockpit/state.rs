@@ -14,6 +14,7 @@ use super::groups::HomeKey;
 use super::left_open::LeftOpen;
 use super::queued::Queued;
 use super::teams::TeamsOf;
+use super::ways::Ways;
 use crate::forge::PrMood;
 
 const ENDED_LIMIT: usize = 8;
@@ -39,6 +40,7 @@ pub enum Change {
     PrNeedsYou(SessionId),
     PrMade(SessionId),
     Queue,
+    Ways,
 }
 
 #[derive(Debug, Default)]
@@ -56,6 +58,7 @@ pub struct CockpitState {
     pub(super) moods: HashMap<SessionId, PrMood>,
     runs_since: DateTime<Utc>,
     queue: Queued,
+    ways: Ways,
 }
 
 fn was_cut_off(session: &TaskSession) -> bool {
@@ -91,6 +94,10 @@ impl CockpitState {
         &self.queue
     }
 
+    pub fn ways(&self) -> &Ways {
+        &self.ways
+    }
+
     pub fn projects(&self) -> &[Arc<Project>] {
         &self.projects
     }
@@ -124,7 +131,9 @@ impl CockpitState {
     }
 
     fn open_sessions(&self) -> impl Iterator<Item = &Arc<TaskSession>> {
-        self.sessions.iter().filter(|session| self.is_open(session))
+        let alone = self.sessions.iter().filter(|session| self.is_open(session));
+        let alone = alone.filter(|session| !self.ways.stands_behind(session.id));
+        alone.chain(self.ways.faces())
     }
 
     pub fn sessions_in(&self, project: ProjectId) -> impl Iterator<Item = &Arc<TaskSession>> {
@@ -148,7 +157,8 @@ impl CockpitState {
     }
 
     pub fn cut_off(&self) -> impl Iterator<Item = &Arc<TaskSession>> {
-        self.sessions.iter().filter(|session| was_cut_off(session))
+        let cut = self.sessions.iter().filter(|session| was_cut_off(session));
+        cut.filter(|session| !self.ways.stands_behind(session.id))
     }
 
     pub fn is_listed(&self, session: &TaskSession) -> bool {
@@ -237,6 +247,25 @@ impl CockpitState {
     }
 
     pub fn apply(&mut self, event: &BusEvent, changes: &mut Vec<Change>) {
+        let is_of_a_group = self.ways.hears(event);
+        if let BusEvent::Variants(group) = event {
+            let tasks = group.variants.iter().map(|variant| variant.task);
+            let known = self.queue.gives_away(tasks);
+            known.into_iter().for_each(|task| self.ways.takes(task));
+        }
+        if !is_of_a_group {
+            self.takes(event, changes);
+        }
+        let is_of_a_session = matches!(event, BusEvent::Session(_) | BusEvent::ProjectRemoved(_));
+        if is_of_a_group || is_of_a_session {
+            self.ways.looks_again(&self.sessions);
+        }
+        if is_of_a_group {
+            changes.push(Change::Ways);
+        }
+    }
+
+    fn takes(&mut self, event: &BusEvent, changes: &mut Vec<Change>) {
         match event {
             BusEvent::Project(project) => {
                 match self
@@ -376,6 +405,7 @@ impl CockpitState {
         self.sessions.iter().position(|session| {
             !self.is_open(session)
                 && !self.protected.contains(&session.id)
+                && self.ways.of_session(session.id).is_none()
                 && session
                     .project_id
                     .and_then(|project| self.last_ended(project))

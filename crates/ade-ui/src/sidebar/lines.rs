@@ -101,7 +101,13 @@ impl Placed for Line {
 impl Line {
     pub(super) fn is_selected(&self, view: &Cockpit) -> bool {
         match self {
-            Self::Session(row) => view.shown_session() == Some(row.session.id),
+            Self::Session(row) => match view.view() {
+                CenterView::Variants(group) => {
+                    let open = view.state().ways().open_one(row.session.id);
+                    open.is_some_and(|open| open.id == group)
+                }
+                _ => view.shown_session() == Some(row.session.id),
+            },
             Self::Project { project, .. } => view.view() == CenterView::Project(project.id),
             _ => false,
         }

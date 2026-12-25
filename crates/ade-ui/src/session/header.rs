@@ -17,6 +17,7 @@ use crate::status::gate_label;
 use crate::status::{Tone, gate_sign, status_label};
 use crate::theme::layout;
 use crate::tokens::{Type, sheet, size, space};
+use crate::variants::strip;
 use crate::widgets::dot;
 
 impl SessionView {
@@ -107,6 +108,7 @@ impl SessionView {
                 )
         };
         let quiet = theme.muted_foreground;
+        let row = row.children(strip::way_back(&self.cockpit, id, cx));
         let row = row.child(
             h_flex()
                 .flex_none()

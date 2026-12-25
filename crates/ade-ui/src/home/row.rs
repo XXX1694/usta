@@ -144,6 +144,21 @@ fn way_on(cockpit: &Entity<Cockpit>, entry: &Entry, keys: &Keys, cx: &App) -> Op
     let id = entry.session.id;
     let here = keys.is_here(Spot::Session(id), cx);
     let ink = cx.theme().foreground;
+    let ways = cockpit.read(cx).state().ways();
+    let group = ways.open_one(id).filter(|group| group.is_judged);
+    if let Some(group) = group.map(|group| group.id) {
+        let opens = cockpit.clone();
+        let button = Button::new(ids::home_review(id))
+            .label(say::variants::compare())
+            .word(ink, cx)
+            .mr(-press::PAD)
+            .tab_stop(here)
+            .on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                opens.update(cx, |cockpit, cx| cockpit.open_variants(group, cx));
+            });
+        return Some(button);
+    }
     match entry.section {
         HomeKey::Review | HomeKey::Away if entry.can_be_reviewed() => {
             let reviewer = cockpit.clone();

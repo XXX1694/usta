@@ -26,10 +26,12 @@ use crate::fill;
 use crate::ids;
 use crate::marks::SHELL_ICON;
 use crate::tokens::size;
+use crate::variants::words::told_in_a_list;
 use crate::widgets::{dot, glyph, inline_icon};
 
 pub fn of(session: &TaskSession, cockpit: &Cockpit, now: DateTime<Utc>) -> Line {
-    line(session, &Around::of(session, cockpit), now)
+    told_in_a_list(session, cockpit, now)
+        .unwrap_or_else(|| line(session, &Around::of(session, cockpit), now))
 }
 
 fn in_the_middle(text: &str) -> String {

@@ -30,6 +30,7 @@ mod shelf;
 mod subagent;
 mod team;
 mod usage;
+mod variants;
 mod win;
 mod worktrees;
 
@@ -60,6 +61,7 @@ pub use shelf::*;
 pub use subagent::*;
 pub use team::*;
 pub use usage::*;
+pub use variants::*;
 pub use win::*;
 pub use worktrees::*;
 
