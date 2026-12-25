@@ -73,6 +73,7 @@ impl Live {
                 self.call_is_over(tool_use_id.as_deref());
                 self.a_step_is_over(&by);
                 self.a_tool_worked(&by, &tool_name, &tool_input, bus);
+                self.reads_what_others_wrote(&tool_name, &tool_input);
             }
             HookKind::PostToolUseFailure {
                 tool_name,

@@ -114,6 +114,7 @@ impl Live {
         merged.waits_for_subagents = ours.waits_for_subagents;
         merged.commands_left_running = ours.commands_left_running;
         merged.gate_status = ours.gate_status;
+        merged.strangers = ours.strangers.clone().or(merged.strangers);
         merged.tasks.clone_from(&ours.tasks);
         if heard.branch.is_none() {
             merged.diff = ours.diff;

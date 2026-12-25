@@ -134,7 +134,10 @@ pub(super) async fn ask(
     };
     let name = headers.get(ASK_HEADER).and_then(|name| name.to_str().ok());
     let refusal = shared.guards.refusal(session, &asked).await;
-    let question = shared.guards.question(session, &asked);
+    let question = match &refusal {
+        Some(_) => None,
+        None => shared.guards.question(session, &asked).await,
+    };
     let mut looked = looks::look(&shared, session, &asked).await;
     looked.is_refused = refusal.is_some();
     let mut waiting = Waiting {

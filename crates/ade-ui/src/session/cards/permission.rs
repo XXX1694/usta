@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::deeds::SHELL_TOOL;
+use ade_core::strangers::Strangers;
 use ade_core::{
     AgentKind, Asked, EventId, PermissionDecision, PermissionMode, TimelineItem, TraceEvent,
     TracePayload, UserReply, Wish,
@@ -21,6 +22,7 @@ use super::super::sheet::Sheet;
 use super::asker::Asker;
 use super::beside;
 use super::face::{Asks, Face, actions, face, is_about_edits, is_plan, says};
+use super::trust::stops_asking;
 use crate::emblem::emblem;
 use crate::ids;
 use crate::motion::Reveal;
@@ -226,10 +228,20 @@ pub(in super::super) fn permission(
     let says = says(id, held.says, sent, cx).on_click(
         cx.listener(move |this, _: &ClickEvent, window, cx| this.say_instead(id, window, cx)),
     );
+    let wish = wish_of(event);
+    let session = view.cockpit.read(cx).state().session(session_id);
+    let in_auto = session.is_some_and(|session| {
+        session.agent == AgentKind::Claude && session.permission_mode == PermissionMode::Auto
+    });
+    let is_watched = session
+        .and_then(|session| session.strangers.as_ref())
+        .is_some_and(Strangers::are_watched);
+    let trusts = (is_watched && wish.strangers().is_some())
+        .then(|| stops_asking(id, session_id, view.cockpit.clone(), sent, cx));
     let (footer, terminal) = if moved {
         (terminal.into_iter().collect(), None)
     } else {
-        (answers.chain([says]).collect(), terminal)
+        (answers.chain([says]).chain(trusts).collect(), terminal)
     };
     let sign = sign_of(&asker, id, cx);
     let (beside_it, inline) = match sheet.has_a_lane() {
@@ -237,11 +249,6 @@ pub(in super::super) fn permission(
         false => (None, sign),
     };
     let card = held.card.clone();
-    let wish = wish_of(event);
-    let session = view.cockpit.read(cx).state().session(session_id);
-    let in_auto = session.is_some_and(|session| {
-        session.agent == AgentKind::Claude && session.permission_mode == PermissionMode::Auto
-    });
     let shown = Face {
         id,
         agent: &asker.name,

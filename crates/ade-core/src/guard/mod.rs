@@ -1,4 +1,5 @@
 mod docker;
+pub mod foreign;
 mod migration;
 pub(crate) mod on_github;
 pub(crate) mod on_server;
@@ -35,6 +36,7 @@ pub fn is_on() -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
+    Foreign,
     Server,
     Final,
 }

@@ -29,6 +29,7 @@ mod shell;
 pub mod shell_steps;
 pub mod spent;
 pub mod store;
+pub mod strangers;
 pub mod team;
 pub mod telemetry;
 pub mod time;

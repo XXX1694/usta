@@ -12,7 +12,7 @@ use super::running::{Outcome, settled};
 use crate::agent::{Agent, Whose};
 use crate::always;
 use crate::asked::{PLAN_TOOL, QUESTION_TOOL, asked};
-use crate::describe::{deed, detail, shorten, uncapitalized, wants};
+use crate::describe::{deed, detail, shorten, uncapitalized};
 use crate::event::{HookEvent, HookKind};
 use crate::server::Looked;
 use crate::visit::Visit;
@@ -203,16 +203,12 @@ impl Live {
                 if looked.replaces {
                     asked = asked.noting(REPLACES);
                 }
-                let wish = wants(&tool_name, &tool_input, looked.replaces, self.place());
-                if tool_name != PLAN_TOOL {
-                    asked = asked.wishing(wish.clone());
-                }
-                asked.always = if tool_name == PLAN_TOOL {
-                    always::meaning(&[accepting_edits()])
+                let wish = self.wish_for(&tool_name, &tool_input, looked.replaces);
+                if tool_name == PLAN_TOOL {
+                    asked.always = always::meaning(&[accepting_edits()]);
                 } else {
-                    always::meaning(&permission_suggestions)
-                };
-                if tool_name != PLAN_TOOL {
+                    asked = asked.wishing(wish.clone());
+                    asked.always = always::meaning(&permission_suggestions);
                     asked.lasting = always::brief(&permission_suggestions);
                 }
                 self.starts_to_ask(&by, bus);
@@ -325,6 +321,8 @@ impl Live {
                 request_id, answer, ..
             } => self.question_reply(request_id, *answer, bus),
             UserReply::PermissionMode { mode, .. } => self.ask_mode(*mode),
+            UserReply::HasTextOf { strangers, .. } => self.meets(strangers),
+            UserReply::TrustsTheText { .. } => self.trusts_the_text(),
             UserReply::AsksInTerminal { .. } => self.was_seen_to_ask(),
             UserReply::AnsweredInTerminal { .. } => self.answered_in_the_terminal(),
         }

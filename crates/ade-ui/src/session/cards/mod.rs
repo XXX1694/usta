@@ -11,6 +11,7 @@ mod question;
 mod rest;
 mod spent;
 mod steps;
+mod trust;
 mod worded;
 
 pub(crate) use face::{Asks, Face, actions, face};

@@ -1,0 +1,183 @@
+use super::unwrapped::{begin, last_part};
+use crate::deeds;
+use crate::shell_steps::steps;
+use crate::strangers::Strangers;
+use crate::wish::call::Call;
+
+const MCP: &str = "mcp__";
+const OURS: &str = "usta";
+const PEOPLE_WRITE_THERE: [&str; 24] = [
+    "asana",
+    "atlassian",
+    "bitbucket",
+    "clickup",
+    "confluence",
+    "discord",
+    "discourse",
+    "github",
+    "gitlab",
+    "gmail",
+    "intercom",
+    "jira",
+    "linear",
+    "mail",
+    "monday",
+    "notion",
+    "outlook",
+    "sentry",
+    "slack",
+    "teams",
+    "telegram",
+    "trello",
+    "youtrack",
+    "zendesk",
+];
+const QUIET_TOOLS: [&str; 28] = [
+    "Agent",
+    "AskUserQuestion",
+    "BashOutput",
+    "EnterPlanMode",
+    "ExitPlanMode",
+    "Glob",
+    "Grep",
+    "KillBash",
+    "KillShell",
+    "LS",
+    "LSP",
+    "ListMcpResourcesTool",
+    "NotebookRead",
+    "Read",
+    "ReadMcpResourceTool",
+    "SendMessage",
+    "Skill",
+    "StructuredOutput",
+    "Task",
+    "TaskCreate",
+    "TaskGet",
+    "TaskList",
+    "TaskOutput",
+    "TaskStop",
+    "TaskUpdate",
+    "TodoWrite",
+    "ToolSearch",
+    "WebSearch",
+];
+const LOOKS: [&str; 10] = [
+    "count", "describe", "find", "get", "list", "lookup", "read", "search", "show", "view",
+];
+const DOES_MORE: [&str; 36] = [
+    "add",
+    "apply",
+    "approve",
+    "archive",
+    "assign",
+    "close",
+    "comment",
+    "create",
+    "delete",
+    "deploy",
+    "edit",
+    "exec",
+    "execute",
+    "import",
+    "insert",
+    "invite",
+    "merge",
+    "move",
+    "post",
+    "publish",
+    "remove",
+    "reply",
+    "resolve",
+    "run",
+    "save",
+    "send",
+    "set",
+    "share",
+    "start",
+    "submit",
+    "transition",
+    "trigger",
+    "update",
+    "upload",
+    "url",
+    "write",
+];
+const TALKS: [&str; 5] = ["/issues", "/comments", "/reviews", "/discussions", "/notes"];
+
+pub fn is_quiet(tool: &str) -> bool {
+    match server_and_name(tool) {
+        Some((OURS, _)) => true,
+        Some((_, name)) => only_looks(name),
+        None => QUIET_TOOLS.contains(&tool),
+    }
+}
+
+pub fn brought(tool: &str, command: Option<&str>) -> Option<Strangers> {
+    if let Some((server, _)) = server_and_name(tool) {
+        let known = server.to_lowercase();
+        let is_a_talk = PEOPLE_WRITE_THERE.iter().any(|place| known.contains(place));
+        return is_a_talk.then(|| Strangers::place(&deeds::server(server)));
+    }
+    let steps = steps(command?)?;
+    steps.iter().find_map(|step| {
+        let begun = begin(&step.words);
+        let (program, all) = begun.words.split_first()?;
+        let program = last_part(program);
+        shows_a_talk(Call { program, all }).map(Strangers::place)
+    })
+}
+
+fn server_and_name(tool: &str) -> Option<(&str, &str)> {
+    tool.strip_prefix(MCP)?.split_once("__")
+}
+
+fn only_looks(name: &str) -> bool {
+    let words = words_of(name);
+    let has = |known: &[&str]| words.iter().any(|word| known.contains(&word.as_str()));
+    has(&LOOKS) && !has(&DOES_MORE)
+}
+
+fn words_of(name: &str) -> Vec<String> {
+    let mut words = vec![String::new()];
+    let mut before = ' ';
+    for letter in name.chars() {
+        let begins = letter.is_uppercase() && before.is_lowercase();
+        if begins || !letter.is_alphanumeric() {
+            words.push(String::new());
+        }
+        if let Some(word) = words.last_mut().filter(|_| letter.is_alphanumeric()) {
+            word.extend(letter.to_lowercase());
+        }
+        before = letter;
+    }
+    words
+}
+
+fn shows_a_talk(call: Call<'_>) -> Option<&'static str> {
+    let place = match call.program {
+        "gh" => "GitHub",
+        "glab" => "GitLab",
+        _ => return None,
+    };
+    let rest = call.without_values_of(&["-R", "--repo"]);
+    let mut rest = rest.iter().copied();
+    let (what, how) = (rest.next()?, rest.next().unwrap_or_default());
+    let with_the_talk = || {
+        let asked = call.words().any(|word| {
+            ["comments", "reviews", "body"]
+                .iter()
+                .any(|part| word.contains(part))
+        });
+        asked || call.has_letter('c')
+    };
+    let shows = match (what, how) {
+        ("issue", "view" | "list" | "status") | ("search", "issues" | "prs") => true,
+        ("pr" | "mr", "view") => with_the_talk(),
+        ("api", _) => call
+            .words()
+            .any(|word| word == "graphql" || TALKS.iter().any(|talk| word.contains(talk))),
+        _ => false,
+    };
+    shows.then_some(place)
+}

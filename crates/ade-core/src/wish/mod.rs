@@ -29,6 +29,7 @@ use things::Things;
 use crate::asked::revealed;
 use crate::guard::{Guard, Kind};
 use crate::shell::{self, Step};
+use crate::strangers::Strangers;
 use crate::toil::Toil;
 
 const MOST_ACTS: usize = 8;
@@ -56,6 +57,8 @@ pub struct Wish {
     is_unread: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     guard: Option<Kind>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    strangers: Option<Strangers>,
 }
 
 impl From<Act> for Wish {
@@ -82,6 +85,27 @@ pub fn inside(command: &str, folder: &Path) -> Wish {
 
 pub fn from(command: &str, place: Place<'_>) -> Wish {
     read(command, place)
+}
+
+pub fn only_looks(command: &str, place: Place<'_>) -> bool {
+    let Some(gathered) = gathered(command, place) else {
+        return false;
+    };
+    let Gathered {
+        wish,
+        found,
+        is_unknown,
+    } = gathered;
+    let is_far = command.contains("://");
+    let looks = |act: &Act| act.only_looks() || (*act == Act::ReadGithub && !is_far);
+    !(is_unknown || wish.as_admin || wish.is_vague || wish.brings_scripts)
+        && found.iter().all(|(act, _)| looks(act))
+}
+
+struct Gathered {
+    wish: Wish,
+    found: Vec<(Act, Things)>,
+    is_unknown: bool,
 }
 
 fn goes_somewhere(step: &Step) -> Option<Option<&str>> {
@@ -143,9 +167,14 @@ fn last_part(path: &str) -> &str {
 }
 
 fn read(command: &str, place: Place<'_>) -> Wish {
-    let Some(script) = shell::with_groups(command) else {
-        return Wish::unread();
-    };
+    match gathered(command, place) {
+        Some(all) => all.wish.settled(all.found, all.is_unknown),
+        None => Wish::unread(),
+    }
+}
+
+fn gathered(command: &str, place: Place<'_>) -> Option<Gathered> {
+    let script = shell::with_groups(command)?;
     let mut ground = Ground::of(place);
     let mut internet = FromTheInternet::default();
     let mut wish = Wish::default();
@@ -190,7 +219,11 @@ fn read(command: &str, place: Place<'_>) -> Wish {
             }
         }
     }
-    wish.settled(found, is_unknown || is_steered)
+    Some(Gathered {
+        wish,
+        found,
+        is_unknown: is_unknown || is_steered,
+    })
 }
 
 impl Wish {
@@ -243,8 +276,19 @@ impl Wish {
         self
     }
 
+    #[must_use]
+    pub fn beside(mut self, strangers: Strangers) -> Self {
+        self.guard = self.guard.or(Some(Kind::Foreign));
+        self.strangers = Some(strangers);
+        self
+    }
+
     pub fn guard(&self) -> Option<Kind> {
         self.guard
+    }
+
+    pub fn strangers(&self) -> Option<&Strangers> {
+        self.strangers.as_ref()
     }
 
     pub fn acts(&self) -> &[Act] {

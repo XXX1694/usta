@@ -264,6 +264,8 @@ pub struct TaskSession {
     pub given_title: Option<String>,
     #[serde(default)]
     pub titled_by_its_task: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strangers: Option<crate::strangers::Strangers>,
     #[serde(default)]
     pub archived: bool,
     pub created_at: DateTime<Utc>,
@@ -318,6 +320,7 @@ impl TaskSession {
             commands_left_running: 0,
             given_title: None,
             titled_by_its_task: false,
+            strangers: None,
             archived: false,
             created_at,
             updated_at: created_at,

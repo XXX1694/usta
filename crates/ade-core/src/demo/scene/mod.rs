@@ -45,6 +45,9 @@ pub enum Scene {
     Permission,
     PermissionEdit,
     PermissionDelete,
+    Guard,
+    GuardServer,
+    GuardText,
     Plan,
     Question,
     Preview,
@@ -71,13 +74,16 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 21] = [
+    pub const ALL: [Scene; 24] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
         Scene::Permission,
         Scene::PermissionEdit,
         Scene::PermissionDelete,
+        Scene::Guard,
+        Scene::GuardServer,
+        Scene::GuardText,
         Scene::Plan,
         Scene::Question,
         Scene::Preview,
@@ -103,6 +109,9 @@ impl Scene {
             Scene::Permission => "permission",
             Scene::PermissionEdit => "permission-edit",
             Scene::PermissionDelete => "permission-delete",
+            Scene::Guard => "guard",
+            Scene::GuardServer => "guard-server",
+            Scene::GuardText => "guard-text",
             Scene::Plan => "plan",
             Scene::Question => "question",
             Scene::Preview => "preview",
@@ -152,6 +161,9 @@ impl Scene {
             Scene::Permission => &invoices::ROLE,
             Scene::PermissionEdit => &offline::EDITING,
             Scene::PermissionDelete => &offline::DELETING,
+            Scene::Guard => &offline::MERGING,
+            Scene::GuardServer => &offline::RESTARTING,
+            Scene::GuardText => &offline::SEEDING,
             Scene::Plan => &offline::PLANNING,
             Scene::Question => &sign_in::ASKING,
             Scene::Preview => &sign_in::CHECKING,
