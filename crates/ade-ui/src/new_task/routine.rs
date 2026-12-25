@@ -59,7 +59,7 @@ impl NewTaskForm {
         let hour = blank(ids::NEW_TASK_HOUR, &self.hour).named(say::queue::at_a_time());
         [
             div().flex_none().child(days),
-            div().flex_none().w(measure::LABEL).child(hour),
+            div().flex_1().min_w_0().max_w(measure::LABEL).child(hour),
         ]
     }
 
