@@ -103,10 +103,7 @@ impl Document {
             going: Going::default(),
             git: GitMarks::default(),
             mistakes: Mistakes::default(),
-            stops: Stops {
-                window: Some(window.window_handle()),
-                ..Stops::default()
-            },
+            stops: Stops::in_a_window(window.window_handle()),
         }
     }
 

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use ade_files::Spans;
@@ -7,7 +7,7 @@ use gpui_kit::component::input::{EditorState, Rope, RopeExt as _};
 use gpui_kit::{Context, Entity, Focusable as _, Window};
 
 use super::choice::{Chosen, choose};
-use super::put::{Placed, is_of_a_word, placed, word_start};
+use super::put::{Placed, placed, word_start};
 use super::snippet::Snippet;
 use crate::editor::document::Document;
 use crate::editor::page::CodePage;
@@ -64,7 +64,7 @@ fn is_a_question(text: &Rope, word: &Word) -> bool {
     (before.ends_with('.') && !before.ends_with("..")) || before.ends_with("::")
 }
 
-fn is_in_code(path: &PathBuf, text: &Rope, cursor: usize) -> bool {
+fn is_in_code(path: &Path, text: &Rope, cursor: usize) -> bool {
     let Some(lang) = Lang::of_path(&path.to_string_lossy()) else {
         return false;
     };
@@ -110,7 +110,7 @@ impl CodePage {
             && !state.is_composing()
             && (is_typed || is_open)
             && is_a_question(state.text(), &word)
-            && is_in_code(&read.path().to_owned(), state.text(), word.cursor);
+            && is_in_code(read.path(), state.text(), word.cursor);
         if !goes_on {
             return self.offers_no_more(cx);
         }
@@ -181,7 +181,7 @@ impl CodePage {
         let before = self.offering.take().filter(|it| it.start == word.start);
         let before = before.and_then(|it| {
             let chosen = it.chosen.get(it.at)?;
-            Some(it.offers.all[chosen.at].label.clone()).filter(|_| it.at > 0)
+            (it.at > 0).then(|| it.offers.all[chosen.at].label.clone())
         });
         self.offering = Some(Offering {
             of,

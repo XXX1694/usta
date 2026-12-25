@@ -11,7 +11,7 @@ pub(super) struct Placed {
     pub(super) cursors: Vec<Range<usize>>,
 }
 
-pub(super) fn is_of_a_word(letter: char) -> bool {
+fn is_of_a_word(letter: char) -> bool {
     letter.is_alphanumeric() || letter == '_'
 }
 
