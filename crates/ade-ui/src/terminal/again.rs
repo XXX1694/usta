@@ -1,22 +1,22 @@
 use ade_core::time;
-use ade_terminal::{SpawnOptions, Terminal};
+use ade_terminal::SpawnOptions;
 use chrono::TimeDelta;
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Task};
 
 use super::{Link, TerminalView};
+use crate::terminals::Seat;
 
 const AT_ONCE: TimeDelta = TimeDelta::seconds(2);
 
 impl TerminalView {
-    pub(super) fn pump(options: SpawnOptions, cx: &mut Context<Self>) -> Task<()> {
-        let spawn = cx.background_spawn(async move { Terminal::spawn(options) });
+    pub(super) fn pump(seat: Seat, options: SpawnOptions, cx: &mut Context<Self>) -> Task<()> {
+        let spawn = cx.background_spawn(seat.opens(options));
         cx.spawn(async move |this, cx| {
             let (terminal, mut events) = match spawn.await {
                 Ok(started) => started,
                 Err(error) => {
-                    this.update(cx, |this, cx| this.fail(error.to_string(), cx))
-                        .ok();
+                    this.update(cx, |this, cx| this.fail(error, cx)).ok();
                     return;
                 }
             };
@@ -47,7 +47,7 @@ impl TerminalView {
         if !self.never_ran() {
             return false;
         }
-        let Some(options) = self.spare.take() else {
+        let Some((seat, options)) = self.spare.take() else {
             return false;
         };
         tracing::warn!(
@@ -61,7 +61,7 @@ impl TerminalView {
         self.has_printed = false;
         self.snapshot = None;
         self.stale = true;
-        self._pump = Self::pump(options, cx);
+        self._pump = Self::pump(seat, options, cx);
         cx.notify();
         true
     }

@@ -31,6 +31,7 @@ ade-core = { path = "crates/ade-core" }
 ade-devices = { path = "crates/ade-devices" }
 ade-draw = { path = "crates/ade-draw" }
 ade-git = { path = "crates/ade-git" }
+ade-host = { path = "crates/ade-host" }
 ade-mcp = { path = "crates/ade-mcp" }
 ade-project = { path = "crates/ade-project" }
 ade-terminal = { path = "crates/ade-terminal" }

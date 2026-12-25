@@ -31,6 +31,7 @@ ade-core.workspace = true
 ade-devices.workspace = true
 ade-draw.workspace = true
 ade-git.workspace = true
+ade-host.workspace = true
 ade-mcp.workspace = true
 ade-project.workspace = true
 ade-terminal.workspace = true

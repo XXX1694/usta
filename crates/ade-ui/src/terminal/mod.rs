@@ -28,6 +28,7 @@ pub(crate) use self::told::without_gaps;
 use crate::closed;
 use crate::fill;
 use crate::prefs;
+use crate::terminals::Seat;
 use crate::theme::layout;
 use crate::widgets::quiet;
 
@@ -83,7 +84,7 @@ pub struct TerminalView {
     hovered: Option<(usize, usize)>,
     marked: String,
     wheel: f32,
-    spare: Option<SpawnOptions>,
+    spare: Option<(Seat, SpawnOptions)>,
     _pump: Task<()>,
     _focus: [Subscription; 2],
 }
@@ -103,10 +104,20 @@ impl TerminalView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        Self::at(Seat::Here, key, options, window, cx)
+    }
+
+    pub(crate) fn at(
+        seat: Seat,
+        key: u64,
+        options: SpawnOptions,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let focus = cx.focus_handle();
         let launched_at = time::now();
-        let spare = Some(options.clone());
-        let pump = Self::pump(options, cx);
+        let spare = Some((seat.clone(), options.clone()));
+        let pump = Self::pump(seat, options, cx);
         let focus_changes = [
             cx.on_focus(&focus, window, |this, _, cx| this.focus_changed(true, cx)),
             cx.on_blur(&focus, window, |this, _, cx| this.focus_changed(false, cx)),
@@ -132,6 +143,12 @@ impl TerminalView {
             spare,
             _pump: pump,
             _focus: focus_changes,
+        }
+    }
+
+    pub(crate) fn ends(&self) {
+        if let Link::Live(terminal) = &self.link {
+            terminal.ends();
         }
     }
 

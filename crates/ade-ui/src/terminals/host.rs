@@ -1,0 +1,83 @@
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use ade_core::{SessionId, WindowId};
+use ade_host::{Link, Place};
+use ade_terminal::{SpawnOptions, Terminal, TerminalEvent};
+use gpui_kit::{Context, Focusable as _, Window};
+use tokio::runtime::Handle;
+use tokio::sync::mpsc::UnboundedReceiver;
+
+use super::agents::Origin;
+use super::{TabId, Terminals};
+use crate::closed::Part;
+
+const PROGRAM: &str = "usta-host";
+
+#[derive(Clone, Default)]
+pub enum Seat {
+    #[default]
+    Here,
+    AtTheHost(Arc<Link>, SessionId),
+}
+
+impl Seat {
+    pub async fn opens(
+        self,
+        options: SpawnOptions,
+    ) -> Result<(Terminal, UnboundedReceiver<TerminalEvent>), String> {
+        match self {
+            Seat::Here => Terminal::spawn(options).map_err(|error| error.to_string()),
+            Seat::AtTheHost(link, session) => link.opens(Some(session), options).await,
+        }
+    }
+}
+
+fn program() -> Option<PathBuf> {
+    let own = std::env::current_exe().ok()?;
+    Some(own.with_file_name(PROGRAM)).filter(|program| program.is_file())
+}
+
+pub fn link_to_the_host(runtime: &Handle, data: &Path) -> Option<Arc<Link>> {
+    if !Part::Host.is_open() {
+        return None;
+    }
+    let Some(program) = program() else {
+        tracing::error!("the host does not lie beside Usta, terminals open here");
+        return None;
+    };
+    let place = Place::of(data);
+    let link = Link::begins(runtime, place, program, WindowId::new());
+    Some(Arc::new(link))
+}
+
+impl Terminals {
+    pub fn live_at(&mut self, host: Arc<Link>) {
+        self.host = Some(host);
+    }
+
+    pub(super) fn seat(&self, session: SessionId, origin: &Origin) -> Seat {
+        match &self.host {
+            Some(host) if !origin.is_agent() => Seat::AtTheHost(Arc::clone(host), session),
+            _ => Seat::Here,
+        }
+    }
+
+    pub fn focus_active(&self, session: SessionId, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(tab) = self.active(session) {
+            tab.view.focus_handle(cx).focus(window, cx);
+        }
+    }
+
+    pub(super) fn ends_all(&self, session: SessionId, cx: &mut Context<Self>) {
+        for tab in self.tabs(session) {
+            tab.view.clone().update(cx, |view, _| view.ends());
+        }
+    }
+
+    pub(super) fn ends(&self, session: SessionId, tab: TabId, cx: &mut Context<Self>) {
+        if let Some(tab) = self.tab(session, tab) {
+            tab.view.clone().update(cx, |view, _| view.ends());
+        }
+    }
+}

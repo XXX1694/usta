@@ -1,18 +1,22 @@
 mod agents;
 mod claude;
+mod host;
 mod preset;
 mod run;
 mod version;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use ade_core::{ProjectId, SessionId};
+use ade_host::Link;
 use ade_terminal::{Command, SpawnOptions, default_shell};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, Focusable, Subscription, Window};
 
 use self::agents::Origin;
+pub use self::host::{Seat, link_to_the_host};
 pub use self::preset::{
     Host, Offer, Preset, ToolServer, agent_command, agent_program, resume_command,
 };
@@ -122,6 +126,7 @@ pub struct Terminals {
     claude_program: String,
     status_line: Option<String>,
     with_its_own_line: HashSet<ProjectId>,
+    host: Option<Arc<Link>>,
 }
 
 impl EventEmitter<TerminalsEvent> for Terminals {}
@@ -144,6 +149,7 @@ impl Terminals {
             claude_program: self::preset::CLAUDE.to_owned(),
             status_line: None,
             with_its_own_line: HashSet::new(),
+            host: None,
         }
     }
 
@@ -244,6 +250,7 @@ impl Terminals {
     }
 
     pub fn close(&mut self, session: SessionId, tab: TabId, cx: &mut Context<Self>) {
+        self.ends(session, tab, cx);
         let Some(dock) = self.docks.get_mut(&session) else {
             return;
         };
@@ -261,14 +268,9 @@ impl Terminals {
 
     pub fn forget(&mut self, session: SessionId, cx: &mut Context<Self>) {
         self.shared_caches.remove(&session);
+        self.ends_all(session, cx);
         if self.docks.remove(&session).is_some() {
             cx.notify();
-        }
-    }
-
-    pub fn focus_active(&self, session: SessionId, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(tab) = self.active(session) {
-            tab.view.focus_handle(cx).focus(window, cx);
         }
     }
 
@@ -328,7 +330,8 @@ impl Terminals {
         for (name, model) in self.pins(&launch.origin) {
             options = options.with_env(*name, *model);
         }
-        let view = cx.new(|cx| TerminalView::new(tab.0, options, window, cx));
+        let seat = self.seat(session, &launch.origin);
+        let view = cx.new(|cx| TerminalView::at(seat, tab.0, options, window, cx));
         let events = cx.subscribe(&view, move |this, _, event: &TerminalViewEvent, cx| {
             this.relay(session, tab, *event, cx);
         });
