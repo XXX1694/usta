@@ -73,7 +73,9 @@ pub fn hold<H: Hears>(
     options: &SpawnOptions,
     hears: impl FnOnce(&Line) -> H,
 ) -> Result<Line, TerminalError> {
-    let pty = open(options)?;
+    let holder = std::process::id().to_string();
+    let options = options.clone().with_env(ade_core::HELD_BY, holder);
+    let pty = open(&options)?;
     let poller = Arc::new(Poller::new()?);
     let (tell, orders) = channel();
     let unread = Arc::<AtomicUsize>::default();

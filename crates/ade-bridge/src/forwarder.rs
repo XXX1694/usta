@@ -3,6 +3,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
+use ade_core::HELD_BY;
 use ade_project::safe::{private_folder, replace_as};
 use tokio::process::Command;
 
@@ -17,8 +18,9 @@ pub(crate) const ASK_SECONDS: u32 = 3_600;
 const MODES: [&str; 5] = ["ask", "guard", "keep", "notify", "status"];
 const NOT_CHECKED: &str = "Usta could not finish checking this call, so the call did not run. \
 Do the same once more.";
-const NOBODY_CHECKS: &str = "Usta is gone, so nobody checked this call and it did not run. \
-Stop here and wait for the person.";
+const NOBODY_CHECKS: &str = "The part of Usta that runs this session has stopped. Nobody could \
+check this call against what the person forbids, so it did not run. Do not repeat it and do not \
+try another way. Tell the person to open Usta and to continue this session there.";
 const TRIES_AT_A_SOCKET: u32 = 8;
 const PAUSE_SECONDS: u32 = 10;
 const MOST_SILENT: u32 = 3;
@@ -247,10 +249,10 @@ counts_the_silence() {{
 }}
 
 lets_go() {{
-  door=
-  [ ! -r "$endpoint" ] || IFS= read -r door < "$endpoint"
+  door= owner=
+  [ ! -r "$endpoint" ] || {{ IFS= read -r door && IFS= read -r owner; }} < "$endpoint"
   case "$1:$door" in
-  "guard PreToolUse:/"*) printf '%s' {nobody} ;;
+  "guard PreToolUse:/"*) [ "${{{HELD_BY}:-}}" != "$owner" ] || printf '%s' {nobody} ;;
   esac
   exit 0
 }}

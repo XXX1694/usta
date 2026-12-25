@@ -3,7 +3,7 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_bridge::Bridge;
+use ade_bridge::{Bridge, Falls};
 use ade_core::EventBus;
 use ade_terminal::Why;
 use tokio::io::{AsyncWriteExt as _, BufReader};
@@ -41,6 +41,7 @@ struct Host {
     windows: watch::Sender<usize>,
     wants_to_stop: watch::Sender<Option<When>>,
     everyone: watch::Sender<Option<(Leaves, usize)>>,
+    falls: Option<watch::Receiver<Falls>>,
 }
 
 pub async fn run(
@@ -71,6 +72,7 @@ pub async fn run(
         windows: watch::Sender::new(0),
         wants_to_stop: watch::Sender::new(None),
         everyone: watch::Sender::new(None),
+        falls: bridge.as_ref().map(Bridge::falls),
     });
     let mut told = [
         signal(SignalKind::terminate())?,
@@ -315,6 +317,16 @@ async fn says(host: &Host, mut writes: OwnedWriteHalf, outbox: &Arc<Outbox>) -> 
     }
 }
 
+async fn tells_of_falls(falls: Option<watch::Receiver<Falls>>, outbox: &Outbox) {
+    if let Some(mut falls) = falls {
+        falls.mark_changed();
+        while falls.changed().await.is_ok() {
+            outbox.say(ToWindow::Falls(falls.borrow_and_update().clone()));
+        }
+    }
+    std::future::pending().await
+}
+
 async fn serve(host: &Host, who: Hello, stream: UnixStream) {
     let outbox = Arc::<Outbox>::default();
     let (reads, writes) = stream.into_split();
@@ -336,6 +348,7 @@ async fn serve(host: &Host, who: Hello, stream: UnixStream) {
         () = hears(host, &who, reads, &outbox) => {}
         _ = says(host, writes, &outbox) => {}
         () = leaves => {}
+        () = tells_of_falls(host.falls.clone(), &outbox) => {}
         () = outbox.lets_go() => {}
     }
     host.known.goes(who.window, &outbox);

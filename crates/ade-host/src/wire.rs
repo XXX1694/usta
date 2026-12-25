@@ -1,5 +1,6 @@
 mod said;
 
+use ade_bridge::Falls;
 use ade_core::{DraftRefused, QueueAsk, StoreAsk, TerminalId};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -62,6 +63,7 @@ pub enum ToWindow {
     Ledger(LedgerIs),
     ToolAsk(ToolAsk),
     Queued(Uuid, Option<DraftRefused>),
+    Falls(Falls),
 }
 
 mod kind {
@@ -96,7 +98,8 @@ mod kind {
     pub(super) const NOT_TYPED: u8 = 75;
     pub(super) const WRITTEN: u8 = 76;
     pub(super) const LEDGER: u8 = 77;
-    pub(super) const QUEUED: u8 = 78;
+    pub(super) const QUEUED: u8 = 79;
+    pub(super) const FALLS: u8 = 78;
 }
 
 fn json(kind: u8, said: &impl Serialize) -> Result<Frame, WireError> {
@@ -246,6 +249,7 @@ impl ToWindow {
             ToWindow::Ledger(ledger) => json(kind::LEDGER, ledger),
             ToWindow::ToolAsk(ask) => json(kind::TOOL_ASK, ask),
             ToWindow::Queued(request, refused) => json(kind::QUEUED, &(request, refused)),
+            ToWindow::Falls(falls) => json(kind::FALLS, falls),
         }
     }
 
@@ -291,6 +295,7 @@ impl ToWindow {
                 let (request, refused) = told(&frame.body)?;
                 ToWindow::Queued(request, refused)
             }
+            kind::FALLS => ToWindow::Falls(told(&frame.body)?),
             _ => return Ok(None),
         }))
     }
