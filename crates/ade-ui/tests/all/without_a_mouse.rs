@@ -15,7 +15,7 @@ use crate::support::tour::{
 const MOST_STOPS: usize = 90;
 const MOST_ROWS: usize = 60;
 const MOST_IN_A_ROW: usize = 4;
-const WALKS: usize = 4;
+const WALKS: usize = 8;
 const AT_ONCE: usize = Scene::ALL.len().div_ceil(WALKS);
 const WHERE_IT_OPENS: usize = 1;
 const HELD_BY_A_LIST: [(&str, &str); 5] = [
@@ -197,7 +197,7 @@ fn no_control_of_any_scene_is_without_a_name(cx: &mut TestAppContext) {
 }
 
 #[test]
-fn the_four_walks_cover_every_scene() {
+fn the_walks_cover_every_scene() {
     assert!(Scene::ALL.len() <= AT_ONCE * WALKS);
 }
 
@@ -217,8 +217,28 @@ fn the_keyboard_alone_reaches_every_control_of_the_third_scenes(cx: &mut TestApp
 }
 
 #[gpui_kit::test]
-fn the_keyboard_alone_reaches_every_control_of_the_last_scenes(cx: &mut TestAppContext) {
+fn the_keyboard_alone_reaches_every_control_of_the_fourth_scenes(cx: &mut TestAppContext) {
     walks(3, cx);
+}
+
+#[gpui_kit::test]
+fn the_keyboard_alone_reaches_every_control_of_the_fifth_scenes(cx: &mut TestAppContext) {
+    walks(4, cx);
+}
+
+#[gpui_kit::test]
+fn the_keyboard_alone_reaches_every_control_of_the_sixth_scenes(cx: &mut TestAppContext) {
+    walks(5, cx);
+}
+
+#[gpui_kit::test]
+fn the_keyboard_alone_reaches_every_control_of_the_seventh_scenes(cx: &mut TestAppContext) {
+    walks(6, cx);
+}
+
+#[gpui_kit::test]
+fn the_keyboard_alone_reaches_every_control_of_the_last_scenes(cx: &mut TestAppContext) {
+    walks(7, cx);
 }
 
 #[gpui_kit::test]
