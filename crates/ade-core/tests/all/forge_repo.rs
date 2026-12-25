@@ -111,6 +111,7 @@ fn only_an_allowed_way_of_merging_is_offered() {
         may_merge: true,
         base: "main".to_owned(),
         deletes_branch: false,
+        is_fork: false,
     };
     let all = [Merging::Merge, Merging::Squash, Merging::Rebase];
     assert_eq!(

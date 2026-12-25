@@ -61,6 +61,7 @@ impl Server {
                 may_merge: true,
                 base: "main".to_owned(),
                 deletes_branch: false,
+                is_fork: false,
             }),
             does: Mutex::new(Ok(())),
             finds: Mutex::new(true),

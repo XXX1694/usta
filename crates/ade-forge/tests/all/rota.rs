@@ -2,7 +2,8 @@ use std::path::PathBuf;
 
 use ade_core::ids::SessionId;
 use ade_forge::{
-    Ask, Check, Gate, Joins, Lack, Marks, News, Outcome, Place, Pr, PrState, Read, Review, Rota,
+    Ask, Check, Gate, Joins, Lack, Marks, News, Outcome, Place, Pr, PrId, PrState, Read, Review,
+    Rota,
 };
 use chrono::{DateTime, TimeDelta, Utc};
 
@@ -140,10 +141,46 @@ fn a_branch_that_was_sent_is_looked_up_once_when_it_is_shown() {
     let asked = day.passes(600);
     assert_eq!(asked.len(), 1);
     assert!(matches!(&asked[0], Ask::Find { session, .. } if *session == day.session));
-    let none = day
-        .rota
-        .found(day.session, &place("feature/splits"), Ok(Vec::new()));
+    let none = day.rota.found(
+        day.session,
+        &place("feature/splits"),
+        Ok(Vec::new()),
+        day.now,
+    );
     assert_eq!(none, []);
+    assert_eq!(day.passes(600), []);
+}
+
+#[test]
+fn a_search_that_failed_without_a_network_is_made_again_ever_more_rarely() {
+    let mut day = Day::begins().shown();
+    let mut times = Vec::new();
+    for second in 0..1_000 {
+        for _ in day.rota.due(day.now) {
+            times.push(second);
+            let answer = match times.len() {
+                5 => Ok(vec![pr_42()]),
+                _ => Err(Lack::Offline),
+            };
+            let news = day
+                .rota
+                .found(day.session, &place("feature/splits"), answer, day.now);
+            assert_eq!(news.len(), usize::from(times.len() == 5));
+        }
+        if times.len() == 5 {
+            break;
+        }
+        day.now += TimeDelta::seconds(1);
+    }
+    assert_eq!(times, [0, 30, 90, 210, 510]);
+}
+
+#[test]
+fn a_number_from_another_repository_is_not_taken() {
+    let mut day = Day::begins();
+    let page = "https://github.com/other/app/pull/42";
+    let foreign = PrId::at(page).unwrap();
+    assert_eq!(day.rota.numbered(day.session, foreign), []);
     assert_eq!(day.passes(600), []);
 }
 
@@ -155,8 +192,12 @@ fn after_a_push_the_pr_is_looked_for_twice() {
     for second in 0..600 {
         for _ in day.rota.due(day.now) {
             times.push(second);
-            day.rota
-                .found(day.session, &place("feature/splits"), Ok(Vec::new()));
+            day.rota.found(
+                day.session,
+                &place("feature/splits"),
+                Ok(Vec::new()),
+                day.now,
+            );
         }
         day.now += TimeDelta::seconds(1);
     }

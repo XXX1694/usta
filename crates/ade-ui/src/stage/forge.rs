@@ -172,6 +172,7 @@ impl Door for Pretend {
             may_merge: true,
             base: "main".to_owned(),
             deletes_branch: false,
+            is_fork: false,
         })
     }
 

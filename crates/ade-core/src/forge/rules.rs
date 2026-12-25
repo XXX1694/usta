@@ -15,6 +15,7 @@ pub struct Rules {
     pub may_merge: bool,
     pub base: String,
     pub deletes_branch: bool,
+    pub is_fork: bool,
 }
 
 impl Rules {

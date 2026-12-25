@@ -9,7 +9,7 @@ impl Lab {
     fn discussions(&self, pr: &PrId) -> Result<Vec<Thread>, Lack> {
         let place = format!("merge_requests/{}/discussions?per_page=100", pr.number);
         let all = read(&self.told(&pr.repo, &place)?)?;
-        Ok(talk::threads(all, self.me(&pr.repo)))
+        Ok(talk::threads(all, self.me(&pr.repo).as_deref()))
     }
 
     fn whole(&self, id: &PrId) -> Result<Pr, Lack> {

@@ -5,7 +5,7 @@ use serde::Deserialize;
 use super::told::not_understood;
 
 pub(super) const FIELDS: &str = "squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed,\
-viewerDefaultMergeMethod,viewerPermission,defaultBranchRef,deleteBranchOnMerge";
+viewerDefaultMergeMethod,viewerPermission,defaultBranchRef,deleteBranchOnMerge,isFork";
 
 #[derive(Debug, Deserialize)]
 struct RawBranch {
@@ -25,6 +25,8 @@ struct RawRules {
     default_branch_ref: Option<RawBranch>,
     #[serde(default)]
     delete_branch_on_merge: bool,
+    #[serde(default)]
+    is_fork: bool,
 }
 
 pub(super) fn rules(said: &[u8]) -> Result<Rules, Lack> {
@@ -51,5 +53,6 @@ pub(super) fn rules(said: &[u8]) -> Result<Rules, Lack> {
         ),
         base: base.unwrap_or_default(),
         deletes_branch: raw.delete_branch_on_merge,
+        is_fork: raw.is_fork,
     })
 }

@@ -6,7 +6,7 @@ use ade_core::ids::SessionId;
 use ade_core::lack::Lack;
 use chrono::{DateTime, TimeDelta, Utc};
 
-use super::pace::Sight;
+use super::pace::{Sight, after_a_lack};
 use super::watched::{FRESH, Watched};
 use crate::door::{Marks, Read};
 
@@ -46,6 +46,7 @@ struct Looked {
     seeks: Vec<DateTime<Utc>>,
     was_sought: bool,
     is_asked: bool,
+    lacks: usize,
 }
 
 #[derive(Default)]
@@ -80,6 +81,7 @@ impl Rota {
             seeks: Vec::new(),
             was_sought: false,
             is_asked: false,
+            lacks: 0,
         };
         let was = self.sessions.insert(session, looked);
         self.forget_the_rest();
@@ -146,7 +148,8 @@ impl Rota {
         let Some(looked) = self.sessions.get(&session) else {
             return Vec::new();
         };
-        match looked.pr.as_ref() == Some(&id) {
+        let is_from_here = looked.place.repo == id.repo;
+        match looked.pr.as_ref() == Some(&id) || !is_from_here {
             true => Vec::new(),
             false => self.links(session, id),
         }
@@ -283,7 +286,12 @@ impl Rota {
         session: SessionId,
         place: &Place,
         found: Result<Vec<PrId>, Lack>,
+        now: DateTime<Utc>,
     ) -> Vec<News> {
+        let sight = Sight {
+            is_on_screen: self.is_window_open && self.on_screen == Some(session),
+            is_window_open: self.is_window_open,
+        };
         let Some(looked) = self.sessions.get_mut(&session) else {
             return Vec::new();
         };
@@ -291,7 +299,17 @@ impl Rota {
         if !looked.place.is_the_same_branch_as(place) {
             return Vec::new();
         }
-        let id = found.ok().and_then(|found| found.into_iter().next());
+        let found = match found {
+            Ok(found) => found,
+            Err(lack) => {
+                let again = after_a_lack(&lack, now, looked.lacks, sight);
+                looked.seeks.extend(again);
+                looked.lacks += 1;
+                return Vec::new();
+            }
+        };
+        looked.lacks = 0;
+        let id = found.into_iter().next();
         match id.filter(|id| looked.pr.as_ref() != Some(id)) {
             Some(id) => self.links(session, id),
             None => Vec::new(),

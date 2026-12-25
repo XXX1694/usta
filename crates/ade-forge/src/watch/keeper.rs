@@ -132,7 +132,7 @@ fn takes(rota: &mut Rota, word: Word) -> Vec<News> {
     match word {
         Word::LooksAt(session, place) => return rota.looks_at(session, place),
         Word::Numbered(session, id) => return rota.numbered(session, id),
-        Word::Found(session, place, found) => return rota.found(session, &place, found),
+        Word::Found(session, place, found) => return rota.found(session, &place, found, now),
         Word::Read(pr, read) => return rota.read(&pr, *read, now),
         Word::Remembers(session, followed) => rota.remembers(session, *followed),
         Word::Shows(session) => rota.shows(session, now),

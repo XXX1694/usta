@@ -322,3 +322,38 @@ fn a_merged_request_asks_for_no_jobs() {
     assert_eq!(pr.merged_as.as_deref(), Some("c0ffee1"));
     assert_eq!(room.calls().len(), 1);
 }
+
+#[test]
+fn a_server_nobody_signed_in_to_is_not_asked_anything() {
+    let own = Repo::at("git@gitlab.harbor.example:web/shop.git").unwrap();
+    let status = ["auth", "status", "--hostname", "gitlab.harbor.example"];
+    let folder = tempfile::tempdir().unwrap();
+    let room = Pretend::within(folder.path());
+    let refused = Says::failed(
+        1,
+        "gitlab.harbor.example has not been authenticated with glab.",
+    );
+    let stranger = lab(room.tool("glab").on(&status, refused));
+    assert_eq!(stranger.issues(&own, &Sought::Mine), Err(Lack::NoSignIn));
+    assert_eq!(
+        room.lines(),
+        ["glab auth status --hostname gitlab.harbor.example"]
+    );
+
+    let folder = tempfile::tempdir().unwrap();
+    let room = Pretend::within(folder.path());
+    let place = "projects/web%2Fshop/issues?state=opened&scope=assigned_to_me&per_page=50";
+    let asks = ["api", "--hostname", "gitlab.harbor.example", place];
+    let me = ["api", "--hostname", "gitlab.harbor.example", "user"];
+    let tool = room
+        .tool("glab")
+        .on(&status, Says::silent())
+        .on(&me, Says::printed(r#"{"username":"anya"}"#))
+        .on(&asks, Says::printed("[]"));
+    let known = lab(tool);
+    assert_eq!(known.issues(&own, &Sought::Mine), Ok(Vec::new()));
+    assert_eq!(known.issues(&own, &Sought::Mine), Ok(Vec::new()));
+    let statuses = room.lines();
+    let statuses = statuses.iter().filter(|line| line.contains("auth status"));
+    assert_eq!(statuses.count(), 1, "one look is enough");
+}

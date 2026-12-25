@@ -106,6 +106,7 @@ pub(super) struct Project {
     permissions: Option<Permissions>,
     #[serde(default)]
     remove_source_branch_after_merge: Option<bool>,
+    forked_from_project: Option<serde_json::Value>,
 }
 
 fn state(word: &str) -> PrState {
@@ -260,6 +261,7 @@ impl Project {
                 .map(|branch| named(&branch))
                 .unwrap_or_default(),
             deletes_branch: self.remove_source_branch_after_merge.unwrap_or_default(),
+            is_fork: self.forked_from_project.is_some(),
         }
     }
 }
