@@ -18,6 +18,7 @@ const USTA: &str = env!("CARGO_BIN_EXE_ade-ui");
 const PATIENCE: Duration = Duration::from_secs(90);
 const A_LOOK: Duration = Duration::from_millis(50);
 const SHIPS: usize = 30;
+const KILLED_AT: usize = 12;
 const CONVERSATION: &str = "6020c294-1a2b-4c3d-8e9f-001122334455";
 
 const AGENT: &str = r#"#!/bin/sh
@@ -45,6 +46,7 @@ while [ "$ship" -lt @SHIPS@ ]; do
   echo "ship $ship sails"
   hook notify PostToolUse "$(call "$ship"),\"tool_response\":{\"stdout\":\"sailed\",\"stderr\":\"\"}"
   ship=$((ship + 1))
+  while [ "$ship" -eq @KILLED_AT@ ] && [ ! -e '@ROOT@/killed' ]; do sleep 0.05; done
 done
 hook ask PermissionRequest ',"tool_name":"Bash","tool_input":{"command":"make harbour"}' > '@ROOT@/answer.new'
 mv '@ROOT@/answer.new' '@ROOT@/answer'
@@ -107,6 +109,7 @@ impl House {
             ("@SHOP@", house.at("shop").display().to_string()),
             ("@ROOT@", house.folder.path().display().to_string()),
             ("@SHIPS@", SHIPS.to_string()),
+            ("@KILLED_AT@", KILLED_AT.to_string()),
             (
                 "@HOOK@",
                 Forwarder::at(house.folder.path())
@@ -266,15 +269,11 @@ fn sharp_a_killed_window_costs_the_agent_nothing_and_the_next_one_answers_its_ca
     let session = until("the turn to be half done", || {
         let all = house.store().sessions().unwrap();
         let known = all.first()?.id;
-        (house.sails(known).len() >= SHIPS / 5).then_some(known)
+        (house.sails(known).len() == KILLED_AT).then_some(known)
     });
     let host = holder(&house.place()).unwrap().unwrap();
     first.dies();
-    let at_the_kill = house.sails(session).len();
-    assert!(
-        at_the_kill < SHIPS,
-        "killed in the middle, at {at_the_kill}"
-    );
+    fs::write(house.at("killed"), "").unwrap();
 
     until("the agent to ask while nobody looks", || {
         (house.decision(session) == Some(None)).then_some(())
