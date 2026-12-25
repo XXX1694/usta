@@ -1,0 +1,9 @@
+use gpui_kit::{Pixels, px};
+
+use super::scale::{Size, at};
+
+pub const ROW: Size = at(52.);
+pub const ROW_TWO: Size = at(84.);
+pub const BUTTON: Size = at(26.);
+pub const NARROW: Pixels = px(240.);
+pub const REASON: Size = at(300.);

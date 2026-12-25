@@ -1,31 +1,27 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::{SessionId, Surface, TaskSession, TraceEvent, TracePayload};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, div};
+use gpui_kit::{AnyElement, App, Context, TestSupportExt, div};
 
 use super::run_control::{RunControl, strip_control};
 use super::{Panel, live, runtime, verification};
 use crate::agent_look::{Sign, sign_of};
-use crate::cockpit::surface_of;
+use crate::cockpit::{TAKES_LONG, surface_of};
 use crate::fault::{Fault, Notice};
 use crate::format::is_web_address;
 use crate::ids;
 use crate::segmented::{Segment, segmented};
 use crate::shortcuts::ShowBoard;
 use crate::theme::layout;
-use crate::tokens::{size, space, width};
+use crate::tokens::{Type, size, space, width};
 use crate::widgets::{empty_state, inline_icon};
 use crate::words::Words as _;
-
-const BOARD: &str = "Device board";
-const NO_ADDRESS: &str = "No preview address";
-const BAD_ADDRESS: &str = "The preview address has to start with http:// or https://";
-const NO_PROJECT: &str = "This session has no project";
-const NO_SURFACE: &str = "No app, page or server in this project";
 
 pub(super) struct Stage {
     pub(super) body: AnyElement,
@@ -44,7 +40,7 @@ impl Stage {
 fn open_settings(panel: &Panel, session: SessionId, cx: &App) -> AnyElement {
     let cockpit = panel.cockpit.clone();
     Button::new(ids::PREVIEW_SETTINGS)
-        .label("Project settings")
+        .label(say::panel::project_settings())
         .offered(cx.theme().foreground, cx)
         .on_click(move |_, _, cx| {
             cockpit.update(cx, |cockpit, cx| cockpit.open_session_project(session, cx));
@@ -52,12 +48,31 @@ fn open_settings(panel: &Panel, session: SessionId, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
+fn starting(since: Duration) -> String {
+    let starts = say::fault::app_starts();
+    match since < TAKES_LONG {
+        true => starts.to_owned(),
+        false => format!("{starts} {}", say::units::seconds(since.as_secs())),
+    }
+}
+
+fn left_a_port(panel: &Panel, session: SessionId, cx: &App) -> Option<AnyElement> {
+    let (taken, port) = panel.cockpit.read(cx).left_a_taken_port(session)?;
+    let told = div()
+        .id(ids::PREVIEW_PORT)
+        .flex_none()
+        .w_full()
+        .px(space::S5)
+        .pb(space::S2)
+        .type_note()
+        .text_color(cx.theme().muted_foreground)
+        .child(say::fault::port_left_to_another(taken, port))
+        .test_support();
+    Some(told.into_any_element())
+}
+
 fn web(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> Stage {
-    let address = panel
-        .cockpit
-        .read(cx)
-        .preview_address(session)
-        .map(str::to_owned);
+    let address = panel.cockpit.read(cx).preview_address(session);
     let view = panel.cockpit.read(cx);
     let is_page = address.as_deref().is_none_or(is_web_address);
     if let Some(fault) = view.fault_of_the_app_in(session, cx).filter(|_| is_page) {
@@ -66,16 +81,23 @@ fn web(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> Stage {
             runs_here: true,
         };
     }
+    if let Some(since) = view.starts_for(session, cx) {
+        return Stage::filled(empty_state(starting(since), None, cx).into_any_element());
+    }
     let blind = view.fault_of_device(Surface::Web);
     let (title, action) = match address {
-        None => (NO_ADDRESS.to_owned(), open_settings(panel, session, cx)),
-        Some(address) if !is_web_address(&address) => {
-            (BAD_ADDRESS.to_owned(), open_settings(panel, session, cx))
-        }
+        None => (
+            say::panel::no_preview_address().to_owned(),
+            open_settings(panel, session, cx),
+        ),
+        Some(address) if !is_web_address(&address) => (
+            say::panel::preview_address_has_to().to_owned(),
+            open_settings(panel, session, cx),
+        ),
         Some(address) => {
             let opened = address.clone();
             let open = Button::new(ids::PREVIEW_OPEN)
-                .label("Open in browser")
+                .label(say::panel::open_in_browser())
                 .offered(cx.theme().foreground, cx)
                 .on_click(move |_, _, cx| cx.open_url(&opened));
             (address, open.into_any_element())
@@ -126,11 +148,11 @@ pub(super) fn preview(
 ) -> AnyElement {
     let view = panel.cockpit.read(cx);
     if view.state().project_of(session).is_none() {
-        return empty_state(NO_PROJECT, None, cx).into_any_element();
+        return empty_state(say::panel::this_session_has_no(), None, cx).into_any_element();
     }
     let Some(active) = view.active_surface() else {
         let action = open_settings(panel, session.id, cx);
-        return empty_state(NO_SURFACE, Some(action), cx).into_any_element();
+        return empty_state(say::panel::no_app_page_or(), Some(action), cx).into_any_element();
     };
     let run = RunControl::of(panel, session.id, cx);
     let stage = match active {
@@ -166,6 +188,7 @@ pub(super) fn preview(
     v_flex()
         .size_full()
         .children(strip)
+        .children(left_a_port(panel, session.id, cx))
         .child(div().flex_1().min_h_0().child(stage.body))
         .when(!steps.is_empty(), |body| {
             body.child(verification::verification(&steps, cx))
@@ -190,9 +213,9 @@ fn several_devices(panel: &Panel, cx: &App) -> Button {
     let roomy = panel.cockpit.read(cx).fit_widths().panel >= layout::PANEL_WIDTH;
     Button::new(ids::PREVIEW_BOARD)
         .icon(inline_icon(IconName::Columns3))
-        .when(roomy, |button| button.label(BOARD))
-        .accessibility_label(BOARD)
-        .tooltip_with_action(BOARD, &ShowBoard, None)
+        .when(roomy, |button| button.label(say::panel::device_board()))
+        .accessibility_label(say::panel::device_board())
+        .tooltip_with_action(say::panel::device_board(), &ShowBoard, None)
         .word(cx.theme().muted_foreground, cx)
         .on_click(move |_, _, cx| {
             cockpit.update(cx, |cockpit, cx| cockpit.open_board(cx));
@@ -249,4 +272,15 @@ fn surfaces(
         },
         cx,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_start_shows_its_time_when_it_takes_long() {
+        assert_eq!(starting(Duration::from_millis(2_900)), "Starting…");
+        assert_eq!(starting(Duration::from_secs(4)), "Starting… 4s");
+    }
 }

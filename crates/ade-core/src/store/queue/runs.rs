@@ -2,7 +2,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::error::StoreError;
 use crate::ids::QueueTaskId;
-use crate::queue::{PlanSeen, PlanWindow, QueueRules, QueueRun, QueueSend, Spent};
+use crate::queue::{PlanSeen, PlanSpent, PlanWindow, QueueRules, QueueRun, QueueSend};
 use crate::store::Store;
 use crate::store::codec::{decode_tag, encode_tag, millis, optional_id, parse_id, timestamp};
 
@@ -58,11 +58,11 @@ fn read_run(row: &Row<'_>) -> Result<QueueRun, StoreError> {
         ended_at: at(row, "ended_at")?,
         exit: exit.as_deref().map(serde_json::from_str).transpose()?,
         dollars: row.get("dollars")?,
-        five_hour: Spent {
+        five_hour: PlanSpent {
             from: row.get("five_from")?,
             to: row.get("five_to")?,
         },
-        weekly: Spent {
+        weekly: PlanSpent {
             from: row.get("week_from")?,
             to: row.get("week_to")?,
         },

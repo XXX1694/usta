@@ -169,11 +169,38 @@ fn share_files(folder: &Path, other: &Path, session: SessionId) -> bool {
     }
 }
 
-fn last_touched(folder: &Path, changes: &[ProvenChange]) -> Option<DateTime<Utc>> {
+pub fn latest_proof(
+    home: &Path,
+    session: SessionId,
+    folder: &Path,
+    files: &[String],
+) -> Option<Proof> {
+    let kept = home.join(FOLDER).join(session.to_string());
+    let written = fs::read_dir(kept).ok()?;
+    let written = written.filter_map(|entry| Some(entry.ok()?.path()));
+    let newest = written.filter(|file| file.extension().is_some_and(|end| end == "json"));
+    let mut proof: Proof = serde_json::from_slice(&fs::read(newest.max()?).ok()?).ok()?;
+    let own = proof.changes.iter().map(|change| change.path.as_str());
+    let all: Vec<&str> = own.chain(files.iter().map(String::as_str)).collect();
+    let touched = last_touched(folder, all);
+    if let Some(at) = touched.filter(|at| *at > proof.ended_at) {
+        proof.may_have_changed(at);
+    }
+    Some(proof)
+}
+
+fn paths(changes: &[ProvenChange]) -> impl Iterator<Item = &str> {
+    changes.iter().map(|change| change.path.as_str())
+}
+
+fn last_touched<'a>(
+    folder: &Path,
+    files: impl IntoIterator<Item = &'a str>,
+) -> Option<DateTime<Utc>> {
     let root = Checkpoints::of(folder, "any").map(|kept| kept.root().to_path_buf());
     let root = root.unwrap_or_else(|_| folder.to_path_buf());
-    let touched = changes.iter().filter_map(|change| {
-        let file = root.join(&change.path);
+    let touched = files.into_iter().filter_map(|path| {
+        let file = root.join(path);
         let there = file
             .ancestors()
             .take_while(|place| *place != root)
@@ -213,8 +240,8 @@ async fn write_down(home: PathBuf, bus: EventBus, due: Due) {
         let words = task.last_words.as_deref().and_then(first_sentence);
         proof.ends(words);
         let counted = changes_in(&task.folder, session, task.point.as_deref());
-        let edited = last_touched(&task.folder, &proof.changes);
-        let found = last_touched(&task.folder, counted.as_deref().unwrap_or_default());
+        let edited = last_touched(&task.folder, paths(&proof.changes));
+        let found = last_touched(&task.folder, paths(counted.as_deref().unwrap_or_default()));
         if let Some(at) = edited.max(found) {
             proof.may_have_changed(at);
         }
@@ -283,5 +310,31 @@ mod tests {
         let said = "The form works. It asks.";
         assert_eq!(first_sentence(said).as_deref(), Some("The form works."));
         assert_eq!(first_sentence("\n \n"), None);
+    }
+
+    #[test]
+    fn a_proof_is_read_after_a_restart_and_knows_what_changed_since() {
+        let place = tempfile::tempdir().unwrap();
+        let (home, folder) = (place.path().join("home"), place.path().join("work"));
+        fs::create_dir_all(&folder).unwrap();
+        let session = SessionId::new();
+        assert_eq!(latest_proof(&home, session, &folder, &[]), None);
+        let mut proof = Proof::begins(session, "Add coupons", Utc::now());
+        proof.changes = vec![ProvenChange {
+            path: "a.rs".to_owned(),
+            added: 1,
+            removed: 0,
+        }];
+        fs::write(folder.join("a.rs"), "one").unwrap();
+        proof.ended_at = Utc::now() + chrono::TimeDelta::seconds(60);
+        fs::create_dir_all(&home).unwrap();
+        keep(&home, &proof).unwrap();
+        let read = latest_proof(&home, session, &folder, &[]).unwrap();
+        assert_eq!(read, proof, "nothing was touched");
+
+        proof.ended_at = Utc::now() - chrono::TimeDelta::seconds(60);
+        keep(&home, &proof).unwrap();
+        let read = latest_proof(&home, session, &folder, &[]).unwrap();
+        assert!(read.changed_at > Some(proof.ended_at));
     }
 }

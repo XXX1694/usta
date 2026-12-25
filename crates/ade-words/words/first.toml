@@ -1,0 +1,35 @@
+[explain]
+en = "Explain what this project does and where to start reading."
+ru = "Объясни, что делает этот проект и с чего начать читать."
+
+[fix]
+en = "Find one small bug, fix it and show me the change."
+ru = "Найди одну небольшую ошибку, исправь и покажи мне правку."
+
+[run_the_app]
+en = "Run the app and tell me what its first screen shows."
+ru = "Запусти приложение и расскажи, что на его первом экране."
+
+[open_the_site]
+en = "Open the site in the browser and tell me what does not work."
+ru = "Открой сайт в браузере и скажи, что не работает."
+
+[run_the_tests]
+en = "Run the tests and fix the first one that fails."
+ru = "Запусти тесты и исправь первый, который упадёт."
+
+[read_the_notes]
+en = "List what is unfinished here and suggest what to do first."
+ru = "Перечисли, что здесь не закончено, и предложи, с чего начать."
+
+[make_a_page]
+en = "Make a web page with a to-do list and show it to me."
+ru = "Сделай веб-страницу со списком дел и покажи мне."
+
+[ask_me]
+en = "Ask me what I want to build, then set the project up."
+ru = "Спроси, что я хочу построить, и подготовь проект."
+
+[write_a_script]
+en = "Write a script that renames photos by the date they were taken."
+ru = "Напиши скрипт, который переименует фотографии по дате съёмки."

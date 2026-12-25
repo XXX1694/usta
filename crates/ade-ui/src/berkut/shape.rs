@@ -1,6 +1,8 @@
 use std::sync::LazyLock;
 
-use gpui_kit::{Path, PathBuilder, Pixels, Point, point, px};
+use gpui_kit::{
+    LineCap, LineJoin, Path, PathBuilder, PathStyle, Pixels, Point, StrokeOptions, point, px,
+};
 
 pub type Spot = (f32, f32);
 
@@ -49,6 +51,20 @@ const EYE: [Step; 3] = [
     Step::Curve((272.4, 186.9), (253.4, 168.9), (245.8, 146.1)),
 ];
 
+const BROW: (Spot, Spot) = ((226.0, 134.0), (384.0, 186.0));
+const OPEN: f32 = 72.0;
+const MIDDLE: Spot = (268.0, 262.0);
+const INSET: Spot = (0.915, 0.905);
+
+static BORDER: LazyLock<Vec<Spot>> = LazyLock::new(|| {
+    let inset = |(x, y): &Spot| {
+        (
+            MIDDLE.0 + (x - MIDDLE.0) * INSET.0,
+            MIDDLE.1 + (y - MIDDLE.1) * INSET.1,
+        )
+    };
+    OUTLINE.iter().map(inset).collect()
+});
 static OUTLINE: LazyLock<Vec<Spot>> = LazyLock::new(|| flat(HEAD_FROM, &HEAD));
 static SLIT: LazyLock<Vec<Spot>> = LazyLock::new(|| flat(EYE_FROM, &EYE));
 
@@ -100,6 +116,44 @@ fn holds(outline: &[Spot], (x, y): Spot) -> bool {
     crossings(outline, y).filter(|edge| *edge > x).count() % 2 == 1
 }
 
+fn between(from: Spot, to: Spot, share: f32) -> Spot {
+    (
+        from.0 + (to.0 - from.0) * share,
+        from.1 + (to.1 - from.1) * share,
+    )
+}
+
+fn stretch(outline: &[Spot], from: f32, long: f32) -> Vec<Spot> {
+    let next = outline.iter().cycle().skip(1);
+    let edges: Vec<(Spot, Spot)> = outline.iter().copied().zip(next.copied()).collect();
+    let far = |(from, to): &(Spot, Spot)| (to.0 - from.0).hypot(to.1 - from.1);
+    let whole: f32 = edges.iter().map(far).sum();
+    let (begins, ends) = (
+        from.rem_euclid(1.0) * whole,
+        (from.rem_euclid(1.0) + long) * whole,
+    );
+    let mut spots = Vec::new();
+    let mut gone = 0.0;
+    for edge in edges.iter().chain(&edges) {
+        let length = far(edge);
+        let (starts, stops) = (gone, gone + length);
+        gone = stops;
+        if stops <= begins || length <= 0.0 {
+            continue;
+        }
+        if starts >= ends {
+            break;
+        }
+        if spots.is_empty() {
+            let share = ((begins - starts) / length).max(0.0);
+            spots.push(between(edge.0, edge.1, share));
+        }
+        let share = ((ends - starts) / length).min(1.0);
+        spots.push(between(edge.0, edge.1, share));
+    }
+    spots
+}
+
 pub fn inside(spot: Spot) -> bool {
     holds(&OUTLINE, spot) && !holds(&SLIT, spot)
 }
@@ -141,13 +195,13 @@ impl Frame {
     pub fn at(&self, (x, y): Spot) -> Point<Pixels> {
         let (sin, cos) = self.stance.tilt.to_radians().sin_cos();
         let (across, down) = (x - NECK.0, y - NECK.1);
-        self.flat((
+        self.level((
             NECK.0 + across * cos - down * sin,
             NECK.1 + across * sin + down * cos,
         ))
     }
 
-    fn flat(&self, (x, y): Spot) -> Point<Pixels> {
+    pub fn level(&self, (x, y): Spot) -> Point<Pixels> {
         self.origin + point(self.long(x - CORNER.0), self.long(y - CORNER.1))
     }
 
@@ -172,17 +226,64 @@ impl Frame {
         path.build().ok()
     }
 
-    pub fn beam(&self, aim: f32, spread: f32, reach: f32) -> Option<Path> {
-        let edge = |degrees: f32| {
-            let (sin, cos) = degrees.to_radians().sin_cos();
-            self.flat((PUPIL.0 + cos * reach, PUPIL.1 + sin * reach))
-        };
+    pub fn whole_head(&self) -> Option<Path> {
         let mut path = PathBuilder::fill();
-        path.move_to(self.at(PUPIL));
-        path.line_to(edge(aim - spread));
-        path.line_to(edge(aim + spread));
+        self.trace(&mut path, HEAD_FROM, &HEAD, |spot| spot);
+        path.build().ok()
+    }
+
+    pub fn watching_head(&self, lid: f32) -> Option<Path> {
+        let mut path = PathBuilder::fill();
+        self.trace(&mut path, HEAD_FROM, &HEAD, |spot| spot);
+        let ((ax, ay), (bx, by)) = BROW;
+        let deep = OPEN * (1.0 - lid);
+        let lowest = ((ax + bx) / 2.0 - 14.0, by + deep * 0.78 - 34.0 * lid);
+        let spot = |spot: Spot| self.at(spot);
+        path.move_to(spot((ax, ay)));
+        path.line_to(spot((bx, by)));
+        path.cubic_bezier_to(
+            spot(lowest),
+            spot((bx - 8.0, by + deep * 0.75)),
+            spot((bx - 62.0, by + deep)),
+        );
+        path.cubic_bezier_to(
+            spot((ax, ay)),
+            spot((ax + 22.0, by + deep * 0.5 - 44.0 * lid)),
+            spot((ax + 4.0, ay + 34.0 * (1.0 - lid))),
+        );
         path.close();
         path.build().ok()
+    }
+
+    fn stroke(&self, thick: f32) -> PathBuilder {
+        let style = PathStyle::Stroke(StrokeOptions {
+            line_width: f32::from(self.long(thick)),
+            line_cap: LineCap::Butt,
+            line_join: LineJoin::Round,
+            ..StrokeOptions::default()
+        });
+        PathBuilder::stroke(self.long(thick)).with_style(style)
+    }
+
+    fn through(&self, spots: &[Spot], thick: f32, is_closed: bool) -> Option<Path> {
+        let (first, rest) = spots.split_first()?;
+        let mut path = self.stroke(thick);
+        path.move_to(self.at(*first));
+        for spot in rest {
+            path.line_to(self.at(*spot));
+        }
+        if is_closed {
+            path.close();
+        }
+        path.build().ok()
+    }
+
+    pub fn border(&self, thick: f32) -> Option<Path> {
+        self.through(&BORDER, thick, true)
+    }
+
+    pub fn run(&self, from: f32, long: f32, thick: f32) -> Option<Path> {
+        self.through(&stretch(&BORDER, from, long), thick, false)
     }
 
     fn trace_eye(&self, path: &mut PathBuilder) {
@@ -217,5 +318,26 @@ impl Frame {
             }
         }
         path.close();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SQUARE: [Spot; 4] = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)];
+
+    #[test]
+    fn a_light_runs_along_the_border_and_over_its_end() {
+        assert_eq!(stretch(&SQUARE, 0.0, 0.25), [(0.0, 0.0), (10.0, 0.0)]);
+        let round = stretch(&SQUARE, 0.875, 0.25);
+        assert_eq!(round, [(0.0, 5.0), (0.0, 0.0), (5.0, 0.0)]);
+    }
+
+    #[test]
+    fn the_border_leaves_the_head_only_between_the_feathers() {
+        let is_out = |spot: &&Spot| !holds(&OUTLINE, **spot);
+        let out = BORDER.iter().filter(is_out).count();
+        assert!(out * 5 < BORDER.len(), "{out} of {}", BORDER.len());
     }
 }

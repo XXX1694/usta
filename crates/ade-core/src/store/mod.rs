@@ -10,11 +10,13 @@ mod made;
 mod manage;
 mod migrations;
 mod pages;
+mod ports;
 mod project;
 mod queue;
 mod renew;
 mod requests;
 mod session;
+mod spoken;
 mod trace;
 mod unsent;
 
@@ -39,6 +41,7 @@ pub use manage::{EarlierCount, EarlierTitle};
 pub use pages::{LastPage, Page, PageMark};
 pub use project::projects_left_in;
 pub use renew::{Held, go_back, left_aside, prepare, renew};
+pub use spoken::{Excerpt, Hearing, Spoken};
 
 #[derive(Debug)]
 pub struct Store {

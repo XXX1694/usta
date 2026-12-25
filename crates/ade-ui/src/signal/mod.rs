@@ -17,6 +17,7 @@ pub use told::{Told, changed};
 pub(crate) use turn::Turns;
 pub use turn::{Files, Turn};
 
+use crate::berkut::small_sign;
 use crate::cockpit::Cockpit;
 use crate::fill;
 use crate::ids;
@@ -48,7 +49,7 @@ pub fn spoken(session: &TaskSession, line: &Line) -> SharedString {
     let steps = line.steps;
     let steps = steps.map(|steps| say::signal::spoken_steps(steps.done, steps.total));
     let parts = [
-        Some(session.title.clone()),
+        Some(session.shown_title().to_owned()),
         state.map(str::to_owned),
         text,
         steps,
@@ -77,7 +78,8 @@ pub fn sign(agent: AgentKind, sign: Sign, lit: bool, cx: &App) -> AnyElement {
         Sign::NeedsYou => dot(fill::waiting(cx)).into_any_element(),
         Sign::Failed => icon(IconName::X, theme.danger),
         _ if agent == AgentKind::Shell => shell(lit || sign.works(), cx),
-        Sign::Works(_) | Sign::WaitsForAgents => ring(theme.ring).into_any_element(),
+        Sign::Works(toil) => small_sign(toil, theme.ring).into_any_element(),
+        Sign::WaitsForAgents => ring(theme.ring).into_any_element(),
         Sign::Starts | Sign::Silent => ring(fill::idle(cx)).into_any_element(),
         Sign::Paused => icon(IconName::Pause, fill::idle(cx)),
         Sign::Ready => icon(IconName::Check, theme.foreground),

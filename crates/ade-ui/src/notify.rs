@@ -73,7 +73,7 @@ impl Notifier {
             _ => return None,
         };
         Some(Note {
-            title: session.title.clone(),
+            title: session.shown_title().to_owned(),
             message,
             urgent,
         })

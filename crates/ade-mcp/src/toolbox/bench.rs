@@ -170,7 +170,7 @@ impl Bench {
             Stage::Direct,
             AGENT,
             TraceKind::DeviceAction,
-            deeds::told_step(action, detail),
+            deeds::written_step(action, detail),
         )
         .with_payload(TracePayload::Device {
             platform: platform.to_owned(),

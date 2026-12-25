@@ -1,12 +1,11 @@
 use ade_devices::live::Live;
+use ade_words as say;
 use gpui_kit::{Context, SharedString, Task, Window};
 
 use super::Pane;
 use super::screen::Screen;
 use crate::ids;
 use crate::toasts::{self, Toast};
-
-const LOST: &str = "The touch did not reach the device";
 
 impl Screen {
     pub(super) fn hear_pictures(pane: &Pane, cx: &mut Context<Self>) -> Task<()> {
@@ -76,10 +75,9 @@ impl Screen {
                     continue;
                 };
                 let told = this.update_in(cx, |_, window, cx| {
-                    let message =
-                        format!("Restart the device, then touch the preview again. {why}");
+                    let message = say::glass::restart_the_device(say::again(&why));
                     let toast = Toast::error(message)
-                        .title(LOST)
+                        .title(say::glass::touch_did_not_reach())
                         .key(ids::PREVIEW_TOUCH_LOST);
                     toasts::push(toast, window, cx);
                 });

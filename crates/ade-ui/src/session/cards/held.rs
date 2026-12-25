@@ -11,14 +11,15 @@ use ade_core::{
 use ade_words as say;
 use gpui_kit::base::text::TextViewState;
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, FocusHandle, Pixels, Subscription, Window, px};
 
 use super::super::SessionView;
+use super::notes::{Notes, Sent};
 use super::rest::Rest;
 use crate::motion::{now, turned_at};
 use crate::session::reader::Reading;
 use crate::tokens::{size, space};
+use crate::tongue;
 
 const ROOM_SHARE: f32 = 0.36;
 
@@ -31,6 +32,7 @@ pub(crate) struct Held {
     pub is_final: bool,
     pub room: Pixels,
     pub plan: Option<Entity<TextViewState>>,
+    pub notes: Option<Entity<Notes>>,
     pub whole: bool,
     pub says: bool,
     pub said_since: Option<Instant>,
@@ -46,12 +48,12 @@ pub(crate) struct Measured {
 
 impl Held {
     pub(crate) fn new(plan: bool, window: &mut Window, cx: &mut App) -> Self {
-        let placeholder = match plan {
-            true => say::cards::keep_planning_and_say(),
-            false => say::cards::deny_and_say(),
+        let hint = match plan {
+            true => say::cards::keep_planning_and_say,
+            false => say::cards::deny_and_say,
         };
         Self {
-            reason: cx.new(|cx| InputState::new(window, cx).placeholder(placeholder)),
+            reason: tongue::field(hint, window, cx),
             reading: Reading::new(cx),
             card: cx.focus_handle(),
             field: cx.focus_handle(),
@@ -59,6 +61,7 @@ impl Held {
             is_final: false,
             room: size::ASKED.px(),
             plan: None,
+            notes: None,
             whole: false,
             says: false,
             said_since: None,
@@ -84,9 +87,16 @@ impl Held {
         self.room = (feed - around - space::S6 - space::S3).max(size::ASKED_LEAST.px());
     }
 
-    pub(crate) fn words(&self, cx: &App) -> Option<String> {
+    fn said_instead(&self, cx: &App) -> Option<String> {
         let words = self.reason.read(cx).value().trim().to_owned();
         (self.says && !words.is_empty()).then_some(words)
+    }
+
+    pub(crate) fn words(&self, cx: &App) -> Option<String> {
+        let notes = self.notes.as_ref().map(|notes| notes.read(cx).told(cx));
+        let mut told = notes.unwrap_or_default();
+        told.extend(self.said_instead(cx));
+        (!told.is_empty()).then(|| told.join("\n"))
     }
 }
 
@@ -194,7 +204,7 @@ impl HeldCards {
         let Hands::Permission { held, .. } = hands else {
             return None;
         };
-        if held.words(cx).is_some() {
+        if held.said_instead(cx).is_some() {
             return Some(true);
         }
         held.says = !held.says;
@@ -280,6 +290,24 @@ impl SessionView {
         });
     }
 
+    fn refuse_with_words(
+        &mut self,
+        (card, session_id, request_id): &(EventId, SessionId, String),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(words) = self.cards.get(*card).and_then(|held| held.words(cx)) else {
+            return;
+        };
+        let denied = UserReply::Permission {
+            session_id: *session_id,
+            request_id: request_id.clone(),
+            decision: PermissionDecision::Deny,
+            reason: Some(words),
+        };
+        self.reply_if_meant(*card, None, denied, window, cx);
+    }
+
     fn hold_permission(&mut self, event: &TraceEvent, window: &mut Window, cx: &mut Context<Self>) {
         let id = event.id;
         let TracePayload::Permission {
@@ -311,31 +339,30 @@ impl SessionView {
         held.is_final = plan.is_none() && wish.weight() == Weight::Final;
         if let Some(plan) = plan {
             held.read_as_a_plan(plan, &title, cx);
+            held.takes_notes(id, plan, &title, cx);
         }
-        let request_id = request_id.clone();
+        let request = (id, session_id, request_id.clone());
+        let own = request.clone();
         let subscription = cx.subscribe_in(
             &held.reason,
             window,
             move |this, _, event: &InputEvent, window, cx| {
-                if !matches!(event, InputEvent::PressEnter { .. }) {
-                    return;
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.refuse_with_words(&own, window, cx);
                 }
-                let Some(words) = this.cards.get(id).and_then(|held| held.words(cx)) else {
-                    return;
-                };
-                let denied = UserReply::Permission {
-                    session_id,
-                    request_id: request_id.clone(),
-                    decision: PermissionDecision::Deny,
-                    reason: Some(words),
-                };
-                this.reply_if_meant(id, None, denied, window, cx);
             },
         );
+        let noted = held.notes.as_ref().map(|notes| {
+            let sends = cx.subscribe_in(notes, window, move |this, _, _: &Sent, window, cx| {
+                this.refuse_with_words(&request, window, cx);
+            });
+            [sends, cx.observe(notes, |_, _, cx| cx.notify())]
+        });
         let watched = cx.observe(&held.reason, |_, _, cx| cx.notify());
         let plan = held.plan.as_ref();
         let drawn = plan.map(|plan| cx.observe(plan, |_, _, cx| cx.notify()));
         let subscriptions = [subscription, watched].into_iter().chain(drawn);
+        let subscriptions = subscriptions.chain(noted.into_iter().flatten());
         self.cards.0.insert(
             id,
             Waiting {

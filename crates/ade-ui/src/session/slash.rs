@@ -1,9 +1,17 @@
 use ade_core::{Effort, ModelChoice};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 
 const WITHOUT_XHIGH: [Effort; 4] = [Effort::Low, Effort::Medium, Effort::High, Effort::Max];
 const XHIGH_MISSING_FAMILIES: [&str; 2] = ["opus", "sonnet"];
 const XHIGH_MISSING_VERSIONS: [&str; 2] = ["4.6", "4-6"];
+
+const COMPACT: &str = "/compact";
+const REVIEW: &str = "/review";
+const SECURITY: &str = "/security-review";
+const INIT: &str = "/init";
+const GOAL: &str = "/goal";
+const EFFORT: &str = "/effort";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Scale(&'static [Effort]);
@@ -56,39 +64,47 @@ impl Scale {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Command {
-    pub label: &'static str,
     pub text: &'static str,
     pub icon: IconName,
 }
 
 pub const COMMANDS: [Command; 4] = [
     Command {
-        label: "Compact context",
-        text: "/compact",
+        text: COMPACT,
         icon: IconName::Layers,
     },
     Command {
-        label: "Review changes",
-        text: "/review",
+        text: REVIEW,
         icon: IconName::Glasses,
     },
     Command {
-        label: "Security review",
-        text: "/security-review",
+        text: SECURITY,
         icon: IconName::ShieldCheck,
     },
     Command {
-        label: "Write CLAUDE.md",
-        text: "/init",
+        text: INIT,
         icon: IconName::FilePen,
     },
 ];
 
 pub const CLEAR: Command = Command {
-    label: "Clear conversation",
     text: "/clear",
     icon: IconName::Trash,
 };
+
+impl Command {
+    pub fn label(self) -> &'static str {
+        match self.text {
+            COMPACT => say::session::compact_context(),
+            REVIEW => say::session::review_changes(),
+            SECURITY => say::session::security_review(),
+            INIT => say::session::write_claude_md(),
+            GOAL => say::session::goal(),
+            EFFORT => say::session::effort(),
+            _ => say::session::clear_it_all(),
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pick {
@@ -102,13 +118,11 @@ impl Pick {
     pub fn command(self) -> Command {
         match self {
             Pick::Goal => Command {
-                label: "Goal",
-                text: "/goal",
+                text: GOAL,
                 icon: IconName::Target,
             },
             Pick::Effort => Command {
-                label: "Effort",
-                text: "/effort",
+                text: EFFORT,
                 icon: IconName::Gauge,
             },
             Pick::Run(command) => command,
@@ -140,7 +154,7 @@ pub fn picks(query: &str) -> Vec<Pick> {
     every()
         .filter(|pick| {
             pick.command()
-                .label
+                .label()
                 .to_lowercase()
                 .split_whitespace()
                 .any(|word| word.starts_with(&query))

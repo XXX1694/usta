@@ -3,6 +3,7 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use ade_core::enclosed;
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};
@@ -19,12 +20,6 @@ use crate::motion;
 use crate::tokens::{Type, motion as timing, radius, shelf, size, space};
 use crate::widgets::quiet;
 use crate::words::Words as _;
-
-const REVEAL: &str = "Show in Finder";
-const BACK: &str = "Previous";
-const ON: &str = "Next";
-const CLOSE: &str = "Close";
-const NOT_SEEN: &str = "This picture cannot be shown";
 
 pub(super) fn open(files: &[PathBuf], at: &Path, window: &mut Window, cx: &mut App) {
     if !carried::is_a_picture(at) {
@@ -156,7 +151,7 @@ impl Large {
                 .child(step(
                     ids::SHOWN_LARGE_BACK,
                     IconName::ChevronLeft,
-                    BACK,
+                    say::session::previous(),
                     -1,
                     self.at == 0,
                 ))
@@ -164,12 +159,15 @@ impl Large {
                     div()
                         .type_note()
                         .text_color(quiet)
-                        .child(SharedString::from(format!("{} of {many}", self.at + 1))),
+                        .child(SharedString::from(say::session::one_of_many(
+                            self.at + 1,
+                            many,
+                        ))),
                 )
                 .child(step(
                     ids::SHOWN_LARGE_ON,
                     IconName::ChevronRight,
-                    ON,
+                    say::session::next(),
                     1,
                     self.at + 1 == many,
                 ))
@@ -205,14 +203,14 @@ impl Large {
                 Button::new(ids::SHOWN_LARGE_REVEAL)
                     .icon(IconName::FolderOpen)
                     .word(quiet, cx)
-                    .tooltip(REVEAL)
+                    .tooltip(say::common::show_in_finder())
                     .on_click(move |_, _, cx| cx.reveal_path(&path)),
             )
             .child(
                 Button::new(ids::SHOWN_LARGE_CLOSE)
                     .icon(IconName::X)
                     .word(quiet, cx)
-                    .tooltip(CLOSE)
+                    .tooltip(say::common::close())
                     .on_click(|_, window, cx| window.close_dialog(cx)),
             )
     }
@@ -238,10 +236,10 @@ impl Render for Large {
                         cx,
                     ))
                     .into_any_element(),
-                None => quiet(NOT_SEEN, cx).into_any_element(),
+                None => quiet(say::session::this_picture_cannot_be(), cx).into_any_element(),
             },
             Sight::Looking(_) => div().into_any_element(),
-            Sight::Gone => quiet(NOT_SEEN, cx).into_any_element(),
+            Sight::Gone => quiet(say::session::this_picture_cannot_be(), cx).into_any_element(),
         };
         v_flex()
             .id(ids::SHOWN_LARGE)

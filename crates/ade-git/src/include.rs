@@ -4,8 +4,8 @@ mod print;
 
 use std::collections::{BTreeSet, HashSet};
 use std::ffi::OsStr;
-use std::fs;
-use std::io::ErrorKind;
+use std::fs::{self, OpenOptions};
+use std::io::{ErrorKind, Write as _};
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 
@@ -24,7 +24,7 @@ use crate::run::Git;
 
 pub const LIST: &str = ".worktreeinclude";
 const AMONG: [&str; 3] = ["check-ignore", "-z", "--stdin"];
-const HIDDEN: [&str; 6] = [
+pub(crate) const HIDDEN: [&str; 6] = [
     "ls-files",
     "-z",
     "--others",
@@ -43,6 +43,33 @@ pub fn stays_in_the_project(project: &Path) -> Result<Vec<String>, GitError> {
         .map(|path| path.to_string_lossy().into_owned())
         .filter(|path| is_private(path))
         .collect())
+}
+
+pub fn begin_list(project: &Path, names: &[String]) -> Result<(), GitError> {
+    let lines: String = names.iter().map(|name| as_a_pattern(name) + "\n").collect();
+    let begun = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(project.join(LIST))
+        .and_then(|mut list| list.write_all(lines.as_bytes()));
+    match begun {
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(()),
+        begun => Ok(begun?),
+    }
+}
+
+fn as_a_pattern(name: &str) -> String {
+    let mut pattern = String::from("/");
+    for letter in name.chars() {
+        if ['\\', '*', '?', '['].contains(&letter) {
+            pattern.push('\\');
+        }
+        pattern.push(letter);
+    }
+    if pattern.ends_with(' ') {
+        pattern.insert(pattern.len() - 1, '\\');
+    }
+    pattern
 }
 
 pub(crate) fn files(project: &Path) -> Result<Vec<PathBuf>, GitError> {
@@ -93,11 +120,11 @@ fn folders_of(path: &Path) -> impl Iterator<Item = &Path> {
     above.filter(|folder| !folder.as_os_str().is_empty())
 }
 
-fn is_a_folder(path: &Path) -> bool {
+pub(crate) fn is_a_folder(path: &Path) -> bool {
     path.as_os_str().as_bytes().ends_with(b"/")
 }
 
-fn paths_in(listing: &[u8]) -> Vec<PathBuf> {
+pub(crate) fn paths_in(listing: &[u8]) -> Vec<PathBuf> {
     listing
         .split(|byte| *byte == 0)
         .filter(|path| !path.is_empty())

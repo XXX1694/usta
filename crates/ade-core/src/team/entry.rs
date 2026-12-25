@@ -1,4 +1,4 @@
-use ade_words::Told;
+use ade_words::{self as say, Told};
 use chrono::{DateTime, SubsecRound, Utc};
 use serde_json::Value;
 
@@ -297,8 +297,8 @@ fn checked(check: &str, status: GateStatus) -> Step {
     };
     Step {
         kind: RowKind::Command,
-        now: label("Checking"),
-        done: label("Checked"),
+        now: label(say::labels::checking()),
+        done: label(say::labels::checked()),
         failed: status == GateStatus::Failed,
         edit: None,
     }
