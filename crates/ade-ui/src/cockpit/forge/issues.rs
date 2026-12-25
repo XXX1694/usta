@@ -205,6 +205,25 @@ impl Cockpit {
         .detach();
     }
 
+    pub fn close_the_issue(&self, session: SessionId, cx: &Context<Self>) {
+        let link = self.issue_of(session).cloned();
+        let (Some(doors), Some(link)) = (self.doors(), link) else {
+            return;
+        };
+        let done = cx.background_spawn(async move {
+            let door = doors.door(link.id.repo.kind)?;
+            door.close_issue(&link.id.repo, link.id.number)
+        });
+        cx.spawn(async move |this, cx| {
+            let done: Result<(), Lack> = done.await;
+            this.update(cx, |this, cx| {
+                this.hears_of_the_issue(session, done.is_err(), cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     fn hears_of_the_issue(&mut self, session: SessionId, is_open: bool, cx: &mut Context<Self>) {
         let Some(link) = self.issue_of(session).cloned() else {
             return;

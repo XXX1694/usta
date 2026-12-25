@@ -113,3 +113,16 @@ ru = "{server} не ответил"
 with = ["number"]
 en = "Text of issue {number}"
 ru = "Текст issue {number}"
+
+[close_dots]
+en = "Close the issue…"
+ru = "Закрыть issue…"
+
+[close_there]
+with = ["number", "server"]
+en = "Close issue {number} on {server}?"
+ru = "Закрыть issue {number} на {server}?"
+
+[closes]
+en = "Close issue"
+ru = "Закрыть issue"

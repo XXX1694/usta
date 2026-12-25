@@ -150,8 +150,13 @@ impl Door for Server {
         found.cloned().ok_or(Lack::NotSeen { account: None })
     }
 
-    fn close_issue(&self, _repo: &Repo, _number: u64) -> Result<(), Lack> {
-        Err(Lack::NoProgram)
+    fn close_issue(&self, _repo: &Repo, number: u64) -> Result<(), Lack> {
+        self.hears(&format!("close {number}"));
+        let mut known = self.issues.lock().unwrap();
+        for (issue, _) in known.iter_mut().filter(|(it, _)| it.number == number) {
+            issue.is_open = false;
+        }
+        Ok(())
     }
 }
 

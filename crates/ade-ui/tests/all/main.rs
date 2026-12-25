@@ -131,6 +131,7 @@ mod pasteboard;
 mod ports;
 mod pr_form;
 mod pr_home;
+mod pr_issue;
 mod pr_merge;
 mod pr_sheet;
 mod pr_whole_way;

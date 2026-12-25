@@ -191,10 +191,12 @@ impl Panel {
             && !pr.from_a_fork
             && rules.is_some_and(|rules| rules.may_merge && !rules.deletes_branch)
             && !cockpit.has_dropped_the_branch_of(&pr.id);
+        let has_an_issue = pr.state == PrState::Merged && cockpit.issue_is_still_open(session);
         let all = [
             (runs_again, PrOther::RunAgain),
             (may_merge && may_merge_anyway(pr), PrOther::MergeAnyway),
             (has_a_branch, PrOther::DeleteTheBranch),
+            (has_an_issue, PrOther::CloseTheIssue),
         ];
         let these = all
             .into_iter()

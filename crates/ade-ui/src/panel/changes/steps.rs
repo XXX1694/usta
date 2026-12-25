@@ -54,6 +54,7 @@ impl Other {
             Other::Pr(PrOther::RunAgain) => say::pr::run_again().to_owned(),
             Other::Pr(PrOther::MergeAnyway) => say::pr::merge_anyway().to_owned(),
             Other::Pr(PrOther::DeleteTheBranch) => say::pr::delete_the_branch().to_owned(),
+            Other::Pr(PrOther::CloseTheIssue) => say::issue::close_dots().to_owned(),
             Other::Pr(PrOther::AskToResolve) => say::next::ask_to_resolve().to_owned(),
         }
     }
@@ -147,6 +148,7 @@ impl Doer {
                     PrOther::DeleteTheBranch => {
                         panel.ask_to_delete_the_branch(session, window, cx);
                     }
+                    PrOther::CloseTheIssue => panel.ask_to_close_the_issue(session, window, cx),
                 };
                 self.panel.update(cx, goes).ok();
             }

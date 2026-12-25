@@ -156,6 +156,28 @@ impl Panel {
         })
     }
 
+    pub(super) fn ask_to_close_the_issue(
+        &mut self,
+        session: SessionId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(link) = self.cockpit.read(cx).issue_of(session).cloned() else {
+            return;
+        };
+        let server = link.id.repo.kind.name();
+        let question = Question {
+            title: say::issue::close_there(link.id.number, server).into(),
+            note: link.title.clone().into(),
+            answer: say::issue::closes(),
+            weight: Weight::Bright,
+        };
+        let cockpit = self.cockpit.clone();
+        ask(question, window, cx, move |_, cx| {
+            cockpit.update(cx, |cockpit, cx| cockpit.close_the_issue(session, cx));
+        });
+    }
+
     pub(super) fn ask_to_delete_the_branch(
         &mut self,
         session: SessionId,

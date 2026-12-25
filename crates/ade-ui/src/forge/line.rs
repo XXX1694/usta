@@ -32,6 +32,7 @@ pub(crate) enum PrOther {
     RunAgain,
     MergeAnyway,
     DeleteTheBranch,
+    CloseTheIssue,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
