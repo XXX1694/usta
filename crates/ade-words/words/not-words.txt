@@ -119,6 +119,8 @@ ade-project/src/knowledge/places.rs
 ade-project/src/node.rs
 ade-project/src/suggest.rs
 ade-release/src
+ade-small/src/job.rs
+ade-small/src/battery.rs
 ade-terminal/
 ade-ui/src/about/details.rs
 ade-ui/src/app.rs

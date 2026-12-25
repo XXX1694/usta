@@ -13,6 +13,7 @@ members = [
     "crates/ade-mcp",
     "crates/ade-project",
     "crates/ade-release",
+    "crates/ade-small",
     "crates/ade-terminal",
     "crates/ade-ui",
     "crates/ade-words",
@@ -38,6 +39,7 @@ ade-host = { path = "crates/ade-host" }
 ade-mcp = { path = "crates/ade-mcp" }
 ade-project = { path = "crates/ade-project" }
 ade-release = { path = "crates/ade-release" }
+ade-small = { path = "crates/ade-small" }
 ade-terminal = { path = "crates/ade-terminal" }
 ade-words = { path = "crates/ade-words" }
 alacritty_terminal = { version = "0.26.0", default-features = false }
@@ -57,6 +59,9 @@ globset = { version = "0.4.22", default-features = false }
 gpui-kit = "1.0.0"
 h2 = "0.4.21"
 http = "1.6.0"
+http-body-util = "0.1.5"
+hyper = { version = "1.13.1", default-features = false }
+hyper-util = { version = "0.1.22", default-features = false }
 image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png"] }
 libc = "0.2.191"
 mach2 = "0.8.1"

@@ -397,6 +397,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ade-small"
+version = "0.6.2"
+dependencies = [
+ "ade-core",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "ade-terminal"
 version = "0.6.2"
 dependencies = [
