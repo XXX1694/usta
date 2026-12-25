@@ -5,6 +5,8 @@
 ## Progress
 
 - R-04. `ade_core::minute` is the scene, `stage::begin` plays it, `--demo` without `--scene` opens it. A cue with `Move::Rests` waits for the person; the answer and the commit let it go on. `cockpit::Heard` is what a pretended agent hears: a message or a commit.
+- A commit before the end of the story is answered with "The agent is still at work" and changes nothing (`Cockpit::holds_commits_of`). The name of the commit is the one Usta proposes for any session, nothing is written into a field.
+- While it waits for Start the demo opens only its own New session: no folder, no terminal, no run.
 - No git of a pretended session is real: `Cockpit::pretends` takes every `GitAction` of it, so a demo never tells a fault about a folder that is not there.
 - The endless feed (`DemoFeed`) is no longer played by the window; the tests of `ade-core` still use it as data.
 

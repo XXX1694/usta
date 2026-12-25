@@ -13,5 +13,5 @@
 ## Design
 
 - Settings → Shortcuts is one column with a search by name and by keys. The keys of a row are its button, the whole list is one Tab stop with ↑ ↓ inside. While it records, the ring stands around "Press new keys. Esc cancels, ⌫ removes."; Tab leaves. A changed row has a small dot and "Usual" under the pointer or the keyboard.
-- Refused with one sentence and no colour: a bare letter, what macOS keeps, what text fields need, ⌃ and ⌥ with a letter (the terminal), ⌘⏎ and ⌘2 … ⌘9.
+- Refused with one sentence and no colour: a bare letter, what macOS keeps, what text fields need, whatever a terminal takes (⌥ with anything, ⌃ with anything but Tab, `` ` ``, 0, 1 and 9), ⌘⏎ and ⌘2 … ⌘9.
 - The command that lost its key is lit for a second and fades. Reduce motion: no light.
