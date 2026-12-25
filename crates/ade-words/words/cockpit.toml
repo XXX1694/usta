@@ -217,3 +217,11 @@ ru = "{why} Прежний текст ещё лежит в {file}"
 [changed_since]
 en = "The file changed since."
 ru = "С тех пор файл изменился."
+
+[program_did_not_take]
+en = "The program did not take what you typed"
+ru = "Программа не приняла то, что вы ввели"
+
+[not_reading_now]
+en = "It is not reading now. Paste it again in a moment."
+ru = "Сейчас она не читает ввод. Вставьте ещё раз чуть позже."
