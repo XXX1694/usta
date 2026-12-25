@@ -3,7 +3,8 @@ use std::sync::Arc;
 
 use ade_core::forge::{MendAsk, MendStand, Mending, Outcome, Wait, WhyOff};
 use ade_core::{
-    BusEvent, BusRecv, BusSubscription, EventBus, SessionId, TraceKind, TracePayload, WindowId,
+    BusEvent, BusRecv, BusSubscription, EventBus, EventId, SessionId, TraceKind, TracePayload,
+    WindowId,
 };
 use ade_host::{Link, Place};
 use ade_ui::ids;
@@ -93,10 +94,11 @@ fn with_a_host_claude_may_fix_it_after_one_question(cx: &mut TestAppContext) {
 
     click(ids::PR_LET_CLAUDE_FIX, cx);
     frame(cx);
-    let told = cx.update(|window, _| {
-        let told = window.find(ids::QUESTION_TOLD);
-        told.label().unwrap_or_default().to_owned()
+    cx.update(|window, _| {
+        let answer = window.find(ids::QUESTION_ANSWER);
+        assert_eq!(answer.label(), Some("Let Claude fix them"));
     });
+    let told = ade_words::pr::claude_fixes_how();
     for words in [
         "This spends your plan. Comments are never sent.",
         "Other programs may write in the log too",
