@@ -216,3 +216,16 @@ fn a_carried_file_is_told_and_can_be_taken_back(cx: &mut TestAppContext) {
     frame(yard.cx);
     assert!(yard.path("README.md").is_file());
 }
+
+#[gpui_kit::test]
+fn a_name_goes_away_with_the_file_it_was_for(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.presses("end f2");
+    assert!(yard.named().is_some());
+    fs::remove_file(yard.path("README.md")).unwrap();
+    let files = yard.files.clone();
+    wait_until(yard.cx, "the name to go away", |cx| {
+        files.read_with(cx, |files, cx| files.name_in_question(cx).is_none())
+    });
+    assert_eq!(yard.rows(), ["> lib", "> test", "pubspec.yaml"]);
+}
