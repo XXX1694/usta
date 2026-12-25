@@ -123,6 +123,10 @@ fn moved(from: Spot, along: Spot, by: f32) -> Spot {
     (from.0 + along.0 * by, from.1 + along.1 * by)
 }
 
+fn raised(value: f32, by: f32) -> f32 {
+    (by * value.max(0.0).ln()).exp()
+}
+
 fn along(share: f32) -> f32 {
     VANE_FROM + (1.0 - VANE_FROM) * share
 }
@@ -152,7 +156,7 @@ impl Traits {
 
     fn profile(&self, at: f32) -> f32 {
         let (belly, point) = (self.belly, self.point);
-        let wide = |at: f32| at.max(0.0).powf(belly) * (1.0 - at).max(0.0).powf(point);
+        let wide = |at: f32| raised(at, belly) * raised(1.0 - at, point);
         wide(at) / wide(belly / (belly + point))
     }
 
