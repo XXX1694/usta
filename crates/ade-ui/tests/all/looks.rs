@@ -150,8 +150,9 @@ fn a_font_that_this_mac_lacks_gives_way_to_the_system_one(cx: &mut TestAppContex
         });
         frame(cx);
         cx.update(|window, cx| {
-            let shown = window.find(ids::SETTINGS_FONT).label().unwrap_or_default();
-            (shown.to_owned(), cx.theme().font_family.to_string())
+            let button = window.find(ids::SETTINGS_FONT);
+            let shown = button.label().unwrap_or_default().to_owned();
+            (shown, cx.theme().font_family.to_string())
         })
     };
     let system = ".SystemUIFont".to_owned();
