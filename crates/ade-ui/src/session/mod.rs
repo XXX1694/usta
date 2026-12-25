@@ -64,6 +64,7 @@ mod win;
 
 use ade_words as say;
 use composer_state::{EffortState, GoalState, SlashState};
+pub(crate) use items::body_of;
 pub(crate) use jump::jump_button;
 use queue::QueueState;
 use reader::Reading;

@@ -121,7 +121,7 @@ pub(super) fn step(
     }
 }
 
-pub(super) fn body_of(event: &TraceEvent) -> &str {
+pub(crate) fn body_of(event: &TraceEvent) -> &str {
     match &event.payload {
         TracePayload::Text { text } => text,
         _ => &event.summary,

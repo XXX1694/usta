@@ -70,7 +70,9 @@ pub use listens::Listens;
 pub use made::{Claim, GitCommand};
 pub use model::{Effort, ModelChoice};
 pub use open_files::allow_many_files;
-pub use prefs::{Density, LookChoice, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, TextSize};
+pub use prefs::{
+    Density, LocalModel, LookChoice, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, TextSize,
+};
 pub use private::is_private;
 pub use program::{Answer, Leash, Program, ProgramError, find_program};
 pub use project::{Project, Surface, reordered};

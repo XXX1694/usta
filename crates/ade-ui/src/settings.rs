@@ -27,6 +27,7 @@ mod fonts;
 mod history;
 mod looks;
 mod projects;
+mod small;
 mod stepper;
 mod themes;
 mod usage;
@@ -337,6 +338,7 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .children(problem)
         .child(new_sessions(leaf, &chosen, cx))
         .child(claude_code(leaf, &chosen, cx))
+        .child(small::small(leaf, &chosen, window, cx))
         .child(looks::look(leaf, &chosen, cx))
         .child(terminal(leaf, &chosen, cx))
         .child(attention(leaf, &chosen, cx))

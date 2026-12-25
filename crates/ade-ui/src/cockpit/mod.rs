@@ -49,6 +49,7 @@ mod setup;
 mod sharing;
 mod side;
 mod slots;
+mod small;
 mod spoken;
 mod stand_in;
 mod start;
@@ -101,6 +102,7 @@ pub use run::RunState;
 pub(crate) use server::TAKES_LONG;
 pub use setup::{ProjectSetup, Saved};
 pub use slots::{Along, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
+pub(crate) use small::away_from_the_window;
 pub use spoken::{SpokenPlace, Talked};
 pub use start::Link;
 pub use state::{Change, CockpitState, rests};
@@ -174,6 +176,7 @@ pub struct Cockpit {
     desk: Entity<Desk>,
     person: Option<Person>,
     decided: decisions::Decisions,
+    small: small::Small,
     stand_ins: stand_in::StandIns,
     _pump: Option<Task<()>>,
     _events: [Subscription; 3],
@@ -245,6 +248,7 @@ impl Cockpit {
             desk: cx.new(|_| Desk::default()),
             person: None,
             decided: decisions::Decisions::default(),
+            small: small::Small::default(),
             stand_ins: stand_in::StandIns::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [
@@ -376,6 +380,7 @@ impl Cockpit {
         self.follow_questions(&changes, cx);
         self.follow_setups(&changes, cx);
         self.follow_git(&changes, cx);
+        self.follow_small_jobs(&changes, cx);
         if lagged {
             self.resync(cx);
         }

@@ -43,6 +43,7 @@ mod revert_shelf;
 mod revert_staged;
 mod secrets_of;
 mod snapshot;
+mod staged;
 mod support;
 mod taken_back;
 mod unfinished;
