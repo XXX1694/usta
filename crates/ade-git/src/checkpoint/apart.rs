@@ -129,7 +129,7 @@ impl Apart {
     }
 
     fn lays_with(&self, arguments: &[&str]) -> Result<Vec<u8>, GitError> {
-        let mut command = Git::at(&self.work).prepared(arguments);
+        let mut command = Git::at(&self.work).prepared(arguments)?;
         command
             .env("GIT_DIR", &self.layout)
             .env("GIT_WORK_TREE", &self.work);
