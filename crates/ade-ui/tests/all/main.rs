@@ -59,6 +59,7 @@ mod drop;
 mod e2e;
 mod earlier;
 mod failures;
+mod far_door;
 mod far_history;
 #[cfg(feature = "driver")]
 mod far_kill;

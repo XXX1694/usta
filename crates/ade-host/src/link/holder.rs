@@ -46,6 +46,7 @@ pub(super) struct Holder {
     pub(super) lent: Lent,
     pub(super) is_back: bool,
     pub(super) stops: Option<oneshot::Sender<()>>,
+    pub(super) was_renewed: bool,
     pub(super) unsaid: Unsaid,
 }
 
@@ -80,6 +81,15 @@ impl Holder {
                 number: String::new(),
             };
             let error = match enter(&self.place, &self.program, hello).await {
+                Ok((stream, welcome)) if self.may_be_renewed(&welcome) => {
+                    drop(stream);
+                    self.renews(&welcome).await;
+                    continue;
+                }
+                Ok((_, welcome)) if welcome.protocol.major != PROTOCOL.major => {
+                    in_vain = 0;
+                    self.speaks_otherwise(&welcome)
+                }
                 Ok((stream, welcome)) => {
                     in_vain = 0;
                     match self.talks(stream, welcome).await {
@@ -93,8 +103,7 @@ impl Holder {
                 }
                 Err(error) => error.to_string(),
             };
-            if let Some(stopped) = self.stops.take() {
-                let _ = stopped.send(());
+            if self.stops.take().is_some() {
                 return;
             }
             tracing::warn!(%error, "the host is not there");
@@ -136,6 +145,12 @@ impl Holder {
             let is_waiting = self.is_a_frame_held_back();
             tokio::select! {
                 said = told.recv() => match said {
+                    Some(ToWindow::Leaving(..)) if self.stops.is_some() => {
+                        if let Some(stopped) = self.stops.take() {
+                            let _ = stopped.send(());
+                        }
+                        break Left::ByUs;
+                    }
                     Some(said) => self.hears(said),
                     None => break Left::ByTheHost,
                 },

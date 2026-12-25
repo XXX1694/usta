@@ -1,4 +1,5 @@
 mod away;
+mod earlier;
 mod ends;
 mod holder;
 mod lent;
@@ -7,6 +8,8 @@ mod unsaid;
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use ade_bridge::{Falls, Tools};
 use ade_core::{
@@ -16,14 +19,19 @@ use ade_terminal::{FarOrder, SpawnOptions, Terminal, TerminalEvent};
 use serde_json::Value;
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot, watch};
+use tokio::time::timeout;
 
 use crate::place::Place;
+use crate::start::sends_who_stops_it;
+use crate::stop::stop;
 use crate::wire::{LedgerIs, NotWritten, Seen, Spawn, ToHost};
 use ends::{Ends, Kept, held};
 use holder::{Holder, Order};
 use lent::Lent;
 use speech::{Answer, Speech, Tells};
 use unsaid::Unsaid;
+
+const SAYS_IT_STOPPED_WITHIN: Duration = Duration::from_secs(5);
 
 type Opened = (Terminal, mpsc::UnboundedReceiver<TerminalEvent>);
 
@@ -35,6 +43,10 @@ pub struct Link {
     here: Option<Arrives>,
     there: watch::Receiver<Vec<Seen>>,
     flushes: mpsc::UnboundedSender<oneshot::Sender<bool>>,
+    runtime: Handle,
+    place: Place,
+    program: PathBuf,
+    leaves_all_working: Arc<AtomicBool>,
 }
 
 impl Link {
@@ -54,8 +66,8 @@ impl Link {
         let (tells_there, there) = watch::channel(Vec::new());
         let ends = Ends::default();
         let holder = Holder {
-            place,
-            program,
+            place: place.clone(),
+            program: program.clone(),
             window,
             ends: Arc::clone(&ends),
             given,
@@ -66,6 +78,7 @@ impl Link {
             lent: Lent::default(),
             is_back: false,
             stops: None,
+            was_renewed: false,
             unsaid: Unsaid::default(),
         };
         runtime.spawn(holder.holds());
@@ -77,6 +90,10 @@ impl Link {
             here,
             there,
             flushes,
+            runtime: runtime.clone(),
+            place,
+            program,
+            leaves_all_working: Arc::default(),
         }
     }
 
@@ -108,9 +125,40 @@ impl Link {
         let _ = self.orders.send(Order::Lend(tools));
     }
 
-    pub async fn stops_all(&self) -> bool {
+    pub fn stops_all(&self) -> impl Future<Output = bool> + Send + use<> {
         let (answer, stopped) = oneshot::channel();
-        self.orders.send(Order::StopAll(answer)).is_ok() && stopped.await.is_ok()
+        let is_asked = self.orders.send(Order::StopAll(answer)).is_ok();
+        let (place, program) = (self.place.clone(), self.program.clone());
+        let ended = self.runtime.spawn(async move {
+            let has_said_so = timeout(SAYS_IT_STOPPED_WITHIN, stopped);
+            if is_asked && matches!(has_said_so.await, Ok(Ok(()))) {
+                return true;
+            }
+            tracing::warn!("the host does not say that it stopped, it is ended from outside");
+            let sent = sends_who_stops_it(&place, &program);
+            sent.inspect_err(|error| tracing::error!(%error, "nobody can end the host"))
+                .is_ok()
+        });
+        async move { ended.await.unwrap_or(false) }
+    }
+
+    pub fn starts_over(&self) -> impl Future<Output = bool> + Send + use<> {
+        let place = self.place.clone();
+        let ended = self.runtime.spawn(async move { stop(&place).await });
+        async move {
+            match ended.await {
+                Ok(Ok(_)) => true,
+                Ok(Err(error)) => {
+                    tracing::error!(%error, "the host does not end");
+                    false
+                }
+                Err(_) => false,
+            }
+        }
+    }
+
+    pub fn leaves_all_working(&self) {
+        self.leaves_all_working.store(true, Ordering::SeqCst);
     }
 
     pub fn store_writes(&self) -> Writes {
@@ -197,19 +245,29 @@ impl Link {
         let gone = || "the host is gone".to_owned();
         let is_ours = matches!(first, ToHost::Spawn(_));
         self.orders.send(Order::Say(first)).map_err(|_| gone())?;
-        let mut waited_for = WaitedFor(is_ours.then(|| (self.orders.clone(), id)));
+        let mut waited_for = WaitedFor {
+            orders: is_ours.then(|| self.orders.clone()),
+            terminal: id,
+            is_left: Arc::clone(&self.leaves_all_working),
+        };
         begun.await.map_err(|_| gone())??;
-        waited_for.0 = None;
+        waited_for.orders = None;
         Ok((terminal, events))
     }
 }
 
-struct WaitedFor(Option<(mpsc::UnboundedSender<Order>, TerminalId)>);
+struct WaitedFor {
+    orders: Option<mpsc::UnboundedSender<Order>>,
+    terminal: TerminalId,
+    is_left: Arc<AtomicBool>,
+}
 
 impl Drop for WaitedFor {
     fn drop(&mut self) {
-        if let Some((orders, terminal)) = self.0.take() {
-            let _ = orders.send(Order::Say(ToHost::End(terminal)));
+        if let Some(orders) = self.orders.take()
+            && !self.is_left.load(Ordering::SeqCst)
+        {
+            let _ = orders.send(Order::Say(ToHost::End(self.terminal)));
         }
     }
 }

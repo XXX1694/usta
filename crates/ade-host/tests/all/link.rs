@@ -15,7 +15,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::window::{PATIENCE, Room, Window, program, shell};
 
-fn links(room: &Room, window: WindowId) -> Link {
+pub fn links(room: &Room, window: WindowId) -> Link {
     let program = program().to_owned();
     Link::begins(
         &Handle::current(),
@@ -26,7 +26,7 @@ fn links(room: &Room, window: WindowId) -> Link {
     )
 }
 
-async fn until(what: &str, mut is_so: impl FnMut() -> bool) {
+pub async fn until(what: &str, mut is_so: impl FnMut() -> bool) {
     let begun = Instant::now();
     while !is_so() {
         assert!(begun.elapsed() < PATIENCE, "{what}");
@@ -34,7 +34,7 @@ async fn until(what: &str, mut is_so: impl FnMut() -> bool) {
     }
 }
 
-async fn shows(terminal: &Terminal, words: &str) {
+pub async fn shows(terminal: &Terminal, words: &str) {
     until(words, || terminal.screen_text().contains(words)).await;
 }
 
@@ -302,7 +302,7 @@ async fn the_next_window_finds_what_the_last_one_left_running() {
     shows(&terminal, "got word").await;
 }
 
-fn gives_up(asked: impl Future) {
+pub fn gives_up(asked: impl Future) {
     let mut asked = Box::pin(asked);
     let once = asked.as_mut().poll(&mut Context::from_waker(Waker::noop()));
     assert!(once.is_pending(), "nobody else runs in between");

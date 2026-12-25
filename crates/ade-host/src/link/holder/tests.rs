@@ -44,6 +44,7 @@ fn broken() -> Broken {
         lent: Lent::default(),
         is_back: false,
         stops: None,
+        was_renewed: false,
         unsaid: Unsaid::default(),
     };
     let (ours, _theirs) = net::UnixStream::pair().unwrap();

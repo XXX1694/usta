@@ -207,6 +207,14 @@ pub(super) fn apply<'a>(
     Ok(transaction.commit()?)
 }
 
+pub(super) fn is_of_now(connection: &Connection) -> Result<(), StoreError> {
+    let supported = supported_version();
+    match is_behind(connection)? {
+        Some(found) => Err(StoreError::SchemaOfAnEarlierHost { found, supported }),
+        None => Ok(()),
+    }
+}
+
 fn is_behind(connection: &Connection) -> Result<Option<u32>, StoreError> {
     let supported = supported_version();
     match current_version(connection)? {
@@ -254,6 +262,19 @@ mod tests {
         newer.execute_batch("COMMIT").unwrap();
         assert_eq!(older.join().unwrap(), Err(StoreTrouble::Newer));
         assert_eq!(current_version(&newer).unwrap(), 9_999);
+    }
+
+    #[test]
+    fn a_window_leaves_the_schema_of_an_earlier_host_as_it_is() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("usta.db");
+        let host = of_the_past(&file, 6);
+        let shut = crate::store::Store::open_at_a_host(&file).unwrap_err();
+        assert_eq!(shut.trouble(), StoreTrouble::HostIsEarlier);
+        assert!(shut.trouble().may_pass());
+        assert_eq!(current_version(&host).unwrap(), 6);
+        drop(crate::store::Store::open(&file).unwrap());
+        assert!(crate::store::Store::open_at_a_host(&file).is_ok());
     }
 
     #[test]

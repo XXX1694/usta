@@ -11,7 +11,7 @@ use super::{is_asking, leave, note_the_question};
 use crate::cockpit::Cockpit;
 use crate::dialogs::{Decision, decide};
 
-const LONGEST_STOP: Duration = Duration::from_secs(5);
+const LONGEST_STOP: Duration = Duration::from_secs(6);
 
 struct Host(Arc<Link>);
 
@@ -143,6 +143,9 @@ pub(super) fn asked(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App
         let _open = &asking;
         if cx.has_global::<StopsAll>() {
             cx.remove_global::<StopsAll>();
+        }
+        if let Some(Host(host)) = cx.try_global::<Host>() {
+            host.leaves_all_working();
         }
         leave(cx);
     };

@@ -60,7 +60,8 @@ pub(super) async fn reads(
     is_open(&host, copy_begins).await?;
     let shows = Arc::clone(&host);
     let store = spawn_blocking(move || {
-        let store = Store::open(&file).with_context(|| format!("opening {}", file.display()))?;
+        let store =
+            Store::open_at_a_host(&file).with_context(|| format!("opening {}", file.display()))?;
         shown(&store, &shows).with_context(|| format!("reading {}", file.display()))?;
         Ok::<_, anyhow::Error>((store, left_aside(&file)))
     });
