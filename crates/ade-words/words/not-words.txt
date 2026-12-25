@@ -220,6 +220,7 @@ isn'ttrusted
 signal {signal}
 exit code {code}
 git push --set-upstream origin HEAD
+HEAD:./{path}
 git fetch origin
  (it has a history of its own, so allow unrelated histories)
 Haiku
