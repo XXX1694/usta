@@ -25,6 +25,10 @@ struct Desk<'a> {
 }
 
 fn desk(cx: &mut TestAppContext) -> Desk<'_> {
+    desk_with(true, cx)
+}
+
+fn desk_with(has_a_home: bool, cx: &mut TestAppContext) -> Desk<'_> {
     let home = tempfile::tempdir().unwrap();
     let bus = EventBus::new(256);
     let (shell, cx) = open_on(cx, &bus);
@@ -35,7 +39,9 @@ fn desk(cx: &mut TestAppContext) -> Desk<'_> {
     let toolbox = Toolbox::on(bus, home.path(), Arc::new(DemoMachine::default()));
     let cockpit = cockpit(&shell, cx);
     cockpit.update(cx, |cockpit, cx| {
-        cockpit.use_home(home.path().to_path_buf(), cx);
+        if has_a_home {
+            cockpit.use_home(home.path().to_path_buf(), cx);
+        }
         cockpit.use_tools(toolbox.clone(), None, cx);
         cockpit.show_panel(PanelTab::Preview, cx);
     });
@@ -150,6 +156,15 @@ fn a_click_on_a_button_puts_it_into_the_message_and_sends_nothing(cx: &mut TestA
     desk.points_at(80., 370.);
     assert_eq!(desk.attached().len(), 2, "a second one goes beside it");
     assert_eq!(enclosed::opened(&desk.message()).words, "larger");
+}
+
+#[gpui_kit::test]
+fn the_demo_that_keeps_nothing_can_be_pointed_at_too(cx: &mut TestAppContext) {
+    let mut desk = desk_with(false, cx);
+    desk.points_at(200., 630.);
+    let files = desk.attached();
+    assert!(words_beside(&files[0]).contains("Sign in"));
+    std::fs::remove_dir_all(files[0].parent().unwrap()).unwrap();
 }
 
 #[gpui_kit::test]

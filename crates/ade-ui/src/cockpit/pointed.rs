@@ -10,6 +10,7 @@ use image::{ImageFormat, RgbImage};
 
 use super::Cockpit;
 
+const ASIDE: &str = "usta-demo";
 const LONGEST: u32 = 1568;
 
 fn fitted(shot: RgbImage) -> RgbImage {
@@ -31,6 +32,11 @@ fn encoded(shot: Option<RgbImage>) -> io::Result<Vec<u8>> {
 }
 
 impl Cockpit {
+    pub(super) fn home_or_aside(&self) -> PathBuf {
+        let aside = || std::env::temp_dir().join(ASIDE);
+        self.home().unwrap_or_else(aside)
+    }
+
     pub fn writes_an_element(
         &self,
         session: SessionId,
@@ -38,7 +44,7 @@ impl Cockpit {
         shot: impl FnOnce() -> Option<RgbImage> + Send + 'static,
         cx: &App,
     ) -> Option<Task<io::Result<PathBuf>>> {
-        let home = self.home()?;
+        let home = self.home_or_aside();
         let root = self.state.session(session)?.project_root.clone();
         Some(cx.background_spawn(async move {
             let picture = encoded(shot())?;
