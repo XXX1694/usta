@@ -1,0 +1,48 @@
+[nobody]
+en = "No agent runs without a window."
+ru = "Без окна не работает ни один агент."
+
+[stopped]
+with = ["n: count"]
+en = { one = "Stopped {n} terminal.", other = "Stopped {n} terminals." }
+ru = { one = "Остановлен {n} терминал.", few = "Остановлено {n} терминала.", many = "Остановлено {n} терминалов." }
+
+[by_force]
+en = "The part of Usta that runs the agents did not answer and was ended."
+ru = "Часть Usta, в которой работают агенты, не ответила и закрыта."
+
+[no_lock]
+en = "The folder of the host cannot be locked"
+ru = "Не удалось занять папку хозяина"
+
+[no_threads]
+en = "The host cannot start its threads"
+ru = "Хозяин не смог запустить свои потоки"
+
+[deaf]
+en = "The host cannot listen"
+ru = "Хозяин не может слушать свой сокет"
+
+[no_journal]
+en = "The host has no journal"
+ru = "У хозяина нет журнала"
+
+[too_long]
+en = "It is too long for a terminal. Save it in a file and give the program the path."
+ru = "Это слишком много для терминала. Сохраните текст в файл и дайте программе путь к нему."
+
+[away]
+en = "Usta cannot reach its agents"
+ru = "Usta не может связаться со своими агентами"
+
+[tries_again]
+en = "It tries again by itself. New sessions cannot start until then."
+ru = "Она пробует снова сама. До тех пор новые сессии не начнутся."
+
+[answer_lost]
+en = "Your answer did not reach the agent"
+ru = "Ваш ответ не дошёл до агента"
+
+[answer_again]
+en = "It still waits. Answer the card again."
+ru = "Он всё ещё ждёт. Ответьте на карточку ещё раз."

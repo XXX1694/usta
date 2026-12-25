@@ -60,6 +60,15 @@ struct Cost {
     next: Duration,
 }
 
+fn is_refused_by_a_frozen_usta(said: &str) -> bool {
+    said.contains("\"deny\"") && said.contains("stopped answering") && said.contains("once more")
+}
+
+fn a_minute_has_passed(forwarder: &Forwarder) {
+    let now = ade_core::time::now().timestamp();
+    std::fs::write(forwarder.unheard(), format!("{} 59\n", now - 5)).unwrap();
+}
+
 async fn what_an_usta_that_hangs_costs() -> Cost {
     let home = tempfile::tempdir().unwrap();
     let forwarder = an_usta_that_accepts_and_says_nothing(home.path()).await;
@@ -67,8 +76,15 @@ async fn what_an_usta_that_hangs_costs() -> Cost {
     let guard = ["guard", "PreToolUse"];
     macos_has_looked_at(script);
     let (said, first) = ended(started(script, &guard, "s-1", "{}")).await;
-    assert_eq!(said, "");
+    assert!(is_refused_by_a_frozen_usta(&said), "{said}");
     assert!(first > Duration::from_millis(2_500), "{first:?}");
+    let (said, _) = ended(started(script, &guard, "s-1", "{}")).await;
+    assert!(is_refused_by_a_frozen_usta(&said), "{said}");
+    assert!(!forwarder.stalled().exists(), "the guards do not rest");
+
+    a_minute_has_passed(&forwarder);
+    let (said, _) = ended(started(script, &guard, "s-1", "{}")).await;
+    assert_eq!(said, "");
     assert!(forwarder.stalled().exists());
 
     let mut slowest = Duration::ZERO;
@@ -91,7 +107,7 @@ async fn what_an_usta_that_hangs_costs() -> Cost {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn an_usta_that_hangs_costs_the_agent_three_seconds_once_and_then_nothing() {
+async fn an_usta_that_hangs_refuses_every_call_for_a_minute_and_then_costs_nothing() {
     let Cost { first, next } = what_an_usta_that_hangs_costs().await;
     assert!(first < Duration::from_secs(9), "{first:?}");
     assert!(next < first / 2, "{next:?}, the first took {first:?}");
@@ -106,11 +122,31 @@ async fn sharp_an_usta_that_hangs_costs_three_seconds_and_no_fourth() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn who_only_tells_a_frozen_usta_something_waits_once_and_silences_no_guard() {
+    let home = tempfile::tempdir().unwrap();
+    let forwarder = an_usta_that_accepts_and_says_nothing(home.path()).await;
+    let script = &forwarder.script;
+    macos_has_looked_at(script);
+    let tells = ["guard", "SessionStart"];
+    let (said, first) = ended(started(script, &tells, "s-1", "{}")).await;
+    assert_eq!(said, "");
+    assert!(first > Duration::from_millis(2_500), "{first:?}");
+    let (said, next) = ended(started(script, &tells, "s-1", "{}")).await;
+    assert_eq!(said, "");
+    assert!(next < first / 2, "{next:?}, the first took {first:?}");
+    assert!(forwarder.frozen().exists() && !forwarder.stalled().exists());
+    let guard = started(script, &["guard", "PreToolUse"], "s-1", "{}");
+    let (said, _) = ended(guard).await;
+    assert!(is_refused_by_a_frozen_usta(&said), "{said}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_usta_that_answers_again_is_asked_again() {
     let rig = rig().await;
     let forwarder = rig.bridge.forwarder().clone();
     macos_has_looked_at(&forwarder.script);
     std::fs::write(forwarder.stalled(), "0\n").unwrap();
+    std::fs::write(forwarder.frozen(), "0\n").unwrap();
     let session = rig.session.id.to_string();
     let call = hook(
         "PreToolUse",
@@ -121,6 +157,7 @@ async fn an_usta_that_answers_again_is_asked_again() {
     let decision: Value = serde_json::from_str(&said).unwrap();
     assert_eq!(decision["hookSpecificOutput"]["permissionDecision"], "deny");
     assert!(!forwarder.stalled().exists());
+    assert!(!forwarder.frozen().exists());
 }
 
 fn hurried(home: &Path, script: &Path, pause: u32) -> PathBuf {

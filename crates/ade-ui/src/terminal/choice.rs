@@ -16,7 +16,7 @@ pub(crate) enum Reading {
     Unclear,
 }
 
-pub(crate) fn without_gaps(text: &str) -> String {
+fn without_gaps(text: &str) -> String {
     text.to_lowercase().split_whitespace().collect()
 }
 

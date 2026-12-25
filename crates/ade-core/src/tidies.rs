@@ -2,19 +2,21 @@ use std::mem;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
-use ade_core::{Packing, Store, time};
-use anyhow::Result;
 use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::sleep;
+
+use crate::error::StoreError;
+use crate::store::{Packing, Store};
+use crate::time;
 
 const AFTER_THE_START: Duration = Duration::from_secs(20);
 const A_BREATH: Duration = Duration::from_millis(50);
 const A_DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
-pub(super) struct Tidies(JoinHandle<()>);
+pub struct Tidies(JoinHandle<()>);
 
 impl Tidies {
-    pub(super) fn over(store: &Arc<Store>) -> Self {
+    pub fn over(store: &Arc<Store>) -> Self {
         Self::after(AFTER_THE_START, store)
     }
 
@@ -43,7 +45,7 @@ impl Drop for Tidies {
     }
 }
 
-async fn pack(store: &Weak<Store>) -> Result<Packing> {
+async fn pack(store: &Weak<Store>) -> Result<Packing, StoreError> {
     let mut packing = Packing::default();
     while let Some(store) = store.upgrade() {
         let mut taken = mem::take(&mut packing);
@@ -52,9 +54,12 @@ async fn pack(store: &Weak<Store>) -> Result<Packing> {
             if !goes_on && store.give_space_back()? {
                 tracing::info!("the space of old details went back to the disk");
             }
-            Ok::<_, ade_core::StoreError>((goes_on, taken))
+            Ok::<_, StoreError>((goes_on, taken))
         });
-        let (goes_on, taken) = step.await??;
+        let Ok(step) = step.await else {
+            break;
+        };
+        let (goes_on, taken) = step?;
         packing = taken;
         if !goes_on {
             break;
@@ -66,10 +71,12 @@ async fn pack(store: &Weak<Store>) -> Result<Packing> {
 
 #[cfg(test)]
 mod tests {
-    use ade_core::{SessionId, Stage, TaskSession, TraceEvent, TraceKind, TracePayload};
     use chrono::TimeDelta;
 
     use super::*;
+    use crate::ids::SessionId;
+    use crate::session::{Stage, TaskSession};
+    use crate::trace::{TraceEvent, TraceKind, TracePayload};
 
     fn an_old_session(store: &Store, events: usize) -> SessionId {
         let mut session = TaskSession::new("Shop", "", "/work/shop");

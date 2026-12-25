@@ -9,6 +9,7 @@ use tokio::sync::oneshot;
 use tokio::task::JoinSet;
 
 use super::gates::Checks;
+use super::hushed;
 use super::keeper;
 use super::neighbours::Neighbours;
 use super::room::{Desk, Errand, Room};
@@ -150,6 +151,7 @@ impl Engine {
     fn meet(&mut self, session: &TaskSession) {
         let folder = session.project_root.clone();
         if self.swept.insert(folder.clone()) {
+            hushed::learns_beside(&self.desk.bus, &folder);
             keeper::sweep(folder);
         }
         let room = Room::of(session, &self.desk.neighbours);

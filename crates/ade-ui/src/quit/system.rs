@@ -7,6 +7,7 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::{AnyWindowHandle, App, AsyncWindowContext, Entity, Task, Window};
 use tokio::sync::oneshot;
 
+use super::apart;
 use super::words::Parting;
 use super::{
     LAST_WORDS, LONGEST_SAVE, Why, is_asking, note_the_question, only_git_is_at_work, parting_of,
@@ -98,7 +99,7 @@ fn goes_within(
     cx: &mut App,
 ) -> Task<bool> {
     let Some(parting) = parting_of(cockpit, why, cx) else {
-        return once_ready(Task::ready(true), whole, cx);
+        return once_ready(why, Task::ready(true), whole, cx);
     };
     unfolds(window);
     offscreen::bring_forward(window, cx);
@@ -115,7 +116,7 @@ fn goes_within(
     let patience = time_to_answer(gives_back).saturating_sub(PATIENCE.saturating_sub(whole));
     let ends_with_git = only_git_is_at_work(cockpit, why, cx).then(|| (cockpit.clone(), why));
     let answered = answered(parting, patience, ends_with_git, window, cx);
-    once_ready(answered, whole, cx)
+    once_ready(why, answered, whole, cx)
 }
 
 fn time_to_answer(gives_back: bool) -> Duration {
@@ -123,7 +124,7 @@ fn time_to_answer(gives_back: bool) -> Duration {
     PATIENCE.saturating_sub(if gives_back { PUT_BACK } else { saves })
 }
 
-fn once_ready(answered: Task<bool>, whole: Duration, cx: &mut App) -> Task<bool> {
+fn once_ready(why: Why, answered: Task<bool>, whole: Duration, cx: &mut App) -> Task<bool> {
     let clock = cx.background_executor().clone();
     let begun = clock.now();
     cx.spawn(async move |cx| {
@@ -131,7 +132,13 @@ fn once_ready(answered: Task<bool>, whole: Duration, cx: &mut App) -> Task<bool>
             return false;
         }
         let left = whole.saturating_sub(clock.now().saturating_duration_since(begun));
-        if let Some(ready) = cx.update(|cx| ready_within(left, cx)) {
+        let ready = cx.update(|cx| {
+            if why != Why::Asked {
+                apart::stops_all_at_the_end(cx);
+            }
+            ready_within(left, cx)
+        });
+        if let Some(ready) = ready {
             ready.await;
         }
         true

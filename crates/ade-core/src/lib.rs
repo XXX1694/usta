@@ -2,6 +2,7 @@ pub mod activity;
 pub mod alone;
 pub mod asked;
 pub mod bus;
+pub mod change;
 pub mod checkpoint;
 pub mod child_output;
 pub mod deeds;
@@ -16,21 +17,25 @@ pub mod journal;
 pub mod lack;
 pub mod layout;
 pub mod letter;
+pub mod listens;
 pub mod made;
 pub mod model;
 pub mod open_files;
 pub mod prefs;
+mod private;
 pub mod program;
 pub mod project;
 pub mod proof;
 pub mod recorder;
 pub mod reply;
+pub mod rested;
 pub mod session;
 mod shell;
 pub mod spent;
 pub mod store;
 pub mod team;
 pub mod telemetry;
+pub mod tidies;
 pub mod time;
 pub mod timeline;
 pub mod toil;
@@ -49,7 +54,8 @@ pub use asked::{Asked, AskedKind};
 pub use bus::{
     Arrives, BusEvent, BusQueue, BusRecv, BusSubscription, Crossing, EventBus, Listening, Way,
 };
-pub use checkpoint::{Checkpoint, CheckpointNews, GoBack, WentBack};
+pub use change::SessionChange;
+pub use checkpoint::{Checkpoint, CheckpointNews, Foreseen, GoBack, Mine, Moment, Stays, WentBack};
 pub use child_output::{ChildOutput, output_of};
 pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged};
 pub use error::{StoreError, StoreTrouble};
@@ -59,15 +65,18 @@ pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId, TerminalId, 
 pub use lack::{Lack, Remedy};
 pub use layout::{LAYOUT_FILE, Layout, WindowPlace};
 pub use letter::{Delivery, Letter};
+pub use listens::Listens;
 pub use made::{Claim, GitCommand};
 pub use model::{Effort, ModelChoice};
 pub use open_files::allow_many_files;
 pub use prefs::{Density, LookChoice, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, TextSize};
+pub use private::is_private;
 pub use program::{Answer, Leash, Program, ProgramError, find_program};
 pub use project::{Project, Surface, reordered};
 pub use proof::{Ended, Evidence, Proof, ProvenChange, ProvenCheck, SeenOnDevice, Tone};
 pub use recorder::{Recorder, Writes, spawn_recorder};
 pub use reply::UserReply;
+pub use rested::rested;
 pub use session::{
     AgentKind, AgentStatus, DiffStat, Doing, GateStatus, PermissionMode, Stage, TaskSession,
     title_of,
@@ -75,11 +84,12 @@ pub use session::{
 pub use spent::{AgentSpent, Spent};
 pub use store::{
     EarlierCount, EarlierTitle, Excerpt, Hearing, Held, LastPage, Packing, Page, PageMark, Since,
-    Spoken, Store, StoreCopy, StoreSize, WayBack, go_back, left_aside, projects_left_in, renew,
-    set_aside, way_back,
+    Spoken, Store, StoreAsk, StoreCopy, StoreSize, WayBack, go_back, left_aside, prepare,
+    projects_left_in, renew, set_aside, way_back,
 };
 pub use team::{Party, Picture, Reel, Standing, Team, Teams, Word, WordKind};
 pub use telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
+pub use tidies::Tidies;
 pub use timeline::{
     FileChange, RowKind, RowLabel, Subagent, SubagentState, Timeline, TimelineChange, TimelineItem,
     ToolRow,

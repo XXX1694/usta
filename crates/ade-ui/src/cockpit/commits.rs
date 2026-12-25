@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::{BusEvent, BusRecv, GitCommand, ProjectId, SessionId, Store};
+use ade_core::{BusEvent, BusRecv, GitCommand, ProjectId, SessionId, Store, StoreAsk};
 use ade_git::CommitId;
 use gpui_kit::{AppContext as _, Context};
 
@@ -90,11 +90,11 @@ impl Cockpit {
         let hash = id.to_string();
         remember(&mut self.commits.made, (hash.clone(), session));
         self.commits.heard += 1;
-        let Some(store) = self.store.clone() else {
+        let Some(pen) = self.pen.clone() else {
             return;
         };
         cx.background_spawn(async move {
-            if let Err(error) = store.keep_commit(session, &hash) {
+            if let Err(error) = pen.writes(StoreAsk::Commit { session, hash }).await {
                 tracing::warn!(%error, "who made the commit is not kept");
             }
         })
