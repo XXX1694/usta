@@ -127,11 +127,11 @@ impl Drive {
     }
 
     async fn lets_the_next_begin(&mut self, now: DateTime<Utc>) {
-        if self.kit.is_none() {
+        let Some(outfit) = &self.outfit else {
             return;
-        }
+        };
+        let worktrees = outfit.worktrees.clone();
         let (busy, copies) = (self.busy(), self.copies());
-        let worktrees = self.grounds.worktrees.clone();
         let free = spawn_blocking(move || ade_core::disk::free_space(&worktrees)).await;
         let free = free.ok().flatten();
         for id in self.limited_first() {

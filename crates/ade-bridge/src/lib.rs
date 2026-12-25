@@ -88,6 +88,19 @@ fn shell() -> String {
         .unwrap_or_else(|| FALLBACK_SHELL.to_owned())
 }
 
+#[derive(Clone)]
+pub struct OwnChecks(Checks);
+
+impl OwnChecks {
+    pub fn are(&self, session: SessionId, gates: Gates) {
+        self.0.chosen().insert(session, gates);
+    }
+
+    pub fn are_the_projects(&self, session: SessionId) {
+        self.0.chosen().remove(&session);
+    }
+}
+
 pub struct Bridge {
     doorstep: Doorstep,
     key: Key,
@@ -232,12 +245,8 @@ impl Bridge {
         }
     }
 
-    pub fn checks_only_with(&self, session: SessionId, gates: Gates) {
-        self.checks.chosen().insert(session, gates);
-    }
-
-    pub fn checks_as_the_project_does(&self, session: SessionId) {
-        self.checks.chosen().remove(&session);
+    pub fn own_checks(&self) -> OwnChecks {
+        OwnChecks(self.checks.clone())
     }
 
     pub fn address(&self) -> Address {

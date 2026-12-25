@@ -12,7 +12,7 @@ use tokio::task::spawn_blocking;
 use super::Word;
 use super::drive::{Drive, said};
 use crate::copies::Yard;
-use crate::launch::Kit;
+use crate::wire::Outfit;
 
 const COPIES: u8 = 12;
 
@@ -107,7 +107,8 @@ impl Drive {
         let Some(task) = self.task(id) else {
             return;
         };
-        let (Some(session), Some(root)) = (task.session_id, self.roots.get(&task.project_id))
+        let root = self.roots.get(&task.project_id);
+        let (Some(session), Some(root), Some(outfit)) = (task.session_id, root, &self.outfit)
         else {
             let gone = QueueReason::Copy("the project is gone".to_owned());
             let _ = self.own.send(Word::Ready(id, Err(gone)));
@@ -120,7 +121,7 @@ impl Drive {
         let ground = Ground {
             yard: Yard {
                 root: root.clone(),
-                home: self.grounds.worktrees.clone(),
+                home: outfit.worktrees.clone(),
                 limit: COPIES,
                 hooks: Some(self.grounds.hooks.clone()),
             },
@@ -172,12 +173,12 @@ impl Drive {
         }
     }
 
-    pub(super) async fn is_given(&mut self, kit: Kit) {
-        if self.kit.as_ref() == Some(&kit) {
+    pub(super) async fn wears(&mut self, outfit: Outfit) {
+        if self.outfit.as_ref() == Some(&outfit) {
             return;
         }
-        let (file, written) = (self.grounds.kit.clone(), serde_json::to_vec(&kit));
-        self.kit = Some(kit);
+        let (file, written) = (self.grounds.outfit.clone(), serde_json::to_vec(&outfit));
+        self.outfit = Some(outfit);
         let Ok(written) = written else {
             return;
         };

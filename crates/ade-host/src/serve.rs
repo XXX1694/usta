@@ -20,6 +20,7 @@ use crate::greeting::is_met;
 use crate::lock::Lock;
 use crate::outbox::{Next, Outbox};
 use crate::place::Place;
+use crate::queue::Grounds;
 use crate::seats::Seats;
 use crate::stop::{end_all, end_one};
 use crate::tools::FarTools;
@@ -33,7 +34,7 @@ const NOT_HERE: &str = "this terminal is not here";
 const OTHER_PROTOCOL: &str = "this host speaks another protocol";
 
 struct Host {
-    seats: Seats,
+    seats: Arc<Seats>,
     clerk: Clerk,
     tools: Arc<FarTools>,
     known: Arc<Windows>,
@@ -55,9 +56,16 @@ pub async fn run(
         None => None,
     };
     let mut door = Door::opens(place, lock)?;
+    let seats = Arc::<Seats>::default();
+    let grounds = bridge.as_ref().map(|bridge| Grounds {
+        seats: Arc::clone(&seats),
+        checks: bridge.own_checks(),
+        hooks: bridge.installer(),
+        outfit: place.outfit(),
+    });
     let host = Arc::new(Host {
-        seats: Seats::default(),
-        clerk: Clerk::sits_down(bus.clone(), place.store.clone()),
+        seats,
+        clerk: Clerk::sits_down(bus.clone(), place.store.clone(), grounds),
         tools,
         known: Arc::new(Windows::on(bus)),
         windows: watch::Sender::new(0),
@@ -227,6 +235,8 @@ impl Host {
             ToHost::LendTools => self.tools.are_lent_by(outbox),
             ToHost::ToolAnswer(call, answer) => self.tools.hear(call, answer, outbox),
             ToHost::Reopen => self.clerk.takes(Errand::Reopens),
+            ToHost::Queue(ask) => self.clerk.takes(Errand::Asks(ask, Arc::clone(outbox))),
+            ToHost::Outfit(outfit) => self.clerk.takes(Errand::Wears(outfit)),
             ToHost::Spawn(spawn) => {
                 if let Err(why) = self.seats.begins(&spawn, Some(outbox)) {
                     refuses(Some(spawn.terminal), None, why);

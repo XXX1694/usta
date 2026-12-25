@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
 use ade_core::{
-    Cause, QueueNews, QueueStep, QueueTaskId, RunWhy, SendWhy, TaskSession, TerminalId, time,
+    Cause, QueueNews, QueueStep, QueueTaskId, RunWhy, SendWhy, SessionId, TaskCheck, TaskSession,
+    TerminalId, time,
 };
+use ade_project::{Check, Gates};
 use ade_terminal::SpawnOptions;
 
 use super::Word;
@@ -14,6 +16,7 @@ use crate::wire::Spawn;
 
 const GO_ON: &str = "continue";
 const LAST_LINES: usize = 12;
+const OWN_CHECK: &str = "The check of this task";
 
 impl Drive {
     fn options(
@@ -39,6 +42,17 @@ impl Drive {
         Some(options)
     }
 
+    fn is_checked_as_asked(&self, id: QueueTaskId, session: SessionId) {
+        let checks = &self.grounds.checks;
+        match self.task(id).map(|task| &task.check) {
+            Some(TaskCheck::Project) | None => checks.are_the_projects(session),
+            Some(TaskCheck::Own(line)) => {
+                checks.are(session, Gates::of([Check::new(OWN_CHECK, line)]))
+            }
+            Some(TaskCheck::None) => checks.are(session, Gates::default()),
+        }
+    }
+
     pub(super) fn starts(
         &mut self,
         id: QueueTaskId,
@@ -46,12 +60,13 @@ impl Drive {
         conversation: Option<&str>,
         owes: Option<SendWhy>,
     ) {
-        let Some(kit) = &self.kit else {
+        let Some(outfit) = &self.outfit else {
             return;
         };
-        let Some(options) = Self::options(kit, session, conversation) else {
+        let Some(options) = Self::options(&outfit.kit, session, conversation) else {
             return;
         };
+        self.is_checked_as_asked(id, session.id);
         let terminal = TerminalId::new();
         let about = about_an_agent(&options, conversation);
         let spawn = Spawn::of(terminal, Some(session.id), &options).about(about);

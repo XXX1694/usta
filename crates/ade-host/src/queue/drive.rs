@@ -17,9 +17,12 @@ use super::deliver::Desk;
 use super::rise::{Rise, rises, waits_for_the_person};
 use super::{Grounds, Word};
 use crate::cards::number_of;
-use crate::launch::Kit;
+use crate::outbox::Outbox;
+use crate::windows::told as in_a_letter;
+use crate::wire::Outfit;
 
 const LOOKS_EVERY: Duration = Duration::from_secs(2);
+const SIGNS_EVERY: Duration = Duration::from_secs(60);
 
 pub(crate) struct Live {
     pub(crate) terminal: TerminalId,
@@ -45,7 +48,7 @@ pub(crate) struct Drive {
     pub(super) said: HashMap<SessionId, String>,
     pub(super) roots: HashMap<ProjectId, PathBuf>,
     pub(super) live: HashMap<QueueTaskId, Live>,
-    pub(super) kit: Option<Kit>,
+    pub(super) outfit: Option<Outfit>,
     pub(super) rising: Vec<(QueueTaskId, Rise)>,
 }
 
@@ -69,10 +72,10 @@ impl Drive {
     ) -> Result<Self, StoreError> {
         let heard = desk.bus.queue(is_about_the_queue);
         let store = Arc::clone(&desk.store);
-        let kept = grounds.kit.clone();
+        let kept = grounds.outfit.clone();
         let read = spawn_blocking(move || {
-            let kit = std::fs::read(&kept).ok();
-            let kit = kit.and_then(|kit| serde_json::from_slice(&kit).ok());
+            let outfit = std::fs::read(&kept).ok();
+            let outfit = outfit.and_then(|outfit| serde_json::from_slice(&outfit).ok());
             let tasks = store.queue()?;
             let sends = store.sends()?;
             let sessions = tasks.iter().filter_map(|task| task.session_id);
@@ -80,9 +83,9 @@ impl Drive {
             let sessions = sessions.collect::<Result<Vec<_>, _>>()?;
             let projects = store.projects()?;
             let (rules, plan) = (store.queue_rules()?, store.plan_seen()?);
-            Ok::<_, StoreError>((tasks, sends, sessions, projects, rules, plan, kit))
+            Ok::<_, StoreError>((tasks, sends, sessions, projects, rules, plan, outfit))
         });
-        let (tasks, sends, sessions, projects, rules, plan, kit) =
+        let (tasks, sends, sessions, projects, rules, plan, outfit) =
             read.await.map_err(|error| StoreError::Io(error.into()))??;
         let mut drive = Self {
             desk,
@@ -100,7 +103,7 @@ impl Drive {
             said: HashMap::new(),
             roots: projects.into_iter().map(|it| (it.id, it.root)).collect(),
             live: HashMap::new(),
-            kit,
+            outfit,
             rising: Vec::new(),
             tasks,
         };
@@ -117,15 +120,38 @@ impl Drive {
         let rising = all.map(|task| (task.id, rises(task, send_of(task))));
         self.rising = rising.filter(|(_, rise)| *rise != Rise::Stays).collect();
         let is_unfinished = self.tasks.iter().any(|task| !task.step.is_over());
-        if is_unfinished && waits_for_the_person(self.grounds.last_sign, time::now()) {
+        let last_sign = self.last_sign().await;
+        if is_unfinished && waits_for_the_person(last_sign, time::now()) {
             self.rules.paused = true;
             self.keeps_the_rules().await;
         }
     }
 
+    fn sign(&self) -> PathBuf {
+        self.grounds.outfit.with_extension("sign")
+    }
+
+    async fn last_sign(&self) -> Option<DateTime<Utc>> {
+        let sign = self.sign();
+        let read = spawn_blocking(move || std::fs::metadata(sign)?.modified());
+        read.await.ok()?.ok().map(DateTime::from)
+    }
+
+    async fn gives_a_sign(&self) {
+        let sign = self.sign();
+        let given = spawn_blocking(move || {
+            ade_core::disk::create_own_file(&sign)?;
+            std::fs::write(&sign, time::now().to_rfc3339())
+        });
+        if let Ok(Err(error)) = given.await {
+            tracing::warn!(%error, "the host cannot leave a sign of its life");
+        }
+    }
+
     pub(super) async fn runs(mut self) {
-        let mut looks = interval(LOOKS_EVERY);
+        let (mut looks, mut signs) = (interval(LOOKS_EVERY), interval(SIGNS_EVERY));
         looks.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        signs.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {
             let seats = Arc::clone(&self.desk.seats);
             tokio::select! {
@@ -139,6 +165,7 @@ impl Drive {
                 },
                 () = seats.changes.notified() => {}
                 _ = looks.tick() => {}
+                _ = signs.tick() => self.gives_a_sign().await,
             }
             self.goes_round().await;
         }
@@ -149,13 +176,23 @@ impl Drive {
             Word::Asked(ask, tell) => {
                 let _ = tell.send(self.is_asked(ask).await);
             }
-            Word::Kit(kit) => self.is_given(kit).await,
+            Word::Outfit(outfit) => self.wears(outfit).await,
+            Word::Tells(outbox) => self.tells(&outbox),
             Word::Ready(id, Ok(ready)) => self.is_ready(id, ready).await,
             Word::Ready(id, Err(why)) => {
                 self.moves(id, QueueNews::IsNotReady(why)).await;
             }
             Word::Delivered(id, why, how) => self.was_delivered(id, why, how).await,
             Word::Ended(id, terminal, cause) => self.has_ended(id, terminal, cause).await,
+        }
+    }
+
+    fn tells(&self, outbox: &Outbox) {
+        let rules = BusEvent::QueueState(Arc::new(self.rules.clone()));
+        let tasks = self.tasks.iter().cloned().map(Arc::new);
+        let tasks = tasks.map(BusEvent::QueueTask);
+        for event in std::iter::once(rules).chain(tasks) {
+            outbox.say(in_a_letter(&event));
         }
     }
 

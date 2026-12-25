@@ -11,34 +11,33 @@ mod sight;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_bridge::Installer;
+use ade_bridge::{Installer, OwnChecks};
 use ade_core::{
     Cause, DraftRefused, EventBus, QueueAsk, QueueReason, QueueTaskId, SendWhy, Store, StoreError,
     TerminalId,
 };
-use ade_project::Approvals;
-use chrono::{DateTime, Utc};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
-use crate::launch::Kit;
+use crate::outbox::Outbox;
 use crate::seats::Seats;
+use crate::wire::Outfit;
 use begin::Ready;
 use deliver::{Delivered, Desk, HEARD_WITHIN};
 use drive::Drive;
 
 #[derive(Clone)]
 pub(crate) struct Grounds {
-    pub(crate) worktrees: PathBuf,
-    pub(crate) kit: PathBuf,
-    pub(crate) approvals: Approvals,
+    pub(crate) seats: Arc<Seats>,
+    pub(crate) checks: OwnChecks,
     pub(crate) hooks: Installer,
-    pub(crate) last_sign: Option<DateTime<Utc>>,
+    pub(crate) outfit: PathBuf,
 }
 
 pub(crate) enum Word {
     Asked(QueueAsk, oneshot::Sender<Result<(), DraftRefused>>),
-    Kit(Kit),
+    Outfit(Outfit),
+    Tells(Arc<Outbox>),
     Ready(QueueTaskId, Result<Ready, QueueReason>),
     Delivered(QueueTaskId, SendWhy, Delivered),
     Ended(QueueTaskId, TerminalId, Option<Cause>),
@@ -59,14 +58,13 @@ impl Queue {
     pub(crate) async fn stands(
         store: Arc<Store>,
         bus: EventBus,
-        seats: Arc<Seats>,
         grounds: Grounds,
     ) -> Result<Self, StoreError> {
         let (words, told) = mpsc::unbounded_channel();
         let desk = Desk {
             store,
             bus,
-            seats,
+            seats: Arc::clone(&grounds.seats),
             patience: HEARD_WITHIN,
         };
         let drive = Drive::at(desk, grounds, words.clone(), told).await?;
@@ -82,7 +80,11 @@ impl Queue {
         told.await.unwrap_or(Ok(()))
     }
 
-    pub(crate) fn has(&self, kit: Kit) {
-        let _ = self.words.send(Word::Kit(kit));
+    pub(crate) fn wears(&self, outfit: Outfit) {
+        let _ = self.words.send(Word::Outfit(outfit));
+    }
+
+    pub(crate) fn tells(&self, outbox: Arc<Outbox>) {
+        let _ = self.words.send(Word::Tells(outbox));
     }
 }

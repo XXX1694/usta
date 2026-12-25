@@ -152,6 +152,10 @@ impl Ledger {
         living.cloned().collect()
     }
 
+    pub(crate) fn store(&self) -> Arc<Store> {
+        Arc::clone(&self.store)
+    }
+
     pub(crate) fn outage(&self) -> watch::Receiver<Option<StoreTrouble>> {
         self.recorder.outage()
     }
