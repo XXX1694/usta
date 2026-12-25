@@ -3,6 +3,7 @@ use gpui_kit::{Context, Window};
 
 use super::SessionView;
 use crate::motion::{now, turned_at};
+use crate::tips::{self, Tip};
 
 impl SessionView {
     pub fn is_expanded(&self, key: EventId) -> bool {
@@ -51,7 +52,11 @@ impl SessionView {
         if self.replied.contains(&card) {
             return;
         }
+        let is_a_decision = matches!(reply, UserReply::Permission { .. });
         if self.cockpit.read(cx).reply(reply) {
+            if is_a_decision {
+                tips::did(Tip::Answer, cx);
+            }
             self.replied.insert(card);
             self.give_back(card, window, cx);
             cx.notify();

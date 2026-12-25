@@ -13,6 +13,7 @@ use crate::agent_look::sign_of;
 use crate::emblem::emblem;
 use crate::ids;
 use crate::role::Role;
+use crate::tips::{self, Tip};
 use crate::tokens::cursor::size;
 use crate::tokens::size::ROW as LINE;
 use crate::tokens::space;
@@ -118,11 +119,12 @@ impl Screen {
             .xsmall()
             .label(label)
             .tooltip(note)
-            .on_click(cx.listener(move |this, _, _, _| {
+            .on_click(cx.listener(move |this, _, _, cx| {
                 let hold = this.live().hold();
                 if held {
                     hold.give_back();
                 } else {
+                    tips::followed(Tip::TouchTheScreen, cx);
                     hold.take_over();
                 }
             }));

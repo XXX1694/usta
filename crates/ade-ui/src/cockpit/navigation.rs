@@ -4,6 +4,7 @@ use gpui_kit::{App, Context, FocusHandle};
 
 use super::{CenterView, Cockpit, HomeKey};
 use crate::demo;
+use crate::tips::{self, Tip};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PanelTab {
@@ -71,8 +72,11 @@ impl Cockpit {
     }
 
     pub fn open_session(&mut self, id: SessionId, cx: &mut Context<Self>) {
-        if self.state.session(id).is_none() {
+        let Some(session) = self.state.session(id) else {
             return;
+        };
+        if self.selected != Some(id) && HomeKey::of(session) == HomeKey::NeedsYou {
+            tips::followed(Tip::NextNeedsYou, cx);
         }
         if self.selected.replace(id) != Some(id) {
             self.terminal_maximized = false;

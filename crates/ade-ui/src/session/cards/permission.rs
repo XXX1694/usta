@@ -25,6 +25,7 @@ use crate::ids;
 use crate::motion::Reveal;
 use crate::role::Role;
 use crate::status::agent_name;
+use crate::tips::{self, Tip};
 use crate::tokens::{sheet as paper, size, space};
 use crate::widgets::mono;
 use crate::words::Words as _;
@@ -260,8 +261,12 @@ pub(in super::super) fn permission(
     };
     let open = Button::new(ids::permission_action(id, "whole"))
         .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.read_whole(id, cx)));
+    let tip = tips::line(Tip::Answer, &view.cockpit, cx);
     let slip = view
-        .guarded(id, face(shown, footer, terminal, open, cx))
+        .guarded(
+            id,
+            face(shown, footer, terminal, open, cx).children(tip.filter(|_| !is_plan(tool))),
+        )
         .test_support()
         .track_focus(&card);
     let note = beside(event, beside_it, sheet, cx);

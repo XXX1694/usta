@@ -20,6 +20,7 @@ use ade_git::{ChangeKind, FileDiff};
 use ade_words as say;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement;
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Entity, TestSupportExt, Window, div, list, transparent_black};
 
@@ -38,6 +39,8 @@ use crate::dialogs::{Question, Weight, ask};
 use crate::focus::Walk;
 use crate::ids;
 use crate::text_size;
+use crate::tips::{self, Tip};
+use crate::tokens::space;
 use crate::tongue;
 use crate::turning::Deed;
 
@@ -133,7 +136,16 @@ pub(super) fn changes(panel: &mut Panel, session: &TaskSession, cx: &Context<Pan
         Some(view) => {
             panel.follow_files(session.id, Shown::Review(Arc::clone(&view)));
             panel.lead_to_the_wanted(session.id);
-            git::review(panel, session, &view, cx)
+            let tip = tips::line(Tip::AskAboutALine, &panel.cockpit, cx);
+            let review = git::review(panel, session, &view, cx);
+            let Some(tip) = tip else {
+                return review;
+            };
+            v_flex()
+                .size_full()
+                .child(div().flex_none().px(space::S5).child(tip))
+                .child(div().flex_1().min_h_0().child(review))
+                .into_any_element()
         }
         None => {
             let files = panel.edited_files(session, cx);

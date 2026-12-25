@@ -163,6 +163,7 @@ mod support;
 mod team_view;
 mod terminals;
 mod text_size;
+mod tips;
 mod toasts;
 mod tongue;
 mod troubles;

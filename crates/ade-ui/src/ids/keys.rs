@@ -10,6 +10,16 @@ pub const KEYS_CANCEL: &str = "keys-cancel";
 pub const KEYS_RESTORE: &str = "keys-restore";
 pub const KEYS_UNREAD: &str = "keys-unread";
 
+pub const SETTINGS_HINTS: &str = "settings-hints";
+
+pub fn tip(name: &str) -> ElementId {
+    scoped("tip", name.to_owned())
+}
+
+pub fn tip_close(name: &str) -> ElementId {
+    scoped("tip-close", name.to_owned())
+}
+
 pub fn keys_row(command: &str) -> ElementId {
     scoped("keys-row", command.to_owned())
 }

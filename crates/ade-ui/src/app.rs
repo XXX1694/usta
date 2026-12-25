@@ -33,7 +33,7 @@ use crate::tongue;
 use crate::trouble::report::Versions;
 use crate::{
     about, assets, carried, gallery, hearing, history, layout_memory, prefs, projects, quit,
-    release, shortcuts, smoke, storage, terminal, theme, tools,
+    release, shortcuts, smoke, storage, terminal, theme, tips, tools,
 };
 
 const APP_ID: &str = "dev.usta.app";
@@ -199,6 +199,9 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
         demo::open_through(demo::another_usta, cx);
     } else if !launch.smoke {
         demo::open_through(demo::another_usta, cx);
+        if launch.scene.is_none() {
+            tips::begin(cx);
+        }
         if !offscreen::is_driven() {
             sounds::play_aloud(cx);
         }
