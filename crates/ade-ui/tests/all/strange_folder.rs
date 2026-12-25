@@ -75,6 +75,24 @@ fn a_folder_with_its_own_commands_is_asked_about_before_git_is_called(cx: &mut T
 }
 
 #[gpui_kit::test]
+fn the_question_waits_for_the_one_before_it(cx: &mut TestAppContext) {
+    let (stand, shell, cx) = stand(cx);
+    use_plain_shell(&shell, cx);
+    let (shop, mark) = a_folder_from_an_archive(&stand);
+    stand.add(&stand.base.clone(), cx);
+
+    stand.bring(&shop, cx);
+    cx.simulate_keystrokes("enter");
+    frame(cx);
+
+    assert_eq!(projects(&stand, cx), 1, "a folder inside a project");
+    assert_eq!(told(cx), format!("{CLEAN} = {}", touches(&mark)));
+    click(ids::QUESTION_OTHER, cx);
+    assert_eq!(projects(&stand, cx), 2);
+    assert!(!mark.exists());
+}
+
+#[gpui_kit::test]
 fn git_stays_closed_in_the_changes_until_the_folder_is_trusted(cx: &mut TestAppContext) {
     let (stand, shell, cx) = stand(cx);
     use_plain_shell(&shell, cx);

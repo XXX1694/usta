@@ -39,6 +39,13 @@ pub(crate) fn ask(
     cx: &mut App,
     then: Goes,
 ) {
+    let cockpit = cockpit.clone();
+    window.defer(cx, move |window, cx| {
+        put(cockpit, stranger, window, cx, then);
+    });
+}
+
+fn put(owner: Entity<Cockpit>, stranger: Stranger, window: &mut Window, cx: &mut App, then: Goes) {
     let Stranger {
         root,
         brings,
@@ -51,7 +58,6 @@ pub(crate) fn ask(
         answer: say::fault::trust_the_folder(),
         safe: without_git.is_some().then(say::fault::open_without_git),
     };
-    let owner = cockpit.clone();
     weigh(
         doubt,
         move |cx| body(told.clone(), cx),
@@ -68,8 +74,8 @@ pub(crate) fn ask(
                 .detach();
         },
         move |window, cx| {
-            if let Some(goes) = &without_git {
-                goes(window, cx);
+            if let Some(goes) = without_git.clone() {
+                window.defer(cx, move |window, cx| goes(window, cx));
             }
         },
     );
