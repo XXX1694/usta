@@ -10,6 +10,7 @@ members = [
     "crates/ade-files",
     "crates/ade-git",
     "crates/ade-host",
+    "crates/ade-lsp",
     "crates/ade-mcp",
     "crates/ade-project",
     "crates/ade-release",
@@ -35,6 +36,7 @@ ade-draw = { path = "crates/ade-draw" }
 ade-files = { path = "crates/ade-files" }
 ade-git = { path = "crates/ade-git" }
 ade-host = { path = "crates/ade-host" }
+ade-lsp = { path = "crates/ade-lsp" }
 ade-mcp = { path = "crates/ade-mcp" }
 ade-project = { path = "crates/ade-project" }
 ade-release = { path = "crates/ade-release" }

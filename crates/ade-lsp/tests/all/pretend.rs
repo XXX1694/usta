@@ -1,0 +1,204 @@
+use std::env;
+use std::fs::File;
+use std::io::{self, BufRead as _, BufReader, Read as _, Write as _};
+use std::process::{Command, exit};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::Duration;
+
+use ade_lsp::place::{Lines, Position};
+use serde_json::{Value, json};
+
+pub const MODE: &str = "USTA_TEST_SERVER_MODE";
+pub const LOG: &str = "USTA_TEST_SERVER_LOG";
+const LATE: Duration = Duration::from_millis(400);
+
+fn hears(from: &mut impl io::BufRead) -> Option<Value> {
+    let mut length = 0;
+    loop {
+        let mut line = String::new();
+        if from.read_line(&mut line).ok()? == 0 {
+            return None;
+        }
+        match line.trim().strip_prefix("Content-Length: ") {
+            Some(told) => length = told.parse().ok()?,
+            None if line.trim().is_empty() && length > 0 => break,
+            None => {}
+        }
+    }
+    let mut body = vec![0; length];
+    from.read_exact(&mut body).ok()?;
+    serde_json::from_slice(&body).ok()
+}
+
+#[derive(Clone)]
+struct Says(Arc<Mutex<io::Stdout>>);
+
+impl Says {
+    fn says(&self, message: &Value) {
+        let body = message.to_string();
+        let mut out = self.0.lock().unwrap();
+        write!(out, "Content-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+        out.flush().unwrap();
+    }
+
+    fn tells(&self, method: &str, params: &Value) {
+        self.says(&json!({ "jsonrpc": "2.0", "method": method, "params": params }));
+    }
+
+    fn answers(&self, id: &Value, result: &Value) {
+        self.says(&json!({ "jsonrpc": "2.0", "id": id, "result": result }));
+    }
+}
+
+fn range(lines: &Lines<'_>, from: usize, to: usize) -> Value {
+    let told = |offset: usize| {
+        let Position { line, wide } = lines.position(offset);
+        json!({ "line": line, "character": wide })
+    };
+    json!({ "start": told(from), "end": told(to) })
+}
+
+fn heard(position: &Value) -> Position {
+    let number = |name: &str| usize::try_from(position[name].as_u64().unwrap()).unwrap();
+    Position {
+        line: number("line"),
+        wide: number("character"),
+    }
+}
+
+fn changed(text: &mut String, changes: &Value) {
+    for change in changes.as_array().unwrap() {
+        let new = change["text"].as_str().unwrap();
+        let Some(range) = change.get("range") else {
+            new.clone_into(text);
+            continue;
+        };
+        let lines = Lines::of(text);
+        let place = lines.offset(heard(&range["start"]))..lines.offset(heard(&range["end"]));
+        text.replace_range(place, new);
+    }
+}
+
+fn word_at(text: &str, position: &Value) -> String {
+    let at = Lines::of(text).offset(heard(position));
+    let is_of_a_word = |letter: &char| letter.is_alphanumeric() || *letter == '_';
+    let before = text[..at].chars().rev().take_while(is_of_a_word).count();
+    let start = text[..at].chars().count() - before;
+    text.chars().skip(start).take_while(is_of_a_word).collect()
+}
+
+fn mistakes(text: &str, word: &str) -> Value {
+    let lines = Lines::of(text);
+    let found = text.match_indices(word);
+    let found = found.map(|(at, word)| {
+        json!({ "range": range(&lines, at, at + word.len()), "message": format!("{word}!") })
+    });
+    found.collect()
+}
+
+fn definition(text: &str, address: &Value, position: &Value) -> Value {
+    let word = word_at(text, position);
+    let Some(at) = text.find(&format!("fn {word}")) else {
+        return Value::Null;
+    };
+    let lines = Lines::of(text);
+    json!([{ "uri": address, "range": range(&lines, at + 3, at + 3 + word.len()) }])
+}
+
+#[test]
+fn serves() {
+    let (Ok(mode), Some(log)) = (env::var(MODE), env::var_os(LOG)) else {
+        return;
+    };
+    let mut log = File::options().append(true).create(true).open(log).unwrap();
+    let is = |wanted: &str| mode.split(',').any(|mode| mode == wanted);
+    let says = Says(Arc::new(Mutex::new(io::stdout())));
+    let mut from = BufReader::new(io::stdin());
+    let mut text = String::new();
+    let mut is_first_question = true;
+    writeln!(log, "began {}", std::process::id()).unwrap();
+    if is("refuses") {
+        eprintln!("the toolchain is not there");
+        exit(1);
+    }
+    if is("has-a-child") {
+        let child = Command::new("/bin/sleep").arg("600").spawn().unwrap();
+        writeln!(log, "child {}", child.id()).unwrap();
+    }
+    while let Some(message) = hears(&mut from) {
+        let method = message["method"].as_str().unwrap_or_default().to_owned();
+        let (id, params) = (message["id"].clone(), &message["params"]);
+        writeln!(log, "{method}").unwrap();
+        match method.as_str() {
+            "initialize" => {
+                let mut able = json!({
+                    "definitionProvider": true,
+                    "hoverProvider": true,
+                    "textDocumentSync": 2,
+                });
+                if is("pulls") {
+                    able["diagnosticProvider"] = json!({});
+                }
+                says.answers(&id, &json!({ "capabilities": able }));
+                if is("reads") {
+                    says.tells("experimental/serverStatus", &json!({ "quiescent": false }));
+                }
+            }
+            "textDocument/didOpen" => {
+                params["textDocument"]["text"]
+                    .as_str()
+                    .unwrap()
+                    .clone_into(&mut text);
+                writeln!(log, "text {text:?}").unwrap();
+            }
+            "textDocument/didChange" => {
+                changed(&mut text, &params["contentChanges"]);
+                writeln!(log, "text {text:?}").unwrap();
+            }
+            "textDocument/definition" => {
+                let answer = definition(&text, &params["textDocument"]["uri"], &params["position"]);
+                let is_late = is("first-is-late") && std::mem::take(&mut is_first_question);
+                let says = says.clone();
+                thread::spawn(move || {
+                    if is_late {
+                        thread::sleep(LATE);
+                    }
+                    says.answers(&id, &answer);
+                });
+            }
+            "textDocument/hover" => {
+                let word = word_at(&text, &params["position"]);
+                says.answers(&id, &json!({ "contents": word }));
+            }
+            "textDocument/diagnostic" => {
+                says.answers(
+                    &id,
+                    &json!({ "kind": "full", "items": mistakes(&text, "wrong") }),
+                );
+            }
+            "$/cancelRequest" => writeln!(log, "cancelled {}", params["id"]).unwrap(),
+            "shutdown" => says.answers(&id, &Value::Null),
+            "exit" => exit(0),
+            _ => {}
+        }
+        if method.starts_with("textDocument/did") {
+            if text.contains("crash") {
+                eprintln!("a bug of the server");
+                exit(3);
+            }
+            let document = &params["textDocument"];
+            let told = json!({
+                "uri": document["uri"],
+                "version": document["version"],
+                "diagnostics": mistakes(&text, "bad"),
+            });
+            says.tells("textDocument/publishDiagnostics", &told);
+            if is("reads") {
+                says.tells("experimental/serverStatus", &json!({ "quiescent": true }));
+            }
+        }
+    }
+    writeln!(log, "nobody speaks").unwrap();
+    exit(0);
+}

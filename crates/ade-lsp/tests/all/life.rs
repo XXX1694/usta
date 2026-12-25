@@ -1,0 +1,111 @@
+use ade_lsp::{Lead, LspError, Standing};
+
+use crate::support::{Desk, lives, until};
+
+const TEXT: &str = "fn total() {}\nlet a = \"\u{1f389}\"; total();\n";
+
+fn asks(desk: &Desk, text: &str) -> usize {
+    let at = text.rfind("total").unwrap();
+    let found = desk.servers.leads(&desk.path, at, Lead::Definition).wait();
+    let found = found.unwrap();
+    assert_eq!(found[0].path, desk.path);
+    found[0].place.start.wide
+}
+
+#[test]
+fn a_server_is_started_by_the_first_file_and_ends_with_all_its_children() {
+    let desk = Desk::new("has-a-child");
+    desk.opens(TEXT);
+    assert_eq!(asks(&desk, TEXT), 3, "asked before it was ready");
+    desk.stands(|it| *it == Standing::Ready);
+    let (server, child) = (desk.numbers("began")[0], desk.numbers("child")[0]);
+    assert!(lives(server) && lives(child));
+    let log = desk.room.path().join("log");
+    let room = desk.room;
+    desk.servers.ends();
+    assert!(!lives(server) && !lives(child), "nobody is left behind");
+    let log = std::fs::read_to_string(log).unwrap();
+    assert!(log.contains("shutdown") && log.contains("exit"), "{log}");
+    drop(room);
+}
+
+#[test]
+fn a_server_that_fell_comes_back_with_the_text_as_it_is_now() {
+    let desk = Desk::new("");
+    desk.opens(TEXT);
+    desk.stands(|it| *it == Standing::Ready);
+    desk.changes("crash");
+    let fallen = desk.stands(|it| matches!(it, Standing::Fallen { .. }));
+    let Standing::Fallen { starts_again, said } = fallen else {
+        panic!("it fell");
+    };
+    assert!(
+        starts_again && said.iter().any(|it| it == "a bug of the server"),
+        "{said:?}"
+    );
+    desk.changes(TEXT);
+    desk.stands(|it| *it == Standing::Ready);
+    assert_eq!(asks(&desk, TEXT), 3);
+    assert_eq!(desk.numbers("began").len(), 2);
+    let last = desk
+        .log()
+        .into_iter()
+        .rfind(|line| line.starts_with("text"));
+    assert_eq!(last, Some(format!("text {TEXT:?}")));
+}
+
+#[test]
+fn after_three_falls_it_lies_until_somebody_asks() {
+    let desk = Desk::new("refuses");
+    desk.opens(TEXT);
+    let lies = |it: &Standing| {
+        matches!(
+            it,
+            Standing::Fallen {
+                starts_again: false,
+                ..
+            }
+        )
+    };
+    let Standing::Fallen { said, .. } = desk.stands(lies) else {
+        panic!("it lies");
+    };
+    assert_eq!(said, ["the toolchain is not there"]);
+    assert_eq!(desk.numbers("began").len(), 3);
+    let refused = desk.servers.leads(&desk.path, 0, Lead::Definition).wait();
+    assert_eq!(refused, Err(LspError::Gone));
+}
+
+#[test]
+fn a_missing_server_names_the_command_that_brings_it() {
+    let desk = Desk::new("missing");
+    desk.opens(TEXT);
+    let standing = desk.stands(|it| matches!(it, Standing::Missing { .. }));
+    let wanted = Standing::Missing {
+        program: "rust-analyzer",
+        install: "rustup component add rust-analyzer",
+    };
+    assert_eq!(standing, wanted);
+}
+
+#[test]
+fn a_server_that_is_still_reading_says_so() {
+    let desk = Desk::new("reads");
+    desk.opens(TEXT);
+    desk.stands(|it| *it == Standing::Reading);
+    desk.stands(|it| *it == Standing::Ready);
+}
+
+#[test]
+fn a_question_it_was_not_made_for_is_refused_at_once() {
+    let desk = Desk::new("");
+    desk.opens(TEXT);
+    let refused = desk.servers.leads(&desk.path, 0, Lead::References).wait();
+    assert_eq!(refused, Err(LspError::Unable));
+    let nobody = desk
+        .servers
+        .tells_of(&desk.room.path().join("a.md"), 0)
+        .wait();
+    assert_eq!(nobody, Err(LspError::Nobody));
+    until("the log", || (!desk.log().is_empty()).then_some(()));
+}

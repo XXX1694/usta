@@ -207,6 +207,10 @@ impl Program {
         }
     }
 
+    pub fn talked_to(&self, args: &[&str]) -> io::Result<Child> {
+        self.start(&mut self.command(args), Stdio::piped())
+    }
+
     fn start(&self, command: &mut Command, input: Stdio) -> io::Result<Child> {
         if self.folder.as_ref().is_some_and(|folder| !folder.is_dir()) {
             return Err(ErrorKind::NotADirectory.into());

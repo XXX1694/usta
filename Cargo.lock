@@ -354,6 +354,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ade-lsp"
+version = "0.6.2"
+dependencies = [
+ "ade-core",
+ "ade-files",
+ "libc",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "ade-mcp"
 version = "0.6.2"
 dependencies = [
