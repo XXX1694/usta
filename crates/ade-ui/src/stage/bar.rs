@@ -14,8 +14,10 @@ use crate::bar::facts::Reading;
 use crate::cockpit::Cockpit;
 use crate::release::{self, Brought, Hands, Heard, Way};
 use crate::shell::Shell;
+use crate::tokens::motion;
 
 const WHICH: &str = "USTA_STAGE_BAR";
+const THEN: char = '/';
 const NEWER: &str = "v0.7.1-beta.99";
 const SERVER: &str = "rust-analyzer";
 const TASKS: [&str; 5] = [
@@ -111,55 +113,72 @@ fn is_offered(cx: &mut App) {
     release::watch(env!("CARGO_PKG_VERSION"), Some("41"), door, hands, cx);
 }
 
+fn plays(part: &str, chat: &TaskSession, shell: &Entity<Shell>, cx: &mut App) {
+    let cockpit = shell.read(cx).cockpit().clone();
+    let events = match part {
+        "queue" => queue(false),
+        "limit" => {
+            let spent = turned(chat, |session| session.plan = Some(plan(100)));
+            queue(true).into_iter().chain(spent).collect()
+        }
+        "near" => turned(chat, |session| session.plan = Some(plan(93))),
+        "offline" => turned(chat, |session| {
+            session.trouble = Some(Trouble::new(Cause::Offline));
+        }),
+        "passed" => vec![BusEvent::Proof(Arc::new(proof(chat, true)))],
+        "failed" => vec![BusEvent::Proof(Arc::new(proof(chat, false)))],
+        "ahead" => {
+            is_ahead(chat, &cockpit, cx);
+            Vec::new()
+        }
+        "newer" => {
+            is_offered(cx);
+            Vec::new()
+        }
+        "code" => {
+            let reading = Reading {
+                server: Some(SERVER.to_owned()),
+                errors: 2,
+                first_error: Some("expected `;`".to_owned()),
+                line: 42,
+                column: 7,
+            };
+            let bar = shell.read(cx).bar().clone();
+            bar.update(cx, |bar, cx| bar.reads(Some(reading), cx));
+            Vec::new()
+        }
+        _ => Vec::new(),
+    };
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.receive(events.into_iter().map(BusRecv::Event).collect(), cx);
+    });
+}
+
+fn chat_of(shell: &Entity<Shell>, cx: &App) -> Option<TaskSession> {
+    let view = shell.read(cx).cockpit().read(cx);
+    let any = || view.state().active_sessions().next().map(|it| it.id);
+    let shown = view.shown_session().or_else(any)?;
+    view.state().session(shown).map(|it| TaskSession::clone(it))
+}
+
 pub(super) fn set(shell: &Entity<Shell>, cx: &mut App) {
     let Some(which) = named_in(WHICH) else {
         return;
     };
-    let cockpit = shell.read(cx).cockpit().clone();
-    let view = cockpit.read(cx);
-    let shown = view.shown_session();
-    let any = || view.state().active_sessions().next().map(|it| it.id);
-    let chat = shown.or_else(any);
-    let Some(chat) = chat.and_then(|id| view.state().session(id)).cloned() else {
-        return;
-    };
-    for part in which.split(',') {
-        let events = match part {
-            "queue" => queue(false),
-            "limit" => {
-                let spent = turned(&chat, |session| session.plan = Some(plan(100)));
-                queue(true).into_iter().chain(spent).collect()
+    let shell = shell.clone();
+    cx.spawn(async move |cx| {
+        for (at, parts) in which.split(THEN).enumerate() {
+            if at > 0 {
+                cx.background_executor().timer(motion::LONG_LOOK).await;
             }
-            "near" => turned(&chat, |session| session.plan = Some(plan(93))),
-            "offline" => turned(&chat, |session| {
-                session.trouble = Some(Trouble::new(Cause::Offline));
-            }),
-            "passed" => vec![BusEvent::Proof(Arc::new(proof(&chat, true)))],
-            "failed" => vec![BusEvent::Proof(Arc::new(proof(&chat, false)))],
-            "ahead" => {
-                is_ahead(&chat, &cockpit, cx);
-                Vec::new()
-            }
-            "newer" => {
-                is_offered(cx);
-                Vec::new()
-            }
-            "code" => {
-                let reading = Reading {
-                    server: Some(SERVER.to_owned()),
-                    errors: 2,
-                    first_error: Some("expected `;`".to_owned()),
-                    line: 42,
-                    column: 7,
-                };
-                let bar = shell.read(cx).bar().clone();
-                bar.update(cx, |bar, cx| bar.reads(Some(reading), cx));
-                Vec::new()
-            }
-            _ => Vec::new(),
-        };
-        cockpit.update(cx, |cockpit, cx| {
-            cockpit.receive(events.into_iter().map(BusRecv::Event).collect(), cx);
-        });
-    }
+            cx.update(|cx| {
+                for part in parts.split(',') {
+                    if let Some(chat) = chat_of(&shell, cx) {
+                        plays(part, &chat, &shell, cx);
+                    }
+                }
+            });
+        }
+    })
+    .detach();
 }
