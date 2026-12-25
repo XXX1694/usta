@@ -57,8 +57,9 @@ impl Docker {
     }
 
     pub fn look(&self, place: &Place) -> Result<Seen, Lack> {
+        let place = place.as_the_disk_names_it();
         let containers = self.containers()?;
-        Ok(Seen::of(place, containers, self.names(place.root())?))
+        Ok(Seen::of(&place, containers, self.names(place.root())?))
     }
 
     pub fn containers(&self) -> Result<Vec<Container>, Lack> {

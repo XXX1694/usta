@@ -27,8 +27,15 @@ pub(crate) enum Whose<'a> {
 impl Place {
     pub fn new(root: &Path, copies: impl IntoIterator<Item = PathBuf>) -> Self {
         Self {
-            root: whole(root),
-            copies: copies.into_iter().map(|copy| whole(&copy)).collect(),
+            root: root.to_owned(),
+            copies: copies.into_iter().collect(),
+        }
+    }
+
+    pub(crate) fn as_the_disk_names_it(&self) -> Self {
+        Self {
+            root: whole(&self.root),
+            copies: self.copies.iter().map(|copy| whole(copy)).collect(),
         }
     }
 
