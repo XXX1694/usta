@@ -1,0 +1,23 @@
+diff --git a/crates/ade-project/src/safe.rs b/crates/ade-project/src/safe.rs
+index 37a1011..f43d5e3 100644
+--- a/crates/ade-project/src/safe.rs
++++ b/crates/ade-project/src/safe.rs
+@@ -1,5 +1,6 @@
+ use std::fs::{self, OpenOptions};
+ use std::io::{self, Write};
++use std::os::unix::fs::PermissionsExt as _;
+ use std::path::{Path, PathBuf};
+ use std::sync::atomic::{AtomicU64, Ordering};
+ use std::time::{SystemTime, UNIX_EPOCH};
+@@ -31,9 +32,10 @@ pub fn replace(path: &Path, text: &str) -> io::Result<()> {
+ 
+ pub fn replace_as(path: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<()> {
+     let staged = staged_beside(path);
++    let kept = fs::metadata(path).ok().map(|it| it.permissions().mode());
+     let mut options = OpenOptions::new();
+     options.write(true).create_new(true);
+-    restrict(&mut options, mode);
++    restrict(&mut options, mode.or(kept));
+     let written = options
+         .open(&staged)
+         .and_then(|mut file| file.write_all(bytes))

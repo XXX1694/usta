@@ -7,6 +7,7 @@ tasks/<id>/
   setup/       optional: setup.sh, run once inside the repository before that commit; the agent never sees this folder
   check/       check.sh and hidden files; the agent never sees this folder
   solution/    files laid over repo/ that solve the task, and reply.txt, the last message of an agent that solved it
+  half/        optional: patches that look like a solution and are none; `prove` applies each to an untouched repository and the check must refuse it
 ```
 
 `task.toml`:

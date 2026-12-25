@@ -1,0 +1,14 @@
+diff --git a/crates/ade-project/src/kit.rs b/crates/ade-project/src/kit.rs
+index eacc6a0..e901bce 100644
+--- a/crates/ade-project/src/kit.rs
++++ b/crates/ade-project/src/kit.rs
+@@ -211,6 +211,9 @@ impl Kit {
+             KitKind::Agent => path,
+             KitKind::Skill => path.parent().map(Path::to_path_buf).unwrap_or(path),
+         };
++        if leads_outside(&self.boundary, &target) {
++            return Err(ProjectError::LeadsOutside { path: target });
++        }
+         let linked = fs::symlink_metadata(&target).is_ok_and(|meta| meta.file_type().is_symlink());
+         let removed = if kind == KitKind::Agent || linked {
+             fs::remove_file(&target)

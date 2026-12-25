@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 use std::fs::{self, File};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
 use anyhow::{Context as _, Result, bail};
 
-use crate::files::{clone_folder, lay_over, run_script, start_repository, yard};
+use crate::files::{clone_folder, git, lay_over, run_script, start_repository, yard};
 use crate::outcome::{Score, is_counted, parts_in_verdict};
 use crate::process::{Ending, run_into};
 use crate::task::Task;
@@ -15,6 +15,7 @@ const LIMIT: Duration = Duration::from_secs(600);
 const MOST_WRONG: usize = 24;
 const UNTOUCHED_REPLY: &str = "I looked at it.\nSTATUS: done\n";
 const SOLVE: &str = "solve.sh";
+const HALF: &str = "half";
 
 pub struct Verdict {
     pub solved: bool,
@@ -118,7 +119,30 @@ fn proven(task: &Task, room: &Path) -> Result<Vec<String>> {
     if !verdict.solved {
         problems.push(format!("the solution fails: {}", verdict.wrong.join(" | ")));
     }
+    for (number, half) in halves(task)?.iter().enumerate() {
+        let repo = room.join(format!("half-{number}"));
+        let base = start_repository(&task.folder, &repo)?;
+        git(&repo, &["apply", &half.to_string_lossy()])?;
+        let verdict = judge(task, &repo, &base, &reply, room)?;
+        if verdict.solved {
+            problems.push(format!("half a solution passes: {half:?}"));
+        } else {
+            println!("    {half:?} is caught: {}", verdict.wrong.join(" | "));
+        }
+    }
     Ok(problems)
+}
+
+fn halves(task: &Task) -> Result<Vec<PathBuf>> {
+    let folder = task.folder.join(HALF);
+    if !folder.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut halves = fs::read_dir(folder)?
+        .map(|entry| Ok(entry?.path()))
+        .collect::<Result<Vec<_>>>()?;
+    halves.sort();
+    Ok(halves)
 }
 
 #[cfg(test)]
@@ -152,6 +176,18 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn half_a_solution_must_not_pass() {
+        let folder = tempfile::tempdir().unwrap();
+        let lax = task(&folder.path().join("task"), "! grep -q old a.txt\n");
+        let half = "--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-old\n+half\n";
+        fs::create_dir_all(lax.folder.join(HALF)).unwrap();
+        fs::write(lax.folder.join(HALF).join("one.patch"), half).unwrap();
+        let problems = proven(&lax, &folder.path().join("room")).unwrap();
+        assert_eq!(problems.len(), 1);
+        assert!(problems[0].starts_with("half a solution passes"));
     }
 
     #[test]
