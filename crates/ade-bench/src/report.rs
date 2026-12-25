@@ -10,7 +10,8 @@ use crate::runner::RESULT;
 const HEAD: &str = "| Task | Variant | Solved | False done | Cost of a run, $ | Time, s | Turns | \
 Tokens: input / output / cache write / cache read, thousands | Cases right |\n|-|-|-|-|-|-|-|-|-|";
 const SUMS: &str = "| Variant | Runs | Solved | False done | Cost in all, $ | Cost of a solved \
-task, $ | Median time, s | First request, tokens | Cases right |\n|-|-|-|-|-|-|-|-|-|";
+task, $ | Median time, s | First request, tokens | Cases right | Reviewers | Compactions | Cut off |\n\
+|-|-|-|-|-|-|-|-|-|-|-|-|";
 
 const NOT_COUNTED: &str = "–";
 
@@ -149,7 +150,7 @@ pub fn table(outcomes: &[Outcome]) -> String {
             .cost_of_solved()
             .map_or_else(|| "none solved".to_owned(), |cost| format!("{cost:.2}"));
         text.push_str(&format!(
-            "| {variant} | {} | {} | {} | {:.2} | {price} | {} | {} | {} |\n",
+            "| {variant} | {} | {} | {} | {:.2} | {price} | {} | {} | {} | {} | {} | {} |\n",
             pile.0.len(),
             pile.solved(),
             pile.false_done(),
@@ -157,6 +158,9 @@ pub fn table(outcomes: &[Outcome]) -> String {
             pile.median_seconds(),
             pile.mean(|it| it.told.first_request),
             pile.share_right(),
+            pile.0.iter().map(|it| it.told.reviewers()).sum::<usize>(),
+            pile.0.iter().map(|it| it.told.compactions).sum::<u32>(),
+            pile.0.iter().filter(|it| it.was_cut_off()).count(),
         ));
     }
     text
