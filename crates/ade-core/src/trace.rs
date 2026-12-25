@@ -103,6 +103,7 @@ pub enum PermissionDecision {
     AllowOnce,
     AllowAlways,
     AllowAcceptingEdits,
+    AllowInAuto,
     Deny,
     Cancelled,
 }

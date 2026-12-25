@@ -30,7 +30,7 @@ pub fn repository() -> tempfile::TempDir {
     folder
 }
 
-async fn works_in(rig: &mut Rig, folder: &Path) {
+pub async fn works_in(rig: &mut Rig, folder: &Path) {
     let mut session = TaskSession::clone(&rig.session);
     session.project_root = folder.to_path_buf();
     session.touch();
@@ -39,12 +39,12 @@ async fn works_in(rig: &mut Rig, folder: &Path) {
     rig.quiet().await;
 }
 
-async fn asks(rig: &Rig, prompt: &str) -> (u16, String) {
+pub async fn asks(rig: &Rig, prompt: &str) -> (u16, String) {
     let body = hook("UserPromptSubmit", json!({ "prompt": prompt }));
     rig.send("/ask/UserPromptSubmit", &body).await
 }
 
-async fn news(rig: &mut Rig) -> CheckpointNews {
+pub async fn news(rig: &mut Rig) -> CheckpointNews {
     rig.until("news of a checkpoint", |event| match event {
         BusEvent::Checkpoint(_, news) => Some(CheckpointNews::clone(news)),
         _ => None,
@@ -52,14 +52,14 @@ async fn news(rig: &mut Rig) -> CheckpointNews {
     .await
 }
 
-async fn taken(rig: &mut Rig) -> Checkpoint {
+pub async fn taken(rig: &mut Rig) -> Checkpoint {
     match news(rig).await {
         CheckpointNews::Taken(checkpoint) => checkpoint,
         other => panic!("not taken: {other:?}"),
     }
 }
 
-fn wants(rig: &Rig, checkpoint: &str) {
+pub fn wants(rig: &Rig, checkpoint: &str) {
     rig.bus.go_back(GoBack {
         session_id: rig.session.id,
         checkpoint: checkpoint.to_owned(),

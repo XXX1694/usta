@@ -76,7 +76,7 @@ impl SessionView {
         };
         let mut stops = Vec::new();
         for (ix, item) in timeline.items().iter().enumerate() {
-            if !is_stop(item) {
+            if !is_stop(item) && !matches!(item, TimelineItem::Prompt(_)) {
                 continue;
             }
             let TimelineItem::Subagent(_) = item else {
@@ -237,6 +237,9 @@ impl SessionView {
             if self.open_the_board(key, cx) || self.open_the_drawing(key, window, cx) {
                 return;
             }
+            if self.is_a_short_message(key, cx) {
+                return self.changes_a_message(key, window, cx);
+            }
             self.toggle(key, ix, cx);
             self.walk.go(spot);
         }
@@ -250,6 +253,13 @@ impl SessionView {
         if let Some(first) = first {
             self.walk.go(first);
         }
+    }
+
+    fn is_a_short_message(&self, key: EventId, cx: &App) -> bool {
+        let state = self.cockpit.read(cx).state();
+        let timeline = self.shown.and_then(|session| state.timeline(session));
+        let item = timeline.and_then(|timeline| timeline.items().get(timeline.row_of(key)?));
+        item.is_some_and(|item| matches!(item, TimelineItem::Prompt(_)) && !is_stop(item))
     }
 
     fn is_unfolded(&self, spot: Spot) -> bool {

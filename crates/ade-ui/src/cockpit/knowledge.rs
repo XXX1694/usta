@@ -4,6 +4,7 @@ use std::sync::Arc;
 use ade_bridge::{LoadedRules, first_request};
 use ade_core::{AgentKind, ProjectId, SessionId, TaskSession};
 use ade_git::{files_of, ignored_among};
+use ade_host::launch::told_to_the_lead;
 use ade_project::knowledge::{
     Clash, Ground, Knowledge, Memory, Places, SaidByUsta, Shares, clashes, forget, keep_quiet,
     kept_quiet, knowledge, memory,
@@ -14,7 +15,6 @@ use gpui_kit::{AppContext as _, Context, Task};
 use super::Cockpit;
 use super::agent::SCRIPT_NAME;
 use crate::prefs;
-use crate::terminals::told_to_the_lead;
 use crate::trash::Trash;
 
 const LEAD: &str = "lead";
