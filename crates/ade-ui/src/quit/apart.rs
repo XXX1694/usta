@@ -5,7 +5,7 @@ use ade_core::{AgentKind, AgentStatus, TaskSession};
 use ade_host::Link;
 use ade_words as say;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Entity, Global, Task, Window, div};
+use gpui_kit::{App, Entity, Global, Window, div};
 
 use super::{is_asking, leave, note_the_question};
 use crate::cockpit::Cockpit;
@@ -31,17 +31,17 @@ pub(super) fn stops_all_at_the_end(cx: &mut App) {
     }
 }
 
-pub(super) fn stopped(cx: &App) -> Option<Task<bool>> {
+pub(super) fn stops(cx: &App) -> Option<impl Future<Output = bool> + Send + use<>> {
     cx.try_global::<StopsAll>()?;
     let host = Arc::clone(&cx.try_global::<Host>()?.0);
-    let limit = cx.background_executor().timer(LONGEST_STOP);
-    Some(cx.background_spawn(async move {
+    let clock = cx.background_executor().clone();
+    Some(async move {
         tokio::select! {
             biased;
             stopped = host.stops_all() => stopped,
-            () = limit => false,
+            () = clock.timer(LONGEST_STOP) => false,
         }
-    }))
+    })
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

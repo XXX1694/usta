@@ -280,7 +280,7 @@ impl Keeper {
 
 pub async fn put_away(stored: Arc<Stored>) -> bool {
     if stored.recorder.host().is_some() {
-        return stored.recorder.flush().await;
+        return stored.recorder.flush().await || stored.recorder.writes().is_over();
     }
     stored.store.tidies_no_more();
     let is_written = stored.recorder.flush().await;
