@@ -3,7 +3,7 @@ use std::fs;
 use ade_core::enclosed::enclose;
 use ade_files::link::places;
 use ade_ui::editor::desk::How;
-use gpui_kit::TestAppContext;
+use gpui_kit::{Focusable as _, TestAppContext};
 
 use crate::files_tree::{Yard, yard};
 use crate::support::{frame, wait_until};
@@ -61,8 +61,13 @@ fn nothing_chosen_only_leads_to_the_field(cx: &mut TestAppContext) {
     yard.presses("cmd-up cmd-l");
     assert_eq!(yard.message(), "");
     assert!(yard.shows_the_chat());
-    yard.cx.simulate_input("why");
-    assert_eq!(yard.message(), "why");
+    frame(yard.cx);
+    let composer = yard.shell.read_with(yard.cx, |shell, cx| {
+        shell.session().read(cx).composer().clone()
+    });
+    yard.cx.update(|window, cx| {
+        assert!(composer.read(cx).focus_handle(cx).is_focused(window));
+    });
 }
 
 #[gpui_kit::test]
