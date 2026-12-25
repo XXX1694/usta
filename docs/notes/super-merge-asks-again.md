@@ -15,4 +15,4 @@
 
 - Somebody who writes the index in the few milliseconds between a write of the check and its note is taken for the check.
 - An edit a person makes without touching the index while such a check runs is written over by the `git reset --hard` of the check itself, as with `git merge` in a terminal.
-- A check that is stopped while it holds `index.lock` leaves the file behind. Usta then waits 2 s for the lock to go by itself and looks for about 0.4 s for a program that has it open, before it takes the lock away (`leftover.rs`). On a Mac that is short of processor time the look took up to 15 s.
+- A check that is stopped while it holds `index.lock` leaves the file behind. Usta then waits 2 s for the lock to go by itself and looks for about 0.4 s for a program that has it open, before it takes the lock away (`leftover.rs`). With the processor nearly taken away from it, clearing one took 15 s in one measurement.
