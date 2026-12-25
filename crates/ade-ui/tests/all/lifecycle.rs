@@ -297,6 +297,7 @@ fn a_question_can_be_left_to_the_terminal_while_the_agent_runs(cx: &mut TestAppC
             question: "Which currency list?".to_owned(),
             options: vec!["ISO 4217".to_owned(), "Only the big five".to_owned()],
             answer: None,
+            about: Vec::new(),
         },
     );
     let card = question.id;
