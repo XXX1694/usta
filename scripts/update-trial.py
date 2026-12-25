@@ -231,8 +231,11 @@ class Trial:
 
     def burst(self, name, count):
         for turn in range(count):
-            with contextlib.suppress(OSError, ValueError):
+            try:
                 self.window.says(f"screenshot {self.pictures / f'{self.tongue}-{name}-{turn:02}.png'}")
+            except (OSError, ValueError):
+                return False
+        return True
 
     def remembers(self, seen):
         self.data.parent.mkdir(parents=True)
@@ -281,7 +284,8 @@ class Trial:
             return closed.is_set() and self.build() == build
 
         self.acts()
-        self.burst(f"folds-{build}", 12)
+        if not self.burst(f"folds-{build}", 30):
+            closed.set()
         self.until(what, is_back, seconds)
         self.burst(f"unfolds-{build}", 8)
 
