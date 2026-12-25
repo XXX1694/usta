@@ -78,7 +78,7 @@ impl Shade {
     }
 }
 
-fn luminance(color: Rgba) -> f64 {
+pub(crate) fn luminance(color: Rgba) -> f64 {
     0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
 }
 

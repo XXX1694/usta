@@ -5,7 +5,7 @@ use gpui_kit::{App, Hsla, Rgba, TestAppContext};
 use crate::agent_look::sign_of;
 use crate::drawing::ink as drawn;
 use crate::look::pairs::{HIGH, MARK as LARGE_OR_CONTROL, TEXT};
-use crate::look::shade::{over, ratio};
+use crate::look::shade::{luminance, over, ratio};
 use crate::{berkut, fill, look};
 
 const SAME_SHADE: f32 = 0.002;
@@ -267,9 +267,9 @@ fn each_surface_is_a_step_above_the_one_below_it(cx: &mut TestAppContext) {
                 fill::selected(cx),
                 fill::menu_row(cx),
             ];
-            let levels: Vec<f32> = ladder
+            let levels: Vec<f64> = ladder
                 .into_iter()
-                .map(|surface| ratio(surface, gpui_kit::black()))
+                .map(|surface| luminance(surface.into()))
                 .collect();
             assert!(
                 levels.windows(2).all(|pair| pair[0] < pair[1]),

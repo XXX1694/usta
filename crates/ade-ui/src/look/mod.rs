@@ -218,6 +218,12 @@ impl Ink {
         let soft = from.maybe("ink", "soft")?;
         let idle = from.maybe("ink", "idle")?;
         let at_rest = from.maybe("ink", "at_rest")?;
+        let same = base.filter(|base| (base.text, base.quiet) == (text, quiet));
+        let page = from.maybe::<Hsla>("ground", "page")?;
+        let same = same.filter(|_| page.is_none());
+        let soft = soft.or(same.map(|same| same.soft));
+        let idle = idle.or(same.map(|same| same.idle));
+        let at_rest = at_rest.or(same.map(|same| same.at_rest));
         Ok(Self {
             text,
             quiet,
