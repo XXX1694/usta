@@ -47,12 +47,12 @@ static BEST: OnceLock<Glass> = OnceLock::new();
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
 pub fn bind_keys(cx: &mut App) {
-    cx.bind_keys([
+    cx.bind_keys(crate::closed::open_bindings([
         KeyBinding::new("tab", NoAction, Some(KEY_CONTEXT)),
         KeyBinding::new("shift-tab", NoAction, Some(KEY_CONTEXT)),
         #[cfg(target_os = "macos")]
         KeyBinding::new("cmd-c", NoAction, Some(KEY_CONTEXT)),
-    ]);
+    ]));
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
