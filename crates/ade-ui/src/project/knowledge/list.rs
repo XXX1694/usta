@@ -173,7 +173,7 @@ fn row(
     let quiet = theme.muted_foreground;
     let is_live = line.act != Act::Nothing;
     let is_aside = matches!(line.act, Act::Quiet(_) | Act::Nothing | Act::AskClaude);
-    let ink = match line.is_missing || is_aside {
+    let ink = match line.is_missing || (is_aside && !line.is_said) {
         true => quiet,
         false => theme.foreground,
     };
