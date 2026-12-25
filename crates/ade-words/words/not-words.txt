@@ -81,6 +81,7 @@ ade-draw/src/mermaid
 ade-draw/src/picture.rs
 ade-draw/src/table.rs
 ade-draw/src/write.rs
+ade-forge/
 ade-git/src/actions.rs
 ade-git/src/checkpoint.rs
 ade-git/src/checkpoint/
