@@ -10,9 +10,12 @@ use ade_ui::{Shell, ids, toasts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
 
+use crate::support::keys::press;
 use crate::support::pointer::bounds;
 use crate::support::wakeups::let_cards_rest;
-use crate::support::{cockpit, feed, frame, next_reply, open, open_session, project, trace};
+use crate::support::{
+    cockpit, feed, frame, next_reply, open, open_session, project, trace, triage,
+};
 
 const LINK: &str = "https://claude.ai/code/session_01AbCdEfGhIjKlMnOpQrStUv";
 
@@ -344,4 +347,30 @@ fn an_old_row_of_a_race_calls_nobody_again(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn an_answer_that_held_calls_nobody(cx: &mut TestAppContext) {
     assert_eq!(announced(false, true, cx), 0);
+}
+
+#[gpui_kit::test]
+fn the_triage_answers_nothing_that_waits_on_the_phone(cx: &mut TestAppContext) {
+    let mut desk = triage::desk(cx);
+    let harbor = project("harbor_app");
+    desk.hears(vec![BusEvent::Project(Arc::new(harbor.clone()))]);
+    for title in ["Splits", "Export"] {
+        let waiting = desk.asking(&harbor, title);
+        let mut card = triage::question(&waiting, title);
+        if let TracePayload::Question { settled, .. } = &mut card.payload {
+            *settled = Some(Settled::Elsewhere);
+        }
+        desk.tells(card);
+    }
+    press(desk.cx, triage::KEY);
+    for place in 1..=2 {
+        assert_eq!(desk.place(), Some((place, 2)));
+        let_cards_rest(desk.cx);
+        let card = desk.here().and_then(|here| here.card).unwrap();
+        assert!(bounds(desk.cx, ids::question_card(card)).is_some());
+        assert!(bounds(desk.cx, ids::question_option(card, 0)).is_none());
+        press(desk.cx, "1");
+        assert!(desk.replies.try_recv().is_none(), "the key is silent");
+        press(desk.cx, triage::KEY);
+    }
 }
