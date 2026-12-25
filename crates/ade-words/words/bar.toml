@@ -151,6 +151,11 @@ with = ["n: count", "server"]
 en = { one = "{server}, {n} error", other = "{server}, {n} errors" }
 ru = { one = "{server}, {n} ошибка", few = "{server}, {n} ошибки", many = "{server}, {n} ошибок" }
 
+[so_many_errors]
+with = ["n: count"]
+en = { one = "{n} error", other = "{n} errors" }
+ru = { one = "{n} ошибка", few = "{n} ошибки", many = "{n} ошибок" }
+
 [place_in_the_file]
 with = ["line", "column"]
 en = "Line {line}, column {column}"

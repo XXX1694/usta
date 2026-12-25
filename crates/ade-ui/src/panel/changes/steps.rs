@@ -316,6 +316,7 @@ impl Steps<'_> {
             button,
             ink,
             ground,
+            rests: None,
         };
         Some(self.panel.answering(self.session.id, shown, cx))
     }
@@ -362,6 +363,7 @@ impl Steps<'_> {
             button,
             ink,
             ground,
+            rests: None,
         };
         self.panel.answering(session, shown, cx)
     }

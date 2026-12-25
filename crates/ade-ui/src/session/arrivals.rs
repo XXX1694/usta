@@ -111,7 +111,6 @@ impl SessionView {
             return;
         }
         self.forget_heights();
-        self.hold_from_the_first();
         if item.awaits_user() {
             self.makes_room_for_a_card(item.key(), cx);
         }
