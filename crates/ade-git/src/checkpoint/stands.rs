@@ -81,7 +81,7 @@ impl Shadow {
             .map(drop)
     }
 
-    fn stands_kept(&self, session: &str) -> Result<Vec<Stand>, GitError> {
+    pub(super) fn stands_kept(&self, session: &str) -> Result<Vec<Stand>, GitError> {
         let format = "--format=%(refname:lstrip=3)%00%(tree)%00%(contents)%00%00";
         let names = format!("{REFS}/{session}/");
         let found = text(&self.run(&["for-each-ref", format, &names], &[])?);
