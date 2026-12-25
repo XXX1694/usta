@@ -56,6 +56,10 @@ pub(super) enum Face {
     Quiet,
     Nothing,
     Instead(&'static str),
+    Here {
+        icon: IconName,
+        place: Option<SharedString>,
+    },
     More,
 }
 
@@ -213,6 +217,10 @@ impl Face {
                 h_flex().text_color(quiet).child(*sign),
             ),
             Face::Quiet | Face::Plain => (Empty.into_any_element(), h_flex()),
+            Face::Here { icon, place } => (
+                row_icon(*icon).text_color(quiet).into_any_element(),
+                h_flex().children(place.clone().map(aside)),
+            ),
             Face::More => (
                 div().flex_none().size(size::ICON).into_any_element(),
                 h_flex(),

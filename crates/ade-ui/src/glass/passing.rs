@@ -59,8 +59,13 @@ impl Passing {
 }
 
 impl Before {
-    fn towards(&self, to: &Laid, body: &Body, step: Step) -> (Laid, Body) {
-        let from = &self.laid;
+    fn towards(
+        &self,
+        (to, room): (&Laid, Bounds<Pixels>),
+        body: &Body,
+        step: Step,
+    ) -> (Laid, Body) {
+        let from = self.laid.within(room);
         let between = |one: Pixels, other: Pixels| one + (other - one) * step.contour;
         let bounds = |one: Bounds<Pixels>, other: Bounds<Pixels>| {
             Bounds::from_corners(
@@ -107,12 +112,17 @@ pub(super) struct Face<'a> {
 }
 
 impl<'a> Face<'a> {
-    pub(super) fn on_its_way(self, passing: Option<&'a Passing>, now: Instant) -> Self {
+    pub(super) fn on_its_way(
+        self,
+        passing: Option<&'a Passing>,
+        room: Bounds<Pixels>,
+        now: Instant,
+    ) -> Self {
         let step = passing.and_then(|passing| Some((passing.step(now)?, &passing.before)));
         let Some((step, before)) = step else {
             return self;
         };
-        let (laid, body) = before.towards(&self.laid, &self.body, step);
+        let (laid, body) = before.towards((&self.laid, room), &self.body, step);
         let face = Self { laid, body, ..self };
         match step.is_of_the_new {
             true => Self {
@@ -220,7 +230,8 @@ mod tests {
             picture: None,
         };
         let near = |a: Pixels, b: Pixels| (a - b).abs() < px(0.01);
-        let at = |millis| before.towards(&to, &other, after(millis).unwrap());
+        let room = Bounds::new(point(px(0.), px(0.)), size(px(440.), px(700.)));
+        let at = |millis| before.towards((&to, room), &other, after(millis).unwrap());
         let (begins, body) = at(0);
         assert!(near(begins.body.size.width, from.body.size.width));
         assert!(near(begins.unit * body.outer, from.unit * one.outer));
@@ -234,6 +245,10 @@ mod tests {
                 .windows(2)
                 .all(|two| (two[1] >= two[0]) == grows || two[1] == two[0])
         );
+        let low = Bounds::new(point(px(0.), px(0.)), size(px(440.), px(600.)));
+        let (fitted, _) = before.towards((&to, low), &other, after(0).unwrap());
+        assert!(fitted.body.bottom() <= low.bottom() + px(0.01));
+        assert!(near(fitted.body.center().x, from.body.center().x));
         let (ends, body) = at(429);
         assert!((ends.body.size.width - to.body.size.width).abs() < px(0.3));
         assert!((ends.unit * body.outer - to.unit * other.outer).abs() < px(0.3));

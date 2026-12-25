@@ -12,7 +12,7 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt as _;
 
 use crate::files_tree::{Yard, yard};
-use crate::pretend::{LOG, MODE, OTHER};
+use crate::pretend_server::{LOG, MODE, OTHER};
 use crate::support::wakeups::live_for;
 use crate::support::{frame, wait_until};
 
@@ -33,7 +33,7 @@ impl Yard<'_> {
                 &format!("{OTHER}={other}"),
                 &me.to_string_lossy(),
                 "--exact",
-                "pretend::serves",
+                "pretend_server::serves",
                 "--nocapture",
                 "--test-threads=1",
             ]);
