@@ -307,6 +307,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ade-forge"
+version = "0.6.1"
+dependencies = [
+ "ade-core",
+ "chrono",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "ade-git"
 version = "0.6.1"
 dependencies = [

@@ -10,6 +10,7 @@ pub mod disk;
 pub mod enclosed;
 pub mod error;
 pub mod fact;
+pub mod forge;
 pub mod handoff;
 pub mod ids;
 pub mod journal;
