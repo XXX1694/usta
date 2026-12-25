@@ -130,7 +130,7 @@ fn mentions(line: &[u8], word: &[u8]) -> bool {
     line.windows(word.len()).any(|window| window == word)
 }
 
-fn entries(line: &[u8]) -> Vec<Entry> {
+pub(crate) fn entries(line: &[u8]) -> Vec<Entry> {
     let is_wanted = |word: &&[u8]| mentions(line, word);
     if !WANTED.iter().any(is_wanted) {
         return Vec::new();

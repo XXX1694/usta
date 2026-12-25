@@ -1,7 +1,10 @@
-use gpui_kit::Entity;
+use std::path::Path;
+
+use gpui_kit::{Context, Entity, Window};
 
 use super::Shell;
 use crate::board::BoardPage;
+use crate::closed::Part;
 use crate::cockpit::Cockpit;
 use crate::commits::Chronicle;
 use crate::editor::page::CodePage;
@@ -41,5 +44,17 @@ impl Shell {
 
     pub fn code(&self) -> &Entity<CodePage> {
         &self.code
+    }
+
+    pub(crate) fn keeps_code_at(
+        &self,
+        home: Option<&Path>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(home) = home.filter(|_| Part::Code.is_open()) {
+            self.code
+                .update(cx, |code, cx| code.keeps_at(home, window, cx));
+        }
     }
 }

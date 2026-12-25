@@ -6,9 +6,11 @@ use anyhow::{Context as _, Result, bail};
 
 use crate::carried::{self, Board};
 use crate::closed;
+use crate::cockpit::Person;
 use crate::storage;
 
 const WORKTREES: &str = "worktrees";
+const PERSON: &str = "person";
 const JOURNAL: &str = "usta-logs";
 const UPDATE: &str = "update";
 const SOUNDS: &str = "--write-sounds";
@@ -115,6 +117,23 @@ impl Launch {
         self.store_path().map(|store| storage::home_of(&store))
     }
 
+    pub fn person(&self) -> Option<Person> {
+        if self.smoke || self.demo || self.gallery {
+            return None;
+        }
+        if let Some(file) = &self.data {
+            return Some(Person {
+                home: storage::home_of(file).join(PERSON),
+                config: None,
+            });
+        }
+        let set = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
+        Some(Person {
+            home: PathBuf::from(set("HOME")?),
+            config: set("CLAUDE_CONFIG_DIR").map(PathBuf::from),
+        })
+    }
+
     pub fn worktrees_home(&self) -> Option<PathBuf> {
         if self.smoke || self.demo || self.gallery {
             return None;
@@ -184,6 +203,17 @@ mod tests {
 
     fn parse(args: &[&str]) -> Result<Launch> {
         Launch::from_args(args.iter().map(|arg| (*arg).to_owned()))
+    }
+
+    #[test]
+    fn a_window_with_its_own_data_never_reads_the_home_of_the_person() {
+        let own = parse(&["--data", "/tmp/usta/test.db"]).unwrap_or_default();
+        let person = own.person().map(|person| (person.home, person.config));
+        assert_eq!(person, Some((PathBuf::from("/tmp/usta/person"), None)));
+        for alone in ["--demo", "--smoke", "--gallery"] {
+            let launch = parse(&[alone]).unwrap_or_default();
+            assert_eq!(launch.person(), None, "{alone}");
+        }
     }
 
     #[test]
