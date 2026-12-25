@@ -3,6 +3,7 @@ use gpui_kit::Action;
 use gpui_kit::assets::IconName;
 
 use super::*;
+use crate::closed;
 
 pub struct Command {
     pub label: &'static str,
@@ -52,7 +53,7 @@ pub fn the_palette() -> Command {
 }
 
 pub fn commands() -> Vec<Command> {
-    vec![
+    let all = vec![
         command(
             say::commands::new_session,
             IconName::SquarePen,
@@ -185,8 +186,6 @@ pub fn commands() -> Vec<Command> {
             say::commands::quit_also,
             || Box::new(Quit),
         ),
-    ]
-    .into_iter()
-    .chain(ide::commands())
-    .collect()
+    ];
+    closed::open_commands(all.into_iter().chain(ide::commands()))
 }
