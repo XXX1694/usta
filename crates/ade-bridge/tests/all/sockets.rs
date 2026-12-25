@@ -1,6 +1,6 @@
 #![cfg(unix)]
 
-use std::io::{BufRead as _, BufReader, Lines, Write as _};
+use std::io::{BufRead as _, BufReader, ErrorKind, Lines, Write as _};
 use std::os::unix::fs::PermissionsExt as _;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::{Answering, Asked, Bridge, Doorstep, Forwarder, Tools, call};
-use ade_core::{BusEvent, EventBus, SessionId, TaskSession, TraceKind};
+use ade_core::{BusEvent, EventBus, HELD_BY, SessionId, TaskSession, TraceKind};
 use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 
@@ -52,11 +52,21 @@ async fn rig_at_a_socket() -> Rig {
 fn runs(script: &Path, session: &str, arguments: [&str; 2], body: String) -> JoinHandle<String> {
     let mut command = Command::new(script);
     command.args(arguments).env("USTA_SESSION", session);
+    said_by(command, body)
+}
+
+fn said_by(mut command: Command, body: String) -> JoinHandle<String> {
     command.stdin(Stdio::piped()).stdout(Stdio::piped());
     tokio::task::spawn_blocking(move || {
         let mut child = command.spawn().unwrap();
         let mut stdin = child.stdin.take().unwrap();
-        stdin.write_all(body.as_bytes()).unwrap();
+        if let Err(error) = stdin.write_all(body.as_bytes()) {
+            assert_eq!(
+                error.kind(),
+                ErrorKind::BrokenPipe,
+                "it left without reading"
+            );
+        }
         drop(stdin);
         let output = child.wait_with_output().unwrap();
         assert!(output.status.success());
@@ -335,23 +345,91 @@ async fn a_crowded_socket_is_knocked_at_again_with_the_whole_call() {
     assert_eq!(heard["tool_input"]["command"], "rm -r build");
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn a_host_that_is_gone_lets_no_call_pass_and_a_window_that_is_gone_does() {
-    let mut gone = Command::new("/usr/bin/true").spawn().unwrap();
-    let nobody = gone.id();
-    gone.wait().unwrap();
-    for (doorstep, is_refused) in [("/nowhere/bridge.sock", true), ("4242", false)] {
+struct Left {
+    _home: tempfile::TempDir,
+    forwarder: Forwarder,
+    owner: String,
+}
+
+impl Left {
+    fn at(doorstep: &str) -> Self {
+        let mut gone = Command::new("/usr/bin/true").spawn().unwrap();
+        let owner = gone.id().to_string();
+        gone.wait().unwrap();
         let home = tempfile::tempdir().unwrap();
         let forwarder = script_that_finds(home.path(), Doorstep::Port(4242));
-        std::fs::write(&forwarder.endpoint, format!("{doorstep}\n{nobody}\n")).unwrap();
-        for _ in 0..2 {
-            let said = guards(&forwarder, "PreToolUse").await.unwrap();
-            assert_eq!(said.contains("\"deny\""), is_refused, "{doorstep}: {said}");
-            assert_eq!(said.contains("nobody checked"), is_refused, "{said}");
+        std::fs::write(&forwarder.endpoint, format!("{doorstep}\n{owner}\n")).unwrap();
+        Self {
+            _home: home,
+            forwarder,
+            owner,
         }
-        assert_eq!(guards(&forwarder, "SessionStart").await.unwrap(), "");
-        std::fs::remove_file(&forwarder.endpoint).unwrap();
-        let said = guards(&forwarder, "PreToolUse").await.unwrap();
-        assert_eq!(said, "", "it left in order");
     }
+
+    fn by_a_host() -> Self {
+        Self::at("/nowhere/bridge.sock")
+    }
+
+    async fn says_to(&self, known: &[(&str, &str)], event: &str) -> String {
+        let mut command = Command::new(&self.forwarder.script);
+        command.args(["guard", event]);
+        command.env_remove(SESSION.0).env_remove(HELD_BY);
+        command.envs(known.iter().copied());
+        let body = hook(event, bash("toolu_1", "rm -r build"));
+        said_by(command, body).await.unwrap()
+    }
+
+    fn was_waited_for(&self) -> bool {
+        self.forwarder
+            .endpoint
+            .with_extension("gone-guard")
+            .exists()
+    }
+}
+
+const SESSION: (&str, &str) = ("USTA_SESSION", "0194b3f0-0000-7000-8000-000000000001");
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_host_that_fell_and_its_agent_no_call_runs_unchecked() {
+    let left = Left::by_a_host();
+    let its_agent = [SESSION, (HELD_BY, left.owner.as_str())];
+    for _ in 0..2 {
+        let said = left.says_to(&its_agent, "PreToolUse").await;
+        let said: Value = serde_json::from_str(&said).unwrap();
+        let said = &said["hookSpecificOutput"];
+        assert_eq!(said["permissionDecision"], "deny");
+        let why = said["permissionDecisionReason"].as_str().unwrap();
+        assert!(why.contains("has stopped"), "{why}");
+        assert!(why.contains("open Usta"), "{why}");
+    }
+    assert_eq!(left.says_to(&its_agent, "SessionStart").await, "");
+    std::fs::remove_file(&left.forwarder.endpoint).unwrap();
+    let said = left.says_to(&its_agent, "PreToolUse").await;
+    assert_eq!(
+        said, "",
+        "a host that left in order takes its address along"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_host_that_fell_and_a_claude_of_the_person_passes_at_once() {
+    let left = Left::by_a_host();
+    for _ in 0..2 {
+        assert_eq!(left.says_to(&[], "PreToolUse").await, "");
+        assert!(!left.was_waited_for(), "the hook looked for Usta");
+    }
+    let held_alone = [(HELD_BY, left.owner.as_str())];
+    assert_eq!(left.says_to(&held_alone, "PreToolUse").await, "");
+    assert!(!left.was_waited_for(), "the hook looked for Usta");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_the_host_that_holds_an_agent_can_leave_it_without_checks() {
+    let left = Left::by_a_host();
+    assert_eq!(left.says_to(&[SESSION], "PreToolUse").await, "");
+    let anothers = [SESSION, (HELD_BY, "1")];
+    assert_eq!(left.says_to(&anothers, "PreToolUse").await, "");
+    let window = Left::at("4242");
+    let its_agent = [SESSION, (HELD_BY, window.owner.as_str())];
+    assert_eq!(window.says_to(&its_agent, "PreToolUse").await, "");
 }

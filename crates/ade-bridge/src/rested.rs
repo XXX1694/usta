@@ -3,13 +3,14 @@ use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use chrono::{DateTime, TimeDelta, Utc};
+use serde::{Deserialize, Serialize};
 
 use crate::forwarder::{Forwarder, STALLED_SECONDS};
 
 const A_DAY: u64 = 24 * 60 * 60;
 const MOST_KEPT: usize = 20;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Unguarded {
     pub from: DateTime<Utc>,
     pub until: DateTime<Utc>,

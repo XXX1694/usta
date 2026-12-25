@@ -5,7 +5,7 @@ mod speech;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_bridge::Tools;
+use ade_bridge::{Falls, Tools};
 use ade_core::{
     Arrives, BusEvent, EventBus, SessionId, StoreAsk, StoreTrouble, TerminalId, WindowId, Writes,
 };
@@ -18,7 +18,7 @@ use crate::place::Place;
 use crate::wire::{LedgerIs, NotWritten, Seen, Spawn, ToHost};
 use holder::{Ends, Holder, Kept, Order, held};
 use lent::Lent;
-use speech::{Answer, Speech};
+use speech::{Answer, Speech, Tells};
 
 type Opened = (Terminal, mpsc::UnboundedReceiver<TerminalEvent>);
 
@@ -26,14 +26,10 @@ pub struct Link {
     orders: mpsc::UnboundedSender<Order>,
     ends: Ends,
     trouble: watch::Receiver<Option<String>>,
-    ledger: watch::Receiver<LedgerIs>,
-    tells_ledger: watch::Sender<LedgerIs>,
-    missed: watch::Receiver<u64>,
-    outage: watch::Receiver<Option<StoreTrouble>>,
+    tells: Tells,
     here: Option<Arrives>,
     there: watch::Receiver<Vec<Seen>>,
     flushes: mpsc::UnboundedSender<oneshot::Sender<bool>>,
-    lost: watch::Receiver<Vec<BusEvent>>,
 }
 
 impl Link {
@@ -46,18 +42,9 @@ impl Link {
     ) -> Self {
         let (orders, given) = mpsc::unbounded_channel();
         let (tells, trouble) = watch::channel(None);
-        let (tells_ledger, ledger) = watch::channel(LedgerIs::Opening { copies: false });
-        let (tells_missed, missed) = watch::channel(0);
-        let (tells_outage, outage) = watch::channel(None);
-        let (tells_lost, lost) = watch::channel(Vec::new());
+        let told = Tells::default();
         let (flushes, flushed) = mpsc::unbounded_channel();
-        let speech = Speech::over(
-            bus,
-            tells_missed,
-            tells_ledger.clone(),
-            tells_outage,
-            tells_lost,
-        );
+        let speech = Speech::over(bus, told.clone());
         let here = speech.here();
         let (tells_there, there) = watch::channel(Vec::new());
         let ends = Ends::default();
@@ -79,14 +66,10 @@ impl Link {
             orders,
             ends,
             trouble,
-            ledger,
-            tells_ledger,
-            missed,
-            outage,
+            tells: told,
             here,
             there,
             flushes,
-            lost,
         }
     }
 
@@ -99,7 +82,7 @@ impl Link {
     }
 
     pub fn outage(&self) -> watch::Receiver<Option<StoreTrouble>> {
-        self.outage.clone()
+        self.tells.outage.subscribe()
     }
 
     pub fn tells_here(&self, event: BusEvent) {
@@ -109,8 +92,8 @@ impl Link {
     }
 
     pub fn opens_the_ledger_again(&self) {
-        self.tells_ledger
-            .send_replace(LedgerIs::Opening { copies: false });
+        let opening = LedgerIs::Opening { copies: false };
+        self.tells.ledger.send_replace(opening);
         let _ = self.orders.send(Order::Say(ToHost::Reopen));
     }
 
@@ -123,15 +106,21 @@ impl Link {
     }
 
     pub fn lost(&self) -> watch::Receiver<Vec<BusEvent>> {
-        self.lost.clone()
+        self.tells.lost.subscribe()
     }
 
     pub fn ledger(&self) -> watch::Receiver<LedgerIs> {
-        self.ledger.clone()
+        self.tells.ledger.subscribe()
+    }
+
+    pub fn falls(&self) -> watch::Receiver<Falls> {
+        let mut falls = self.tells.falls.subscribe();
+        falls.mark_changed();
+        falls
     }
 
     pub fn missed(&self) -> watch::Receiver<u64> {
-        self.missed.clone()
+        self.tells.missed.subscribe()
     }
 
     pub async fn writes(&self, ask: StoreAsk) -> Result<(), NotWritten> {
