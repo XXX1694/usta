@@ -1,11 +1,16 @@
 use std::cell::Cell;
 use std::process::Command;
 use std::rc::Rc;
+use std::sync::Arc;
 
-use ade_core::{AgentStatus, QueueDo, QueueDraft, SessionId, Store, TaskAfter, time};
+use ade_core::{
+    AgentStatus, QueueDo, QueueDraft, RoutineDays, RoutineDo, RoutineDraft, SessionId, Store,
+    TaskAfter, time,
+};
 use ade_ui::cockpit::Cockpit;
 use ade_ui::ids;
 use ade_ui::quit::{self, Staying};
+use chrono::NaiveTime;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
@@ -210,4 +215,39 @@ fn a_queue_that_waits_is_not_stopped_without_a_word(cx: &mut TestAppContext) {
     });
     assert!(!asks_to_quit(&stand, cx));
     assert!(is_asked(cx), "the queue has work for the night");
+}
+
+#[gpui_kit::test]
+fn a_schedule_stays_with_the_host_and_an_idle_agent_does_not(cx: &mut TestAppContext) {
+    let (stand, cx) = stand_at_a_host(cx);
+    let shop = project("shop");
+    Store::open(&stand.file())
+        .unwrap()
+        .upsert_project(&shop)
+        .unwrap();
+    stand.opens(cx);
+    let host = Arc::clone(stand.host.as_ref().unwrap());
+    let (id, process) = an_agent(&stand, false, cx);
+    let draft = RoutineDraft {
+        task: QueueDraft::new(shop.id, "Check the dependencies"),
+        days: RoutineDays::Every,
+        clock: NaiveTime::from_hms_opt(9, 0, 0).unwrap(),
+    };
+    stand.cockpit.update(cx, |it, cx| {
+        it.queue_lives_at(Arc::clone(&host), cx);
+        it.tells_the_queue(QueueDo::Routine(RoutineDo::Add(draft)), cx);
+    });
+    wait_until(cx, "the schedule to stand", |cx| {
+        let cockpit = &stand.cockpit;
+        cockpit.read_with(cx, |it, _| it.state().queue().has_a_schedule())
+    });
+    asks_to_quit(&stand, cx);
+    assert!(!is_asked(cx), "a schedule is no question at every end");
+    assert!(host.are_all_left_working(), "the host stays for it");
+    leaves(cx);
+    let reads = Store::open(&stand.file()).unwrap();
+    wait_until(cx, "the idle agent to be stopped", |_| {
+        let known = reads.session(id).unwrap().unwrap();
+        !known.is_active() && known.trouble.is_none() && !lives(&process)
+    });
 }
