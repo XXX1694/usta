@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use ade_core::{SessionId, StoreTrouble, TerminalId, WindowId};
+use ade_core::{SessionId, StoreError, StoreTrouble, TerminalId, WindowId};
 use ade_terminal::{Command, GridSize, Palette, Rgb, SpawnOptions};
 use serde::{Deserialize, Serialize};
 
@@ -184,6 +184,8 @@ pub struct Refusal {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NotWritten {
     pub trouble: StoreTrouble,
+    #[serde(default)]
+    pub is_damage: bool,
     pub said: String,
 }
 
@@ -191,7 +193,23 @@ impl NotWritten {
     pub(crate) fn nowhere() -> Self {
         Self {
             trouble: StoreTrouble::Unknown,
+            is_damage: false,
             said: "this host has no history".to_owned(),
+        }
+    }
+}
+
+impl From<NotWritten> for StoreError {
+    fn from(refused: NotWritten) -> Self {
+        let NotWritten {
+            trouble,
+            is_damage,
+            said,
+        } = refused;
+        StoreError::AtTheHost {
+            trouble,
+            is_damage,
+            said,
         }
     }
 }
@@ -205,5 +223,6 @@ pub enum LedgerIs {
         copies: bool,
     },
     Open,
+    Failing(StoreTrouble),
     Shut(NotWritten),
 }

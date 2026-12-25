@@ -6,6 +6,7 @@ use ade_core::{
     BusEvent, EventBus, Listening, Recorder, SessionChange, SessionId, Store, StoreAsk, StoreError,
     StoreTrouble, TaskSession, Tidies, spawn_recorder,
 };
+use tokio::sync::watch;
 use tokio::task::spawn_blocking;
 
 use crate::wire::NotWritten;
@@ -28,6 +29,7 @@ fn held(sessions: &Sessions) -> MutexGuard<'_, HashMap<SessionId, Arc<TaskSessio
 pub(crate) fn not_written(error: &StoreError) -> NotWritten {
     NotWritten {
         trouble: error.trouble(),
+        is_damage: error.is_damage_of_the_file(),
         said: error.to_string(),
     }
 }
@@ -35,6 +37,7 @@ pub(crate) fn not_written(error: &StoreError) -> NotWritten {
 fn broken(error: impl ToString) -> NotWritten {
     NotWritten {
         trouble: StoreTrouble::Unknown,
+        is_damage: false,
         said: error.to_string(),
     }
 }
@@ -131,6 +134,10 @@ impl Ledger {
             session.keep_marks(marked);
             Some(BusEvent::Session(Arc::new(session)))
         });
+    }
+
+    pub(crate) fn outage(&self) -> watch::Receiver<Option<StoreTrouble>> {
+        self.recorder.outage()
     }
 
     pub(crate) async fn closes(&self) {

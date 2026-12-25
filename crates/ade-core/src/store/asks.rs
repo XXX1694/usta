@@ -50,9 +50,13 @@ impl Store {
         }
     }
 
-    pub fn put_the_living_to_rest(&self) -> Result<usize, StoreError> {
+    pub fn living_sessions(&self) -> Result<Vec<TaskSession>, StoreError> {
         let living = "WHERE agent_status NOT IN ('done', 'failed') OR gate_status = 'running'";
-        let living = self.query_sessions(living, rusqlite::params![])?;
+        self.query_sessions(living, rusqlite::params![])
+    }
+
+    pub fn put_the_living_to_rest(&self) -> Result<usize, StoreError> {
+        let living = self.living_sessions()?;
         for session in &living {
             self.upsert_session(&rested(session.clone()))?;
         }

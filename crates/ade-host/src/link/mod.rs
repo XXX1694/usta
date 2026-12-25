@@ -6,7 +6,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use ade_core::{EventBus, SessionId, StoreAsk, TerminalId, WindowId};
+use ade_core::{
+    Arrives, BusEvent, EventBus, SessionId, StoreAsk, StoreTrouble, TerminalId, WindowId,
+};
 use ade_terminal::{FarEnd, FarOrder, SpawnOptions, Terminal, TerminalEvent};
 use tokio::io::AsyncWriteExt as _;
 use tokio::net::UnixStream;
@@ -44,6 +46,7 @@ fn held(ends: &Ends) -> MutexGuard<'_, HashMap<TerminalId, Kept>> {
 enum Order {
     Say(ToHost),
     Write(StoreAsk, Answer),
+    Settle(oneshot::Sender<()>),
 }
 
 pub struct Link {
@@ -52,6 +55,8 @@ pub struct Link {
     trouble: watch::Receiver<Option<String>>,
     ledger: watch::Receiver<LedgerIs>,
     missed: watch::Receiver<u64>,
+    outage: watch::Receiver<Option<StoreTrouble>>,
+    here: Option<Arrives>,
 }
 
 impl Link {
@@ -66,6 +71,9 @@ impl Link {
         let (tells, trouble) = watch::channel(None);
         let (tells_ledger, ledger) = watch::channel(LedgerIs::Opening { copies: false });
         let (tells_missed, missed) = watch::channel(0);
+        let (tells_outage, outage) = watch::channel(None);
+        let speech = Speech::over(bus, tells_missed, tells_ledger, tells_outage);
+        let here = speech.here();
         let ends = Ends::default();
         let holder = Holder {
             place,
@@ -74,7 +82,7 @@ impl Link {
             ends: Arc::clone(&ends),
             given,
             tells,
-            speech: Speech::over(bus, tells_missed, tells_ledger),
+            speech,
             is_back: false,
         };
         runtime.spawn(holder.holds());
@@ -84,7 +92,24 @@ impl Link {
             trouble,
             ledger,
             missed,
+            outage,
+            here,
         }
+    }
+
+    pub fn outage(&self) -> watch::Receiver<Option<StoreTrouble>> {
+        self.outage.clone()
+    }
+
+    pub fn tells_here(&self, event: BusEvent) {
+        if let Some(here) = &self.here {
+            here.publish(event);
+        }
+    }
+
+    pub async fn settles(&self) -> bool {
+        let (answer, settled) = oneshot::channel();
+        self.orders.send(Order::Settle(answer)).is_ok() && settled.await.is_ok()
     }
 
     pub fn ledger(&self) -> watch::Receiver<LedgerIs> {
@@ -232,6 +257,7 @@ impl Holder {
                         let ask = self.speech.asks(ask, answer);
                         says(&mut to, &ask).await?;
                     }
+                    Some(Order::Settle(answer)) => self.speech.settles(answer),
                     None => break Left::ByUs,
                 },
                 event = self.speech.leaves() => {

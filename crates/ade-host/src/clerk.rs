@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_core::{Arrives, BusEvent, EventBus, StoreAsk};
+use ade_core::{Arrives, BusEvent, EventBus, StoreAsk, StoreTrouble};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 
@@ -77,6 +77,26 @@ async fn opens(
     opened
 }
 
+struct AbortOnDrop(JoinHandle<()>);
+
+impl Drop for AbortOnDrop {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+async fn follows(
+    mut outage: watch::Receiver<Option<StoreTrouble>>,
+    tells: watch::Sender<LedgerIs>,
+) {
+    while outage.changed().await.is_ok() {
+        tells.send_replace(match *outage.borrow_and_update() {
+            Some(trouble) => LedgerIs::Failing(trouble),
+            None => LedgerIs::Open,
+        });
+    }
+}
+
 async fn works(
     bus: EventBus,
     store: Option<PathBuf>,
@@ -90,6 +110,10 @@ async fn works(
     if let Err(shut) = &ledger {
         tracing::error!(trouble = ?shut.trouble, "the host writes nothing down");
     }
+    let _follows = ledger.as_ref().ok().map(|ledger| {
+        let follows = tokio::spawn(follows(ledger.outage(), tells));
+        AbortOnDrop(follows)
+    });
     while let Some(errand) = asked.recv().await {
         match (errand, &ledger) {
             (Errand::Tells(_, BusEvent::Change(id, change)), Ok(ledger)) => {

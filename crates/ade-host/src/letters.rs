@@ -31,6 +31,10 @@ impl Letters {
         Ok(ToHost::Publish(self.last, written))
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.unheard.is_empty()
+    }
+
     pub fn were_heard(&mut self, up_to: u64) {
         self.unheard.retain(|(number, _)| *number > up_to);
     }
