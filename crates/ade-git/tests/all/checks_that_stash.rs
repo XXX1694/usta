@@ -91,7 +91,8 @@ fn a_check_that_does_not_give_the_changes_back_makes_no_merge() {
 }
 
 fn takes_back(repo: &Repo, how: &[&str], (does, times): (&str, usize)) {
-    let tests = format!("n=0; while [ $n -lt {times} ]; do {does}; n=$((n + 1)); done");
+    let counts = "[ ! -e ../written ] || n=$((n + 1))";
+    let tests = format!("n=0; while [ $n -lt {times} ]; do {does}; {counts}; done");
     works_while(repo, how, &tests);
 }
 
