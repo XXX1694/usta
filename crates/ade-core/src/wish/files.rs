@@ -207,7 +207,7 @@ pub(super) fn saved_as(call: Call<'_>) -> Option<&str> {
     }
 }
 
-pub(super) fn names_what_it_saves(call: Call<'_>) -> Vec<&str> {
+pub(crate) fn names_what_it_saves(call: Call<'_>) -> Vec<&str> {
     let is_named_by_the_address = match call.program {
         "curl" => call.has_letter('O') || call.has(&["--remote-name"]),
         _ => saved_as(call).is_none(),

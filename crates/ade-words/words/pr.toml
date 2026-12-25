@@ -460,8 +460,8 @@ en = "Let Claude fix the checks of {pr}?"
 ru = "Пусть Claude чинит проверки {pr}?"
 
 [claude_fixes_how]
-en = "A failed check goes to Claude with its log, up to 3 times. This spends your plan. Comments are never sent."
-ru = "Упавшая проверка уходит Claude вместе с логом, до 3 раз. Это тратит ваш план. Замечания не отправляются никогда."
+en = "A failed check goes to Claude with its log, up to 3 times. This spends your plan. Comments are never sent. Other programs may write in the log too, so Claude asks before anything that cannot be undone and before it runs what it has downloaded."
+ru = "Упавшая проверка уходит Claude вместе с логом, до 3 раз. Это тратит ваш план. Замечания не отправляются никогда. В лог могут писать и посторонние программы, поэтому перед необратимым и перед запуском скачанного Claude спросит."
 
 [claude_fixes_yes]
 en = "Let Claude fix them"

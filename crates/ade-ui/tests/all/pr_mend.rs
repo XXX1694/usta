@@ -84,6 +84,7 @@ fn with_a_host_claude_may_fix_it_after_one_question(cx: &mut TestAppContext) {
     for words in [
         "Let Claude fix the checks of PR 42?",
         "This spends your plan. Comments are never sent.",
+        "Other programs may write in the log too",
     ] {
         assert!(told.contains(words), "{words} in {told}");
     }
