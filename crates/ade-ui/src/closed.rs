@@ -19,6 +19,7 @@ pub enum Part {
     Broke,
     Code,
     Links,
+    Schedule,
     Why,
 }
 
@@ -47,15 +48,22 @@ const OF_THE_LINKS: &[&str] = &[
 ];
 const OF_WHEN_IT_BROKE: &[&str] = &[ids::BROKE];
 const SCENES_OF_WHEN_IT_BROKE: &[&str] = &["broke", "broke-seeks", "broke-found", "broke-unsteady"];
+const OF_THE_SCHEDULE: &[&str] = &[ids::NEW_TASK_DAYS];
 const OF_WHY: &[&str] = &[ids::WHY, ids::WHY_SWITCH];
 const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
 
 impl Part {
-    pub const ALL: [Part; 4] = [Part::Broke, Part::Code, Part::Links, Part::Why];
+    pub const ALL: [Part; 5] = [
+        Part::Broke,
+        Part::Code,
+        Part::Links,
+        Part::Schedule,
+        Part::Why,
+    ];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Broke | Part::Code | Part::Why => !IS_RELEASED.get(),
+            Part::Broke | Part::Code | Part::Schedule | Part::Why => !IS_RELEASED.get(),
             Part::Links => true,
         }
     }
@@ -75,6 +83,10 @@ impl Part {
             Part::Links => Behind {
                 marks: OF_THE_LINKS,
                 scenes: OF_THE_PRS,
+                ..NOTHING
+            },
+            Part::Schedule => Behind {
+                marks: OF_THE_SCHEDULE,
                 ..NOTHING
             },
             Part::Code => NOTHING,

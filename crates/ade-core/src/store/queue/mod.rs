@@ -1,3 +1,4 @@
+mod routines;
 mod runs;
 mod task;
 
@@ -8,10 +9,11 @@ use uuid::Uuid;
 
 use super::Store;
 use crate::error::StoreError;
-use crate::ids::QueueTaskId;
-use crate::queue::{Morning, QueueRun, QueueSend, QueuedTask};
+use crate::ids::{QueueTaskId, RoutineId};
+use crate::queue::{Morning, QueueRun, QueueSend, QueuedTask, Routine};
 
 pub(super) const TABLES: &str = include_str!("tables.sql");
+pub(super) const ROUTINES: &str = include_str!("routines.sql");
 
 const OVER: &str = "state IN ('done', 'failed', 'stopped', 'skipped')";
 
@@ -24,10 +26,12 @@ pub(super) fn forget_session(connection: &Connection, session: &str) -> Result<(
 }
 
 pub(super) fn forget_project(connection: &Connection, project: &str) -> Result<(), StoreError> {
-    connection.execute(
-        "DELETE FROM queue_tasks WHERE project_id = ?1",
-        params![project],
-    )?;
+    for table in ["queue_tasks", "queue_routines"] {
+        connection.execute(
+            &format!("DELETE FROM {table} WHERE project_id = ?1"),
+            params![project],
+        )?;
+    }
     Ok(())
 }
 
@@ -78,6 +82,24 @@ impl Store {
             runs::upsert_send(&transaction, send)?;
         }
         Ok(transaction.commit()?)
+    }
+
+    pub fn routines(&self) -> Result<Vec<Routine>, StoreError> {
+        routines::all(&*self.lock()?)
+    }
+
+    pub fn keep_routine(&self, routine: &Routine, called: &[QueuedTask]) -> Result<(), StoreError> {
+        let mut connection = self.lock()?;
+        let transaction = connection.transaction()?;
+        routines::upsert(&transaction, routine)?;
+        for task in called {
+            task::upsert(&transaction, task)?;
+        }
+        Ok(transaction.commit()?)
+    }
+
+    pub fn forget_routine(&self, id: RoutineId) -> Result<(), StoreError> {
+        routines::remove(&*self.lock()?, id)
     }
 
     pub fn put_in_order(&self, order: &[QueueTaskId]) -> Result<(), StoreError> {

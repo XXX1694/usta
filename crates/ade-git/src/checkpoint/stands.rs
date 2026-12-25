@@ -24,7 +24,10 @@ fn joined(stands: impl IntoIterator<Item = Stand>) -> Vec<Stand> {
     let mut all: Vec<Stand> = Vec::new();
     for stand in stands {
         match all.last_mut().filter(|last| last.tree == stand.tree) {
-            Some(last) => last.points.extend(stand.points),
+            Some(last) => {
+                last.points.extend(stand.points);
+                (last.head, last.had) = (stand.head, stand.had);
+            }
             None => all.push(stand),
         }
     }

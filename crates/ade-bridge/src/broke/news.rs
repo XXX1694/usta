@@ -36,7 +36,14 @@ pub enum Finding {
 pub enum BrokeNews {
     Prepares,
     Stands(Survey),
-    Runs { at: usize, done: usize, most: usize },
-    Heard { at: usize, answer: Answer },
+    Runs {
+        at: usize,
+        done: usize,
+        about: usize,
+    },
+    Heard {
+        at: usize,
+        answer: Answer,
+    },
     Over(Finding),
 }

@@ -83,13 +83,13 @@ pub(super) fn set(
 ) {
     let asked = asked(cockpit, session);
     let states = states_of(&asked);
-    let most = Search::among(states.len()).most_runs();
+    let about = Search::among(states.len()).about_runs();
     let mut news = vec![BrokeNews::Stands(Survey {
         states,
-        most_runs: most,
+        about_runs: about,
     })];
     let heard = |at, answer| BrokeNews::Heard { at, answer };
-    let runs = |at, done| BrokeNews::Runs { at, done, most };
+    let runs = |at, done| BrokeNews::Runs { at, done, about };
     match scene {
         Scene::BrokeSeeks => news.extend([
             runs(4, 0),

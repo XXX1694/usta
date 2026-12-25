@@ -131,7 +131,7 @@ async fn seek(quest: Quest) -> Heard {
     };
     while let Some(news) = told.recv().await {
         match news {
-            BrokeNews::Stands(survey) => heard.most = survey.most_runs,
+            BrokeNews::Stands(survey) => heard.most = survey.about_runs,
             BrokeNews::Heard { at, .. } => {
                 heard.places.insert(at);
                 heard.runs += 1;
@@ -329,9 +329,9 @@ async fn what_the_talk_remembers_of_the_check_makes_the_search_shorter() {
     let marks = talk.kept().holds_the_stands().unwrap();
     let after = |turn: usize| marks[turn].points[0].taken_at;
     let mut quest = talk.quest("test ! -e total.txt");
-    let alone = quest.survey().unwrap().most_runs;
+    let alone = quest.survey().unwrap().about_runs;
     quest.records = vec![(after(10), true), (after(11), false)];
-    assert!(quest.survey().unwrap().most_runs < alone);
+    assert!(quest.survey().unwrap().about_runs < alone);
     let heard = seek(quest).await;
     assert_eq!(culprit(&heard).turns[0].message.note, "Message 11");
     assert_eq!(heard.places.len(), 2);

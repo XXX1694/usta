@@ -2,10 +2,10 @@
 en = "Find when it broke"
 ru = "Найти, когда сломалось"
 
-[most_runs]
+[about_runs]
 with = ["check", "n: count"]
-en = { one = "{check}, one run at most", other = "{check}, {n} runs at most" }
-ru = { one = "{check}, не больше {n} прогона", few = "{check}, не больше {n} прогонов", many = "{check}, не больше {n} прогонов" }
+en = { one = "{check}, about one run", other = "{check}, about {n} runs" }
+ru = { one = "{check}, около {n} прогона", few = "{check}, около {n} прогонов", many = "{check}, около {n} прогонов" }
 
 [last_run_took]
 with = ["time"]
@@ -30,9 +30,9 @@ en = "Checking the files as they are now"
 ru = "Проверяет файлы, какие они сейчас"
 
 [run_of]
-with = ["at", "most"]
-en = "{at} of {most} at most"
-ru = "{at} из {most}, не больше"
+with = ["at", "all"]
+en = "{at} of about {all}"
+ru = "{at} из примерно {all}"
 
 [at_first]
 en = "Before the first message"
