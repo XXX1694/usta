@@ -673,10 +673,6 @@ with = ["n: count"]
 en = { one = "First {n}. Narrow the search.", other = "First {n}. Narrow the search." }
 ru = { one = "Первые {n}. Уточните запрос.", few = "Первые {n}. Уточните запрос.", many = "Первые {n}. Уточните запрос." }
 
-[not_found]
-en = "Not found"
-ru = "Не нашлось"
-
 [more_here]
 with = ["n: count"]
 en = { one = "{n} more here", other = "{n} more here" }

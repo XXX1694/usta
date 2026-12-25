@@ -70,7 +70,7 @@ fn told(hunt: &Hunt, cx: &App) -> (String, Hsla) {
         Some(AskError::Files) => (say::code::mask_is_not_finished().to_owned(), danger),
         None if hunt.is_running && hunt.is_old => (say::commands::searching().to_owned(), quiet),
         None if hunt.is_running => (say::code::searching_so_far(places), quiet),
-        None if places == 0 => (say::code::not_found().to_owned(), quiet),
+        None if places == 0 => (say::code::not_found(hunt.words.read(cx).value()), quiet),
         None if places >= MOST_PLACES => (say::code::first_places(MOST_PLACES), quiet),
         None => (count(), quiet),
     }
