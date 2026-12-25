@@ -8,6 +8,7 @@ members = [
     "crates/ade-devices",
     "crates/ade-draw",
     "crates/ade-git",
+    "crates/ade-host",
     "crates/ade-mcp",
     "crates/ade-project",
     "crates/ade-terminal",
@@ -30,6 +31,7 @@ ade-core = { path = "crates/ade-core" }
 ade-devices = { path = "crates/ade-devices" }
 ade-draw = { path = "crates/ade-draw" }
 ade-git = { path = "crates/ade-git" }
+ade-host = { path = "crates/ade-host" }
 ade-mcp = { path = "crates/ade-mcp" }
 ade-project = { path = "crates/ade-project" }
 ade-terminal = { path = "crates/ade-terminal" }
@@ -61,6 +63,7 @@ objc2-core-video = { version = "0.3.2", features = ["objc2-io-surface", "objc2-m
 objc2-foundation = "0.3.2"
 objc2-io-surface = "0.3.2"
 objc2-metal = { version = "0.3.2", features = ["objc2-io-surface"] }
+polling = "3.12.0"
 raw-window-handle = "0.6.2"
 rmcp = { version = "=3.16.0", default-features = false, features = ["server", "transport-io"] }
 roxmltree = "0.21.3"

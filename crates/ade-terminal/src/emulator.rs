@@ -1,7 +1,7 @@
-use alacritty_terminal::event::VoidListener;
 use alacritty_terminal::term::{Config, Term};
 use alacritty_terminal::vte::ansi::Processor;
 
+use crate::asks::{Asks, Listener};
 use crate::boundary::Boundary;
 use crate::color::Palette;
 use crate::grid_size::GridSize;
@@ -11,7 +11,8 @@ use crate::screen::{self, CellPoint, Scroll, SelectionKind};
 use crate::snapshot::{self, Snapshot};
 
 pub struct Emulator {
-    term: Term<VoidListener>,
+    term: Term<Listener>,
+    listener: Listener,
     parser: Processor,
     boundary: Boundary,
     palette: Palette,
@@ -28,8 +29,10 @@ impl Emulator {
             scrolling_history: scrollback,
             ..Config::default()
         };
+        let listener = Listener::default();
         Self {
-            term: Term::new(config, &size, VoidListener),
+            term: Term::new(config, &size, listener.clone()),
+            listener,
             parser: Processor::new(),
             boundary: Boundary::default(),
             palette: Palette::default(),
@@ -43,8 +46,13 @@ impl Emulator {
     }
 
     pub fn feed(&mut self, bytes: impl AsRef<[u8]>) {
+        self.listener.forgets();
         self.boundary.passes(bytes.as_ref());
         self.parser.advance(&mut self.term, bytes.as_ref());
+    }
+
+    pub fn asks(&mut self) -> Vec<Asks> {
+        self.listener.asks(&self.palette, self.size)
     }
 
     pub fn replay(&mut self) -> Vec<u8> {

@@ -1,16 +1,11 @@
 use std::borrow::Cow;
-use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use alacritty_terminal::event_loop::{EventLoop, Msg};
 use alacritty_terminal::sync::FairMutex;
 use alacritty_terminal::term::{Config, Term};
-use alacritty_terminal::tty::{self, Options, Shell};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
-use crate::color::Palette;
-use crate::command::{Command, inherited_session_variables};
 use crate::error::TerminalError;
 use crate::event::TerminalEvent;
 use crate::grid_size::GridSize;
@@ -18,61 +13,10 @@ use crate::input::{
     InputModes, KeyPress, MouseReport, encode_focus, encode_key, encode_mouse, encode_paste,
     wheel_as_keys,
 };
-use crate::locale;
 use crate::proxy::{Proxy, Shared};
 use crate::screen::{self, CellPoint, Scroll, SelectionKind};
 use crate::snapshot::{self, Snapshot};
-
-const DEFAULT_SCROLLBACK: usize = 10_000;
-const HOST_VARIABLES: [&str; 2] = ["ALACRITTY_WINDOW_ID", "WINDOWID"];
-const BASE_ENV: [(&str, &str); 3] = [
-    ("TERM", "xterm-256color"),
-    ("COLORTERM", "truecolor"),
-    ("TERM_PROGRAM", "Usta"),
-];
-
-#[derive(Clone, Debug)]
-pub struct SpawnOptions {
-    pub command: Command,
-    pub working_directory: Option<PathBuf>,
-    pub env: Vec<(String, String)>,
-    pub size: GridSize,
-    pub palette: Palette,
-    pub scrollback: usize,
-}
-
-impl SpawnOptions {
-    pub fn new(command: Command) -> Self {
-        Self {
-            command,
-            working_directory: None,
-            env: Vec::new(),
-            size: GridSize::default(),
-            palette: Palette::default(),
-            scrollback: DEFAULT_SCROLLBACK,
-        }
-    }
-
-    pub fn in_directory(mut self, directory: impl Into<PathBuf>) -> Self {
-        self.working_directory = Some(directory.into());
-        self
-    }
-
-    pub fn with_env(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
-        self.env.push((name.into(), value.into()));
-        self
-    }
-
-    pub fn with_size(mut self, size: GridSize) -> Self {
-        self.size = size;
-        self
-    }
-
-    pub fn with_palette(mut self, palette: Palette) -> Self {
-        self.palette = palette;
-        self
-    }
-}
+use crate::spawn::{SpawnOptions, open};
 
 pub struct Terminal {
     term: Arc<FairMutex<Term<Proxy>>>,
@@ -83,11 +27,6 @@ impl Terminal {
     pub fn spawn(
         options: SpawnOptions,
     ) -> Result<(Self, UnboundedReceiver<TerminalEvent>), TerminalError> {
-        if let Some(directory) = &options.working_directory
-            && !directory.is_dir()
-        {
-            return Err(TerminalError::MissingDirectory(directory.clone()));
-        }
         let (events, receiver) = unbounded_channel();
         let shared = Arc::new(Shared::new(options.size, options.palette, events));
         let proxy = Proxy(Arc::clone(&shared));
@@ -101,28 +40,7 @@ impl Terminal {
             proxy.clone(),
         )));
 
-        let mut unset = inherited_session_variables();
-        unset.extend(HOST_VARIABLES.map(str::to_owned));
-        unset.retain(|name| options.env.iter().all(|(given, _)| given != name));
-        let command = options.command.without_variables(&unset);
-        let mut env: HashMap<String, String> = BASE_ENV
-            .iter()
-            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-            .collect();
-        env.extend(options.env);
-        if let Some((name, value)) = locale::fallback(|name| {
-            env.contains_key(name) || std::env::var_os(name).is_some_and(|value| !value.is_empty())
-        }) {
-            env.insert(name.to_owned(), value.to_owned());
-        }
-        let pty_options = Options {
-            shell: Some(Shell::new(command.program, command.args)),
-            working_directory: options.working_directory,
-            drain_on_exit: true,
-            env,
-        };
-        let size = options.size.window();
-        let pty = ade_core::starts_alone(|| tty::new(&pty_options, size, 0))?;
+        let pty = open(&options)?;
         let event_loop = EventLoop::new(Arc::clone(&term), proxy, pty, true, false)?;
         shared.connect(event_loop.channel());
         drop(event_loop.spawn());
