@@ -1,21 +1,19 @@
 use ade_core::SessionId;
+use ade_words as say;
 use gpui_kit::Context;
 
 use crate::cockpit::Wait;
 use crate::session::SessionView;
 
-const GOES_AFTER_WORK: &str = "goes when the agent finishes";
-const GOES_AFTER_OTHERS: &str = "goes after the queued ones";
-
 pub(super) fn goes_when(wait: Wait) -> &'static str {
     match wait {
-        Wait::Start => "goes when Claude Code is ready",
-        Wait::Setup => "goes when the setup is done",
-        Wait::Return => "goes when the session runs again",
-        Wait::Question => "goes after you answer in the terminal",
-        Wait::SignIn => "goes after you sign in",
-        Wait::Reset => "goes with Continue, after the reset",
-        Wait::Look | Wait::Answer => "goes when Claude Code answers again",
+        Wait::Start => say::session::goes_when_claude_code_is(),
+        Wait::Setup => say::session::goes_when_setup_is(),
+        Wait::Return => say::session::goes_when_session_runs_again(),
+        Wait::Question => say::session::goes_after_you_answer_in(),
+        Wait::SignIn => say::session::goes_after_you_sign(),
+        Wait::Reset => say::session::goes_with_continue_after(),
+        Wait::Look | Wait::Answer => say::session::goes_when_claude_code_answers(),
     }
 }
 
@@ -39,10 +37,10 @@ impl SessionView {
         let works = known.is_some_and(|session| session.main_agent_works());
         match cockpit.waits_for(session, cx) {
             Some(wait) => Some(goes_when(wait)),
-            None if works => Some(GOES_AFTER_WORK),
+            None if works => Some(say::session::goes_when_agent_finishes()),
             None => self
                 .queue_goes_first(session, cx)
-                .then_some(GOES_AFTER_OTHERS),
+                .then_some(say::session::goes_after_queued_ones()),
         }
     }
 }

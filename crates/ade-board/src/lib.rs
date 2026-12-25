@@ -6,6 +6,8 @@ mod crew;
 mod differences;
 mod fields;
 mod film;
+#[cfg(test)]
+mod heard;
 mod hidden;
 mod lane;
 mod limit;

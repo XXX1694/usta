@@ -74,6 +74,7 @@ pub use greeting::{Greeting, config_file, greeting};
 pub use halts::Halts;
 pub use install::{Health, Installer, OBSERVED};
 pub use patch::{FileChange, file_change};
+pub use proofs::latest_proof;
 pub use reach::reaches_claude;
 pub use rested::Unguarded;
 pub use status::StatusLine;

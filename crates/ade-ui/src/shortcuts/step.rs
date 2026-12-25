@@ -104,7 +104,7 @@ fn possible(cockpit: &Cockpit, cx: &App) -> Vec<Step> {
 fn files_to_commit(cockpit: &Cockpit) -> Option<String> {
     let session = cockpit.state().session(cockpit.shown_session()?)?;
     let files = cockpit.git_of(session)?.files.len();
-    Some(say::commands::files(files))
+    Some(say::count::files(files))
 }
 
 pub fn steps(cockpit: &Cockpit, cx: &App) -> Vec<Command> {

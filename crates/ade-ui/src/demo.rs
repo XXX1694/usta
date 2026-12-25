@@ -4,6 +4,7 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::thread;
 
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
@@ -17,11 +18,6 @@ use crate::words::Words as _;
 const FLAG: &str = "--demo";
 const OPENER: &str = "/usr/bin/open";
 const INSIDE_A_BUNDLE: &str = "Contents/MacOS";
-const HERE: &str = "This is a demo. Nothing in it is real.";
-const LEAVE: &str = "Close the demo";
-const NOT_HERE: &str = "This is a demo. Close it to work in your own project.";
-const OPENS: &str = "The demo opens in a window of its own.";
-const DID_NOT_OPEN: &str = "The demo did not open";
 const KEY: &str = "demo";
 
 type Door = Arc<dyn Fn() -> io::Result<()> + Send + Sync>;
@@ -91,7 +87,11 @@ pub(crate) fn enter(window: &mut Window, cx: &mut App) {
     let Some(door) = known(cx).door else {
         return;
     };
-    toasts::push(Toast::info(OPENS).key(KEY), window, cx);
+    toasts::push(
+        Toast::info(say::window::demo_opens_in_window()).key(KEY),
+        window,
+        cx,
+    );
     let opened = cx.background_spawn(async move { door() });
     window
         .spawn(cx, async move |cx| {
@@ -99,7 +99,9 @@ pub(crate) fn enter(window: &mut Window, cx: &mut App) {
                 return;
             };
             cx.update(|window, cx| {
-                let toast = Toast::error(error.to_string()).title(DID_NOT_OPEN).key(KEY);
+                let toast = Toast::error(error.to_string())
+                    .title(say::window::demo_did_not_open())
+                    .key(KEY);
                 toasts::push(toast, window, cx);
             })
             .ok();
@@ -110,14 +112,18 @@ pub(crate) fn enter(window: &mut Window, cx: &mut App) {
 pub(crate) fn refuses(window: &mut Window, cx: &mut App) -> bool {
     let here = known(cx).here;
     if here {
-        toasts::push(Toast::info(NOT_HERE).key(KEY), window, cx);
+        toasts::push(
+            Toast::info(say::window::this_is_demo_close()).key(KEY),
+            window,
+            cx,
+        );
     }
     here
 }
 
 pub(crate) fn strip(cx: &App) -> Option<AnyElement> {
     let leave = Button::new(ids::DEMO_LEAVE)
-        .label(LEAVE)
+        .label(say::window::close_demo())
         .offered(cx.theme().foreground, cx)
         .on_click(|_, _, cx| cx.quit());
     known(cx).here.then(|| {
@@ -132,7 +138,13 @@ pub(crate) fn strip(cx: &App) -> Option<AnyElement> {
             .border_t_1()
             .border_color(cx.theme().border)
             .bg(cx.theme().background)
-            .child(div().min_w_0().truncate().type_body().child(HERE))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .type_body()
+                    .child(say::window::this_is_demo_nothing()),
+            )
             .child(div().flex_none().child(leave))
             .test_support()
             .into_any_element()

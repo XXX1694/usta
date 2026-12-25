@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use super::{QueueReason, QueueRun, QueueStep, QueuedTask, Spent, TaskCheck};
+use super::{PlanSpent, QueueReason, QueueRun, QueueStep, QueuedTask, TaskCheck};
 use crate::ids::QueueTaskId;
 use crate::proof::Proof;
 
@@ -33,9 +33,9 @@ pub struct Cost {
     #[serde(default)]
     pub dollars: Option<f64>,
     #[serde(default)]
-    pub five_hour: Spent,
+    pub five_hour: PlanSpent,
     #[serde(default)]
-    pub weekly: Spent,
+    pub weekly: PlanSpent,
     #[serde(default)]
     pub was_alone: bool,
 }
@@ -68,9 +68,9 @@ fn cost_of(runs: &[QueueRun], was_alone: bool, now: DateTime<Utc>) -> Cost {
         .map(|run| run.ended_at.unwrap_or(now) - run.began_at);
     let seconds: i64 = lasted.map(|it| it.num_seconds().max(0)).sum();
     let dollars: Vec<f64> = runs.iter().filter_map(|run| run.dollars).collect();
-    let from = |of: fn(&QueueRun) -> Spent| runs.iter().find_map(|run| of(run).from);
-    let to = |of: fn(&QueueRun) -> Spent| runs.iter().rev().find_map(|run| of(run).to);
-    let whole = |of: fn(&QueueRun) -> Spent| Spent {
+    let from = |of: fn(&QueueRun) -> PlanSpent| runs.iter().find_map(|run| of(run).from);
+    let to = |of: fn(&QueueRun) -> PlanSpent| runs.iter().rev().find_map(|run| of(run).to);
+    let whole = |of: fn(&QueueRun) -> PlanSpent| PlanSpent {
         from: from(of),
         to: to(of),
     };
@@ -167,6 +167,7 @@ mod tests {
             name: "tests".to_owned(),
             command: "make test".to_owned(),
             passed,
+            ended: None,
             at: now,
             started_at: now,
             is_outdated,
@@ -204,7 +205,7 @@ mod tests {
         let run = |number, dollars, from, to| QueueRun {
             ended_at: Some(now),
             dollars: Some(dollars),
-            five_hour: Spent { from, to },
+            five_hour: PlanSpent { from, to },
             ..QueueRun::begins(
                 task.id,
                 number,
@@ -236,7 +237,7 @@ mod tests {
         assert_eq!(morning.cost.dollars, Some(0.75));
         assert_eq!(
             morning.cost.five_hour,
-            Spent {
+            PlanSpent {
                 from: Some(10),
                 to: Some(20)
             }

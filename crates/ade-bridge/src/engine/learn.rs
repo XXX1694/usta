@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use ade_core::wish::Place;
 use ade_core::{AgentStatus, EventBus, ModelChoice, PermissionMode, TaskSession};
-use ade_words::Told;
+use ade_words::{Told, Tongue, said_in};
 
 use super::trouble::known_to_both;
 use super::{Live, MODE_GRACE};
@@ -72,9 +72,10 @@ impl Live {
         self.session.permission_mode = mode;
         self.session.agent_mode = Some(mode);
         let asked = self.asked_mode.take().filter(|asked| *asked != mode)?;
+        let written = |mode: PermissionMode| said_in(Tongue::English, || mode.label().to_owned());
         Some(Told::InAnotherMode {
-            now: mode.label().to_owned(),
-            wanted: asked.label().to_owned(),
+            now: written(mode),
+            wanted: written(asked),
         })
     }
 

@@ -2,10 +2,11 @@ use std::path::PathBuf;
 
 use ade_core::ProjectId;
 use ade_project::{Document, Draft, KitKind, ProjectError, drafts};
+use ade_words as say;
 use gpui_kit::{AppContext as _, Context, Task};
 
 use super::Cockpit;
-use super::setup::{NO_HOME, Saved};
+use super::setup::Saved;
 
 impl Cockpit {
     pub fn add_from_library(
@@ -52,11 +53,10 @@ impl Cockpit {
                     (Some(old), Some(new)) => kit.rename(kind, old, &new.name)?,
                     _ => {
                         if let Some(known) = documents.iter().find(|new| kit.has(kind, &new.name)) {
-                            return Err(ProjectError::Invalid(format!(
-                                "a {} named {} already exists",
-                                kind.label(),
-                                known.name
-                            )));
+                            return Err(ProjectError::Invalid(match kind {
+                                KitKind::Agent => say::project::agent_exists(&known.name),
+                                KitKind::Skill => say::project::skill_exists(&known.name),
+                            }));
                         }
                     }
                 }
@@ -82,9 +82,11 @@ impl Cockpit {
     ) -> Task<Result<Document, String>> {
         let place = self.place(project);
         cx.background_spawn(async move {
-            let place = place.ok_or_else(|| "The project was removed.".to_owned())?;
+            let place = place.ok_or_else(|| say::cockpit::project_was_removed().to_owned())?;
             let kit = if from_library {
-                place.library().ok_or_else(|| NO_HOME.to_owned())?
+                place
+                    .library()
+                    .ok_or_else(|| say::cockpit::ustas_data_folder_is().to_owned())?
             } else {
                 place.kit()
             };

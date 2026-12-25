@@ -5,6 +5,7 @@ pub use word::{Inks, Word};
 use std::time::{Duration, Instant};
 
 use crate::tokens::motion::{ANSWER_STANDS, ENDING_BARE, ENDING_COMES, ENDING_GOES, STANDS};
+use ade_words as say;
 
 pub const TURNS: Duration = ENDING_GOES
     .saturating_add(ENDING_BARE)
@@ -18,28 +19,34 @@ pub enum Stage {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Deed {
-    pub rests: &'static str,
-    pub does: &'static str,
-    pub did: &'static str,
+pub enum Deed {
+    Commit,
+    Push,
+    PushSomewhere,
+    OpenPr,
+    Merge,
 }
 
 impl Deed {
-    pub const COMMIT: Self = Self::called("Commit", "Committing", "Committed");
-    pub const PUSH: Self = Self::called("Push", "Pushing", "Pushed");
-    pub const PUSH_SOMEWHERE: Self = Self::called("Push…", "Pushing", "Pushed");
-    pub const OPEN_PR: Self = Self::called("Open PR", "Pushing", "Pushed");
-    pub const MERGE: Self = Self::called("Merge", "Merging", "Merged");
+    pub const COMMIT: Self = Self::Commit;
+    pub const PUSH: Self = Self::Push;
+    pub const PUSH_SOMEWHERE: Self = Self::PushSomewhere;
+    pub const OPEN_PR: Self = Self::OpenPr;
+    pub const MERGE: Self = Self::Merge;
 
-    pub const fn called(rests: &'static str, does: &'static str, did: &'static str) -> Self {
-        Self { rests, does, did }
-    }
-
-    pub const fn word(self, stage: Stage) -> &'static str {
-        match stage {
-            Stage::Rests => self.rests,
-            Stage::Does => self.does,
-            Stage::Did => self.did,
+    pub fn word(self, stage: Stage) -> &'static str {
+        match (stage, self) {
+            (Stage::Rests, Self::Commit) => say::acts::commit(),
+            (Stage::Rests, Self::Push) => say::acts::push(),
+            (Stage::Rests, Self::PushSomewhere) => say::acts::push_somewhere(),
+            (Stage::Rests, Self::OpenPr) => say::acts::open_pr(),
+            (Stage::Rests, Self::Merge) => say::acts::merge(),
+            (Stage::Does, Self::Commit) => say::acts::committing(),
+            (Stage::Does, Self::Merge) => say::acts::merging(),
+            (Stage::Does, _) => say::acts::pushing(),
+            (Stage::Did, Self::Commit) => say::acts::committed(),
+            (Stage::Did, Self::Merge) => say::acts::merged(),
+            (Stage::Did, _) => say::acts::pushed(),
         }
     }
 }

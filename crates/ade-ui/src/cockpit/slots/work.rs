@@ -3,6 +3,7 @@ use std::time::Duration;
 use ade_core::SessionId;
 use ade_git::{GitError, Holders, MergeOutcome, OnlyHere, Pool, Slot};
 use ade_host::copies::{Equipped, HOOK_SETTINGS, Yard, base_of, branch_of_a_session};
+use ade_words as say;
 use gpui_kit::Context;
 
 use super::{SlotRow, Worktrees};
@@ -11,7 +12,6 @@ use crate::cockpit::{Cockpit, Trouble};
 use crate::fault::{Doing, Fault, about_conflict, about_worktree};
 
 const STALE: Duration = Duration::from_secs(14 * 24 * 60 * 60);
-const UNHOOKED: &str = "Claude Code hooks are missing in the worktree";
 
 impl Cockpit {
     pub(super) fn settle_slot(
@@ -22,10 +22,15 @@ impl Cockpit {
         equipped.map(|equipped| {
             let worktree = equipped.slot.path.display();
             if let Some(error) = &equipped.without_hooks {
-                let told = format!(
-                    "Usta will not show what the agent does there until {HOOK_SETTINGS} is fixed. {error}"
+                let trouble = Trouble::new(
+                    format!("hooks-{worktree}"),
+                    say::cockpit::claude_code_hooks_are(),
+                    say::cockpit::usta_will_not_show(HOOK_SETTINGS, error),
                 );
-                self.report(Trouble::new(format!("hooks-{worktree}"), UNHOOKED, told), cx);
+                self.report(trouble, cx);
+            }
+            if let Some(port) = equipped.port {
+                self.lends(&equipped.slot.path, port, cx);
             }
             equipped.slot
         })
@@ -58,6 +63,11 @@ pub(super) fn survey(
         has_commits,
         base,
         free_branch,
+        is_listed: yard.root.join(ade_git::INCLUDE_LIST).exists(),
+        stay: match measure {
+            true => ade_git::stays_in_the_project(&yard.root).unwrap_or_default(),
+            false => Vec::new(),
+        },
         ..Worktrees::default()
     };
     let Some(pool) = yard.pool()? else {
@@ -121,11 +131,9 @@ pub(super) fn merge(
     let base = base_of(&yard.root).map_err(stopped)?;
     match pool.merge(index, &base).map_err(stopped)? {
         MergeOutcome::Merged { commit } => {
-            Ok(GitNote::done(format!("Merged into {base} as {commit}.")))
+            Ok(GitNote::done(say::cockpit::merged_into(&base, commit)))
         }
-        MergeOutcome::UpToDate => Ok(GitNote::said(format!(
-            "{base} already has everything from this worktree."
-        ))),
+        MergeOutcome::UpToDate => Ok(GitNote::said(say::cockpit::already_has_everything(&base))),
         MergeOutcome::Conflicts(files) => {
             let doing = Doing {
                 root: yard.root.clone(),

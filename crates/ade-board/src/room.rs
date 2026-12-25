@@ -157,6 +157,7 @@ impl Room {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::heard::left_in_english;
     use crate::scenario::Platform;
     use crate::seat::Stop;
 
@@ -199,6 +200,8 @@ mod tests {
         assert!(page.is_ok());
         let more = at_once(&room, &place("ios:b", Platform::Ios)).err();
         assert_eq!(more.as_deref(), Some("Waits for a place: 2 devices run."));
+        let more = more.unwrap_or_default();
+        assert!(left_in_english(&more, &[]).is_empty(), "{more}");
         drop(first);
         assert!(at_once(&room, &place("ios:b", Platform::Ios)).is_ok());
     }

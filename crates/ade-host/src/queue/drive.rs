@@ -250,7 +250,8 @@ impl Drive {
                 return None;
             }
         };
-        let task = moved.task.clone();
+        let task = self.desk.bus.hidden().queued(Arc::new(moved.task.clone()));
+        let task = QueuedTask::clone(&task);
         let has_paused = task.step.is_over() || task.step == QueueStep::Limited;
         if run.is_some() || has_paused && task.step != self.task(id)?.step {
             self.closes_the_run(id, exit).await;

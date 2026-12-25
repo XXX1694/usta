@@ -51,6 +51,7 @@ fn check(of: &TaskSession) -> TraceEvent {
         command: "cargo test".to_owned(),
         status: GateStatus::Failed,
         output: "1 failed".to_owned(),
+        ended: None,
     })
 }
 

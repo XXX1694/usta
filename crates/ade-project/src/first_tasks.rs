@@ -1,16 +1,20 @@
 use std::fs;
 use std::path::Path;
 
-const EXPLAIN: &str = "Explain what this project does and where to start reading.";
-const FIX: &str = "Find one small bug, fix it and show me the change.";
-const RUN_THE_APP: &str = "Run the app and tell me what its first screen shows.";
-const OPEN_THE_SITE: &str = "Open the site in the browser and tell me what does not work.";
-const RUN_THE_TESTS: &str = "Run the tests and fix the first one that fails.";
-const READ_THE_NOTES: &str = "List what is unfinished here and suggest what to do first.";
-const FROM_NOTHING: [&str; 3] = [
-    "Make a web page with a to-do list and show it to me.",
-    "Ask me what I want to build, then set the project up.",
-    "Write a script that renames photos by the date they were taken.",
+use ade_words::{self as say, Tongue, said_in};
+
+type Task = fn() -> &'static str;
+
+const EXPLAIN: Task = say::first::explain;
+const FIX: Task = say::first::fix;
+const RUN_THE_APP: Task = say::first::run_the_app;
+const OPEN_THE_SITE: Task = say::first::open_the_site;
+const RUN_THE_TESTS: Task = say::first::run_the_tests;
+const READ_THE_NOTES: Task = say::first::read_the_notes;
+const FROM_NOTHING: [Task; 3] = [
+    say::first::make_a_page,
+    say::first::ask_me,
+    say::first::write_a_script,
 ];
 const APPS: [&str; 7] = [
     "Flutter",
@@ -36,7 +40,7 @@ const HIDDEN: char = '.';
 
 pub fn first_tasks(stack: Option<&str>, empty: bool) -> [&'static str; 3] {
     if empty {
-        return FROM_NOTHING;
+        return FROM_NOTHING.map(|task| task());
     }
     let parts: Vec<&str> = stack
         .into_iter()
@@ -52,7 +56,7 @@ pub fn first_tasks(stack: Option<&str>, empty: bool) -> [&'static str; 3] {
     } else {
         RUN_THE_TESTS
     };
-    [EXPLAIN, second, FIX]
+    [EXPLAIN(), second(), FIX()]
 }
 
 pub fn is_first_task(text: &str) -> bool {
@@ -67,7 +71,10 @@ pub fn is_first_task(text: &str) -> bool {
     ]
     .iter()
     .chain(&FROM_NOTHING)
-    .any(|task| *task == text)
+    .any(|task| {
+        let mut tongues = Tongue::ALL.into_iter();
+        tongues.any(|tongue| said_in(tongue, *task) == text)
+    })
 }
 
 pub fn is_empty(root: &Path) -> bool {
@@ -97,11 +104,18 @@ mod tests {
         ] {
             assert_eq!(
                 first_tasks(stack, false),
-                [EXPLAIN, wanted, FIX],
+                [EXPLAIN(), wanted(), FIX()],
                 "{stack:?}"
             );
             assert!(first_tasks(stack, false).into_iter().all(is_first_task));
         }
+    }
+
+    #[test]
+    fn a_first_task_is_known_in_whatever_tongue_it_was_offered() {
+        let offered = said_in(Tongue::Russian, || first_tasks(None, false));
+        assert_ne!(offered, first_tasks(None, false));
+        assert!(offered.into_iter().all(is_first_task));
     }
 
     #[test]
@@ -119,8 +133,9 @@ mod tests {
         fs::create_dir(folder.path().join(".git")).unwrap();
         fs::write(folder.path().join(".DS_Store"), "").unwrap();
         assert!(is_empty(folder.path()));
-        assert_eq!(first_tasks(None, true), FROM_NOTHING);
-        assert!(FROM_NOTHING.into_iter().all(is_first_task));
+        let tasks = first_tasks(None, true);
+        assert_eq!(tasks, FROM_NOTHING.map(|task| task()));
+        assert!(tasks.into_iter().all(is_first_task));
         assert!(!is_first_task(""));
         fs::write(folder.path().join("notes.txt"), "").unwrap();
         assert!(!is_empty(folder.path()));

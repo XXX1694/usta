@@ -2,9 +2,8 @@ use std::ops::Range;
 
 use ade_bridge::Greeting;
 use ade_core::{AgentStatus, Cause};
+use ade_words::Told;
 
-pub const EXITED: &str = "The agent exited";
-const STOPPED: &str = "The agent was stopped by a signal";
 const NOT_FOUND: i32 = 127;
 const DECLINED: i32 = 1;
 const BY_SIGNAL: i32 = 128;
@@ -82,11 +81,14 @@ impl Exit {
     }
 }
 
-pub fn plain_end(code: Option<i32>) -> (AgentStatus, String) {
+pub fn plain_end(code: Option<i32>) -> (AgentStatus, Told) {
     match code {
-        Some(0) => (AgentStatus::Done, EXITED.to_owned()),
-        Some(code) => (AgentStatus::Failed, format!("{EXITED} with code {code}")),
-        None => (AgentStatus::Failed, STOPPED.to_owned()),
+        Some(0) => (AgentStatus::Done, Told::AgentExited),
+        Some(code) => {
+            let code = code.to_string();
+            (AgentStatus::Failed, Told::AgentExitedWithCode { code })
+        }
+        None => (AgentStatus::Failed, Told::AgentStoppedBySignal),
     }
 }
 

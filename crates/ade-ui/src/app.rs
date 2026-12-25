@@ -61,6 +61,9 @@ pub fn run(launch: Launch) -> Result<()> {
         return carried::serve(board).context("reading the pasteboard");
     }
     offscreen::check()?;
+    if let Some(plan) = &launch.finish {
+        return release::finish(plan);
+    }
     init_tracing();
     ade_core::ready_to_fork();
     if let Err(error) = allow_many_files() {
@@ -206,19 +209,19 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
     } else if !launch.smoke {
         demo::open_through(demo::another_usta, cx);
     }
-    learn_the_version(!launch.demo && !launch.smoke, cx);
+    learn_the_version(release::hands_for(&launch), cx);
     open_main_window(launch, feeds, cx);
 }
 
-fn learn_the_version(may_ask: bool, cx: &App) {
+fn learn_the_version(hands: Option<release::Hands>, cx: &App) {
     let read = cx.background_spawn(async { Versions::read(None) });
-    let door = release::door().filter(|_| may_ask);
+    let watched = release::door().zip(hands);
     cx.spawn(async move |cx| {
         let versions = read.await;
         cx.update(|cx| {
             journal::tell(&versions.line());
-            if let Some(door) = door {
-                release::watch(&versions.usta, versions.build.as_deref(), door, cx);
+            if let Some((door, hands)) = watched {
+                release::watch(&versions.usta, versions.build.as_deref(), door, hands, cx);
             }
             about::stand(versions, cx);
         });
@@ -298,6 +301,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
     let home = launch.bridge_home();
     let inbox = home.clone();
     let worktrees = launch.worktrees_home();
+    let updates = launch.update_room();
     let opened = gpui_kit::open_window(options, cx, move |window, cx| {
         if launch.smoke {
             smoke::arm(window, cx);
@@ -347,10 +351,14 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
             Some(opened) => Some(opened.await),
             None => None,
         };
+        let is_whole = stored.as_ref().is_none_or(Result::is_ok);
         window.update(cx, |_, window, cx| {
             let cockpit = shell.read(cx).cockpit().clone();
             cockpit.update(cx, |cockpit, _| cockpit.use_worktrees(worktrees));
             connect(&cockpit, hearing, stored.zip(keeper), home, window, cx);
+            if let Some(updates) = updates.filter(|_| is_whole) {
+                release::arrive(updates, cx);
+            }
             for folder in folders {
                 let folder = std::path::absolute(&folder).unwrap_or(folder);
                 projects::add(&cockpit, folder, window, cx).detach();

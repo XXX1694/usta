@@ -3,6 +3,8 @@ use gpui_kit::ElementId;
 use super::scoped;
 
 pub const PREVIEW_RUN: &str = "preview-run";
+pub const PREVIEW_PORT: &str = "preview-port";
+pub const PREVIEW_PLACE: &str = "preview-place";
 pub const PREVIEW_SETTINGS: &str = "preview-settings";
 pub const PREVIEW_OPEN: &str = "preview-open";
 pub const PREVIEW_SETUP: &str = "preview-setup";

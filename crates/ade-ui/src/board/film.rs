@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -16,10 +17,6 @@ use crate::tokens::{Type, board, press, size, space};
 use crate::widgets::inline_icon;
 use crate::words::Words as _;
 use crate::{ids, motion};
-
-const PLAY: &str = "Play the seconds before";
-const PAUSE: &str = "Pause";
-const NO_PICTURE: &str = "There is no picture of this moment";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Reeling {
@@ -73,9 +70,12 @@ impl Film {
                     Some(Ok(still)) => this.still = Some(still),
                     Some(Err(why)) => {
                         tracing::warn!(why, "a still of a report was not read");
-                        this.trouble = Some(NO_PICTURE.to_owned());
+                        this.trouble = Some(say::board::there_is_no_picture().to_owned());
                     }
-                    None => this.trouble = unseen.or_else(|| Some(NO_PICTURE.to_owned())),
+                    None => {
+                        this.trouble =
+                            unseen.or_else(|| Some(say::board::there_is_no_picture().to_owned()))
+                    }
                 }
                 cx.notify();
             })
@@ -217,19 +217,23 @@ impl Render for Film {
             .w_full()
             .h(tall.clamp(board::PICTURE.start, board::PICTURE.end))
             .role(Role::Image)
-            .aria_label(format!("{} at the moment it failed", self.name))
+            .aria_label(say::board::when_it_failed(&self.name))
             .child(flat(&self.platform, size_of_the_still, print, cx))
             .test_support();
         let runs = self.is_running();
         let control = self.file.is_some().then(|| {
             let (icon, label) = if runs {
-                (IconName::Pause, PAUSE)
+                (IconName::Pause, say::board::pause())
             } else {
-                (IconName::Play, PLAY)
+                (IconName::Play, say::board::play_seconds_before())
             };
             Button::new(ids::board_film(self.lane))
                 .icon(inline_icon(icon))
-                .label(if runs { PAUSE } else { "Play" })
+                .label(if runs {
+                    say::board::pause()
+                } else {
+                    say::board::play()
+                })
                 .accessibility_label(label)
                 .tooltip(label)
                 .word(cx.theme().foreground, cx)

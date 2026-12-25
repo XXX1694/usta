@@ -63,6 +63,8 @@ fn wants(rig: &Rig, checkpoint: &str) {
     rig.bus.go_back(GoBack {
         session_id: rig.session.id,
         checkpoint: checkpoint.to_owned(),
+        seen: None,
+        leave: Vec::new(),
     });
 }
 

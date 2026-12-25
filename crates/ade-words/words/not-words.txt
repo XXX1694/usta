@@ -1,51 +1,5 @@
 # english on purpose
 ade-bench/
-ade-bridge/src/doorstep.rs
-ade-bridge/src/falls_tests.rs
-ade-core/src/demo
-ade-core/src/disk.rs
-ade-core/src/journal
-ade-core/src/proof/
-ade-core/src/store
-ade-core/src/toil.rs
-ade-core/src/veil
-ade-core/src/veil.rs
-ade-core/src/wire.rs
-ade-devices/src/demo
-ade-draw/src/ask
-ade-draw/src/mermaid
-ade-draw/src/picture.rs
-ade-host/src/files.rs
-ade-host/src/frame.rs
-ade-host/src/launch/
-ade-host/src/ledger.rs
-ade-host/src/link/
-ade-host/src/queue/line.rs
-ade-host/src/seats.rs
-ade-host/src/serve.rs
-ade-host/src/signature.rs
-ade-host/src/tools.rs
-ade-host/src/windows.rs
-ade-host/src/wire/
-ade-mcp/
-ade-terminal/
-ade-ui/src/brands.rs
-ade-ui/src/contrast.rs
-ade-ui/src/fault/git/asks.rs
-ade-ui/src/fault/report.rs
-ade-ui/src/gallery
-ade-ui/src/ids
-ade-ui/src/instance.rs
-ade-ui/src/launch.rs
-ade-ui/src/main.rs
-ade-ui/src/offscreen
-ade-ui/src/smoke.rs
-ade-ui/src/stage
-ade-ui/src/storage/far.rs
-ade-ui/src/syntax
-ade-ui/src/terminals
-ade-ui/src/theme.rs
-# not moved yet
 ade-board/src/aim.rs
 ade-board/src/archive.rs
 ade-board/src/board.rs
@@ -72,8 +26,9 @@ ade-board/src/writing.rs
 ade-bridge/src/always.rs
 ade-bridge/src/asked.rs
 ade-bridge/src/describe.rs
-ade-bridge/src/engine/
+ade-bridge/src/doorstep.rs
 ade-bridge/src/event.rs
+ade-bridge/src/falls_tests.rs
 ade-bridge/src/forwarder.rs
 ade-bridge/src/install.rs
 ade-bridge/src/orchestrator_guard.rs
@@ -90,18 +45,24 @@ ade-bridge/src/window_guard.rs
 ade-core/src/activity.rs
 ade-core/src/asked.rs
 ade-core/src/bus.rs
-ade-core/src/deeds/
-ade-core/src/enclosed.rs
+ade-core/src/deeds/names.rs
+ade-core/src/deeds/table.rs
+ade-core/src/demo
+ade-core/src/disk.rs
 ade-core/src/handoff.rs
-ade-core/src/letter.rs
-ade-core/src/model.rs
-ade-core/src/project.rs
+ade-core/src/journal
 ade-core/src/proof.rs
+ade-core/src/proof/
 ade-core/src/session.rs
-ade-core/src/team/
-ade-core/src/timeline/
+ade-core/src/store
+ade-core/src/timeline/row.rs
+ade-core/src/toil.rs
 ade-core/src/trace.rs
+ade-core/src/veil
+ade-core/src/veil.rs
+ade-core/src/wire.rs
 ade-devices/src/android/
+ade-devices/src/demo
 ade-devices/src/device.rs
 ade-devices/src/error.rs
 ade-devices/src/ios/
@@ -112,14 +73,16 @@ ade-devices/src/program.rs
 ade-devices/src/setting.rs
 ade-devices/src/tree.rs
 ade-devices/src/web/
+ade-draw/src/ask
 ade-draw/src/chart/
 ade-draw/src/diagram/
+ade-draw/src/mermaid
+ade-draw/src/picture.rs
 ade-draw/src/table.rs
 ade-draw/src/write.rs
 ade-git/src/actions.rs
 ade-git/src/checkpoint.rs
 ade-git/src/checkpoint/
-ade-git/src/error.rs
 ade-git/src/foresight.rs
 ade-git/src/halfway.rs
 ade-git/src/history/
@@ -132,53 +95,63 @@ ade-git/src/remote.rs
 ade-git/src/snag.rs
 ade-git/src/snapshot.rs
 ade-git/src/undo.rs
+ade-host/src/files.rs
+ade-host/src/frame.rs
+ade-host/src/launch/
+ade-host/src/ledger.rs
+ade-host/src/link/
+ade-host/src/queue/line.rs
+ade-host/src/seats.rs
+ade-host/src/serve.rs
+ade-host/src/signature.rs
+ade-host/src/tools.rs
+ade-host/src/windows.rs
+ade-host/src/wire/
+ade-mcp/
 ade-project/src/concern.rs
-ade-project/src/config.rs
 ade-project/src/detect.rs
 ade-project/src/ended.rs
-ade-project/src/first_tasks.rs
 ade-project/src/frontmatter.rs
-ade-project/src/gates.rs
-ade-project/src/gates/
 ade-project/src/ground.rs
-ade-project/src/kit.rs
 ade-project/src/node.rs
 ade-project/src/suggest.rs
-ade-ui/src/about/
+ade-release/src
+ade-terminal/
+ade-ui/src/about/details.rs
 ade-ui/src/app.rs
-ade-ui/src/board/
-ade-ui/src/carried/
-ade-ui/src/cockpit/
-ade-ui/src/code/
-ade-ui/src/column_head.rs
-ade-ui/src/commits/
-ade-ui/src/demo.rs
-ade-ui/src/detail.rs
-ade-ui/src/dialogs.rs
-ade-ui/src/drawing/
-ade-ui/src/field/
-ade-ui/src/first_tasks.rs
-ade-ui/src/glass/
-ade-ui/src/history.rs
+ade-ui/src/brands.rs
+ade-ui/src/carried/aside.rs
+ade-ui/src/carried/native.rs
+ade-ui/src/commits/demo_story.rs
+ade-ui/src/commits/show.rs
+ade-ui/src/contrast.rs
+ade-ui/src/fault/git/asks.rs
+ade-ui/src/fault/report.rs
+ade-ui/src/field/rows.rs
+ade-ui/src/gallery
+ade-ui/src/glass/buffer.rs
+ade-ui/src/glass/metal.rs
+ade-ui/src/ids
+ade-ui/src/instance.rs
+ade-ui/src/launch.rs
+ade-ui/src/main.rs
 ade-ui/src/marks.rs
-ade-ui/src/panel/
-ade-ui/src/prefs.rs
-ade-ui/src/project/
-ade-ui/src/projects.rs
-ade-ui/src/projects/
-ade-ui/src/publish.rs
-ade-ui/src/quit/
-ade-ui/src/readiness/
-ade-ui/src/segmented.rs
-ade-ui/src/session/
-ade-ui/src/status.rs
-ade-ui/src/storage.rs
-ade-ui/src/terminal/
-ade-ui/src/toasts.rs
-ade-ui/src/trouble/
-ade-ui/src/turning.rs
-ade-ui/src/widgets.rs
-ade-host/src/exit.rs
+ade-ui/src/offscreen
+ade-ui/src/smoke.rs
+ade-ui/src/stage
+ade-ui/src/storage/far.rs
+ade-ui/src/syntax
+ade-ui/src/terminal/mod.rs
+ade-ui/src/terminals
+ade-ui/src/theme.rs
+ade-ui/src/trouble/report.rs
+# not moved yet
+ade-bridge/src/engine/
+ade-git/src/error.rs
+ade-project/src/config.rs
+ade-project/src/gates.rs
+ade-project/src/gates/
+ade-project/src/kit.rs
 # single texts
 Usta
 Claude Code
@@ -191,7 +164,72 @@ sudo xcode-select --switch /Applications/Xcode.app
 xcodebuild -downloadPlatform iOS
 git config --global --add safe.directory '{quoted}'
 git {command}\n{stderr}
+Usta {usta}
+New session
+the working directory
+isn'ttrusted
+signal {signal}
+exit code {code}
+git push --set-upstream origin HEAD
+git fetch origin
+ (it has a history of its own, so allow unrelated histories)
+Haiku
+Sonnet
+Opus
+Ada Lovelace
+Claude Code {version}
+Claude {}{}
+Amazon Bedrock
+Google Cloud
+Microsoft Foundry
+keeping the old history
+going back to the copy
+Library/Logs/Usta
+Library/Application Support/Usta
 --exclude-from={LIST}
+Bash
+Write
+Fable
+Android
+It was not sent
+/goal {condition}
+/goal clear
+/model {}
+/effort {}
+{} · 88.8 KB
+session-{session}
+Flutter
+Xcode
+Swift
+Gradle
+Expo
+React Native
+Nuxt
+Angular
+Astro
+Vue
+Svelte
+React
+Vite
+Bitbucket
+Codeberg
+Azure
+origin/{branch}
+usta-look-{}
+{}.svg
+Downloads
+node-{ix}
+detail-{step}
+the picture is too large
+the film has no pictures
+-apple-system, '.SF NS', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif
+ui-monospace, '.SF NS Mono', 'SF Mono', Menlo, monospace
+Walk through the main path of the app on a device with Usta's device tools, between verify_begin and verify_finish, then save it with scenario_save so that it can be repeated on several devices.
+Find the cause and fix it.
+Report: {}
+ passed on 
+ was stopped, 
+'
 usta-host run --data <folder> [--store <file>] [--journal <folder>]\nusta-host stop --data <folder>\nusta-host --version
 usta-host {}
 The host of Usta {} starts

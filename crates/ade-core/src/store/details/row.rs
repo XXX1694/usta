@@ -5,6 +5,7 @@ use crate::error::StoreError;
 use crate::store::codec::{
     decode_fact, decode_tag, encode_fact, encode_tag, millis, optional_id, parse_id, timestamp,
 };
+use crate::store::spoken::hear;
 use crate::trace::TraceEvent;
 
 pub(in crate::store) const THAT_RUN_GIT: &str = "INDEXED BY trace_events_git \
@@ -107,6 +108,38 @@ pub(in crate::store) fn legible_events(
     Ok(found)
 }
 
+pub(in crate::store) struct Legible {
+    pub(in crate::store) events: Vec<TraceEvent>,
+    pub(in crate::store) rows: usize,
+    pub(in crate::store) last: Option<(i64, String)>,
+}
+
+pub(in crate::store) fn legible(
+    connection: &Connection,
+    rest: &str,
+    with: impl Params,
+) -> Result<Legible, StoreError> {
+    let places = format!("SELECT started_at, id FROM trace_events {rest}");
+    let places = connection
+        .prepare_cached(&places)?
+        .query_map(with, |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<rusqlite::Result<Vec<(i64, String)>>>()?;
+    let mut asked = connection.prepare_cached(&asking("WHERE id = ?1"))?;
+    let mut events = Vec::with_capacity(places.len());
+    for (_, id) in &places {
+        let row = match asked.query_row([id], TraceRow::read) {
+            Err(Error::FromSqlConversionFailure(..)) => continue,
+            row => row?,
+        };
+        events.extend(row.decode().ok());
+    }
+    Ok(Legible {
+        events,
+        rows: places.len(),
+        last: places.into_iter().next_back(),
+    })
+}
+
 pub(in crate::store) fn keep_settled(
     connection: &Connection,
     event: &TraceEvent,
@@ -152,5 +185,5 @@ pub(in crate::store) fn upsert(
             encode_fact(event.fact.as_ref())?,
         ],
     )?;
-    Ok(())
+    hear(connection, event)
 }

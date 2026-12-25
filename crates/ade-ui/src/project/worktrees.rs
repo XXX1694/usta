@@ -1,4 +1,5 @@
 use ade_core::ProjectId;
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -9,34 +10,35 @@ use super::ProjectView;
 use super::left_behind::taken_out;
 use super::limits::picked;
 use crate::choice::{Hang, Options, choice};
-use crate::cockpit::{LeftBehind, ProjectSetup, SlotRow};
-use crate::dialogs::{MERGE_NOTE, Question, Weight, ask};
+use crate::cockpit::{LeftBehind, ProjectSetup, SlotRow, Worktrees};
+use crate::dialogs::{Question, Weight, ask};
 use crate::fault::Notice;
 use crate::folio::measure;
-use crate::format::{counted, disk};
+use crate::format::disk;
 use crate::ids;
 use crate::page::{self, Aside, Leaf};
+use crate::session::along::named;
 use crate::tokens::{Type, leaf as paper, space, width};
 use crate::words::Words as _;
 
-const NOT_A_REPOSITORY: &str = "Not a git repository";
-const HIDDEN_EDITS: &str = "edits git does not show";
-const NONE: &str = "No worktrees yet";
 const LIMITS: [u8; 4] = [1, 2, 3, 4];
 
 fn state_of(row: &SlotRow) -> String {
     match (row.slot.dirty, row.slot.ahead) {
-        (true, _) => "uncommitted changes".to_owned(),
-        (false, _) if row.slot.hides_edits => HIDDEN_EDITS.to_owned(),
+        (true, _) => say::project::uncommitted_changes().to_owned(),
+        (false, _) if row.slot.hides_edits => say::project::edits_git_does_not().to_owned(),
         (false, _) if !row.only_here.is_empty() => {
-            format!("{} only here", counted(row.only_here.files(), "file"))
+            say::project::files_only_here(row.only_here.files())
         }
-        (false, 0) => "nothing to merge".to_owned(),
-        (false, ahead) => format!(
-            "{} to merge{}",
-            counted(usize::try_from(ahead).unwrap_or(usize::MAX), "commit"),
-            if row.slot.published { ", pushed" } else { "" }
-        ),
+        (false, 0) => say::project::nothing_to_merge().to_owned(),
+        (false, ahead) => {
+            let ahead = usize::try_from(ahead).unwrap_or(usize::MAX);
+            let merge = say::project::commits_to_merge(ahead);
+            match row.slot.published {
+                true => say::project::and_pushed(merge),
+                false => merge,
+            }
+        }
     }
 }
 
@@ -49,23 +51,25 @@ fn slot_row(
 ) -> Stateful<Div> {
     let index = row.slot.index;
     let mergeable = !row.slot.dirty && row.slot.ahead > 0;
-    let title = format!(
-        "Merge {} into {}?",
-        row.slot.branch.as_deref().unwrap_or("this worktree"),
-        base.unwrap_or("the base branch")
+    let title = say::project::merge_into(
+        row.slot
+            .branch
+            .as_deref()
+            .unwrap_or(say::project::this_worktree()),
+        base.unwrap_or(say::project::base_branch()),
     );
     let cockpit = view.cockpit.read(cx);
     let holder = match row.slot.holder.as_deref() {
-        None => "Free".to_owned(),
+        None => say::project::free().to_owned(),
         Some(holder) => cockpit
             .holder_title(holder)
-            .map_or_else(|| "Deleted session".to_owned(), str::to_owned),
+            .map_or_else(|| say::project::deleted_session().to_owned(), str::to_owned),
     };
     let branch = row
         .slot
         .branch
         .clone()
-        .unwrap_or_else(|| "no branch".to_owned());
+        .unwrap_or_else(|| say::project::no_branch().to_owned());
     let words = v_flex()
         .flex_1()
         .min_w_0()
@@ -84,7 +88,7 @@ fn slot_row(
         .when(mergeable, |line| {
             line.child(
                 Button::new(ids::worktree_merge(index))
-                    .label("Merge")
+                    .label(say::project::merge())
                     .word(cx.theme().foreground, cx)
                     .mx(-space::S2)
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -96,7 +100,7 @@ fn slot_row(
             let left = LeftBehind::from(row);
             line.child(
                 Button::new(ids::worktree_remove(index))
-                    .label("Remove…")
+                    .label(say::project::remove_dots())
                     .word(cx.theme().foreground, cx)
                     .mx(-space::S2)
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -119,9 +123,9 @@ fn limit_row(
     base: Option<&str>,
     cx: &Context<ProjectView>,
 ) -> Stateful<Div> {
-    let base = base.map(|base| Aside::told(format!("New branches start from {base}")));
+    let base = base.map(|base| Aside::told(say::project::new_branches_start(base)));
     page::setting(
-        || "Worktrees",
+        say::project::worktrees,
         base.unwrap_or_default(),
         choice(
             ids::WORKTREES_LIMIT,
@@ -136,13 +140,44 @@ fn limit_row(
     )
 }
 
+fn files_that_go_along(
+    project: ProjectId,
+    known: &Worktrees,
+    cx: &Context<ProjectView>,
+) -> Option<Stateful<Div>> {
+    if known.is_listed {
+        return Some(page::quiet_row(
+            ids::WORKTREES_ALONG,
+            say::along::listed(),
+            cx,
+        ));
+    }
+    if known.stay.is_empty() {
+        return None;
+    }
+    let names = known.stay.clone();
+    let told = say::along::stay_in_the_project(named(&names));
+    let bring = Button::new(ids::WORKTREES_BRING)
+        .label(say::along::bring_them())
+        .word(cx.theme().foreground, cx)
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.cockpit.update(cx, |cockpit, cx| {
+                cockpit.lists_what_goes_along(project, names.clone(), cx);
+            });
+        }));
+    let row = page::entry(ids::WORKTREES_ALONG)
+        .child(page::hint(told, cx).flex_1().min_w_0())
+        .child(bring.flex_none());
+    Some(row)
+}
+
 fn tidying(project: ProjectId, cx: &Context<ProjectView>) -> impl IntoElement {
     h_flex()
         .child(
             Button::new(ids::WORKTREES_TIDY)
-                .label("Remove unused")
+                .label(say::project::remove_unused())
                 .word(cx.theme().foreground, cx)
-                .tooltip("Deletes free, merged worktrees and asks about files only they have")
+                .tooltip(say::project::deletes_free_merged_worktrees())
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.remove_the_unused(project, window, cx);
                 })),
@@ -152,7 +187,7 @@ fn tidying(project: ProjectId, cx: &Context<ProjectView>) -> impl IntoElement {
                 .ghost()
                 .icon(IconName::RotateCcw)
                 .text_color(cx.theme().muted_foreground)
-                .tooltip("Refresh")
+                .tooltip(say::project::refresh())
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.cockpit.update(cx, |cockpit, cx| {
                         cockpit.review_worktrees(project, true, cx);
@@ -176,7 +211,7 @@ pub(super) fn worktrees_tab(
         .map(|fault| Notice::on_a_page(ids::WORKTREE, fault, &view.cockpit, leaf, cx));
     let frame = v_flex().id(ids::WORKTREES).w_full();
     if !known.repository {
-        let none = page::quiet_row(ids::WORKTREES_NONE, NOT_A_REPOSITORY, cx);
+        let none = page::quiet_row(ids::WORKTREES_NONE, say::project::not_git_repository(), cx);
         return frame
             .child(leaf.row(None, none).pt(paper::SECTION - measure::ROW))
             .test_support()
@@ -186,19 +221,22 @@ pub(super) fn worktrees_tab(
     let none = known
         .slots
         .is_empty()
-        .then(|| page::quiet_row(ids::WORKTREES_NONE, NONE, cx));
+        .then(|| page::quiet_row(ids::WORKTREES_NONE, say::project::no_worktrees_yet(), cx));
     let rows = known
         .slots
         .iter()
         .map(|row| slot_row(view, project, base, row, cx))
         .chain(none);
+    let along = files_that_go_along(project, &known, cx);
+    let along = along.map(|row| page::section(leaf, say::along::go_along(), [row], cx));
     let limit = limit_row(project, setup.config.worktrees.slots, base, cx);
     frame
         .child(page::tools(leaf, tidying(project, cx)))
         .children(problem)
-        .child(page::section(leaf, "Worktrees", rows, cx))
+        .child(page::section(leaf, say::project::worktrees(), rows, cx))
         .children(taken_out(&known.taken_out, leaf, cx))
-        .child(page::section(leaf, "Limit", [limit], cx))
+        .children(along)
+        .child(page::section(leaf, say::project::limit(), [limit], cx))
         .test_support()
         .into_any_element()
 }
@@ -220,8 +258,8 @@ impl ProjectView {
     ) {
         let question = Question {
             title: title.into(),
-            note: MERGE_NOTE.into(),
-            answer: "Merge",
+            note: say::window::in_project_folder_on().into(),
+            answer: say::project::merge(),
             weight: Weight::Usual,
         };
         let cockpit = self.cockpit.clone();

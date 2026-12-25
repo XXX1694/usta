@@ -28,13 +28,13 @@ pub struct QueueRun {
     #[serde(default)]
     pub dollars: Option<f64>,
     #[serde(default)]
-    pub five_hour: Spent,
+    pub five_hour: PlanSpent,
     #[serde(default)]
-    pub weekly: Spent,
+    pub weekly: PlanSpent,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Spent {
+pub struct PlanSpent {
     pub from: Option<u8>,
     pub to: Option<u8>,
 }
@@ -57,8 +57,8 @@ impl QueueRun {
             ended_at: None,
             exit: None,
             dollars: None,
-            five_hour: Spent::default(),
-            weekly: Spent::default(),
+            five_hour: PlanSpent::default(),
+            weekly: PlanSpent::default(),
         }
     }
 }
