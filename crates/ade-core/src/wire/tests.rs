@@ -1,10 +1,11 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::*;
 use crate::activity::ActivityItem;
+use crate::asked::AskedKind;
 use crate::checkpoint::{Checkpoint, CheckpointNews, GoBack};
 use crate::handoff::HandoffPacket;
 use crate::ids::SessionId;
@@ -137,7 +138,7 @@ fn what_a_newer_usta_says_is_passed_over_or_read_without_the_news() {
     let id = SessionId::new();
     let newer = json!({ "event": "queue_moved", "of": { "task": 4 } });
     let newer = serde_json::to_vec(&newer).unwrap();
-    assert!(matches!(read(&newer), Err(Unread::Unknown(kind)) if kind == "queue_moved"));
+    assert!(matches!(read(&newer), Err(Unread::Unknown { event, .. }) if event == "queue_moved"));
 
     let mut session = TaskSession::new("One", "", "/work");
     session.id = id;
@@ -159,6 +160,73 @@ fn what_a_newer_usta_says_is_passed_over_or_read_without_the_news() {
             "{broken}"
         );
     }
+}
+
+#[test]
+fn a_new_word_inside_a_known_event_is_no_breakdown() {
+    let told = std::fs::read_to_string(kept()).unwrap();
+    let of = |kind: &str| -> Value {
+        let mut all = told
+            .lines()
+            .map(|line| serde_json::from_str::<Value>(line).unwrap());
+        all.find(|said| said["event"] == kind).unwrap()
+    };
+    let news = [
+        ("trace", "/of/kind", json!("queue")),
+        ("trace", "/of/payload", json!({ "type": "queue", "at": 1 })),
+        ("session", "/of/agent_status", json!("asleep")),
+        ("session", "/of/agent", json!("gemini")),
+        ("reply", "/of/type", json!("later")),
+        ("reply", "/of/decision", json!("allow_for_an_hour")),
+        ("checkpoint", "/of/1/type", json!("folded")),
+    ];
+    for (kind, place, word) in news {
+        let mut said = of(kind);
+        *said.pointer_mut(place).unwrap() = word;
+        let read = read(&serde_json::to_vec(&said).unwrap());
+        assert!(
+            matches!(&read, Err(Unread::Unknown { event, .. }) if event == kind),
+            "{kind} {place}: {read:?}"
+        );
+    }
+    let mut said = of("session");
+    said["of"]["title"] = json!(7);
+    let read = read(&serde_json::to_vec(&said).unwrap());
+    assert!(matches!(read, Err(Unread::Broken(_))), "{read:?}");
+}
+
+#[test]
+fn a_card_shows_the_same_command_beyond_the_wire_and_the_store_still_never_sees_it() {
+    let asked = Asked::new(AskedKind::Command, "run ******").never_saving("run hunter2");
+    let payload = TracePayload::Permission {
+        request_id: "1".to_owned(),
+        tool: "Bash".to_owned(),
+        detail: "run ******".to_owned(),
+        asked: Some(asked),
+        decision: None,
+    };
+    let row = TraceEvent::new(
+        SessionId::new(),
+        Stage::Direct,
+        "claude",
+        TraceKind::Permission,
+        "",
+    )
+    .with_payload(payload);
+    let stored = serde_json::to_string(&row).unwrap();
+    assert!(!stored.contains("hunter2"));
+    let written = write(&BusEvent::Trace(Arc::new(row))).unwrap();
+    let Ok(BusEvent::Trace(read)) = read(&written) else {
+        panic!("a card is read");
+    };
+    let TracePayload::Permission {
+        asked: Some(asked), ..
+    } = &read.payload
+    else {
+        panic!("it is a card");
+    };
+    assert_eq!(asked.shown(), "run hunter2");
+    assert_eq!(serde_json::to_string(&*read).unwrap(), stored);
 }
 
 fn kept() -> PathBuf {
