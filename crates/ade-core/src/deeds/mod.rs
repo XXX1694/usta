@@ -90,7 +90,7 @@ pub fn say(tool: &str, tense: Tense, named: Option<&str>) -> String {
         Tense::Running => say::deeds::employ_running(),
         Tense::Done => say::deeds::employ_done(),
     };
-    format!("{verb} {}", act_of("", tool))
+    say::deeds::with_a_name(verb, act_of("", tool))
 }
 
 #[cfg(test)]

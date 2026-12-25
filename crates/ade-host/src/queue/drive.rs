@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use ade_core::{
     BusEvent, BusQueue, Cause, Move, PlanSeen, ProjectId, Proof, QueueNews, QueueRules, QueueRun,
-    QueueSend, QueueStep, QueueTaskId, QueuedTask, RunWhy, SendWhy, SessionId, StoreError,
+    QueueSend, QueueStep, QueueTaskId, QueuedTask, Routine, RunWhy, SendWhy, SessionId, StoreError,
     TaskSession, TerminalId, TraceEvent, TraceKind, time,
 };
 use chrono::{DateTime, Utc};
@@ -13,6 +13,7 @@ use tokio::sync::mpsc;
 use tokio::task::spawn_blocking;
 use tokio::time::{MissedTickBehavior, interval};
 
+use super::begin::Copies;
 use super::deliver::Desk;
 use super::line::{Halt, Signs, is_a_sign};
 use super::network::Network;
@@ -66,6 +67,7 @@ pub(crate) struct Drive {
     told: mpsc::UnboundedReceiver<Word>,
     heard: BusQueue,
     pub(super) tasks: Vec<QueuedTask>,
+    pub(super) routines: Vec<Routine>,
     pub(super) rules: QueueRules,
     pub(super) plan: Vec<PlanSeen>,
     pub(super) sessions: HashMap<SessionId, Arc<TaskSession>>,
@@ -76,6 +78,7 @@ pub(crate) struct Drive {
     pub(super) carried: HashMap<SessionId, Option<DateTime<Utc>>>,
     pub(super) roots: HashMap<ProjectId, PathBuf>,
     pub(super) ports: HashMap<PathBuf, u16>,
+    pub(super) copies: Copies,
     pub(super) live: HashMap<QueueTaskId, Live>,
     pub(super) outfit: Option<Outfit>,
     pub(super) rising: Vec<(QueueTaskId, Rise)>,
@@ -109,16 +112,17 @@ impl Drive {
         let read = spawn_blocking(move || {
             let outfit = std::fs::read(&kept).ok();
             let outfit = outfit.and_then(|outfit| serde_json::from_slice(&outfit).ok());
-            let tasks = store.queue()?;
+            let (tasks, routines) = (store.queue()?, store.routines()?);
             let sends = store.sends()?;
             let sessions = tasks.iter().filter_map(|task| task.session_id);
             let sessions = sessions.filter_map(|id| store.session(id).transpose());
             let sessions = sessions.collect::<Result<Vec<_>, _>>()?;
             let (projects, ports) = (store.projects()?, store.ports_lent()?);
             let (rules, plan) = (store.queue_rules()?, store.plan_seen()?);
-            Ok::<_, StoreError>((tasks, sends, sessions, projects, ports, rules, plan, outfit))
+            let queue = (tasks, routines, sends, sessions);
+            Ok::<_, StoreError>((queue, projects, ports, rules, plan, outfit))
         });
-        let (tasks, sends, sessions, projects, ports, rules, plan, outfit) = read
+        let ((tasks, routines, sends, sessions), projects, ports, rules, plan, outfit) = read
             .await
             .map_err(|error| StoreError::Files(error.into()))??;
         let mut drive = Self {
@@ -143,6 +147,7 @@ impl Drive {
                 .into_iter()
                 .map(|(first, copy)| (copy, first))
                 .collect(),
+            copies: Copies::default(),
             live: HashMap::new(),
             outfit,
             rising: Vec::new(),
@@ -150,6 +155,7 @@ impl Drive {
             is_at_rest: false,
             left_a_command: HashSet::new(),
             tasks,
+            routines,
         };
         for task in drive.tasks.clone() {
             if task.step == QueueStep::Limited {
@@ -261,7 +267,9 @@ impl Drive {
         let rules = BusEvent::QueueState(Arc::new(self.rules.clone()));
         let tasks = self.tasks.iter().cloned().map(Arc::new);
         let tasks = tasks.map(BusEvent::QueueTask);
-        for event in std::iter::once(rules).chain(tasks) {
+        let routines = self.routines.iter().cloned().map(Arc::new);
+        let routines = routines.map(BusEvent::QueueRoutine);
+        for event in std::iter::once(rules).chain(tasks).chain(routines) {
             outbox.say(in_a_letter(&event));
         }
     }
@@ -328,6 +336,7 @@ impl Drive {
         self.is_now(task);
         if has_ended {
             self.tells_the_morning(id).await;
+            self.sees_what_it_repeats(id).await;
         }
         if let Some(cause) = &moved.pauses {
             (self.rules.paused, self.rules.why) = (true, Some(cause.clone()));

@@ -5,7 +5,8 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Pixels, TestSupportExt, Window, div};
 
 use super::lines::{Line, Place};
-use super::room::{Block, Placed as _, Stay, Travel};
+use super::room::{Block, Placed as _};
+use super::stay::{Stay, Travel};
 use super::{Sidebar, ids};
 use crate::fill;
 use crate::motion::{self, Reveal, opened};

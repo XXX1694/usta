@@ -74,6 +74,17 @@ pub(super) fn look(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
         cx,
     ));
     rows.push(page::setting(
+        say::settings::status_bar,
+        Aside::told(say::settings::what_the_bar_says()),
+        switch(
+            ids::SETTINGS_BAR,
+            say::settings::status_bar(),
+            chosen.status_bar,
+            |prefs, on| prefs.status_bar = on,
+        ),
+        cx,
+    ));
+    rows.push(page::setting(
         say::settings::language,
         Aside::told(say::settings::programs_speak_their_own()),
         choice(

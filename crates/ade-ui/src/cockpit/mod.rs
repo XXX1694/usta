@@ -68,6 +68,7 @@ mod stumble;
 mod teams;
 mod trouble;
 mod undo;
+mod unopened;
 mod unsent;
 mod waits;
 mod whereabouts;
@@ -84,6 +85,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, FocusHandle, Subscription, Task};
 
 pub use answers::Wait;
+pub(crate) use answers::is_announced;
 pub use apart::PanelWanted;
 pub use at_work::GitWork;
 pub use away::Absence;
@@ -106,7 +108,7 @@ pub use keeping::Door;
 pub use knowledge::{Looked, Person};
 pub use link::SendBlock;
 pub use manage::{Ending, given_name};
-pub use navigation::PanelTab;
+pub use navigation::{Chapter, PanelTab};
 pub use pages::Back;
 pub use pair::Half;
 pub(crate) use queue_acts::why_refused;
@@ -121,6 +123,7 @@ pub use setup::{ProjectSetup, Saved};
 pub use slots::{Along, Fork, Forks, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use spoken::{SpokenPlace, Talked};
 pub use stand_in::ForTheStage;
+pub(crate) use stand_in::pretended;
 pub use start::Link;
 pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;
@@ -150,7 +153,7 @@ pub struct Cockpit {
     terminals: Entity<Terminals>,
     selected: Option<SessionId>,
     view: CenterView,
-    leads_to_usage: bool,
+    leads_to: Option<navigation::Chapter>,
     pinned: Vec<SessionId>,
     panel_tab: PanelTab,
     panel_collapsed: bool,
@@ -203,6 +206,7 @@ pub struct Cockpit {
     decided: decisions::Decisions,
     small: small::Small,
     stand_ins: stand_in::StandIns,
+    unopened: unopened::Unopened,
     at_the_host: queued::AtTheHost,
     _pump: Option<Task<()>>,
     _events: [Subscription; 3],
@@ -230,7 +234,7 @@ impl Cockpit {
             terminals,
             selected: None,
             view: CenterView::Home,
-            leads_to_usage: false,
+            leads_to: None,
             pinned: Vec::new(),
             panel_tab: PanelTab::Changes,
             panel_collapsed: false,
@@ -283,6 +287,7 @@ impl Cockpit {
             decided: decisions::Decisions::default(),
             small: small::Small::default(),
             stand_ins: stand_in::StandIns::default(),
+            unopened: unopened::Unopened::default(),
             at_the_host: queued::AtTheHost::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [
@@ -414,6 +419,7 @@ impl Cockpit {
         self.follow_questions(&changes, cx);
         self.follow_setups(&changes, cx);
         self.follow_git(&changes, cx);
+        self.follow_the_queue(&changes, cx);
         self.follow_small_jobs(&changes, cx);
         if lagged {
             self.resync(cx);

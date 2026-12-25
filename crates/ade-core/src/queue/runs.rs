@@ -33,6 +33,14 @@ pub struct QueueRun {
     pub weekly: PlanSpent,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stretch {
+    pub began_at: DateTime<Utc>,
+    pub ended_at: DateTime<Utc>,
+    #[serde(default)]
+    pub is_after_a_limit: bool,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanSpent {
     pub from: Option<u8>,
@@ -40,6 +48,14 @@ pub struct PlanSpent {
 }
 
 impl QueueRun {
+    pub(super) fn stretch(&self, now: DateTime<Utc>) -> Stretch {
+        Stretch {
+            began_at: self.began_at,
+            ended_at: self.ended_at.unwrap_or(now),
+            is_after_a_limit: self.why == RunWhy::Reset,
+        }
+    }
+
     pub fn begins(
         task_id: QueueTaskId,
         number: u32,

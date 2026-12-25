@@ -72,20 +72,15 @@ fn asking(project: ProjectId, standing: Standing, leaf: Leaf, cx: &Context<Proje
         .child(headline(title))
         .child(page::hint(note, cx))
         .child(answers);
-    leaf.row(None, body).pt(paper::SECTION)
+    leaf.row(body).pt(paper::SECTION)
 }
 
 fn running(project: ProjectId, leaf: Leaf, cx: &Context<ProjectView>) -> Div {
     let sign = h_flex().h(size::ROW).child(dot(cx.theme().success));
-    let (beside, within) = if leaf.annotated() {
-        (Some(sign), None)
-    } else {
-        (None, Some(sign))
-    };
     let body = h_flex()
         .w_full()
         .gap(space::S2)
-        .children(within)
+        .child(sign)
         .child(
             div()
                 .flex_1()
@@ -93,7 +88,7 @@ fn running(project: ProjectId, leaf: Leaf, cx: &Context<ProjectView>) -> Div {
                 .child(headline(say::project::run_when_agent_finishes())),
         )
         .child(turn_off(project, cx).mr(-press::PAD));
-    leaf.row(beside, body).pt(paper::SECTION)
+    leaf.row(body).pt(paper::SECTION)
 }
 
 fn verdict(
@@ -216,7 +211,7 @@ fn suggested(project: ProjectId, checks: &[Check], leaf: Leaf, cx: &Context<Proj
         .on_click(cx.listener(move |this, _, _, cx| {
             this.use_suggested_checks(project, cx);
         }));
-    let rows = page::ruled(plain_rows("suggested", checks, cx), cx);
+    let rows = page::listed(plain_rows("suggested", checks, cx));
     let body = v_flex()
         .w_full()
         .child(rows)
@@ -253,7 +248,7 @@ pub(super) fn checks_tab(
     });
     let own = v_flex()
         .w_full()
-        .child(page::ruled(rows, cx))
+        .child(page::listed(rows))
         .child(add_row(view, project, cx));
     v_flex()
         .w_full()

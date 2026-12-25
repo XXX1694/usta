@@ -12,6 +12,7 @@ use crate::{about, command_palette, new_session, new_task, projects, quit, relea
 
 const SOUNDS: &str = "sounds";
 
+mod bar;
 mod beside;
 mod command;
 mod ide;
@@ -22,6 +23,7 @@ mod step;
 mod talk;
 mod text;
 
+pub use bar::{ShowBar, ToggleBar};
 pub use beside::{CloseColumn, OpenBeside, PanelApart, ToTheLeft, ToTheRight};
 pub use command::{Command, commands, every_command, the_palette, titled};
 pub use ide::*;
@@ -92,6 +94,7 @@ fn usual_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-shift-.", StopAgent, None),
     ];
     own.into_iter()
+        .chain(bar::bindings())
         .chain(beside::bindings())
         .chain(ide::bindings())
         .chain(menu::bindings())
@@ -175,6 +178,7 @@ fn toggle_beside_the_chat(
 
 pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     let handle = window.window_handle();
+    bar::bind(shell, handle, cx);
     beside::bind(shell, handle, cx);
     ide::bind(shell, handle, cx);
     menu::bind(shell, handle, cx);

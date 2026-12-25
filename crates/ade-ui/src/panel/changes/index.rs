@@ -6,7 +6,7 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Pixels, Role, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, Context, Pixels, Role, SharedString, TestSupportExt};
 
 use super::head::file_place;
 use super::shelf::Shown;
@@ -19,7 +19,7 @@ use crate::panel::Panel;
 use crate::tokens::{Type, size, space};
 use crate::widgets::inline_icon;
 
-const SEVERAL: usize = 2;
+const SEVERAL: usize = 4;
 const SHORT: usize = 12;
 
 #[derive(Default)]
@@ -34,15 +34,12 @@ impl Index {
 
     fn is_open(&self, session: SessionId, files: usize) -> bool {
         let turned = self.turned.get(&session).copied();
-        turned.unwrap_or(files <= SHORT)
+        files <= SHORT || turned.unwrap_or_default()
     }
 
     fn rows(&self, session: SessionId, files: usize) -> usize {
-        match (files >= SEVERAL, self.is_open(session, files)) {
-            (false, _) => 0,
-            (true, false) => 1,
-            (true, true) => 1 + files,
-        }
+        let is_listed = files >= SEVERAL && self.is_open(session, files);
+        usize::from(files > SHORT) + if is_listed { files } else { 0 }
     }
 }
 
@@ -67,13 +64,17 @@ impl Panel {
         height(rows.unwrap_or_default())
     }
 
-    fn turn_the_index(&mut self, session: SessionId, opens: bool, cx: &mut Context<Self>) {
-        self.review.index.turned.insert(session, opens);
-        cx.notify();
+    pub(super) fn place_in_the_index(&self, at: usize) -> Option<Pixels> {
+        let (session, Shown::Review(view)) = self.review.shelf.shown()? else {
+            return None;
+        };
+        let over = usize::from(view.files.len() > SHORT) + at;
+        let is_open = self.review.index.is_open(*session, view.files.len());
+        is_open.then(|| size::ROW_SM.px() * over as f32)
     }
 
-    fn lead_to_a_file(&mut self, at: usize, cx: &mut Context<Self>) {
-        self.review.shelf.lead_to_the_file(at);
+    fn turn_the_index(&mut self, session: SessionId, opens: bool, cx: &mut Context<Self>) {
+        self.review.index.turned.insert(session, opens);
         cx.notify();
     }
 }
@@ -93,8 +94,7 @@ fn row(
         .id(ids::index_file(&file.path))
         .w_full()
         .h(size::ROW_SM)
-        .pl(space::S5 + size::ICON_SM + space::S2)
-        .pr(space::S3)
+        .px(space::S5)
         .gap(space::S3)
         .cursor_pointer()
         .role(Role::Button)
@@ -127,7 +127,7 @@ pub(super) fn index(
     }
     let is_open = rows > 1;
     let theme = cx.theme();
-    let told = say::next::files(count);
+    let told = say::road::list();
     let chevron = inline_icon(match is_open {
         true => IconName::ChevronDown,
         false => IconName::ChevronRight,
@@ -142,15 +142,16 @@ pub(super) fn index(
         .text_color(theme.muted_foreground)
         .cursor_pointer()
         .role(Role::Button)
-        .aria_label(told.clone())
+        .aria_label(told)
         .aria_expanded(is_open)
         .keyboard_stop(cx)
         .on_click(cx.listener(move |this, _, _, cx| {
             this.turn_the_index(session, !is_open, cx);
         }))
+        .child(told)
         .child(chevron)
-        .child(SharedString::from(told))
         .test_support();
+    let first = (count > SHORT).then_some(first);
     let files = view.files.iter().zip(contents).enumerate();
     let files = files.filter(|_| is_open).map(|(at, (file, content))| {
         let is_viewed = panel.is_viewed(session, &file.path, *content);
@@ -159,12 +160,11 @@ pub(super) fn index(
     let body = v_flex()
         .w_full()
         .h(height(rows))
+        .flex_none()
         .overflow_hidden()
-        .border_b_1()
-        .border_color(theme.border)
-        .child(first)
+        .children(first)
         .children(files);
-    Some(div().w_full().child(body).into_any_element())
+    Some(body.into_any_element())
 }
 
 #[cfg(test)]
@@ -175,7 +175,7 @@ mod tests {
     fn a_few_files_are_listed_and_many_stand_folded() {
         let mut index = Index::default();
         let session = SessionId::new();
-        for (files, rows) in [(0, 0), (1, 0), (2, 3), (12, 13), (13, 1), (90, 1)] {
+        for (files, rows) in [(0, 0), (1, 0), (3, 0), (4, 4), (12, 12), (13, 1), (90, 1)] {
             assert_eq!(index.rows(session, files), rows, "{files} files");
         }
         index.turned.insert(session, true);

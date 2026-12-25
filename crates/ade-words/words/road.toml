@@ -1,0 +1,46 @@
+[commit]
+en = "Commit"
+ru = "Коммит"
+
+[push]
+en = "Push"
+ru = "Пуш"
+
+[pr]
+en = "PR"
+ru = "PR"
+
+[mr]
+en = "MR"
+ru = "MR"
+
+[merged]
+en = "Merged"
+ru = "Слит"
+
+[stands]
+with = ["at", "all", "name"]
+en = "Step {at} of {all}: {name}"
+ru = "Шаг {at} из {all}: {name}"
+
+[ready]
+en = "Ready to commit"
+ru = "Готово к коммиту"
+
+[committed]
+en = "Committed"
+ru = "Коммит сделан"
+
+[commits_made]
+with = ["n: count"]
+en = { one = "{n} commit made", other = "{n} commits made" }
+ru = { one = "{n} коммит сделан", few = "{n} коммита сделаны", many = "{n} коммитов сделаны" }
+
+[merged_into]
+with = ["base"]
+en = "Merged into {base}"
+ru = "Слит в {base}"
+
+[list]
+en = "File list"
+ru = "Список файлов"

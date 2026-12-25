@@ -106,10 +106,9 @@ fn head(
     panel: &Panel,
     cx: &Context<Panel>,
 ) -> impl IntoElement {
-    let edge = if menu.is_some() {
-        space::ICON_EDGE
-    } else {
-        space::S3
+    let edge = match menu.is_some() {
+        true => space::S5 - space::GLYPH,
+        false => space::S5,
     };
     let viewed = file.viewed(panel);
     let (session, content, path) = (file.session, file.content, file.path.to_owned());
@@ -132,6 +131,9 @@ fn head(
         .relative()
         .when(!file.pinned, |head| head.children(panel.sighted(stop)))
         .when(panel.is_lit(stop), |head| head.shadow(ring))
+        .when_some(panel.light_of(session, file.path, cx), |head, light| {
+            head.bg(light)
+        })
         .h(size::ROW_XL)
         .pl(space::S5)
         .pr(edge)

@@ -6,7 +6,7 @@ mod tongue;
 
 pub use self::again::again;
 pub use self::plural::Plural;
-pub use self::tongue::{Here, Tongue, here, said_in, speak, tongue};
+pub use self::tongue::{Here, KAZAKH_IS_READY, Tongue, here, said_in, speak, tongue};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Entry {

@@ -141,6 +141,7 @@ fn a_store_from_the_previous_version_opens_with_its_sessions_unchanged() {
                  DROP TABLE queue_sends;
                  DROP TABLE queue_runs;
                  DROP TABLE queue_tasks;
+                 DROP TABLE queue_routines;
                  DROP TABLE queue_state;
                  DROP TABLE plan_seen;
                  ALTER TABLE trace_events DROP COLUMN fact;
