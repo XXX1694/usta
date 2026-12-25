@@ -17,7 +17,7 @@ use crate::outbox::{Next, Outbox};
 use crate::place::Place;
 use crate::seats::Seats;
 use crate::stop::{end_all, end_one};
-use crate::tools::NoWindow;
+use crate::tools::FarTools;
 use crate::windows::Windows;
 use crate::wire::{Hello, Leaves, LedgerIs, PROTOCOL, Refusal, ToHost, ToWindow, Welcome, When};
 
@@ -27,6 +27,7 @@ const LAST_WORDS: Duration = Duration::from_secs(1);
 struct Host {
     seats: Seats,
     clerk: Clerk,
+    tools: Arc<FarTools>,
     known: Windows,
     windows: watch::Sender<usize>,
     wants_to_stop: watch::Sender<Option<When>>,
@@ -39,8 +40,9 @@ pub async fn run(
     idle: Duration,
     is_ready: impl FnOnce(),
 ) -> io::Result<()> {
+    let tools = Arc::<FarTools>::default();
     let bridge = match &place.store {
-        Some(_) => Some(stands_at_its_socket(place, &bus).await?),
+        Some(_) => Some(stands_at_its_socket(place, &bus, Arc::clone(&tools)).await?),
         None => None,
     };
     let _ = std::fs::remove_file(&place.socket);
@@ -49,6 +51,7 @@ pub async fn run(
     let host = Arc::new(Host {
         seats: Seats::default(),
         clerk: Clerk::sits_down(bus.clone(), place.store.clone()),
+        tools,
         known: Windows::on(bus),
         windows: watch::Sender::new(0),
         wants_to_stop: watch::Sender::new(None),
@@ -91,8 +94,11 @@ pub async fn run(
     Ok(())
 }
 
-async fn stands_at_its_socket(place: &Place, bus: &EventBus) -> io::Result<Bridge> {
-    let tools = Arc::new(NoWindow);
+async fn stands_at_its_socket(
+    place: &Place,
+    bus: &EventBus,
+    tools: Arc<FarTools>,
+) -> io::Result<Bridge> {
     let bridge = Bridge::start_at_a_socket(&place.bridge(), &place.data, bus.clone(), tools)
         .await
         .map_err(io::Error::other)?;
@@ -183,6 +189,8 @@ impl Host {
                 let errand = Errand::Writes(number, ask, Arc::clone(outbox));
                 self.clerk.takes(errand);
             }
+            ToHost::LendTools => self.tools.are_lent_by(outbox),
+            ToHost::ToolAnswer(call, answer) => self.tools.hear(call, answer),
             ToHost::Reopen => self.clerk.takes(Errand::Reopens),
             ToHost::Spawn(spawn) => {
                 if let Err(why) = self.seats.begins(&spawn, outbox) {
@@ -287,6 +295,7 @@ async fn serve(host: Arc<Host>, stream: UnixStream) {
     if let Some(window) = who {
         host.known.goes(window, &outbox);
     }
+    host.tools.are_taken_back_by(&outbox);
     host.seats.is_left_by(&outbox);
     host.windows.send_modify(|count| *count -= 1);
 }

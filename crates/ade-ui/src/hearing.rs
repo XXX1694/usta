@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use ade_bridge::{Bridge, Forwarder, Installer};
 use ade_core::EventBus;
+use ade_host::Link;
 use ade_mcp::Toolbox;
 use gpui_kit::{App, Entity};
 use tokio::runtime::Handle;
@@ -26,7 +27,7 @@ pub struct Ear {
 
 pub enum Hears {
     Here(Bridge),
-    AtTheHost,
+    AtTheHost(Arc<Link>),
 }
 
 pub type Heard = Rc<RefCell<(Option<Bridge>, Option<Toolbox>)>>;
@@ -58,7 +59,14 @@ impl Ear {
     }
 }
 
-fn settle_at_the_host(cockpit: &Entity<Cockpit>, ear: Ear, heard: &Heard, cx: &mut App) {
+fn settle_at_the_host(
+    cockpit: &Entity<Cockpit>,
+    host: &Link,
+    ear: Ear,
+    heard: &Heard,
+    cx: &mut App,
+) {
+    host.lends(Arc::new(ear.toolbox.clone()));
     let installer = Installer::new(Forwarder::at(&ear.home));
     let (server, toolbox) = (ear.server(), ear.toolbox);
     heard.replace((None, Some(toolbox.clone())));
@@ -79,7 +87,7 @@ pub fn settle(
     cx: &mut App,
 ) {
     match hears {
-        Ok(Hears::AtTheHost) => settle_at_the_host(cockpit, ear, heard, cx),
+        Ok(Hears::AtTheHost(host)) => settle_at_the_host(cockpit, &host, ear, heard, cx),
         Ok(Hears::Here(bridge)) => {
             let (installer, server) = (bridge.installer(), ear.server());
             let (falls, address) = (bridge.falls(), bridge.address());

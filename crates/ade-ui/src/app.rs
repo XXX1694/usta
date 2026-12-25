@@ -106,8 +106,8 @@ pub fn run(launch: Launch) -> Result<()> {
     });
     let hearing = launch.bridge_home().map(|home| {
         let ear = Ear::new(runtime.handle(), bus.clone(), home);
-        match host {
-            Some(_) => (Ok(Hears::AtTheHost), ear),
+        match &host {
+            Some(host) => (Ok(Hears::AtTheHost(std::sync::Arc::clone(host))), ear),
             None => (runtime.block_on(ear.listen()).map(Hears::Here), ear),
         }
     });

@@ -3,12 +3,13 @@ mod said;
 use ade_core::{StoreAsk, TerminalId};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 
 use crate::frame::Frame;
 
 pub use said::{
     End, Hello, Leaves, LedgerIs, NotWritten, Protocol, Refusal, Seen, Shades, Shown, Size, Spawn,
-    Welcome, When,
+    ToolAsk, ToolAsked, Welcome, When,
 };
 
 pub const PROTOCOL: Protocol = Protocol { major: 1, minor: 0 };
@@ -36,9 +37,11 @@ pub enum ToHost {
     End(TerminalId),
     Write(u64, StoreAsk),
     Reopen,
+    LendTools,
+    ToolAnswer(u64, Value),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum ToWindow {
     Welcome(Welcome),
     Snapshot(Shown, Vec<u8>),
@@ -51,6 +54,7 @@ pub enum ToWindow {
     Refused(Refusal),
     Written(u64, Option<NotWritten>),
     Ledger(LedgerIs),
+    ToolAsk(ToolAsk),
 }
 
 mod kind {
@@ -65,12 +69,15 @@ mod kind {
     pub(super) const WRITE: u8 = 9;
     pub(super) const STOP: u8 = 10;
     pub(super) const END: u8 = 12;
+    pub(super) const TOOL_ANSWER: u8 = 11;
     pub(super) const REOPEN: u8 = 13;
+    pub(super) const LEND_TOOLS: u8 = 14;
     pub(super) const WELCOME: u8 = 65;
     pub(super) const SNAPSHOT: u8 = 66;
     pub(super) const OUTPUT: u8 = 67;
     pub(super) const EXITED: u8 = 68;
     pub(super) const EVENT: u8 = 69;
+    pub(super) const TOOL_ASK: u8 = 70;
     pub(super) const LEAVING: u8 = 71;
     pub(super) const REFUSED: u8 = 72;
     pub(super) const LAGGED: u8 = 73;
@@ -136,6 +143,8 @@ impl ToHost {
             ToHost::Write(number, ask) => json_numbered(kind::WRITE, *number, ask),
             ToHost::Stop(when) => json(kind::STOP, when),
             ToHost::Reopen => Ok(Frame::new(kind::REOPEN, &[])),
+            ToHost::LendTools => Ok(Frame::new(kind::LEND_TOOLS, &[])),
+            ToHost::ToolAnswer(call, answer) => json_numbered(kind::TOOL_ANSWER, *call, answer),
             ToHost::End(terminal) => Ok(Frame::new(kind::END, &[&name(*terminal)])),
         }
     }
@@ -165,6 +174,11 @@ impl ToHost {
             }
             kind::STOP => ToHost::Stop(told(&frame.body)?),
             kind::REOPEN => ToHost::Reopen,
+            kind::LEND_TOOLS => ToHost::LendTools,
+            kind::TOOL_ANSWER => {
+                let (call, answer) = numbered(frame)?;
+                ToHost::ToolAnswer(call, told(answer)?)
+            }
             kind::END => ToHost::End(named(frame)?.0),
             _ => return Ok(None),
         }))
@@ -195,6 +209,7 @@ impl ToWindow {
             ToWindow::Refused(refusal) => json(kind::REFUSED, refusal),
             ToWindow::Written(number, error) => json_numbered(kind::WRITTEN, *number, error),
             ToWindow::Ledger(ledger) => json(kind::LEDGER, ledger),
+            ToWindow::ToolAsk(ask) => json(kind::TOOL_ASK, ask),
         }
     }
 
@@ -229,6 +244,7 @@ impl ToWindow {
                 ToWindow::Written(number, told(error)?)
             }
             kind::LEDGER => ToWindow::Ledger(told(&frame.body)?),
+            kind::TOOL_ASK => ToWindow::ToolAsk(told(&frame.body)?),
             _ => return Ok(None),
         }))
     }

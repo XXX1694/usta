@@ -1,3 +1,4 @@
+mod lent;
 mod speech;
 
 use std::collections::HashMap;
@@ -6,6 +7,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use ade_bridge::Tools;
 use ade_core::{
     Arrives, BusEvent, EventBus, SessionId, StoreAsk, StoreTrouble, TerminalId, WindowId,
 };
@@ -22,6 +24,7 @@ use crate::place::Place;
 use crate::serve::BUILD;
 use crate::start::reach;
 use crate::wire::{Hello, LedgerIs, NotWritten, PROTOCOL, Spawn, ToHost, ToWindow, Welcome};
+use lent::Lent;
 use speech::{Answer, Speech};
 
 const FIRST_PAUSE: Duration = Duration::from_millis(100);
@@ -47,6 +50,7 @@ enum Order {
     Say(ToHost),
     Write(StoreAsk, Answer),
     Settle(oneshot::Sender<()>),
+    Lend(Arc<dyn Tools>),
 }
 
 pub struct Link {
@@ -84,6 +88,7 @@ impl Link {
             given,
             tells,
             speech,
+            lent: Lent::default(),
             is_back: false,
         };
         runtime.spawn(holder.holds());
@@ -113,6 +118,10 @@ impl Link {
         self.tells_ledger
             .send_replace(LedgerIs::Opening { copies: false });
         let _ = self.orders.send(Order::Say(ToHost::Reopen));
+    }
+
+    pub fn lends(&self, tools: Arc<dyn Tools>) {
+        let _ = self.orders.send(Order::Lend(tools));
     }
 
     pub async fn settles(&self) -> bool {
@@ -181,6 +190,7 @@ struct Holder {
     given: mpsc::UnboundedReceiver<Order>,
     tells: watch::Sender<Option<String>>,
     speech: Speech,
+    lent: Lent,
     is_back: bool,
 }
 
@@ -246,6 +256,9 @@ impl Holder {
         for said in self.speech.begins_again(welcome.heard, ledger) {
             says(&mut to, &said).await?;
         }
+        if self.lent.is_so() {
+            says(&mut to, &ToHost::LendTools).await?;
+        }
         for terminal in self.still_there(&welcome) {
             says(&mut to, &ToHost::Attach(terminal)).await?;
         }
@@ -266,8 +279,12 @@ impl Holder {
                         says(&mut to, &ask).await?;
                     }
                     Some(Order::Settle(answer)) => self.speech.settles(answer),
+                    Some(Order::Lend(tools)) => {
+                        says(&mut to, &self.lent.are(tools)).await?;
+                    }
                     None => break Left::ByUs,
                 },
+                answer = self.lent.answers() => says(&mut to, &answer).await?,
                 event = self.speech.leaves() => {
                     let letter = event.and_then(|event| self.speech.letter(&event));
                     if let Some(letter) = letter {
@@ -355,6 +372,7 @@ impl Holder {
                     None => tracing::warn!(why = refusal.why, "the host refused"),
                 }
             }
+            ToWindow::ToolAsk(ask) => self.lent.asked(ask),
             ToWindow::Welcome(_) | ToWindow::Leaving(..) => {}
             other => self.speech.hears(other),
         }
