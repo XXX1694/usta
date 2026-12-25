@@ -33,6 +33,7 @@ mod orchestrator;
 mod outdated;
 mod private;
 mod prompts;
+mod proof_since;
 mod readiness;
 mod replay;
 mod reported_late;

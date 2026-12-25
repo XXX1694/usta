@@ -59,7 +59,8 @@ impl Palette {
         if words == self.talks.words {
             return;
         }
-        if words.chars().count() < LEAST_LETTERS {
+        let has_talks = self.cockpit.read(cx).store().is_some();
+        if words.chars().count() < LEAST_LETTERS || !has_talks {
             self.talks = Talks::default();
             return;
         }

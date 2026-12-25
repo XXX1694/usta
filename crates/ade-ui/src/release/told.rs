@@ -4,7 +4,7 @@ use ade_release::Fault;
 use ade_words as say;
 
 use super::hands::Way;
-use super::update::{Stage, Trouble};
+use super::stage::{Stage, Trouble};
 use crate::format::home_path;
 use crate::quit::Holding;
 
@@ -21,6 +21,7 @@ pub(crate) enum Act {
     Show(PathBuf),
     Open(PathBuf),
     Details,
+    Allow,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -42,6 +43,7 @@ impl Act {
             Act::Show(_) => say::update::show(),
             Act::Open(_) => say::update::open(),
             Act::Details => say::common::details(),
+            Act::Allow => say::update::allow(),
         }
     }
 
@@ -107,8 +109,14 @@ fn waits_for(holding: &Holding) -> String {
         Holding { terminals, .. } if *terminals > 0 => say::update::after_terminals(*terminals),
         Holding { scenarios, .. } if *scenarios > 0 => say::update::after_the_scenario().to_owned(),
         Holding { git: true, .. } => say::update::after_git().to_owned(),
+        Holding { unsaved, .. } if *unsaved > 0 => say::update::after_the_disk().to_owned(),
+        Holding { queued, .. } if *queued > 0 => say::update::after_the_queue().to_owned(),
         _ => say::update::ready().to_owned(),
     }
+}
+
+pub(super) fn reason(trouble: Trouble) -> String {
+    failed(&trouble).2
 }
 
 fn failed(trouble: &Trouble) -> (String, Act, String) {
@@ -144,6 +152,16 @@ fn failed(trouble: &Trouble) -> (String, Act, String) {
             say::update::cannot_write().to_owned(),
             Act::Show(folder.clone()),
             say::update::why_no_rights(named(folder)),
+        ),
+        Fault::Forbidden { folder } => (
+            say::update::macos_said_no().to_owned(),
+            Act::Allow,
+            say::update::why_macos_said_no(named(folder)),
+        ),
+        Fault::Taken { folder } => (
+            say::update::taken().to_owned(),
+            Act::Retry,
+            say::update::why_taken(named(folder)),
         ),
         Fault::WrongSignature => said(
             say::update::wrong_signature(),

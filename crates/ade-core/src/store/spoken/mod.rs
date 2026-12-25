@@ -1,5 +1,6 @@
 mod excerpt;
 mod find;
+mod forget;
 mod index;
 mod sought;
 mod told;

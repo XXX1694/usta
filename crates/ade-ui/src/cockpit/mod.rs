@@ -64,7 +64,7 @@ use ade_core::{
     TaskSession, UserReply, time, title_of,
 };
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
+use gpui_kit::{Context, Entity, EventEmitter, FocusHandle, Subscription, Task};
 
 pub use answers::Wait;
 pub use at_work::GitWork;
@@ -135,6 +135,7 @@ pub struct Cockpit {
     earlier: earlier::Earlier,
     steady: steady::Steady,
     away: away::Away,
+    page_focus: FocusHandle,
     turns: Turns,
     resync: history::Resync,
     search: spoken::Search,
@@ -199,6 +200,7 @@ impl Cockpit {
             earlier: earlier::Earlier::default(),
             steady: steady::Steady::default(),
             away: away::Away::default(),
+            page_focus: cx.focus_handle(),
             turns: Turns::default(),
             resync: history::Resync::default(),
             search: spoken::Search::default(),

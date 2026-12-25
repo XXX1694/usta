@@ -126,7 +126,7 @@ impl Script {
         style.font_family = cx.theme().font_family.clone();
         style.font_weight = self.weight;
         let run = style.to_run(text.len());
-        let text = SharedString::from(text.to_owned());
+        let text = SharedString::from(text.replace('\n', " "));
         let system = window.text_system();
         system.shape_line(text, self.size, &[run], None).width
     }

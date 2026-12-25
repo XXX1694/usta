@@ -3,6 +3,7 @@ use ade_core::{
 };
 use ade_words::{Tongue, here};
 use chrono::{DateTime, Utc};
+use std::path::{Path, PathBuf};
 
 fn at(second: i64) -> DateTime<Utc> {
     DateTime::from_timestamp(1_800_000_000 + second, 0).unwrap()
@@ -40,10 +41,14 @@ fn check(second: i64, name: &str, ended: Ended) -> TraceEvent {
 }
 
 fn ran(second: i64, command: &str, code: i32) -> TraceEvent {
+    printed(second, command, code, "")
+}
+
+fn printed(second: i64, command: &str, code: i32, output: &str) -> TraceEvent {
     let payload = TracePayload::Command {
         command: command.to_owned(),
         exit_code: Some(code),
-        output: String::new(),
+        output: output.to_owned(),
     };
     event(second, TraceKind::Command, payload)
 }
@@ -69,6 +74,8 @@ fn told(proof: &Proof, tongue: Tongue) -> (Tone, String) {
     let evidence = proof.evidence().expect("something changed");
     (evidence.tone, evidence.line)
 }
+
+const NO_TESTS: &str = "running 0 tests\n\ntest result: ok. 0 passed; 0 failed; 9 filtered out";
 
 struct Case {
     events: Vec<TraceEvent>,
@@ -156,7 +163,7 @@ fn cases() -> Vec<Case> {
             ],
             Tone::Failed,
             "Tests failed. Analyze passed.",
-            "Тесты упали. Analyze: прошло.",
+            "Тесты не прошли. Analyze: прошло.",
         ),
         case(
             vec![edit(1, "a.rs"), looked(2, "check_failed")],
@@ -173,6 +180,115 @@ fn cases() -> Vec<Case> {
             Tone::Proven,
             "Tests and code check passed. Nothing changed since.",
             "Тесты и проверка кода прошли. После них ничего не менялось.",
+        ),
+        case(
+            vec![edit(1, "a.rs"), ran(2, "cargo test -p shop", 0)],
+            Tone::Open,
+            "Some tests passed. The rest was not run.",
+            "Часть тестов прошла. Остальное не запускали.",
+        ),
+        case(
+            vec![edit(1, "a.rs"), ran(2, "cargo clippy -p shop", 0)],
+            Tone::Open,
+            "Part of the code check passed. The rest was not run.",
+            "Часть проверки кода: прошло. Остальное не запускали.",
+        ),
+        case(
+            vec![
+                edit(1, "a.rs"),
+                ran(2, "cargo test one_name", 0),
+                ran(3, "cargo test", 0),
+            ],
+            Tone::Proven,
+            "Tests passed. Nothing changed since.",
+            "Тесты прошли. После них ничего не менялось.",
+        ),
+        case(
+            vec![edit(1, "a.rs"), printed(2, "cargo test nme", 0, NO_TESTS)],
+            Tone::Unable,
+            "Could not check. Not a single test ran.",
+            "Не удалось проверить. Ни один тест не запустился.",
+        ),
+        case(
+            vec![
+                edit(1, "a.rs"),
+                printed(2, "cargo test nme", 0, NO_TESTS),
+                ran(3, "cargo test name", 0),
+            ],
+            Tone::Open,
+            "Some tests passed. The rest was not run.",
+            "Часть тестов прошла. Остальное не запускали.",
+        ),
+        case(
+            vec![
+                edit(1, "a.rs"),
+                ran(2, "cargo test", 0),
+                edit(3, "a.rs"),
+                ran(4, "cargo clippy", 0),
+            ],
+            Tone::Open,
+            "Code check passed. Not run since the last change: tests.",
+            "Проверка кода: прошло. После последней правки не запускали: тесты.",
+        ),
+        case(
+            vec![
+                edit(1, "a.rs"),
+                ran(2, "cargo test a", 101),
+                edit(3, "a.rs"),
+                ran(4, "cargo test", 0),
+            ],
+            Tone::Proven,
+            "Tests passed. Nothing changed since.",
+            "Тесты прошли. После них ничего не менялось.",
+        ),
+        case(
+            vec![
+                edit(1, "a.rs"),
+                ran(2, "cargo test", 101),
+                edit(3, "a.rs"),
+                ran(4, "cargo test a", 0),
+            ],
+            Tone::Open,
+            "Some tests passed. Not run since the last change: tests.",
+            "Часть тестов прошла. После последней правки не запускали: тесты.",
+        ),
+        case(
+            vec![
+                edit(1, "a.rs"),
+                ran(2, "cargo test", 101),
+                ran(3, "cargo test a", 0),
+            ],
+            Tone::Failed,
+            "Tests failed. Some tests passed.",
+            "Тесты не прошли. Часть тестов прошла.",
+        ),
+        case(
+            vec![
+                edit(1, "a.rs"),
+                ran(2, "npm test", 1),
+                edit(3, "a.rs"),
+                ran(4, "cargo test", 0),
+            ],
+            Tone::Failed,
+            "Npm test failed. Tests passed.",
+            "Npm test: не прошло. Тесты прошли.",
+        ),
+        case(
+            vec![
+                edit(1, "a.rs"),
+                ran(2, "npm test", 0),
+                edit(3, "a.rs"),
+                ran(4, "cargo test", 0),
+            ],
+            Tone::Open,
+            "Tests passed. Not run since the last change: npm test.",
+            "Тесты прошли. После последней правки не запускали: npm test.",
+        ),
+        case(
+            vec![edit(1, "a.rs"), ran(2, "cargo test", 127)],
+            Tone::Unable,
+            "Could not check. Tests did not start: the program was not found.",
+            "Не удалось проверить. Тесты не запустились: программа не найдена.",
         ),
     ]
 }
@@ -198,6 +314,10 @@ fn what_did_not_pass_is_never_called_passed() {
         let first = line.split(". ").next().unwrap_or_default();
         let says_passed = first.contains("passed");
         assert!(!says_passed || some_hold, "{line}");
+        let mut all = proof.checks.iter().chain(&proof.ran);
+        let some_whole = all.any(|it| holds(&it) && !it.is_part);
+        let says_all = says_passed && first.starts_with("Tests");
+        assert!(!says_all || some_whole, "{line}");
     }
 }
 
@@ -224,4 +344,52 @@ fn a_proof_of_an_earlier_version_reads_the_same_way() {
         .remove("ended");
     let read: Proof = serde_json::from_value(written).unwrap();
     assert_eq!(read.evidence(), proof.evidence());
+}
+
+#[test]
+fn a_run_inside_a_folder_of_the_project_is_a_part_of_it() {
+    let line = |stands: Option<&str>, commands: &[&str]| {
+        let proof = Proof::begins(SessionId::new(), "Add coupons", at(0));
+        let mut proof = proof.works_in(Path::new("/work/shop"), stands.map(PathBuf::from));
+        proof.hear(&edit(1, "a.rs"));
+        for (command, second) in commands.iter().zip(2..) {
+            proof.hear(&ran(second, command, 0));
+        }
+        told(&proof, Tongue::English).1
+    };
+    let all = "Tests passed. Nothing changed since.";
+    let part = "Some tests passed. The rest was not run.";
+    assert_eq!(line(None, &["cargo test"]), all);
+    assert_eq!(line(None, &["cd /work/shop && cargo test"]), all);
+    assert!(line(None, &["cd api && cargo test"]).ends_with("The rest was not run."));
+    assert_eq!(line(None, &["cd api", "cargo test"]), part);
+    assert_eq!(line(Some("/work/shop/api"), &["cargo test"]), part);
+    assert_eq!(line(Some("/work/shop/api"), &["cd ..", "cargo test"]), all);
+    assert_eq!(line(Some("/tmp"), &["cargo test"]), all);
+}
+
+#[test]
+fn a_run_in_one_folder_does_not_answer_for_another() {
+    let proof = Proof::begins(SessionId::new(), "Add coupons", at(0));
+    let mut proof = proof.works_in(Path::new("/work/shop"), None);
+    proof.hear(&edit(1, "a.rs"));
+    proof.hear(&ran(2, "cargo test", 101));
+    proof.hear(&ran(3, "cd api", 0));
+    proof.hear(&ran(4, "cargo test", 0));
+    let (tone, line) = told(&proof, Tongue::English);
+    assert_eq!(tone, Tone::Failed, "{line}");
+}
+
+#[test]
+fn a_check_of_the_project_without_a_single_test_did_not_pass() {
+    let payload = TracePayload::Gate {
+        check: "tests".to_owned(),
+        command: "cargo test".to_owned(),
+        status: GateStatus::Passed,
+        output: NO_TESTS.to_owned(),
+        ended: Some(Ended::Passed),
+    };
+    let proof = proof(&[edit(1, "a.rs"), event(2, TraceKind::GateCheck, payload)]);
+    let line = "Could not check. Not a single test ran.".to_owned();
+    assert_eq!(told(&proof, Tongue::English), (Tone::Unable, line));
 }

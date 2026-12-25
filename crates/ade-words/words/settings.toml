@@ -156,7 +156,19 @@ ru = "macOS может их не показать. Значок в Dock всё �
 
 [notifies]
 en = "When a session needs you and Usta is not in front"
-ru = "Когда сессия ждёт вас, а окно Usta не впереди"
+ru = "Когда сессия ждёт вас, а вы не в Usta"
+
+[sounds]
+en = "Sounds"
+ru = "Звуки"
+
+[sounds_when]
+en = "When a session needs you, stops or is ready and you look at another one"
+ru = "Когда сессия ждёт вас, остановилась или готова, а вы смотрите на другую"
+
+[listen]
+en = "Listen"
+ru = "Послушать"
 
 [reduce_motion]
 en = "Reduce motion"
@@ -168,7 +180,7 @@ ru = "Как в macOS"
 
 [follows_macos]
 en = "Follows macOS until it is changed here"
-ru = "Как в macOS, пока не изменить здесь"
+ru = "Как в macOS, пока не измените здесь"
 
 [shortcuts]
 en = "Shortcuts"

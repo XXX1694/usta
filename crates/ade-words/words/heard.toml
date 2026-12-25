@@ -358,7 +358,7 @@ ru = "Ждёт места: занято устройств: {going}, впере�
 [this_mac_runs]
 with = ["simulators", "emulators", "pages"]
 en = "This Mac runs about {simulators}, {emulators} or {pages} at once, in half of its memory."
-ru = "Этот Mac в половине памяти держит сразу: {simulators}, {emulators} или {pages}."
+ru = "В половину памяти этого Mac помещается сразу: {simulators}, {emulators} или {pages}."
 
 [simulators]
 with = ["n: count"]
@@ -388,7 +388,7 @@ ru = "Нажать: {aim}"
 [step_type_into]
 with = ["quoted", "aim"]
 en = "Type {quoted} into {aim}"
-ru = "Ввести {quoted}: {aim}"
+ru = "Ввести в {aim}: {quoted}"
 
 [step_type]
 with = ["quoted"]

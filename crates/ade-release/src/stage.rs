@@ -6,7 +6,9 @@ use ade_core::disk;
 use crate::bundle::{Info, is_a_folder, plist_value, weight};
 use crate::fault::Fault;
 use crate::fetch::Going;
+use crate::hold::is_held;
 use crate::image::Image;
+use crate::kept_apart::came_from_the_internet;
 use crate::offer::Offer;
 use crate::place::Place;
 use crate::proof::Signer;
@@ -33,12 +35,13 @@ pub fn stage(
     room: &Path,
     going: &Going,
 ) -> Result<Staged, Fault> {
-    let opened = Image::open(image, room)?;
+    let opened = Image::open(image, room, signer)?;
     let app = opened.app()?;
     let beside = place.beside();
     let staged = copied(&app, &beside, place)
         .and_then(|()| going.goes_on())
-        .and_then(|()| proven(&beside, offer, place, signer));
+        .and_then(|()| proven(&beside, offer, place, signer))
+        .and_then(|staged| going.goes_on().map(|()| staged));
     if staged.is_err() {
         clear(&beside);
     }
@@ -46,26 +49,27 @@ pub fn stage(
 }
 
 pub fn examine(image: &Path, offer: &Offer, signer: &Signer, room: &Path) -> Result<(), Fault> {
-    let opened = Image::open(image, room)?;
+    let opened = Image::open(image, room, signer)?;
     let app = opened.app()?;
     signer.proves(&app)?;
     match Info::of(&app)?.release == offer.release {
-        true => Ok(()),
+        true => came_from_the_internet(image),
         false => Err(Fault::AnotherVersion),
     }
 }
 
-pub(crate) fn clear(beside: &Path) {
-    if is_a_folder(beside) {
-        fs::remove_dir_all(beside).ok();
-    } else {
+pub(crate) fn clear(beside: &Path) -> bool {
+    if !is_a_folder(beside) {
         fs::remove_file(beside).ok();
+    } else if !is_held(beside) {
+        fs::remove_dir_all(beside).ok();
     }
+    fs::symlink_metadata(beside).is_err()
 }
 
 fn copied(app: &Path, beside: &Path, place: &Place) -> Result<(), Fault> {
-    clear(beside);
     let folder = place.folder();
+    let is_free = clear(beside);
     let needs = weight(app).saturating_add(SPARE);
     let has_room = || disk::free_space(folder).is_none_or(|free| free >= needs);
     let no_room = Fault::NoRoom {
@@ -74,6 +78,11 @@ fn copied(app: &Path, beside: &Path, place: &Place) -> Result<(), Fault> {
     };
     if !has_room() {
         return Err(no_room);
+    }
+    if !is_free || fs::create_dir(beside).is_err() {
+        return Err(Fault::Taken {
+            folder: folder.to_owned(),
+        });
     }
     let done = tool::succeeds("ditto", DITTO, &[], &[app, beside]);
     done.map_err(|_| match has_room() {

@@ -130,6 +130,9 @@ fn what_is_not_shown_whole_or_cannot_be_undone_is_not_allowed_beside(cx: &mut Te
         ("git push origin main", true),
         ("rm -rf old", false),
         ("git push --force origin main", false),
+        ("rm -rf \"$(pwd)/build\"", false),
+        ("git push --force origin `git branch --show-current`", false),
+        ("psql shop <<EOF\nDROP TABLE orders;\nEOF", false),
     ] {
         set.asks_for(card, command);
         set.rest();
