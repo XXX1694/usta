@@ -16,7 +16,9 @@ use crate::tokens::{press, size, space};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
-const LANGUAGES: [(&str, fn() -> &'static str); 7] = [
+type Named = (&'static str, fn() -> &'static str);
+
+const LANGUAGES: [Named; 7] = [
     ("en", say::board::english),
     ("ru", say::board::russian),
     ("kk", say::board::kazakh),
