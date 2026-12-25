@@ -108,8 +108,10 @@ impl Holder {
             window: self.window,
         });
         says(&mut to, &hello).await?;
-        let Some(ToWindow::Welcome(welcome)) = told.recv().await else {
-            return Err(io::ErrorKind::UnexpectedEof.into());
+        let welcome = match told.recv().await {
+            Some(ToWindow::Welcome(welcome)) => welcome,
+            Some(ToWindow::Refused(refusal)) => return Err(io::Error::other(refusal.why)),
+            _ => return Err(io::ErrorKind::UnexpectedEof.into()),
         };
         self.tells.send_replace(None);
         if std::mem::replace(&mut self.is_back, true) {
