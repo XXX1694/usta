@@ -11,12 +11,13 @@ use crate::support::settings::click;
 use crate::support::stored::{Stand, files, stand, stand_at_a_host};
 use crate::support::{self, frame, wait_until};
 
-fn hurt(file: &Path) {
+pub fn hurt(file: &Path) {
     let damage = "PRAGMA writable_schema=ON; \
                   UPDATE sqlite_master SET rootpage=99999 WHERE name='trace_events'; \
                   PRAGMA schema_version=4242;";
     let hurt = std::process::Command::new("/usr/bin/sqlite3")
         .arg("-unsafe-testing")
+        .args(["-cmd", ".timeout 60000"])
         .arg(file)
         .arg(damage)
         .status()

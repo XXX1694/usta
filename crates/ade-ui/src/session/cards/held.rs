@@ -133,6 +133,24 @@ struct Waiting {
     seen: Cell<Option<bool>>,
 }
 
+pub(in super::super) struct LastSeen {
+    card: EventId,
+    hands: Hands,
+}
+
+impl LastSeen {
+    pub(super) fn held(&self, card: EventId) -> Option<&Held> {
+        match &self.hands {
+            Hands::Permission { held, .. } if self.card == card => Some(held),
+            _ => None,
+        }
+    }
+
+    pub(super) fn is_of(&self, card: EventId) -> bool {
+        self.card == card
+    }
+}
+
 #[derive(Default)]
 pub(in super::super) struct HeldCards(HashMap<EventId, Waiting>);
 
@@ -214,8 +232,12 @@ impl HeldCards {
             .map(|(id, _)| *id)
     }
 
-    pub(super) fn forget(&mut self, card: EventId) {
-        self.0.remove(&card);
+    pub(super) fn let_go(&mut self, card: EventId) -> Option<LastSeen> {
+        let waiting = self.0.remove(&card)?;
+        Some(LastSeen {
+            card,
+            hands: waiting.hands,
+        })
     }
 
     pub(in super::super) fn forget_session(&mut self, session: SessionId) {

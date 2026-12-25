@@ -17,6 +17,9 @@ pub(crate) const ASK_SECONDS: u32 = 3_600;
 const MODES: [&str; 5] = ["ask", "guard", "keep", "notify", "status"];
 const NOT_CHECKED: &str = "Usta could not finish checking this call, so the call did not run. \
 Do the same once more.";
+const NOBODY_CHECKS: &str = "Usta is gone, so nobody checked this call and it did not run. \
+Stop here and wait for the person.";
+const TRIES_AT_A_SOCKET: u32 = 8;
 const PAUSE_SECONDS: u32 = 10;
 const MOST_SILENT: u32 = 3;
 const GUARD_SECONDS: u32 = 2;
@@ -28,6 +31,7 @@ const SILENCE_IS_FORGOTTEN: u32 = 600;
 const CURL_TIMED_OUT: u8 = 28;
 const CURL_WAS_REFUSED: u8 = 22;
 const CURL_LOST_USTA: &str = "7|52|55|56";
+const CURL_FOUND_NOBODY: u8 = 7;
 const TRIES_OF_A_QUESTION: u32 = 300;
 const TRIES_OF_A_GUARD: u32 = 10;
 const TRIES_OF_A_NOTE: u32 = 5;
@@ -97,7 +101,6 @@ impl Forwarder {
         let is_ours = fs::read_to_string(&self.endpoint).is_ok_and(|text| text == ours)
             && !fs::read_to_string(&self.pass).is_ok_and(is_anothers);
         if is_ours {
-            doorstep.is_left();
             let _ = fs::remove_file(&self.endpoint);
             let _ = fs::remove_file(&self.pass);
             self.forget_marks();
@@ -164,6 +167,7 @@ fn script(endpoint: &Path, pass: &Path) -> String {
     let endpoint = quote(&endpoint.to_string_lossy());
     let pass = quote(&pass.to_string_lossy());
     let refusal = quote(&denied(NOT_CHECKED).to_string());
+    let nobody = quote(&denied(NOBODY_CHECKS).to_string());
     format!(
         r#"#!/bin/sh
 [ -n "${{{SESSION_VARIABLE}:-}}" ] || exit 0
@@ -242,6 +246,23 @@ counts_the_silence() {{
   echo "$now $silence" > "$unheard.$$" && mv -f "$unheard.$$" "$unheard"
 }}
 
+lets_go() {{
+  door=
+  [ ! -r "$endpoint" ] || IFS= read -r door < "$endpoint"
+  case "$1:$door" in
+  "guard PreToolUse:/"*) printf '%s' {nobody} ;;
+  esac
+  exit 0
+}}
+
+sends() {{
+  if [ -z "$socket" ]; then
+    call "$@"
+  else
+    printf '%s' "$body" | call "$@"
+  fi
+}}
+
 waits_for_usta() {{
   until finds_usta; do
     tries=$((tries + 1))
@@ -304,9 +325,17 @@ keep) route=ask limit={KEEP_SECONDS} patience={TRIES_OF_A_GUARD} ;;
 status) limit=2 patience=1 ;;
 esac
 [ "$1" = notify ] || ! is_recent "$stalled" || exit 0
-waits_for_usta "$patience" || exit 0
-answer="$(call "$limit" "$route/${{2:-}}")"
+waits_for_usta "$patience" || lets_go "$1 ${{2:-}}"
+[ -z "$socket" ] || body="$(cat)"
+answer="$(sends "$limit" "$route/${{2:-}}")"
 code=$?
+again=0
+while [ $code = {CURL_FOUND_NOBODY} ] && [ -n "$socket" ] && [ "$again" -lt {TRIES_AT_A_SOCKET} ] && finds_usta; do
+  again=$((again + 1))
+  sleep 0.1
+  answer="$(sends "$limit" "$route/${{2:-}}")"
+  code=$?
+done
 if [ $code = {CURL_TIMED_OUT} ]; then
   reached="$("$curl" -q --noproxy '*' ${{socket:+--unix-socket "$socket"}} -s -f -o /dev/null -m 1 -w '%{{time_connect}}' -H "@$pass" "$usta/alive")"
   case "$?:$reached" in
@@ -317,7 +346,7 @@ if [ $code = {CURL_TIMED_OUT} ]; then
   esac
 fi
 if [ $code != 0 ]; then
-  finds_usta || exit 0
+  finds_usta || lets_go "$1 ${{2:-}}"
   [ "$1 ${{2:-}}" = "guard PreToolUse" ] || guards=no
   [ "$guards$code" != no{CURL_WAS_REFUSED} ] || exit 0
   counts_the_silence

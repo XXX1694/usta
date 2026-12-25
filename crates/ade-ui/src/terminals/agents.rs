@@ -1,5 +1,5 @@
 use ade_core::{AgentKind, ProjectId, SessionId, TaskSession};
-use ade_terminal::Command;
+use ade_terminal::{Command, SpawnOptions};
 use gpui_kit::{App, Context, Entity, Window};
 
 use ade_bridge::readiness::{CliVersion, Installed};
@@ -10,6 +10,8 @@ use super::run::PUSH_TAB;
 use super::{Launch, TabId, Terminals};
 use crate::prefs;
 use crate::terminal::TerminalView;
+
+const HISTORY_BESIDE_THE_CHAT: usize = 3_000;
 
 type Variable = (&'static str, &'static str);
 
@@ -63,6 +65,25 @@ impl Origin {
 }
 
 impl Terminals {
+    pub(super) fn options(&self, session: SessionId, launch: &Launch) -> SpawnOptions {
+        let mut options = SpawnOptions::new(launch.command.clone()).in_directory(&launch.directory);
+        if launch.origin.is_told_in_the_chat() {
+            options = options.with_scrollback(HISTORY_BESIDE_THE_CHAT);
+        }
+        if launch.origin.is_agent() {
+            options = options.with_env(ade_bridge::SESSION_VARIABLE, session.to_string());
+        }
+        if let Some(home) = std::env::home_dir().filter(|_| self.shared_caches.contains(&session)) {
+            for (name, value) in ade_git::cache_env(&home) {
+                options = options.with_env(name, value);
+            }
+        }
+        for (name, model) in self.pins(&launch.origin) {
+            options = options.with_env(*name, *model);
+        }
+        options
+    }
+
     pub fn offer_tools(&mut self, tools: ToolServer) {
         self.tools = Some(tools);
     }

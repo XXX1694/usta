@@ -27,6 +27,10 @@ ru = "Рабочая копия занята другой сессией. Воз
 en = "The worktree was removed, its branch is still there"
 ru = "Рабочая копия удалена, её ветка на месте"
 
+[waits_for_you]
+en = "Waiting for your answer"
+ru = "Ждёт вашего ответа"
+
 [working]
 en = "Working"
 ru = "Работает"

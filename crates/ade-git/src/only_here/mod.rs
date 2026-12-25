@@ -124,6 +124,10 @@ impl<'a> Sieve<'a> {
         Ok(self.entries()?.iter().any(|path| self.keeps(path)))
     }
 
+    pub(crate) fn brought_it_so(&self, path: &Path) -> bool {
+        self.brought.holds_a_file(path, &self.slot.join(path))
+    }
+
     pub(crate) fn keeps(&self, path: &Path) -> bool {
         match self.is_a_build(path) {
             true => !nested::with_work_in(&self.slot.join(path)).is_empty(),
@@ -233,7 +237,7 @@ impl<'a> Sieve<'a> {
             false => made::is_file(place),
         };
         is_made
-            || self.brought.holds_untouched(path, meta)
+            || self.brought.holds_untouched(path, place, meta)
             || is_same(place, meta, &self.project.join(path))
     }
 }
