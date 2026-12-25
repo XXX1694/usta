@@ -1,0 +1,107 @@
+[search]
+en = "Search"
+ru = "Поиск"
+
+[archived]
+en = "Archived"
+ru = "Архив"
+
+[show_more]
+en = "Show more"
+ru = "Показать ещё"
+
+[earlier_sessions]
+en = "Earlier sessions"
+ru = "Прошлые сессии"
+
+[count_earlier]
+with = ["n: count"]
+en = { one = "{n} earlier", other = "{n} earlier" }
+ru = { one = "{n} прошлая", few = "{n} прошлые", many = "{n} прошлых" }
+
+[five_hours]
+en = "5h"
+ru = "5\u00A0ч"
+
+[week]
+en = "Week"
+ru = "Неделя"
+
+[five_hours_used]
+with = ["percent"]
+en = "{percent}% of the 5-hour limit"
+ru = "{percent}% лимита на 5 часов"
+
+[five_hours_used_until]
+with = ["percent", "at"]
+en = "{percent}% of the 5-hour limit, resets {at}"
+ru = "{percent}% лимита на 5 часов, сброс в {at}"
+
+[week_used]
+with = ["percent"]
+en = "{percent}% of the weekly limit"
+ru = "{percent}% лимита на неделю"
+
+[week_used_until]
+with = ["percent", "at"]
+en = "{percent}% of the weekly limit, resets {at}"
+ru = "{percent}% лимита на неделю, сброс в {at}"
+
+[nearly_spent]
+with = ["window", "percent", "at"]
+en = "{window} {percent}%, resets {at}"
+ru = "{window} {percent}%, сброс в {at}"
+
+[missed]
+with = ["n: count"]
+en = { one = "{n} update missed", other = "{n} updates missed" }
+ru = { one = "Пропущено {n} событие", few = "Пропущено {n} события", many = "Пропущено {n} событий" }
+
+[new_version]
+en = "New version"
+ru = "Новая версия"
+
+[opens_the_download_page]
+with = ["name"]
+en = "Usta {name}. Opens the download page"
+ru = "Usta {name}. Откроет страницу загрузки"
+
+[project_actions]
+en = "Project actions"
+ru = "Действия с проектом"
+
+[project_settings]
+en = "Project settings"
+ru = "Настройки проекта"
+
+[change_folder]
+en = "Change folder…"
+ru = "Сменить папку…"
+
+[move_up]
+en = "Move up"
+ru = "Поднять"
+
+[move_down]
+en = "Move down"
+ru = "Опустить"
+
+[hooks_installed]
+en = "Claude Code hooks installed"
+ru = "Хуки Claude Code установлены"
+
+[install_hooks]
+en = "Install Claude Code hooks"
+ru = "Установить хуки Claude Code"
+
+[hooks_unreadable]
+en = "Claude Code settings cannot be read"
+ru = "Настройки Claude Code не читаются"
+
+[hooks_off]
+en = "Claude Code hooks are off"
+ru = "Хуки Claude Code выключены"
+
+[remove_from_usta]
+en = "Remove from Usta…"
+ru = "Убрать из Usta…"

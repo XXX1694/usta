@@ -1,14 +1,14 @@
 use std::time::Duration;
 
 use ade_core::AgentStatus;
-use ade_ui::{ids, quit};
+use ade_ui::ids;
 use gpui_kit::TestAppContext;
 
 use crate::support::agent::{write, written};
 use crate::support::failing::{Stage, shows};
 use crate::support::kept::{kept, open};
 use crate::support::mac::until;
-use crate::support::{self, cockpit, frame, open_session, session};
+use crate::support::{self, cockpit, frame, open_session, quitting_warns, session};
 
 const HANDS_REST: Duration = Duration::from_secs(1);
 
@@ -38,7 +38,9 @@ fn a_draft_and_the_queue_come_back_with_their_session(cx: &mut TestAppContext) {
                     words.queued == ["then add tests"] && !words.text.is_empty()
                 })
             });
-            let warned = cx.update(|_, cx| quit::blocker(&desk.cockpit, cx)).unwrap();
+            let warned = cx
+                .update(|_, cx| quitting_warns(&desk.cockpit, cx))
+                .unwrap();
             assert!(!warned.contains("queued"), "nothing is lost: {warned}");
             id
         };

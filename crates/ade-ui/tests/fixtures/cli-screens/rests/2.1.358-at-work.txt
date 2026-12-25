@@ -1,0 +1,40 @@
+
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Haiku 5.5 · Claude Pro  
+ ▝▝   ▝▝   ~/work/harbor_app/tools/release/checks/ever__
+
+
+❯ Use the AskUserQuestion tool once with exactly one question: "Tea or coffee?" with options "Tea"
+  and "Coffee". After the answer, reply with only the chosen word. Do nothing else, use no other
+  tools.
+
+⏺ Answered Claude's questions:
+  ⎿  · Tea or coffee? → Coffee
+  ⎿  Allowed by PermissionRequest hook
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+· Galloping… (Running the project's checks in Usta… 1/3 · 5s · ↓ 244 tokens)
+                                                                                         @/"""\@
+──────────────────────────────────────────────────────────────────────────────────────   |     |
+❯                                                                                       /^\___/^\
+────────────────────────────────────────────────────────────────────────────────────── <( · ω · )>
+  Haiku 5.5 · 9% context                                                                ("")_("")o
+  ⏸ manual mode on · esc to interrupt · ← 1 agent                                         Pebbles

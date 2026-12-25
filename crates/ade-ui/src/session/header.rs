@@ -33,7 +33,7 @@ impl SessionView {
         let corner = if view.sidebar_shown() {
             Pixels::ZERO
         } else {
-            layout::CORNER_ROOM
+            layout::CORNER_ROOM.px()
         };
         let wide = self.room.get();
         let room = composer::room(wide - corner - layout::HEAD_TAKES);
@@ -195,5 +195,5 @@ fn checks_sign(session: &TaskSession, cx: &App) -> Option<impl IntoElement + use
     let (icon, tint) = gate_sign(status, cx);
     let ink = tint.unwrap_or(cx.theme().muted_foreground);
     let id = ids::SESSION_CHECKS.into();
-    Some(emblem(id, icon, gate_label(status), size::KEY, ink).test_support())
+    Some(emblem(id, icon, gate_label(status), size::KEY.px(), ink).test_support())
 }

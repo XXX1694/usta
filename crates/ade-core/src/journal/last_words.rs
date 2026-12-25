@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use super::desk::Count;
+use super::tail::{TAIL, put};
 
 const DEADLY: [c_int; 6] = [
     libc::SIGSEGV,
@@ -19,6 +20,7 @@ const DEADLY: [c_int; 6] = [
 ];
 const NOWHERE: c_int = -1;
 const LOOKS: u32 = 300;
+const LOOKS_AT_THE_FIRST: u32 = 2_000;
 const WORDS: &[u8] = b"Usta was ended by signal ";
 
 static A_MILLISECOND: libc::timespec = libc::timespec {
@@ -27,6 +29,7 @@ static A_MILLISECOND: libc::timespec = libc::timespec {
 };
 static PLACE: AtomicI32 = AtomicI32::new(NOWHERE);
 static NOTHING: OnceLock<File> = OnceLock::new();
+static IS_HEARD: AtomicBool = AtomicBool::new(false);
 static IS_TOLD: AtomicBool = AtomicBool::new(false);
 static COUNT: OnceLock<Arc<Count>> = OnceLock::new();
 
@@ -71,21 +74,37 @@ fn answer(signal: c_int, by: libc::sighandler_t) {
 }
 
 extern "C" fn heard(signal: c_int) {
-    let is_first = !IS_TOLD.swap(true, Ordering::SeqCst);
-    for _ in 0..LOOKS {
-        if is_first && COUNT.get().is_none_or(|count| count.is_even()) {
-            break;
-        }
-        unsafe { libc::nanosleep(&raw const A_MILLISECOND, ptr::null_mut()) };
-    }
-    if is_first {
+    if IS_HEARD.swap(true, Ordering::SeqCst) {
+        looks_until(LOOKS_AT_THE_FIRST, || IS_TOLD.load(Ordering::SeqCst));
+    } else {
+        looks_until(LOOKS, || COUNT.get().is_none_or(|count| count.is_even()));
+        TAIL.close();
         tell(signal);
+        IS_TOLD.store(true, Ordering::SeqCst);
     }
     answer(signal, libc::SIG_DFL);
     unsafe { libc::raise(signal) };
 }
 
+fn looks_until(most: u32, is_over: impl Fn() -> bool) {
+    for _ in 0..most {
+        if is_over() {
+            return;
+        }
+        unsafe { libc::nanosleep(&raw const A_MILLISECOND, ptr::null_mut()) };
+    }
+}
+
+pub(super) fn tell_what_waits() {
+    let place = PLACE.load(Ordering::SeqCst);
+    let waiting = COUNT.get().map_or(0, |count| count.waiting());
+    if place != NOWHERE && waiting > 0 {
+        TAIL.tell(place, waiting);
+    }
+}
+
 fn tell(signal: c_int) {
+    tell_what_waits();
     let place = PLACE.load(Ordering::SeqCst);
     if place == NOWHERE {
         return;
@@ -94,6 +113,6 @@ fn tell(signal: c_int) {
     let number = [digit(signal / 10), digit(signal), b'\n'];
     let number = &number[usize::from(signal < 10)..];
     for words in [WORDS, number] {
-        unsafe { libc::write(place, words.as_ptr().cast(), words.len()) };
+        put(place, words);
     }
 }

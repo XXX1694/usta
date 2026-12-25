@@ -1,5 +1,6 @@
 mod dialogs;
 
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenu, PopupMenuItem};
@@ -10,15 +11,7 @@ use gpui_kit::{Anchor, App, Context, Div, Entity, MouseButton, Window};
 use crate::cockpit::Cockpit;
 use crate::ids;
 
-const RENAME: &str = "Rename…";
-const PIN: &str = "Pin";
-const UNPIN: &str = "Unpin";
-const END: &str = "End session";
-const RESUME: &str = "Resume";
-const ARCHIVE: &str = "Archive";
-const UNARCHIVE: &str = "Unarchive";
-const DELETE: &str = "Delete…";
-const MORE: &str = "Session actions";
+pub(crate) use dialogs::end_after_a_question;
 
 pub fn menu(
     cockpit: &Entity<Cockpit>,
@@ -37,7 +30,7 @@ pub fn more(cockpit: &Entity<Cockpit>, id: ade_core::SessionId, place: &'static 
                 .ghost()
                 .xsmall()
                 .icon(IconName::Ellipsis)
-                .tooltip(MORE)
+                .tooltip(say::session_menu::session_actions())
                 .dropdown_menu_with_anchor(Anchor::TopRight, menu(cockpit, id)),
         )
 }
@@ -59,14 +52,22 @@ fn items(
         || session.agent_session.is_some(),
         |_| view.can_resume(id, cx),
     );
-    let menu = menu.item(entry(RENAME, cockpit, move |cockpit, window, cx| {
-        dialogs::rename(&cockpit, id, window, cx);
-    }));
+    let menu = menu.item(entry(
+        say::session_menu::rename(),
+        cockpit,
+        move |cockpit, window, cx| {
+            dialogs::rename(&cockpit, id, window, cx);
+        },
+    ));
     let menu = if archived {
         menu
     } else {
         menu.item(entry(
-            if pinned { UNPIN } else { PIN },
+            if pinned {
+                say::session_menu::unpin()
+            } else {
+                say::session_menu::pin()
+            },
             cockpit,
             move |cockpit, _, cx| {
                 cockpit.update(cx, |cockpit, cx| cockpit.toggle_pin(id, cx));
@@ -74,23 +75,32 @@ fn items(
         ))
     };
     if running {
-        return menu
-            .separator()
-            .item(entry(END, cockpit, move |cockpit, window, cx| {
+        return menu.separator().item(entry(
+            say::commands::end_session(),
+            cockpit,
+            move |cockpit, window, cx| {
                 dialogs::end(&cockpit, id, window, cx);
-            }));
+            },
+        ));
     }
     menu.separator()
         .item(
-            entry(RESUME, cockpit, move |cockpit, window, cx| {
-                cockpit.update(cx, |cockpit, cx| {
-                    cockpit.resume_earlier(id, window, cx);
-                });
-            })
+            entry(
+                say::session_menu::resume(),
+                cockpit,
+                move |cockpit, window, cx| {
+                    cockpit.update(cx, |cockpit, cx| {
+                        cockpit.resume_earlier(id, window, cx);
+                    });
+                },
+            )
             .disabled(!resumable),
         )
         .item(entry(
-            if archived { UNARCHIVE } else { ARCHIVE },
+            match archived {
+                true => say::session_menu::unarchive(),
+                false => say::session_menu::archive(),
+            },
             cockpit,
             move |cockpit, _, cx| {
                 cockpit.update(cx, |cockpit, cx| cockpit.archive_session(id, !archived, cx));
@@ -98,9 +108,13 @@ fn items(
         ))
         .separator()
         .item(
-            entry(DELETE, cockpit, move |cockpit, window, cx| {
-                dialogs::delete(&cockpit, id, window, cx);
-            })
+            entry(
+                say::session_menu::delete(),
+                cockpit,
+                move |cockpit, window, cx| {
+                    dialogs::delete(&cockpit, id, window, cx);
+                },
+            )
             .danger(),
         )
 }

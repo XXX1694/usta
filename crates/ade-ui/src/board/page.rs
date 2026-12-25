@@ -17,7 +17,7 @@ use super::words::{Cell, cell};
 use super::{evidence, lanes, opening, past, table};
 use crate::cockpit::{CenterView, Cockpit};
 use crate::focus::Walk;
-use crate::glass::{Glass, Screen, Shown};
+use crate::glass::{Glass, Hides, Screen, Shown};
 use crate::home::center_width;
 use crate::tokens::{board, leaf, space};
 use crate::widgets::quiet;
@@ -87,6 +87,10 @@ impl BoardPage {
 
     pub fn screens(&self) -> impl Iterator<Item = &Entity<Screen>> {
         self.lanes.iter().filter_map(|lane| lane.screen.as_ref())
+    }
+
+    pub fn last_picture(&self, lane: usize) -> Option<&Arc<Shown>> {
+        self.lanes.get(lane)?.last.as_ref()
     }
 
     pub fn films(&self) -> impl Iterator<Item = &Entity<Film>> {
@@ -178,8 +182,11 @@ impl BoardPage {
                 let key = format!("{}-{at}", run.id);
                 let (platform, live, news) = (view.platform(), view.live().clone(), view.news());
                 let id = view.id().to_owned();
+                let curtain = lane.curtain.clone();
+                let hides: Hides = Arc::new(move |taken| curtain.hides(taken));
                 known.screen = Some(cx.new(|cx| {
-                    let mut screen = Screen::new(key, platform, live, &Glass::best(), window, cx);
+                    let pane = Glass::best().face_until(&live, platform, hides);
+                    let mut screen = Screen::over(pane, key, live, window, cx);
                     screen.stand_alone(cx);
                     screen.stand_at(at, true, cx);
                     screen.hear_agents(&id, news, cx);

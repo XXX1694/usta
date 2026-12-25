@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::{Recorder, Store, StoreAsk, StoreError, StoreTrouble};
+use ade_core::{Recorder, Store, StoreAsk, StoreError, StoreTrouble, Writes};
 use ade_host::Link;
 use tokio::sync::watch;
 
@@ -36,10 +36,24 @@ impl Keeps {
         }
     }
 
+    pub fn writes(&self) -> Writes {
+        match self {
+            Keeps::Own(recorder) => recorder.writes(),
+            Keeps::AtTheHost(link) => link.store_writes(),
+        }
+    }
+
+    pub fn unsaved(&self) -> usize {
+        match self {
+            Keeps::Own(recorder) => recorder.unsaved(),
+            Keeps::AtTheHost(_) => 0,
+        }
+    }
+
     pub async fn flush(&self) -> bool {
         match self {
             Keeps::Own(recorder) => recorder.flush().await,
-            Keeps::AtTheHost(link) => link.settles().await,
+            Keeps::AtTheHost(link) => link.store_writes().flush().await,
         }
     }
 

@@ -58,7 +58,7 @@ impl Sheet {
             Sheet::Plain => room - self.text_left(room) - space::S4,
             Sheet::Inner => room,
         };
-        free.min(sheet::MEASURE)
+        free.min(sheet::MEASURE.px())
     }
 
     pub(crate) fn row(self, note: Option<AnyElement>, body: impl IntoElement) -> Div {
@@ -70,7 +70,7 @@ impl Sheet {
                 .pl(sheet::LANE_EDGE)
                 .pr(space::S4)
                 .gap(sheet::LANE_GAP)
-                .child(lane(sheet::LANE, note))
+                .child(lane(sheet::LANE.px(), note))
                 .child(
                     div()
                         .flex_1()
@@ -84,7 +84,7 @@ impl Sheet {
                     .mx_auto()
                     .items_start()
                     .gap(sheet::GAP)
-                    .child(lane(sheet::MARGIN, note))
+                    .child(lane(sheet::MARGIN.px(), note))
                     .child(div().flex_1().min_w_0().child(body)),
             ),
         }

@@ -38,7 +38,7 @@ impl House {
         std::fs::create_dir_all(&place.folder).unwrap();
         let bus = EventBus::new(64);
         let (own, heard) = (place.clone(), bus.clone());
-        let host = tokio::spawn(async move { run(&own, heard, PATIENCE, || {}).await });
+        let host = tokio::spawn(async move { run(&own, None, heard, PATIENCE, || {}).await });
         while UnixStream::connect(&place.socket).await.is_err() {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }

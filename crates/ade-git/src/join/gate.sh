@@ -1,14 +1,32 @@
 #!/bin/sh
 name=${0##*/}
 own="$USTA_HOOKS/$name"
-if [ "$name" != reference-transaction ]; then
-    case $name in pre-merge-commit | prepare-commit-msg | commit-msg) : >"$USTA_GATE/came" ;; esac
-    exec "$own" "$@"
-fi
+lock=$USTA_LOCK
+read -r theirs <"$USTA_GATE/theirs"
+
+another_merge_stands() {
+    mark=
+    read -r mark 2>/dev/null <"${lock%index.lock}MERGE_HEAD"
+    [ -n "$mark" ] && [ "$mark" != "$theirs" ]
+}
+
+case $name in
+reference-transaction) ;;
+pre-merge-commit | prepare-commit-msg | commit-msg)
+    : >"$USTA_GATE/came"
+    "$own" "$@"
+    code=$?
+    if another_merge_stands; then
+        : >"$USTA_GATE/refused"
+        kill -INT "$PPID"
+        exit 1
+    fi
+    exit "$code"
+    ;;
+*) exec "$own" "$@" ;;
+esac
 
 read -r head <"$USTA_GATE/head"
-read -r theirs <"$USTA_GATE/theirs"
-lock=$USTA_LOCK
 moves=
 is_ours=
 while read -r old new ref; do

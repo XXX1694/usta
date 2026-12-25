@@ -127,6 +127,13 @@ async fn works(
             (Errand::Tells(_, BusEvent::Change(id, change)), Ok(ledger)) => {
                 ledger.changes(id, &change).await;
             }
+            (Errand::Tells(arrives, BusEvent::Session(session)), Ok(ledger)) => {
+                if ledger.knows(session.id).await {
+                    tracing::warn!("a window sent the copy of a session the host knows");
+                } else {
+                    arrives.publish(BusEvent::Session(session));
+                }
+            }
             (Errand::Tells(arrives, event), _) => {
                 arrives.publish(event);
             }

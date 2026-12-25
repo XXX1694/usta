@@ -80,7 +80,7 @@ fn is_shown_whole(text: &str, width: Pixels, window: &Window, cx: &App) -> bool 
     let system = window.text_system();
     let lines = system.shape_text(
         text.to_owned().into(),
-        face::META,
+        face::META.px(),
         &[run],
         Some(width),
         None,
@@ -191,7 +191,7 @@ impl TeamView {
             let ask = asks.find(|ask| Some(ask.id) == beside)?;
             Some((member, ask))
         })?;
-        let sign = mark(member, size::TITLE_LINE, cx);
+        let sign = mark(member, size::TITLE_LINE.px(), cx);
         let name = cast.name(member.key());
         self.ask_card(ask, sign, &name, window, cx)
     }

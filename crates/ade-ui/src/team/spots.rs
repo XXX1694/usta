@@ -43,8 +43,10 @@ fn room_for_the_dot() -> f32 {
 
 fn place(bar_starts: f32, wide: f32, asks: f32, lanes: Lanes) -> Spot {
     let lead = room_for_the_dot() * asks;
-    let last = lanes.right - team::BAR_PAD - lead - wide;
-    let dot = (bar_starts + team::BAR_PAD).min(last).max(lanes.left);
+    let last = lanes.right - team::BAR_PAD.points() - lead - wide;
+    let dot = (bar_starts + team::BAR_PAD.points())
+        .min(last)
+        .max(lanes.left);
     Spot {
         dot,
         name: dot + lead,
@@ -94,11 +96,11 @@ mod tests {
     #[test]
     fn a_name_starts_with_its_bar_and_never_leaves_the_lanes() {
         let at = |bar_starts: f32| place(bar_starts, 60.0, 0.0, LANES).name;
-        assert_eq!(at(100.0), 100.0 + team::BAR_PAD);
-        let last = LANES.right - team::BAR_PAD - 60.0;
+        assert_eq!(at(100.0), 100.0 + team::BAR_PAD.points());
+        let last = LANES.right - team::BAR_PAD.points() - 60.0;
         assert_eq!(at(405.0), last, "an agent that has only just come");
         assert_eq!(
-            at(last - team::BAR_PAD),
+            at(last - team::BAR_PAD.points()),
             last,
             "it goes over without a jump"
         );
@@ -108,7 +110,7 @@ mod tests {
     #[test]
     fn who_asks_makes_room_for_its_dot_before_the_name() {
         let asks = place(100.0, 60.0, 1.0, LANES);
-        assert_eq!(asks.dot, 100.0 + team::BAR_PAD);
+        assert_eq!(asks.dot, 100.0 + team::BAR_PAD.points());
         assert!(asks.name >= asks.dot + f32::from(size::DOT));
         let at_the_end = place(405.0, 60.0, 1.0, LANES);
         assert!(at_the_end.name + 60.0 <= LANES.right);

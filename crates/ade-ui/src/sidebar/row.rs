@@ -28,9 +28,9 @@ pub(super) fn height(session: &TaskSession, state: &CockpitState) -> Pixels {
     let is_ready = Flag::of(session) == Some(Flag::Ready);
     let tells = is_ready && signal::line(session, state, time::now()).is_some();
     if is_moving(session) || tells {
-        size::ROW_TWO
+        size::ROW_TWO.px()
     } else {
-        size::ROW
+        size::ROW.px()
     }
 }
 

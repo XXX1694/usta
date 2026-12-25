@@ -11,7 +11,7 @@ use tokio::sync::watch;
 use super::body::Family;
 use super::painter::{Painter, Stroke};
 use super::plain::decoded;
-use super::{Painted, Shown};
+use super::{Hides, Painted, Shown};
 
 use crate::tokens::waits;
 
@@ -32,6 +32,7 @@ struct Seat {
     pictures: Pictures,
     waiting: Option<Waiting>,
     aim: Aim,
+    hides: Hides,
     latest: Option<Arc<Picture>>,
     drawn: Option<(u64, Aim)>,
     shown: watch::Sender<Option<Arc<Shown>>>,
@@ -49,6 +50,7 @@ struct Opening {
     id: u64,
     pictures: Pictures,
     aim: Aim,
+    hides: Hides,
     shown: watch::Sender<Option<Arc<Shown>>>,
     trouble: watch::Sender<Trouble>,
 }
@@ -99,7 +101,7 @@ impl Desk {
         desk
     }
 
-    pub(super) fn open(&self, id: u64, pictures: Pictures, family: Family) -> Face {
+    pub(super) fn open(&self, id: u64, pictures: Pictures, family: Family, hides: Hides) -> Face {
         let (shown, seen) = watch::channel(None);
         let (trouble, heard) = watch::channel(None);
         let aim = Aim {
@@ -110,6 +112,7 @@ impl Desk {
             id,
             pictures,
             aim,
+            hides,
             shown,
             trouble,
         };
@@ -148,7 +151,8 @@ impl Desk {
             let orders = std::mem::take(&mut *locked(&self.orders));
             self.seat(orders, &mut seats, &mut painter);
             for (id, seat) in &mut seats {
-                if let Some(picture) = seat.newest(&waker) {
+                let newest = seat.newest(&waker);
+                if let Some(picture) = newest.filter(|it| !(seat.hides)(it.taken)) {
                     self.take_in(*id, seat, picture);
                 }
             }
@@ -163,6 +167,7 @@ impl Desk {
                 pictures: opening.pictures,
                 waiting: None,
                 aim: opening.aim,
+                hides: opening.hides,
                 latest: None,
                 drawn: None,
                 shown: opening.shown,

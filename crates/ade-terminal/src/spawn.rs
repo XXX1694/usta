@@ -9,7 +9,7 @@ use crate::error::TerminalError;
 use crate::grid_size::GridSize;
 use crate::locale;
 
-const DEFAULT_SCROLLBACK: usize = 10_000;
+pub const DEFAULT_SCROLLBACK: usize = 10_000;
 const HOST_VARIABLES: [&str; 2] = ["ALACRITTY_WINDOW_ID", "WINDOWID"];
 const BASE_ENV: [(&str, &str); 3] = [
     ("TERM", "xterm-256color"),
@@ -54,10 +54,24 @@ impl SpawnOptions {
         self
     }
 
+    pub fn with_scrollback(mut self, scrollback: usize) -> Self {
+        self.scrollback = scrollback;
+        self
+    }
+
     pub fn with_palette(mut self, palette: Palette) -> Self {
         self.palette = palette;
         self
     }
+}
+
+pub fn environment() -> Vec<(String, String)> {
+    let mut unset = inherited_session_variables();
+    unset.extend(HOST_VARIABLES.map(str::to_owned));
+    let all = std::env::vars_os();
+    let told =
+        all.filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)));
+    told.filter(|(name, _)| !unset.contains(name)).collect()
 }
 
 pub(crate) fn open(options: &SpawnOptions) -> Result<Pty, TerminalError> {

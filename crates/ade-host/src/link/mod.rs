@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use ade_bridge::Tools;
 use ade_core::{
-    Arrives, BusEvent, EventBus, SessionId, StoreAsk, StoreTrouble, TerminalId, WindowId,
+    Arrives, BusEvent, EventBus, SessionId, StoreAsk, StoreTrouble, TerminalId, WindowId, Writes,
 };
 use ade_terminal::{FarOrder, SpawnOptions, Terminal, TerminalEvent};
 use tokio::runtime::Handle;
@@ -17,7 +17,7 @@ use crate::place::Place;
 use crate::wire::{LedgerIs, NotWritten, Spawn, ToHost};
 use holder::{Ends, Holder, Kept, Order, held};
 use lent::Lent;
-use speech::Speech;
+use speech::{Answer, Speech};
 
 type Opened = (Terminal, mpsc::UnboundedReceiver<TerminalEvent>);
 
@@ -30,6 +30,8 @@ pub struct Link {
     missed: watch::Receiver<u64>,
     outage: watch::Receiver<Option<StoreTrouble>>,
     here: Option<Arrives>,
+    flushes: mpsc::UnboundedSender<oneshot::Sender<bool>>,
+    lost: watch::Receiver<Vec<BusEvent>>,
 }
 
 impl Link {
@@ -45,7 +47,15 @@ impl Link {
         let (tells_ledger, ledger) = watch::channel(LedgerIs::Opening { copies: false });
         let (tells_missed, missed) = watch::channel(0);
         let (tells_outage, outage) = watch::channel(None);
-        let speech = Speech::over(bus, tells_missed, tells_ledger.clone(), tells_outage);
+        let (tells_lost, lost) = watch::channel(Vec::new());
+        let (flushes, flushed) = mpsc::unbounded_channel();
+        let speech = Speech::over(
+            bus,
+            tells_missed,
+            tells_ledger.clone(),
+            tells_outage,
+            tells_lost,
+        );
         let here = speech.here();
         let ends = Ends::default();
         let holder = Holder {
@@ -54,6 +64,7 @@ impl Link {
             window,
             ends: Arc::clone(&ends),
             given,
+            flushed,
             tells,
             speech,
             lent: Lent::default(),
@@ -69,6 +80,8 @@ impl Link {
             missed,
             outage,
             here,
+            flushes,
+            lost,
         }
     }
 
@@ -92,9 +105,12 @@ impl Link {
         let _ = self.orders.send(Order::Lend(tools));
     }
 
-    pub async fn settles(&self) -> bool {
-        let (answer, settled) = oneshot::channel();
-        self.orders.send(Order::Settle(answer)).is_ok() && settled.await.is_ok()
+    pub fn store_writes(&self) -> Writes {
+        Writes::asked_through(self.flushes.clone())
+    }
+
+    pub fn lost(&self) -> watch::Receiver<Vec<BusEvent>> {
+        self.lost.clone()
     }
 
     pub fn ledger(&self) -> watch::Receiver<LedgerIs> {
@@ -107,7 +123,11 @@ impl Link {
 
     pub async fn writes(&self, ask: StoreAsk) -> Result<(), NotWritten> {
         let (answer, written) = oneshot::channel();
-        if self.orders.send(Order::Write(ask, answer)).is_err() {
+        if self
+            .orders
+            .send(Order::Write(ask, Answer::Written(answer)))
+            .is_err()
+        {
             return Err(NotWritten::nowhere());
         }
         written.await.unwrap_or_else(|_| Err(NotWritten::nowhere()))

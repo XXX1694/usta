@@ -14,10 +14,16 @@ pub enum LetterError {
     Broken(#[from] serde_json::Error),
 }
 
+struct Letter {
+    number: u64,
+    event: BusEvent,
+    written: Vec<u8>,
+}
+
 #[derive(Default)]
 pub struct Letters {
     last: u64,
-    unheard: VecDeque<(u64, Vec<u8>)>,
+    unheard: VecDeque<Letter>,
 }
 
 impl Letters {
@@ -27,7 +33,11 @@ impl Letters {
             return Err(LetterError::TooLong(written.len()));
         }
         self.last += 1;
-        self.unheard.push_back((self.last, written.clone()));
+        self.unheard.push_back(Letter {
+            number: self.last,
+            event: event.clone(),
+            written: written.clone(),
+        });
         Ok(ToHost::Publish(self.last, written))
     }
 
@@ -36,14 +46,22 @@ impl Letters {
     }
 
     pub fn were_heard(&mut self, up_to: u64) {
-        self.unheard.retain(|(number, _)| *number > up_to);
+        self.unheard.retain(|letter| letter.number > up_to);
+    }
+
+    pub fn was_refused(&mut self, number: u64) -> Option<BusEvent> {
+        let at = self
+            .unheard
+            .iter()
+            .position(|letter| letter.number == number)?;
+        self.unheard.remove(at).map(|letter| letter.event)
     }
 
     pub fn again(&mut self, heard: u64) -> Vec<ToHost> {
         self.were_heard(heard);
         let unheard = self.unheard.iter();
         unheard
-            .map(|(number, written)| ToHost::Publish(*number, written.clone()))
+            .map(|letter| ToHost::Publish(letter.number, letter.written.clone()))
             .collect()
     }
 }

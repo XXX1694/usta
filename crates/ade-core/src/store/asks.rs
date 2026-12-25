@@ -36,6 +36,7 @@ pub enum StoreAsk {
     ChangeOver {
         file: PathBuf,
     },
+    Flush,
 }
 
 impl Store {
@@ -51,6 +52,7 @@ impl Store {
                 new,
                 stay,
             } => self.rehouse_sessions(*project, old, new, stay).map(drop),
+            StoreAsk::Flush => Ok(()),
             StoreAsk::ChangeOver { file } => self.change_over(file, time::now()).map(drop),
         }
     }

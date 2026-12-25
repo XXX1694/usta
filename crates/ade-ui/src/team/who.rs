@@ -89,7 +89,7 @@ pub(super) fn mark(member: &Member, line: Pixels, cx: &App) -> AnyElement {
     slot.id(ids::team_role(member.key()))
         .role(Aria::Image)
         .aria_label(SharedString::from(capitalized(member.kind())))
-        .child(sign(member, size::ICON, ink(member.standing(), cx)))
+        .child(sign(member, size::ICON.px(), ink(member.standing(), cx)))
         .into_any_element()
 }
 
