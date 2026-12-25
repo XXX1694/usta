@@ -110,7 +110,7 @@ fn the_card_says_what_will_happen_and_where() {
         (
             "npx vercel --prod",
             "Wants to deploy to production. People may see this at once.",
-            "Хочет выкатить на production. Это сразу могут увидеть люди.",
+            "Хочет выкатить на боевой сервер. Это сразу могут увидеть люди.",
         ),
         (
             "RAILS_ENV=production rails db:migrate",

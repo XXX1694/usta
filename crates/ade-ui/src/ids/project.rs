@@ -28,7 +28,6 @@ pub const CHECK_FORM: &str = "check-form";
 pub const KIT_ADD: &str = "kit-add";
 pub const KIT_NEW: &str = "kit-new";
 pub const KIT_IMPORT: &str = "kit-import";
-pub const KIT_EMPTY: &str = "kit-empty";
 pub const KIT_NAME: &str = "kit-name";
 pub const KIT_DESCRIPTION: &str = "kit-description";
 pub const KIT_BODY: &str = "kit-body";

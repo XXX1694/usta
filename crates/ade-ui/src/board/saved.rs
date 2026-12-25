@@ -115,7 +115,12 @@ pub(crate) fn saved(
         .earlier()
         .iter()
         .take(board::EARLIER)
-        .map(|past| past::row(cockpit, past, today, cx).min_h(size::ROW_TWO))
+        .map(|past| {
+            past::entry(
+                past,
+                past::row(cockpit, past, today, cx).min_h(size::ROW_TWO),
+            )
+        })
         .collect();
     frame
         .child(page::section(leaf, say::board::scenarios(), rows, cx))

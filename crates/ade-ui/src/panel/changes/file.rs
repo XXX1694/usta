@@ -67,7 +67,8 @@ pub(super) fn file_section(
     cx: &Context<Panel>,
 ) -> AnyElement {
     let listed = listed(session, drawn, file, content);
-    let body = (!listed.viewed(panel)).then(|| hunks(panel, session, drawn, file, busy, cx));
+    let body = || hunks(panel, session, drawn, file, busy, cx);
+    let body = panel.folded(session, &file.path, listed.viewed(panel), body, cx);
     let menu = file_menu(&listed, drawn, busy, panel, cx).into_any_element();
     section(&listed, Some(menu), body, panel, cx)
 }

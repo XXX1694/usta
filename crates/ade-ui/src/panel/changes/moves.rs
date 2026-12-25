@@ -15,6 +15,7 @@ impl ReviewState {
         self.stood = None;
         self.parting = None;
         self.opening = None;
+        self.glides.stands_still();
     }
 
     fn moves(&self, cx: &App) -> bool {
@@ -22,6 +23,7 @@ impl ReviewState {
             || self.unfolds.moves(cx)
             || self.presses.moves(cx)
             || self.is_parting()
+            || self.glides.moves(cx)
     }
 
     fn is_parting(&self) -> bool {
@@ -79,6 +81,9 @@ impl Panel {
         let cockpit = self.cockpit.read(cx);
         if !cockpit.panel_shown() || cockpit.panel_tab() != PanelTab::Changes {
             self.review.stands_still();
+        }
+        if !cockpit.panel_shown() {
+            self.shown = None;
         }
     }
 }

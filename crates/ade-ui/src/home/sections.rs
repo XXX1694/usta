@@ -202,7 +202,7 @@ pub(super) fn items(
         let these = taken(key);
         if key == HomeKey::Review {
             let is_open = unfolded.contains(&Fold::Queue);
-            items.extend(queue::items(cockpit, columns.leaf, is_open, cx));
+            items.extend(queue::items(cockpit, columns, is_open, window, cx));
         }
         let mut over = queue::over(cockpit, away, key, columns.leaf, cx).peekable();
         if these.is_empty() && over.peek().is_none() {

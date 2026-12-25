@@ -6,6 +6,7 @@ mod drafts;
 mod file;
 mod footer;
 mod git;
+mod glide;
 mod head;
 mod index;
 mod lines;
@@ -50,6 +51,7 @@ use self::columns::Columns;
 use self::drafting::Form;
 use self::drafts::Draft;
 pub(super) use self::drafts::Written;
+use self::glide::Glides;
 use self::index::Index;
 use self::merging::Asks;
 use self::next::Foot;
@@ -105,6 +107,7 @@ pub(super) struct ReviewState {
     presses: Fold,
     stood: Option<(SessionId, Arc<GitView>)>,
     parting: Option<Parting>,
+    glides: Glides,
     page: ScrollHandle,
 }
 
@@ -166,6 +169,7 @@ impl ReviewState {
             presses: Fold::default(),
             stood: None,
             parting: None,
+            glides: Glides::default(),
             page: ScrollHandle::new(),
         }
     }
@@ -201,6 +205,7 @@ pub(super) fn changes(panel: &mut Panel, session: &TaskSession, cx: &Context<Pan
             let listed = panel.what_is_listed(&view, cx);
             panel.follow_files(session.id, Shown::Review(listed));
             panel.lead_to_the_wanted(session.id);
+            panel.glides_on(cx);
             panel.drop_a_stale_question(session.id, cx);
             let tip = tips::line(Tip::AskAboutALine, &panel.cockpit, cx);
             let review = git::review(panel, session, &view, &stands, cx);
@@ -217,6 +222,7 @@ pub(super) fn changes(panel: &mut Panel, session: &TaskSession, cx: &Context<Pan
             panel.review.stands_still();
             let files = panel.edited_files(session, cx);
             panel.follow_files(session.id, Shown::Edits(files.clone()));
+            panel.glides_on(cx);
             timeline::changes(panel, session, &files, cx)
         }
     }

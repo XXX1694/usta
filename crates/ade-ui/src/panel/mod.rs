@@ -13,6 +13,7 @@ mod verification;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
+use std::time::Instant;
 
 use ade_core::{SessionId, Surface, TaskSession};
 use ade_words as say;
@@ -26,10 +27,12 @@ use crate::cockpit::{Change, Cockpit, PanelTab, ShowFile};
 use crate::column_head::{self, Rule};
 use crate::ids;
 use crate::kept::kept;
+use crate::motion::{now, risen};
 use crate::segmented::{Segment, segmented_within};
 use crate::session::SessionView;
 use crate::team::TeamView;
-use crate::tokens::space;
+use crate::tokens::motion::WORDS_COME;
+use crate::tokens::{ease_out, space};
 use crate::widgets::quiet;
 
 pub struct Panel {
@@ -41,6 +44,8 @@ pub struct Panel {
     watched: Option<(EntityId, Subscription)>,
     live: Option<live::Live>,
     review: changes::ReviewState,
+    shown: Option<PanelTab>,
+    turned: Option<Instant>,
     team: Entity<TeamView>,
     services: Entity<ServicesView>,
     _subscriptions: [Subscription; 6],
@@ -99,10 +104,27 @@ impl Panel {
             watched: None,
             live: None,
             review: changes::ReviewState::new(window, cx),
+            shown: None,
+            turned: None,
             team,
             services,
             _subscriptions: [observer, chat, changes, docks, wanted, turned],
         }
+    }
+
+    fn comes(&mut self, tab: PanelTab, window: &Window, cx: &App) -> f32 {
+        let now = now(cx);
+        let before = self.shown.replace(tab);
+        if before != Some(tab) {
+            self.turned = before.map(|_| now);
+        }
+        let turned = self.turned.filter(|_| !cx.reduce_motion());
+        let passed = turned.map(|turned| now.saturating_duration_since(turned));
+        let Some(passed) = passed.filter(|passed| *passed < WORDS_COME) else {
+            return 1.0;
+        };
+        window.request_animation_frame();
+        ease_out(passed.as_secs_f32() / WORDS_COME.as_secs_f32())
     }
 
     fn watch_run(&mut self, cx: &mut Context<Self>) {
@@ -149,6 +171,7 @@ impl Panel {
         content: Option<u64>,
         cx: &mut Context<Self>,
     ) {
+        self.folds_a_file(session, &path, content.is_none(), cx);
         match content {
             Some(content) => self.viewed.insert((session, path), content),
             None => self.viewed.remove(&(session, path)),
@@ -193,6 +216,8 @@ impl Render for Panel {
             return quiet(say::panel::no_session_open(), cx).into_any_element();
         };
         let tab = view.panel_tab();
+        let comes = self.comes(tab, window, cx);
+        let view = self.cockpit.read(cx);
         let all: Rc<[PanelTab]> = view.panel_tabs(cx).collect();
         let selected = all
             .iter()
@@ -257,6 +282,7 @@ impl Render for Panel {
         let columns = is_a_review.then(|| self.way_of_columns(cx)).flatten();
         let whose = self.whose_it_is(&session, cx);
         let air = whose.is_none().then(|| div().flex_1());
+        let page = div().id(ids::PANEL_BODY).flex_1().min_h_0().child(body);
         v_flex()
             .size_full()
             .child(column_head::column_head(
@@ -269,7 +295,10 @@ impl Render for Panel {
                     .children(way),
                 cx,
             ))
-            .child(div().id(ids::PANEL_BODY).flex_1().min_h_0().child(body))
+            .child(match comes < 1.0 {
+                true => risen(page, comes),
+                false => page,
+            })
             .into_any_element()
     }
 }

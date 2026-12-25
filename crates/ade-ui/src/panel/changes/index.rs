@@ -77,11 +77,6 @@ impl Panel {
         self.review.index.turned.insert(session, opens);
         cx.notify();
     }
-
-    fn lead_to_a_file(&mut self, at: usize, cx: &mut Context<Self>) {
-        self.review.shelf.lead_to_the_file(at);
-        cx.notify();
-    }
 }
 
 fn row(

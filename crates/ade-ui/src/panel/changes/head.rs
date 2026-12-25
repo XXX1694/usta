@@ -131,6 +131,9 @@ fn head(
         .relative()
         .when(!file.pinned, |head| head.children(panel.sighted(stop)))
         .when(panel.is_lit(stop), |head| head.shadow(ring))
+        .when_some(panel.light_of(session, file.path, cx), |head, light| {
+            head.bg(light)
+        })
         .h(size::ROW_XL)
         .pl(space::S5)
         .pr(edge)

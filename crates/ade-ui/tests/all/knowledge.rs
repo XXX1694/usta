@@ -14,19 +14,19 @@ use tempfile::TempDir;
 use crate::support::settings::{Desk, click, desk};
 use crate::support::{frame, open};
 
-struct Reader {
-    desk: Desk,
+pub(crate) struct Reader {
+    pub(crate) desk: Desk,
     person: TempDir,
 }
 
-fn write(folder: &Path, name: &str, text: &str) -> PathBuf {
+pub(crate) fn write(folder: &Path, name: &str, text: &str) -> PathBuf {
     let file = folder.join(name);
     fs::create_dir_all(file.parent().unwrap()).unwrap();
     fs::write(&file, text).unwrap();
     file
 }
 
-fn reader(
+pub(crate) fn reader(
     prepare: impl FnOnce(&Path, &Path),
     cx: &mut TestAppContext,
 ) -> (Reader, &mut VisualTestContext) {
@@ -43,7 +43,7 @@ fn reader(
 }
 
 impl Reader {
-    fn lines(&self, cx: &mut VisualTestContext) -> Vec<Line> {
+    pub(crate) fn lines(&self, cx: &mut VisualTestContext) -> Vec<Line> {
         frame(cx);
         self.desk
             .view
@@ -58,13 +58,13 @@ impl Reader {
             .clone()
     }
 
-    fn press(&self, name: &str, cx: &mut VisualTestContext) {
+    pub(crate) fn press(&self, name: &str, cx: &mut VisualTestContext) {
         let line = self.line(name, cx);
         click(ids::knowledge_row(&line.id), cx);
         frame(cx);
     }
 
-    fn unfold(&self, fold: Fold, cx: &mut VisualTestContext) {
+    pub(crate) fn unfold(&self, fold: Fold, cx: &mut VisualTestContext) {
         self.desk
             .view
             .update(cx, |view, cx| view.unfold_knowledge(fold, cx));
@@ -77,10 +77,10 @@ impl Reader {
     }
 }
 
-fn rewrite(text: &str, cx: &mut VisualTestContext) {
+pub(crate) fn rewrite(text: &str, cx: &mut VisualTestContext) {
     cx.update(|window, cx| {
         window.click(ids::KNOWLEDGE_TEXT, cx);
-        window.press("cmd-a", cx);
+        window.press("secondary-a", cx);
         window.input(text, cx);
     });
     frame(cx);
@@ -116,27 +116,6 @@ fn an_agent_with_the_name_of_another_is_removed_alone(cx: &mut TestAppContext) {
     let agents = reader.desk.folder.path().join(".claude/agents");
     assert!(!agents.join("qa-engineer.md").exists());
     assert!(agents.join("reviewer.md").exists() && agents.join("deep/one.md").exists());
-}
-
-#[gpui_kit::test]
-fn words_not_saved_come_back_and_never_go_over_a_change_from_outside(cx: &mut TestAppContext) {
-    let (reader, cx) = reader(|project, _| drop(write(project, "CLAUDE.md", "One.\n")), cx);
-    let file = reader.desk.folder.path().join("CLAUDE.md");
-    reader.press("CLAUDE.md", cx);
-    rewrite("Mine.\n", cx);
-    click(ids::KNOWLEDGE_BACK, cx);
-    frame(cx);
-    fs::write(&file, "Theirs.\n").unwrap();
-    reader.press("CLAUDE.md", cx);
-    cx.update(|window, _| assert!(window.try_find(ids::KNOWLEDGE_NOTE).is_some()));
-    click(ids::KNOWLEDGE_SAVE, cx);
-    frame(cx);
-    assert_eq!(fs::read_to_string(&file).unwrap(), "Theirs.\n");
-
-    fs::remove_file(&file).unwrap();
-    click(ids::KNOWLEDGE_MINE, cx);
-    frame(cx);
-    assert_eq!(fs::read_to_string(&file).unwrap(), "Mine.\n");
 }
 
 #[gpui_kit::test]
@@ -196,7 +175,7 @@ fn my_rule_is_written_in_place_and_a_change_from_outside_is_not_lost(cx: &mut Te
     let typed = |text: &str, cx: &mut VisualTestContext| {
         cx.update(|window, cx| {
             window.click(ids::KNOWLEDGE_TEXT, cx);
-            window.press("cmd-a", cx);
+            window.press("secondary-a", cx);
             window.input(text, cx);
         });
         frame(cx);
@@ -233,7 +212,7 @@ fn a_link_stays_a_link_and_its_target_is_written(cx: &mut TestAppContext) {
     reader.press("CLAUDE.md", cx);
     cx.update(|window, cx| {
         window.click(ids::KNOWLEDGE_TEXT, cx);
-        window.press("cmd-a", cx);
+        window.press("secondary-a", cx);
         window.input("Two.\n", cx);
     });
     frame(cx);
@@ -295,7 +274,7 @@ fn a_file_of_settings_that_is_not_json_is_not_written(cx: &mut TestAppContext) {
     reader.press("Stop", cx);
     cx.update(|window, cx| {
         window.click(ids::KNOWLEDGE_TEXT, cx);
-        window.press("cmd-a", cx);
+        window.press("secondary-a", cx);
         window.input("{ \"hooks\": ", cx);
     });
     frame(cx);

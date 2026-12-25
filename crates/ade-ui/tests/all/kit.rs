@@ -215,3 +215,22 @@ fn the_model_of_an_agent_is_seen_in_its_row_and_changed_in_its_editor(cx: &mut T
     click(ids::KIT_SAVE, cx);
     assert_eq!(model(), None);
 }
+
+#[gpui_kit::test]
+fn a_folder_without_prompts_is_told_beside_the_button(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, |_| {}, cx);
+    desk.show(ProjectTab::Kit, cx);
+    unfold(&desk, cx);
+    let nothing = TempDir::new().unwrap();
+    let folder = nothing.path().to_path_buf();
+    desk.view.update_in(cx, |view, window, cx| {
+        view.import_prompts(folder, window, cx);
+    });
+    frame(cx);
+    cx.update(|window, _| {
+        let button = window.find(ids::KNOWLEDGE_TOOLS).bounds();
+        let note = window.find(ids::KIT_NOTE).bounds();
+        assert!(note.top() >= button.bottom(), "{button:?} {note:?}");
+    });
+}

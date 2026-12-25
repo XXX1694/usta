@@ -3,7 +3,10 @@
 - Agents outlive the window: close it, and they work on. Quitting asks whether to leave them or to stop all.
 - A queue of tasks for the night (⌘⇧N): two at a time, each in its own worktree, a fifth of the plan stays yours.
 - In the morning Home says what is done, what was checked and what was not, with the time, the price and the diff.
-- After a used up limit and after a crash the queue goes on once, by itself.
+- After a used up limit, a lost network and a crash the queue goes on by itself. Without a network nothing new begins.
+- A question waits in its card for twelve hours.
+- A restart for an update stops the agents it says it stops, also those that only stand.
+- "Undo" of a return touches nothing when the files could not be compared, and Enter goes back.
 
 ## Progress
 
@@ -16,8 +19,15 @@
 - A project without a commit is worked on in its own folder: there is nothing to make a worktree from.
 - The price of a task is the sum of its runs; Claude Code counts from zero after `--resume`, seen live.
 - `git add -f .env` and a commit in another folder of the same command are asked about (`secret_guard.rs`).
+- The night after two reviews (`ade-host/tests/all/pauses.rs`): the pretended agent now sends `StopFailure` as Claude Code does, and the clock of a test goes ahead (`time::goes_ahead_for_all`) instead of being waited for. A session is brought to rest before `continue`; silence counts from the moment the work went on; a network and a server cost the one continuation, not the task; a task is not over while its command runs, for 30 minutes at most.
+- "Stop all" pauses the queue (`QueueDo::WaitForThePerson`), a restart does not. Who was at work is put aside (`QueueNews::IsPutAside`), and that is no fall.
+- What Usta may type by itself is a type, `OwnWords`: a task, `continue`, a message the person put ahead. `ways.rs` holds the list.
+- A resumed conversation counts its price from nothing, so `spending.rs` is told when a run began (`TaskSession::counts_from`).
+- Whether Claude Code honours a hook timeout of twelve hours was not seen live. If it does not, the menu stays in the terminal without an end.
 
 ## Design
 
 - The hour of a message holds two signs, the pencil and the way back; Tab goes through them in this order.
 - Scenes `queue` and `morning` show both screens without a host.
+- The morning stands in columns: time and price, lines, a button of 76. Who did not work has no time. The sentence over it says three numbers at most.
+- A dialog with a long list keeps its answers in the footer of the kit; only the list scrolls and fades.
