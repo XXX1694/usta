@@ -60,7 +60,7 @@ jobs:
           CRATE: ${{ inputs.crate || 'ade-git' }}
           COPIES: ${{ inputs.copies || '30' }}
           ROUNDS: ${{ inputs.rounds || '2' }}
-          TESTS: ${{ inputs.tests || 'checks_that_stash:: a_reset_made_by_the_check a_mark_that_a_killed meanwhile::' }}
+          TESTS: "${{ inputs.tests || 'checks_that_stash:: a_reset_made_by_the_check a_mark_that_a_killed meanwhile::' }}"
         run: ./scripts/load.sh "$CRATE" "$COPIES" "$ROUNDS" $TESTS
 
       - name: Report
