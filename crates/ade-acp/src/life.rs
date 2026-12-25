@@ -15,7 +15,7 @@ use crate::lacks::Lacks;
 use crate::link::{Link, Word};
 use crate::process::Process;
 use crate::speech::{BAD_WORDS, Heard, NOT_KNOWN, Refusal};
-use crate::start::opens;
+use crate::start::{NoStart, opens};
 use crate::tale::Tale;
 use crate::talk::{Begins, Order, Over, Stage};
 use crate::turn::Turn;
@@ -58,7 +58,7 @@ impl Life {
         stage: &watch::Sender<Stage>,
     ) -> Over {
         let command = std::mem::replace(&mut begins.command, std::process::Command::new(""));
-        let (process, reads, writes) = match Process::begins(command) {
+        let (mut process, reads, writes) = match Process::begins(command) {
             Ok(begun) => begun,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 return Over::Lacks(Lacks::Program);
@@ -70,6 +70,7 @@ impl Life {
         let opened = tokio::select! {
             opened = opens(&begins, &mut link, &mut words) => opened,
             () = is_told_to_close(&mut orders, &mut said_early) => return Over::Closed,
+            () = process.is_gone() => Err(NoStart::IsGone),
         };
         let conversation = match opened {
             Ok(conversation) => conversation,
@@ -99,7 +100,7 @@ impl Life {
         if let Some(text) = life.waiting.pop_front() {
             life.is_told(text).await;
         }
-        let left = life.talks(&mut orders, &mut words).await;
+        let left = life.talks(&mut orders, &mut words, &mut process).await;
         life.says_goodbye().await;
         life.ends(left, process).await
     }
@@ -129,6 +130,7 @@ impl Life {
         &mut self,
         orders: &mut mpsc::UnboundedReceiver<Order>,
         words: &mut mpsc::Receiver<Word>,
+        process: &mut Process,
     ) -> Option<Over> {
         loop {
             let deadline = self.turn.as_ref().and_then(Turn::deadline);
@@ -155,6 +157,7 @@ impl Life {
                         self.is_checked(verdict.as_ref()).await;
                     }
                 }
+                () = process.is_gone() => return None,
                 word = words.recv() => match word {
                     None => return None,
                     Some(Word::Babbles) => return Some(Over::Lacks(Lacks::Acp)),
