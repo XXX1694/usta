@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use ade_core::TaskSession;
+use ade_core::{TaskSession, TimelineItem, time};
 use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -8,6 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, SharedString, TestSupportExt, Window, div};
 
 use super::notice::{Line, line};
+use super::sheet::Sheet;
 use super::{SessionView, jump, thinking};
 use crate::craft::clock;
 use crate::ids;
@@ -52,8 +53,12 @@ impl SessionView {
         if at_work.is_some() && notice.is_none() {
             self.wait_for_news(session, cx);
         }
+        let waits = match (&at_work, &notice) {
+            (None, None) => self.waiting(session, sheet, cx),
+            _ => None,
+        };
         let done = match (&at_work, &notice, &quiet) {
-            (None, None, None) => self.finished(session),
+            (None, None, None) if waits.is_none() => self.finished(session),
             _ => None,
         };
         let done = done.map(|done| thinking::done_line(session, done, sheet, window, cx));
@@ -72,10 +77,29 @@ impl SessionView {
                     .gap(space::S2)
                     .children(at_work)
                     .children(notice)
+                    .children(waits)
                     .children(quiet)
                     .children(done),
             )
             .children(jump::jump(self, cx))
+    }
+
+    fn waiting(
+        &mut self,
+        session: &TaskSession,
+        sheet: Sheet,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let timeline = self.cockpit.read(cx).state().timeline(session.id)?;
+        let asked = match timeline.awaiting_user()? {
+            TimelineItem::Permission(asked) | TimelineItem::Question(asked) => asked.started_at,
+            _ => return None,
+        };
+        let waited = (time::now() - asked).to_std().unwrap_or_default();
+        if !cx.reduce_motion() {
+            self.keep_the_clock(cx);
+        }
+        Some(thinking::waiting_line(session, waited, sheet, cx))
     }
 
     fn quiet_line(&self, session: &TaskSession, line: &Line, cx: &Context<Self>) -> AnyElement {

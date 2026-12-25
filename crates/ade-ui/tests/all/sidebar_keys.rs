@@ -219,8 +219,8 @@ fn a_click_on_a_row_leaves_the_keyboard_where_it_was(cx: &mut TestAppContext) {
     open_session(&crowd.shell, cx, order[0]);
     press(cx, "cmd-l");
     click(cx, ids::sidebar_session(order[1]));
-    click(cx, ids::sidebar_group(GroupKey::Active));
-    click(cx, ids::sidebar_group(GroupKey::Active));
+    click(cx, ids::sidebar_group(GroupKey::Working));
+    click(cx, ids::sidebar_group(GroupKey::Working));
     let composer = crowd
         .shell
         .read_with(cx, |shell, cx| shell.session().read(cx).composer().clone());

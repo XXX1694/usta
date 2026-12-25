@@ -2,6 +2,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
 
 use ade_core::output_of;
 
@@ -115,6 +116,23 @@ impl<'a> Git<'a> {
         match output.status.success() {
             true => Ok(output.stdout),
             false => Err(failure(args, &output)),
+        }
+    }
+
+    pub(crate) fn picks(&self, args: &[&str], input: Vec<u8>) -> Result<Vec<u8>, GitError> {
+        let mut child = self
+            .command(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        let pipe = child.stdin.take();
+        let feeds = thread::spawn(move || pipe.map(|mut pipe| pipe.write_all(&input)));
+        let output = child.wait_with_output()?;
+        let _ = feeds.join();
+        match output.status.code() {
+            Some(0 | 1) => Ok(output.stdout),
+            _ => Err(failure(args, &output)),
         }
     }
 
