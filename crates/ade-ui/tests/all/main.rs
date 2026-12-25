@@ -21,6 +21,7 @@ mod bridge;
 mod busy_window;
 mod cached_columns;
 mod cached_panel;
+mod cards_auto;
 mod cards_keys;
 mod cards_meant;
 mod cards_plan;
