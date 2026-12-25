@@ -97,10 +97,7 @@ fn a_green_pr_is_merged_after_one_question(cx: &mut TestAppContext) {
         words.extend(label(cx, ids::CHANGES_PR));
         words.dedup();
     }
-    assert!(
-        words.ends_with(&["Merged".to_owned(), "End session".to_owned()]),
-        "{words:?}"
-    );
+    assert_eq!(words, ["Merging", "Merged", "End session"]);
 }
 
 #[gpui_kit::test]
