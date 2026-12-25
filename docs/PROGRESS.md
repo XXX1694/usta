@@ -1075,6 +1075,148 @@ Stage 2 of the new plan, version 0.6.0 (criteria L, S and U): what happens is se
 - What gives way in a narrow panel: the folder of a file goes, the branch and the buttons under a phone take a second row.
 - An unknown field inside `look` in settings.json is written back.
 
+### Russian, the update, search, proof (0.6.1)
+
+**look-russian**
+
+- `tongue::Spoken` is the global that tells a change of tongue. A field that is born with a hint is made by `tongue::field`, it follows by itself. The cockpit tells Team anew from the chat (`Teams::says_it_anew`), closes git notes that only tell and says the faults again.
+- A step of a team that the chat has already let go keeps the tongue it was told in until the next start.
+- The privacy questions of macOS come from `assets/tongues/<code>.lproj/InfoPlist.strings`, a test holds them equal to the keys of `info-plist.sh`.
+
+**feather-path**
+
+- The new crate `ade-release` holds the whole path without GPUI: the offer in the answer of GitHub, the download, the proofs, the copy beside the app, the exchange and the way back. `ade-ui/src/release/` shows it and asks.
+- Only the tag, the size and the hash are taken from the answer. The address of the image is made by Usta, the redirects may only be https. An older or the same version is refused before the download, and once more by the `Info.plist` inside.
+- The order: `curl` into a folder of Usta, SHA-256 against `assets[].digest`, the image read-only and not browsable, `ditto` into `.Usta.app.update` beside the app, then the proof of the COPY: `codesign --verify --strict --deep` with the requirement of team `PLMP6KGXR8` and `dev.usta.app`, and `=notarized`. Nothing out of the image runs before that. Right before the exchange the copy is proven again, with the code hash it had the first time, so a copy that was changed in between is not put in place.
+- The old Usta starts itself once more with `--finish-update`, which waits for the old process to end, exchanges both folders in one step (`renamex_np`, `RENAME_SWAP`) and opens the new one. The old one is kept until the new one has opened its store. When she does not come, the folders are exchanged back and the old one says Did not start.
+- A broken download goes on where it was.
+- `release_opened` in the layout file became `release_later`: a click no longer hides a version nobody has installed.
+- `scripts/update-trial.py` walks the real path with a real window (the driver, no picture on the screen): two builds of one program, an own web server, an own folder. It checks the download with its cancel, a damaged file, a broken connection, a folder without rights, a wrong signature, a new version that does not start, and the good one, and takes a picture of each state at three sizes. The workflow `update` runs it on GitHub when the path changes, signed by a certificate made for the run (`scripts/trial-certificate.sh`), in English and in Russian.
+- Only a build with the driver can be told another web server or another signer (`USTA_DRIVER_UPDATES`, `USTA_DRIVER_TEAM`). A release build knows GitHub and the team of Usta, nothing else.
+- What only a real install shows: the proof of Apple (`=notarized`) on a released image, `open -n` of an app in /Applications, and whether macOS asks about App Management.
+- The host of the agents (`USTA_HOST=1`) is not known to the restart yet: a terminal that lives there is counted as one that stops.
+- Known: a restart asks about agents that work or wait for an answer, because they live in the window until the host does.
+
+**feather-look**
+
+- `crates/ade-ui/src/feather/`: `seed.rs` turns the tag into traits (FNV-1a 64, SplitMix64, never `DefaultHasher`, whose result may change with Rust), `shape.rs` into outlines, `mod.rs` paints them. The numbers are held against those of the drawing program (`0.6.0`: seed `cbb2b5b0f058b1c9`, 11 barbs, slope 0.165656). Two builds in a row never share a pattern.
+- Differs from the drawing program: a side with two notches shows both, the program lost the first.
+- `release/flight.rs`: the fall is a function of the time that passed and is tested against its table (2 pt, 2 degrees). `release_flown` in the layout file keeps it to one fall for a version.
+- `release/frame.rs`: only the edges move, the content stands. The new window begins with the first picture it draws, not with the start of the program, and only when the update has just put it in place.
+- With Reduce motion nothing falls, folds or waves; the share of the download still shows.
+
+**feather-news**
+
+- `crates/ade-ui/src/news/`: a film is data (`clips/*.json`: shapes, keys, one clock) painted by code, no picture and nothing from the network. It plays twice and rests, a click plays it again, with Reduce motion the last picture stands at once. Words are never inside a film.
+- `release_seen` in the layout file keeps it to one time. A first install has no news. Somebody who comes from a version without this field (0.6.0 or older) sees what came after 0.5.2.
+- Before every release: a line in `about/versions.rs` with the tag, the day and up to three lines, and up to three films in `news/told.rs`. The line of 0.6.0 is written as `0.6.0-beta.30`; if it went out under another number, change it, or its feather is not the one people saw.
+
+**feather-sounds**
+
+- `crates/ade-ui/src/sounds/`: `tone.rs` computes the samples (sines with their decay, 44.1 kHz, 16 bit, mono, -25 dB on average, never over -12), no foreign file. The tests hold loudness, silence at both ends, the notes and the form of the file.
+- What comes within 1.5 s is one sound, the most important: waits, stopped, won, ready.
+- With Usta in front the sound is played by Usta (`NSSound`). Behind another program it goes to macOS as a notification that holds only a sound, so Focus and the settings of the person decide. The files for that are written into the bundle by Usta herself (`--write-sounds <folder>`, called by `bundle-macos.sh`).
+- `Sound::Victory` is there and nobody rings it yet: the occasions belong to L-09.
+- Known: whether macOS plays a notification without words, and how it behaves in Focus, was not tried on a real install. If it stays silent, only the sound behind another program is missing.
+- Ears are needed: Settings, System, Listen.
+
+**feather-firm**
+
+What two reviews of the update found, all of it repaired:
+
+- **Who proves that the new version stands.** The mark of the exchange (`replaced`) holds the version it was made for, and only that version may answer it. It answers after five seconds with its history open, also when the history opened at the second try, or when it is quit like any other day. Only a version that dies without either gives the place back.
+- **Who may clean.** The copy beside the app is held (`flock` on the folder) by whoever needs it: the window that is ready to restart, then the last step. Nobody else removes it, a second Usta with other data neither. The last step also holds `usta.lock`, so an old Usta opened from the Dock in between cannot get in the way.
+- **Why it came back.** `came-back` holds the kind of the fault and its folder. The old version shows it in the row, as a notice when the history is shut, and writes it into the log. A refusal of macOS (App Management) has its own words and a button that opens the settings.
+- **The old version is known again before it returns**: its code hash is taken before the exchange.
+- **The image itself is proven before macOS opens it** (`Usta.dmg` signed by the team and notarized), for both ways. For an installation by hand it gets the note of a download (`com.apple.quarantine`), and its hash is compared once more before Open.
+- A place of the copy that cannot be cleared stops the update. A disk that cannot exchange two folders at once is asked first (FAT32 says yes and destroys).
+- A published file macOS cannot open is no longer called damaged.
+- Known: a Mac that is switched off in the minute between the exchange and the first five seconds of a new version that does not start is left with that version, the old one lies hidden beside it.
+
+**sight-search-screen**
+
+- `command_palette/talks.rs` asks `Cockpit::find_spoken` 120 ms after the last letter; the answer comes from the store in the background. What takes longer than 300 ms is said: "Searching…".
+- `Cockpit::reach_place` keeps where the person is bound for until the talk is read. `session/found.rs` goes there: a page is read when the place is above the loaded ones; an event that is not drawn leads to the row before it.
+- `shell/way_back.rs` hears Escape before the composer does, so that it does not stop the agent. Any other key but moving around, a click, or another session forgets the way back.
+- Nothing found: the word is tried as typed on the other keyboard.
+
+**sight-search**
+
+- Schema 13: `heard_events` and the FTS5 table `heard_words` (without content: the index holds no text of its own), `sessions.heard`. `store/spoken/`: `told` (what of an event is heard, in English, Russian and Kazakh), `sought` (the typed words and their stems), `index`, `find`, `excerpt`.
+- An event is heard in the transaction that keeps it. Talks from before schema 13 are read in the background by `storage/listens.rs`: a page of 100 events, 50 ms of rest, the newest talk first, nothing while Usta quits. `Store::hears_everything` says whether it is done.
+- `Store::find_spoken(typed, most)` gives one place for each session: words of the talk before steps, then the newest.
+- Letters are compared without case and without the dots of "ё"; the ending is cut in three languages, so "серверы" finds "сервере".
+- Measured in release (`spoken_weight`, ignored tests). A real store of 10 MB: 2 183 events heard in 0.34 s, the slowest page 25 ms, a search 1 to 4 ms, the file grew by a tenth. A made up store of 100 000 events: 28 to 48 ms for a word that stands everywhere, under 4 ms for a rare one.
+
+**sight-away**
+
+- `cockpit/away.rs`: an absence begins when the window goes to the back or Usta is closed (`left_at` in `layout.json`) and counts from ten minutes on. News are sessions that came to rest within it and are not seen (`TaskSession::has_news`).
+- Opening a session, Review and "Mark all as seen" set `seen_at`; it outlives a restart.
+- `home/away.rs` fixes the list when Home opens or the person comes back, so a row never leaves under the hand: what was seen turns quiet and goes to Ready when Home opens again.
+- A session at rest shows how long ago it came to rest, not when something about it last changed.
+
+**sight-home-allow**
+
+- `home/wants.rs`: `Grant` stands only for a command with nothing hidden, without notes, not moved to the terminal and not `Weight::Final`; `home/ask.rs` also wants the cut to eight lines to hide nothing.
+- `home/answering.rs` sends every answer of Home: once for a card, after 300 ms of rest. Allow and the numbers also want the whole card in sight; a press on Allow of a card that is scrolled away brings it back first.
+- Home takes the keyboard when it opens, unless a dialog is open or the keyboard stands in the sidebar.
+
+**sight-proof**
+
+- `Proof::evidence()` makes the line and its tone; green only when `is_proven()`. The worst wins: failed, could not check, not checked, passed.
+- `ProvenCheck.ended` and `TracePayload::Gate.ended` (`Ended`) keep how a check ended: a check that did not start, ran out of time, had no time left or was stopped is no longer called failed. An old row without it reads as before.
+- The window hears `BusEvent::Proof` and, after a restart or when git sees a change, reads the last proof from the file the bridge writes (`ade_bridge::latest_proof`). No table was added. A file touched after the proof makes it outdated.
+
+**sight-signs**
+
+- `berkut/`: `reads.rs`, `checks.rs` and `asks.rs` draw the new states, `small.rs` the signs of a list, `turn.rs` how one state gives way to another. `Mood::at_rest` is what Reduce motion shows, so the state is read from the form without any motion.
+- `session/life.rs` keeps the state of the sign by session; how full the head is comes from the approved checks of the project, a check of the agent itself fills nothing.
+
+**sight-plan**
+
+- `cards/steps.rs` finds the numbered steps of a plan (a list or numbered headings), with the numbers that are drawn. `cards/notes.rs` holds what is written under them. The field stands inside the text: a fence with a name made of the card's id is put under the step and drawn as the field, so a plan can never bring such a fence of its own.
+- The words go with Deny (`Held::words`): the notes in the order of the steps, then what is written in Reply.
+
+**look-words-crates**
+
+- What the board and the devices write stays English in their code. `ade_words::again(text)` says such a sentence in the tongue of the window: it recalls it by the patterns of `words/heard.toml`. The window hears a run once, in `board/heard.rs`, and gives the agent the run as it was written.
+- A test looks for every pattern of `heard.toml` in the sources of `ade-board`, `ade-devices` and `ade-mcp`, so a changed sentence cannot fall back to English in silence. The board's own unit tests listen to their sentences in Russian.
+- Still English for a person: the HTML report of a run, errors of `git` under "Details", reasons why a file of scenarios or `config.toml` cannot be read, the last words of a check that ran out of time.
+
+**look-words-last**
+
+- The catalogue now holds the chat, the right panel, the head of the window, its buttons, troubles, readiness, about, publish, quit, projects, cockpit, project, the digest line of a chat ("Edited 1 file, ran 1 command"), the verbs of tools, the names of modes, efforts and statuses, and the first tasks. Nothing of `ade-ui` stands outside any more. Outside are `ade-board`, `ade-bridge`, `ade-devices`, `ade-draw`, `ade-git`, `ade-project` and one text of `ade-core`.
+- What is written stays English, what is shown speaks: the bridge, the board and the demo say a deed inside `said_in(Tongue::English, ..)`, because the database is read back by its English (`deeds::recalled`). `deeds::written_step` is the written form of `deeds::told_step`.
+- The title "New session" is stored and compared, so it stays English in the store. `TaskSession::shown_title` is what a person sees.
+- A first task is known in every tongue it can be offered in, so the hint disappears whatever language the person sends it in.
+
+**merge-asks-again**
+
+- 2026-12-25. **A check may hide the merge while it runs, a person's hand stops it** (`ade-git/src/quiet.rs`, `join/gate.sh`). Many `pre-merge-commit` checks stash everything, test and pop it again; git lets such a merge through, Usta called it disturbed every time. The danger is the end of such a check: its `git reset --hard` writes over whatever a person did in the folder meanwhile. So the rule is: in doubt the merge is stopped and the files stay as they are.
+  - **While the check has a stash of its own** (`refs/stash` is another one than when the merge began), Usta asks of every new index who wrote it. Git runs our `post-index-change` after each write of the check, and the gate notes the file (`usta/gate/own`, the inode). An index the check wrote is the check's business. Any other stops the merge at once, also when only some of the files were put back (`git checkout HEAD -- .` leaves the new ones). Excepted is an index with the same content: an editor that looks refreshes it.
+  - **The mark of the check covers nobody else.** A check that writes the index all the time (`git add` of every file, `git status`) put its mark on an index in which a person had already put the files back. So the content is asked too: when a file the merge brought is as before the merge again, the log of HEAD has to say "merge …" since the merge last stood whole. A `git stash` or `git reset --hard` of the check writes that word, `git restore` and `git checkout HEAD -- .` write none. Without it the merge is stopped.
+  - The gits of the check that run when Usta first sees such an index have 3 s to end and say so; those that start later are not waited for.
+  - **A person's `git reset` is final** (the log of HEAD says "reset: …", a check says "merge …"), also when the check gives the merge back before Usta looks.
+  - Without a stash of its own a check may hide nothing, as before. In `prepare-commit-msg` and `commit-msg` git itself fails after a stash, because it takes `MERGE_HEAD` away. A check like lint-staged passes in all three. `checks_that_stash.rs` compares each with what `git merge` does.
+- **A question git could not answer decides nothing.** When `git merge-base` or `git diff-index` could not be started on a loaded Mac, that counted as "the merge has not come", and a finished merge was stopped in its `post-merge` hook. Now Usta asks again at the next look.
+- **Repeats under load run on GitHub** (`scripts/load.sh`, `load.yml`): so many copies of chosen tests at once beside two `yes` for each core, some rounds, and a count of what passed, what failed and which processes the tests left behind. Until the file is on beta GitHub starts it only for a push to a branch `load/**`; after that "Run workflow" takes the crate, the copies, the rounds and the tests.
+
+**sight-away-firm**
+
+- `Wish::may_be_allowed_beside_the_chat` is the one rule for Allow outside the chat: the command was read (`is_unread`) and nothing in it is final.
+- `veil/secrets.rs`: `hides_a_key` looks at one part of an address or a path, `is_a_key_with_slashes` at a whole word, `length_of_a_phrase` knows names of two words. A search no longer cuts a line at 4 KB.
+- `store/spoken/forget.rs`: FTS5 keeps the words of a deleted row until its segments are merged. `Store::deletions` wakes `storage/listens.rs`, which merges 64 pages at a time; what a quit left behind is merged after the next start. Pages the merge frees keep their bytes until they are used again or the file is packed.
+- Older talks are read at most 100 events or 256 KB at a time.
+- The keyboard of Home is `Cockpit::page_focus`; a chat that opens takes it over.
+
+**sight-proof-firm**
+
+- `proof/reach.rs` reads how much a run takes: anything it does not know counts as a part. A folder of the project is a part too (`place.rs` follows the shell from command to command). `standing.rs` decides what holds, what is stale and what answers for what: only the same runner in the same folder, or the project's own check called tests.
+- A check of the project is taken by its name: if "tests" of a project runs one package, that is what the project calls its tests.
+- The proof keeps the commit of the end of its turn (`head`), `ade_git::paths_since` names what came after it. A change that was seen once is written into the proof.
+- `cargo test` in a workspace whose root is a package itself runs only that package, and nothing in the command says so: it still counts as the whole.
+- The code of a failed command is read from what Claude Code says ("Exit code 127").
+
 ## Known issues
 
 - When the history on the disk is found broken and a new one is begun, it starts from what the window holds. For a chat aside that is what it held when the damage was found: its last 450 to 600 events, not up to 1500 rows.
@@ -1126,6 +1268,11 @@ Stage 2 of the new plan, version 0.6.0 (criteria L, S and U): what happens is se
 - 20 000 listed files take about 12 s in a debug build; a list of a few keys costs nothing one sees. The pool is locked meanwhile.
 - Files inside a build folder that came with the worktree are compared one by one when the list names that folder: 20 000 of them cost 7 to 10 s in a debug build, a file of 4 GiB 5 s.
 - A disk without hard links (exFAT) keeps new files out, they are named as refused.
+- While such a check writes the index all the time, a change a person stages himself is taken for the check's, unless it puts a file of the merge back to what it was.
+- Files put back in the moment the check begins its own `git reset --hard` are lost, as with `git merge` in a terminal: Usta needs a look to see them.
+- A check with a stash that puts files of the merge back without a reset (`git stash push <paths>`, `git stash -p`, a formatter that undoes a change of spaces), or in a project without a log of HEAD (`core.logAllRefUpdates=false`), is taken for a disturbance. The files stay as they are.
+- An edit a person makes without touching the index while such a check runs is written over by the `git reset --hard` of the check itself, as with `git merge` in a terminal.
+- A check that is stopped while it holds `index.lock` leaves the file behind. Usta then waits 2 s for the lock to go by itself and looks for about 0.4 s for a program that has it open, before it takes the lock away (`leftover.rs`). With the processor nearly taken away from it, clearing one took 15 s in one measurement.
 
 ### Open questions from design pass 2
 
