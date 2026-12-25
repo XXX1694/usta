@@ -266,7 +266,8 @@ impl Triage {
 
     pub(crate) fn leaves(&mut self, cx: &mut Context<Self>) {
         if let Some(run) = self.run.take() {
-            self.told = run.place();
+            let (at, all) = run.place();
+            self.told = (at.min(all), all);
             self.turns(false, cx);
         }
         self.next = None;
