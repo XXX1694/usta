@@ -71,6 +71,7 @@
 #### The first minutes
 
 - "See a demo" tells a story of one minute: the task is written, you press Start, two helpers work, a phone is walked through, a question waits for you on Home, the tests pass and you commit.
+- Usta speaks Kazakh too. It is chosen in Settings, Look, Language, or by itself where Kazakh stands first in the languages of macOS.
 - While Claude Code is being installed the wait is counted. After a minute and a half Usta offers the command to run in your own Terminal.
 - Four small hints, each at the moment it is of use, gone for ever once you did it or closed it. Settings shows them again.
 - Your own shortcuts: click the keys of a command in Settings and press the new ones. A key that belongs to another command moves only after you say so.

@@ -52,7 +52,7 @@
 
 All versions are in [Releases](https://github.com/XXX1694/usta/releases), what changed is in the [changelog](CHANGELOG.md).
 
-**To remove it**, open Settings → Projects and press Remove, then drag the app to the Trash. Your history stays in `~/Library/Application Support/Usta`, the log in `~/Library/Logs/Usta` and the worktrees of agents in `~/.ade/worktrees` until you delete them. A worktree may hold work nobody merged. Before that press ⌘Q and choose Stop all: agents work without the window, also after the app is in the Trash. If it is gone already, quit `usta-host` in Activity Monitor.
+**To remove it**, open Settings → Projects and press Remove, then drag the app to the Trash. Your history stays in `~/Library/Application Support/Usta`, the log in `~/Library/Logs/Usta` and the worktrees of agents in `~/.ade/worktrees` until you delete them. A worktree may hold work nobody merged. Before that press ⌘Q and choose Stop all and quit: agents work without the window, also after the app is in the Trash. If it is gone already, quit `usta-host` in Activity Monitor.
 
 ## Requirements
 
