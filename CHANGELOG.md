@@ -48,6 +48,7 @@
 - A merge that somebody took back while the checks of the project ran is never made, however quickly the check ends.
 - A file that git ignores is not written over by a merge, nor when Usta takes a refused merge back.
 - A merge that Usta stops leaves nothing half done: not while git is writing files, and not when Usta was started from a script.
+- A merge no longer waits ten minutes when a check of the project itself runs `git reset`, `git stash` or `git commit`.
 - A merge that Usta had to stop no longer leaves a lock of git behind that refuses the next merge, commit or switch.
 - `git add` or a commit of yours could be refused while Usta was looking, in the very moment you took a merge back. Not any more.
 - A merge somebody begins while Usta waits for a check of the project keeps its own commit.
