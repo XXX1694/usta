@@ -8,3 +8,6 @@
 - A scenario that plays on a device still asks the old question: it needs the window.
 - Without a window: `usta-host stop --data <folder>`.
 - Not here yet: Usta staying in the Dock without a window, notifications of the host, the sentence about a Mac that stays awake (piece 11), "When I quit" in Settings.
+- **While no host is there** (`link/away.rs`): what the person types, and a terminal that was asked for, wait for the next connection, up to 1 MiB. After the third attempt (about a second) the typing is told back, waiting terminals say why, and if the lock says that the host is dead its tabs end at once instead of looking alive. A link that was dropped stops knocking.
+- Somebody who scrolled up stays at the same lines when the host sends the whole screen anew; a selection is lost then.
+- What a program did not take has two sentences: paste it again, or, over 8 MiB, save it in a file. The words of the host, also those of `usta-host stop`, are in `host.toml`; the command speaks the language of `LANG`.
