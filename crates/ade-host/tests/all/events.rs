@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{
-    BusEvent, BusQueue, EventBus, SessionId, Stage, TaskSession, ToolStatus, TraceEvent, TraceKind,
+    BusEvent, BusQueue, SessionId, Stage, TaskSession, ToolStatus, TraceEvent, TraceKind,
     TracePayload, UserReply, WindowId, wire,
 };
 use ade_host::wire::{ToHost, ToWindow};
