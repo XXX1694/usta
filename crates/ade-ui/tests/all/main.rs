@@ -19,6 +19,7 @@ mod app_run;
 mod arriving;
 mod back;
 mod bar;
+mod before;
 mod board;
 mod board_scenes;
 mod board_start;
@@ -175,6 +176,7 @@ mod panel_pinned;
 mod panel_window;
 #[cfg(target_os = "macos")]
 mod pasteboard;
+mod pointing;
 mod ports;
 mod pr_form;
 mod pr_home;

@@ -14,6 +14,7 @@ mod looking;
 mod machine;
 mod naming;
 mod picture;
+mod pointing;
 mod registry;
 mod rule;
 mod screen;

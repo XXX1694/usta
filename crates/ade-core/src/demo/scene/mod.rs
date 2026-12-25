@@ -88,6 +88,7 @@ pub enum Scene {
     PrMends,
     PrStopped,
     Road,
+    Looks,
 }
 
 pub struct Staged {
@@ -102,7 +103,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 39] = [
+    pub const ALL: [Scene; 42] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::ChatSent,
@@ -144,6 +145,7 @@ impl Scene {
         Scene::PrMends,
         Scene::PrStopped,
         Scene::Road,
+        Scene::Looks,
     ];
 
     pub fn name(self) -> &'static str {
@@ -189,6 +191,7 @@ impl Scene {
             Scene::PrMends => "pr-mends",
             Scene::PrStopped => "pr-stopped",
             Scene::Road => "road",
+            Scene::Looks => "looks",
         }
     }
 
@@ -279,14 +282,15 @@ impl Scene {
             Scene::TeamCrowd => &crowd::ROLE,
             Scene::Return => &returns::ROLE,
             Scene::ReturnBusy => &returns::BUSY,
+            Scene::Road => &rested::ON_THE_ROAD,
             Scene::PrFailed
             | Scene::PrGreen
             | Scene::PrTalk
             | Scene::PrMerged
             | Scene::PrForm
             | Scene::PrMends
-            | Scene::PrStopped => &rested::SENT,
-            Scene::Road => &rested::ON_THE_ROAD,
+            | Scene::PrStopped
+            | Scene::Looks => &rested::SENT,
         }
     }
 

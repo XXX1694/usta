@@ -5,6 +5,7 @@ use crate::cockpit::GroupKey;
 
 mod back;
 mod bar;
+mod before;
 mod board;
 mod changes;
 mod code;
@@ -41,6 +42,7 @@ mod worktrees;
 
 pub use back::*;
 pub use bar::*;
+pub use before::*;
 pub use board::*;
 pub use changes::*;
 pub use code::*;

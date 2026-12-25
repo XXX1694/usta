@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::compare::Seen;
 use crate::limit::Limit;
+use crate::looks::Look;
 
 #[derive(Clone, Debug, Default)]
 pub struct BoardState {
@@ -134,6 +135,8 @@ pub struct StepState {
     pub took: Option<Duration>,
     pub why: Option<String>,
     pub seen: Option<Seen>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub look: Option<Look>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

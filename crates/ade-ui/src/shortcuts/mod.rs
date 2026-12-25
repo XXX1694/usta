@@ -59,6 +59,7 @@ actions!(
         ShowChanges,
         ShowPreview,
         ShowBoard,
+        PointAtElement,
         ShowAbout,
         ShowVersions,
         ShowTeam,
@@ -89,6 +90,7 @@ fn usual_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-shift-g", ShowChanges, None),
         KeyBinding::new("cmd-shift-v", ShowPreview, None),
         KeyBinding::new("cmd-shift-d", ShowBoard, None),
+        KeyBinding::new("cmd-shift-s", PointAtElement, None),
         KeyBinding::new("cmd-shift-t", ShowTeam, None),
         KeyBinding::new("ctrl-tab", NextSession, None),
         KeyBinding::new("ctrl-shift-tab", PreviousSession, None),
@@ -306,6 +308,10 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
         cockpit.show_panel(PanelTab::Preview, cx);
     });
     in_cockpit::<ShowBoard>(shell, handle, cx, |cockpit, _, cx| cockpit.open_board(cx));
+    on::<PointAtElement>(shell, handle, cx, |shell, window, cx| {
+        let panel = shell.read(cx).panel().clone();
+        panel.update(cx, |panel, cx| panel.point_from_the_keyboard(window, cx));
+    });
     on::<ShowTeam>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
         if !cockpit.update(cx, |cockpit, cx| cockpit.show_team(cx)) {

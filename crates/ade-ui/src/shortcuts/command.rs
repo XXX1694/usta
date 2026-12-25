@@ -191,6 +191,13 @@ pub fn every_command() -> Vec<Command> {
             || Box::new(ShowBoard),
         ),
         command(
+            Some(Part::Point),
+            say::point::point_at_an_element,
+            IconName::SquareDashedMousePointer,
+            say::point::point_also,
+            || Box::new(PointAtElement),
+        ),
+        command(
             FOR_EVERYBODY,
             say::commands::team,
             IconName::Users,

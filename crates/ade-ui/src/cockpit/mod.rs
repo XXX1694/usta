@@ -7,6 +7,7 @@ mod aside;
 mod at_work;
 mod away;
 mod back;
+mod before;
 mod begin;
 mod board;
 mod choices;
@@ -43,6 +44,7 @@ mod notes;
 mod outlived;
 mod pages;
 mod pair;
+mod pointed;
 mod ports;
 mod proofs;
 mod questions;
@@ -96,6 +98,7 @@ pub use apart::PanelWanted;
 pub use at_work::GitWork;
 pub use away::Absence;
 pub use back::{BackStands, NoPoint, hour};
+pub use before::{Comparison, Judged};
 pub use choices::Choices;
 pub use collisions::{Between, Both, Collision, Ground as Collides};
 pub use commands::{Availability, nothing_was_said};
@@ -195,6 +198,7 @@ pub struct Cockpit {
     search: spoken::Search,
     pages: pages::Pages,
     proofs: proofs::Proofs,
+    before: before::Before,
     links: link::AgentLinks,
     repairs: repair::Repairs,
     kept: unsent::Kept,
@@ -245,6 +249,8 @@ impl Cockpit {
             .detach();
         let setups = cx.observe(&terminals, |this, _, cx| this.follow_the_setups(cx));
         let services = services::Services::beside(&terminals, cx);
+        let desk = cx.new(|_| Desk::default());
+        cx.subscribe(&desk, Self::compare_what_ended).detach();
         Self {
             state: CockpitState::since(time::now()),
             bus,
@@ -281,6 +287,7 @@ impl Cockpit {
             search: spoken::Search::default(),
             pages: pages::Pages::default(),
             proofs: proofs::Proofs::default(),
+            before: before::Before::default(),
             links: link::AgentLinks::default(),
             repairs: repair::Repairs::default(),
             kept: unsent::Kept::default(),
@@ -302,7 +309,7 @@ impl Cockpit {
             services,
             lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),
-            desk: cx.new(|_| Desk::default()),
+            desk,
             person: None,
             demo_ground: None,
             decided: decisions::Decisions::default(),

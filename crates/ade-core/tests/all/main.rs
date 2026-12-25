@@ -38,6 +38,7 @@ mod letters;
 mod minute;
 mod open_files;
 mod phone_scenes;
+mod pointed;
 mod prefs;
 mod program;
 mod proof;

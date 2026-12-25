@@ -4,6 +4,7 @@ mod board;
 mod collide;
 mod forge;
 mod git;
+mod looks;
 mod memory;
 mod minute;
 mod phones;
@@ -194,6 +195,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
     if let Some(project) = of {
         services::set(project, &cockpit, &panel, cx);
     }
+    looks::set(scene, shown, &cockpit, cx);
     bar::set(shell, cx);
     let page = shell.read(cx).board().clone();
     let shown = shown.filter(|_| scene.has_a_board());

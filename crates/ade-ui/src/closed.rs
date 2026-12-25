@@ -24,6 +24,8 @@ pub enum Part {
     SideTalk,
     Collisions,
     Rules,
+    Point,
+    Before,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -60,7 +62,7 @@ const OF_THE_PRS: &[&str] = &[
 ];
 
 impl Part {
-    pub const ALL: [Part; 8] = [
+    pub const ALL: [Part; 10] = [
         Part::Code,
         Part::Links,
         Part::Schedule,
@@ -69,11 +71,15 @@ impl Part {
         Part::SideTalk,
         Part::Collisions,
         Part::Rules,
+        Part::Point,
+        Part::Before,
     ];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Schedule | Part::SideTalk => !IS_RELEASED.get(),
+            Part::Code | Part::Schedule | Part::SideTalk | Part::Point | Part::Before => {
+                !IS_RELEASED.get()
+            }
             Part::Links | Part::Triage | Part::Fork | Part::Collisions | Part::Rules => true,
         }
     }
@@ -122,6 +128,15 @@ impl Part {
             },
             Part::Schedule => Behind {
                 marks: OF_THE_SCHEDULE,
+                ..NOTHING
+            },
+            Part::Point => Behind {
+                actions: &["usta::PointAtElement"],
+                marks: &[ids::PREVIEW_POINT],
+                ..NOTHING
+            },
+            Part::Before => Behind {
+                scenes: &["looks"],
                 ..NOTHING
             },
         }

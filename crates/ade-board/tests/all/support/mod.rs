@@ -1,29 +1,20 @@
+mod painted;
+mod traits;
+
 use std::collections::{BTreeMap, HashMap};
-use std::sync::{Arc, Barrier, Mutex};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ade_board::{
     Act, Aim, Board, BoardState, Doing, Expect, LaneIs, Limit, Order, Patience, Place, Platform,
     RunIs, RunState, Scenario, Seat, Seats, Step, Variant,
 };
-use ade_devices::live::{Feed, Grip, Live, Memory, Picture, Source};
+use ade_devices::live::{Area, Feed, Grip, Live, Memory, Picture, Source};
 use ade_devices::{Before, Bounds, Frame, Node, Setting, Target};
 
-pub const PASSWORD: &str = "hunter2-никому";
+pub use self::traits::Traits;
 
-#[derive(Clone, Default)]
-pub struct Traits {
-    pub sign_in: Option<&'static str>,
-    pub total: Option<&'static str>,
-    pub lacks: Option<&'static str>,
-    pub slow: Duration,
-    pub refuses: Option<&'static str>,
-    pub keeps: Option<&'static str>,
-    pub breaks: bool,
-    pub crashes: bool,
-    pub will_not_start: bool,
-    pub meets: Option<Arc<Barrier>>,
-}
+pub const PASSWORD: &str = "hunter2-никому";
 
 pub type Log = Arc<Mutex<Vec<String>>>;
 
@@ -40,6 +31,7 @@ pub struct Phone {
     email: String,
     crashed: bool,
     shade: u8,
+    taken: usize,
     live: Live,
     feed: Feed,
 }
@@ -181,12 +173,21 @@ impl Seat for Phone {
     }
 
     fn still(&mut self) -> Result<Frame, String> {
-        let picture = image::RgbImage::from_pixel(40, 80, image::Rgb([9, 90, 200]));
+        self.taken += 1;
+        let picture = painted::screen(&self.traits, self.taken);
         let mut bytes = std::io::Cursor::new(Vec::new());
         picture
             .write_to(&mut bytes, image::ImageFormat::Png)
             .unwrap();
         Ok(Frame::png(bytes.into_inner()))
+    }
+
+    fn private(&mut self) -> Result<Vec<Area>, String> {
+        Ok(painted::hidden(&self.traits))
+    }
+
+    fn mood(&mut self) -> String {
+        self.traits.mood.to_owned()
     }
 
     fn set(&mut self, setting: &Setting, _: &str) -> Result<Before, String> {
@@ -250,6 +251,7 @@ impl Seats for Phones {
             email: String::new(),
             crashed: false,
             shade: 0,
+            taken: 0,
             live,
             feed,
         }))

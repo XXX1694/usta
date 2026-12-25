@@ -4,6 +4,7 @@ mod ages;
 mod app;
 mod assets;
 pub mod bar;
+mod before;
 mod berkut;
 pub mod board;
 mod brands;
