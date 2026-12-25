@@ -43,7 +43,7 @@ pub(super) fn changes(
     v_flex()
         .size_full()
         .child(div().flex_1().min_h_0().child(body))
-        .children(noted(panel, session.id, false, cx))
+        .children(noted(panel, session.id, panel.yields(cx), cx))
         .child(without_git(
             session.id,
             stat,

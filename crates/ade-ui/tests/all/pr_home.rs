@@ -5,6 +5,7 @@ use ade_core::{AgentStatus, BusEvent, SessionId, TaskSession};
 use ade_ui::cockpit::{Change, GroupKey, HomeKey, PanelTab, sidebar_groups};
 use ade_ui::ids;
 use gpui_kit::base::test_support::texts;
+use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext, px, size};
 
 use crate::support::forge::pr_42;
@@ -91,13 +92,13 @@ fn a_resting_session_stands_where_its_pr_puts_it(cx: &mut TestAppContext) {
         assert_eq!(all, 4);
     });
     let home = on_home(cx);
-    for words in [
-        "PR 42: test failed",
-        "PR 40, checks: 1 of 2",
-        "See what failed",
-    ] {
+    for words in ["PR 42: test failed", "PR 40, checks: 1 of 2"] {
         assert!(home.contains(words), "{words} in {home}");
     }
+    cx.update(|window, _| {
+        let way = window.find(ids::home_answer(sessions[0].id));
+        assert_eq!(way.label(), Some("See what failed"));
+    });
 
     click(ids::home_answer(sessions[0].id), cx);
     cockpit.read_with(cx, |cockpit, _| {

@@ -18,7 +18,7 @@ pub(crate) use self::talk::order_of;
 pub use self::talk::{CheckLog, Heard};
 use super::{Change, Cockpit, GitView, HomeKey, PanelTab};
 use crate::closed::Part;
-use crate::forge::{PrLine, PrMood, PrStep};
+use crate::forge::{PrLine, PrMood, PrStep, doors_of_this_mac};
 
 const ORIGIN: &str = "origin/";
 
@@ -80,6 +80,11 @@ impl Forge {
 }
 
 impl Cockpit {
+    pub fn follow_the_prs_of_this_mac(&mut self, cx: &mut Context<Self>) {
+        let shell = self.terminals.read(cx).shell().to_owned();
+        self.follow_prs(Arc::new(doors_of_this_mac(shell)), cx);
+    }
+
     pub fn follow_prs(&mut self, doors: Arc<dyn Doors>, cx: &mut Context<Self>) {
         let Some(bus) = self.bus.clone() else {
             return;

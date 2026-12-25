@@ -1,5 +1,5 @@
+use ade_core::TaskSession;
 use ade_core::forge::PrId;
-use ade_core::{AgentStatus, TaskSession};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
@@ -16,7 +16,7 @@ use super::next::{Foot, Next, Other};
 use super::takes::what_goes_in;
 use crate::choice::menu_of;
 use crate::closed::Part;
-use crate::cockpit::{Cockpit, GitAction, GitView, PanelTab};
+use crate::cockpit::{Cockpit, GitAction, GitView};
 use crate::forge::PrOther;
 use crate::panel::Panel;
 use crate::turning::Deed;
@@ -151,9 +151,10 @@ impl Doer {
                 self.panel.update(cx, goes).ok();
             }
             Other::Terminal => {
+                let session = self.session;
                 let shows = |panel: &mut Panel, cx: &mut Context<Panel>| {
                     let shows = |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
-                        cockpit.show_panel(PanelTab::Terminal, cx);
+                        cockpit.open_terminal_of(session, window, cx);
                     };
                     panel.cockpit.update(cx, shows);
                 };
@@ -187,13 +188,6 @@ impl Steps<'_> {
             base: self.view.base.clone().unwrap_or_default(),
             pr: foot.pr.as_ref().map(|pr| pr.id.clone()),
         }
-    }
-
-    pub(super) fn is_free(&self) -> bool {
-        !matches!(
-            self.session.agent_status,
-            AgentStatus::Working | AgentStatus::NeedsYou
-        )
     }
 
     pub(super) fn others(&self, foot: &Foot, cx: &Context<Panel>) -> Option<AnyElement> {
@@ -246,7 +240,8 @@ impl Steps<'_> {
             .shown_form(self.session.id)
             .filter(|_| next == Next::OpenPr)
         {
-            return Some(sends(self.panel, self.session.id, form, self.is_free(), cx));
+            let leads = self.panel.leads_with_a_step(cx);
+            return Some(sends(self.panel, self.session.id, form, leads, cx));
         }
         match next {
             Next::Commit => return Some(self.commit(cx)),
@@ -268,7 +263,8 @@ impl Steps<'_> {
         };
         let doer = self.doer(foot, cx);
         let theme = cx.theme();
-        let (button, ink) = match (self.busy, self.is_free()) {
+        let leads = self.panel.leads_with_a_step(cx);
+        let (button, ink) = match (self.busy, leads) {
             (true, _) => (Button::new(id).commit(true, cx), fill::off(cx)),
             (_, true) => (Button::new(id).commit(false, cx), theme.primary_foreground),
             _ => {
@@ -276,7 +272,7 @@ impl Steps<'_> {
                 (button, theme.foreground)
             }
         };
-        let ground = match (self.busy, self.is_free()) {
+        let ground = match (self.busy, leads) {
             (true, _) => transparent_black(),
             (_, true) => theme.primary,
             _ => fill::menu_row(cx),
@@ -311,10 +307,7 @@ impl Steps<'_> {
     fn begin_branch(&self, cx: &Context<Panel>) -> Button {
         let session = self.session.id;
         let button = Button::new(ids::CHANGES_BEGIN_BRANCH).label(say::next::make_a_branch());
-        let button = match self.is_free() || self.busy {
-            true => button.commit(self.busy, cx),
-            false => button.offered(cx.theme().foreground, cx),
-        };
+        let button = button.first(self.panel.leads_with_a_step(cx), self.busy, cx);
         button.on_click(cx.listener(move |this, _, window, cx| {
             this.name_a_branch(session, window, cx);
         }))

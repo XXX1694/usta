@@ -203,9 +203,9 @@ impl Cockpit {
         self.terminals.update(cx, |terminals, cx| {
             let tab = terminals.run_line(session, &root, PUSH_TAB, line, window, cx);
             terminals.select(session, tab, cx);
-            terminals.focus_active(session, window, cx);
         });
-        self.show_panel(PanelTab::Terminal, cx);
+        self.show_panel_of(session, PanelTab::Terminal, cx);
+        self.types_in_the_terminal(session, window, cx);
     }
 
     pub(crate) fn errand_is_done(&mut self, cx: &mut Context<Self>) {
@@ -265,15 +265,8 @@ impl Cockpit {
         cx.emit(Change::Draft(session));
     }
 
-    pub fn take_drafts(&mut self, session: SessionId) -> Vec<String> {
-        let mut taken = Vec::new();
-        self.reviews.drafts.retain(|(owner, text)| {
-            if *owner == session {
-                taken.push(text.clone());
-            }
-            *owner != session
-        });
-        taken
+    pub fn take_drafts(&mut self) -> Vec<(SessionId, String)> {
+        std::mem::take(&mut self.reviews.drafts)
     }
 }
 

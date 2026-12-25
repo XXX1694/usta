@@ -250,6 +250,8 @@ fn files_that_still_change_are_told_so() {
     let foot = Foot::of(&edited(view()), false, true);
     assert_eq!(foot.line, "1 file, still changing");
     assert_eq!(foot.next, Some(Next::Commit));
+    let discards = foot.others.contains(&Other::DiscardAll);
+    assert!(!discards, "nothing is taken from under an agent at work");
 }
 
 fn followed(checks: Outcome, state: PrState) -> PrLine {

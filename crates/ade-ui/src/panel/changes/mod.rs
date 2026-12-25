@@ -39,6 +39,7 @@ use self::answers::{Act, Answers};
 use self::columns::Columns;
 use self::drafting::Form;
 use self::drafts::Draft;
+pub(super) use self::drafts::Written;
 use self::index::Index;
 use self::merging::Asks;
 use self::sheet::Sheet;

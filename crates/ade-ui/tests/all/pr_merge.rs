@@ -66,14 +66,10 @@ fn a_green_pr_is_merged_after_one_question(cx: &mut TestAppContext) {
     asks_to_merge(cx);
     has_ways(&desk, cx);
     let told = words_in(cx, ids::PR_MERGE_ASKS);
-    for words in [
-        "Merge PR 42 into main?",
-        "3 commits",
-        "As one commit",
-        "squash",
-    ] {
+    for words in ["Merge PR 42 into main?", "3 commits", "squash"] {
         assert!(told.contains(words), "{words} in {told}");
     }
+    assert_eq!(label(cx, ids::PR_WAY).as_deref(), Some("As one commit"));
     assert!(
         server.heard("merge").is_empty(),
         "nothing happens before the answer"

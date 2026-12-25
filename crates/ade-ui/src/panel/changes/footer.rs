@@ -19,7 +19,7 @@ use crate::forge::{PrLine, sign as sign_of};
 use crate::panel::Panel;
 use crate::shortcuts::FocusComposer;
 use crate::tokens::{Type, size, space, width};
-use crate::widgets::inline_icon;
+use crate::widgets::{inline_icon, plain};
 use crate::words::Words as _;
 use crate::{evidence, figures, fill, ids};
 
@@ -36,7 +36,7 @@ pub(super) fn quiet(text: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .type_meta()
         .text_color(cx.theme().muted_foreground)
-        .child(text.into())
+        .child(plain(text.into()))
 }
 
 fn viewed(stat: DiffStat, seen: usize) -> Option<String> {
@@ -122,8 +122,32 @@ fn branch(view: &GitView, cx: &App) -> impl IntoElement {
 }
 
 impl Panel {
+    pub(super) fn leads(&self, cx: &App) -> bool {
+        let session = self.cockpit.read(cx).session_of_the_panel();
+        let rests = session.is_some_and(|session| {
+            let status = session.agent_status;
+            !matches!(status, AgentStatus::Working | AgentStatus::NeedsYou)
+        });
+        rests && !self.yields(cx)
+    }
+
+    pub(super) fn yields(&self, cx: &App) -> bool {
+        self.chat_leads || self.comments(cx)
+    }
+
+    pub(super) fn leads_with_a_step(&self, cx: &App) -> bool {
+        let view = self.cockpit.read(cx);
+        let Some(session) = view.panel_session() else {
+            return false;
+        };
+        let fault = view.git_note(session).and_then(|note| note.fault.as_ref());
+        let is_repaired = fault.is_some_and(|fault| fault.main.is_some());
+        let is_read = view.fault_of_reading(session).is_none();
+        self.leads(cx) && is_read && !is_repaired
+    }
+
     pub(super) fn leads_with_commit(&self, cx: &App) -> bool {
-        self.review.writes || self.written_message(cx).is_some()
+        self.leads(cx) && (self.review.writes || self.written_message(cx).is_some())
     }
 
     pub(super) fn ground_of_commit(&self, cx: &App) -> Hsla {
@@ -133,8 +157,9 @@ impl Panel {
         }
     }
 
-    pub(super) fn commits_next(&self, view: &GitView, cx: &App) -> bool {
-        self.written_message(cx).is_some() && !view.files.is_empty()
+    pub(super) fn a_fault_yields(&self, view: &GitView, cx: &App) -> bool {
+        let commits_next = self.leads_with_commit(cx) && !view.files.is_empty();
+        self.yields(cx) || commits_next
     }
 
     pub(in crate::panel) fn see_who_writes(&mut self, window: &Window, cx: &App) {
@@ -143,21 +168,18 @@ impl Panel {
     }
 }
 
-fn is_changing(session: &TaskSession) -> bool {
-    session.agent_status == AgentStatus::Working
-}
-
 fn told(foot: &Foot, stat: DiffStat, seen: usize, session: SessionId, cx: &App) -> Div {
     let pr = foot.pr.as_ref();
     let is_dim = pr.is_some_and(PrLine::is_dim);
     let sign = pr.and_then(|pr| pr.sign);
     let line = div()
         .id(ids::CHANGES_REVIEW)
+        .aria_label(SharedString::from(foot.line.clone()))
         .min_w_0()
+        .truncate()
         .type_meta()
-        .when(pr.is_some(), Styled::truncate)
         .when(is_dim, |line| line.text_color(cx.theme().muted_foreground))
-        .child(SharedString::from(foot.line.clone()))
+        .child(plain(foot.line.clone().into()))
         .test_support();
     h_flex()
         .min_w_0()
@@ -198,8 +220,9 @@ fn over(foot: &Foot, session: SessionId, cx: &Context<Panel>) -> Option<impl Int
 
 fn under(foot: &Foot, refused: Option<String>, cx: &App) -> Option<impl IntoElement + use<>> {
     let missing = foot.pr.as_ref().and_then(|pr| pr.under.clone());
-    let line = refused.or(missing)?;
-    let line = quiet(line, cx).id(ids::CHANGES_PR_UNDER);
+    let line = SharedString::from(refused.or(missing)?);
+    let said = line.clone();
+    let line = quiet(line, cx).id(ids::CHANGES_PR_UNDER).aria_label(said);
     Some(line.pb(space::S1).test_support())
 }
 
@@ -237,7 +260,7 @@ pub(super) fn footer(
     let foot = Foot::of(
         view,
         cockpit.can_merge_slot(session.id),
-        is_changing(session),
+        cockpit.someone_works_beside(session),
     );
     let pr = cockpit.pr_of(session.id).filter(|_| Part::Links.is_open());
     let pr = pr.and_then(|pr| PrLine::of(pr, time::now()));
@@ -292,8 +315,10 @@ pub(super) fn footer(
                 .child(branch(view, cx))
                 .child(
                     h_flex()
-                        .flex_none()
+                        .min_w_0()
                         .ml_auto()
+                        .flex_wrap()
+                        .justify_end()
                         .gap(space::S1)
                         .children(steps.others(&foot, cx))
                         .children(steps.next(&foot, cx)),
