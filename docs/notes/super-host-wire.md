@@ -1,0 +1,5 @@
+## Progress
+
+- 2026-12-25. **Events on a wire (host, step 4 of N-01).** `wire::write` and `wire::read` turn a `BusEvent` into one line of JSON and back. A field nobody knows is passed over; an event of a kind nobody knows is `Unread::Unknown` and may be skipped. `serde` has the feature `rc` for the `Arc` inside the events.
+- `crates/ade-core/tests/fixtures/wire/1.jsonl` holds one event of every kind as the first host says it. It is never rewritten: a window must read what an older host says. A field added to an event later needs `#[serde(default)]`, or this test turns red. A new kind of event turns `every_event_comes_through_the_wire_whole` red until it is listed.
+- `EventBus::crossing()` is one end of a bridge between two buses. What `arrives()` publishes never leaves by the same crossing, so nothing comes back as an echo, and a second window still hears it. Beyond 8,192 waiting events the rows that are in the database are left out and `Lagged` says how many; a reply, a wish to go back and what is not stored are never left out.
