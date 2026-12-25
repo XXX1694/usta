@@ -49,7 +49,10 @@ pub use bus::{
 };
 pub use checkpoint::{Checkpoint, CheckpointNews, GoBack, WentBack};
 pub use child_output::{ChildOutput, output_of};
-pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged};
+pub use demo::{
+    Call, Called, DemoConfig, DemoFeed, MINUTE_COMMIT, MINUTE_TASK, Played, Player, Scene, Shows,
+    Staged, Telling, minute,
+};
 pub use error::{StoreError, StoreTrouble};
 pub use fact::{Fact, Line};
 pub use handoff::{GateResult, HandoffPacket};

@@ -285,7 +285,7 @@ impl Teller {
         self.show(event);
     }
 
-    fn question(
+    pub(super) fn question(
         &mut self,
         question: &str,
         (options, about): (&[&str], &[&str]),

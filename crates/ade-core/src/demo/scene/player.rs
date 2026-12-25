@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use super::beat::{Call, Cue, Move, Who};
+use super::beat::{Call, Cue, Move, Role, Shows, Telling, Who};
 use super::teller::Teller;
 use crate::bus::BusEvent;
 use crate::fact::Line;
@@ -17,6 +17,8 @@ const REFUSED: &str = "Understood, I'll do without it.";
 pub struct Played {
     pub events: Vec<BusEvent>,
     pub called: Vec<Called>,
+    pub shows: Option<Shows>,
+    pub tells: Option<Telling>,
 }
 
 pub struct Called {
@@ -28,6 +30,8 @@ pub struct Player {
     tellers: Vec<Teller>,
     lead: SessionId,
     cues: std::slice::Iter<'static, Cue>,
+    waiting: Option<&'static Role>,
+    rests: bool,
 }
 
 impl Player {
@@ -36,7 +40,31 @@ impl Player {
             tellers,
             lead,
             cues: cues.iter(),
+            waiting: None,
+            rests: false,
         }
+    }
+
+    pub(super) fn waiting_for(self, star: &'static Role) -> Self {
+        Self {
+            waiting: Some(star),
+            rests: true,
+            ..self
+        }
+    }
+
+    pub fn begins(&mut self, task: &str) -> Option<(SessionId, Vec<BusEvent>)> {
+        let star = self.waiting.take()?;
+        let mut teller = Teller::telling(star, time::now());
+        teller.prompt(task);
+        let begun = (teller.session_id(), teller.take_events());
+        self.tellers.push(teller);
+        self.rests = false;
+        Some(begun)
+    }
+
+    pub fn goes_on(&mut self) {
+        self.rests = self.waiting.is_some();
     }
 
     pub fn cues_left(&self) -> usize {
@@ -48,6 +76,9 @@ impl Player {
     }
 
     pub fn pause(&self) -> Option<Duration> {
+        if self.rests {
+            return None;
+        }
         let next = self.cues.as_slice().first()?;
         Some(Duration::from_millis(u64::from(next.after)))
     }
@@ -57,19 +88,30 @@ impl Player {
         let lead = self.lead;
         let teller = self.teller(lead)?;
         let mut called = Vec::new();
+        let (mut shows, mut tells, mut rests) = (None, None, false);
         for step in cue.moves {
             teller.make(step);
-            if let Move::Calls(who, calls) = step {
-                let agent = match who {
-                    Who::Main => None,
-                    Who::Helper(at) => teller.member(*at).map(|(_, agent)| agent),
-                };
-                called.push(Called { agent, calls });
+            match step {
+                Move::Calls(who, calls) => {
+                    let agent = match who {
+                        Who::Main => None,
+                        Who::Helper(at) => teller.member(*at).map(|(_, agent)| agent),
+                    };
+                    called.push(Called { agent, calls });
+                }
+                Move::Shows(place) => shows = Some(*place),
+                Move::Tells(telling) => tells = Some(*telling),
+                Move::Rests => rests = true,
+                _ => {}
             }
         }
+        let events = teller.take_events();
+        self.rests = rests;
         Some(Played {
-            events: teller.take_events(),
+            events,
             called,
+            shows,
+            tells,
         })
     }
 
@@ -102,7 +144,9 @@ impl Player {
         if refused {
             teller.say(REFUSED);
         }
-        teller.take_events()
+        let events = teller.take_events();
+        self.goes_on();
+        events
     }
 
     fn teller(&mut self, session: SessionId) -> Option<&mut Teller> {

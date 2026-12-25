@@ -24,6 +24,7 @@ mod held_time;
 mod journal;
 mod journal_calls;
 mod letters;
+mod minute;
 mod open_files;
 mod phone_scenes;
 mod prefs;
