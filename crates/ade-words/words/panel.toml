@@ -318,6 +318,21 @@ with = ["file"]
 en = "{file} looks private. Say in one line what changed"
 ru = "{file} похож на личный. Скажите одной строкой, что изменилось"
 
+[looks_private_and_stays]
+with = ["file"]
+en = "{file} looks private and stays out. Say in one line what changed"
+ru = "{file} похож на личный и не войдёт. Скажите одной строкой, что изменилось"
+
+[only_a_private_one]
+with = ["file"]
+en = "{file} looks private. Stage it if it has to be committed"
+ru = "{file} похож на личный. Если он нужен в коммите, добавьте его сами"
+
+[without_a_private_one]
+with = ["files", "private"]
+en = "{files}. {private} looks private and stays out"
+ru = "{files}. {private} похож на личный и не войдёт"
+
 [and_a_private_one]
 with = ["files", "private"]
 en = "{files}, {private} too"

@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use ade_core::DiffStat;
-use ade_git::{ChangeKind, FileDiff, GitError, Halfway, Seen, Snapshot};
+use ade_git::{FileDiff, FileStatus, GitError, Halfway, Seen, Snapshot};
 use ade_words as say;
 
 const DETACHED: &str = "detached";
@@ -72,12 +72,19 @@ impl GitView {
     }
 
     pub fn private_file(&self) -> Option<&str> {
-        let mut paths = self
-            .files
-            .iter()
-            .filter(|file| file.kind != ChangeKind::Deleted)
-            .map(|file| file.path.as_str());
-        paths.find(|path| ade_git::is_private(path))
+        let mut files = self.files.iter();
+        let found = files.find(|file| ade_git::is_a_secret(file))?;
+        Some(found.path.as_str())
+    }
+
+    pub fn staged(&self) -> impl Iterator<Item = &FileStatus> {
+        let statuses = self.snapshot.files.iter();
+        statuses.filter(|file| file.staged.is_some())
+    }
+
+    pub fn has_a_commit(&self) -> bool {
+        let mut files = self.files.iter();
+        self.staged().next().is_some() || files.any(|file| !ade_git::is_a_secret(file))
     }
 
     pub fn on_base(&self) -> bool {

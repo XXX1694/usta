@@ -10,7 +10,7 @@ use tokio::sync::Notify;
 
 use crate::agent::Agent;
 use crate::event::{HookEvent, HookKind};
-use crate::{orchestrator_guard, window_guard};
+use crate::{orchestrator_guard, secret_guard, window_guard};
 
 const MEETS_IT_WITHIN: Duration = Duration::from_secs(1);
 
@@ -70,6 +70,16 @@ impl Guards {
         }
         let ban = orchestrator_guard::verdict(&call.tool_name, &call.tool_input)?;
         self.hands_over(session).await.then_some(ban)
+    }
+
+    pub(crate) async fn question(&self, event: &HookEvent) -> Option<Value> {
+        let HookKind::PreToolUse(call) = &event.kind else {
+            return None;
+        };
+        let folder = event.common.cwd.clone()?;
+        let (tool, input) = (call.tool_name.clone(), call.tool_input.clone());
+        let looks = move || secret_guard::verdict(&tool, &input, &folder);
+        tokio::task::spawn_blocking(looks).await.ok().flatten()
     }
 }
 
