@@ -7,24 +7,33 @@ use tempfile::TempDir;
 use crate::script::script;
 
 const VERSION: &str = "0.5.0";
-const SCRIPTS: [&str; 6] = [
+const SCRIPTS: [&str; 7] = [
     "build-of.sh",
     "tag.sh",
     "upload.sh",
     "identity.sh",
     "notes.sh",
     "sign.sh",
+    "finish.sh",
 ];
 const GH: &str = r#"echo "$*" >> "$0.asked"
 case "$1 $2" in
 "release list") cat "$0.tags" ;;
 "release view") cat "$0.draft" 2>/dev/null || exit 1 ;;
+"run list") case "$*" in *"--workflow check"*) cat "$0.green" 2>/dev/null ;; *) cat "$0.made" 2>/dev/null ;; esac || true ;;
+"run view") case "$*" in *"check / "*) cat "$0.parts" 2>/dev/null ;; *) cat "$0.ended" 2>/dev/null ;; esac || true ;;
+"run download") touch "$7/Usta.dmg" ;;
 "api repos/{owner}/{repo}/commits/tags/"*) cat "$0.named" 2>/dev/null || git rev-parse --verify --quiet "refs/tags/${2##*/}^{commit}" ;;
 esac"#;
 
 const BUNDLE: &str = r#"mkdir -p target/bundle
 echo "build $USTA_BUILD, signed $USTA_SIGN, told $USTA_NOTARY" > target/bundle/Usta-0.5.0.dmg
 [ ! -f bin/meanwhile ] || . bin/meanwhile"#;
+const WRAP: &str = r#"echo "wrapped $(cat "$1/Contents/MacOS/Usta"), signed $USTA_SIGN" > target/bundle/Usta-0.5.0.dmg"#;
+const HDIUTIL: &str = r#"[ "$1" = attach ] || exit 0
+for word in "$@"; do case "$before" in -mountpoint) to="$word" ;; esac; before="$word"; done
+mkdir -p "$to/Usta.app/Contents/MacOS"
+echo "what GitHub built" > "$to/Usta.app/Contents/MacOS/Usta""#;
 const IMAGE: &str = r#"echo "$2 ($3)" >> "$1""#;
 const SECURITY: &str = r#"cat "$0.keys" 2>/dev/null || true"#;
 const CODESIGN: &str = r#"echo "codesign $*" >> "$0.asked"
@@ -62,6 +71,8 @@ impl Yard {
         script(&yard.path("bin/gh"), GH);
         script(&yard.path("scripts/bundle-macos.sh"), BUNDLE);
         script(&yard.path("scripts/release/image.sh"), IMAGE);
+        script(&yard.path("scripts/release/wrap.sh"), WRAP);
+        script(&yard.path("bin/hdiutil"), HDIUTIL);
         script(&yard.path("bin/security"), SECURITY);
         script(&yard.path("bin/codesign"), CODESIGN);
         script(&yard.path("bin/xcrun"), XCRUN);
