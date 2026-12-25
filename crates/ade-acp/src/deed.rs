@@ -3,6 +3,7 @@ use std::path::Path;
 use ade_git::{Hunk, LineKind, hunks};
 use serde_json::{Map, Value, json};
 
+use crate::place::told_by;
 use crate::said::{Call, Kind, seen_line, word};
 
 const COMMANDS: [&str; 4] = ["command", "cmd", "script", "commandLine"];
@@ -34,7 +35,7 @@ fn first<'a>(input: &'a Value, keys: &[&str]) -> Option<&'a str> {
     keys.iter().find_map(|key| word(input, key))
 }
 
-fn quoted(part: &str) -> String {
+pub(crate) fn quoted(part: &str) -> String {
     let is_simple = |byte: u8| byte.is_ascii_alphanumeric() || b"_-./=:,+@%".contains(&byte);
     match !part.is_empty() && part.bytes().all(is_simple) {
         true => part.to_owned(),
@@ -168,7 +169,7 @@ fn plainly(call: &Call, at: &Path) -> Option<(&'static str, Value)> {
     let path = located(call).map(|path| at.join(path).to_string_lossy().into_owned());
     match call.kind? {
         Kind::Execute => {
-            let command = command_in(input)?;
+            let command = told_by(&command_in(input)?, at, input);
             let told = first(input, &["description"]).map(seen_line).or(title);
             let told = told.filter(|told| !command.contains(told.as_str()));
             let mut input = json!({ "command": command });

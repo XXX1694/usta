@@ -1,5 +1,5 @@
 use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use ade_core::is_private;
 use serde::Deserialize;
@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use crate::speech::{Answer, INTERNAL, NOT_FOUND, Refusal};
 
+const RUNS_LATER: [&str; 5] = [".git", ".claude", ".gemini", ".husky", ".mcp.json"];
 const LONGEST: u64 = 16 * 1024 * 1024;
 
 #[derive(Clone, Debug, Deserialize)]
@@ -100,13 +101,20 @@ async fn real(path: &Path) -> Option<PathBuf> {
 }
 
 pub(crate) async fn may_be_written_unasked(path: &Path, folder: &Path) -> bool {
-    let is_plain = path.is_absolute() && !is_private(&path.to_string_lossy());
+    let is_hidden = |path: &Path| is_private(&path.to_string_lossy());
+    let is_plain = path.is_absolute() && !is_hidden(path);
     let places = (real(path).await, real(folder).await);
     let (Some(path), Some(folder)) = places else {
         return false;
     };
-    let is_of_git = path.components().any(|part| part.as_os_str() == ".git");
-    is_plain && !is_of_git && path.starts_with(folder)
+    let runs_later = |part: Component<'_>| {
+        let part = part.as_os_str();
+        RUNS_LATER
+            .iter()
+            .any(|known| part.eq_ignore_ascii_case(known))
+    };
+    let inside = path.strip_prefix(&folder);
+    inside.is_ok_and(|inside| !inside.components().any(runs_later)) && is_plain && !is_hidden(&path)
 }
 
 #[cfg(test)]
@@ -146,6 +154,8 @@ mod tests {
         std::fs::create_dir(room.path().join("other")).unwrap();
         let link = folder.join("link");
         std::os::unix::fs::symlink(room.path().join("other"), &link).unwrap();
+        std::fs::write(folder.join(".env"), "KEY=1").unwrap();
+        std::os::unix::fs::symlink(folder.join(".env"), folder.join("notes.txt")).unwrap();
         let may = async |path: PathBuf| may_be_written_unasked(&path, &folder).await;
         assert!(may(folder.join("src/new/cart.rs")).await);
         for other in [
@@ -153,7 +163,12 @@ mod tests {
             folder.join("../other/a"),
             link.join("a"),
             folder.join(".env"),
+            folder.join("notes.txt"),
             folder.join(".git/hooks/pre-commit"),
+            folder.join(".GIT/config"),
+            folder.join(".claude/settings.local.json"),
+            folder.join("app/.gemini/settings.json"),
+            folder.join(".mcp.json"),
             PathBuf::from("cart.rs"),
         ] {
             assert!(!may(other.clone()).await, "{}", other.display());

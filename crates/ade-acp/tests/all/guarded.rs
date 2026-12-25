@@ -127,6 +127,30 @@ async fn a_command_nobody_asked_about_gets_a_card_of_its_own_and_its_row_the_out
 }
 
 #[tokio::test]
+async fn a_yes_for_a_command_here_is_none_for_it_in_another_folder() {
+    let mut rig = Rig::stands().await;
+    let talk = rig.talks("as_told");
+    talk.says("run pwd");
+    let card = rig.card().await;
+    rig.answers(&card, PermissionDecision::AllowAlways);
+    rig.rests().await;
+    talk.says("run-elsewhere pwd");
+    let card = rig.card().await;
+    let TracePayload::Permission { detail, .. } = &card.payload else {
+        panic!("not a card: {card:?}");
+    };
+    assert_eq!(detail, "export CART=full && cd / && pwd");
+    rig.answers(&card, PermissionDecision::AllowOnce);
+    rig.rests().await;
+    let ran = rig.rows_of(TraceKind::Command);
+    assert!(
+        matches!(&ran.last().unwrap().payload, TracePayload::Command { output, .. }
+            if output.trim() == "/"),
+        "{ran:?}"
+    );
+}
+
+#[tokio::test]
 async fn a_yes_for_good_does_not_cover_what_the_guard_asks_about() {
     let mut rig = Rig::stands().await;
     let talk = rig.talks("as_told");

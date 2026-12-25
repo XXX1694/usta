@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use tokio::sync::watch;
 
 use crate::deed::command_line;
+use crate::place::told_whole;
 use crate::talk::Notes;
 
 const SHELL: &str = "/bin/sh";
@@ -37,15 +38,31 @@ pub(crate) struct Run {
     #[serde(default)]
     env: Vec<Named>,
     #[serde(default)]
-    pub(crate) cwd: Option<PathBuf>,
+    cwd: Option<PathBuf>,
     #[serde(default)]
     output_byte_limit: Option<usize>,
+    #[serde(skip)]
+    folder: PathBuf,
 }
 
 impl Run {
-    pub(crate) fn line(&self) -> String {
+    pub(crate) fn of(self, folder: &Path) -> Self {
+        Self {
+            folder: folder.to_owned(),
+            ..self
+        }
+    }
+
+    fn command(&self) -> String {
         let args: Vec<&str> = self.args.iter().map(String::as_str).collect();
         command_line(&self.command, &args)
+    }
+
+    pub(crate) fn line(&self) -> String {
+        let variables = self.env.iter();
+        let variables = variables.map(|named| (named.name.as_str(), named.value.as_str()));
+        let runs_in = self.cwd.as_deref();
+        told_whole(&self.command(), &self.folder, runs_in, variables)
     }
 }
 
@@ -117,16 +134,19 @@ impl Shells {
         }
     }
 
-    pub(crate) fn begins(&mut self, run: &Run, folder: &Path) -> io::Result<String> {
+    pub(crate) fn begins(&mut self, run: &Run) -> io::Result<String> {
         let most = run.output_byte_limit.unwrap_or(USUAL).min(MOST);
         let (from, into) = io::pipe()?;
         let mut command = Command::new(SHELL);
         command
-            .args(["-c", &run.line()])
+            .args(["-c", &run.command()])
             .env_clear()
             .envs(self.environment.iter().cloned())
             .envs(run.env.iter().map(|named| (&named.name, &named.value)))
-            .current_dir(run.cwd.as_deref().unwrap_or(folder))
+            .current_dir(match &run.cwd {
+                Some(there) => run.folder.join(there),
+                None => run.folder.clone(),
+            })
             .stdin(Stdio::null())
             .stdout(into.try_clone()?)
             .stderr(into);
@@ -233,12 +253,13 @@ mod tests {
             "env": [{ "name": "CART", "value": "full" }],
             "outputByteLimit": 64,
         }))
+        .map(|run: Run| run.of(Path::new("/")))
         .unwrap()
     }
 
     async fn printed(run: &Run) -> Value {
         let mut shells = Shells::default();
-        let name = shells.begins(run, Path::new("/")).unwrap();
+        let name = shells.begins(run).unwrap();
         let mut end = shells.end_of(&name).unwrap();
         end.wait_for(Option::is_some).await.unwrap();
         shells.output(&name).unwrap()
@@ -273,9 +294,7 @@ mod tests {
     #[tokio::test]
     async fn who_is_let_go_of_does_not_go_on() {
         let mut shells = Shells::default();
-        let name = shells
-            .begins(&run("sleep 300", &[]), Path::new("/"))
-            .unwrap();
+        let name = shells.begins(&run("sleep 300", &[])).unwrap();
         let mut end = shells.end_of(&name).unwrap();
         assert_eq!(shells.output(&name).unwrap().get("exitStatus"), None);
         assert!(shells.lets_go_of(&name) && !shells.lets_go_of(&name));

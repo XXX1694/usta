@@ -230,6 +230,7 @@ impl Life {
     }
 
     async fn may_run(&mut self, id: Value, run: Run) {
+        let run = run.of(&self.folder);
         let line = run.line();
         let what = What::Command(line.clone());
         let deed = Deed {
@@ -262,7 +263,7 @@ impl Life {
 
     pub(crate) fn runs(&mut self, id: &Value, run: &Run, row: Option<ToolCall>) {
         self.watch.was_done_by_us(&What::Command(run.line()));
-        let begun = self.shells.begins(run, &self.folder);
+        let begun = self.shells.begins(run);
         let name = match begun {
             Ok(name) => name,
             Err(error) => return self.refuses(id, INTERNAL, &error.to_string()),

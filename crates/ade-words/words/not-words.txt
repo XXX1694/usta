@@ -8,6 +8,7 @@ ade-acp/src/files.rs
 ade-acp/src/gemini.rs
 ade-acp/src/lacks.rs
 ade-acp/src/may.rs
+ade-acp/src/place.rs
 ade-acp/src/requests.rs
 ade-acp/src/start.rs
 ade-bench/

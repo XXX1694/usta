@@ -68,7 +68,11 @@ impl Agent {
     }
 
     fn runs_in_a_terminal(&mut self, command: &str) -> Option<Value> {
-        let made = self.asks_a_terminal("create", json!({ "command": command }));
+        self.runs_as_said(json!({ "command": command }))
+    }
+
+    fn runs_as_said(&mut self, about: Value) -> Option<Value> {
+        let made = self.asks_a_terminal("create", about);
         let terminal = made["result"]["terminalId"].clone();
         if terminal.is_null() {
             return None;
@@ -88,6 +92,10 @@ impl Agent {
             }
             "run" => {
                 self.runs_in_a_terminal(what);
+            }
+            "run-elsewhere" => {
+                let env = json!([{ "name": "CART", "value": "full" }, { "name": "TERM", "value": "dumb" }]);
+                self.runs_as_said(json!({ "command": what, "cwd": "/", "env": env }));
             }
             "ask-and-run" => {
                 let terminal = match self.may_run(id, what) {
