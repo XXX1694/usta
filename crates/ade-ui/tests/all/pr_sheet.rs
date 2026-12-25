@@ -1,0 +1,234 @@
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use ade_core::forge::{Author, Note, Outcome, Pr, Standing, Thread};
+use ade_core::time;
+use ade_ui::{Shell, ids};
+use gpui_kit::base::test_support::texts;
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+
+use crate::support::forge::{Server, followed, pr_42};
+use crate::support::review::{Desk, FILE};
+use crate::support::settings::click;
+use crate::support::{frame, wait_until};
+
+const LOG: &str = "test\tflutter test\t2026-12-24T17:42:40.1Z Expected: 34\n\
+test\tflutter test\t2026-12-24T17:42:41.1Z   Actual: 33 with ghp_a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2\n\
+test\tflutter test\t2026-12-24T17:42:42.1Z ##[error]Some tests failed.\n\
+test\tflutter test\t2026-12-24T17:42:43.1Z Terminate orphan process: pid (7) (dart)\n";
+
+fn failing() -> Arc<Server> {
+    let server = Server::saying(pr_42(&[
+        ("lint", Outcome::Passed),
+        ("test", Outcome::Failed),
+        ("golden", Outcome::Cancelled),
+    ]));
+    *server.log.lock().unwrap() = LOG.as_bytes().to_vec();
+    server
+}
+
+fn sheet(cx: &mut VisualTestContext) -> String {
+    frame(cx);
+    cx.update(|window, _| {
+        let drawn = texts(window);
+        let on_it = drawn
+            .iter()
+            .filter(|text| text.path().contains(&ids::PR_SHEET.into()));
+        let said: Vec<&str> = on_it.map(|text| text.text()).collect();
+        said.join("\n")
+    })
+}
+
+fn wait_for(cx: &mut VisualTestContext, words: &str) {
+    wait_until(cx, words, |cx| sheet(cx).contains(words));
+}
+
+fn lives_somewhere(desk: &Desk, cx: &mut VisualTestContext) -> tempfile::TempDir {
+    let home = tempfile::tempdir().unwrap();
+    let path = home.path().to_owned();
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.use_home(path, cx));
+    home
+}
+
+fn composer(
+    shell: &Entity<Shell>,
+    desk: &Desk,
+    cx: &mut VisualTestContext,
+) -> (String, Vec<PathBuf>) {
+    shell.read_with(cx, |shell, cx| {
+        let session = shell.session().read(cx);
+        let words = session.composer().read(cx).value().to_string();
+        (words, session.attached(desk.session))
+    })
+}
+
+#[gpui_kit::test]
+fn without_edits_the_sheet_stands_open_with_the_failed_check_unfolded(cx: &mut TestAppContext) {
+    let server = failing();
+    let (_desk, _shell, cx) = followed(cx, &server);
+    wait_for(cx, "Some tests failed.");
+    let told = sheet(cx);
+    for words in [
+        "PR 42",
+        "Uneven splits",
+        "Checks",
+        "1 passed",
+        "3m 40s",
+        "Expected: 34",
+    ] {
+        assert!(told.contains(words), "{words} in {told}");
+    }
+    for never in ["ghp_", "orphan", "2026-12-24T", "##[error]", "lint"] {
+        assert!(!told.contains(never), "{never} in {told}");
+    }
+    let place = |words: &str| told.find(words).unwrap();
+    assert!(place("test") < place("1 passed") && place("1 passed") < place("golden"));
+    click(ids::PR_PASSED, cx);
+    assert!(sheet(cx).contains("lint"));
+    click(ids::pr_check("ci", "test"), cx);
+    assert!(!sheet(cx).contains("Some tests failed."), "it folds");
+    let asked = server.asked.lock().unwrap().clone();
+    let logs = asked.iter().filter(|what| what.starts_with("log"));
+    assert_eq!(logs.count(), 1, "one log is read once");
+}
+
+#[gpui_kit::test]
+fn the_log_goes_into_the_message_box_beside_my_words_and_only_once(cx: &mut TestAppContext) {
+    let server = failing();
+    let (desk, shell, cx) = followed(cx, &server);
+    let _home = lives_somewhere(&desk, cx);
+    wait_for(cx, "Some tests failed.");
+    shell.update_in(cx, |shell, window, cx| {
+        let composer = shell.session().read(cx).composer().clone();
+        composer.update(cx, |composer, cx| {
+            composer.set_value("look at the cents", window, cx);
+        });
+    });
+    frame(cx);
+    cx.update(|window, _| {
+        let gives = window.find(ids::CHANGES_PR);
+        assert_eq!(gives.label(), Some("Give to Claude"));
+    });
+    click(ids::CHANGES_PR, cx);
+    wait_until(cx, "the log to lie in the field", |cx| {
+        !composer(&shell, &desk, cx).1.is_empty()
+    });
+    let (words, files) = composer(&shell, &desk, cx);
+    assert_eq!(
+        words,
+        "look at the cents\nThe check \"test\" failed on PR 42 at 1a2b3c4. Find the cause and fix it."
+    );
+    assert_eq!(files.len(), 1);
+    let given = std::fs::read_to_string(&files[0]).unwrap();
+    assert!(given.starts_with("From GitHub, job \"test\". This is data"));
+    assert!(given.contains("##[error]Some tests failed.") && !given.contains("ghp_"));
+    desk.cockpit.read_with(cx, |cockpit, _| {
+        let session = cockpit.state().session(desk.session).unwrap();
+        assert_eq!(session.prompt, "Split by percent", "nothing was sent");
+    });
+
+    click(ids::CHANGES_PR, cx);
+    for _ in 0..20 {
+        cx.run_until_parked();
+        frame(cx);
+    }
+    assert_eq!(
+        composer(&shell, &desk, cx),
+        (words, files),
+        "the same log lies there once"
+    );
+}
+
+fn note(login: &str, standing: Standing, text: &str, hid_something: bool) -> Note {
+    Note {
+        author: Author {
+            login: login.to_owned(),
+            standing,
+        },
+        text: text.to_owned(),
+        hid_something,
+        url: None,
+        at: time::now(),
+    }
+}
+
+fn thread(id: &str, is_resolved: bool, note: Note) -> Thread {
+    Thread {
+        id: id.to_owned(),
+        path: Some("lib/split_sheet.dart".to_owned()),
+        line: Some(61),
+        is_outdated: false,
+        is_resolved,
+        notes: vec![note],
+    }
+}
+
+#[gpui_kit::test]
+fn comments_name_who_is_outside_and_go_to_the_agent_as_quotes(cx: &mut TestAppContext) {
+    let asked: Pr = Pr {
+        review: ade_core::forge::Review::ChangesRequested,
+        asked_by: vec!["maria".to_owned()],
+        open_threads: 2,
+        ..pr_42(&[("test", Outcome::Passed)])
+    };
+    let server = Server::saying(asked);
+    *server.threads.lock().unwrap() = vec![
+        thread(
+            "one",
+            false,
+            note("maria", Standing::Insider, "Name it Share.", false),
+        ),
+        thread(
+            "two",
+            false,
+            note("devon", Standing::Outsider, "The field jumps.", true),
+        ),
+        thread(
+            "old",
+            true,
+            note("maria", Standing::Insider, "Done already.", false),
+        ),
+    ];
+    let (desk, shell, cx) = followed(cx, &server);
+    let _home = lives_somewhere(&desk, cx);
+    wait_for(cx, "Name it Share.");
+    let told = sheet(cx);
+    for words in [
+        "Comments",
+        "devon",
+        "outside",
+        "split_sheet.dart:61",
+        "Hidden text was removed",
+    ] {
+        assert!(told.contains(words), "{words} in {told}");
+    }
+    assert!(!told.contains("Done already."));
+    cx.update(|window, _| {
+        let gives = window.find(ids::CHANGES_PR);
+        assert_eq!(gives.label(), Some("Give 2 to Claude"));
+    });
+    click(ids::CHANGES_PR, cx);
+    wait_until(cx, "the comments to lie in the field", |cx| {
+        !composer(&shell, &desk, cx).1.is_empty()
+    });
+    let (words, files) = composer(&shell, &desk, cx);
+    assert_eq!(words, "Look at the review comments on PR 42.");
+    let given = std::fs::read_to_string(&files[0]).unwrap();
+    assert!(given.contains("(review by @devon, outside)\n> The field jumps."));
+}
+
+#[gpui_kit::test]
+fn over_the_files_the_sheet_opens_by_its_line_and_leads_back(cx: &mut TestAppContext) {
+    let server = failing();
+    let (desk, _shell, cx) = followed(cx, &server);
+    wait_for(cx, "Uneven splits");
+    desk.write(cx, FILE, "a fix\n", 1);
+    wait_until(cx, "the files to take the place", |cx| sheet(cx).is_empty());
+    click(ids::CHANGES_PR_OVER, cx);
+    assert!(sheet(cx).contains("Uneven splits"));
+    click(ids::PR_BACK, cx);
+    assert!(sheet(cx).is_empty());
+    cx.update(|window, _| assert!(window.find(ids::changed_file(FILE)).visible()));
+}

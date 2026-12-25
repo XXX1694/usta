@@ -108,7 +108,6 @@ fn a_merged_pr_offers_to_end_the_session(cx: &mut TestAppContext) {
     asks_again(&desk, cx);
     wait_for_the_line(cx, "PR 42 merged");
     click(ids::CHANGES_PR, cx);
-    click(ids::QUESTION_ANSWER, cx);
     wait_until(cx, "the session to be put away", |cx| {
         desk.cockpit.read_with(cx, |cockpit, _| {
             let known = cockpit.known_session(desk.session);

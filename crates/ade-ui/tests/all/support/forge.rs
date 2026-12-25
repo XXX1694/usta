@@ -1,21 +1,27 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use ade_core::EventBus;
 use ade_core::forge::{Check, JobId, Outcome, Pr, PrId, Repo, Rules, Thread};
+use ade_core::{BusEvent, BusRecv, EventBus, SessionId, TaskSession};
 use ade_forge::{Door, Doors, Kind, Lack, Marks, Read};
 use ade_ui::Shell;
+use ade_ui::cockpit::PanelTab;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use serde_json::json;
 
-use super::open_on;
 use super::review::{Desk, desk};
+use super::{frame, open_on};
 
 pub const BRANCH: &str = "feature/splits";
 const ADDRESS: &str = "git@github.com:harbor/app.git";
 
 pub fn check(name: &str, outcome: &Outcome) -> Check {
-    serde_json::from_value(json!({ "name": name, "outcome": outcome })).unwrap()
+    serde_json::from_value(json!({
+        "name": name, "group": "ci", "outcome": outcome,
+        "job": { "run": 7, "job": name.len() },
+        "began_at": "2026-12-24T17:39:09Z", "ended_at": "2026-12-24T17:42:49Z",
+    }))
+    .unwrap()
 }
 
 pub fn pr_42(checks: &[(&str, Outcome)]) -> Pr {
@@ -34,6 +40,8 @@ pub fn pr_42(checks: &[(&str, Outcome)]) -> Pr {
 pub struct Server {
     pub says: Mutex<Result<Pr, Lack>>,
     pub asked: Mutex<Vec<String>>,
+    pub log: Mutex<Vec<u8>>,
+    pub threads: Mutex<Vec<Thread>>,
 }
 
 impl Server {
@@ -41,6 +49,8 @@ impl Server {
         Arc::new(Self {
             says: Mutex::new(Ok(pr)),
             asked: Mutex::default(),
+            log: Mutex::default(),
+            threads: Mutex::default(),
         })
     }
 
@@ -71,11 +81,13 @@ impl Door for Server {
     }
 
     fn threads(&self, _pr: &PrId) -> Result<Vec<Thread>, Lack> {
-        Ok(Vec::new())
+        self.hears("threads");
+        Ok(self.threads.lock().unwrap().clone())
     }
 
-    fn log(&self, _pr: &PrId, _job: JobId) -> Result<Vec<u8>, Lack> {
-        Ok(Vec::new())
+    fn log(&self, _pr: &PrId, job: JobId) -> Result<Vec<u8>, Lack> {
+        self.hears(&format!("log {}", job.job));
+        Ok(self.log.lock().unwrap().clone())
     }
 
     fn rules(&self, _repo: &Repo) -> Result<Rules, Lack> {
@@ -111,6 +123,20 @@ pub fn stands_on_a_sent_branch(desk: &Desk) {
         .git(&["config", &format!("branch.{BRANCH}.merge"), &merges]);
 }
 
+fn a_chat_in(desk: &Desk, cx: &mut VisualTestContext) -> SessionId {
+    let mut chat = TaskSession::new("Uneven splits", "Split by percent", &desk.repo.root);
+    chat.project_id = Some(desk.project);
+    let id = chat.id;
+    let told = BusRecv::Event(BusEvent::Session(Arc::new(chat)));
+    desk.cockpit.update(cx, |cockpit, cx| {
+        cockpit.receive(vec![told], cx);
+        cockpit.open_session(id, cx);
+        cockpit.show_panel(PanelTab::Changes, cx);
+    });
+    frame(cx);
+    id
+}
+
 pub fn followed<'a>(
     cx: &'a mut TestAppContext,
     server: &Arc<Server>,
@@ -119,6 +145,8 @@ pub fn followed<'a>(
     let (shell, cx) = open_on(cx, &bus);
     let desk = desk(&shell, cx);
     stands_on_a_sent_branch(&desk);
+    let session = a_chat_in(&desk, cx);
+    let desk = Desk { session, ..desk };
     desk.wait_for(cx, "the branch to be on the server", |view| {
         view.snapshot.upstream.is_some() && view.repo.is_some()
     });
