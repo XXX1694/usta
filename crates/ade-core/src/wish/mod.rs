@@ -4,7 +4,7 @@ mod databases;
 mod doubts;
 mod files;
 mod git;
-mod ground;
+pub(crate) mod ground;
 mod request;
 mod servers;
 mod step;
@@ -318,14 +318,18 @@ impl Wish {
 
     pub fn consequences(&self) -> Vec<Consequence> {
         let on_a_server = self.guard == Some(Kind::Server);
+        let unsaid = match self.guard {
+            Some(Kind::Server) => Some(Consequence::ChangesAServer),
+            Some(Kind::Final) => Some(Consequence::Undone),
+            _ => None,
+        };
         let own = self.acts.iter().filter_map(Act::consequence);
         let own = own.map(|follows| match follows {
             Consequence::LeavesTheMac if on_a_server => Consequence::ChangesAServer,
             follows => follows,
         });
         let guarded = self.acts.first().map(Act::consequence);
-        let unsaid = on_a_server && guarded == Some(None);
-        let own = own.chain(unsaid.then_some(Consequence::ChangesAServer));
+        let own = own.chain(unsaid.filter(|_| guarded == Some(None)));
         let vague = self.is_vague.then_some(Consequence::SomewhereUnsaid);
         let admin = self.as_admin.then_some(Consequence::AsAdministrator);
         let mut all: Vec<Consequence> = Vec::new();

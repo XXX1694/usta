@@ -1,11 +1,11 @@
-use super::unwrapped::{begin, last_part};
+use super::unwrapped::{begin, called};
 use crate::deeds;
 use crate::shell_steps::steps;
 use crate::strangers::Strangers;
 use crate::wish::call::Call;
 
 const MCP: &str = "mcp__";
-const OURS: &str = "usta";
+pub(super) const OURS: &str = "usta";
 const PEOPLE_WRITE_THERE: [&str; 24] = [
     "asana",
     "atlassian",
@@ -62,7 +62,7 @@ const QUIET_TOOLS: [&str; 28] = [
     "ToolSearch",
     "WebSearch",
 ];
-const LOOKS: [&str; 10] = [
+pub(super) const LOOKS: [&str; 10] = [
     "count", "describe", "find", "get", "list", "lookup", "read", "search", "show", "view",
 ];
 const DOES_MORE: [&str; 36] = [
@@ -123,12 +123,12 @@ pub fn brought(tool: &str, command: Option<&str>) -> Option<Strangers> {
     steps.iter().find_map(|step| {
         let begun = begin(&step.words);
         let (program, all) = begun.words.split_first()?;
-        let program = last_part(program);
+        let program = called(program);
         shows_a_talk(Call { program, all }).map(Strangers::place)
     })
 }
 
-fn server_and_name(tool: &str) -> Option<(&str, &str)> {
+pub(super) fn server_and_name(tool: &str) -> Option<(&str, &str)> {
     tool.strip_prefix(MCP)?.split_once("__")
 }
 
@@ -138,7 +138,7 @@ fn only_looks(name: &str) -> bool {
     has(&LOOKS) && !has(&DOES_MORE)
 }
 
-fn words_of(name: &str) -> Vec<String> {
+pub(super) fn words_of(name: &str) -> Vec<String> {
     let mut words = vec![String::new()];
     let mut before = ' ';
     for letter in name.chars() {

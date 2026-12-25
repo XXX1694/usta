@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use ade_core::guard;
 use ade_core::wish::Place;
 use ade_core::{AgentStatus, EventBus, ModelChoice, PermissionMode, TaskSession};
 use ade_words::{Told, Tongue, said_in};
@@ -14,13 +15,10 @@ impl Live {
         let at = self.stands_at.as_deref();
         let real = self.real_root.as_ref().map(|(_, real)| real.as_path());
         let real = real.filter(|real| at.is_some_and(|at| at.starts_with(real)));
-        let own_branch = &self.session.branch;
         Place {
             folder: Some(real.unwrap_or(&self.session.project_root)),
             at,
-            own_branch: own_branch
-                .as_deref()
-                .filter(|_| self.session.slot.is_some()),
+            own_branch: guard::own_branch(&self.session),
         }
     }
 

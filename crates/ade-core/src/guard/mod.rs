@@ -1,3 +1,4 @@
+mod by_name;
 mod docker;
 pub mod foreign;
 mod migration;
@@ -13,13 +14,20 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
 
-use crate::shell_steps::{Step, steps};
+use crate::shell_steps::{SUBSTITUTED, Step, steps};
 use crate::wish::Act;
 use crate::wish::call::Call;
+use crate::wish::ground::{Ground, Place};
 
-use unwrapped::{Inner, begin, inner, last_part, setting};
+use migration::is_live;
+use push::{Standing, goes_to_a_branch};
+use unwrapped::{Inner, begin, called, inner, last_part, runs_a_file, setting};
+
+pub use by_name::by_name;
+pub use push::own_branch;
 
 const DEEPEST: usize = 8;
+const FROM_A_FILE: &str = "from a file";
 const SETS_A_NAME: [&str; 5] = ["export", "declare", "typeset", "readonly", "local"];
 const ENDS_A_PART: [char; 9] = [';', '&', '|', '\n', '(', ')', '`', '{', '}'];
 
@@ -55,10 +63,14 @@ impl Guard {
 
 type Settings = HashMap<String, String>;
 
-pub fn asks(command: &str, own_branch: Option<&str>) -> Option<Guard> {
+pub fn asks(command: &str, place: Place<'_>) -> Option<Guard> {
     let mut reader = Reader {
-        own_branch,
+        own_branch: place.own_branch,
+        ground: Ground::of(place),
+        is_on_its_branch: true,
         settings: Settings::new(),
+        scripts: HashMap::new(),
+        has_read_live: false,
         depth: 0,
     };
     reader.whole(command)
@@ -66,7 +78,11 @@ pub fn asks(command: &str, own_branch: Option<&str>) -> Option<Guard> {
 
 struct Reader<'a> {
     own_branch: Option<&'a str>,
+    ground: Ground,
+    is_on_its_branch: bool,
     settings: Settings,
+    scripts: HashMap<String, String>,
+    has_read_live: bool,
     depth: usize,
 }
 
@@ -91,23 +107,93 @@ impl Reader<'_> {
 
     fn step(&mut self, step: &Step) -> Option<Guard> {
         let words = self.known(&step.words);
+        self.has_read_live |= words.iter().any(|word| is_a_live_file(word));
         let begun = begin(&words);
-        for (name, value) in begun.settings {
-            self.settings.insert(name.to_owned(), value.to_owned());
-        }
-        let (program, all) = begun.words.split_first()?;
-        let program = last_part(program);
-        if SETS_A_NAME.contains(&program) {
-            for (name, value) in all.iter().filter_map(|word| setting(word)) {
-                self.settings.insert(name.to_owned(), value.to_owned());
-            }
+        let Some((first, all)) = begun.words.split_first() else {
+            self.sets(&begun.settings);
+            return None;
+        };
+        let program = called(first);
+        let call = Call { program, all };
+        self.keeps_a_script(call, step);
+        if self.steers(call) {
             return None;
         }
-        let call = Call { program, all };
-        match inner(call, &step.given) {
-            Inner::Script(script) => self.whole(&script),
-            Inner::Words(words) => self.step(&Step::of(words)),
-            Inner::Itself => self.judged(call, &step.given),
+        let is_for_one = !begun.settings.is_empty() || !begun.passed.is_empty();
+        let before = is_for_one.then(|| self.settings.clone());
+        self.sets(&begun.settings);
+        let from_a_file = begun.passed.contains(&SUBSTITUTED) && self.has_read_live;
+        if from_a_file || begun.passed.iter().any(|word| is_live(word)) {
+            self.goes_live();
+        }
+        let file = runs_a_file(call).unwrap_or(first);
+        let found = match self.scripts.remove(plain(file)) {
+            Some(script) => self.whole(&script),
+            None => match inner(call, &step.given) {
+                Inner::Script(script) => self.whole(&script),
+                Inner::Words(words) => self.step(&Step::of(words)),
+                Inner::Itself => self.judged(call, &step.given),
+            },
+        };
+        if let Some(before) = before {
+            self.settings = before;
+        }
+        found
+    }
+
+    fn sets(&mut self, settings: &[(&str, &str)]) {
+        for (name, value) in settings {
+            self.settings
+                .insert((*name).to_owned(), (*value).to_owned());
+        }
+    }
+
+    fn goes_live(&mut self) {
+        self.sets(&[(FROM_A_FILE, "production")]);
+    }
+
+    fn steers(&mut self, call: Call<'_>) -> bool {
+        if let Some(branch) = goes_to_a_branch(call) {
+            self.is_on_its_branch = self.own_branch == Some(branch);
+            return true;
+        }
+        match call.program {
+            "cd" | "pushd" => {
+                let to = call.rest().first().copied();
+                self.ground.goes_to(to);
+                true
+            }
+            "source" | "." => {
+                let file = call.rest().first().copied().unwrap_or_default();
+                if is_live(file) {
+                    self.goes_live();
+                }
+                !self.scripts.contains_key(plain(file))
+            }
+            program if SETS_A_NAME.contains(&program) => {
+                let set: Vec<(&str, &str)> = call.words().filter_map(setting).collect();
+                self.sets(&set);
+                if self.has_read_live && call.words().any(|word| word == SUBSTITUTED) {
+                    self.goes_live();
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
+    fn keeps_a_script(&mut self, call: Call<'_>, step: &Step) {
+        let said = match call.program {
+            "cat" | "tee" => step.given.join("\n"),
+            "echo" | "printf" => call.rest().join(" "),
+            _ => return,
+        };
+        let told = call.rest().into_iter().filter(|_| call.program == "tee");
+        let into = step.writes.iter().map(String::as_str).chain(told);
+        for path in into.filter(|_| !said.is_empty()) {
+            let script = self.scripts.entry(plain(path).to_owned()).or_default();
+            script.push_str(&said);
+            script.push('\n');
         }
     }
 
@@ -132,18 +218,33 @@ impl Reader<'_> {
         if call.has(&["--help"]) {
             return None;
         }
+        let standing = Standing {
+            ground: &self.ground,
+            own_branch: self.own_branch,
+            is_on_it: self.is_on_its_branch,
+        };
         let cannot_be_undone = on_github::act(call)
             .or_else(|| docker::act(call))
-            .or_else(|| push::act(call, self.own_branch));
+            .or_else(|| push::act(call, &standing));
         let elsewhere = || {
             on_server::act(call, given)
                 .or_else(|| rollout::act(call))
                 .or_else(|| migration::act(call, &self.settings))
+                .or_else(|| docker::on_another_machine(call, &self.settings))
         };
         cannot_be_undone
             .map(Guard::of(Kind::Final))
             .or_else(|| elsewhere().map(Guard::of(Kind::Server)))
     }
+}
+
+fn plain(path: &str) -> &str {
+    path.strip_prefix("./").unwrap_or(path)
+}
+
+fn is_a_live_file(word: &str) -> bool {
+    let name = last_part(word);
+    (name.starts_with(".env") || name.ends_with(".env")) && is_live(name)
 }
 
 fn roughly(command: &str) -> Vec<Step> {

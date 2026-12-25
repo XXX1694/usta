@@ -1,10 +1,12 @@
 mod scenes;
 mod strangers;
 
+use std::path::Path;
 use std::time::{Duration, Instant};
 
+use ade_core::TaskSession;
 use ade_core::guard::{self, Guard, Kind};
-use ade_core::wish::{self, Act, Consequence, Weight, Wish};
+use ade_core::wish::{self, Act, Consequence, Place, Weight, Wish};
 use ade_words::{Tongue, here};
 
 use crate::own_process::ran_in_its_own_process;
@@ -31,8 +33,15 @@ fn spelled(row: &str) -> String {
     text
 }
 
+fn on(own_branch: Option<&str>) -> Place<'_> {
+    Place {
+        own_branch,
+        ..Place::default()
+    }
+}
+
 fn guarded(command: &str) -> Wish {
-    let guard = guard::asks(command, Some(OWN)).unwrap_or_else(|| panic!("{command}"));
+    let guard = guard::asks(command, on(Some(OWN))).unwrap_or_else(|| panic!("{command}"));
     wish::of(command).guarded(guard)
 }
 
@@ -54,7 +63,7 @@ fn every_command_of_the_table_is_asked_about_or_left_alone() {
     for row in COMMANDS.lines() {
         let (wanted, command) = row.split_once('\t').unwrap();
         let command = spelled(command);
-        let found = guard::asks(&command, Some(OWN));
+        let found = guard::asks(&command, on(Some(OWN)));
         let told = match found.as_ref().map(|guard| guard.kind) {
             Some(Kind::Final) => "final",
             Some(Kind::Server) => "server",
@@ -66,7 +75,7 @@ fn every_command_of_the_table_is_asked_about_or_left_alone() {
         }
         count += 1;
     }
-    assert!(count > 180, "{count}");
+    assert!(count > 280, "{count}");
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
@@ -137,7 +146,8 @@ fn the_more_dangerous_of_two_leads_and_nothing_of_it_is_allowed_for_good() {
 
 #[test]
 fn a_forced_push_is_left_alone_only_on_the_branch_of_the_session() {
-    let act = |command: &str, own: Option<&str>| guard::asks(command, own).map(|guard| guard.act);
+    let act =
+        |command: &str, own: Option<&str>| guard::asks(command, on(own)).map(|guard| guard.act);
     for command in [
         "git push -f",
         "git push --force origin work",
@@ -162,7 +172,7 @@ fn the_longest_command_is_judged_at_once() {
         "ssh h 'cat a; ".repeat(4_000),
     ] {
         let begun = Instant::now();
-        let _ = guard::asks(&command, None);
+        let _ = guard::asks(&command, on(None));
         assert!(begun.elapsed() < Duration::from_secs(5));
     }
 }
@@ -189,4 +199,84 @@ fn a_guard_stands_before_the_other_deeds_of_the_command() {
         wish.wants(),
         "Wants to delete a container and run the tests"
     );
+}
+
+#[test]
+fn a_push_follows_the_agent_into_another_folder_and_back() {
+    let folder = Path::new("/work/shop");
+    let place = Place {
+        folder: Some(folder),
+        at: Some(folder),
+        own_branch: Some("work"),
+    };
+    for command in [
+        "git push -f",
+        "cd /work/shop/app && git push -f",
+        "cd ../shop && git push --force-with-lease",
+        "git -C /work/shop push -f",
+    ] {
+        assert_eq!(guard::asks(command, place), None, "{command}");
+    }
+    for command in [
+        "cd ../harbor && git push -f",
+        "cd ../harbor && git push -f origin work",
+        "git -C ../harbor push -f",
+        "cd /tmp/x && git push -f",
+    ] {
+        let act = guard::asks(command, place).map(|guard| guard.act);
+        assert_eq!(act, Some(Act::OverwriteBranch), "{command}");
+    }
+}
+
+#[test]
+fn a_branch_of_everybody_is_not_the_own_one_without_a_copy() {
+    let session = TaskSession::new("Drafts", "", "/work/shop");
+    let own = |branch: &str, slot: Option<u8>| {
+        let mut session = session.clone().with_branch(branch);
+        session.slot = slot;
+        guard::own_branch(&session).map(str::to_owned)
+    };
+    assert_eq!(own("feature/a", None).as_deref(), Some("feature/a"));
+    assert_eq!(own("feature/a", Some(1)).as_deref(), Some("feature/a"));
+    for shared in ["main", "beta", "release/1.2"] {
+        assert_eq!(own(shared, None), None, "{shared}");
+    }
+    assert_eq!(guard::own_branch(&session), None);
+}
+
+#[test]
+fn a_tool_that_cannot_be_undone_is_known_by_its_name() {
+    let _here = here(Tongue::English);
+    for (tool, wants) in [
+        (
+            "mcp__github__merge_pull_request",
+            "Wants to merge a pull request. This cannot be undone.",
+        ),
+        (
+            "mcp__github__delete_file",
+            "Wants to use GitHub: delete file. This cannot be undone.",
+        ),
+        (
+            "mcp__vercel__deploy_project",
+            "Wants to deploy to production. People may see this at once.",
+        ),
+    ] {
+        let guard = guard::by_name(tool).unwrap_or_else(|| panic!("{tool}"));
+        assert_eq!(guard.kind, Kind::Final);
+        let wish = Wish::default().guarded(guard);
+        let follows = wish.consequences().into_iter().map(Consequence::said);
+        let follows: Vec<&str> = follows.collect();
+        assert_eq!(format!("{}. {}", wish.wants(), follows.join(" ")), wants);
+        assert_eq!(wish.weight(), Weight::Final);
+    }
+    for tool in [
+        "Bash",
+        "mcp__usta__scenario_run",
+        "mcp__github__get_pull_request",
+        "mcp__github__list_deployments",
+        "mcp__vercel__get_deploy_status",
+        "mcp__linear__create_comment",
+    ] {
+        assert_eq!(guard::by_name(tool), None, "{tool}");
+    }
 }

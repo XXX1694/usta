@@ -1,4 +1,7 @@
+use super::Settings;
+use super::seen::looks as only_looks_at;
 use super::unwrapped::past_flags;
+use crate::shell_steps::Step;
 use crate::wish::Act;
 use crate::wish::call::Call;
 
@@ -45,6 +48,21 @@ const VALUED_IN_EXEC: [&str; 16] = [
     "--platform",
 ];
 const ON_THIS_MAC: [&str; 4] = ["default", "desktop-linux", "orbstack", "colima"];
+const LOOKS: [&str; 12] = [
+    "ps", "logs", "stats", "images", "inspect", "version", "info", "port", "top", "diff", "events",
+    "history",
+];
+const LOOKS_IN_COMPOSE: [&str; 9] = [
+    "ps", "logs", "ls", "images", "top", "config", "version", "port", "events",
+];
+const HAS_VERBS: [&str; 6] = [
+    "image",
+    "container",
+    "volume",
+    "network",
+    "system",
+    "context",
+];
 
 pub(super) fn after<'a>(call: Call<'a>, valued: &[&str]) -> Option<Call<'a>> {
     let at = past_flags(call.all, valued, 0);
@@ -80,12 +98,15 @@ pub(super) fn act(call: Call<'_>) -> Option<Act> {
     is_final.then_some(Act::DeleteContainers)
 }
 
+fn does(led: Call<'_>) -> Option<Call<'_>> {
+    match led.program {
+        "compose" => after(led, &VALUED_IN_COMPOSE),
+        _ => Some(led),
+    }
+}
+
 pub(super) fn runs_inside(call: Call<'_>) -> Option<&[String]> {
-    let led = led(call)?;
-    let does = match led.program {
-        "compose" => after(led, &VALUED_IN_COMPOSE)?,
-        _ => led,
-    };
+    let does = does(led(call)?)?;
     if !matches!(does.program, "exec" | "run") {
         return None;
     }
@@ -93,18 +114,47 @@ pub(super) fn runs_inside(call: Call<'_>) -> Option<&[String]> {
     does.all.get(named + 1..)
 }
 
-pub(super) fn is_far(call: Call<'_>) -> bool {
-    let is_docker = matches!(call.program, "docker" | "podman");
+pub(super) fn looks(call: Call<'_>) -> bool {
+    let Some(led) = led(call) else {
+        return false;
+    };
+    let Some(does) = does(led) else {
+        return false;
+    };
+    let what = does.rest().first().copied().unwrap_or_default();
+    match (led.program, does.program) {
+        (_, "exec") => runs_inside(call).is_some_and(|words| only_looks_at(&Step::of(words))),
+        ("compose", does) => LOOKS_IN_COMPOSE.contains(&does),
+        (_, does) if HAS_VERBS.contains(&does) => {
+            matches!(what, "ls" | "list" | "inspect" | "df" | "info" | "show")
+        }
+        (_, does) => LOOKS.contains(&does),
+    }
+}
+
+pub(super) fn on_another_machine(call: Call<'_>, settings: &Settings) -> Option<Act> {
+    let led = led(call)?;
+    let is_about_this_mac = matches!(led.program, "context" | "login" | "logout" | "help");
+    let changes = is_far(call, settings) && !is_about_this_mac && !looks(call);
+    changes.then_some(Act::ChangeOnAServer)
+}
+
+pub(super) fn is_far(call: Call<'_>, settings: &Settings) -> bool {
+    if !matches!(call.program, "docker" | "podman" | "docker-compose") {
+        return false;
+    }
     let ends = past_flags(call.all, &VALUED, 0).min(call.all.len());
     let all = call.all.get(..ends).unwrap_or_default();
     let led = Call { all, ..call };
+    let set = |name: &str| settings.get(name).map(String::as_str);
     let host = led.value_of(Some('H'), &["--host"]);
     let context = led.value_of(Some('c'), &["--context"]);
-    is_docker
-        && (host.is_some_and(|host| !is_a_socket(host))
-            || context.is_some_and(|name| !ON_THIS_MAC.contains(&name)))
+    let host = host.or_else(|| set("DOCKER_HOST"));
+    let context = context.or_else(|| set("DOCKER_CONTEXT"));
+    host.is_some_and(|host| !is_a_socket(host))
+        || context.is_some_and(|name| !ON_THIS_MAC.contains(&name))
 }
 
-pub(super) fn is_a_socket(host: &str) -> bool {
+fn is_a_socket(host: &str) -> bool {
     host.is_empty() || host.starts_with("unix://") || host.starts_with("npipe://")
 }

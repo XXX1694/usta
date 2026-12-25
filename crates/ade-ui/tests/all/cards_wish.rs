@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use ade_core::guard;
 use ade_core::strangers::Strangers;
-use ade_core::wish::{self, Act};
+use ade_core::wish::{self, Act, Place};
 use ade_core::{
     AgentStatus, Asked, AskedKind, BusEvent, BusSubscription, EventBus, EventId,
     PermissionDecision, PermissionMode, QuestionAnswer, TaskSession, TraceEvent, TraceKind,
@@ -257,7 +257,7 @@ fn a_card_of_the_guard_says_that_it_is_asked_in_auto_too(cx: &mut TestAppContext
     let mut own = None;
     let mut desk = desk(cx, |of| {
         own = Some(of.clone());
-        let guard = guard::asks(MERGES, None).unwrap();
+        let guard = guard::asks(MERGES, Place::default()).unwrap();
         let wish = wish::of(MERGES).guarded(guard);
         let asked = Asked::new(AskedKind::Command, MERGES).wishing(wish);
         request(of, "Bash", MERGES, Some(asked))

@@ -164,7 +164,7 @@ pub(super) struct Request {
 impl Request {
     pub(super) fn wish(&self, strangers: Option<&Strangers>) -> Wish {
         let wish = wish::of(self.text);
-        let wish = match guard::asks(self.text, None) {
+        let wish = match guard::asks(self.text, Place::default()) {
             Some(guard) => wish.guarded(guard),
             None => wish,
         };

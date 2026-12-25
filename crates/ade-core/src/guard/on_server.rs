@@ -1,6 +1,6 @@
 use super::docker::after;
 use super::seen::only_looks;
-use super::unwrapped::{begin, last_part};
+use super::unwrapped::{begin, called};
 use crate::shell_steps::{SUBSTITUTED, steps};
 use crate::wish::Act;
 use crate::wish::call::Call;
@@ -58,6 +58,7 @@ pub(crate) fn act(call: Call<'_>, given: &[String]) -> Option<Act> {
             }
         }
         "sftp" => call.rest().first().map(|_| Act::AnotherComputer),
+        "gcloud" => through_gcloud(call),
         _ => None,
     }
 }
@@ -107,6 +108,10 @@ fn line(all: &[String]) -> Option<Line<'_>> {
 
 fn through_ssh(call: Call<'_>, given: &[String]) -> Option<Act> {
     let line = line(call.all)?;
+    let only_greets = line.command.is_empty() && given.is_empty() && !line.runs_here;
+    if only_greets && line.host.starts_with("git@") {
+        return None;
+    }
     let is_sure = given.is_empty() && !line.runs_here && !line.command.contains(SUBSTITUTED);
     if line.reaches_nobody || is_sure && only_looks(&line.command) {
         return None;
@@ -119,6 +124,21 @@ fn through_ssh(call: Call<'_>, given: &[String]) -> Option<Act> {
         Some(what) => Act::RestartOn(what, host),
         None => Act::RunOn(host),
     })
+}
+
+fn through_gcloud(call: Call<'_>) -> Option<Act> {
+    let rest = call.without_values_of(&["--zone", "--project", "--command", "-c"]);
+    let ["compute", "ssh", host, ..] = rest.as_slice() else {
+        return None;
+    };
+    let command = call
+        .value_of(None, &["--command", "-c"])
+        .unwrap_or_default();
+    if only_looks(command) {
+        return None;
+    }
+    let host = named(host_of(host)).filter(|_| !command.is_empty());
+    Some(host.map_or(Act::AnotherComputer, Act::RunOn))
 }
 
 fn host_of(address: &str) -> &str {
@@ -144,7 +164,7 @@ fn restarted(command: &str) -> Option<String> {
     };
     let (program, all) = begin(&step.words).words.split_first()?;
     let call = Call {
-        program: last_part(program),
+        program: called(program),
         all,
     };
     let rest = call.rest();

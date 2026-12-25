@@ -14,7 +14,7 @@ pub struct Place<'a> {
 }
 
 #[derive(Clone, Debug, Default)]
-pub(super) struct Ground {
+pub(crate) struct Ground {
     folder: Option<PathBuf>,
     at: Option<PathBuf>,
     is_left: bool,
@@ -58,7 +58,7 @@ fn alternatives(word: &str) -> Vec<String> {
 }
 
 impl Ground {
-    pub(super) fn of(place: Place<'_>) -> Self {
+    pub(crate) fn of(place: Place<'_>) -> Self {
         let absolute = |path: &Path| path.is_absolute().then(|| plain(path)).flatten();
         let folder = place.folder.filter(|folder| folder.parent().is_some());
         let folder = folder.and_then(absolute);
@@ -74,7 +74,7 @@ impl Ground {
         }
     }
 
-    pub(super) fn is_left(&self) -> bool {
+    pub(crate) fn is_left(&self) -> bool {
         self.is_left
     }
 
@@ -114,7 +114,7 @@ impl Ground {
         }
     }
 
-    pub(super) fn goes_to(&mut self, to: Option<&str>) {
+    pub(crate) fn goes_to(&mut self, to: Option<&str>) {
         let to = to.filter(|to| !to.starts_with(['~', '$', '-']));
         let next = to.and_then(|to| match to.starts_with('/') {
             true => plain(Path::new(to)),

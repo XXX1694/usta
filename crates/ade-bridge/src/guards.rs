@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::pin;
 use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
@@ -14,8 +14,8 @@ use tokio::sync::Notify;
 
 use crate::agent::Agent;
 use crate::denial::asked;
-use crate::describe::shell_line;
-use crate::event::{HookEvent, HookKind, ToolCall};
+use crate::describe::guard_of;
+use crate::event::{HookEvent, HookKind};
 use crate::foreign::does_more_than_read;
 use crate::{orchestrator_guard, window_guard};
 
@@ -87,15 +87,22 @@ impl Guards {
         let HookKind::PreToolUse(call) = &event.kind else {
             return None;
         };
-        let duty = self.duty(session).await;
-        let own_branch = duty.as_ref().and_then(|duty| duty.own_branch.as_deref());
-        let command = shell_line(&call.tool_input).filter(|_| guard::is_on());
-        let guard = command.and_then(|command| guard::asks(command, own_branch));
-        let strangers = match &duty {
-            Some(duty) => duty.strangers_beside(event, call).await,
-            None => None,
+        let (tool, input) = (&call.tool_name, &call.tool_input);
+        let Some(duty) = self.duty(session).await else {
+            let guard = guard_of(tool, input, Place::default());
+            return reason(guard, None).map(|reason| asked(&reason));
         };
-        reason(guard, strangers).map(|reason| asked(&reason))
+        let at = event.common.cwd.as_deref();
+        let real = duty.real_folder(at).await;
+        let place = Place {
+            folder: Some(real.as_deref().unwrap_or(&duty.folder)),
+            at,
+            own_branch: duty.own_branch.as_deref(),
+        };
+        let strangers = duty.strangers.as_ref();
+        let strangers = strangers.filter(|_| does_more_than_read(tool, input, place));
+        let reason = reason(guard_of(tool, input, place), strangers);
+        reason.map(|reason| asked(&reason))
     }
 }
 
@@ -110,21 +117,10 @@ fn reason(guard: Option<Guard>, strangers: Option<&Strangers>) -> Option<String>
 }
 
 impl Duty {
-    async fn strangers_beside(&self, event: &HookEvent, call: &ToolCall) -> Option<&Strangers> {
-        let strangers = self.strangers.as_ref()?;
-        let at = event.common.cwd.as_deref();
-        let is_under_it = at.is_none_or(|at| at.starts_with(&self.folder));
-        let real = match is_under_it {
-            true => None,
-            false => tokio::fs::canonicalize(&self.folder).await.ok(),
-        };
-        let real = real.filter(|real| at.is_some_and(|at| at.starts_with(real)));
-        let place = Place {
-            folder: Some(real.as_deref().unwrap_or(&self.folder)),
-            at,
-            own_branch: self.own_branch.as_deref(),
-        };
-        does_more_than_read(&call.tool_name, &call.tool_input, place).then_some(strangers)
+    async fn real_folder(&self, at: Option<&Path>) -> Option<PathBuf> {
+        let at = at.filter(|at| !at.starts_with(&self.folder))?;
+        let real = tokio::fs::canonicalize(&self.folder).await.ok()?;
+        at.starts_with(&real).then_some(real)
     }
 }
 
@@ -140,7 +136,7 @@ fn learn(duties: &Duties, event: &BusEvent) {
         BusEvent::Session(session) => {
             let told = Duty {
                 hands_over: session.orchestrates && !session.team_by_size,
-                own_branch: session.branch.clone().filter(|_| session.slot.is_some()),
+                own_branch: guard::own_branch(session).map(str::to_owned),
                 folder: session.project_root.clone(),
                 strangers: session.strangers.clone().filter(Strangers::are_watched),
                 since: session.updated_at,

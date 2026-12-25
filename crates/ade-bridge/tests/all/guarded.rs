@@ -58,6 +58,13 @@ async fn what_cannot_be_undone_is_asked_about_whoever_wants_it() {
         let reason = told["permissionDecisionReason"].as_str().unwrap();
         assert!(reason.contains("merge a pull request"), "{reason}");
     }
+    let by_name = json!({
+        "tool_name": "mcp__github__merge_pull_request",
+        "tool_use_id": "toolu_6",
+        "tool_input": { "pull_number": 5 },
+    });
+    let told = answer(&rig, by_name).await;
+    assert!(is_a_question(told.as_ref()), "{told:?}");
     let quiet = [
         "gh pr view 5",
         "git push -f origin work",

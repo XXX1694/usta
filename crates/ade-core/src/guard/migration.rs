@@ -1,6 +1,6 @@
 use super::Settings;
-use super::docker::{is_a_socket, is_far, runs_inside};
-use super::unwrapped::{begin, last_part, setting};
+use super::docker::{is_far, runs_inside};
+use super::unwrapped::{begin, called, last_part, setting};
 use crate::wish::Act;
 use crate::wish::call::Call;
 
@@ -30,25 +30,28 @@ const HERE: [&str; 5] = [
 ];
 const HERE_AS: [&str; 3] = [".localhost", ".local", ".test"];
 const ON_THE_DISK: [&str; 2] = ["sqlite", "file"];
-const LIVE: [&str; 2] = ["production", "prod"];
-const DOCKER_HOST: &str = "DOCKER_HOST";
+const LIVE: [&str; 3] = ["production", "prod", "prd"];
+const OF_A_DATABASE: [&str; 5] = ["PG", "DB", "DATABASE", "SQL", "MONGO"];
 
 pub(super) fn act(call: Call<'_>, settings: &Settings) -> Option<Act> {
     let inside = runs_inside(call);
     let words = inside.map(|words| begin(words).words);
     let within = words.and_then(<[String]>::split_first);
     let within = within.map(|(program, all)| Call {
-        program: last_part(program),
+        program: called(program),
         all,
     });
-    let migrates = migrates(within.unwrap_or(call))?;
-    let host = settings.get(DOCKER_HOST);
-    let is_far = is_far(call) || inside.is_some() && host.is_some_and(|host| !is_a_socket(host));
-    let is_elsewhere = is_far
+    let does = within.unwrap_or(call);
+    let migrates = migrates(does)?;
+    let is_forced = does.program == "php" && does.has(&["--force"]);
+    let is_elsewhere = is_forced
+        || is_far(call, settings)
         || is_said_to_be_elsewhere(call)
-        || settings
-            .values()
-            .any(|value| is_live(value) || is_an_address_elsewhere(value));
+        || settings.iter().any(|(name, value)| {
+            is_live(value)
+                || is_an_address_elsewhere(value)
+                || names_a_host_of_data(name) && !value.contains('$') && !is_here(value)
+        });
     is_elsewhere.then_some(migrates)
 }
 
@@ -67,12 +70,32 @@ fn migrates(call: Call<'_>) -> Option<Act> {
         "prisma" => match rest.as_slice() {
             ["migrate", "deploy", ..] => Some(Act::ChangeDatabase),
             ["migrate", "reset", ..] => Some(Act::DeleteData),
+            ["db", "push", ..] => Some(Act::ChangeDatabase),
             _ => None,
         },
         "alembic" => changes(says(&["upgrade"]), says(&["downgrade"])),
         "rails" | "rake" => changes(says(&["db:migrate"]), says(&["db:drop", "db:reset"])),
         "manage.py" => changes(rest.first() == Some(&"migrate"), false),
-        "python" | "python3" => by_python(call),
+        "php" => {
+            let migrates = rest
+                .get(1)
+                .copied()
+                .filter(|_| rest.first() == Some(&"artisan"));
+            let does = migrates.and_then(|does| does.strip_prefix("migrate"));
+            let goes_back = [":fresh", ":refresh", ":reset", ":rollback"];
+            does.and_then(|does| changes(does.is_empty(), goes_back.contains(&does)))
+        }
+        "knex" => changes(
+            says(&["migrate:latest", "migrate:up"]),
+            says(&["migrate:rollback", "migrate:down"]),
+        ),
+        "sequelize" => changes(says(&["db:migrate"]), says(&["db:drop", "db:migrate:undo"])),
+        "typeorm" => changes(
+            says(&["migration:run"]),
+            says(&["migration:revert", "schema:drop"]),
+        ),
+        "drizzle-kit" => changes(says(&["migrate", "push"]), says(&["drop"])),
+        program if program.starts_with("python") => by_python(call),
         "goose" => changes(
             says(&["up", "up-to", "up-by-one"]),
             says(&["down", "down-to", "redo", "reset"]),
@@ -107,7 +130,12 @@ fn is_said_to_be_elsewhere(call: Call<'_>) -> bool {
     })
 }
 
-fn is_live(value: &str) -> bool {
+fn names_a_host_of_data(name: &str) -> bool {
+    let name = name.to_uppercase();
+    name.ends_with("HOST") && OF_A_DATABASE.iter().any(|of| name.contains(of))
+}
+
+pub(super) fn is_live(value: &str) -> bool {
     let mut parts = value.split(|letter: char| !letter.is_ascii_alphanumeric());
     parts.any(|part| LIVE.iter().any(|name| part.eq_ignore_ascii_case(name)))
 }

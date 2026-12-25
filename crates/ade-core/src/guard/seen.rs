@@ -1,13 +1,15 @@
+use super::docker::{self, after};
 use super::on_server::first_after;
-use super::unwrapped::{Inner, begin, inner, last_part};
+use super::unwrapped::{Inner, begin, called, inner, setting};
 use crate::shell_steps::{Step, steps};
 use crate::wish::call::Call;
 
 const NOWHERE: [&str; 3] = ["/dev/null", "/dev/stdout", "/dev/stderr"];
-const LOOKS: [&str; 36] = [
+const LOOKS: [&str; 42] = [
     "cat", "tail", "head", "less", "grep", "egrep", "fgrep", "zgrep", "zcat", "ls", "stat", "df",
     "du", "free", "uptime", "ps", "cd", "pwd", "echo", "printf", "wc", "cut", "tr", "whoami", "id",
-    "uname", "which", "nproc", "true", "test", "[", "for", "done", "fi", "sleep", "w",
+    "uname", "which", "nproc", "true", "test", "[", "for", "done", "fi", "sleep", "w", "lsof",
+    "netstat", "vmstat", "iostat", "last", "jq",
 ];
 const CHANGES_THE_JOURNAL: [&str; 7] = [
     "--vacuum",
@@ -31,21 +33,16 @@ const VALUED_IN_KUBECTL: [&str; 10] = [
     "--as",
     "--request-timeout",
 ];
-const VALUED_IN_DOCKER: [&str; 6] = ["-c", "--context", "-H", "--host", "-l", "--log-level"];
-const VALUED_IN_COMPOSE: [&str; 6] = [
-    "-f",
-    "--file",
-    "-p",
-    "--project-name",
-    "--profile",
-    "--env-file",
+const FIND_CHANGES: [&str; 9] = [
+    "-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls",
 ];
+const TESTS_NGINX: [&str; 5] = ["-t", "-T", "-q", "-v", "-V"];
 
 pub(super) fn only_looks(command: &str) -> bool {
     steps(command).is_some_and(|steps| !steps.is_empty() && steps.iter().all(looks))
 }
 
-fn looks(step: &Step) -> bool {
+pub(super) fn looks(step: &Step) -> bool {
     let writes = step
         .writes
         .iter()
@@ -53,11 +50,15 @@ fn looks(step: &Step) -> bool {
     if writes || !step.given.is_empty() {
         return false;
     }
-    let Some((program, all)) = begin(&step.words).words.split_first() else {
-        return false;
+    if asks_where_it_is(&step.words) {
+        return true;
+    }
+    let begun = begin(&step.words);
+    let Some((program, all)) = begun.words.split_first() else {
+        return !begun.settings.is_empty();
     };
     let call = Call {
-        program: last_part(program),
+        program: called(program),
         all,
     };
     match inner(call, &[]) {
@@ -67,10 +68,37 @@ fn looks(step: &Step) -> bool {
     }
 }
 
+fn asks_where_it_is(words: &[String]) -> bool {
+    let is =
+        |at: usize, known: &[&str]| words.get(at).is_some_and(|it| known.contains(&it.as_str()));
+    is(0, &["command"]) && is(1, &["-v", "-V"])
+}
+
+fn is_a_range(script: &str) -> bool {
+    let is_known = |sign: char| sign.is_ascii_digit() || matches!(sign, ',' | '$' | ';' | 'p');
+    script.ends_with('p') && script.chars().all(is_known)
+}
+
 fn is_a_look(call: Call<'_>) -> bool {
     match call.program {
         program if LOOKS.contains(&program) => true,
         "rg" => !call.has(&["--pre"]),
+        "find" => !call.has(&FIND_CHANGES),
+        "sed" => {
+            let only_prints = call.flags().all(|flag| flag == "-n") && call.has(&["-n"]);
+            only_prints && call.rest().first().is_some_and(|script| is_a_range(script))
+        }
+        "git" => {
+            let does = after(call, &["-C"]);
+            does.is_some_and(|does| does.program == "status")
+        }
+        "nginx" => call.words().all(|word| TESTS_NGINX.contains(&word)) && !call.all.is_empty(),
+        "crontab" => call.words().eq(["-l"]),
+        "set" => {
+            let is_a_switch = |word: &str| word.starts_with(['-', '+']) || word == "pipefail";
+            !call.all.is_empty() && call.words().all(is_a_switch)
+        }
+        "export" => call.words().all(|word| setting(word).is_some()),
         "ss" => !call.has(&["--kill"]) && !call.has_letter('K'),
         "sort" => !call.has(&["--output"]) && !call.has_letter('o'),
         "uniq" => call.rest().len() < 2,
@@ -89,17 +117,10 @@ fn is_a_look(call: Call<'_>) -> bool {
             matches!(verb, "status" | "show" | "cat" | "is-active" | "is-enabled")
                 || verb.starts_with("list-")
         }
-        "docker" | "podman" => match first_after(call, &VALUED_IN_DOCKER) {
-            "ps" | "logs" | "stats" => true,
-            "compose" => {
-                let rest = call.without_values_of(&VALUED_IN_COMPOSE);
-                matches!(rest.as_slice(), ["compose", "ps" | "logs", ..])
-            }
-            _ => false,
-        },
+        "docker" | "podman" | "docker-compose" => docker::looks(call),
         "kubectl" => matches!(
             first_after(call, &VALUED_IN_KUBECTL),
-            "get" | "describe" | "logs" | "top"
+            "get" | "describe" | "logs" | "top" | "version" | "explain" | "cluster-info"
         ),
         _ => false,
     }

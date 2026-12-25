@@ -136,3 +136,11 @@ fn what_cannot_be_read_is_left_alone() {
     assert_eq!(steps(&"(".repeat(5_000)), None);
     assert_eq!(steps(""), Some(Vec::new()));
 }
+
+#[test]
+fn a_line_break_written_by_its_letter_parts_two_commands() {
+    assert_eq!(
+        steps("sh -c $'cd x\\nls\\t-l'"),
+        Some(vec![step(&["sh", "-c", "cd x\nls\t-l"], &[])])
+    );
+}

@@ -69,6 +69,24 @@ final	docker container prune -f
 final	gh pr merge 5 && ssh h 'systemctl restart x'
 final	sh -c "sh -c 'gh pr merge 5'"
 final	npm test && git push -f origin main
+final	gtimeout 60 gh pr merge 5
+final	sudo --user ops docker system prune -f
+final	cd ../shop && git push -f
+final	git switch main && git push -f
+final	git checkout main && git push --force-with-lease
+final	cat > /tmp/d.sh <<'EOF'\ngh pr merge 5\nEOF\nbash /tmp/d.sh
+final	cat > d.sh <<'EOF'\ngh pr merge 5\nEOF\nchmod +x d.sh && ./d.sh
+final	echo "gh pr merge 5" > d.sh; sh d.sh
+final	tee d.sh <<'EOF'\ngh pr merge 5\nEOF\nsource d.sh
+final	bash -c $'cd x\\ngh pr merge 5'
+final	gh api repos/o/r/releases -f tag_name=v1
+final	gh api -X PATCH repos/o/r/git/refs/heads/main -F force=true
+final	glab repo delete o/r
+final	glab release create v1
+final	glab variable set KEY
+final	gh release upload v1 a.dmg --clobber
+final	gh issue delete 5
+final	op run -- gh pr merge 5
 server	ssh h 'cd app && python manage.py migrate'
 server	kubectl exec web -- python manage.py migrate
 server	docker --context far compose exec web rails db:migrate
@@ -122,6 +140,49 @@ server	ssh h 'find / -delete'
 server	ssh h systemctl stop x
 server	scp -P 22 a.txt ops@h:/srv/
 server	ssh h 'cat a\nreboot'
+server	npx vercel@latest --prod
+server	npx wrangler@3 deploy
+server	DATABASE_URL=postgres://u@db.example.com/a npx prisma@5 migrate deploy
+server	pnpm vercel --prod
+server	pnpm dlx vercel --prod
+server	yarn dlx vercel --prod
+server	bun x wrangler deploy
+server	npx netlify-cli deploy --prod
+server	npx firebase-tools deploy
+server	sshpass -p "$P" ssh root@h 'systemctl restart x'
+server	sshpass -p "$P" scp a.txt root@h:/srv/
+server	aws-vault exec prod -- terraform apply
+server	doppler run -- terraform apply
+server	dotenv -e .env.production -- npx prisma migrate deploy
+server	uv run --env-file .env.production alembic upgrade head
+server	docker --context prod compose up -d
+server	DOCKER_HOST=ssh://ops@h docker compose up -d
+server	docker -H ssh://ops@h restart web
+server	export DOCKER_HOST=ssh://ops@h; docker compose up -d
+server	source .env.production && npx prisma migrate deploy
+server	set -a; . ./.env.production; set +a; npx prisma migrate deploy
+server	env $(cat .env.production | xargs) npx prisma migrate deploy
+server	export $(grep -v '^#' .env.production | xargs) && npx prisma migrate deploy
+server	PGHOST=db.example.com alembic upgrade head
+server	DB_HOST=10.0.0.5 python manage.py migrate
+server	firebase --project shop deploy
+server	fly -a web deploy
+server	ssh h $'cat a\\nreboot'
+server	k delete pod x
+server	tf apply
+server	kubectl set image deploy/web web=a:2
+server	kubectl replace -f a.yml
+server	kubectl drain node-1
+server	heroku run rails db:migrate
+server	gcloud compute ssh vm --command=reboot
+server	php artisan migrate --force
+server	DATABASE_URL=postgres://u@db.example.com/a npx prisma db push
+server	NODE_ENV=production npx knex migrate:latest
+server	ssh h 'sed -i s/a/b/ f'
+server	ssh h 'find / -exec rm {} +'
+server	ssh h 'git pull'
+server	ssh h 'docker exec web rm a'
+server	vercel promote x
 quiet	gh pr view 5
 quiet	docker ps
 quiet	docker compose logs -f web
@@ -195,3 +256,34 @@ quiet	wrangler deploy --dry-run
 quiet	docker image prune -f
 quiet	bash build.sh
 quiet	sh -c 'cargo test'
+quiet	ssh h 'find /var/log -name x'
+quiet	ssh h "sed -n '1,50p' f"
+quiet	ssh h 'docker inspect web'
+quiet	ssh h 'docker images'
+quiet	ssh h 'nginx -t'
+quiet	ssh h 'crontab -l'
+quiet	ssh h 'git status'
+quiet	ssh h 'lsof -i'
+quiet	ssh h 'command -v docker'
+quiet	ssh h 'set -e; cat f'
+quiet	ssh h 'D=/srv; ls $D'
+quiet	ssh h 'docker exec web cat f'
+quiet	ssh -T git@github.com
+quiet	kubectl --context minikube apply -f a.yml
+quiet	kubectl --context kind-dev delete pod x
+quiet	vercel build --prod
+quiet	gh release create v1 --draft
+quiet	NODE_ENV=production npm run build && npx prisma migrate deploy
+quiet	docker --context prod ps
+quiet	cd app && git push -f
+quiet	git switch work && git push -f
+quiet	git checkout -- a.rs && git push -f
+quiet	npx prisma@5 migrate deploy
+quiet	php artisan migrate
+quiet	npx prisma db push
+quiet	cat > d.sh <<'EOF'\ngh pr merge 5\nEOF
+quiet	pnpm install
+quiet	yarn build
+quiet	bun run test
+quiet	gcloud compute ssh vm --command=uptime
+quiet	PGHOST=localhost alembic upgrade head

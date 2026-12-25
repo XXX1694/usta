@@ -1,6 +1,6 @@
 use ade_core::asked::revealed;
 use ade_core::deeds::{self, Tense};
-use ade_core::guard;
+use ade_core::guard::{self, Guard};
 use ade_core::wish::{Place, Request, Wish};
 use ade_core::{Fact, Line};
 use ade_words::{Told, Tongue, said_in};
@@ -250,11 +250,18 @@ pub fn wants(tool: &str, input: &Value, replaces: bool, place: Place<'_>) -> Wis
         place,
     };
     let wish = request.wish();
-    let command = shell_line(input).filter(|_| guard::is_on());
-    match command.and_then(|command| guard::asks(command, place.own_branch)) {
+    match guard_of(tool, input, place) {
         Some(guard) => wish.guarded(guard),
         None => wish,
     }
+}
+
+pub fn guard_of(tool: &str, input: &Value, place: Place<'_>) -> Option<Guard> {
+    if !guard::is_on() {
+        return None;
+    }
+    let by_command = shell_line(input).and_then(|command| guard::asks(command, place));
+    by_command.or_else(|| guard::by_name(tool))
 }
 
 pub fn shell_line(input: &Value) -> Option<&str> {
