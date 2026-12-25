@@ -111,7 +111,7 @@ impl Drawn {
             let goes = *outcome == Outcome::Runs && is_lit && !cx.reduce_motion();
             return match goes {
                 true => in_time(LIGHT, move |at| {
-                    let share = lit(at).unwrap_or_default();
+                    let share = lit(at);
                     let glow = 1.0 - (share * 2.0 - 1.0).abs();
                     track(mix(off, bright, glow)).into_any_element()
                 })
