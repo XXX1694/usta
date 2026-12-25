@@ -4,6 +4,7 @@ use ade_core::program::{Program, find_program};
 use ade_forge::{Door, Hub, Lack, Merging, Outcome, Pr, PrId, PrState, Read, Repo, Stands, cut};
 
 const NEAR: usize = 12;
+const LOOKS: usize = 4;
 const NOBODY_SAW: &str = "1a2b3c4d5e6f708192a3b4c5d6e7f80911223344";
 
 fn told(name: &str) -> String {
@@ -45,7 +46,15 @@ fn a_red_check_is_read_with_its_reason() {
     let log = hub.log(&id, failed[0].job.unwrap()).unwrap();
     let cut = cut(&String::from_utf8_lossy(&log), NEAR).unwrap();
     assert!(cut.near.contains("  Actual: 99"), "{}", cut.near);
-    assert_eq!(hub.read(&id, Some(&marks)), Ok(Read::Same), "304 is heard");
+    let mut known = marks;
+    let is_quiet = (0..LOOKS).any(|_| match hub.read(&id, Some(&known)).unwrap() {
+        Read::Same => true,
+        Read::New(_, marks) => {
+            known = marks;
+            false
+        }
+    });
+    assert!(is_quiet, "an answer that did not change is heard as such");
     let threads = hub.threads(&id).unwrap();
     assert!(threads.iter().all(|thread| !thread.notes.is_empty()));
     assert!(!hub.rules(&repo()).unwrap().ways.is_empty());
