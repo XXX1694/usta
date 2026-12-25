@@ -147,3 +147,59 @@ fn the_words_of_a_deleted_talk_leave_the_index() {
     assert_eq!(left("heard_events"), 0);
     assert_eq!(left("heard_words_docsize"), 0);
 }
+
+fn blocks_with(store: &Store, word: &str) -> usize {
+    let connection = store.lock().unwrap();
+    let mut asked = connection
+        .prepare("SELECT block FROM heard_words_data")
+        .unwrap();
+    let blocks = asked.query_map([], |row| row.get::<_, Vec<u8>>(0)).unwrap();
+    let blocks: Vec<Vec<u8>> = blocks.map(Result::unwrap).collect();
+    let has = |block: &&Vec<u8>| {
+        let mut parts = block.windows(word.len());
+        parts.any(|part| part == word.as_bytes())
+    };
+    blocks.iter().filter(has).count()
+}
+
+#[test]
+fn the_words_of_a_deleted_talk_leave_the_file_after_the_merge() {
+    let store = Store::open_in_memory().unwrap();
+    let talks = ["zanzibar", "harbour"].map(|word| {
+        let session = TaskSession::new("Talk", "", "/work/harbor_app");
+        let event = said(&session, &format!("A boat to {word}"));
+        let told = [
+            BusEvent::Session(session.clone().into()),
+            BusEvent::Trace(event.into()),
+        ];
+        store.record(&told).unwrap();
+        session
+    });
+    assert!(!store.forget_the_deleted(64).unwrap(), "nothing is deleted");
+    store.delete_session(talks[0].id).unwrap();
+    assert!(store.holds_words_of_the_deleted().unwrap());
+    assert!(blocks_with(&store, "zanzibar") > 0, "a mark is not enough");
+    while store.forget_the_deleted(64).unwrap() {}
+    assert!(!store.holds_words_of_the_deleted().unwrap());
+    assert_eq!(blocks_with(&store, "zanzibar"), 0);
+    assert_eq!(store.find_spoken("harbour", 5).unwrap().len(), 1);
+}
+
+#[test]
+fn long_messages_are_heard_a_few_at_a_time() {
+    let store = Store::open_in_memory().unwrap();
+    let session = TaskSession::new("Talk", "", "/work/harbor_app");
+    store.upsert_session(&session).unwrap();
+    for _ in 0..6 {
+        let long = said(&session, &"boat ".repeat(20_000));
+        store.upsert_trace_event(&long).unwrap();
+    }
+    let forgets = "UPDATE sessions SET heard = 0";
+    store.lock().unwrap().execute(forgets, []).unwrap();
+    let mut hearing = Hearing::default();
+    assert!(store.hear_older(&mut hearing, 100).unwrap());
+    assert_eq!(hearing.events, 4);
+    while store.hear_older(&mut hearing, 100).unwrap() {}
+    assert_eq!(hearing.events, 6);
+    assert!(store.hears_everything().unwrap());
+}

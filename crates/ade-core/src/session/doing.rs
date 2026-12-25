@@ -111,10 +111,14 @@ impl TaskSession {
     }
 
     pub fn may_have_come_to_rest(&mut self, before: AgentStatus) {
+        self.may_have_rested_since(before, time::now());
+    }
+
+    pub fn may_have_rested_since(&mut self, before: AgentStatus, at: DateTime<Utc>) {
         let is_busy =
             |status: AgentStatus| matches!(status, AgentStatus::Working | AgentStatus::NeedsYou);
         if is_busy(before) && !is_busy(self.agent_status) {
-            self.rested_at = Some(time::now());
+            self.rested_at = Some(at);
         }
     }
 

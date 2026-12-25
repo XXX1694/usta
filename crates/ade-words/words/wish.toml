@@ -332,11 +332,11 @@ ru = "Удаляет файлы вне проекта"
 
 [to_pick_for_commit]
 en = "pick files for a commit"
-ru = "отобрать файлы для коммита"
+ru = "добавить файлы в коммит"
 
 [now_pick_for_commit]
 en = "Picking files for a commit"
-ru = "Отбирает файлы для коммита"
+ru = "Добавляет файлы в коммит"
 
 [to_commit]
 en = "make a commit"
