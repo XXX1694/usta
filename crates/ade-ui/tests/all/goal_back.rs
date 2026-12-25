@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, EventBus, TaskSession, TraceKind, TracePayload};
+use ade_core::{
+    AgentStatus, BusEvent, CheckpointNews, EventBus, TaskSession, TraceKind, TracePayload,
+};
 use ade_git::Checkpoints;
 use ade_ui::ids;
 use gpui_kit::TestAppContext;
@@ -37,7 +39,12 @@ fn the_goal_leads_back_to_the_files_before_it(cx: &mut TestAppContext) {
             text: GOAL.to_owned(),
         })
         .finished();
-    feed(&shell, cx, vec![BusEvent::Trace(Arc::new(message))]);
+    let taken = Arc::new(CheckpointNews::Taken(point.clone()));
+    let told = vec![
+        BusEvent::Trace(Arc::new(message)),
+        BusEvent::Checkpoint(id, taken),
+    ];
+    feed(&shell, cx, told);
     status(&shell, id, AgentStatus::Idle, cx);
     repo.write("cart.rs", "one\nand a coupon\n");
     let sees = |id: &'static str, cx: &mut gpui_kit::VisualTestContext| {
