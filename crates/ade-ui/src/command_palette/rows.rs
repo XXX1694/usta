@@ -38,6 +38,7 @@ pub enum Target {
     Rest(Kind),
     InText(String),
     NewFile { folder: PathBuf, name: String },
+    Past(PathBuf, Arc<str>),
     Nowhere,
 }
 

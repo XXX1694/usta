@@ -3,6 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use crate::open::{Found, Opened, open};
 use crate::stamp::{Sum, hex, sum};
 
 const LETTERS_OF_THE_SUM: usize = 16;
@@ -70,6 +71,13 @@ impl Version {
         let millis = now.unwrap_or_default().max(after_the_newest).as_millis();
         let sum = &hex(sum)[..LETTERS_OF_THE_SUM];
         folder.join(format!("{millis:013}-{sum}.{}", kind.name()))
+    }
+
+    pub fn opened(&self) -> Option<Opened> {
+        match open(&self.file) {
+            Ok(Found::Text(opened)) => Some(opened),
+            _ => None,
+        }
     }
 
     pub(super) fn file(&self) -> &PathBuf {

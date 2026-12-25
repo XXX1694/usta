@@ -8,6 +8,7 @@ mod found_face;
 mod given;
 mod here;
 mod in_text;
+mod item;
 mod named;
 mod rank;
 mod rows;
@@ -17,19 +18,21 @@ mod tests;
 
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use ade_files::tree::create_file;
 use ade_words as say;
 use gpui_kit::base::IndexPath;
 use gpui_kit::base::actions::Confirm;
-use gpui_kit::component::command::{Command, CommandGroup, CommandItem, CommandState};
-use gpui_kit::component::{ActiveTheme, Disableable as _, Sizable, WindowExt as _};
+use gpui_kit::component::command::{Command, CommandGroup, CommandState};
+use gpui_kit::component::{ActiveTheme, Sizable, WindowExt as _};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyWindowHandle, App, Context, Entity, SharedString, Task, TestSupportExt, Window, div,
 };
 
 use crate::cockpit::{Cockpit, PanelTab};
+use crate::editor::page::past::takes_the_past;
 use crate::session::back;
 use crate::text_size::within;
 use crate::theme::layout;
@@ -39,7 +42,8 @@ use crate::{files, ids, shortcuts};
 
 use asked::{Asked, Sign};
 use finder::Finder;
-pub(crate) use given::{Places, open_places};
+pub(crate) use given::{Places, open_past, open_places};
+use item::item;
 pub use rank::Sought;
 pub use rows::{Earlier, Kind, Row, Section, Target, found, sections};
 use talks::Talks;
@@ -276,6 +280,12 @@ impl Palette {
                 self.cockpit
                     .update(cx, |cockpit, cx| cockpit.open_at(path, spot, cx));
             }
+            Target::Past(path, text) => {
+                let (path, text) = (path.clone(), Arc::clone(text));
+                window.defer(cx, move |window, cx| {
+                    takes_the_past(&path, &text, window, cx)
+                });
+            }
             Target::NewFile { folder, name } => self.creates(folder.clone(), name.clone(), cx),
             Target::Services => self.cockpit.update(cx, |cockpit, cx| {
                 cockpit.show_panel(PanelTab::Preview, cx);
@@ -320,19 +330,6 @@ impl Palette {
             }
             Target::Step(..) => shortcuts::say_it_is_too_late(window, cx),
         }
-    }
-}
-
-fn item(row: &Rc<Row>, lit: Option<&Sought>) -> CommandItem {
-    let shown = Rc::clone(row);
-    let letters = lit.map(|sought| row.lit(sought)).unwrap_or_default();
-    let item = CommandItem::new()
-        .label(row.spoken())
-        .disabled(matches!(row.target, Target::Nowhere))
-        .child(move |window, cx| shown.face.row(&shown.label, &letters, window, cx));
-    match row.target {
-        Target::Run(action) if lit.is_none() => item.action(action()),
-        _ => item,
     }
 }
 

@@ -48,12 +48,13 @@ actions!(
     ]
 );
 
-pub(super) const NEED_A_FILE: [&str; 34] = [
+pub(super) const NEED_A_FILE: [&str; 35] = [
     "usta::SplitCode",
     "usta::JoinCode",
     "usta::CodeToTheLeft",
     "usta::CodeToTheRight",
     "usta::RestartTheServer",
+    "usta::PastVersions",
     "usta::FoldHere",
     "usta::OpenTheFold",
     "usta::FoldEverything",

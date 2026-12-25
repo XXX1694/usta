@@ -785,3 +785,16 @@ ru = "{server} не отвечает."
 [moves_files]
 en = "The server wants to move files too. Nothing was changed."
 ru = "Сервер хочет переставить и файлы. Ничего не изменено."
+
+[past_versions]
+en = "Past versions"
+ru = "Прошлые версии"
+
+[no_past_versions]
+en = "There are no other versions of this file yet."
+ru = "Других версий этого файла пока нет."
+
+[differs_in_lines]
+with = ["n: count"]
+en = { one = "{n} line differs", other = "{n} lines differ" }
+ru = { one = "отличается {n} строка", few = "отличаются {n} строки", many = "отличаются {n} строк" }

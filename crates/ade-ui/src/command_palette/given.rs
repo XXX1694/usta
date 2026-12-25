@@ -1,16 +1,20 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use ade_files::search::Hit;
+use ade_words::{self as say, figures};
+use chrono::Datelike as _;
 use gpui_kit::{App, Entity, SharedString, Window};
 
 use super::arranged::section;
+use super::face::Face;
 use super::found::nothing_row;
 use super::open_with;
 use super::rank::Sought;
-use super::rows::{Kind, Row, Section};
+use super::rows::{AtRest, Kind, Row, Section, Target};
 use super::{Finder, Palette};
 use crate::cockpit::Cockpit;
+use crate::editor::disk::past::Past;
 
 pub(crate) struct Places {
     pub(crate) title: SharedString,
@@ -60,9 +64,47 @@ impl Finder {
     }
 }
 
+fn past_row(path: &Path, past: Past) -> Row {
+    let day = figures::day(past.at.month0() as usize, past.at.day());
+    Row {
+        label: format!("{day}, {}", past.at.format("%H:%M")).into(),
+        keywords: Vec::new(),
+        target: Target::Past(path.to_owned(), past.text),
+        face: Face::Message {
+            said: say::code::differs_in_lines(past.lines).into(),
+        },
+        other_names: Vec::new(),
+        at_rest: AtRest::Always,
+    }
+}
+
+pub(crate) fn open_past(
+    cockpit: &Entity<Cockpit>,
+    path: &Path,
+    past: Vec<Past>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let rows = past.into_iter().map(|past| Rc::new(past_row(path, past)));
+    let given = Given {
+        title: say::code::past_versions().into(),
+        rows: rows.collect(),
+    };
+    opens_with(cockpit, |finder| finder.given = given, window, cx);
+}
+
 pub(crate) fn open_places(
     cockpit: &Entity<Cockpit>,
     places: Places,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    opens_with(cockpit, |finder| finder.is_given(places), window, cx);
+}
+
+fn opens_with(
+    cockpit: &Entity<Cockpit>,
+    gives: impl FnOnce(&mut Finder),
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -70,7 +112,7 @@ pub(crate) fn open_places(
     if let Some(palette) = palette {
         palette.update(cx, |palette: &mut Palette, cx| {
             if let Some(finder) = &mut palette.finder {
-                finder.is_given(places);
+                gives(finder);
             }
             palette.seek(cx);
         });

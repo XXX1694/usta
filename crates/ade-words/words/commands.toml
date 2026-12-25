@@ -713,3 +713,11 @@ ru = "Перезапустить языковой сервер"
 [restart_the_server_also]
 en = "hints lsp mistakes hangs"
 ru = "подсказки lsp ошибки завис"
+
+[past_versions]
+en = "Past versions of the file"
+ru = "Прошлые версии файла"
+
+[past_versions_also]
+en = "history undo restore earlier back"
+ru = "история вернуть отмена восстановить раньше"

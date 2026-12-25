@@ -3,6 +3,7 @@ use std::os::unix::fs::symlink;
 
 use ade_ui::editor::desk::How;
 use gpui_kit::TestAppContext;
+use gpui_kit::component::WindowExt as _;
 
 use crate::files_tree::{Yard, yard};
 use crate::support::{frame, wait_until};
@@ -69,4 +70,29 @@ fn a_saved_file_that_was_deleted_does_not_come_back_by_habit(cx: &mut TestAppCon
     yard.cx.simulate_input("mine ");
     yard.presses("cmd-s");
     wait_until(yard.cx, "a text that was changed", |_| file.exists());
+}
+
+#[gpui_kit::test]
+fn an_earlier_text_comes_back_from_the_past_versions(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &["AGENTS.md"]);
+    yard.looks_at("AGENTS.md");
+    yard.cx.simulate_input("mine ");
+    yard.presses("cmd-s");
+    let file = yard.path("AGENTS.md");
+    wait_until(yard.cx, "the file", |_| {
+        fs::read_to_string(&file).unwrap() == "mine text\n"
+    });
+    let page = yard.page.clone();
+    yard.cx.update(|window, cx| {
+        page.update(cx, |page, cx| page.shows_past_versions(window, cx));
+    });
+    wait_until(yard.cx, "the versions", |cx| {
+        cx.update(|window, cx| window.has_active_dialog(cx))
+    });
+    frame(yard.cx);
+    yard.presses("enter");
+    frame(yard.cx);
+    assert_eq!(yard.text(), "text\n");
+    yard.presses("cmd-z");
+    assert_eq!(yard.text(), "mine text\n", "it is one step of the undo");
 }

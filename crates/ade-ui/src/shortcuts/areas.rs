@@ -17,7 +17,8 @@ actions!(
         JoinCode,
         CodeToTheLeft,
         CodeToTheRight,
-        RestartTheServer
+        RestartTheServer,
+        PastVersions
     ]
 );
 
@@ -59,6 +60,13 @@ pub(super) fn commands() -> Vec<Command> {
             say::commands::restart_the_server_also,
             || Box::new(RestartTheServer),
         ),
+        command(
+            code,
+            say::commands::past_versions,
+            IconName::Undo2,
+            say::commands::past_versions_also,
+            || Box::new(PastVersions),
+        ),
     ]
 }
 
@@ -84,4 +92,5 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
         page.turns_to(Side::Right, window, cx);
     });
     on_the_page::<RestartTheServer>(shell, handle, cx, CodePage::starts_the_server_anew);
+    on_the_page::<PastVersions>(shell, handle, cx, CodePage::shows_past_versions);
 }

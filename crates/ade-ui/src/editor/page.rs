@@ -10,6 +10,7 @@ pub(crate) mod leaving;
 mod moving;
 pub(crate) mod one_line;
 pub(crate) mod outside;
+pub(crate) mod past;
 mod places;
 mod shaping;
 mod stepping;
