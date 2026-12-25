@@ -138,7 +138,7 @@ impl Judging {
         }
         let selected = lanes.iter().position(|lane| *lane == pair.lane);
         let (this, known) = (cx.entity(), Arc::clone(comparison));
-        let segments = lanes.iter().map(|lane| Segment::new(name(*lane)));
+        let segments: Vec<Segment> = lanes.iter().map(|lane| Segment::new(name(*lane))).collect();
         segmented(
             ids::LOOK_LANES,
             segments,

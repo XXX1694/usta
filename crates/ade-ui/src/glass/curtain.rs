@@ -135,7 +135,7 @@ fn says(
 }
 
 impl Curtain {
-    fn paint(&self, laid: &Laid, inks: &Inks, window: &mut Window, cx: &mut App) {
+    fn paint(&self, laid: &Laid, window: &mut Window, cx: &App) {
         let picture = laid.picture;
         let ground = fill::bezel(cx);
         window.paint_quad(gpui_kit::fill(picture, ground));
@@ -214,7 +214,7 @@ pub fn curtain(platform: &str, curtain: Curtain, hung: Hung, cx: &App) -> impl I
         },
         move |_, laid, window, cx| {
             if let Some(laid) = laid {
-                curtain.paint(&laid, &inks, window, cx);
+                curtain.paint(&laid, window, cx);
                 laid.paint_body(&body, held, paints, window);
                 curtain.paint_above(&laid, &inks, window, cx);
             }
