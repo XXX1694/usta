@@ -310,6 +310,10 @@ impl Cockpit {
         self.pen.as_ref().is_some_and(Pen::is_at_the_host)
     }
 
+    pub(crate) fn has_a_queue(&self) -> bool {
+        self.is_at_a_host() || !self.state.queue().tasks().is_empty()
+    }
+
     fn shows_something_of(&self, id: SessionId) -> bool {
         let timeline = self.state.timeline(id);
         timeline.is_some_and(|timeline| !timeline.is_empty())

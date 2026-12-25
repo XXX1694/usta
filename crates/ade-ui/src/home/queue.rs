@@ -42,7 +42,7 @@ pub(super) fn tells_of(session: SessionId, cockpit: &Cockpit) -> bool {
 }
 
 fn may_begin(cockpit: &Cockpit) -> bool {
-    cockpit.is_at_a_host() && !cockpit.state().projects().is_empty()
+    cockpit.has_a_queue() && !cockpit.state().projects().is_empty()
 }
 
 pub(super) fn listed(cockpit: &Cockpit) -> Vec<Arc<QueuedTask>> {

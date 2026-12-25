@@ -89,7 +89,7 @@ fn show(
     window: &mut Window,
     cx: &mut App,
 ) {
-    if !cockpit.read(cx).is_at_a_host() {
+    if !cockpit.read(cx).has_a_queue() {
         return;
     }
     let title = match purpose {

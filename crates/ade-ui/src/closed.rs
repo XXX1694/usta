@@ -51,6 +51,7 @@ impl Part {
             Part::Code | Part::Links => NOTHING,
             Part::Host => Behind {
                 actions: &["usta::NewTask"],
+                scenes: &["queue", "morning"],
                 ..NOTHING
             },
         }
