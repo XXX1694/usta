@@ -178,7 +178,7 @@ impl NewTaskForm {
                         .default_value(value)
                 })
             };
-        let own_check = field(command, "make test", window, cx);
+        let own_check = field(command, say::queue::like_a_check(), window, cx);
         let clock = field(clock, "02:00", window, cx);
         let redraws =
             |_: &mut Self, _: Entity<InputState>, _: &InputEvent, cx: &mut Context<Self>| {

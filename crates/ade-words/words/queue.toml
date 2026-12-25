@@ -262,10 +262,6 @@ ru = "остановилась у вашего запаса"
 en = "Finished, not checked."
 ru = "Закончена, не проверена."
 
-[checked]
-en = "Finished, the checks passed."
-ru = "Закончена, проверки прошли."
-
 [asks_in_words]
 en = "Finished with a question."
 ru = "Закончена вопросом."
@@ -338,11 +334,6 @@ ru = "Пропущена: предыдущую задачу убрали."
 with = ["at", "all", "name", "why", "project"]
 en = "{at} of {all}, {name}, {why}, {project}"
 ru = "{at} из {all}, {name}, {why}, {project}"
-
-[used_spoken]
-with = ["used", "stops"]
-en = "{used} percent of the limit used, the queue stops at {stops}"
-ru = "Израсходовано {used} процентов лимита, очередь остановится на {stops}"
 
 [not_done]
 en = "The queue stays as it was"
@@ -496,3 +487,7 @@ ru = "Напишите время, например 02:00."
 [new_task_also]
 en = "queue, night, later, task"
 ru = "очередь, ночь, позже, задача"
+
+[like_a_check]
+en = "make test"
+ru = "make test"
