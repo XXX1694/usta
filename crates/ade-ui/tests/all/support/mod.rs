@@ -31,13 +31,15 @@ use ade_core::{
     Stage, Surface, TaskSession, TraceEvent, TraceKind, TracePayload, UserReply,
 };
 use ade_ui::terminal::TerminalView;
-use ade_ui::{Shell, quit};
+use ade_ui::{Shell, look, quit};
 use gpui_kit::base::Root;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{App, AppContext as _, Entity, TestAppContext, VisualTestContext};
 
 use self::closing::closes_with_the_test;
 use crate::script::script;
+
+const MEASURED_LOOK: &str = "USTA_MEASURED_LOOK";
 
 pub fn open(
     cx: &mut TestAppContext,
@@ -53,6 +55,13 @@ pub fn open_on<'a>(
     open_rooted(cx, Some(bus.subscribe()), Some(bus.clone()))
 }
 
+fn wears_the_measured_look(cx: &mut App) {
+    let asked = std::env::var(MEASURED_LOOK).ok();
+    if let Some(asked) = asked.and_then(|id| look::named(&id)) {
+        look::wear(asked, false, cx);
+    }
+}
+
 fn open_rooted(
     cx: &mut TestAppContext,
     subscription: Option<BusSubscription>,
@@ -60,6 +69,7 @@ fn open_rooted(
 ) -> (Entity<Shell>, &mut VisualTestContext) {
     ade_git::isolate();
     cx.update(gpui_kit::init);
+    cx.update(wears_the_measured_look);
     let built = Rc::new(RefCell::new(None));
     let slot = built.clone();
     let (_, cx) = cx.add_window_view(move |window, cx| {

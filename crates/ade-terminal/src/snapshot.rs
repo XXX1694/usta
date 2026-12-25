@@ -8,6 +8,7 @@ use alacritty_terminal::term::{RenderableCursor, Term, point_to_viewport};
 use alacritty_terminal::vte::ansi::CursorShape as AnsiCursorShape;
 
 use crate::color::{Palette, Rgb};
+use crate::readable::Readable;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Style {
@@ -99,6 +100,7 @@ struct Look<'a> {
     palette: &'a Palette,
     overrides: &'a Colors,
     background: Rgb,
+    readable: Readable,
 }
 
 pub(crate) fn capture<L: EventListener>(term: &Term<L>, palette: &Palette) -> Snapshot {
@@ -106,10 +108,12 @@ pub(crate) fn capture<L: EventListener>(term: &Term<L>, palette: &Palette) -> Sn
     let columns = term.columns();
     let rows = term.screen_lines();
     let offset = content.display_offset;
-    let look = Look {
+    let background = palette.default_background(content.colors);
+    let mut look = Look {
         palette,
         overrides: content.colors,
-        background: palette.default_background(content.colors),
+        background,
+        readable: Readable::at_least(palette.least_contrast, background),
     };
     let mut lines: Vec<Vec<Span>> = vec![Vec::new(); rows];
     for indexed in content.display_iter {
@@ -117,7 +121,7 @@ pub(crate) fn capture<L: EventListener>(term: &Term<L>, palette: &Palette) -> Sn
         let Some(line) = usize::try_from(row).ok().and_then(|row| lines.get_mut(row)) else {
             continue;
         };
-        push_cell(line, indexed.point.column.0, indexed.cell, &look);
+        push_cell(line, indexed.point.column.0, indexed.cell, &mut look);
     }
     for line in &mut lines {
         trim_line(line);
@@ -136,7 +140,7 @@ pub(crate) fn capture<L: EventListener>(term: &Term<L>, palette: &Palette) -> Sn
     }
 }
 
-fn push_cell(line: &mut Vec<Span>, column: usize, cell: &Cell, look: &Look<'_>) {
+fn push_cell(line: &mut Vec<Span>, column: usize, cell: &Cell, look: &mut Look<'_>) {
     let flags = cell.flags;
     if flags.contains(Flags::WIDE_CHAR_SPACER) {
         return;
@@ -144,14 +148,15 @@ fn push_cell(line: &mut Vec<Span>, column: usize, cell: &Cell, look: &Look<'_>) 
     let mut foreground = look.palette.resolve(cell.fg, look.overrides);
     let mut background = look.palette.resolve(cell.bg, look.overrides);
     if flags.contains(Flags::DIM) {
-        foreground = foreground.dim();
+        foreground = look.palette.dimmed(foreground);
     }
     if flags.contains(Flags::INVERSE) {
         std::mem::swap(&mut foreground, &mut background);
     }
-    if flags.contains(Flags::HIDDEN) {
-        foreground = background;
-    }
+    foreground = match flags.contains(Flags::HIDDEN) {
+        true => background,
+        false => look.readable.on(foreground, background, cell.c),
+    };
     let background = (background != look.background).then_some(background);
     let style = Style {
         bold: flags.contains(Flags::BOLD),
