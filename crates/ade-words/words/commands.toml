@@ -302,12 +302,12 @@ ru = "Уже не получится"
 [nothing_with_the_word]
 with = ["word"]
 en = "Nothing with “{word}”"
-ru = "Ничего со словом «{word}»"
+ru = "Не нашлось: «{word}»"
 
 [nothing_with_the_words]
 with = ["words"]
 en = "Nothing with “{words}”"
-ru = "Ничего со словами «{words}»"
+ru = "Не нашлось: «{words}»"
 
 [sessions]
 en = "Sessions"
@@ -375,7 +375,7 @@ ru = "Идёт поиск…"
 
 [older_are_read]
 en = "Older conversations are still being read"
-ru = "Старые разговоры ещё читаются"
+ru = "Старые разговоры ещё не прочитаны"
 
 [show_more]
 en = "Show more"

@@ -156,7 +156,7 @@ fn cases() -> Vec<Case> {
             ],
             Tone::Failed,
             "Tests failed. Analyze passed.",
-            "Тесты упали. Analyze: прошло.",
+            "Тесты не прошли. Analyze: прошло.",
         ),
         case(
             vec![edit(1, "a.rs"), looked(2, "check_failed")],
