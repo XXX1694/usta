@@ -77,6 +77,19 @@ async fn two_work_at_once_and_the_third_comes_when_one_is_done() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn while_nobody_knows_the_plan_one_works_alone() {
+    let mut yard = Yard::opens().await;
+    let first = yard.adds(yard.draft("one broods")).await;
+    yard.is_in(first, QueueStep::Working).await;
+    let second = yard.adds(yard.draft("two")).await;
+    let waits = |task: &QueuedTask| task.id == second && task.reason == Some(QueueReason::Reserve);
+    yard.until("the second to wait for the plan", waits).await;
+    fs::write(yard.at("let-go"), "").unwrap();
+    yard.is_in(first, QueueStep::Done).await;
+    yard.is_in(second, QueueStep::Done).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn who_asks_gives_its_place_away_and_goes_on_after_the_answer() {
     let mut yard = Yard::opens().await;
     yard.asks(QueueDo::Set {

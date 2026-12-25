@@ -61,8 +61,8 @@ while IFS= read -r line; do
     until [ -e '@ROOT@/leave' ]; do sleep 0.05; done
     exit 0
     ;;
-  *holds*)
-    plan 30
+  *holds* | *broods*)
+    case "$text" in *holds*) plan 30 ;; esac
     while [ ! -e '@ROOT@/let-go' ]; do sleep 0.05; done
     ;;
   *asks*) hook ask PermissionRequest ',"tool_name":"Bash","tool_input":{"command":"make harbour"}' >> '@ROOT@/answers' ;;
