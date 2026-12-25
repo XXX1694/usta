@@ -55,7 +55,7 @@ pub struct Services {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum InTheWay {
-    App(Fault),
+    App(Box<Fault>),
     Offline,
 }
 
@@ -141,7 +141,8 @@ impl Services {
 
 impl InTheWay {
     pub(super) fn of(cockpit: &Cockpit, cx: &App) -> Option<Self> {
-        let of_the_app = cockpit.fault_of_the_app(cx).map(Self::App);
+        let of_the_app = cockpit.fault_of_the_app(cx);
+        let of_the_app = of_the_app.map(|fault| Self::App(Box::new(fault)));
         of_the_app.or_else(|| cockpit.is_offline().then_some(Self::Offline))
     }
 }

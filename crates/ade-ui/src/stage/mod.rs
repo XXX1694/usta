@@ -1,4 +1,5 @@
 mod agents;
+mod bar;
 mod board;
 mod forge;
 mod git;
@@ -169,6 +170,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
     if let Some(project) = of {
         services::set(project, &cockpit, &panel, cx);
     }
+    bar::set(shell, cx);
     let page = shell.read(cx).board().clone();
     let shown = shown.filter(|_| scene.has_a_board());
     let run = shown.and_then(|session| board::set(scene, session, &cockpit, page, &toolbox, cx));
