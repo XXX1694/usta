@@ -251,7 +251,7 @@ fn a_note_goes_to_the_trash_only_after_a_yes(cx: &mut TestAppContext) {
         view.confirm_forgetting(file, window, cx);
     });
     frame(cx);
-    click(ids::DIALOG_CONFIRM, cx);
+    click(ids::QUESTION_ANSWER, cx);
     frame(cx);
     assert!(!note.exists());
     assert!(bin.path().join("tests-first.md").exists());
