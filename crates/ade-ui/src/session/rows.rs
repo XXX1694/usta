@@ -66,18 +66,6 @@ fn folded(
         .into_any_element()
 }
 
-impl SessionView {
-    pub(super) fn reveal(&self, key: EventId, window: &Window, cx: &App) -> Reveal {
-        Reveal::new(
-            &ids::timeline_detail(key),
-            self.is_expanded(key),
-            self.folds.since(key),
-            window,
-            cx,
-        )
-    }
-}
-
 fn failed(count: usize, danger: Hsla) -> AnyElement {
     div()
         .flex_none()
