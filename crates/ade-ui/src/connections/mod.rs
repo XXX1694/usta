@@ -91,7 +91,7 @@ impl Tool {
 
 impl Tools {
     fn on_this_mac(claude: &str) -> Self {
-        let at = |name: &str| find_program(name).map(Program::at);
+        let at = |name: &str| find_program(name, &[]).map(Program::at);
         Self {
             claude: match claude.contains('/') {
                 true => Some(Program::at(claude)),

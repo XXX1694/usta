@@ -113,7 +113,7 @@ impl Render for ErrandView {
             Some(false) => say::connections::it_did_not_work(),
         };
         let check = (self.went_well == Some(true)).then(|| {
-            Button::new(ids::ERRAND_CHECK)
+            Button::new(ids::CONNECTING_CHECK)
                 .label(say::connections::check())
                 .commit(false, cx)
                 .on_click(cx.listener(|this, _, window, cx| {
@@ -121,7 +121,7 @@ impl Render for ErrandView {
                     this.close(window, cx);
                 }))
         });
-        let close = Button::new(ids::ERRAND_CLOSE)
+        let close = Button::new(ids::CONNECTING_CLOSE)
             .label(match self.went_well {
                 None => say::common::cancel(),
                 Some(_) => say::common::close(),
@@ -130,7 +130,7 @@ impl Render for ErrandView {
             .mr(-press::PAD)
             .on_click(cx.listener(|this, _, window, cx| this.close(window, cx)));
         let state = div()
-            .id(ids::ERRAND_STATE)
+            .id(ids::CONNECTING_STATE)
             .role(Role::Status)
             .aria_label(told)
             .w_full()

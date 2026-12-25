@@ -90,9 +90,9 @@ impl NewSessionForm {
             .and_then(|known| self.standing_of(known, cx))
             .flatten();
         let is_connected = standing.is_some_and(|(it, _)| it == Standing::Connected);
-        let asked = link.filter(|_| is_connected);
-        let asked = asked.and_then(|link| asked(&written, link));
-        Some(asked.unwrap_or(written))
+        let link = link.filter(|_| is_connected);
+        let with_the_link = link.and_then(|link| asked(&written, link));
+        Some(with_the_link.unwrap_or(written))
     }
 
     fn takes_the_way(

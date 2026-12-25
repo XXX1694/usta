@@ -10,9 +10,9 @@ pub const TASK_LINK: &str = "task-link";
 pub const TASK_LINK_WAY: &str = "task-link-way";
 pub const SENTRY_ORGANIZATION: &str = "sentry-organization";
 pub const SENTRY_PROJECT: &str = "sentry-project";
-pub const ERRAND_CHECK: &str = "connections-errand-check";
-pub const ERRAND_CLOSE: &str = "connections-errand-close";
-pub const ERRAND_STATE: &str = "connections-errand-state";
+pub const CONNECTING_CHECK: &str = "connections-errand-check";
+pub const CONNECTING_CLOSE: &str = "connections-errand-close";
+pub const CONNECTING_STATE: &str = "connections-errand-state";
 
 pub fn connection(name: &str) -> ElementId {
     scoped("connection", name.to_owned())
