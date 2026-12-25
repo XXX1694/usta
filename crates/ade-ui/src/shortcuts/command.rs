@@ -58,7 +58,7 @@ impl Command {
         words
     }
 
-    fn needing(mut self, ability: Ability) -> Self {
+    pub(super) fn needing(mut self, ability: Ability) -> Self {
         self.needs = Some(ability);
         self
     }

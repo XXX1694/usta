@@ -162,9 +162,38 @@ fn what_an_agent_cannot_is_nowhere_and_nothing_is_greyed_for_it(cx: &mut TestApp
     let offered = shortcuts::commands_for(Some(&session));
     assert!(offered.iter().all(|command| command.needs.is_none()));
     let all = shortcuts::commands().len();
-    assert_eq!(all - offered.len(), 3);
+    assert_eq!(all - offered.len(), 5);
     assert!(desk.shows(ids::COMPOSER_PLUS) && desk.shows(ids::COMPOSER_SEND));
     assert!(desk.shows(ids::COMPOSER_MAY_NOT_ASK));
+}
+
+#[gpui_kit::test]
+fn what_only_claude_does_is_not_offered_beside_a_message(cx: &mut TestAppContext) {
+    let mut desk = Desk::with(poor(), cx);
+    let session = desk.session();
+    let told = trace(&session, TraceKind::Prompt, "Keep the tax in cents")
+        .with_payload(TracePayload::Text {
+            text: "Keep the tax in cents".to_owned(),
+        })
+        .finished();
+    let message = told.id;
+    feed(&desk.shell, desk.cx, vec![BusEvent::Trace(Arc::new(told))]);
+    desk.cx.update(|window, cx| {
+        window.hover(ids::prompt(message), cx);
+        window.render_frame(cx);
+    });
+    let sign = bounds(desk.cx, ids::rule_sign(message));
+    assert!(sign.is_none(), "it keeps no rules");
+    bind(&desk.shell, desk.cx);
+    desk.cx
+        .update(|window, cx| window.dispatch_action(Box::new(shortcuts::AskOnTheSide), cx));
+    frame(desk.cx);
+    assert!(!desk.shows(ids::SIDE_SHEET), "it answers nothing beside");
+    desk.wishes();
+    desk.says("/btw which tax");
+    assert!(!desk.shows(ids::SIDE_SHEET));
+    let as_written = GuestWish::Say("/btw which tax".to_owned());
+    assert_eq!(desk.wishes(), [as_written]);
 }
 
 #[gpui_kit::test]

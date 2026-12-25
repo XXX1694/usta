@@ -1,4 +1,4 @@
-use ade_core::{EventId, TraceEvent};
+use ade_core::{Ability, EventId, TraceEvent};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -32,7 +32,8 @@ pub(in crate::session) fn sign(
     is_led: bool,
     cx: &Context<SessionView>,
 ) -> Option<AnyElement> {
-    if view.is_behind() || !Part::Rules.is_open() {
+    let is_kept = Part::Rules.is_open() && view.shown_can(Ability::KeepsRules, cx);
+    if view.is_behind() || !is_kept {
         return None;
     }
     let button = button(event.id, cx);

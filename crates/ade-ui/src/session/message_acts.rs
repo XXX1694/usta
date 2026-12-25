@@ -1,4 +1,4 @@
-use ade_core::{EventId, TraceEvent};
+use ade_core::{Ability, EventId, TraceEvent};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TextSelection;
@@ -173,7 +173,8 @@ pub(super) fn menu(
         });
         let maker = view.clone();
         let piece = said.clone();
-        let ruled = Part::Rules.is_open().then(|| {
+        let is_kept = Part::Rules.is_open() && view.read(cx).shown_can(Ability::KeepsRules, cx);
+        let ruled = is_kept.then(|| {
             PopupMenuItem::new(say::rule::make_it_a_rule()).on_click(move |_, window, cx| {
                 maker.update(cx, |view, cx| {
                     view.makes_a_rule(message, &piece, window, cx)

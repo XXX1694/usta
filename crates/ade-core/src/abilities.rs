@@ -21,16 +21,20 @@ pub enum Ability {
     KeepsAGoal,
     HasHelpers,
     Compacts,
+    AnswersBeside,
+    GoesOnApart,
+    KeepsRules,
 }
 
 use Ability::{
-    Compacts, GoesOnAfterItsEnd, HasATerminal, HasCommands, HasHelpers, KeepsAGoal,
-    LivesOnThePhone, PicksAMode, PicksAModel, PicksAnEffort, Plans, TakesPictures, TalksInTheChat,
-    TellsItsPrice, TellsItsRoom, TellsThePlanLeft, TriesVariants, WorksInTheQueue,
+    AnswersBeside, Compacts, GoesOnAfterItsEnd, GoesOnApart, HasATerminal, HasCommands, HasHelpers,
+    KeepsAGoal, KeepsRules, LivesOnThePhone, PicksAMode, PicksAModel, PicksAnEffort, Plans,
+    TakesPictures, TalksInTheChat, TellsItsPrice, TellsItsRoom, TellsThePlanLeft, TriesVariants,
+    WorksInTheQueue,
 };
 
 impl Ability {
-    pub const ALL: [Ability; 18] = [
+    pub const ALL: [Ability; 21] = [
         TalksInTheChat,
         TakesPictures,
         PicksAMode,
@@ -49,6 +53,9 @@ impl Ability {
         KeepsAGoal,
         HasHelpers,
         Compacts,
+        AnswersBeside,
+        GoesOnApart,
+        KeepsRules,
     ];
 
     fn is_of(self, can: &Can) -> bool {
@@ -64,7 +71,9 @@ impl Ability {
             GoesOnAfterItsEnd => can.goes_on,
             HasCommands => !can.commands.is_empty(),
             TellsThePlanLeft | HasATerminal | LivesOnThePhone | TriesVariants | WorksInTheQueue
-            | KeepsAGoal | HasHelpers | Compacts => false,
+            | KeepsAGoal | HasHelpers | Compacts | AnswersBeside | GoesOnApart | KeepsRules => {
+                false
+            }
         }
     }
 }

@@ -53,6 +53,14 @@ pub(super) fn wants_a_word(session: &TaskSession) -> bool {
     guest.is_some_and(|guest| !guest.always_asks)
 }
 
+impl SessionView {
+    pub(super) fn shown_can(&self, ability: Ability, cx: &App) -> bool {
+        let state = self.cockpit.read(cx).state();
+        let session = self.shown.and_then(|id| state.session(id));
+        session.is_some_and(|session| session.can(ability))
+    }
+}
+
 impl Controls<'_> {
     pub fn choices_of_the_guest(&self, cx: &App) -> Option<AnyElement> {
         let settings = shown(can_of(self.session)?);
