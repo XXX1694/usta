@@ -248,6 +248,7 @@ impl Cockpit {
                 cx.observe_self(|this, cx| {
                     this.follow_troubles(cx);
                     this.follow_the_branches(cx);
+                    this.weigh_the_prs(cx);
                     this.read_what_is_shown(cx);
                 }),
                 setups,
@@ -374,6 +375,7 @@ impl Cockpit {
         self.follow_edits(&batch);
         self.hear_proofs(&batch);
         self.hear_prs(&batch, cx);
+        self.weigh_the_prs(cx);
         self.hear_commits(&batch);
         self.show_the_first_work(cx);
         if changes.contains(&Change::Projects) {

@@ -131,7 +131,7 @@ impl Cockpit {
                 .filter(|id| {
                     self.state
                         .session(*id)
-                        .is_some_and(|session| HomeKey::of(session) == key)
+                        .is_some_and(|session| self.state.section_of(session) == key)
                 })
                 .collect()
         };

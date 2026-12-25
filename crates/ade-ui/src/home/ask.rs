@@ -292,6 +292,6 @@ pub(super) fn to_the_chat(id: ElementId, cockpit: &Entity<Cockpit>, session: Ses
     let opened = cockpit.clone();
     Button::new(id).on_click(move |_, _, cx| {
         cx.stop_propagation();
-        opened.update(cx, |cockpit, cx| cockpit.open_session(session, cx));
+        opened.update(cx, |cockpit, cx| cockpit.open_what_waits(session, cx));
     })
 }

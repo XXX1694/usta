@@ -123,6 +123,7 @@ mod palette;
 #[cfg(target_os = "macos")]
 mod pasteboard;
 mod ports;
+mod pr_home;
 mod pr_sheet;
 mod preview_follows;
 mod preview_touch;

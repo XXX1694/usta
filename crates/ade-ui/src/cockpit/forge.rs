@@ -2,11 +2,14 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use ade_core::forge::{Followed, PrId};
-use ade_core::{BusEvent, BusRecv, SessionId, Store, StoreAsk, TaskSession};
+use ade_core::{BusEvent, BusRecv, SessionId, Store, StoreAsk, TaskSession, time};
 use ade_forge::{Doors, Keeper, News, Place};
+use ade_words as say;
 use gpui_kit::{AppContext as _, Context, Task};
 
-use super::{Cockpit, GitView};
+use super::{Change, Cockpit, GitView, HomeKey, PanelTab};
+use crate::closed::Part;
+use crate::forge::{PrLine, PrMood, PrStep};
 
 const ORIGIN: &str = "origin/";
 
@@ -24,6 +27,7 @@ pub(super) struct Forge {
     told: HashMap<SessionId, Told>,
     shown: Option<SessionId>,
     writing: Option<Task<()>>,
+    announced: HashMap<SessionId, String>,
 }
 
 fn place_in(git: &GitView, session: &TaskSession) -> Option<Place> {
@@ -92,6 +96,10 @@ impl Cockpit {
             Ok(prs) => {
                 this.update(cx, |this, cx| {
                     for (session, followed) in prs {
+                        if let Some(seen) = &followed.seen {
+                            let head = seen.head.clone();
+                            this.forge.announced.insert(session, head);
+                        }
                         let known = this.forge.followed.entry(session);
                         known.or_insert_with(|| Arc::new(followed));
                     }
@@ -203,6 +211,70 @@ impl Cockpit {
         };
         self.forge.told.insert(id, told);
         is_let_go
+    }
+
+    fn mood_of(&self, session: &TaskSession) -> Option<PrMood> {
+        let followed = self.forge.followed.get(&session.id)?;
+        let git = self.git_of(session);
+        let is_free = git.is_none_or(|git| git.files.is_empty() && git.under_way.is_none());
+        let head = git.and_then(|git| git.snapshot.head.as_deref());
+        let line = PrLine::of(followed, time::now())?;
+        let is_told = is_free && self.queued_for(session.id) == 0;
+        let is_about = git.is_none() || line.is_about(head);
+        PrMood::told_by(followed).filter(|_| is_told && is_about)
+    }
+
+    pub(super) fn weigh_the_prs(&mut self, cx: &mut Context<Self>) {
+        if !Part::Links.is_open() {
+            return;
+        }
+        let sessions = self.state.sessions().iter();
+        let sessions = sessions.filter(|session| self.forge.followed.contains_key(&session.id));
+        let moods = sessions.filter_map(|session| Some((session.id, self.mood_of(session)?)));
+        let moods: HashMap<SessionId, PrMood> = moods.collect();
+        for (session, mood) in &moods {
+            let followed = self.forge.followed.get(session);
+            let seen = followed.and_then(|followed| followed.seen.as_ref());
+            let Some(head) = seen.map(|pr| pr.head.clone()) else {
+                continue;
+            };
+            let is_told = self.forge.announced.get(session) == Some(&head);
+            if *mood == PrMood::NeedsYou && !is_told {
+                self.forge.announced.insert(*session, head);
+                cx.emit(Change::PrNeedsYou(*session));
+            }
+        }
+        self.state.moods = moods;
+    }
+
+    pub fn pr_told(&self, session: SessionId) -> Option<(PrMood, String)> {
+        let mood = *self.state.moods.get(&session)?;
+        let line = PrLine::of(self.forge.followed.get(&session)?, time::now())?;
+        Some((mood, line.line))
+    }
+
+    pub fn way_to_the_pr(&self, session: SessionId) -> Option<&'static str> {
+        let mood = self.state.moods.get(&session)?;
+        let line = PrLine::of(self.forge.followed.get(&session)?, time::now())?;
+        let way = match line.step? {
+            PrStep::SeeWhatFailed => say::pr::see_what_failed(),
+            PrStep::SeeComments => say::pr::see_the_comments(),
+            PrStep::SeeConflicts => say::next::see_conflicts(),
+            _ => return None,
+        };
+        (*mood == PrMood::NeedsYou).then_some(way)
+    }
+
+    pub fn open_what_waits(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        let known = self.state.session(session).cloned();
+        let waits_there = known.is_some_and(|known| {
+            let is_mine = HomeKey::of(&known) != HomeKey::NeedsYou;
+            is_mine && self.way_to_the_pr(session).is_some()
+        });
+        self.open_session(session, cx);
+        if waits_there {
+            self.show_panel(PanelTab::Changes, cx);
+        }
     }
 
     pub(super) fn look_soon(&self, pr: &PrId, seconds: &[i64]) {

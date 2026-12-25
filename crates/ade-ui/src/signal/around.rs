@@ -2,6 +2,7 @@ use ade_core::{AgentStatus, TaskSession, Timeline, TimelineItem};
 
 use super::Turn;
 use crate::cockpit::{Awaited, Cockpit, Link};
+use crate::forge::PrMood;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Around {
@@ -13,6 +14,7 @@ pub struct Around {
     pub turn: Turn,
     pub is_clean: bool,
     pub approved: Vec<String>,
+    pub pr: Option<(PrMood, String)>,
 }
 
 impl Around {
@@ -41,6 +43,7 @@ impl Around {
             turn: turn.unwrap_or_default(),
             is_clean,
             approved: approved.map(|check| check.name.clone()).collect(),
+            pr: cockpit.pr_told(session.id),
         }
     }
 }

@@ -81,7 +81,8 @@ fn session_rows(cockpit: &Cockpit) -> Vec<Rc<Row>> {
         .flat_map(|group| group.sessions)
         .map(Arc::clone)
         .collect();
-    sessions.sort_by_key(|session| HomeKey::of(session) != HomeKey::NeedsYou);
+    let state = cockpit.state();
+    sessions.sort_by_key(|session| state.section_of(session) != HomeKey::NeedsYou);
     let rows = sessions.into_iter();
     rows.map(|session| Rc::new(session_row(cockpit, session)))
         .collect()
