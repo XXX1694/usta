@@ -23,6 +23,7 @@ pub enum What {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Turn {
+    NameOfTheBranch,
     Port,
     LongWords,
     Context,
