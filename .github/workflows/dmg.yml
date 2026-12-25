@@ -11,7 +11,6 @@ on:
       - "scripts/release/**"
       - "assets/dmg/**"
       - "assets/icon/**"
-      - "Cargo.toml"
   workflow_dispatch:
 
 permissions:
@@ -58,6 +57,9 @@ jobs:
     needs: tag
     if: needs.tag.outputs.published == 'false' && needs.tag.outputs.checked != 'true'
     uses: ./.github/workflows/check.yml
+    permissions:
+      contents: read
+      actions: read
 
   image:
     needs: tag

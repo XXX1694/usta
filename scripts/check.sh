@@ -104,12 +104,14 @@ if [ "$share" = all ] || [ "$share" = lint ]; then
   step clippy-driver cargo clippy -p ade-ui --all-targets --keep-going --features driver -- -D warnings
 fi
 if [ "$share" = window ]; then step host cargo build -p ade-host; fi
-if [ "$share" != lint ] && [ "$share" != compile ]; then
+if [ "$share" != lint ] && [ "$share" != compile ] && [ -n "${USTA_WARM:-}" ]; then
+  step built tests --no-run
+elif [ "$share" != lint ] && [ "$share" != compile ]; then
   step tests tests --no-fail-fast -- --skip sharp_
   step tests-ran tests_ran
+  if [ "$share" != crates ]; then step smoke smoke; fi
+  step sharp sharp
 fi
-if [ "$share" = all ] || [ "$share" = window ]; then step smoke smoke; fi
-if [ "$share" != lint ] && [ "$share" != compile ]; then step sharp sharp; fi
 
 tests="$(awk '/^test result:/ {passed += $4; failed += $6; ignored += $8}
   END {printf "passed %d, failed %d, ignored %d", passed, failed, ignored}' "$log")"

@@ -375,7 +375,7 @@ mod tests {
                 "Claude читает split.rs",
             ),
             (runs, "Claude is running tests", "Claude прогоняет тесты"),
-            (tapping, "Claude is tapping Wait", "Tapping Wait"),
+            (tapping, "Claude is tapping Wait", "Нажимает на Wait"),
             (checks, "Checking: tests", "Проверяет: tests"),
         ] {
             assert_eq!(fact.of_claude(), english);
