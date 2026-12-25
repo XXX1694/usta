@@ -102,7 +102,7 @@ async fn a_window_says_what_changes_and_the_host_writes_it_into_its_own_copy() {
     let told = changed(&mut window).await;
     assert_eq!((told.id, told.effort), (new.id, Some(Effort::Max)));
 
-    let noted = SessionChange::Noted("Resuming".to_owned());
+    let noted = SessionChange::Noted("Resuming".into());
     window.says(tells(change(old.id, noted))).await;
     let told = changed(&mut window).await;
     assert_eq!((told.id, told.title.as_str()), (old.id, "From last week"));
