@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use ade_words as say;
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Div, KeyDownEvent, Pixels, Role, TestSupportExt, Window, div, point};
 
@@ -9,7 +10,6 @@ use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::shortcuts::FocusComposer;
 
-const COMMITS: &str = "Commits";
 const PAGE: f32 = 0.85;
 
 impl Tree {
@@ -20,7 +20,7 @@ impl Tree {
             .flex_1()
             .min_h_0()
             .role(Role::List)
-            .aria_label(COMMITS)
+            .aria_label(say::commits::commits())
             .on_key_down(cx.listener(|this, event, window, cx| {
                 if this.key(event, window, cx) {
                     cx.stop_propagation();

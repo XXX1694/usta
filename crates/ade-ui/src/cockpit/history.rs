@@ -6,19 +6,14 @@ use ade_core::{
     Writes,
 };
 use ade_host::{Link, card_of};
-use ade_words::say;
+use ade_words as say;
 use gpui_kit::{AppContext as _, Context, Window};
 
 use super::pages::newest;
 use super::{Change, Cockpit, Trouble};
 use crate::pen::Pen;
 
-const UNREAD: &str = "The session history could not be read";
-const OPEN_AGAIN: &str = "Open the session again to retry.";
-const ANSWER_LOST: &str = "Your answer did not reach the agent";
-const ANSWER_AGAIN: &str = "It still waits. Answer the card again.";
 const BACK_WITHIN: Duration = Duration::from_secs(5);
-const RESTART: &str = "Restart Usta if the list looks wrong.";
 const RESYNC_DELAY: Duration = Duration::from_millis(400);
 const WRITTEN_WITHIN: Duration = Duration::from_millis(100);
 
@@ -44,6 +39,7 @@ impl Cockpit {
         self.pen = Some(Pen::Own(Arc::clone(&store)));
         self.store = Some(store);
         self.read_unsent(cx);
+        self.read_the_ports(cx);
         self.hydrate_pins(cx);
         self.refresh_earlier(cx);
         if let Some(shown) = self.selected {
@@ -108,7 +104,10 @@ impl Cockpit {
             if let Some(card) = card.map(|card| card.id) {
                 cx.emit(Change::AnswerLost(card));
                 let key = format!("lost-answer-{session}");
-                self.report(Trouble::new(key, ANSWER_LOST, ANSWER_AGAIN), cx);
+                self.report(
+                    Trouble::new(key, say::host::answer_lost(), say::host::answer_again()),
+                    cx,
+                );
             }
         }
     }
@@ -134,6 +133,7 @@ impl Cockpit {
         let shown = self.shows_something_of(id);
         self.look_for_earlier(id);
         self.read_what_was_before(id, cx);
+        self.read_the_proof(id, cx);
         if shown && !self.is_at_a_host() || !self.loaded.insert(id) {
             return;
         }
@@ -146,7 +146,15 @@ impl Cockpit {
             Err(error) => {
                 this.update(cx, |this, cx| {
                     this.loaded.remove(&id);
-                    this.store_failed(&error, Trouble::new("history", UNREAD, OPEN_AGAIN), cx);
+                    this.store_failed(
+                        &error,
+                        Trouble::new(
+                            "history",
+                            say::cockpit::session_history_could_not(),
+                            say::cockpit::open_session_again_to(),
+                        ),
+                        cx,
+                    );
                 })
                 .ok();
             }
@@ -239,7 +247,15 @@ impl Cockpit {
                 match read {
                     Ok((sessions, traces, _)) => this.repair(sessions, shown, traces, cx),
                     Err(error) => {
-                        this.store_failed(&error, Trouble::new("history", UNREAD, RESTART), cx);
+                        this.store_failed(
+                            &error,
+                            Trouble::new(
+                                "history",
+                                say::cockpit::session_history_could_not(),
+                                say::cockpit::restart_usta_if_list(),
+                            ),
+                            cx,
+                        );
                     }
                 }
             })

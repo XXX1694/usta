@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use ade_core::{EventBus, journal};
 use ade_host::{Place, READY, Stopped, claim_or_find, run, stop};
-use ade_words::{Tongue, say};
+use ade_words::{self as say, Tongue};
 use anyhow::{Context as _, bail};
 use tracing_subscriber::layer::SubscriberExt as _;
 use tracing_subscriber::util::SubscriberInitExt as _;

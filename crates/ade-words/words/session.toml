@@ -1,0 +1,567 @@
+[runs_in_terminal]
+en = "Runs in the terminal"
+ru = "Работает в терминале"
+
+[open_terminal]
+en = "Open terminal"
+ru = "Открыть терминал"
+
+[what_should_claude_do]
+en = "What should Claude do first?"
+ru = "С чего Claude начать?"
+
+[no_messages]
+en = "No messages"
+ru = "Сообщений нет"
+
+[device_board]
+en = "Device board"
+ru = "Доска устройств"
+
+[open]
+en = "Open"
+ru = "Открыть"
+
+[clear_conversation]
+en = "Clear the conversation?"
+ru = "Очистить разговор?"
+
+[claude_code_forgets_all]
+en = "Claude Code forgets all of it. Files and git stay."
+ru = "Claude Code забудет его целиком. Файлы и git останутся."
+
+[conversation_was_not_cleared]
+en = "The conversation was not cleared"
+ru = "Разговор не очищен"
+
+[claude_code_was_not]
+en = "Claude Code was not ready. Answer what it asks, then clear it again."
+ru = "Claude Code не был готов. Ответьте на его вопрос и очистите разговор снова."
+
+[clear]
+en = "Clear"
+ru = "Очистить"
+
+[send]
+en = "Send"
+ru = "Отправить"
+
+[resumes_session]
+en = "Resumes the session"
+ru = "Возобновит сессию"
+
+[start_goal]
+en = "Start goal"
+ru = "Поставить цель"
+
+[work_until_this_is]
+en = "Work until this is done: /goal"
+ru = "Работать, пока это не будет готово: /goal"
+
+[goal]
+en = "Goal"
+ru = "Цель"
+
+[stop_agent_esc]
+en = "Stop agent (Esc)"
+ru = "Остановить агента (Esc)"
+
+[agent_is_not_running]
+en = "The agent is not running"
+ru = "Агент не запущен"
+
+[goes_when_claude_code]
+en = "Goes when Claude Code is ready"
+ru = "Уйдёт, когда Claude Code будет готов"
+
+[goes_when_session_runs]
+en = "Goes when the session runs again"
+ru = "Уйдёт, когда сессия снова заработает"
+
+[sends_when_picture_arrives]
+en = "Sends when the picture arrives"
+ru = "Уйдёт, когда придёт картинка"
+
+[goes_after_you_answer]
+en = "Goes after you answer in the terminal"
+ru = "Уйдёт, когда вы ответите в терминале"
+
+[model]
+en = "Model"
+ru = "Модель"
+
+[files_and_commands]
+en = "Files and commands"
+ru = "Файлы и команды"
+
+[add_files_dots]
+en = "Add files…"
+ru = "Добавить файлы…"
+
+[work_until_it_is]
+en = "Work until it is done: /goal"
+ru = "Работать, пока не будет готово: /goal"
+
+[permissions]
+en = "Permissions"
+ru = "Разрешения"
+
+[effort]
+en = "Effort"
+ru = "Глубина"
+
+[enter_applies]
+en = "Enter applies"
+ru = "Enter применит"
+
+[not_known]
+en = "Not known"
+ru = "Неизвестно"
+
+[drawing_that_cannot_be]
+en = "A drawing that cannot be read"
+ru = "Рисунок не читается"
+
+[drawing_changed]
+en = "Drawing changed"
+ru = "Рисунок изменён"
+
+[show]
+en = "Show"
+ru = "Показать"
+
+[just_now]
+en = "just now"
+ru = "только что"
+
+[status]
+en = "Status"
+ru = "Статус"
+
+[how_goal_stands_goal]
+en = "How the goal stands: /goal"
+ru = "Как продвигается цель: /goal"
+
+[stop_goal]
+en = "Stop goal"
+ru = "Снять цель"
+
+[stop_goal_goal_clear]
+en = "Stop the goal: /goal clear"
+ru = "Снять цель: /goal clear"
+
+[unpin]
+en = "Unpin"
+ru = "Открепить"
+
+[pin]
+en = "Pin"
+ru = "Закрепить"
+
+[show_panel]
+en = "Show panel"
+ru = "Показать панель"
+
+[hide_panel]
+en = "Hide panel"
+ru = "Скрыть панель"
+
+[jump_to_latest]
+en = "Jump to the latest"
+ru = "К последнему сообщению"
+
+[latest]
+en = "Latest"
+ru = "К последнему"
+
+[no_session_open]
+en = "No session open"
+ru = "Сессия не открыта"
+
+[details_copied_without_paths]
+en = "Details copied, without paths and names"
+ru = "Подробности скопированы, без путей и имён"
+
+[try_before_reset]
+en = "Try before the reset"
+ru = "Попробовать до сброса"
+
+[your_messages_wait_until]
+en = "Your messages wait until you have answered there."
+ru = "Ваши сообщения подождут, пока вы не ответите там."
+
+[claude_code_did_not]
+en = "Claude Code did not take your message"
+ru = "Claude Code не принял ваше сообщение"
+
+[it_may_be_asking]
+en = "It may be asking something in its terminal. Your words are kept."
+ru = "Возможно, он спрашивает о чём-то в терминале. Ваш текст сохранён."
+
+[claude_code_asks_something]
+en = "Claude Code asks something in its terminal"
+ru = "Claude Code спрашивает о чём-то в терминале"
+
+[claude_code_has_few]
+en = "Claude Code has a few short questions"
+ru = "У Claude Code несколько коротких вопросов"
+
+[it_asks_in_its]
+en = "It asks in its own terminal. Then your message can go."
+ru = "Он задаст их в своём терминале. Потом уйдёт ваше сообщение."
+
+[claude_code_sets_itself]
+en = "Claude Code sets itself up"
+ru = "Claude Code настраивается"
+
+[its_look_changes_nothing]
+en = "Its look changes nothing in Usta. Enter takes the marked answer and goes on."
+ru = "Его вид ничего не меняет в Usta. Enter примет отмеченный ответ и пойдёт дальше."
+
+[claude_code_asks_if]
+en = "Claude Code asks if you trust this folder"
+ru = "Claude Code спрашивает, доверяете ли вы этой папке"
+
+[it_may_read_change]
+en = "It may read, change and run what is inside. Choose Yes for a project you know."
+ru = "Он сможет читать, менять и запускать то, что внутри. Выберите Yes, если знаете проект."
+
+[do_you_trust_this]
+en = "Do you trust this folder?"
+ru = "Вы доверяете этой папке?"
+
+[go_to_yes_with]
+en = "Go to Yes with ↑ or ↓, then press Enter. Claude Code may then read, change and run it."
+ru = "Перейдите на Yes стрелкой ↑ или ↓ и нажмите Enter. Тогда Claude Code сможет читать, менять и запускать её содержимое."
+
+[usta_cannot_hear_claude]
+en = "Usta cannot hear Claude Code in this project"
+ru = "Usta не слышит Claude Code в этом проекте"
+
+[fix_claude_settings_local]
+en = "Fix .claude/settings.local.json, it is not valid JSON. The terminal works."
+ru = "Исправьте .claude/settings.local.json: в JSON ошибка. Терминал работает."
+
+[its_hooks_are_missing]
+en = "Its hooks are missing. Install them, and the chat comes alive."
+ru = "Нет его хуков. Установите их, и чат оживёт."
+
+[claude_code_has_not]
+en = "Claude Code has not answered yet"
+ru = "Claude Code ещё не ответил"
+
+[usta_does_not_know]
+en = "Usta does not know why. Its terminal may show a question."
+ru = "Причина неизвестна. Возможно, в его терминале стоит вопрос."
+
+[no_news_from_claude]
+en = "No news from Claude Code"
+ru = "От Claude Code нет вестей"
+
+[show_less]
+en = "Show less"
+ru = "Свернуть"
+
+[goes_when_agent_finishes]
+en = "goes when the agent finishes"
+ru = "уйдёт, когда агент закончит"
+
+[goes_after_queued_ones]
+en = "goes after the queued ones"
+ru = "уйдёт после тех, что в очереди"
+
+[goes_when_claude_code_is]
+en = "goes when Claude Code is ready"
+ru = "уйдёт, когда Claude Code будет готов"
+
+[goes_when_setup_is]
+en = "goes when the setup is done"
+ru = "уйдёт, когда закончится подготовка"
+
+[goes_when_session_runs_again]
+en = "goes when the session runs again"
+ru = "уйдёт, когда сессия снова заработает"
+
+[goes_after_you_answer_in]
+en = "goes after you answer in the terminal"
+ru = "уйдёт, когда вы ответите в терминале"
+
+[goes_after_you_sign]
+en = "goes after you sign in"
+ru = "уйдёт, когда вы войдёте"
+
+[goes_with_continue_after]
+en = "goes with Continue, after the reset"
+ru = "уйдёт с «Продолжить», когда обновится лимит"
+
+[goes_when_claude_code_answers]
+en = "goes when Claude Code answers again"
+ru = "уйдёт, когда Claude Code снова ответит"
+
+[queued]
+en = "Queued"
+ru = "В очереди"
+
+[sent_when_agent_finishes]
+en = "Sent when the agent finishes"
+ru = "Уйдёт, когда агент закончит"
+
+[waits_for_send_now]
+en = "Waits for Send now"
+ru = "Ждёт «Отправить сейчас»"
+
+[send_now]
+en = "Send now"
+ru = "Отправить сейчас"
+
+[remove]
+en = "Remove"
+ru = "Убрать"
+
+[check]
+en = "Check"
+ru = "Проверка"
+
+[error]
+en = "Error"
+ru = "Ошибка"
+
+[subagent]
+en = "Subagent"
+ru = "Помощник"
+
+[device]
+en = "Device"
+ru = "Устройство"
+
+[drawing]
+en = "Drawing"
+ru = "Рисунок"
+
+[message]
+en = "Message"
+ru = "Сообщение"
+
+[tool]
+en = "Tool"
+ru = "Инструмент"
+
+[work]
+en = "Work"
+ru = "Работа"
+
+[set_dev_command]
+en = "Set a dev command"
+ru = "Задать команду запуска"
+
+[review_dev_command]
+en = "Review the dev command"
+ru = "Посмотреть команду запуска"
+
+[pictures_in_agent_text]
+en = "pictures in agent text are not loaded"
+ru = "картинки из текста агента не загружаются"
+
+[not_there_any_more]
+en = "Not there any more"
+ru = "Его больше нет на месте"
+
+[previous]
+en = "Previous"
+ru = "Назад"
+
+[next]
+en = "Next"
+ru = "Дальше"
+
+[this_picture_cannot_be]
+en = "This picture cannot be shown"
+ru = "Эту картинку не показать"
+
+[drop_to_add_to]
+en = "Drop to add to the message"
+ru = "Отпустите, чтобы добавить в сообщение"
+
+[picture_from_another_app]
+en = "A picture from another app"
+ru = "Картинка из другого приложения"
+
+[coming]
+en = "Coming"
+ru = "В пути"
+
+[from_another_app]
+en = "From another app"
+ru = "Из другого приложения"
+
+[sends_when_it_arrives]
+en = "Sends when it arrives"
+ru = "Уйдёт, когда придёт"
+
+[still_coming]
+en = "Still coming"
+ru = "Всё ещё в пути"
+
+[other_app_is_slow]
+en = "The other app is slow"
+ru = "Другое приложение медлит"
+
+[didnt_arrive]
+en = "Didn't arrive"
+ru = "Не пришло"
+
+[save_it_then_drop]
+en = "Save it, then drop the file"
+ru = "Сохраните и перетащите файл"
+
+[macos_didnt_let_usta]
+en = "macOS didn't let Usta read it"
+ru = "macOS не дала Usta это прочесть"
+
+[allow_it_in_system]
+en = "Allow it in System Settings"
+ru = "Разрешите в Системных настройках"
+
+[claude_cant_read_it]
+en = "Claude can't read it"
+ru = "Claude это не прочтёт"
+
+[save_it_as_png]
+en = "Save it as PNG or JPEG"
+ru = "Сохраните как PNG или JPEG"
+
+[not_sent]
+en = "Not sent."
+ru = "Не отправлено."
+
+[compact_context]
+en = "Compact context"
+ru = "Сжать контекст"
+
+[review_changes]
+en = "Review changes"
+ru = "Ревью правок"
+
+[security_review]
+en = "Security review"
+ru = "Ревью безопасности"
+
+[write_claude_md]
+en = "Write CLAUDE.md"
+ru = "Написать CLAUDE.md"
+
+[clear_it_all]
+en = "Clear conversation"
+ru = "Очистить разговор"
+
+[starting]
+en = "Starting"
+ru = "Запускается"
+
+[no_steps_seen]
+en = "No steps seen"
+ru = "Шагов не видно"
+
+[all_done]
+en = "All done"
+ru = "Всё сделано"
+
+[compact]
+en = "Compact"
+ru = "Сжать"
+
+[context_is_filling_up]
+en = "Context is filling up: /compact"
+ru = "Контекст заполняется: /compact"
+
+[conversation]
+en = "Conversation"
+ru = "Разговор"
+
+[clear_with_the_goal]
+en = "Claude Code forgets all of it. Files and git stay. The goal stops too."
+ru = "Claude Code забудет его целиком. Файлы и git останутся. Цель тоже снимется."
+
+[it_goes]
+with = ["when"]
+en = "It {when}"
+ru = "Сообщение {when}"
+
+[it_goes_or_at_once]
+with = ["when"]
+en = "It {when}. ⌘Enter sends it at once"
+ru = "Сообщение {when}. ⌘Enter отправит сразу"
+
+[worktree]
+with = ["slot"]
+en = "worktree {slot}"
+ru = "рабочая копия {slot}"
+
+[failed_count]
+with = ["n"]
+en = "{n} failed"
+ru = "не вышло: {n}"
+
+[files_dropped]
+with = ["n"]
+en = "{n} files"
+ru = "Файлов: {n}"
+
+[one_of_many]
+with = ["at", "many"]
+en = "{at} of {many}"
+ru = "{at} из {many}"
+
+[rows_not_kept]
+with = ["n: count"]
+en = { one = "{n} earlier row not kept", other = "{n} earlier rows not kept" }
+ru = { one = "{n} прежняя строка не сохранена", few = "{n} прежние строки не сохранены", many = "{n} прежних строк не сохранено" }
+
+[nothing_for]
+with = ["time"]
+en = "Nothing for {time}. It may still think, or ask something in its terminal."
+ru = "Тишина уже {time}. Возможно, он ещё думает или спрашивает о чём-то в терминале."
+
+[tokens_of]
+with = ["used", "all"]
+en = "{used} of {all} tokens"
+ru = "{used} из {all} токенов"
+
+[context_share]
+with = ["n"]
+en = "Context {n}%"
+ru = "Контекст {n}%"
+
+[run_a_command]
+with = ["command"]
+en = "Run {command}"
+ru = "Запустить {command}"
+
+[stop_a_command]
+with = ["command"]
+en = "Stop {command}"
+ru = "Остановить {command}"
+
+[tasks_done]
+with = ["done", "total"]
+en = "Tasks {done} of {total}"
+ru = "Задачи: {done} из {total}"
+
+[show_all_characters]
+with = ["n: count"]
+en = { one = "Show all {n} character", other = "Show all {n} characters" }
+ru = { one = "Показать весь {n} знак", few = "Показать все {n} знака", many = "Показать все {n} знаков" }
+
+[show_all_lines]
+with = ["n: count"]
+en = { one = "Show all {n} line", other = "Show all {n} lines" }
+ru = { one = "Показать всю {n} строку", few = "Показать все {n} строки", many = "Показать все {n} строк" }
+
+[scroll_for_the_rest]
+with = ["lines"]
+en = "{lines} lines, scroll for the rest"
+ru = "Строк: {lines}, остальное ниже"
+
+[goal_is_active]
+en = "Goal, active"
+ru = "Цель, в работе"

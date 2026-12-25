@@ -1,4 +1,5 @@
 use ade_core::{SessionId, TaskSession};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
@@ -10,14 +11,12 @@ use super::comment::without_its_file;
 use super::footer::footer;
 use crate::cockpit::{GitNote, GitView};
 use crate::fault::{Fault, Notice};
-use crate::format::{counted, home_path};
+use crate::format::home_path;
 use crate::ids;
 use crate::panel::Panel;
 use crate::tokens::{Type, space};
 use crate::widgets::empty_state;
 use crate::words::Words as _;
-
-const CLEAN: &str = "No uncommitted changes";
 
 pub(super) fn review(
     panel: &Panel,
@@ -43,13 +42,8 @@ pub(super) fn review(
 
 fn clean(view: &GitView, cx: &App) -> Div {
     let said = match (&view.base, view.unmerged) {
-        (Some(base), commits @ 1..) => {
-            format!(
-                "{} to merge into {base}",
-                counted(commits as usize, "commit")
-            )
-        }
-        _ => CLEAN.to_owned(),
+        (Some(base), commits @ 1..) => say::panel::commits_to_merge(commits as usize, base),
+        _ => say::panel::no_uncommitted_changes().to_owned(),
     };
     empty_state(said, None, cx)
 }
@@ -81,7 +75,7 @@ fn dismissing(session: SessionId, cx: &Context<Panel>) -> Button {
         .ghost()
         .icon(IconName::X)
         .text_color(cx.theme().muted_foreground)
-        .tooltip("Dismiss")
+        .tooltip(say::panel::dismiss())
         .on_click(cx.listener(move |this, _, _, cx| {
             this.cockpit.update(cx, |cockpit, cx| {
                 if cockpit.git_note(session).is_some() {
@@ -128,7 +122,7 @@ fn note_line(session: SessionId, note: GitNote, cx: &Context<Panel>) -> impl Int
     let kept = note
         .undo
         .as_ref()
-        .map(|reverted| SharedString::from(format!("Kept in {}", home_path(&reverted.backup))));
+        .map(|reverted| SharedString::from(say::panel::kept_in(home_path(&reverted.backup))));
     h_flex()
         .id(ids::CHANGES_NOTE)
         .flex_none()
@@ -155,7 +149,7 @@ fn note_line(session: SessionId, note: GitNote, cx: &Context<Panel>) -> impl Int
         .when(note.undo.is_some(), |row| {
             row.child(
                 Button::new(ids::CHANGES_UNDO)
-                    .label("Undo")
+                    .label(say::panel::undo())
                     .word(theme.foreground, cx)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.cockpit

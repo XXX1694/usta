@@ -1,3 +1,4 @@
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, TitleBar, h_flex};
@@ -15,10 +16,6 @@ use crate::theme::layout;
 use crate::tokens::{size, space};
 use crate::widgets::dot;
 use crate::words::Words as _;
-
-const HIDE_SIDEBAR: &str = "Hide sidebar";
-const SHOW_SIDEBAR: &str = "Show sidebar";
-const NEXT_WAITING: &str = "Next that needs you";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rule {
@@ -109,9 +106,9 @@ fn sidebar_toggle(cockpit: &Entity<Cockpit>, cx: &App) -> Button {
     let shown = cockpit.read(cx).sidebar_shown();
     let cockpit = cockpit.clone();
     let (icon, hint) = if shown {
-        (IconName::PanelLeftClose, HIDE_SIDEBAR)
+        (IconName::PanelLeftClose, say::window::hide_sidebar())
     } else {
-        (IconName::PanelLeftOpen, SHOW_SIDEBAR)
+        (IconName::PanelLeftOpen, say::window::show_sidebar())
     };
     Button::new(ids::SIDEBAR_TOGGLE)
         .ghost()
@@ -148,7 +145,7 @@ fn waiting_button(cockpit: &Entity<Cockpit>, sign: Sign, worded: bool, cx: &App)
     let button = Button::new(ids::TITLE_WAITING)
         .word(cx.theme().foreground, cx)
         .accessibility_label(told)
-        .tooltip_with_action(NEXT_WAITING, &NextNeedsYou, None)
+        .tooltip_with_action(say::window::next_that_needs_you(), &NextNeedsYou, None)
         .on_click(|_, window, cx| window.dispatch_action(Box::new(NextNeedsYou), cx));
     Some(match sign {
         Sign::Bell if worded => button.label(shown),
@@ -163,11 +160,7 @@ fn waiting_button(cockpit: &Entity<Cockpit>, sign: Sign, worded: bool, cx: &App)
 }
 
 fn waiting_label(count: usize) -> String {
-    if count == 1 {
-        "1 needs you".to_owned()
-    } else {
-        format!("{count} need you")
-    }
+    say::window::need_you(count)
 }
 
 #[cfg(test)]

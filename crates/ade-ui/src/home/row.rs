@@ -13,12 +13,13 @@ use super::ask::to_the_chat;
 use super::keys::{Keys, Spot};
 use super::leaf::{Columns, Leaf};
 use super::line::{clock, last_place, line_frame, sign};
+use super::turn::{turned, words as comes};
 use super::{Entry, PLACE};
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::fill;
 use crate::lazy::{Lazy, lazy};
 use crate::signal::{self, Sign, Told, changed, mark};
-use crate::tokens::{Type, home, press, size, space};
+use crate::tokens::{Type, home, mix, press, size, space};
 use crate::words::Words as _;
 use crate::{ids, session_menu};
 
@@ -38,7 +39,9 @@ pub(super) fn text_of(entry: &Entry) -> Option<String> {
         HomeKey::Working => step_now(&entry.session)
             .or_else(|| entry.asked.clone())
             .or_else(|| line.text.clone()),
-        HomeKey::Review => line.proof.clone().or_else(|| line.said()),
+        HomeKey::Review | HomeKey::Away if line.sign == Sign::Ready => {
+            line.proof.clone().or_else(|| line.said())
+        }
         _ => line.said(),
     }
 }
@@ -60,7 +63,7 @@ fn spoken(entry: &Entry) -> SharedString {
             let at = (steps.done + 1).min(steps.total);
             let step = say::home::spoken_step(at, steps.total);
             let working = say::signal::spoken_working();
-            [&session.title, working, &step, &text].join(", ")
+            [session.shown_title(), working, &step, &text].join(", ")
         }
         None => whole,
     };
@@ -135,7 +138,7 @@ fn way_on(cockpit: &Entity<Cockpit>, entry: &Entry, keys: &Keys, cx: &App) -> Op
     let here = keys.is_here(Spot::Session(id), cx);
     let ink = cx.theme().foreground;
     match entry.section {
-        HomeKey::Review if entry.has_its_change => {
+        HomeKey::Review | HomeKey::Away if entry.can_be_reviewed() => {
             let reviewer = cockpit.clone();
             let button = Button::new(ids::home_review(id))
                 .label(say::home::review())
@@ -148,7 +151,7 @@ fn way_on(cockpit: &Entity<Cockpit>, entry: &Entry, keys: &Keys, cx: &App) -> Op
                 });
             Some(button)
         }
-        HomeKey::NeedsYou => Some(
+        HomeKey::NeedsYou | HomeKey::Away if entry.line.sign != Sign::Ready => Some(
             to_the_chat(ids::home_answer(id), cockpit, id)
                 .label(entry.way())
                 .word(ink, cx)
@@ -159,9 +162,13 @@ fn way_on(cockpit: &Entity<Cockpit>, entry: &Entry, keys: &Keys, cx: &App) -> Op
     }
 }
 
-fn words(name: SharedString, text: Option<SharedString>, look: (Leaf, bool), cx: &App) -> Div {
+fn words(
+    name: SharedString,
+    text: Option<SharedString>,
+    (leaf, is_asked, bright): (Leaf, bool, Hsla),
+    cx: &App,
+) -> Div {
     let theme = cx.theme();
-    let (leaf, is_asked) = look;
     let ink = match is_asked {
         true => theme.foreground,
         false => theme.muted_foreground,
@@ -174,6 +181,7 @@ fn words(name: SharedString, text: Option<SharedString>, look: (Leaf, bool), cx:
         .truncate()
         .type_body()
         .font_medium()
+        .text_color(bright)
         .child(name.clone())
         .test_text(name);
     match leaf {
@@ -188,6 +196,17 @@ fn words(name: SharedString, text: Option<SharedString>, look: (Leaf, bool), cx:
             .min_w_0()
             .child(name)
             .children(text.map(|text| text.type_meta())),
+    }
+}
+
+fn ink_of(entry: &Entry, window: &mut Window, cx: &mut App) -> Hsla {
+    let is_seen = entry.section == HomeKey::Away && !entry.session.has_news();
+    let since = turned(ids::home_seen(entry.session.id), &is_seen, window, cx);
+    let share = comes(since, window, cx);
+    let theme = cx.theme();
+    match is_seen {
+        true => mix(theme.foreground, theme.muted_foreground, share),
+        false => theme.foreground,
     }
 }
 
@@ -229,6 +248,7 @@ fn whole(
     let text = text_of(entry).map(SharedString::from);
     let steps = steps_of(entry, columns, cx).filter(|_| entry.section == HomeKey::Working);
     let way = way_on(cockpit, entry, keys, cx);
+    let bright = ink_of(entry, window, cx);
     let row = h_flex().id(ids::session_menu(PLACE, id)).size_full();
     let row = keys
         .walkable(row, spot, spoken(entry), press, cx)
@@ -241,7 +261,7 @@ fn whole(
                 .min_w_0()
                 .h_full()
                 .child(sign(mark(session, line.sign, false, PLACE, cx)))
-                .child(words(name, text, (columns.leaf, is_asked), cx))
+                .child(words(name, text, (columns.leaf, is_asked, bright), cx))
                 .tooltip(told.card()),
         )
         .children(way)

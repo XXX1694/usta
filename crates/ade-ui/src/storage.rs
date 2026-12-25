@@ -4,8 +4,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use ade_core::{
-    EventBus, Held, Store, StoreError, StoreTrouble, Tidies, WayBack, disk, go_back, left_aside,
-    renew, spawn_recorder, time, way_back,
+    EventBus, Held, Listens, Store, StoreError, StoreTrouble, Tidies, WayBack, disk, go_back,
+    left_aside, renew, spawn_recorder, time, way_back,
 };
 use ade_host::Link;
 use anyhow::{Context as _, Result};
@@ -62,7 +62,7 @@ pub struct Stored {
     pub recorder: Keeps,
     pub aside: Option<PathBuf>,
     are_requests_closed: AtomicBool,
-    _tidies: Option<Tidies>,
+    _keepers: Option<(Tidies, Listens)>,
 }
 
 pub fn home_of(store: &Path) -> PathBuf {
@@ -90,12 +90,13 @@ fn start_telling(
         let recorder = spawn_recorder(Arc::clone(&store), heard);
         let aside = left_aside(&path);
         let tidies = Tidies::over(&store);
+        let listens = Listens::to(&store);
         Ok(Stored {
             store,
             recorder: Keeps::Own(recorder),
             aside,
             are_requests_closed: AtomicBool::new(false),
-            _tidies: Some(tidies),
+            _keepers: Some((tidies, listens)),
         })
     })
 }

@@ -1,0 +1,11 @@
+[never_in_it_paths]
+en = "Never in it: paths, names, code and keys."
+ru = "В нём никогда нет путей, имён, кода и ключей."
+
+[copy_and_open_github]
+en = "Copy and open GitHub"
+ru = "Скопировать и открыть GitHub"
+
+[details_copied]
+en = "Details copied"
+ru = "Подробности скопированы"

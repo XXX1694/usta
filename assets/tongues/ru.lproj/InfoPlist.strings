@@ -1,0 +1,9 @@
+"NSAppleEventsUsageDescription" = "Программа, которую вы запустили в Usta, хочет управлять другим приложением.";
+"NSMicrophoneUsageDescription" = "Программа, которую вы запустили в Usta, хочет слышать микрофон.";
+"NSCameraUsageDescription" = "Программа, которую вы запустили в Usta, хочет видеть камеру.";
+"NSDesktopFolderUsageDescription" = "Вашему проекту или программе, которую вы запустили в Usta, нужны файлы на рабочем столе.";
+"NSDocumentsFolderUsageDescription" = "Вашему проекту или программе, которую вы запустили в Usta, нужны файлы в «Документах».";
+"NSDownloadsFolderUsageDescription" = "Вашему проекту или программе, которую вы запустили в Usta, нужны файлы в «Загрузках».";
+"NSRemovableVolumesUsageDescription" = "Вашему проекту или программе, которую вы запустили в Usta, нужны файлы на этом диске.";
+"NSNetworkVolumesUsageDescription" = "Вашему проекту или программе, которую вы запустили в Usta, нужны файлы на этом сервере.";
+"NSLocalNetworkUsageDescription" = "Превью и программы, которые вы запускаете в Usta, говорят с устройствами вашей сети.";

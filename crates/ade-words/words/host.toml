@@ -27,14 +27,6 @@ ru = "Хозяин не может слушать свой сокет"
 en = "The host has no journal"
 ru = "У хозяина нет журнала"
 
-[not_taken]
-en = "The program did not take what you typed"
-ru = "Программа не приняла то, что вы ввели"
-
-[not_reading]
-en = "It is not reading now. Paste it again in a moment."
-ru = "Сейчас она не читает. Вставьте ещё раз через минуту."
-
 [too_long]
 en = "It is too long for a terminal. Save it in a file and give the program the path."
 ru = "Это слишком много для терминала. Сохраните текст в файл и дайте программе путь к нему."
@@ -46,3 +38,11 @@ ru = "Usta не может связаться со своими агентами
 [tries_again]
 en = "It tries again by itself. New sessions cannot start until then."
 ru = "Она пробует снова сама. До тех пор новые сессии не начнутся."
+
+[answer_lost]
+en = "Your answer did not reach the agent"
+ru = "Ваш ответ не дошёл до агента"
+
+[answer_again]
+en = "It still waits. Answer the card again."
+ru = "Он всё ещё ждёт. Ответьте на карточку ещё раз."

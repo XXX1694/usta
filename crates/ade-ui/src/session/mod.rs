@@ -1,4 +1,5 @@
 mod actions;
+pub(crate) mod along;
 mod arrivals;
 pub(crate) mod beside;
 mod blank;
@@ -18,6 +19,7 @@ pub(crate) mod effort_face;
 mod entry;
 mod feed;
 mod figure;
+mod found;
 mod goal;
 pub(crate) mod goal_card;
 mod header;
@@ -28,6 +30,7 @@ mod items;
 mod jump;
 mod keys;
 mod leaving;
+mod life;
 pub(crate) mod notice;
 mod pages;
 mod prompt;
@@ -52,6 +55,7 @@ mod unsent;
 pub(crate) mod usage;
 mod walk;
 
+use ade_words as say;
 use composer_state::{EffortState, GoalState, SlashState};
 use items::{Place, Shape};
 pub(crate) use jump::jump_button;
@@ -100,6 +104,7 @@ pub struct SessionView {
     page_room: Pixels,
     trimmed: u64,
     sought: Option<pages::Sought>,
+    found: found::Found,
     working: HashMap<SessionId, Instant>,
     finished: HashMap<SessionId, thinking::Finished>,
     folds: Toggles<EventId>,
@@ -136,6 +141,7 @@ pub struct SessionView {
     notice: notice::NoticeState,
     blank: blank::Blank,
     keeping: unsent::Keeping,
+    life: life::Life,
     _subscriptions: [Subscription; 9],
 }
 
@@ -213,6 +219,7 @@ impl SessionView {
             page_room: size::PLAN.px(),
             trimmed: 0,
             sought: None,
+            found: found::Found::default(),
             working: HashMap::new(),
             finished: HashMap::new(),
             folds: Toggles::default(),
@@ -249,6 +256,7 @@ impl SessionView {
             notice: notice::NoticeState::default(),
             blank: blank::Blank::default(),
             keeping: unsent::Keeping::default(),
+            life: life::Life::default(),
             _subscriptions: subscriptions,
         }
     }
@@ -302,7 +310,7 @@ impl Render for SessionView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let view = self.cockpit.read(cx);
         let Some(session) = view.selected_session().cloned() else {
-            return quiet("No session open", cx).into_any_element();
+            return quiet(say::session::no_session_open(), cx).into_any_element();
         };
         let project = view.state().project_of(&session).cloned();
         if self.folds.moving(cx) || self.crews_move(cx) {

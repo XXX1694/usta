@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{EventId, RowKind, TimelineItem, TraceEvent};
+use ade_words as say;
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Bounds, Context, KeyDownEvent, Pixels, Role, TestSupportExt, Window, div,
@@ -15,7 +16,6 @@ use crate::detail::has_detail;
 use crate::ids;
 use crate::tokens::{size, space};
 
-const FEED: &str = "Conversation";
 const PAGE: f32 = 0.85;
 
 pub(super) fn opens(events: &[Arc<TraceEvent>]) -> bool {
@@ -170,7 +170,7 @@ impl SessionView {
             .left_0()
             .size_0()
             .role(Role::List)
-            .aria_label(FEED)
+            .aria_label(say::session::conversation())
             .on_key_down(cx.listener(|view, event, window, cx| {
                 if view.feed_key(event, window, cx) {
                     cx.stop_propagation();

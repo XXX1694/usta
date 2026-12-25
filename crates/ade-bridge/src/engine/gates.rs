@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use ade_core::{
-    AgentStatus, EventBus, EventId, GateStatus, Line, TraceEvent, TraceKind, TracePayload,
+    AgentStatus, Ended, EventBus, EventId, GateStatus, Line, TraceEvent, TraceKind, TracePayload,
 };
 use ade_project::Gates;
 use ade_project::gates::{FilesState, Progress, Report};
@@ -170,6 +170,7 @@ impl Live {
                         command: check.run.clone(),
                         status: GateStatus::Running,
                         output: String::new(),
+                        ended: None,
                     });
                 bus.publish_trace(row.clone());
                 if let Some(run) = self.gate.as_mut() {
@@ -268,6 +269,7 @@ impl Live {
                     command,
                     status: GateStatus::NotRun,
                     output: String::new(),
+                    ended: Some(Ended::Stopped),
                 },
                 other => other,
             };

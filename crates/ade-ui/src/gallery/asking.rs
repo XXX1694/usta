@@ -111,6 +111,7 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
         is_final: !plan && wish.weight() == Weight::Final,
         sent: false,
         says: false,
+        writes: false,
     };
     let footer = actions(&asks, held, cx)
         .into_iter()

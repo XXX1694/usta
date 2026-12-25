@@ -1,11 +1,11 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::{AgentKind, TaskSession};
+use ade_core::{AgentKind, Excerpt, TaskSession};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme, h_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Action, App, Div, SharedString, Window, div};
+use gpui_kit::{Action, App, Div, HighlightStyle, SharedString, StyledText, Window, div};
 
 use crate::key_caps::key_caps;
 use crate::names::Script;
@@ -37,6 +37,36 @@ pub(super) enum Face {
         aside: Option<SharedString>,
         action: fn() -> Box<dyn Action>,
     },
+    Spoken {
+        agent: AgentKind,
+        project: Option<SharedString>,
+        title: SharedString,
+        age: SharedString,
+        archived: Option<&'static str>,
+        excerpt: Rc<Excerpt>,
+    },
+    More,
+}
+
+fn beneath(text: impl IntoElement, cx: &App) -> Div {
+    div()
+        .w_full()
+        .h(size::META_LINE)
+        .pl(size::ICON + space::S3)
+        .truncate()
+        .type_meta()
+        .text_color(cx.theme().muted_foreground)
+        .child(text)
+}
+
+fn lit(excerpt: &Excerpt, cx: &App) -> StyledText {
+    let bright = HighlightStyle {
+        color: Some(cx.theme().foreground),
+        ..HighlightStyle::default()
+    };
+    let found = excerpt.lit.iter().cloned();
+    let text = SharedString::from(excerpt.text.clone());
+    StyledText::new(text).with_highlights(found.map(|place| (place, bright)))
 }
 
 fn told_by(line: &Line, window: &Window, cx: &App) -> Div {
@@ -142,8 +172,31 @@ impl Face {
                     .children(said.clone().map(aside))
                     .children(key_caps(action().as_ref(), window, cx)),
             ),
+            Face::Spoken {
+                agent,
+                project,
+                age,
+                archived,
+                ..
+            } => (
+                signal::ended(*agent, cx),
+                h_flex()
+                    .gap(space::S3)
+                    .text_color(quiet)
+                    .children(project.clone().map(aside))
+                    .children(*archived)
+                    .child(age.clone()),
+            ),
+            Face::More => (
+                div().flex_none().size(size::ICON).into_any_element(),
+                h_flex(),
+            ),
         };
-        h_flex()
+        let label = match self {
+            Face::Spoken { title, .. } => title,
+            _ => label,
+        };
+        let line = h_flex()
             .flex_1()
             .min_w_0()
             .h(size::TITLE_LINE)
@@ -155,8 +208,17 @@ impl Face {
                     .min_w_0()
                     .truncate()
                     .type_body()
+                    .when(matches!(self, Face::More), |label| label.text_color(quiet))
                     .child(label.clone()),
             )
-            .child(end.flex_none().type_meta())
+            .child(end.flex_none().type_meta());
+        match self {
+            Face::Spoken { excerpt, .. } => v_flex()
+                .flex_1()
+                .min_w_0()
+                .child(line.flex_none().w_full())
+                .child(beneath(lit(excerpt, cx), cx)),
+            _ => line,
+        }
     }
 }

@@ -1,5 +1,6 @@
 use ade_core::ProjectId;
 use ade_project::{Draft, KitItem, KitKind};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{InputState, TextareaState};
@@ -18,14 +19,6 @@ use crate::role::Role;
 use crate::tokens::{Type, press, size, space};
 use crate::widgets::row_icon;
 use crate::words::Words as _;
-
-const REMOVES_AGENT: &str = "Its file in the project's .claude folder is deleted.";
-const REMOVES_SKILL: &str =
-    "Its folder in the project's .claude folder is deleted, with every file in it.";
-const AGENTS: &str = "Agents";
-const SKILLS: &str = "Skills";
-const SUGGESTED: &str = "Suggested";
-const EMPTY: &str = "No agents or skills yet";
 
 pub(super) struct DraftRow {
     pub(super) draft: Draft,
@@ -60,8 +53,8 @@ impl KitFields {
         let body = cx.new(|cx| TextareaState::new(window, cx).auto_grow(8, 24));
         Self {
             mode: Mode::List,
-            name: field("code-reviewer", window, cx),
-            description: field("When Claude Code should use it", window, cx),
+            name: field(|| "code-reviewer", window, cx),
+            description: field(say::project::when_claude_code_should, window, cx),
             body,
             keep: false,
             note: None,
@@ -79,8 +72,8 @@ impl KitFields {
 
 pub(super) fn kind_title(kind: KitKind) -> &'static str {
     match kind {
-        KitKind::Agent => "Agent",
-        KitKind::Skill => "Skill",
+        KitKind::Agent => say::project::agent(),
+        KitKind::Skill => say::project::skill(),
     }
 }
 
@@ -115,11 +108,21 @@ impl ProjectView {
         cx: &mut Context<Self>,
     ) {
         let (note, answer) = match kind {
-            KitKind::Agent => (REMOVES_AGENT, "Remove agent"),
-            KitKind::Skill => (REMOVES_SKILL, "Remove skill"),
+            KitKind::Agent => (
+                say::project::its_file_in_projects(),
+                say::project::remove_agent(),
+            ),
+            KitKind::Skill => (
+                say::project::its_folder_in_projects(),
+                say::project::remove_skill(),
+            ),
         };
         let question = Question {
-            title: format!("Remove the {} {name}?", kind.label()).into(),
+            title: match kind {
+                KitKind::Agent => say::project::remove_the_agent(&name),
+                KitKind::Skill => say::project::remove_the_skill(&name),
+            }
+            .into(),
             note: note.into(),
             answer,
             weight: Weight::Destructive,
@@ -163,12 +166,12 @@ fn library_menu(
         .cloned()
         .collect();
     Button::new(ids::KIT_ADD)
-        .label("Add from library")
+        .label(say::project::add_from_library())
         .word(cx.theme().foreground, cx)
         .opens(cx)
         .dropdown_menu(move |menu, _, _| {
             if offered.is_empty() {
-                return menu.item(PopupMenuItem::new("All of it is here").disabled(true));
+                return menu.item(PopupMenuItem::new(say::project::all_of_it_is()).disabled(true));
             }
             offered.iter().fold(menu, |menu, item| {
                 let (view, kind, name) = (view.clone(), item.kind, item.name.clone());
@@ -190,7 +193,7 @@ fn library_menu(
 fn new_menu(cx: &Context<ProjectView>) -> impl IntoElement {
     let view = cx.weak_entity();
     Button::new(ids::KIT_NEW)
-        .label("New")
+        .label(say::project::new())
         .word(cx.theme().foreground, cx)
         .opens(cx)
         .dropdown_menu(move |menu, _, _| {
@@ -256,7 +259,7 @@ fn item_row(project: ProjectId, item: &KitItem, cx: &Context<ProjectView>) -> St
                         .ghost()
                         .icon(IconName::Pencil)
                         .text_color(quiet)
-                        .tooltip("Edit")
+                        .tooltip(say::project::edit())
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.edit_kit_item(project, kind, edited.clone(), window, cx);
                         })),
@@ -266,7 +269,7 @@ fn item_row(project: ProjectId, item: &KitItem, cx: &Context<ProjectView>) -> St
                         .ghost()
                         .icon(IconName::Trash)
                         .text_color(quiet)
-                        .tooltip("Remove")
+                        .tooltip(say::project::remove())
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.confirm_kit_removal(project, kind, removed.clone(), window, cx);
                         })),
@@ -283,7 +286,7 @@ fn suggestion(
         return None;
     }
     let add = Button::new(ids::suggestion_use("agents"))
-        .label("Add")
+        .label(say::project::add())
         .word(cx.theme().foreground, cx)
         .mr(-press::PAD)
         .on_click(cx.listener(move |this, _, _, cx| {
@@ -301,7 +304,11 @@ fn suggestion(
                 .child(row_icon(Role::of(name).icon()).text_color(cx.theme().muted_foreground))
                 .child(SharedString::from(name.clone()))
         }));
-    Some(page::entry(ids::setting(SUGGESTED)).child(names).child(add))
+    Some(
+        page::entry(ids::setting(say::project::suggested()))
+            .child(names)
+            .child(add),
+    )
 }
 
 fn list(
@@ -316,7 +323,7 @@ fn list(
         .child(library_menu(project, setup, cx))
         .child(
             Button::new(ids::KIT_IMPORT)
-                .label("Import prompts…")
+                .label(say::project::import_prompts_dots())
                 .word(cx.theme().foreground, cx)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.pick_prompts(window, cx);
@@ -333,14 +340,18 @@ fn list(
     let none = setup
         .kit
         .is_empty()
-        .then(|| page::quiet_row(ids::KIT_EMPTY, EMPTY, cx));
+        .then(|| page::quiet_row(ids::KIT_EMPTY, say::project::no_agents_or_skills(), cx));
     let agents: Vec<Stateful<Div>> = of(KitKind::Agent).into_iter().chain(none).collect();
     let offer = suggestion(project, &missing, cx).into_iter().collect();
     let skills = of(KitKind::Skill);
-    let sections = [(AGENTS, agents), (SKILLS, skills), (SUGGESTED, offer)]
-        .into_iter()
-        .filter(|(_, rows)| !rows.is_empty())
-        .map(|(title, rows)| page::section(leaf, title, rows, cx));
+    let sections = [
+        (say::project::agents(), agents),
+        (say::project::skills(), skills),
+        (say::project::suggested(), offer),
+    ]
+    .into_iter()
+    .filter(|(_, rows)| !rows.is_empty())
+    .map(|(title, rows)| page::section(leaf, title, rows, cx));
     v_flex()
         .w_full()
         .child(page::tools(leaf, actions))

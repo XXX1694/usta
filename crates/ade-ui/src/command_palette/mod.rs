@@ -1,6 +1,9 @@
 mod face;
 mod rank;
 mod rows;
+mod talks;
+#[cfg(test)]
+mod tests;
 
 use std::rc::Rc;
 
@@ -19,6 +22,7 @@ use crate::{ids, shortcuts};
 
 pub use rank::Sought;
 pub use rows::{Earlier, Row, Section, Target, found, sections};
+use talks::Talks;
 
 struct Palette {
     cockpit: Entity<Cockpit>,
@@ -29,14 +33,24 @@ struct Palette {
     has_read: bool,
     sought: Sought,
     shown: Vec<Section>,
+    talks: Talks,
     _reading: Task<()>,
 }
 
 pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
+    open_with(cockpit, String::new(), window, cx);
+}
+
+pub(crate) fn open_with(
+    cockpit: &Entity<Cockpit>,
+    words: String,
+    window: &mut Window,
+    cx: &mut App,
+) {
     if window.has_active_dialog(cx) {
         return;
     }
-    let palette = cx.new(|cx| Palette::new(cockpit.clone(), window, cx));
+    let palette = cx.new(|cx| Palette::new(cockpit.clone(), words, window, cx));
     let state = palette.read(cx).state.clone();
     window.open_dialog(cx, move |dialog, window, _| {
         dialog
@@ -50,7 +64,12 @@ pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
 }
 
 impl Palette {
-    fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(
+        cockpit: Entity<Cockpit>,
+        words: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let sections = sections(cockpit.read(cx), cx);
         let read = cockpit.update(cx, |cockpit, cx| cockpit.earlier_titles(cx));
         let reading = cx.spawn(async move |this, cx| {
@@ -62,22 +81,30 @@ impl Palette {
             })
             .ok();
         });
-        Self {
+        let state = cx.new(|cx| CommandState::new(window, cx));
+        state.update(cx, |state, cx| state.set_query(words.clone(), window, cx));
+        let mut palette = Self {
             cockpit,
-            state: cx.new(|cx| CommandState::new(window, cx)),
+            state,
             shown: found(&sections, (&[], Earlier::Last), &Sought::default()),
             sections,
             earlier: Vec::new(),
             earlier_stands: Earlier::Last,
             has_read: false,
             sought: Sought::default(),
+            talks: Talks::default(),
             _reading: reading,
+        };
+        if !words.is_empty() {
+            palette.typed(&words, cx);
         }
+        palette
     }
 
     fn seek(&mut self, cx: &mut Context<Self>) {
         let earlier = (self.earlier.as_slice(), self.earlier_stands);
         self.shown = found(&self.sections, earlier, &self.sought);
+        self.shown.extend(self.talks.section());
         cx.notify();
     }
 
@@ -87,16 +114,34 @@ impl Palette {
             true => Earlier::Ranked,
             false => Earlier::Last,
         };
+        self.seek_in_the_talks(query, cx);
         self.seek(cx);
     }
 
+    fn row_at(&self, at: IndexPath) -> Option<&Rc<Row>> {
+        self.shown.get(at.section)?.rows.get(at.row)
+    }
+
+    fn shows_more(&mut self, at: IndexPath, cx: &mut Context<Self>) -> bool {
+        let row = self.row_at(at);
+        let is_more = row.is_some_and(|row| matches!(row.target, Target::More));
+        if is_more {
+            self.show_more_talks(cx);
+        }
+        is_more
+    }
+
     fn go(&self, at: IndexPath, window: &mut Window, cx: &mut Context<Self>) {
-        let section = self.shown.get(at.section);
-        let Some(row) = section.and_then(|section| section.rows.get(at.row)) else {
+        let Some(row) = self.row_at(at) else {
             return;
         };
         match row.target {
-            Target::Run(_) => {}
+            Target::Run(_) | Target::More => {}
+            Target::Place(place) => {
+                let words = self.state.read(cx).query(cx).to_string();
+                self.cockpit
+                    .update(cx, |cockpit, cx| cockpit.reach_place(place, words, cx));
+            }
             Target::Session(id) => {
                 self.cockpit
                     .update(cx, |cockpit, cx| cockpit.reach_session(id, cx));
@@ -120,7 +165,11 @@ fn item(row: &Rc<Row>) -> CommandItem {
         .child(move |window, cx| shown.face.row(&shown.label, window, cx));
     match row.target {
         Target::Run(action) => item.action(action()),
-        Target::Step(..) | Target::Session(_) | Target::Project(_) => item,
+        Target::Step(..)
+        | Target::Session(_)
+        | Target::Project(_)
+        | Target::Place(_)
+        | Target::More => item,
     }
 }
 
@@ -142,9 +191,22 @@ fn nothing(typed: &str, cx: &App) -> impl IntoElement + use<> {
         .test_support()
 }
 
+fn note(told: &'static str, cx: &App) -> impl IntoElement + use<> {
+    div()
+        .id(ids::PALETTE_NOTE)
+        .w_full()
+        .px(space::S4)
+        .pb(space::S3)
+        .type_meta()
+        .text_color(cx.theme().muted_foreground)
+        .child(told)
+        .test_support()
+}
+
 impl Render for Palette {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (typing, choosing) = (cx.weak_entity(), cx.weak_entity());
+        let is_asked = self.talks.is_asked();
         let list = Command::new(&self.state)
             .placeholder(say::commands::go_to())
             .filterable(false)
@@ -153,17 +215,28 @@ impl Render for Palette {
             .rounded(radius::LG - layout::HAIRLINE)
             .bg(cx.theme().popover)
             .max_h(layout::PALETTE_HEIGHT)
-            .empty(|state, _, cx| nothing(&state.query(cx), cx))
+            .empty(move |state, _, cx| match is_asked {
+                true => div().into_any_element(),
+                false => nothing(&state.query(cx), cx).into_any_element(),
+            })
             .on_query(move |query, _, cx| {
                 typing.update(cx, |this, cx| this.typed(query, cx)).ok();
             })
             .on_confirm(move |at, window, cx| {
                 let chosen = choosing.upgrade();
+                let more = chosen.as_ref();
+                if more.is_some_and(|it| it.update(cx, |this, cx| this.shows_more(at, cx))) {
+                    return;
+                }
                 window.close_dialog(cx);
                 if let Some(palette) = chosen {
                     palette.update(cx, |this, cx| this.go(at, window, cx));
                 }
             });
+        let list = match self.talks.note() {
+            Some(told) => list.footer(move |_, _, cx| note(told, cx)),
+            None => list,
+        };
         self.shown.iter().fold(list, |list, section| {
             list.group(
                 CommandGroup::new()

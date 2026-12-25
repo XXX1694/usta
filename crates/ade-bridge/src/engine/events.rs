@@ -1,6 +1,6 @@
 use ade_core::enclosed::told;
 use ade_core::{AgentStatus, EventBus, Line, SessionTask, TaskState, TraceKind, TracePayload};
-use ade_words::Told;
+use ade_words::{Told, Tongue, said_in};
 use serde_json::Value;
 
 use super::Live;
@@ -247,14 +247,15 @@ impl Live {
         self.leave_the_plan_behind();
         let prompt = without_paste_marks(prompt);
         self.asked = Some(prompt.clone());
+        let written = said_in(Tongue::English, || told(&prompt));
         let event = self
-            .trace(TraceKind::Prompt, first_line(&told(&prompt), SUMMARY))
+            .trace(TraceKind::Prompt, first_line(&written, SUMMARY))
             .with_payload(TracePayload::Text {
                 text: prompt.clone(),
             });
         bus.publish_trace(event.finished());
         if self.session.prompt.is_empty() {
-            self.session.title = first_line(&told(&prompt), TITLE);
+            self.session.title = first_line(&written, TITLE);
             self.session.prompt = prompt;
         }
         self.wake();

@@ -1,4 +1,5 @@
 use ade_core::EventId;
+use chrono::{DateTime, Utc};
 use gpui_kit::{App, Context, ListOffset, Pixels};
 
 use super::SessionView;
@@ -10,6 +11,7 @@ const NEAR_THE_TOP: usize = 24;
 pub(super) enum Place {
     Block(EventId),
     Drawing(EventId),
+    Found(EventId, DateTime<Utc>),
     Beginning,
 }
 
@@ -51,7 +53,7 @@ impl SessionView {
             return false;
         }
         let back = match place {
-            Place::Block(key) | Place::Drawing(key) => Back::To(key),
+            Place::Block(key) | Place::Drawing(key) | Place::Found(key, _) => Back::To(key),
             Place::Beginning => Back::ToTheBeginning,
         };
         let is_asked = self.ask_for(back, cx);
@@ -79,6 +81,7 @@ impl SessionView {
                 self.go_to(key, cx);
             }
             (Place::Drawing(key), true) => self.lead_to(key, cx),
+            (Place::Found(event, at), true) => self.arrive_at(event, at, cx),
             (Place::Beginning, true) => self.go_to_the_beginning(cx),
         }
     }
