@@ -15,7 +15,7 @@ use super::measure::{as_many_as_fit, at_its_widest, width_of};
 use super::plan::{Place, Plan};
 use super::telling::telling;
 use super::who::{Cast, mark};
-use super::words::{headline, price, span, who_asks};
+use super::words::{headline, price, somebody_asks, span};
 use super::{Only, TeamView};
 use crate::choice::{Hang, Options, choice};
 use crate::crew::role_of;
@@ -106,11 +106,17 @@ impl TeamView {
         let spoken = std::iter::once(&told.first).chain(&told.rest);
         let spoken = spoken.cloned().collect::<Vec<_>>().join(", ");
         let is_out_of_sight =
-            !is_a_film && who_asks(picture) > 0 && !self.is_seen_elsewhere(around);
+            !is_a_film && somebody_asks(picture) && !self.is_seen_elsewhere(around);
         let (bold, regular) = (gpui_kit::FontWeight::SEMIBOLD, face::BODY);
-        let first = width_of(&at_its_widest(&told.first), face::TITLE, bold, window, cx);
-        let room = around.plan.width - first - team::CONTROLS;
-        let rest = as_many_as_fit(&told.rest, room, (regular, window, cx));
+        let first = width_of(
+            &at_its_widest(&told.first),
+            face::TITLE.px(),
+            bold,
+            window,
+            cx,
+        );
+        let room = around.plan.width - first - team::CONTROLS.points();
+        let rest = as_many_as_fit(&told.rest, room, (regular.px(), window, cx));
         let hint = self.whole_price(picture, cx);
         let has_a_story = picture.words.len() > 1;
         let replay = (!is_a_film && has_a_story).then(|| {
@@ -186,7 +192,7 @@ impl TeamView {
                 .gap(space::S2)
                 .type_meta()
                 .text_color(cx.theme().muted_foreground)
-                .child(mark(member, size::META_LINE, cx))
+                .child(mark(member, size::META_LINE.px(), cx))
                 .child(say::team::found())
         });
         let (label, lines) = match key {

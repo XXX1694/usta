@@ -15,7 +15,7 @@ use chrono::{Local, TimeDelta};
 use gpui_kit::{App, Entity};
 
 use super::phones;
-use crate::board::{BoardPage, Place};
+use crate::board::{BoardPage, Desk, Place};
 use crate::cockpit::Cockpit;
 
 const PASSWORD: &str = "lighthouse-26";
@@ -28,6 +28,7 @@ const BEGUN: &str = "%Y-%m-%d %H:%M";
 pub(super) struct OnTheBoard {
     engine: BoardView,
     run: String,
+    desk: Entity<Desk>,
     page: Entity<BoardPage>,
     is_a_report: bool,
 }
@@ -41,12 +42,20 @@ impl OnTheBoard {
         self.run().is_none_or(|run| run.is != RunIs::Going)
     }
 
+    fn is_told(&self, cx: &App) -> bool {
+        let shown = self.desk.read(cx).run(&self.run);
+        shown.map(|run| run.is) == self.run().map(|run| run.is)
+    }
+
     fn has_its_evidence(&self, cx: &App) -> bool {
         let mut films = self.page.read(cx).films();
         films.all(|film| film.read(cx).has_its_still())
     }
 
     pub(super) fn is_ready(&self, cx: &App) -> bool {
+        if !self.is_told(cx) {
+            return false;
+        }
         let screens = || self.page.read(cx).screens();
         if self.is_over() {
             return self.page.read(cx).films().next().is_some() && self.has_its_evidence(cx);
@@ -57,6 +66,9 @@ impl OnTheBoard {
     }
 
     pub(super) fn is_settled(&self, cx: &App) -> bool {
+        if !self.is_told(cx) {
+            return false;
+        }
         if self.is_over() || self.is_a_report {
             return self.has_its_evidence(cx);
         }
@@ -233,6 +245,7 @@ pub(super) fn set(
     Some(OnTheBoard {
         engine,
         run,
+        desk: cockpit.read(cx).desk().clone(),
         page,
         is_a_report: scene == Scene::BoardReport,
     })

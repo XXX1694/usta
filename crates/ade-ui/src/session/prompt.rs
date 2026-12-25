@@ -249,7 +249,7 @@ pub(super) fn prompt(
             .into_any_element(),
     };
     let chapter = opens_a_chapter(text);
-    let at = hour(event, size::CHAPTER_LINE, face::CHAPTER, cx);
+    let at = hour(event, size::CHAPTER_LINE.px(), face::CHAPTER.px(), cx);
     let column = view.sheet().measure(view.room.get());
     let narrower = chapter
         .then(|| written(text).next())
@@ -315,7 +315,7 @@ fn measure_of(text: &str, column: Pixels, window: &Window) -> Option<Pixels> {
     let text = SharedString::from(text.to_owned());
     let line = window
         .text_system()
-        .shape_line(text, face::CHAPTER, &[run], None);
+        .shape_line(text, face::CHAPTER.px(), &[run], None);
     balanced(line.width, column)
 }
 

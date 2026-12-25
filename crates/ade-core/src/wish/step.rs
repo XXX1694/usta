@@ -270,7 +270,7 @@ fn named(found: Found, call: Call<'_>, step: &Step, ground: &Ground) -> Found {
     let is_sure = is_sure && !is_doubtful(&act, call, step, ground);
     let act = match act {
         act if reads_a_password(&act, call) => Act::ReadSecrets,
-        Act::Download if step.is_open => Act::SendData,
+        Act::Download if step.is_open && doubts::tells_a_variable(call) => Act::SendData,
         act => act,
     };
     match is_sure {
@@ -326,7 +326,8 @@ pub(super) fn read(step: &Step, ground: &Ground) -> Reading {
         Found::Does(act) => Some(act),
         Found::Doubts(act) => {
             reading.is_unknown = true;
-            Some(act).filter(|act| act.weight() > Weight::Usual)
+            let is_told = |act: &Act| act.weight() > Weight::Usual || *act == Act::Download;
+            Some(act).filter(is_told)
         }
         Found::Nothing if step.writes => {
             reading.is_unknown |= step.is_open && step.into.iter().any(|path| path.contains('$'));

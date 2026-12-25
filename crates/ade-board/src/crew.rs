@@ -137,7 +137,10 @@ fn run_lane(
             let snaps = ring.as_ref().map(until_now).unwrap_or_default();
             evidence = Some((player.still(), snaps));
         }
-        shared.lane(&going.id, job.lane, |lane| lane.state = LaneIs::Tidying);
+        shared.lane(&going.id, job.lane, |lane| {
+            lane.curtain.fall();
+            lane.state = LaneIs::Tidying;
+        });
         (state, player.put_back(), shows)
     };
     let base = going.folder.join(format!("lane-{}", job.lane + 1));

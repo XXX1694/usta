@@ -197,11 +197,12 @@ impl TeamView {
             }
             None => body.child(SharedString::from(all.clone())),
         };
-        let more =
-            (word.is_some() && said.len() > 1).then(|| match around.plan.width < team::TALK_WIDE {
+        let more = (word.is_some() && said.len() > 1).then(|| {
+            match around.plan.width < team::TALK_WIDE.points() {
                 true => SharedString::from(said.len().to_string()),
                 false => SharedString::from(all.clone()),
-            });
+            }
+        });
         let hover = fill::hover(cx);
         let id = last.id();
         let count_ink = match self.lit == Some(id) {

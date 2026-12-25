@@ -49,7 +49,7 @@ pub(crate) fn strip(cockpit: &Entity<Cockpit>, cx: &App) -> Option<AnyElement> {
             .border_t_1()
             .border_color(cx.theme().border)
             .bg(cx.theme().background)
-            .child(sign(ids::STRIP, &fault, size::TITLE_LINE, cx))
+            .child(sign(ids::STRIP, &fault, size::TITLE_LINE.px(), cx))
             .child(
                 div()
                     .flex_none()

@@ -49,7 +49,7 @@ impl SessionView {
 
     pub(super) fn width_of_the_way(&self, window: &Window, cx: &App) -> Pixels {
         let words = say::crew::show_the_team();
-        let words = width_of(words, face::BODY, FontWeight::MEDIUM, window, cx);
+        let words = width_of(words, face::BODY.px(), FontWeight::MEDIUM, window, cx);
         px(words) + press::PAD * 2.
     }
 

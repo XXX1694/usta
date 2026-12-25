@@ -87,6 +87,9 @@ pub(super) fn act(call: Call<'_>, ground: &Ground) -> Option<Found> {
         "rsync" if rest.iter().any(|word| is_a_host(word)) => Act::AnotherComputer,
         "rsync" if call.flags().any(|flag| flag.starts_with("--delete")) => Act::DeleteFolder,
         "rsync" if call.has(&["--remove-source-files"]) => Act::DeleteFiles,
+        "rsync" if call.has_letter('e') || call.has(&["--rsync-path"]) => {
+            return Some(Found::Unknown);
+        }
         "rsync" => Act::CopyFiles,
         "curl" => return Some(curl(call).into()),
         "wget" if call.has(&WGET_SENDS) => Act::SendData,

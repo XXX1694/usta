@@ -72,9 +72,15 @@ impl SessionView {
     pub(super) fn crew_at(&self, ix: usize, cx: &App) -> Option<Part> {
         let items = self.told_items(cx);
         let lead = lead_of(items, ix)?;
-        Some(match lead == ix {
-            true => Part::Leads(members(items, lead)),
-            false => Part::Follows,
+        if lead != ix {
+            return Some(Part::Follows);
+        }
+        let cockpit = self.cockpit.read(cx);
+        let mut crew = members(items, lead);
+        crew.retain(|member| !cockpit.is_unplaced(member.key()));
+        Some(match crew.is_empty() {
+            true => Part::Follows,
+            false => Part::Leads(crew),
         })
     }
 

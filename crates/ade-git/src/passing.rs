@@ -2,6 +2,8 @@ use std::net::{TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use ade_core::disk;
+
 use crate::error::GitError;
 use crate::remote::origin_address;
 use crate::snag::{Snag, snag};
@@ -23,7 +25,7 @@ impl Passing {
     pub fn is_over(&self) -> bool {
         match self {
             Passing::Server { host, port } => answers(host, *port),
-            Passing::Room(folder) => free_space(folder).is_some_and(|free| free >= ENOUGH),
+            Passing::Room(folder) => disk::free_space(folder).is_some_and(|free| free >= ENOUGH),
             Passing::Lock(file) => !file.exists(),
         }
     }
@@ -72,27 +74,6 @@ fn answers(host: &str, port: u16) -> bool {
     (host, port).to_socket_addrs().is_ok_and(|mut doors| {
         doors.any(|door| TcpStream::connect_timeout(&door, PATIENCE).is_ok())
     })
-}
-
-#[cfg(unix)]
-fn free_space(folder: &Path) -> Option<u64> {
-    use std::ffi::CString;
-    use std::mem::MaybeUninit;
-    use std::os::unix::ffi::OsStrExt;
-
-    let path = CString::new(folder.as_os_str().as_bytes()).ok()?;
-    let mut found = MaybeUninit::<libc::statvfs>::uninit();
-    let read = unsafe { libc::statvfs(path.as_ptr(), found.as_mut_ptr()) };
-    if read != 0 {
-        return None;
-    }
-    let found = unsafe { found.assume_init() };
-    Some(u64::from(found.f_bavail).saturating_mul(found.f_frsize))
-}
-
-#[cfg(not(unix))]
-fn free_space(_: &Path) -> Option<u64> {
-    None
 }
 
 #[cfg(test)]

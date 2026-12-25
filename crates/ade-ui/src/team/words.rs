@@ -30,8 +30,8 @@ pub(super) fn standing(member: &Member) -> &'static str {
 fn waits(member: &Member, cast: &Cast) -> String {
     let own: Vec<_> = member.waits_for().iter().copied().map(Some).collect();
     match own.len() {
-        0..=MOST_WAITED => say::team::waits_for(cast.together(&own)),
-        many => say::team::waits_for_many(many),
+        1..=MOST_WAITED => say::team::waits_for(cast.together(&own)),
+        _ => say::team::waits_for_agents().to_owned(),
     }
 }
 
@@ -127,16 +127,23 @@ pub(super) struct Headline {
     pub(super) rest: Vec<String>,
 }
 
-pub(super) fn who_asks(picture: &Picture) -> usize {
-    let lead = picture.main.standing() == Standing::AsksYou;
-    let asking = picture.members.iter().map(Member::standing);
-    asking.filter(|it| *it == Standing::AsksYou).count() + usize::from(lead)
+fn lead_asks(picture: &Picture) -> bool {
+    picture.main.standing() == Standing::AsksYou
+}
+
+fn agents_that_ask(picture: &Picture) -> usize {
+    let asking = picture.each_agent_once().map(Member::standing);
+    asking.filter(|it| *it == Standing::AsksYou).count()
+}
+
+pub(super) fn somebody_asks(picture: &Picture) -> bool {
+    lead_asks(picture) || agents_that_ask(picture) > 0
 }
 
 pub(super) fn headline(picture: &Picture) -> Headline {
     let part = |count: usize, say: fn(usize) -> String| (count > 0).then(|| say(count));
     let of = |standing: Standing, say: fn(usize) -> String| {
-        let all = picture.members.iter().map(Member::standing);
+        let all = picture.each_agent_once().map(Member::standing);
         part(all.filter(|own| *own == standing).count(), say)
     };
     let done = of(Standing::Done, say::team::so_many_done);
@@ -160,18 +167,22 @@ pub(super) fn headline(picture: &Picture) -> Headline {
             rest: rest.collect(),
         };
     }
-    let open = [
-        part(who_asks(picture), say::team::need_you),
+    let told = [
+        lead_asks(picture).then(|| say::team::claude_needs_you().to_owned()),
+        part(agents_that_ask(picture), say::team::need_you),
         part(picture.at_work(), say::team::at_work),
-        of(Standing::Waits, say::team::so_many_wait),
     ];
-    let mut open = open.into_iter().flatten();
-    let first = open.next();
-    let over = [failed, left, stopped, done].into_iter().flatten();
-    Headline {
-        first: first.unwrap_or_else(|| say::team::main_works().to_owned()),
-        rest: open.chain(over).collect(),
-    }
+    let waits = of(Standing::Waits, say::team::so_many_wait);
+    let over = [failed, left, stopped, done];
+    let mut told: Vec<String> = told.into_iter().flatten().collect();
+    let first = match (told.is_empty(), &waits) {
+        (false, _) => told.remove(0),
+        (true, Some(waits)) => waits.clone(),
+        (true, None) => say::team::main_works().to_owned(),
+    };
+    told.extend(over.into_iter().flatten());
+    told.extend(waits.filter(|waits| *waits != first));
+    Headline { first, rest: told }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -231,13 +242,6 @@ fn asked(wish: Urgent) -> Urgent {
     }
 }
 
-pub(super) fn in_the_row(member: &Member, cast: &Cast) -> String {
-    match member.standing() {
-        Standing::Waits => say::team::waits_for_many(member.waits_for().len()),
-        _ => now(member, cast),
-    }
-}
-
 fn failure(member: &Member, picture: &Picture) -> Urgent {
     let said = member.fault().map(first_words);
     let cause = said.as_deref().and_then(Cause::told_by);
@@ -269,7 +273,7 @@ pub(super) fn urgent(member: &Member, picture: &Picture, tool: Option<&str>) -> 
 }
 
 fn lines(text: &str, width: f32) -> usize {
-    let row = (width / team::GLYPH).max(8.0);
+    let row = (width / team::GLYPH.points()).max(8.0);
     (text.chars().count() as f32 / row).ceil() as usize
 }
 

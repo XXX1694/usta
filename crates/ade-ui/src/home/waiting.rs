@@ -32,8 +32,8 @@ pub(super) struct Waiting {
 
 fn line_of(face: Face) -> Pixels {
     match face {
-        Face::Words => size::TITLE_LINE,
-        Face::Code => size::CODE_LINE,
+        Face::Words => size::TITLE_LINE.px(),
+        Face::Code => size::CODE_LINE.px(),
     }
 }
 
@@ -61,7 +61,7 @@ impl Waiting {
     pub(super) fn height(&self) -> Pixels {
         let more = match self.cut.hidden {
             0 => Pixels::ZERO,
-            _ => size::TITLE_LINE,
+            _ => size::TITLE_LINE.px(),
         };
         home::WAITS_PAD * 2. + size::TITLE_LINE + line_of(self.face) * self.cut.lines as f32 + more
     }

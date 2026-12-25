@@ -132,6 +132,7 @@ fn members(timeline: &Timeline) -> Vec<Arc<Subagent>> {
 
 fn line(id: ElementId, at: usize, member: &Subagent, cx: &App) -> Stateful<Div> {
     let shown = Shown {
+        counts: true,
         ix: at,
         name: format!("Builder {}", at + 1),
         standing: match state_of(member, AgentStatus::Working) {
@@ -159,7 +160,7 @@ pub fn subagents(cx: &App) -> AnyElement {
     let members = crew();
     let unfolded = members.first().map(|member| {
         let head = line(gallery_id("subagent", "open"), 0, member, cx);
-        let told = report(member, None, size::PLAN, cx);
+        let told = report(member, None, size::PLAN.px(), cx);
         v_flex()
             .w_full()
             .child(head)

@@ -91,6 +91,9 @@ impl Drop for Locked<'_> {
 
 #[cfg(test)]
 mod tests {
+    use std::ffi::c_void;
+    use std::ptr;
+
     use super::*;
 
     #[test]
@@ -106,11 +109,40 @@ mod tests {
         Ok(())
     }
 
+    #[link(name = "CoreVideo", kind = "framework")]
+    unsafe extern "C" {
+        fn CVPixelBufferCreateWithIOSurface(
+            allocator: *const c_void,
+            surface: &IOSurfaceRef,
+            attributes: *const c_void,
+            made: *mut *const c_void,
+        ) -> i32;
+        fn CVPixelBufferGetDataSize(buffer: *const c_void) -> usize;
+        fn CVPixelBufferRelease(buffer: *const c_void);
+    }
+
+    fn written_by_axe(canvas: &Canvas) -> usize {
+        let mut buffer = ptr::null();
+        let surface = &canvas.surface;
+        unsafe {
+            let failed =
+                CVPixelBufferCreateWithIOSurface(ptr::null(), surface, ptr::null(), &mut buffer);
+            assert_eq!(failed, 0);
+            let size = CVPixelBufferGetDataSize(buffer);
+            CVPixelBufferRelease(buffer);
+            size
+        }
+    }
+
     #[test]
-    fn a_canvas_is_laid_out_like_the_frames_that_axe_writes() -> Result<(), Fault> {
-        let canvas = Canvas::blank((1206, 2622))?;
-        assert_eq!(canvas.share().bytes_per_row(), 4864);
-        assert_eq!(canvas.bytes(), 12_763_136);
+    fn a_canvas_is_as_long_as_the_frames_that_axe_writes_on_this_mac() -> Result<(), Fault> {
+        for size in [(1206, 2622), (1320, 2868), (2064, 2752), (750, 1334)] {
+            let canvas = Canvas::blank(size)?;
+            let rows = canvas.share().bytes_per_row() * size.1 as usize;
+            assert!(rows >= (size.0 * size.1 * 4) as usize, "{size:?}");
+            assert!(canvas.bytes() >= rows, "{size:?}");
+            assert_eq!(canvas.bytes(), written_by_axe(&canvas), "{size:?}");
+        }
         Ok(())
     }
 }

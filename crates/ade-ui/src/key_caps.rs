@@ -23,15 +23,18 @@ fn split(keys: &str) -> Vec<String> {
     caps
 }
 
-pub fn key_caps(action: &dyn Action, window: &Window, cx: &App) -> Option<Div> {
+pub fn first_keys(action: &dyn Action, window: &Window) -> Option<String> {
     let binding = window.bindings_for_action(action).into_iter().next()?;
     let stroke = binding.keystrokes().first()?;
-    let keys = Kbd::format(&Keystroke {
+    Some(Kbd::format(&Keystroke {
         modifiers: *stroke.modifiers(),
         key: stroke.key().into(),
         key_char: None,
-    });
-    Some(caps(&keys, cx))
+    }))
+}
+
+pub fn key_caps(action: &dyn Action, window: &Window, cx: &App) -> Option<Div> {
+    first_keys(action, window).map(|keys| caps(&keys, cx))
 }
 
 pub fn caps(keys: &str, cx: &App) -> Div {

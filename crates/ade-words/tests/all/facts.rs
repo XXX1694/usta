@@ -13,7 +13,7 @@ fn a_fact_speaks_each_tongue_and_is_kept_by_its_key() {
     {
         let _here = here(Tongue::Russian);
         assert_eq!(reading().say(), "Читает split.rs");
-        assert_eq!(many.say(), "Работают 3 помощника");
+        assert_eq!(many.say(), "3 агента работают");
         assert_eq!(reading().in_english(), "Reading split.rs");
     }
     let parts = many.parts();
@@ -31,12 +31,12 @@ fn an_english_sentence_is_recalled_as_its_fact() {
     for (text, fact) in [
         ("Reading split.rs", Some(reading())),
         ("Interrupted", Some(Told::Interrupted)),
-        ("1 subagent working", Some(Told::SubagentsWorking { n: 1 })),
+        ("1 agent at work", Some(Told::SubagentsWorking { n: 1 })),
         (
             "12 subagents working",
             Some(Told::SubagentsWorking { n: 12 }),
         ),
-        ("2 subagent working", None),
+        ("2 agent at work", None),
         (
             "Writing to Builder 2",
             Some(Told::WritingTo {

@@ -87,7 +87,7 @@ impl SessionView {
             let Some(Part::Leads(crew)) = self.crew_at(ix, cx) else {
                 continue;
             };
-            let lead = item.key();
+            let lead = crew.first().map_or(item.key(), |member| member.key());
             if crew.len() > 1 {
                 let key = Spot::Crew(lead);
                 stops.push(Stop { ix, key });
@@ -282,8 +282,8 @@ impl SessionView {
                 self.list.scroll_to_reveal_item(0);
             }
             "end" => self.list.scroll_to_end(),
-            "up" => self.list.scroll_by(-size::ROW_TWO),
-            _ => self.list.scroll_by(size::ROW_TWO),
+            "up" => self.list.scroll_by((-size::ROW_TWO).px()),
+            _ => self.list.scroll_by(size::ROW_TWO.px()),
         }
     }
 }

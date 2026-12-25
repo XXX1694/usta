@@ -118,8 +118,8 @@ impl TeamView {
     pub(super) fn roomy_guess(window: &Window) -> Room {
         let whole = window.viewport_size();
         Room {
-            width: team::GUESSED_WIDTH,
-            height: f32::from(whole.height) - team::ABOVE_THE_LIST,
+            width: team::GUESSED_WIDTH.points(),
+            height: f32::from(whole.height) - team::ABOVE_THE_LIST.points(),
         }
     }
 

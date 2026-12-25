@@ -8,6 +8,7 @@ ade-core/src/store
 ade-core/src/toil.rs
 ade-core/src/veil
 ade-core/src/veil.rs
+ade-core/src/wire.rs
 ade-devices/src/demo
 ade-draw/src/ask
 ade-draw/src/mermaid
@@ -155,8 +156,6 @@ ade-ui/src/quit/
 ade-ui/src/readiness/
 ade-ui/src/segmented.rs
 ade-ui/src/session/
-ade-ui/src/session_menu/
-ade-ui/src/sidebar/
 ade-ui/src/signal.rs
 ade-ui/src/status.rs
 ade-ui/src/storage.rs

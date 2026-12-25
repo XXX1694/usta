@@ -1,28 +1,7 @@
 use chrono::{DateTime, Utc};
 
+use super::choice::{Reading, Screen};
 use super::{Link, TerminalView};
-
-const FOOT: usize = 4;
-const WAYS_OUT: [&str; 2] = ["esctocancel", "entertoconfirm"];
-const CORNERS: [char; 3] = ['╰', '╭', '├'];
-const RULE: &str = "───";
-
-fn is_rule(line: &str) -> bool {
-    line.trim_start()
-        .trim_start_matches(CORNERS)
-        .starts_with(RULE)
-}
-
-pub(crate) fn without_gaps(text: &str) -> String {
-    text.to_lowercase().split_whitespace().collect()
-}
-
-fn ends_in_a_choice(lines: &[String]) -> bool {
-    let prompt_ends = lines.iter().rposition(|line| is_rule(line));
-    let foot = &lines[prompt_ends.map_or(0, |rule| rule + 1)..];
-    let foot = without_gaps(&foot.concat());
-    WAYS_OUT.iter().any(|way| foot.contains(way))
-}
 
 impl TerminalView {
     pub fn title(&self) -> Option<&str> {
@@ -52,10 +31,46 @@ impl TerminalView {
         (!last.is_empty()).then(|| last.join("\n"))
     }
 
-    pub fn shows_a_choice(&self) -> bool {
+    fn screen(&self) -> Option<Screen> {
         match &self.link {
-            Link::Live(terminal) => ends_in_a_choice(&terminal.foot(FOOT)),
-            _ => false,
+            Link::Live(terminal) => Some(Screen::of(&terminal.lines())),
+            _ => None,
+        }
+    }
+
+    fn reading(&self) -> Reading {
+        let reading = self
+            .screen()
+            .map_or(Reading::Unclear, |screen| screen.reading());
+        if reading == Reading::Rests {
+            self.has_rested.set(true);
+        }
+        reading
+    }
+
+    pub fn shows_a_choice(&self) -> bool {
+        self.reading() == Reading::Asks
+    }
+
+    pub(crate) fn waits_for_more(&mut self) {
+        if let Link::Live(terminal) = &self.link
+            && terminal.take_wakeup()
+        {
+            self.stale = true;
+        }
+    }
+
+    pub(crate) fn question(&self) -> String {
+        self.screen()
+            .map(|screen| screen.question())
+            .unwrap_or_default()
+    }
+
+    pub fn takes_no_message(&self) -> bool {
+        match self.reading() {
+            Reading::Asks => true,
+            Reading::Unclear => self.has_rested.get(),
+            Reading::Rests => false,
         }
     }
 
@@ -77,79 +92,6 @@ impl TerminalView {
         match &self.link {
             Link::Live(terminal) => Some(terminal.whole_text()),
             _ => None,
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const FEET: [&str; 5] = [
-        "enter to confirm · esc to cancel",
-        "s to use this session only · enter to save · esc to cancel",
-        "Esc to cancel · Tab to amend · ctrl+e to explain",
-        "Enter to select · ↑/↓ to navigate · Esc to cancel",
-        "Enter to select · Tab/Arrow keys to navigate · ctrl+g to edit in Vim · Esc to cancel",
-    ];
-
-    fn wrapped(text: &str, width: usize) -> Vec<String> {
-        let mut lines = vec![String::new()];
-        for word in text.split(' ') {
-            let last = lines.last_mut().unwrap();
-            let is_full = last.chars().count() + 1 + word.chars().count() > width;
-            match (last.is_empty(), is_full) {
-                (true, _) => last.push_str(word),
-                (false, false) => *last = format!("{last} {word}"),
-                (false, true) => lines.push(word.to_owned()),
-            }
-        }
-        lines
-    }
-
-    fn screen(lines: &[&str]) -> Vec<String> {
-        lines.iter().map(|line| (*line).to_owned()).collect()
-    }
-
-    #[test]
-    fn a_choice_of_claude_code_is_seen_at_every_width() {
-        for foot in FEET {
-            for width in 30..100 {
-                let mut lines = screen(&["❯ 1. Yes", "2. No"]);
-                lines.extend(wrapped(foot, width));
-                let foot = &lines[lines.len().saturating_sub(FOOT)..];
-                assert!(ends_in_a_choice(foot), "{width}: {foot:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn a_prompt_of_claude_code_is_no_choice() {
-        for lines in [
-            [
-                "❯",
-                "────────",
-                "⏵⏵ auto mode on (shift+tab to cycle) · ← for agents",
-            ]
-            .as_slice(),
-            &["❯ press Esc to cancel", "────────", "⏵⏵ auto mode on"],
-            &[
-                "❯ press Esc to",
-                "cancel",
-                "──── harbor ──",
-                "⏵⏵ auto mode on (shift+tab to",
-                "cycle)",
-            ],
-            &["│ ❯ press Esc to cancel │", "╰────────╯", "? for shortcuts"],
-            &[
-                "✻ Thinking… (esc to interrupt)",
-                "❯",
-                "Opus 5.6 · 40% context",
-            ],
-            &["/model   Switch model (currently Opus 5.6)"],
-        ] {
-            let foot = &lines[lines.len().saturating_sub(FOOT)..];
-            assert!(!ends_in_a_choice(&screen(foot)), "{foot:?}");
         }
     }
 }
