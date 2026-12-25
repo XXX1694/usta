@@ -56,11 +56,13 @@ gix = { version = "0.91.0", default-features = false, features = ["status", "rev
 gpui-kit = "1.0.0"
 h2 = "0.4.21"
 http = "1.6.0"
+ignore = "0.4.35"
 image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png"] }
 libc = "0.2.191"
 mach2 = "0.8.1"
 miniz_oxide = "0.9.1"
 notify = { version = "9.0.1", default-features = false, features = ["macos_fsevent"] }
+nucleo-matcher = "0.3.1"
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAppearance", "NSApplication", "NSFilePromiseReceiver", "NSPasteboard", "NSResponder", "NSSound", "NSWindow", "block2"] }
 objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["std", "AVAsset", "AVAssetReader", "AVAssetReaderOutput", "AVAssetTrack", "AVAssetWriter", "AVAssetWriterInput", "AVMediaFormat", "AVVideoSettings", "objc2-core-media", "objc2-core-video"] }
