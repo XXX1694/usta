@@ -76,6 +76,35 @@ fn a_plugin_of_another_project_and_an_unknown_list_are_not_taken_for_ours() {
 }
 
 #[test]
+fn a_plugin_beside_the_skills_is_read_and_one_of_the_project_only_when_trusted() {
+    let home = Home::new();
+    let write = |place: &str, name: &str| {
+        let folder = format!("{place}/skills/{name}");
+        home.write_json(
+            format!("{folder}/.claude-plugin/plugin.json"),
+            json!({ "name": name }),
+        );
+        let skill = "---\ndescription: Helps\n---\nbody\n";
+        home.write(format!("{folder}/skills/help/SKILL.md"), skill);
+    };
+    write(".claude", "mine");
+    write("harbor/.claude", "ours");
+    assert_eq!(names(&home.knows(), Sort::Skill), ["mine:help"]);
+
+    let folder = home.places.folder.to_string_lossy().into_owned();
+    let trusted = json!({ "hasTrustDialogAccepted": true });
+    home.write_json(".claude.json", json!({ "projects": { folder: trusted } }));
+    assert_eq!(
+        names(&home.knows(), Sort::Skill),
+        ["mine:help", "ours:help"]
+    );
+
+    let off = json!({ "enabledPlugins": { "mine@skills-dir": false } });
+    home.write_json(".claude/settings.json", off);
+    assert_eq!(names(&home.knows(), Sort::Skill), ["ours:help"]);
+}
+
+#[test]
 fn only_what_claude_is_told_of_a_skill_is_weighed() {
     let home = Home::new();
     let write = |place: &str, name: &str, head: &str| {

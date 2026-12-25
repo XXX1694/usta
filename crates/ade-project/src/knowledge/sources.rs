@@ -37,7 +37,7 @@ pub struct Knowledge {
 pub fn knowledge(places: &Places, tree: &[String], usta: &SaidByUsta) -> Knowledge {
     let settings = Settings::read(places);
     let state = State::read(places);
-    let known = plugins(places, &settings);
+    let known = plugins(places, &settings, &state);
     let are_plugins_unread = known.is_err();
     let plugins = known.unwrap_or_default();
     let mut sources = rules(places, &settings, &state, tree);

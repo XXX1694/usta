@@ -229,7 +229,11 @@ fn of_a_plugin(plugin: &Plugin, listed: &mut Vec<Listed>) {
     let owner = Owner::Plugin(plugin.name.clone());
     skills_in(&plugin.folder.join("skills"), &owner, listed);
     let more = plugin.paths("skills").unwrap_or_default();
-    let is_one_skill = !plugin.folder.join("skills").is_dir() && more.is_empty();
+    let is_told_as_mine = listed
+        .iter()
+        .any(|one| one.file == plugin.folder.join(SKILL));
+    let is_one_skill =
+        !is_told_as_mine && !plugin.folder.join("skills").is_dir() && more.is_empty();
     let alone = is_one_skill.then(|| plugin.folder.clone());
     for folder in more.into_iter().chain(alone) {
         let file = folder.join(SKILL);

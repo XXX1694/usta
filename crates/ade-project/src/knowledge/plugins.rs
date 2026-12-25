@@ -5,10 +5,12 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value};
 
 use super::places::{Places, real};
-use super::settings::{Settings, object_in};
+use super::settings::{Settings, State, object_in};
 
 const INSTALLED: &str = "plugins/installed_plugins.json";
 const MANIFEST: &str = ".claude-plugin/plugin.json";
+const SKILLS: &str = "skills";
+const BESIDE_THE_SKILLS: &str = "skills-dir";
 
 #[derive(Clone, Debug)]
 pub struct Plugin {
@@ -20,20 +22,11 @@ pub struct Plugin {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unread;
 
-pub fn plugins(places: &Places, settings: &Settings) -> Result<Vec<Plugin>, Unread> {
-    let text = match fs::read_to_string(places.config.join(INSTALLED)) {
-        Ok(text) => text,
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(_) => return Err(Unread),
-    };
-    let kept: Value = serde_json::from_str(&text).map_err(|_| Unread)?;
-    let installed = kept
-        .get("plugins")
-        .and_then(Value::as_object)
-        .ok_or(Unread)?;
+pub fn plugins(places: &Places, settings: &Settings, state: &State) -> Result<Vec<Plugin>, Unread> {
+    let installed = installed(places)?;
     let chosen = settings.pairs("enabledPlugins");
     let mut found = Vec::new();
-    for (id, installs) in installed {
+    for (id, installs) in &installed {
         let Some(folder) = installed_here(installs, places) else {
             continue;
         };
@@ -51,8 +44,54 @@ pub fn plugins(places: &Places, settings: &Settings) -> Result<Vec<Plugin>, Unre
             });
         }
     }
+    for folder in beside_the_skills(places, state) {
+        let Ok(Some(manifest)) = object_in(&folder.join(MANIFEST)) else {
+            continue;
+        };
+        let named = folder.file_name().map(|name| name.to_string_lossy());
+        let name = name_of(&named.unwrap_or_default(), &manifest);
+        let id = format!("{name}@{BESIDE_THE_SKILLS}");
+        let starts_on = manifest.get("defaultEnabled").and_then(Value::as_bool);
+        let is_on = chosen
+            .get(id.as_str())
+            .map_or(starts_on.unwrap_or(true), |value| is_on(value));
+        if is_on && !found.iter().any(|known| known.name == name) {
+            found.push(Plugin {
+                name,
+                folder,
+                manifest,
+            });
+        }
+    }
     found.sort_by(|left, right| left.name.cmp(&right.name));
     Ok(found)
+}
+
+fn installed(places: &Places) -> Result<Map<String, Value>, Unread> {
+    let text = match fs::read_to_string(places.config.join(INSTALLED)) {
+        Ok(text) => text,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Map::new()),
+        Err(_) => return Err(Unread),
+    };
+    let mut kept: Value = serde_json::from_str(&text).map_err(|_| Unread)?;
+    match kept.get_mut("plugins").map(Value::take) {
+        Some(Value::Object(installed)) => Ok(installed),
+        _ => Err(Unread),
+    }
+}
+
+fn beside_the_skills(places: &Places, state: &State) -> Vec<PathBuf> {
+    let shared = places.folder.join(".claude").join(SKILLS);
+    let shared = Some(shared).filter(|_| state.is_trusted());
+    let mut folders: Vec<PathBuf> = std::iter::once(places.config.join(SKILLS))
+        .chain(shared)
+        .filter_map(|folder| fs::read_dir(folder).ok())
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .collect();
+    folders.sort_unstable();
+    folders
 }
 
 fn is_on(value: &Value) -> bool {
