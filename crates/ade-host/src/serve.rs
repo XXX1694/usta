@@ -60,6 +60,7 @@ pub async fn run(
     };
     let mut door = Door::opens(place, lock)?;
     let seats = Arc::<Seats>::default();
+    let windows = watch::Sender::new(0);
     let grounds = bridge.as_ref().map(|bridge| Grounds {
         seats: Arc::clone(&seats),
         checks: bridge.own_checks(),
@@ -67,8 +68,8 @@ pub async fn run(
         hooks: bridge.installer(),
         approvals: Approvals::at(&place.data),
         outfit: place.outfit(),
+        windows: windows.subscribe(),
     });
-    let windows = watch::Sender::new(0);
     let fell = bridge
         .as_ref()
         .map(|it| Fell::with(it.falls(), windows.subscribe()));

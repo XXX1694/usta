@@ -140,6 +140,10 @@ ru = "Claude Code в режиме {now}, а не {wanted}"
 en = "The agent goes round in circles"
 ru = "Агент ходит по кругу"
 
+[message_not_taken]
+en = "Claude Code did not take this message, it is here for you to send again"
+ru = "Claude Code не принял это сообщение, отправьте его отсюда ещё раз"
+
 [subagent_went_silent]
 en = "A subagent has gone silent"
 ru = "Помощник замолчал"

@@ -21,6 +21,7 @@ ade-host/src/launch/
 ade-host/src/ledger.rs
 ade-host/src/link/
 ade-host/src/queue/line.rs
+ade-host/src/queue/said.rs
 ade-host/src/seats.rs
 ade-host/src/serve.rs
 ade-host/src/signature.rs

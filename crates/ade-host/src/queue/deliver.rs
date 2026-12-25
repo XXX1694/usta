@@ -106,7 +106,7 @@ impl Desk {
         }
     }
 
-    fn seat_of(&self, session: &TaskSession, terminal: TerminalId) -> Option<Arc<Seat>> {
+    pub(super) fn seat_of(&self, session: &TaskSession, terminal: TerminalId) -> Option<Arc<Seat>> {
         let is_resting = !matches!(
             session.agent_status,
             AgentStatus::Working | AgentStatus::NeedsYou

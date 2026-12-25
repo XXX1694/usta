@@ -9,6 +9,7 @@ mod morning;
 mod places;
 mod rise;
 mod round;
+mod said;
 mod sight;
 
 use std::path::PathBuf;
@@ -16,11 +17,11 @@ use std::sync::Arc;
 
 use ade_bridge::{Halts, Installer, OwnChecks};
 use ade_core::{
-    Cause, DraftRefused, EventBus, QueueAsk, QueueNews, QueueReason, QueueTaskId, SendWhy, Store,
-    StoreError, TerminalId,
+    Cause, DraftRefused, EventBus, QueueAsk, QueueNews, QueueReason, QueueTaskId, SendWhy,
+    SessionId, Store, StoreError, TerminalId,
 };
 use ade_project::Approvals;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 
 use crate::outbox::Outbox;
@@ -29,6 +30,9 @@ use crate::wire::Outfit;
 use begin::Ready;
 use deliver::{Delivered, Desk, HEARD_WITHIN};
 use drive::Drive;
+use said::Carried;
+
+pub(crate) use said::picks_up_the_messages;
 
 #[derive(Clone)]
 pub(crate) struct Grounds {
@@ -38,6 +42,7 @@ pub(crate) struct Grounds {
     pub(crate) hooks: Installer,
     pub(crate) approvals: Approvals,
     pub(crate) outfit: PathBuf,
+    pub(crate) windows: watch::Receiver<usize>,
 }
 
 pub(crate) enum Word {
@@ -49,6 +54,7 @@ pub(crate) enum Word {
     News(QueueTaskId, QueueNews),
     Delivered(QueueTaskId, SendWhy, Delivered),
     Ended(QueueTaskId, TerminalId, Option<Cause>),
+    Carried(SessionId, Result<Carried, String>),
 }
 
 pub(crate) struct Queue {

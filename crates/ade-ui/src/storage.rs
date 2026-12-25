@@ -86,6 +86,9 @@ fn start_telling(
     runtime.spawn_blocking(move || {
         let store = open(&path, &mut copy_begins)?;
         close_requests(&store);
+        if let Err(error) = store.messages_turn_back() {
+            tracing::warn!(%error, "messages on their way were not taken back");
+        }
         restore(&store, &bus).with_context(|| format!("reading {}", path.display()))?;
         let recorder = spawn_recorder(Arc::clone(&store), heard);
         let aside = left_aside(&path);

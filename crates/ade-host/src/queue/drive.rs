@@ -68,6 +68,7 @@ pub(crate) struct Drive {
     pub(super) said: HashMap<SessionId, String>,
     pub(super) signs: HashMap<SessionId, Signs>,
     pub(super) proofs: HashMap<SessionId, Vec<Proof>>,
+    pub(super) carried: HashMap<SessionId, Option<DateTime<Utc>>>,
     pub(super) roots: HashMap<ProjectId, PathBuf>,
     pub(super) live: HashMap<QueueTaskId, Live>,
     pub(super) outfit: Option<Outfit>,
@@ -126,6 +127,7 @@ impl Drive {
             said: HashMap::new(),
             signs: HashMap::new(),
             proofs: HashMap::new(),
+            carried: HashMap::new(),
             roots: projects.into_iter().map(|it| (it.id, it.root)).collect(),
             live: HashMap::new(),
             outfit,
@@ -190,7 +192,7 @@ impl Drive {
                     None => return,
                 },
                 () = seats.changes.notified() => {}
-                _ = looks.tick() => {}
+                _ = looks.tick() => self.says_what_waits().await,
                 _ = signs.tick() => self.gives_a_sign().await,
             }
             self.goes_round().await;
@@ -212,6 +214,7 @@ impl Drive {
             Word::SetUp(id, failed) => self.is_set_up(id, failed).await,
             Word::Delivered(id, why, how) => self.was_delivered(id, why, how).await,
             Word::Ended(id, terminal, cause) => self.has_ended(id, terminal, cause).await,
+            Word::Carried(id, carried) => self.was_carried(id, carried),
         }
     }
 

@@ -19,6 +19,7 @@ impl Drive {
                 self.said.remove(&id);
                 self.signs.remove(&id);
                 self.proofs.remove(&id);
+                self.carried.remove(&id);
             }
             BusEvent::Project(project) => {
                 self.roots.insert(project.id, project.root.clone());

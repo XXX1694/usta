@@ -2,15 +2,19 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Arc;
 use std::time::Instant;
 
 use ade_bridge::Forwarder;
 use ade_core::{
-    BusEvent, Project, QueueAsk, QueueDo, QueueDraft, QueueStep, QueueTaskId, QueuedTask, Store,
-    TraceEvent, TracePayload, WindowId,
+    AgentKind, BusEvent, Project, QueueAsk, QueueDo, QueueDraft, QueueStep, QueueTaskId,
+    QueuedTask, SessionId, Store, StoreAsk, TaskSession, TerminalId, TraceEvent, TracePayload,
+    Unsent, WindowId,
 };
-use ade_host::launch::Kit;
-use ade_host::wire::{LedgerIs, Outfit, ToHost, ToWindow};
+use ade_host::Letters;
+use ade_host::launch::{From, Kit};
+use ade_host::wire::{LedgerIs, Outfit, Spawn, ToHost, ToWindow};
+use ade_terminal::SpawnOptions;
 
 use crate::house::House;
 use crate::window::{PATIENCE, Window};
@@ -127,6 +131,27 @@ impl Yard {
             shop,
             seen: Vec::new(),
         }
+    }
+
+    pub async fn begins_a_chat(&mut self) -> TaskSession {
+        let session = TaskSession::new("Totals", "", &self.shop.root).with_project(self.shop.id);
+        let told = BusEvent::Session(Arc::new(session.clone()));
+        let told = Letters::default().writes(&told).unwrap();
+        self.window.says(told).await;
+        let kit = outfit(self.house.folder.path()).kit;
+        let options = SpawnOptions::new(kit.starts(&session))
+            .in_directory(&session.project_root)
+            .with_env(ade_bridge::SESSION_VARIABLE, session.id.to_string());
+        let about = From::Agent(AgentKind::Claude, None).about(&options);
+        let spawn = Spawn::of(TerminalId::new(), Some(session.id), &options).about(about);
+        self.window.says(ToHost::Spawn(spawn)).await;
+        session
+    }
+
+    pub async fn keeps(&mut self, number: u64, session: SessionId, words: Unsent) {
+        let ask = StoreAsk::Unsent { session, words };
+        self.window.says(ToHost::Write(number, ask)).await;
+        while self.window.hears().await != ToWindow::Written(number, None) {}
     }
 
     pub fn at(&self, name: &str) -> PathBuf {

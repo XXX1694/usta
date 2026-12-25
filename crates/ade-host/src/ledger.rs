@@ -9,6 +9,7 @@ use ade_core::{
 use tokio::sync::watch;
 use tokio::task::spawn_blocking;
 
+use crate::queue::picks_up_the_messages;
 use crate::wire::NotWritten;
 
 type Sessions = Arc<Mutex<HashMap<SessionId, Arc<TaskSession>>>>;
@@ -45,6 +46,7 @@ fn broken(error: impl ToString) -> NotWritten {
 fn opened(file: &std::path::Path, copy_begins: &mut dyn FnMut()) -> Result<Store, StoreError> {
     let store = Store::open_telling(file, copy_begins)?;
     store.close_requests()?;
+    picks_up_the_messages(&store)?;
     let rested = store.put_the_living_to_rest()?;
     if rested > 0 {
         tracing::warn!(count = rested, "sessions were cut when the last host ended");
