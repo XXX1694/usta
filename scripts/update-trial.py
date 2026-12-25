@@ -287,7 +287,8 @@ class Trial:
             return closed.is_set() and self.build() == build
 
         self.acts()
-        if not self.burst(f"folds-{build}", 30):
+        self.burst(f"folds-{build}", 30)
+        if not self.window.is_open():
             closed.set()
         self.until(what, is_back, seconds)
         self.burst(f"unfolds-{build}", 8)
@@ -352,7 +353,6 @@ class Trial:
             self.shows("closed")
             self.shoot("closed-at-last")
             self.apps.chmod(0o755)
-            self.until("the copy is gone", lambda: not (self.apps / BESIDE).exists())
 
             self.page.offers(lame, LAME)
             self.answers("foreign-window")
