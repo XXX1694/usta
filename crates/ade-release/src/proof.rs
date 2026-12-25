@@ -33,6 +33,18 @@ impl Signer {
         }
     }
 
+    pub fn on_trial(team: Option<&str>) -> Self {
+        let Some(team) = team else {
+            return Self::nobody();
+        };
+        Self {
+            requirement: format!(
+                "identifier \"{IDENTITY}\" and certificate leaf[subject.OU] = \"{team}\""
+            ),
+            asks_apple: false,
+        }
+    }
+
     pub fn nobody() -> Self {
         Self {
             requirement: format!("identifier \"{IDENTITY}\""),

@@ -1,12 +1,14 @@
 use ade_core::asked::revealed;
+use ade_core::deeds::SHELL_TOOL;
 use ade_core::{Asked, AskedKind, EventId};
+use ade_words as say;
 use gpui_kit::base::TextView;
 use gpui_kit::base::text::TextViewState;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Bounds, Div, Entity, Hsla, Pixels, canvas, div, fill as fill_quad, point, px, size as area,
+    App, Bounds, Div, Entity, Hsla, Pixels, canvas, div, fill as fill_quad, point, size as area,
 };
 
 use super::Held;
@@ -18,15 +20,17 @@ use crate::ids;
 use crate::session::reader::reader;
 use crate::session::said::{AS_IT_IS, dressed, said};
 use crate::syntax::Lang;
-use crate::tokens::{DIM_ALPHA, Type, press, size, space};
+use crate::tokens::{DIM_ALPHA, Type, answer, press, size, space};
 use crate::words::Words as _;
 
-const SHELL_TOOL: &str = "Bash";
-const LESS: &str = "Show less";
 const PROBES: [f32; 4] = [0.02, 0.1, 0.25, 0.5];
 
+pub(super) fn count(hidden: u64) -> usize {
+    usize::try_from(hidden).unwrap_or(usize::MAX)
+}
+
 fn gap_note(hidden: u64) -> String {
-    format!("⋯ {hidden} characters hidden here ⋯")
+    say::cards::hidden_here(count(hidden))
 }
 
 fn without_final_newline(text: &str) -> &str {
@@ -79,8 +83,8 @@ pub(super) fn markdown(asked: &Asked) -> String {
 
 fn all_of(lines: &[DetailLine]) -> String {
     match lines {
-        [only] => format!("Show all {} characters", only.text.chars().count()),
-        many => format!("Show all {} lines", many.len()),
+        [only] => say::cards::show_all_characters(only.text.chars().count()),
+        many => say::cards::show_all_lines(many.len()),
     }
 }
 
@@ -110,24 +114,27 @@ pub(super) fn noted_card(held: &Held) -> impl IntoElement + use<> {
     noted(held, |measured, height| measured.card = height)
 }
 
+fn cut_line(plan: &TextViewState, seen: Bounds<Pixels>) -> Option<Bounds<Pixels>> {
+    let foot = seen.bottom() - answer::OVER_THE_RULE;
+    PROBES.into_iter().find_map(|share| {
+        let at = point(seen.left() + seen.size.width * share, foot);
+        let hit = plan.source_offset_for_point(at)?;
+        let line = plan.bounds_for_source_offset(hit.offset(), hit.affinity())?;
+        (line.top() < foot && line.bottom() > foot).then_some(line)
+    })
+}
+
 fn whole_last_line(plan: &Entity<TextViewState>, surface: Hsla) -> impl IntoElement + use<> {
     let plan = plan.clone();
     canvas(
         |_, _, _| (),
         move |bounds, (), window, cx| {
-            let foot = bounds.bottom() - px(1.);
-            let plan = plan.read(cx);
-            let line_at = |share: f32| {
-                let at = point(bounds.left() + bounds.size.width * share, foot);
-                let hit = plan.source_offset_for_point(at)?;
-                let line = plan.bounds_for_source_offset(hit.offset(), hit.affinity())?;
-                (line.top() < foot && line.bottom() > foot).then_some(line)
-            };
-            let Some(line) = PROBES.into_iter().find_map(line_at) else {
+            let Some(line) = cut_line(plan.read(cx), bounds) else {
                 return;
             };
             let from = point(bounds.left(), line.top());
-            let cover = area(bounds.size.width, bounds.bottom() - line.top());
+            let foot = bounds.bottom() - answer::RULE;
+            let cover = area(bounds.size.width, foot - line.top());
             window.paint_quad(fill_quad(Bounds::new(from, cover), surface));
         },
     )
@@ -220,7 +227,7 @@ pub(super) fn body(
         )
         .when(cut || held.whole, |block| {
             let label = match held.whole {
-                true => LESS.to_owned(),
+                true => say::cards::show_less().to_owned(),
                 false => all_of(&lines),
             };
             block.child(
@@ -234,7 +241,44 @@ pub(super) fn body(
 
 #[cfg(test)]
 mod tests {
+    use gpui_kit::{Context, Render, TestAppContext, Window, px};
+
     use super::*;
+
+    struct Framed {
+        plan: Entity<TextViewState>,
+        tall: Pixels,
+    }
+
+    impl Render for Framed {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let text = div().w_full().flex_none().child(TextView::new(&self.plan));
+            let frame = div().w(px(300.)).h(self.tall);
+            let frame = frame.border_y_1().border_color(cx.theme().foreground);
+            frame.overflow_hidden().child(text)
+        }
+    }
+
+    #[gpui_kit::test]
+    fn a_line_cut_by_the_frame_is_found_wherever_it_is_cut(cx: &mut TestAppContext) {
+        cx.update(gpui_kit::init);
+        let words = "word ".repeat(200);
+        let (framed, cx) = cx.add_window_view(|_, cx| Framed {
+            plan: cx.new(|cx| TextViewState::markdown(&words, cx).hit_testable(true)),
+            tall: px(20.),
+        });
+        for tall in [30., 41., 52., 63., 74.].map(px) {
+            framed.update(cx, |framed, cx| {
+                framed.tall = tall;
+                cx.notify();
+            });
+            cx.run_until_parked();
+            let seen = Bounds::new(point(px(0.), px(0.)), area(px(300.), tall));
+            let line = framed.read_with(cx, |framed, cx| cut_line(framed.plan.read(cx), seen));
+            let line = line.unwrap_or_else(|| panic!("nothing is cut at {tall:?}"));
+            assert!(line.top() < seen.bottom() && line.bottom() >= seen.bottom() - px(2.));
+        }
+    }
 
     fn texts(asked: &Asked) -> Vec<(String, LineTone)> {
         lines(asked)

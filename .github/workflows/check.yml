@@ -1,11 +1,11 @@
 name: check
 
 on:
+  push:
+    branches: [beta, "super/**"]
+    paths-ignore: ["*.md", "docs/**", "promo/**", "assets/social/**"]
   pull_request:
     branches: [beta]
-  push:
-    branches: [beta]
-    paths-ignore: ["*.md", "docs/**", "promo/**", "assets/social/**"]
   workflow_call:
   workflow_dispatch:
 
@@ -13,13 +13,19 @@ permissions:
   contents: read
 
 concurrency:
-  group: check-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: check-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/beta' && github.ref_type != 'tag' }}
 
 jobs:
-  all:
+  part:
+    name: ${{ matrix.part }}
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: macos-26
-    timeout-minutes: 120
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [lint, crates, window]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -37,8 +43,10 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: check-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock') }}
-          restore-keys: check-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+          key: check-${{ matrix.part }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock') }}
+          restore-keys: |
+            check-${{ matrix.part }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+            check-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
 
       - name: Metal compiler
         run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
@@ -49,18 +57,19 @@ jobs:
       - name: A sleep of 15 ms takes 15 ms
         run: sudo sysctl -w kern.timer.coalescing_enabled=0
 
-      - name: The whole check
-        run: ./scripts/check.sh
+      - name: The check
+        run: ./scripts/check.sh ${{ matrix.part }}
 
       - name: Report
         if: always()
         run: cat target/check/*.txt >> "$GITHUB_STEP_SUMMARY" || true
 
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: always()
         with:
-          name: check
+          name: check-${{ matrix.part }}
           path: target/check
+          if-no-files-found: ignore
 
       - name: Leave only what others wrote
         if: github.ref == 'refs/heads/beta' && steps.cache.outputs.cache-hit != 'true'

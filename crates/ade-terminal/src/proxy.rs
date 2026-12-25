@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::process::ExitStatus;
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use alacritty_terminal::event::{Event, EventListener};
 use alacritty_terminal::event_loop::{EventLoopSender, Msg};
@@ -11,12 +11,44 @@ use crate::color::Palette;
 use crate::event::TerminalEvent;
 use crate::grid_size::GridSize;
 
+pub(crate) enum Order {
+    Input(Cow<'static, [u8]>),
+    Resize(GridSize),
+    Palette(Palette),
+    Leave,
+    End,
+}
+
+pub(crate) type Hands = Box<dyn Fn(Order) -> bool + Send + Sync>;
+
+pub(crate) enum Way {
+    Own(EventLoopSender),
+    Far(Hands),
+}
+
+impl Way {
+    fn send(&self, order: Order) -> bool {
+        match self {
+            Way::Own(sender) => {
+                let message = match order {
+                    Order::Input(bytes) => Msg::Input(bytes),
+                    Order::Resize(size) => Msg::Resize(size.window()),
+                    Order::Palette(_) => return true,
+                    Order::Leave | Order::End => Msg::Shutdown,
+                };
+                sender.send(message).is_ok()
+            }
+            Way::Far(hands) => hands(order),
+        }
+    }
+}
+
 pub(crate) struct Shared {
     dirty: AtomicBool,
     exited: AtomicBool,
     size: AtomicU64,
-    palette: Palette,
-    sender: OnceLock<EventLoopSender>,
+    palette: Mutex<Palette>,
+    way: OnceLock<Way>,
     events: UnboundedSender<TerminalEvent>,
 }
 
@@ -30,18 +62,26 @@ impl Shared {
             dirty: AtomicBool::new(false),
             exited: AtomicBool::new(false),
             size: AtomicU64::new(size.pack()),
-            palette,
-            sender: OnceLock::new(),
+            palette: Mutex::new(palette),
+            way: OnceLock::new(),
             events,
         }
     }
 
-    pub(crate) fn connect(&self, sender: EventLoopSender) {
-        let _ = self.sender.set(sender);
+    pub(crate) fn connect(&self, way: Way) {
+        let _ = self.way.set(way);
     }
 
-    pub(crate) fn palette(&self) -> &Palette {
-        &self.palette
+    fn answers(&self) -> bool {
+        !matches!(self.way.get(), Some(Way::Far(_)))
+    }
+
+    pub(crate) fn palette(&self) -> Palette {
+        *self.palette.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn set_palette(&self, palette: Palette) {
+        *self.palette.lock().unwrap_or_else(PoisonError::into_inner) = palette;
     }
 
     pub(crate) fn size(&self) -> GridSize {
@@ -60,28 +100,26 @@ impl Shared {
         self.exited.load(Ordering::Acquire)
     }
 
-    pub(crate) fn send(&self, message: Msg) -> bool {
-        self.sender
-            .get()
-            .is_some_and(|sender| sender.send(message).is_ok())
+    pub(crate) fn send(&self, order: Order) -> bool {
+        self.way.get().is_some_and(|way| way.send(order))
     }
 
     pub(crate) fn write(&self, bytes: impl Into<Cow<'static, [u8]>>) -> bool {
         let bytes = bytes.into();
-        !bytes.is_empty() && !self.has_exited() && self.send(Msg::Input(bytes))
+        !bytes.is_empty() && !self.has_exited() && self.send(Order::Input(bytes))
     }
 
-    fn emit(&self, event: TerminalEvent) {
+    pub(crate) fn emit(&self, event: TerminalEvent) {
         let _ = self.events.send(event);
     }
 
-    fn wake(&self) {
+    pub(crate) fn wake(&self) {
         if !self.dirty.swap(true, Ordering::AcqRel) {
             self.emit(TerminalEvent::Wakeup);
         }
     }
 
-    fn exit(&self, code: Option<i32>) {
+    pub(crate) fn exit(&self, code: Option<i32>) {
         if !self.exited.swap(true, Ordering::AcqRel) {
             self.emit(TerminalEvent::Exited(code));
         }
@@ -117,11 +155,13 @@ impl EventListener for Proxy {
                 shared.exit(status.code());
             }
             Event::Exit => shared.exit(None),
+            Event::PtyWrite(_) | Event::ColorRequest(..) | Event::TextAreaSizeRequest(_)
+                if !shared.answers() => {}
             Event::PtyWrite(text) => {
                 shared.write(text.into_bytes());
             }
             Event::ColorRequest(index, format) => {
-                let color = shared.palette.by_index(index);
+                let color = shared.palette().by_index(index);
                 shared.write(format(color.into()).into_bytes());
             }
             Event::TextAreaSizeRequest(format) => {

@@ -34,6 +34,16 @@ pub(super) fn is_fed_a_script(call: Call<'_>) -> bool {
     speaks && (first.is_none_or(|first| STDIN.contains(&first)) || call.has(&["-s"]))
 }
 
+pub(super) fn brings_scripts(act: &Act, call: Call<'_>) -> bool {
+    let is_a_package = matches!(act, Act::AddPackage | Act::AddPackages(_));
+    let runs_them = match call.program {
+        "npm" | "pnpm" | "yarn" | "bun" | "pip" | "pip3" => true,
+        "python" | "python3" => call.words().any(|word| word == "pip"),
+        _ => false,
+    };
+    is_a_package && runs_them && !call.has(&["--ignore-scripts"])
+}
+
 pub(super) fn act(call: Call<'_>) -> Option<Found> {
     let rest = call.rest();
     let sub = rest.first().copied().unwrap_or_default();
@@ -259,6 +269,10 @@ fn runs_words(words: &[String]) -> bool {
     call.has(&RUNS_WORDS)
 }
 
+fn is_a_package(file: &str) -> bool {
+    file.starts_with("npm:") || file.starts_with("jsr:")
+}
+
 fn script(call: Call<'_>) -> Option<Act> {
     let is_a_shell = SHELLS.contains(&call.program);
     let named = call.all.iter().position(|word| word == "-m");
@@ -271,6 +285,10 @@ fn script(call: Call<'_>) -> Option<Act> {
     }
     if call.program == "deno" {
         return match call.rest().as_slice() {
+            [_, files @ ..] if files.iter().any(|file| file.contains("://")) => {
+                Some(Act::RunFromInternet)
+            }
+            ["run", file, ..] if is_a_package(file) => Some(Act::DownloadAndRun),
             ["test", ..] => Some(Act::Test),
             ["check" | "lint", ..] => Some(Act::CheckCode),
             ["run", file, ..] => name_of(file).map(Act::ScriptFile),
@@ -288,5 +306,8 @@ fn script(call: Call<'_>) -> Option<Act> {
     }
     let rest = call.rest();
     let file = rest.first().filter(|file| !file.contains('$'))?;
+    if file.contains("://") {
+        return Some(Act::RunFromInternet);
+    }
     name_of(file).map(Act::ScriptFile)
 }

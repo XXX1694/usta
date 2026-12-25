@@ -6,9 +6,10 @@ use std::time::Duration;
 
 use ade_core::SessionId;
 use serde_json::Value;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpStream;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::net::{TcpStream, UnixStream};
 
+use crate::doorstep::Doorstep;
 use crate::forwarder::{Forwarder, SESSION_HEADER};
 
 pub const TOOL_USE_HEADER: &str = "x-usta-tool-use";
@@ -64,6 +65,22 @@ pub enum CallError {
     Refused(String),
 }
 
+async fn exchanged(
+    mut stream: impl AsyncRead + AsyncWrite + Unpin,
+    request: &str,
+) -> Result<Vec<u8>, CallError> {
+    stream
+        .write_all(request.as_bytes())
+        .await
+        .map_err(|_| CallError::NotRunning)?;
+    let mut answer = Vec::new();
+    stream
+        .read_to_end(&mut answer)
+        .await
+        .map_err(|error| CallError::Refused(error.to_string()))?;
+    Ok(answer)
+}
+
 pub async fn call(
     home: &Path,
     session: &str,
@@ -73,9 +90,9 @@ pub async fn call(
     patience: Duration,
 ) -> Result<Value, CallError> {
     let forwarder = Forwarder::at(home);
-    let port = fs::read_to_string(&forwarder.endpoint)
+    let doorstep = fs::read_to_string(&forwarder.endpoint)
         .ok()
-        .and_then(|text| text.lines().next()?.trim().parse::<u16>().ok())
+        .and_then(|text| Doorstep::announced(&text))
         .ok_or(CallError::NotRunning)?;
     let pass = fs::read_to_string(&forwarder.pass).map_err(|_| CallError::NotRunning)?;
     let body = arguments.to_string();
@@ -84,26 +101,24 @@ pub async fn call(
         .map(|id| format!("{TOOL_USE_HEADER}: {id}\r\n"))
         .unwrap_or_default();
     let request = format!(
-        "POST /call/{tool} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n{}\r\n{SESSION_HEADER}: \
+        "POST /call/{tool} HTTP/1.1\r\nHost: usta\r\n{}\r\n{SESSION_HEADER}: \
          {session}\r\n{named}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: \
          close\r\n\r\n{body}",
         pass.trim(),
         body.len(),
     );
     let exchange = async {
-        let mut stream = TcpStream::connect(("127.0.0.1", port))
-            .await
-            .map_err(|_| CallError::NotRunning)?;
-        stream
-            .write_all(request.as_bytes())
-            .await
-            .map_err(|_| CallError::NotRunning)?;
-        let mut answer = Vec::new();
-        stream
-            .read_to_end(&mut answer)
-            .await
-            .map_err(|error| CallError::Refused(error.to_string()))?;
-        Ok(answer)
+        let not_there = |_| CallError::NotRunning;
+        match &doorstep {
+            Doorstep::Port(port) => {
+                let stream = TcpStream::connect(("127.0.0.1", *port)).await;
+                exchanged(stream.map_err(not_there)?, &request).await
+            }
+            Doorstep::Socket(socket) => {
+                let stream = UnixStream::connect(socket).await;
+                exchanged(stream.map_err(not_there)?, &request).await
+            }
+        }
     };
     let answer = tokio::time::timeout(patience, exchange)
         .await

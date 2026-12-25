@@ -223,6 +223,7 @@ fn a_question_without_choices_only_points_to_the_terminal(cx: &mut TestAppContex
             question: "Which stores?".to_owned(),
             options: Vec::new(),
             answer: None,
+            about: Vec::new(),
         },
     );
     let card_id = card.id;

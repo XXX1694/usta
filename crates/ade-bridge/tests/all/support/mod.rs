@@ -9,7 +9,8 @@ use std::time::Duration;
 
 use ade_bridge::{Bridge, Tools};
 use ade_core::{
-    BusEvent, BusRecv, BusSubscription, EventBus, EventId, TaskSession, TraceEvent, TracePayload,
+    BusEvent, BusRecv, BusSubscription, EventBus, EventId, PermissionDecision, TaskSession,
+    TraceEvent, TracePayload, UserReply,
 };
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -174,7 +175,7 @@ pub async fn rig_waiting(patience: Duration) -> Rig {
     rig_on(home, bus, bridge)
 }
 
-fn rig_on(home: tempfile::TempDir, bus: EventBus, bridge: Bridge) -> Rig {
+pub fn rig_on(home: tempfile::TempDir, bus: EventBus, bridge: Bridge) -> Rig {
     let heard = bus.subscribe();
     let session = TaskSession::new("New session", "", "/Users/dev/work/harbor");
     bus.publish_session(session.clone());
@@ -195,9 +196,9 @@ impl Rig {
 
     pub async fn send(&self, path: &str, body: &str) -> (u16, String) {
         post(
-            self.bridge.port(),
+            self.bridge.port().unwrap(),
             path,
-            Some(self.bridge.token()),
+            Some(&self.bridge.token()),
             Some(&self.session.id.to_string()),
             body,
         )
@@ -206,9 +207,9 @@ impl Rig {
 
     pub async fn open(&self, path: &str, body: &str) -> TcpStream {
         open(
-            self.bridge.port(),
+            self.bridge.port().unwrap(),
             path,
-            Some(self.bridge.token()),
+            Some(&self.bridge.token()),
             Some(&self.session.id.to_string()),
             body,
         )
@@ -233,8 +234,8 @@ impl Rig {
 
     pub fn hold(&self, event: &str, extra: Value) -> Answered {
         let (port, token, session) = (
-            self.bridge.port(),
-            self.bridge.token().to_owned(),
+            self.bridge.port().unwrap(),
+            self.bridge.token(),
             self.session.id.to_string(),
         );
         let (path, body) = (format!("/ask/{event}"), hook(event, extra));
@@ -246,6 +247,18 @@ impl Rig {
         let card = self.until("the permission card", waiting_card).await;
         self.quiet().await;
         (request, card)
+    }
+
+    pub fn allows(&self, card: &TraceEvent) {
+        let TracePayload::Permission { request_id, .. } = &card.payload else {
+            panic!("not a permission card");
+        };
+        self.bus.publish_reply(UserReply::Permission {
+            session_id: self.session.id,
+            request_id: request_id.clone(),
+            decision: PermissionDecision::AllowOnce,
+            reason: None,
+        });
     }
 
     pub fn row(&self, id: EventId) -> TraceEvent {

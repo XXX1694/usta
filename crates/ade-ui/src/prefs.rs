@@ -7,6 +7,7 @@ use gpui_kit::base::{ReduceMotionPreference, set_reduce_motion_preference};
 use gpui_kit::{App, AppContext as _, Global, Task, Window};
 
 use crate::fault::{Fault, about_settings};
+use crate::look;
 use crate::outbox::Outbox;
 use crate::sight;
 use crate::text_size;
@@ -180,6 +181,7 @@ fn take(current: Prefs, file: PathBuf, cx: &mut App) {
     follow_motion(current.reduce_motion, cx);
     tongue::follow(current.tongue, cx);
     text_size::follow(current.text_size, cx);
+    look::follow(&current.look, cx);
     let prefs = cx.default_global::<AppPrefs>();
     prefs.current = current;
     prefs.file = Some(file);
@@ -238,6 +240,7 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     }
     let tongue_changed = prefs.current.tongue != wanted.tongue;
     let motion_changed = prefs.current.reduce_motion != wanted.reduce_motion;
+    let look_changed = prefs.current.look != wanted.look;
     let text_changed = prefs.current.text_size != wanted.text_size;
     prefs.current = wanted.clone();
     if motion_changed {
@@ -245,6 +248,9 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     }
     if tongue_changed {
         tongue::follow(wanted.tongue, cx);
+    }
+    if look_changed {
+        look::follow(&wanted.look, cx);
     }
     if text_changed {
         text_size::follow(wanted.text_size, cx);
