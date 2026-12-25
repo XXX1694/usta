@@ -10,3 +10,5 @@
 
 - The number of a task stands in the margin, its reason in a column of 260, its project on the right. Under 760 the reason and the project go below the name.
 - The line under Queue is bright only when a person can do something about it.
+- 2026-12-25. **The morning** (`queue/morning.rs`, `home/queue/over.rs`). A task that is over and not yet seen is a row under "While you were away", or under Ready when nobody was away: failed first, then not checked, checked, stopped, skipped. It says how it ended, the one thing worth knowing (a private file in a commit is bold), the time and the price. Its button marks it as seen. The host tells the mornings it keeps to every window that comes; before it told them only at the moment they were made.
+- The sentence of Home counts the night: "Overnight 3 of 8 are done, 2 of them checked. One failed, …". "Overnight" is an absence of four hours that covers 03:00.
