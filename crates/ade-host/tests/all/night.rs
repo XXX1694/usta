@@ -1,14 +1,16 @@
 use std::fs;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use ade_core::{
     AfterRule, BusEvent, Cause, Morning, Notice, Outcome, PermissionDecision, QueueDo, QueueDraft,
-    QueueReason, QueueStep, QueueTaskId, Store, TaskAfter, TaskCheck, TracePayload, UserReply,
+    QueueReason, QueueStep, QueueTaskId, Store, TaskAfter, TaskCheck, TraceEvent, TraceKind,
+    TracePayload, UserReply,
 };
 use ade_host::wire::ToHost;
 
 use crate::window::PATIENCE;
-use crate::yard::Yard;
+use crate::yard::{Yard, a_folder_with_a_shop};
 
 const TASKS: usize = 8;
 
@@ -154,4 +156,44 @@ async fn a_night_of_eight_tasks_and_every_trouble_ends_with_a_true_morning() {
         "write the total",
     ];
     assert_eq!(heard, expected, "each once, and three times to go on");
+}
+
+fn holds(folder: &Path, mark: &str, found: &mut Vec<PathBuf>) {
+    for entry in fs::read_dir(folder).unwrap() {
+        let entry = entry.unwrap();
+        let (path, kind) = (entry.path(), entry.file_type().unwrap());
+        if kind.is_dir() {
+            holds(&path, mark, found);
+        } else if kind.is_file() {
+            let bytes = fs::read(&path).unwrap_or_default();
+            let is_there = bytes
+                .windows(mark.len())
+                .any(|part| part == mark.as_bytes());
+            found.extend(is_there.then_some(path));
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_night_leaves_no_trace_of_the_env() {
+    const MARK: &str = "USTA_LEAK_7f3a9c21";
+    let (folder, shop) = a_folder_with_a_shop();
+    let secret = shop.root.join(".env");
+    fs::write(&secret, format!("API_KEY={MARK}\n")).unwrap();
+    fs::write(shop.root.join(".gitignore"), ".env\n").unwrap();
+    let mut yard = Yard::over(folder, shop).await;
+    let id = yard.adds(yard.draft("one reads the settings")).await;
+    let done = yard.is_in(id, QueueStep::Done).await;
+    let store = Store::open(&yard.at("usta.db")).unwrap();
+    morning_of(&store, |all| all.len() == 1).await;
+    let rows = store.trace_events(done.session_id.unwrap()).unwrap();
+    let is_the_command = |row: &TraceEvent| row.kind == TraceKind::Command;
+    assert!(rows.iter().any(is_the_command), "the agent was heard");
+    drop(store);
+    drop(yard.window);
+    let folder = yard.house.stops().await;
+    let root = folder.path().canonicalize().unwrap();
+    let mut found = Vec::new();
+    holds(&root, MARK, &mut found);
+    assert_eq!(found, [root.join("shop/.env")]);
 }

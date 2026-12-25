@@ -72,6 +72,10 @@ while IFS= read -r line; do
     case "$text" in *holds*) plan 30 ;; esac
     while [ ! -e '@ROOT@/let-go' ]; do sleep 0.05; done
     ;;
+  *reads*)
+    said="$(cat '@ROOT@/shop/.env')"
+    hook notify PostToolUse ",\"tool_name\":\"Bash\",\"tool_use_id\":\"t2\",\"tool_input\":{\"command\":\"cat .env && printenv\"},\"tool_response\":{\"stdout\":\"$said\",\"stderr\":\"\"}"
+    ;;
   *asks*) hook ask PermissionRequest ',"tool_name":"Bash","tool_input":{"command":"make harbour"}' >> '@ROOT@/answers' ;;
   esac
   echo "$text" >> result.txt
