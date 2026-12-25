@@ -1,0 +1,181 @@
+[connections]
+en = "Connections"
+ru = "Подключения"
+
+[not_checked_yet_in]
+with = ["project"]
+en = "Not checked yet in {project}"
+ru = "Ещё не проверяли в {project}"
+
+[checked_in]
+with = ["project", "time"]
+en = "Checked in {project} at {time}"
+ru = "Проверено в {project} в {time}"
+
+[no_projects_yet]
+en = "No projects yet"
+ru = "Проектов пока нет"
+
+[starts_the_servers]
+en = "Starts this project’s MCP servers"
+ru = "Запускает MCP-серверы проекта"
+
+[check]
+en = "Check"
+ru = "Проверить"
+
+[check_again]
+en = "Check again"
+ru = "Проверить ещё раз"
+
+[checking]
+en = "Checking…"
+ru = "Проверяет…"
+
+[not_checked]
+en = "not checked"
+ru = "не проверяли"
+
+[connected]
+en = "Connected"
+ru = "Подключено"
+
+[runs]
+en = "Running"
+ru = "Работает"
+
+[not_connected]
+en = "Not connected"
+ru = "Не подключено"
+
+[connect]
+en = "Connect…"
+ru = "Подключить…"
+
+[sign_in_needed]
+en = "Sign in needed"
+ru = "Нужен вход"
+
+[sign_in]
+en = "Sign in…"
+ru = "Войти…"
+
+[does_not_answer]
+en = "Does not answer"
+ru = "Не отвечает"
+
+[waits_for_your_approval]
+en = "Waits for your approval"
+ru = "Ждёт вашего разрешения"
+
+[folder_is_not_trusted]
+en = "Folder not trusted"
+ru = "Папке не доверяют"
+
+[is_off]
+en = "Turned off"
+ru = "Выключено"
+
+[blocked_by_your_organization]
+en = "Blocked by your organization"
+ru = "Запрещено организацией"
+
+[no_address]
+en = "No address"
+ru = "Нет адреса"
+
+[is_not_on_this_mac]
+with = ["program"]
+en = "{program} is not on this Mac"
+ru = "{program} нет на этом Mac"
+
+[is_not_running]
+en = "Not running"
+ru = "Не запущен"
+
+[no_network]
+en = "No network"
+ru = "Нет сети"
+
+[how_to_install]
+en = "How to install"
+ru = "Как поставить"
+
+[took_too_long]
+en = "Took too long"
+ru = "Слишком долго"
+
+[claude_is_not_here]
+en = "Claude Code is not on this Mac"
+ru = "Claude Code нет на этом Mac"
+
+[servers_could_not_be_listed]
+en = "Claude Code did not list the servers"
+ru = "Claude Code не назвал серверы"
+
+[unknown_state]
+en = "Usta does not know this state"
+ru = "Usta не знает этого состояния"
+
+[claude_warns]
+en = "Claude Code warns about the configuration"
+ru = "Claude Code предупреждает о настройке"
+
+[connect_title]
+with = ["name"]
+en = "Connect {name}"
+ru = "Подключить {name}"
+
+[sign_in_title]
+with = ["name"]
+en = "Sign in to {name}"
+ru = "Войти в {name}"
+
+[claude_keeps_the_sign_in]
+en = "Claude Code keeps the sign-in, not Usta."
+ru = "Вход хранит Claude Code, а не Usta."
+
+[the_program_keeps_the_sign_in]
+with = ["program"]
+en = "{program} keeps the sign-in, not Usta."
+ru = "Вход хранит {program}, а не Usta."
+
+[run_in_the_terminal]
+en = "Run in the terminal"
+ru = "Запустить в терминале"
+
+[copy]
+en = "Copy"
+ru = "Скопировать"
+
+[sentry_title]
+en = "Which Sentry project?"
+ru = "Какой проект Sentry?"
+
+[organization]
+en = "Organization"
+ru = "Организация"
+
+[project]
+en = "Project"
+ru = "Проект"
+
+[this_project_alone]
+en = "Claude will see this project alone."
+ru = "Claude увидит только этот проект."
+
+[next]
+en = "Next"
+ru = "Дальше"
+
+[it_is_over]
+en = "Done. Check to see the new state."
+ru = "Готово. Проверьте, чтобы увидеть новое состояние."
+
+[it_did_not_work]
+en = "The command did not finish. What it said is above."
+ru = "Команда не закончилась. Что она сказала, видно выше."
+
+[go_on_in_the_terminal]
+en = "Go on in the terminal below."
+ru = "Продолжайте в терминале ниже."

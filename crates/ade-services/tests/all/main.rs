@@ -10,6 +10,7 @@ mod acts;
 mod faults;
 mod holders;
 mod log;
+mod mcp;
 mod pipes;
 mod reading;
 mod ring;
