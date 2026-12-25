@@ -147,7 +147,7 @@ fn push_cell(line: &mut Vec<Span>, column: usize, cell: &Cell, look: &mut Look<'
     let mut foreground = look.palette.resolve(cell.fg, look.overrides);
     let mut background = look.palette.resolve(cell.bg, look.overrides);
     if flags.contains(Flags::DIM) {
-        foreground = foreground.dim();
+        foreground = look.palette.dimmed(foreground);
     }
     if flags.contains(Flags::INVERSE) {
         std::mem::swap(&mut foreground, &mut background);

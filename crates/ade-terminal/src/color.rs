@@ -1,7 +1,7 @@
 use alacritty_terminal::term::color::Colors;
 use alacritty_terminal::vte::ansi::{Color, NamedColor, Rgb as AnsiRgb};
 
-use crate::readable::Contrast;
+use crate::readable::{Contrast, is_light, third_towards};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Rgb {
@@ -97,6 +97,13 @@ impl Default for Palette {
 }
 
 impl Palette {
+    pub fn dimmed(&self, color: Rgb) -> Rgb {
+        match is_light(self.background) {
+            true => third_towards(color, self.background),
+            false => color.dim(),
+        }
+    }
+
     pub fn indexed(&self, index: u8) -> Rgb {
         match index {
             0..=15 => self.ansi[usize::from(index)],
@@ -120,8 +127,8 @@ impl Palette {
             0..=255 => self.indexed(u8::try_from(index).unwrap_or(u8::MAX)),
             BACKGROUND_INDEX => self.background,
             CURSOR_INDEX => self.cursor,
-            DIM_START..=DIM_END => self.ansi[index - DIM_START].dim(),
-            DIM_FOREGROUND_INDEX => self.foreground.dim(),
+            DIM_START..=DIM_END => self.dimmed(self.ansi[index - DIM_START]),
+            DIM_FOREGROUND_INDEX => self.dimmed(self.foreground),
             FOREGROUND_INDEX | BRIGHT_FOREGROUND_INDEX => self.foreground,
             _ => self.foreground,
         }

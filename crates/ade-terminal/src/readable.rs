@@ -46,11 +46,19 @@ fn towards(from: Rgb, to: Rgb, step: u16) -> Rgb {
     Rgb::new(part(from.r, to.r), part(from.g, to.g), part(from.b, to.b))
 }
 
+pub(crate) fn third_towards(from: Rgb, to: Rgb) -> Rgb {
+    towards(from, to, STEPS / 3)
+}
+
+pub(crate) fn is_light(ground: Rgb) -> bool {
+    contrast(BLACK, ground) > contrast(WHITE, ground)
+}
+
 fn moved(ink: Rgb, ground: Rgb, least: f32) -> Rgb {
     if contrast(ink, ground) >= least {
         return ink;
     }
-    let far = match contrast(BLACK, ground) > contrast(WHITE, ground) {
+    let far = match is_light(ground) {
         true => BLACK,
         false => WHITE,
     };
