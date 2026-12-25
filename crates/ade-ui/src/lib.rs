@@ -25,6 +25,7 @@ mod dialogs;
 mod drawing;
 mod emblem;
 pub mod fault;
+mod feather;
 pub mod field;
 pub(crate) mod figures;
 mod fill;

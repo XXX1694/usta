@@ -82,7 +82,12 @@ impl Release {
             Step::Beta(build) => build,
             Step::Final | Step::Unknown => 0,
         };
-        let numbers = [u64::from(major) * 4, u64::from(minor) * 3, u64::from(patch), build];
+        let numbers = [
+            u64::from(major) * 4,
+            u64::from(minor) * 3,
+            u64::from(patch),
+            build,
+        ];
         let place = numbers.into_iter().fold(0, u64::wrapping_add);
         usize::try_from(place).unwrap_or_default()
     }

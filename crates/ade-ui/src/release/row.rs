@@ -1,20 +1,19 @@
 use ade_words as say;
-use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Entity, Role, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Entity, Pixels, Role, SharedString, TestSupportExt, Window, div};
 
 use super::told::{Act, Told, told};
-use super::update::{is_put_off, is_shown, known, shown_name};
+use super::update::{is_put_off, is_shown, known, shown_release};
 use super::{perform, update, window};
 use crate::cockpit::Cockpit;
+use crate::feather::feather;
 use crate::focus::Keyboard as _;
 use crate::quit::Holding;
-use crate::tokens::{Type, feather, press, radius, size, space};
-use crate::widgets::glyph;
+use crate::tokens::{Type, feather as measure, press, radius, size, space};
 use crate::words::Words as _;
 use crate::{fill, ids, layout_memory};
 
@@ -22,8 +21,13 @@ pub(super) fn said(cockpit: &Entity<Cockpit>, cx: &App) -> Option<(SharedString,
     let own = known(cx).filter(|_| is_shown(cx))?;
     let old = own.here()?.short();
     let holding = Holding::by(cockpit, cx);
-    let name = say::update::usta(shown_name(cx)?);
+    let name = say::update::usta(shown_release(cx)?.name_over(own.here()?));
     Some((name.into(), told(&own.stage, own.way()?, &old, &holding)))
+}
+
+fn sign(extent: Pixels, cx: &App) -> Option<AnyElement> {
+    let mood = known(cx)?.stage.mood();
+    Some(feather(&shown_release(cx)?, extent, mood, cx))
 }
 
 fn button(
@@ -36,7 +40,7 @@ fn button(
     let cockpit = cockpit.clone();
     let button = Button::new(id)
         .label(act.label())
-        .h(feather::BUTTON)
+        .h(measure::BUTTON)
         .when(is_wide, |button| button.w_full());
     let button = match act.is_quiet() {
         true => button.word(cx.theme().foreground, cx),
@@ -50,7 +54,7 @@ fn button(
 
 pub(crate) fn row(cockpit: &Entity<Cockpit>, _: &mut Window, cx: &mut App) -> Option<AnyElement> {
     let (name, told) = said(cockpit, cx).filter(|_| !is_put_off(cx))?;
-    let is_narrow = layout_memory::sidebar_width(&layout_memory::current(cx)) < feather::NARROW;
+    let is_narrow = layout_memory::sidebar_width(&layout_memory::current(cx)) < measure::NARROW;
     let spoken = say::update::says(&name, &told.line);
     let theme = cx.theme();
     let words = v_flex()
@@ -67,11 +71,7 @@ pub(crate) fn row(cockpit: &Entity<Cockpit>, _: &mut Window, cx: &mut App) -> Op
                 .child(SharedString::from(told.line.clone()))
                 .test_support(),
         );
-    let sign = h_flex()
-        .flex_none()
-        .size(size::LOGO)
-        .justify_center()
-        .child(glyph(IconName::Download, size::ICON.px(), true, cx));
+    let sign = sign(size::LOGO.px(), cx)?;
     let head = h_flex().w_full().gap(space::S2).child(sign).child(words);
     let button = told
         .act
@@ -79,13 +79,13 @@ pub(crate) fn row(cockpit: &Entity<Cockpit>, _: &mut Window, cx: &mut App) -> Op
     let (opener, menu_of) = (cockpit.clone(), cockpit.clone());
     let row = match is_narrow {
         true => v_flex()
-            .h(feather::ROW_TWO)
+            .h(measure::ROW_TWO)
             .justify_center()
             .gap(space::S1)
             .child(head)
             .children(button),
         false => h_flex()
-            .h(feather::ROW)
+            .h(measure::ROW)
             .gap(space::S2)
             .child(head.flex_1().min_w_0())
             .children(button.map(|button| div().flex_none().child(button))),
@@ -104,7 +104,7 @@ pub(crate) fn row(cockpit: &Entity<Cockpit>, _: &mut Window, cx: &mut App) -> Op
         .when_some(told.why.map(SharedString::from), |row, why| {
             row.tooltip(move |window, cx| {
                 Tooltip::new(why.clone())
-                    .max_w(feather::REASON)
+                    .max_w(measure::REASON)
                     .build(window, cx)
             })
         })
@@ -135,6 +135,7 @@ pub(crate) fn setting(cockpit: &Entity<Cockpit>, cx: &App) -> Option<AnyElement>
         .map(|act| button(ids::SETTINGS_RELEASE, act, false, cockpit, cx));
     let said = h_flex()
         .gap(space::S2)
+        .children(sign(size::ICON.px(), cx))
         .child(div().tabular().child(line))
         .children(button);
     Some(said.into_any_element())

@@ -8,10 +8,12 @@ use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task};
 
 use super::hands::{Brought, Hands, Way};
 use super::{Door, Heard};
+use crate::feather::Mood;
 use crate::{layout_memory, prefs};
 
 const A_DAY: i64 = 24 * 60 * 60;
 const LOOKS_EVERY: Duration = Duration::from_secs(60 * 60);
+const WHOLE: u8 = 100;
 const TELLS_EVERY: Duration = Duration::from_millis(100);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -33,6 +35,17 @@ pub(crate) enum Stage {
 }
 
 impl Stage {
+    pub(super) fn mood(&self) -> Mood {
+        let of = |percent: u8| f32::from(percent) / f32::from(WHOLE);
+        match self {
+            Stage::Coming(going) if going.is_checking() => Mood::Checked,
+            Stage::Coming(going) => Mood::Filled(of(going.percent())),
+            Stage::Failed(Trouble::Fault(Fault::Stopped { at })) => Mood::Broken(of(*at)),
+            Stage::Failed(_) => Mood::Broken(1.0),
+            _ => Mood::Whole,
+        }
+    }
+
     pub(super) fn staged(&self) -> Option<&Staged> {
         match self {
             Stage::Ready(staged) | Stage::Waiting(staged) | Stage::Leaving(staged) => Some(staged),
@@ -158,11 +171,10 @@ pub(super) fn is_shown(cx: &App) -> bool {
     is_here && own.way.is_some()
 }
 
-pub(super) fn shown_name(cx: &App) -> Option<String> {
-    let own = known(cx)?;
-    let here = own.here.as_ref()?;
-    let staged = own.stage.staged().map(|staged| staged.release.clone());
-    Some(staged.or_else(|| newer(cx))?.name_over(here))
+pub(super) fn shown_release(cx: &App) -> Option<Release> {
+    let staged = known(cx)?.stage.staged();
+    let staged = staged.map(|staged| staged.release.clone());
+    staged.or_else(|| newer(cx))
 }
 
 pub(super) fn is_put_off(cx: &App) -> bool {

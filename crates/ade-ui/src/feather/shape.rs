@@ -101,7 +101,10 @@ impl Shape {
         };
         let of_side = |side| traits.barbs_of(side, size);
         Self {
-            barbs: [Side::Back, Side::Front].into_iter().flat_map(of_side).collect(),
+            barbs: [Side::Back, Side::Front]
+                .into_iter()
+                .flat_map(of_side)
+                .collect(),
             stem: traits.stem(size),
         }
     }

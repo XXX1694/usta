@@ -15,6 +15,7 @@ pub const MARK: Duration = Duration::from_millis(2_400);
 pub const PRIDE: Duration = Duration::from_millis(1_400);
 pub const LIGHT: Duration = Duration::from_millis(1_800);
 pub const LIGHT_SHARE: f32 = 1.4 / 1.8;
+pub const WAVE: Duration = Duration::from_millis(1_200);
 pub const VERB: Duration = Duration::from_millis(3_200);
 pub const FRESH: Duration = Duration::from_millis(600);
 pub const SECOND: Duration = Duration::from_secs(1);
