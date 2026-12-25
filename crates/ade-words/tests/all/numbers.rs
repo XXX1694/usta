@@ -23,6 +23,17 @@ fn plurals_of_russian() {
 }
 
 #[test]
+fn in_kazakh_only_one_is_one() {
+    assert_eq!(plural::kazakh(1), Plural::One);
+    for count in [0, 2, 5, 11, 21, 101] {
+        assert_eq!(plural::kazakh(count), Plural::Other, "{count}");
+    }
+    let _here = here(Tongue::Kazakh);
+    assert_eq!(plural::spelled(3), "үш");
+    assert_eq!(plural::spelled(12), "12");
+}
+
+#[test]
 fn a_long_number_is_told_in_groups_of_three() {
     for (count, english, russian) in [
         (7, "7", "7"),

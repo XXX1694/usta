@@ -259,11 +259,11 @@ impl Deed {
 
     pub fn say(&self, tense: Tense, named: Option<&str>) -> String {
         let named = named.map(str::trim).filter(|named| !named.is_empty());
-        let thing = match named {
-            Some(named) => shown(named),
-            None => (self.unnamed)(),
-        };
-        format!("{} {thing}", self.verb.said(tense))
+        let verb = self.verb.said(tense);
+        match named {
+            Some(named) => say::deeds::with_a_name(verb, shown(named)),
+            None => say::deeds::with_a_thing(verb, (self.unnamed)()),
+        }
     }
 
     pub(super) fn does_now<'a>(&self, running: &'a str) -> Option<Option<&'a str>> {

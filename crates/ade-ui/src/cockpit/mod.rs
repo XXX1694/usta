@@ -84,6 +84,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, FocusHandle, Subscription, Task};
 
 pub use answers::Wait;
+pub(crate) use answers::is_announced;
 pub use apart::PanelWanted;
 pub use at_work::GitWork;
 pub use away::Absence;
@@ -121,6 +122,7 @@ pub use setup::{ProjectSetup, Saved};
 pub use slots::{Along, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use spoken::{SpokenPlace, Talked};
 pub use stand_in::ForTheStage;
+pub(crate) use stand_in::pretended;
 pub use start::Link;
 pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;

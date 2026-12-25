@@ -87,16 +87,12 @@ pub const SESSION_PANEL_TOGGLE: &str = "session-panel-toggle";
 pub const SIDEBAR_TOGGLE: &str = "sidebar-toggle";
 pub const TASKS_TOGGLE: &str = "tasks-toggle";
 pub const TASKS_LIST: &str = "tasks-list";
-pub const EFFORT_POPOVER: &str = "effort-popover";
 pub const EFFORT_PANEL: &str = "effort-panel";
 pub const SLASH_LIST: &str = "slash-list";
 pub const GOAL_CARD: &str = "goal-card";
 pub const GOAL_SIGN: &str = "goal-sign";
 pub const GOAL_STOP: &str = "goal-stop";
 pub const GOAL_STATUS: &str = "goal-status";
-pub const USAGE_COMPACT: &str = "usage-compact";
-pub const USAGE_CONTEXT: &str = "usage-context";
-pub const USAGE_LINE: &str = "usage-line";
 pub const PANEL_TABS: &str = "panel-tabs";
 pub const PANEL_BODY: &str = "panel-body";
 pub const CHANGES_SCROLL: &str = "changes-scroll";
@@ -125,7 +121,10 @@ pub const GALLERY_SCROLL: &str = "gallery-scroll";
 pub const HOME_NEW_SESSION: &str = "home-new-session";
 pub const HOME_START: &str = "home-start";
 pub const SESSION_OPEN_TERMINAL: &str = "session-open-terminal";
+pub const PAGE_RUNNING_HEAD: &str = "page-running-head";
 pub const SESSION_BLANK: &str = "session-blank";
+pub const SESSION_FIRST: &str = "session-first";
+pub const SESSION_FIRST_WAITS: &str = "session-first-waits";
 pub const SESSION_QUESTION: &str = "session-question";
 pub const SESSION_DONE: &str = "session-done";
 pub const SESSION_THINKING: &str = "session-thinking";
@@ -261,7 +260,6 @@ pub fn qa_capture(id: EventId) -> ElementId {
     scoped("qa-capture", id.to_string())
 }
 pub const SESSION_RUN: &str = "session-run";
-pub const SESSION_CHECKS: &str = "session-checks";
 pub const QA_RESULT: &str = "qa-result";
 pub const PICTURE: &str = "picture";
 pub const RUNTIME_REQUESTS: &str = "runtime-requests";

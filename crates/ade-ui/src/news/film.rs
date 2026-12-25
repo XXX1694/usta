@@ -13,6 +13,7 @@ use crate::feather::{Mood, paint_at};
 use crate::fill as grounds;
 use crate::focus::Keyboard as _;
 use crate::motion::now;
+use crate::theme::layout;
 use crate::tokens::{news, radius};
 
 const PLAYS: u32 = 2;
@@ -59,6 +60,7 @@ pub(super) fn film(
         .border_color(cx.theme().border)
         .bg(cx.theme().background)
         .overflow_hidden()
+        .p(layout::HAIRLINE)
         .on_click(move |_, _, cx| {
             let since = now(cx);
             playing.update(cx, |playing, cx| {

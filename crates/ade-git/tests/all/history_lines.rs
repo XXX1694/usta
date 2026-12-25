@@ -1,6 +1,8 @@
+use std::collections::{HashMap, HashSet};
+
 use crate::support::Repo;
 use crate::support::log;
-use crate::support::log::{Script, assert_told_of_its_branches, look, read};
+use crate::support::log::{Reading, Script, assert_told_of_its_branches, look, read};
 use ade_git::{History, MOST_LANES, Part, View};
 
 fn row(history: &History, subject: &str) -> usize {
@@ -225,5 +227,33 @@ fn histories_with_more_lines_than_lanes_are_what_git_tells() {
     for seed in 21..=32 {
         let width = assert_all_of_it_is_what_git_tells(seed, &shape);
         assert!(width > MOST_LANES, "{seed} is not wide enough: {width}");
+    }
+}
+
+#[test]
+fn the_first_part_of_a_wide_history_ends_its_lines_where_git_does() {
+    let shape = Shape {
+        branches: 90,
+        steps: 1_200,
+        sides: 3,
+    };
+    for seed in 33..=35 {
+        let repo = Repo::empty();
+        let (script, _) = told_by_dice(&mut Dice(seed), &shape);
+        script.put_into(&repo.root);
+        repo.git(&["checkout", "--quiet", "-f", "b0"]);
+        let mut first = None;
+        ade_git::read_log(&repo.root, |part| first = Some(part)).unwrap();
+        let part = Reading::of(first.unwrap(), View::of_every_branch(), None);
+        assert!(!part.is_whole() && part.width() > MOST_LANES);
+        let theirs: HashMap<_, _> = log::told_by_git(&repo.root).into_iter().collect();
+        let drawn = log::drawn(&part);
+        let read: HashSet<_> = drawn.iter().map(|(commit, _)| commit).collect();
+        for (at, (commit, ours)) in drawn.iter().enumerate() {
+            let mut parents = theirs[commit].clone();
+            parents.retain(|parent| read.contains(parent));
+            assert_eq!(*ours, parents, "{seed}: row {at}");
+        }
+        log::assert_no_dot_under_a_line(&part);
     }
 }
