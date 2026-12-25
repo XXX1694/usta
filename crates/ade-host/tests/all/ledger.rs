@@ -14,7 +14,7 @@ use ade_host::wire::{LedgerIs, NotWritten, ToHost, ToWindow};
 use serde_json::json;
 
 use crate::house::House;
-use crate::window::{PATIENCE, Window, shell};
+use crate::window::{PATIENCE, Window};
 
 fn store(folder: &Path) -> Store {
     Store::open(&folder.join("usta.db")).unwrap()
@@ -238,5 +238,5 @@ async fn a_history_that_cannot_be_opened_costs_no_terminal() {
     };
     window.says(ToHost::Write(1, ask)).await;
     assert_eq!(written(&mut window, 1).await, Some(shut));
-    window.runs(shell("echo still here; read x")).await;
+    window.runs("echo still here; read x").await;
 }
