@@ -3,6 +3,7 @@ use std::fs;
 use ade_core::{AgentKind, Project};
 use ade_ui::cockpit::{CenterView, Choices};
 use ade_ui::terminal::TerminalView;
+use gpui_kit::component::input::RopeExt as _;
 use gpui_kit::{Entity, Modifiers, Pixels, Point, TestAppContext, VisualTestContext};
 
 use crate::support::{cockpit, frame, open, use_plain_shell, wait_until};
