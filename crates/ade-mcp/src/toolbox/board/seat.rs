@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use ade_board::{Doing, Seat};
 use ade_bridge::Caller;
-use ade_devices::live::{Calm, Live};
+use ade_devices::live::{Area, Calm, Live};
 use ade_devices::{Before, Device, DeviceError, Frame, Node, Setting, Target};
 
 use super::ledger::Ledger;
@@ -326,6 +326,16 @@ impl Seat for LaneSeat {
 
     fn still(&mut self) -> Result<Frame, String> {
         self.device().screenshot().map_err(said)
+    }
+
+    fn private(&mut self) -> Result<Vec<Area>, String> {
+        let sketch = self.device().sketch().map_err(said)?;
+        let private = sketch.parts().iter().filter(|part| part.is_private);
+        Ok(private.map(|part| part.area).collect())
+    }
+
+    fn mood(&mut self) -> String {
+        self.device().mood()
     }
 
     fn set(&mut self, setting: &Setting, app: &str) -> Result<Before, String> {

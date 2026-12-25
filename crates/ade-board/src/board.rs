@@ -58,6 +58,7 @@ pub(crate) struct Shared {
     stops: Mutex<HashMap<String, Arc<Going>>>,
     swept: AtomicBool,
     pages: AtomicUsize,
+    keeps_looks: AtomicBool,
 }
 
 #[derive(Clone)]
@@ -95,6 +96,7 @@ impl Board {
                 stops: Mutex::default(),
                 swept: AtomicBool::new(false),
                 pages: AtomicUsize::new(0),
+                keeps_looks: AtomicBool::new(false),
             }),
         }
     }
@@ -113,6 +115,10 @@ impl Board {
             shared.room = Room::checked_by(shared.limit, is_short);
         }
         self
+    }
+
+    pub fn keep_looks(&self, wanted: bool) {
+        self.shared.keeps_looks.store(wanted, Ordering::SeqCst);
     }
 
     pub fn state(&self) -> watch::Receiver<Arc<BoardState>> {
@@ -281,6 +287,10 @@ fn asked_for_values(scenario: &Scenario, values: &BTreeMap<String, String>) -> R
 }
 
 impl Shared {
+    pub(crate) fn keeps_looks(&self) -> bool {
+        self.keeps_looks.load(Ordering::SeqCst)
+    }
+
     fn announce(&self, going: &Going, owner: String, groups: &[Group]) {
         let steps = &going.scenario.steps;
         let lanes = groups

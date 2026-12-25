@@ -296,6 +296,10 @@ impl Device for DemoPhone {
         self.page().place_of(target)
     }
 
+    fn mood(&mut self) -> String {
+        format!("{:?}", self.phone.scene().look)
+    }
+
     fn set(&mut self, setting: &Setting, _: &str) -> Result<Before, DeviceError> {
         let was = self.phone.scene();
         match setting {

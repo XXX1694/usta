@@ -90,6 +90,10 @@ impl Device for Lent {
         self.device.is_loading()
     }
 
+    fn mood(&mut self) -> String {
+        self.device.mood()
+    }
+
     fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
         self.device.touch_size()
     }

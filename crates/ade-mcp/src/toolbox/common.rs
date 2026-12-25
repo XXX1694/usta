@@ -143,6 +143,11 @@ impl Device for Handle {
         self.looking().is_ok_and(|mut device| device.is_loading())
     }
 
+    fn mood(&mut self) -> String {
+        self.looking()
+            .map_or_else(|_| String::new(), |mut device| device.mood())
+    }
+
     fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
         self.looking()?.touch_size()
     }

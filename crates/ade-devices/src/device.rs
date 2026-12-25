@@ -96,6 +96,10 @@ pub trait Device: Send {
         Ok(Sketch::of(&tree, |node| place(node).map(Spot::from)))
     }
 
+    fn mood(&mut self) -> String {
+        String::new()
+    }
+
     fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
         Err(DeviceError::Refused(
             "this device does not take touches from the preview".to_owned(),
