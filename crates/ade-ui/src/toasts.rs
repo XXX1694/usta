@@ -132,6 +132,10 @@ pub fn dismiss_question(session: SessionId, cx: &mut App) {
     );
 }
 
+pub fn clear(cx: &mut App) {
+    drop_where(|_, _| true, cx);
+}
+
 pub fn of_session(session: SessionId) -> String {
     format!("session-{session}")
 }

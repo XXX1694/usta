@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
+use ade_words::{self as say, Tongue};
 use chrono::{DateTime, Utc};
 
 use crate::bus::BusEvent;
@@ -9,7 +10,6 @@ use crate::time;
 use crate::trace::{TraceEvent, TraceKind, TracePayload};
 
 const USTA: &str = "Usta";
-const UNSAVED: &str = "A part of this chat is not saved";
 
 struct Lost {
     row: EventId,
@@ -29,15 +29,12 @@ impl Lost {
     }
 
     fn told(&self, session: SessionId) -> TraceEvent {
-        let text = match self.lines.len() {
-            1 => "Usta could not save 1 line of this chat. It will be missing after a restart."
-                .to_owned(),
-            many => format!(
-                "Usta could not save {many} lines of this chat. They will be missing after a \
-                 restart."
-            ),
-        };
-        TraceEvent::new(session, Stage::Direct, USTA, TraceKind::Error, UNSAVED)
+        let lines = self.lines.len();
+        let (told, text) = say::said_in(Tongue::English, || {
+            let told = say::losses::a_part_is_not_saved();
+            (told, say::losses::lines_not_saved(lines))
+        });
+        TraceEvent::new(session, Stage::Direct, USTA, TraceKind::Error, told)
             .with_id(self.row)
             .with_payload(TracePayload::Text { text })
             .with_timestamps(self.since, Some(self.since))

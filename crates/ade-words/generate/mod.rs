@@ -1,0 +1,86 @@
+mod check;
+mod read;
+mod write;
+
+use std::collections::BTreeMap;
+
+const CHOICES: &str = "choices";
+pub const TONGUES: [&str; 3] = ["en", "ru", "kk"];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Text,
+    Count,
+    Spelled,
+    Choice(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Param {
+    pub name: String,
+    pub kind: Kind,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Piece {
+    Text(String),
+    Param { name: String, is_capital: bool },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Said {
+    Plain(Vec<Piece>),
+    Forms(BTreeMap<String, Vec<Piece>>),
+}
+
+#[derive(Clone, Debug)]
+pub struct Word {
+    pub area: String,
+    pub key: String,
+    pub line: usize,
+    pub with: Vec<Param>,
+    pub said: [Option<Said>; 3],
+    pub room: Option<Room>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Room {
+    pub px: u16,
+    pub face: String,
+}
+
+pub type Choices = BTreeMap<String, Vec<String>>;
+
+impl Word {
+    pub fn place(&self) -> String {
+        format!("words/{}.toml:{}: {}", self.area, self.line, self.key)
+    }
+
+    pub fn selector(&self) -> Option<&Param> {
+        self.with.iter().find(|param| param.kind != Kind::Text)
+    }
+}
+
+pub fn generated(files: &[(String, String)]) -> Result<String, Vec<String>> {
+    let mut mistakes = Vec::new();
+    let mut choices = Choices::new();
+    let mut words = Vec::new();
+    for (area, text) in files {
+        let read = match area == CHOICES {
+            true => read::choices(text).map(|read| choices.extend(read)),
+            false => read::words(area, text).map(|read| words.extend(read)),
+        };
+        if let Err(found) = read {
+            mistakes.extend(found);
+        }
+    }
+    mistakes.extend(
+        words
+            .iter()
+            .flat_map(|word| check::mistakes(word, &choices)),
+    );
+    match mistakes.is_empty() {
+        true => Ok(write::rust(&words, &choices)),
+        false => Err(mistakes),
+    }
+}
