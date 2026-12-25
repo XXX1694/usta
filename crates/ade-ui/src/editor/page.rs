@@ -330,9 +330,14 @@ impl Render for CodePage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let front = self.front().cloned();
         let in_front = self.desk.front().map(Path::to_owned);
-        self.cockpit.update(cx, |cockpit, cx| {
-            cockpit.has_in_front(in_front.as_deref(), cx);
-        });
+        if self.cockpit.read(cx).file_in_front() != in_front.as_deref() {
+            let cockpit = self.cockpit.clone();
+            cx.defer(move |cx| {
+                cockpit.update(cx, |cockpit, cx| {
+                    cockpit.has_in_front(in_front.as_deref(), cx);
+                });
+            });
+        }
         let blocks = front
             .as_ref()
             .map(|front| self.places_in(front, window, cx));
