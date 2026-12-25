@@ -1,3 +1,0 @@
-## Progress
-
-- 2026-12-25. **A test of the host left it stopped.** `who_becomes_another_program_while_the_host_reads_is_not_let_in` stops the host, writes a hello and a terminal to it, and lets it go on. A socket of macOS holds 8192 bytes. The terminal carried the whole environment of the machine, so where that is larger the write to a stopped host never ended and nobody let it go on. The terminal has no environment now, a write that does not fit fails with its size, and every step waits for what happened: the host is stopped, the program became another, the host noted down the refusal. The host goes on after the test in every case.
