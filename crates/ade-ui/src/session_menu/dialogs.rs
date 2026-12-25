@@ -49,6 +49,13 @@ pub(super) fn end(cockpit: &Entity<Cockpit>, id: SessionId, window: &mut Window,
     }
 }
 
+pub fn what_stays(cockpit: &Cockpit, id: SessionId) -> &'static str {
+    match cockpit.returns(id) {
+        true => say::session_menu::conversation_stays(),
+        false => say::session_menu::files_stay(),
+    }
+}
+
 pub(crate) fn end_after_a_question(
     cockpit: &Entity<Cockpit>,
     id: SessionId,
@@ -60,7 +67,7 @@ pub(crate) fn end_after_a_question(
         return;
     };
     let note = ask_to_end(view.ending(id, cx));
-    let note = note.unwrap_or_else(|| say::session_menu::conversation_stays().to_owned());
+    let note = note.unwrap_or_else(|| what_stays(view, id).to_owned());
     ask_and_end(cockpit, &session, note, window, cx);
 }
 
