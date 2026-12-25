@@ -41,7 +41,7 @@ impl Desk<'_> {
         self.pass(RESTED);
     }
 
-    fn top_of(&mut self, id: impl Into<ElementId>) -> Pixels {
+    pub(super) fn top_of(&mut self, id: impl Into<ElementId>) -> Pixels {
         let id = id.into();
         self.cx.update(|window, _| window.find(id).bounds().top())
     }

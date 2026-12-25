@@ -8,6 +8,7 @@ use ade_mcp::{Caller, Deed, News};
 use super::marks::{Mark, Tone};
 use super::pace::Next;
 use super::track::Shown;
+use crate::agent_look::sign_of;
 use crate::tokens::cursor::time;
 use play::{Play, agent, area, near, presses};
 
@@ -239,7 +240,19 @@ fn a_very_late_proof_hands_the_cursor_over() {
     let shown = play.after(MS);
     assert_eq!(shown.len(), 1);
     assert_eq!(shown[0].by.agent.as_deref(), Some("a1"));
-    assert_ne!(shown[0].sign, main[0].sign);
+    assert_eq!(shown[0].sign, main[0].sign, "alone it needs no colour");
+}
+
+#[test]
+fn an_agent_gets_a_sign_of_its_own_only_beside_another() {
+    let mut play = Play::new(false);
+    play.act(Some("a1"), Deed::Tap, Some(area(0.5, 0.2)), "Tap Search");
+    let alone = play.after(MS)[0].sign;
+    assert_eq!(alone, sign_of(None));
+    play.act(Some("b2"), Deed::Tap, Some(area(0.5, 0.7)), "Tap Euro");
+    let both = play.after(MS);
+    assert_eq!(both[0].sign, sign_of(Some("a1")));
+    assert_eq!(both[1].sign, sign_of(Some("b2")));
 }
 
 #[test]

@@ -87,8 +87,9 @@ fn a_green_pr_is_merged_after_one_question(cx: &mut TestAppContext) {
     }));
     click(ids::PR_MERGES, cx);
     wait_until(cx, "the word that it is merged", |cx| {
-        words_in(cx, ids::CHANGES_REVIEW) == "PR 42 merged"
+        label(cx, ids::CHANGES_REVIEW).as_deref() == Some("PR 42 merged")
     });
+    assert_eq!(words_in(cx, ids::CHANGES_REVIEW), "Merged into main");
     assert_eq!(server.heard("merge"), [format!("merge 42 Squash {HEAD}")]);
     let mut words: Vec<String> = Vec::new();
     for _ in 0..80 {
@@ -215,7 +216,7 @@ fn a_branch_that_could_not_be_deleted_is_told(cx: &mut TestAppContext) {
     desk.cockpit
         .update(cx, |cockpit, _| cockpit.look_at_the_pr_again(desk.session));
     wait_until(cx, "the word that it is merged", |cx| {
-        words_in(cx, ids::CHANGES_REVIEW) == "PR 42 merged"
+        label(cx, ids::CHANGES_REVIEW).as_deref() == Some("PR 42 merged")
     });
     *server.does.lock().unwrap() = Err(Lack::Moved);
     desk.cockpit.update(cx, |cockpit, cx| {

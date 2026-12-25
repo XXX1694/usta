@@ -1,14 +1,18 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use gpui_kit::Pixels;
 
 use super::shape::Shape;
 use crate::motion::Edge;
+use crate::tokens::commits::{JOINS, MEETS, MEETS_IN};
+use crate::tokens::ease_out;
 
 #[derive(Clone, Debug)]
 pub(super) struct Arriving {
     rows: usize,
     edge: Edge,
+    passed: Duration,
     before: Option<Arc<Shape>>,
 }
 
@@ -16,6 +20,7 @@ impl Arriving {
     pub(super) const NOTHING: Self = Self {
         rows: 0,
         edge: Edge::WHOLE,
+        passed: JOINS,
         before: None,
     };
 
@@ -24,6 +29,26 @@ impl Arriving {
             rows,
             edge,
             before: Some(before),
+            ..Self::NOTHING
+        }
+    }
+
+    pub(super) fn since(self, passed: Duration) -> Self {
+        Self { passed, ..self }
+    }
+
+    pub(super) fn joined(&self, at: usize) -> f32 {
+        match at < self.rows {
+            true => ease_out(self.passed.as_secs_f32() / JOINS.as_secs_f32()),
+            false => 1.0,
+        }
+    }
+
+    pub(super) fn ink_of_a_meeting(&self, at: usize) -> f32 {
+        let met = self.passed.saturating_sub(MEETS);
+        match at < self.rows {
+            true => (met.as_secs_f32() / MEETS_IN.as_secs_f32()).min(1.0),
+            false => 1.0,
         }
     }
 
@@ -73,6 +98,25 @@ mod tests {
             assert_eq!(settled.top(&after, at), after.top(at));
         }
         assert_eq!(settled.late(&after), (Pixels::ZERO, Pixels::ZERO));
+        assert_eq!((settled.joined(0), settled.ink_of_a_meeting(0)), (1.0, 1.0));
         assert_eq!(begins.late(&after), (ROW.px(), (ROW + NAMES).px()));
+    }
+
+    #[test]
+    fn a_merge_is_drawn_before_it_meets() {
+        let shape = Arc::new(Shape::with_names(6, &[]));
+        let comes = Arriving::new(1, Edge::WHOLE, shape);
+        let after = |millis| comes.clone().since(Duration::from_millis(millis));
+        assert_eq!(after(0).joined(0), 0.0);
+        assert!(after(200).joined(0) > 0.5);
+        assert_eq!(after(200).ink_of_a_meeting(0), 0.0, "the line comes first");
+        assert_eq!(
+            (after(340).joined(0), after(340).ink_of_a_meeting(0)),
+            (1.0, 1.0)
+        );
+        assert_eq!(
+            (after(0).joined(1), after(0).ink_of_a_meeting(1)),
+            (1.0, 1.0)
+        );
     }
 }

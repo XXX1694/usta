@@ -9,6 +9,22 @@ use crate::signal::Sign;
 
 const NAME_IN_A_SENTENCE: usize = 24;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum About {
+    You,
+    Night,
+    Away,
+    Working,
+    Queue,
+    Ready,
+}
+
+pub(super) type Sentences = Vec<(About, String)>;
+
+pub(super) fn joined<'a>(sentences: impl Iterator<Item = &'a str>) -> String {
+    sentences.collect::<Vec<_>>().join(" ")
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Stand {
     pub(super) waiting: usize,
@@ -86,35 +102,43 @@ impl Stand {
         }
     }
 
-    pub(super) fn said(&self, fits: impl Fn(&str) -> bool) -> (String, String) {
+    pub(super) fn said(&self, fits: impl Fn(&str) -> bool) -> Sentences {
         let named = self.told(true);
-        match fits(&[named.0.as_str(), &named.1].concat()) {
+        match fits(&joined(named.iter().map(|(_, said)| said.as_str()))) {
             true => named,
             false => self.told(false),
         }
     }
 
-    fn told(&self, is_named: bool) -> (String, String) {
+    fn told(&self, is_named: bool) -> Sentences {
         let the_ready_one = self.the_ready_one.as_deref().filter(|_| is_named);
         let first = match (self.waiting, self.is_empty) {
             (0, true) => say::home::nothing_is_running().to_owned(),
             (0, false) => say::home::nothing_needs_you().to_owned(),
             (many, _) => say::home::need_you(many),
         };
+        let first = (About::You, first);
+        if let Some((night, when)) = self.night {
+            return vec![first, (About::Night, night.told(when))];
+        }
         let working = (self.working > 0).then(|| say::home::at_work(self.working));
+        let away = self.away.told(is_named);
         let ready = match (self.ready, the_ready_one) {
+            _ if away.is_some() => None,
             (0, _) => None,
             (1, Some(name)) => Some(say::home::one_is_ready(name)),
             (many, _) => Some(say::home::are_ready(many)),
         };
-        if let Some((night, when)) = self.night {
-            return (first, format!(" {}", night.told(when)));
-        }
-        let away = self.away.told(is_named);
-        let ready = ready.filter(|_| away.is_none());
         let queued = (self.queued > 0).then(|| say::queue::so_many_in_the_queue(self.queued));
-        let rest = away.into_iter().chain(working).chain(queued).chain(ready);
-        (first, rest.map(|part| format!(" {part}")).collect())
+        let rest = [
+            (About::Away, away),
+            (About::Working, working),
+            (About::Queue, queued),
+            (About::Ready, ready),
+        ];
+        let rest = rest.into_iter();
+        let rest = rest.filter_map(|(about, said)| Some((about, said?)));
+        std::iter::once(first).chain(rest).collect()
     }
 }
 
@@ -123,6 +147,10 @@ mod tests {
     use ade_words::{Tongue, said_in};
 
     use super::*;
+
+    fn whole(sentences: &Sentences) -> String {
+        joined(sentences.iter().map(|(_, said)| said.as_str()))
+    }
 
     fn told_in(room: usize, stand: (usize, usize, usize), tongue: Tongue) -> String {
         let (waiting, working, ready) = stand;
@@ -137,8 +165,7 @@ mod tests {
             night: None,
         };
         let fits = |whole: &str| whole.chars().count() <= room;
-        let (first, second) = said_in(tongue, || stand.said(fits));
-        first + &second
+        whole(&said_in(tongue, || stand.said(fits)))
     }
 
     #[test]
@@ -205,8 +232,7 @@ mod tests {
                 is_empty: false,
             };
             let fits = |whole: &str| whole.chars().count() <= room;
-            let (first, second) = said_in(tongue, || stand.said(fits));
-            first + &second
+            whole(&said_in(tongue, || stand.said(fits)))
         };
         assert_eq!(
             told(3, news(2, 1), 200, Tongue::English),
@@ -249,9 +275,9 @@ mod tests {
             night: Some((night, When::Overnight)),
             is_empty: false,
         };
-        let (first, second) = said_in(Tongue::Russian, || stand.said(|_| true));
+        let said = said_in(Tongue::Russian, || stand.said(|_| true));
         assert_eq!(
-            first + &second,
+            whole(&said),
             "Две сессии ждут вас. За ночь готово 3 из 8, проверено 2."
         );
     }
