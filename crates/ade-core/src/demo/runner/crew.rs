@@ -1,3 +1,4 @@
+use ade_words::Told;
 use serde_json::json;
 
 use super::{Runner, stage_of};
@@ -23,7 +24,9 @@ impl Runner {
         self.duty = self.sent(role, text);
         self.session.stage = stage_of(role);
         self.session.agent_status = AgentStatus::Working;
-        self.session.activity = self.duty.activity.as_ref().map(ActivityItem::line);
+        if let Some(activity) = &self.duty.activity {
+            self.session.does(activity.line());
+        }
         self.publish_session();
     }
 
@@ -85,7 +88,7 @@ impl Runner {
             activity.text = text.to_owned();
         }
         activity.set_state(state);
-        self.session.activity = Some(activity.line());
+        self.session.does(activity.line());
         self.bus.publish_activity(activity);
     }
 
@@ -118,10 +121,7 @@ impl Runner {
 
     fn count_working(&mut self, working: usize) {
         self.session.waits_for_subagents = true;
-        self.session.activity = Some(match working {
-            1 => "1 subagent working".to_owned(),
-            many => format!("{many} subagents working"),
-        });
+        self.session.does(Told::SubagentsWorking { n: working });
         self.publish_session();
     }
 }

@@ -92,10 +92,10 @@ pub fn open_from(
 
 pub fn show(form: Entity<NewSessionForm>, window: &mut Window, cx: &mut App) {
     let opened = form.clone();
-    window.open_dialog(cx, move |dialog, _, cx| {
+    window.open_dialog(cx, move |dialog, window, cx| {
         let (confirmed, dismissed) = (form.clone(), form.clone());
         let answers = form.update(cx, |form, cx| form.answers(cx));
-        dialogs::form(dialog, say::commands::new_session(), cx)
+        dialogs::form(dialog, say::commands::new_session(), window, cx)
             .on_ok(move |_, window, cx| {
                 confirmed.update(cx, |form, cx| form.confirm(window, cx));
                 false

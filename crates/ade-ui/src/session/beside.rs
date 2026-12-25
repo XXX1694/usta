@@ -1,17 +1,22 @@
 use ade_core::{EventId, UserReply};
+use ade_words as say;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, EventEmitter, ListOffset, Pixels, Window, div, px};
+use gpui_kit::{
+    AnyElement, App, Context, EventEmitter, FontWeight, ListOffset, Pixels, Window, div, px,
+};
 
 use super::SessionView;
 use super::pages::Place;
 use crate::cockpit::PanelTab;
+use crate::fill;
 use crate::ids;
+use crate::team::measure::width_of;
+use crate::tokens::{face, press, space};
 use crate::widgets::ROW_GROUP;
 use crate::words::Words as _;
 
-const SHOW_THE_TEAM: &str = "Show the team";
 const MOST_OF_A_CARD: f32 = 0.6;
 
 pub struct CardsMoved;
@@ -24,16 +29,28 @@ impl SessionView {
         let is_in_sight = cockpit.panel_shown() && cockpit.panel_tab() == PanelTab::Team;
         cockpit.team().filter(|_| !is_in_sight)?;
         let button = Button::new(ids::SESSION_TEAM)
-            .label(SHOW_THE_TEAM)
+            .label(say::crew::show_the_team())
             .word(cx.theme().muted_foreground, cx)
             .on_click(cx.listener(|this, _, _, cx| {
                 cx.stop_propagation();
                 this.cockpit.update(cx, |cockpit, cx| cockpit.show_team(cx));
             }));
+        let ground = fill::hover(cx);
         let way = div().flex_none().child(button).when(!open, |way| {
-            way.invisible().group_hover(ROW_GROUP, |way| way.visible())
+            way.absolute()
+                .right(space::S2)
+                .pl(space::S2)
+                .bg(ground)
+                .invisible()
+                .group_hover(ROW_GROUP, |way| way.visible())
         });
         Some(way.into_any_element())
+    }
+
+    pub(super) fn width_of_the_way(&self, window: &Window, cx: &App) -> Pixels {
+        let words = say::crew::show_the_team();
+        let words = width_of(words, face::BODY.px(), FontWeight::MEDIUM, window, cx);
+        px(words) + press::PAD * 2.
     }
 
     pub fn go_to(&mut self, key: EventId, cx: &mut Context<Self>) -> bool {

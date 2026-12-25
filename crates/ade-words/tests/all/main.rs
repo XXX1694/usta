@@ -3,6 +3,7 @@
 #[path = "../../../ade-core/tests/shared/source.rs"]
 mod source;
 
+mod facts;
 mod generator;
 mod numbers;
 mod outside;

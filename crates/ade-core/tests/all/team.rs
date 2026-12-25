@@ -1,7 +1,7 @@
 use ade_core::team::Member;
 use ade_core::{
-    Delivery, EventId, Party, PermissionDecision, Picture, SUBAGENT_WROTE, Standing, TraceKind,
-    TracePayload, WordKind,
+    Delivery, EventId, Party, PermissionDecision, Picture, Standing, TraceKind, TracePayload,
+    WordKind,
 };
 use chrono::TimeDelta;
 use serde_json::json;
@@ -207,7 +207,7 @@ fn words_of_a_subagent_to_the_main_agent_are_a_message_and_not_its_end() {
     let one = crew.launch(json!({ "description": "Add sub" }));
     let half = crew
         .turn
-        .event(TraceKind::Subagent, SUBAGENT_WROTE)
+        .event(TraceKind::Subagent, "Message from a subagent")
         .with_payload(TracePayload::Text {
             text: "Half way there.".to_owned(),
         });

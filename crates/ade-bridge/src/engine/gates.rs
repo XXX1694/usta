@@ -4,9 +4,12 @@ mod rows;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use ade_core::{AgentStatus, EventBus, EventId, GateStatus, TraceEvent, TraceKind, TracePayload};
+use ade_core::{
+    AgentStatus, EventBus, EventId, GateStatus, Line, TraceEvent, TraceKind, TracePayload,
+};
 use ade_project::Gates;
 use ade_project::gates::{FilesState, Progress, Report};
+use ade_words::Told;
 use serde_json::json;
 use tokio::task::JoinHandle;
 
@@ -20,9 +23,6 @@ pub(crate) use checks::Checks;
 use rows::{could_not_run, not_run_again, settled, still_failing};
 
 const SUMMARY: usize = 120;
-const FINISHED: &str = "Finished";
-const FIXING: &str = "Fixing what the checks found";
-const STOPPED: &str = "Checks stopped";
 const TRIES_BEFORE_THINKING: u32 = 3;
 const LOGS: &str = "usta-checks";
 const THINK_AGAIN: &str = "This is the second fix in a row that did not make the same check pass. \
@@ -83,7 +83,7 @@ pub(super) struct GateRun {
     task: JoinHandle<()>,
     looked: TraceEvent,
     rows: HashMap<String, TraceEvent>,
-    said: String,
+    said: Line,
 }
 
 impl Live {
@@ -106,7 +106,7 @@ impl Live {
         let said = last
             .map(|last| said_line(last, SUMMARY))
             .filter(|said| !said.is_empty())
-            .unwrap_or_else(|| FINISHED.to_owned());
+            .map_or_else(|| Told::Finished.into(), Line::from);
         let checkable = self.crew.line().is_none();
         let Some(project) = self.session.project_id.filter(|_| checkable) else {
             let _ = answer.send(None);
@@ -143,7 +143,7 @@ impl Live {
             Step::Nothing => {
                 let said = self.gate.as_ref().map(|run| run.said.clone());
                 self.drop_checks(bus);
-                self.end_turn(said.unwrap_or_else(|| FINISHED.to_owned()));
+                self.end_turn(said.unwrap_or_else(|| Told::Finished.into()));
             }
             Step::Unchanged(plan) => {
                 if let Some(mut run) = self.gate.take() {
@@ -159,7 +159,12 @@ impl Live {
             }
             Step::Progress(Progress::Started(check)) => {
                 let row = self
-                    .trace(TraceKind::GateCheck, format!("Checking {}", check.name))
+                    .trace(
+                        TraceKind::GateCheck,
+                        Told::CheckRuns {
+                            name: check.name.clone(),
+                        },
+                    )
                     .with_payload(TracePayload::Gate {
                         check: check.name.clone(),
                         command: check.run.clone(),
@@ -171,7 +176,9 @@ impl Live {
                     run.rows.insert(check.name.clone(), row);
                 }
                 self.session.gate_status = GateStatus::Running;
-                self.working(format!("Checking: {}", check.name));
+                self.working(Told::Checking {
+                    name: check.name.clone(),
+                });
             }
             Step::Progress(Progress::Finished(checked)) => {
                 let started = self
@@ -201,8 +208,8 @@ impl Live {
                         self.turn = Turn::Over;
                         self.session.gate_status = GateStatus::Failed;
                         self.session.agent_status = AgentStatus::GateFailed;
-                        self.session.activity = Some(run.said);
-                        self.session.attention = Some(could_not_run(&report));
+                        self.session.does(run.said);
+                        self.session.asks_for(could_not_run(&report));
                     }
                     return;
                 };
@@ -216,13 +223,14 @@ impl Live {
                         &mut run,
                         Some(json!({ "decision": "block", "reason": failures })),
                     );
-                    self.working(FIXING);
+                    self.working(Told::FixingChecks);
                 } else {
                     release(&mut run, None);
                     self.turn = Turn::Over;
                     self.session.agent_status = AgentStatus::GateFailed;
-                    self.session.activity = Some(run.said);
-                    self.session.attention = Some(still_failing(&report, self.gate_tries));
+                    self.session.does(run.said);
+                    self.session
+                        .asks_for(still_failing(&report, self.gate_tries));
                 }
             }
         }
@@ -231,7 +239,7 @@ impl Live {
     pub(super) fn checks_abandoned(&mut self, visit: &Visit, bus: &EventBus) {
         if self.gate.as_ref().is_some_and(|run| run.visit == *visit) {
             self.drop_checks(bus);
-            self.end_turn(STOPPED);
+            self.end_turn(Told::ChecksStopped);
         }
     }
 

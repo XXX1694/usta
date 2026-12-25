@@ -6,7 +6,8 @@ use gpui_kit::base::MotionReveal;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Role as Aria, SharedString, TestSupportExt, Window, div,
+    AnyElement, App, Context, Div, FontWeight, Pixels, Role as Aria, SharedString, TestSupportExt,
+    Window, div,
 };
 
 use super::super::SessionView;
@@ -14,22 +15,36 @@ use super::super::subagent::inside;
 use super::super::walk::Spot;
 use super::disc::{closed_width, disc, flown, icon_of, origin, placed, stand};
 use super::row::{Shown, line};
-use super::told::{self, Head};
+use super::told::{self, Form, Head};
 use crate::fill;
 use crate::ids;
 use crate::motion::{Edge, now};
-use crate::tokens::{Type, crew, inner_ring, radius, space};
+use crate::team::measure::width_of;
+use crate::tokens::{Type, crew, face, inner_ring, radius, size, space};
 use crate::widgets::{ROW_GROUP, inline_icon};
 
-fn words(head: Head, edge: Edge, cx: &App) -> Div {
+fn fits(head: &Head, room: f32, window: &Window, cx: &App) -> bool {
+    let wide = |text: &str, weight| width_of(text, face::BODY.px(), weight, window, cx);
+    let quiet = wide(&format!("{},", head.quiet), FontWeight::NORMAL);
+    let failed = head.failed.as_deref().unwrap_or_default();
+    let failed = wide(failed, FontWeight::NORMAL);
+    let gaps = f32::from(space::S2 * 3. + size::ICON_SM);
+    wide(&head.bright, FontWeight::MEDIUM) + quiet + failed + gaps <= room
+}
+
+fn words(lead: EventId, head: Head, edge: Edge, cx: &App) -> impl IntoElement + Styled + use<> {
     let theme = cx.theme();
     let is_failed = head.failed.is_some();
-    let comma = if is_failed && !head.quiet.is_empty() {
-        ","
-    } else {
-        ""
+    let (after_the_names, after_the_rest) = match (is_failed, head.quiet.is_empty()) {
+        (true, true) => (",", ""),
+        (true, false) => ("", ","),
+        (false, _) => ("", ""),
     };
+    let seen = head.in_words();
     h_flex()
+        .id(ids::crew_told(lead))
+        .aria_label(seen)
+        .test_support()
         .min_w_0()
         .gap(space::S2)
         .type_body()
@@ -37,7 +52,10 @@ fn words(head: Head, edge: Edge, cx: &App) -> Div {
             div()
                 .flex_none()
                 .font_medium()
-                .child(SharedString::from(head.many)),
+                .child(SharedString::from(format!(
+                    "{}{after_the_names}",
+                    head.bright
+                ))),
         )
         .when(!head.quiet.is_empty(), |line| {
             line.child(
@@ -45,7 +63,10 @@ fn words(head: Head, edge: Edge, cx: &App) -> Div {
                     .min_w_0()
                     .truncate()
                     .text_color(theme.muted_foreground)
-                    .child(SharedString::from(format!("{}{comma}", head.quiet))),
+                    .child(SharedString::from(format!(
+                        "{}{after_the_rest}",
+                        head.quiet
+                    ))),
             )
         })
         .children(head.failed.map(|failed| {
@@ -96,20 +117,42 @@ pub(in super::super) fn block(
         .iter()
         .map(|member| view.shown_member(ix, member, cx))
         .collect();
-    let standings: Vec<_> = shown.iter().map(|member| member.standing).collect();
-    let head = told::head(&standings);
-    let label = [
-        Some(head.many.clone()),
-        Some(head.quiet.clone()),
-        head.failed.clone(),
-    ];
-    let label: Vec<String> = label
-        .into_iter()
-        .flatten()
-        .filter(|it| !it.is_empty())
+    let named = shown.iter().filter(|member| member.counts);
+    let named = named.map(|member| (member.name.clone(), member.standing));
+    let named: Vec<told::Named> = named.collect();
+    let is_bright = told::is_told_brightly(&named);
+    let mut stood = 0;
+    let slots: Vec<Option<usize>> = shown
+        .iter()
+        .map(|member| {
+            let is_named = member.counts && is_bright(member.standing);
+            let slot = (is_named && stood < crew::MOST).then_some(stood);
+            stood += usize::from(slot.is_some());
+            slot
+        })
         .collect();
-    let beside = closed_width(members.len()) + space::S2;
+    let beside = closed_width(stood) + space::S2;
     let is_the_last = view.is_of_the_latest_team(lead, cx);
+    let way = is_the_last
+        .then(|| view.way_to_the_team(is_open, cx))
+        .flatten();
+    let taken = match (&way, is_open) {
+        (Some(_), true) => view.width_of_the_way(window, cx),
+        (_, true) => Pixels::ZERO,
+        (_, false) => beside,
+    };
+    let room = f32::from(view.sheet().measure(view.room.get()) - taken);
+    let is_sure = shown.iter().all(|member| member.counts);
+    let forms = Form::FROM_THE_WIDEST.iter();
+    let forms = forms.filter(|form| is_sure || !form.names_the_workers());
+    let mut heads = forms.map(|form| told::head(&named, *form));
+    let head = heads
+        .find(|head| fits(head, room, window, cx))
+        .unwrap_or_else(|| told::head(&named, Form::Least));
+    let spoken = match is_sure {
+        true => told::spoken(&named),
+        false => told::head(&named, Form::Counts).in_words(),
+    };
     let hover = fill::hover(cx);
     let ring = inner_ring(cx.theme().ring);
     let spot = Spot::Crew(lead);
@@ -124,17 +167,13 @@ pub(in super::super) fn block(
         .rounded(radius::MD)
         .cursor_pointer()
         .role(Aria::Button)
-        .aria_label(label.join(", "))
+        .aria_label(spoken)
         .aria_expanded(is_open)
         .hover(move |row| row.bg(hover))
         .when(view.rings(spot, window), |row| row.shadow(ring))
         .on_click(cx.listener(move |this, _, _, cx| this.toggle_crew(lead, ix, cx)))
-        .child(words(head, edge, cx).flex_1())
-        .children(
-            is_the_last
-                .then(|| view.way_to_the_team(is_open, cx))
-                .flatten(),
-        )
+        .child(words(lead, head, edge, cx).flex_1())
+        .children(way)
         .children(view.sighted(spot))
         .test_support();
     let is_whole = edge == Edge::WHOLE;
@@ -175,11 +214,11 @@ pub(in super::super) fn block(
         let mut is_coming = false;
         let signs: Vec<Div> = members
             .iter()
-            .enumerate()
-            .map(|(at, member)| {
+            .zip(slots)
+            .map(|(member, slot)| {
                 let came = view.came(member.key(), cx);
                 is_coming |= came != Edge::WHOLE;
-                let flown = flown(places, member.key(), at, came, edge);
+                let flown = flown(places, member.key(), slot, came, edge);
                 placed(disc(icon_of(member), cx), &flown)
             })
             .collect();

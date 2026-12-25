@@ -11,7 +11,7 @@ mod ground;
 mod head;
 mod keys;
 mod line;
-mod measure;
+pub(crate) mod measure;
 mod opening;
 mod page;
 mod paint;
@@ -26,6 +26,7 @@ mod telling;
 mod tree;
 mod view;
 mod who;
+mod whole;
 mod wires;
 mod words;
 

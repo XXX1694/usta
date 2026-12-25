@@ -12,6 +12,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, SharedString, Task, TestSupportExt, Window, div};
 
 use crate::cockpit::Cockpit;
+use crate::text_size::within;
 use crate::theme::layout;
 use crate::tokens::{Type, radius, space};
 use crate::{ids, shortcuts};
@@ -37,9 +38,9 @@ pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
     }
     let palette = cx.new(|cx| Palette::new(cockpit.clone(), window, cx));
     let state = palette.read(cx).state.clone();
-    window.open_dialog(cx, move |dialog, _, _| {
+    window.open_dialog(cx, move |dialog, window, _| {
         dialog
-            .w(layout::PALETTE_WIDTH)
+            .w(within(layout::PALETTE_WIDTH, window))
             .rounded(radius::LG)
             .close_button(false)
             .p_0()

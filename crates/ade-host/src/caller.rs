@@ -1,9 +1,9 @@
 use std::collections::BTreeSet;
 use std::os::fd::AsRawFd;
+use std::path::Path;
 
-use tokio::net::UnixStream;
-
-use crate::processes::{descends_from, session_of};
+use crate::processes::{comes_from, is_named_as_a_host, is_run_from};
+use crate::signature;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum Stranger {
@@ -15,65 +15,128 @@ pub(crate) enum Stranger {
     OfAnAgent,
     #[error("a program that Usta did not sign")]
     Unsigned,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Caller {
-    process: u32,
-    token: Option<Token>,
+    #[error("another program than the one that knocked")]
+    Changed,
+    #[error("who does not say hello first")]
+    Silent,
 }
 
 pub(crate) type Token = [u32; 8];
 
-pub(crate) fn is_the_same_user(stream: &UnixStream) -> bool {
-    let own = unsafe { libc::geteuid() };
-    stream.peer_cred().is_ok_and(|peer| peer.uid() == own)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Peer {
+    process: u32,
+    user: u32,
+    token: Option<Token>,
 }
 
-impl Caller {
-    pub(crate) fn of(stream: &UnixStream) -> Result<Self, Stranger> {
-        if !is_the_same_user(stream) {
-            return Err(Stranger::AnotherUser);
-        }
-        let process = stream.peer_cred().ok().and_then(|peer| peer.pid());
-        let process = process.and_then(|process| u32::try_from(process).ok());
-        Ok(Self {
-            process: process.ok_or(Stranger::Gone)?,
-            token: token_of(stream),
+impl Peer {
+    pub(crate) fn of(stream: &impl AsRawFd) -> Option<Self> {
+        let socket = stream.as_raw_fd();
+        Some(Self {
+            process: asked::process_of(socket)?,
+            user: asked::user_of(socket)?,
+            token: asked::token_of(socket),
         })
     }
 
-    pub(crate) fn may_speak(&self, terminals: &BTreeSet<u32>) -> Result<(), Stranger> {
-        let session = session_of(self.process).ok_or(Stranger::Gone)?;
-        let own = std::process::id();
-        if terminals.contains(&session) || (self.process != own && descends_from(self.process, own))
-        {
+    #[cfg(test)]
+    pub(crate) fn token(self) -> Option<Token> {
+        self.token
+    }
+
+    fn is_this_program(self) -> bool {
+        self.process == std::process::id()
+    }
+
+    fn is_the_same_user(self) -> bool {
+        self.user == unsafe { libc::geteuid() }
+    }
+
+    pub(crate) fn may_speak(self, terminals: &BTreeSet<u32>) -> Result<(), Stranger> {
+        if !self.is_the_same_user() {
+            return Err(Stranger::AnotherUser);
+        }
+        let host = std::process::id();
+        if !self.is_this_program() && comes_from(self.process, host, terminals)? {
             return Err(Stranger::OfAnAgent);
         }
-        if crate::signature::is_wrong(self.token) {
+        if signature::is_wrong(self.token) {
             return Err(Stranger::Unsigned);
         }
         Ok(())
     }
+
+    pub(crate) fn is_the_host(self, program: Option<&Path>) -> bool {
+        let is_known = match program {
+            _ if self.is_this_program() => true,
+            Some(program) => is_run_from(self.process, program),
+            None => is_named_as_a_host(self.process),
+        };
+        self.is_the_same_user() && is_known && !signature::is_wrong(self.token)
+    }
 }
 
 #[cfg(target_os = "macos")]
-pub(crate) fn token_of(stream: &impl AsRawFd) -> Option<Token> {
-    let mut token = Token::default();
-    let mut length = libc::socklen_t::try_from(size_of::<Token>()).ok()?;
-    let read = unsafe {
-        libc::getsockopt(
-            stream.as_raw_fd(),
-            libc::SOL_LOCAL,
-            libc::LOCAL_PEERTOKEN,
-            token.as_mut_ptr().cast(),
-            &raw mut length,
-        )
-    };
-    (read == 0).then_some(token)
+mod asked {
+    use std::os::fd::RawFd;
+
+    use super::Token;
+
+    fn read<T: Default>(socket: RawFd, name: libc::c_int) -> Option<T> {
+        let mut told = T::default();
+        let mut length = libc::socklen_t::try_from(size_of::<T>()).ok()?;
+        let into = (&raw mut told).cast();
+        let read =
+            unsafe { libc::getsockopt(socket, libc::SOL_LOCAL, name, into, &raw mut length) };
+        (read == 0).then_some(told)
+    }
+
+    pub(super) fn process_of(socket: RawFd) -> Option<u32> {
+        let process = read::<libc::pid_t>(socket, libc::LOCAL_PEERPID)?;
+        u32::try_from(process).ok().filter(|process| *process > 0)
+    }
+
+    pub(super) fn user_of(socket: RawFd) -> Option<u32> {
+        let (mut user, mut group) = (0, 0);
+        let read = unsafe { libc::getpeereid(socket, &raw mut user, &raw mut group) };
+        (read == 0).then_some(user)
+    }
+
+    pub(super) fn token_of(socket: RawFd) -> Option<Token> {
+        read(socket, libc::LOCAL_PEERTOKEN)
+    }
 }
 
 #[cfg(not(target_os = "macos"))]
-pub(crate) fn token_of(_: &impl AsRawFd) -> Option<Token> {
-    None
+mod asked {
+    use std::os::fd::RawFd;
+
+    use super::Token;
+
+    fn peer(socket: RawFd) -> Option<libc::ucred> {
+        let mut told = libc::ucred {
+            pid: 0,
+            uid: 0,
+            gid: 0,
+        };
+        let mut length = libc::socklen_t::try_from(size_of::<libc::ucred>()).ok()?;
+        let into = (&raw mut told).cast();
+        let name = libc::SO_PEERCRED;
+        let read =
+            unsafe { libc::getsockopt(socket, libc::SOL_SOCKET, name, into, &raw mut length) };
+        (read == 0).then_some(told)
+    }
+
+    pub(super) fn process_of(socket: RawFd) -> Option<u32> {
+        u32::try_from(peer(socket)?.pid).ok()
+    }
+
+    pub(super) fn user_of(socket: RawFd) -> Option<u32> {
+        peer(socket).map(|peer| peer.uid)
+    }
+
+    pub(super) fn token_of(_: RawFd) -> Option<Token> {
+        None
+    }
 }

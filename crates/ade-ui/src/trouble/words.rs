@@ -235,7 +235,7 @@ where
             format!("{model} limit, resets {}", until(at, now, zone))
         }
         (Cause::Limit(_), Some(at)) => format!("Limit, resets {}", until(at, now, zone)),
-        (cause, _) => cause.brief().to_owned(),
+        (cause, _) => cause.said(),
     })
 }
 

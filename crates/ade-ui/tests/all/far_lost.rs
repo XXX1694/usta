@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{BusEvent, EventBus, TraceKind, TracePayload, WindowId};
-use ade_host::wire::{PROTOCOL, Refusal, ToHost, ToWindow, Welcome};
+use ade_host::wire::{Challenge, PROTOCOL, Refusal, ToHost, ToWindow, Welcome};
 use ade_host::{BUILD, Frame, Link, Place};
 use ade_ui::{ids, toasts};
 use gpui_kit::TestAppContext;
@@ -27,8 +27,13 @@ async fn takes_no_answer(door: UnixListener) {
         pid: std::process::id(),
         terminals: Vec::new(),
         heard: 0,
+        refused: Vec::new(),
         ledger: Default::default(),
     };
+    let challenge = Challenge {
+        number: "7f".to_owned(),
+    };
+    says(&mut stream, ToWindow::Challenge(challenge)).await;
     while let Ok(Some(frame)) = Frame::read(&mut stream).await {
         match ToHost::read(&frame).unwrap() {
             Some(ToHost::Hello(_)) => says(&mut stream, ToWindow::Welcome(welcome.clone())).await,

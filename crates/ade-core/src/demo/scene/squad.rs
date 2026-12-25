@@ -109,7 +109,7 @@ impl Teller {
         }
         self.publish(card, 0);
         self.session.agent_status = AgentStatus::Working;
-        self.session.attention = None;
+        self.session.asks_for_nothing();
     }
 
     pub(super) fn hands_in(&mut self, at: usize, text: &'static str, tokens: u64) {

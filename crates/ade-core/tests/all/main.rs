@@ -2,6 +2,8 @@
 
 #[path = "../shared/own_process.rs"]
 mod own_process;
+#[path = "../shared/source.rs"]
+mod source;
 
 mod alone;
 mod asked;
@@ -15,7 +17,9 @@ mod crossing;
 mod deeds;
 mod demo;
 mod demo_replies;
+mod doing;
 mod drawings;
+mod facts;
 mod held_time;
 mod journal;
 mod journal_calls;
@@ -53,3 +57,4 @@ mod timeline_labels;
 mod timeline_outputs;
 mod trouble;
 mod whole;
+mod wishes;

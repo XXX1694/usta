@@ -69,15 +69,15 @@ async fn while_subagents_work_nothing_is_checked_and_the_session_stays_working()
     assert_eq!(stopped.gate_status, GateStatus::NotRun);
     assert_eq!(stopped.agent_status, AgentStatus::Working);
     assert!(!stopped.main_agent_works());
-    assert_eq!(stopped.activity.as_deref(), Some("2 subagents working"));
+    assert_eq!(stopped.activity.as_deref(), Some("2 agents at work"));
 
     let moved = rig
         .told("PreToolUse", by(A, bash("toolu_a", "make all")))
         .await;
-    assert_eq!(moved.activity.as_deref(), Some("2 subagents working"));
+    assert_eq!(moved.activity.as_deref(), Some("2 agents at work"));
 
     let left = rig.told("SubagentStop", by(A, json!({}))).await;
-    assert_eq!(left.activity.as_deref(), Some("1 subagent working"));
+    assert_eq!(left.activity.as_deref(), Some("1 agent at work"));
     let reading = rig.told("UserPromptSubmit", report(A)).await;
     assert!(reading.main_agent_works());
     let (status, _) = rig.stops("One is back.", &[subagent(B)]).await;
