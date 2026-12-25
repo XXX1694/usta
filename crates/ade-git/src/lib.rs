@@ -43,6 +43,7 @@ mod snag;
 mod snapshot;
 mod staged;
 mod taken_out;
+mod trust;
 mod undo;
 mod usage;
 mod watch;
@@ -97,4 +98,5 @@ pub use snapshot::{
 };
 pub use staged::{ToCommit, to_commit};
 pub use taken_out::TakenOut;
+pub use trust::{FolderCommand, keep_trust_in, trust, untrusted_commands};
 pub use watch::{Watch, watch};

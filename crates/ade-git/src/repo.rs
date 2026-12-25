@@ -4,8 +4,15 @@ use gix::bstr::{BStr, ByteSlice};
 
 use crate::error::GitError;
 use crate::run;
+use crate::trust::{self, Place};
 
 pub(crate) fn open(path: &Path) -> Result<gix::Repository, GitError> {
+    let repo = found(path)?;
+    trust::allows(&Place::of(&repo))?;
+    Ok(repo)
+}
+
+pub(crate) fn found(path: &Path) -> Result<gix::Repository, GitError> {
     let options = if run::isolated() {
         gix::open::Options::isolated()
     } else {
@@ -23,7 +30,7 @@ pub(crate) fn open(path: &Path) -> Result<gix::Repository, GitError> {
 }
 
 pub fn root_of(folder: &Path) -> Option<PathBuf> {
-    root(&open(folder).ok()?).ok()
+    root(&found(folder).ok()?).ok()
 }
 
 pub(crate) fn root(repo: &gix::Repository) -> Result<PathBuf, GitError> {

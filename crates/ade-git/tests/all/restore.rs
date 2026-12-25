@@ -138,7 +138,7 @@ fn what_cannot_be_put_back_is_named_and_can_be_brought_back_later() {
     repo.write("zebra.txt", "one\n");
     repo.commit_all("two files");
     let writes = "[ -e .git/wrote ] || { echo agent > again.txt; echo more >> zebra.txt; touch .git/wrote; }; cat";
-    repo.git(&["config", "filter.agent.smudge", writes]);
+    repo.runs("filter.agent.smudge", writes);
     repo.write("again.txt", "words of the person\n");
     repo.write("middle.txt", "one and a half\n");
     repo.write("zebra.txt", "two\n");

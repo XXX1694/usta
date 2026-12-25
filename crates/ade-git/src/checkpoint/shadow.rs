@@ -116,8 +116,8 @@ impl Shadow {
         self.own.join(name)
     }
 
-    fn command(&self, arguments: &[&str], index: &str, borrows: bool) -> Command {
-        let mut command = Git::at(&self.root).prepared(arguments);
+    fn command(&self, arguments: &[&str], index: &str, borrows: bool) -> Result<Command, GitError> {
+        let mut command = Git::at(&self.root).prepared(arguments)?;
         command
             .env("GIT_DIR", &self.own)
             .env("GIT_WORK_TREE", &self.root)
@@ -126,20 +126,20 @@ impl Shadow {
         if borrows {
             command.env("GIT_ALTERNATE_OBJECT_DIRECTORIES", quoted(&self.theirs));
         }
-        command
+        Ok(command)
     }
 
     pub(super) fn run(&self, arguments: &[&str], input: &[u8]) -> Result<Vec<u8>, GitError> {
-        finished(self.command(arguments, INDEX, true), arguments, input)
+        finished(self.command(arguments, INDEX, true)?, arguments, input)
     }
 
     pub(super) fn run_aside(&self, arguments: &[&str], input: &[u8]) -> Result<Vec<u8>, GitError> {
-        let command = self.command(arguments, RETURN_INDEX, true);
+        let command = self.command(arguments, RETURN_INDEX, true)?;
         finished(command, arguments, input)
     }
 
     fn run_alone(&self, arguments: &[&str], input: &[u8]) -> Result<Vec<u8>, GitError> {
-        finished(self.command(arguments, INDEX, false), arguments, input)
+        finished(self.command(arguments, INDEX, false)?, arguments, input)
     }
 
     pub(super) fn known(&self) -> Result<Vec<String>, GitError> {
