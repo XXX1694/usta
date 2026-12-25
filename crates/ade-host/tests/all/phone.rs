@@ -13,6 +13,7 @@ use crate::window::PATIENCE;
 use crate::yard::{Yard, a_folder_with_a_shop, executable, outfit};
 
 const LINK: &str = "https://claude.ai/code/session_1";
+const AFTER_THE_CHAT: u64 = 2;
 const AGENT: &str = r#"#!/bin/sh
 talk="@ROOT@/talk-$USTA_SESSION.jsonl"
 rule='────────────────────────────────────────'
@@ -104,13 +105,15 @@ async fn types(yard: &mut Yard, text: &str) {
     yard.window.says(ToHost::Input(terminal, bytes)).await;
 }
 
-async fn says(yard: &mut Yard, number: u64, session: SessionId, news: PhoneNews) {
+async fn says(yard: &mut Yard, session: SessionId, news: PhoneNews) {
     let reply = UserReply::Phone {
         session_id: session,
         news,
     };
     let written = ade_core::wire::write(&BusEvent::Reply(reply.into())).unwrap();
-    yard.window.says(ToHost::Publish(number, written)).await;
+    yard.window
+        .says(ToHost::Publish(AFTER_THE_CHAT, written))
+        .await;
 }
 
 async fn wears(yard: &mut Yard, phone: NightPhone) {
@@ -128,7 +131,7 @@ async fn a_chat_goes_to_the_phone_once_and_only_after_its_turn() {
     session_is(&mut yard, "the agent to stand", |it| it.heard_at.is_some()).await;
     types(&mut yard, "one holds").await;
     session_is(&mut yard, "a turn", |it| it.main_agent_works()).await;
-    says(&mut yard, 1, chat, PhoneNews::Wanted).await;
+    says(&mut yard, chat, PhoneNews::Wanted).await;
     let waits = |it: &TaskSession| it.phone.link == PhoneLink::AfterTheTurn;
     session_is(&mut yard, "the wish to wait", waits).await;
     tokio::time::sleep(Duration::from_millis(1_500)).await;
@@ -153,7 +156,7 @@ async fn a_chat_that_went_to_the_phone_by_itself_is_shown_and_not_sent_again() {
     let is_linked = |it: &TaskSession| it.phone.link.url() == Some(LINK);
     let linked = session_is(&mut yard, "the link", is_linked).await;
     assert_eq!(linked.phone.wanted, None, "nobody asked for it");
-    says(&mut yard, 1, chat, PhoneNews::Wanted).await;
+    says(&mut yard, chat, PhoneNews::Wanted).await;
     let is_wanted = |it: &TaskSession| it.phone.wanted == Some(true);
     session_is(&mut yard, "the wish", is_wanted).await;
     tokio::time::sleep(Duration::from_millis(1_500)).await;
@@ -168,7 +171,7 @@ async fn a_refusal_is_told_by_its_reason_and_the_chat_goes_on() {
     fs::write(yard.at("refuses"), said).unwrap();
     let chat = yard.begins_a_chat().await.id;
     session_is(&mut yard, "the agent to stand", |it| it.heard_at.is_some()).await;
-    says(&mut yard, 1, chat, PhoneNews::Wanted).await;
+    says(&mut yard, chat, PhoneNews::Wanted).await;
     let is_refused = |it: &TaskSession| matches!(it.phone.link, PhoneLink::Refused { .. });
     let refused = session_is(&mut yard, "the refusal", is_refused).await;
     let lack = PhoneLack::NoPlan;
@@ -183,7 +186,7 @@ async fn a_long_command_allowed_on_the_phone_closes_its_card_at_once() {
     fs::write(yard.at(PREFS_FILE), "{\"phone_asks\": \"shown\"}").unwrap();
     let chat = yard.begins_a_chat().await.id;
     session_is(&mut yard, "the agent to stand", |it| it.heard_at.is_some()).await;
-    says(&mut yard, 1, chat, PhoneNews::Wanted).await;
+    says(&mut yard, chat, PhoneNews::Wanted).await;
     session_is(&mut yard, "the link", |it| it.phone.link.is_on()).await;
     types(&mut yard, "it asks").await;
     let card = yard.shows_a_card().await;
