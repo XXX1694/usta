@@ -141,14 +141,23 @@ fn passes(length: Duration, cx: &mut VisualTestContext) {
     frame(cx);
 }
 
+fn offers_a_newer_one(cx: &mut VisualTestContext) -> bool {
+    frame(cx);
+    let spoken = cx.update(|window, _| {
+        let cell = window.find(ids::BAR_VERSION);
+        cell.label().map(ToString::to_string).unwrap_or_default()
+    });
+    spoken.ends_with("New version")
+}
+
 #[gpui_kit::test]
-fn a_newer_usta_is_one_row_of_the_sidebar(cx: &mut TestAppContext) {
+fn a_newer_usta_is_one_cell_of_the_bar(cx: &mut TestAppContext) {
     let cx = at_rest(cx);
-    assert!(!shows(cx, ids::SIDEBAR_RELEASE));
+    assert!(!offers_a_newer_one(cx));
     let asked = watched("0.2.0", Heard::Answer(NEWER.to_owned()), cx);
     assert_eq!(asked.load(Ordering::SeqCst), 1);
-    assert!(shows(cx, ids::SIDEBAR_RELEASE));
-    click(ids::SIDEBAR_SETTINGS, cx);
+    assert!(offers_a_newer_one(cx));
+    click(ids::BAR_SETTINGS, cx);
     assert!(is_on_the_page(cx, ids::SETTINGS_RELEASE), "Settings too");
     assert_eq!(cx.opened_url(), None, "no page is opened");
 }
@@ -157,7 +166,7 @@ fn a_newer_usta_is_one_row_of_the_sidebar(cx: &mut TestAppContext) {
 fn the_same_or_an_older_version_says_nothing(cx: &mut TestAppContext) {
     let cx = at_rest(cx);
     watched("0.3.1", Heard::Answer(NEWER.to_owned()), cx);
-    assert!(!shows(cx, ids::SIDEBAR_RELEASE));
+    assert!(!offers_a_newer_one(cx));
 }
 
 #[gpui_kit::test]
@@ -175,7 +184,7 @@ fn github_is_asked_once_a_day_and_never_when_it_is_switched_off(cx: &mut TestApp
     });
     passes(TWO_LOOKS, cx);
     assert_eq!(asked.load(Ordering::SeqCst), 1, "switched off");
-    assert!(!shows(cx, ids::SIDEBAR_RELEASE));
+    assert!(!offers_a_newer_one(cx));
 
     cx.update(|_, cx| prefs::change(cx, |prefs| prefs.look_for_releases = true));
     passes(Duration::from_secs(60 * 60), cx);
@@ -186,7 +195,7 @@ fn github_is_asked_once_a_day_and_never_when_it_is_switched_off(cx: &mut TestApp
 fn without_a_connection_usta_is_silent_and_tries_later(cx: &mut TestAppContext) {
     let cx = at_rest(cx);
     let asked = watched("0.2.0", Heard::Nobody, cx);
-    assert!(!shows(cx, ids::SIDEBAR_RELEASE));
+    assert!(!offers_a_newer_one(cx));
     passes(Duration::from_secs(60 * 60), cx);
     assert_eq!(asked.load(Ordering::SeqCst), 2);
     let kept = cx.update(|_, cx| layout_memory::current(cx));

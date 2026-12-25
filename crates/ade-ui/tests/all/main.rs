@@ -18,6 +18,7 @@ mod along;
 mod app_run;
 mod arriving;
 mod back;
+mod bar;
 mod board;
 mod board_scenes;
 mod board_start;
