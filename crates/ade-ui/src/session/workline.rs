@@ -17,13 +17,18 @@ impl SessionView {
         &self.line
     }
 
-    pub(super) fn has_a_line(&self, session: SessionId, cx: &App) -> bool {
+    fn stands_alone(&self, cx: &App) -> bool {
         let cockpit = self.cockpit.read(cx);
-        let stands_alone = !self.is_behind() && cockpit.beside_shown().is_none();
-        Part::Line.is_open()
-            && stands_alone
-            && !cockpit.shows_the_chat_aside()
-            && cockpit.line_of(session).is_some()
+        let is_beside = cockpit.beside_shown().is_some() || cockpit.shows_the_chat_aside();
+        Part::Line.is_open() && !self.is_behind() && !is_beside
+    }
+
+    pub(super) fn may_have_a_line(&self, session: &TaskSession, cx: &App) -> bool {
+        session.talks_in_the_chat() && self.stands_alone(cx)
+    }
+
+    pub(super) fn has_a_line(&self, session: SessionId, cx: &App) -> bool {
+        self.stands_alone(cx) && self.cockpit.read(cx).line_of(session).is_some()
     }
 
     pub(crate) fn place_of_the_line(&self, cx: &App) -> Option<(Pixels, Pixels)> {
