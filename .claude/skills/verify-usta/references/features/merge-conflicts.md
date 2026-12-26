@@ -9,6 +9,7 @@ Mine on the left, theirs on the right, the result below. Every place is answered
 - `merge-whole`: a deleted or a binary file is settled as a whole.
 - `merge-give-up`: gives the merge up, every file goes back.
 - `merge-ask`: asks Claude to settle it.
+- `merge-names`: when the other side is the server, the sides are called `On this Mac` and `On GitHub`; two branches of this Mac stay `Mine` and `Theirs`.
 
 ## How to get to it (user POV)
 

@@ -4,6 +4,7 @@
 - An agent that ends its answer with a question no longer looks finished: the list, Home, the bar, the chat and ⌘⇧A say "Asks you".
 - "Files" on Home opens the folder of the project, not the copy of the last session. A file opened from a copy says which worktree it stands in.
 - After a pull request is merged the chat offers "Bring into the project": the project folder gets what was merged, or says why it stays as it is.
+- In a conflict with what is on GitHub the two sides are called "On this Mac" and "On GitHub" instead of "Mine" and "Theirs": both may be yours.
 
 ## Progress
 - Whether an answer asks is read from the text, without a model (`signal/question.rs`): the last text of the turn ends with a question mark, quotes, brackets and marks of Markdown may follow it, and it stands outside of code and of a quotation. The question must be the last thing of the turn: work done after it asks nobody.
