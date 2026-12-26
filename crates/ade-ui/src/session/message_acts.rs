@@ -59,6 +59,7 @@ fn over_the_text(hour: AnyElement, is_led: bool) -> Div {
         .absolute()
         .bottom_full()
         .left_full()
+        .w(sheet::MARGIN + sheet::LANE_GAP)
         .pl(sheet::LANE_GAP)
         .when(!is_led, |hour| hour.invisible())
         .group_hover(ROW_GROUP, |hour| hour.visible())

@@ -21,6 +21,7 @@ use crate::support::{
 const FIRST: &str = "Add the totals to the basket";
 const LAST: &str = "Add the sheet of payment";
 const ESC: &str = "^[";
+const HOUR: f32 = 30.;
 
 fn said(of: &TaskSession, text: &str) -> TraceEvent {
     let payload = TracePayload::Text {
@@ -89,6 +90,7 @@ fn in_a_narrow_column_the_hour_stands_over_the_message(cx: &mut TestAppContext) 
     let [at, said] = both(chat.cx);
     assert!(at.bottom() <= said.top(), "{at:?} over {said:?}");
     assert!(at.right() > said.left(), "it begins where the text begins");
+    assert!(at.size.width >= px(HOUR), "it is not cut: {at:?}");
 }
 
 #[gpui_kit::test]
