@@ -136,6 +136,17 @@ impl GitView {
         self.server == Some(Kind::GitHub.name())
     }
 
+    pub fn waits_to_be_sent(&self) -> bool {
+        let is_whole = self.files.is_empty() && self.under_way.is_none();
+        let has_its_branch = self.remote && self.base.is_some() && !self.on_base();
+        let is_there = self.is_on_a_copy_of_its_own() && self.snapshot.ahead == 0;
+        is_whole
+            && has_its_branch
+            && self.snapshot.branch.is_some()
+            && self.unmerged > 0
+            && !is_there
+    }
+
     pub fn on_base(&self) -> bool {
         self.base.is_some() && self.snapshot.branch == self.base
     }

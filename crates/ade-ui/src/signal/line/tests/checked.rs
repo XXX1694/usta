@@ -108,3 +108,25 @@ fn a_change_made_by_a_command_belongs_to_the_turn_that_proved_it() {
         "a look around after the commit"
     );
 }
+
+#[test]
+fn checked_work_that_nobody_sent_is_called_so() {
+    let _english = ade_words::here(Tongue::English);
+    let told = |is_checked: bool| {
+        let around = Around {
+            is_open: true,
+            is_unsent: true,
+            judged: Judged::of(&proof(CODE, is_checked, false)).map(Into::into),
+            turn: edited(),
+            ..Around::default()
+        };
+        let line = line(&done(), &around, noon());
+        (
+            line.text.unwrap_or_default(),
+            line.proof.unwrap_or_default(),
+        )
+    };
+    let words = |text: &str, proof: &str| (text.to_owned(), proof.to_owned());
+    assert_eq!(told(true), words("Ready, not sent", "Not sent"));
+    assert_eq!(told(false), words("Finished, not checked", "Not checked"));
+}
