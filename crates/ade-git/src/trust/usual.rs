@@ -64,7 +64,7 @@ impl fmt::Display for Setting {
     }
 }
 
-pub(super) fn brings_a_command(setting: &Setting, value: &str, place: &Place) -> bool {
+pub(super) fn is_strange(setting: &Setting, value: &str, place: &Place) -> bool {
     let value = value.trim();
     let subsection = setting.subsection.as_deref();
     let of_lfs = |kind: &str| subsection.is_some_and(|name| name.starts_with(kind));
@@ -83,7 +83,7 @@ pub(super) fn brings_a_command(setting: &Setting, value: &str, place: &Place) ->
         ("credential", "helper") => is_a_known_keeper(value),
         ("remote", "uploadpack") => value == "git-upload-pack",
         ("remote", "receivepack") => value == "git-receive-pack",
-        ("remote", "vcs") => false,
+        ("remote", "vcs" | "proxy") => false,
         ("remote", "url" | "pushurl") => !value.starts_with(RUNS_ITS_ADDRESS),
         ("url", "insteadof" | "pushinsteadof") => {
             return subsection.is_some_and(|to| to.starts_with(RUNS_ITS_ADDRESS));
@@ -92,11 +92,23 @@ pub(super) fn brings_a_command(setting: &Setting, value: &str, place: &Place) ->
             let opens_it = subsection.is_none_or(|name| name.eq_ignore_ascii_case("ext"));
             !opens_it || value.eq_ignore_ascii_case("never")
         }
+        ("http", "sslverify") => return !is_yes(value),
+        ("http", "savecookies") => !is_yes(value),
+        ("http", "proxy" | "sslcainfo" | "sslcapath" | "proxysslcainfo" | "curloptresolve") => {
+            false
+        }
         ("lfs", "clean" | "smudge") => !of_lfs("extension."),
         ("lfs", "path") => !of_lfs("customtransfer."),
         _ => true,
     };
     !is_usual && !value.is_empty()
+}
+
+fn is_yes(value: &str) -> bool {
+    let is_said = ["true", "yes", "on"]
+        .iter()
+        .any(|yes| value.eq_ignore_ascii_case(yes));
+    is_said || value.parse::<i64>().is_ok_and(|number| number != 0)
 }
 
 fn unquoted(told: &str) -> String {

@@ -52,6 +52,7 @@ mod secrets_of;
 mod snapshot;
 mod staged;
 mod strange_config;
+mod strange_server;
 mod support;
 mod taken_back;
 mod unfinished;

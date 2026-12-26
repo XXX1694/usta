@@ -9,7 +9,8 @@
 - `OwnWords::of_a_repair` is the fourth way Usta may begin a turn (`tests/all/ways.rs`).
 - The window asks with `BusEvent::Mends` and hears `BusEvent::Mending`. Without a host the button is not there.
 - Asked for again after it stopped by itself, it gets three new tries; a message that never arrived is looked for in the conversation before it is typed again. Once off, the host asks the server nothing more.
-- A log the server does not give is asked for again after two minutes, or when its limit ends.
+- A log the server does not give is asked for again after two minutes, or when its limit ends, and the line says that it is waited for.
+- `AgentIs` names who holds the repair after the message: the agent left, reached its limit, waits in the chat. After a restart the host recalls from `queue_sends` when the last message was heard. Asked for again after "it committed nothing", the same commit gets one more message with a key of its own (`repair:<PR>:<commit>:2`).
 - A PR a window follows (`BusEvent::Forge`) is let through by the host now: before it was refused and every news of it stood in the journal as an error.
 
 - `guard/downloaded.rs` follows what came from the network through one command: a pipe, a substitution, a name, a file. `shell_steps::linked` tells what feeds a step and what stands inside it. The rows go both ways in `guarded/commands.tsv`.
