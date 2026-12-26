@@ -53,7 +53,7 @@ fn parts(shares: &Shares, cx: &App) -> [Part; 4] {
 
 fn phrase(shares: &Shares) -> [String; 2] {
     [
-        say::knowledge::before_your_first_word(grouped(about(shares.whole()))),
+        say::knowledge::before_your_first_message(grouped(about(shares.whole()))),
         say::knowledge::yours_are(grouped(about(shares.ours))),
     ]
 }

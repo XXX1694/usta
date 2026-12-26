@@ -100,11 +100,12 @@ fn row(
     let Told {
         name,
         aside,
+        unseen,
         state,
         way,
         detail,
     } = told;
-    let spoken: Vec<&str> = [Some(name.as_str()), aside.as_deref(), state]
+    let spoken: Vec<&str> = [Some(name.as_str()), aside.as_deref(), unseen, state]
         .into_iter()
         .flatten()
         .collect();

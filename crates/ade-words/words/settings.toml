@@ -27,8 +27,8 @@ en = "Orchestrator"
 ru = "Ведущий"
 
 [orchestrates]
-en = "The session plans and delegates, only subagents edit"
-ru = "Сессия планирует и раздаёт дела, правят только помощники"
+en = "Splits a big task between agents"
+ru = "Делит большую задачу между агентами"
 
 [claude_code]
 en = "Claude Code"
@@ -43,8 +43,8 @@ en = "Allow device tools without asking"
 ru = "Разрешить управлять устройствами без вопросов"
 
 [device_tools_reach]
-en = "Taps and typing too, without asking"
-ru = "Нажимать и печатать тоже, без вопросов"
+en = "Claude taps and types on the simulator without asking"
+ru = "Claude сам нажимает и печатает на симуляторе, без вопросов"
 
 [device_tools_told]
 en = "Start, open, read, tap, type, swipe, capture. Drawing never asks. Agents started from now on"

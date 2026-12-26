@@ -32,7 +32,10 @@ pub fn rows(cx: &App) -> AnyElement {
             [
                 page::setting(
                     || "Orchestrator",
-                    Aside::told(say::settings::orchestrates()),
+                    Aside {
+                        regret: Some(say::settings::orchestrates().into()),
+                        told: None,
+                    },
                     switch("on", true),
                     cx,
                 ),

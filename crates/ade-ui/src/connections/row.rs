@@ -19,6 +19,7 @@ pub(super) enum Way {
 pub(super) struct Told {
     pub(super) name: String,
     pub(super) aside: Option<String>,
+    pub(super) unseen: Option<&'static str>,
     pub(super) state: Option<&'static str>,
     pub(super) way: Option<Way>,
     pub(super) detail: Option<String>,
@@ -42,14 +43,17 @@ pub(super) fn of_a_tool(tool: Tool, connections: &Connections) -> Told {
         aside,
         state,
         way,
-        detail: None,
+        ..Told::default()
     };
     let quiet = |said: &str| Some(said.to_owned());
     if connections.is_looking() {
         return told(quiet(say::connections::checking()), None, None);
     }
     match connections.reach(tool) {
-        None => told(quiet(say::connections::not_checked()), None, None),
+        None => Told {
+            unseen: Some(say::connections::not_checked()),
+            ..told(None, None, None)
+        },
         Some(Reach::Connected(account)) => {
             let account = Some(account.clone()).filter(|account| !account.is_empty());
             told(account, Some(say::connections::connected()), None)
@@ -138,7 +142,12 @@ pub(super) fn of_a_known(
     }
     let Some(servers) = checked.and_then(|checked| checked.servers.as_ref().ok()) else {
         let way = project.map(|_| Way::Connect(known));
-        return told(say::connections::not_checked(), way);
+        return Told {
+            name: known.name().to_owned(),
+            unseen: Some(say::connections::not_checked()),
+            way,
+            ..Told::default()
+        };
     };
     match servers.of_the(known) {
         Some(server) => of_a_server(server),
@@ -188,7 +197,7 @@ mod tests {
     fn before_a_check_nothing_is_claimed() {
         let connections = Connections::default();
         let github = of_a_tool(Tool::GitHub, &connections);
-        assert_eq!(github.aside.as_deref(), Some("not checked"));
+        assert_eq!((github.aside, github.unseen), (None, Some("not checked")));
         let project = Some(ProjectId::new());
         let linear = of_a_known(Known::Linear, project, &connections);
         assert_eq!(linear.way, Some(Way::Connect(Known::Linear)));

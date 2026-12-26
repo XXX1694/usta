@@ -1,7 +1,8 @@
 use ade_devices::live::Live;
 use ade_mcp::News;
 use ade_words as say;
-use gpui_kit::component::button::Button;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, SharedString, Task, TestSupportExt, div};
@@ -16,7 +17,7 @@ use crate::tips::{self, Tip};
 use crate::tokens::cursor::size;
 use crate::tokens::size::ROW as LINE;
 use crate::tokens::space;
-use crate::widgets::dot;
+use crate::widgets::{dot, row_icon};
 use crate::words::Words as _;
 
 impl Screen {
@@ -119,12 +120,13 @@ impl Screen {
         let (label, note) = if held {
             (say::glass::give_back(), say::glass::agent_goes_on())
         } else {
-            (say::glass::take_over(), say::glass::agent_waits_while_you())
+            (
+                say::glass::take_over(),
+                say::glass::take_over_and_it_waits(),
+            )
         };
         let button = Button::new(ids::live_button(&self.key, "hold"))
-            .xsmall()
-            .label(label)
-            .tooltip(note)
+            .accessibility_label(label)
             .on_click(cx.listener(move |this, _, _, cx| {
                 let hold = this.live().hold();
                 if held {
@@ -135,9 +137,10 @@ impl Screen {
                 }
             }));
         Some(if held {
+            let button = button.xsmall().label(label).tooltip(note);
             button.offered(cx.theme().foreground, cx)
         } else {
-            button.word(cx.theme().foreground, cx)
+            button.ghost().icon(row_icon(IconName::Hand)).tooltip(note)
         })
     }
 }

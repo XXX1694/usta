@@ -23,8 +23,8 @@ en = "Deny"
 ru = "Отказать"
 
 [switch_to_auto]
-en = "Switch to Auto"
-ru = "Включить Авто"
+en = "Stop asking (Auto)"
+ru = "Дальше не спрашивать (Авто)"
 
 [claude_decides_from_here]
 en = "Claude decides from here on. Anything dangerous still asks."

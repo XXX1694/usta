@@ -270,8 +270,8 @@ en = { one = "Give {n} comment", other = "Give {n} comments" }
 ru = { one = "Отдать {n} замечание", few = "Отдать {n} замечания", many = "Отдать {n} замечаний" }
 
 [in_the_field]
-en = "In the field"
-ru = "В поле"
+en = "In the message box"
+ru = "В поле сообщения"
 
 [outside]
 en = "outside"

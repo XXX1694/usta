@@ -132,7 +132,10 @@ fn new_sessions(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
             ),
             page::setting(
                 say::settings::orchestrator,
-                Aside::told(say::settings::orchestrates()),
+                Aside {
+                    regret: Some(say::settings::orchestrates().into()),
+                    told: None,
+                },
                 switch(
                     ids::SETTINGS_ORCHESTRATOR,
                     say::settings::orchestrator(),

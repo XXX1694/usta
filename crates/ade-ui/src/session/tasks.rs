@@ -93,7 +93,7 @@ pub(super) fn checklist(
         v_flex()
             .w_full()
             .flex_none()
-            .pt(space::S2)
+            .py(space::S2)
             .child(sheet.row(Some(toggle), list))
             .child(sheet.row(None, ruled))
             .into_any_element(),

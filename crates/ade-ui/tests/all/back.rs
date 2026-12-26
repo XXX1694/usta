@@ -372,4 +372,11 @@ fn the_answers_stand_in_the_smallest_window(cx: &mut TestAppContext) {
     assert!(list.bottom() <= answer.top(), "{list:?} {answer:?}");
     let mine = bounds(ids::back_group("mine"), cx);
     assert!(mine.top() >= list.top() && mine.top() < list.top() + px(8.));
+    let deleted = bounds(ids::back_group("go"), cx);
+    let restored = bounds(ids::back_group("change"), cx);
+    assert!(deleted.top() < list.bottom(), "{deleted:?} {list:?}");
+    assert!(
+        deleted.bottom() <= restored.top(),
+        "what is deleted is told before what is restored"
+    );
 }

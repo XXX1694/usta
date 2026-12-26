@@ -45,9 +45,9 @@ en = "{port}, open to your network"
 ru = "{port}, видна вашей сети"
 
 [on_your_network]
-with = ["port"]
-en = "{port}, on LAN"
-ru = "{port}, в сети"
+with = ["what"]
+en = "{what}, on LAN"
+ru = "{what}, в сети"
 
 [spoken_port]
 with = ["port"]
@@ -80,8 +80,8 @@ ru = { one = "Общие с {n} сессией", few = "Общие с {n} сес
 
 [others_here]
 with = ["n: count"]
-en = { one = "{n} other on this Mac", other = "{n} others on this Mac" }
-ru = { one = "Ещё {n} чужая на этом Mac", few = "Ещё {n} чужих на этом Mac", many = "Ещё {n} чужих на этом Mac" }
+en = { one = "{n} more from other projects", other = "{n} more from other projects" }
+ru = { one = "Ещё {n} из других проектов", few = "Ещё {n} из других проектов", many = "Ещё {n} из других проектов" }
 
 [docker_is_not_running]
 en = "Docker is not running"
@@ -242,8 +242,8 @@ ru = "Службы {name} больше нет"
 
 [controls_docker]
 with = ["name"]
-en = "{name} controls Docker on this Mac"
-ru = "{name} управляет Docker на этом Mac"
+en = "{name} gets control of all Docker on this Mac"
+ru = "{name} получит управление всем Docker на этом Mac"
 
 [sees_outside]
 with = ["name", "folder"]
@@ -267,7 +267,7 @@ ru = "{name} запускает {program} прямо на этом Mac"
 
 [env_files_are_not_known]
 en = "Not checked: which env files are read. This Docker Compose is too old to tell."
-ru = "Не проверено, какие env-файлы читаются: этот Docker Compose слишком старый"
+ru = "Не проверено, какие env-файлы читаются: этот Docker Compose слишком старый."
 
 [allow_and_start]
 en = "Allow and start"
@@ -307,8 +307,8 @@ en = "Give the log of {name} to {agent}"
 ru = "Отдать {agent} лог {name}"
 
 [in_the_field]
-en = "In the field"
-ru = "В поле"
+en = "In the message box"
+ru = "В поле сообщения"
 
 [lines_without_keys]
 with = ["n: count"]
