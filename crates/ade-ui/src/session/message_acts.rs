@@ -65,8 +65,8 @@ pub(super) fn beside_the_hour(
         return hour;
     }
     let is_led = view.is_led_to(event.id, window);
-    let takes_its_place = !view.sheet().annotated();
     let way_back = back::sign(view, event, is_led, cx);
+    let takes_its_place = !view.sheet().annotated() || way_back.is_some();
     let acts = [pencil(view, event.id, window, cx)];
     let acts = h_flex()
         .absolute()
