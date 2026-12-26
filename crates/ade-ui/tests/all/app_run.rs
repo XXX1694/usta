@@ -231,7 +231,7 @@ fn a_door_held_by_a_stranger_is_told_until_it_is_free(cx: &mut TestAppContext) {
     let said = format!("Error: listen EADDRINUSE: address already in use 127.0.0.1:{port}");
     let printed = format!("{said}\n{traces}  code: 'EADDRINUSE',\n  errno: -48\n");
     std::fs::write(desk.folder.path().join("said.txt"), printed).unwrap();
-    std::fs::write(&script, "cat said.txt; exit 1").unwrap();
+    std::fs::write(&script, "cat said.txt; sleep 1; exit 1").unwrap();
     let run = Run {
         dev: Some("sh ends.sh".to_owned()),
         preview: Some(format!("http://localhost:{port}")),

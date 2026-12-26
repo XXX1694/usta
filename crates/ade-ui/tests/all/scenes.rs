@@ -313,7 +313,7 @@ fn a_scene_where_nothing_was_done_counts_no_commits(cx: &mut TestAppContext) {
         told
     });
     assert!(
-        told.iter().any(|it| it == "Nothing to commit yet"),
+        told.iter().any(|it| it == "Not on the server yet"),
         "{told:?}"
     );
     assert!(!told.iter().any(|it| it.starts_with("0 commit")));
