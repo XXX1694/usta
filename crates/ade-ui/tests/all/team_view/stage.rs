@@ -275,7 +275,7 @@ impl Set<'_> {
         command.clone_into(detail);
         let asked = asked.as_mut().unwrap();
         command.clone_into(&mut asked.text);
-        asked.wish = Some(ade_core::wish::of(command));
+        asked.wish = Some(Box::new(ade_core::wish::of(command)));
         feed(&self.shell, self.cx, vec![BusEvent::Trace(Arc::new(event))]);
     }
 

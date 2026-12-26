@@ -55,6 +55,7 @@ mod strange_config;
 mod strange_server;
 mod support;
 mod taken_back;
+mod trusted_folders;
 mod unfinished;
 mod watch;
 mod weighed;

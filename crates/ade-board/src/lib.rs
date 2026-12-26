@@ -48,7 +48,7 @@ pub use reading::{Unreadable, read};
 pub use recorder::{Claim, Draft, Privacy, Recorder};
 pub use ring::{Ring, Snap};
 pub use scenario::{Act, Expect, Platform, Scenario, Step, VERSION, Way, escaped, filled};
-pub use seat::{Doing, Seat, Seats, Stop};
+pub use seat::{Covers, Doing, Seat, Seats, Stop};
 pub use shelf::{Kept, Shelf, file_name};
 pub use state::{
     BoardState, Difference, DifferenceIs, LaneIs, LaneState, RunIs, RunState, StepIs, StepState,

@@ -282,3 +282,31 @@ fn an_element_that_stands_still_is_the_same_one_and_a_moved_field_is_seen() {
     assert_eq!(first.stands_still_in(&form(0.0, true), 0), Some(0));
     assert_eq!(form(0.0, false).stands_still_in(&form(0.0, true), 1), None);
 }
+
+#[test]
+fn the_buttons_of_the_browser_are_not_the_page() {
+    let named = |id: &str, reference: &str| Node {
+        id: id.to_owned(),
+        ..node("button", "", reference, vec![])
+    };
+    let tree = node(
+        "view",
+        "Ferry",
+        "page",
+        vec![
+            named("com.android.chrome:id/tab_switcher_button", "tabs"),
+            named("app.harbor.expenses:id/pay", "own"),
+            named("pay", "of the page"),
+        ],
+    );
+    let (tabs, own) = (spot(0.8, 0.05, 0.1, 0.05), spot(0.1, 0.5, 0.8, 0.1));
+    let sketch = sketched(
+        &tree,
+        &[
+            ("tabs", tabs.clone()),
+            ("own", own.clone()),
+            ("of the page", own),
+        ],
+    );
+    assert_eq!(sketch.browser_areas(), [tabs.area]);
+}

@@ -316,6 +316,28 @@ impl Cockpit {
         })
     }
 
+    pub(crate) fn forget_trust(&mut self, folder: PathBuf, cx: &mut Context<Self>) -> Task<bool> {
+        let forgets = folder.clone();
+        let forgotten = cx.background_spawn(async move { ade_git::forget_trust(&forgets) });
+        cx.spawn(async move |this, cx| {
+            if let Err(error) = forgotten.await {
+                tracing::warn!(kind = ?error.kind(), "a trusted folder is not forgotten");
+                return false;
+            }
+            this.update(cx, |this, cx| {
+                let roots: Vec<PathBuf> = this.gits.roots.keys().cloned().collect();
+                for root in roots {
+                    this.refresh_git(&root, cx);
+                }
+                let project = this.state.project_at(&folder).map(|known| known.id);
+                if let Some(project) = project {
+                    this.review_worktrees(project, false, cx);
+                }
+            })
+            .is_ok()
+        })
+    }
+
     fn opens_git_again(&mut self, cx: &mut Context<Self>) {
         let roots = self.gits.roots.iter();
         let closed: Vec<PathBuf> = roots
