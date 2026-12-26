@@ -55,6 +55,13 @@ pub(super) static NEWEST_FIRST: LazyLock<Vec<Piece>> = LazyLock::new(|| {
             include_str!("clips/schedule.json"),
         ),
         piece(
+            "ahead",
+            "0.9.0",
+            say::news::ahead,
+            say::news::ahead_line,
+            include_str!("clips/ahead.json"),
+        ),
+        piece(
             "triage",
             "0.9.0",
             say::news::triage,
@@ -67,13 +74,6 @@ pub(super) static NEWEST_FIRST: LazyLock<Vec<Piece>> = LazyLock::new(|| {
             say::news::before,
             say::news::before_line,
             include_str!("clips/before.json"),
-        ),
-        piece(
-            "point",
-            "0.9.0",
-            say::news::point,
-            say::news::point_line,
-            include_str!("clips/point.json"),
         ),
         piece(
             "code",

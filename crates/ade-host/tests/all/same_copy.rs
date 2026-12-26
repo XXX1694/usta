@@ -1,13 +1,16 @@
 use std::fs;
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ade_core::{
-    AfterRule, QueueDo, QueueDraft, QueueReason, QueueStep, QueueTaskId, QueuedTask, Store,
-    TaskAfter, TaskCheck, TaskPlace, TaskSession,
+    AfterRule, QueueDo, QueueDraft, QueueReason, QueueStep, QueueTaskId, QueuedTask, SessionId,
+    Store, TaskAfter, TaskCheck, TaskPlace, TaskSession, time,
 };
 use ade_host::wire::ToHost;
+use chrono::TimeDelta;
 
+use crate::own_process::ran_in_its_own_process;
+use crate::window::PATIENCE;
 use crate::yard::{Yard, git};
 
 const A_FEW_ROUNDS: Duration = Duration::from_secs(5);
@@ -28,6 +31,14 @@ fn session_of(yard: &Yard, task: &QueuedTask) -> TaskSession {
 
 fn copy_of(yard: &Yard, task: &QueuedTask) -> PathBuf {
     session_of(yard, task).project_root
+}
+
+async fn is_left(yard: &mut Yard, session: SessionId, who: &str) {
+    let begun = Instant::now();
+    while yard.terminal_of(session).await.is_some() {
+        assert!(begun.elapsed() < PATIENCE, "{who} stays");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -69,14 +80,31 @@ async fn nobody_comes_into_a_copy_where_the_person_goes_on() {
     tokio::time::sleep(Duration::from_secs(1)).await;
     let second = yard.adds(beside(first, yard.draft("two"))).await;
     let waits =
-        |task: &QueuedTask| task.id == second && task.reason == Some(QueueReason::AfterTask(first));
-    yard.until("the second to wait", waits).await;
+        |task: &QueuedTask| task.id == second && task.reason == Some(QueueReason::FolderBusy);
+    yard.until("the second to wait for the person", waits).await;
     tokio::time::sleep(A_FEW_ROUNDS).await;
     assert_eq!(yard.read("started").lines().count(), 1, "two in one copy");
     fs::write(yard.at("let-go"), "").unwrap();
     let done = yard.is_in(second, QueueStep::Done).await;
     let result = fs::read_to_string(copy_of(&yard, &done).join("result.txt")).unwrap();
     assert_eq!(result, "one\nit broods\ntwo\n");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_the_person_opened_leaves_the_copy_when_the_next_task_comes() {
+    if ran_in_its_own_process() {
+        return;
+    }
+    let mut yard = Yard::opens().await;
+    let first = yard.adds(yard.draft("one")).await;
+    let done = yard.is_in(first, QueueStep::Done).await;
+    let session = session_of(&yard, &done);
+    time::goes_ahead_for_all(TimeDelta::minutes(5));
+    is_left(&mut yard, session.id, "the agent of the queue").await;
+    yard.opens_the_chat_of(&session).await;
+    let second = yard.adds(beside(first, yard.draft("two"))).await;
+    yard.is_in(second, QueueStep::Done).await;
+    is_left(&mut yard, session.id, "the agent of the window").await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

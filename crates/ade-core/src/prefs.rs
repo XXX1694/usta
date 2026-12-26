@@ -72,6 +72,8 @@ pub struct Prefs {
     pub reduce_motion: Option<bool>,
     #[serde(deserialize_with = "off_if_unclear")]
     pub look_for_releases: bool,
+    #[serde(deserialize_with = "off_if_unclear")]
+    pub updates_itself: bool,
     #[serde(deserialize_with = "known_or_usual")]
     pub look: LookChoice,
     #[serde(deserialize_with = "known_or_usual")]
@@ -84,6 +86,8 @@ pub struct Prefs {
     pub phone_asks: PhoneAsks,
     #[serde(deserialize_with = "known_or_usual")]
     pub queue_phone: bool,
+    #[serde(deserialize_with = "off_if_unclear")]
+    pub counts_me: bool,
     pub local_model: LocalModel,
     #[serde(with = "appearance::tongue")]
     pub tongue: Option<Tongue>,
@@ -136,12 +140,14 @@ impl Default for Prefs {
             compact_at: None,
             reduce_motion: None,
             look_for_releases: true,
+            updates_itself: true,
             look: LookChoice::default(),
             text_size: TextSize::default(),
             density: Density::default(),
             status_bar: true,
             phone_asks: PhoneAsks::default(),
             queue_phone: false,
+            counts_me: true,
             local_model: LocalModel::default(),
             tongue: None,
             keys: OwnKeys::default(),

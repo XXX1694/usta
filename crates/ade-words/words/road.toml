@@ -4,7 +4,7 @@ ru = "Коммит"
 
 [push]
 en = "Push"
-ru = "Пуш"
+ru = "Отправка"
 
 [pr]
 en = "PR"

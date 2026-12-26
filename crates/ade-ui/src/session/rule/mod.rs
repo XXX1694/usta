@@ -1,5 +1,6 @@
 mod card;
 mod form;
+mod sight;
 mod sign;
 
 use std::collections::HashSet;
@@ -156,10 +157,12 @@ impl SessionView {
         let Some(form) = self.rules.draft_of(key) else {
             return;
         };
+        form.sought.begins();
         if form.fault != fault {
             form.fault = fault;
             self.the_rule_changed(key, cx);
         }
+        cx.notify();
     }
 
     pub fn saves_the_rule(&mut self, key: EventId, cx: &mut Context<Self>) {

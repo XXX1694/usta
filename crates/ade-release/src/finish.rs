@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
-use crate::arrival::{self, has_arrived, is_put_in_place, is_taken_back};
+use crate::arrival::{self, Arrival, has_arrived, is_put_in_place, is_taken_back};
 use crate::back::{self, Back};
 use crate::bundle::{Info, program_in};
 use crate::fault::Fault;
@@ -30,8 +30,16 @@ pub enum Opens {
     Plainly,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Errand {
+    Restarts,
+    Leaves,
+    LooksAfter,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Plan {
+    pub errand: Errand,
     pub pid: i32,
     pub staged: PathBuf,
     pub place: PathBuf,
@@ -59,13 +67,33 @@ impl Default for Patience {
 }
 
 impl Plan {
-    pub fn of(staged: &Staged, room: &Path, lock: &Path, arguments: Vec<String>) -> Self {
+    pub fn of(
+        staged: &Staged,
+        errand: Errand,
+        room: &Path,
+        lock: &Path,
+        arguments: Vec<String>,
+    ) -> Self {
         Self {
-            pid: i32::try_from(std::process::id()).unwrap_or_default(),
+            errand,
+            pid: own_pid(),
             staged: staged.bundle.clone(),
             place: staged.place.clone(),
             code_hash: staged.code_hash.clone(),
             room: room.to_owned(),
+            lock: lock.to_owned(),
+            arguments,
+        }
+    }
+
+    pub fn looks_after(new: &Arrival, lock: &Path, arguments: Vec<String>) -> Self {
+        Self {
+            errand: Errand::LooksAfter,
+            pid: own_pid(),
+            staged: new.place.beside(),
+            place: new.place.bundle().to_owned(),
+            code_hash: String::new(),
+            room: new.room.clone(),
             lock: lock.to_owned(),
             arguments,
         }
@@ -76,8 +104,10 @@ impl Plan {
     }
 
     pub fn begin(&self, program: &Path) -> io::Result<()> {
-        arrival::forget_the_last(&self.room);
-        back::forget_the_last(&self.room);
+        if self.errand != Errand::LooksAfter {
+            arrival::forget_the_last(&self.room);
+            back::forget_the_last(&self.room);
+        }
         let words = serde_json::to_string(self)?;
         let mut command = Command::new(program);
         command.args([FLAG, &words]).process_group(0);
@@ -87,6 +117,10 @@ impl Plan {
     fn folder(&self) -> PathBuf {
         self.place.parent().unwrap_or(&self.place).to_owned()
     }
+}
+
+fn own_pid() -> i32 {
+    i32::try_from(std::process::id()).unwrap_or_default()
 }
 
 fn goes_alone(command: &mut Command) -> io::Result<()> {
@@ -109,7 +143,10 @@ pub fn finish_within(
     opens: Opens,
     patience: Patience,
 ) -> Result<bool, Fault> {
-    let _held = Hold::on(&[&plan.staged, &plan.place]);
+    let held = Hold::on(&[&plan.staged, &plan.place]);
+    if plan.errand == Errand::LooksAfter {
+        return looks_after(plan, signer, opens, patience);
+    }
     if !waits(patience.quits, || has_ended(plan.pid)) {
         return Err(Fault::Tool { tool: "quit" });
     }
@@ -122,16 +159,51 @@ pub fn finish_within(
     if let Err(fault) = &replaced {
         Back::Refused(fault.clone()).tells(&plan.room);
     }
+    if plan.errand == Errand::Leaves {
+        drop(held);
+        return replaced.map(|_| true);
+    }
     drop(alone);
     let is_open = open(plan, opens);
     let old = replaced?;
     if is_open && lives(plan, patience.starts) {
         return Ok(true);
     }
+    gives_back(plan, &old, signer, opens, patience)
+}
+
+fn looks_after(
+    plan: &Plan,
+    signer: &Signer,
+    opens: Opens,
+    patience: Patience,
+) -> Result<bool, Fault> {
+    let (old, new) = (Info::of(&plan.staged)?, Info::of(&plan.place)?);
+    if !new.release.is_newer_than(&old.release) {
+        return Err(Fault::AnotherVersion);
+    }
+    let old = signer.knows(&plan.staged)?;
+    while !has_arrived(&plan.room) {
+        let is_over = has_ended(plan.pid);
+        thread::sleep(WATCHES_EVERY);
+        if is_over && !has_arrived(&plan.room) {
+            return gives_back(plan, &old, signer, opens, patience);
+        }
+    }
+    Ok(true)
+}
+
+fn gives_back(
+    plan: &Plan,
+    old: &str,
+    signer: &Signer,
+    opens: Opens,
+    patience: Patience,
+) -> Result<bool, Fault> {
     let Some(alone) = alone_with(&plan.lock, patience.lets_go) else {
         return Ok(true);
     };
-    signer.proves_again(&plan.staged, &old)?;
+    signer.proves_again(&plan.staged, old)?;
     exchanged(plan)?;
     is_taken_back(&plan.room);
     Back::DidNotStart.tells(&plan.room);

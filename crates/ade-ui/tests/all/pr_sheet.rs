@@ -140,7 +140,7 @@ fn the_log_goes_into_the_message_box_beside_my_words_and_only_once(cx: &mut Test
     let (words, files) = composer(&shell, &desk, cx);
     assert_eq!(
         words,
-        "look at the cents\nThe check \"test\" failed on PR 42 at 1a2b3c4. Find the cause and fix it."
+        "look at the cents\nFix the test check\nIt failed on PR 42 at 1a2b3c4. Find the cause and fix it."
     );
     assert_eq!(files.len(), 1);
     let given = std::fs::read_to_string(&files[0]).unwrap();
@@ -238,7 +238,7 @@ fn comments_name_who_is_outside_and_go_to_the_agent_as_quotes(cx: &mut TestAppCo
         !composer(&shell, &desk, cx).1.is_empty()
     });
     let (words, files) = composer(&shell, &desk, cx);
-    assert_eq!(words, "Look at the review comments on PR 42.");
+    assert_eq!(words, "Address the review comments on PR 42");
     let marked = mark_in(&mut replies);
     let mut both = Strangers::person("maria");
     both.meet(&Strangers::person("devon"));

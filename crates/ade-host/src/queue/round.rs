@@ -17,7 +17,6 @@ use super::sight::Sight;
 use crate::awake::Need;
 
 const STARTS_WITHIN: TimeDelta = TimeDelta::seconds(60);
-const STAYS_FOR: TimeDelta = TimeDelta::seconds(60);
 const MOST_TRIES: u8 = 2;
 
 fn is_at_work(session: &TaskSession) -> bool {
@@ -27,12 +26,13 @@ fn is_at_work(session: &TaskSession) -> bool {
     )
 }
 
+pub(super) fn was_written_to_later(task: &QueuedTask, session: &TaskSession) -> bool {
+    let both = task.ended_at.zip(session.turn_started_at);
+    both.is_some_and(|(ended, began)| began > ended)
+}
+
 pub(super) fn goes_on_for_the_person(task: &QueuedTask, session: &TaskSession) -> bool {
-    let began_later = task
-        .ended_at
-        .zip(session.turn_started_at)
-        .is_some_and(|(ended, began)| began > ended);
-    began_later && is_at_work(session)
+    was_written_to_later(task, session) && is_at_work(session)
 }
 
 impl Drive {
@@ -291,32 +291,6 @@ impl Drive {
         let looks_busy = known.is_some_and(|it| it.agent_status == AgentStatus::Working);
         if is_starting && looks_busy {
             self.comes_to_rest(session, Told::Resuming);
-        }
-    }
-
-    fn lets_go_of_who_ended(&mut self, now: DateTime<Utc>) {
-        let mut ended = Vec::new();
-        for (id, live) in &mut self.live {
-            let task = self.tasks.iter().find(|task| task.id == *id);
-            let session = self.sessions.get(&live.session);
-            let ended_at = task.and_then(|task| task.ended_at);
-            let rested_at = session.and_then(|session| session.rested_at);
-            let since = ended_at.map(|ended| rested_at.map_or(ended, |rested| rested.max(ended)));
-            let is_left_open = session.is_some_and(|it| it.is_active() && it.stopped_at.is_some());
-            let is_stopped = task.is_none_or(|task| task.step == QueueStep::Stopped);
-            let is_stopped = is_stopped && !is_left_open;
-            let is_answered = task
-                .zip(session)
-                .is_some_and(|(task, session)| goes_on_for_the_person(task, session));
-            let is_past =
-                since.is_some_and(|since| is_stopped || !is_answered && now - since > STAYS_FOR);
-            if (is_past || task.is_none()) && !live.is_let_go {
-                live.is_let_go = true;
-                ended.push(live.terminal);
-            }
-        }
-        for terminal in ended {
-            self.desk.seats.ends(terminal);
         }
     }
 }

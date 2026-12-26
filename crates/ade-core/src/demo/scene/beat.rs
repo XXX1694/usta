@@ -265,6 +265,16 @@ impl Call {
     }
 }
 
+pub(super) const fn called(tool: &'static str, target: &'static str) -> Step {
+    Step::Tool {
+        tool,
+        target,
+        output: "Done.",
+        millis: 1_000,
+        tokens: 300,
+    }
+}
+
 pub(super) const fn on_the_phone(action: &'static str, detail: &'static str) -> Step {
     Step::Device {
         platform: "ios",

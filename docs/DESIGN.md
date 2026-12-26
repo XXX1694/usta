@@ -77,6 +77,7 @@ The key is the name of the role in a look file (`crates/ade-ui/src/look/ready/*.
 
 **A view asks for a colour** from `cx.look()`, `fill::*` or `cx.theme()`; a size and a length of motion are a token. The fills, `code::source_text`, `code::text_color` and `Sign::ink` take `cx` for that. The tests `roles::no_view_names_a_colour`, `no_view_names_a_size` and `no_view_names_a_curve` read the sources and name the line that breaks it: they refuse any number inside `px(…)`, a share inside `opacity`, `alpha` and `mix`, a hex colour anywhere in a string, and the colours the kit thinks up by itself (`theme.blue`, `chart_1`). A length of time may stand only as a named constant of the files listed in `roles::CLOCKS`.
 
+
 | Role | Key | Call | Value | Use |
 | - | - | - | - | - |
 | Ground | `ground.page` | `theme.background`, `theme.sidebar`, `theme.title_bar` | `#050505` | everything the eye rests on |
@@ -652,6 +653,10 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 
 - A row of Home gets a new fact through `Shown` and a line in the table of `home/tests/still.rs`; it never reads the cockpit while it is drawn. Home itself is never kept whole: inside a kept view that is drawn, nothing kept is replayed (`gpui` 0.3.0, `view.rs`, `refreshing`).
 
+- A schedule is a line of the queue with a small grey switch in the margin instead of a number. The next run stands in the column of the reason, how often it comes behind it. Off, the name is quiet and the line says what it was.
+- Four schedules at once, the rest folds.
+- In the form "On a schedule" puts the days and the hour in the same row and takes the row Where away: every run has a worktree of its own.
+
 - The bookmark of a kept answer stays in the margin; before that it shows only under the pointer.
 
 - Settings, "Small jobs on a local model": a switch, then the models of this Mac. The person picks; none is taken by itself.
@@ -748,6 +753,32 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 - What a project can run is offered in the preview with the whole command beside one button (`about_an_app_that_never_ran`), for a site, a server and a phone alike. A command that comes with the project still waits for its approval on the page of the project.
 - A folded line with sessions keeps its arrow and a number; an unfolded one shows its arrow under the pointer, as before.
 - Escape on Settings: in a field it leaves the field, then it leaves the page.
+- The message of a commit is a field that grows from one line to twelve. Enter commits, Shift+Enter begins a new line, Down goes to the files from the end of the text.
+- "Add the request" is a quiet word under the field, there only while the message has one line.
+- The chip of a pointed element begins where the element begins. It stays inside the picture when it fits there and goes past the edge of a small phone when it does not; it never leaves the panel, and the kind is cut before the name.
+- A hole in a dimmed picture is four masked fills of the whole picture (`pointing/face.rs`), never one quad with uneven borders: the shader picks the border by the quarter of the quad.
+- `folio::lines` keeps the air of a field outside of its text, so a text that scrolls shows whole lines only. The form of a rule comes to rest on a whole line after the wheel.
+- The form of a rule is brought into sight when it opens, while it is written and when something is wrong with it (`session/rule/sight.rs`): whole when it fits, else its beginning.
+- `field::beside_nothing` ends `sheet::GAP` before the text; less than `field::LEAST` is no zone at all.
+- A version that is ready says two things in its cell: "Usta 0.9 is ready" in the quiet ink, "Restart" in the bright one, one press for both. In a narrow bar the verb stays alone beside the feather.
+- What Usta does by itself is not shown while it goes on. Who asks for it ("Look for a New Version") sees the download in the cell.
+- What leaves the Mac is said under its switch in Settings as a visible line, not as a tooltip.
+
+| Need | Use |
+| - | - |
+| A part of the queue | `Item::Routines`, the heading of a section (36 above it), only when there are schedules |
+| What to press beside a sentence that has a line of its own | under the sentence, at its left edge, 8 below it. Beside a bar it stays at the right of the bar |
+| A picture that flies into the message | `motion::down_and_across`: one spring, down first and then across, so it is under the line of the state before it reaches the text. Its words come over 170 ms, 90 ms before the spring rests |
+| The cross of a piece | beside the words in `fill::idle`, bright under the pointer; over the picture only when a piece has no words |
+| The line under a live screen | never two lines: when the words and the buttons of the device do not fit, the buttons fold into "…" (`glass/room.rs`) |
+- The order of a comparison is one at every width: head, checks, change, what the agent says, picture, time, cost, questions. In a narrow window a row that says itself has no name above it. "Touched checks" is no row, it is a second line under the checks.
+- `Take this` is `offered` unless a check fell, then it is a `word`.
+- Under the track of a finding stand two words in `type_note`: the first ends at the last green place, the second begins at the first red one. How many runs agree is in the tooltip of the headline.
+- The rule beside a message is `state.failed` while the finding that names this message, and no other, is in sight.
+- An offered rule is `type_living`, under it one line of `type_meta`; the words of the person are in its tooltip. Its button says Save the rule, because no title does.
+- The signs of a message stand in one place, left of it: change, go back, make a rule. Where they do not fit beside the hour they take its place. In a narrow lane there is room for two, then the rule is in the menu of the message.
+- Under the title of a chat another agent stands before the worktree, because a narrow head cuts the end.
+- A command that ran without asking stands in the notice with a copy sign in its block; there are no details to hide.
 
 ## Since 0.10.0
 
@@ -761,3 +792,7 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 - Four schedules at once, the rest folds.
 - In the form "On a schedule" puts the days and the hour in the same row and takes the row Where away: every run has a worktree of its own.
 - A section Database under the worktrees of a project: one switch, then a row for every base (the name in mono, what it is in quiet ink), then a quiet sentence for what is not known. A project without any of this has no section.
+- **The foot of Changes, when something is missing**: one quiet line says what for, a command stands under it in mono only where Usta can run it, the block is the one way in. Never two ways side by side.
+- **Home**: under the collisions a quiet line with `CloudUpload` for each project with commits that are only on this Mac. It is hidden while an agent works in the project folder.
+- **The question before a merge**: what is left open stands between the figures and the way of merging, in the ink of text, without a sign.
+- **New session**: the hint of the branch follows the words of the task. "From issue…" keeps its place while the task is written.

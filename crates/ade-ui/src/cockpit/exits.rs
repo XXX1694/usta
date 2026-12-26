@@ -38,6 +38,10 @@ impl Cockpit {
         let Some(session) = self.state.session(id).cloned() else {
             return;
         };
+        let agent = self.terminals.read(cx).agent(id);
+        if agent.is_some_and(|tab| tab.view.read(cx).was_let_go()) {
+            return cx.notify();
+        }
         let has_begun = self.has_begun_a_turn(&session);
         let since = self.started_at(id);
         let is_young = since.is_some_and(|since| time::now() - since < AT_ONCE);

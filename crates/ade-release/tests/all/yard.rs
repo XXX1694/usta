@@ -57,7 +57,8 @@ pub fn put_app(bundle: &Path, app: &App<'_>) {
         app.identity, app.build, app.least_macos
     );
     fs::write(bundle.join("Contents/Info.plist"), info).unwrap();
-    let said = format!("#!/bin/sh\necho {} >> \"$1\"\n{}\n", app.build, app.does);
+    let opens = format!("[ \"$1\" = --begins ] || echo {} >> \"$1\"", app.build);
+    let said = format!("#!/bin/sh\n{opens}\n{}\n", app.does);
     fs::write(&program, said).unwrap();
     fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
     fs::write(bundle.join("Contents/Resources/noise"), noise(app.build)).unwrap();

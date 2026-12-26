@@ -235,9 +235,7 @@ fn a_plan_an_edit_and_a_question_open_on_their_card(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_plan_has_the_small_window_for_itself_while_there_is_nothing_to_commit(
-    cx: &mut TestAppContext,
-) {
+fn a_plan_has_the_window_for_itself_while_there_is_nothing_to_commit(cx: &mut TestAppContext) {
     let set = set(Scene::Plan, cx);
     let shown = |wide: f32, cx: &mut VisualTestContext| {
         cx.simulate_resize(size(px(wide), px(700.)));
@@ -245,7 +243,7 @@ fn a_plan_has_the_small_window_for_itself_while_there_is_nothing_to_commit(
         set.cockpit
             .read_with(cx, |cockpit, _| cockpit.panel_shown())
     };
-    assert!(shown(1440., set.cx));
+    assert!(!shown(1440., set.cx));
     assert!(!shown(1000., set.cx));
     assert!(!shown(880., set.cx));
 }
@@ -288,6 +286,31 @@ fn the_phone_of_the_preview_is_live_and_takes_a_tap(cx: &mut TestAppContext) {
     wait_until(set.cx, "the tap to change the screen", |cx| {
         picture(cx) != first
     });
+}
+
+#[gpui_kit::test]
+fn two_agents_at_one_phone_are_told_by_their_roles(cx: &mut TestAppContext) {
+    let mut set = set(Scene::PreviewPair, cx);
+    let id = set.shown();
+    let panel = set
+        .shell
+        .read_with(set.cx, |shell, _| shell.panel().clone());
+    wait_until(set.cx, "the phone to show its screen", |cx| {
+        panel.read_with(cx, |panel, cx| panel.has_frame(id, cx))
+    });
+    frame(set.cx);
+    let screen = set.cockpit.read_with(set.cx, |cockpit, _| {
+        let viewport = cockpit.viewport(id).unwrap();
+        viewport.screens()[0].id().to_owned()
+    });
+    let key = format!("{id}-{screen}");
+    let roles = ["role-0", "role-1"].map(|name| {
+        set.cx.update(|window, _| {
+            let role = window.find(ids::live_button(&key, name));
+            role.label().map(str::to_owned).unwrap()
+        })
+    });
+    assert_eq!(roles, ["Tester", "Designer"]);
 }
 
 #[gpui_kit::test]

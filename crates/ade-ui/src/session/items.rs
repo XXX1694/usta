@@ -17,9 +17,9 @@ use super::prompt::prompt;
 use super::said::said;
 use super::sheet::{Sheet, note};
 use super::{SessionView, cards, crew, figure, rows, rule};
+use crate::cockpit::is_said_by_usta;
 use crate::ids;
 use crate::tokens::{Type, drawing, radius, sheet, size, space};
-use crate::trouble::GO_ON;
 use crate::widgets::{ROW_GROUP, inline_icon};
 use crate::words::Words as _;
 
@@ -36,7 +36,7 @@ pub(super) enum Shape {
 impl Shape {
     pub(super) fn of(item: &TimelineItem) -> Self {
         match item {
-            TimelineItem::Prompt(event) if is_a_word_to_go_on(event) => Shape::Row,
+            TimelineItem::Prompt(event) if is_said_by_usta(event) => Shape::Row,
             TimelineItem::Prompt(_) => Shape::Prompt,
             TimelineItem::Text(_) => Shape::Text,
             TimelineItem::Subagent(_) => Shape::Block,
@@ -79,7 +79,7 @@ pub(super) fn item(
         _ => Vec::new(),
     };
     let body = match item {
-        TimelineItem::Prompt(event) if is_a_word_to_go_on(event) => {
+        TimelineItem::Prompt(event) if is_said_by_usta(event) => {
             rows::went_on(view, ix, event, window, cx)
         }
         TimelineItem::Prompt(event) => div()
@@ -146,10 +146,6 @@ pub(crate) fn body_of(event: &TraceEvent) -> &str {
         TracePayload::Text { text } => text,
         _ => &event.summary,
     }
-}
-
-pub(super) fn is_a_word_to_go_on(event: &TraceEvent) -> bool {
-    body_of(event).trim() == GO_ON
 }
 
 pub(super) fn hour(event: &TraceEvent, line: Pixels, beside: Pixels, cx: &App) -> AnyElement {

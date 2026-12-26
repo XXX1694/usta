@@ -67,10 +67,6 @@ ru = "Чат стоит на месте"
 en = "Docker, servers and logs"
 ru = "Docker, серверы и логи"
 
-[rule]
-en = "A rule out of your message"
-ru = "Правило из вашего сообщения"
-
 [guests]
 en = "Other agents have a chat too"
 ru = "Чат и для других агентов"

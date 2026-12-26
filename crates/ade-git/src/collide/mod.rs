@@ -1,4 +1,5 @@
 mod made;
+mod nowhere;
 mod room;
 mod trial;
 
@@ -12,6 +13,7 @@ use crate::repo;
 use crate::run::Git;
 use crate::snapshot::{self, FileStatus};
 
+pub use nowhere::commits_sent_nowhere;
 pub use trial::{Met, Trial};
 
 const HEAD: &str = "HEAD";

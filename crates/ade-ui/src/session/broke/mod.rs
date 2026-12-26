@@ -3,16 +3,17 @@ mod told;
 mod track;
 
 use ade_bridge::broke::{Culprit, Finding};
-use ade_core::{Checkpoint, SessionId, TaskSession};
+use ade_core::{Checkpoint, SessionId, TaskSession, TraceEvent};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, Hsla, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Context, Div, Hsla, SharedString, TestSupportExt, Window, div};
 
 use self::told::{Told, bases, brief, checks, found};
-use self::track::track;
+use self::track::{legend, track};
 use super::SessionView;
 use super::sheet::Sheet;
 use crate::closed::Part;
@@ -20,7 +21,7 @@ use crate::cockpit::{Hunt, Hunted};
 use crate::craft::clock;
 use crate::emblem::emblem;
 use crate::motion::{entering, now};
-use crate::tokens::{Type, press, size, space};
+use crate::tokens::{Type, broke as token, press, size, space};
 use crate::words::Words as _;
 use crate::{fill, ids};
 
@@ -54,10 +55,11 @@ impl SessionView {
         let named = say::broke::find_when();
         let sign = emblem(ids::BROKE_SIGN.into(), icon, named, size::ROW.px(), ink);
         let (beside, inline) = sheet.placed(sign.into_any_element());
+        self.lays_the_places(&hunted, window);
         let body = match &hunted.hunt {
             Hunt::Offered => offered(session.id, &hunted, cx),
-            Hunt::Copies | Hunt::Runs { .. } => goes(session.id, &hunted, window, cx),
-            Hunt::Over(finding) => over(session.id, &hunted, finding, window, cx),
+            Hunt::Copies | Hunt::Runs { .. } => goes(self, session.id, &hunted, window, cx),
+            Hunt::Over(finding) => over(self, session.id, &hunted, finding, window, cx),
         };
         let body = h_flex()
             .id(ids::BROKE)
@@ -68,6 +70,30 @@ impl SessionView {
             .child(body.flex_1().min_w_0())
             .test_support();
         Some(sheet.row(beside, body).into_any_element())
+    }
+
+    fn goes_to_the_message(
+        &mut self,
+        session: SessionId,
+        message: &Checkpoint,
+        cx: &mut Context<Self>,
+    ) {
+        let led_to = self.cockpit.read(cx).message_of_a_point(session, message);
+        if let Some(event) = led_to {
+            self.arrive_at(event, message.taken_at, cx);
+        }
+    }
+
+    pub(super) fn is_what_broke_it(&self, event: &TraceEvent, cx: &App) -> bool {
+        let cockpit = self.cockpit.read(cx);
+        let hunted = cockpit.hunted(event.session_id);
+        let Some(Hunt::Over(Finding::Broke(found))) = hunted.map(|hunted| &hunted.hunt) else {
+            return false;
+        };
+        match found.turns.as_slice() {
+            [turn] => cockpit.message_of_a_point(event.session_id, &turn.message) == Some(event.id),
+            _ => false,
+        }
     }
 }
 
@@ -92,8 +118,7 @@ fn offered(session: SessionId, hunted: &Hunted, cx: &Context<SessionView>) -> Di
         .map(|took| say::broke::last_run_took(clock(took)));
     let find = Button::new(ids::BROKE_FIND)
         .label(say::broke::find_when())
-        .word(theme.foreground, cx)
-        .ml(-press::PAD)
+        .offered(theme.foreground, cx)
         .when_some(took, |button, took| button.tooltip(took))
         .on_click(cx.listener(move |view, _, _, cx| {
             view.cockpit
@@ -103,7 +128,7 @@ fn offered(session: SessionId, hunted: &Hunted, cx: &Context<SessionView>) -> Di
         div()
             .id(ids::BROKE_BASES)
             .w_full()
-            .pb(space::S2)
+            .py(space::S2)
             .type_meta()
             .text_color(theme.foreground)
             .child(SharedString::from(bases))
@@ -114,7 +139,13 @@ fn offered(session: SessionId, hunted: &Hunted, cx: &Context<SessionView>) -> Di
         .children(bases)
 }
 
-fn goes(session: SessionId, hunted: &Hunted, window: &Window, cx: &Context<SessionView>) -> Div {
+fn goes(
+    view: &SessionView,
+    session: SessionId,
+    hunted: &Hunted,
+    window: &Window,
+    cx: &Context<SessionView>,
+) -> Div {
     let theme = cx.theme();
     let (said, count) = match hunted.hunt {
         Hunt::Runs {
@@ -144,7 +175,9 @@ fn goes(session: SessionId, hunted: &Hunted, window: &Window, cx: &Context<Sessi
         .w_full()
         .gap(space::S3)
         .pb(space::S3)
-        .when(has_places, |way| way.child(track(hunted, window, cx)))
+        .when(has_places, |way| {
+            way.child(track(view, session, hunted, None, window, cx))
+        })
         .children(count);
     v_flex()
         .child(
@@ -156,6 +189,7 @@ fn goes(session: SessionId, hunted: &Hunted, window: &Window, cx: &Context<Sessi
 }
 
 fn over(
+    view: &SessionView,
     session: SessionId,
     hunted: &Hunted,
     finding: &Finding,
@@ -163,12 +197,22 @@ fn over(
     cx: &Context<SessionView>,
 ) -> Div {
     let theme = cx.theme();
-    let Told { headline, beside } = found(finding);
+    let Told {
+        headline,
+        beside,
+        proof,
+    } = found(finding);
     let headline = div()
+        .id(ids::BROKE_HEADLINE)
         .w_full()
         .type_living()
         .font_medium()
-        .child(SharedString::from(headline));
+        .child(SharedString::from(headline))
+        .when_some(proof, |headline, proof| {
+            let proof = SharedString::from(proof);
+            headline.tooltip(move |window, cx| Tooltip::new(proof.clone()).build(window, cx))
+        })
+        .test_support();
     let beside = beside.into_iter().filter(|line| !line.is_empty());
     let beside = beside.map(|line| {
         div()
@@ -184,7 +228,15 @@ fn over(
         .pb(space::S3)
         .child(headline)
         .when(has_places, |told| {
-            told.child(h_flex().w_full().child(track(hunted, window, cx)))
+            let under = matches!(finding, Finding::Broke(_));
+            let under = under.then(|| legend(hunted, cx).into_any_element());
+            let room = under.is_some().then(|| div().flex_none().w(token::WORD));
+            told.child(
+                h_flex()
+                    .w_full()
+                    .child(track(view, session, hunted, under, window, cx))
+                    .children(room),
+            )
         })
         .children(beside)
         .child(answers(session, finding, cx));

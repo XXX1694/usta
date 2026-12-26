@@ -2,14 +2,21 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_bridge::Installer;
+use ade_core::stays_here::{names_a_sign_in, stays_here};
 use ade_core::{SessionId, time};
 use ade_git::{CommitId, GitError, Holders, Lent, Pool, Ports, Slot};
+use ade_project::latin_slug;
 use ade_services::{Given, Work};
 use chrono::Local;
 
 use crate::bases::OwnBases;
 
 const BRANCH_OF_A_DAY: &str = "task/%b-%d";
+const BRANCH_OF_A_TASK: &str = "task/";
+const WORDS_OF_A_BRANCH: usize = 5;
+const FEWEST_WORDS: usize = 2;
+const LONGEST_BRANCH: usize = 40;
+const NOT_A_TASK: [char; 4] = ['/', '<', '@', '"'];
 const LETTERS_OF_A_SESSION: usize = 4;
 pub const HOOK_SETTINGS: &str = ".claude/settings.local.json";
 
@@ -46,6 +53,37 @@ pub fn branch_of_a_session(session: SessionId) -> String {
     let own = session.as_uuid().simple().to_string();
     let letters = &own[own.len() - LETTERS_OF_A_SESSION..];
     format!("{today}-{letters}").to_lowercase()
+}
+
+pub fn branch_named_by(task: &str) -> Option<String> {
+    let line = task.lines().map(str::trim).find(|line| !line.is_empty())?;
+    if line.starts_with(NOT_A_TASK) || stays_here(line) || names_a_sign_in(line) {
+        return None;
+    }
+    let slug = latin_slug(line)?;
+    let mut name = BRANCH_OF_A_TASK.to_owned();
+    let mut words = 0;
+    for word in slug.split('-').take(WORDS_OF_A_BRANCH) {
+        if name.len() + word.len() >= LONGEST_BRANCH {
+            break;
+        }
+        if words > 0 {
+            name.push('-');
+        }
+        name.push_str(word);
+        words += 1;
+    }
+    (words >= FEWEST_WORDS).then_some(name)
+}
+
+pub fn branch_of_a_task(task: &str, session: SessionId) -> String {
+    branch_named_by(task).unwrap_or_else(|| branch_of_a_session(session))
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Named<'a> {
+    pub branch: &'a str,
+    pub task: &'a str,
 }
 
 impl Yard {
@@ -125,7 +163,7 @@ impl Yard {
     pub fn prepares(
         &self,
         session: SessionId,
-        (written, from): (&str, Option<CommitId>),
+        (named, from): (Named<'_>, Option<CommitId>),
         in_use: &Holders,
     ) -> Result<Equipped, GitError> {
         let pool = Pool::new(&self.root, &self.home, self.limit)?;
@@ -133,12 +171,12 @@ impl Yard {
         let base = base_of(&self.root)?;
         let seed = ade_git::ignored_directories(&self.root)?;
         let holder = session.to_string();
-        let taken = match written.is_empty() {
+        let taken = match named.branch.is_empty() {
             true => {
-                let wanted = branch_of_a_session(session);
+                let wanted = branch_of_a_task(named.task, session);
                 pool.acquire_new(&holder, &wanted, (&base, from), &seed)
             }
-            false => pool.acquire_from(&holder, written, (&base, from), &seed),
+            false => pool.acquire_from(&holder, named.branch, (&base, from), &seed),
         };
         match taken {
             Ok(slot) => self.equips(slot, &holder, None),
@@ -161,5 +199,38 @@ impl Yard {
             None => pool.reacquire(index, holder, branch, &base_of(&self.root)?)?,
         };
         self.equips(slot, holder, before.first().map(String::as_str))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_branch_is_called_by_the_words_of_its_task() {
+        for (task, branch) in [
+            ("Добавь матчу за 1600", Some("task/dobav-matchu-za-1600")),
+            (
+                "\n  Fix the total!\nand the tax",
+                Some("task/fix-the-total"),
+            ),
+            (
+                "Make the whole page of the basket dark at night",
+                Some("task/make-the-whole-page-of"),
+            ),
+            ("Мәзірге раф қос", Some("task/mazirge-raf-qos")),
+            ("ok", None),
+            ("/compact the talk", None),
+            ("Set the password to correct-horse-9", None),
+            ("Ask anna@example.com about it", None),
+        ] {
+            assert_eq!(branch_named_by(task).as_deref(), branch, "{task}");
+        }
+        let session = SessionId::new();
+        assert_eq!(
+            branch_of_a_task("ok", session),
+            branch_of_a_session(session)
+        );
+        assert_eq!(branch_of_a_task("Add matcha", session), "task/add-matcha");
     }
 }

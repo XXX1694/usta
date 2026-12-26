@@ -225,6 +225,7 @@ fn queued_samples(state: &str, cx: &App) -> Vec<AnyElement> {
         queue_row(
             gallery_id("queued", &name),
             text,
+            None,
             Button::new(gallery_id("queued-remove", &name)),
             cx,
         )

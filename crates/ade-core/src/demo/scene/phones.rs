@@ -1,4 +1,4 @@
-use super::beat::{Beat, Call, Cue, Move, Role, Who};
+use super::beat::{Beat, Call, Cue, Move, Role, Who, called};
 use super::cast::HARBOR;
 use crate::demo::script::Step;
 use crate::session::{AgentStatus, GateStatus};
@@ -8,16 +8,6 @@ const OPENING: &str =
     "On the iPhone it works: sign-in, the list of trips and the way back. Now the Pixel.";
 const SLOW: &str = "The Pixel is still busy with its start and shows a question of the system. I answer Wait and go on.";
 const REPORT: &str = "Both phones sign in.\n\n| Phone | Sign-in | Steps |\n| - | - | - |\n| iPhone 17 Pro | works | 6 |\n| Pixel 9 Pro | works | 7 |";
-
-const fn called(tool: &'static str, target: &'static str) -> Step {
-    Step::Tool {
-        tool,
-        target,
-        output: "Done.",
-        millis: 1_000,
-        tokens: 300,
-    }
-}
 
 const fn told(platform: &'static str, action: &'static str, detail: &'static str) -> Step {
     Step::Device {

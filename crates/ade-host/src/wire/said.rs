@@ -163,6 +163,8 @@ pub enum When {
 pub struct End {
     pub code: Option<i32>,
     pub signal: Option<i32>,
+    #[serde(default)]
+    pub by_usta: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

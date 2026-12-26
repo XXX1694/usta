@@ -10,7 +10,9 @@ use gpui_kit::{
     TestSupportExt, Window, div,
 };
 
-use super::message::{body_of_the_commit, message};
+use super::aside::set_aside;
+use super::enter::needed;
+use super::message::{message, offers_the_request};
 use super::next::Foot;
 use super::road::Road;
 use super::sheet::tells_it_all;
@@ -227,10 +229,12 @@ impl Panel {
         let now = time::now();
         let mending = cockpit.mending_of(session.id).map(|mending| &**mending);
         let pr = pr.and_then(|pr| Some(PrLine::of(pr, now)?.mended_by(mending, now)));
+        let way_in = view.repo.as_ref().and_then(|repo| cockpit.way_in_to(repo));
         let foot = foot.with(pr, view).also(
             self.other_things_to_do(session.id, cx),
             self.may_not_merge(session.id, cx),
         );
+        let foot = foot.through(way_in.filter(|_| Part::Links.is_open()), view);
         match self.sheet_of(session.id, view, cx) {
             Some(_) => foot.on_the_sheet(self.what_can_be_given(session, cx)),
             None => foot,
@@ -285,7 +289,7 @@ fn first_row(
     let is_marked = road.is_some_and(|road| road.needs_you);
     let others = foot.next.is_none().then(|| steps.others(foot, cx));
     let others = others.flatten();
-    let row = h_flex().w_full().h(size::SUBBAR).gap(space::S3);
+    let row = h_flex().w_full().min_h(size::SUBBAR).gap(space::S3);
     let row = if let Some(message) = panel.message_on_its_way(session.id, cx) {
         row.child(named(message)).children(others)
     } else if !view.files.is_empty() {
@@ -298,7 +302,8 @@ fn first_row(
     } else {
         row.children(others.map(|others| div().ml(-press::PAD).child(others)))
     };
-    let clip = div().flex_none().w_full().h(room).overflow_hidden();
+    let clip = div().flex_none().w_full();
+    let clip = clip.when(edge.opened < 1., |clip| clip.h(room).overflow_hidden());
     Some(clip.child(row.opacity(edge.words)))
 }
 
@@ -345,17 +350,20 @@ pub(super) fn footer(
     let issue = told_of_the_issue(panel, session.id, cx);
     let over = over(foot, session.id, cx);
     let under = under(foot, (refused, issue), cx);
+    let needs = foot.needs.as_ref().map(|needs| needed(needs, cx));
     let row = first_row(steps, (foot, road), cx);
-    let body = body_of_the_commit(panel, session.id, steps.view, cx);
+    let request = offers_the_request(panel, session.id, steps.view, cx);
     let buttons = buttons(steps, foot, cx);
-    let has_words = over.is_some() || under.is_some() || row.is_some();
+    let has_words = over.is_some() || under.is_some() || row.is_some() || needs.is_some();
     let is_there = has_words || buttons.is_some();
     is_there.then(|| {
         frame(cx)
             .children(over)
             .children(under)
+            .children(needs)
             .children(row)
-            .children(body)
+            .children(request)
+            .children(set_aside(session.id, steps.view, cx))
             .children(buttons)
     })
 }

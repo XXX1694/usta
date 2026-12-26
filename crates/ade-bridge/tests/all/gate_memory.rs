@@ -18,7 +18,7 @@ use crate::support::{Rig, bash, hook, rig, stop};
 const AGAIN: &str = "second fix in a row";
 const HELD: &str = "not run again, no file changed since it passed";
 
-fn repository() -> tempfile::TempDir {
+pub fn repository() -> tempfile::TempDir {
     let folder = tempfile::tempdir().unwrap();
     std::fs::write(folder.path().join("code.txt"), "one").unwrap();
     for arguments in [
@@ -37,7 +37,7 @@ fn repository() -> tempfile::TempDir {
     folder
 }
 
-async fn checked_by(rig: &mut Rig, folder: &Path, checks: &[(&str, &str)]) {
+pub async fn checked_by(rig: &mut Rig, folder: &Path, checks: &[(&str, &str)]) {
     let project = ProjectId::new();
     let gates = Gates::of(checks.iter().map(|(name, run)| Check::new(*name, *run)));
     Approvals::at(rig.home.path())
@@ -52,7 +52,7 @@ async fn checked_by(rig: &mut Rig, folder: &Path, checks: &[(&str, &str)]) {
     rig.quiet().await;
 }
 
-async fn stops(rig: &mut Rig, scratch: Option<&Path>) -> Option<String> {
+pub async fn stops(rig: &mut Rig, scratch: Option<&Path>) -> Option<String> {
     let mut body = stop("Done.", &[]);
     if let Some(scratch) = scratch {
         body["scratchpad_dir"] = json!(scratch);
@@ -67,7 +67,7 @@ async fn stops(rig: &mut Rig, scratch: Option<&Path>) -> Option<String> {
     Some(answer["reason"].as_str().unwrap().to_owned())
 }
 
-async fn proof(rig: &mut Rig) -> Proof {
+pub async fn proof(rig: &mut Rig) -> Proof {
     if let Some(proof) = rig.seen.iter().rev().find_map(proof_in) {
         rig.seen.retain(|event| proof_in(event).is_none());
         return proof;
@@ -151,8 +151,13 @@ async fn what_the_checks_wrote_themselves_is_not_a_change_after_them() {
     let mut rig = rig().await;
     let folder = repository();
     let root = folder.path();
-    let tests = "sleep 0.1; echo tidy >> code.txt; echo all > coverage.txt";
-    checked_by(&mut rig, root, &[("lint", "true"), ("tests", tests)]).await;
+    std::fs::write(root.join("tidy.sh"), "sleep 0.1\necho tidy >> code.txt\n").unwrap();
+    let checks = [
+        ("lint", "true"),
+        ("format", "sh tidy.sh --write"),
+        ("tests", "echo all > coverage.txt"),
+    ];
+    checked_by(&mut rig, root, &checks).await;
     let path = root.join("code.txt");
     rig.told("UserPromptSubmit", json!({ "prompt": "Add coupons" }))
         .await;

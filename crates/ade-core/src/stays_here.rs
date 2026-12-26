@@ -1,5 +1,5 @@
-use ade_core::asked::revealed;
-use ade_core::veil::scrubbed;
+use crate::asked::revealed;
+use crate::veil::scrubbed;
 
 const SCHEME: &str = "://";
 const PAGE: &str = "www.";
@@ -23,6 +23,7 @@ const SECRETS: [&str; 10] = [
 const SHORT_SECRETS: [&str; 8] = [
     "pwd", "key", "keys", "apikey", "token", "tokens", "pin", "bearer",
 ];
+const SIGN_INS: [&str; 2] = ["login", "логин"];
 const LETTERS_OF_A_WORD: usize = 24;
 const PARTS_OF_A_HOST: usize = 3;
 const ENDS_OF_AN_ADDRESS: [&str; 17] = [
@@ -30,7 +31,7 @@ const ENDS_OF_AN_ADDRESS: [&str; 17] = [
     "internal", "lan", "corp",
 ];
 
-pub(super) fn stays_here(line: &str) -> bool {
+pub fn stays_here(line: &str) -> bool {
     let digits = line.chars().filter(char::is_ascii_digit).count();
     let has_unseen = line.chars().any(char::is_control) || revealed(line) != line;
     has_unseen
@@ -38,6 +39,12 @@ pub(super) fn stays_here(line: &str) -> bool {
         || line.contains(SCHEME)
         || scrubbed(line) != line
         || line.split_whitespace().any(tells)
+}
+
+pub fn names_a_sign_in(line: &str) -> bool {
+    let line = line.to_lowercase();
+    let mut words = line.split(|letter: char| !letter.is_alphanumeric());
+    words.any(|word| SIGN_INS.iter().any(|sign_in| word.starts_with(sign_in)))
 }
 
 fn tells(word: &str) -> bool {

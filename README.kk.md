@@ -12,6 +12,7 @@
   <a href="https://github.com/XXX1694/usta/releases/latest"><img src="https://img.shields.io/github/v/release/XXX1694/usta?style=flat-square&color=2fd3c1&label=download" alt="Соңғы нұсқаны жүктеу"></a>
   <img src="https://img.shields.io/badge/macOS-Apple%20Silicon-18181b?style=flat-square&logo=apple" alt="macOS, Apple Silicon">
   <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20or%20Apache--2.0-18181b?style=flat-square" alt="MIT, Apache-2.0"></a>
+  <a href="https://github.com/XXX1694/usta/tree/stats"><img src="https://raw.githubusercontent.com/XXX1694/usta/stats/today.svg" alt="Бүгін Usta-ны қанша адам қолданып отыр"></a>
 </p>
 
 <p align="center">Өзіңіздің Claude Code-ыңызға арналған Mac қолданбасы. <a href="https://github.com/XXX1694/usta/releases/latest/download/Usta.dmg">Жүктеп алыңыз</a>, ашыңыз да, <i>Демо көру</i> түймесін басыңыз: бір минут, аккаунтсыз.</p>
@@ -66,10 +67,11 @@
 
 ## Mac-тан не шығады
 
-Usta-ның сервері де, аккаунты да жоқ, ол ештеңе санамайды.
+Usta-ның сервері де, аккаунты да жоқ. Ол бір-ақ нәрсені санайды: өзін қанша адам қолданатынын. Оны өшіруге болады.
 
-- Күніне бір рет GitHub-тан жаңа нұсқа шықты ма деп сұрайды. Оны баптауларда өшіруге болады.
+- Іске қосылған сайын, кейін төрт сағат сайын GitHub-тан жаңа нұсқа шықты ма деп сұрайды да, оны сол жерден жүктейді. Екеуін де баптауларда өшіруге болады.
 - Claude-пен байланыс бар-жоғын білу үшін `api.anthropic.com` мекенжайына бос қосылым ашады, ол арқылы ештеңе жібермейді.
+- Usta-ны қолданған күні ол GitHub-тан [кішкентай файл](https://github.com/XXX1694/usta/releases/tag/usage) жүктейді: `day.txt` күніне бір рет, `week.txt` аптасына бір рет, `month.txt` айына бір рет, `first.txt` бүкіл уақытта бір-ақ рет. Жүктеулерді GitHub санайды, [сандар](https://github.com/XXX1694/usta/tree/stats) бәріне ашық. Сұрауда атыңыз да, нөмір де, нұсқа да жоқ. Желілік мекенжайыңызды кез келген жүктеудегідей GitHub көреді, Usta-ға ол жетпейді. Сізді алғаш рет санамас бұрын Usta бұл туралы айтады, ал бастапқы кодтан құрастырылған нұсқа ешқашан саналмайды. Баптаулар → Usta → «Мені ашық санауышта есептеу» оны өшіреді, сонда бірде-бір сұрау жіберілмейді.
 - Сессияларыңыздың pull request-тері туралы GitHub-тан не GitLab-тан өзіңіздің `gh` не `glab` арқылы сұрайды, ол жаққа тек сіз түймені басқанда жазады.
 - Claude Code әдеттегідей Anthropic-пен сөйлеседі, сессияны телефонға жіберсеңіз, оны да сол арқылы көрсетеді. Басқа агент өз компаниясымен сөйлеседі.
 - Ақау туралы есеп дегеніміз өзіңіз көріп, көшіріп, жариялайтын мәтін.

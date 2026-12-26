@@ -15,7 +15,7 @@ use tokio::task::spawn_blocking;
 use super::Word;
 use super::drive::{Drive, said};
 use crate::bases::OwnBases;
-use crate::copies::Yard;
+use crate::copies::{Named, Yard};
 use crate::wire::Outfit;
 
 const COPIES: u8 = 12;
@@ -43,6 +43,7 @@ struct Ground {
     approvals: Approvals,
     project: ProjectId,
     session: SessionId,
+    task: String,
     place: TaskPlace,
     from: Option<CommitId>,
     before: Option<TaskSession>,
@@ -62,7 +63,14 @@ impl Ground {
         let in_use = Holders::now(self.in_use.clone());
         let equipped = match (self.place, &self.before) {
             (TaskPlace::Main, _) => return self.is_the_main_folder(),
-            (TaskPlace::NewCopy, _) => self.yard.prepares(self.session, ("", self.from), &in_use),
+            (TaskPlace::NewCopy, _) => {
+                let named = Named {
+                    task: &self.task,
+                    ..Named::default()
+                };
+                self.yard
+                    .prepares(self.session, (named, self.from), &in_use)
+            }
             (TaskPlace::SameCopy(_), Some(before)) => {
                 let Some(slot) = before.slot else {
                     return self.is_the_folder_of(before);
@@ -234,13 +242,14 @@ impl Drive {
             approvals: self.grounds.approvals.clone(),
             project: task.project_id,
             session,
+            task: task.text.clone(),
             place: task.place,
             before: owner.and_then(|id| self.sessions.get(&id).map(|it| TaskSession::clone(it))),
             earlier: earlier.iter().map(|(_, it)| it.to_string()).collect(),
             in_use: self.in_use(),
         };
-        for (task, _) in earlier {
-            self.ends_the_agent(task);
+        for (task, session) in earlier {
+            self.ends_every_agent_of(task, session);
         }
         let own = self.own.clone();
         tokio::spawn(async move {

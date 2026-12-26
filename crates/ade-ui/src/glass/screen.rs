@@ -15,6 +15,7 @@ use super::draw::{Laid, Paints, Shared, room_in};
 use super::input::Wheels;
 use super::passing::{Face, Passing};
 use super::pointing::Pointing;
+use super::room::Line;
 use super::touches::Touches;
 use super::typing::Typed;
 use super::{Glass, Pane, Shown};
@@ -26,6 +27,7 @@ pub struct Screen {
     pub(super) key: String,
     place: usize,
     narrow: bool,
+    pub(super) line: Line,
     bare: bool,
     pub(super) live: Live,
     pub(super) laid: Shared,
@@ -105,6 +107,7 @@ impl Screen {
             key,
             place: 0,
             narrow: false,
+            line: Line::default(),
             bare: false,
             touches: cx.new(|_| Touches::over(laid.clone())),
             cursors: cx.new(|_| Cursors::over(laid.clone(), pane.shown())),
@@ -387,9 +390,8 @@ impl Render for Screen {
             .children(self.notice(cx))
             .child(self.pointing.clone())
             .test_support();
-        v_flex()
-            .size_full()
-            .child(glass)
-            .when(!self.bare, |body| body.child(self.line_under(focused, cx)))
+        v_flex().size_full().child(glass).when(!self.bare, |body| {
+            body.child(self.line_under(focused, window, cx))
+        })
     }
 }

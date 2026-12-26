@@ -20,6 +20,10 @@ impl TerminalView {
         self.signal
     }
 
+    pub fn was_let_go(&self) -> bool {
+        self.is_let_go
+    }
+
     pub fn last_lines(&self, count: usize) -> Option<String> {
         let screen = self.screen_text()?;
         let lines: Vec<&str> = screen

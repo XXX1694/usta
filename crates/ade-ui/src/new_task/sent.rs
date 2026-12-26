@@ -9,7 +9,7 @@ use crate::toasts::{self, Toast};
 
 impl NewTaskForm {
     pub(super) fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.is_sending || self.written(cx).is_empty() {
+        if self.is_sending || self.written(cx).is_empty() || self.has_a_wrong_hour(cx) {
             return;
         }
         let wants = match self.wants(cx) {

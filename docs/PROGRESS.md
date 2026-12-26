@@ -1561,7 +1561,7 @@ What two reviews of the update found, all of it repaired:
 **people-readme**
 
 - R-05. `README.md`, `README.ru.md` and `README.kk.md` have the same headings, points and links: `ade-words`, `tests/all/readme.rs` holds them together. The tables of keys and crates moved to `docs/KEYS.md` and `docs/CRATES.md`.
-- "What leaves your Mac" names every connection Usta opens by itself: GitHub once a day for a new version, and an empty one to `api.anthropic.com` to see whether Claude can be reached (`ade_bridge::reaches_claude`). Whoever adds another one adds it there, in three languages.
+- "What leaves your Mac" names every connection Usta opens by itself: GitHub at a start and every four hours for a new version, and an empty one to `api.anthropic.com` to see whether Claude can be reached (`ade_bridge::reaches_claude`). Whoever adds another one adds it there, in three languages.
 - Three films of the demo, `docs/screens/{answer,team,phone}.gif`, 7 to 10 seconds each, stand where the stills stood. They were taken by the driver on a Mac of GitHub from the demo itself (12 frames a second, 1440 × 900), nothing in them is real. 0.35 s were cut from `team.gif`: a helper was called by its raw role there, which is fixed.
 - The live demo stamps its steps with the time they are shown at (`Teller::wake`). Before that a step could begin after the report of its helper, and the helper stood as stopped at the end.
 - The Kazakh text waits for a reader whose language it is.
@@ -1705,6 +1705,19 @@ What two reviews of the update found, all of it repaired:
 - One migration makes the tables of the queue: `queue_tasks`, `queue_runs`, `queue_sends`, `queue_state`, `plan_seen`. The ports of the worktrees (piece 5) come with a migration of their own. A step, its run and its send are written in one transaction, before anything is done outside. The recorder does not write queue events, only the host does, through `Store::keep_queued`.
 - Decided here, the contract is silent: signing in again in the middle of a turn is a question to the person (`asked`, `sign_in`) and pauses the queue; no payment ends the task and pauses the queue; seven stops (limit or reserve) end the task as `limit_again`; a deleted session takes its finished task along, a removed project all of its tasks; "put again" keeps the old id in `again_of`.
 - The migration is number 13, after the two of `super/sight-data`.
+
+**ideas-schedule**
+
+- **Schedules live in the host** (`ade-core/src/queue/routine.rs` the rule without any I/O, `ade-host/src/queue/routines.rs` its keeper). `Routine::since` is the moment up to which everything is dealt with; what is due is counted from it in the zone of the Mac, nothing else is kept. The rule and the tasks it called are written in one transaction, so a fall in between neither loses a run nor doubles it. A test sleeps through a year at random for all nine choices of days: every hour is either run or told, never both.
+- A run that is up to an hour late begins (the lid was opened at 09:20), later it is told as missed. Whether the Mac slept or Usta was closed is not known, so the words name both.
+- `QueuedTask::call` names the schedule and the hour a task came from. Missed hours of one schedule are one line until somebody sees it.
+- A finished run marks the older, unseen runs of its schedule as seen, but only those that were skipped or changed no file and asked nothing: one finding in the morning, the freshest. Runs with changes stay.
+- A schedule is kept for long, so it holds no key: the host refuses a text with a known key or with a value of the project's private files.
+- While a schedule is on, the host stays after Usta is quit, also when nobody works, and nothing is asked about it; idle agents end as they did. The Mac is kept awake for its hour as for a task with an hour: on the mains, from six hours before. After a restart of the Mac nobody starts the host before the window is opened.
+- Claude Code has `/loop` and `CronCreate`: they live in one session and only while it is open. Claude Desktop has schedules, without the queue, the reserve and the checks.
+- N-13: `docs/VISION.md` names the schedule, `ways.rs` holds the words and that a schedule says nothing once it is off.
+- Migration: `queue_routines`, two columns in `queue_tasks`.
+- The door is `closed::Part::Schedule`.
 
 **knows-clashes**
 
@@ -2293,8 +2306,6 @@ What two reviews of the update found, all of it repaired:
 **first-state**
 
 - 2026-12-26. `own-configs.json` in the folder of Usta keeps the text of each config as Usta wrote it (`ade_project::OwnConfigs`). The file is Usta's while its text is the same, letter for letter; the bridge asks it before it calls a file changed after the checks.
-- The word "continue" is known by its text alone (`session/items.rs`): one who types exactly this word sees the event too. What goes to the agent is the same.
-- What was written between the start of the first and the end of the last check of the project is theirs (`Proof::is_written_by_its_checks`), unless another agent worked in the folder. What a person saves in Code meanwhile is known (`Proofs::saved`) and still ends the pass. An edit from another program in those seconds cannot be told from theirs.
 - A command takes a proof back when it may write or is a check that failed (`ade_core::leaves_the_proof_as_it_was`).
 
 **first-screens**
@@ -2309,6 +2320,83 @@ What two reviews of the update found, all of it repaired:
 - The tree of 50,000 files was never measured beyond its first line: a `uniform_list` is not known to the tests, the measure looks for the tree around it now.
 - A large diff costs what it cost: against v0.5.1-beta.28 a redraw 48.4 to 49.2 million instructions, a scroll 52.0 to 54.2. A Mac of GitHub (M1, virtual) takes 9 to 11 ms for the redraw that takes 2.9 on the M4 Pro the budgets were written on.
 - Home with 48 long talks took 28 % more time than v0.5.1-beta.28 at 2 % more instructions (nine rounds on a Mac of GitHub, f4052e3cd). It was memory: the reads that miss the last cache (callgrind, 4 MB) were 247 and 493 thousand a frame, and 180 of the 245 more came from `Cockpit::collisions()`, which walked the shared files of 60 pairs, 1,500 each, at every draw to sort them. In one folder nothing clashes by its make, so nothing is walked: 301 thousand, 86.7 million instructions against 86.9. The time after it is not measured yet.
+
+**truth-090**
+
+- 2026-12-26. A write during the checks is theirs only when a check that may write ran at that very moment (`ProvenCheck::may_write`, `cargo fmt` may, `cargo test` may not), or when the file was not there before them: it was born after the first check began, the agent did not edit it, and no point of the session taken before its birth holds it (`proofs/writes.rs`).
+- A check Usta does not know, such as `./scripts/check.sh`, counts as one that may write. A file that is gone is told by its folder, so a deletion during any check is still forgiven.
+- A lock file that `cargo test` rewrites was there before: after a new dependency the work is "not checked" until the checks run once more.
+- A proof asks the notes of Code (`Checkpoints::last_saved_by_hand`) for the last save by hand since the request, both when it is written and when it is read.
+- The feed tells who said "continue" by `TraceEvent::agent`, which the window sets to `usta`. It knows the press itself (`OwnWords::was_pressed`), keeps the last 200 of them in `layout.json` (`went_on`), and reads what the host typed at night from `queue_sends`.
+- "login" and "логин" keep a request out of the offer, not a line out of the name of a commit: "Fix the login page" still names one.
+
+**volumes-090**
+
+- `broke/ground/clears.sh` takes away what carries the label `com.docker.compose.project=<name of the copy>`: containers with their nameless volumes, then networks and images by `down` without `--volumes`, then the volumes with the label. No name comes from the compose file.
+- `Docker::volumes_met_in` asks `docker compose -p usta-apart config`: a volume whose name does not carry that project is shared with the project of the person, `external` ones too. They are told with the words and in the place of a base of `.env`. Without Docker or with a file that cannot be read nothing is said, and the check cannot bring such a volume up either.
+- The line it replaces, `docker compose -p <copy> down --volumes`, spared a named volume too: with `-p` and no `-f` Compose does not read the file and takes the volumes by the same label (sources of 2.24, 2.40, 5.0.2, 5.1.0; seen live with 5.1.3). With `-f` the volume goes. Usta no longer leans on that.
+- What stays true: a check that itself starts Compose brings earlier versions of the code to the named volume of the person (seen live). Hence the words before the search.
+- Nobody else in Usta removes a volume: worktrees, own databases and the stand of the pictures never call `down`, `volume rm` or `prune`. An own database goes by `dropdb` of the name Usta gave it. A test reads the sources for it.
+- The live test `broke_live` stands behind `#[ignore]` and runs on a branch `live/<name>`.
+
+**every-start**
+
+- 2026-12-26. **When GitHub is asked** (`release/known.rs`, `is_due`): at a start, unless it was asked in the last ten minutes, then every four hours. The owner opened 0.6.1 an hour after 0.8.0 came out and saw no feather: the last question was 18 hours old. "What leaves your Mac" says the same now.
+
+**soak**
+
+- 2026-12-26. **Four hours with twenty agents in terminals of the host, on GitHub's Mac** (the code of 0.8.0's train, a release build, stand-ins for Claude Code: 5 079 turns, a commit and a card now and then). The memory of Usta and its host together: 365 MB at the start, 386 after one hour, 390 after two, 391 after three, 396 after four. The last two hours grow by 0.9 % an hour, so it is a shelf; live heap 387 MB at two hours and 388 at four. Threads 58 to 59, open files 553 all along, no error of an agent. The host itself takes 2.5 MB. Before the host, on the owner's Mac (0.5.1): 422 to 446 MB.
+
+**update-ahead**
+
+- 2026-12-26. **Loaded ahead** (`release/ahead.rs`). When a look finds a newer version, the copy can replace itself (`Way::Itself`) and the switch is on, the download begins without a word. The bar says nothing of the version until it is ready, or until the try has failed: then stands "Update" as before, without an error. The proofs are those of the button: hash, signature of the image and of the app, notarization, and once more before the exchange. Nothing of the last run is trusted: a start asks GitHub again, compares the hash of the image that lies there with the answer and unpacks it anew.
+- **Once for a version.** What broke off goes on from its place with the next look (a start, or four hours). A file that is itself wrong (hash, signature, version, macOS, does not begin) is thrown away and not asked for again until another version is out (`release_refused` in the layout).
+- **A dear network** (`release/network.rs`): `nw_path_monitor` of Network.framework, called through `block2`, which Usta has already. Expensive, constrained, without a way or without an answer in 3 s: nothing is loaded by itself, and what is under way stops there and goes on another time. Whoever presses Update is asked nothing.
+- **It goes in at a quit** (`quit.rs`, `makes_room_for_the_new_one`): after everything was stored and every agent stopped, a helper waits for the end of Usta, proves the copy again, exchanges the two and opens nothing. ⌘Q, the red button and Quit in the Dock count; logging out, a restart and a shutdown of the Mac do not, there is no time for a proof.
+- Quit in the Dock lets an idle host go now, as ⌘Q did. It stayed behind before, and with it nothing could be replaced.
+- **The way back after a quit.** Nobody watches a start that comes hours later, so the new version looks after itself: with the lock in its hands and before any window it starts a helper that knows its number (`Errand::LooksAfter`). If it falls before it has lived 5 s with its history, the helper puts the old one back and opens it, and that version is not put in place by itself again. What cannot run at all is found earlier: the unpacked copy is started once with `--begins`, which ends at once and opens nothing. Every later version has to know this flag, a test in `launch.rs` holds it.
+- **Closed and opened at once.** The exchange takes a second or two and holds the lock of the data. Who is opened in between waits for it, up to 15 s, instead of saying that Usta runs already, and then becomes the new version (`release/turn.rs`).
+- **A start tidies first.** The copy of the last run beside the app goes before a new one is unpacked there, and a copy in the making is held, so that no other start clears it.
+- `scripts/update-trial.py` speaks to the bar again and walks this way too: it comes by itself, a quit, a new one that is killed at its first start, closed and opened at once.
+
+**open-count**
+
+- 2026-12-26. **An open counter without a server** (`ade_core::counted` for the rules, `release/count.rs` for the asking, `scripts/usage` for the page). Four files of the release `usage` are downloaded: `day.txt`, `week.txt`, `month.txt`, `first.txt`, and `download_count` of GitHub is the whole store. Chosen over a service or a server of our own, because then nobody, the owner included, holds anything about a person.
+- **Who is counted: a released Usta that a person opened**, and nothing else (`release/count.rs`). The start has no flag at all, only folders; the window is not driven; none of `USTA_NOT_COUNTED`, `USTA_SESSION`, `CLAUDECODE` and `CI` is set, so an agent or a robot that starts the program is out; the number of the build came from a tag, and the bundle does not stand in `target/bundle`. Before the first request of a day the signature is checked in the background by `Signer::usta()`, the one an update is checked with. A bundle that fails is never asked for again in this run, and the line about the counter goes. A window of Usta has to be the active one. The marks lie in `layout.json` under `counted`.
+- **`USTA_NOT_COUNTED=1`** is read from the environment of the program: `open --env USTA_NOT_COUNTED=1 -a Usta`, or `launchctl setenv USTA_NOT_COUNTED 1` for every start until the next login.
+- **Our own downloads are written into `scripts/usage/ours.csv`**, one row a tag, and the page takes them away. Whoever downloads a released image to check it adds one there. `usage.csv` keeps what GitHub tells. Images before `v0.9.0-beta.36` are not read at all.
+- **Never download `day.txt` and the other three by hand:** each time is a person on the page. Whether they are there is told by `gh release view usage`.
+- **At most one visit a day.** The mark of the day is set before the request, so a failure is tried again the next day and not earlier. A week, a month and the first time are marked only when they came through. A visit ends at the first file that did not come.
+- **Said first, counted later.** The line stands on the first screen, or once in What is new, and the first request goes ten minutes later at the earliest. Whoever has seen neither is not counted. So a release in which somebody updates to the counter needs at least one piece in `news/told.rs`, or the people who updated stay uncounted until the next one that has.
+- Settings that cannot be read count as switched off: the file may say so.
+- **The day is a day of UTC**, for the app and for the page. Then one Usta is never two in one day. The price: whoever works at midnight UTC is counted at that hour, and the page says so.
+- **The page** is the branch `stats`, written once an hour by `.github/workflows/usage.yml` with the usual token of the run. `usage.csv` gets a row only for a number that changed. A reading belongs to the hour before it. `scripts/usage/test_page.py <folder>` draws a page of invented numbers.
+- The tag `usage` stands on the oldest commit, so the release lies at the bottom of the list and is never the latest.
+- GitHub stops the hourly run of a public repository after 60 days without any activity in it. It is switched on again under Actions.
+- "What leaves your Mac" names the counter in three languages.
+
+- `commit_hooks::a_hook_that_never_ends…` failed once on Linux without a change of ade-git: a killed orphan answers `kill -0` until the first process of the system has taken it. The test now waits for that, 30 s at the most, while the process itself would sleep for ten minutes.
+
+**look-days**
+
+- `trouble::comes_at` is a time as a sentence needs it: in Russian it brings its own preposition ("в 15:45", "завтра в 09:00"), so the phrases around it have none. After "до" and alone the bare `reset_time` stays.
+- The dimming of a picked element waits for the flight through one shared cell (`glass::TakesOff`): the shelf sets it when the picture is first drawn on its way. Without a flight in 600 ms it goes by itself.
+- Which agents are at a phone comes from `Cockpit::helpers_on`, not from the cursors: a cursor leaves after six seconds, its agent does not.
+
+**look-ways**
+
+- `scripts/shots.sh` gives every picture a temporary folder of its own: a rule saved in one picture stood as saved in all that followed.
+- `Cockpit::message_of_a_point` finds the message of a restore point by the time, as `point_before` finds the point of a message.
+- A kept rule is told in the words of its file (`rules/look.rs`), because the person may have edited what the agent offered.
+- While git is read for the first time, the panel stays when the session is known to have changed files, so it does not slide in at every opening.
+
+**morning-1**
+
+- **Usta remembers that it let an agent go, it does not guess it from the exit.** `SessionChange::LetGo` is written before the signal: the session is `Done` without trouble and its last words are the fact `let_go`, so the decision lies in the store (no new column) and outlives the window and the host. `TaskSession::was_let_go` reads it. A turn that was cut stays `Cause::Cut`, a turn the person stopped stays "You stopped it".
+- Every end Usta asks for marks the seat first (`Seat::lets_go`), and `End::by_usta` carries it to the window. The window then says nothing about the session: whoever ended the agent has already said what it is. Any other exit is told as before.
+- Whoever was let go stays in the sidebar for three days or until it is archived, like the sessions that were open when Usta was quit, and its chat shows no "Session ended" and no Resume.
+- An agent of the queue is not let go in the name of the session while the person has another agent in it: `Drive::lets_go` looks at the other seats first.
+- A variant the person did not take is ended, not let go, and does not come back to the sidebar.
 
 ### 0.10.0: the phone, one task several ways, other agents, schedules (2026-12-26)
 
@@ -2447,6 +2535,26 @@ What two reviews of the update found, all of it repaired:
 - Checked with real servers on a branch `live/…`: `crates/ade-services/tests/live/bases.rs`.
 - The door is `closed::Part::OwnBase`.
 
+**volumes-090**
+
+- `lets_go_of_who_ended`: nobody is let go while they answer the person, and what was written to after its end has the same minute as every other end. "Stop" of the queue still ends an agent at once, its session is over by then.
+- `ends_every_agent_of` ends the agent of the queue and those the window opened for the same session; the variants and `prepares` use the one function.
+- A copy held by the person is `QueueReason::FolderBusy`, one held by a task is `AfterTask`. No new reason on the wire: an older window says "when the project folder is free".
+
+**road-1**
+
+- **The way in.** `forge::WayIn` is made of a `Lack` (`NoSignIn`, `SignInExpired`, `NoProgram`) where a repository's rules are read. `Cockpit::looks_for_a_way_in` reads them as soon as the shown session has commits to open a PR with, so the foot knows before the press: `Next::Enter(way)`, the line and the command in `Foot::needs`. The browser stays in the "…" menu as `Other::OpenThere`. It asks again after an errand and when the window comes back.
+- `Doors::can_install` says whether Homebrew is here; without it "Get gh" opens cli.github.com.
+- The rows GitHub, GitLab and Docker in Settings have "Check" from the start. It asks these three programs only and starts no server of the project; opening Settings still asks nobody.
+- **"Reading…" that never ended.** `Files::follows` opened the folders over the file in front (`Model::shows`) and laid the rows, but asked nobody to read them: `reads_what_is_wanted` ran only after a press on a folder or after another folder had changed. The row "Reading…" is also what an unread folder looks like, so it stood until somebody folded and opened it.
+- **Commits sent nowhere** (`ade_git::commits_sent_nowhere`): `rev-list main --not --remotes`, so what a pushed branch holds is not counted. When a trial merge into `origin/main` changes nothing, the server has it already, squashed. Without `origin/main` nothing is claimed.
+- `asks::to_mend` of the automatic repair stays English: `was_sent_to_mend` knows it by its words. So do the requests of `fault/git/asks.rs` other than the merge.
+- `Rota::waits_for_new_checks(session, head)`: when a push is seen, the checks of another head are taken down, and an answer of the server with that old head is not believed for a minute. Checks read already for the pushed head stay.
+- `Snag::SignIn` on `https://github.com/…` without a key in the address takes `WayIn::on_this_mac` for its button; ssh, GitLab and other servers keep the push in the terminal.
+- The demo has the scene `pr-way-in`: a sent branch, nobody signed in, one commit in main that is only here. `pr-green` has the commit too, for the question before the merge.
+- `ade_core::stays_here` is the guard of commit subjects, moved from the window: the host names branches by the same rule.
+- The config of Usta is out of `GitView::files` only while it is new to git; `GitView::set_aside` names it.
+
 **doors**
 
 - `closed::SHUT_IN_A_RELEASE` names what a release holds back, and it is empty since 0.10.0. To shut a part again, put it there: its actions, marks, samples and scenes go with it (`Part::behind`). Other agents need the host, so `USTA_HOST=0` still takes them away.
@@ -2484,6 +2592,7 @@ Gone through against the code on 2026-12-26: what was repaired is gone from here
 - In a folder without git a file changed by a shell command is no edit, so the turn ends idle.
 - What a person changes while the agent works counts as the agent's; what the agent changes in the first moment after it went on by itself may count as the person's and is left alone.
 - Edits from before the marks at the end of a turn existed are said to be nobody's.
+- Sessions that an earlier Usta already marked as stopped keep that mark, also those of the update from 0.8.0 itself: the old host ends its agents the old way once more.
 - The first point of a large repository may be late; it is marked so.
 - The name offered for a commit is made of the messages that are read, so in a very long chat it may name the last task.
 - The deeds a return cannot take back are read from the part of the chat in the window.

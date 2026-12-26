@@ -146,7 +146,7 @@ fn a_file_dropped_on_a_terminal_is_written_there(cx: &mut TestAppContext) {
     cx.update(|window, cx| {
         cockpit.update(cx, |cockpit, cx| cockpit.show_agent_terminal(window, cx));
     });
-    frame(cx);
+    pass(UNTIL_IT_STANDS, cx);
     assert_eq!(
         cockpit.read_with(cx, |cockpit, _| cockpit.panel_tab()),
         PanelTab::Terminal

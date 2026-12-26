@@ -4,7 +4,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::DropdownMenu as _;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Div, Role, TestSupportExt, Window, div};
+use gpui_kit::{App, Context, Div, Role, SharedString, TestSupportExt, Window, div};
 
 use super::{AfterRule, Check, NewTaskForm, Place, Purpose, Start};
 use crate::choice::{Hang, Options, choice};
@@ -134,9 +134,12 @@ impl NewTaskForm {
 
     pub(super) fn started(&self, row: Div, cx: &Context<Self>) -> Div {
         let needs = self.has_an_hour().then(|| {
-            let wrong = self.problem.clone().filter(|_| self.is_about_the_hour());
-            let bright = wrong.is_some().then_some(cx.theme().foreground);
-            let told = wrong.unwrap_or_else(|| say::queue::lid_and_power().into());
+            let is_wrong = self.has_a_wrong_hour(cx);
+            let bright = is_wrong.then_some(cx.theme().foreground);
+            let told = SharedString::from(match is_wrong {
+                true => say::queue::refused_time(),
+                false => say::queue::lid_and_power(),
+            });
             hint(told.clone(), cx)
                 .id(ids::NEW_TASK_NEEDS)
                 .role(Role::Status)
@@ -244,7 +247,8 @@ impl NewTaskForm {
             _ if self.is_on_a_schedule() => say::queue::put_on_a_schedule(),
             Purpose::Add | Purpose::Again(..) => say::queue::add_to_the_queue(),
         };
-        let is_off = self.is_sending || self.written(cx).is_empty();
+        let is_unready = self.written(cx).is_empty() || self.has_a_wrong_hour(cx);
+        let is_off = self.is_sending || is_unready;
         let add = Button::new(ids::NEW_TASK_ADD)
             .label(label)
             .commit(is_off, cx)

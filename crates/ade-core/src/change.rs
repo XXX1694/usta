@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::fact::Line;
 use crate::model::Effort;
+use crate::rested::let_go;
 use crate::session::{AgentStatus, DiffStat, GateStatus, PermissionMode, TaskSession};
 use crate::strangers::Strangers;
 use crate::trouble::Trouble;
@@ -16,6 +17,7 @@ pub enum SessionChange {
         note: Line,
         trouble: Option<Trouble>,
     },
+    LetGo,
     Noted(Line),
     Eased,
     Mode(PermissionMode),
@@ -52,6 +54,12 @@ impl SessionChange {
                 session.does(note.clone());
                 session.asks_for_nothing();
                 session.trouble.clone_from(trouble);
+            }
+            SessionChange::LetGo => {
+                if !known.is_active() {
+                    return None;
+                }
+                session = let_go(session);
             }
             SessionChange::Noted(note) => session.does(note.clone()),
             SessionChange::Eased => {

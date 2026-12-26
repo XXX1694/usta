@@ -343,6 +343,9 @@ impl Holder {
                     }
                 });
                 if let Some(kept) = ends.get(&terminal) {
+                    if end.by_usta {
+                        kept.end.was_let_go();
+                    }
                     kept.end.ended(end.code, end.signal);
                 }
             }

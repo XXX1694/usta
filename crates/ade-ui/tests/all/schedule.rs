@@ -89,6 +89,33 @@ fn a_task_is_put_on_a_schedule_in_the_form_of_a_task(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_schedule_waits_until_its_hour_is_one(cx: &mut TestAppContext) {
+    let (stand, cx) = paused_queue(cx);
+    opens_the_form(&stand, cx);
+    cx.simulate_input(TEXT);
+    let start = bounds(cx, ids::NEW_TASK_START).unwrap();
+    click_on(cx, start.center());
+    press(cx, "up");
+    press(cx, "enter");
+    frame(cx);
+    let hour = bounds(cx, ids::NEW_TASK_HOUR).unwrap();
+    click_on(cx, hour.center());
+    press(cx, "cmd-a");
+    cx.simulate_input("9:75");
+    frame(cx);
+    let add = bounds(cx, ids::NEW_TASK_ADD).unwrap();
+    click_on(cx, add.center());
+    frame(cx);
+    assert!(bounds(cx, ids::NEW_TASK_FORM).is_some(), "the form stays");
+    assert!(routines(&stand, cx).is_empty());
+    press(cx, "backspace");
+    let add = bounds(cx, ids::NEW_TASK_ADD).unwrap();
+    click_on(cx, add.center());
+    let routine = the_only_one(&stand, cx);
+    assert_eq!(routine.draft.clock.to_string(), "09:07:00");
+}
+
+#[gpui_kit::test]
 fn a_schedule_is_turned_off_with_one_click_and_changed_with_enter(cx: &mut TestAppContext) {
     let (stand, cx) = paused_queue(cx);
     let routine = puts_one(&stand, cx);
@@ -106,7 +133,7 @@ fn a_schedule_is_turned_off_with_one_click_and_changed_with_enter(cx: &mut TestA
     wait_until(cx, "it to be on", |cx| routines(&stand, cx).remove(0).is_on);
     pass(UNTIL_IT_STANDS, cx);
     let row = ids::routine(routine.id);
-    for key in ["tab", "home"].into_iter().cycle().take(40) {
+    for key in ["tab", "home", "down"].into_iter().cycle().take(90) {
         if has_focus(cx, row.clone()) {
             break;
         }
@@ -207,7 +234,11 @@ fn schedules_stand_under_the_tasks_at_every_width_and_the_rest_is_folded(cx: &mu
             .iter()
             .map(|it| bounds(cx, ids::routine(it.id)).unwrap())
             .collect();
-        assert!(task.bottom() <= rows[0].top(), "{width}");
+        let heading = bounds(cx, ids::home_section("routines")).unwrap();
+        let add = bounds(cx, ids::QUEUE_ADD).unwrap();
+        assert!(task.bottom() <= add.top(), "{width}");
+        assert!(add.bottom() <= heading.top(), "{width}");
+        assert!(heading.bottom() <= rows[0].top(), "{width}");
         assert!(rows.windows(2).all(|two| two[0].bottom() <= two[1].top()));
         assert!(rows.iter().all(|row| row.right() <= px(width)), "{width}");
         for routine in &all[..4] {

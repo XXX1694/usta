@@ -84,6 +84,7 @@ pub struct TerminalView {
     launched_at: DateTime<Utc>,
     exit: Option<Option<i32>>,
     signal: Option<i32>,
+    is_let_go: bool,
     has_printed: bool,
     has_rested: Cell<bool>,
     title: Option<String>,
@@ -143,6 +144,7 @@ impl TerminalView {
             launched_at,
             exit: None,
             signal: None,
+            is_let_go: false,
             has_printed: false,
             has_rested: Cell::new(false),
             title: None,
@@ -240,6 +242,7 @@ impl TerminalView {
                     cx.emit(TerminalViewEvent::NotTyped(bytes));
                 }
                 TerminalEvent::Signalled(signal) => self.signal = Some(signal),
+                TerminalEvent::LetGo => self.is_let_go = true,
                 TerminalEvent::Title(title) => {
                     self.title = Some(title);
                     cx.emit(TerminalViewEvent::TitleChanged);

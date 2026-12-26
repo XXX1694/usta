@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 
-use ade_project::knowledge::{Loads, Note, Owner, Sort, Source};
+use ade_project::knowledge::{Loads, Memory, Note, Owner, Sort, Source};
 use ade_project::{Kit, KitKind};
 use ade_words as say;
 use ade_words::figures::grouped;
@@ -225,7 +225,10 @@ fn memory(looked: &Looked, unfolded: &Unfolded) -> Vec<Line> {
             )
         });
     }
-    told.extend(memory.notes.iter().map(|note| of_a_note(note, section)));
+    for note in &memory.notes {
+        told.push(of_a_note(note, section));
+        told.extend(line_for_the_index(memory, note, section));
+    }
     if let Some(index) = &memory.index {
         told.extend(memory.lost.iter().map(|lost| Line {
             is_inside: true,
@@ -251,6 +254,24 @@ fn note_opens(name: &str, file: &Path, line: usize) -> Opens {
         line,
         adds: None,
     }
+}
+
+fn line_for_the_index(memory: &Memory, note: &Note, section: Section) -> Option<Line> {
+    let line = memory.line_for(note)?;
+    let opens = Opens {
+        adds: Some(line),
+        ..note_opens("MEMORY.md", &memory.index_file(), 1)
+    };
+    Some(Line {
+        is_inside: true,
+        is_a_word: true,
+        ..Line::new(
+            format!("note-line-{}", note.file.display()),
+            section,
+            say::knowledge::add_the_line(),
+            Act::Open(opens),
+        )
+    })
 }
 
 fn of_a_note(note: &Note, section: Section) -> Line {

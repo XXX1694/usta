@@ -322,6 +322,35 @@ fn a_plugin_can_be_read_and_not_written(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_note_claude_would_not_find_offers_its_line(cx: &mut TestAppContext) {
+    let (reader, cx) = reader(|_, _| {}, cx);
+    let folder = reader.notes(reader.desk.folder.path());
+    write(
+        &folder,
+        "maria.md",
+        "---\nname: maria\ndescription: Reviews on Fridays\n---\nShe does.\n",
+    );
+    let index = write(&folder, "MEMORY.md", "- [Tea](tea.md)\n");
+    reader
+        .desk
+        .view
+        .update(cx, |view, cx| view.look_at_knowledge(cx));
+    frame(cx);
+    reader.unfold(Fold::Memory, cx);
+    reader.press("Add the line", cx);
+    frame(cx);
+    let kept = std::fs::read_to_string(&index).unwrap();
+    assert_eq!(kept, "- [Tea](tea.md)\n", "nothing is written by a click");
+    click(ids::KNOWLEDGE_SAVE, cx);
+    frame(cx);
+    let kept = std::fs::read_to_string(&index).unwrap();
+    assert_eq!(
+        kept.lines().collect::<Vec<_>>(),
+        ["- [Tea](tea.md)", "- [maria](maria.md): Reviews on Fridays"]
+    );
+}
+
+#[gpui_kit::test]
 fn a_note_goes_to_the_trash_only_after_a_yes(cx: &mut TestAppContext) {
     let bin = TempDir::new().unwrap();
     cx.update(|cx| cx.set_global(Trash::Folder(bin.path().to_path_buf())));

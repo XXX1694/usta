@@ -6,7 +6,7 @@ use ade_core::disk;
 use crate::bundle::{Info, is_a_folder, plist_value, weight};
 use crate::fault::Fault;
 use crate::fetch::Going;
-use crate::hold::is_held;
+use crate::hold::{Hold, is_held};
 use crate::image::Image;
 use crate::kept_apart::came_from_the_internet;
 use crate::offer::Offer;
@@ -38,10 +38,12 @@ pub fn stage(
     let opened = Image::open(image, room, signer)?;
     let app = opened.app()?;
     let beside = place.beside();
+    let held = made_room(&app, &beside, place)?;
     let staged = copied(&app, &beside, place)
         .and_then(|()| going.goes_on())
         .and_then(|()| proven(&beside, offer, place, signer))
         .and_then(|staged| going.goes_on().map(|()| staged));
+    drop(held);
     if staged.is_err() {
         clear(&beside);
     }
@@ -67,29 +69,37 @@ pub(crate) fn clear(beside: &Path) -> bool {
     fs::symlink_metadata(beside).is_err()
 }
 
-fn copied(app: &Path, beside: &Path, place: &Place) -> Result<(), Fault> {
+fn has_room(app: &Path, folder: &Path) -> Result<(), Fault> {
+    let needs = weight(app).saturating_add(SPARE);
+    match disk::free_space(folder) {
+        Some(free) if free < needs => Err(Fault::NoRoom {
+            needs,
+            folder: folder.to_owned(),
+        }),
+        _ => Ok(()),
+    }
+}
+
+fn made_room(app: &Path, beside: &Path, place: &Place) -> Result<Hold, Fault> {
     let folder = place.folder();
     let is_free = clear(beside);
-    let needs = weight(app).saturating_add(SPARE);
-    let has_room = || disk::free_space(folder).is_none_or(|free| free >= needs);
-    let no_room = Fault::NoRoom {
-        needs,
-        folder: folder.to_owned(),
-    };
-    if !has_room() {
-        return Err(no_room);
-    }
+    has_room(app, folder)?;
     if !is_free || fs::create_dir(beside).is_err() {
         return Err(Fault::Taken {
             folder: folder.to_owned(),
         });
     }
+    Ok(Hold::on(&[beside]))
+}
+
+fn copied(app: &Path, beside: &Path, place: &Place) -> Result<(), Fault> {
+    let folder = place.folder();
     let done = tool::succeeds("ditto", DITTO, &[], &[app, beside]);
-    done.map_err(|_| match has_room() {
-        true => Fault::NoRights {
+    done.map_err(|_| match has_room(app, folder) {
+        Ok(()) => Fault::NoRights {
             folder: folder.to_owned(),
         },
-        false => no_room,
+        Err(no_room) => no_room,
     })
 }
 

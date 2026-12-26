@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use ade_core::forge::{Kind, Repo};
 use ade_devices::{Lack, lacks_for_ios};
-use ade_forge::{is_signed_in, program_of};
+use ade_forge::{is_here, is_signed_in, program_of};
 use ade_terminal::{Command, SpawnOptions};
 use ade_words as say;
 use gpui_kit::component::button::Button;
@@ -27,6 +27,7 @@ use crate::{fill, ids};
 
 const LOOKS_EVERY: Duration = Duration::from_secs(2);
 const TERMINAL_KEY: u64 = 1;
+const BREW_INSTALL: &str = "brew install";
 const DEVELOPER: &str = "/usr/bin/xcode-select";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -38,6 +39,7 @@ pub(crate) enum Errand {
     DownloadSimulator,
     InstallAxe,
     SignIn(Repo),
+    InstallForge(Kind),
 }
 
 impl Errand {
@@ -50,6 +52,7 @@ impl Errand {
             Errand::DownloadSimulator => say::fault::download_it_dots(),
             Errand::InstallAxe => say::fault::install_axe_dots(),
             Errand::SignIn(_) => say::pr::sign_in(),
+            Errand::InstallForge(_) => self.title(),
         }
     }
 
@@ -65,6 +68,8 @@ impl Errand {
                 Kind::GitHub => say::pr::sign_in_to_github(),
                 Kind::GitLab => say::pr::sign_in_to_gitlab(),
             },
+            Errand::InstallForge(Kind::GitHub) => say::pr::install_gh(),
+            Errand::InstallForge(Kind::GitLab) => say::pr::install_glab(),
         }
     }
 
@@ -79,6 +84,7 @@ impl Errand {
                 let (program, domain) = (program_of(repo.kind), &repo.domain);
                 format!("{program} auth login --hostname {domain}")
             }
+            Errand::InstallForge(kind) => format!("{BREW_INSTALL} {}", program_of(*kind)),
             Errand::TrustFolder(root) => {
                 let quoted = root.to_string_lossy().replace('\'', "'\\''");
                 format!("git config --global --add safe.directory '{quoted}'")
@@ -95,6 +101,7 @@ impl Errand {
             Errand::DownloadSimulator => say::fault::it_closes_by_itself(),
             Errand::InstallAxe => say::fault::it_closes_by_itself_when(),
             Errand::SignIn(_) => say::pr::answer_in_the_terminal(),
+            Errand::InstallForge(_) => say::pr::closes_when_it_is_there(),
         }
     }
 
@@ -119,6 +126,7 @@ impl Errand {
             }
             Errand::InstallAxe => lacks_for_ios() != Some(Lack::Axe),
             Errand::SignIn(repo) => is_signed_in(repo),
+            Errand::InstallForge(kind) => is_here(*kind),
             Errand::TrustFolder(root) => {
                 succeeds("git", &["-C", &root.to_string_lossy(), "rev-parse"])
             }

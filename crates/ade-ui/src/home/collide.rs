@@ -16,8 +16,8 @@ use super::leaf::{Columns, Leaf};
 use super::line::{line_frame, sign};
 use crate::cockpit::{Both, Cockpit, Collides, Collision};
 use crate::format::split_path;
-use crate::names::short_title;
-use crate::tokens::{Type, home, press, sheet, size, space, width};
+use crate::names::{Script, short_title};
+use crate::tokens::{Type, face, home, press, sheet, size, space, width};
 use crate::widgets::inline_icon;
 use crate::words::Words as _;
 use crate::{fill, ids};
@@ -26,7 +26,6 @@ const FILES_AT_ONCE: usize = 6;
 const SHORTEST_NAME: usize = 10;
 const LONGEST_NAME: usize = 28;
 const LONGEST_FILE: usize = 26;
-const REST_OF_A_LINE: usize = 38;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Part {
@@ -37,8 +36,14 @@ pub(super) enum Part {
 }
 
 #[derive(Clone)]
+struct Told {
+    words: SharedString,
+    takes_two: bool,
+}
+
+#[derive(Clone)]
 enum What {
-    Line(SharedString, bool),
+    Line(Told, bool),
     File(usize, Met),
     MoreFiles(usize),
     Acts,
@@ -65,35 +70,58 @@ fn file_name(path: &str) -> String {
     }
 }
 
-fn sentence(collision: &Collision, cockpit: &Cockpit, columns: Columns) -> Option<SharedString> {
+fn sentence(
+    collision: &Collision,
+    cockpit: &Cockpit,
+    columns: Columns,
+    window: &Window,
+    cx: &App,
+) -> Option<Told> {
+    let whole = said(collision, cockpit, columns.leaf, LONGEST_NAME)?;
+    let room = columns.text - space::S1 - size::ICON_SM.px();
+    if Script::words(face::BODY.px()).reaches(&whole, window, cx) <= room {
+        return Some(Told {
+            words: whole.into(),
+            takes_two: false,
+        });
+    }
+    let letters = (room / width::LETTER.px()) as usize * 2;
+    let bare = said(collision, cockpit, columns.leaf, 0)?;
+    let named = letters.saturating_sub(bare.chars().count()) / 2;
+    let named = named.clamp(SHORTEST_NAME, LONGEST_NAME);
+    Some(Told {
+        words: said(collision, cockpit, columns.leaf, named)?.into(),
+        takes_two: true,
+    })
+}
+
+fn said(collision: &Collision, cockpit: &Cockpit, leaf: Leaf, room: usize) -> Option<String> {
     let clashes: Vec<&Met> = collision.clashes().collect();
     let file = clashes.first().copied().or(collision.files.first());
     let file = file.map(|met| file_name(&met.path));
-    let letters = columns.text / width::LETTER.px();
-    let taken = file.as_ref().map_or(0, |file| file.chars().count()) + REST_OF_A_LINE;
-    let room = (letters as usize).saturating_sub(taken) / 2;
-    let room = room.clamp(SHORTEST_NAME, LONGEST_NAME);
     let [one, other] = collision.both.map(|id| {
         let session = cockpit.state().session(id)?;
         let is_given = session.given_title.is_some();
         let fits = |name: &str| name.chars().count() <= room;
-        Some(short_title(session.shown_title(), is_given, fits))
+        Some(match room {
+            0 => String::new(),
+            _ => short_title(session.shown_title(), is_given, fits),
+        })
     });
     let (one, other) = (one?, other?);
-    let told = match (collision.ground, file) {
+    Some(match (collision.ground, file) {
         (Collides::OneFolder, None) => say::collide::in_one_folder(&one, &other),
         (Collides::OneFolder, Some(file)) => {
             say::collide::one_file_of_one_folder(&one, &other, &file)
         }
-        (Collides::TwoCopies, Some(file)) if clashes.len() == 1 => match columns.leaf {
+        (Collides::TwoCopies, Some(file)) if clashes.len() == 1 => match leaf {
             Leaf::Annotated => {
                 say::collide::in_one_file(&one, &other, &file, clashes[0].places as usize)
             }
             Leaf::Plain => say::collide::in_this_file(&one, &other, &file),
         },
         (Collides::TwoCopies, _) => say::collide::in_files(&one, &other, clashes.len()),
-    };
-    Some(told.into())
+    })
 }
 
 pub(super) fn pieces(
@@ -105,7 +133,7 @@ pub(super) fn pieces(
     let open = opened(window, cx).read(cx).0;
     let collisions = cockpit.read(cx).collisions();
     let told = collisions.into_iter().filter_map(|collision| {
-        let told = sentence(&collision, cockpit.read(cx), columns)?;
+        let told = sentence(&collision, cockpit.read(cx), columns, window, cx)?;
         let is_open = open == Some(collision.both);
         let collision = Rc::new(collision);
         let files = collision.files.iter().enumerate();
@@ -146,6 +174,7 @@ impl Piece {
 
     pub(super) fn room(&self) -> Pixels {
         match &self.what {
+            What::Line(told, _) if told.takes_two => size::ROW_TWO.px(),
             What::Line(..) => size::ROW_LG.px(),
             What::File(..) | What::MoreFiles(_) => size::ROW_SM.px(),
             What::Acts => size::ROW_XL.px(),
@@ -172,7 +201,7 @@ impl Piece {
 
     fn line(
         &self,
-        told: &SharedString,
+        told: &Told,
         is_open: bool,
         keys: &Keys,
         window: &mut Window,
@@ -195,9 +224,14 @@ impl Piece {
             true => IconName::ChevronDown,
             false => IconName::ChevronRight,
         };
+        let takes_two = told.takes_two;
+        let told = told.words.clone();
         let words = div()
             .min_w_0()
-            .truncate()
+            .map(|words| match takes_two {
+                true => words.line_clamp(2),
+                false => words.truncate(),
+            })
             .child(told.clone())
             .test_text(told.clone());
         let row = h_flex().id(ids::collision(both)).size_full();
@@ -241,7 +275,9 @@ impl Piece {
         let places = match (self.collision.ground, met.places) {
             (Collides::OneFolder, _) => None,
             (Collides::TwoCopies, 0) => Some(say::collide::other_places().to_owned()),
-            (Collides::TwoCopies, places) => Some(say::collide::places(places as usize)),
+            (Collides::TwoCopies, places) => {
+                Some(say::collide::places_will_collide(places as usize))
+            }
         };
         let name = div()
             .flex_none()

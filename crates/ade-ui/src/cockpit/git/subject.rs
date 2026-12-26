@@ -1,12 +1,11 @@
+use ade_core::stays_here::{names_a_sign_in, stays_here};
 use ade_core::{RowKind, SessionId, TaskSession, TimelineItem, TraceEvent, TracePayload, enclosed};
 
 use super::GitView;
-use super::stays_here::stays_here;
 use crate::cockpit::Cockpit;
 use crate::cockpit::state::rests;
 
 const LONGEST: usize = 72;
-const MOST_OF_A_BODY: usize = 1_000;
 const FEWEST_WORDS: usize = 2;
 const SMALL_WORD: usize = 3;
 const CUT: char = '…';
@@ -51,7 +50,23 @@ const FAILURES: [&str; 6] = [
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommitWords {
     pub subject: String,
-    pub body: Option<String>,
+    pub request: Option<String>,
+}
+
+impl CommitWords {
+    pub(crate) fn with_the_request(&self, written: Option<&str>) -> Option<String> {
+        let request = self.request.as_deref()?;
+        let line = written.unwrap_or(&self.subject);
+        if line.contains('\n') {
+            return None;
+        }
+        let (first, rest) = request.split_once('\n').unwrap_or((request, ""));
+        let under = match first.trim_end_matches(ENDS) == line {
+            true => rest.trim_start(),
+            false => request,
+        };
+        Some(format!("{line}\n\n{under}"))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -146,17 +161,11 @@ fn whole(asked: &str) -> Option<String> {
         .collect();
     let words = |text: &str| text.split_whitespace().count();
     let all: usize = lines.iter().map(|line| words(line)).sum();
-    if all <= words(&subject) || lines.iter().any(|line| stays_here(line)) {
+    let is_private = |line: &&str| stays_here(line) || names_a_sign_in(line);
+    if all <= words(&subject) || lines.iter().any(is_private) {
         return None;
     }
-    let text = lines.join("\n");
-    let text = text.trim();
-    let Some((end, _)) = text.char_indices().nth(MOST_OF_A_BODY) else {
-        return Some(text.to_owned());
-    };
-    let kept = &text[..end];
-    let end = kept.rfind(char::is_whitespace).unwrap_or(end);
-    Some(format!("{}{CUT}", kept[..end].trim_end()))
+    Some(lines.join("\n").trim().to_owned())
 }
 
 fn text_of(prompt: &TraceEvent) -> &str {
@@ -204,7 +213,7 @@ impl Cockpit {
         };
         Some(CommitWords {
             subject,
-            body: whole(turn.asked),
+            request: whole(turn.asked),
         })
     }
 

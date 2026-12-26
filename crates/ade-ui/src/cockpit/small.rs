@@ -210,7 +210,7 @@ impl Cockpit {
         let drafted = drafted.and_then(|(_, draft)| draft.clone());
         Some(CommitWords {
             subject: drafted.unwrap_or(plain.subject),
-            body: plain.body,
+            request: plain.request,
         })
     }
 
