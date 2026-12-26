@@ -92,6 +92,14 @@
 
 ### Fixed
 
+- The guard of dangerous commands, the permission cards and the checks no longer depend on one file in your project. Before, a cleanup such as `git clean -fdx` deleted that file, the next agent worked without the guard, and Usta said nothing. Now every agent Usta starts brings them along, and the file comes back by itself.
+- "Stop" in the middle of a task of the queue no longer makes it done. The task waits for you, its agent stays, and the next task does not begin. Write to the agent and the task goes on.
+- The bar no longer says "Checks passed" about edits nobody checked: after you stop an agent, after a limit cuts its turn short, or after you edit a file yourself, it says "Not checked", as Changes does. Files you brought back are not told as tested either.
+- Quitting asks about an unsaved `.env` also while agents go on without the window: first the file, then the agents.
+- An update asks before it stops agents that work while the history of your chats is still closed.
+- An agent whose hooks have been silent for over ten minutes is no longer shown as if everything were fine. The chat says that there is no news and offers the terminal.
+- In a very large folder or on a slow disk the end of a command no longer gets lost when Usta cannot look for secrets in time. The chat then hides what the command printed, the terminal has it all.
+- Home and the window at rest cost less, also when many sessions work in one folder.
 - "Go back to here" is no longer missing at a message that was sent right after a return.
 - Both signs beside the hour of a message are whole, also in a narrow chat.
 

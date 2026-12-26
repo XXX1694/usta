@@ -6,3 +6,7 @@
 - Permissions, Model and Effort leave the palette when the open session cannot do them.
 - An agent cut off in the middle of its turn says so and goes on if it can; one that cannot stays to read.
 - What it asks to see is offered only while it is not in sight: "See the changes" goes when Changes stands beside the chat.
+
+## Changelog
+
+- Fixed: another agent that writes through a link in the project to a file outside it asks first, even when that file does not exist yet, and the card names the place the link leads to.

@@ -47,9 +47,9 @@ impl Hooks {
 
 impl Cockpit {
     pub fn use_hooks(&mut self, installer: Installer, cx: &mut Context<Self>) {
-        let line = installer.for_one_session();
+        let lent = installer.clone();
         self.terminals
-            .update(cx, |terminals, _| terminals.lend_the_status_line(line));
+            .update(cx, |terminals, _| terminals.lend_the_hooks(lent));
         self.hooks = Some(installer);
         self.review_hooks(cx);
         self.look_at_the_ground(cx);

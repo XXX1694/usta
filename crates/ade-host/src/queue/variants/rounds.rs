@@ -14,8 +14,6 @@ use crate::queue::drive::{Drive, said};
 use crate::queue::places::{Ground, Look, Plan};
 use crate::queue::round::goes_on_for_the_person;
 
-const WORDS_COME_WITHIN: chrono::TimeDelta = chrono::TimeDelta::seconds(15);
-
 fn weighed(folder: &std::path::Path, base: &str) -> Option<(Size, Touched)> {
     let weighed = ade_git::weighed_since(folder, base);
     let weighed = weighed
@@ -148,14 +146,10 @@ impl Drive {
         }
     }
 
-    fn said_by(&self, session: SessionId) -> Option<String> {
-        let proofs = self.proofs.get(&session)?;
-        let said = proofs.iter().max_by_key(|proof| proof.began_at)?;
-        let turn = self.sessions.get(&session)?.turn_started_at;
-        if turn.is_some_and(|began| said.ended_at < began) {
-            return None;
-        }
-        ade_core::variants::first_words(said.said.as_deref()?)
+    fn said_by(&self, variant: &Variant) -> Option<String> {
+        let words = self.variants.words.get(&variant.session);
+        let words = words.filter(|_| !self.works_again(variant))?;
+        ade_core::variants::first_words(words)
     }
 
     fn learns_what_was_said(&mut self, id: VariantGroupId) {
@@ -165,13 +159,7 @@ impl Drive {
         let over = group.variants.iter();
         let over = over.filter(|variant| variant.course.step.is_over());
         let told: Vec<_> = over
-            .map(|variant| {
-                (
-                    variant.no,
-                    variant.course.step,
-                    self.said_by(variant.session),
-                )
-            })
+            .map(|variant| (variant.no, variant.course.step, self.said_by(variant)))
             .collect();
         self.variants.changes(id, |group| {
             for (no, step, said) in told {
@@ -181,21 +169,6 @@ impl Drive {
                 }
             }
         });
-    }
-
-    fn waits_for_words(&self, id: VariantGroupId, now: DateTime<Utc>) -> bool {
-        let waits = |variant: &Variant| {
-            let session = self.sessions.get(&variant.session);
-            let turn = session.and_then(|session| session.turn_started_at);
-            let rested = session.and_then(|session| session.rested_at);
-            let since = rested.map_or(variant.course.since, |at| at.max(variant.course.since));
-            let mut proofs = self.proofs.get(&variant.session).into_iter().flatten();
-            let is_told = proofs.any(|proof| turn.is_none_or(|began| proof.ended_at >= began));
-            let is_done = variant.course.step == ade_core::QueueStep::Done;
-            is_done && !is_told && now - since < WORDS_COME_WITHIN
-        };
-        let group = self.variants.group(id);
-        group.is_some_and(|group| group.variants.iter().any(waits))
     }
 
     async fn came_to(&self, group: &VariantGroup) -> Option<u8> {
@@ -229,9 +202,7 @@ impl Drive {
                     (group.state, group.came_to) = (GroupState::Ready, came_to);
                 });
             }
-            if !self.waits_for_words(id, now) {
-                self.judges(id);
-            }
+            self.judges(id);
             self.keeps_the_others(id);
             self.lets_the_old_leave(id, now);
         }

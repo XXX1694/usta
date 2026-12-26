@@ -86,8 +86,7 @@ fn a_line_the_person_has_in_the_main_checkout_stays_and_is_told(cx: &mut TestApp
     assert_eq!(limit, None);
     assert!(own, "the page says why there are no limits");
     assert!(!runs[0].contains("statusLine"), "{runs:?}");
-    assert!(
-        runs[0].contains(ade_bridge::HOOKS_STAY),
-        "the guard stands all the same: {runs:?}"
-    );
+    for guard in ["\"disableAllHooks\":false", "guard PreToolUse"] {
+        assert!(runs[0].contains(guard), "the guard stands: {runs:?}");
+    }
 }

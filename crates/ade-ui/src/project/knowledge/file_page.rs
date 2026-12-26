@@ -35,6 +35,7 @@ pub(super) fn page_of(
         .word(theme.muted_foreground, cx)
         .on_click(cx.listener(|this, _, _, cx| this.close_knowledge(cx)));
     let place = page.opens.file.as_deref().map(named);
+    let place = place.filter(|place| *place != page.opens.name);
     let goes_to = page
         .opened
         .as_ref()

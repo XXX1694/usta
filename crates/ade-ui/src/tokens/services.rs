@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use super::scale::{Size, at};
 
-pub const NAME: Size = at(104.);
+pub const NAME: Size = at(92.);
 pub const COUNT: Size = at(36.);
 pub const ACT: Size = at(76.);
 pub const LIST_SHARE: f32 = 0.4;

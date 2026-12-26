@@ -12,8 +12,8 @@ use std::path::PathBuf;
 
 use ade_core::{
     Course, Folder, GroupHeld, GroupState, Judging, PlanSeen, ProjectId, QueueTaskId, QueuedTask,
-    SessionId, Size, TaskSession, Touched, VariantChecks, VariantGroup, VariantGroupId,
-    VariantPicture,
+    SessionId, Size, TaskSession, Touched, TraceEvent, TraceKind, TracePayload, VariantChecks,
+    VariantGroup, VariantGroupId, VariantPicture,
 };
 use ade_git::{CommitId, Keepsake, Retired};
 use chrono::{DateTime, Utc};
@@ -76,6 +76,7 @@ pub(crate) struct Variants {
     changed: HashSet<VariantGroupId>,
     taking: HashSet<VariantGroupId>,
     again_at: HashMap<VariantGroupId, DateTime<Utc>>,
+    words: HashMap<SessionId, String>,
     weighing: HashSet<Place>,
     busy: HashSet<Place>,
     judge: Option<Judge>,
@@ -142,11 +143,29 @@ impl Variants {
         });
     }
 
-    pub(super) fn hears_a_proof_of(&mut self, session: SessionId) {
-        let mut groups = self.groups.iter();
-        let group = groups.find(|group| group.of_session(session).is_some());
-        if let Some(id) = group.map(|group| group.id) {
-            self.changed.insert(id);
+    pub(super) fn hears(&mut self, row: &TraceEvent) {
+        if row.agent_id.is_some() || row.is_running() {
+            return;
+        }
+        match (row.kind, &row.payload) {
+            (TraceKind::Prompt, _) => {
+                self.words.remove(&row.session_id);
+            }
+            (TraceKind::Message, TracePayload::Text { text }) => {
+                let own = self.groups.iter().find_map(|group| {
+                    let own = group.of_session(row.session_id)?;
+                    let is_shown = own.course.step.is_over() && !group.is_decided();
+                    Some((group.id, is_shown))
+                });
+                let Some((id, is_shown)) = own else {
+                    return;
+                };
+                self.words.insert(row.session_id, text.clone());
+                if is_shown {
+                    self.changed.insert(id);
+                }
+            }
+            _ => {}
         }
     }
 
@@ -159,6 +178,7 @@ impl Variants {
     }
 
     pub(super) fn session_is_gone(&mut self, session: SessionId) {
+        self.words.remove(&session);
         let is_the_chosen = |group: &&VariantGroup| {
             let own = group.of_session(session);
             own.is_some_and(|own| Some(own.no) == group.chosen)

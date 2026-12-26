@@ -1,4 +1,5 @@
 use ade_core::{Ability, PhoneLink, PhoneNews, time};
+use chrono::{DateTime, Utc};
 
 use super::{HEARD_EVERY_MS, Live};
 use crate::agent::Agent;
@@ -83,7 +84,16 @@ impl Live {
         };
     }
 
-    pub(super) fn has_a_link(&mut self, url: String) {
+    pub(super) fn reads_of_a_link(&mut self, url: String, at: Option<DateTime<Utc>>) {
+        let phone = &self.session.phone;
+        let is_known = phone.link.url() == Some(url.as_str());
+        let is_older = |lost: DateTime<Utc>| at.is_none_or(|at| at <= lost);
+        if !is_known && !phone.lost_at.is_some_and(is_older) {
+            self.has_a_link(url);
+        }
+    }
+
+    fn has_a_link(&mut self, url: String) {
         self.hooks_without_a_phone = 0;
         let now = time::now();
         let phone = &mut self.session.phone;

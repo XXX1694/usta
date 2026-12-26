@@ -96,6 +96,7 @@ impl QueueReason {
                     | Why::Question
                     | Why::Plan
                     | Why::Terminal
+                    | Why::Person
             ),
             QueueStep::Limited => matches!(
                 self,

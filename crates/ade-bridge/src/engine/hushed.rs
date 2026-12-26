@@ -1,6 +1,7 @@
 mod named;
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use ade_core::veil::{HIDDEN, Values, without_named};
 use ade_core::{EventBus, is_private};
@@ -10,6 +11,7 @@ use self::named::{Places, fetches_a_secret, is_private_word, is_surely_a_file, w
 use super::room::Errand;
 use crate::describe::output;
 use crate::event::HookKind;
+use crate::overwrite::within;
 use crate::server::Incoming;
 
 const PATHS: [&str; 3] = ["file_path", "path", "notebook_path"];
@@ -17,6 +19,7 @@ const TOLD_IN: [&str; 5] = ["stdout", "stderr", "content", "result", "text"];
 const EXIT_CODE: &str = "Exit code";
 const LEARNED_ON_THE_WAY: &str = "learned on the way";
 const LONGEST: usize = 256 * 1024;
+const LONGEST_SEARCH: Duration = Duration::from_secs(5);
 const QUOTES: [char; 3] = ['"', '\'', '`'];
 const APART: [char; 6] = ['"', '\'', '`', '/', '|', '#'];
 
@@ -33,6 +36,7 @@ pub(super) fn learns_beside(bus: &EventBus, folder: &Path) {
     tokio::spawn(async move { learns(&bus, folder).await });
 }
 
+#[derive(Clone)]
 struct Lesson {
     at: Option<PathBuf>,
     folder: PathBuf,
@@ -46,6 +50,22 @@ struct Learned {
 }
 
 impl Lesson {
+    fn learned_by_its_words(self) -> Values {
+        let command = self.input.get("command").and_then(Value::as_str);
+        let assigned = command.map(|command| {
+            let named = words(command).filter(|word| is_private_word(word));
+            assigned_in(command, &named.map(str::to_owned).collect::<Vec<_>>())
+        });
+        let printed = self.printed.unwrap_or_default();
+        let named = Values::named_in(&printed);
+        let mut told: Vec<String> = assigned.into_iter().chain([printed]).collect();
+        let paths = PATHS.iter().filter_map(|name| self.input.get(name));
+        if paths.filter_map(Value::as_str).any(is_private) {
+            texts_in(&self.input, &mut told);
+        }
+        Values::together(&[named, Values::written_in(told)])
+    }
+
     fn learned(self) -> Learned {
         let places = Places::new(self.at.as_deref(), &self.folder, std::env::home_dir());
         let said = |name: &str| self.input.get(name).and_then(Value::as_str);
@@ -112,20 +132,29 @@ pub(super) async fn learns_from(errand: &mut Errand, folder: &Path, bus: &EventB
     if !names_a_file && !is_telling {
         return;
     }
-    if names_a_file {
-        learns(bus, folder.to_owned()).await;
-    }
     let lesson = Lesson {
         at: event.common.cwd.clone(),
         folder: folder.to_owned(),
         input: input.clone(),
         printed: printed_text,
     };
-    let Ok(learned) = tokio::task::spawn_blocking(move || lesson.learned()).await else {
-        return;
+    let place = folder.join(LEARNED_ON_THE_WAY);
+    let (late, there, root) = (lesson.clone(), bus.clone(), folder.to_owned());
+    let kept_at = place.clone();
+    let seeks = move || {
+        if names_a_file {
+            there.hides(&root, ade_git::secrets_of(&root));
+        }
+        let learned = lesson.learned();
+        there.hides_also(&kept_at, &learned.values);
+        learned.is_out_of_sight
     };
-    bus.hides_also(&folder.join(LEARNED_ON_THE_WAY), &learned.values);
-    if let Some(printed) = printed.filter(|_| learned.is_out_of_sight) {
+    let found = within(LONGEST_SEARCH, seeks).await;
+    if found.is_none() {
+        tracing::warn!("the secrets of a folder were not found in time, the output is hidden");
+        bus.hides_also(&place, &late.learned_by_its_words());
+    }
+    if let Some(printed) = printed.filter(|_| found.unwrap_or(true)) {
         hides_all(printed);
     }
 }

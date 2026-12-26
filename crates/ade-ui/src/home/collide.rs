@@ -102,11 +102,8 @@ pub(super) fn pieces(
     window: &mut Window,
     cx: &mut App,
 ) -> Vec<Vec<Piece>> {
-    let collisions = cockpit.read(cx).collisions();
-    if collisions.is_empty() {
-        return Vec::new();
-    }
     let open = opened(window, cx).read(cx).0;
+    let collisions = cockpit.read(cx).collisions();
     let told = collisions.into_iter().filter_map(|collision| {
         let told = sentence(&collision, cockpit.read(cx), columns)?;
         let is_open = open == Some(collision.both);

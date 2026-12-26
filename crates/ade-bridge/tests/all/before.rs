@@ -127,3 +127,17 @@ async fn the_same_words_in_the_next_turn_are_told_again() {
     rig.quiet().await;
     assert_eq!(messages(&rig), ["Done.", "Done."]);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_late_piece_joins_its_own_message_after_the_person_wrote_again() {
+    let mut rig = rig().await;
+    let speaker = guest(&mut rig);
+    begins(&speaker, "Go on").await;
+    says(&speaker, ("m1", 0), "It is").await;
+    begins(&speaker, "Once more").await;
+    says(&speaker, ("m1", 1), " done.").await;
+    says(&speaker, ("m2", 0), "Again.").await;
+    ends(&speaker, "Again.").await;
+    rig.quiet().await;
+    assert_eq!(messages(&rig), ["It is done.", "Again."]);
+}

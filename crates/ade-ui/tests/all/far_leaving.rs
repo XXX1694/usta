@@ -9,12 +9,13 @@ use ade_core::{
 };
 use ade_ui::cockpit::Cockpit;
 use ade_ui::ids;
-use ade_ui::quit::{self, Staying};
+use ade_ui::quit::{self, Staying, Why};
 use chrono::NaiveTime;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 use crate::far_reopen::{begins_a_turn, starts_an_agent};
+use crate::quit_system::{asked, told};
 use crate::support::settings::click;
 use crate::support::stored::{Stand, stand_at_a_host, the_next_window};
 use crate::support::{agent_screen, frame, project, use_fake_agent, wait_until};
@@ -177,17 +178,36 @@ fn the_question_counts_what_goes_on() {
     );
 }
 
-#[gpui_kit::test]
-fn a_window_without_its_history_does_not_stop_who_works(cx: &mut TestAppContext) {
+pub fn somebody_works_behind_a_shut_history(
+    cx: &mut TestAppContext,
+) -> (Stand, String, &mut VisualTestContext) {
     let (stand, cx) = stand_at_a_host(cx);
     stand.opens(cx);
     let (_, process) = an_agent(&stand, true, cx);
     let host = stand.host.clone().unwrap();
     host.leaves_all_working();
     let (next, cx) = the_next_window(stand, cx);
+    let host = next.host.clone().unwrap();
     wait_until(cx, "the link to know who lives there", |_| {
-        next.host.as_ref().unwrap().living() == Some(1)
+        host.living() == Some(1)
     });
+    cx.update(|_, cx| quit::agents_live_at(host, cx));
+    (next, process, cx)
+}
+
+#[gpui_kit::test]
+fn the_mac_hears_of_who_works_behind_a_shut_history(cx: &mut TestAppContext) {
+    let (next, process, cx) = somebody_works_behind_a_shut_history(cx);
+    let answer = asked(&next.shell, Why::LogOut, cx);
+    assert!(told(cx), "somebody works, so the Mac waits");
+    click(ids::QUESTION_CANCEL, cx);
+    wait_until(cx, "the Mac to hear a no", |_| answer.get() == Some(false));
+    assert!(lives(&process));
+}
+
+#[gpui_kit::test]
+fn a_window_without_its_history_does_not_stop_who_works(cx: &mut TestAppContext) {
+    let (next, process, cx) = somebody_works_behind_a_shut_history(cx);
     assert!(!asks_to_quit(&next, cx), "somebody works, so it asks");
     assert!(is_asked(cx));
     click(ids::QUESTION_ANSWER, cx);
