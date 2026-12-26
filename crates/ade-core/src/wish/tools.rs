@@ -195,6 +195,7 @@ fn flutter(call: Call<'_>) -> Option<Act> {
     Some(match (sub, rest.get(1).copied().unwrap_or_default()) {
         ("test", _) => Act::Test,
         ("analyze", _) => Act::CheckCode,
+        ("format", _) if call.has(&["--output=none"]) => Act::CheckCode,
         ("format", _) => Act::Format,
         ("build", _) => Act::Build,
         ("run", _) if call.program == "flutter" => Act::RunOnDevice,

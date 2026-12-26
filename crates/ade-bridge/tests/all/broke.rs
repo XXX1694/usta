@@ -84,6 +84,7 @@ impl Talk {
             ended: None,
             records: Vec::new(),
             is_shared: false,
+            docker: None,
         }
     }
 

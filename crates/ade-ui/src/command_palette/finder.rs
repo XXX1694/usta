@@ -62,7 +62,7 @@ fn inside(root: &Path, paths: impl IntoIterator<Item = PathBuf>) -> Vec<String> 
 }
 
 fn may_be_a_name(words: &str) -> bool {
-    !words.contains(char::is_whitespace) || words.contains(['.', '/'])
+    words.trim_end_matches('.').contains(['.', '/'])
 }
 
 impl Finder {

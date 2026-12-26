@@ -78,6 +78,7 @@ pub mod size {
     pub const ROW_TWO: Size = at(48.).breathes(44., 54.);
     pub const KEY: Size = at(20.);
     pub const FIELD_INSET: Pixels = px(10.);
+    pub const FIELD_FRAME: Pixels = px(6.);
     pub const DIGIT: Size = at(8.);
     pub const STRIPE: Pixels = px(2.);
     pub const SIGN: Size = at(16.);

@@ -31,10 +31,9 @@ use crate::storage::{Keeper, Shut, Stored};
 use crate::terminals;
 use crate::theme::layout;
 use crate::tongue;
-use crate::trouble::report::Versions;
 use crate::{
-    about, assets, carried, gallery, hearing, history, layout_memory, prefs, projects, quit,
-    release, shortcuts, smoke, storage, terminal, theme, tips, tools,
+    assets, carried, gallery, hearing, history, layout_memory, prefs, projects, quit, release,
+    shortcuts, smoke, storage, terminal, theme, tips, tools,
 };
 
 const APP_ID: &str = "dev.usta.app";
@@ -221,28 +220,8 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
             sounds::play_aloud(cx);
         }
     }
-    if let Some(room) = launch.update_room() {
-        release::has_to_tidy_first(cx);
-        release::unfolds(&room, cx);
-    }
-    learn_the_version(release::hands_for(&launch), cx);
+    release::learns_the_version(&launch, cx);
     open_main_window(launch, feeds, cx);
-}
-
-fn learn_the_version(hands: Option<release::Hands>, cx: &App) {
-    let read = cx.background_spawn(async { Versions::read(None) });
-    let watched = release::door().zip(hands);
-    cx.spawn(async move |cx| {
-        let versions = read.await;
-        cx.update(|cx| {
-            journal::tell(&versions.line());
-            if let Some((door, hands)) = watched {
-                release::watch(&versions.usta, versions.build.as_deref(), door, hands, cx);
-            }
-            about::stand(versions, cx);
-        });
-    })
-    .detach();
 }
 
 fn connect(

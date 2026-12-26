@@ -1,9 +1,15 @@
+use ade_core::journal;
 use ade_release::{Arrival, Opens, Plan, Signer, Web};
 use anyhow::{Context as _, Result};
+use gpui_kit::{App, AppContext as _};
 
+use super::door;
 use super::hands::{Grounds, Hands};
+use super::stays::has_to_tidy_first;
+use super::update::{unfolds, watch};
 use crate::launch::Launch;
-use crate::{instance, offscreen};
+use crate::trouble::report::Versions;
+use crate::{about, instance, offscreen};
 
 fn signer() -> Signer {
     match offscreen::pretended_web() {
@@ -45,7 +51,7 @@ pub(crate) fn looks_after_a_new_version(launch: &Launch) {
     }
 }
 
-pub(crate) fn hands_for(launch: &Launch) -> Option<Hands> {
+fn hands_for(launch: &Launch) -> Option<Hands> {
     let home = launch.bridge_home()?;
     Some(Hands::of(Grounds {
         web: offscreen::pretended_web().unwrap_or_else(Web::github),
@@ -55,4 +61,24 @@ pub(crate) fn hands_for(launch: &Launch) -> Option<Hands> {
         program: std::env::current_exe().ok()?,
         arguments: arguments(launch),
     }))
+}
+
+pub(crate) fn learns_the_version(launch: &Launch, cx: &mut App) {
+    if let Some(room) = launch.update_room() {
+        has_to_tidy_first(cx);
+        unfolds(&room, cx);
+    }
+    let read = cx.background_spawn(async { Versions::read(None) });
+    let watched = door().zip(hands_for(launch));
+    cx.spawn(async move |cx| {
+        let versions = read.await;
+        cx.update(|cx| {
+            journal::tell(&versions.line());
+            if let Some((door, hands)) = watched {
+                watch(&versions.usta, versions.build.as_deref(), door, hands, cx);
+            }
+            about::stand(versions, cx);
+        });
+    })
+    .detach();
 }
