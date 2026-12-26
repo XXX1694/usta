@@ -116,6 +116,15 @@ static OLDEST_FIRST: &[Version] = &[
             say::versions::not_tried,
         ],
     },
+    Version {
+        tag: "0.11.0-beta.38",
+        day: Some(Day(26, DECEMBER)),
+        lines: &[
+            say::news::line,
+            say::versions::asks_you,
+            say::versions::nothing_lost,
+        ],
+    },
 ];
 
 impl Version {

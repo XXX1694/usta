@@ -17,6 +17,7 @@ use crate::feather::{Mood, feather};
 use crate::release::count;
 use crate::text_size::within;
 use crate::tokens::motion::UNFOLDED;
+use crate::tokens::scale::Size;
 use crate::tokens::{Type, news, radius, space};
 use crate::words::Words as _;
 use crate::{ids, layout_memory, release};
@@ -83,6 +84,13 @@ fn wide(count: usize) -> Pixels {
     }
 }
 
+fn window_of(count: usize) -> Size {
+    match count {
+        1 => news::WINDOW_ALONE,
+        _ => news::WINDOW,
+    }
+}
+
 fn open(here: Release, pieces: Vec<&'static Piece>, window: &mut Window, cx: &mut App) {
     let first = cx.focus_handle();
     let focus = first.clone();
@@ -110,7 +118,7 @@ fn open(here: Release, pieces: Vec<&'static Piece>, window: &mut Window, cx: &mu
             .bg(cx.theme().popover)
             .px(space::S6)
             .py(space::S5)
-            .w(within(news::WINDOW, window))
+            .w(within(window_of(pieces.len()), window))
             .close_button(false)
             .child(
                 v_flex()
