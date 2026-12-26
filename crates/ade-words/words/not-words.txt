@@ -176,7 +176,6 @@ ade-ui/src/commits/demo_story.rs
 ade-ui/src/commits/show.rs
 ade-ui/src/contrast.rs
 ade-ui/src/demo_ground.rs
-ade-ui/src/cockpit/collisions/letter.rs
 ade-ui/src/cockpit/rules/judge.rs
 ade-ui/src/project/knowledge/audit.rs
 ade-ui/src/fault/git/asks.rs

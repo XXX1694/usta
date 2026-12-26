@@ -6,7 +6,7 @@ use ade_devices::{Node, Sketch, Spot};
 use ade_ui::glass::Pointed;
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext, TouchPhase, point, px};
+use gpui_kit::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext, TouchPhase, point, px, size};
 
 use super::desk::{KEY, PHONE, Set, bright, phone, touches};
 
@@ -168,6 +168,31 @@ fn what_the_pointer_is_over_is_framed_and_a_click_gives_it_and_touches_nothing(
     assert_eq!(heard.overs.load(Ordering::SeqCst), 1);
     assert!(!set.sees(ids::pointing(KEY)));
     assert!(set.acts.lock().unwrap().is_empty(), "the phone felt it");
+}
+
+#[gpui_kit::test]
+fn a_name_is_whole_beside_a_small_phone_and_its_kind_gives_way(cx: &mut TestAppContext) {
+    let (mut set, _) = pointing_with(cx, |_| with_a_field(Some(0.3)));
+    let window = size(px(400.), px(320.));
+    set.cx.simulate_resize(window);
+    set.draw();
+    set.hovers(0.3, 0.32);
+    assert_eq!(set.framed().as_deref(), Some("Password"));
+    set.draw();
+    let picture = set.picture();
+    let (label, name) = set.cx.update(|window, _| {
+        let of = |id: &'static str| window.find(id).bounds();
+        (of(ids::POINTED_LABEL), of(ids::POINTED_NAME))
+    });
+    assert!(label.left() >= picture.left(), "{label:?} {picture:?}");
+    assert!(label.right() <= window.width, "{label:?} leaves the panel");
+    assert!(
+        label.right() > picture.right(),
+        "the phone is too wide here"
+    );
+    let letters = "Password".len() as f32;
+    assert!(name.size.width > px(letters * 6.), "{name:?} is cut");
+    assert!(name.right() <= label.right(), "{name:?} {label:?}");
 }
 
 #[gpui_kit::test]
