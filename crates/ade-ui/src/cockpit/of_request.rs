@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use ade_core::{EventId, SessionId, TaskSession};
 use ade_git::{Checkpoints, FileDiff, GitError};
 use chrono::{DateTime, Utc};
@@ -26,12 +28,17 @@ pub struct OfRequest {
 pub(super) struct OfRequests {
     shown: Option<OfRequest>,
     rests: Option<Task<()>>,
+    staged: HashMap<EventId, Vec<FileDiff>>,
 }
 
 impl Cockpit {
     pub fn edits_of_a_request(&self, session: &TaskSession) -> Option<&OfRequest> {
         let shown = self.of_requests.shown.as_ref();
         shown.filter(|shown| shown.session == session.id)
+    }
+
+    pub fn stages_the_edits(&mut self, all: HashMap<EventId, Vec<FileDiff>>) {
+        self.of_requests.staged = all;
     }
 
     pub fn shows_the_edits_of(
@@ -48,6 +55,17 @@ impl Cockpit {
             let clock = cx.background_executor().clone();
             clock.timer(waits::THE_HAND_RESTS).await;
             let asked = this.update(cx, |this, cx| {
+                if let Some(files) = this.of_requests.staged.get(&request) {
+                    let edits = Read::Done(files.clone());
+                    this.of_requests.shown = Some(OfRequest {
+                        session,
+                        request,
+                        at,
+                        edits,
+                    });
+                    cx.notify();
+                    return None;
+                }
                 let points = this.points_around(session, at);
                 let Some(points) = points else {
                     this.shows_the_edits_of_now(cx);
