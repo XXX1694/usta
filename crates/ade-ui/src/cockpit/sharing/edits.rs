@@ -13,6 +13,7 @@ struct Edit {
     made_at: DateTime<Utc>,
     is_from_before: bool,
     has_landed: bool,
+    went_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Default)]
@@ -21,9 +22,26 @@ pub(super) struct Edits {
     last_turn: u64,
 }
 
+fn is_since(at: DateTime<Utc>, committed: i64) -> bool {
+    at.timestamp() > committed
+}
+
 impl Edit {
-    fn is_since(&self, committed: i64) -> bool {
-        self.made_at.timestamp() > committed
+    fn has_turned(&mut self, is_dirty: bool, committed: i64, last: DateTime<Utc>) -> bool {
+        let now = time::now();
+        let had_landed = self.has_landed;
+        let was_committed = !is_since(self.made_at, committed);
+        if is_dirty {
+            let is_anothers = self.is_from_before && was_committed && is_since(last, committed);
+            self.has_landed = match self.went_at {
+                Some(went) => last > went,
+                None => had_landed || is_anothers,
+            };
+        } else if !had_landed {
+            self.has_landed = was_committed || self.made_at < now - GIT_MAY_BE_BEHIND;
+            self.went_at = (self.has_landed && !was_committed).then_some(now);
+        }
+        self.has_landed != had_landed
     }
 }
 
@@ -33,6 +51,7 @@ impl Edits {
             made_at: at,
             is_from_before: time::now() - at > HEARD_LATE,
             has_landed: false,
+            went_at: None,
         };
         match self.files.get_mut(path) {
             Some(known) if at <= known.made_at => false,
@@ -44,12 +63,6 @@ impl Edits {
     fn loose(&self) -> impl Iterator<Item = &str> {
         let loose = self.files.iter().filter(|(_, edit)| !edit.has_landed);
         loose.map(|(path, _)| path.as_str())
-    }
-
-    fn since(&self, committed: i64) -> impl Iterator<Item = &str> {
-        let later = self.files.iter();
-        let later = later.filter(move |(_, edit)| edit.is_since(committed));
-        later.map(|(path, _)| path.as_str())
     }
 }
 
@@ -96,26 +109,19 @@ impl Sharing {
 
     pub(super) fn land(&mut self, here: &[SessionId], committed: Option<i64>, dirty: &[&str]) {
         let committed = committed.unwrap_or(i64::MIN);
-        let known = || here.iter().filter_map(|id| self.edits.get(id));
-        let later: HashSet<String> = known()
-            .flat_map(|edits| edits.since(committed))
-            .map(str::to_owned)
-            .collect();
-        let settled = time::now() - GIT_MAY_BE_BEHIND;
+        let mut last: HashMap<String, DateTime<Utc>> = HashMap::new();
+        let known = here.iter().filter_map(|id| self.edits.get(id));
+        for (path, edit) in known.flat_map(|edits| &edits.files) {
+            let last = last.entry(path.clone()).or_insert(edit.made_at);
+            *last = edit.made_at.max(*last);
+        }
         let mut turned = Vec::new();
         for id in here {
-            let Some(edits) = self.edits.get_mut(id) else {
-                continue;
-            };
-            let loose = edits.files.iter_mut().filter(|(_, edit)| !edit.has_landed);
-            for (path, edit) in loose {
+            let edits = self.edits.get_mut(id);
+            for (path, edit) in edits.into_iter().flat_map(|edits| &mut edits.files) {
                 let is_dirty = dirty.iter().any(|file| Path::new(path).ends_with(file));
-                let was_committed = !edit.is_since(committed);
-                edit.has_landed = match is_dirty {
-                    true => edit.is_from_before && was_committed && later.contains(path),
-                    false => was_committed || edit.made_at < settled,
-                };
-                if edit.has_landed {
+                let last = last.get(path).copied().unwrap_or(edit.made_at);
+                if edit.has_turned(is_dirty, committed, last) {
                     turned.push(*id);
                 }
             }
@@ -177,6 +183,49 @@ mod tests {
         time::hold(at(60));
         sharing.sees(&[id], 0, &[]);
         assert_eq!(sharing.has_loose_edits(id), Some(false), "it was undone");
+    }
+
+    #[test]
+    fn a_change_put_aside_and_taken_back_is_somebodys_again() {
+        time::hold(at(10));
+        let id = SessionId::new();
+        let mut sharing = Sharing::default();
+        sharing.note_an_edit(id, FILE, at(10));
+        sharing.sees(&[id], 0, &["src/menu.js"]);
+        time::hold(at(20));
+        sharing.sees(&[id], 0, &[]);
+        assert_eq!(sharing.has_loose_edits(id), Some(false), "it is put aside");
+        time::hold(at(30));
+        sharing.sees(&[id], 25, &["src/menu.js"]);
+        assert_eq!(sharing.has_loose_edits(id), Some(true), "it is back");
+
+        time::hold(at(40));
+        sharing.sees(&[id], 35, &[]);
+        assert_eq!(sharing.has_loose_edits(id), Some(false), "it is committed");
+        time::hold(at(50));
+        sharing.sees(&[id], 35, &["src/menu.js"]);
+        assert_eq!(
+            sharing.has_loose_edits(id),
+            Some(false),
+            "it is not its own"
+        );
+    }
+
+    #[test]
+    fn a_change_thrown_away_does_not_come_back_with_the_next_one() {
+        time::hold(at(10));
+        let (raf, latte) = (SessionId::new(), SessionId::new());
+        let mut sharing = Sharing::default();
+        sharing.note_an_edit(raf, FILE, at(10));
+        sharing.sees(&[raf, latte], 0, &["src/menu.js"]);
+        time::hold(at(20));
+        sharing.sees(&[raf, latte], 0, &[]);
+        time::hold(at(30));
+        sharing.note_an_edit(latte, FILE, at(30));
+        sharing.sees(&[raf, latte], 0, &["src/menu.js"]);
+        assert_eq!(sharing.has_loose_edits(raf), Some(false));
+        assert_eq!(sharing.has_loose_edits(latte), Some(true));
+        assert_eq!(sharing.edited_by_both(raf, latte).count(), 0);
     }
 
     #[test]

@@ -73,6 +73,8 @@ pub struct Proof {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub head: Option<String>,
     #[serde(skip)]
+    pub is_committed: bool,
+    #[serde(skip)]
     place: Place,
 }
 
@@ -134,6 +136,7 @@ impl Proof {
             changed_at: None,
             shared: false,
             head: None,
+            is_committed: false,
             place: Place::default(),
         }
     }

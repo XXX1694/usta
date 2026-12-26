@@ -122,6 +122,12 @@ impl Cockpit {
         })
     }
 
+    pub(crate) fn evidence_over_the_files(&self, session: &TaskSession) -> Option<Evidence> {
+        let is_committed = self.proof_of(session)?.is_committed;
+        let is_of_these_files = !is_committed && !self.has_handed_all_in(session);
+        is_of_these_files.then(|| self.evidence_of(session))?
+    }
+
     pub(super) fn sees_what_fell(&mut self) {
         let now = time::now();
         let has_fallen = |session: &&Arc<TaskSession>| {

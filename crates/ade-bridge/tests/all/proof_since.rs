@@ -107,6 +107,7 @@ async fn what_was_committed_stays_checked_whoever_writes_after_that() {
     let files = ["cart.rs".to_owned()];
     let read = || proof_of_its_work(rig.home.path(), rig.session.id, root, &files).unwrap();
     assert!(read().is_proven(), "another session wrote it: {:?}", read());
+    assert!(read().is_committed, "it is not of what lies there now");
     commits(root);
     assert!(read().is_proven(), "and committed it");
 }
