@@ -138,3 +138,9 @@ pub fn on_weekday(clock: &str, from_monday: usize) -> String {
     day.map(|day| units::at_clock_on_weekday(clock, day))
         .unwrap_or_default()
 }
+
+pub fn comes_on_weekday(clock: &str, from_monday: usize) -> String {
+    let day = WEEKDAYS.get(from_monday).copied();
+    day.map(|day| units::comes_on_weekday(clock, day))
+        .unwrap_or_default()
+}

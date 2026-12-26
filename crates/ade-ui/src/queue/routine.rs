@@ -2,7 +2,7 @@ use ade_core::{Routine, RoutineDays, title_of};
 use ade_words as say;
 use chrono::{DateTime, Local, Utc, Weekday};
 
-use crate::trouble::reset_time;
+use crate::trouble::comes_at;
 
 pub fn on_which_days(days: RoutineDays) -> &'static str {
     match days {
@@ -35,7 +35,7 @@ pub fn name(routine: &Routine) -> String {
 pub fn when(routine: &Routine, now: DateTime<Utc>) -> String {
     let days = routine.draft.days;
     match routine.next(now, &Local) {
-        Some(next) => say::queue::next_time(reset_time(next, now), how_often(days)),
+        Some(next) => say::queue::next_time(comes_at(next, now), how_often(days)),
         None => {
             let clock = routine.draft.clock.format("%H:%M");
             say::queue::turned_off(on_which_days(days), clock)
@@ -72,17 +72,17 @@ mod tests {
             (
                 RoutineDays::Every,
                 "09:00 tomorrow, every day",
-                "09:00 завтра, каждый день",
+                "завтра в 09:00, каждый день",
             ),
             (
                 RoutineDays::Weekdays,
                 "09:00 on Monday, on weekdays",
-                "09:00 в понедельник, по будням",
+                "в понедельник в 09:00, по будням",
             ),
             (
                 RoutineDays::On(Weekday::Wed),
                 "09:00 on Wednesday, every week",
-                "09:00 в среду, каждую неделю",
+                "в среду в 09:00, каждую неделю",
             ),
         ] {
             let routine = at_nine(days, friday);

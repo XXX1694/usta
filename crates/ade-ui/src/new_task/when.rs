@@ -1,8 +1,17 @@
 use chrono::{DateTime, Days, NaiveTime, TimeZone, Utc};
 
+const BETWEEN: [char; 3] = [':', '.', ' '];
+const LONGEST: usize = "02:00".len();
+
+pub(super) fn may_be_a_clock(written: &str) -> bool {
+    let is_of_a_clock = |it: char| it.is_ascii_digit() || BETWEEN.contains(&it);
+    written.len() <= LONGEST && written.chars().all(is_of_a_clock)
+}
+
 pub(super) fn clock_in(written: &str) -> Option<NaiveTime> {
     let written = written.trim();
-    let (hours, minutes) = match written.split_once([':', '.', ' ']) {
+    let (hours, minutes) = match written.split_once(BETWEEN) {
+        Some((hours, "")) => (hours, "0"),
         Some((hours, minutes)) => (hours, minutes),
         None if written.len() > 2 => written.split_at_checked(written.len() - 2)?,
         None => (written, "0"),
@@ -37,6 +46,7 @@ mod tests {
             ("2", 2, 0),
             ("02:00", 2, 0),
             ("230", 2, 30),
+            ("2:", 2, 0),
             ("2:30", 2, 30),
             ("2.30", 2, 30),
             ("1530", 15, 30),
@@ -47,6 +57,16 @@ mod tests {
         }
         for odd in ["", "25", "2:75", "at two", "12345", ":30", "ю2"] {
             assert_eq!(clock_in(odd), None, "{odd}");
+        }
+    }
+
+    #[test]
+    fn a_field_of_a_clock_holds_a_clock_and_no_more() {
+        for fits in ["", "2", "02:00", "2.30", "1530"] {
+            assert!(may_be_a_clock(fits), "{fits}");
+        }
+        for odd in ["02:0099", "at two", "02:000", "ю2"] {
+            assert!(!may_be_a_clock(odd), "{odd}");
         }
     }
 

@@ -359,14 +359,14 @@ ru = "Лимит модели {model} исчерпан"
 [resets_at]
 with = ["at", "left"]
 en = "It resets at {at}, in {left}."
-ru = "Сброс в {at}, через {left}."
+ru = "Сброс {at}, через {left}."
 
 [model_limit_resets]
 with = ["model", "at"]
 en = "{model} limit, resets {at}"
-ru = "Лимит {model}, сброс в {at}"
+ru = "Лимит {model}, сброс {at}"
 
 [limit_resets]
 with = ["at"]
 en = "Limit, resets {at}"
-ru = "Лимит, сброс в {at}"
+ru = "Лимит, сброс {at}"
