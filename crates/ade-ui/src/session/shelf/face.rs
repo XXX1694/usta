@@ -163,7 +163,11 @@ fn piece(
         )
         .children(has_words.then(|| {
             let cross = close(session, id, Out::BesideTheWords, cx);
-            div().self_start().opacity(words_come).child(cross)
+            div()
+                .self_start()
+                .ml(-space::S2)
+                .opacity(words_come)
+                .child(cross)
         }))
         .when(piece.focus.is_focused(window), |body| {
             body.child(
@@ -177,7 +181,7 @@ fn piece(
         })
         .test_support()
         .track_focus(&piece.focus);
-    let beside = room.map(|room| room + shape::CLOSE_REACH);
+    let beside = room.map(|room| room + shape::CLOSE_REACH - space::S2);
     let natural = shape::TILE + beside.unwrap_or(space::S2);
     uncovered(edge, is_there || stands, natural, body)
 }
