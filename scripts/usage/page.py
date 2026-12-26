@@ -59,7 +59,9 @@ The hour of the first use in a day, for the last {hours_of} days. · Час, к�
 
 ## Downloads, together with updates · Скачивания, вместе с обновлениями
 
-{all_images} since 0.9.0, without our own checks: {ours}. This is not a number of people: an Usta that updates itself downloads too. · {all_images} с версии 0.9.0, без наших проверок: {ours}. Это не число людей: Usta, которая обновляет себя, тоже скачивает.
+{all_images} since 0.9.0, without our own checks: {ours}. This is not a number of people: an Usta that updates itself downloads too.
+
+{all_images} с версии 0.9.0, без наших проверок: {ours}. Это не число людей: Usta, которая обновляет себя, тоже скачивает.
 
 ![Downloads, together with updates · Скачивания, вместе с обновлениями](images.svg)
 
