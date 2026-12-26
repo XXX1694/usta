@@ -34,7 +34,11 @@ fn what_somebody_wrote_into_a_half_returned_copy_can_be_brought_back() {
     lost.brings_back(&kept);
     let points = Checkpoints::of(&begun.path, LOSER).unwrap();
     let saved = points.list().unwrap();
-    let saved = saved.last().expect("a point before the return");
+    let is_before = |point: &&ade_core::Checkpoint| point.note.starts_with("Before");
+    let saved = saved
+        .iter()
+        .find(is_before)
+        .expect("a point before the return");
     points.go_back(&saved.id).unwrap();
     let mine = fs::read_to_string(begun.path.join("by hand.txt")).unwrap();
     assert_eq!(mine, "mine\n");
