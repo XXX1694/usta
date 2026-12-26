@@ -65,11 +65,13 @@ fn shortly(outcome: Outcome) -> &'static str {
 
 fn told(over: &Over, task: &QueuedTask, leaf: Leaf) -> String {
     let is_a_check = matches!(task.reason, Some(QueueReason::Checks(_)));
-    match (over.outcome, &over.notice) {
-        (outcome, _) if !leaf.annotated() => shortly(outcome).to_owned(),
-        (_, Some(notice)) if over.is_grave => first_words(notice),
-        (Outcome::Skipped, _) => say::night::skipped().to_owned(),
-        (Outcome::Failed, _) if is_a_check => say::signal::tests_failed().to_owned(),
+    if let Some(file) = &over.secret {
+        return say::night::holds(file);
+    }
+    match over.outcome {
+        outcome if !leaf.annotated() => shortly(outcome).to_owned(),
+        Outcome::Skipped => say::night::skipped().to_owned(),
+        Outcome::Failed if is_a_check => say::signal::tests_failed().to_owned(),
         _ => first_words(&over.result),
     }
 }
@@ -111,6 +113,17 @@ impl Rung {
         }
     }
 
+    pub(super) fn can_be_folded(&self) -> bool {
+        let Stands::Over(over) = &self.stands else {
+            return false;
+        };
+        let says_nothing_new = matches!(
+            over.outcome,
+            Outcome::Proven | Outcome::Stopped | Outcome::Skipped
+        );
+        says_nothing_new && !over.is_grave() && !self.is_open
+    }
+
     fn row(&self) -> Pixels {
         match self.leaf {
             Leaf::Annotated => night::ROW.px(),
@@ -122,7 +135,7 @@ impl Rung {
         let Stands::Over(over) = &self.stands else {
             return Vec::new();
         };
-        let notice = over.notice.clone().map(|notice| (notice, over.is_grave));
+        let notice = over.notice.clone().map(|notice| (notice, over.is_grave()));
         let figures: Vec<SharedString> = over.figures();
         let figures = (!figures.is_empty()).then(|| (figures.join(" · ").into(), false));
         let result = std::iter::once((over.result.clone(), true));
@@ -146,7 +159,7 @@ impl Rung {
 
     fn end(&self, acts: Acts, way: Option<Button>, cx: &App) -> Div {
         let theme = cx.theme();
-        let is_grave = matches!(&self.stands, Stands::Over(over) if over.is_grave);
+        let is_grave = matches!(&self.stands, Stands::Over(over) if over.is_grave());
         let ink = match &self.stands {
             Stands::Waits => theme.foreground,
             Stands::Works => theme.muted_foreground,

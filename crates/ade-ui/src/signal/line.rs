@@ -144,7 +144,8 @@ fn passed(names: &[String]) -> String {
     }
 }
 
-fn proof(session: &TaskSession, turn: &Turn) -> Option<String> {
+fn proof(session: &TaskSession, around: &Around) -> Option<String> {
+    let turn = &around.turn;
     let steps = session.steps_now().unwrap_or_default();
     let left = steps.total.saturating_sub(steps.done);
     if left > 0 {
@@ -157,7 +158,8 @@ fn proof(session: &TaskSession, turn: &Turn) -> Option<String> {
             _ => say::home::checks_passed().to_owned(),
         });
     }
-    (turn.files == Files::Edited).then(|| say::home::not_checked().to_owned())
+    let has_changed = around.holds_its_work || turn.files == Files::Edited;
+    has_changed.then(|| say::home::not_checked().to_owned())
 }
 
 fn asks(session: &TaskSession, around: &Around) -> String {
@@ -242,6 +244,7 @@ fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
     let left = steps.total.saturating_sub(steps.done);
     let turn = &around.turn;
     let has_changed = match turn.files {
+        _ if around.holds_its_work => true,
         Files::Edited => true,
         Files::Untouched => false,
         Files::Unknown => session.agent_status == AgentStatus::ReadyForReview,
@@ -251,12 +254,13 @@ fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
         left if has_changed => return told(Sign::Ready, say::home::steps_left(left)),
         left => return told(Sign::Answered, say::signal::answered_steps_left(left)),
     }
-    let touched_nothing = turn.files == Files::Untouched;
+    let touched_nothing = turn.files == Files::Untouched && !around.holds_its_work;
+    let was_left_unchecked = around.holds_its_work || turn.files == Files::Edited;
     let is_sure = around.is_clean || !turn.has_run_something;
     let was_checked_before = touched_nothing && turn.passed.is_empty();
     match session.gate_status {
         GateStatus::Passed if !was_checked_before => told(Sign::Ready, passed(&turn.passed)),
-        _ if turn.files == Files::Edited => told(Sign::Ready, say::signal::finished_not_checked()),
+        _ if was_left_unchecked => told(Sign::Ready, say::signal::finished_not_checked()),
         _ if touched_nothing && is_sure => told(Sign::Answered, say::signal::answered()),
         _ if session.agent_status == AgentStatus::ReadyForReview => {
             told(Sign::Ready, say::signal::finished())
@@ -316,7 +320,7 @@ pub fn line(session: &TaskSession, around: &Around, now: DateTime<Utc>) -> Line 
         text: Some(text),
         lasts,
         shorter: shorter(session, (sign, around), now),
-        proof: proof(session, &around.turn).filter(|_| has_rested),
+        proof: proof(session, around).filter(|_| has_rested),
         steps: steps.filter(|_| tells_steps),
     }
 }

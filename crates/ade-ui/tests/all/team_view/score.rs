@@ -5,11 +5,12 @@ use ade_core::Scene;
 use ade_ui::team::TeamView;
 use ade_ui::{ids, prefs};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Modifiers, MouseButton, Pixels, Point, TestAppContext, point};
+use gpui_kit::{ElementId, Modifiers, MouseButton, Pixels, Point, TestAppContext, point, px};
 use std::time::Duration;
 
 const MOST_IN_A_FRAME: f32 = 0.2;
 const NEAR_NOW: f32 = 0.95;
+const UNDER_THE_LAST: Pixels = px(80.);
 
 impl Set<'_> {
     fn is_whole(&mut self) -> bool {
@@ -20,6 +21,11 @@ impl Set<'_> {
     fn replays(&mut self) -> bool {
         let replays = |team: &TeamView, _: &_| team.is_a_replay();
         self.team.read_with(self.cx, replays)
+    }
+
+    fn span(&mut self, id: impl Into<ElementId>) -> (Pixels, Pixels) {
+        let bounds = self.cx.update(|window, _| window.find(id).bounds());
+        (bounds.top(), bounds.bottom())
     }
 
     fn on_the_ruler(&mut self, share: f32) -> Point<Pixels> {
@@ -199,4 +205,10 @@ fn a_question_is_answered_under_the_score(cx: &mut TestAppContext) {
     );
     let who = set.key(1);
     assert!(set.sees(ids::team_asks(Some(who))));
+    let last = (0..4).map(|at| set.span(ids::team_member(Some(set.key(at)))).1);
+    let last = last.fold(px(0.), Pixels::max);
+    let (top, bottom) = set.span(ids::team_ask(card, "card"));
+    assert!(top > last, "it covers nobody");
+    assert!(top - last < UNDER_THE_LAST, "{:?} apart", top - last);
+    assert!(bottom <= px(WIDE.1));
 }

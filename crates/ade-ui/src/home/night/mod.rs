@@ -26,6 +26,7 @@ pub(super) struct Ladder {
     rungs: Vec<Rung>,
     top: Top,
     sessions: Vec<SessionId>,
+    is_low: bool,
 }
 
 fn stands_here(task: &QueuedTask, absence: Absence) -> bool {
@@ -104,6 +105,7 @@ impl Ladder {
             rungs,
             top,
             sessions,
+            is_low: columns.is_low,
         })
     }
 
@@ -113,13 +115,22 @@ impl Ladder {
 
     pub(super) fn items(self, window: &mut Window, cx: &mut App) -> Vec<Item> {
         let is_open = Unfolded::kept(window, cx).read(cx).has(Fold::Night);
-        let rest = self.rungs.len().saturating_sub(night::ROWS_AT_ONCE);
+        let all = self.rungs.len();
+        let can_be_folded = |rung: &Rung| self.is_low && rung.can_be_folded();
+        let quiet = self.rungs.iter().filter(|rung| can_be_folded(rung)).count();
+        let folds = quiet >= night::LEAST_TO_FOLD;
+        let shown = self
+            .rungs
+            .iter()
+            .filter(|rung| !folds || !can_be_folded(rung));
+        let shown: Vec<Rung> = shown.take(night::ROWS_AT_ONCE).cloned().collect();
+        let rest = all - shown.len();
         let shown = match is_open {
-            true => self.rungs.len(),
-            false => night::ROWS_AT_ONCE,
+            true => self.rungs,
+            false => shown,
         };
         let more = (rest > 0).then(|| Item::More(Fold::Night, (!is_open).then_some(rest)));
-        let rungs = self.rungs.into_iter().take(shown).map(Item::Rung);
+        let rungs = shown.into_iter().map(Item::Rung);
         let top = std::iter::once(Item::NightTop(self.top));
         top.chain(rungs).chain(more).collect()
     }
