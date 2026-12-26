@@ -5,7 +5,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, BorderStyle, Bounds, ContentMask, Context, Corners, CursorStyle, Edges, Hsla,
     MouseButton, PaintQuad, Pixels, Role, SharedString, TestSupportExt, Window, canvas, div, point,
-    quad, transparent_black,
+    px, quad, transparent_black,
 };
 
 use super::label::{label, words_of};
