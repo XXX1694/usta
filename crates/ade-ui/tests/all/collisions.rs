@@ -391,9 +391,8 @@ fn a_collision_names_the_session_whose_change_is_not_committed(cx: &mut TestAppC
     repo.write(THEME, &lines(&[]));
     repo.commit_all("theme");
     let project = Project::new("harbor", &repo.root);
-    let [mut raf, cocoa, mut cappuccino] = ["Raf", "Cocoa", "Cappuccino"]
+    let [raf, cocoa, mut cappuccino] = ["Raf", "Cocoa", "Cappuccino"]
         .map(|name| session(&project, name, AgentStatus::ReadyForReview));
-    raf.updated_at += chrono::TimeDelta::minutes(5);
     cappuccino.project_root = copy(&repo, "copy-cappuccino");
     let sessions = vec![raf.clone(), cocoa.clone(), cappuccino.clone()];
     let mut desk = stand(project, sessions, Some(repo), cx);
@@ -425,6 +424,12 @@ fn a_collision_names_the_session_whose_change_is_not_committed(cx: &mut TestAppC
         &lines(&[(30, "cappuccino")]),
     );
     desk.waits("the collision", |all| !all.is_empty());
+    let mut heard_last = desk.cockpit.read_with(desk.cx, |cockpit, _| {
+        let known = cockpit.state().session(raf.id).unwrap();
+        TaskSession::clone(known)
+    });
+    heard_last.updated_at += chrono::TimeDelta::minutes(5);
+    desk.hears(vec![BusEvent::Session(Arc::new(heard_last))]);
     let both = found(&desk.cockpit, desk.cx)[0].both;
     assert_eq!(both, [cocoa.id, cappuccino.id], "raf is committed");
 }

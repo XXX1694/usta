@@ -251,6 +251,8 @@ fn over_a_text_that_is_not_saved_nothing_is_said_to_be_checked(cx: &mut TestAppC
     });
     frame(desk.cx);
     desk.cx.simulate_input("mine ");
-    frame(desk.cx);
+    desk.view
+        .update(desk.cx, |view, cx| view.show_panel(PanelTab::Changes, cx));
+    live_for(UNFOLDED, desk.cx);
     assert_eq!(proof_over_the_files(desk.cx), None);
 }

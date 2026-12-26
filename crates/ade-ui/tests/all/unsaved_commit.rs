@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use ade_git::Side;
-use ade_ui::cockpit::GitAction;
+use ade_ui::cockpit::{GitAction, PanelTab};
 use ade_ui::editor::page::CodePage;
 use ade_ui::editor::reasons::Reason;
 use ade_ui::{Shell, ids, shortcuts};
@@ -19,6 +19,7 @@ use crate::support::wakeups::live_for;
 use crate::support::{frame, open, wait_until};
 
 const ANSWERED: Duration = Duration::from_secs(2);
+const UNFOLDED: Duration = Duration::from_millis(600);
 
 struct Work<'a> {
     desk: Desk,
@@ -60,7 +61,10 @@ fn writes(page: &Entity<CodePage>, desk: &Desk, file: &Path, cx: &mut VisualTest
     cx.update(|window, cx| window.press("cmd-up", cx));
     cx.simulate_input("mine ");
     frame(cx);
-    frame(cx);
+    desk.cockpit.update(cx, |cockpit, cx| {
+        cockpit.show_panel(PanelTab::Changes, cx);
+    });
+    live_for(UNFOLDED, cx);
 }
 
 impl Work<'_> {
