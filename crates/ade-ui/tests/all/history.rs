@@ -16,7 +16,7 @@ use gpui_kit::{TestAppContext, VisualTestContext};
 use tokio::sync::watch;
 
 use crate::support::settings::click;
-use crate::support::stored::{Stand, files, stand, stand_at_a_host_with};
+use crate::support::stored::{Stand, files, stand, stand_at_a_host, stand_at_a_host_with};
 use crate::support::{frame, wait_until};
 
 #[gpui_kit::test]
