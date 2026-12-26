@@ -23,6 +23,7 @@ use crate::frame::{Frame, LONGEST_FROM_A_WINDOW};
 use crate::greeting::is_met;
 use crate::lock::Lock;
 use crate::outbox::{Next, Outbox};
+use crate::phone::Phone;
 use crate::place::Place;
 use crate::queue::{Grounds, Probe};
 use crate::seats::Seats;
@@ -77,9 +78,11 @@ pub async fn run_feeling(
     };
     let seats = Arc::<Seats>::default();
     let need = watch::Sender::new(Need::default());
+    let phone = Phone::beside(&bus, &seats);
     let there = Arc::clone(&seats);
     let works = who_works(&bus, move |session| there.has_lost_its_agent(session));
     let needs = who_needs_more(works, need.subscribe());
+    let needs = who_needs_more(needs, phone.need.clone());
     let awake = keeps_awake(needs, MacDoor::default());
     let mut door = Door::opens(place, lock)?;
     let windows = watch::Sender::new(0);
@@ -138,6 +141,7 @@ pub async fn run_feeling(
         }
     };
     let lock = door.closes();
+    drop(phone);
     host.clerk.lets_the_queue_rest().await;
     let stopped = end_all(&host.seats).await;
     if let Some(bridge) = bridge {

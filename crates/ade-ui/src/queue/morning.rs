@@ -2,7 +2,9 @@ use ade_core::{Cost, Morning, Notice, Outcome, QueueStep, QueuedTask};
 use ade_words::{self as say, figures};
 
 use super::words::reason;
+use crate::closed::Part;
 use crate::cockpit::Queued;
+use crate::phone;
 
 const LEAST_TOLD: f64 = 0.01;
 
@@ -71,6 +73,9 @@ pub fn notice(morning: Option<&Morning>, went_on: u32) -> Option<String> {
         | Notice::NoChecksChosen
         | Notice::AsksAtTheEnd
         | Notice::ChangedNothing(_) => None,
+        Notice::WithoutAPhone(lack) => Part::Phone
+            .is_open()
+            .then(|| (4, say::phone::was_without(phone::why(lack)))),
         Notice::LeftACommand => Some((1, say::queue::left_a_command().to_owned())),
         Notice::NoOwnBase => Some((1, say::queue::no_own_base().to_owned())),
         Notice::WentOnAfterAFall => Some((2, say::queue::went_on_after_a_fall().to_owned())),
@@ -96,7 +101,7 @@ fn dollars(cost: &Cost) -> Option<f64> {
     cost.dollars.filter(|dollars| *dollars >= LEAST_TOLD)
 }
 
-fn written(dollars: f64) -> String {
+pub(crate) fn written(dollars: f64) -> String {
     format!("{dollars:.2}").replace('.', say::units::decimal_point())
 }
 

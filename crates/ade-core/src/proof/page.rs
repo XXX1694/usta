@@ -22,6 +22,10 @@ const SCREENS: [&str; 14] = [
 const SHARED: &str =
     "Another session worked in this folder at the same time, its changes may be counted here";
 
+pub fn is_of_a_screen(path: &str) -> bool {
+    SCREENS.contains(&path.rsplit('.').next().unwrap_or_default())
+}
+
 impl Proof {
     pub fn is_proven(&self) -> bool {
         self.unproven().is_empty()
@@ -52,10 +56,7 @@ impl Proof {
                 format!("`{run}` runs only a part, the rest was not run")
             }));
         }
-        let on_a_screen = |change: &&ProvenChange| {
-            let ending = change.path.rsplit('.').next().unwrap_or_default();
-            SCREENS.contains(&ending)
-        };
+        let on_a_screen = |change: &&ProvenChange| is_of_a_screen(&change.path);
         let shown = self.changes.iter().filter(on_a_screen).count();
         let was_seen = |seen: &SeenOnDevice| seen.passed == Some(true) && !seen.is_outdated;
         if shown > 0 && !self.seen.iter().any(was_seen) {

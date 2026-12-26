@@ -100,6 +100,7 @@ fn with_a_host_claude_may_fix_it_after_one_question(cx: &mut TestAppContext) {
     });
     let told = ade_words::pr::claude_fixes_how();
     for words in [
+        "After green checks the count starts anew.",
         "This spends your plan. Comments are never sent.",
         "Other programs may write in the log too",
     ] {
@@ -161,6 +162,14 @@ fn the_foot_says_which_try_it_is_and_why_it_stopped(cx: &mut TestAppContext) {
         (
             MendStand::Stopped(WhyOff::NoCommit),
             "Claude stopped fixing: it committed nothing",
+        ),
+        (
+            MendStand::Waits(Wait::InTheChat),
+            "Fixing waits for you in the chat",
+        ),
+        (
+            MendStand::Waits(Wait::NoLog),
+            "Fixing waits for the log of the failed check",
         ),
         (
             MendStand::Waits(Wait::PersonWorks),

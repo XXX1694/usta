@@ -14,6 +14,7 @@ fn asks_to_run(session: &TaskSession, command: &str) -> BusEvent {
         detail: command.to_owned(),
         asked: Some(Asked::new(AskedKind::Command, command)),
         decision: None,
+        settled: None,
     };
     asks(session, TraceKind::Permission, payload)
 }

@@ -81,6 +81,7 @@ impl Cockpit {
                     false => cards,
                 }
             }
+            HomeKey::Review if self.is_of_open_variants(session.id) => Vec::new(),
             HomeKey::Review if self.pr_told(session.id).is_some() => whole(Kind::Pr),
             HomeKey::Review if self.has_changes_to_read(session) => whole(Kind::Changes),
             _ => Vec::new(),
@@ -109,7 +110,7 @@ impl Cockpit {
             (CenterView::Session, Some(session)) => self.open_session(session, cx),
             (CenterView::Project(project), _) => self.open_project(project, cx),
             (CenterView::Settings, _) => self.show_settings(cx),
-            (view @ (CenterView::Board | CenterView::Code), _) => {
+            (view @ (CenterView::Board | CenterView::Code | CenterView::Variants(_)), _) => {
                 self.view = view;
                 cx.notify();
             }

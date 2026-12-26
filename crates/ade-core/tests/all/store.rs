@@ -30,12 +30,12 @@ fn migrations_apply_once_and_survive_reopen() {
     let session = TaskSession::new("Persisted", "prompt", "/tmp/project");
     {
         let store = Store::open(&path).unwrap();
-        assert_eq!(store.schema_version().unwrap(), 19);
+        assert_eq!(store.schema_version().unwrap(), 20);
         store.upsert_session(&session).unwrap();
     }
 
     let reopened = Store::open(&path).unwrap();
-    assert_eq!(reopened.schema_version().unwrap(), 19);
+    assert_eq!(reopened.schema_version().unwrap(), 20);
     assert_eq!(reopened.session(session.id).unwrap(), Some(session));
 }
 
@@ -50,7 +50,7 @@ fn a_new_history_that_several_open_at_once_opens_for_each() {
                 scope.spawn(|| {
                     together.wait();
                     let store = Store::open(&path).unwrap();
-                    assert_eq!(store.schema_version().unwrap(), 19);
+                    assert_eq!(store.schema_version().unwrap(), 20);
                 });
             }
         });
@@ -71,7 +71,7 @@ fn newer_schema_is_rejected() {
         error,
         StoreError::SchemaTooNew {
             found: 99,
-            supported: 19
+            supported: 20
         }
     ));
 }

@@ -106,6 +106,7 @@ fn question(of: &TaskSession, request: &str, answer: Option<QuestionAnswer>) -> 
         options: ["One", "Two", "Three"].map(str::to_owned).to_vec(),
         answer,
         about: Vec::new(),
+        settled: None,
     })
 }
 
@@ -123,6 +124,7 @@ fn permission(of: &TaskSession, request: &str, decision: Option<PermissionDecisi
         detail: "npm run build".to_owned(),
         asked: None,
         decision,
+        settled: None,
     })
 }
 

@@ -158,6 +158,7 @@ fn open_request(session: SessionId) -> TraceEvent {
         detail: "/x/.env".to_owned(),
         asked: Some(asked),
         decision: None,
+        settled: None,
     })
 }
 

@@ -24,7 +24,7 @@ pub struct QueueDraft {
     #[serde(default)]
     pub mode: PermissionMode,
     #[serde(default)]
-    pub phone: bool,
+    pub phone: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
@@ -46,6 +46,16 @@ pub enum DraftRefused {
     Awaited,
     #[error("the task has already begun")]
     Begun,
+    #[error("a task is tried in two to four ways")]
+    HowManyVariants,
+    #[error("what to do differently is too long")]
+    LongHint,
+    #[error("a plan cannot be compared, variants have to do the work")]
+    NoPlansInVariants,
+    #[error("variants live in copies, and a copy needs a commit")]
+    NothingToCopy,
+    #[error("this variant cannot be taken now")]
+    NotToBeTaken,
     #[error("a schedule is kept for long and cannot hold a key")]
     HoldsAKey,
     #[error("the last run of this schedule still goes")]
@@ -65,7 +75,7 @@ impl QueueDraft {
             model: ModelChoice::default(),
             effort: Effort::default(),
             mode: PermissionMode::default(),
-            phone: false,
+            phone: None,
         }
     }
 

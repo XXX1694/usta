@@ -13,6 +13,7 @@ use crate::given;
 use crate::private::is_private;
 use crate::queue::{QueueReason, QueuedTask, TaskCheck};
 use crate::trace::{TraceEvent, TracePayload};
+use crate::variants::VariantGroup;
 
 pub const HIDDEN: &str = "<hidden, a file with secrets>";
 const PATHS: [&str; 3] = ["file_path", "path", "notebook_path"];
@@ -46,6 +47,7 @@ impl Values {
             BusEvent::Checkpoint(session, news) => BusEvent::Checkpoint(session, self.told(news)),
             BusEvent::QueueTask(task) => BusEvent::QueueTask(self.queued(task)),
             BusEvent::QueueMorning(morning) => BusEvent::QueueMorning(self.told(morning)),
+            BusEvent::Variants(group) => BusEvent::Variants(self.variants(group)),
             BusEvent::Change(session, change) if !matches!(*change, SessionChange::Root(_)) => {
                 BusEvent::Change(session, self.told(change))
             }
@@ -75,6 +77,18 @@ impl Values {
             check: check.unwrap_or_else(|| task.check.clone()),
             ..QueuedTask::clone(&task)
         })
+    }
+
+    pub fn variants(&self, group: Arc<VariantGroup>) -> Arc<VariantGroup> {
+        if group.is_over() {
+            return self.told(group);
+        }
+        let mut told = VariantGroup::clone(&self.told(Arc::clone(&group)));
+        told.text.clone_from(&group.text);
+        for (told, own) in told.variants.iter_mut().zip(&group.variants) {
+            told.hint.clone_from(&own.hint);
+        }
+        Arc::new(told)
     }
 
     fn trace(&self, event: Arc<TraceEvent>) -> Arc<TraceEvent> {

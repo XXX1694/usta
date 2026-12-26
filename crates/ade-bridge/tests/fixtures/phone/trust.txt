@@ -1,0 +1,2 @@
+● Remote Control can't start: Your organization requires Trusted Devices for Remote Control,
+  but this device is not enrolled. Please run `/login` in Claude Code to enroll this device.

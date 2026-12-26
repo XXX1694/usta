@@ -1,0 +1,3 @@
+❯ /remote-control
+  ⎿  Couldn't verify Remote Control eligibility. Check your network connection (offline, or
+     blocked). Retry, or run with `--debug` / `claude doctor` for details.
