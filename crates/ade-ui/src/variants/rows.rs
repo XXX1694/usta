@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::{Variant, VariantGroup};
+use ade_core::{Variant, VariantChecks, VariantGroup};
 use ade_words as say;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -19,35 +19,40 @@ type Cell = fn(&VariantsPage, &VariantGroup, &Variant, Grid, &Context<VariantsPa
 struct Row {
     id: &'static str,
     name: Option<&'static str>,
+    says_itself: bool,
     cell: Cell,
 }
 
-fn all(group: &VariantGroup) -> Vec<Row> {
+fn all(group: &VariantGroup) -> [Row; 8] {
     let row = |id, name, cell| Row {
         id,
         name: Some(name),
+        says_itself: false,
         cell,
     };
-    let has_touched = |variant: &Variant| !variant.proof.touched.is_nothing();
-    let touched = group.variants.iter().any(has_touched);
-    let touched = touched.then(|| row("touched", say::variants::row_touched(), cells::touched));
-    let above = [
+    let says_itself = |is_said, row: Row| Row {
+        says_itself: is_said,
+        ..row
+    };
+    let mut variants = group.variants.iter();
+    let is_checked = !variants.any(|it| matches!(it.proof.checks, VariantChecks::NotYet));
+    let checks = row("checks", say::variants::row_checks(), cells::checks);
+    let size = row("size", say::variants::row_size(), cells::size);
+    [
         Row {
             id: "head",
             name: None,
+            says_itself: true,
             cell: cells::head,
         },
-        row("picture", say::variants::row_picture(), cells::picture),
+        says_itself(is_checked, checks),
+        says_itself(true, size),
         row("said", say::variants::row_said(), cells::said),
-        row("checks", say::variants::row_checks(), cells::checks),
-        row("size", say::variants::row_size(), cells::size),
-    ];
-    let below = [
+        row("picture", say::variants::row_picture(), cells::picture),
         row("time", say::variants::row_time(), cells::time),
         row("cost", say::variants::row_cost(), cells::cost),
         row("asked", say::variants::row_asked(), cells::asked),
-    ];
-    above.into_iter().chain(touched).chain(below).collect()
+    ]
 }
 
 fn drawn(
@@ -69,7 +74,8 @@ fn drawn(
         let beside = div().flex_none().w(width);
         beside.children(row.name.map(name))
     });
-    let above = row.name.filter(|_| grid.names.is_none()).map(name);
+    let stands_above = grid.names.is_none() && !row.says_itself;
+    let above = row.name.filter(|_| stands_above).map(name);
     let cells = group.variants.iter().map(|variant| {
         div()
             .flex_none()
@@ -114,9 +120,6 @@ pub(super) fn rows(
         div()
             .id(ids::VARIANTS_CAME_TO)
             .pt(space::S4)
-            .pl(grid
-                .names
-                .map_or(gpui_kit::Pixels::ZERO, |names| names + measure::GAP))
             .type_meta()
             .tabular()
             .text_color(cx.theme().muted_foreground)

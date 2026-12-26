@@ -16,7 +16,7 @@ use gpui_kit::{AppContext as _, Context};
 pub use self::heard::own_words;
 use self::heard::words_for_a_rule;
 use self::judge::Judge;
-use self::look::Ground;
+use self::look::{Ground, as_it_is_kept};
 use super::{Change, Cockpit};
 use crate::closed::Part;
 use crate::trash::Trash;
@@ -151,17 +151,26 @@ impl Cockpit {
         self.rules.cards.insert(key, card);
         cx.emit(Change::RuleCard(key));
         let offer = is_offered.then_some(key);
-        let looked = cx.background_spawn(async move { ground.stands(offer, &rule) });
+        let looked = cx.background_spawn(async move {
+            let stands = ground.stands(offer, &rule);
+            let rule = as_it_is_kept(&stands, rule);
+            (stands, rule)
+        });
         cx.spawn(async move |this, cx| {
-            let stands = looked.await;
-            this.update(cx, |this, cx| this.has_looked_at_rules(key, stands, cx))
+            let looked = looked.await;
+            this.update(cx, |this, cx| this.has_looked_at_rules(key, looked, cx))
                 .ok();
         })
         .detach();
         true
     }
 
-    fn has_looked_at_rules(&mut self, key: EventId, stands: RuleStands, cx: &mut Context<Self>) {
+    fn has_looked_at_rules(
+        &mut self,
+        key: EventId,
+        (stands, rule): (RuleStands, NewRule),
+        cx: &mut Context<Self>,
+    ) {
         let Some(card) = self.rules.cards.get_mut(&key) else {
             return;
         };
@@ -169,7 +178,7 @@ impl Cockpit {
             return;
         }
         card.is_known = true;
-        card.stands = stands;
+        (card.stands, card.rule) = (stands, rule);
         self.tells_of_the_rule(key, cx);
     }
 

@@ -110,6 +110,7 @@ fn busy() -> Facts {
         limits: Limits {
             five_hours: limit(41),
             week: limit(12),
+            is_beside_a_guest: false,
         },
         version: "0.7.0".to_owned(),
         offered: Some(Offered {

@@ -59,7 +59,7 @@ impl Facts {
             services: Services::of(services, view, cx),
             queue: Queue::of(view),
             agents: Agents::of(view),
-            limits: plan.map_or_else(Limits::default, |plan| Limits::of(plan, time::now())),
+            limits: plan.map_or_else(Limits::default, |plan| Limits::of(plan, view, time::now())),
             version: about::number(cx),
             offered: release::offered(cockpit, cx).filter(|_| release::has_room(cx)),
         }

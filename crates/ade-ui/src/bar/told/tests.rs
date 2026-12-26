@@ -172,6 +172,7 @@ fn limits(five_hours: Option<u8>, week: Option<u8>, resets: Option<&str>) -> Fac
         limits: Limits {
             five_hours: of(five_hours),
             week: of(week),
+            is_beside_a_guest: false,
         },
         ..Facts::default()
     }
