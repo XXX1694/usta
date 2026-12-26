@@ -16,6 +16,8 @@ pub const CHANGES_SET_UP_GIT: &str = "changes-set-up-git";
 pub const CHANGES_UNDO: &str = "changes-undo";
 pub const CHANGES_NOTE_CLOSE: &str = "changes-note-close";
 pub const CHANGES_MESSAGE: &str = "changes-message";
+pub const CHANGES_UNSAVED: &str = "changes-unsaved";
+pub const CHANGES_SAVE: &str = "changes-save";
 pub const CHANGES_ADD_THE_REQUEST: &str = "changes-add-the-request";
 
 pub fn changed_rest(path: &str) -> ElementId {

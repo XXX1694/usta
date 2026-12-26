@@ -846,6 +846,10 @@ ru = "Следующий файл"
 en = "Finish the merge"
 ru = "Завершить слияние"
 
+[save_and_finish_the_merge]
+en = "Save and finish the merge"
+ru = "Сохранить и завершить слияние"
+
 [when_the_agent_stops]
 en = "When Claude stops"
 ru = "Когда Claude закончит"

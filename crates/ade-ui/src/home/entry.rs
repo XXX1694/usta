@@ -36,7 +36,9 @@ impl Entry {
         let section = HomeKey::told_by(line.sign, session);
         let has_edited = match cockpit.has_handed_all_in(session) {
             true => Some(false),
-            false => cockpit.has_edited(session),
+            false => cockpit
+                .has_edited(session)
+                .or_else(|| cockpit.has_loose_work(session)),
         };
         let is_its_own = match has_edited {
             Some(true) => true,

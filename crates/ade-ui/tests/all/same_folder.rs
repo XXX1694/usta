@@ -28,6 +28,25 @@ struct Desk<'a> {
     cx: &'a mut VisualTestContext,
 }
 
+pub fn passed(session: &TaskSession, repo: &Repo, file: &str) -> Proof {
+    let mut proof = Proof::begins(session.id, "Add raf", time::now());
+    proof.changes.push(ProvenChange {
+        path: file.to_owned(),
+        added: 1,
+        removed: 0,
+    });
+    let passed = trace(session, TraceKind::GateCheck, "tests").with_payload(TracePayload::Gate {
+        check: "tests".to_owned(),
+        command: "npm test".to_owned(),
+        status: GateStatus::Passed,
+        output: String::new(),
+        ended: Some(Ended::Passed),
+    });
+    proof.hear(&passed.finished());
+    proof.head = Some(repo.git(&["rev-parse", "HEAD"]).trim().to_owned());
+    proof
+}
+
 fn label(cx: &mut VisualTestContext, id: &'static str) -> Option<String> {
     cx.update(|window, _| {
         let found = window.try_find(id)?;
@@ -106,23 +125,7 @@ impl Desk<'_> {
     }
 
     fn checks(&mut self, who: usize) -> Proof {
-        let session = &self.sessions[who];
-        let mut proof = Proof::begins(session.id, "Add raf", time::now());
-        proof.changes.push(ProvenChange {
-            path: MENU.to_owned(),
-            added: 1,
-            removed: 0,
-        });
-        let passed =
-            trace(session, TraceKind::GateCheck, "tests").with_payload(TracePayload::Gate {
-                check: "tests".to_owned(),
-                command: "npm test".to_owned(),
-                status: GateStatus::Passed,
-                output: String::new(),
-                ended: Some(Ended::Passed),
-            });
-        proof.hear(&passed.finished());
-        proof.head = Some(self.repo.git(&["rev-parse", "HEAD"]).trim().to_owned());
+        let proof = passed(&self.sessions[who], &self.repo, MENU);
         let told = BusEvent::Proof(Arc::new(proof.clone()));
         feed(&self.shell, self.cx, vec![told]);
         proof
@@ -224,4 +227,32 @@ fn who_changes_files_by_commands_only_does_not_vouch_for_what_came_after(cx: &mu
         "the proof to be known as one of its commit",
         |cx| proof_over_the_files(cx).is_none(),
     );
+}
+
+#[gpui_kit::test]
+fn over_a_text_that_is_not_saved_nothing_is_said_to_be_checked(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    desk.edits(0, "espresso\nlatte\nraf\n");
+    desk.checks(0);
+    desk.opens_the_changes(0);
+    assert!(proof_over_the_files(desk.cx).is_some());
+
+    let file = desk.repo.root.join(MENU);
+    desk.view
+        .update(desk.cx, |view, cx| view.open_at(file, None, cx));
+    let page = desk
+        .shell
+        .read_with(desk.cx, |shell, _| shell.code().clone());
+    wait_until(desk.cx, "the file to be read", |cx| {
+        page.read_with(cx, |page, cx| {
+            page.front()
+                .is_some_and(|front| front.read(cx).field().is_some())
+        })
+    });
+    frame(desk.cx);
+    desk.cx.simulate_input("mine ");
+    desk.view
+        .update(desk.cx, |view, cx| view.show_panel(PanelTab::Changes, cx));
+    live_for(UNFOLDED, desk.cx);
+    assert_eq!(proof_over_the_files(desk.cx), None);
 }

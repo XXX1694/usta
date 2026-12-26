@@ -15,6 +15,7 @@ use tokio::sync::mpsc::unbounded_channel;
 pub use self::nowhere::SentNowhere;
 pub use self::subject::CommitWords;
 pub use self::view::{GitView, Review};
+use super::sharing::has_its_own_changes;
 use super::slots::Standing;
 use super::{Change, Cockpit};
 use crate::fault::{Doing, Fault, about_git};
@@ -377,11 +378,12 @@ impl Cockpit {
         };
         let branch = view.branch_label();
         let stat = view.stat();
+        self.learns_the_edits(root, cx);
         let behind: Vec<SessionId> = self
             .state
             .sessions()
             .iter()
-            .filter(|session| session.project_root == root && self.has_its_own_changes(session))
+            .filter(|session| session.project_root == root && has_its_own_changes(session))
             .filter(|session| !self.left_its_worktree(session))
             .map(|session| session.id)
             .collect();

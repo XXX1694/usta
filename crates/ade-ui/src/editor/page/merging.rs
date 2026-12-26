@@ -132,6 +132,7 @@ impl CodePage {
             is_busy: cockpit.git_busy(here.session),
             has_an_agent_at_work: self.someone_works_in(here.session, cx),
             is_at_an_open_file: here.left(document.path()).is_some(),
+            has_unsaved: !cockpit.unsaved_in(here.session).is_empty(),
         };
         Some(bar(&shown, cx).into_any_element())
     }
@@ -193,10 +194,26 @@ impl CodePage {
         }
     }
 
-    pub fn finishes_the_merge(&mut self, session: SessionId, cx: &mut Context<Self>) {
-        self.cockpit.update(cx, |cockpit, cx| {
-            cockpit.git_act(session, GitAction::FinishTheMerge, cx);
-        });
+    pub fn finishes_the_merge(
+        &mut self,
+        session: SessionId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let finishes = move |cockpit: &mut Cockpit, saved, cx: &mut Context<Cockpit>| {
+            cockpit.git_act_on_saved(session, GitAction::FinishTheMerge, saved, cx);
+        };
+        let cockpit = self.cockpit.clone();
+        let Some(to_save) = cockpit.read(cx).to_save_in(session) else {
+            return cockpit.update(cx, |cockpit, cx| finishes(cockpit, None, cx));
+        };
+        let saved = self.saves_these(to_save.files.clone(), window, cx);
+        cx.spawn(async move |_, cx| {
+            if saved.await {
+                cockpit.update(cx, |cockpit, cx| finishes(cockpit, Some(to_save), cx));
+            }
+        })
+        .detach();
     }
 
     pub(crate) fn asks_to_give_up_the_merge(

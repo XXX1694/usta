@@ -14,6 +14,7 @@ mod source;
 
 mod about;
 mod after_lag;
+mod after_the_night;
 mod along;
 mod app_run;
 mod arriving;
@@ -282,6 +283,7 @@ mod troubles_kept;
 mod two_sessions;
 mod two_sessions_hands;
 mod unopened;
+mod unsaved_commit;
 mod unsaved_file;
 mod unsent;
 mod update;

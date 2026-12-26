@@ -174,16 +174,6 @@ impl Cockpit {
         }
     }
 
-    pub fn unsaved_files(&self) -> &[PathBuf] {
-        self.sharing.unsaved()
-    }
-
-    pub(crate) fn has_unsaved_files(&mut self, files: Vec<PathBuf>, cx: &mut Context<Self>) {
-        if self.sharing.are_unsaved(files) {
-            cx.notify();
-        }
-    }
-
     pub fn root_of_the_files(&self, project: Option<ProjectId>) -> Option<PathBuf> {
         let session = self.selected_session();
         let copy = session.map(|it| it.project_root.clone());
