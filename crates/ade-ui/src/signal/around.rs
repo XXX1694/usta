@@ -46,7 +46,8 @@ impl Around {
         let turn = turn.unwrap_or_default();
         let has_done = turn.files == Files::Edited || turn.has_run_something;
         let has_worked = turn.asked_at.is_some() && has_done;
-        let awaits_its_proof = has_worked && cockpit.is_waiting_for_a_proof(session);
+        let may_be_done = has_worked && !session.was_interrupted();
+        let awaits_its_proof = may_be_done && cockpit.is_waiting_for_a_proof(session);
         let proof = cockpit.proof_of(session);
         let is_proven_anew = proof.is_some_and(|proof| Some(proof.began_at) >= turn.asked_at);
         let approved = session.project_id.map(|id| cockpit.approved_checks(id));

@@ -5,7 +5,7 @@ Every request of a chat is a dot on one line under its head, and the shape of th
 ## Sub-features
 
 - `line-signs`: a dot was answered, a ring was edited and not checked, a green disc passed, a red cut fell, a notch below is a commit. What was undone is dim.
-- `line-state`: the last sign says the same as the status bar and the lists. A chat that asks in words and rests waits for you on the line too.
+- `line-state`: the last sign says the same as the word of the session in the sidebar and on Home. While the proof of a turn is being made (up to 3 s) both say that it is at work; a question that changed nothing is answered, whatever the turn before it came to. A chat that asks in words and rests waits for you on the line too.
 - `line-turn`: the request at work ends in a turquoise line that grows by the steps of the plan, or by every step that is done.
 - `line-hint`: the pointer brings the words of the request, its hour, its check and its files.
 - `line-go`: a click leads the chat to the request, the end of the line back to the latest.

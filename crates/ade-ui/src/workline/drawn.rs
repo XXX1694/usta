@@ -2,6 +2,7 @@ use ade_core::{AgentStatus, GateStatus, LineOfWork, Request, Stood, TaskSession,
 
 use crate::cockpit::Cockpit;
 use crate::evidence::Checked;
+use crate::signal::{Around, came_of_the_turn};
 use crate::tokens::workline as token;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,12 +68,14 @@ pub(crate) fn sign_of_the_last(
     if is_at_work(session) || cockpit.asks_at_rest(session.id) {
         return Sign::Now;
     }
+    let around = Around::of(session, cockpit);
+    if around.awaits_its_proof {
+        return Sign::Now;
+    }
     if request.is_undone {
         return Sign::Undone;
     }
-    let judged = cockpit.judged(session);
-    let pass_is_over = !cockpit.pass_holds(session);
-    match Checked::of(session, judged.as_deref(), pass_is_over) {
+    match came_of_the_turn(session, &around) {
         Some(Checked::Going) => Sign::Now,
         Some(Checked::Passed) => Sign::Passed,
         Some(Checked::Failed(_)) => Sign::Fell,

@@ -6,12 +6,13 @@ use ade_core::{
     SessionId, SessionTask, TaskSession, TaskState, TraceEvent, TraceKind, TracePayload,
 };
 use ade_git::Checkpoints;
-use ade_ui::bar::facts::{Checked, Facts};
 use ade_ui::closed::as_in_a_release;
 use ade_ui::cockpit::PanelTab;
 use ade_ui::workline::{Drawn, Sign, Tail};
 use ade_ui::{Shell, ids};
+use ade_words::Told;
 use gpui_kit::base::test_support::texts;
+use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
     Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px,
     size,
@@ -29,6 +30,7 @@ use crate::support::{
 const WORDS_IN_A_TURN: usize = 12;
 const SETTLED: Duration = Duration::from_secs(2);
 const TOLD_AFTER: Duration = Duration::from_millis(500);
+const A_PROOF_COMES_WITHIN: Duration = Duration::from_millis(3_100);
 
 fn edit(of: &TaskSession, path: &str) -> TraceEvent {
     trace(of, TraceKind::FileEdit, "Edit").with_payload(TracePayload::FileEdit {
@@ -322,75 +324,125 @@ impl Desk<'_> {
         feed(&self.shell, self.cx, vec![BusEvent::Proof(Arc::new(proof))]);
     }
 
-    fn says(&mut self, words: &str) {
-        let said = spoken(&self.session, TraceKind::Message, words.to_owned()).finished();
-        feed(&self.shell, self.cx, vec![BusEvent::Trace(Arc::new(said))]);
+    fn hears(&mut self, event: TraceEvent) {
+        let event = BusEvent::Trace(Arc::new(event.finished()));
+        feed(&self.shell, self.cx, vec![event]);
     }
 
-    fn word(&mut self) -> Option<Checked> {
-        let services = self.shell.read_with(self.cx, |shell, cx| {
-            shell.panel().read(cx).services().clone()
+    fn says(&mut self, words: &str) {
+        let said = spoken(&self.session, TraceKind::Message, words.to_owned());
+        self.hears(said);
+    }
+
+    fn is_asked(&mut self, words: &str) {
+        let asked = spoken(&self.session, TraceKind::Prompt, words.to_owned());
+        self.hears(asked);
+    }
+
+    fn state(&mut self) -> String {
+        frame(self.cx);
+        let row = ids::sidebar_session(self.session.id);
+        let said = self.cx.update(|window, _| {
+            let row = window.find(row);
+            row.label().unwrap_or_default().to_owned()
         });
-        let cockpit = cockpit(&self.shell, self.cx);
-        self.cx.update(|_, cx| {
-            let facts = Facts::of(&cockpit, &services, cx);
-            facts.chat?.checks.map(|checks| checks.stand)
-        })
+        let name = format!("{}, ", self.session.title);
+        said.strip_prefix(&name).unwrap_or(&said).to_owned()
     }
 
     fn last(&mut self) -> Sign {
         *signs(&self.shell, self.cx).last().unwrap()
     }
 
-    fn agrees(&mut self, why: &str) -> Sign {
-        let (word, sign) = (self.word(), self.last());
-        let expected = match word {
-            Some(Checked::Passed) => vec![Sign::Passed],
-            Some(Checked::Failed(_)) => vec![Sign::Fell, Sign::Now],
-            Some(Checked::Unknown) => vec![Sign::NotChecked],
-            Some(Checked::Going) => vec![Sign::Now],
-            None => vec![Sign::Said, Sign::NotChecked, Sign::Now],
-        };
-        assert!(expected.contains(&sign), "{why}: {word:?} beside {sign:?}");
-        sign
+    fn stands(&mut self, why: &'static str) -> (&'static str, String, Sign) {
+        (why, self.state(), self.last())
     }
 }
 
 #[gpui_kit::test]
 fn the_last_sign_is_the_word_of_the_state(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
-    assert_eq!(desk.agrees("nobody said"), Sign::NotChecked);
-    for (gate, status, sign) in [
+    desk.is(|session| session.tasks.clear());
+    let mut seen = vec![desk.stands("nobody said")];
+    for (why, gate, status) in [
         (
+            "the checks passed",
             GateStatus::Passed,
             AgentStatus::ReadyForReview,
-            Sign::Passed,
         ),
-        (GateStatus::Failed, AgentStatus::GateFailed, Sign::Fell),
-        (GateStatus::Running, AgentStatus::Working, Sign::Now),
-        (GateStatus::Failed, AgentStatus::Working, Sign::Now),
-        (GateStatus::Passed, AgentStatus::Working, Sign::Now),
-        (GateStatus::NotRun, AgentStatus::NeedsYou, Sign::Now),
-        (GateStatus::NotRun, AgentStatus::Idle, Sign::NotChecked),
+        (
+            "the checks fell",
+            GateStatus::Failed,
+            AgentStatus::GateFailed,
+        ),
+        ("they run", GateStatus::Running, AgentStatus::Working),
+        ("it repairs", GateStatus::Failed, AgentStatus::Working),
+        ("it goes on", GateStatus::Passed, AgentStatus::Working),
+        ("it asks", GateStatus::NotRun, AgentStatus::NeedsYou),
+        ("the proof is made", GateStatus::NotRun, AgentStatus::Idle),
     ] {
         desk.is(|session| (session.gate_status, session.agent_status) = (gate, status));
-        let why = format!("{gate:?} {status:?}");
-        assert_eq!(desk.agrees(&why), sign, "{why}");
+        seen.push(desk.stands(why));
     }
-    for (ran, is_edited_since, sign) in [
-        (Some(true), false, Sign::Passed),
-        (Some(true), true, Sign::NotChecked),
-        (Some(false), false, Sign::Fell),
-        (None, false, Sign::NotChecked),
+    live_for(A_PROOF_COMES_WITHIN, desk.cx);
+    seen.push(desk.stands("no proof came"));
+    for (why, ran, is_edited_since) in [
+        ("its tests passed", Some(true), false),
+        ("edited since", Some(true), true),
+        ("its tests fell", Some(false), false),
+        ("it ran nothing", None, false),
     ] {
         desk.proves(ran, is_edited_since);
-        let why = format!("{ran:?} {is_edited_since}");
-        assert_eq!(desk.agrees(&why), sign, "{why}");
+        seen.push(desk.stands(why));
     }
+    desk.proves(Some(true), false);
+    desk.is_asked("What did you do?");
+    desk.says("I locked the basket");
+    seen.push(desk.stands("a question after tests that passed"));
+    desk.proves(Some(false), false);
+    seen.push(desk.stands("a question after tests that fell"));
     desk.says("Shall I drop the old lock?");
     desk.is(|session| session.agent_status = AgentStatus::Idle);
-    assert_eq!(desk.last(), Sign::Now, "the chat says that it asks you");
+    seen.push(desk.stands("it asks in words"));
     assert!(drawn(&desk.shell, desk.cx).waits);
+    desk.is_asked("Drop it");
+    desk.is(|session| session.agent_status = AgentStatus::Working);
+    desk.hears(edit(&desk.session, "lib/old_lock.rs"));
+    desk.is(|session| {
+        session.agent_status = AgentStatus::Idle;
+        session.does(Told::Interrupted);
+    });
+    seen.push(desk.stands("a person stopped it"));
+
+    let (unchecked, thinks) = ("Finished, not checked", "working, thinking");
+    let (answered, asks) = ("Answered, no files changed", "needs you, Asks you");
+    let told = [
+        ("nobody said", unchecked, Sign::NotChecked),
+        ("the checks passed", "Ready, checks passed", Sign::Passed),
+        ("the checks fell", "needs you, Checks failed", Sign::Fell),
+        ("they run", thinks, Sign::Now),
+        ("it repairs", thinks, Sign::Now),
+        ("it goes on", thinks, Sign::Now),
+        ("it asks", "needs you, Needs you", Sign::Now),
+        ("the proof is made", thinks, Sign::Now),
+        ("no proof came", unchecked, Sign::NotChecked),
+        ("its tests passed", "Ready, tests passed", Sign::Passed),
+        ("edited since", unchecked, Sign::NotChecked),
+        ("its tests fell", "needs you, Tests failed", Sign::Fell),
+        ("it ran nothing", unchecked, Sign::NotChecked),
+        ("a question after tests that passed", answered, Sign::Said),
+        ("a question after tests that fell", answered, Sign::Said),
+        ("it asks in words", asks, Sign::Now),
+        ("a person stopped it", "You stopped it", Sign::NotChecked),
+    ];
+    let told = told.map(|(why, state, sign)| (why, state.to_owned(), sign));
+    let apart: Vec<_> = seen
+        .iter()
+        .zip(&told)
+        .filter(|(is, was)| is != was)
+        .collect();
+    assert!(apart.is_empty(), "it is, it should be: {apart:#?}");
+    assert_eq!(seen.len(), told.len());
 }
 
 #[gpui_kit::test]

@@ -305,6 +305,7 @@ mod window_subagents;
 mod wiped_hooks;
 mod without_a_mouse;
 mod workline;
+mod workline_read;
 mod worktree_arrival;
 mod worktree_files;
 mod worktree_names;
