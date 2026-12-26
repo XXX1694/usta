@@ -39,6 +39,7 @@ pub enum Change {
     Committed(SessionId),
     HistoryRenewed,
     AnswerLost(EventId),
+    RanAllTheSame(SessionId),
     PrNeedsYou(SessionId),
     PrMade(SessionId),
     RuleCard(EventId),

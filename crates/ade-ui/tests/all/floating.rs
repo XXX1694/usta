@@ -35,6 +35,7 @@ fn request(running: &TaskSession) -> TraceEvent {
         detail: "npm run build".to_owned(),
         asked: None,
         decision: None,
+        settled: None,
     })
 }
 

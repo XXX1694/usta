@@ -1,11 +1,12 @@
 use std::time::Duration;
 
-use ade_core::{AgentStatus, EventBus, Fact, Line, PermissionDecision, TaskSession};
+use ade_core::{AgentStatus, EventBus, Fact, Line, TaskSession};
 use ade_words::Told;
 use chrono::{DateTime, Utc};
 use tokio::time::Instant;
 
 use super::Live;
+use super::afterwards::End;
 use super::asks::Ask;
 use super::crew::commands_among;
 use super::running::{Outcome, settled};
@@ -215,7 +216,7 @@ impl Live {
     }
 
     pub(super) fn turn_is_past(&mut self, by: &Agent, bus: &EventBus) {
-        self.cancel_asks(Whose::Only(by), PermissionDecision::Cancelled, bus);
+        self.cancel_asks(Whose::Only(by), End::Passed, bus);
         self.forget_tools_of(by, bus);
     }
 
@@ -258,9 +259,9 @@ impl Live {
             .any(|ask| ask.is_waiting() && ask.by() == by)
     }
 
-    pub(super) fn interrupted(&mut self, by: &Agent, bus: &EventBus) {
+    pub(super) fn interrupted(&mut self, by: &Agent, end: End, bus: &EventBus) {
         let asked = self.waits_on(by);
-        self.cancel_asks(Whose::Only(by), PermissionDecision::Cancelled, bus);
+        self.cancel_asks(Whose::Only(by), end, bus);
         self.let_tools_go(Whose::Only(by), &Told::Interrupted, bus);
         self.close_message(by, bus);
         if !by.is_main() {
@@ -282,7 +283,7 @@ impl Live {
     }
 
     pub(super) fn leave(&mut self, bus: &EventBus) {
-        self.cancel_asks(Whose::Everyone, PermissionDecision::Cancelled, bus);
+        self.cancel_asks(Whose::Everyone, End::Left, bus);
         self.let_tools_go(Whose::Everyone, &Told::DidNotFinish, bus);
         self.drop_checks(bus);
         self.close_message(&Agent::Main, bus);

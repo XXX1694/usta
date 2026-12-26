@@ -189,6 +189,7 @@ ade-ui/src/theme.rs
 ade-ui/src/trouble/report.rs
 # not moved yet
 ade-bridge/src/engine/
+ade-bridge/src/phone/refusal.rs
 ade-git/src/error.rs
 ade-lsp/src/recipe.rs
 ade-lsp/src/wire.rs

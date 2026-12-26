@@ -24,7 +24,7 @@ pub struct QueueDraft {
     #[serde(default)]
     pub mode: PermissionMode,
     #[serde(default)]
-    pub phone: bool,
+    pub phone: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
@@ -73,7 +73,7 @@ impl QueueDraft {
             model: ModelChoice::default(),
             effort: Effort::default(),
             mode: PermissionMode::default(),
-            phone: false,
+            phone: None,
         }
     }
 

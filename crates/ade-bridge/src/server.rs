@@ -31,6 +31,7 @@ use crate::guards::Guards;
 use crate::key::Key;
 use crate::loaded::LoadedRules;
 use crate::overwrite::{LONGEST_LOOK, within};
+use crate::phone::phone_in;
 use crate::private::OUR_TOOLS;
 use crate::status::StatusLine;
 use crate::tools::{Asked, Caller, TOOL_USE_HEADER, Tools, as_tool_use};
@@ -48,6 +49,7 @@ pub(crate) struct Looked {
     pub(crate) is_password: bool,
     pub(crate) plan: Option<String>,
     pub(crate) is_refused: bool,
+    pub(crate) may_be_shown: bool,
 }
 
 #[derive(Debug)]
@@ -118,6 +120,7 @@ pub(crate) struct Shared {
     visits: Arc<AtomicU64>,
     tools: Option<Arc<dyn Tools>>,
     patience: Duration,
+    prefs: Arc<std::path::Path>,
     loaded: Option<LoadedRules>,
 }
 
@@ -128,6 +131,7 @@ impl Shared {
         guards: Guards,
         tools: Option<Arc<dyn Tools>>,
         patience: Duration,
+        prefs: &std::path::Path,
     ) -> Self {
         Self {
             key,
@@ -136,6 +140,7 @@ impl Shared {
             visits: Arc::default(),
             tools,
             patience,
+            prefs: Arc::from(prefs),
             loaded: None,
         }
     }
@@ -269,6 +274,7 @@ async fn notify(
     match event(&name, &body) {
         Ok(event) if shared.has_noted(session, &event).await => StatusCode::NO_CONTENT,
         Ok(mut event) => {
+            event.common.phone = phone_in(&headers);
             tell_who_calls(&shared, session, &event);
             name_what_it_is_about(&shared, session, &mut event).await;
             let _ = shared.incoming.send(Incoming::Event { session, event });

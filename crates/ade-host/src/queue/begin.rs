@@ -213,13 +213,16 @@ impl Drive {
         });
     }
 
-    fn session_of(task: &QueuedTask, id: SessionId, ready: &Ready) -> TaskSession {
+    fn session_of(&self, task: &QueuedTask, id: SessionId, ready: &Ready) -> TaskSession {
+        let phone = self.outfit.as_ref().map(|outfit| &outfit.phone);
+        let on_the_phone = phone.and_then(|phone| phone.for_a_task(task.phone));
         let mut session = TaskSession::new("", "", &ready.root)
             .with_id(id)
             .with_project(task.project_id)
             .with_permission_mode(task.mode)
             .with_model(task.model.alias())
-            .with_effort(task.effort);
+            .with_effort(task.effort)
+            .wanting_the_phone(on_the_phone);
         session.waits_with(&task.text);
         session.slot = ready.slot;
         session.branch.clone_from(&ready.branch);
@@ -249,7 +252,8 @@ impl Drive {
         if let Some(head) = ready.head.clone() {
             self.copies.heads.insert(id, head);
         }
-        let session = Arc::new(Self::session_of(&task, session, &ready));
+        let session = Arc::new(self.session_of(&task, session, &ready));
+        self.notes_that_the_phone_is_away(&task, session.id);
         self.desk
             .bus
             .publish(BusEvent::Session(Arc::clone(&session)));

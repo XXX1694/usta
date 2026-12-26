@@ -27,6 +27,7 @@ pub mod reading;
 pub mod review;
 pub mod road;
 pub mod scale;
+pub mod scan;
 pub mod score;
 pub mod services;
 pub mod share;
@@ -333,6 +334,7 @@ pub mod press {
     use super::scale::{Size, at};
 
     pub const PAD: Size = at(9.4);
+    pub const PAD_SM: Size = at(7.5);
     pub const NEARER: Pixels = px(3.);
     pub const SLACK: Pixels = px(4.);
     pub const NOT_YET: f32 = 0.35;
@@ -361,6 +363,7 @@ pub mod width {
     pub const SAMPLE: Size = at(480.);
     pub const CARD_SAMPLE: Size = at(760.);
     pub const POPOVER: Size = at(288.);
+    pub const PHONE: Size = at(296.);
     pub const TOAST: Size = at(360.);
     pub const SIDE_TALK: Size = at(380.);
     pub const CHOICES: Size = at(464.);

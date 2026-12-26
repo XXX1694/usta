@@ -56,6 +56,7 @@ impl Cockpit {
             self.look_at_the_ground(cx);
         }
         self.hear_answers(&changes);
+        self.hears_of_the_phone(&batch, cx);
         self.confirm_modes(&changes, cx);
         self.follow_questions(&changes, cx);
         self.follow_setups(&changes, cx);

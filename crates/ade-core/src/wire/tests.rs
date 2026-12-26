@@ -138,6 +138,7 @@ fn one_of_each() -> Vec<BusEvent> {
         proofs: vec![proof.clone()],
         private_files: vec![".env".to_owned()],
         was_alone: true,
+        without_a_phone: None,
         left_a_command: false,
         without_a_base: false,
         changed_nothing: true,
@@ -290,6 +291,7 @@ fn a_card_shows_the_same_command_beyond_the_wire_and_the_store_still_never_sees_
         detail: "run ******".to_owned(),
         asked: Some(asked),
         decision: None,
+        settled: None,
     };
     let row = TraceEvent::new(
         SessionId::new(),

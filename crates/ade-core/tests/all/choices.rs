@@ -150,6 +150,8 @@ fn a_store_from_the_previous_version_opens_with_its_sessions_unchanged() {
                  ALTER TABLE trace_events DROP COLUMN fact;
                  ALTER TABLE sessions DROP COLUMN activity_fact;
                  ALTER TABLE sessions DROP COLUMN attention_fact;
+                 ALTER TABLE sessions DROP COLUMN phone_wanted;
+                 ALTER TABLE sessions DROP COLUMN phone_seen_at;
                  ALTER TABLE sessions DROP COLUMN rested_at;
                  ALTER TABLE sessions DROP COLUMN seen_at;
                  DROP TRIGGER deleted_session_commit;

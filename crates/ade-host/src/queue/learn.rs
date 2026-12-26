@@ -12,6 +12,7 @@ impl Drive {
             BusEvent::Session(session) => {
                 self.learns_the_plan(&session).await;
                 self.measures_the_plan(&session).await;
+                self.learns_of_the_phone(&session);
                 self.sessions.insert(session.id, session);
             }
             BusEvent::SessionDeleted(id) => {
@@ -22,6 +23,7 @@ impl Drive {
                 self.signs.remove(&id);
                 self.proofs.remove(&id);
                 self.carried.remove(&id);
+                self.without_a_phone.remove(&id);
                 self.mends.forgets(id);
             }
             BusEvent::Mends(id, ask) => self.mends_are_asked(id, &ask).await,

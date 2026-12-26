@@ -46,6 +46,7 @@ mod notes;
 mod outlived;
 mod pages;
 mod pair;
+mod phone;
 mod pointed;
 mod ports;
 mod proofs;
@@ -242,6 +243,7 @@ pub struct Cockpit {
     stand_ins: stand_in::StandIns,
     unopened: unopened::Unopened,
     at_the_host: queued::AtTheHost,
+    phones: phone::Phones,
     side_talks: side_talk::SideTalks,
     _pump: Option<Task<()>>,
     _events: [Subscription; 3],
@@ -335,6 +337,7 @@ impl Cockpit {
             stand_ins: stand_in::StandIns::default(),
             unopened: unopened::Unopened::default(),
             at_the_host: queued::AtTheHost::default(),
+            phones: phone::Phones::default(),
             side_talks: side_talk::SideTalks::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [

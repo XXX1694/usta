@@ -130,6 +130,8 @@ fn an_older_store_with_duplicate_folders_keeps_the_oldest_project_and_its_sessio
                  ALTER TABLE trace_events DROP COLUMN fact;
                  ALTER TABLE sessions DROP COLUMN activity_fact;
                  ALTER TABLE sessions DROP COLUMN attention_fact;
+                 ALTER TABLE sessions DROP COLUMN phone_wanted;
+                 ALTER TABLE sessions DROP COLUMN phone_seen_at;
                  ALTER TABLE sessions DROP COLUMN rested_at;
                  ALTER TABLE sessions DROP COLUMN seen_at;
                  ALTER TABLE sessions DROP COLUMN strangers;

@@ -13,7 +13,7 @@ use ade_core::{
 };
 use ade_forge::Doors;
 use ade_host::Letters;
-use ade_host::launch::{From, Kit};
+use ade_host::launch::{From, Kit, NightPhone};
 use ade_host::wire::{LedgerIs, Outfit, Spawn, ToHost, ToWindow};
 use ade_terminal::SpawnOptions;
 
@@ -169,6 +169,7 @@ pub struct Yard {
     pub house: House,
     pub window: Window,
     pub shop: Project,
+    pub terminal: Option<TerminalId>,
     seen: Vec<QueuedTask>,
     ways: Vec<VariantGroup>,
     replies: u64,
@@ -210,13 +211,14 @@ pub fn a_folder_with_a_shop() -> (tempfile::TempDir, Project) {
     (folder, shop)
 }
 
-fn outfit(folder: &Path) -> Outfit {
+pub fn outfit(folder: &Path) -> Outfit {
     let root = folder.canonicalize().unwrap();
     let mut kit = Kit::plain(root.join("shell").display().to_string());
     kit.claude = root.join("claude").display().to_string();
     Outfit {
         kit,
         worktrees: root.join("worktrees"),
+        phone: NightPhone::default(),
     }
 }
 
@@ -250,6 +252,7 @@ impl Yard {
             house,
             window,
             shop,
+            terminal: None,
             seen: Vec::new(),
             ways: Vec::new(),
             replies: 0,
@@ -266,7 +269,9 @@ impl Yard {
             .in_directory(&session.project_root)
             .with_env(ade_bridge::SESSION_VARIABLE, session.id.to_string());
         let about = From::Agent(AgentKind::Claude, None).about(&options);
-        let spawn = Spawn::of(TerminalId::new(), Some(session.id), &options).about(about);
+        let terminal = TerminalId::new();
+        self.terminal = Some(terminal);
+        let spawn = Spawn::of(terminal, Some(session.id), &options).about(about);
         self.window.says(ToHost::Spawn(spawn)).await;
         session
     }

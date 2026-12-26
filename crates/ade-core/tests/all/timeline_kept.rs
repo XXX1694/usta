@@ -17,6 +17,7 @@ fn cards_wait_for_the_user_until_they_are_answered() {
         detail: "npm install".to_owned(),
         asked: None,
         decision,
+        settled: None,
     };
     let asked = TraceEvent::new(
         session,
@@ -46,6 +47,7 @@ fn cards_wait_for_the_user_until_they_are_answered() {
         options: vec!["Gesture".to_owned(), "Keyboard shortcut".to_owned()],
         answer,
         about: Vec::new(),
+        settled: None,
     };
     let posed = TraceEvent::new(
         session,
@@ -151,6 +153,7 @@ fn a_card_that_still_waits_for_the_user_is_never_dropped() {
             detail: "./deploy.sh".to_owned(),
             asked: None,
             decision: None,
+            settled: None,
         },
     );
     push(&mut timeline, event(session, TraceKind::Message, "Step 0"));

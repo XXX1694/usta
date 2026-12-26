@@ -71,6 +71,7 @@ pub mod outside;
 mod page;
 mod panel;
 pub mod pen;
+pub mod phone;
 mod place;
 pub mod prefs;
 pub mod project;

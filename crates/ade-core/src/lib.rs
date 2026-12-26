@@ -28,6 +28,7 @@ pub mod listens;
 pub mod made;
 pub mod model;
 pub mod open_files;
+pub mod phone;
 mod plain;
 pub mod pointed;
 pub mod prefs;
@@ -94,6 +95,7 @@ pub use listens::Listens;
 pub use made::{Claim, GitCommand};
 pub use model::{Effort, ModelChoice};
 pub use open_files::allow_many_files;
+pub use phone::{OnThePhone, PhoneAsks, PhoneLack, PhoneLink, PhoneNews};
 pub use plain::plain;
 pub use prefs::{
     Density, HintsSeen, LocalModel, LookChoice, OwnKeys, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES,
@@ -139,8 +141,8 @@ pub use timeline::{
 pub use toil::Toil;
 pub use toll::Toll;
 pub use trace::{
-    BOARD, PermissionDecision, QuestionAnswer, ToolStatus, TraceEvent, TraceKind, TracePayload,
-    board_platform, refused_by_claude,
+    BOARD, PermissionDecision, QuestionAnswer, Settled, ToolStatus, TraceEvent, TraceKind,
+    TracePayload, board_platform, refused_by_claude,
 };
 pub use trouble::{Cause, Limit, Trouble};
 pub use unsent::{Changing, Going, Unsent};

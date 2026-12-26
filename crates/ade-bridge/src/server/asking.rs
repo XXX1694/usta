@@ -14,6 +14,7 @@ use crate::event::{HookEvent, HookKind};
 use crate::forwarder::ASK_HEADER;
 use crate::guards::Verdict;
 use crate::patience::Patience;
+use crate::phone::phone_in;
 use crate::visit::Visit;
 
 const GUARDED: &str = "PreToolUse";
@@ -128,15 +129,18 @@ pub(super) async fn ask(
             false => StatusCode::PAYLOAD_TOO_LARGE.into_response(),
         };
     };
-    let asked = match event(&hook, &body) {
+    let mut asked = match event(&hook, &body) {
         Ok(asked) => asked,
         Err(_) if hook == GUARDED => return said(Some(&denied(UNREADABLE))),
         Err(status) => return status.into_response(),
     };
+    asked.common.phone = phone_in(&headers);
     let name = headers.get(ASK_HEADER).and_then(|name| name.to_str().ok());
     let Verdict { refusal, question } = shared.guards.verdict(session, &asked).await;
     let mut looked = looks::look(&shared, session, &asked).await;
     looked.is_refused = refusal.is_some();
+    let is_shown = looked.may_be_shown && !shared.guards.would_ask(session, &asked).await;
+    looked.may_be_shown = is_shown;
     let mut waiting = Waiting {
         patience: Patience::starting(due_within(&asked.kind, shared.patience)),
         visit: shared.comes_first(name, &asked),
@@ -151,9 +155,10 @@ pub(super) async fn ask(
     let mut asked = Some(asked);
     for pause in PAUSES_WHEN_LOST {
         tokio::time::sleep(pause.min(waiting.patience.left())).await;
-        let Some(asked) = asked.take().or_else(|| event(&hook, &body).ok()) else {
+        let Some(mut asked) = asked.take().or_else(|| event(&hook, &body).ok()) else {
             break;
         };
+        asked.common.phone = phone_in(&headers);
         let Some(decided) = waiting.asks(asked, looked.clone()) else {
             break;
         };
