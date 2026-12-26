@@ -112,6 +112,7 @@ pub const SETTINGS_RELEASE: &str = "settings-release";
 pub const SETTINGS_HISTORY: &str = "settings-history";
 pub const SETTINGS_LOG: &str = "settings-log";
 pub const SETTINGS_RELEASES: &str = "settings-releases";
+pub const SETTINGS_UPDATES_ITSELF: &str = "settings-updates-itself";
 pub const SETTINGS_MODE: &str = "settings-mode";
 pub const SETTINGS_MODEL: &str = "settings-model";
 pub const SETTINGS_EFFORT: &str = "settings-effort";

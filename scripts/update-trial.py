@@ -18,6 +18,8 @@ USAGE = "usage: update-trial.py <ade-ui with the driver> <folder for pictures> [
 IMAGE = "Usta.dmg"
 BESIDE = ".Usta.app.update"
 LAYOUT = "layout.json"
+SETTINGS = "settings.json"
+CELL = "bar-version"
 GALLERY = ["Feathers of versions", "The fall of a feather", "The wing", "Films"]
 ABOUT = {"en": "About Usta", "ru": "О программе"}
 OLD, NEW, LAME = 30, 31, 32
@@ -25,7 +27,7 @@ WORDS = {
     "en": {
         "out": ("New version", "Update"),
         "coming": (r"Downloading \d+%", "Cancel"),
-        "ready": ("Ready", "Restart"),
+        "ready": ("is ready", "Restart"),
         "damaged": ("File is damaged", "Retry"),
         "stopped": ("Stopped at 41%", "Retry"),
         "closed": ("Can’t write here", "Show"),
@@ -34,10 +36,10 @@ WORDS = {
     },
     "ru": {
         "out": ("Новая версия", "Обновить"),
-        "coming": (r"Загрузка \d+\s%", "Отмена"),
-        "ready": ("Готово", "Перезапустить"),
+        "coming": (r"Загрузка \d+\s?%", "Отмена"),
+        "ready": ("готова", "Перезапустить"),
         "damaged": ("Файл повреждён", "Ещё раз"),
-        "stopped": (r"Обрыв на 41\s%", "Ещё раз"),
+        "stopped": (r"Обрыв на 41\s?%", "Ещё раз"),
         "closed": ("Нет доступа", "Показать"),
         "foreign": ("Чужая подпись", "Подробнее"),
         "lame": ("Не запустилась", "Ещё раз"),
@@ -201,8 +203,8 @@ class Trial:
             run("git", "init", "-q", project)
         words = [self.place / "Contents/MacOS/Usta", "--data", self.data, *projects]
         log = open(self.room / "told", "w")
-        old = subprocess.Popen(words, env=environment, stdout=log, stderr=log, start_new_session=True)
-        threading.Thread(target=old.wait, daemon=True).start()
+        self.process = subprocess.Popen(words, env=environment, stdout=log, stderr=log, start_new_session=True)
+        threading.Thread(target=self.process.wait, daemon=True).start()
 
     def until(self, what, is_so, seconds=60, said=None):
         end = time.monotonic() + seconds
@@ -214,16 +216,16 @@ class Trial:
         self.fails(f"{what}, but it says {said}" if said else what)
 
     def shows(self, state, seconds=120):
-        line, act = WORDS[self.tongue][state]
-        named = re.escape(f"Usta {VERSION} (") + r"\d+\), " + line
+        line, _ = WORDS[self.tongue][state]
+        between = r"\) " if state == "ready" else r"\), "
+        named = re.escape(f"Usta {VERSION} (") + r"\d+" + between + line
         said = {}
 
         def is_so():
-            said["row"] = self.window.label("sidebar-release")
-            said["act"] = self.window.label("sidebar-release-act")
-            return re.fullmatch(named, said["row"]) and said["act"] == act
+            said["cell"] = self.window.label(CELL)
+            return re.fullmatch(named, said["cell"])
 
-        self.until(f"the row says {line}, {act}", is_so, seconds, said)
+        self.until(f"the cell says {line}", is_so, seconds, said)
 
     def shoot(self, name):
         for width, height in [(1440, 900), (1000, 700), (880, 640)]:
@@ -240,10 +242,11 @@ class Trial:
                 return False
         return True
 
-    def remembers(self, seen):
+    def remembers(self, seen, itself):
         self.data.parent.mkdir(parents=True)
         kept = {"release_asked_at": 1, "release_seen": seen}
         (self.data.parent / LAYOUT).write_text(json.dumps(kept))
+        (self.data.parent / SETTINGS).write_text(json.dumps({"updates_itself": itself}))
 
     def looks_around(self):
         self.window.does("key cmd-k")
@@ -257,15 +260,20 @@ class Trial:
         self.shoot("wing-left")
         self.window.does("click id:about-done")
 
+    def is_plain(self, build):
+        return self.build() == build and self.window.label(CELL) == f"Usta {VERSION}"
+
     def acts(self):
-        self.window.does("click id:sidebar-release-act")
+        self.window.does(f"click id:{CELL}")
 
     def answers(self, name):
-        self.window.does("click id:sidebar-release")
+        self.acts()
         self.until("the window of the version is open", lambda: self.window.label("question-answer"))
         self.window.does("wait 400")
         self.shoot(name)
-        self.window.does("click id:question-answer")
+        again = WORDS[self.tongue]["damaged"][1]
+        is_beside = self.window.label("question-other") == again
+        self.window.does(f"click id:question-{'other' if is_beside else 'answer'}")
 
     def build(self):
         return int(run("/usr/libexec/PlistBuddy", "-c", "Print CFBundleVersion", self.place / "Contents/Info.plist"))
@@ -296,10 +304,10 @@ class Trial:
         own = IDENTITY
         good = self.image("good", NEW, own)
         strange = self.image("strange", NEW, "-", "#!/bin/sh\nexit 1\n") if TEAM else None
-        lame = self.image("lame", LAME, own, "#!/bin/sh\nexit 1\n")
+        lame = self.image("lame", LAME, own, "#!/bin/sh\n[ \"$1\" = --begins ]\n")
         self.app(self.place, OLD, own)
         self.page.offers(good, NEW, "slow")
-        self.remembers("0.5.2-beta.29")
+        self.remembers("0.5.2-beta.29", itself=False)
         self.opens()
         self.until("the old Usta is open", self.window.is_open)
         self.burst("fall", 16)
@@ -312,7 +320,7 @@ class Trial:
         self.acts()
         self.shows("coming")
         self.shoot("coming")
-        self.acts()
+        self.answers("coming-window")
         self.shows("out")
         time.sleep(1)
 
@@ -323,14 +331,14 @@ class Trial:
         self.stands(OLD, "after a damaged file")
 
         self.page.offers(good, NEW, "stops")
-        self.acts()
+        self.answers("damaged-window")
         self.shows("stopped")
         self.shoot("stopped")
         self.stands(OLD, "after a broken connection")
 
         self.page.offers(good, NEW)
         self.apps.chmod(0o555)
-        self.acts()
+        self.answers("stopped-window")
         self.shows("closed")
         self.shoot("closed")
         self.apps.chmod(0o755)
@@ -354,7 +362,7 @@ class Trial:
             self.apps.chmod(0o755)
 
             self.page.offers(lame, LAME)
-            self.answers("foreign-window")
+            self.answers("lame-window")
             self.shows("ready")
             self.restarts(OLD, "a new Usta that does not start gives the place back", 180)
             self.shows("lame")
@@ -371,7 +379,7 @@ class Trial:
         self.restarts(NEW, "the new Usta is open in the place of the old one", 120)
         self.until("the old one is gone", lambda: not (self.apps / BESIDE).exists())
         self.stands(NEW, "after the restart")
-        self.until("the row is gone", lambda: not self.window.label("sidebar-release"))
+        self.until("the feather is gone", lambda: self.is_plain(NEW))
         self.until("the image is gone", lambda: not list((self.room / "data/update").glob("*.dmg")))
         self.shoot("new")
         self.looks_around()
@@ -381,6 +389,74 @@ class Trial:
         self.told(f"a broken download went on: {ranges[0]}")
         if self.tongue == "en":
             self.shows_the_gallery()
+
+    def closes(self, what):
+        with contextlib.suppress(OSError, ValueError):
+            self.window.says("key cmd-q")
+        self.until(what, lambda: self.process.poll() is not None and not self.window.is_open())
+
+    def shows_the_switch(self):
+        self.window.does("click id:bar-settings")
+        for width, height in [(1440, 900), (880, 640)]:
+            self.window.does(f"resize {width} {height}")
+            self.window.does("wait 300")
+            found = self.window.says("find id:settings-updates-itself").get("elements") or []
+            if not found:
+                self.fails("the switch stands in Settings")
+            below = found[0]["bounds"]["y"] - height / 2
+            self.window.does(f"scroll {width * 0.6:.0f} {height / 2:.0f} 0 {-below:.0f}")
+            self.window.does("wait 300")
+            self.window.does(f"screenshot {self.pictures / f'{self.tongue}-switch-{width}.png'}")
+        self.window.does("resize 1440 900")
+        self.told("the switch stands in Settings")
+
+    def goes_by_itself(self):
+        good = self.image("good", NEW, IDENTITY)
+        self.app(self.place, OLD, IDENTITY)
+        self.page.offers(good, NEW)
+        self.remembers(f"{VERSION}-beta.{OLD}", itself=True)
+        self.opens()
+        self.until("the old Usta is open", self.window.is_open)
+        self.shows("ready")
+        self.shoot("ready-by-itself")
+        self.shows_the_switch()
+        loads = [line for line in self.page.asked if IMAGE in line]
+        if len(loads) != 1 or self.build() != OLD:
+            self.fails(f"it came once and nothing is changed yet: {loads}, {self.build()}")
+        self.closes("a quit asks nothing")
+        self.until("the new one went in after the quit", lambda: self.build() == NEW)
+        time.sleep(3)
+        if self.window.is_open():
+            self.fails("nothing opens by itself")
+        self.told("nothing opened by itself")
+
+        self.opens()
+        self.until("the new one is open", self.window.is_open)
+        self.process.kill()
+        self.until("a new one that falls gives the place back", lambda: self.build() == OLD)
+        self.until("the old one opens and says so", self.window.is_open)
+        self.shows("lame")
+        self.shoot("fell-by-itself")
+        self.closes("the old one is closed")
+        time.sleep(3)
+        if self.build() != OLD:
+            self.fails("what fell is not put in place again")
+        self.told("what fell is not put in place again")
+
+        kept = {"release_asked_at": 1, "release_seen": f"{VERSION}-beta.{NEW}"}
+        (self.data.parent / LAYOUT).write_text(json.dumps(kept))
+        self.opens()
+        self.until("the old Usta is open again", self.window.is_open)
+        self.shows("ready")
+        loads = [line for line in self.page.asked if IMAGE in line]
+        if len(loads) != 1:
+            self.fails(f"what is on the disk is not loaded again: {loads}")
+        self.closes("it is closed again")
+        self.opens()
+        self.until("who opens it at once gets the new one", lambda: self.is_plain(NEW))
+        self.until("the old one is gone", lambda: not (self.apps / BESIDE).exists())
+        self.stands(NEW, "after a quit")
+        self.until("the image is gone", lambda: not list((self.room / "data/update").glob("*.dmg")))
 
     def shows_the_gallery(self):
         self.window.says("quit")
@@ -417,9 +493,12 @@ if len(sys.argv) not in (3, 4) or sys.argv[-1] not in WORDS and len(sys.argv) ==
     sys.exit(USAGE)
 shown = Path(sys.argv[2]).resolve()
 shown.mkdir(parents=True, exist_ok=True)
-trial = Trial(Path(sys.argv[1]).resolve(), shown, sys.argv[3] if len(sys.argv) == 4 else "en")
-try:
-    trial.goes()
-finally:
-    trial.ends()
-print(f"UPDATE_OK {trial.seen} checks, {'signed for ' + TEAM if TEAM else 'signed by nobody'}")
+seen = 0
+for walks in (Trial.goes_by_itself, Trial.goes):
+    trial = Trial(Path(sys.argv[1]).resolve(), shown, sys.argv[3] if len(sys.argv) == 4 else "en")
+    try:
+        walks(trial)
+    finally:
+        trial.ends()
+    seen += trial.seen
+print(f"UPDATE_OK {seen} checks, {'signed for ' + TEAM if TEAM else 'signed by nobody'}")

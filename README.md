@@ -65,7 +65,7 @@ All versions are in [Releases](https://github.com/XXX1694/usta/releases), what c
 
 Usta has no server and no account. It counts one thing, how many people use it, and you can switch that off.
 
-- Once a day it asks GitHub whether a newer version is out. You can switch that off in Settings.
+- At every start and every four hours it asks GitHub whether a newer version is out, and loads it from there. You can switch both off in Settings.
 - It opens an empty connection to `api.anthropic.com` to see whether Claude can be reached, and sends nothing over it.
 - On a day you use it, Usta downloads [a tiny file](https://github.com/XXX1694/usta/releases/tag/usage) from GitHub: `day.txt` once a day, `week.txt` once a week, `month.txt` once a month, `first.txt` once ever. GitHub counts the downloads, and [the numbers](https://github.com/XXX1694/usta/tree/stats) are open to everybody. The request has no name, no ID and no version in it. GitHub sees your network address, as with any download, and Usta never gets it. Usta says so before it counts you for the first time, and a build of your own is never counted. Settings → Usta → Count me in the open counter switches it off, and then not one request is made.
 - About the pull requests of your sessions it asks GitHub or GitLab through your own `gh` or `glab`, and writes there only when you press a button.

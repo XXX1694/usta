@@ -237,6 +237,29 @@ pub(super) fn asked(
     Some(false)
 }
 
+fn lets_the_idle_go(cockpit: &Entity<Cockpit>, cx: &mut App) {
+    let view = cockpit.read(cx);
+    match (
+        view.has_its_history(),
+        view.state().queue().has_a_schedule(),
+    ) {
+        (true, true) => leaves_the_schedule_alone(cockpit, cx),
+        (true, false) => stops_all_at_the_end(false, cx),
+        (false, _) => leaves_all_working(cx),
+    }
+}
+
+pub(super) fn lets_an_idle_host_go(cockpit: &Entity<Cockpit>, cx: &mut App) {
+    let is_idle = cockpit.read(cx).has_its_history() && Staying::of(cockpit, cx).words().is_none();
+    if agents_outlive_this_window(cx) && is_idle {
+        lets_the_idle_go(cockpit, cx);
+    }
+}
+
+pub(super) fn nobody_stays(cx: &App) -> bool {
+    !agents_outlive_this_window(cx) || cx.has_global::<StopsAll>()
+}
+
 fn asks_about_the_agents(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> bool {
     let knows_who_works = cockpit.read(cx).has_its_history();
     let staying = match knows_who_works {
@@ -247,12 +270,7 @@ fn asks_about_the_agents(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mu
         },
     };
     let Some((title, note, answer)) = staying.words() else {
-        let has_a_schedule = cockpit.read(cx).state().queue().has_a_schedule();
-        match (knows_who_works, has_a_schedule) {
-            (true, true) => leaves_the_schedule_alone(cockpit, cx),
-            (true, false) => stops_all_at_the_end(false, cx),
-            (false, _) => leaves_all_working(cx),
-        }
+        lets_the_idle_go(cockpit, cx);
         return leave(cx);
     };
     if is_asking(window, cx) {

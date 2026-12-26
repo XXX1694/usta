@@ -1,4 +1,5 @@
 mod acts;
+mod ahead;
 mod asks;
 mod begin;
 pub mod count;
@@ -6,10 +7,12 @@ mod flight;
 mod frame;
 mod hands;
 mod known;
+mod network;
 mod offered;
 mod stage;
 mod stays;
 mod told;
+mod turn;
 mod update;
 mod window;
 
@@ -22,7 +25,8 @@ use ade_release::Web;
 
 pub(crate) use self::acts::look_now;
 use self::acts::perform;
-pub(crate) use self::begin::{finish, hands_for};
+pub(crate) use self::ahead::goes_in_at_the_end;
+pub(crate) use self::begin::{finish, learns_the_version, looks_after_a_new_version};
 pub(crate) use self::flight::steps_of_a_fall;
 pub(crate) use self::frame::frame;
 pub use self::hands::{Brought, Hands, Way};
@@ -34,8 +38,9 @@ pub(crate) use self::offered::{
 };
 pub(crate) use self::stays::begins_here;
 pub use self::stays::{PROVES_ITSELF, begins, has_its_history};
+pub(crate) use self::turn::claimed_in_turn;
+pub(crate) use self::update::update;
 pub use self::update::watch;
-pub(crate) use self::update::{unfolds, update};
 pub(crate) use self::window::{open as tells_what_is_new, puts_off};
 use crate::{demo, offscreen};
 

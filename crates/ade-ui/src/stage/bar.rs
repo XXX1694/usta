@@ -107,7 +107,7 @@ fn is_offered(cx: &mut App) {
     let hands = Hands {
         finds: Arc::new(|| Way::Itself),
         brings: Arc::new(|_, _, _| Ok(Brought::Image(PathBuf::new()))),
-        begins: Arc::new(|_| Ok(())),
+        ..Hands::default()
     };
     let door: release::Door = Arc::new(move || answer.clone());
     release::watch(env!("CARGO_PKG_VERSION"), Some("41"), door, hands, cx);

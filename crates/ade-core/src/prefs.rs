@@ -72,6 +72,8 @@ pub struct Prefs {
     pub reduce_motion: Option<bool>,
     #[serde(deserialize_with = "off_if_unclear")]
     pub look_for_releases: bool,
+    #[serde(deserialize_with = "off_if_unclear")]
+    pub updates_itself: bool,
     #[serde(deserialize_with = "known_or_usual")]
     pub look: LookChoice,
     #[serde(deserialize_with = "known_or_usual")]
@@ -138,6 +140,7 @@ impl Default for Prefs {
             compact_at: None,
             reduce_motion: None,
             look_for_releases: true,
+            updates_itself: true,
             look: LookChoice::default(),
             text_size: TextSize::default(),
             density: Density::default(),

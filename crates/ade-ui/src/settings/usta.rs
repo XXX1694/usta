@@ -46,6 +46,20 @@ pub(super) fn usta(
             cx,
         ),
     ];
+    rows.extend(chosen.look_for_releases.then(|| {
+        let itself = switch(
+            ids::SETTINGS_UPDATES_ITSELF,
+            say::settings::updates_itself(),
+            chosen.updates_itself,
+            |prefs, on| prefs.updates_itself = on,
+        );
+        page::setting(
+            say::settings::updates_itself,
+            Aside::told(say::settings::installs_at_a_quit()),
+            itself,
+            cx,
+        )
+    }));
     rows.extend(history);
     rows.push(counted::row(chosen, cx));
     rows.extend((!chosen.hints.is_fresh()).then(|| {
