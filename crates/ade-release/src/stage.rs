@@ -43,10 +43,10 @@ pub fn stage(
         .and_then(|()| going.goes_on())
         .and_then(|()| proven(&beside, offer, place, signer))
         .and_then(|staged| going.goes_on().map(|()| staged));
-    drop(held);
     if staged.is_err() {
-        clear(&beside);
+        fs::remove_dir_all(&beside).ok();
     }
+    drop(held);
     staged
 }
 
