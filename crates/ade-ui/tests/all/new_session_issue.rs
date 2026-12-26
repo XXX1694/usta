@@ -102,7 +102,7 @@ fn a_number_becomes_a_phrase_with_the_text_beside_it(cx: &mut TestAppContext) {
         "Percent field accepts 120",
         "goes over the sum",
         "Hidden text",
-        "Claude will ask before every command here",
+        "Claude will ask before each command here.",
     ] {
         assert!(block.contains(words), "{words} in {block}");
     }
@@ -213,7 +213,9 @@ fn escape_leads_from_the_list_back_to_the_form(cx: &mut TestAppContext) {
     frame(cx);
     click(ids::NEW_SESSION_FROM_ISSUE, cx);
     assert!(stands(cx, ids::NEW_SESSION_PICKS));
+    assert!(!stands(cx, ids::NEW_SESSION_START), "nothing to begin yet");
     press(cx, "escape");
     assert!(!stands(cx, ids::NEW_SESSION_PICKS));
+    assert!(stands(cx, ids::NEW_SESSION_START));
     assert!(stands(cx, ids::NEW_SESSION_FORM), "the form is still open");
 }

@@ -26,7 +26,7 @@ pub fn follow(chosen: Option<Tongue>, cx: &mut App) {
         return speak(pretended, cx);
     }
     let known = cx.try_global::<OfMacOs>().and_then(|of| of.0);
-    let chosen = chosen.filter(|tongue| tongue.is_whole()).or(known);
+    let chosen = chosen.filter(|tongue| tongue.is_ready()).or(known);
     speak(chosen.unwrap_or_default(), cx);
 }
 
@@ -43,8 +43,8 @@ pub fn speak(tongue: Tongue, cx: &mut App) {
 }
 
 pub fn offered() -> Vec<Option<Tongue>> {
-    let whole = Tongue::ALL.into_iter().filter(|tongue| tongue.is_whole());
-    [None].into_iter().chain(whole.map(Some)).collect()
+    let ready = Tongue::ALL.into_iter().filter(|tongue| tongue.is_ready());
+    [None].into_iter().chain(ready.map(Some)).collect()
 }
 
 pub fn name_of(tongue: Option<Tongue>) -> &'static str {
@@ -78,7 +78,7 @@ fn preferred() -> Option<Tongue> {
 
 fn first_known(codes: impl IntoIterator<Item = String>) -> Option<Tongue> {
     let mut known = codes.into_iter().filter_map(|code| Tongue::of_code(&code));
-    known.find(|tongue| tongue.is_whole())
+    known.find(|tongue| tongue.is_ready())
 }
 
 #[cfg(test)]
@@ -90,19 +90,10 @@ mod tests {
     }
 
     #[test]
-    fn the_first_tongue_of_macos_that_is_whole_is_taken() {
+    fn the_first_tongue_of_macos_that_is_ready_is_taken() {
         assert_eq!(first(&["en-KZ", "kk-KZ", "ru-KZ"]), Some(Tongue::English));
         assert_eq!(first(&["de-DE", "ru-RU", "en-US"]), Some(Tongue::Russian));
         assert_eq!(first(&["ja-JP"]), None);
-        let kazakh = first(&["kk-KZ", "ru-KZ"]);
-        let whole = Tongue::Kazakh.is_whole();
-        assert_eq!(
-            kazakh,
-            Some(if whole {
-                Tongue::Kazakh
-            } else {
-                Tongue::Russian
-            })
-        );
+        assert_eq!(first(&["kk-KZ", "ru-KZ"]), Some(Tongue::Kazakh));
     }
 }

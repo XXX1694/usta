@@ -2,16 +2,17 @@ use ade_core::forge::PrState;
 use ade_core::{AgentStatus, DiffStat, SessionId, TaskSession, time};
 use ade_words as say;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Escape, Input};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Focusable as _, Hsla, Role, SharedString, TestSupportExt,
-    Window, div,
+    AnyElement, App, Context, Div, Focusable as _, Hsla, Pixels, Role, SharedString,
+    TestSupportExt, Window, div,
 };
 
 use super::next::Foot;
+use super::road::Road;
 use super::steps::Steps;
 use crate::closed::Part;
 use crate::cockpit::GitView;
@@ -19,10 +20,10 @@ use crate::focus::Keyboard as _;
 use crate::forge::{PrLine, sign as sign_of};
 use crate::panel::Panel;
 use crate::shortcuts::FocusComposer;
-use crate::tokens::{Type, size, space, width};
+use crate::tokens::{Type, press, size, space};
 use crate::widgets::{inline_icon, plain};
 use crate::words::Words as _;
-use crate::{evidence, figures, fill, ids};
+use crate::{figures, fill, ids};
 
 fn frame(cx: &App) -> Div {
     v_flex()
@@ -40,16 +41,13 @@ pub(super) fn quiet(text: impl Into<SharedString>, cx: &App) -> Div {
         .child(plain(text.into()))
 }
 
-fn viewed(stat: DiffStat, seen: usize) -> Option<String> {
-    (seen > 0).then(|| say::panel::viewed_of(seen, stat.files))
-}
-
 fn summary(session: SessionId, stat: DiffStat, seen: usize, cx: &App) -> Div {
+    let viewed = (seen > 0).then(|| say::panel::viewed_of(seen, stat.files));
     h_flex()
         .h(size::SUBBAR)
         .gap(space::S3)
         .when(stat.files > 0, |row| {
-            row.children(viewed(stat, seen).map(|said| quiet(said, cx).flex_none()))
+            row.children(viewed.map(|said| quiet(said, cx).flex_none()))
                 .child(figures::stat(
                     &ids::changed_figures(session),
                     stat.added,
@@ -90,38 +88,6 @@ pub(super) fn without_git(
         .into_any_element()
 }
 
-fn layout_button(split: bool, cx: &Context<Panel>) -> Button {
-    let (icon, hint) = if split {
-        (IconName::Rows2, say::panel::one_column())
-    } else {
-        (IconName::Columns2, say::panel::side_by_side())
-    };
-    Button::new(ids::CHANGES_VIEW)
-        .ghost()
-        .icon(icon)
-        .text_color(cx.theme().muted_foreground)
-        .tooltip(hint)
-        .on_click(cx.listener(move |this, _, _, cx| this.set_split(!split, cx)))
-}
-
-fn branch(view: &GitView, cx: &App) -> impl IntoElement {
-    h_flex()
-        .id(ids::CHANGES_BRANCH)
-        .flex_1()
-        .min_w(width::BRANCH)
-        .gap(space::S1)
-        .type_meta()
-        .text_color(cx.theme().muted_foreground)
-        .child(inline_icon(IconName::GitBranch).flex_none())
-        .child(
-            div()
-                .min_w_0()
-                .truncate()
-                .child(SharedString::from(view.branch_label())),
-        )
-        .test_support()
-}
-
 impl Panel {
     pub(super) fn leads(&self, cx: &App) -> bool {
         let session = self.cockpit.read(cx).session_of_the_panel();
@@ -148,7 +114,7 @@ impl Panel {
     }
 
     pub(super) fn leads_with_commit(&self, cx: &App) -> bool {
-        self.leads(cx) && (self.review.writes || self.written_message(cx).is_some())
+        self.leads(cx) && (self.review.writes || self.commit_message(cx).is_some())
     }
 
     pub(super) fn ground_of_commit(&self, cx: &App) -> Hsla {
@@ -159,7 +125,7 @@ impl Panel {
     }
 
     pub(super) fn a_fault_yields(&self, view: &GitView, cx: &App) -> bool {
-        let commits_next = self.leads_with_commit(cx) && !view.files.is_empty();
+        let commits_next = self.leads_with_commit(cx) && view.has_a_commit();
         self.yields(cx) || commits_next
     }
 
@@ -169,37 +135,29 @@ impl Panel {
     }
 }
 
-fn told(foot: &Foot, stat: DiffStat, seen: usize, session: SessionId, cx: &App) -> Div {
-    let pr = foot.pr.as_ref();
-    let is_dim = pr.is_some_and(PrLine::is_dim);
-    let sign = pr.and_then(|pr| pr.sign);
+fn told(foot: &Foot, pr: &PrLine, is_marked: bool, cx: &App) -> Div {
+    let is_dim = pr.is_dim();
+    let sign = pr.sign.filter(|_| !is_marked);
     let line = div()
         .id(ids::CHANGES_REVIEW)
         .aria_label(SharedString::from(foot.line.clone()))
         .min_w_0()
         .truncate()
-        .type_meta()
+        .type_body()
         .when(is_dim, |line| line.text_color(cx.theme().muted_foreground))
         .child(plain(foot.line.clone().into()))
         .test_support();
     h_flex()
         .min_w_0()
         .flex_1()
-        .gap(space::S3)
-        .child(
-            h_flex()
-                .min_w_0()
-                .gap(space::S2)
-                .children(sign.map(|kind| sign_of(kind, is_dim, cx)))
-                .child(line),
-        )
+        .gap(space::S2)
+        .children(sign.map(|kind| sign_of(kind, is_dim, cx)))
+        .child(line)
         .children(
-            pr.and_then(|pr| pr.as_of.clone())
+            pr.as_of
+                .clone()
                 .map(|as_of| quiet(as_of, cx).flex_none().ml_auto()),
         )
-        .when(pr.is_none(), |row| {
-            row.child(summary(session, stat, seen, cx).flex_none())
-        })
 }
 
 fn over(foot: &Foot, session: SessionId, cx: &Context<Panel>) -> Option<impl IntoElement + use<>> {
@@ -240,10 +198,10 @@ fn under(
     let line = SharedString::from(refused.or(missing).or(issue)?);
     let said = line.clone();
     let line = quiet(line, cx).id(ids::CHANGES_PR_UNDER).aria_label(said);
-    Some(line.pb(space::S1).test_support())
+    Some(line.pt(space::S3).test_support())
 }
 
-fn message(panel: &Panel, cx: &App) -> impl IntoElement {
+fn message(panel: &Panel, cx: &App) -> impl IntoElement + use<> {
     let line = match panel.review.writes {
         true => cx.theme().ring,
         false => cx.theme().input,
@@ -254,7 +212,8 @@ fn message(panel: &Panel, cx: &App) -> impl IntoElement {
         .type_body();
     div()
         .id(ids::CHANGES_MESSAGE)
-        .w_full()
+        .flex_1()
+        .min_w_0()
         .border_b_1()
         .border_color(line)
         .on_action(|_: &Escape, window, cx| {
@@ -264,82 +223,147 @@ fn message(panel: &Panel, cx: &App) -> impl IntoElement {
         .test_support()
 }
 
-pub(super) fn footer(
-    panel: &Panel,
-    session: &TaskSession,
-    view: &GitView,
-    busy: bool,
+fn named(message: String) -> Div {
+    div()
+        .flex_1()
+        .min_w_0()
+        .truncate()
+        .type_body()
+        .child(SharedString::from(message))
+}
+
+impl Panel {
+    pub(super) fn foot_of(&self, session: &TaskSession, view: &GitView, cx: &App) -> Foot {
+        let cockpit = self.cockpit.read(cx);
+        let foot = Foot::of(
+            view,
+            cockpit.can_merge_slot(session.id),
+            cockpit.someone_works_beside(session),
+        );
+        let pr = cockpit.pr_of(session.id).filter(|_| Part::Links.is_open());
+        let pr = pr.and_then(|pr| PrLine::of(pr, time::now()));
+        let foot = foot.with(pr, view).also(
+            self.other_things_to_do(session.id, cx),
+            self.may_not_merge(session.id, cx),
+        );
+        match self.sheet_of(session.id, view, cx) {
+            Some(_) => foot.on_the_sheet(self.what_can_be_given(session, cx)),
+            None => foot,
+        }
+    }
+}
+
+impl Panel {
+    fn pr_in_the_foot<'a>(
+        &self,
+        session: SessionId,
+        view: &GitView,
+        foot: &'a Foot,
+        cx: &App,
+    ) -> Option<&'a PrLine> {
+        let pr = foot.pr.as_ref().filter(|pr| !pr.is_merged());
+        pr.filter(|_| self.sheet_of(session, view, cx).is_some())
+    }
+
+    pub(super) fn has_dots_in_the_foot(&self, view: &GitView, foot: &Foot, cx: &App) -> bool {
+        let offers = !foot.others.is_empty() || self.columns_on_offer(view, cx).is_some();
+        foot.next.is_some() && offers
+    }
+
+    pub(super) fn has_words_in_the_foot(
+        &self,
+        session: SessionId,
+        view: &GitView,
+        foot: &Foot,
+        cx: &App,
+    ) -> bool {
+        !view.files.is_empty()
+            || self.message_on_its_way(session, cx).is_some()
+            || self.pr_in_the_foot(session, view, foot, cx).is_some()
+            || (foot.next.is_none() && !foot.others.is_empty())
+    }
+}
+
+fn first_row(
+    steps: &Steps<'_>,
+    (foot, road): (&Foot, Option<&Road>),
     cx: &Context<Panel>,
-) -> impl IntoElement {
-    let cockpit = panel.cockpit.read(cx);
-    let stat = view.stat();
-    let shown = !view.files.is_empty();
-    let foot = Foot::of(
-        view,
-        cockpit.can_merge_slot(session.id),
-        cockpit.someone_works_beside(session),
-    );
-    let pr = cockpit.pr_of(session.id).filter(|_| Part::Links.is_open());
-    let pr = pr.and_then(|pr| PrLine::of(pr, time::now()));
-    let busy = busy || panel.was_just_refused(session.id, cx);
-    let foot = foot.with(pr, view).also(
-        panel.other_things_to_do(session.id, cx),
-        panel.may_not_merge(session.id, cx),
-    );
-    let foot = match panel.sheet_of(session.id, view, cx) {
-        Some(_) => foot.on_the_sheet(panel.what_can_be_given(session, cx)),
-        None => foot,
+) -> Option<Div> {
+    let (panel, session, view) = (steps.panel, steps.session, steps.view);
+    let edge = panel.review.words.leaves(cx);
+    let room = size::SUBBAR.px() * edge.opened;
+    if room <= Pixels::ZERO {
+        return None;
+    }
+    let is_marked = road.is_some_and(|road| road.needs_you);
+    let others = foot.next.is_none().then(|| steps.others(foot, cx));
+    let others = others.flatten();
+    let row = h_flex().w_full().h(size::SUBBAR).gap(space::S3);
+    let row = if let Some(message) = panel.message_on_its_way(session.id, cx) {
+        row.child(named(message)).children(others)
+    } else if !view.files.is_empty() {
+        row.child(message(panel, cx)).children(others)
+    } else if let Some(pr) = panel.pr_in_the_foot(session.id, view, foot, cx) {
+        row.child(told(foot, pr, is_marked, cx)).children(others)
+    } else {
+        row.children(others.map(|others| div().ml(-press::PAD).child(others)))
     };
-    let foot = panel.foot_while_it_answers(session.id, foot, cx);
-    let evidence = cockpit.evidence_of(session);
-    let is_short = !shown && foot.next.is_none() && foot.others.is_empty();
+    let clip = div().flex_none().w_full().h(room).overflow_hidden();
+    Some(clip.child(row.opacity(edge.words)))
+}
+
+fn buttons(steps: &Steps<'_>, foot: &Foot, cx: &Context<Panel>) -> Option<Div> {
+    let edge = steps.panel.review.presses.leaves(cx);
+    let natural = space::S3 + size::ROW_XL + space::S5;
+    let press = steps.next(foot, cx);
+    let others = press.is_some().then(|| steps.others(foot, cx)).flatten();
+    let press = press.map(|press| press.flex_1().min_w_0().h(size::ROW_XL));
+    let dots = steps.panel.review.dots.edge(cx);
+    let lane = (press::DOTS - space::GLYPH + space::S2) * dots.opened;
+    let others = others.map(|others| {
+        let place = h_flex().absolute().top_0().h_full();
+        place.right(-space::GLYPH).child(others)
+    });
+    let lane = h_flex()
+        .relative()
+        .flex_none()
+        .h(size::ROW_XL)
+        .w(lane)
+        .children(others);
+    let body = h_flex()
+        .absolute()
+        .bottom_0()
+        .left_0()
+        .right_0()
+        .h(natural)
+        .pt(space::S3)
+        .pb(space::S5)
+        .opacity(edge.words)
+        .children(press)
+        .child(lane);
+    let room = div().relative().flex_none().w_full().overflow_hidden();
+    (edge.opened > 0.0).then(|| room.h(natural * edge.opened).child(body))
+}
+
+pub(super) fn footer(
+    steps: &Steps<'_>,
+    (foot, road): (&Foot, Option<&Road>),
+    cx: &Context<Panel>,
+) -> Option<Div> {
+    let (panel, session) = (steps.panel, steps.session);
     let refused = panel.why_it_was_refused(session.id, cx);
     let issue = told_of_the_issue(panel, session.id, cx);
-    let steps = Steps {
-        panel,
-        session,
-        view,
-        busy,
-    };
-    frame(cx)
-        .when(!is_short, |frame| frame.pb(space::S3))
-        .children(over(&foot, session.id, cx))
-        .child(
-            h_flex()
-                .min_h(size::SUBBAR)
-                .gap(space::S3)
-                .child(told(&foot, stat, panel.viewed_files(), session.id, cx))
-                .when(is_short, |row| row.child(branch(view, cx)))
-                .when(shown && panel.can_split(cx), |row| {
-                    row.mr(-space::S2)
-                        .child(layout_button(panel.shows_split(), cx))
-                }),
-        )
-        .children(under(&foot, (refused, issue), cx))
-        .children(evidence.map(|evidence| {
-            div()
-                .id(ids::CHANGES_PROOF)
-                .pb(space::S2)
-                .child(evidence::note(evidence, cx))
-                .test_support()
-        }))
-        .when(shown, |foot| foot.child(message(panel, cx)))
-        .children((!is_short).then(|| {
-            h_flex()
-                .pt(space::S2)
-                .flex_wrap()
-                .gap_x(space::S3)
-                .gap_y(space::S1)
-                .child(branch(view, cx))
-                .child(
-                    h_flex()
-                        .min_w_0()
-                        .ml_auto()
-                        .flex_wrap()
-                        .justify_end()
-                        .gap(space::S1)
-                        .children(steps.others(&foot, cx))
-                        .children(steps.next(&foot, cx)),
-                )
-        }))
+    let over = over(foot, session.id, cx);
+    let under = under(foot, (refused, issue), cx);
+    let row = first_row(steps, (foot, road), cx);
+    let buttons = buttons(steps, foot, cx);
+    let has_words = over.is_some() || under.is_some() || row.is_some();
+    let is_there = has_words || buttons.is_some();
+    is_there.then(|| {
+        frame(cx)
+            .children(over)
+            .children(under)
+            .children(row)
+            .children(buttons)
+    })
 }

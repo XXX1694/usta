@@ -14,9 +14,10 @@ use crate::change::SessionChange;
 use crate::checkpoint::{CheckpointNews, GoBack};
 use crate::forge::Followed;
 use crate::handoff::HandoffPacket;
-use crate::ids::{ProjectId, SessionId};
+use crate::ids::{ProjectId, QueueTaskId, RoutineId, SessionId};
 use crate::project::Project;
 use crate::proof::Proof;
+use crate::queue::{Morning, QueueRules, QueuedTask, Routine};
 use crate::reply::UserReply;
 use crate::session::TaskSession;
 use crate::spent::AgentSpent;
@@ -43,6 +44,12 @@ pub enum BusEvent {
     AgentSpent(SessionId, Arc<AgentSpent>),
     Forge(SessionId, Option<Arc<Followed>>),
     Change(SessionId, Arc<SessionChange>),
+    QueueTask(Arc<QueuedTask>),
+    QueueTaskRemoved(QueueTaskId),
+    QueueState(Arc<QueueRules>),
+    QueueMorning(Arc<Morning>),
+    QueueRoutine(Arc<Routine>),
+    QueueRoutineRemoved(RoutineId),
 }
 
 impl BusEvent {
@@ -61,7 +68,13 @@ impl BusEvent {
             | BusEvent::Proof(_)
             | BusEvent::AgentSpent(..)
             | BusEvent::Forge(..)
-            | BusEvent::Change(..) => false,
+            | BusEvent::Change(..)
+            | BusEvent::QueueTask(_)
+            | BusEvent::QueueTaskRemoved(_)
+            | BusEvent::QueueState(_)
+            | BusEvent::QueueMorning(_)
+            | BusEvent::QueueRoutine(_)
+            | BusEvent::QueueRoutineRemoved(_) => false,
         }
     }
 }
@@ -149,6 +162,10 @@ impl EventBus {
         listeners.hidden = Values::together(listeners.secrets.values());
     }
 
+    pub fn hidden(&self) -> Values {
+        held(&self.listeners).hidden.clone()
+    }
+
     pub fn publish_made(&self, make: impl FnOnce() -> Option<BusEvent>) -> bool {
         let listeners = held(&self.listeners);
         let Some(event) = make() else {
@@ -160,8 +177,7 @@ impl EventBus {
     }
 
     fn publish_from(&self, who: u64, event: BusEvent) -> usize {
-        let hidden = held(&self.listeners).hidden.clone();
-        let event = hidden.over(event);
+        let event = self.hidden().over(event);
         self.tells(&held(&self.listeners), who, event)
     }
 

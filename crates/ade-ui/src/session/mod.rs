@@ -1,12 +1,14 @@
 mod actions;
 pub(crate) mod along;
 mod arrivals;
+pub(crate) mod back;
 pub(crate) mod beside;
 mod blank;
 mod board_line;
 pub(crate) mod cards;
 mod changing;
 mod chapter;
+mod choices;
 mod clear;
 mod clock;
 pub(crate) mod composer;
@@ -14,6 +16,7 @@ mod composer_keys;
 mod composer_state;
 pub(crate) mod controls;
 pub(crate) mod crew;
+mod decided;
 mod drafts;
 mod edge;
 pub(crate) mod effort;
@@ -58,12 +61,13 @@ pub(crate) mod subagent;
 mod tasks;
 mod thinking;
 mod unsent;
-pub(crate) mod usage;
 mod walk;
 mod win;
 
 use ade_words as say;
+pub(crate) use chapter::opens_a_chapter;
 use composer_state::{EffortState, GoalState, SlashState};
+pub(crate) use items::body_of;
 pub(crate) use jump::jump_button;
 use queue::QueueState;
 use reader::Reading;
@@ -133,13 +137,13 @@ pub struct SessionView {
     spent: Option<cards::Spent>,
     walk: Walk<walk::Spot>,
     walking: bool,
+    way_back: FocusHandle,
     drafts: drafts::Drafts,
     changes: changing::Changes,
     pencil: FocusHandle,
     tells_the_way_up: Option<SessionId>,
     shelf: shelf::Shelf,
     recall: Option<recall::Recall>,
-    composer_width: Rc<Cell<Pixels>>,
     room: Rc<Cell<Pixels>>,
     feed: Rc<Cell<Pixels>>,
     arrivals: arrivals::Arrivals,
@@ -152,6 +156,7 @@ pub struct SessionView {
     keeping: unsent::Keeping,
     pair: pair::Paired,
     life: life::Life,
+    pointed: Option<EventId>,
     _subscriptions: [Subscription; 10],
 }
 
@@ -260,13 +265,13 @@ impl SessionView {
             spent: None,
             walk: Walk::new(cx),
             walking: false,
+            way_back: cx.focus_handle(),
             drafts: drafts::Drafts::default(),
             changes: changing::Changes::default(),
             pencil: cx.focus_handle().tab_stop(true),
             tells_the_way_up: None,
             shelf: shelf::Shelf::default(),
             recall: None,
-            composer_width: Rc::new(Cell::new(crate::tokens::width::COMPOSER_ROOMY.px())),
             room: Rc::new(Cell::new(paper::ANNOTATED.px())),
             feed: Rc::new(Cell::new(layout::WINDOW_HEIGHT)),
             arrivals: arrivals::Arrivals::default(),
@@ -279,6 +284,7 @@ impl SessionView {
             keeping: unsent::Keeping::default(),
             pair: pair::Paired::default(),
             life: life::Life::default(),
+            pointed: None,
             _subscriptions: subscriptions,
         }
     }
@@ -346,9 +352,10 @@ impl Render for SessionView {
                 cx,
             ))
             .children(goal_card::card(self, &session, block.is_none(), sheet, cx))
-            .child(match self.list.item_count() {
-                0 => blank::blank(self, &session, window, cx),
-                _ => self.timeline(&session, sheet, window, cx),
+            .child(match self.first_message(session.id, window, cx) {
+                Some(first) => first,
+                None if self.list.item_count() == 0 => blank::blank(self, &session, window, cx),
+                None => self.timeline(&session, sheet, window, cx),
             })
             .child(
                 v_flex()
@@ -356,7 +363,7 @@ impl Render for SessionView {
                     .w_full()
                     .flex_none()
                     .gap(space::S1)
-                    .pb(space::S4)
+                    .pb(space::S2)
                     .bg(cx.theme().background)
                     .child(self.measured_foot())
                     .children(

@@ -1,5 +1,6 @@
 use gpui_kit::{App, Context, Pixels, Window};
 
+use crate::cockpit::GitView;
 use crate::folio::measure;
 use crate::panel::Panel;
 use crate::theme::layout;
@@ -16,7 +17,12 @@ impl Panel {
         self.review.columns.split && self.review.columns.roomy
     }
 
-    pub(super) fn can_split(&self, cx: &App) -> bool {
+    pub(super) fn columns_on_offer(&self, view: &GitView, cx: &App) -> Option<bool> {
+        let has_files = !view.files.is_empty();
+        (has_files && self.can_split(cx)).then(|| self.shows_split())
+    }
+
+    pub fn can_split(&self, cx: &App) -> bool {
         let view = self.cockpit.read(cx);
         match view.panel_is_apart() {
             true => self.review.columns.roomy,

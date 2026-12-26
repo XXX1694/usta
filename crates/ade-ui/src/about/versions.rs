@@ -89,12 +89,12 @@ static OLDEST_FIRST: [Version; 12] = [
         lines: &[say::versions::steady_chat],
     },
     Version {
-        tag: "0.6.4-beta.34",
+        tag: "0.7.0-beta.34",
         day: Some(Day(26, DECEMBER)),
         lines: &[
-            say::versions::asks_before,
-            say::versions::own_keys,
-            say::versions::a_minute,
+            say::news::night,
+            say::news::to_merged,
+            say::versions::services,
         ],
     },
 ];
@@ -137,11 +137,11 @@ mod tests {
 
     #[test]
     fn the_wing_ends_with_the_version_that_runs() {
-        assert_eq!(tags("0.6.4-beta.34").len(), OLDEST_FIRST.len());
-        assert_eq!(tags("0.6.4-beta.35").last().unwrap(), "0.6.4-beta.35");
-        assert_eq!(tags("0.6.4-beta.35").len(), OLDEST_FIRST.len());
-        let next = tags("0.7.0-beta.40");
-        assert_eq!(next.last().unwrap(), "0.7.0-beta.40");
+        assert_eq!(tags("0.7.0-beta.34").len(), OLDEST_FIRST.len());
+        assert_eq!(tags("0.7.0-beta.35").last().unwrap(), "0.7.0-beta.35");
+        assert_eq!(tags("0.7.0-beta.35").len(), OLDEST_FIRST.len());
+        let next = tags("0.8.0-beta.40");
+        assert_eq!(next.last().unwrap(), "0.8.0-beta.40");
         assert_eq!(next.len(), OLDEST_FIRST.len() + 1);
         assert_eq!(tags("0.3.0-beta.18").len(), 3, "nothing of the future");
     }

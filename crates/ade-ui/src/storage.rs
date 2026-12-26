@@ -86,6 +86,9 @@ fn start_telling(
     runtime.spawn_blocking(move || {
         let store = open(&path, &mut copy_begins)?;
         close_requests(&store);
+        if let Err(error) = store.messages_turn_back() {
+            tracing::warn!(%error, "messages on their way were not taken back");
+        }
         restore(&store, &bus).with_context(|| format!("reading {}", path.display()))?;
         let recorder = spawn_recorder(Arc::clone(&store), heard);
         let aside = left_aside(&path);
@@ -164,6 +167,7 @@ impl Shut {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Opening {
     Again,
+    WithANewHost,
     Anew,
     Back(PathBuf),
 }
@@ -225,6 +229,21 @@ impl Keeper {
             let known = shut.clone();
             let looked = runtime.spawn_blocking(move || shut.with_its_way_back());
             Err(looked.await.unwrap_or(known))
+        }
+    }
+
+    pub fn ends_its_host(&self, for_good: bool) -> impl Future<Output = bool> + use<> {
+        let host = self.host.clone();
+        async move {
+            match host {
+                Some(host) => {
+                    if for_good {
+                        host.lets_go();
+                    }
+                    host.starts_over().await
+                }
+                None => false,
+            }
         }
     }
 

@@ -169,11 +169,11 @@ fn a_docker_that_is_not_there_is_one_line(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_release_shows_no_services_yet(cx: &mut TestAppContext) {
+fn a_release_shows_the_services_too(cx: &mut TestAppContext) {
     as_in_a_release(|| {
         let (desk, cx) = desk(cx, &[Surface::IosSim], &[]);
         desk.pretends(shown(vec![service("db", Condition::Running)]), cx);
-        assert!(!is_there(ids::SERVICES_LIST, cx));
+        assert!(is_there(ids::SERVICES_LIST, cx));
     });
 }
 
@@ -231,6 +231,13 @@ fn docker_is_asked_only_while_the_services_are_in_view(cx: &mut TestAppContext) 
     assert!(view.read_with(cx, |view, _| view.is_watching()));
 
     cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
+    frame(cx);
+    assert!(
+        view.read_with(cx, |view, _| view.is_watching()),
+        "the bar tells of them"
+    );
+    assert_eq!(label(ids::BAR_SERVICES, cx), "1 of 1 service");
+    cockpit.update(cx, |cockpit, cx| cockpit.show_home(cx));
     frame(cx);
     assert!(!view.read_with(cx, |view, _| view.is_watching()));
     let asked = pretend.calls().len();

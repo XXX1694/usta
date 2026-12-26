@@ -134,7 +134,7 @@ fn once_ready(why: Why, answered: Task<bool>, whole: Duration, cx: &mut App) -> 
         let left = whole.saturating_sub(clock.now().saturating_duration_since(begun));
         let ready = cx.update(|cx| {
             if why != Why::Asked {
-                apart::stops_all_at_the_end(cx);
+                apart::stops_all_at_the_end(false, cx);
             }
             ready_within(left, cx)
         });

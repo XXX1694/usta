@@ -74,6 +74,10 @@ pub struct Prefs {
     pub text_size: TextSize,
     #[serde(deserialize_with = "known_or_usual")]
     pub density: Density,
+    #[serde(deserialize_with = "on_unless_told")]
+    pub status_bar: bool,
+    #[serde(deserialize_with = "known_or_usual")]
+    pub local_model: LocalModel,
     #[serde(with = "appearance::tongue")]
     pub tongue: Option<Tongue>,
     #[serde(deserialize_with = "known_or_usual")]
@@ -82,6 +86,24 @@ pub struct Prefs {
     pub hints: HintsSeen,
     #[serde(skip)]
     pub not_understood: NotUnderstood,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default)]
+pub struct LocalModel {
+    pub on: bool,
+    pub port: u16,
+    pub name: String,
+}
+
+impl Default for LocalModel {
+    fn default() -> Self {
+        Self {
+            on: false,
+            port: PORT_OF_OLLAMA,
+            name: String::new(),
+        }
+    }
 }
 
 impl Default for Prefs {
@@ -104,6 +126,8 @@ impl Default for Prefs {
             look: LookChoice::default(),
             text_size: TextSize::default(),
             density: Density::default(),
+            status_bar: true,
+            local_model: LocalModel::default(),
             tongue: None,
             keys: OwnKeys::default(),
             hints: HintsSeen::default(),
@@ -111,6 +135,8 @@ impl Default for Prefs {
         }
     }
 }
+
+const PORT_OF_OLLAMA: u16 = 11_434;
 
 impl Prefs {
     pub fn load(path: &Path) -> Result<Self, PrefsError> {

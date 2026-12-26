@@ -18,7 +18,8 @@ use super::page::BoardPage;
 use super::words::{begun_at, headline, result, when};
 use crate::cockpit::Cockpit;
 use crate::focus::Keyboard as _;
-use crate::tokens::{Type, board, leaf, press, size, space, width};
+use crate::page::listed;
+use crate::tokens::{Type, board, leaf, press, radius, size, space, width};
 use crate::widgets::inline_icon;
 use crate::words::Words as _;
 use crate::{fill, ids};
@@ -54,9 +55,11 @@ pub(super) fn row(
     let (quiet, hover) = (theme.muted_foreground, fill::hover(cx));
     let line = h_flex()
         .id(ids::board_earlier(&past.id))
-        .w_full()
         .min_h(size::ROW_LG)
+        .mx(-space::S3)
+        .px(space::S3)
         .gap(space::S3)
+        .rounded(radius::MD)
         .type_meta();
     let time = |begun: Option<NaiveDateTime>| {
         div()
@@ -107,6 +110,12 @@ pub(super) fn row(
     }
 }
 
+pub(super) fn entry(past: &Past, row: Stateful<Div>) -> Stateful<Div> {
+    v_flex()
+        .id(ids::board_earlier_entry(&past.id))
+        .child(row.test_support())
+}
+
 fn others(all: Vec<Past>, shown: &str) -> Vec<Past> {
     all.into_iter().filter(|past| past.id != shown).collect()
 }
@@ -117,7 +126,6 @@ pub(super) fn chapter(
     grid: Grid,
     cx: &Context<BoardPage>,
 ) -> Option<AnyElement> {
-    let line = cx.theme().border;
     let all = others(page.desk.read(cx).earlier(), &run.id);
     if all.is_empty() {
         return None;
@@ -125,12 +133,8 @@ pub(super) fn chapter(
     let today = today();
     let more = all.len() > board::EARLIER && !page.all_earlier;
     let shown = if more { board::EARLIER } else { all.len() };
-    let rows = all.iter().take(shown).map(|past| {
-        row(&page.cockpit, past, today, cx)
-            .border_b_1()
-            .border_color(line)
-            .test_support()
-    });
+    let rows = all.iter().take(shown);
+    let rows = rows.map(|past| entry(past, row(&page.cockpit, past, today, cx)));
     let rest = more.then(|| {
         h_flex().ml(-press::PAD).pt(space::S1).child(
             Button::new(ids::BOARD_EARLIER_ALL)
@@ -147,7 +151,7 @@ pub(super) fn chapter(
             .w_full()
             .pt(leaf::SECTION)
             .child(beside(say::board::earlier_runs(), grid, cx).pb(space::S1))
-            .children(rows)
+            .child(listed(rows))
             .children(rest)
             .into_any_element(),
     )

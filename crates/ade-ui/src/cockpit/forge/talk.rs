@@ -63,7 +63,7 @@ fn first_to_read(pr: &Pr) -> Option<JobId> {
 }
 
 enum Told {
-    Cleaned(Cleaned),
+    Cleaned(Cleaned, Option<Strangers>),
     AsWritten(String, Option<Strangers>),
 }
 
@@ -223,7 +223,10 @@ impl Cockpit {
             return false;
         };
         let label = Label::of_a_check(&pr.id, &pr.head, &check.name, &log.whole.text);
-        self.give(session, label, Told::Cleaned(log.whole), cx);
+        let of_a_fork = pr
+            .from_a_fork
+            .then(|| Strangers::place(pr.id.repo.kind.name()));
+        self.give(session, label, Told::Cleaned(log.whole, of_a_fork), cx);
         true
     }
 
@@ -260,15 +263,14 @@ impl Cockpit {
         let key = (session, name.clone());
         let known = self.forge.talk.given.get(&key).cloned();
         let strangers = match &told {
-            Told::AsWritten(_, strangers) => strangers.clone(),
-            Told::Cleaned(_) => None,
+            Told::AsWritten(_, strangers) | Told::Cleaned(_, strangers) => strangers.clone(),
         };
         let written = cx.background_spawn(async move {
             if let Some(path) = known.filter(|path| path.exists()) {
                 return Ok(path);
             }
             let what = match told {
-                Told::Cleaned(what) => what,
+                Told::Cleaned(what, _) => what,
                 Told::AsWritten(text, _) => given::letter(&text, &ade_git::secrets_of(&root)),
             };
             let given = Given {
@@ -285,7 +287,7 @@ impl Cockpit {
                     let draft = enclose(&words, [path.to_string_lossy()]);
                     this.forge.talk.given.insert(key, path);
                     if let Some(strangers) = strangers {
-                        this.tell_of_strangers(session, strangers);
+                        this.tell_of_strangers(session, strangers, cx);
                     }
                     this.offer_draft(session, draft, cx);
                 }

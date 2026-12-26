@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::{AgentStatus, BusEvent, EventBus, TaskSession, TraceEvent, TraceKind, TracePayload};
 use ade_ui::cockpit::CenterView;
@@ -6,7 +7,10 @@ use ade_ui::ids;
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
 
+use crate::support::wakeups::live_for;
 use crate::support::{feed, frame, open, open_on, open_session, project, session, trace, world};
+
+const A_FILE_OPENS: Duration = Duration::from_millis(450);
 
 fn said(session: &TaskSession, text: &str) -> TraceEvent {
     trace(session, TraceKind::Message, text).finished()
@@ -173,6 +177,7 @@ fn changes_follow_the_edits_of_the_open_session(cx: &mut TestAppContext) {
             })
             .finished();
         feed(&shell, cx, vec![BusEvent::Trace(Arc::new(edit))]);
+        live_for(A_FILE_OPENS, cx);
         cx.update(|window, _| assert!(window.find(ids::changed_file(path)).visible()));
     }
     cx.update(|window, _| {

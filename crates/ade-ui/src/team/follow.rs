@@ -7,7 +7,6 @@ use gpui_kit::{App, Context, Pixels, Window, canvas, point, px};
 
 use super::film::{Film, Line};
 use super::plan::{Place, Room};
-use super::view::View;
 use super::{Only, TeamView};
 use crate::motion::now;
 use crate::tokens::{motion, space, team};
@@ -41,13 +40,11 @@ impl TeamView {
             self.lit = None;
             self.kept_open.clear();
             self.places.borrow_mut().clear();
-            self.leads.forget();
             self.told.forget();
             self.result = None;
-            self.before = None;
+            self.is_held = false;
             self.line = Line::default();
             self.put_the_plate_away();
-            self.tell_the_chat(cx);
         }
         let team = self.live(cx).map(|picture| picture.began);
         if self.of_team != team {
@@ -154,42 +151,81 @@ impl TeamView {
         }));
     }
 
-    pub fn open_film(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn begins_a_film(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.film.is_some() {
+            return true;
+        }
+        let Some(live) = self.live(cx) else {
+            return false;
+        };
         let Some(team) = self.cockpit.read(cx).team_of_the_panel() else {
+            return false;
+        };
+        self.film = Some(Film::of(team, live));
+        self.line = Line::default();
+        self.end.set(End::default());
+        self.put_the_plate_away();
+        true
+    }
+
+    pub(super) fn takes_the_line(
+        &mut self,
+        x: Pixels,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.begins_a_film(cx) {
+            self.is_held = true;
+            self.stepping = None;
+            self.seek_to(x, cx);
+            window.focus(self.walk.focus(), cx);
+        }
+    }
+
+    pub(super) fn seek_to(&mut self, x: Pixels, cx: &mut Context<Self>) {
+        let Some((film, track)) = self.film.as_mut().zip(self.track.get()) else {
             return;
         };
-        let film = Film::of(team, self.view());
+        let share = (x - track.left()) / track.size.width.max(px(1.));
+        film.seek(share.clamp(0.0, 1.0));
+        cx.notify();
+    }
+
+    pub(super) fn lets_the_line_go(&mut self, cx: &mut Context<Self>) {
+        if std::mem::take(&mut self.is_held) {
+            self.close_film(cx);
+        }
+    }
+
+    pub(super) fn steps_in_time(&mut self, forward: bool, cx: &mut Context<Self>) {
+        let was_live = self.film.is_none();
+        if (was_live && forward) || !self.begins_a_film(cx) {
+            return;
+        }
         let at = now(cx);
-        self.film = Some(film);
-        self.line = Line::leaves(1.0, at + team::REWIND_WAITS);
-        self.before = None;
-        self.turn_to(View::Time, cx);
-        self.member = None;
-        self.end.set(End::default());
-        self.tell_the_chat(cx);
-        self.start(cx);
-        self.take_the_keyboard(window, cx);
+        self.stepping = None;
+        let goes_on = self.film.as_mut().is_some_and(|film| {
+            if was_live {
+                film.seek(1.0);
+            }
+            film.step(forward, at)
+        });
+        if !goes_on {
+            self.close_film(cx);
+        }
+        cx.notify();
     }
 
     pub fn close_film(&mut self, cx: &mut Context<Self>) {
         if let Some(film) = self.film.take() {
             let at = now(cx);
-            let stood = film.share_of_the_whole(at);
-            self.before = film.reel.picture(film.at(at)).map(Rc::new);
-            self.line = Line::leaves(self.line.towards(stood, at), at);
-            self.turn_to(film.comes_back_to, cx);
+            self.line = Line::leaves(film.share(at), at);
         }
+        self.is_held = false;
         self.stepping = None;
         self.seen.forget();
         self.end.set(End::default());
-        self.tell_the_chat(cx);
         cx.notify();
-    }
-
-    fn tell_the_chat(&self, cx: &mut Context<Self>) {
-        let replays = self.film.is_some();
-        self.cockpit
-            .update(cx, |cockpit, cx| cockpit.steps_back(replays, cx));
     }
 
     pub fn is_a_replay(&self) -> bool {
@@ -202,30 +238,25 @@ impl TeamView {
 
     pub(super) fn toggle_film(&mut self, cx: &mut Context<Self>) {
         let at = now(cx);
+        let was_live = self.film.is_none();
         let goes_on = self.film_goes_on();
-        match &mut self.film {
-            Some(film) if goes_on => {
-                film.stand(at);
-                self.stepping = None;
-                cx.notify();
-            }
-            Some(_) => self.start(cx),
-            None => {}
+        if !self.begins_a_film(cx) {
+            return;
         }
-    }
-
-    fn start(&mut self, cx: &mut Context<Self>) {
-        let at = now(cx);
         let Some(film) = &mut self.film else {
             return;
         };
-        if cx.reduce_motion() {
-            if film.is_over(at) {
-                film.seek(std::time::Duration::ZERO);
-            }
-            self.walk_the_stops(cx);
+        if goes_on {
+            film.stand(at);
+            self.stepping = None;
         } else {
-            film.play(self.line.rests().map_or(at, |rests| rests.max(at)));
+            if was_live || film.is_over(at) {
+                film.begin();
+            }
+            match cx.reduce_motion() {
+                true => self.walk_the_stops(cx),
+                false => film.play(at),
+            }
         }
         cx.notify();
     }
@@ -236,12 +267,10 @@ impl TeamView {
                 cx.background_executor().timer(team::STILL_STEP).await;
                 let goes_on = this.update(cx, |view, cx| {
                     let at = now(cx);
-                    let goes_on = view.film.as_mut().is_some_and(|film| {
-                        film.step(true, at);
-                        !film.is_over(at)
-                    });
+                    let film = view.film.as_mut();
+                    let goes_on = film.is_some_and(|film| film.step(true, at));
                     if !goes_on {
-                        view.stepping = None;
+                        view.close_film(cx);
                     }
                     cx.notify();
                     goes_on
@@ -253,12 +282,10 @@ impl TeamView {
         }));
     }
 
-    pub(super) fn end_the_film_at_its_end(&mut self, at: Instant) {
-        if let Some(film) = &mut self.film
-            && film.plays()
-            && film.is_over(at)
-        {
-            film.stand(at);
+    pub(super) fn end_the_film_at_its_end(&mut self, at: Instant, cx: &mut Context<Self>) {
+        let is_over = |film: &Film| film.plays() && film.is_over(at);
+        if self.film.as_ref().is_some_and(is_over) || !self.is_a_score(cx) {
+            self.film.is_some().then(|| self.close_film(cx));
         }
     }
 

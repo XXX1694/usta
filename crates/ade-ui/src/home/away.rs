@@ -1,5 +1,6 @@
-use ade_core::SessionId;
+use ade_core::{QueueDo, QueueTaskId, SessionId};
 use ade_words::{self as say, figures};
+use chrono::{DateTime, Utc};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
@@ -10,6 +11,7 @@ use gpui_kit::{Anchor, App, Entity, Window};
 use super::Entry;
 use crate::cockpit::{Absence, Cockpit, HomeKey};
 use crate::ids;
+use crate::queue::morning::{self, When};
 use crate::signal::Sign;
 use crate::tokens::{Type, space};
 
@@ -55,6 +57,22 @@ impl Away {
         }
     }
 
+    pub(super) fn absence(&self) -> Option<Absence> {
+        self.absence
+    }
+
+    pub(super) fn covers(&self, at: DateTime<Utc>) -> bool {
+        self.absence.is_some_and(|absence| absence.covers(at))
+    }
+
+    pub(super) fn when(&self) -> When {
+        match self.absence {
+            Some(absence) if absence.is_a_night() => When::Overnight,
+            Some(_) => When::Away,
+            None => When::Lately,
+        }
+    }
+
     pub(super) fn places(&self, mut entry: Entry) -> Entry {
         let has_ended = matches!(entry.line.sign, Sign::Ready | Sign::Failed);
         if has_ended && self.sessions.contains(&entry.session.id) {
@@ -68,12 +86,16 @@ impl Away {
         cockpit: &Entity<Cockpit>,
         cx: &App,
     ) -> Option<impl IntoElement + use<>> {
-        let lasted = figures::left(self.absence?.seconds());
         let state = cockpit.read(cx).state();
+        let lasted = figures::left(self.absence?.seconds());
+        let lasted = morning::spent_meanwhile(lasted, state.queue());
         let is_unseen = |id: &SessionId| state.session(*id).is_some_and(|it| it.has_news());
         let mut unseen = self.sessions.clone();
         unseen.retain(is_unseen);
-        let marks = (!unseen.is_empty()).then(|| marks_all(cockpit.clone(), unseen));
+        let tasks = state.queue().unseen();
+        let tasks: Vec<QueueTaskId> = tasks.map(|task| task.id).collect();
+        let has_news = !unseen.is_empty() || !tasks.is_empty();
+        let marks = has_news.then(|| marks_all(cockpit.clone(), unseen, tasks));
         let aside = h_flex()
             .gap(space::S2)
             .tabular()
@@ -83,17 +105,26 @@ impl Away {
     }
 }
 
-fn marks_all(cockpit: Entity<Cockpit>, unseen: Vec<SessionId>) -> impl IntoElement {
+fn marks_all(
+    cockpit: Entity<Cockpit>,
+    unseen: Vec<SessionId>,
+    tasks: Vec<QueueTaskId>,
+) -> impl IntoElement {
     Button::new(ids::HOME_AWAY_MORE)
         .ghost()
         .xsmall()
         .icon(IconName::Ellipsis)
         .tooltip(say::home::section_actions())
         .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
-            let (cockpit, unseen) = (cockpit.clone(), unseen.clone());
+            let (cockpit, unseen, tasks) = (cockpit.clone(), unseen.clone(), tasks.clone());
             let item = PopupMenuItem::new(say::home::mark_all_seen());
             menu.item(item.on_click(move |_, _, cx| {
-                cockpit.update(cx, |cockpit, cx| cockpit.sees(&unseen, cx));
+                cockpit.update(cx, |cockpit, cx| {
+                    cockpit.sees(&unseen, cx);
+                    if !tasks.is_empty() {
+                        cockpit.tells_the_queue(QueueDo::Seen(tasks.clone()), cx);
+                    }
+                });
             }))
         })
 }

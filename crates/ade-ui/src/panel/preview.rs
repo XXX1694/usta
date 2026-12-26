@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -308,7 +309,9 @@ fn signs(
     if !tabs.iter().zip(&agents).any(is_elsewhere) {
         return vec![Vec::new(); tabs.len()];
     }
-    let sign = |agent: &Option<String>| sign_of(agent.as_deref());
+    let everybody: BTreeSet<&Option<String>> = agents.iter().flatten().collect();
+    let is_shared = everybody.len() > 1;
+    let sign = |agent: &Option<String>| sign_of(agent.as_deref().filter(|_| is_shared));
     let signs = agents.iter().map(|there| there.iter().map(sign).collect());
     signs.collect()
 }

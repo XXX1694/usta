@@ -2,6 +2,7 @@ use ade_core::{BusEvent, BusRecv, EventBus, MINUTE_TASK, SessionId, Shows, Stage
 use ade_mcp::Toolbox;
 use gpui_kit::{App, Context, Entity, Window};
 
+use super::git::{Made, made_of};
 use super::{Cast, Stage, current, phones, show_git};
 use crate::cockpit::{CenterView, Cockpit, PanelTab};
 use crate::demo;
@@ -23,7 +24,7 @@ impl Stand {
 pub(super) struct Minute {
     star: Option<SessionId>,
     left_at: Option<Stand>,
-    is_committed: bool,
+    made: Option<Made>,
 }
 
 pub fn begin(
@@ -49,6 +50,8 @@ pub fn begin(
     stage.update(cx, |stage, _| stage.minute = Some(Minute::default()));
     super::put(stage, cx);
     demo::waits_for_a_start(begins, cx);
+    let sidebar = shell.read(cx).sidebar().clone();
+    sidebar.update(cx, |sidebar, cx| sidebar.restore_commits(true, None, cx));
     let cockpit = shell.read(cx).cockpit().clone();
     window.defer(cx, move |window, cx| {
         let project = cockpit.read(cx).state().projects().get(FIRST_PROJECT);
@@ -85,7 +88,7 @@ impl Stage {
         self.minute = Some(Minute {
             star: Some(star),
             left_at: Some(left_at),
-            is_committed: false,
+            made: None,
         });
         self.go_on(star, cx);
     }
@@ -114,21 +117,26 @@ impl Stage {
         minute.left_at = Some(Stand::of(self.cockpit.read(cx)));
     }
 
-    pub(super) fn commits(&mut self, session: SessionId, cx: &mut Context<Self>) {
+    pub(super) fn commits(&mut self, session: SessionId, message: &str, cx: &mut Context<Self>) {
+        let cockpit = self.cockpit.read(cx);
+        let known = cockpit.state().session(session);
+        let view = known.and_then(|session| cockpit.git_of(session));
+        let made = view.map(|view| made_of(message, view.stat()));
         let Some(minute) = &mut self.minute else {
             return;
         };
         if minute.star != Some(session) {
             return;
         }
-        minute.is_committed = true;
+        minute.made = made;
         self.player.goes_on();
         self.go_on(session, cx);
     }
 
-    pub(super) fn is_committed(&self, session: SessionId) -> bool {
-        let minute = self.minute.as_ref();
-        minute.is_some_and(|minute| minute.is_committed && minute.star == Some(session))
+    pub(super) fn made_by(&self, session: SessionId) -> Option<Made> {
+        let minute = self.minute.as_ref()?;
+        let made = minute.made.as_ref();
+        made.filter(|_| minute.star == Some(session)).cloned()
     }
 }
 

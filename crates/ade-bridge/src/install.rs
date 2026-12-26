@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 use crate::error::BridgeError;
 use crate::forwarder::{Forwarder, SCRIPT_NAME, ask_timeout_seconds};
 
-pub const OBSERVED: [&str; 18] = [
+pub const OBSERVED: [&str; 19] = [
     "SessionStart",
     "SessionEnd",
     "UserPromptSubmit",
@@ -28,8 +28,11 @@ pub const OBSERVED: [&str; 18] = [
     "PostCompact",
     "CwdChanged",
     "Interrupt",
+    "InstructionsLoaded",
 ];
 const SETTINGS: &str = ".claude/settings.local.json";
+pub const NO_HOOKS_AT_ALL: &str = "disableAllHooks";
+pub const HOOKS_STAY: &str = r#"{"disableAllHooks":false}"#;
 const WAITING: &str = "Waiting for your answer in Usta";
 const CHECKING: &str = "Running the project's checks in Usta";
 const GUARDING: &str = "Checking the command in Usta";
@@ -190,7 +193,7 @@ impl Installer {
     }
 
     pub fn for_one_session(&self) -> String {
-        json!({ "statusLine": self.status_line() }).to_string()
+        json!({ "statusLine": self.status_line(), NO_HOOKS_AT_ALL: false }).to_string()
     }
 
     fn strip(&self, settings: &mut Map<String, Value>) {

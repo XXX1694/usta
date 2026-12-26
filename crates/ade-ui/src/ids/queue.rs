@@ -1,0 +1,109 @@
+use std::fmt::Display;
+
+use ade_core::{QueueTaskId, RoutineId};
+use gpui_kit::ElementId;
+
+pub const QUEUE_HEAD: &str = "queue-head";
+pub const QUEUE_STANDS: &str = "queue-stands";
+pub const QUEUE_ACT: &str = "queue-act";
+pub const QUEUE_OPENS_CLAUDE: &str = "queue-opens-claude";
+pub const QUEUE_PAUSE: &str = "queue-pause";
+pub const QUEUE_SETTINGS: &str = "queue-settings";
+pub const QUEUE_IN_THE_SIDEBAR: &str = "queue-in-the-sidebar";
+pub const QUIET_PROJECTS: &str = "quiet-projects";
+pub const QUEUE_ADD: &str = "queue-add";
+pub const QUEUE_ADD_LINE: &str = "queue-add-line";
+pub const NEW_TASK_FORM: &str = "new-task-form";
+pub const NEW_TASK_TEXT: &str = "new-task-text";
+pub const NEW_TASK_PROJECT: &str = "new-task-project";
+pub const NEW_TASK_START: &str = "new-task-start";
+pub const NEW_TASK_CLOCK: &str = "new-task-clock";
+pub const NEW_TASK_DAYS: &str = "new-task-days";
+pub const NEW_TASK_HOUR: &str = "new-task-hour";
+pub const NEW_TASK_PLACE: &str = "new-task-place";
+pub const NEW_TASK_CHECK: &str = "new-task-check";
+pub const NEW_TASK_COMMAND: &str = "new-task-command";
+pub const NEW_TASK_MODEL: &str = "new-task-model";
+pub const NEW_TASK_EFFORT: &str = "new-task-effort";
+pub const NEW_TASK_MODE: &str = "new-task-mode";
+pub const NEW_TASK_TOLD: &str = "new-task-told";
+pub const NEW_TASK_OPENS_CLAUDE: &str = "new-task-opens-claude";
+pub const NEW_TASK_ADD: &str = "new-task-add";
+pub const NEW_TASK_CLOSE: &str = "new-task-close";
+pub const NEW_TASK_UNDO: &str = "new-task-undo";
+
+fn of(what: &'static str, id: impl Display) -> ElementId {
+    ElementId::Name(format!("{what}-{id}").into())
+}
+
+pub fn queue_task(id: QueueTaskId) -> ElementId {
+    of("queue-task", id)
+}
+
+pub fn queue_task_line(id: QueueTaskId) -> ElementId {
+    of("queue-task-line", id)
+}
+
+pub fn queue_number(id: QueueTaskId) -> ElementId {
+    of("queue-number", id)
+}
+
+pub fn queue_menu(id: QueueTaskId) -> ElementId {
+    of("queue-menu", id)
+}
+
+pub fn queue_over(id: QueueTaskId) -> ElementId {
+    of("queue-over", id)
+}
+
+pub fn queue_over_line(id: QueueTaskId) -> ElementId {
+    of("queue-over-line", id)
+}
+
+pub fn queue_over_spent(id: QueueTaskId) -> ElementId {
+    of("queue-over-spent", id)
+}
+
+pub fn queue_over_way(id: QueueTaskId) -> ElementId {
+    of("queue-over-way", id)
+}
+
+pub fn queue_undo(id: QueueTaskId) -> ElementId {
+    of("queue-undo", id)
+}
+
+pub fn queue_start(id: QueueTaskId) -> ElementId {
+    of("queue-start", id)
+}
+
+pub fn new_task_added(id: QueueTaskId) -> ElementId {
+    of("new-task-added", id)
+}
+
+pub fn routine(id: RoutineId) -> ElementId {
+    of("routine", id)
+}
+
+pub fn routine_line(id: RoutineId) -> ElementId {
+    of("routine-line", id)
+}
+
+pub fn routine_switch(id: RoutineId) -> ElementId {
+    of("routine-switch", id)
+}
+
+pub fn routine_turns(id: RoutineId) -> ElementId {
+    of("routine-turns", id)
+}
+
+pub fn routine_menu(id: RoutineId) -> ElementId {
+    of("routine-menu", id)
+}
+
+pub fn routine_undo(id: RoutineId) -> ElementId {
+    of("routine-undo", id)
+}
+
+pub fn new_task_scheduled(id: RoutineId) -> ElementId {
+    of("new-task-scheduled", id)
+}

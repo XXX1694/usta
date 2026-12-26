@@ -40,7 +40,7 @@ impl PrStep {
         match self {
             PrStep::GiveTheLog { .. } => say::pr::give_to(agent),
             PrStep::GiveTheComments(1) => say::pr::give_to(agent),
-            PrStep::GiveTheComments(count) => say::pr::give_many_to(count, agent),
+            PrStep::GiveTheComments(count) => say::pr::give_comments(count),
             PrStep::SeeWhatFailed => say::pr::see_what_failed().to_owned(),
             PrStep::SeeConflicts => say::next::see_conflicts().to_owned(),
             PrStep::RunAgain => say::pr::run_again().to_owned(),
@@ -75,6 +75,19 @@ impl Steps<'_> {
             button: Button::new(ids::CHANGES_PR).font_weight(FontWeight::MEDIUM),
             ink,
             ground,
+            rests: None,
+        };
+        self.panel.answering(self.session.id, shown, cx)
+    }
+
+    fn ends_the_session(&self, button: Button, cx: &Context<Panel>) -> Button {
+        let shown = Shown {
+            act: Act::MergePr,
+            deed: Deed::MERGE,
+            button: button.offered(cx.theme().foreground, cx),
+            ink: cx.theme().foreground,
+            ground: fill::menu_row(cx),
+            rests: Some(say::commands::end_session()),
         };
         self.panel.answering(self.session.id, shown, cx)
     }
@@ -98,8 +111,13 @@ impl Steps<'_> {
         if self.panel.is_merging_the_pr(session, cx) {
             return self.merging_word(leads, cx);
         }
-        let button = Button::new(ids::CHANGES_PR).label(label);
+        let button = Button::new(ids::CHANGES_PR);
         let button = match step {
+            PrStep::EndSession if !rests => self.ends_the_session(button, cx),
+            _ => button.label(label),
+        };
+        let button = match step {
+            PrStep::EndSession if !rests => button,
             PrStep::Merge { .. } => button.first(leads, rests, cx),
             _ if rests => button.commit(true, cx),
             _ => button.offered(cx.theme().foreground, cx),

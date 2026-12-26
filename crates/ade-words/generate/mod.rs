@@ -1,5 +1,6 @@
 mod check;
 mod facts;
+mod kazakh;
 mod read;
 mod write;
 
@@ -7,6 +8,7 @@ use std::collections::BTreeMap;
 
 const CHOICES: &str = "choices";
 pub const TONGUES: [&str; 3] = ["en", "ru", "kk"];
+pub const KAZAKH: usize = 2;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -39,6 +41,7 @@ pub struct Word {
     pub area: String,
     pub key: String,
     pub line: usize,
+    pub kazakh_line: usize,
     pub with: Vec<Param>,
     pub said: [Option<Said>; 3],
     pub room: Option<Room>,
@@ -58,12 +61,22 @@ impl Word {
         format!("words/{}.toml:{}: {}", self.area, self.line, self.key)
     }
 
+    pub fn place_in(&self, at: usize) -> String {
+        match at {
+            KAZAKH => kazakh::place(&self.area, self.kazakh_line, &self.key),
+            _ => self.place(),
+        }
+    }
+
     pub fn selector(&self) -> Option<&Param> {
         self.with.iter().find(|param| param.kind != Kind::Text)
     }
 }
 
-pub fn generated(files: &[(String, String)]) -> Result<String, Vec<String>> {
+pub fn generated(
+    files: &[(String, String)],
+    kazakh: &[(String, String)],
+) -> Result<String, Vec<String>> {
     let mut mistakes = Vec::new();
     let mut choices = Choices::new();
     let mut words = Vec::new();
@@ -76,6 +89,7 @@ pub fn generated(files: &[(String, String)]) -> Result<String, Vec<String>> {
             mistakes.extend(found);
         }
     }
+    mistakes.extend(kazakh::joined(&mut words, kazakh));
     mistakes.extend(
         words
             .iter()

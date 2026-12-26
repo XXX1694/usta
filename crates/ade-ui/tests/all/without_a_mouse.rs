@@ -15,14 +15,18 @@ use crate::support::tour::{
 const MOST_STOPS: usize = 90;
 const MOST_ROWS: usize = 60;
 const MOST_IN_A_ROW: usize = 4;
-const AT_ONCE: usize = 6;
+const WALKS: usize = 8;
+const AT_ONCE: usize = Scene::ALL.len().div_ceil(WALKS);
 const WHERE_IT_OPENS: usize = 1;
-const HELD_BY_A_LIST: [(&str, &str); 5] = [
+const A_DASH_AND_AN_ID: usize = 37;
+const HELD_BY_A_LIST: [(&str, &str); 7] = [
     ("timeline-row", ids::FEED_KEYS),
     ("crew", ids::FEED_KEYS),
     ("subagent", ids::FEED_KEYS),
     ("changes-index-file", ids::DIFF_KEYS),
     ("home-answer", "session-menu"),
+    ("queue-over-way", "queue-over"),
+    ("routine-turns", "routine"),
 ];
 const IN_EVERY_PLACE: [Scene; 6] = [
     Scene::Home,
@@ -146,7 +150,11 @@ fn out_of_reach(cx: &mut VisualTestContext) -> Vec<String> {
     let wanted: BTreeSet<String> = seen.iter().map(told).collect();
     let reached = reached(cx);
     let is_held = |missed: &str| {
-        let own = |kind: &str, name: &str| kind.split(' ').next() == Some(name);
+        let own = |kind: &str, name: &str| {
+            let kind = kind.split(' ').next().unwrap_or_default();
+            let rest = kind.strip_prefix(name);
+            rest.is_some_and(|rest| rest.is_empty() || rest.len() == A_DASH_AND_AN_ID)
+        };
         let lists = HELD_BY_A_LIST.iter().filter(|(row, _)| own(missed, row));
         let mut lists = lists.map(|(_, list)| list);
         lists.any(|list| reached.kinds.iter().any(|kind| own(kind, list)))
@@ -196,8 +204,8 @@ fn no_control_of_any_scene_is_without_a_name(cx: &mut TestAppContext) {
 }
 
 #[test]
-fn the_four_walks_cover_every_scene() {
-    assert!(Scene::ALL.len() <= AT_ONCE * 4);
+fn the_walks_cover_every_scene() {
+    assert!(Scene::ALL.len() <= AT_ONCE * WALKS);
 }
 
 #[gpui_kit::test]
@@ -216,8 +224,28 @@ fn the_keyboard_alone_reaches_every_control_of_the_third_scenes(cx: &mut TestApp
 }
 
 #[gpui_kit::test]
-fn the_keyboard_alone_reaches_every_control_of_the_last_scenes(cx: &mut TestAppContext) {
+fn the_keyboard_alone_reaches_every_control_of_the_fourth_scenes(cx: &mut TestAppContext) {
     walks(3, cx);
+}
+
+#[gpui_kit::test]
+fn the_keyboard_alone_reaches_every_control_of_the_fifth_scenes(cx: &mut TestAppContext) {
+    walks(4, cx);
+}
+
+#[gpui_kit::test]
+fn the_keyboard_alone_reaches_every_control_of_the_sixth_scenes(cx: &mut TestAppContext) {
+    walks(5, cx);
+}
+
+#[gpui_kit::test]
+fn the_keyboard_alone_reaches_every_control_of_the_seventh_scenes(cx: &mut TestAppContext) {
+    walks(6, cx);
+}
+
+#[gpui_kit::test]
+fn the_keyboard_alone_reaches_every_control_of_the_last_scenes(cx: &mut TestAppContext) {
+    walks(7, cx);
 }
 
 #[gpui_kit::test]

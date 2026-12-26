@@ -3,6 +3,7 @@ use std::sync::{Arc, LazyLock};
 use gpui_kit::{BoxShadow, FontFeatures, FontWeight, Hsla, Pixels, Rgba, Styled, point, px};
 
 pub mod answer;
+pub mod bar;
 pub mod beside;
 pub mod commits;
 pub mod crew;
@@ -12,10 +13,14 @@ pub mod feather;
 pub mod folio;
 pub mod home;
 pub mod kit;
+pub mod leaf;
 pub mod motion;
 pub mod news;
+pub mod night;
 pub mod reading;
+pub mod road;
 pub mod scale;
+pub mod score;
 pub mod services;
 pub mod share;
 pub mod shelf;
@@ -39,6 +44,7 @@ pub mod space {
     pub const S10: Pixels = px(40.);
     pub const S12: Pixels = px(48.);
     pub const ICON_EDGE: Pixels = px(6.);
+    pub const GLYPH: Pixels = px(9.);
     pub const CARD: Pixels = S4;
     pub const CARD_GAP: Pixels = S2;
 }
@@ -67,6 +73,7 @@ pub mod size {
     pub const SIGN: Size = at(16.);
     pub const CODE_LINE: Size = at(20.).breathes(18., 22.);
     pub const META_LINE: Size = at(18.);
+    pub const BODY_LINE: Size = at(22.);
     pub const QUESTION_LINE: Size = at(34.);
     pub const TITLE_LINE: Size = at(22.);
     pub const HEADLINE: Size = at(24.);
@@ -289,22 +296,6 @@ pub mod sheet {
     }
 }
 
-pub mod leaf {
-    use gpui_kit::{Pixels, px};
-
-    use super::scale::{Size, at};
-
-    pub const PAGE: Size = at(912.);
-    pub const MARGIN: Size = at(132.);
-    pub const GAP: Pixels = px(24.);
-    pub const TOP: Pixels = px(28.);
-    pub const SECTION: Pixels = px(30.);
-    pub const REACH: Pixels = px(24.);
-    pub const ANNOTATED: Size = at(760.);
-    pub const HEIGHT: Size = at(77.);
-    pub const ACTION: Size = at(76.);
-}
-
 pub mod board {
     use std::ops::Range;
 
@@ -346,8 +337,9 @@ pub mod press {
     pub const NOT_YET: f32 = 0.35;
     pub const TIGHT: Pixels = px(6.);
     pub const STOP: Size = at(52.);
+    pub const DOTS: Size = at(34.);
     pub const ANSWER: Size = at(68.);
-    pub const SIGNS: Size = at(42.);
+    pub const LASTING: Size = at(150.);
 }
 
 pub mod width {
@@ -355,6 +347,7 @@ pub mod width {
 
     pub const TAG: Size = at(40.);
     pub const FIGURE: Size = at(52.);
+    pub const KNOWN: Size = at(280.);
     pub const LABEL: Size = at(96.);
     pub const FIELD: Size = at(160.);
     pub const NAME: Size = at(184.);
@@ -368,13 +361,12 @@ pub mod width {
     pub const CARD_SAMPLE: Size = at(760.);
     pub const POPOVER: Size = at(288.);
     pub const TOAST: Size = at(360.);
-    pub const COMPACT: Size = at(80.);
-    pub const BRANCH: Size = at(72.);
+    pub const CHOICES: Size = at(464.);
+    pub const EFFORT: Size = at(104.);
     pub const FOLDER: Size = at(88.);
     pub const LETTER: Size = at(7.);
     pub const COMPOSER_ROOMY: Size = at(500.);
     pub const COMPOSER_TIGHT: Size = at(400.);
-    pub const COMPOSER_LEAST: Size = at(292.);
 }
 
 pub mod field {

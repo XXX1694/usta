@@ -106,7 +106,14 @@ pub(super) fn clock(at: DateTime<Utc>) -> String {
     until(at, time::now(), &Local)
 }
 
-pub(super) fn port(port: &Port) -> String {
+fn port(port: &Port) -> String {
+    match port.is_open_to_the_network {
+        true => say::services::on_your_network(port.published),
+        false => port.published.to_string(),
+    }
+}
+
+fn whole_port(port: &Port) -> String {
     match port.is_open_to_the_network {
         true => say::services::open_to_your_network(port.published),
         false => port.published.to_string(),
@@ -118,13 +125,20 @@ pub(super) fn ports(ports: &[Port]) -> Option<String> {
     (!told.is_empty()).then(|| told.join(", "))
 }
 
-pub(super) fn ports_of(service: &Service) -> Option<String> {
-    if service.condition.is_up() {
-        return ports(&service.ports);
-    }
-    let told = service.ports.iter().map(|port| port.published.to_string());
+fn told_ports(service: &Service, says: fn(&Port) -> String) -> Option<String> {
+    let told = service
+        .ports
+        .iter()
+        .map(|port| match service.condition.is_up() {
+            true => says(port),
+            false => port.published.to_string(),
+        });
     let told: Vec<String> = told.collect();
     (!told.is_empty()).then(|| told.join(", "))
+}
+
+pub(super) fn ports_of(service: &Service) -> Option<String> {
+    told_ports(service, port)
 }
 
 pub(super) fn file_name(file: &Path) -> String {
@@ -151,7 +165,7 @@ pub(super) fn spoken_trouble(trouble: &Trouble) -> String {
 }
 
 pub(super) fn spoken(service: &Service, shown: &Shown) -> String {
-    let ports = ports_of(service).map(say::services::spoken_port);
+    let ports = told_ports(service, whole_port).map(say::services::spoken_port);
     let parts = [name(service), state(shown)];
     parts
         .into_iter()
@@ -207,7 +221,7 @@ mod tests {
 
     #[test]
     fn a_service_without_a_check_is_never_called_healthy() {
-        for tongue in [Tongue::English, Tongue::Russian] {
+        for tongue in Tongue::ALL {
             ade_words::said_in(tongue, || {
                 let told = condition(&Condition::Running);
                 assert_ne!(told, condition(&Condition::Healthy));

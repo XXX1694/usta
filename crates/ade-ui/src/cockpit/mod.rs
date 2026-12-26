@@ -6,11 +6,13 @@ mod arrival;
 mod aside;
 mod at_work;
 mod away;
+mod back;
 mod begin;
 mod board;
 mod choices;
 mod commands;
 mod commits;
+mod decisions;
 mod devices;
 mod docker;
 mod door;
@@ -29,17 +31,21 @@ mod groups;
 mod history;
 mod keeping;
 mod kit;
+mod knowledge;
 mod lacks;
 mod left_open;
 mod link;
 mod manage;
 mod navigation;
+mod notes;
 mod outlived;
 mod pages;
 mod pair;
 mod ports;
 mod proofs;
 mod questions;
+mod queue_acts;
+mod queued;
 mod readiness;
 mod rehouse;
 mod repair;
@@ -51,6 +57,7 @@ mod setup;
 mod sharing;
 mod side;
 mod slots;
+mod small;
 mod spoken;
 mod ssh;
 mod stand_in;
@@ -61,6 +68,7 @@ mod stumble;
 mod teams;
 mod trouble;
 mod undo;
+mod unopened;
 mod unsent;
 mod whereabouts;
 
@@ -76,12 +84,15 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, FocusHandle, Subscription, Task};
 
 pub use answers::Wait;
+pub(crate) use answers::is_announced;
 pub use apart::PanelWanted;
 pub use at_work::GitWork;
 pub use away::Absence;
+pub use back::{BackStands, NoPoint, hour};
 pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;
+pub use decisions::Kept as KeptDecision;
 pub use devices::surface_of;
 pub use docker::{AsksDocker, FindsDocker};
 pub use files::ShowFile;
@@ -93,11 +104,14 @@ pub use given::{Gift, Kind, Wrapped};
 pub use ground::Look;
 pub use groups::{GroupKey, HomeKey, SidebarGroup, is_moving, sidebar_groups};
 pub use keeping::Door;
+pub use knowledge::{Looked, Person};
 pub use link::SendBlock;
 pub use manage::{Ending, given_name};
-pub use navigation::PanelTab;
+pub use navigation::{Chapter, PanelTab};
 pub use pages::Back;
 pub use pair::Half;
+pub(crate) use queue_acts::why_refused;
+pub use queued::Queued;
 pub use readiness::Watching;
 pub use repair::{Going, Probe};
 pub(crate) use review::{FETCH_LINE, PUSH_LINE};
@@ -108,6 +122,7 @@ pub use setup::{ProjectSetup, Saved};
 pub use slots::{Along, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use spoken::{SpokenPlace, Talked};
 pub use stand_in::ForTheStage;
+pub(crate) use stand_in::{pretended, pretended_merge};
 pub use start::Link;
 pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;
@@ -115,8 +130,9 @@ pub use trouble::Trouble;
 
 use crate::board::Desk;
 use crate::bridge;
+use crate::demo_ground::DemoGround;
 use crate::pen::Pen;
-use crate::signal::Turns;
+use crate::signal::{Lines, Turns};
 use crate::terminals::Terminals;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -135,7 +151,7 @@ pub struct Cockpit {
     terminals: Entity<Terminals>,
     selected: Option<SessionId>,
     view: CenterView,
-    leads_to_usage: bool,
+    leads_to: Option<navigation::Chapter>,
     pinned: Vec<SessionId>,
     panel_tab: PanelTab,
     panel_collapsed: bool,
@@ -158,6 +174,7 @@ pub struct Cockpit {
     pair: pair::Pair,
     page_focus: FocusHandle,
     turns: Turns,
+    lines: Lines,
     resync: history::Resync,
     search: spoken::Search,
     pages: pages::Pages,
@@ -177,11 +194,18 @@ pub struct Cockpit {
     servers: server::Servers,
     ssh: ssh::Ssh,
     ports: ports::Ports,
+    backs: back::Backs,
     services: services::Services,
     lacks: lacks::Lacks,
     devices: devices::Devices,
     desk: Entity<Desk>,
+    person: Option<Person>,
+    demo_ground: Option<DemoGround>,
+    decided: decisions::Decisions,
+    small: small::Small,
     stand_ins: stand_in::StandIns,
+    unopened: unopened::Unopened,
+    at_the_host: queued::AtTheHost,
     _pump: Option<Task<()>>,
     _events: [Subscription; 3],
 }
@@ -208,7 +232,7 @@ impl Cockpit {
             terminals,
             selected: None,
             view: CenterView::Home,
-            leads_to_usage: false,
+            leads_to: None,
             pinned: Vec::new(),
             panel_tab: PanelTab::Changes,
             panel_collapsed: false,
@@ -231,6 +255,7 @@ impl Cockpit {
             pair: pair::Pair::default(),
             page_focus: cx.focus_handle(),
             turns: Turns::default(),
+            lines: Lines::default(),
             resync: history::Resync::default(),
             search: spoken::Search::default(),
             pages: pages::Pages::default(),
@@ -250,21 +275,37 @@ impl Cockpit {
             servers: server::Servers::default(),
             ssh: ssh::Ssh::default(),
             ports: ports::Ports::default(),
+            backs: back::Backs::default(),
             services,
             lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),
             desk: cx.new(|_| Desk::default()),
+            person: None,
+            demo_ground: None,
+            decided: decisions::Decisions::default(),
+            small: small::Small::default(),
             stand_ins: stand_in::StandIns::default(),
+            unopened: unopened::Unopened::default(),
+            at_the_host: queued::AtTheHost::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [
                 terminal_events,
                 cx.observe_self(|this, cx| {
                     this.follow_troubles(cx);
                     this.keep_up_with_the_prs(cx);
+                    this.lines.forget();
                 }),
                 setups,
             ],
         }
+    }
+
+    pub fn use_demo_ground(&mut self, ground: Option<DemoGround>) {
+        self.demo_ground = ground;
+    }
+
+    pub fn use_person(&mut self, person: Option<Person>) {
+        self.person = person;
     }
 
     pub fn terminals(&self) -> &Entity<Terminals> {
@@ -317,6 +358,10 @@ impl Cockpit {
         &self.turns
     }
 
+    pub(crate) fn lines(&self) -> &Lines {
+        &self.lines
+    }
+
     pub fn skipped_events(&self) -> u64 {
         self.skipped
     }
@@ -349,22 +394,7 @@ impl Cockpit {
         }
         for change in &changes {
             if let Change::SessionRemoved(id) = *change {
-                self.links.forget(id);
-                self.forge.forget(id);
-                self.repairs.forget(id);
-                self.sharing.forget(id);
-                self.servers.forget(id);
-                self.loaded.remove(&id);
-                self.pages.forget(id);
-                self.turns.forget(id);
-                self.pinned.retain(|pinned| *pinned != id);
-                if !self.leaves_its_column(id) && self.selected == Some(id) {
-                    self.selected = None;
-                    self.view = CenterView::Home;
-                }
-                self.terminals
-                    .update(cx, |terminals, cx| terminals.forget(id, cx));
-                self.release_device(id, cx);
+                self.lets_go_of(id, cx);
             }
             if let Change::TimelineTrimmed(id) = *change {
                 self.begins_anew(id);
@@ -372,6 +402,7 @@ impl Cockpit {
             cx.emit(*change);
         }
         self.follow_devices(&batch, cx);
+        self.hear_the_points(&batch, cx);
         self.follow_edits(&batch);
         self.hear_proofs(&batch);
         self.hear_prs(&batch, cx);
@@ -386,6 +417,8 @@ impl Cockpit {
         self.follow_questions(&changes, cx);
         self.follow_setups(&changes, cx);
         self.follow_git(&changes, cx);
+        self.follow_the_queue(&changes, cx);
+        self.follow_small_jobs(&changes, cx);
         if lagged {
             self.resync(cx);
         }

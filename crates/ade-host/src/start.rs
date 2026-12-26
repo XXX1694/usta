@@ -1,5 +1,5 @@
 use std::env;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::io::{self, Read as _, Seek as _, SeekFrom};
 use std::os::unix::process::CommandExt as _;
 use std::path::Path;
@@ -78,6 +78,40 @@ fn store_of(place: &Place) -> Vec<&OsStr> {
     })
 }
 
+fn handed_over() -> impl Iterator<Item = (&'static str, OsString)> {
+    let all = HANDED_OVER.into_iter();
+    all.filter_map(|name| Some((name, env::var_os(name)?)))
+}
+
+fn stands_alone(command: &mut Command) {
+    unsafe {
+        command.pre_exec(|| {
+            if libc::setsid() == -1 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+}
+
+pub(crate) fn sends_who_stops_it(place: &Place, program: &Path) -> io::Result<()> {
+    let mut command = Command::new(program);
+    command
+        .args([OsStr::new("stop"), OsStr::new("--data")])
+        .arg(&place.data)
+        .env_clear()
+        .envs(handed_over())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    stands_alone(&mut command);
+    let mut child = ade_core::takes_nothing_along(&mut command).spawn()?;
+    thread::Builder::new()
+        .name("usta-host-stop".to_owned())
+        .spawn(move || child.wait())?;
+    Ok(())
+}
+
 async fn starts(place: &Place, program: &Path) -> Result<(), StartError> {
     place.is_made()?;
     let mut log = own_file(&place.log())?;
@@ -98,22 +132,11 @@ async fn starts(place: &Place, program: &Path) -> Result<(), StartError> {
                 .flat_map(|folder| [OsStr::new("--journal"), folder.as_os_str()]),
         )
         .env_clear()
-        .envs(
-            HANDED_OVER
-                .iter()
-                .filter_map(|name| Some((name, env::var_os(name)?))),
-        )
+        .envs(handed_over())
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(log);
-    unsafe {
-        command.pre_exec(|| {
-            if libc::setsid() == -1 {
-                return Err(io::Error::last_os_error());
-            }
-            Ok(())
-        });
-    }
+    stands_alone(&mut command);
     let mut child = ade_core::takes_nothing_along(&mut command).spawn()?;
     let mut says = child.stdout.take().ok_or(StartError::Ended)?;
     let (tell, told) = oneshot::channel();

@@ -130,7 +130,7 @@ impl Cockpit {
     }
 
     pub fn start_a_source(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let session = self.selected_session();
+        let session = self.session_of_the_panel();
         let known = session.and_then(|session| Some((session.id, session.project_id?)));
         let Some((session, project)) = known else {
             return;
@@ -162,6 +162,10 @@ impl Cockpit {
         let is_alone = || self.surfaces_of(session).is_empty();
         let project = session.project_id.filter(|_| self.has_services(session))?;
         (self.services.chosen != Chosen::No || is_alone()).then_some(project)
+    }
+
+    pub(crate) fn shown_project(&self) -> Option<ProjectId> {
+        self.state.session(self.shown_session()?)?.project_id
     }
 
     pub fn services_in_view(&self) -> Option<ProjectId> {

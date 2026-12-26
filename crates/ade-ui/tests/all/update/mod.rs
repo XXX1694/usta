@@ -1,3 +1,4 @@
+mod leaves;
 mod look;
 mod stays;
 
@@ -11,6 +12,7 @@ use ade_release::{Elsewhere, Fault, Offer, Staged};
 use ade_ui::release::{self, Brought, Hands, Heard, Way};
 use ade_ui::shortcuts::LookForUpdate;
 use ade_ui::{Shell, ids, layout_memory};
+use gpui_kit::base::test_support::texts;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
@@ -113,13 +115,26 @@ fn label(id: &'static str, cx: &mut VisualTestContext) -> String {
     })
 }
 
-fn says(cx: &mut VisualTestContext) -> (String, String) {
-    let line = label(ids::SIDEBAR_RELEASE, cx);
-    (line, label(ids::SIDEBAR_RELEASE_ACT, cx))
+fn cell_says(cx: &mut VisualTestContext) -> String {
+    let texts = cx.update(|window, _| {
+        let texts = texts(window).into_iter();
+        let own = texts.filter(|text| text.path().contains(&ids::BAR_VERSION.into()));
+        own.map(|text| text.text().to_string()).collect::<Vec<_>>()
+    });
+    texts.join(" ")
 }
 
-fn said(line: &str, act: &str) -> (String, String) {
-    (line.to_owned(), act.to_owned())
+fn says(cx: &mut VisualTestContext) -> (String, String) {
+    passes(1, cx);
+    (label(ids::BAR_VERSION, cx), cell_says(cx))
+}
+
+fn said(line: &str, cell: &str) -> (String, String) {
+    (line.to_owned(), cell.to_owned())
+}
+
+fn offers(cx: &mut VisualTestContext) -> bool {
+    label(ids::BAR_VERSION, cx).starts_with("Usta 0.3")
 }
 
 fn passes(seconds: u64, cx: &mut VisualTestContext) {
@@ -139,19 +154,20 @@ fn asks(cx: &mut VisualTestContext) -> bool {
 fn an_update_goes_from_its_offer_to_the_restart(cx: &mut TestAppContext) {
     let (_shell, cx) = at_home(cx);
     let stand = Stand::with(Way::Itself, cx);
-    assert_eq!(says(cx), said("Usta 0.3, New version", "Update"));
+    let offer = said("Usta 0.3, New version", "Update to 0.3");
+    assert_eq!(says(cx), offer);
     assert!(
         stand.offers.lock().unwrap().is_empty(),
         "nothing without a click"
     );
 
-    click(ids::SIDEBAR_RELEASE_ACT, cx);
-    assert!(!asks(cx), "the button is not the row");
+    click(ids::BAR_VERSION, cx);
+    assert!(!asks(cx), "the cell says what it does and does it");
     assert_eq!(says(cx), said("Usta 0.3, Ready", "Restart"));
     assert_eq!(*stand.offers.lock().unwrap(), ["v0.3.0-beta.41"]);
     assert_eq!(stand.begun(), 0, "nothing restarts without a click");
 
-    click(ids::SIDEBAR_RELEASE_ACT, cx);
+    click(ids::BAR_VERSION, cx);
     assert!(!asks(cx), "nobody works");
     assert_eq!(stand.begun(), 1);
 }
@@ -164,10 +180,10 @@ fn a_new_version_says_what_it_is_good_for(cx: &mut TestAppContext) {
     cx.update(|_, cx| {
         layout_memory::change(cx, |kept| kept.release_headlines = headlines.into());
     });
-    passes(1, cx);
+    passes(21, cx);
     let good_for = "Usta 0.3, Two chats side by side";
-    assert_eq!(says(cx), said(good_for, "Update"));
-    click(ids::SIDEBAR_RELEASE_ACT, cx);
+    assert_eq!(says(cx), said(good_for, "Update to 0.3"));
+    click(ids::BAR_VERSION, cx);
     assert_eq!(says(cx), said("Usta 0.3, Ready", "Restart"));
 }
 
@@ -177,6 +193,8 @@ fn what_went_wrong_is_named_and_has_a_button(cx: &mut TestAppContext) {
     let stand = Stand::with(Way::Itself, cx);
     let folder = PathBuf::from("/work");
     let needs = 240_000_000;
+    stand.brings(Err(Fault::Damaged));
+    click(ids::BAR_VERSION, cx);
     for (fault, line, act) in [
         (Fault::Damaged, "File is damaged", "Retry"),
         (Fault::Stopped { at: 41 }, "Stopped at 41%", "Retry"),
@@ -194,20 +212,24 @@ fn what_went_wrong_is_named_and_has_a_button(cx: &mut TestAppContext) {
         (Fault::NoRights { folder }, "Can’t write here", "Show"),
     ] {
         stand.brings(Err(fault.clone()));
-        click(ids::SIDEBAR_RELEASE_ACT, cx);
-        let line = format!("Usta 0.3, {line}");
-        assert_eq!(says(cx), said(&line, act), "{fault:?}");
+        click(ids::BAR_VERSION, cx);
+        click(ids::QUESTION_ANSWER, cx);
+        let spoken = format!("Usta 0.3, {line}");
+        assert_eq!(says(cx), said(&spoken, line), "{fault:?}");
+        click(ids::BAR_VERSION, cx);
+        assert_eq!(label(ids::QUESTION_ANSWER, cx), act, "{fault:?}");
+        click(ids::QUESTION_CANCEL, cx);
     }
     assert_eq!(stand.begun(), 0);
 
-    click(ids::SIDEBAR_RELEASE, cx);
+    click(ids::BAR_VERSION, cx);
     assert_eq!(
-        label(ids::QUESTION_ANSWER, cx),
+        label(ids::QUESTION_OTHER, cx),
         "Retry",
         "once the folder is open"
     );
     stand.brings(Ok(Brought::Staged(staged("v0.3.0-beta.41"))));
-    click(ids::QUESTION_ANSWER, cx);
+    click(ids::QUESTION_OTHER, cx);
     assert_eq!(says(cx), said("Usta 0.3, Ready", "Restart"));
 }
 
@@ -216,9 +238,10 @@ fn a_wrong_signature_does_not_offer_to_try_at_once(cx: &mut TestAppContext) {
     let (_shell, cx) = at_home(cx);
     let stand = Stand::with(Way::Itself, cx);
     stand.brings(Err(Fault::WrongSignature));
-    click(ids::SIDEBAR_RELEASE_ACT, cx);
-    assert_eq!(says(cx), said("Usta 0.3, Wrong signature", "Details"));
-    click(ids::SIDEBAR_RELEASE_ACT, cx);
+    click(ids::BAR_VERSION, cx);
+    let wrong = said("Usta 0.3, Wrong signature", "Wrong signature");
+    assert_eq!(says(cx), wrong);
+    click(ids::BAR_VERSION, cx);
     assert!(asks(cx), "the reason is told in the window");
     assert_eq!(stand.offers.lock().unwrap().len(), 1);
 }
@@ -228,8 +251,8 @@ fn no_connection_stops_at_nothing(cx: &mut TestAppContext) {
     let (_shell, cx) = at_home(cx);
     let stand = Stand::with(Way::Itself, cx);
     stand.answers(Heard::Nobody);
-    click(ids::SIDEBAR_RELEASE_ACT, cx);
-    assert_eq!(says(cx), said("Usta 0.3, Stopped at 0%", "Retry"));
+    click(ids::BAR_VERSION, cx);
+    assert_eq!(says(cx), said("Usta 0.3, Stopped at 0%", "Stopped at 0%"));
     assert!(stand.offers.lock().unwrap().is_empty());
 }
 
@@ -238,8 +261,8 @@ fn a_release_that_was_taken_back_is_no_longer_offered(cx: &mut TestAppContext) {
     let (_shell, cx) = at_home(cx);
     let stand = Stand::with(Way::Itself, cx);
     stand.answers(answer("v0.1.0-beta.20"));
-    click(ids::SIDEBAR_RELEASE_ACT, cx);
-    assert!(!shows(cx, ids::SIDEBAR_RELEASE));
+    click(ids::BAR_VERSION, cx);
+    assert!(!offers(cx));
     assert!(
         stand.offers.lock().unwrap().is_empty(),
         "never an older one"
@@ -250,10 +273,10 @@ fn a_release_that_was_taken_back_is_no_longer_offered(cx: &mut TestAppContext) {
 fn a_copy_without_a_signature_says_what_its_button_does(cx: &mut TestAppContext) {
     let (_shell, cx) = at_home(cx);
     let stand = Stand::with(Way::Unsigned, cx);
-    assert_eq!(says(cx), said("Usta 0.3, Install by hand", "Download"));
+    assert_eq!(says(cx), said("Usta 0.3, Install by hand", "Download 0.3"));
     stand.brings(Ok(Brought::Image(PathBuf::from("/work/Usta.dmg"))));
-    click(ids::SIDEBAR_RELEASE_ACT, cx);
-    assert_eq!(says(cx), said("Usta 0.3, Downloaded", "Open"));
+    click(ids::BAR_VERSION, cx);
+    assert_eq!(says(cx), said("Usta 0.3, Downloaded", "Downloaded"));
     assert_eq!(stand.begun(), 0);
 }
 
@@ -262,11 +285,15 @@ fn later_hides_it_until_the_next_version_and_settings_keep_it(cx: &mut TestAppCo
     let (shell, cx) = at_home(cx);
     bind(&shell, cx);
     let stand = Stand::with(Way::Itself, cx);
-    click(ids::SIDEBAR_RELEASE, cx);
-    assert!(asks(cx), "the row opens what is new");
+    let look = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| window.dispatch_action(Box::new(LookForUpdate), cx));
+        cx.run_until_parked();
+    };
+    look(cx);
+    assert!(asks(cx), "the command tells what is new");
     click(ids::QUESTION_OTHER, cx);
-    assert!(!shows(cx, ids::SIDEBAR_RELEASE));
-    click(ids::SIDEBAR_SETTINGS, cx);
+    assert!(!offers(cx));
+    click(ids::BAR_SETTINGS, cx);
     assert_eq!(label(ids::SETTINGS_RELEASE, cx), "Update");
 
     stand.answers(answer("v0.3.1-beta.42"));
@@ -277,7 +304,7 @@ fn later_hides_it_until_the_next_version_and_settings_keep_it(cx: &mut TestAppCo
     });
     cx.executor().advance_clock(Duration::from_secs(60 * 60));
     cx.run_until_parked();
-    assert_eq!(says(cx), said("Usta 0.3.1, New version", "Update"));
+    assert_eq!(says(cx), said("Usta 0.3.1, New version", "Update to 0.3.1"));
 }
 
 #[gpui_kit::test]
@@ -294,7 +321,7 @@ fn the_command_finds_an_update_and_says_when_there_is_none(cx: &mut TestAppConte
     stand.answers(answer("v0.2.0-beta.31"));
     assert!(look(cx), "it is known already");
     click(ids::QUESTION_ANSWER, cx);
-    assert!(!shows(cx, ids::SIDEBAR_RELEASE));
+    assert!(!offers(cx));
     assert!(!look(cx), "this is the newest");
     stand.answers(answer("v0.3.0-beta.41"));
     assert!(look(cx));
@@ -317,9 +344,9 @@ fn asks_before_it_stops(status: AgentStatus, cx: &mut TestAppContext) {
     let (session, _) = desk.started(None, cx);
     works(&shell, session, status, cx);
     let stand = Stand::with(Way::Itself, cx);
-    click(ids::SIDEBAR_RELEASE_ACT, cx);
+    click(ids::BAR_VERSION, cx);
 
-    click(ids::SIDEBAR_RELEASE_ACT, cx);
+    click(ids::BAR_VERSION, cx);
     assert!(asks(cx), "{status:?}");
     assert_eq!(label(ids::QUESTION_ANSWER, cx), "When they finish");
     assert_eq!(label(ids::QUESTION_OTHER, cx), "Restart now");
@@ -328,18 +355,18 @@ fn asks_before_it_stops(status: AgentStatus, cx: &mut TestAppContext) {
     passes(10, cx);
     assert_eq!(stand.begun(), 0, "a no is a no");
 
-    click(ids::SIDEBAR_RELEASE_ACT, cx);
+    click(ids::BAR_VERSION, cx);
     click(ids::QUESTION_ANSWER, cx);
-    assert_eq!(says(cx), said("Usta 0.3, After 1 agent", "Now"));
+    assert_eq!(says(cx), said("Usta 0.3, After 1 agent", "After 1 agent"));
     passes(30, cx);
     assert_eq!(stand.begun(), 0, "{status:?} still");
 
-    click(ids::SIDEBAR_RELEASE_ACT, cx);
+    click(ids::BAR_VERSION, cx);
     assert!(asks(cx), "Now asks as well, a click may be a slip");
     click(ids::QUESTION_CANCEL, cx);
-    assert_eq!(says(cx), said("Usta 0.3, After 1 agent", "Now"));
+    assert_eq!(says(cx), said("Usta 0.3, After 1 agent", "After 1 agent"));
 
-    click(ids::SIDEBAR_RELEASE_ACT, cx);
+    click(ids::BAR_VERSION, cx);
     click(ids::QUESTION_OTHER, cx);
     assert_eq!(stand.begun(), 1);
 }
@@ -362,8 +389,8 @@ fn the_restart_comes_by_itself_when_everybody_has_finished(cx: &mut TestAppConte
     let (session, _) = desk.started(None, cx);
     works(&shell, session, AgentStatus::Working, cx);
     let stand = Stand::with(Way::Itself, cx);
-    click(ids::SIDEBAR_RELEASE_ACT, cx);
-    click(ids::SIDEBAR_RELEASE_ACT, cx);
+    click(ids::BAR_VERSION, cx);
+    click(ids::BAR_VERSION, cx);
     click(ids::QUESTION_ANSWER, cx);
     passes(5, cx);
     assert_eq!(stand.begun(), 0);

@@ -258,11 +258,6 @@ with = ["branch", "base"]
 en = "Merge {branch} into {base}?"
 ru = "Слить {branch} в {base}?"
 
-[commits_to_merge]
-with = ["n: count", "base"]
-en = { one = "{n} commit to merge into {base}", other = "{n} commits to merge into {base}" }
-ru = { one = "{n} коммит к слиянию в {base}", few = "{n} коммита к слиянию в {base}", many = "{n} коммитов к слиянию в {base}" }
-
 [kept_in]
 with = ["place"]
 en = "Kept in {place}"
@@ -287,6 +282,21 @@ ru = { one = "Только {n} файл, который вы добавили в
 with = ["file"]
 en = "{file} looks private. Say in one line what changed"
 ru = "{file} похож на личный. Скажите одной строкой, что изменилось"
+
+[looks_private_and_stays]
+with = ["file"]
+en = "{file} looks private and stays out. Say in one line what changed"
+ru = "{file} похож на личный и не войдёт. Скажите одной строкой, что изменилось"
+
+[only_a_private_one]
+with = ["file"]
+en = "{file} looks private. Stage it if it has to be committed"
+ru = "{file} похож на личный. Если он нужен в коммите, добавьте его сами"
+
+[without_a_private_one]
+with = ["files", "private"]
+en = "{files}. {private} looks private and stays out"
+ru = "{files}. {private} похож на личный и не войдёт"
 
 [and_a_private_one]
 with = ["files", "private"]
@@ -322,3 +332,11 @@ ru = "Прошло {n}"
 with = ["n"]
 en = "{n} failed"
 ru = "Не прошло {n}"
+
+[tab_failed]
+en = "failed"
+ru = "не вышло"
+
+[tab_ended]
+en = "ended"
+ru = "закончился"

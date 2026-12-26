@@ -46,6 +46,11 @@ with = ["n: count"]
 en = { one = "{n} subagent", other = "{n} subagents" }
 ru = { one = "{n} помощник", few = "{n} помощника", many = "{n} помощников" }
 
+[went_back_to]
+with = ["at"]
+en = "Went back to {at}"
+ru = "Файлы возвращены к {at}"
+
 [drawings]
 with = ["n: count"]
 en = { one = "{n} drawing", other = "{n} drawings" }

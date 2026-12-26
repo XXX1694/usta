@@ -1,5 +1,3 @@
-mod proof;
-
 use std::time::Instant;
 
 use ade_core::{TaskSession, TimelineItem, time};
@@ -48,7 +46,9 @@ impl SessionView {
         let at_work = thinking::thinking_bar(session, elapsed, counted, shown, sheet, cx);
         let notice = self.notice(session, sheet, cx);
         let along = match &notice {
-            None => self.along(session, sheet, cx),
+            None => self
+                .after_the_return(session, sheet, cx)
+                .or_else(|| self.along(session, sheet, cx)),
             Some(_) => None,
         };
         let quiet = match (&at_work, &notice) {
@@ -72,10 +72,6 @@ impl SessionView {
         let done = rests
             .then(|| self.done(session, sheet, window, cx))
             .flatten();
-        let proof = match (&at_work, &notice, &waits) {
-            (None, None, None) => self.proof_line(session, sheet, cx),
-            _ => None,
-        };
         let starts = matches!(quiet, Some(Line::Starting | Line::StillStarting(_)));
         if at_work.is_none() && !starts {
             self.sign_rests(session.id);
@@ -97,8 +93,7 @@ impl SessionView {
                     .children(along)
                     .children(waits)
                     .children(quiet)
-                    .children(done)
-                    .children(proof),
+                    .children(done),
             )
             .children(jump::jump(self, cx))
     }

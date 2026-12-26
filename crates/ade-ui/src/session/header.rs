@@ -1,4 +1,4 @@
-use ade_core::{AgentStatus, GateStatus, Project, TaskSession, time};
+use ade_core::{AgentStatus, GateStatus, Project, TaskSession, Tone as Proven, time};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -9,12 +9,13 @@ use gpui_kit::{App, Pixels, Role, SharedString, TestSupportExt, Window, div};
 
 use super::controls::Room;
 use super::{SessionView, composer, run};
+use crate::bar;
+use crate::cockpit::Cockpit;
 use crate::column_head::{self, Rule};
-use crate::emblem::emblem;
 use crate::figures::quiet_stat;
+use crate::forge::PrMood;
 use crate::ids;
-use crate::status::gate_label;
-use crate::status::{Tone, gate_sign, status_label};
+use crate::status::{Tone, status_label};
 use crate::theme::layout;
 use crate::tokens::{Type, sheet, size, space};
 use crate::widgets::dot;
@@ -42,14 +43,20 @@ impl SessionView {
         let inset = self.sheet().text_left(wide) - size::ICON - space::S2;
         let pin = self.cockpit.clone();
         let panel = self.cockpit.clone();
-        let place = place(session, project);
-        let hint = match place.is_empty() {
+        let whole = whole_place(session, project);
+        let hint = match whole.is_empty() {
             true => session.shown_title().to_owned(),
-            false => format!("{}\n{place}", session.shown_title()),
+            false => format!("{}\n{whole}", session.shown_title()),
         };
+        let place = place(session, project);
         let status = match session.waits_for_time(time::now()) {
             true => AgentStatus::Idle,
             false => session.agent_status,
+        };
+        let is_alone = !view.sidebar_shown() && !bar::is_shown(view, cx);
+        let status = match status == AgentStatus::ReadyForReview && has_fallen(session, view) {
+            true => AgentStatus::GateFailed,
+            false => status,
         };
         let beside = self.sheet().annotated() && view.sidebar_shown();
         let tight = room <= Room::Tight;
@@ -80,31 +87,21 @@ impl SessionView {
         });
         let row = if beside {
             let margin = self.sheet().text_left(wide) - sheet::GAP;
-            let notes = v_flex()
-                .flex_none()
-                .w(margin)
-                .items_end()
-                .children(checks_sign(session, cx));
             column_head::row(&self.cockpit, Pixels::ZERO, true, window, cx)
                 .gap(sheet::GAP)
-                .child(notes)
+                .child(div().flex_none().w(margin))
                 .child(title)
                 .children(changed)
         } else {
             column_head::row(&self.cockpit, inset, room == Room::Roomy, window, cx)
                 .child(title)
                 .children(changed)
-                .child(
+                .children((is_alone && tells(status)).then(|| {
                     h_flex()
                         .flex_none()
                         .px(space::S1)
-                        .gap(space::S3)
-                        .children(checks_sign(session, cx))
-                        .children(
-                            (!view.sidebar_shown() && tells(status))
-                                .then(|| status_dot(status, cx)),
-                        ),
-                )
+                        .child(status_dot(status, cx))
+                }))
         };
         let quiet = theme.muted_foreground;
         let row = row.child(
@@ -153,6 +150,14 @@ impl SessionView {
     }
 }
 
+fn has_fallen(session: &TaskSession, cockpit: &Cockpit) -> bool {
+    let evidence = cockpit.evidence_of(session);
+    let is_broken = evidence.is_some_and(|evidence| evidence.tone == Proven::Failed);
+    let pr = cockpit.pr_told(session.id);
+    let waits = pr.is_some_and(|(mood, _)| mood == PrMood::NeedsYou);
+    session.gate_status == GateStatus::Failed || is_broken || waits
+}
+
 fn tells(status: AgentStatus) -> bool {
     matches!(
         status,
@@ -160,16 +165,25 @@ fn tells(status: AgentStatus) -> bool {
     )
 }
 
-pub(super) fn place(session: &TaskSession, project: Option<&Project>) -> String {
-    [
+fn place(session: &TaskSession, project: Option<&Project>) -> String {
+    joined([
+        project.map(|project| project.name.clone()),
+        None,
+        session.slot.map(say::session::worktree),
+    ])
+}
+
+pub(super) fn whole_place(session: &TaskSession, project: Option<&Project>) -> String {
+    joined([
         project.map(|project| project.name.clone()),
         session.branch.clone(),
         session.slot.map(say::session::worktree),
-    ]
-    .into_iter()
-    .flatten()
-    .collect::<Vec<_>>()
-    .join(" · ")
+    ])
+}
+
+fn joined(parts: [Option<String>; 3]) -> String {
+    let parts: Vec<String> = parts.into_iter().flatten().collect();
+    parts.join(" · ")
 }
 
 fn status_dot(status: AgentStatus, cx: &App) -> impl IntoElement + use<> {
@@ -187,16 +201,4 @@ fn status_sign(status: AgentStatus, sign: impl IntoElement) -> impl IntoElement 
         .child(sign)
         .tooltip(move |window, cx| Tooltip::new(label).build(window, cx))
         .test_support()
-}
-
-fn checks_sign(session: &TaskSession, cx: &App) -> Option<impl IntoElement + use<>> {
-    let status = session.gate_status;
-    let is_old = status == GateStatus::Passed && session.agent_status == AgentStatus::Working;
-    if status == GateStatus::NotRun || is_old {
-        return None;
-    }
-    let (icon, tint) = gate_sign(status, cx);
-    let ink = tint.unwrap_or(cx.theme().muted_foreground);
-    let id = ids::SESSION_CHECKS.into();
-    Some(emblem(id, icon, gate_label(status), size::KEY.px(), ink).test_support())
 }

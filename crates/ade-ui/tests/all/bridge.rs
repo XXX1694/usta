@@ -123,7 +123,7 @@ fn the_composer_types_into_the_agent_and_the_terminal_knows_its_session(cx: &mut
     frame(cx);
     cx.update(|window, _| {
         assert!(window.find(ids::SESSION_STARTING).visible());
-        assert_eq!(window.find(ids::COMPOSER_MODEL).disabled(), Some(true));
+        assert_eq!(window.find(ids::COMPOSER_CHOICES).disabled(), Some(true));
     });
     agent_says(&shell, cx, session, PermissionMode::Default);
     cx.update(|window, _| {

@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use ade_core::{Recorder, Store, StoreAsk, StoreError, StoreTrouble, Writes};
-use ade_host::Link;
+use ade_git::Ports;
+use ade_host::{FarPorts, Link};
 use tokio::sync::watch;
 
 #[derive(Clone)]
@@ -13,6 +14,15 @@ pub enum Pen {
 impl Pen {
     pub fn is_at_the_host(&self) -> bool {
         matches!(self, Pen::AtTheHost(_))
+    }
+
+    pub fn ports(&self, reads: &Arc<Store>) -> Arc<dyn Ports> {
+        match self {
+            Pen::Own(store) => Arc::<Store>::clone(store),
+            Pen::AtTheHost(link) => {
+                Arc::new(FarPorts::through(Arc::clone(link), Arc::clone(reads)))
+            }
+        }
     }
 
     pub async fn writes(self, ask: StoreAsk) -> Result<(), StoreError> {

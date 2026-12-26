@@ -132,7 +132,7 @@ ru = "Остановить"
 
 [run_it]
 en = "Run"
-ru = "Запустить"
+ru = "Запуск"
 
 [new_session]
 en = "New session"
@@ -169,10 +169,6 @@ ru = "Агенты"
 [skills]
 en = "Skills"
 ru = "Навыки"
-
-[no_agents_or_skills]
-en = "No agents or skills yet"
-ru = "Агентов и навыков ещё нет"
 
 [agent]
 en = "Agent"
@@ -257,10 +253,6 @@ ru = "Ваша строка статуса остаётся, поэтому ча
 [scenarios]
 en = "Scenarios"
 ru = "Сценарии"
-
-[agents_and_skills]
-en = "Agents and skills"
-ru = "Агенты и навыки"
 
 [worktrees]
 en = "Worktrees"

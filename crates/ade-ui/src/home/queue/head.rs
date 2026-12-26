@@ -1,0 +1,280 @@
+use std::rc::Rc;
+
+use ade_core::{MOST_AT_ONCE, QueueDo, RESERVES, time};
+use ade_words as say;
+use gpui_kit::assets::IconName;
+use gpui_kit::base::TestTextExt as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
+use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{
+    Anchor, AnyElement, App, Div, Entity, Pixels, Role, SharedString, TestSupportExt, Window, div,
+    relative,
+};
+
+use super::super::flow::heading;
+use super::super::leaf::Columns;
+use crate::cockpit::Cockpit;
+use crate::ids;
+use crate::names::Script;
+use crate::queue::{Act, Bar, Head};
+use crate::theme::layout;
+use crate::tokens::{Type, face, home, size, space};
+use crate::words::Words as _;
+
+const NAME: &str = "queue";
+const WHOLE: f32 = 100.;
+
+#[derive(Clone)]
+pub(in crate::home) struct Top {
+    head: Option<Rc<Head>>,
+    is_paused: bool,
+    at_once: u8,
+    reserve: u8,
+    lines: Option<usize>,
+}
+
+fn heading_height() -> Pixels {
+    home::OVER_A_SECTION + size::META_LINE + home::UNDER_A_SECTION + layout::HAIRLINE
+}
+
+impl Top {
+    pub(super) fn of(
+        cockpit: &Entity<Cockpit>,
+        has_tasks: bool,
+        columns: Columns,
+        window: &Window,
+        cx: &App,
+    ) -> Self {
+        let state = cockpit.read(cx).state();
+        let rules = state.queue().rules();
+        let unopened = cockpit.read(cx).first_unopened_of_the_queue();
+        let head = has_tasks.then(|| {
+            Head::of(state.queue(), state.plan(), time::now()).beside_an_unopened(unopened)
+        });
+        let is_narrow = columns.text < home::HEAD_IN_A_LINE.px();
+        let lines = head.as_ref().filter(|_| is_narrow).map(|head| {
+            let whole = Script::words(face::BODY.px()).reaches(&head.told(time::now()), window, cx);
+            match whole <= columns.text {
+                true => 1,
+                false => home::HEAD_LINES,
+            }
+        });
+        Self {
+            lines,
+            head: head.map(Rc::new),
+            is_paused: rules.paused,
+            at_once: rules.at_once,
+            reserve: rules.reserve,
+        }
+    }
+
+    pub(in crate::home) fn height(&self) -> Pixels {
+        let line = match (&self.head, self.lines) {
+            (None, _) => Pixels::ZERO,
+            (Some(_), None) => size::ROW_XL.px(),
+            (Some(head), Some(lines)) => {
+                let over = head.has_a_line_over().then_some(size::ROW_XL.px());
+                over.unwrap_or(space::S2) + size::BODY_LINE * lines as f32 + space::S2
+            }
+        };
+        heading_height() + line
+    }
+
+    pub(in crate::home) fn drawn(&self, cockpit: &Entity<Cockpit>, cx: &App) -> AnyElement {
+        let aside = self.head.as_ref().map(|_| self.aside(cockpit, cx));
+        let title = (NAME, say::queue::title());
+        let stands = self.head.as_ref().map(|head| match self.lines {
+            None => stands(head, cockpit, cx).into_any_element(),
+            Some(_) => stands_narrow(head, cockpit, cx).into_any_element(),
+        });
+        v_flex()
+            .id(ids::QUEUE_HEAD)
+            .w_full()
+            .flex_none()
+            .child(heading(title, heading_height(), aside, None, cx))
+            .children(stands)
+            .into_any_element()
+    }
+
+    fn aside(&self, cockpit: &Entity<Cockpit>, cx: &App) -> Div {
+        let pauses = cockpit.clone();
+        let pause = Button::new(ids::QUEUE_PAUSE)
+            .xsmall()
+            .label(say::queue::pause())
+            .word(cx.theme().foreground, cx)
+            .on_click(move |_, _, cx| {
+                pauses.update(cx, |cockpit, cx| {
+                    cockpit.tells_the_queue(QueueDo::Pause, cx)
+                });
+            });
+        h_flex()
+            .gap(space::S1)
+            .children((!self.is_paused).then_some(pause))
+            .child(settings(cockpit, self.at_once, self.reserve))
+    }
+}
+
+fn settings(cockpit: &Entity<Cockpit>, at_once: u8, reserve: u8) -> impl IntoElement {
+    let cockpit = cockpit.clone();
+    Button::new(ids::QUEUE_SETTINGS)
+        .ghost()
+        .xsmall()
+        .icon(IconName::Ellipsis)
+        .tooltip(say::queue::settings())
+        .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+            let menu = menu.label(say::queue::at_once());
+            let menu = (1..=MOST_AT_ONCE).fold(menu, |menu, many| {
+                let set = QueueDo::Set {
+                    at_once: Some(many),
+                    reserve: None,
+                };
+                choice(menu, &cockpit, many.to_string(), many == at_once, set)
+            });
+            let menu = menu.separator().label(say::queue::keep_back());
+            RESERVES.into_iter().fold(menu, |menu, share| {
+                let set = QueueDo::Set {
+                    at_once: None,
+                    reserve: Some(share),
+                };
+                let told = match share {
+                    0 => say::queue::nothing_kept_back().to_owned(),
+                    share => say::queue::percent(share),
+                };
+                choice(menu, &cockpit, told, share == reserve, set)
+            })
+        })
+}
+
+fn choice(
+    menu: PopupMenu,
+    cockpit: &Entity<Cockpit>,
+    told: String,
+    is_it: bool,
+    wants: QueueDo,
+) -> PopupMenu {
+    let cockpit = cockpit.clone();
+    let item = PopupMenuItem::new(told).checked(is_it);
+    menu.item(item.on_click(move |_, _, cx| {
+        let wants = wants.clone();
+        cockpit.update(cx, |cockpit, cx| cockpit.tells_the_queue(wants, cx));
+    }))
+}
+
+fn said(head: &Head, cx: &App) -> (SharedString, Div) {
+    let theme = cx.theme();
+    let told = SharedString::from(head.told(time::now()));
+    let ink = match head.is_bright() {
+        true => theme.foreground,
+        false => theme.muted_foreground,
+    };
+    let line = div().min_w_0().type_body().tabular().text_color(ink);
+    (told, line)
+}
+
+fn stands_narrow(head: &Head, cockpit: &Entity<Cockpit>, cx: &App) -> impl IntoElement {
+    let (told, line) = said(head, cx);
+    let bar = head.bar.filter(|_| head.shows_a_bar());
+    let over = head.has_a_line_over().then(|| {
+        h_flex()
+            .w_full()
+            .h(size::ROW_XL)
+            .children(bar.map(|bar| used(bar, cx)))
+            .child(div().flex_1())
+            .children(what_to_press(head, cockpit, cx))
+    });
+    v_flex()
+        .id(ids::QUEUE_STANDS)
+        .role(Role::Status)
+        .aria_label(told.clone())
+        .w_full()
+        .pb(space::S2)
+        .when(over.is_none(), |stands| stands.pt(space::S2))
+        .children(over)
+        .child(
+            line.w_full()
+                .line_clamp(home::HEAD_LINES)
+                .child(told.clone())
+                .test_text(told),
+        )
+        .test_support()
+}
+
+fn stands(head: &Head, cockpit: &Entity<Cockpit>, cx: &App) -> impl IntoElement {
+    let (told, line) = said(head, cx);
+    let bar = head.bar.filter(|_| head.shows_a_bar());
+    h_flex()
+        .id(ids::QUEUE_STANDS)
+        .role(Role::Status)
+        .aria_label(told.clone())
+        .w_full()
+        .h(size::ROW_XL)
+        .gap(space::S3)
+        .children(bar.map(|bar| used(bar, cx)))
+        .child(line.truncate().child(told.clone()).test_text(told))
+        .children(what_to_press(head, cockpit, cx))
+        .test_support()
+}
+
+fn what_to_press(head: &Head, cockpit: &Entity<Cockpit>, cx: &App) -> Option<Button> {
+    let act = head.act().map(|act| button(act, cockpit, cx));
+    act.or_else(|| {
+        let (project, cockpit) = (head.opens()?, cockpit.clone());
+        let opens = Button::new(ids::QUEUE_OPENS_CLAUDE)
+            .small()
+            .label(say::queue::open_it_now())
+            .offered(cx.theme().foreground, cx)
+            .flex_none()
+            .on_click(move |_, window, cx| {
+                cockpit.update(cx, |cockpit, cx| {
+                    cockpit.opens_claude_in(project, window, cx)
+                });
+            });
+        Some(opens)
+    })
+}
+
+fn button(act: Act, cockpit: &Entity<Cockpit>, cx: &App) -> Button {
+    let (cockpit, ink) = (cockpit.clone(), cx.theme().foreground);
+    let button = Button::new(ids::QUEUE_ACT).small().label(act.label);
+    let button = match act.is_offered {
+        true => button.offered(ink, cx),
+        false => button.word(ink, cx),
+    };
+    button.flex_none().on_click(move |_, _, cx| {
+        let wants = act.wants.clone();
+        cockpit.update(cx, |cockpit, cx| cockpit.tells_the_queue(wants, cx));
+    })
+}
+
+fn used(bar: Bar, cx: &App) -> Div {
+    let theme = cx.theme();
+    let share = |percent: u8| {
+        let part = f32::from(percent.min(100)) / WHOLE;
+        relative(part)
+    };
+    div()
+        .relative()
+        .flex_none()
+        .w(home::USED)
+        .h(home::USED_LINE)
+        .rounded_full()
+        .bg(theme.border)
+        .child(
+            div()
+                .h_full()
+                .rounded_full()
+                .w(share(bar.used))
+                .bg(theme.muted_foreground),
+        )
+        .child(
+            div()
+                .absolute()
+                .left(share(bar.stops))
+                .top(-home::USED_LINE)
+                .w(layout::HAIRLINE)
+                .h(home::USED_LINE * 3.)
+                .bg(theme.foreground),
+        )
+}

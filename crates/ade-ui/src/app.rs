@@ -12,10 +12,11 @@ use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::layer::{Layer as _, SubscriberExt as _};
 use tracing_subscriber::util::SubscriberInitExt as _;
 
-use crate::closed::Part;
-use crate::cockpit::Cockpit;
+use crate::closed::{self, Part};
+use crate::cockpit::{Cockpit, Person};
 use crate::column_head;
 use crate::demo;
+use crate::demo_ground::DemoGround;
 use crate::glass;
 use crate::hearing::{Ear, Heard, Hears};
 use crate::instance;
@@ -102,7 +103,13 @@ pub fn run(launch: Launch) -> Result<()> {
     });
     let host = launch.bridge_home().zip(launch.store_path());
     let host = host.and_then(|(home, store)| {
-        terminals::link_to_the_host(runtime.handle(), &home, &store, &bus)
+        terminals::link_to_the_host(
+            runtime.handle(),
+            &home,
+            &store,
+            &bus,
+            closed::agents_outlive_the_window(),
+        )
     });
     let hearing = launch.bridge_home().map(|home| {
         let ear = Ear::new(runtime.handle(), bus.clone(), home);
@@ -238,6 +245,7 @@ fn connect(
     hearing: Option<(Result<Hears, String>, Ear)>,
     stored: Option<(Result<Stored, Shut>, Keeper)>,
     home: Option<PathBuf>,
+    (person, ground): (Option<Person>, Option<DemoGround>),
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -246,6 +254,8 @@ fn connect(
         if let Some(home) = home {
             cockpit.use_home(home, cx);
         }
+        cockpit.use_person(person);
+        cockpit.use_demo_ground(ground);
     });
     let kept = history::Kept::default();
     if let Some((stored, keeper)) = stored {
@@ -304,6 +314,10 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
     };
     let folders = launch.projects.clone();
     let home = launch.bridge_home();
+    let person = launch.person();
+    let ground = launch
+        .demo
+        .then(|| DemoGround::in_folder(&std::env::temp_dir()));
     let inbox = home.clone();
     let worktrees = launch.worktrees_home();
     let updates = launch.update_room();
@@ -368,7 +382,15 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         window.update(cx, |_, window, cx| {
             let cockpit = shell.read(cx).cockpit().clone();
             cockpit.update(cx, |cockpit, _| cockpit.use_worktrees(worktrees));
-            connect(&cockpit, hearing, stored.zip(keeper), home, window, cx);
+            connect(
+                &cockpit,
+                hearing,
+                stored.zip(keeper),
+                home,
+                (person, ground),
+                window,
+                cx,
+            );
             if let Some(updates) = updates {
                 release::begins_here(&cockpit, updates, window, cx);
                 news::soon(window, cx);

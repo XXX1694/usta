@@ -1,8 +1,10 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::{EarlierTitle, Project, ProjectId, SessionId, Spoken, TaskSession, time};
+use ade_core::{
+    Checkpoint, EarlierTitle, Project, ProjectId, SessionId, Spoken, TaskSession, time,
+};
 use ade_services::Server;
 use ade_words::{self as say, Tongue};
 use gpui_kit::assets::IconName;
@@ -11,7 +13,8 @@ use gpui_kit::{Action, App, SharedString};
 use super::face::Face;
 use super::rank::{Hit, Sought, ranked};
 use crate::closed::Part;
-use crate::cockpit::{Cockpit, HomeKey, SpokenPlace, sidebar_groups};
+use crate::cockpit::{Cockpit, HomeKey, SpokenPlace, hour, sidebar_groups};
+use crate::decisions;
 use crate::format::{age, home_path};
 use crate::marks::SHELL_ICON;
 use crate::panel::new_tab::told_of;
@@ -20,6 +23,7 @@ use crate::signal;
 
 const AT_REST: usize = 3;
 const SSH: &str = "ssh";
+const MOST_DECISIONS: usize = 5;
 
 type Act = fn() -> Box<dyn Action>;
 type Said = fn() -> &'static str;
@@ -33,7 +37,9 @@ pub enum Target {
     Server(String),
     Services,
     Connections,
+    Decision(ProjectId, PathBuf),
     More,
+    Back(SessionId, Rc<Checkpoint>),
 }
 
 pub struct Row {
@@ -161,6 +167,28 @@ pub(super) fn more_row() -> Row {
     found_in_a_talk(label, Target::More, Face::More)
 }
 
+pub(super) fn decided(cockpit: &Cockpit, typed: &str) -> Option<Section> {
+    let found = cockpit
+        .decisions()
+        .iter()
+        .filter(|kept| kept.decision.is_about(typed))
+        .take(MOST_DECISIONS)
+        .map(|kept| {
+            let label = kept.decision.title.clone();
+            let target = Target::Decision(kept.project, kept.decision.file.clone());
+            let face = Face::Decision {
+                project: project_of(cockpit, Some(kept.project)),
+                date: decisions::day_of(&kept.decision.date).into(),
+            };
+            Rc::new(found_in_a_talk(label, target, face))
+        });
+    let rows: Vec<Rc<Row>> = found.collect();
+    (!rows.is_empty()).then(|| Section {
+        title: say::knowledge::decisions(),
+        rows,
+    })
+}
+
 fn project_row(project: &Project, has_a_namesake: bool) -> Row {
     let folder = project.root.parent().unwrap_or(Path::new("/"));
     let also = say::commands::project_also().split(' ');
@@ -253,6 +281,25 @@ fn command_row(command: shortcuts::Command, of: Option<SessionId>) -> Row {
     }
 }
 
+fn back_rows(cockpit: &Cockpit) -> Vec<Row> {
+    let Some(session) = cockpit.shown_session() else {
+        return Vec::new();
+    };
+    let messages = cockpit.messages_to_go_back_to(session).into_iter();
+    let rows = messages.map(|(point, said)| {
+        let also = say::back::command_also().split(' ');
+        Row {
+            label: say::back::command_label(hour(point.taken_at)).into(),
+            keywords: also.map(SharedString::from).collect(),
+            target: Target::Back(session, Rc::new(point)),
+            face: Face::Message { said: said.into() },
+            other_names: Vec::new(),
+            at_rest: AtRest::Never,
+        }
+    });
+    rows.collect()
+}
+
 pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
     let projects = cockpit.state().projects();
     let has_a_namesake = |project: &Project| {
@@ -265,6 +312,7 @@ pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
     let commands = shortcuts::commands().into_iter();
     let commands = steps.chain(commands.map(|command| command_row(command, None)));
     let commands = commands.chain(page_rows(cockpit));
+    let commands = commands.chain(back_rows(cockpit));
     [
         (say::commands::sessions(), session_rows(cockpit)),
         (
@@ -288,9 +336,11 @@ impl Row {
         match &self.face {
             Face::Project { folder, .. } => folder.as_ref(),
             Face::Command { aside, .. } => aside.as_ref(),
+            Face::Message { said } => Some(said),
             Face::Session { project, .. }
             | Face::Earlier { project, .. }
-            | Face::Spoken { project, .. } => project.as_ref(),
+            | Face::Spoken { project, .. }
+            | Face::Decision { project, .. } => project.as_ref(),
             Face::Here { place, .. } => place.as_ref(),
             Face::More => None,
         }

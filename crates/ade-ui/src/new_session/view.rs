@@ -10,7 +10,7 @@ use super::place::usual_place;
 use super::{NewSessionForm, Place};
 use crate::cockpit::Choices;
 use crate::fault::Notice;
-use crate::folio::{blank, labelled, lines, measure, parted};
+use crate::folio::{blank, labelled, lines, parted};
 use crate::ids;
 use crate::page::hint;
 use crate::readiness::mend;
@@ -255,15 +255,14 @@ impl NewSessionForm {
         let cancel = Button::new(ids::NEW_SESSION_CANCEL)
             .label(say::new_session::cancel())
             .word(cx.theme().foreground, cx)
-            .mr(-press::PAD)
             .track_focus(&self.cancel_focus)
             .idle(cx, self.is_waiting())
             .on_click(cx.listener(|form, _, window, cx| form.cancel(window, cx)));
-        div()
-            .w_full()
-            .pl(measure::LABEL + measure::LABEL_GAP)
-            .pt(space::S1)
-            .child(parted(start, Some(cancel.into_any_element())))
+        let answers = match self.picks.is_some() {
+            true => h_flex().w_full().justify_end().child(cancel),
+            false => parted(start, Some(cancel.into_any_element())),
+        };
+        div().w_full().pt(space::S1).child(answers)
     }
 
     fn task_row(&self, cx: &App) -> Option<Div> {

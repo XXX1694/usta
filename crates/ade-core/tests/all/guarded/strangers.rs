@@ -93,7 +93,14 @@ fn text_of_others_comes_with_a_tracker_and_with_a_talk_on_github() {
         "gh issue view 12",
         "cd app && gh -R acme/shop issue list --json title,body",
         "gh search issues --repo acme/shop crash",
+        "gh pr view 5",
+        "gh pr view",
         "gh pr view 5 --comments",
+        "gh pr view 5 --json title,body",
+        "gh pr list --json number,body",
+        "gh issue list --author @me --json title,comments",
+        "gh issue list --author=@me --json=title,comments",
+        "gh pr list --author @me --json reviews",
         "gh api repos/acme/shop/issues/12/comments",
         "body=$(gh issue view 12 --json body)",
     ] {
@@ -101,8 +108,11 @@ fn text_of_others_comes_with_a_tracker_and_with_a_talk_on_github() {
         assert_eq!(told, Some(Strangers::place("GitHub")), "{command}");
     }
     for command in [
-        "gh pr view 5",
+        "gh pr view 5 --json state,mergeable",
         "gh pr checks 5",
+        "gh pr list",
+        "gh pr list --author @me --json title,body",
+        "gh search prs --author @me --json title,commentsCount",
         "ls issues",
         "gh run list",
         "gh issue list",

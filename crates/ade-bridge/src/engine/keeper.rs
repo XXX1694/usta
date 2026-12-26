@@ -9,6 +9,7 @@ use ade_core::{
     CheckpointNews, EventBus, GoBack, Moment, SessionId, TraceKind, TracePayload, WentBack,
 };
 use ade_git::{Checkpoints, GitError};
+use ade_words as say;
 use tokio::task::JoinHandle;
 
 use self::way_back::WayBack;
@@ -164,6 +165,7 @@ impl Live {
             return;
         }
         let folder = self.session.project_root.clone();
+        let mut row = self.trace(TraceKind::ToolCall, say::back::returned());
         let (wanted, bus, checks) = (wanted.clone(), bus.clone(), checks.clone());
         let last = self.hands.last.take();
         let way_back = WayBack::default();
@@ -185,16 +187,24 @@ impl Live {
                 if neighbours.at_work_beside(session).iter().any(shares) {
                     return Ok(None);
                 }
+                let points = kept.list()?;
+                let to = points.iter().find(|point| point.id == wanted.checkpoint);
+                let to = to.map(|point| point.taken_at);
                 let seen = wanted.seen.as_deref();
                 kept.go_back_as_seen(&wanted.checkpoint, seen, &wanted.leave)
-                    .map(Some)
+                    .map(|went| Some((went, to)))
             });
             let news = match going.await {
                 Ok(Ok(None)) => CheckpointNews::Refused {
                     reason: OTHERS_AT_WORK.to_owned(),
                 },
-                Ok(Ok(Some(went))) => {
+                Ok(Ok(Some((went, to)))) => {
                     checks.tell_of_files(session, Told::WentBack(fact(&went)));
+                    row.payload = TracePayload::WentBack {
+                        to: to.unwrap_or(went.saved.taken_at),
+                        before: went.saved.clone(),
+                    };
+                    bus.publish_trace(row.finished());
                     CheckpointNews::WentBack(went)
                 }
                 Ok(Err(error)) => CheckpointNews::Refused {

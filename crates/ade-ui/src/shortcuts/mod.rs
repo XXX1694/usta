@@ -8,10 +8,11 @@ use crate::closed;
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::shell::Shell;
 use crate::toasts::{self, Toast};
-use crate::{about, command_palette, new_session, projects, quit, release, sounds};
+use crate::{about, command_palette, new_session, new_task, projects, quit, release, sounds};
 
 const SOUNDS: &str = "sounds";
 
+mod bar;
 mod beside;
 mod command;
 mod ide;
@@ -21,6 +22,7 @@ mod refused;
 mod step;
 mod text;
 
+pub use bar::{ShowBar, ToggleBar};
 pub use beside::{CloseColumn, OpenBeside, PanelApart, ToTheLeft, ToTheRight};
 pub use command::{Command, commands, every_command, the_palette, titled};
 pub use ide::*;
@@ -36,6 +38,7 @@ actions!(
         Quit,
         ToggleTerminal,
         NewSession,
+        NewTask,
         OpenPalette,
         OpenSettings,
         LookForUpdate,
@@ -58,7 +61,8 @@ actions!(
         CycleMode,
         CycleModel,
         OpenEffort,
-        StopAgent
+        StopAgent,
+        SaveDecision
     ]
 );
 
@@ -66,6 +70,7 @@ fn usual_bindings() -> Vec<KeyBinding> {
     let own = [
         KeyBinding::new("cmd-q", Quit, None),
         KeyBinding::new("cmd-n", NewSession, None),
+        KeyBinding::new("cmd-shift-n", NewTask, None),
         KeyBinding::new("ctrl-`", ToggleTerminal, None),
         KeyBinding::new("cmd-k", OpenPalette, None),
         KeyBinding::new("cmd-,", OpenSettings, None),
@@ -87,6 +92,7 @@ fn usual_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-shift-.", StopAgent, None),
     ];
     own.into_iter()
+        .chain(bar::bindings())
         .chain(beside::bindings())
         .chain(ide::bindings())
         .chain(menu::bindings())
@@ -170,6 +176,7 @@ fn toggle_beside_the_chat(
 
 pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     let handle = window.window_handle();
+    bar::bind(shell, handle, cx);
     beside::bind(shell, handle, cx);
     ide::bind(shell, handle, cx);
     menu::bind(shell, handle, cx);
@@ -192,6 +199,10 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     on::<NewSession>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
         new_session::open(&cockpit, None, window, cx);
+    });
+    on::<NewTask>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        new_task::open(&cockpit, window, cx);
     });
     on::<OpenPalette>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
@@ -224,6 +235,10 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     on::<OpenEffort>(shell, handle, cx, |shell, window, cx| {
         let session = shell.read(cx).session().clone();
         session.update(cx, |session, cx| session.open_effort(window, cx));
+    });
+    on::<SaveDecision>(shell, handle, cx, |shell, window, cx| {
+        let session = shell.read(cx).session().clone();
+        session.update(cx, |session, cx| session.keep_the_last_decision(window, cx));
     });
     on::<StopAgent>(shell, handle, cx, |shell, _, cx| {
         let session = shell.read(cx).session().clone();

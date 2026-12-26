@@ -4,7 +4,10 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
-use ade_core::{BusEvent, Checkpoint, CheckpointNews, GoBack, Proof, TaskSession, WentBack};
+use ade_core::{
+    BusEvent, Checkpoint, CheckpointNews, GoBack, Moment, Proof, TaskSession, TracePayload,
+    WentBack,
+};
 use serde_json::{Value, json};
 
 use crate::support::{self, Rig, by, hook, report, rig, stop};
@@ -100,6 +103,14 @@ async fn a_message_remembers_the_files_and_the_person_can_bring_back_what_a_suba
         panic!("the files did not come back");
     };
     assert_eq!((to, written), (point.id, vec!["cart.rs".to_owned()]));
+    let row = rig.seen.iter().find_map(|event| match event {
+        BusEvent::Trace(row) => match &row.payload {
+            TracePayload::WentBack { to, before } => Some((*to, before.moment)),
+            _ => None,
+        },
+        _ => None,
+    });
+    assert_eq!(row, Some((point.taken_at, Moment::Saved)), "the feed tells");
     assert_eq!(std::fs::read_to_string(&cart).unwrap(), "one\n");
 
     rig.quiet().await;

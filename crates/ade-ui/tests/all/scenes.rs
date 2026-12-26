@@ -1,11 +1,12 @@
 use std::time::Duration;
 
-use ade_core::{AgentStatus, EventBus, Scene, SessionId, TimelineItem, time};
-use ade_ui::cockpit::{CenterView, Cockpit, PanelTab, Review};
+use ade_core::{AgentStatus, EventBus, GoBack, Scene, SessionId, TimelineItem, time};
+use ade_ui::cockpit::{BackStands, CenterView, Cockpit, PanelTab, Review};
 use ade_ui::{Shell, ids, stage};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
+use crate::support::pointer::bounds;
 use crate::support::wakeups::let_cards_rest;
 use crate::support::{cockpit, frame, open_on, wait_until};
 
@@ -107,6 +108,72 @@ fn the_chat_stands_still_until_it_is_told_to_move(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_task_given_at_once_stands_where_it_will_be_told(cx: &mut TestAppContext) {
+    let mut set = set(Scene::ChatSent, cx);
+    let id = set.shown();
+    let queued = |set: &mut Set<'_>| {
+        set.shell
+            .read_with(set.cx, |shell, cx| shell.session().read(cx).queued(id))
+    };
+    assert_eq!(queued(&mut set).len(), 1, "Claude Code is still starting");
+    assert!(set.sees(ids::SESSION_FIRST) && set.sees(ids::SESSION_STARTING));
+    assert!(!set.sees(ids::SESSION_QUESTION));
+    assert!(
+        !set.sees(ids::QUEUE),
+        "it is not said again above the field"
+    );
+    let words = |set: &mut Set<'_>, message| bounds(set.cx, ids::prompt(message)).unwrap();
+    let given = set.shell.read_with(set.cx, |shell, cx| {
+        shell.session().read(cx).given_first(id).unwrap()
+    });
+    set.later(300);
+    let stood = words(&mut set, given);
+    let caption = bounds(set.cx, ids::SESSION_FIRST_WAITS).unwrap();
+    assert!(caption.top() >= stood.bottom() && caption.left() == stood.left());
+
+    assert!(set.cue(), "Claude Code is there");
+    frame(set.cx);
+    assert!(queued(&mut set).is_empty());
+    wait_until(set.cx, "the message to be told", |cx| {
+        frame(cx);
+        cx.update(|window, _| window.try_find(ids::SESSION_FIRST).is_none())
+    });
+    assert_eq!(set.rows(), 1);
+    let told = set.cockpit.read_with(set.cx, |cockpit, _| {
+        cockpit.state().timeline(id).unwrap().items()[0].key()
+    });
+    assert_eq!(words(&mut set, told), stood, "nothing has moved");
+    assert!(!set.sees(ids::SESSION_FIRST_WAITS), "only this line goes");
+}
+
+#[gpui_kit::test]
+fn the_proof_of_a_turn_stands_at_the_button_of_the_commit(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Chat, cx);
+    let ready = set.cockpit.read_with(set.cx, |cockpit, _| {
+        let mut known = cockpit.state().sessions().iter();
+        let ready = known.find(|session| session.agent_status == AgentStatus::ReadyForReview);
+        ready.unwrap().id
+    });
+    set.cockpit.update(set.cx, |cockpit, cx| {
+        cockpit.show_panel(PanelTab::Changes, cx);
+        cockpit.open_session(ready, cx);
+    });
+    frame(set.cx);
+    assert!(set.sees(ids::CHANGES_PROOF));
+}
+
+#[gpui_kit::test]
+fn a_task_taken_back_leaves_the_question(cx: &mut TestAppContext) {
+    let mut set = set(Scene::ChatSent, cx);
+    let id = set.shown();
+    set.cx
+        .update(|window, cx| window.click(ids::queued_remove(id, 0), cx));
+    frame(set.cx);
+    assert!(!set.sees(ids::SESSION_FIRST));
+    assert!(set.sees(ids::SESSION_QUESTION));
+}
+
+#[gpui_kit::test]
 fn a_message_goes_into_the_chat_and_the_agent_carries_on(cx: &mut TestAppContext) {
     let mut set = set(Scene::ChatStart, cx);
     assert!(set.sees(ids::SESSION_BLANK));
@@ -204,4 +271,30 @@ fn the_phone_of_the_preview_is_live_and_takes_a_tap(cx: &mut TestAppContext) {
     wait_until(set.cx, "the tap to change the screen", |cx| {
         picture(cx) != first
     });
+}
+
+#[gpui_kit::test]
+fn the_messages_of_a_scene_can_be_gone_back_to(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Return, cx);
+    let id = set.shown();
+    let messages = set
+        .cockpit
+        .read_with(set.cx, |cockpit, _| cockpit.messages_to_go_back_to(id));
+    assert_eq!(messages.len(), 4, "{messages:?}");
+    let wanted = GoBack {
+        session_id: id,
+        checkpoint: messages[3].0.id.clone(),
+        seen: None,
+        leave: vec!["docs/notes.md".to_owned()],
+    };
+    let cockpit = set.cockpit.clone();
+    cockpit.update(set.cx, |cockpit, cx| cockpit.goes_back(wanted, cx));
+    wait_until(set.cx, "the files to go back", |cx| {
+        cockpit.read_with(cx, |cockpit, _| {
+            let stands = cockpit.how_the_return_stands(id);
+            matches!(stands, Some(BackStands::Went { .. }))
+        })
+    });
+    frame(set.cx);
+    assert!(set.sees(ids::SESSION_WENT_BACK));
 }

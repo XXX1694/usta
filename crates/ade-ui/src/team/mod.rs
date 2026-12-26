@@ -1,6 +1,5 @@
 mod around;
 mod ask;
-mod bars;
 mod body;
 mod eye;
 mod feed;
@@ -21,23 +20,24 @@ mod ring;
 mod rows;
 pub(crate) mod sample;
 mod scale;
-mod spots;
+mod score;
 mod telling;
 mod tree;
-mod view;
 mod who;
 mod whole;
 mod wires;
 mod words;
 
 use std::cell::Cell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::rc::Rc;
 
-use ade_core::{EventId, Picture, SessionId};
+use ade_core::{EventId, SessionId};
 use chrono::{DateTime, Utc};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Entity, ScrollHandle, Subscription, Task, TestSupportExt, Window, div};
+use gpui_kit::{
+    Bounds, Context, Entity, Pixels, ScrollHandle, Subscription, Task, TestSupportExt, Window, div,
+};
 
 use crate::cockpit::Cockpit;
 use crate::focus::Walk;
@@ -52,9 +52,6 @@ use opening::{Opening, Told};
 pub(crate) use plan::Place;
 use plan::Room;
 use plate::Plate;
-use spots::Leads;
-use view::Chosen;
-pub use view::View;
 use wires::Places;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -63,6 +60,8 @@ enum Only {
     Everyone,
     One(Option<EventId>),
 }
+
+type Track = Rc<Cell<Option<Bounds<Pixels>>>>;
 
 pub struct TeamView {
     cockpit: Entity<Cockpit>,
@@ -76,10 +75,10 @@ pub struct TeamView {
     walk: Walk<Place>,
     walked: bool,
     lit: Option<EventId>,
-    views: HashMap<SessionId, Chosen>,
-    leads: Leads,
+    was_a_score: bool,
+    is_held: bool,
+    track: Track,
     line: Line,
-    before: Option<Rc<Picture>>,
     told: Told,
     result: Option<Opening>,
     plate: Plate,
@@ -117,10 +116,10 @@ impl TeamView {
             walk: Walk::new(cx),
             walked: false,
             lit: None,
-            views: HashMap::new(),
-            leads: Leads::default(),
+            was_a_score: false,
+            is_held: false,
+            track: Track::default(),
             line: Line::default(),
-            before: None,
             told: Told::default(),
             result: None,
             plate: Plate::default(),
@@ -246,6 +245,7 @@ impl TeamView {
     }
 
     fn show_card(&mut self, card: EventId, window: &mut Window, cx: &mut Context<Self>) {
+        self.cockpit.update(cx, |cockpit, cx| cockpit.show_chat(cx));
         self.session
             .update(cx, |session, cx| session.reach_card(card, window, cx));
     }

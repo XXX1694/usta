@@ -4,17 +4,36 @@ use ade_words as say;
 use super::Entry;
 use crate::cockpit::HomeKey;
 use crate::names::short_title;
+use crate::queue::morning::{Night, When};
 use crate::signal::Sign;
 
 const NAME_IN_A_SENTENCE: usize = 24;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum About {
+    You,
+    Night,
+    Away,
+    Working,
+    Queue,
+    Ready,
+}
+
+pub(super) type Sentences = Vec<(About, String)>;
+
+pub(super) fn joined<'a>(sentences: impl Iterator<Item = &'a str>) -> String {
+    sentences.collect::<Vec<_>>().join(" ")
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Stand {
     pub(super) waiting: usize,
     pub(super) working: usize,
+    pub(super) queued: usize,
     pub(super) ready: usize,
     pub(super) the_ready_one: Option<String>,
     pub(super) away: News,
+    pub(super) night: Option<(Night, When)>,
     pub(super) is_empty: bool,
 }
 
@@ -63,47 +82,63 @@ fn name_in_a_sentence(session: &TaskSession) -> String {
 }
 
 impl Stand {
-    pub(super) fn of(entries: &[Entry]) -> Self {
+    pub(super) fn of(entries: &[Entry], queued: usize, night: Option<(Night, When)>) -> Self {
         let count = |key: HomeKey| entries.iter().filter(|entry| entry.section == key).count();
         let mut ready = entries
             .iter()
             .filter(|entry| entry.section == HomeKey::Review);
         let away = News::of(entries);
         Self {
-            waiting: count(HomeKey::NeedsYou) + away.failed,
+            waiting: count(HomeKey::NeedsYou)
+                + away.failed
+                + night.map_or(0, |(night, _)| night.failed),
             working: count(HomeKey::Working),
+            queued,
             ready: count(HomeKey::Review),
             the_ready_one: ready.next().map(|entry| name_in_a_sentence(&entry.session)),
             away,
-            is_empty: entries.is_empty(),
+            night,
+            is_empty: entries.is_empty() && queued == 0 && night.is_none(),
         }
     }
 
-    pub(super) fn said(&self, fits: impl Fn(&str) -> bool) -> (String, String) {
+    pub(super) fn said(&self, fits: impl Fn(&str) -> bool) -> Sentences {
         let named = self.told(true);
-        match fits(&[named.0.as_str(), &named.1].concat()) {
+        match fits(&joined(named.iter().map(|(_, said)| said.as_str()))) {
             true => named,
             false => self.told(false),
         }
     }
 
-    fn told(&self, is_named: bool) -> (String, String) {
+    fn told(&self, is_named: bool) -> Sentences {
         let the_ready_one = self.the_ready_one.as_deref().filter(|_| is_named);
         let first = match (self.waiting, self.is_empty) {
             (0, true) => say::home::nothing_is_running().to_owned(),
             (0, false) => say::home::nothing_needs_you().to_owned(),
             (many, _) => say::home::need_you(many),
         };
+        let first = (About::You, first);
+        if let Some((night, when)) = self.night {
+            return vec![first, (About::Night, night.told(when))];
+        }
         let working = (self.working > 0).then(|| say::home::at_work(self.working));
+        let away = self.away.told(is_named);
         let ready = match (self.ready, the_ready_one) {
+            _ if away.is_some() => None,
             (0, _) => None,
             (1, Some(name)) => Some(say::home::one_is_ready(name)),
             (many, _) => Some(say::home::are_ready(many)),
         };
-        let away = self.away.told(is_named);
-        let ready = ready.filter(|_| away.is_none());
-        let rest = away.into_iter().chain(working).chain(ready);
-        (first, rest.map(|part| format!(" {part}")).collect())
+        let queued = (self.queued > 0).then(|| say::queue::so_many_in_the_queue(self.queued));
+        let rest = [
+            (About::Away, away),
+            (About::Working, working),
+            (About::Queue, queued),
+            (About::Ready, ready),
+        ];
+        let rest = rest.into_iter();
+        let rest = rest.filter_map(|(about, said)| Some((about, said?)));
+        std::iter::once(first).chain(rest).collect()
     }
 }
 
@@ -113,19 +148,24 @@ mod tests {
 
     use super::*;
 
+    fn whole(sentences: &Sentences) -> String {
+        joined(sentences.iter().map(|(_, said)| said.as_str()))
+    }
+
     fn told_in(room: usize, stand: (usize, usize, usize), tongue: Tongue) -> String {
         let (waiting, working, ready) = stand;
         let stand = Stand {
             waiting,
             working,
+            queued: 0,
             ready,
             the_ready_one: Some("Rate limit headers".to_owned()),
             is_empty: waiting + working + ready == 0,
             away: News::default(),
+            night: None,
         };
         let fits = |whole: &str| whole.chars().count() <= room;
-        let (first, second) = said_in(tongue, || stand.said(fits));
-        first + &second
+        whole(&said_in(tongue, || stand.said(fits)))
     }
 
     #[test]
@@ -184,14 +224,15 @@ mod tests {
             let stand = Stand {
                 waiting,
                 working: 3,
+                queued: 0,
                 ready: 1,
                 the_ready_one: Some("Seen before".to_owned()),
                 away,
+                night: None,
                 is_empty: false,
             };
             let fits = |whole: &str| whole.chars().count() <= room;
-            let (first, second) = said_in(tongue, || stand.said(fits));
-            first + &second
+            whole(&said_in(tongue, || stand.said(fits)))
         };
         assert_eq!(
             told(3, news(2, 1), 200, Tongue::English),
@@ -212,6 +253,32 @@ mod tests {
         assert_eq!(
             told(1, news(0, 1), 200, Tongue::Russian),
             "Одна сессия ждёт вас. Пока вас не было, одна не вышла. Три в работе."
+        );
+    }
+
+    #[test]
+    fn after_a_night_the_sentence_is_short() {
+        let night = Night {
+            done: 3,
+            checked: 2,
+            failed: 1,
+            works: 4,
+            ..Night::default()
+        };
+        let stand = Stand {
+            waiting: 2,
+            working: 1,
+            queued: 3,
+            ready: 1,
+            the_ready_one: None,
+            away: News::default(),
+            night: Some((night, When::Overnight)),
+            is_empty: false,
+        };
+        let said = said_in(Tongue::Russian, || stand.said(|_| true));
+        assert_eq!(
+            whole(&said),
+            "Две сессии ждут вас. За ночь готово 3 из 8, проверено 2."
         );
     }
 }

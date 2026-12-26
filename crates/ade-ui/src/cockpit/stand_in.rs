@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::SessionId;
+use ade_git::CommitId;
 use ade_words as say;
 use gpui_kit::{App, Context, Task};
 use tokio::sync::mpsc::UnboundedSender;
@@ -11,18 +12,30 @@ use super::git::{GitView, Tracked};
 use super::review::{GitAction, GitNote};
 use super::{Availability, Change, Cockpit};
 
-const PRETENDED: &str = "5e1f00d";
+const PRETENDED: u32 = 64;
+
+pub(crate) fn pretended() -> CommitId {
+    CommitId::numbered(PRETENDED)
+}
+
+pub(crate) fn pretended_merge() -> CommitId {
+    CommitId::numbered(PRETENDED + 1)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ForTheStage {
     Prompt(SessionId, String),
-    Commit(SessionId),
+    Commit(SessionId, String),
+    Push(SessionId),
 }
 
 #[derive(Default)]
 pub(super) struct StandIns {
     sessions: HashSet<SessionId>,
     not_yet: HashSet<SessionId>,
+    commits: Vec<(SessionId, String)>,
+    walks: HashSet<SessionId>,
+    has_merged: bool,
     ear: Option<UnboundedSender<ForTheStage>>,
 }
 
@@ -36,6 +49,9 @@ impl Cockpit {
         self.stand_ins = StandIns {
             sessions: sessions.into_iter().collect(),
             not_yet: HashSet::new(),
+            commits: Vec::new(),
+            walks: HashSet::new(),
+            has_merged: false,
             ear: Some(ear),
         };
         self.watch = std::mem::take(&mut self.watch).stand_in();
@@ -45,6 +61,32 @@ impl Cockpit {
 
     pub fn stand_in_too(&mut self, session: SessionId, cx: &mut Context<Self>) {
         self.stand_ins.sessions.insert(session);
+        cx.notify();
+    }
+
+    pub(crate) fn pretended_commits(&self) -> impl Iterator<Item = (&str, &str)> {
+        let made = self.stand_ins.commits.iter();
+        made.filter_map(|(session, message)| {
+            let session = self.state.session(*session)?;
+            Some((session.branch.as_deref()?, message.as_str()))
+        })
+    }
+
+    pub(crate) fn has_pretended_a_merge(&self) -> bool {
+        self.stand_ins.has_merged
+    }
+
+    pub(crate) fn pretends_a_merge(&mut self, cx: &mut Context<Self>) {
+        self.stand_ins.has_merged = true;
+        cx.notify();
+    }
+
+    pub(crate) fn may_walk(&mut self, session: SessionId) {
+        self.stand_ins.walks.insert(session);
+    }
+
+    pub(crate) fn stand_in_starts(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        self.agent_started(session, cx);
         cx.notify();
     }
 
@@ -86,10 +128,15 @@ impl Cockpit {
             GitAction::Commit(_) if self.stand_ins.not_yet.contains(&session) => {
                 GitNote::said(say::demo::not_done_yet())
             }
-            GitAction::Commit(_) => {
-                self.tells_the_stage(ForTheStage::Commit(session));
+            GitAction::Commit(message) => {
+                self.tells_the_stage(ForTheStage::Commit(session, message.clone()));
+                self.stand_ins.commits.push((session, message.clone()));
                 cx.emit(Change::Committed(session));
-                GitNote::done(say::cockpit::committed_as(PRETENDED))
+                GitNote::done(say::cockpit::committed_as(pretended().short()))
+            }
+            GitAction::Push if self.stand_ins.walks.contains(&session) => {
+                self.tells_the_stage(ForTheStage::Push(session));
+                GitNote::done(say::cockpit::pushed())
             }
             _ => GitNote::said(say::window::this_is_demo_close()),
         };

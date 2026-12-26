@@ -1,6 +1,6 @@
 # Usta
 
-Usta is a native, GPU-accelerated Agentic Development Environment (ADE) written in Rust on GPUI Kit. The brain is the user's real interactive Claude Code CLI running in an embedded terminal dock; Usta surrounds it with a cross-project overview, a human-language activity feed, git review, live device / web / backend previews and deterministic gates. Usta observes the agent through Claude Code hooks, the status line, the transcript and git, and never types into an agent session on its own.
+Usta is a native, GPU-accelerated Agentic Development Environment (ADE) written in Rust on GPUI Kit. The brain is the user's real interactive Claude Code CLI running in an embedded terminal dock; Usta surrounds it with a cross-project overview, a human-language activity feed, git review, live device / web / backend previews and deterministic gates. Usta observes the agent through Claude Code hooks, the status line, the transcript and git, and on its own sends an agent only what a person put there or switched on before: the tasks of the queue, also by a schedule of theirs, one "continue" after a crash and after a limit, and the log of a failed check where the repair of a pull request was switched on. Nothing else, a test holds the list (`docs/VISION.md`, `ade-host/tests/all/ways.rs`).
 
 - Product vision: `docs/VISION.md`
 - Phases and acceptance criteria: `docs/ROADMAP.md`
@@ -24,7 +24,9 @@ cargo run -p ade-ui -- --smoke
 ./scripts/bundle-macos.sh
 ```
 
-`check.sh` is the whole check in one command: fmt, clippy without and with `driver`, every test once, smoke, and the sharp tests alone at the end. It goes on after a failure and writes what it found to `target/check/<commit>.txt`; with uncommitted changes the file is `uncommitted.txt`, because that is a check of no commit. GitHub runs the same script in three parts at once (`check.sh lint`, `crates`, `window`) for every push of a branch `super/**` and after every merge, after a quick look at the form and the words on Linux. A job that got no Mac is asked for again by `again.yml`.
+`check.sh` is the whole check in one command: fmt, clippy without and with `driver`, every test once, smoke, and the sharp tests alone at the end. It goes on after a failure and writes what it found to `target/check/<commit>.txt`; with uncommitted changes the file is `uncommitted.txt`, because that is a check of no commit. GitHub runs the same script in parts: a release branch, `beta` and a tag run all of it on Macs (`lint`, `crates`, `window`), a working branch `super/**` runs the window and most crates on Linux and asks for a Mac only for the crates that live there. A job that got no Mac is asked for again by `again.yml`.
+
+The window on Linux: `scripts/window-linux.sh` packs the built tests once and shares them out among machines. What only a Mac can tell stands name by name in `scripts/window-only-on-the-mac.txt`; the part `window-linux-list` fails when a name there is no test any more or passes without a Mac. A test that opens the clipboard, a font, Metal, a menu of macOS or a program of Apple belongs into that list, with the reason in the commit.
 
 `bundle-macos.sh` builds `target/bundle/Usta.app` and `Usta-<version>.dmg`. The bundle is a release build and opens a real window: an agent runs it only with `--smoke`.
 
@@ -59,6 +61,7 @@ The dev profile keeps no debug information and no incremental state, so a full r
 | `ade-draw` | Diagrams and charts of the chat, from text to a picture, without GPUI |
 | `ade-forge` | Pull requests, checks and issues of GitHub and GitLab, read and written through the person's own `gh` and `glab`; no tokens, no window |
 | `ade-files` | Files of the code editor, without GPUI: open and save without spoiling them, earlier versions, unsaved text, the race with the agent |
+| `ade-small` | Small jobs for a model of Ollama on this Mac: the client, the three jobs, their limits |
 | `ade-bench` | Tasks with a hidden check that measure the harness; not part of the app |
 
 Create a crate in the phase that first needs it. Never add empty placeholder crates. Dependencies flow toward `ade-core`; `ade-ui` is the only crate that depends on `gpui-kit`.

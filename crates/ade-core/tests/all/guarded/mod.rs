@@ -110,7 +110,7 @@ fn the_card_says_what_will_happen_and_where() {
         (
             "npx vercel --prod",
             "Wants to deploy to production. People may see this at once.",
-            "Хочет выкатить на production. Это сразу могут увидеть люди.",
+            "Хочет выкатить на боевой сервер. Это сразу могут увидеть люди.",
         ),
         (
             "RAILS_ENV=production rails db:migrate",
@@ -275,7 +275,16 @@ fn a_tool_that_cannot_be_undone_is_known_by_its_name() {
         assert_eq!(wish.weight(), Weight::Final);
     }
     for tool in [
+        "mcp__supabase__apply_migration",
+        "mcp__neon__run_migrations",
+    ] {
+        let guard = guard::by_name(tool).unwrap_or_else(|| panic!("{tool}"));
+        assert_eq!(guard.kind, Kind::Server, "{tool}");
+        assert_eq!(guard.act, Act::ChangeDatabase, "{tool}");
+    }
+    for tool in [
         "Bash",
+        "mcp__supabase__list_migrations",
         "mcp__usta__scenario_run",
         "mcp__github__get_pull_request",
         "mcp__github__list_deployments",

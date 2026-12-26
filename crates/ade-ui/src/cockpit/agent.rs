@@ -17,7 +17,7 @@ const SUBMIT_DELAY: Duration = Duration::from_millis(150);
 const ESCAPE: &str = "\u{1b}";
 const MENU_CLOSES: Duration = Duration::from_millis(250);
 
-const SCRIPT_NAME: &str = "usta-hook";
+pub(super) const SCRIPT_NAME: &str = "usta-hook";
 
 pub(super) fn lines_stay(project: ProjectId) -> Trouble {
     Trouble::new(
@@ -53,6 +53,7 @@ impl Cockpit {
         self.hooks = Some(installer);
         self.review_hooks(cx);
         self.look_at_the_ground(cx);
+        self.gives_the_outfit(cx);
     }
 
     pub fn hook_health(&self, project: ProjectId) -> Option<Health> {

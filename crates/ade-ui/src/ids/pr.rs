@@ -4,10 +4,12 @@ use super::scoped;
 
 pub const PR_SHEET: &str = "pr-sheet";
 pub const PR_PAGE: &str = "pr-page";
+pub const PR_HEADING: &str = "pr-heading";
 pub const PR_FILES: &str = "pr-files";
 pub const PR_STAT: &str = "pr-stat";
 pub const PR_BACK: &str = "pr-back";
 pub const PR_LOG: &str = "pr-log";
+pub const PR_STRIP: &str = "pr-strip";
 pub const PR_RUN_AGAIN: &str = "pr-run-again";
 pub const PR_PASSED: &str = "pr-passed";
 pub const PR_MORE_COMMENTS: &str = "pr-more-comments";

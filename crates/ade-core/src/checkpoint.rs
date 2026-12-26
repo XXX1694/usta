@@ -2,6 +2,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::ids::SessionId;
+use crate::proof::ProvenChange;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -56,6 +57,8 @@ pub struct Foreseen {
     pub come_again: Vec<String>,
     pub stay: Vec<(String, Stays)>,
     pub mine: Vec<Mine>,
+    #[serde(default)]
+    pub counts: Vec<ProvenChange>,
     pub knows_mine: bool,
     pub commits_stay: bool,
 }

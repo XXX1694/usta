@@ -86,11 +86,16 @@ impl Speech {
         }
     }
 
-    pub(super) fn flushes(&mut self, answer: oneshot::Sender<bool>) -> Vec<ToHost> {
+    pub(super) fn waited(&mut self) -> Vec<ToHost> {
         let mut said = Vec::new();
         while let Some(BusRecv::Event(event)) = self.leaves_now() {
             said.extend(self.letter(&event));
         }
+        said
+    }
+
+    pub(super) fn flushes(&mut self, answer: oneshot::Sender<bool>) -> Vec<ToHost> {
+        let mut said = self.waited();
         said.push(self.asks(StoreAsk::Flush, Answer::Flushed(answer)));
         said
     }
@@ -169,6 +174,18 @@ impl Speech {
         if words.peek().is_some() {
             self.tells.lost.send_modify(|lost| lost.extend(words));
         }
+    }
+
+    pub(super) fn is_shut(&self, trouble: StoreTrouble, said: &str) {
+        self.learns(LedgerIs::Shut(NotWritten {
+            trouble,
+            is_damage: false,
+            said: said.to_owned(),
+        }));
+    }
+
+    pub(super) fn waits_for_another(&self) {
+        self.learns(LedgerIs::Opening { copies: false });
     }
 
     fn learns(&self, ledger: LedgerIs) {

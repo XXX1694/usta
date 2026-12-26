@@ -97,6 +97,13 @@ pub fn every_command() -> Vec<Command> {
         ),
         command(
             FOR_EVERYBODY,
+            say::queue::new_task,
+            IconName::ListPlus,
+            say::queue::new_task_also,
+            || Box::new(NewTask),
+        ),
+        command(
+            FOR_EVERYBODY,
             say::commands::next_needs_you,
             IconName::Bell,
             say::commands::next_needs_you_also,
@@ -150,6 +157,13 @@ pub fn every_command() -> Vec<Command> {
             IconName::Square,
             say::commands::stop_agent_also,
             || Box::new(StopAgent),
+        ),
+        command(
+            FOR_EVERYBODY,
+            say::knowledge::save_a_decision,
+            IconName::Bookmark,
+            say::knowledge::save_a_decision_also,
+            || Box::new(SaveDecision),
         ),
         command(
             FOR_EVERYBODY,
@@ -266,5 +280,6 @@ pub fn every_command() -> Vec<Command> {
     ];
     let more = ide::commands().into_iter().chain(text::commands());
     let more = beside::commands().into_iter().chain(more);
+    let more = bar::commands().into_iter().chain(more);
     all.into_iter().chain(more).collect()
 }

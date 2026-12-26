@@ -57,6 +57,10 @@ pub(crate) struct Look {
 
 fn second_line(row: &Row, look: Look, window: &Window, cx: &App) -> AnyElement {
     let theme = cx.theme();
+    let quiet = match look.selected || look.near {
+        true => fill::idle_lit(cx),
+        false => fill::idle(cx),
+    };
     let sign = row.line.sign;
     let is_narrow = look.sidebar < layout::SIDEBAR_NARROW;
     let steps = row.line.steps.filter(|_| !is_narrow || sign.works());
@@ -70,7 +74,7 @@ fn second_line(row: &Row, look: Look, window: &Window, cx: &App) -> AnyElement {
             .flex_none()
             .type_caption()
             .tabular()
-            .text_color(theme.muted_foreground)
+            .text_color(quiet)
             .child(figures(ids::steps_of(PLACE, row.session.id), steps.clone()))
             .test_text(steps)
     });
@@ -80,7 +84,7 @@ fn second_line(row: &Row, look: Look, window: &Window, cx: &App) -> AnyElement {
         .gap(space::S2)
         .text_color(match sign.needs_me() {
             true => theme.foreground,
-            false => theme.muted_foreground,
+            false => quiet,
         })
         .child(
             div()
@@ -105,18 +109,19 @@ pub(crate) fn words(
 ) -> Stateful<Div> {
     let (session, line) = (&row.session, &row.line);
     let theme = cx.theme();
-    let is_lit = look.selected || line.sign != Sign::Ended;
+    let is_bright = look.selected || line.sign.needs_me();
     let has_an_age = !session.is_active() && !look.near;
     let age = has_an_age.then(|| ended_age(session, now, cx));
     let title = h_flex()
         .w_full()
         .min_w_0()
         .gap(space::S2)
-        .text_color(match is_lit {
-            true => theme.foreground,
-            false => theme.muted_foreground,
+        .text_color(match line.sign {
+            _ if is_bright => theme.foreground,
+            Sign::Ended => theme.muted_foreground,
+            _ => fill::control(cx),
         })
-        .when(is_lit, |title| title.font_medium())
+        .when(is_bright, |title| title.font_medium())
         .child(mark(session, line.sign, look.selected, PLACE))
         .child(
             div()
@@ -203,15 +208,15 @@ impl Sidebar {
             false => mix(cx.theme().background, fill::hover(cx), toc::HOVERED),
         };
         let more = (self.pointed == Some(id)).then(|| self.more(id, near, under));
+        let told = Told::when_asked(id, shown.name.clone(), &self.cockpit);
         let cockpit = self.cockpit.read(cx);
-        let told = Told::of(session, line, cockpit);
         let look = Look {
             selected,
             near: near || self.over == Some(id),
             in_a_pair: cockpit.beside_shown().is_some() && cockpit.has_a_column(id),
             sidebar: cockpit.fit_widths().sidebar,
         };
-        let words = words(shown, look, now, window, cx).tooltip(told.card());
+        let words = words(shown, look, now, window, cx).tooltip(told);
         let menu = session_menu::menu(&self.cockpit, id);
         let carried = CarriedSession {
             id,

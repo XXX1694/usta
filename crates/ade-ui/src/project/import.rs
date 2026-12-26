@@ -15,7 +15,7 @@ use crate::cockpit::CenterView;
 use crate::folio::{blank, measure, parted};
 use crate::ids;
 use crate::page::Leaf;
-use crate::tokens::{Type, leaf as paper, press, space};
+use crate::tokens::{Type, leaf as paper, space};
 use crate::words::Words as _;
 
 fn file_name(draft: &Draft) -> String {
@@ -176,15 +176,10 @@ fn draft_row(row: &DraftRow, leaf: Leaf, cx: &Context<ProjectView>) -> impl Into
                 this.include_draft(&toggled, *include, cx);
             })),
     );
-    let (beside, over) = if leaf.annotated() {
-        (Some(tick), None)
-    } else {
-        (None, Some(tick))
-    };
     let body = v_flex()
         .w_full()
         .gap(space::S1)
-        .children(over)
+        .child(tick)
         .child(
             div()
                 .w(measure::NAME)
@@ -194,7 +189,7 @@ fn draft_row(row: &DraftRow, leaf: Leaf, cx: &Context<ProjectView>) -> impl Into
             blank(ids::import_description(&source), &row.description)
                 .named(say::project::description()),
         );
-    leaf.row(beside, body)
+    leaf.row(body)
         .id(ids::import_row(&source))
         .pt(space::S6)
         .test_support()
@@ -216,17 +211,16 @@ pub(super) fn import(
     let cancel = Button::new(ids::IMPORT_CANCEL)
         .label(say::common::cancel())
         .word(cx.theme().foreground, cx)
-        .mr(-press::PAD)
         .on_click(cx.listener(|this, _, _, cx| this.close_kit_form(cx)));
     let head = div()
         .type_title()
         .child(say::project::import_prompts_as_skills());
     v_flex()
         .w_full()
-        .child(leaf.row(None, head).pt(paper::SECTION))
+        .child(leaf.row(head).pt(paper::SECTION))
         .children(rows.iter().map(|row| draft_row(row, leaf, cx)))
         .child(
-            leaf.row(None, parted(save, Some(cancel.into_any_element())))
+            leaf.row(parted(save, Some(cancel.into_any_element())))
                 .pt(space::S6),
         )
         .into_any_element()
