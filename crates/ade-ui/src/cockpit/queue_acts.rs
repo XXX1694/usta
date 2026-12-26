@@ -7,6 +7,11 @@ use crate::tokens::waits;
 
 const REFUSED: &str = "queue-refused";
 
+pub(super) struct Leaving {
+    was_on: bool,
+    _then: Task<()>,
+}
+
 pub(crate) fn why_refused(why: DraftRefused) -> &'static str {
     match why {
         DraftRefused::Begun => say::queue::refused_begun(),
@@ -16,6 +21,7 @@ pub(crate) fn why_refused(why: DraftRefused) -> &'static str {
         DraftRefused::Circle => say::queue::refused_circle(),
         DraftRefused::HoldsAKey => say::queue::schedule_holds_no_key(),
         DraftRefused::StillGoes => say::queue::refused_still_goes(),
+        DraftRefused::NotKept => say::queue::refused_not_kept(),
         DraftRefused::Unknown | DraftRefused::OtherProject | DraftRefused::NotAfterItsCopy => {
             say::queue::refused_unknown()
         }
@@ -78,6 +84,14 @@ impl Cockpit {
     }
 
     pub fn takes_off_the_schedule(&mut self, id: RoutineId, cx: &mut Context<Self>) {
+        if self.is_leaving_its_schedule(id) {
+            return;
+        }
+        let known = self.state.queue().routine(id);
+        let was_on = known.is_some_and(|routine| routine.is_on);
+        if was_on {
+            self.tells_the_queue(QueueDo::Routine(RoutineDo::Turn(id, false)), cx);
+        }
         let leaves: Task<()> = cx.spawn(async move |this, cx| {
             let waits = cx.background_executor().timer(waits::TASK_MAY_COME_BACK);
             waits.await;
@@ -87,12 +101,19 @@ impl Cockpit {
                 cx.notify();
             });
         });
-        self.at_the_host.off_the_schedule.insert(id, leaves);
+        let leaving = Leaving {
+            was_on,
+            _then: leaves,
+        };
+        self.at_the_host.off_the_schedule.insert(id, leaving);
         cx.notify();
     }
 
     pub fn keeps_its_schedule(&mut self, id: RoutineId, cx: &mut Context<Self>) {
-        self.at_the_host.off_the_schedule.remove(&id);
+        let kept = self.at_the_host.off_the_schedule.remove(&id);
+        if kept.is_some_and(|leaving| leaving.was_on) {
+            self.tells_the_queue(QueueDo::Routine(RoutineDo::Turn(id, true)), cx);
+        }
         cx.notify();
     }
 
