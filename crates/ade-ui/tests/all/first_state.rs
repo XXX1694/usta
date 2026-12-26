@@ -99,6 +99,7 @@ fn the_word_to_go_on_is_an_event_and_not_a_message(cx: &mut TestAppContext) {
     let (asked_id, id) = (asked.id, goes_on.id);
     let events = [asked, goes_on].map(|event| BusEvent::Trace(Arc::new(event)));
     feed(&shell, cx, events.into());
+    live_for(GONE * 2, cx);
     frame(cx);
     cx.update(|window, _| {
         assert!(window.try_find(ids::prompt(asked_id)).is_some());
