@@ -30,6 +30,7 @@ async fn takes_no_answer(door: UnixListener) {
         refused: Vec::new(),
         ledger: Default::default(),
         leaves_somebody: false,
+        guests: 0,
     };
     let challenge = Challenge {
         number: "7f".to_owned(),

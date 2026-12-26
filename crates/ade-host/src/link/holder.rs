@@ -15,12 +15,13 @@ use super::ends::{Ends, held};
 use super::lent::Lent;
 use super::queue::Queue;
 use super::speech::{Answer, Speech};
+use super::there::There;
 use super::unsaid::Unsaid;
 use crate::frame::{Frame, LONGEST_TYPED};
 use crate::place::Place;
 use crate::serve::BUILD;
 use crate::start::{StartError, enter};
-use crate::wire::{Hello, Outfit, PROTOCOL, Seen, Spawn, ToHost, ToWindow, Welcome, When};
+use crate::wire::{Hello, Outfit, PROTOCOL, Spawn, ToHost, ToWindow, Welcome, When};
 
 const FIRST_PAUSE: Duration = Duration::from_millis(100);
 const LONGEST_PAUSE: Duration = Duration::from_secs(5);
@@ -48,7 +49,7 @@ pub(super) struct Holder {
     pub(super) given: mpsc::UnboundedReceiver<Order>,
     pub(super) flushed: mpsc::UnboundedReceiver<oneshot::Sender<bool>>,
     pub(super) tells: watch::Sender<Option<String>>,
-    pub(super) tells_there: watch::Sender<Option<Vec<Seen>>>,
+    pub(super) tells_there: watch::Sender<Option<There>>,
     pub(super) speech: Speech,
     pub(super) lent: Lent,
     pub(super) is_back: bool,
@@ -149,7 +150,7 @@ impl Holder {
             self.speech.missed(1);
         }
         self.tells_there
-            .send_replace(Some(welcome.terminals.clone()));
+            .send_replace(Some(There::told_by(&welcome)));
         for said in self.speech.begins_again(&welcome) {
             says(&mut to, &said).await?;
         }
@@ -337,15 +338,19 @@ impl Holder {
             }
             ToWindow::Exited(terminal, end) => {
                 self.tells_there.send_modify(|there| {
-                    let mut there = there.iter_mut().flatten();
-                    if let Some(seen) = there.find(|seen| seen.terminal == terminal) {
-                        seen.ended = Some(end);
+                    if let Some(there) = there {
+                        there.has_ended(terminal, end);
                     }
                 });
                 if let Some(kept) = ends.get(&terminal) {
                     kept.end.ended(end.code, end.signal);
                 }
             }
+            ToWindow::Guests(count) => self.tells_there.send_modify(|there| {
+                if let Some(there) = there {
+                    there.guests = count;
+                }
+            }),
             ToWindow::Refused(refusal) if refusal.event.is_some() => {
                 self.speech.hears(ToWindow::Refused(refusal));
             }

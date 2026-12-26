@@ -83,7 +83,10 @@ impl Staying {
         for session in view.state().sessions() {
             let has_its_agent = view.has_agent(session.id, cx);
             let running = terminals.running_in(session.id, cx);
-            let running = running.max(usize::from(has_its_agent));
+            let running = match view.has_a_guest(session.id) {
+                true => running,
+                false => running.max(usize::from(has_its_agent)),
+            };
             staying.adds(session, running, has_its_agent);
         }
         staying
