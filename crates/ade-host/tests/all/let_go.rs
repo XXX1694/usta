@@ -20,7 +20,8 @@ fn is_only_ready(yard: &Yard, session: SessionId) -> bool {
     known.was_let_go() && known.trouble.is_none() && known.attention.is_none()
 }
 
-async fn is_done(yard: &mut Yard, draft: QueueDraft) -> SessionId {
+async fn is_done(yard: &mut Yard, text: &str) -> SessionId {
+    let draft = yard.draft(text);
     let id = yard.adds(draft).await;
     let done = yard.is_in(id, QueueStep::Done).await;
     done.session_id.unwrap()
@@ -44,7 +45,7 @@ async fn who_is_done_is_let_go_and_is_only_ready_in_the_morning() {
     let mut yard = Yard::opens().await;
     let mut sessions = Vec::new();
     for text in ["plain work", "it hangs up on its own"] {
-        let session = is_done(&mut yard, yard.draft(text)).await;
+        let session = is_done(&mut yard, text).await;
         let agent = yard.terminal_of(session).await.unwrap();
         yard.window.attaches(agent).await;
         sessions.push(session);
@@ -86,7 +87,7 @@ async fn who_gives_the_copy_to_the_next_task_is_ready_and_did_not_fall() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_host_that_stops_lets_go_of_who_is_done_and_cuts_who_works() {
     let mut yard = Yard::opens().await;
-    let done = is_done(&mut yard, yard.draft("plain work")).await;
+    let done = is_done(&mut yard, "plain work").await;
     let works = yard.adds(yard.draft("it broods")).await;
     let works = yard.is_in(works, QueueStep::Working).await;
     let works = works.session_id.unwrap();
