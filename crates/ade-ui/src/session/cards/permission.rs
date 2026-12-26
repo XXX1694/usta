@@ -227,7 +227,9 @@ pub(in super::super) fn permission(
             this.reply_if_meant(id, Some(click), reply, window, cx);
         }))
     };
-    let answers = actions(&asks, held, cx).into_iter().map(given);
+    let answers = actions(&asks, held, cx).into_iter();
+    let (lasting, now): (Vec<_>, Vec<_>) =
+        answers.partition(|(decision, _)| *decision == PermissionDecision::AllowAlways);
     let says = says(id, held.says, sent, cx).on_click(
         cx.listener(move |this, _: &ClickEvent, window, cx| this.say_instead(id, window, cx)),
     );
@@ -244,7 +246,9 @@ pub(in super::super) fn permission(
     let (footer, terminal) = if moved {
         (terminal.into_iter().collect(), None)
     } else {
-        let all = answers.chain([says]).chain(auto.map(given)).chain(trusts);
+        let now = now.into_iter().map(given).chain([says]);
+        let all = now.chain(auto.map(given)).chain(trusts);
+        let all = all.chain(lasting.into_iter().map(given));
         (all.collect(), terminal)
     };
     let sign = sign_of(&asker, id, cx);

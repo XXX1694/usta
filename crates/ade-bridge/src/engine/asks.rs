@@ -1,7 +1,7 @@
 use ade_core::deeds::{self, Tense};
 use ade_core::{
-    Ability, AgentKind, EventBus, Fact, Line, PermissionDecision, QuestionAnswer, Settled,
-    TraceEvent, TraceKind, TracePayload,
+    Ability, EventBus, Fact, Line, PermissionDecision, QuestionAnswer, Settled, TraceEvent,
+    TraceKind, TracePayload,
 };
 use ade_words::Told;
 use serde_json::Value;
@@ -149,10 +149,7 @@ impl Live {
                     asked.always = always::meaning(&[accepting_edits()]);
                 } else {
                     asked = asked.wishing(wish.clone());
-                    let is_a_guest = self.session.agent == AgentKind::Acp;
-                    if !(is_a_guest && permission_suggestions.is_empty()) {
-                        asked.always = always::meaning(&permission_suggestions);
-                    }
+                    asked.always = always::meaning(&permission_suggestions);
                     asked.lasting = always::brief(&permission_suggestions);
                 }
                 asked.in_terminal = is_shown;

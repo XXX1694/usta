@@ -30,6 +30,7 @@ mod splits;
 mod splits_crew;
 mod squad;
 mod teller;
+mod tongue;
 mod variants;
 mod visitors;
 mod why;

@@ -94,6 +94,14 @@ impl Unfolded {
         self.0.contains(&key)
     }
 
+    fn opens(&mut self, keys: impl IntoIterator<Item = Fold>) {
+        for key in keys {
+            if !self.has(key) {
+                self.0.push(key);
+            }
+        }
+    }
+
     pub(super) fn turn(&mut self, key: Fold) {
         match self.0.iter().position(|known| *known == key) {
             Some(at) => {
@@ -248,7 +256,11 @@ pub(super) fn items(
     window: &mut Window,
     cx: &mut App,
 ) -> Vec<Item> {
-    let unfolded = Unfolded(Unfolded::kept(window, cx).read(cx).0.clone());
+    let kept = Unfolded::kept(window, cx);
+    if cockpit.update(cx, |cockpit, _| cockpit.takes_the_unfolding()) {
+        kept.update(cx, |kept, _| kept.opens([Fold::Queue, Fold::Routines]));
+    }
+    let unfolded = Unfolded(kept.read(cx).0.clone());
     let mut sections = named(entries, columns, window, cx);
     let mut taken = |key: HomeKey| -> Vec<(Entry, SharedString)> {
         let all = std::mem::take(&mut sections).into_iter();

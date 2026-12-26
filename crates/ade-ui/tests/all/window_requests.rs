@@ -200,13 +200,41 @@ fn a_short_rule_stands_on_the_button_and_is_read_out_whole(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
-fn a_card_without_a_lasting_rule_has_no_line_about_it(cx: &mut TestAppContext) {
-    let asked = Asked::new(AskedKind::Command, "rm -r build");
-    let (stage, cx) = stage(cx, permission(asked));
-    cx.update(|window, _| {
-        let lasting = ids::permission_action(stage.card, "lasting");
-        assert!(window.try_find(lasting).is_none());
-    });
+fn a_card_with_nothing_to_remember_does_not_offer_to_remember_it(cx: &mut TestAppContext) {
+    let of_an_older_host = "allows this once, Claude Code offers nothing to remember here";
+    for told in [None, Some(of_an_older_host)] {
+        let mut asked = Asked::new(AskedKind::Command, "npm install --save-dev prettier");
+        asked.always = told.into_iter().map(str::to_owned).collect();
+        let (stage, cx) = stage(cx, permission(asked));
+        cx.update(|window, _| {
+            let action = |action| window.try_find(ids::permission_action(stage.card, action));
+            for there in ["allow", "deny", "says"] {
+                assert!(action(there).is_some(), "{there}");
+            }
+            for gone in ["always", "lasting"] {
+                assert!(action(gone).is_none(), "{gone}, {told:?}");
+            }
+        });
+    }
+}
+
+#[gpui_kit::test]
+fn the_other_answers_stand_still_when_there_is_something_to_remember(cx: &mut TestAppContext) {
+    let mut seen = Vec::new();
+    for rules in [vec![], vec!["allows it without asking".to_owned()]] {
+        let mut asked = Asked::new(AskedKind::Command, "npm install");
+        asked.always = rules;
+        let (stage, cx) = stage(cx, permission(asked));
+        cx.simulate_resize(size(px(1440.), px(900.)));
+        frame(cx);
+        seen.push(cx.update(|window, _| {
+            ["allow", "deny", "says"].map(|action| {
+                let button = window.find(ids::permission_action(stage.card, action));
+                (button.bounds().left(), button.bounds().right())
+            })
+        }));
+    }
+    assert_eq!(seen[0], seen[1]);
 }
 
 #[gpui_kit::test]

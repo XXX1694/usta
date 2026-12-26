@@ -320,10 +320,6 @@ with = ["cell"]
 en = "Replaces cell {cell}"
 ru = "Заменит ячейку {cell}"
 
-[nothing_to_remember]
-en = "allows this once, Claude Code offers nothing to remember here"
-ru = "разрешает один раз, запомнить здесь Claude Code ничего не предлагает"
-
 [changes_an_unknown_setting]
 en = "changes a permission setting Usta does not know"
 ru = "меняет настройку разрешений, которую Usta не знает"

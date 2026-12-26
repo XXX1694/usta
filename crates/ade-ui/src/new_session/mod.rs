@@ -90,6 +90,7 @@ pub fn open(
         return;
     }
     let form = cx.new(|cx| NewSessionForm::new(cockpit.clone(), project, window, cx));
+    start::by_itself(&form, window, cx);
     show(form, window, cx);
 }
 

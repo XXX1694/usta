@@ -71,6 +71,7 @@ impl Row {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Holds {
     pub(super) live: bool,
+    pub(super) folded: usize,
     pub(super) earlier: usize,
     pub(super) open: bool,
     pub(super) all: bool,
@@ -153,17 +154,20 @@ impl Sidebar {
         })
     }
 
-    pub(super) fn holds(&self, project: ProjectId, live: bool, cx: &App) -> Holds {
+    pub(super) fn holds(&self, project: ProjectId, live: usize, cx: &App) -> Holds {
         let view = self.cockpit.read(cx);
         let counts = [false, true].map(|archived| view.earlier_count(project, archived));
         let all = view.earlier_unfolded(project, false);
+        let earlier = counts.iter().sum();
+        let (folded, open) = match live {
+            0 => (earlier, all),
+            live => (live, !self.is_collapsed(GroupKey::Project(project))),
+        };
         Holds {
-            live,
-            earlier: counts.iter().sum(),
-            open: match live {
-                true => !self.is_collapsed(GroupKey::Project(project)),
-                false => all,
-            },
+            live: live > 0,
+            folded: if open { 0 } else { folded },
+            earlier,
+            open,
             all,
         }
     }
@@ -182,7 +186,7 @@ impl Sidebar {
 
     fn inside(&self, project: &Project, live: &[Arc<TaskSession>], cx: &App) -> Vec<Line> {
         let id = project.id;
-        let holds = self.holds(id, !live.is_empty(), cx);
+        let holds = self.holds(id, live.len(), cx);
         if !holds.open {
             return Vec::new();
         }
@@ -263,7 +267,7 @@ impl Sidebar {
                     let Some(project) = view.state().project(id).cloned() else {
                         continue;
                     };
-                    let holds = self.holds(id, !sessions.is_empty(), cx);
+                    let holds = self.holds(id, sessions.len(), cx);
                     let inside = self.inside(&project, &sessions, cx);
                     let lines = std::iter::once(Line::Project { project, holds }).chain(inside);
                     let is_quiet = !holds.live && self.is_quiet(id, cx);
@@ -312,11 +316,10 @@ impl Sidebar {
         }
     }
 
-    pub(super) fn has_live(&self, project: ProjectId, cx: &App) -> bool {
-        let view = self.cockpit.read(cx);
-        let groups = view.listed_groups();
-        groups
-            .iter()
-            .any(|group| group.key == GroupKey::Project(project) && !group.sessions.is_empty())
+    pub(super) fn live_in(&self, project: ProjectId, cx: &App) -> usize {
+        let groups = self.cockpit.read(cx).listed_groups();
+        let mut groups = groups.iter();
+        let own = groups.find(|group| group.key == GroupKey::Project(project));
+        own.map_or(0, |group| group.sessions.len())
     }
 }

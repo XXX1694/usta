@@ -23,8 +23,7 @@ const CELLS: [Template; 3] = [
     |cell| say::cards::inserts_a_cell_after(cell),
     |cell| say::cards::replaces_the_cell(cell),
 ];
-const WHOLE: [Phrase; 5] = [
-    say::cards::nothing_to_remember,
+const WHOLE: [Phrase; 4] = [
     say::cards::changes_an_unknown_setting,
     say::cards::accepts_every_edit,
     say::cards::allows_everything,
@@ -146,6 +145,11 @@ pub(super) fn lasting(told: &str) -> String {
 pub(super) fn rules(asked: &Asked) -> String {
     let rules = asked.always.iter().map(|rule| lasting(rule));
     rules.collect::<Vec<_>>().join("; ")
+}
+
+pub(super) fn is_remembered(asked: &Asked) -> bool {
+    let by_an_older_host = |rule: &String| rule.starts_with("allows this once, ");
+    !asked.always.is_empty() && !asked.always.iter().any(by_an_older_host)
 }
 
 pub(super) fn is_about_edits(asked: &Asked) -> bool {

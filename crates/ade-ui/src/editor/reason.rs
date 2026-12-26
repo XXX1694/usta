@@ -71,8 +71,9 @@ pub(super) fn reason(
         .id(ids::CODE_REASON)
         .flex_none()
         .w_full()
-        .h(size::ROW)
+        .min_h(size::ROW)
         .px(space::S4)
+        .py(space::S1)
         .gap(space::S2)
         .bg(fill::inset(cx))
         .children(waits)
@@ -80,7 +81,6 @@ pub(super) fn reason(
             div()
                 .flex_1()
                 .min_w_0()
-                .truncate()
                 .type_meta()
                 .text_color(cx.theme().foreground)
                 .child(told.words),

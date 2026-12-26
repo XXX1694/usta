@@ -1,10 +1,11 @@
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::{App, Context, Entity, MouseDownEvent, Subscription, Window};
+use gpui_kit::{App, Context, Entity, KeyDownEvent, MouseDownEvent, Subscription, Window};
 
 use super::Shell;
-use crate::cockpit::Cockpit;
+use crate::cockpit::{CenterView, Cockpit};
 use crate::command_palette;
 
+const FIELD: &str = "Input";
 const LOOKS_AROUND: [&str; 7] = ["up", "down", "pageup", "pagedown", "home", "end", "tab"];
 
 impl Shell {
@@ -30,6 +31,28 @@ impl Shell {
                 command_palette::open_asking(&cockpit, words, window, cx);
             }
         })
+    }
+
+    pub(super) fn leaves_the_settings(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let key = &event.keystroke;
+        let is_asked = key.key == "escape" && !key.modifiers.modified() && !event.is_held;
+        if !is_asked || self.cockpit.read(cx).view() != CenterView::Settings {
+            return;
+        }
+        cx.stop_propagation();
+        let is_writing = window.context_stack().iter().any(|it| it.contains(FIELD));
+        if is_writing {
+            let page = self.cockpit.read(cx).page_focus().clone();
+            window.focus(&page, cx);
+        } else {
+            self.cockpit
+                .update(cx, |cockpit, cx| cockpit.leave_settings(cx));
+        }
     }
 
     pub(super) fn stays_here(

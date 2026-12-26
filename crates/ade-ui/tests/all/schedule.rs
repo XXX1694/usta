@@ -80,15 +80,12 @@ fn a_task_is_put_on_a_schedule_in_the_form_of_a_task(cx: &mut TestAppContext) {
     assert_eq!(routine.draft.task.text, TEXT);
     assert_eq!(routine.draft.days, RoutineDays::Weekdays);
     assert_eq!(routine.draft.clock.to_string(), "09:00:00");
+    pass(UNTIL_IT_STANDS, cx);
+    assert!(bounds(cx, ids::NEW_TASK_FORM).is_none(), "the form is over");
     assert!(
-        bounds(cx, ids::new_task_scheduled(routine.id)).is_some(),
-        "the form says that it stands"
+        bounds(cx, ids::routine(routine.id)).is_some(),
+        "Home shows it"
     );
-    let undo = bounds(cx, ids::NEW_TASK_UNDO).expect("the undo of the last");
-    click_on(cx, undo.center());
-    wait_until(cx, "the schedule to go", |cx| {
-        routines(&stand, cx).is_empty()
-    });
 }
 
 #[gpui_kit::test]

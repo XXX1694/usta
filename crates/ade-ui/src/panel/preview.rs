@@ -132,6 +132,21 @@ pub(super) fn in_the_middle(place: &'static str, fault: Fault, panel: &Panel) ->
         .into_any_element()
 }
 
+pub(super) fn offer_to_run(
+    run: &RunControl,
+    panel: &Panel,
+    session: SessionId,
+    cx: &App,
+) -> Option<Stage> {
+    let view = panel.cockpit.read(cx);
+    let offer = || view.fault_of_the_app_in(session, cx);
+    let fault = run.has_no_command().then(offer).flatten()?;
+    Some(Stage {
+        body: in_the_middle(ids::SERVER, fault, panel),
+        runs_here: true,
+    })
+}
+
 pub(super) fn below_it(place: &'static str, fault: Fault, panel: &Panel, cx: &App) -> AnyElement {
     div()
         .flex_none()
@@ -168,7 +183,7 @@ pub(super) fn preview(
         device => match live::screen(panel, session.id, device, (window, cx)) {
             Some(screen) => Stage::filled(screen),
             None if device == Surface::Web => web(panel, session.id, cx),
-            None => live::waiting(device, &run, cx, panel),
+            None => live::waiting((session.id, device), &run, cx, panel),
         },
     };
     let steps = steps_on(active, &view.surfaces_of(session), steps);

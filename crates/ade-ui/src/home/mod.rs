@@ -146,7 +146,9 @@ fn home(
         && in_the_queue == 0
         && Night::of(cockpit.read(cx).state().queue()).is_none();
     let quiet = Quiet::of(cockpit, columns, is_empty, window, cx);
+    let first = cockpit.read(cx).project_before_any_session().cloned();
     let stand = Stand::of(&entries, in_the_queue, night(cockpit, &away, cx));
+    let stand = stand.begins_in(first.as_deref());
     let ladder = Ladder::of(cockpit, &away, columns, window, cx);
     let waits = |entry: &&Entry| entry.section == HomeKey::NeedsYou;
     let waiting: Vec<Entry> = entries.iter().filter(waits).cloned().collect();
@@ -190,7 +192,11 @@ fn home(
         false => asked.is_some(),
     };
     let sentence = opening::headline(&stand, columns, (&ask, steps_back), window, cx);
-    let begin = is_empty.then(|| h_flex().pt(space::S5).child(opening::begin(cockpit, cx)));
+    let begin = is_empty.then(|| {
+        h_flex()
+            .pt(space::S5)
+            .child(opening::begin(cockpit, first, cx))
+    });
     let questions = ask.drawn(cockpit, &keys, columns.text, window, cx);
     let flow = Flow {
         cockpit,

@@ -13,7 +13,9 @@ use gpui_kit::{
 
 use crate::support::pointer::{bounds, click_on, shared_spot};
 use crate::support::wakeups::{UNTIL_IT_STANDS, pass};
-use crate::support::{command_said, feed, frame, open, open_session, trace, world};
+use crate::support::{
+    asked_with_a_rule, command_said, feed, frame, open, open_session, trace, world,
+};
 
 const MENU: &str = "popup-menu";
 
@@ -33,7 +35,7 @@ fn request(running: &TaskSession) -> TraceEvent {
         request_id: "permission-1".to_owned(),
         tool: "Bash".to_owned(),
         detail: "npm run build".to_owned(),
-        asked: None,
+        asked: Some(asked_with_a_rule("npm run build")),
         decision: None,
         settled: None,
     })
