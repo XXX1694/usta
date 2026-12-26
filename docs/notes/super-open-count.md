@@ -17,6 +17,8 @@
 - GitHub stops the hourly run of a public repository after 60 days without any activity in it. It is switched on again under Actions.
 - "What leaves your Mac" names the counter in three languages.
 
+- `commit_hooks::a_hook_that_never_ends…` failed once on Linux without a change of ade-git: a killed orphan answers `kill -0` until the first process of the system has taken it. The test now waits for that, 30 s at the most, while the process itself would sleep for ten minutes.
+
 ## Design
 
 - What leaves the Mac is said under its switch in Settings as a visible line, not as a tooltip.

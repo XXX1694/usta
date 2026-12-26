@@ -24,6 +24,14 @@ fn alive(process: &str) -> bool {
         .success()
 }
 
+fn goes_away(process: &str) -> bool {
+    let deadline = Instant::now() + PATIENCE;
+    while alive(process) && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(20));
+    }
+    !alive(process)
+}
+
 fn written(path: &Path) -> String {
     let deadline = Instant::now() + PATIENCE;
     loop {
@@ -71,7 +79,7 @@ fn a_hook_that_never_ends_is_stopped_with_everything_it_started() {
         "{refused:?}"
     );
     assert!(stopping < PATIENCE);
-    assert!(!alive(&written(&child)));
+    assert!(goes_away(&written(&child)));
     assert_eq!(repo.git(&["rev-parse", "HEAD"]), before);
     stage(&repo.root, "notes.txt").unwrap();
 }
