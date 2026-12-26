@@ -6,6 +6,8 @@ use ade_core::Base;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use super::give::Work;
+
 const ENDING: &str = "base.json";
 const LONGEST: usize = 63;
 const MARK: &str = "_copy_";
@@ -15,13 +17,50 @@ pub(crate) struct Own {
     pub(crate) base: Base,
     pub(crate) name: String,
     pub(crate) is_made: bool,
+    #[serde(default)]
+    pub(crate) is_begun: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Record {
     pub(crate) root: PathBuf,
     pub(crate) branch: Option<String>,
+    #[serde(default)]
+    pub(crate) holders: Vec<String>,
     pub(crate) bases: Vec<Own>,
+    #[serde(default)]
+    pub(crate) left: Vec<Own>,
+}
+
+impl Own {
+    pub(crate) fn is_ours(&self) -> bool {
+        self.is_made || self.is_begun
+    }
+
+    pub(crate) fn is_on_a_server(&self) -> bool {
+        self.is_ours() && matches!(self.base, Base::Server { .. })
+    }
+
+    fn is_of(&self, base: &Base) -> bool {
+        match (&self.base, base) {
+            (Base::File { path }, Base::File { path: other }) => path == other,
+            (
+                Base::Server {
+                    engine,
+                    service,
+                    name,
+                    ..
+                },
+                Base::Server {
+                    engine: other_engine,
+                    service: other_service,
+                    name: other_name,
+                    ..
+                },
+            ) => (engine, service, name) == (other_engine, other_service, other_name),
+            _ => false,
+        }
+    }
 }
 
 fn file_of(copy: &Path) -> PathBuf {
@@ -59,25 +98,61 @@ impl Record {
         }
     }
 
-    pub(crate) fn has_made(&self, name: &str) -> bool {
-        let mut own = self.bases.iter().filter(|own| own.is_made);
-        own.any(|own| own.name == name)
+    pub(crate) fn is_of(&self, work: Work<'_>) -> bool {
+        let is_known = |holder: &str| self.holders.iter().any(|known| known == holder);
+        let is_the_same_branch = work.branch.is_some() && self.branch.as_deref() == work.branch;
+        is_known(work.holder) || work.after.is_some_and(is_known) || is_the_same_branch
     }
 
-    pub(crate) fn of_the_gone(folder: &Path) -> Vec<(PathBuf, Self)> {
+    pub(crate) fn goes_on(
+        self,
+        root: &Path,
+        work: Work<'_>,
+        approved: &[Base],
+        copy: &Path,
+    ) -> Self {
+        let mut holders = match self.is_of(work) {
+            true => self.holders,
+            false => Vec::new(),
+        };
+        if !holders.iter().any(|known| known == work.holder) {
+            holders.push(work.holder.to_owned());
+        }
+        let known = || self.bases.iter().chain(&self.left);
+        let bases = approved.iter().map(|base| {
+            let before = known().find(|own| own.is_of(base));
+            Own {
+                base: base.clone(),
+                name: own_name(base, copy),
+                is_made: before.is_some_and(|own| own.is_made),
+                is_begun: before.is_some_and(|own| own.is_begun),
+            }
+        });
+        let is_approved = |own: &&Own| approved.iter().any(|base| own.is_of(base));
+        let left = known().filter(|own| own.is_on_a_server() && !is_approved(own));
+        Self {
+            root: root.to_owned(),
+            branch: work.branch.map(str::to_owned),
+            holders,
+            bases: bases.collect(),
+            left: left.cloned().collect(),
+        }
+    }
+
+    pub(crate) fn all_in(folder: &Path) -> Vec<(PathBuf, Self)> {
         let entries = fs::read_dir(folder).into_iter().flatten().flatten();
         let copies = entries.filter_map(|entry| {
             let path = entry.path().to_string_lossy().into_owned();
             let copy = path.strip_suffix(ENDING)?.strip_suffix('.')?;
             Some(PathBuf::from(copy))
         });
-        let gone = copies.filter(|copy| !copy.exists());
-        gone.filter_map(|copy| Self::of(&copy).map(|record| (copy, record)))
+        copies
+            .filter_map(|copy| Self::of(&copy).map(|record| (copy, record)))
             .collect()
     }
 }
 
-pub(crate) fn own_name(base: &Base, copy: &Path) -> String {
+fn own_name(base: &Base, copy: &Path) -> String {
     let Base::Server { name, .. } = base else {
         return base.name().to_owned();
     };
@@ -116,6 +191,62 @@ mod tests {
         assert!(one.starts_with("harbor_copy_"), "{one}");
     }
 
+    fn server(name: &str) -> Base {
+        Base::Server {
+            engine: ade_core::Engine::Postgres,
+            service: "db".to_owned(),
+            name: name.to_owned(),
+            variables: Vec::new(),
+        }
+    }
+
+    fn work<'a>(holder: &'a str, after: Option<&'a str>, branch: Option<&'a str>) -> Work<'a> {
+        Work {
+            holder,
+            after,
+            branch,
+        }
+    }
+
+    #[test]
+    fn the_same_work_is_known_by_its_session_and_not_only_by_its_branch() {
+        let copy = Path::new("/w/slot-1");
+        let begins = work("one", None, Some("task/one"));
+        let first = Record::default().goes_on(copy, begins, &[], copy);
+        let is_same = |holder, after, branch| first.is_of(work(holder, after, branch));
+        assert!(is_same("one", None, Some("fix/x")), "it changed its branch");
+        assert!(is_same("one", None, None), "it stands on no branch");
+        assert!(
+            is_same("two", Some("one"), Some("fix/x")),
+            "a task after it"
+        );
+        assert!(is_same("two", None, Some("task/one")), "the same branch");
+        assert!(!is_same("two", None, Some("task/two")));
+        assert!(!is_same("two", None, None));
+        let second = work("two", Some("one"), Some("fix/x"));
+        let second = first.goes_on(copy, second, &[], copy);
+        assert!(
+            second.is_of(work("one", None, None)),
+            "the first comes back"
+        );
+    }
+
+    #[test]
+    fn a_base_that_is_no_longer_asked_for_is_not_forgotten() {
+        let copy = Path::new("/w/slot-1");
+        let begins = work("one", None, None);
+        let both = [server("harbor"), server("ledger")];
+        let mut record = Record::default().goes_on(copy, begins, &both, copy);
+        record.bases[0].is_made = true;
+        record.bases[1].is_begun = true;
+        let one = record.goes_on(copy, begins, &both[..1], copy);
+        assert_eq!((one.bases.len(), one.left.len()), (1, 1));
+        assert_eq!(one.left[0].name, "ledger_copy_1");
+        let again = one.goes_on(copy, begins, &both, copy);
+        assert!(again.bases[0].is_made && again.bases[1].is_begun);
+        assert!(again.left.is_empty());
+    }
+
     #[test]
     fn a_record_outlives_its_copy_and_is_found_then() {
         let folder = tempfile::tempdir().unwrap();
@@ -124,20 +255,21 @@ mod tests {
         let record = Record {
             root: folder.path().to_owned(),
             branch: Some("task/one".to_owned()),
+            holders: vec!["one".to_owned()],
             bases: vec![Own {
                 base: Base::File {
                     path: "dev.db".to_owned(),
                 },
                 name: "dev.db".to_owned(),
                 is_made: true,
+                is_begun: false,
             }],
+            left: Vec::new(),
         };
         record.writes(&copy).unwrap();
         assert_eq!(Record::of(&copy), Some(record.clone()));
-        assert!(record.has_made("dev.db") && !record.has_made("other.db"));
-        assert!(Record::of_the_gone(folder.path()).is_empty());
         fs::remove_dir(&copy).unwrap();
-        assert_eq!(Record::of_the_gone(folder.path()), [(copy.clone(), record)]);
+        assert_eq!(Record::all_in(folder.path()), [(copy.clone(), record)]);
         Record::forgets(&copy).unwrap();
         assert_eq!(Record::of(&copy), None);
     }

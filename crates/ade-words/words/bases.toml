@@ -8,12 +8,12 @@ ru = "Своя база у каждой рабочей копии"
 
 [what_a_copy_gets]
 with = ["name"]
-en = "A new worktree gets {name} with the data of the common one. Another branch begins with a fresh one."
-ru = "Новая копия получает {name} с данными общей. Для другой ветки база делается заново."
+en = "A new worktree gets {name} with the data of the common one. New work in it begins with a fresh one."
+ru = "Новая копия получает {name} с данными общей. Для новой работы в ней база делается заново."
 
 [what_a_copy_gets_of_files]
-en = "A new worktree gets the file with the data of now. Another branch begins with a fresh one."
-ru = "Новая копия получает этот файл с нынешними данными. Для другой ветки он кладётся заново."
+en = "A new worktree gets the file with the data of now. New work in it begins with a fresh one."
+ru = "Новая копия получает этот файл с нынешними данными. Для новой работы в ней он кладётся заново."
 
 [a_file]
 en = "SQLite file"
@@ -93,6 +93,37 @@ ru = "База {name} уже есть, и сделала её не Usta."
 with = ["variable"]
 en = "{variable} names another database now."
 ru = "{variable} теперь называет другую базу."
+
+[is_unread]
+with = ["variable"]
+en = "{variable}: the .env files no longer give its address, so the worktree got one that leads nowhere."
+ru = "{variable}: в файлах .env больше не прочитать её адрес, поэтому копия получила адрес, который никуда не ведёт."
+
+[list_is_unread]
+en = "Usta could not read which databases the worktrees get. Turn it on again on the page of the project."
+ru = "Usta не прочитала, какие базы получают копии. Включите это снова на странице проекта."
+
+[is_too_big]
+with = ["name", "size", "most"]
+en = "{name} takes {size}, and Usta copies databases up to {most}."
+ru = "{name} занимает {size}, а Usta копирует базы до {most}."
+
+[was_left_as_it_is]
+en = "The database of this worktree was left as it is"
+ru = "База этой копии оставлена как есть"
+
+[take_them_back_asks]
+en = "Take the databases of the worktrees away?"
+ru = "Убрать базы рабочих копий?"
+
+[take_them_back_drops]
+with = ["names"]
+en = "Usta drops {names} with their data when their sessions open again. From then on these worktrees use the common database."
+ru = "Usta удалит {names} вместе с данными, когда их сессии откроются снова. После этого копии работают с общей базой."
+
+[take_them_back]
+en = "Take away"
+ru = "Убрать базы"
 
 [was_not_made]
 with = ["name", "why"]
