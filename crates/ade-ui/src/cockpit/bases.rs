@@ -35,6 +35,17 @@ fn why_not(trouble: &WhyNot) -> String {
     }
 }
 
+fn keeps_what_it_had(given: &Given) -> bool {
+    let has_one = !given.names.is_empty() || !given.files.is_empty();
+    let changes_nothing = |trouble: &WhyNot| {
+        matches!(
+            trouble,
+            WhyNot::ListIsUnread | WhyNot::Docker(_) | WhyNot::ServiceSleeps { .. }
+        )
+    };
+    has_one && given.troubles.iter().all(changes_nothing)
+}
+
 impl Cockpit {
     pub(super) fn own_bases(&self, project: ProjectId) -> Option<OwnBases> {
         if self.demo_ground.is_some() || !Part::OwnBase.is_open() {
@@ -113,9 +124,9 @@ impl Cockpit {
             let why: Vec<String> = given.troubles.iter().map(why_not).collect();
             let trouble = Trouble::new(
                 format!("base-{}", copy.display()),
-                match given.names.is_empty() && given.files.is_empty() {
-                    true => say::bases::no_own_base(),
-                    false => say::bases::was_left_as_it_is(),
+                match keeps_what_it_had(&given) {
+                    true => say::bases::was_left_as_it_is(),
+                    false => say::bases::no_own_base(),
                 },
                 say::bases::common_is_safe(why.join(" ")),
             );
