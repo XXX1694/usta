@@ -20,7 +20,7 @@ pub(super) fn top_of(folder: &Path) -> PathBuf {
     root.unwrap_or_else(|_| folder.to_path_buf())
 }
 
-fn placed(root: &Path, path: &str) -> PathBuf {
+pub(super) fn placed(root: &Path, path: &str) -> PathBuf {
     let file = root.join(path);
     if file.starts_with(root) {
         return file;

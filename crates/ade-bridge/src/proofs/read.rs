@@ -8,7 +8,7 @@ use ade_project::OwnConfigs;
 use ade_project::safe::replace_as;
 use chrono::{DateTime, Utc};
 
-use super::writes::{last_by_hand, writes_of};
+use super::writes::{last_by_hand, placed, top_of, writes_of};
 use super::{FOLDER, paths};
 
 fn newest_page(home: &Path, session: SessionId) -> Option<(PathBuf, Proof)> {
@@ -76,15 +76,17 @@ pub fn proof_of_its_work(
 
 fn committed_at(folder: &Path, proof: &Proof) -> Option<DateTime<Utc>> {
     let head = proof.head.as_deref()?;
-    let mut own: HashSet<&str> = paths(&proof.changes).collect();
+    let root = top_of(folder);
+    let own = paths(&proof.changes).map(|path| placed(&root, path));
+    let mut own: HashSet<PathBuf> = own.collect();
     if own.is_empty() || ade_git::stands_at(folder).as_deref() == Some(head) {
         return None;
     }
     let commits = ade_git::commits_since(folder, head).ok()?;
     let last = commits.iter().find(|commit| {
-        commit.paths.iter().for_each(|path| {
-            own.remove(path.as_str());
-        });
+        for path in &commit.paths {
+            own.remove(&root.join(path));
+        }
         own.is_empty()
     })?;
     DateTime::from_timestamp(last.at + 1, 0)
