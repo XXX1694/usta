@@ -89,20 +89,18 @@ impl Table {
 
     pub(super) fn holds(&self, events: Vec<BusEvent>) -> Vec<BusEvent> {
         let on_it = |event: BusEvent| match event {
-            BusEvent::Project(told) => match moved(&told.root, &self.0) {
-                Some(root) => BusEvent::Project(Arc::new(ade_core::Project {
-                    root,
-                    ..told.as_ref().clone()
-                })),
-                None => BusEvent::Project(told),
-            },
-            BusEvent::Session(told) => match moved(&told.project_root, &self.0) {
-                Some(project_root) => BusEvent::Session(Arc::new(ade_core::TaskSession {
-                    project_root,
-                    ..told.as_ref().clone()
-                })),
-                None => BusEvent::Session(told),
-            },
+            BusEvent::Project(mut told) => {
+                if let Some(root) = moved(&told.root, &self.0) {
+                    Arc::make_mut(&mut told).root = root;
+                }
+                BusEvent::Project(told)
+            }
+            BusEvent::Session(mut told) => {
+                if let Some(root) = moved(&told.project_root, &self.0) {
+                    Arc::make_mut(&mut told).project_root = root;
+                }
+                BusEvent::Session(told)
+            }
             other => other,
         };
         events.into_iter().map(on_it).collect()
