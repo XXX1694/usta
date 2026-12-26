@@ -10,9 +10,9 @@ ru = "Скопировать команду"
 en = "Pay for each request with an Anthropic Console account, no subscription"
 ru = "Оплата за каждый запрос с аккаунта Anthropic Console, без подписки"
 
-[the_browser_signs_you_in]
-en = "Opens the browser, where you sign in to Claude"
-ru = "Откроет браузер, где вы войдёте в Claude"
+[the_button_runs_it]
+en = "The button runs this command for you inside Usta"
+ru = "Кнопка сама выполнит эту команду внутри Usta"
 
 [downloads_claude_code]
 en = "Downloads Claude Code and sets it up"

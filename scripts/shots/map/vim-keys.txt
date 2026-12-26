@@ -9,7 +9,7 @@ key escape
 wait 600
 key cmd-e
 wait 1200
-click label:total.ts
+click id:code-changed-lib/total.ts
 wait 1500
 type jjw
 wait 600

@@ -16,7 +16,7 @@ fn does(step: Step) -> &'static str {
     match step {
         Step::Install => say::readiness::downloads_claude_code(),
         Step::Update => say::readiness::brings_claude_code_up_to_date(),
-        Step::SignIn | Step::SignInToConsole => say::readiness::the_browser_signs_you_in(),
+        Step::SignIn | Step::SignInToConsole => say::readiness::the_button_runs_it(),
     }
 }
 

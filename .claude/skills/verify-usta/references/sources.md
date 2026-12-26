@@ -830,6 +830,7 @@ Code: `ade-ui/src/settings.rs`, `ade-ui/src/settings`, `ade-core/src/prefs`, `ad
 | `set-new-sessions` | 0.2.0 | `ade-ui/tests/all/keys.rs::a_new_session_starts_with_what_was_chosen_in_settings` |
 | `set-claude` | 0.2.0 | `ade-ui/tests/all/keys.rs::settings_change_at_once_and_are_kept_in_their_file` |
 | `set-terminal` | 0.1.0 | `ade-core/tests/all/prefs.rs::a_font_size_out_of_range_is_brought_back_into_it` |
+| `set-editor` | 0.11.0 | none |
 | `set-motion` | 0.2.0 | `ade-ui/tests/all/motion.rs::with_reduced_motion_a_group_folds_at_once` |
 | `set-file` | 0.2.0 | `ade-ui/tests/all/keys.rs::a_settings_file_that_cannot_be_read_is_said_and_left_alone` |
 | `set-escape` | 0.9.0 | `ade-ui/tests/all/first_day.rs::escape_leads_out_of_the_settings_to_where_one_was` |
