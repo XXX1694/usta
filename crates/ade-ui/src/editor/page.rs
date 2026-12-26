@@ -37,7 +37,7 @@ use gpui_kit::{
 
 use super::desk::{Desk, How};
 use super::disk::{Disk, Recall};
-use super::document::{Document, Happening};
+use super::document::{Brought, Document, Happening};
 use super::find::Finding;
 use super::follow::Following;
 use super::hunt::{Hunt, hunt};
@@ -54,7 +54,7 @@ const TRIAL_HOME: &str = "usta-code";
 
 struct Opened {
     document: Entity<Document>,
-    _hears: [Subscription; 2],
+    _hears: [Subscription; 3],
 }
 
 pub struct CodePage {
@@ -236,6 +236,9 @@ impl CodePage {
                     }
                 },
             ),
+            cx.subscribe(&document, |page, document, brought: &Brought, cx| {
+                page.hears_what_was_brought(&document, &brought.0, cx);
+            }),
         ];
         let opened = Opened {
             document,

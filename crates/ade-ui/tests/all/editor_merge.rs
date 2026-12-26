@@ -14,16 +14,16 @@ use crate::support::review::{Desk, FILE, desk};
 use crate::support::settings::click;
 use crate::support::{frame, open, wait_until};
 
-const LEFT: &str = "src/left.txt";
+pub const LEFT: &str = "src/left.txt";
 
-struct Bench<'a> {
-    desk: Desk,
-    page: Entity<CodePage>,
-    home: PathBuf,
-    cx: &'a mut VisualTestContext,
+pub struct Bench<'a> {
+    pub desk: Desk,
+    pub page: Entity<CodePage>,
+    pub home: PathBuf,
+    pub cx: &'a mut VisualTestContext,
 }
 
-fn two_branches<'a>(shell: &Entity<Shell>, cx: &'a mut VisualTestContext) -> Bench<'a> {
+pub fn two_branches<'a>(shell: &Entity<Shell>, cx: &'a mut VisualTestContext) -> Bench<'a> {
     let desk = desk(shell, cx);
     let repo = &desk.repo;
     let notes = lines(200);
@@ -63,7 +63,7 @@ fn two_branches<'a>(shell: &Entity<Shell>, cx: &'a mut VisualTestContext) -> Ben
 }
 
 impl Bench<'_> {
-    fn acts(&mut self, action: GitAction) {
+    pub fn acts(&mut self, action: GitAction) {
         let session = self.desk.session;
         let has_begun = self
             .desk
@@ -73,12 +73,12 @@ impl Bench<'_> {
         self.desk.wait_for_git(self.cx);
     }
 
-    fn stage(&mut self) -> Option<Stage> {
+    pub fn stage(&mut self) -> Option<Stage> {
         self.page
             .read_with(self.cx, |page, cx| page.front()?.read(cx).stage())
     }
 
-    fn stands_at(&mut self, at: usize, settled: usize) {
+    pub fn stands_at(&mut self, at: usize, settled: usize) {
         let page = self.page.clone();
         let wanted = Stage {
             at,
@@ -93,14 +93,14 @@ impl Bench<'_> {
         frame(self.cx);
     }
 
-    fn text(&mut self) -> String {
+    pub fn text(&mut self) -> String {
         self.page.read_with(self.cx, |page, cx| {
             let field = page.front().unwrap().read(cx).field().unwrap();
             field.read(cx).text().to_string()
         })
     }
 
-    fn left(&self) -> Vec<String> {
+    pub fn left(&self) -> Vec<String> {
         let left = self
             .desk
             .repo
@@ -108,11 +108,11 @@ impl Bench<'_> {
         left.lines().map(str::to_owned).collect()
     }
 
-    fn sees(&mut self, id: &'static str) -> bool {
+    pub fn sees(&mut self, id: &'static str) -> bool {
         self.cx.update(|window, _| window.try_find(id).is_some())
     }
 
-    fn waits_for_a_whole_merge(&mut self) {
+    pub fn waits_for_a_whole_merge(&mut self) {
         self.desk
             .wait_for(self.cx, "every file to be settled", |view| {
                 view.merging.as_ref().is_some_and(|it| it.is_whole())
@@ -121,7 +121,7 @@ impl Bench<'_> {
     }
 }
 
-fn joined(third: &str, last: &str) -> String {
+pub fn joined(third: &str, last: &str) -> String {
     lines(200)
         .replace("line 3\n", third)
         .replace("line 80\n", "80, only theirs\n")

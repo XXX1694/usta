@@ -1,6 +1,7 @@
 use std::fs;
 use std::os::unix::fs::symlink;
 
+use ade_ui::cockpit::FileMoved;
 use ade_ui::editor::desk::How;
 use gpui_kit::TestAppContext;
 use gpui_kit::component::WindowExt as _;
@@ -95,4 +96,26 @@ fn an_earlier_text_comes_back_from_the_past_versions(cx: &mut TestAppContext) {
     assert_eq!(yard.text(), "text\n");
     yard.presses("cmd-z");
     assert_eq!(yard.text(), "mine text\n", "it is one step of the undo");
+}
+
+#[gpui_kit::test]
+fn a_renamed_file_is_known_by_its_new_name(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &["AGENTS.md"]);
+    yard.looks_at("AGENTS.md");
+    let (from, to) = (yard.path("AGENTS.md"), yard.path("NOTES.md"));
+    fs::rename(&from, &to).unwrap();
+    symlink("NOTES.md", yard.path("CLAUDE.md")).unwrap();
+    let cockpit = yard
+        .shell
+        .read_with(yard.cx, |shell, _| shell.cockpit().clone());
+    cockpit.update(yard.cx, |_, cx| cx.emit(FileMoved { from, to }));
+    frame(yard.cx);
+    frame(yard.cx);
+    yard.cx.simulate_input("mine ");
+    yard.looks_at("CLAUDE.md");
+    frame(yard.cx);
+    let tabs = yard
+        .page
+        .read_with(yard.cx, |page, _| page.desk().tabs().len());
+    assert_eq!(tabs, 1, "one file has one tab and one text");
 }

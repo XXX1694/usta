@@ -142,12 +142,14 @@ impl Foot {
         let clashes = clashes.count();
         if clashes > 0 {
             let line = say::next::conflicts(clashes);
-            let gives_up = is_open_here(view).then_some(Other::GiveUpMerge);
+            let may_give_up = is_open_here(view) && !is_changing;
+            let gives_up = may_give_up.then_some(Other::GiveUpMerge);
             let others = known([Some(Other::AskToResolve), gives_up]);
             return Self::does(line, Next::SeeConflicts, others);
         }
         if is_open_here(view) {
-            let others = vec![Other::GiveUpMerge, Other::Terminal];
+            let gives_up = (!is_changing).then_some(Other::GiveUpMerge);
+            let others = known([gives_up, Some(Other::Terminal)]);
             return Self::does(say::next::a_merge(), Next::FinishMerge, others);
         }
         if let Some(what) = view.under_way {

@@ -1,6 +1,7 @@
 use std::fs;
 
 use ade_ui::bar::cell::What;
+use ade_ui::editor::desk::How;
 use ade_ui::{ids, prefs, shortcuts};
 use ade_vim::Mode;
 use gpui_kit::test::TestWindowExt as _;
@@ -23,6 +24,16 @@ impl Yard<'_> {
     fn stands_with_vim(&mut self, text: &str) {
         self.stands_in("lib/total.dart", text);
         self.has_vim();
+    }
+
+    fn comes_to(&mut self, name: &str) {
+        let path = self.path(name);
+        self.cx.update(|window, cx| {
+            self.page
+                .update(cx, |page, cx| page.open(&path, How::ToStay, window, cx));
+        });
+        frame(self.cx);
+        frame(self.cx);
     }
 
     fn commands(&mut self, letters: &str) {
@@ -231,4 +242,54 @@ fn a_click_between_two_words_begins_the_typing_anew(cx: &mut TestAppContext) {
         "aobne two three\nfour five\n",
         "nothing is said twice"
     );
+}
+
+#[gpui_kit::test]
+fn every_file_has_an_undo_of_its_own(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.stands_in("lib/basket.dart", "basket\nof goods\n");
+    yard.stands_with_vim(TEXT);
+    yard.commands("cw");
+    yard.types("new");
+    yard.presses("escape");
+    let total = yard.text();
+    yard.comes_to("lib/basket.dart");
+    yard.commands("dd");
+    assert_eq!(yard.text(), "of goods\n");
+    yard.comes_to("lib/total.dart");
+    assert_eq!(yard.text(), total);
+    yard.commands("u");
+    frame(yard.cx);
+    assert_eq!(yard.text(), TEXT, "the whole command, and only here");
+    yard.comes_to("lib/basket.dart");
+    yard.commands("u");
+    frame(yard.cx);
+    assert_eq!(yard.text(), "basket\nof goods\n");
+}
+
+#[gpui_kit::test]
+fn what_the_agent_wrote_above_is_not_repeated_as_typed(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.stands_with_vim(TEXT);
+    yard.commands("j0i");
+    yard.types("ab ");
+    fs::write(yard.path("lib/total.dart"), format!("// his line\n{TEXT}")).unwrap();
+    let front = yard
+        .page
+        .read_with(yard.cx, |page, _| page.front().cloned());
+    front.unwrap().update_in(yard.cx, |document, window, cx| {
+        document.looks(window, cx);
+    });
+    let wanted = "// his line\none two three\nab four five\n";
+    let page = yard.page.clone();
+    wait_until(yard.cx, "his line", |cx| {
+        page.read_with(cx, |page, cx| {
+            let field = page.front().unwrap().read(cx).field().unwrap();
+            *field.read(cx).text() == *wanted
+        })
+    });
+    yard.presses("escape");
+    yard.commands(".");
+    let twice = "// his line\none two three\nabab  four five\n";
+    assert_eq!(yard.text(), twice);
 }

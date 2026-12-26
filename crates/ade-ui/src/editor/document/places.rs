@@ -5,9 +5,9 @@ use ade_files::{Overwritten, Span, Spans};
 use gpui_kit::component::input::InputEditsEvent;
 use gpui_kit::{Context, Window};
 
-use super::Document;
 use super::bringing::{bring, shows};
 use super::contest::{Kind, Lost, carried};
+use super::{Brought, Document};
 use crate::editor::settle::{Site, Typed};
 use crate::motion::now;
 
@@ -80,9 +80,11 @@ impl Document {
         bring(&field, edits, window, cx);
         let text = field.read(cx).text().clone();
         self.contest.carries(edits, text);
+        cx.emit(Brought(edits.clone()));
     }
 
     pub(super) fn hears_the_edits(&mut self, event: &InputEditsEvent, cx: &mut Context<Self>) {
+        self.turn += 1;
         for (edit, _) in event.edits() {
             let old = edit.start_byte..edit.old_end_byte;
             self.stops.follow(&old, edit.new_end_byte);

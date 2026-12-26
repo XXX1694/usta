@@ -7,7 +7,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Entity, Subscription, TestSupportExt, Window, div};
 
 use super::Target;
-use super::shelf::Shown;
+use super::shown::Shown;
 use crate::closed::Part;
 use crate::editor::page::one_line::{NewLine, changes_a_line};
 use crate::folio::parted;
