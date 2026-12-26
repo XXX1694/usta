@@ -14,7 +14,7 @@ use gpui_kit::{App, Context, Entity, Subscription, Window};
 use super::Panel;
 use crate::closed;
 use crate::cockpit::PanelTab;
-use crate::glass::{Pick, Pointed, Screen};
+use crate::glass::{Pick, Pointed, Pointing, Screen};
 use crate::ids;
 use crate::session::shelf::lifts;
 use crate::shortcuts::PointAtElement;
@@ -80,10 +80,10 @@ pub(super) fn listened_to(
     cx.subscribe_in(
         &pointing,
         window,
-        move |this, _, pointed: &Pointed, window, cx| match pointed {
+        move |this, pointing, pointed: &Pointed, window, cx| match pointed {
             Pointed::At(pick) => {
                 this.stop_pointing(cx);
-                this.takes_an_element(pick, &place, window, cx);
+                this.takes_an_element(pick, (pointing, &place), window, cx);
             }
             Pointed::Over => cx.notify(),
         },
@@ -168,7 +168,7 @@ impl Panel {
     fn takes_an_element(
         &mut self,
         pick: &Pick,
-        place: &Place,
+        (pointing, place): (&Entity<Pointing>, &Place),
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -180,21 +180,23 @@ impl Panel {
             cockpit.writes_an_element(session, element, shot, cx)
         });
         let Some(written) = written else {
-            return;
+            return pointing.update(cx, |pointing, cx| pointing.goes_with(None, cx));
         };
+        let pointing = pointing.clone();
         cx.spawn_in(window, async move |this, cx| {
             let written = written.await;
             this.update_in(cx, |this, window, cx| match written {
                 Ok(file) => {
                     let is_beside = !this.cockpit.read(cx).panel_is_apart();
-                    if let Some(from) = from.filter(|_| is_beside) {
-                        lifts(&file, from, cx);
-                    }
+                    let from = from.filter(|_| is_beside);
+                    let flight = from.map(|from| lifts(&file, from, cx));
+                    pointing.update(cx, |pointing, cx| pointing.goes_with(flight, cx));
                     let draft = enclosed::enclose("", [file.to_string_lossy()]);
                     this.cockpit
                         .update(cx, |cockpit, cx| cockpit.offer_draft(session, draft, cx));
                 }
                 Err(error) => {
+                    pointing.update(cx, |pointing, cx| pointing.goes_with(None, cx));
                     let note = Toast::error(error.to_string())
                         .title(say::point::not_added())
                         .key(NOTE);

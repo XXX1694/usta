@@ -18,10 +18,20 @@ use crate::tokens::radius;
 use crate::{fill, ids};
 
 #[derive(Clone, Copy)]
-struct Inks {
+pub(super) struct Inks {
     around: Hsla,
     frame: Hsla,
     edge: Hsla,
+}
+
+impl Inks {
+    pub(super) fn of(shown: f32, cx: &App) -> Self {
+        Self {
+            around: cx.theme().overlay.opacity(shown * shape::AROUND),
+            frame: fill::finger(cx).alpha(shown),
+            edge: fill::finger_edge(cx).opacity(shown),
+        }
+    }
 }
 
 pub(super) fn cut_out(laid: &Laid, area: Area) -> Bounds<Pixels> {
@@ -102,11 +112,28 @@ impl Pointing {
         let framed = self.framed.as_ref();
         let since = framed.filter(|framed| framed.from.is_none());
         let shown = progress(true, since.map(|framed| framed.since), FAST, window, cx);
-        Inks {
-            around: cx.theme().overlay.opacity(shown * shape::AROUND),
-            frame: fill::finger(cx).alpha(shown),
-            edge: fill::finger_edge(cx).opacity(shown),
-        }
+        Inks::of(shown, cx)
+    }
+
+    pub(super) fn shaded(
+        &self,
+        area: Area,
+        is_whole: bool,
+        inks: Inks,
+    ) -> impl IntoElement + use<> {
+        let (laid, room) = (self.laid.clone(), self.room.clone());
+        canvas(
+            move |bounds, _, _| room.set(Some(bounds)),
+            move |_, (), window, _| {
+                if let Some(laid) = laid.get() {
+                    paint(&laid, area, is_whole, inks, window);
+                }
+            },
+        )
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
     }
 
     fn spoken(&self) -> SharedString {
@@ -129,20 +156,7 @@ impl Pointing {
         }
         let inks = self.inks(window, cx);
         let is_whole = self.framed.as_ref().is_some_and(|framed| framed.at == 0);
-        let (laid, room) = (self.laid.clone(), self.room.clone());
-        let picture = canvas(
-            move |bounds, _, _| room.set(Some(bounds)),
-            move |_, (), window, _| {
-                if let Some((laid, area)) = laid.get().zip(area) {
-                    paint(&laid, area, is_whole, inks, window);
-                }
-            },
-        )
-        .absolute()
-        .top_0()
-        .left_0()
-        .size_full()
-        .into_any_element();
+        let picture = area.map(|area| self.shaded(area, is_whole, inks).into_any_element());
         let words = self
             .laid
             .get()
@@ -150,14 +164,15 @@ impl Pointing {
             .zip(self.room.get())
             .zip(self.part())
             .map(|(((laid, area), room), part)| label(part, &laid, area, room, cx));
-        [Some(picture), words]
+        [picture, words]
     }
 }
 
 impl Render for Pointing {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.is_on {
-            return div().into_any_element();
+            let shade = self.last_shade(window, cx);
+            return div().children(shade).into_any_element();
         }
         let drawn = self.drawn(window, cx);
         div()

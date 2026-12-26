@@ -8,6 +8,7 @@ use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, Window, div};
 use super::Pointing;
 use crate::glass::Screen;
 use crate::ids;
+use crate::key_caps::caps;
 use crate::tokens::{Type, press, size, space};
 use crate::widgets::dot;
 use crate::words::Words as _;
@@ -44,7 +45,13 @@ impl Screen {
         let leaves = self.pointing.clone();
         let cancel = Button::new(ids::live_button(&self.key, "point-cancel"))
             .xsmall()
-            .label(say::common::cancel())
+            .accessibility_label(say::common::cancel())
+            .child(
+                h_flex()
+                    .gap(space::S1)
+                    .child(say::common::cancel())
+                    .child(caps(say::common::escape_key(), cx)),
+            )
             .word(cx.theme().foreground, cx)
             .mr(-press::PAD)
             .on_click(move |_, _, cx| leaves.update(cx, |pointing, cx| pointing.ends(cx)));

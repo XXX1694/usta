@@ -1,6 +1,8 @@
 mod edge;
+mod path;
 
 pub use edge::{Edge, closing_since, left, opened, turned_at, words_shown};
+pub use path::down_and_across;
 
 use std::collections::HashMap;
 use std::hash::Hash;
