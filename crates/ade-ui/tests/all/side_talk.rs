@@ -255,8 +255,9 @@ fn stop_before_the_question_is_sent_leaves_nothing_of_it_in_the_prompt(cx: &mut 
     desk.cx.update(|window, cx| {
         window.input("what is left?", cx);
         window.press("enter", cx);
-        cockpit.update(cx, |cockpit, cx| cockpit.interrupt(session, cx));
     });
+    let is_stopped = cockpit.update(desk.cx, |cockpit, cx| cockpit.interrupt(session, cx));
+    assert!(is_stopped);
     desk.reaches_the_agent("^[");
     let screen = desk.screen();
     assert!(screen.contains(CLEARS), "{screen}");
