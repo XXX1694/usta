@@ -53,7 +53,7 @@ impl Screen {
                     .child(caps(say::common::escape_key(), cx)),
             )
             .word(cx.theme().foreground, cx)
-            .mr(-press::PAD)
+            .mr(-space::S1)
             .on_click(move |_, _, cx| leaves.update(cx, |pointing, cx| pointing.ends(cx)));
         let line = h_flex()
             .absolute()

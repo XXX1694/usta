@@ -83,7 +83,7 @@ fn close(session: SessionId, id: u64, stands: Out, cx: &Context<SessionView>) ->
         .justify_center()
         .map(|reach| match stands {
             Out::OverThePicture => reach.absolute().top_0().right_0(),
-            Out::BesideTheWords => reach.self_start().mt(space::S2),
+            Out::BesideTheWords => reach.mt(space::S2),
         })
         .role(Role::Button)
         .aria_label(say::session::remove())
@@ -161,7 +161,10 @@ fn piece(
                 .zip(room)
                 .map(|(words, room)| motion::risen(told(words, room, cx), words_come)),
         )
-        .children(has_words.then(|| close(session, id, Out::BesideTheWords, cx)))
+        .children(has_words.then(|| {
+            let cross = close(session, id, Out::BesideTheWords, cx);
+            div().self_start().opacity(words_come).child(cross)
+        }))
         .when(piece.focus.is_focused(window), |body| {
             body.child(
                 div()
