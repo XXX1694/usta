@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use ade_bridge::phone::{known_before, own_folder, sends_every_session};
 use ade_bridge::readiness::Step;
@@ -22,6 +22,8 @@ use crate::prefs;
 use crate::toasts::{self, Toast};
 
 const COMMAND: &str = "/remote-control";
+const LEAVES: &str = "phone-leaves";
+const LOOKS_AGAIN: Duration = Duration::from_secs(1);
 
 #[derive(Default)]
 pub(super) struct Phones {
@@ -65,10 +67,17 @@ impl Cockpit {
         }
     }
 
-    pub fn phone_stand(&self, id: SessionId) -> Option<Stand> {
+    pub fn phone_stand(&self, id: SessionId, cx: &App) -> Option<Stand> {
         let session = self.state.session(id)?;
+        let waits = session.phone.link == PhoneLink::AfterTheTurn;
+        let line_is_taken = waits && self.line_is_taken(id, cx);
         let known = self.known_lack(&session.project_root);
-        Some(Stand::of(session, known, self.phones.beside, time::now()))
+        Some(Stand::of(
+            session,
+            known,
+            (self.phones.beside, line_is_taken),
+            time::now(),
+        ))
     }
 
     fn known_lack(&self, root: &Path) -> Option<PhoneLack> {
@@ -121,7 +130,7 @@ impl Cockpit {
     ) {
         let session = self.state.session(id);
         let known = session.and_then(|session| self.known_lack(&session.project_root));
-        match (self.phone_stand(id), known) {
+        match (self.phone_stand(id, cx), known) {
             (Some(Stand::Lacking(_)), Some(lack)) => {
                 let told = reason(&lack);
                 let toast = match told.advice {
@@ -130,7 +139,9 @@ impl Cockpit {
                 };
                 toasts::push(toast, window, cx);
             }
-            (Some(Stand::Off | Stand::Lost | Stand::Lacking(_)), _) => self.wants_the_phone(id),
+            (Some(Stand::Off | Stand::Lost | Stand::Leaving { .. } | Stand::Lacking(_)), _) => {
+                self.wants_the_phone(id)
+            }
             _ => {}
         }
     }
@@ -141,15 +152,33 @@ impl Cockpit {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let session = self.state.session(id);
-        let is_free = session.is_some_and(|it| !it.main_agent_works() && it.phone.link.is_on());
-        self.tells_the_phone(id, PhoneNews::NotWanted);
-        if is_free {
-            self.send_prompt_to(id, COMMAND, cx);
+        let linked = self.state.session(id).filter(|it| it.phone.link.is_on());
+        let Some(session) = linked else {
+            return;
+        };
+        let is_leaving = session.phone.wanted == Some(false);
+        if session.main_agent_works() {
+            let later = Toast::info(say::phone::disconnect_after());
+            return toasts::push(later.key(LEAVES), window, cx);
         }
-        if self.open_agent_terminal(window, cx) {
-            toasts::push(Toast::info(say::phone::press_disconnect()), window, cx);
-        }
+        let told = if self.line_is_taken(id, cx) {
+            say::phone::clear_the_line()
+        } else if self.send_prompt_to(id, COMMAND, cx) {
+            self.tells_the_phone(id, PhoneNews::NotWanted);
+            say::phone::press_disconnect()
+        } else if is_leaving {
+            say::phone::press_disconnect()
+        } else {
+            say::phone::answer_first()
+        };
+        self.open_agent_terminal(window, cx);
+        toasts::push(Toast::info(told).key(LEAVES), window, cx);
+    }
+
+    fn line_is_taken(&self, id: SessionId, cx: &App) -> bool {
+        let agent = self.terminals.read(cx).running_agent(id, cx);
+        let draft = agent.and_then(|agent| agent.read(cx).draft());
+        draft.is_some_and(|draft| !draft.starts_with(COMMAND))
     }
 
     pub fn night_without_the_phone(&self, cx: &App) -> Option<PhoneLack> {
@@ -256,11 +285,23 @@ impl Cockpit {
         }
     }
 
-    fn hears_who_is_on_the_phone(&mut self, batch: &[BusRecv], cx: &App) {
+    fn looks_at_the_line_again(&self, cx: &mut Context<Self>) {
+        let pause = cx.background_executor().timer(LOOKS_AGAIN);
+        cx.spawn(async move |this, cx| {
+            pause.await;
+            this.update(cx, |_, cx| cx.notify()).ok();
+        })
+        .detach();
+    }
+
+    fn hears_who_is_on_the_phone(&mut self, batch: &[BusRecv], cx: &mut Context<Self>) {
         for message in batch {
             let BusRecv::Event(BusEvent::Session(session)) = message else {
                 continue;
             };
+            if session.phone.link == PhoneLink::AfterTheTurn {
+                self.looks_at_the_line_again(cx);
+            }
             let is_on = session.phone.link.is_on();
             let was_on = self.phones.linked.insert(session.id, is_on);
             match (was_on, is_on) {

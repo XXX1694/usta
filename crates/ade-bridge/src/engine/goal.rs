@@ -74,7 +74,11 @@ impl Live {
     }
 
     pub(super) fn wakes_at(&self) -> Option<Instant> {
-        let wakes = [self.turns_to_thinking_at(), self.looks_at()];
+        let wakes = [
+            self.turns_to_thinking_at(),
+            self.looks_at(),
+            self.runs_for_sure_at(),
+        ];
         wakes.into_iter().flatten().min()
     }
 
@@ -83,6 +87,7 @@ impl Live {
         if self.turns_to_thinking_at().is_some_and(|at| at <= now) {
             self.thinks_again(bus);
         }
+        self.takes_it_for_running(now, bus);
         let Some((_, look)) = self.verdict.looks.filter(|(at, _)| *at <= now) else {
             return;
         };

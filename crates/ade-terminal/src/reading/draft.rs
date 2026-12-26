@@ -15,8 +15,12 @@ pub(super) fn width_of(rule: &str) -> usize {
 
 impl Screen {
     pub fn holds_a_draft(&self) -> bool {
+        self.draft().is_some()
+    }
+
+    pub fn draft(&self) -> Option<String> {
         if self.reading() != Reading::Rests {
-            return false;
+            return None;
         }
         let within = |line: &String| -> String { line.chars().take(self.width).collect() };
         let written: Vec<String> = self.between().iter().map(within).collect();
@@ -24,8 +28,10 @@ impl Screen {
         let mut lines = lines.skip_while(|line| line.is_empty());
         let first = lines.next().unwrap_or_default();
         let first = first.trim_start_matches(SIGNS).trim();
-        let is_offered = first.starts_with(OFFERED);
-        !first.is_empty() && !is_offered || lines.any(|line| !line.is_empty())
+        let first = Some(first).filter(|first| !first.starts_with(OFFERED));
+        let written = first.into_iter().chain(lines);
+        let written: Vec<&str> = written.filter(|line| !line.is_empty()).collect();
+        (!written.is_empty()).then(|| written.join("\n"))
     }
 
     pub fn has_put_a_draft_by(&self) -> bool {
@@ -56,6 +62,18 @@ mod tests {
             .map(|(name, _)| name)
             .collect();
         assert_eq!(drafts, WRITTEN);
+    }
+
+    #[test]
+    fn a_draft_is_read_in_its_own_words() {
+        let drafts = screens("rests").into_iter().filter_map(|(name, lines)| {
+            let draft = Screen::of(&lines).draft()?;
+            Some((name, draft))
+        });
+        for (name, draft) in drafts {
+            assert!(!draft.trim().is_empty(), "{name}");
+            assert!(!draft.starts_with(SIGNS), "{name}: {draft}");
+        }
     }
 
     #[test]
