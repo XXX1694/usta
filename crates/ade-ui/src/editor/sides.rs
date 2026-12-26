@@ -99,5 +99,9 @@ mod tests {
         let at_a_server = told("origin/main", None);
         assert_eq!(at_a_server, ["On this Mac", "On the server"]);
         assert_eq!(told("task/latte", Some("GitHub")), ["Mine", "Theirs"]);
+        let all = |other: &str| Names::of(other, Some("GitHub")).all.map(String::from);
+        let of_places = ["All from this Mac", "All from GitHub"];
+        assert_eq!(all("origin/main"), of_places);
+        assert_eq!(all("task/latte"), ["All mine", "All theirs"]);
     }
 }
