@@ -154,9 +154,8 @@ pub(super) fn track(
         let named = told.clone();
         let is_open = (good..=bad).contains(&at);
         let message = message_at(states, at).cloned();
-        let place = stands_at(share(at as f32, count)).id(ids::broke_place(at));
-        view.places
-            .stop(at, place)
+        stands_at(share(at as f32, count))
+            .id(ids::broke_place(at))
             .keyboard_ring(cx)
             .kept_by_keyboard()
             .rounded(radius::MD)
@@ -171,6 +170,7 @@ pub(super) fn track(
             .tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
             .child(sign(*answer, is_open, cx))
             .test_support()
+            .map(|place| view.places.stop(at, place))
     });
     let ring = ring_at(&hunted.hunt, window, cx).map(|at| {
         let ring = div()
