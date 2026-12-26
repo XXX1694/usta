@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use ade_bridge::{Common, HookKind, Speaker, ToolCall};
 use serde_json::{Value, json};
 
@@ -31,6 +33,7 @@ impl Decision {
 pub(crate) struct Question {
     pub(crate) speaker: Speaker,
     pub(crate) common: Common,
+    pub(crate) folder: PathBuf,
     pub(crate) call: ToolCall,
     pub(crate) is_known: bool,
     pub(crate) offers: Vec<String>,
@@ -86,7 +89,7 @@ impl Question {
         let kind = HookKind::PermissionRequest {
             tool_name: self.call.tool_name,
             tool_input: self.call.tool_input,
-            permission_suggestions: lasting(what.as_ref().filter(|_| !is_guarded)),
+            permission_suggestions: lasting(what.as_ref().filter(|_| !is_guarded), &self.folder),
         };
         let Some(told) = self.speaker.asks(self.common, kind).await else {
             return Decision::Dropped;

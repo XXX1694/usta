@@ -9,6 +9,7 @@ use crate::speech::{Answer, INTERNAL, NOT_FOUND, Refusal};
 
 const RUNS_LATER: [&str; 5] = [".git", ".claude", ".gemini", ".husky", ".mcp.json"];
 const LONGEST: u64 = 16 * 1024 * 1024;
+pub(crate) const NO_FILE: &str = "There is no such file";
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -29,7 +30,7 @@ pub(crate) struct Write {
 
 fn refused(error: &std::io::Error) -> Refusal {
     match error.kind() {
-        ErrorKind::NotFound => Refusal::new(NOT_FOUND, "There is no such file"),
+        ErrorKind::NotFound => Refusal::new(NOT_FOUND, NO_FILE),
         _ => Refusal::new(INTERNAL, error.to_string()),
     }
 }
@@ -49,6 +50,14 @@ async fn whole(path: &Path) -> Result<String, Refusal> {
 }
 
 impl Read {
+    pub(crate) async fn place(&self) -> Option<PathBuf> {
+        tokio::fs::canonicalize(&self.path).await.ok()
+    }
+
+    pub(crate) fn at(self, path: PathBuf) -> Self {
+        Self { path, ..self }
+    }
+
     pub(crate) async fn is_answered(&self) -> Answer {
         let text = whole(&self.path).await?;
         let is_whole = self.line.is_none() && self.limit.is_none();
@@ -88,7 +97,7 @@ impl Write {
     }
 }
 
-async fn real(path: &Path) -> Option<PathBuf> {
+pub(crate) async fn real(path: &Path) -> Option<PathBuf> {
     let mut known = path;
     let mut rest = Vec::new();
     loop {
@@ -100,21 +109,32 @@ async fn real(path: &Path) -> Option<PathBuf> {
     }
 }
 
-pub(crate) async fn may_be_written_unasked(path: &Path, folder: &Path) -> bool {
-    let is_hidden = |path: &Path| is_private(&path.to_string_lossy());
+pub(crate) fn runs_later(inside: &Path) -> bool {
+    inside.components().any(|part| {
+        let part = part.as_os_str();
+        let mut known = RUNS_LATER.iter();
+        known.any(|known| part.eq_ignore_ascii_case(known))
+    })
+}
+
+fn is_hidden(path: &Path) -> bool {
+    is_private(&path.to_string_lossy())
+}
+
+pub(crate) async fn is_plain_in(path: &Path, folder: &Path) -> bool {
     let is_plain = path.is_absolute() && !is_hidden(path);
     let places = (real(path).await, real(folder).await);
     let (Some(path), Some(folder)) = places else {
         return false;
     };
-    let runs_later = |part: Component<'_>| {
-        let part = part.as_os_str();
-        RUNS_LATER
-            .iter()
-            .any(|known| part.eq_ignore_ascii_case(known))
-    };
     let inside = path.strip_prefix(&folder);
-    inside.is_ok_and(|inside| !inside.components().any(runs_later)) && is_plain && !is_hidden(&path)
+    is_plain && inside.is_ok_and(|inside| !runs_later(inside)) && !is_hidden(&path)
+}
+
+pub(crate) async fn may_be_read_unasked(path: &Path, place: &Path, folder: &Path) -> bool {
+    let folder = real(folder).await;
+    let is_inside = folder.is_some_and(|folder| place.starts_with(folder));
+    is_inside && !is_hidden(path) && !is_hidden(place)
 }
 
 #[cfg(test)]
@@ -156,7 +176,7 @@ mod tests {
         std::os::unix::fs::symlink(room.path().join("other"), &link).unwrap();
         std::fs::write(folder.join(".env"), "KEY=1").unwrap();
         std::os::unix::fs::symlink(folder.join(".env"), folder.join("notes.txt")).unwrap();
-        let may = async |path: PathBuf| may_be_written_unasked(&path, &folder).await;
+        let may = async |path: PathBuf| is_plain_in(&path, &folder).await;
         assert!(may(folder.join("src/new/cart.rs")).await);
         for other in [
             room.path().join("other/a"),
@@ -172,6 +192,25 @@ mod tests {
             PathBuf::from("cart.rs"),
         ] {
             assert!(!may(other.clone()).await, "{}", other.display());
+        }
+    }
+
+    #[tokio::test]
+    async fn only_a_plain_file_of_the_project_is_read_without_a_card() {
+        let room = tempfile::tempdir().unwrap();
+        let folder = room.path().join("harbor");
+        std::fs::create_dir(&folder).unwrap();
+        let write = |name: &str| std::fs::write(room.path().join(name), "a").unwrap();
+        ["harbor/cart.rs", "harbor/.env", "key"].map(write);
+        std::os::unix::fs::symlink(room.path().join("key"), folder.join("notes.txt")).unwrap();
+        let may = async |name: &str| {
+            let read = read(&room.path().join(name), None, None);
+            let place = read.place().await.unwrap();
+            may_be_read_unasked(&read.path, &place, &folder).await
+        };
+        assert!(may("harbor/cart.rs").await);
+        for other in ["harbor/.env", "harbor/notes.txt", "key", "harbor/../key"] {
+            assert!(!may(other).await, "{other}");
         }
     }
 }

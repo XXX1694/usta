@@ -52,7 +52,7 @@ fn who_does_not_tell_its_price_is_named_once(cx: &mut TestAppContext) {
     let sessions = [
         guest("Coupons", "Gemini CLI", "Add coupons"),
         guest("Totals", "Gemini CLI", "Round the total"),
-        guest("New session", "Antigravity", ""),
+        guest("New session", "OpenCode", ""),
     ];
     let known: Vec<_> = sessions.iter().collect();
     let (shell, cx) = open(cx, &kept, &known);
@@ -64,7 +64,7 @@ fn who_does_not_tell_its_price_is_named_once(cx: &mut TestAppContext) {
         cx.update(|window, _| window.find_all(ids::usage_silent("Gemini CLI")).len() == 1)
     });
     cx.update(|window, _| {
-        assert!(window.try_find(ids::usage_silent("Antigravity")).is_none());
+        assert!(window.try_find(ids::usage_silent("OpenCode")).is_none());
     });
 }
 

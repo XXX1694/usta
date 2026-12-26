@@ -207,6 +207,10 @@ ru = "Текста плана в просьбе нет"
 en = "Replaces the existing file"
 ru = "Заменит существующий файл"
 
+[command_is_not_named]
+en = "The agent did not name the command. Usta cannot check it."
+ru = "Агент не назвал команду. Usta не может её проверить."
+
 [what_it_does]
 with = ["name", "does"]
 en = "{name} {does}"
