@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 
-from person import pretended
+from person import pixels, pretended
 
 ROOT = Path(__file__).resolve().parent.parent
 USAGE = "usage: as-a-person.py <ade-ui with the driver> <folder for pictures>"
@@ -243,6 +243,27 @@ class Person:
         self.asks("servers", rows, f"Terminal on {pretended.HOST}", 30, acts)
         self.leaves("escape", "escape")
 
+    def asks_the_language_server(self):
+        acts = [*self.finds_in_the_palette("tide.py"), "key enter", "wait 1200"]
+        acts.append(self.pressed("id:code-act-0"))
+        said = self.of("id:code-saying")
+        self.asks("language-server", said, pretended.MISTAKE, 60, acts)
+        self.leaves("cmd-e")
+
+    def sees_the_page(self):
+        found = self.window.found("id:preview-picture")
+        if not found:
+            return []
+        picture = self.room / "page.png"
+        self.window.does(f"screenshot {picture}")
+        share = pixels.share(picture, found[0]["bounds"], WIDTH, pretended.COLOUR)
+        return [f"{share:.0%} of the page is {pretended.COLOUR}"]
+
+    def asks_for_the_page(self):
+        acts = ["key cmd-r", "wait 1200", self.pressed("id:fault-main-server")]
+        coloured = rf"^([3-9]\d|100)% of the page is {pretended.COLOUR}$"
+        self.asks("page", self.sees_the_page, coloured, 90, acts)
+
     def asks_for_an_update(self):
         cell = self.of("id:bar-version")
         self.asks("update", cell, rf"\({OFFERED}\), New version", 60)
@@ -253,6 +274,8 @@ class Person:
         self.asks_github()
         self.asks_docker()
         self.asks_for_servers()
+        self.asks_for_the_page()
+        self.asks_the_language_server()
 
     def ends(self):
         with contextlib.suppress(OSError, ValueError):

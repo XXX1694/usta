@@ -2,13 +2,18 @@ import http.server
 import json
 import os
 import subprocess
+import sys
 import threading
+from pathlib import Path
 
 LOGIN = "harbourmaster-ada"
 SERVER = "harbour-tide"
 HOST = "pier-nine"
+MISTAKE = "the tide is out at pier nine"
 SERVICES = {"tide-gauge": 5439, "lantern": 8097}
 VERSION_OF_CLAUDE = "2.9.41"
+PORT, COLOUR = 5193, "#c81e96"
+BESIDE = Path(__file__).resolve().parent
 
 CLAUDE = r"""
 case "$1 $2" in
@@ -39,6 +44,17 @@ esac
 SSH = """
 echo "The pier answers"
 sleep 900
+"""
+
+NPM = r"""
+case "$*" in
+  "run dev"*) exec "{python}" "{beside}/serves.py" {port} "{colour}" ;;
+  *) echo "the pretended npm does not know: $*" >&2; exit 1 ;;
+esac
+"""
+
+PYRIGHT = """
+exec "{python}" "{beside}/speaks.py" "{mistake}"
 """
 
 ACCOUNTS = {
@@ -76,6 +92,10 @@ class World:
         names = "".join(f"{name}\\n" for name in SERVICES)
         self.puts("docker", filled(DOCKER, {"containers": self.containers, "services": names}))
         self.puts("ssh", SSH)
+        python = {"python": sys.executable, "beside": BESIDE, "port": PORT, "colour": COLOUR}
+        python["mistake"] = MISTAKE
+        self.puts("npm", filled(NPM, python))
+        self.puts("pyright-langserver", filled(PYRIGHT, python))
         for name in (".zprofile", ".zshrc"):
             (self.home / name).write_text(f'export PATH="{self.programs}:$PATH"\n')
         config = f"Host {HOST}\n  HostName {HOST}.harbour.example\n  User ada\n  Port 2229\n"
@@ -102,7 +122,10 @@ class World:
     def builds_the_project(self):
         services = "".join(f"  {name}:\n    image: {name}\n" for name in SERVICES)
         (self.project / "compose.yaml").write_text(f"services:\n{services}")
-        (self.project / "README.md").write_text("# Harbour\n")
+        (self.project / "tide.py").write_text("tide = 9\n")
+        (self.project / "pyproject.toml").write_text('[project]\nname = "harbour"\n')
+        web = {"scripts": {"dev": "vite"}, "devDependencies": {"vite": "7.0.0"}}
+        (self.project / "package.json").write_text(json.dumps(web))
         as_ada = ["-c", "user.name=Ada", "-c", "user.email=ada@harbour.example"]
         for words in (["init", "-q"], ["add", "."], [*as_ada, "commit", "-q", "-m", "The pier"]):
             told = {"HOME": str(self.home), "PATH": "/usr/bin:/bin"}
