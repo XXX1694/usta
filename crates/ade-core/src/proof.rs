@@ -220,13 +220,20 @@ impl Proof {
         self.changed_at.is_some_and(|changed| at < changed)
     }
 
-    pub fn is_written_by_its_checks(&self, at: DateTime<Utc>) -> bool {
+    pub fn is_written_by_its_checks(
+        &self,
+        at: DateTime<Utc>,
+        came_at: Option<DateTime<Utc>>,
+    ) -> bool {
         let is_fresh = |check: &&ProvenCheck| !check.is_outdated && !check.is_from_earlier;
         let fresh = || self.checks.iter().filter(is_fresh);
         let began = fresh().map(|check| check.started_at).min();
-        let ended = fresh().map(|check| check.at).max();
-        let is_within = |(began, ended)| began <= at && at <= ended;
-        !self.shared && began.zip(ended).is_some_and(is_within)
+        let is_new = came_at
+            .zip(began)
+            .is_some_and(|(came, began)| began <= came);
+        let ran_then = |check: &&ProvenCheck| check.started_at <= at && at <= check.at;
+        let mut then = fresh().filter(ran_then);
+        !self.shared && then.any(|check| is_new || check.may_write())
     }
 
     pub fn may_have_changed(&mut self, at: DateTime<Utc>) {

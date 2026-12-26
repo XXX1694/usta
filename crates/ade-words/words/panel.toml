@@ -6,6 +6,10 @@ ru = "Добавить в сообщение"
 en = "Commit message"
 ru = "Сообщение коммита"
 
+[add_the_request]
+en = "Add the request"
+ru = "Добавить просьбу"
+
 [binary_file]
 en = "Binary file"
 ru = "Двоичный файл"

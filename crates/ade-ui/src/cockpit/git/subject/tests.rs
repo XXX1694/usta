@@ -80,7 +80,7 @@ fn a_task_becomes_one_short_line() {
 }
 
 #[test]
-fn a_request_longer_than_a_line_is_told_whole_under_it() {
+fn a_request_longer_than_a_line_can_be_added_whole() {
     let discount = "исправь: в корзине должна быть скидка 10 процентов от пяти товаров";
     assert_eq!(subject(discount).as_deref(), Some(discount), "it fits");
     assert_eq!(whole(discount), None);
@@ -97,18 +97,46 @@ fn a_request_longer_than_a_line_is_told_whole_under_it() {
         whole(two).as_deref(),
         Some("Fix the cart\n\nthe total is wrong")
     );
-    let endless = whole(&"count the cart ".repeat(200)).unwrap();
-    let last = endless.trim_end_matches(CUT).rsplit(' ').next();
-    assert!(last.is_some_and(|word| ["count", "the", "cart"].contains(&word)));
-    assert!(endless.chars().count() <= MOST_OF_A_BODY + 1);
+    let endless = "count the cart ".repeat(200);
+    assert_eq!(whole(&endless).as_deref(), Some(endless.trim()));
 }
 
 #[test]
-fn a_body_keeps_on_this_mac_what_a_subject_keeps() {
+fn a_request_goes_under_the_line_of_the_commit_and_only_once() {
+    let words = |asked: &str| CommitWords {
+        subject: subject(asked).unwrap(),
+        request: whole(asked),
+    };
+    let two = words("Fix the cart.\n\n@cart.js the total is wrong");
+    assert_eq!(
+        two.with_the_request(None).as_deref(),
+        Some("Fix the cart\n\nthe total is wrong")
+    );
+    assert_eq!(
+        two.with_the_request(Some("Mine")).as_deref(),
+        Some("Mine\n\nFix the cart.\n\nthe total is wrong")
+    );
+    let there = two.with_the_request(None);
+    assert_eq!(two.with_the_request(there.as_deref()), None, "it is there");
+    let long = "Give ten percent off when there are five things in the cart \
+                and say so under the total";
+    let line = "Give ten percent off when there are five things in the cart";
+    assert_eq!(
+        words(long).with_the_request(None),
+        Some(format!("{line}\n\n{long}"))
+    );
+    assert_eq!(words("Fix the cart.").with_the_request(None), None);
+}
+
+#[test]
+fn a_request_keeps_on_this_mac_what_a_subject_keeps() {
     for asked in [
         "Fix the parser of the log\nit is in /Users/anna/Secret/app.log",
         "Fix the sign-in form\nthe password is hunter2",
         "Fix the page of the shop\nit is at http://localhost:5173",
+        "Fix the page of the shop\nlogin admin / Zima!Leto",
+        "Почини вход на странице магазина\nлогин admin, qwe12345",
+        "Fix the login page of the shop\nand the menu beside it",
     ] {
         assert!(subject(asked).is_some(), "{asked}");
         assert_eq!(whole(asked), None, "{asked}");
