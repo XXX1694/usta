@@ -261,3 +261,26 @@ async fn files_brought_back_are_not_told_as_tested() {
     assert_eq!(code, "one");
     assert_eq!(rig.latest_session().gate_status, GateStatus::NotRun);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_turn_that_was_cut_short_is_not_told_as_tested() {
+    for (event, body) in [
+        ("Interrupt", json!({ "source": "user" })),
+        ("StopFailure", json!({ "error": "rate_limit" })),
+    ] {
+        let mut rig = rig().await;
+        let folder = repository();
+        checked_by(&mut rig, folder.path(), &[("tests", "true")]).await;
+        rig.told("UserPromptSubmit", json!({ "prompt": "Add coupons" }))
+            .await;
+        std::fs::write(folder.path().join("code.txt"), "two").unwrap();
+        assert_eq!(stops(&mut rig, None).await, None);
+        assert_eq!(rig.latest_session().gate_status, GateStatus::Passed);
+
+        rig.told("UserPromptSubmit", json!({ "prompt": "And a discount" }))
+            .await;
+        std::fs::write(folder.path().join("code.txt"), "three").unwrap();
+        let cut = rig.told(event, body).await;
+        assert_eq!(cut.gate_status, GateStatus::NotRun, "{event}");
+    }
+}

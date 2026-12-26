@@ -61,6 +61,10 @@ impl ProvenCheck {
 }
 
 impl Proof {
+    pub fn checks_of_the_project_hold(&self) -> bool {
+        !self.checks.is_empty() && self.checks.iter().all(ProvenCheck::holds)
+    }
+
     pub(super) fn standing(&self) -> Standing<'_> {
         let all = || self.checks.iter().chain(&self.ran);
         let holding: Vec<&ProvenCheck> = all().filter(|check| check.holds()).collect();
