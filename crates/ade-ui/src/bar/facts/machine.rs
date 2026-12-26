@@ -1,8 +1,8 @@
-use ade_core::{PlanUsage, time};
+use ade_core::{AgentKind, PlanUsage, time};
 use chrono::{DateTime, Utc};
 use gpui_kit::{App, Entity};
 
-use crate::cockpit::{Cockpit, HomeKey};
+use crate::cockpit::{CenterView, Cockpit, HomeKey};
 use crate::fault::Fault;
 use crate::home;
 use crate::panel::ServicesView;
@@ -22,6 +22,7 @@ pub struct Agents {
 pub struct Limits {
     pub five_hours: Option<Limit>,
     pub week: Option<Limit>,
+    pub is_beside_a_guest: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -71,8 +72,13 @@ impl Limit {
 }
 
 impl Limits {
-    pub fn of(plan: PlanUsage, now: DateTime<Utc>) -> Self {
+    pub(super) fn of(plan: PlanUsage, cockpit: &Cockpit, now: DateTime<Utc>) -> Self {
+        let shown = cockpit
+            .shown_session()
+            .filter(|_| cockpit.view() == CenterView::Session);
+        let shown = shown.and_then(|id| cockpit.state().session(id));
         Self {
+            is_beside_a_guest: shown.is_some_and(|session| session.agent != AgentKind::Claude),
             five_hours: Limit::of(plan.five_hour_percent, plan.five_hour_resets_at, now),
             week: Limit::of(plan.weekly_percent, plan.weekly_resets_at, now),
         }

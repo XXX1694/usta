@@ -1,10 +1,10 @@
 use ade_bridge::readiness::{ClaudeCode, Readiness, Step};
-use ade_core::{ModelChoice, TaskSession, Trouble};
+use ade_core::{Cause, ModelChoice, TaskSession, Trouble};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::DropdownMenu;
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Sizable as _, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Anchor, AnyElement, App, Context, Div, Role, SharedString, TestSupportExt, div};
 
@@ -24,13 +24,18 @@ use crate::words::Words as _;
 
 const UNNAMED: &str = "unknown";
 
+pub(crate) struct Spelled {
+    pub words: String,
+    pub copies: Option<Button>,
+}
+
 pub(crate) struct Face {
     pub told: Told,
     pub sign: IconName,
     pub waits: bool,
     pub answers: Vec<AnyElement>,
     pub starts_with_a_word: bool,
-    pub raw: Option<String>,
+    pub raw: Option<Spelled>,
     pub command: Option<SharedString>,
     pub to_copy: Option<SharedString>,
 }
@@ -107,22 +112,31 @@ fn step_of(act: Act, readiness: &Readiness) -> Option<Step> {
     }
 }
 
-fn spelled(raw: String, cx: &App) -> AnyElement {
-    div()
+fn spelled(raw: Spelled, cx: &App) -> AnyElement {
+    let words = div()
         .id(ids::SESSION_NOTICE_RAW)
-        .w_full()
+        .flex_1()
+        .min_w_0()
         .max_h(size::ASKED_LEAST)
         .overflow_y_scroll()
-        .rounded(radius::LG)
-        .bg(fill::inset(cx))
         .px(space::S4)
         .py(space::S3)
         .child(
-            mono(raw, cx)
+            mono(raw.words, cx)
                 .w_full()
                 .text_color(cx.theme().muted_foreground),
         )
-        .test_support()
+        .test_support();
+    h_flex()
+        .w_full()
+        .items_start()
+        .rounded(radius::LG)
+        .bg(fill::inset(cx))
+        .child(words)
+        .children(
+            raw.copies
+                .map(|copies| div().flex_none().py(space::S3).pr(space::S3).child(copies)),
+        )
         .into_any_element()
 }
 
@@ -187,9 +201,15 @@ impl SessionView {
                 .word(cx.theme().foreground, cx);
             self.answering(button, act, session, cx)
         });
+        let is_the_command = session
+            .trouble
+            .as_ref()
+            .is_some_and(|trouble| matches!(trouble.cause, Cause::RanUnasked | Cause::RanAnother));
+        let is_open = is_open || is_the_command;
         let raw = session.trouble.as_ref().and_then(raw_words);
         let since = session.trouble.as_ref().map(|trouble| trouble.since);
-        let details = since.filter(|_| raw.is_some()).map(|since| {
+        let unfolds = raw.is_some() && !is_the_command;
+        let details = since.filter(|_| unfolds).map(|since| {
             Button::new(ids::SESSION_NOTICE_DETAILS)
                 .label(if is_open {
                     say::common::hide_details()
@@ -201,12 +221,25 @@ impl SessionView {
                 .into_any_element()
         });
         let id = session.id;
-        let copy = is_open.then(|| {
-            Button::new(ids::SESSION_NOTICE_COPY)
-                .label(say::common::copy_details())
-                .word(cx.theme().muted_foreground, cx)
-                .on_click(cx.listener(move |view, _, window, cx| view.copy_details(id, window, cx)))
-                .into_any_element()
+        let copies = Button::new(ids::SESSION_NOTICE_COPY)
+            .word(cx.theme().muted_foreground, cx)
+            .on_click(cx.listener(move |view, _, window, cx| view.copy_details(id, window, cx)));
+        let (copy, in_the_block) = match is_the_command {
+            true => {
+                let copies = copies
+                    .icon(inline_icon(IconName::Copy))
+                    .accessibility_label(say::common::copy_details())
+                    .tooltip(say::common::copy_details());
+                (None, Some(copies.xsmall()))
+            }
+            false => {
+                let copies = copies.label(say::common::copy_details());
+                (is_open.then(|| copies.into_any_element()), None)
+            }
+        };
+        let raw = raw.filter(|_| is_open).map(|words| Spelled {
+            words,
+            copies: in_the_block,
         });
         let drawn = Face {
             told,
@@ -214,7 +247,7 @@ impl SessionView {
             waits,
             starts_with_a_word: acts.rests || busy || is_there || acts.main.is_none(),
             answers: [main, also, details, copy].into_iter().flatten().collect(),
-            raw: raw.filter(|_| is_open),
+            raw,
             command,
             to_copy,
         };

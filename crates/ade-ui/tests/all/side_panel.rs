@@ -207,21 +207,17 @@ impl Desk<'_> {
 }
 
 #[gpui_kit::test]
-fn an_empty_panel_is_folded_in_a_small_window_until_the_first_change(cx: &mut TestAppContext) {
-    let (repo, mut desk) = on_a_repository(cx, 1000.);
-    assert!(!desk.panel().0, "there is nothing to read in it");
-    repo.write("made.txt", "by the agent\n");
-    desk.waits_for_files(1);
-    assert_eq!(desk.panel(), (true, PanelTab::Changes));
-}
-
-#[gpui_kit::test]
-fn an_empty_panel_stays_where_there_is_room(cx: &mut TestAppContext) {
-    let (_repo, mut desk) = on_a_repository(cx, 1440.);
-    assert!(desk.panel().0);
-    desk.cx.simulate_resize(size(px(880.), px(640.)));
-    frame(desk.cx);
-    assert!(!desk.panel().0);
+fn an_empty_panel_is_folded_at_every_width_until_the_first_change(cx: &mut TestAppContext) {
+    for wide in [880., 1000., 1440.] {
+        let mut window = TestAppContext::clone(cx);
+        let (repo, mut desk) = on_a_repository(&mut window, wide);
+        assert!(!desk.panel().0, "{wide}: there is nothing to read in it");
+        repo.write("made.txt", "by the agent\n");
+        desk.waits_for_files(1);
+        assert_eq!(desk.panel(), (true, PanelTab::Changes), "{wide}");
+        desk.cx.update(|window, _| window.remove_window());
+        desk.cx.run_until_parked();
+    }
 }
 
 #[gpui_kit::test]

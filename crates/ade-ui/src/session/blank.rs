@@ -9,6 +9,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Pixels, SharedString, TestSupportExt, Window, div};
 
 use super::SessionView;
+use super::guests::wants_a_word;
 use super::notice::waits_for_the_terminal;
 use super::sheet::measured;
 use crate::cockpit::{Cockpit, nothing_was_said};
@@ -73,6 +74,17 @@ fn place_of_the_question(window: Pixels) -> Pixels {
     (free / 2.).max(space::S6)
 }
 
+fn may_run_unasked(cx: &App) -> AnyElement {
+    div()
+        .id(ids::SESSION_MAY_RUN_UNASKED)
+        .w_full()
+        .type_meta()
+        .text_color(cx.theme().muted_foreground)
+        .child(say::guests::may_run_without_asking())
+        .test_support()
+        .into_any_element()
+}
+
 fn first_question(
     view: &SessionView,
     session: &TaskSession,
@@ -104,16 +116,22 @@ fn first_question(
             .gap(space::S5)
             .child(measured(question.clone(), |at| at.size.height, cx.entity()))
             .child(
-                div()
-                    .id(ids::SESSION_QUESTION)
+                v_flex()
                     .w_full()
-                    .map(|asked| match look.is_roomy {
-                        true => asked.type_opening(),
-                        false => asked.type_opening().text_size(face::OPENING),
-                    })
-                    .text_color(look.ink(cx.theme().foreground, cx))
-                    .child(asks_what_to_do(session))
-                    .test_support(),
+                    .gap(space::S3)
+                    .child(
+                        div()
+                            .id(ids::SESSION_QUESTION)
+                            .w_full()
+                            .map(|asked| match look.is_roomy {
+                                true => asked.type_opening(),
+                                false => asked.type_opening().text_size(face::OPENING),
+                            })
+                            .text_color(look.ink(cx.theme().foreground, cx))
+                            .child(asks_what_to_do(session))
+                            .test_support(),
+                    )
+                    .children(wants_a_word(session).then(|| may_run_unasked(cx))),
             )
             .children(first_tasks::examples(&view.cockpit, session, look, cx))
     });

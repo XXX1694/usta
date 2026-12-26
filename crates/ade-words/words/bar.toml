@@ -80,6 +80,16 @@ with = ["percent"]
 en = "Limit {percent}%"
 ru = "Лимит {percent}%"
 
+[limit_of_claude]
+with = ["used"]
+en = "Claude limit: {used}"
+ru = "Лимит Claude: {used}"
+
+[limit_share_of_claude]
+with = ["percent"]
+en = "Claude limit {percent}%"
+ru = "Лимит Claude {percent}%"
+
 [both_limits]
 with = ["hours", "week"]
 en = "{hours} · {week}"

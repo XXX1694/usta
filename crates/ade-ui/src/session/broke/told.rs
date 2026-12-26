@@ -12,6 +12,7 @@ const MOST_OF_A_NOTE: usize = 48;
 pub(super) struct Told {
     pub(super) headline: String,
     pub(super) beside: Vec<String>,
+    pub(super) proof: Option<String>,
 }
 
 pub(super) fn brief(note: &str) -> String {
@@ -28,6 +29,13 @@ pub(super) fn brief(note: &str) -> String {
 fn message_before(states: &[Vec<Checkpoint>], at: usize) -> Option<&Checkpoint> {
     let mut points = states.iter().take(at).flatten();
     points.rfind(|point| point.moment == Moment::Before)
+}
+
+pub(super) fn message_at(states: &[Vec<Checkpoint>], at: usize) -> Option<&Checkpoint> {
+    message_before(states, at).or_else(|| {
+        let mut points = states.iter().flatten();
+        points.find(|point| point.moment == Moment::Before)
+    })
 }
 
 pub(super) fn checks(states: &[Vec<Checkpoint>], at: usize) -> String {
@@ -67,7 +75,6 @@ fn who(turn: &Turn) -> String {
 
 fn culprit(culprit: &Culprit) -> Told {
     let changed = say::broke::changed(culprit.changes.len());
-    let agree = say::broke::runs_agree(culprit.runs);
     let (headline, more) = match culprit.turns.as_slice() {
         [turn] => {
             let note = brief(&turn.message.note);
@@ -90,10 +97,11 @@ fn culprit(culprit: &Culprit) -> Told {
     };
     let between = (culprit.not_checked > 0 && culprit.turns.len() > 1)
         .then(|| say::broke::between_not_checked().to_owned());
-    let beside = [Some(format!("{changed}, {agree}")), more, between];
+    let beside = [Some(changed), more, between];
     Told {
         headline,
         beside: beside.into_iter().flatten().collect(),
+        proof: Some(say::broke::runs_agree(culprit.runs)),
     }
 }
 
@@ -119,6 +127,7 @@ pub(super) fn found(finding: &Finding) -> Told {
     let told = |headline: &str, beside: String| Told {
         headline: headline.to_owned(),
         beside: vec![beside],
+        proof: None,
     };
     match finding {
         Finding::Broke(found) => culprit(found),
@@ -207,13 +216,17 @@ mod tests {
         assert_eq!(place(&states, 1, passed), "After “Add coupons”: passed");
         assert_eq!(place(&states, 2, None), "As it is now");
         assert_eq!(checks(&states, 1), "Checking after “Add coupons”");
+        let led_to = |at| message_at(&states, at).map(|message| message.note.as_str());
+        assert_eq!(led_to(0), Some("Add coupons"));
+        assert_eq!(led_to(2), Some("Show the total"));
     }
 
     #[test]
     fn a_finding_names_the_message_or_says_that_it_does_not_know() {
         let agent = found(&broke(vec![turn("Add coupons", Hand::Agent)], 0));
         assert_eq!(agent.headline, "Broke after “Add coupons”");
-        assert_eq!(agent.beside, ["3 files changed, 12 runs agree"]);
+        assert_eq!(agent.beside, ["3 files changed"]);
+        assert_eq!(agent.proof.as_deref(), Some("12 runs agree"));
         let mine = found(&broke(vec![turn("Add coupons", Hand::Person)], 0));
         assert_eq!(mine.headline, "Broke by your edits after “Add coupons”");
         let nobody = found(&broke(vec![turn("Add coupons", Hand::NotKnown)], 0));
