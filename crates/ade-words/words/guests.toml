@@ -6,6 +6,10 @@ ru = "Может не спросить"
 en = "Usta stops it when it sees something dangerous, but only afterwards"
 ru = "Опасное Usta остановит, но уже после"
 
+[may_run_without_asking]
+en = "It may run a command without asking. Usta stops what is dangerous, but only afterwards."
+ru = "Он может выполнить команду без вопроса. Опасное Usta остановит, но уже после."
+
 [as_a_path]
 en = "as a path"
 ru = "ссылкой на файл"
@@ -111,8 +115,8 @@ ru = "{agent} перестал отвечать"
 
 [ran_unasked]
 with = ["agent"]
-en = "{agent} ran this without asking"
-ru = "{agent} выполнил это без вопроса"
+en = "{agent} ran a command without asking"
+ru = "{agent} выполнил команду без вопроса"
 
 [ran_another]
 with = ["agent"]

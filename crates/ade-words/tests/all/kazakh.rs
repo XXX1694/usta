@@ -91,3 +91,9 @@ fn times_and_sizes_in_kazakh() {
         ]
     );
 }
+
+#[test]
+fn a_verb_with_a_colon_begins_small_inside_a_sentence() {
+    assert_eq!(ade_words::small("Оқуда: split.rs"), "оқуда: split.rs");
+    assert_eq!(ade_words::small("README: read"), "README: read");
+}

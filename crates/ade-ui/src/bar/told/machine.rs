@@ -89,8 +89,18 @@ pub(super) fn limits(limits: &Limits, is_told_by_the_queue: bool) -> Option<Cell
         true => vec![Run::bright(text)],
         false => vec![Run::quiet(text)],
     };
-    let short = said(say::bar::limit_share(fullest.percent));
-    let cell = Cell::new(What::Plan, said(say::bar::limit(used)), told.join(", "));
+    let (whole, short) = match limits.is_beside_a_guest {
+        true => (
+            say::bar::limit_of_claude(used),
+            say::bar::limit_share_of_claude(fullest.percent),
+        ),
+        false => (
+            say::bar::limit(used),
+            say::bar::limit_share(fullest.percent),
+        ),
+    };
+    let short = said(short);
+    let cell = Cell::new(What::Plan, said(whole), told.join(", "));
     let cell = cell.shorter(Turn::LongWords, short);
     Some(cell.tells(told))
 }
@@ -110,4 +120,35 @@ pub(super) fn version(here: &str, offered: Option<&Offered>) -> Cell {
         .into_iter()
         .chain(offered.why.clone());
     cell.tells(told)
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_words::{Tongue, said_in};
+
+    use super::*;
+
+    #[test]
+    fn beside_another_agent_the_limit_says_whose_it_is() {
+        let used = Limits {
+            five_hours: Some(Limit {
+                percent: 41,
+                resets: None,
+            }),
+            week: None,
+            is_beside_a_guest: true,
+        };
+        let told = [Tongue::English, Tongue::Russian].map(|tongue| {
+            let cell = said_in(tongue, || limits(&used, false)).unwrap();
+            let short = cell.shorter.unwrap().1[0].text.clone();
+            [cell.runs[0].text.clone(), short]
+        });
+        assert_eq!(
+            told,
+            [
+                ["Claude limit: 5h 41%", "Claude limit 41%"],
+                ["Лимит Claude: 5\u{a0}ч 41%", "Лимит Claude 41%"]
+            ]
+        );
+    }
 }

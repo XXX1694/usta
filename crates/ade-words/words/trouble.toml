@@ -163,8 +163,8 @@ en = "The answer was cut off, it got too long"
 ru = "Ответ оборвался, он был слишком длинным"
 
 [agent_ran_without_asking]
-en = "The agent ran this without asking"
-ru = "Агент выполнил это без вопроса"
+en = "The agent ran a command without asking"
+ru = "Агент выполнил команду без вопроса"
 
 [agent_ran_something_else]
 en = "The agent ran something other than it asked"
