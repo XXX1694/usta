@@ -14,7 +14,6 @@ use ade_core::{
 use ade_git::Checkpoints;
 use ade_project::OwnConfigs;
 use ade_project::safe::{private_folder, replace_as};
-use chrono::Utc;
 pub use read::{latest_proof, proof_of_its_work};
 use writes::{last_by_others, top_of, writes_of};
 
@@ -282,6 +281,8 @@ fn keep(home: &Path, proof: &Proof) -> std::io::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use chrono::Utc;
+
     use super::*;
 
     #[test]
