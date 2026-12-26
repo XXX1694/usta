@@ -176,7 +176,7 @@ mod tests {
         serde_json::from_value(json!({
             "url": id.page(), "id": id, "title": "Splits", "state": "open", "is_draft": false,
             "head": head, "branch": "splits", "base": "main", "from_a_fork": false,
-            "joins": "yes", "gate": "open", "review": "none", "open_threads": 0,
+            "joins": "yes", "gate": "open", "review": "not_needed", "open_threads": 0,
             "checks": [{ "name": "test", "group": "ci", "outcome": outcome, "job": null }],
             "changed_at": "2026-12-24T17:39:09Z",
         }))
