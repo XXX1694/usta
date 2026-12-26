@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use ade_core::{EventId, SessionId, enclosed as text};
+use ade_core::{EventId, enclosed as text};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
@@ -18,23 +18,6 @@ use crate::ids;
 use crate::tokens::{radius, shelf as shape, size, space};
 
 impl SessionView {
-    pub(in crate::session) fn looks_at_what_waits(
-        &mut self,
-        session: SessionId,
-        cx: &mut Context<Self>,
-    ) {
-        let waiting = self.queue.pending.get(&session).into_iter().flatten();
-        let files = waiting.filter_map(|queued| {
-            let files = text::opened(&queued.text).files;
-            let first = files.first().map(PathBuf::from);
-            first.filter(|first| first.is_absolute())
-        });
-        let files: Vec<PathBuf> = files.collect();
-        for file in files {
-            self.look_at(&file, cx);
-        }
-    }
-
     pub(in crate::session) fn names_what_is_enclosed(&self, message: &str) -> Option<String> {
         let files = text::opened(message).files;
         let (first, others) = files.split_first()?;

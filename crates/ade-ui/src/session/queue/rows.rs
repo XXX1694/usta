@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use ade_core::{SessionId, enclosed};
 use ade_words as say;
 use gpui_kit::assets::IconName;
@@ -104,12 +106,22 @@ pub fn queue_list(
         .children(rows)
 }
 
+fn looks_at_what_waits(view: &mut SessionView, session: SessionId, cx: &mut Context<SessionView>) {
+    let waiting = view.queue.pending.get(&session).into_iter().flatten();
+    let first = |text: &str| enclosed::opened(text).files.first().map(PathBuf::from);
+    let files = waiting.filter_map(|queued| first(&queued.text));
+    let files: Vec<PathBuf> = files.filter(|file| file.is_absolute()).collect();
+    for file in files {
+        view.look_at(&file, cx);
+    }
+}
+
 pub(in crate::session) fn queued_rows(
     view: &mut SessionView,
     session: SessionId,
     cx: &mut Context<SessionView>,
 ) -> Option<AnyElement> {
-    view.looks_at_what_waits(session, cx);
+    looks_at_what_waits(view, session, cx);
     let (view, cx) = (&*view, &*cx);
     let stands = view.stands_first(session, cx);
     let pending = view.queue.pending.get(&session)?.iter();
