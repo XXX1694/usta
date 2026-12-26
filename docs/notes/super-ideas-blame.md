@@ -6,6 +6,8 @@
 ## Progress
 
 - Where a line comes from is replayed, not guessed (`ade_git::why`): the text of the file at every point of the chat, and between two points the edits of the agent, laid in their order. What an edit does not explain is a command or a formatter ("not by an edit"), what changed between two turns is the person's, and where another session works in the same folder it is "not known".
+- What changed in a turn and by no edit stands in a group of its own, never under the message as work of the agent. When the person saved the file in the editor meanwhile, that is said.
+- A check is looked for past the next message too and is then called later. For a change at an unknown moment only the check at the end of the turn or a later one counts.
 - A block that moved keeps its message: two lines and 24 letters are enough to know it again.
 - The reading starts with the click, so opening a diff costs nothing more; the test has a file of 10 000 lines and twelve turns.
 
