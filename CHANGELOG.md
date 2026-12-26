@@ -15,7 +15,7 @@
 - The sign of a phone in the head of a session, "Send to phone", and a code to scan. It goes through Remote Control of Claude Code, so the phone needs the Claude app with your account. Usta says whether the link stands, and what is missing when it does not.
 - The night queue can go to the phone too, all of it or one task.
 - Usta never says "Allowed" before the command ran, and tells you when a command ran although you denied it.
-- It was tried here without a phone in the hand, so tell us when an answer from yours does not arrive.
+- Nobody has tried this with a phone in the hand yet. Tell us if something is wrong.
 
 #### Several ways
 
@@ -28,7 +28,7 @@
 - New session has a menu of agents: Claude Code, Gemini CLI, Codex, Shell and "Another agent…" with a name and a command that speaks ACP. Codex and Shell work in a terminal tab as before.
 - The chat of another agent is the same sheet. What it cannot do is not shown, and what is missing on this Mac stands there with the command to copy.
 - One guard for all of them: what cannot be undone, text by other people and private files are asked about as with Claude. When an agent does not name its command, the card shows its words whole and says that Usta cannot check it. What an agent did without a question is a row "Did not ask", and if the guard would have asked, its turn is stopped.
-- Gemini CLI was tried here only with a stand-in written after its source (0.74.1), so tell us when yours behaves otherwise.
+- Nobody has tried this with a real sign-in to Gemini yet, only with a stand-in written after its source (0.74.1). Tell us if something is wrong.
 
 #### Schedules
 

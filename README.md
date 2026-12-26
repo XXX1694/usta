@@ -79,6 +79,7 @@ Your sessions are kept in a file on this Mac. Adding a project writes lines into
 ## Known limits
 
 - Codex runs in a terminal tab, it has no chat here. Gemini CLI has one.
+- Nobody has tried Usta with a phone in the hand or with a real sign-in to Gemini yet. If something is wrong there, [tell us](https://github.com/XXX1694/usta/issues).
 - Live phones were proven with one iPhone simulator (iOS 26.4) and one Android emulator (API 35). Real phones do not work in Preview.
 - The live picture of a simulator uses private parts of Xcode, and a new Xcode can break it. Usta then says so and shows a slower picture.
 
