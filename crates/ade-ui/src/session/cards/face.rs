@@ -16,7 +16,7 @@ use gpui_kit::{
 use super::body::{body, count, noted_card};
 use super::rest::not_yet;
 use super::stated::{consequence, stated};
-use super::worded::{always, is_about_edits, note, rules};
+use super::worded::{always, is_about_edits, is_remembered, note, rules};
 use super::{Held, moved, quiet, slip, title_line, waits};
 use crate::ids;
 use crate::motion::Reveal;
@@ -25,7 +25,6 @@ use crate::widgets::{Idle as _, inline_icon};
 use crate::words::Words as _;
 
 const PLAN_TOOL: &str = "ExitPlanMode";
-const AT_ONCE: usize = 2;
 
 pub(super) fn title(agent: &str, tool: &str, wish: &Wish) -> String {
     match is_plan(tool) {
@@ -101,7 +100,7 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
             Some((PermissionDecision::AllowAcceptingEdits, accept))
         }
         false if is_final => None,
-        false if is_a_guest && asked.is_none_or(|asked| asked.always.is_empty()) => None,
+        false if !asked.is_some_and(is_remembered) => None,
         false => {
             let label = match is_a_guest {
                 true => say::guests::for_this_session().to_owned(),
@@ -257,7 +256,7 @@ pub(crate) fn face(
     let hidden = asked.map_or(0, |asked| asked.hidden);
     let in_terminal = asked.is_some_and(|asked| asked.in_terminal);
     let lasting = asked
-        .filter(|asked| !in_terminal && !asked.always.is_empty() && asked.lasting.is_none())
+        .filter(|asked| !in_terminal && is_remembered(asked) && asked.lasting.is_none())
         .filter(|asked| !held.is_final && !is_about_edits(asked))
         .filter(|asked| !is_a_guest || asked.kind != AskedKind::Command)
         .map(|asked| {
@@ -362,7 +361,7 @@ fn decide(mut buttons: Vec<Button>, lasting: Option<AnyElement>, plan: bool) -> 
         let rows = v_flex().w_full().gap(space::S1);
         return rows.child(row(buttons).w_full()).child(under_the_wider);
     }
-    let wider = buttons.split_off(buttons.len().min(AT_ONCE));
+    let wider = buttons.pop();
     let under_the_wider = v_flex()
         .flex_1()
         .min_w(press::LASTING)
@@ -373,7 +372,7 @@ fn decide(mut buttons: Vec<Button>, lasting: Option<AnyElement>, plan: bool) -> 
         .flex_wrap()
         .items_start()
         .gap(space::S1)
-        .child(row(buttons).flex_none())
+        .child(row(buttons).flex_none().max_w_full())
         .child(under_the_wider.child(row(wider)).child(lasting))
 }
 

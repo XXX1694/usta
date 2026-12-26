@@ -9,7 +9,9 @@ use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
 
 use crate::support::wakeups::let_cards_rest;
-use crate::support::{feed, frame, next_reply, open, open_session, trace, world};
+use crate::support::{
+    asked_with_a_rule, feed, frame, next_reply, open, open_session, trace, world,
+};
 
 const REQUEST: &str = "Bash:flutter pub add local_auth";
 
@@ -18,7 +20,7 @@ fn permission(request: TraceEvent, decision: Option<PermissionDecision>) -> Trac
         request_id: REQUEST.to_owned(),
         tool: "Bash".to_owned(),
         detail: "flutter pub add local_auth".to_owned(),
-        asked: None,
+        asked: Some(asked_with_a_rule("flutter pub add local_auth")),
         decision,
         settled: None,
     })

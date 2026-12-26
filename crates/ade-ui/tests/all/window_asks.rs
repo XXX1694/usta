@@ -53,7 +53,9 @@ fn shown<'a>(
 }
 
 fn command() -> Asked {
-    Asked::new(AskedKind::Command, &"echo harmless &&\n".repeat(200))
+    let mut asked = Asked::new(AskedKind::Command, &"echo harmless &&\n".repeat(200));
+    asked.always = vec!["allows it without asking in this project".to_owned()];
+    asked
 }
 
 fn click(cx: &mut VisualTestContext, id: gpui_kit::ElementId) {
@@ -139,9 +141,12 @@ fn the_answers_stand_in_one_row_and_the_words_belong_to_the_refusal(cx: &mut Tes
                 .bounds()
         };
         assert!(of("allow").right() < of("deny").left());
-        assert!(of("deny").right() < of("always").left());
-        assert_eq!(of("allow").center().y, of("deny").center().y);
-        assert_eq!(of("deny").center().y, of("always").center().y);
+        assert!(of("deny").right() < of("says").left());
+        let last = of("always");
+        assert!(of("says").right() < last.left() || of("says").bottom() <= last.top());
+        for other in ["deny", "says"] {
+            assert_eq!(of("allow").center().y, of(other).center().y, "{other}");
+        }
         let words = window.find(ids::permission_reason(card.id)).bounds();
         assert!(words.top() >= of("deny").bottom());
     });

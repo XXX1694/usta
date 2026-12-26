@@ -7,14 +7,10 @@ use crate::describe::shorten;
 
 const CONTENT: usize = 160;
 const BRIEF: usize = 16;
-const ONCE: &str = "allows this once, Claude Code offers nothing to remember here";
 
 const UNKNOWN: &str = "changes a permission setting Usta does not know";
 
 pub fn meaning(suggestions: &[Value]) -> Vec<String> {
-    if suggestions.is_empty() {
-        return vec![ONCE.to_owned()];
-    }
     suggestions.iter().map(one).collect()
 }
 
@@ -275,7 +271,7 @@ mod tests {
 
     #[test]
     fn what_usta_cannot_read_is_not_passed_over_in_silence() {
-        assert_eq!(meaning(&[]), [ONCE]);
+        assert!(meaning(&[]).is_empty(), "nothing to remember");
         assert_eq!(
             says(json!({ "type": "setSandbox", "enabled": false })),
             "changes a permission setting Usta does not know, setSandbox"

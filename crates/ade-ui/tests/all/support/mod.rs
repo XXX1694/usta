@@ -35,9 +35,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, BusEvent, BusRecv, BusSubscription, DiffStat, EventBus, Project, SessionId,
-    SessionTask, Stage, Surface, TaskSession, TaskState, TraceEvent, TraceKind, TracePayload,
-    UserReply,
+    AgentStatus, Asked, AskedKind, BusEvent, BusRecv, BusSubscription, DiffStat, EventBus, Project,
+    SessionId, SessionTask, Stage, Surface, TaskSession, TaskState, TraceEvent, TraceKind,
+    TracePayload, UserReply,
 };
 use ade_ui::terminal::TerminalView;
 use ade_ui::{Shell, look, quit};
@@ -172,6 +172,12 @@ pub fn command_said(session: &TaskSession, text: &str, output: &str) -> TraceEve
             output: output.to_owned(),
         })
         .finished()
+}
+
+pub fn asked_with_a_rule(text: &str) -> Asked {
+    let mut asked = Asked::new(AskedKind::Command, text);
+    asked.always = vec!["allows it without asking in this project".to_owned()];
+    asked
 }
 
 pub fn world() -> (Project, TaskSession, TaskSession, Vec<BusEvent>) {
