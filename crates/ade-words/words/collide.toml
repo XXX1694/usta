@@ -44,8 +44,8 @@ en = { one = "{n} place will collide", other = "{n} places will collide" }
 ru = { one = "{n} место столкнётся", few = "{n} места столкнутся", many = "{n} мест столкнутся" }
 
 [other_places]
-en = "other lines, no collision"
-ru = "разные строки, не столкнутся"
+en = "other lines"
+ru = "разные строки"
 
 [open_both]
 en = "Open both"
