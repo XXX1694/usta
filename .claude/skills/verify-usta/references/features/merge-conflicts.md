@@ -10,6 +10,8 @@ Mine on the left, theirs on the right, the result below. Every place is answered
 - `merge-give-up`: gives the merge up, every file goes back.
 - `merge-ask`: asks Claude to settle it.
 - `merge-names`: when the other side is the server, the sides are called `On this Mac` and `On GitHub`; two branches of this Mac stay `Mine` and `Theirs`.
+- `merge-drops`: before a side is taken one quiet line says what it drops: how many lines and which, for the open place (`merge-drops`, `merge-place/mine`) and for `Take all`.
+- `merge-late-save`: what is saved by ⌘S after a file was settled goes into the merge; marks of a conflict in it stop the end of the merge.
 
 ## How to get to it (user POV)
 

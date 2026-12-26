@@ -4,6 +4,7 @@ When an agent finishes, one line says what was checked and what was not. A check
 
 ## Sub-features
 
+- `proof-commit`: over the commits the line stands at the commit that took the work of the session. A commit a person made afterwards stands above it and has no word of its own.
 - `proof-line`: `Tests passed. Nothing changed since.`, `Not checked.`, `Tests failed.`
 - `proof-since`: stops claiming it when a file changed after the check.
 - `proof-one-word`: the sidebar, Home, the chat, the bar and Changes say the same.
