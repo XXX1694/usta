@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use ade_core::AgentKind;
 use ade_ui::cockpit::{Choices, PanelTab};
@@ -6,12 +7,15 @@ use ade_ui::{ids, new_session};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
+use crate::own_process::ran_in_its_own_process;
 use crate::support::repo::{commit_all, git, write};
 use crate::support::server::started;
 use crate::support::settings::click;
 use crate::support::stand::{Stand, asked, stand};
+use crate::support::wakeups::live_for;
 use crate::support::{frame, use_plain_shell, wait_until};
 
+const IT_OPENS: Duration = Duration::from_millis(450);
 const CLEAN: &str = "filter.x.clean";
 
 fn touches(mark: &Path) -> String {
@@ -164,5 +168,46 @@ fn a_new_session_in_such_a_folder_calls_no_git(cx: &mut TestAppContext) {
     let project = stand.add(&shop, cx);
     cx.update(|window, cx| new_session::open(&stand.cockpit, Some(project), window, cx));
     frame(cx);
+    assert!(!mark.exists());
+}
+
+#[gpui_kit::test]
+fn settings_list_the_trusted_folders_and_forget_one(cx: &mut TestAppContext) {
+    if ran_in_its_own_process() {
+        return;
+    }
+    let (stand, _shell, cx) = stand(cx);
+    let (shop, mark) = a_folder_from_an_archive(&stand);
+    let shows = |cx: &mut VisualTestContext| {
+        stand
+            .cockpit
+            .update(cx, |cockpit, cx| cockpit.show_settings(cx));
+        frame(cx);
+        cx.update(|window, _| window.try_find(ids::SETTINGS_TRUSTED).is_some())
+    };
+    assert!(!shows(cx), "nobody is trusted: no row");
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.show_home(cx));
+    frame(cx);
+
+    ade_git::trust(&shop, &ade_git::untrusted_commands(&shop)).unwrap();
+    assert!(shows(cx));
+    let forget = ids::trusted_forget(&shop);
+    let is_listed = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.try_find(ids::trusted_forget(&shop)).is_some())
+    };
+    assert!(!is_listed(cx), "one quiet row at first");
+    click(ids::SETTINGS_TRUSTED, cx);
+    live_for(IT_OPENS, cx);
+    assert!(is_listed(cx));
+
+    click(forget, cx);
+    wait_until(cx, "the folder to be forgotten", |_| {
+        ade_git::untrusted_commands(&shop).len() == 1
+    });
+    frame(cx);
+    let is_there = cx.update(|window, _| window.try_find(ids::SETTINGS_TRUSTED).is_some());
+    assert!(!is_there, "the row went with the last folder");
     assert!(!mark.exists());
 }
