@@ -81,8 +81,6 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
         says,
         writes,
     } = *asks;
-    let private = wish.private().map(say::wish::commits_a_secret);
-    let private_aloud = private.as_deref().map(|said| said.trim_end_matches('.'));
     let plan = is_plan(tool);
     let goes_back = plan && writes;
     let button = |action| Button::new(ids::permission_action(id, action)).px(press::TIGHT);
@@ -230,6 +228,8 @@ pub(crate) fn face(
     let asks_anyway = asks_anyway.then(say::cards::asks_in_auto_too);
     let strangers = wish.strangers().map(Strangers::said);
     let strangers_aloud = strangers.as_deref().map(|said| said.trim_end_matches('.'));
+    let private = wish.private().map(say::wish::commits_a_secret);
+    let private_aloud = private.as_deref().map(|said| said.trim_end_matches('.'));
     let plan = is_plan(tool);
     let title = title(agent, tool, wish);
     let follows = match plan {

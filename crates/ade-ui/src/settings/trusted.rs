@@ -132,7 +132,7 @@ pub(super) fn rows(
     let count = Button::new(ids::SETTINGS_TRUSTED)
         .label(folders.len().to_string())
         .accessibility_label(spoken)
-        .expanded(open)
+        .aria_expanded(open)
         .control(cx)
         .child(chevron.text_color(fill::idle(cx)))
         .mr(-press::PAD)

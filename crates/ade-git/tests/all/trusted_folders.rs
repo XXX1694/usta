@@ -39,7 +39,7 @@ fn what_was_forgotten_is_gone_from_the_disk_too() {
 
     forget_trust(&one.root).unwrap();
 
-    assert_eq!(trusted_folders(), [other.root.clone()]);
+    assert_eq!(trusted_folders(), std::slice::from_ref(&other.root));
     assert!(!kept().contains(&name(&one)) && kept().contains(&name(&other)));
     trust(&one.root, &untrusted_commands(&one.root)).unwrap();
     assert_eq!(trusted_folders().len(), 2, "a new yes counts again");
