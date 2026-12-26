@@ -299,6 +299,7 @@ en = "Stopped, reason unknown"
 ru = "Остановился, причина неизвестна"
 
 [ran_without_asking]
+was = ["Ran this without asking"]
 en = "A command without asking"
 ru = "Команда без вопроса"
 
