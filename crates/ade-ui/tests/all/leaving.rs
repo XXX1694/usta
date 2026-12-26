@@ -127,7 +127,7 @@ fn what_is_read_at_the_last_moment_is_written_too(cx: &mut TestAppContext) {
         };
         quit::hear_out_first(hears_out, cx);
     });
-    let ready = cx.update(|cx| quit::ready_to_leave(cx)).unwrap();
+    let ready = cx.update(quit::ready_to_leave).unwrap();
     let left = Rc::new(Cell::new(None));
     let tell = Rc::clone(&left);
     cx.spawn(async move |_| {
@@ -145,13 +145,13 @@ fn what_is_read_at_the_last_moment_is_written_too(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn leaving_waits_until_the_runs_have_given_the_devices_back(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
-    assert!(cx.update(|cx| quit::ready_to_leave(cx)).is_none());
+    assert!(cx.update(quit::ready_to_leave).is_none());
     let (give_back, given_back) = std::sync::mpsc::channel();
     let given_back = std::sync::Mutex::new(given_back);
     cx.update(|cx| {
         quit::end_runs_first(move || given_back.lock().unwrap().recv().is_ok(), cx);
     });
-    let ready = cx.update(|cx| quit::ready_to_leave(cx)).unwrap();
+    let ready = cx.update(quit::ready_to_leave).unwrap();
     let left = Rc::new(Cell::new(None));
     let tell = Rc::clone(&left);
     cx.spawn(async move |_| {

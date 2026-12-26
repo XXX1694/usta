@@ -6,7 +6,7 @@ use super::oldest;
 use super::shadow::Shadow;
 use crate::error::GitError;
 
-const OBJECTS: &str = "objects";
+pub(super) const OBJECTS: &str = "objects";
 const TOLD_AS: &str = "--format=update %(refname) %(objectname)";
 
 pub(crate) fn hand_over(
@@ -27,11 +27,12 @@ pub(crate) fn hand_over(
     }
     let heir = Shadow::open(project, common, common)?;
     move_over(&shadow.own(OBJECTS), &heir.own(OBJECTS))?;
+    heir.inherits_what_was_saved_by_hand(&shadow)?;
     heir.run(&["update-ref", "--stdin"], &points)?;
     Ok(())
 }
 
-fn move_over(from: &Path, to: &Path) -> Result<(), GitError> {
+pub(super) fn move_over(from: &Path, to: &Path) -> Result<(), GitError> {
     fs::create_dir_all(to)?;
     for entry in fs::read_dir(from)? {
         let entry = entry?;

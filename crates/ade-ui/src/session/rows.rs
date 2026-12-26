@@ -13,10 +13,12 @@ use super::back;
 use super::board_line;
 use super::entry::{Line, Said, Toggle, line};
 use super::figure;
+use super::paths::lead;
+use super::rule;
 use super::sheet::Sheet;
 use super::walk::opens;
 use crate::cockpit::Cockpit;
-use crate::code::{code_block, lang_of};
+use crate::code::{code_block, lang_of, output_block};
 use crate::detail::{event_detail, first_trouble};
 use crate::emblem::deed_icon;
 use crate::ids;
@@ -84,6 +86,7 @@ fn said_by_the_sign(kind: RowKind, label: RowLabel) -> (String, RowLabel) {
         RowKind::Redrawn => say::session::drawing(),
         RowKind::Letter => say::session::message(),
         RowKind::Return => say::back::returned(),
+        RowKind::Rule => say::rule::text_of_the_rule(),
         RowKind::Tool => say::session::tool(),
         RowKind::Work => say::session::work(),
     };
@@ -137,6 +140,7 @@ pub(super) fn tools(
         RowKind::Board => return board_line::board(view, row, sheet, window, cx),
         RowKind::Redrawn => return figure::changed(view, row, sheet, window, cx),
         RowKind::Return => return back::row(view, row, sheet, window, cx),
+        RowKind::Rule => return rule::offered(view, row.key(), sheet, window, cx),
         _ => {}
     }
     let (added, removed) = row.diff_stat();
@@ -204,7 +208,12 @@ fn detail(
                     )
                 })
                 .when(!lines.is_empty(), |block| {
-                    block.child(code_block(&lines, lang_of(event), cx))
+                    block.child(match &event.payload {
+                        TracePayload::Command { .. } | TracePayload::Gate { .. } => {
+                            output_block(&lines, |at, line| lead(event.id, at, line, cx), cx)
+                        }
+                        _ => code_block(&lines, lang_of(event), cx),
+                    })
                 })
         }))
         .test_support()

@@ -68,7 +68,7 @@ fn a_file_the_point_did_not_know_stays_when_it_is_no_longer_ignored() {
 fn bytes_come_back_as_they_were_whatever_git_would_do_to_them() {
     let repo = a_shop();
     repo.git(&["config", "core.autocrlf", "input"]);
-    repo.git(&["config", "filter.lock.clean", "false"]);
+    repo.runs("filter.lock.clean", "false");
     repo.git(&["config", "filter.lock.required", "true"]);
     repo.write(
         ".gitattributes",

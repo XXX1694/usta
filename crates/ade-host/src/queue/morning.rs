@@ -77,7 +77,9 @@ impl Drive {
         let proofs = task.session_id.and_then(|it| self.proofs.get(&it));
         let proofs = proofs.cloned().unwrap_or_default();
         let private_files = private_files_of(&proofs);
+        let without_a_phone = self.why_without_a_phone(&task);
         let left_a_command = self.left_a_command.contains(&id);
+        let without_a_base = self.copies.without_a_base.contains(&id);
         let last = task.session_id.and_then(|it| self.said.get(&it));
         let last = last.filter(|last| **last != task.text).cloned();
         let root = session.map(|session| session.project_root.clone());
@@ -90,7 +92,9 @@ impl Drive {
                 proofs,
                 private_files,
                 was_alone,
+                without_a_phone,
                 left_a_command,
+                without_a_base,
                 changed_nothing,
                 said: last,
             };

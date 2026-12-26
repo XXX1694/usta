@@ -9,7 +9,7 @@ use crate::repo;
 use crate::snapshot::{self, ChangeKind, FileStatus};
 
 const BINARY_PROBE: usize = 8000;
-const LARGEST: u64 = 1024 * 1024;
+pub(crate) const LARGEST: u64 = 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileDiff {
@@ -39,6 +39,10 @@ impl Stamp {
             modified: meta.modified().ok(),
         })
     }
+
+    pub(crate) fn bytes(self) -> u64 {
+        self.bytes
+    }
 }
 
 pub(crate) enum Side {
@@ -49,7 +53,7 @@ pub(crate) enum Side {
     Opaque,
 }
 
-struct Reader<'repo> {
+pub(crate) struct Reader<'repo> {
     repo: &'repo gix::Repository,
     root: PathBuf,
     tree: Option<gix::Tree<'repo>>,
@@ -82,7 +86,7 @@ pub(crate) fn is_committed(repo: &gix::Repository, path: &str) -> Result<bool, G
 }
 
 impl<'repo> Reader<'repo> {
-    fn new(repo: &'repo gix::Repository) -> Result<Self, GitError> {
+    pub(crate) fn new(repo: &'repo gix::Repository) -> Result<Self, GitError> {
         let tree = if repo::is_unborn(repo)? {
             None
         } else {
@@ -113,7 +117,7 @@ impl<'repo> Reader<'repo> {
         })
     }
 
-    fn committed(&self, path: &str) -> Result<Side, GitError> {
+    pub(crate) fn committed(&self, path: &str) -> Result<Side, GitError> {
         let Some(tree) = &self.tree else {
             return Ok(Side::Missing);
         };
@@ -123,28 +127,50 @@ impl<'repo> Reader<'repo> {
         stored(self.repo, entry.mode(), entry.object_id())
     }
 
-    fn working(&self, path: &str) -> Result<Side, GitError> {
-        let full = self.root.join(path);
-        let meta = match fs::symlink_metadata(&full) {
-            Ok(meta) => meta,
-            Err(error) if is_absent(&error) => return Ok(Side::Missing),
-            Err(error) => return Err(error.into()),
+    pub(crate) fn committed_bytes(
+        &self,
+        path: &str,
+        at_most: u64,
+    ) -> Result<Option<Vec<u8>>, GitError> {
+        let Some(tree) = &self.tree else {
+            return Ok(None);
         };
-        if meta.is_symlink() {
-            let target = fs::read_link(&full)?;
-            return Ok(classify(target.into_os_string().into_encoded_bytes()));
+        let entry = tree.lookup_entry_by_path(path)?;
+        let Some(entry) = entry.filter(|entry| entry.mode().is_blob()) else {
+            return Ok(None);
+        };
+        let id = entry.object_id();
+        if self.repo.find_header(id)?.size() > at_most {
+            return Ok(None);
         }
-        if !meta.is_file() {
-            return Ok(Side::Opaque);
-        }
-        if meta.len() > LARGEST {
-            return Ok(Side::TooLarge);
-        }
-        match fs::read(&full) {
-            Ok(bytes) => Ok(classify(bytes)),
-            Err(error) if is_absent(&error) => Ok(Side::Missing),
-            Err(error) => Err(error.into()),
-        }
+        Ok(Some(self.repo.find_blob(id)?.take_data()))
+    }
+
+    fn working(&self, path: &str) -> Result<Side, GitError> {
+        on_disk(&self.root.join(path))
+    }
+}
+
+pub(crate) fn on_disk(full: &Path) -> Result<Side, GitError> {
+    let meta = match fs::symlink_metadata(full) {
+        Ok(meta) => meta,
+        Err(error) if is_absent(&error) => return Ok(Side::Missing),
+        Err(error) => return Err(error.into()),
+    };
+    if meta.is_symlink() {
+        let target = fs::read_link(full)?;
+        return Ok(classify(target.into_os_string().into_encoded_bytes()));
+    }
+    if !meta.is_file() {
+        return Ok(Side::Opaque);
+    }
+    if meta.len() > LARGEST {
+        return Ok(Side::TooLarge);
+    }
+    match fs::read(full) {
+        Ok(bytes) => Ok(classify(bytes)),
+        Err(error) if is_absent(&error) => Ok(Side::Missing),
+        Err(error) => Err(error.into()),
     }
 }
 

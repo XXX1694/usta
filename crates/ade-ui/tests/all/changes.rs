@@ -62,7 +62,7 @@ fn a_file_is_staged_and_committed_from_the_panel(cx: &mut TestAppContext) {
         assert_eq!(window.find(ids::CHANGES_COMMIT).disabled(), Some(true));
     });
 
-    choose(ids::changed_file_menu(FILE), 1, cx);
+    choose(ids::changed_file_menu(FILE), 2, cx);
     desk.wait_for(cx, "the file to be staged", |view| {
         view.files
             .iter()

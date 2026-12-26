@@ -1,6 +1,7 @@
 mod along;
 mod arrival;
 mod clearing;
+mod forking;
 mod merging;
 mod problem;
 mod resuming;
@@ -21,6 +22,7 @@ use gpui_kit::{App, AppContext as _, Context, Window};
 pub use self::along::Along;
 use self::arrival::Vantage;
 pub use self::clearing::LeftBehind;
+pub use self::forking::{Fork, Forks};
 use self::problem::{Problem, told};
 use self::surveys::Surveys;
 use self::work::explain;
@@ -59,6 +61,7 @@ pub(super) struct Slots {
     arriving: HashSet<SessionId>,
     problems: HashMap<ProjectId, Problem>,
     along: HashMap<SessionId, Along>,
+    forking: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,7 +108,7 @@ impl Cockpit {
         self.slots.preparing.map(|(_, session)| session)
     }
 
-    fn yard(&self, project: ProjectId) -> Option<Yard> {
+    pub(super) fn yard(&self, project: ProjectId) -> Option<Yard> {
         Some(Yard {
             root: self.state.project(project)?.root.clone(),
             home: self.slots.home.clone()?,
@@ -117,6 +120,7 @@ impl Cockpit {
                 .min(ade_git::MOST_FOR_A_PERSON),
             hooks: self.hooks.clone(),
             ports: self.lender(),
+            bases: self.own_bases(project),
         })
     }
 
@@ -131,6 +135,7 @@ impl Cockpit {
             .chain(busy)
             .chain(self.slots.arriving.iter().copied())
             .chain(self.state.queue().keep_their_copies())
+            .chain(self.state.ways().keep_their_copies())
             .map(|id| id.to_string())
             .collect();
         Holders::now(in_use)

@@ -1,9 +1,12 @@
+mod alike;
 mod allows;
+mod answers;
 mod clash;
 mod imports;
 mod lines;
 mod listed;
 mod memory;
+mod new_rule;
 mod notes;
 mod page;
 mod places;
@@ -18,8 +21,11 @@ mod source;
 mod sources;
 mod weight;
 
+pub use alike::are_alike;
+pub use answers::{kept_of, refuse_rule, refused_rules, remember_kept, was_refused};
 pub use clash::{About, Clash, Ground, Manager, Measure, Spot, clashes};
 pub use imports::{Import, imports, leads_to};
+pub use new_rule::{LONGEST_RULE, Meets, NewRule, RULES, forget_rule, is_a_rule_of};
 pub use notes::{Lost, Memory, Note, NoteKind, forget, memory};
 pub use places::Places;
 pub use quiet::{keep_quiet, kept_quiet};

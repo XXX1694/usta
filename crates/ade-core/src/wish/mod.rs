@@ -2,7 +2,7 @@ mod act;
 pub(crate) mod call;
 mod databases;
 mod doubts;
-mod files;
+pub(crate) mod files;
 mod git;
 pub(crate) mod ground;
 mod request;

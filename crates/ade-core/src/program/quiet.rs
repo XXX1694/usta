@@ -34,7 +34,7 @@ pub(super) fn asks_nobody(command: &mut Command) {
     }
 }
 
-pub(super) fn leads_a_session(command: &mut Command) {
+pub fn leads_a_session(command: &mut Command) {
     takes_nothing_along(command);
     unsafe {
         command.pre_exec(|| {

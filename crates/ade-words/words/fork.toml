@@ -1,0 +1,59 @@
+[goes_on_apart]
+en = "Continue separately"
+ru = "Продолжить отдельно"
+
+[in_its_own]
+en = "Separately, in a worktree of its own"
+ru = "Отдельно, в своей рабочей копии"
+
+[goes_on_apart_also]
+en = "fork branch split separate copy chat conversation"
+ru = "форк ветка отдельно копия чат разговор"
+
+[named]
+with = ["title"]
+en = "{title}, apart"
+ru = "{title}, отдельно"
+
+[named_again]
+with = ["title", "at"]
+en = "{title}, apart {at}"
+ru = "{title}, отдельно {at}"
+
+[begins]
+en = "Copying the conversation"
+ru = "Копируется разговор"
+
+[is_ready]
+en = "The separate session is ready"
+ru = "Отдельная сессия готова"
+
+[did_not_go]
+en = "The conversation was not copied"
+ru = "Разговор не скопирован"
+
+[place_is_lost]
+en = "Claude Code no longer has this place in the conversation. Nothing was changed."
+ru = "У Claude Code больше нет этого места в разговоре. Ничего не изменилось."
+
+[no_copy]
+en = "Claude Code did not make the copy. Nothing was changed."
+ru = "Claude Code не сделал копию. Ничего не изменилось."
+
+[history_stayed]
+en = "The separate chat begins empty"
+ru = "Отдельный чат начнётся пустым"
+
+[claude_knows_it]
+en = "Claude knows the whole conversation, only its text is not shown here."
+ru = "Claude помнит весь разговор, здесь не видно только его текста."
+
+[edits_stayed]
+with = ["n: count"]
+en = { one = "{n} file with edits that are not committed stayed in the first session", other = "{n} files with edits that are not committed stayed in the first session" }
+ru = { one = "{n} файл с незакоммиченными правками остался в первой сессии", few = "{n} файла с незакоммиченными правками остались в первой сессии", many = "{n} файлов с незакоммиченными правками остались в первой сессии" }
+
+[before_the_goal]
+with = ["hour"]
+en = "Go back to before the goal, {hour}"
+ru = "Вернуться к тому, что было до цели, {hour}"

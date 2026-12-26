@@ -16,10 +16,22 @@ pub const CHANGES_SET_UP_GIT: &str = "changes-set-up-git";
 pub const CHANGES_UNDO: &str = "changes-undo";
 pub const CHANGES_NOTE_CLOSE: &str = "changes-note-close";
 pub const CHANGES_MESSAGE: &str = "changes-message";
+
+pub fn changed_rest(path: &str) -> ElementId {
+    scoped("changed-rest", path.to_owned())
+}
+
+pub fn changed_picture(path: &str) -> ElementId {
+    scoped("changed-picture", path.to_owned())
+}
+
 pub const COMMENT_BOX: &str = "comment-box";
 pub const COMMENT_INPUT: &str = "comment-input";
 pub const COMMENT_SEND: &str = "comment-send";
 pub const COMMENT_CANCEL: &str = "comment-cancel";
+pub const LINE_CHANGE: &str = "line-change";
+pub const LINE_FIELD: &str = "line-field";
+pub const LINE_SAVE: &str = "line-save";
 
 pub fn pinned(id: ElementId) -> ElementId {
     ElementId::from((id, "pinned"))

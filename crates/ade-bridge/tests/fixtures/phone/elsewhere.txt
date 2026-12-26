@@ -1,0 +1,3 @@
+❯ /remote-control
+  ⎿  Remote Control is only available when using Claude via api.anthropic.com. ANTHROPIC_BASE_URL
+     is set: unset it (or run in a shell without it) to use Remote Control.

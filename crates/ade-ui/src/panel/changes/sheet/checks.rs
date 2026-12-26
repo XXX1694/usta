@@ -12,7 +12,9 @@ use super::head;
 use super::log::lines_of;
 use super::strip::strip;
 use crate::cockpit::{Cockpit, Heard, order_of};
+use crate::dialogs::{Question, Weight, ask};
 use crate::focus::Keyboard as _;
+use crate::forge::name_of;
 use crate::panel::Panel;
 use crate::tokens::{Type, press, radius, size, space};
 use crate::widgets::{Idle as _, dot, inline_icon, plain};
@@ -138,6 +140,35 @@ fn runs_again(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> Button 
         }))
 }
 
+fn lets_claude_fix(
+    panel: &Panel,
+    session: SessionId,
+    pr: &Pr,
+    cx: &Context<Panel>,
+) -> Option<Button> {
+    let cockpit = panel.cockpit.read(cx);
+    let (id, name) = (pr.id.clone(), name_of(&pr.id));
+    let button = || {
+        Button::new(ids::PR_LET_CLAUDE_FIX)
+            .label(say::pr::let_claude_fix())
+            .word(cx.theme().foreground, cx)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                let question = Question {
+                    title: say::pr::claude_fixes_asks(&name).into(),
+                    note: say::pr::claude_fixes_how().into(),
+                    answer: say::pr::claude_fixes_yes(),
+                    weight: Weight::Bright,
+                };
+                let (cockpit, id) = (this.cockpit.clone(), id.clone());
+                ask(question, window, cx, move |_, cx| {
+                    let id = id.clone();
+                    cockpit.update(cx, |cockpit, _| cockpit.lets_claude_mend(session, id));
+                });
+            }))
+    };
+    cockpit.may_let_claude_mend(session, pr).then(button)
+}
+
 fn row(
     panel: &Panel,
     session: SessionId,
@@ -208,7 +239,13 @@ fn row(
         .test_support();
     let log = is_open.then(|| log(panel, check, server, cx)).flatten();
     let again = is_open && is_first;
-    let again = again.then(|| h_flex().pt(space::S1).child(runs_again(panel, session, cx)));
+    let again = again.then(|| {
+        h_flex()
+            .pt(space::S1)
+            .gap(space::S3)
+            .child(runs_again(panel, session, cx))
+            .children(lets_claude_fix(panel, session, pr, cx))
+    });
     let inset = size::ICON_SM + space::S2;
     v_flex()
         .w_full()

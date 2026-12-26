@@ -21,7 +21,7 @@ const BUILD_OUTPUT: [&str; 11] = [
 ];
 
 pub fn begin(root: &Path) -> Result<(), GitError> {
-    if repo::open(root).is_ok() {
+    if repo::found(root).is_ok() {
         return Ok(());
     }
     Git::at(root).run(&["init", "--quiet", "--initial-branch=main"])?;

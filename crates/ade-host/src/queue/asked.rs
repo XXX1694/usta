@@ -7,6 +7,11 @@ use uuid::Uuid;
 
 use super::drive::{Drive, said};
 
+pub(super) fn not_kept(error: String) -> DraftRefused {
+    said(Err(error));
+    DraftRefused::NotKept
+}
+
 impl Drive {
     pub(super) fn next_position(&self) -> u32 {
         let next = self.tasks.iter().map(|task| task.position + 1).max();
@@ -25,38 +30,48 @@ impl Drive {
         draft
     }
 
-    pub(super) async fn puts_in(&mut self, task: QueuedTask, request: Uuid) {
+    pub(super) async fn puts_in(
+        &mut self,
+        task: QueuedTask,
+        request: Uuid,
+    ) -> Result<(), DraftRefused> {
         let kept = self
             .desk
             .asks(move |store| store.put_in_the_queue(&task, request));
-        match kept.await {
-            Ok(task) => self.is_now(task),
-            Err(error) => said(Err(error)),
-        }
+        let task = kept.await.map_err(not_kept)?;
+        self.is_now(task);
+        Ok(())
+    }
+
+    async fn keeps(&mut self, task: QueuedTask) -> Result<(), DraftRefused> {
+        let kept = task.clone();
+        let written = self
+            .desk
+            .asks(move |store| store.keep_queued(&[kept], None, None));
+        written.await.map_err(not_kept)?;
+        self.is_now(task);
+        Ok(())
     }
 
     async fn edits(&mut self, id: QueueTaskId, draft: QueueDraft) -> Result<(), DraftRefused> {
         let known = self.task(id).cloned().ok_or(DraftRefused::Unknown)?;
         draft.fits(Some(id), &self.tasks)?;
-        let task = known.changed(draft, time::now());
-        let kept = task.clone();
-        said(
-            self.desk
-                .asks(move |store| store.keep_queued(&[kept], None, None))
-                .await,
-        );
-        self.is_now(task);
-        Ok(())
+        self.keeps(known.changed(draft, time::now())).await
     }
 
-    async fn puts_before(&mut self, id: QueueTaskId, before: Option<QueueTaskId>) {
+    async fn puts_before(
+        &mut self,
+        id: QueueTaskId,
+        before: Option<QueueTaskId>,
+    ) -> Result<(), DraftRefused> {
         let mut order: Vec<QueueTaskId> = self.tasks.iter().map(|task| task.id).collect();
         order.sort_by_key(|id| self.task(*id).map(|task| (task.position, task.created_at)));
         order.retain(|other| *other != id);
         let at = before.and_then(|before| order.iter().position(|other| *other == before));
         order.insert(at.unwrap_or(order.len()), id);
         let kept = order.clone();
-        said(self.desk.asks(move |store| store.put_in_order(&kept)).await);
+        let written = self.desk.asks(move |store| store.put_in_order(&kept));
+        written.await.map_err(not_kept)?;
         for (position, id) in (0..).zip(order) {
             if let Some(mut task) = self.task(id).cloned()
                 && task.position != position
@@ -65,6 +80,7 @@ impl Drive {
                 self.is_now(task);
             }
         }
+        Ok(())
     }
 
     pub(super) async fn takes_out(&mut self, id: QueueTaskId) -> Result<(), DraftRefused> {
@@ -73,27 +89,19 @@ impl Drive {
             .desk
             .asks(move |store| store.take_out_of_the_queue(id))
             .await;
-        said(gone.map(drop));
+        gone.map_err(not_kept)?;
         self.tasks.retain(|task| task.id != id);
         self.desk.bus.publish(BusEvent::QueueTaskRemoved(id));
         Ok(())
     }
 
-    async fn starts_now(&mut self, id: QueueTaskId) {
-        let Some(mut task) = self.task(id).cloned() else {
-            return;
+    async fn starts_now(&mut self, id: QueueTaskId) -> Result<(), DraftRefused> {
+        let known = self.task(id).filter(|task| task.step.may_be_changed());
+        let Some(mut task) = known.cloned() else {
+            return Ok(());
         };
-        if !task.step.may_be_changed() {
-            return;
-        }
         (task.after, task.reason) = (TaskAfter::Now, None);
-        let kept = task.clone();
-        said(
-            self.desk
-                .asks(move |store| store.keep_queued(&[kept], None, None))
-                .await,
-        );
-        self.is_now(task);
+        self.keeps(task).await
     }
 
     async fn stops(&mut self, id: QueueTaskId) {
@@ -147,15 +155,15 @@ impl Drive {
                 draft.fits(None, &self.tasks)?;
                 let draft = self.placed(draft).await;
                 let task = QueuedTask::new(draft, self.next_position(), time::now());
-                self.puts_in(task, ask.request).await;
+                self.puts_in(task, ask.request).await?;
             }
             QueueDo::Edit(id, draft) => {
                 let draft = self.placed(draft).await;
                 self.edits(id, draft).await?;
             }
-            QueueDo::Move { task, before } => self.puts_before(task, before).await,
+            QueueDo::Move { task, before } => self.puts_before(task, before).await?,
             QueueDo::Remove(id) => self.takes_out(id).await?,
-            QueueDo::Start(id) => self.starts_now(id).await,
+            QueueDo::Start(id) => self.starts_now(id).await?,
             QueueDo::Stop(id) => self.stops(id).await,
             QueueDo::StopAll => {
                 let all: Vec<QueueTaskId> = self.tasks.iter().map(|task| task.id).collect();
@@ -166,7 +174,7 @@ impl Drive {
             QueueDo::Again(id) => {
                 let known = self.task(id).ok_or(DraftRefused::Unknown)?;
                 if let Some(task) = known.once_more(self.next_position(), time::now()) {
-                    self.puts_in(task, ask.request).await;
+                    self.puts_in(task, ask.request).await?;
                 }
             }
             QueueDo::Pause => {
@@ -194,6 +202,9 @@ impl Drive {
                 self.keeps_the_rules().await;
             }
             QueueDo::Seen(seen) => self.has_seen(&seen).await,
+            QueueDo::Variants(wants) => {
+                self.is_asked_of_variants(ask.request, wants).await?;
+            }
             QueueDo::Routine(wants) => self.is_asked_for_a_routine(wants, ask.request).await?,
         }
         Ok(())

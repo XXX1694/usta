@@ -7,8 +7,10 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, SharedString, Stateful, TestSupportExt, Window, div};
 
 use super::ProjectView;
+use super::bases::bases;
 use super::left_behind::taken_out;
 use super::limits::picked;
+use super::lost::{Lies, lost_variant};
 use crate::choice::{Hang, Options, choice};
 use crate::cockpit::{LeftBehind, ProjectSetup, SlotRow, Worktrees};
 use crate::dialogs::{Question, Weight, ask};
@@ -65,6 +67,11 @@ fn slot_row(
             .holder_title(holder)
             .map_or_else(|| say::project::deleted_session().to_owned(), str::to_owned),
     };
+    let own_base = cockpit.base_of_the_copy(&row.slot.path);
+    let holder = match own_base.map(say::bases::base_of_the_copy) {
+        Some(base) => format!("{holder}, {base}"),
+        None => holder,
+    };
     let branch = row
         .slot
         .branch
@@ -81,10 +88,14 @@ fn slot_row(
         )
         .child(page::hint(holder, cx).truncate());
     let size = row.bytes.map(disk).unwrap_or_default();
+    let lies = lost_variant(cockpit, row.slot.holder.as_deref());
+    let state = lies.as_ref().map_or_else(|| state_of(row), Lies::told);
+    let mergeable = mergeable && lies.is_none();
     page::entry(ids::worktree(index))
         .gap(space::S4)
         .child(words)
-        .child(page::hint(state_of(row), cx).flex_none())
+        .child(page::hint(state, cx).min_w_0().truncate())
+        .children(lies.and_then(|lies| lies.answers(&view.cockpit, cx)))
         .when(mergeable, |line| {
             line.child(
                 Button::new(ids::worktree_merge(index))
@@ -191,6 +202,7 @@ fn tidying(project: ProjectId, cx: &Context<ProjectView>) -> impl IntoElement {
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.cockpit.update(cx, |cockpit, cx| {
                         cockpit.review_worktrees(project, true, cx);
+                        cockpit.looks_for_bases(project, cx);
                     });
                 })),
         )
@@ -229,6 +241,7 @@ pub(super) fn worktrees_tab(
         .chain(none);
     let along = files_that_go_along(project, &known, cx);
     let along = along.map(|row| page::section(leaf, say::along::go_along(), [row], cx));
+    let own_base = bases(view, project, setup, leaf, cx);
     let limit = limit_row(project, setup.config.worktrees.slots, base, cx);
     frame
         .child(page::tools(leaf, tidying(project, cx)))
@@ -236,6 +249,7 @@ pub(super) fn worktrees_tab(
         .child(page::section(leaf, say::project::worktrees(), rows, cx))
         .children(taken_out(&known.taken_out, leaf, cx))
         .children(along)
+        .children(own_base)
         .child(page::section(leaf, say::project::limit(), [limit], cx))
         .test_support()
         .into_any_element()

@@ -104,7 +104,7 @@ pub fn agent_program(agent: AgentKind) -> Option<&'static str> {
     match agent {
         AgentKind::Claude => Some(CLAUDE),
         AgentKind::Codex => Some(CODEX),
-        AgentKind::Shell => None,
+        AgentKind::Shell | AgentKind::Acp => None,
     }
 }
 
@@ -320,7 +320,8 @@ mod tests {
         let resumed =
             resume_command("/bin/zsh", &asking, "6020c294-1a2b", Some(offer(true))).unwrap();
 
-        let drawing = "mcp__usta__draw_diagram,mcp__usta__draw_chart,mcp__usta__draw_picture";
+        let drawing = "mcp__usta__draw_diagram,mcp__usta__draw_chart,mcp__usta__draw_picture,\
+                       mcp__usta__suggest_rule";
         assert!(asked.args[3].ends_with(&format!(" --allowedTools '{drawing}'")));
         assert!(unasked.args[3].ends_with(" --allowedTools 'mcp__usta__*'"));
         assert!(resumed.args[3].ends_with(" --allowedTools 'mcp__usta__*'"));

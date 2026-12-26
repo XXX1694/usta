@@ -10,6 +10,7 @@ use crate::store::Store;
 use crate::store::migrations::{apply, of_the_past, supported_version};
 
 mod back;
+mod going;
 
 const DIES: &str = "USTA_TEST_DIES_IN_THE_UPDATE";
 const EARLIER: usize = 6;

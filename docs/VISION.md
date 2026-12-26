@@ -49,7 +49,7 @@ The look is called «Лист», the sheet: a black page, one column of text, an
 The chat is a view, not a different agent. Two backends feed the same timeline:
 
 - **Claude Code (default): interactive CLI in a PTY.** Each session runs the real `claude` CLI in a PTY behind the chat. The `Terminal` tab holds the person's own terminals; the screen of the CLI comes there only when called (`Answer in terminal`, `Agent terminal` in the palette). The timeline is rendered from hook events (tool calls, tasks, subagents, permission requests, stops), the `MessageDisplay` hook and the transcript file (agent text). Text typed in the composer is written into that PTY as the user's own input, exactly as if typed in the terminal. Permission cards answer through the `PermissionRequest` hook decision. Question cards answer by sending the chosen option to the PTY; if a state cannot be mirrored reliably, the card offers `Open terminal`. This keeps the session an ordinary interactive Claude Code session on the user's plan.
-- **ACP (planned, not built).** Codex through `@agentclientprotocol/codex-acp` with the ChatGPT login is meant to feed the same timeline. Until then a Codex session runs in its terminal tab. Claude through `claude-agent-acp` would be an explicit opt-in only, with a note that it draws from the plan's separate Agent SDK credit.
+- **ACP: other agents.** Gemini CLI, Antigravity or a command of the person speak ACP with the host of Usta (`ade-acp`) and fill the same timeline: the crate turns their words into the events of the hooks, so cards, checks, `.env` and the guard are the ones Claude has. What an agent cannot do is not shown. Codex stays in its terminal tab.
 
 ## Where ideas came from
 
@@ -77,7 +77,7 @@ The chat is a view, not a different agent. Two backends feed the same timeline:
 
 - A local HTTP endpoint in Usta receives Claude Code hook events. Usta writes the hook configuration into each project's `.claude/settings.local.json` (never committed) with a per-install token, and removes it cleanly on request.
 - Events used: SessionStart / SessionEnd, UserPromptSubmit, PreToolUse / PostToolUse / PostToolUseFailure, PermissionRequest, Notification, SubagentStart / SubagentStop, TaskCreated / TaskCompleted, Stop / StopFailure, PreCompact / PostCompact, CwdChanged.
-- A Usta status line command receives Claude Code's status JSON (model, context, rate limits) for the context beside the message box and the plan's limits at the foot of the sidebar, while still printing a normal status line in the terminal.
+- A Usta status line command receives Claude Code's status JSON (model, context, rate limits) for the context beside the message box and the plan's limits in the bar at the bottom of the window, while still printing a normal status line in the terminal.
 - The transcript file (`transcript_path`) is tailed read-only for assistant text used in activity summaries.
 - Human-language activity is derived without extra LLM calls: the agent's own task list (TaskCreated / TaskCompleted), subagent start/stop with the subagent type as the role, edits grouped by file and component, gate results, and an optional `report_progress` MCP tool the agent calls with one line.
 - Codex sessions run in their terminal tab. A feed for them is planned; fewer details are acceptable there.

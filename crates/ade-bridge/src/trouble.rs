@@ -6,6 +6,8 @@ use serde_json::Value;
 
 use crate::reset::told_reset;
 
+pub const RAN_UNASKED: &str = "ran_unasked";
+pub const RAN_ANOTHER: &str = "ran_another";
 const LONGEST: usize = 2_000;
 const LOCAL_ZONE: &str = "/etc/localtime";
 const ZONES: &str = "zoneinfo/";
@@ -176,7 +178,8 @@ fn reset_of(limit: &Limit, plan: Option<PlanUsage>, now: DateTime<Utc>) -> Optio
 fn cause(code: &str, said: &str) -> Cause {
     let words = said.to_lowercase();
     let says = |known: &[&str]| known.iter().any(|known| words.contains(known));
-    if says(&CONTEXT) {
+    let is_a_command = matches!(code, RAN_UNASKED | RAN_ANOTHER);
+    if !is_a_command && says(&CONTEXT) {
         return Cause::ContextFull;
     }
     match code {
@@ -205,6 +208,9 @@ fn cause(code: &str, said: &str) -> Cause {
         "billing_error" => limit(said, &words).unwrap_or(Cause::Billing),
         "model_not_found" => Cause::ModelMissing,
         "max_output_tokens" => Cause::AnswerTooLong,
+        RAN_UNASKED => Cause::RanUnasked,
+        RAN_ANOTHER => Cause::RanAnother,
+        "max_turn_requests" => Cause::OwnLimit,
         "cloud_credential_error" => Cause::CloudAccess,
         "invalid_request" if says(&MODEL) => Cause::ModelMissing,
         "invalid_request" => Cause::Refused,

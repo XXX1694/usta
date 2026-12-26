@@ -1,11 +1,11 @@
 use ade_words::Told;
 
-use crate::session::{AgentKind, AgentStatus, GateStatus, TaskSession};
+use crate::session::{AgentStatus, GateStatus, TaskSession};
 use crate::trouble::{Cause, Trouble};
 
 fn cut_with_usta(session: &TaskSession) -> Option<Trouble> {
     let known = session.trouble.clone().filter(|known| known.cut_short);
-    let was_in_a_turn = session.agent == AgentKind::Claude
+    let was_in_a_turn = session.talks_in_the_chat()
         && !session.prompt.is_empty()
         && matches!(
             session.agent_status,
@@ -44,4 +44,29 @@ pub fn rested(mut session: TaskSession) -> TaskSession {
         session.gate_status = GateStatus::NotRun;
     }
     session
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::guest::Guest;
+    use crate::session::AgentKind;
+
+    fn after_a_fall(session: TaskSession) -> (AgentStatus, Option<Cause>) {
+        let mut session = session.with_agent_status(AgentStatus::Working);
+        session.prompt = "Fix the rounding".to_owned();
+        let rests = rested(session);
+        (rests.agent_status, rests.trouble.map(|cut| cut.cause))
+    }
+
+    #[test]
+    fn whoever_talks_in_the_chat_is_cut_off_and_a_shell_just_ends() {
+        let session = || TaskSession::new("Totals", "", "/work/shop");
+        let cut = (AgentStatus::Failed, Some(Cause::Cut));
+        assert_eq!(after_a_fall(session()), cut);
+        let guest = Guest::named("gemini", "Gemini CLI");
+        assert_eq!(after_a_fall(session().with_guest(guest)), cut);
+        let shell = session().with_agent(AgentKind::Shell);
+        assert_eq!(after_a_fall(shell), (AgentStatus::Done, None));
+    }
 }

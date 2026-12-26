@@ -4,7 +4,10 @@ use std::sync::Arc;
 use ade_bridge::Installer;
 use ade_core::{SessionId, time};
 use ade_git::{CommitId, GitError, Holders, Lent, Pool, Ports, Slot};
+use ade_services::{Given, Work};
 use chrono::Local;
+
+use crate::bases::OwnBases;
 
 const BRANCH_OF_A_DAY: &str = "task/%b-%d";
 const LETTERS_OF_A_SESSION: usize = 4;
@@ -17,12 +20,18 @@ pub struct Yard {
     pub limit: u8,
     pub hooks: Option<Installer>,
     pub ports: Option<Arc<dyn Ports>>,
+    pub bases: Option<OwnBases>,
 }
 
 pub struct Equipped {
     pub slot: Slot,
     pub port: Option<Lent>,
+    pub base: Given,
     pub without_hooks: Option<String>,
+}
+
+pub(crate) fn knows_the_trusted_folders(data: &Path) {
+    ade_git::keep_trust_in(data);
 }
 
 pub fn base_of(root: &Path) -> Result<String, GitError> {
@@ -66,7 +75,31 @@ impl Yard {
         }
     }
 
-    fn equips(&self, slot: Slot) -> Equipped {
+    fn gives_a_base(&self, slot: &Slot, holder: &str, after: Option<&str>) -> Given {
+        let work = Work {
+            holder,
+            after,
+            branch: slot.branch.as_deref(),
+        };
+        let bases = self.bases.as_ref();
+        let given = bases.map(|bases| bases.gives(&self.root, &slot.path, work));
+        given.unwrap_or_default()
+    }
+
+    pub fn names_the_given_bases(&self) -> Vec<String> {
+        match self.pool() {
+            Ok(Some(pool)) => OwnBases::given_in(&self.root, pool.folder()),
+            _ => Vec::new(),
+        }
+    }
+
+    pub fn takes_the_bases_back(&self) {
+        if let (Some(bases), Ok(Some(pool))) = (&self.bases, self.pool()) {
+            bases.takes_back_from_the_gone(&self.root, pool.folder());
+        }
+    }
+
+    fn equips(&self, slot: Slot, holder: &str, after: Option<&str>) -> Equipped {
         let without_hooks = self.hooks.as_ref().and_then(|hooks| {
             let failed = hooks.install(&slot.path).err().map(|error| {
                 tracing::warn!(%error, slot = %slot.path.display(), "Claude Code hooks were not installed in the worktree");
@@ -79,6 +112,7 @@ impl Yard {
         });
         Equipped {
             port: self.port_of(&slot.path),
+            base: self.gives_a_base(&slot, holder, after),
             slot,
             without_hooks,
         }
@@ -103,7 +137,7 @@ impl Yard {
             false => pool.acquire_from(&holder, written, (&base, from), &seed),
         };
         match taken {
-            Ok(slot) => Ok(self.equips(slot)),
+            Ok(slot) => Ok(self.equips(slot, &holder, None)),
             Err(GitError::PoolFull) if pool.hides_edits_of_nobody_here(in_use)? => {
                 Err(GitError::PoolKeeps)
             }
@@ -111,10 +145,15 @@ impl Yard {
         }
     }
 
-    pub fn reclaims(&self, index: u8, holder: &str, branch: &str) -> Result<Equipped, GitError> {
+    pub fn reclaims(
+        &self,
+        index: u8,
+        (holder, after): (&str, Option<&str>),
+        branch: &str,
+    ) -> Result<Equipped, GitError> {
         let pool = self.pool()?.ok_or(GitError::NoSuchSlot(index))?;
         let base = base_of(&self.root)?;
         let slot = pool.reacquire(index, holder, branch, &base)?;
-        Ok(self.equips(slot))
+        Ok(self.equips(slot, holder, after))
     }
 }

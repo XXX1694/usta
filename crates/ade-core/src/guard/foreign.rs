@@ -118,7 +118,14 @@ const DOES_MORE: [&str; 36] = [
     "url",
     "write",
 ];
-const TALKS: [&str; 5] = ["/issues", "/comments", "/reviews", "/discussions", "/notes"];
+const TALKS: [&str; 6] = [
+    "/issues",
+    "/comments",
+    "/reviews",
+    "/discussions",
+    "/notes",
+    "/logs",
+];
 
 pub fn is_quiet(tool: &str) -> bool {
     match server_and_name(tool) {
@@ -196,6 +203,9 @@ fn shows_a_talk(call: Call<'_>) -> Option<&'static str> {
         ("issue" | "pr" | "mr" | "search", _) if is_by_me => false,
         ("issue", "view") | ("search", "issues" | "prs") => true,
         ("pr" | "mr", "view") => is_whole || with_the_talk(),
+        ("pr" | "mr", "diff") | ("release", "view") => true,
+        ("run", "view") => call.has(&["--log", "--log-failed"]),
+        ("ci" | "job" | "pipeline", "trace") => true,
         ("issue" | "pr" | "mr", "list" | "status") => with_the_talk(),
         ("api", _) => call
             .words()

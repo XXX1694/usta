@@ -75,6 +75,7 @@ fn busy() -> Facts {
         })
     };
     Facts {
+        is_at_home: false,
         is_in_settings: false,
         in_the_way: Some(InTheWay::Offline),
         chat: Some(chat()),
@@ -86,6 +87,7 @@ fn busy() -> Facts {
                 line: 42,
                 column: 7,
             }),
+            mode: None,
         }),
         services: Some(Services {
             up: 3,

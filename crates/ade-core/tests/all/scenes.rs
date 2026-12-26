@@ -80,6 +80,11 @@ fn a_scene_is_the_same_every_time_and_announces_before_it_tells() {
                     assert!(places.contains(&routine.project()));
                 }
                 BusEvent::QueueState(_) | BusEvent::QueueMorning(_) => {}
+                BusEvent::Variants(group) => {
+                    assert!(places.contains(&group.project_id));
+                    let mut own = group.variants.iter();
+                    assert!(own.any(|variant| known.contains(&variant.session)));
+                }
                 BusEvent::Proof(proof) => {
                     assert!(known.contains(&proof.session_id));
                     assert!(proof.says_something(), "{}", proof.asked);
@@ -321,11 +326,17 @@ fn the_phone_is_being_checked() {
     assert!(!actions.contains(&"verify_finish".to_owned()));
 }
 
-const STILL: [Scene; 4] = [
+const STILL: [Scene; 10] = [
+    Scene::Why,
+    Scene::Looks,
     Scene::ChatStart,
     Scene::Long,
     Scene::Return,
     Scene::ReturnBusy,
+    Scene::VariantsChosen,
+    Scene::Guest,
+    Scene::GuestPoor,
+    Scene::GuestStopped,
 ];
 
 #[test]
@@ -338,7 +349,8 @@ fn a_scene_moves_only_when_it_is_told_to() {
             events.extend(staged.player.play().unwrap().events);
         }
         assert!(staged.player.play().is_none());
-        let stands_still = STILL.contains(&scene) || scene.has_a_pr();
+        let stands_still =
+            STILL.contains(&scene) || scene.has_a_pr() || scene.seeks_when_it_broke();
         assert_eq!(cues == 0, stands_still, "{}", scene.name());
         let Some(shown) = staged.shown.filter(|_| cues > 0) else {
             continue;

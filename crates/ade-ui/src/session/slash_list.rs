@@ -1,3 +1,4 @@
+use ade_core::AgentKind;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -14,6 +15,12 @@ use crate::widgets::row_icon;
 
 impl SessionView {
     pub(super) fn slash_picks(&self, cx: &Context<Self>) -> Vec<Pick> {
+        let shown = self
+            .shown
+            .and_then(|id| self.cockpit.read(cx).state().session(id));
+        if shown.is_some_and(|session| session.agent == AgentKind::Acp) {
+            return Vec::new();
+        }
         let written = self.composer.read(cx).value();
         let Some(query) = slash::slash_query(&written) else {
             return Vec::new();
@@ -72,6 +79,7 @@ impl SessionView {
         let ready = self.cockpit.read(cx).can_send(cx);
         match pick {
             Pick::Goal => self.enter_goal_mode(window, cx),
+            Pick::Beside => self.opens_the_side_sheet(window, cx),
             Pick::Run(command) => return self.run_command(command.text, cx),
             Pick::Effort if ready => self.open_effort(window, cx),
             Pick::Clear if ready => self.confirm_clear(window, cx),

@@ -189,3 +189,34 @@ pub fn clashes(known: &Knowledge, ground: &Ground) -> Vec<Clash> {
     found.sort_by_key(|clash| clash.about.turn());
     found
 }
+
+pub(super) fn met_by(
+    known: &Knowledge,
+    new: &Source,
+    whole: String,
+    is_the_same: impl Fn(&str) -> bool,
+) -> Option<Clash> {
+    let pages = text::pages(known);
+    let own = text::Page::new(new, whole);
+    let texts: Vec<Text> = pages.iter().map(text::Page::text).collect();
+    let own = own.text();
+    for text in &texts {
+        let mut said = text.said.iter().filter(|said| !said.is_code);
+        if let Some(said) = said.find(|said| is_the_same(said.text)) {
+            return Some(Clash {
+                about: About::Twice { more: 0 },
+                spots: vec![Spot::of(text.source, said.number, said.text)],
+            });
+        }
+    }
+    let there = texts.iter().filter(|text| text.is_always_there());
+    let together: Vec<&Text> = there.chain([&own]).collect();
+    let mut found = opposed::opposed(&together);
+    found.extend(numbers::numbers(&together));
+    found.into_iter().find_map(|mut clash| {
+        let is_new = |spot: &Spot| spot.file == PathBuf::new() && spot.name == new.name;
+        let is_mine = clash.spots.iter().any(is_new);
+        clash.spots.retain(|spot| !is_new(spot));
+        (is_mine && !clash.spots.is_empty()).then_some(clash)
+    })
+}

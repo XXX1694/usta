@@ -9,6 +9,7 @@ mod report;
 mod server;
 mod stage;
 mod storage;
+mod trusting;
 mod way_back;
 mod worktree;
 
@@ -28,8 +29,10 @@ pub(crate) use storage::{
     about_a_stray, about_a_stumble, about_deafness, about_history, about_one_unheard, about_outage,
     about_settings, about_unguarded_time,
 };
+pub(crate) use trusting::{Goes, Stranger, ask as ask_to_trust};
 pub(crate) use worktree::{
-    FULL, about_a_changed_worktree, about_conflict, about_neighbour, about_worktree,
+    FULL, about_a_changed_worktree, about_a_collision, about_conflict, about_neighbour,
+    about_worktree,
 };
 
 use ade_git::Passing;

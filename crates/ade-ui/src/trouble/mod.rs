@@ -1,4 +1,5 @@
 mod acts;
+pub(crate) mod guests;
 pub mod report;
 pub(crate) mod when;
 mod words;

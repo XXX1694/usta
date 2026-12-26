@@ -20,6 +20,10 @@ impl GitAction {
             GitAction::Push | GitAction::OpenPr | GitAction::SetServer(_) => Some(GitWork::Push),
             GitAction::Get
             | GitAction::GetTheBase(_)
+            | GitAction::MergeHere(_)
+            | GitAction::MeetTheBase(_)
+            | GitAction::FinishTheMerge
+            | GitAction::GiveUpTheMerge
             | GitAction::BringIn(_)
             | GitAction::JoinIn(_) => Some(GitWork::Merge),
             GitAction::DiscardAll(_) => Some(GitWork::Discard),
@@ -28,6 +32,7 @@ impl GitAction {
             | GitAction::Unstage(_)
             | GitAction::RevertHunk { .. }
             | GitAction::Discard(_)
+            | GitAction::TakeASide { .. }
             | GitAction::BeginBranch(_) => None,
         }
     }

@@ -2,8 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ade_core::{SessionId, TerminalId};
+use ade_core::{SessionId, TerminalId, time};
 use ade_terminal::{Asks, Emulator, GridSize, Hears, Line, Palette, TerminalError, Why, hold};
+use chrono::{DateTime, Utc};
 use serde_json::Value;
 use tokio::sync::Notify;
 
@@ -13,6 +14,8 @@ use crate::own_words::OwnWords;
 use crate::processes::inhabited;
 use crate::stop::end_one;
 use crate::wire::{End, Seen, Shown, Size, Spawn, ToWindow};
+
+mod phone;
 
 const ENTER: &[u8] = b"\r";
 const ESCAPE: &[u8] = b"\x1b";
@@ -48,6 +51,7 @@ pub(crate) struct Seat {
     terminal: TerminalId,
     session: Option<SessionId>,
     about: Value,
+    began: DateTime<Utc>,
     line: Line,
     page: Mutex<Page>,
     changes: Arc<Notify>,
@@ -68,6 +72,7 @@ impl Seat {
                 terminal: spawn.terminal,
                 session: spawn.session,
                 about: spawn.about.clone(),
+                began: time::now(),
                 line: line.clone(),
                 page: Mutex::new(Page {
                     emulator,
@@ -292,6 +297,11 @@ impl Seats {
 
     pub(crate) fn sessions(&self) -> BTreeSet<u32> {
         held(&self.sessions).clone()
+    }
+
+    pub(crate) fn also_has(&self, session: u32) {
+        held(&self.sessions).insert(session);
+        self.changes.notify_waiters();
     }
 
     pub(crate) fn may_be_ended(&self, seat: &Seat) -> bool {

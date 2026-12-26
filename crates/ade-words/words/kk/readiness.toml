@@ -39,3 +39,4 @@ opens_your_browser_needs = "Браузер ашылады. Ақылы жазыл
 sign_in_to_claude_again = "Claude-қа қайта кіру"
 your_sign_in_has = "Кіру мерзімі өтті. Ештеңе жоғалған жоқ."
 you_have_an_old_one = "Сізде {yours}. Usta-ға {needed} не одан жаңасы керек."
+check_again = "Қайта тексеру"

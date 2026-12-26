@@ -17,6 +17,7 @@ pub(super) enum Ink {
     Raised,
     Page,
     Waiting,
+    Agent,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]

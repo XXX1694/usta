@@ -52,6 +52,7 @@ impl Cockpit {
     pub fn reply(&self, reply: UserReply) -> bool {
         match &self.bus {
             Some(bus) => {
+                self.notes_the_answer(&reply);
                 bus.publish_reply(reply);
                 true
             }

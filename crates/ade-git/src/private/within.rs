@@ -18,6 +18,10 @@ pub(super) fn private_within(root: &Path, ignored: &[PathBuf]) -> Vec<PathBuf> {
         .collect()
 }
 
+pub(super) fn private_below(root: &Path) -> Vec<PathBuf> {
+    within_one(root, Path::new(""))
+}
+
 fn is_worth_a_look(root: &Path, folder: &Path) -> bool {
     !folder.ends_with(OF_GIT) && !is_a_build_git_ignores(&root.join(folder))
 }

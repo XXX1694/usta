@@ -51,7 +51,7 @@ impl Around {
 fn waits_in_the_terminal(item: &TimelineItem) -> bool {
     match item {
         TimelineItem::Permission(event) | TimelineItem::Question(event) => {
-            event.waits_in_terminal()
+            event.waits_in_terminal() && !event.is_shown_elsewhere()
         }
         _ => false,
     }

@@ -19,7 +19,7 @@ fn name_of(agent: AgentKind) -> Option<&'static str> {
     match agent {
         AgentKind::Claude => Some("Claude"),
         AgentKind::Codex => Some("Codex"),
-        AgentKind::Shell => None,
+        AgentKind::Shell | AgentKind::Acp => None,
     }
 }
 

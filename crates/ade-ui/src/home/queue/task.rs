@@ -36,6 +36,14 @@ pub(in crate::home) struct Line {
     is_leaving: bool,
 }
 
+fn with_the_phone(why: String, task: &QueuedTask) -> String {
+    match super::phone::word(task) {
+        Some(word) if why.is_empty() => word.to_owned(),
+        Some(word) => format!("{why} · {word}"),
+        None => why,
+    }
+}
+
 impl Line {
     pub(super) fn of(
         task: &Arc<QueuedTask>,
@@ -49,7 +57,7 @@ impl Line {
             id: task.id,
             task: Arc::clone(task),
             name: queue::name(task).into(),
-            why: queue::reason(task, state.queue()).into(),
+            why: with_the_phone(queue::reason(task, state.queue()), task).into(),
             project: project.map(|it| it.name.clone()).unwrap_or_default().into(),
             at,
             all,
@@ -240,7 +248,7 @@ impl Line {
                     .xsmall()
                     .icon(IconName::Ellipsis)
                     .tooltip(say::queue::actions())
-                    .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+                    .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, cx| {
                         if !waits {
                             return entry(
                                 menu,
@@ -279,6 +287,7 @@ impl Line {
                                 it.moves_in_the_queue(id, 1, cx);
                             },
                         );
+                        let menu = super::phone::turns(menu, &cockpit, id, cx);
                         let menu = menu.separator();
                         entry(
                             menu,

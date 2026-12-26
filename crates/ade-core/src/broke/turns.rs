@@ -1,0 +1,90 @@
+use chrono::{DateTime, Utc};
+
+use crate::checkpoint::{Checkpoint, Moment};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hand {
+    Agent,
+    Person,
+    NotKnown,
+}
+
+impl Hand {
+    #[must_use]
+    pub fn among_others(self) -> Self {
+        match self {
+            Hand::Agent => Hand::Agent,
+            Hand::Person | Hand::NotKnown => Hand::NotKnown,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Turn {
+    pub message: Checkpoint,
+    pub hand: Hand,
+}
+
+fn in_order(states: &[Vec<Checkpoint>]) -> impl Iterator<Item = (usize, &Checkpoint)> {
+    let numbered = states.iter().enumerate();
+    numbered.flat_map(|(at, points)| points.iter().map(move |point| (at, point)))
+}
+
+pub fn whose(from: &Checkpoint, to: Option<&Checkpoint>) -> Hand {
+    if to.is_some_and(|to| to.late) {
+        return Hand::NotKnown;
+    }
+    match (from.moment, to.map(|to| to.moment)) {
+        (Moment::After | Moment::Saved, _) => Hand::Person,
+        (Moment::Before | Moment::Again, Some(Moment::After)) => Hand::Agent,
+        (Moment::Before | Moment::Again, _) => Hand::NotKnown,
+    }
+}
+
+pub fn turns_between(states: &[Vec<Checkpoint>], good: usize, bad: usize) -> Vec<Turn> {
+    let mut points = in_order(states).peekable();
+    let mut message: Option<&Checkpoint> = None;
+    let mut turns: Vec<Turn> = Vec::new();
+    while let Some((at, point)) = points.next() {
+        if point.moment == Moment::Before {
+            message = Some(point);
+        }
+        let next = points.peek().copied();
+        let goes_to = next.map_or(states.len() - 1, |(at, _)| at);
+        if goes_to == at || at < good || goes_to > bad {
+            continue;
+        }
+        let late = next.map(|(_, next)| next).filter(|next| next.late);
+        let hand = whose(point, next.map(|(_, next)| next));
+        let Some(message) = late.or(message) else {
+            continue;
+        };
+        let turn = Turn {
+            message: message.clone(),
+            hand,
+        };
+        if turns.last() != Some(&turn) {
+            turns.push(turn);
+        }
+    }
+    turns
+}
+
+pub fn told_by(states: &[Vec<Checkpoint>], records: &[(DateTime<Utc>, bool)]) -> Vec<Option<bool>> {
+    let mut told: Vec<Vec<bool>> = vec![Vec::new(); states.len()];
+    let mut before = None;
+    for (at, point) in in_order(states) {
+        let since = before.replace(point.taken_at);
+        if point.moment != Moment::After {
+            continue;
+        }
+        let in_time = |when: DateTime<Utc>| when <= point.taken_at && Some(when) > since;
+        let last = records.iter().rfind(|(when, _)| in_time(*when));
+        told[at].extend(last.map(|(_, passed)| *passed));
+    }
+    let agreed = |all: &Vec<bool>| {
+        let first = *all.first()?;
+        all.iter().all(|passed| *passed == first).then_some(first)
+    };
+    told.iter().map(agreed).collect()
+}
