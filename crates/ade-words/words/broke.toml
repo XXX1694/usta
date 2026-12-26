@@ -182,8 +182,8 @@ en = "Which database this worktree has could not be read, so nothing was run."
 ru = "Не прочиталось, какая база у этой рабочей копии, поэтому ничего не запускали."
 
 [back_here]
-en = "Go back here"
-ru = "Вернуться сюда"
+en = "Go back to before it broke"
+ru = "Вернуть, как было до поломки"
 
 [show_edits]
 en = "Show edits"

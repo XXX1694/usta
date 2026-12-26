@@ -1,4 +1,5 @@
 mod answers;
+mod sight;
 
 use std::fs;
 use std::path::PathBuf;
