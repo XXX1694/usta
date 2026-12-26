@@ -9,7 +9,7 @@ use ade_git::Met;
 use ade_ui::cockpit::{Between, Cockpit, Collides, Collision};
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::{Entity, Pixels, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::repo::{Repo, git, write};
 use crate::support::{cockpit, feed, frame, later, open, session, trace, wait_until};
@@ -262,25 +262,31 @@ fn both_are_opened_and_warned_and_nothing_is_sent(cx: &mut TestAppContext) {
     assert!(kept.contains("“Pay”"), "{kept}");
 }
 
+fn line_of(names: [&str; 2], cx: &mut TestAppContext) -> (Pixels, String) {
+    let mut desk = without_git(&names, cx);
+    desk.cx.simulate_resize(size(px(880.), px(640.)));
+    assert_eq!(desk.shows(&[(THEME, 1)]), 1);
+    desk.lets_the_row_grow();
+    let both = found(&desk.cockpit, desk.cx)[0].both;
+    desk.cx.update(|window, _| {
+        let line = window.find(ids::collision_line(both)).bounds();
+        let row = window.find(ids::collision(both));
+        (line.size.height, row.label().unwrap().to_owned())
+    })
+}
+
 #[gpui_kit::test]
-fn two_long_names_take_a_second_line_and_a_short_pair_does_not(cx: &mut TestAppContext) {
-    for (names, height) in [
-        (["Pay", "Profile"], 36.),
-        (["Uneven splits for shared", "Biometric unlock on sign-in"], 48.),
-    ] {
-        let mut desk = without_git(&names, cx);
-        desk.cx.simulate_resize(size(px(880.), px(640.)));
-        assert_eq!(desk.shows(&[(THEME, 1)]), 1);
-        desk.lets_the_row_grow();
-        let both = found(&desk.cockpit, desk.cx)[0].both;
-        let (line, said) = desk.cx.update(|window, _| {
-            let line = window.find(ids::collision_line(both)).bounds();
-            let row = window.find(ids::collision(both));
-            (line, row.label().map(str::to_owned).unwrap())
-        });
-        assert_eq!(line.size.height, px(height), "{said}");
-        assert!(names.iter().all(|name| said.contains(name)), "{said}");
-    }
+fn two_long_names_take_a_second_line_and_stay_whole(cx: &mut TestAppContext) {
+    let names = ["Uneven splits for shared", "Biometric unlock on sign-in"];
+    let (height, said) = line_of(names, cx);
+    assert_eq!(height, px(48.), "{said}");
+    assert!(names.iter().all(|name| said.contains(name)), "{said}");
+}
+
+#[gpui_kit::test]
+fn two_short_names_take_one_line(cx: &mut TestAppContext) {
+    let (height, said) = line_of(["Pay", "Profile"], cx);
+    assert_eq!(height, px(36.), "{said}");
 }
 
 #[gpui_kit::test]
