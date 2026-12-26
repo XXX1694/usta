@@ -19,6 +19,7 @@ const WALKS: usize = 8;
 const AT_ONCE: usize = Scene::ALL.len().div_ceil(WALKS);
 const WHERE_IT_OPENS: usize = 1;
 const A_DASH_AND_AN_ID: usize = 37;
+const A_LANE_AT_WORK: &str = "board-lane";
 const HELD_BY_A_LIST: [(&str, &str); 7] = [
     ("timeline-row", ids::FEED_KEYS),
     ("crew", ids::FEED_KEYS),
@@ -149,6 +150,8 @@ fn out_of_reach(cx: &mut VisualTestContext) -> Vec<String> {
         wanted.into_iter().partition(|it| it.try_focused().is_ok());
     let wanted: BTreeSet<String> = seen.iter().map(told).collect();
     let reached = reached(cx);
+    let left: BTreeSet<String> = controls(cx).iter().map(told).collect();
+    let has_ended = |missed: &str| missed.starts_with(A_LANE_AT_WORK) && !left.contains(missed);
     let is_held = |missed: &str| {
         let own = |kind: &str, name: &str| {
             let kind = kind.split(' ').next().unwrap_or_default();
@@ -160,7 +163,8 @@ fn out_of_reach(cx: &mut VisualTestContext) -> Vec<String> {
         lists.any(|list| reached.kinds.iter().any(|kind| own(kind, list)))
     };
     let missed = wanted.difference(&reached.kinds).cloned();
-    let mut missed: Vec<String> = missed.filter(|it| !is_held(it)).collect();
+    let missed = missed.filter(|it| !is_held(it) && !has_ended(it));
+    let mut missed: Vec<String> = missed.collect();
     if reached.unnamed_stops < blind.len() {
         let kinds: BTreeSet<String> = blind.iter().map(told).collect();
         missed.push(format!(
