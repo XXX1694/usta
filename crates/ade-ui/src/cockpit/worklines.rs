@@ -2,7 +2,6 @@ mod read;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use std::time::Duration;
 
 use ade_core::{AgentStatus, BusEvent, BusRecv, LineOfWork, SessionId, TraceKind, time};
 use gpui_kit::{AppContext as _, Context};
@@ -10,8 +9,7 @@ use gpui_kit::{AppContext as _, Context};
 use self::read::{Place, learns_the_commits, read};
 use super::{Change, Cockpit};
 use crate::closed::Part;
-
-const READS_AGAIN_AFTER: Duration = Duration::from_secs(5);
+use crate::tokens::waits;
 
 #[derive(Default)]
 pub(super) struct Worklines {
@@ -114,7 +112,7 @@ impl Cockpit {
 
     fn reads_a_line_later(&self, session: SessionId, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(READS_AGAIN_AFTER).await;
+            cx.background_executor().timer(waits::HISTORY_AGAIN).await;
             this.update(cx, |this, cx| {
                 this.worklines.read.remove(&session);
                 this.reads_the_lines(cx);
