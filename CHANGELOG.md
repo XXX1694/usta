@@ -11,9 +11,9 @@
 ### Added
 
 - The line of work, also on Home in place of "3/5", in the morning, in the search for what broke, and as "Edits of this request". ⌥⌘↑ and ⌥⌘↓ go from request to request. The line is one stop of the keyboard, and VoiceOver reads each request with what came of it.
-- After a pull request is merged, the chat and the end of the road in Changes offer "Bring into the project". The project folder gets what was merged, or says why it stays as it is.
+- After a pull request is merged, the chat and the end of the road in Changes offer "Bring into the project". The project folder gets what was merged, or says why it stays as it is. A file that only you have is never replaced: it is named, and nothing is touched.
 - "Code" in the View menu. "Past versions of the file" in the menu of a file, and formatting on save in Settings.
-- A request to install something says what will be downloaded, where it goes, and that you may refuse it.
+- A request to install something says what will be downloaded, where it goes, and that you may refuse it. A command that is not understood to the last word gets no such sentence.
 - A task can be put on for the night with one click in its form.
 
 ### Changed

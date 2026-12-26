@@ -2659,6 +2659,15 @@ What two reviews of the update found, all of it repaired:
 - What the walk found on its first day: where the login keychain does not open, `Page.navigate` never answered and the page stayed white. `Services` is in the palette only after Preview was open once, because `look_for_services` looks for a compose file only then.
 - `scripts/update-trial.py` still opens Usta without its host: only `ade-ui` lies in its bundle.
 
+**What the reviews changed**
+
+- Two independent reviews read the whole of 0.11.0: one major finding (`take_in` replaced an ignored file of the person) and six medium ones, all repaired with a red test before; the second look found none that is major.
+- `take_in` asks `hidden::refuse_early` as the two merges do, and its own merge runs with `--no-overwrite-ignore`: git honours that key for a fast-forward, so a file that appears after the look is refused too. A three-way merge ignores the key: `join` holds the places with `Reserved`, `merge_here` has only the look before it.
+- The last sign of the line comes from `signal::Around`, the same facts as the word of the sidebar and of Home (`signal/checked.rs`), and `workline::the_last_sign_is_the_word_of_the_state` holds it against the word that is drawn, in 17 states. The status bar at the bottom speaks of the session: after a question it may still say what the last work came to.
+- An install is explained only when every word of the command is on a list (`wish/fetched.rs`): the flags of each program, `echo`, `head`, `tail` and a `cd` inward beside it. Everything else leaves the card without that sentence.
+- `scripts/publish.sh` wants a walk of the commit: a green `person` run or `target/walked/<commit>.txt`, which `scripts/as-a-person.py` writes on a clean tree. `green.sh`, `walked.sh` and `release/finish.sh` count only runs of a push or of a hand, never of a pull request.
+- What a refused update left beside the app is removed while its lock is still held: a program started in that moment kept a copy of the lock, and the folder stayed.
+
 ## Known issues
 
 Gone through against the code on 2026-12-26: what was repaired is gone from here, what is known and alive stands in one line each.
