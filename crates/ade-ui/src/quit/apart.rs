@@ -198,7 +198,7 @@ fn leaves_the_schedule_alone(cockpit: &Entity<Cockpit>, cx: &mut App) {
     let resting: Vec<SessionId> = sessions.filter(|id| view.has_agent(*id, cx)).collect();
     cockpit.update(cx, |cockpit, cx| {
         for session in resting {
-            cockpit.end_session(session, cx);
+            cockpit.lets_go_of_the_agent(session, cx);
         }
     });
     leaves_all_working(cx);

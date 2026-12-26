@@ -178,6 +178,7 @@ async fn an_end_is_asked_for_again_until_the_program_is_gone() {
     let ended = End {
         code: Some(0),
         signal: None,
+        by_usta: false,
     };
     let known = welcome(broken.terminal, Some(ended));
     assert_eq!(broken.holder.unsaid.again(&known), []);

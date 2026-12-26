@@ -305,6 +305,7 @@ pub(in crate::session) fn line(cockpit: &Cockpit, session: &TaskSession, cx: &Ap
     match cockpit.slot_standing(session) {
         Some(Standing::Taken) => Some(Line::Taken),
         Some(Standing::Gone) => Some(Line::Gone),
+        _ if session.was_let_go() => None,
         _ if nothing_was_said(session) => Some(Line::NeverBegun),
         _ if cockpit.can_resume(session.id, cx) => Some(Line::Ended),
         _ => None,

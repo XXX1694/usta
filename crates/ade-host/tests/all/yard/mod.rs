@@ -66,6 +66,7 @@ $more"
   hook notify UserPromptSubmit ",\"prompt\":\"$quoted\""
   case "$text" in
   *crash*) exit 3 ;;
+  *'hangs up'*) trap 'exit 3' HUP ;;
   continue)
     [ ! -e '@ROOT@/falls-again' ] || exit 3
     while [ -e '@ROOT@/holds-on' ]; do sleep 0.05; done

@@ -102,7 +102,7 @@ impl TerminalView {
     }
 
     pub(crate) fn starts_again(&mut self, cx: &mut Context<Self>) -> bool {
-        if self.was_found || !self.never_ran() {
+        if self.was_found || self.is_let_go || !self.never_ran() {
             return false;
         }
         let Some((seat, options)) = self.spare.take() else {

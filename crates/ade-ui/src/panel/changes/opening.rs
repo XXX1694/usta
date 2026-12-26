@@ -157,7 +157,7 @@ impl Panel {
 
 #[cfg(test)]
 mod tests {
-    use ade_core::{Cause, Trouble};
+    use ade_core::{Cause, SessionChange, Trouble};
     use ade_words::{Told, Tongue, here};
 
     use super::*;
@@ -192,10 +192,12 @@ mod tests {
         stopped.does(Told::Interrupted);
         let mut done = session().with_agent_status(AgentStatus::ReadyForReview);
         done.does(Told::Finished);
+        let let_go = SessionChange::LetGo.on(&done).unwrap();
         for (session, words) in [
             (cut, "Change not finished"),
             (stopped, "Change not finished"),
             (done, "Ready to commit"),
+            (let_go, "Ready to commit"),
         ] {
             let was_cut = was_cut_short(&session);
             assert_eq!(heading_of(&foot, None, was_cut).0, words);

@@ -90,6 +90,14 @@ pub fn begins_a_turn(stand: &Stand, cx: &mut VisualTestContext) -> SessionId {
     id
 }
 
+pub fn ends_its_turn(stand: &Stand, id: SessionId, cx: &mut VisualTestContext) {
+    let last = json!({ "last_assistant_message": "Twelve ships" });
+    hook(&stand.data(), id, "Stop", last);
+    wait_until(cx, "the turn to end", |cx| {
+        status(stand, id, cx) == Some(AgentStatus::Idle)
+    });
+}
+
 fn said(stand: &Stand, id: SessionId, cx: &mut VisualTestContext) -> Vec<String> {
     stand.cockpit.read_with(cx, |cockpit, _| {
         let Some(timeline) = cockpit.state().timeline(id) else {
