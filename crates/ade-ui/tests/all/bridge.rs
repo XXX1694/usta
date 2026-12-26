@@ -254,7 +254,7 @@ fn an_ended_conversation_is_resumed_by_its_claude_code_id(cx: &mut TestAppContex
 }
 
 #[gpui_kit::test]
-fn a_session_without_hooks_says_so_and_offers_to_install_them(cx: &mut TestAppContext) {
+fn a_session_in_a_project_without_hooks_brings_them_first(cx: &mut TestAppContext) {
     let home = tempfile::tempdir().unwrap();
     let folder = tempfile::tempdir().unwrap();
     let bus = EventBus::new(256);
@@ -278,10 +278,6 @@ fn a_session_without_hooks_says_so_and_offers_to_install_them(cx: &mut TestAppCo
             })
         })
         .unwrap();
-    wait_until(cx, "the missing hooks to be noticed", |cx| {
-        cx.update(|window, _| window.try_find(ids::SESSION_INSTALL_HOOKS).is_some())
-    });
-    cx.update(|window, cx| window.click(ids::SESSION_INSTALL_HOOKS, cx));
     wait_until(cx, "the hooks to be installed", |cx| {
         cockpit.read_with(cx, |cockpit, _| {
             cockpit.hook_health(known.id) == Some(Health::Installed)

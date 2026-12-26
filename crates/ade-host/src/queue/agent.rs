@@ -98,7 +98,7 @@ impl Drive {
         let Some(outfit) = &self.outfit else {
             return;
         };
-        let kit = outfit.kit.for_the_queue();
+        let kit = outfit.kit.for_the_queue(&self.grounds.hooks);
         let conversation = conversation.filter(|known| kit.resumes(session, known).is_some());
         let options = self.options(&kit, session, conversation);
         self.is_checked_as_asked(id, session.id);

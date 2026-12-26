@@ -1,5 +1,6 @@
 mod apart;
 mod half_done;
+mod holding;
 #[cfg(target_os = "macos")]
 mod native;
 mod system;
@@ -11,7 +12,6 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use ade_core::{AgentKind, AgentStatus, TaskSession};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, BackgroundExecutor, Entity, Global, Task, Window};
 use tokio::sync::oneshot;
@@ -20,9 +20,10 @@ use crate::cockpit::{Cockpit, GitWork};
 use crate::dialogs::{Question, Weight, ask, ask_out_of_the_blue};
 use crate::editor::page::leaving;
 use crate::storage::{self, Stored};
-use crate::terminals::Terminals;
+use holding::Counted;
 
 pub use apart::{Staying, agents_live_at, plays_a_host};
+pub use holding::Holding;
 pub use system::{PATIENCE, heed, may_go};
 pub use words::{Parting, Work, warning};
 
@@ -67,96 +68,6 @@ fn only_files_are_at_stake(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Vec<St
     is_alone.then_some(files)
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Holding {
-    pub agents: usize,
-    pub terminals: usize,
-    pub scenarios: usize,
-    pub git: bool,
-    pub queued: usize,
-    pub unsaved: usize,
-    pub files: usize,
-}
-
-impl Holding {
-    pub fn by(cockpit: &Entity<Cockpit>, cx: &App) -> Self {
-        let counted = Counted::of(cockpit, Why::Restart, cx);
-        let view = cockpit.read(cx);
-        let agents = counted.working + counted.left_running;
-        Self {
-            agents,
-            terminals: counted.running.saturating_sub(agents),
-            scenarios: view.desk().read(cx).scenarios_going().len(),
-            git: !view.git_at_work().is_empty(),
-            queued: match view.store() {
-                Some(_) => 0,
-                None => view.queued_messages(),
-            },
-            unsaved: unsaved(cx),
-            files: leaving::would_be_lost(cx).len(),
-        }
-    }
-
-    pub fn is_nothing(&self) -> bool {
-        *self == Self::default()
-    }
-
-    pub fn is_only_git(&self) -> bool {
-        let only_git = Self {
-            git: true,
-            ..Self::default()
-        };
-        *self == only_git
-    }
-}
-
-struct Counted {
-    working: usize,
-    left_running: usize,
-    running: usize,
-}
-
-impl Counted {
-    fn of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Self {
-        let view = cockpit.read(cx);
-        let terminals = view.terminals().read(cx);
-        let counts = |is_meant: &dyn Fn(&TaskSession) -> bool| {
-            let sessions = view.state().sessions().iter();
-            sessions
-                .filter(|session| terminals.running_in(session.id, cx) > 0 && is_meant(session))
-                .count()
-        };
-        let is_the_mac = why != Why::Asked;
-        let working = counts(&|session| match session.agent_status {
-            AgentStatus::Working => true,
-            AgentStatus::NeedsYou => is_the_mac,
-            _ => false,
-        });
-        let left_running = counts(&|session| {
-            session.agent_status != AgentStatus::Working
-                && !(is_the_mac && session.agent_status == AgentStatus::NeedsYou)
-                && leaves_a_command_running(session, terminals, cx)
-        });
-        let resting = counts(&|session| {
-            let is_at_work = matches!(
-                session.agent_status,
-                AgentStatus::Working | AgentStatus::NeedsYou
-            );
-            let has_its_agent = terminals.running_agent(session.id, cx).is_some();
-            is_the_mac
-                && session.agent == AgentKind::Claude
-                && has_its_agent
-                && !is_at_work
-                && !leaves_a_command_running(session, terminals, cx)
-        });
-        Self {
-            working,
-            left_running,
-            running: terminals.running(cx).saturating_sub(resting),
-        }
-    }
-}
-
 fn parting_beside(
     cockpit: &Entity<Cockpit>,
     why: Why,
@@ -180,10 +91,6 @@ fn parting_beside(
         files,
     };
     words::parting(why, &work)
-}
-
-fn leaves_a_command_running(session: &TaskSession, terminals: &Terminals, cx: &App) -> bool {
-    session.commands_left_running > 0 && terminals.running_agent(session.id, cx).is_some()
 }
 
 fn unsaved(cx: &App) -> usize {
@@ -368,7 +275,7 @@ fn requested(
     window: &mut Window,
     cx: &mut App,
 ) -> bool {
-    if let Some(leaves) = apart::asked(cockpit, window, cx) {
+    if let Some(leaves) = apart::asked(cockpit, is_out_of_the_blue, window, cx) {
         return leaves;
     }
     let Some(parting) = parting_of(cockpit, Why::Asked, cx) else {
@@ -379,7 +286,10 @@ fn requested(
     }
     let asking = note_the_question(cx);
     if let Some(files) = only_files_are_at_stake(cockpit, cx) {
-        typed::asks_to_save(&files, asking, is_out_of_the_blue, window, cx);
+        let leaves = |_: &mut Window, cx: &mut App| {
+            leave(cx);
+        };
+        typed::asks_to_save(&files, asking, is_out_of_the_blue, leaves, window, cx);
         return false;
     }
     let question = Question {

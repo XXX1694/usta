@@ -4,11 +4,12 @@ use std::process::Command;
 
 use ade_core::{
     AgentStatus, BusEvent, Cause, Guest, GuestStart, GuestTrouble, GuestWish, TaskSession,
-    TraceKind, wire,
+    TraceKind, WindowId, wire,
 };
 use ade_host::Letters;
 use ade_host::wire::{LedgerIs, ToHost, ToWindow};
 
+use crate::link::{links, until};
 use crate::window::{Room, Window};
 
 const AGENT: &str = r#"#!/bin/sh
@@ -201,6 +202,20 @@ async fn an_agent_of_the_host_goes_on_when_its_window_is_gone() {
     let rows = tokio::time::timeout(crate::window::PATIENCE, kept).await;
     let kinds: Vec<TraceKind> = rows.unwrap().iter().map(|row| row.kind).collect();
     assert_eq!(kinds, [TraceKind::Prompt, TraceKind::Message]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_link_counts_an_agent_without_a_terminal_until_it_leaves() {
+    let mut yard = Yard::opens().await;
+    let session = yard.begins().await;
+    yard.exists("pids").await;
+    let link = links(&yard.room, WindowId::new());
+    until("the next window to know", || link.living() == Some(1)).await;
+    assert!(link.there().is_empty(), "it has no terminal");
+    yard.wishes(&session, GuestWish::Close).await;
+    until("it to be gone", || link.living() == Some(0)).await;
+    yard.starts(&session).await;
+    until("it to be back", || link.living() == Some(1)).await;
 }
 
 #[tokio::test]

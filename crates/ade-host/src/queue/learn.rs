@@ -8,6 +8,9 @@ use crate::cards::number_of;
 
 impl Drive {
     pub(super) async fn learns(&mut self, event: BusEvent) {
+        if let BusEvent::Trace(row) = &event {
+            self.variants.hears(row);
+        }
         match event {
             BusEvent::Session(session) => {
                 self.learns_the_plan(&session).await;
@@ -73,7 +76,6 @@ impl Drive {
         };
         let proofs = self.proofs.entry(proof.session_id).or_default();
         proofs.retain(|known| known.began_at != proof.began_at);
-        self.variants.hears_a_proof_of(proof.session_id);
         proofs.push(proof);
         if is_over {
             self.tells_the_morning(id).await;

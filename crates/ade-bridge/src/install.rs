@@ -32,7 +32,8 @@ pub const OBSERVED: [&str; 19] = [
 ];
 const SETTINGS: &str = ".claude/settings.local.json";
 pub const NO_HOOKS_AT_ALL: &str = "disableAllHooks";
-pub const HOOKS_STAY: &str = r#"{"disableAllHooks":false}"#;
+const HOOKS: &str = "hooks";
+const STATUS_LINE: &str = "statusLine";
 const WAITING: &str = "Waiting for your answer in Usta";
 const CHECKING: &str = "Running the project's checks in Usta";
 const GUARDING: &str = "Checking the command in Usta";
@@ -79,7 +80,7 @@ impl Installer {
         let mut settings = read(&path)?.unwrap_or_default();
         self.strip(&mut settings);
         let hooks = settings
-            .entry("hooks")
+            .entry(HOOKS)
             .or_insert_with(|| Value::Object(Map::new()));
         let Some(hooks) = hooks.as_object_mut() else {
             return Err(unusable(&path, "\"hooks\" is not an object"));
@@ -115,7 +116,7 @@ impl Installer {
             Ok(None) => return Health::Missing,
             Err(_) => return Health::Unreadable,
         };
-        let installed = settings.get("hooks").and_then(Value::as_object);
+        let installed = settings.get(HOOKS).and_then(Value::as_object);
         let ours: usize = installed.map_or(0, |hooks| {
             let groups = hooks.values().filter_map(Value::as_array).flatten();
             groups.filter(|group| is_ours(group)).count()
@@ -192,19 +193,50 @@ impl Installer {
         groups
     }
 
+    pub fn mends(&self, root: &Path) -> Result<Health, BridgeError> {
+        let found = self.health(root);
+        let is_to_mend = matches!(found, Health::Missing | Health::Outdated);
+        if !is_to_mend || !root.is_dir() {
+            return Ok(found);
+        }
+        self.install(root)?;
+        Ok(self.health(root))
+    }
+
+    pub fn guards(&self, settings: &mut Map<String, Value>) {
+        let mut events = Map::new();
+        for (event, group) in self.groups() {
+            let groups = events.entry(event).or_insert_with(|| json!([]));
+            if let Some(groups) = groups.as_array_mut() {
+                groups.push(group);
+            }
+        }
+        settings.insert(HOOKS.to_owned(), Value::Object(events));
+        settings.insert(NO_HOOKS_AT_ALL.to_owned(), Value::Bool(false));
+    }
+
     pub fn for_one_session(&self) -> String {
-        json!({ "statusLine": self.status_line(), NO_HOOKS_AT_ALL: false }).to_string()
+        let mut settings = Map::new();
+        settings.insert(STATUS_LINE.to_owned(), self.status_line());
+        self.guards(&mut settings);
+        Value::Object(settings).to_string()
+    }
+
+    pub fn beside_their_own_line(&self) -> String {
+        let mut settings = Map::new();
+        self.guards(&mut settings);
+        Value::Object(settings).to_string()
     }
 
     fn strip(&self, settings: &mut Map<String, Value>) {
         strip_hooks(settings);
         if self.has_our_line(settings) {
-            settings.remove("statusLine");
+            settings.remove(STATUS_LINE);
         }
     }
 
     fn has_our_line(&self, settings: &Map<String, Value>) -> bool {
-        settings.get("statusLine") == Some(&self.status_line())
+        settings.get(STATUS_LINE) == Some(&self.status_line())
     }
 
     fn status_line(&self) -> Value {

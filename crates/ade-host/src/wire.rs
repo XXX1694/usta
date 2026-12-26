@@ -64,6 +64,7 @@ pub enum ToWindow {
     ToolAsk(ToolAsk),
     Queued(Uuid, Option<DraftRefused>),
     Falls(Falls),
+    Guests(usize),
 }
 
 mod kind {
@@ -100,6 +101,7 @@ mod kind {
     pub(super) const LEDGER: u8 = 77;
     pub(super) const QUEUED: u8 = 79;
     pub(super) const FALLS: u8 = 78;
+    pub(super) const GUESTS: u8 = 80;
 }
 
 fn json(kind: u8, said: &impl Serialize) -> Result<Frame, WireError> {
@@ -250,6 +252,7 @@ impl ToWindow {
             ToWindow::ToolAsk(ask) => json(kind::TOOL_ASK, ask),
             ToWindow::Queued(request, refused) => json(kind::QUEUED, &(request, refused)),
             ToWindow::Falls(falls) => json(kind::FALLS, falls),
+            ToWindow::Guests(count) => json(kind::GUESTS, count),
         }
     }
 
@@ -296,6 +299,7 @@ impl ToWindow {
                 ToWindow::Queued(request, refused)
             }
             kind::FALLS => ToWindow::Falls(told(&frame.body)?),
+            kind::GUESTS => ToWindow::Guests(told(&frame.body)?),
             _ => return Ok(None),
         }))
     }

@@ -251,6 +251,7 @@ fn the_first_words_of_the_agent_end_with_its_first_sentence() {
             "Готово: итог сходится",
         ),
         ("no end", "no end"),
+        ("***\n## Done\nThe form works.", "Done"),
     ] {
         assert_eq!(first_words(said).as_deref(), Some(expected));
     }

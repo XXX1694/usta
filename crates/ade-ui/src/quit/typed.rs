@@ -3,7 +3,6 @@ use std::rc::Rc;
 use ade_words as say;
 use gpui_kit::{App, Window};
 
-use super::leave;
 use crate::dialogs::{
     Question, Weight, ask_with_another_way, ask_with_another_way_out_of_the_blue,
 };
@@ -13,6 +12,7 @@ pub(super) fn asks_to_save(
     files: &[String],
     asking: Rc<()>,
     is_out_of_the_blue: bool,
+    goes_on: impl Fn(&mut Window, &mut App) + Clone + 'static,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -27,19 +27,22 @@ pub(super) fn asks_to_save(
         weight: Weight::Usual,
     };
     let still_asking = Rc::clone(&asking);
+    let once_saved = goes_on.clone();
     let saves = move |window: &mut Window, cx: &mut App| {
         let _open = &asking;
         let saved = leaving::saves_everything(window, cx);
-        cx.spawn(async move |cx| {
-            if saved.await {
-                cx.update(leave);
-            }
-        })
-        .detach();
+        let goes_on = once_saved.clone();
+        window
+            .spawn(cx, async move |cx| {
+                if saved.await {
+                    cx.update(|window, cx| goes_on(window, cx)).ok();
+                }
+            })
+            .detach();
     };
-    let throws = move |_: &mut Window, cx: &mut App| {
+    let throws = move |window: &mut Window, cx: &mut App| {
         let _open = &still_asking;
-        leave(cx);
+        window.defer(cx, goes_on.clone());
     };
     let other = say::code::do_not_save();
     match is_out_of_the_blue {
