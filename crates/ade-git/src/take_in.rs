@@ -5,6 +5,7 @@ use gix::Repository;
 
 use crate::error::GitError;
 use crate::halfway::halfway;
+use crate::hidden;
 use crate::limit::Limit;
 use crate::remote::origin;
 use crate::repo;
@@ -12,6 +13,8 @@ use crate::run::Git;
 
 const FETCH_LIMIT: Duration = Duration::from_secs(60);
 const STEP_LIMIT: Duration = Duration::from_secs(120);
+const FORWARD: [&str; 4] = ["merge", "--quiet", "--ff-only", "--no-overwrite-ignore"];
+const REFUSALS: [&str; 2] = ["would be overwritten", "would lose untracked files"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum InTheWay {
@@ -82,12 +85,31 @@ fn in_the_way(repo: &Repository, base: &str) -> Result<Option<InTheWay>, GitErro
     Ok((own > 0).then_some(InTheWay::OwnCommits(own)))
 }
 
+fn what_would_be_lost(root: &Path, comes: &str) -> Result<Option<InTheWay>, GitError> {
+    match hidden::refuse_early(root, comes, true) {
+        Ok(()) => Ok(None),
+        Err(GitError::InTheWay(files)) => Ok(Some(InTheWay::OwnFiles(files))),
+        Err(GitError::EditsInTheWay(files)) => Ok(Some(InTheWay::OwnEdits(files))),
+        Err(error) => Err(error),
+    }
+}
+
+fn is_a_refusal(error: &GitError) -> bool {
+    let GitError::Command { stderr, .. } = error else {
+        return false;
+    };
+    REFUSALS.iter().any(|sign| stderr.contains(sign))
+}
+
 fn steps_forward(root: &Path, comes: &str, commits: u32) -> Result<TakenIn, GitError> {
-    Git::at(root).runs_within(
-        &["merge", "--quiet", "--ff-only", comes],
-        &Limit::of(STEP_LIMIT),
-    )?;
-    Ok(TakenIn::Commits(commits))
+    let merge = [&FORWARD[..], &[comes]].concat();
+    match Git::at(root).runs_within(&merge, &Limit::of(STEP_LIMIT)) {
+        Ok(()) => Ok(TakenIn::Commits(commits)),
+        Err(error) if is_a_refusal(&error) => what_would_be_lost(root, comes)?
+            .map(TakenIn::Not)
+            .ok_or(error),
+        Err(error) => Err(error),
+    }
 }
 
 pub fn take_in(root: &Path, base: &str) -> Result<TakenIn, GitError> {
@@ -99,7 +121,11 @@ pub fn take_in(root: &Path, base: &str) -> Result<TakenIn, GitError> {
     if missing == 0 {
         return Ok(TakenIn::Nothing);
     }
-    steps_forward(&repo::root(&repo)?, &theirs(base), missing)
+    let (root, comes) = (repo::root(&repo)?, theirs(base));
+    match what_would_be_lost(&root, &comes)? {
+        Some(stands) => Ok(TakenIn::Not(stands)),
+        None => steps_forward(&root, &comes, missing),
+    }
 }
 
 #[cfg(test)]

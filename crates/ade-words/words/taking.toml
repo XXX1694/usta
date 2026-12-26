@@ -46,8 +46,8 @@ ru = "С новыми коммитами приходит {file}, а в папк
 
 [own_edit]
 with = ["file"]
-en = "The new commits change {file}, and your edits in it are not committed"
-ru = "Новые коммиты меняют {file}, а ваши правки в нём не закоммичены"
+en = "The new commits bring {file}, and your version is not committed"
+ru = "С новыми коммитами приходит {file}, а ваш вариант не закоммичен"
 
 [did_not]
 en = "It did not come, the folder is as it was"

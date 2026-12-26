@@ -102,3 +102,14 @@ fn an_edit_that_git_was_told_not_to_see_stays_and_is_named() {
         assert_eq!(taken.unwrap(), TakenIn::Not(stands), "{flag}");
     }
 }
+
+#[test]
+fn a_new_file_of_the_person_stays_and_is_named() {
+    let repo = Repo::with_origin();
+    merged_there(&repo, "latte 1350");
+    repo.write("menu.txt", "mine");
+    let taken = take_in(&repo.root, "main").unwrap();
+    let stands = InTheWay::OwnEdits(vec!["menu.txt".to_owned()]);
+    assert_eq!(taken, TakenIn::Not(stands));
+    assert_eq!(menu(&repo).as_deref(), Some("mine"));
+}
