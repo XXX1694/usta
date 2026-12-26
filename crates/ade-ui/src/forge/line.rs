@@ -1,8 +1,9 @@
 use ade_core::Lack;
-use ade_core::forge::{Followed, Kind, Pr, PrId, Proven, Stands};
+use ade_core::forge::{Followed, Kind, Pr, PrId, Proven, Repo, Stands};
 use ade_words as say;
 use chrono::{DateTime, Utc};
 
+use super::server_name;
 use super::sign::PrSign;
 use crate::trouble::reset_time;
 
@@ -125,9 +126,9 @@ fn under(pr: &Pr) -> Option<String> {
     matches!(pr.stands(), Stands::NotRun(_)).then_some(nothing)
 }
 
-fn missing(lack: &Lack, kind: Kind, now: DateTime<Utc>) -> (Option<String>, Option<PrStep>) {
-    let server = kind.name();
-    let program = match kind {
+fn missing(lack: &Lack, repo: &Repo, now: DateTime<Utc>) -> (Option<String>, Option<PrStep>) {
+    let server = &server_name(repo);
+    let program = match repo.kind {
         Kind::GitHub => GH,
         Kind::GitLab => GLAB,
     };
@@ -174,12 +175,11 @@ impl PrLine {
     pub(crate) fn of(followed: &Followed, now: DateTime<Utc>) -> Option<Self> {
         let id = followed.id()?;
         let name = name_of(&id);
-        let kind = id.repo.kind;
         let seen = followed.seen.as_ref();
         let lack = followed.lack.as_ref();
         let known = seen.filter(|pr| pr.is_over() || lack.is_none_or(keeps_the_last_sight));
         let lack = lack.filter(|_| known.is_none_or(|pr| !pr.is_over()));
-        let missing = lack.map(|lack| missing(lack, kind, now));
+        let missing = lack.map(|lack| missing(lack, &id.repo, now));
         let (sign, line, step) = match known {
             Some(pr) => told(pr, &name),
             None => (None, say::pr::is_open(&name), None),

@@ -348,11 +348,12 @@ fn a_press_on_continue_is_an_event_and_the_same_word_typed_is_a_message(cx: &mut
     });
     desk.says("continue", cx);
     until(cx, "the word to be heard", |cx| asked(cx).len() == 3);
-    frame(cx);
     let asked = asked(cx);
+    until(cx, "the word of the person to stand in the chat", |cx| {
+        shows(ids::prompt(asked[2]), cx)
+    });
     assert!(shows(ids::timeline_row(asked[1]), cx), "the button");
     assert!(!shows(ids::prompt(asked[1]), cx));
-    assert!(shows(ids::prompt(asked[2]), cx), "the person");
     assert!(!shows(ids::timeline_row(asked[2]), cx));
     assert_eq!(stage.typed(), ["fix the total", "continue", "continue"]);
 }

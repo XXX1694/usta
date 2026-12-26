@@ -22,7 +22,7 @@ impl Steps<'_> {
         };
         let leads = self.panel.leads_with_a_step(cx);
         button
-            .label(way.label(repo.kind))
+            .label(way.label(&repo))
             .first(leads, self.busy, cx)
             .font_weight(FontWeight::MEDIUM)
             .on_click(cx.listener(move |this, _, window, cx| {

@@ -450,6 +450,10 @@ ru = "Отправьте один раз в терминале и ответьт
 en = "GitHub takes no password here. Sign in once, and this Mac remembers it."
 ru = "Пароль здесь GitHub не принимает. Войдите один раз, Mac запомнит."
 
+[git_does_not_ask_gh]
+en = "You are signed in with gh, but git does not ask it. One command mends that."
+ru = "Вход через gh есть, но git её не спрашивает. Это чинит одна команда."
+
 [you_may_not_push]
 en = "You may not push to this repository"
 ru = "У вас нет права отправлять в этот репозиторий"
