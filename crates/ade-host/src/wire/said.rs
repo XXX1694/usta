@@ -194,6 +194,8 @@ pub struct Welcome {
     pub ledger: LedgerIs,
     #[serde(default)]
     pub leaves_somebody: bool,
+    #[serde(default)]
+    pub guests: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
