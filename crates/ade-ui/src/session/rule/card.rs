@@ -10,9 +10,7 @@ use gpui_kit::component::input::Escape;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, App, Context, Div, SharedString, Stateful, TestSupportExt, Window, div,
-};
+use gpui_kit::{AnyElement, App, Context, Div, SharedString, TestSupportExt, Window, div};
 
 use super::form::Form;
 use super::sight::sought;
@@ -100,7 +98,7 @@ fn whole_why(card: &RuleCard) -> String {
     told.join("\n")
 }
 
-fn hinted(line: Div, id: &'static str, hint: String) -> Stateful<Div> {
+fn hinted(line: Div, id: &'static str, hint: String) -> impl IntoElement {
     let hint = SharedString::from(hint);
     line.id(id)
         .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))

@@ -88,7 +88,7 @@ impl Cockpit {
         }
     }
 
-    pub fn message_after(&self, session: SessionId, point: &Checkpoint) -> Option<EventId> {
+    pub fn message_of_a_point(&self, session: SessionId, point: &Checkpoint) -> Option<EventId> {
         let items = self.state.timeline(session)?.items().iter();
         let prompts = items.filter_map(|item| match item {
             TimelineItem::Prompt(event) => Some(event),

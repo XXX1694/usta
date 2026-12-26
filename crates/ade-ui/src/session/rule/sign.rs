@@ -4,7 +4,6 @@ use gpui_kit::Context;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, Sizable};
-use gpui_kit::prelude::*;
 
 use crate::closed::Part;
 use crate::ids;

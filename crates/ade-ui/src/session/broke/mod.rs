@@ -77,7 +77,7 @@ impl SessionView {
         message: &Checkpoint,
         cx: &mut Context<Self>,
     ) {
-        let led_to = self.cockpit.read(cx).message_after(session, message);
+        let led_to = self.cockpit.read(cx).message_of_a_point(session, message);
         if let Some(event) = led_to {
             self.arrive_at(event, message.taken_at, cx);
         }
@@ -90,7 +90,7 @@ impl SessionView {
             return false;
         };
         match found.turns.as_slice() {
-            [turn] => cockpit.message_after(event.session_id, &turn.message) == Some(event.id),
+            [turn] => cockpit.message_of_a_point(event.session_id, &turn.message) == Some(event.id),
             _ => false,
         }
     }
