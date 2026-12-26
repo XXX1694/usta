@@ -149,8 +149,8 @@ impl Pool {
         let Some(commit) = commit.and_then(CommitId::parse) else {
             return Ok(None);
         };
-        let name = format!("{commit}^{{commit}}");
-        let look = ["rev-parse", "--verify", "--quiet", &name];
+        let wanted = commit.to_string() + "^{commit}";
+        let look = ["rev-parse", "--verify", "--quiet", &wanted];
         let is_here = Git::at(&self.repo).succeeds(&look)?;
         Ok(is_here.then_some(commit))
     }
