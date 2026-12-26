@@ -35,7 +35,7 @@ pub struct VariantsDraft {
     #[serde(default)]
     pub mode: PermissionMode,
     #[serde(default)]
-    pub phone: bool,
+    pub phone: Option<bool>,
     #[serde(default)]
     pub expects: Option<Forecast>,
     pub each: Vec<VariantDraft>,
@@ -63,7 +63,7 @@ impl VariantsDraft {
             begins: Begins::default(),
             after: TaskAfter::default(),
             mode: PermissionMode::default(),
-            phone: false,
+            phone: None,
             expects: None,
             each: each.into_iter().collect(),
         }
