@@ -33,6 +33,7 @@ mod git;
 mod given;
 mod ground;
 mod groups;
+mod guests;
 mod history;
 mod keeping;
 mod kit;
@@ -192,6 +193,7 @@ pub struct Cockpit {
     watch: readiness::Watch,
     arrival: arrival::Arrival,
     codex: Availability,
+    guests: Option<Vec<String>>,
     hooks: Option<Installer>,
     health: HashMap<ProjectId, Health>,
     reviewed: HashSet<ProjectId>,
@@ -286,6 +288,7 @@ impl Cockpit {
             watch: readiness::Watch::default(),
             arrival: arrival::Arrival::default(),
             codex: Availability::Unknown,
+            guests: None,
             hooks: None,
             health: HashMap::new(),
             reviewed: HashSet::new(),
@@ -369,7 +372,7 @@ impl Cockpit {
         match agent {
             AgentKind::Claude => self.claude_availability(),
             AgentKind::Codex => self.codex,
-            AgentKind::Shell => Availability::Found,
+            AgentKind::Shell | AgentKind::Acp => Availability::Found,
         }
     }
 
@@ -403,7 +406,7 @@ impl Cockpit {
 
     pub(crate) fn has_edited(&self, session: &TaskSession) -> Option<bool> {
         let timeline = self.state.timeline(session.id);
-        let timeline = timeline.filter(|_| session.agent == AgentKind::Claude)?;
+        let timeline = timeline.filter(|_| session.talks_in_the_chat())?;
         Some(self.turns.has_edited(session.id, timeline))
     }
 

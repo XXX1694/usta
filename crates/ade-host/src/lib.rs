@@ -10,6 +10,7 @@ mod falls;
 mod files;
 mod frame;
 mod greeting;
+mod guests;
 pub mod launch;
 mod ledger;
 mod letters;
@@ -32,6 +33,7 @@ mod tools;
 mod windows;
 pub mod wire;
 
+pub use ade_acp::{Described, known as known_guests, named as known_guest};
 pub use awake::is_on_battery;
 pub use cards::number_of as card_of;
 pub use frame::{Frame, LONGEST, LONGEST_TYPED};

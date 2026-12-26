@@ -144,6 +144,9 @@ impl Cockpit {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> SessionId {
+        if session.agent == AgentKind::Acp {
+            return self.launch_a_guest(session, front, cx);
+        }
         session.does(Told::RunningInTheTerminal);
         let id = session.id;
         if let Some(others) = self.strangers_it_begins_with(id) {

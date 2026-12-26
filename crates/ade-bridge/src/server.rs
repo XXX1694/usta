@@ -1,6 +1,9 @@
 mod asking;
+mod before;
 mod body;
 mod gate;
+mod given;
+mod hearing;
 mod looks;
 mod moving;
 mod noting;
@@ -10,7 +13,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use ade_core::SessionId;
+use ade_core::{Can, SessionId};
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Request, State};
@@ -25,18 +28,17 @@ use tokio::sync::{mpsc, oneshot};
 
 use crate::doorstep::Bound;
 use crate::engine::{Step, Told};
-use crate::event::{HookEvent, HookKind};
+use crate::event::{HookEvent, ToolCall};
 use crate::forwarder::SESSION_HEADER;
 use crate::guards::Guards;
 use crate::key::Key;
 use crate::loaded::LoadedRules;
-use crate::overwrite::{LONGEST_LOOK, within};
 use crate::phone::phone_in;
-use crate::private::OUR_TOOLS;
 use crate::status::StatusLine;
-use crate::tools::{Asked, Caller, TOOL_USE_HEADER, Tools, as_tool_use};
+use crate::tools::{Asked, TOOL_USE_HEADER, Tools, as_tool_use};
 use crate::visit::{AskId, Visit};
 use gate::{Gate, Leaves, Shown};
+use given::Given;
 use moving::Moving;
 
 const BODY_LIMIT: usize = 64 * 1024 * 1024;
@@ -75,6 +77,23 @@ pub(crate) enum Incoming {
         status: Box<StatusLine>,
         line: oneshot::Sender<String>,
     },
+    Thinks {
+        session: SessionId,
+        thought: String,
+        text: String,
+    },
+    Unasked {
+        session: SessionId,
+        call: ToolCall,
+    },
+    AsksOddly {
+        session: SessionId,
+        what: String,
+    },
+    Can {
+        session: SessionId,
+        can: Box<Can>,
+    },
     Checked {
         session: SessionId,
         run: u64,
@@ -102,6 +121,10 @@ impl Incoming {
             | Incoming::Ask { session, .. }
             | Incoming::Abandoned { session, .. }
             | Incoming::Status { session, .. }
+            | Incoming::Thinks { session, .. }
+            | Incoming::Unasked { session, .. }
+            | Incoming::AsksOddly { session, .. }
+            | Incoming::Can { session, .. }
             | Incoming::Checked { session, .. }
             | Incoming::Files { session, .. } => Some(*session),
             Incoming::AreYouThere { session, .. } => *session,
@@ -120,6 +143,7 @@ pub(crate) struct Shared {
     visits: Arc<AtomicU64>,
     tools: Option<Arc<dyn Tools>>,
     patience: Duration,
+    given: Given,
     prefs: Arc<std::path::Path>,
     loaded: Option<LoadedRules>,
 }
@@ -140,6 +164,7 @@ impl Shared {
             visits: Arc::default(),
             tools,
             patience,
+            given: Given::default(),
             prefs: Arc::from(prefs),
             loaded: None,
         }
@@ -160,6 +185,10 @@ impl Shared {
 
     fn next(&self) -> u64 {
         self.visits.fetch_add(1, Ordering::Relaxed)
+    }
+
+    pub(crate) fn takes(&self, incoming: Incoming) {
+        let _ = self.incoming.send(incoming);
     }
 }
 
@@ -275,48 +304,11 @@ async fn notify(
         Ok(event) if shared.has_noted(session, &event).await => StatusCode::NO_CONTENT,
         Ok(mut event) => {
             event.common.phone = phone_in(&headers);
-            tell_who_calls(&shared, session, &event);
-            name_what_it_is_about(&shared, session, &mut event).await;
-            let _ = shared.incoming.send(Incoming::Event { session, event });
+            shared.hears(session, event).await;
             StatusCode::NO_CONTENT
         }
         Err(status) => status,
     }
-}
-
-fn tell_who_calls(shared: &Shared, session: SessionId, event: &HookEvent) {
-    let Some(tools) = &shared.tools else {
-        return;
-    };
-    let HookKind::PreToolUse(call) = &event.kind else {
-        return;
-    };
-    let id = call.tool_use_id.as_deref().and_then(as_tool_use);
-    let Some(id) = id.filter(|_| call.tool_name.starts_with(OUR_TOOLS)) else {
-        return;
-    };
-    let said = |text: &Option<String>| text.clone().filter(|text| !text.is_empty());
-    let agent = said(&event.common.agent_id);
-    let kind = said(&event.common.agent_type).filter(|_| agent.is_some());
-    tools.heard(session, id, Caller { agent, kind });
-}
-
-async fn name_what_it_is_about(shared: &Shared, session: SessionId, event: &mut HookEvent) {
-    let HookKind::PreToolUse(call) = &mut event.kind else {
-        return;
-    };
-    let ours = call.tool_name.strip_prefix(OUR_TOOLS).map(str::to_owned);
-    let Some((tool, tools)) = ours.zip(shared.tools.clone()) else {
-        return;
-    };
-    let asked = Asked {
-        session,
-        tool,
-        arguments: call.tool_input.clone(),
-        tool_use: call.tool_use_id.clone(),
-    };
-    let look = move || tools.names(&asked);
-    call.named = within(LONGEST_LOOK, look).await.flatten();
 }
 
 async fn alive(State(shared): State<Shared>, headers: HeaderMap) -> StatusCode {

@@ -1,6 +1,7 @@
 use chrono::{DateTime, Utc};
 
 use super::{AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession};
+use crate::guest::Guest;
 use crate::ids::{ProjectId, SessionId};
 use crate::model::Effort;
 use crate::telemetry::SessionTask;
@@ -18,6 +19,12 @@ impl TaskSession {
 
     pub fn with_agent(mut self, agent: AgentKind) -> Self {
         self.agent = agent;
+        self
+    }
+
+    pub fn with_guest(mut self, guest: Guest) -> Self {
+        self.agent = AgentKind::Acp;
+        self.guest = Some(guest);
         self
     }
 

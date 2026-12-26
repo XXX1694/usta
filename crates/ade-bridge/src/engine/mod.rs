@@ -6,6 +6,7 @@ mod brief;
 mod crew;
 mod events;
 mod gates;
+mod guests;
 mod hand_in;
 mod handover;
 mod hushed;
@@ -56,8 +57,8 @@ use turn::{Compaction, StepOver, Turn};
 pub(crate) use gates::{Checks, Step};
 pub(crate) use keeper::Told;
 pub(crate) use switchboard::Engine;
+pub use verdict::DENIED;
 
-const AGENT: &str = "claude";
 const MODE_GRACE: Duration = Duration::from_millis(300);
 const HEARD_EVERY_MS: i64 = 30_000;
 
@@ -71,6 +72,7 @@ pub(crate) struct Live {
     tools: Tools,
     in_terminal: InTerminal,
     message: Option<Streaming>,
+    thought: Option<(String, TraceEvent)>,
     closed: Option<Streaming>,
     asks: Vec<Ask>,
     touched: Vec<String>,
@@ -111,6 +113,7 @@ impl Live {
             tools: Tools::default(),
             in_terminal: InTerminal::default(),
             message: None,
+            thought: None,
             closed: None,
             asks: Vec::new(),
             touched: Vec::new(),
@@ -158,7 +161,8 @@ impl Live {
     }
 
     fn trace(&self, kind: TraceKind, summary: impl Into<Line>) -> TraceEvent {
-        TraceEvent::new(self.session.id, Stage::Direct, AGENT, kind, summary)
+        let agent = self.session.goes_by();
+        TraceEvent::new(self.session.id, Stage::Direct, agent, kind, summary)
     }
 
     fn wake(&mut self) {

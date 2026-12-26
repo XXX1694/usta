@@ -181,7 +181,13 @@ fn a_line_of_a_formatter_and_a_line_of_the_person_are_not_put_down_to_an_edit() 
     let story = talk.story();
     let turn = Some(asked);
     let formatted = talk.source(&story, "let coupon = find(code);");
-    assert_eq!(formatted, Source::Meanwhile { turn });
+    assert_eq!(
+        formatted,
+        Source::Meanwhile {
+            turn,
+            by_hand: false
+        }
+    );
     let kept = talk.source(&story, "let kept = true;");
     assert_eq!(kept, Source::Edit { event: edit, turn });
     let typed = talk.source(&story, "typed by the person");
@@ -318,6 +324,36 @@ fn a_diff_is_told_by_messages_and_no_line_is_lost_or_told_twice() {
     assert_eq!(total.len(), 2);
     let coupon = total[0].lines.iter().find(|line| line.text == "a coupon");
     assert_eq!(coupon.unwrap().kind, LineKind::Context);
+}
+
+#[test]
+fn what_the_person_or_a_command_wrote_in_a_turn_stands_in_a_group_of_its_own() {
+    let mut talk = Talk::about(&lines(60));
+    let asked = talk.asks("Add coupons");
+    talk.edits(|text| after(text, "line 10", "a coupon"));
+    talk.runs(|text| after(text, "line 40", "typed while the agent works"));
+    let saved = [talk.repo.path(FILE)];
+    Checkpoints::are_saved_by_hand(&talk.repo.root, &saved).unwrap();
+    talk.rests();
+    let story = talk.story();
+    let typed = talk.source(&story, "typed while the agent works");
+    let turn = Some(asked);
+    assert_eq!(
+        typed,
+        Source::Meanwhile {
+            turn,
+            by_hand: true
+        }
+    );
+    let files = changes(&talk.repo.root).unwrap();
+    let told = vec![told(&talk.kept(), FILE, None, &talk.edits).unwrap()];
+    let groups = grouped(&files, &told);
+    assert!(matches!(&groups[0].reason, Reason::Message(message) if message.note == "Add coupons"));
+    assert!(
+        matches!(&groups[1].reason, Reason::Meanwhile(message) if message.note == "Add coupons")
+    );
+    let added: Vec<u32> = groups.iter().map(|group| group.files[0].added).collect();
+    assert_eq!(added, [1, 1], "the agent answers for one line only");
 }
 
 #[test]

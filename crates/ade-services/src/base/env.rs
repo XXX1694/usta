@@ -1,18 +1,36 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use ade_core::Base;
+use ade_core::{Base, Engine};
 
-use super::Trouble;
 use super::address::Address;
 use super::record::{Record, named_after};
 use super::written::{Value, bases_in, that_name};
+use super::{Trouble, file};
 
 pub type Env = Vec<(String, String)>;
 
+const NOWHERE: &str = "no-database-of-its-own.invalid";
+
 #[derive(Debug, thiserror::Error)]
-#[error("which database this worktree has cannot be read: {0}")]
-pub struct NotKnown(#[from] pub(super) std::io::Error);
+pub enum NotKnown {
+    #[error("which database this worktree has cannot be read: {0}")]
+    Record(#[from] std::io::Error),
+    #[error("the address in {0} cannot be read")]
+    Variable(String),
+}
+
+fn nowhere(engine: Engine) -> String {
+    let scheme = match engine {
+        Engine::Postgres => "postgres",
+        Engine::Mysql => "mysql",
+    };
+    format!("{scheme}://{NOWHERE}/none")
+}
+
+pub(super) fn leads_nowhere(address: &str) -> bool {
+    address.contains(NOWHERE)
+}
 
 pub(super) struct Known {
     addresses: BTreeMap<String, Address>,
@@ -30,6 +48,14 @@ impl Known {
         }
     }
 
+    pub(super) fn reads(&self, base: &Base) -> bool {
+        let Base::Server { variables, .. } = base else {
+            return true;
+        };
+        let mut own = variables.iter();
+        own.any(|variable| self.addresses.contains_key(variable))
+    }
+
     pub(super) fn user_of(&self, base: &Base) -> String {
         let Base::Server { variables, .. } = base else {
             return String::new();
@@ -40,6 +66,14 @@ impl Known {
     }
 }
 
+fn of_a_file(root: &Path, copy: &Path, path: &str) -> Env {
+    let (from, to) = (root.join(path), copy.join(path));
+    let (from, to) = (from.to_string_lossy(), to.to_string_lossy());
+    let own = that_name(root, &from).into_iter();
+    own.map(|(name, value)| (name, value.replace(&*from, &to)))
+        .collect()
+}
+
 pub(super) fn env_of<'a>(
     root: &Path,
     copy: &Path,
@@ -48,35 +82,44 @@ pub(super) fn env_of<'a>(
     let known = Known::of(root);
     let (mut env, mut troubles) = (Env::new(), Vec::new());
     for base in bases {
-        match base {
+        let (engine, name, variables) = match base {
             Base::File { path } => {
-                let (from, to) = (root.join(path), copy.join(path));
-                let (from, to) = (from.to_string_lossy(), to.to_string_lossy());
-                for (name, value) in that_name(root, &from) {
-                    env.push((name, value.replace(&*from, &to)));
-                }
+                env.extend(of_a_file(root, copy, path));
+                continue;
             }
             Base::Server {
-                name, variables, ..
-            } => {
-                for variable in variables {
-                    let is_another = || Trouble::IsAnother {
-                        variable: variable.clone(),
-                    };
-                    let Some(address) = known.addresses.get(variable) else {
-                        troubles.push(is_another());
-                        continue;
-                    };
-                    if address.name != *name {
-                        troubles.push(is_another());
-                    }
-                    let own = named_after(&address.name, copy);
-                    env.push((variable.clone(), address.named(&own)));
-                }
+                engine,
+                name,
+                variables,
+                ..
+            } => (*engine, name, variables),
+        };
+        for variable in variables.iter().cloned() {
+            let Some(address) = known.addresses.get(&variable) else {
+                env.push((variable.clone(), nowhere(engine)));
+                troubles.push(Trouble::IsUnread { variable });
+                continue;
+            };
+            let own = named_after(&address.name, copy);
+            env.push((variable.clone(), address.named(&own)));
+            if address.name != *name {
+                troubles.push(Trouble::IsAnother { variable });
             }
         }
     }
     (env, troubles)
+}
+
+pub(super) fn closed(root: &Path, copy: &Path) -> Env {
+    let files = file::files_in(root);
+    let files = files.iter().flat_map(|path| of_a_file(root, copy, path));
+    let written = bases_in(root).into_iter();
+    let servers = written.filter_map(|(name, value)| match value {
+        Value::Address(address) if address.is_here => Some((name, nowhere(address.engine))),
+        Value::Built | Value::TwoAnswers => Some((name, nowhere(Engine::Postgres))),
+        Value::Address(_) | Value::InParts => None,
+    });
+    files.chain(servers).collect()
 }
 
 pub fn env_of_a_copy(copy: &Path) -> Result<Env, NotKnown> {
@@ -84,7 +127,15 @@ pub fn env_of_a_copy(copy: &Path) -> Result<Env, NotKnown> {
         return Ok(Env::new());
     };
     let bases = record.bases.iter().map(|own| &own.base);
-    Ok(env_of(&record.root, copy, bases).0)
+    let (env, troubles) = env_of(&record.root, copy, bases);
+    let unread = troubles.into_iter().find_map(|trouble| match trouble {
+        Trouble::IsUnread { variable } => Some(variable),
+        _ => None,
+    });
+    match unread {
+        Some(variable) => Err(NotKnown::Variable(variable)),
+        None => Ok(env),
+    }
 }
 
 pub fn bases_named_in(root: &Path) -> Vec<String> {
@@ -125,18 +176,24 @@ mod tests {
         let record = Record {
             root: root.clone(),
             branch: None,
+            holders: Vec::new(),
+            left: Vec::new(),
             bases: vec![Own {
                 base,
                 name: "harbor_dev_copy_3".to_owned(),
                 is_made: true,
+                is_begun: false,
             }],
         };
         record.writes(&copy).unwrap();
         let own = "postgres://app:x@localhost/harbor_dev_copy_3";
         let told = env_of_a_copy(&copy).unwrap();
         assert_eq!(told, [("DATABASE_URL".to_owned(), own.to_owned())]);
+        assert_eq!(bases_named_in(&root), ["harbor_dev", "harbor_test"]);
+        fs::write(root.join(".env.local"), "DATABASE_URL=postgres://$WHO/x\n").unwrap();
+        let told = env_of_a_copy(&copy).unwrap_err().to_string();
+        assert!(told.contains("DATABASE_URL"), "{told}");
         fs::write(folder.path().join("slot-3.base.json"), "{ half").unwrap();
         assert!(env_of_a_copy(&copy).is_err(), "it is not said to have none");
-        assert_eq!(bases_named_in(&root), ["harbor_dev", "harbor_test"]);
     }
 }

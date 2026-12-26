@@ -3,7 +3,8 @@ use ade_words as say;
 use gpui_kit::SharedString;
 use gpui_kit::assets::IconName;
 
-use super::face::{is_about_edits, is_plan};
+use super::face::is_plan;
+use super::worded::is_about_edits;
 use crate::phone::told;
 
 fn decided(decision: PermissionDecision, tool: &str, asked: Option<&Asked>) -> &'static str {
@@ -21,6 +22,7 @@ fn decided(decision: PermissionDecision, tool: &str, asked: Option<&Asked>) -> &
         PermissionDecision::AllowInAuto => say::cards::allowed_then_auto(),
         PermissionDecision::Deny => say::cards::denied(),
         PermissionDecision::Cancelled => say::cards::cancelled(),
+        PermissionDecision::NotAsked => say::cards::not_asked(),
     }
 }
 
@@ -28,6 +30,7 @@ fn icon_of(decision: PermissionDecision) -> IconName {
     match decision {
         PermissionDecision::Deny => IconName::Ban,
         PermissionDecision::Cancelled => IconName::X,
+        PermissionDecision::NotAsked => IconName::TriangleAlert,
         _ => IconName::Check,
     }
 }

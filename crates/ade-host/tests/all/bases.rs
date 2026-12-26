@@ -70,3 +70,25 @@ async fn a_task_whose_base_was_not_made_never_sees_the_common_one() {
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_task_does_not_see_the_common_base_when_the_list_cannot_be_read() {
+    let (folder, shop) = a_folder_with_a_shop();
+    let common = "postgres://app@localhost:5999/harbor_dev";
+    fs::write(shop.root.join(".gitignore"), ".env\n").unwrap();
+    fs::write(shop.root.join(".env"), format!("DATABASE_URL={common}\n")).unwrap();
+    let approvals = Approvals::at(folder.path());
+    approvals.approve_bases(shop.id, &[far_base()]).unwrap();
+    let list = folder
+        .path()
+        .join("bases")
+        .join(format!("{}.toml", shop.id));
+    fs::write(&list, "[[bases]]\nkind = \"of a newer Usta\"\n").unwrap();
+    assert!(approvals.load_bases(shop.id).is_err());
+
+    let mut yard = Yard::over(folder, shop).await;
+    let id = yard.adds(yard.draft("one tells its base")).await;
+    yard.is_in(id, QueueStep::Done).await;
+    let told = yard.read("base");
+    assert!(told.contains(".invalid/"), "{told}");
+}

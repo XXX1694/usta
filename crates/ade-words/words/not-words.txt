@@ -1,4 +1,16 @@
 # english on purpose
+ade-acp/src/able.rs
+ade-acp/src/allow.rs
+ade-acp/src/bin/
+ade-acp/src/calls.rs
+ade-acp/src/deed.rs
+ade-acp/src/files.rs
+ade-acp/src/gemini.rs
+ade-acp/src/lacks.rs
+ade-acp/src/may.rs
+ade-acp/src/requests.rs
+ade-acp/src/start.rs
+ade-bridge/src/place.rs
 ade-bench/
 ade-board/src/aim.rs
 ade-board/src/archive.rs
@@ -26,6 +38,7 @@ ade-board/src/words.rs
 ade-board/src/writing.rs
 ade-bridge/src/always.rs
 ade-bridge/src/asked.rs
+ade-bridge/src/broke/ground.rs
 ade-bridge/src/describe.rs
 ade-bridge/src/doorstep.rs
 ade-bridge/src/event.rs

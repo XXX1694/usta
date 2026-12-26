@@ -64,7 +64,7 @@ pub use collide::{Held, Met, Trial};
 pub use committed::{LineChange, committed_bytes, committed_text, line_changes};
 pub use diff::{FileDiff, Stamp, changes};
 pub use discard::{Left, Stopped, discard_every, discard_file};
-pub use edits::bring_edits;
+pub use edits::{CameAlong, bring_edits};
 pub use error::{GitError, NotReady};
 pub use halfway::{Halfway, under_way};
 pub use history::{
@@ -72,7 +72,7 @@ pub use history::{
     NameKind, Part, Standing, Telling, View, begin_branch, commit_detail, commit_page,
     create_branch, find_commit, log_after, read_log, watch_for_git, watch_history,
 };
-pub use hunk::{DiffLine, Hunk, LineKind};
+pub use hunk::{DiffLine, Hunk, LineKind, hunks};
 pub use ignored::ignored_directories;
 pub use include::{
     LIST as INCLUDE_LIST, LeftOut, Why as WhyLeftOut, begin_list, stays_in_the_project,
@@ -84,8 +84,8 @@ pub use made::{Made, Since, commits_made};
 pub use merge::MergeOutcome;
 pub use only_here::{OnlyHere, Own, bases_are_given};
 pub use parted::{
-    Begun, Merging, Parted, Side, Sides, finish_merging, give_up_merging, is_parted, merge_here,
-    merging, settle, take_a_side,
+    Begun, Merging, Parted, Settled, Side, Sides, finish_merging, give_up_merging, has_marks,
+    is_parted, merge_here, merging, settle, take_a_side,
 };
 pub use passing::{Passing, passing};
 pub use pool::{MOST_FOR_A_PERSON, Pool, Slot, Wanted};

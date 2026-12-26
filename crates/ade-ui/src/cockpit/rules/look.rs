@@ -1,11 +1,13 @@
 use std::path::{Path, PathBuf};
 
+use ade_core::EventId;
 use ade_git::files_of;
 use ade_project::knowledge::{
-    Knowledge, Meets, NewRule, Places, SaidByUsta, is_a_rule_of, knowledge, refused_rules,
-    was_refused,
+    Knowledge, Meets, NewRule, Places, SaidByUsta, is_a_rule_of, kept_of, knowledge, refused_rules,
+    remember_kept, was_refused,
 };
 
+use super::RuleStands;
 use crate::cockpit::Person;
 use crate::demo_ground::DemoGround;
 
@@ -74,6 +76,40 @@ impl Ground {
             is_refused: was_refused(&self.refused(), &rule.text),
             meets,
             kept,
+        }
+    }
+
+    fn answered(&self, offer: EventId) -> Option<RuleStands> {
+        let home = self.home.as_deref()?;
+        let file = kept_of(home, &self.project, &offer.to_string())?;
+        let root = self.root.canonicalize().ok()?;
+        let file = file.canonicalize().ok();
+        let file = file.filter(|file| is_a_rule_of(&root, file));
+        Some(file.map_or(RuleStands::Gone, RuleStands::Kept))
+    }
+
+    pub(super) fn stands(&self, offer: Option<EventId>, rule: &NewRule) -> RuleStands {
+        if let Some(answered) = offer.and_then(|offer| self.answered(offer)) {
+            return answered;
+        }
+        if rule.text.is_empty() {
+            return RuleStands::Open(Meets::Nothing);
+        }
+        match self.look(rule) {
+            looked if looked.is_refused && offer.is_some() => RuleStands::Gone,
+            Looked {
+                kept: Some(file), ..
+            } => RuleStands::Kept(file),
+            looked => RuleStands::Open(looked.meets),
+        }
+    }
+
+    pub(super) fn remembers(&self, offer: EventId, file: &Path) {
+        let Some(home) = &self.home else {
+            return;
+        };
+        if let Err(error) = remember_kept(home, &self.project, &offer.to_string(), file) {
+            tracing::warn!(%error, "a kept rule could not be remembered");
         }
     }
 }

@@ -14,6 +14,7 @@ pub const OVER_A_NAME: Pixels = px(6.);
 pub const TOP: Pixels = px(20.);
 pub const OVER_THE_HEADING: Pixels = px(26.);
 pub const HEADING: Size = at(36.);
+pub const HEADING_OF_A_PR: Size = at(42.);
 pub const UNDER_THE_HEADING: Pixels = px(2.);
 pub const FOOT: Pixels = px(20.);
 pub const NEAR: f32 = 0.35;

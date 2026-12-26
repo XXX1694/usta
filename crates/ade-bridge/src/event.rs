@@ -208,6 +208,14 @@ pub struct HookEvent {
 }
 
 impl HookEvent {
+    pub fn said(common: Common, kind: HookKind) -> Self {
+        Self {
+            name: String::new(),
+            common,
+            kind,
+        }
+    }
+
     pub fn parse(payload: Value) -> Result<Self, BridgeError> {
         let name = payload
             .get("hook_event_name")

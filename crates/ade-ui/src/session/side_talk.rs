@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use ade_core::{SessionId, TaskSession};
+use ade_core::{Ability, SessionId, TaskSession};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TextView;
@@ -79,7 +79,9 @@ impl SessionView {
     }
 
     pub(super) fn opens_the_side_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.shown.is_none() || self.cockpit.read(cx).shown_session().is_none() {
+        if !self.shown_can(Ability::AnswersBeside, cx)
+            || self.cockpit.read(cx).shown_session().is_none()
+        {
             return;
         }
         if !self.has_the_side_sheet() {
@@ -127,6 +129,7 @@ impl SessionView {
     ) -> bool {
         let written = self.message(cx);
         let question = question_beside(&written).filter(|_| Part::SideTalk.is_open());
+        let question = question.filter(|_| self.shown_can(Ability::AnswersBeside, cx));
         let Some(question) = question else {
             return false;
         };
@@ -242,7 +245,10 @@ impl SessionView {
         let cockpit = self.cockpit.read(cx);
         let asked = cockpit.asked_beside(session.id);
         let theme = cx.theme();
-        let told = why(cockpit.why_not_beside(session.id, cx));
+        let two_drafts = cockpit
+            .two_drafts_wait(session.id, cx)
+            .then(say::side_talk::two_drafts);
+        let told = why(cockpit.why_not_beside(session.id, cx)).or(two_drafts);
         let told = told.or_else(|| asked.is_empty().then(say::side_talk::stays_apart));
         let talk = (!asked.is_empty()).then(|| {
             let all = asked.iter().enumerate();

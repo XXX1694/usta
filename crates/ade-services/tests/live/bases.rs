@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use ade_core::{Base, Engine};
-use ade_services::{Bases, Docker, Found, Trouble};
+use ade_services::{Bases, Docker, Found, Trouble, Work};
 use tempfile::TempDir;
 
 use crate::{asks, until};
@@ -14,6 +14,14 @@ const ENV: &str = "DATABASE_URL=postgres://app:usta-test@localhost:48020/harbor_
 MYSQL_URL=mysql://app:usta-test@127.0.0.1:48021/harbor_dev\n\
 MARIA_URL=mariadb://app:usta-test@127.0.0.1:48022/harbor_dev\n";
 const MAKES: &str = "CREATE TABLE ships (name TEXT); INSERT INTO ships VALUES ('Aral');";
+
+fn of(branch: &str) -> Work<'_> {
+    Work {
+        holder: branch,
+        after: None,
+        branch: Some(branch),
+    }
+}
 
 struct Yard {
     root: PathBuf,
@@ -109,8 +117,9 @@ fn every_copy_has_a_base_of_its_own_in_a_real_postgres_mysql_and_mariadb() {
 
     let bases = Bases::of(&yard.root, Some(yard.docker.clone()), found.bases);
     let (one, two) = (yard.copy("slot-1"), yard.copy("slot-2"));
+    let one_is = one.to_string_lossy().into_owned();
     for copy in [&one, &two] {
-        let given = bases.gives(copy, Some("task/one"));
+        let given = bases.gives(copy, of(&copy.to_string_lossy()));
         println!("{given:?}");
         assert_eq!(given.troubles, []);
         assert_eq!(given.names.len(), 3);
@@ -127,8 +136,12 @@ fn every_copy_has_a_base_of_its_own_in_a_real_postgres_mysql_and_mariadb() {
         assert_eq!(ships("harbor_dev_copy_1"), "2", "{service}");
         assert_eq!(ships("harbor_dev_copy_2"), "1", "{service}");
     }
-    bases.gives(&one, Some("task/one"));
-    bases.gives(&two, Some("task/two"));
+    let switched = Work {
+        branch: Some("fix/x"),
+        ..of(&one_is)
+    };
+    assert_eq!(bases.gives(&one, switched).troubles, []);
+    bases.gives(&two, of("task/two"));
     for service in services {
         let ships = |base: &str| yard.ships(service, base).unwrap();
         assert_eq!(ships("harbor_dev_copy_1"), "2", "{service}: kept");
@@ -138,9 +151,21 @@ fn every_copy_has_a_base_of_its_own_in_a_real_postgres_mysql_and_mariadb() {
     let strange = yard.copy("slot-7");
     let makes = "CREATE DATABASE harbor_dev_copy_7";
     assert!(yard.says("db", "harbor_dev", makes).is_some());
-    let told = bases.gives(&strange, None).troubles;
+    let told = bases.gives(&strange, of("strange")).troubles;
     let name = "harbor_dev_copy_7".to_owned();
     assert_eq!(told, [Trouble::Strange { name }], "it is not ours");
+
+    let grows = "INSERT INTO ships SELECT repeat(md5(i::text), 40000) \
+        FROM generate_series(1, 480) AS i";
+    let stays = "ALTER TABLE ships ALTER COLUMN name SET STORAGE EXTERNAL";
+    for line in [stays, grows] {
+        assert!(yard.says("db", "harbor_dev", line).is_some());
+    }
+    let given = bases.gives(&yard.copy("slot-5"), of("five"));
+    println!("{given:?}");
+    assert!(matches!(&given.troubles[..], [Trouble::IsTooBig { .. }]));
+    assert_eq!(yard.ships("db", "harbor_dev_copy_5"), None);
+    assert!(yard.ships("mysql", "harbor_dev_copy_5").is_some());
 
     fs::remove_dir(&one).unwrap();
     bases.takes_back_from_the_gone(&yard.root.join("copies"));
@@ -154,6 +179,6 @@ fn every_copy_has_a_base_of_its_own_in_a_real_postgres_mysql_and_mariadb() {
     let sleeps = Trouble::ServiceSleeps {
         service: "db".to_owned(),
     };
-    let given = bases.gives(&yard.copy("slot-4"), None);
+    let given = bases.gives(&yard.copy("slot-4"), of("four"));
     assert_eq!(given.troubles, [sleeps]);
 }

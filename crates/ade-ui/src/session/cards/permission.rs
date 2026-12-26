@@ -28,7 +28,7 @@ use crate::ids;
 use crate::motion::Reveal;
 use crate::phone::told;
 use crate::role::Role;
-use crate::status::agent_name;
+use crate::status::name_of;
 use crate::tips::{self, Tip};
 use crate::tokens::{press, sheet as paper, size, space};
 use crate::widgets::{Idle as _, mono};
@@ -96,9 +96,10 @@ pub(super) fn asker_of(view: &SessionView, event: &TraceEvent, cx: &App) -> Aske
     let cockpit = view.cockpit.read(cx);
     let state = cockpit.state();
     let session_id = event.session_id;
-    let main = state
-        .session(session_id)
-        .map_or_else(say::cards::the_agent, |session| agent_name(session.agent));
+    let main = match state.session(session_id) {
+        Some(session) => name_of(session),
+        None => say::cards::the_agent(),
+    };
     let launch = event
         .parent_id
         .and_then(|launch| state.timeline(session_id)?.event(launch));
@@ -178,7 +179,8 @@ pub(in super::super) fn permission(
     let session_id = event.session_id;
     let sent = view.has_replied(id);
     let asker = asker_of(view, event, cx);
-    let in_terminal = view.cockpit.read(cx).has_agent(session_id, cx);
+    let is_a_guest = view.cockpit.read(cx).is_a_guest(session_id);
+    let in_terminal = !is_a_guest && view.cockpit.read(cx).has_agent(session_id, cx);
     let moved = event.waits_in_terminal();
     let terminal = in_terminal.then(|| {
         Button::new(ids::permission_action(id, "terminal"))
@@ -198,6 +200,7 @@ pub(in super::super) fn permission(
         tool,
         asked: asked.as_ref(),
         is_final: held.is_final,
+        is_a_guest,
         leads: view.card_leads(id, cx),
         sent,
         says: held.says,
@@ -261,6 +264,7 @@ pub(in super::super) fn permission(
         detail,
         wish: &wish,
         in_auto,
+        is_a_guest,
         held,
         sent,
         is_shown_elsewhere: event.is_shown_elsewhere(),

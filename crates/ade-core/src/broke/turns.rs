@@ -25,12 +25,6 @@ pub struct Turn {
     pub hand: Hand,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Told {
-    pub passed: Option<usize>,
-    pub failed: Option<usize>,
-}
-
 fn in_order(states: &[Vec<Checkpoint>]) -> impl Iterator<Item = (usize, &Checkpoint)> {
     let numbered = states.iter().enumerate();
     numbered.flat_map(|(at, points)| points.iter().map(move |point| (at, point)))
@@ -76,8 +70,8 @@ pub fn turns_between(states: &[Vec<Checkpoint>], good: usize, bad: usize) -> Vec
     turns
 }
 
-pub fn told_by(states: &[Vec<Checkpoint>], records: &[(DateTime<Utc>, bool)]) -> Told {
-    let mut told = Told::default();
+pub fn told_by(states: &[Vec<Checkpoint>], records: &[(DateTime<Utc>, bool)]) -> Vec<Option<bool>> {
+    let mut told: Vec<Vec<bool>> = vec![Vec::new(); states.len()];
     let mut before = None;
     for (at, point) in in_order(states) {
         let since = before.replace(point.taken_at);
@@ -86,18 +80,11 @@ pub fn told_by(states: &[Vec<Checkpoint>], records: &[(DateTime<Utc>, bool)]) ->
         }
         let in_time = |when: DateTime<Utc>| when <= point.taken_at && Some(when) > since;
         let last = records.iter().rfind(|(when, _)| in_time(*when));
-        match last {
-            Some((_, true)) => {
-                told = Told {
-                    passed: Some(at),
-                    failed: None,
-                }
-            }
-            Some((_, false)) if told.passed != Some(at) => {
-                told.failed.get_or_insert(at);
-            }
-            _ => {}
-        }
+        told[at].extend(last.map(|(_, passed)| *passed));
     }
-    told
+    let agreed = |all: &Vec<bool>| {
+        let first = *all.first()?;
+        all.iter().all(|passed| *passed == first).then_some(first)
+    };
+    told.iter().map(agreed).collect()
 }

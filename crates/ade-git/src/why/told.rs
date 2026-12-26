@@ -60,7 +60,8 @@ pub fn told(
     if texts.iter().any(|then| !then.is_known) {
         return Ok(None);
     }
-    Ok(Some(joined(committed, texts, now, edits)))
+    let saved = kept.saved_by_hand(path)?;
+    Ok(Some(joined(committed, texts, now, (edits, &saved))))
 }
 
 fn committed(root: &Path, path: &str) -> Option<String> {
@@ -87,7 +88,7 @@ pub(super) fn joined(
     committed: Option<String>,
     texts: Vec<TextThen>,
     now: Option<String>,
-    edits: &[Edited],
+    (edits, saved): (&[Edited], &[DateTime<Utc>]),
 ) -> Told {
     let mut messages: Vec<Checkpoint> = Vec::new();
     let mut steps = Vec::new();
@@ -104,6 +105,7 @@ pub(super) fn joined(
         let step = Step {
             turn: None,
             hand: ade_core::broke::Hand::NotKnown,
+            by_hand: false,
             edits: patches(None, None),
             text: now,
         };
@@ -119,6 +121,9 @@ pub(super) fn joined(
         steps.push(Step {
             turn: messages.len().checked_sub(1),
             hand: whose(&then.point, next.map(|next| &next.point)),
+            by_hand: saved
+                .iter()
+                .any(|at| *at > then.point.taken_at && ends.is_none_or(|ends| *at <= ends)),
             edits: patches(Some(then.point.taken_at), ends),
             text: next.map_or_else(|| now.clone(), |next| next.text.clone()),
         });

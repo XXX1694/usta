@@ -145,7 +145,7 @@ impl Disk {
 
     pub fn read_afresh(&self, path: &Path) -> Option<Opened> {
         match open(path) {
-            Ok(Found::Text(opened)) => Some(opened),
+            Ok(Found::Text(opened)) => Some(Parting::mine_in(path, opened)),
             _ => None,
         }
     }

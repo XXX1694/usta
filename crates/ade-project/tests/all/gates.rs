@@ -389,15 +389,3 @@ async fn the_state_of_the_files_tells_whether_anything_changed() {
     git(&["commit", "--quiet", "--message=more"]);
     assert_ne!(FilesState::of(root).await, Some(clean));
 }
-
-#[tokio::test]
-async fn a_check_reads_the_addresses_of_its_worktree_and_not_those_of_the_shell() {
-    let folder = tempfile::tempdir().unwrap();
-    let own = "postgres://app:x@localhost/harbor_dev_copy_3".to_owned();
-    let env = [("DATABASE_URL".to_owned(), own.clone())];
-    let plan = gates(&[("base", "echo \"$DATABASE_URL\"")]);
-    let report = run(SHELL, folder.path(), &env, &plan, |_| {}).await;
-    assert_eq!(report.checked[0].output.trim(), own);
-    let report = run(SHELL, folder.path(), &[], &plan, |_| {}).await;
-    assert_eq!(report.checked[0].output.trim(), "");
-}

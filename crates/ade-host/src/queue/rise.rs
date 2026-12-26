@@ -192,7 +192,10 @@ impl Drive {
 
 #[cfg(test)]
 mod tests {
-    use ade_core::{ProjectId, QueueDraft};
+    use ade_core::{Base, Engine, ProjectId, QueueDraft};
+    use ade_project::Check;
+    use ade_project::gates::Outcome;
+    use serde_json::json;
 
     use super::*;
 
@@ -265,5 +268,36 @@ mod tests {
         assert!(!waits_for_the_person(ago(9), now));
         assert!(waits_for_the_person(ago(10), now));
         assert!(waits_for_the_person(None, now));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_check_after_a_restart_goes_to_the_base_of_its_worktree() {
+        let folder = tempfile::tempdir().unwrap();
+        let (env, copy) = (folder.path().join(".env"), folder.path().join("slot-3"));
+        std::fs::create_dir(&copy).unwrap();
+        let common = "postgres://app@localhost/harbor_dev";
+        std::fs::write(&env, format!("DATABASE_URL={common}\n")).unwrap();
+        let base = Base::Server {
+            engine: Engine::Postgres,
+            service: "db".to_owned(),
+            name: "harbor_dev".to_owned(),
+            variables: vec!["DATABASE_URL".to_owned()],
+        };
+        let own = json!({ "base": base, "name": "harbor_dev_copy_3", "is_made": true });
+        let record = json!({ "root": folder.path(), "branch": null, "bases": [own] });
+        let kept = folder.path().join("slot-3.base.json");
+        std::fs::write(kept, record.to_string()).unwrap();
+        let plan = Gates::of([Check::new("base", "echo \"$DATABASE_URL\"")]);
+        let report = runs_again("/bin/sh", &copy, &plan).await;
+        assert_eq!(
+            report.checked[0].output.trim(),
+            format!("{common}_copy_3"),
+            "never the common one"
+        );
+        std::fs::write(&env, "").unwrap();
+        let report = runs_again("/bin/sh", &copy, &plan).await;
+        let outcome = &report.checked[0].outcome;
+        assert!(matches!(outcome, Outcome::Unstartable(_)), "{outcome:?}");
     }
 }

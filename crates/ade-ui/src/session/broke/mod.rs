@@ -11,7 +11,7 @@ use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, Hsla, SharedString, TestSupportExt, Window, div};
 
-use self::told::{Told, brief, checks, found};
+use self::told::{Told, bases, brief, checks, found};
 use self::track::track;
 use super::SessionView;
 use super::sheet::Sheet;
@@ -99,7 +99,19 @@ fn offered(session: SessionId, hunted: &Hunted, cx: &Context<SessionView>) -> Di
             view.cockpit
                 .update(cx, |cockpit, cx| cockpit.begins_the_hunt(session, cx));
         }));
-    v_flex().child(row().child(find).child(words(about, fill::idle(cx))))
+    let bases = bases(&hunted.survey.bases).map(|bases| {
+        div()
+            .id(ids::BROKE_BASES)
+            .w_full()
+            .pb(space::S2)
+            .type_meta()
+            .text_color(theme.foreground)
+            .child(SharedString::from(bases))
+            .test_support()
+    });
+    v_flex()
+        .child(row().child(find).child(words(about, fill::idle(cx))))
+        .children(bases)
 }
 
 fn goes(session: SessionId, hunted: &Hunted, window: &Window, cx: &Context<SessionView>) -> Div {
@@ -127,15 +139,20 @@ fn goes(session: SessionId, hunted: &Hunted, window: &Window, cx: &Context<Sessi
                 .update(cx, |cockpit, cx| cockpit.calls_the_hunt_off(session, cx));
         }));
     let has_places = !hunted.answers.is_empty();
+    let count = count.map(|count| words(count, fill::idle(cx)).flex_none().type_note());
+    let way = h_flex()
+        .w_full()
+        .gap(space::S3)
+        .pb(space::S3)
+        .when(has_places, |way| way.child(track(hunted, window, cx)))
+        .children(count);
     v_flex()
         .child(
             row()
-                .child(words(said, theme.foreground))
-                .children(count.map(|count| words(count, fill::idle(cx)).flex_none().type_note()))
-                .child(div().flex_1())
+                .child(words(said, theme.foreground).flex_1())
                 .child(stop),
         )
-        .when(has_places, |body| body.child(track(hunted, window, cx)))
+        .child(way)
 }
 
 fn over(
@@ -163,11 +180,14 @@ fn over(
     let has_places = !hunted.answers.is_empty();
     let told = v_flex()
         .w_full()
-        .gap(space::S1)
+        .gap(space::S2)
+        .pb(space::S3)
         .child(headline)
-        .when(has_places, |told| told.child(track(hunted, window, cx)))
+        .when(has_places, |told| {
+            told.child(h_flex().w_full().child(track(hunted, window, cx)))
+        })
         .children(beside)
-        .child(answers(session, finding, cx).pt(space::S1));
+        .child(answers(session, finding, cx));
     v_flex().child(entering(told, ids::BROKE_FOUND.into(), cx))
 }
 

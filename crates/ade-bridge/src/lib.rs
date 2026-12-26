@@ -28,6 +28,7 @@ mod paste;
 mod patch;
 mod patience;
 pub mod phone;
+mod place;
 mod private;
 mod proofs;
 mod reach;
@@ -38,6 +39,7 @@ mod reset;
 mod rested;
 mod secret_guard;
 mod server;
+mod speaker;
 mod status;
 mod supervisor;
 mod tools;
@@ -72,6 +74,7 @@ use supervisor::{Ended, Kept, News, always_beats, keep_up};
 pub use address::Address;
 pub use asked::PLAN_TOOL;
 pub use doorstep::Doorstep;
+pub use engine::DENIED;
 pub use error::BridgeError;
 pub use event::{BackgroundTask, Common, ContextWindow, HookEvent, HookKind, ToolCall};
 pub use forwarder::{
@@ -82,13 +85,16 @@ pub use halts::Halts;
 pub use install::{HOOKS_STAY, Health, Installer, NO_HOOKS_AT_ALL, OBSERVED};
 pub use loaded::{LoadedRule, LoadedRules, first_request};
 pub use patch::{FileChange, file_change};
+pub use place::{quoted, told_by, told_whole};
 pub use proofs::latest_proof;
 pub use reach::reaches_claude;
 pub use rested::Unguarded;
-pub use status::StatusLine;
+pub use speaker::{Speaker, Speakers};
+pub use status::{Cost, Model, StatusLine, Usage, Window};
 pub use supervisor::{Falls, Part};
 pub use tools::{Answering, Asked, CallError, Caller, TOOL_USE_HEADER, Tools, call};
 pub use transcript::{Entry, Tail, answer_before, was_told};
+pub use trouble::{RAN_ANOTHER, RAN_UNASKED};
 
 const FALLBACK_SHELL: &str = "/bin/sh";
 
@@ -122,6 +128,7 @@ pub struct Bridge {
     checks: Checks,
     halts: Halts,
     parts: Vec<Kept>,
+    served: Shared,
 }
 
 impl Bridge {
@@ -205,7 +212,7 @@ impl Bridge {
         .noting(LoadedRules::at(home));
         let address = Address::new(&forwarder, &bound, &key)?;
         let doorstep = address.doorstep().clone();
-        let hatch = Door::over(bound, served);
+        let hatch = Door::over(bound, served.clone());
         let (watched, told) = (address.clone(), news.clone());
         let hears = engine_door.clone();
         let parts = vec![
@@ -251,6 +258,7 @@ impl Bridge {
             news,
             parts,
             engine: engine_door,
+            served,
             checks: chosen,
             halts,
         })
@@ -264,6 +272,14 @@ impl Bridge {
         Ending {
             engine: self.engine.clone(),
         }
+    }
+
+    pub fn speaker(&self, session: SessionId) -> Speaker {
+        Speaker::of(self.served.clone(), session)
+    }
+
+    pub fn speakers(&self) -> Speakers {
+        Speakers::over(self.served.clone())
     }
 
     pub fn halts(&self) -> Halts {

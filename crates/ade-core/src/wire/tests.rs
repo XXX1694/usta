@@ -10,6 +10,7 @@ use crate::asked::AskedKind;
 use crate::change::SessionChange;
 use crate::checkpoint::{Checkpoint, CheckpointNews, GoBack, Moment};
 use crate::forge::{Followed, MendAsk, MendStand, Mending, Repo, Wait};
+use crate::guest::{Guest, GuestAsk, GuestStart, GuestWish};
 use crate::handoff::HandoffPacket;
 use crate::ids::{RoutineId, SessionId, VariantGroupId};
 use crate::lack::Lack;
@@ -27,13 +28,14 @@ use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TraceP
 use crate::variants::{VariantDraft, VariantGroup, VariantsDraft};
 use crate::whisper::Whisper;
 
-const KINDS: [&str; 25] = [
+const KINDS: [&str; 26] = [
     "activity",
     "agent_spent",
     "change",
     "checkpoint",
     "forge",
     "go_back",
+    "guest",
     "handoff",
     "mending",
     "mends",
@@ -67,6 +69,7 @@ fn name(event: &BusEvent) -> &'static str {
         BusEvent::Reply(_) => "reply",
         BusEvent::Checkpoint(..) => "checkpoint",
         BusEvent::GoBack(_) => "go_back",
+        BusEvent::Guest(_) => "guest",
         BusEvent::Proof(_) => "proof",
         BusEvent::AgentSpent(..) => "agent_spent",
         BusEvent::Whisper(..) => "whisper",
@@ -184,6 +187,17 @@ fn one_of_each() -> Vec<BusEvent> {
             checkpoint: "4f1".to_owned(),
             seen: Some("9c2".to_owned()),
             leave: vec!["src/cart.rs".to_owned()],
+        })),
+        BusEvent::Guest(Arc::new(GuestAsk {
+            session: id,
+            wish: GuestWish::Begin(Box::new(GuestStart {
+                guest: Guest::named("gemini", "Gemini CLI").always_asking(true),
+                folder: PathBuf::from("/work/harbor_app"),
+                shell: PathBuf::from("/bin/zsh"),
+                conversation: Some("c0de".to_owned()),
+                tools: None,
+                env: vec![("PORT".to_owned(), "5174".to_owned())],
+            })),
         })),
         BusEvent::Proof(Arc::new(proof)),
         BusEvent::AgentSpent(id, Arc::new(AgentSpent::default())),

@@ -32,11 +32,16 @@ pub enum Act {
     KeepMyFile,
     TakeTheirFile,
     DeleteTheFile,
+    ShowTheMarks,
+    TheFileIsSettled,
 }
 
 impl Act {
     pub fn is_first(self) -> bool {
-        matches!(self, Act::CreateAgain | Act::NextPlace | Act::StartServer)
+        matches!(
+            self,
+            Act::CreateAgain | Act::NextPlace | Act::StartServer | Act::TheFileIsSettled
+        )
     }
 
     pub fn is_undone_by_a_key(self) -> bool {
@@ -62,7 +67,7 @@ impl Act {
             Act::ShowInFinder => say::common::show_in_finder(),
             Act::OpenIn => say::code::open_in_dots(),
             Act::Close | Act::ForgetTheSweep => say::common::close(),
-            Act::ShowJoined | Act::ShowRewritten => say::code::show(),
+            Act::ShowJoined | Act::ShowRewritten | Act::ShowTheMarks => say::code::show(),
             Act::TakeJoinedBack => say::code::take_back(),
             Act::KeepAllMine => say::code::keep_all_mine(),
             Act::KeepMine => say::code::keep_mine(),
@@ -80,6 +85,7 @@ impl Act {
             Act::KeepMyFile => say::code::keep_my_file(),
             Act::TakeTheirFile => say::code::take_their_file(),
             Act::DeleteTheFile => say::code::delete_the_file(),
+            Act::TheFileIsSettled => say::code::the_file_is_settled(),
         }
         .into()
     }

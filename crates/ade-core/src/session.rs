@@ -1,9 +1,11 @@
 mod building;
 mod doing;
 mod title;
+mod whose;
 
 pub use doing::Doing;
 pub use title::title_of;
+pub use whose::AgentKind;
 
 use std::path::PathBuf;
 
@@ -13,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::fact::{self, Fact};
 use crate::forge::PrId;
+use crate::guest::Guest;
 use crate::ids::{ProjectId, SessionId};
 use crate::model::Effort;
 use crate::phone::OnThePhone;
@@ -91,25 +94,6 @@ impl AgentStatus {
 
     pub fn is_ended(self) -> bool {
         matches!(self, AgentStatus::Done | AgentStatus::Failed)
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum AgentKind {
-    #[default]
-    Claude,
-    Codex,
-    Shell,
-}
-
-impl AgentKind {
-    pub fn label(self) -> &'static str {
-        match self {
-            AgentKind::Claude => "claude",
-            AgentKind::Codex => "codex",
-            AgentKind::Shell => "shell",
-        }
     }
 }
 
@@ -261,6 +245,8 @@ pub struct TaskSession {
     pub titled_by_its_task: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub strangers: Option<crate::strangers::Strangers>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guest: Option<Guest>,
     #[serde(default)]
     pub archived: bool,
     #[serde(default, skip_serializing_if = "OnThePhone::is_nothing")]
@@ -320,6 +306,7 @@ impl TaskSession {
             given_title: None,
             titled_by_its_task: false,
             strangers: None,
+            guest: None,
             archived: false,
             phone: OnThePhone::default(),
             created_at,

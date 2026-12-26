@@ -216,6 +216,74 @@ async fn a_schedule_that_was_turned_off_takes_back_what_waits_and_calls_nobody()
     assert!(store.queue().unwrap().is_empty());
 }
 
+fn the_disk(yard: &Yard, is_full: bool) {
+    let store = rusqlite::Connection::open(yard.at("usta.db")).unwrap();
+    store.busy_timeout(PATIENCE).unwrap();
+    for table in ["queue_routines", "queue_tasks"] {
+        for act in ["INSERT", "UPDATE", "DELETE"] {
+            let name = format!("full_{table}_{act}");
+            let turns = match is_full {
+                true => format!(
+                    "CREATE TRIGGER {name} BEFORE {act} ON {table} \
+                     BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END"
+                ),
+                false => format!("DROP TRIGGER {name}"),
+            };
+            store.execute_batch(&turns).unwrap();
+        }
+    }
+}
+
+async fn answered(yard: &mut Yard, wants: QueueDo) -> Option<DraftRefused> {
+    let ask = QueueAsk::new(wants);
+    let request = ask.request;
+    yard.window.says(ToHost::Queue(ask)).await;
+    loop {
+        if let ToWindow::Queued(known, refused) = yard.window.hears().await
+            && known == request
+        {
+            return refused;
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_was_not_written_down_is_not_said_to_be_done() {
+    let mut yard = Yard::opens().await;
+    yard.asks(QueueDo::Pause).await;
+    let id = yard.schedules("one looks").await;
+    let task = yard.adds(yard.draft("one")).await;
+    let another = RoutineDo::Add(draft(&yard, "one more"));
+    let another_task = yard.draft("one more");
+    let asks = [
+        QueueDo::Routine(another),
+        QueueDo::Routine(RoutineDo::Edit(id, draft(&yard, "other words"))),
+        QueueDo::Routine(RoutineDo::Turn(id, false)),
+        QueueDo::Routine(RoutineDo::RunNow(id)),
+        QueueDo::Routine(RoutineDo::Remove(id)),
+        QueueDo::Add(another_task.clone()),
+        QueueDo::Edit(task, another_task),
+        QueueDo::Remove(task),
+    ];
+    the_disk(&yard, true);
+    for wants in asks.clone() {
+        let told = format!("{wants:?}");
+        let refused = answered(&mut yard, wants).await;
+        assert_eq!(refused, Some(DraftRefused::NotKept), "{told}");
+    }
+    let store = Store::open(&yard.at("usta.db")).unwrap();
+    let [routine] = &store.routines().unwrap()[..] else {
+        panic!("one schedule");
+    };
+    assert_eq!((routine.id, routine.is_on), (id, true));
+    assert_eq!(routine.draft.task.text, "one looks");
+    assert_eq!(store.queue().unwrap().len(), 1);
+    the_disk(&yard, false);
+    let removes = QueueDo::Routine(RoutineDo::Remove(id));
+    assert_eq!(answered(&mut yard, removes).await, None, "it still knew it");
+    assert_eq!(store.routines().unwrap(), []);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_schedule_is_kept_for_long_and_holds_no_key() {
     let mut yard = Yard::opens().await;

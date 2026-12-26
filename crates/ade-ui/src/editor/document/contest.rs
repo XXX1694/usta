@@ -30,6 +30,7 @@ struct Dispute {
     is_asked_to_save: bool,
     may_be_answered_at: Instant,
     has_choices: bool,
+    leads_to_a_merge: bool,
 }
 
 pub(super) struct Lost {
@@ -91,6 +92,12 @@ impl Contest {
 
     pub(super) fn was_asked_to_save(&mut self) -> bool {
         mem::take(&mut self.is_asked_to_save)
+    }
+
+    pub(super) fn leads_to_a_merge(&mut self) {
+        if let Some(dispute) = &mut self.dispute {
+            dispute.leads_to_a_merge = true;
+        }
     }
 
     pub(super) fn closes(&mut self) {
@@ -178,6 +185,7 @@ impl Document {
             is_too_large: settle::is_too_large(clash),
             is_asked_to_save: self.contest.was_asked_to_save(),
             has_choices: false,
+            leads_to_a_merge: false,
             may_be_answered_at: match changes_under_the_hand {
                 true => now(cx) + NOT_AT_ONCE,
                 false => now(cx),
@@ -282,6 +290,7 @@ impl Document {
             let most = self.contest.earlier.len().saturating_sub(MOST_STEPS_BACK);
             self.contest.earlier.drain(..most);
         }
+        let leads_to_a_merge = dispute.leads_to_a_merge;
         let goes_on = match after {
             After::Open { base, sites, .. } => {
                 let known = &dispute.sites;
@@ -323,6 +332,7 @@ impl Document {
             self.goes_to_a_site(0, cx);
         }
         match is_over {
+            true if leads_to_a_merge => self.looks(window, cx),
             true if self.is_of_a_merge() => self.save(window, cx),
             true if self.is_edited => self.tells_it_is_settled(cx),
             _ => {}

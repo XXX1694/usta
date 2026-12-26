@@ -5,7 +5,7 @@ use ade_files::{Basis, Found, Meeting, Met, Opened, Spans, Stamp, Watch, open_af
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use super::{Disk, Read, Shut};
-use crate::editor::parting::Parting;
+use crate::editor::parting::{Parting, Road};
 
 pub type Stirred = UnboundedReceiver<Vec<PathBuf>>;
 
@@ -20,6 +20,8 @@ pub struct Came {
     pub met: Met,
     pub after: Arc<str>,
     pub parting: Option<Arc<Parting>>,
+    pub stands_on: Option<Basis>,
+    pub is_on_the_way: bool,
 }
 
 impl Came {
@@ -40,6 +42,8 @@ impl Came {
             met,
             after,
             parting: None,
+            stands_on: None,
+            is_on_the_way: false,
         }
     }
 }
@@ -114,7 +118,7 @@ impl Disk {
         basis.puts_aside(path, text, &self.kept);
     }
 
-    pub fn looks(&self, path: &Path, ours: &str, basis: &Basis) -> Looked {
+    pub fn looks(&self, path: &Path, ours: &str, basis: &Basis, known: Option<&Parting>) -> Looked {
         let now = match open_after(path, &basis.stamp) {
             Ok(None) => return Looked::AsItWas,
             Ok(Some(Found::Text(now))) => now,
@@ -127,18 +131,49 @@ impl Disk {
             }
             Err(_) => return Looked::Became(Shut::Unreadable),
         };
-        let parting = Parting::in_the_file(path, &now).map(Arc::new);
-        let now = match &parting {
-            Some(parting) => Opened {
-                text: Arc::clone(&parting.theirs),
-                ..now
-            },
-            None => now,
+        let came = match Parting::in_the_file(path, &now) {
+            Some(parting) => {
+                let road = parting.road(known, (ours, basis), &now);
+                self.comes_to_a_merge((path, ours), parting, road, now)
+            }
+            None => {
+                let met = basis.meets(path, ours, &now, &self.kept);
+                Came::new(ours, now, met)
+            }
         };
-        let met = basis.meets(path, ours, &now, &self.kept);
-        Looked::Came(Box::new(Came {
-            parting,
-            ..Came::new(ours, now, met)
-        }))
+        Looked::Came(Box::new(came))
+    }
+
+    fn comes_to_a_merge(
+        &self,
+        (path, ours): (&Path, &str),
+        parting: Parting,
+        road: Road,
+        now: Opened,
+    ) -> Came {
+        match road {
+            Road::Nearer { from, mine } => {
+                let met = Met {
+                    overwritten: None,
+                    ..from.meets(path, ours, &mine, &self.kept)
+                };
+                Came {
+                    is_on_the_way: true,
+                    ..Came::new(ours, mine, met)
+                }
+            }
+            Road::Here(basis) => {
+                let theirs = Opened {
+                    text: Arc::clone(&parting.theirs),
+                    ..now
+                };
+                let met = basis.meets(path, ours, &theirs, &self.kept);
+                Came {
+                    parting: Some(Arc::new(parting)),
+                    stands_on: Some(basis),
+                    ..Came::new(ours, theirs, met)
+                }
+            }
+        }
     }
 }

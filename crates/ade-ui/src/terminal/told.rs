@@ -74,6 +74,15 @@ impl TerminalView {
         }
     }
 
+    pub fn holds_a_draft(&self) -> bool {
+        self.screen().is_some_and(|screen| screen.holds_a_draft())
+    }
+
+    pub fn has_put_a_draft_by(&self) -> bool {
+        self.screen()
+            .is_some_and(|screen| screen.has_put_a_draft_by())
+    }
+
     pub fn failure(&self) -> Option<&str> {
         match &self.link {
             Link::Failed(reason) => Some(reason),

@@ -181,6 +181,15 @@ with = ["tool", "what"]
 en = "Auto mode did not allow {tool}: {what}"
 ru = "Режим «Авто» не разрешил {tool}: {what}"
 
+[did_without_asking]
+with = ["what"]
+en = "Did this without asking: {what}"
+ru = "Сделал без вопроса: {what}"
+
+[asked_oddly]
+en = "Asked in a way Usta cannot show yet"
+ru = "Спросил так, как Usta пока не показывает"
+
 [goes_on_after_the_limit]
 en = "Going on after the limit"
 ru = "Продолжает после лимита"
@@ -288,6 +297,46 @@ ru = "Нет доступа к вашему облаку"
 [stopped_unknown]
 en = "Stopped, reason unknown"
 ru = "Остановился, причина неизвестна"
+
+[ran_without_asking]
+en = "Ran this without asking"
+ru = "Выполнил это без вопроса"
+
+[ran_something_else]
+en = "Ran something other than it asked"
+ru = "Выполнил не то, о чём спросил"
+
+[reached_its_own_limit]
+en = "Reached its own limit for one turn"
+ru = "Дошёл до своего предела на один ход"
+
+[agent_not_installed]
+en = "The agent is not installed"
+ru = "Агент не установлен"
+
+[agent_too_old]
+en = "The agent is too old"
+ru = "Агент слишком старый"
+
+[agent_needs_node]
+en = "The agent needs Node"
+ru = "Агенту нужен Node"
+
+[agent_speaks_another_version]
+en = "The agent speaks another version of ACP"
+ru = "У агента другая версия ACP"
+
+[program_does_not_speak_acp]
+en = "This program does not speak ACP"
+ru = "Эта программа не говорит по ACP"
+
+[agent_closed_by_itself]
+en = "The agent closed by itself"
+ru = "Агент закрылся сам"
+
+[agent_did_not_listen]
+en = "The agent did not stop when asked"
+ru = "Агент не остановился по просьбе"
 
 [not_installed]
 en = "Claude Code is not installed"
