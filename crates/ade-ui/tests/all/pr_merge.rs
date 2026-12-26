@@ -174,7 +174,7 @@ fn whoever_may_not_merge_sees_no_button(cx: &mut TestAppContext) {
     server.rules.lock().unwrap().may_merge = false;
     let (_desk, _shell, cx) = followed(cx, &server);
     wait_until(cx, "the line of the PR", |cx| {
-        words_in(cx, ids::CHANGES_REVIEW) == "PR 42, all checks passed"
+        label(cx, ids::CHANGES_REVIEW).as_deref() == Some("PR 42, all checks passed")
     });
     wait_until(cx, "the button to go", |cx| !stands(cx, ids::CHANGES_PR));
 }

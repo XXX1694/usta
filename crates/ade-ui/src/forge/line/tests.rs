@@ -92,7 +92,7 @@ fn rows() -> Vec<Row> {
             PrSign::Passed,
             Some(PrStep::EndSession),
             "PR 42 merged",
-            "PR 42 слит",
+            "PR 42 влит",
         ),
         (
             state(PrState::Closed),
@@ -203,7 +203,7 @@ fn rows() -> Vec<Row> {
             PrSign::Goes,
             None,
             "PR 42, GitHub does not allow merging yet",
-            "PR 42, GitHub пока не даёт слить",
+            "PR 42, GitHub пока не даёт влить",
         ),
         (
             pr(&[passed("test")]),

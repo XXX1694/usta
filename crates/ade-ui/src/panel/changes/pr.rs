@@ -42,7 +42,7 @@ impl PrStep {
         match self {
             PrStep::GiveTheLog { .. } => say::pr::give_to(agent),
             PrStep::GiveTheComments(1) => say::pr::give_to(agent),
-            PrStep::GiveTheComments(count) => say::pr::give_comments(count),
+            PrStep::GiveTheComments(count) => say::pr::give_comments(agent, count),
             PrStep::SeeWhatFailed => say::pr::see_what_failed().to_owned(),
             PrStep::SeeConflicts => say::next::see_conflicts().to_owned(),
             PrStep::RunAgain => say::pr::run_again().to_owned(),
@@ -58,7 +58,7 @@ impl PrStep {
     }
 }
 
-fn called(session: &TaskSession) -> &str {
+pub(super) fn called(session: &TaskSession) -> &str {
     match session.agent {
         AgentKind::Acp => name_of(session),
         AgentKind::Codex => say::pr::codex(),
@@ -122,6 +122,8 @@ impl Steps<'_> {
         };
         let button = match step {
             PrStep::EndSession if !rests => button,
+            _ if is_given && !rests => button.offered(cx.theme().foreground, cx),
+            _ if step.gives() => button.first(leads, rests, cx),
             PrStep::Merge { .. } => button.first(leads, rests, cx),
             _ if rests => button.commit(true, cx),
             _ => button.offered(cx.theme().foreground, cx),
