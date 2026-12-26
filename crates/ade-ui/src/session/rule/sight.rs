@@ -1,3 +1,6 @@
+use std::cell::Cell;
+use std::rc::Rc;
+
 use ade_core::EventId;
 use gpui_kit::component::input::TextareaState;
 use gpui_kit::prelude::*;
@@ -5,6 +8,8 @@ use gpui_kit::{App, Bounds, Context, Entity, Pixels, canvas};
 
 use crate::session::SessionView;
 use crate::tokens::{motion, space};
+
+const MOST_TRIES: u8 = 4;
 
 fn way_into(sight: Bounds<Pixels>, card: Bounds<Pixels>) -> Pixels {
     let (top, bottom) = (sight.top() + space::S3, sight.bottom() - space::S3);
@@ -16,17 +21,39 @@ fn way_into(sight: Bounds<Pixels>, card: Bounds<Pixels>) -> Pixels {
     }
 }
 
+#[derive(Clone, Default)]
+pub(super) struct Sought {
+    tries: Rc<Cell<u8>>,
+    card: Rc<Cell<Option<Bounds<Pixels>>>>,
+}
+
+impl Sought {
+    pub(super) fn begins(&self) {
+        self.tries.set(MOST_TRIES);
+    }
+
+    fn is_on(&self) -> bool {
+        self.tries.get() > 0
+    }
+
+    fn has_tried(&self, is_in_place: bool, is_opening: bool) {
+        self.tries.set(match (is_opening, is_in_place) {
+            (true, _) => self.tries.get(),
+            (false, true) => 0,
+            (false, false) => self.tries.get().saturating_sub(1),
+        });
+    }
+}
+
 impl SessionView {
-    fn brings_the_form_into_sight(
-        &mut self,
-        (key, card): (EventId, Bounds<Pixels>),
-        cx: &mut Context<Self>,
-    ) {
+    fn brings_the_form_into_sight(&mut self, key: EventId, cx: &mut Context<Self>) {
         let is_opening = self.folds.moves(self.fold_of_a_rule(key), cx);
-        if let Some(form) = self.rules.draft_of(key) {
-            form.is_sought = is_opening;
-        }
+        let sought = self.rules.form_of(key).map(|form| form.sought.clone());
+        let Some((sought, card)) = sought.and_then(|it| Some((it.clone(), it.card.take()?))) else {
+            return;
+        };
         let by = way_into(self.list.viewport_bounds(), card);
+        sought.has_tried(by == Pixels::ZERO, is_opening);
         if by != Pixels::ZERO {
             self.goes_elsewhere();
             self.steady.rolls(&self.list, by);
@@ -41,16 +68,15 @@ pub(super) fn sought(
     cx: &Context<SessionView>,
 ) -> Option<impl IntoElement + use<>> {
     let form = view.rules.form_of(key)?;
-    if !form.is_sought {
+    if !form.sought.is_on() {
         return None;
     }
-    let entity = cx.entity();
+    let (entity, place) = (cx.entity(), Rc::clone(&form.sought.card));
     let mark = canvas(
         move |card, window, cx| {
+            place.set(Some(card));
             window.defer(cx, move |_, cx| {
-                entity.update(cx, |view, cx| {
-                    view.brings_the_form_into_sight((key, card), cx);
-                });
+                entity.update(cx, |view, cx| view.brings_the_form_into_sight(key, cx));
             });
         },
         |_, (), _, _| {},

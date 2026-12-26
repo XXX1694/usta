@@ -5,7 +5,7 @@ use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, Subscription, Window};
 
-use super::sight::rests_on_whole_lines;
+use super::sight::{Sought, rests_on_whole_lines};
 use crate::session::SessionView;
 
 const MOST_LINES: usize = 5;
@@ -16,7 +16,7 @@ pub(super) struct Form {
     pub(super) text: Entity<TextareaState>,
     pub(super) files: Entity<InputState>,
     pub(super) is_open: bool,
-    pub(super) is_sought: bool,
+    pub(super) sought: Sought,
     pub(super) fault: Option<String>,
     _heard: [Subscription; 3],
 }
@@ -58,12 +58,14 @@ impl Form {
             cx.observe(&text, |_, text, cx| rests_on_whole_lines(&text, cx)),
         ];
         text.update(cx, |text, cx| text.focus(window, cx));
+        let sought = Sought::default();
+        sought.begins();
         Self {
             key,
             text,
             files,
             is_open: true,
-            is_sought: true,
+            sought,
             fault: None,
             _heard: heard,
         }
@@ -71,7 +73,7 @@ impl Form {
 
     pub(super) fn opens_again(&mut self, window: &mut Window, cx: &mut Context<SessionView>) {
         self.is_open = true;
-        self.is_sought = true;
+        self.sought.begins();
         self.text.update(cx, |text, cx| text.focus(window, cx));
     }
 
