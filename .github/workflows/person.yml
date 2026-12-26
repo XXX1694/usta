@@ -32,7 +32,7 @@ jobs:
         id: program
         with:
           path: target/person
-          key: person-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'crates/**', 'assets/**') }}
+          key: person-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'crates/**', 'assets/**', '!crates/*/tests/**') }}
 
       - uses: actions/cache/restore@v6
         if: steps.program.outputs.cache-hit != 'true'
