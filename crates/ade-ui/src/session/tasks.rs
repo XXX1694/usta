@@ -86,7 +86,7 @@ pub(super) fn checklist(
     };
     let ruled = div()
         .w_full()
-        .mt(space::S3)
+        .mt(space::S1)
         .h(layout::HAIRLINE)
         .bg(cx.theme().border);
     Some(
