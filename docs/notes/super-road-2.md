@@ -15,3 +15,4 @@
 - `forge/server.rs` names the server of a repository. A domain too long for a button loses its beginning, never its end: the end says whose server it is.
 - `Cockpit::way_in_to_a` answers Settings for `github.com` and `gitlab.com` only. A sign-in missing on another GitLab stays in the project that needs it.
 - `is_untried` in `ade-acp/src/agents.toml` puts the line into the form; take it off after a live run.
+- `without_a_mouse` walks a scene whose board is alive. When the place under the keyboard goes away with a lane that ended, Tab begins anew, and the walk took that for a full round. It now goes on until it finds a new place, and a failure says how many stops there were and how many went away.
