@@ -209,8 +209,16 @@ impl Steps<'_> {
         let columns = self.panel.columns_on_offer(self.view, cx);
         match (foot.next, foot.others.as_slice(), columns) {
             (_, [], None) => None,
-            (None, [only], _) => Some(self.word(*only, doer, cx)),
+            (None, [only], _) if self.stands_alone(*only) => Some(self.word(*only, doer, cx)),
             (_, others, columns) => Some(self.dots(others.to_vec(), columns, doer, cx)),
+        }
+    }
+
+    fn stands_alone(&self, only: Other) -> bool {
+        match only {
+            Other::Push => false,
+            Other::Terminal => true,
+            _ => self.view.files.is_empty(),
         }
     }
 

@@ -92,8 +92,8 @@ ru = { one = "{n} раз", few = "{n} раза", many = "{n} раз" }
 
 [one_example_goes]
 with = ["n"]
-en = "One example goes, ×{n}"
-ru = "Уйдёт один пример, ×{n}"
+en = "Claude gets 1 example of {n}"
+ru = "Claude получит 1 пример из {n}"
 
 [claude_will_ask_here]
 en = "Claude will ask before each command here."

@@ -1,3 +1,5 @@
+mod rests;
+
 use ade_core::{AgentStatus, Cause, Fact, SessionTask, Trouble, time, wish};
 use ade_words::{Told, Tongue, said_in};
 use chrono::{Local, TimeZone as _};
@@ -297,98 +299,6 @@ fn what_waits_for_the_person_goes_before_what_works() {
     session.trouble = None;
     session.agent_status = AgentStatus::ReadyForReview;
     assert_eq!(line(&session, &around, noon()).sign, Sign::Starts);
-}
-
-fn after_a_turn(status: AgentStatus, turn: Turn, is_clean: bool) -> (Sign, String) {
-    let mut session = session();
-    session.agent_status = status;
-    session.does(Told::Finished);
-    let around = Around {
-        is_open: true,
-        turn,
-        is_clean,
-        ..Around::default()
-    };
-    let line = line(&session, &around, noon());
-    (line.sign, line.text.unwrap_or_default())
-}
-
-#[test]
-fn a_row_says_nothing_about_files_that_usta_does_not_know() {
-    let turn = |files, has_run_something| Turn {
-        files,
-        has_run_something,
-        ..Turn::default()
-    };
-    let (idle, ready) = (AgentStatus::Idle, AgentStatus::ReadyForReview);
-    let answered = "Answered, no files changed";
-    let (edited, finished) = ("Finished, not checked", "Finished");
-    for (status, turn, is_clean, sign, words) in [
-        (
-            idle,
-            turn(Files::Untouched, false),
-            false,
-            Sign::Answered,
-            answered,
-        ),
-        (
-            idle,
-            turn(Files::Untouched, true),
-            true,
-            Sign::Answered,
-            answered,
-        ),
-        (
-            idle,
-            turn(Files::Untouched, true),
-            false,
-            Sign::Answered,
-            finished,
-        ),
-        (idle, turn(Files::Edited, true), true, Sign::Ready, edited),
-        (
-            ready,
-            turn(Files::Edited, false),
-            false,
-            Sign::Ready,
-            edited,
-        ),
-        (
-            ready,
-            turn(Files::Untouched, true),
-            false,
-            Sign::Ready,
-            finished,
-        ),
-        (
-            ready,
-            turn(Files::Untouched, false),
-            false,
-            Sign::Answered,
-            answered,
-        ),
-        (
-            idle,
-            turn(Files::Unknown, false),
-            true,
-            Sign::Answered,
-            finished,
-        ),
-        (
-            ready,
-            turn(Files::Unknown, false),
-            false,
-            Sign::Ready,
-            finished,
-        ),
-    ] {
-        let told = after_a_turn(status, turn.clone(), is_clean);
-        assert_eq!(
-            told,
-            (sign, words.to_owned()),
-            "{status:?} {turn:?} {is_clean}"
-        );
-    }
 }
 
 #[test]

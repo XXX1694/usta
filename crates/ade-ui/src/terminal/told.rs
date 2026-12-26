@@ -74,6 +74,10 @@ impl TerminalView {
         }
     }
 
+    pub fn draft(&self) -> Option<String> {
+        self.screen().and_then(|screen| screen.draft())
+    }
+
     pub fn holds_a_draft(&self) -> bool {
         self.screen().is_some_and(|screen| screen.holds_a_draft())
     }

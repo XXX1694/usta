@@ -119,6 +119,10 @@ impl Emulator {
         Screen::of(&self.lines()).reading()
     }
 
+    pub fn draft(&self) -> Option<String> {
+        Screen::of(&self.lines()).draft()
+    }
+
     pub fn is_free_for_a_message(&self) -> bool {
         self.reading() != Reading::Asks
     }

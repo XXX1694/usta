@@ -27,6 +27,7 @@ impl Live {
     fn starts_beside_the_phone(&mut self) {
         self.hooks_without_a_phone = 0;
         let phone = &mut self.session.phone;
+        phone.lost_at = None;
         phone.link = match (&phone.link, phone.wanted) {
             (PhoneLink::Asked { since }, Some(true)) => PhoneLink::Asked { since: *since },
             (_, Some(true)) => PhoneLink::Asked { since: time::now() },
@@ -65,10 +66,21 @@ impl Live {
             return;
         }
         self.hooks_without_a_phone += 1;
-        if self.hooks_without_a_phone >= GONE_AFTER {
-            self.hooks_without_a_phone = 0;
-            self.session.phone.link = PhoneLink::Lost { at: time::now() };
+        let is_sent_away = self.session.phone.wanted == Some(false);
+        if is_sent_away || self.hooks_without_a_phone >= GONE_AFTER {
+            self.is_without_the_phone();
         }
+    }
+
+    fn is_without_the_phone(&mut self) {
+        self.hooks_without_a_phone = 0;
+        let now = time::now();
+        let phone = &mut self.session.phone;
+        phone.lost_at = Some(now);
+        phone.link = match phone.wanted {
+            Some(false) => PhoneLink::Off,
+            _ => PhoneLink::Lost { at: now },
+        };
     }
 
     pub(super) fn has_a_link(&mut self, url: String) {
@@ -108,7 +120,8 @@ impl Live {
             PhoneNews::Asked if !phone.link.is_on() => {
                 phone.link = PhoneLink::Asked { since: time::now() };
             }
-            PhoneNews::Asked => {}
+            PhoneNews::Left if phone.link.is_on() => self.is_without_the_phone(),
+            PhoneNews::Asked | PhoneNews::Left => {}
             PhoneNews::Linked(url) => self.has_a_link(url.clone()),
             PhoneNews::Refused(lack) => {
                 if !phone.link.is_on() {

@@ -14,6 +14,7 @@ use crate::widgets::diff_stat;
 use crate::words::Words as _;
 
 const SHOWN: usize = 6;
+const SHOWN_OF_THE_SAFE: usize = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Group {
@@ -33,9 +34,9 @@ pub(super) struct Row {
 impl Group {
     pub(super) const ALL: [Self; 5] = [
         Self::Mine,
-        Self::Change,
         Self::Go,
         Self::ComeAgain,
+        Self::Change,
         Self::Stay,
     ];
 
@@ -49,11 +50,18 @@ impl Group {
         }
     }
 
-    fn title(self, count: usize) -> String {
+    fn shown(self) -> usize {
+        match self {
+            Self::Change => SHOWN_OF_THE_SAFE,
+            _ => SHOWN,
+        }
+    }
+
+    fn title(self, count: usize, at: &str) -> String {
         match self {
             Self::Change => say::back::change(count),
-            Self::Go => say::back::go(count),
-            Self::ComeAgain => say::back::come_again(count),
+            Self::Go => say::back::go(at, count),
+            Self::ComeAgain => say::back::come_again(at, count),
             Self::Mine => say::back::mine(count),
             Self::Stay => say::back::stay(count),
         }
@@ -106,6 +114,7 @@ fn reason(why: Stays) -> &'static str {
 pub(super) fn group(
     kind: Group,
     seen: &Foreseen,
+    at: &str,
     is_whole: bool,
     cx: &Context<Back>,
 ) -> Option<impl IntoElement + use<>> {
@@ -119,7 +128,7 @@ pub(super) fn group(
         Group::Mine => theme.foreground,
         _ => theme.muted_foreground,
     };
-    let shown = if is_whole { count } else { SHOWN };
+    let shown = if is_whole { count } else { kind.shown() };
     let rows = rows.into_iter().take(shown);
     let rows = rows.map(|row| file_row(kind, row, seen, cx));
     let more = (count > shown).then(|| {
@@ -129,7 +138,7 @@ pub(super) fn group(
             .ml(-press::PAD)
             .on_click(cx.listener(move |this, _, _, cx| this.unfolds(kind, cx)))
     });
-    let title = SharedString::from(kind.title(count));
+    let title = SharedString::from(kind.title(count, at));
     let group = v_flex()
         .id(ids::back_group(kind.name()))
         .aria_label(title.clone())

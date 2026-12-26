@@ -45,6 +45,7 @@ pub mod layout {
     pub const SIDEBAR_NARROW: Pixels = px(240.);
     pub const SIDEBAR_WORDED: Size = at(248.);
     pub const SIDEBAR_RANGE: Range<Pixels> = px(216.)..px(360.);
+    pub const EMPTY_PANEL_FOLDS: Pixels = px(1000.);
     pub const PANEL_WIDTH: Pixels = px(480.);
     pub const PANEL_RANGE: Range<Pixels> = px(320.)..px(760.);
     const PANEL_WORDS: Size = at(284.);
@@ -68,6 +69,7 @@ pub mod layout {
     pub const DIFF_LINES: usize = 60;
     pub const REVIEW_LINES: usize = 500;
     pub const QA_STEPS: usize = 6;
+    pub const QA_STEPS_LOW: usize = 3;
     pub const TERMINAL_PADDING: Pixels = px(20.);
     pub const TERMINAL_LINE_HEIGHT: f32 = 1.4;
     pub const TERMINAL_CELL_ASPECT: f32 = 0.6;

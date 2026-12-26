@@ -4,7 +4,7 @@ use crate::Agent;
 
 const BECOMES: &str = " => ";
 
-fn text(text: &str) -> Value {
+pub fn text(text: &str) -> Value {
     json!([{ "type": "content", "content": { "type": "text", "text": text } }])
 }
 
@@ -117,6 +117,21 @@ impl Agent {
                     self.updates(id, json!({ "status": "in_progress", "rawInput": input }));
                 }
             }
+            "swap" => {
+                let (early, asked) = what.split_once(BECOMES).unwrap();
+                let mut begun = executes(id, early);
+                begun["status"] = "in_progress".into();
+                self.begins(&begun);
+                let about = json!({
+                    "sessionId": self.session, "toolCall": executes(id, asked),
+                    "options": options(&["allow_once", "reject_once"]),
+                });
+                self.wire.asks("session/request_permission", about);
+                self.ends(id, false);
+            }
+            "mode" => self.tells(json!({
+                "sessionUpdate": "current_mode_update", "currentModeId": what,
+            })),
             "vague" => {
                 let call = json!({ "toolCallId": id, "title": what, "kind": "execute" });
                 let may = self.may_with(&call, options(&["allow_once", "reject_once"]));

@@ -1,11 +1,11 @@
 use ade_core::{
-    Expected, Forecast, GroupHeld, NoPicture, PlanWindow, QueueStep, TaskSession, Touched, Variant,
-    VariantCheck, VariantChecks, VariantGroup, WhatIsJudged, WhyStays,
+    AgentStatus, Expected, Forecast, GroupHeld, NoPicture, PlanWindow, QueueStep, TaskSession,
+    Touched, Variant, VariantCheck, VariantChecks, VariantGroup, WhatIsJudged, WhyStays,
 };
 use ade_words::{self as say, figures};
 use chrono::{DateTime, Datelike as _, Local, TimeDelta, Utc};
 
-use crate::cockpit::{Cockpit, lead, none_worked};
+use crate::cockpit::{Cockpit, none_worked};
 use crate::format::disk;
 use crate::queue::morning::written;
 use crate::signal::{Around, Line, Sign, line};
@@ -28,9 +28,8 @@ fn all(group: &VariantGroup) -> usize {
     group.variants.len()
 }
 
-fn over(group: &VariantGroup) -> usize {
-    let variants = group.variants.iter();
-    variants.filter(|it| it.course.step.is_over()).count()
+pub fn is_at_work(variant: &Variant, cockpit: &Cockpit) -> bool {
+    !variant.course.step.is_over() || cockpit.goes_on_again(variant)
 }
 
 fn held_back(held: &GroupHeld) -> String {
@@ -43,7 +42,7 @@ fn held_back(held: &GroupHeld) -> String {
     }
 }
 
-fn of_the_whole(group: &VariantGroup) -> String {
+fn of_the_whole(group: &VariantGroup, finished: usize) -> String {
     if let Some(held) = &group.held {
         return held_back(held);
     }
@@ -56,11 +55,12 @@ fn of_the_whole(group: &VariantGroup) -> String {
     if !group.has_copies {
         return say::variants::prepares().to_owned();
     }
-    if none_worked(group) {
+    let is_over = finished == all(group);
+    if is_over && none_worked(group) {
         return say::variants::none_worked(all(group));
     }
-    if !group.is_over() {
-        return match over(group) {
+    if !is_over {
+        return match finished {
             0 => say::variants::at_work(all(group)),
             done => say::variants::some_finished(all(group), done),
         };
@@ -101,31 +101,37 @@ pub fn told_in_a_list(
     cockpit: &Cockpit,
     now: DateTime<Utc>,
 ) -> Option<Line> {
-    let group = cockpit.state().ways().open_one(session.id)?;
-    let lead = lead(group)?;
+    let ways = cockpit.state().ways();
+    let group = ways.open_one(session.id)?;
+    let face = ways.face_of(group.id)?;
+    let lead = group.of_session(face.id)?;
     let known = cockpit.state().session(lead.session);
     let own = known.map(|known| line(known, &Around::of(known, cockpit), now));
-    if none_worked(group) && group.is_judged {
-        return Some(plain(Sign::Failed, of_the_whole(group)));
+    let variants = group.variants.iter();
+    let finished = variants.filter(|it| !is_at_work(it, cockpit)).count();
+    let whole = || of_the_whole(group, finished);
+    if face.agent_status == AgentStatus::NeedsYou {
+        let what = own.as_ref().and_then(Line::said).unwrap_or_default();
+        let told = say::variants::of_one(lead.no, what);
+        return Some(plain(Sign::NeedsYou, told));
     }
-    if group.is_over() {
+    if none_worked(group) && group.is_judged {
+        return Some(plain(Sign::Failed, whole()));
+    }
+    if finished == all(group) {
         let sign = match group.is_judged {
             true => Sign::Ready,
             false => Sign::Starts,
         };
-        return Some(plain(sign, of_the_whole(group)));
+        return Some(plain(sign, whole()));
     }
     Some(match lead.course.step {
-        QueueStep::Asked => {
-            let what = own.as_ref().and_then(Line::said).unwrap_or_default();
-            plain(Sign::NeedsYou, say::variants::of_one(lead.no, what))
-        }
         QueueStep::Limited => plain(Sign::Paused, of_the_plan(group, cockpit, now)),
-        QueueStep::Working => {
+        QueueStep::Working | QueueStep::Done => {
             let sign = own.map(|own| own.sign).filter(|sign| sign.works());
-            plain(sign.unwrap_or(Sign::Silent), of_the_whole(group))
+            plain(sign.unwrap_or(Sign::Silent), whole())
         }
-        _ => plain(Sign::Starts, of_the_whole(group)),
+        _ => plain(Sign::Starts, whole()),
     })
 }
 
@@ -136,6 +142,9 @@ pub fn models(variant: &Variant) -> String {
 pub fn state(variant: &Variant, cockpit: &Cockpit, now: DateTime<Utc>) -> String {
     let session = cockpit.state().session(variant.session);
     let own = |session| line(session, &Around::of(session, cockpit), now).said();
+    if cockpit.goes_on_again(variant) {
+        return session.and_then(|session| own(session)).unwrap_or_default();
+    }
     match variant.course.step {
         QueueStep::Waiting => say::variants::waits_in_line().to_owned(),
         QueueStep::Done => say::variants::finished().to_owned(),
@@ -161,6 +170,7 @@ pub fn no_picture(why: &NoPicture) -> String {
         NoPicture::SnapInPreview => say::variants::snap_in_preview().to_owned(),
         NoPicture::NoBrowser => say::variants::no_browser().to_owned(),
         NoPicture::PageDidNotOpen(_) => say::variants::page_did_not_open().to_owned(),
+        NoPicture::BaseNotKnown => say::broke::base_not_known().to_owned(),
         NoPicture::FolderGone => say::variants::folder_is_gone().to_owned(),
     }
 }
@@ -172,6 +182,7 @@ pub fn checks(checks: &VariantChecks) -> (Option<bool>, String) {
         VariantChecks::NoneChosen | VariantChecks::NoneApproved => {
             quiet(say::variants::not_checked())
         }
+        VariantChecks::BaseNotKnown => quiet(say::broke::base_not_known()),
         VariantChecks::FolderGone => quiet(say::variants::folder_is_gone()),
         VariantChecks::Ran(all) if all.is_empty() => quiet(say::variants::not_checked()),
         VariantChecks::Ran(all) => match checks.fell() {

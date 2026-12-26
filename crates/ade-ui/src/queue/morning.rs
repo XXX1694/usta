@@ -66,9 +66,7 @@ pub fn notice(morning: Option<&Morning>, went_on: u32) -> Option<String> {
         return Some(say::queue::putting_together().to_owned());
     };
     let of = |notice: &Notice| match notice {
-        Notice::PrivateFiles(files) => {
-            Some((0, say::queue::holds_a_secret(files.first()?.as_str())))
-        }
+        Notice::PrivateFiles(_) => Some((0, say::queue::holds_a_secret(secret(Some(morning))?))),
         Notice::ChecksDidNotRun
         | Notice::NoChecksChosen
         | Notice::AsksAtTheEnd
@@ -92,9 +90,12 @@ pub fn notice(morning: Option<&Morning>, went_on: u32) -> Option<String> {
     first.map(|(_, told)| told)
 }
 
-pub fn holds_a_secret(morning: Option<&Morning>) -> bool {
+pub fn secret(morning: Option<&Morning>) -> Option<&str> {
     let mut notices = morning.into_iter().flat_map(|morning| &morning.notices);
-    notices.any(|notice| matches!(notice, Notice::PrivateFiles(files) if !files.is_empty()))
+    notices.find_map(|notice| match notice {
+        Notice::PrivateFiles(files) => files.first().map(String::as_str),
+        _ => None,
+    })
 }
 
 fn dollars(cost: &Cost) -> Option<f64> {

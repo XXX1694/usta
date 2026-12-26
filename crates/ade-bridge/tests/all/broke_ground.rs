@@ -1,6 +1,7 @@
 #![cfg(unix)]
 
 use std::fs;
+use std::os::unix::fs::symlink;
 
 use ade_bridge::broke::Finding;
 use ade_core::{Base, Store};
@@ -36,6 +37,28 @@ async fn a_base_in_a_file_of_the_project_is_not_reached_by_the_old_code() {
     let run = "eval \"$(cat .env)\"; echo changed >> \"$DATABASE\"; test ! -e total.txt";
     let heard = seek(talk.quest(run)).await;
     assert_eq!(culprit(&heard).turns[0].message.note, "Message 5");
+    assert_eq!(fs::read_to_string(&base).unwrap(), "today\n");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_base_of_a_folder_opened_by_another_name_is_not_reached_either() {
+    let mut talk = Talk::new();
+    let opened = talk.home.path().join("opened");
+    symlink(talk.folder.path(), &opened).unwrap();
+    let base = opened.join("dev.sqlite3");
+    talk.write(".gitignore", ".env\nlinks/\n*.sqlite3\n");
+    talk.write(".env", &format!("BASE={}\n", base.display()));
+    talk.write("dev.sqlite3", "today\n");
+    let links = talk.folder.path().join("links");
+    fs::create_dir(&links).unwrap();
+    symlink(&base, links.join("base")).unwrap();
+    talk.turns(4);
+    let run = "eval \"$(cat .env)\"; echo by the name >> \"$BASE\"; \
+               echo by the link >> links/base; test ! -e total.txt";
+    let mut quest = talk.quest(run);
+    quest.folder = opened;
+    let heard = seek(quest).await;
+    assert_eq!(culprit(&heard).turns[0].message.note, "Message 4");
     assert_eq!(fs::read_to_string(&base).unwrap(), "today\n");
 }
 

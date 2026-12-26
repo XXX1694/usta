@@ -113,6 +113,33 @@ fn work_that_claude_committed_itself_is_ready_and_has_nothing_to_look_at(cx: &mu
 }
 
 #[gpui_kit::test]
+fn a_word_of_thanks_does_not_dim_what_was_not_committed(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    let changed = DiffStat {
+        added: 46,
+        removed: 9,
+        files: 2,
+    };
+    let mut done = desk.session("Widget timeline", AgentStatus::Idle);
+    done.diff = changed;
+    desk.hears(vec![
+        told(&done),
+        asked_for(&done, "Refresh it"),
+        edited(&done),
+        asked_for(&done, "Thanks"),
+    ]);
+    desk.pass(RESTED);
+    let title = done.title.clone();
+    assert_eq!(desk.sections(), [(HomeKey::Review, title.clone(), true)]);
+    assert_eq!(desk.row_words(done.id), "Widget timeline|Not checked");
+    done.diff = DiffStat::default();
+    done.updated_at += TimeDelta::milliseconds(1);
+    desk.hears(vec![told(&done)]);
+    desk.pass(RESTED);
+    assert_eq!(desk.sections(), [(HomeKey::Idle, title, false)]);
+}
+
+#[gpui_kit::test]
 fn of_three_talks_in_one_folder_only_the_one_that_edited_is_ready(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
     let changed = DiffStat {
@@ -332,8 +359,9 @@ fn a_row_of_who_works_tells_the_step_and_what_is_left(cx: &mut TestAppContext) {
     };
     let said = words(&mut desk);
     assert!(said.starts_with("Uneven splits|The form"), "{said}");
-    let is_told_twice = said.contains("1/3") || said.contains("+99");
-    assert!(!is_told_twice, "the steps are drawn: {said}");
+    assert!(said.contains("1/3"), "a number stands by the lines: {said}");
+    assert!(!said.contains("+99"), "{said}");
+    assert!(said.contains("now"), "it began just now: {said}");
     let row = ids::session_menu("home", works.id);
     let name = desk.cx.update(|window, _| {
         let row = window.find(row);

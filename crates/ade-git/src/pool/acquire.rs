@@ -99,7 +99,7 @@ impl Pool {
         let left_out = self.equip(index, &path, &ignored_directories(&self.repo)?)?;
         Ok(Slot {
             left_out,
-            ..self.lease_out(index, holder, branch, base)?
+            ..self.lease_out(index, holder, (branch, ground.is_new), base)?
         })
     }
 
@@ -142,7 +142,7 @@ impl Pool {
                     let left_out = self.equip(index, &path, seed)?;
                     return Ok(Slot {
                         left_out,
-                        ..self.lease_out(index, holder, branch, base)?
+                        ..self.lease_out(index, holder, (branch, ground.is_new), base)?
                     });
                 }
                 Fit::Keeps => some_keep = true,
@@ -162,7 +162,7 @@ impl Pool {
         let left_out = self.equip(index, &self.slot_path(index), seed)?;
         Ok(Slot {
             left_out,
-            ..self.lease_out(index, holder, branch, base)?
+            ..self.lease_out(index, holder, (branch, ground.is_new), base)?
         })
     }
 
@@ -188,7 +188,7 @@ impl Pool {
         Ok(())
     }
 
-    pub(super) fn equip(
+    pub(crate) fn equip(
         &self,
         index: u8,
         path: &Path,

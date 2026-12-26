@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use ade_core::timeline::file_name;
 use ade_core::{Outcome, QueueDo, QueueStep, QueueTaskId, QueuedTask};
 use ade_words as say;
 use gpui_kit::assets::IconName;
@@ -35,7 +36,7 @@ pub(in crate::home) struct Over {
     pub(in crate::home) name: SharedString,
     pub(in crate::home) result: SharedString,
     pub(in crate::home) notice: Option<SharedString>,
-    pub(in crate::home) is_grave: bool,
+    pub(in crate::home) secret: Option<SharedString>,
     lasted: Option<SharedString>,
     price: Option<SharedString>,
     diff: Option<SharedString>,
@@ -74,13 +75,17 @@ impl Over {
             notice: morning::notice(known, task.resets)
                 .or(more)
                 .map(SharedString::from),
-            is_grave: morning::holds_a_secret(known),
+            secret: morning::secret(known).map(|file| file_name(file).to_owned().into()),
             lasted: lasted.map(SharedString::from),
             price: price.map(SharedString::from),
             way: way_of(task, diff.is_some()),
             diff: diff.map(SharedString::from),
             leaf,
         }
+    }
+
+    pub(in crate::home) fn is_grave(&self) -> bool {
+        self.secret.is_some()
     }
 
     pub(super) fn order(&self) -> (Outcome, u32) {
@@ -220,7 +225,7 @@ impl Over {
         let notice = self
             .notice
             .clone()
-            .map(|notice| Self::quiet(notice, self.is_grave, cx));
+            .map(|notice| Self::quiet(notice, self.is_grave(), cx));
         match self.leaf {
             Leaf::Annotated => h_flex()
                 .flex_1()

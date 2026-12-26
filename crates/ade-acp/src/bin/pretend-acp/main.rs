@@ -1,5 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+mod gemini;
 mod manners;
 mod told;
 mod wire;
@@ -33,6 +34,7 @@ fn modes(now: &str) -> Value {
             { "id": "default", "name": "Default" },
             { "id": "plan", "name": "Plan" },
             { "id": "yolo", "name": "YOLO" },
+            { "id": "x", "name": "Bypass Permissions" },
         ],
     })
 }

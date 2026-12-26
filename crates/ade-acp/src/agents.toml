@@ -6,13 +6,7 @@ args = ["--acp"]
 install = "brew install gemini-cli"
 update = "brew upgrade gemini-cli"
 always_asks = true
+titles_are_commands = true
+needs_a_key = true
 settings = "gemini"
-instead = "antigravity"
 keys = ["GEMINI_", "GOOGLE_", "CLOUDSDK_"]
-
-[[agent]]
-id = "antigravity"
-name = "Antigravity"
-command = "antigravity"
-args = ["acp", "--process-per-session"]
-keys = ["ANTIGRAVITY_", "GOOGLE_"]

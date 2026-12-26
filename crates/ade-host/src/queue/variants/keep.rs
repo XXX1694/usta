@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use ade_core::{
-    Folder, Kept, LIES_FOR, QueueTaskId, SessionId, Variant, VariantGroup, VariantGroupId, WhyStays,
+    Folder, Kept, LIES_FOR, SessionId, Variant, VariantGroup, VariantGroupId, WhyStays,
 };
 use ade_git::{Checkpoints, GitError, Keepsake, Pool, Retired, StaysFor};
 use chrono::{DateTime, TimeDelta, Utc};
@@ -27,14 +27,10 @@ impl Copy {
     }
 
     fn is_kept(&self) -> Result<Option<Keepsake>, GitError> {
-        let Some(pool) = self.pool()? else {
-            return Ok(None);
-        };
-        let Some((_, path)) = pool.copy_of(&self.holder)? else {
-            return Ok(None);
-        };
-        let points = Checkpoints::of(&path, &self.holder)?;
-        points.keep_for_long(&self.yard.root, &self.base).map(Some)
+        match self.pool()? {
+            Some(pool) => pool.keeps_for_long(&self.holder, &self.base),
+            None => Ok(None),
+        }
     }
 
     fn leaves(&self, kept: &Kept) -> Result<Retired, GitError> {
@@ -44,14 +40,7 @@ impl Copy {
         let Some((index, _)) = pool.copy_of(&self.holder)? else {
             return Ok(Retired::WasGone);
         };
-        let kept = Keepsake {
-            point: kept.point.clone(),
-            print: kept.print.clone(),
-            left_out: kept.left_out.clone(),
-            branch: kept.branch.clone(),
-            head: kept.head.clone(),
-        };
-        let retired = pool.retire(index, &self.holder, &kept, |path| {
+        let retired = pool.retire(index, &self.holder, &keepsake(kept), |path| {
             self.yard.takes_its_hooks_from(path);
         });
         self.yard.frees_the_ports();
@@ -76,25 +65,37 @@ impl Copy {
             root, home, limit, ..
         } = &self.yard;
         let pool = Pool::new(root, home, *limit)?;
-        if let Some((slot, root)) = pool.copy_of(&self.holder)? {
-            return Ok(Back { slot, root });
-        }
-        let branch = kept.branch.as_deref().ok_or(GitError::Detached)?;
         let seed = ade_git::ignored_directories(root)?;
-        let slot = pool.acquire(&self.holder, branch, &self.base, &seed)?;
-        Checkpoints::bring_back(root, (&self.holder, &kept.point), &slot.path)?;
-        Ok(Back {
-            slot: slot.index,
-            root: slot.path,
-        })
+        let kept = keepsake(kept);
+        let (slot, root) = pool.brings_back(&self.holder, &kept, &self.base, &seed)?;
+        Ok(Back { slot, root })
+    }
+
+    fn needs_no_keepsake(&self, kept: &Kept) -> Result<bool, GitError> {
+        match self.pool()? {
+            Some(pool) => pool.needs_no_keepsake(&self.holder, &keepsake(kept)),
+            None => Ok(false),
+        }
     }
 
     fn is_forgotten(&self, kept: &Kept) -> Result<(), GitError> {
         Checkpoints::forget_keepsakes(&self.yard.root, &self.holder)?;
-        if let (Some(branch), Some(head)) = (&kept.branch, &kept.head) {
+        let own = kept.branch.as_ref().filter(|_| kept.made_its_branch);
+        if let (Some(branch), Some(head)) = (own, &kept.head) {
             ade_git::forget_branch(&self.yard.root, branch, head)?;
         }
         Ok(())
+    }
+}
+
+fn keepsake(kept: &Kept) -> Keepsake {
+    Keepsake {
+        point: kept.point.clone(),
+        print: kept.print.clone(),
+        left_out: kept.left_out.clone(),
+        branch: kept.branch.clone(),
+        made_its_branch: kept.made_its_branch,
+        head: kept.head.clone(),
     }
 }
 
@@ -104,6 +105,7 @@ fn kept_until(kept: Keepsake, leaves_at: DateTime<Utc>) -> Kept {
         print: kept.print,
         left_out: kept.left_out,
         branch: kept.branch,
+        made_its_branch: kept.made_its_branch,
         head: kept.head,
         leaves_at,
     }
@@ -148,8 +150,9 @@ impl Drive {
         });
     }
 
-    fn is_alive(&self, task: QueueTaskId) -> bool {
-        self.live.contains_key(&task)
+    fn is_alive(&self, variant: &Variant) -> bool {
+        let has_an_agent = || !self.desk.seats.agents_of(variant.session).is_empty();
+        self.live.contains_key(&variant.task) || has_an_agent()
     }
 
     fn others_that(
@@ -167,7 +170,7 @@ impl Drive {
     pub(super) fn keeps_the_others(&mut self, id: VariantGroupId) {
         let is_due = |variant: &Variant| {
             let is_new = is_here(&variant.folder) && variant.kept.is_none();
-            is_new && variant.course.step.is_over() && !self.is_alive(variant.task)
+            is_new && variant.course.step.is_over() && !self.is_alive(variant)
         };
         for (no, _) in self.others_that(id, is_due) {
             self.does((id, no), move |copy| {
@@ -312,7 +315,7 @@ impl Drive {
             }
         });
         let has_nothing_left = |variant: &Variant| match variant.folder {
-            Folder::Gone(_) | Folder::NotBack(_) => variant.kept.is_none(),
+            Folder::Gone(_) | Folder::ComesBack(_) | Folder::NotBack(_) => variant.kept.is_none(),
             Folder::WithThePerson => true,
             Folder::Here | Folder::Stays(_) => false,
         };
@@ -324,8 +327,21 @@ impl Drive {
 
     pub(super) async fn forgets_the_group(&mut self, id: VariantGroupId) {
         self.stops_judging(id);
+        let group = self.variants.group(id).filter(|group| group.has_copies);
+        let numbers = group.into_iter().flat_map(|group| &group.variants);
+        let numbers: Vec<u8> = numbers.map(|variant| variant.no).collect();
+        for no in numbers {
+            self.does((id, no), move |copy| {
+                let forgotten = Checkpoints::forget_keepsakes(&copy.yard.root, &copy.holder);
+                if let Err(error) = forgotten {
+                    tracing::warn!(kind = %error.in_short(), "a point nobody needs stays");
+                }
+                News::IsFree(id, no)
+            });
+        }
         self.variants.groups.retain(|group| group.id != id);
         self.variants.changed.remove(&id);
+        self.variants.to_be_snapped.remove(&id);
         let album: PathBuf = album_of(&self.grounds.outfit, id);
         let gone = self.desk.asks(move |store| {
             let _ = std::fs::remove_dir_all(&album);
@@ -335,10 +351,9 @@ impl Drive {
         self.desk.bus.publish(ade_core::BusEvent::VariantsGone(id));
     }
 
-    pub(super) fn no_longer_keeps(&mut self, id: VariantGroupId, no: u8) {
+    pub(super) fn no_longer_keeps(&mut self, id: VariantGroupId, no: u8, kept: Kept) {
         self.does((id, no), move |copy| {
-            let forgotten = Checkpoints::forget_keepsakes(&copy.yard.root, &copy.holder);
-            if let Err(error) = forgotten {
+            if let Err(error) = copy.needs_no_keepsake(&kept) {
                 tracing::warn!(kind = %error.in_short(), "a point nobody needs stays");
             }
             News::IsFree(id, no)

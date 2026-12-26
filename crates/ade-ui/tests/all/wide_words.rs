@@ -56,7 +56,7 @@ fn tab_of(cx: &mut VisualTestContext, id: &'static str, at: usize) -> Bounds<Pix
 
 #[gpui_kit::test]
 fn the_tabs_and_the_buttons_of_the_changes_stay_in_the_window(cx: &mut TestAppContext) {
-    let changes = (Scene::Chat, PanelTab::Changes);
+    let changes = (Scene::Road, PanelTab::Changes);
     in_every_window(changes, cx, |told, edge, cx| {
         let last = tab_of(cx, ids::PANEL_TABS, 3);
         assert!(last.right() <= edge, "{told}: the last tab {last:?}");

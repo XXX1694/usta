@@ -1,10 +1,10 @@
 # Changelog
 
-## 0.10.0-beta, not out yet
+## 0.10.0-beta, 26 December 2026
 
 - **Answer from your phone.** Send a session to the phone with a code to scan, and its questions reach you away from the Mac.
 - **One task, several ways.** Two to four agents do it side by side, you compare what came out and keep one.
-- **Other agents have a chat too.** Gemini CLI, Antigravity or a command of your own, with the same cards, checks and guard as Claude.
+- **Other agents have a chat too.** Gemini CLI or a command of your own, with the same cards, checks and guard as Claude.
 - **Tasks on a schedule.** "On weekdays at 09:00 check the dependencies", in the queue you know.
 - **A database of its own for every worktree,** so two sessions of one project no longer spoil each other's data.
 
@@ -15,18 +15,20 @@
 - The sign of a phone in the head of a session, "Send to phone", and a code to scan. It goes through Remote Control of Claude Code, so the phone needs the Claude app with your account. Usta says whether the link stands, and what is missing when it does not.
 - The night queue can go to the phone too, all of it or one task.
 - Usta never says "Allowed" before the command ran, and tells you when a command ran although you denied it.
+- It was tried here without a phone in the hand, so tell us when an answer from yours does not arrive.
 
 #### Several ways
 
 - "Try it several ways…" in New session: two to four lines, each with a model, an effort and what to do differently, and what the whole will take of your plan. Each works in a worktree of its own from the same commit.
-- When they have ended, the same checks run in each, and they stand side by side: the picture of the page, the checks and the change. Usta names no winner. "Take this" keeps one, the others can be brought back for seven days.
+- When they have ended, the same checks run in each, and they stand side by side: the picture of the page, the checks and the change. Usta names no winner. "Take this" keeps one, the others can be brought back for seven days or removed at once.
 - A group is one line on Home and in the sidebar until you have chosen.
 
 #### Other agents
 
-- New session has a menu of agents: Claude Code, Gemini CLI, Antigravity, Codex, Shell and "Another agent…" with a name and a command that speaks ACP. Codex and Shell work in a terminal tab as before.
+- New session has a menu of agents: Claude Code, Gemini CLI, Codex, Shell and "Another agent…" with a name and a command that speaks ACP. Codex and Shell work in a terminal tab as before.
 - The chat of another agent is the same sheet. What it cannot do is not shown, and what is missing on this Mac stands there with the command to copy.
-- One guard for all of them: what cannot be undone, text by other people and private files are asked about as with Claude. What an agent did without a question is a row "Did not ask", and if the guard would have asked, its turn is stopped.
+- One guard for all of them: what cannot be undone, text by other people and private files are asked about as with Claude. When an agent does not name its command, the card shows its words whole and says that Usta cannot check it. What an agent did without a question is a row "Did not ask", and if the guard would have asked, its turn is stopped.
+- Gemini CLI was tried here only with a stand-in written after its source (0.74.1), so tell us when yours behaves otherwise.
 
 #### Schedules
 
@@ -40,7 +42,7 @@
 - A worktree never falls back to the common database: if its own could not be made, the program fails and Usta says why.
 - What Usta does not know about a database, it says: an address on another computer, a port no service of the project has, an address put together from other variables.
 
-## 0.9.0-beta, not out yet
+## 0.9.0-beta, 26 December 2026
 
 - **Everything that waits, in one pass.** ⌘⇧A leads from one matter to the next: requests, questions, what fell, changes to read, pull requests.
 - **Before and after.** When an agent has played a saved scenario, you see which screens look different, with a curtain between the two pictures.
@@ -124,12 +126,17 @@
 
 #### Sessions
 
+- When Claude Code says that a `/goal` is met, the chat says "Goal reached" with the time it took, and the wing opens once. A goal that ended at its own limit is no victory.
 - Two sessions that change the same lines are told on Home before the merge: "Pay" and "Profile" edit theme.dart, 2 places will collide. Open both side by side, or put a note into both message boxes; you send it. A file that another session edits too has a small sign in Changes.
 - Continue separately, in the menu of a message: a new session with the same conversation up to there, in the same folder or in a worktree of its own. The first one stays as it is.
 - An active goal has a way back to the files as they were before it.
 
 #### Changes and pull requests
 
+- The sheet of a PR says the news in its heading: "Check test failed", "maria asks for changes", "Checks passed". The line over the button is gone, and the button that asks Claude to fix is the main one.
+- Where nothing was committed, Changes says "Nothing to commit yet" and keeps Push in the dots.
+- While the agent works, the foot of Changes is one line. In a low window the list shows four files and how many are left, so the code gets the room.
+- "Give to Claude" became "Ask Claude to fix".
 - A click on a line of Changes tells why it is there: your message, what the agent said before the edit and the checks after it. Each of the three leads to its place in the chat. What came from a command, from you or from another session is told so.
 - Changes can stand by messages instead of files: each message with the lines it brought.
 - Let Claude fix the checks: a failed one goes to it with its log, up to three times, and you see which try it is. It stops by itself at the same error twice or when nothing was committed, and waits while you work in the session or your plan rests. The Mac stays awake while the checks run.
@@ -142,6 +149,20 @@
 
 ### Changed
 
+- A session keeps "Ready" until its work is committed. A word of thanks after the work no longer turns the row into "Answered, no files changed".
+- In a low window the morning is shorter: the sentence takes one line, tasks that were checked, stopped or skipped fold into "3 more", and the question with its answers fits below. A commit with a private file says so in the row at every width.
+- The status bar speaks of checks once: while a PR has checks of its own, the PR tells them. "Not checked" no longer stands beside "tests passed".
+- The usage in the status bar is named: "Limit: 5h 41% · week 18%".
+- Steps of a working session have a number beside their lines, and a session that has just begun says "now".
+- "Review" on Home stands at the edge of the row, where "Answer" stands.
+- A permission under the score of a team stands right below the last agent, not at the bottom of the window.
+- In a small window an empty Changes panel is folded and comes with the first change. Open or close it yourself and it stays as you left it.
+- The phone in Preview is larger in a small window: the state and the buttons stand in one row, the check shows its last three steps.
+- The window of a return says first what will be deleted, then what will be restored, and fits a small window without scrolling.
+- A new session has a field of three lines for the task. A new task shows the sign of the project and the choices of the agent in one line, as a new session does.
+- Search names a return by the words of your message.
+- Clearer words for a check of a task, for the weight of rules in Knowledge, for the lead and the device tools in Settings, and for Docker.
+- A long chat scrolls and redraws lighter: the button that keeps a decision is made for the answer under the pointer only.
 - ⌘⇧F searches the text of the project. It used to open the palette.
 - The bar at the bottom shows the language server with its errors and the place of the cursor while the code is in front.
 - Copies of the history from before an update are deleted after 30 days. When a session or a project is deleted, the older copies go at once, only the one from before the last update stays for its 30 days.

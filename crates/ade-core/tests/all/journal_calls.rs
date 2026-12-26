@@ -13,8 +13,9 @@ const WRITTEN_AS_THEY_ARE: [&str; 15] = [
     "also", "build", "ended", "error", "fault", "part", "pause", "platform", "problem", "reason",
     "refused", "scene", "since", "until", "why",
 ];
-const WRITTEN_FROM: [&str; 8] = [
+const WRITTEN_FROM: [&str; 9] = [
     "kind = %error.in_short()",
+    "kind = ?error.kind()",
     "kind = ?shut.trouble",
     "kind = ?trouble",
     "kind = fault.kind()",
@@ -171,14 +172,17 @@ fn no_call_hands_free_text_to_the_journal() {
         sources(&of.unwrap().path().join("src"), &mut files);
     }
     let mut calls = 0;
+    let mut told = Vec::new();
     for file in files {
         if file.to_string_lossy().contains(THE_JOURNAL_ITSELF) {
             continue;
         }
         let source = fs::read_to_string(&file).unwrap();
         calls += source.matches("tracing::").count();
-        assert_eq!(faults(&source), Vec::<String>::new(), "{}", file.display());
+        let of_this = faults(&source).into_iter();
+        told.extend(of_this.map(|fault| format!("{}: {fault}", file.display())));
     }
+    assert!(told.is_empty(), "{told:#?}");
     assert!(calls > 90, "{calls}");
 }
 

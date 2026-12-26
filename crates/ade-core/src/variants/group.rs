@@ -196,8 +196,8 @@ impl VariantGroup {
 
     pub fn holds_the_copy_of(&self, variant: &Variant) -> bool {
         match variant.folder {
-            Folder::Gone(_) | Folder::NotBack(_) | Folder::WithThePerson => false,
-            Folder::Here | Folder::Stays(_) => {
+            Folder::Gone(_) | Folder::WithThePerson => false,
+            Folder::Here | Folder::Stays(_) | Folder::ComesBack(_) | Folder::NotBack(_) => {
                 !self.is_decided() || Some(variant.no) != self.chosen
             }
         }
@@ -214,7 +214,9 @@ impl VariantGroup {
             let variant = self.variant(no);
             variant.is_some_and(|variant| variant.course.step.is_over())
         });
-        if !is_known || self.state == GroupState::Gone {
+        if !is_known
+            || self.state == GroupState::Gone && no.is_none_or(|no| self.chosen == Some(no))
+        {
             return false;
         }
         self.state = match no {

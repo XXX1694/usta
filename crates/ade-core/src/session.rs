@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::fact::{self, Fact};
 use crate::forge::PrId;
+use crate::goal::GoalEnd;
 use crate::guest::Guest;
 use crate::ids::{ProjectId, SessionId};
 use crate::model::Effort;
@@ -251,6 +252,8 @@ pub struct TaskSession {
     pub archived: bool,
     #[serde(default, skip_serializing_if = "OnThePhone::is_nothing")]
     pub phone: OnThePhone,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub goal_end: Option<GoalEnd>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -309,6 +312,7 @@ impl TaskSession {
             guest: None,
             archived: false,
             phone: OnThePhone::default(),
+            goal_end: None,
             created_at,
             updated_at: created_at,
         }

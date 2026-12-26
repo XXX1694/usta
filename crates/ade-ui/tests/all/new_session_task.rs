@@ -12,7 +12,7 @@ use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 use crate::support::kept::{self, kept};
 use crate::support::keys::press;
 use crate::support::repo::Repo;
-use crate::support::settings::click;
+use crate::support::settings::{choose, click};
 use crate::support::yard::{Desk, desk};
 use crate::support::{
     agent_says, agent_screen, cockpit, feed, frame, later, open, session, use_fake_agent,
@@ -119,7 +119,8 @@ fn what_was_written_is_still_there_when_the_form_was_left(cx: &mut TestAppContex
     assert!(queued(&shell, next, cx).is_empty(), "a task is given once");
 }
 
-const SHELL: usize = 2;
+const CLAUDE: usize = 1;
+const SHELL: usize = 4;
 const WORKTREE: usize = 1;
 
 fn opens(desk: &Desk, cx: &mut VisualTestContext) {
@@ -151,7 +152,7 @@ fn knows_its_worktrees(desk: &Desk, cx: &mut VisualTestContext) {
 fn is_kept(desk: &Desk, shell: &Entity<Shell>, cx: &mut VisualTestContext) {
     opens(desk, cx);
     picks(ids::NEW_SESSION_PLACE_TABS, 0, cx);
-    picks(ids::NEW_SESSION_AGENT, 0, cx);
+    choose(ids::NEW_SESSION_AGENTS, CLAUDE, cx);
     click(ids::NEW_SESSION_START, cx);
     let session = shown(shell, cx).unwrap();
     assert_eq!(queued(shell, session, cx), [TASK]);
@@ -166,7 +167,7 @@ fn a_task_that_did_not_go_with_a_shell_is_kept(cx: &mut TestAppContext) {
     knows_its_worktrees(&desk, cx);
     writes(TASK, cx);
     click(ids::NEW_SESSION_CHOICES, cx);
-    picks(ids::NEW_SESSION_AGENT, SHELL, cx);
+    choose(ids::NEW_SESSION_AGENTS, SHELL, cx);
     cx.update(|window, _| assert!(window.try_find(ids::NEW_SESSION_TASK).is_none()));
     click(ids::NEW_SESSION_START, cx);
     let first = shown(&shell, cx).unwrap();
@@ -177,7 +178,7 @@ fn a_task_that_did_not_go_with_a_shell_is_kept(cx: &mut TestAppContext) {
 
     opens(&desk, cx);
     picks(ids::NEW_SESSION_PLACE_TABS, WORKTREE, cx);
-    picks(ids::NEW_SESSION_AGENT, SHELL, cx);
+    choose(ids::NEW_SESSION_AGENTS, SHELL, cx);
     click(ids::NEW_SESSION_START, cx);
     desk.started(Some(first), cx);
     frame(cx);

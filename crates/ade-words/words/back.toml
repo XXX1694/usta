@@ -26,18 +26,18 @@ ru = "Сравнить файлы не вышло"
 
 [change]
 with = ["n"]
-en = "Come back, {n}"
-ru = "Станут прежними, {n}"
+en = "Restored, {n}"
+ru = "Вернутся как были, {n}"
 
 [go]
-with = ["n"]
-en = "Go away, made after it, {n}"
-ru = "Исчезнут, созданы позже, {n}"
+with = ["at", "n"]
+en = "Deleted (made after {at}), {n}"
+ru = "Удалятся (созданы после {at}), {n}"
 
 [come_again]
-with = ["n"]
-en = "Return, deleted after it, {n}"
-ru = "Вернутся, удалены позже, {n}"
+with = ["at", "n"]
+en = "Brought back (deleted after {at}), {n}"
+ru = "Вернутся (удалены после {at}), {n}"
 
 [mine]
 with = ["n"]
@@ -75,7 +75,7 @@ en = "The agent changed it too"
 ru = "Агент его тоже менял"
 
 [counts_as_his]
-en = "What you changed while the agent worked counts as his."
+en = "What you changed while the agent worked counts as the agent’s."
 ru = "Ваши правки во время хода считаются правками агента."
 
 [nobody_knows]
@@ -83,8 +83,8 @@ en = "Usta does not know which of these you changed yourself."
 ru = "Usta не знает, что из этого меняли вы."
 
 [only_files]
-en = "Only files of the project come back. Not commits, branches, a database, packages, containers, or what went to the network."
-ru = "Вернутся только файлы проекта. Не вернутся коммиты, ветки, база, пакеты, контейнеры и отправленное в сеть."
+en = "Only project files come back. Commits, databases and what was sent stay."
+ru = "Вернутся только файлы проекта. Коммиты, база и отправленное останутся."
 
 [since_then]
 with = ["deeds"]
@@ -156,7 +156,7 @@ ru = "Возврат"
 
 [undo]
 en = "Undo"
-ru = "Отменить возврат"
+ru = "Отменить"
 
 [some_failed]
 with = ["n"]

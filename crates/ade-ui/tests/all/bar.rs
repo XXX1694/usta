@@ -179,7 +179,7 @@ fn the_bar_says_where_i_am_and_how_the_machine_is(cx: &mut TestAppContext) {
     assert_eq!(desk.says(ids::BAR_BRANCH), format!("{BRANCH} ↑1"));
     assert_eq!(desk.says(ids::BAR_CHANGES), "1 file +61 −9");
     assert_eq!(desk.says(ids::BAR_AGENTS), "1 working 1 needs you");
-    assert_eq!(desk.says(ids::BAR_PLAN), "5h 41%, week 12%");
+    assert_eq!(desk.says(ids::BAR_PLAN), "Limit: 5h 41% · week 12%");
     assert_eq!(desk.says(ids::BAR_VERSION), env!("CARGO_PKG_VERSION"));
     let branch = desk.spoken(ids::BAR_BRANCH);
     assert_eq!(branch, format!("Branch {BRANCH}, 1 commit not pushed"));

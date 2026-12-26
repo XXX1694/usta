@@ -81,27 +81,35 @@ impl Away {
         entry
     }
 
-    pub(super) fn beside_the_title(
+    pub(super) fn spans(&self, cockpit: &Cockpit) -> Option<[String; 2]> {
+        let lasted = figures::left(self.absence?.seconds());
+        let whole = morning::spent_meanwhile(lasted.clone(), cockpit.state().queue());
+        Some([whole, lasted])
+    }
+
+    pub(super) fn marks(
         &self,
         cockpit: &Entity<Cockpit>,
         cx: &App,
     ) -> Option<impl IntoElement + use<>> {
         let state = cockpit.read(cx).state();
-        let lasted = figures::left(self.absence?.seconds());
-        let lasted = morning::spent_meanwhile(lasted, state.queue());
         let is_unseen = |id: &SessionId| state.session(*id).is_some_and(|it| it.has_news());
         let mut unseen = self.sessions.clone();
         unseen.retain(is_unseen);
         let tasks = state.queue().unseen();
         let tasks: Vec<QueueTaskId> = tasks.map(|task| task.id).collect();
         let has_news = !unseen.is_empty() || !tasks.is_empty();
-        let marks = has_news.then(|| marks_all(cockpit.clone(), unseen, tasks));
-        let aside = h_flex()
-            .gap(space::S2)
-            .tabular()
-            .child(lasted)
-            .children(marks);
-        Some(aside)
+        has_news.then(|| marks_all(cockpit.clone(), unseen, tasks))
+    }
+
+    pub(super) fn beside_the_title(
+        &self,
+        cockpit: &Entity<Cockpit>,
+        cx: &App,
+    ) -> Option<impl IntoElement + use<>> {
+        let [whole, _] = self.spans(cockpit.read(cx))?;
+        let aside = h_flex().gap(space::S2).tabular().child(whole);
+        Some(aside.children(self.marks(cockpit, cx)))
     }
 }
 

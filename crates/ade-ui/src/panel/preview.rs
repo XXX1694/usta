@@ -165,7 +165,7 @@ pub(super) fn preview(
     let run = RunControl::of(panel, session.id, cx);
     let stage = match active {
         Surface::Runtime => runtime::runtime(panel, session, checks, &run, cx),
-        device => match live::screen(panel, session.id, device, cx) {
+        device => match live::screen(panel, session.id, device, (window, cx)) {
             Some(screen) => Stage::filled(screen),
             None if device == Surface::Web => web(panel, session.id, cx),
             None => live::waiting(device, &run, cx, panel),
@@ -206,7 +206,8 @@ pub(super) fn preview(
                 .map(|tip| div().flex_none().px(space::S5).child(tip)),
         )
         .when(!steps.is_empty(), |body| {
-            body.child(verification::verification(&steps, cx))
+            let is_whole = panel.shows_more_steps;
+            body.child(verification::verification(&steps, is_whole, window, cx))
         })
         .into_any_element()
 }

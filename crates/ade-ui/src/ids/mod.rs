@@ -287,6 +287,11 @@ pub fn qa_capture(id: EventId) -> ElementId {
 }
 pub const SESSION_RUN: &str = "session-run";
 pub const QA_RESULT: &str = "qa-result";
+pub const QA_MORE: &str = "qa-more";
+
+pub fn qa_step(id: EventId) -> ElementId {
+    scoped("qa-step", id.to_string())
+}
 pub const PICTURE: &str = "picture";
 pub const RUNTIME_REQUESTS: &str = "runtime-requests";
 pub const RUNTIME_CHECKS: &str = "runtime-checks";
