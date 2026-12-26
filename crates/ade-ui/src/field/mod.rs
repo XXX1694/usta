@@ -1,17 +1,20 @@
+mod page;
 mod rows;
 mod zones;
 
+use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::f32::consts::TAU;
 use std::ops::Range;
+use std::rc::Rc;
 use std::time::Instant;
 
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Bounds, DispatchPhase, Entity, Font, FontFeatures, Hsla, MouseMoveEvent,
-    Pixels, Point, SharedString, TestSupportExt, TextAlign, TextRun, Window, canvas, div, font,
-    point, px, transparent_black,
+    Pixels, Point, ShapedLine, SharedString, TestSupportExt, TextAlign, TextRun, Window, canvas,
+    div, font, point, px, transparent_black,
 };
 
 use crate::ids;
@@ -19,6 +22,7 @@ use crate::look::ActiveLook as _;
 use crate::motion::now;
 use crate::pulse;
 use crate::tokens::{field, mix, size};
+use page::{Ground, Inks, Lines, Page, Written};
 pub use rows::{Glyph, Side, row, scrambled};
 pub use zones::{Columns, Zone, beside_nothing, beside_page, beside_text};
 
@@ -33,6 +37,7 @@ pub struct Trail {
     points: VecDeque<(Point<Pixels>, Instant)>,
     rest: Option<Point<Pixels>>,
     moves: u64,
+    page: Rc<RefCell<Page>>,
 }
 
 impl Trail {
@@ -80,17 +85,13 @@ struct Scene {
     face: Font,
     strength: f32,
     glow: f32,
-}
-
-struct Row {
-    line: usize,
-    zone: Zone,
-    top: f32,
+    page: Rc<RefCell<Page>>,
 }
 
 struct Frame {
     origin: Point<Pixels>,
     cell: f32,
+    quiet: Hsla,
 }
 
 pub fn whole_lines(height: Pixels, foot: Pixels) -> Range<usize> {
@@ -100,7 +101,12 @@ pub fn whole_lines(height: Pixels, foot: Pixels) -> Range<usize> {
     first..end.max(first)
 }
 
-fn set(zones: Vec<Zone>, foot: Pixels, live: bool, epoch: Instant, cx: &App) -> Scene {
+fn top(row: &Written) -> f32 {
+    row.line as f32 * f32::from(field::LINE)
+}
+
+fn set(zones: Vec<Zone>, foot: Pixels, live: bool, trail: (Instant, &Trail), cx: &App) -> Scene {
+    let (epoch, trail) = trail;
     let theme = cx.theme();
     let look = &cx.look().field;
     let mut face = font(theme.mono_font_family.clone());
@@ -117,6 +123,7 @@ fn set(zones: Vec<Zone>, foot: Pixels, live: bool, epoch: Instant, cx: &App) -> 
         face,
         strength: look.strength,
         glow: look.glow,
+        page: Rc::clone(&trail.page),
     }
 }
 
@@ -131,7 +138,7 @@ pub fn field(
     let trail = window.use_keyed_state(ids::FIELD_TRAIL, cx, |_, _| Trail::default());
     let at = now(cx);
     let epoch = trail.update(cx, |trail, _| *trail.epoch.get_or_insert(at));
-    let mut scene = set(zones, foot, live, epoch, cx);
+    let mut scene = set(zones, foot, live, (epoch, trail.read(cx)), cx);
     let mut fresh = false;
     if !calm {
         let trail = trail.read(cx);
@@ -196,80 +203,94 @@ impl Scene {
         Frame {
             origin: bounds.origin,
             cell: f32::from(cell).max(1.0),
+            quiet: mix(self.muted, self.accent, 0.0),
+        }
+    }
+
+    fn inks(&self) -> Inks {
+        Inks {
+            muted: self.muted,
+            accent: self.accent,
+            face: self.face.clone(),
+            strength: self.strength,
+            glow: self.glow,
+        }
+    }
+
+    fn lines(&self, bounds: Bounds<Pixels>, window: &Window) -> Lines {
+        let frame = self.frame(bounds, window);
+        let shaped = |rows: &[Written]| {
+            let lines = rows.iter().map(|row| self.shaped(row, &frame, window));
+            Rc::new(lines.collect::<Vec<_>>())
+        };
+        let mut page = self.page.borrow_mut();
+        page.turns_to(Ground {
+            lines: whole_lines(bounds.size.height, self.foot),
+            zones: self.zones.clone(),
+            cell: frame.cell,
+        });
+        match self.live || !self.sources.is_empty() {
+            true => shaped(page.rows()),
+            false => page.at_rest(self.inks(), shaped),
         }
     }
 
     fn paint(&self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
-        let frame = self.frame(bounds, window);
-        let line = f32::from(field::LINE);
-        for index in whole_lines(bounds.size.height, self.foot) {
-            for zone in &self.zones {
-                let cells = ((zone.to - zone.from) / frame.cell).max(0.0) as usize;
-                let glyphs = row(index, zone.side, cells);
-                if glyphs.is_empty() {
-                    continue;
-                }
-                let at = Row {
-                    line: index,
-                    zone: *zone,
-                    top: index as f32 * line,
-                };
-                self.paint_row(&glyphs, &at, &frame, window, cx);
+        for (at, line) in self.lines(bounds, window).iter() {
+            let at = bounds.origin + *at;
+            if let Err(error) = line.paint(at, field::LINE, TextAlign::Left, None, window, cx) {
+                tracing::debug!(%error, "a background line was not painted");
             }
         }
     }
 
-    fn paint_row(
-        &self,
-        glyphs: &[Glyph],
-        at: &Row,
-        frame: &Frame,
-        window: &mut Window,
-        cx: &mut App,
-    ) {
-        let (Some(first), Some(last)) = (glyphs.first(), glyphs.last()) else {
-            return;
-        };
-        let mut text = String::new();
-        let mut runs: Vec<TextRun> = Vec::new();
-        let mut pending = glyphs.iter().peekable();
-        for column in first.column..=last.column {
-            let (ch, color) = match pending.next_if(|glyph| glyph.column == column) {
-                Some(glyph) => self.look(glyph, at, frame),
-                None => (' ', transparent_black()),
-            };
-            text.push(ch);
-            runs.push(TextRun {
-                len: ch.len_utf8(),
-                font: self.face.clone(),
-                color,
-                background_color: None,
-                underline: None,
-                strikethrough: None,
-            });
-        }
-        let cell = px(frame.cell);
-        let origin = point(
-            frame.origin.x + px(at.zone.from + first.column as f32 * frame.cell),
-            frame.origin.y + px(at.top),
-        );
-        let shaped = window.text_system().clone().shape_line(
+    fn shaped(&self, row: &Written, frame: &Frame, window: &Window) -> (Point<Pixels>, ShapedLine) {
+        let first = row.glyphs.first().map_or(0, |glyph| glyph.column);
+        let (text, runs) = self.written(row, frame);
+        let shaped = window.text_system().shape_line(
             SharedString::from(text),
             field::FONT,
             &runs,
-            Some(cell),
+            Some(px(frame.cell)),
         );
-        if let Err(error) = shaped.paint(origin, field::LINE, TextAlign::Left, None, window, cx) {
-            tracing::debug!(%error, "a background line was not painted");
-        }
+        let left = px(row.zone.from + first as f32 * frame.cell);
+        (point(left, px(top(row))), shaped)
     }
 
-    fn look(&self, glyph: &Glyph, at: &Row, frame: &Frame) -> (char, Hsla) {
+    fn written(&self, row: &Written, frame: &Frame) -> (String, Vec<TextRun>) {
+        let mut text = String::new();
+        let mut runs: Vec<TextRun> = Vec::new();
+        let (Some(first), Some(last)) = (row.glyphs.first(), row.glyphs.last()) else {
+            return (text, runs);
+        };
+        let mut pending = row.glyphs.iter().peekable();
+        for column in first.column..=last.column {
+            let (ch, color) = match pending.next_if(|glyph| glyph.column == column) {
+                Some(glyph) => self.look(glyph, row, frame),
+                None => (' ', transparent_black()),
+            };
+            text.push(ch);
+            match runs.last_mut() {
+                Some(run) if run.color == color => run.len += ch.len_utf8(),
+                _ => runs.push(TextRun {
+                    len: ch.len_utf8(),
+                    font: self.face.clone(),
+                    color,
+                    background_color: None,
+                    underline: None,
+                    strikethrough: None,
+                }),
+            }
+        }
+        (text, runs)
+    }
+
+    fn look(&self, glyph: &Glyph, at: &Written, frame: &Frame) -> (char, Hsla) {
         let left = at.zone.from + glyph.column as f32 * frame.cell;
         let fade = at.zone.ink_of_a_word(glyph.word, frame.cell);
         let center = point(
             frame.origin.x + px(left + frame.cell * HALF),
-            frame.origin.y + px(at.top + f32::from(field::LINE) * HALF),
+            frame.origin.y + px(top(at) + f32::from(field::LINE) * HALF),
         );
         let heat = self.heat(center);
         let wave = if self.live {
@@ -288,10 +309,11 @@ impl Scene {
         } else {
             glyph.ch
         };
-        (
-            ch,
-            mix(self.muted, self.accent, heat * field::TINT).opacity(alpha),
-        )
+        let ink = match heat > 0.0 {
+            true => mix(self.muted, self.accent, heat * field::TINT),
+            false => frame.quiet,
+        };
+        (ch, ink.opacity(alpha))
     }
 
     fn heat(&self, center: Point<Pixels>) -> f32 {
@@ -307,3 +329,6 @@ impl Scene {
             .fold(0.0, f32::max)
     }
 }
+
+#[cfg(test)]
+mod tests;
