@@ -13,6 +13,8 @@ use crate::queue::Word;
 use crate::queue::drive::{Drive, said};
 use crate::queue::places::{Ground, Look, Plan};
 
+const WORDS_COME_WITHIN: chrono::TimeDelta = chrono::TimeDelta::seconds(15);
+
 fn weighed(folder: &std::path::Path, base: &str) -> Option<(Size, Touched)> {
     let weighed = ade_git::weighed_since(folder, base);
     let weighed = weighed
@@ -129,6 +131,21 @@ impl Drive {
         });
     }
 
+    fn waits_for_words(&self, id: VariantGroupId, now: DateTime<Utc>) -> bool {
+        let waits = |variant: &Variant| {
+            let session = self.sessions.get(&variant.session);
+            let turn = session.and_then(|session| session.turn_started_at);
+            let rested = session.and_then(|session| session.rested_at);
+            let since = rested.map_or(variant.course.since, |at| at.max(variant.course.since));
+            let mut proofs = self.proofs.get(&variant.session).into_iter().flatten();
+            let is_told = proofs.any(|proof| turn.is_none_or(|began| proof.ended_at >= began));
+            let is_done = variant.course.step == ade_core::QueueStep::Done;
+            is_done && !is_told && now - since < WORDS_COME_WITHIN
+        };
+        let group = self.variants.group(id);
+        group.is_some_and(|group| group.variants.iter().any(waits))
+    }
+
     async fn came_to(&self, group: &VariantGroup) -> Option<u8> {
         let of_the_group = |id: SessionId| group.of_session(id).is_some();
         let since = group.made_at;
@@ -159,7 +176,9 @@ impl Drive {
                     (group.state, group.came_to) = (GroupState::Ready, came_to);
                 });
             }
-            self.judges(id);
+            if !self.waits_for_words(id, now) {
+                self.judges(id);
+            }
             self.keeps_the_others(id);
             self.lets_the_old_leave(id, now);
         }
