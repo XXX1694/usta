@@ -35,11 +35,11 @@ pub(super) fn why_fetched(tool: &str, asked: Option<&Asked>, detail: &str) -> Op
     }
     let command = asked.map_or(detail, Asked::shown);
     let what = match fetched(command)? {
-        Fetched::IntoProject(names) => say::wish::fetches_into_project(&listed(&names)),
-        Fetched::OntoMac(names) => say::wish::installs_onto_the_mac(&listed(&names)),
-        Fetched::ForPython(names) => say::wish::fetches_for_python(&listed(&names)),
+        Fetched::IntoProject(names) => say::wish::fetches_into_project(listed(&names)),
+        Fetched::OntoMac(names) => say::wish::installs_onto_the_mac(listed(&names)),
+        Fetched::ForPython(names) => say::wish::fetches_for_python(listed(&names)),
         Fetched::Listed => say::wish::fetches_what_is_listed().to_owned(),
-        Fetched::RunOnce(name) => say::wish::runs_a_fetched(&name),
+        Fetched::RunOnce(name) => say::wish::runs_a_fetched(name),
     };
     Some(format!("{what} {}", say::wish::you_may_refuse()))
 }
@@ -49,6 +49,6 @@ fn listed(names: &[String]) -> String {
     let shown = shown.join(", ");
     match names.len().saturating_sub(MOST_NAMED) {
         0 => shown,
-        more => say::wish::and_so_many_more(&shown, more),
+        more => say::wish::and_so_many_more(shown, more),
     }
 }
