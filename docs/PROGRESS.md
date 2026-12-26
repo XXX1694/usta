@@ -36,6 +36,7 @@ Source of truth for the state of the build. Update after every milestone. Keep i
 | Agents without the window, 0.7.0 | In progress | `git log --oneline v0.6.3-beta.33..` | A host that keeps the agents when the window closes, a queue for the night and its morning, pull requests up to the merge, services and logs of servers, the knowledge of a project, the bar at the bottom and the polish of Home, the chat and Changes. See 0.7.0 below. The code behind a door (`crates/ade-ui/src/closed.rs`) is not in the changelog. |
 | The code inside, 0.8.0 | In progress | `git log --oneline v0.7.0-beta.34..` | The files of a project, the editor, search and replace, language servers, Vim keys, merge conflicts, the reason of a line, sessions that will collide, a conversation that goes on separately, the repair of a pull request on request, trust in a folder. See 0.8.0 below. |
 | Trust in the work of agents, 0.9.0 | In progress | `git log --oneline v0.8.0-beta.35..` | One pass over all that waits, the look of a screen before and after, pointing at an element, the message that broke a check, a rule out of a message, a question on the side. See 0.9.0 below. |
+| The phone, several ways, other agents, 0.10.0 | In progress | `git log --oneline v0.9.0-beta.36..` | A session on the phone, one task done several ways, agents that speak ACP, tasks on a schedule, a database for every worktree. See 0.10.0 below. |
 
 Status values: `Not started`, `In progress`, `Done`, `Partial`.
 
@@ -1705,19 +1706,6 @@ What two reviews of the update found, all of it repaired:
 - Decided here, the contract is silent: signing in again in the middle of a turn is a question to the person (`asked`, `sign_in`) and pauses the queue; no payment ends the task and pauses the queue; seven stops (limit or reserve) end the task as `limit_again`; a deleted session takes its finished task along, a removed project all of its tasks; "put again" keeps the old id in `again_of`.
 - The migration is number 13, after the two of `super/sight-data`.
 
-**ideas-schedule**
-
-- **Schedules live in the host** (`ade-core/src/queue/routine.rs` the rule without any I/O, `ade-host/src/queue/routines.rs` its keeper). `Routine::since` is the moment up to which everything is dealt with; what is due is counted from it in the zone of the Mac, nothing else is kept. The rule and the tasks it called are written in one transaction, so a fall in between neither loses a run nor doubles it. A test sleeps through a year at random for all nine choices of days: every hour is either run or told, never both.
-- A run that is up to an hour late begins (the lid was opened at 09:20), later it is told as missed. Whether the Mac slept or Usta was closed is not known, so the words name both.
-- `QueuedTask::call` names the schedule and the hour a task came from. Missed hours of one schedule are one line until somebody sees it.
-- A finished run marks the older, unseen runs of its schedule as seen, but only those that were skipped or changed no file and asked nothing: one finding in the morning, the freshest. Runs with changes stay.
-- A schedule is kept for long, so it holds no key: the host refuses a text with a known key or with a value of the project's private files.
-- While a schedule is on, the host stays after Usta is quit, also when nobody works, and nothing is asked about it; idle agents end as they did. The Mac is kept awake for its hour as for a task with an hour: on the mains, from six hours before. After a restart of the Mac nobody starts the host before the window is opened.
-- Claude Code has `/loop` and `CronCreate`: they live in one session and only while it is open. Claude Desktop has schedules, without the queue, the reserve and the checks.
-- N-13: `docs/VISION.md` names the schedule, `ways.rs` holds the words and that a schedule says nothing once it is off.
-- Migration: `queue_routines`, two columns in `queue_tasks`.
-- The door is `closed::Part::Schedule`.
-
 **knows-clashes**
 
 - `knowledge::clashes` finds nine kinds of quarrels between the rules of a project without a model. Only what loads together is compared. The rules that guess are tried on twenty public repositories, listed with their commits in `crates/ade-project/tests/corpus/files.txt`: push a branch `corpus/<name>` and GitHub fetches them (`scripts/corpus.sh`) and prints every finding. A finding nobody has judged in `judged.txt` fails the run, and so does a rule that is wrong once in five.
@@ -2220,6 +2208,121 @@ What two reviews of the update found, all of it repaired:
 - **Prompt suggestions are off in the sessions that Usta starts** (`CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false`). They end with the same hook, so one could be taken for the answer; nobody sees them in the chat, and each is a request on the plan. To undo: `NO_SUGGESTIONS` in `ade-bridge/src/forwarder.rs`.
 - While Claude Code shows its answer over the terminal, messages wait like before a start (`SendBlock::NotHeard`). 400 ms after the answer Usta puts it away with Space (documented) and Ctrl+U, and only when no request is open there. An answer that does not come within 60 s is said, with the way to the terminal.
 - Not seen live: the sheet of the terminal itself, that is Space after the answer. A new folder asks whether it is trusted, and that is the person's answer to give. So the door stays shut until somebody has looked once.
+
+### 0.10.0: the phone, one task several ways, other agents, schedules (2026-12-26)
+
+**phone-link**
+
+- 2026-12-26. **The phone, without its window** (`closed::Part::Phone` comes with the window). Remote Control of Claude Code is what links a session; Usta only asks for it, reads whether it stands and writes down what really happened.
+- `session.phone` is the link, whether the person wanted it and when it was last seen. The link and its number are never stored. The engine is the only one who changes it: by the header `X-Usta-Bridge` of every hook of the main agent (two silent hooks in a row are a lost phone, `SessionStart` does not count), by `bridge_status` in the conversation, and by `UserReply::Phone`. A window may only say `Wanted` and `NotWanted`.
+- The host types `/remote-control` (`ade-host/src/phone`) only after a person pressed "Send to phone" in that session, as `Why::Person`; `ways.rs` names the files that may type for a person. It goes once, when no turn runs, no menu stands and no card waits. Twenty seconds without a link are a refusal; a phrase it knows and that did not stand there before is believed after two. An unknown line is told as it is, never guessed (`ade-bridge/src/phone/refusal.rs`, samples in `tests/fixtures/phone`). The samples are written from the documentation and from the phrases of the program 2.1.358, not recorded from a refusal.
+- **Two ways of a question**, `phone_asks` in the settings, read when the question comes: `held` (usual) keeps the hook as before; `shown` lets it go at once, but only when this very hook says that the phone is linked, and never for what a guard asks about. A shown card closes when the menu has been gone from the agent's screen for four looks of half a second. To make `shown` usual: `#[default]` in `ade-core/src/phone/asks.rs`.
+- **Who answered**: `settled` in the payload of a permission and a question: `sent` (allowed here, nobody saw it run yet, only in a linked session), `here`, `elsewhere`, `against_mine` (denied here, it ran). An answered request stays with the engine until a fact comes: `PostToolUse` or its failure says it ran; `Interrupt` with `permission_denied`, another tool after one that works alone, or the end of the turn say it did not. An MCP tool never says that it ran, so the end of a turn proves nothing about it.
+- A card that was open, or allowed and never seen running, when Usta stopped claims nothing afterwards: `TraceEvent::settled` clears who answered, in the store after a restart and in a branch of a conversation.
+- A command that failed was allowed: `PostToolUseFailure` no longer writes "denied". A request the agent went past in the terminal is now "denied", not "cancelled".
+- A sign-in by a long-lived token is a kind of its own (`Method::LongLived`), the phone does not take it.
+- The Mac stays awake up to an hour for a question that the phone can answer, in a chat as in the queue.
+- The migration adds `phone_wanted` and `phone_seen_at` to `sessions`; it is number 21 of the plan and comes after the one of the variants. `queue_tasks.phone` keeps its column: 0 as the setting says, 1 on the phone, 2 not.
+
+**phone-window**
+
+- 2026-12-26. **The phone in the window** (`closed::Part::Phone`, shut in a release: no sign, no commands, no settings, and the words of the race stay as they were). `ade-ui/src/phone/`: `stand.rs` what is shown, `reason.rs` every lack with its words and its button, `card.rs`, `sign.rs`, `qr.rs`, `told.rs` the words of the race. `cockpit/phone.rs` asks and never types, but for one thing: "Disconnect in the terminal…" opens the panel of Claude Code, the person presses Disconnect.
+- What is missing is known before anybody asks (`ade_bridge::phone::known_before`: the version, the sign-in) and goes to the host with the outfit, so a night without a sign-in for the phone starts its tasks without it and says so in the queue and in the morning.
+- One pass over all that waits (⌘⇧A) shows the same cards, so what waits on the phone is read there and answered nowhere but on the phone or in the terminal.
+- A request that has an answer takes no second one, wherever the second is pressed (`Cockpit::is_answered_already`).
+- Only a denial that was given in this window calls the person with a system notification when the command ran all the same; an old row of a race read again after a start calls nobody.
+- The words of the phone are said in Kazakh too (`words/kk/phone.toml`), nobody has proofread them yet.
+- What a guard asks about (`Guards::would_ask`: what is final, text of strangers, a secret in a commit) is held even when other questions are shown on the phone.
+
+**variants-group**
+
+- 2026-12-26. **Variants, the part without a window (V-01 to V-04).** One task is done by two to four agents, each in a copy of its own, from one commit. A variant is an ordinary task of the queue; what makes it one of a group lives beside it, in `ade_core::variants` and the tables `variant_groups` and `variants` (schema 20 of the plan, the last one here), so `QueuedTask` did not change. `plan_steps` came with the same migration.
+- The host does the rest in `ade-host/src/queue/variants/`: it takes all copies or none (`Pool::acquire_together`), lets the usual queue run the agents, weighs each copy against the base when its agent has ended, and when all have ended runs the same approved checks in one copy after another and takes a picture of the page of each. It never names a winner.
+- The base is the commit the project folder stands on, not the default branch: the form offers to commit first, and that would mean nothing otherwise. Undo: one line in `variants/orders.rs`.
+- Checks and the server for the picture run with what the copy was given, `gates::run_with`: three copies whose tests share the common base would fail each other. A copy that leaves takes its own base along (`Yard::takes_the_bases_back`); one that comes back gets it anew when its session goes on.
+- Who is not taken is saved at once as a keepsake: a point outside the project's own objects, under `refs/usta-kept/`, which the usual tidying of points leaves alone. On the eighth day `Pool::retire` compares the copy with the keepsake and lets it go only when everything in it is saved; whatever is not (an ignored file of its own, a file over 32 MB, a repository inside, commits no branch holds, an edit after the choice) keeps the copy and is named. The keepsake and an unpublished branch live 30 days more. Taking a variant whose copy has left brings the copy back.
+- What a task takes of the plan is worked out from own numbers (`ade_core::forecast`): the middle half of the prices of finished tasks times the median of percent per dollar. Fewer than five of either: it says so.
+- A test cannot see the real Chrome of a person: the host's pictures are tested with a pretended camera, the camera itself against a pretended browser (`web_snap`).
+
+**variants-window**
+
+- 2026-12-26. **Variants in the window, behind the door `Part::Variants`.** New session has "Try it several ways…" under the agent: two to four lines, each with a model, an effort and what to do differently, a bar with what it takes of the plan, and what stands in the way (files that are not committed, too few free worktrees, too little space). The comparison is a page of the middle column, `CenterView::Variants`, columns with one row for each fact.
+- A group is one line everywhere. `cockpit/ways.rs` keeps a face for every open group, a session with the name of the task that stands in the lists in place of its variants, so Home, the sidebar, the count of who needs you and the badge of the Dock count it once. Its tasks leave the lists of the queue. A click on the line opens the comparison, "Open the chat" the chat of one variant.
+- Nothing on the page says who is better: every button is neutral, the order is the number, only a check that passed or failed has a colour.
+- "Remove…" on a variant that could not leave by itself never deletes what only it has: commits no branch holds get a branch, the edits a keepsake, ignored and large files are moved out beside the worktrees.
+- Variants never count as sessions that collide: until the choice none of them is going anywhere, after it only the taken one is. The pass over what waits takes the card of a variant and opens its chat; a group that waits for the choice is left to Home.
+- The demo has three scenes for the pictures: `variants` (all ended), `variants-home` (one line on Home), `variants-chosen` (the chat after the choice). Their two drawings of a page lie in `ade-ui/assets/demo/`.
+- A take that was refused, or a folder that did not come back (`Folder::NotBack`), frees the buttons and says so under the columns; the keepsake is untouched and the take may be tried again.
+- On Home a group at work tells how many have finished, not what the first of them was asked. In a column narrower than `variants::CHAT_FITS` only "Take this" stands at the foot, the head of the column opens the chat.
+
+**acp-link**
+
+- 2026-12-25. **Another agent speaks through the engine of Claude, not beside it.** `ade-acp` reads ACP 1 and says every word again as an event of a hook (`Bash`, `Edit`, `Read`, `TodoWrite`, `Stop`), through `ade_bridge::Speaker`. Rows, cards, checks, `Proof`, points to go back to and the hiding of `.env` are therefore the same code. Way back: the crate `ade-acp` and `ade-bridge/src/speaker.rs`.
+- JSON-RPC is read by hand and not by `agent-client-protocol`: a line is at most 16 MB and is skipped without being kept, ten lines in a row that are not of the protocol end the talk, words and answers keep their order.
+- Small pieces of text are told together every 80 ms; a message longer than 256 KB becomes several.
+- A message said while the session still opens waits for it.
+
+**acp-host**
+
+- 2026-12-26. **Guests live in the host** (`ade-host/src/guests.rs`). A window asks with `BusEvent::Guest`: it crosses as every other word, in order, counted, and is sent again after a break of the line. The turn goes on when the window is killed.
+- Every process of a guest leads a session of its own, and the host knows its number: such a program cannot knock at the socket of the host, a host with a guest does not leave, and nothing is left behind when the guest ends.
+- The store has one more column, `sessions.guest`.
+
+**acp-cards**
+
+- 2026-12-25. **One guard for every agent.** `session/request_permission`, `terminal/create` and `fs/write_text_file` go through `guards.rs`, the same decision the hook of Claude gets. A table of 30 commands compares Claude, a request and a terminal.
+- “Always” is kept by Usta: the exact command or the folder, for this session. The agent hears `allow_once` and never `allow_always`. What the guard asks about is asked again every time.
+- What an agent did without a question is a row “Did not ask”. If the guard would have asked, the turn is stopped and the session waits for the person: `RanUnasked`. Asked about one command and ran another: `RanAnother`. Both are noticed after the deed, and the words say so.
+- Gemini gets a settings file of its own through `GEMINI_CLI_SYSTEM_SETTINGS_PATH` with a `BeforeTool` hook, when neither the Mac nor the person has one. Nothing of the project or of `~/.gemini` is touched. Seen only with a pretended Gemini.
+- A card and the hook of Gemini tell the whole of a command: another folder stands before it as `cd …`, variables that may change what runs as `export …`. A lasting yes is for that whole line.
+- A file is written without a card only when its real place, behind every link, is a plain file of the project. `.git`, `.claude`, `.gemini`, `.husky` and `.mcp.json` always ask: what stands there runs later.
+
+**acp-able**
+
+- An agent says what it can when a session opens and while it works; Usta keeps it with the session and shows only that. Nothing is greyed out for it.
+- A way that allows everything is never offered. An agent that begins in it is moved to one that asks.
+- A picture goes to an agent that sees pictures. Any other gets a link to the file, and the plate says so.
+
+**acp-window**
+
+- Behind `Part::Acp`: New session has a menu of agents (Claude Code, Gemini CLI, Antigravity, Codex, Shell) and "Another agent…" with a name and a command, kept in `settings.json` as `own_agents`. "Another agent…" on one of your own opens it to be mended, "Remove from the list" takes it away. In a debug build the door opens with `USTA_GUESTS=1`.
+- What an agent lacks stands in the form and above the message box with its own words, the command to copy and one button.
+- The chat of another agent is the same sheet: its name instead of Claude, one word under the message for its mode, model and effort, which grows at its end as they become known, "May not ask" when nobody knows if it asks. One menu holds them all and scrolls.
+- Permissions, Model and Effort leave the palette when the open session cannot do them.
+- An agent cut off in the middle of its turn says so and goes on if it can; one that cannot stays to read.
+- What it asks to see is offered only while it is not in sight: "See the changes" goes when Changes stands beside the chat.
+
+**ideas-schedule**
+
+- **Schedules live in the host** (`ade-core/src/queue/routine.rs` the rule without any I/O, `ade-host/src/queue/routines.rs` its keeper). `Routine::since` is the moment up to which everything is dealt with; what is due is counted from it in the zone of the Mac, nothing else is kept. The rule and the tasks it called are written in one transaction, so a fall in between neither loses a run nor doubles it. A test sleeps through a year at random for all nine choices of days: every hour is either run or told, never both.
+- A run that is up to an hour late begins (the lid was opened at 09:20), later it is told as missed. Whether the Mac slept or Usta was closed is not known, so the words name both.
+- `QueuedTask::call` names the schedule and the hour a task came from. Missed hours of one schedule are one line until somebody sees it.
+- A finished run marks the older, unseen runs of its schedule as seen, but only those that were skipped or changed no file and asked nothing: one finding in the morning, the freshest. Runs with changes stay.
+- The proof of a turn is published only when something changed or was checked, so a look around left nothing for the morning. Now the host remembers the commit a worktree began with; when it stands there clean at the end, the morning has `Notice::ChangedNothing` with the last words of the agent. After a restart of the host the beginning is not known, and nothing is claimed.
+- A schedule is kept for long, so it holds no key: the host refuses a text with a known key or with a value of the project's private files.
+- While a schedule is on, the host stays after Usta is quit, also when nobody works, and nothing is asked about it; idle agents end as they did. The Mac is kept awake for its hour as for a task with an hour: on the mains, from six hours before. After a restart of the Mac nobody starts the host before the window is opened.
+- What the store did not keep is refused with `DraftRefused::NotKept`: the form keeps its words, a switch stays as it was, a removed schedule stays known. The same for a task of the queue.
+- "Remove" turns the schedule off at once and deletes it ten seconds later, so quitting in between leaves nothing that runs. "Undo" turns it on again if it was on; a run that already waited for its place is not put back.
+- Claude Code has `/loop` and `CronCreate`: they live in one session and only while it is open. Claude Desktop has schedules, without the queue, the reserve and the checks.
+- N-13: `docs/VISION.md` names the schedule, `ways.rs` holds the words and that a schedule says nothing once it is off.
+- Migration: `queue_routines`, two columns in `queue_tasks`.
+- The door is `closed::Part::Schedule`.
+
+**ideas-database**
+
+- **A base for every worktree** (`ade-services/src/base/`). Found without guessing: a variable of `.env*` in the root of the project that holds an address on this computer, whose port a service of its own compose file publishes; and files git ignores that begin with the head of SQLite. Everything else is `Unsure` and is named. Separate variables (`DB_HOST`, `DB_NAME`) are named and not copied; `.env` of subfolders is not read yet.
+- The person turns it on for the project (`Approvals::approve_bases`, beside the approved commands, outside of the project). When the addresses change later, nothing new is made before they say so again.
+- A worktree `slot-3` gets `harbor_dev_copy_3` through the same variables, with the data of the common base at that moment (`pg_dump`, `mysqldump` inside the container; the backup of SQLite, so a base in use is copied whole). The same work keeps its data: the session that holds the worktree, on whatever branch it stands, the task that goes on in it, and a new session on the same branch. Other work begins anew, a removed worktree takes its base along; if the server sleeps then, the next tidying does it.
+- **A worktree never falls back to the common base.** Its variables always name its own base, also when that one could not be made: the program fails with "does not exist" instead of writing into the common one. A variable whose address can no longer be read (put together, two answers, gone) leads to `no-database-of-its-own.invalid`, a name no network resolves. The window says why, the morning says it for a task of the queue.
+- The checks on Stop and the check after a restart get the same variables (`ade_services::env_of_a_copy`). When they cannot be read, the checks do not run and say so.
+- When the list of approved bases cannot be read, nothing is dropped: a worktree keeps what it had, a new one gets addresses that lead nowhere.
+- Turning it off asks first and names the bases that go. They go when their sessions open again, because an agent may be at work in one now. A base taken off the list alone goes with its worktree.
+- A base over 500 MB is not copied (`pg_database_size`, `information_schema`). The making of one is written down before it begins, so what a stopped copy left behind is Usta's to make anew or to drop; inside the container `timeout` ends it before Usta stops waiting.
+- Usta drops only what `slot-N.base.json` says it made. A base of the same name that somebody else made is left alone and named. The record holds no address and no password.
+- The variables reach the agent, the setup and Run. A program that reads `.env` over the environment (`override: true`, `source .env`) goes to the common base; that cannot be seen from outside.
+- `ade_git::bases_are_given`: a given SQLite file does not keep its worktree from being removed, however it changed.
+- Checked with real servers on a branch `live/…`: `crates/ade-services/tests/live/bases.rs`.
+- The door is `closed::Part::OwnBase`.
 
 ## Known issues
 

@@ -653,9 +653,6 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 
 - A row of Home gets a new fact through `Shown` and a line in the table of `home/tests/still.rs`; it never reads the cockpit while it is drawn. Home itself is never kept whole: inside a kept view that is drawn, nothing kept is replayed (`gpui` 0.3.0, `view.rs`, `refreshing`).
 
-- A schedule is a line of the queue with a small grey switch in the margin instead of a number. The next run stands in the column of the reason, how often it comes behind it. Off, the name is quiet and the line says what it was.
-- Four schedules at once, the rest folds.
-- In the form "On a schedule" puts the days and the hour in the same row and takes the row Where away: every run has a worktree of its own.
 
 - The bookmark of a kept answer stays in the margin; before that it shows only under the pointer.
 
@@ -734,3 +731,16 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 - A saved rule folds into one line with Open and Delete, and a quiet line under it says who reads it.
 - What is wrong with the words in the form stands in the form and goes with the next letter.
 - **The sheet of a question on the side**: popover ground, hairline, `LG`, `width::SIDE_TALK` 380, at the right end of the text above the message box; it moves nothing. Questions in `type_meta` quiet, answers in `type_body`, then the field, copy and a cross. It is summoned by the person and closes with Escape or the same key.
+
+## Since 0.10.0
+
+- The sign of the phone stands before Pin. Quiet and without a word while there is no link; with a link the word "On the phone" in the ink of the text. Never turquoise (it is no agent) and never amber (nothing waits). In a tight head the quiet sign goes into the session's menu.
+- The word opens in `motion::BASE` when the link comes, and is simply there with Reduce motion. Its card is a popover of `width::PHONE` 296: the state, one quiet line, one neutral action. The code is black on a white plate in every theme, 3 px a module, four modules of quiet around it.
+- A request that is answered elsewhere keeps its card, whole, with "Answer on the phone or in the terminal" and one button; its options stand without digits and without a hover. The sidebar and Home say what it asks, as for any other question, and the button of Home leads to the terminal of the agent.
+- "You denied it, but it ran" is bold, stays, and goes to a line of its own when the chat is narrow; the command is always seen.
+- **Several ways** (`new_session/several*.rs`): the list takes the place of Runs in and Agent; one left folds back into the usual form with its hint in the task.
+- **The comparison** (`variants/`): a grid of `variants::Grid`, names of `variants::NAMES` beside the columns while a column has `variants::LEAST` 220, else above them. The row of the answers stands at the bottom and does not scroll. The picture has its room from the first frame. ← → and 1 to 4 choose a column, Enter opens its chat; nothing is taken by a key alone.
+- A schedule is a line of the queue with a small grey switch in the margin instead of a number. The next run stands in the column of the reason, how often it comes behind it. Off, the name is quiet and the line says what it was.
+- Four schedules at once, the rest folds.
+- In the form "On a schedule" puts the days and the hour in the same row and takes the row Where away: every run has a worktree of its own.
+- A section Database under the worktrees of a project: one switch, then a row for every base (the name in mono, what it is in quiet ink), then a quiet sentence for what is not known. A project without any of this has no section.

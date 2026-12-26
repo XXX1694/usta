@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.10.0-beta, not out yet
+
+- **Answer from your phone.** Send a session to the phone with a code to scan, and its questions reach you away from the Mac.
+- **One task, several ways.** Two to four agents do it side by side, you compare what came out and keep one.
+- **Other agents have a chat too.** Gemini CLI, Antigravity or a command of your own, with the same cards, checks and guard as Claude.
+- **Tasks on a schedule.** "On weekdays at 09:00 check the dependencies", in the queue you know.
+- **A database of its own for every worktree,** so two sessions of one project no longer spoil each other's data.
+
+### Added
+
+#### The phone
+
+- The sign of a phone in the head of a session, "Send to phone", and a code to scan. It goes through Remote Control of Claude Code, so the phone needs the Claude app with your account. Usta says whether the link stands, and what is missing when it does not.
+- The night queue can go to the phone too, all of it or one task.
+- Usta never says "Allowed" before the command ran, and tells you when a command ran although you denied it.
+
+#### Several ways
+
+- "Try it several ways…" in New session: two to four lines, each with a model, an effort and what to do differently, and what the whole will take of your plan. Each works in a worktree of its own from the same commit.
+- When they have ended, the same checks run in each, and they stand side by side: the picture of the page, the checks and the change. Usta names no winner. "Take this" keeps one, the others can be brought back for seven days.
+- A group is one line on Home and in the sidebar until you have chosen.
+
+#### Other agents
+
+- New session has a menu of agents: Claude Code, Gemini CLI, Antigravity, Codex, Shell and "Another agent…" with a name and a command that speaks ACP. Codex and Shell work in a terminal tab as before.
+- The chat of another agent is the same sheet. What it cannot do is not shown, and what is missing on this Mac stands there with the command to copy.
+- One guard for all of them: what cannot be undone, text by other people and private files are asked about as with Claude. What an agent did without a question is a row "Did not ask", and if the guard would have asked, its turn is stopped.
+
+#### Schedules
+
+- In the form of a task choose Start, On a schedule. Every run is a task of the queue in a new worktree, with the reserve of your plan.
+- Home shows the schedules under the queue with their next run. One click on the switch turns one off, and a removed one has an undo.
+- A run the Mac slept through is told as skipped and is not caught up with. A run never begins while the one before it goes.
+
+#### Databases
+
+- A Postgres or MySQL of your compose file, or a SQLite file of the project: turn it on in the project, tab Worktrees, and every worktree gets a copy with the data of that moment. A copy over 500 MB is not made.
+- A worktree never falls back to the common database: if its own could not be made, the program fails and Usta says why.
+- What Usta does not know about a database, it says: an address on another computer, a port no service of the project has, an address put together from other variables.
+
 ## 0.9.0-beta, not out yet
 
 - **Everything that waits, in one pass.** ⌘⇧A leads from one matter to the next: requests, questions, what fell, changes to read, pull requests.
