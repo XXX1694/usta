@@ -13,6 +13,7 @@ const ENDS_A_NAME: [char; 3] = ['…', '!', '?'];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum About {
     You,
+    Unsent,
     Night,
     Away,
     Working,
@@ -33,6 +34,8 @@ pub(super) struct Stand {
     pub(super) queued: usize,
     pub(super) ready: usize,
     pub(super) the_ready_one: Option<String>,
+    pub(super) unsent: usize,
+    pub(super) the_unsent_one: Option<String>,
     pub(super) away: News,
     pub(super) night: Option<(Night, When)>,
     pub(super) first_project: Option<String>,
@@ -94,9 +97,13 @@ fn name_in_a_sentence(session: &TaskSession) -> String {
 impl Stand {
     pub(super) fn of(entries: &[Entry], queued: usize, night: Option<(Night, When)>) -> Self {
         let count = |key: HomeKey| entries.iter().filter(|entry| entry.section == key).count();
-        let mut ready = entries
-            .iter()
-            .filter(|entry| entry.section == HomeKey::Review);
+        let (unsent, ready): (Vec<&Entry>, Vec<&Entry>) =
+            entries.iter().partition(|entry| entry.waits_to_be_sent());
+        let ready: Vec<&Entry> = ready
+            .into_iter()
+            .filter(|entry| entry.section == HomeKey::Review)
+            .collect();
+        let named = |all: &[&Entry]| all.first().map(|entry| name_in_a_sentence(&entry.session));
         let away = News::of(entries);
         Self {
             waiting: count(HomeKey::NeedsYou)
@@ -104,8 +111,10 @@ impl Stand {
                 + night.map_or(0, |(night, _)| night.failed),
             working: count(HomeKey::Working),
             queued,
-            ready: count(HomeKey::Review),
-            the_ready_one: ready.next().map(|entry| name_in_a_sentence(&entry.session)),
+            ready: ready.len(),
+            the_ready_one: named(&ready),
+            unsent: unsent.len(),
+            the_unsent_one: named(&unsent),
             away,
             night,
             first_project: None,
@@ -129,20 +138,37 @@ impl Stand {
         }
     }
 
+    fn unsent_told(&self, is_named: bool) -> Option<String> {
+        let name = self.the_unsent_one.as_deref().filter(|_| is_named);
+        match (self.unsent, name) {
+            (0, _) => None,
+            (1, Some(name)) => Some(with_one_end(say::home::one_is_not_sent(name))),
+            (many, _) => Some(say::home::are_not_sent(many)),
+        }
+    }
+
     fn told(&self, is_named: bool) -> Sentences {
         let the_ready_one = self.the_ready_one.as_deref().filter(|_| is_named);
+        let unsent = self.unsent_told(is_named);
+        let calm = unsent.clone().filter(|_| self.waiting == 0);
+        let unsent = unsent.filter(|_| self.waiting > 0);
         let first = match (self.waiting, self.is_empty) {
             (0, true) => match self.first_project.as_deref() {
                 Some(name) if is_named => say::home::what_to_do_in(name),
                 Some(_) => say::new_session::what_should_claude_do().to_owned(),
                 None => say::home::nothing_is_running().to_owned(),
             },
-            (0, false) => say::home::nothing_needs_you().to_owned(),
+            (0, false) => calm.unwrap_or_else(|| say::home::nothing_needs_you().to_owned()),
             (many, _) => say::home::need_you(many),
         };
         let first = (About::You, first);
         if let Some((night, when)) = self.night {
-            return vec![first, (About::Night, night.told(when))];
+            let night = (About::Night, night.told(when));
+            let unsent = unsent.map(|said| (About::Unsent, said));
+            return std::iter::once(first)
+                .chain(unsent)
+                .chain([night])
+                .collect();
         }
         let working = (self.working > 0).then(|| say::home::at_work(self.working));
         let away = self.away.told(is_named);
@@ -154,6 +180,7 @@ impl Stand {
         };
         let queued = (self.queued > 0).then(|| say::queue::so_many_in_the_queue(self.queued));
         let rest = [
+            (About::Unsent, unsent),
             (About::Away, away),
             (About::Working, working),
             (About::Queue, queued),
@@ -183,6 +210,8 @@ mod tests {
             queued: 0,
             ready,
             the_ready_one: Some("Rate limit headers".to_owned()),
+            unsent: 0,
+            the_unsent_one: None,
             is_empty: waiting + working + ready == 0,
             away: News::default(),
             night: None,
@@ -269,6 +298,8 @@ mod tests {
                 queued: 0,
                 ready: 1,
                 the_ready_one: Some("Seen before".to_owned()),
+                unsent: 0,
+                the_unsent_one: None,
                 away,
                 night: None,
                 first_project: None,
@@ -314,6 +345,8 @@ mod tests {
             queued: 3,
             ready: 1,
             the_ready_one: None,
+            unsent: 0,
+            the_unsent_one: None,
             away: News::default(),
             night: Some((night, When::Overnight)),
             first_project: None,

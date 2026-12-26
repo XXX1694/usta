@@ -18,6 +18,7 @@ const MOST_SEGMENTS: usize = 8;
 pub(super) enum Way {
     Compare(VariantGroupId),
     Review,
+    Send,
     Chat(&'static str),
 }
 
@@ -155,6 +156,7 @@ fn way_of(entry: &Entry) -> Option<Way> {
         return Some(Way::Compare(group));
     }
     match entry.section {
+        HomeKey::Review | HomeKey::Away if entry.waits_to_be_sent() => Some(Way::Send),
         HomeKey::Review | HomeKey::Away if entry.can_be_reviewed() => Some(Way::Review),
         HomeKey::NeedsYou | HomeKey::Away if entry.line.sign != Sign::Ready => {
             Some(Way::Chat(entry.way()))

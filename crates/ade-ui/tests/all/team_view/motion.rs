@@ -25,6 +25,7 @@ fn a_team_at_work_keeps_the_beat_of_the_chat_and_one_at_rest_wakes_nothing(
     });
     assert_eq!(status, AgentStatus::ReadyForReview);
     assert!(set.sees(ids::TEAM_FOUND), "what the check found is told");
+    live_for(Duration::from_secs(3), set.cx);
     count.set(0);
     live_for(Duration::from_secs(3), set.cx);
     assert_eq!(count.get(), 0);

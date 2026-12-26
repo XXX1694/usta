@@ -60,6 +60,13 @@ impl Over {
         let diff = session.and_then(|session| changed(session.diff));
         let (lasted, price) = known.map(|it| morning::spent(&it.cost)).unwrap_or_default();
         let morning::Ended { result, more } = morning::ended(task, state.queue());
+        let is_changed_since = session
+            .and_then(|session| cockpit.proof_of(session))
+            .is_some_and(|proof| proof.changed_at > Some(proof.ended_at));
+        let (result, more) = match is_changed_since && task.step == QueueStep::Done {
+            true => (say::home::not_checked().to_owned(), None),
+            false => (result, more),
+        };
         let unproven = match task.step {
             QueueStep::Failed => Outcome::Failed,
             QueueStep::Stopped => Outcome::Stopped,
@@ -69,7 +76,10 @@ impl Over {
         Self {
             id: task.id,
             task: Arc::clone(task),
-            outcome: known.map_or(unproven, |morning| morning.outcome),
+            outcome: match known {
+                Some(morning) if !is_changed_since => morning.outcome,
+                _ => unproven,
+            },
             name: queue::name(task).into(),
             result: result.into(),
             notice: morning::notice(known, task.resets)
