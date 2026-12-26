@@ -320,6 +320,31 @@ ru = "Убрать"
 en = "Usta's lines leave .claude/settings.local.json, everything of yours stays. A chat offers to put them back."
 ru = "Из .claude/settings.local.json уйдут строки Usta, всё ваше останется. Чат предложит вернуть их."
 
+[trusted_folders]
+en = "Trusted folders"
+ru = "Доверенные папки"
+
+[trusted_folders_may]
+en = "Their git settings may run commands and choose a server. A forgotten folder is asked about again."
+ru = "Настройкам git в них разрешено запускать команды и выбирать сервер. О забытой папке спросим снова."
+
+[forget]
+en = "Forget"
+ru = "Забыть"
+
+[forget_this]
+with = ["folder"]
+en = "Forget {folder}"
+ru = "Забыть {folder}"
+
+[folder_is_still_trusted]
+en = "The folder is still trusted"
+ru = "Папка всё ещё доверенная"
+
+[answer_was_not_written]
+en = "The change could not be written to the disk. Free some space and try again."
+ru = "Изменение не записалось на диск. Освободите место и попробуйте ещё раз."
+
 [usta]
 en = "Usta"
 ru = "Usta"

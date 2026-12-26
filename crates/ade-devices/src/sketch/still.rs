@@ -2,6 +2,15 @@ use super::{Part, Sketch};
 use crate::live::Area;
 
 const NEAR: f32 = 0.003;
+const ID: &str = ":id/";
+const BROWSERS: [&str; 6] = [
+    "com.android.chrome",
+    "com.brave.browser",
+    "com.microsoft.emmx",
+    "com.opera.browser",
+    "com.sec.android.app.sbrowser",
+    "org.mozilla.firefox",
+];
 
 fn is_near(one: Area, other: Area) -> bool {
     let sides = [
@@ -25,9 +34,18 @@ fn is_the_same(one: &Part, other: &Part) -> bool {
 }
 
 impl Sketch {
-    fn private_areas(&self) -> Vec<Area> {
+    pub fn private_areas(&self) -> Vec<Area> {
         let private = self.parts.iter().filter(|part| part.is_private);
         private.map(|part| part.area).collect()
+    }
+
+    pub fn browser_areas(&self) -> Vec<Area> {
+        let drawn_by_it = |part: &&Part| {
+            let owner = part.id.split_once(ID).map(|(owner, _)| owner);
+            owner.is_some_and(|owner| BROWSERS.contains(&owner))
+        };
+        let parts = self.parts.iter().filter(drawn_by_it);
+        parts.map(|part| part.area).collect()
     }
 
     pub fn hides_nothing(&self) -> bool {

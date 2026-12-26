@@ -37,7 +37,7 @@ pub struct Asked {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub in_terminal: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub wish: Option<Wish>,
+    pub wish: Option<Box<Wish>>,
     #[serde(skip)]
     unsaved: Option<Box<str>>,
 }
@@ -95,7 +95,7 @@ impl Asked {
     }
 
     pub fn wishing(mut self, wish: Wish) -> Self {
-        self.wish = Some(wish);
+        self.wish = Some(Box::new(wish));
         self
     }
 

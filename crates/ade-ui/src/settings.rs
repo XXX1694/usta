@@ -32,6 +32,7 @@ mod projects;
 mod small;
 mod stepper;
 mod themes;
+mod trusted;
 mod usage;
 mod usta;
 
@@ -328,7 +329,7 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .children(Part::Code.is_open().then(|| editor(leaf, &chosen, cx)))
         .child(terminal(leaf, &chosen, cx))
         .child(attention(leaf, &chosen, cx))
-        .child(projects::projects(leaf, cockpit, cx))
+        .child(projects::projects(leaf, cockpit, window, cx))
         .child(
             usage::usage(leaf, cockpit, window, cx)
                 .id(ids::SETTINGS_USAGE_CHAPTER)

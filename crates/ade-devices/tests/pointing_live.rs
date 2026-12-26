@@ -15,11 +15,12 @@ use ade_devices::{Device, Part, Sketch, Target};
 
 const PATIENCE: Duration = Duration::from_secs(420);
 const COMES_WITHIN: Duration = Duration::from_secs(90);
+const OPENS_WITHIN: Duration = Duration::from_secs(20);
+const OPENED_AT_MOST: usize = 4;
 const LOOKS_EVERY: Duration = Duration::from_millis(700);
 const COVER: [u8; 3] = [128, 128, 128];
 const TYPED: &str = "hunter2";
 const REFUSES: &str = "No thanks";
-const OFFLINE: &str = "No internet";
 const SHOTS: &str = "USTA_SHOTS";
 const PAGE: &str = "<!doctype html><meta charset=utf-8><meta name=viewport \
     content='width=device-width, initial-scale=1'><title>Ferry</title><style>\
@@ -145,8 +146,10 @@ fn the_password_is_nowhere(platform: &str, device: &mut dyn Device, live: &Live)
         let shot = sketch.shot(&picture, at).unwrap();
         kept(platform, &format!("private-{at}"), &shot);
         let covered = shot.pixels().filter(|pixel| pixel.0 == COVER).count();
-        let all = (shot.width() * shot.height()) as usize;
-        assert!(covered * 2 > all, "{platform}: {covered} of {all}");
+        let (area, shown) = (sketch.parts()[at].area, picture.shown_size());
+        let field = area.width * shown.0 as f32 * area.height * shown.1 as f32;
+        println!("{platform}: {covered} of the {field} pixels of a field are covered");
+        assert!(covered as f32 > field * 0.97, "{platform}: {area:?}");
     }
 }
 
@@ -165,30 +168,38 @@ fn a_still_screen_is_read_the_same_twice(platform: &str, device: &mut dyn Device
     println!("{platform}: read again in {took:?} ms");
 }
 
-fn comes_in(device: &mut dyn Device, address: &str) {
-    let is_offline = |device: &mut dyn Device| {
-        let sketch = device.sketch();
-        sketch.is_ok_and(|sketch| called(&sketch, OFFLINE).is_some())
-    };
-    sleep(LOOKS_EVERY);
-    for _ in 0..12 {
-        if !is_offline(device) {
-            break;
-        }
-        println!("the browser has no network yet");
-        sleep(Duration::from_secs(5));
+fn reached_through_the_cable(serial: &str, port: u16) {
+    let port = format!("tcp:{port}");
+    let mut adb = std::process::Command::new("adb");
+    let done = adb.args(["-s", serial, "reverse", &port, &port]).status();
+    assert!(done.unwrap().success(), "adb reverse {port}");
+}
+
+fn opens(device: &mut dyn Device, address: &str) {
+    for time in 1..=OPENED_AT_MOST {
         device.open(address).unwrap();
-        sleep(Duration::from_secs(2));
+        let begun = Instant::now();
+        while begun.elapsed() < OPENS_WITHIN {
+            sleep(LOOKS_EVERY);
+            let sketch = device.sketch().unwrap_or_default();
+            if called(&sketch, "Pay now").is_some() {
+                return;
+            }
+            if let Some((_, refuses)) = called(&sketch, REFUSES) {
+                let refuses = Target::Element(refuses.reference.clone());
+                device.tap(&refuses).unwrap();
+            }
+        }
+        println!("the page is not there after {time}");
     }
-    sketched_with(device, "Pay now");
 }
 
 fn drive(platform: &str, device: &mut dyn Device, address: &str) {
-    device.open(address).unwrap();
+    opens(device, address);
     let live = device.live().unwrap();
     live.pace(Pace::Full);
     println!("{platform}: {:?}", live.status().borrow().source);
-    comes_in(device, address);
+    sketched_with(device, "Pay now");
     sleep(Duration::from_secs(3));
     a_button_is_where_it_is_seen(platform, device, &live, ("Pay now", [200, 30, 30]));
     the_password_is_nowhere(platform, device, &live);
@@ -241,11 +252,10 @@ fn android() {
     let sdk = Sdk::locate().unwrap();
     let serial = sdk.running().unwrap().remove(0).serial;
     let mut device = sdk.attach(&serial).unwrap();
-    drive(
-        "android",
-        &mut device,
-        &format!("http://10.0.2.2:{}/", served()),
-    );
+    let port = served();
+    reached_through_the_cable(&serial, port);
+    let address = format!("http://127.0.0.1:{port}/");
+    drive("android", &mut device, &address);
 }
 
 fn main() {
