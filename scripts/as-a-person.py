@@ -308,7 +308,10 @@ if len(sys.argv) != 3:
     sys.exit(USAGE)
 shown = Path(sys.argv[2]).resolve()
 shown.mkdir(parents=True, exist_ok=True)
-person = Person(Path(sys.argv[1]).resolve(), shown)
+program = Path(sys.argv[1]).resolve()
+if not program.with_name(HOST).is_file():
+    sys.exit(f"FAILED: {HOST} does not lie beside {program.name}: cargo build -p ade-ui -p ade-host --features ade-ui/driver")
+person = Person(program, shown)
 try:
     person.settles()
     person.opens()
