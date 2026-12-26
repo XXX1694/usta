@@ -108,7 +108,10 @@ impl Life {
         let reason = answer.as_ref().map(|answer| word(answer, "stopReason"));
         match reason {
             Ok(Some("end_turn") | None) => self.rests(last),
-            Ok(Some("cancelled")) => self.tells(HookKind::Interrupt).await,
+            Ok(Some("cancelled")) => {
+                let reason = String::new();
+                self.tells(HookKind::Interrupt { reason }).await;
+            }
             Ok(Some(reason)) => self.fails(reason, reason).await,
             Err(refusal) => self.is_refused(refusal).await,
         }
