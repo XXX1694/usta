@@ -1,6 +1,7 @@
 mod approved;
 mod concern;
 mod config;
+mod decisions;
 mod detect;
 mod ended;
 mod error;
@@ -10,18 +11,23 @@ pub mod gates;
 mod ground;
 mod import;
 mod kit;
+pub mod knowledge;
+mod log_sources;
 mod node;
 mod requests;
 pub mod safe;
 mod served;
 mod suggest;
-mod weight;
 
-pub use approved::{Approvals, Standing, standing};
+pub use approved::{Approvals, ApprovedServices, Standing, standing};
 pub use concern::{Concern, concern};
 pub use config::{
     CONFIG_FILE, Check, Config, DEFAULT_RETRIES, DEFAULT_SLOTS, DEFAULT_TIMEOUT_SECONDS, Gates,
     RETRY_RANGE, Run, SLOT_RANGE, TIMEOUT_RANGE, Worktrees,
+};
+pub use decisions::{
+    Decided, Decision, DecisionStatus, MadeIn, NewDecision, decide, decisions, keys_to_cut,
+    mark_the_replaced,
 };
 pub use detect::{Detection, detect, profile, stack_labels};
 pub use ended::{Ended, why_it_ended};
@@ -31,7 +37,7 @@ pub use frontmatter::{Document, choose_model, model_in};
 pub use ground::{Ground, has_its_own_status_line, identity, look, settings_file};
 pub use import::{Draft, describe, drafts};
 pub use kit::{Kit, KitItem, KitKind, plain_name, slug, valid_name};
+pub use log_sources::{LogSource, LogSources};
 pub use requests::{Request, requests};
 pub use served::{on_port, where_it_stands};
 pub use suggest::{Suggestion, suggest};
-pub use weight::{ContextPart, LoadedBy, context_parts};

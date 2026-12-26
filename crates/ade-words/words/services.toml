@@ -1,0 +1,366 @@
+[services]
+en = "Services"
+ru = "Службы"
+
+[healthy]
+en = "healthy"
+ru = "здорова"
+
+[running]
+en = "running"
+ru = "работает"
+
+[starting]
+en = "starting"
+ru = "запускается"
+
+[unhealthy]
+en = "running, but not healthy"
+ru = "работает, но нездорова"
+
+[restarting]
+en = "keeps restarting"
+ru = "всё время перезапускается"
+
+[stopped]
+en = "stopped"
+ru = "остановлена"
+
+[failed]
+with = ["code"]
+en = "failed, exit {code}"
+ru = "упала, код {code}"
+
+[paused]
+en = "paused"
+ru = "на паузе"
+
+[dead]
+en = "dead"
+ru = "не отвечает"
+
+[open_to_your_network]
+with = ["port"]
+en = "{port}, open to your network"
+ru = "{port}, видна вашей сети"
+
+[on_your_network]
+with = ["port"]
+en = "{port}, on LAN"
+ru = "{port}, в сети"
+
+[spoken_port]
+with = ["port"]
+en = "port {port}"
+ru = "порт {port}"
+
+[of_a_copy]
+with = ["name", "copy"]
+en = "{name} in {copy}"
+ru = "{name} в {copy}"
+
+[of_a_project]
+with = ["name", "project"]
+en = "{name} of {project}"
+ru = "{name} из {project}"
+
+[open_the_page]
+en = "Open"
+ru = "Открыть"
+
+[shared_with]
+with = ["name"]
+en = "Shared with {name}"
+ru = "Общие с {name}"
+
+[shared_with_sessions]
+with = ["n: count"]
+en = { one = "Shared with {n} session", other = "Shared with {n} sessions" }
+ru = { one = "Общие с {n} сессией", few = "Общие с {n} сессиями", many = "Общие с {n} сессиями" }
+
+[others_here]
+with = ["n: count"]
+en = { one = "{n} other on this Mac", other = "{n} others on this Mac" }
+ru = { one = "Ещё {n} чужая на этом Mac", few = "Ещё {n} чужих на этом Mac", many = "Ещё {n} чужих на этом Mac" }
+
+[docker_is_not_running]
+en = "Docker is not running"
+ru = "Docker не запущен"
+
+[docker_is_not_here]
+en = "Docker is not on this Mac"
+ru = "Docker нет на этом Mac"
+
+[docker_does_not_answer]
+en = "Docker does not answer"
+ru = "Docker не отвечает"
+
+[docker_is_starting]
+en = "Docker is starting…"
+ru = "Docker запускается…"
+
+[open_docker]
+en = "Open Docker"
+ru = "Открыть Docker"
+
+[could_not_be_read]
+with = ["file"]
+en = "{file} could not be read"
+ru = "{file} не прочитан"
+
+[no_services_in]
+with = ["file"]
+en = "No services in {file}"
+ru = "В {file} нет служб"
+
+[log_of]
+with = ["name"]
+en = "Log of {name}"
+ru = "Лог {name}"
+
+[errors]
+en = "Errors"
+ru = "Ошибки"
+
+[everything]
+en = "All"
+ru = "Всё"
+
+[lines_skipped]
+with = ["n: count"]
+en = { one = "{n} line skipped", other = "{n} lines skipped" }
+ru = { one = "Пропущена {n} строка", few = "Пропущены {n} строки", many = "Пропущено {n} строк" }
+
+[nothing_in_the_log_yet]
+en = "Nothing in the log yet"
+ru = "В логе пока пусто"
+
+[no_errors_so_far]
+en = "No errors so far"
+ru = "Ошибок пока нет"
+
+[the_log_could_not_be_read]
+en = "The log could not be read"
+ru = "Лог не прочитан"
+
+[new_lines]
+en = "New lines"
+ru = "Новые строки"
+
+[start]
+en = "Start"
+ru = "Запустить"
+
+[start_all]
+en = "Start all"
+ru = "Запустить все"
+
+[stop]
+en = "Stop"
+ru = "Остановить"
+
+[stop_all]
+en = "Stop all"
+ru = "Остановить все"
+
+[restart]
+en = "Restart"
+ru = "Перезапустить"
+
+[shell]
+en = "Shell"
+ru = "Оболочка"
+
+[copy_address]
+en = "Copy address"
+ru = "Скопировать адрес"
+
+[more_about_it]
+en = "Service actions"
+ru = "Действия со службой"
+
+[stopping]
+en = "stopping"
+ru = "останавливается"
+
+[not_started]
+en = "not started"
+ru = "не запущена"
+
+[port_used_by_a_service]
+with = ["port", "name", "project"]
+en = "Port {port} is used by {name} of {project}."
+ru = "Порт {port} занят: {name} из {project}."
+
+[port_used_by_a_program]
+with = ["port", "name", "process"]
+en = "Port {port} is used by {name}, PID {process}."
+ru = "Порт {port} занят: {name}, PID {process}."
+
+[port_is_used]
+with = ["port"]
+en = "Port {port} is already used."
+ru = "Порт {port} уже занят."
+
+[stop_it_there]
+with = ["file"]
+en = "Stop it there, or change the port in {file}."
+ru = "Остановите её там или смените порт в {file}."
+
+[quit_that_program]
+with = ["file"]
+en = "Quit that program, or change the port in {file}."
+ru = "Закройте эту программу или смените порт в {file}."
+
+[open_terminal]
+en = "Open terminal"
+ru = "Открыть терминал"
+
+[allow_these]
+en = "Allow Usta to start these services?"
+ru = "Разрешить Usta запускать эти службы?"
+
+[file_changed]
+with = ["file"]
+en = "{file} changed since you allowed it"
+ru = "{file} изменился после вашего разрешения"
+
+[new_service]
+with = ["name"]
+en = "New service {name}"
+ru = "Новая служба {name}"
+
+[service_changed]
+with = ["name"]
+en = "{name} is set up in another way"
+ru = "Служба {name} настроена иначе"
+
+[service_is_gone]
+with = ["name"]
+en = "{name} is no longer there"
+ru = "Службы {name} больше нет"
+
+[controls_docker]
+with = ["name"]
+en = "{name} controls Docker on this Mac"
+ru = "{name} управляет Docker на этом Mac"
+
+[sees_outside]
+with = ["name", "folder"]
+en = "{name} sees {folder} outside the project"
+ru = "{name} видит {folder} вне проекта"
+
+[has_full_rights]
+with = ["name"]
+en = "{name} has full rights on this Mac’s Docker"
+ru = "{name} получает полные права в Docker"
+
+[shares_the_network]
+with = ["name"]
+en = "{name} shares the network of this Mac"
+ru = "{name} работает в сети этого Mac"
+
+[runs_here]
+with = ["name", "program"]
+en = "{name} runs {program} on this Mac itself"
+ru = "{name} запускает {program} прямо на этом Mac"
+
+[env_files_are_not_known]
+en = "Not checked: which env files are read. This Docker Compose is too old to tell."
+ru = "Не проверено, какие env-файлы читаются: этот Docker Compose слишком старый"
+
+[allow_and_start]
+en = "Allow and start"
+ru = "Разрешить и запустить"
+
+[open_the_file]
+en = "Open the file"
+ru = "Открыть файл"
+
+[ask_to_stop]
+with = ["name", "session"]
+en = "Stop {name}? {session} is working with it"
+ru = "Остановить {name}? С ней работает {session}"
+
+[ask_to_restart]
+with = ["name", "session"]
+en = "Restart {name}? {session} is working with it"
+ru = "Перезапустить {name}? С ней работает {session}"
+
+[ask_to_stop_all]
+with = ["session"]
+en = "Stop all? {session} is working with them"
+ru = "Остановить все? С ними работает {session}"
+
+[the_data_stays]
+en = "The data stays."
+ru = "Данные останутся."
+
+[give_to]
+with = ["agent"]
+en = "Give to {agent}"
+ru = "Отдать {agent}"
+
+[give_the_log_of]
+with = ["name", "agent"]
+en = "Give the log of {name} to {agent}"
+ru = "Отдать {agent} лог {name}"
+
+[in_the_field]
+en = "In the field"
+ru = "В поле"
+
+[lines_without_keys]
+with = ["n: count"]
+en = { one = "{n} line, keys are cut out", other = "{n} lines, keys are cut out" }
+ru = { one = "{n} строка, ключи вырезаны", few = "{n} строки, ключи вырезаны", many = "{n} строк, ключи вырезаны" }
+
+[reading]
+en = "Reading the services…"
+ru = "Читаю службы…"
+
+[your_shell_did_not_answer]
+en = "Your shell did not answer, so nothing was started."
+ru = "Ваша оболочка не ответила, поэтому ничего не запущено."
+
+[in_a_form_not_known]
+en = "Docker described the file in a form Usta does not know."
+ru = "Docker описал файл в форме, которой Usta не знает."
+
+[ask_to_restart_too]
+with = ["names", "session"]
+en = "Restart {names} too? {session} is working with it"
+ru = "Перезапустить и {names}? С этим работает {session}"
+
+[their_file_changed]
+en = "The file changed since they were started. The data stays."
+ru = "Файл изменился после их запуска. Данные останутся."
+
+[name_is_taken]
+with = ["project", "folder"]
+en = "Docker already has a project {project}, from {folder}."
+ru = "У Docker уже есть проект {project}, из {folder}."
+
+[name_is_taken_somewhere]
+with = ["project"]
+en = "Docker already has another project {project}."
+ru = "У Docker уже есть другой проект {project}."
+
+[name_it_apart]
+with = ["file"]
+en = "Give this project its own name in {file}, so that the other one stays as it is."
+ru = "Дайте этому проекту своё имя в {file}, чтобы другой остался как есть."
+
+[sees_what_sees]
+with = ["name", "other"]
+en = "{name} sees what {other} sees"
+ru = "{name} видит всё, что видит {other}"
+
+[uses_the_ssh_keys]
+with = ["name"]
+en = "{name} uses the SSH keys of this Mac"
+ru = "{name} пользуется ключами SSH этого Mac"
+
+[new]
+en = "new"
+ru = "новая"

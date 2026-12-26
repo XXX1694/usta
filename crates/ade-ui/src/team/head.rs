@@ -4,17 +4,18 @@ use ade_core::{EventId, Picture, Standing};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::MotionReveal;
-use gpui_kit::component::button::Button;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, Role as Aria, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, App, Context, Div, Role as Aria, SharedString, TestSupportExt, Window, div,
+};
 
 use super::around::Around;
 use super::measure::{as_many_as_fit, at_its_widest, width_of};
 use super::plan::{Place, Plan};
 use super::telling::telling;
-use super::view::words_of_the_choice;
 use super::who::{Cast, mark};
 use super::words::{headline, price, somebody_asks, span};
 use super::{Only, TeamView};
@@ -25,7 +26,7 @@ use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::role::Role;
 use crate::session::{first_sentences, first_words};
-use crate::tokens::scale::Size;
+use crate::shortcuts::FocusComposer;
 use crate::tokens::{Type, face, radius, size, space, team};
 use crate::widgets::{dot, inline_icon};
 use crate::words::Words as _;
@@ -59,6 +60,19 @@ pub(super) fn who_concludes(picture: &Picture) -> Option<Option<EventId>> {
 }
 
 impl TeamView {
+    pub(crate) fn way_back(&self, cx: &App) -> Option<Div> {
+        let session = self.cockpit.read(cx).session_of_the_panel()?;
+        let title = SharedString::from(session.shown_title().to_owned());
+        let back = Button::new(ids::TEAM_BACK_TO_THE_CHAT)
+            .label(say::team::to_the_chat())
+            .icon(IconName::ChevronLeft)
+            .word(cx.theme().muted_foreground, cx)
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(FocusComposer), cx));
+        let title = div().min_w_0().truncate().type_running_head().child(title);
+        let way = h_flex().flex_1().min_w_0().gap(space::S2);
+        Some(way.child(div().flex_none().child(back)).child(title))
+    }
+
     fn is_in_sight(&self, place: Place) -> bool {
         let view = self.rows.bounds();
         let row = self.places.borrow().get(&place).copied();
@@ -76,7 +90,7 @@ impl TeamView {
             })
     }
 
-    fn whole_price(&self, picture: &Picture, cx: &Context<Self>) -> SharedString {
+    pub(super) fn whole_price(&self, picture: &Picture, cx: &Context<Self>) -> SharedString {
         let took = span(picture.took());
         let took = match picture.is_over() {
             true => took,
@@ -91,57 +105,30 @@ impl TeamView {
         }
     }
 
-    pub(super) fn head(
-        &self,
-        around: &Around<'_>,
-        live: &Picture,
-        window: &Window,
-        cx: &Context<Self>,
-    ) -> Div {
+    pub(super) fn head(&self, around: &Around<'_>, window: &Window, cx: &Context<Self>) -> Div {
         let theme = cx.theme();
-        let picture = match around.rewinds {
-            Some(_) => live,
-            None => around.picture,
-        };
-        let is_a_film = around.eye.is_a_film();
+        let picture = around.picture;
         let told = headline(picture);
         let spoken = std::iter::once(&told.first).chain(&told.rest);
         let spoken = spoken.cloned().collect::<Vec<_>>().join(", ");
-        let is_out_of_sight =
-            !is_a_film && somebody_asks(picture) && !self.is_seen_elsewhere(around);
-        let medium = gpui_kit::FontWeight::MEDIUM;
-        let (bold, regular) = (gpui_kit::FontWeight::SEMIBOLD, face::BODY);
-        let first = width_of(
-            &at_its_widest(&told.first),
-            face::TITLE.px(),
-            bold,
-            window,
-            cx,
-        );
-        let words = || words_of_the_choice().chain([say::team::replay()]);
-        let words = |size: Size| -> f32 {
-            let wide = |word| width_of(word, size.px(), medium, window, cx);
-            words().map(wide).sum()
-        };
-        let least = first + words(face::META) + team::CONTROLS_AIR;
-        let is_apart = !is_a_film && least > around.plan.width;
-        let controls = match is_apart {
-            true => f32::from(space::S6),
-            false => team::AROUND_CONTROLS.points() + words(face::BODY),
-        };
-        let room = around.plan.width - first - controls;
-        let rest = as_many_as_fit(&told.rest, room, (regular.px(), window, cx));
+        let is_out_of_sight = somebody_asks(picture) && !self.is_seen_elsewhere(around);
+        let first = at_its_widest(&told.first);
+        let bold = gpui_kit::FontWeight::SEMIBOLD;
+        let first = width_of(&first, face::TITLE.px(), bold, window, cx);
+        let room = around.plan.width - first - team::AROUND_CONTROLS.points();
+        let rest = as_many_as_fit(&told.rest, room, (face::BODY.px(), window, cx));
         let hint = self.whole_price(picture, cx);
-        let has_a_story = picture.words.len() > 1;
-        let replay = (!is_a_film && has_a_story).then(|| {
-            Button::new(ids::TEAM_REPLAY)
-                .label(say::team::replay())
-                .control(cx)
+        let is_apart = self.cockpit.read(cx).panel_is_apart();
+        let whole = (!is_apart).then(|| {
+            Button::new(ids::TEAM_WHOLE)
+                .ghost()
+                .icon(IconName::Maximize2)
                 .text_color(theme.muted_foreground)
-                .px(space::S2)
-                .mr(-space::S1)
-                .tooltip(say::team::play_again())
-                .on_click(cx.listener(|this, _, window, cx| this.open_film(window, cx)))
+                .tooltip(say::team::whole_window())
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.cockpit
+                        .update(cx, |cockpit, cx| cockpit.show_the_whole_team(cx));
+                }))
         });
         let headline = h_flex()
             .id(ids::TEAM_FIGURES)
@@ -174,19 +161,15 @@ impl TeamView {
             .role(Aria::Heading)
             .aria_label(spoken)
             .test_support()
-            .when(!is_a_film, |headline| {
-                headline.tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
-            });
-        let line = || h_flex().flex_none().w_full().px(space::S2).gap(space::S3);
-        let choice = (!is_a_film).then(|| self.choice_of_view(cx));
-        let head = line().min_h(size::SUBBAR).child(headline);
-        if is_apart {
-            let below = line().min_h(size::ROW_SM).children(choice).children(replay);
-            return v_flex().flex_none().w_full().child(head).child(below);
-        }
-        head.children(choice)
-            .children(replay)
-            .children(self.film_keys(cx))
+            .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx));
+        h_flex()
+            .flex_none()
+            .w_full()
+            .min_h(size::SUBBAR)
+            .pl(space::S2)
+            .gap(space::S3)
+            .child(headline)
+            .children(whole)
     }
 
     pub(super) fn found(
@@ -282,6 +265,7 @@ impl TeamView {
             .child(say::team::messages())
             .child(inline_icon(IconName::ChevronDown).text_color(fill::idle(cx)))
             .on_click(cx.listener(|this, _, _, cx| this.turn_the_talk(cx)));
+        let title = title.test_support();
         let title = match self.walked {
             true => self.walk.stop(Place::Talk, title.keyboard_ring(cx)),
             false => self.walk.stop(Place::Talk, title),
@@ -292,7 +276,7 @@ impl TeamView {
             .h(size::ROW_XL)
             .px(space::S2)
             .justify_between()
-            .child(title.test_support())
+            .child(title)
             .children(filter)
     }
 

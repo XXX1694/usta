@@ -9,10 +9,10 @@ use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::RecvError;
 
 use super::screen::Screen;
-use crate::agent_look::sign_of;
 use crate::emblem::emblem;
 use crate::ids;
 use crate::role::Role;
+use crate::tips::{self, Tip};
 use crate::tokens::cursor::size;
 use crate::tokens::size::ROW as LINE;
 use crate::tokens::space;
@@ -81,7 +81,7 @@ impl Screen {
             return self.held_by(dot(cx.theme().foreground), SharedString::from(name));
         }
         let who = self.cursors.read(cx).who();
-        let sign = sign_of(who.and_then(|who| who.agent.as_deref())).mark(size::SIGN);
+        let sign = self.cursors.read(cx).sign().mark(size::SIGN);
         match who.and_then(|who| who.kind.clone()) {
             Some(kind) => {
                 let id = ids::live_button(&self.key, "role");
@@ -125,11 +125,12 @@ impl Screen {
             .xsmall()
             .label(label)
             .tooltip(note)
-            .on_click(cx.listener(move |this, _, _, _| {
+            .on_click(cx.listener(move |this, _, _, cx| {
                 let hold = this.live().hold();
                 if held {
                     hold.give_back();
                 } else {
+                    tips::followed(Tip::TouchTheScreen, cx);
                     hold.take_over();
                 }
             }));

@@ -4,6 +4,7 @@ mod asks;
 mod codec;
 mod copies;
 mod details;
+mod forge;
 mod handoff;
 mod hurry;
 mod made;
@@ -12,6 +13,7 @@ mod migrations;
 mod pages;
 mod ports;
 mod project;
+mod queue;
 mod renew;
 mod requests;
 mod session;
@@ -137,6 +139,14 @@ impl Store {
             .map_err(|error| naming(path, error))
     }
 
+    pub fn open_at_a_host(path: &Path) -> Result<Self, StoreError> {
+        let opened = opened(path).and_then(|connection| {
+            migrations::is_of_now(&connection)?;
+            Ok(Self::on(connection))
+        });
+        opened.map_err(|error| naming(path, error))
+    }
+
     fn open_without_a_copy(path: &Path) -> Result<Self, StoreError> {
         let mut connection = opened(path)?;
         migrations::migrate(&mut connection)?;
@@ -184,7 +194,14 @@ impl Store {
                 | BusEvent::GoBack(_)
                 | BusEvent::Proof(_)
                 | BusEvent::AgentSpent(..)
-                | BusEvent::Change(..) => {}
+                | BusEvent::Forge(..)
+                | BusEvent::Change(..)
+                | BusEvent::QueueTask(_)
+                | BusEvent::QueueTaskRemoved(_)
+                | BusEvent::QueueState(_)
+                | BusEvent::QueueMorning(_)
+                | BusEvent::QueueRoutine(_)
+                | BusEvent::QueueRoutineRemoved(_) => {}
             }
         }
         transaction.commit()?;

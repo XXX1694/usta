@@ -8,11 +8,11 @@ use gpui_kit::{
     transparent_black,
 };
 
+use crate::bar;
 use crate::cockpit::{CenterView, Cockpit, HomeKey};
 use crate::figures::figures;
 use crate::fill;
 use crate::ids;
-use crate::release;
 use crate::shortcuts::{NextNeedsYou, ToggleSidebar};
 use crate::theme::layout;
 use crate::tokens::{size, space};
@@ -74,7 +74,6 @@ pub fn row(
         return row;
     }
     row.child(sidebar_toggle(cockpit, cx))
-        .children(release::beside_the_toggle(cockpit, cx))
         .children(waiting_button(cockpit, Sign::Dot, worded, cx))
 }
 
@@ -132,13 +131,14 @@ enum Sign {
 fn waiting_button(cockpit: &Entity<Cockpit>, sign: Sign, worded: bool, cx: &App) -> Option<Button> {
     let view = cockpit.read(cx);
     let count = view.state().needs_you_count();
-    if count == 0 || view.view() == CenterView::Home {
+    if count == 0 || view.view() == CenterView::Home || bar::is_shown(view, cx) {
         return None;
     }
     let chat = view.shown_session();
-    let chat = chat.filter(|_| view.commit_read().is_none() && !view.terminal_maximized());
+    let chat = chat.filter(|_| view.commit_read().is_none() && !view.panel_is_whole());
     let open = chat.and_then(|id| view.state().session(id));
-    let in_sight = open.is_some_and(|session| HomeKey::of(session) == HomeKey::NeedsYou);
+    let in_sight =
+        open.is_some_and(|session| view.state().section_of(session) == HomeKey::NeedsYou);
     let others = count > usize::from(in_sight);
     let told = waiting_label(count);
     let shown = match worded {

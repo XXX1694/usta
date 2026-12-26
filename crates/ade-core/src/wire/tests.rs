@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use chrono::{NaiveTime, Weekday};
 use serde_json::{Value, json};
 
 use super::*;
@@ -8,26 +9,39 @@ use crate::activity::ActivityItem;
 use crate::asked::AskedKind;
 use crate::change::SessionChange;
 use crate::checkpoint::{Checkpoint, CheckpointNews, GoBack, Moment};
+use crate::forge::{Followed, Repo};
 use crate::handoff::HandoffPacket;
-use crate::ids::SessionId;
+use crate::ids::{RoutineId, SessionId};
+use crate::lack::Lack;
 use crate::project::Project;
 use crate::proof::Proof;
+use crate::queue::{
+    Facts, Morning, QueueDraft, QueueReason, QueueRules, QueuedTask, Routine, RoutineDays,
+    RoutineDraft,
+};
 use crate::reply::UserReply;
 use crate::session::{Stage, TaskSession};
 use crate::spent::AgentSpent;
 use crate::time;
 use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
 
-const KINDS: [&str; 13] = [
+const KINDS: [&str; 20] = [
     "activity",
     "agent_spent",
     "change",
     "checkpoint",
+    "forge",
     "go_back",
     "handoff",
     "project",
     "project_removed",
     "proof",
+    "queue_morning",
+    "queue_routine",
+    "queue_routine_removed",
+    "queue_state",
+    "queue_task",
+    "queue_task_removed",
     "reply",
     "session",
     "session_deleted",
@@ -48,7 +62,14 @@ fn name(event: &BusEvent) -> &'static str {
         BusEvent::GoBack(_) => "go_back",
         BusEvent::Proof(_) => "proof",
         BusEvent::AgentSpent(..) => "agent_spent",
+        BusEvent::Forge(..) => "forge",
         BusEvent::Change(..) => "change",
+        BusEvent::QueueTask(_) => "queue_task",
+        BusEvent::QueueTaskRemoved(_) => "queue_task_removed",
+        BusEvent::QueueState(_) => "queue_state",
+        BusEvent::QueueMorning(_) => "queue_morning",
+        BusEvent::QueueRoutine(_) => "queue_routine",
+        BusEvent::QueueRoutineRemoved(_) => "queue_routine_removed",
     }
 }
 
@@ -89,7 +110,37 @@ fn one_of_each() -> Vec<BusEvent> {
         decision: PermissionDecision::AllowOnce,
         reason: None,
     };
+    let draft = QueueDraft::new(project.id, "Fix the rounding");
+    let mut queued = QueuedTask::new(draft.clone(), 1, now);
+    let nine = NaiveTime::from_hms_opt(9, 0, 0).unwrap();
+    let days = RoutineDays::On(Weekday::Mon);
+    let draft = RoutineDraft {
+        task: draft,
+        days,
+        clock: nine,
+    };
+    let routine = Routine::new(RoutineId::new(), draft, now);
+    queued.reason = Some(QueueReason::AfterTask(queued.id));
+    let facts = Facts {
+        runs: &[],
+        proofs: vec![proof.clone()],
+        private_files: vec![".env".to_owned()],
+        was_alone: true,
+        left_a_command: false,
+        changed_nothing: true,
+        said: Some("Two packages are old.".to_owned()),
+    };
+    let morning = Morning::of(&queued, facts, now);
+    let shop = Repo::at("git@github.com:harbor/app.git").unwrap();
+    let mut followed = Followed::found(&shop.pr(42), "feature/splits");
+    followed.lack = Some(Lack::Limited { until: Some(now) });
     vec![
+        BusEvent::QueueMorning(Arc::new(morning)),
+        BusEvent::QueueRoutineRemoved(routine.id),
+        BusEvent::QueueRoutine(Arc::new(routine)),
+        BusEvent::QueueTaskRemoved(queued.id),
+        BusEvent::QueueTask(Arc::new(queued)),
+        BusEvent::QueueState(Arc::new(QueueRules::default())),
         BusEvent::ProjectRemoved(project.id),
         BusEvent::Project(Arc::new(project)),
         BusEvent::Session(Arc::new(session)),
@@ -111,6 +162,7 @@ fn one_of_each() -> Vec<BusEvent> {
         })),
         BusEvent::Proof(Arc::new(proof)),
         BusEvent::AgentSpent(id, Arc::new(AgentSpent::default())),
+        BusEvent::Forge(id, Some(Arc::new(followed))),
         BusEvent::Change(id, Arc::new(SessionChange::Model("Opus".to_owned()))),
         BusEvent::SessionDeleted(id),
     ]
@@ -178,6 +230,8 @@ fn a_new_word_inside_a_known_event_is_no_breakdown() {
         ("reply", "/of/decision", json!("allow_for_an_hour")),
         ("checkpoint", "/of/1/type", json!("folded")),
         ("change", "/of/1/type", json!("painted")),
+        ("queue_task", "/of/step", json!("dreaming")),
+        ("queue_task", "/of/reason", json!({ "why": "rain" })),
     ];
     for (kind, place, word) in news {
         let mut said = of(kind);

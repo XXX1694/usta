@@ -13,8 +13,7 @@ use crate::{ids, look, text_size};
 
 type Label = fn() -> &'static str;
 
-const BESIDE_CANCEL: [(Label, Label); 13] = [
-    (say::about::copy_and_open_github, say::common::copy_details),
+const BESIDE_CANCEL: [(Label, Label); 12] = [
     (
         say::projects::choose_another_folder_dots,
         say::projects::add_it_anyway,
@@ -97,7 +96,7 @@ fn three_buttons_stay_inside_their_dialog_whatever_they_say(cx: &mut TestAppCont
         });
         let room = layout::ALERT_WIDTH.px() - space::S6 * 2.;
         let left = (px(880.) - room) / 2.;
-        for tongue in [Tongue::English, Tongue::Russian] {
+        for tongue in Tongue::ALL {
             let _here = here(tongue);
             for (answer, other) in BESIDE_CANCEL {
                 let said = (answer(), other());

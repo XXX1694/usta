@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use ade_core::time;
 use ade_terminal::{SpawnOptions, Terminal};
 use chrono::TimeDelta;
@@ -12,6 +14,7 @@ const AT_ONCE: TimeDelta = TimeDelta::seconds(2);
 struct NotShown {
     terminal: Option<Terminal>,
     is_ours: bool,
+    host: Option<Arc<ade_host::Link>>,
 }
 
 impl NotShown {
@@ -22,7 +25,12 @@ impl NotShown {
 
 impl Drop for NotShown {
     fn drop(&mut self) {
-        if let Some(terminal) = self.terminal.as_ref().filter(|_| self.is_ours) {
+        let stays = self
+            .host
+            .as_ref()
+            .is_some_and(|it| it.are_all_left_working());
+        let is_to_end = self.is_ours && !stays;
+        if let Some(terminal) = self.terminal.as_ref().filter(|_| is_to_end) {
             terminal.ends();
         }
     }
@@ -31,11 +39,12 @@ impl Drop for NotShown {
 impl TerminalView {
     pub(super) fn pump(seat: Seat, options: SpawnOptions, cx: &mut Context<Self>) -> Task<()> {
         let spawn = cx.background_spawn(async move {
-            let is_ours = !seat.was_found();
+            let (is_ours, host) = (!seat.was_found(), seat.host());
             let (terminal, events) = seat.opens(options).await?;
             let terminal = NotShown {
                 terminal: Some(terminal),
                 is_ours,
+                host,
             };
             Ok::<_, String>((terminal, events))
         });

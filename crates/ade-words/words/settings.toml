@@ -50,6 +50,14 @@ ru = "Нажимать и печатать тоже, без вопросов"
 en = "Start, open, read, tap, type, swipe, capture. Drawing never asks. Agents started from now on"
 ru = "Запуск, чтение экрана, нажатия, ввод, жесты, снимки. Рисунки не спрашивают никогда. Действует для новых агентов"
 
+[asks_before_final]
+en = "Ask before what cannot be undone"
+ru = "Спрашивать о необратимом"
+
+[a_script_gets_around]
+en = "A script can still get around it"
+ru = "Скрипт может это обойти"
+
 [look]
 en = "Look"
 ru = "Вид"
@@ -182,6 +190,14 @@ ru = "Обычно"
 [roomy]
 en = "Roomy"
 ru = "Просторно"
+
+[status_bar]
+en = "Status bar"
+ru = "Полоса внизу"
+
+[what_the_bar_says]
+en = "The branch, the agents, the limits and the version"
+ru = "Ветка, агенты, лимиты и версия"
 
 [language]
 en = "Language"
@@ -357,3 +373,46 @@ ru = "{size} старше 30 дней"
 with = ["size"]
 en = "Copies from before updates take {size} more."
 ru = "Копии перед обновлениями занимают ещё {size}."
+
+[small_jobs]
+en = "Small jobs on a local model"
+ru = "Мелочи на локальной модели"
+
+[small_jobs_what]
+en = "Ollama on this Mac names sessions, drafts commits and sums up. Nothing leaves the Mac."
+ru = "Ollama на этом Mac называет сессии, пишет черновик коммита и сводку. С Mac ничего не уходит."
+
+[local_model]
+en = "Model"
+ru = "Модель"
+
+[pick_a_model]
+en = "Choose a model"
+ru = "Выберите модель"
+
+[looking_for_ollama]
+en = "Looking for Ollama"
+ru = "Ищу Ollama"
+
+[no_ollama]
+en = "Ollama does not answer on port {port}. Everything works as before."
+ru = "Ollama не отвечает на порту {port}. Всё работает как раньше."
+with = ["port"]
+
+[no_local_models]
+en = "Ollama has no model on this Mac yet"
+ru = "У Ollama на этом Mac ещё нет моделей"
+
+[goes_to_a_cloud]
+en = "Not offered, it goes to a cloud: {names}"
+ru = "Не предлагаем, уходит в облако: {names}"
+with = ["names"]
+
+[only_this_mac]
+en = "OLLAMA_HOST names another machine. Usta calls only the model on this Mac."
+ru = "В OLLAMA_HOST другая машина. Usta зовёт только модель на этом Mac."
+
+[said_by_a_local_model]
+en = "{text} · local model"
+ru = "{text} · локальная модель"
+with = ["text"]

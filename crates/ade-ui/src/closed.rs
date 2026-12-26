@@ -3,10 +3,11 @@ use std::sync::OnceLock;
 
 use gpui_kit::{Action, KeyBinding, Menu, MenuItem};
 
+use crate::ids;
 use crate::shortcuts::Command;
 
 const HOST: &str = "USTA_HOST";
-const ON: &str = "1";
+const OFF: &str = "0";
 
 thread_local! {
     static IS_RELEASED: Cell<bool> = const { Cell::new(!cfg!(debug_assertions)) };
@@ -17,7 +18,7 @@ thread_local! {
 pub enum Part {
     Code,
     Links,
-    Host,
+    Schedule,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -36,26 +37,52 @@ const NOTHING: Behind = Behind {
     scenes: &[],
 };
 
+const OF_THE_LINKS: &[&str] = &[
+    ids::SERVICES,
+    ids::SERVICES_ALL,
+    ids::CONNECTIONS_HEAD,
+    ids::ADD_A_LOG,
+    ids::TASK_LINK,
+];
+const OF_THE_SCHEDULE: &[&str] = &[ids::NEW_TASK_DAYS];
+const OF_THE_PRS: &[&str] = &[
+    "pr-failed",
+    "pr-green",
+    "pr-talk",
+    "pr-merged",
+    "pr-form",
+    "road",
+];
+
 impl Part {
-    pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Host];
+    pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Schedule];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Links => !IS_RELEASED.get(),
-            Part::Host => is_asked_for(),
+            Part::Code | Part::Schedule => !IS_RELEASED.get(),
+            Part::Links => true,
         }
     }
 
     pub fn behind(self) -> Behind {
         match self {
-            Part::Code | Part::Links | Part::Host => NOTHING,
+            Part::Links => Behind {
+                marks: OF_THE_LINKS,
+                scenes: OF_THE_PRS,
+                ..NOTHING
+            },
+            Part::Schedule => Behind {
+                marks: OF_THE_SCHEDULE,
+                ..NOTHING
+            },
+            Part::Code => NOTHING,
         }
     }
 }
 
-fn is_asked_for() -> bool {
-    static ASKED: OnceLock<bool> = OnceLock::new();
-    *ASKED.get_or_init(|| std::env::var_os(HOST).is_some_and(|value| value == ON))
+pub(crate) fn agents_outlive_the_window() -> bool {
+    static SHUT: OnceLock<bool> = OnceLock::new();
+    !*SHUT.get_or_init(|| std::env::var_os(HOST).is_some_and(|value| value == OFF))
 }
 
 pub fn as_in_a_release<R>(look: impl FnOnce() -> R) -> R {
@@ -178,9 +205,8 @@ mod tests {
     fn a_release_opens_no_part_that_is_not_ready() {
         assert!(Part::Code.is_open() && Part::Links.is_open());
         as_in_a_release(|| {
-            for part in Part::ALL {
-                assert!(!part.is_open(), "{part:?}");
-            }
+            assert!(!Part::Code.is_open(), "the editor is not ready");
+            assert!(Part::Links.is_open(), "this one is ready");
         });
         assert!(Part::Code.is_open(), "and only while it looks");
     }

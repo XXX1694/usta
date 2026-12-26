@@ -17,6 +17,8 @@ mod join;
 mod lease;
 mod leftover;
 mod limit;
+mod listing;
+mod made;
 mod merge;
 mod only_here;
 mod passing;
@@ -40,6 +42,7 @@ mod seen;
 mod since;
 mod snag;
 mod snapshot;
+mod staged;
 mod taken_out;
 mod undo;
 mod usage;
@@ -65,27 +68,35 @@ pub use include::{
 };
 pub use lease::Holders;
 pub use limit::Limit;
+pub use listing::{files_of, ignored_among};
+pub use made::{Made, Since, commits_made};
 pub use merge::MergeOutcome;
 pub use only_here::{OnlyHere, Own};
 pub use passing::{Passing, passing};
 pub use pool::{MOST_FOR_A_PERSON, Pool, Slot};
-pub use ports::{Lent, free_ports_of_the_gone, port_env, port_of, port_to_run};
-pub use private::{is_private, read_secrets, secrets_in, secrets_of};
-pub use pull::{Brought, bring_in, bring_in_a_stranger, bring_in_within};
+pub use ports::{Lent, Ports, free_ports_of_the_gone, port_env, port_of, port_to_run};
+pub use private::{
+    Unkept, is_private, read_secrets, secrets_ignored, secrets_in, secrets_of, secrets_unkept,
+};
+pub use pull::{
+    Brought, bring_in, bring_in_a_stranger, bring_in_the_base, bring_in_within, fetch_own_branch,
+};
 pub use rehouse::rehouse;
 pub use remote::{
     compare_url, has_met_origin, has_origin, home_page, origin_address, push, restore_origin,
     set_origin,
 };
+pub use repo::root_of;
 pub use revert::{Reverted, restore, revert_hunk};
 pub use run::isolate;
 pub use seed::cache_env;
-pub use seen::{Committed, Seen, commit_seen};
-pub use since::{paths_since, stands_at};
+pub use seen::{Committed, Seen, commit_seen, is_a_secret};
+pub use since::{is_in_the_history, newer_there, paths_since, stands_at, subjects_since};
 pub use snag::{Snag, snag, untrusted_folder};
 pub use snapshot::{
     ChangeKind, FileStatus, Snapshot, ahead_of, default_branch, free_branch, has_commits,
     is_repository, snapshot,
 };
+pub use staged::{ToCommit, to_commit};
 pub use taken_out::TakenOut;
 pub use watch::{Watch, watch};

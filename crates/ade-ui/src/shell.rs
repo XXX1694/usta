@@ -8,6 +8,7 @@ use gpui_kit::{
 };
 
 use crate::ages;
+use crate::bar::{self, Around, Bar};
 use crate::board::{self, BoardPage};
 use crate::carried;
 use crate::cockpit::{CenterView, Change, Cockpit, PanelWanted, Trouble};
@@ -17,7 +18,7 @@ use crate::demo;
 use crate::fault;
 use crate::field;
 use crate::hints;
-use crate::home;
+use crate::home::{self, Home};
 use crate::ids;
 use crate::kept::{kept, side_panel};
 use crate::layout_memory;
@@ -38,6 +39,7 @@ mod columns;
 mod drops;
 mod holds;
 mod notes;
+mod parts;
 mod remembers;
 mod slide;
 mod way_back;
@@ -47,7 +49,9 @@ use slide::{Halves, Slides};
 
 pub struct Shell {
     cockpit: Entity<Cockpit>,
+    home: Entity<Home>,
     sidebar: Entity<Sidebar>,
+    bar: Entity<Bar>,
     session: Entity<SessionView>,
     beside: Entity<SessionView>,
     beside_focus: FocusHandle,
@@ -67,7 +71,7 @@ pub struct Shell {
     kept_widths: (Pixels, Pixels),
     notifier: Notifier,
     _ages: Task<()>,
-    _subscriptions: [Subscription; 11],
+    _subscriptions: [Subscription; 12],
 }
 
 impl Shell {
@@ -158,14 +162,23 @@ impl Shell {
             Self::lets_go_of_command(window, cx),
             Self::leads_back_to_the_search(&cockpit, window, cx),
             Self::follows_the_keyboard_beside(&beside_focus, window, cx),
+            Self::keeps_the_keyboard(window, cx),
             cx.subscribe(&cockpit, |this, _, wanted: &PanelWanted, cx| {
                 this.shows_the_panel_window(wanted.types, cx);
             }),
         ];
         let ages = ages::kept_fresh(&cockpit, &sidebar, cx);
+        let around = Around {
+            sidebar: sidebar.clone(),
+            session: session.clone(),
+            services: panel.read(cx).services().clone(),
+        };
+        let bar = cx.new(|cx| Bar::new(cockpit.clone(), around, cx));
         Self {
+            home: cx.new(|_| Home::new(cockpit.clone())),
             cockpit,
             sidebar,
+            bar,
             session,
             beside,
             beside_focus,
@@ -188,34 +201,6 @@ impl Shell {
             _subscriptions: subscriptions,
         }
     }
-
-    pub fn cockpit(&self) -> &Entity<Cockpit> {
-        &self.cockpit
-    }
-
-    pub fn sidebar(&self) -> &Entity<Sidebar> {
-        &self.sidebar
-    }
-
-    pub fn session(&self) -> &Entity<SessionView> {
-        &self.session
-    }
-
-    pub fn panel(&self) -> &Entity<Panel> {
-        &self.panel
-    }
-
-    pub fn project(&self) -> &Entity<ProjectView> {
-        &self.project
-    }
-
-    pub fn chronicle(&self) -> &Entity<Chronicle> {
-        &self.chronicle
-    }
-
-    pub fn board(&self) -> &Entity<BoardPage> {
-        &self.board
-    }
 }
 
 impl Render for Shell {
@@ -228,7 +213,7 @@ impl Render for Shell {
         let reads = view.commit_read().is_some();
         let fit = view.fit();
         let reads_here = reads && !fit.panel;
-        let maximized = in_session && !reads && view.terminal_maximized();
+        let maximized = in_session && !reads && view.panel_is_whole();
         let widest = self.widest_panel(cx);
         if fit.panel {
             self.size_revealed_panel(widest, window, cx);
@@ -246,7 +231,8 @@ impl Render for Shell {
         };
         let panel_width = widths.panel.min(widest);
         let panel = fit.panel.then_some(panel_width);
-        let page = (shown, view.shown_session(), view.stands_alone());
+        let is_alone = view.stands_alone() || view.team_is_whole();
+        let page = (shown, view.shown_session(), is_alone);
         let wide = (widths.sidebar, panel_width);
         let moving = self.slides.follow(page, fit, wide, window, cx);
         let dividers = Slides::dividers(&moving);
@@ -279,6 +265,7 @@ impl Render for Shell {
         }
         let landing = in_session.then(|| self.landing(cx)).flatten();
         let shut = self.cockpit.read(cx).fault_of_history();
+        let is_at_home = shown == CenterView::Home && !reads_here && shut.is_none();
         let center = if let Some(shut) = shut {
             fault::alone(shut, &self.cockpit, cx).into_any_element()
         } else if reads_here {
@@ -298,13 +285,19 @@ impl Render for Shell {
             let by_the_mouse = !window.last_input_was_keyboard();
             let is_free = left_the_chat || by_the_mouse || window.focused(cx).is_none();
             let is_free = is_free && !window.has_active_dialog(cx);
-            home::home(&self.cockpit, is_free, window, cx)
+            home::placed(&self.home, is_free, cx)
         };
         let foot = match in_session {
             true => self.session.read(cx).foot_height(),
             false => Pixels::ZERO,
         };
         let backdrop = (!zones.is_empty()).then(|| field::field(zones, foot, live, window, cx));
+        let running = match shown {
+            _ if in_session || reads_here => None,
+            CenterView::Settings => settings::running_head(&self.cockpit, window, cx),
+            CenterView::Project(_) => self.project.read(cx).running_head(cx),
+            _ => None,
+        };
         let theme = cx.theme();
         let head = (!in_session && !reads_here).then(|| {
             column_head::column_head(
@@ -313,7 +306,8 @@ impl Render for Shell {
                 column_head::row(&self.cockpit, space::S3, true, window, cx)
                     .when(shown == CenterView::Board, |row| {
                         row.child(board::way_back(&self.cockpit, cx))
-                    }),
+                    })
+                    .children(running),
                 cx,
             )
         });
@@ -322,9 +316,13 @@ impl Render for Shell {
             false => Side::Top,
         };
         let [aside, beside] = moving;
+        let page = self.cockpit.read(cx).page_focus().clone();
         let center = v_flex()
             .relative()
             .size_full()
+            .when(!is_at_home, |center| {
+                center.child(div().absolute().size_0().track_focus(&page))
+            })
             .children(head)
             .child(
                 div()
@@ -380,8 +378,8 @@ impl Render for Shell {
                         ),
                 ),
             )
-            .children(fault::strip(&self.cockpit, cx))
             .children(demo::strip(cx))
+            .children(bar::placed(&self.bar, window, cx))
             .children(release::frame(window, cx))
     }
 }

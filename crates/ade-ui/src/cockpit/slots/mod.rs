@@ -116,7 +116,7 @@ impl Cockpit {
                 })
                 .min(ade_git::MOST_FOR_A_PERSON),
             hooks: self.hooks.clone(),
-            store: self.store.clone(),
+            ports: self.lender(),
         })
     }
 
@@ -130,6 +130,7 @@ impl Cockpit {
             .map(|session| session.id)
             .chain(busy)
             .chain(self.slots.arriving.iter().copied())
+            .chain(self.state.queue().keep_their_copies())
             .map(|id| id.to_string())
             .collect();
         Holders::now(in_use)
@@ -161,6 +162,14 @@ impl Cockpit {
         }
     }
 
+    pub(super) fn session_to_come(&mut self, project: ProjectId) -> SessionId {
+        *self.slots.coming.entry(project).or_default()
+    }
+
+    pub(super) fn takes_the_place_to_come(&mut self, project: ProjectId) -> SessionId {
+        self.slots.coming.remove(&project).unwrap_or_default()
+    }
+
     pub fn review_worktrees(&mut self, project: ProjectId, measure: bool, cx: &mut Context<Self>) {
         let Some(yard) = self.yard(project) else {
             return;
@@ -169,7 +178,7 @@ impl Cockpit {
             return;
         }
         let in_use = self.holders(cx);
-        let coming = *self.slots.coming.entry(project).or_default();
+        let coming = self.session_to_come(project);
         let problem = self.slots.problems.get(&project);
         let passing = problem.and_then(Problem::passing);
         let wants_room = problem.is_some_and(Problem::wants_room);
@@ -220,8 +229,7 @@ impl Cockpit {
             return false;
         }
         self.slots.problems.remove(&wanted.project);
-        let coming = self.slots.coming.remove(&wanted.project);
-        let session = coming.unwrap_or_default();
+        let session = self.takes_the_place_to_come(wanted.project);
         self.slots.preparing = Some((wanted.project, session));
         self.slots.arriving.insert(session);
         let (branch, from) = (wanted.branch.trim().to_owned(), wanted.from);

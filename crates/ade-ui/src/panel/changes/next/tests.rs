@@ -1,5 +1,8 @@
+use ade_core::forge::{Followed, Gate, Joins, Outcome, PrState, Repo, Review};
+use ade_core::time;
 use ade_git::{ChangeKind, FileDiff, FileStatus, Snapshot};
 use ade_words::{Tongue, here};
+use serde_json::json;
 
 use super::*;
 
@@ -20,7 +23,9 @@ fn view() -> GitView {
         unmerged: 0,
         remote: true,
         server: None,
+        repo: None,
         under_way: None,
+        made: Vec::new(),
     }
 }
 
@@ -248,4 +253,74 @@ fn files_that_still_change_are_told_so() {
     assert_eq!(foot.next, Some(Next::Commit));
     let discards = foot.others.contains(&Other::DiscardAll);
     assert!(!discards, "nothing is taken from under an agent at work");
+}
+
+fn followed(checks: Outcome, state: PrState) -> PrLine {
+    let id = Repo::at("git@github.com:harbor/app.git").unwrap().pr(42);
+    let check = json!({ "name": "test", "outcome": checks });
+    let seen = json!({
+        "id": id, "url": id.page(), "title": "Coupons", "state": state, "is_draft": false,
+        "head": "a1b2c3d4e5f6", "branch": "coupons", "base": "main", "from_a_fork": false,
+        "joins": Joins::Yes, "gate": Gate::Open, "review": Review::NotNeeded, "checks": [check],
+        "changed_at": "2026-12-24T17:39:09Z",
+    });
+    let mut followed = Followed::found(&id, "coupons");
+    followed.seen = Some(serde_json::from_value(seen).unwrap());
+    PrLine::of(&followed, time::now()).unwrap()
+}
+
+fn beside(view: &GitView, pr: PrLine) -> Foot {
+    Foot::of(view, true, false).with(Some(pr), view)
+}
+
+#[test]
+fn a_pr_takes_the_line_once_nothing_here_comes_before_it() {
+    let _english = here(Tongue::English);
+    let failed = || followed(Outcome::Failed, PrState::Open);
+    let there = sent(with(3), 0, 0);
+    let foot = beside(&there, failed());
+    assert_eq!(foot.line, "PR 42: test failed");
+    assert_eq!(foot.next, Some(Next::Pr(PrStep::SeeWhatFailed)));
+    assert_eq!(foot.others, [Other::Pr(PrOther::OpenPage), Other::Merge]);
+    assert_eq!(foot.over, None);
+    for (view, line, next) in [
+        (edited(sent(with(3), 0, 0)), "1 file", Next::Commit),
+        (
+            sent(with(3), 0, 1),
+            "The server has 1 newer commit",
+            Next::Get,
+        ),
+        (sent(with(3), 2, 0), "2 commits to push", Next::Push),
+        (conflicted(), "1 file conflicts", Next::SeeConflicts),
+    ] {
+        let foot = beside(&view, failed());
+        assert_eq!((foot.line.as_str(), foot.next), (line, Some(next)));
+        assert_eq!(foot.over.as_deref(), Some("PR 42: test failed"), "{line}");
+        assert_eq!(foot.pr, None);
+    }
+}
+
+#[test]
+fn a_merged_pr_ends_the_work_unless_it_went_on() {
+    let _english = here(Tongue::English);
+    let merged = || followed(Outcome::Passed, PrState::Merged);
+    let branch_is_gone = with(3);
+    let foot = beside(&branch_is_gone, merged());
+    assert_eq!(foot.line, "PR 42 merged");
+    assert_eq!(foot.next, Some(Next::Pr(PrStep::EndSession)));
+    let mut went_on = sent(with(4), 1, 0);
+    went_on.snapshot.head = Some("9f8e7d".to_owned());
+    let foot = beside(&went_on, merged());
+    assert_eq!((foot.next, foot.over), (Some(Next::Push), None));
+    let foot = beside(&edited(sent(with(3), 0, 0)), merged());
+    assert_eq!(foot.next, Some(Next::Commit));
+    assert_eq!(foot.over.as_deref(), Some("PR 42 merged"));
+}
+
+#[test]
+fn without_a_pr_the_foot_is_what_it_was() {
+    let view = sent(with(3), 0, 0);
+    let foot = Foot::of(&view, false, false);
+    assert_eq!(foot.clone().with(None, &view), foot);
+    assert_eq!(foot.next, Some(Next::OpenPr));
 }

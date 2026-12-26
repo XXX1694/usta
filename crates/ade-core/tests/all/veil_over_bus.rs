@@ -3,8 +3,9 @@ use std::sync::Arc;
 
 use ade_core::veil::Values;
 use ade_core::{
-    AgentStatus, BusEvent, Cause, EventBus, PermissionDecision, SessionChange, Store, TaskSession,
-    TraceEvent, TraceKind, TracePayload, Trouble, UserReply, spawn_recorder,
+    AgentStatus, BusEvent, Cause, EventBus, PermissionDecision, ProjectId, QueueDraft, QueueReason,
+    QueuedTask, SessionChange, Store, TaskCheck, TaskSession, TraceEvent, TraceKind, TracePayload,
+    Trouble, UserReply, spawn_recorder, time,
 };
 use serde_json::json;
 use tempfile::TempDir;
@@ -87,6 +88,13 @@ async fn the_store_never_holds_the_mark() {
             assert!(!holds, "{} holds {secret}", place.display());
         }
     }
+    assert!(
+        store
+            .find_spoken("USTA_LEAK_7f3a9c", 20)
+            .unwrap()
+            .is_empty()
+    );
+    assert!(!store.find_spoken("server", 20).unwrap().is_empty());
     let kept = store.session(session.id).unwrap().unwrap();
     assert_eq!(kept.project_root, session.project_root);
     assert_eq!(kept.prompt, "use <key>");
@@ -107,6 +115,34 @@ fn what_a_person_answers_goes_to_the_agent_as_it_is() {
         panic!("the reply was not heard");
     };
     assert!(format!("{reply:?}").contains(MARK));
+}
+
+#[test]
+fn what_an_agent_reads_in_a_file_for_it_is_told_without_its_contents() {
+    let (bus, folder) = hiding();
+    let session = TaskSession::new("Shop", "", folder.path());
+    let mut heard = bus.subscribe();
+    let file = format!("/data/given/{}/log-of-db.txt", session.id);
+    let line = "ERROR no route to db";
+    for payload in [
+        TracePayload::Tool {
+            tool: "Read".to_owned(),
+            input: json!({ "file_path": file }),
+            output: Some(line.to_owned()),
+            status: Default::default(),
+        },
+        TracePayload::Command {
+            command: format!("cat '{file}'"),
+            exit_code: Some(0),
+            output: line.to_owned(),
+        },
+    ] {
+        let event = trace(&session, "Read the log of db", payload);
+        bus.publish(BusEvent::Trace(Arc::new(event)));
+        let told = format!("{:?}", heard.try_recv().unwrap());
+        assert!(told.contains("log-of-db.txt"), "{told}");
+        assert!(!told.contains(line), "{told}");
+    }
 }
 
 #[test]
@@ -159,4 +195,25 @@ fn what_a_window_changes_at_the_host_is_hidden_on_its_way_and_in_the_session() {
         panic!("the move was not heard");
     };
     assert_eq!(*moved, root);
+}
+
+#[test]
+fn why_a_task_failed_is_hidden_and_what_the_person_wrote_is_not() {
+    let (bus, _folder) = hiding();
+    let mut heard = bus.queue(|_| true);
+    let draft = QueueDraft {
+        check: TaskCheck::Own(format!("curl -H {MARK}")),
+        ..QueueDraft::new(ProjectId::new(), format!("use {MARK}"))
+    };
+    let mut task = QueuedTask::new(draft, 0, time::now());
+    task.reason = Some(QueueReason::Setup(format!("bad key {MARK}")));
+    bus.publish(BusEvent::QueueTask(Arc::new(task.clone())));
+    let Some(BusEvent::QueueTask(told)) = heard.try_recv() else {
+        panic!("the task was not heard");
+    };
+    assert_eq!(
+        told.reason,
+        Some(QueueReason::Setup("bad key <key>".to_owned()))
+    );
+    assert_eq!((&told.text, &told.check), (&task.text, &task.check));
 }

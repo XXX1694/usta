@@ -55,6 +55,7 @@ pub struct Chronicle {
     pub(super) books: Vec<Book>,
     pub(super) opened: Option<Opened>,
     pub(super) heard: usize,
+    pub(super) pretended: usize,
     _cockpit: Subscription,
 }
 
@@ -68,6 +69,7 @@ impl Chronicle {
             books: Vec::new(),
             opened: None,
             heard: 0,
+            pretended: 0,
             _cockpit: follows,
         }
     }
@@ -101,6 +103,10 @@ impl Chronicle {
 
     pub(super) fn shown(&self) -> Option<&Book> {
         self.book(self.project?)
+    }
+
+    pub(crate) fn has_a_fault(&self) -> bool {
+        matches!(self.page(), Some(Page::Failed(_)))
     }
 
     pub(crate) fn page(&self) -> Option<Page> {
@@ -212,6 +218,9 @@ impl Chronicle {
             return;
         };
         if self.book(project).is_some_and(|book| book.root == root) {
+            if demo::is_here(cx) {
+                self.hears_the_demo(project, cx);
+            }
             self.look_again(project, cx);
             return;
         }

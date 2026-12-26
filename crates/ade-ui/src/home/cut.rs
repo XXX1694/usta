@@ -10,12 +10,6 @@ pub(super) struct Cut {
     pub(super) hidden: usize,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Face {
-    Words,
-    Code,
-}
-
 fn folded(text: &str, wraps: &[Vec<usize>], most: usize) -> Cut {
     let total: usize = wraps.iter().map(|wraps| wraps.len() + 1).sum();
     let (mut shown, mut lines) = (String::new(), 0);
@@ -41,24 +35,19 @@ fn folded(text: &str, wraps: &[Vec<usize>], most: usize) -> Cut {
     }
 }
 
-pub(super) fn cut(
-    text: &str,
-    face: Face,
-    most: usize,
-    width: Pixels,
-    window: &Window,
-    cx: &App,
-) -> Cut {
+pub(super) fn cut(text: &str, most: usize, width: Pixels, window: &Window, cx: &App) -> Cut {
     let mut style = window.text_style();
-    let (family, size) = match face {
-        Face::Words => (cx.theme().font_family.clone(), face::BODY),
-        Face::Code => (cx.theme().mono_font_family.clone(), face::META),
-    };
-    style.font_family = family;
+    style.font_family = cx.theme().mono_font_family.clone();
     style.font_weight = FontWeight::NORMAL;
     let run = style.to_run(text.len());
     let system = window.text_system();
-    let shaped = system.shape_text(text.to_owned().into(), size.px(), &[run], Some(width), None);
+    let shaped = system.shape_text(
+        text.to_owned().into(),
+        face::META.px(),
+        &[run],
+        Some(width),
+        None,
+    );
     let wraps: Vec<Vec<usize>> = match &shaped {
         Ok(lines) => lines
             .iter()

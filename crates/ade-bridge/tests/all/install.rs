@@ -48,7 +48,7 @@ fn a_project_without_settings_gets_every_hook_and_no_status_line() {
             script.display()
         )]
     );
-    assert_eq!(written["hooks"]["Stop"][0]["hooks"][0]["timeout"], 3_660);
+    assert_eq!(written["hooks"]["Stop"][0]["hooks"][0]["timeout"], 43_260);
     assert_eq!(
         written["hooks"]["Stop"][0]["hooks"][0]["async"],
         Value::Null
@@ -77,6 +77,26 @@ fn a_project_without_settings_gets_every_hook_and_no_status_line() {
         edits["hooks"][0]["command"],
         forwarder.command("guard", "PreToolUse")
     );
+    let rest = &written["hooks"]["PreToolUse"][3];
+    assert_eq!(rest["hooks"], json!([rest["hooks"][0]]));
+    assert_eq!(rest["hooks"][0]["async"], Value::Null);
+    assert_eq!(
+        rest["hooks"][0]["command"],
+        forwarder.command("guard", "PreToolUse")
+    );
+    let matcher = rest["matcher"].as_str().unwrap();
+    let passed = matcher.strip_prefix("^(?!(").unwrap();
+    let passed = passed.strip_suffix(")$)").unwrap();
+    let passed: Vec<&str> = passed.split('|').collect();
+    for tool in ["Bash", "Write", "Read", "AskUserQuestion", "ExitPlanMode"] {
+        assert!(
+            passed.contains(&tool),
+            "{tool} is held twice or for nothing"
+        );
+    }
+    for tool in ["WebFetch", "Artifact", "mcp__github__merge_pull_request"] {
+        assert!(!passed.contains(&tool), "{tool} never reaches the guard");
+    }
     assert_eq!(
         written["hooks"]["SessionStart"][0]["hooks"][0]["async"],
         true
@@ -84,6 +104,10 @@ fn a_project_without_settings_gets_every_hook_and_no_status_line() {
     assert!(written.get("statusLine").is_none());
     let given: Value = serde_json::from_str(&installer.for_one_session()).unwrap();
     assert_eq!(given["statusLine"], ours(home.path()));
+    assert_eq!(
+        given["disableAllHooks"], false,
+        "no repository turns the guard off"
+    );
     assert_eq!(installer.health(project.path()), Health::Installed);
     assert!(!project.path().join(".claude/settings.json").exists());
 }
@@ -123,7 +147,7 @@ fn settings_the_user_already_has_are_kept_in_place_and_come_back_on_removal() {
     assert_eq!(commands(&merged, "Stop")[0], "say done");
     assert_eq!(commands(&merged, "Stop").len(), 2);
     assert_eq!(commands(&merged, "PreToolUse")[0], "./guard.sh");
-    assert_eq!(commands(&merged, "PreToolUse").len(), 4);
+    assert_eq!(commands(&merged, "PreToolUse").len(), 5);
     assert_eq!(installer.health(project.path()), Health::Installed);
 
     installer.remove(project.path()).unwrap();

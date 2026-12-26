@@ -7,7 +7,8 @@ use crate::asks::{Asks, Listener};
 use crate::boundary::Boundary;
 use crate::color::Palette;
 use crate::grid_size::GridSize;
-use crate::input::InputModes;
+use crate::input::{InputModes, encode_paste};
+use crate::reading::{Reading, Screen};
 use crate::replay;
 use crate::screen::{self, CellPoint, Scroll, SelectionKind};
 use crate::snapshot::{self, Snapshot};
@@ -112,6 +113,14 @@ impl Emulator {
 
     pub fn lines(&self) -> Vec<String> {
         screen::lines(&self.term)
+    }
+
+    pub fn is_free_for_a_message(&self) -> bool {
+        Screen::of(&self.lines()).reading() != Reading::Asks
+    }
+
+    pub fn pasted(&self, text: &str) -> Vec<u8> {
+        encode_paste(text, self.modes())
     }
 
     pub fn whole_text(&self) -> String {

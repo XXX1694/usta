@@ -2,6 +2,7 @@ use ade_core::{AgentStatus, TaskSession, Timeline, TimelineItem};
 
 use super::Turn;
 use crate::cockpit::{Awaited, Cockpit, Link};
+use crate::forge::PrMood;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Around {
@@ -13,6 +14,7 @@ pub struct Around {
     pub turn: Turn,
     pub is_clean: bool,
     pub approved: Vec<String>,
+    pub pr: Option<(PrMood, String)>,
 }
 
 impl Around {
@@ -27,8 +29,8 @@ impl Around {
         let has_rested = !is_asked && !session.main_agent_works();
         let turn = timeline.filter(|_| has_rested);
         let turn = turn.map(|timeline| cockpit.turns().of(session.id, timeline));
-        let is_clean = cockpit.git_of(session).is_some()
-            && session.diff.files == 0
+        let is_clean = session.diff.files == 0
+            && cockpit.git_of(session).is_some()
             && !cockpit.has_new_commits(session);
         let approved = session.project_id.map(|id| cockpit.approved_checks(id));
         let approved = approved.unwrap_or_default().iter();
@@ -41,6 +43,7 @@ impl Around {
             turn: turn.unwrap_or_default(),
             is_clean,
             approved: approved.map(|check| check.name.clone()).collect(),
+            pr: cockpit.pr_told(session.id),
         }
     }
 }

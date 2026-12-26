@@ -36,6 +36,7 @@ fn whole(events: Vec<TraceEvent>) -> LastPage {
 
 impl Cockpit {
     pub fn use_store(&mut self, store: Arc<Store>, cx: &mut Context<Self>) {
+        self.read_the_prs(Arc::clone(&store), cx);
         self.pen = Some(Pen::Own(Arc::clone(&store)));
         self.store = Some(store);
         self.read_unsent(cx);
@@ -127,6 +128,7 @@ impl Cockpit {
     }
 
     pub(super) fn load_history(&mut self, id: SessionId, cx: &mut Context<Self>) {
+        self.learn_the_points(id, cx);
         let Some(store) = self.store.clone() else {
             return;
         };
@@ -301,8 +303,16 @@ impl Cockpit {
         cx.notify();
     }
 
-    fn is_at_a_host(&self) -> bool {
+    pub(crate) fn has_its_history(&self) -> bool {
+        self.store.is_some()
+    }
+
+    pub(crate) fn is_at_a_host(&self) -> bool {
         self.pen.as_ref().is_some_and(Pen::is_at_the_host)
+    }
+
+    pub(crate) fn has_a_queue(&self) -> bool {
+        self.is_at_a_host() || !self.state.queue().tasks().is_empty()
     }
 
     fn shows_something_of(&self, id: SessionId) -> bool {

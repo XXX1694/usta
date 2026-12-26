@@ -1,9 +1,11 @@
 use ade_core::SessionId;
 use ade_words as say;
-use gpui_kit::{Context, FocusHandle};
+use gpui_kit::{App, Context, FocusHandle};
 
 use super::{CenterView, Cockpit, HomeKey};
+use crate::demo;
 use crate::look::shelf;
+use crate::tips::{self, Tip};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PanelTab {
@@ -12,6 +14,12 @@ pub enum PanelTab {
     Preview,
     Terminal,
     Team,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Chapter {
+    Usage,
+    Usta,
 }
 
 impl PanelTab {
@@ -38,9 +46,13 @@ impl Cockpit {
         self.open_session(id, cx);
     }
 
-    pub fn panel_tabs(&self) -> impl Iterator<Item = PanelTab> + use<> {
-        let has_a_team = self.team_of_the_panel().is_some();
-        let is_there = move |tab: &PanelTab| *tab != PanelTab::Team || has_a_team;
+    pub fn panel_tabs(&self, cx: &App) -> impl Iterator<Item = PanelTab> + use<> {
+        let (has_a_team, is_a_demo) = (self.team_of_the_panel().is_some(), demo::is_here(cx));
+        let is_there = move |tab: &PanelTab| match tab {
+            PanelTab::Team => has_a_team,
+            PanelTab::Terminal => !is_a_demo,
+            PanelTab::Changes | PanelTab::Preview => true,
+        };
         PanelTab::ALL.into_iter().filter(is_there)
     }
 
@@ -67,8 +79,11 @@ impl Cockpit {
     }
 
     pub fn open_session(&mut self, id: SessionId, cx: &mut Context<Self>) {
-        if self.state.session(id).is_none() {
+        let Some(session) = self.state.session(id) else {
             return;
+        };
+        if self.selected != Some(id) && HomeKey::of(session) == HomeKey::NeedsYou {
+            tips::followed(Tip::NextNeedsYou, cx);
         }
         if self.turns_to(id) {
             self.terminal_maximized = false;
@@ -97,13 +112,21 @@ impl Cockpit {
     }
 
     pub fn show_usage(&mut self, cx: &mut Context<Self>) {
-        self.leads_to_usage = true;
+        self.show_a_chapter(Chapter::Usage, cx);
+    }
+
+    pub fn show_the_version(&mut self, cx: &mut Context<Self>) {
+        self.show_a_chapter(Chapter::Usta, cx);
+    }
+
+    fn show_a_chapter(&mut self, chapter: Chapter, cx: &mut Context<Self>) {
+        self.leads_to = Some(chapter);
         self.show_settings(cx);
         cx.notify();
     }
 
-    pub(crate) fn leads_to_usage(&mut self) -> bool {
-        std::mem::take(&mut self.leads_to_usage)
+    pub(crate) fn leads_to(&mut self) -> Option<Chapter> {
+        self.leads_to.take()
     }
 
     pub fn listed_sessions(&self) -> Vec<SessionId> {
@@ -145,7 +168,7 @@ impl Cockpit {
                 .filter(|id| {
                     self.state
                         .session(*id)
-                        .is_some_and(|session| HomeKey::of(session) == key)
+                        .is_some_and(|session| self.state.section_of(session) == key)
                 })
                 .collect()
         };

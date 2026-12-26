@@ -2,8 +2,7 @@ use ade_git::Halfway;
 use ade_words as say;
 
 use crate::cockpit::GitView;
-
-const ORIGIN: &str = "origin/";
+use crate::forge::{PrLine, PrOther, PrStep};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Next {
@@ -14,6 +13,7 @@ pub(super) enum Next {
     Merge,
     SeeConflicts,
     BeginBranch,
+    Pr(PrStep),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,6 +25,7 @@ pub(super) enum Other {
     Terminal,
     AskToResolve,
     DiscardAll,
+    Pr(PrOther),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,15 +33,8 @@ pub(super) struct Foot {
     pub(super) line: String,
     pub(super) next: Option<Next>,
     pub(super) others: Vec<Other>,
-}
-
-fn is_on_a_copy_of_its_own(view: &GitView) -> bool {
-    let snapshot = &view.snapshot;
-    let own = snapshot
-        .branch
-        .as_ref()
-        .map(|branch| format!("{ORIGIN}{branch}"));
-    own.is_some() && snapshot.upstream == own
+    pub(super) pr: Option<PrLine>,
+    pub(super) over: Option<String>,
 }
 
 fn unfinished(what: Halfway) -> &'static str {
@@ -61,14 +55,16 @@ impl Foot {
             line: line.into(),
             next: None,
             others: Vec::new(),
+            pr: None,
+            over: None,
         }
     }
 
-    fn does(line: impl Into<String>, next: Next, others: Vec<Other>) -> Self {
+    pub(super) fn does(line: impl Into<String>, next: Next, others: Vec<Other>) -> Self {
         Self {
-            line: line.into(),
             next: Some(next),
             others,
+            ..Self::stands(line)
         }
     }
 
@@ -76,6 +72,60 @@ impl Foot {
         Self {
             others,
             ..Self::stands(line)
+        }
+    }
+
+    pub(super) fn with(self, pr: Option<PrLine>, view: &GitView) -> Self {
+        let head = view.snapshot.head.as_deref();
+        let Some(pr) = pr.filter(|pr| pr.is_about(head)) else {
+            return self;
+        };
+        let is_settled = match self.next {
+            None => view.under_way.is_none(),
+            Some(Next::Push) => pr.is_over,
+            Some(next) => matches!(next, Next::OpenPr | Next::Merge),
+        };
+        if !is_settled {
+            return Self {
+                over: Some(pr.line),
+                ..self
+            };
+        }
+        let here = self.others.into_iter().chain(match self.next {
+            Some(Next::Merge) => Some(Other::Merge),
+            _ => None,
+        });
+        let here = here.filter(|other| !matches!(other, Other::OpenPr | Other::Push));
+        let others = pr.others.iter().copied().map(Other::Pr).chain(here);
+        Self {
+            line: pr.line.clone(),
+            next: pr.step.map(Next::Pr),
+            others: others.collect(),
+            pr: Some(pr),
+            over: None,
+        }
+    }
+
+    pub(super) fn also(mut self, others: Vec<PrOther>, may_not_merge: bool) -> Self {
+        if self.pr.is_none() {
+            return self;
+        }
+        let these = others.into_iter().map(Other::Pr);
+        self.others.splice(0..0, these);
+        if may_not_merge && matches!(self.next, Some(Next::Pr(PrStep::Merge { .. }))) {
+            self.next = None;
+        }
+        self
+    }
+
+    pub(super) fn on_the_sheet(self, gives: Option<PrStep>) -> Self {
+        let sees = [PrStep::SeeWhatFailed, PrStep::SeeComments].map(Next::Pr);
+        match (self.next, gives) {
+            (Some(next), Some(gives)) if sees.contains(&next) => Self {
+                next: Some(Next::Pr(gives)),
+                ..self
+            },
+            _ => self,
         }
     }
 
@@ -91,7 +141,7 @@ impl Foot {
             return Self::offers(unfinished(what), vec![Other::Terminal]);
         }
         let has_a_branch = snapshot.branch.is_some() && snapshot.head.is_some();
-        let own_copy = is_on_a_copy_of_its_own(view);
+        let own_copy = view.is_on_a_copy_of_its_own();
         let on_base = view.base.is_none() || view.on_base();
         let commits = view.unmerged as usize;
         let unsent = match (own_copy, on_base) {

@@ -1,6 +1,6 @@
 mod edge;
 
-pub use edge::{Edge, closing_since, left, opened, turned_at};
+pub use edge::{Edge, closing_since, left, opened, turned_at, words_shown};
 
 use std::collections::HashMap;
 use std::hash::Hash;
@@ -87,6 +87,10 @@ pub fn glides() -> Transition {
     Transition::new(OPENS).ease(|share| opened(OPENS.mul_f32(share)))
 }
 
+pub fn come(passed: Duration) -> f32 {
+    ease_out(passed.as_secs_f32() / motion::WORDS_COME.as_secs_f32())
+}
+
 pub fn risen<E: Styled>(element: E, shown: f32) -> E {
     element
         .relative()
@@ -99,12 +103,16 @@ pub fn entering(element: impl IntoElement, id: ElementId, cx: &App) -> AnyElemen
     entering_in(motion::WORDS_COME, body, id, cx)
 }
 
+pub fn eased(length: Duration) -> Animation {
+    Animation::new(length).with_easing(ease_out)
+}
+
 pub fn entering_in(length: Duration, body: Div, id: ElementId, cx: &App) -> AnyElement {
     if cx.reduce_motion() {
         return body.relative().into_any_element();
     }
-    let comes = Animation::new(length).with_easing(ease_out);
-    body.with_animation(id, comes, risen).into_any_element()
+    body.with_animation(id, eased(length), risen)
+        .into_any_element()
 }
 
 #[derive(Clone)]

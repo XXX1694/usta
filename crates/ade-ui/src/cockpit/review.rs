@@ -32,6 +32,7 @@ pub enum GitAction {
     Push,
     OpenPr,
     Get,
+    GetTheBase(String),
     BringIn(Box<GitAction>),
     JoinIn(Box<GitAction>),
     SetServer(String),
@@ -164,6 +165,9 @@ impl Cockpit {
         action: GitAction,
         cx: &mut Context<Self>,
     ) -> bool {
+        if self.pretends(session, &action, cx) {
+            return true;
+        }
         let known = self.state.session(session);
         let seen = known.and_then(|session| self.git_of(session)).cloned();
         let (Some(root), Some(seen)) = (self.git_root_of(session), seen) else {
@@ -215,6 +219,9 @@ impl Cockpit {
             self.refresh_git(&root, cx);
         }
         self.look_at_the_ground(cx);
+        if let Some(shown) = self.shown_session() {
+            self.look_at_the_pr_again(shown);
+        }
         cx.notify();
     }
 

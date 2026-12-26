@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use ade_core::{AgentKind, Cause, SessionId, TaskSession, time};
+use ade_core::{AgentKind, Cause, SessionId, TaskSession, UserReply, time};
 use chrono::{DateTime, Utc};
 use gpui_kit::{App, Context, Task};
 
@@ -19,6 +19,10 @@ pub enum Wait {
     SignIn,
     Reset,
     Answer,
+}
+
+pub(crate) fn is_announced(text: &str) -> bool {
+    !text.starts_with(NEVER_ANNOUNCED)
 }
 
 impl Wait {
@@ -45,11 +49,19 @@ fn is_answered(session: &TaskSession, sent: &Sent) -> bool {
 }
 
 impl Cockpit {
+    pub fn reply(&self, reply: UserReply) -> bool {
+        match &self.bus {
+            Some(bus) => {
+                bus.publish_reply(reply);
+                true
+            }
+            None => false,
+        }
+    }
+
     pub(super) fn expect_an_answer(&mut self, id: SessionId, text: &str, cx: &mut Context<Self>) {
         let is_told = self.state.session(id).is_some_and(|session| {
-            session.agent == AgentKind::Claude
-                && !session.main_agent_works()
-                && !text.starts_with(NEVER_ANNOUNCED)
+            session.agent == AgentKind::Claude && !session.main_agent_works() && is_announced(text)
         });
         if !is_told {
             return;

@@ -1,16 +1,19 @@
 mod apart;
 pub(crate) mod changes;
 mod live;
+pub(crate) mod new_tab;
 mod outputs;
 mod preview;
 mod run_control;
 mod runtime;
+pub(crate) mod services;
 mod terminal;
 mod verification;
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
+use std::time::Instant;
 
 use ade_core::{SessionId, Surface, TaskSession};
 use ade_words as say;
@@ -19,14 +22,17 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EntityId, Subscription, Window, div};
 
 use self::outputs::{FileView, Outputs};
+pub use self::services::ServicesView;
 use crate::cockpit::{Change, Cockpit, PanelTab, ShowFile};
 use crate::column_head::{self, Rule};
 use crate::ids;
 use crate::kept::kept;
+use crate::motion::{now, risen};
 use crate::segmented::{Segment, segmented_within};
 use crate::session::SessionView;
 use crate::team::TeamView;
-use crate::tokens::space;
+use crate::tokens::motion::WORDS_COME;
+use crate::tokens::{ease_out, space};
 use crate::widgets::quiet;
 
 pub struct Panel {
@@ -38,8 +44,11 @@ pub struct Panel {
     watched: Option<(EntityId, Subscription)>,
     live: Option<live::Live>,
     review: changes::ReviewState,
+    shown: Option<PanelTab>,
+    turned: Option<Instant>,
     team: Entity<TeamView>,
-    _subscriptions: [Subscription; 5],
+    services: Entity<ServicesView>,
+    _subscriptions: [Subscription; 6],
 }
 
 impl Panel {
@@ -50,10 +59,13 @@ impl Panel {
         cx: &mut Context<Self>,
     ) -> Self {
         let team = cx.new(|cx| TeamView::new(cockpit.clone(), session.clone(), cx));
+        let services = cx.new(|cx| ServicesView::new(cockpit.clone(), session.clone(), cx));
         let observer = cx.observe_in(&cockpit, window, |this, _, window, cx| {
             this.keep_drafts_per_session(window, cx);
             this.name_the_commit(window, cx);
+            this.rests_when_nobody_looks(cx);
             this.follow_the_acts(cx);
+            this.follow_the_checks(cx);
             this.follow_device(window, cx);
             cx.notify();
         });
@@ -74,9 +86,11 @@ impl Panel {
                         this.review.forget(removed);
                     }
                     Change::Committed(session) => this.committed(session, window, cx),
+                    Change::PrMade(session) => this.review.lets_the_form_go(session),
                     _ => {}
                 },
             );
+        let turned = cx.subscribe(&services, |_, _, _: &services::Turned, cx| cx.notify());
         let wanted = cx.subscribe(&cockpit, |this, _, file: &ShowFile, cx| {
             this.review.wanted = Some(file.clone());
             cx.notify();
@@ -90,9 +104,27 @@ impl Panel {
             watched: None,
             live: None,
             review: changes::ReviewState::new(window, cx),
+            shown: None,
+            turned: None,
             team,
-            _subscriptions: [observer, chat, changes, docks, wanted],
+            services,
+            _subscriptions: [observer, chat, changes, docks, wanted, turned],
         }
+    }
+
+    fn comes(&mut self, tab: PanelTab, window: &Window, cx: &App) -> f32 {
+        let now = now(cx);
+        let before = self.shown.replace(tab);
+        if before != Some(tab) {
+            self.turned = before.map(|_| now);
+        }
+        let turned = self.turned.filter(|_| !cx.reduce_motion());
+        let passed = turned.map(|turned| now.saturating_duration_since(turned));
+        let Some(passed) = passed.filter(|passed| *passed < WORDS_COME) else {
+            return 1.0;
+        };
+        window.request_animation_frame();
+        ease_out(passed.as_secs_f32() / WORDS_COME.as_secs_f32())
     }
 
     fn watch_run(&mut self, cx: &mut Context<Self>) {
@@ -120,6 +152,7 @@ impl Panel {
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.look_while_shown(surface, cx);
             cockpit.knock_while_shown(page, cx);
+            cockpit.look_for_services(shown, cx);
         });
     }
 
@@ -138,6 +171,7 @@ impl Panel {
         content: Option<u64>,
         cx: &mut Context<Self>,
     ) {
+        self.folds_a_file(session, &path, content.is_none(), cx);
         match content {
             Some(content) => self.viewed.insert((session, path), content),
             None => self.viewed.remove(&(session, path)),
@@ -149,6 +183,10 @@ impl Panel {
 impl Panel {
     pub fn team(&self) -> &Entity<TeamView> {
         &self.team
+    }
+
+    pub fn services(&self) -> &Entity<ServicesView> {
+        &self.services
     }
 
     fn edited_files(&mut self, session: &TaskSession, cx: &App) -> Rc<Vec<Rc<FileView>>> {
@@ -178,7 +216,9 @@ impl Render for Panel {
             return quiet(say::panel::no_session_open(), cx).into_any_element();
         };
         let tab = view.panel_tab();
-        let all: Rc<[PanelTab]> = view.panel_tabs().collect();
+        let comes = self.comes(tab, window, cx);
+        let view = self.cockpit.read(cx);
+        let all: Rc<[PanelTab]> = view.panel_tabs(cx).collect();
         let selected = all
             .iter()
             .position(|known| *known == tab)
@@ -186,15 +226,14 @@ impl Render for Panel {
         let at_work = self.team.read(cx).at_work(cx);
         let tells_the_team = tab == PanelTab::Team;
         let timeline = view.state().timeline(session.id);
-        let changed = match view.git_of(&session) {
-            Some(git) => git.files.len(),
-            None if tab == PanelTab::Changes => self.outputs.files(&session, timeline).len(),
-            None => self.outputs.count(&session, timeline),
-        };
         let tabs = self.cockpit.clone();
         let pick = Rc::clone(&all);
         let body = match tab {
-            PanelTab::Changes => changes::changes(self, &session, cx),
+            PanelTab::Changes => {
+                let changes = changes::changes(self, &session, cx);
+                self.goes_on_moving(window, cx);
+                changes
+            }
             PanelTab::Preview => {
                 let told = self.outputs.told(&session, timeline);
                 preview::preview(self, &session, &told.steps, &told.checks, (&*window, &*cx))
@@ -207,11 +246,8 @@ impl Render for Panel {
             ids::PANEL_TABS,
             all.iter().map(|tab| {
                 let (count, ink) = match tab {
-                    PanelTab::Changes => (changed, theme.muted_foreground),
                     PanelTab::Team if !tells_the_team => (at_work, theme.muted_foreground),
-                    PanelTab::Team | PanelTab::Preview | PanelTab::Terminal => {
-                        (0, theme.muted_foreground)
-                    }
+                    _ => (0, theme.muted_foreground),
                 };
                 Segment::new(tab.label())
                     .counted(count, ink)
@@ -226,25 +262,36 @@ impl Render for Panel {
             (&*window, &**cx),
         );
         let view = self.cockpit.read(cx);
-        let row = if view.terminal_maximized() {
+        let row = if view.panel_is_whole() {
             column_head::row(&self.cockpit, space::S5, true, window, cx).gap(space::S5)
         } else if view.panel_is_apart() {
             h_flex().pl(column_head::lights_room(window)).pr(space::S3)
         } else {
             h_flex().pl(space::S5).pr(space::S3)
         };
-        let way = (!view.terminal_maximized()).then(|| self.way_apart(cx));
+        let way = (!view.panel_is_whole()).then(|| self.way_apart(cx));
+        let back = view
+            .team_is_whole()
+            .then(|| self.team.read(cx).way_back(cx));
         let whose = self.whose_it_is(&session, cx);
         let air = whose.is_none().then(|| div().flex_1());
+        let row = match back.flatten() {
+            Some(back) => row.child(back),
+            None => row.child(head).children(air).children(whose).children(way),
+        };
+        let page = div().id(ids::PANEL_BODY).flex_1().min_h_0().child(body);
         v_flex()
             .size_full()
             .child(column_head::column_head(
                 ids::PANEL_HEAD,
                 Rule::Open,
-                row.child(head).children(air).children(whose).children(way),
+                row,
                 cx,
             ))
-            .child(div().id(ids::PANEL_BODY).flex_1().min_h_0().child(body))
+            .child(match comes < 1.0 {
+                true => risen(page, comes),
+                false => page,
+            })
             .into_any_element()
     }
 }

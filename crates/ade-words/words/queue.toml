@@ -1,0 +1,730 @@
+[title]
+en = "Queue"
+ru = "Очередь"
+
+[in_the_queue]
+with = ["n: count"]
+en = { one = "{n} in the queue", other = "{n} in the queue" }
+ru = { one = "{n} в очереди", few = "{n} в очереди", many = "{n} в очереди" }
+
+[so_many_in_the_queue]
+with = ["n: spelled"]
+en = { one = "{^n} in the queue.", other = "{^n} in the queue." }
+ru = { one = "{^n} в очереди.", few = "{^n} в очереди.", many = "{^n} в очереди." }
+
+[add]
+en = "Add a task"
+ru = "Добавить задачу"
+
+[pause]
+en = "Pause"
+ru = "Пауза"
+
+[go_on]
+en = "Go on"
+ru = "Продолжить"
+
+[continue_the_queue]
+en = "Continue the queue"
+ru = "Продолжить очередь"
+
+[spend_too]
+en = "Spend them too"
+ru = "Потратить запас"
+
+[keep_again]
+en = "Keep them again"
+ru = "Снова беречь"
+
+[start_now]
+en = "Start now"
+ru = "Начать"
+
+[remove]
+en = "Remove"
+ru = "Убрать"
+
+[removed]
+en = "Removed."
+ru = "Убрана."
+
+[undo]
+en = "Undo"
+ru = "Отменить"
+
+[stop]
+en = "Stop"
+ru = "Остановить"
+
+[again]
+en = "Queue again"
+ru = "Поставить снова"
+
+[at_once]
+en = "Tasks at once"
+ru = "Задач сразу"
+
+[keep_back]
+en = "Keep back of my plan"
+ru = "Беречь от моего плана"
+
+[nothing_kept_back]
+en = "Nothing"
+ru = "Ничего"
+
+[percent]
+with = ["share"]
+en = "{share}%"
+ru = "{share}%"
+
+[host_was_down]
+en = "Usta did not run for a while. The tasks are kept."
+ru = "Какое-то время Usta не работала. Задачи на месте."
+
+[paused]
+en = "Paused."
+ru = "Пауза."
+
+[paused_with_so_many]
+with = ["n: spelled"]
+en = { one = "Paused. {^n} task finishes what it began.", other = "Paused. {^n} tasks finish what they began." }
+ru = { one = "Пауза. {^n} задача закончит начатое.", few = "Пауза. {^n} задачи закончат начатое.", many = "Пауза. {^n} задач закончат начатое." }
+
+[paused_by]
+with = ["why"]
+en = "Paused: {why}"
+ru = "Пауза: {why}"
+
+[limit_until]
+with = ["at"]
+en = "The limit is used up. The queue goes on at {at}."
+ru = "Лимит исчерпан. Очередь продолжит в {at}."
+
+[limit]
+en = "The limit is used up. The queue goes on after the reset."
+ru = "Лимит исчерпан. Очередь продолжит после сброса."
+
+[reserve_until]
+with = ["used", "kept", "at"]
+en = "{used}% used. The last {kept}% are yours, the queue goes on at {at}."
+ru = "Израсходовано {used}%. Последние {kept}% ваши, очередь продолжит в {at}."
+
+[reserve]
+with = ["used", "kept"]
+en = "{used}% used. The last {kept}% are yours."
+ru = "Израсходовано {used}%. Последние {kept}% ваши."
+
+[spends_until]
+with = ["kept", "at"]
+en = "Spending your {kept}% until {at}."
+ru = "Тратит ваши {kept}% до {at}."
+
+[battery]
+en = "Battery under 20%. New tasks wait for the power."
+ru = "Батарея ниже 20%. Новые задачи ждут питания."
+
+[asked_many]
+with = ["n: spelled"]
+en = { one = "{^n} task waits for you. New ones start after your answers.", other = "{^n} tasks wait for you. New ones start after your answers." }
+ru = { one = "{^n} задача ждёт вас. Новые начнутся после ваших ответов.", few = "{^n} задачи ждут вас. Новые начнутся после ваших ответов.", many = "{^n} задач ждут вас. Новые начнутся после ваших ответов." }
+
+[not_known_yet]
+en = "How much is used is not known yet. One task goes first and tells."
+ru = "Расход пока не известен. Первая задача его покажет."
+
+[used_of_five_hours]
+with = ["used", "stops"]
+en = "{used}% of the 5-hour limit used. The queue stops at {stops}%."
+ru = "Израсходовано {used}% пятичасового лимита. Очередь остановится на {stops}%."
+
+[used_of_the_week]
+with = ["used", "stops"]
+en = "{used}% of the weekly limit used. The queue stops at {stops}%."
+ru = "Израсходовано {used}% недельного лимита. Очередь остановится на {stops}%."
+
+[next]
+en = "next, when a place is free"
+ru = "следующая, когда освободится место"
+
+[places]
+en = "when a place is free"
+ru = "когда освободится место"
+
+[after_good]
+with = ["name"]
+en = "after “{name}” works out"
+ru = "если выйдет «{name}»"
+
+[after_any]
+with = ["name"]
+en = "after “{name}” ends"
+ru = "когда закончится «{name}»"
+
+[after_a_gone_one]
+en = "after the task before it"
+ru = "после предыдущей задачи"
+
+[at_time]
+with = ["at"]
+en = "at {at}"
+ru = "в {at}"
+
+[folder_busy]
+en = "when the project folder is free"
+ru = "когда освободится папка проекта"
+
+[see_above]
+en = "waits, see above"
+ru = "ждёт, см. выше"
+
+[no_space_yet]
+en = "needs 15 GB free on this Mac"
+ru = "нужно 15\u00A0ГБ свободного места"
+
+[late]
+with = ["at"]
+en = "was due at {at}"
+ru = "должна была начаться в {at}"
+
+[late_somehow]
+en = "was due earlier"
+ru = "должна была начаться раньше"
+
+[preparing]
+en = "getting its worktree ready"
+ru = "готовит рабочую копию"
+
+[starting]
+en = "starting"
+ru = "запускается"
+
+[working]
+en = "working"
+ru = "работает"
+
+[checking]
+en = "checking the work"
+ru = "проверяет работу"
+
+[in_the_terminal]
+en = "Answer in the terminal"
+ru = "Ответьте в терминале"
+
+[trust]
+en = "Do you trust this folder?"
+ru = "Доверяете этой папке?"
+
+[sign_in]
+en = "Not signed in"
+ru = "Вход не выполнен"
+
+[permission]
+en = "Asks for permission"
+ru = "Просит разрешения"
+
+[question]
+en = "Has a question"
+ru = "Задаёт вопрос"
+
+[plan]
+en = "Shows its plan"
+ru = "Показывает план"
+
+[after_the_limit_at]
+with = ["at"]
+en = "goes on at {at}, after the limit"
+ru = "продолжит в {at}, после лимита"
+
+[after_the_limit]
+en = "goes on after the limit"
+ru = "продолжит после лимита"
+
+[model_limit_at]
+with = ["model", "at"]
+en = "waits for the {model} limit, {at}"
+ru = "ждёт лимит {model}, {at}"
+
+[model_limit]
+with = ["model"]
+en = "waits for the {model} limit"
+ru = "ждёт лимит {model}"
+
+[stopped_at_reserve_until]
+with = ["at"]
+en = "stopped at your reserve, goes on at {at}"
+ru = "остановилась у вашего запаса, продолжит в {at}"
+
+[stopped_at_reserve]
+en = "stopped at your reserve"
+ru = "остановилась у вашего запаса"
+
+[not_checked]
+en = "Finished, not checked."
+ru = "Закончена, не проверена."
+
+[asks_in_words]
+en = "Finished with a question."
+ru = "Закончена вопросом."
+
+[no_copy]
+en = "The worktree was not made."
+ru = "Рабочая копия не создана."
+
+[folder_gone]
+en = "The folder of the project is gone."
+ru = "Папки проекта больше нет."
+
+[setup_failed]
+en = "The setup of the project failed."
+ru = "Подготовка проекта не прошла."
+
+[no_space]
+en = "No room left on this Mac."
+ru = "На Mac кончилось место."
+
+[no_hooks]
+en = "Usta could not connect to this project."
+ru = "Usta не смогла подключиться к проекту."
+
+[not_heard]
+en = "The agent did not take the task."
+ru = "Агент не принял задачу."
+
+[tests_failed]
+en = "Tests failed after 3 tries."
+ru = "Тесты не прошли за 3 попытки."
+
+[checks_failed]
+with = ["name"]
+en = "{name} failed after 3 tries."
+ru = "Проверка {name} не прошла за 3 попытки."
+
+[some_checks_failed]
+with = ["names"]
+en = "{names} failed after 3 tries."
+ru = "Проверки {names} не прошли за 3 попытки."
+
+[checks_not_run]
+with = ["name"]
+en = "Could not check: {name} did not start."
+ru = "Не удалось проверить: {name} не запустилось."
+
+[by_person]
+en = "You stopped it."
+ru = "Вы остановили."
+
+[crash_again]
+en = "Stopped: Claude Code closed twice."
+ru = "Остановлена: Claude Code закрылся дважды."
+
+[happened_twice]
+with = ["what"]
+en = "Stopped, it happened twice: {what}"
+ru = "Остановлена, это случилось дважды: {what}"
+
+[circles]
+with = ["what"]
+en = "Stopped, it went in circles: {what}"
+ru = "Остановлена, ходила по кругу: {what}"
+
+[silent]
+en = "Stopped after 30 min of silence."
+ru = "Остановлена: 30 минут тишины."
+
+[limit_again]
+en = "Stopped: the limit ran out 6 times."
+ru = "Остановлена: лимит кончался 6 раз."
+
+[skipped_after]
+with = ["name"]
+en = "Skipped: “{name}” did not work out."
+ru = "Пропущена: «{name}» не вышла."
+
+[skipped]
+en = "Skipped: the task before it was removed."
+ru = "Пропущена: предыдущую задачу убрали."
+
+[number_spoken]
+with = ["at", "all", "name", "why", "project"]
+en = "{at} of {all}, {name}, {why}, {project}"
+ru = "{at} из {all}, {name}, {why}, {project}"
+
+[not_done]
+en = "The queue stays as it was"
+ru = "Очередь осталась прежней"
+
+[refused_begun]
+en = "The task has already begun."
+ru = "Задача уже началась."
+
+[refused_awaited]
+en = "Another task waits for this one."
+ru = "Эту задачу ждёт другая."
+
+[refused_empty]
+en = "A task needs words."
+ru = "Нужно написать, что сделать."
+
+[refused_no_check]
+en = "The check needs a command."
+ru = "Для проверки нужна команда."
+
+[refused_circle]
+en = "The tasks would wait for each other."
+ru = "Задачи ждали бы друг друга."
+
+[refused_unknown]
+en = "The task before it is not in the queue any more."
+ru = "Предыдущей задачи в очереди уже нет."
+
+[actions]
+en = "Task actions"
+ru = "Действия с задачей"
+
+[settings]
+en = "Queue settings"
+ru = "Настройки очереди"
+
+[earlier]
+en = "Move up"
+ru = "Выше"
+
+[later]
+en = "Move down"
+ru = "Ниже"
+
+[new_task]
+en = "New task"
+ru = "Новая задача"
+
+[change_task]
+en = "Change the task"
+ru = "Изменить задачу"
+
+[add_to_the_queue]
+en = "Add to the queue"
+ru = "Добавить в очередь"
+
+[save]
+en = "Save"
+ru = "Сохранить"
+
+[close]
+en = "Close"
+ru = "Закрыть"
+
+[to_check]
+en = "Check"
+ru = "Проверить"
+
+[checks_of_the_project]
+en = "The checks of the project"
+ru = "Проверки проекта"
+
+[own_command]
+en = "Your command"
+ru = "Своя команда"
+
+[no_check]
+en = "Nothing"
+ru = "Ничего"
+
+[to_start]
+en = "Start"
+ru = "Начать"
+
+[when_free]
+en = "When a place is free"
+ru = "Когда есть место"
+
+[after_above_good]
+en = "After the task above, if it works out"
+ru = "После предыдущей, если она выйдет"
+
+[after_above_any]
+en = "After the task above, in any case"
+ru = "После предыдущей в любом случае"
+
+[at_a_time]
+en = "At a time"
+ru = "В назначенное время"
+
+[where_it_works]
+en = "Where"
+ru = "Где"
+
+[copy_of_the_task_above]
+en = "The worktree of the task above"
+ru = "Копия предыдущей задачи"
+
+[which_agent]
+en = "Agent"
+ru = "Агент"
+
+[lid_and_power]
+en = "Leave the lid open and the power on, then the queue works all night."
+ru = "Оставьте крышку открытой, а питание включённым, тогда очередь проработает всю ночь."
+
+[looks_like_a_key]
+en = "This looks like a key. The agent gets it as written. Usta forgets it when the task is over."
+ru = "Похоже на ключ. Агент получит его как есть. Usta забудет его, когда задача закончится."
+
+[key_was_forgotten]
+en = "Usta forgot the key that stood at <key>. Write it in again."
+ru = "На месте <key> был ключ, Usta его забыла. Впишите его снова."
+
+[stops_with_a_plan]
+en = "It will stop with a plan and wait for you."
+ru = "Остановится на плане и будет ждать вас."
+
+[never_opened]
+en = "Claude was never opened in this project. It will ask whether you trust the folder, and the task will wait."
+ru = "Claude ещё не открывали в этом проекте. Он спросит о доверии к папке, и задача встанет."
+
+[never_opened_in]
+with = ["name"]
+en = "Claude was never opened in {name}. It will ask about trust, and its tasks will wait."
+ru = "В {name} Claude ещё не открывали. Он спросит о доверии, и задачи встанут."
+
+[open_it_now]
+en = "Open it now"
+ru = "Открыть сейчас"
+
+[nothing_is_checked]
+en = "Nothing will be checked, and the result will say so."
+ru = "Проверять нечем, в итоге так и будет сказано."
+
+[in_the_queue_now]
+en = "In the queue now"
+ru = "Сейчас в очереди"
+
+[and_more]
+with = ["n: count"]
+en = { one = "and {n} more", other = "and {n} more" }
+ru = { one = "и ещё {n}", few = "и ещё {n}", many = "и ещё {n}" }
+
+[not_added]
+en = "Not added, your text is here. Try again."
+ru = "Не добавлено, текст на месте. Попробуйте ещё раз."
+
+[refused_no_project]
+en = "Choose a project first."
+ru = "Сначала выберите проект."
+
+[refused_time]
+en = "Write the time like 02:00."
+ru = "Напишите время, например 02:00."
+
+[new_task_also]
+en = "queue, night, later, task"
+ru = "очередь, ночь, позже, задача"
+
+[like_a_check]
+en = "make test"
+ru = "make test"
+
+[checked]
+en = "Finished, the checks passed."
+ru = "Закончена, проверки прошли."
+
+[putting_together]
+en = "Putting it together…"
+ru = "Собирает итог…"
+
+[about_dollars]
+with = ["dollars"]
+en = "≈ ${dollars}"
+ru = "≈ ${dollars}"
+
+[away_and_spent]
+with = ["lasted", "dollars"]
+en = "{lasted}, about ${dollars}"
+ru = "{lasted}, около ${dollars}"
+
+[holds_a_secret]
+with = ["file"]
+en = "A commit holds {file}."
+ru = "В коммите лежит {file}."
+
+[left_a_command]
+en = "A command of it still ran when it ended."
+ru = "Когда она закончилась, её команда ещё работала."
+
+[went_on_after_the_limit]
+with = ["n: count"]
+en = { one = "Went on once after the limit.", other = "Went on {n} times after the limit." }
+ru = { one = "Продолжена {n} раз после лимита.", few = "Продолжена {n} раза после лимита.", many = "Продолжена {n} раз после лимита." }
+
+[went_on_after_a_fall]
+en = "Went on once after a crash."
+ru = "Продолжена один раз после сбоя."
+
+[shared_its_folder]
+en = "Another agent worked in the same folder."
+ru = "В той же папке работал другой агент."
+
+[changes_are_kept]
+en = "What it changed is kept."
+ru = "Её правки сохранены."
+
+[overnight]
+en = "Overnight"
+ru = "За ночь"
+
+[while_away]
+en = "While you were away"
+ru = "Пока вас не было,"
+
+[lately]
+en = "Lately"
+ru = "За последнее время"
+
+[so_many_are_checked]
+with = ["when", "done", "all", "checked"]
+en = "{when} {done} of {all} are done, {checked} checked."
+ru = "{when} готово {done} из {all}, проверено {checked}."
+
+[so_many_are_done]
+with = ["when", "done", "all"]
+en = "{when} {done} of {all} are done."
+ru = "{when} готово {done} из {all}."
+
+[nothing_is_done]
+with = ["when"]
+en = "{when} nothing got done."
+ru = "{when} ничего не закончено."
+
+[all_are_good]
+with = ["when", "all"]
+en = "{when} all {all} are done and checked."
+ru = "{when} закончены и проверены все {all}."
+
+[over_spoken]
+with = ["name", "result", "spent"]
+en = "{name}, {result} {spent}"
+ru = "{name}, {result} {spent}"
+
+[changed_nothing]
+en = "Finished, nothing was changed."
+ru = "Закончена, правок нет."
+
+[agent_says]
+with = ["words"]
+en = "The agent: {words}"
+ru = "Агент: {words}"
+
+[missed]
+with = ["at"]
+en = "Skipped: at {at} the Mac slept or Usta was closed."
+ru = "Пропущена: в {at} Mac спал или Usta была закрыта."
+
+[missed_times]
+with = ["n: count"]
+en = { one = "Skipped once: the Mac slept or Usta was closed.", other = "Skipped {n} times: the Mac slept or Usta was closed." }
+ru = { one = "Пропущена {n} раз: Mac спал или Usta была закрыта.", few = "Пропущена {n} раза: Mac спал или Usta была закрыта.", many = "Пропущена {n} раз: Mac спал или Usta была закрыта." }
+
+[still_went]
+with = ["at"]
+en = "Skipped: at {at} the run before it still went."
+ru = "Пропущена: в {at} ещё шёл прошлый запуск."
+
+[still_went_times]
+with = ["n: count"]
+en = { one = "Skipped once: the run before it still went.", other = "Skipped {n} times: the run before it still went." }
+ru = { one = "Пропущена {n} раз: ещё шёл прошлый запуск.", few = "Пропущена {n} раза: ещё шёл прошлый запуск.", many = "Пропущена {n} раз: ещё шёл прошлый запуск." }
+
+[on_a_schedule]
+en = "On a schedule"
+ru = "По расписанию"
+
+[on_weekdays]
+en = "on weekdays"
+ru = "по будням"
+
+[every_day]
+en = "every day"
+ru = "каждый день"
+
+[every_week]
+en = "every week"
+ru = "каждую неделю"
+
+[on_mondays]
+en = "on Mondays"
+ru = "по понедельникам"
+
+[on_tuesdays]
+en = "on Tuesdays"
+ru = "по вторникам"
+
+[on_wednesdays]
+en = "on Wednesdays"
+ru = "по средам"
+
+[on_thursdays]
+en = "on Thursdays"
+ru = "по четвергам"
+
+[on_fridays]
+en = "on Fridays"
+ru = "по пятницам"
+
+[on_saturdays]
+en = "on Saturdays"
+ru = "по субботам"
+
+[on_sundays]
+en = "on Sundays"
+ru = "по воскресеньям"
+
+[next_time]
+with = ["at", "often"]
+en = "{at}, {often}"
+ru = "{at}, {often}"
+
+[turned_off]
+with = ["days", "clock"]
+en = "off, {days} at {clock}"
+ru = "выключено, {days} в {clock}"
+
+[turn_on]
+en = "Turn on"
+ru = "Включить"
+
+[turn_off]
+en = "Turn off"
+ru = "Выключить"
+
+[run_now]
+en = "Run now"
+ru = "Запустить сейчас"
+
+[schedule_actions]
+en = "Schedule actions"
+ru = "Действия с расписанием"
+
+[schedule_spoken]
+with = ["name", "when", "project"]
+en = "On a schedule: {name}, {when}, {project}"
+ru = "По расписанию: {name}, {when}, {project}"
+
+[change_schedule]
+en = "Change the schedule"
+ru = "Изменить расписание"
+
+[put_on_a_schedule]
+en = "Put on a schedule"
+ru = "Поставить по расписанию"
+
+[first_run]
+with = ["at"]
+en = "First run: {at}. Each time in a new worktree. It starts without a window too, while the Mac is awake."
+ru = "Первый запуск: {at}. Каждый раз в новой рабочей копии. Начнётся и без окна, если Mac не спит."
+
+[schedule_holds_no_key]
+en = "There is a key in the text. A schedule is kept for long: take the key out."
+ru = "В тексте есть ключ. Расписание хранится долго: уберите ключ."
+
+[refused_still_goes]
+en = "Its last run still goes."
+ru = "Прошлый запуск ещё идёт."

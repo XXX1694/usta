@@ -1,16 +1,21 @@
+mod about;
 mod line;
 mod models;
 
 use ade_core::{AgentKind, SessionId, TaskSession};
 use ade_terminal::Command;
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 use line::launch_line;
 
-pub use line::{Conversation, tab_line};
+pub(crate) use about::is_an_agent;
+pub use about::{About, From, SETUP_TAB};
+pub use line::{Conversation, tab_line, told_to_the_lead};
 pub use models::pinned_models;
 
 pub const CLAUDE: &str = "claude";
+const GOES_ON_BY_ITSELF: &str = "autoContinueAtUsageLimit";
 pub const CODEX: &str = "codex";
 pub const OF_THE_SESSION: &str = "usta-names-the-session-here";
 
@@ -30,6 +35,8 @@ pub struct Kit {
     pub tools: Option<ToolKit>,
     #[serde(default)]
     pub compact_at: Option<u32>,
+    #[serde(default)]
+    pub pins: Vec<(String, String)>,
 }
 
 impl ToolKit {
@@ -48,6 +55,19 @@ impl Kit {
             status_line: None,
             tools: None,
             compact_at: None,
+            pins: Vec::new(),
+        }
+    }
+
+    pub fn for_the_queue(&self) -> Self {
+        let settings = self.status_line.as_deref().unwrap_or("{}");
+        let mut settings: Map<String, Value> = serde_json::from_str(settings).unwrap_or_default();
+        for off in [GOES_ON_BY_ITSELF, ade_bridge::NO_HOOKS_AT_ALL] {
+            settings.insert(off.to_owned(), Value::Bool(false));
+        }
+        Self {
+            status_line: Some(Value::Object(settings).to_string()),
+            ..self.clone()
         }
     }
 
@@ -123,5 +143,9 @@ mod tests {
             )
         );
         assert_eq!(read.resumes(&session, "x; rm -rf ~"), None);
+        for kit in [read, Kit::plain("/bin/zsh")] {
+            let line = &kit.for_the_queue().starts(&session).args[3];
+            assert!(line.contains(r#""disableAllHooks":false"#), "{line}");
+        }
     }
 }

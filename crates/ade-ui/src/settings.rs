@@ -5,28 +5,29 @@ use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, Entity, ScrollAnchor, ScrollHandle, TestSupportExt, Window,
-    div,
+    AnyElement, App, Div, ElementId, Entity, ScrollHandle, TestSupportExt, Window, div,
 };
 
+use self::leads::Anchors;
 use self::stepper::Stepper;
 use crate::choice::{Hang, Options, choice};
 use crate::cockpit::Cockpit;
+use crate::connections::connections;
 use crate::fault::{Notice, Pane};
-use crate::folio::measure;
 use crate::ids;
-use crate::key_caps::key_caps;
 use crate::page::{self, Aside, Leaf, Opening};
 use crate::prefs;
-use crate::shortcuts::{self, Command};
 use crate::sounds;
-use crate::tokens::{Type, size, space};
+use crate::tokens::space;
 use crate::words::Words as _;
 
 mod fonts;
 mod history;
+mod keys;
+mod leads;
 mod looks;
 mod projects;
+mod small;
 mod stepper;
 mod themes;
 mod usage;
@@ -80,48 +81,6 @@ fn motion_aside(chosen: Option<bool>) -> Aside {
         None => Aside::told(say::settings::follows_macos()),
         Some(_) => Aside::default(),
     }
-}
-
-fn shortcut(command: &Command, window: &Window, cx: &App) -> Option<Div> {
-    let caps = key_caps((command.action)().as_ref(), window, cx)?;
-    Some(
-        half()
-            .gap(space::S3)
-            .border_b_1()
-            .border_color(cx.theme().border)
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .type_body()
-                    .child(command.label),
-            )
-            .child(caps),
-    )
-}
-
-fn half() -> Div {
-    h_flex().flex_1().min_w_0().h(size::ROW_LG)
-}
-
-fn shortcuts_list(window: &Window, cx: &App) -> Div {
-    let palette = shortcuts::the_palette();
-    let mut left: Vec<Div> = [palette]
-        .iter()
-        .chain(&shortcuts::commands())
-        .filter_map(|command| shortcut(command, window, cx))
-        .collect();
-    let mut right = left.split_off(left.len().div_ceil(2)).into_iter();
-    let rows = left.into_iter().enumerate().map(|(at, first)| {
-        h_flex()
-            .id(ids::shortcut_row(at))
-            .w_full()
-            .gap(space::S6)
-            .child(first)
-            .child(right.next().unwrap_or_else(half))
-    });
-    v_flex().w_full().pt(measure::INDEX).children(rows)
 }
 
 fn new_sessions(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
@@ -191,22 +150,37 @@ fn claude_code(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
     page::section(
         leaf,
         say::settings::claude_code(),
-        [page::setting(
-            say::settings::device_tools,
-            Aside {
-                regret: Some(say::settings::device_tools_reach().into()),
-                told: Some(say::settings::device_tools_told().into()),
-            },
-            switch(
-                ids::SETTINGS_DEVICE_TOOLS,
-                say::settings::device_tools_spoken(),
-                chosen.allow_device_tools,
-                |prefs, on| {
-                    prefs.allow_device_tools = on;
+        [
+            page::setting(
+                say::settings::device_tools,
+                Aside {
+                    regret: Some(say::settings::device_tools_reach().into()),
+                    told: Some(say::settings::device_tools_told().into()),
                 },
+                switch(
+                    ids::SETTINGS_DEVICE_TOOLS,
+                    say::settings::device_tools_spoken(),
+                    chosen.allow_device_tools,
+                    |prefs, on| {
+                        prefs.allow_device_tools = on;
+                    },
+                ),
+                cx,
             ),
-            cx,
-        )],
+            page::setting(
+                say::settings::asks_before_final,
+                Aside::told(say::settings::a_script_gets_around()),
+                switch(
+                    ids::SETTINGS_ASKS_BEFORE_FINAL,
+                    say::settings::asks_before_final(),
+                    chosen.asks_before_final,
+                    |prefs, on| {
+                        prefs.asks_before_final = on;
+                    },
+                ),
+                cx,
+            ),
+        ],
         cx,
     )
 }
@@ -300,26 +274,24 @@ fn allowed_by_macos(cx: &App) -> Button {
         .on_click(|_, _, cx| cx.open_url(Pane::Notifications.address()))
 }
 
-fn comes_into_sight(chapter: &ScrollAnchor, window: &mut Window, cx: &mut App) {
-    let page = window.current_view();
-    chapter.scroll_to(window, cx);
-    window.on_next_frame(move |_, cx| cx.notify(page));
+fn scroll(window: &mut Window, cx: &mut App) -> ScrollHandle {
+    let scroll = window.use_keyed_state(ids::SETTINGS_SCROLL, cx, |_, _| ScrollHandle::new());
+    scroll.read(cx).clone()
+}
+
+pub fn running_head(
+    cockpit: &Entity<Cockpit>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<AnyElement> {
+    let scroll = scroll(window, cx);
+    page::running_head(cockpit, &scroll, say::settings::settings(), cx)
 }
 
 pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> AnyElement {
-    let scroll = window
-        .use_keyed_state(ids::SETTINGS_SCROLL, cx, |_, _| ScrollHandle::new())
-        .read(cx)
-        .clone();
-    let usage = window
-        .use_keyed_state(ids::SETTINGS_USAGE_CHAPTER, cx, |_, _| {
-            ScrollAnchor::for_handle(scroll.clone())
-        })
-        .read(cx)
-        .clone();
-    if cockpit.update(cx, |cockpit, _| cockpit.leads_to_usage()) {
-        comes_into_sight(&usage, window, cx);
-    }
+    let scroll = scroll(window, cx);
+    let anchors = Anchors::of(&scroll, window, cx);
+    anchors.follow(cockpit, &scroll, window, cx);
     let leaf = page::leaf(cockpit, cx);
     let chosen = prefs::current(cx);
     let title = Opening {
@@ -328,15 +300,17 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         under: None,
         actions: None,
     };
-    let problem = prefs::fault(cx)
-        .map(|fault| Notice::on_a_page(ids::SETTINGS_FAULT, fault, cockpit, leaf, cx));
-    let column = leaf
-        .column()
+    let problem =
+        prefs::fault(cx).map(|fault| Notice::on_a_page(ids::SETTINGS_FAULT, fault, cockpit, leaf));
+    let told = v_flex()
+        .w_full()
         .id(ids::SETTINGS)
         .child(page::opening(leaf, title))
         .children(problem)
         .child(new_sessions(leaf, &chosen, cx))
         .child(claude_code(leaf, &chosen, cx))
+        .children(connections(leaf, cockpit, cx))
+        .child(small::small(leaf, &chosen, window, cx))
         .child(looks::look(leaf, &chosen, cx))
         .child(terminal(leaf, &chosen, cx))
         .child(attention(leaf, &chosen, cx))
@@ -344,16 +318,21 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .child(
             usage::usage(leaf, cockpit, window, cx)
                 .id(ids::SETTINGS_USAGE_CHAPTER)
-                .anchor_scroll(Some(usage))
+                .anchor_scroll(Some(anchors.usage))
                 .test_support(),
         )
-        .child(usta::usta(leaf, cockpit, &chosen, window, cx))
+        .child(
+            usta::usta(leaf, cockpit, &chosen, window, cx)
+                .id(ids::SETTINGS_USTA_CHAPTER)
+                .anchor_scroll(Some(anchors.usta))
+                .test_support(),
+        )
         .child(page::chapter(
             leaf,
             say::settings::shortcuts(),
-            shortcuts_list(window, cx),
+            keys::list(&scroll, window, cx),
             cx,
         ))
         .test_support();
-    page::scrolled(ids::SETTINGS_SCROLL, &scroll, column, cx).into_any_element()
+    page::scrolled(ids::SETTINGS_SCROLL, &scroll, page::sheet(leaf, told), cx).into_any_element()
 }

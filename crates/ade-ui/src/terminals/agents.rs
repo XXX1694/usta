@@ -1,9 +1,13 @@
+use std::path::PathBuf;
+
 use ade_core::{AgentKind, ProjectId, SessionId, TaskSession};
 use ade_terminal::{Command, SpawnOptions};
 use gpui_kit::{App, Context, Entity, Window};
 
+use ade_bridge::HOOKS_STAY;
 use ade_bridge::readiness::{CliVersion, Installed};
-use ade_host::launch::pinned_models;
+use ade_host::launch::{Kit, pinned_models};
+use ade_host::wire::Outfit;
 
 use super::preset::{Host, Offer, Preset, ToolServer, agent_command, resume_command};
 use super::run::PUSH_TAB;
@@ -23,10 +27,12 @@ pub(super) enum Origin {
     },
     Preset(Preset),
     Line(&'static str),
+    Server(String),
+    Log(String),
 }
 
 impl Origin {
-    pub(super) fn tab_name(&self) -> &'static str {
+    pub(super) fn tab_name(&self) -> &str {
         match self {
             Origin::Agent { kind, .. } => Preset::ALL
                 .into_iter()
@@ -34,11 +40,12 @@ impl Origin {
                 .map_or("Agent", Preset::tab_name),
             Origin::Preset(preset) => preset.tab_name(),
             Origin::Line(name) => name,
+            Origin::Server(name) | Origin::Log(name) => name,
         }
     }
 
     pub(super) fn may_be_repeated(&self) -> bool {
-        !matches!(self, Origin::Line(PUSH_TAB))
+        !matches!(self, Origin::Line(PUSH_TAB) | Origin::Log(_))
     }
 
     pub(super) fn is_told_in_the_chat(&self) -> bool {
@@ -59,7 +66,7 @@ impl Origin {
         match self {
             Origin::Agent { kind, .. } => *kind == AgentKind::Claude,
             Origin::Preset(preset) => preset.agent() == AgentKind::Claude,
-            Origin::Line(_) => false,
+            Origin::Line(_) | Origin::Server(_) | Origin::Log(_) => false,
         }
     }
 }
@@ -96,6 +103,22 @@ impl Terminals {
         self.claude = version;
     }
 
+    pub fn outfit(&self, worktrees: PathBuf, cx: &App) -> Outfit {
+        let host = Host {
+            shell: &self.shell,
+            claude: &self.claude_program,
+            settings: self.status_line.as_deref(),
+        };
+        let runs = Origin::Preset(Preset::Claude);
+        let pins = self.pins(&runs);
+        let pins = pins.map(|(name, model)| ((*name).to_owned(), (*model).to_owned()));
+        let kit = Kit {
+            pins: pins.collect(),
+            ..host.kit(self.offer(cx))
+        };
+        Outfit { kit, worktrees }
+    }
+
     pub fn claude_version(&self) -> Option<CliVersion> {
         self.claude
     }
@@ -103,6 +126,10 @@ impl Terminals {
     pub fn use_claude(&mut self, installed: &Installed) {
         self.claude = installed.version;
         self.claude_program = installed.program();
+    }
+
+    pub fn claude_program(&self) -> &str {
+        &self.claude_program
     }
 
     pub fn lend_the_status_line(&mut self, settings: String) {
@@ -122,7 +149,10 @@ impl Terminals {
         Host {
             shell: &self.shell,
             claude: &self.claude_program,
-            settings: self.status_line.as_deref().filter(|_| !is_its_own),
+            settings: self.status_line.as_deref().map(|line| match is_its_own {
+                true => HOOKS_STAY,
+                false => line,
+            }),
         }
     }
 
@@ -238,7 +268,7 @@ impl Terminals {
                 ..
             } => resume_command(self.host(session), session, conversation, self.offer(cx)),
             Origin::Preset(preset) => Some(preset.command(self.host(session), session)),
-            Origin::Line(_) => None,
+            Origin::Line(_) | Origin::Server(_) | Origin::Log(_) => None,
         }
     }
 

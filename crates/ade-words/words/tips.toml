@@ -1,0 +1,37 @@
+[answer]
+with = ["keys"]
+en = "Nothing runs until you answer. {keys} puts the keyboard here."
+ru = "Пока не ответите, ничего не выполнится. Сюда с клавиатуры: {keys}."
+
+[answer_without_keys]
+en = "Nothing runs until you answer."
+ru = "Пока не ответите, ничего не выполнится."
+
+[next_needs_you]
+with = ["keys"]
+en = "{keys} takes you to whoever needs you."
+ru = "{keys} ведёт к тому, кто вас ждёт."
+
+[next_needs_you_without_keys]
+en = "Click a session here to answer it."
+ru = "Нажмите на сессию, чтобы ответить ей."
+
+[ask_about_a_line]
+en = "Click a line to ask the agent about it."
+ru = "Нажмите строку, чтобы спросить о ней."
+
+[touch_the_screen]
+en = "Touch the screen and the agent waits for you."
+ru = "Коснитесь экрана, и агент подождёт."
+
+[got_it]
+en = "Got it"
+ru = "Понятно"
+
+[hints]
+en = "Hints"
+ru = "Подсказки"
+
+[show_again]
+en = "Show the hints again"
+ru = "Показать подсказки снова"

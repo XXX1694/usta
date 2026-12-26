@@ -1,0 +1,39 @@
+[text_by]
+with = ["who"]
+en = "This session has text by {who}."
+ru = "В этой сессии есть текст от {who}."
+
+[text_by_two]
+with = ["one", "two"]
+en = "This session has text by {one} and {two}."
+ru = "В этой сессии есть текст от {one} и {two}."
+
+[text_by_many]
+with = ["n: count"]
+en = { one = "This session has text by {n} person.", other = "This session has text by {n} people." }
+ru = { one = "В этой сессии есть текст от {n} человека.", few = "В этой сессии есть текст от {n} человек.", many = "В этой сессии есть текст от {n} человек." }
+
+[text_from]
+with = ["place"]
+en = "This session has text from {place}."
+ru = "В этой сессии есть текст из {place}."
+
+[text_by_others]
+en = "This session has text by other people."
+ru = "В этой сессии есть текст других людей."
+
+[stop_asking]
+en = "Stop asking here…"
+ru = "Больше не спрашивать здесь…"
+
+[trust_the_text]
+en = "Trust the text in this session?"
+ru = "Доверять тексту в этой сессии?"
+
+[runs_in_auto_again]
+en = "Claude will run commands in Auto again. What cannot be undone still asks."
+ru = "Claude снова будет выполнять команды в режиме «Авто». О необратимом спросит всё равно."
+
+[stop_asking_now]
+en = "Stop asking"
+ru = "Больше не спрашивать"

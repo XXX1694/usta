@@ -77,7 +77,8 @@ fn a_new_session_is_an_orchestrator_on_the_latest_opus_with_high_effort(cx: &mut
     assert!(session.orchestrates);
     assert_eq!(session.effort, Some(Effort::High));
     cx.update(|window, _| {
-        assert_eq!(window.find(ids::COMPOSER_MODEL).label(), Some("Opus"));
+        let chosen = window.find(ids::COMPOSER_CHOICES);
+        assert_eq!(chosen.label(), Some("Opus · High · Auto"));
     });
 }
 
@@ -195,7 +196,9 @@ fn starting_again_and_a_claude_tab_follow_what_the_session_uses_now(cx: &mut Tes
         line.contains("--model sonnet --effort low --append-system-prompt 'You orchestrate"),
         "{line}"
     );
-    assert_eq!(agent.session(), "", "only the agent tab is the session's");
+    wait_until(cx, "a tab that is not the session's", |_| {
+        agent.session().is_empty()
+    });
 }
 
 #[gpui_kit::test]

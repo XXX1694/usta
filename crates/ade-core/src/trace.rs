@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::activity::DetailLevel;
 use crate::asked::Asked;
+use crate::checkpoint::Checkpoint;
 use crate::fact::{self, Fact, Line};
 use crate::ids::{ActivityId, EventId, HandoffId, SessionId};
 use crate::letter::Delivery;
@@ -191,6 +192,10 @@ pub enum TracePayload {
     },
     Redrawn {
         drawing: EventId,
+    },
+    WentBack {
+        to: DateTime<Utc>,
+        before: Checkpoint,
     },
     Letter {
         to: String,

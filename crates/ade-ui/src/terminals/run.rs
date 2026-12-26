@@ -7,9 +7,12 @@ use gpui_kit::{App, Context, Window};
 use super::agents::Origin;
 use super::{Launch, TabId, TerminalTab, Terminals};
 
+pub use ade_host::launch::SETUP_TAB;
+
 pub const RUN_TAB: &str = "Run";
-pub const SETUP_TAB: &str = "Setup";
 pub const PUSH_TAB: &str = "Push";
+pub const SERVICES_TAB: &str = "Services";
+pub const SERVICE_SHELL_TAB: &str = "Service";
 
 impl Terminals {
     pub fn named(&self, session: SessionId, name: &str) -> Option<&TerminalTab> {

@@ -1,9 +1,12 @@
 use super::beat::{Beat, Cue, Move, Role, Who};
 use super::others::{CURRENCY, WIDGET};
 use super::teller::Teller;
+use crate::bus::BusEvent;
 use crate::demo::harbor_fixes::CURRENCY_PICKER;
 use crate::demo::script::Step;
+use crate::proof::Proof;
 use crate::session::{AgentStatus, GateStatus};
+use crate::trace::TraceKind;
 
 const MINUTE: u32 = 60;
 pub(super) const LEFT: u32 = 200 * MINUTE;
@@ -52,6 +55,33 @@ pub(super) const RED_AT_THE_END: Role = Role {
     ..CURRENCY
 };
 
+pub(super) const SENT: Role = Role {
+    status: AgentStatus::ReadyForReview,
+    gate: GateStatus::Passed,
+    activity: Some("Ready for review"),
+    heard: 9 * MINUTE,
+    began: 40 * MINUTE,
+    beats: &[
+        Beat::Prompt(CURRENCY_PICKER.prompt),
+        Beat::Play(&[
+            Step::Say(CURRENCY_PICKER.opening),
+            FIX,
+            GREEN,
+            Step::Say(CURRENCY_PICKER.closing),
+        ]),
+    ],
+    ..CURRENCY
+};
+
+pub(super) const ON_THE_ROAD: Role = Role {
+    status: AgentStatus::ReadyForReview,
+    gate: GateStatus::Passed,
+    activity: Some("Ready for review"),
+    heard: 9 * MINUTE,
+    began: 40 * MINUTE,
+    ..CURRENCY
+};
+
 pub(super) const WINNING: Role = Role {
     status: AgentStatus::Working,
     gate: GateStatus::Failed,
@@ -78,13 +108,39 @@ pub(super) const WINNING: Role = Role {
 };
 
 impl Teller {
-    pub(super) fn rested(&mut self) {
+    fn is_at_rest(&self) -> bool {
         let status = self.session.agent_status;
-        if matches!(
+        matches!(
             status,
             AgentStatus::ReadyForReview | AgentStatus::GateFailed
-        ) {
+        )
+    }
+
+    pub(super) fn rested(&mut self) {
+        if self.is_at_rest() {
             self.session.rested_at = Some(self.session.updated_at);
         }
+    }
+
+    pub(super) fn proves(&mut self) {
+        let proof = self.proof().filter(|_| self.is_at_rest());
+        self.traces.extend(proof);
+    }
+
+    fn proof(&self) -> Option<BusEvent> {
+        let told = self.traces.iter().filter_map(|event| match event {
+            BusEvent::Trace(trace) => Some(trace),
+            _ => None,
+        });
+        let told: Vec<_> = told.collect();
+        let asked = told
+            .iter()
+            .rposition(|trace| trace.kind == TraceKind::Prompt)?;
+        let (asked, since) = (told[asked], &told[asked + 1..]);
+        let mut proof = Proof::begins(self.session.id, &asked.summary, asked.started_at);
+        since.iter().for_each(|trace| proof.hear(trace));
+        proof
+            .says_something()
+            .then(|| BusEvent::Proof(proof.into()))
     }
 }

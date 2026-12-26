@@ -6,6 +6,8 @@ mod source;
 mod facts;
 mod generator;
 mod heard;
+mod kazakh;
 mod numbers;
 mod outside;
+mod readme;
 mod voice;

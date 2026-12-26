@@ -1,19 +1,25 @@
 use std::cell::Cell;
 use std::process::Command;
 use std::rc::Rc;
+use std::sync::Arc;
 
-use ade_core::{AgentStatus, SessionId, Store};
+use ade_core::{
+    AgentStatus, QueueDo, QueueDraft, RoutineDays, RoutineDo, RoutineDraft, SessionId, Store,
+    TaskAfter, time,
+};
+use ade_ui::cockpit::Cockpit;
 use ade_ui::ids;
 use ade_ui::quit::{self, Staying};
+use chrono::NaiveTime;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 use crate::far_reopen::{begins_a_turn, starts_an_agent};
 use crate::support::settings::click;
-use crate::support::stored::{Stand, stand_at_a_host};
-use crate::support::{agent_screen, frame, use_fake_agent, wait_until};
+use crate::support::stored::{Stand, stand_at_a_host, the_next_window};
+use crate::support::{agent_screen, frame, project, use_fake_agent, wait_until};
 
-fn an_agent(stand: &Stand, works: bool, cx: &mut VisualTestContext) -> (SessionId, String) {
+pub fn an_agent(stand: &Stand, works: bool, cx: &mut VisualTestContext) -> (SessionId, String) {
     let folder = stand.folder.path().join("agent");
     std::fs::create_dir_all(&folder).unwrap();
     let agent = use_fake_agent(&stand.shell, &folder, cx);
@@ -27,7 +33,7 @@ fn an_agent(stand: &Stand, works: bool, cx: &mut VisualTestContext) -> (SessionI
     (id, agent.process())
 }
 
-fn lives(process: &str) -> bool {
+pub fn lives(process: &str) -> bool {
     let told = Command::new("/bin/ps")
         .args(["-o", "stat=", "-p", process])
         .output();
@@ -103,8 +109,10 @@ fn the_question_counts_what_goes_on() {
     let words = |working, asking, others| {
         let staying = Staying {
             working,
+            in_a_turn: working.min(2),
             asking,
             others,
+            queued: 0,
         };
         staying
             .words()
@@ -113,11 +121,17 @@ fn the_question_counts_what_goes_on() {
     let told = [
         (
             (3, 2, 1),
-            Some("3 agents are working. They go on without the window. [Leave them working]"),
+            Some(
+                "3 agents are working. They go on without the window, and this Mac stays awake \
+                 while they work. [Leave them working]",
+            ),
         ),
         (
             (1, 0, 0),
-            Some("1 agent is working. It goes on without the window. [Leave it working]"),
+            Some(
+                "1 agent is working. It goes on without the window, and this Mac stays awake \
+                 while it works. [Leave it working]",
+            ),
         ),
         (
             (0, 2, 0),
@@ -140,4 +154,99 @@ fn the_question_counts_what_goes_on() {
     for ((working, asking, others), expected) in told {
         assert_eq!(words(working, asking, others).as_deref(), expected);
     }
+    for (queued, more) in [
+        (1, "1 more task starts from the queue."),
+        (5, "5 more tasks start from the queue."),
+    ] {
+        let staying = Staying {
+            working: 2,
+            queued,
+            ..Staying::default()
+        };
+        let (_, note, _) = staying.words().unwrap();
+        assert_eq!(note, format!("They go on without the window. {more}"));
+    }
+    let left_behind = Staying {
+        working: 1,
+        ..Staying::default()
+    };
+    let (_, note, _) = left_behind.words().unwrap();
+    assert_eq!(
+        note, "It goes on without the window.",
+        "only a command runs"
+    );
+}
+
+#[gpui_kit::test]
+fn a_window_without_its_history_does_not_stop_who_works(cx: &mut TestAppContext) {
+    let (stand, cx) = stand_at_a_host(cx);
+    stand.opens(cx);
+    let (_, process) = an_agent(&stand, true, cx);
+    let host = stand.host.clone().unwrap();
+    host.leaves_all_working();
+    let (next, cx) = the_next_window(stand, cx);
+    wait_until(cx, "the link to know who lives there", |_| {
+        next.host.as_ref().unwrap().living() == Some(1)
+    });
+    assert!(!asks_to_quit(&next, cx), "somebody works, so it asks");
+    assert!(is_asked(cx));
+    click(ids::QUESTION_ANSWER, cx);
+    assert!(cx.update(|_, cx| quit::ready_to_leave(cx)).is_none() || lives(&process));
+    assert!(lives(&process), "it goes on");
+}
+
+#[gpui_kit::test]
+fn a_queue_that_waits_is_not_stopped_without_a_word(cx: &mut TestAppContext) {
+    let (stand, cx) = stand_at_a_host(cx);
+    let shop = project("shop");
+    let store = Store::open(&stand.file()).unwrap();
+    store.upsert_project(&shop).unwrap();
+    stand.opens(cx);
+    let host = stand.host.clone().unwrap();
+    let mut draft = QueueDraft::new(shop.id, "Cover the exporter");
+    draft.after = TaskAfter::Time(time::now() + chrono::TimeDelta::hours(3));
+    stand.cockpit.update(cx, |it, cx| {
+        it.queue_lives_at(host, cx);
+        it.tells_the_queue(QueueDo::Add(draft), cx);
+    });
+    wait_until(cx, "the task to stand in the queue", |cx| {
+        let queue = |it: &Cockpit| it.state().queue().waiting().count();
+        stand.cockpit.read_with(cx, |it, _| queue(it)) == 1
+    });
+    assert!(!asks_to_quit(&stand, cx));
+    assert!(is_asked(cx), "the queue has work for the night");
+}
+
+#[gpui_kit::test]
+fn a_schedule_stays_with_the_host_and_an_idle_agent_does_not(cx: &mut TestAppContext) {
+    let (stand, cx) = stand_at_a_host(cx);
+    let shop = project("shop");
+    Store::open(&stand.file())
+        .unwrap()
+        .upsert_project(&shop)
+        .unwrap();
+    stand.opens(cx);
+    let host = Arc::clone(stand.host.as_ref().unwrap());
+    let (id, process) = an_agent(&stand, false, cx);
+    let draft = RoutineDraft {
+        task: QueueDraft::new(shop.id, "Check the dependencies"),
+        days: RoutineDays::Every,
+        clock: NaiveTime::from_hms_opt(9, 0, 0).unwrap(),
+    };
+    stand.cockpit.update(cx, |it, cx| {
+        it.queue_lives_at(Arc::clone(&host), cx);
+        it.tells_the_queue(QueueDo::Routine(RoutineDo::Add(draft)), cx);
+    });
+    wait_until(cx, "the schedule to stand", |cx| {
+        let cockpit = &stand.cockpit;
+        cockpit.read_with(cx, |it, _| it.state().queue().has_a_schedule())
+    });
+    asks_to_quit(&stand, cx);
+    assert!(!is_asked(cx), "a schedule is no question at every end");
+    assert!(host.are_all_left_working(), "the host stays for it");
+    let reads = Store::open(&stand.file()).unwrap();
+    wait_until(cx, "the idle agent to be stopped", |_| {
+        let known = reads.session(id).unwrap().unwrap();
+        !known.is_active() && known.trouble.is_none() && !lives(&process)
+    });
 }

@@ -1,6 +1,11 @@
 mod allow;
 mod away;
+mod night;
 mod stands;
+mod still;
+mod still_session;
+mod takes_over;
+mod watched;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -22,7 +27,7 @@ use crate::tokens::home;
 use crate::{Shell, ids};
 
 const TICK: Duration = Duration::from_millis(17);
-const RESTED: usize = 40;
+const RESTED: usize = 80;
 const LONGEST_WALK: usize = 20;
 
 struct Desk<'a> {
@@ -273,6 +278,7 @@ fn who_waits_is_named_once_and_opens_in_the_same_place(cx: &mut TestAppContext) 
     };
     assert!(!desk.sees(ids::home_card(port.id)), "it is open");
     assert!(desk.sees(ids::home_card(install.id)));
+    desk.pass(RESTED);
     let place = head(&mut desk, port.id);
     desk.click(ids::home_card(install.id));
     desk.pass(RESTED);

@@ -4,8 +4,10 @@ mod editor;
 mod header;
 mod import;
 mod kit;
+pub mod knowledge;
 mod left_behind;
 mod limits;
+mod logs;
 mod model;
 mod run;
 mod worktrees;
@@ -14,10 +16,10 @@ use std::collections::HashMap;
 
 use ade_core::ProjectId;
 use ade_words as say;
-use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, ScrollHandle, Subscription, Window, div};
+use gpui_kit::{AnyElement, App, Context, Entity, ScrollHandle, Subscription, Window, div};
 
 use crate::board;
 use crate::cockpit::{CenterView, Cockpit, ProjectSetup};
@@ -53,7 +55,7 @@ impl ProjectTab {
             ProjectTab::Run => say::project::run_it(),
             ProjectTab::Checks => say::project::checks(),
             ProjectTab::Scenarios => say::project::scenarios(),
-            ProjectTab::Kit => say::project::agents_and_skills(),
+            ProjectTab::Kit => say::knowledge::title(),
             ProjectTab::Worktrees => say::project::worktrees(),
         }
     }
@@ -63,6 +65,7 @@ struct Forms {
     run: run::RunFields,
     checks: checks::CheckFields,
     kit: kit::KitFields,
+    knowledge: knowledge::Fields,
 }
 
 impl Forms {
@@ -71,6 +74,7 @@ impl Forms {
             run: run::RunFields::new(window, cx),
             checks: checks::CheckFields::new(window, cx),
             kit: kit::KitFields::new(window, cx),
+            knowledge: knowledge::Fields::new(cx),
         }
     }
 }
@@ -82,14 +86,19 @@ pub struct ProjectView {
     written_for: Option<ProjectId>,
     parked: HashMap<ProjectId, Forms>,
     scroll: ScrollHandle,
-    _observers: [Subscription; 2],
+    _observers: [Subscription; 3],
 }
 
 impl ProjectView {
     pub fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let desk = cockpit.read(cx).desk().clone();
+        let sources = cockpit.read(cx).sources().clone();
         let observers = [
-            cx.observe(&cockpit, |_, _, cx| cx.notify()),
+            cx.observe(&cockpit, |this, _, cx| {
+                this.follow_knowledge(cx);
+                cx.notify();
+            }),
+            cx.observe(&sources, |_, _, cx| cx.notify()),
             cx.observe(&desk, |this, _, cx| {
                 if this.tab == ProjectTab::Scenarios {
                     cx.notify();
@@ -125,6 +134,7 @@ impl ProjectView {
         self.parked
             .retain(|project, _| state.project(*project).is_some());
         self.look_for_scenarios(cx);
+        self.look_at_knowledge(cx);
     }
 
     fn forms_of(&mut self, project: ProjectId) -> Option<&mut Forms> {
@@ -148,6 +158,7 @@ impl ProjectView {
                 });
             }
             self.look_for_scenarios(cx);
+            self.look_at_knowledge(cx);
             cx.notify();
         }
     }
@@ -170,7 +181,9 @@ impl ProjectView {
                 !setup.run_reviewed() || self.forms.run.edited(&setup.config.run, cx)
             }
             ProjectTab::Checks => checks_tab::asks(setup.standing()),
-            ProjectTab::Kit => !matches!(self.forms.kit.mode, kit::Mode::List),
+            ProjectTab::Kit => {
+                !matches!(self.forms.kit.mode, kit::Mode::List) || self.forms.knowledge.asks()
+            }
             ProjectTab::Scenarios | ProjectTab::Worktrees => false,
         }
     }
@@ -202,6 +215,17 @@ fn written(state: &Entity<InputState>, cx: &App) -> String {
     state.read(cx).value().trim().to_owned()
 }
 
+impl ProjectView {
+    pub(crate) fn running_head(&self, cx: &App) -> Option<AnyElement> {
+        let view = self.cockpit.read(cx);
+        let CenterView::Project(id) = view.view() else {
+            return None;
+        };
+        let name = view.state().project(id)?.name.clone();
+        page::running_head(&self.cockpit, &self.scroll, name, cx)
+    }
+}
+
 impl Render for ProjectView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(id) = self.shown(cx) else {
@@ -213,7 +237,9 @@ impl Render for ProjectView {
         };
         let setup = view.setup(id).cloned().unwrap_or_default();
         self.follow(id, window, cx);
+        self.follow_the_decision(cx);
         self.forms.run.sync(&setup.config.run, window, cx);
+        self.lay_knowledge(window, cx);
         let leaf = page::leaf(&self.cockpit, cx);
         let shown = cx.entity();
         let selected = ProjectTab::ALL
@@ -269,19 +295,23 @@ impl Render for ProjectView {
         let fault = view.fault_of_project(id).or(broken);
         let reachable = !view.is_out_of_reach(id);
         let asks = self.asks(&setup, cx) || fault.as_ref().is_some_and(|fault| fault.waits);
-        let column = leaf
-            .column()
+        let told = v_flex()
+            .w_full()
             .child(header::header(self, &project, leaf, asks, cx))
-            .children(
-                fault.map(|fault| Notice::on_a_page(ids::GROUND, fault, &self.cockpit, leaf, cx)),
-            )
+            .children(fault.map(|fault| Notice::on_a_page(ids::GROUND, fault, &self.cockpit, leaf)))
             .when(reachable, |column| {
                 column
-                    .child(leaf.row(None, div().flex().child(tabs)).pt(space::S6))
+                    .child(leaf.row(div().flex().child(tabs)).pt(space::S6))
                     .children(own_line)
                     .children(problem)
                     .child(body)
             });
-        page::scrolled(ids::PROJECT_SCROLL, &self.scroll, column, cx).into_any_element()
+        page::scrolled(
+            ids::PROJECT_SCROLL,
+            &self.scroll,
+            page::sheet(leaf, told),
+            cx,
+        )
+        .into_any_element()
     }
 }

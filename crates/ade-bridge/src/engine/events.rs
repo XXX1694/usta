@@ -34,6 +34,7 @@ impl Live {
             HookKind::SessionStart { source } => {
                 if matches!(source.as_str(), "startup" | "resume") {
                     self.session.commands_left_running = 0;
+                    self.session.counts_from = Some(ade_core::time::now());
                 }
                 if source == "clear" {
                     self.session.cleared_at = Some(ade_core::time::now());
@@ -73,6 +74,7 @@ impl Live {
                 self.call_is_over(tool_use_id.as_deref());
                 self.a_step_is_over(&by);
                 self.a_tool_worked(&by, &tool_name, &tool_input, bus);
+                self.reads_what_others_wrote(&tool_name, &tool_input);
             }
             HookKind::PostToolUseFailure {
                 tool_name,
@@ -175,7 +177,8 @@ impl Live {
                     self.rest(Told::ConversationClosed);
                 }
             }
-            HookKind::TaskCreated { .. }
+            HookKind::InstructionsLoaded(_)
+            | HookKind::TaskCreated { .. }
             | HookKind::TaskCompleted { .. }
             | HookKind::PreCompact { .. }
             | HookKind::PostCompact
@@ -354,6 +357,7 @@ impl Live {
             self.session.model = Some(model.to_owned());
         }
         self.session.effort = status.effort.or(self.session.effort);
+        self.session.pr = status.pr();
         if let Some(name) = status
             .session_name
             .as_deref()

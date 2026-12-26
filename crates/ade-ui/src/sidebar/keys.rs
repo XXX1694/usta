@@ -13,11 +13,13 @@ pub(super) enum Spot {
     Session(SessionId),
     Earlier(ProjectId, bool),
     More(ProjectId, bool),
+    Queue,
+    Quiet,
 }
 
 impl Spot {
     fn folds(self) -> bool {
-        matches!(self, Spot::Group(_) | Spot::Earlier(..))
+        matches!(self, Spot::Group(_) | Spot::Earlier(..) | Spot::Quiet)
     }
 }
 
@@ -65,7 +67,8 @@ impl Sidebar {
             Spot::Earlier(project, archived) => {
                 self.cockpit.read(cx).earlier_unfolded(project, archived)
             }
-            Spot::Session(_) | Spot::More(..) => false,
+            Spot::Quiet => self.quiet_unfolded,
+            Spot::Session(_) | Spot::More(..) | Spot::Queue => false,
         }
     }
 
@@ -79,6 +82,11 @@ impl Sidebar {
                 });
             }
             Spot::Group(key) => self.toggle(key, cx),
+            Spot::Quiet => {
+                self.quiet_unfolded = !self.quiet_unfolded;
+                cx.notify();
+            }
+            Spot::Queue => self.cockpit.update(cx, |cockpit, cx| cockpit.show_home(cx)),
             Spot::Session(id) => self
                 .cockpit
                 .update(cx, |cockpit, cx| cockpit.reach_session(id, cx)),

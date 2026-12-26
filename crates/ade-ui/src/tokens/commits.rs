@@ -1,4 +1,5 @@
 use std::ops::Range;
+use std::time::Duration;
 
 use gpui_kit::{Pixels, px};
 
@@ -18,6 +19,7 @@ pub const LABEL: Size = at(36.);
 pub const LINE: Pixels = px(1.5);
 pub const BAND: Pixels = px(3.);
 pub const BEND: Pixels = px(6.);
+pub const TURN: f32 = 1.57;
 pub const GAP: Pixels = px(2.);
 pub const DOT: Pixels = px(7.);
 pub const MERGE: Pixels = px(5.);
@@ -29,7 +31,11 @@ pub const HALF: f32 = 0.5;
 pub const CUT: Pixels = px(8.);
 pub const FADE: Pixels = px(24.);
 pub const LEAST: Pixels = px(160.);
+pub const WITH_A_FAULT: Size = at(250.);
 pub const BESIDE: Pixels = px(120.);
 pub const SMALL_WINDOW: Range<Pixels> = px(640.)..px(900.);
 pub const SMALL_SHARE: Range<f32> = 0.4..0.8;
 pub const GRIP: Pixels = px(7.);
+pub const JOINS: Duration = Duration::from_millis(340);
+pub const MEETS: Duration = Duration::from_millis(260);
+pub const MEETS_IN: Duration = Duration::from_millis(80);

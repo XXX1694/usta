@@ -19,7 +19,7 @@ use scan::{Care, clean};
 
 const PATH: &str = "<path>";
 const EMAIL: &str = "<email>";
-const KEY: &str = "<key>";
+pub const KEY: &str = "<key>";
 const HIDDEN_KEY: &str = "•••";
 const NAME: &str = "<name>";
 const HOST: &str = "<host>";

@@ -28,14 +28,17 @@ const SECRETS: [&str; 9] = [
     "toolu_",
 ];
 
-fn shows(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
-    let id = id.into();
-    cx.update(|window, _| window.try_find(id).is_some_and(|found| found.visible()))
-}
-
 fn is_on_the_page(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
     let id = id.into();
     cx.update(|window, _| window.try_find(id).is_some())
+}
+
+fn told(cx: &mut VisualTestContext) -> String {
+    cx.update(|window, _| {
+        let told = window.try_find(ids::REPORT_TOLD);
+        told.and_then(|told| told.label().map(str::to_owned))
+            .unwrap_or_default()
+    })
 }
 
 fn copied(cx: &mut VisualTestContext) -> Option<String> {
@@ -74,18 +77,13 @@ fn the_details_name_versions_and_states_and_nothing_of_the_person(cx: &mut TestA
     open_session(&shell, cx, session.id);
     cx.update(|window, cx| window.dispatch_action(Box::new(ShowAbout), cx));
     wait_until(cx, "the details to be read", |cx| {
-        shows(cx, ids::QUESTION_TOLD)
+        told(cx).contains("macOS")
     });
-    let shown = cx.update(|window, _| {
-        window
-            .find(ids::QUESTION_TOLD)
-            .label()
-            .unwrap_or_default()
-            .to_owned()
-    });
-    click(ids::QUESTION_OTHER, cx);
+    let shown = told(cx);
+    click(ids::REPORT_COPY, cx);
     let told = copied(cx).expect("the details are copied");
     assert_eq!(shown, told, "what is shown is what is copied");
+    assert_eq!(cx.opened_url(), None, "a copy stays on this Mac");
     for secret in SECRETS {
         assert!(!told.contains(secret), "{secret} in {told}");
     }
@@ -138,14 +136,23 @@ fn passes(length: Duration, cx: &mut VisualTestContext) {
     frame(cx);
 }
 
+fn offers_a_newer_one(cx: &mut VisualTestContext) -> bool {
+    frame(cx);
+    let spoken = cx.update(|window, _| {
+        let cell = window.find(ids::BAR_VERSION);
+        cell.label().map(ToString::to_string).unwrap_or_default()
+    });
+    spoken.ends_with("New version")
+}
+
 #[gpui_kit::test]
-fn a_newer_usta_is_one_row_of_the_sidebar(cx: &mut TestAppContext) {
+fn a_newer_usta_is_one_cell_of_the_bar(cx: &mut TestAppContext) {
     let cx = at_rest(cx);
-    assert!(!shows(cx, ids::SIDEBAR_RELEASE));
+    assert!(!offers_a_newer_one(cx));
     let asked = watched("0.2.0", Heard::Answer(NEWER.to_owned()), cx);
     assert_eq!(asked.load(Ordering::SeqCst), 1);
-    assert!(shows(cx, ids::SIDEBAR_RELEASE));
-    click(ids::SIDEBAR_SETTINGS, cx);
+    assert!(offers_a_newer_one(cx));
+    click(ids::BAR_SETTINGS, cx);
     assert!(is_on_the_page(cx, ids::SETTINGS_RELEASE), "Settings too");
     assert_eq!(cx.opened_url(), None, "no page is opened");
 }
@@ -154,7 +161,7 @@ fn a_newer_usta_is_one_row_of_the_sidebar(cx: &mut TestAppContext) {
 fn the_same_or_an_older_version_says_nothing(cx: &mut TestAppContext) {
     let cx = at_rest(cx);
     watched("0.3.1", Heard::Answer(NEWER.to_owned()), cx);
-    assert!(!shows(cx, ids::SIDEBAR_RELEASE));
+    assert!(!offers_a_newer_one(cx));
 }
 
 #[gpui_kit::test]
@@ -172,7 +179,7 @@ fn github_is_asked_once_a_day_and_never_when_it_is_switched_off(cx: &mut TestApp
     });
     passes(TWO_LOOKS, cx);
     assert_eq!(asked.load(Ordering::SeqCst), 1, "switched off");
-    assert!(!shows(cx, ids::SIDEBAR_RELEASE));
+    assert!(!offers_a_newer_one(cx));
 
     cx.update(|_, cx| prefs::change(cx, |prefs| prefs.look_for_releases = true));
     passes(Duration::from_secs(60 * 60), cx);
@@ -183,7 +190,7 @@ fn github_is_asked_once_a_day_and_never_when_it_is_switched_off(cx: &mut TestApp
 fn without_a_connection_usta_is_silent_and_tries_later(cx: &mut TestAppContext) {
     let cx = at_rest(cx);
     let asked = watched("0.2.0", Heard::Nobody, cx);
-    assert!(!shows(cx, ids::SIDEBAR_RELEASE));
+    assert!(!offers_a_newer_one(cx));
     passes(Duration::from_secs(60 * 60), cx);
     assert_eq!(asked.load(Ordering::SeqCst), 2);
     let kept = cx.update(|_, cx| layout_memory::current(cx));

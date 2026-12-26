@@ -62,3 +62,7 @@ ru = "Отправленное можно изменить"
 [steady_chat]
 en = "The chat stays in place"
 ru = "Чат стоит на месте"
+
+[services]
+en = "Docker, servers and logs"
+ru = "Docker, серверы и логи"

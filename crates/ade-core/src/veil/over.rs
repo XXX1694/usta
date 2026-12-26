@@ -9,7 +9,9 @@ use super::printed::without_named;
 use super::values::Values;
 use crate::bus::BusEvent;
 use crate::change::SessionChange;
+use crate::given;
 use crate::private::is_private;
+use crate::queue::{QueueReason, QueuedTask, TaskCheck};
 use crate::trace::{TraceEvent, TracePayload};
 
 pub const HIDDEN: &str = "<hidden, a file with secrets>";
@@ -41,11 +43,37 @@ impl Values {
             BusEvent::Handoff(packet) => BusEvent::Handoff(self.told(packet)),
             BusEvent::Proof(proof) => BusEvent::Proof(self.told(proof)),
             BusEvent::Checkpoint(session, news) => BusEvent::Checkpoint(session, self.told(news)),
+            BusEvent::QueueTask(task) => BusEvent::QueueTask(self.queued(task)),
+            BusEvent::QueueMorning(morning) => BusEvent::QueueMorning(self.told(morning)),
             BusEvent::Change(session, change) if !matches!(*change, SessionChange::Root(_)) => {
                 BusEvent::Change(session, self.told(change))
             }
+            BusEvent::Forge(session, Some(followed)) => {
+                BusEvent::Forge(session, Some(self.told(followed)))
+            }
             other => other,
         }
+    }
+
+    pub fn queued(&self, task: Arc<QueuedTask>) -> Arc<QueuedTask> {
+        let reason = self.told(Arc::new(task.reason.clone()));
+        let is_over = task.step.is_over();
+        let forgets = |written: &str| is_over.then(|| self.veiled(written)).flatten();
+        let text = forgets(&task.text);
+        let check = match &task.check {
+            TaskCheck::Own(line) => forgets(line).map(TaskCheck::Own),
+            TaskCheck::Project | TaskCheck::None => None,
+        };
+        if *reason == task.reason && text.is_none() && check.is_none() {
+            return task;
+        }
+        let reason = Option::<QueueReason>::clone(&reason);
+        Arc::new(QueuedTask {
+            reason,
+            text: text.unwrap_or_else(|| task.text.clone()),
+            check: check.unwrap_or_else(|| task.check.clone()),
+            ..QueuedTask::clone(&task)
+        })
     }
 
     fn trace(&self, event: Arc<TraceEvent>) -> Arc<TraceEvent> {
@@ -112,6 +140,15 @@ fn without_the_content(payload: &TracePayload) -> Option<TracePayload> {
             command,
             exit_code,
             output,
+        } if given::is_named_in(command) && !output.is_empty() => Some(TracePayload::Command {
+            command: command.clone(),
+            exit_code: *exit_code,
+            output: HIDDEN.to_owned(),
+        }),
+        TracePayload::Command {
+            command,
+            exit_code,
+            output,
         } => match without_named(output) {
             Cow::Owned(output) => Some(TracePayload::Command {
                 command: command.clone(),
@@ -147,5 +184,5 @@ fn without_the_content(payload: &TracePayload) -> Option<TracePayload> {
 
 fn is_about_a_private_file(input: &Value) -> bool {
     let mut named = PATHS.iter().filter_map(|name| input.get(name)?.as_str());
-    named.any(is_private)
+    named.any(|path| is_private(path) || given::is_named_in(path))
 }

@@ -2,9 +2,11 @@ use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
+use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::paste::without_paste_marks;
 use crate::report::is_a_note;
 use crate::status::Usage;
 
@@ -130,7 +132,60 @@ fn mentions(line: &[u8], word: &[u8]) -> bool {
     line.windows(word.len()).any(|window| window == word)
 }
 
-fn entries(line: &[u8]) -> Vec<Entry> {
+fn squeezed(text: &str) -> String {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    words.join(" ")
+}
+
+fn words_of_the_person(content: &Value) -> Option<String> {
+    let blocks = || content.as_array().into_iter().flatten();
+    let is_an_answer = blocks().any(|block| block["type"] == "tool_result");
+    let texts = blocks().filter_map(|block| block["text"].as_str());
+    match content.as_str() {
+        Some(text) => Some(text.to_owned()),
+        None if is_an_answer => None,
+        None => Some(texts.collect::<Vec<_>>().join("\n")),
+    }
+}
+
+fn says(line: &[u8], wanted: &str, since: DateTime<Utc>) -> bool {
+    if !mentions(line, b"\"user\"") && !mentions(line, QUEUED.as_bytes()) {
+        return false;
+    }
+    let Ok(told) = serde_json::from_slice::<Value>(line) else {
+        return false;
+    };
+    let at = told["timestamp"].as_str().and_then(|at| at.parse().ok());
+    let is_late_enough = at.is_none_or(|at: DateTime<Utc>| at >= since);
+    let content = match told["type"].as_str() {
+        Some("user") if told["isSidechain"] != true => &told["message"]["content"],
+        Some(QUEUED) if told["operation"] == ENQUEUED => &told["content"],
+        _ => return false,
+    };
+    let said = words_of_the_person(content).map(|said| without_paste_marks(&said));
+    is_late_enough && said.is_some_and(|said| squeezed(&said) == wanted)
+}
+
+pub fn was_told(path: &Path, text: &str, since: DateTime<Utc>) -> io::Result<bool> {
+    let mut file = match File::open(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        other => other?,
+    };
+    let length = file.metadata()?.len();
+    file.seek(SeekFrom::Start(length.saturating_sub(AT_ONCE)))?;
+    let wanted = squeezed(text);
+    let mut lines = BufReader::with_capacity(PIECE, file);
+    let mut line = Vec::new();
+    while lines.read_until(b'\n', &mut line)? > 0 {
+        if says(&line, &wanted, since) {
+            return Ok(true);
+        }
+        line.clear();
+    }
+    Ok(false)
+}
+
+pub(crate) fn entries(line: &[u8]) -> Vec<Entry> {
     let is_wanted = |word: &&[u8]| mentions(line, word);
     if !WANTED.iter().any(is_wanted) {
         return Vec::new();

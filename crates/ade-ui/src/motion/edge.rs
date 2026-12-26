@@ -19,8 +19,11 @@ fn sprung(passed: Duration, stiffness: f32, rests: Duration) -> f32 {
     if passed >= rests {
         return 1.0;
     }
-    let turned = stiffness * passed.as_secs_f32();
-    1.0 - (1.0 + turned) * (-turned).exp()
+    let reached = |passed: Duration| {
+        let turned = stiffness * passed.as_secs_f32();
+        1.0 - (1.0 + turned) * (-turned).exp()
+    };
+    reached(passed) / reached(rests)
 }
 
 pub fn opened(passed: Duration) -> f32 {
@@ -134,6 +137,7 @@ mod tests {
         assert_eq!(at(430), 1.0);
         let all: Vec<f32> = (0..=430).map(at).collect();
         assert!(all.is_sorted() && all.iter().all(|share| *share <= 1.0));
+        assert!(1.0 - at(429) < 0.000_1, "the last step is not seen");
         assert_eq!(words_shown(millis(90)), 0.0);
         assert_eq!(words_shown(millis(260)), 1.0);
     }

@@ -42,10 +42,6 @@ ru = "Прежняя история сохранена"
 en = "Your old settings are kept"
 ru = "Прежние настройки сохранены"
 
-[this_is_demo_nothing]
-en = "This is a demo. Nothing in it is real."
-ru = "Это демо. В нём нет ничего настоящего."
-
 [close_demo]
 en = "Close the demo"
 ru = "Закрыть демо"
@@ -67,21 +63,23 @@ with = ["n: count"]
 en = { one = "{n} needs you", other = "{n} need you" }
 ru = { one = "{n} ждёт вас", few = "{n} ждут вас", many = "{n} ждут вас" }
 
-[checks_not_run]
-en = "Checks not run"
-ru = "Проверки не запускались"
+[tests_passed]
+en = "Tests passed"
+ru = "Тесты прошли"
 
-[checks_running]
-en = "Checks running"
-ru = "Проверки идут"
+[tests_did_not_pass]
+en = "Tests failed"
+ru = "Тесты не прошли"
 
-[checks_passed]
-en = "Checks passed"
-ru = "Проверки прошли"
+[check_passed]
+with = ["name"]
+en = "{name} passed"
+ru = "{name} прошла"
 
-[checks_did_not_pass]
-en = "Checks failed"
-ru = "Проверки не прошли"
+[check_did_not_pass]
+with = ["name"]
+en = "{name} failed"
+ru = "{name} не прошла"
 
 [not_run]
 en = "not run"
@@ -221,3 +219,11 @@ ru = "Не нарисовано: {why}"
 with = ["path"]
 en = "Open {path}"
 ru = "Открыть {path}"
+
+[checks_passed]
+en = "Checks passed"
+ru = "Проверки прошли"
+
+[checks_did_not_pass]
+en = "Checks failed"
+ru = "Проверки не прошли"

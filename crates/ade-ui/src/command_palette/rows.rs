@@ -1,21 +1,32 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::{EarlierTitle, Project, ProjectId, SessionId, Spoken, TaskSession, time};
-use ade_words as say;
+use ade_core::{
+    Checkpoint, EarlierTitle, Project, ProjectId, SessionId, Spoken, TaskSession, time,
+};
+use ade_services::Server;
+use ade_words::{self as say, Tongue};
+use gpui_kit::assets::IconName;
 use gpui_kit::{Action, App, SharedString};
 
 use super::face::Face;
 use super::rank::{Hit, Sought, ranked};
-use crate::cockpit::{Cockpit, HomeKey, SpokenPlace, sidebar_groups};
+use crate::closed::Part;
+use crate::cockpit::{Cockpit, HomeKey, SpokenPlace, hour, sidebar_groups};
+use crate::decisions;
 use crate::format::{age, home_path};
+use crate::marks::SHELL_ICON;
+use crate::panel::new_tab::told_of;
 use crate::shortcuts;
 use crate::signal;
 
 const AT_REST: usize = 3;
+const SSH: &str = "ssh";
+const MOST_DECISIONS: usize = 5;
 
 type Act = fn() -> Box<dyn Action>;
+type Said = fn() -> &'static str;
 
 pub enum Target {
     Run(Act),
@@ -23,7 +34,12 @@ pub enum Target {
     Session(SessionId),
     Project(ProjectId),
     Place(SpokenPlace),
+    Server(String),
+    Services,
+    Connections,
+    Decision(ProjectId, PathBuf),
     More,
+    Back(SessionId, Rc<Checkpoint>),
 }
 
 pub struct Row {
@@ -81,7 +97,8 @@ fn session_rows(cockpit: &Cockpit) -> Vec<Rc<Row>> {
         .flat_map(|group| group.sessions)
         .map(Arc::clone)
         .collect();
-    sessions.sort_by_key(|session| HomeKey::of(session) != HomeKey::NeedsYou);
+    let state = cockpit.state();
+    sessions.sort_by_key(|session| state.section_of(session) != HomeKey::NeedsYou);
     let rows = sessions.into_iter();
     rows.map(|session| Rc::new(session_row(cockpit, session)))
         .collect()
@@ -150,6 +167,28 @@ pub(super) fn more_row() -> Row {
     found_in_a_talk(label, Target::More, Face::More)
 }
 
+pub(super) fn decided(cockpit: &Cockpit, typed: &str) -> Option<Section> {
+    let found = cockpit
+        .decisions()
+        .iter()
+        .filter(|kept| kept.decision.is_about(typed))
+        .take(MOST_DECISIONS)
+        .map(|kept| {
+            let label = kept.decision.title.clone();
+            let target = Target::Decision(kept.project, kept.decision.file.clone());
+            let face = Face::Decision {
+                project: project_of(cockpit, Some(kept.project)),
+                date: decisions::day_of(&kept.decision.date).into(),
+            };
+            Rc::new(found_in_a_talk(label, target, face))
+        });
+    let rows: Vec<Rc<Row>> = found.collect();
+    (!rows.is_empty()).then(|| Section {
+        title: say::knowledge::decisions(),
+        rows,
+    })
+}
+
 fn project_row(project: &Project, has_a_namesake: bool) -> Row {
     let folder = project.root.parent().unwrap_or(Path::new("/"));
     let also = say::commands::project_also().split(' ');
@@ -164,6 +203,62 @@ fn project_row(project: &Project, has_a_namesake: bool) -> Row {
         other_names: Vec::new(),
         at_rest: AtRest::IfThereIsRoom,
     }
+}
+
+fn server_row(server: &Server) -> Row {
+    let place = SharedString::from(told_of(server));
+    Row {
+        label: say::servers::terminal_on(&server.name).into(),
+        keywords: vec![SSH.into(), place.clone()],
+        target: Target::Server(server.name.clone()),
+        face: Face::Here {
+            icon: SHELL_ICON,
+            place: Some(place),
+        },
+        other_names: vec![server.name.clone().into()],
+        at_rest: AtRest::Never,
+    }
+}
+
+fn page_row(name: Said, icon: IconName, also: &[&'static str], target: Target) -> Row {
+    let names = Tongue::ALL.map(|tongue| SharedString::from(say::said_in(tongue, name)));
+    Row {
+        label: name().into(),
+        keywords: also.iter().map(|word| SharedString::from(*word)).collect(),
+        target,
+        face: Face::Here { icon, place: None },
+        other_names: names.into_iter().collect(),
+        at_rest: AtRest::Never,
+    }
+}
+
+fn page_rows(cockpit: &Cockpit) -> Vec<Row> {
+    if !Part::Links.is_open() {
+        return Vec::new();
+    }
+    let shown = cockpit
+        .shown_session()
+        .and_then(|_| cockpit.selected_session());
+    let services = shown.filter(|session| cockpit.has_services(session));
+    let services = services.map(|_| {
+        let also = ["docker", "compose", "containers"];
+        let name = say::services::services;
+        page_row(name, IconName::Database, &also, Target::Services)
+    });
+    let also = [
+        "mcp", "linear", "jira", "sentry", "figma", "github", "gitlab",
+    ];
+    let name = say::connections::connections;
+    let connections = page_row(name, IconName::Plug, &also, Target::Connections);
+    services.into_iter().chain([connections]).collect()
+}
+
+fn server_rows(cockpit: &Cockpit) -> Vec<Rc<Row>> {
+    if cockpit.shown_session().is_none() {
+        return Vec::new();
+    }
+    let servers = cockpit.servers_known().servers.iter();
+    servers.map(|server| Rc::new(server_row(server))).collect()
 }
 
 fn command_row(command: shortcuts::Command, of: Option<SessionId>) -> Row {
@@ -186,6 +281,25 @@ fn command_row(command: shortcuts::Command, of: Option<SessionId>) -> Row {
     }
 }
 
+fn back_rows(cockpit: &Cockpit) -> Vec<Row> {
+    let Some(session) = cockpit.shown_session() else {
+        return Vec::new();
+    };
+    let messages = cockpit.messages_to_go_back_to(session).into_iter();
+    let rows = messages.map(|(point, said)| {
+        let also = say::back::command_also().split(' ');
+        Row {
+            label: say::back::command_label(hour(point.taken_at)).into(),
+            keywords: also.map(SharedString::from).collect(),
+            target: Target::Back(session, Rc::new(point)),
+            face: Face::Message { said: said.into() },
+            other_names: Vec::new(),
+            at_rest: AtRest::Never,
+        }
+    });
+    rows.collect()
+}
+
 pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
     let projects = cockpit.state().projects();
     let has_a_namesake = |project: &Project| {
@@ -197,6 +311,8 @@ pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
     let steps = steps.map(|step| command_row(step, shown));
     let commands = shortcuts::commands().into_iter();
     let commands = steps.chain(commands.map(|command| command_row(command, None)));
+    let commands = commands.chain(page_rows(cockpit));
+    let commands = commands.chain(back_rows(cockpit));
     [
         (say::commands::sessions(), session_rows(cockpit)),
         (
@@ -206,6 +322,7 @@ pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
                 .map(|project| Rc::new(project_row(project, has_a_namesake(project))))
                 .collect(),
         ),
+        (say::servers::servers(), server_rows(cockpit)),
         (say::commands::commands(), commands.map(Rc::new).collect()),
     ]
     .into_iter()
@@ -219,9 +336,12 @@ impl Row {
         match &self.face {
             Face::Project { folder, .. } => folder.as_ref(),
             Face::Command { aside, .. } => aside.as_ref(),
+            Face::Message { said } => Some(said),
             Face::Session { project, .. }
             | Face::Earlier { project, .. }
-            | Face::Spoken { project, .. } => project.as_ref(),
+            | Face::Spoken { project, .. }
+            | Face::Decision { project, .. } => project.as_ref(),
+            Face::Here { place, .. } => place.as_ref(),
             Face::More => None,
         }
     }
