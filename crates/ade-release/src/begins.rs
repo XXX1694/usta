@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use crate::bundle::program_in;
 use crate::fault::Fault;
+use crate::hold::Hold;
 use crate::stage::Staged;
 
 pub const BEGINS: &str = "--begins";
@@ -13,6 +14,7 @@ const LOOKS_EVERY: Duration = Duration::from_millis(50);
 
 impl Staged {
     pub fn begins(&self) -> Result<(), Fault> {
+        let _held = Hold::on(&[&self.bundle]);
         let mut command = Command::new(program_in(&self.bundle));
         command
             .arg(BEGINS)

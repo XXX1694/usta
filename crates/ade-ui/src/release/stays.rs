@@ -19,6 +19,17 @@ pub(crate) struct Stays {
     arrival: Option<Arc<Arrival>>,
     has_its_history: bool,
     proves: Option<Task<()>>,
+    has_to_tidy: bool,
+}
+
+impl Stays {
+    pub(super) fn is_tidy(&self) -> bool {
+        !self.has_to_tidy
+    }
+}
+
+pub(crate) fn has_to_tidy_first(cx: &mut App) {
+    update(cx).update(cx, |update, _| update.stays.has_to_tidy = true);
 }
 
 pub fn begins(program: PathBuf, room: PathBuf, cx: &mut App) -> Task<Option<Back>> {
@@ -30,10 +41,21 @@ pub fn begins(program: PathBuf, room: PathBuf, cx: &mut App) -> Task<Option<Back
     let update = update(cx);
     cx.spawn(async move |cx| {
         let (arrival, is_new, back) = looked.await;
-        if let Some(arrival) = arrival.clone().filter(|_| !is_new) {
-            let tidies = cx.background_spawn(async move { arrival.tidies_soon() });
-            tidies.detach();
-        }
+        let old = arrival.clone().filter(|_| !is_new);
+        let tidies = cx.background_spawn(async move {
+            if let Some(old) = old {
+                old.tidies_soon();
+            }
+        });
+        let own = update.clone();
+        cx.spawn(async move |cx| {
+            tidies.await;
+            own.update(cx, |update, cx| {
+                update.stays.has_to_tidy = false;
+                update.prepares(cx);
+            });
+        })
+        .detach();
         update.update(cx, |update, cx| {
             update.stays.arrival = arrival;
             hears_what_came_of_it(back.is_some(), cx);
@@ -41,7 +63,6 @@ pub fn begins(program: PathBuf, room: PathBuf, cx: &mut App) -> Task<Option<Back
                 update.is_back(back, cx);
             }
             update.proves_itself(cx);
-            update.prepares(cx);
         });
         back
     })

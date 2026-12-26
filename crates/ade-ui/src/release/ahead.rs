@@ -20,6 +20,7 @@ pub(crate) struct Ahead {
     has_asked: bool,
     is_quiet: bool,
     is_switched_on: bool,
+    tried: Option<String>,
     settled: Option<Release>,
     called_off: Option<Release>,
     is_wanted: Arc<AtomicBool>,
@@ -120,7 +121,7 @@ impl Update {
             return;
         };
         let is_told_of_the_last = layout_memory::current(cx).release_left.is_none();
-        let may_begin = self.ahead.has_asked && is_told_of_the_last;
+        let may_begin = self.ahead.has_asked && is_told_of_the_last && self.stays.is_tidy();
         if !may_begin || !self.comes_by_itself(&there, cx) || !self.has_room_for(&there) {
             return;
         }
@@ -135,6 +136,7 @@ impl Update {
         let going = Arc::new(Going::only_while(may_load));
         self.stands(Stage::Coming(Arc::clone(&going)), cx);
         self.ahead.is_quiet = true;
+        self.ahead.tried = Some(offer.tag.clone());
         self.brings(going, Some(offer), cx);
     }
 
@@ -150,7 +152,9 @@ impl Update {
             "the new version did not come by itself"
         );
         if fault.is_of_the_file() {
-            layout_memory::change(cx, |kept| kept.release_refused.clone_from(&kept.release));
+            layout_memory::change(cx, |kept| {
+                kept.release_refused.clone_from(&self.ahead.tried);
+            });
             self.sweeps(cx);
         }
     }

@@ -221,10 +221,11 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
             sounds::play_aloud(cx);
         }
     }
-    learn_the_version(release::hands_for(&launch), cx);
     if let Some(room) = launch.update_room() {
+        release::has_to_tidy_first(cx);
         release::unfolds(&room, cx);
     }
+    learn_the_version(release::hands_for(&launch), cx);
     open_main_window(launch, feeds, cx);
 }
 

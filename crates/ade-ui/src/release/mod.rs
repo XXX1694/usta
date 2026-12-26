@@ -35,8 +35,8 @@ pub(crate) use self::offered::{
     flying, has_its_sign, has_room, is_falling, is_on_its_way, lands_at, offered,
     place_of_the_sign, setting, sign, takes, words,
 };
-pub(crate) use self::stays::begins_here;
 pub use self::stays::{PROVES_ITSELF, begins, has_its_history};
+pub(crate) use self::stays::{begins_here, has_to_tidy_first};
 pub(crate) use self::turn::claimed_in_turn;
 pub use self::update::watch;
 pub(crate) use self::update::{unfolds, update};
