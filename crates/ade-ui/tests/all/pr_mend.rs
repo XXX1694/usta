@@ -101,7 +101,7 @@ fn with_a_host_claude_may_fix_it_after_one_question(cx: &mut TestAppContext) {
     let told = ade_words::pr::claude_fixes_how();
     for words in [
         "After green checks the count starts anew.",
-        "This spends your plan. Comments are never sent.",
+        "It uses your plan limit. Comments are never sent.",
         "Other programs may write in the log too",
     ] {
         assert!(told.contains(words), "{words} in {told}");
@@ -128,7 +128,7 @@ fn the_foot_says_which_try_it_is_and_why_it_stopped(cx: &mut TestAppContext) {
     let mut asked = bus.subscribe();
     let (desk, _shell, cx) = followed_on(cx, &server, &bus);
     wait_until(cx, "the failed check", |cx| {
-        all(cx).contains("PR 42: test failed")
+        all(cx).contains("Check test failed")
     });
     assert!(
         cx.update(|window, _| window.try_find(ids::PR_LET_CLAUDE_FIX).is_none()),
@@ -178,7 +178,7 @@ fn the_foot_says_which_try_it_is_and_why_it_stopped(cx: &mut TestAppContext) {
     ] {
         stands(&desk, Some(stand), cx);
         let told = all(cx);
-        assert!(told.contains("PR 42: test failed"), "{told}");
+        assert!(told.contains("Check test failed"), "{told}");
         assert!(told.contains(words), "{told}");
     }
     stands(&desk, Some(MendStand::Waits(Wait::NoAgent)), cx);
@@ -236,7 +236,7 @@ fn a_reason_stands_until_the_next_commit(cx: &mut TestAppContext) {
     let server = Server::saying(pr_42(&[("test", Outcome::Failed)]));
     let (desk, _shell, cx) = followed_on(cx, &server, &EventBus::default());
     wait_until(cx, "the failed check", |cx| {
-        all(cx).contains("PR 42: test failed")
+        all(cx).contains("Check test failed")
     });
     let reason = "Claude stopped fixing: 3 tries, still failing";
     stands(&desk, Some(MendStand::Stopped(WhyOff::ThreeTries)), cx);

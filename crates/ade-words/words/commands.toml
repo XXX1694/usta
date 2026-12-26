@@ -236,7 +236,7 @@ ru = "Мерж"
 
 [merge_also]
 en = "git branch into base worktree"
-ru = "гит влить ветка слияние копия"
+ru = "гит слить ветка слияние копия"
 
 [merge_into]
 with = ["branch", "base"]

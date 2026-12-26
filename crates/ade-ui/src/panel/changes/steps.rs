@@ -215,7 +215,11 @@ impl Steps<'_> {
     }
 
     fn stands_alone(&self, only: Other) -> bool {
-        self.view.files.is_empty() && only != Other::Push
+        match only {
+            Other::Push => false,
+            Other::Terminal => true,
+            _ => self.view.files.is_empty(),
+        }
     }
 
     fn word(&self, only: Other, doer: Doer, cx: &Context<Panel>) -> AnyElement {

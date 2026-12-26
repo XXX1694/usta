@@ -215,7 +215,8 @@ fn opening(
         false => ids::PR_HEADING,
     };
     let words = words_of(pr);
-    let line = foot.pr.as_ref().filter(|_| tells);
+    let line = foot.pr.as_ref();
+    let line = line.filter(|line| tells && line.is_over == pr.is_over());
     let words = Heading {
         id: id.into(),
         told: match line {
