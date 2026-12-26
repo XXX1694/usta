@@ -11,7 +11,7 @@
 
 ## Progress
 
-- `Cockpit::to_save_in` holds the unsaved files of a folder together with the `GitView` the person had before the eyes at the press. The files go through the usual save of the editor (`editor/page/saving.rs`). A refusal or a dispute opens the file with its reason, and nothing is committed. `git_act_on_saved` then replaces only the saved files in that view, so a change an agent makes in the meantime is still left out of the commit. A file that was staged whole is staged again.
+- `Cockpit::to_save_in` holds the unsaved files of a folder together with the `GitView` the person had before the eyes at the press. The files go through the usual save of the editor (`editor/page/saving.rs`). A refusal or a dispute opens the file with its reason, and nothing is committed. `git_act_on_saved` then replaces only the saved files in that view, so a change an agent makes in the meantime is still left out of the commit. A file that was staged whole, or settled in the merge, is staged again.
 - A file belongs to the deepest git root that holds it, so a worktree inside a project does not count as the project.
 - `Store::last_edits` gives the last edit of every file by session. `Cockpit::learns_the_edits` asks it once for each session of a shared folder, when git has been read there. Before that only the history of an opened session told of its edits.
 - The folder of a session whose agent was let go is followed by git like any other.

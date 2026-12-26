@@ -31,17 +31,25 @@ pub(crate) fn unsaved_told(files: &[PathBuf]) -> Option<String> {
 }
 
 impl ToSave {
+    fn goes_from_the_index(&self, name: &str) -> bool {
+        let merging = self.seen.merging.as_ref();
+        let is_settled = merging.is_some_and(|it| it.settled.iter().any(|path| path == name));
+        let mut known = self.seen.snapshot.files.iter();
+        let was_staged_whole = known.any(|file| {
+            let is_whole = file.staged.is_some() && file.unstaged.is_none();
+            file.path == name && is_whole && !file.is_conflicted()
+        });
+        is_settled || was_staged_whole
+    }
+
     pub(super) fn as_saved(&self) -> Result<GitView, GitError> {
         let root = &self.seen.snapshot.root;
         let names = self.files.iter().filter_map(|file| name_in(root, file));
         let names: Vec<String> = names.collect();
         let is_saved = |path: &str| names.iter().any(|name| name == path);
         let mut seen = GitView::clone(&self.seen);
-        for file in &seen.snapshot.files {
-            let was_staged_whole = file.staged.is_some() && file.unstaged.is_none();
-            if was_staged_whole && !file.is_conflicted() && is_saved(&file.path) {
-                ade_git::stage(root, &file.path)?;
-            }
+        for name in names.iter().filter(|name| self.goes_from_the_index(name)) {
+            ade_git::stage(root, name)?;
         }
         let files = ade_git::changes(root)?.into_iter();
         let statuses = ade_git::snapshot(root)?.files.into_iter();
