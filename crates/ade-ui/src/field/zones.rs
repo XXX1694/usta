@@ -74,7 +74,9 @@ pub fn beside_nothing(columns: Columns) -> Vec<Zone> {
     }
     let Columns { left, center, .. } = columns;
     let from = left + field::MARGIN;
-    let before = Zone::between(Side::Left, from, from + center * field::NOTHING_SHARE);
+    let text = left + Sheet::of(center).text_left(center) - sheet::GAP;
+    let to = text.min(from + center * field::NOTHING_SHARE);
+    let before = Zone::between(Side::Left, from, to);
     let after = beside_text(columns)
         .into_iter()
         .filter(|zone| zone.side == Side::Right);
@@ -117,6 +119,28 @@ mod tests {
         assert!(beside_text(beside_the_panel).is_empty());
         assert!(beside_nothing(beside_the_panel).is_empty());
         assert_eq!(beside_nothing(open).len(), 2);
+    }
+
+    #[test]
+    fn beside_an_empty_chat_the_grain_ends_before_the_question_or_is_not_there() {
+        for (left, center) in [(264., 616.), (0., 880.), (264., 736.), (264., 1_176.)] {
+            let columns = Columns {
+                left: px(left),
+                center: px(center),
+                panel: None,
+            };
+            let text = left + f32::from(Sheet::of(px(center)).text_left(px(center)));
+            for zone in beside_nothing(columns) {
+                let is_clear = zone.to < text || zone.from > text + sheet::MEASURE.points();
+                assert!(is_clear, "{center}: {zone:?} at {text}");
+            }
+        }
+        let small = Columns {
+            left: px(264.),
+            center: px(616.),
+            panel: None,
+        };
+        assert!(beside_nothing(small).is_empty());
     }
 
     #[test]

@@ -5,6 +5,7 @@ use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, Subscription, Window};
 
+use super::sight::rests_on_whole_lines;
 use crate::session::SessionView;
 
 const MOST_LINES: usize = 5;
@@ -15,8 +16,9 @@ pub(super) struct Form {
     pub(super) text: Entity<TextareaState>,
     pub(super) files: Entity<InputState>,
     pub(super) is_open: bool,
+    pub(super) is_sought: bool,
     pub(super) fault: Option<String>,
-    _heard: [Subscription; 2],
+    _heard: [Subscription; 3],
 }
 
 fn hears(view: &mut SessionView, key: EventId, event: &InputEvent, cx: &mut Context<SessionView>) {
@@ -53,6 +55,7 @@ impl Form {
             cx.subscribe(&files, move |view, _, event: &InputEvent, cx| {
                 hears(view, key, event, cx);
             }),
+            cx.observe(&text, |_, text, cx| rests_on_whole_lines(&text, cx)),
         ];
         text.update(cx, |text, cx| text.focus(window, cx));
         Self {
@@ -60,6 +63,7 @@ impl Form {
             text,
             files,
             is_open: true,
+            is_sought: true,
             fault: None,
             _heard: heard,
         }
@@ -67,6 +71,7 @@ impl Form {
 
     pub(super) fn opens_again(&mut self, window: &mut Window, cx: &mut Context<SessionView>) {
         self.is_open = true;
+        self.is_sought = true;
         self.text.update(cx, |text, cx| text.focus(window, cx));
     }
 
