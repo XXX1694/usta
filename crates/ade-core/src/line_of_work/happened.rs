@@ -130,14 +130,25 @@ impl Happening {
     }
 }
 
+fn has_lost_its_lines(told: &Happened, known: &Happened) -> bool {
+    let lines = |of: &Happened| match of {
+        Happened::Edited { added, removed, .. } => Some(added.saturating_add(*removed)),
+        _ => None,
+    };
+    lines(told) == Some(0) && lines(known) > Some(0)
+}
+
 pub(super) fn keep(known: &mut Vec<Happening>, happening: Happening) -> bool {
     let near = known.partition_point(|it| it.at < happening.at - WRITTEN_WITHIN);
     let near = known[near..].iter_mut();
     let mut near = near.take_while(|it| it.at <= happening.at + WRITTEN_WITHIN);
     if let Some(same) = near.find(|it| it.id == happening.id) {
-        let is_news = *same != happening;
+        let is_news = *same != happening && !has_lost_its_lines(&happening.what, &same.what);
+        if !is_news {
+            return false;
+        }
         *same = happening;
-        return is_news;
+        return true;
     }
     let place = known.partition_point(|it| (it.at, it.id) < (happening.at, happening.id));
     known.insert(place, happening);
@@ -164,5 +175,26 @@ mod tests {
         assert_eq!(spaced, told("my notes (old).md", 2, 1));
         assert_eq!(edited("Edit cart.rs"), told("cart.rs", 0, 0));
         assert_eq!(edited("cart.rs"), told("cart.rs", 0, 0));
+    }
+    #[test]
+    fn a_poorer_word_of_an_edit_does_not_take_its_lines() {
+        let at = Utc::now();
+        let edit = |id: EventId, added| Happening {
+            id,
+            at,
+            until: at,
+            what: Happened::Edited {
+                file: "cart.rs".to_owned(),
+                added,
+                removed: 0,
+            },
+        };
+        let id = EventId::new();
+        let mut known = Vec::new();
+        assert!(keep(&mut known, edit(id, 0)) && keep(&mut known, edit(id, 4)));
+        assert!(!keep(&mut known, edit(id, 0)));
+        assert_eq!(known, [edit(id, 4)]);
+        assert!(keep(&mut known, edit(id, 6)));
+        assert_eq!(known, [edit(id, 6)]);
     }
 }
