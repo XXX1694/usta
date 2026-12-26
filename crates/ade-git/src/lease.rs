@@ -40,6 +40,7 @@ impl Lease {
 #[derive(Clone, Debug)]
 pub struct Holders {
     in_use: Vec<String>,
+    idle: Vec<String>,
     seen_at: SystemTime,
 }
 
@@ -47,8 +48,18 @@ impl Holders {
     pub fn now(in_use: Vec<String>) -> Self {
         Holders {
             in_use,
+            idle: Vec::new(),
             seen_at: SystemTime::now(),
         }
+    }
+
+    pub fn resting(mut self, idle: Vec<String>) -> Self {
+        self.idle = idle;
+        self
+    }
+
+    pub(crate) fn rests(&self, lease: &Lease) -> bool {
+        self.idle.contains(&lease.holder)
     }
 
     pub(crate) fn keeps(&self, lease: &Lease) -> bool {
