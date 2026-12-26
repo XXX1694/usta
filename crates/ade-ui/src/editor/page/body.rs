@@ -63,7 +63,9 @@ impl CodePage {
             reasons.retain(|reason| !reason.is_of_a_place());
         }
         if let Some(told) = told(&reasons, who.as_deref()) {
-            parts.push(reason::reason(told, who.as_deref(), cx).into_any_element());
+            let losses = read.losses(cx);
+            let all = losses.as_ref().map(|losses| &losses.all);
+            parts.push(reason::reason(told, who.as_deref(), all, cx).into_any_element());
         }
         let body = div()
             .flex_1()

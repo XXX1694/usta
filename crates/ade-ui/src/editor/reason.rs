@@ -1,12 +1,13 @@
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex};
+use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, TestSupportExt, div};
 
+use super::losing::{Loss, both_ways};
 use super::page::CodePage;
-use super::reasons::Told;
+use super::reasons::{Act, Told};
 use crate::tokens::{Type, size, space};
 use crate::widgets::dot;
 use crate::words::Words as _;
@@ -41,8 +42,20 @@ fn pager(place: (usize, usize), cx: &Context<CodePage>) -> impl IntoElement + us
 pub(super) fn reason(
     told: Told,
     who: Option<&str>,
+    losses: Option<&[Loss; 2]>,
     cx: &Context<CodePage>,
 ) -> impl IntoElement + use<> {
+    let acts = [Act::KeepAllMine, Act::TakeAllOthers];
+    let losses = losses.filter(|_| told.acts == acts);
+    let drops = losses.and_then(|losses| {
+        let names = acts.map(|act| act.label(who));
+        both_ways(
+            ids::CODE_REASON,
+            names.each_ref().map(|name| &**name),
+            losses,
+            cx,
+        )
+    });
     let places = told.place.map(|(_, places)| places);
     let acts = told.acts.iter().enumerate().map(|(place, act)| {
         let act = *act;
@@ -67,15 +80,11 @@ pub(super) fn reason(
             .text_color(fill::idle(cx))
             .child(more)
     });
-    h_flex()
-        .id(ids::CODE_REASON)
-        .flex_none()
+    let row = h_flex()
         .w_full()
         .min_h(size::ROW)
-        .px(space::S4)
         .py(space::S1)
         .gap(space::S2)
-        .bg(fill::inset(cx))
         .children(waits)
         .child(
             div()
@@ -87,6 +96,14 @@ pub(super) fn reason(
         )
         .children(pager)
         .children(acts)
-        .children(more)
+        .children(more);
+    v_flex()
+        .id(ids::CODE_REASON)
+        .flex_none()
+        .w_full()
+        .px(space::S4)
+        .bg(fill::inset(cx))
+        .child(row)
+        .children(drops.map(|drops| drops.pb(space::S2)))
         .test_support()
 }

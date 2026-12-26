@@ -826,6 +826,16 @@ ru = "На {server}"
 en = "On the server"
 ru = "На сервере"
 
+[drops]
+with = ["side", "n: count"]
+en = { one = "“{side}” drops {n} line", other = "“{side}” drops {n} lines" }
+ru = { one = "«{side}» уберёт {n} строку", few = "«{side}» уберёт {n} строки", many = "«{side}» уберёт {n} строк" }
+
+[drops_here]
+with = ["n: count"]
+en = { one = "drops {n} line", other = "drops {n} lines" }
+ru = { one = "уберёт {n} строку", few = "уберёт {n} строки", many = "уберёт {n} строк" }
+
 [the_result]
 en = "Result"
 ru = "Итог"

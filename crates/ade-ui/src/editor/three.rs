@@ -3,44 +3,21 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Editor, EditorState, GutterStyle};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, Entity, SharedString, TestSupportExt, div, relative};
 
 use super::document::{Document, Stage};
+use super::losing::{Loss, both_ways};
 use super::page::CodePage;
 use super::reasons::Act;
+use super::sides::Names;
 use crate::shortcuts::{NextPlace, PreviousPlace, TakeBoth, TakeMine, TakeOther};
 use crate::theme::layout;
 use crate::tokens::{Type, beside, size, space};
 use crate::words::Words as _;
 use crate::{fill, ids};
-
-const OF_THE_SERVER: &str = "origin/";
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Names {
-    mine: SharedString,
-    theirs: SharedString,
-}
-
-impl Names {
-    fn of(other: &str, server: Option<&str>) -> Self {
-        if !other.starts_with(OF_THE_SERVER) {
-            return Self {
-                mine: say::code::mine().into(),
-                theirs: say::code::theirs().into(),
-            };
-        }
-        Self {
-            mine: say::code::on_this_mac().into(),
-            theirs: match server {
-                Some(server) => say::code::on_a_server(server).into(),
-                None => say::code::on_the_server().into(),
-            },
-        }
-    }
-}
 
 struct Side<'a> {
     id: &'static str,
@@ -48,6 +25,7 @@ struct Side<'a> {
     branch: SharedString,
     field: &'a Entity<EditorState>,
     is_empty: bool,
+    drops: Option<&'a Loss>,
     takes: (&'static str, Act),
 }
 
@@ -93,6 +71,13 @@ impl Side<'_> {
             .when(self.is_empty, |row| {
                 row.child(quiet(say::code::nothing_here(), cx).flex_none())
             })
+            .children(self.drops.map(|loss| {
+                let listed = SharedString::from(loss.listed());
+                quiet(say::code::drops_here(loss.count()), cx)
+                    .id(ids::merge_drops(id, "all"))
+                    .flex_none()
+                    .tooltip(move |window, cx| Tooltip::new(listed.clone()).build(window, cx))
+            }))
             .child(
                 Button::new(id)
                     .label(say::code::take_all())
@@ -153,6 +138,21 @@ fn takes(choice: Choice, names: &Names, is_touched: bool, cx: &Context<CodePage>
     button.on_click(cx.listener(move |page, _, window, cx| page.answers_here(choice, window, cx)))
 }
 
+fn drops_here(
+    names: &Names,
+    is_touched: bool,
+    losses: &[Loss; 2],
+    cx: &Context<CodePage>,
+) -> Option<impl IntoElement + use<>> {
+    let mine: SharedString = match is_touched {
+        true => say::code::keep_this().into(),
+        false => names.mine.clone(),
+    };
+    let names = [&*mine, &*names.theirs];
+    let told = both_ways(ids::MERGE_PLACE, names, losses, cx)?;
+    Some(caption(cx).child(told))
+}
+
 fn over_the_result(
     stage: Stage,
     names: &Names,
@@ -194,20 +194,27 @@ fn over_the_result(
 pub(super) fn three(
     document: &Document,
     mine: SharedString,
-    server: Option<&str>,
+    names: Names,
     result: AnyElement,
     cx: &Context<CodePage>,
 ) -> Option<AnyElement> {
     let ([ours, theirs], stage) = (document.sides()?, document.stage()?);
     let [is_mine_empty, is_theirs_empty] = document.has_nothing_here().unwrap_or_default();
     let other = document.merges_with().unwrap_or_default().to_owned();
-    let names = Names::of(&other, server);
+    let losses = document.losses(cx).unwrap_or_default();
+    let here = losses.places.get(document.stands_at());
+    let everywhere = |side: usize| {
+        let has_more = losses.places.len() > 1;
+        let loss = Some(&losses.all[side]).filter(|loss| loss.count() > 0);
+        loss.filter(|_| has_more)
+    };
     let mine = Side {
         id: ids::MERGE_OURS_SIDE,
         title: names.mine.clone(),
         branch: mine,
         field: ours,
         is_empty: is_mine_empty,
+        drops: everywhere(0),
         takes: (ids::MERGE_ALL_MINE, Act::KeepAllMine),
     };
     let theirs = Side {
@@ -216,6 +223,7 @@ pub(super) fn three(
         branch: other.into(),
         field: theirs,
         is_empty: is_theirs_empty,
+        drops: everywhere(1),
         takes: (ids::MERGE_ALL_THEIRS, Act::TakeAllOthers),
     };
     let line = cx.theme().border;
@@ -237,25 +245,8 @@ pub(super) fn three(
             document.is_touched_here(),
             cx,
         ))
+        .children(here.and_then(|here| drops_here(&names, document.is_touched_here(), here, cx)))
         .child(div().flex_1().min_h_0().pt(space::S1).child(result))
         .test_support();
     Some(whole.into_any_element())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_side_that_is_the_server_is_called_by_its_place() {
-        let told = |other: &str, server: Option<&str>| {
-            let names = Names::of(other, server);
-            [names.mine.to_string(), names.theirs.to_string()]
-        };
-        let at_github = told("origin/main", Some("GitHub"));
-        assert_eq!(at_github, ["On this Mac", "On GitHub"]);
-        let at_a_server = told("origin/main", None);
-        assert_eq!(at_a_server, ["On this Mac", "On the server"]);
-        assert_eq!(told("task/latte", Some("GitHub")), ["Mine", "Theirs"]);
-    }
 }

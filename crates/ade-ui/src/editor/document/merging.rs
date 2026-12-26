@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::mem;
 use std::ops::Range;
 use std::rc::Rc;
@@ -11,7 +12,9 @@ use super::bringing::shows;
 use super::{Body, Document, Kind};
 use crate::editor::bands::{Band, Bands};
 use crate::editor::glow::rows_of;
+use crate::editor::losing::Losses;
 use crate::editor::parting::Parting;
+use crate::editor::settle::Site;
 use crate::editor::spot::Spot;
 
 struct Side {
@@ -25,6 +28,12 @@ pub(super) struct Merge {
     theirs: Side,
     result: Rc<Bands>,
     shown: Option<usize>,
+    weighed: RefCell<Option<Weighed>>,
+}
+
+struct Weighed {
+    turn: u64,
+    losses: Rc<Losses>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -193,6 +202,27 @@ impl Document {
         Some([place.ours.is_empty(), place.theirs.is_empty()])
     }
 
+    pub fn losses(&self, cx: &App) -> Option<Rc<Losses>> {
+        let merge = self.merge.as_ref()?;
+        let (_, sites) = self.sites().filter(|(kind, _)| *kind == Kind::Clash)?;
+        let mut weighed = merge.weighed.borrow_mut();
+        let known = weighed
+            .as_ref()
+            .filter(|known| known.turn == self.turn && known.losses.places.len() == sites.len());
+        if let Some(known) = known {
+            return Some(Rc::clone(&known.losses));
+        }
+        let text = self.field()?.read(cx).text().to_string();
+        let mine = |site: &Site| text.get(site.place.clone()).unwrap_or_default();
+        let places = sites.iter().map(|site| (mine(site), &*site.other));
+        let losses = Rc::new(Losses::of(places));
+        *weighed = Some(Weighed {
+            turn: self.turn,
+            losses: Rc::clone(&losses),
+        });
+        Some(losses)
+    }
+
     pub fn is_touched_here(&self) -> bool {
         let site = self
             .sites()
@@ -225,6 +255,7 @@ impl Document {
             theirs: Side::of(&name, &parting.theirs, window, cx),
             result: Bands::under(&field, cx),
             shown: None,
+            weighed: RefCell::default(),
             parting,
         });
     }
