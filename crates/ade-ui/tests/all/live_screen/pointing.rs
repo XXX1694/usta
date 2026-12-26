@@ -1,14 +1,14 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use ade_devices::live::{Act, Area};
+use ade_devices::live::{Area, Phase};
 use ade_devices::{Node, Sketch, Spot};
 use ade_ui::glass::Pointed;
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext, TouchPhase, point, px};
 
-use super::desk::{KEY, PHONE, Set, bright, phone};
+use super::desk::{KEY, PHONE, Set, bright, phone, touches};
 
 const TITLE: Area = Area {
     left: 0.1,
@@ -259,8 +259,9 @@ fn the_wheel_still_scrolls_the_device(cx: &mut TestAppContext) {
         touch_phase: TouchPhase::Started,
         ..ScrollEvent::default()
     });
-    let acts = set.acts(1);
-    assert!(matches!(acts[0], Act::Wheel(_)), "{acts:?}");
+    let acts = touches(&set.acts(2));
+    assert_eq!(acts[0], (Phase::Down, 0.5, 0.65), "a phone has no wheel");
+    assert!(acts[1].0 == Phase::Move && acts[1].2 < 0.65, "{acts:?}");
     assert!(set.is_pointing());
 }
 
