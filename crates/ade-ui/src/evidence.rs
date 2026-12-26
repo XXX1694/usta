@@ -94,7 +94,7 @@ pub(crate) fn sign(tone: Tone, cx: &App) -> Div {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use ade_core::{Ended, ProvenChange, ProvenCheck, SessionId, time};
 
     use super::*;
@@ -107,7 +107,7 @@ mod tests {
         assert_eq!(parted("Tests passed."), ("Tests passed".to_owned(), None));
     }
 
-    fn proof(path: &str, is_checked: bool, is_edited_since: bool) -> Proof {
+    pub(crate) fn proof(path: &str, is_checked: bool, is_edited_since: bool) -> Proof {
         let at = time::now();
         let mut proof = Proof::begins(SessionId::new(), "Add coupons", at);
         proof.changes.push(ProvenChange {

@@ -111,6 +111,7 @@ mod files_tree;
 mod finder;
 mod first_chat;
 mod first_run;
+mod first_state;
 mod floating;
 mod fold;
 mod fork;

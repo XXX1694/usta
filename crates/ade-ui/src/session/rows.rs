@@ -27,6 +27,8 @@ use crate::theme::layout;
 use crate::tokens::{Type, space};
 use crate::widgets::{diff_stat, mono};
 
+const WHO_SENT_IT: &str = "Usta";
+
 fn folded(
     view: &SessionView,
     ix: usize,
@@ -336,7 +338,7 @@ pub(super) fn went_on(
         id: ids::timeline_row(event.id),
         key: event.id,
         icon: IconName::Play,
-        named: say::session::went_on().to_owned(),
+        named: WHO_SENT_IT.to_owned(),
         at_work: false,
         tint: None,
         label: RowLabel::default(),

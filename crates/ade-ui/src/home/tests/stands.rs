@@ -1,6 +1,6 @@
 use ade_core::{
-    AgentStatus, BusEvent, Cause, DiffStat, GateStatus, Limit, SessionId, SessionTask, TaskSession,
-    TaskState, TraceKind, TracePayload, Trouble, time,
+    AgentStatus, BusEvent, Cause, DiffStat, Ended, GateStatus, Limit, SessionId, SessionTask,
+    TaskSession, TaskState, ToolStatus, TraceKind, TracePayload, Trouble, time,
 };
 use chrono::TimeDelta;
 use gpui_kit::TestAppContext;
@@ -11,6 +11,7 @@ use super::super::away::Away;
 use super::super::{PLACE, entries};
 use super::{Desk, RESTED, asks, desk, edited, told};
 use crate::cockpit::HomeKey;
+use crate::evidence::tests::proof;
 use crate::ids;
 
 fn asked_for(session: &TaskSession, words: &str) -> BusEvent {
@@ -137,6 +138,70 @@ fn a_word_of_thanks_does_not_dim_what_was_not_committed(cx: &mut TestAppContext)
     desk.hears(vec![told(&done)]);
     desk.pass(RESTED);
     assert_eq!(desk.sections(), [(HomeKey::Idle, title, false)]);
+}
+
+fn proven(session: &TaskSession, has_passed: bool) -> BusEvent {
+    let mut proof = proof("src/total.rs", true, false);
+    proof.session_id = session.id;
+    if !has_passed {
+        proof.checks[0].passed = false;
+        proof.checks[0].ended = Some(Ended::Failed);
+    }
+    BusEvent::Proof(Arc::new(proof))
+}
+
+fn read(session: &TaskSession) -> BusEvent {
+    let payload = TracePayload::Tool {
+        tool: "Read".to_owned(),
+        input: serde_json::json!({ "file_path": "README.md" }),
+        output: Some(String::new()),
+        status: ToolStatus::Completed,
+    };
+    asks(session, TraceKind::ToolCall, payload)
+}
+
+#[gpui_kit::test]
+fn a_row_the_headline_and_the_sidebar_say_what_the_checks_said(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    let mut done = desk.session("Widget timeline", AgentStatus::ReadyForReview);
+    done.diff = DiffStat {
+        added: 46,
+        removed: 9,
+        files: 2,
+    };
+    let title = done.title.clone();
+    desk.hears(vec![
+        told(&done),
+        asked_for(&done, "Refresh it"),
+        edited(&done),
+        proven(&done, true),
+    ]);
+    desk.pass(RESTED);
+    assert_eq!(desk.row_words(done.id), "Widget timeline|Tests passed");
+    assert_eq!(desk.sentence(), "Nothing needs you. One ready.");
+
+    desk.hears(vec![asked_for(&done, "What is in it?"), read(&done)]);
+    desk.pass(RESTED);
+    assert_eq!(
+        desk.row_words(done.id),
+        "Widget timeline|Tests passed",
+        "a question changes nothing"
+    );
+
+    desk.hears(vec![asked_for(&done, "Round it"), edited(&done)]);
+    desk.pass(RESTED);
+    assert_eq!(desk.row_words(done.id), "Widget timeline|Not checked");
+
+    desk.hears(vec![proven(&done, false)]);
+    desk.pass(RESTED);
+    assert_eq!(desk.sections(), [(HomeKey::NeedsYou, title, true)]);
+    assert_eq!(desk.sentence(), "One needs you.");
+    let cockpit = desk
+        .shell
+        .read_with(desk.cx, |shell, _| shell.cockpit().clone());
+    cockpit.read_with(desk.cx, |cockpit, _| {
+        assert_eq!(cockpit.state().section_of(&done), HomeKey::NeedsYou);
+    });
 }
 
 #[gpui_kit::test]
