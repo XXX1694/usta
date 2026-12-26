@@ -6,6 +6,7 @@ mod own_process;
 mod script;
 
 mod again;
+mod alive;
 mod asks;
 mod at_the_end;
 mod attention;

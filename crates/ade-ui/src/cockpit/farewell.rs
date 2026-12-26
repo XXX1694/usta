@@ -32,6 +32,8 @@ impl Cockpit {
             return;
         };
         let (id, name, root) = (project.id, project.name.clone(), project.root.clone());
+        let before = self.health.remove(&id);
+        self.grounds.leaves(id);
         let left = cx.background_spawn(async move {
             let ground = ade_project::look(&root);
             if ground.is_some_and(|ground| ground.is_out_of_reach()) {
@@ -51,6 +53,9 @@ impl Cockpit {
                 this.grounds.owes_nothing(id);
                 match left {
                     Left::NotThere => {
+                        if let Some(before) = before {
+                            this.health.insert(id, before);
+                        }
                         let title = say::cockpit::lines_stay_in(&name);
                         this.report(
                             Trouble::new(

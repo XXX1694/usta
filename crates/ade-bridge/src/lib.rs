@@ -82,7 +82,7 @@ pub use forwarder::{
 };
 pub use greeting::{Greeting, config_file, greeting};
 pub use halts::Halts;
-pub use install::{HOOKS_STAY, Health, Installer, NO_HOOKS_AT_ALL, OBSERVED};
+pub use install::{Health, Installer, NO_HOOKS_AT_ALL, OBSERVED};
 pub use loaded::{LoadedRule, LoadedRules, first_request};
 pub use patch::{FileChange, file_change};
 pub use place::{quoted, told_by, told_whole};

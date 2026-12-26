@@ -4,11 +4,12 @@ use ade_core::{AgentKind, ProjectId, SessionId, TaskSession};
 use ade_terminal::{Command, SpawnOptions};
 use gpui_kit::{App, Context, Entity, Window};
 
-use ade_bridge::HOOKS_STAY;
+use ade_bridge::Installer;
 use ade_bridge::readiness::{CliVersion, Installed};
 use ade_host::launch::{Kit, NightPhone, pinned_models};
 use ade_host::wire::Outfit;
 
+use super::lent::Lent;
 use super::preset::{Host, Offer, Preset, ToolServer, agent_command, resume_command};
 use super::run::PUSH_TAB;
 use super::{Launch, TabId, Terminals};
@@ -113,7 +114,7 @@ impl Terminals {
         let host = Host {
             shell: &self.shell,
             claude: &self.claude_program,
-            settings: self.status_line.as_deref(),
+            settings: self.lent.as_ref().map(|lent| lent.settings(false)),
         };
         let runs = Origin::Preset(Preset::Claude);
         let pins = self.pins(&runs);
@@ -142,8 +143,8 @@ impl Terminals {
         &self.claude_program
     }
 
-    pub fn lend_the_status_line(&mut self, settings: String) {
-        self.status_line = Some(settings);
+    pub fn lend_the_hooks(&mut self, installer: Installer) {
+        self.lent = Some(Lent::of(installer));
     }
 
     pub fn note_the_status_line(&mut self, project: ProjectId, is_its_own: bool) {
@@ -159,10 +160,7 @@ impl Terminals {
         Host {
             shell: &self.shell,
             claude: &self.claude_program,
-            settings: self.status_line.as_deref().map(|line| match is_its_own {
-                true => HOOKS_STAY,
-                false => line,
-            }),
+            settings: self.lent.as_ref().map(|lent| lent.settings(is_its_own)),
         }
     }
 
