@@ -76,7 +76,7 @@ impl Quest {
 
     fn search(&self, stands: &[Stand]) -> Search {
         let told = told_by(&points_of(stands), &self.records);
-        Search::among(stands.len()).told(told.passed, told.failed)
+        Search::among(stands.len()).told(told)
     }
 
     pub fn survey(&self) -> Result<Survey, GitError> {
@@ -247,6 +247,7 @@ impl Seeking {
             Verdict::Always { since } => return Ok(Finding::Always { since }),
             Verdict::Unsteady { at } => return Ok(Finding::Unsteady { at }),
             Verdict::PassesApart => return Ok(Finding::PassesApart),
+            Verdict::FailsApart => return Ok(Finding::FailsApart),
             Verdict::Unknown => return Ok(Finding::NotChecked(self.unknown.clone())),
         };
         let trees = (

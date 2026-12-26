@@ -9,6 +9,7 @@ const AROUND: usize = 3;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reason {
     Message(Checkpoint),
+    Meanwhile(Checkpoint),
     Person(Option<Checkpoint>),
     Before,
     NotKnown,
@@ -24,15 +25,15 @@ pub struct Group {
 enum Place {
     Before,
     Message(usize),
+    Meanwhile(usize),
     Person(Option<usize>),
     NotKnown,
 }
 
 fn place_of(source: Option<Source>) -> Place {
     match source {
-        Some(Source::Edit { turn, .. } | Source::Meanwhile { turn }) => {
-            turn.map_or(Place::NotKnown, Place::Message)
-        }
+        Some(Source::Edit { turn, .. }) => turn.map_or(Place::NotKnown, Place::Message),
+        Some(Source::Meanwhile { turn, .. }) => turn.map_or(Place::NotKnown, Place::Meanwhile),
         Some(Source::Person { turn }) => Place::Person(turn),
         Some(Source::Before) => Place::Before,
         Some(Source::NotKnown) | None => Place::NotKnown,
@@ -52,7 +53,8 @@ fn number(place: Place) -> (usize, u8) {
     match place {
         Place::Before => (0, 0),
         Place::Message(turn) => (turn + 1, 0),
-        Place::Person(turn) => (turn.map_or(0, |turn| turn + 1), 1),
+        Place::Meanwhile(turn) => (turn + 1, 1),
+        Place::Person(turn) => (turn.map_or(0, |turn| turn + 1), 2),
         Place::NotKnown => (usize::MAX, 0),
     }
 }
@@ -75,6 +77,7 @@ pub fn grouped(files: &[FileDiff], told: &[Option<Told>]) -> Vec<Group> {
         reason: match place {
             Place::Before => Reason::Before,
             Place::Message(turn) => named(turn).map_or(Reason::NotKnown, Reason::Message),
+            Place::Meanwhile(turn) => named(turn).map_or(Reason::NotKnown, Reason::Meanwhile),
             Place::Person(turn) => Reason::Person(turn.and_then(named)),
             Place::NotKnown => Reason::NotKnown,
         },

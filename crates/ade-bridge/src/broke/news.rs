@@ -27,6 +27,7 @@ pub enum Finding {
     Always { since: usize },
     Unsteady { at: usize },
     PassesApart,
+    FailsApart,
     NotChecked(Vec<(usize, NotChecked)>),
     Stopped,
     Trouble(String),

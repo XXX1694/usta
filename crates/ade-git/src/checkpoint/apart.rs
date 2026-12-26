@@ -1,5 +1,6 @@
 mod bring;
 mod ends;
+mod venv;
 
 use std::fs::{self, File};
 use std::io::{ErrorKind, Write as _};
@@ -32,6 +33,7 @@ pub struct Apart {
     folder: PathBuf,
     project: PathBuf,
     lock: PathBuf,
+    skipped: Vec<String>,
     _alive: File,
 }
 
@@ -58,6 +60,7 @@ impl Apart {
             place,
             work,
             lock,
+            skipped: Vec::new(),
             _alive: alive,
         };
         disk::create_own_folder(&apart.work)?;
@@ -74,20 +77,22 @@ impl Apart {
         &self.place
     }
 
-    pub fn brings(&self, now: &Stand, stop: &AtomicBool) -> Result<(), GitError> {
+    pub fn brings(&mut self, now: &Stand, stop: &AtomicBool) -> Result<(), GitError> {
         let mut bringing = Bringing {
             project: &self.project,
             work: &self.work,
             home: self.place.parent().unwrap_or(&self.place),
             room: room_for_copies(&self.project, &self.work),
             stop,
+            is_short: false,
         };
         let brought = bringing.brings(&now.had)?;
         let exclude = self.layout.join(EXCLUDE);
         let mut exclude = File::options().append(true).open(exclude)?;
-        for name in brought {
-            writeln!(exclude, "{}", as_a_pattern(&name))?;
+        for name in &brought.names {
+            writeln!(exclude, "{}", as_a_pattern(name))?;
         }
+        self.skipped = brought.skipped;
         Ok(())
     }
 
@@ -103,6 +108,10 @@ impl Apart {
         }
         fs::create_dir_all(&self.folder)?;
         Ok(())
+    }
+
+    pub fn skipped(&self) -> &[String] {
+        &self.skipped
     }
 
     pub fn lacks(&self, stand: &Stand) -> Vec<String> {

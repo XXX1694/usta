@@ -106,7 +106,14 @@ impl Sheet {
         }
         let other = match step.hand {
             Hand::Person if step.edits.is_empty() => Source::Person { turn },
-            Hand::Agent => Source::Meanwhile { turn },
+            Hand::Agent => Source::Meanwhile {
+                turn,
+                by_hand: step.by_hand,
+            },
+            Hand::NotKnown if step.by_hand => Source::Meanwhile {
+                turn,
+                by_hand: true,
+            },
             Hand::Person | Hand::NotKnown => Source::NotKnown,
         };
         self.follows(step.text.as_deref().unwrap_or_default(), other, &mut fallen);

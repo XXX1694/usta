@@ -100,6 +100,7 @@ fn note(source: Source, why: &Why) -> Option<String> {
     let message = why.message.as_ref().map(|message| message.note.clone());
     Some(match source {
         Source::Edit { .. } => return None,
+        Source::Meanwhile { by_hand: true, .. } => say::why::you_saved_it_then().to_owned(),
         Source::Meanwhile { .. } => say::why::not_by_an_edit().to_owned(),
         Source::Person { .. } => match message {
             Some(message) => say::why::by_you_after(message),
@@ -131,12 +132,11 @@ fn all(why: &Why, cx: &Context<Panel>) -> Vec<AnyElement> {
         .map(|event| (event.session_id, event.started_at));
     let checked = match (&facts.evidence, facts.checked.zip(session)) {
         (Some(evidence), Some((event, (session, at)))) => {
-            let row = row(
-                ids::WHY_CHECKED,
-                sign(evidence.tone, cx),
-                evidence.line.clone(),
-                cx,
-            );
+            let line = match facts.is_later {
+                true => say::why::checked_later(&evidence.line),
+                false => evidence.line.clone(),
+            };
+            let row = row(ids::WHY_CHECKED, sign(evidence.tone, cx), line, cx);
             Some(leads(row, (session, event, at), cx))
         }
         _ if asked.is_some() => {
