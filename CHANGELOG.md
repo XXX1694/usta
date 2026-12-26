@@ -18,7 +18,7 @@
 
 - A new version is loaded quietly and checked, and only then the feather shows: "Usta 0.10 is ready", Restart. On an expensive or a constrained network nothing is loaded by itself.
 - It goes in when you quit, but only when nobody works then: agents that go on without the window, a schedule and what is not saved yet keep the old one for that time. A version that falls at its first start gives its place back to the old one.
-- Settings, Usta: "Download and install by itself". Switched off, or with a settings file that cannot be read, everything goes by the button as before.
+- Settings, Usta: "Download and install by itself". Switched off, everything goes by the button as before.
 
 #### The first day
 
@@ -71,6 +71,8 @@
 
 ### Fixed
 
+- In the morning a finished task of the night is simply ready: "Ready, tests passed", "Ready to commit". Before, Usta closed its agent a minute after the end and then said that something had stopped Claude Code. Write to it, and the agent comes back by itself. The same holds when the next task takes over the worktree, when you quit and stop everything, and when Usta updates. What an earlier version has already marked as stopped keeps that mark.
+- A settings file that cannot be read keeps Usta from updating by itself: it no longer switches back on what you had switched off.
 - A task that goes on in the worktree of the task above really begins there and sees what was done. Before, it failed at once with "The worktree was not made".
 - Closing Usta while a task of the queue waits for your limit to reset asks first, as it does for any task that waits. The queue used to stop without a word, and nothing went on at the promised hour.
 - "Stop" holds a task of the queue also when a helper is still at work: what the helper reports afterwards does not take the task on.

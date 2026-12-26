@@ -2389,6 +2389,14 @@ What two reviews of the update found, all of it repaired:
 - A kept rule is told in the words of its file (`rules/look.rs`), because the person may have edited what the agent offered.
 - While git is read for the first time, the panel stays when the session is known to have changed files, so it does not slide in at every opening.
 
+**morning-1**
+
+- **Usta remembers that it let an agent go, it does not guess it from the exit.** `SessionChange::LetGo` is written before the signal: the session is `Done` without trouble and its last words are the fact `let_go`, so the decision lies in the store (no new column) and outlives the window and the host. `TaskSession::was_let_go` reads it. A turn that was cut stays `Cause::Cut`, a turn the person stopped stays "You stopped it".
+- Every end Usta asks for marks the seat first (`Seat::lets_go`), and `End::by_usta` carries it to the window. The window then says nothing about the session: whoever ended the agent has already said what it is. Any other exit is told as before.
+- Whoever was let go stays in the sidebar for three days or until it is archived, like the sessions that were open when Usta was quit, and its chat shows no "Session ended" and no Resume.
+- An agent of the queue is not let go in the name of the session while the person has another agent in it: `Drive::lets_go` looks at the other seats first.
+- A variant the person did not take is ended, not let go, and does not come back to the sidebar.
+
 ## Known issues
 
 Gone through against the code on 2026-12-26: what was repaired is gone from here, what is known and alive stands in one line each.
@@ -2422,6 +2430,7 @@ Gone through against the code on 2026-12-26: what was repaired is gone from here
 - In a folder without git a file changed by a shell command is no edit, so the turn ends idle.
 - What a person changes while the agent works counts as the agent's; what the agent changes in the first moment after it went on by itself may count as the person's and is left alone.
 - Edits from before the marks at the end of a turn existed are said to be nobody's.
+- Sessions that an earlier Usta already marked as stopped keep that mark, also those of the update from 0.8.0 itself: the old host ends its agents the old way once more.
 - The first point of a large repository may be late; it is marked so.
 - The name offered for a commit is made of the messages that are read, so in a very long chat it may name the last task.
 - The deeds a return cannot take back are read from the part of the chat in the window.

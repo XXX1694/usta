@@ -32,6 +32,7 @@ struct Page {
     watchers: Vec<Arc<Outbox>>,
     is_at_rest: bool,
     was_told_of: bool,
+    is_let_go: bool,
 }
 
 impl Page {
@@ -82,6 +83,7 @@ impl Seat {
                     watchers: Vec::new(),
                     is_at_rest: false,
                     was_told_of: false,
+                    is_let_go: false,
                 }),
                 changes: Arc::clone(changes),
             });
@@ -106,6 +108,10 @@ impl Seat {
 
     pub(crate) fn end(&self) -> Option<End> {
         self.page().ended
+    }
+
+    pub(crate) fn lets_go(&self) {
+        self.page().is_let_go = true;
     }
 
     pub(crate) fn last_lines(&self, count: usize) -> String {
@@ -227,8 +233,12 @@ impl Hears for Ear {
     }
 
     fn ended(&mut self, code: Option<i32>, signal: Option<i32>) {
-        let end = End { code, signal };
         let mut page = self.0.page();
+        let end = End {
+            code,
+            signal,
+            by_usta: page.is_let_go,
+        };
         page.ended = Some(end);
         for watcher in &page.watchers {
             watcher.say(ToWindow::Exited(self.0.terminal, end));
@@ -312,6 +322,7 @@ impl Seats {
     pub(crate) fn ends(&self, terminal: TerminalId) {
         let seat = self.seat(terminal);
         if let Some(seat) = seat.filter(|seat| self.may_be_ended(seat)) {
+            seat.lets_go();
             tokio::spawn(end_one(seat));
         }
     }

@@ -278,7 +278,8 @@ fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
         return told(Sign::Stopped, say::signal::you_stopped_it());
     }
     let was_asked = !session.prompt.is_empty() || session.turn_started_at.is_some();
-    if !was_asked && session.agent_status != AgentStatus::ReadyForReview {
+    let is_for_review = session.rests_as() == AgentStatus::ReadyForReview;
+    if !was_asked && !is_for_review {
         return told(Sign::NotStarted, say::signal::not_started());
     }
     let judged = judged(around);
@@ -292,7 +293,7 @@ fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
         _ if around.holds_its_work => true,
         Files::Edited => true,
         Files::Untouched => false,
-        Files::Unknown => session.agent_status == AgentStatus::ReadyForReview,
+        Files::Unknown => is_for_review,
     };
     match left {
         0 => {}
@@ -310,9 +311,7 @@ fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
         Some(Checked::Unknown) => told(Sign::Ready, say::signal::finished_not_checked()),
         _ if was_left_unchecked => told(Sign::Ready, say::signal::finished_not_checked()),
         _ if touched_nothing && is_sure => told(Sign::Answered, say::signal::answered()),
-        _ if session.agent_status == AgentStatus::ReadyForReview => {
-            told(Sign::Ready, say::signal::finished())
-        }
+        _ if is_for_review => told(Sign::Ready, say::signal::finished()),
         _ => told(Sign::Answered, say::signal::finished()),
     }
 }

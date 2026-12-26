@@ -293,11 +293,12 @@ impl Cockpit {
 
     pub fn can_resume(&self, id: SessionId, cx: &App) -> bool {
         self.state.session(id).is_some_and(|session| {
+            let runs = self.terminals.read(cx).running_agent(id, cx).is_some();
             session.can(Ability::GoesOnAfterItsEnd)
                 && session.agent_session.is_some()
                 && self.can_return_to_its_worktree(session)
+                && (!runs || session.was_let_go())
         }) && !self.has_a_guest(id)
-            && self.terminals.read(cx).running_agent(id, cx).is_none()
     }
 
     pub fn resume_session(
