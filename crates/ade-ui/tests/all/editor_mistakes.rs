@@ -9,11 +9,13 @@ use gpui_kit::{TestAppContext, px, size};
 
 use crate::editor_page::{Bench, bench};
 use crate::support::frame;
+use crate::support::wakeups::pass;
 
 const LINES: usize = 600;
 const LINE: &str = "let total = price;\n";
 const WRONG: &str = "price";
 const REST: Duration = Duration::from_millis(130);
+const UNTIL_IT_HAS_ENTERED: usize = 90;
 
 impl Bench<'_> {
     fn is_wrong_in_every_line(&mut self) {
@@ -90,9 +92,7 @@ fn the_chat_beside_the_code_rests_while_a_person_types(cx: &mut TestAppContext) 
     bench.cockpit.update(bench.cx, |cockpit, cx| {
         cockpit.open_at(path.clone(), None, cx);
     });
-    for _ in 0..3 {
-        frame(bench.cx);
-    }
+    pass(UNTIL_IT_HAS_ENTERED, bench.cx);
     let sees = |bench: &mut Bench<'_>, id: &'static str| {
         bench.cx.update(|window, _| window.try_find(id).is_some())
     };
