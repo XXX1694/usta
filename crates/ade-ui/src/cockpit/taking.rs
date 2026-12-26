@@ -19,6 +19,18 @@ pub enum Taking {
     Stays(String),
 }
 
+impl Taking {
+    pub(crate) fn told(&self, lags: impl FnOnce() -> String) -> Option<(String, bool)> {
+        Some(match self {
+            Taking::Lags => (lags(), true),
+            Taking::Takes => (say::taking::is_taking().to_owned(), false),
+            Taking::Came(commits) => (say::taking::came(*commits as usize), false),
+            Taking::Stays(why) => (why.clone(), true),
+            Taking::Looks | Taking::Level => return None,
+        })
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Takings(HashMap<SessionId, (u64, Taking)>);
 

@@ -125,6 +125,7 @@ mod tests {
             under_way: None,
             merging: None,
             made: Vec::new(),
+            earlier: Vec::new(),
         };
         Seat {
             root: root.into(),

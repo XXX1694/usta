@@ -17,6 +17,7 @@ use super::next::Foot;
 use super::road::Road;
 use super::sheet::tells_it_all;
 use super::steps::Steps;
+use super::taking::brings_it_in;
 use super::unsaved::before_it_goes;
 use crate::closed::Part;
 use crate::cockpit::GitView;
@@ -366,6 +367,7 @@ pub(super) fn footer(
             .children(request)
             .children(set_aside(session.id, steps.view, cx))
             .children(before_it_goes(panel, session.id, foot, cx))
+            .children(brings_it_in(panel, session.id, foot, cx))
             .children(buttons)
     })
 }
