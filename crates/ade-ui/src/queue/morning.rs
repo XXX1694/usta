@@ -1,4 +1,6 @@
-use ade_core::{Cost, Morning, Notice, Outcome, Proof, QueueStep, QueuedTask, Tone, WhichChecks};
+use ade_core::{
+    Cost, Morning, Notice, Outcome, Proof, QueueStep, QueuedTask, TaskCheck, Tone, WhichChecks,
+};
 use ade_words::{self as say, figures};
 
 use super::words::reason;
@@ -53,11 +55,25 @@ fn finding(morning: &Morning) -> Option<Option<String>> {
     found.next()
 }
 
+fn chosen_checks_are_missing(task: &QueuedTask, morning: &Morning) -> bool {
+    let proof = morning.proof.as_ref();
+    let has_work = proof.is_some_and(|proof| !proof.changes.is_empty() && proof.checks.is_empty());
+    task.check == TaskCheck::Project && has_work
+}
+
 pub fn ended(task: &QueuedTask, queued: &Queued) -> Ended {
     let is_done = task.step == QueueStep::Done && task.reason.is_none();
     let known = queued.morning(task.id).filter(|_| is_done);
     let known = known.map(|morning| &**morning);
     let told = known.and_then(|morning| told_by(morning.proof.as_ref()?));
+    let is_missing = known.is_some_and(|morning| chosen_checks_are_missing(task, morning));
+    let told = told.map(|told| match is_missing {
+        true => Ended {
+            more: Some(say::queue::project_checks_are_not_set_up().to_owned()),
+            ..told
+        },
+        false => told,
+    });
     match (told, known.map(|morning| morning.outcome)) {
         (Some(told), _) => told,
         (None, Some(Outcome::Proven)) => Ended {
@@ -292,7 +308,7 @@ mod tests {
             added: 4,
             removed: 1,
         }];
-        let told = |proof: &Proof, outcome| {
+        let told_of = |task: &QueuedTask, proof: &Proof, outcome| {
             let mut queued = Queued::default();
             queued.takes(Arc::new(task.clone()));
             let morning = Morning {
@@ -306,8 +322,9 @@ mod tests {
                 made_at: now,
             };
             queued.hears(&BusEvent::QueueMorning(Arc::new(morning)));
-            said_in(Tongue::English, || ended(&task, &queued))
+            said_in(Tongue::English, || ended(task, &queued))
         };
+        let told = |proof: &Proof, outcome| told_of(&task, proof, outcome);
         assert_eq!(
             told(&proof, Outcome::NotProven),
             Ended {
@@ -335,6 +352,17 @@ mod tests {
         let told_of_claude = told(&by_claude, Outcome::Proven);
         assert_eq!(told_of_claude.result, "Claude ran the tests.");
         assert!(told_of_claude.more.is_some(), "and what came after");
+        let mut by_the_project = task.clone();
+        by_the_project.check = TaskCheck::Project;
+        assert_eq!(
+            told_of(&by_the_project, &by_claude, Outcome::Proven),
+            Ended {
+                result: "Claude ran the tests.".to_owned(),
+                more: Some("The project has no checks of its own.".to_owned()),
+            }
+        );
+        let ran = told_of(&by_the_project, &proof, Outcome::Proven);
+        assert_eq!(ran, told(&proof, Outcome::Proven), "they are there and ran");
         proof.checks[0].is_outdated = true;
         let old = told(&proof, Outcome::NotProven).result;
         assert!(old.starts_with("Not checked since"), "{old}");

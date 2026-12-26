@@ -514,6 +514,14 @@ ru = "Открыть сейчас"
 en = "Nobody checks the result, it is marked “not checked”."
 ru = "Результат никто не проверит, он будет помечен «не проверено»."
 
+[project_has_no_checks]
+en = "This project has no checks, so nobody checks the result."
+ru = "У проекта нет проверок: результат никто не проверит."
+
+[project_checks_are_not_set_up]
+en = "The project has no checks of its own."
+ru = "Проверки проекта не настроены."
+
 [in_the_queue_now]
 en = "In the queue now"
 ru = "Сейчас в очереди"

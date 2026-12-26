@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use ade_core::{AfterRule, Project, QueueDo, QueueDraft, QueuedTask, Store, TaskAfter};
+use ade_core::{AfterRule, Project, QueueDo, QueueDraft, QueuedTask, Store, TaskAfter, TaskCheck};
+use ade_ui::cockpit::CenterView;
 use ade_ui::{ids, new_task, toasts};
 use chrono::Local;
 use gpui_kit::component::WindowExt as _;
@@ -274,4 +275,33 @@ fn the_field_of_a_task_is_as_tall_as_its_words(cx: &mut TestAppContext) {
     }
     let most = tall(cx);
     assert!(most < one * 7., "{one:?} {most:?}");
+}
+
+#[gpui_kit::test]
+fn a_project_without_checks_is_told_at_the_choice_and_leads_to_them(cx: &mut TestAppContext) {
+    let (stand, cx) = paused_queue(cx);
+    let project = stand
+        .cockpit
+        .read_with(cx, |it, _| it.state().projects()[0].id);
+    let mut draft = QueueDraft::new(project, "Receipts for expenses");
+    draft.check = TaskCheck::Project;
+    stand
+        .cockpit
+        .update(cx, |it, cx| it.tells_the_queue(QueueDo::Add(draft), cx));
+    wait_for_so_many(&stand, 1, cx);
+    let id = tasks(&stand, cx)[0].id;
+    cx.update(|window, cx| new_task::edit(&stand.cockpit, id, window, cx));
+    frame(cx);
+    let label = cx.update(|window, _| {
+        let told = window.try_find(ids::NEW_TASK_WITHOUT_CHECKS);
+        told.and_then(|told| told.label().map(str::to_owned))
+    });
+    assert_eq!(
+        label.as_deref(),
+        Some("This project has no checks, so nobody checks the result.")
+    );
+    cx.update(|window, cx| window.click(ids::NEW_TASK_ADDS_CHECKS, cx));
+    is_over(cx);
+    let view = stand.cockpit.read_with(cx, |it, _| it.view());
+    assert_eq!(view, CenterView::Project(project));
 }
