@@ -23,8 +23,8 @@ Behind `closed::Part::Line`, shut in a release until 0.11.0. While it is shut th
   - Home with the last ten requests in place of the segments, and the morning with the same signs. The tests of the window passed; nobody has looked at a picture of either.
   - The search for what broke walks over the line and its own track goes. It works in its tests but one, `broke::the_search_walks_over_the_line_of_work`: the test calls `WorkLine::sought` outside of a draw, where a frame cannot be asked for. The test is wrong, not the search.
   - "Edits of this request" does not work yet: `Cockpit::points_around` hands the ids of two checkpoints to `edits_between`, which wants trees. `Checkpoint::id` is the name of a ref under the session, so `ade_git::Checkpoints` has to resolve it first.
-  - The pictures: chat, home, morning, broke-found in three sizes, ru and kk, the hint, and two films. No picture of the line exists yet, so its look in the real window is not confirmed, the hint and the hover included.
-  - The price of a frame. `tests/perf/workline.rs` measures a talk of sixty requests with and without the line; `load/line-of-work` counts instructions against `super/common-090`. No figure has been read.
+  - The pictures: chat, home, morning, broke-found in three sizes, ru and kk, the hint, and two films. Their scripts lie ready in `scripts/shots/` of `super/line-of-work-2` (`line-*.txt`, `film-line-*.txt`). No picture of the line exists yet, so its look in the real window is not confirmed, the hint and the hover included.
+  - The price of a frame. `tests/perf/workline.rs` measures a talk of sixty requests with and without the line. `load/line-of-work-1` counts instructions and time of this part against `super/common-0100`; its answer is `report.txt` of the run. The first try, `load/line-of-work`, gave no figure.
   - A person who speaks Kazakh has not read `words/kk/line.toml`.
 
 ## Design
