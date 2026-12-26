@@ -139,7 +139,7 @@ impl Table {
         merged.map(drop).map_err(io::Error::other)
     }
 
-    pub(super) fn is_laid(self, scene: Scene, shell: &Entity<Shell>, cx: &mut App) {
+    pub(super) fn comes_to(self, scene: Scene, shell: &Entity<Shell>, cx: &mut App) {
         let (cockpit, code) = {
             let shell = shell.read(cx);
             (shell.cockpit().clone(), shell.code().clone())

@@ -210,7 +210,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         services::set(project, &cockpit, &panel, cx);
     }
     if let Some(table) = table {
-        table.is_laid(scene, shell, cx);
+        table.comes_to(scene, shell, cx);
     }
     looks::set(scene, shown, &cockpit, cx);
     bar::set(shell, cx);
