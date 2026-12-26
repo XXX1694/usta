@@ -20,7 +20,7 @@ pub(super) fn about_commands(name: &'static str, root: &Path, brings: &[FolderCo
     Fault::new(
         name,
         IconName::ShieldQuestionMark,
-        say::fault::folder_brings_commands,
+        say::fault::folder_brings_settings,
         say::fault::git_is_off_until,
     )
     .mended_by(Mend::Trust(root.to_path_buf(), brings.to_vec()))
@@ -85,7 +85,7 @@ fn body(told: SharedString, cx: &App) -> impl IntoElement + use<> {
     v_flex()
         .w_full()
         .gap(space::S3)
-        .child(say::fault::its_git_settings_run())
+        .child(say::fault::it_brings_git_settings())
         .child(
             div()
                 .id(ids::TRUST_COMMANDS)
