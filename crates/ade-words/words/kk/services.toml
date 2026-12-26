@@ -1,5 +1,5 @@
 services = "Сервистер"
-healthy = "бәрі дұрыс"
+healthy = "дұрыс"
 running = "істеп тұр"
 starting = "іске қосылуда"
 unhealthy = "істеп тұр, бірақ ақауы бар"
