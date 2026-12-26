@@ -4,10 +4,11 @@ mod machine;
 use ade_core::time;
 use gpui_kit::{App, Entity};
 
-pub use self::chat::{Branch, Chat, Checked, Checks, Context, Fares, Port, Pr, Server};
+pub use self::chat::{Branch, Chat, Checks, Context, Fares, Port, Pr, Server};
 pub use self::machine::{Agents, Goes, InTheWay, Limit, Limits, Queue, Services};
 use crate::about;
 use crate::cockpit::{CenterView, Cockpit};
+pub use crate::evidence::Checked;
 use crate::panel::ServicesView;
 use crate::release::{self, Offered};
 
@@ -23,6 +24,7 @@ pub struct Reading {
     pub errors: usize,
     pub first_error: Option<String>,
     pub place: Option<Spot>,
+    pub mode: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

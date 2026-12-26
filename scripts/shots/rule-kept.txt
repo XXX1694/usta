@@ -1,0 +1,4 @@
+# scene rule
+wait 900
+click id:rule-save
+wait 1500

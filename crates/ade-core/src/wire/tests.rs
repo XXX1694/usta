@@ -9,9 +9,10 @@ use crate::activity::ActivityItem;
 use crate::asked::AskedKind;
 use crate::change::SessionChange;
 use crate::checkpoint::{Checkpoint, CheckpointNews, GoBack, Moment};
-use crate::forge::{Followed, Repo};
+use crate::forge::{Followed, MendAsk, MendStand, Mending, Repo, Wait};
+use crate::guest::{Guest, GuestAsk, GuestStart, GuestWish};
 use crate::handoff::HandoffPacket;
-use crate::ids::{RoutineId, SessionId};
+use crate::ids::{RoutineId, SessionId, VariantGroupId};
 use crate::lack::Lack;
 use crate::project::Project;
 use crate::proof::Proof;
@@ -24,15 +25,20 @@ use crate::session::{Stage, TaskSession};
 use crate::spent::AgentSpent;
 use crate::time;
 use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
+use crate::variants::{VariantDraft, VariantGroup, VariantsDraft};
+use crate::whisper::Whisper;
 
-const KINDS: [&str; 20] = [
+const KINDS: [&str; 26] = [
     "activity",
     "agent_spent",
     "change",
     "checkpoint",
     "forge",
     "go_back",
+    "guest",
     "handoff",
+    "mending",
+    "mends",
     "project",
     "project_removed",
     "proof",
@@ -46,6 +52,9 @@ const KINDS: [&str; 20] = [
     "session",
     "session_deleted",
     "trace",
+    "variants",
+    "variants_gone",
+    "whisper",
 ];
 
 fn name(event: &BusEvent) -> &'static str {
@@ -60,14 +69,20 @@ fn name(event: &BusEvent) -> &'static str {
         BusEvent::Reply(_) => "reply",
         BusEvent::Checkpoint(..) => "checkpoint",
         BusEvent::GoBack(_) => "go_back",
+        BusEvent::Guest(_) => "guest",
         BusEvent::Proof(_) => "proof",
         BusEvent::AgentSpent(..) => "agent_spent",
+        BusEvent::Whisper(..) => "whisper",
         BusEvent::Forge(..) => "forge",
+        BusEvent::Mends(..) => "mends",
+        BusEvent::Mending(..) => "mending",
         BusEvent::Change(..) => "change",
         BusEvent::QueueTask(_) => "queue_task",
         BusEvent::QueueTaskRemoved(_) => "queue_task_removed",
         BusEvent::QueueState(_) => "queue_state",
         BusEvent::QueueMorning(_) => "queue_morning",
+        BusEvent::Variants(_) => "variants",
+        BusEvent::VariantsGone(_) => "variants_gone",
         BusEvent::QueueRoutine(_) => "queue_routine",
         BusEvent::QueueRoutineRemoved(_) => "queue_routine_removed",
     }
@@ -126,16 +141,29 @@ fn one_of_each() -> Vec<BusEvent> {
         proofs: vec![proof.clone()],
         private_files: vec![".env".to_owned()],
         was_alone: true,
+        without_a_phone: None,
         left_a_command: false,
+        without_a_base: false,
         changed_nothing: true,
         said: Some("Two packages are old.".to_owned()),
     };
     let morning = Morning::of(&queued, facts, now);
+    let each = [VariantDraft::default(), VariantDraft::default()];
+    let tried = VariantsDraft::new(project.id, "Fix the rounding", each);
+    let base = ("7c2e91a".to_owned(), Some("main".to_owned()));
+    let (group, _) = VariantGroup::of(VariantGroupId::new(), &tried, base, 0, now);
     let shop = Repo::at("git@github.com:harbor/app.git").unwrap();
     let mut followed = Followed::found(&shop.pr(42), "feature/splits");
     followed.lack = Some(Lack::Limited { until: Some(now) });
+    let mending = Mending {
+        pr: shop.pr(42),
+        head: Some("3f9c2ab7".to_owned()),
+        stand: MendStand::Waits(Wait::Plan(now)),
+    };
     vec![
         BusEvent::QueueMorning(Arc::new(morning)),
+        BusEvent::VariantsGone(group.id),
+        BusEvent::Variants(Arc::new(group)),
         BusEvent::QueueRoutineRemoved(routine.id),
         BusEvent::QueueRoutine(Arc::new(routine)),
         BusEvent::QueueTaskRemoved(queued.id),
@@ -160,8 +188,28 @@ fn one_of_each() -> Vec<BusEvent> {
             seen: Some("9c2".to_owned()),
             leave: vec!["src/cart.rs".to_owned()],
         })),
+        BusEvent::Guest(Arc::new(GuestAsk {
+            session: id,
+            wish: GuestWish::Begin(Box::new(GuestStart {
+                guest: Guest::named("gemini", "Gemini CLI").always_asking(true),
+                folder: PathBuf::from("/work/harbor_app"),
+                shell: PathBuf::from("/bin/zsh"),
+                conversation: Some("c0de".to_owned()),
+                tools: None,
+                env: vec![("PORT".to_owned(), "5174".to_owned())],
+            })),
+        })),
         BusEvent::Proof(Arc::new(proof)),
         BusEvent::AgentSpent(id, Arc::new(AgentSpent::default())),
+        BusEvent::Mends(id, Arc::new(MendAsk::On(mending.pr.clone()))),
+        BusEvent::Mending(id, Some(Arc::new(mending))),
+        BusEvent::Whisper(
+            id,
+            Arc::new(Whisper {
+                agent: "a3b2".to_owned(),
+                text: "heron".to_owned(),
+            }),
+        ),
         BusEvent::Forge(id, Some(Arc::new(followed))),
         BusEvent::Change(id, Arc::new(SessionChange::Model("Opus".to_owned()))),
         BusEvent::SessionDeleted(id),
@@ -257,6 +305,7 @@ fn a_card_shows_the_same_command_beyond_the_wire_and_the_store_still_never_sees_
         detail: "run ******".to_owned(),
         asked: Some(asked),
         decision: None,
+        settled: None,
     };
     let row = TraceEvent::new(
         SessionId::new(),

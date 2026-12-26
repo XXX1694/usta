@@ -12,7 +12,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, FontWeight, TestSupportExt, Window, div, px};
 
 use super::run_control::{RunControl, strip_control};
-use super::{Panel, live, runtime, verification};
+use super::{Panel, live, pointing, runtime, verification};
 use crate::agent_look::{Sign, sign_of};
 use crate::cockpit::{TAKES_LONG, surface_of};
 use crate::fault::{Fault, Notice};
@@ -165,7 +165,7 @@ pub(super) fn preview(
     let run = RunControl::of(panel, session.id, cx);
     let stage = match active {
         Surface::Runtime => runtime::runtime(panel, session, checks, &run, cx),
-        device => match live::screen(panel, session.id, device, cx) {
+        device => match live::screen(panel, session.id, device, (window, cx)) {
             Some(screen) => Stage::filled(screen),
             None if device == Surface::Web => web(panel, session.id, cx),
             None => live::waiting(device, &run, cx, panel),
@@ -174,7 +174,8 @@ pub(super) fn preview(
     let steps = steps_on(active, &view.surfaces_of(session), steps);
     let surfaces = surfaces(panel, session, Some(active), cx);
     let control = strip_control(&run, stage.runs_here, cx);
-    let is_named = has_room_for_the_board(panel, session, window, cx);
+    let point = pointing::button(panel, session.id, active, cx);
+    let is_named = has_room_for_the_board(panel, session, point.is_some(), window, cx);
     let board = (active != Surface::Runtime).then(|| several_devices(panel, is_named, cx));
     let strip = (surfaces.is_some() || control.is_some() || board.is_some()).then(|| {
         h_flex()
@@ -190,6 +191,7 @@ pub(super) fn preview(
                     .min_w_0()
                     .justify_end()
                     .gap(space::S1)
+                    .children(point)
                     .children(board)
                     .children(control),
             )
@@ -204,7 +206,8 @@ pub(super) fn preview(
                 .map(|tip| div().flex_none().px(space::S5).child(tip)),
         )
         .when(!steps.is_empty(), |body| {
-            body.child(verification::verification(&steps, cx))
+            let is_whole = panel.shows_more_steps;
+            body.child(verification::verification(&steps, is_whole, window, cx))
         })
         .into_any_element()
 }
@@ -261,7 +264,13 @@ fn steps_on(active: Surface, tabs: &[Surface], steps: &[Arc<TraceEvent>]) -> Vec
     steps.iter().filter(is_here).cloned().collect()
 }
 
-fn has_room_for_the_board(panel: &Panel, session: &TaskSession, window: &Window, cx: &App) -> bool {
+fn has_room_for_the_board(
+    panel: &Panel,
+    session: &TaskSession,
+    can_point: bool,
+    window: &Window,
+    cx: &App,
+) -> bool {
     let cockpit = panel.cockpit.read(cx);
     let surfaces = cockpit.surfaces_of(session);
     let services = cockpit.has_services(session);
@@ -269,14 +278,16 @@ fn has_room_for_the_board(panel: &Panel, session: &TaskSession, window: &Window,
     let count = surfaces.len() + usize::from(services.is_some());
     let words = surfaces.iter().map(|surface| surface.label());
     let words = words.chain(services).chain([say::panel::device_board()]);
+    let words = words.chain(can_point.then(say::point::point));
     let words = words.map(|word| {
         let size = face::META.px();
         width_of(word, size, FontWeight::MEDIUM, window, cx)
     });
     let between = space::S6 * count as f32;
     let button = size::ICON.px() + space::S2 + press::PAD.px() * 2.;
+    let buttons = button * if can_point { 2. } else { 1. };
     let wide = panel.width(window, cx);
-    let room = wide - space::S5 * 2. - between - button;
+    let room = wide - space::S5 * 2. - between - buttons;
     let is_wide = wide >= layout::PANEL_WIDTH;
     is_wide && px(words.sum()) <= room
 }

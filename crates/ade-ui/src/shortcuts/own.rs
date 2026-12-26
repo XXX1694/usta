@@ -230,6 +230,12 @@ impl Layout {
         let bound = |key: &Keystroke, action: Box<dyn Action>| {
             KeyBinding::load(&key.unparse(self.os), action, None, false, None, cx).ok()
         };
+        let twin_of = |other: &KeyBinding| {
+            let key = only_key(other)?;
+            let twin = Some(typed(&key)).filter(|twin| *twin != key)?;
+            let (action, place) = (other.action().boxed_clone(), other.predicate());
+            KeyBinding::load(&twin.unparse(self.os), action, place, false, None, cx).ok()
+        };
         let mut all: Vec<KeyBinding> = Vec::new();
         for place in &self.places {
             let twins = place.keys.iter().map(typed);
@@ -238,16 +244,27 @@ impl Layout {
             let keys = keys.chain(place.keys.first().cloned());
             all.extend(keys.filter_map(|key| bound(&key, (place.action)())));
         }
-        all.extend(self.others.iter().cloned());
+        for other in &self.others {
+            all.extend(twin_of(other));
+            all.push(other.clone());
+        }
         all
     }
 }
 
-pub(super) fn of_others(cx: &App) -> Vec<KeyBinding> {
+fn is_the_same(one: &KeyBinding, other: &KeyBinding) -> bool {
+    one.action().name() == other.action().name()
+        && one.keystrokes() == other.keystrokes()
+        && one.predicate() == other.predicate()
+}
+
+pub(super) fn of_others(ours: &[KeyBinding], cx: &App) -> Vec<KeyBinding> {
     let keymap = cx.key_bindings();
     let keymap = keymap.borrow();
-    let others = keymap
-        .bindings()
-        .filter(|binding| !binding.action().name().starts_with(OURS));
+    let is_ours = |binding: &KeyBinding| {
+        binding.action().name().starts_with(OURS)
+            || ours.iter().any(|own| is_the_same(own, binding))
+    };
+    let others = keymap.bindings().filter(|binding| !is_ours(binding));
     others.cloned().collect()
 }

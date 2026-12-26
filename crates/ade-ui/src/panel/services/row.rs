@@ -102,9 +102,13 @@ impl ServicesView {
         let (bright, quiet) = (theme.foreground, theme.muted_foreground);
         let name = SharedString::from(told::name(service));
         let shown = self.shown(service);
-        let state = SharedString::from(told::state(&shown));
+        let state = told::state(&shown);
+        let state = match told::is_on_your_network(service) {
+            true => SharedString::from(say::services::on_your_network(state)),
+            false => SharedString::from(state),
+        };
         let ports = told::ports_of(service).map(|ports| figure(ports, cx));
-        let ports = h_flex().flex_1().min_w_0().justify_end().children(ports);
+        let ports = h_flex().min_w_0().justify_end().children(ports);
         let act = self.start(service, is_here, cx);
         let act = act.or_else(|| page(service, is_here, cx));
         let more = self.more(service, is_held, cx);
@@ -114,8 +118,9 @@ impl ServicesView {
             .justify_center()
             .child(told::sign(&shown, cx));
         let words = h_flex()
-            .flex_none()
-            .gap(space::S3)
+            .flex_1()
+            .min_w(services::NAME)
+            .gap(space::S2)
             .child(
                 div()
                     .flex_none()
@@ -129,7 +134,8 @@ impl ServicesView {
             )
             .child(
                 div()
-                    .flex_none()
+                    .min_w_0()
+                    .truncate()
                     .type_body()
                     .text_color(quiet)
                     .child(state.clone())

@@ -1,9 +1,13 @@
+mod afterwards;
 mod again;
+mod answers;
 mod asks;
 mod brief;
 mod crew;
 mod events;
 mod gates;
+mod goal;
+mod guests;
 mod hand_in;
 mod handover;
 mod hushed;
@@ -14,6 +18,7 @@ mod letters;
 mod loops;
 mod messages;
 mod neighbours;
+mod phone;
 mod post;
 mod questions;
 mod room;
@@ -26,13 +31,15 @@ mod transcript;
 mod trouble;
 mod turn;
 mod verdict;
+mod whisper;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::Duration;
 
 use ade_core::{
-    AgentStatus, EventBus, Line, PermissionMode, Stage, TaskSession, TraceEvent, TraceKind,
+    AgentStatus, EventBus, Line, PermissionMode, PhoneLink, Stage, TaskSession, TraceEvent,
+    TraceKind,
 };
 use tokio::time::Instant;
 
@@ -51,8 +58,8 @@ use turn::{Compaction, StepOver, Turn};
 pub(crate) use gates::{Checks, Step};
 pub(crate) use keeper::Told;
 pub(crate) use switchboard::Engine;
+pub use verdict::DENIED;
 
-const AGENT: &str = "claude";
 const MODE_GRACE: Duration = Duration::from_millis(300);
 const HEARD_EVERY_MS: i64 = 30_000;
 
@@ -63,9 +70,11 @@ pub(crate) struct Live {
     turn: Turn,
     compaction: Option<Compaction>,
     stirred: Instant,
+    hooked: Option<Instant>,
     tools: Tools,
     in_terminal: InTerminal,
     message: Option<Streaming>,
+    thought: Option<(String, TraceEvent)>,
     closed: Option<Streaming>,
     asks: Vec<Ask>,
     touched: Vec<String>,
@@ -91,10 +100,13 @@ pub(crate) struct Live {
     stands_at: Option<PathBuf>,
     real_root: Option<(PathBuf, PathBuf)>,
     step_over: Option<StepOver>,
+    hooks_without_a_phone: u8,
+    verdict: goal::Verdict,
 }
 
 impl Live {
     fn new(session: TaskSession) -> Self {
+        let hooked = session.heard_at.map(|_| Instant::now());
         Self {
             session,
             crew: Crew::default(),
@@ -102,9 +114,11 @@ impl Live {
             turn: Turn::default(),
             compaction: None,
             stirred: Instant::now(),
+            hooked,
             tools: Tools::default(),
             in_terminal: InTerminal::default(),
             message: None,
+            thought: None,
             closed: None,
             asks: Vec::new(),
             touched: Vec::new(),
@@ -130,6 +144,8 @@ impl Live {
             stands_at: None,
             real_root: None,
             step_over: None,
+            hooks_without_a_phone: 0,
+            verdict: goal::Verdict::default(),
         }
     }
 
@@ -151,7 +167,8 @@ impl Live {
     }
 
     fn trace(&self, kind: TraceKind, summary: impl Into<Line>) -> TraceEvent {
-        TraceEvent::new(self.session.id, Stage::Direct, AGENT, kind, summary)
+        let agent = self.session.goes_by();
+        TraceEvent::new(self.session.id, Stage::Direct, agent, kind, summary)
     }
 
     fn wake(&mut self) {
@@ -182,6 +199,9 @@ impl Live {
 
     fn settle(&mut self, before: &TaskSession, bus: &EventBus) {
         self.session.waits_for_subagents = self.waits_for_subagents();
+        if self.session.agent_status.is_ended() {
+            self.session.phone.link = PhoneLink::Off;
+        }
         self.session.may_have_come_to_rest(before.agent_status);
         if self.session != *before {
             self.session.touch();

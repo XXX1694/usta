@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use ade_bridge::{Health, Installer};
 use ade_core::{
-    AgentKind, AgentStatus, Cause, ProjectId, SessionChange, SessionId, TaskSession, enclosed,
+    Ability, AgentStatus, Cause, ProjectId, SessionChange, SessionId, TaskSession, enclosed,
 };
 use ade_project::{Ground, has_its_own_status_line};
 use ade_words::{self as say, Told};
@@ -47,9 +47,9 @@ impl Hooks {
 
 impl Cockpit {
     pub fn use_hooks(&mut self, installer: Installer, cx: &mut Context<Self>) {
-        let line = installer.for_one_session();
+        let lent = installer.clone();
         self.terminals
-            .update(cx, |terminals, _| terminals.lend_the_status_line(line));
+            .update(cx, |terminals, _| terminals.lend_the_hooks(lent));
         self.hooks = Some(installer);
         self.review_hooks(cx);
         self.look_at_the_ground(cx);
@@ -181,6 +181,9 @@ impl Cockpit {
         if ready && self.stand_in_hears(session, text) {
             return true;
         }
+        if ready && self.has_a_guest(session) {
+            return self.says_to_the_guest(session, text);
+        }
         let view = ready
             .then(|| self.terminals.read(cx).running_agent(session, cx))
             .flatten();
@@ -290,10 +293,11 @@ impl Cockpit {
 
     pub fn can_resume(&self, id: SessionId, cx: &App) -> bool {
         self.state.session(id).is_some_and(|session| {
-            session.agent == AgentKind::Claude
+            session.can(Ability::GoesOnAfterItsEnd)
                 && session.agent_session.is_some()
                 && self.can_return_to_its_worktree(session)
-        }) && self.terminals.read(cx).running_agent(id, cx).is_none()
+        }) && !self.has_a_guest(id)
+            && self.terminals.read(cx).running_agent(id, cx).is_none()
     }
 
     pub fn resume_session(
@@ -304,6 +308,10 @@ impl Cockpit {
     ) -> bool {
         if !self.can_resume(id, cx) {
             return false;
+        }
+        if self.is_a_guest(id) {
+            self.open_session(id, cx);
+            return self.guest_goes_on(id, cx);
         }
         let in_slot = self
             .state

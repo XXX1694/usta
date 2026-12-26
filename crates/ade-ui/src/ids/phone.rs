@@ -1,0 +1,9 @@
+pub const SESSION_PHONE: &str = "session-phone";
+pub const PHONE_POPOVER: &str = "phone-popover";
+pub const PHONE_CARD: &str = "phone-card";
+pub const PHONE_ACT: &str = "phone-act";
+pub const PHONE_COPY: &str = "phone-copy";
+pub const PHONE_CODE: &str = "phone-code";
+pub const PHONE_NIGHT: &str = "phone-night";
+pub const SETTINGS_PHONE_ASKS: &str = "settings-phone-asks";
+pub const SETTINGS_QUEUE_PHONE: &str = "settings-queue-phone";

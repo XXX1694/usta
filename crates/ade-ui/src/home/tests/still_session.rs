@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use ade_core::forge::Repo;
 use ade_core::strangers::Strangers;
 use ade_core::{
-    AgentKind, AgentStatus, Cause, ContextUsage, DiffStat, Effort, Fact, GateStatus,
+    AgentKind, AgentStatus, Cause, ContextUsage, DiffStat, Effort, Fact, GateStatus, OnThePhone,
     PermissionMode, PlanUsage, ProjectId, SessionTask, Spent, Stage, TaskSession, Trouble, time,
 };
 use ade_words::Told;
@@ -92,6 +92,7 @@ fn words(works: &TaskSession) -> Vec<(&'static str, TaskSession)> {
         pr = Repo::at("git@github.com:harbor/app.git").map(|repo| repo.pr(42)),
         counts_from = earlier,
         strangers = Some(Strangers::default()),
+        phone = OnThePhone { wanted: Some(true), seen_at: later, ..OnThePhone::default() },
         created_at = time::now() - TimeDelta::minutes(200),
     )
 }

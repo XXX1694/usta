@@ -64,6 +64,7 @@ fn pr(stands: Fares, line: &str) -> Pr {
         line: line.to_owned(),
         tip: String::new(),
         stands,
+        tells_checks: false,
     }
 }
 
@@ -87,6 +88,7 @@ fn busy() -> Facts {
                 line: 42,
                 column: 7,
             }),
+            mode: None,
         }),
         services: Some(Services {
             up: 3,
@@ -203,7 +205,7 @@ fn what_fell_stays_and_a_broken_pr_loses_only_its_words() {
             (What::Pr, "PR 42"),
             (What::Server, "2 ошибки"),
             (What::Agents, "1 ждёт вас"),
-            (What::Plan, "5\u{a0}ч 41%"),
+            (What::Plan, "Лимит 41%"),
             (What::Version, "Обновить"),
         ]
     );

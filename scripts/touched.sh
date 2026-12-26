@@ -50,6 +50,10 @@ done
 crates="$(echo "$touched" | grep -v '^$' | grep -vxE 'ade-ui|ade-words|ade-draw' | sort | tr '\n' ' ' | sed 's/ $//' || true)"
 only() { echo "$crates" | tr ' ' '\n' | grep "$@" | tr '\n' ' ' | sed 's/ $//' || true; }
 mac="$(only -xE "$of_the_mac")"
+case "$branch" in
+  super/train-*) ;;
+  super/*) echo "$changed" | grep -qE "^crates/($of_the_mac)/" || mac="" ;;
+esac
 echo "linux=$(only -vxE "$of_the_mac")"
 parts=""
 case "$branch" in

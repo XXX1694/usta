@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, BusEvent, Cost, Morning, Outcome, QueueDraft, QueueStep, QueuedTask, SessionId,
-    Stretch, TaskSession, time,
+    AgentStatus, BusEvent, Cost, Morning, Notice, Outcome, QueueDraft, QueueStep, QueuedTask,
+    SessionId, Stretch, TaskSession, time,
 };
 use chrono::{DateTime, TimeDelta, Utc};
-use gpui_kit::TestAppContext;
 use gpui_kit::base::test_support::texts;
+use gpui_kit::{TestAppContext, px, size as sized};
 
 use super::{Desk, RESTED, desk, told};
 use crate::cockpit::HomeKey;
@@ -159,6 +159,48 @@ fn a_task_of_the_night_unfolds_in_its_place(cx: &mut TestAppContext) {
     desk.click(ids::queue_over(first.id));
     desk.pass(RESTED);
     assert_eq!(desk.top_of(next), was);
+}
+
+fn with_a_secret(event: BusEvent) -> BusEvent {
+    let BusEvent::QueueMorning(mut morning) = event else {
+        return event;
+    };
+    let files = vec!["api/.env".to_owned()];
+    Arc::make_mut(&mut morning).notices = vec![Notice::PrivateFiles(files)];
+    BusEvent::QueueMorning(morning)
+}
+
+#[gpui_kit::test]
+fn a_low_window_keeps_the_news_of_the_night_and_folds_the_rest(cx: &mut TestAppContext) {
+    time::hold(time::now());
+    let mut desk = desk(cx);
+    desk.cx.simulate_resize(sized(px(880.), px(640.)));
+    let mut night = Slept::after(9);
+    let asks = desk.session("Biometric unlock", AgentStatus::NeedsYou);
+    let proven = (QueueStep::Done, Outcome::Proven);
+    let stopped = (QueueStep::Stopped, Outcome::Stopped);
+    let skipped = (QueueStep::Skipped, Outcome::Skipped);
+    let mut events = vec![told(&asks)];
+    events.push(night.ended(&desk, "Rate limits", proven, &[(5, 40)]));
+    events.push(with_a_secret(night.ended(
+        &desk,
+        "Widget",
+        proven,
+        &[(45, 90)],
+    )));
+    events.push(night.ended(&desk, "Completions", stopped, &[(95, 120)]));
+    events.push(night.ended(&desk, "Nushell", skipped, &[]));
+    events.extend(night.tasks());
+    let from = night.began;
+    desk.sleeps_and_returns(from, events);
+    let rows = [0, 1, 2, 3].map(|at| ids::queue_over(night.tasks[at].id));
+    let seen = rows.clone().map(|row| desk.sees(row));
+    assert_eq!(seen, [false, true, false, false]);
+    let words = desk.words_of(&night.tasks[1]);
+    assert!(words.contains(".env committed"), "{words}");
+    desk.click(ids::home_more("night"));
+    desk.pass(RESTED);
+    assert_eq!(rows.map(|row| desk.sees(row)), [true; 4]);
 }
 
 #[gpui_kit::test]

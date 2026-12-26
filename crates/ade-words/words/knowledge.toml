@@ -2,15 +2,15 @@
 en = "Knowledge"
 ru = "Знания"
 
-[before_your_first_word]
+[before_your_first_message]
 with = ["all"]
-en = "About {all} tokens before your first word."
-ru = "Около {all} токенов до вашего первого слова."
+en = "Before your first message Claude reads about {all} tokens,"
+ru = "До вашего первого сообщения Claude читает около {all} токенов,"
 
 [yours_are]
 with = ["yours"]
-en = "Yours are {yours}."
-ru = "Ваших {yours}."
+en = "{yours} of them yours."
+ru = "из них ваших {yours}."
 
 [known_after_the_first]
 en = "The whole is known after the first session"
@@ -56,8 +56,8 @@ en = "Worth a look"
 ru = "Стоит посмотреть"
 
 [at_the_start]
-en = "At the start of every session"
-ru = "В начале каждой сессии"
+en = "At the start of every session, tokens"
+ru = "В начале каждой сессии, токены"
 
 [when_a_file_is_touched]
 en = "When a file is touched"
@@ -353,7 +353,7 @@ ru = "Открыть с диска"
 
 [keep_mine]
 en = "Save mine over it"
-ru = "Сохранить мою"
+ru = "Сохранить мою поверх"
 
 [leads_to]
 with = ["file"]
@@ -447,8 +447,8 @@ en = "Ask Claude…"
 ru = "Спросить Claude…"
 
 [spends_your_plan]
-en = "this spends your plan"
-ru = "это тратит ваш план"
+en = "uses your plan limit"
+ru = "расходует лимит подписки"
 
 [draft_is_back]
 en = "Your unsaved text is back"

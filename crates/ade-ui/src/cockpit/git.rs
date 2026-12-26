@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::{ProjectId, SessionChange, SessionId, TaskSession};
-use ade_git::{GitError, Watch};
+use ade_git::{FolderCommand, GitError, Watch};
 use gpui_kit::{AppContext as _, Context, Task};
 use tokio::sync::mpsc::unbounded_channel;
 
@@ -60,11 +60,6 @@ impl Cockpit {
         self.gits.roots.get(root)?.fault.clone()
     }
 
-    fn is_in(&self, id: SessionId, root: &Path) -> bool {
-        let session = self.state.session(id);
-        session.is_some_and(|session| session.project_root == root)
-    }
-
     pub fn left_its_worktree(&self, session: &TaskSession) -> bool {
         match self.slot_standing(session) {
             Some(Standing::Own | Standing::Free) => false,
@@ -105,6 +100,9 @@ impl Cockpit {
             .filter(|root| !wanted.contains(*root))
             .cloned()
             .collect();
+        if !dropped.is_empty() {
+            self.look_for_collisions(cx);
+        }
         for root in dropped {
             let watch = self
                 .gits
@@ -269,9 +267,7 @@ impl Cockpit {
                     tracked.first_head.get_or_insert(view.snapshot.head.clone());
                     tracked.view = Some(Arc::new(view));
                     cx.notify();
-                    if let Some(shown) = self.selected.filter(|id| self.is_in(*id, root)) {
-                        self.read_the_proof(shown, cx);
-                    }
+                    self.read_the_proofs(root, cx);
                 }
                 if grew {
                     self.files_were_added(root, cx);
@@ -285,12 +281,71 @@ impl Cockpit {
                     action: None,
                 };
                 tracked.fault = Some(about_git(&error, &doing));
+                if matches!(error, GitError::Untrusted(_)) {
+                    tracked.view = None;
+                }
                 cx.notify();
             }
         }
         self.publish_git(root, cx);
+        self.look_for_collisions(cx);
         if again {
             self.refresh_git(root, cx);
+        }
+    }
+
+    pub(crate) fn trust_folder(
+        &mut self,
+        root: PathBuf,
+        brings: Vec<FolderCommand>,
+        cx: &mut Context<Self>,
+    ) -> Task<()> {
+        let kept = cx.background_spawn(async move { ade_git::trust(&root, &brings) });
+        cx.spawn(async move |this, cx| {
+            if let Err(error) = kept.await {
+                tracing::warn!(kind = %error.in_short(), "the trust in a folder lasts only until Usta quits");
+            }
+            this.update(cx, |this, cx| this.opens_git_again(cx)).ok();
+        })
+    }
+
+    pub(crate) fn forget_trust(&mut self, folder: PathBuf, cx: &mut Context<Self>) -> Task<bool> {
+        let forgets = folder.clone();
+        let forgotten = cx.background_spawn(async move { ade_git::forget_trust(&forgets) });
+        cx.spawn(async move |this, cx| {
+            if let Err(error) = forgotten.await {
+                tracing::warn!(kind = ?error.kind(), "a trusted folder is not forgotten");
+                return false;
+            }
+            this.update(cx, |this, cx| {
+                let roots: Vec<PathBuf> = this.gits.roots.keys().cloned().collect();
+                for root in roots {
+                    this.refresh_git(&root, cx);
+                }
+                let project = this.state.project_at(&folder).map(|known| known.id);
+                if let Some(project) = project {
+                    this.review_worktrees(project, false, cx);
+                }
+            })
+            .is_ok()
+        })
+    }
+
+    fn opens_git_again(&mut self, cx: &mut Context<Self>) {
+        let roots = self.gits.roots.iter();
+        let closed: Vec<PathBuf> = roots
+            .filter(|(_, tracked)| tracked.view.is_none())
+            .map(|(root, _)| root.clone())
+            .collect();
+        for root in closed {
+            self.track(root, cx);
+        }
+        let projects: Vec<ProjectId> = self.state.projects().iter().map(|known| known.id).collect();
+        self.errand_is_done(cx);
+        for project in projects {
+            if self.worktrees(project).is_none() {
+                self.review_worktrees(project, false, cx);
+            }
         }
     }
 

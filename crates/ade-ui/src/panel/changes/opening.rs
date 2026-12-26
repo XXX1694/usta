@@ -10,9 +10,10 @@ use super::next::{Foot, Next};
 use super::passing::Passage;
 use super::road::Road;
 use super::top::{
-    Heading, heading, height_of_the_proof, height_over_the_heading, over_the_heading, parted, proof,
+    Heading, heading, height_of_the_proof, height_over_the_heading, over_the_heading, proof,
 };
 use crate::cockpit::GitView;
+use crate::evidence::parted;
 use crate::ids;
 use crate::motion::Edge;
 use crate::panel::Panel;

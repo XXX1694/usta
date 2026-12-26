@@ -6,6 +6,7 @@ mod forget;
 mod line;
 mod lines;
 mod list;
+mod rule;
 mod strip;
 mod told;
 
@@ -302,6 +303,9 @@ impl ProjectView {
             .and_then(|line| line.removal.clone());
         match (removal, self.shown(cx)) {
             (Some(Removal::Note(file)), _) => self.confirm_forgetting(file, window, cx),
+            (Some(Removal::Rule(file)), Some(project)) => {
+                self.confirm_deleting_a_rule(project, file, window, cx);
+            }
             (Some(Removal::Kit(kind, name)), Some(project)) => {
                 self.confirm_kit_removal(project, kind, name, window, cx);
             }
@@ -353,7 +357,11 @@ pub(super) fn knowledge_tab(
     cx: &Context<ProjectView>,
 ) -> AnyElement {
     match &view.forms.knowledge.file {
-        Some(page) => file_page::page_of(page, leaf, cx),
+        Some(page) => {
+            let places = view.forms.knowledge.looked.as_ref();
+            let places = places.map(|looked| &looked.places);
+            file_page::page_of(page, places, leaf, cx)
+        }
         None => list::list(view, project, setup, leaf, cx),
     }
 }

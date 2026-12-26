@@ -1,13 +1,14 @@
 mod deeds;
 mod drafts;
 mod issues;
+mod mends;
 mod talk;
 mod told;
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use ade_core::forge::{Followed, PrId};
+use ade_core::forge::{Followed, Mending, PrId};
 use ade_core::{BusEvent, BusRecv, SessionId, Store, StoreAsk, TaskSession, time};
 use ade_forge::{Doors, Keeper, News, Place};
 use ade_words as say;
@@ -22,7 +23,7 @@ pub use self::talk::{CheckLog, Heard};
 use self::told::Told;
 use super::{Change, Cockpit, GitView, HomeKey, PanelTab};
 use crate::closed::Part;
-use crate::forge::{PrLine, PrMood, PrStep, doors_of_this_mac};
+use crate::forge::{PrLine, PrMood, PrStep, doors_of_this_mac, in_short};
 use crate::tokens::waits;
 
 const ORIGIN: &str = "origin/";
@@ -39,6 +40,8 @@ pub(super) struct Forge {
     talk: talk::Talk,
     deeds: deeds::Deeds,
     issues: issues::Issues,
+    mends: HashMap<SessionId, Arc<Mending>>,
+    is_on_a_stage: bool,
     left: Option<Task<()>>,
 }
 
@@ -58,6 +61,7 @@ impl Forge {
         self.talk.forget(session);
         self.deeds.forget(session);
         self.issues.forget(session);
+        self.mends.remove(&session);
     }
 
     fn knows(&self, session: SessionId, place: &Place) -> bool {
@@ -175,6 +179,16 @@ impl Cockpit {
                         followed: news.as_ref().map(|news| Box::new(Followed::clone(news))),
                     });
                 }
+                BusRecv::Event(BusEvent::Mending(session, told)) => {
+                    if told.as_ref().is_some_and(|told| in_short(told).is_some()) {
+                        self.forge.announced.remove(session);
+                    }
+                    match told {
+                        Some(told) => self.forge.mends.insert(*session, Arc::clone(told)),
+                        None => self.forge.mends.remove(session),
+                    };
+                    cx.notify();
+                }
                 BusRecv::Event(BusEvent::SessionDeleted(session)) => {
                     self.forge.followed.remove(session);
                     self.forge.told.remove(session);
@@ -276,7 +290,13 @@ impl Cockpit {
         let line = PrLine::of(followed, time::now())?;
         let is_told = is_free && self.queued_for(session.id) == 0;
         let is_about = git.is_none() || line.is_about(head);
-        PrMood::told_by(followed).filter(|_| is_told && is_about)
+        let mending = self.mending_of(session.id);
+        let is_mended = mending.and_then(|mending| in_short(mending)).is_some();
+        let mood = match is_mended {
+            true => Some(PrMood::Goes),
+            false => PrMood::told_by(followed),
+        };
+        mood.filter(|_| is_told && is_about)
     }
 
     fn weigh_the_prs(&mut self, cx: &mut Context<Self>) {
@@ -305,7 +325,9 @@ impl Cockpit {
     pub fn pr_told(&self, session: SessionId) -> Option<(PrMood, String)> {
         let mood = *self.state.moods.get(&session)?;
         let line = PrLine::of(self.forge.followed.get(&session)?, time::now())?;
-        Some((mood, line.line))
+        let mending = self.mending_of(session);
+        let mended = mending.and_then(|mending| in_short(mending));
+        Some((mood, mended.unwrap_or(line.line)))
     }
 
     pub fn way_to_the_pr(&self, session: SessionId) -> Option<&'static str> {

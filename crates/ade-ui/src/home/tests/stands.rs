@@ -13,7 +13,7 @@ use super::{Desk, RESTED, asks, desk, edited, told};
 use crate::cockpit::HomeKey;
 use crate::ids;
 
-fn asked_for(session: &TaskSession, words: &str) -> BusEvent {
+pub(super) fn asked_for(session: &TaskSession, words: &str) -> BusEvent {
     let text = TracePayload::Text {
         text: words.to_owned(),
     };
@@ -30,7 +30,7 @@ fn committed(session: &TaskSession) -> BusEvent {
 }
 
 impl Desk<'_> {
-    fn sections(&mut self) -> Vec<(HomeKey, String, bool)> {
+    pub(super) fn sections(&mut self) -> Vec<(HomeKey, String, bool)> {
         let cockpit = self
             .shell
             .read_with(self.cx, |shell, _| shell.cockpit().clone());
@@ -51,7 +51,7 @@ impl Desk<'_> {
         })
     }
 
-    fn row_words(&mut self, id: SessionId) -> String {
+    pub(super) fn row_words(&mut self, id: SessionId) -> String {
         let row = ids::session_words(PLACE, id);
         self.cx.update(|window, _| {
             let drawn = texts(window);
@@ -110,6 +110,33 @@ fn work_that_claude_committed_itself_is_ready_and_has_nothing_to_look_at(cx: &mu
     assert_eq!(desk.sections(), [(HomeKey::Review, title, false)]);
     assert_eq!(desk.sentence(), "Nothing needs you. One ready.");
     assert!(!desk.sees(ids::home_review(done.id)));
+}
+
+#[gpui_kit::test]
+fn a_word_of_thanks_does_not_dim_what_was_not_committed(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    let changed = DiffStat {
+        added: 46,
+        removed: 9,
+        files: 2,
+    };
+    let mut done = desk.session("Widget timeline", AgentStatus::Idle);
+    done.diff = changed;
+    desk.hears(vec![
+        told(&done),
+        asked_for(&done, "Refresh it"),
+        edited(&done),
+        asked_for(&done, "Thanks"),
+    ]);
+    desk.pass(RESTED);
+    let title = done.title.clone();
+    assert_eq!(desk.sections(), [(HomeKey::Review, title.clone(), true)]);
+    assert_eq!(desk.row_words(done.id), "Widget timeline|Not checked");
+    done.diff = DiffStat::default();
+    done.updated_at += TimeDelta::milliseconds(1);
+    desk.hears(vec![told(&done)]);
+    desk.pass(RESTED);
+    assert_eq!(desk.sections(), [(HomeKey::Idle, title, false)]);
 }
 
 #[gpui_kit::test]
@@ -332,8 +359,9 @@ fn a_row_of_who_works_tells_the_step_and_what_is_left(cx: &mut TestAppContext) {
     };
     let said = words(&mut desk);
     assert!(said.starts_with("Uneven splits|The form"), "{said}");
-    let is_told_twice = said.contains("1/3") || said.contains("+99");
-    assert!(!is_told_twice, "the steps are drawn: {said}");
+    assert!(said.contains("1/3"), "a number stands by the lines: {said}");
+    assert!(!said.contains("+99"), "{said}");
+    assert!(said.contains("now"), "it began just now: {said}");
     let row = ids::session_menu("home", works.id);
     let name = desk.cx.update(|window, _| {
         let row = window.find(row);

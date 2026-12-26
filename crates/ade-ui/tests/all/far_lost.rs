@@ -30,6 +30,7 @@ async fn takes_no_answer(door: UnixListener) {
         refused: Vec::new(),
         ledger: Default::default(),
         leaves_somebody: false,
+        guests: 0,
     };
     let challenge = Challenge {
         number: "7f".to_owned(),
@@ -82,6 +83,7 @@ fn an_answer_the_host_does_not_take_brings_the_card_back(cx: &mut TestAppContext
         detail: "make ship".to_owned(),
         asked: None,
         decision: None,
+        settled: None,
     };
     let request = trace(&running, TraceKind::Permission, "Bash").with_payload(request);
     let card = request.id;

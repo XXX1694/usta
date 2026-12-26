@@ -54,7 +54,7 @@ const STACKS: [&str; 30] = [
     "Maven",
 ];
 
-const TOOLS: [RowKind; 13] = [
+const TOOLS: [RowKind; 14] = [
     RowKind::Read,
     RowKind::Edit,
     RowKind::Command,
@@ -66,6 +66,7 @@ const TOOLS: [RowKind; 13] = [
     RowKind::Redrawn,
     RowKind::Letter,
     RowKind::Return,
+    RowKind::Rule,
     RowKind::Tool,
     RowKind::Work,
 ];

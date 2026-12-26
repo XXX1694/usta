@@ -1,9 +1,11 @@
 #![cfg(unix)]
 
+use ade_core::{BusEvent, TracePayload};
 use serde_json::{Value, json};
 
 use crate::checkpoints::{repository, works_in};
-use crate::support::{Rig, rig};
+use crate::support::slow_disk::SlowDisk;
+use crate::support::{Rig, hook, rig};
 
 const MARK: &str = "USTA_LEAK_7f3a9c";
 
@@ -16,6 +18,24 @@ fn ran(id: &str, command: &str, printed: &str) -> Value {
     })
 }
 
+fn has_ended(event: &BusEvent) -> Option<()> {
+    let BusEvent::Trace(row) = event else {
+        return None;
+    };
+    let TracePayload::Command { exit_code, .. } = &row.payload else {
+        return None;
+    };
+    exit_code.map(drop)
+}
+
+async fn ends(rig: &mut Rig, id: &str, command: &str, printed: &str) {
+    let body = hook("PostToolUse", ran(id, command, printed));
+    let (status, _) = rig.send("/notify/PostToolUse", &body).await;
+    assert_eq!(status, 204);
+    rig.until("the end of the command", has_ended).await;
+    rig.quiet().await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn what_a_command_prints_of_a_private_file_is_never_told() {
     let mut rig = rig().await;
@@ -26,9 +46,8 @@ async fn what_a_command_prints_of_a_private_file_is_never_told() {
         .await;
     let env = format!("API_KEY={MARK}\n");
     std::fs::write(folder.path().join(".env"), &env).unwrap();
-    rig.told("PostToolUse", ran("1", "cat .env", &env)).await;
-    rig.told("PostToolUse", ran("2", "echo $API_KEY", MARK))
-        .await;
+    ends(&mut rig, "1", "cat .env", &env).await;
+    ends(&mut rig, "2", "echo $API_KEY", MARK).await;
     let read = json!({
         "tool_name": "Read",
         "tool_use_id": "3",
@@ -88,7 +107,7 @@ async fn a_private_file_of_another_folder_is_never_told_either() {
         let mut rig = rig().await;
         works_in(&mut rig, &mine).await;
         rig.told("PreToolUse", asked("1", command)).await;
-        rig.told("PostToolUse", ran("1", command, printed)).await;
+        ends(&mut rig, "1", command, printed).await;
         says(&mut rig, &format!("It says {secret}.")).await;
         let told = all_told(&rig);
         assert!(told.contains("It says"), "the words themselves are told");
@@ -108,7 +127,7 @@ async fn what_is_written_into_a_private_file_is_never_told() {
         let folder = repository();
         works_in(&mut rig, folder.path()).await;
         rig.told("PreToolUse", asked("1", command)).await;
-        rig.told("PostToolUse", ran("1", command, "")).await;
+        ends(&mut rig, "1", command, "").await;
         says(&mut rig, "The password is correct-horse.").await;
         let told = all_told(&rig);
         assert!(told.contains(".env"), "the command itself is told");
@@ -130,11 +149,33 @@ async fn a_private_file_nobody_here_can_read_hides_what_was_printed() {
         std::fs::write(folder.path().join(".env"), "DB_PASSWORD=another-one\n").unwrap();
         works_in(&mut rig, folder.path()).await;
         rig.told("PreToolUse", asked("1", command)).await;
-        rig.told("PostToolUse", ran("1", command, printed)).await;
+        ends(&mut rig, "1", command, printed).await;
         let told = all_told(&rig);
         assert!(told.contains("exit_code: Some(0)"), "the command has ended");
         assert!(!told.contains("correct-horse"), "{command}");
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_command_ends_in_the_chat_also_when_its_secrets_cannot_be_found_in_time() {
+    let mut rig = rig().await;
+    let folder = repository();
+    std::fs::write(folder.path().join(".env"), "PASS=another-one\n").unwrap();
+    works_in(&mut rig, folder.path()).await;
+    let what_git_reads = folder.path().join(".git/info/exclude");
+    std::fs::remove_file(&what_git_reads).ok();
+    let disk = SlowDisk::of(what_git_reads);
+
+    let printed = "DB_PASSWORD=correct-horse\n";
+    ends(&mut rig, "1", "cat .env", printed).await;
+    disk.answers_again();
+    says(&mut rig, "It is correct-horse.").await;
+
+    let told = all_told(&rig);
+    assert!(told.contains("exit_code: Some(0)"), "the command has ended");
+    assert!(told.contains("It is"), "the chat goes on");
+    assert!(!told.contains("correct-horse"), "{told}");
+    assert_eq!(rig.bridge.falls().borrow().series(), 0, "nobody hung");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -150,7 +191,7 @@ async fn a_command_that_only_names_a_private_file_keeps_its_words() {
     let command = "node --env-file=.env server.js";
     let printed = "listening on 3000, version 1.4.2-rc1";
     rig.told("PreToolUse", asked("1", command)).await;
-    rig.told("PostToolUse", ran("1", command, printed)).await;
+    ends(&mut rig, "1", command, printed).await;
     let told = all_told(&rig);
     assert!(told.contains(command) && told.contains(printed), "{told}");
 }
@@ -163,7 +204,7 @@ async fn told_after(command: &str, printed: &str, files: &[(&str, &str)]) -> Str
     }
     works_in(&mut rig, folder.path()).await;
     rig.told("PreToolUse", asked("1", command)).await;
-    rig.told("PostToolUse", ran("1", command, printed)).await;
+    ends(&mut rig, "1", command, printed).await;
     says(&mut rig, &format!("Now I know {MARK}.")).await;
     all_told(&rig)
 }
@@ -222,7 +263,7 @@ async fn a_private_file_of_one_value_is_never_told() {
         std::fs::write(folder.path().join(name), &text).unwrap();
         works_in(&mut rig, folder.path()).await;
         rig.told("PreToolUse", asked("1", command)).await;
-        rig.told("PostToolUse", ran("1", command, &text)).await;
+        ends(&mut rig, "1", command, &text).await;
         assert!(!all_told(&rig).contains("USTA_LEAK"), "{command}");
     }
 }

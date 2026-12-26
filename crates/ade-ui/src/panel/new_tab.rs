@@ -95,7 +95,7 @@ fn with_servers(menu: PopupMenu, known: &Servers, cockpit: &Entity<Cockpit>) -> 
             let cockpit = cockpit.clone();
             let all = PopupMenuItem::new(say::servers::all_servers());
             menu.item(all.on_click(move |_, window, cx| {
-                command_palette::open_with(&cockpit, SOUGHT.to_owned(), window, cx);
+                command_palette::open_asking(&cockpit, SOUGHT.to_owned(), window, cx);
             }))
         }
         false => menu,

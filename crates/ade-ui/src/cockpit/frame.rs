@@ -4,7 +4,7 @@ use ade_core::SessionId;
 use gpui_kit::{Context, Pixels};
 
 use super::side::Lent;
-use super::{CenterView, Cockpit, PanelTab};
+use super::{CenterView, Cockpit, PanelTab, Review};
 use crate::theme::layout;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -127,6 +127,9 @@ pub(super) struct Frame {
     pub(super) has_no_terminal: bool,
     pub(super) panel_is_apart: bool,
     pub(super) panel_stays_with: Option<SessionId>,
+    pub(super) chat_is_aside: bool,
+    pub(super) hidden_before_the_code: Option<bool>,
+    pub(super) panel_is_the_persons: bool,
 }
 
 impl Cockpit {
@@ -142,12 +145,37 @@ impl Cockpit {
         }
         Want {
             sidebar: !self.frame.sidebar_hidden && !self.stands_alone(),
-            panel: in_session
+            panel: (in_session || self.may_have_the_chat_aside())
                 && !self.panel_collapsed
                 && !self.frame.panel_is_apart
-                && !self.panel_is_whole(),
+                && !self.panel_is_whole()
+                && !self.has_an_empty_panel(),
             beside: in_session && self.beside().is_some() && !self.panel_is_whole(),
             lead: self.frame.lead,
+        }
+    }
+
+    fn has_an_empty_panel(&self) -> bool {
+        let stands_by_itself = !self.frame.panel_is_the_persons && self.frame.lent.is_none();
+        stands_by_itself
+            && self.frame.widths.window <= layout::EMPTY_PANEL_FOLDS
+            && self.panel_tab() == PanelTab::Changes
+            && self.has_no_changes_to_show()
+    }
+
+    fn has_no_changes_to_show(&self) -> bool {
+        let Some(session) = self.session_of_the_panel() else {
+            return false;
+        };
+        match self.git_of(session) {
+            Some(git) => {
+                let is_clean = git.review() == Review::Clean && git.under_way.is_none();
+                let is_even = git.snapshot.ahead == 0 && git.snapshot.behind == 0;
+                let was_made = !git.made.is_empty() && self.has_new_commits(session);
+                let has_a_deed = was_made || self.pr_of(session.id).is_some();
+                is_clean && is_even && !has_a_deed
+            }
+            None => self.is_reading_git_of(session),
         }
     }
 
@@ -268,6 +296,7 @@ impl Cockpit {
     }
 
     fn panel_was_moved(&mut self, cx: &mut Context<Self>) {
+        self.frame.panel_is_the_persons = true;
         self.frame.panel_waits &= self.panel_tab() == PanelTab::Terminal;
         self.frame.lent = None;
         self.terminals

@@ -1,5 +1,5 @@
 use ade_core::{
-    BusEvent, PlanSeen, PlanWindow, Proof, QueuedTask, TaskSession, TracePayload, time,
+    BusEvent, PlanSeen, PlanWindow, Proof, QueuedTask, TaskSession, TraceKind, TracePayload, time,
 };
 
 use super::drive::{Drive, said};
@@ -8,24 +8,35 @@ use crate::cards::number_of;
 
 impl Drive {
     pub(super) async fn learns(&mut self, event: BusEvent) {
+        if let BusEvent::Trace(row) = &event {
+            self.variants.hears(row);
+        }
         match event {
             BusEvent::Session(session) => {
                 self.learns_the_plan(&session).await;
+                self.measures_the_plan(&session).await;
+                self.learns_of_the_phone(&session);
                 self.sessions.insert(session.id, session);
             }
             BusEvent::SessionDeleted(id) => {
+                self.variants.session_is_gone(id);
                 self.sessions.remove(&id);
                 self.cards.remove(&id);
                 self.said.remove(&id);
                 self.signs.remove(&id);
                 self.proofs.remove(&id);
                 self.carried.remove(&id);
+                self.without_a_phone.remove(&id);
+                self.mends.forgets(id);
             }
+            BusEvent::Mends(id, ask) => self.mends_are_asked(id, &ask).await,
+            BusEvent::Trace(row) if row.kind == TraceKind::Prompt => self.mends_hear_a_prompt(&row),
             BusEvent::Project(project) => {
                 self.roots.insert(project.id, project.root.clone());
             }
             BusEvent::ProjectRemoved(id) => {
                 self.roots.remove(&id);
+                self.variants.project_is_gone(id);
                 let (gone, left): (Vec<_>, Vec<_>) = std::mem::take(&mut self.tasks)
                     .into_iter()
                     .partition(|task| task.project_id == id);

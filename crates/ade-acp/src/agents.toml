@@ -1,0 +1,12 @@
+[[agent]]
+id = "gemini"
+name = "Gemini CLI"
+command = "gemini"
+args = ["--acp"]
+install = "brew install gemini-cli"
+update = "brew upgrade gemini-cli"
+always_asks = true
+titles_are_commands = true
+needs_a_key = true
+settings = "gemini"
+keys = ["GEMINI_", "GOOGLE_", "CLOUDSDK_"]

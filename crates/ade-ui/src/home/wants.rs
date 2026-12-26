@@ -30,6 +30,7 @@ pub(super) struct Wants {
     pub(super) follows: Vec<Consequence>,
     pub(super) choice: Option<Choice>,
     pub(super) grant: Option<Grant>,
+    pub(super) is_shown: bool,
 }
 
 fn may_be_granted_here(asked: &Asked) -> bool {
@@ -63,10 +64,11 @@ impl Wants {
                     .map(|option| revealed(option).into_owned())
                     .collect();
                 let length = options.iter().map(String::len).sum::<usize>() + question.len();
+                let may_be_chosen = !event.is_shown_elsewhere();
                 let fits = !options.is_empty() && options.len() <= MOST_OPTIONS;
                 Some(Self {
                     title: revealed(question.trim()).into_owned(),
-                    choice: (fits && length <= LONGEST).then(|| Choice {
+                    choice: (fits && may_be_chosen && length <= LONGEST).then(|| Choice {
                         card: event.id,
                         request: request_id.clone(),
                         options,
@@ -101,6 +103,7 @@ impl Wants {
                         card: event.id,
                         request: request_id.clone(),
                     }),
+                    is_shown: false,
                 })
             }
             _ => None,
@@ -115,7 +118,10 @@ impl Wants {
         let wish = wish.unwrap_or_else(|| say::signal::wait_for_you().to_owned());
         let asked = open.and_then(|item| match item {
             TimelineItem::Permission(event) | TimelineItem::Question(event) => {
-                Self::of_event(event)
+                Self::of_event(event).map(|wants| Self {
+                    is_shown: event.is_shown_elsewhere(),
+                    ..wants
+                })
             }
             _ => None,
         });
@@ -147,6 +153,7 @@ mod tests {
             options,
             answer: None,
             about: Vec::new(),
+            settled: None,
         })
     }
 
@@ -164,13 +171,14 @@ mod tests {
     fn a_request_says_all_that_its_command_does() {
         let text = "npm install left-pad\nfrobnicate --all";
         let mut card = Asked::new(AskedKind::Command, text);
-        card.wish = Some(ade_core::wish::of(text));
+        card.wish = Some(Box::new(ade_core::wish::of(text)));
         let wants = asked(TracePayload::Permission {
             request_id: "r1".to_owned(),
             tool: "Bash".to_owned(),
             detail: "npm install left-pad".to_owned(),
             asked: Some(card),
             decision: None,
+            settled: None,
         });
         assert_eq!(
             wants.title,
@@ -187,6 +195,7 @@ mod tests {
                 detail: "npm install".to_owned(),
                 asked: None,
                 decision: None,
+                settled: None,
             })
         };
         let command = request("Bash");
@@ -207,6 +216,7 @@ mod tests {
             detail: card.text.clone(),
             asked: Some(card),
             decision: None,
+            settled: None,
         });
         wants.grant.is_some()
     }

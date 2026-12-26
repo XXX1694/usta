@@ -12,9 +12,10 @@ use tokio::sync::{broadcast, mpsc};
 use crate::activity::ActivityItem;
 use crate::change::SessionChange;
 use crate::checkpoint::{CheckpointNews, GoBack};
-use crate::forge::Followed;
+use crate::forge::{Followed, MendAsk, Mending};
+use crate::guest::{GuestAsk, GuestWish};
 use crate::handoff::HandoffPacket;
-use crate::ids::{ProjectId, QueueTaskId, RoutineId, SessionId};
+use crate::ids::{ProjectId, QueueTaskId, RoutineId, SessionId, VariantGroupId};
 use crate::project::Project;
 use crate::proof::Proof;
 use crate::queue::{Morning, QueueRules, QueuedTask, Routine};
@@ -22,7 +23,9 @@ use crate::reply::UserReply;
 use crate::session::TaskSession;
 use crate::spent::AgentSpent;
 use crate::trace::TraceEvent;
+use crate::variants::VariantGroup;
 use crate::veil::Values;
+use crate::whisper::Whisper;
 
 pub use crossing::{Arrives, Crossing, Way};
 
@@ -40,14 +43,20 @@ pub enum BusEvent {
     Reply(Arc<UserReply>),
     Checkpoint(SessionId, Arc<CheckpointNews>),
     GoBack(Arc<GoBack>),
+    Guest(Arc<GuestAsk>),
     Proof(Arc<Proof>),
     AgentSpent(SessionId, Arc<AgentSpent>),
+    Whisper(SessionId, Arc<Whisper>),
     Forge(SessionId, Option<Arc<Followed>>),
+    Mends(SessionId, Arc<MendAsk>),
+    Mending(SessionId, Option<Arc<Mending>>),
     Change(SessionId, Arc<SessionChange>),
     QueueTask(Arc<QueuedTask>),
     QueueTaskRemoved(QueueTaskId),
     QueueState(Arc<QueueRules>),
     QueueMorning(Arc<Morning>),
+    Variants(Arc<VariantGroup>),
+    VariantsGone(VariantGroupId),
     QueueRoutine(Arc<Routine>),
     QueueRoutineRemoved(RoutineId),
 }
@@ -65,14 +74,20 @@ impl BusEvent {
             BusEvent::Reply(_)
             | BusEvent::Checkpoint(..)
             | BusEvent::GoBack(_)
+            | BusEvent::Guest(_)
             | BusEvent::Proof(_)
             | BusEvent::AgentSpent(..)
+            | BusEvent::Whisper(..)
             | BusEvent::Forge(..)
+            | BusEvent::Mends(..)
+            | BusEvent::Mending(..)
             | BusEvent::Change(..)
             | BusEvent::QueueTask(_)
             | BusEvent::QueueTaskRemoved(_)
             | BusEvent::QueueState(_)
             | BusEvent::QueueMorning(_)
+            | BusEvent::Variants(_)
+            | BusEvent::VariantsGone(_)
             | BusEvent::QueueRoutine(_)
             | BusEvent::QueueRoutineRemoved(_) => false,
         }
@@ -233,6 +248,10 @@ impl EventBus {
 
     pub fn go_back(&self, wanted: GoBack) -> usize {
         self.publish(BusEvent::GoBack(Arc::new(wanted)))
+    }
+
+    pub fn asks_a_guest(&self, session: SessionId, wish: GuestWish) -> usize {
+        self.publish(BusEvent::Guest(Arc::new(GuestAsk { session, wish })))
     }
 
     pub fn queue(&self, wanted: impl Fn(&BusEvent) -> bool + Send + Sync + 'static) -> BusQueue {

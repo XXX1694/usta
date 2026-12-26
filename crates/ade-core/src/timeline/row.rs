@@ -18,6 +18,7 @@ pub enum RowKind {
     Redrawn,
     Letter,
     Return,
+    Rule,
     Tool,
     Work,
 }
@@ -38,6 +39,9 @@ impl RowKind {
                 _ => RowKind::Command,
             }),
             TraceKind::ToolCall => match &event.payload {
+                TracePayload::Tool { tool, .. } if tool == deeds::OFFERS_A_RULE => {
+                    Some(RowKind::Rule)
+                }
                 TracePayload::Tool { tool, .. } if deeds::is_silent(tool) => None,
                 TracePayload::Tool { tool, .. } => Some(Self::of_tool(tool)),
                 TracePayload::WentBack { .. } => Some(RowKind::Return),
@@ -68,6 +72,7 @@ impl RowKind {
                     | RowKind::Redrawn
                     | RowKind::Letter
                     | RowKind::Return
+                    | RowKind::Rule
             )
         };
         !stands_alone(self) && !stands_alone(next)

@@ -6,6 +6,8 @@ use crate::forwarder::quote;
 pub(super) const SHELL_IS_UP: &str = "usta-shell-is-up";
 const HAS_CLAUDE: &str = "usta-has:claude";
 const HAS_CODEX: &str = "usta-has:codex";
+const HAS_ANOTHER: &str = "usta-has-another:";
+const ENDS_THE_LINE: &str = "echo";
 const VERSION: &str = "usta-version:";
 const CONFIG: &str = "usta-config:";
 
@@ -86,6 +88,7 @@ impl ClaudeCode {
 pub struct Programs {
     pub claude: ClaudeCode,
     pub codex: Option<bool>,
+    pub others: Option<Vec<String>>,
     pub config: Option<PathBuf>,
 }
 
@@ -107,6 +110,25 @@ pub fn programs_question(aside: Option<&Path>) -> String {
     steps.join("; ")
 }
 
+pub fn asking_for_others(question: String, names: &[&str]) -> String {
+    let steps = names.iter().map(|name| {
+        let name = quote(name);
+        format!("command -v {name} >/dev/null 2>&1 && echo {HAS_ANOTHER}{name}")
+    });
+    [question, ENDS_THE_LINE.to_owned()]
+        .into_iter()
+        .chain(steps)
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+fn others(said: &[String]) -> Vec<String> {
+    let named = said
+        .iter()
+        .filter_map(|line| line.strip_prefix(HAS_ANOTHER));
+    named.map(str::to_owned).collect()
+}
+
 pub fn read_programs(said: &[String], finished: bool, aside: Option<&Path>) -> Programs {
     let says = |mark: &str| said.iter().any(|line| line == mark);
     let config = said
@@ -117,6 +139,7 @@ pub fn read_programs(said: &[String], finished: bool, aside: Option<&Path>) -> P
         return Programs {
             claude: ClaudeCode::Silent(Silence::Shell),
             codex: None,
+            others: None,
             config,
         };
     }
@@ -141,6 +164,7 @@ pub fn read_programs(said: &[String], finished: bool, aside: Option<&Path>) -> P
     Programs {
         claude,
         codex: Some(says(HAS_CODEX)),
+        others: Some(others(said)),
         config,
     }
 }
@@ -265,6 +289,30 @@ mod tests {
             ClaudeCode::Silent(Silence::Shell)
         );
         assert!(!ClaudeCode::Silent(Silence::Shell).is_known());
+    }
+
+    #[test]
+    fn other_agents_are_known_by_the_names_that_were_asked_for() {
+        let question = asking_for_others("echo up".to_owned(), &["gemini", "agy"]);
+        assert!(question.starts_with("echo up; echo; command -v 'gemini'"));
+        let said = [SHELL_IS_UP, "usta-has-another:agy"].map(str::to_owned);
+        let known = read_programs(&said, true, None).others;
+        assert_eq!(known, Some(vec!["agy".to_owned()]));
+        assert_eq!(read_programs(&[], false, None).others, None);
+    }
+
+    #[test]
+    fn a_version_without_an_end_of_line_hides_no_other_agent() {
+        let version = format!("echo {SHELL_IS_UP}; printf '{VERSION}2.1.357 (Claude Code)'");
+        let question = asking_for_others(version, &["sh", "nobody-has-this"]);
+        let shell = std::process::Command::new("/bin/sh")
+            .args(["-c", &question])
+            .output()
+            .unwrap();
+        let said = String::from_utf8(shell.stdout).unwrap();
+        let said: Vec<String> = said.lines().map(str::to_owned).collect();
+        let others = read_programs(&said, true, None).others;
+        assert_eq!(others, Some(vec!["sh".to_owned()]), "{said:?}");
     }
 
     #[test]

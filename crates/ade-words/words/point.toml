@@ -1,0 +1,116 @@
+[point]
+en = "Point"
+ru = "Указать"
+
+[point_at_an_element]
+en = "Point at an element"
+ru = "Указать на элемент"
+
+[point_also]
+en = "select inspect pick element screen preview annotate design"
+ru = "выбрать элемент экран показать пальцем превью"
+
+[nothing_to_point_at]
+en = "No live screen to point at"
+ru = "Нет живого экрана, на который можно указать"
+
+[click_what_you_mean]
+en = "Click what you mean, Esc leaves"
+ru = "Щёлкните по элементу, Esc — выйти"
+
+[reading_the_screen]
+en = "Reading the screen"
+ru = "Читает экран"
+
+[taking_the_element]
+en = "Taking its picture"
+ru = "Снимает элемент"
+
+[screen_has_moved]
+en = "The screen has moved, click once more"
+ru = "Экран сдвинулся, щёлкните ещё раз"
+
+[screen_was_not_read]
+en = "The screen could not be read"
+ru = "Экран не прочитан"
+
+[not_added]
+en = "The element was not added to the message"
+ru = "Элемент не попал в сообщение"
+
+[no_picture]
+en = "The live screen gave no picture"
+ru = "Живой экран не дал снимка"
+
+[covered]
+with = ["kind"]
+en = "{kind}, its text is covered"
+ru = "{kind}, текст закрыт"
+
+[whole_screen]
+en = "Whole screen"
+ru = "Весь экран"
+
+[element]
+en = "Element"
+ru = "Элемент"
+
+[button]
+en = "Button"
+ru = "Кнопка"
+
+[link]
+en = "Link"
+ru = "Ссылка"
+
+[field]
+en = "Field"
+ru = "Поле"
+
+[text]
+en = "Text"
+ru = "Текст"
+
+[heading]
+en = "Heading"
+ru = "Заголовок"
+
+[image]
+en = "Image"
+ru = "Картинка"
+
+[switch]
+en = "Switch"
+ru = "Переключатель"
+
+[checkbox]
+en = "Checkbox"
+ru = "Флажок"
+
+[radio]
+en = "Option"
+ru = "Вариант"
+
+[tab]
+en = "Tab"
+ru = "Вкладка"
+
+[row]
+en = "Row"
+ru = "Строка"
+
+[list]
+en = "List"
+ru = "Список"
+
+[menu]
+en = "Menu"
+ru = "Меню"
+
+[slider]
+en = "Slider"
+ru = "Ползунок"
+
+[dialog]
+en = "Dialog"
+ru = "Окно"

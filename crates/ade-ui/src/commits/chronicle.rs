@@ -206,6 +206,10 @@ impl Chronicle {
             .or_else(|| state.projects().first().map(|project| project.id))
     }
 
+    fn is_made_up(&self, cx: &App) -> bool {
+        demo::is_here(cx) || self.cockpit.read(cx).is_walked()
+    }
+
     fn follow(&mut self, cx: &mut Context<Self>) {
         let wanted = self.wanted(cx);
         if self.project != wanted {
@@ -218,7 +222,7 @@ impl Chronicle {
             return;
         };
         if self.book(project).is_some_and(|book| book.root == root) {
-            if demo::is_here(cx) {
+            if self.is_made_up(cx) {
                 self.hears_the_demo(project, cx);
             }
             self.look_again(project, cx);
@@ -227,7 +231,7 @@ impl Chronicle {
         if !self.looked_at {
             return;
         }
-        if demo::is_here(cx) {
+        if self.is_made_up(cx) {
             self.tell_the_demo(project, &root, cx);
         } else {
             self.begin(project, root, cx);

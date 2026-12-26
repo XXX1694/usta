@@ -16,7 +16,7 @@ use gpui_kit::{
 use crate::tokens::motion::{self, OPENS};
 use crate::tokens::{ease_out, space};
 
-fn child(id: &ElementId, name: &'static str) -> ElementId {
+pub(crate) fn child(id: &ElementId, name: &'static str) -> ElementId {
     ElementId::NamedChild(Arc::new(id.clone()), name.into())
 }
 
@@ -193,6 +193,11 @@ impl<K: Hash + Eq + Copy> Toggles<K> {
                 .at
                 .values()
                 .any(|since| now.saturating_duration_since(*since) < OPENS)
+    }
+
+    pub fn moves(&self, key: K, cx: &App) -> bool {
+        let passed = |since| now(cx).saturating_duration_since(since);
+        self.since(key).is_some_and(|since| passed(since) < OPENS)
     }
 
     pub fn since(&self, key: K) -> Option<Instant> {

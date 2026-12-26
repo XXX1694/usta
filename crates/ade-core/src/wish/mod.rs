@@ -2,7 +2,7 @@ mod act;
 pub(crate) mod call;
 mod databases;
 mod doubts;
-mod files;
+pub(crate) mod files;
 mod git;
 pub(crate) mod ground;
 mod request;
@@ -59,6 +59,8 @@ pub struct Wish {
     guard: Option<Kind>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     strangers: Option<Box<Strangers>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    private: Option<Box<str>>,
 }
 
 impl From<Act> for Wish {
@@ -283,6 +285,16 @@ impl Wish {
         self
     }
 
+    #[must_use]
+    pub fn taking(mut self, private: &str) -> Self {
+        self.private = Some(private.into());
+        self
+    }
+
+    pub fn private(&self) -> Option<&str> {
+        self.private.as_deref()
+    }
+
     pub fn guard(&self) -> Option<Kind> {
         self.guard
     }
@@ -304,7 +316,7 @@ impl Wish {
     }
 
     pub fn may_be_allowed_beside_the_chat(&self) -> bool {
-        !self.is_unread && self.may_be_allowed_for_good()
+        !self.is_unread && self.private.is_none() && self.may_be_allowed_for_good()
     }
 
     pub fn weight(&self) -> Weight {

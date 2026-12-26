@@ -42,6 +42,7 @@ fn asks(of: &TaskSession, agent: EventId, decision: Option<PermissionDecision>) 
             detail: "python3 -m pytest".to_owned(),
             asked: None,
             decision,
+            settled: None,
         }),
     )
 }

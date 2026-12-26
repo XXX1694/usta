@@ -2,6 +2,7 @@ use ade_core::{AgentKind, ModelChoice, PermissionMode, TaskSession};
 
 const ORCHESTRATOR: &str = include_str!("orchestrator.txt");
 const BY_SIZE: &str = include_str!("by-size.txt");
+const LEAVES_THE_GOAL: &str = "/goal clear";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Conversation<'a> {
@@ -49,6 +50,18 @@ pub(super) fn launch_line(
     line
 }
 
+pub(super) fn copy_line(claude: &str, from: &str, to: &str, until: Option<&str>) -> String {
+    let mut line = format!(
+        "exec {claude} -p '{LEAVES_THE_GOAL}' --resume {from} --fork-session --session-id {to}"
+    );
+    if let Some(until) = until {
+        line.push_str(" --resume-session-at ");
+        line.push_str(until);
+    }
+    line.push_str(" --output-format json");
+    line
+}
+
 fn stand_in(session: &TaskSession) -> Option<ModelChoice> {
     ModelChoice::named(session.model.as_deref()?)?.stands_in()
 }
@@ -67,7 +80,9 @@ pub fn told_to_the_lead(by_size: bool) -> &'static str {
 pub fn tab_line(claude: &str, session: &TaskSession, conversation: Conversation<'_>) -> String {
     match session.agent {
         AgentKind::Claude => launch_line(claude, session, conversation),
-        AgentKind::Codex | AgentKind::Shell => format!("exec {claude}{}", conversation.flags()),
+        AgentKind::Codex | AgentKind::Shell | AgentKind::Acp => {
+            format!("exec {claude}{}", conversation.flags())
+        }
     }
 }
 

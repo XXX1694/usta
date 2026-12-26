@@ -7,9 +7,10 @@ use ade_words as say;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, Global, SharedString, Window, div};
 
-use super::{is_asking, leave, note_the_question};
+use super::{is_asking, leave, note_the_question, typed};
 use crate::cockpit::Cockpit;
 use crate::dialogs::{Decision, decide};
+use crate::editor::page::leaving;
 
 const LONGEST_STOP: Duration = Duration::from_secs(6);
 
@@ -82,18 +83,24 @@ impl Staying {
         for session in view.state().sessions() {
             let has_its_agent = view.has_agent(session.id, cx);
             let running = terminals.running_in(session.id, cx);
-            let running = running.max(usize::from(has_its_agent));
+            let running = match view.has_a_guest(session.id) {
+                true => running,
+                false => running.max(usize::from(has_its_agent)),
+            };
             staying.adds(session, running, has_its_agent);
         }
         staying
     }
 
     fn adds(&mut self, session: &TaskSession, running: usize, has_its_agent: bool) {
-        if !has_its_agent || session.agent != AgentKind::Claude {
-            self.others += running;
-            return;
+        match session.agent {
+            AgentKind::Claude if has_its_agent => self.others += running - 1,
+            AgentKind::Acp if session.is_active() => self.others += running,
+            _ => {
+                self.others += running;
+                return;
+            }
         }
-        self.others += running - 1;
         match session.agent_status {
             AgentStatus::Working => {
                 self.working += 1;
@@ -169,8 +176,11 @@ fn stop_all_and_leave(cx: &mut App) {
     leave(cx);
 }
 
-fn living_there(cx: &App) -> Option<usize> {
-    cx.try_global::<Host>()?.0.living()
+pub(super) fn living_unseen(cockpit: &Entity<Cockpit>, cx: &App) -> Option<usize> {
+    match cx.try_global::<Host>() {
+        Some(Host(host)) if !cockpit.read(cx).has_its_history() => host.living(),
+        _ => Some(0),
+    }
 }
 
 fn leaves_all_working(cx: &mut App) {
@@ -194,7 +204,12 @@ fn leaves_the_schedule_alone(cockpit: &Entity<Cockpit>, cx: &mut App) {
     leaves_all_working(cx);
 }
 
-pub(super) fn asked(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Option<bool> {
+pub(super) fn asked(
+    cockpit: &Entity<Cockpit>,
+    is_out_of_the_blue: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<bool> {
     if !agents_outlive_this_window(cx) {
         return None;
     }
@@ -207,11 +222,27 @@ pub(super) fn asked(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App
     if plays {
         return None;
     }
+    let files = leaving::would_be_lost(cx);
+    if files.is_empty() {
+        return Some(asks_about_the_agents(cockpit, window, cx));
+    }
+    if !is_asking(window, cx) {
+        let asking = note_the_question(cx);
+        let cockpit = cockpit.clone();
+        let goes_on = move |window: &mut Window, cx: &mut App| {
+            asks_about_the_agents(&cockpit, window, cx);
+        };
+        typed::asks_to_save(&files, asking, is_out_of_the_blue, goes_on, window, cx);
+    }
+    Some(false)
+}
+
+fn asks_about_the_agents(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> bool {
     let knows_who_works = cockpit.read(cx).has_its_history();
     let staying = match knows_who_works {
         true => Staying::of(cockpit, cx),
         false => Staying {
-            others: living_there(cx).unwrap_or(0),
+            others: living_unseen(cockpit, cx).unwrap_or(0),
             ..Staying::default()
         },
     };
@@ -222,10 +253,10 @@ pub(super) fn asked(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App
             (true, false) => stops_all_at_the_end(false, cx),
             (false, _) => leaves_all_working(cx),
         }
-        return Some(leave(cx));
+        return leave(cx);
     };
     if is_asking(window, cx) {
-        return Some(false);
+        return false;
     }
     let asking = note_the_question(cx);
     let decision = Decision {
@@ -243,5 +274,5 @@ pub(super) fn asked(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App
     decide(decision, body, window, cx, left, |_, cx| {
         stop_all_and_leave(cx);
     });
-    Some(false)
+    false
 }

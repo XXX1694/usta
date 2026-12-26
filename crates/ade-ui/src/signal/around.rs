@@ -1,7 +1,10 @@
+use std::rc::Rc;
+
 use ade_core::{AgentStatus, TaskSession, Timeline, TimelineItem};
 
 use super::Turn;
 use crate::cockpit::{Awaited, Cockpit, Link};
+use crate::evidence::Judged;
 use crate::forge::PrMood;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -12,7 +15,10 @@ pub struct Around {
     pub queued: usize,
     pub asks_in_the_terminal: bool,
     pub turn: Turn,
+    pub(crate) judged: Option<Rc<Judged>>,
+    pub(crate) pass_is_over: bool,
     pub is_clean: bool,
+    pub holds_its_work: bool,
     pub approved: Vec<String>,
     pub pr: Option<(PrMood, String)>,
 }
@@ -32,6 +38,7 @@ impl Around {
         let is_clean = session.diff.files == 0
             && cockpit.git_of(session).is_some()
             && !cockpit.has_new_commits(session);
+        let is_its_own = session.slot.is_some() || cockpit.has_edited(session) == Some(true);
         let approved = session.project_id.map(|id| cockpit.approved_checks(id));
         let approved = approved.unwrap_or_default().iter();
         Self {
@@ -41,7 +48,10 @@ impl Around {
             queued: cockpit.queued_for(session.id),
             asks_in_the_terminal,
             turn: turn.unwrap_or_default(),
+            judged: cockpit.judged(session),
+            pass_is_over: !cockpit.pass_holds(session),
             is_clean,
+            holds_its_work: is_its_own && session.diff.files > 0,
             approved: approved.map(|check| check.name.clone()).collect(),
             pr: cockpit.pr_told(session.id),
         }
@@ -51,7 +61,7 @@ impl Around {
 fn waits_in_the_terminal(item: &TimelineItem) -> bool {
     match item {
         TimelineItem::Permission(event) | TimelineItem::Question(event) => {
-            event.waits_in_terminal()
+            event.waits_in_terminal() && !event.is_shown_elsewhere()
         }
         _ => false,
     }

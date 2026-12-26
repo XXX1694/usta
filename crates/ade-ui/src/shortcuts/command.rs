@@ -1,3 +1,4 @@
+use ade_core::{Ability, TaskSession};
 use ade_words::{self as say, Tongue};
 use gpui_kit::Action;
 use gpui_kit::assets::IconName;
@@ -13,6 +14,7 @@ pub struct Command {
     nick: Option<fn() -> &'static str>,
     also: Option<fn() -> &'static str>,
     pub aside: Option<String>,
+    pub needs: Option<Ability>,
     pub action: fn() -> Box<dyn Action>,
 }
 
@@ -31,11 +33,16 @@ pub(super) fn command(
         nick: None,
         also: Some(also),
         aside: None,
+        needs: None,
         action,
     }
 }
 
 impl Command {
+    pub fn needs_a_file(&self) -> bool {
+        code::NEED_A_FILE.contains(&(self.action)().name())
+    }
+
     pub fn name(&self) -> &'static str {
         own::name_of(&*(self.action)())
     }
@@ -49,6 +56,11 @@ impl Command {
             words.extend(say::said_in(Tongue::English, also).split(' '));
         }
         words
+    }
+
+    pub(super) fn needing(mut self, ability: Ability) -> Self {
+        self.needs = Some(ability);
+        self
     }
 
     pub(super) fn called(mut self, nick: fn() -> &'static str) -> Self {
@@ -72,6 +84,7 @@ pub fn the_palette() -> Command {
         nick: None,
         also: None,
         aside: None,
+        needs: None,
         action: || Box::new(OpenPalette),
     }
 }
@@ -84,6 +97,14 @@ pub fn titled(name: &str) -> &'static str {
 
 pub fn commands() -> Vec<Command> {
     closed::open_commands(every_command())
+}
+
+pub fn commands_for(session: Option<&TaskSession>) -> Vec<Command> {
+    let can = |command: &Command| {
+        let needs = command.needs.zip(session);
+        needs.is_none_or(|(ability, session)| session.can(ability))
+    };
+    commands().into_iter().filter(can).collect()
 }
 
 pub fn every_command() -> Vec<Command> {
@@ -101,6 +122,13 @@ pub fn every_command() -> Vec<Command> {
             IconName::ListPlus,
             say::queue::new_task_also,
             || Box::new(NewTask),
+        ),
+        command(
+            Some(Part::Variants),
+            say::variants::compare_variants,
+            IconName::Columns2,
+            say::variants::find_compare,
+            || Box::new(CompareVariants),
         ),
         command(
             FOR_EVERYBODY,
@@ -136,21 +164,24 @@ pub fn every_command() -> Vec<Command> {
             IconName::ShieldCheck,
             say::commands::permissions_also,
             || Box::new(CycleMode),
-        ),
+        )
+        .needing(Ability::PicksAMode),
         command(
             FOR_EVERYBODY,
             say::commands::model,
             IconName::Cpu,
             say::commands::model_also,
             || Box::new(CycleModel),
-        ),
+        )
+        .needing(Ability::PicksAModel),
         command(
             FOR_EVERYBODY,
             say::commands::effort,
             IconName::Gauge,
             say::commands::effort_also,
             || Box::new(OpenEffort),
-        ),
+        )
+        .needing(Ability::PicksAnEffort),
         command(
             FOR_EVERYBODY,
             say::commands::stop_agent,
@@ -158,6 +189,22 @@ pub fn every_command() -> Vec<Command> {
             say::commands::stop_agent_also,
             || Box::new(StopAgent),
         ),
+        command(
+            Some(Part::Phone),
+            say::phone::send,
+            IconName::Smartphone,
+            say::phone::send_also,
+            || Box::new(SendToPhone),
+        )
+        .needing(Ability::LivesOnThePhone),
+        command(
+            Some(Part::Phone),
+            say::phone::disconnect_command,
+            IconName::Smartphone,
+            say::phone::disconnect_also,
+            || Box::new(DisconnectPhone),
+        )
+        .needing(Ability::LivesOnThePhone),
         command(
             FOR_EVERYBODY,
             say::knowledge::save_a_decision,
@@ -185,6 +232,13 @@ pub fn every_command() -> Vec<Command> {
             IconName::Columns3,
             say::commands::device_board_also,
             || Box::new(ShowBoard),
+        ),
+        command(
+            Some(Part::Point),
+            say::point::point_at_an_element,
+            IconName::SquareDashedMousePointer,
+            say::point::point_also,
+            || Box::new(PointAtElement),
         ),
         command(
             FOR_EVERYBODY,
@@ -278,7 +332,13 @@ pub fn every_command() -> Vec<Command> {
             || Box::new(Quit),
         ),
     ];
-    let more = ide::commands().into_iter().chain(text::commands());
+    let more = ide::commands()
+        .into_iter()
+        .chain(code::commands())
+        .chain(lines::commands())
+        .chain(areas::commands())
+        .chain(text::commands())
+        .chain(talk::commands());
     let more = beside::commands().into_iter().chain(more);
     let more = bar::commands().into_iter().chain(more);
     all.into_iter().chain(more).collect()

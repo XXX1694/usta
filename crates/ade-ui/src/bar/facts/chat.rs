@@ -1,15 +1,15 @@
 use ade_core::forge::Stands;
-use ade_core::{ContextUsage, DiffStat, GateStatus, Proof, SessionId, TaskSession, Tone};
+use ade_core::{ContextUsage, DiffStat, SessionId, TaskSession};
 use ade_words as say;
 
 use crate::cockpit::{Cockpit, GitView, RunState};
+use crate::evidence::{Checked, parted};
 use crate::forge::{PrLine, PrMood, name_of};
 use crate::format;
 use ade_core::time;
 use gpui_kit::App;
 
 const LONGEST_SENTENCE: usize = 24;
-const SENTENCE_ENDS: &str = ". ";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Chat {
@@ -45,20 +45,13 @@ pub struct Checks {
     pub line: Option<String>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Checked {
-    Going,
-    Passed,
-    Failed(usize),
-    Unknown,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pr {
     pub name: String,
     pub line: String,
     pub tip: String,
     pub stands: Fares,
+    pub tells_checks: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,8 +75,8 @@ pub struct Port {
 }
 
 fn first_sentence(line: &str) -> Option<String> {
-    let first = line.split(SENTENCE_ENDS).next()?.trim_end_matches('.');
-    (first.chars().count() <= LONGEST_SENTENCE).then(|| first.to_owned())
+    let (first, _) = parted(line);
+    (first.chars().count() <= LONGEST_SENTENCE).then_some(first)
 }
 
 impl Branch {
@@ -103,41 +96,17 @@ impl Branch {
 }
 
 impl Checks {
-    fn proven_by(proof: &Proof) -> Option<Self> {
-        let evidence = proof.evidence()?;
-        let checks = proof.checks.iter().chain(&proof.ran);
-        let fell = checks.filter(|check| check.tone() == Tone::Failed).count();
-        Some(Self {
-            stand: match evidence.tone {
-                Tone::Proven => Checked::Passed,
-                Tone::Failed => Checked::Failed(fell.max(1)),
-                Tone::Open | Tone::Unable => Checked::Unknown,
-            },
-            sentence: first_sentence(&evidence.line),
-            line: Some(evidence.line),
-        })
-    }
-
     fn of(session: &TaskSession, cockpit: &Cockpit) -> Option<Self> {
-        let bare = |stand| {
-            Some(Self {
-                stand,
-                sentence: None,
-                line: None,
-            })
-        };
-        if session.gate_status == GateStatus::Running {
-            return bare(Checked::Going);
-        }
-        let proven = cockpit.proof_of(session);
-        if let Some(checks) = proven.and_then(|proof| Self::proven_by(proof)) {
-            return Some(checks);
-        }
-        match session.gate_status {
-            GateStatus::Failed if session.is_active() => bare(Checked::Failed(1)),
-            GateStatus::Passed if !session.main_agent_works() => bare(Checked::Passed),
-            _ => None,
-        }
+        let judged = cockpit.judged(session);
+        let pass_is_over = !cockpit.pass_holds(session);
+        let stand = Checked::of(session, judged.as_deref(), pass_is_over)?;
+        let judged = judged.filter(|judged| judged.decides(session.gate_status));
+        let line = judged.map(|judged| judged.evidence.line.clone());
+        Some(Self {
+            stand,
+            sentence: line.as_deref().and_then(first_sentence),
+            line,
+        })
     }
 }
 
@@ -150,6 +119,7 @@ impl Pr {
         let name = name_of(&told.id);
         let seen = followed.seen.as_ref().filter(|_| !told.is_dim());
         let stands = seen.map(|pr| pr.stands());
+        let tells_checks = seen.is_some_and(|pr| !pr.is_over() && !pr.checks.is_empty());
         let line = match &stands {
             Some(Stands::Failed(checks)) => say::pr::failed(&name, checks.len()),
             Some(Stands::ChangesAsked(_)) => say::pr::changes_asked(&name),
@@ -170,6 +140,7 @@ impl Pr {
                 (Some(_), Some(PrMood::Ready)) => Fares::Ready,
                 _ => Fares::Calm,
             },
+            tells_checks,
             name,
         })
     }

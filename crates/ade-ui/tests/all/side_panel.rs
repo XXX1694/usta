@@ -167,6 +167,80 @@ fn files_that_a_command_of_the_agent_made_bring_the_panel_too(cx: &mut TestAppCo
     wait_until(cx, "the panel", |cx| shown(cx));
 }
 
+fn on_a_repository(cx: &mut TestAppContext, wide: f32) -> (Repo, Desk<'_>) {
+    let repo = Repo::new();
+    cx.update(|cx| layout_memory::install(None, Layout::default(), cx));
+    let (shell, cx) = open(cx, None);
+    cx.executor().allow_parking();
+    cx.simulate_resize(size(px(wide), px(700.)));
+    let harbor = Project::new("harbor", &repo.root);
+    let works = session(&harbor, "Basket total", AgentStatus::Working);
+    let events = vec![
+        BusEvent::Project(Arc::new(harbor)),
+        BusEvent::Session(Arc::new(works.clone())),
+    ];
+    feed(&shell, cx, events);
+    open_session(&shell, cx, works.id);
+    let cockpit = cockpit(&shell, cx);
+    let mut desk = Desk {
+        cockpit,
+        shell,
+        works,
+        cx,
+    };
+    desk.waits_for_files(0);
+    (repo, desk)
+}
+
+impl Desk<'_> {
+    fn waits_for_files(&mut self, many: usize) {
+        let (cockpit, id) = (self.cockpit.clone(), self.works.id);
+        wait_until(self.cx, "git to be read", |cx| {
+            cockpit.read_with(cx, |cockpit, _| {
+                let session = cockpit.state().session(id).unwrap();
+                let git = cockpit.git_of(session);
+                git.is_some_and(|git| git.files.len() == many)
+            })
+        });
+        frame(self.cx);
+    }
+}
+
+#[gpui_kit::test]
+fn an_empty_panel_is_folded_in_a_small_window_until_the_first_change(cx: &mut TestAppContext) {
+    let (repo, mut desk) = on_a_repository(cx, 1000.);
+    assert!(!desk.panel().0, "there is nothing to read in it");
+    repo.write("made.txt", "by the agent\n");
+    desk.waits_for_files(1);
+    assert_eq!(desk.panel(), (true, PanelTab::Changes));
+}
+
+#[gpui_kit::test]
+fn an_empty_panel_stays_where_there_is_room(cx: &mut TestAppContext) {
+    let (_repo, mut desk) = on_a_repository(cx, 1440.);
+    assert!(desk.panel().0);
+    desk.cx.simulate_resize(size(px(880.), px(640.)));
+    frame(desk.cx);
+    assert!(!desk.panel().0);
+}
+
+#[gpui_kit::test]
+fn an_empty_panel_the_person_opened_or_closed_is_left_alone(cx: &mut TestAppContext) {
+    let (repo, mut desk) = on_a_repository(cx, 880.);
+    let turns = |desk: &mut Desk<'_>| {
+        desk.cockpit
+            .update(desk.cx, |cockpit, cx| cockpit.toggle_panel(cx));
+        frame(desk.cx);
+    };
+    turns(&mut desk);
+    assert_eq!(desk.panel(), (true, PanelTab::Changes), "it was asked for");
+    turns(&mut desk);
+    assert!(!desk.panel().0);
+    repo.write("made.txt", "by the agent\n");
+    desk.waits_for_files(1);
+    assert!(!desk.panel().0, "it was closed by hand");
+}
+
 #[gpui_kit::test]
 fn only_a_commit_made_since_makes_a_push_worth_offering(cx: &mut TestAppContext) {
     let repo = Repo::new();

@@ -23,8 +23,8 @@ en = "Deny"
 ru = "Отказать"
 
 [switch_to_auto]
-en = "Switch to Auto"
-ru = "Включить Авто"
+en = "Stop asking (Auto)"
+ru = "Авто без вопросов"
 
 [claude_decides_from_here]
 en = "Claude decides from here on. Anything dangerous still asks."
@@ -108,6 +108,10 @@ ru = "Отказано"
 [cancelled]
 en = "Cancelled"
 ru = "Отменено"
+
+[not_asked]
+en = "Did not ask"
+ru = "Не спросил"
 
 [the_agent]
 en = "The agent"
@@ -202,6 +206,10 @@ ru = "Текста плана в просьбе нет"
 [replaces_the_file]
 en = "Replaces the existing file"
 ru = "Заменит существующий файл"
+
+[command_is_not_named]
+en = "The agent did not name the command. Usta cannot check it."
+ru = "Агент не назвал команду. Usta не может её проверить."
 
 [what_it_does]
 with = ["name", "does"]

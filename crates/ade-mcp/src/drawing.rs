@@ -2,6 +2,7 @@ use ade_draw::ask::{CHART, DIAGRAM, PICTURE, TOOLS};
 use serde_json::{Value, json};
 
 use crate::catalog::Entry;
+use crate::rule::SUGGEST_RULE;
 
 pub const INSTRUCTIONS: &str = "The user reads Usta's chat; charts of other tools (easel) do not \
 show there. Explain how something is built, flows or compares with draw_diagram, draw_chart or \
@@ -14,6 +15,7 @@ pub fn is_drawing(tool: &str) -> bool {
 pub fn allowed(server: &str) -> String {
     let named: Vec<String> = TOOLS
         .iter()
+        .chain([&SUGGEST_RULE])
         .map(|tool| format!("mcp__{server}__{tool}"))
         .collect();
     named.join(",")

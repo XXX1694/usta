@@ -97,6 +97,7 @@ fn every_shell_of_a_mac_finds_what_is_on_its_path() {
             Programs {
                 claude: ClaudeCode::Missing,
                 codex: Some(false),
+                others: Some(Vec::new()),
                 config: None,
             },
             "{program}"
@@ -108,6 +109,7 @@ fn every_shell_of_a_mac_finds_what_is_on_its_path() {
             Programs {
                 claude: ClaudeCode::Found(found(None)),
                 codex: Some(true),
+                others: Some(Vec::new()),
                 config: None,
             },
             "{program}"

@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use similar::{Algorithm, DiffOp};
 
 const CONTEXT: usize = 3;
-const TIME_LIMIT: Duration = Duration::from_millis(1500);
+pub(crate) const TIME_LIMIT: Duration = Duration::from_millis(1500);
 const SECTION_CHARS: usize = 160;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -43,7 +43,7 @@ impl Hunk {
     }
 }
 
-pub(crate) fn hunks(old: &str, new: &str) -> Vec<Hunk> {
+pub fn hunks(old: &str, new: &str) -> Vec<Hunk> {
     let old_lines: Vec<&str> = old.split_inclusive('\n').collect();
     let new_lines: Vec<&str> = new.split_inclusive('\n').collect();
     let ops = similar::capture_diff_slices_deadline(

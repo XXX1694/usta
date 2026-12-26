@@ -60,6 +60,7 @@ fn asks(of: &TaskSession, agent: Option<EventId>, asked: Option<Asked>) -> Trace
         detail: ASKS_FOR.to_owned(),
         asked,
         decision: None,
+        settled: None,
     });
     match agent {
         Some(agent) => {
@@ -78,6 +79,7 @@ fn question(of: &TaskSession) -> TraceEvent {
         options: vec!["SQLite".to_owned(), "Files".to_owned()],
         answer: None,
         about: Vec::new(),
+        settled: None,
     })
 }
 

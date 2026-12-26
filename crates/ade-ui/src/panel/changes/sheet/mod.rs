@@ -1,6 +1,7 @@
 mod checks;
 mod comments;
 mod log;
+mod news;
 mod strip;
 
 use std::collections::{HashMap, HashSet};
@@ -15,9 +16,12 @@ use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, KeyDownEvent, ScrollHandle, TestSupportExt, div};
+use gpui_kit::{
+    AnyElement, App, Context, Div, FocusHandle, KeyDownEvent, ScrollHandle, TestSupportExt, div,
+};
 
 use super::footer::quiet;
+use super::next::Foot;
 use super::road::Road;
 use super::top::{Heading, heading, heading_comes, over_the_heading};
 use crate::closed::Part;
@@ -32,6 +36,10 @@ use crate::widgets::{inline_icon, plain, section_label};
 use crate::words::Words as _;
 use crate::{figures, ids, page};
 
+pub(super) use news::tells_it_all;
+
+use news::news_of;
+
 const FILES: &str = "/files";
 
 #[derive(Default)]
@@ -43,9 +51,14 @@ pub(super) struct Sheet {
     given: Option<(SessionId, Instant)>,
     strips: HashMap<SessionId, strip::Strip>,
     scroll: ScrollHandle,
+    top: Option<FocusHandle>,
 }
 
 impl Sheet {
+    pub(super) fn top(&mut self, cx: &App) -> FocusHandle {
+        self.top.get_or_insert_with(|| cx.focus_handle()).clone()
+    }
+
     pub(super) fn forget(&mut self, session: SessionId) {
         self.over_the_files.remove(&session);
         self.strips.remove(&session);
@@ -147,16 +160,17 @@ fn words_of(pr: &Pr) -> String {
         PrState::Merged => say::road::merged_into(&pr.base),
         PrState::Closed => say::pr::closed(name),
         _ if pr.is_draft => say::pr::draft(name),
-        _ => say::pr::is_open(name),
+        _ => news_of(pr).unwrap_or_else(|| say::pr::is_open(name)),
     }
 }
 
 fn counts(pr: &Pr, cx: &App) -> impl IntoElement + use<> {
     let files = format!("{}{FILES}", pr.id.page());
-    let is_merged = pr.state == PrState::Merged;
-    let commits = match is_merged {
-        true => format!("{}, {}", name_of(&pr.id), say::pr::commits(pr.commit_count)),
-        false => say::pr::into(&pr.base, pr.commit_count),
+    let (name, commits) = (name_of(&pr.id), pr.commit_count);
+    let commits = match pr.state {
+        PrState::Merged => format!("{name}, {}", say::pr::commits(commits)),
+        _ if news_of(pr).is_some() => say::pr::facts(name, &pr.base, commits),
+        _ => say::pr::into(&pr.base, commits),
     };
     let told = format!("{commits}, {}", say::next::files(pr.files));
     let counted = |count: usize| u32::try_from(count).unwrap_or(u32::MAX);
@@ -178,7 +192,7 @@ fn counts(pr: &Pr, cx: &App) -> impl IntoElement + use<> {
 fn opening(
     panel: &Panel,
     session: SessionId,
-    (pr, road): (&Pr, Option<&Road>),
+    (pr, foot, road): (&Pr, &Foot, Option<&Road>),
     covers_the_files: bool,
     cx: &Context<Panel>,
 ) -> impl IntoElement + use<> {
@@ -195,16 +209,20 @@ fn opening(
     });
     let passage = panel.review.road.passage(cx);
     let is_merged = pr.state == PrState::Merged;
-    let id = match is_merged {
+    let tells = tells_it_all(pr, foot);
+    let id = match is_merged || tells {
         true => ids::CHANGES_REVIEW,
         false => ids::PR_HEADING,
     };
     let words = words_of(pr);
+    let line = foot.pr.as_ref();
+    let line = line.filter(|line| tells && line.is_over == pr.is_over());
     let words = Heading {
         id: id.into(),
-        told: match is_merged {
-            true => say::pr::merged(name_of(&pr.id)),
-            false => words.clone(),
+        told: match line {
+            _ if is_merged => say::pr::merged(name_of(&pr.id)),
+            Some(line) => line.line.clone(),
+            None => words.clone(),
         },
         words,
         is_the_end: is_merged,
@@ -227,7 +245,12 @@ fn opening(
             cx,
         ))
         .children(back.map(|back| h_flex().pb(space::S2).child(back)))
-        .child(heading(words, &passage, cx))
+        .child(
+            h_flex()
+                .w_full()
+                .h(road::HEADING_OF_A_PR)
+                .child(heading(words, &passage, cx)),
+        )
         .child(
             v_flex()
                 .w_full()
@@ -252,13 +275,16 @@ pub(super) fn sheet(
     panel: &Panel,
     session: &TaskSession,
     view: &GitView,
-    (pr, road): (&Pr, Option<&Road>),
+    (pr, foot, road): (&Pr, &Foot, Option<&Road>),
     cx: &Context<Panel>,
 ) -> AnyElement {
     let newer_there = panel.cockpit.read(cx).newer_there(session.id);
     let is_behind = view.snapshot.behind > 0 && !newer_there.is_empty();
     let (id, covers_the_files) = (session.id, !view.files.is_empty());
     let body = v_flex()
+        .when_some(panel.review.sheet.top.as_ref(), |body, top| {
+            body.track_focus(top)
+        })
         .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
             if event.keystroke.modifiers.modified() {
                 return;
@@ -275,10 +301,10 @@ pub(super) fn sheet(
         .w_full()
         .px(space::S5)
         .pb(space::S5)
-        .child(opening(panel, id, (pr, road), covers_the_files, cx))
+        .child(opening(panel, id, (pr, foot, road), covers_the_files, cx))
         .children(is_behind.then(|| newer(newer_there, pr.id.repo.kind.name(), cx)))
         .children(checks::checks(panel, session.id, pr, cx))
-        .children(comments::comments(panel, session.id, pr, cx));
+        .children(comments::comments(panel, session, pr, cx));
     let scroll = &panel.review.sheet.scroll;
     page::scrolled(ids::PR_SHEET, scroll, body, cx).into_any_element()
 }

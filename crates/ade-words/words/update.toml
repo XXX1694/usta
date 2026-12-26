@@ -49,6 +49,11 @@ with = ["n: count"]
 en = { one = "After {n} terminal", other = "After {n} terminals" }
 ru = { one = "После {n} терминала", few = "После {n} терминалов", many = "После {n} терминалов" }
 
+[after_the_agents]
+room = { px = 130, face = "note" }
+en = "After the agents"
+ru = "После агентов"
+
 [after_the_scenario]
 room = { px = 130, face = "note" }
 en = "After the scenario"
@@ -58,6 +63,11 @@ ru = "После сценария"
 room = { px = 130, face = "note" }
 en = "After git"
 ru = "После git"
+
+[after_your_changes]
+room = { px = 130, face = "note" }
+en = "After you save"
+ru = "После сохранения"
 
 [after_the_disk]
 room = { px = 130, face = "note" }

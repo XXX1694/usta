@@ -4,7 +4,9 @@ Every key can be changed in Settings → Shortcuts: click it, or press Enter on 
 
 | Keys | Does |
 | - | - |
-| `⌘K`, `⌘⇧P`, `⌘P`, `⌘⇧F` | Command palette: sessions, projects, commands |
+| `⌘K`, `⌘⇧P`, `⌘P` | Command palette: files, sessions, projects, commands |
+| `⌘⇧F` | Search and replace in the project |
+| `⌘E` | To the code and back |
 | `⌘N` | New session |
 | `⌘⇧N` | New task for the queue |
 | `⌘1` … `⌘9` | The first to ninth session in the sidebar |
@@ -23,3 +25,28 @@ Every key can be changed in Settings → Shortcuts: click it, or press Enter on 
 | `F6` | The bar at the bottom: ← → walk it, Enter opens |
 | `⌘⇧.` | Stop the agent |
 | `⌘,` | Settings, with every shortcut |
+
+## In the code
+
+| Keys | Does |
+| - | - |
+| `⌘S` / `⌘W` | Save / close the tab |
+| `⌘⇧]` / `⌘⇧[` | Next / previous tab |
+| `⌘\` / `⌘⇧\` | A second file beside the first / close it |
+| `⌥⌘←` / `⌥⌘→` | From one file to the other |
+| `⌘F`, `⌘G` | Find in the file, the next place |
+| `⌃G` | Go to a line |
+| `⌘T` / `⌘⇧O` | Symbols of the project / of the file |
+| `F12` / `⇧F12` | The definition / where it is used |
+| `F2` | A new name for a symbol |
+| `⌘.` | Fixes |
+| `F8` / `⇧F8` | Next / previous error or open place |
+| `⌥1`, `⌥2`, `⌥3` | Mine, theirs, both, at an open place |
+| `⌥⌘Z` | Put back the change of git under the cursor |
+| `⌘D` / `⌘⇧L` | Choose the next / every same word |
+| `⌥↑`, `⌥↓` / `⌥⇧↑`, `⌥⇧↓` | Move / double the line |
+| `⌘⇧K` / `⌘/` | Remove the line / make it a comment |
+| `⌥⌘[` / `⌥⌘]` | Fold / unfold |
+| `⌃-` / `⌃⇧-` | Back / ahead |
+| `⌥⌘F` | Follow the agent |
+| `⌘L` | Give the chosen lines to the message |

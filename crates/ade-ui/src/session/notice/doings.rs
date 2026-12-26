@@ -1,10 +1,11 @@
-use ade_core::{AgentKind, Cause, Limit, ModelChoice, SessionId};
+use ade_core::{Cause, Limit, ModelChoice, SessionId};
 use ade_words as say;
 use gpui_kit::{App, AppContext as _, ClipboardItem, Context, Focusable as _, Window};
 
-use crate::cockpit::Going;
+use crate::cockpit::{Going, PanelTab};
 use crate::session::SessionView;
 use crate::session::slash::{COMMANDS, model_command};
+use crate::shortcuts::NewSession;
 use crate::toasts::{self, Toast};
 use crate::trouble::report::{Versions, report};
 use crate::trouble::{Act, GO_ON};
@@ -62,6 +63,15 @@ impl SessionView {
             Act::OpenShell => {
                 cockpit.update(cx, |cockpit, cx| cockpit.new_terminal(window, cx));
             }
+            Act::OpenTheGuest => {
+                cockpit.update(cx, |cockpit, cx| cockpit.open_the_guest(id, window, cx));
+            }
+            Act::SeeChanges => {
+                cockpit.update(cx, |cockpit, cx| {
+                    cockpit.pick_panel(PanelTab::Changes, window, cx);
+                });
+            }
+            Act::NewSession => window.dispatch_action(Box::new(NewSession), cx),
             Act::OpenPage(page) => cx.open_url(page),
             Act::Repair(_) => {
                 let view = cockpit.read(cx);
@@ -112,7 +122,7 @@ impl SessionView {
         let has_come = std::mem::replace(&mut self.notice.in_view, shown) != shown;
         let is_a_chat = shown
             .and_then(|id| view.state().session(id))
-            .is_some_and(|session| session.agent == AgentKind::Claude);
+            .is_some_and(|session| session.talks_in_the_chat());
         let is_free =
             window.focused(cx).is_none() || view.page_focus().contains_focused(window, cx);
         has_come && is_a_chat && is_free

@@ -107,8 +107,12 @@ fn waits_for(holding: &Holding) -> String {
     match holding {
         Holding { agents, .. } if *agents > 0 => say::update::after_agents(*agents),
         Holding { terminals, .. } if *terminals > 0 => say::update::after_terminals(*terminals),
+        Holding {
+            is_unknown: true, ..
+        } => say::update::after_the_agents().to_owned(),
         Holding { scenarios, .. } if *scenarios > 0 => say::update::after_the_scenario().to_owned(),
         Holding { git: true, .. } => say::update::after_git().to_owned(),
+        Holding { files, .. } if *files > 0 => say::update::after_your_changes().to_owned(),
         Holding { unsaved, .. } if *unsaved > 0 => say::update::after_the_disk().to_owned(),
         Holding { queued, .. } if *queued > 0 => say::update::after_the_queue().to_owned(),
         _ => say::update::ready().to_owned(),

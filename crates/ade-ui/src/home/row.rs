@@ -1,9 +1,10 @@
-use ade_core::SessionId;
+use ade_core::{SessionId, TaskProgress};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -20,11 +21,14 @@ use super::turn::{turned, words as comes};
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::figures::figures;
 use crate::fill;
+use crate::motion::child;
 use crate::signal::{Told, flag};
 use crate::tokens::{Type, home, mix, press, size, space};
 use crate::widgets::inline_icon;
 use crate::words::Words as _;
 use crate::{ids, session_menu};
+
+const HINT: &str = "hint";
 
 pub(super) fn height(leaf: Leaf) -> Pixels {
     match leaf {
@@ -110,34 +114,47 @@ impl Row {
         is_the_same
     }
 
-    fn steps(&self, steps: Steps, cx: &App) -> Div {
+    fn segments(&self, all: TaskProgress, cx: &App) -> Div {
         let theme = cx.theme();
-        let (all, works) = (steps.all, self.shown.sign.works());
-        if steps.are_drawn {
-            let width = segment_width(all);
-            let inks = (0..all.total).map(|at| match at.cmp(&all.done) {
-                std::cmp::Ordering::Less => theme.muted_foreground,
-                std::cmp::Ordering::Equal if works => theme.ring,
-                _ => fill::off(cx),
-            });
-            return h_flex()
-                .flex_none()
-                .w(home::SEGMENTS)
-                .gap(space::S1)
-                .children(inks.map(|ink| segment(width, ink)));
-        }
+        let (width, works) = (segment_width(all), self.shown.sign.works());
+        let inks = (0..all.total).map(|at| match at.cmp(&all.done) {
+            std::cmp::Ordering::Less => theme.muted_foreground,
+            std::cmp::Ordering::Equal if works => theme.ring,
+            _ => fill::off(cx),
+        });
+        h_flex()
+            .flex_none()
+            .gap(space::S1)
+            .children(inks.map(|ink| segment(width, ink)))
+    }
+
+    fn steps(&self, steps: Steps, cx: &App) -> impl IntoElement + use<> {
+        let all = steps.all;
+        let id = ids::steps_of(PLACE, self.shown.id);
         let told = SharedString::from(format!("{}/{}", all.done, all.total));
+        let hint = say::signal::spoken_steps(all.done, all.total);
+        let hint = SharedString::from(say::capital(&hint));
         let count = h_flex()
+            .flex_none()
+            .min_w(home::STEPS)
+            .justify_end()
             .type_meta()
             .tabular()
             .text_color(fill::idle(cx))
-            .child(figures(ids::steps_of(PLACE, self.shown.id), told.clone()))
+            .child(figures(id.clone(), told.clone()))
             .test_text(told);
-        let column = h_flex().flex_none().child(count);
-        match self.shown.leaf {
-            Leaf::Annotated => column.w(home::SEGMENTS),
-            Leaf::Plain => column.min_w(home::STEPS).justify_end(),
-        }
+        h_flex()
+            .id(child(&id, HINT))
+            .flex_none()
+            .h_full()
+            .justify_end()
+            .gap(space::S2)
+            .when(self.shown.leaf.annotated(), |column| {
+                column.w(home::PROGRESS)
+            })
+            .children(steps.are_drawn.then(|| self.segments(all, cx)))
+            .child(count)
+            .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
     }
 
     fn lines(&self, cx: &App) -> Div {
@@ -156,6 +173,15 @@ impl Row {
     fn way(&self, way: Way, cx: &App) -> Button {
         let (id, cockpit) = (self.shown.id, &self.cockpit);
         let button = match way {
+            Way::Compare(group) => {
+                let opens = cockpit.clone();
+                Button::new(ids::home_review(id))
+                    .label(say::variants::compare())
+                    .on_click(move |_, _, cx| {
+                        cx.stop_propagation();
+                        opens.update(cx, |cockpit, cx| cockpit.open_variants(group, cx));
+                    })
+            }
             Way::Review => {
                 let reviewer = cockpit.clone();
                 Button::new(ids::home_review(id))
@@ -188,10 +214,11 @@ impl Row {
             _ => cx.theme().foreground,
         };
         let has_ended = matches!(shown.section, HomeKey::Review | HomeKey::Away);
-        let mut way = shown.way.map(|way| self.way(way, cx));
-        let asked = way
-            .take_if(|_| is_asked)
-            .map(|way| way.child(inline_icon(IconName::ChevronRight).text_color(fill::idle(cx))));
+        let way = shown.way.map(|way| self.way(way, cx));
+        let way = way.map(|way| match is_asked {
+            true => way.child(inline_icon(IconName::ChevronRight).text_color(fill::idle(cx))),
+            false => way,
+        });
         let (name, text) = (shown.name.clone(), shown.text.clone());
         let row = h_flex().id(ids::session_menu(PLACE, id)).size_full();
         let row = keys
@@ -208,16 +235,24 @@ impl Row {
                     .child(words(name, text, (leaf, is_asked, bright), cx))
                     .tooltip(told),
             )
-            .children(way)
             .children(shown.steps.map(|steps| self.steps(steps, cx)))
             .when(has_ended, |row| row.child(self.lines(cx)))
             .child(last_place(
                 cockpit,
                 (id, PLACE),
                 shown.hand.acts,
-                shown.age.clone().map(|age| clock(age, cx)),
+                Some(clock(shown.age.clone(), cx)),
             ))
-            .children(asked)
+            .map(|row| match has_ended {
+                true => row.child(
+                    h_flex()
+                        .flex_none()
+                        .w(home::WAY)
+                        .justify_end()
+                        .children(way),
+                ),
+                false => row.children(way),
+            })
             .test_support()
             .map(|row| keys.stop(spot, row, cx))
             .context_menu(session_menu::menu(cockpit, id))

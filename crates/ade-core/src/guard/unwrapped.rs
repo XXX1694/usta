@@ -4,7 +4,7 @@ use crate::wish::call::Call;
 const LEADS_ON: [&str; 10] = [
     "do", "then", "else", "elif", "if", "while", "until", "!", "{", "time",
 ];
-const SHELLS: [&str; 6] = ["sh", "bash", "zsh", "dash", "ksh", "fish"];
+pub(super) const SHELLS: [&str; 6] = ["sh", "bash", "zsh", "dash", "ksh", "fish"];
 const RUNS_EACH: [&str; 4] = ["-exec", "-execdir", "-ok", "-okdir"];
 
 #[derive(Clone, Copy)]
@@ -278,7 +278,7 @@ pub(super) fn runs_a_file(call: Call<'_>) -> Option<&str> {
     file.filter(|_| is_a_shell)
 }
 
-fn said_after_c(call: Call<'_>) -> Option<String> {
+pub(super) fn said_after_c(call: Call<'_>) -> Option<String> {
     let is_c = |word: &str| {
         let short = word.strip_prefix('-').filter(|it| !it.starts_with('-'));
         short.is_some_and(|letters| letters.contains('c'))

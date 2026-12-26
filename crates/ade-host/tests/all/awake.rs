@@ -10,7 +10,7 @@ use ade_host::wire::ToHost;
 
 use crate::window::{PATIENCE, Room, Window};
 
-fn keeps_the_mac_awake(host: u32) -> bool {
+pub fn keeps_the_mac_awake(host: u32) -> bool {
     let told = Command::new("/usr/bin/pmset")
         .args(["-g", "assertions"])
         .output()

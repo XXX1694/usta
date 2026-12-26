@@ -15,6 +15,8 @@ use crate::cockpit::{CenterView, Change, Cockpit, PanelWanted, Trouble};
 use crate::column_head::{self, Rule};
 use crate::commits::{Chronicle, Reader};
 use crate::demo;
+use crate::editor::page::CodePage;
+use crate::editor::tabs;
 use crate::fault;
 use crate::field;
 use crate::hints;
@@ -32,6 +34,8 @@ use crate::sidebar::Sidebar;
 use crate::theme::layout;
 use crate::toasts::{self, Side, Toast};
 use crate::tokens::space;
+use crate::triage::Triage;
+use crate::variants::{self, VariantsPage};
 
 mod apart;
 mod beside;
@@ -40,6 +44,7 @@ mod drops;
 mod holds;
 mod notes;
 mod parts;
+mod passes;
 mod remembers;
 mod slide;
 mod way_back;
@@ -57,11 +62,14 @@ pub struct Shell {
     beside_focus: FocusHandle,
     halves: Halves,
     panel: Entity<Panel>,
+    triage: Entity<Triage>,
     apart: Option<Stand>,
     window: AnyWindowHandle,
     _opening: Task<()>,
     project: Entity<ProjectView>,
     board: Entity<BoardPage>,
+    variants: Entity<VariantsPage>,
+    code: Entity<CodePage>,
     chronicle: Entity<Chronicle>,
     reader: Entity<Reader>,
     columns: Entity<ResizableState>,
@@ -92,6 +100,8 @@ impl Shell {
         let panel = cx.new(|cx| Panel::new(cockpit.clone(), session.clone(), window, cx));
         let project = cx.new(|cx| ProjectView::new(cockpit.clone(), window, cx));
         let board = cx.new(|cx| BoardPage::new(cockpit.clone(), window, cx));
+        let variants = cx.new(|cx| VariantsPage::new(cockpit.clone(), window, cx));
+        let code = cx.new(|cx| CodePage::new(cockpit.clone(), window, cx));
         let columns = cx.new(|_| ResizableState::default());
         let width = window.viewport_size().width;
         cockpit.update(cx, |cockpit, cx| {
@@ -167,11 +177,13 @@ impl Shell {
                 this.shows_the_panel_window(wanted.types, cx);
             }),
         ];
+        let triage = Self::follows_the_triage((&cockpit, &session, &panel), window, cx);
         let ages = ages::kept_fresh(&cockpit, &sidebar, cx);
         let around = Around {
             sidebar: sidebar.clone(),
             session: session.clone(),
             services: panel.read(cx).services().clone(),
+            code: code.clone(),
         };
         let bar = cx.new(|cx| Bar::new(cockpit.clone(), around, cx));
         Self {
@@ -183,12 +195,15 @@ impl Shell {
             beside,
             beside_focus,
             halves: Halves::default(),
+            triage,
             panel,
             apart: None,
             window: window.window_handle(),
             _opening: Task::ready(()),
             project,
             board,
+            variants,
+            code,
             chronicle,
             reader,
             columns,
@@ -248,7 +263,11 @@ impl Render for Shell {
             || fit.beside
             || matches!(
                 shown,
-                CenterView::Project(_) | CenterView::Board | CenterView::Settings
+                CenterView::Project(_)
+                    | CenterView::Board
+                    | CenterView::Variants(_)
+                    | CenterView::Code
+                    | CenterView::Settings
             ) {
             Vec::new()
         } else if in_session {
@@ -278,6 +297,10 @@ impl Render for Shell {
             self.project.clone().into_any_element()
         } else if shown == CenterView::Board {
             kept(&self.board)
+        } else if matches!(shown, CenterView::Variants(_)) {
+            self.variants.clone().into_any_element()
+        } else if shown == CenterView::Code {
+            self.code.clone().into_any_element()
         } else if shown == CenterView::Settings {
             settings::settings(&self.cockpit, window, cx)
         } else {
@@ -292,6 +315,7 @@ impl Render for Shell {
             false => Pixels::ZERO,
         };
         let backdrop = (!zones.is_empty()).then(|| field::field(zones, foot, live, window, cx));
+        let code_tabs = (shown == CenterView::Code).then(|| tabs::tabs(&self.code, window, cx));
         let running = match shown {
             _ if in_session || reads_here => None,
             CenterView::Settings => settings::running_head(&self.cockpit, window, cx),
@@ -307,6 +331,10 @@ impl Render for Shell {
                     .when(shown == CenterView::Board, |row| {
                         row.child(board::way_back(&self.cockpit, cx))
                     })
+                    .when(matches!(shown, CenterView::Variants(_)), |row| {
+                        variants::head(row, &self.variants, cx)
+                    })
+                    .children(code_tabs)
                     .children(running),
                 cx,
             )
@@ -340,6 +368,7 @@ impl Render for Shell {
             .bg(theme.background)
             .text_color(theme.foreground)
             .on_modifiers_changed(cx.listener(Self::holds_a_key))
+            .capture_key_up(cx.listener(Self::lets_go_of_a_key))
             .capture_any_mouse_down(cx.listener(Self::stays_here))
             .on_drag_move(carried::wakes_the_pointer)
             .on_drag_move(cx.listener(Self::carried_over))

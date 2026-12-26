@@ -4,11 +4,12 @@ use ade_core::{AgentKind, ProjectId, SessionId, TaskSession};
 use ade_terminal::{Command, SpawnOptions};
 use gpui_kit::{App, Context, Entity, Window};
 
-use ade_bridge::HOOKS_STAY;
+use ade_bridge::Installer;
 use ade_bridge::readiness::{CliVersion, Installed};
-use ade_host::launch::{Kit, pinned_models};
+use ade_host::launch::{Kit, NightPhone, pinned_models};
 use ade_host::wire::Outfit;
 
+use super::lent::Lent;
 use super::preset::{Host, Offer, Preset, ToolServer, agent_command, resume_command};
 use super::run::PUSH_TAB;
 use super::{Launch, TabId, Terminals};
@@ -75,7 +76,9 @@ impl Terminals {
     pub(super) fn options(&self, session: SessionId, launch: &Launch) -> SpawnOptions {
         let mut options = SpawnOptions::new(launch.command.clone()).in_directory(&launch.directory);
         if launch.origin.is_told_in_the_chat() {
+            let (name, value) = ade_bridge::NO_SUGGESTIONS;
             options = options.with_scrollback(HISTORY_BESIDE_THE_CHAT);
+            options = options.with_env(name, value);
         }
         if launch.origin.is_agent() {
             options = options.with_env(ade_bridge::SESSION_VARIABLE, session.to_string());
@@ -84,6 +87,10 @@ impl Terminals {
             for (name, value) in ade_git::cache_env(&home) {
                 options = options.with_env(name, value);
             }
+        }
+        let own_env = self.own_env.get(&launch.directory);
+        for (name, value) in own_env.into_iter().flatten() {
+            options = options.with_env(name, value);
         }
         let port = self.ports.get(&launch.directory).copied();
         for (name, value) in port.map(ade_git::port_env).into_iter().flatten() {
@@ -103,11 +110,11 @@ impl Terminals {
         self.claude = version;
     }
 
-    pub fn outfit(&self, worktrees: PathBuf, cx: &App) -> Outfit {
+    pub fn outfit(&self, worktrees: PathBuf, phone: NightPhone, cx: &App) -> Outfit {
         let host = Host {
             shell: &self.shell,
             claude: &self.claude_program,
-            settings: self.status_line.as_deref(),
+            settings: self.lent.as_ref().map(|lent| lent.settings(false)),
         };
         let runs = Origin::Preset(Preset::Claude);
         let pins = self.pins(&runs);
@@ -116,7 +123,11 @@ impl Terminals {
             pins: pins.collect(),
             ..host.kit(self.offer(cx))
         };
-        Outfit { kit, worktrees }
+        Outfit {
+            kit,
+            worktrees,
+            phone,
+        }
     }
 
     pub fn claude_version(&self) -> Option<CliVersion> {
@@ -132,8 +143,8 @@ impl Terminals {
         &self.claude_program
     }
 
-    pub fn lend_the_status_line(&mut self, settings: String) {
-        self.status_line = Some(settings);
+    pub fn lend_the_hooks(&mut self, installer: Installer) {
+        self.lent = Some(Lent::of(installer));
     }
 
     pub fn note_the_status_line(&mut self, project: ProjectId, is_its_own: bool) {
@@ -149,10 +160,7 @@ impl Terminals {
         Host {
             shell: &self.shell,
             claude: &self.claude_program,
-            settings: self.status_line.as_deref().map(|line| match is_its_own {
-                true => HOOKS_STAY,
-                false => line,
-            }),
+            settings: self.lent.as_ref().map(|lent| lent.settings(is_its_own)),
         }
     }
 

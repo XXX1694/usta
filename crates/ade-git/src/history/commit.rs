@@ -1,7 +1,11 @@
 use std::fmt;
+use std::path::Path;
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
+
+use crate::error::GitError;
+use crate::repo;
 
 const SHORT: usize = 7;
 
@@ -9,6 +13,12 @@ const SHORT: usize = 7;
 pub struct CommitId(pub(super) gix::ObjectId);
 
 impl CommitId {
+    pub fn head_of(folder: &Path) -> Result<Option<Self>, GitError> {
+        let repo = repo::open(folder)?;
+        let head = repo.head()?.id().map(|id| Self(id.detach()));
+        Ok(head)
+    }
+
     pub fn parse(hex: &str) -> Option<Self> {
         gix::ObjectId::from_hex(hex.as_bytes()).ok().map(Self)
     }

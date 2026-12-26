@@ -70,15 +70,20 @@ with = ["percent"]
 en = "week {percent}%"
 ru = "неделя {percent}%"
 
-[week_alone]
+[limit]
+with = ["used"]
+en = "Limit: {used}"
+ru = "Лимит: {used}"
+
+[limit_share]
 with = ["percent"]
-en = "Week {percent}%"
-ru = "Неделя {percent}%"
+en = "Limit {percent}%"
+ru = "Лимит {percent}%"
 
 [both_limits]
 with = ["hours", "week"]
-en = "{hours}, {week}"
-ru = "{hours}, {week}"
+en = "{hours} · {week}"
+ru = "{hours} · {week}"
 
 [limit_until]
 with = ["limit", "at"]

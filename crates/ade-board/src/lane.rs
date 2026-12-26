@@ -1,3 +1,4 @@
+mod picture;
 mod settings;
 
 use std::collections::BTreeMap;

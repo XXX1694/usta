@@ -27,8 +27,8 @@ en = "Orchestrator"
 ru = "Ведущий"
 
 [orchestrates]
-en = "The session plans and delegates, only subagents edit"
-ru = "Сессия планирует и раздаёт дела, правят только помощники"
+en = "Splits a big task between agents"
+ru = "Делит большую задачу между агентами"
 
 [claude_code]
 en = "Claude Code"
@@ -43,8 +43,8 @@ en = "Allow device tools without asking"
 ru = "Разрешить управлять устройствами без вопросов"
 
 [device_tools_reach]
-en = "Taps and typing too, without asking"
-ru = "Нажимать и печатать тоже, без вопросов"
+en = "Claude taps and types on the simulator without asking"
+ru = "Claude сам нажимает и печатает на симуляторе, без вопросов"
 
 [device_tools_told]
 en = "Start, open, read, tap, type, swipe, capture. Drawing never asks. Agents started from now on"
@@ -319,6 +319,31 @@ ru = "Убрать"
 [leaves]
 en = "Usta's lines leave .claude/settings.local.json, everything of yours stays. A chat offers to put them back."
 ru = "Из .claude/settings.local.json уйдут строки Usta, всё ваше останется. Чат предложит вернуть их."
+
+[trusted_folders]
+en = "Trusted folders"
+ru = "Доверенные папки"
+
+[trusted_folders_may]
+en = "Their git settings may run commands and choose a server. A forgotten folder is asked about again."
+ru = "Настройкам git в них разрешено запускать команды и выбирать сервер. О забытой папке спросим снова."
+
+[forget]
+en = "Forget"
+ru = "Забыть"
+
+[forget_this]
+with = ["folder"]
+en = "Forget {folder}"
+ru = "Забыть {folder}"
+
+[folder_is_still_trusted]
+en = "The folder is still trusted"
+ru = "Папка всё ещё доверенная"
+
+[answer_was_not_written]
+en = "The change could not be written to the disk. Free some space and try again."
+ru = "Изменение не записалось на диск. Освободите место и попробуйте ещё раз."
 
 [usta]
 en = "Usta"

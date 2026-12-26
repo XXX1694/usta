@@ -1,36 +1,52 @@
+use std::time::Duration;
+
 use ade_core::EventBus;
 use tokio::time::Instant;
 
 use super::gates::Checks;
-use super::{Live, brief, keeper, transcript};
+use super::{Live, brief, goal, keeper, transcript};
 use crate::event::HookKind;
 use crate::server::Incoming;
 
-fn says_nothing_of_life(message: &Incoming) -> bool {
-    match message {
-        Incoming::Checked { .. } | Incoming::Abandoned { .. } => true,
-        Incoming::Event { event, .. } => matches!(event.kind, HookKind::SessionEnd { .. }),
-        _ => false,
-    }
+const HOOKS_MAY_REST: Duration = Duration::from_secs(10 * 60);
+
+fn is_the_end(message: &Incoming) -> bool {
+    matches!(message, Incoming::Event { event, .. }
+        if matches!(event.kind, HookKind::SessionEnd { .. }))
 }
 
 impl Live {
-    fn stirs(&mut self, message: &Incoming) {
+    fn is_a_sign_of_life(&self, message: &Incoming, now: Instant) -> bool {
+        match message {
+            Incoming::Checked { .. } | Incoming::Abandoned { .. } => false,
+            Incoming::Status { .. } => self
+                .hooked
+                .is_some_and(|spoke| now.saturating_duration_since(spoke) < HOOKS_MAY_REST),
+            _ => !is_the_end(message),
+        }
+    }
+
+    fn stirs(&mut self, message: &Incoming, now: Instant) {
         let begins = matches!(message, Incoming::Event { event, .. }
             if matches!(event.kind, HookKind::SessionStart { .. }));
-        if !says_nothing_of_life(message) {
+        if self.is_a_sign_of_life(message, now) {
             self.heard(begins);
         }
         if matches!(message, Incoming::Event { .. } | Incoming::Ask { .. }) {
-            self.stirred = Instant::now();
+            self.stirred = now;
+            self.hooked = (!is_the_end(message)).then_some(now);
         }
         if matches!(message, Incoming::Ask { .. }) {
-            self.asked_lately = Some(Instant::now());
+            self.asked_lately = Some(now);
         }
     }
 
     pub(super) async fn take(&mut self, message: Incoming, checks: &Checks, bus: &EventBus) {
-        self.stirs(&message);
+        self.stirs(&message, Instant::now());
+        let may_be_judged = goal::may_be_judged(&message);
+        if let Incoming::Event { event, .. } | Incoming::Ask { event, .. } = &message {
+            self.hears_the_phone(event);
+        }
         match message {
             Incoming::Checked { run, step, .. } => self.checked(run, step, bus),
             Incoming::Ask {
@@ -94,11 +110,21 @@ impl Live {
                 self.status(&status);
                 let _ = line.send(status.line());
             }
+            Incoming::Thinks { thought, text, .. } => self.thinks(&thought, &text, bus),
+            Incoming::Unasked { call, .. } => self.did_unasked(&call, bus),
+            Incoming::AsksOddly { what, .. } => self.asked_oddly(what, bus),
+            Incoming::Can { can, .. } => self.guest_can(*can),
             Incoming::AreYouThere { .. } | Incoming::Everybody(_) | Incoming::Files { .. } => {}
             #[cfg(test)]
             Incoming::Fall(_) => panic!("a test dropped the engine"),
             #[cfg(test)]
             Incoming::Hang(_) => std::future::pending().await,
         }
+        if may_be_judged {
+            self.waits_for_the_verdict();
+        }
     }
 }
+
+#[cfg(test)]
+mod tests;

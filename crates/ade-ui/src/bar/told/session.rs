@@ -125,11 +125,23 @@ fn context(context: &Context) -> Cell {
     }
 }
 
+fn is_told_by_the_pr(checks: &Checks, pr: Option<&Pr>) -> bool {
+    let Some(pr) = pr.filter(|pr| pr.tells_checks) else {
+        return false;
+    };
+    match checks.stand {
+        Checked::Failed(_) => pr.stands == Fares::Broken,
+        Checked::Going | Checked::Passed | Checked::Unknown => true,
+    }
+}
+
 pub(super) fn cells(chat: &Chat) -> impl Iterator<Item = Cell> {
+    let own = chat.checks.as_ref();
+    let own = own.filter(|checks| !is_told_by_the_pr(checks, chat.pr.as_ref()));
     let all = [
         chat.branch.as_ref().map(branch),
         chat.changes.map(changes),
-        chat.checks.as_ref().map(checks),
+        own.map(checks),
         chat.pr.as_ref().map(pr),
         chat.context.as_ref().map(context),
     ];

@@ -20,8 +20,8 @@ pub use around::Around;
 pub(crate) use known::Lines;
 pub use line::{Line, Sign, line};
 pub use told::{Told, changed};
-pub(crate) use turn::Turns;
 pub use turn::{Files, Turn};
+pub(crate) use turn::{Turns, has_passed_since};
 
 use closing::Flag;
 
@@ -31,10 +31,12 @@ use crate::fill;
 use crate::ids;
 use crate::marks::SHELL_ICON;
 use crate::tokens::size;
+use crate::variants::words::told_in_a_list;
 use crate::widgets::{dot, glyph, inline_icon};
 
 pub fn of(session: &TaskSession, cockpit: &Cockpit, now: DateTime<Utc>) -> Line {
-    line(session, &Around::of(session, cockpit), now)
+    told_in_a_list(session, cockpit, now)
+        .unwrap_or_else(|| line(session, &Around::of(session, cockpit), now))
 }
 
 pub fn known(session: &Arc<TaskSession>, cockpit: &Cockpit, now: DateTime<Utc>) -> Rc<Line> {

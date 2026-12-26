@@ -676,3 +676,51 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 - The morning stands in columns: time and price, lines, a button of 76. Who did not work has no time. The sentence over it says three numbers at most.
 - A dialog with a long list keeps its answers in the footer of the kit; only the list scrolls and fades.
 - **A film of What is new** is the real scene in small: 208 × 132, bars for words, no letters. Turquoise is the agent and the one main button, amber the one who waits. All films of a release are equally long, rest on their last picture for at least 0.6 s, and with Reduce motion that picture stands at once.
+
+## Since 0.8.0
+
+- One cell of the bar about checks. The limit has a short form, "Limit 41%", the fuller of the two.
+- Home below 720 pt: the night folds what brings no news, never what failed, was not checked or holds a private file.
+- The place of a button in a row of Home is its right edge, 76 pt wide where a section has ended work.
+- A list that may cost the person something stands above a list that may not. The safe one shows three rows and `N more`.
+- In a window lower than 700 points a list under a picture gives its height to the picture.
+- What has not been checked yet says nothing in its row: the heading above has said it. The screen reader still hears it.
+- The heading of the sheet is the news of the PR (`sheet/news.rs`) for a failure, asked changes, a conflict, running checks and passed ones; its number goes into the line of facts. For every other state the heading names the PR and the foot keeps its line.
+- Turquoise in the sheet is the step that asks Claude to fix, as it is the one main thing to do there.
+- A window lower than 720 (`road::LOW_WINDOW`) lists the first four files and "4 more".
+- The order of victories in one turn: the merged PR, the goal, the checks that pass again.
+- Russian: a PR is «влит», not «слит».
+- The line at the foot of the tree also says where a carried file is now: «README.md is in lib now · Take back».
+- ⌘⌫ clears the filter while there is one.
+- A dispute has an amber dot, on the tab and in the line, and no button in turquoise: Usta does not know who is right. The block: `card`, the bar of the agent in turquoise, that of a lost save quiet, a caption, the lines, «Mine · From Claude · Both». After the first letter in the place «Mine» reads «Keep this». More than 24 lines are folded to 12.
+- F8 and ⇧F8 walk the places, ⌥1 ⌥2 ⌥3 answer where the cursor stands; elsewhere these keys type what they always did.
+- A file opened for a look stands in one place, and the next look takes it; an edit or a second click keeps it. A new tab stands behind the one in front. After a close the right neighbour is in front, or the left one when there is none. Files of one name are told apart by the nearest folder that differs.
+- One reason is told at a time, the eldest, and how many more there are. A file that is gone comes before one that was not saved, that before unsaved text of an earlier day, that before what can only be read. No button is turquoise there.
+- Nothing typed: the sessions that wait, recent files, sessions, commands, projects, and a quiet line of signs: `>` commands, `%` text, `:` line. The sign stays in the field as a letter, there is no plate.
+- A row of a file: the name with the letters that were met in bold, its folder quiet, at the end who edits it and the letter of git. No icons.
+- Nothing found: «Not found», then «Search the text of the project» and «New file … in …».
+- The list has rows of one height (24), the replacement stands under its line: struck out on red, put in on green. The button names what it will do, «Replace 18 in 3 files», and is there only while the replacement is shown.
+- Marks of git stand between the number and the text: new a solid bar, changed a dashed grey one, removed a red tooth between two lines. The form differs, the colour only helps.
+- ⌘F opens a line of 32 above the text: the words, «2 of 9», `Aa`, `ab`, `.*`, before and after. Found places are grey, the current one brighter: the accent stays with the cursor. Escape closes it and leaves the place chosen.
+- An edit that came into a text without unsaved changes glows: 10 % of the accent, gone after 1.2 s; with Reduce motion it stands for that time and goes. An edit beside unsaved lines says so for 10 s: «Claude changed 2 other places here. Your edits are intact. · Show · Undo».
+- Three parts need 640 points of width. In less the other side stands under my lines, as in a dispute with the agent.
+- One bright deed: "Finish the merge", and only when nothing is left.
+- The words of the editor are said in Kazakh too (`words/kk/code.toml` and the commands). They were written with the dictionary of `kazakh-words` and nobody has proofread them yet.
+- `editor/`: `page.rs` the open files and the keyboard, `tabs.rs` the head, `path.rs` the line under it, `reason.rs` the one line that says why something is not as usual, `nothing.rs` the page without a file.
+- A tab has no frame and no cross at rest: the one in front is bright with a hairline under it, an unsaved one has a white dot, and the pointer turns the dot into a cross. A look is in italics. What does not fit stands in a list with a number.
+- There is no turquoise button on the page of code.
+- Code in the editor has the colours of the chat: `look/code.rs` gives every name a grammar can say one of the roles of `[code]`, so a look needs nothing new. The number of a line is `ink.off`, the line of the cursor `ground.inset`, a warning is quiet and only an error is red.
+- The caption of the floor is a choice of two words, «Files · Commits»; the chosen one is bright. A row is 24, a step 12, no guide lines. A changed file has the letter of git at its end, a folder the number of changed files in it, an ignored one stands at half ink. An agent at a file shows the sign of what he does, reads or edits, while he does it and 3 s after.
+- In the tree one types to filter, there is no field to click. Escape brings the tree back as it was, a second one gives the keyboard back.
+- At the right end of the path: «Reading the project…» or «2 errors», nothing else.
+- Lines above the text: «Hints run the code of this project: gopls. Start · Not here», «gopls stopped 3 times. Start again · Copy its journal», «No gopls on this Mac: no hints, no errors. Copy the command · Don't show». Usta installs nothing.
+- The line stands between the questions and the first section of Home, `ROW_LG`, all of it in `ink.quiet`, with a sign in the lane and a chevron after the words. It opens in place: files with their places, then Warn both, Open both, Hide. At most two lines, the rest under "3 more". No amber: nobody waits for an answer.
+- The same file in other places is never on Home, only the sign `UsersRound` in the head of a file, with its words in the tooltip.
+- The menu of a message has "Continue separately" and, in a repository, "Separately, in a worktree of its own". Neither is a sign in the margin: two signs there are enough.
+- The goal card has the sign of going back (`Undo2`) before Status, only while there is a point to go to.
+- **A question about safety** (`dialogs::weigh`): title, one sentence, the exact commands on the inset ground (whole, an empty line between two, scrolled from 320 on), one quiet line with what follows. The keyboard stands on the safe answer, so Enter never says yes. "Trust the folder" is the one turquoise action, "Open without git" a word, Cancel at the end.
+- Signs nobody can see and long gaps in such a command are shown: `⟨U+202E⟩`, `⟨␣×500⟩`.
+- Changes of a folder whose git is closed hold the notice alone, at the top: no "No changes yet", which would not be true.
+- The question is the usual dialog and not the card inside the panel that Polina drew.
+- The three facts stand in the box of the comment, above its field, one line each, with the sign in front. Nothing jumps: their room is kept while they are read.
+- The switch Files / Messages is there from the second message on.

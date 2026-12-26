@@ -5,6 +5,7 @@ use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Role, SharedString, TestSupportExt, Window, div};
 
+use crate::cockpit::BackStands;
 use crate::emblem::emblem;
 use crate::marks::tool_icon;
 use crate::session::SessionView;
@@ -14,7 +15,7 @@ use crate::widgets::ROW_GROUP;
 use crate::{fill, ids};
 
 impl SessionView {
-    pub(super) fn leads_back_to(&self, key: EventId, cx: &App) -> Option<Checkpoint> {
+    pub(in crate::session) fn leads_back_to(&self, key: EventId, cx: &App) -> Option<Checkpoint> {
         let cockpit = self.cockpit.read(cx);
         let event = cockpit.state().timeline(self.shown?)?.event(key)?;
         match &event.payload {
@@ -24,6 +25,14 @@ impl SessionView {
             _ if event.kind == TraceKind::Prompt => cockpit.point_before(event).ok().cloned(),
             _ => None,
         }
+    }
+
+    fn undoes_below(&self, point: &Checkpoint, cx: &App) -> bool {
+        let cockpit = self.cockpit.read(cx);
+        let stands = self
+            .shown
+            .and_then(|session| cockpit.how_the_return_stands(session));
+        matches!(stands, Some(BackStands::Went { went, .. }) if went.saved.id == point.id)
     }
 
     pub(in crate::session) fn opens_the_return(
@@ -52,7 +61,9 @@ pub(in crate::session) fn row(
     let hover = fill::hover(cx);
     let key = row.key();
     let title = SharedString::from(row.label().text);
-    let is_kept = view.leads_back_to(key, cx).is_some();
+    let leads = view.leads_back_to(key, cx);
+    let is_kept = leads.is_some();
+    let is_undone_below = leads.is_some_and(|point| view.undoes_below(&point, cx));
     let sign = emblem(
         ids::emblem(key),
         tool_icon(row.kind()),
@@ -82,13 +93,15 @@ pub(in crate::session) fn row(
             .on_click(cx.listener(move |view, _, window, cx| {
                 view.opens_the_return(key, window, cx);
             }))
-            .child(
-                div()
-                    .flex_none()
-                    .text_color(fill::idle(cx))
-                    .group_hover(ROW_GROUP, move |word| word.text_color(bright))
-                    .child(say::back::undo()),
-            ),
+            .when(!is_undone_below, |row| {
+                row.child(
+                    div()
+                        .flex_none()
+                        .text_color(fill::idle(cx))
+                        .group_hover(ROW_GROUP, move |word| word.text_color(bright))
+                        .child(say::back::undo()),
+                )
+            }),
         false => body.tooltip(move |window, cx| {
             Tooltip::new(say::back::not_kept_any_more()).build(window, cx)
         }),

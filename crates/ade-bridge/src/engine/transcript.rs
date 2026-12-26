@@ -26,6 +26,9 @@ impl Live {
         if self.tail.as_ref().is_some_and(|tail| tail.path() == path) {
             return;
         }
+        if fresh {
+            self.has_no_goal_yet();
+        }
         self.tail = Some(if fresh {
             Tail::from_start(path)
         } else {
@@ -68,6 +71,8 @@ impl Live {
                     }
                 }
                 Entry::Note(note) => self.takes_the_cost(&note, bus),
+                Entry::Phone(link, at) => self.reads_of_a_link(link, at),
+                Entry::Goal(news) => self.hears_of_the_goal(news),
                 Entry::Text(text) => {
                     if !self.streamed {
                         self.say(&text, bus);

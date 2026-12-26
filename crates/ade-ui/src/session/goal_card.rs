@@ -34,18 +34,16 @@ impl SessionView {
         match goal::signal(text) {
             Some(GoalSignal::Set(condition)) => {
                 let since = motion::now(cx);
-                let cleared = self
-                    .cockpit
-                    .read(cx)
-                    .state()
-                    .session(session)
-                    .and_then(|session| session.cleared_at);
+                let known = self.cockpit.read(cx).state().session(session);
+                let cleared = known.and_then(|known| known.cleared_at);
+                let ended = known.and_then(|known| known.goal_end);
                 self.goal.active.insert(
                     session,
                     Goal {
                         condition,
                         since,
                         cleared,
+                        ended,
                     },
                 );
                 self.start_goal_clock(cx);
@@ -91,7 +89,7 @@ impl SessionView {
             .goal
             .active
             .get(&session.id)
-            .is_some_and(|goal| goal.outlived_by(session.cleared_at));
+            .is_some_and(|goal| goal.outlived_by(session));
         if !running || outlived {
             self.goal.active.remove(&session.id);
         }
@@ -165,7 +163,9 @@ pub(super) fn card(
             view.run_command(STOP_COMMAND, cx);
         }));
     let (beside, inline) = sheet.placed(sign(cx));
-    let body = face(&goal.condition, &spent, inline, [status, stop], cx)
+    let back = view.way_before_the_goal(goal, cx);
+    let actions = back.into_iter().chain([status, stop]);
+    let body = face(&goal.condition, &spent, inline, actions, cx)
         .id(ids::GOAL_CARD)
         .test_support();
     Some(sheet.row(beside, body).pt(space::S3).into_any_element())
@@ -187,7 +187,7 @@ pub fn face(
     condition: &str,
     spent: &str,
     sign: Option<AnyElement>,
-    actions: [Button; 2],
+    actions: impl IntoIterator<Item = Button>,
     cx: &App,
 ) -> Div {
     let theme = cx.theme();

@@ -24,6 +24,7 @@ pub struct Figures {
 
 pub struct Seen {
     roll: Roll,
+    width: Pixels,
     before: ShapedLine,
     after: ShapedLine,
 }
@@ -126,6 +127,7 @@ impl Element for Figures {
             layout,
             Seen {
                 roll,
+                width,
                 before,
                 after,
             },
@@ -164,7 +166,7 @@ impl Element for Figures {
         let (old, new) = (&seen.before, &seen.after);
         let place = |line: &ShapedLine, at: usize, leads: bool| match leads {
             true => bounds.left() + line.x_for_index(at),
-            false => bounds.right() - (line.width() - line.x_for_index(at)),
+            false => bounds.left() + seen.width - (line.width() - line.x_for_index(at)),
         };
         let grows = seen.roll.grows();
         window.with_content_mask(Some(ContentMask { bounds }), |window| {

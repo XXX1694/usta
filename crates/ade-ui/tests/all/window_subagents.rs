@@ -289,6 +289,7 @@ fn a_card_of_a_folded_subagent_is_shown_in_the_main_flow(cx: &mut TestAppContext
             detail: "make".to_owned(),
             asked: None,
             decision: None,
+            settled: None,
         });
     let ask = by(agent, ask);
     let card = ask.id;

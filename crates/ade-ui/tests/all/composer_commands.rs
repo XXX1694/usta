@@ -1,8 +1,10 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use ade_core::goal::GoalEnd;
 use ade_core::{
     BusEvent, Effort, PermissionMode, Project, SessionId, TaskSession, TraceKind, TracePayload,
+    time,
 };
 use ade_ui::cockpit::{Choices, Cockpit};
 use ade_ui::ids;
@@ -173,6 +175,7 @@ fn the_command_buttons_give_their_room_to_a_card_that_waits(cx: &mut TestAppCont
             detail: "rm -r build".to_owned(),
             asked: None,
             decision: None,
+            settled: None,
         },
     );
     feed(&shell, cx, vec![BusEvent::Trace(Arc::new(card))]);
@@ -241,8 +244,7 @@ fn an_unknown_effort_opens_without_a_level_and_enter_sends_nothing(cx: &mut Test
     assert!(!agent_screen(&shell, id, cx).contains("/effort"));
 }
 
-#[gpui_kit::test]
-fn a_clear_typed_in_the_terminal_ends_the_goal_card(cx: &mut TestAppContext) {
+fn the_goal_card_goes_when(ends: impl FnOnce(&mut TaskSession), cx: &mut TestAppContext) {
     let folder = tempfile::tempdir().unwrap();
     let (shell, cx) = open(cx, None);
     use_fake_agent(&shell, folder.path(), cx);
@@ -263,10 +265,25 @@ fn a_clear_typed_in_the_terminal_ends_the_goal_card(cx: &mut TestAppContext) {
         agent_screen(&shell, id, cx).contains("/goal the tests pass")
     });
     cx.update(|window, _| assert!(window.try_find(ids::GOAL_CARD).is_some()));
-    let mut cleared = known(&cockpit, id, cx);
-    cleared.cleared_at = Some(ade_core::time::now());
-    cleared.touch();
-    feed(&shell, cx, vec![BusEvent::Session(Arc::new(cleared))]);
+    let mut ended = known(&cockpit, id, cx);
+    ends(&mut ended);
+    ended.touch();
+    feed(&shell, cx, vec![BusEvent::Session(Arc::new(ended))]);
     frame(cx);
     cx.update(|window, _| assert!(window.try_find(ids::GOAL_CARD).is_none()));
+}
+
+#[gpui_kit::test]
+fn a_clear_typed_in_the_terminal_ends_the_goal_card(cx: &mut TestAppContext) {
+    the_goal_card_goes_when(|session| session.cleared_at = Some(time::now()), cx);
+}
+
+#[gpui_kit::test]
+fn a_goal_that_ended_takes_its_card_along(cx: &mut TestAppContext) {
+    let end = GoalEnd {
+        at: time::now(),
+        took_seconds: None,
+        is_reached: false,
+    };
+    the_goal_card_goes_when(|session| session.goal_end = Some(end), cx);
 }

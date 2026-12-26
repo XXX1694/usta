@@ -31,6 +31,10 @@ pub(crate) fn name_for_the_shelf(path: &Path) -> PathBuf {
     real(path).unwrap_or_else(|_| path.to_owned())
 }
 
+pub fn real_name(path: &Path) -> PathBuf {
+    name_for_the_shelf(path)
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};

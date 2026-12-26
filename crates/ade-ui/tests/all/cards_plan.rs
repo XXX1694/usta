@@ -37,6 +37,7 @@ fn desk<'a>(plan: &str, cx: &'a mut TestAppContext) -> Desk<'a> {
         detail: "Receipts".to_owned(),
         asked: Some(Asked::new(AskedKind::Plan, plan)),
         decision: None,
+        settled: None,
     });
     let id = card.id;
     let events = vec![

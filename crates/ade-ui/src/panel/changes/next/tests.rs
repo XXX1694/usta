@@ -1,6 +1,6 @@
 use ade_core::forge::{Followed, Gate, Joins, Outcome, PrState, Repo, Review};
 use ade_core::time;
-use ade_git::{ChangeKind, FileDiff, FileStatus, Snapshot};
+use ade_git::{ChangeKind, FileDiff, FileStatus, Merging, Snapshot};
 use ade_words::{Tongue, here};
 use serde_json::json;
 
@@ -25,6 +25,7 @@ fn view() -> GitView {
         server: None,
         repo: None,
         under_way: None,
+        merging: None,
         made: Vec::new(),
     }
 }
@@ -323,4 +324,42 @@ fn without_a_pr_the_foot_is_what_it_was() {
     let foot = Foot::of(&view, false, false);
     assert_eq!(foot.clone().with(None, &view), foot);
     assert_eq!(foot.next, Some(Next::OpenPr));
+}
+
+#[test]
+fn a_merge_is_not_given_up_from_under_an_agent_at_work() {
+    let _here = here(Tongue::English);
+    let merging = Merging {
+        other: "main".to_owned(),
+        left: Vec::new(),
+        settled: vec!["cart.rs".to_owned()],
+    };
+    let view = GitView {
+        merging: Some(merging.into()),
+        ..view()
+    };
+    for (is_changing, others) in [
+        (false, vec![Other::GiveUpMerge, Other::Terminal]),
+        (true, vec![Other::Terminal]),
+    ] {
+        let foot = Foot::of(&view, false, is_changing);
+        assert_eq!(foot.next, Some(Next::FinishMerge));
+        assert_eq!(foot.others, others);
+    }
+}
+
+#[test]
+fn where_nothing_was_done_nobody_is_sent_to_the_server() {
+    let _english = here(Tongue::English);
+    let main = on_main(view());
+    let foot = Foot::of(&main, false, false).when_nothing_was_done(&main);
+    assert_eq!(
+        (foot.next, foot.others.as_slice()),
+        (None, &[Other::Push][..])
+    );
+    assert!(foot.only_tells());
+    assert_eq!(foot.line, "Not on the server yet");
+    let own = sent(with(3), 1, 0);
+    let foot = Foot::of(&own, false, false);
+    assert_eq!(foot.clone().when_nothing_was_done(&own), foot);
 }

@@ -200,3 +200,34 @@ fn without_the_end_of_a_turn_nobody_can_say_whose_the_files_are() {
     let foreseen = kept(&repo).foresee(&first.id).unwrap();
     assert_eq!((foreseen.mine.len(), foreseen.knows_mine), (0, false));
 }
+
+#[test]
+fn what_a_person_saved_during_a_turn_is_theirs() {
+    let repo = shop();
+    kept(&repo).take("Earlier").unwrap();
+    let saved = |path: &str| {
+        Checkpoints::are_saved_by_hand(&repo.root, &[repo.path(path)]).unwrap();
+    };
+    saved("cart.rs");
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    let point = kept(&repo).take("Add coupons").unwrap();
+    repo.write("cart.rs", "one\nand a coupon\n");
+    repo.write("old.rs", "my own line\n");
+    saved("old.rs");
+    kept(&repo).mark(Moment::After).unwrap();
+    let foreseen = kept(&repo).foresee(&point.id).unwrap();
+    assert_eq!(foreseen.mine, [mine("old.rs", true)], "nobody else knows");
+
+    let left = ["old.rs".to_owned()];
+    let went = kept(&repo).go_back_as_seen(&point.id, None, &left).unwrap();
+    assert_eq!(went.left_mine, left);
+    assert_eq!(repo.read("old.rs"), "my own line\n");
+    assert_eq!(repo.read("cart.rs"), "one\n");
+}
+
+#[test]
+fn a_folder_without_points_keeps_no_notes() {
+    let repo = shop();
+    Checkpoints::are_saved_by_hand(&repo.root, &[repo.path("old.rs")]).unwrap();
+    assert!(!repo.root.join(".git/usta").exists());
+}

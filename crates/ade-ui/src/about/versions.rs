@@ -28,7 +28,7 @@ pub(super) struct Shown {
 
 const DECEMBER: usize = 11;
 
-static OLDEST_FIRST: [Version; 12] = [
+static OLDEST_FIRST: &[Version] = &[
     Version {
         tag: "0.1.0-beta.12",
         day: Some(Day(23, DECEMBER)),
@@ -97,6 +97,11 @@ static OLDEST_FIRST: [Version; 12] = [
             say::versions::services,
         ],
     },
+    Version {
+        tag: "0.8.0-beta.35",
+        day: Some(Day(26, DECEMBER)),
+        lines: &[say::news::code, say::news::conflict, say::news::why],
+    },
 ];
 
 impl Version {
@@ -137,11 +142,14 @@ mod tests {
 
     #[test]
     fn the_wing_ends_with_the_version_that_runs() {
-        assert_eq!(tags("0.7.0-beta.34").len(), OLDEST_FIRST.len());
-        assert_eq!(tags("0.7.0-beta.35").last().unwrap(), "0.7.0-beta.35");
-        assert_eq!(tags("0.7.0-beta.35").len(), OLDEST_FIRST.len());
-        let next = tags("0.8.0-beta.40");
-        assert_eq!(next.last().unwrap(), "0.8.0-beta.40");
+        let newest = OLDEST_FIRST.last().unwrap().tag;
+        assert_eq!(tags(newest).len(), OLDEST_FIRST.len());
+        let (version, build) = newest.rsplit_once('.').unwrap();
+        let rebuilt = format!("{version}.{}", build.parse::<u32>().unwrap() + 1);
+        assert_eq!(tags(&rebuilt).last().unwrap(), &rebuilt);
+        assert_eq!(tags(&rebuilt).len(), OLDEST_FIRST.len());
+        let next = tags("99.0.0-beta.999");
+        assert_eq!(next.last().unwrap(), "99.0.0-beta.999");
         assert_eq!(next.len(), OLDEST_FIRST.len() + 1);
         assert_eq!(tags("0.3.0-beta.18").len(), 3, "nothing of the future");
     }

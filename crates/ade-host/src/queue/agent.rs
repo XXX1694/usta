@@ -22,7 +22,11 @@ fn of_its_copy(
     mut options: SpawnOptions,
     session: &TaskSession,
     port: Option<u16>,
+    base: &[(String, String)],
 ) -> SpawnOptions {
+    for (name, value) in base {
+        options = options.with_env(name, value);
+    }
     for (name, value) in port.map(ade_git::port_env).into_iter().flatten() {
         options = options.with_env(name, value);
     }
@@ -47,6 +51,11 @@ impl Drive {
         self.ports.get(&session.project_root).copied()
     }
 
+    fn base_of(&self, session: &TaskSession) -> &[(String, String)] {
+        let own = self.copies.env.get(&session.project_root);
+        own.map(Vec::as_slice).unwrap_or_default()
+    }
+
     fn options(
         &self,
         kit: &Kit,
@@ -57,8 +66,14 @@ impl Drive {
         let command = command.unwrap_or_else(|| kit.starts(session));
         let options = SpawnOptions::new(command)
             .in_directory(&session.project_root)
-            .with_env(ade_bridge::SESSION_VARIABLE, session.id.to_string());
-        let mut options = of_its_copy(options, session, self.port_of(session));
+            .with_env(ade_bridge::SESSION_VARIABLE, session.id.to_string())
+            .with_env(ade_bridge::NO_SUGGESTIONS.0, ade_bridge::NO_SUGGESTIONS.1);
+        let mut options = of_its_copy(
+            options,
+            session,
+            self.port_of(session),
+            self.base_of(session),
+        );
         for (name, value) in &kit.pins {
             options = options.with_env(name, value);
         }
@@ -83,7 +98,7 @@ impl Drive {
         let Some(outfit) = &self.outfit else {
             return;
         };
-        let kit = outfit.kit.for_the_queue();
+        let kit = outfit.kit.for_the_queue(&self.grounds.hooks);
         let conversation = conversation.filter(|known| kit.resumes(session, known).is_some());
         let options = self.options(&kit, session, conversation);
         self.is_checked_as_asked(id, session.id);
@@ -127,11 +142,19 @@ impl Drive {
     }
 
     fn watches(&self, spawn: &Spawn, tell: impl FnOnce(Option<Cause>, String) + Send + 'static) {
-        let seats = Arc::clone(&self.desk.seats);
-        if let Err(error) = seats.begins(spawn, None) {
+        if let Err(error) = self.desk.seats.begins(spawn, None) {
             return tell(Some(crate::exit::not_opened(&error)), error);
         }
-        let Some(seat) = seats.seat(spawn.terminal) else {
+        self.awaits_the_end_of(spawn.terminal, tell);
+    }
+
+    pub(super) fn awaits_the_end_of(
+        &self,
+        terminal: TerminalId,
+        tell: impl FnOnce(Option<Cause>, String) + Send + 'static,
+    ) {
+        let seats = Arc::clone(&self.desk.seats);
+        let Some(seat) = seats.seat(terminal) else {
             return;
         };
         tokio::spawn(async move {
@@ -146,7 +169,12 @@ impl Drive {
         };
         let command = Command::in_login_shell(outfit.kit.shell.as_str(), line);
         let options = SpawnOptions::new(command).in_directory(&session.project_root);
-        let options = of_its_copy(options, session, self.port_of(session));
+        let options = of_its_copy(
+            options,
+            session,
+            self.port_of(session),
+            self.base_of(session),
+        );
         let about = From::Line(SETUP_TAB.to_owned()).about(&options);
         let terminal = TerminalId::new();
         let spawn = Spawn::of(terminal, Some(session.id), &options).about(about);
@@ -258,9 +286,9 @@ impl Drive {
         let (is_gone, why) = (cause == Cause::ConversationGone, cause.clone());
         let session = self.live.get(&id).map(|live| live.session);
         let session = session.and_then(|id| self.sessions.get(&id).cloned());
-        let moved = self
-            .moves_with(id, QueueNews::Fell(cause), Some(RunWhy::Mend))
-            .await;
+        let was_interrupted = self.task(id).is_some_and(QueuedTask::was_interrupted);
+        let run = (!was_interrupted).then_some(RunWhy::Mend);
+        let moved = self.moves_with(id, QueueNews::Fell(cause), run).await;
         let (Some(moved), Some(session)) = (moved, session) else {
             return;
         };
@@ -273,7 +301,7 @@ impl Drive {
             let conversation = conversation.filter(|_| has_begun);
             self.starts_again(id, session.id, conversation.as_deref(), owes);
         } else if moved.task.step.is_over() {
-            self.settles(session.id, Some(why));
+            self.settles(session.id, (!was_interrupted).then_some(why));
         }
     }
 

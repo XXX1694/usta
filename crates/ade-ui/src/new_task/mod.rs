@@ -16,7 +16,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, SharedString, Subscription, Window};
 
 use crate::cockpit::{CenterView, Choices, Cockpit};
-use crate::{demo, dialogs, prefs};
+use crate::{demo, dialogs, layout_memory, prefs};
 
 const TASK_LINES: usize = 10;
 const LEAST_LINES: usize = 3;
@@ -61,6 +61,7 @@ pub struct NewTaskForm {
     days: RoutineDays,
     project: Option<ProjectId>,
     choices: Choices,
+    every_choice: bool,
     place: Place,
     check: Check,
     start: Start,
@@ -237,6 +238,7 @@ impl NewTaskForm {
             days,
             project,
             choices,
+            every_choice: layout_memory::current(cx).every_choice,
             place,
             check,
             start,

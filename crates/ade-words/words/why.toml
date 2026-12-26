@@ -1,0 +1,62 @@
+[by_files]
+en = "Files"
+ru = "По файлам"
+
+[by_messages]
+en = "Messages"
+ru = "По сообщениям"
+
+[said_nothing]
+en = "The agent said nothing before this edit"
+ru = "Перед этой правкой агент ничего не сказал"
+
+[nothing_checked]
+en = "Nothing was checked after it in this chat"
+ru = "В этом чате после неё ничего не проверяли"
+
+[checked_later]
+with = ["line"]
+en = "Later: {line}"
+ru = "Позже: {line}"
+
+[not_by_an_edit]
+en = "Changed in this turn, but not by an edit of the agent. The exact cause is not known."
+ru = "Изменено в этом ходе, но не правкой агента. Точная причина неизвестна."
+
+[you_saved_it_then]
+en = "Changed in this turn, but not by an edit of the agent. You saved this file in the editor meanwhile."
+ru = "Изменено в этом ходе, но не правкой агента. В это время вы сохраняли этот файл в редакторе."
+
+[meanwhile]
+with = ["message"]
+en = "During “{message}”, not by an edit of the agent"
+ru = "Во время «{message}», не правкой агента"
+
+[by_you]
+en = "Your own edit"
+ru = "Ваша правка"
+
+[by_you_after]
+with = ["message"]
+en = "Your own edit after “{message}”"
+ru = "Ваша правка после «{message}»"
+
+[was_here]
+en = "It was here before this chat"
+ru = "Было здесь до этого чата"
+
+[not_known]
+en = "Usta does not know where this line comes from"
+ru = "Откуда эта строка, Usta не знает"
+
+[others_not_known]
+en = "Usta does not know where these edits come from"
+ru = "Откуда эти правки, Usta не знает"
+
+[open_in_the_chat]
+en = "Show in the chat"
+ru = "Показать в чате"
+
+[reading]
+en = "Looking through the messages…"
+ru = "Просматривает сообщения…"

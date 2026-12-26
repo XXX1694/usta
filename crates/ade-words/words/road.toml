@@ -16,7 +16,7 @@ ru = "MR"
 
 [merged]
 en = "Merged"
-ru = "Слит"
+ru = "Влит"
 
 [stands]
 with = ["at", "all", "name"]
@@ -39,7 +39,7 @@ ru = { one = "{n} коммит сделан", few = "{n} коммита сдел
 [merged_into]
 with = ["base"]
 en = "Merged into {base}"
-ru = "Слит в {base}"
+ru = "Влит в {base}"
 
 [list]
 en = "File list"

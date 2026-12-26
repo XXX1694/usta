@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, Metadata};
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -9,6 +9,9 @@ use serde::{Deserialize, Serialize};
 use crate::error::GitError;
 use crate::include::Print;
 use crate::lease;
+
+pub(crate) const RECORD: &str = "brought.json";
+const BESIDE_A_BASE: [&str; 4] = ["", "-wal", "-shm", "-journal"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub(crate) struct Moment {
@@ -29,6 +32,8 @@ pub(crate) struct Brought {
     folders: Vec<Folder>,
     #[serde(default)]
     pub(crate) files: BTreeMap<String, Print>,
+    #[serde(default)]
+    bases: BTreeSet<String>,
 }
 
 impl Moment {
@@ -75,7 +80,17 @@ impl Brought {
     }
 
     pub(super) fn holds_untouched(&self, path: &Path, place: &Path, meta: &Metadata) -> bool {
-        self.holds_a_file(path, place) || self.holds_a_folder(path, meta)
+        self.is_a_base(path) || self.holds_a_file(path, place) || self.holds_a_folder(path, meta)
+    }
+
+    fn is_a_base(&self, path: &Path) -> bool {
+        let Some(path) = path.to_str().filter(|_| !self.bases.is_empty()) else {
+            return false;
+        };
+        let mut names = BESIDE_A_BASE
+            .iter()
+            .filter_map(|end| path.strip_suffix(end));
+        names.any(|name| self.bases.contains(name))
     }
 
     pub(crate) fn holds_a_file(&self, path: &Path, place: &Path) -> bool {
@@ -93,6 +108,17 @@ impl Brought {
     }
 }
 
+pub fn bases_are_given(copy: &Path, bases: &[String]) -> Result<(), GitError> {
+    let record = copy.with_extension(RECORD);
+    let mut brought = read(&record);
+    let bases: BTreeSet<String> = bases.iter().cloned().collect();
+    if brought.bases == bases {
+        return Ok(());
+    }
+    brought.bases = bases;
+    write(&record, &brought)
+}
+
 pub(crate) fn read(path: &Path) -> Brought {
     fs::read(path)
         .ok()
@@ -101,7 +127,8 @@ pub(crate) fn read(path: &Path) -> Brought {
 }
 
 pub(crate) fn write(path: &Path, brought: &Brought) -> Result<(), GitError> {
-    if brought.folders.is_empty() && brought.files.is_empty() {
+    let is_empty = brought.folders.is_empty() && brought.files.is_empty();
+    if is_empty && brought.bases.is_empty() {
         return lease::clear(path);
     }
     let text = serde_json::to_vec(brought).map_err(|error| GitError::Lease {

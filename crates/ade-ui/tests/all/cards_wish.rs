@@ -73,6 +73,7 @@ fn request(of: &TaskSession, tool: &str, detail: &str, asked: Option<Asked>) -> 
         detail: detail.to_owned(),
         asked,
         decision: None,
+        settled: None,
     })
 }
 
@@ -160,6 +161,7 @@ fn question(of: &TaskSession) -> TraceEvent {
             "Easy to look into by hand".to_owned(),
         ],
         answer: None,
+        settled: None,
     })
 }
 
@@ -332,6 +334,24 @@ fn the_text_of_others_is_named_and_can_be_trusted(cx: &mut TestAppContext) {
     trusted.trust();
     tell(&mut desk, &mut own, trusted);
     assert!(!is_there(&mut desk, &trust));
+}
+
+#[gpui_kit::test]
+fn a_commit_names_the_private_file_it_would_take(cx: &mut TestAppContext) {
+    for (tongue, told) in [
+        (Tongue::English, "web/.env looks private"),
+        (Tongue::Russian, "web/.env похож на личный"),
+    ] {
+        let _here = here(tongue);
+        let mut desk = desk(cx, |of| {
+            let commits = "git commit -am wip";
+            let wish = wish::of(commits).taking("web/.env");
+            let asked = Asked::new(AskedKind::Command, commits).wishing(wish);
+            request(of, "Bash", commits, Some(asked))
+        });
+        let label = desk.label(ids::permission_card(desk.card));
+        assert!(label.contains(told), "{label}");
+    }
 }
 
 #[gpui_kit::test]

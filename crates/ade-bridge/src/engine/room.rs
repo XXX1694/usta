@@ -150,12 +150,12 @@ async fn work(live: Arc<Mutex<Live>>, errands: Errands, seen: Arc<Seen>, desk: A
     live.settle_what_was_at_hand(&desk.bus);
     seen.is_busy(false);
     loop {
-        let errand = match live.turns_to_thinking_at() {
+        let errand = match live.wakes_at() {
             None => errands.recv().await,
             Some(at) => match timeout_at(at, errands.recv()).await {
                 Ok(errand) => errand,
                 Err(_) => {
-                    live.thinks_again(&desk.bus);
+                    live.wakes(&desk.bus).await;
                     continue;
                 }
             },
@@ -209,7 +209,9 @@ impl Live {
             Errand::Reply(reply) => {
                 let is_from_the_screen = matches!(
                     &*reply,
-                    UserReply::AsksInTerminal { .. } | UserReply::AnsweredInTerminal { .. }
+                    UserReply::AsksInTerminal { .. }
+                        | UserReply::AnsweredInTerminal { .. }
+                        | UserReply::Phone { .. }
                 );
                 if !is_from_the_screen {
                     self.asked_lately = Some(Instant::now());
@@ -219,7 +221,7 @@ impl Live {
             Errand::GoBack(wanted) => {
                 self.go_back(&wanted, desk.neighbours.clone(), &desk.checks, bus);
             }
-            Errand::Files(Told::WentBack(fact)) => self.brought_back = Some(fact),
+            Errand::Files(Told::WentBack(fact)) => self.files_went_back(fact),
             Errand::Files(Told::NotKept(reason)) => self.files_are_not_kept(reason, bus),
             Errand::AreYouThere(asked) => {
                 let _ = asked.send(());

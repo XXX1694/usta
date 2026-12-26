@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
-use chrono::{DateTime, NaiveDateTime, Utc};
+use chrono::{DateTime, NaiveDateTime, TimeDelta, Utc};
 use rusqlite::backup::{Backup, StepResult};
 use rusqlite::{Connection, OpenFlags, ffi, params};
 
@@ -22,6 +22,7 @@ mod tests;
 
 const FOLDER: &str = "copies";
 const KEPT: usize = 3;
+const LASTS: TimeDelta = TimeDelta::days(30);
 const UNFINISHED: &str = ".part";
 const WHEN: &str = "%Y%m%d-%H%M%S-%3f";
 const WHOLE: i32 = -1;
@@ -220,6 +221,40 @@ pub(super) fn free_in(connection: &Connection) -> Result<u64, StoreError> {
 fn pages_in_bytes(connection: &Connection, counted: &str) -> Result<u64, StoreError> {
     let read = |name| connection.pragma_query_value(None, name, |row| row.get::<_, i64>(0));
     Ok(uncount(read(counted)?).saturating_mul(uncount(read("page_size")?)))
+}
+
+pub(super) fn forget_the_old(connection: &Connection, now: DateTime<Utc>) -> io::Result<()> {
+    let Some(file) = file_of(connection) else {
+        return Ok(());
+    };
+    forget(&file, |copy, _| now - copy.taken_at > LASTS)
+}
+
+pub(super) fn forget_a_talk(connection: &Connection, now: DateTime<Utc>) -> io::Result<()> {
+    let Some(file) = file_of(connection) else {
+        return Ok(());
+    };
+    forget_unfinished(&file)?;
+    forget(&file, |copy, is_the_way_back| {
+        !is_the_way_back || now - copy.taken_at > LASTS
+    })
+}
+
+fn file_of(connection: &Connection) -> Option<PathBuf> {
+    let file = connection.path().filter(|file| !file.is_empty())?;
+    Some(PathBuf::from(file))
+}
+
+fn forget(file: &Path, goes: impl Fn(&Named, bool) -> bool) -> io::Result<()> {
+    let copies = Named::beside(file);
+    let is_older = |copy: &Named| copy.schema < migrations::supported_version();
+    let way_back = copies.iter().position(is_older);
+    for (place, copy) in copies.iter().enumerate() {
+        if goes(copy, way_back == Some(place)) {
+            remove(&copy.file)?;
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn all_beside(file: &Path) -> u64 {

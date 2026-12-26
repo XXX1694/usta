@@ -115,8 +115,16 @@ impl Emulator {
         screen::lines(&self.term)
     }
 
+    pub fn reading(&self) -> Reading {
+        Screen::of(&self.lines()).reading()
+    }
+
+    pub fn draft(&self) -> Option<String> {
+        Screen::of(&self.lines()).draft()
+    }
+
     pub fn is_free_for_a_message(&self) -> bool {
-        Screen::of(&self.lines()).reading() != Reading::Asks
+        self.reading() != Reading::Asks
     }
 
     pub fn pasted(&self, text: &str) -> Vec<u8> {

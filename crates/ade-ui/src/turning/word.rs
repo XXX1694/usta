@@ -354,7 +354,7 @@ mod tests {
         assert_eq!(next.left(Stage::Rests) + px(17.), next.half);
         assert_eq!(next.left(Stage::Did) + px(24.), next.half);
 
-        let merge = ["Слить", "Идёт слияние", "Слито"];
+        let merge = ["Влить", "Идёт слияние", "Влито"];
         let places = Places::of(merge, widths([36., 90., 38.]), None);
         assert_eq!(places.left(Stage::Does), px(0.), "no letter is the same");
         assert_eq!(places.left(Stage::Did), places.left(Stage::Rests));

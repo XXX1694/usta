@@ -1,17 +1,20 @@
+use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::{
     Cause, QueueNews, QueueSend, QueueStep, QueueTaskId, QueuedTask, RunWhy, SendState, SendWhy,
-    TaskSession, time,
+    SessionId, TaskSession, TerminalId, time,
 };
+use ade_project::Gates;
 use ade_project::gates::{self, Report};
+use ade_services::env_of_a_copy;
 use ade_words::Told;
 use chrono::{DateTime, TimeDelta, Utc};
 use tokio::task::spawn_blocking;
 
 use super::Word;
 use super::agent::own_checks;
-use super::drive::{Drive, said};
+use super::drive::{Drive, Live, said};
 use crate::own_words::{After, OwnWords};
 
 const GOES_ON_ALONE_AFTER: TimeDelta = TimeDelta::minutes(10);
@@ -24,6 +27,7 @@ pub(crate) enum Rise {
     GoesOn(SendWhy),
     AsksTheTalk(SendWhy),
     WasCut,
+    StandsBy,
     WaitsForItsReset,
     ChecksAgain,
 }
@@ -47,6 +51,7 @@ pub(crate) fn rises(task: &QueuedTask, send: Option<&QueueSend>) -> Rise {
                 (Some(_), why) => Rise::GoesOn(why),
             },
         },
+        QueueStep::Asked if task.was_interrupted() => Rise::StandsBy,
         QueueStep::Working | QueueStep::Asked => Rise::WasCut,
         QueueStep::Limited => Rise::WaitsForItsReset,
         QueueStep::Checking => Rise::ChecksAgain,
@@ -73,6 +78,16 @@ fn told_by(report: &Report) -> QueueNews {
     QueueNews::ChecksDidNotRun(Told::ChecksCouldNotRun { reasons }.in_english())
 }
 
+async fn runs_again(shell: &str, folder: &Path, plan: &Gates) -> Report {
+    let copy = folder.to_path_buf();
+    let read = spawn_blocking(move || env_of_a_copy(&copy).map_err(|error| error.to_string()));
+    let env = read.await.unwrap_or_else(|error| Err(error.to_string()));
+    match env {
+        Ok(env) => gates::run(shell, folder, &env, plan, |_| {}).await,
+        Err(why) => Report::of_none_started(plan, &why),
+    }
+}
+
 impl Drive {
     pub(super) async fn goes_on(&mut self, id: QueueTaskId, rise: Rise) {
         let Some(task) = self.task(id).cloned() else {
@@ -94,6 +109,7 @@ impl Drive {
             },
             Rise::AsksTheTalk(why) => self.asks_the_talk(id, &task, session, why).await,
             Rise::WasCut => self.was_cut(id, session).await,
+            Rise::StandsBy => self.stands_by(id, session).await,
             Rise::ChecksAgain => self.checks_again(id, &task, session),
         }
     }
@@ -114,9 +130,7 @@ impl Drive {
             });
             let plan = known.await.ok().flatten();
             let news = match plan.filter(|plan| !plan.checks.is_empty()) {
-                Some(plan) => {
-                    told_by(&gates::run(&shell, &session.project_root, &plan, |_| {}).await)
-                }
+                Some(plan) => told_by(&runs_again(&shell, &session.project_root, &plan).await),
                 None => QueueNews::ChecksDidNotRun(String::new()),
             };
             let _ = own.send(Word::News(id, news));
@@ -165,6 +179,37 @@ impl Drive {
         self.starts_again(id, session.id, conversation.as_deref(), Some(why));
     }
 
+    fn goes_along_with(&mut self, id: QueueTaskId, terminal: TerminalId, session: SessionId) {
+        let live = Live {
+            knows_the_task: true,
+            ..Live::at(terminal, session)
+        };
+        self.live.insert(id, live);
+        let own = self.own.clone();
+        self.awaits_the_end_of(terminal, move |cause, _| {
+            let _ = own.send(Word::Ended(id, terminal, cause));
+        });
+    }
+
+    async fn stands_by(&mut self, id: QueueTaskId, session: Option<Arc<TaskSession>>) {
+        let still_waits = self.task(id).is_some_and(QueuedTask::was_interrupted);
+        let Some(session) = session.filter(|_| still_waits) else {
+            return;
+        };
+        if let Some(terminal) = self.agent_of(session.id) {
+            self.goes_along_with(id, terminal, session.id);
+        } else {
+            self.moves_with(id, QueueNews::Interrupted, Some(RunWhy::Mend))
+                .await;
+            let conversation = session.agent_session.clone();
+            self.starts_again(id, session.id, conversation.as_deref(), None);
+        }
+        let stopped_at = self.task(id).map(|task| task.changed_at);
+        if let Some(live) = self.live.get_mut(&id) {
+            live.heard = stopped_at;
+        }
+    }
+
     async fn was_cut(&mut self, id: QueueTaskId, session: Option<Arc<TaskSession>>) {
         let news = QueueNews::Fell(Cause::Cut);
         let moved = self.moves_with(id, news, Some(RunWhy::Mend)).await;
@@ -181,7 +226,10 @@ impl Drive {
 
 #[cfg(test)]
 mod tests {
-    use ade_core::{ProjectId, QueueDraft};
+    use ade_core::{Base, Engine, ProjectId, QueueDraft, QueueReason};
+    use ade_project::Check;
+    use ade_project::gates::Outcome;
+    use serde_json::json;
 
     use super::*;
 
@@ -213,6 +261,16 @@ mod tests {
                 Rise::Stays,
             ]
         );
+    }
+
+    #[test]
+    fn nobody_goes_on_for_a_person_who_stopped_the_turn() {
+        let mut task = in_step(QueueStep::Asked);
+        task.started_at = Some(time::now());
+        task.reason = Some(QueueReason::Person);
+        assert_eq!(rises(&task, None), Rise::StandsBy);
+        task.reason = Some(QueueReason::Question);
+        assert_eq!(rises(&task, None), Rise::WasCut);
     }
 
     #[test]
@@ -254,5 +312,36 @@ mod tests {
         assert!(!waits_for_the_person(ago(9), now));
         assert!(waits_for_the_person(ago(10), now));
         assert!(waits_for_the_person(None, now));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_check_after_a_restart_goes_to_the_base_of_its_worktree() {
+        let folder = tempfile::tempdir().unwrap();
+        let (env, copy) = (folder.path().join(".env"), folder.path().join("slot-3"));
+        std::fs::create_dir(&copy).unwrap();
+        let common = "postgres://app@localhost/harbor_dev";
+        std::fs::write(&env, format!("DATABASE_URL={common}\n")).unwrap();
+        let base = Base::Server {
+            engine: Engine::Postgres,
+            service: "db".to_owned(),
+            name: "harbor_dev".to_owned(),
+            variables: vec!["DATABASE_URL".to_owned()],
+        };
+        let own = json!({ "base": base, "name": "harbor_dev_copy_3", "is_made": true });
+        let record = json!({ "root": folder.path(), "branch": null, "bases": [own] });
+        let kept = folder.path().join("slot-3.base.json");
+        std::fs::write(kept, record.to_string()).unwrap();
+        let plan = Gates::of([Check::new("base", "echo \"$DATABASE_URL\"")]);
+        let report = runs_again("/bin/sh", &copy, &plan).await;
+        assert_eq!(
+            report.checked[0].output.trim(),
+            format!("{common}_copy_3"),
+            "never the common one"
+        );
+        std::fs::write(&env, "").unwrap();
+        let report = runs_again("/bin/sh", &copy, &plan).await;
+        let outcome = &report.checked[0].outcome;
+        assert!(matches!(outcome, Outcome::Unstartable(_)), "{outcome:?}");
     }
 }

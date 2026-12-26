@@ -1,4 +1,4 @@
-use ade_core::{AgentKind, SessionId, TaskProgress, TaskSession, TaskState};
+use ade_core::{AgentKind, SessionId, TaskProgress, TaskSession, TaskState, VariantGroupId};
 use ade_words as say;
 use chrono::{DateTime, Utc};
 use gpui_kit::{Pixels, SharedString};
@@ -15,6 +15,7 @@ const MOST_SEGMENTS: usize = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Way {
+    Compare(VariantGroupId),
     Review,
     Chat(&'static str),
 }
@@ -44,7 +45,7 @@ pub(super) struct Shown {
     pub(super) steps: Option<Steps>,
     pub(super) changed: Option<SharedString>,
     pub(super) way: Option<Way>,
-    pub(super) age: Option<SharedString>,
+    pub(super) age: SharedString,
     pub(super) leaf: Leaf,
     pub(super) hand: Hand,
 }
@@ -147,6 +148,9 @@ fn changed_of(entry: &Entry) -> Option<SharedString> {
 }
 
 fn way_of(entry: &Entry) -> Option<Way> {
+    if let Some(group) = entry.compares {
+        return Some(Way::Compare(group));
+    }
     match entry.section {
         HomeKey::Review | HomeKey::Away if entry.can_be_reviewed() => Some(Way::Review),
         HomeKey::NeedsYou | HomeKey::Away if entry.line.sign != Sign::Ready => {

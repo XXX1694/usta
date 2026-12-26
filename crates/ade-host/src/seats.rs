@@ -2,8 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ade_core::{SessionId, TerminalId};
+use ade_core::{SessionId, TerminalId, time};
 use ade_terminal::{Asks, Emulator, GridSize, Hears, Line, Palette, TerminalError, Why, hold};
+use chrono::{DateTime, Utc};
 use serde_json::Value;
 use tokio::sync::Notify;
 
@@ -13,6 +14,8 @@ use crate::own_words::OwnWords;
 use crate::processes::inhabited;
 use crate::stop::end_one;
 use crate::wire::{End, Seen, Shown, Size, Spawn, ToWindow};
+
+mod phone;
 
 const ENTER: &[u8] = b"\r";
 const ESCAPE: &[u8] = b"\x1b";
@@ -48,6 +51,7 @@ pub(crate) struct Seat {
     terminal: TerminalId,
     session: Option<SessionId>,
     about: Value,
+    began: DateTime<Utc>,
     line: Line,
     page: Mutex<Page>,
     changes: Arc<Notify>,
@@ -68,6 +72,7 @@ impl Seat {
                 terminal: spawn.terminal,
                 session: spawn.session,
                 about: spawn.about.clone(),
+                began: time::now(),
                 line: line.clone(),
                 page: Mutex::new(Page {
                     emulator,
@@ -294,6 +299,11 @@ impl Seats {
         held(&self.sessions).clone()
     }
 
+    pub(crate) fn also_has(&self, session: u32) {
+        held(&self.sessions).insert(session);
+        self.changes.notify_waiters();
+    }
+
     pub(crate) fn may_be_ended(&self, seat: &Seat) -> bool {
         self.forgets_the_gone();
         held(&self.sessions).contains(&seat.process())
@@ -338,6 +348,12 @@ impl Seats {
 
     pub(crate) fn seen(&self) -> Vec<Seen> {
         self.everyone().iter().map(|seat| seat.seen()).collect()
+    }
+
+    pub(crate) fn agents_of(&self, session: SessionId) -> Vec<TerminalId> {
+        let live = self.live().into_iter();
+        let own = live.filter(|it| it.session == Some(session) && is_an_agent(&it.about));
+        own.map(|seat| seat.terminal).collect()
     }
 
     pub(crate) fn has_lost_its_agent(&self, session: SessionId) -> bool {

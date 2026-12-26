@@ -58,6 +58,9 @@ impl Cockpit {
     }
 
     pub fn panel_tab(&self) -> PanelTab {
+        if self.has_the_chat_aside() {
+            return PanelTab::Chat;
+        }
         match self.panel_tab {
             PanelTab::Team if self.team_of_the_panel().is_none() => PanelTab::Changes,
             PanelTab::Terminal if self.frame.has_no_terminal => PanelTab::Changes,
@@ -66,6 +69,10 @@ impl Cockpit {
     }
 
     pub(super) fn turn_the_panel_to(&mut self, tab: PanelTab) {
+        self.frame.chat_is_aside = tab == PanelTab::Chat;
+        if tab == PanelTab::Chat {
+            return;
+        }
         self.panel_tab = tab;
         self.frame.has_no_terminal = false;
     }
@@ -123,7 +130,9 @@ impl Cockpit {
 
     pub fn panel_to_keep(&self) -> (bool, bool) {
         let lent = self.frame.lent.as_ref();
-        let hidden = lent.map_or(self.panel_collapsed, |lent| lent.hidden);
+        let before = self.frame.hidden_before_the_code;
+        let hidden = before.unwrap_or(self.panel_collapsed);
+        let hidden = lent.map_or(hidden, |lent| lent.hidden);
         (hidden, self.frame.panel_waits)
     }
 
@@ -141,7 +150,9 @@ impl Cockpit {
         if self.panel_in_view() {
             self.frame.panel_waits = self.frame.lent.is_some();
         } else if self.panel_collapsed && self.has_room_for_the_panel() {
+            let is_the_persons = self.frame.panel_is_the_persons;
             self.show_panel(PanelTab::Changes, cx);
+            self.frame.panel_is_the_persons = is_the_persons;
         }
     }
 
@@ -187,8 +198,10 @@ impl Cockpit {
         cx: &mut Context<Self>,
     ) {
         let lent = self.lent_to(session, room);
+        let is_the_persons = self.frame.panel_is_the_persons;
         self.turn_the_panel_to(PanelTab::Terminal);
         self.reveal_panel(cx);
+        self.frame.panel_is_the_persons = is_the_persons;
         self.terminal_maximized |= room == Room::Whole;
         self.frame.lent = Some(lent);
         self.terminals.update(cx, |terminals, cx| {

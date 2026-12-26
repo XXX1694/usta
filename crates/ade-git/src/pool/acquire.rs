@@ -99,7 +99,7 @@ impl Pool {
         let left_out = self.equip(index, &path, &ignored_directories(&self.repo)?)?;
         Ok(Slot {
             left_out,
-            ..self.lease_out(index, holder, branch, base)?
+            ..self.lease_out(index, holder, (branch, ground.is_new), base)?
         })
     }
 
@@ -111,6 +111,16 @@ impl Pool {
         seed: &[String],
     ) -> Result<Slot, GitError> {
         let _guard = self.lock()?;
+        self.takes_locked(holder, ground, base, seed)
+    }
+
+    pub(super) fn takes_locked(
+        &self,
+        holder: &str,
+        ground: &Ground<'_>,
+        base: &str,
+        seed: &[String],
+    ) -> Result<Slot, GitError> {
         let branch = self.checked_branch(ground.branch)?;
         let base = repo::revision(base)?;
         if ground.is_new && snapshot::has_branch(&repo::open(&self.repo)?, branch)? {
@@ -132,7 +142,7 @@ impl Pool {
                     let left_out = self.equip(index, &path, seed)?;
                     return Ok(Slot {
                         left_out,
-                        ..self.lease_out(index, holder, branch, base)?
+                        ..self.lease_out(index, holder, (branch, ground.is_new), base)?
                     });
                 }
                 Fit::Keeps => some_keep = true,
@@ -152,7 +162,7 @@ impl Pool {
         let left_out = self.equip(index, &self.slot_path(index), seed)?;
         Ok(Slot {
             left_out,
-            ..self.lease_out(index, holder, branch, base)?
+            ..self.lease_out(index, holder, (branch, ground.is_new), base)?
         })
     }
 
@@ -178,7 +188,7 @@ impl Pool {
         Ok(())
     }
 
-    pub(super) fn equip(
+    pub(crate) fn equip(
         &self,
         index: u8,
         path: &Path,

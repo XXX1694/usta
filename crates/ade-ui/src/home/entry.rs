@@ -3,7 +3,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, TaskSession, time};
+use ade_core::{AgentStatus, TaskSession, VariantGroupId, time};
 use ade_words as say;
 use chrono::{DateTime, Utc};
 use gpui_kit::{App, Entity};
@@ -20,6 +20,7 @@ pub(super) struct Entry {
     pub(super) line: Rc<Line>,
     pub(super) has_its_change: bool,
     pub(super) asked: Option<String>,
+    pub(super) compares: Option<VariantGroupId>,
     way_to_the_pr: Option<&'static str>,
 }
 
@@ -38,13 +39,18 @@ impl Entry {
             Some(false) => session.slot.is_some() || (is_alone && section != HomeKey::Idle),
             None => session.slot.is_some() || is_alone,
         };
+        let group = cockpit.state().ways().open_one(session.id);
         let (works, was_begun) = (section == HomeKey::Working, line.sign != Sign::NotStarted);
+        let tells_its_request = works && group.is_none();
         Self {
             session: Arc::clone(session),
             section,
             line,
             has_its_change: session.diff.files > 0 && was_begun && is_its_own,
-            asked: works.then(|| cockpit.last_request(session)).flatten(),
+            asked: tells_its_request
+                .then(|| cockpit.last_request(session))
+                .flatten(),
+            compares: group.filter(|it| it.is_judged).map(|it| it.id),
             way_to_the_pr: cockpit.way_to_the_pr(session.id),
         }
     }

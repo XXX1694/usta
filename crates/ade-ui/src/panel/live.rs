@@ -3,11 +3,15 @@ use ade_mcp::Viewport;
 use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, Entity, Task, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, App, Context, Div, Entity, Subscription, Task, TestSupportExt, Window, div,
+};
 
 use super::Panel;
+use super::pointing::listened_to;
 use super::preview::{Stage, in_the_middle};
 use super::run_control::RunControl;
+use super::verification::has_little_height;
 use crate::cockpit::{PanelTab, surface_of};
 use crate::fill;
 use crate::glass::{Glass, Screen};
@@ -29,6 +33,7 @@ struct LiveScreen {
     platform: &'static str,
     label: String,
     view: Entity<Screen>,
+    _pointed: Subscription,
 }
 
 fn shown_on(platform: &str, surface: Option<Surface>) -> bool {
@@ -153,6 +158,7 @@ impl Panel {
                     screen
                 });
                 LiveScreen {
+                    _pointed: listened_to(&screen, session, &view, window, cx),
                     id,
                     platform,
                     label: view.name(),
@@ -177,6 +183,13 @@ impl Panel {
             .collect()
     }
 
+    pub(super) fn screens_on(&self, session: SessionId, surface: Surface) -> Vec<Entity<Screen>> {
+        self.live_screens(session)
+            .filter(|screen| shown_on(screen.platform, Some(surface)))
+            .map(|screen| screen.view.clone())
+            .collect()
+    }
+
     pub fn has_frame(&self, session: SessionId, cx: &App) -> bool {
         self.shown_screens(session, cx) > 0
     }
@@ -192,8 +205,12 @@ pub(super) fn screen(
     panel: &Panel,
     session: SessionId,
     surface: Surface,
-    cx: &Context<Panel>,
+    (window, cx): (&Window, &Context<Panel>),
 ) -> Option<AnyElement> {
+    let under = match has_little_height(window) {
+        true => space::S2,
+        false => space::S4,
+    };
     let shown: Vec<&LiveScreen> = panel
         .live_screens(session)
         .filter(|screen| shown_on(screen.platform, Some(surface)))
@@ -220,7 +237,7 @@ pub(super) fn screen(
             .gap(space::S6)
             .px(space::S5)
             .pt(phone::ROOM)
-            .pb(space::S4)
+            .pb(under)
             .overflow_hidden()
             .children(figures)
             .test_support()

@@ -7,6 +7,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::App;
 use gpui_kit::assets::IconName;
 
+use super::guests::{guest_of, line_of, stands_of};
 use crate::cockpit::{Cockpit, Link, Standing, nothing_was_said};
 use crate::trouble::{Act, Acts, Case, Told, acts, countdown, told_of};
 
@@ -23,8 +24,10 @@ pub(in crate::session) struct Stands {
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::session) enum Line {
     Starting,
+    AgentStarts,
     StillStarting(Duration),
     Ended,
+    StaysToRead,
     NeverBegun,
     Taken,
     Gone,
@@ -71,10 +74,13 @@ pub(crate) fn sign(trouble: &Trouble, now: DateTime<Utc>) -> IconName {
         Cause::NotInstalled => IconName::Download,
         Cause::FolderMissing | Cause::FolderRefused => IconName::FolderX,
         Cause::ConversationGone => IconName::MessageSquareOff,
-        Cause::NotStarted | Cause::Crashed { .. } | Cause::Killed { .. } | Cause::Cut => {
-            IconName::PowerOff
-        }
-        Cause::Unknown => IconName::TriangleAlert,
+        Cause::NotStarted
+        | Cause::Crashed { .. }
+        | Cause::Killed { .. }
+        | Cause::Cut
+        | Cause::Guest(_) => IconName::PowerOff,
+        Cause::Unknown | Cause::RanUnasked | Cause::RanAnother => IconName::TriangleAlert,
+        Cause::OwnLimit => IconName::Hourglass,
     }
 }
 
@@ -83,6 +89,9 @@ pub(in crate::session) fn stands(
     session: &TaskSession,
     cx: &App,
 ) -> Option<Stands> {
+    if let Some(guest) = guest_of(session) {
+        return stands_of(cockpit, session, guest);
+    }
     if session.agent != AgentKind::Claude || cockpit.has_open_card(session.id) {
         return None;
     }
@@ -273,6 +282,9 @@ fn without_news(cockpit: &Cockpit, session: &TaskSession, now: DateTime<Utc>) ->
 }
 
 pub(in crate::session) fn line(cockpit: &Cockpit, session: &TaskSession, cx: &App) -> Option<Line> {
+    if guest_of(session).is_some() {
+        return line_of(cockpit, session);
+    }
     if session.agent != AgentKind::Claude {
         return None;
     }

@@ -11,6 +11,7 @@ use gpui_kit::{
 use self::leads::Anchors;
 use self::stepper::Stepper;
 use crate::choice::{Hang, Options, choice};
+use crate::closed::Part;
 use crate::cockpit::Cockpit;
 use crate::connections::connections;
 use crate::fault::{Notice, Pane};
@@ -26,10 +27,12 @@ mod history;
 mod keys;
 mod leads;
 mod looks;
+mod phone;
 mod projects;
 mod small;
 mod stepper;
 mod themes;
+mod trusted;
 mod usage;
 mod usta;
 
@@ -130,7 +133,10 @@ fn new_sessions(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
             ),
             page::setting(
                 say::settings::orchestrator,
-                Aside::told(say::settings::orchestrates()),
+                Aside {
+                    regret: Some(say::settings::orchestrates().into()),
+                    told: None,
+                },
                 switch(
                     ids::SETTINGS_ORCHESTRATOR,
                     say::settings::orchestrator(),
@@ -147,42 +153,39 @@ fn new_sessions(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
 }
 
 fn claude_code(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
-    page::section(
-        leaf,
-        say::settings::claude_code(),
-        [
-            page::setting(
-                say::settings::device_tools,
-                Aside {
-                    regret: Some(say::settings::device_tools_reach().into()),
-                    told: Some(say::settings::device_tools_told().into()),
+    let usual = [
+        page::setting(
+            say::settings::device_tools,
+            Aside {
+                regret: Some(say::settings::device_tools_reach().into()),
+                told: Some(say::settings::device_tools_told().into()),
+            },
+            switch(
+                ids::SETTINGS_DEVICE_TOOLS,
+                say::settings::device_tools_spoken(),
+                chosen.allow_device_tools,
+                |prefs, on| {
+                    prefs.allow_device_tools = on;
                 },
-                switch(
-                    ids::SETTINGS_DEVICE_TOOLS,
-                    say::settings::device_tools_spoken(),
-                    chosen.allow_device_tools,
-                    |prefs, on| {
-                        prefs.allow_device_tools = on;
-                    },
-                ),
-                cx,
             ),
-            page::setting(
-                say::settings::asks_before_final,
-                Aside::told(say::settings::a_script_gets_around()),
-                switch(
-                    ids::SETTINGS_ASKS_BEFORE_FINAL,
-                    say::settings::asks_before_final(),
-                    chosen.asks_before_final,
-                    |prefs, on| {
-                        prefs.asks_before_final = on;
-                    },
-                ),
-                cx,
+            cx,
+        ),
+        page::setting(
+            say::settings::asks_before_final,
+            Aside::told(say::settings::a_script_gets_around()),
+            switch(
+                ids::SETTINGS_ASKS_BEFORE_FINAL,
+                say::settings::asks_before_final(),
+                chosen.asks_before_final,
+                |prefs, on| {
+                    prefs.asks_before_final = on;
+                },
             ),
-        ],
-        cx,
-    )
+            cx,
+        ),
+    ];
+    let rows = usual.into_iter().chain(phone::rows(chosen, cx));
+    page::section(leaf, say::settings::claude_code(), rows, cx)
 }
 
 fn terminal(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
@@ -212,6 +215,17 @@ fn terminal(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
         ],
         cx,
     )
+}
+
+fn editor(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
+    let keys = switch(
+        ids::SETTINGS_VIM,
+        say::vim::keys(),
+        chosen.vim_keys,
+        |prefs, on| prefs.vim_keys = on,
+    );
+    let keys = page::setting(say::vim::keys, Aside::told(say::vim::keys_told()), keys, cx);
+    page::section(leaf, say::vim::editor(), [keys], cx)
 }
 
 fn attention(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
@@ -312,9 +326,10 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .children(connections(leaf, cockpit, cx))
         .child(small::small(leaf, &chosen, window, cx))
         .child(looks::look(leaf, &chosen, cx))
+        .children(Part::Code.is_open().then(|| editor(leaf, &chosen, cx)))
         .child(terminal(leaf, &chosen, cx))
         .child(attention(leaf, &chosen, cx))
-        .child(projects::projects(leaf, cockpit, cx))
+        .child(projects::projects(leaf, cockpit, window, cx))
         .child(
             usage::usage(leaf, cockpit, window, cx)
                 .id(ids::SETTINGS_USAGE_CHAPTER)

@@ -1,0 +1,3 @@
+❯ /remote-control
+  ⎿  Remote Control requires feature-flag evaluation, which is disabled because
+     DISABLE_TELEMETRY is set.

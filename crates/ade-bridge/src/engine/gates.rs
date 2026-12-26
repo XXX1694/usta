@@ -110,9 +110,7 @@ impl Live {
         let checkable = self.crew.line().is_none();
         let Some(project) = self.session.project_id.filter(|_| checkable) else {
             let _ = answer.send(None);
-            if self.session.gate_status == GateStatus::Passed {
-                self.session.gate_status = GateStatus::NotRun;
-            }
+            self.forgets_the_pass();
             self.end_turn(said);
             return;
         };
@@ -250,6 +248,19 @@ impl Live {
         }
         if let Some(run) = self.gate.as_mut() {
             run.stop();
+        }
+    }
+
+    pub(super) fn forgets_the_pass(&mut self) {
+        if self.session.gate_status == GateStatus::Passed {
+            self.session.gate_status = GateStatus::NotRun;
+        }
+    }
+
+    pub(super) fn files_went_back(&mut self, fact: String) {
+        self.brought_back = Some(fact);
+        if self.session.gate_status != GateStatus::Running {
+            self.session.gate_status = GateStatus::NotRun;
         }
     }
 

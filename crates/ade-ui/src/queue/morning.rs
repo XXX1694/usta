@@ -2,7 +2,9 @@ use ade_core::{Cost, Morning, Notice, Outcome, QueueStep, QueuedTask};
 use ade_words::{self as say, figures};
 
 use super::words::reason;
+use crate::closed::Part;
 use crate::cockpit::Queued;
+use crate::phone;
 
 const LEAST_TOLD: f64 = 0.01;
 
@@ -64,14 +66,16 @@ pub fn notice(morning: Option<&Morning>, went_on: u32) -> Option<String> {
         return Some(say::queue::putting_together().to_owned());
     };
     let of = |notice: &Notice| match notice {
-        Notice::PrivateFiles(files) => {
-            Some((0, say::queue::holds_a_secret(files.first()?.as_str())))
-        }
+        Notice::PrivateFiles(_) => Some((0, say::queue::holds_a_secret(secret(Some(morning))?))),
         Notice::ChecksDidNotRun
         | Notice::NoChecksChosen
         | Notice::AsksAtTheEnd
         | Notice::ChangedNothing(_) => None,
+        Notice::WithoutAPhone(lack) => Part::Phone
+            .is_open()
+            .then(|| (4, say::phone::was_without(phone::why(lack)))),
         Notice::LeftACommand => Some((1, say::queue::left_a_command().to_owned())),
+        Notice::NoOwnBase => Some((1, say::queue::no_own_base().to_owned())),
         Notice::WentOnAfterAFall => Some((2, say::queue::went_on_after_a_fall().to_owned())),
         Notice::SharedItsFolder => Some((3, say::queue::shared_its_folder().to_owned())),
     };
@@ -86,16 +90,19 @@ pub fn notice(morning: Option<&Morning>, went_on: u32) -> Option<String> {
     first.map(|(_, told)| told)
 }
 
-pub fn holds_a_secret(morning: Option<&Morning>) -> bool {
+pub fn secret(morning: Option<&Morning>) -> Option<&str> {
     let mut notices = morning.into_iter().flat_map(|morning| &morning.notices);
-    notices.any(|notice| matches!(notice, Notice::PrivateFiles(files) if !files.is_empty()))
+    notices.find_map(|notice| match notice {
+        Notice::PrivateFiles(files) => files.first().map(String::as_str),
+        _ => None,
+    })
 }
 
 fn dollars(cost: &Cost) -> Option<f64> {
     cost.dollars.filter(|dollars| *dollars >= LEAST_TOLD)
 }
 
-fn written(dollars: f64) -> String {
+pub(crate) fn written(dollars: f64) -> String {
     format!("{dollars:.2}").replace('.', say::units::decimal_point())
 }
 

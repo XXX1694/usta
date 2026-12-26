@@ -28,6 +28,7 @@ impl Runner {
             detail: detail.to_owned(),
             asked: decision.is_none().then(|| asked.clone()).flatten(),
             decision,
+            settled: None,
         };
         let plan = asked
             .as_ref()
@@ -86,6 +87,7 @@ impl Runner {
             options: options.iter().map(|option| (*option).to_owned()).collect(),
             answer,
             about: Vec::new(),
+            settled: None,
         };
         let request = self
             .raw(TraceKind::Question, question)

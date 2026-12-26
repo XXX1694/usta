@@ -89,11 +89,12 @@ impl Flow<'_> {
                 let hint = is_kept.then(say::home::stays_awake);
                 heading((key.name(), key.title()), item.room(), aside, hint, cx)
             }
-            Item::More(key, rest) => self.more(*key, *rest, window, cx),
+            Item::More(key, rest) => self.more(*key, (*rest, item.room()), window, cx),
             Item::QueueTop(top) => top.drawn(cockpit, cx),
             Item::Task(line) => line.drawn(cockpit, keys, window, cx),
             Item::Routine(line) => line.drawn(cockpit, keys, window, cx),
             Item::Over(over, _) => over.drawn(cockpit, keys, window, cx),
+            Item::Collision(piece) => piece.drawn(cockpit, keys, window, cx),
             Item::AddTask => queue::add_task(cockpit, keys, window, cx),
             Item::NightTop(top) => top.drawn(cockpit, self.away, self.columns, window, cx),
             Item::Rung(rung) => rung.drawn(cockpit, keys, window, cx),
@@ -116,7 +117,7 @@ impl Flow<'_> {
     fn more(
         &self,
         key: Fold,
-        rest: Option<usize>,
+        (rest, height): (Option<usize>, Pixels),
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
@@ -148,7 +149,7 @@ impl Flow<'_> {
             .test_support()
             .map(|row| self.keys.stop(spot, row, cx));
         let frame = ids::home_more_line(key.name());
-        line_frame(frame, size::ROW_LG.px(), self.keys, spot, window, cx)
+        line_frame(frame, height, self.keys, spot, window, cx)
             .child(row)
             .into_any_element()
     }

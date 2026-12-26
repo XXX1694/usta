@@ -77,6 +77,7 @@ mod tests {
             refused: Vec::new(),
             ledger: LedgerIs::Open,
             leaves_somebody: false,
+            guests: 0,
         }
     }
 

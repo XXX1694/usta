@@ -1,10 +1,13 @@
 mod heredoc;
+mod redirects;
 
 use std::mem;
+use std::ops::Range;
 
 use heredoc::Heredoc;
 
 const DEEPEST: usize = 48;
+const ENDS_A_BLOCK: [&str; 4] = ["}", "done", "fi", "esac"];
 pub(crate) const SUBSTITUTED: &str = "$()";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -24,7 +27,18 @@ impl Step {
     }
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Link {
+    pub(crate) fed_by: Range<usize>,
+    pub(crate) inside: Range<usize>,
+    pub(crate) reads: Vec<String>,
+}
+
 pub fn steps(command: &str) -> Option<Vec<Step>> {
+    linked(command).map(|(steps, _)| steps)
+}
+
+pub(crate) fn linked(command: &str) -> Option<(Vec<Step>, Vec<Link>)> {
     let mut scanner = Scanner {
         text: command.chars().collect(),
         at: 0,
@@ -32,9 +46,11 @@ pub fn steps(command: &str) -> Option<Vec<Step>> {
         heredocs: Vec::new(),
         met: 0,
         steps: Vec::new(),
+        links: Vec::new(),
+        passed_in: 0..0,
     };
     scanner.list(None)?;
-    Some(scanner.steps)
+    Some((scanner.steps, scanner.links))
 }
 
 #[derive(Default)]
@@ -52,6 +68,10 @@ struct Line {
     word: Option<String>,
     role: Role,
     testing: bool,
+    link: Link,
+    list_from: usize,
+    from: usize,
+    last: Range<usize>,
 }
 
 impl Line {
@@ -72,7 +92,7 @@ impl Line {
                 }
                 self.step.words.push(word);
             }
-            Role::Skipped => {}
+            Role::Skipped => self.link.reads.push(word),
             Role::Written => self.step.writes.push(word),
             Role::Given => self.step.given.push(word),
         }
@@ -103,6 +123,8 @@ struct Scanner {
     heredocs: Vec<Heredoc>,
     met: usize,
     steps: Vec<Step>,
+    links: Vec<Link>,
+    passed_in: Range<usize>,
 }
 
 impl Scanner {
@@ -127,8 +149,40 @@ impl Scanner {
         line.role = Role::Word;
         let step = mem::take(&mut line.step);
         if step != Step::default() {
+            let link = Link {
+                inside: line.from..self.steps.len(),
+                ..mem::take(&mut line.link)
+            };
             self.steps.push(step);
+            self.links.push(link);
+            line.last = line.from..self.steps.len();
         }
+        line.from = self.steps.len();
+    }
+
+    fn pipe(&mut self, line: &mut Line) {
+        self.finish(line);
+        if self.eat('|') {
+            return;
+        }
+        self.eat('&');
+        let ends_a_block = self.steps.last().is_some_and(|step| {
+            let first = step.words.first().map(String::as_str);
+            first.is_some_and(|word| ENDS_A_BLOCK.contains(&word))
+        });
+        line.link.fed_by = match ends_a_block {
+            true => line.list_from..self.steps.len(),
+            false => line.last.clone(),
+        };
+    }
+
+    fn group(&mut self, line: &mut Line) -> Option<()> {
+        self.finish(line);
+        self.passed_in = mem::take(&mut line.link.fed_by);
+        self.nested(')')?;
+        line.last = line.from..self.steps.len();
+        line.from = self.steps.len();
+        Some(())
     }
 
     fn nested(&mut self, end: char) -> Option<()> {
@@ -142,7 +196,13 @@ impl Scanner {
     }
 
     fn list(&mut self, end: Option<char>) -> Option<()> {
-        let mut line = Line::default();
+        let from = self.steps.len();
+        let mut line = Line {
+            list_from: from,
+            from,
+            ..Line::default()
+        };
+        line.link.fed_by = mem::take(&mut self.passed_in);
         while let Some(next) = self.take() {
             if Some(next) == end {
                 self.finish(&mut line);
@@ -154,7 +214,8 @@ impl Scanner {
                     self.finish(&mut line);
                     self.skip_heredocs();
                 }
-                ';' | '|' | ')' => self.finish(&mut line),
+                '|' => self.pipe(&mut line),
+                ';' | ')' => self.finish(&mut line),
                 '&' if self.eat('>') => {
                     line.close_word();
                     self.eat('>');
@@ -162,10 +223,7 @@ impl Scanner {
                 }
                 '&' => self.finish(&mut line),
                 '(' if line.word.is_none() && self.eat('(') => self.skip_arithmetic()?,
-                '(' => {
-                    self.finish(&mut line);
-                    self.nested(')')?;
-                }
+                '(' => self.group(&mut line)?,
                 '#' if line.word.is_none() => self.skip_comment(),
                 '\'' => {
                     let quoted = self.quoted()?;
@@ -263,70 +321,6 @@ impl Scanner {
                 word.push(letter);
             }
         }
-        Some(())
-    }
-
-    fn input(&mut self, line: &mut Line) -> Option<()> {
-        if line.testing {
-            line.close_word();
-            return Some(());
-        }
-        if self.eat('(') {
-            self.nested(')')?;
-            line.word().push_str(SUBSTITUTED);
-            return Some(());
-        }
-        line.close_before_redirect();
-        if self.eat('<') {
-            if self.eat('<') {
-                line.role = Role::Given;
-                return Some(());
-            }
-            let indented = self.eat('-');
-            let mark = self.mark()?;
-            let number = self.met;
-            self.met += 1;
-            line.step.awaits.push(number);
-            self.heredocs.push(Heredoc {
-                number,
-                mark,
-                indented,
-            });
-            return Some(());
-        }
-        if !self.eat('&') {
-            self.eat('>');
-        }
-        line.role = Role::Skipped;
-        Some(())
-    }
-
-    fn output(&mut self, line: &mut Line) -> Option<()> {
-        if line.testing {
-            line.close_word();
-            return Some(());
-        }
-        if line.ends_in_arrow() {
-            line.word().push('>');
-            return Some(());
-        }
-        if self.eat('(') {
-            self.nested(')')?;
-            line.word().push_str(SUBSTITUTED);
-            return Some(());
-        }
-        line.close_before_redirect();
-        let duplicates = !self.eat('>')
-            && !self.eat('|')
-            && self.eat('&')
-            && self
-                .peek()
-                .is_some_and(|next| next == '-' || next.is_ascii_digit());
-        line.role = if duplicates {
-            Role::Skipped
-        } else {
-            Role::Written
-        };
         Some(())
     }
 

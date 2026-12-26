@@ -63,7 +63,7 @@ pub struct QueuedTask {
     pub effort: Effort,
     pub mode: PermissionMode,
     #[serde(default)]
-    pub phone: bool,
+    pub phone: Option<bool>,
     pub step: QueueStep,
     #[serde(default)]
     pub reason: Option<QueueReason>,
@@ -158,6 +158,10 @@ impl QueuedTask {
             call: self.call,
             ..Self::new(self.draft(), position, at)
         })
+    }
+
+    pub fn was_interrupted(&self) -> bool {
+        self.step == QueueStep::Asked && self.reason == Some(QueueReason::Person)
     }
 
     pub fn holds_its_copy(&self) -> bool {

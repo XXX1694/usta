@@ -14,6 +14,7 @@ pub(super) struct Streaming {
     event: TraceEvent,
     parts: BTreeMap<u32, String>,
     whole: Option<String>,
+    is_past: bool,
 }
 
 impl Streaming {
@@ -24,6 +25,7 @@ impl Streaming {
             event,
             parts: BTreeMap::new(),
             whole: None,
+            is_past: false,
         }
     }
 
@@ -125,6 +127,22 @@ impl Live {
         }
     }
 
+    pub(super) fn leaves_what_was_said_behind(&mut self) {
+        if let Some(closed) = &mut self.closed {
+            closed.is_past = true;
+        }
+    }
+
+    fn was_the_last_to_say(&self, words: &str) -> bool {
+        self.message.is_none()
+            && self.closed.as_ref().is_some_and(|closed| {
+                closed.by.is_main()
+                    && closed.message_id.is_some()
+                    && !closed.is_past
+                    && closed.text().trim() == words
+            })
+    }
+
     pub(super) fn conclude(&mut self, last: Option<&str>, bus: &EventBus) {
         let Some(last) = last.map(str::trim).filter(|last| !last.is_empty()) else {
             self.close_message(&Agent::Main, bus);
@@ -139,8 +157,9 @@ impl Live {
             });
         let is_told = self.said_since_the_prompt
             && self.said.as_deref().is_some_and(|said| said.trim() == last);
-        if !continues && is_told {
+        if !continues && (is_told || self.was_the_last_to_say(last)) {
             self.close_message(&Agent::Main, bus);
+            self.said = Some(last.to_owned());
             return;
         }
         if !continues {

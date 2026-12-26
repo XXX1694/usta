@@ -68,14 +68,20 @@ fn question(holding: &Holding) -> (String, String) {
     let Holding {
         agents,
         terminals,
+        is_unknown,
         scenarios,
         queued,
         unsaved,
+        files,
         ..
     } = *holding;
-    if agents + terminals + scenarios == 0 {
-        return match unsaved {
-            0 => (say::quit::queue_is_lost(queued, when), String::new()),
+    if agents + terminals + scenarios == 0 && !is_unknown {
+        return match (files, unsaved) {
+            (0, 0) => (say::quit::queue_is_lost(queued, when), String::new()),
+            (1.., _) => (
+                say::quit::changes_in_files_are_lost(files, when),
+                String::new(),
+            ),
             _ => (
                 say::quit::chat_lines_wait(unsaved),
                 say::quit::lines_are_lost(unsaved, when),
@@ -89,12 +95,16 @@ fn question(holding: &Holding) -> (String, String) {
             say::update::terminals_are_running(terminals),
             stops(terminals),
         )
+    } else if is_unknown {
+        let away = say::host::away().to_owned();
+        (away, say::update::restart_stops_them())
     } else {
         let plays = say::update::a_scenario_plays().to_owned();
         (plays, say::update::restart_stops_it())
     };
     let more = [
         (agents > 0 && terminals > 0).then(|| say::update::terminals_stop_too(terminals)),
+        (files > 0).then(|| say::quit::changes_in_files_will_be_lost(files)),
         (unsaved > 0).then(|| say::quit::chat_lines_may_be_lost(unsaved)),
         (queued > 0).then(|| say::quit::queued_will_be_lost(queued)),
     ];
@@ -186,5 +196,20 @@ mod tests {
         });
         assert_eq!(title, "12 lines of your chats are not saved yet");
         assert!(note.contains("when Usta restarts"), "{note}");
+        let (title, note) = asked(Holding {
+            is_unknown: true,
+            files: 1,
+            ..Holding::default()
+        });
+        assert_eq!(title, "Usta cannot reach its agents");
+        let wanted = "Restarting now stops them. Unsaved changes in 1 file will be lost.";
+        assert_eq!(note, wanted);
+        let (title, _) = asked(Holding {
+            files: 1,
+            unsaved: 12,
+            ..Holding::default()
+        });
+        let wanted = "Unsaved changes in 1 file are lost when Usta restarts";
+        assert_eq!(title, wanted);
     }
 }

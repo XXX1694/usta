@@ -3,8 +3,9 @@ use std::time::Duration;
 use ade_core::{AgentStatus, EventBus, GoBack, Scene, SessionId, TimelineItem, time};
 use ade_ui::cockpit::{BackStands, CenterView, Cockpit, PanelTab, Review};
 use ade_ui::{Shell, ids, stage};
+use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::pointer::bounds;
 use crate::support::wakeups::let_cards_rest;
@@ -234,6 +235,22 @@ fn a_plan_an_edit_and_a_question_open_on_their_card(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_plan_has_the_small_window_for_itself_while_there_is_nothing_to_commit(
+    cx: &mut TestAppContext,
+) {
+    let set = set(Scene::Plan, cx);
+    let shown = |wide: f32, cx: &mut VisualTestContext| {
+        cx.simulate_resize(size(px(wide), px(700.)));
+        frame(cx);
+        set.cockpit
+            .read_with(cx, |cockpit, _| cockpit.panel_shown())
+    };
+    assert!(shown(1440., set.cx));
+    assert!(!shown(1000., set.cx));
+    assert!(!shown(880., set.cx));
+}
+
+#[gpui_kit::test]
 fn home_opens_on_home(cx: &mut TestAppContext) {
     let mut set = set(Scene::Home, cx);
     let (view, needing) = set.cockpit.read_with(set.cx, |cockpit, _| {
@@ -297,4 +314,24 @@ fn the_messages_of_a_scene_can_be_gone_back_to(cx: &mut TestAppContext) {
     });
     frame(set.cx);
     assert!(set.sees(ids::SESSION_WENT_BACK));
+}
+
+#[gpui_kit::test]
+fn a_scene_where_nothing_was_done_counts_no_commits(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Drawings, cx);
+    set.cockpit.update(set.cx, |cockpit, cx| {
+        cockpit.show_panel(PanelTab::Changes, cx);
+    });
+    frame(set.cx);
+    let told = set.cx.update(|window, _| {
+        let drawn = texts(window);
+        let told: Vec<String> = drawn.iter().map(|text| text.text().to_owned()).collect();
+        told
+    });
+    assert!(
+        told.iter().any(|it| it == "Not on the server yet"),
+        "{told:?}"
+    );
+    assert!(!told.iter().any(|it| it.starts_with("0 commit")));
+    assert!(!set.sees(ids::CHANGES_OPEN_PR), "nobody is sent to push");
 }

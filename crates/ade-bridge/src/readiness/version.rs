@@ -6,6 +6,8 @@ pub struct CliVersion([u32; 3]);
 impl CliVersion {
     pub const TELLS_WHAT_IT_SAYS: Self = Self([2, 1, 152]);
     pub const TELLS_THE_ACCOUNT_SAFELY: Self = Self([2, 1, 317]);
+    pub const ANSWERS_FROM_THE_PHONE: Self = Self([2, 1, 339]);
+    pub const TELLS_WHY_A_GOAL_ENDED: Self = Self([2, 1, 358]);
 
     pub const fn new(major: u32, minor: u32, patch: u32) -> Self {
         Self([major, minor, patch])
