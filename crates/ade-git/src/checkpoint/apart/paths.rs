@@ -33,7 +33,7 @@ impl Paths {
     pub(super) fn lead_here(&self, text: &str) -> String {
         let mut text = text.to_owned();
         for from in &self.from {
-            text = text.replace(from.as_str(), &self.to);
+            text = led(&text, from, &self.to);
         }
         text
     }
@@ -63,6 +63,23 @@ impl Paths {
     }
 }
 
+fn led(text: &str, from: &str, to: &str) -> String {
+    let goes_on = |letter: char| letter.is_alphanumeric() || "-_.".contains(letter);
+    let mut led = String::with_capacity(text.len());
+    let mut done = 0;
+    for (at, found) in text.match_indices(from) {
+        let ends = at + found.len();
+        if text[ends..].starts_with(goes_on) {
+            continue;
+        }
+        led.push_str(&text[done..at]);
+        led.push_str(to);
+        done = ends;
+    }
+    led.push_str(&text[done..]);
+    led
+}
+
 fn inside(folder: PathBuf) -> impl Iterator<Item = PathBuf> {
     let entries = fs::read_dir(folder).into_iter().flatten().flatten();
     entries.map(|entry| entry.path())
@@ -84,4 +101,29 @@ fn files_that_name_a_place(venv: &Path) -> Vec<PathBuf> {
         .chain(programs)
         .chain(links)
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_folder_itself_leads_into_the_copy() {
+        let paths = Paths {
+            from: vec!["/work/shop".to_owned()],
+            to: "/apart/work".to_owned(),
+        };
+        for (text, wanted) in [
+            (
+                "BASE=sqlite:////work/shop/dev.db",
+                "BASE=sqlite:////apart/work/dev.db",
+            ),
+            ("ROOT=\"/work/shop\"", "ROOT=\"/apart/work\""),
+            ("/work/shop:/work/shop/bin", "/apart/work:/apart/work/bin"),
+            ("API=/work/shop-api", "API=/work/shop-api"),
+            ("OLD=/work/shop.old/x", "OLD=/work/shop.old/x"),
+        ] {
+            assert_eq!(paths.lead_here(text), wanted);
+        }
+    }
 }
