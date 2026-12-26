@@ -1,9 +1,5 @@
 # ground shop
 key cmd-e
-wait 900
-click id:code-open-file
-wait 700
-type total.ts
-wait 900
-key enter
-wait 1500
+wait 1200
+click label:total.ts
+wait 1800
