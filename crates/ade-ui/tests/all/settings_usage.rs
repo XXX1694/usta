@@ -108,8 +108,14 @@ fn the_version_leads_to_its_chapter_under_a_long_usage(cx: &mut TestAppContext) 
     cx.simulate_resize(size(px(1440.), px(900.)));
     bind(&shell, cx);
     pass(3, cx);
-    click(ids::BAR_VERSION, cx);
+    cx.update(|window, cx| window.click(ids::BAR_VERSION, cx));
+    for _ in 0..3 {
+        cx.update(|window, cx| window.render_frame(cx));
+        cx.update(|window, cx| window.simulate_next_frame(cx));
+    }
     let row = ids::usage_row("usage-session", spent[0].id.to_string());
+    let is_counted = cx.update(|window, _| window.try_find(row.clone()).is_some());
+    assert!(!is_counted, "the page stands before the usage is counted");
     let page = |cx: &mut VisualTestContext| bounds(cx, ids::SETTINGS_SCROLL).unwrap();
     let chapter = |cx: &mut VisualTestContext| bounds(cx, ids::SETTINGS_USTA_CHAPTER).unwrap();
     wait_until(cx, "the rows of what was spent", |cx| {
