@@ -7,6 +7,7 @@ use gpui_kit::{Action, AnyWindowHandle, App, Context, Entity, KeyBinding, Window
 use crate::closed::{self, Part};
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::shell::Shell;
+use crate::tips::{self, Tip};
 use crate::toasts::{self, Toast};
 use crate::{about, command_palette, new_session, new_task, projects, quit, release, sounds};
 
@@ -30,7 +31,7 @@ pub use areas::*;
 pub use bar::{ShowBar, ToggleBar};
 pub use beside::{CloseColumn, OpenBeside, PanelApart, ToTheLeft, ToTheRight};
 pub use code::*;
-pub use command::{Command, commands, every_command, the_palette, titled};
+pub use command::{Command, commands, commands_for, every_command, the_palette, titled};
 pub use ide::*;
 pub use lines::*;
 pub use menu::*;
@@ -71,7 +72,10 @@ actions!(
         CycleModel,
         OpenEffort,
         StopAgent,
-        SaveDecision
+        SendToPhone,
+        DisconnectPhone,
+        SaveDecision,
+        CompareVariants
     ]
 );
 
@@ -218,6 +222,11 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
         let cockpit = shell.read(cx).cockpit().clone();
         new_session::open(&cockpit, None, window, cx);
     });
+    in_cockpit::<CompareVariants>(shell, handle, cx, |cockpit, _, cx| {
+        if let Some(group) = cockpit.latest_variants() {
+            cockpit.open_variants(group, cx);
+        }
+    });
     on::<NewTask>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
         new_task::open(&cockpit, window, cx);
@@ -261,6 +270,23 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     on::<StopAgent>(shell, handle, cx, |shell, _, cx| {
         let session = shell.read(cx).session().clone();
         session.update(cx, |session, cx| session.stop_agent(cx));
+    });
+    on::<SendToPhone>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        cockpit.update(cx, |cockpit, cx| {
+            if let Some(id) = cockpit.phone_in_reach(cx) {
+                cockpit.sends_to_the_phone(id, window, cx);
+            }
+        });
+    });
+    on::<DisconnectPhone>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        cockpit.update(cx, |cockpit, cx| {
+            let linked = cockpit.phone_in_reach(cx);
+            if let Some(id) = linked.filter(|id| cockpit.is_on_the_phone(*id)) {
+                cockpit.disconnects_the_phone(id, window, cx);
+            }
+        });
     });
     on::<ToggleTerminal>(shell, handle, cx, |shell, window, cx| {
         toggle_beside_the_chat(shell, window, cx, Cockpit::toggle_terminal);
@@ -336,6 +362,7 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     });
     on::<NextNeedsYou>(shell, handle, cx, |shell, window, cx| {
         if Part::Triage.is_open() {
+            tips::followed(Tip::NextNeedsYou, cx);
             let triage = shell.read(cx).triage().clone();
             return triage.update(cx, |triage, cx| triage.next(window, cx));
         }

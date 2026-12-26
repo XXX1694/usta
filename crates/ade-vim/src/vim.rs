@@ -97,6 +97,12 @@ impl Vim {
         self.pattern.as_ref().map(|(pattern, _)| pattern)
     }
 
+    pub fn is_carried(&mut self, carry: impl Fn(usize) -> usize) {
+        if let Some(inserting) = &mut self.inserting {
+            inserting.is_carried(carry);
+        }
+    }
+
     pub fn is_moved(&mut self, selection: Range<usize>, cursor: usize) {
         self.pending = Pending::default();
         self.recording.forgets();

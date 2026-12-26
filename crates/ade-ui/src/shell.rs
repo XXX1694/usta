@@ -35,6 +35,7 @@ use crate::theme::layout;
 use crate::toasts::{self, Side, Toast};
 use crate::tokens::space;
 use crate::triage::Triage;
+use crate::variants::{self, VariantsPage};
 
 mod apart;
 mod beside;
@@ -67,6 +68,7 @@ pub struct Shell {
     _opening: Task<()>,
     project: Entity<ProjectView>,
     board: Entity<BoardPage>,
+    variants: Entity<VariantsPage>,
     code: Entity<CodePage>,
     chronicle: Entity<Chronicle>,
     reader: Entity<Reader>,
@@ -98,6 +100,7 @@ impl Shell {
         let panel = cx.new(|cx| Panel::new(cockpit.clone(), session.clone(), window, cx));
         let project = cx.new(|cx| ProjectView::new(cockpit.clone(), window, cx));
         let board = cx.new(|cx| BoardPage::new(cockpit.clone(), window, cx));
+        let variants = cx.new(|cx| VariantsPage::new(cockpit.clone(), window, cx));
         let code = cx.new(|cx| CodePage::new(cockpit.clone(), window, cx));
         let columns = cx.new(|_| ResizableState::default());
         let width = window.viewport_size().width;
@@ -199,6 +202,7 @@ impl Shell {
             _opening: Task::ready(()),
             project,
             board,
+            variants,
             code,
             chronicle,
             reader,
@@ -261,6 +265,7 @@ impl Render for Shell {
                 shown,
                 CenterView::Project(_)
                     | CenterView::Board
+                    | CenterView::Variants(_)
                     | CenterView::Code
                     | CenterView::Settings
             ) {
@@ -292,6 +297,8 @@ impl Render for Shell {
             self.project.clone().into_any_element()
         } else if shown == CenterView::Board {
             kept(&self.board)
+        } else if matches!(shown, CenterView::Variants(_)) {
+            self.variants.clone().into_any_element()
         } else if shown == CenterView::Code {
             self.code.clone().into_any_element()
         } else if shown == CenterView::Settings {
@@ -323,6 +330,9 @@ impl Render for Shell {
                 column_head::row(&self.cockpit, space::S3, true, window, cx)
                     .when(shown == CenterView::Board, |row| {
                         row.child(board::way_back(&self.cockpit, cx))
+                    })
+                    .when(matches!(shown, CenterView::Variants(_)), |row| {
+                        variants::head(row, &self.variants, cx)
                     })
                     .children(code_tabs)
                     .children(running),

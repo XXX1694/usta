@@ -1,8 +1,9 @@
-use ade_core::{AgentKind, Effort, ModelChoice, PermissionMode, Prefs, TaskSession};
+use ade_core::{AgentKind, Effort, Guest, ModelChoice, PermissionMode, Prefs, TaskSession};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Choices {
     pub agent: AgentKind,
+    pub guest: Option<Guest>,
     pub mode: PermissionMode,
     pub model: ModelChoice,
     pub effort: Effort,
@@ -14,6 +15,7 @@ impl From<Prefs> for Choices {
     fn from(prefs: Prefs) -> Self {
         Self {
             agent: AgentKind::Claude,
+            guest: None,
             mode: prefs.default_mode,
             model: prefs.default_model,
             effort: prefs.default_effort,
@@ -34,12 +36,23 @@ impl Choices {
         Self { agent, ..self }
     }
 
+    pub fn for_a_guest(self, guest: Guest) -> Self {
+        Self {
+            agent: AgentKind::Acp,
+            guest: Some(guest),
+            ..self
+        }
+    }
+
     pub fn with_mode(self, mode: PermissionMode) -> Self {
         Self { mode, ..self }
     }
 
     pub(super) fn apply(self, session: TaskSession) -> TaskSession {
-        let session = session.with_agent(self.agent);
+        let session = match self.guest {
+            Some(guest) if self.agent == AgentKind::Acp => session.with_guest(guest),
+            _ => session.with_agent(self.agent),
+        };
         match self.agent {
             AgentKind::Claude => session
                 .with_permission_mode(self.mode)
@@ -47,7 +60,7 @@ impl Choices {
                 .with_effort(self.effort)
                 .orchestrating(self.orchestrates)
                 .choosing_the_team_by_size(self.team_by_size),
-            AgentKind::Codex | AgentKind::Shell => {
+            AgentKind::Codex | AgentKind::Shell | AgentKind::Acp => {
                 session.with_permission_mode(PermissionMode::Default)
             }
         }

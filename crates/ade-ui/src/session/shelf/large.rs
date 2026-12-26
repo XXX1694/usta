@@ -22,7 +22,7 @@ use crate::tokens::{Type, motion as timing, radius, shelf, size, space};
 use crate::widgets::quiet;
 use crate::words::Words as _;
 
-pub(super) fn open(files: &[PathBuf], at: &Path, window: &mut Window, cx: &mut App) {
+pub(crate) fn open(files: &[PathBuf], at: &Path, window: &mut Window, cx: &mut App) {
     let at_a_place = at.to_str().map(enclosed::parted);
     if let Some((file, Some((line, _)))) = at_a_place {
         return known::shows_a_line(Path::new(file), line, cx);

@@ -14,10 +14,24 @@ const FONTS: [&[u8]; 4] = [
 const KIT_STROKE: &str = "stroke-width=\"2\"";
 const FINE_STROKE: &str = "stroke-width=\"1.6\"";
 
+const OF_THE_DEMO: [(&str, &[u8]); 2] = [
+    (
+        "demo/variant-1.svg",
+        include_bytes!("../assets/demo/variant-1.svg"),
+    ),
+    (
+        "demo/variant-2.svg",
+        include_bytes!("../assets/demo/variant-2.svg"),
+    ),
+];
+
 pub struct FineIcons;
 
 impl AssetSource for FineIcons {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        if let Some((_, bytes)) = OF_THE_DEMO.iter().find(|(name, _)| *name == path) {
+            return Ok(Some(Cow::Borrowed(bytes)));
+        }
         let Some(bytes) = AllAssets.load(path)? else {
             return Ok(None);
         };

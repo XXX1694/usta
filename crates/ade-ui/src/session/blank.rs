@@ -6,7 +6,7 @@ use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Pixels, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Context, Pixels, SharedString, TestSupportExt, Window, div};
 
 use super::SessionView;
 use super::notice::waits_for_the_terminal;
@@ -15,6 +15,7 @@ use crate::cockpit::{Cockpit, nothing_was_said};
 use crate::first_tasks::{self, Look};
 use crate::hints::Stirred;
 use crate::ids;
+use crate::status::name_of;
 use crate::theme::layout;
 use crate::tokens::{Type, face, size, space, welcome, width};
 use crate::words::Words as _;
@@ -39,9 +40,16 @@ impl Default for Blank {
     }
 }
 
+fn asks_what_to_do(session: &TaskSession) -> SharedString {
+    match session.agent {
+        AgentKind::Acp => say::guests::what_should_it_do(name_of(session)).into(),
+        _ => say::session::what_should_claude_do().into(),
+    }
+}
+
 fn state(cockpit: &Cockpit, session: &TaskSession, cx: &App) -> (Option<&'static str>, bool) {
     let runs = cockpit.has_agent(session.id, cx);
-    if session.agent != AgentKind::Claude || !runs && session.is_active() {
+    if !session.talks_in_the_chat() || !runs && session.is_active() {
         return (Some(say::session::runs_in_terminal()), true);
     }
     if runs {
@@ -104,7 +112,7 @@ fn first_question(
                         false => asked.type_opening().text_size(face::OPENING),
                     })
                     .text_color(look.ink(cx.theme().foreground, cx))
-                    .child(say::session::what_should_claude_do())
+                    .child(asks_what_to_do(session))
                     .test_support(),
             )
             .children(first_tasks::examples(&view.cockpit, session, look, cx))

@@ -20,6 +20,11 @@ fn decided(decision: &str, reason: &str) -> Value {
     })
 }
 
+pub fn reason_of(told: &Value) -> String {
+    let reason = &told[OUTPUT]["permissionDecisionReason"];
+    reason.as_str().unwrap_or_default().to_owned()
+}
+
 pub fn joined(told: Option<Value>, asks: Option<Value>) -> Option<Value> {
     let (mut told, mut asks) = match (told, asks) {
         (Some(told), Some(asks)) => (told, asks),

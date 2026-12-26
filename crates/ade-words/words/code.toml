@@ -867,6 +867,18 @@ ru = "У вас файл удалён, в {other} изменён."
 en = "Both sides moved or deleted this file."
 ru = "Обе стороны убрали этот файл."
 
+[marks_left]
+en = "Conflict marks are still in the text, so the file is not settled."
+ru = "В тексте остались метки конфликта, поэтому файл не решён."
+
+[not_told_to_git]
+en = "Nothing is left to choose here. Git waits for your word."
+ru = "Выбирать здесь больше нечего. Git ждёт вашего слова."
+
+[the_file_is_settled]
+en = "File is settled"
+ru = "Файл решён"
+
 [not_by_lines]
 with = ["other"]
 en = "Changed by you and in {other}. It cannot be joined line by line."

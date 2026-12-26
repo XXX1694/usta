@@ -20,6 +20,7 @@ fn permission(request: TraceEvent, decision: Option<PermissionDecision>) -> Trac
         detail: "flutter pub add local_auth".to_owned(),
         asked: None,
         decision,
+        settled: None,
     })
 }
 
@@ -136,6 +137,7 @@ fn one_click_on_an_option_answers_a_question_and_only_once(cx: &mut TestAppConte
             ],
             answer: None,
             about: Vec::new(),
+            settled: None,
         },
     );
     let card = question.id;
@@ -188,6 +190,7 @@ fn skipping_a_question_sends_a_skip(cx: &mut TestAppContext) {
             options: vec!["Keychain".to_owned(), "Encrypted file".to_owned()],
             answer: None,
             about: Vec::new(),
+            settled: None,
         });
     let card = question.id;
     events.push(BusEvent::Trace(Arc::new(question)));

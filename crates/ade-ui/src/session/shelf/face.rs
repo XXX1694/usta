@@ -1,7 +1,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use ade_core::SessionId;
+use ade_core::{Ability, AgentKind, SessionId};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::transition;
@@ -88,6 +88,11 @@ fn close(session: SessionId, id: u64, always: bool, cx: &Context<SessionView>) -
         .test_support()
 }
 
+fn sees_pictures(view: &SessionView, session: SessionId, cx: &App) -> bool {
+    let known = view.cockpit.read(cx).state().session(session);
+    known.is_none_or(|known| known.agent != AgentKind::Acp || known.can(Ability::TakesPictures))
+}
+
 fn piece(
     view: &SessionView,
     session: SessionId,
@@ -104,7 +109,16 @@ fn piece(
         room,
         spoken,
         hint,
-    } = shown(piece, known, view.shelf.is_promised(session), window, cx);
+    } = shown(
+        piece,
+        known,
+        (
+            view.shelf.is_promised(session),
+            sees_pictures(view, session, cx),
+        ),
+        window,
+        cx,
+    );
     let is_there = piece.is_there();
     let is_lost = matches!(piece.stands, Stands::Lost { .. });
     let edge = match stands {

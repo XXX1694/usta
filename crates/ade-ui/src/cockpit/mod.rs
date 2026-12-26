@@ -33,6 +33,7 @@ mod git;
 mod given;
 mod ground;
 mod groups;
+mod guests;
 mod history;
 mod keeping;
 mod kit;
@@ -46,6 +47,7 @@ mod notes;
 mod outlived;
 mod pages;
 mod pair;
+mod phone;
 mod pointed;
 mod ports;
 mod proofs;
@@ -79,7 +81,9 @@ mod trouble;
 mod undo;
 mod unopened;
 mod unsent;
+mod variants;
 mod waits;
+mod ways;
 mod whereabouts;
 mod why;
 
@@ -146,7 +150,9 @@ pub use start::Link;
 pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;
 pub use trouble::Trouble;
+pub use variants::{Before, Lacks};
 pub(crate) use waits::{PanelStood, Place};
+pub use ways::{Ways, lead, name_of, none_worked};
 pub use why::{Asked, Why};
 
 use crate::board::Desk;
@@ -163,6 +169,7 @@ pub enum CenterView {
     Session,
     Project(ade_core::ProjectId),
     Board,
+    Variants(ade_core::VariantGroupId),
     Code,
     Settings,
 }
@@ -186,6 +193,7 @@ pub struct Cockpit {
     watch: readiness::Watch,
     arrival: arrival::Arrival,
     codex: Availability,
+    guests: Option<Vec<String>>,
     hooks: Option<Installer>,
     health: HashMap<ProjectId, Health>,
     reviewed: HashSet<ProjectId>,
@@ -232,10 +240,12 @@ pub struct Cockpit {
     person: Option<Person>,
     demo_ground: Option<DemoGround>,
     decided: decisions::Decisions,
+    tried: variants::Tried,
     small: small::Small,
     stand_ins: stand_in::StandIns,
     unopened: unopened::Unopened,
     at_the_host: queued::AtTheHost,
+    phones: phone::Phones,
     side_talks: side_talk::SideTalks,
     _pump: Option<Task<()>>,
     _events: [Subscription; 3],
@@ -278,6 +288,7 @@ impl Cockpit {
             watch: readiness::Watch::default(),
             arrival: arrival::Arrival::default(),
             codex: Availability::Unknown,
+            guests: None,
             hooks: None,
             health: HashMap::new(),
             reviewed: HashSet::new(),
@@ -324,10 +335,12 @@ impl Cockpit {
             person: None,
             demo_ground: None,
             decided: decisions::Decisions::default(),
+            tried: variants::Tried::default(),
             small: small::Small::default(),
             stand_ins: stand_in::StandIns::default(),
             unopened: unopened::Unopened::default(),
             at_the_host: queued::AtTheHost::default(),
+            phones: phone::Phones::default(),
             side_talks: side_talk::SideTalks::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [
@@ -359,7 +372,7 @@ impl Cockpit {
         match agent {
             AgentKind::Claude => self.claude_availability(),
             AgentKind::Codex => self.codex,
-            AgentKind::Shell => Availability::Found,
+            AgentKind::Shell | AgentKind::Acp => Availability::Found,
         }
     }
 
@@ -393,7 +406,7 @@ impl Cockpit {
 
     pub(crate) fn has_edited(&self, session: &TaskSession) -> Option<bool> {
         let timeline = self.state.timeline(session.id);
-        let timeline = timeline.filter(|_| session.agent == AgentKind::Claude)?;
+        let timeline = timeline.filter(|_| session.talks_in_the_chat())?;
         Some(self.turns.has_edited(session.id, timeline))
     }
 

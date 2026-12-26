@@ -10,6 +10,7 @@ pub const CHOICES_POPOVER: &str = "choices-popover";
 pub const CHOICES: &str = "choices";
 pub const CHOICES_MODEL: &str = "choices-model";
 pub const CHOICES_MODE: &str = "choices-mode";
+pub const COMPOSER_MAY_NOT_ASK: &str = "composer-may-not-ask";
 pub const COMPOSER_PLUS: &str = "composer-plus";
 pub const COMPOSER_GOAL_SIGN: &str = "composer-goal-sign";
 pub const COMPOSER_GOAL_CANCEL: &str = "composer-goal-cancel";

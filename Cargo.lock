@@ -172,6 +172,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "ade-acp"
+version = "0.7.0"
+dependencies = [
+ "ade-bridge",
+ "ade-core",
+ "ade-git",
+ "ade-project",
+ "base64 0.23.1",
+ "chrono",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+]
+
+[[package]]
 name = "ade-bench"
 version = "0.7.0"
 dependencies = [
@@ -346,8 +364,10 @@ dependencies = [
 name = "ade-host"
 version = "0.7.0"
 dependencies = [
+ "ade-acp",
  "ade-bridge",
  "ade-core",
+ "ade-devices",
  "ade-forge",
  "ade-git",
  "ade-project",
@@ -515,6 +535,7 @@ dependencies = [
  "objc2-io-surface",
  "objc2-metal 0.3.2",
  "objc2-user-notifications",
+ "qrcode",
  "raw-window-handle",
  "regex",
  "serde",
@@ -7311,6 +7332,12 @@ checksum = "7f6d64c71eb498fe9eae14ce4ec935c555749aef511cca85b5568910d6e48001"
 dependencies = [
  "bytemuck",
 ]
+
+[[package]]
+name = "qrcode"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ace1a365f55004297f2cf24acfd96d02966246ca423385273b58a7dc873ee14d"
 
 [[package]]
 name = "quick-error"

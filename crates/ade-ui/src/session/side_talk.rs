@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use ade_core::{SessionId, TaskSession};
+use ade_core::{Ability, SessionId, TaskSession};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TextView;
@@ -79,7 +79,9 @@ impl SessionView {
     }
 
     pub(super) fn opens_the_side_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.shown.is_none() || self.cockpit.read(cx).shown_session().is_none() {
+        if !self.shown_can(Ability::AnswersBeside, cx)
+            || self.cockpit.read(cx).shown_session().is_none()
+        {
             return;
         }
         if !self.has_the_side_sheet() {
@@ -127,6 +129,7 @@ impl SessionView {
     ) -> bool {
         let written = self.message(cx);
         let question = question_beside(&written).filter(|_| Part::SideTalk.is_open());
+        let question = question.filter(|_| self.shown_can(Ability::AnswersBeside, cx));
         let Some(question) = question else {
             return false;
         };

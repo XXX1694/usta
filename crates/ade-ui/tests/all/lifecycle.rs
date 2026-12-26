@@ -33,6 +33,7 @@ fn a_restored_session_shows_its_history_with_nothing_left_waiting(cx: &mut TestA
             detail: "flutter test".to_owned(),
             asked: None,
             decision: None,
+            settled: None,
         });
     let known = vec![
         BusEvent::Project(Arc::new(harbor.clone())),
@@ -298,6 +299,7 @@ fn a_question_can_be_left_to_the_terminal_while_the_agent_runs(cx: &mut TestAppC
             options: vec!["ISO 4217".to_owned(), "Only the big five".to_owned()],
             answer: None,
             about: Vec::new(),
+            settled: None,
         },
     );
     let card = question.id;

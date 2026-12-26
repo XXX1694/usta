@@ -104,7 +104,7 @@ pub fn agent_program(agent: AgentKind) -> Option<&'static str> {
     match agent {
         AgentKind::Claude => Some(CLAUDE),
         AgentKind::Codex => Some(CODEX),
-        AgentKind::Shell => None,
+        AgentKind::Shell | AgentKind::Acp => None,
     }
 }
 

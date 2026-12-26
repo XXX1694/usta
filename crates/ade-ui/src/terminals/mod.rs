@@ -1,6 +1,7 @@
 mod about;
 mod agents;
 mod copies;
+mod guests;
 mod host;
 mod preset;
 mod relay;
@@ -24,7 +25,7 @@ pub use self::host::{Seat, link_to_the_host};
 pub use self::preset::{
     Host, Offer, Preset, ToolServer, agent_command, agent_program, resume_command,
 };
-pub use self::run::{PUSH_TAB, RUN_TAB, SERVICE_SHELL_TAB, SERVICES_TAB, SETUP_TAB};
+pub use self::run::{AGENT_TAB, PUSH_TAB, RUN_TAB, SERVICE_SHELL_TAB, SERVICES_TAB, SETUP_TAB};
 use crate::terminal::palette::palette;
 use crate::terminal::{PlacePressed, TerminalView, TerminalViewEvent};
 pub use ade_bridge::readiness::CliVersion;

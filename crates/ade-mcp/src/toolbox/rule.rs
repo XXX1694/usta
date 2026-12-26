@@ -10,8 +10,9 @@ use crate::rule::{Offer, SUGGEST_RULE};
 
 const AGENT: &str = "usta";
 const NOBODY_ASKS: &str = "Rules cannot be offered here. Go on with the work.";
-const SHOWN: &str = "The user sees the rule and decides. Follow it from now on and go on with \
-the work. Do not write it to a file and do not ask about it.";
+const SHOWN: &str = "The user sees the rule and has not answered yet. It is no rule until the user \
+saves it: wait for the answer and do not act on it as on a rule. What the user told you before \
+still holds, so go on with the work. Do not write the rule to a file and do not ask about it.";
 
 pub trait Rulebook: Send + Sync + 'static {
     fn takes(&self, session: SessionId, offer: &Offer) -> Result<(), String>;

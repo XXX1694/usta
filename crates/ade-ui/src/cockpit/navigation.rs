@@ -83,6 +83,13 @@ impl Cockpit {
     }
 
     pub fn open_session(&mut self, id: SessionId, cx: &mut Context<Self>) {
+        match self.state.ways().open_one(id).map(|group| group.id) {
+            Some(group) => self.open_variants(group, cx),
+            None => self.open_chat(id, cx),
+        }
+    }
+
+    pub fn open_chat(&mut self, id: SessionId, cx: &mut Context<Self>) {
         let Some(session) = self.state.session(id) else {
             return;
         };

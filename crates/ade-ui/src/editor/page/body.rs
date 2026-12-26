@@ -44,7 +44,7 @@ impl CodePage {
         let mut reasons = read.reasons();
         let of_the_merge = self.reason_of_the_merge(read, cx);
         let who = match of_the_merge {
-            Some(_) => self.other_side(cx),
+            Some(_) => self.other_side(read.path(), cx),
             None => other.or_else(|| self.who_changed(document, cx)),
         };
         reasons.extend(of_the_merge);

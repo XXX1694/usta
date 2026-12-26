@@ -1,0 +1,156 @@
+[may_not_ask]
+en = "May not ask"
+ru = "Может не спросить"
+
+[usta_stops_it_afterwards]
+en = "Usta stops it when it sees something dangerous, but only afterwards"
+ru = "Опасное Usta остановит, но уже после"
+
+[as_a_path]
+en = "as a path"
+ru = "ссылкой на файл"
+
+[for_this_session]
+en = "Allow it for this session"
+ru = "Разрешить до конца сессии"
+
+[what_should_it_do]
+with = ["agent"]
+en = "What should {agent} do?"
+ru = "Что сделать {agent}?"
+
+[stays_to_read]
+en = "This conversation cannot be continued. It stays to read."
+ru = "Продолжить разговор нельзя. Прочесть можно."
+
+[is_not_here]
+with = ["agent"]
+en = "{agent} is not on this Mac"
+ru = "На этом Mac нет {agent}"
+
+[install_it_then_start]
+en = "Install it, then start again."
+ru = "Установите его и начните снова."
+
+[not_signed_in]
+with = ["agent"]
+en = "You are not signed in to {agent}"
+ru = "Вход в {agent} не выполнен"
+
+[sign_in_there_then_start]
+en = "Sign in to it in the terminal, then start again."
+ru = "Войдите в него в терминале и начните снова."
+
+[sign_in_with_a_key]
+en = "It takes an API key, Vertex or Code Assist. A personal account works in Antigravity."
+ru = "Нужен ключ API, Vertex или Code Assist. С личным аккаунтом работает Antigravity."
+
+[account_not_let_in]
+with = ["agent"]
+en = "{agent} does not let this account in"
+ru = "{agent} не пускает этот аккаунт"
+
+[asks_to_trust]
+with = ["agent"]
+en = "{agent} asks if you trust this folder"
+ru = "{agent} спрашивает, доверяете ли папке"
+
+[answer_there_then_start]
+en = "Answer it in the terminal, then start again."
+ru = "Ответьте ему в терминале и начните снова."
+
+[is_too_old]
+with = ["agent"]
+en = "{agent} is too old"
+ru = "{agent} слишком старый"
+
+[update_it_then_start]
+en = "Update it, then start again."
+ru = "Обновите его и начните снова."
+
+[needs_node]
+with = ["agent"]
+en = "{agent} needs Node 20 or newer"
+ru = "Для {agent} нужен Node 20 или новее"
+
+[install_node_then_start]
+en = "Install Node, then start again."
+ru = "Установите Node и начните снова."
+
+[cannot_talk_yet]
+en = "Usta cannot talk to this agent yet"
+ru = "Usta с этим агентом пока не говорит"
+
+[speaks_another_acp]
+with = ["version"]
+en = "It speaks ACP {version}, Usta speaks ACP 1."
+ru = "У него ACP {version}, у Usta ACP 1."
+
+[does_not_speak_acp]
+en = "This program does not speak ACP"
+ru = "Эта программа не говорит по ACP"
+
+[check_its_command]
+en = "Check its command in a new session."
+ru = "Проверьте его команду в новой сессии."
+
+[did_not_start]
+with = ["agent"]
+en = "{agent} did not start"
+ru = "{agent} не запустился"
+
+[closed_by_itself]
+with = ["agent"]
+en = "{agent} closed by itself"
+ru = "{agent} закрылся"
+
+[did_not_listen]
+with = ["agent"]
+en = "{agent} stopped answering"
+ru = "{agent} перестал отвечать"
+
+[ran_unasked]
+with = ["agent"]
+en = "{agent} ran this without asking"
+ru = "{agent} выполнил это без вопроса"
+
+[ran_another]
+with = ["agent"]
+en = "{agent} ran something other than it asked"
+ru = "{agent} выполнил не то, о чём спросил"
+
+[usta_stopped_it]
+en = "Usta stopped it. The command may have gone through."
+ru = "Usta его остановила. Команда могла сработать."
+
+[open_it_in_the_terminal]
+en = "Open it in the terminal"
+ru = "Открыть в терминале"
+
+[see_the_changes]
+en = "See the changes"
+ru = "Смотреть правки"
+
+[new_session]
+en = "New session"
+ru = "Новая сессия"
+
+[agent_is_starting]
+en = "The agent is starting"
+ru = "Агент запускается"
+
+[goes_when_it_is_ready]
+en = "Goes when the agent is ready"
+ru = "Уйдёт, когда агент будет готов"
+
+[goes_when_it_is_ready_later]
+en = "goes when the agent is ready"
+ru = "уйдёт, когда агент будет готов"
+
+[it_stops_first]
+en = "The agent stops first, then your message goes"
+ru = "Сначала агент остановится, потом уйдёт сообщение"
+
+[it_remembers_the_earlier]
+en = "The agent remembers the earlier one too"
+ru = "Агент помнит и прежнее"

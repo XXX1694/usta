@@ -21,6 +21,7 @@ fn card(of: &TaskSession) -> TraceEvent {
         detail: "make".to_owned(),
         asked: None,
         decision: None,
+        settled: None,
     })
 }
 

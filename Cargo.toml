@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/ade-acp",
     "crates/ade-bench",
     "crates/ade-board",
     "crates/ade-bridge",
@@ -32,6 +33,7 @@ repository = "https://github.com/XXX1694/usta"
 publish = false
 
 [workspace.dependencies]
+ade-acp = { path = "crates/ade-acp" }
 ade-board = { path = "crates/ade-board" }
 ade-bridge = { path = "crates/ade-bridge" }
 ade-core = { path = "crates/ade-core" }
@@ -92,6 +94,7 @@ objc2-io-surface = "0.3.2"
 objc2-metal = { version = "0.3.2", features = ["objc2-io-surface"] }
 objc2-user-notifications = "0.3.2"
 polling = "3.12.0"
+qrcode = { version = "0.15.0", default-features = false }
 raw-window-handle = "0.6.2"
 regex = "1.13.2"
 rmcp = { version = "=3.16.0", default-features = false, features = ["server", "transport-io"] }

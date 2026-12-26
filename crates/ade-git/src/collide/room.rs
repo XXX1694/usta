@@ -27,6 +27,11 @@ pub(super) struct Room<'a> {
     borrowed: String,
 }
 
+pub(super) struct Merged {
+    pub(super) tree: String,
+    pub(super) clashes: BTreeMap<String, u32>,
+}
+
 impl<'a> Room<'a> {
     pub(super) fn beside(root: &'a Path, common: &Path) -> Result<Self, GitError> {
         let folder = tempfile::Builder::new().prefix("usta-trial-").tempdir()?;
@@ -48,17 +53,19 @@ impl<'a> Room<'a> {
         Ok(settings.fold(git, |git, (name, value)| git.set(name, value)))
     }
 
+    fn by_nobody<'b>(&self, root: &'b Path) -> Result<Git<'b>, GitError> {
+        let nobody = NOBODY.into_iter();
+        Ok(nobody.fold(self.git(root)?, |git, (name, value)| git.with(name, value)))
+    }
+
     pub(super) fn commit(&self, side: &Side, name: &str) -> Result<String, GitError> {
         if side.taken.is_empty() {
             return Ok(side.head.clone());
         }
         let index: PathBuf = self.folder.path().join(name);
         let git = self
-            .git(&side.root)?
+            .by_nobody(&side.root)?
             .with("GIT_INDEX_FILE", repo::utf8(&index)?);
-        let git = NOBODY
-            .into_iter()
-            .fold(git, |git, (name, value)| git.with(name, value));
         git.run(&["read-tree", &side.head])?;
         let takes = [
             "update-index",
@@ -74,16 +81,17 @@ impl<'a> Room<'a> {
         git.text(&["commit-tree", &tree, "-p", &side.head, "-m", name])
     }
 
+    pub(super) fn joined(&self, tree: &str, one: &str, other: &str) -> Result<String, GitError> {
+        let joins = ["commit-tree", tree, "-p", one, "-p", other, "-m", "joined"];
+        self.by_nobody(self.root)?.text(&joins)
+    }
+
     pub(super) fn where_they_part(&self, ours: &str, theirs: &str) -> Result<String, GitError> {
         let told = self.git(self.root)?.text(&["merge-base", ours, theirs])?;
         Ok(told.lines().next().unwrap_or_default().to_owned())
     }
 
-    pub(super) fn clashes(
-        &self,
-        ours: &str,
-        theirs: &str,
-    ) -> Result<BTreeMap<String, u32>, GitError> {
+    pub(super) fn merged(&self, ours: &str, theirs: &str) -> Result<Merged, GitError> {
         let tries = [
             "merge-tree",
             "--write-tree",
@@ -94,18 +102,23 @@ impl<'a> Room<'a> {
             theirs,
         ];
         let output = self.git(self.root)?.output(&tries)?;
-        let files = match output.status.code() {
-            Some(CLEAN) => return Ok(BTreeMap::new()),
-            Some(CONFLICTS) => names_in(&output.stdout),
+        let told = match output.status.code() {
+            Some(CLEAN | CONFLICTS) => names_in(&output.stdout),
             _ => return Err(failure(&tries, &output)),
         };
-        let Some((tree, files)) = files.split_first() else {
-            return Ok(BTreeMap::new());
+        let Some((tree, files)) = told.split_first() else {
+            return Err(failure(&tries, &output));
         };
-        let marked = self.marked(ours, tree, files)?;
+        let marked = match files.is_empty() {
+            true => BTreeMap::new(),
+            false => self.marked(ours, tree, files)?,
+        };
         let places = |path: &String| marked.get(path).copied().unwrap_or(1);
         let files = files.iter();
-        Ok(files.map(|path| (path.clone(), places(path))).collect())
+        Ok(Merged {
+            clashes: files.map(|path| (path.clone(), places(path))).collect(),
+            tree: tree.clone(),
+        })
     }
 
     fn marked(
@@ -133,11 +146,11 @@ impl<'a> Room<'a> {
         Ok(counted)
     }
 
-    pub(super) fn contents(
+    pub(super) fn contents<const N: usize>(
         &self,
-        commits: [&str; 3],
+        commits: [&str; N],
         files: &[String],
-    ) -> Result<Vec<[String; 3]>, GitError> {
+    ) -> Result<Vec<[String; N]>, GitError> {
         let asked: String = files
             .iter()
             .flat_map(|path| commits.map(|commit| format!("{commit}:{path}\n")))
@@ -150,7 +163,7 @@ impl<'a> Room<'a> {
             false => line.to_owned(),
         };
         let objects: Vec<String> = told.lines().map(object).collect();
-        Ok(objects.as_chunks::<3>().0.to_vec())
+        Ok(objects.as_chunks::<N>().0.to_vec())
     }
 
     pub(super) fn said_to_be_generated(&self, files: &[String]) -> Result<Vec<String>, GitError> {

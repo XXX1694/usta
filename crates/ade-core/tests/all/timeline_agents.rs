@@ -14,6 +14,7 @@ fn permission(event: TraceEvent, id: &str, decision: Option<PermissionDecision>)
         detail: "make".to_owned(),
         asked: None,
         decision,
+        settled: None,
     });
     if decision.is_none() {
         event.finished_at = None;

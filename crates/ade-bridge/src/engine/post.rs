@@ -31,6 +31,9 @@ impl Live {
 
     pub(super) async fn take(&mut self, message: Incoming, checks: &Checks, bus: &EventBus) {
         self.stirs(&message);
+        if let Incoming::Event { event, .. } | Incoming::Ask { event, .. } = &message {
+            self.hears_the_phone(event);
+        }
         match message {
             Incoming::Checked { run, step, .. } => self.checked(run, step, bus),
             Incoming::Ask {
@@ -94,6 +97,10 @@ impl Live {
                 self.status(&status);
                 let _ = line.send(status.line());
             }
+            Incoming::Thinks { thought, text, .. } => self.thinks(&thought, &text, bus),
+            Incoming::Unasked { call, .. } => self.did_unasked(&call, bus),
+            Incoming::AsksOddly { what, .. } => self.asked_oddly(what, bus),
+            Incoming::Can { can, .. } => self.guest_can(*can),
             Incoming::AreYouThere { .. } | Incoming::Everybody(_) | Incoming::Files { .. } => {}
             #[cfg(test)]
             Incoming::Fall(_) => panic!("a test dropped the engine"),

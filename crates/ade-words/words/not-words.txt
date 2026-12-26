@@ -1,4 +1,16 @@
 # english on purpose
+ade-acp/src/able.rs
+ade-acp/src/allow.rs
+ade-acp/src/bin/
+ade-acp/src/calls.rs
+ade-acp/src/deed.rs
+ade-acp/src/files.rs
+ade-acp/src/gemini.rs
+ade-acp/src/lacks.rs
+ade-acp/src/may.rs
+ade-acp/src/requests.rs
+ade-acp/src/start.rs
+ade-bridge/src/place.rs
 ade-bench/
 ade-board/src/aim.rs
 ade-board/src/archive.rs
@@ -69,6 +81,7 @@ ade-core/src/timeline/row.rs
 ade-core/src/toil.rs
 ade-core/src/trace.rs
 ade-core/src/veil
+ade-core/src/variants/touched.rs
 ade-core/src/veil.rs
 ade-core/src/wire.rs
 ade-devices/src/android/
@@ -117,6 +130,7 @@ ade-host/src/ledger.rs
 ade-host/src/link/
 ade-host/src/queue/line.rs
 ade-host/src/queue/said.rs
+ade-host/src/queue/variants/server.rs
 ade-host/src/seats.rs
 ade-host/src/serve.rs
 ade-host/src/signature.rs
@@ -188,6 +202,7 @@ ade-ui/src/theme.rs
 ade-ui/src/trouble/report.rs
 # not moved yet
 ade-bridge/src/engine/
+ade-bridge/src/phone/refusal.rs
 ade-git/src/error.rs
 ade-lsp/src/recipe.rs
 ade-lsp/src/wire.rs

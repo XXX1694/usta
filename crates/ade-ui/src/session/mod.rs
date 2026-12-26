@@ -30,6 +30,7 @@ mod figure;
 mod found;
 mod goal;
 pub(crate) mod goal_card;
+mod guests;
 mod header;
 mod hold;
 mod input;
@@ -101,11 +102,13 @@ use crate::drawing;
 use crate::focus::Walk;
 use crate::look::Look;
 use crate::motion::{Edge, Toggles};
+use crate::status::{agent_name, name_of};
 use crate::steady::Steady;
 use crate::text_size;
 use crate::theme::layout;
 use crate::tokens::{answer, sheet as paper, size, space};
 use crate::triage::Triage;
+use crate::variants::strip::after_the_choice;
 use crate::widgets::quiet;
 use crew::Crews;
 
@@ -173,7 +176,7 @@ pub struct SessionView {
 
 impl SessionView {
     pub fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let placeholder = input::placeholder(AgentKind::Claude, false, false);
+        let placeholder = input::placeholder(agent_name(AgentKind::Claude), false, false);
         let composer = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(1, 8)
@@ -341,7 +344,7 @@ impl Render for SessionView {
         self.stand_while_it_settles();
         self.texts.turn();
         self.step_into_feed(window, cx);
-        self.sync_placeholder(session.agent, window, cx);
+        self.sync_placeholder(name_of(&session), window, cx);
         let since = self.working_since(&session, cx);
         let block = self.cockpit.read(cx).send_block(cx);
         self.forget_goal_if_gone(
@@ -400,6 +403,10 @@ impl Render for SessionView {
                             .map(|queue| sheet.row(None, queue)),
                     )
                     .children(has_a_line.then(|| self.status(&session, since, window, cx)))
+                    .children(
+                        after_the_choice(&self.cockpit, session.id, cx)
+                            .map(|strip| sheet.row(None, strip)),
+                    )
                     .child(sheet.row(None, composer::composer(self, &session, window, cx)))
                     .children(side_sheet),
             )

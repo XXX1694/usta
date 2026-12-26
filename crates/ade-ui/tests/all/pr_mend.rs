@@ -100,6 +100,7 @@ fn with_a_host_claude_may_fix_it_after_one_question(cx: &mut TestAppContext) {
     });
     let told = ade_words::pr::claude_fixes_how();
     for words in [
+        "After green checks the count starts anew.",
         "This spends your plan. Comments are never sent.",
         "Other programs may write in the log too",
     ] {
@@ -163,6 +164,14 @@ fn the_foot_says_which_try_it_is_and_why_it_stopped(cx: &mut TestAppContext) {
             "Claude stopped fixing: it committed nothing",
         ),
         (
+            MendStand::Waits(Wait::InTheChat),
+            "Fixing waits for you in the chat",
+        ),
+        (
+            MendStand::Waits(Wait::NoLog),
+            "Fixing waits for the log of the failed check",
+        ),
+        (
             MendStand::Waits(Wait::PersonWorks),
             "Fixing waits while you work here",
         ),
@@ -172,6 +181,13 @@ fn the_foot_says_which_try_it_is_and_why_it_stopped(cx: &mut TestAppContext) {
         assert!(told.contains("PR 42: test failed"), "{told}");
         assert!(told.contains(words), "{told}");
     }
+    stands(&desk, Some(MendStand::Waits(Wait::NoAgent)), cx);
+    let in_the_list = desk
+        .cockpit
+        .read_with(cx, |cockpit, _| cockpit.pr_told(desk.session).unwrap());
+    let (mood, line) = in_the_list;
+    assert_eq!(line, "PR 42: test failed", "nobody fixes");
+    assert_eq!(format!("{mood:?}"), "NeedsYou", "the list calls the person");
     stands(&desk, None, cx);
     assert!(!all(cx).contains("Fixing"));
 }

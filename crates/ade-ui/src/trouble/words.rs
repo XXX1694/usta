@@ -96,6 +96,18 @@ where
                 None => say::trouble::claude_code_gave_no(),
             },
         ),
+        Cause::RanUnasked => Told::new(
+            say::trouble::agent_ran_without_asking(),
+            say::trouble::usta_stopped_it_afterwards(),
+        ),
+        Cause::RanAnother => Told::new(
+            say::trouble::agent_ran_something_else(),
+            say::trouble::usta_stopped_it_afterwards(),
+        ),
+        Cause::OwnLimit => Told::new(
+            say::trouble::agent_reached_its_own_limit(),
+            say::trouble::continue_picks_it_up(),
+        ),
         Cause::NotInstalled => Told::new(
             say::trouble::claude_code_is_not(),
             say::trouble::usta_works_with_claude(),
@@ -124,6 +136,7 @@ where
             Told::new(say::trouble::something_stopped_claude_code(), kept(trouble))
         }
         Cause::Cut => Told::new(say::trouble::usta_closed_while_agent(), kept(trouble)),
+        Cause::Guest(guest) => Told::new(guest.told().say(), kept(trouble)),
     }
 }
 
@@ -145,7 +158,7 @@ pub fn told_of(trouble: &Trouble, now: DateTime<Utc>, case: Case) -> Told {
     told
 }
 
-fn kept(trouble: &Trouble) -> &'static str {
+pub(super) fn kept(trouble: &Trouble) -> &'static str {
     if trouble.cut_short {
         say::trouble::conversation_is_saved_continue()
     } else {

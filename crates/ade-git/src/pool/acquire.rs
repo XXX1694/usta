@@ -111,6 +111,16 @@ impl Pool {
         seed: &[String],
     ) -> Result<Slot, GitError> {
         let _guard = self.lock()?;
+        self.takes_locked(holder, ground, base, seed)
+    }
+
+    pub(super) fn takes_locked(
+        &self,
+        holder: &str,
+        ground: &Ground<'_>,
+        base: &str,
+        seed: &[String],
+    ) -> Result<Slot, GitError> {
         let branch = self.checked_branch(ground.branch)?;
         let base = repo::revision(base)?;
         if ground.is_new && snapshot::has_branch(&repo::open(&self.repo)?, branch)? {

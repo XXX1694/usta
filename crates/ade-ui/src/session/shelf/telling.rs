@@ -117,6 +117,20 @@ fn lost(why: Failed, holds_the_message: bool, window: &Window, cx: &App) -> Show
     Shown::new(sign, format!("{title}. {note}")).saying((title.to_owned(), note), window)
 }
 
+fn as_a_path(path: &Path, known: Option<&Face>, window: &Window, cx: &App) -> Shown {
+    let name = name_of(path);
+    let seen = match known {
+        Some(Face::Here(seen, since)) => seen.still.as_ref().map(|image| (image, since)),
+        _ => None,
+    };
+    let square = match seen {
+        Some((image, since)) => still(image, developed(*since, window, cx), cx),
+        None => signed(Kind::Picture.icon(), cx).into_any_element(),
+    };
+    let note = say::guests::as_a_path().to_owned();
+    Shown::new(square, format!("{name}, {note}")).named(path, note, window)
+}
+
 fn here(path: &Path, known: Option<&Face>, window: &Window, cx: &App) -> Shown {
     let (name, kind) = (name_of(path), Kind::of(path));
     match known {
@@ -159,7 +173,7 @@ fn here(path: &Path, known: Option<&Face>, window: &Window, cx: &App) -> Shown {
 pub(super) fn shown(
     piece: &Piece,
     known: Option<&Face>,
-    is_promised: bool,
+    (is_promised, sees_pictures): (bool, bool),
     window: &Window,
     cx: &App,
 ) -> Shown {
@@ -169,6 +183,13 @@ pub(super) fn shown(
             why,
             holds_the_message,
         } => lost(*why, *holds_the_message, window, cx),
+        Stands::Here(path)
+            if !sees_pictures
+                && Kind::of(path) == Kind::Picture
+                && !matches!(known, Some(Face::Gone)) =>
+        {
+            as_a_path(path, known, window, cx)
+        }
         Stands::Here(path) => here(path, known, window, cx),
     }
 }

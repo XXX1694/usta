@@ -1,0 +1,12 @@
+# scene win
+wait 500
+move id:prompt-00000008-0000-4000-8000-000000000001
+wait 400
+click id:rule-sign-00000008-0000-4000-8000-000000000001
+wait 1200
+click id:rule-text
+wait 300
+type Leave the generated files alone, run the generator and commit what it wrote together with its source. Leave the generated files alone, run the generator and commit what it wrote together with its source. Leave the generated files alone, run the generator and commit what it wrote together with its source. Leave the generated files alone, run the generator and commit what it wrote together with its source. Except the migrations.
+wait 400
+click id:rule-save
+wait 900

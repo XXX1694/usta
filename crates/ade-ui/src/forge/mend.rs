@@ -21,6 +21,8 @@ fn what_it_waits_for(wait: Wait, now: DateTime<Utc>) -> String {
         Wait::NotPushed => say::pr::fixed_here().to_owned(),
         Wait::PersonWorks => say::pr::fixing_waits_for_you().to_owned(),
         Wait::NoAgent => say::pr::fixing_waits_for_claude().to_owned(),
+        Wait::InTheChat => say::pr::fixing_waits_in_the_chat().to_owned(),
+        Wait::NoLog => say::pr::fixing_waits_for_the_log().to_owned(),
         Wait::Plan(until) => say::pr::fixing_waits_for_the_limit(reset_time(until, now)),
     }
 }

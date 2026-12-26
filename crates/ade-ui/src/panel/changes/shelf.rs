@@ -1,7 +1,5 @@
 use std::mem::replace;
 use std::ops::Range;
-use std::path::Path;
-use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -15,70 +13,12 @@ use gpui_kit::{
 
 use super::Target;
 use super::came::Came;
+use super::shown::Shown;
 use crate::cockpit::GitView;
 use crate::motion::now;
-use crate::panel::outputs::FileView;
 use crate::panel::{Panel, content_mark};
 use crate::theme::layout;
 use crate::tokens::size;
-
-#[derive(Clone)]
-pub(in crate::panel) enum Shown {
-    Review(Arc<GitView>),
-    Edits(Rc<Vec<Rc<FileView>>>),
-}
-
-impl Shown {
-    fn is(&self, other: &Shown) -> bool {
-        match (self, other) {
-            (Shown::Review(known), Shown::Review(now)) => Arc::ptr_eq(known, now),
-            (Shown::Edits(known), Shown::Edits(now)) => Rc::ptr_eq(known, now),
-            _ => false,
-        }
-    }
-
-    pub(super) fn root(&self) -> Option<&Path> {
-        match self {
-            Shown::Review(view) => Some(&view.snapshot.root),
-            Shown::Edits(_) => None,
-        }
-    }
-
-    fn is_a_review(&self) -> bool {
-        matches!(self, Shown::Review(_))
-    }
-
-    fn contents(&self) -> Vec<u64> {
-        match self {
-            Shown::Review(view) => view
-                .files
-                .iter()
-                .map(|file| content_mark((&file.hunks, file.binary, file.too_large)))
-                .collect(),
-            Shown::Edits(files) => files
-                .iter()
-                .map(|file| content_mark(file.weight()))
-                .collect(),
-        }
-    }
-
-    fn names(&self) -> Vec<u64> {
-        match self {
-            Shown::Review(view) => {
-                let files = view.files.iter();
-                files.map(|file| content_mark(&file.path)).collect()
-            }
-            Shown::Edits(files) => files.iter().map(|file| content_mark(&file.path)).collect(),
-        }
-    }
-
-    pub(super) fn path(&self, at: usize) -> Option<&str> {
-        match self {
-            Shown::Review(view) => view.files.get(at).map(|file| file.path.as_str()),
-            Shown::Edits(files) => files.get(at).map(|file| file.path.as_str()),
-        }
-    }
-}
 
 #[derive(Clone)]
 pub(super) struct Drawn {

@@ -3,14 +3,16 @@ use std::sync::OnceLock;
 
 use gpui_kit::{Action, KeyBinding, Menu, MenuItem};
 
-use crate::ids;
 use crate::shortcuts::{self, Command};
+use crate::{gallery, ids};
 
 const HOST: &str = "USTA_HOST";
+const GUESTS: &str = "USTA_GUESTS";
 const OFF: &str = "0";
 
 thread_local! {
     static IS_RELEASED: Cell<bool> = const { Cell::new(!cfg!(debug_assertions)) };
+    static IS_LENT: Cell<bool> = const { Cell::new(false) };
     static ALSO_SHUT: Cell<&'static [&'static str]> = const { Cell::new(&[]) };
 }
 
@@ -19,6 +21,8 @@ pub enum Part {
     Broke,
     Code,
     Links,
+    Variants,
+    Phone,
     Schedule,
     Triage,
     Fork,
@@ -29,6 +33,7 @@ pub enum Part {
     Before,
     Why,
     OwnBase,
+    Acp,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -44,6 +49,19 @@ const NOTHING: Behind = Behind {
     actions: &[],
     marks: &[],
     samples: &[],
+    scenes: &[],
+};
+
+const PHONE: Behind = Behind {
+    actions: &["usta::SendToPhone", "usta::DisconnectPhone"],
+    marks: &[
+        ids::SESSION_PHONE,
+        ids::PHONE_CARD,
+        ids::PHONE_NIGHT,
+        ids::SETTINGS_PHONE_ASKS,
+        ids::SETTINGS_QUEUE_PHONE,
+    ],
+    samples: &[gallery::PHONE],
     scenes: &[],
 };
 
@@ -68,11 +86,15 @@ const OF_THE_PRS: &[&str] = &[
     "road",
 ];
 
+const OF_THE_GUESTS: &[&str] = &[ids::NEW_SESSION_AGENTS, ids::NEW_SESSION_OWN];
+
 impl Part {
-    pub const ALL: [Part; 13] = [
+    pub const ALL: [Part; 16] = [
         Part::Broke,
         Part::Code,
         Part::Links,
+        Part::Variants,
+        Part::Phone,
         Part::Schedule,
         Part::Triage,
         Part::Fork,
@@ -83,19 +105,26 @@ impl Part {
         Part::Before,
         Part::Why,
         Part::OwnBase,
+        Part::Acp,
     ];
 
     pub fn is_open(self) -> bool {
         match self {
             Part::Broke
             | Part::Code
+            | Part::Phone
             | Part::Schedule
+            | Part::Variants
             | Part::SideTalk
             | Part::Point
             | Part::Before
             | Part::Why
             | Part::OwnBase => !IS_RELEASED.get(),
             Part::Links | Part::Triage | Part::Fork | Part::Collisions | Part::Rules => true,
+            Part::Acp => {
+                let is_lent = cfg!(test) || IS_LENT.get() || guests_are_asked_for();
+                is_lent && !IS_RELEASED.get() && agents_outlive_the_window()
+            }
         }
     }
 
@@ -155,6 +184,17 @@ impl Part {
                 marks: OF_THE_SCHEDULE,
                 ..NOTHING
             },
+            Part::Acp => Behind {
+                marks: OF_THE_GUESTS,
+                scenes: &["guest", "guest-poor", "guest-asks", "guest-stopped"],
+                ..NOTHING
+            },
+            Part::Variants => Behind {
+                actions: &["usta::CompareVariants"],
+                scenes: &["variants", "variants-home", "variants-chosen"],
+                ..NOTHING
+            },
+            Part::Phone => PHONE,
             Part::Point => Behind {
                 actions: &["usta::PointAtElement"],
                 marks: &[ids::PREVIEW_POINT],
@@ -175,6 +215,15 @@ impl Part {
 pub(crate) fn agents_outlive_the_window() -> bool {
     static SHUT: OnceLock<bool> = OnceLock::new();
     !*SHUT.get_or_init(|| std::env::var_os(HOST).is_some_and(|value| value == OFF))
+}
+
+fn guests_are_asked_for() -> bool {
+    static ASKED: OnceLock<bool> = OnceLock::new();
+    *ASKED.get_or_init(|| std::env::var_os(GUESTS).is_some())
+}
+
+pub fn lends_the_guests() {
+    IS_LENT.set(true);
 }
 
 pub fn as_in_a_release<R>(look: impl FnOnce() -> R) -> R {

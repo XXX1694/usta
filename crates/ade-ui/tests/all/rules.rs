@@ -1,3 +1,5 @@
+mod answers;
+
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -31,6 +33,7 @@ struct Desk<'a> {
     session: TaskSession,
     toolbox: Toolbox,
     told: BusSubscription,
+    heard: Vec<TraceEvent>,
     cx: &'a mut VisualTestContext,
 }
 
@@ -86,6 +89,7 @@ fn desk(cx: &mut TestAppContext) -> Desk<'_> {
         session,
         toolbox,
         told,
+        heard: Vec::new(),
         cx,
     }
 }
@@ -94,6 +98,7 @@ impl Desk<'_> {
     fn hears(&mut self, event: TraceEvent) -> EventId {
         let id = event.id;
         self.store.upsert_trace_event(&event).unwrap();
+        self.heard.push(event.clone());
         feed(&self.shell, self.cx, vec![BusEvent::Trace(Arc::new(event))]);
         frame(self.cx);
         id
@@ -162,6 +167,7 @@ impl Desk<'_> {
         if reply.failed {
             return Err(reply.text);
         }
+        assert!(reply.text.contains("wait for the answer"), "{}", reply.text);
         let Some(BusRecv::Event(BusEvent::Trace(event))) = self.told.try_recv() else {
             panic!("the offer is not told");
         };
