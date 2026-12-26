@@ -74,10 +74,7 @@ impl Staying {
         let terminals = view.terminals().read(cx);
         let queue = view.state().queue();
         let mut staying = Self {
-            queued: match queue.rules().paused {
-                true => 0,
-                false => queue.waiting().count(),
-            },
+            queued: queue.goes_on_by_itself(),
             ..Self::default()
         };
         for session in view.state().sessions() {

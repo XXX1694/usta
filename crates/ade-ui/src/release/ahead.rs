@@ -29,7 +29,7 @@ pub(crate) struct Ahead {
 
 pub(super) fn by_itself(cx: &App) -> bool {
     let chosen = prefs::read(cx);
-    chosen.look_for_releases && chosen.updates_itself
+    chosen.look_for_releases && chosen.updates_itself && prefs::fault(cx).is_none()
 }
 
 fn is_refused(there: &Release, cx: &App) -> bool {
