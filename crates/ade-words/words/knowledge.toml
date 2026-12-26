@@ -60,8 +60,8 @@ en = "At the start of every session, tokens"
 ru = "В начале каждой сессии, токены"
 
 [when_a_file_is_touched]
-en = "When a file is touched, tokens"
-ru = "Когда агент тронет файл, токены"
+en = "When a file is touched"
+ru = "Когда агент тронет файл"
 
 [not_loaded_but_there]
 en = "Not loaded, but there"
