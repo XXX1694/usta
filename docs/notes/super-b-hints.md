@@ -1,5 +1,6 @@
 ## Changelog
 
+- The code is in the View menu; past versions of a file are in the menu of the file; formatting on save has a row in Settings.
 - A request to install something says what will be downloaded and where it goes, and that you may refuse it.
 - Short words where newcomers stumbled: hover the context, the limits and the model line, read what the sign-in button does, and put a task on for the night with one click.
 

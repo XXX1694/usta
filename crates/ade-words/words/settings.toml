@@ -449,3 +449,11 @@ ru = "В OLLAMA_HOST другая машина. Usta зовёт только м�
 en = "{text} · local model"
 ru = "{text} · локальная модель"
 with = ["text"]
+
+[format_on_save]
+en = "Format on save"
+ru = "Форматировать при сохранении"
+
+[in_no_language]
+en = "Off"
+ru = "Выключено"

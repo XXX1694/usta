@@ -118,14 +118,24 @@ impl CodePage {
         let Some(tongue) = front.and_then(|front| Tongue::of_path(front.path())) else {
             return;
         };
-        let words = match self.tongues.formed.remove(tongue.name()) {
-            true => say::code::is_not_formed_on_save(tongue.name()),
-            false => {
-                self.tongues.formed.insert(tongue.name().to_owned());
-                say::code::is_formed_on_save(tongue.name())
-            }
+        let words = match self.turns_the_form_of(tongue, cx) {
+            false => say::code::is_not_formed_on_save(tongue.name()),
+            true => say::code::is_formed_on_save(tongue.name()),
         };
         toasts::push(Toast::info(words), window, cx);
+    }
+
+    pub(crate) fn is_formed_on_save(&self, tongue: Tongue) -> bool {
+        self.tongues.formed.contains(tongue.name())
+    }
+
+    pub(crate) fn turns_the_form_of(&mut self, tongue: Tongue, cx: &mut Context<Self>) -> bool {
+        let is_formed = !self.tongues.formed.remove(tongue.name());
+        if is_formed {
+            self.tongues.formed.insert(tongue.name().to_owned());
+        }
         self.remembers_soon(cx);
+        cx.notify();
+        is_formed
     }
 }

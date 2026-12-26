@@ -116,6 +116,10 @@ pub fn code_tab(path: &Path) -> ElementId {
     scoped("code-tab", path.display().to_string())
 }
 
+pub fn code_tab_menu(path: &Path) -> ElementId {
+    scoped("code-tab-menu", path.display().to_string())
+}
+
 pub fn code_close(path: &Path) -> ElementId {
     scoped("code-close", path.display().to_string())
 }

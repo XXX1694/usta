@@ -7,6 +7,7 @@ One page that applies at once: new sessions, Claude Code, look, terminal, editor
 - `set-new-sessions`: model, effort, permissions and orchestrator of new sessions.
 - `set-claude`: device tools without asking, asking before what cannot be undone.
 - `set-terminal`: size of the letters and Option as Meta.
+- `set-editor`: Vim keys and the languages that are formatted on save.
 - `set-motion`: reduce motion, as in macOS or by hand.
 - `set-file`: a settings file with a mistake is told and never written over.
 - `set-escape`: Escape goes back to where one was.

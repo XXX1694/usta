@@ -30,6 +30,7 @@ mod leads;
 mod looks;
 mod phone;
 mod projects;
+mod saves;
 mod small;
 mod stepper;
 mod themes;
@@ -226,7 +227,7 @@ fn editor(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
         |prefs, on| prefs.vim_keys = on,
     );
     let keys = page::setting(say::vim::keys, Aside::told(say::vim::keys_told()), keys, cx);
-    page::section(leaf, say::vim::editor(), [keys], cx)
+    page::section(leaf, say::vim::editor(), [keys, saves::on_save(cx)], cx)
 }
 
 fn attention(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
