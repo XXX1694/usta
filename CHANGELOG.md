@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.9.0-beta, not out yet
+
+- **Everything that waits, in one pass.** ⌘⇧A leads from one matter to the next: requests, questions, what fell, changes to read, pull requests.
+- **Before and after.** When an agent has played a saved scenario, you see which screens look different, with a curtain between the two pictures.
+- **Point at it.** Click an element on a phone or a page, and it stands in your message.
+- **The message that broke it.** A check that turned red finds the message after which it broke.
+- **A rule out of your message.** What you have told an agent twice becomes a rule of the project with one press.
+
+### Added
+
+#### Looking over
+
+- ⌘⇧A goes through everything that waits for you, one after another. "3 of 7" stands above the chat, "Later" or the same key puts one off, Escape stops, and at the end you are back where you were. A key that answered one card never answers the next one.
+- A check that turned red offers to find the message after which it broke. Usta tries the project as it was before earlier messages, in a copy of its own, and names the message, the files it changed and the way back. A check that passes and fails on the same files blames nobody.
+
+#### Screens
+
+- When an agent has played a saved scenario, the end of its turn says how many screens look different. A click opens the pair in the body of its device with a curtain between them; the places that changed are framed, for iPhone, Android and the page apart. "As it should be" makes the new look the one the next run is compared with, "Fix it" puts both pictures into your message. The clock, whatever moves by itself and password fields are left out.
+- Point in Preview, or ⌘⇧S: the element under the pointer is framed on the iPhone, the Android phone and the page, and a click puts it into your message as a small picture with its name. Write "larger" beside it and send. What stands in a password field never goes along, neither as text nor in the picture.
+
+#### Rules
+
+- Make a rule out of your own message: point at it, press the sign, press Save. The rule is a file in `.claude/rules`, and new sessions read it.
+- When you correct the agent a second time about the same thing, it can offer a rule: Save, Edit or No. Nothing is written without your press, and a No is remembered. An offer says when the session has read text by other people.
+- Usta sees before the writing when such a rule stands already or when another one says the opposite, and leads to the old one. A rule can be deleted in the chat and in Knowledge; the file goes to the Trash.
+
+#### A question on the side
+
+- ⌘⇧L asks Claude something while the agent works: the answer comes in a small sheet above the message box and does not become part of the conversation. `/btw` in the message box does the same.
+
+### Changed
+
+- ⌘⇧A begins with the one that waits longest, and it goes on to changes and pull requests after the questions.
+- Claude Code no longer suggests a next message in the sessions Usta starts: nobody saw the suggestions, and each was a request on your plan.
+
 ## 0.8.0-beta, not out yet
 
 - **Your code, inside Usta.** The files of a project, tabs, search and replace, and an editor that loses no letter, beside the chat with the agent.

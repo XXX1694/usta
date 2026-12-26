@@ -85,3 +85,27 @@ ru = "Почему эта строка"
 [why_line]
 en = "The message it came from"
 ru = "Из какого сообщения она взялась"
+
+[triage]
+en = "Everything in one pass"
+ru = "Разбор одним проходом"
+
+[triage_line]
+en = "⌘⇧A leads to the next one"
+ru = "⌘⇧A ведёт к следующему"
+
+[before]
+en = "Before and after"
+ru = "До и после"
+
+[before_line]
+en = "What changed on the screen"
+ru = "Что изменилось на экране"
+
+[point]
+en = "Point at it"
+ru = "Покажите пальцем"
+
+[point_line]
+en = "A click, and it is in the message"
+ru = "Щелчок, и оно в сообщении"

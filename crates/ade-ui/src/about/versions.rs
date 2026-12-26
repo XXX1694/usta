@@ -102,6 +102,11 @@ static OLDEST_FIRST: &[Version] = &[
         day: Some(Day(26, DECEMBER)),
         lines: &[say::news::code, say::news::conflict, say::news::why],
     },
+    Version {
+        tag: "0.9.0-beta.36",
+        day: Some(Day(26, DECEMBER)),
+        lines: &[say::news::triage, say::news::before, say::versions::rule],
+    },
 ];
 
 impl Version {

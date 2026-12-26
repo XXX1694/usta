@@ -713,3 +713,24 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 - The question is the usual dialog and not the card inside the panel that Polina drew.
 - The three facts stand in the box of the comment, above its field, one line each, with the sign in front. Nothing jumps: their room is kept while they are read.
 - The switch Files / Messages is there from the second message on.
+
+## Since 0.9.0
+
+- **The strip of a pass** stands under the head of the chat: `ROW_LG`, "3 of 7" in `type_meta`, segments of `home::SEGMENT` up to ten matters (behind in `fill::idle`, here in `foreground`, to come in the hairline's colour), "Later" with its key and a cross. No colour: amber stays with the card, turquoise with its button.
+- The end is one toast: "5 decided. 2 put off."
+- The keyboard always lands on what is read first (the request, the diff, the sheet of the PR), never on a button that sends something; only the one button of a notice takes it, because it repairs.
+| Need | Use |
+| - | - |
+| Two looks of one screen | `glass::Curtain`: the pair in the flat body of its device, the earlier look left of a 2 px white hem, the later one right of it, a round grip of popover ground on the hem, "Before" and "After" as chips at the lower corners while there is room. The places are framed in the agent's turquoise, because it changed them. The curtain sweeps once from the right to the largest change on the one curve; ← → move it, Space turns the whole picture over, ↑ ↓ go to the next screen, Enter accepts |
+| The looks of a turn | one line under the proof, "3 screens look different", with a chevron; it unfolds to the picture and the words beside it (under it for a page), with the platforms as a segmented choice. While it is open it has the one filled button, unless something is written in the message box |
+| Need | Use |
+| - | - |
+| Point at an element | `glass::Pointing`, an overlay entity above the cursors, asleep until Point or ⌘⇧S. The element under the pointer keeps its light and everything around it is dimmed (`pointing::AROUND` of the scrim); the frame is the white of the person's finger, 2 px, 3 px outside, and glides to the next element on the one curve. A chip of popover ground says the name bright and the kind quiet, below the element, else above it. A button is meant as a whole, not the icon inside it; ↑ goes out, ↓ in, ← → along, Enter gives, Esc leaves. The line under the screen says "Click what you mean, Esc leaves" and Cancel, its height does not change. The wheel still scrolls the device, touches and keys do not reach it. When the picture changes the frame goes and the screen is read again |
+| A pointed element in the message | the tile of the shelf: the cut picture, the name, "Button · Harbor phone". In the feed the same as a small tile |
+- The search stands under the proof of the turn, above the message box: an offer in one line, then the sentence with the run and its time, the track, then the finding.
+- The track has a place for every state of the files. Passed is a green dot, failed a red upright stroke, not checked an empty ring, still to try a small dot; what is ruled out is dimmer. The turquoise ring goes to the place that is being checked along the one motion.
+- The card of a rule is no box: a sign in the lane, one quiet title, the rule in `type_body`, its files in quiet ink, then the answers in one row with a neutral first one. It never takes the turquoise and never the amber: nobody waits for it.
+- Its own sign (`Scale`) hangs at the right of a message, under the pointer or while the keyboard is on it.
+- A saved rule folds into one line with Open and Delete, and a quiet line under it says who reads it.
+- What is wrong with the words in the form stands in the form and goes with the next letter.
+- **The sheet of a question on the side**: popover ground, hairline, `LG`, `width::SIDE_TALK` 380, at the right end of the text above the message box; it moves nothing. Questions in `type_meta` quiet, answers in `type_body`, then the field, copy and a cross. It is summoned by the person and closes with Escape or the same key.

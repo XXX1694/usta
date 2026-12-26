@@ -35,6 +35,7 @@ Source of truth for the state of the build. Update after every milestone. Keep i
 | Foundation, 0.5.1 | Partial | `git log --oneline v0.5.0-beta.27..` | Stage 1 of the new plan: a history that is copied before an update, journalled, paged and packed; everything the agents say is saved; the part that hears them raises itself, with a queue for every session; worktrees and merges that lose nothing; the system asks before it ends Usta; one command checks everything and only a tag publishes. See Foundation below. Partial while the memory with 20 live terminals still grows (F-13). |
 | Agents without the window, 0.7.0 | In progress | `git log --oneline v0.6.3-beta.33..` | A host that keeps the agents when the window closes, a queue for the night and its morning, pull requests up to the merge, services and logs of servers, the knowledge of a project, the bar at the bottom and the polish of Home, the chat and Changes. See 0.7.0 below. The code behind a door (`crates/ade-ui/src/closed.rs`) is not in the changelog. |
 | The code inside, 0.8.0 | In progress | `git log --oneline v0.7.0-beta.34..` | The files of a project, the editor, search and replace, language servers, Vim keys, merge conflicts, the reason of a line, sessions that will collide, a conversation that goes on separately, the repair of a pull request on request, trust in a folder. See 0.8.0 below. |
+| Trust in the work of agents, 0.9.0 | In progress | `git log --oneline v0.8.0-beta.35..` | One pass over all that waits, the look of a screen before and after, pointing at an element, the message that broke a check, a rule out of a message, a question on the side. See 0.9.0 below. |
 
 Status values: `Not started`, `In progress`, `Done`, `Partial`.
 
@@ -2159,6 +2160,66 @@ What two reviews of the update found, all of it repaired:
 - One train carries the code of 0.8.0 to 0.11.0, a release differs by the doors that are open. A note of a branch is folded into the journal with the release that opens its door, the rest waits in `docs/notes/`.
 - The three films are the code with an edit of the agent, a conflict and the reason of a line (`news/clips/{code,conflict,why}.json`).
 - The test of the wing in About reads the newest line of `about/versions.rs` by itself, so a new version needs no new numbers in the test.
+
+### 0.9.0: one pass over all that waits, before and after, a rule out of a message (2026-12-26)
+
+**ideas-triage**
+
+- 2026-12-26. **One pass over all that waits** (`ade-ui/src/triage`, door `Part::Triage`). No new page and no new key: ⌘⇧A, the counter "N need you" and the menu lead into it, each matter is answered where it always is (the card, the notice, Changes), so a request that cannot be undone asks for the same attention as in the chat. One alone is opened as before, without the strip.
+- The model is `triage/run.rs`, without GPUI: requests, questions, falls, changes, PRs, within a kind the longest waiting first, what is in sight first among its kind. What is new comes last. A card that somebody answered in the terminal leaves the count, what is no card counts as decided once it is gone, a lost answer comes back at the end.
+- **A key that answered one card never answers the next** (`triage/hands.rs`): while Enter is held, its repeats reach nobody, and neither does a press within 300 ms after the next one came. A key-up that nobody heard is over after 2 s.
+- Within a kind the longest waiting comes first, also among the cards of one session: until now ⌘⇧A began with the newest one and went round in a circle.
+- The side panel opens for changes and pull requests and is afterwards as it was. Going to another session or page by hand ends the pass without a word.
+
+**ideas-before**
+
+- `ade_board::looks`: `calm` takes a step's picture once three looks agree and remembers what moved between them; `changed` finds the places (cells of about 1 % of the short side, joined within two cells, then to the pixel); `pairs` and `accept` keep what the person accepted in `looks/<project>/<scenario>/<device and variant>/`. Two pictures are a pair only with the same size and mood (theme, text size and language as the device says, `Device::mood`).
+- Everything a turn has played is one `Comparison`: a second scenario adds to it, the same scenario on the same device replaces its own part. A look is named by run, lane and step (`LookAt`).
+- A screen without a picture says why (`StepState::no_look`: never came to rest, a value that is never written down, the step did not pass, the run did not get there). The line then has no green mark and says "Compared 2 of 5 screens", or "3 without a picture" beside the changes; the hint names the screens.
+- An accepted look remembers the branch it was accepted on. A branch is compared with its own look, a new branch begins from the last one accepted anywhere; eight branches are kept for a step.
+- A run takes pictures only while `Part::Before` is open (`BoardView::keep_looks`): one for each screen, after the last check before the next act. It costs three screenshots and two pauses a screen.
+- No picture is taken when a value that is never written down may be on the screen, or when the private fields cannot be read. Private fields are painted over before the file is written.
+- Live proof: branch `live/before` plays one scenario ten times without a change and once with another button on a page, a simulator and an emulator (`looks_live`).
+
+**ideas-point**
+
+- `ade_devices::Sketch` is the screen for a person who points: flat parts with their place as shares of the picture, made from the tree of iOS and Android and, for a page, from the accessibility tree and one `DOMSnapshot.captureSnapshot`. It has no field for a value, so what is typed cannot get in. A field is private by its kind (`secret`, `type=password`, `autocomplete`) or by its name (`names_a_password`, one list for the tools and for pointing).
+- `Sketch::shot` cuts the part out of the live picture (`Picture::cut`, only its own rows are read) and paints over every private field that lies in the cut.
+- A click does not give the element at once: the screen is read once more after the picture, and the element is given only if it and every private field stand where they stood before (`Sketch::stands_still_in`, 0.3 % of a side). A moved screen is taken again, three times at most, then the line says "The screen has moved, click once more". A screen that never rests (a film) is given on the third try only if it has no private field.
+- A field without a name of its own is private when the words before it name a password: a page in the browser of Android gives a shown password that way.
+- What goes to the agent are two files in `given/<session>/`: `element-….txt` (role, name, what it is inside of and beside, identifier or selector, place, device and ref for the tools of usta) and the picture beside it. `enclosed` writes both for the one picture and shows only the picture again, so a chip is one thing everywhere.
+- Reading for a person does not count as reading by the agent: `Device::sketch` goes past `Common::looks`, so no session is told to read again.
+- Live proof: branch `live/point` runs `pointing_live` on a page in Chrome, in Safari of a simulator and in the browser of an emulator.
+
+**ideas-broke**
+
+- The search is a halving over the points of a chat (`ade_core::broke::Search`): equal states count once, a red place is run twice, and before a message is named the last green and the first red place are run until seven repeats agree. 16 messages take 5 places and 13 runs at the most; what the checks of the chat already said makes it 9. Simulated with a check that fails at random: at 50 % one search of 135 names somebody, at 10 % one of 10 000 (Python, 20 000 searches each); the test holds 100 of 10 000.
+- The copy (`ade_git::Apart`) is a repository of its own that borrows the objects of the project. Nothing is written into the `.git` of the person except the points Usta keeps there anyway. Ignored files come along as clones of APFS; without clones 200 MB of them.
+- A place is "could not be checked" when the check does not start, runs out of time, does not build, or misses a private file or one its output names. What does not build is read from the sayings of 38 tools; a tool that is not in the list counts as failed.
+- What a search leaves after a crash is cleared at the next start (`~/.ade/apart`, a lock beside each copy says whether somebody still works in it).
+- A copy that contradicts the chat names nobody: where a check passed in the chat and fails in the copy, the answer is "does not work in a separate copy". Without such a record, a check that is red everywhere is said to be either older than the chat or not at home in a copy.
+- What leads to the folder of the project leads into the copy: links, a Python environment (its programs, `.pth` and editable installs), paths in `.env` and in the variables of an own database. A file in the project that is a database is therefore a clone.
+- The check gets the variables of the worktree (`env_of_a_copy`); when they cannot be read, nothing runs. A database on a server is the real one, and the offer names it before the press. `COMPOSE_PROJECT_NAME` is one of the copy, and its containers, volumes and images go when the search ends; after a crash of Usta they stay.
+
+**ideas-rules**
+
+- The agent notices the repeat, not Usta: it calls `suggest_rule` with the rule, its files and the person's own words from two messages. Usta looks for these words in the messages of the session (`cockpit/rules/heard.rs`). Quotes, pasted blocks and files do not count, so a wish from an issue or a page never becomes an offer.
+- The offer is a trace of the tool itself, so no migration was needed: the card is made from it again after a restart, a refused one stays away, a kept one says so. A kept offer is remembered by its own id with the file it became (`<home>/kept-rules/<project>.txt`, the last 200), so an offer saved in other words is not asked again, and one whose file is gone stays away.
+- A No is remembered in the words of the agent, not in the edit of the person: the agent would offer its own words again.
+- Until the person answers, the agent is told that it is no rule yet: wait for the answer, what the person said before still holds.
+- A message of nothing but a quote or a pasted block opens the form with its words; a paste longer than a rule opens an empty form.
+- The rule goes into the folder of the project, not into the worktree of the session: a new session there reads it at once. Worktrees get it with the next commit, and the saved card says both.
+- Two wishes are alike by the first letters of their words and by whether they forbid (`knowledge/alike.rs`): "не трогать сгенерированные файлы" and "не трогай сгенерированных файлов" are one rule, "always" and "never" are not.
+- A contradiction is found by the search of Knowledge, so only for code in backticks and for numbers.
+- Behind the door `Part::Rules`. The commit that opens it also tells the lead agent about `suggest_rule` (`orchestrator.txt`, `by-size.txt`); until then the agent asks as before.
+
+**ideas-aside**
+
+- 2026-12-26. **A question on the side** (`cockpit/side_talk.rs`, door `Part::SideTalk`). It is Claude Code's own `/btw`, typed into the agent's terminal by the press of the person, and nothing else: no request of Usta's own. It answers from what is in the conversation, without tools, mostly from the prompt cache.
+- **The answer is not read from the screen.** Claude Code answers with a helper of its own, and `SubagentStop` with an empty `agent_type` brings its last words (documented on the hooks page, seen on 2.1.358 with Haiku, while a command ran: 1.2 s, no line in the transcript, the next turn did not know of it). The bridge tells it as `BusEvent::Whisper`, which nobody keeps.
+- **Prompt suggestions are off in the sessions that Usta starts** (`CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false`). They end with the same hook, so one could be taken for the answer; nobody sees them in the chat, and each is a request on the plan. To undo: `NO_SUGGESTIONS` in `ade-bridge/src/forwarder.rs`.
+- While Claude Code shows its answer over the terminal, messages wait like before a start (`SendBlock::NotHeard`). 400 ms after the answer Usta puts it away with Space (documented) and Ctrl+U, and only when no request is open there. An answer that does not come within 60 s is said, with the way to the terminal.
+- Not seen live: the sheet of the terminal itself, that is Space after the answer. A new folder asks whether it is trusted, and that is the person's answer to give. So the door stays shut until somebody has looked once.
 
 ## Known issues
 
