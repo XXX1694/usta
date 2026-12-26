@@ -10,7 +10,7 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Context, ElementId, Entity, Role, TestAppContext, VisualTestContext, px, size};
 
 use super::keys::bind;
-use super::{frame, open_on};
+use super::{frame, open_on, wait_until};
 
 const COMES_IN: Duration = Duration::from_millis(1_200);
 const CONTROLS: [Role; 6] = [
@@ -50,6 +50,14 @@ pub fn opens(
         let toolbox = stage::scene_toolbox();
         stage::set(scene, &shell, toolbox, &bus, cx);
     });
+    if scene == Scene::BoardReport {
+        wait_until(cx, "the report", |cx| {
+            cx.update(|_, cx| {
+                let stage = stage::current(cx).expect("a scene is set");
+                stage.read(cx).is_ready(cx)
+            })
+        });
+    }
     comes_in(cx);
     (shell, cockpit, cx)
 }
