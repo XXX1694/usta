@@ -168,9 +168,8 @@ fn judged(around: &Around) -> Option<&Judged> {
     around.judged.as_deref().filter(|_| is_about_this)
 }
 
-fn that_passed(session: &TaskSession, around: &Around) -> WhichChecks {
-    let judged = judged(around).filter(|judged| judged.decides(session.gate_status));
-    let hold = judged.and_then(|judged| judged.hold.clone());
+fn that_passed(around: &Around) -> WhichChecks {
+    let hold = judged(around).and_then(|judged| judged.hold.clone());
     hold.unwrap_or_else(|| which(&around.turn.passed))
 }
 
@@ -183,7 +182,7 @@ fn proof(session: &TaskSession, around: &Around) -> Option<String> {
     }
     let checked = Checked::of(session, judged(around));
     if checked == Some(Checked::Passed) {
-        return Some(match that_passed(session, around) {
+        return Some(match that_passed(around) {
             WhichChecks::Tests => say::home::tests_passed().to_owned(),
             WhichChecks::One(name) => say::home::check_passed(name),
             WhichChecks::Several => say::home::checks_passed().to_owned(),
@@ -294,7 +293,7 @@ fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
     let checked = Checked::of(session, judged);
     match checked {
         Some(Checked::Passed) if !was_checked_before => {
-            told(Sign::Ready, passed(&that_passed(session, around)))
+            told(Sign::Ready, passed(&that_passed(around)))
         }
         Some(Checked::Unknown) => told(Sign::Ready, say::signal::finished_not_checked()),
         _ if was_left_unchecked => told(Sign::Ready, say::signal::finished_not_checked()),
