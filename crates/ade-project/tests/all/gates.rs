@@ -244,6 +244,7 @@ async fn a_check_that_leaves_a_process_behind_still_ends_and_long_output_keeps_i
     let missing = run(
         "/no/such/shell",
         folder.path(),
+        &[],
         &gates(&[("x", "true")]),
         |_| {},
     )
@@ -295,7 +296,7 @@ fn a_check_runs_when_usta_itself_has_a_terminal() {
         } else {
             SHELL
         };
-        let report = runtime.block_on(run(shell, folder.path(), &wanted, |_| {}));
+        let report = runtime.block_on(run(shell, folder.path(), &[], &wanted, |_| {}));
         assert_eq!(report.checked[0].outcome, Outcome::Failed(Some(3)));
         assert!(report.checked[0].output.contains("RAN"));
         println!("{RAN}");
