@@ -395,6 +395,21 @@ class Trial:
             self.window.says("key cmd-q")
         self.until(what, lambda: self.process.poll() is not None and not self.window.is_open())
 
+    def shows_the_switch(self):
+        self.window.does("click id:bar-settings")
+        for width, height in [(1440, 900), (880, 640)]:
+            self.window.does(f"resize {width} {height}")
+            self.window.does("wait 300")
+            found = self.window.says("find id:settings-updates-itself").get("elements") or []
+            if not found:
+                self.fails("the switch stands in Settings")
+            below = found[0]["bounds"]["y"] - height / 2
+            self.window.does(f"scroll {width * 0.6:.0f} {height / 2:.0f} 0 {-below:.0f}")
+            self.window.does("wait 300")
+            self.window.does(f"screenshot {self.pictures / f'{self.tongue}-switch-{width}.png'}")
+        self.window.does("resize 1440 900")
+        self.told("the switch stands in Settings")
+
     def goes_by_itself(self):
         good = self.image("good", NEW, IDENTITY)
         self.app(self.place, OLD, IDENTITY)
@@ -404,9 +419,7 @@ class Trial:
         self.until("the old Usta is open", self.window.is_open)
         self.shows("ready")
         self.shoot("ready-by-itself")
-        self.window.does("click id:bar-settings")
-        self.window.does("scroll 900 450 0 -200000")
-        self.shoot("settings")
+        self.shows_the_switch()
         loads = [line for line in self.page.asked if IMAGE in line]
         if len(loads) != 1 or self.build() != OLD:
             self.fails(f"it came once and nothing is changed yet: {loads}, {self.build()}")
