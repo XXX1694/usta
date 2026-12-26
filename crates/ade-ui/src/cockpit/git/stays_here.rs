@@ -23,6 +23,7 @@ const SECRETS: [&str; 10] = [
 const SHORT_SECRETS: [&str; 8] = [
     "pwd", "key", "keys", "apikey", "token", "tokens", "pin", "bearer",
 ];
+const SIGN_INS: [&str; 2] = ["login", "логин"];
 const LETTERS_OF_A_WORD: usize = 24;
 const PARTS_OF_A_HOST: usize = 3;
 const ENDS_OF_AN_ADDRESS: [&str; 17] = [
@@ -38,6 +39,12 @@ pub(super) fn stays_here(line: &str) -> bool {
         || line.contains(SCHEME)
         || scrubbed(line) != line
         || line.split_whitespace().any(tells)
+}
+
+pub(super) fn names_a_sign_in(line: &str) -> bool {
+    let line = line.to_lowercase();
+    let mut words = line.split(|letter: char| !letter.is_alphanumeric());
+    words.any(|word| SIGN_INS.iter().any(|sign_in| word.starts_with(sign_in)))
 }
 
 fn tells(word: &str) -> bool {

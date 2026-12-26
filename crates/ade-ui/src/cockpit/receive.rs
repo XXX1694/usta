@@ -5,7 +5,8 @@ use super::{Change, Cockpit};
 use crate::motion::now;
 
 impl Cockpit {
-    pub fn receive(&mut self, batch: Vec<BusRecv>, cx: &mut Context<Self>) {
+    pub fn receive(&mut self, mut batch: Vec<BusRecv>, cx: &mut Context<Self>) {
+        self.signs_own_words(&mut batch, cx);
         let mut changes = Vec::new();
         let busy = self.terminals.read(cx).busy_sessions(cx);
         self.state.protect(

@@ -41,6 +41,7 @@ impl Cockpit {
         self.store = Some(store);
         self.lends_the_rulebook();
         self.read_unsent(cx);
+        self.recalls_own_words(cx);
         self.read_the_ports(cx);
         self.read_the_bases(cx);
         self.hydrate_pins(cx);

@@ -47,6 +47,7 @@ mod phone_race;
 mod private;
 mod prompts;
 mod proof_since;
+mod proof_writes;
 mod readiness;
 mod replay;
 mod reported_late;

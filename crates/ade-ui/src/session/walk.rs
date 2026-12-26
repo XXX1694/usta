@@ -9,9 +9,10 @@ use gpui_kit::{
 
 use super::SessionView;
 use super::crew::Part;
-use super::items::{body_of, is_a_word_to_go_on};
+use super::items::body_of;
 use super::pages::Place;
 use super::prompt;
+use crate::cockpit::is_said_by_usta;
 use crate::detail::has_detail;
 use crate::ids;
 use crate::tokens::{size, space};
@@ -77,7 +78,7 @@ impl SessionView {
         };
         let mut stops = Vec::new();
         for (ix, item) in timeline.items().iter().enumerate() {
-            let is_said = matches!(item, TimelineItem::Prompt(it) if !is_a_word_to_go_on(it));
+            let is_said = matches!(item, TimelineItem::Prompt(it) if !is_said_by_usta(it));
             if !is_stop(item) && !is_said {
                 continue;
             }

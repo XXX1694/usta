@@ -2,7 +2,7 @@ use ade_core::{TimelineItem, TracePayload};
 use gpui_kit::{Context, Window};
 
 use super::SessionView;
-use crate::trouble::GO_ON;
+use crate::cockpit::is_said_by_usta;
 
 pub(super) struct Recall {
     back: usize,
@@ -76,8 +76,8 @@ impl SessionView {
             .iter()
             .rev()
             .filter_map(|item| match item {
+                TimelineItem::Prompt(event) if is_said_by_usta(event) => None,
                 TimelineItem::Prompt(event) => match &event.payload {
-                    TracePayload::Text { text } if text == GO_ON => None,
                     TracePayload::Text { text } => Some(text.clone()),
                     _ => None,
                 },

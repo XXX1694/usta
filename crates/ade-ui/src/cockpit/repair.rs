@@ -124,16 +124,18 @@ impl Cockpit {
             .session(id)
             .and_then(|session| session.trouble.as_ref())
             .is_some_and(|trouble| trouble.cause.is_read_at_the_start());
-        if runs && !has_an_old_sign_in {
-            return match self.send_prompt_to(id, GO_ON, cx) {
-                true => Going::Sent,
-                false => Going::Nowhere,
-            };
+        let comes_back = self.returns(id);
+        self.goes_on_by_a_press(id);
+        let going = match runs && !has_an_old_sign_in {
+            true if self.send_prompt_to(id, GO_ON, cx) => Going::Sent,
+            false if self.start_over(id, window, cx) => Going::Returning,
+            _ => Going::Nowhere,
+        };
+        let is_said = going == Going::Sent || going == Going::Returning && comes_back;
+        if !is_said {
+            self.state.own_words.went_nowhere(id);
         }
-        match self.start_over(id, window, cx) {
-            true => Going::Returning,
-            false => Going::Nowhere,
-        }
+        going
     }
 
     pub fn start_over(

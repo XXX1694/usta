@@ -1,25 +1,30 @@
 use ade_core::SessionId;
 use ade_words as say;
-use gpui_kit::component::ActiveTheme;
-use gpui_kit::component::input::{Escape, Input, MoveDown};
-use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::button::Button;
+use gpui_kit::component::input::{Escape, MoveDown, Textarea};
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{App, Context, TestSupportExt, div};
 
-use super::footer::quiet;
 use crate::cockpit::GitView;
 use crate::ids;
 use crate::panel::Panel;
 use crate::shortcuts::FocusComposer;
-use crate::tokens::{Type, review, size, space, width};
-use crate::widgets::plain;
+use crate::tokens::{Type, press, size};
+use crate::words::Words as _;
+
+fn has_lines_below(panel: &Panel, cx: &App) -> bool {
+    let message = panel.review.message.read(cx);
+    let written = message.value();
+    written.contains('\n') && message.cursor() < written.len()
+}
 
 pub(super) fn message(panel: &Panel, cx: &Context<Panel>) -> impl IntoElement + use<> {
     let line = match panel.review.writes {
         true => cx.theme().ring,
         false => cx.theme().input,
     };
-    let field = Input::new(&panel.review.message)
+    let field = Textarea::new(&panel.review.message)
         .aria_label(say::panel::commit_message())
         .appearance(false)
         .type_body();
@@ -33,6 +38,9 @@ pub(super) fn message(panel: &Panel, cx: &Context<Panel>) -> impl IntoElement + 
             window.dispatch_action(Box::new(FocusComposer), cx);
         })
         .capture_action(cx.listener(|panel, _: &MoveDown, window, cx| {
+            if has_lines_below(panel, cx) {
+                return;
+            }
             window.focus(panel.review.walk.focus(), cx);
             cx.stop_propagation();
             cx.notify();
@@ -41,27 +49,18 @@ pub(super) fn message(panel: &Panel, cx: &Context<Panel>) -> impl IntoElement + 
         .test_support()
 }
 
-pub(super) fn body_of_the_commit(
+pub(super) fn offers_the_request(
     panel: &Panel,
     session: SessionId,
     view: &GitView,
-    cx: &App,
+    cx: &Context<Panel>,
 ) -> Option<impl IntoElement + use<>> {
     let is_on_its_way = panel.message_on_its_way(session, cx).is_some();
     let is_asked = !view.files.is_empty() && !is_on_its_way;
-    let body = SharedString::from(panel.commit_body(cx).filter(|_| is_asked)?);
-    let whole = body.clone();
-    let line = quiet(body.clone(), cx)
-        .id(ids::CHANGES_BODY)
-        .aria_label(body)
-        .pt(space::S2)
-        .line_clamp(review::BODY_LINES)
-        .tooltip(move |window, cx| {
-            let whole = whole.clone();
-            let page = move |_: &mut Window, _: &mut App| {
-                div().max_w(width::TOAST).child(plain(whole.clone()))
-            };
-            Tooltip::element(page).build(window, cx)
-        });
-    Some(line.test_support())
+    panel.message_with_the_request(cx).filter(|_| is_asked)?;
+    let add = Button::new(ids::CHANGES_ADD_THE_REQUEST)
+        .label(say::panel::add_the_request())
+        .word(cx.theme().muted_foreground, cx)
+        .on_click(cx.listener(|panel, _, window, cx| panel.add_the_request(window, cx)));
+    Some(h_flex().ml(-press::PAD).child(add))
 }
