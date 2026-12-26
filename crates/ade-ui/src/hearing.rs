@@ -8,7 +8,7 @@ use ade_bridge::{Bridge, Forwarder, Installer};
 use ade_core::EventBus;
 use ade_host::Link;
 use ade_mcp::Toolbox;
-use gpui_kit::{App, Entity};
+use gpui_kit::{App, Context, Entity};
 use tokio::runtime::Handle;
 
 use crate::cockpit::Cockpit;
@@ -65,6 +65,14 @@ impl Ear {
     }
 }
 
+fn looks_around(cockpit: &mut Cockpit, cx: &mut Context<Cockpit>) {
+    cockpit.probe_devices(cx);
+    cockpit.may_ask_docker(cx);
+    if let Some(home) = std::env::home_dir() {
+        cockpit.may_read_servers(home, cx);
+    }
+}
+
 fn settle_at_the_host(
     cockpit: &Entity<Cockpit>,
     host: &Arc<Link>,
@@ -83,7 +91,7 @@ fn settle_at_the_host(
         cockpit.hears(host.falls(), cx);
         cockpit.use_hooks(installer, cx);
         cockpit.use_tools(toolbox, server, cx);
-        cockpit.probe_devices(cx);
+        looks_around(cockpit, cx);
         cockpit.queue_lives_at(Arc::clone(host), cx);
     });
 }
@@ -117,11 +125,7 @@ pub fn settle(
                 cockpit.lets_agents_in(address, cx);
                 cockpit.use_hooks(installer, cx);
                 cockpit.use_tools(toolbox, server, cx);
-                cockpit.probe_devices(cx);
-                cockpit.may_ask_docker(cx);
-                if let Some(home) = std::env::home_dir() {
-                    cockpit.may_read_servers(home, cx);
-                }
+                looks_around(cockpit, cx);
             });
         }
         Err(problem) => {

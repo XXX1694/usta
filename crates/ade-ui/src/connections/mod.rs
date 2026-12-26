@@ -162,6 +162,10 @@ impl Connections {
         self.finds = Some(Arc::new(Tools::on_this_mac));
     }
 
+    pub fn can_look_around(&self) -> bool {
+        self.finds.is_some()
+    }
+
     pub fn use_tools(&mut self, finds: FindsTools) {
         self.finds = Some(finds);
     }

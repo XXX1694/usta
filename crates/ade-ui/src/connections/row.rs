@@ -76,7 +76,11 @@ pub(super) fn of_a_tool(tool: Tool, connections: &Connections, way_in: Option<Wa
     match reach {
         None => Told {
             unseen: Some(say::connections::not_checked()),
-            ..told(None, None, Some(Way::Look))
+            ..told(
+                None,
+                None,
+                connections.can_look_around().then_some(Way::Look),
+            )
         },
         Some(Reach::Connected(account)) => {
             let account = Some(account.clone()).filter(|account| !account.is_empty());
@@ -220,9 +224,12 @@ mod tests {
 
     #[test]
     fn before_a_check_nothing_is_claimed() {
-        let connections = Connections::default();
+        let mut connections = Connections::default();
         let github = of_a_tool(Tool::GitHub, &connections, None);
         assert_eq!((github.aside, github.unseen), (None, Some("not checked")));
+        assert_eq!(github.way, None, "no button that does nothing");
+        connections.may_look_around();
+        let github = of_a_tool(Tool::GitHub, &connections, None);
         assert_eq!(github.way, Some(Way::Look), "the row leads somewhere");
         let github = of_a_tool(Tool::GitHub, &connections, Some(WayIn::SignIn));
         assert_eq!(github.aside.as_deref(), Some("Sign in needed"));
