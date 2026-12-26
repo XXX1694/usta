@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use ade_lsp::{Mistake, Weight};
 use ade_ui::ids;
-use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{TestAppContext, px, size};
+use gpui_kit::base::test_support::texts;
+use gpui_kit::{ElementId, TestAppContext, px, size};
 
 use crate::editor_page::{Bench, bench};
 use crate::support::frame;
@@ -53,6 +53,14 @@ impl Bench<'_> {
         marks.len()
     }
 
+    fn has_drawn_the_chat(&mut self) -> bool {
+        let parts = [ids::PANEL_TABS, ids::COMPOSER, ids::SESSION_TIMELINE];
+        let parts = parts.map(ElementId::from);
+        let drawn = self.cx.update(|window, _| texts(window));
+        let mut paths = drawn.iter().map(|text| text.path());
+        paths.any(|path| parts.iter().any(|part| path.contains(part)))
+    }
+
     fn is_quiet(&mut self) {
         self.cx.executor().advance_clock(REST);
         frame(self.cx);
@@ -93,16 +101,14 @@ fn the_chat_beside_the_code_rests_while_a_person_types(cx: &mut TestAppContext) 
         cockpit.open_at(path.clone(), None, cx);
     });
     pass(UNTIL_IT_HAS_ENTERED, bench.cx);
-    let sees = |bench: &mut Bench<'_>, id: &'static str| {
-        bench.cx.update(|window, _| window.try_find(id).is_some())
-    };
-    assert!(sees(&mut bench, ids::COMPOSER), "the chat is there");
+    frame(bench.cx);
+    assert!(bench.has_drawn_the_chat(), "a full redraw");
     bench.cx.simulate_input("a");
     bench.cx.simulate_input("b");
-    assert!(sees(&mut bench, ids::CODE_PAGE), "the page was drawn");
-    assert!(!sees(&mut bench, ids::COMPOSER), "the chat was not");
+    assert_eq!(bench.text(), format!("ab{LINE}"));
+    assert!(!bench.has_drawn_the_chat(), "it was replayed");
     let panel = shell.read_with(bench.cx, |shell, _| shell.panel().clone());
     panel.update(bench.cx, |_, cx| cx.notify());
     bench.cx.run_until_parked();
-    assert!(sees(&mut bench, ids::COMPOSER));
+    assert!(bench.has_drawn_the_chat());
 }
