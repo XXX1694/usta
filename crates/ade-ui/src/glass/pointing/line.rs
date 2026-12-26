@@ -9,7 +9,7 @@ use super::Pointing;
 use crate::glass::Screen;
 use crate::ids;
 use crate::key_caps::caps;
-use crate::tokens::{Type, press, size, space};
+use crate::tokens::{Type, size, space};
 use crate::widgets::dot;
 use crate::words::Words as _;
 
