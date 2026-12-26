@@ -279,10 +279,11 @@ impl Cockpit {
     }
 
     pub fn neighbour_in_the_same_files(&self, id: SessionId) -> Option<(SessionId, &str)> {
-        let session = self.state.session(id)?;
+        let is_here = |known: &&Arc<TaskSession>| works_there(known) || known.was_let_go();
+        let session = self.state.session(id).filter(is_here)?;
         let is_beside = |other: &&Arc<TaskSession>| {
             let is_another = other.id != id && other.project_root == session.project_root;
-            is_another && !self.sharing.dismissed.contains(&(id, other.id))
+            is_another && is_here(other) && !self.sharing.dismissed.contains(&(id, other.id))
         };
         let mut beside = self.state.sessions().iter().filter(is_beside);
         beside.find_map(|other| {
