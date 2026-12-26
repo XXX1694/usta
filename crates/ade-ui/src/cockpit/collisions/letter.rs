@@ -31,7 +31,7 @@ fn in_one_folder(title: &str, files: &[&Met]) -> String {
         true => asks,
         false => format!(
             "{asks} {}",
-            say::collide::letter_both_changed(&listed(files))
+            say::collide::letter_both_changed(listed(files))
         ),
     }
 }
