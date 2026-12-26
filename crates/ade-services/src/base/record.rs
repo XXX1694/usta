@@ -33,8 +33,15 @@ fn file_of(copy: &Path) -> PathBuf {
 
 impl Record {
     pub(crate) fn of(copy: &Path) -> Option<Self> {
-        let text = fs::read_to_string(file_of(copy)).ok()?;
-        serde_json::from_str(&text).ok()
+        Self::read(copy).ok().flatten()
+    }
+
+    pub(crate) fn read(copy: &Path) -> io::Result<Option<Self>> {
+        match fs::read_to_string(file_of(copy)) {
+            Ok(text) => Ok(Some(serde_json::from_str(&text)?)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
     }
 
     pub(crate) fn writes(&self, copy: &Path) -> io::Result<()> {

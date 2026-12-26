@@ -238,6 +238,7 @@ dependencies = [
  "ade-core",
  "ade-git",
  "ade-project",
+ "ade-services",
  "ade-terminal",
  "ade-words",
  "axum",

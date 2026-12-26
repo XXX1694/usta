@@ -149,6 +149,13 @@ $more"
   *'failed on PR'*)
     if [ -x '@ROOT@/mends' ]; then
       '@ROOT@/mends' >> '@ROOT@/mended' 2>&1
+    elif [ -e '@ROOT@/leaves-now' ]; then
+      exit 3
+    elif [ -e '@ROOT@/runs-out' ]; then
+      plan 100 1200
+      fails rate_limit "You've hit your session limit"
+      menu
+      continue
     elif [ ! -e '@ROOT@/gives-up' ]; then
       echo "$text" >> kept.txt
       git add kept.txt

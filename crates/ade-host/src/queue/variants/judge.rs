@@ -5,7 +5,7 @@ use ade_core::{
     GroupState, Judging, ProjectId, Store, TaskCheck, VariantCheck, VariantChecks, VariantGroupId,
     WhatIsJudged,
 };
-use ade_project::gates::{self, Report, Where};
+use ade_project::gates::{self, Report};
 use ade_project::{Approvals, Gates};
 use tokio::sync::mpsc::UnboundedSender;
 use tokio::task::spawn_blocking;
@@ -82,9 +82,7 @@ impl Work {
                 (Ok(_), None) => VariantChecks::FolderGone,
                 (Ok(gates), Some(folder)) => {
                     self.is_at(*no, WhatIsJudged::Checks);
-                    let shell = &self.shell;
-                    let at = Where { shell, folder, env };
-                    told_by(gates::run_with(at, gates, |_| {}).await)
+                    told_by(gates::run(&self.shell, folder, env, gates, |_| {}).await)
                 }
             };
             self.says(News::Checked(self.group, *no, checks));

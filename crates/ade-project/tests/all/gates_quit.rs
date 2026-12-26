@@ -28,7 +28,7 @@ async fn quitting_ends_running_checks_and_starts_no_more() {
         Check::new("hang", "sleep 60 & echo $! > child.pid; wait"),
         Check::new("next", "touch next.txt"),
     ]);
-    let checking = tokio::spawn(async move { run("/bin/sh", &path, &plan, |_| {}).await });
+    let checking = tokio::spawn(async move { run("/bin/sh", &path, &[], &plan, |_| {}).await });
     let written = folder.path().join("child.pid");
     let child = loop {
         let pid = std::fs::read_to_string(&written).unwrap_or_default();
