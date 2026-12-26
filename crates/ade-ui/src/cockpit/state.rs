@@ -63,6 +63,7 @@ pub struct CockpitState {
     pub(super) left_open: LeftOpen,
     pub(super) moods: HashMap<SessionId, PrMood>,
     pub(super) fell: HashSet<SessionId>,
+    pub(super) asks: HashSet<SessionId>,
     runs_since: DateTime<Utc>,
     queue: Queued,
     ways: Ways,

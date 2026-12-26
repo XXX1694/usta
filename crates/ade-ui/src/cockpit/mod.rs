@@ -355,6 +355,7 @@ impl Cockpit {
                     this.keep_up_with_the_prs(cx);
                     this.lines.forget();
                     this.sees_what_fell();
+                    this.sees_who_asks();
                 }),
                 setups,
             ],

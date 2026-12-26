@@ -58,6 +58,7 @@ impl SessionView {
         let is_alone = !view.sidebar_shown() && !bar::is_shown(view, cx);
         let status = match status == AgentStatus::ReadyForReview && has_fallen(session, view) {
             true => AgentStatus::GateFailed,
+            false if view.asks_at_rest(id) => AgentStatus::Idle,
             false => status,
         };
         let beside = self.sheet().annotated() && view.sidebar_shown();

@@ -127,6 +127,10 @@ ru = "тесты"
 en = "Answered, no files changed"
 ru = "Ответил без правок"
 
+[asks_you]
+en = "Asks you"
+ru = "Спрашивает вас"
+
 [not_started]
 en = "Not started"
 ru = "Не начато"

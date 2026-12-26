@@ -7,6 +7,7 @@ use ade_core::{
 };
 use chrono::{DateTime, Utc};
 
+use super::question::ends_with_a_question;
 use crate::trouble::GO_ON;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -21,6 +22,7 @@ pub enum Files {
 pub struct Turn {
     pub files: Files,
     pub has_run_something: bool,
+    pub ends_with_a_question: bool,
     pub asked_at: Option<DateTime<Utc>>,
     pub passed: Vec<String>,
     pub failed: Vec<String>,
@@ -30,6 +32,14 @@ impl Turn {
     pub fn of(timeline: &Timeline) -> Self {
         let mut turn = Self::default();
         let mut has_edited = false;
+        let mut last = timeline.items().iter().rev();
+        let last = last.find(|item| !matches!(item, TimelineItem::Gate(_)));
+        if let Some(TimelineItem::Text(event)) = last {
+            turn.ends_with_a_question = match &event.payload {
+                TracePayload::Text { text } => ends_with_a_question(text),
+                _ => ends_with_a_question(&event.said()),
+            };
+        }
         for item in timeline.items().iter().rev() {
             match item {
                 TimelineItem::Prompt(event) => {
