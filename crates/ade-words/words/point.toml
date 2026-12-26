@@ -22,6 +22,14 @@ ru = "Щёлкните по элементу, Esc — выйти"
 en = "Reading the screen"
 ru = "Читает экран"
 
+[taking_the_element]
+en = "Taking its picture"
+ru = "Снимает элемент"
+
+[screen_has_moved]
+en = "The screen has moved, click once more"
+ru = "Экран сдвинулся, щёлкните ещё раз"
+
 [screen_was_not_read]
 en = "The screen could not be read"
 ru = "Экран не прочитан"

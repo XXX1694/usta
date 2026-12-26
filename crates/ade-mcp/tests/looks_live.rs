@@ -18,6 +18,7 @@ const TIMES: usize = 10;
 const PATIENCE: Duration = Duration::from_secs(600);
 const LOOKS_EVERY: Duration = Duration::from_millis(300);
 const SHOTS: &str = "USTA_SHOTS";
+const BRANCH: &str = "main";
 const RED: &str = "#c81e1e";
 const BLUE: &str = "#1e3cc8";
 const COVER: [u8; 3] = [128, 128, 128];
@@ -98,7 +99,7 @@ impl Bench {
     }
 
     fn only_pair(&self, run: &RunState) -> Pair {
-        let mut pairs = pairs(run, &self.accepted);
+        let mut pairs = pairs(run, &self.accepted, BRANCH);
         assert_eq!(pairs.len(), 1, "one screen: {pairs:?}");
         pairs.remove(0)
     }
@@ -109,6 +110,11 @@ impl Bench {
         };
         std::fs::create_dir_all(&folder).unwrap();
         let read = |file: &Path| image::open(file).unwrap().into_rgb8();
+        let raw = |when: &str| folder.join(format!("raw-{}-{name}-{when}.png", self.platform));
+        std::fs::copy(&pair.after.file, raw("after")).unwrap();
+        if let Some(before) = &pair.before {
+            std::fs::copy(&before.file, raw("before")).unwrap();
+        }
         let before = pair.before.as_ref().map(|look| read(&look.file));
         let places = match &pair.stands {
             Stands::Changed(places) => places.clone(),
@@ -166,7 +172,7 @@ fn nothing_ten_times_and_then_the_button(platform: &str, device: &str) {
         "{platform}: mood {:?}, moves {:?}",
         pair.after.mood, pair.after.moves
     );
-    accept(&first, &pair, &bench.accepted).unwrap();
+    accept(&first, &pair, &bench.accepted, BRANCH).unwrap();
 
     let mut seen = Vec::new();
     for time in 1..=TIMES {

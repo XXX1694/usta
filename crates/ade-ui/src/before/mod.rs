@@ -2,26 +2,29 @@ mod acts;
 mod face;
 mod hem;
 mod large;
+mod line;
 mod load;
 
 use std::sync::Arc;
 
-use ade_board::{Pair, Stands};
 use ade_core::SessionId;
 use ade_words as say;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, FocusHandle, RenderImage, Subscription, Task};
 
-use crate::cockpit::{Cockpit, Comparison};
+use crate::cockpit::{Cockpit, Comparison, Judged, LookAt};
 use crate::glass::Hung;
 use hem::Hem;
 
 pub(crate) use large::open_large;
+pub(crate) use line::line_of;
+
+const CHECK: &str = "Check: ";
 
 pub struct Judging {
     cockpit: Entity<Cockpit>,
     session: SessionId,
-    at: Option<usize>,
+    at: Option<LookAt>,
     hem: Hem,
     hung: Hung,
     prints: Option<Prints>,
@@ -32,8 +35,7 @@ pub struct Judging {
 }
 
 struct Prints {
-    run: String,
-    of: usize,
+    of: LookAt,
     before: Option<Arc<RenderImage>>,
     after: Option<Arc<RenderImage>>,
 }
@@ -41,6 +43,18 @@ struct Prints {
 pub struct AllJudged;
 
 impl EventEmitter<AllJudged> for Judging {}
+
+fn step_told(step: &str) -> String {
+    let step = step.strip_prefix(CHECK).unwrap_or(step);
+    say::again(step).into_owned()
+}
+
+fn beside(comparison: &Comparison, judged: &Judged) -> Vec<LookAt> {
+    let row = comparison.open();
+    row.filter(|other| other.is_on_the_device_of(judged))
+        .map(Judged::at)
+        .collect()
+}
 
 impl Judging {
     pub fn new(cockpit: Entity<Cockpit>, session: SessionId, cx: &mut Context<Self>) -> Self {
@@ -81,13 +95,19 @@ impl Judging {
         cockpit.looks_of(session).cloned()
     }
 
-    pub fn pair(&self, cx: &App) -> Option<Pair> {
+    fn judged(&self, comparison: &Comparison) -> Option<Judged> {
+        comparison.find(self.at.as_ref()?).cloned()
+    }
+
+    fn shown(&self, cx: &App) -> Option<(Arc<Comparison>, Judged)> {
         let comparison = self.comparison(cx)?;
-        Some(comparison.judged.get(self.at?)?.pair.clone())
+        let judged = self.judged(&comparison)?;
+        Some((comparison, judged))
     }
 
     pub fn is_drawn(&self) -> bool {
-        self.prints.is_some()
+        let of = self.prints.as_ref().map(|prints| &prints.of);
+        of.is_some() && of == self.at.as_ref()
     }
 
     pub fn share(&self) -> f32 {
@@ -98,43 +118,32 @@ impl Judging {
         let Some(comparison) = self.comparison(cx) else {
             return;
         };
-        let is_still_open = |at: &usize| {
-            let judged = comparison.judged.get(*at);
-            judged.is_some_and(crate::cockpit::Judged::is_open)
-        };
-        let is_this_run = self
-            .prints
-            .as_ref()
-            .is_none_or(|prints| prints.run == comparison.run.id);
-        if is_this_run && self.at.as_ref().is_some_and(is_still_open) {
+        let known = self.judged(&comparison);
+        if known.as_ref().is_some_and(Judged::is_open) {
             return;
         }
-        let was = self.at.take().filter(|_| is_this_run);
-        let lane = was.and_then(|at| Some(comparison.judged.get(at)?.pair.lane));
-        let mut same_lane = comparison
-            .open()
-            .filter(|at| Some(comparison.judged[*at].pair.lane) == lane);
-        match same_lane.next().or(comparison.open().next()) {
+        let same_device = known.and_then(|known| beside(&comparison, &known).into_iter().next());
+        match same_device.or_else(|| comparison.open().next().map(Judged::at)) {
             Some(next) => self.goes_to(next, cx),
             None => {
+                self.at = None;
                 cx.emit(AllJudged);
                 cx.notify();
             }
         }
     }
 
-    fn goes_to(&mut self, at: usize, cx: &mut Context<Self>) {
+    fn goes_to(&mut self, at: LookAt, cx: &mut Context<Self>) {
         self.at = Some(at);
         self.loads(cx);
         cx.notify();
     }
 
     fn loads(&mut self, cx: &mut Context<Self>) {
-        let Some((comparison, at)) = self.comparison(cx).zip(self.at) else {
+        let Some((_, judged)) = self.shown(cx) else {
             return;
         };
-        let run = comparison.run.id.clone();
-        let pair = comparison.judged[at].pair.clone();
+        let (of, pair) = (judged.at(), judged.pair);
         let rests = hem::over_the_change(&pair);
         let files = (pair.before.map(|look| look.file), pair.after.file);
         let read = cx.background_spawn(async move {
@@ -149,12 +158,7 @@ impl Judging {
             this.update(cx, |this, cx| {
                 this.let_the_prints_go(cx);
                 this.hem.sweeps_to(rests, cx);
-                this.prints = Some(Prints {
-                    run,
-                    of: at,
-                    before,
-                    after,
-                });
+                this.prints = Some(Prints { of, before, after });
                 cx.notify();
             })
             .ok();
@@ -170,36 +174,14 @@ impl Judging {
     }
 
     fn steps(&mut self, by: isize, cx: &mut Context<Self>) {
-        let Some((comparison, at)) = self.comparison(cx).zip(self.at) else {
+        let Some((comparison, judged)) = self.shown(cx) else {
             return;
         };
-        let lane = comparison.judged[at].pair.lane;
-        let row = comparison.open();
-        let row: Vec<usize> = row
-            .filter(|it| comparison.judged[*it].pair.lane == lane)
-            .collect();
+        let (row, at) = (beside(&comparison, &judged), judged.at());
         let here = row.iter().position(|known| *known == at);
         let next = here.and_then(|here| row.get(here.checked_add_signed(by)?));
         if let Some(next) = next {
-            self.goes_to(*next, cx);
+            self.goes_to(next.clone(), cx);
         }
-    }
-}
-
-pub(crate) fn line_of(comparison: &Comparison) -> (String, bool) {
-    let open: Vec<&Stands> = comparison
-        .open()
-        .map(|at| &comparison.judged[at].pair.stands)
-        .collect();
-    let count = |is: fn(&Stands) -> bool| open.iter().filter(|stands| is(stands)).count();
-    let changed = count(|stands| matches!(stands, Stands::Changed(_)));
-    let first = count(|stands| *stands == Stands::First);
-    let is_accepted = comparison.judged.iter().any(|judged| judged.is_accepted);
-    match (changed, first, open.len()) {
-        (0, 0, 0) if is_accepted => (say::before::accepted().to_owned(), true),
-        (0, 0, 0) => (say::before::looks_same().to_owned(), true),
-        (0, 0, _) => (say::before::not_alike_short().to_owned(), false),
-        (0, first, _) => (say::before::first_looks(first), false),
-        (changed, _, _) => (say::before::screens_changed(changed), false),
     }
 }

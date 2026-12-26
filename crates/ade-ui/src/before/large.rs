@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -52,22 +50,18 @@ pub(crate) fn open_large(judging: &Entity<Judging>, window: &mut Window, cx: &mu
 
 impl Render for Large {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let known = {
-            let judging = self.judging.read(cx);
-            judging.comparison(cx).zip(judging.pair(cx))
-        };
-        let Some((comparison, pair)) = known else {
+        let known = self.judging.read(cx).shown(cx);
+        let Some((comparison, judged)) = known else {
             return div().into_any_element();
         };
-        let run = Arc::clone(&comparison.run);
         let (picture, words) = self.judging.update(cx, |judging, cx| {
             (
-                judging.picture(&run, &pair, window, cx),
-                judging.words(&comparison, &pair, None, cx),
+                judging.picture(&judged, window, cx),
+                judging.words(&comparison, &judged, None, cx),
             )
         });
         let picture = div().h_full().min_w_0().child(picture);
-        let picture = match is_a_page(&run, &pair) {
+        let picture = match is_a_page(&judged) {
             true => picture.flex_1(),
             false => {
                 let room = window.viewport_size().height - shelf::LARGE_EDGE * 2.;
@@ -85,7 +79,7 @@ impl Render for Large {
                     .min_w_0()
                     .truncate()
                     .type_running_head()
-                    .child(SharedString::from(comparison.run.scenario.clone())),
+                    .child(SharedString::from(judged.run.scenario.clone())),
             )
             .child(
                 Button::new(ids::LOOK_CLOSE)

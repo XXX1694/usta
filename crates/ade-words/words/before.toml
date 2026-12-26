@@ -73,3 +73,13 @@ ru = "Вид не сохранён"
 [pictures_are_gone]
 en = "The pictures of this run are gone"
 ru = "Снимков этого прогона больше нет"
+
+[compared]
+with = ["n", "all"]
+en = "Compared {n} of {all} screens"
+ru = "Сравнено экранов: {n} из {all}"
+
+[without_a_picture]
+with = ["n"]
+en = "{n} without a picture"
+ru = "{n} без снимка"
