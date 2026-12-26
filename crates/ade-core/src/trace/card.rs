@@ -48,6 +48,10 @@ impl TraceEvent {
 
     pub fn is_left_open(&self) -> bool {
         let is_a_request = matches!(self.payload, TracePayload::Permission { .. });
-        self.awaits_user() || is_a_request && self.settled_by() == Some(Settled::Sent)
+        self.awaits_user() || is_a_request && self.is_not_proven()
+    }
+
+    pub fn is_not_proven(&self) -> bool {
+        matches!(self.settled_by(), Some(Settled::Sent | Settled::Runs))
     }
 }

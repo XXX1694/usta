@@ -13,6 +13,7 @@ use crate::cockpit::Cockpit;
 use crate::ids;
 use crate::pulse::in_time;
 use crate::tokens::{Type, motion, press, space, width};
+use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
 const ALL_DOTS: &str = "…";
@@ -28,6 +29,7 @@ pub(super) struct Told {
     pub(super) headline: String,
     pub(super) quiet: Vec<String>,
     pub(super) act: Option<(&'static str, Do)>,
+    pub(super) is_shut: bool,
 }
 
 pub(super) fn clock(at: DateTime<Utc>) -> String {
@@ -39,6 +41,19 @@ fn of(headline: impl Into<String>, quiet: &[&str], act: Option<(&'static str, Do
         headline: headline.into(),
         quiet: quiet.iter().map(|line| (*line).to_owned()).collect(),
         act,
+        is_shut: false,
+    }
+}
+
+fn leaves(is_busy: bool, told: Told) -> Told {
+    let label = match is_busy {
+        true => say::phone::disconnect_after(),
+        false => say::phone::disconnect(),
+    };
+    Told {
+        act: Some((label, Do::Disconnect)),
+        is_shut: is_busy,
+        ..told
     }
 }
 
@@ -54,10 +69,16 @@ pub(super) fn told(stand: &Stand, title: &str) -> Told {
             &[],
             Some((say::common::cancel(), Do::TakeBack)),
         ),
+        Stand::AfterTheDraft => of(
+            say::phone::after_the_draft(),
+            &[say::phone::after_the_draft_told()],
+            Some((say::common::cancel(), Do::TakeBack)),
+        ),
         Stand::Connecting => of(say::phone::connecting(), &[], None),
         Stand::On {
             quiet_since,
             beside,
+            is_busy,
             ..
         } => {
             let headline = match quiet_since {
@@ -68,8 +89,11 @@ pub(super) fn told(stand: &Stand, title: &str) -> Told {
             let mut quiet = vec![place.as_str()];
             quiet.extend(beside.on_battery.then(say::phone::may_sleep));
             quiet.extend(beside.every_session.then(say::phone::every_session));
-            let act = (say::phone::disconnect(), Do::Disconnect);
-            of(headline, &quiet, Some(act))
+            leaves(*is_busy, of(headline, &quiet, None))
+        }
+        Stand::Leaving { is_busy } => {
+            let quiet = [say::phone::it_is_in_the_terminal()];
+            leaves(*is_busy, of(say::phone::until_you_press(), &quiet, None))
         }
         Stand::Lost => of(
             say::phone::is_lost(),
@@ -82,6 +106,7 @@ pub(super) fn told(stand: &Stand, title: &str) -> Told {
                 headline: reason.headline,
                 quiet: reason.advice.into_iter().collect(),
                 act: reason.act.map(|act| (act.label(), Do::This(act))),
+                is_shut: false,
             }
         }
     }
@@ -142,7 +167,7 @@ pub(crate) fn face(
         let button = Button::new(ids::PHONE_ACT).small().label(label);
         let button = match does {
             Do::TakeBack => button.word(ink, cx).ml(-press::PAD_SM),
-            Do::This(_) | Do::Disconnect => button.offered(ink, cx),
+            Do::This(_) | Do::Disconnect => button.offered(ink, cx).idle(cx, told.is_shut),
         };
         let button = act(does, button);
         match is_after_a_limit {
@@ -186,7 +211,7 @@ pub fn card(cockpit: &Entity<Cockpit>, id: SessionId, cx: &App) -> AnyElement {
     let view = cockpit.read(cx);
     let title = view.state().session(id);
     let title = title.map(|session| session.shown_title().to_owned());
-    let Some((stand, title)) = view.phone_stand(id).zip(title) else {
+    let Some((stand, title)) = view.phone_stand(id, cx).zip(title) else {
         return div().into_any_element();
     };
     let (acts, copies) = (cockpit.clone(), cockpit.clone());

@@ -6,6 +6,7 @@ const ABOUT: &str = "remote control";
 const COMMAND: &str = "/remote-control";
 const SIDES: [char; 3] = ['│', '┃', '\u{a0}'];
 const BULLETS: [char; 8] = ['⎿', '●', '⏺', '•', '✗', '✘', '⚠', '·'];
+const GONE: &str = "Remote Control disconnected";
 const LONGEST: usize = 200;
 const CONSENT: [&str; 2] = ["Enable Remote Control", "Never mind"];
 const KEYS: [&str; 3] = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "apiKeyHelper"];
@@ -119,6 +120,11 @@ pub fn refusal(said: &str, turned_off_in: impl FnOnce() -> Option<PathBuf>) -> O
         Told::TakenOver => PhoneLack::TakenOver,
         Told::Ended => PhoneLack::Ended,
     })
+}
+
+pub fn has_left(said: &str) -> bool {
+    let last = said.rfind(COMMAND).map(|at| &said[at..]);
+    last.is_some_and(|said| squeezed(said).contains(&squeezed(GONE)))
 }
 
 pub fn asks_for_consent(said: &str) -> bool {

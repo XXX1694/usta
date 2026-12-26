@@ -10,19 +10,27 @@ use super::sign::as_a_link;
 const BRIDGE: &str = "bridge_status";
 const LOOKS_BACK: u64 = 8 * 1024 * 1024;
 
-fn link_in(line: &str, since: DateTime<Utc>) -> Option<String> {
+fn link_in(line: &str, since: DateTime<Utc>, lost: Option<DateTime<Utc>>) -> Option<String> {
     if !line.contains(BRIDGE) {
         return None;
     }
     let told: Value = serde_json::from_str(line).ok()?;
-    let at = told["timestamp"].as_str().and_then(|at| at.parse().ok());
-    let is_late_enough = at.is_none_or(|at: DateTime<Utc>| at >= since);
+    let at = told["timestamp"].as_str();
+    let at: Option<DateTime<Utc>> = at.and_then(|at| at.parse().ok());
+    let is_late_enough = match at {
+        Some(at) => Some(at) > lost && at >= since,
+        None => lost.is_none(),
+    };
     let is_the_bridge = told["type"] == "system" && told["subtype"] == BRIDGE;
     let link = told["url"].as_str().and_then(as_a_link)?;
     (is_the_bridge && is_late_enough).then(|| link.to_owned())
 }
 
-pub fn linked_since(transcript: &Path, since: DateTime<Utc>) -> io::Result<Option<String>> {
+pub fn linked_since(
+    transcript: &Path,
+    since: DateTime<Utc>,
+    lost: Option<DateTime<Utc>>,
+) -> io::Result<Option<String>> {
     let mut file = match File::open(transcript) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         other => other?,
@@ -32,7 +40,7 @@ pub fn linked_since(transcript: &Path, since: DateTime<Utc>) -> io::Result<Optio
     let mut lines = BufReader::new(file);
     let (mut line, mut last) = (Vec::new(), None);
     while lines.read_until(b'\n', &mut line)? > 0 {
-        last = link_in(&String::from_utf8_lossy(&line), since).or(last);
+        last = link_in(&String::from_utf8_lossy(&line), since, lost).or(last);
         line.clear();
     }
     Ok(last)
@@ -75,7 +83,10 @@ mod tests {
         assert_eq!(link.as_deref(), Some("https://claude.ai/code/session_2"));
         let lost = Some(NOW.parse::<DateTime<Utc>>().unwrap() + TimeDelta::seconds(9));
         assert_eq!(linked_since(&file, since, lost).unwrap(), None);
-        let again = line("https://claude.ai/code/session_4", Some("2026-12-26T10:00:10Z"));
+        let again = line(
+            "https://claude.ai/code/session_4",
+            Some("2026-12-26T10:00:10Z"),
+        );
         std::fs::write(&file, format!("{}\n{again}", written.join("\n"))).unwrap();
         let link = linked_since(&file, since, lost).unwrap();
         assert_eq!(link.as_deref(), Some("https://claude.ai/code/session_4"));

@@ -13,8 +13,9 @@ pub(crate) fn decision(
 ) -> String {
     let settled = settled.filter(|_| Part::Phone.is_open());
     match (settled, decision) {
-        (Some(Settled::Sent), PermissionDecision::Cancelled) => usual.to_owned(),
+        (Some(Settled::Sent | Settled::Runs), PermissionDecision::Cancelled) => usual.to_owned(),
         (Some(Settled::Sent), _) => say::phone::allowing().to_owned(),
+        (Some(Settled::Runs), _) => say::phone::allowed_and_runs().to_owned(),
         (Some(Settled::AgainstMine), _) => say::phone::ran_all_the_same().to_owned(),
         (Some(Settled::Elsewhere), PermissionDecision::Cancelled) => {
             say::phone::answered_elsewhere().to_owned()
@@ -44,7 +45,7 @@ pub(crate) fn ran_against_the_person(settled: Option<Settled>) -> bool {
 }
 
 pub(crate) fn is_not_proven(settled: Option<Settled>) -> bool {
-    settled == Some(Settled::Sent) && Part::Phone.is_open()
+    matches!(settled, Some(Settled::Sent | Settled::Runs)) && Part::Phone.is_open()
 }
 
 #[cfg(test)]
@@ -60,6 +61,7 @@ mod tests {
             (allow, None, "Allowed"),
             (allow, Some(Settled::Here), "Allowed"),
             (allow, Some(Settled::Sent), "Allowing…"),
+            (allow, Some(Settled::Runs), "Allowed, running"),
             (
                 allow,
                 Some(Settled::Elsewhere),

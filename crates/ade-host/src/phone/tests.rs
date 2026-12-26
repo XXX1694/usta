@@ -89,11 +89,15 @@ fn only_what_is_awaited_is_looked_at() {
 #[test]
 fn the_command_is_sent_only_when_nothing_else_stands_in_the_line() {
     let ours = Some("/remote-control");
+    let hinted = Some("/remote-control [name]");
     let words = Some("half a thought/remote-control");
+    let before = Some("/remote-controlhalf a thought");
     for (is_free, draft, is_sent) in [
         (true, ours, Next::Enter),
+        (true, hinted, Next::Enter),
         (true, None, Next::Type),
         (true, words, Next::Wait),
+        (true, before, Next::Wait),
         (false, ours, Next::Wait),
         (false, None, Next::Wait),
     ] {

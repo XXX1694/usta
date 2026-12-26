@@ -150,12 +150,12 @@ async fn work(live: Arc<Mutex<Live>>, errands: Errands, seen: Arc<Seen>, desk: A
     live.settle_what_was_at_hand(&desk.bus);
     seen.is_busy(false);
     loop {
-        let errand = match live.turns_to_thinking_at() {
+        let errand = match live.wakes_at() {
             None => errands.recv().await,
             Some(at) => match timeout_at(at, errands.recv()).await {
                 Ok(errand) => errand,
                 Err(_) => {
-                    live.thinks_again(&desk.bus);
+                    live.wakes(&desk.bus);
                     continue;
                 }
             },
@@ -181,6 +181,19 @@ async fn work(live: Arc<Mutex<Live>>, errands: Errands, seen: Arc<Seen>, desk: A
 }
 
 impl Live {
+    fn wakes_at(&self) -> Option<Instant> {
+        let thinks = self.turns_to_thinking_at();
+        thinks.into_iter().chain(self.runs_for_sure_at()).min()
+    }
+
+    fn wakes(&mut self, bus: &EventBus) {
+        let now = Instant::now();
+        if self.turns_to_thinking_at().is_some_and(|at| at <= now) {
+            self.thinks_again(bus);
+        }
+        self.takes_it_for_running(now, bus);
+    }
+
     fn missed_something(&self) -> TraceEvent {
         let session = self.session.id;
         let text = MISSED_WHAT.to_owned();

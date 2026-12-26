@@ -30,6 +30,10 @@ impl Seat {
         about.is_some_and(|about| about.args.iter().any(|arg| arg.contains(PHONE_IS_OFF)))
     }
 
+    pub(crate) fn draft(&self) -> Option<String> {
+        self.page().emulator.draft()
+    }
+
     pub(crate) fn pastes_for_the_person(&self, command: &str) -> bool {
         let pasted = self.page().emulator.pasted(command);
         self.types_for_the_person(pasted)
