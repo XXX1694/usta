@@ -146,6 +146,8 @@ impl TeamView {
             false => page,
         });
         let body = page.unwrap_or_else(|| view.list(&around, &live, window, cx));
+        let files = whole.shared_files().count();
+        let left = score::left_below(room, files, plan.rows.len());
         let is_moving =
             eye.moves() || view.line.moves(at) || view.film.as_ref().is_some_and(Film::plays);
         if is_moving && !is_still {
@@ -160,6 +162,8 @@ impl TeamView {
             .children(cards.map(|cards| {
                 match is_a_score {
                     true => div()
+                        .relative()
+                        .top(-left)
                         .px(score::side(room))
                         .child(div().max_w(sheet::MEASURE).child(cards))
                         .into_any_element(),

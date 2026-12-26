@@ -559,8 +559,8 @@ ru = "{lasted}, около ${dollars}"
 
 [holds_a_secret]
 with = ["file"]
-en = "A commit holds {file}."
-ru = "В коммите лежит {file}."
+en = "A commit includes {file}: check it for passwords."
+ru = "В коммит попал {file}: проверьте, нет ли там паролей."
 
 [left_a_command]
 en = "A command of it still ran when it ended."
