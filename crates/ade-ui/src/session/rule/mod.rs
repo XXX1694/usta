@@ -157,7 +157,7 @@ impl SessionView {
         let Some(form) = self.rules.draft_of(key) else {
             return;
         };
-        form.is_sought = true;
+        form.sought.begins();
         if form.fault != fault {
             form.fault = fault;
             self.the_rule_changed(key, cx);

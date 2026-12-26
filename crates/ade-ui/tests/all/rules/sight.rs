@@ -52,7 +52,7 @@ fn what_is_wrong_with_a_long_rule_is_said_beside_its_whole_field(cx: &mut TestAp
     let field = desk.stands_at(ids::RULE_TEXT);
     assert!(field.top() < feed.top(), "the end pushes it out: {field:?}");
     session.update(desk.cx, |view, cx| view.saves_the_rule(message, cx));
-    for _ in 0..3 {
+    for _ in 0..5 {
         frame(desk.cx);
     }
     let field = desk.stands_at(ids::RULE_TEXT);
