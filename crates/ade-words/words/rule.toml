@@ -63,8 +63,12 @@ en = "No"
 ru = "Нет"
 
 [kept]
-en = "The rule is saved. New sessions read it."
-ru = "Правило сохранено. Новые сессии его прочтут."
+en = "The rule is saved."
+ru = "Правило сохранено."
+
+[who_reads_it]
+en = "New sessions in the project folder read it, those in their own copy read it after a commit."
+ru = "Новые сессии в папке проекта его прочтут, в копиях — после коммита."
 
 [open]
 en = "Open"
@@ -73,6 +77,11 @@ ru = "Открыть"
 [needs_words]
 en = "A rule needs words"
 ru = "Правилу нужны слова"
+
+[too_long]
+with = ["most", "n"]
+en = "The rule is longer than {most} characters, it has {n}. Shorten it."
+ru = "Правило длиннее {most} знаков, сейчас их {n}. Сократите его."
 
 [not_kept]
 with = ["why"]

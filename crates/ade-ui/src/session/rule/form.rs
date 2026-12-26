@@ -1,5 +1,5 @@
 use ade_core::EventId;
-use ade_project::knowledge::NewRule;
+use ade_project::knowledge::{LONGEST_RULE, NewRule};
 use ade_words as say;
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::prelude::*;
@@ -14,12 +14,16 @@ pub(super) struct Form {
     pub(super) key: EventId,
     pub(super) text: Entity<TextareaState>,
     pub(super) files: Entity<InputState>,
+    pub(super) is_open: bool,
+    pub(super) fault: Option<String>,
     _heard: [Subscription; 2],
 }
 
-fn saves(view: &mut SessionView, key: EventId, event: &InputEvent, cx: &mut Context<SessionView>) {
-    if matches!(event, InputEvent::PressEnter { shift: false, .. }) {
-        view.saves_the_rule(key, cx);
+fn hears(view: &mut SessionView, key: EventId, event: &InputEvent, cx: &mut Context<SessionView>) {
+    match event {
+        InputEvent::PressEnter { shift: false, .. } => view.saves_the_rule(key, cx),
+        InputEvent::Change => view.finds_fault(key, None, cx),
+        _ => {}
     }
 }
 
@@ -44,10 +48,10 @@ impl Form {
         });
         let heard = [
             cx.subscribe(&text, move |view, _, event: &InputEvent, cx| {
-                saves(view, key, event, cx);
+                hears(view, key, event, cx);
             }),
             cx.subscribe(&files, move |view, _, event: &InputEvent, cx| {
-                saves(view, key, event, cx);
+                hears(view, key, event, cx);
             }),
         ];
         text.update(cx, |text, cx| text.focus(window, cx));
@@ -55,13 +59,25 @@ impl Form {
             key,
             text,
             files,
+            is_open: true,
+            fault: None,
             _heard: heard,
         }
     }
 
-    pub(super) fn rule(&self, cx: &App) -> Option<NewRule> {
+    pub(super) fn opens_again(&mut self, window: &mut Window, cx: &mut Context<SessionView>) {
+        self.is_open = true;
+        self.text.update(cx, |text, cx| text.focus(window, cx));
+    }
+
+    pub(super) fn rule(&self, cx: &App) -> Result<NewRule, String> {
         let files = self.files.read(cx).value();
         let files = files.split([',', ' ']).map(str::to_owned);
-        NewRule::of(&self.text.read(cx).value(), files)
+        let rule = NewRule::of(&self.text.read(cx).value(), files);
+        let rule = rule.ok_or_else(|| say::rule::needs_words().to_owned())?;
+        match rule.is_too_long() {
+            true => Err(say::rule::too_long(LONGEST_RULE, rule.length())),
+            false => Ok(rule),
+        }
     }
 }

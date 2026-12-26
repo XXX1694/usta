@@ -326,8 +326,9 @@ fn the_phone_is_being_checked() {
     assert!(!actions.contains(&"verify_finish".to_owned()));
 }
 
-const STILL: [Scene; 9] = [
+const STILL: [Scene; 10] = [
     Scene::Why,
+    Scene::Looks,
     Scene::ChatStart,
     Scene::Long,
     Scene::Return,

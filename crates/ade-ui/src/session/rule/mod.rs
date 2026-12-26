@@ -5,7 +5,6 @@ mod sign;
 use std::collections::HashSet;
 
 use ade_core::{EventId, RowKind, TimelineItem};
-use ade_project::knowledge::NewRule;
 use gpui_kit::base::TextSelection;
 use gpui_kit::{App, Context, FocusHandle, Window};
 
@@ -35,7 +34,12 @@ impl Rules {
     }
 
     fn form_of(&self, key: EventId) -> Option<&Form> {
-        self.form.as_ref().filter(|form| form.key == key)
+        let form = self.form.as_ref()?;
+        (form.key == key && form.is_open).then_some(form)
+    }
+
+    fn draft_of(&mut self, key: EventId) -> Option<&mut Form> {
+        self.form.as_mut().filter(|form| form.key == key)
     }
 }
 
@@ -85,7 +89,7 @@ impl SessionView {
         if was_shown != is_shown {
             self.folds.turn(self.fold_of_a_rule(key), is_shown, cx);
         }
-        if (!is_shown || is_written) && self.rules.form_of(key).is_some() {
+        if (!is_shown || is_written) && self.rules.draft_of(key).is_some() {
             self.rules.form = None;
         }
         self.list.remeasure_items(row..row + 1);
@@ -136,6 +140,10 @@ impl SessionView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if let Some(draft) = self.rules.draft_of(key) {
+            draft.opens_again(window, cx);
+            return self.the_rule_changed(key, cx);
+        }
         let card = self.cockpit.read(cx).rule_card(key);
         let Some(rule) = card.map(|card| card.rule.clone()) else {
             return;
@@ -144,13 +152,41 @@ impl SessionView {
         self.the_rule_changed(key, cx);
     }
 
+    fn finds_fault(&mut self, key: EventId, fault: Option<String>, cx: &mut Context<Self>) {
+        let Some(form) = self.rules.draft_of(key) else {
+            return;
+        };
+        if form.fault != fault {
+            form.fault = fault;
+            self.the_rule_changed(key, cx);
+        }
+    }
+
     pub fn saves_the_rule(&mut self, key: EventId, cx: &mut Context<Self>) {
         let written = self.rules.form_of(key).map(|form| form.rule(cx));
         let card = self.cockpit.read(cx).rule_card(key);
-        let known: Option<NewRule> = card.map(|card| card.rule.clone());
-        let rule = written.unwrap_or(known);
-        self.cockpit
-            .update(cx, |cockpit, cx| cockpit.saves_a_rule(key, rule, cx));
+        let known = card.map(|card| card.rule.clone());
+        match written.or(known.map(Ok)) {
+            Some(Ok(rule)) => {
+                self.finds_fault(key, None, cx);
+                self.cockpit
+                    .update(cx, |cockpit, cx| cockpit.saves_a_rule(key, rule, cx));
+            }
+            Some(Err(fault)) => self.finds_fault(key, Some(fault), cx),
+            None => {}
+        }
+    }
+
+    fn leaves_the_form(&mut self, key: EventId, window: &mut Window, cx: &mut Context<Self>) {
+        let card = self.cockpit.read(cx).rule_card(key);
+        if !card.is_some_and(|card| card.is_offered) {
+            return self.says_no_to_the_rule(key, window, cx);
+        }
+        if let Some(form) = self.rules.draft_of(key) {
+            form.is_open = false;
+        }
+        self.the_rule_changed(key, cx);
+        self.focus_composer(window, cx);
     }
 
     fn says_no_to_the_rule(&mut self, key: EventId, window: &mut Window, cx: &mut Context<Self>) {

@@ -199,21 +199,25 @@ fn kept(key: EventId, file: &Path, cx: &Context<SessionView>) -> Div {
             view.cockpit
                 .update(cx, |cockpit, cx| cockpit.deletes_the_rule(key, cx));
         }));
-    h_flex()
-        .flex_wrap()
-        .gap(space::S1)
-        .child(
-            div()
-                .type_body()
-                .text_color(soft)
-                .pr(space::S1)
-                .child(say::rule::kept()),
-        )
-        .child(open)
-        .child(delete)
+    let saved = div()
+        .type_body()
+        .text_color(soft)
+        .pr(space::S1)
+        .child(say::rule::kept());
+    let row = h_flex().flex_wrap().gap(space::S1);
+    v_flex()
+        .w_full()
+        .child(row.child(saved).child(open).child(delete))
+        .child(quiet(say::rule::who_reads_it(), cx))
 }
 
-fn asks(key: EventId, card: &RuleCard, form: Option<&Form>, cx: &Context<SessionView>) -> Div {
+fn asks(
+    key: EventId,
+    card: &RuleCard,
+    form: Option<&Form>,
+    strangers: Option<String>,
+    cx: &Context<SessionView>,
+) -> Div {
     let title = match card.is_offered {
         true => say::rule::looks_like_a_rule(),
         false => say::rule::a_rule_of_the_project(),
@@ -222,13 +226,17 @@ fn asks(key: EventId, card: &RuleCard, form: Option<&Form>, cx: &Context<Session
         RuleStands::Open(meets) => told_of(meets),
         _ => None,
     };
-    let failed = match &card.stands {
-        RuleStands::Failed(why) => Some(why.clone()),
+    let failed = match (form.and_then(|form| form.fault.as_ref()), &card.stands) {
+        (Some(fault), _) | (None, RuleStands::Failed(fault)) => Some(fault.clone()),
         _ => None,
     };
     let failed = failed.map(|why| {
         let why = quiet(why, cx).text_color(cx.theme().danger);
         why.id(ids::RULE_FAILED).test_support()
+    });
+    let strangers = strangers.map(|told| {
+        let told = quiet(told, cx);
+        told.id(ids::RULE_STRANGERS).test_support()
     });
     let told = told.map(|told| {
         let told = quiet(told, cx).text_color(cx.theme().foreground);
@@ -247,9 +255,16 @@ fn asks(key: EventId, card: &RuleCard, form: Option<&Form>, cx: &Context<Session
             Some(form) => fields(form, cx),
             None => written(card, cx),
         })
+        .children(strangers)
         .children(told)
         .children(failed)
         .child(acts.row(cx))
+}
+
+fn strangers_near(view: &SessionView, card: &RuleCard, cx: &App) -> Option<String> {
+    let state = view.cockpit.read(cx).state();
+    let strangers = state.session(card.session)?.strangers.as_ref()?;
+    (card.is_offered && strangers.are_watched()).then(|| strangers.said())
 }
 
 fn body(
@@ -269,14 +284,14 @@ fn body(
     let form = view.rules.form_of(key);
     let told = match &card.stands {
         RuleStands::Kept(file) => kept(key, file, cx),
-        _ => asks(key, card, form, cx),
+        _ => asks(key, card, form, strangers_near(view, card, cx), cx),
     };
     let told = v_flex()
         .id(id)
         .w_full()
         .pb(space::S1)
         .on_action(cx.listener(move |view, _: &Escape, window, cx| {
-            view.says_no_to_the_rule(key, window, cx);
+            view.leaves_the_form(key, window, cx);
         }))
         .child(told)
         .test_support();

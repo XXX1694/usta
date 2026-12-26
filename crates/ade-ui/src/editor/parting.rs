@@ -8,6 +8,7 @@ use gpui_kit::component::diff::DiffFile;
 use super::settle::{Site, touch};
 
 const A_MARK: &str = "<<<<<<< ";
+const NOBODY_KNOWS: &str = "\u{e000}\n";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Parting {
@@ -22,6 +23,11 @@ pub struct Parting {
 pub struct Pair {
     pub ours: Range<usize>,
     pub theirs: Range<usize>,
+}
+
+pub(super) enum Road {
+    Nearer { from: Basis, mine: Opened },
+    Here(Basis),
 }
 
 impl Parting {
@@ -44,9 +50,15 @@ impl Parting {
             for side in [&mut base, &mut ours, &mut theirs] {
                 side.push_str(&agreed);
             }
-            base.push_str(&conflict.base_lines().map(told).unwrap_or_default());
-            ours.push_str(&told(conflict.current_lines()));
-            theirs.push_str(&told(conflict.incoming_lines()));
+            let (mine, his) = (
+                told(conflict.current_lines()),
+                told(conflict.incoming_lines()),
+            );
+            let before = conflict.base_lines().map(told);
+            let before = before.filter(|before| *before != mine && *before != his);
+            base.push_str(before.as_deref().unwrap_or(NOBODY_KNOWS));
+            ours.push_str(&mine);
+            theirs.push_str(&his);
             next = conflict.lines().end;
         }
         let agreed = told(next..lines.len() + 1);
@@ -74,8 +86,52 @@ impl Parting {
         ade_git::is_parted(path).then_some(parting)
     }
 
+    pub(super) fn mine_in(path: &Path, opened: Opened) -> Opened {
+        match Self::in_the_file(path, &opened) {
+            Some(parting) => parting.mine(&opened),
+            None => opened,
+        }
+    }
+
     pub(super) fn basis(&self, opened: &Opened) -> Basis {
         Basis::before_a_merge(opened, Arc::clone(&self.base))
+    }
+
+    fn mine(&self, opened: &Opened) -> Opened {
+        Opened {
+            text: Arc::clone(&self.ours),
+            stamp: Basis::before_a_merge(opened, Arc::clone(&self.ours)).stamp,
+            ..opened.clone()
+        }
+    }
+
+    pub(super) fn road(
+        &self,
+        known: Option<&Self>,
+        (ours, basis): (&str, &Basis),
+        opened: &Opened,
+    ) -> Road {
+        let begins = self.basis(opened);
+        if *basis.text == *self.ours {
+            return Road::Here(begins);
+        }
+        let changed = known.filter(|known| *known != self);
+        let untouched = changed.filter(|known| *known.ours == *ours && *known.base == *basis.text);
+        if let Some(known) = untouched {
+            return Road::Nearer {
+                from: Basis::before_a_merge(opened, Arc::clone(&known.ours)),
+                mine: self.mine(opened),
+            };
+        }
+        if known.is_some() || basis.stamp.same_text(&begins.stamp) {
+            let mut basis = basis.clone();
+            basis.stamp = begins.stamp;
+            return Road::Here(basis);
+        }
+        Road::Nearer {
+            from: basis.clone(),
+            mine: self.mine(opened),
+        }
     }
 
     pub(super) fn at(&self, site: &Site) -> Option<usize> {
@@ -117,7 +173,21 @@ mod tests {
         let parting = Parting::of(file).unwrap();
         assert_eq!(&*parting.name, "origin/main");
         assert_eq!((&*parting.ours, &*parting.theirs), ("mine\n", "his\n"));
-        assert_eq!((parting.places.len(), &*parting.base), (1, ""));
+        assert_eq!((parting.places.len(), &*parting.base), (1, NOBODY_KNOWS));
+    }
+
+    #[test]
+    fn lines_that_one_side_has_deleted_are_asked_about_too() {
+        for before in ["", "||||||| 1f2e3d4\n"] {
+            let file = format!(
+                "<<<<<<< HEAD\n{before}=======\nhis\n>>>>>>> main\nagreed\n\
+                 <<<<<<< HEAD\nmine\n{before}=======\n>>>>>>> main\n"
+            );
+            let parting = Parting::of(&file).unwrap();
+            assert_eq!(parting.places.len(), 2, "{file}");
+            assert_eq!(&*parting.ours, "agreed\nmine\n");
+            assert_eq!(&*parting.theirs, "his\nagreed\n");
+        }
     }
 
     #[test]

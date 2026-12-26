@@ -86,6 +86,7 @@ mod editor_leave;
 mod editor_lines;
 mod editor_link;
 mod editor_merge;
+mod editor_merge_open;
 mod editor_page;
 mod editor_place;
 mod editor_race;

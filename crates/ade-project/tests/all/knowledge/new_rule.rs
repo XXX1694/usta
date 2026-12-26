@@ -1,8 +1,8 @@
 use std::fs;
 
 use ade_project::knowledge::{
-    About, LONGEST_RULE, Loads, Meets, NewRule, forget_rule, is_a_rule_of, refuse_rule,
-    refused_rules, was_refused,
+    About, LONGEST_RULE, Loads, Meets, NewRule, RULES, forget_rule, is_a_rule_of, kept_of,
+    refuse_rule, refused_rules, remember_kept, was_refused,
 };
 
 use super::home::Home;
@@ -102,9 +102,44 @@ fn what_is_written_is_one_plain_line_without_keys_and_tricks() {
     assert_eq!(new.paths, ["src/**"]);
     let key = format!("Use sk-ant-api03-{}", "a1B2".repeat(12));
     assert!(!rule(&key, &[]).text.contains("a1B2a1B2"));
-    let long = rule(&"word ".repeat(400), &[]);
-    assert!(long.text.chars().count() <= LONGEST_RULE);
     assert!(NewRule::of(" - ", []).is_none());
+}
+
+#[test]
+fn a_long_rule_is_never_cut_and_never_written() {
+    let home = Home::new();
+    let root = home.places.root.clone();
+    let tail = "except the migrations";
+    let long = rule(&format!("{}{tail}", "word ".repeat(100)), &[]);
+    assert!(long.text.ends_with(tail), "{}", long.text);
+    assert_eq!(long.length(), 500 + tail.len());
+    assert!(long.is_too_long());
+    assert!(long.keep(&root).is_err());
+    assert!(!root.join(RULES).exists());
+    let longest = rule(&format!("{}яя", "я ".repeat(LONGEST_RULE / 2 - 1)), &[]);
+    assert_eq!(longest.length(), LONGEST_RULE);
+    assert!(!longest.is_too_long());
+    assert!(longest.keep(&root).is_ok());
+}
+
+#[test]
+fn a_kept_offer_is_known_by_itself_whatever_became_of_its_words() {
+    let home = tempfile::tempdir().unwrap();
+    let file = home.path().join("harbor/.claude/rules/имя с пробелом.md");
+    assert_eq!(kept_of(home.path(), "harbor", "offer-1"), None);
+    remember_kept(home.path(), "harbor", "offer-1", &file).unwrap();
+    remember_kept(
+        home.path(),
+        "harbor",
+        "offer-2",
+        &home.path().join("two.md"),
+    )
+    .unwrap();
+    remember_kept(home.path(), "harbor", "offer-1", &file).unwrap();
+    assert_eq!(kept_of(home.path(), "harbor", "offer-1"), Some(file));
+    assert_eq!(kept_of(home.path(), "harbor", "offer"), None);
+    assert_eq!(kept_of(home.path(), "tide", "offer-1"), None);
+    assert!(refused_rules(home.path(), "harbor").is_empty());
 }
 
 #[test]
