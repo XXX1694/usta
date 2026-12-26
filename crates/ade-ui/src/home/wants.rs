@@ -171,7 +171,7 @@ mod tests {
     fn a_request_says_all_that_its_command_does() {
         let text = "npm install left-pad\nfrobnicate --all";
         let mut card = Asked::new(AskedKind::Command, text);
-        card.wish = Some(ade_core::wish::of(text));
+        card.wish = Some(Box::new(ade_core::wish::of(text)));
         let wants = asked(TracePayload::Permission {
             request_id: "r1".to_owned(),
             tool: "Bash".to_owned(),

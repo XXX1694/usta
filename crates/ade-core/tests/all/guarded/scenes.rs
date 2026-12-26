@@ -22,7 +22,7 @@ fn wish_of(scene: Scene) -> Wish {
             asked: Some(asked),
             decision: None,
             ..
-        } => asked.wish.clone(),
+        } => asked.wish.as_deref().cloned(),
         _ => None,
     });
     asked.next_back().unwrap()

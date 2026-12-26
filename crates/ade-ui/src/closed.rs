@@ -110,8 +110,7 @@ impl Part {
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Acp
-            | Part::Before
+            Part::Before
             | Part::Broke
             | Part::OwnBase
             | Part::Phone
@@ -122,6 +121,10 @@ impl Part {
             | Part::Triage
             | Part::Variants => !IS_RELEASED.get(),
             Part::Code | Part::Collisions | Part::Fork | Part::Links | Part::Why => true,
+            Part::Acp => {
+                let is_lent = cfg!(test) || IS_LENT.get() || guests_are_asked_for();
+                is_lent && !IS_RELEASED.get() && agents_outlive_the_window()
+            }
         }
     }
 
@@ -343,10 +346,16 @@ mod tests {
     fn a_release_opens_no_part_that_is_not_ready() {
         assert!(Part::ALL.into_iter().all(Part::is_open));
         as_in_a_release(|| {
-            assert!(!Part::Broke.is_open(), "the search is not ready");
-            assert!(!Part::Why.is_open(), "the reasons are not ready");
-            let ready = [Part::Code, Part::Links, Part::Triage, Part::Fork];
-            assert!(ready.map(Part::is_open) == [true; 4]);
+            let open: Vec<Part> = Part::ALL.into_iter().filter(|it| it.is_open()).collect();
+            let ready = [
+                Part::Code,
+                Part::Links,
+                Part::Fork,
+                Part::Collisions,
+                Part::Why,
+            ];
+            assert_eq!(open.len(), ready.len(), "{open:?}");
+            assert!(ready.into_iter().all(Part::is_open));
         });
         assert!(Part::Schedule.is_open(), "and only while it looks");
     }

@@ -8,7 +8,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, PoisonError};
 
-pub use kept::keep_trust_in;
+pub use kept::{forget_trust, keep_trust_in, trusted_folders};
 pub(crate) use place::Place;
 
 use ade_core::asked::revealed;

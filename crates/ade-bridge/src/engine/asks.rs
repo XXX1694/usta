@@ -139,6 +139,10 @@ impl Live {
                     asked = asked.noting(REPLACES);
                 }
                 let wish = self.wish_for(&tool_name, &tool_input, looked.replaces);
+                let wish = match &looked.private {
+                    Some(file) => wish.taking(file),
+                    None => wish,
+                };
                 if tool_name == PLAN_TOOL {
                     asked.always = always::meaning(&[accepting_edits()]);
                 } else {

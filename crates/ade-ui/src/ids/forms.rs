@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use gpui_kit::ElementId;
 
 use super::scoped;
@@ -78,6 +80,14 @@ pub const NEW_SESSION_ISSUE_MEND: &str = "new-session-issue-mend";
 
 pub const SETTINGS: &str = "settings";
 
+pub fn trusted_folder(folder: &Path) -> ElementId {
+    scoped("trusted-folder", folder.to_string_lossy().into_owned())
+}
+
+pub fn trusted_forget(folder: &Path) -> ElementId {
+    scoped("trusted-forget", folder.to_string_lossy().into_owned())
+}
+
 pub fn setting(title: &str) -> ElementId {
     scoped("setting", title.to_owned())
 }
@@ -88,6 +98,8 @@ pub fn setting_name(title: &str) -> ElementId {
 
 pub const SETTINGS_SCROLL: &str = "settings-scroll";
 pub const SETTINGS_LEAVE: &str = "settings-leave";
+pub const SETTINGS_TRUSTED: &str = "settings-trusted";
+pub const SETTINGS_TRUSTED_LIST: &str = "settings-trusted-list";
 pub const SETTINGS_SOUNDS: &str = "settings-sounds";
 pub const SETTINGS_LISTEN: &str = "settings-listen";
 pub const SETTINGS_MAC_NOTES: &str = "settings-mac-notes";
