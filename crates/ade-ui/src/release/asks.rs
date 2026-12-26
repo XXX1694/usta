@@ -68,13 +68,14 @@ fn question(holding: &Holding) -> (String, String) {
     let Holding {
         agents,
         terminals,
+        is_unknown,
         scenarios,
         queued,
         unsaved,
         files,
         ..
     } = *holding;
-    if agents + terminals + scenarios == 0 {
+    if agents + terminals + scenarios == 0 && !is_unknown {
         return match (files, unsaved) {
             (0, 0) => (say::quit::queue_is_lost(queued, when), String::new()),
             (1.., _) => (
@@ -94,6 +95,9 @@ fn question(holding: &Holding) -> (String, String) {
             say::update::terminals_are_running(terminals),
             stops(terminals),
         )
+    } else if is_unknown {
+        let away = say::host::away().to_owned();
+        (away, say::update::restart_stops_them())
     } else {
         let plays = say::update::a_scenario_plays().to_owned();
         (plays, say::update::restart_stops_it())
@@ -192,6 +196,14 @@ mod tests {
         });
         assert_eq!(title, "12 lines of your chats are not saved yet");
         assert!(note.contains("when Usta restarts"), "{note}");
+        let (title, note) = asked(Holding {
+            is_unknown: true,
+            files: 1,
+            ..Holding::default()
+        });
+        assert_eq!(title, "Usta cannot reach its agents");
+        let wanted = "Restarting now stops them. Unsaved changes in 1 file will be lost.";
+        assert_eq!(note, wanted);
         let (title, _) = asked(Holding {
             files: 1,
             unsaved: 12,

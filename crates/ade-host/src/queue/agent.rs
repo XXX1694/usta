@@ -98,7 +98,7 @@ impl Drive {
         let Some(outfit) = &self.outfit else {
             return;
         };
-        let kit = outfit.kit.for_the_queue();
+        let kit = outfit.kit.for_the_queue(&self.grounds.hooks);
         let conversation = conversation.filter(|known| kit.resumes(session, known).is_some());
         let options = self.options(&kit, session, conversation);
         self.is_checked_as_asked(id, session.id);
@@ -142,11 +142,19 @@ impl Drive {
     }
 
     fn watches(&self, spawn: &Spawn, tell: impl FnOnce(Option<Cause>, String) + Send + 'static) {
-        let seats = Arc::clone(&self.desk.seats);
-        if let Err(error) = seats.begins(spawn, None) {
+        if let Err(error) = self.desk.seats.begins(spawn, None) {
             return tell(Some(crate::exit::not_opened(&error)), error);
         }
-        let Some(seat) = seats.seat(spawn.terminal) else {
+        self.awaits_the_end_of(spawn.terminal, tell);
+    }
+
+    pub(super) fn awaits_the_end_of(
+        &self,
+        terminal: TerminalId,
+        tell: impl FnOnce(Option<Cause>, String) + Send + 'static,
+    ) {
+        let seats = Arc::clone(&self.desk.seats);
+        let Some(seat) = seats.seat(terminal) else {
             return;
         };
         tokio::spawn(async move {
@@ -278,9 +286,9 @@ impl Drive {
         let (is_gone, why) = (cause == Cause::ConversationGone, cause.clone());
         let session = self.live.get(&id).map(|live| live.session);
         let session = session.and_then(|id| self.sessions.get(&id).cloned());
-        let moved = self
-            .moves_with(id, QueueNews::Fell(cause), Some(RunWhy::Mend))
-            .await;
+        let was_interrupted = self.task(id).is_some_and(QueuedTask::was_interrupted);
+        let run = (!was_interrupted).then_some(RunWhy::Mend);
+        let moved = self.moves_with(id, QueueNews::Fell(cause), run).await;
         let (Some(moved), Some(session)) = (moved, session) else {
             return;
         };
@@ -293,7 +301,7 @@ impl Drive {
             let conversation = conversation.filter(|_| has_begun);
             self.starts_again(id, session.id, conversation.as_deref(), owes);
         } else if moved.task.step.is_over() {
-            self.settles(session.id, Some(why));
+            self.settles(session.id, (!was_interrupted).then_some(why));
         }
     }
 

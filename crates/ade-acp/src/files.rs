@@ -9,6 +9,7 @@ use crate::speech::{Answer, INTERNAL, NOT_FOUND, Refusal};
 
 const RUNS_LATER: [&str; 5] = [".git", ".claude", ".gemini", ".husky", ".mcp.json"];
 const LONGEST: u64 = 16 * 1024 * 1024;
+const MOST_LINKS: usize = 40;
 pub(crate) const NO_FILE: &str = "There is no such file";
 
 #[derive(Clone, Debug, Deserialize)]
@@ -97,16 +98,36 @@ impl Write {
     }
 }
 
+async fn led_by(link: &Path) -> Option<PathBuf> {
+    let to = tokio::fs::read_link(link).await.ok()?;
+    Some(link.parent()?.join(to))
+}
+
 pub(crate) async fn real(path: &Path) -> Option<PathBuf> {
-    let mut known = path;
+    let mut known = path.to_owned();
     let mut rest = Vec::new();
+    let mut links = 0;
     loop {
-        if let Ok(real) = tokio::fs::canonicalize(known).await {
+        if let Ok(real) = tokio::fs::canonicalize(&known).await {
             return Some(rest.iter().rev().fold(real, |real, part| real.join(part)));
         }
+        if let Some(there) = led_by(&known).await {
+            links += 1;
+            if links > MOST_LINKS {
+                return None;
+            }
+            known = there;
+            continue;
+        }
         rest.push(known.file_name()?.to_owned());
-        known = known.parent()?;
+        known = known.parent()?.to_owned();
     }
+}
+
+pub(crate) async fn leads_to(path: &Path, folder: &Path) -> Option<PathBuf> {
+    let inside = path.strip_prefix(folder).ok()?;
+    let (place, folder) = (real(path).await?, real(folder).await?);
+    (place != folder.join(inside)).then_some(place)
 }
 
 pub(crate) fn runs_later(inside: &Path) -> bool {
@@ -193,6 +214,37 @@ mod tests {
         ] {
             assert!(!may(other.clone()).await, "{}", other.display());
         }
+    }
+
+    #[tokio::test]
+    async fn a_link_to_a_file_that_is_not_there_yet_is_the_place_it_leads_to() {
+        let room = tempfile::tempdir().unwrap();
+        let room = room.path().canonicalize().unwrap();
+        let folder = room.join("harbor");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::create_dir(room.join("other")).unwrap();
+        for (name, to) in [
+            ("whole", room.join("other/new")),
+            ("beside", "../other/new".into()),
+            ("chain", "beside".into()),
+            ("folder", room.join("other/later")),
+            ("hook", ".git/hooks/pre-commit".into()),
+            ("round", "round".into()),
+            ("own", "src/new.rs".into()),
+        ] {
+            std::os::unix::fs::symlink::<PathBuf, _>(to, folder.join(name)).unwrap();
+        }
+        let may = async |name: &str| is_plain_in(&folder.join(name), &folder).await;
+        assert!(may("own").await, "it stays in the project");
+        for out in ["whole", "beside", "chain", "folder/a", "hook", "round"] {
+            assert!(!may(out).await, "{out}");
+        }
+        let leads = async |name: &str| leads_to(&folder.join(name), &folder).await;
+        for name in ["whole", "beside", "chain"] {
+            assert_eq!(leads(name).await, Some(room.join("other/new")), "{name}");
+        }
+        assert_eq!(leads("folder/a").await, Some(room.join("other/later/a")));
+        assert_eq!(leads("src/cart.rs").await, None);
     }
 
     #[tokio::test]

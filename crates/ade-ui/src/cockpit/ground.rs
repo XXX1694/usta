@@ -26,6 +26,7 @@ pub type Look = Rc<dyn Fn(PathBuf) -> Looked>;
 pub(super) struct Grounds {
     known: HashMap<ProjectId, Ground>,
     owed: HashSet<ProjectId>,
+    left: HashSet<ProjectId>,
     with_its_own_line: HashSet<ProjectId>,
     look: Look,
     looking: HashSet<ProjectId>,
@@ -41,6 +42,7 @@ impl Default for Grounds {
         Self {
             known: HashMap::new(),
             owed: HashSet::new(),
+            left: HashSet::new(),
             with_its_own_line: HashSet::new(),
             look: Rc::new(|root| Box::pin(async move { ade_project::look(&root) })),
             looking: HashSet::new(),
@@ -60,6 +62,14 @@ impl Grounds {
 
     pub(super) fn owes_nothing(&mut self, project: ProjectId) {
         self.owed.remove(&project);
+    }
+
+    pub(super) fn leaves(&mut self, project: ProjectId) {
+        self.left.insert(project);
+    }
+
+    pub(super) fn was_left(&self, project: ProjectId) -> bool {
+        self.left.contains(&project)
     }
 
     pub(super) fn begins_anew(&mut self, project: ProjectId) {
@@ -95,7 +105,10 @@ impl Cockpit {
 
     pub(super) fn owe_hooks(&mut self, project: ProjectId, health: Health) {
         match health {
-            Health::Installed => self.grounds.owed.remove(&project),
+            Health::Installed => {
+                self.grounds.left.remove(&project);
+                self.grounds.owed.remove(&project)
+            }
             Health::Unreadable => self.grounds.owed.insert(project),
             Health::Missing | Health::Outdated => false,
         };
@@ -214,7 +227,11 @@ impl Cockpit {
         self.grounds.looking.remove(&project);
         let stands_there = |known: &Arc<Project>| known.root == root;
         if self.state.project(project).is_some_and(stands_there) {
+            let is_firm = !ground.as_ref().is_some_and(Ground::keeps_usta_deaf);
             self.learn_grounds(vec![(project, ground)], cx);
+            if is_firm {
+                self.brings_wiped_hooks_back(project, root.to_owned(), cx);
+            }
         }
         if !self.grounds.looking.is_empty() {
             return;

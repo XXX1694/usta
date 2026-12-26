@@ -221,7 +221,7 @@ impl Live {
             Errand::GoBack(wanted) => {
                 self.go_back(&wanted, desk.neighbours.clone(), &desk.checks, bus);
             }
-            Errand::Files(Told::WentBack(fact)) => self.brought_back = Some(fact),
+            Errand::Files(Told::WentBack(fact)) => self.files_went_back(fact),
             Errand::Files(Told::NotKept(reason)) => self.files_are_not_kept(reason, bus),
             Errand::AreYouThere(asked) => {
                 let _ = asked.send(());

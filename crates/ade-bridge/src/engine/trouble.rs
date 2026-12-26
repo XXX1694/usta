@@ -39,6 +39,7 @@ impl Live {
             return;
         }
         self.turn = Turn::Over;
+        self.forgets_the_pass();
         self.needs_you(brief);
         if !self.session.agent_status.is_ended() {
             self.session.trouble = Some(trouble);

@@ -3,6 +3,7 @@ mod agents;
 mod copies;
 mod guests;
 mod host;
+mod lent;
 mod preset;
 mod relay;
 mod run;
@@ -22,6 +23,7 @@ use gpui_kit::{App, Context, Entity, EventEmitter, Focusable, Subscription, Wind
 use self::agents::Origin;
 pub use self::copies::Copier;
 pub use self::host::{Seat, link_to_the_host};
+use self::lent::Lent;
 pub use self::preset::{
     Host, Offer, Preset, ToolServer, agent_command, agent_program, resume_command,
 };
@@ -133,7 +135,7 @@ pub struct Terminals {
     tools: Option<ToolServer>,
     claude: Option<CliVersion>,
     claude_program: String,
-    status_line: Option<String>,
+    lent: Option<Lent>,
     with_its_own_line: HashSet<ProjectId>,
     host: Option<Arc<Link>>,
 }
@@ -165,7 +167,7 @@ impl Terminals {
             tools: None,
             claude: None,
             claude_program: ade_host::launch::CLAUDE.to_owned(),
-            status_line: None,
+            lent: None,
             with_its_own_line: HashSet::new(),
             host: None,
         }
