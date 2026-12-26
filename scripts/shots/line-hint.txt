@@ -1,0 +1,10 @@
+# only 1440x900-ru
+# scene chat
+# points
+wait 300
+move 392 260
+wait 200
+move 392 52
+wait 60
+move 391 52
+wait 700
