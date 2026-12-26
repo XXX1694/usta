@@ -160,11 +160,11 @@ fn leaving_waits_until_the_runs_have_given_the_devices_back(cx: &mut TestAppCont
     })
     .detach();
 
+    let begun = std::time::Instant::now();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(300));
         give_back.send(()).unwrap();
     });
-    let begun = std::time::Instant::now();
     wait(cx, 60, &left);
 
     assert_eq!(left.get(), Some(true));
