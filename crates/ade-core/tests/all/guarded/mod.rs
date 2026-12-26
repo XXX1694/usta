@@ -85,7 +85,7 @@ fn the_card_says_what_will_happen_and_where() {
         (
             "cd app && gh pr merge 5",
             "Wants to merge a pull request. This cannot be undone.",
-            "Хочет слить PR. Вернуть будет нельзя.",
+            "Хочет влить PR. Вернуть будет нельзя.",
         ),
         (
             "sh -c 'gh release create v1'",
