@@ -55,7 +55,9 @@ impl Live {
         self.verdict.goal = match news {
             GoalNews::Set | GoalNews::GoesOn => Standing::Wanted,
             GoalNews::Ended(end) => {
-                self.session.goal_end = Some(end);
+                if end.at >= self.session.created_at {
+                    self.session.goal_end = Some(end);
+                }
                 Standing::Nothing
             }
         };
