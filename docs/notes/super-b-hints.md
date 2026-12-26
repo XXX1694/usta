@@ -6,6 +6,8 @@
 
 ## Progress
 
+- B-13: `scripts/feature.sh <name or number>` takes one picture of one feature of the map, from `scripts/shots/map/`. The code features stand on a throwaway project made by `scripts/shots/ground/shop.sh` and opened through `USTA_DRIVER_FOLDER`; no new demo scene was needed. Six features have no picture and say why after `No picture:`.
+- B-11 and B-14: the hints, the menu item, past versions in the menu of a file and form on save in Settings are in.
 - B-11a: `ade_core::wish::fetched` reads the package name from npm, pnpm, yarn, bun, npx, pip, uv, pipx, cargo, go, brew, gem, bundle and pod commands; a command it does not surely read gets no line.
 
 ## Design
