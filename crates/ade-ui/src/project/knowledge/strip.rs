@@ -2,6 +2,7 @@ use ade_core::time;
 use ade_project::knowledge::{Shares, about};
 use ade_words as say;
 use ade_words::figures::grouped;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
