@@ -7,7 +7,7 @@ use ade_core::{
 };
 use ade_project::gates::{self, Report};
 use ade_project::{Approvals, Gates};
-use ade_services::{Env, NotKnown, env_of_a_copy};
+use ade_services::{Env, env_of_a_copy};
 use tokio::sync::mpsc::UnboundedSender;
 use tokio::task::spawn_blocking;
 
@@ -43,15 +43,8 @@ pub(super) struct Place {
 pub(super) async fn env_of(folder: &Path) -> Option<Env> {
     let copy = folder.to_path_buf();
     let read = spawn_blocking(move || env_of_a_copy(&copy)).await.ok()?;
-    let read = read.inspect_err(|error| {
-        let kind = match error {
-            NotKnown::Record(_) => "record",
-            NotKnown::Variable(_) => "variable",
-        };
-        tracing::warn!(
-            kind,
-            "which base a variant has is not known, nothing is run"
-        );
+    let read = read.inspect_err(|_| {
+        tracing::warn!("which base a variant has is not known, nothing is run");
     });
     read.ok()
 }

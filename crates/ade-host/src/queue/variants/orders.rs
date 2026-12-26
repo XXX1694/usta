@@ -1,8 +1,10 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::{
-    BusEvent, DraftRefused, Folder, GroupState, QueueReason, QueueStep, QueueTaskId, SessionChange,
-    SessionId, TaskSession, Variant, VariantGroup, VariantGroupId, VariantsDo, VariantsDraft, time,
+    BusEvent, DraftRefused, Folder, GroupState, ProjectId, QueueReason, QueueStep, QueueTaskId,
+    SessionChange, SessionId, TaskSession, Variant, VariantGroup, VariantGroupId, VariantsDo,
+    VariantsDraft, time,
 };
 use tokio::task::spawn_blocking;
 use uuid::Uuid;
@@ -55,6 +57,15 @@ impl Drive {
         }
     }
 
+    async fn root_of(&mut self, project: ProjectId) -> Option<PathBuf> {
+        if !self.roots.contains_key(&project) {
+            let read = self.desk.asks(move |store| store.project(project)).await;
+            let root = read.ok().flatten()?.root;
+            self.roots.insert(project, root);
+        }
+        self.roots.get(&project).cloned()
+    }
+
     async fn tries_several_ways(
         &mut self,
         request: Uuid,
@@ -65,7 +76,7 @@ impl Drive {
         if self.variants.group(id).is_some() {
             return Ok(());
         }
-        let root = self.roots.get(&draft.project_id).cloned();
+        let root = self.root_of(draft.project_id).await;
         let root = root.ok_or(DraftRefused::NothingToCopy)?;
         let stand = spawn_blocking(move || ade_git::head_now(&root)).await;
         let stand = stand.ok().and_then(Result::ok).flatten();
