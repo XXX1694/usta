@@ -151,6 +151,9 @@ fn in_room(
         .map(|usta| usta.launch.clone())
         .unwrap_or_default();
     let mut command = agent.command(&repo, &job.task.told(), &launch);
+    let passing = room.join("tmp");
+    fs::create_dir_all(&passing)?;
+    command.env("TMPDIR", &passing);
     fs::create_dir_all(&job.folder)?;
     let said = job.folder.join("stream.jsonl");
     let number = ledger.spend(&job.name(), job.task.runs())?;

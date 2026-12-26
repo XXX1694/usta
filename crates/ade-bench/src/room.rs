@@ -1,4 +1,6 @@
-use std::fs;
+use std::fs::{self, Permissions};
+use std::io;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
 use anyhow::Result;
@@ -19,7 +21,23 @@ impl Room {
 
 impl Drop for Room {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
+        let _ = clear(&self.0);
+    }
+}
+
+fn clear(folder: &Path) -> io::Result<()> {
+    fs::remove_dir_all(folder).or_else(|_| {
+        open_up(folder);
+        fs::remove_dir_all(folder)
+    })
+}
+
+fn open_up(folder: &Path) {
+    let _ = fs::set_permissions(folder, Permissions::from_mode(0o700));
+    for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            open_up(&entry.path());
+        }
     }
 }
 
@@ -30,7 +48,7 @@ pub fn sweep(yard: &Path) -> usize {
     entries
         .filter_map(|entry| Some(entry.ok()?.path()))
         .filter(|room| owner(room).is_some_and(|owner| !lives(owner)))
-        .filter(|room| fs::remove_dir_all(room).is_ok())
+        .filter(|room| clear(room).is_ok())
         .count()
 }
 
@@ -61,6 +79,9 @@ mod tests {
         for folder in [&old, &own, &other] {
             fs::create_dir_all(folder.join("repo")).unwrap();
         }
+        let locked = old.join("tmp/closed");
+        fs::create_dir_all(locked.join("inside")).unwrap();
+        fs::set_permissions(&locked, Permissions::from_mode(0o000)).unwrap();
         assert_eq!(sweep(yard.path()), 1);
         assert!(!old.exists() && own.exists() && other.exists());
     }
