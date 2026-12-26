@@ -60,7 +60,7 @@ fn write_of(file: PathBuf, root: &Path) -> Option<Write> {
     let there = own.or_else(above)?;
     let nanoseconds = u32::try_from(there.ctime_nsec()).unwrap_or_default();
     let moved = DateTime::from_timestamp(there.ctime(), nanoseconds)?;
-    let at = moved.max(there.modified().ok()?.into());
+    let at = by_the_clock_of_usta(moved.max(there.modified().ok()?.into()));
     let came_at = match is_gone {
         true => Some(at),
         false => there.created().ok().map(DateTime::from),
@@ -71,6 +71,10 @@ fn write_of(file: PathBuf, root: &Path) -> Option<Write> {
         came_at,
         at,
     })
+}
+
+fn by_the_clock_of_usta(at: DateTime<Utc>) -> DateTime<Utc> {
+    DateTime::from_timestamp_millis(at.timestamp_millis()).unwrap_or(at)
 }
 
 struct Before {
@@ -137,6 +141,18 @@ pub(super) fn last_by_hand(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_write_is_never_later_than_the_moment_after_it() {
+        let place = tempfile::tempdir().unwrap();
+        for round in 0..50 {
+            let file = place.path().join(format!("{round}.txt"));
+            fs::write(&file, "coverage\n").unwrap();
+            let ended = ade_core::time::now();
+            let write = write_of(file, place.path()).unwrap();
+            assert!(write.at <= ended, "{} after {ended}", write.at);
+        }
+    }
 
     #[test]
     fn a_file_named_by_another_way_to_the_project_is_the_same_file() {

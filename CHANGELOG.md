@@ -66,6 +66,7 @@
 - A task for the night with "The checks of the project" says at the choice when the project has none, and leads to where they are added. In the morning it says so beside what Claude ran.
 - Finished and checked work in a branch that is not on the server says "Not sent" instead of "Tests passed", in the sidebar and on Home.
 - After "End session" on a merged pull request Usta goes Home, and the session does not ask for another pull request.
+- "Tests passed" stays when the last thing the checks do is to write a report of their own. Sometimes it turned into "not checked": the report was younger than the end of the checks by less than a millisecond.
 - "Tests passed" no longer stands over files that changed after the commit those tests belong to. The session itself keeps saying that its own work is checked. A change that was put aside with `git stash` and taken back belongs to its session again.
 - A session that has committed keeps "Ready, tests passed" when somebody else changes the folder after it. "Committed" stands only in the session whose commit it is, another one of the same folder says how many commits are not sent.
 - What is already merged is not said to collide any more. "Another agent changes the same files" is said only while both changes wait for a commit, and "Works here too" names only a session that is working.
