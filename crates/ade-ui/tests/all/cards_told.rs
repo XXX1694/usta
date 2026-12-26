@@ -52,6 +52,7 @@ fn permission(
         detail: "rm -r build".to_owned(),
         asked,
         decision,
+        settled: None,
     })
 }
 
@@ -177,6 +178,7 @@ fn a_question_spells_out_what_hides_in_it(cx: &mut TestAppContext) {
             options: vec![HIDDEN.to_owned(), "No".to_owned()],
             answer: None,
             about: Vec::new(),
+            settled: None,
         });
         id = Some(ask.id);
         vec![ask]

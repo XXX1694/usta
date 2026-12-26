@@ -15,7 +15,7 @@ ru = "Обновить"
 [downloading]
 with = ["percent"]
 en = "Downloading {percent}%"
-ru = "Загрузка {percent}\u00A0%"
+ru = "Загрузка {percent}%"
 
 [cancel]
 en = "Cancel"
@@ -90,7 +90,7 @@ ru = "Ещё раз"
 [stopped_at]
 with = ["percent"]
 en = "Stopped at {percent}%"
-ru = "Обрыв на {percent}\u00A0%"
+ru = "Обрыв на {percent}%"
 
 [needs_room]
 with = ["size"]

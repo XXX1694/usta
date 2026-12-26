@@ -20,7 +20,7 @@ pub struct Bar {
     pub of: Window,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Stands {
     HostWasDown,
     Trouble(Cause),
@@ -35,14 +35,14 @@ pub enum Stands {
     Usual,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Head {
     pub stands: Stands,
     pub bar: Option<Bar>,
     kept: u8,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Act {
     pub label: &'static str,
     pub wants: QueueDo,

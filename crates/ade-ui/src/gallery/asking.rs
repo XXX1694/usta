@@ -141,6 +141,7 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
             is_a_guest: false,
             held,
             sent: false,
+            is_shown_elsewhere: false,
             ready: 1.0,
             words,
         },

@@ -11,7 +11,7 @@ use gpui_kit::{
 
 use super::SessionView;
 use super::arrivals::{Closed, closing};
-use super::cards::{allowed_command, decided, icon_of};
+use super::cards::{allowed_command, told_of};
 use super::entry;
 use super::items::{Place, Shape};
 use crate::ids;
@@ -146,15 +146,15 @@ impl SessionView {
         state.timeline(self.shown?)?.event(card).map(AsRef::as_ref)
     }
 
-    pub(super) fn decision_on(&self, card: EventId, cx: &App) -> Option<(IconName, &'static str)> {
+    pub(super) fn decision_on(&self, card: EventId, cx: &App) -> Option<(IconName, SharedString)> {
         match &self.event_of(card, cx)?.payload {
             TracePayload::Permission {
                 tool,
                 decision,
                 asked,
+                settled,
                 ..
-            } => decision
-                .map(|decision| (icon_of(decision), decided(decision, tool, asked.as_ref()))),
+            } => decision.map(|decision| told_of(decision, *settled, tool, asked.as_ref())),
             _ => None,
         }
     }
@@ -192,12 +192,12 @@ impl SessionView {
                     .min_w_0()
                     .truncate(),
             )
-            .child(div().flex_none().child(word));
+            .child(div().flex_none().child(word.clone()));
         let row = entry::answered(
             ids::allowed_command(leaving.card),
             leaving.card,
             icon,
-            word,
+            word.clone(),
             said,
             self.sheet(),
             cx,
@@ -274,8 +274,8 @@ impl SessionView {
         let height = (whole - space::S6).max(Pixels::ZERO);
         let word = self
             .decision_on(leaving.card, cx)
-            .map_or("", |(_, word)| word);
-        let word = SharedString::from(word);
+            .map(|(_, word)| word)
+            .unwrap_or_default();
         let told = div()
             .id(ids::decided_now(leaving.card))
             .role(Role::Status)

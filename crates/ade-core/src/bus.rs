@@ -15,7 +15,7 @@ use crate::checkpoint::{CheckpointNews, GoBack};
 use crate::forge::{Followed, MendAsk, Mending};
 use crate::guest::{GuestAsk, GuestWish};
 use crate::handoff::HandoffPacket;
-use crate::ids::{ProjectId, QueueTaskId, RoutineId, SessionId};
+use crate::ids::{ProjectId, QueueTaskId, RoutineId, SessionId, VariantGroupId};
 use crate::project::Project;
 use crate::proof::Proof;
 use crate::queue::{Morning, QueueRules, QueuedTask, Routine};
@@ -23,6 +23,7 @@ use crate::reply::UserReply;
 use crate::session::TaskSession;
 use crate::spent::AgentSpent;
 use crate::trace::TraceEvent;
+use crate::variants::VariantGroup;
 use crate::veil::Values;
 use crate::whisper::Whisper;
 
@@ -54,6 +55,8 @@ pub enum BusEvent {
     QueueTaskRemoved(QueueTaskId),
     QueueState(Arc<QueueRules>),
     QueueMorning(Arc<Morning>),
+    Variants(Arc<VariantGroup>),
+    VariantsGone(VariantGroupId),
     QueueRoutine(Arc<Routine>),
     QueueRoutineRemoved(RoutineId),
 }
@@ -83,6 +86,8 @@ impl BusEvent {
             | BusEvent::QueueTaskRemoved(_)
             | BusEvent::QueueState(_)
             | BusEvent::QueueMorning(_)
+            | BusEvent::Variants(_)
+            | BusEvent::VariantsGone(_)
             | BusEvent::QueueRoutine(_)
             | BusEvent::QueueRoutineRemoved(_) => false,
         }

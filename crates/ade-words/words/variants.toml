@@ -1,0 +1,488 @@
+[try_several]
+en = "Try it several ways…"
+ru = "Попробовать по-разному…"
+
+[variants]
+en = "Variants"
+ru = "Варианты"
+
+[variant]
+with = ["no"]
+en = "Variant {no}"
+ru = "Вариант {no}"
+
+[do_differently]
+en = "What to do differently"
+ru = "Что сделать иначе"
+
+[one_more]
+en = "Add a variant"
+ru = "Ещё вариант"
+
+[take_out]
+with = ["no"]
+en = "Remove variant {no}"
+ru = "Убрать вариант {no}"
+
+[so_many_copies]
+with = ["n: count"]
+en = { one = "{n} new worktree", other = "{n} new worktrees" }
+ru = { one = "{n} новая рабочая копия", few = "{n} новые рабочие копии", many = "{n} новых рабочих копий" }
+
+[start_all]
+with = ["n: count"]
+en = { one = "Start {n} variant", other = "Start {n} variants" }
+ru = { one = "Начать {n} вариант", few = "Начать {n} варианта", many = "Начать {n} вариантов" }
+
+[to_the_queue]
+en = "Add to the queue"
+ru = "В очередь"
+
+[takes_five_hours]
+with = ["low", "high", "used"]
+en = "About {low}–{high}% of the 5-hour limit. Used now: {used}%."
+ru = "Примерно {low}–{high}\u00A0% пятичасового лимита. Сейчас занято {used}\u00A0%."
+
+[takes_the_week]
+with = ["low", "high", "used"]
+en = "About {low}–{high}% of the weekly limit. Used now: {used}%."
+ru = "Примерно {low}–{high}\u00A0% недельного лимита. Сейчас занято {used}\u00A0%."
+
+[from_all_projects]
+en = "Counted from all your projects."
+ru = "Посчитано по всем проектам."
+
+[may_reach]
+with = ["low", "high", "kept"]
+en = "About {low}–{high}%, may reach your {kept}%."
+ru = "Примерно {low}–{high}\u00A0%, может дойти до ваших {kept}\u00A0%."
+
+[may_use_up]
+with = ["low", "high"]
+en = "About {low}–{high}%, may use the plan up."
+ru = "Примерно {low}–{high}\u00A0%, план может кончиться."
+
+[takes_dollars]
+with = ["low", "high"]
+en = "About ${low}–{high}."
+ru = "Примерно {low}–{high}\u00A0$."
+
+[without_one]
+with = ["no", "model"]
+en = "Without variant {no}, {model} is not known yet."
+ru = "Без варианта {no}: про {model} пока не знаем."
+
+[few_tasks]
+with = ["n: count", "model", "needed"]
+en = { one = "Not known yet: {n} finished task on {model}, {needed} are needed.", other = "Not known yet: {n} finished tasks on {model}, {needed} are needed." }
+ru = { one = "Пока не знаем: на {model} закончена {n} задача, нужно {needed}.", few = "Пока не знаем: на {model} закончено {n} задачи, нужно {needed}.", many = "Пока не знаем: на {model} закончено {n} задач, нужно {needed}." }
+
+[few_steps]
+en = "Not known yet: Usta has seen too little of how the plan is used."
+ru = "Пока не знаем: Usta ещё мало видела, как расходуется план."
+
+[used_now]
+with = ["used"]
+en = "Used now: {used}%."
+ru = "Сейчас занято {used}\u00A0%."
+
+[will_not_be_there]
+with = ["n: count"]
+en = { one = "{n} changed file will not be in the variants", other = "{n} changed files will not be in the variants" }
+ru = { one = "{n} изменённый файл в варианты не попадёт", few = "{n} изменённых файла в варианты не попадут", many = "{n} изменённых файлов в варианты не попадут" }
+
+[commit_first]
+en = "Commit first"
+ru = "Закоммитить сначала"
+
+[start_without_them]
+en = "Start without them"
+ru = "Начать без них"
+
+[too_few_copies]
+with = ["needed", "free"]
+en = "Free worktrees needed: {needed}, there are {free}"
+ru = "Нужно свободных рабочих копий: {needed}, есть {free}"
+
+[too_little_space]
+with = ["needed", "free"]
+en = "{needed} free are needed on this Mac, {free} are"
+ru = "На Mac нужно {needed} свободного места, есть {free}"
+
+[no_copy]
+en = "The worktrees could not be made"
+ru = "Рабочие копии не создались"
+
+[free_some]
+en = "Free some…"
+ru = "Освободить…"
+
+[prepares]
+en = "Getting the worktrees ready"
+ru = "Готовит рабочие копии"
+
+[of_one]
+with = ["no", "what"]
+en = "Variant {no}: {what}"
+ru = "Вариант {no}: {what}"
+
+[at_work]
+with = ["n: count"]
+en = { one = "{n} variant at work", other = "{n} variants at work" }
+ru = { one = "{n} вариант в работе", few = "{n} варианта в работе", many = "{n} вариантов в работе" }
+
+[some_finished]
+with = ["n: count", "done"]
+en = { one = "{n} variant, {done} finished", other = "{n} variants, {done} finished" }
+ru = { one = "{n} вариант, готово {done}", few = "{n} варианта, готово {done}", many = "{n} вариантов, готово {done}" }
+
+[checks_one]
+with = ["no", "all"]
+en = "Checking variant {no} of {all}"
+ru = "Проверяет вариант {no} из {all}"
+
+[snaps_one]
+with = ["no", "all"]
+en = "Taking a picture of variant {no} of {all}"
+ru = "Снимает вариант {no} из {all}"
+
+[waits_for_the_plan]
+with = ["at"]
+en = "Variants stopped at the plan, go on {at}"
+ru = "Варианты стоят из-за плана, продолжат {at}"
+
+[waits_for_the_plan_somehow]
+en = "Variants stopped at the plan"
+ru = "Варианты стоят из-за плана"
+
+[none_worked]
+with = ["n: count"]
+en = { one = "None of the {n} worked out", other = "None of the {n} worked out" }
+ru = { one = "Не вышел ни один из {n}", few = "Не вышел ни один из {n}", many = "Не вышел ни один из {n}" }
+
+[all_passed]
+with = ["n: count", "passed"]
+en = { one = "All {n} finished, {passed} passed the checks", other = "All {n} finished, {passed} passed the checks" }
+ru = { one = "Закончили все {n}, проверки прошло: {passed}", few = "Закончили все {n}, проверки прошло: {passed}", many = "Закончили все {n}, проверки прошло: {passed}" }
+
+[all_not_checked]
+with = ["n: count"]
+en = { one = "All {n} finished, not checked", other = "All {n} finished, not checked" }
+ru = { one = "Закончили все {n}, не проверено", few = "Закончили все {n}, не проверено", many = "Закончили все {n}, не проверено" }
+
+[compare]
+en = "Compare"
+ru = "Сравнить"
+
+[compare_variants]
+en = "Compare variants"
+ru = "Сравнение вариантов"
+
+[so_many_from]
+with = ["n: count", "from"]
+en = { one = "{n} variant from {from}", other = "{n} variants from {from}" }
+ru = { one = "{n} вариант от {from}", few = "{n} варианта от {from}", many = "{n} вариантов от {from}" }
+
+[diff_of]
+with = ["one", "other"]
+en = "Diff of {one} and {other}"
+ru = "Дифф {one} и {other}"
+
+[no_difference]
+en = "These two are the same"
+ru = "Эти два одинаковы"
+
+[more_acts]
+en = "More"
+ru = "Ещё"
+
+[snap_again]
+en = "Snap again"
+ru = "Переснять"
+
+[take_none]
+en = "Take none…"
+ru = "Не брать ни одного…"
+
+[row_picture]
+en = "Picture"
+ru = "Снимок"
+
+[row_said]
+en = "Agent says"
+ru = "Говорит агент"
+
+[row_checks]
+en = "Checks"
+ru = "Проверки"
+
+[row_size]
+en = "Change"
+ru = "Правка"
+
+[row_touched]
+en = "Touched checks"
+ru = "Тронул проверки"
+
+[row_time]
+en = "Time"
+ru = "Время"
+
+[row_cost]
+en = "Cost"
+ru = "Цена"
+
+[row_asked]
+en = "Asked you"
+ru = "Спросил вас"
+
+[finished]
+en = "Finished"
+ru = "Закончил"
+
+[waits_in_line]
+en = "Not started"
+ru = "Не начат"
+
+[said_nothing]
+en = "Said nothing"
+ru = "Ничего не сказал"
+
+[after_all]
+en = "After all of them"
+ru = "После всех"
+
+[being_checked]
+en = "Checking"
+ru = "Проверяет"
+
+[being_snapped]
+en = "Taking the picture"
+ru = "Снимает"
+
+[not_checked]
+en = "Not checked"
+ru = "Не проверено"
+
+[checks_passed]
+with = ["names"]
+en = "{names} passed"
+ru = "Прошли: {names}"
+
+[check_failed]
+with = ["name"]
+en = "{name} failed"
+ru = "Упала: {name}"
+
+[no_changes]
+en = "No changes"
+ru = "Правок нет"
+
+[changed_tests]
+with = ["n"]
+en = "Changed tests: {n}"
+ru = "Правил тесты: {n}"
+
+[changed_rules]
+en = "Changed the checks of the project"
+ru = "Правил проверки проекта"
+
+[changed_pipelines]
+with = ["n"]
+en = "Changed CI: {n}"
+ru = "Правил CI: {n}"
+
+[changed_likenesses]
+with = ["n"]
+en = "Changed snapshots of tests: {n}"
+ru = "Правил эталоны: {n}"
+
+[waited_for_you]
+with = ["time"]
+en = "waited {time} for you"
+ru = "ждал вас {time}"
+
+[waited_for_the_plan]
+with = ["time"]
+en = "waited {time} for the plan"
+ru = "ждал план {time}"
+
+[cost_not_seen]
+en = "Not seen"
+ru = "Не видна"
+
+[never_asked]
+en = "Never"
+ru = "Ни разу"
+
+[asked_times]
+with = ["n: count"]
+en = { one = "{n} time", other = "{n} times" }
+ru = { one = "{n} раз", few = "{n} раза", many = "{n} раз" }
+
+[folder_is_gone]
+en = "The folder is gone"
+ru = "Папки уже нет"
+
+[server_did_not_start]
+with = ["why"]
+en = "The server did not start: {why}"
+ru = "Сервер не поднялся: {why}"
+
+[server_was_silent]
+en = "The server did not answer in a minute"
+ru = "Сервер не ответил за минуту"
+
+[asks_to_sign_in]
+en = "The page asks to sign in"
+ru = "Страница просит войти"
+
+[no_dev_command]
+en = "No dev command"
+ru = "Нет команды запуска"
+
+[screens_did_not_change]
+en = "The screens did not change"
+ru = "Экраны не менялись"
+
+[snap_in_preview]
+en = "Snap it in Preview"
+ru = "Снимите в Превью"
+
+[no_browser]
+en = "Chrome is not on this Mac"
+ru = "На этом Mac нет Chrome"
+
+[page_did_not_open]
+en = "The page did not open"
+ru = "Страница не открылась"
+
+[take_this]
+en = "Take this"
+ru = "Взять этот"
+
+[taken]
+en = "Taken"
+ru = "Взят"
+
+[open_the_chat]
+en = "Open the chat"
+ru = "Открыть чат"
+
+[expected_and_came]
+with = ["low", "high", "came"]
+en = "Expected {low}–{high}%, came to {came}%"
+ru = "Думали {low}–{high}\u00A0%, вышло {came}\u00A0%"
+
+[goes_on]
+with = ["no", "day"]
+en = "Variant {no} goes on. The others stay until {day}."
+ru = "Дальше идёт вариант {no}. Остальные лежат до {day}."
+
+[change_my_mind]
+en = "Change my mind"
+ru = "Передумать"
+
+[take_and_stop]
+with = ["no"]
+en = "Take variant {no} and stop the others?"
+ru = "Взять вариант {no} и остановить остальные?"
+
+[still_at_work]
+en = "They are still working. What they did is kept for 7 days."
+ru = "Они ещё работают. Сделанное останется на 7 дней."
+
+[take_it]
+en = "Take it"
+ru = "Взять"
+
+[take_none_question]
+with = ["n: count"]
+en = { one = "Take none of the {n}?", other = "Take none of the {n}?" }
+ru = { one = "Не брать ни одного из {n}?", few = "Не брать ни одного из {n}?", many = "Не брать ни одного из {n}?" }
+
+[kept_for_a_week]
+en = "What they did is kept for 7 days."
+ru = "Сделанное останется на 7 дней."
+
+[take_none_yes]
+en = "Take none"
+ru = "Не брать"
+
+[folders_leave]
+with = ["day", "until"]
+en = "Folders leave on {day}. Their changes can be brought back until {until}."
+ru = "Папки уйдут {day}. Правки можно вернуть до {until}."
+
+[did_not_come_back]
+with = ["no"]
+en = "The folder of variant {no} could not be made again. Its changes are still kept."
+ru = "Папку варианта {no} не удалось вернуть. Его правки целы."
+
+[left_already]
+with = ["until"]
+en = "The folder has left. Its changes can be brought back until {until}."
+ru = "Папка ушла. Правки можно вернуть до {until}."
+
+[kept_until]
+with = ["day"]
+en = "Kept until {day}"
+ru = "Лежит до {day}"
+
+[changed_after]
+with = ["no"]
+en = "Variant {no} was changed after your choice"
+ru = "Вариант {no} правили после выбора"
+
+[cannot_be_kept]
+with = ["file"]
+en = "It has a file too large to keep: {file}"
+ru = "В нём файл, который не сохранить: {file}"
+
+[has_own_files]
+with = ["file"]
+en = "Files only here: {file}"
+ru = "Файлы только здесь: {file}"
+
+[loose_commits]
+en = "It has commits that no branch holds"
+ru = "В нём коммиты, которых нет ни в одной ветке"
+
+[could_not_be_kept]
+en = "Its changes could not be saved, so it stays"
+ru = "Правки не сохранились, поэтому копия остаётся"
+
+[remove]
+en = "Remove…"
+ru = "Убрать…"
+
+[remove_yes]
+en = "Remove"
+ru = "Убрать"
+
+[remove_question]
+with = ["no"]
+en = "Remove the folder of variant {no}?"
+ru = "Убрать папку варианта {no}?"
+
+[remove_note]
+en = "Its changes can be brought back for 30 days. Files that cannot be kept are moved out beside it."
+ru = "Правки можно вернуть 30 дней. Файлы, которые не сохранить, переедут рядом."
+
+[keep]
+en = "Keep"
+ru = "Оставить"
+
+[back_to_the_variants]
+with = ["no", "all"]
+en = "Variant {no} of {all}"
+ru = "Вариант {no} из {all}"
+
+[spoken]
+with = ["no", "model", "state"]
+en = "Variant {no}, {model}, {state}"
+ru = "Вариант {no}, {model}, {state}"
+
+[find_compare]
+en = "variants compare try several ways options"
+ru = "варианты сравнить попробовать по-разному"

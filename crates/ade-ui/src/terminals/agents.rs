@@ -6,7 +6,7 @@ use gpui_kit::{App, Context, Entity, Window};
 
 use ade_bridge::HOOKS_STAY;
 use ade_bridge::readiness::{CliVersion, Installed};
-use ade_host::launch::{Kit, pinned_models};
+use ade_host::launch::{Kit, NightPhone, pinned_models};
 use ade_host::wire::Outfit;
 
 use super::preset::{Host, Offer, Preset, ToolServer, agent_command, resume_command};
@@ -109,7 +109,7 @@ impl Terminals {
         self.claude = version;
     }
 
-    pub fn outfit(&self, worktrees: PathBuf, cx: &App) -> Outfit {
+    pub fn outfit(&self, worktrees: PathBuf, phone: NightPhone, cx: &App) -> Outfit {
         let host = Host {
             shell: &self.shell,
             claude: &self.claude_program,
@@ -122,7 +122,11 @@ impl Terminals {
             pins: pins.collect(),
             ..host.kit(self.offer(cx))
         };
-        Outfit { kit, worktrees }
+        Outfit {
+            kit,
+            worktrees,
+            phone,
+        }
     }
 
     pub fn claude_version(&self) -> Option<CliVersion> {

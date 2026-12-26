@@ -9,6 +9,7 @@ pub mod knowledge;
 mod left_behind;
 mod limits;
 mod logs;
+mod lost;
 mod model;
 mod run;
 mod worktrees;
@@ -20,7 +21,7 @@ use ade_words as say;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, ScrollHandle, Subscription, Window, div};
+use gpui_kit::{AnyElement, App, Context, Entity, ScrollHandle, Subscription, Window, div};
 
 use crate::board;
 use crate::cockpit::{CenterView, Cockpit, ProjectSetup};
@@ -97,6 +98,7 @@ impl ProjectView {
         let observers = [
             cx.observe(&cockpit, |this, _, cx| {
                 this.follow_knowledge(cx);
+                this.follow_to_the_copies(cx);
                 cx.notify();
             }),
             cx.observe(&sources, |_, _, cx| cx.notify()),
@@ -114,6 +116,16 @@ impl ProjectView {
             parked: HashMap::new(),
             scroll: ScrollHandle::new(),
             _observers: observers,
+        }
+    }
+
+    fn follow_to_the_copies(&mut self, cx: &mut Context<Self>) {
+        let Some(project) = self.shown(cx) else {
+            return;
+        };
+        let leads = |it: &mut Cockpit, _: &mut Context<Cockpit>| it.leads_to_copies(project);
+        if self.cockpit.update(cx, leads) {
+            self.show(ProjectTab::Worktrees, cx);
         }
     }
 
@@ -217,6 +229,17 @@ fn written(state: &Entity<InputState>, cx: &App) -> String {
     state.read(cx).value().trim().to_owned()
 }
 
+impl ProjectView {
+    pub(crate) fn running_head(&self, cx: &App) -> Option<AnyElement> {
+        let view = self.cockpit.read(cx);
+        let CenterView::Project(id) = view.view() else {
+            return None;
+        };
+        let name = view.state().project(id)?.name.clone();
+        page::running_head(&self.cockpit, &self.scroll, name, cx)
+    }
+}
+
 impl Render for ProjectView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(id) = self.shown(cx) else {
@@ -287,7 +310,6 @@ impl Render for ProjectView {
         let fault = view.fault_of_project(id).or(broken);
         let reachable = !view.is_out_of_reach(id);
         let asks = self.asks(&setup, cx) || fault.as_ref().is_some_and(|fault| fault.waits);
-        let name = project.name.clone();
         let told = v_flex()
             .w_full()
             .child(header::header(self, &project, leaf, asks, cx))
@@ -305,7 +327,6 @@ impl Render for ProjectView {
             page::sheet(leaf, told),
             cx,
         )
-        .children(page::running_head(&self.cockpit, &self.scroll, name, cx))
         .into_any_element()
     }
 }

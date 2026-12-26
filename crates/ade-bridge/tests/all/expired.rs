@@ -161,10 +161,7 @@ async fn a_request_denied_in_the_terminal_goes_when_its_agent_moves_on() {
     }
 
     let after = rig.told("PreToolUse", by(A, bash("toolu_a", "ls"))).await;
-    assert_eq!(
-        decision(&rig.row(card.id)),
-        Some(PermissionDecision::Cancelled)
-    );
+    assert_eq!(decision(&rig.row(card.id)), Some(PermissionDecision::Deny));
     assert_eq!(after.agent_status, AgentStatus::Working);
 }
 

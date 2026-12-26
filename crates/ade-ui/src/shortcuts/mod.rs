@@ -71,7 +71,10 @@ actions!(
         CycleModel,
         OpenEffort,
         StopAgent,
-        SaveDecision
+        SendToPhone,
+        DisconnectPhone,
+        SaveDecision,
+        CompareVariants
     ]
 );
 
@@ -218,6 +221,11 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
         let cockpit = shell.read(cx).cockpit().clone();
         new_session::open(&cockpit, None, window, cx);
     });
+    in_cockpit::<CompareVariants>(shell, handle, cx, |cockpit, _, cx| {
+        if let Some(group) = cockpit.latest_variants() {
+            cockpit.open_variants(group, cx);
+        }
+    });
     on::<NewTask>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
         new_task::open(&cockpit, window, cx);
@@ -261,6 +269,23 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     on::<StopAgent>(shell, handle, cx, |shell, _, cx| {
         let session = shell.read(cx).session().clone();
         session.update(cx, |session, cx| session.stop_agent(cx));
+    });
+    on::<SendToPhone>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        cockpit.update(cx, |cockpit, cx| {
+            if let Some(id) = cockpit.phone_in_reach(cx) {
+                cockpit.sends_to_the_phone(id, window, cx);
+            }
+        });
+    });
+    on::<DisconnectPhone>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        cockpit.update(cx, |cockpit, cx| {
+            let linked = cockpit.phone_in_reach(cx);
+            if let Some(id) = linked.filter(|id| cockpit.is_on_the_phone(*id)) {
+                cockpit.disconnects_the_phone(id, window, cx);
+            }
+        });
     });
     on::<ToggleTerminal>(shell, handle, cx, |shell, window, cx| {
         toggle_beside_the_chat(shell, window, cx, Cockpit::toggle_terminal);

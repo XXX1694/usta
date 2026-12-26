@@ -14,6 +14,7 @@ use crate::panel::Panel;
 use crate::project::ProjectView;
 use crate::session::SessionView;
 use crate::sidebar::Sidebar;
+use crate::variants::VariantsPage;
 
 impl Shell {
     pub fn cockpit(&self) -> &Entity<Cockpit> {
@@ -50,6 +51,10 @@ impl Shell {
 
     pub fn board(&self) -> &Entity<BoardPage> {
         &self.board
+    }
+
+    pub fn variants(&self) -> &Entity<VariantsPage> {
+        &self.variants
     }
 
     pub fn code(&self) -> &Entity<CodePage> {

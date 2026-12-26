@@ -41,6 +41,7 @@ pub fn asks(of: &TaskSession, request: &str, tool_says: &str) -> TraceEvent {
         detail: tool_says.to_owned(),
         asked: None,
         decision: None,
+        settled: None,
     })
 }
 
@@ -52,6 +53,7 @@ pub fn question(of: &TaskSession, request: &str) -> TraceEvent {
         options: ["One", "Two"].map(str::to_owned).to_vec(),
         answer: None,
         about: Vec::new(),
+        settled: None,
     })
 }
 

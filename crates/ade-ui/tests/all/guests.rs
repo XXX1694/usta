@@ -15,7 +15,7 @@ use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use crate::support::keys::bind;
 use crate::support::pointer::bounds;
 use crate::support::wakeups::let_cards_rest;
-use crate::support::{cockpit, feed, frame, open_on, open_session, project, trace};
+use crate::support::{cockpit, feed, frame, later, open_on, open_session, project, trace};
 
 const NAME: &str = "Gemini CLI";
 const BY_ABILITY: [(Ability, &str); 5] = [
@@ -123,6 +123,7 @@ impl<'a> Desk<'a> {
                 detail: "make".to_owned(),
                 asked: Some(asked),
                 decision: None,
+                settled: None,
             },
         );
         let always = ids::permission_action(card.id, "always");
@@ -162,9 +163,40 @@ fn what_an_agent_cannot_is_nowhere_and_nothing_is_greyed_for_it(cx: &mut TestApp
     let offered = shortcuts::commands_for(Some(&session));
     assert!(offered.iter().all(|command| command.needs.is_none()));
     let all = shortcuts::commands().len();
-    assert_eq!(all - offered.len(), 3);
+    assert_eq!(all - offered.len(), 7);
     assert!(desk.shows(ids::COMPOSER_PLUS) && desk.shows(ids::COMPOSER_SEND));
     assert!(desk.shows(ids::COMPOSER_MAY_NOT_ASK));
+}
+
+#[gpui_kit::test]
+fn what_only_claude_does_is_not_offered_beside_a_message(cx: &mut TestAppContext) {
+    let mut desk = Desk::with(poor(), cx);
+    let session = desk.session();
+    let told = trace(&session, TraceKind::Prompt, "Keep the tax in cents")
+        .with_payload(TracePayload::Text {
+            text: "Keep the tax in cents".to_owned(),
+        })
+        .finished();
+    let message = told.id;
+    feed(&desk.shell, desk.cx, vec![BusEvent::Trace(Arc::new(told))]);
+    later(desk.cx);
+    frame(desk.cx);
+    desk.cx.update(|window, cx| {
+        window.hover(ids::prompt(message), cx);
+        window.render_frame(cx);
+    });
+    let sign = bounds(desk.cx, ids::rule_sign(message));
+    assert!(sign.is_none(), "it keeps no rules");
+    bind(&desk.shell, desk.cx);
+    desk.cx
+        .update(|window, cx| window.dispatch_action(Box::new(shortcuts::AskOnTheSide), cx));
+    frame(desk.cx);
+    assert!(!desk.shows(ids::SIDE_SHEET), "it answers nothing beside");
+    desk.wishes();
+    desk.says("/btw which tax");
+    assert!(!desk.shows(ids::SIDE_SHEET));
+    let as_written = GuestWish::Say("/btw which tax".to_owned());
+    assert_eq!(desk.wishes(), [as_written]);
 }
 
 #[gpui_kit::test]
@@ -316,7 +348,11 @@ fn a_message_for_an_agent_that_still_starts_waits_and_goes_by_itself(cx: &mut Te
     desk.wishes();
     desk.says("Fix the rounding");
     assert_eq!(desk.wishes(), []);
-    assert!(desk.shows(ids::QUEUE));
+    let (shell, id) = (desk.shell.clone(), desk.id);
+    let stands = shell.read_with(desk.cx, |shell, cx| {
+        shell.session().read(cx).given_first(id).is_some()
+    });
+    assert!(stands, "it stands in the chat and waits");
     desk.changes(|session| session.heard_at = Some(time::now()));
     desk.cx.executor().advance_clock(Duration::from_secs(5));
     frame(desk.cx);

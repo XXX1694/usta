@@ -8,7 +8,7 @@ use ade_core::{
     BusEvent, ModelChoice, PermissionMode, Project, QuestionAnswer, QueueAsk, QueueDo, QueueDraft,
     QueueReason, QueueStep, QueuedTask, Store, TaskCheck, TraceEvent, TracePayload, UserReply,
 };
-use ade_host::launch::Kit;
+use ade_host::launch::{Kit, NightPhone};
 use ade_host::wire::{LedgerIs, Outfit, ToHost, ToWindow};
 use ade_host::{Place, reach, stop_for_the_person};
 
@@ -105,6 +105,7 @@ impl Ground {
         Outfit {
             kit,
             worktrees: self.root.join("worktrees"),
+            phone: NightPhone::default(),
         }
     }
 

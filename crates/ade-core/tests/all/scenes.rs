@@ -80,6 +80,11 @@ fn a_scene_is_the_same_every_time_and_announces_before_it_tells() {
                     assert!(places.contains(&routine.project()));
                 }
                 BusEvent::QueueState(_) | BusEvent::QueueMorning(_) => {}
+                BusEvent::Variants(group) => {
+                    assert!(places.contains(&group.project_id));
+                    let mut own = group.variants.iter();
+                    assert!(own.any(|variant| known.contains(&variant.session)));
+                }
                 BusEvent::Proof(proof) => {
                     assert!(known.contains(&proof.session_id));
                     assert!(proof.says_something(), "{}", proof.asked);
@@ -321,12 +326,13 @@ fn the_phone_is_being_checked() {
     assert!(!actions.contains(&"verify_finish".to_owned()));
 }
 
-const STILL: [Scene; 8] = [
+const STILL: [Scene; 9] = [
     Scene::Why,
     Scene::ChatStart,
     Scene::Long,
     Scene::Return,
     Scene::ReturnBusy,
+    Scene::VariantsChosen,
     Scene::Guest,
     Scene::GuestPoor,
     Scene::GuestStopped,

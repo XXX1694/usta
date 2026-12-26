@@ -1,3 +1,4 @@
+use ade_core::Ability;
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::{AnyWindowHandle, App, Entity, KeyBinding, actions};
@@ -21,14 +22,16 @@ pub(super) fn commands() -> Vec<Command> {
             IconName::MessageCircleQuestionMark,
             say::side_talk::ask_also,
             || Box::new(AskOnTheSide),
-        ),
+        )
+        .needing(Ability::AnswersBeside),
         command(
             Some(Part::Fork),
             say::fork::goes_on_apart,
             IconName::Split,
             say::fork::goes_on_apart_also,
             || Box::new(ContinueApart),
-        ),
+        )
+        .needing(Ability::GoesOnApart),
     ]
 }
 

@@ -5,6 +5,7 @@ mod files;
 mod foresee;
 mod going;
 mod heirs;
+mod keepsake;
 mod mine;
 mod points;
 mod shadow;
@@ -26,6 +27,7 @@ use shadow::Shadow;
 
 pub use apart::Apart;
 pub(crate) use heirs::hand_over;
+pub use keepsake::Keepsake;
 pub(crate) use shadow::{NOBODY, fed, quoted};
 pub use stands::Stand;
 pub use texts::TextThen;

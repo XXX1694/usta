@@ -3,8 +3,8 @@ use std::sync::OnceLock;
 
 use gpui_kit::{Action, KeyBinding, Menu, MenuItem};
 
-use crate::ids;
 use crate::shortcuts::{self, Command};
+use crate::{gallery, ids};
 
 const HOST: &str = "USTA_HOST";
 const GUESTS: &str = "USTA_GUESTS";
@@ -21,6 +21,8 @@ pub enum Part {
     Broke,
     Code,
     Links,
+    Variants,
+    Phone,
     Schedule,
     Triage,
     Fork,
@@ -50,6 +52,19 @@ const NOTHING: Behind = Behind {
     scenes: &[],
 };
 
+const PHONE: Behind = Behind {
+    actions: &["usta::SendToPhone", "usta::DisconnectPhone"],
+    marks: &[
+        ids::SESSION_PHONE,
+        ids::PHONE_CARD,
+        ids::PHONE_NIGHT,
+        ids::SETTINGS_PHONE_ASKS,
+        ids::SETTINGS_QUEUE_PHONE,
+    ],
+    samples: &[gallery::PHONE],
+    scenes: &[],
+};
+
 const OF_THE_LINKS: &[&str] = &[
     ids::SERVICES,
     ids::SERVICES_ALL,
@@ -74,10 +89,12 @@ const OF_THE_PRS: &[&str] = &[
 const OF_THE_GUESTS: &[&str] = &[ids::NEW_SESSION_AGENTS, ids::NEW_SESSION_OWN];
 
 impl Part {
-    pub const ALL: [Part; 14] = [
+    pub const ALL: [Part; 16] = [
         Part::Broke,
         Part::Code,
         Part::Links,
+        Part::Variants,
+        Part::Phone,
         Part::Schedule,
         Part::Triage,
         Part::Fork,
@@ -95,7 +112,9 @@ impl Part {
         match self {
             Part::Broke
             | Part::Code
+            | Part::Phone
             | Part::Schedule
+            | Part::Variants
             | Part::SideTalk
             | Part::Point
             | Part::Before
@@ -170,6 +189,12 @@ impl Part {
                 scenes: &["guest", "guest-poor", "guest-asks", "guest-stopped"],
                 ..NOTHING
             },
+            Part::Variants => Behind {
+                actions: &["usta::CompareVariants"],
+                scenes: &["variants", "variants-home", "variants-chosen"],
+                ..NOTHING
+            },
+            Part::Phone => PHONE,
             Part::Point => Behind {
                 actions: &["usta::PointAtElement"],
                 marks: &[ids::PREVIEW_POINT],

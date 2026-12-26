@@ -1,4 +1,4 @@
-use ade_core::{AgentStatus, Project, TaskSession, time};
+use ade_core::{AgentStatus, GateStatus, Project, TaskSession, Tone as Proven, time};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -9,12 +9,17 @@ use gpui_kit::{App, Pixels, Role, SharedString, TestSupportExt, Window, div};
 
 use super::controls::Room;
 use super::{SessionView, composer, run};
+use crate::bar;
+use crate::cockpit::Cockpit;
 use crate::column_head::{self, Rule};
 use crate::figures::quiet_stat;
+use crate::forge::PrMood;
 use crate::ids;
+use crate::phone;
 use crate::status::{Tone, status_label};
 use crate::theme::layout;
 use crate::tokens::{Type, sheet, size, space};
+use crate::variants::strip;
 use crate::widgets::dot;
 
 impl SessionView {
@@ -49,6 +54,11 @@ impl SessionView {
         let status = match session.waits_for_time(time::now()) {
             true => AgentStatus::Idle,
             false => session.agent_status,
+        };
+        let is_alone = !view.sidebar_shown() && !bar::is_shown(view, cx);
+        let status = match status == AgentStatus::ReadyForReview && has_fallen(session, view) {
+            true => AgentStatus::GateFailed,
+            false => status,
         };
         let beside = self.sheet().annotated() && view.sidebar_shown();
         let tight = room <= Room::Tight;
@@ -88,7 +98,7 @@ impl SessionView {
             column_head::row(&self.cockpit, inset, room == Room::Roomy, window, cx)
                 .child(title)
                 .children(changed)
-                .children((!view.sidebar_shown() && tells(status)).then(|| {
+                .children((is_alone && tells(status)).then(|| {
                     h_flex()
                         .flex_none()
                         .px(space::S1)
@@ -96,11 +106,13 @@ impl SessionView {
                 }))
         };
         let quiet = theme.muted_foreground;
+        let row = row.children(strip::way_back(&self.cockpit, id, cx));
         let row = row.child(
             h_flex()
                 .flex_none()
                 .gap(space::S0_5)
                 .children(project.map(|_| run::run_button(&self.cockpit, id, cx).text_color(quiet)))
+                .children(phone::sign(&self.cockpit, id, tight, window, cx))
                 .children((!tight).then(|| {
                     Button::new(ids::SESSION_PIN)
                         .ghost()
@@ -140,6 +152,14 @@ impl SessionView {
         );
         column_head::column_head(ids::SESSION_HEAD, Rule::Open, row, cx)
     }
+}
+
+fn has_fallen(session: &TaskSession, cockpit: &Cockpit) -> bool {
+    let evidence = cockpit.evidence_of(session);
+    let is_broken = evidence.is_some_and(|evidence| evidence.tone == Proven::Failed);
+    let pr = cockpit.pr_told(session.id);
+    let waits = pr.is_some_and(|(mood, _)| mood == PrMood::NeedsYou);
+    session.gate_status == GateStatus::Failed || is_broken || waits
 }
 
 fn tells(status: AgentStatus) -> bool {

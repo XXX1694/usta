@@ -19,6 +19,7 @@ mod lock;
 mod outbox;
 mod own_words;
 pub mod parent;
+mod phone;
 mod place;
 mod processes;
 mod queue;
@@ -33,6 +34,7 @@ mod windows;
 pub mod wire;
 
 pub use ade_acp::{Described, known as known_guests, named as known_guest};
+pub use awake::is_on_battery;
 pub use cards::number_of as card_of;
 pub use frame::{Frame, LONGEST, LONGEST_TYPED};
 pub use letters::{LONGEST_EVENT, LetterError, Letters};

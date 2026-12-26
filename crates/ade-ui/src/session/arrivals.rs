@@ -225,7 +225,7 @@ impl SessionView {
                 let tall = closed.tall - self.covered_since(closed.foot, cx);
                 let words = answer_shown(passed);
                 let edge = Edge { words, ..edge };
-                let word = self.decision_on(key, cx).map(|(_, word)| word.to_owned());
+                let word = self.decision_on(key, cx).map(|(_, word)| word.to_string());
                 let body = told_aloud(key, word.unwrap_or_default(), body);
                 let look = self.fading_look(key, closed.since, cx);
                 return closing(edge, tall, place, self.sheet(), body, look, cx);

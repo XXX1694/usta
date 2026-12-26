@@ -80,6 +80,7 @@ ade-core/src/timeline/row.rs
 ade-core/src/toil.rs
 ade-core/src/trace.rs
 ade-core/src/veil
+ade-core/src/variants/touched.rs
 ade-core/src/veil.rs
 ade-core/src/wire.rs
 ade-devices/src/android/
@@ -128,6 +129,7 @@ ade-host/src/ledger.rs
 ade-host/src/link/
 ade-host/src/queue/line.rs
 ade-host/src/queue/said.rs
+ade-host/src/queue/variants/server.rs
 ade-host/src/seats.rs
 ade-host/src/serve.rs
 ade-host/src/signature.rs
@@ -199,6 +201,7 @@ ade-ui/src/theme.rs
 ade-ui/src/trouble/report.rs
 # not moved yet
 ade-bridge/src/engine/
+ade-bridge/src/phone/refusal.rs
 ade-git/src/error.rs
 ade-lsp/src/recipe.rs
 ade-lsp/src/wire.rs
@@ -230,6 +233,7 @@ isn'ttrusted
 signal {signal}
 exit code {code}
 git push --set-upstream origin HEAD
+HEAD:./{path}
 git fetch origin
  (it has a history of its own, so allow unrelated histories)
 Haiku

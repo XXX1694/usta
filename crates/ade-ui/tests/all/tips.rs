@@ -176,6 +176,7 @@ fn a_plan_neither_shows_nor_spends_the_hint_about_a_request(cx: &mut TestAppCont
             detail: "Add unlock".to_owned(),
             asked: None,
             decision: None,
+            settled: None,
         },
     );
     let other = set.other.id;
