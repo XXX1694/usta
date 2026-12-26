@@ -111,6 +111,36 @@ async fn a_question_closed_in_the_terminal_is_no_end_either() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_stop_beside_a_helper_stays_a_stop_when_the_helper_has_reported() {
+    let mut yard = Yard::opens().await;
+    let first = yard.adds(yard.draft("one delegates")).await;
+    let after = QueueDraft {
+        after: TaskAfter::Task(first, AfterRule::Any),
+        ..yard.draft("two")
+    };
+    let second = yard.adds(after).await;
+    yard.is_in(first, QueueStep::Working).await;
+    let stopped = yard.is_stopped_by_the_person(first).await;
+    fs::write(yard.at("helped"), "").unwrap();
+    comes("the helper to report", || {
+        yard.read("said").contains("Stop is answered")
+    })
+    .await;
+    tokio::time::sleep(A_FEW_ROUNDS).await;
+    let store = Store::open(&yard.at("usta.db")).unwrap();
+    let mut kept = store.queue().unwrap().into_iter();
+    let kept = kept.find(|task| task.id == first).unwrap();
+    assert!(kept.was_interrupted(), "{kept:?}");
+    assert_eq!(yard.read("started").lines().count(), 1, "nobody begins");
+
+    let agent = yard.agent_of(stopped.session_id.unwrap()).await;
+    yard.is_told_by_the_person(agent, "go on with the total")
+        .await;
+    yard.is_in(first, QueueStep::Done).await;
+    yard.is_in(second, QueueStep::Done).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_check_the_person_chose_does_not_fail_because_of_a_stop() {
     let mut yard = Yard::opens().await;
     let draft = QueueDraft {

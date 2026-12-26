@@ -58,6 +58,7 @@ mod sockets;
 mod spent;
 mod stalled;
 mod steps;
+mod stopped;
 mod strangers;
 mod subagent_asks;
 mod support;

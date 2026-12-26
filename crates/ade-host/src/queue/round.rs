@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use ade_core::{
-    AgentStatus, Cause, Fact, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId,
-    QueuedTask, SendWhy, SessionId, TaskSession, TerminalId, time,
+    AgentStatus, Cause, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask,
+    SendWhy, SessionId, TaskSession, TerminalId, time,
 };
 use ade_words::Told;
 use chrono::{DateTime, TimeDelta, Utc};
@@ -25,10 +25,6 @@ fn is_at_work(session: &TaskSession) -> bool {
         session.agent_status,
         AgentStatus::Working | AgentStatus::NeedsYou
     )
-}
-
-pub(super) fn was_interrupted(session: &TaskSession) -> bool {
-    session.activity_fact == Some(Fact::Told(Told::Interrupted))
 }
 
 pub(super) fn goes_on_for_the_person(task: &QueuedTask, session: &TaskSession) -> bool {
@@ -306,9 +302,9 @@ impl Drive {
             let ended_at = task.and_then(|task| task.ended_at);
             let rested_at = session.and_then(|session| session.rested_at);
             let since = ended_at.map(|ended| rested_at.map_or(ended, |rested| rested.max(ended)));
-            let was_interrupted = session.is_some_and(|session| was_interrupted(session));
+            let is_left_open = session.is_some_and(|it| it.is_active() && it.stopped_at.is_some());
             let is_stopped = task.is_none_or(|task| task.step == QueueStep::Stopped);
-            let is_stopped = is_stopped && !was_interrupted;
+            let is_stopped = is_stopped && !is_left_open;
             let is_answered = task
                 .zip(session)
                 .is_some_and(|(task, session)| goes_on_for_the_person(task, session));
