@@ -44,14 +44,14 @@ fn paths(file: &FileStatus) -> impl Iterator<Item = &str> {
 }
 
 #[derive(Debug, Default)]
-pub struct Brought {
+pub struct CameAlong {
     pub files: usize,
     pub first_failure: Option<GitError>,
 }
 
-pub fn bring_edits(from: &Path, to: &Path) -> Result<Brought, GitError> {
+pub fn bring_edits(from: &Path, to: &Path) -> Result<CameAlong, GitError> {
     let (here, there) = (snapshot(from)?, snapshot(to)?);
-    let mut brought = Brought::default();
+    let mut brought = CameAlong::default();
     if here.head != there.head || !there.is_clean() {
         return Ok(brought);
     }
