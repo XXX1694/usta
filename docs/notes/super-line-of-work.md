@@ -1,6 +1,6 @@
 # The line of work
 
-Behind `closed::Part::Line`, shut in a release until 0.11.0. While it is shut the row of the steps stays in the chat. This branch holds the first of three parts: the facts and the line in the chat. The rest is under "Left" below.
+In the backlog. Behind `closed::Part::Line`, shut in a release. While it is shut the row of the steps stays in the chat. `super/line-of-work` holds the first of three parts: the facts and the line in the chat. `super/line-of-work-2` holds all three.
 
 ## Changelog
 
@@ -20,12 +20,15 @@ Behind `closed::Part::Line`, shut in a release until 0.11.0. While it is shut th
 - `workline::WorkLine` stands in the shell above the chat, not in it: pointing at the line draws the line and leaves the kept chat alone (`workline::pointing_at_the_line_does_not_draw_the_chat`). Its stop for the keyboard and the screen reader is in the chat, so that Tab comes to it between the head and the feed.
 - The hour of a commit made with the button comes from git by its hash (`ade_git::commits_named`).
 - **The price** is not known yet. Run 51924176726 measured a release build, where the door is shut, so no line stood in it: it only shows that a shut door costs nothing (a chat of 6,300 events +1.4 %, Home with 48 sessions -0.3 %).
-- **Left**, on `super/line-of-work-2` (04eb2e921, compiles, over an earlier base):
-  - Home with the last ten requests in place of the segments, and the morning with the same signs. The tests of the window passed; nobody has looked at a picture of either.
-  - The search for what broke walks over the line and its own track goes. It works in its tests but one, `broke::the_search_walks_over_the_line_of_work`: the test calls `WorkLine::sought` outside of a draw, where a frame cannot be asked for. The test is wrong, not the search.
-  - "Edits of this request" does not work yet: `Cockpit::points_around` hands the ids of two checkpoints to `edits_between`, which wants trees. `Checkpoint::id` is the name of a ref under the session, so `ade_git::Checkpoints` has to resolve it first.
-  - The pictures: chat, home, morning, broke-found in three sizes, ru and kk, the hint, and two films. Their scripts lie ready in `scripts/shots/` of `super/line-of-work-2` (`line-*.txt`, `film-line-*.txt`). No picture of the line exists yet, so its look in the real window is not confirmed, the hint and the hover included.
-  - A person who speaks Kazakh has not read `words/kk/line.toml`.
+- **Looked at** in pictures of the demo: 1440, 1000 and 880, black and light, ru and en: at work, a red check, a commit, a return, a day of twelve requests, the hint, home, the morning, and a film of leading. Mended after the first look: a second rule under the head while the chat is scrolled, the name too near to the line, a commit that read as a sign of its own, the hint that lay on the request it had led to. The quieter commit of an undone request came after the last pictures.
+- What is read from the disk does not take the lines of an edit that was heard live (`line_of_work/happened.rs`).
+- **On `super/line-of-work-2`**: home with the last ten requests in place of the segments, the morning with the same signs, the search for what broke on the line in place of its own track, and "Edits of this request" in the panel (`Checkpoints::edits_between_points` finds a point by its name).
+- **Left**, in this order:
+  - The price with the door open, chat and home: `load/line-of-work-2`, `target/load/report.txt`. Over 5 % needs its cause and a mend.
+  - "Edits of this request" in a picture: the demo has no git points, so only its test with a real git has seen it.
+  - The Mac part of the check, and VoiceOver by ear.
+  - A person who speaks Kazakh has not read `words/kk/line.toml`, and no picture was made in Kazakh.
+  - Open the door: take `Part::Line` out of `SHUT_IN_A_RELEASE`, its row out of the feature map, its version into `sources.md`.
 
 ## Design
 
