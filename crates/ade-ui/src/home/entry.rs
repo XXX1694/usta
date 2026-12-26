@@ -68,6 +68,11 @@ impl Entry {
         }
     }
 
+    pub(super) fn waits_to_be_sent(&self) -> bool {
+        let is_said = self.line.proof.as_deref() == Some(say::home::not_sent());
+        self.line.sign == Sign::Ready && is_said
+    }
+
     pub(super) fn can_be_reviewed(&self) -> bool {
         self.line.sign == Sign::Ready && self.has_its_change
     }

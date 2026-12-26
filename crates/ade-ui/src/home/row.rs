@@ -94,6 +94,16 @@ pub(super) fn ink_of(id: SessionId, is_seen: bool, window: &mut Window, cx: &mut
     }
 }
 
+fn to_the_changes(label: &'static str, cockpit: &Entity<Cockpit>, id: SessionId) -> Button {
+    let cockpit = cockpit.clone();
+    Button::new(ids::home_review(id))
+        .label(label)
+        .on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            cockpit.update(cx, |cockpit, cx| cockpit.review_session(id, cx));
+        })
+}
+
 pub(super) struct Row {
     cockpit: Entity<Cockpit>,
     keys: Keys,
@@ -201,15 +211,8 @@ impl Row {
                         opens.update(cx, |cockpit, cx| cockpit.open_variants(group, cx));
                     })
             }
-            Way::Review => {
-                let reviewer = cockpit.clone();
-                Button::new(ids::home_review(id))
-                    .label(say::home::review())
-                    .on_click(move |_, _, cx| {
-                        cx.stop_propagation();
-                        reviewer.update(cx, |cockpit, cx| cockpit.review_session(id, cx));
-                    })
-            }
+            Way::Review => to_the_changes(say::home::review(), cockpit, id),
+            Way::Send => to_the_changes(say::publish::push(), cockpit, id),
             Way::Chat(label) => to_the_chat(ids::home_answer(id), cockpit, id).label(label),
         };
         button

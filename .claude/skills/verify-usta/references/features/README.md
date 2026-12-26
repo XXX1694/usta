@@ -33,11 +33,10 @@ One file for one area, all with the same four headings. Where a capability lives
 
 ## What a release does not show
 
-A door in `crates/ade-ui/src/closed.rs` keeps an unfinished part out of a release: out of the window, the palette, the menus and Settings. A debug build shows it. The doors that are shut stand here, one row for each, with the file of the feature behind it.
+A door in `crates/ade-ui/src/closed.rs` keeps an unfinished part out of a release: out of the window, the palette, the menus and Settings. A debug build shows it. The doors that are shut stand here, one row for each, with the file of the feature behind it. No door is shut now.
 
 | Door | Behind it |
 | - | - |
-| `Line` | [line-of-work](line-of-work.md) |
 
 ## Full sweep
 

@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use ade_core::{
     AgentStatus, BusEvent, EventId, GateStatus, Moment, Project, Proof, ProvenChange, ProvenCheck,
-    SessionTask, TaskSession, TaskState, TraceEvent, TraceKind, TracePayload,
+    SessionId, SessionTask, TaskSession, TaskState, TraceEvent, TraceKind, TracePayload,
 };
 use ade_git::Checkpoints;
 use ade_ui::bar::facts::{Checked, Facts};
@@ -111,11 +111,10 @@ fn every_request_is_a_sign_of_what_came_of_it(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_release_keeps_the_row_of_the_steps(cx: &mut TestAppContext) {
+fn a_release_draws_the_line(cx: &mut TestAppContext) {
     as_in_a_release(|| {
         let (_, cx) = chat_of(AgentStatus::Done, |of| talk(of, 3), cx);
-        assert!(bounds(cx, ids::LINE).is_none());
-        assert!(bounds(cx, ids::TASKS_TOGGLE).is_some());
+        assert!(bounds(cx, ids::LINE).is_some());
     });
 }
 
@@ -323,6 +322,11 @@ impl Desk<'_> {
         feed(&self.shell, self.cx, vec![BusEvent::Proof(Arc::new(proof))]);
     }
 
+    fn says(&mut self, words: &str) {
+        let said = spoken(&self.session, TraceKind::Message, words.to_owned()).finished();
+        feed(&self.shell, self.cx, vec![BusEvent::Trace(Arc::new(said))]);
+    }
+
     fn word(&mut self) -> Option<Checked> {
         let services = self.shell.read_with(self.cx, |shell, cx| {
             shell.panel().read(cx).services().clone()
@@ -383,6 +387,10 @@ fn the_last_sign_is_the_word_of_the_state(cx: &mut TestAppContext) {
         let why = format!("{ran:?} {is_edited_since}");
         assert_eq!(desk.agrees(&why), sign, "{why}");
     }
+    desk.says("Shall I drop the old lock?");
+    desk.is(|session| session.agent_status = AgentStatus::Idle);
+    assert_eq!(desk.last(), Sign::Now, "the chat says that it asks you");
+    assert!(drawn(&desk.shell, desk.cx).waits);
 }
 
 #[gpui_kit::test]
@@ -523,4 +531,38 @@ fn home_draws_the_line_of_who_works(cx: &mut TestAppContext) {
         let line = bounds(desk.cx, ids::line_on_home(id)).expect("the line is there");
         assert_eq!(line.size.width, px(136.), "{width}");
     }
+}
+
+#[gpui_kit::test]
+fn the_row_of_the_steps_stays_where_there_is_no_line(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    desk.is(|session| session.tasks = vec![SessionTask::new("A step")]);
+    let row = |desk: &mut Desk<'_>| bounds(desk.cx, ids::TASKS_TOGGLE).is_some();
+    assert!(!row(&mut desk), "the line holds the plan");
+
+    let cockpit = cockpit(&desk.shell, desk.cx);
+    cockpit.update(desk.cx, |cockpit, cx| cockpit.show_code(cx));
+    frame(desk.cx);
+    assert!(row(&mut desk), "beside Code");
+    cockpit.update(desk.cx, |cockpit, cx| {
+        cockpit.open_session(desk.session.id, cx)
+    });
+    frame(desk.cx);
+    assert!(!row(&mut desk));
+
+    let empty = {
+        let mut empty = desk.session.clone();
+        empty.id = SessionId::new();
+        empty
+    };
+    let id = empty.id;
+    let empty = vec![BusEvent::Session(Arc::new(empty))];
+    feed(&desk.shell, desk.cx, empty);
+    cockpit.update(desk.cx, |cockpit, cx| cockpit.open_beside(id, cx));
+    frame(desk.cx);
+    assert!(row(&mut desk), "two chats side by side");
+
+    cockpit.update(desk.cx, |cockpit, cx| cockpit.open_session(id, cx));
+    frame(desk.cx);
+    assert!(row(&mut desk), "nothing was asked in this chat");
 }

@@ -3,8 +3,8 @@ use gpui_kit::component::input::{EditorState, RopeExt as _};
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Bounds, ContentMask, Entity, Pixels, SharedString, TestSupportExt, Window, canvas, point,
-    size,
+    App, Bounds, ContentMask, Entity, Pixels, Role, SharedString, TestSupportExt, Window, canvas,
+    point, size,
 };
 
 use super::document::Document;
@@ -57,6 +57,8 @@ pub(super) fn saying(
             };
             let mut words = h_flex()
                 .id(ids::CODE_SAYING)
+                .role(Role::Status)
+                .aria_label(said.words.clone())
                 .size_full()
                 .type_note()
                 .text_color(ink)

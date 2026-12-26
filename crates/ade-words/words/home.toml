@@ -31,6 +31,16 @@ with = ["n: spelled"]
 en = { one = "{^n} ready.", other = "{^n} ready." }
 ru = { one = "Готова {n}.", few = "Готовы {n}.", many = "Готовы {n}." }
 
+[one_is_not_sent]
+with = ["name"]
+en = "{name} is not sent."
+ru = "Не отправлено: {name}."
+
+[are_not_sent]
+with = ["n: spelled"]
+en = { one = "{^n} not sent.", other = "{^n} not sent." }
+ru = { one = "Не отправлена {n}.", few = "Не отправлены {n}.", many = "Не отправлены {n}." }
+
 [working]
 en = "Working"
 ru = "Работают"

@@ -1,0 +1,71 @@
+name: person
+
+on:
+  push:
+    branches: ["person/**"]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: person-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  walk:
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Rust
+        id: rust
+        run: echo "version=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v6
+        id: program
+        with:
+          path: target/person
+          key: person-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'crates/**', 'assets/**', '!crates/*/tests/**') }}
+
+      - uses: actions/cache/restore@v6
+        if: steps.program.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: check-window-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock') }}
+          restore-keys: |
+            check-window-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+            check-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+
+      - name: Usta with the driver
+        if: steps.program.outputs.cache-hit != 'true'
+        run: |
+          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+          cargo build -p ade-ui -p ade-host --features ade-ui/driver
+          mkdir -p target/person
+          cp target/debug/ade-ui target/debug/usta-host target/person/
+
+      - uses: actions/cache/save@v6
+        if: steps.program.outputs.cache-hit != 'true' && github.ref_type != 'tag'
+        with:
+          path: target/person
+          key: ${{ steps.program.outputs.cache-primary-key }}
+
+      - name: What a person asks is answered in the window
+        run: python3 scripts/as-a-person.py target/person/ade-ui target/seen
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: person
+          path: target/seen
+          if-no-files-found: ignore

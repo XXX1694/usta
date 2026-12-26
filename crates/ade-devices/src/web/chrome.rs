@@ -71,6 +71,7 @@ pub(crate) fn launch(program: &Path, loans: &Loans) -> Result<Launched, DeviceEr
             "--disable-component-update",
             "--disable-background-networking",
             "--mute-audio",
+            "--use-mock-keychain",
             "about:blank",
         ])
         .stdin(Stdio::null())
@@ -163,5 +164,24 @@ impl Drop for Chrome {
             let _ = self.child.kill();
             let _ = self.child.wait();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
+    use super::*;
+
+    #[test]
+    fn a_chrome_of_usta_never_asks_for_the_keychain_of_the_person() {
+        let room = tempfile::tempdir().unwrap();
+        let program = room.path().join("chrome");
+        fs::write(&program, "#!/bin/sh\necho \"$@\" > \"$0.told\"\n").unwrap();
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+        let mut launched = launch(&program, &Loans::default()).unwrap();
+        launched.chrome.see_out();
+        let told = fs::read_to_string(room.path().join("chrome.told")).unwrap();
+        assert!(told.contains("--use-mock-keychain"), "{told}");
     }
 }
