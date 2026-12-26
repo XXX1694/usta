@@ -18,6 +18,10 @@ const LOOKS_AT_LEAST: Duration = Duration::from_secs(60);
 pub trait Doors: Send + Sync {
     fn door(&self, kind: Kind) -> Result<Arc<dyn Door>, Lack>;
     fn is_in_the_history(&self, root: &Path, sha: &str) -> bool;
+
+    fn can_install(&self) -> bool {
+        false
+    }
 }
 
 enum Word {

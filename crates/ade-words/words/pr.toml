@@ -193,11 +193,45 @@ ru = "Открыть на {server}"
 
 [sign_in_to_github]
 en = "Sign in to GitHub"
-ru = "Вход в GitHub"
+ru = "Войти в GitHub"
 
 [sign_in_to_gitlab]
 en = "Sign in to GitLab"
-ru = "Вход в GitLab"
+ru = "Войти в GitLab"
+
+[sign_in_to_open]
+with = ["server"]
+en = "To open a PR from here, sign in to {server}"
+ru = "Чтобы открыть PR, войдите в {server}"
+
+[program_to_open]
+with = ["program"]
+en = "To open a PR from here, Usta needs {program}"
+ru = "Чтобы открыть PR, нужна программа {program}"
+
+[install_gh]
+en = "Install gh"
+ru = "Установить gh"
+
+[install_glab]
+en = "Install glab"
+ru = "Установить glab"
+
+[download_gh]
+en = "Get gh"
+ru = "Скачать gh"
+
+[download_glab]
+en = "Get glab"
+ru = "Скачать glab"
+
+[closes_when_it_is_there]
+en = "It closes by itself when the program is there"
+ru = "Закроется само, когда программа появится"
+
+[open_there_dots]
+en = "Open a PR in the browser…"
+ru = "Открыть PR в браузере…"
 
 [answer_in_the_terminal]
 en = "Answer here. It closes by itself when you are signed in."

@@ -4,6 +4,7 @@ mod issues;
 mod mends;
 mod talk;
 mod told;
+mod ways_in;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -15,7 +16,7 @@ use ade_words as say;
 use gpui_kit::{AppContext as _, Context, Task};
 
 pub use self::deeds::{PrDeed, Refusal};
-pub use self::drafts::Drafted;
+pub use self::drafts::{Drafted, Drafting};
 pub(crate) use self::drafts::{holds_a_key, issue_closed_by};
 pub use self::issues::TakenIssue;
 pub(crate) use self::talk::order_of;
@@ -41,6 +42,7 @@ pub(super) struct Forge {
     deeds: deeds::Deeds,
     issues: issues::Issues,
     mends: HashMap<SessionId, Arc<Mending>>,
+    ways_in: ways_in::WaysIn,
     is_on_a_stage: bool,
     left: Option<Task<()>>,
 }
@@ -124,11 +126,12 @@ impl Cockpit {
         }));
     }
 
-    pub(super) fn somebody_looks_at_the_prs(&mut self) {
+    pub(super) fn somebody_looks_at_the_prs(&mut self, cx: &mut Context<Self>) {
         self.forge.left = None;
         if let Some(keeper) = &self.forge.keeper {
             keeper.window(true);
         }
+        self.looks_for_a_way_in_again(cx);
     }
 
     pub(super) fn doors(&self) -> Option<Arc<dyn Doors>> {

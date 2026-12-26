@@ -148,7 +148,7 @@ ru = "Коммит остановится, {when}"
 [push_stops]
 with = ["when"]
 en = "A push stops {when}"
-ru = "Пуш остановится, {when}"
+ru = "Отправка на сервер остановится, {when}"
 
 [git_under_way]
 with = ["n: count"]
@@ -166,7 +166,7 @@ ru = "Идёт отмена правок, она может остаться н�
 
 [push_under_way]
 en = "A push is under way and won't arrive."
-ru = "Идёт пуш, он не дойдёт."
+ru = "Идёт отправка на сервер, она не дойдёт."
 
 [merge_under_way]
 en = "A merge is under way and can stay half done."

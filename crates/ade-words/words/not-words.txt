@@ -227,6 +227,7 @@ glab auth login
 Docker
 sudo xcode-select --switch /Applications/Xcode.app
 xcodebuild -downloadPlatform iOS
+brew install
 git config --global --add safe.directory '{quoted}'
 git {command}\n{stderr}
 Usta {usta}

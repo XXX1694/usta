@@ -118,7 +118,7 @@ pub use devices::surface_of;
 pub use docker::{AsksDocker, FindsDocker};
 pub(crate) use files::is_a_file_near;
 pub use files::{EditFile, FileMoved, ShowFile, ToTheChat};
-pub use forge::{CheckLog, Drafted, Heard, PrDeed, Refusal, TakenIssue};
+pub use forge::{CheckLog, Drafted, Drafting, Heard, PrDeed, Refusal, TakenIssue};
 pub(crate) use forge::{holds_a_key, issue_closed_by, order_of};
 pub use frame::{Fit, Lead, Want, Widths, fit};
 pub use git::{CommitWords, GitView, Review};

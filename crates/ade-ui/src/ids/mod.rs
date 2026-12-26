@@ -119,6 +119,7 @@ pub const PANEL_BODY: &str = "panel-body";
 pub const CHANGES_SCROLL: &str = "changes-scroll";
 pub const CHANGES_COMMIT: &str = "changes-commit";
 pub const CHANGES_OPEN_PR: &str = "changes-open-pr";
+pub const CHANGES_ENTER: &str = "changes-enter";
 pub const CHANGES_GET: &str = "changes-get";
 pub const CHANGES_PR: &str = "changes-pr";
 pub const CHANGES_PR_OVER: &str = "changes-pr-over";

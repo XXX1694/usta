@@ -103,6 +103,7 @@ impl Cockpit {
             return;
         }
         let shown = self.shown_session();
+        self.looks_for_a_way_in(shown, cx);
         let known = shown.and_then(|session| self.pr_of(session).cloned());
         let read_at = known.as_ref().and_then(|known| known.read_at);
         let seen = known.and_then(|known| known.seen.clone());
