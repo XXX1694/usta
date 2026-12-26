@@ -6,27 +6,41 @@ use crate::support::board::{click, desk, says, sees};
 use crate::support::{cockpit, frame, open_on, wait_until};
 use ade_board::{BoardState, RunIs, RunState};
 use ade_core::{EventBus, Scene, time};
-use ade_mcp::Toolbox;
+use ade_devices::Beats;
+use ade_mcp::{DemoMachine, Toolbox};
 use ade_ui::board::BoardPage;
 use ade_ui::cockpit::CenterView;
 use ade_ui::{Shell, ids, stage};
-use gpui_kit::base::test_support::texts;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
+
+const A_LOOK: Duration = Duration::from_millis(240);
+const A_BEAT: Duration = Duration::from_millis(17);
+const A_BREATH: Duration = Duration::from_millis(1);
 
 struct Set<'a> {
     shell: Entity<Shell>,
     page: Entity<BoardPage>,
     toolbox: Toolbox,
+    beats: Beats,
     cx: &'a mut VisualTestContext,
 }
 
 fn set(scene: Scene, cx: &mut TestAppContext) -> Set<'_> {
+    set_on(scene, stage::toolbox_for(scene), Beats::default(), cx)
+}
+
+fn three_devices(beats: &Beats) -> Toolbox {
+    let company = DemoMachine::with_company(beats.clone());
+    let home = std::env::temp_dir().join("usta-three-devices");
+    Toolbox::on(EventBus::new(16), &home, Arc::new(company))
+}
+
+fn set_on(scene: Scene, toolbox: Toolbox, beats: Beats, cx: &mut TestAppContext) -> Set<'_> {
     time::hold(Scene::held_at());
     let bus = EventBus::new(1_024);
     let (shell, cx) = open_on(cx, &bus);
     cx.executor().allow_parking();
     cx.simulate_resize(size(px(1440.), px(1600.)));
-    let toolbox = stage::toolbox_for(scene);
     let lent = toolbox.clone();
     cx.update(|_, cx| stage::set(scene, &shell, lent, &bus, cx));
     frame(cx);
@@ -35,40 +49,42 @@ fn set(scene: Scene, cx: &mut TestAppContext) -> Set<'_> {
         shell,
         page,
         toolbox,
+        beats,
         cx,
     }
 }
 
 impl Drop for Set<'_> {
     fn drop(&mut self) {
+        self.beats.end();
         self.toolbox.close_all();
     }
 }
 
 #[gpui_kit::test]
-fn the_board_goes_on_real_time_with_three_devices_at_once(cx: &mut TestAppContext) {
-    let set = set(Scene::Board, cx);
+fn the_board_shows_three_devices_at_once_each_with_its_picture(cx: &mut TestAppContext) {
+    let beats = Beats::by_hand().with_looks_of(A_LOOK);
+    let set = set_on(Scene::Board, three_devices(&beats), beats.clone(), cx);
     let cx = &mut *set.cx;
     let view = cockpit(&set.shell, cx).read_with(cx, |cockpit, _| cockpit.view());
     assert_eq!(view, CenterView::Board);
     wait_until(cx, "the run its own thread tells of", |cx| {
+        beats.advance(A_BREATH);
         says(cx, "Add an expense on 6 lanes")
     });
-    wait_until(cx, "three lanes at work", |cx| says(cx, "3 at once"));
     let mut pictured = HashSet::new();
-    wait_until(cx, "their pictures or the end of the run", |cx| {
-        set.page.read_with(cx, |page, cx| {
-            let live = page.screens().filter(|it| it.read(cx).is_filled());
-            pictured.extend(live.map(Entity::entity_id));
+    let mut were_at_once = false;
+    wait_until(cx, "three lanes at work, each with its picture", |cx| {
+        were_at_once |= says(cx, "3 at once");
+        let awaits_a_picture = set.page.read_with(cx, |page, cx| {
+            let (filled, empty): (Vec<_>, Vec<_>) =
+                page.screens().partition(|it| it.read(cx).is_filled());
+            pictured.extend(filled.into_iter().map(Entity::entity_id));
+            !empty.is_empty()
         });
-        pictured.len() >= 3 || !says(cx, "at once")
+        beats.advance(if awaits_a_picture { A_BREATH } else { A_BEAT });
+        were_at_once && pictured.len() >= 3
     });
-    let told = cx.update(|window, _| {
-        let drawn = texts(window);
-        let said: Vec<&str> = drawn.iter().map(|text| text.text()).collect();
-        said.join(", ")
-    });
-    assert!(pictured.len() >= 3, "{} pictures: {told}", pictured.len());
 }
 
 #[gpui_kit::test]
