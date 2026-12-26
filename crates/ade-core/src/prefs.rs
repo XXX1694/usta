@@ -84,6 +84,8 @@ pub struct Prefs {
     pub phone_asks: PhoneAsks,
     #[serde(deserialize_with = "known_or_usual")]
     pub queue_phone: bool,
+    #[serde(deserialize_with = "off_if_unclear")]
+    pub counts_me: bool,
     pub local_model: LocalModel,
     #[serde(with = "appearance::tongue")]
     pub tongue: Option<Tongue>,
@@ -142,6 +144,7 @@ impl Default for Prefs {
             status_bar: true,
             phone_asks: PhoneAsks::default(),
             queue_phone: false,
+            counts_me: true,
             local_model: LocalModel::default(),
             tongue: None,
             keys: OwnKeys::default(),

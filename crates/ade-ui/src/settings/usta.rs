@@ -5,7 +5,7 @@ use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, Entity, SharedString, Window, div};
 
-use super::{history, switch};
+use super::{counted, history, switch};
 use crate::cockpit::Cockpit;
 use crate::page::{self, Aside, Leaf};
 use crate::tokens::{press, space};
@@ -47,6 +47,7 @@ pub(super) fn usta(
         ),
     ];
     rows.extend(history);
+    rows.push(counted::row(chosen, cx));
     rows.extend((!chosen.hints.is_fresh()).then(|| {
         let again = Button::new(ids::SETTINGS_HINTS)
             .label(say::tips::show_again())

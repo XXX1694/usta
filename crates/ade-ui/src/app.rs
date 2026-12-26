@@ -205,6 +205,7 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
         gallery::open(launch.smoke, cx);
         return;
     }
+    release::count::begin(&launch, cx);
     if launch.demo && launch.scene.is_none() {
         demo::stand_here(cx);
         demo::open_through(demo::another_usta, cx);

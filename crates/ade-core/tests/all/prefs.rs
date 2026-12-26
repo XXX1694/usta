@@ -49,6 +49,7 @@ fn saved_settings_come_back_and_leave_nothing_else_in_the_folder() {
         text_size: TextSize::nearest(120),
         density: Density::Roomy,
         status_bar: false,
+        counts_me: false,
         tongue: Some(Tongue::Russian),
         keys,
         ..Prefs::default()

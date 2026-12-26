@@ -1,0 +1,138 @@
+import sys
+import tempfile
+import unittest
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from random import Random
+from xml.etree import ElementTree
+
+import counted
+import page
+
+REPOSITORY = "harbor/app"
+SATURDAY = datetime(2026, 12, 26, 14, 7, tzinfo=timezone.utc)
+MORNING = [0, 0, 1, 3, 7, 9, 8, 6, 5, 4, 4, 3, 3, 4, 5, 4, 3, 3, 2, 2, 1, 1, 0, 0]
+
+
+def lines(day=0, week=0, month=0, first=0, images=()):
+    counters = {"day": day, "week": week, "month": month, "first": first}
+    told = [f"usage\t{name}.txt\t{count}\n" for name, count in counters.items()]
+    return told + [f"{tag}\tUsta.dmg\t{count}\n" for tag, count in images]
+
+
+def invented(folder, until=SATURDAY, length=75):
+    chance = Random(7)
+    counts = dict.fromkeys(("day", "week", "month", "first"), 0)
+    images = {}
+    people = {}
+    for hour in range(length * 24, -1, -1):
+        now = until - timedelta(hours=hour)
+        used = now - timedelta(hours=1)
+        share = 1 - hour / (length * 24)
+        if used.hour == 0 and used.day % 9 == 1:
+            images[f"v0.{9 + len(images)}.0-beta.{36 + 2 * len(images)}"] = 0
+        weekend = 0.5 if used.weekday() > 4 else 1
+        for _ in range(chance.choices(range(9), weights=range(9, 0, -1))[0]):
+            if chance.random() * 9 > MORNING[used.hour] * share * weekend:
+                continue
+            who = chance.randrange(int(12 + 150 * share))
+            seen = people.setdefault(who, {"first": True})
+            marks = {
+                "day": used.date(),
+                "week": counted.monday(used.date()),
+                "month": counted.month(used.date()),
+                "first": True,
+            }
+            fresh = {name for name, mark in marks.items() if seen.get(name) != mark}
+            if len(seen) == 1:
+                fresh.add("first")
+            seen.update(marks)
+            for name in fresh:
+                counts[name] += 1
+            if images and chance.random() < 0.5:
+                images[list(images)[-1]] += 1
+        page.draw(folder, REPOSITORY, lines(**counts, images=images.items()), now)
+
+
+class Reading(unittest.TestCase):
+    def test_only_the_counters_and_the_images_are_read(self):
+        told = lines(4, 3, 2, 1, [("v0.9.0-beta.36", 7)])
+        told += ["v0.9.0-beta.36\tnotes.md\t99\n", "usage\tother.txt\t5\n"]
+        wanted = {"day": 4, "week": 3, "month": 2, "first": 1, "v0.9.0-beta.36": 7}
+        self.assertEqual(counted.read_counts(told), wanted)
+
+    def test_a_row_is_written_only_for_what_changed(self):
+        rows = counted.changes([], {"day": 1, "week": 1}, SATURDAY)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(counted.changes(rows, {"day": 1, "week": 1}, SATURDAY), [])
+        later = counted.changes(rows, {"day": 2, "week": 1}, SATURDAY)
+        self.assertEqual(later, [("2026-12-26T14:07Z", "day", 2)])
+
+
+class Summing(unittest.TestCase):
+    rows = [
+        ("2026-12-26T05:07Z", "day", 3),
+        ("2026-12-27T00:07Z", "day", 5),
+        ("2026-12-27T01:07Z", "day", 6),
+        ("2026-12-28T10:07Z", "day", 7),
+    ]
+
+    def test_a_reading_belongs_to_the_hour_before_it(self):
+        days = counted.days(self.rows, "day", date(2026, 12, 28), 4)
+        self.assertEqual([count for _, count in days], [0, 5, 1, 1])
+        hours = counted.hours(self.rows, "day", date(2026, 12, 28), 30)
+        self.assertEqual({hour: count for hour, count in enumerate(hours) if count}, {0: 1, 4: 3, 9: 1, 23: 2})
+
+    def test_a_week_begins_on_monday_and_a_month_on_its_first_day(self):
+        weeks = counted.weeks(self.rows, "day", date(2026, 12, 28), 2)
+        self.assertEqual(weeks, [(date(2026, 12, 21), 6), (date(2026, 12, 28), 1)])
+        months = counted.months(self.rows, "day", date(2027, 1, 3), 2)
+        self.assertEqual(months, [(date(2026, 12, 1), 7), (date(2027, 1, 1), 0)])
+
+    def test_a_file_that_was_put_there_anew_takes_nobody_away(self):
+        rows = self.rows + [("2026-12-28T11:07Z", "day", 2)]
+        days = counted.days(rows, "day", date(2026, 12, 28), 1)
+        self.assertEqual(days, [(date(2026, 12, 28), 3)])
+
+
+class Drawing(unittest.TestCase):
+    def setUp(self):
+        room = tempfile.TemporaryDirectory()
+        self.addCleanup(room.cleanup)
+        self.folder = Path(room.name)
+
+    def drawn(self):
+        return {path.name: path.read_text() for path in self.folder.iterdir()}
+
+    def test_the_first_hour_with_nobody_is_a_page_too(self):
+        page.draw(self.folder, REPOSITORY, lines(), SATURDAY)
+        for name, drawn in self.drawn().items():
+            if name.endswith(".svg"):
+                ElementTree.fromstring(drawn)
+        self.assertIn("| People · Люди | **0** | **0** | **0** |", self.drawn()["README.md"])
+
+    def test_the_same_numbers_change_nothing(self):
+        told = lines(4, 3, 2, 1, [("v0.9.0-beta.36", 7)])
+        page.draw(self.folder, REPOSITORY, told, SATURDAY)
+        before = self.drawn()
+        page.draw(self.folder, REPOSITORY, told, SATURDAY + timedelta(hours=3))
+        self.assertEqual(self.drawn(), before)
+
+    def test_the_page_says_the_numbers_and_shows_every_picture(self):
+        invented(self.folder, length=9)
+        drawn = self.drawn()
+        rows = counted.read_rows(self.folder / "usage.csv")
+        people = counted.days(rows, "day", SATURDAY.date(), 1)[0][1]
+        self.assertGreater(people, 0)
+        self.assertIn(f"| People · Люди | **{people}** |", drawn["README.md"])
+        self.assertIn(f">{people}</text>", drawn["today.svg"])
+        for name in page.PICTURES:
+            self.assertIn(f"({name}.svg)", drawn["README.md"])
+            ElementTree.fromstring(drawn[f"{name}.svg"])
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        invented(Path(sys.argv[1]))
+    else:
+        unittest.main()

@@ -84,6 +84,7 @@ const CLOCKS: &[&str] = &[
     "readiness/patience.rs",
     "readiness/step.rs",
     "release/asks.rs",
+    "release/count.rs",
     "release/mod.rs",
     "release/stays.rs",
     "release/update.rs",
