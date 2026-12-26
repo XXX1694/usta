@@ -9,7 +9,7 @@ use ade_git::Met;
 use ade_ui::cockpit::{Between, Cockpit, Collides, Collision};
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::repo::{Repo, git, write};
 use crate::support::{cockpit, feed, frame, later, open, session, trace, wait_until};
@@ -263,19 +263,39 @@ fn both_are_opened_and_warned_and_nothing_is_sent(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn two_long_names_take_a_second_line_and_a_short_pair_does_not(cx: &mut TestAppContext) {
+    for (names, height) in [
+        (["Pay", "Profile"], 36.),
+        (["Uneven splits for shared", "Biometric unlock on sign-in"], 48.),
+    ] {
+        let mut desk = without_git(&names, cx);
+        desk.cx.simulate_resize(size(px(880.), px(640.)));
+        assert_eq!(desk.shows(&[(THEME, 1)]), 1);
+        desk.lets_the_row_grow();
+        let both = found(&desk.cockpit, desk.cx)[0].both;
+        let (line, said) = desk.cx.update(|window, _| {
+            let line = window.find(ids::collision_line(both)).bounds();
+            let row = window.find(ids::collision(both));
+            (line, row.label().map(str::to_owned).unwrap())
+        });
+        assert_eq!(line.size.height, px(height), "{said}");
+        assert!(names.iter().all(|name| said.contains(name)), "{said}");
+    }
+}
+
+#[gpui_kit::test]
 fn what_was_put_away_comes_back_only_with_another_file(cx: &mut TestAppContext) {
     let mut desk = without_git(&["Pay", "Profile"], cx);
     assert_eq!(desk.shows(&[(THEME, 1)]), 1);
     let id = desk.id(0);
     let told = desk.cockpit.read_with(desk.cx, |cockpit, _| {
-        let fault = cockpit.fault_of_sharing(id);
-        fault.map(|fault| fault.advice().to_owned())
+        let fault = cockpit.fault_of_sharing(id).unwrap();
+        (fault.headline(), fault.advice(), fault.answer())
     });
-    let told = told.unwrap();
-    assert!(
-        told.contains("Profile") && told.contains("theme.dart"),
-        "{told}"
-    );
+    let (headline, advice, answer) = told;
+    assert_eq!(headline, "Will collide in theme.dart");
+    assert_eq!(advice, "“Profile” changes the same lines.");
+    assert_eq!(answer, Some("Open both"));
     desk.cockpit
         .update(desk.cx, |cockpit, cx| cockpit.dismiss_sharing(id, cx));
     assert_eq!(desk.told(), 0);

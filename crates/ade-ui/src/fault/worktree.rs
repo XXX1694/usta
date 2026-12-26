@@ -14,16 +14,17 @@ use crate::closed::Part;
 
 const NAMED: usize = 26;
 const TITLED: usize = 20;
+const WHOLE_TITLE: usize = 56;
 
-fn titled(title: &str) -> String {
-    match title.chars().count() > TITLED {
-        true => title.chars().take(TITLED - 1).chain(['…']).collect(),
+fn cut(title: &str, most: usize) -> String {
+    match title.chars().count() > most {
+        true => title.chars().take(most - 1).chain(['…']).collect(),
         false => title.to_owned(),
     }
 }
 
 pub(crate) fn about_neighbour(title: &str, path: &str, other: SessionId) -> Fault {
-    let title = titled(title);
+    let title = cut(title, TITLED);
     Fault::new(
         "same-files",
         IconName::UsersRound,
@@ -41,13 +42,16 @@ pub(crate) fn about_a_collision(title: &str, path: &str, other: SessionId) -> Fa
     Fault::new(
         "will-collide",
         IconName::GitMerge,
-        say::collide::will_collide,
         {
-            let (title, file) = (titled(title), short(path));
-            move || say::collide::changes_the_same_lines(&title, &file)
+            let file = short(path);
+            move || say::collide::will_collide(&file)
+        },
+        {
+            let title = cut(title, WHOLE_TITLE);
+            move || say::collide::changes_the_same_lines(&title)
         },
     )
-    .mended_by(Mend::OpenSession(other))
+    .mended_by(Mend::OpenBeside(other))
     .quiet()
 }
 

@@ -94,7 +94,11 @@ pub(super) fn strip(looked: &Looked, leaf: Leaf, cx: &App) -> Div {
         .aria_label(SharedString::from(told))
         .children(shown.iter().map(|part| {
             let share = part.tokens as f32 / whole;
-            div().h_full().flex_none().w(relative(share)).bg(part.ink)
+            div()
+                .h_full()
+                .min_w(space::S1)
+                .w(relative(share))
+                .bg(part.ink)
         }))
         .test_support();
     let names = h_flex()

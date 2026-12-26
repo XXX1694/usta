@@ -215,7 +215,10 @@ fn row(line: &Line, model: Option<String>, cx: &Context<ProjectView>) -> Statefu
         let said = said.clone().filter(|said| !said.is_empty());
         said.map(|said| page::hint(said, cx).truncate())
     };
-    let right = line.right.clone().map(|right| {
+    let is_beside = line.act == Act::AskClaude;
+    let beside = line.right.clone().filter(|_| is_beside);
+    let beside = beside.map(|said| page::hint(said, cx).flex_none());
+    let right = line.right.clone().filter(|_| !is_beside).map(|right| {
         page::hint(right, cx)
             .tabular()
             .flex_none()
@@ -240,6 +243,7 @@ fn row(line: &Line, model: Option<String>, cx: &Context<ProjectView>) -> Statefu
                 .children(cross)
                 .child(name)
                 .children(count)
+                .children(beside)
                 .children(model.map(|model| page::hint(model, cx).flex_none())),
         )
         .children(small(&line.beneath))
