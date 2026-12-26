@@ -172,8 +172,8 @@ impl Drive {
             });
             known.collect::<Vec<_>>()
         });
-        let known = read.await.unwrap_or_else(|error| {
-            tracing::error!(%error, "which bases the worktrees have is not known");
+        let known = read.await.unwrap_or_else(|_| {
+            tracing::error!("which bases the worktrees have is not known");
             Vec::new()
         });
         for (copy, given) in known {

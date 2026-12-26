@@ -1,13 +1,16 @@
 use std::fs;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ade_core::{
-    AfterRule, AgentKind, QueueDo, QueueDraft, QueueReason, QueueStep, QueueTaskId, QueuedTask,
-    SessionId, Store, TaskAfter, TaskCheck, TerminalId, time,
+    AfterRule, AgentKind, AgentStatus, BusEvent, QueueDo, QueueDraft, QueueReason, QueueStep,
+    QueueTaskId, QueuedTask, SessionId, Store, TaskAfter, TaskCheck, TerminalId, time,
 };
+use ade_host::Letters;
 use ade_host::launch::From;
 use ade_host::wire::{Spawn, ToHost};
 use ade_terminal::SpawnOptions;
+use ade_words::Told;
 use chrono::TimeDelta;
 
 use crate::own_process::ran_in_its_own_process;
@@ -155,7 +158,12 @@ async fn who_was_answered_while_the_queue_stood_still_is_not_started_twice() {
     assert!(store.queue_rules().unwrap().paused);
     assert_eq!(store.queue().unwrap()[0].step, QueueStep::Asked);
 
-    let session = store.session(stopped.session_id.unwrap()).unwrap().unwrap();
+    let mut session = store.session(stopped.session_id.unwrap()).unwrap().unwrap();
+    session.agent_status = AgentStatus::Idle;
+    session.does(Told::Resuming);
+    let told = BusEvent::Session(Arc::new(session.clone()));
+    let told = Letters::default().writes(&told).unwrap();
+    yard.window.says(told).await;
     let conversation = session.agent_session.clone().unwrap();
     let kit = outfit(yard.house.folder.path()).kit;
     let options = SpawnOptions::new(kit.resumes(&session, &conversation).unwrap())
