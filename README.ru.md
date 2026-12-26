@@ -12,6 +12,7 @@
   <a href="https://github.com/XXX1694/usta/releases/latest"><img src="https://img.shields.io/github/v/release/XXX1694/usta?style=flat-square&color=2fd3c1&label=download" alt="Скачать последнюю версию"></a>
   <img src="https://img.shields.io/badge/macOS-Apple%20Silicon-18181b?style=flat-square&logo=apple" alt="macOS, Apple Silicon">
   <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20or%20Apache--2.0-18181b?style=flat-square" alt="MIT, Apache-2.0"></a>
+  <a href="https://github.com/XXX1694/usta/tree/stats"><img src="https://raw.githubusercontent.com/XXX1694/usta/stats/today.svg" alt="Сколько людей сегодня в Usta"></a>
 </p>
 
 <p align="center">Приложение для Mac вокруг вашего Claude Code. <a href="https://github.com/XXX1694/usta/releases/latest/download/Usta.dmg">Скачайте</a>, откройте и нажмите <i>Открыть демо</i>: одна минута, без аккаунта.</p>
@@ -62,9 +63,10 @@
 
 ## Что уходит с вашего Mac
 
-У Usta нет ни сервера, ни аккаунта, и она ничего не считает.
+У Usta нет ни сервера, ни аккаунта. Считает она одно: сколько людей ею пользуются, и это выключается.
 
-- Раз в день она спрашивает GitHub, не вышла ли новая версия. Это выключается в Настройках.
+- В день, когда вы ею пользуетесь, Usta скачивает с GitHub [крошечный файл](https://github.com/XXX1694/usta/releases/tag/usage): `day.txt` раз в день, `week.txt` раз в неделю, `month.txt` раз в месяц, `first.txt` один раз за всё время. GitHub считает скачивания, и [числа](https://github.com/XXX1694/usta/tree/stats) открыты всем. В запросе нет ни имени, ни номера, ни версии. Ваш сетевой адрес видит GitHub, как при любом скачивании, к Usta он не попадает. Usta говорит об этом до того, как посчитает вас впервые. Настройки → Usta → «Считать меня в открытом счётчике» выключает это, и тогда не будет ни одного запроса.
+- При каждом запуске и каждые четыре часа она спрашивает GitHub, не вышла ли новая версия. Это выключается в Настройках.
 - Она открывает пустое соединение с `api.anthropic.com`, чтобы узнать, есть ли связь с Claude, и ничего по нему не передаёт.
 - О pull request ваших сессий она спрашивает GitHub или GitLab через ваш же `gh` или `glab` и пишет туда только по вашему нажатию.
 - Claude Code общается с Anthropic, как и всегда.

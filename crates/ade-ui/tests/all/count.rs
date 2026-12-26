@@ -5,11 +5,13 @@ use ade_core::time;
 use ade_release::Release;
 use ade_ui::release::count::{self, Adds, PAGE};
 use ade_ui::{ids, layout_memory, news, prefs};
+use ade_words::{Tongue, here};
 use chrono::TimeDelta;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{TestAppContext, VisualTestContext};
+use gpui_kit::{TestAppContext, VisualTestContext, px, size};
 
 use crate::support::keys::bind;
+use crate::support::pointer::bounds;
 use crate::support::settings::click;
 use crate::support::{frame, open};
 
@@ -132,6 +134,22 @@ fn the_first_screen_says_it_and_leaves_ten_minutes_to_switch_it_off(cx: &mut Tes
     assert!(github.asked().is_empty(), "there is still time");
     minutes(2, cx);
     assert_eq!(github.asked(), Mark::ALL);
+}
+
+#[gpui_kit::test]
+fn the_line_is_seen_whole_in_the_smallest_window_in_every_tongue(cx: &mut TestAppContext) {
+    let github = GitHub::default();
+    let cx = counts(&github, cx);
+    cx.simulate_resize(size(px(880.), px(640.)));
+    for tongue in Tongue::ALL {
+        let _here = here(tongue);
+        cx.update(|window, _| window.refresh());
+        frame(cx);
+        let line = bounds(cx, ids::COUNT_TOLD).unwrap();
+        let bar = bounds(cx, ids::BAR_SETTINGS).unwrap();
+        assert!(line.bottom() <= bar.top(), "{tongue:?}: {line:?}");
+        assert!(line.right() <= px(880.), "{tongue:?}: {line:?}");
+    }
 }
 
 #[gpui_kit::test]
