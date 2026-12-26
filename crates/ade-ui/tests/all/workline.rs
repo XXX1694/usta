@@ -2,11 +2,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{
-    AgentStatus, BusEvent, EventId, GateStatus, Proof, ProvenChange, ProvenCheck, SessionTask,
-    TaskSession, TaskState, TraceEvent, TraceKind, TracePayload,
+    AgentStatus, BusEvent, EventId, GateStatus, Moment, Project, Proof, ProvenChange, ProvenCheck,
+    SessionTask, TaskSession, TaskState, TraceEvent, TraceKind, TracePayload,
 };
+use ade_git::Checkpoints;
 use ade_ui::bar::facts::{Checked, Facts};
 use ade_ui::closed::as_in_a_release;
+use ade_ui::cockpit::PanelTab;
 use ade_ui::workline::{Drawn, Sign, Tail};
 use ade_ui::{Shell, ids};
 use gpui_kit::base::test_support::texts;
@@ -18,8 +20,11 @@ use gpui_kit::{
 use crate::pages::{chat_of, in_time, spoken};
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::pointer::{bounds, click_on};
+use crate::support::repo::Repo;
 use crate::support::wakeups::{live_for, watch};
-use crate::support::{cockpit, feed, frame, open, open_session, project, session, trace};
+use crate::support::{
+    cockpit, feed, frame, open, open_session, project, session, trace, wait_until,
+};
 
 const WORDS_IN_A_TURN: usize = 12;
 const SETTLED: Duration = Duration::from_secs(2);
@@ -445,4 +450,77 @@ fn a_line_at_rest_asks_for_nothing(cx: &mut TestAppContext) {
     let woke = watch(&shell, cx);
     live_for(SETTLED, cx);
     assert_eq!((woke.count(), woke.frames()), (0, 0));
+}
+
+#[gpui_kit::test]
+fn the_edits_of_one_request_stand_beside_the_chat(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let (shell, cx) = open(cx, None);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    let repo = Repo::new();
+    let harbor = Project::new("harbor", &repo.root);
+    let mut known = session(&harbor, "Add coupons", AgentStatus::Idle);
+    known.project_root.clone_from(&repo.root);
+    let kept = Checkpoints::of(&repo.root, &known.id.to_string()).unwrap();
+    let mut events = vec![
+        BusEvent::Project(Arc::new(harbor)),
+        BusEvent::Session(Arc::new(known.clone())),
+    ];
+    let files = ["coupons.txt", "total.txt", "names.txt"];
+    let mut requests = Vec::new();
+    for file in files {
+        let point = kept.take(file).unwrap();
+        let asked = spoken(&known, TraceKind::Prompt, format!("Write {file}"));
+        let asked = asked.with_timestamps(point.taken_at, Some(point.taken_at));
+        requests.push(asked.id);
+        events.push(BusEvent::Trace(Arc::new(asked)));
+        repo.write(file, file);
+        kept.mark(Moment::After).unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    feed(&shell, cx, events);
+    open_session(&shell, cx, known.id);
+    let cockpit = cockpit(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
+    let has_its_point = |cx: &mut VisualTestContext| {
+        cockpit.read_with(cx, |cockpit, _| {
+            let timeline = cockpit.state().timeline(known.id).unwrap();
+            let asked = timeline.event(requests[1]).unwrap();
+            cockpit.point_before(asked).is_ok()
+        })
+    };
+    wait_until(cx, "the points to be read", has_its_point);
+
+    let at = place(&shell, 1, cx);
+    click_on(cx, at);
+    let shows = |file: &str, cx: &mut VisualTestContext| {
+        frame(cx);
+        bounds(cx, ids::commit_file(file)).is_some()
+    };
+    wait_until(cx, "the edits of the second", |cx| {
+        live_for(TOLD_AFTER, cx);
+        shows("total.txt", cx)
+    });
+    assert!(!shows("coupons.txt", cx) && !shows("names.txt", cx));
+    assert!(repo.root.join("names.txt").exists(), "no file is touched");
+
+    let back = bounds(cx, ids::EDITS_OF_NOW).unwrap().center();
+    click_on(cx, back);
+    assert!(bounds(cx, ids::EDITS_OF_A_REQUEST).is_none());
+}
+
+#[gpui_kit::test]
+fn home_draws_the_line_of_who_works(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    desk.is(|session| session.agent_status = AgentStatus::Working);
+    let id = desk.session.id;
+    let cockpit = cockpit(&desk.shell, desk.cx);
+    cockpit.update(desk.cx, |cockpit, cx| cockpit.show_home(cx));
+    frame(desk.cx);
+    for width in [1440., 880.] {
+        desk.cx.simulate_resize(size(px(width), px(640.)));
+        frame(desk.cx);
+        let line = bounds(desk.cx, ids::line_on_home(id)).expect("the line is there");
+        assert_eq!(line.size.width, px(136.), "{width}");
+    }
 }

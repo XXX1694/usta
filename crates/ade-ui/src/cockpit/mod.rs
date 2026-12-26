@@ -44,6 +44,7 @@ mod link;
 mod manage;
 mod navigation;
 mod notes;
+mod of_request;
 mod outlived;
 mod own_words;
 mod pages;
@@ -133,6 +134,7 @@ pub use knowledge::{Looked, Person};
 pub use link::SendBlock;
 pub use manage::{Ending, given_name};
 pub use navigation::{Chapter, PanelTab};
+pub use of_request::{OfRequest, Read};
 pub use pages::Back;
 pub use pair::Half;
 pub(crate) use queue_acts::why_refused;
@@ -217,6 +219,7 @@ pub struct Cockpit {
     turns: Turns,
     lines: Lines,
     worklines: worklines::Worklines,
+    of_requests: of_request::OfRequests,
     resync: history::Resync,
     search: spoken::Search,
     pages: pages::Pages,
@@ -316,6 +319,7 @@ impl Cockpit {
             turns: Turns::default(),
             lines: Lines::default(),
             worklines: worklines::Worklines::default(),
+            of_requests: of_request::OfRequests::default(),
             resync: history::Resync::default(),
             search: spoken::Search::default(),
             pages: pages::Pages::default(),

@@ -44,6 +44,14 @@ impl LineOfWork {
             .checked_sub(1)
     }
 
+    pub fn near(&self, at: DateTime<Utc>) -> Option<usize> {
+        let apart = |known: &Request| (known.at - at).abs();
+        let nearest = self.requests.iter().enumerate();
+        let nearest = nearest.min_by_key(|(_, known)| apart(known));
+        let near = nearest.filter(|(_, known)| apart(known) <= undone::BELONGS_WITHIN);
+        near.map(|(place, _)| place)
+    }
+
     pub fn hears(&mut self, event: &TraceEvent) -> bool {
         let last = self.requests.last_mut();
         if let Some(last) = last.filter(|_| event.finished_at.is_some()) {

@@ -10,6 +10,7 @@ use super::line::when;
 use crate::cockpit::HomeKey;
 use crate::signal::{self, Sign, changed};
 use crate::tokens::{home, space};
+use crate::workline::Drawn;
 
 const MOST_SEGMENTS: usize = 8;
 
@@ -43,6 +44,7 @@ pub(super) struct Shown {
     pub(super) text: Option<SharedString>,
     pub(super) spoken: SharedString,
     pub(super) steps: Option<Steps>,
+    pub(super) work: Option<Drawn>,
     pub(super) changed: Option<SharedString>,
     pub(super) way: Option<Way>,
     pub(super) age: SharedString,
@@ -69,6 +71,7 @@ impl Shown {
             text: text_of(entry).map(SharedString::from),
             spoken: spoken(entry),
             steps: steps_of(entry, columns),
+            work: entry.work.clone(),
             changed: changed_of(entry),
             way: way_of(entry),
             age: when(session, now),

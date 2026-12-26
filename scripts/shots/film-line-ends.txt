@@ -1,0 +1,11 @@
+# only 1440x900-ru
+# scene minute
+wait 800
+key enter
+wait 26000
+record start @OUT@.mp4 crop=264,24,696,140
+key 1
+wait 14000
+record stop
+click id:changes-commit
+wait 2500

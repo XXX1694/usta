@@ -14,6 +14,7 @@ use gpui_kit::{
 
 use super::drawn::Drawn;
 use super::hand::Press;
+use super::hunt::{is_drawn_over, ring_at};
 use super::lay::{Lay, Spot};
 use super::moves::Motion;
 use super::paint::{Lit, Moves, paint};
@@ -93,7 +94,18 @@ impl WorkLine {
 
     pub fn drawn(&self, cx: &App) -> Option<Drawn> {
         let (session, line) = self.subject(cx)?;
-        Drawn::of(session, line, self.cockpit.read(cx))
+        let cockpit = self.cockpit.read(cx);
+        let mut drawn = Drawn::of(session, line, cockpit)?;
+        if let Some(hunted) = cockpit.hunted(session.id) {
+            is_drawn_over(&mut drawn, hunted, line);
+        }
+        Some(drawn)
+    }
+
+    pub fn sought(&self, window: &Window, cx: &App) -> Option<f32> {
+        let (session, line) = self.subject(cx)?;
+        let hunted = self.cockpit.read(cx).hunted(session.id)?;
+        ring_at(hunted, line, window, cx)
     }
 
     pub fn places(&self) -> Vec<Pixels> {
@@ -236,6 +248,7 @@ impl Render for WorkLine {
         let chat = self.chat.upgrade();
         let place = chat.and_then(|chat| chat.read(cx).place_of_the_line(cx));
         let drawn = self.drawn(cx);
+        let sought = self.sought(window, cx);
         let Some(((left, wide), drawn)) = place.zip(drawn) else {
             (self.shown, self.lay) = (None, None);
             return div().into_any_element();
@@ -273,6 +286,7 @@ impl Render for WorkLine {
             is_ringed: by_key,
             card_is_seen: chat.is_none_or(|chat| chat.read(cx).shows_the_card(cx)),
             lies_on_a_rule: true,
+            sought,
         };
         let band = div()
             .id(ids::LINE)

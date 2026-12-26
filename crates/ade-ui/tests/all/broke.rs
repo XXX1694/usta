@@ -7,8 +7,10 @@ use ade_core::{
 };
 use ade_git::Checkpoints;
 use ade_project::{Approvals, Check, Gates};
+use ade_ui::closed::as_in_a_release;
 use ade_ui::cockpit::{Cockpit, Hunt};
-use ade_ui::{ids, stage};
+use ade_ui::workline::Sign;
+use ade_ui::{Shell, ids, stage};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
 use tempfile::TempDir;
@@ -194,6 +196,10 @@ fn every_scene_of_the_search_shows_its_place(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_place_of_the_search_leads_to_its_message(cx: &mut TestAppContext) {
+    as_in_a_release(|| leads_to_its_message(cx));
+}
+
+fn leads_to_its_message(cx: &mut TestAppContext) {
     ade_core::time::hold(Scene::held_at());
     let bus = ade_core::EventBus::new(1_024);
     let (shell, cx) = open_on(cx, &bus);
@@ -218,4 +224,41 @@ fn a_place_of_the_search_leads_to_its_message(cx: &mut TestAppContext) {
     frame(cx);
     let led_to = top(ids::prompt(asked[0]), cx).expect("the first message is drawn");
     assert!(led_to >= feed, "{led_to:?} under {feed:?}");
+}
+
+fn staged(scene: Scene, cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
+    ade_core::time::hold(Scene::held_at());
+    let bus = ade_core::EventBus::new(1_024);
+    let (shell, cx) = open_on(cx, &bus);
+    cx.executor().allow_parking();
+    cx.simulate_resize(size(px(1000.), px(700.)));
+    cx.update(|_, cx| {
+        stage::set(scene, &shell, stage::scene_toolbox(), &bus, cx);
+    });
+    frame(cx);
+    (shell, cx)
+}
+
+#[gpui_kit::test]
+fn the_search_walks_over_the_line_of_work(cx: &mut TestAppContext) {
+    let (shell, cx) = staged(Scene::BrokeSeeks, cx);
+    assert!(sees(ids::LINE, cx) && sees(ids::BROKE_STOP, cx));
+    assert!(!sees(ids::BROKE_TRACK, cx), "one scale is enough");
+    let goes = cockpit(&shell, cx).read_with(cx, |cockpit, _| {
+        let session = cockpit.shown_session()?;
+        Some(matches!(cockpit.hunted(session)?.hunt, Hunt::Runs { .. }))
+    });
+    assert_eq!(goes, Some(true), "and the ring is on its way over the line");
+}
+
+#[gpui_kit::test]
+fn what_broke_it_is_ringed_between_the_green_and_the_red(cx: &mut TestAppContext) {
+    let (shell, cx) = staged(Scene::BrokeFound, cx);
+    let line = shell.read_with(cx, |shell, cx| shell.session().read(cx).line().clone());
+    assert!(!sees(ids::BROKE_LEGEND, cx) && sees(ids::BROKE_BACK, cx));
+    let ring = cx.update(|window, cx| line.read(cx).sought(window, cx));
+    let at = ring.expect("one message is named") as usize;
+    let drawn = line.read_with(cx, |line, cx| line.drawn(cx).unwrap());
+    assert_eq!(drawn.marks[at].sign, Sign::Fell);
+    assert_eq!(drawn.marks[at - 1].sign, Sign::Passed);
 }

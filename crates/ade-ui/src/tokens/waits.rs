@@ -11,6 +11,7 @@ pub const AN_ISSUE_CLOSES: [Duration; 3] = [
     Duration::from_secs(60),
     Duration::from_secs(300),
 ];
+pub const THE_HAND_RESTS: Duration = Duration::from_millis(150);
 pub const THE_LINE_TELLS: Duration = Duration::from_millis(200);
 pub const PASTE_LANDS: Duration = Duration::from_millis(150);
 pub const ANSWER_BESIDE: Duration = Duration::from_secs(120);

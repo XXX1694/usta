@@ -54,8 +54,27 @@ impl Lay {
         lay(fits(free).min(here), token::PAD + token::FOLD, free)
     }
 
+    pub(crate) fn at_home(room: Pixels, count: usize) -> Self {
+        let shown = count.min(token::ON_HOME);
+        let taken = token::LEAST * shown.saturating_sub(1) as f32;
+        Self {
+            before: count - shown,
+            shown,
+            after: 0,
+            step: token::LEAST,
+            from: room - token::TAIL - taken,
+            works: true,
+        }
+    }
+
     pub(crate) fn x(&self, request: usize) -> Pixels {
         self.from + self.step * (request as f32 - self.before as f32)
+    }
+
+    pub(crate) fn beside(&self, request: f32) -> Option<Pixels> {
+        let x = self.from + self.step * (request - self.before as f32);
+        let is_there = x >= self.from - self.step && x <= self.x(self.last()) + self.step;
+        is_there.then(|| x.max(token::RING / 2.))
     }
 
     pub(crate) fn last(&self) -> usize {
@@ -181,6 +200,16 @@ mod tests {
         let back = Lay::of(px(368.), 60, true, folded.pages());
         assert_eq!(back.spot(back.ends()), Spot::Later);
         assert!(!back.works && back.has(27), "{back:?}");
+    }
+
+    #[test]
+    fn at_home_all_lines_end_on_one_place() {
+        let room = px(136.);
+        for count in [1, 3, 10, 60] {
+            let lay = Lay::at_home(room, count);
+            assert_eq!(lay.x(count - 1), room - token::TAIL, "{count}");
+            assert!(lay.x(lay.before) >= px(0.), "{count}");
+        }
     }
 
     #[test]

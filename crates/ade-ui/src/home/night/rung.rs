@@ -16,6 +16,7 @@ use super::super::queue::Over;
 use super::opened;
 use super::scale::{Part, Scale};
 use super::top::clock;
+use crate::closed;
 use crate::cockpit::Cockpit;
 use crate::tokens::{Type, home, night, press, size, space};
 use crate::widgets::{ROW_GROUP, dot};
@@ -39,6 +40,7 @@ pub(in crate::home) struct Rung {
     pub(super) runs: Vec<Part>,
     pub(super) scale: Rc<Scale>,
     pub(super) leaf: Leaf,
+    pub(super) has_a_commit: bool,
     pub(in crate::home) is_open: bool,
 }
 
@@ -110,6 +112,10 @@ impl Rung {
                 .collect(),
             scale: Rc::clone(scale),
             leaf,
+            has_a_commit: task
+                .session_id
+                .and_then(|id| cockpit.line_of(id))
+                .is_some_and(|line| line.requests().iter().any(|it| it.commit().is_some())),
         }
     }
 
@@ -150,6 +156,9 @@ impl Rung {
     }
 
     fn sign(&self, cx: &App) -> Option<AnyElement> {
+        if closed::Part::Line.is_open() {
+            return None;
+        }
         match &self.stands {
             Stands::Over(over) => Some(in_a_slot(over.sign(cx))),
             Stands::Works => Some(in_a_slot(dot(cx.theme().ring))),

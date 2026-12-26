@@ -1,0 +1,10 @@
+# only 880x640-ru 1000x700-kk
+# scene chat
+# points
+wait 300
+move 92 260
+wait 200
+move 92 52
+wait 60
+move 91 52
+wait 700

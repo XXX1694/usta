@@ -1,5 +1,3 @@
-use std::cmp::Ordering;
-
 use ade_core::{AgentStatus, GateStatus, LineOfWork, Request, Stood, TaskSession, Timeline};
 
 use crate::cockpit::Cockpit;
@@ -106,17 +104,34 @@ pub(crate) fn waits(session: &TaskSession, cockpit: &Cockpit) -> bool {
 
 impl Drawn {
     pub(crate) fn of(session: &TaskSession, line: &LineOfWork, cockpit: &Cockpit) -> Option<Self> {
+        Self::of_these(session, line.requests(), cockpit)
+    }
+
+    pub(crate) fn on_home(
+        session: &TaskSession,
+        line: &LineOfWork,
+        cockpit: &Cockpit,
+    ) -> Option<Self> {
         let requests = line.requests();
-        let last = requests.last()?;
-        let ends = requests.len() - 1;
-        let marks = requests.iter().enumerate().map(|(at, request)| Mark {
-            sign: match at.cmp(&ends) {
-                Ordering::Less => sign_of(request),
-                _ => sign_of_the_last(session, request, cockpit),
-            },
+        let earlier = requests.len().saturating_sub(token::ON_HOME);
+        let mut drawn = Self::of_these(session, &requests[earlier..], cockpit)?;
+        if let Some(Tail::Share(share)) = &mut drawn.tail {
+            *share = (*share * token::PARTS_ON_HOME).floor() / token::PARTS_ON_HOME;
+        }
+        Some(drawn)
+    }
+
+    fn of_these(session: &TaskSession, requests: &[Request], cockpit: &Cockpit) -> Option<Self> {
+        let (last, earlier) = requests.split_last()?;
+        let mark = |request: &Request, sign| Mark {
+            sign,
             has_a_commit: request.has_a_commit(),
-        });
-        let marks: Vec<Mark> = marks.collect();
+        };
+        let marks = earlier
+            .iter()
+            .map(|request| mark(request, sign_of(request)));
+        let now = mark(last, sign_of_the_last(session, last, cockpit));
+        let marks: Vec<Mark> = marks.chain([now]).collect();
         let works = marks.last().is_some_and(|mark| mark.sign == Sign::Now);
         Some(Self {
             tail: works.then(|| tail_of(session, last)),

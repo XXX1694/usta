@@ -40,6 +40,7 @@ pub(crate) struct Lit {
     pub(crate) is_ringed: bool,
     pub(crate) card_is_seen: bool,
     pub(crate) lies_on_a_rule: bool,
+    pub(crate) sought: Option<f32>,
 }
 
 struct Pen<'a> {
@@ -203,6 +204,9 @@ pub(crate) fn paint(
             Sign::Now => pen.disc(x, token::SAID, theme.foreground.opacity(shown)),
             Sign::Undone => pen.disc(x, token::SAID, ink(inks::off(cx))),
         }
+    }
+    if let Some(x) = lit.sought.and_then(|request| lay.beside(request)) {
+        pen.ring(x, token::RING, theme.ring);
     }
     let tail = drawn.tail.filter(|_| lay.works);
     let from = lay.x(last);

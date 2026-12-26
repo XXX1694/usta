@@ -71,12 +71,19 @@ impl SessionView {
 
     pub(super) fn goes_along_the_line(&mut self, goes: Goes, cx: &mut Context<Self>) {
         match goes {
-            Goes::ToTheEnd => self.jump_to_latest(cx),
+            Goes::ToTheEnd => {
+                self.jump_to_latest(cx);
+                self.cockpit
+                    .update(cx, |cockpit, cx| cockpit.shows_the_edits_of_now(cx));
+            }
             Goes::To {
                 request,
                 at,
                 is_led,
             } => {
+                self.cockpit.update(cx, |cockpit, cx| {
+                    cockpit.shows_the_edits_of((request, at), cx);
+                });
                 if !self.stands_at(request, cx) {
                     return self.arrive_at(request, at, cx);
                 }
@@ -174,7 +181,13 @@ impl SessionView {
             return;
         }
         let key = event.keystroke.key.as_str();
-        if key == "escape" {
+        let cockpit = self.cockpit.read(cx);
+        let session = cockpit.selected_session();
+        let looks_back = session.is_some_and(|it| cockpit.edits_of_a_request(it).is_some());
+        if key == "escape" && looks_back {
+            self.cockpit
+                .update(cx, |cockpit, cx| cockpit.shows_the_edits_of_now(cx));
+        } else if key == "escape" {
             self.focus_composer(window, cx);
         } else if !self.line.update(cx, |line, cx| line.takes_a_key(key, cx)) {
             return;

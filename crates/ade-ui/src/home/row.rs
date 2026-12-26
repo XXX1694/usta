@@ -26,6 +26,7 @@ use crate::signal::{Told, flag};
 use crate::tokens::{Type, home, mix, press, size, space};
 use crate::widgets::inline_icon;
 use crate::words::Words as _;
+use crate::workline::{Drawn, at_home};
 use crate::{ids, session_menu};
 
 const HINT: &str = "hint";
@@ -157,6 +158,24 @@ impl Row {
             .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
     }
 
+    fn work(&self, drawn: &Drawn) -> impl IntoElement + use<> {
+        let counted = self.shown.steps.map(|steps| steps.all);
+        let hint = counted.map(|all| {
+            let told = say::signal::spoken_steps(all.done, all.total);
+            SharedString::from(say::capital(&told))
+        });
+        div()
+            .id(ids::line_on_home(self.shown.id))
+            .flex_none()
+            .w(home::PROGRESS)
+            .h_full()
+            .child(at_home(drawn.clone()))
+            .when_some(hint, |line, hint| {
+                line.tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+            })
+            .test_support()
+    }
+
     fn lines(&self, cx: &App) -> Div {
         let id = ids::lines_of(PLACE, self.shown.id);
         let told = self.shown.changed.clone();
@@ -220,6 +239,7 @@ impl Row {
             false => way,
         });
         let (name, text) = (shown.name.clone(), shown.text.clone());
+        let steps = shown.steps.filter(|_| shown.work.is_none());
         let row = h_flex().id(ids::session_menu(PLACE, id)).size_full();
         let row = keys
             .walkable(row, spot, shown.spoken.clone(), press, cx)
@@ -235,7 +255,8 @@ impl Row {
                     .child(words(name, text, (leaf, is_asked, bright), cx))
                     .tooltip(told),
             )
-            .children(shown.steps.map(|steps| self.steps(steps, cx)))
+            .children(shown.work.as_ref().map(|drawn| self.work(drawn)))
+            .children(steps.map(|steps| self.steps(steps, cx)))
             .when(has_ended, |row| row.child(self.lines(cx)))
             .child(last_place(
                 cockpit,

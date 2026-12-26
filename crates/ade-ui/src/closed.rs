@@ -196,7 +196,12 @@ impl Part {
             },
             Part::Line => Behind {
                 actions: &["usta::PreviousRequest", "usta::NextRequest"],
-                marks: &[ids::LINE, ids::LINE_KEYS, ids::LINE_TOLD],
+                marks: &[
+                    ids::LINE,
+                    ids::LINE_KEYS,
+                    ids::LINE_TOLD,
+                    ids::EDITS_OF_A_REQUEST,
+                ],
                 ..NOTHING
             },
         }

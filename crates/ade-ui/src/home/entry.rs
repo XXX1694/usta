@@ -12,6 +12,7 @@ use super::away::Away;
 use super::queue;
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::signal::{self, Line, Sign};
+use crate::workline::Drawn;
 
 #[derive(Clone)]
 pub(super) struct Entry {
@@ -22,6 +23,7 @@ pub(super) struct Entry {
     pub(super) asked: Option<String>,
     pub(super) compares: Option<VariantGroupId>,
     asks_at_rest: bool,
+    pub(super) work: Option<Drawn>,
     way_to_the_pr: Option<&'static str>,
 }
 
@@ -58,6 +60,10 @@ impl Entry {
                 .flatten(),
             compares: group.filter(|it| it.is_judged).map(|it| it.id),
             asks_at_rest: cockpit.asks_at_rest(session.id),
+            work: cockpit
+                .line_of(session.id)
+                .filter(|_| works)
+                .and_then(|line| Drawn::on_home(session, line, cockpit)),
             way_to_the_pr: cockpit.way_to_the_pr(session.id),
         }
     }
