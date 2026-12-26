@@ -14,6 +14,7 @@ use tokio::sync::mpsc::unbounded_channel;
 
 pub use self::subject::CommitWords;
 pub use self::view::{GitView, Review};
+use super::sharing::left_its_copy;
 use super::slots::Standing;
 use super::{Change, Cockpit};
 use crate::fault::{Doing, Fault, about_git};
@@ -158,12 +159,8 @@ impl Cockpit {
     }
 
     fn shows_git_of(&self, session: &TaskSession) -> bool {
-        (session.is_active() || self.is_in_use(session.id)) && !self.left_its_worktree(session)
-    }
-
-    fn has_its_own_changes(&self, session: &TaskSession) -> bool {
-        let is_looked_at = || session.slot.is_some() || self.is_in_use(session.id);
-        session.is_active() || session.was_let_go() && is_looked_at()
+        let is_there = session.is_active() || left_its_copy(session);
+        (is_there || self.is_in_use(session.id)) && !self.left_its_worktree(session)
     }
 
     pub(super) fn track(&mut self, root: PathBuf, cx: &mut Context<Self>) {
@@ -259,6 +256,7 @@ impl Cockpit {
             && !again
         {
             self.weigh_the_note(root, view);
+            self.lands_the_edits(root, view);
         }
         let Some(tracked) = self.gits.roots.get_mut(root) else {
             return;

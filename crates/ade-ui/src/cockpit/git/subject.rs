@@ -225,7 +225,11 @@ impl Cockpit {
             other.id != session.id && is_here
         };
         let mut others = self.state.sessions().iter();
-        !others.any(|other| is_beside(other) && left_work(other, git.snapshot.committed_at))
+        !others.any(|other| {
+            is_beside(other)
+                && !self.has_handed_all_in(other)
+                && left_work(other, git.snapshot.committed_at)
+        })
     }
 }
 

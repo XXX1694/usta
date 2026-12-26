@@ -135,6 +135,7 @@ impl Cockpit {
 
     pub(super) fn load_history(&mut self, id: SessionId, cx: &mut Context<Self>) {
         self.learn_the_points(id, cx);
+        self.learns_who_committed(id, cx);
         let Some(store) = self.store.clone() else {
             return;
         };
