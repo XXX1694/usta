@@ -1,7 +1,7 @@
 #![cfg(unix)]
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use ade_core::Program;
 use ade_services::Docker;
@@ -17,6 +17,15 @@ const ANSWERS: &str = "case \"$1 $2\" in\n\
 const CONFIG: &str = r#"{"name":"usta-apart","services":{},"volumes":{
 "pgdata":{"name":"harbor_pgdata"},"ledger":{"name":"ledger","external":true},
 "cache":{"name":"usta-apart_cache"}}}"#;
+const REMOVES: [&str; 6] = [
+    "--volumes",
+    "docker rm",
+    "down -v",
+    "system prune",
+    "volume prune",
+    "volume rm",
+];
+const READ_COMMANDS: [&str; 2] = ["ade-core/src/guard/", "ade-core/src/wish/"];
 
 struct Stand {
     docker: PathBuf,
@@ -135,4 +144,31 @@ async fn the_person_is_told_which_volumes_the_copy_would_share_with_the_project(
                            echo '{\"volumes\":{\"pgdata\":{\"name\":\"'$VOLUME'\"}}}'";
     assert_eq!(names(of_the_terminal), ["dev", "harbor_pgdata"]);
     assert_eq!(names("exit 1"), ["dev"]);
+}
+
+fn removers(folder: &Path, found: &mut Vec<PathBuf>) {
+    for entry in fs::read_dir(folder).into_iter().flatten() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            removers(&path, found);
+        } else if fs::read_to_string(&path)
+            .is_ok_and(|text| REMOVES.iter().any(|word| text.contains(word)))
+        {
+            found.push(path);
+        }
+    }
+}
+
+#[test]
+fn nothing_else_in_usta_removes_containers_and_volumes() {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let mut found = Vec::new();
+    for one in fs::read_dir(crates).unwrap() {
+        removers(&one.unwrap().path().join("src"), &mut found);
+    }
+    let names = found.iter().map(|path| path.strip_prefix(crates).unwrap());
+    let names = names.map(|name| name.display().to_string());
+    let names = names.filter(|name| !READ_COMMANDS.iter().any(|own| name.starts_with(own)));
+    let names: Vec<String> = names.collect();
+    assert_eq!(names, ["ade-bridge/src/broke/ground/clears.sh"]);
 }
