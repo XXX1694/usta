@@ -11,6 +11,7 @@ use super::Word;
 use super::deliver::Delivered;
 use super::drive::{Drive, said};
 use super::said::takes_messages;
+use crate::awake::Need;
 
 mod agent;
 mod one;
@@ -43,6 +44,11 @@ impl Mends {
         let has_news = |mend: &Mend| mend.repair.why_off.is_none() || mend.pr.is_some();
         let all = self.known.iter().filter(|(_, mend)| has_news(mend));
         all.map(|(session, mend)| mend.told(*session)).collect()
+    }
+
+    pub(super) fn need(&mut self, now: DateTime<Utc>) -> Need {
+        let needs = self.known.values_mut().map(|mend| mend.need(now));
+        needs.max().unwrap_or_default()
     }
 
     fn looks_away(&self, session: SessionId) {

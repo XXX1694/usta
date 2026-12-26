@@ -1,7 +1,7 @@
 use std::path::{Component, Path, PathBuf};
 
+use ade_core::asked::revealed;
 use ade_git::{Unkept, root_of, secrets_ignored, secrets_unkept};
-use ade_words as say;
 use serde_json::Value;
 
 const EVERYTHING: [&str; 5] = ["-A", "--all", "-u", "--update", "."];
@@ -20,14 +20,14 @@ struct Takes {
     named: Vec<String>,
 }
 
-pub(crate) fn reason(tool: &str, input: &Value, folder: &Path) -> Option<String> {
+pub(crate) fn private_file(tool: &str, input: &Value, folder: &Path) -> Option<String> {
     let command = input.get("command").and_then(Value::as_str)?;
     if tool != "Bash" {
         return None;
     }
     let all = read(command, folder);
     let secret = all.iter().find_map(|(here, takes)| taken_by(takes, here))?;
-    Some(say::wish::commits_a_secret(secret))
+    Some(revealed(&secret).into_owned())
 }
 
 fn read(command: &str, folder: &Path) -> Vec<(PathBuf, Takes)> {

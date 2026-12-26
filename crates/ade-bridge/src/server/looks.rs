@@ -4,6 +4,7 @@ use ade_core::{PREFS_FILE, PhoneAsks, Prefs, SessionId};
 
 use super::{Looked, Shared};
 use crate::event::{HookEvent, HookKind};
+use crate::guards::commits_a_secret;
 use crate::overwrite::{LONGEST_LOOK, replaces_a_file, within};
 use crate::private::{plays_what_a_file_says, types_into_a_field};
 
@@ -15,9 +16,22 @@ pub(super) async fn look(shared: &Shared, session: SessionId, event: &HookEvent)
         replaces: replaces_a_file(event).await,
         is_password: goes_into_a_password(shared, session, event).await,
         plan: plan_of(shared, session, event).await,
+        private: private_in(event).await,
         is_refused: false,
         may_be_shown: may_be_shown(shared, event).await,
     }
+}
+
+async fn private_in(event: &HookEvent) -> Option<String> {
+    let HookKind::PermissionRequest {
+        tool_name,
+        tool_input,
+        ..
+    } = &event.kind
+    else {
+        return None;
+    };
+    commits_a_secret(event, tool_name, tool_input).await
 }
 
 async fn may_be_shown(shared: &Shared, event: &HookEvent) -> bool {

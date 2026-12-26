@@ -1,3 +1,4 @@
+use ade_board::Covers;
 use ade_devices::live::Area;
 use image::{Rgb, RgbImage};
 
@@ -26,7 +27,10 @@ pub fn screen(traits: &Traits, taken: usize) -> RgbImage {
     })
 }
 
-pub fn hidden(traits: &Traits) -> Vec<Area> {
-    let is_hidden = traits.hides_the_button;
-    is_hidden.then_some(BUTTON).into_iter().collect()
+pub fn covers(traits: &Traits) -> Covers {
+    let button = |is_covered: bool| is_covered.then_some(BUTTON).into_iter().collect();
+    Covers {
+        private: button(traits.hides_the_button),
+        not_the_app: button(traits.button_of_a_browser),
+    }
 }

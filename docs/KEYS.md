@@ -28,7 +28,7 @@ Every key can be changed in Settings → Shortcuts: click it, or press Enter on 
 | `⌘⇧.` | Stop the agent |
 | `⌘,` | Settings, with every shortcut |
 
-In the code:
+## In the code
 
 | Keys | Does |
 | - | - |

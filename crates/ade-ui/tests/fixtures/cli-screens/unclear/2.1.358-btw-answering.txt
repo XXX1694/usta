@@ -1,0 +1,40 @@
+
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Haiku 5.5 · Claude Pro
+ ▝▝   ▝▝   ~/work/harbor_app
+
+
+❯ Remember the word heron. Answer only: ok
+
+⏺ ok
+
+✻ Churned for 3s · done 5:01 AM
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔ ctrl+y to paste deleted text ▔
+  /btw say only: zero
+  /btw which word did I ask you to remember? One word.
+  /btw say only: one
+  /btw say only: two
+  /btw write about three hundred words on herons
+
+    ✶ Answering…
+
+  tab to browse · x to clear history · esc to close

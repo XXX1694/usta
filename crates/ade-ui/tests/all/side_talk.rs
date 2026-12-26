@@ -7,13 +7,15 @@ use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
+use crate::script::script;
 use crate::support::agent::{permission, ready, settle, status, write, written};
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::pointer::bounds;
 use crate::support::{agent_screen, feed, frame, open, use_fake_agent, wait_until};
 
 const KEY: &str = "cmd-shift-l";
-const PUT_AWAY: &str = "^U";
+const CLEARS: &str = "^U";
+const PUTS_BY: &str = "^S";
 
 struct Desk<'a> {
     shell: Entity<Shell>,
@@ -24,10 +26,17 @@ struct Desk<'a> {
 }
 
 fn desk(cx: &mut TestAppContext) -> Desk<'_> {
+    desk_with("", cx)
+}
+
+fn desk_with<'a>(drawn: &str, cx: &'a mut TestAppContext) -> Desk<'a> {
     let folder = tempfile::tempdir().unwrap();
     let (shell, cx) = open(cx, None);
     bind(&shell, cx);
     use_fake_agent(&shell, folder.path(), cx);
+    let draws = drawn.replace('\n', "\\r\\n");
+    let does = format!("stty raw -echo\nprintf 'ready\\r\\n{draws}'\nexec cat -v");
+    script(&folder.path().join("fake-agent"), &does);
     let (cockpit, session) = ready(&shell, folder.path(), cx);
     Desk {
         shell,
@@ -116,12 +125,15 @@ fn a_question_on_the_side_is_answered_in_the_sheet_and_nowhere_else(cx: &mut Tes
         [Answered::Said("In **draft_queue.dart**.".into())]
     );
     assert_eq!(desk.items(), before, "the talk knows nothing of it");
-    desk.reaches_the_agent(PUT_AWAY);
     status(&desk.shell, desk.session, AgentStatus::Idle, desk.cx);
     desk.reaches_the_agent("then add tests");
     let screen = desk.screen();
-    let at = |words: &str| screen.find(words).unwrap();
-    assert!(at(PUT_AWAY) < at("then add tests"), "{screen}");
+    assert!(
+        screen.contains("^M then add tests"),
+        "Space puts the answer away, then the message goes: {screen}"
+    );
+    assert!(!screen.contains(CLEARS), "a draft would go with it");
+    assert!(!screen.contains(PUTS_BY), "there was none");
 }
 
 #[gpui_kit::test]
@@ -158,6 +170,37 @@ fn the_list_of_commands_leads_to_the_empty_sheet(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_draft_in_the_terminal_is_put_by_before_the_question(cx: &mut TestAppContext) {
+    let prompt = "──────────\n❯ half a thought\n──────────\n";
+    let mut desk = desk_with(prompt, cx);
+    press(desk.cx, KEY);
+    desk.asks("what is left?");
+    desk.reaches_the_agent("^S/btw what is left?");
+    desk.reaches_the_agent("^M");
+    desk.says_beside("Only the tests.");
+    desk.cx.executor().advance_clock(Duration::from_secs(1));
+    settle(desk.cx);
+    assert_eq!(desk.block(), None);
+    assert!(
+        !desk.screen().contains(CLEARS),
+        "Claude Code brings it back"
+    );
+}
+
+#[gpui_kit::test]
+fn a_second_draft_would_push_the_first_one_out_so_nothing_is_asked(cx: &mut TestAppContext) {
+    let prompt = "draft stashed\n──────────\n❯ half a thought\n──────────\n";
+    let mut desk = desk_with(prompt, cx);
+    press(desk.cx, KEY);
+    let before = desk.screen();
+    desk.asks("what is left?");
+    desk.cx.executor().advance_clock(Duration::from_secs(1));
+    settle(desk.cx);
+    assert_eq!(desk.answers(), []);
+    assert_eq!(desk.screen(), before);
+}
+
+#[gpui_kit::test]
 fn nothing_is_typed_into_an_open_question(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
     press(desk.cx, KEY);
@@ -177,11 +220,10 @@ fn an_answer_that_never_comes_is_said_and_the_line_is_free_again(cx: &mut TestAp
     press(desk.cx, KEY);
     desk.asks("are you there?");
     desk.reaches_the_agent("^M");
-    desk.cx.executor().advance_clock(Duration::from_secs(61));
+    desk.cx.executor().advance_clock(Duration::from_secs(121));
     settle(desk.cx);
     assert_eq!(desk.answers(), [Answered::Never]);
     assert!(bounds(desk.cx, ids::SIDE_TERMINAL).is_some());
-    desk.reaches_the_agent(PUT_AWAY);
     desk.cx.executor().advance_clock(Duration::from_secs(1));
     settle(desk.cx);
     assert_eq!(desk.block(), None);
@@ -201,6 +243,25 @@ fn stop_reaches_the_agent_behind_the_open_answer(cx: &mut TestAppContext) {
     assert!(stopped);
     assert!(!desk.screen().contains("^["), "first the answer goes away");
     desk.reaches_the_agent("^[");
+    assert_eq!(desk.answers(), [Answered::Never]);
+}
+
+#[gpui_kit::test]
+fn stop_before_the_question_is_sent_leaves_nothing_of_it_in_the_prompt(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    status(&desk.shell, desk.session, AgentStatus::Working, desk.cx);
+    press(desk.cx, KEY);
+    let (cockpit, session) = (desk.cockpit.clone(), desk.session);
+    desk.cx.update(|window, cx| {
+        window.input("what is left?", cx);
+        window.press("enter", cx);
+    });
+    let is_stopped = cockpit.update(desk.cx, |cockpit, cx| cockpit.interrupt(session, cx));
+    assert!(is_stopped);
+    desk.reaches_the_agent("^[");
+    let screen = desk.screen();
+    assert!(screen.contains(CLEARS), "{screen}");
+    assert!(!screen.contains("^M"), "it was not sent: {screen}");
     assert_eq!(desk.answers(), [Answered::Never]);
 }
 

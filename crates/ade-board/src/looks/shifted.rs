@@ -1,87 +1,61 @@
 use image::RgbImage;
 
 use super::Rect;
-use super::changed::{TONE, is_enough};
+use super::changed::{TONE, enough};
 
-const FAR: f32 = 1.5;
-const COARSE: f32 = 0.5;
-const FINE: f32 = 0.25;
-const SAMPLES: u32 = 12_000;
-const EXPLAINED: f32 = 0.5;
-const SOFT: f32 = 80.0;
-const FULL: f32 = 0.75;
+const SHIFTS: [i64; 5] = [0, -1, 1, -2, 2];
+const MARGIN: u32 = 2;
+const AROUND: [i64; 3] = [-1, 0, 1];
 
-pub(super) type Shift = (f32, f32);
+type Place = (i64, i64);
 
-fn at(picture: &RgbImage, x: i64, y: i64) -> [u8; 3] {
+fn at(picture: &RgbImage, (x, y): Place) -> [u8; 3] {
     let inside = |at: i64, side: u32| at.clamp(0, i64::from(side) - 1) as u32;
     picture
         .get_pixel(inside(x, picture.width()), inside(y, picture.height()))
         .0
 }
 
-fn blended(picture: &RgbImage, (x, y): (u32, u32), (across, down): Shift) -> [f32; 3] {
-    let (x, y) = (x as f32 - across, y as f32 - down);
-    let (left, top) = (x.floor(), y.floor());
-    let (far, low) = (x - left, y - top);
-    let (left, top) = (left as i64, top as i64);
-    let corners = [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(dx, dy)| at(picture, left + dx, top + dy));
-    [0, 1, 2].map(|part| {
-        let [one, two, three, four] = corners.map(|corner| f32::from(corner[part]));
-        let above = one + (two - one) * far;
-        let below = three + (four - three) * far;
-        above + (below - above) * low
+fn is_far(one: [u8; 3], other: [u8; 3]) -> bool {
+    let mut parts = one.into_iter().zip(other);
+    parts.any(|(one, other)| one.abs_diff(other) > TONE)
+}
+
+fn is_near(picture: &RgbImage, (x, y): Place, colour: [u8; 3]) -> bool {
+    let (mut least, mut most) = ([u8::MAX; 3], [u8::MIN; 3]);
+    for down in AROUND {
+        for across in AROUND {
+            let known = at(picture, (x + across, y + down));
+            for part in 0..known.len() {
+                least[part] = least[part].min(known[part]);
+                most[part] = most[part].max(known[part]);
+            }
+        }
+    }
+    let mut parts = colour.into_iter().enumerate();
+    parts.all(|(at, part)| {
+        let range = least[at].saturating_sub(TONE)..=most[at].saturating_add(TONE);
+        range.contains(&part)
     })
 }
 
-fn apart(before: &RgbImage, after: &RgbImage, place: (u32, u32), shift: Shift) -> f32 {
-    let moved = blended(before, place, shift);
-    let now = after.get_pixel(place.0, place.1).0;
-    let parts = moved.iter().zip(now);
-    parts.fold(0.0, |most, (one, other)| {
-        most.max((one - f32::from(other)).abs())
+fn is_odd(before: &RgbImage, after: &RgbImage, (x, y): Place, (across, down): Place) -> bool {
+    let (was, is) = ((x - across, y - down), (x, y));
+    let (old, new) = (at(before, was), at(after, is));
+    is_far(old, new) && !(is_near(before, was, new) && is_near(after, is, old))
+}
+
+pub(super) fn is_drawn_anew(before: &RgbImage, after: &RgbImage, cell: Rect) -> bool {
+    let wide = cell.grown(MARGIN, after.dimensions());
+    let places = (wide.top..wide.bottom).flat_map(|y| (wide.left..wide.right).map(move |x| (x, y)));
+    let mut shifts = SHIFTS
+        .into_iter()
+        .flat_map(|down| SHIFTS.map(|across| (across, down)));
+    shifts.all(|shift| {
+        let places = places.clone().map(|(x, y)| (i64::from(x), i64::from(y)));
+        let odd = places.filter(|place| is_odd(before, after, *place, shift));
+        odd.take(enough(cell)).count() == enough(cell)
     })
-}
-
-fn sum(before: &RgbImage, after: &RgbImage, rect: Rect, shift: Shift) -> f32 {
-    let area = rect.width() * rect.height();
-    let stride = (area / SAMPLES).max(1) as usize | 1;
-    let places = (0..area).step_by(stride);
-    let place = |at: u32| (rect.left + at % rect.width(), rect.top + at / rect.width());
-    places
-        .map(|at| apart(before, after, place(at), shift))
-        .sum()
-}
-
-fn around((across, down): Shift, reach: f32, step: f32) -> impl Iterator<Item = Shift> {
-    let count = (reach / step).round() as i32;
-    let steps = move || (-count..=count).map(move |at| at as f32 * step);
-    steps().flat_map(move |dy| steps().map(move |dx| (across + dx, down + dy)))
-}
-
-pub(super) fn moved_by(before: &RgbImage, after: &RgbImage, rect: Rect) -> Option<Shift> {
-    let nearest = |shifts: &mut dyn Iterator<Item = Shift>| {
-        let told = shifts.map(|shift| (sum(before, after, rect, shift), shift));
-        told.min_by(|one, other| one.0.total_cmp(&other.0))
-    };
-    let (_, rough) = nearest(&mut around((0.0, 0.0), FAR, COARSE))?;
-    let (left, shift) = nearest(&mut around(rough, FINE, FINE))?;
-    let whole = sum(before, after, rect, (0.0, 0.0));
-    (left < whole * EXPLAINED).then_some(shift)
-}
-
-pub(super) fn is_another_still(
-    before: &RgbImage,
-    after: &RgbImage,
-    rect: Rect,
-    shift: Shift,
-) -> bool {
-    let places = (rect.top..rect.bottom).flat_map(|y| (rect.left..rect.right).map(move |x| (x, y)));
-    let far = places.map(|place| apart(before, after, place, shift));
-    let far: Vec<f32> = far.collect();
-    let count = |least: f32| far.iter().filter(|it| **it > least).count();
-    let is_full = count(f32::from(TONE)) as f32 >= far.len() as f32 * FULL;
-    is_full || is_enough(count(SOFT), rect)
 }
 
 #[cfg(test)]
@@ -159,6 +133,19 @@ mod tests {
     }
 
     #[test]
+    fn a_word_drawn_a_little_larger_or_bolder_is_the_same_word() {
+        for stem in [3.0, 5.0] {
+            let first = shown(&Word { stem, ..PAY });
+            let later = shown(&Word {
+                stem: stem * 1.01,
+                ..PAY
+            });
+            let places = changed(&first, &later, &[]);
+            assert!(places.is_empty(), "{stem}: {places:?}");
+        }
+    }
+
+    #[test]
     fn another_letter_another_colour_and_a_real_step_are_found() {
         for (stem, down) in [(2.0, 0.0), (2.0, 0.6), (5.0, 0.0), (5.0, 1.0)] {
             let first = shown(&Word { stem, ..PAY });
@@ -170,6 +157,14 @@ mod tests {
                 },
                 Word {
                     ink: [32, 92, 226],
+                    ..word
+                },
+                Word {
+                    glyphs: &[0, 1],
+                    ..word
+                },
+                Word {
+                    ink: [45, 45, 49],
                     ..word
                 },
                 Word { down: 6.0, ..word },

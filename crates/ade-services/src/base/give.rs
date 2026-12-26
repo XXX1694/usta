@@ -162,8 +162,8 @@ impl Bases {
             let dropped = self
                 .finds(&record.root, &own)
                 .and_then(|server| server.drops());
-            if let Err(trouble) = dropped {
-                tracing::info!(?trouble, "the base of a worktree is dropped another time");
+            if dropped.is_err() {
+                tracing::info!("the base of a worktree is dropped another time");
                 stays.left.push(own);
             }
         }
