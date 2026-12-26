@@ -1,17 +1,29 @@
 use std::path::{Path, PathBuf};
 
 use ade_git::Checkpoints;
-use gpui_kit::{App, AppContext as _, Entity};
+use gpui_kit::{App, AppContext as _, Context, Entity};
 
+use super::CodePage;
 use crate::editor::document::Document;
 
-pub(super) fn is_saved(document: &Entity<Document>, cx: &App) {
-    let read = document.read(cx);
-    let real = read.real().unwrap_or(read.path()).to_owned();
-    are_saved(vec![real], cx);
+impl CodePage {
+    pub(super) fn is_saved_by_hand(&self, document: &Entity<Document>, cx: &mut Context<Self>) {
+        let read = document.read(cx);
+        let (path, real) = (read.path().to_owned(), read.real().map(Path::to_owned));
+        self.cockpit.update(cx, |cockpit, cx| {
+            cockpit.a_person_saved(std::slice::from_ref(&path), cx);
+        });
+        kept_as_saved(vec![real.unwrap_or(path)], cx);
+    }
+
+    pub(super) fn are_saved_by_hand(&self, files: Vec<PathBuf>, cx: &mut Context<Self>) {
+        self.cockpit
+            .update(cx, |cockpit, cx| cockpit.a_person_saved(&files, cx));
+        kept_as_saved(files, cx);
+    }
 }
 
-pub(super) fn are_saved(files: Vec<PathBuf>, cx: &App) {
+fn kept_as_saved(files: Vec<PathBuf>, cx: &App) {
     if files.is_empty() {
         return;
     }

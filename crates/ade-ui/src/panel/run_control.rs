@@ -33,6 +33,10 @@ impl RunControl {
         }
     }
 
+    pub(super) fn has_no_command(&self) -> bool {
+        self.state == RunState::NoCommand
+    }
+
     pub(super) fn is_running(&self) -> bool {
         matches!(self.state, RunState::Running(_))
     }

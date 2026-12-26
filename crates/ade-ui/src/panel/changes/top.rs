@@ -9,7 +9,7 @@ use gpui_kit::{AnyElement, App, Div, ElementId, Pixels, SharedString, TestSuppor
 use super::footer::quiet;
 use super::passing::Passage;
 use super::road::{Road, height as height_of_the_road, line};
-use crate::evidence::sign;
+use crate::evidence::{parted, sign};
 use crate::ids;
 use crate::motion::{risen, words_shown};
 use crate::tokens::motion::{WORDS_COME, WORDS_WAIT};
@@ -79,13 +79,6 @@ pub(super) fn over_the_heading(
     Some(div().w_full().pb(road::OVER_THE_HEADING).child(line))
 }
 
-pub(super) fn parted(told: &str) -> (String, Option<String>) {
-    match told.split_once(". ") {
-        Some((first, rest)) => (first.to_owned(), Some(rest.to_owned())),
-        None => (told.trim_end_matches('.').to_owned(), None),
-    }
-}
-
 pub(super) fn height_of_the_proof(evidence: Option<&Evidence>) -> Pixels {
     let Some(evidence) = evidence else {
         return Pixels::ZERO;
@@ -118,17 +111,4 @@ pub(super) fn proof(evidence: Evidence, cx: &App) -> AnyElement {
         )
         .test_support();
     div().w_full().pt(space::S4).child(line).into_any_element()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::parted;
-
-    #[test]
-    fn the_first_sentence_is_said_and_the_rest_explains_it() {
-        let two = parted("Tests passed. Nothing changed since.");
-        assert_eq!(two.0, "Tests passed");
-        assert_eq!(two.1.as_deref(), Some("Nothing changed since."));
-        assert_eq!(parted("Tests passed."), ("Tests passed".to_owned(), None));
-    }
 }

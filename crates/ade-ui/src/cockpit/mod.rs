@@ -182,6 +182,7 @@ pub struct Cockpit {
     selected: Option<SessionId>,
     view: CenterView,
     before_code: CenterView,
+    before_settings: CenterView,
     file_in_front: Option<PathBuf>,
     leads_to: Option<navigation::Chapter>,
     pinned: Vec<SessionId>,
@@ -277,6 +278,7 @@ impl Cockpit {
             selected: None,
             view: CenterView::Home,
             before_code: CenterView::Home,
+            before_settings: CenterView::Home,
             file_in_front: None,
             leads_to: None,
             pinned: Vec::new(),
@@ -350,6 +352,7 @@ impl Cockpit {
                     this.follow_troubles(cx);
                     this.keep_up_with_the_prs(cx);
                     this.lines.forget();
+                    this.sees_what_fell();
                 }),
                 setups,
             ],

@@ -368,6 +368,7 @@ impl Render for Shell {
             .bg(theme.background)
             .text_color(theme.foreground)
             .on_modifiers_changed(cx.listener(Self::holds_a_key))
+            .on_key_down(cx.listener(Self::leaves_the_settings))
             .capture_key_up(cx.listener(Self::lets_go_of_a_key))
             .capture_any_mouse_down(cx.listener(Self::stays_here))
             .on_drag_move(carried::wakes_the_pointer)

@@ -62,6 +62,15 @@ fn desk<'a>(
     script: &str,
     cx: &'a mut TestAppContext,
 ) -> (Desk, &'a mut VisualTestContext) {
+    desk_of(Surface::Web, run, script, cx)
+}
+
+fn desk_of<'a>(
+    surface: Surface,
+    run: Run,
+    script: &str,
+    cx: &'a mut TestAppContext,
+) -> (Desk, &'a mut VisualTestContext) {
     let (shell, cx) = open(cx, None);
     use_plain_shell(&shell, cx);
     let (home, folder) = (TempDir::new().unwrap(), TempDir::new().unwrap());
@@ -83,7 +92,7 @@ fn desk<'a>(
         shortcuts::bind(&shell, window, cx);
         cockpit.update(cx, |cockpit, cx| {
             cockpit.use_home(home.path().to_path_buf(), cx);
-            let shop = Project::new("shop", root).with_surfaces([Surface::Web]);
+            let shop = Project::new("shop", root).with_surfaces([surface]);
             let project = cockpit.register_project(shop, cx);
             let choices = Choices::default().of(AgentKind::Shell);
             let session = cockpit.start_session(project, choices, window, cx);
@@ -154,6 +163,27 @@ fn cmd_r_offers_the_same_and_runs_nothing_by_itself(cx: &mut TestAppContext) {
     frame(cx);
     offers_the_whole_command(&desk, cx);
     assert_eq!(desk.state(cx), RunState::NoCommand);
+}
+
+#[gpui_kit::test]
+fn a_project_without_a_page_is_started_from_the_preview_with_one_press(cx: &mut TestAppContext) {
+    let (desk, cx) = desk_of(Surface::Runtime, Run::default(), SCRIPT, cx);
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Preview, cx));
+    frame(cx);
+    offers_the_whole_command(&desk, cx);
+    cx.update(|window, _| {
+        assert!(window.try_find(ids::PREVIEW_RUN).is_none(), "one button");
+    });
+    click(ids::fault_main(ids::SERVER), cx);
+    wait_until(cx, "the program to run", |cx| {
+        desk.state(cx) == RunState::Running("npm run dev".to_owned())
+    });
+    assert_eq!(
+        desk.approved().unwrap().commands(),
+        [None, Some("npm run dev")],
+        "exactly what was shown"
+    );
 }
 
 #[gpui_kit::test]

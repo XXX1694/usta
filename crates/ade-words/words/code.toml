@@ -528,8 +528,8 @@ ru = "Выражение не закончено"
 
 [hints_run_the_code]
 with = ["server"]
-en = "Hints run the code of this project: {server}."
-ru = "Подсказки исполняют код этого проекта: {server}."
+en = "Turn on code checks? This runs {server} and code of this project."
+ru = "Включить проверку кода? Запустится {server} и код этого проекта."
 
 [server_fell]
 with = ["server"]
@@ -542,12 +542,12 @@ en = "No {server} on this Mac: no hints, no errors."
 ru = "На Mac нет {server}: без подсказок и ошибок."
 
 [start_server]
-en = "Start"
-ru = "Запустить"
+en = "Turn on"
+ru = "Включить"
 
 [not_here]
-en = "Not here"
-ru = "Не здесь"
+en = "Not in this project"
+ru = "Не в этом проекте"
 
 [start_again]
 en = "Start again"
