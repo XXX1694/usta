@@ -1,5 +1,6 @@
 use ade_core::TaskSession;
 use ade_git::Met;
+use ade_words as say;
 
 use super::{Collision, Ground};
 
@@ -15,38 +16,37 @@ fn title_of(session: &TaskSession) -> String {
 fn listed(files: &[&Met]) -> String {
     let named = files.iter().take(MOST_NAMED).map(|met| match met.places {
         0 => format!("`{}`", met.path),
-        1 => format!("`{}` (1 place)", met.path),
-        places => format!("`{}` ({places} places)", met.path),
+        places => format!("`{}` ({})", met.path, say::collide::places(places as usize)),
     });
     let named = named.collect::<Vec<_>>().join(", ");
     match files.len().saturating_sub(MOST_NAMED) {
         0 => named,
-        more => format!("{named} and {more} more"),
+        more => say::collide::letter_and_more(&named, more),
+    }
+}
+
+fn in_one_folder(title: &str, files: &[&Met]) -> String {
+    let asks = say::collide::letter_of_one_folder(title);
+    match files.is_empty() {
+        true => asks,
+        false => format!(
+            "{asks} {}",
+            say::collide::letter_both_changed(listed(files))
+        ),
     }
 }
 
 pub(super) fn letter(collision: &Collision, other: &TaskSession) -> String {
     let title = title_of(other);
     match collision.ground {
-        Ground::OneFolder => {
-            let files: Vec<&Met> = collision.files.iter().collect();
-            let changed = match files.is_empty() {
-                true => String::new(),
-                false => format!(" You both changed {}.", listed(&files)),
-            };
-            format!(
-                "Another session, “{title}”, works in this same folder.{changed} Read a file again before you change it, do not undo or overwrite changes that are not yours, and commit only your own files."
-            )
-        }
+        Ground::OneFolder => in_one_folder(&title, &collision.files.iter().collect::<Vec<_>>()),
         Ground::TwoCopies => {
-            let files: Vec<&Met> = collision.clashes().collect();
-            let branch = other.branch.as_ref();
-            let branch = branch.map(|branch| format!(", branch `{branch}`"));
-            format!(
-                "Another session, “{title}”{}, changes the same lines in its own worktree. A trial merge collides in {}. Keep your change there as small as you can, or put it in another place, and tell me what both sides have to agree on. Do not touch the other worktree.",
-                branch.unwrap_or_default(),
-                listed(&files)
-            )
+            let who = match &other.branch {
+                Some(branch) => say::collide::letter_who_on_a_branch(&title, branch),
+                None => say::collide::letter_who(&title),
+            };
+            let files = listed(&collision.clashes().collect::<Vec<_>>());
+            say::collide::letter_of_two_copies(&who, &files)
         }
     }
 }
@@ -54,6 +54,7 @@ pub(super) fn letter(collision: &Collision, other: &TaskSession) -> String {
 #[cfg(test)]
 mod tests {
     use ade_core::SessionId;
+    use ade_words::{Tongue, here};
 
     use super::*;
 
@@ -80,6 +81,37 @@ mod tests {
         assert!(told.contains("“Profile page”, branch `task/profile`"));
         assert!(told.contains("`lib/theme.dart` (2 places)."), "{told}");
         assert!(!told.contains("cart.dart"), "{told}");
+    }
+
+    #[test]
+    fn a_person_sends_the_letter_in_the_tongue_of_the_window() {
+        let other = TaskSession::new("Profile", "x", "/slots/2").with_branch("task/profile");
+        let files = || vec![met("lib/theme.dart", 2), met("lib/cart.dart", 1)];
+        for (tongue, who, places) in [
+            (
+                Tongue::Russian,
+                "«Profile», ветка `task/profile`,",
+                "2 места",
+            ),
+            (
+                Tongue::Kazakh,
+                "`task/profile` тармағындағы «Profile»",
+                "2 жер",
+            ),
+        ] {
+            let _here = here(tongue);
+            let copies = letter(&collision(Ground::TwoCopies, files()), &other);
+            assert!(copies.contains(who), "{copies}");
+            assert!(
+                copies.contains(&format!("`lib/theme.dart` ({places})")),
+                "{copies}"
+            );
+            let folder = letter(&collision(Ground::OneFolder, files()), &other);
+            for english in ["ession", "changed", "place", "worktree"] {
+                assert!(!copies.contains(english), "{copies}");
+                assert!(!folder.contains(english), "{folder}");
+            }
+        }
     }
 
     #[test]
