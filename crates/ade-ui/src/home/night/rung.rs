@@ -16,7 +16,7 @@ use super::super::queue::Over;
 use super::opened;
 use super::scale::{Part, Scale};
 use super::top::clock;
-use crate::closed::Part;
+use crate::closed;
 use crate::cockpit::Cockpit;
 use crate::tokens::{Type, home, night, press, size, space};
 use crate::widgets::{ROW_GROUP, dot};
@@ -156,7 +156,7 @@ impl Rung {
     }
 
     fn sign(&self, cx: &App) -> Option<AnyElement> {
-        if Part::Line.is_open() {
+        if closed::Part::Line.is_open() {
             return None;
         }
         match &self.stands {
