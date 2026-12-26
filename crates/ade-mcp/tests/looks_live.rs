@@ -110,6 +110,11 @@ impl Bench {
         };
         std::fs::create_dir_all(&folder).unwrap();
         let read = |file: &Path| image::open(file).unwrap().into_rgb8();
+        let raw = |when: &str| folder.join(format!("raw-{}-{name}-{when}.png", self.platform));
+        std::fs::copy(&pair.after.file, raw("after")).unwrap();
+        if let Some(before) = &pair.before {
+            std::fs::copy(&before.file, raw("before")).unwrap();
+        }
         let before = pair.before.as_ref().map(|look| read(&look.file));
         let places = match &pair.stands {
             Stands::Changed(places) => places.clone(),

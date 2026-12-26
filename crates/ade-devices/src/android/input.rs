@@ -3,6 +3,7 @@ use crate::error::DeviceError;
 
 const WEB_SCHEMES: [&str; 2] = ["http://", "https://"];
 const VIEW_ACTION: &str = "android.intent.action.VIEW";
+const IN_ITS_OWN_TAB: [&str; 3] = ["--es", "com.android.browser.application_id", "usta"];
 const LAUNCHER: &str = "android.intent.category.LAUNCHER";
 const TYPED_SPACE: &str = "%s";
 const COMPLAINTS: [&str; 2] = ["Error", "** No activities found"];
@@ -10,7 +11,9 @@ const COMPLAINTS: [&str; 2] = ["Error", "** No activities found"];
 pub(super) fn opening(target: &str) -> Result<Vec<String>, DeviceError> {
     let target = target.trim();
     let words = if is_web_address(target) {
-        owned(&["am", "start", "-a", VIEW_ACTION, "-d", &quoted(target)])
+        let address = quoted(target);
+        let page = ["am", "start", "-a", VIEW_ACTION, "-d", &address];
+        owned(&[&page[..], &IN_ITS_OWN_TAB].concat())
     } else if is_component(target) {
         owned(&["am", "start", "-n", &guarded(target)])
     } else if is_package(target) {

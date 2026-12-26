@@ -14,7 +14,7 @@ concurrency:
 jobs:
   pointed-mac:
     name: page and simulator
-    if: startsWith(github.ref, 'refs/heads/live/point') || startsWith(github.ref, 'refs/heads/live/before')
+    if: (startsWith(github.ref, 'refs/heads/live/point') || startsWith(github.ref, 'refs/heads/live/before')) && !endsWith(github.ref, '-android')
     runs-on: macos-26
     timeout-minutes: 60
     env:
