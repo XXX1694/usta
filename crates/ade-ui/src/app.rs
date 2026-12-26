@@ -52,6 +52,9 @@ struct Feeds {
 }
 
 pub fn run(launch: Launch) -> Result<()> {
+    if launch.only_begins {
+        return Ok(());
+    }
     if let Some(proxying) = &launch.proxy {
         return tools::serve(proxying);
     }
@@ -78,7 +81,7 @@ pub fn run(launch: Launch) -> Result<()> {
         time::hold_for_all(Scene::held_at());
     }
     let claimed = match launch.bridge_home() {
-        Some(home) => match instance::claim(&home) {
+        Some(home) => match release::claimed_in_turn(&home) {
             Some(claimed) => Some(claimed),
             None => {
                 eprintln!("usta: {}", instance::taken_message(&home));
@@ -87,6 +90,7 @@ pub fn run(launch: Launch) -> Result<()> {
         },
         None => None,
     };
+    release::looks_after_a_new_version(&launch);
     begin_the_journal(launch.journal_folder());
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(BACKGROUND_THREADS)

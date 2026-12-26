@@ -35,6 +35,16 @@ room = { px = 130, face = "note" }
 en = "Ready"
 ru = "Готово"
 
+[is_ready]
+with = ["version"]
+en = "Usta {version} is ready"
+ru = "Usta {version} готова"
+
+[is_downloading]
+with = ["version"]
+en = "Usta {version} is downloading."
+ru = "Usta {version} скачивается."
+
 [restart]
 en = "Restart"
 ru = "Перезапустить"

@@ -5,6 +5,7 @@ use std::time::Duration;
 use ade_release::{Arrival, Back, came_back};
 use gpui_kit::{App, AppContext as _, Context, Entity, Task, Window};
 
+use super::ahead::hears_what_came_of_it;
 use super::told::reason;
 use super::update::{Update, update};
 use crate::cockpit::Cockpit;
@@ -35,10 +36,12 @@ pub fn begins(program: PathBuf, room: PathBuf, cx: &mut App) -> Task<Option<Back
         }
         update.update(cx, |update, cx| {
             update.stays.arrival = arrival;
+            hears_what_came_of_it(back.is_some(), cx);
             if let Some(back) = back.clone() {
                 update.is_back(back, cx);
             }
             update.proves_itself(cx);
+            update.prepares(cx);
         });
         back
     })

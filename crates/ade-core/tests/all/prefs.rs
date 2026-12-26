@@ -39,6 +39,7 @@ fn saved_settings_come_back_and_leave_nothing_else_in_the_folder() {
         compact_at: Some(200_000),
         reduce_motion: Some(true),
         look_for_releases: false,
+        updates_itself: false,
         look: LookChoice {
             theme: Some("light".to_owned()),
             by_day: Some("kiiz".to_owned()),

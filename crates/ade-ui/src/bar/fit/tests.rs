@@ -113,6 +113,7 @@ fn busy() -> Facts {
         },
         version: "0.7.0".to_owned(),
         offered: Some(Offered {
+            lead: None,
             text: "Обновить до 0.7.1".to_owned(),
             shorter: Some("Обновить".to_owned()),
             spoken: String::new(),
@@ -223,9 +224,17 @@ fn nothing_is_wider_than_the_window_at_any_width() {
     let mut usual = busy();
     usual.in_the_way = None;
     usual.reading = None;
+    let mut ready = usual.clone();
+    if let Some(offered) = &mut ready.offered {
+        offered.lead = Some("Usta 0.7.1 готова".to_owned());
+        offered.text = "Перезапустить".to_owned();
+        offered.shorter = Some("Перезапустить".to_owned());
+    }
     for room in 880..=1440 {
         let room = room as f32;
-        assert!(takes(&placed(&usual, room)) <= px(room + 0.01), "at {room}");
+        for facts in [&usual, &ready] {
+            assert!(takes(&placed(facts, room)) <= px(room + 0.01), "at {room}");
+        }
     }
 }
 

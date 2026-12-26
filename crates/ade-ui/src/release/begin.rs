@@ -1,4 +1,4 @@
-use ade_release::{Opens, Plan, Signer, Web};
+use ade_release::{Arrival, Opens, Plan, Signer, Web};
 use anyhow::{Context as _, Result};
 
 use super::hands::{Grounds, Hands};
@@ -22,11 +22,30 @@ pub(crate) fn finish(plan: &Plan) -> Result<()> {
         .context("putting the new version in its place")
 }
 
-pub(crate) fn hands_for(launch: &Launch) -> Option<Hands> {
-    let arguments = launch.data.as_ref().map(|file| {
+fn arguments(launch: &Launch) -> Vec<String> {
+    let file = launch.data.as_ref().map(|file| {
         let file = file.to_string_lossy().into_owned();
         vec!["--data".to_owned(), file]
     });
+    file.unwrap_or_default()
+}
+
+pub(crate) fn looks_after_a_new_version(launch: &Launch) {
+    let program = std::env::current_exe().ok();
+    let (Some(program), Some(home), Some(room)) =
+        (program, launch.bridge_home(), launch.update_room())
+    else {
+        return;
+    };
+    let new = Arrival::of(&program, &room).filter(Arrival::has_nobody_to_look_after_it);
+    let Some(new) = new else { return };
+    let plan = Plan::looks_after(&new, &instance::lock_of(&home), arguments(launch));
+    if let Err(error) = plan.begin(&program) {
+        tracing::warn!(%error, "nobody looks after the new version");
+    }
+}
+
+pub(crate) fn hands_for(launch: &Launch) -> Option<Hands> {
     let home = launch.bridge_home()?;
     Some(Hands::of(Grounds {
         web: offscreen::pretended_web().unwrap_or_else(Web::github),
@@ -34,6 +53,6 @@ pub(crate) fn hands_for(launch: &Launch) -> Option<Hands> {
         room: launch.update_room()?,
         lock: instance::lock_of(&home),
         program: std::env::current_exe().ok()?,
-        arguments: arguments.unwrap_or_default(),
+        arguments: arguments(launch),
     }))
 }

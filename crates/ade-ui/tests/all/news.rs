@@ -67,7 +67,7 @@ fn about_shows_the_wing_and_the_keys_walk_along_it(cx: &mut TestAppContext) {
     let hands = Hands {
         finds: Arc::new(|| Way::Itself),
         brings: Arc::new(|_, _, _| Err(Fault::Damaged)),
-        begins: Arc::new(|_| Ok(())),
+        ..Hands::default()
     };
     let door: release::Door = Arc::new(|| Heard::Nobody);
     cx.update(|_, cx| release::watch("0.6.0", Some("30"), door, hands, cx));

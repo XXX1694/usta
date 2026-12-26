@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use crate::bundle::Info;
 use crate::fetch::forget;
+use crate::hold::is_held;
 use crate::place::Place;
 use crate::stage::clear;
 use crate::version::Release;
@@ -16,8 +17,8 @@ const LOOKS_EVERY: Duration = Duration::from_millis(100);
 
 #[derive(Clone, Debug)]
 pub struct Arrival {
-    room: PathBuf,
-    place: Place,
+    pub(crate) room: PathBuf,
+    pub(crate) place: Place,
     release: Release,
 }
 
@@ -35,6 +36,10 @@ impl Arrival {
     pub fn is_new(&self) -> bool {
         let named = fs::read_to_string(self.room.join(REPLACED));
         named.is_ok_and(|named| named == self.release.tag())
+    }
+
+    pub fn has_nobody_to_look_after_it(&self) -> bool {
+        self.is_new() && self.place.beside().exists() && !is_held(self.place.bundle())
     }
 
     pub fn stays(&self) -> bool {
