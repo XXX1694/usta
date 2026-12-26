@@ -1,3 +1,5 @@
+mod draft;
+
 const LEAST_RULE: usize = 8;
 const RULES: [char; 4] = ['─', '▔', '━', '═'];
 const CORNERS: [char; 8] = ['╭', '╮', '╰', '╯', '├', '┤', '┌', '┐'];
@@ -125,6 +127,7 @@ fn takes_a_message(lines: &[String]) -> bool {
 pub struct Screen {
     lines: Vec<String>,
     rules: Vec<usize>,
+    width: usize,
     is_a_box: bool,
 }
 
@@ -133,6 +136,9 @@ impl Screen {
         let rules = rules(lines);
         Self {
             lines: lines.iter().map(|line| unboxed(line)).collect(),
+            width: rules
+                .last()
+                .map_or(0, |last| draft::width_of(&lines[*last])),
             is_a_box: rules.last().is_some_and(|last| closes_a_box(&lines[*last])),
             rules,
         }
@@ -186,7 +192,7 @@ mod tests {
 
     use super::*;
 
-    fn screens(kind: &str) -> Vec<(String, Vec<String>)> {
+    pub(super) fn screens(kind: &str) -> Vec<(String, Vec<String>)> {
         let folder =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../ade-ui/tests/fixtures/cli-screens");
         let mut found: Vec<(String, Vec<String>)> = fs::read_dir(folder.join(kind))
