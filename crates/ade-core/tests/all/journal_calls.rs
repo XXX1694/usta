@@ -172,14 +172,17 @@ fn no_call_hands_free_text_to_the_journal() {
         sources(&of.unwrap().path().join("src"), &mut files);
     }
     let mut calls = 0;
+    let mut told = Vec::new();
     for file in files {
         if file.to_string_lossy().contains(THE_JOURNAL_ITSELF) {
             continue;
         }
         let source = fs::read_to_string(&file).unwrap();
         calls += source.matches("tracing::").count();
-        assert_eq!(faults(&source), Vec::<String>::new(), "{}", file.display());
+        let of_this = faults(&source).into_iter();
+        told.extend(of_this.map(|fault| format!("{}: {fault}", file.display())));
     }
+    assert!(told.is_empty(), "{told:#?}");
     assert!(calls > 90, "{calls}");
 }
 
