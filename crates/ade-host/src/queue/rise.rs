@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use ade_core::{
     Cause, QueueNews, QueueSend, QueueStep, QueueTaskId, QueuedTask, RunWhy, SendState, SendWhy,
-    TaskSession, time,
+    SessionId, TaskSession, TerminalId, time,
 };
 use ade_project::Gates;
 use ade_project::gates::{self, Report};
@@ -14,7 +14,7 @@ use tokio::task::spawn_blocking;
 
 use super::Word;
 use super::agent::own_checks;
-use super::drive::{Drive, said};
+use super::drive::{Drive, Live, said};
 use crate::own_words::{After, OwnWords};
 
 const GOES_ON_ALONE_AFTER: TimeDelta = TimeDelta::minutes(10);
@@ -27,6 +27,7 @@ pub(crate) enum Rise {
     GoesOn(SendWhy),
     AsksTheTalk(SendWhy),
     WasCut,
+    StandsBy,
     WaitsForItsReset,
     ChecksAgain,
 }
@@ -50,6 +51,7 @@ pub(crate) fn rises(task: &QueuedTask, send: Option<&QueueSend>) -> Rise {
                 (Some(_), why) => Rise::GoesOn(why),
             },
         },
+        QueueStep::Asked if task.was_interrupted() => Rise::StandsBy,
         QueueStep::Working | QueueStep::Asked => Rise::WasCut,
         QueueStep::Limited => Rise::WaitsForItsReset,
         QueueStep::Checking => Rise::ChecksAgain,
@@ -107,6 +109,7 @@ impl Drive {
             },
             Rise::AsksTheTalk(why) => self.asks_the_talk(id, &task, session, why).await,
             Rise::WasCut => self.was_cut(id, session).await,
+            Rise::StandsBy => self.stands_by(id, session).await,
             Rise::ChecksAgain => self.checks_again(id, &task, session),
         }
     }
@@ -176,6 +179,37 @@ impl Drive {
         self.starts_again(id, session.id, conversation.as_deref(), Some(why));
     }
 
+    fn goes_along_with(&mut self, id: QueueTaskId, terminal: TerminalId, session: SessionId) {
+        let live = Live {
+            knows_the_task: true,
+            ..Live::at(terminal, session)
+        };
+        self.live.insert(id, live);
+        let own = self.own.clone();
+        self.awaits_the_end_of(terminal, move |cause, _| {
+            let _ = own.send(Word::Ended(id, terminal, cause));
+        });
+    }
+
+    async fn stands_by(&mut self, id: QueueTaskId, session: Option<Arc<TaskSession>>) {
+        let still_waits = self.task(id).is_some_and(QueuedTask::was_interrupted);
+        let Some(session) = session.filter(|_| still_waits) else {
+            return;
+        };
+        if let Some(terminal) = self.agent_of(session.id) {
+            self.goes_along_with(id, terminal, session.id);
+        } else {
+            self.moves_with(id, QueueNews::Interrupted, Some(RunWhy::Mend))
+                .await;
+            let conversation = session.agent_session.clone();
+            self.starts_again(id, session.id, conversation.as_deref(), None);
+        }
+        let stopped_at = self.task(id).map(|task| task.changed_at);
+        if let Some(live) = self.live.get_mut(&id) {
+            live.heard = stopped_at;
+        }
+    }
+
     async fn was_cut(&mut self, id: QueueTaskId, session: Option<Arc<TaskSession>>) {
         let news = QueueNews::Fell(Cause::Cut);
         let moved = self.moves_with(id, news, Some(RunWhy::Mend)).await;
@@ -192,7 +226,7 @@ impl Drive {
 
 #[cfg(test)]
 mod tests {
-    use ade_core::{Base, Engine, ProjectId, QueueDraft};
+    use ade_core::{Base, Engine, ProjectId, QueueDraft, QueueReason};
     use ade_project::Check;
     use ade_project::gates::Outcome;
     use serde_json::json;
@@ -227,6 +261,16 @@ mod tests {
                 Rise::Stays,
             ]
         );
+    }
+
+    #[test]
+    fn nobody_goes_on_for_a_person_who_stopped_the_turn() {
+        let mut task = in_step(QueueStep::Asked);
+        task.started_at = Some(time::now());
+        task.reason = Some(QueueReason::Person);
+        assert_eq!(rises(&task, None), Rise::StandsBy);
+        task.reason = Some(QueueReason::Question);
+        assert_eq!(rises(&task, None), Rise::WasCut);
     }
 
     #[test]

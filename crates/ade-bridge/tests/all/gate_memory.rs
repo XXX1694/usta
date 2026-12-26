@@ -5,11 +5,13 @@ use std::process::Command;
 use std::time::Duration;
 
 use ade_core::{
-    BusEvent, Ended, GateStatus, ProjectId, Proof, TaskSession, TraceEvent, TraceKind, TracePayload,
+    BusEvent, CheckpointNews, Ended, GateStatus, ProjectId, Proof, TaskSession, TraceEvent,
+    TraceKind, TracePayload,
 };
 use ade_project::{Approvals, Check, Gates};
 use serde_json::{Value, json};
 
+use crate::checkpoints::{asks, news, taken, wants};
 use crate::support::{Rig, bash, hook, rig, stop};
 
 const AGAIN: &str = "second fix in a row";
@@ -237,4 +239,48 @@ async fn a_long_output_is_kept_whole_in_the_agents_own_scratch_folder() {
             .unwrap()
             .contains("compiling 0\n")
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn files_brought_back_are_not_told_as_tested() {
+    let mut rig = rig().await;
+    let folder = repository();
+    checked_by(&mut rig, folder.path(), &[("tests", "true")]).await;
+    asks(&rig, "Add coupons").await;
+    let point = taken(&mut rig).await;
+    rig.told("UserPromptSubmit", json!({ "prompt": "Add coupons" }))
+        .await;
+    std::fs::write(folder.path().join("code.txt"), "two").unwrap();
+    assert_eq!(stops(&mut rig, None).await, None);
+    assert_eq!(rig.latest_session().gate_status, GateStatus::Passed);
+
+    wants(&rig, &point.id);
+    while !matches!(news(&mut rig).await, CheckpointNews::WentBack(_)) {}
+    rig.quiet().await;
+    let code = std::fs::read_to_string(folder.path().join("code.txt")).unwrap();
+    assert_eq!(code, "one");
+    assert_eq!(rig.latest_session().gate_status, GateStatus::NotRun);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_turn_that_was_cut_short_is_not_told_as_tested() {
+    for (event, body) in [
+        ("Interrupt", json!({ "source": "user" })),
+        ("StopFailure", json!({ "error": "rate_limit" })),
+    ] {
+        let mut rig = rig().await;
+        let folder = repository();
+        checked_by(&mut rig, folder.path(), &[("tests", "true")]).await;
+        rig.told("UserPromptSubmit", json!({ "prompt": "Add coupons" }))
+            .await;
+        std::fs::write(folder.path().join("code.txt"), "two").unwrap();
+        assert_eq!(stops(&mut rig, None).await, None);
+        assert_eq!(rig.latest_session().gate_status, GateStatus::Passed);
+
+        rig.told("UserPromptSubmit", json!({ "prompt": "And a discount" }))
+            .await;
+        std::fs::write(folder.path().join("code.txt"), "three").unwrap();
+        let cut = rig.told(event, body).await;
+        assert_eq!(cut.gate_status, GateStatus::NotRun, "{event}");
+    }
 }

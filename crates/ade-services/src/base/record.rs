@@ -111,7 +111,8 @@ impl Record {
         approved: &[Base],
         copy: &Path,
     ) -> Self {
-        let mut holders = match self.is_of(work) {
+        let is_the_same_work = self.is_of(work);
+        let mut holders = match is_the_same_work {
             true => self.holders,
             false => Vec::new(),
         };
@@ -129,7 +130,8 @@ impl Record {
             }
         });
         let is_approved = |own: &&Own| approved.iter().any(|base| own.is_of(base));
-        let left = known().filter(|own| own.is_on_a_server() && !is_approved(own));
+        let is_remembered = |own: &&Own| own.is_on_a_server() || is_the_same_work && own.is_ours();
+        let left = known().filter(|own| is_remembered(own) && !is_approved(own));
         Self {
             root: root.to_owned(),
             branch: work.branch.map(str::to_owned),

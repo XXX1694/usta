@@ -21,6 +21,7 @@
 
 - "Try it several ways…" in New session: two to four lines, each with a model, an effort and what to do differently, and what the whole will take of your plan. Each works in a worktree of its own from the same commit.
 - When they have ended, the same checks run in each, and they stand side by side: the picture of the page, the checks and the change. Usta names no winner. "Take this" keeps one, the others can be brought back for seven days or removed at once.
+- What you take comes back with every edit, also when its agent had left its branch or had stopped halfway through a rebase. The comparison shows what each agent said at the end, also when it changed nothing.
 - A group is one line on Home and in the sidebar until you have chosen.
 
 #### Other agents
@@ -28,6 +29,7 @@
 - New session has a menu of agents: Claude Code, Gemini CLI, Codex, Shell and "Another agent…" with a name and a command that speaks ACP. Codex and Shell work in a terminal tab as before.
 - The chat of another agent is the same sheet. What it cannot do is not shown, and what is missing on this Mac stands there with the command to copy.
 - One guard for all of them: what cannot be undone, text by other people and private files are asked about as with Claude. When an agent does not name its command, the card shows its words whole and says that Usta cannot check it. What an agent did without a question is a row "Did not ask", and if the guard would have asked, its turn is stopped.
+- When it writes through a link in the project to a file outside, it asks first, and the card names the place the link leads to. An update and logging out of the Mac ask before they stop such an agent.
 - Nobody has tried this with a real sign-in to Gemini yet, only with a stand-in written after its source (0.74.1). Tell us if something is wrong.
 
 #### Schedules
@@ -40,6 +42,7 @@
 
 - A Postgres or MySQL of your compose file, or a SQLite file of the project: turn it on in the project, tab Worktrees, and every worktree gets a copy with the data of that moment. A copy over 500 MB is not made.
 - A worktree never falls back to the common database: if its own could not be made, the program fails and Usta says why.
+- A SQLite file that was already in a worktree is left alone, and Usta says so. A database it gave outlives turning this off and on.
 - What Usta does not know about a database, it says: an address on another computer, a port no service of the project has, an address put together from other variables.
 
 ## 0.9.0-beta, 26 December 2026
@@ -76,11 +79,6 @@
 
 - ⌘⇧A begins with the one that waits longest, and it goes on to changes and pull requests after the questions.
 - Claude Code no longer suggests a next message in the sessions Usta starts: nobody saw the suggestions, and each was a request on your plan.
-
-### Fixed
-
-- In a very large folder or on a slow disk the end of a command is no longer lost when Usta cannot look for secrets in time. The chat then hides what the command printed, the terminal has it all.
-- Home stays quick when many sessions work in one folder, and the window at rest costs less.
 
 ## 0.8.0-beta, 26 December 2026
 
@@ -174,6 +172,15 @@
 
 ### Fixed
 
+- The guard of dangerous commands, the permission cards and the checks no longer depend on one file in your project. Before, a cleanup such as `git clean -fdx` deleted that file, the next agent worked without the guard, and Usta said nothing. Now every agent Usta starts brings them along, and the file comes back by itself.
+- "Stop" in the middle of a task of the queue no longer makes it done. The task waits for you, its agent stays, and the next task does not begin. Write to the agent and the task goes on.
+- The bar no longer says "Checks passed" about edits nobody checked: after you stop an agent, after a limit cuts its turn short, or after you edit a file yourself, it says "Not checked", as Changes does. Files you brought back are not told as tested either.
+- Quitting asks about an unsaved `.env` also while agents go on without the window: first the file, then the agents.
+- An update asks before it stops agents that work while the history of your chats is still closed.
+- An agent whose hooks have been silent for over ten minutes is no longer shown as if everything were fine. The chat says that there is no news and offers the terminal.
+- In a very large folder or on a slow disk the end of a command no longer gets lost when Usta cannot look for secrets in time. The chat then hides what the command printed, the terminal has it all.
+- Home and the window at rest cost less, also when many sessions work in one folder.
+- Two sessions that collide stay told on Home, and an open row stays open, when git cannot be read for a moment.
 - "Go back to here" is no longer missing at a message that was sent right after a return.
 - Both signs beside the hour of a message are whole, also in a narrow chat.
 

@@ -69,6 +69,7 @@ $more"
   continue)
     [ ! -e '@ROOT@/falls-again' ] || exit 3
     while [ -e '@ROOT@/holds-on' ]; do sleep 0.05; done
+    echo "$DATABASE_URL" >> '@ROOT@/base'
     costs 0.75
     ;;
   *uses*)
@@ -134,6 +135,17 @@ $more"
     call=",\"tool_name\":\"Bash\",\"tool_use_id\":\"t2\",\"tool_input\":{\"command\":\"cat .env && printenv\"}"
     hook notify PreToolUse "$call"
     hook notify PostToolUse "$call,\"tool_response\":{\"stdout\":\"$said\",\"stderr\":\"\"}"
+    ;;
+  *wanders*)
+    while [ ! -e '@ROOT@/stop' ]; do sleep 0.05; done
+    hook notify Interrupt ',"source":"user","reason":"stop"'
+    continue
+    ;;
+  *doubts*)
+    hook ask PermissionRequest ',"tool_name":"Bash","tool_input":{"command":"make harbour"}' >> '@ROOT@/answers' &
+    while [ ! -e '@ROOT@/stop' ]; do sleep 0.05; done
+    hook notify Interrupt ',"source":"user","reason":"permission_denied"'
+    continue
     ;;
   *weakens*) echo weak > tests/total_test.txt ;;
   *costs*) costs 0.5 ;;

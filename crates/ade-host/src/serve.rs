@@ -223,6 +223,10 @@ impl Host {
             refused,
             ledger,
             leaves_somebody: self.seats.leaves_somebody(),
+            guests: self
+                .guests
+                .as_ref()
+                .map_or(0, |guests| *guests.count().borrow()),
         })
     }
 
@@ -351,6 +355,15 @@ async fn serve(host: &Host, who: Hello, stream: UnixStream) {
         }
         std::future::pending::<()>().await;
     };
+    let mut count = host.guests.as_ref().map(|guests| guests.count());
+    let guests = async {
+        if let Some(count) = &mut count {
+            while count.changed().await.is_ok() {
+                outbox.say(ToWindow::Guests(*count.borrow_and_update()));
+            }
+        }
+        std::future::pending::<()>().await;
+    };
     let ledger = host.clerk.ledger();
     host.known
         .welcomes(who.window, &outbox, ledger, |heard, refused, ledger| {
@@ -361,6 +374,7 @@ async fn serve(host: &Host, who: Hello, stream: UnixStream) {
         _ = says(host, writes, &outbox) => {}
         () = leaves => {}
         () = falls => {}
+        () = guests => {}
         () = outbox.lets_go() => {}
     }
     host.known.goes(who.window, &outbox);

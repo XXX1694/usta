@@ -234,8 +234,9 @@ fn both_are_opened_and_warned_and_nothing_is_sent(cx: &mut TestAppContext) {
     desk.cx
         .update(|window, cx| window.click(ids::collision(both), cx));
     later(desk.cx);
-    frame(desk.cx);
-    assert!(desk.sees(ids::collision_file(both, THEME)));
+    let is_open = desk.sees(ids::collision_file(both, THEME));
+    let there = (desk.sees(ids::collision(both)), desk.told());
+    assert!(is_open, "the row and the collisions: {there:?}");
     desk.cx
         .update(|window, cx| window.click(ids::collision_warn(both), cx));
     frame(desk.cx);

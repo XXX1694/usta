@@ -35,6 +35,7 @@ pub(crate) enum Errand {
     },
     Wrote {
         id: Value,
+        place: PathBuf,
         deed: Deed,
         answer: Answer,
         decision: Decision,

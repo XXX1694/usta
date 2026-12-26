@@ -6,6 +6,7 @@ mod lent;
 mod ports;
 mod queue;
 mod speech;
+mod there;
 mod unsaid;
 
 use std::path::PathBuf;
@@ -33,6 +34,7 @@ use holder::{Holder, LOOKS, Order};
 use lent::Lent;
 use queue::Queue;
 use speech::{Answer, Speech, Tells};
+use there::There;
 use unsaid::Unsaid;
 
 pub use ports::FarPorts;
@@ -47,7 +49,7 @@ pub struct Link {
     trouble: watch::Receiver<Option<String>>,
     tells: Tells,
     here: Option<Arrives>,
-    there: watch::Receiver<Option<Vec<Seen>>>,
+    there: watch::Receiver<Option<There>>,
     flushes: mpsc::UnboundedSender<oneshot::Sender<bool>>,
     runtime: Handle,
     place: Place,
@@ -107,18 +109,16 @@ impl Link {
     }
 
     pub fn there(&self) -> Vec<Seen> {
-        self.there.borrow().clone().unwrap_or_default()
+        let there = self.there.borrow();
+        let terminals = there.as_ref().map(|there| there.terminals.clone());
+        terminals.unwrap_or_default()
     }
 
     pub fn living(&self) -> Option<usize> {
         if self.trouble.borrow().is_some() {
             return None;
         }
-        let there = self.there.borrow();
-        let is_living = |seen: &&Seen| seen.ended.is_none();
-        there
-            .as_ref()
-            .map(|there| there.iter().filter(is_living).count())
+        self.there.borrow().as_ref().map(There::living)
     }
 
     pub fn lets_go(&self) {
