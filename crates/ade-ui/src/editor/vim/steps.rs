@@ -84,10 +84,11 @@ impl CodePage {
         cx: &mut Context<Self>,
     ) {
         let stood = field.read(cx).text().clone();
-        let Some(pilot) = &mut self.pilot else {
+        let path = self.path_in_front().map(Path::to_owned);
+        let (Some(pilot), Some(path)) = (&mut self.pilot, path) else {
             return;
         };
-        let goal = pilot.stops.goal(way, times, &stood);
+        let goal = pilot.stops_in(&path).goal(way, times, &stood);
         if goal.is_none() {
             for _ in 1..times {
                 way.goes(window, cx);

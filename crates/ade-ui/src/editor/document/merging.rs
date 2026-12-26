@@ -1,15 +1,18 @@
+use std::mem;
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use ade_files::{Basis, Meeting, Opened, Spans};
 use gpui_kit::component::input::EditorState;
-use gpui_kit::{AppContext as _, Context, Entity, Window};
+use gpui_kit::{App, AppContext as _, Context, Entity, Window};
 
 use super::bringing::shows;
-use super::{Document, Kind};
+use super::{Body, Document, Kind};
 use crate::editor::bands::{Band, Bands};
 use crate::editor::glow::rows_of;
 use crate::editor::parting::Parting;
+use crate::editor::spot::Spot;
 
 struct Side {
     field: Entity<EditorState>,
@@ -70,6 +73,83 @@ impl Document {
         self.merge.is_some()
     }
 
+    pub(in crate::editor) fn is_whole(&self, cx: &App) -> bool {
+        let is_known = self.field().is_some() && !self.looking.is_under_way();
+        let is_whole = is_known && !self.saving.is_under_way() && !self.waits_for_a_choice();
+        is_whole && !self.has_marks(cx)
+    }
+
+    pub(in crate::editor) fn has_marks(&self, cx: &App) -> bool {
+        let Some(field) = self.field() else {
+            return false;
+        };
+        let known = self.marks.get().filter(|(turn, _)| *turn == self.turn);
+        if let Some((_, has_marks)) = known {
+            return has_marks;
+        }
+        let has_marks = ade_git::has_marks(&field.read(cx).text().to_string());
+        self.marks.set(Some((self.turn, has_marks)));
+        has_marks
+    }
+
+    pub(in crate::editor) fn shows_the_marks(&mut self, cx: &mut Context<Self>) {
+        let text = self.field().map(|field| field.read(cx).text().to_string());
+        let row = text.and_then(|text| text.lines().position(ade_git::has_marks));
+        if let Some(row) = row {
+            self.goes_to_a_spot(Spot::line(row + 1), cx);
+        }
+    }
+
+    pub(super) fn parting(&self) -> Option<&Arc<Parting>> {
+        self.merge.as_ref().map(|merge| &merge.parting)
+    }
+
+    pub(super) fn comes_nearer_to_a_merge(
+        &mut self,
+        texts: (&str, &str),
+        mine: Opened,
+        meeting: Meeting,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.contest.is_with(&mine) {
+            return;
+        }
+        self.looking.keeps_the_cursor |= self.is_edited;
+        let edits = match meeting {
+            Meeting::Same => Spans::default(),
+            Meeting::Theirs(edits) | Meeting::Both(edits) => edits,
+            Meeting::Clash(clash) => {
+                if let Body::Text(page) = &mut self.body {
+                    page.trouble = None;
+                }
+                self.disputes(mine, &clash, texts.0, cx);
+                self.contest.leads_to_a_merge();
+                return cx.notify();
+            }
+        };
+        if self.takes_in(texts, mine, edits, window, cx) {
+            self.news.forgets_what_was_joined();
+            self.looking.asks_again();
+        }
+        cx.notify();
+    }
+
+    pub(super) fn stands_in_the_merge(&mut self, on: Option<Basis>, cx: &mut Context<Self>) {
+        let (Some(on), Some(page)) = (on, self.page()) else {
+            return;
+        };
+        if on.stamp.same_text(&page.basis.stamp) {
+            return;
+        }
+        let begins = *on.text != *page.basis.text;
+        self.stands_on(on);
+        if begins {
+            self.contest.closes();
+            self.changed(cx);
+        }
+    }
+
     pub fn merges_with(&self) -> Option<&str> {
         self.merge.as_ref().map(|merge| &*merge.parting.name)
     }
@@ -96,7 +176,9 @@ impl Document {
     }
 
     pub(super) fn begins_at_the_first_place(&mut self, cx: &mut Context<Self>) {
-        let first = self.site_place(0).filter(|_| self.is_of_a_merge());
+        let stays = mem::take(&mut self.looking.keeps_the_cursor);
+        let first = self.site_place(0);
+        let first = first.filter(|_| self.is_of_a_merge() && !stays);
         if let (Some(first), Some(field)) = (first, self.field().cloned()) {
             field.update(cx, |field, cx| {
                 field.set_selected_range(first.start..first.start, cx);

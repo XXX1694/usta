@@ -82,8 +82,8 @@ pub use made::{Made, Since, commits_made};
 pub use merge::MergeOutcome;
 pub use only_here::{OnlyHere, Own, bases_are_given};
 pub use parted::{
-    Begun, Merging, Parted, Side, Sides, finish_merging, give_up_merging, is_parted, merge_here,
-    merging, settle, take_a_side,
+    Begun, Merging, Parted, Settled, Side, Sides, finish_merging, give_up_merging, has_marks,
+    is_parted, merge_here, merging, settle, take_a_side,
 };
 pub use passing::{Passing, passing};
 pub use pool::{MOST_FOR_A_PERSON, Pool, Slot};

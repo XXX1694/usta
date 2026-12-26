@@ -1,8 +1,10 @@
 use std::fs;
+use std::thread;
+use std::time::Duration;
 
 use ade_git::{
-    Begun, GitError, Halfway, Side, Sides, finish_merging, give_up_merging, is_parted, merge_here,
-    merging, settle, take_a_side,
+    Begun, GitError, Halfway, Settled, Side, Sides, finish_merging, give_up_merging, is_parted,
+    merge_here, merging, settle, take_a_side,
 };
 
 use crate::support::{Repo, git, try_git};
@@ -81,8 +83,9 @@ fn every_file_is_settled_in_its_own_way_and_the_merge_is_made() {
     let refused = finish_merging(&repo.root);
     assert!(matches!(refused, Err(GitError::Conflicted(file)) if file == "cart.rs"));
     repo.write("cart.rs", "one\nTWO\n2\n");
-    assert!(settle(&repo.path("cart.rs")).unwrap());
-    assert!(!settle(&repo.path("cart.rs")).unwrap(), "only once");
+    let tells = || settle(&repo.path("cart.rs")).unwrap();
+    assert_eq!(tells(), Settled::Told);
+    assert_eq!(tells(), Settled::NotAsked, "only once");
     take_a_side(&repo.root, "left.rs", Side::Theirs).unwrap();
     take_a_side(&repo.root, "taken.rs", Side::Theirs).unwrap();
     take_a_side(&repo.root, "mark.bin", Side::Ours).unwrap();
@@ -191,10 +194,30 @@ fn a_file_with_a_mark_in_it_is_not_settled() {
     let ends = whole.replace("<<<<<<< HEAD\n", "");
     for text in [&whole, &begins, &ends] {
         repo.write("cart.rs", text);
-        settle(&repo.path("cart.rs")).ok();
+        let told = settle(&repo.path("cart.rs")).unwrap();
+        assert_eq!(told, Settled::HasMarks, "{text}");
         assert!(left(&repo).contains(&"cart.rs".to_owned()), "{text}");
     }
     repo.write("cart.rs", "let mark = \"<<<<<<< HEAD\";\n");
     settle(&repo.path("cart.rs")).unwrap();
     assert!(!left(&repo).contains(&"cart.rs".to_owned()));
+}
+
+#[test]
+fn a_file_seen_before_git_has_written_its_list_is_waited_for() {
+    let repo = two_branches();
+    let (list, lock) = (repo.path(".git/index"), repo.path(".git/index.lock"));
+    let before = fs::read(&list).unwrap();
+    merge_here(&repo.root, "main").unwrap();
+    let after = fs::read(&list).unwrap();
+    fs::write(&list, before).unwrap();
+    assert!(!is_parted(&repo.path("cart.rs")));
+    fs::write(&lock, "").unwrap();
+    let writes = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(200));
+        fs::write(&list, after).unwrap();
+        fs::remove_file(&lock).unwrap();
+    });
+    assert!(is_parted(&repo.path("cart.rs")));
+    writes.join().unwrap();
 }

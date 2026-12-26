@@ -305,3 +305,44 @@ fn a_giving_up_that_failed_forgets_nothing_later(cx: &mut TestAppContext) {
     bench.looks();
     assert_eq!(bench.text(), format!("later {whole}"));
 }
+
+#[gpui_kit::test]
+fn a_place_the_agent_settled_among_the_marks_is_not_asked_about(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let mut bench = two_branches(&shell, cx);
+    bench.opens();
+    bench.merges();
+    bench.looks();
+    let parted = bench.on_the_disk();
+    let (from, to) = (
+        parted.find(MARK).unwrap(),
+        parted.find(">>>>>>> theirs\n").unwrap() + ">>>>>>> theirs\n".len(),
+    );
+    let half = format!("{}three, THREE\n{}", &parted[..from], &parted[to..]);
+    fs::write(bench.file(), &half).unwrap();
+    bench.looks();
+    assert_eq!(bench.text(), joined("three, THREE\n", "150, mine\n"));
+    assert_eq!(bench.on_the_disk(), half, "nothing was written");
+    let left = bench.stage().map(|stage| (stage.places, stage.settled));
+    assert_eq!(left, Some((1, 0)));
+}
+
+#[gpui_kit::test]
+fn what_was_chosen_stays_chosen_when_another_line_changes(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let mut bench = two_branches(&shell, cx);
+    bench.opens();
+    bench.merges();
+    bench.looks();
+    bench.stands_at(0, 0);
+    click(ids::MERGE_MINE, bench.cx);
+    bench.stands_at(1, 1);
+    let parted = bench.on_the_disk();
+    let changed = parted.replace("line 100\n", "100, the agent\n");
+    fs::write(bench.file(), &changed).unwrap();
+    bench.looks();
+    bench.stands_at(1, 1);
+    let kept = joined("three\n", "150, mine\n").replace("line 100\n", "100, the agent\n");
+    assert_eq!(bench.text(), kept);
+    assert_eq!(bench.on_the_disk(), changed);
+}

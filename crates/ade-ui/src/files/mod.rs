@@ -3,6 +3,7 @@ mod filter;
 mod found;
 mod keys;
 pub mod marks;
+mod menu;
 pub mod model;
 mod naming;
 mod reads;

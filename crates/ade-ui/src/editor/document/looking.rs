@@ -21,9 +21,14 @@ const IS_COMPOSING: Duration = Duration::from_millis(200);
 pub(super) struct Looking {
     is_under_way: bool,
     is_asked_again: bool,
+    pub(super) keeps_the_cursor: bool,
 }
 
 impl Looking {
+    pub(super) fn is_under_way(&self) -> bool {
+        self.is_under_way
+    }
+
     pub(super) fn asks_again(&mut self) {
         self.is_asked_again = true;
     }
@@ -50,6 +55,10 @@ pub(super) struct News {
 }
 
 impl News {
+    pub(super) fn forgets_what_was_joined(&mut self) {
+        self.joined = None;
+    }
+
     pub(super) fn reason(&self) -> Option<Reason> {
         let joined = self.joined.as_ref()?;
         Some(Reason::Joined(joined.places))
@@ -95,11 +104,11 @@ impl Document {
         }
         let (text, basis) = (field.text().clone(), page.basis.clone());
         let (disk, path) = (Arc::clone(&self.disk), self.path.clone());
-        let stands = self.stands;
+        let (stands, known) = (self.stands, self.parting().cloned());
         self.looking.is_under_way = true;
         let looked = cx.background_spawn(async move {
             let ours: Arc<str> = text.to_string().into();
-            let looked = disk.looks(&path, &ours, &basis);
+            let looked = disk.looks(&path, &ours, &basis, known.as_deref());
             (ours, looked)
         });
         let handle = window.window_handle();
@@ -177,7 +186,12 @@ impl Document {
             met,
             after,
             parting,
+            stands_on,
+            is_on_the_way,
         } = came;
+        if is_on_the_way {
+            return self.comes_nearer_to_a_merge((ours, &after), found, met.meeting, window, cx);
+        }
         let was_merged_elsewhere = parting.is_none() && self.is_as_the_merge_left_it(ours);
         self.parts(parting, window, cx);
         if was_merged_elsewhere {
@@ -187,6 +201,7 @@ impl Document {
             self.contest.was_asked_to_save();
             return;
         }
+        self.stands_in_the_merge(stands_on, cx);
         self.news.changed_at = Some(now(cx));
         let over = met.overwritten;
         let over = over.filter(|_| !self.contest.is_settled_in_part());
@@ -212,14 +227,30 @@ impl Document {
 
     fn joined(
         &mut self,
-        (ours, after): (&str, &str),
+        texts: (&str, &str),
         found: Opened,
         edits: Spans,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let is_chosen = self.is_of_a_merge() && self.contest.is_settled_in_part();
+        if self.takes_in(texts, found, edits, window, cx)
+            && (self.contest.was_asked_to_save() || is_chosen)
+        {
+            self.save(window, cx);
+        }
+    }
+
+    pub(super) fn takes_in(
+        &mut self,
+        (ours, after): (&str, &str),
+        found: Opened,
+        edits: Spans,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let Some(field) = self.field().cloned() else {
-            return;
+            return false;
         };
         let before = field.read(cx).text().to_string();
         let brought = match before == ours {
@@ -227,7 +258,8 @@ impl Document {
             false => disk::catch_up(ours, &before, after),
         };
         let Ok(brought) = brought else {
-            return self.looks_later(window, cx);
+            self.looks_later(window, cx);
+            return false;
         };
         self.contest.closes();
         let was_edited = self.is_edited;
@@ -245,9 +277,7 @@ impl Document {
             self.lights(places, cx);
         }
         self.changed(cx);
-        if self.contest.was_asked_to_save() || self.is_of_a_merge() {
-            self.save(window, cx);
-        }
+        true
     }
 
     fn joins(&mut self, before: Arc<str>, places: usize, cx: &mut Context<Self>) {

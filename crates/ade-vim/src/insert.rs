@@ -18,6 +18,10 @@ impl Inserting {
         };
     }
 
+    pub(crate) fn is_carried(&mut self, carry: impl Fn(usize) -> usize) {
+        self.from = carry(self.from);
+    }
+
     pub(crate) fn on_a_new_line(mut self, indent: &str) -> Self {
         self.before_each = format!("\n{indent}");
         self.blank_before = indent.len();

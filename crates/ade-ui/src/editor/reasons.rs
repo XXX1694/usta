@@ -27,6 +27,8 @@ pub enum Reason {
     GoneHere,
     GoneOnBothSides,
     NotByLines,
+    MarksLeft,
+    NotToldToGit,
     WrittenOver {
         at: usize,
         places: usize,
@@ -77,19 +79,20 @@ impl Reason {
             Reason::Torn => 2,
             Reason::Gone => 3,
             Reason::NotSaved(_) => 4,
-            Reason::Restored | Reason::LeftUnsaved => 5,
-            Reason::OnlyRead(Why::NotUtf8(_)) => 6,
-            Reason::OnlyRead(Why::NoPermission | Why::Locked) => 7,
-            Reason::TooLarge(_) => 8,
-            Reason::NotText => 9,
-            Reason::Settled => 10,
-            Reason::Rewritten(_) => 11,
-            Reason::Joined(_) => 12,
-            Reason::Private => 13,
-            Reason::MayServe(_) => 14,
-            Reason::ServerFell(_) | Reason::ServerSilent(_) => 15,
-            Reason::NoServer { .. } => 16,
-            Reason::Swept { .. } => 17,
+            Reason::MarksLeft | Reason::NotToldToGit => 5,
+            Reason::Restored | Reason::LeftUnsaved => 6,
+            Reason::OnlyRead(Why::NotUtf8(_)) => 7,
+            Reason::OnlyRead(Why::NoPermission | Why::Locked) => 8,
+            Reason::TooLarge(_) => 9,
+            Reason::NotText => 10,
+            Reason::Settled => 11,
+            Reason::Rewritten(_) => 12,
+            Reason::Joined(_) => 13,
+            Reason::Private => 14,
+            Reason::MayServe(_) => 15,
+            Reason::ServerFell(_) | Reason::ServerSilent(_) => 16,
+            Reason::NoServer { .. } => 17,
+            Reason::Swept { .. } => 18,
         }
     }
 
@@ -107,6 +110,8 @@ impl Reason {
                 | Reason::GoneHere
                 | Reason::GoneOnBothSides
                 | Reason::NotByLines
+                | Reason::MarksLeft
+                | Reason::NotToldToGit
                 | Reason::WrittenOver { .. }
                 | Reason::Torn
         )
@@ -136,6 +141,8 @@ impl Reason {
             Reason::GoneHere => say::code::gone_here(who.unwrap_or_default()).into(),
             Reason::GoneOnBothSides => say::code::gone_on_both_sides().into(),
             Reason::NotByLines => say::code::not_by_lines(who.unwrap_or_default()).into(),
+            Reason::MarksLeft => say::code::marks_left().into(),
+            Reason::NotToldToGit => say::code::not_told_to_git().into(),
             Reason::WrittenOver { places, .. } => match who {
                 Some(who) => say::code::he_wrote_over(places, who).into(),
                 None => say::code::was_written_over(places).into(),
@@ -181,6 +188,8 @@ impl Reason {
             Reason::GoneHere => &[Act::TakeTheirFile, Act::DeleteTheFile],
             Reason::GoneOnBothSides => &[Act::DeleteTheFile],
             Reason::NotByLines => &[Act::KeepMyFile, Act::TakeTheirFile],
+            Reason::MarksLeft => &[Act::ShowTheMarks],
+            Reason::NotToldToGit => &[Act::TheFileIsSettled],
             Reason::WrittenOver { places: 1, .. } => &[],
             Reason::WrittenOver { .. } => &[Act::PutAllBack, Act::LeaveIt],
             Reason::Rewritten(_) => &[Act::ShowRewritten, Act::LeaveIt],
@@ -237,7 +246,7 @@ mod tests {
 
     use super::*;
 
-    const EVERY: [Reason; 23] = [
+    const EVERY: [Reason; 25] = [
         Reason::Clash { at: 0, places: 2 },
         Reason::GoneThere,
         Reason::NotByLines,
@@ -245,6 +254,8 @@ mod tests {
         Reason::Torn,
         Reason::Gone,
         Reason::NotSaved(Unsaved::DiskFull),
+        Reason::MarksLeft,
+        Reason::NotToldToGit,
         Reason::Restored,
         Reason::LeftUnsaved,
         Reason::OnlyRead(Why::NotUtf8("Windows-1251")),
