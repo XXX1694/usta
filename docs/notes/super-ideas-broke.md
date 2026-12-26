@@ -9,7 +9,7 @@
 - A place is "could not be checked" when the check does not start, runs out of time, does not build, or misses a private file or one its output names. What does not build is read from the sayings of 38 tools; a tool that is not in the list counts as failed.
 - What a search leaves after a crash is cleared at the next start (`~/.ade/apart`, a lock beside each copy says whether somebody still works in it).
 - A copy that contradicts the chat names nobody: where a check passed in the chat and fails in the copy, the answer is "does not work in a separate copy". Without such a record, a check that is red everywhere is said to be either older than the chat or not at home in a copy.
-- What leads to the folder of the project leads into the copy: links, a Python environment (its programs, `.pth` and editable installs), paths in `.env` and in the variables of an own database. A file in the project that is a database is therefore a clone.
+- What leads to the folder of the project leads into the copy: links, a Python environment (its programs, `.pth` and editable installs), paths in `.env` and in the variables of an own database. A file in the project that is a database is therefore a clone. The folder is known by every name it has: its real path, the name it was opened by, and on a Mac the path without `/private`.
 - The check gets the variables of the worktree (`env_of_a_copy`); when they cannot be read, nothing runs. A database on a server is the real one, and the offer names it before the press. `COMPOSE_PROJECT_NAME` is one of the copy, and its containers, volumes and images go when the search ends; after a crash of Usta they stay.
 
 ## Design
