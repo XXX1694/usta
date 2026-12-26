@@ -21,6 +21,8 @@ take() {
   if [ -n "$ground" ]; then
     local place="$(cd "$(mktemp -d "$room/place.XXXX")" && pwd -P)"
     scripts/shots/ground/$ground.sh "$place"
+    local kept="$(sed -n 's/^# prefs //p' "$steps")"
+    [ -z "$kept" ] || print -r -- "$kept" > "$place/settings.json"
     stage=(--data "$place/usta.db")
     around=(HOME="$place/home" SHELL=/bin/zsh PATH="$place/home/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin" USTA_HOST=0 USTA_NOT_COUNTED=1 USTA_DRIVER_FOLDER="$place/$ground")
   fi

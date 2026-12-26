@@ -1,12 +1,5 @@
 # ground shop
-key cmd-,
-wait 800
-scroll id:settings-scroll 0 -1700
-wait 800
-click id:settings-vim
-wait 600
-key escape
-wait 600
+# prefs {"vim_keys":true}
 key cmd-e
 wait 1200
 click id:code-changed-lib/total.ts
