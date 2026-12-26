@@ -14,6 +14,7 @@ mod kit;
 pub mod knowledge;
 mod log_sources;
 mod node;
+mod own_config;
 mod requests;
 pub mod safe;
 mod served;
@@ -38,6 +39,7 @@ pub use ground::{Ground, has_its_own_status_line, identity, look, settings_file}
 pub use import::{Draft, describe, drafts};
 pub use kit::{Kit, KitItem, KitKind, plain_name, slug, valid_name};
 pub use log_sources::{LogSource, LogSources};
+pub use own_config::OwnConfigs;
 pub use requests::{Request, requests};
 pub use served::{on_port, where_it_stands};
 pub use suggest::{Suggestion, suggest};

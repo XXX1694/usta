@@ -8,6 +8,7 @@ use crate::queue::morning::{Night, When};
 use crate::signal::Sign;
 
 const NAME_IN_A_SENTENCE: usize = 24;
+const ENDS_A_NAME: [char; 3] = ['…', '!', '?'];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum About {
@@ -70,8 +71,16 @@ impl News {
         };
         let failed = (self.failed > 0).then(|| say::home::away_failed(self.failed));
         let what: Vec<String> = ready.into_iter().chain(failed).collect();
-        (!what.is_empty()).then(|| say::home::while_away_what(what.join(", ")))
+        (!what.is_empty()).then(|| with_one_end(say::home::while_away_what(what.join(", "))))
     }
+}
+
+fn with_one_end(mut said: String) -> String {
+    let whole = said.trim_end_matches('.').len();
+    if whole < said.len() && said[..whole].ends_with(ENDS_A_NAME) {
+        said.truncate(whole);
+    }
+    said
 }
 
 fn name_in_a_sentence(session: &TaskSession) -> String {
@@ -140,7 +149,7 @@ impl Stand {
         let ready = match (self.ready, the_ready_one) {
             _ if away.is_some() => None,
             (0, _) => None,
-            (1, Some(name)) => Some(say::home::one_is_ready(name)),
+            (1, Some(name)) => Some(with_one_end(say::home::one_is_ready(name))),
             (many, _) => Some(say::home::are_ready(many)),
         };
         let queued = (self.queued > 0).then(|| say::queue::so_many_in_the_queue(self.queued));
@@ -213,6 +222,24 @@ mod tests {
             assert_eq!(said(Tongue::English), english);
             assert_eq!(said(Tongue::Russian), russian);
         }
+    }
+
+    #[test]
+    fn a_name_that_was_cut_ends_the_sentence_itself() {
+        for (name, russian) in [
+            ("Добавь в меню раф и…", "Готово: Добавь в меню раф и…"),
+            ("Где тут меню?", "Готово: Где тут меню?"),
+            ("Добавь в меню раф", "Готово: Добавь в меню раф."),
+        ] {
+            let stand = Stand {
+                ready: 1,
+                the_ready_one: Some(name.to_owned()),
+                ..Stand::default()
+            };
+            let said = whole(&said_in(Tongue::Russian, || stand.said(|_| true)));
+            assert_eq!(said, format!("Вас ничего не ждёт. {russian}"));
+        }
+        assert_eq!(with_one_end("Rate limits…".to_owned()), "Rate limits…");
     }
 
     #[test]

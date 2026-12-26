@@ -4,6 +4,7 @@ use ade_core::{
     AgentStatus, BusEvent, DiffStat, Ended, GateStatus, ProvenCheck, SessionId, TaskSession,
     ToolStatus, TraceKind, TracePayload, time,
 };
+use chrono::TimeDelta;
 use gpui_kit::base::test_support::texts;
 use gpui_kit::{ElementId, TestAppContext};
 
@@ -12,6 +13,10 @@ use super::{Desk, RESTED, asks, desk, edited, told};
 use crate::cockpit::HomeKey;
 use crate::evidence::tests::proof;
 use crate::{ids, signal};
+
+fn a_second_later() {
+    time::hold(time::now() + TimeDelta::seconds(1));
+}
 
 fn proven(session: &TaskSession, has_passed: bool) -> BusEvent {
     let mut proof = proof("src/total.rs", true, false);
@@ -53,6 +58,7 @@ fn a_row_the_headline_and_the_sidebar_say_what_the_checks_said(cx: &mut TestAppC
     assert_eq!(desk.row_words(done.id), "Widget timeline|Tests passed");
     assert_eq!(desk.sentence(), "Nothing needs you. One ready.");
 
+    a_second_later();
     desk.hears(vec![asked_for(&done, "What is in it?"), read(&done)]);
     desk.pass(RESTED);
     assert_eq!(
@@ -61,6 +67,7 @@ fn a_row_the_headline_and_the_sidebar_say_what_the_checks_said(cx: &mut TestAppC
         "a question changes nothing"
     );
 
+    a_second_later();
     desk.hears(vec![asked_for(&done, "Round it"), edited(&done)]);
     desk.pass(RESTED);
     assert_eq!(desk.row_words(done.id), "Widget timeline|Not checked");
@@ -135,6 +142,7 @@ impl Desk<'_> {
     }
 
     fn a_person_saves(&mut self, file: &str) {
+        a_second_later();
         let file = self.project.root.join(file);
         let cockpit = self
             .shell
@@ -186,6 +194,7 @@ fn a_question_between_the_checks_and_the_edit_hides_nothing(cx: &mut TestAppCont
     let read_only = green(&mut desk, "Widget timeline");
     let looked = green(&mut desk, "Rate limits");
     let again = ProvenCheck::not_run_again("tests");
+    a_second_later();
     desk.hears(vec![
         asked_for(&read_only, "What is in it?"),
         read(&read_only),
@@ -217,6 +226,7 @@ fn checks_that_passed_a_moment_ago_wait_for_no_proof(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
     let done = green(&mut desk, "Widget timeline");
     desk.a_person_saves("lib/total.dart");
+    a_second_later();
     desk.hears(vec![
         asked_for(&done, "Round it"),
         edited(&done),
@@ -225,4 +235,56 @@ fn checks_that_passed_a_moment_ago_wait_for_no_proof(cx: &mut TestAppContext) {
     let said = desk.says_of(done.id);
     assert_eq!(said.row.as_deref(), Some("Ready, tests passed"));
     assert_eq!(said.home, "Widget timeline|Tests passed");
+}
+
+#[gpui_kit::test]
+fn a_command_that_only_reads_leaves_what_the_agent_tested(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    let mut done = desk.session("Widget timeline", AgentStatus::ReadyForReview);
+    done.diff = DiffStat {
+        added: 46,
+        removed: 9,
+        files: 2,
+    };
+    desk.hears(vec![
+        told(&done),
+        asked_for(&done, "Refresh it"),
+        edited(&done),
+        proven(&done, true),
+        asked_for(&done, "What is here?"),
+        ran(&done, "ls -la"),
+    ]);
+    let said = desk.says_of(done.id);
+    assert_eq!(said.home, "Widget timeline|Tests passed");
+    assert_eq!(said.row.as_deref(), Some("Ready, tests passed"));
+    assert_eq!(said.bar, "Tests passed");
+    assert!(said.changes.unwrap().starts_with("Tests passed."));
+
+    a_second_later();
+    desk.hears(vec![asked_for(&done, "Tidy it"), ran(&done, "./tidy.sh")]);
+    let said = desk.says_of(done.id);
+    assert_eq!(said.home, "Widget timeline|Not checked");
+    assert_eq!(said.row.as_deref(), Some("Finished, not checked"));
+}
+
+#[gpui_kit::test]
+fn what_a_person_saved_while_the_checks_ran_is_not_checked(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    let done = green(&mut desk, "Widget timeline");
+    a_second_later();
+    desk.hears(vec![
+        asked_for(&done, "Round it"),
+        edited(&done),
+        checked(&done, ""),
+    ]);
+    let comes_later = proven(&done, true);
+    desk.a_person_saves("lib/total.dart");
+    let said = desk.says_of(done.id);
+    assert_eq!(said.row.as_deref(), Some("Finished, not checked"));
+
+    desk.hears(vec![comes_later]);
+    let said = desk.says_of(done.id);
+    assert_eq!(said.home, "Widget timeline|Not checked");
+    assert_eq!(said.row.as_deref(), Some("Finished, not checked"));
+    assert_eq!(said.bar, "Not checked");
 }

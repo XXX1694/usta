@@ -113,6 +113,7 @@ mod finder;
 mod first_chat;
 mod first_day;
 mod first_run;
+mod first_state;
 mod floating;
 mod fold;
 mod fork;

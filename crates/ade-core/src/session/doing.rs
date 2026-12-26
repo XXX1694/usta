@@ -66,6 +66,11 @@ impl TaskSession {
         self.attention_fact = None;
     }
 
+    pub fn was_interrupted(&self) -> bool {
+        let doing = self.doing();
+        doing.is_some_and(|doing| doing.act.is(&Told::Interrupted))
+    }
+
     pub fn doing(&self) -> Option<Doing> {
         let text = self.activity.as_deref()?;
         let known = self.activity_fact.as_ref();

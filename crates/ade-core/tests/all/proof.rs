@@ -1,5 +1,6 @@
 use ade_core::{
     GateStatus, Proof, ProvenCheck, SessionId, Stage, TraceEvent, TraceKind, TracePayload,
+    leaves_the_proof_as_it_was,
 };
 use chrono::{DateTime, TimeDelta, Utc};
 
@@ -326,4 +327,46 @@ fn work_of_another_session_in_the_same_folder_is_said() {
     let mut answer = proof(&[]);
     answer.shared = true;
     assert!(answer.is_proven());
+}
+
+#[test]
+fn only_a_command_that_may_write_takes_a_proof_back() {
+    for (run, code, leaves) in [
+        ("ls -la", 0, true),
+        ("ls nowhere", 1, true),
+        ("git log -1 && cat README.md", 0, true),
+        ("cargo test", 0, true),
+        ("cargo test", 101, false),
+        ("sed -i '' s/a/b/ a.rs", 0, false),
+        ("npm install", 0, false),
+        ("cat a.rs > b.rs", 0, false),
+    ] {
+        let event = command(1, run, Some(code));
+        assert_eq!(leaves_the_proof_as_it_was(&event), leaves, "{run} {code}");
+    }
+    assert!(!leaves_the_proof_as_it_was(&edit(1, "a.rs")));
+}
+
+#[test]
+fn a_file_written_while_the_checks_ran_is_theirs() {
+    let mut proof = proof(&[
+        edit(1, "src/cart.rs"),
+        lasting(10, 12, gate(12, "lint", GateStatus::Passed)),
+        lasting(12, 20, gate(20, "tests", GateStatus::Passed)),
+    ]);
+    for (second, theirs) in [(9, false), (10, true), (15, true), (20, true), (21, false)] {
+        assert_eq!(
+            proof.is_written_by_its_checks(at(second)),
+            theirs,
+            "{second}"
+        );
+    }
+    proof.shared = true;
+    assert!(
+        !proof.is_written_by_its_checks(at(15)),
+        "another agent worked in the same folder"
+    );
+    proof.shared = false;
+    proof.may_have_changed(at(30));
+    assert!(!proof.is_written_by_its_checks(at(15)), "they are over");
 }

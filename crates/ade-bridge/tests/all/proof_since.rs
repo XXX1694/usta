@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use ade_bridge::latest_proof;
 use ade_core::{BusEvent, Proof, TaskSession, Tone};
+use ade_project::{CONFIG_FILE, Config, OwnConfigs};
 use serde_json::json;
 
 use crate::checkpoints::repository;
@@ -108,6 +109,27 @@ async fn a_change_that_was_seen_once_is_not_forgotten() {
         !read(&rig, root).is_proven(),
         "git does not show it any more"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_config_that_usta_wrote_is_not_a_change_after_the_check() {
+    let mut rig = rig().await;
+    let folder = repository();
+    let root = folder.path();
+    let proof = turn(&mut rig, root, &["cargo test"]).await;
+    assert!(proof.is_proven(), "{proof:?}");
+    let mut config = Config::default();
+    config.run.dev = Some("npm run dev".to_owned());
+    let own = OwnConfigs::at(rig.home.path());
+    own.remember(root, &config).unwrap();
+    config.save(root).unwrap();
+    let files = [CONFIG_FILE.to_owned()];
+    let read = |rig: &Rig| latest_proof(rig.home.path(), rig.session.id, root, &files).unwrap();
+    assert!(read(&rig).is_proven(), "Usta wrote it: {:?}", read(&rig));
+
+    config.run.dev = Some("npm run evil".to_owned());
+    config.save(root).unwrap();
+    assert!(!read(&rig).is_proven(), "somebody else changed it");
 }
 
 #[tokio::test(flavor = "multi_thread")]

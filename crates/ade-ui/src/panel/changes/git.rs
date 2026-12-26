@@ -1,5 +1,5 @@
 use ade_core::forge::{Pr, PrState};
-use ade_core::{SessionId, TaskSession};
+use ade_core::{AgentStatus, SessionId, TaskSession};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -57,7 +57,7 @@ pub(super) fn review(
         )
     } else if !view.files.is_empty() {
         super::why::changes(panel, session.id, cx)
-    } else if let Some(road) = road.filter(|road| tells(panel, session, road, cx)) {
+    } else if let Some(road) = road.filter(|road| tells(panel, (session, view), road, cx)) {
         made(panel, session, view, (&stands.foot, road), cx)
     } else {
         clean(&stands.foot, cx).into_any_element()
@@ -91,8 +91,18 @@ pub(super) fn review(
         .into_any_element()
 }
 
-fn tells(panel: &Panel, session: &TaskSession, road: &Road, cx: &App) -> bool {
-    !road.is_over() || panel.cockpit.read(cx).has_new_commits(session)
+fn goes_on_after_the_commit(session: &TaskSession, view: &GitView) -> bool {
+    let is_at_work = matches!(
+        session.agent_status,
+        AgentStatus::Working | AgentStatus::NeedsYou
+    );
+    let began = session.turn_started_at.map(|began| began.timestamp());
+    is_at_work && began.is_some() && began >= view.snapshot.committed_at
+}
+
+fn tells(panel: &Panel, (session, view): (&TaskSession, &GitView), road: &Road, cx: &App) -> bool {
+    let has_made = !road.is_over() || panel.cockpit.read(cx).has_new_commits(session);
+    has_made && !goes_on_after_the_commit(session, view)
 }
 
 fn clean(foot: &Foot, cx: &App) -> impl IntoElement + use<> {

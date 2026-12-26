@@ -74,6 +74,10 @@ ru = "В одну колонку"
 en = "Side by side"
 ru = "В две колонки"
 
+[written_by_usta]
+en = "written by Usta"
+ru = "записала Usta"
+
 [nothing_to_commit_yet]
 en = "Nothing to commit yet"
 ru = "Коммитить пока нечего"

@@ -334,7 +334,7 @@ impl Cockpit {
                         say::cockpit::run_commands_of_this().to_owned(),
                     ));
                 }
-                config.save(&place.root)?;
+                place.saves(&config)?;
                 place.approvals()?.approve_run(place.project, &config.run)
             },
             cx,

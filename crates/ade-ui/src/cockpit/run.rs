@@ -222,7 +222,7 @@ impl Cockpit {
             move |place| {
                 let mut config = place.config()?;
                 config.run = run;
-                config.save(&place.root)?;
+                place.saves(&config)?;
                 if reviewed {
                     place.approvals()?.approve_run(place.project, &config.run)?;
                 }

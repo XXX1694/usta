@@ -6,6 +6,10 @@ ru = "Работает в терминале"
 en = "Open terminal"
 ru = "Открыть терминал"
 
+[went_on]
+en = "Continued"
+ru = "Продолжено"
+
 [what_should_claude_do]
 en = "What should Claude do first?"
 ru = "С чего Claude начать?"
