@@ -44,12 +44,12 @@ pub(super) async fn env_of(folder: &Path) -> Option<Env> {
     let copy = folder.to_path_buf();
     let read = spawn_blocking(move || env_of_a_copy(&copy)).await.ok()?;
     let read = read.inspect_err(|error| {
-        let kind = match error {
+        let part = match error {
             NotKnown::Record(_) => "record",
             NotKnown::Variable(_) => "variable",
         };
         tracing::warn!(
-            kind,
+            part,
             "which base a variant has is not known, nothing is run"
         );
     });
