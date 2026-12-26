@@ -162,10 +162,11 @@ fn a_card_nobody_saw_through_claims_no_answer_after_a_restart() {
         how(allowed(), Settled::Sent),
     ];
     let known = how(allowed(), Settled::Elsewhere);
-    for event in left.iter().chain([&known]) {
+    let ran = how(allowed(), Settled::Runs);
+    for event in left.iter().chain([&known, &ran]) {
         store.upsert_trace_event(event).unwrap();
     }
-    assert_eq!(store.close_requests().unwrap(), 3);
+    assert_eq!(store.close_requests().unwrap(), 4);
     assert_eq!(store.close_requests().unwrap(), 0);
     let kept = store.trace_events(session).unwrap();
     let of = |event: &TraceEvent| kept.iter().find(|row| row.id == event.id).unwrap();
@@ -180,4 +181,5 @@ fn a_card_nobody_saw_through_claims_no_answer_after_a_restart() {
         ));
     }
     assert_eq!(of(&known), &known, "what is known stays");
+    assert_eq!(of(&ran), &how(ran.clone(), Settled::Here), "it did run");
 }

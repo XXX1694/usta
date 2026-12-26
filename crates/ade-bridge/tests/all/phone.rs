@@ -293,3 +293,42 @@ async fn a_wish_waits_for_the_turn_and_can_be_taken_back() {
         "and the next start is without it"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lost_phone_is_remembered_by_the_time_it_went_away() {
+    let mut rig = rig().await;
+    is_linked(&mut rig).await;
+    for tool in ["toolu_1", "toolu_2"] {
+        hears(&mut rig, "PreToolUse", bash(tool, "ls"), None).await;
+    }
+    let lost_at = rig.latest_session().phone.lost_at.expect("it went away");
+    says(&rig, PhoneNews::Wanted);
+    rig.quiet().await;
+    let phone = rig.latest_session().phone;
+    assert_eq!(phone.link, PhoneLink::AfterTheTurn);
+    assert_eq!(phone.lost_at, Some(lost_at), "a link older than that is dead");
+    let start = json!({ "source": "resume" });
+    let started = hears(&mut rig, "SessionStart", start, None).await;
+    assert_eq!(started.phone.lost_at, None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_phone_the_person_sent_away_is_gone_at_the_first_sign() {
+    for is_seen in [true, false] {
+        let mut rig = rig().await;
+        is_linked(&mut rig).await;
+        says(&rig, PhoneNews::NotWanted);
+        rig.quiet().await;
+        assert!(rig.latest_session().phone.link.is_on(), "not pressed yet");
+        match is_seen {
+            true => says(&rig, PhoneNews::Left),
+            false => {
+                hears(&mut rig, "PreToolUse", bash("toolu_1", "ls"), None).await;
+            }
+        }
+        rig.quiet().await;
+        let phone = rig.latest_session().phone;
+        assert_eq!(phone.link, PhoneLink::Off, "seen {is_seen}: nothing is lost");
+        assert_eq!(phone.wanted, Some(false));
+    }
+}

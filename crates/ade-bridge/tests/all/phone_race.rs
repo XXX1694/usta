@@ -1,14 +1,16 @@
 use std::time::Duration;
 
 use ade_core::{
-    BusEvent, PermissionDecision, QuestionAnswer, Settled, ToolStatus, TraceEvent, TracePayload,
+    AgentStatus, BusEvent, PermissionDecision, QuestionAnswer, Settled, ToolStatus, TraceEvent, TracePayload,
     UserReply,
 };
 use serde_json::{Value, json};
 use tokio::io::AsyncReadExt as _;
 use tokio::net::TcpStream;
 
-use crate::support::phone::{ID, asks, chosen, decided, hears, holds, is_linked};
+use crate::support::phone::{
+    ID, asks, chosen, decided, hears, holds, is_linked, shows_what_is_asked,
+};
 use crate::support::{Rig, answer_on, bash, rig, waiting_card};
 
 const RACES: u32 = 100;
@@ -291,4 +293,87 @@ async fn a_failed_command_was_allowed_all_the_same() {
         )
     };
     assert!(rig.rows().iter().any(is_failed));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_shown_fetch_stays_open_while_its_agent_reads_beside_it() {
+    let mut rig = rig().await;
+    shows_what_is_asked(&rig);
+    is_linked(&mut rig).await;
+    let fetch = |id: &str| {
+        json!({
+            "tool_name": "WebFetch",
+            "tool_use_id": id,
+            "tool_input": { "url": "https://example.com/rates", "prompt": "The rates" },
+        })
+    };
+    let read = json!({
+        "tool_name": "Read",
+        "tool_use_id": "toolu_2",
+        "tool_input": { "file_path": "/work/shop/rates.md" },
+    });
+    let (_request, card) = holds(&mut rig, fetch("toolu_1")).await;
+    assert!(card.is_shown_elsewhere());
+    let session = hears(&mut rig, "PreToolUse", read, Some(ID)).await;
+    assert!(rig.row(card.id).awaits_user(), "nobody has answered it");
+    assert_eq!(session.agent_status, AgentStatus::NeedsYou);
+    let mut fetched = fetch("toolu_1");
+    fetched["tool_response"] = json!({ "result": "7.42" });
+    hears(&mut rig, "PostToolUse", fetched, Some(ID)).await;
+    let allowed = (
+        Some(PermissionDecision::AllowOnce),
+        Some(Settled::Elsewhere),
+    );
+    assert_eq!(decided(&rig.row(card.id)), allowed);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_long_command_nobody_denied_is_said_to_run() {
+    let mut rig = rig().await;
+    is_linked(&mut rig).await;
+    let allow = Some(PermissionDecision::AllowOnce);
+    let (request, card) = holds(&mut rig, bash("toolu_1", "make world")).await;
+    rig.allows(&card);
+    assert_eq!(request.await.unwrap().0, 200);
+    let runs = rig.until("the command to run", |event| match event {
+        BusEvent::Trace(row) if row.settled_by() == Some(Settled::Runs) => Some(row.id),
+        _ => None,
+    });
+    assert_eq!(runs.await, card.id);
+    assert_eq!(decided(&rig.row(card.id)).0, allow);
+    hears(&mut rig, "Interrupt", refused_by_the_person(), Some(ID)).await;
+    let denied = (Some(PermissionDecision::Deny), Some(Settled::Elsewhere));
+    assert_eq!(decided(&rig.row(card.id)), denied, "a fact is stronger");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_command_that_ran_when_its_session_was_closed_was_not_cancelled() {
+    let mut rig = rig().await;
+    is_linked(&mut rig).await;
+    let (request, card) = holds(&mut rig, bash("toolu_1", "make world")).await;
+    rig.allows(&card);
+    assert_eq!(request.await.unwrap().0, 200);
+    let runs = rig.until("the command to run", |event| match event {
+        BusEvent::Trace(row) if row.settled_by() == Some(Settled::Runs) => Some(()),
+        _ => None,
+    });
+    runs.await;
+    hears(&mut rig, "SessionEnd", json!({ "reason": "other" }), None).await;
+    let allowed = (Some(PermissionDecision::AllowOnce), Some(Settled::Here));
+    assert_eq!(decided(&rig.row(card.id)), allowed);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_command_denied_and_tried_again_without_a_question_is_no_race() {
+    let mut rig = rig().await;
+    is_linked(&mut rig).await;
+    hears(&mut rig, "PreToolUse", bash("toolu_1", "make"), Some(ID)).await;
+    let (request, card) = holds(&mut rig, bash("toolu_1", "make")).await;
+    denies(&rig, &card);
+    assert!(request.await.unwrap().1.contains("\"deny\""));
+    rig.quiet().await;
+    hears(&mut rig, "PreToolUse", bash("toolu_2", "make"), Some(ID)).await;
+    hears(&mut rig, "PostToolUse", ran("toolu_2", "make"), Some(ID)).await;
+    let denied = (Some(PermissionDecision::Deny), Some(Settled::Here));
+    assert_eq!(decided(&rig.row(card.id)), denied, "the denial held");
 }

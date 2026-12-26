@@ -40,6 +40,8 @@ pub fn linked_since(transcript: &Path, since: DateTime<Utc>) -> io::Result<Optio
 
 #[cfg(test)]
 mod tests {
+    use chrono::TimeDelta;
+
     use super::*;
 
     const NOW: &str = "2026-12-26T10:00:00Z";
@@ -57,7 +59,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("talk.jsonl");
         let since = NOW.parse().unwrap();
-        assert_eq!(linked_since(&file, since).unwrap(), None);
+        assert_eq!(linked_since(&file, since, None).unwrap(), None);
         let written = [
             line(
                 "https://claude.ai/code/session_old",
@@ -69,9 +71,15 @@ mod tests {
             line("https://evil.example/code/session_3", Some(NOW)),
         ];
         std::fs::write(&file, written.join("\n")).unwrap();
-        let link = linked_since(&file, since).unwrap();
+        let link = linked_since(&file, since, None).unwrap();
         assert_eq!(link.as_deref(), Some("https://claude.ai/code/session_2"));
+        let lost = Some(NOW.parse::<DateTime<Utc>>().unwrap() + TimeDelta::seconds(9));
+        assert_eq!(linked_since(&file, since, lost).unwrap(), None);
+        let again = line("https://claude.ai/code/session_4", Some("2026-12-26T10:00:10Z"));
+        std::fs::write(&file, format!("{}\n{again}", written.join("\n"))).unwrap();
+        let link = linked_since(&file, since, lost).unwrap();
+        assert_eq!(link.as_deref(), Some("https://claude.ai/code/session_4"));
         std::fs::write(&file, &written[0]).unwrap();
-        assert_eq!(linked_since(&file, since).unwrap(), None);
+        assert_eq!(linked_since(&file, since, None).unwrap(), None);
     }
 }

@@ -175,6 +175,17 @@ mod tests {
     }
 
     #[test]
+    fn a_phone_has_left_only_when_the_last_command_says_so() {
+        let left = "❯ /remote-control\n  ⎿  Remote Control disconnected.\n";
+        assert!(has_left(left));
+        let back = format!("{left}❯ /remote-control\n  ⎿  /remote-control is active\n");
+        assert!(!has_left(&back));
+        let panel = format!("{left}❯ /remote-control\n  Disconnect this session\n");
+        assert!(!has_left(&panel), "the panel is open, nothing is pressed");
+        assert!(!has_left("❯ hello"));
+    }
+
+    #[test]
     fn a_setting_is_blamed_on_its_file_and_without_one_on_the_organization() {
         let said = "Remote Control is disabled by your organization's policy (managed setting \
             `disableRemoteControl`).";
