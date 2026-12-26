@@ -54,10 +54,14 @@ fn lined(
     )
 }
 
-fn lit(framed: Bounds<Pixels>) -> Bounds<Pixels> {
-    let half = framed.size.map(|side| size::FRAME.min(side / 2.));
-    let line = point(half.width, half.height);
-    Bounds::from_corners(framed.origin + line, framed.bottom_right() - line)
+fn lit(framed: Bounds<Pixels>, scale: f32) -> Bounds<Pixels> {
+    let line = framed.size.map(|side| (size::FRAME / 2.).min(side / 2.));
+    let line = point(line.width, line.height);
+    let on_whole_pixels = |at: Pixels| px((f32::from(at) * scale).round() / scale);
+    Bounds::from_corners(
+        (framed.origin + line).map(on_whole_pixels),
+        (framed.bottom_right() - line).map(on_whole_pixels),
+    )
 }
 
 fn shades(picture: Bounds<Pixels>, lit: Bounds<Pixels>) -> [Bounds<Pixels>; 4] {
@@ -83,7 +87,12 @@ fn shade(laid: &Laid, lit: Bounds<Pixels>, ink: Hsla, window: &mut Window) {
 fn paint(laid: &Laid, area: Area, is_whole: bool, inks: Inks, window: &mut Window) {
     let bounds = placed(laid, area);
     if !is_whole {
-        shade(laid, lit(bounds), inks.around, window);
+        shade(
+            laid,
+            lit(bounds, window.scale_factor()),
+            inks.around,
+            window,
+        );
     }
     let corner = match is_whole {
         true => laid.corner,
@@ -184,8 +193,6 @@ impl Render for Pointing {
 
 #[cfg(test)]
 mod tests {
-    use gpui_kit::px;
-
     use super::*;
 
     fn at(left: f32, top: f32, right: f32, bottom: f32) -> Bounds<Pixels> {
@@ -202,7 +209,7 @@ mod tests {
             at(10., 215., 13., 220.),
             picture,
         ] {
-            let lit = lit(framed);
+            let lit = lit(framed, 1.);
             let shades = shades(picture, lit);
             for (x, y) in (0..100).flat_map(|x| (0..200).map(move |y| (x, y))) {
                 let place = point(px(x as f32 + 10.5), px(y as f32 + 20.5));
@@ -210,6 +217,24 @@ mod tests {
                 let is_lit = lit.contains(&place);
                 assert_eq!(shaded, usize::from(!is_lit), "{place:?} of {framed:?}");
                 assert!(!is_lit || framed.contains(&place));
+            }
+        }
+    }
+
+    #[test]
+    fn the_shades_meet_on_whole_pixels_and_under_the_frame() {
+        let framed = at(20.3, 150.6, 100.7, 170.2);
+        for scale in [1., 2.] {
+            let lit = lit(framed, scale);
+            for (edge, frame) in [
+                (lit.left(), framed.left()),
+                (lit.top(), framed.top()),
+                (lit.right(), framed.right()),
+                (lit.bottom(), framed.bottom()),
+            ] {
+                let pixels = f32::from(edge) * scale;
+                assert!((pixels - pixels.round()).abs() < 1e-3, "{edge:?}");
+                assert!((edge - frame).abs() < size::FRAME, "{edge:?} {frame:?}");
             }
         }
     }
