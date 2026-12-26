@@ -10,6 +10,8 @@ const DIFF_PATIENCE: Duration = Duration::from_millis(200);
 
 pub const PLAN_TOOL: &str = "ExitPlanMode";
 pub const QUESTION_TOOL: &str = "AskUserQuestion";
+pub const COMMAND_IS_NOT_NAMED: &str = "command_is_not_named";
+const NOT_NAMED: &str = "The agent did not name the command. Usta cannot check it.";
 
 pub fn asked(tool: &str, input: &Value, is_password: bool, steps: Option<&str>) -> Asked {
     if is_private(tool) {
@@ -48,6 +50,9 @@ fn command(input: &Value) -> Option<Asked> {
     }
     if flag(input, "run_in_background") {
         asked = asked.noting("Runs in the background");
+    }
+    if flag(input, COMMAND_IS_NOT_NAMED) {
+        asked = asked.noting(NOT_NAMED);
     }
     Some(asked)
 }

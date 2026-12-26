@@ -14,7 +14,7 @@ fn after_it_ended(trouble: &Trouble, case: Case) -> &'static str {
 
 fn how_to_sign_in(id: &str) -> &'static str {
     let known = ade_host::known_guest(id);
-    match known.is_some_and(|known| known.instead.is_some()) {
+    match known.is_some_and(|known| known.needs_a_key) {
         true => say::guests::sign_in_with_a_key(),
         false => say::guests::sign_in_there_then_start(),
     }

@@ -5,14 +5,17 @@ use serde_json::{Value, json};
 use tokio::time::Instant;
 
 use crate::allow::What;
-use crate::calls::Now;
+use crate::calls::{Now, Wanted};
+use crate::files::real;
 use crate::life::{Life, STOPS_WITHIN};
 use crate::may::Decision;
 use crate::requests::Errand;
+use crate::said::word;
 use crate::speech::Answer;
 use crate::watch::Seen;
 
 const MAY_STILL_ASK: Duration = Duration::from_millis(500);
+const FOR_GOOD: Decision = Decision::Yes { for_good: true };
 
 impl Life {
     fn is_answered(&mut self, id: &Value, answer: Answer) -> bool {
@@ -37,23 +40,34 @@ impl Life {
                 id,
                 call,
                 choices,
-                what,
+                wanted,
                 decision,
             } => {
-                if choices.is_a_yes(&decision) {
-                    what.iter().for_each(|what| self.speaker.gives(what.told()));
+                let is_a_yes = choices.is_a_yes(&decision);
+                if is_a_yes {
+                    let whats = wanted.what.iter();
+                    whats.for_each(|what| self.speaker.gives(what.told()));
                 }
                 if !self.is_answered(&id, Ok(choices.outcome(&decision))) {
                     return;
                 }
-                if choices.is_a_yes(&decision) {
-                    for what in &what {
-                        self.is_given(what, &decision);
-                        self.yes.is_given_once(what.clone());
-                    }
-                    self.watch.is_allowed(&call, what);
+                if is_a_yes {
+                    self.is_granted(&call, wanted, &decision).await;
                 }
                 self.hears_why(decision);
+            }
+            Errand::Read {
+                id,
+                place,
+                call,
+                answer,
+                decision,
+            } => {
+                if let (Ok(told), Some(call)) = (&answer, call) {
+                    self.yes.is_given_to_read(place, decision == FOR_GOOD);
+                    self.was_read(call, told).await;
+                }
+                self.is_answered(&id, answer);
             }
             Errand::Wrote {
                 id,
@@ -96,7 +110,8 @@ impl Life {
                 if self.watch.was_allowed(&id) {
                     return;
                 }
-                let what = What::by(&call).map(|what| what.told());
+                let what = word(&call.tool_input, "command").map(str::to_owned);
+                let what = what.or_else(|| What::by(&call).map(|what| what.told()));
                 let what = what.unwrap_or_else(|| call.tool_name.clone());
                 self.speaker.did_unasked(call);
                 if reason.is_some() {
@@ -107,9 +122,28 @@ impl Life {
         }
     }
 
+    async fn is_granted(&mut self, call: &str, wanted: Wanted, decision: &Decision) {
+        for what in &wanted.what {
+            self.is_given(what, decision);
+            match what {
+                What::Command(command) => self.yes.is_given_once(command),
+                What::Read(path) => {
+                    if let Some(place) = real(path).await {
+                        self.yes.is_given_to_read(place, *decision == FOR_GOOD);
+                    }
+                }
+                What::File(_) => {}
+            }
+        }
+        for (path, becomes) in wanted.becomes {
+            self.yes.is_given_to_a_change(path, becomes);
+        }
+        self.watch.is_allowed(call, wanted.what);
+    }
+
     fn is_given(&mut self, what: &What, decision: &Decision) {
-        if *decision == (Decision::Yes { for_good: true }) {
-            self.yes.is_given_for_good(what);
+        if *decision == FOR_GOOD {
+            self.yes.is_given_for_good(what, &self.folder);
         }
     }
 
@@ -133,7 +167,8 @@ impl Life {
             let known = known.what();
             !known.is_some_and(|known| now.what.contains(&known))
         });
-        match self.watch.looks(&id, &now.what, now.acts, &self.yes) {
+        let lasting = self.yes.lasting_of(&now.what).await;
+        match self.watch.looks(&id, &now.what, now.acts, &lasting) {
             Seen::Fine => {}
             Seen::Another { asked, ran } => {
                 let both = [asked.told(), ran.told()].join("\n");

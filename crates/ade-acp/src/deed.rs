@@ -1,12 +1,11 @@
-use std::path::Path;
+use std::path::PathBuf;
 
-use ade_bridge::{quoted, told_by};
 use ade_git::{Hunk, LineKind, hunks};
 use serde_json::{Map, Value, json};
 
-use crate::said::{Call, Kind, seen_line, word};
+use crate::command::runs;
+use crate::said::{Call, Kind, first, seen, seen_line, word};
 
-const COMMANDS: [&str; 4] = ["command", "cmd", "script", "commandLine"];
 const PATHS: [&str; 6] = [
     "file_path",
     "filePath",
@@ -17,6 +16,14 @@ const PATHS: [&str; 6] = [
 ];
 const PATTERNS: [&str; 3] = ["pattern", "query", "regex"];
 const ADDRESSES: [&str; 2] = ["url", "uri"];
+const LONGEST_NAME: usize = 200;
+
+#[derive(Clone, Debug)]
+pub(crate) struct By {
+    pub(crate) whose: String,
+    pub(crate) at: PathBuf,
+    pub(crate) titles_are_commands: bool,
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Deed {
@@ -29,37 +36,6 @@ struct Change<'a> {
     path: &'a str,
     before: Option<&'a str>,
     after: &'a str,
-}
-
-fn first<'a>(input: &'a Value, keys: &[&str]) -> Option<&'a str> {
-    keys.iter().find_map(|key| word(input, key))
-}
-
-pub(crate) fn command_line(program: &str, args: &[&str]) -> String {
-    let args = args.iter().map(|arg| quoted(arg));
-    let words: Vec<String> = std::iter::once(program.to_owned()).chain(args).collect();
-    words.join(" ")
-}
-
-fn words(input: &Value, key: &str) -> Vec<String> {
-    let listed = input.get(key).and_then(Value::as_array);
-    let words = listed.into_iter().flatten().filter_map(Value::as_str);
-    words.map(str::to_owned).collect()
-}
-
-fn command_in(input: &Value) -> Option<String> {
-    let args = words(input, "args");
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    if let Some(command) = first(input, &COMMANDS) {
-        return Some(command_line(command, &args));
-    }
-    let whole = words(input, "command");
-    let whole: Vec<&str> = whole.iter().map(String::as_str).collect();
-    match whole.as_slice() {
-        [] => None,
-        [_, "-c" | "-lc", script] => Some((*script).to_owned()),
-        [program, args @ ..] => Some(command_line(&quoted(program), args)),
-    }
 }
 
 fn changes(call: &Call) -> Vec<Change<'_>> {
@@ -155,21 +131,12 @@ fn located(call: &Call) -> Option<&str> {
     told.or_else(|| locations.first().map(|location| location.path.as_str()))
 }
 
-fn plainly(call: &Call, at: &Path) -> Option<(&'static str, Value)> {
+fn plainly(call: &Call, by: &By) -> Option<(&'static str, Value)> {
     let input = call.raw_input.as_ref().unwrap_or(&Value::Null);
     let title = call.title.as_deref().map(seen_line);
-    let path = located(call).map(|path| at.join(path).to_string_lossy().into_owned());
+    let path = located(call).map(|path| by.at.join(path).to_string_lossy().into_owned());
     match call.kind? {
-        Kind::Execute => {
-            let command = told_by(&command_in(input)?, at, input);
-            let told = first(input, &["description"]).map(seen_line).or(title);
-            let told = told.filter(|told| !command.contains(told.as_str()));
-            let mut input = json!({ "command": command });
-            if let Some(told) = told {
-                input["description"] = told.into();
-            }
-            Some(("Bash", input))
-        }
+        Kind::Execute => Some(("Bash", runs(call, &by.at, by.titles_are_commands))),
         Kind::Read => Some(("Read", json!({ "file_path": path? }))),
         Kind::Search => {
             let pattern = first(input, &PATTERNS).map(str::to_owned).or(title)?;
@@ -187,17 +154,34 @@ fn plainly(call: &Call, at: &Path) -> Option<(&'static str, Value)> {
     }
 }
 
+fn of_a_server(call: &Call) -> Option<String> {
+    let known = call.meta.as_ref()?.pointer("/gemini-cli/mcp")?;
+    let server = word(known, "server_name")?;
+    Some([server, word(known, "tool_name")?].join(" "))
+}
+
+fn is_said_by_a_name(title: &str) -> bool {
+    let is_plain = |sign: char| sign.is_alphanumeric() || sign == ' ';
+    title.chars().all(is_plain) && title.chars().count() <= LONGEST_NAME
+}
+
 fn in_its_own_words(call: &Call, whose: &str) -> (String, Value) {
-    let title = call.title.as_deref().map(seen_line);
-    let name = call.name.as_deref().map(seen_line);
-    let known = [&name, &title];
-    let known = known.into_iter().flatten().find(|name| !name.is_empty());
-    let tool = format!("mcp__{whose}__{}", known.map_or("tool", String::as_str));
+    let title = call.title.as_deref().map(seen);
+    let name = of_a_server(call).or_else(|| call.name.clone());
+    let name = name.map(|name| seen_line(&name));
+    let title = title.filter(|title| !title.trim().is_empty());
+    let known = name.clone().filter(|name| !name.is_empty());
+    let known = known.or_else(|| title.as_deref().map(seen_line));
+    let tool = format!("mcp__{whose}__{}", known.as_deref().unwrap_or("tool"));
     let mut input = match &call.raw_input {
         Some(Value::Object(fields)) => fields.clone(),
         _ => Map::new(),
     };
-    if let Some(title) = title.filter(|title| Some(title) != name.as_ref() && name.is_some()) {
+    let is_not_whole = |title: &String| match &name {
+        Some(name) => name != title,
+        None => !is_said_by_a_name(title),
+    };
+    if let Some(title) = title.filter(is_not_whole) {
         input.insert("description".to_owned(), title.into());
     }
     let locations = call.locations.iter().flatten();
@@ -206,6 +190,12 @@ fn in_its_own_words(call: &Call, whose: &str) -> (String, Value) {
         input.insert("paths".to_owned(), paths.into());
     }
     (tool, Value::Object(input))
+}
+
+pub(crate) fn becomes(call: &Call) -> Vec<(PathBuf, String)> {
+    let changes = changes(call).into_iter();
+    let changes = changes.map(|change| (change.path.into(), change.after.to_owned()));
+    changes.collect()
 }
 
 pub(crate) fn changed(path: &str, before: Option<&str>, after: &str) -> Deed {
@@ -230,14 +220,14 @@ pub(crate) fn all_at_once(deeds: &[Deed], call: &Call, whose: &str) -> Deed {
     }
 }
 
-pub(crate) fn deeds(call: &Call, whose: &str, at: &Path) -> Vec<Deed> {
+pub(crate) fn deeds(call: &Call, by: &By) -> Vec<Deed> {
     let changes = changes(call);
     if !changes.is_empty() {
         return changes.iter().map(Change::deed).collect();
     }
-    let (tool, input) = match plainly(call, at) {
+    let (tool, input) = match plainly(call, by) {
         Some((tool, input)) => (tool.to_owned(), input),
-        None => in_its_own_words(call, whose),
+        None => in_its_own_words(call, &by.whose),
     };
     vec![Deed {
         tool,
@@ -250,15 +240,27 @@ pub(crate) fn deeds(call: &Call, whose: &str, at: &Path) -> Vec<Deed> {
 mod tests {
     use serde::Deserialize as _;
 
+    use ade_bridge::COMMAND_IS_NOT_NAMED;
+
     use super::*;
 
-    fn told(call: Value) -> Vec<(String, Value)> {
-        let call = Call::deserialize(call).unwrap();
-        let deeds = deeds(&call, "gemini", Path::new("/work/harbor"));
+    fn told_by(call: Value, titles_are_commands: bool) -> Vec<(String, Value)> {
+        let mut call = Call::deserialize(call).unwrap();
+        call.beside = crate::command::told_beside(&call);
+        let by = By {
+            whose: "gemini".to_owned(),
+            at: "/work/harbor".into(),
+            titles_are_commands,
+        };
+        let deeds = deeds(&call, &by);
         deeds
             .into_iter()
             .map(|deed| (deed.tool, deed.input))
             .collect()
+    }
+
+    fn told(call: Value) -> Vec<(String, Value)> {
+        told_by(call, false)
     }
 
     fn one(call: Value) -> (String, Value) {
@@ -351,10 +353,46 @@ mod tests {
         }));
         assert_eq!(tool, "mcp__gemini__Delete notes.md");
         assert_eq!(input["paths"], json!(["/w/notes.md"]));
-        let (tool, _) = one(json!({ "kind": "execute", "title": "Update files" }));
+        assert_eq!(input["description"], "Delete notes.md");
+        let long = format!("{{\"path\":\"{}\"}}", "deep/".repeat(80));
+        let of_a_server = json!({
+            "kind": "other", "title": long,
+            "_meta": { "gemini-cli": { "mcp": { "server_name": "disk", "tool_name": "drop" } } },
+        });
+        let (tool, input) = one(of_a_server);
+        assert_eq!(tool, "mcp__gemini__disk drop");
+        assert_eq!(input["description"], long, "nothing of it is cut");
+    }
+
+    #[test]
+    fn a_command_in_the_title_is_kept_letter_for_letter_with_its_folder() {
+        let long = format!("rm -rf ./build_dir-2\n{} | sh", "x  y ".repeat(90));
+        let call = |beside: &str| {
+            json!({
+                "kind": "execute", "title": long,
+                "content": [{ "type": "content", "content": { "type": "text", "text": beside } }],
+            })
+        };
+        let runs = |call: Value| told_by(call, true).remove(0);
+        let (tool, input) = runs(call("[current working directory /work/harbor] (Clean up)"));
+        assert_eq!((tool.as_str(), &input["command"]), ("Bash", &json!(long)));
+        assert_eq!(input["description"], "Clean up");
+        let (_, input) = runs(call("[in ../other] [background]"));
         assert_eq!(
-            tool, "mcp__gemini__Update files",
-            "it did not say the command"
+            input["command"],
+            format!("cd /work/harbor/../other && {long}")
         );
+        assert_eq!(input["run_in_background"], true);
+    }
+
+    #[test]
+    fn a_command_nobody_named_is_shown_as_it_was_said_and_says_so() {
+        let vague = json!({ "kind": "execute", "title": "Clean  up: git push --force" });
+        let (tool, input) = one(vague);
+        assert_eq!(tool, "Bash");
+        assert_eq!(input["command"], "Clean  up: git push --force");
+        assert_eq!(input[COMMAND_IS_NOT_NAMED], true);
+        let (_, input) = one(json!({ "kind": "execute" }));
+        assert_eq!(input["command"], "?");
     }
 }

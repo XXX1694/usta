@@ -77,12 +77,25 @@ async fn a_mode_is_chosen_and_the_one_that_allows_everything_is_never_seen() {
 
 #[tokio::test]
 async fn an_agent_that_begins_without_asking_is_told_to_ask() {
+    for manner in ["yolo", "bypass"] {
+        let mut rig = Rig::stands().await;
+        let _talk = rig.talks(manner);
+        rig.session_that("a mode that asks", |session| {
+            mode(session) == Some("default")
+        })
+        .await;
+    }
+}
+
+#[tokio::test]
+async fn an_agent_that_stops_asking_on_its_way_is_told_to_ask_again() {
     let mut rig = Rig::stands().await;
-    let _talk = rig.talks("yolo");
-    rig.session_that("a mode that asks", |session| {
-        mode(session) == Some("default")
-    })
-    .await;
+    let talk = rig.talks("able");
+    talk.says("mode x\nsay Hello");
+    rig.rests().await;
+    rig.until_the_agent_hears("session/set_mode").await;
+    let asked = rig.heard_by_the_agent("session/set_mode");
+    assert_eq!(asked[0]["params"]["modeId"], "default");
 }
 
 #[tokio::test]

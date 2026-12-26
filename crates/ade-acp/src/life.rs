@@ -14,7 +14,7 @@ use tokio::time::{Instant, sleep_until};
 use crate::able::Choice;
 use crate::allow::Yes;
 use crate::calls::Calls;
-use crate::deed::Deed;
+use crate::deed::{By, Deed};
 use crate::lacks::Lacks;
 use crate::link::{Link, Word};
 use crate::process::Process;
@@ -49,6 +49,7 @@ pub(crate) struct Life {
     pub(crate) made: u64,
     pub(crate) can: Can,
     pub(crate) chosen: HashMap<u64, Choice>,
+    pub(crate) unsafe_modes: u8,
     pub(crate) waiting: VecDeque<String>,
     pub(crate) brief: Option<String>,
     pub(crate) is_history: bool,
@@ -106,7 +107,11 @@ impl Life {
         let mut life = Self {
             link,
             speaker,
-            calls: Calls::of(&begins.agent, &begins.folder),
+            calls: Calls::of(By {
+                whose: begins.agent,
+                at: begins.folder.clone(),
+                titles_are_commands: begins.titles_are_commands,
+            }),
             folder: begins.folder,
             conversation,
             tale: Tale::default(),
@@ -123,13 +128,13 @@ impl Life {
             made: 0,
             can: Can::default(),
             chosen: HashMap::new(),
+            unsafe_modes: 0,
             waiting: said_early,
             brief: None,
             is_history: begins.conversation.is_some(),
         };
         life.greets(begins.conversation.is_some()).await;
         life.can(can);
-        life.never_allows_all();
         stage.send_replace(Stage::Stands);
         if let Some(text) = life.waiting.pop_front() {
             life.is_told(text).await;
