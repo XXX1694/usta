@@ -1,7 +1,9 @@
 mod book;
 mod letter;
+mod shared;
 
-use std::collections::{BTreeSet, HashMap};
+use std::cell::RefCell;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -12,6 +14,7 @@ use gpui_kit::{AppContext as _, Context};
 
 use self::book::{Book, Seat};
 use self::letter::letter;
+use self::shared::{Read, Shared};
 use super::Cockpit;
 use super::sharing::works_there;
 use crate::closed::Part;
@@ -20,6 +23,7 @@ use crate::fault::{Fault, about_a_collision};
 const BETWEEN_LOOKS: Duration = Duration::from_millis(400);
 
 pub type Both = [SessionId; 2];
+pub type Files = Arc<[Met]>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Ground {
@@ -31,13 +35,13 @@ pub enum Ground {
 pub struct Collision {
     pub both: Both,
     pub ground: Ground,
-    pub files: Vec<Met>,
+    pub files: Files,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Between {
     pub roots: [PathBuf; 2],
-    pub files: Vec<Met>,
+    pub files: Files,
 }
 
 #[derive(Default)]
@@ -47,6 +51,7 @@ pub(super) struct Collisions {
     is_looking: bool,
     again: bool,
     put_away: HashMap<Both, BTreeSet<String>>,
+    shared: RefCell<Shared>,
 }
 
 fn is_at_work(session: &TaskSession) -> bool {
@@ -180,7 +185,7 @@ impl Cockpit {
                     self.who_changes(other, &between.files)?,
                 ),
                 ground: Ground::TwoCopies,
-                files: between.files.clone(),
+                files: Arc::clone(&between.files),
             })
         })
     }
@@ -213,36 +218,53 @@ impl Cockpit {
                 });
             }
         }
+        self.collisions.shared.borrow_mut().keeps_what_was_asked();
         found
     }
 
-    fn both_change(&self, one: &TaskSession, other: &TaskSession) -> Option<Vec<Met>> {
+    fn both_change(&self, one: &TaskSession, other: &TaskSession) -> Option<Files> {
         if !(is_at_work(one) || is_at_work(other)) {
             return None;
         }
-        let root = &one.project_root;
-        let view = self.git_of(one);
-        let is_loose = |path: &str| {
-            view.is_none_or(|view| view.files.iter().any(|file| file.path.as_str() == path))
-        };
-        let shared = self.sharing.edited_by_both(one.id, other.id);
-        let shared = shared.map(|path| {
-            let path = Path::new(path);
-            path.strip_prefix(root).unwrap_or(path)
-        });
-        let mut shared: Vec<Met> = shared
-            .filter_map(Path::to_str)
-            .filter(|path| is_loose(path))
-            .map(|path| Met {
-                path: path.to_owned(),
-                places: 0,
-            })
-            .collect();
-        shared.sort_by(|one, other| one.path.cmp(&other.path));
+        let shared = self.shared_by([one, other]);
         let changed = |session: &TaskSession| self.sharing.has_changed_files(session.id);
         let both_at_work = is_at_work(one) && is_at_work(other);
         let is_told = !shared.is_empty() || (both_at_work && (changed(one) || changed(other)));
         is_told.then_some(shared)
+    }
+
+    fn shared_by(&self, both: [&TaskSession; 2]) -> Files {
+        let ids = both.map(|session| session.id);
+        let [Some(one), Some(other)] = ids.map(|id| self.sharing.last_turn_of(id)) else {
+            return Files::default();
+        };
+        let read = Read {
+            turns: [one, other],
+            root: both[0].project_root.clone(),
+            view: self.git_of(both[0]).cloned(),
+        };
+        let mut shared = self.collisions.shared.borrow_mut();
+        shared.of(ids, read, |read| self.loose_files_of(ids, read))
+    }
+
+    fn loose_files_of(&self, [one, other]: Both, read: &Read) -> Files {
+        let loose: Option<HashSet<&str>> = read.view.as_ref().map(|view| {
+            let files = view.files.iter();
+            files.map(|file| file.path.as_str()).collect()
+        });
+        let is_loose = |path: &&str| loose.as_ref().is_none_or(|loose| loose.contains(path));
+        let shared = self.sharing.edited_by_both(one, other).map(|path| {
+            let path = Path::new(path);
+            path.strip_prefix(&read.root).unwrap_or(path)
+        });
+        let shared = shared.filter_map(Path::to_str);
+        let mut shared: Vec<&str> = shared.filter(is_loose).collect();
+        shared.sort_unstable();
+        let shared = shared.into_iter().map(|path| Met {
+            path: path.to_owned(),
+            places: 0,
+        });
+        shared.collect()
     }
 
     pub fn collisions(&self) -> Vec<Collision> {
@@ -255,7 +277,7 @@ impl Cockpit {
         let may_go_nowhere = |id: &SessionId| ways.stands_behind(*id);
         let all = all.filter(|it| !it.both.iter().any(may_go_nowhere));
         let mut all: Vec<Collision> = all.filter(|it| !self.is_put_away(it)).collect();
-        all.sort_by_key(|collision| {
+        all.sort_by_cached_key(|collision| {
             let places: u32 = collision.files.iter().map(|met| met.places).sum();
             (u32::MAX - places, collision.both)
         });

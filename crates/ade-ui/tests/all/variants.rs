@@ -289,10 +289,10 @@ fn variants_of_one_task_do_not_collide_with_each_other(cx: &mut TestAppContext) 
     let found = |cx: &mut VisualTestContext| {
         let between = Between {
             roots: folders.map(Into::into),
-            files: vec![Met {
+            files: Arc::new([Met {
                 path: "lib/total.dart".to_owned(),
                 places: 2,
-            }],
+            }]),
         };
         cockpit(&shell, cx).update(cx, |it, cx| {
             it.show_collisions(vec![between], cx);

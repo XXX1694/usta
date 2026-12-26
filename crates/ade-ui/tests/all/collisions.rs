@@ -15,6 +15,7 @@ use crate::support::repo::{Repo, git, write};
 use crate::support::{cockpit, feed, frame, later, open, session, trace, wait_until};
 
 const THEME: &str = "lib/theme.dart";
+const CART: &str = "lib/cart.dart";
 const SOON: Duration = Duration::from_secs(5);
 const A_FRAME: Duration = Duration::from_millis(16);
 
@@ -105,7 +106,7 @@ fn found(cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext) -> Vec<Collision
 }
 
 fn places(collisions: &[Collision]) -> Vec<(String, u32)> {
-    let files = collisions.iter().flat_map(|it| &it.files);
+    let files = collisions.iter().flat_map(|it| it.files.iter());
     files.map(|met| (met.path.clone(), met.places)).collect()
 }
 
@@ -295,6 +296,18 @@ fn two_at_work_in_one_folder_are_told_at_once(cx: &mut TestAppContext) {
     desk.hears(vec![edit(&beside, &theme)]);
     desk.waits("the shared file", |all| {
         all.first().is_some_and(|it| it.files.len() == 1)
+    });
+    let cart = desk.root(0).join(CART);
+    write(desk.root(0), CART, &lines(&[(5, "both")]));
+    desk.hears(vec![edit(&pay, &cart), edit(&beside, &cart)]);
+    desk.waits("a second shared file", |all| {
+        all.first().is_some_and(|it| it.files.len() == 2)
+    });
+    write(desk.root(0), THEME, &lines(&[]));
+    desk.hears(vec![edit(&pay, &theme)]);
+    desk.waits("a file as it was is shared no longer", |all| {
+        all.first()
+            .is_some_and(|it| it.files.iter().map(|met| met.path.as_str()).eq([CART]))
     });
     beside.agent_status = AgentStatus::Done;
     desk.hears(vec![BusEvent::Session(Arc::new(beside))]);
