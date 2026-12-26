@@ -85,7 +85,7 @@ fn moved(told: &Path, folder: &Path) -> Option<PathBuf> {
 
 impl Table {
     pub(super) fn of(scene: Scene) -> Option<Self> {
-        let folder = std::env::temp_dir().join(FOLDER);
+        let folder = std::env::temp_dir().join(FOLDER).join(scene.name());
         scene.has_real_files().then_some(Self(folder))
     }
 
