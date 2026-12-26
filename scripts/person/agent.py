@@ -5,7 +5,13 @@ import sys
 import time
 
 PORT = int(sys.argv[1])
-SAID = sys.argv[2:]
+NOTES = sys.argv[2]
+SAID = sys.argv[3:]
+
+
+def notes(words):
+    with open(NOTES, "a") as told:
+        print(f"{time.strftime('%H:%M:%S')} {words}", file=told)
 
 
 def is_served():
@@ -37,8 +43,9 @@ def opens_the_page():
     hears(server, 1)
     says(server, {"method": "notifications/initialized"})
     call = {"name": "open_app", "arguments": {"target": f"http://localhost:{PORT}/"}}
+    notes("asks for the page")
     says(server, {"id": 2, "method": "tools/call", "params": call})
-    print(hears(server, 2), flush=True)
+    notes(f"opened {json.dumps(hears(server, 2))}")
 
 
 print("The pier is open", flush=True)

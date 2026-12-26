@@ -20,7 +20,7 @@ case "$1 $2" in
   "--version "*) echo "{version} (Claude Code)" ;;
   "auth status") cat "{account}" ;;
   "mcp list") echo "{server}: https://tide.harbour.example/mcp (HTTP) - ✓ Connected" ;;
-  *) exec "{python}" "{beside}/agent.py" {port} "$@" ;;
+  *) exec "{python}" "{beside}/agent.py" {port} "{asked}" "$@" ;;
 esac
 """
 
@@ -48,7 +48,7 @@ sleep 900
 
 NPM = r"""
 case "$*" in
-  "run dev"*) exec "{python}" "{beside}/serves.py" {port} "{colour}" ;;
+  "run dev"*) exec "{python}" "{beside}/serves.py" {port} "{colour}" "{asked}" ;;
   *) echo "the pretended npm does not know: $*" >&2; exit 1 ;;
 esac
 """
@@ -87,7 +87,7 @@ class World:
         self.project.mkdir(parents=True)
         self.claude_is("out")
         python = {"python": sys.executable, "beside": BESIDE, "port": PORT, "colour": COLOUR}
-        python["mistake"] = MISTAKE
+        python |= {"mistake": MISTAKE, "asked": self.asked}
         told = {"version": VERSION_OF_CLAUDE, "account": self.account, "server": SERVER}
         self.puts("claude", filled(CLAUDE, {**told, **python}))
         self.puts("gh", filled(GH, {"login": LOGIN}))

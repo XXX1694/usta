@@ -1,5 +1,6 @@
 import http.server
 import sys
+import time
 
 COLOUR = sys.argv[2]
 PAGE = f"""<!doctype html><title>The tide table</title>
@@ -7,8 +8,9 @@ PAGE = f"""<!doctype html><title>The tide table</title>
 
 
 class Answers(http.server.BaseHTTPRequestHandler):
-    def log_message(self, *_):
-        pass
+    def log_message(self, form, *words):
+        with open(sys.argv[3], "a") as told:
+            print(f"{time.strftime('%H:%M:%S')} page {form % words}", file=told)
 
     def do_GET(self):
         said = PAGE.encode()
