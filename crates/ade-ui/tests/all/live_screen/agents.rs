@@ -113,7 +113,9 @@ fn a_new_screen_ends_the_frame(cx: &mut TestAppContext, way: Way) {
     set.show(picture(PHONE));
     assert!(is_framing(&mut set), "the same screen again");
     set.show(bright(PHONE));
-    assert!(!is_framing(&mut set), "the element is not there any more");
+    set.wait_for("the element to be gone with its screen", |set| {
+        !is_framing(set)
+    });
     assert_eq!(set.words(), ["Tap 1"], "the call still runs");
 }
 
