@@ -366,10 +366,7 @@ fn the_answers_stand_in_the_smallest_window(cx: &mut TestAppContext) {
     let deleted = bounds(ids::back_group("go"), cx);
     let restored = bounds(ids::back_group("change"), cx);
     assert!(deleted.top() < list.bottom(), "{deleted:?} {list:?}");
-    assert!(
-        deleted.bottom() <= restored.top(),
-        "what is deleted is told before what is restored"
-    );
+    assert!(deleted.bottom() <= restored.top(), "it is told first");
 }
 
 #[gpui_kit::test]
