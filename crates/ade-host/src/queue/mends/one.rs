@@ -212,6 +212,19 @@ mod tests {
     }
 
     #[test]
+    fn a_log_that_is_read_and_a_message_on_its_way_are_work() {
+        let now = time::now();
+        let mut red = mends("one", "failed", "one");
+        assert_eq!(red.need(now), Need::Nothing);
+        red.is_reading = true;
+        assert_eq!(red.need(now), Need::Works);
+        (red.is_reading, red.is_sending) = (false, true);
+        assert_eq!(red.need(now), Need::Works);
+        red.repair.why_off = Some(WhyOff::ThreeTries);
+        assert_eq!(red.need(now), Need::Nothing, "it was given up");
+    }
+
+    #[test]
     fn checks_and_a_push_are_not_waited_for_for_ever() {
         let begun = time::now();
         let after = |minutes| begun + TimeDelta::minutes(minutes);
