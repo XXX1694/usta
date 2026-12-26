@@ -1,5 +1,5 @@
 use ade_core::{AgentKind, GuestStart, TaskSession};
-use ade_host::launch::OF_THE_SESSION;
+use ade_host::launch::{NightPhone, OF_THE_SESSION};
 use ade_terminal::Command;
 use gpui_kit::App;
 
@@ -22,11 +22,15 @@ impl Terminals {
             command: Command::login_shell(self.shell()),
             directory: session.project_root.clone(),
         };
-        let tools = self.outfit(session.project_root.clone(), cx).kit.tools;
+        let folder = session.project_root.clone();
+        let tools = self
+            .outfit(folder.clone(), NightPhone::default(), cx)
+            .kit
+            .tools;
         let id = session.id.to_string();
         Some(GuestStart {
             guest,
-            folder: session.project_root.clone(),
+            folder,
             shell: self.shell().into(),
             conversation,
             tools: tools.map(|tools| tools.config.replace(OF_THE_SESSION, &id)),
