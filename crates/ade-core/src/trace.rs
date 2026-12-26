@@ -1,6 +1,10 @@
 mod card;
+mod nobody_asked;
 mod settled;
 mod told;
+
+pub use nobody_asked::{done_unasked, refused_by_claude};
+pub use settled::Settled;
 
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
@@ -15,14 +19,6 @@ use crate::proof::Ended;
 use crate::session::{GateStatus, Stage};
 use crate::time;
 use crate::toll::Toll;
-
-pub use settled::Settled;
-
-const REFUSED_BY_CLAUDE: &str = "denied-";
-
-pub fn refused_by_claude(call: &str) -> String {
-    format!("{REFUSED_BY_CLAUDE}{call}")
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -111,6 +107,7 @@ pub enum PermissionDecision {
     AllowInAuto,
     Deny,
     Cancelled,
+    NotAsked,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]

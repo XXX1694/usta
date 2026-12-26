@@ -1,15 +1,16 @@
 use std::ffi::OsString;
 use std::fmt;
 use std::os::unix::ffi::OsStringExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::Program;
+use super::{Program, is_runnable, places_to_look};
 use crate::lack::Lack;
 
 const ENV: &str = "/usr/bin/env";
 const APART: &str = "-0";
+const PATH: &str = "PATH";
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct Environment(Arc<[(OsString, OsString)]>);
@@ -31,6 +32,10 @@ impl Environment {
         Ok(Self::read(&told.printed))
     }
 
+    pub fn of_this_process() -> Self {
+        Self(std::env::vars_os().collect())
+    }
+
     fn read(told: &[u8]) -> Self {
         let named = told.split(|byte| *byte == 0).filter_map(|told| {
             let at = told.iter().position(|byte| *byte == b'=')?;
@@ -38,6 +43,21 @@ impl Environment {
             Some((word(&told[..at]), word(&told[at + 1..])))
         });
         Self(named.collect())
+    }
+
+    #[must_use]
+    pub fn only(&self, keeps: impl Fn(&str) -> bool) -> Self {
+        let kept = self.0.iter();
+        let kept = kept.filter(|(name, _)| keeps(&name.to_string_lossy()));
+        Self(kept.cloned().collect())
+    }
+
+    pub fn finds(&self, program: &str) -> Option<PathBuf> {
+        let path = self.0.iter().find(|(name, _)| name == PATH);
+        places_to_look(&[], path.map(|(_, path)| path.as_os_str()))
+            .into_iter()
+            .map(|folder| folder.join(program))
+            .find(|candidate| is_runnable(candidate))
     }
 
     pub(super) fn all(&self) -> impl Iterator<Item = (&OsString, &OsString)> {

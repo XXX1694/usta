@@ -13,7 +13,7 @@ use gpui_kit::{
 use super::SessionView;
 use super::choices::Modes;
 use super::controls::{Controls, Room};
-use super::{choices, composer_keys, goal, message_acts, notice, shelf, slash_list};
+use super::{choices, composer_keys, goal, guests, message_acts, notice, shelf, slash_list};
 use crate::cockpit::{SendBlock, Wait};
 use crate::emblem::emblem;
 use crate::motion::entering;
@@ -53,10 +53,12 @@ pub(super) fn composer(
     let folded = block == Some(SendBlock::CardOpen);
     let leans_in =
         view.leans_in || window.last_input_was_keyboard() || !view.has_nothing_to_say(cx);
+    let is_a_guest = session.agent == AgentKind::Acp;
     let hint = |ready: &'static str| match block {
         None => ready,
         Some(SendBlock::NotRunning) if takes => say::session::goes_when_session_runs(),
         Some(SendBlock::NotRunning) => say::session::agent_is_not_running(),
+        Some(SendBlock::NotHeard) if is_a_guest => say::guests::goes_when_it_is_ready(),
         Some(SendBlock::NotHeard) => say::session::goes_when_claude_code(),
         Some(SendBlock::CardOpen) => say::composer::answer_above_first(),
         Some(SendBlock::Asks) => say::session::goes_after_you_answer(),
@@ -81,7 +83,12 @@ pub(super) fn composer(
         .flex_shrink_1()
         .min_w_0()
         .gap(space::S0_5)
-        .child(whole(controls.plus(picks_mode, cx)))
+        .child(whole(match is_a_guest {
+            true => controls.plus_of_the_guest(cx),
+            false => controls.plus(picks_mode, cx),
+        }))
+        .children((is_a_guest && guests::wants_a_word(session)).then(|| guests::may_not_ask(cx)))
+        .children(controls.choices_of_the_guest(cx))
         .when(picks_mode, |row| {
             let modes = Modes {
                 offered: modes,
@@ -109,6 +116,7 @@ pub(super) fn composer(
             }
             (false, _) => Some(hint("").into()),
             (true, true) => None,
+            _ if stops_first && is_a_guest => Some(say::guests::it_stops_first().into()),
             _ if stops_first => Some(say::editing::stops_first().into()),
             (true, false) => later(view, session, can_send, cx),
         };
@@ -174,7 +182,7 @@ pub(super) fn composer(
                     .px(space::S1)
                     .children(begins(view, session, can_send, cx)),
             )
-            .when(!picks_mode, |row| {
+            .when(!session.talks_in_the_chat(), |row| {
                 row.child(
                     div()
                         .min_w_0()
@@ -205,7 +213,7 @@ fn begins(
     can_send: bool,
     cx: &Context<SessionView>,
 ) -> Option<AnyElement> {
-    let is_new = view.row_count() == 0 && session.agent == AgentKind::Claude;
+    let is_new = view.row_count() == 0 && session.talks_in_the_chat();
     let is_written = !view.composer.read(cx).value().trim().is_empty();
     (is_new && is_written && can_send).then(|| {
         let line = page::hint(say::session::enter_starts(), cx)

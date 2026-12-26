@@ -1,4 +1,4 @@
-use ade_core::{Cause, Limit, Trouble};
+use ade_core::{Cause, GuestTrouble, Limit, Trouble};
 use ade_words as say;
 use chrono::{DateTime, Utc};
 
@@ -22,6 +22,9 @@ pub enum Act {
     ShowTerminal,
     AnswerThere,
     OpenShell,
+    OpenTheGuest,
+    SeeChanges,
+    NewSession,
     OpenPage(&'static str),
     Repair(&'static str),
 }
@@ -46,6 +49,9 @@ impl Act {
             Act::ShowTerminal => say::trouble::show_terminal(),
             Act::AnswerThere => say::trouble::answer_in_terminal(),
             Act::OpenShell => say::trouble::open_terminal(),
+            Act::OpenTheGuest => say::guests::open_it_in_the_terminal(),
+            Act::SeeChanges => say::guests::see_the_changes(),
+            Act::NewSession => say::guests::new_session(),
             Act::OpenPage(USAGE) => say::trouble::open_usage_settings(),
             Act::OpenPage(ON_HOLD) => say::trouble::open_account_page(),
             Act::OpenPage(_) => say::trouble::open_billing(),
@@ -108,7 +114,12 @@ pub fn acts(trouble: &Trouble, now: DateTime<Utc>, case: Case) -> Acts {
             ..Acts::only(on)
         },
         Cause::Overloaded => Acts::only(on).and(Act::PickModel),
-        Cause::ServerFault | Cause::Offline | Cause::AnswerTooLong => Acts::only(on),
+        Cause::ServerFault
+        | Cause::Offline
+        | Cause::AnswerTooLong
+        | Cause::RanUnasked
+        | Cause::RanAnother
+        | Cause::OwnLimit => Acts::only(on),
         Cause::SignedOut | Cause::SignInExpired | Cause::AccountRefused => Acts::only(Act::SignIn),
         Cause::AccountOnHold => Acts::only(Act::OpenPage(ON_HOLD)).and(on),
         Cause::KeyRefused | Cause::CloudAccess => Acts::only(Act::OpenShell).and(on),
@@ -126,6 +137,8 @@ pub fn acts(trouble: &Trouble, now: DateTime<Utc>, case: Case) -> Acts {
         }
         Cause::FolderRefused | Cause::ConversationGone => Acts::only(Act::StartAgain),
         Cause::Crashed { .. } | Cause::Killed { .. } | Cause::Cut => Acts::only(going_on),
+        Cause::Guest(GuestTrouble::Closed { .. } | GuestTrouble::Deaf) => Acts::only(going_on),
+        Cause::Guest(_) => Acts::only(Act::StartAgain),
     }
 }
 

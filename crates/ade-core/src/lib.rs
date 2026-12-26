@@ -1,3 +1,4 @@
+mod abilities;
 pub mod activity;
 pub mod alone;
 pub mod asked;
@@ -18,6 +19,7 @@ pub mod forge;
 pub mod gist;
 pub mod given;
 pub mod guard;
+mod guest;
 pub mod handoff;
 pub mod ids;
 pub mod journal;
@@ -66,6 +68,7 @@ pub mod why;
 pub mod wire;
 pub mod wish;
 
+pub use abilities::{Abilities, Ability};
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use alone::{HELD_BY, ready_to_fork, starts_alone, takes_nothing_along};
 pub use asked::{Asked, AskedKind};
@@ -83,6 +86,10 @@ pub use demo::{
 pub use error::{StoreError, StoreTrouble};
 pub use fact::{Fact, Line};
 pub use forecast::{Expected, Forecast, PlanStep};
+pub use guest::{
+    Can, Guest, GuestAsk, GuestCommand, GuestStart, GuestTrouble, GuestWish, Setting,
+    SettingChoice, SettingKind,
+};
 pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{
     ActivityId, EventId, HandoffId, ProjectId, QueueTaskId, RoutineId, SessionId, TerminalId,
@@ -104,6 +111,7 @@ pub use prefs::{
 pub use private::is_private;
 pub use program::{
     Answer, Environment, Flow, Leash, Piece, Program, ProgramError, end_all_flows, find_program,
+    kill_group, leads_a_session,
 };
 pub use project::{Project, Surface, reordered};
 pub use proof::{
@@ -142,7 +150,7 @@ pub use toil::Toil;
 pub use toll::Toll;
 pub use trace::{
     BOARD, PermissionDecision, QuestionAnswer, Settled, ToolStatus, TraceEvent, TraceKind,
-    TracePayload, board_platform, refused_by_claude,
+    TracePayload, board_platform, done_unasked, refused_by_claude,
 };
 pub use trouble::{Cause, Limit, Trouble};
 pub use unsent::{Changing, Going, Unsent};

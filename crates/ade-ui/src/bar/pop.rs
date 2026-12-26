@@ -1,3 +1,4 @@
+use ade_core::Ability;
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -91,7 +92,10 @@ impl Bar {
                 bar.session
                     .update(cx, |session, cx| session.run_command(COMPACT, cx));
             }));
-        let may_go = self.cockpit.read(cx).send_block(cx).is_none();
+        let cockpit = self.cockpit.read(cx);
+        let session = cockpit.state().session(chat.id);
+        let compacts = session.is_some_and(|session| session.can(Ability::Compacts));
+        let may_go = compacts && cockpit.send_block(cx).is_none();
         let body = v_flex()
             .child(titled(title.into()))
             .child(quiet(context.tokens.clone().into(), cx));

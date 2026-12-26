@@ -18,6 +18,7 @@ name = "usta-host"
 path = "src/main.rs"
 
 [dependencies]
+ade-acp.workspace = true
 ade-bridge.workspace = true
 ade-core.workspace = true
 ade-devices.workspace = true

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, PlanUsage, Spent};
+use ade_core::{AgentStatus, BusEvent, Guest, PlanUsage, Spent};
 use ade_ui::cockpit::CenterView;
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
@@ -38,6 +38,33 @@ fn the_page_of_spending_names_the_project_the_model_and_the_session(cx: &mut Tes
             rows.iter()
                 .all(|row| window.try_find(row.clone()).is_some())
         })
+    });
+}
+
+#[gpui_kit::test]
+fn who_does_not_tell_its_price_is_named_once(cx: &mut TestAppContext) {
+    let kept = kept(0);
+    let guest = |title: &str, name: &str, prompt: &str| {
+        let mut known = session(&kept.project, title, AgentStatus::Idle);
+        known.prompt = prompt.to_owned();
+        known.with_guest(Guest::named(name.to_lowercase(), name))
+    };
+    let sessions = [
+        guest("Coupons", "Gemini CLI", "Add coupons"),
+        guest("Totals", "Gemini CLI", "Round the total"),
+        guest("New session", "Antigravity", ""),
+    ];
+    let known: Vec<_> = sessions.iter().collect();
+    let (shell, cx) = open(cx, &kept, &known);
+    cx.executor().allow_parking();
+    let cockpit = cockpit(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    wait_until(cx, "who is silent", |cx| {
+        frame(cx);
+        cx.update(|window, _| window.find_all(ids::usage_silent("Gemini CLI")).len() == 1)
+    });
+    cx.update(|window, _| {
+        assert!(window.try_find(ids::usage_silent("Antigravity")).is_none());
     });
 }
 

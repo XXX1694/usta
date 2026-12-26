@@ -80,7 +80,9 @@ pub fn told_to_the_lead(by_size: bool) -> &'static str {
 pub fn tab_line(claude: &str, session: &TaskSession, conversation: Conversation<'_>) -> String {
     match session.agent {
         AgentKind::Claude => launch_line(claude, session, conversation),
-        AgentKind::Codex | AgentKind::Shell => format!("exec {claude}{}", conversation.flags()),
+        AgentKind::Codex | AgentKind::Shell | AgentKind::Acp => {
+            format!("exec {claude}{}", conversation.flags())
+        }
     }
 }
 

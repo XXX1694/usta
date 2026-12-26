@@ -89,11 +89,14 @@ impl Staying {
     }
 
     fn adds(&mut self, session: &TaskSession, running: usize, has_its_agent: bool) {
-        if !has_its_agent || session.agent != AgentKind::Claude {
-            self.others += running;
-            return;
+        match session.agent {
+            AgentKind::Claude if has_its_agent => self.others += running - 1,
+            AgentKind::Acp if session.is_active() => self.others += running,
+            _ => {
+                self.others += running;
+                return;
+            }
         }
-        self.others += running - 1;
         match session.agent_status {
             AgentStatus::Working => {
                 self.working += 1;

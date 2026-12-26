@@ -1,3 +1,5 @@
+mod rests;
+
 use std::io;
 use std::pin::pin;
 use std::sync::Arc;
@@ -21,6 +23,7 @@ use crate::door::Door;
 use crate::falls::Fell;
 use crate::frame::{Frame, LONGEST_FROM_A_WINDOW};
 use crate::greeting::is_met;
+use crate::guests::Guests;
 use crate::lock::Lock;
 use crate::outbox::{Next, Outbox};
 use crate::phone::Phone;
@@ -48,6 +51,7 @@ struct Host {
     wants_to_stop: watch::Sender<Option<When>>,
     everyone: watch::Sender<Option<(Leaves, usize)>>,
     fell: Option<Fell>,
+    guests: Option<Arc<Guests>>,
 }
 
 pub async fn run(
@@ -103,9 +107,15 @@ pub async fn run_feeling(
     let fell = bridge
         .as_ref()
         .map(|it| Fell::with(it.falls(), windows.subscribe()));
+    let clerk = Clerk::sits_down(bus.clone(), place.store.clone(), grounds);
+    let guests = bridge.as_ref().map(|bridge| {
+        let seats = Arc::clone(&seats);
+        Guests::sit_down(&bus, bridge, &place.data, seats, clerk.errands())
+    });
     let host = Arc::new(Host {
         seats,
-        clerk: Clerk::sits_down(bus.clone(), place.store.clone(), grounds),
+        clerk,
+        guests,
         tools,
         known: Arc::new(Windows::on(bus)),
         windows,
@@ -143,7 +153,11 @@ pub async fn run_feeling(
     let lock = door.closes();
     drop(phone);
     host.clerk.lets_the_queue_rest().await;
-    let stopped = end_all(&host.seats).await;
+    let guests = match &host.guests {
+        Some(guests) => guests.all_leave().await,
+        None => 0,
+    };
+    let stopped = guests + end_all(&host.seats).await;
     if let Some(bridge) = bridge {
         bridge.ending().settles().await;
     }
@@ -199,42 +213,6 @@ async fn lets_in(host: Arc<Host>, mut stream: UnixStream) {
 }
 
 impl Host {
-    async fn is_told_to_stop(&self) {
-        let mut wants = self.wants_to_stop.subscribe();
-        loop {
-            let changed = self.seats.changes.notified();
-            let now = *wants.borrow_and_update();
-            match now {
-                Some(When::Now) => return,
-                Some(When::WhenIdle) if self.seats.live().is_empty() => return,
-                _ => {}
-            }
-            tokio::select! {
-                () = changed => {}
-                _ = wants.changed() => {}
-            }
-        }
-    }
-
-    async fn is_idle_for(&self, idle: Duration) {
-        let mut windows = self.windows.subscribe();
-        loop {
-            let changed = self.seats.changes.notified();
-            let is_empty = *windows.borrow_and_update() == 0 && !self.seats.is_anybody_left();
-            let anything = async {
-                tokio::select! {
-                    () = changed => {}
-                    _ = windows.changed() => {}
-                }
-            };
-            if !is_empty {
-                anything.await;
-            } else if timeout(idle, anything).await.is_err() {
-                return;
-            }
-        }
-    }
-
     fn welcome(&self, heard: u64, refused: Vec<u64>, ledger: LedgerIs) -> ToWindow {
         ToWindow::Welcome(Welcome {
             protocol: PROTOCOL,

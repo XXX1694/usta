@@ -75,6 +75,7 @@ impl SessionView {
             starts_with_a_word: matches!(along, Along::Here(_) | Along::Stayed(_)),
             raw: None,
             command: None,
+            to_copy: None,
         };
         Some(face(drawn, sheet, cx))
     }

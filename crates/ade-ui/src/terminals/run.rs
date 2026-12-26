@@ -11,6 +11,7 @@ pub use ade_host::launch::SETUP_TAB;
 
 pub const RUN_TAB: &str = "Run";
 pub const PUSH_TAB: &str = "Push";
+pub const AGENT_TAB: &str = "Agent";
 pub const SERVICES_TAB: &str = "Services";
 pub const SERVICE_SHELL_TAB: &str = "Service";
 

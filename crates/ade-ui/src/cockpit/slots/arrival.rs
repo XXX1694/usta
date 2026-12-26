@@ -1,4 +1,4 @@
-use ade_core::{AgentKind, SessionId};
+use ade_core::SessionId;
 use ade_words as say;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Context, FocusHandle, Window};
@@ -47,7 +47,7 @@ impl Cockpit {
         let is_a_chat = self
             .state
             .session(session)
-            .is_some_and(|known| known.agent == AgentKind::Claude);
+            .is_some_and(|known| known.talks_in_the_chat());
         if is_a_chat {
             let cockpit = cx.weak_entity();
             window.defer(cx, move |_, cx| {

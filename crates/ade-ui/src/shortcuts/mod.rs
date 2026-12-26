@@ -31,7 +31,7 @@ pub use areas::*;
 pub use bar::{ShowBar, ToggleBar};
 pub use beside::{CloseColumn, OpenBeside, PanelApart, ToTheLeft, ToTheRight};
 pub use code::*;
-pub use command::{Command, commands, every_command, the_palette, titled};
+pub use command::{Command, commands, commands_for, every_command, the_palette, titled};
 pub use ide::*;
 pub use lines::*;
 pub use menu::*;

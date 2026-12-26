@@ -94,7 +94,7 @@ impl Kit {
 
     pub fn starts(&self, session: &TaskSession) -> Command {
         match session.agent {
-            AgentKind::Shell => Command::login_shell(self.shell.as_str()),
+            AgentKind::Shell | AgentKind::Acp => Command::login_shell(self.shell.as_str()),
             AgentKind::Codex => {
                 Command::in_login_shell(self.shell.as_str(), format!("exec {CODEX}"))
             }

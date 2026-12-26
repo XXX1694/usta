@@ -299,6 +299,11 @@ impl Seats {
         held(&self.sessions).clone()
     }
 
+    pub(crate) fn also_has(&self, session: u32) {
+        held(&self.sessions).insert(session);
+        self.changes.notify_waiters();
+    }
+
     pub(crate) fn may_be_ended(&self, seat: &Seat) -> bool {
         self.forgets_the_gone();
         held(&self.sessions).contains(&seat.process())

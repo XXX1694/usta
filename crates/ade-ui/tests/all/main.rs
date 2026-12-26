@@ -121,6 +121,8 @@ mod given;
 mod goal_back;
 mod ground;
 mod grouping;
+mod guests;
+mod guests_chosen;
 mod hints;
 mod history;
 mod history_damage;
