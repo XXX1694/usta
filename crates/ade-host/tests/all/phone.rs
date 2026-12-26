@@ -309,9 +309,15 @@ async fn a_lost_phone_is_connected_again_by_a_new_command() {
     types(&mut yard, "it drops").await;
     let is_lost = |it: &TaskSession| matches!(it.phone.link, PhoneLink::Lost { .. });
     session_is(&mut yard, "the phone to be lost", is_lost).await;
+    types(&mut yard, "it goes on").await;
+    session_is(&mut yard, "another turn", |it| it.main_agent_works()).await;
+    let has_rested = |it: &TaskSession| !it.main_agent_works();
+    let rested = session_is(&mut yard, "its end", has_rested).await;
+    assert!(is_lost(&rested), "the old line of the talk revives nothing");
     is_linked(&mut yard, SECOND, chat).await;
     let heard = yard.read("heard");
-    assert_eq!(heard, "/remote-control\nit drops\n/remote-control\n");
+    let all = "/remote-control\nit drops\nit goes on\n/remote-control\n";
+    assert_eq!(heard, all);
 }
 
 #[tokio::test(flavor = "multi_thread")]

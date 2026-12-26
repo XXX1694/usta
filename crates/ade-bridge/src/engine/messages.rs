@@ -14,6 +14,7 @@ pub(super) struct Streaming {
     event: TraceEvent,
     parts: BTreeMap<u32, String>,
     whole: Option<String>,
+    is_past: bool,
 }
 
 impl Streaming {
@@ -24,6 +25,7 @@ impl Streaming {
             event,
             parts: BTreeMap::new(),
             whole: None,
+            is_past: false,
         }
     }
 
@@ -125,13 +127,18 @@ impl Live {
         }
     }
 
+    pub(super) fn leaves_what_was_said_behind(&mut self) {
+        if let Some(closed) = &mut self.closed {
+            closed.is_past = true;
+        }
+    }
+
     fn was_the_last_to_say(&self, words: &str) -> bool {
-        let began = self.session.turn_started_at;
         self.message.is_none()
             && self.closed.as_ref().is_some_and(|closed| {
                 closed.by.is_main()
                     && closed.message_id.is_some()
-                    && began.is_none_or(|began| closed.event.started_at >= began)
+                    && !closed.is_past
                     && closed.text().trim() == words
             })
     }

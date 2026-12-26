@@ -14,10 +14,13 @@ pub struct SlowDisk {
 
 impl SlowDisk {
     pub fn at(folder: &Path) -> Self {
-        let transcript = folder.join("transcript.jsonl");
+        Self::of(folder.join("transcript.jsonl"))
+    }
+
+    pub fn of(transcript: PathBuf) -> Self {
         let made = Command::new("/usr/bin/mkfifo").arg(&transcript).status();
         assert!(made.unwrap().success());
-        let spare = folder.join("spare");
+        let spare = transcript.with_file_name("spare");
         fs::hard_link(&transcript, &spare).unwrap();
         Self { transcript, spare }
     }

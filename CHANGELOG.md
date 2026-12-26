@@ -35,6 +35,11 @@
 - ⌘⇧A begins with the one that waits longest, and it goes on to changes and pull requests after the questions.
 - Claude Code no longer suggests a next message in the sessions Usta starts: nobody saw the suggestions, and each was a request on your plan.
 
+### Fixed
+
+- In a very large folder or on a slow disk the end of a command is no longer lost when Usta cannot look for secrets in time. The chat then hides what the command printed, the terminal has it all.
+- Home stays quick when many sessions work in one folder, and the window at rest costs less.
+
 ## 0.8.0-beta, 26 December 2026
 
 - **Your code, inside Usta.** The files of a project, tabs, search and replace, and an editor that loses no letter, beside the chat with the agent.
