@@ -193,6 +193,7 @@ impl NewSessionForm {
                         this.link = task_link::found_in(&written);
                         cx.default_global::<Written>().words = written;
                         this.look_for_an_issue(window, cx);
+                        this.name_the_branch(window, cx);
                         cx.notify();
                     }
                 },

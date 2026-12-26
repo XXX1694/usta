@@ -168,6 +168,7 @@ mod new_session_task;
 mod news;
 mod no_news;
 mod notice_above_a_feed;
+mod nowhere;
 mod one_filled;
 mod one_tick;
 mod other_agents;

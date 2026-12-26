@@ -10,6 +10,7 @@ use gpui_kit::{
     TestSupportExt, Window, div,
 };
 
+use super::aside::set_aside;
 use super::enter::needed;
 use super::message::{message, offers_the_request};
 use super::next::Foot;
@@ -362,6 +363,7 @@ pub(super) fn footer(
             .children(needs)
             .children(row)
             .children(request)
+            .children(set_aside(session.id, steps.view, cx))
             .children(buttons)
     })
 }

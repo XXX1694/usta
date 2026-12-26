@@ -311,7 +311,7 @@ fn what_others_make_appears_by_itself(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_file_opened_from_elsewhere_fills_every_folder_over_it(cx: &mut TestAppContext) {
-    let mut yard = yard(cx, &SHOP);
+    let yard = yard(cx, &SHOP);
     let total = yard.path("lib/basket/total.dart");
     let cockpit = yard
         .shell

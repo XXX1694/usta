@@ -1,6 +1,5 @@
 mod nowhere;
 mod ours;
-mod stays_here;
 mod subject;
 mod view;
 
@@ -35,6 +34,7 @@ pub(super) struct Tracked {
 pub(super) struct Gits {
     pub(super) roots: HashMap<PathBuf, Tracked>,
     ours: HashSet<PathBuf>,
+    along: HashSet<PathBuf>,
     nowhere: nowhere::Nowhere,
 }
 
@@ -232,7 +232,14 @@ impl Cockpit {
         }
         tracked.loading = true;
         let folder = root.to_owned();
-        let read = cx.background_spawn(async move { GitView::read(&folder) });
+        let own = self.configs_to_set_aside(root);
+        let read = cx.background_spawn(async move {
+            let view = GitView::read(&folder)?;
+            Ok(match own {
+                Some(own) => view.without_the_configs_of(&own),
+                None => view,
+            })
+        });
         let root = root.to_owned();
         cx.spawn(async move |this, cx| {
             let read = read.await;
@@ -275,8 +282,8 @@ impl Cockpit {
                     cx.notify();
                     self.read_the_proofs(root, cx);
                     self.looks_who_wrote_the_config(root, cx);
-                    self.looks_what_was_sent_nowhere(root, cx);
                 }
+                self.looks_what_was_sent_nowhere(root, cx);
                 if grew {
                     self.files_were_added(root, cx);
                 }
