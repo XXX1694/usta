@@ -2,14 +2,14 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use ade_core::SessionId;
-use ade_git::ChangeKind;
+use ade_git::{ChangeKind, GitError};
 use ade_project::{CONFIG_FILE, OwnConfigs};
 use gpui_kit::{AppContext as _, Context};
 
 use super::GitView;
 use crate::cockpit::Cockpit;
 
-pub(super) fn is_a_config(path: &str) -> bool {
+fn is_a_config(path: &str) -> bool {
     Path::new(path).ends_with(CONFIG_FILE)
 }
 
@@ -20,7 +20,7 @@ impl GitView {
         known.find(|path| is_a_config(path) && !is_listed(path))
     }
 
-    pub(super) fn without_the_configs_of(mut self, own: &OwnConfigs) -> Self {
+    fn without_the_configs_of(mut self, own: &OwnConfigs) -> Self {
         let root = self.snapshot.root.clone();
         self.files.retain(|file| {
             let is_new = file.kind == ChangeKind::Untracked && !file.staged;
@@ -31,9 +31,23 @@ impl GitView {
 }
 
 impl Cockpit {
-    pub(super) fn configs_to_set_aside(&self, root: &Path) -> Option<OwnConfigs> {
+    fn configs_to_set_aside(&self, root: &Path) -> Option<OwnConfigs> {
         let home = self.home()?;
         (!self.gits.along.contains(root)).then(|| OwnConfigs::at(&home))
+    }
+
+    pub(super) fn reading_of(
+        &self,
+        root: &Path,
+    ) -> impl FnOnce() -> Result<GitView, GitError> + Send + use<> {
+        let (folder, own) = (root.to_owned(), self.configs_to_set_aside(root));
+        move || {
+            let view = GitView::read(&folder)?;
+            Ok(match own {
+                Some(own) => view.without_the_configs_of(&own),
+                None => view,
+            })
+        }
     }
 
     pub fn takes_the_config_along(&mut self, session: SessionId, cx: &mut Context<Self>) {

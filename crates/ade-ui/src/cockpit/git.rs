@@ -231,15 +231,8 @@ impl Cockpit {
             return;
         }
         tracked.loading = true;
-        let folder = root.to_owned();
-        let own = self.configs_to_set_aside(root);
-        let read = cx.background_spawn(async move {
-            let view = GitView::read(&folder)?;
-            Ok(match own {
-                Some(own) => view.without_the_configs_of(&own),
-                None => view,
-            })
-        });
+        let reads = self.reading_of(root);
+        let read = cx.background_spawn(async move { reads() });
         let root = root.to_owned();
         cx.spawn(async move |this, cx| {
             let read = read.await;

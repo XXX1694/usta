@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use ade_core::forge::{Kind, Repo};
 use ade_git::{FolderCommand, GitError, Snag};
+use ade_words as say;
 
 use super::Doing;
 use crate::fault::Mend;
@@ -61,6 +62,13 @@ impl Around {
                 GitError::Untrusted(commands) => commands.clone(),
                 _ => Vec::new(),
             },
+        }
+    }
+
+    pub(super) fn how_to_sign_in(&self) -> fn() -> &'static str {
+        match self.signs_in.is_some() {
+            true => say::fault::github_takes_no_password,
+            false => say::fault::push_once_in_terminal,
         }
     }
 

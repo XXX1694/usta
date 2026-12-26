@@ -58,17 +58,20 @@ pub(super) fn before_merging(
         let told = SharedString::from(told);
         let base = found.base.clone();
         let adds = Button::new(ids::PR_ADD_MINE)
-            .label(say::pr::add_mine())
+            .label(say::panel::take_it_along())
+            .accessibility_label(say::pr::add_mine())
             .word(cx.theme().foreground, cx)
-            .ml(-press::PAD)
+            .flex_none()
+            .mr(-press::PAD)
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.adds_mine(session, base.clone(), cx);
             }));
-        v_flex()
+        h_flex()
             .id(ids::PR_WITHOUT_MINE)
             .aria_label(told.clone())
-            .child(plain(told))
-            .child(h_flex().child(adds))
+            .gap(space::S3)
+            .child(div().flex_1().min_w_0().child(plain(told)))
+            .child(adds)
             .test_support()
     });
     let has_any = comments.is_some() || mine.is_some();

@@ -4,7 +4,7 @@ use ade_core::ProjectId;
 use ade_host::copies::branch_named_by;
 use gpui_kit::{App, Context, Window};
 
-use super::{NewSessionForm, Place};
+use super::{NewSessionForm, Place, Written, task_link};
 use crate::cockpit::Worktrees;
 use crate::layout_memory;
 
@@ -42,6 +42,19 @@ impl NewSessionForm {
         let free = self.worktrees(cx)?.free_branch.clone()?;
         let task = self.whole_task(cx).unwrap_or_default();
         Some(branch_named_by(&task).unwrap_or(free))
+    }
+
+    pub(super) fn has_written(
+        &mut self,
+        words: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.link = task_link::found_in(&words);
+        cx.default_global::<Written>().words = words;
+        self.look_for_an_issue(window, cx);
+        self.name_the_branch(window, cx);
+        cx.notify();
     }
 
     pub(super) fn name_the_branch(&mut self, window: &mut Window, cx: &mut Context<Self>) {

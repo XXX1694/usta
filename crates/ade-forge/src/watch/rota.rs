@@ -1,3 +1,5 @@
+mod after_a_push;
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
@@ -12,7 +14,6 @@ use crate::door::{Marks, Read};
 
 const MOST_AT_ONCE: usize = 2;
 const MOST_PRS: usize = 20;
-const AFTER_A_PUSH: [i64; 2] = [5, 30];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Place {
@@ -163,35 +164,6 @@ impl Rota {
         self.prs.entry(id.clone()).or_default();
         self.forget_the_rest();
         self.news_of(&id, |other| other == session)
-    }
-
-    pub fn pushed(&mut self, session: SessionId, now: DateTime<Utc>) {
-        let Some(looked) = self.sessions.get_mut(&session) else {
-            return;
-        };
-        looked.place.is_pushed = true;
-        let watched = looked.pr.as_ref().and_then(|id| self.prs.get_mut(id));
-        match watched.filter(|watched| !watched.is_over()) {
-            Some(watched) => watched.soon = in_seconds(now, &AFTER_A_PUSH),
-            None => looked.seeks = in_seconds(now, &AFTER_A_PUSH),
-        }
-    }
-
-    pub fn waits_for_new_checks(
-        &mut self,
-        session: SessionId,
-        head: &str,
-        now: DateTime<Utc>,
-    ) -> Vec<News> {
-        let looked = self.sessions.get(&session);
-        let Some(id) = looked.and_then(|looked| looked.pr.clone()) else {
-            return Vec::new();
-        };
-        let watched = self.prs.get_mut(&id);
-        match watched.is_some_and(|watched| watched.waits_for_new_checks(head, now)) {
-            true => self.news_of(&id, |_| true),
-            false => Vec::new(),
-        }
     }
 
     pub fn again(&mut self, session: SessionId, now: DateTime<Utc>) {

@@ -5,6 +5,7 @@ use crate::error::GitError;
 use crate::repo;
 use crate::run::Git;
 
+const ITS_TREE: &str = "^{tree}";
 const HERE_AND_THERE: [&str; 2] = ["refs/heads", "refs/remotes/origin"];
 
 pub fn commits_sent_nowhere(root: &Path, base: &str) -> Result<usize, GitError> {
@@ -44,7 +45,7 @@ fn brings_nothing(
 ) -> Result<bool, GitError> {
     let common = repo::common_dir(repo)?;
     let merged = Room::beside(root, &common)?.merged(ours, theirs)?;
-    let there = format!("{theirs}^{{tree}}");
+    let there = [theirs, ITS_TREE].concat();
     let there = Git::at(root).text(&["rev-parse", &there])?;
     Ok(merged.clashes.is_empty() && merged.tree == there.trim())
 }

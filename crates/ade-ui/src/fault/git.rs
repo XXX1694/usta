@@ -136,18 +136,12 @@ fn about_snag(snag: Snag, doing: &Doing, around: Around) -> Fault {
             say::fault::somebody_pushed_to_this,
         )
         .maybe(doing.gets_them()),
-        Snag::SignIn if around.signs_in.is_some() => fault(
-            IconName::KeyRound,
-            say::fault::server_does_not_know,
-            say::fault::github_takes_no_password,
-        )
-        .maybe(around.signs_in),
         Snag::SignIn => fault(
             IconName::KeyRound,
             say::fault::server_does_not_know,
-            say::fault::push_once_in_terminal,
+            around.how_to_sign_in(),
         )
-        .maybe(doing.pushes_by_hand())
+        .maybe(around.signs_in.clone().or(doing.pushes_by_hand()))
         .maybe_also(around.corrects_if_new(doing)),
         Snag::NoAccess => fault(
             IconName::Lock,
