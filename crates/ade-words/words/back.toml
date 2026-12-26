@@ -138,13 +138,13 @@ ru = "Возвращает"
 
 [went]
 with = ["at"]
-en = "Files are as they were at {at}."
+en = "Files are back to {at}."
 ru = "Файлы такие, как в {at}."
 
 [mine_left]
 with = ["n"]
-en = "{n} of yours were left alone."
-ru = "Ваши {n} не тронуты."
+en = "Yours are kept: {n}."
+ru = "Ваши целы: {n}."
 
 [before_the_return]
 en = "Before the files went back"

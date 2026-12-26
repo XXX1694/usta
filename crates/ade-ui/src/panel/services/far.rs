@@ -131,7 +131,7 @@ impl ServicesView {
         let words = h_flex()
             .flex_1()
             .min_w_0()
-            .gap(space::S3)
+            .gap(space::S2)
             .child(
                 div()
                     .flex_none()
