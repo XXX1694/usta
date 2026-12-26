@@ -44,6 +44,7 @@ pub struct WorkLine {
     pub(super) lay: Option<Lay>,
     pub(super) back: usize,
     pub(super) here: Option<EventId>,
+    pub(super) went: Option<EventId>,
     pub(super) pointed: Option<Pixels>,
     pub(super) pressed: Option<Press>,
     pub(super) tells: bool,
@@ -70,6 +71,7 @@ impl WorkLine {
             lay: None,
             back: 0,
             here: None,
+            went: None,
             pointed: None,
             pressed: None,
             tells: false,
@@ -112,6 +114,11 @@ impl WorkLine {
         Some((said, at + 1, line.requests().len()))
     }
 
+    fn place_it_went_to(&self, cx: &App) -> Option<usize> {
+        let (_, line) = self.subject(cx)?;
+        line.place_of(self.went?)
+    }
+
     pub(crate) fn takes_a_key(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
         let Some((_, line)) = self.subject(cx) else {
             return false;
@@ -132,6 +139,7 @@ impl WorkLine {
             _ => return false,
         };
         self.here = line.requests().get(to).map(|request| request.id);
+        self.went = None;
         self.brings_into_sight(to, last + 1);
         cx.notify();
         true
@@ -236,7 +244,7 @@ impl Render for WorkLine {
         if self.shown != session {
             self.shown = session;
             (self.here, self.pointed, self.pressed) = (None, None, None);
-            (self.back, self.tells) = (0, false);
+            (self.back, self.tells, self.went) = (0, false, None);
         }
         let count = drawn.marks.len();
         self.back = self.back.min(count - 1);
@@ -250,7 +258,8 @@ impl Render for WorkLine {
             Some(Spot::Earlier | Spot::Later) => None,
             None => here.filter(|_| by_key),
         };
-        let tells = by_key || self.tells && self.pointed.is_some();
+        let stands_there = lit.is_some() && lit == self.place_it_went_to(cx);
+        let tells = !stands_there && (by_key || self.tells && self.pointed.is_some());
         let plate = tells.then(|| self.plate(lit, wide, cx)).flatten();
         let Some(id) = session else {
             return div().into_any_element();

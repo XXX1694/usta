@@ -228,6 +228,7 @@ impl SessionView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let keys = (!self.is_behind()).then(|| self.feed_keys(cx));
+        let is_cut = self.scrolled_under(session) && !self.has_a_line(session.id, cx);
         div()
             .id(ids::SESSION_TIMELINE)
             .relative()
@@ -245,9 +246,7 @@ impl SessionView {
                 cx.entity(),
             ))
             .child(edge::clean_start(sheet, cx))
-            .when(self.scrolled_under(session), |feed| {
-                feed.child(column_head::edge(cx).top_0())
-            })
+            .when(is_cut, |feed| feed.child(column_head::edge(cx).top_0()))
             .when(!self.follows_the_end(), |feed| {
                 feed.child(column_head::edge(cx).bottom_0())
             })

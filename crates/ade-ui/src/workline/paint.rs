@@ -62,8 +62,9 @@ impl Pen<'_> {
         self.line(x - wide / 2., x + wide / 2., high, ink);
     }
 
-    fn under(&mut self, x: Pixels, (wide, high): (Pixels, Pixels), ink: Hsla) {
-        let corner = point(self.left + x - wide / 2., self.axis);
+    fn under(&mut self, x: Pixels, below: Pixels, ink: Hsla) {
+        let (wide, high) = (token::COMMIT_WIDE, token::COMMIT_HIGH);
+        let corner = point(self.left + x - wide / 2., self.axis + below);
         let bar = Bounds::new(corner, size(wide, high));
         self.window.paint_quad(fill(bar, ink));
     }
@@ -178,8 +179,12 @@ pub(crate) fn paint(
             }
         }
         if mark.has_a_commit {
-            let side = (token::COMMIT_WIDE, token::COMMIT_HIGH);
-            pen.under(x + lay.cell() / 2., side, theme.foreground.opacity(shown));
+            let sign = match mark.sign {
+                Sign::Fell => token::FELL_HIGH,
+                _ => token::PASSED,
+            };
+            let below = sign / 2. + token::COMMIT_UNDER;
+            pen.under(x, below, theme.foreground.opacity(shown));
         }
         let turns = if at == ends { moves.turns } else { 1. };
         let ink = |ink: Hsla| ink.opacity(shown * turns);

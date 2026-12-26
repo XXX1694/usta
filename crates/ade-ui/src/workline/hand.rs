@@ -21,7 +21,7 @@ impl WorkLine {
                 at: request.at,
                 is_led,
             };
-            self.here = Some(request.id);
+            (self.here, self.went) = (Some(request.id), Some(request.id));
             cx.emit(goes);
         }
         cx.notify();
@@ -43,6 +43,7 @@ impl WorkLine {
         let before = self.spot();
         self.pointed = Some(position.x - self.corner.get().x);
         if self.spot() != before {
+            self.went = None;
             cx.notify();
         }
     }
@@ -115,7 +116,11 @@ impl WorkLine {
     fn goes_to(&mut self, spot: Option<Spot>, is_led: bool, cx: &mut Context<Self>) {
         match spot {
             Some(Spot::Request(at)) => self.goes(at, is_led, cx),
-            Some(Spot::End) => cx.emit(Goes::ToTheEnd),
+            Some(Spot::End) => {
+                let line = self.subject(cx).map(|(_, line)| line.requests());
+                self.went = line.and_then(|all| all.last()).map(|request| request.id);
+                cx.emit(Goes::ToTheEnd);
+            }
             Some(spot) if !is_led => self.turns_the_page(spot),
             _ => {}
         }

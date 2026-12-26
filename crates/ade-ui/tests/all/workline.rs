@@ -164,6 +164,8 @@ fn the_chat_goes_with_the_pointer(cx: &mut TestAppContext) {
         cx.simulate_mouse_move(at, MouseButton::Left, none);
         frame(cx);
         assert!(is_at_the_top(requests[request], cx), "led to {request}");
+        live_for(TOLD_AFTER, cx);
+        assert!(bounds(cx, ids::LINE_TOLD).is_none(), "the chat tells it");
     }
     let at = place(&chat.shell, 0, cx) + point(px(0.), px(60.));
     cx.simulate_mouse_up(at, MouseButton::Left, none);
@@ -215,6 +217,7 @@ fn the_line_is_one_stop_of_the_keyboard(cx: &mut TestAppContext) {
     assert!(bounds(cx, ids::LINE_TOLD).is_some());
     press(cx, "enter");
     assert!(is_at_the_top(requests[3], cx));
+    assert!(bounds(cx, ids::LINE_TOLD).is_none(), "the chat tells it");
     press(cx, "home");
     press(cx, "enter");
     assert!(is_at_the_top(requests[0], cx));
