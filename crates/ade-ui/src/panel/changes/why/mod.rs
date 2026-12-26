@@ -10,7 +10,7 @@ use ade_git::why::Group;
 use ade_words as say;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Task, Window, div};
+use gpui_kit::{AnyElement, App, Context, Task, TestSupportExt, Window, div};
 
 pub(super) use facts::facts;
 
@@ -144,7 +144,7 @@ pub(super) fn changes(panel: &Panel, session: SessionId, cx: &Context<Panel>) ->
         this.update(cx, |panel, cx| panel.sorts_changes(session, *at == 1, cx));
     };
     let segments = [say::why::by_files(), say::why::by_messages()].map(Segment::new);
-    let switch = segmented(ids::WHY_SWITCH, segments, usize::from(is_sorted), pick, cx);
+    let switch = segmented(ids::WHY_TABS, segments, usize::from(is_sorted), pick, cx);
     let body = match is_sorted {
         true => groups::groups(panel, session, cx),
         false => files(cx),
@@ -153,12 +153,14 @@ pub(super) fn changes(panel: &Panel, session: SessionId, cx: &Context<Panel>) ->
         .size_full()
         .child(
             div()
+                .id(ids::WHY_SWITCH)
                 .flex_none()
                 .px(space::S5)
                 .h(size::ROW_LG)
                 .flex()
                 .items_center()
-                .child(switch),
+                .child(switch)
+                .test_support(),
         )
         .child(div().flex_1().min_h_0().child(body))
         .into_any_element()

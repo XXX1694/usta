@@ -3,6 +3,7 @@ mod env;
 mod file;
 mod found;
 mod give;
+mod meets;
 mod record;
 mod server;
 mod written;
@@ -12,6 +13,7 @@ use ade_core::{Base, Lack};
 pub use self::env::{Env, NotKnown, bases_named_in, env_of_a_copy};
 pub use self::found::Found;
 pub use self::give::{Bases, Work, given_in};
+pub use self::meets::{Met, bases_met_in};
 use self::record::Record;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

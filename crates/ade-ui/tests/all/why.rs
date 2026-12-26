@@ -11,7 +11,7 @@ use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
 
 use crate::support::review::{Desk, FILE, desk};
 use crate::support::settings::click;
-use crate::support::{feed, open, trace, wait_until};
+use crate::support::{feed, frame, open, trace, wait_until};
 
 struct Talk<'a> {
     desk: &'a Desk,
@@ -148,10 +148,9 @@ fn the_changes_are_told_by_messages_and_by_files_again(cx: &mut TestAppContext) 
     talk.turn("Add a total", ("line 20", "a total"), true, cx);
     wait_until(cx, "the switch", |cx| sees(ids::WHY_SWITCH, cx));
     let sorts = |by_messages: bool, cx: &mut VisualTestContext| {
-        let panel = shell.read_with(cx, |shell, _| shell.panel().clone());
-        panel.update(cx, |panel, cx| {
-            panel.sorts_changes(desk.session, by_messages, cx);
-        });
+        let tab = usize::from(by_messages);
+        cx.update(|window, cx| window.within(ids::WHY_TABS).click(tab, cx));
+        frame(cx);
     };
     sorts(true, cx);
     wait_until(cx, "both groups", |cx| {

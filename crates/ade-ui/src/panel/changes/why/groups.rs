@@ -18,6 +18,7 @@ const MOST_FILES: usize = 40;
 fn told(reason: &Reason) -> (String, Option<String>) {
     match reason {
         Reason::Message(message) => (message.note.clone(), Some(hour(message.taken_at))),
+        Reason::Meanwhile(message) => (say::why::meanwhile(&message.note), None),
         Reason::Person(Some(message)) => (say::why::by_you_after(&message.note), None),
         Reason::Person(None) => (say::why::by_you().to_owned(), None),
         Reason::Before => (say::why::was_here().to_owned(), None),
