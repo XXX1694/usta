@@ -1,11 +1,12 @@
 use ade_core::{Begins, ProjectId, SessionId};
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::{App, Context, Window};
+use gpui_kit::{App, Context, Entity, Window};
 
 use super::place::remember_the_place;
 use super::{NewSessionForm, Place, Written};
 use crate::cockpit::{Availability, SlotStart};
 use crate::session::opens_a_chapter;
+use crate::tokens::waits;
 use crate::{demo, flight};
 
 #[derive(Clone, Copy)]
@@ -13,6 +14,27 @@ pub(super) struct Coming {
     project: ProjectId,
     session: SessionId,
     takes_the_task: bool,
+}
+
+pub(super) fn by_itself(form: &Entity<NewSessionForm>, window: &Window, cx: &App) {
+    if !demo::is_waiting(cx) {
+        return;
+    }
+    let given = form.read(cx).written_task(cx);
+    let form = form.downgrade();
+    window
+        .spawn(cx, async move |cx| {
+            cx.background_executor()
+                .timer(waits::DEMO_BEGINS_BY_ITSELF)
+                .await;
+            let begins = |form: &mut NewSessionForm, window: &mut Window, cx: &mut Context<_>| {
+                if demo::is_waiting(cx) && form.written_task(cx) == given {
+                    form.start(window, cx);
+                }
+            };
+            form.update_in(cx, begins).ok();
+        })
+        .detach();
 }
 
 impl NewSessionForm {

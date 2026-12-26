@@ -1,5 +1,6 @@
-use ade_core::{BusEvent, BusRecv, EventBus, MINUTE_TASK, SessionId, Shows, Staged, minute, time};
+use ade_core::{BusEvent, BusRecv, EventBus, SessionId, Shows, Staged, minute, time};
 use ade_mcp::Toolbox;
+use ade_words as say;
 use gpui_kit::{App, Context, Entity, Window};
 
 use super::git::{Made, made_of};
@@ -56,7 +57,7 @@ pub fn begin(
     window.defer(cx, move |window, cx| {
         let project = cockpit.read(cx).state().projects().get(FIRST_PROJECT);
         let project = project.map(|project| project.id);
-        new_session::open_with(&cockpit, project, MINUTE_TASK, window, cx);
+        new_session::open_with(&cockpit, project, say::demo::minute_task(), window, cx);
     });
 }
 

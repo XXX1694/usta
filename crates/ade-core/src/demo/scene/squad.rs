@@ -38,13 +38,14 @@ impl Teller {
 
     pub(super) fn hires(&mut self, by: Who, hire: &'static Hire) {
         let agent = hire.role.to_lowercase();
-        let mut input = json!({ "description": hire.task, "subagent_type": agent });
+        let task = in_the_tongue(hire.task);
+        let mut input = json!({ "description": task, "subagent_type": agent });
         if let Some(name) = hire.name {
             input["name"] = name.into();
         }
         let output = json!({ "isAsync": true, "status": "async_launched", "agentId": hire.id });
         let launch = self
-            .told_by(by, TraceKind::Subagent, hire.task)
+            .told_by(by, TraceKind::Subagent, task)
             .with_payload(TracePayload::Tool {
                 tool: "Agent".to_owned(),
                 input,
@@ -118,7 +119,7 @@ impl Teller {
         let agent = row.agent_id.clone();
         let report = row.with_payload(TracePayload::Report {
             agent,
-            text: text.trim_end().to_owned(),
+            text: in_the_tongue(text.trim_end()).to_owned(),
             under: None,
             toll: Some(Toll {
                 tokens,
