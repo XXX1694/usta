@@ -28,6 +28,7 @@ mod raised;
 mod routines;
 mod safe;
 mod said;
+mod same_copy;
 mod stopped;
 mod survives;
 mod tools;

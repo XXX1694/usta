@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use ade_core::{
     BusEvent, DraftRefused, Morning, QueueAsk, QueueDo, QueueReason, QueueRules, QueueStep,
-    QueueTaskId, QueuedTask, Routine, RoutineId, SessionId, TaskAfter,
+    QueueTaskId, QueuedTask, Routine, RoutineId, SessionId, TaskAfter, keep_their_copies,
 };
 use ade_host::Link;
 use ade_host::wire::Outfit;
@@ -117,8 +117,7 @@ impl Queued {
     }
 
     pub(super) fn keep_their_copies(&self) -> impl Iterator<Item = SessionId> {
-        let held = self.tasks.iter().filter(|task| task.holds_its_copy());
-        held.filter_map(|task| task.session_id)
+        keep_their_copies(&self.tasks).into_iter()
     }
 
     pub(crate) fn hears(&mut self, event: &BusEvent) -> bool {

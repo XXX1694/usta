@@ -1,3 +1,4 @@
+use std::os::unix::fs::symlink;
 use std::path::Path;
 
 use ade_services::{Given, env_of_a_copy};
@@ -162,6 +163,25 @@ fn a_file_of_a_folder_that_came_along_gives_way_until_somebody_touched_it() {
         assert_eq!(given.troubles.is_empty(), later == 0, "{given:?}");
         let names = if later == 0 { ["Aral"] } else { ["Balkhash"] };
         assert_eq!(ships(&harbor.own()), names);
+    }
+}
+
+#[test]
+fn a_link_is_no_data_and_never_leads_to_the_common_base() {
+    let harbor = Harbor::with_a_common_base();
+    let common = harbor.shop.root.join(FILE);
+    let is_a_link = || fs::symlink_metadata(harbor.own()).unwrap().is_symlink();
+    for work in ["one", "one", "two"] {
+        if harbor.own().exists() {
+            fs::remove_file(harbor.own()).unwrap();
+        }
+        symlink(&common, harbor.own()).unwrap();
+        let given = harbor.gives(true, work);
+        assert_eq!((given.files.len(), given.troubles), (1, Vec::new()));
+        assert!(!is_a_link(), "{work}");
+        puts(&harbor.own(), "Tengiz");
+        assert_eq!(ships(&harbor.own()), ["Aral", "Tengiz"]);
+        assert_eq!(ships(&common), ["Aral"], "the agent writes to its own");
     }
 }
 

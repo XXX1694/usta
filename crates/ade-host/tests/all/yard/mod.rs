@@ -147,6 +147,18 @@ $more"
     hook notify Interrupt ',"source":"user","reason":"permission_denied"'
     continue
     ;;
+  *delegates*)
+    helper='"tool_name":"Agent","tool_use_id":"t5","tool_input":{"description":"Look","subagent_type":"general-purpose","run_in_background":true}'
+    hook notify PreToolUse ",$helper"
+    hook notify PostToolUse ",$helper,\"tool_response\":{\"isAsync\":true,\"status\":\"async_launched\",\"agentId\":\"a1\"}"
+    while [ ! -e '@ROOT@/stop' ]; do sleep 0.05; done
+    hook notify Interrupt ',"source":"user","reason":"stop"'
+    while [ ! -e '@ROOT@/helped' ]; do sleep 0.05; done
+    hook notify SubagentStop ',"agent_id":"a1","agent_type":"general-purpose","last_assistant_message":"Looked"'
+    hook notify UserPromptSubmit ',"prompt":"<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n<summary>Looked</summary>\n</task-notification>"'
+    hook ask Stop ',"last_assistant_message":"The helper is done"' > /dev/null
+    continue
+    ;;
   *weakens*) echo weak > tests/total_test.txt ;;
   *costs*) costs 0.5 ;;
   *pushes*)

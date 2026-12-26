@@ -293,6 +293,35 @@ fn a_pool_is_found_only_after_it_was_made() {
 }
 
 #[test]
+fn a_slot_goes_from_one_session_to_the_next_with_everything_in_it() {
+    let repo = project();
+    let pool = pool(&repo, 2);
+    let slot = pool.acquire("session-a", "usta/a", "main", &[]).unwrap();
+    commit_in(&slot, "feature.txt", "feature\n", "Add the feature");
+    support::write(&slot.path, "shared.txt", b"half done\n");
+    support::write(&slot.path, "new.txt", b"nobody added it\n");
+
+    let strangers = ["session-c".to_owned()];
+    assert_eq!(pool.hands_over(1, &strangers, "session-b").unwrap(), None);
+    let from = ["session-c".to_owned(), "session-a".to_owned()];
+    let given = pool.hands_over(1, &from, "session-b").unwrap().unwrap();
+    assert_eq!(given.path, slot.path);
+    assert_eq!(given.holder.as_deref(), Some("session-b"));
+    assert_eq!(given.branch.as_deref(), Some("usta/a"));
+    assert_eq!((given.ahead, given.dirty), (1, true));
+    let read = |name: &str| fs::read_to_string(slot.path.join(name)).unwrap();
+    assert_eq!(read("shared.txt"), "half done\n");
+    assert_eq!(read("new.txt"), "nobody added it\n");
+
+    let back = pool.reacquire(1, "session-b", "usta/a", "main").unwrap();
+    assert_eq!(back.holder.as_deref(), Some("session-b"));
+    assert!(matches!(
+        pool.reacquire(1, "session-a", "usta/a", "main"),
+        Err(GitError::SlotTaken(1))
+    ));
+}
+
+#[test]
 fn a_session_gets_its_own_slot_back_unless_another_took_it() {
     let repo = project();
     let pool = pool(&repo, 2);

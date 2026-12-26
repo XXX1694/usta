@@ -137,6 +137,7 @@ impl Live {
         merged.cleared_at = ours.cleared_at.max(heard.cleared_at);
         merged.counts_from = ours.counts_from.max(heard.counts_from);
         merged.turn_started_at = ours.turn_started_at;
+        merged.stopped_at = ours.stopped_at;
         merged.waits_for_subagents = ours.waits_for_subagents;
         merged.phone = learned(heard, ours);
         merged.goal_end = ours.goal_end.or(heard.goal_end);
