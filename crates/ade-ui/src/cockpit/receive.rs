@@ -17,6 +17,7 @@ impl Cockpit {
         );
         self.looks_at_the_front();
         let mut lagged = false;
+        let were_at_work = self.who_is_at_work();
         for message in &batch {
             match message {
                 BusRecv::Event(event) => self.state.apply(event, &mut changes),
@@ -46,6 +47,7 @@ impl Cockpit {
         self.follow_edits(&batch, now(cx));
         self.hear_the_lines(&batch, cx);
         self.hear_proofs(&batch);
+        self.waits_for_proofs(&were_at_work, cx);
         self.hear_what_is_beside(&batch, cx);
         self.hear_prs(&batch, cx);
         self.hear_commits(&batch);

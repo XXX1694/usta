@@ -5,6 +5,7 @@ mod one_word;
 mod stands;
 mod still;
 mod still_session;
+mod settles;
 mod takes_over;
 mod unsent;
 mod watched;

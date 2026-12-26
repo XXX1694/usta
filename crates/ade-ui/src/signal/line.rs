@@ -367,6 +367,8 @@ pub fn line(session: &TaskSession, around: &Around, now: DateTime<Utc>) -> Line 
         told(mood.sign(), words)
     } else if !session.talks_in_the_chat() && status != AgentStatus::ReadyForReview {
         return silent(Sign::NotStarted);
+    } else if around.awaits_its_proof {
+        told(Sign::Works(Toil::Thinks), say::signal::thinking())
     } else {
         rests(session, around)
     };
