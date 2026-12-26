@@ -33,12 +33,12 @@ fn quiet(text: impl Into<SharedString>, cx: &App) -> AnyElement {
     said_in(cx.theme().muted_foreground, text)
 }
 
-fn below(text: String, cx: &App) -> AnyElement {
+fn below(text: String, ink: Hsla) -> AnyElement {
     let text = SharedString::from(text);
     div()
         .type_meta()
         .tabular()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(ink)
         .child(text.clone())
         .test_text(text)
         .into_any_element()
@@ -206,13 +206,7 @@ pub(super) fn said(
     }
 }
 
-pub(super) fn checks(
-    _: &VariantsPage,
-    group: &VariantGroup,
-    variant: &Variant,
-    _: Grid,
-    cx: &Context<VariantsPage>,
-) -> AnyElement {
+fn verdict(group: &VariantGroup, variant: &Variant, cx: &App) -> AnyElement {
     let theme = cx.theme();
     if is_judged_now(group, variant.no, WhatIsJudged::Checks) {
         return quiet(say::variants::being_checked(), cx);
@@ -239,6 +233,21 @@ pub(super) fn checks(
         .into_any_element()
 }
 
+pub(super) fn checks(
+    _: &VariantsPage,
+    group: &VariantGroup,
+    variant: &Variant,
+    _: Grid,
+    cx: &Context<VariantsPage>,
+) -> AnyElement {
+    let touched = words::touched(&variant.proof.touched).into_iter();
+    let ink = cx.theme().foreground;
+    v_flex()
+        .child(verdict(group, variant, cx))
+        .children(touched.map(|told| below(told, ink)))
+        .into_any_element()
+}
+
 pub(super) fn size(
     _: &VariantsPage,
     _: &VariantGroup,
@@ -261,19 +270,6 @@ pub(super) fn size(
     }
 }
 
-pub(super) fn touched(
-    _: &VariantsPage,
-    _: &VariantGroup,
-    variant: &Variant,
-    _: Grid,
-    cx: &Context<VariantsPage>,
-) -> AnyElement {
-    let lines = words::touched(&variant.proof.touched).into_iter();
-    let ink = cx.theme().foreground;
-    let line = |told: String| div().font_medium().child(said_in(ink, told));
-    v_flex().children(lines.map(line)).into_any_element()
-}
-
 pub(super) fn time(
     _: &VariantsPage,
     _: &VariantGroup,
@@ -286,7 +282,8 @@ pub(super) fn time(
         return div().into_any_element();
     }
     let waited = |time: TimeDelta, told: fn(String) -> String| {
-        (time >= TimeDelta::minutes(1)).then(|| below(told(lasted(time)), cx))
+        (time >= TimeDelta::minutes(1))
+            .then(|| below(told(lasted(time)), cx.theme().muted_foreground))
     };
     let person = waited(course.waited_for_the_person(), |time| {
         say::variants::waited_for_you(time)

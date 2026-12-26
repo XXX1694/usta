@@ -1,13 +1,19 @@
+use ade_core::SessionId;
 use ade_core::broke::Answer;
+use ade_words as say;
 use gpui_kit::component::ActiveTheme;
+use gpui_kit::component::h_flex;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, SharedString, TestSupportExt, Window, div, relative};
+use gpui_kit::{
+    AnyElement, App, Context, Div, Role, SharedString, TestSupportExt, Window, div, relative,
+};
 
-use super::told::place;
+use super::told::{message_at, place};
 use crate::cockpit::{Hunt, Hunted};
 use crate::motion::progress;
-use crate::tokens::{broke as token, motion};
+use crate::session::SessionView;
+use crate::tokens::{Type, broke as token, motion};
 use crate::{fill, ids};
 
 fn share(at: f32, states: usize) -> f32 {
@@ -82,7 +88,38 @@ fn ring_at(hunt: &Hunt, window: &Window, cx: &App) -> Option<f32> {
     Some(from as f32 + (at as f32 - from as f32) * gone)
 }
 
-pub(super) fn track(hunted: &Hunted, window: &Window, cx: &App) -> AnyElement {
+pub(super) fn legend(hunted: &Hunted, cx: &App) -> impl IntoElement + use<> {
+    let count = hunted.answers.len();
+    let (good, bad) = range(&hunted.answers);
+    let (good, bad) = (share(good as f32, count), share(bad as f32, count));
+    let word = |text: &'static str| div().relative().flex_none().child(text);
+    let passed = word(say::broke::passed_until()).left(token::PASSED / 2.);
+    let broke = word(say::broke::broke_from()).left(-token::CUT_WIDE / 2.);
+    h_flex()
+        .id(ids::BROKE_LEGEND)
+        .w_full()
+        .whitespace_nowrap()
+        .type_note()
+        .text_color(cx.theme().muted_foreground)
+        .child(
+            h_flex()
+                .flex_none()
+                .min_w(relative(good))
+                .justify_end()
+                .child(passed),
+        )
+        .child(div().flex_none().w(relative((bad - good).max(0.))))
+        .child(broke)
+        .test_support()
+}
+
+pub(super) fn track(
+    session: SessionId,
+    hunted: &Hunted,
+    under: Option<AnyElement>,
+    window: &Window,
+    cx: &Context<SessionView>,
+) -> AnyElement {
     let theme = cx.theme();
     let states = &hunted.survey.states;
     let count = hunted.answers.len();
@@ -93,9 +130,17 @@ pub(super) fn track(hunted: &Hunted, window: &Window, cx: &App) -> AnyElement {
         let told = SharedString::from(place(states, at, *answer));
         let named = told.clone();
         let is_open = (good..=bad).contains(&at);
+        let message = message_at(states, at).cloned();
         stands_at(share(at as f32, count))
             .id(ids::broke_place(at))
+            .role(Role::Button)
             .aria_label(named)
+            .cursor_pointer()
+            .on_click(cx.listener(move |view, _, _, cx| {
+                if let Some(message) = &message {
+                    view.goes_to_the_message(session, message, cx);
+                }
+            }))
             .tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
             .child(sign(*answer, is_open, cx))
             .test_support()
@@ -126,6 +171,7 @@ pub(super) fn track(hunted: &Hunted, window: &Window, cx: &App) -> AnyElement {
                 .children(places)
                 .children(ring),
         )
+        .children(under)
         .test_support()
         .into_any_element()
 }

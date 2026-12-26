@@ -76,6 +76,22 @@ fn copied(cx: &mut VisualTestContext) -> Option<String> {
 }
 
 #[gpui_kit::test]
+fn in_a_narrow_column_the_hour_stands_over_the_message(cx: &mut TestAppContext) {
+    let chat = chat(cx);
+    let (hour, message) = (ids::back_hour(chat.last), ids::prompt(chat.last));
+    let both = |cx: &mut VisualTestContext| {
+        [hour.clone(), message.clone()].map(|id| bounds(cx, id).unwrap())
+    };
+    let [at, said] = both(chat.cx);
+    assert!(at.right() <= said.left(), "{at:?} beside {said:?}");
+    chat.cx.simulate_resize(size(px(880.), px(640.)));
+    settle(chat.cx);
+    let [at, said] = both(chat.cx);
+    assert!(at.bottom() <= said.top(), "{at:?} over {said:?}");
+    assert!(at.right() > said.left(), "it begins where the text begins");
+}
+
+#[gpui_kit::test]
 fn a_sent_message_is_selected_with_the_mouse_and_copied(cx: &mut TestAppContext) {
     let chat = chat(cx);
     let place = bounds(chat.cx, ids::prompt(chat.last)).unwrap();

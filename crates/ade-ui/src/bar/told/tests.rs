@@ -172,6 +172,7 @@ fn limits(five_hours: Option<u8>, week: Option<u8>, resets: Option<&str>) -> Fac
         limits: Limits {
             five_hours: of(five_hours),
             week: of(week),
+            is_beside_a_guest: false,
         },
         ..Facts::default()
     }
@@ -211,6 +212,18 @@ fn both_limits_stand_until_one_is_nearly_spent() {
     assert!(english.runs[0].is_bright);
     let [spent, _] = said(&limits(Some(100), None, Some("02:10")), What::Plan).map(Option::unwrap);
     assert!(!spent.runs[0].is_bright, "only time helps");
+}
+
+#[test]
+fn beside_another_agent_the_limit_says_whose_it_is() {
+    let mut facts = limits(Some(41), None, None);
+    facts.limits.is_beside_a_guest = true;
+    assert_eq!(
+        shown(&facts, What::Plan),
+        ["Claude limit: 5h 41%", "Лимит Claude: 5\u{a0}ч 41%"]
+    );
+    let [english, _] = said(&facts, What::Plan).map(Option::unwrap);
+    assert_eq!(english.shorter.unwrap().1[0].text, "Claude limit 41%");
 }
 
 #[test]

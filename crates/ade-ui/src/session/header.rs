@@ -1,4 +1,4 @@
-use ade_core::{AgentStatus, GateStatus, Project, TaskSession, Tone as Proven, time};
+use ade_core::{AgentKind, AgentStatus, GateStatus, Project, TaskSession, Tone as Proven, time};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -16,7 +16,7 @@ use crate::figures::quiet_stat;
 use crate::forge::PrMood;
 use crate::ids;
 use crate::phone;
-use crate::status::{Tone, status_label};
+use crate::status::{Tone, name_of, status_label};
 use crate::theme::layout;
 use crate::tokens::{Type, sheet, size, space};
 use crate::variants::strip;
@@ -172,8 +172,8 @@ fn tells(status: AgentStatus) -> bool {
 fn place(session: &TaskSession, project: Option<&Project>) -> String {
     joined([
         project.map(|project| project.name.clone()),
-        None,
         session.slot.map(say::session::worktree),
+        other_agent(session),
     ])
 }
 
@@ -182,10 +182,16 @@ pub(super) fn whole_place(session: &TaskSession, project: Option<&Project>) -> S
         project.map(|project| project.name.clone()),
         session.branch.clone(),
         session.slot.map(say::session::worktree),
+        other_agent(session),
     ])
 }
 
-fn joined(parts: [Option<String>; 3]) -> String {
+fn other_agent(session: &TaskSession) -> Option<String> {
+    let is_another = session.agent != AgentKind::Claude;
+    is_another.then(|| name_of(session).to_owned())
+}
+
+fn joined<const MANY: usize>(parts: [Option<String>; MANY]) -> String {
     let parts: Vec<String> = parts.into_iter().flatten().collect();
     parts.join(" · ")
 }

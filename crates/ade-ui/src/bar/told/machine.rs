@@ -89,8 +89,18 @@ pub(super) fn limits(limits: &Limits, is_told_by_the_queue: bool) -> Option<Cell
         true => vec![Run::bright(text)],
         false => vec![Run::quiet(text)],
     };
-    let short = said(say::bar::limit_share(fullest.percent));
-    let cell = Cell::new(What::Plan, said(say::bar::limit(used)), told.join(", "));
+    let (whole, short) = match limits.is_beside_a_guest {
+        true => (
+            say::bar::limit_of_claude(used),
+            say::bar::limit_share_of_claude(fullest.percent),
+        ),
+        false => (
+            say::bar::limit(used),
+            say::bar::limit_share(fullest.percent),
+        ),
+    };
+    let short = said(short);
+    let cell = Cell::new(What::Plan, said(whole), told.join(", "));
     let cell = cell.shorter(Turn::LongWords, short);
     Some(cell.tells(told))
 }

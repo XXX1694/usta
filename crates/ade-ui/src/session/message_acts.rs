@@ -7,17 +7,18 @@ use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, ClipboardItem, Context, Entity, SharedString, TestSupportExt, Window, div,
+    AnyElement, ClipboardItem, Context, Div, Entity, SharedString, TestSupportExt, Window, div,
 };
 
 use super::SessionView;
 use super::apart::apart;
 use super::back;
 use super::items::body_of;
+use super::rule;
 use crate::closed::Part;
 use crate::fill;
 use crate::ids;
-use crate::tokens::{Type, inner_ring, size, space};
+use crate::tokens::{Type, inner_ring, sheet, size, space};
 use crate::widgets::{ROW_GROUP, inline_icon};
 use crate::words::Words as _;
 
@@ -53,6 +54,29 @@ fn pencil(
     }
 }
 
+fn over_the_text(hour: AnyElement, is_led: bool) -> Div {
+    div()
+        .absolute()
+        .bottom_full()
+        .left_full()
+        .pl(sheet::LANE_GAP)
+        .when(!is_led, |hour| hour.invisible())
+        .group_hover(ROW_GROUP, |hour| hour.visible())
+        .child(hour)
+}
+
+fn steps_aside(hour: AnyElement, is_led: bool) -> Div {
+    div()
+        .when(is_led, |hour| hour.invisible())
+        .group_hover(ROW_GROUP, |hour| hour.invisible())
+        .child(hour)
+}
+
+fn fits_beside_the_hour(view: &SessionView, signs: usize) -> bool {
+    let margin = view.sheet().text_left(view.room.get()) - sheet::GAP;
+    margin - sheet::HOUR >= sheet::SIGN * signs as f32
+}
+
 pub(super) fn beside_the_hour(
     view: &SessionView,
     event: &TraceEvent,
@@ -61,29 +85,39 @@ pub(super) fn beside_the_hour(
     cx: &Context<SessionView>,
 ) -> AnyElement {
     let hour = back::explained(view, event, hour, cx);
-    if view.is_behind() {
-        return hour;
-    }
+    let is_annotated = view.sheet().annotated();
     let is_led = view.is_led_to(event.id, window);
+    if view.is_behind() {
+        return match is_annotated {
+            true => hour,
+            false => div()
+                .relative()
+                .child(over_the_text(hour, is_led))
+                .into_any_element(),
+        };
+    }
     let way_back = back::sign(view, event, is_led, cx);
-    let takes_its_place = !view.sheet().annotated() || way_back.is_some();
-    let acts = [pencil(view, event.id, window, cx)];
+    let rule = rule::sign(view, event, is_led, cx);
+    let rule = rule.filter(|_| is_annotated || way_back.is_none());
+    let signs = [Some(pencil(view, event.id, window, cx)), way_back, rule];
+    let signs: Vec<Button> = signs.into_iter().flatten().collect();
+    let is_beside = is_annotated && fits_beside_the_hour(view, signs.len());
+    let hour = match (is_annotated, is_beside) {
+        (true, true) => div().child(hour),
+        (true, false) => steps_aside(hour, is_led),
+        (false, _) => over_the_text(hour, is_led),
+    };
     let acts = h_flex()
         .absolute()
         .top_0()
         .h(size::CHAPTER_LINE)
-        .map(|acts| match takes_its_place {
-            true => acts.right(-space::S0_5),
-            false => acts.right_full().pr(space::S1),
+        .map(|acts| match is_beside {
+            true => acts.right_full().pr(space::S1),
+            false => acts.right(-space::S0_5),
         })
         .when(!is_led, |acts| acts.invisible())
         .group_hover(ROW_GROUP, |acts| acts.visible())
-        .children(acts)
-        .children(way_back);
-    let hour = div().child(hour).when(takes_its_place, |hour| {
-        hour.when(is_led, |hour| hour.invisible())
-            .group_hover(ROW_GROUP, |hour| hour.invisible())
-    });
+        .children(signs);
     div().relative().child(hour).child(acts).into_any_element()
 }
 
