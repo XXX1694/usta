@@ -236,6 +236,10 @@ ru = "Новой версии нужна macOS {version} или новее."
 en = "The new version did not start, so the old one is back."
 ru = "Новая версия не запустилась, поэтому вернулась старая."
 
+[why_does_not_begin]
+en = "The new version does not start on this Mac. It was not installed."
+ru = "Новая версия не запускается на этом Mac. Она не установлена."
+
 [why_did_not_work]
 en = "macOS did not do what Usta asked for. The log says more."
 ru = "macOS не выполнила просьбу Usta. Подробности в журнале."

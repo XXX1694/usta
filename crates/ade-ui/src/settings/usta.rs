@@ -54,7 +54,7 @@ pub(super) fn usta(
             |prefs, on| prefs.updates_itself = on,
         );
         page::setting(
-            say::settings::updates_itself(),
+            say::settings::updates_itself,
             Aside::told(say::settings::installs_at_a_quit()),
             itself,
             cx,

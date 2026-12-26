@@ -4,7 +4,7 @@ use ade_core::{DiffStat, SessionId};
 use ade_words::{Tongue, said_in};
 
 use super::row;
-use crate::bar::cell::{Cell, Row, Sign, Turn, What};
+use crate::bar::cell::{Cell, Row, Run, Sign, Turn, What};
 use crate::bar::facts::{
     Agents, Branch, Chat, Checked, Checks, Context, Facts, Fares, Goes, InTheWay, Limit, Limits,
     Port, Pr, Queue, Reading, Server, Services, Spot,
