@@ -4,6 +4,7 @@ use gpui_kit::SharedString;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Act {
     TryAgain,
+    Save,
     CreateAgain,
     Discard,
     ShowInFinder,
@@ -40,7 +41,11 @@ impl Act {
     pub fn is_first(self) -> bool {
         matches!(
             self,
-            Act::CreateAgain | Act::NextPlace | Act::StartServer | Act::TheFileIsSettled
+            Act::Save
+                | Act::CreateAgain
+                | Act::NextPlace
+                | Act::StartServer
+                | Act::TheFileIsSettled
         )
     }
 
@@ -62,6 +67,7 @@ impl Act {
                 None => say::code::take_from_disk(),
             },
             Act::TryAgain => say::common::try_again(),
+            Act::Save => say::code::save(),
             Act::CreateAgain => say::code::create_again(),
             Act::Discard => say::code::discard(),
             Act::ShowInFinder => say::common::show_in_finder(),

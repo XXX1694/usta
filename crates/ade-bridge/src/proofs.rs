@@ -1,3 +1,4 @@
+mod read;
 mod writes;
 
 use std::collections::{HashMap, HashSet};
@@ -10,11 +11,11 @@ use ade_core::{
     AgentStatus, BusEvent, BusQueue, CheckpointNews, EventBus, Proof, ProvenChange, SessionId,
     TaskSession, TraceEvent, TraceKind, TracePayload,
 };
-use ade_git::{Checkpoints, GitError};
+use ade_git::Checkpoints;
 use ade_project::OwnConfigs;
 use ade_project::safe::{private_folder, replace_as};
-use chrono::Utc;
-use writes::{last_by_hand, last_by_others, top_of, writes_of};
+pub use read::{latest_proof, proof_of_its_work};
+use writes::{last_by_others, top_of, writes_of};
 
 const FOLDER: &str = "proofs";
 const KEPT: usize = 20;
@@ -181,54 +182,6 @@ fn share_files(folder: &Path, other: &Path, session: SessionId) -> bool {
     }
 }
 
-pub fn latest_proof(
-    home: &Path,
-    session: SessionId,
-    folder: &Path,
-    files: &[String],
-) -> Option<Proof> {
-    let kept = home.join(FOLDER).join(session.to_string());
-    let written = fs::read_dir(kept).ok()?;
-    let written = written.filter_map(|entry| Some(entry.ok()?.path()));
-    let newest = written.filter(|file| file.extension().is_some_and(|end| end == "json"));
-    let page = newest.max()?;
-    let mut proof: Proof = serde_json::from_slice(&fs::read(&page).ok()?).ok()?;
-    let arrived = arrived_since(folder, proof.head.as_deref());
-    let own = proof.changes.iter().map(|change| change.path.as_str());
-    let all = own.chain(files.iter().map(String::as_str));
-    let own_configs = OwnConfigs::at(home);
-    let touched = match &arrived {
-        Ok(arrived) => {
-            let all = all.chain(arrived.iter().map(String::as_str));
-            let writes = writes_of(folder, all, &own_configs);
-            writes.iter().map(|write| write.at).max()
-        }
-        Err(_) => (proof.changed_at <= Some(proof.ended_at)).then(Utc::now),
-    };
-    let touched = touched.filter(|at| *at > proof.ended_at);
-    let changed = touched.max(last_by_hand(folder, session, proof.began_at));
-    if let Some(at) = changed.filter(|at| Some(*at) > proof.changed_at) {
-        proof.may_have_changed(at);
-        remember(&page, &proof);
-    }
-    Some(proof)
-}
-
-fn arrived_since(folder: &Path, head: Option<&str>) -> Result<Vec<String>, GitError> {
-    let now = ade_git::stands_at(folder);
-    match head.filter(|head| now.as_deref().is_some_and(|now| now != *head)) {
-        Some(head) => ade_git::paths_since(folder, head),
-        None => Ok(Vec::new()),
-    }
-}
-
-fn remember(page: &Path, proof: &Proof) {
-    let written = serde_json::to_vec_pretty(proof).map_err(std::io::Error::from);
-    if let Err(error) = written.and_then(|whole| replace_as(page, &whole, Some(0o600))) {
-        tracing::warn!(%error, "a proof does not remember that something changed since");
-    }
-}
-
 fn paths(changes: &[ProvenChange]) -> impl Iterator<Item = &str> {
     changes.iter().map(|change| change.path.as_str())
 }
@@ -328,6 +281,8 @@ fn keep(home: &Path, proof: &Proof) -> std::io::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use chrono::Utc;
+
     use super::*;
 
     #[test]

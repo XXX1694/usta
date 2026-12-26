@@ -1,4 +1,4 @@
-use ade_git::{Made, Since, commits_made};
+use ade_git::{Made, Since, commits_made, commits_since};
 
 use crate::support::Repo;
 
@@ -55,4 +55,23 @@ fn what_is_on_the_server_is_not_told_again() {
     repo.git(&["update-ref", there, "HEAD"]);
     let left = commits_made(&repo.root, Since::TheServer, 6).unwrap();
     assert!(left.is_empty());
+}
+
+#[test]
+fn what_each_commit_took_along_is_told_from_the_first_one() {
+    let repo = on_a_branch();
+    let told = commits_since(&repo.root, "main").unwrap();
+    let paths: Vec<Vec<&str>> = told
+        .iter()
+        .map(|landed| landed.paths.iter().map(String::as_str).collect())
+        .collect();
+    assert_eq!(
+        paths,
+        [
+            vec!["lib/a name with spaces.txt", "notes.txt"],
+            vec!["picture.bin"],
+        ]
+    );
+    assert!(told[0].at > 0 && told[0].at <= told[1].at);
+    assert!(commits_since(&repo.root, "HEAD").unwrap().is_empty());
 }
