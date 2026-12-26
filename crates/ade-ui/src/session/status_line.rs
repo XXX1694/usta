@@ -1,4 +1,5 @@
 mod looks;
+mod taking;
 
 use std::time::Instant;
 
@@ -78,6 +79,7 @@ impl SessionView {
             .then(|| self.done(session, sheet, window, cx))
             .flatten();
         let looks = rests.then(|| self.looks_line(session, sheet, cx)).flatten();
+        let taking = self.taking_line(session, sheet, cx).filter(|_| rests);
         let broke = self.when_it_broke(session, rests, sheet, window, cx);
         let starts = matches!(quiet, Some(Line::Starting | Line::StillStarting(_)));
         if at_work.is_none() && !starts {
@@ -102,6 +104,7 @@ impl SessionView {
                     .children(quiet)
                     .children(done)
                     .children(looks)
+                    .children(taking)
                     .children(broke),
             )
             .children(jump::jump(self, cx))

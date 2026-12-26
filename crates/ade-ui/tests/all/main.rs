@@ -200,6 +200,7 @@ mod pr_issue;
 mod pr_mend;
 mod pr_merge;
 mod pr_sheet;
+mod pr_taken_in;
 mod pr_whole_way;
 #[path = "../../../ade-lsp/tests/all/pretend.rs"]
 mod pretend_server;

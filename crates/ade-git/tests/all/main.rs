@@ -57,6 +57,7 @@ mod staged;
 mod strange_config;
 mod strange_server;
 mod support;
+mod take_in;
 mod taken_back;
 mod trusted_folders;
 mod unfinished;

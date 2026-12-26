@@ -77,6 +77,7 @@ mod start;
 mod state;
 mod steady;
 mod stumble;
+mod taking;
 mod teams;
 mod trouble;
 mod undo;
@@ -144,6 +145,7 @@ pub(crate) use server::TAKES_LONG;
 pub use setup::{ProjectSetup, Saved};
 pub use sharing::{Does, Edited, Hand, Where};
 pub use side_talk::{Answered, SideQuestion, question_beside};
+pub use taking::Taking;
 pub use slots::{Along, Fork, Forks, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use spoken::{SpokenPlace, Talked};
 pub use stand_in::ForTheStage;
@@ -251,6 +253,7 @@ pub struct Cockpit {
     at_the_host: queued::AtTheHost,
     phones: phone::Phones,
     side_talks: side_talk::SideTalks,
+    takings: taking::Takings,
     _pump: Option<Task<()>>,
     _events: [Subscription; 3],
 }
@@ -347,6 +350,7 @@ impl Cockpit {
             at_the_host: queued::AtTheHost::default(),
             phones: phone::Phones::default(),
             side_talks: side_talk::SideTalks::default(),
+            takings: taking::Takings::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [
                 terminal_events,
@@ -356,6 +360,7 @@ impl Cockpit {
                     this.lines.forget();
                     this.sees_what_fell();
                     this.sees_who_asks();
+                    this.looks_at_the_project_after_a_merge(cx);
                 }),
                 setups,
             ],

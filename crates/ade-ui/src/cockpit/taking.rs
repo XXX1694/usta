@@ -1,0 +1,120 @@
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+use ade_core::SessionId;
+use ade_core::forge::PrState;
+use ade_git::{GitError, InTheWay, TakenIn};
+use ade_words as say;
+use gpui_kit::{AppContext as _, Context};
+
+use super::Cockpit;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Taking {
+    Looks,
+    Level,
+    Lags,
+    Takes,
+    Came(u32),
+    Stays(String),
+}
+
+#[derive(Default)]
+pub(super) struct Takings(HashMap<SessionId, (u64, Taking)>);
+
+struct Merged {
+    number: u64,
+    base: String,
+    root: PathBuf,
+}
+
+fn told(why: InTheWay) -> String {
+    match why {
+        InTheWay::AnotherBranch(branch) => say::taking::another_branch(branch),
+        InTheWay::Unfinished => say::taking::unfinished().to_owned(),
+        InTheWay::Loose(files) => say::taking::loose(files as usize),
+        InTheWay::OwnCommits(commits) => say::taking::own_commits(commits as usize),
+    }
+}
+
+fn after(taken: Result<TakenIn, GitError>) -> Taking {
+    match taken {
+        Ok(TakenIn::Nothing) => Taking::Level,
+        Ok(TakenIn::Commits(commits)) => Taking::Came(commits),
+        Ok(TakenIn::Not(why)) => Taking::Stays(told(why)),
+        Err(error) => {
+            tracing::warn!(kind = %error.in_short(), "what was merged did not come");
+            Taking::Stays(say::taking::did_not().to_owned())
+        }
+    }
+}
+
+impl Cockpit {
+    fn merged_by(&self, session: SessionId) -> Option<Merged> {
+        let seen = self.pr_of(session)?.seen.as_ref()?;
+        let project = self.state.session(session)?.project_id?;
+        (seen.state == PrState::Merged).then_some(Merged {
+            number: seen.id.number,
+            base: seen.base.clone(),
+            root: self.state.project(project)?.root.clone(),
+        })
+    }
+
+    pub(super) fn looks_at_the_project_after_a_merge(&mut self, cx: &mut Context<Self>) {
+        let Some(session) = self.selected.filter(|_| self.demo_ground.is_none()) else {
+            return;
+        };
+        let Some(Merged { number, base, root }) = self.merged_by(session) else {
+            return;
+        };
+        let known = self.takings.0.get(&session);
+        if known.is_some_and(|(known, _)| *known == number) {
+            return;
+        }
+        self.takings.0.insert(session, (number, Taking::Looks));
+        let looked = cx.background_spawn(async move { ade_git::lags_behind(&root, &base) });
+        cx.spawn(async move |this, cx| {
+            let stands = match looked.await {
+                Ok(0) => Taking::Level,
+                Ok(_) => Taking::Lags,
+                Err(error) => {
+                    tracing::debug!(kind = %error.in_short(), "the project was not compared");
+                    Taking::Level
+                }
+            };
+            this.update(cx, |this, cx| {
+                this.takings.0.insert(session, (number, stands));
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    pub fn taking_of(&self, session: SessionId) -> Option<(&Taking, &str)> {
+        let (_, taking) = self.takings.0.get(&session)?;
+        let base = &self.pr_of(session)?.seen.as_ref()?.base;
+        let is_told = !matches!(taking, Taking::Looks | Taking::Level);
+        is_told.then_some((taking, base.as_str()))
+    }
+
+    pub fn takes_into_the_project(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        let Some(Merged { number, base, root }) = self.merged_by(session) else {
+            return;
+        };
+        self.takings.0.insert(session, (number, Taking::Takes));
+        cx.notify();
+        let folder = root.clone();
+        let taken = cx.background_spawn(async move { ade_git::take_in(&folder, &base) });
+        cx.spawn(async move |this, cx| {
+            let stands = after(taken.await);
+            this.update(cx, |this, cx| {
+                this.takings.0.insert(session, (number, stands));
+                this.refresh_git(&root, cx);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+}
