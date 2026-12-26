@@ -1,0 +1,52 @@
+[line_of_work]
+en = "Line of work"
+ru = "Линия работы"
+
+[request_of]
+with = ["at", "all"]
+en = "Request {at} of {all}"
+ru = "Просьба {at} из {all}"
+
+[step_of]
+with = ["at", "all"]
+en = "step {at} of {all}"
+ru = "шаг {at} из {all}"
+
+[not_checked]
+en = "not checked"
+ru = "не проверено"
+
+[files_returned]
+en = "files were put back"
+ru = "файлы вернули к прежним"
+
+[commit]
+with = ["subject"]
+en = "Commit: {subject}"
+ru = "Коммит: {subject}"
+
+[a_commit]
+en = "Commit"
+ru = "Коммит"
+
+[earlier]
+with = ["n"]
+en = "{n} earlier"
+ru = "Ещё {n} раньше"
+
+[later]
+with = ["n"]
+en = "{n} later"
+ru = "Ещё {n} позже"
+
+[previous_request]
+en = "Previous request"
+ru = "Предыдущая просьба"
+
+[next_request]
+en = "Next request"
+ru = "Следующая просьба"
+
+[requests_also]
+en = "message prompt line of work up down jump"
+ru = "сообщение линия работы вверх вниз перейти"

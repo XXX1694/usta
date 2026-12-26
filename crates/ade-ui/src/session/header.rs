@@ -150,7 +150,11 @@ impl SessionView {
                         }),
                 ),
         );
-        column_head::column_head(ids::SESSION_HEAD, Rule::Open, row, cx)
+        let rule = match self.has_a_line(id, cx) {
+            true => Rule::Ruled,
+            false => Rule::Open,
+        };
+        column_head::column_head(ids::SESSION_HEAD, rule, row, cx)
     }
 }
 

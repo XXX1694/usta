@@ -100,7 +100,7 @@ fn does_now(session: &TaskSession) -> Option<String> {
 pub(super) fn thinking_bar(
     session: &TaskSession,
     elapsed: Duration,
-    counted: Option<String>,
+    (counted, step): (Option<String>, Option<SharedString>),
     shown: Shown,
     sheet: Sheet,
     cx: &App,
@@ -148,6 +148,14 @@ pub(super) fn thinking_bar(
                     .child(clock),
             )
         })
+        .children(step.map(|step| {
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_color(fill::idle(cx))
+                .child(step)
+        }))
         .aria_label(label)
         .test_support();
     Some(sheet.row(beside, line).into_any_element())

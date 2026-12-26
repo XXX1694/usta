@@ -39,6 +39,7 @@ pub mod usage;
 pub mod variants;
 pub mod waits;
 pub mod welcome;
+pub mod workline;
 
 pub mod space {
     use gpui_kit::{Pixels, px};

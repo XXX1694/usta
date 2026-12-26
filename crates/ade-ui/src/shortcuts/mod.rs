@@ -23,6 +23,7 @@ mod lines;
 mod menu;
 mod own;
 mod refused;
+mod requests;
 mod step;
 mod talk;
 mod text;
@@ -37,6 +38,7 @@ pub use lines::*;
 pub use menu::*;
 pub use own::Layout;
 pub use refused::{Refusal, shown};
+pub use requests::{NextRequest, PreviousRequest};
 pub use step::*;
 pub use talk::{AskOnTheSide, ContinueApart};
 pub use text::{LargerText, SmallerText, UsualText};
@@ -111,6 +113,7 @@ fn usual_bindings() -> Vec<KeyBinding> {
         .chain(ide::bindings())
         .chain(menu::bindings())
         .chain(talk::bindings())
+        .chain(requests::bindings())
         .chain(text::bindings())
         .chain(code::bindings())
         .chain(lines::bindings())
@@ -203,6 +206,7 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     menu::bind(shell, handle, cx);
     step::bind(shell, handle, cx);
     talk::bind(shell, handle, cx);
+    requests::bind(shell, handle, cx);
     let cockpit = shell.read(cx).cockpit().clone();
     let closing = cockpit.clone();
     window.on_window_should_close(cx, move |window, cx| quit::request(&closing, window, cx));

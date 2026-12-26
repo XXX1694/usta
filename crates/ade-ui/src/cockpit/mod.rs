@@ -88,6 +88,7 @@ mod ways;
 mod whereabouts;
 mod why;
 mod wiped;
+mod worklines;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -211,6 +212,7 @@ pub struct Cockpit {
     page_focus: FocusHandle,
     turns: Turns,
     lines: Lines,
+    worklines: worklines::Worklines,
     resync: history::Resync,
     search: spoken::Search,
     pages: pages::Pages,
@@ -273,6 +275,7 @@ impl Cockpit {
         let services = services::Services::beside(&terminals, cx);
         let desk = cx.new(|_| Desk::default());
         cx.subscribe(&desk, Self::compare_what_ended).detach();
+        cx.subscribe_self(Self::a_line_hears).detach();
         Self {
             state: CockpitState::since(time::now()),
             bus,
@@ -307,6 +310,7 @@ impl Cockpit {
             page_focus: cx.focus_handle(),
             turns: Turns::default(),
             lines: Lines::default(),
+            worklines: worklines::Worklines::default(),
             resync: history::Resync::default(),
             search: spoken::Search::default(),
             pages: pages::Pages::default(),
@@ -355,6 +359,7 @@ impl Cockpit {
                     this.keep_up_with_the_prs(cx);
                     this.lines.forget();
                     this.sees_what_fell();
+                    this.the_lines_learn_the_proofs();
                 }),
                 setups,
             ],

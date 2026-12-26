@@ -181,17 +181,25 @@ fn share_files(folder: &Path, other: &Path, session: SessionId) -> bool {
     }
 }
 
+fn pages_of(home: &Path, session: SessionId) -> impl Iterator<Item = PathBuf> {
+    let kept = home.join(FOLDER).join(session.to_string());
+    let written = fs::read_dir(kept).into_iter().flatten();
+    let written = written.filter_map(|entry| Some(entry.ok()?.path()));
+    written.filter(|file| file.extension().is_some_and(|end| end == "json"))
+}
+
+pub fn proofs_of(home: &Path, session: SessionId) -> Vec<Proof> {
+    let read = |page: PathBuf| serde_json::from_slice(&fs::read(page).ok()?).ok();
+    pages_of(home, session).filter_map(read).collect()
+}
+
 pub fn latest_proof(
     home: &Path,
     session: SessionId,
     folder: &Path,
     files: &[String],
 ) -> Option<Proof> {
-    let kept = home.join(FOLDER).join(session.to_string());
-    let written = fs::read_dir(kept).ok()?;
-    let written = written.filter_map(|entry| Some(entry.ok()?.path()));
-    let newest = written.filter(|file| file.extension().is_some_and(|end| end == "json"));
-    let page = newest.max()?;
+    let page = pages_of(home, session).max()?;
     let mut proof: Proof = serde_json::from_slice(&fs::read(&page).ok()?).ok()?;
     let arrived = arrived_since(folder, proof.head.as_deref());
     let own = proof.changes.iter().map(|change| change.path.as_str());
@@ -358,6 +366,8 @@ mod tests {
         keep(&home, &proof).unwrap();
         let read = latest_proof(&home, session, &folder, &[]).unwrap();
         assert_eq!(read, proof, "nothing was touched");
+        assert_eq!(proofs_of(&home, session), [proof.clone()]);
+        assert!(proofs_of(&home, SessionId::new()).is_empty());
 
         proof.ended_at = Utc::now() - chrono::TimeDelta::seconds(60);
         keep(&home, &proof).unwrap();

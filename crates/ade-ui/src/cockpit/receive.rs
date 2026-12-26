@@ -44,6 +44,7 @@ impl Cockpit {
         self.follow_devices(&batch, cx);
         self.hear_the_points(&batch, cx);
         self.follow_edits(&batch, now(cx));
+        self.hear_the_lines(&batch, cx);
         self.hear_proofs(&batch);
         self.hear_what_is_beside(&batch, cx);
         self.hear_prs(&batch, cx);
@@ -65,6 +66,7 @@ impl Cockpit {
         self.follow_the_queue(&changes, cx);
         self.follow_small_jobs(&changes, cx);
         if lagged {
+            self.worklines.is_read_anew();
             self.resync(cx);
         }
         if !batch.is_empty() {

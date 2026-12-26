@@ -34,6 +34,7 @@ pub enum Part {
     Why,
     OwnBase,
     Acp,
+    Line,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -89,7 +90,7 @@ const OF_THE_PRS: &[&str] = &[
 const OF_THE_GUESTS: &[&str] = &[ids::NEW_SESSION_AGENTS, ids::NEW_SESSION_OWN];
 
 impl Part {
-    pub const ALL: [Part; 16] = [
+    pub const ALL: [Part; 17] = [
         Part::Broke,
         Part::Code,
         Part::Links,
@@ -106,11 +107,14 @@ impl Part {
         Part::Why,
         Part::OwnBase,
         Part::Acp,
+        Part::Line,
     ];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::OwnBase | Part::Phone | Part::Schedule | Part::Variants => !IS_RELEASED.get(),
+            Part::Line | Part::OwnBase | Part::Phone | Part::Schedule | Part::Variants => {
+                !IS_RELEASED.get()
+            }
             Part::Before
             | Part::Broke
             | Part::Code
@@ -207,6 +211,11 @@ impl Part {
             },
             Part::OwnBase => Behind {
                 marks: OF_THE_BASES,
+                ..NOTHING
+            },
+            Part::Line => Behind {
+                actions: &["usta::PreviousRequest", "usta::NextRequest"],
+                marks: &[ids::LINE, ids::LINE_KEYS, ids::LINE_TOLD],
                 ..NOTHING
             },
         }
@@ -350,6 +359,7 @@ mod tests {
             let open: Vec<Part> = Part::ALL.into_iter().filter(|it| it.is_open()).collect();
             let shut = [
                 Part::Acp,
+                Part::Line,
                 Part::OwnBase,
                 Part::Phone,
                 Part::Schedule,
