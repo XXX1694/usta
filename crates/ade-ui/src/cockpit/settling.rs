@@ -1,12 +1,10 @@
 use std::collections::HashMap;
-use std::time::Duration;
 
 use ade_core::{AgentStatus, SessionId, TaskSession};
 use gpui_kit::{Context, Task};
 
 use super::Cockpit;
-
-const LONGEST: Duration = Duration::from_secs(3);
+use crate::tokens::motion::PROOF_WAIT;
 
 #[derive(Default)]
 pub(super) struct Settling(HashMap<SessionId, Task<()>>);
@@ -28,15 +26,18 @@ impl Cockpit {
 
     pub(super) fn waits_for_proofs(&mut self, were_at_work: &[SessionId], cx: &mut Context<Self>) {
         for &id in were_at_work {
-            let has_rested = self
-                .state
-                .session(id)
-                .is_some_and(|session| !is_at_work(session));
+            let has_rested = self.state.session(id).is_some_and(|session| {
+                let may_be_done = matches!(
+                    session.agent_status,
+                    AgentStatus::Idle | AgentStatus::ReadyForReview
+                );
+                may_be_done && !is_at_work(session)
+            });
             if !has_rested {
                 continue;
             }
             let gives_up = cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(LONGEST).await;
+                cx.background_executor().timer(PROOF_WAIT).await;
                 this.update(cx, |this, cx| {
                     this.settling.0.remove(&id);
                     cx.notify();

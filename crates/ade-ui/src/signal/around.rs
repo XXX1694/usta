@@ -44,7 +44,8 @@ impl Around {
         let holds_its_own = cockpit.has_loose_work(session);
         let holds_its_own = holds_its_own.or_else(|| cockpit.has_edited(session));
         let turn = turn.unwrap_or_default();
-        let has_worked = turn.files == Files::Edited || turn.has_run_something;
+        let has_done = turn.files == Files::Edited || turn.has_run_something;
+        let has_worked = turn.asked_at.is_some() && has_done;
         let awaits_its_proof = has_worked && cockpit.is_waiting_for_a_proof(session);
         let proof = cockpit.proof_of(session);
         let is_proven_anew = proof.is_some_and(|proof| Some(proof.began_at) >= turn.asked_at);

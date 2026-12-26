@@ -112,6 +112,7 @@ Code: `ade-ui/src/home`, `ade-ui/src/cockpit/state`, `ade-core/src/rested.rs`
 | `home-grant` | 0.6.1 | `ade-ui/src/home/wants.rs::only_a_whole_command_that_can_be_undone_is_granted_on_home` |
 | `home-rows` | 0.6.0 | `ade-ui/src/home/tests/stands.rs::a_row_of_who_works_tells_the_step_and_what_is_left` |
 | `home-review` | 0.1.0 | `ade-ui/tests/all/window.rs::review_opens_the_session_with_the_changes_panel` |
+| `home-send` | 0.11.0 | `ade-ui/src/home/tests/unsent.rs::checked_work_that_was_not_sent_is_named_and_one_press_leads_to_sending_it` |
 | `home-away` | 0.6.1 | `ade-ui/src/home/tests/away.rs::what_ended_while_nobody_looked_stands_apart_until_it_is_seen` |
 | `home-repair` | 0.2.0 | `ade-ui/tests/all/ground.rs::a_folder_that_comes_back_is_noticed_without_a_restart` |
 | `home-sent-nowhere` | 0.10.0 | `ade-ui/tests/all/nowhere.rs::home_names_the_commits_that_are_only_here_and_leads_to_them` |
@@ -489,6 +490,7 @@ Code: `ade-forge`, `ade-ui/src/forge`, `ade-ui/src/panel/changes/sheet`, `ade-ui
 | - | - | - |
 | `pr-open` | 0.7.0 | `ade-ui/tests/all/pr_form.rs::a_pr_is_opened_with_my_words_and_found_at_once` |
 | `pr-checks` | 0.7.0 | `ade-ui/tests/all/pr_sheet.rs::running_checks_stand_as_a_strip_that_folds_when_all_have_passed` |
+| `pr-page` | 0.11.0 | `ade-ui/tests/all/changes_pr.rs::the_foot_says_how_the_pr_of_the_branch_stands` |
 | `pr-comments` | 0.7.0 | `ade-ui/tests/all/pr_sheet.rs::comments_name_who_is_outside_and_go_to_the_agent_as_quotes` |
 | `pr-give` | 0.7.0 | `ade-ui/tests/all/pr_sheet.rs::the_log_goes_into_the_message_box_beside_my_words_and_only_once` |
 | `pr-mend` | 0.8.0 | `ade-ui/tests/all/pr_mend.rs::with_a_host_claude_may_fix_it_after_one_question` |
@@ -712,6 +714,8 @@ Code: `ade-git/src/pool`, `ade-git/src/include`, `ade-git/src/ignored.rs`, `ade-
 | - | - | - |
 | `trees-list` | 0.1.0 | `ade-ui/tests/all/worktrees_tab.rs::the_worktrees_tab_lists_them_keeps_the_limit_and_removes_the_unused` |
 | `trees-files` | 0.5.2 | `ade-git/tests/all/include.rs::a_listed_file_comes_along_into_a_new_worktree` |
+| `trees-spare` | 0.11.0 | `ade-git/tests/all/pool_holders.rs::a_copy_of_somebody_who_only_answered_does_not_fill_the_pool` |
+| `trees-named` | 0.11.0 | `ade-ui/src/editor/tabs.rs::a_working_copy_is_called_by_its_task` |
 | `trees-again` | 0.1.0 | `ade-git/tests/all/pool.rs::a_released_slot_is_recycled_with_its_caches_but_without_its_leftovers` |
 | `trees-safe` | 0.5.1 | `ade-ui/tests/all/worktree_files.rs::a_worktree_with_files_of_its_own_asks_before_it_goes` |
 | `trees-names` | 0.10.0 | `ade-host/src/copies.rs::a_branch_is_called_by_the_words_of_its_task` |
