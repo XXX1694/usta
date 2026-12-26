@@ -171,6 +171,19 @@ fn what_the_pointer_is_over_is_framed_and_a_click_gives_it_and_touches_nothing(
 }
 
 #[gpui_kit::test]
+fn a_chip_begins_where_its_element_begins(cx: &mut TestAppContext) {
+    let (mut set, _) = pointing(cx);
+    set.draw();
+    let element = set.at(PAY.left, PAY.top);
+    let chip = set
+        .cx
+        .update(|window, _| window.find(ids::POINTED_LABEL).bounds());
+    let away = (chip.left() - element.x).abs();
+    assert!(away <= px(4.), "{chip:?} {element:?}");
+    assert!(chip.right() <= set.picture().right(), "{chip:?}");
+}
+
+#[gpui_kit::test]
 fn a_name_is_whole_beside_a_small_phone_and_its_kind_gives_way(cx: &mut TestAppContext) {
     let (mut set, _) = pointing_with(cx, |_| with_a_field(Some(0.3)));
     let window = size(px(400.), px(320.));
