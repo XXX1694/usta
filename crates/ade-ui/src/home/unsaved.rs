@@ -9,7 +9,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, Pixels, SharedString, TestSupportExt, Window, div};
 
 use super::keys::{Keys, Spot};
-use super::line::{line_frame, sign};
+use super::line::{line_frame, sign, under_a_card};
 use crate::cockpit::Cockpit;
 use crate::ids;
 use crate::tokens::{Type, size};
@@ -19,6 +19,7 @@ use crate::widgets::inline_icon;
 pub(super) struct Unsaved {
     first: PathBuf,
     told: SharedString,
+    pub(super) is_under_a_card: bool,
 }
 
 impl Unsaved {
@@ -33,11 +34,12 @@ impl Unsaved {
         Some(Self {
             first,
             told: told.into(),
+            is_under_a_card: false,
         })
     }
 
-    pub(super) fn room() -> Pixels {
-        size::ROW_LG.px()
+    pub(super) fn room(&self) -> Pixels {
+        size::ROW_LG.px() + under_a_card(self.is_under_a_card)
     }
 
     pub(super) fn drawn(
@@ -69,8 +71,11 @@ impl Unsaved {
             .test_support()
             .map(|row| keys.stop(Spot::Unsaved, row, cx));
         let frame = ids::HOME_UNSAVED_LINE.into();
-        line_frame(frame, Self::room(), keys, Spot::Unsaved, window, cx)
-            .child(row)
+        let height = size::ROW_LG.px();
+        let line = line_frame(frame, height, keys, Spot::Unsaved, window, cx).child(row);
+        div()
+            .pt(under_a_card(self.is_under_a_card))
+            .child(line)
             .into_any_element()
     }
 }

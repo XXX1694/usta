@@ -145,6 +145,14 @@ impl Item {
         self.entry().map(|entry| entry.session.id)
     }
 
+    fn stands_off(&mut self) {
+        match self {
+            Self::Unsaved(unsaved) => unsaved.is_under_a_card = true,
+            Self::Nowhere(line) => line.is_under_a_card = true,
+            _ => {}
+        }
+    }
+
     pub(super) fn spot(&self) -> Option<Spot> {
         match self {
             Self::More(key, _) => Some(Spot::More(*key)),
@@ -198,8 +206,8 @@ impl Placed for Item {
         match self {
             Self::Waiting(waiting) => waiting.height(),
             Self::Collision(piece) => piece.room(),
-            Self::Unsaved(_) => Unsaved::room(),
-            Self::Nowhere(_) => NowhereLine::height(),
+            Self::Unsaved(unsaved) => unsaved.room(),
+            Self::Nowhere(line) => line.height(),
             Self::Row(_, _, leaf) => height(*leaf),
             Self::Heading(_) | Self::Routines => {
                 home::OVER_A_SECTION + size::META_LINE + home::UNDER_A_SECTION + layout::HAIRLINE
@@ -296,6 +304,7 @@ pub(super) fn items(
             false => row((entry, name)),
         });
     }
+    let cards = items.len();
     items.extend(Unsaved::of(cockpit.read(cx)).map(Item::Unsaved));
     items.extend(collisions(cockpit, columns, &unfolded, window, cx));
     items.extend(
@@ -303,6 +312,9 @@ pub(super) fn items(
             .into_iter()
             .map(Item::Nowhere),
     );
+    if is_told_whole && cards > 0 {
+        items[cards..].iter_mut().take(1).for_each(Item::stands_off);
+    }
     for key in SECTIONS {
         let these = taken(key);
         if key == HomeKey::Review {
