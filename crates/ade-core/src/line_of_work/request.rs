@@ -17,7 +17,12 @@ pub struct Request {
     session: SessionId,
     done: Vec<Happening>,
     proofs: Vec<Arc<Proof>>,
+    has_a_commit: bool,
     stood: OnceCell<Stood>,
+}
+
+fn is_a_commit(happening: &Happening) -> bool {
+    matches!(happening.what, Happened::Committed(_))
 }
 
 impl Request {
@@ -35,6 +40,7 @@ impl Request {
             is_undone: false,
             steps: 0,
             session,
+            has_a_commit: done.iter().any(is_a_commit),
             done,
             proofs: Vec::new(),
             stood: OnceCell::new(),
@@ -52,6 +58,7 @@ impl Request {
     }
 
     pub(super) fn learns(&mut self, happening: Happening) -> bool {
+        self.has_a_commit |= is_a_commit(&happening);
         let is_news = happened::keep(&mut self.done, happening);
         if is_news {
             self.stood = OnceCell::new();
@@ -80,7 +87,9 @@ impl Request {
         let place = self.proofs.partition_point(|proof| proof.began_at < at);
         self.proofs.truncate(place);
         self.stood = OnceCell::new();
-        happened::split_at(&mut self.done, at)
+        let after = happened::split_at(&mut self.done, at);
+        self.has_a_commit = self.done.iter().any(is_a_commit);
+        after
     }
 
     fn proof(&self) -> Proof {
@@ -112,6 +121,10 @@ impl Request {
                 removed.saturating_add(change.removed),
             )
         })
+    }
+
+    pub fn has_a_commit(&self) -> bool {
+        self.has_a_commit
     }
 
     pub fn commit(&self) -> Option<Option<&str>> {

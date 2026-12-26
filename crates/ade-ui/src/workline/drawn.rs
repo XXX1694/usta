@@ -125,7 +125,7 @@ impl Drawn {
         let (last, earlier) = requests.split_last()?;
         let mark = |request: &Request, sign| Mark {
             sign,
-            has_a_commit: request.commit().is_some(),
+            has_a_commit: request.has_a_commit(),
         };
         let marks = earlier
             .iter()
