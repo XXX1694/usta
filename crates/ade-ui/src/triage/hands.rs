@@ -24,8 +24,10 @@ impl Hands {
         self.wrote = None;
     }
 
-    fn write(&mut self, at: Instant) {
-        self.wrote = Some(at);
+    fn write(&mut self, key: &str, at: Instant) {
+        if key != "enter" || self.wrote.is_some() {
+            self.wrote = Some(at);
+        }
     }
 
     fn are_writing(&self, has_words: bool, at: Instant) -> bool {
@@ -38,13 +40,20 @@ impl Hands {
         self.held.take_if(|(held, _)| held == key);
     }
 
+    fn still_hold(&mut self, key: &str, at: Instant) -> bool {
+        let held = self.held.as_mut().filter(|(held, _)| held == key);
+        held.is_some_and(|(_, since)| {
+            let is_held = at.saturating_duration_since(*since) < motion::REPEAT;
+            *since = at;
+            is_held
+        })
+    }
+
     fn is_meant(&mut self, key: &str, at: Instant) -> bool {
-        let within = |since: Option<Instant>, span| {
-            since.is_some_and(|since| at.saturating_duration_since(since) < span)
-        };
-        let held = self.held.take_if(|(held, _)| held == key);
-        let is_held = within(held.map(|(_, since)| since), motion::REPEAT);
-        let has_just_come = within(self.arrived, motion::REST);
+        let is_held = self.still_hold(key, at);
+        let has_just_come = self
+            .arrived
+            .is_some_and(|since| at.saturating_duration_since(since) < motion::REST);
         self.held = Some((key.to_owned(), at));
         !is_held && !has_just_come
     }
@@ -94,16 +103,6 @@ impl Triage {
                 return;
             }
             let is_in_a_field = window.has_focused_input(cx);
-            this.update(cx, |this, cx| {
-                let types = is_in_a_field || this.cockpit.read(cx).types_in_a_terminal(window, cx);
-                if types && this.is_on() {
-                    this.hands.write(now(cx));
-                }
-            })
-            .ok();
-            if key.modifiers.modified() {
-                return;
-            }
             let takes =
                 |cx: &mut App, takes: &dyn Fn(&mut Triage, &mut Context<Triage>) -> bool| {
                     this.update(cx, |this, cx| this.is_on() && takes(this, cx))
@@ -111,8 +110,12 @@ impl Triage {
                 };
             let focused = window.focused(cx);
             let is_taken = match key.key.as_str() {
+                _ if key.modifiers.modified() => false,
                 "enter" => takes(cx, &|this, cx| !this.hands.is_meant("enter", now(cx))),
-                other if answers_a_card(other) && !is_in_a_field => {
+                other if answers_a_card(other) && is_in_a_field => {
+                    takes(cx, &|this, cx| this.hands.still_hold(other, now(cx)))
+                }
+                other if answers_a_card(other) => {
                     takes(cx, &|this, cx| !this.hands.is_meant(other, now(cx)))
                 }
                 "escape" => takes(cx, &|this, cx| {
@@ -125,8 +128,15 @@ impl Triage {
                 _ => false,
             };
             if is_taken {
-                cx.stop_propagation();
+                return cx.stop_propagation();
             }
+            this.update(cx, |this, cx| {
+                let types = is_in_a_field || this.cockpit.read(cx).types_in_a_terminal(window, cx);
+                if types && this.is_on() {
+                    this.hands.write(&key.key, now(cx));
+                }
+            })
+            .ok();
         })
     }
 }
@@ -167,9 +177,12 @@ mod tests {
             !hands.are_writing(true, start),
             "an old draft is no writing"
         );
-        hands.write(start);
-        assert!(hands.are_writing(false, after(1_900)), "it was just sent");
-        assert!(!hands.are_writing(false, after(2_100)));
+        hands.write("enter", start);
+        assert!(!hands.are_writing(false, start), "Enter alone is no word");
+        hands.write("a", start);
+        hands.write("enter", after(500));
+        assert!(hands.are_writing(false, after(2_400)), "it was just sent");
+        assert!(!hands.are_writing(false, after(2_600)));
         assert!(hands.are_writing(true, after(60_000)), "words still stand");
         hands.arrive(after(60_100));
         assert!(!hands.are_writing(true, after(60_200)));
