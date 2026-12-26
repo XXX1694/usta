@@ -255,8 +255,10 @@ impl Cockpit {
             .state
             .session(session)
             .is_some_and(|known| self.surfaces_of(known).contains(&Surface::Web));
-        if is_web && self.suggested_run(session).is_some() {
-            self.show_surface(Surface::Web, cx);
+        if self.suggested_run(session).is_some() {
+            if is_web {
+                self.show_surface(Surface::Web, cx);
+            }
             self.show_panel_of(session, PanelTab::Preview, cx);
         } else {
             self.open_session_project(session, cx);
