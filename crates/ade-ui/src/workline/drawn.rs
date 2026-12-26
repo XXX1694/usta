@@ -64,7 +64,7 @@ pub(crate) fn sign_of_the_last(
     request: &Request,
     cockpit: &Cockpit,
 ) -> Sign {
-    if is_at_work(session) {
+    if is_at_work(session) || cockpit.asks_at_rest(session.id) {
         return Sign::Now;
     }
     if request.is_undone {
@@ -99,7 +99,8 @@ fn tail_of(session: &TaskSession, request: &Request) -> Tail {
 pub(crate) fn waits(session: &TaskSession, cockpit: &Cockpit) -> bool {
     let timeline = cockpit.state().timeline(session.id);
     let is_asked = timeline.and_then(Timeline::awaiting_user).is_some();
-    session.agent_status == AgentStatus::NeedsYou || is_at_work(session) && is_asked
+    let asks = session.agent_status == AgentStatus::NeedsYou || cockpit.asks_at_rest(session.id);
+    asks || is_at_work(session) && is_asked
 }
 
 impl Drawn {

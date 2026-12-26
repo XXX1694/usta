@@ -168,6 +168,8 @@ impl Yard {
     ) -> Result<Equipped, GitError> {
         let pool = Pool::new(&self.root, &self.home, self.limit)?;
         pool.settle(in_use)?;
+        let spare = pool.holding_nothing(in_use)?;
+        let pool = Pool::new(&self.root, &self.home, self.limit.saturating_add(spare))?;
         let base = base_of(&self.root)?;
         let seed = ade_git::ignored_directories(&self.root)?;
         let holder = session.to_string();

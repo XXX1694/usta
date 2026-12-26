@@ -36,7 +36,7 @@ pub enum Part {
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
-const SHUT_IN_A_RELEASE: &[Part] = &[Part::Line];
+const SHUT_IN_A_RELEASE: &[Part] = &[];
 
 pub struct Behind {
     pub actions: &'static [&'static str],
@@ -213,13 +213,6 @@ impl Part {
 pub(crate) fn agents_outlive_the_window() -> bool {
     static SHUT: OnceLock<bool> = OnceLock::new();
     !*SHUT.get_or_init(|| std::env::var_os(HOST).is_some_and(|value| value == OFF))
-}
-
-pub fn as_opened<R>(look: impl FnOnce() -> R) -> R {
-    let before = IS_RELEASED.replace(false);
-    let seen = look();
-    IS_RELEASED.set(before);
-    seen
 }
 
 pub fn as_in_a_release<R>(look: impl FnOnce() -> R) -> R {

@@ -6,6 +6,7 @@ From the form to the merge without leaving Changes: checks, their logs, comments
 
 - `pr-open`: a form with title, text, branch and draft.
 - `pr-checks`: the checks as a strip, a failed one unfolded with its error.
+- `pr-page`: the line with the count of files carries the external sign, a press opens the browser.
 - `pr-comments`: open comments, given to Claude as quotes.
 - `pr-give`: puts a log or a comment into the message box.
 - `pr-mend`: lets Claude fix the checks, up to three tries.

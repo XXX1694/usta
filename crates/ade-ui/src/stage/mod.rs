@@ -174,6 +174,9 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         }
         if let Some(shown) = shown {
             cockpit.stages_the_points(shown, &returns.points);
+            let told = cockpit.state().timeline(shown);
+            let edits = told.map(git::edits_of_each_request).unwrap_or_default();
+            cockpit.stages_the_edits(edits);
             cockpit.open_session(shown, cx);
         }
         if let Some(phone) = phone {

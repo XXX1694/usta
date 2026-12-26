@@ -7,7 +7,6 @@ use ade_core::{
 };
 use ade_git::Checkpoints;
 use ade_project::{Approvals, Check, Gates};
-use ade_ui::closed::as_in_a_release;
 use ade_ui::cockpit::{Cockpit, Hunt};
 use ade_ui::workline::Sign;
 use ade_ui::{Shell, ids, stage};
@@ -196,18 +195,16 @@ fn every_scene_of_the_search_shows_its_place(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_place_of_the_search_leads_to_its_message(cx: &mut TestAppContext) {
-    as_in_a_release(|| leads_to_its_message(cx));
-}
-
-fn leads_to_its_message(cx: &mut TestAppContext) {
     ade_core::time::hold(Scene::held_at());
     let bus = ade_core::EventBus::new(1_024);
     let (shell, cx) = open_on(cx, &bus);
     cx.executor().allow_parking();
-    cx.simulate_resize(size(px(880.), px(640.)));
+    cx.simulate_resize(size(px(1440.), px(900.)));
     cx.update(|_, cx| {
         stage::set(Scene::BrokeFound, &shell, stage::scene_toolbox(), &bus, cx);
     });
+    frame(cx);
+    cockpit(&shell, cx).update(cx, |cockpit, cx| cockpit.show_code(cx));
     frame(cx);
     assert!(sees(ids::BROKE_LEGEND, cx));
     let asked: Vec<_> = cockpit(&shell, cx).read_with(cx, |cockpit, _| {

@@ -160,6 +160,7 @@ impl Told {
                 div()
                     .w_full()
                     .type_body()
+                    .text_ellipsis()
                     .line_clamp(token::MOST_WORDS)
                     .child(self.words.clone())
                     .test_text(self.words),

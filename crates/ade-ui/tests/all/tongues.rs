@@ -158,6 +158,11 @@ fn a_server_starts_only_when_the_person_allows_it_and_shows_mistakes(cx: &mut Te
     let place = TEXT.find("bad").unwrap();
     assert_eq!(yard.cursor(), (place, place));
     assert!(has(&mut yard, ids::CODE_SAYING), "the words of this one");
+    let spoken = yard.cx.update(|window, _| {
+        let said = window.try_find(ids::CODE_SAYING)?;
+        said.label().map(str::to_owned)
+    });
+    assert_eq!(spoken.as_deref(), Some("bad!"), "said aloud too");
     yard.presses("cmd-up");
     yard.cx.simulate_input("// bad\n");
     let told = yard.mistakes();

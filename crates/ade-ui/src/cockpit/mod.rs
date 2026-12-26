@@ -65,6 +65,7 @@ mod rules;
 mod run;
 mod server;
 mod services;
+mod settling;
 mod setup;
 mod sharing;
 mod side;
@@ -228,6 +229,7 @@ pub struct Cockpit {
     links: link::AgentLinks,
     repairs: repair::Repairs,
     kept: unsent::Kept,
+    settling: settling::Settling,
     keeping: keeping::Keeping,
     setups: setup::Setups,
     gits: git::Gits,
@@ -328,6 +330,7 @@ impl Cockpit {
             links: link::AgentLinks::default(),
             repairs: repair::Repairs::default(),
             kept: unsent::Kept::default(),
+            settling: settling::Settling::default(),
             keeping: keeping::Keeping::default(),
             setups: setup::Setups::default(),
             gits: git::Gits::default(),

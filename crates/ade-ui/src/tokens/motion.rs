@@ -56,3 +56,5 @@ pub const SPRING_LEAVES: f32 = 24.9;
 pub fn lit(at: f32) -> f32 {
     (at / LIGHT_SHARE).min(1.0)
 }
+
+pub const PROOF_WAIT: Duration = Duration::from_secs(3);

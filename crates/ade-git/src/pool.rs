@@ -135,6 +135,18 @@ impl Pool {
         Ok(released)
     }
 
+    pub fn holding_nothing(&self, holders: &Holders) -> Result<u8, GitError> {
+        let mut spare = 0;
+        for slot in self.slots()? {
+            let lease = lease::read(&self.lease_path(slot.index))?;
+            let rests = lease.is_some_and(|lease| holders.rests(&lease));
+            if rests && !slot.dirty && !slot.hides_edits && slot.ahead == 0 {
+                spare += 1;
+            }
+        }
+        Ok(spare.min(MOST_FOR_A_PERSON))
+    }
+
     pub fn hides_edits_of_nobody_here(&self, holders: &Holders) -> Result<bool, GitError> {
         for slot in self.slots()? {
             let lease = lease::read(&self.lease_path(slot.index))?;

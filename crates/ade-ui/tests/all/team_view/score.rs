@@ -164,7 +164,7 @@ fn a_whole_score_wakes_nothing_when_all_is_done(cx: &mut TestAppContext) {
     let left = set.cues_left();
     set.cue(left);
     set.rest();
-    live_for(Duration::from_secs(1), set.cx);
+    live_for(Duration::from_secs(4), set.cx);
     let (count, _watching) = set.wakeups();
     live_for(Duration::from_secs(3), set.cx);
     assert_eq!(count.get(), 0);

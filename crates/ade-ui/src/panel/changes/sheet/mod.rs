@@ -186,7 +186,13 @@ fn counts(pr: &Pr, cx: &App) -> impl IntoElement + use<> {
         .on_click(move |_, _, cx| cx.open_url(&files))
         .child(div().min_w_0().truncate().child(plain(told.into())))
         .child(figures::stat(&ids::PR_STAT.into(), added, removed, cx))
-        .child(inline_icon(IconName::ChevronRight).flex_none())
+        .child(
+            div()
+                .id(ids::PR_OPENS_THERE)
+                .flex_none()
+                .child(inline_icon(IconName::ExternalLink))
+                .test_support(),
+        )
 }
 
 fn opening(

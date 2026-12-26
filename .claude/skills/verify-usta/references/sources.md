@@ -112,6 +112,7 @@ Code: `ade-ui/src/home`, `ade-ui/src/cockpit/state`, `ade-core/src/rested.rs`
 | `home-grant` | 0.6.1 | `ade-ui/src/home/wants.rs::only_a_whole_command_that_can_be_undone_is_granted_on_home` |
 | `home-rows` | 0.6.0 | `ade-ui/src/home/tests/stands.rs::a_row_of_who_works_tells_the_step_and_what_is_left` |
 | `home-review` | 0.1.0 | `ade-ui/tests/all/window.rs::review_opens_the_session_with_the_changes_panel` |
+| `home-send` | 0.11.0 | `ade-ui/src/home/tests/unsent.rs::checked_work_that_was_not_sent_is_named_and_one_press_leads_to_sending_it` |
 | `home-away` | 0.6.1 | `ade-ui/src/home/tests/away.rs::what_ended_while_nobody_looked_stands_apart_until_it_is_seen` |
 | `home-repair` | 0.2.0 | `ade-ui/tests/all/ground.rs::a_folder_that_comes_back_is_noticed_without_a_restart` |
 | `home-sent-nowhere` | 0.10.0 | `ade-ui/tests/all/nowhere.rs::home_names_the_commits_that_are_only_here_and_leads_to_them` |
@@ -296,18 +297,23 @@ Code: `ade-ui/src/session`, `ade-core/src/timeline`, `ade-core/src/deeds`, `ade-
 
 ## line-of-work
 
-Code: `ade-core/src/line_of_work`, `ade-core/src/store/line.rs`, `ade-ui/src/workline`, `ade-ui/src/session/workline.rs`, `ade-ui/src/cockpit/worklines.rs`
+Code: `ade-core/src/line_of_work`, `ade-core/src/store/line.rs`, `ade-ui/src/workline`, `ade-ui/src/session/workline.rs`, `ade-ui/src/cockpit/worklines.rs`, `ade-ui/src/cockpit/of_request.rs`, `ade-ui/src/panel/of_request.rs`
 
 | Sub-feature | Since | Test |
 | - | - | - |
-| `line-signs` | `Line` | `ade-ui/tests/all/workline.rs::every_request_is_a_sign_of_what_came_of_it` |
-| `line-state` | `Line` | `ade-ui/tests/all/workline.rs::the_last_sign_is_the_word_of_the_state` |
-| `line-turn` | `Line` | `ade-ui/tests/all/workline.rs::a_turn_grows_by_its_plan_or_by_its_steps` |
-| `line-hint` | `Line` | `ade-ui/tests/all/workline.rs::the_hint_tells_the_request_and_its_facts` |
-| `line-go` | `Line` | `ade-ui/tests/all/workline.rs::a_click_leads_the_chat_and_the_end_brings_it_back` |
-| `line-lead` | `Line` | `ade-ui/tests/all/workline.rs::the_chat_goes_with_the_pointer` |
-| `line-keys` | `Line` | `ade-ui/tests/all/workline.rs::the_line_is_one_stop_of_the_keyboard` |
-| `line-long` | `Line` | `ade-ui/src/workline/lay.rs::as_many_requests_stand_apart_as_the_design_says` |
+| `line-signs` | 0.11.0 | `ade-ui/tests/all/workline.rs::every_request_is_a_sign_of_what_came_of_it` |
+| `line-state` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_last_sign_is_the_word_of_the_state` |
+| `line-turn` | 0.11.0 | `ade-ui/tests/all/workline.rs::a_turn_grows_by_its_plan_or_by_its_steps` |
+| `line-hint` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_hint_tells_the_request_and_its_facts` |
+| `line-go` | 0.11.0 | `ade-ui/tests/all/workline.rs::a_click_leads_the_chat_and_the_end_brings_it_back` |
+| `line-lead` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_chat_goes_with_the_pointer` |
+| `line-keys` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_line_is_one_stop_of_the_keyboard` |
+| `line-long` | 0.11.0 | `ade-ui/src/workline/lay.rs::as_many_requests_stand_apart_as_the_design_says` |
+| `line-home` | 0.11.0 | `ade-ui/tests/all/workline.rs::home_draws_the_line_of_who_works` |
+| `line-morning` | 0.11.0 | `ade-ui/src/home/tests/night.rs::the_night_is_a_ladder_in_the_order_of_time` |
+| `line-edits` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_edits_of_one_request_stand_beside_the_chat` |
+| `line-broke` | 0.11.0 | `ade-ui/tests/all/broke.rs::the_search_walks_over_the_line_of_work` |
+| `line-absent` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_row_of_the_steps_stays_where_there_is_no_line` |
 
 ## cards
 
@@ -490,6 +496,7 @@ Code: `ade-forge`, `ade-ui/src/forge`, `ade-ui/src/panel/changes/sheet`, `ade-ui
 | - | - | - |
 | `pr-open` | 0.7.0 | `ade-ui/tests/all/pr_form.rs::a_pr_is_opened_with_my_words_and_found_at_once` |
 | `pr-checks` | 0.7.0 | `ade-ui/tests/all/pr_sheet.rs::running_checks_stand_as_a_strip_that_folds_when_all_have_passed` |
+| `pr-page` | 0.11.0 | `ade-ui/tests/all/changes_pr.rs::the_foot_says_how_the_pr_of_the_branch_stands` |
 | `pr-comments` | 0.7.0 | `ade-ui/tests/all/pr_sheet.rs::comments_name_who_is_outside_and_go_to_the_agent_as_quotes` |
 | `pr-give` | 0.7.0 | `ade-ui/tests/all/pr_sheet.rs::the_log_goes_into_the_message_box_beside_my_words_and_only_once` |
 | `pr-mend` | 0.8.0 | `ade-ui/tests/all/pr_mend.rs::with_a_host_claude_may_fix_it_after_one_question` |
@@ -715,6 +722,8 @@ Code: `ade-git/src/pool`, `ade-git/src/include`, `ade-git/src/ignored.rs`, `ade-
 | - | - | - |
 | `trees-list` | 0.1.0 | `ade-ui/tests/all/worktrees_tab.rs::the_worktrees_tab_lists_them_keeps_the_limit_and_removes_the_unused` |
 | `trees-files` | 0.5.2 | `ade-git/tests/all/include.rs::a_listed_file_comes_along_into_a_new_worktree` |
+| `trees-spare` | 0.11.0 | `ade-git/tests/all/pool_holders.rs::a_copy_of_somebody_who_only_answered_does_not_fill_the_pool` |
+| `trees-named` | 0.11.0 | `ade-ui/src/editor/tabs.rs::a_working_copy_is_called_by_its_task` |
 | `trees-again` | 0.1.0 | `ade-git/tests/all/pool.rs::a_released_slot_is_recycled_with_its_caches_but_without_its_leftovers` |
 | `trees-safe` | 0.5.1 | `ade-ui/tests/all/worktree_files.rs::a_worktree_with_files_of_its_own_asks_before_it_goes` |
 | `trees-names` | 0.10.0 | `ade-host/src/copies.rs::a_branch_is_called_by_the_words_of_its_task` |

@@ -5,13 +5,18 @@ Every request of a chat is a dot on one line under its head, and the shape of th
 ## Sub-features
 
 - `line-signs`: a dot was answered, a ring was edited and not checked, a green disc passed, a red cut fell, a notch below is a commit. What was undone is dim.
-- `line-state`: the last sign says the same as the status bar and the lists.
+- `line-state`: the last sign says the same as the status bar and the lists. A chat that asks in words and rests waits for you on the line too.
 - `line-turn`: the request at work ends in a turquoise line that grows by the steps of the plan, or by every step that is done.
 - `line-hint`: the pointer brings the words of the request, its hour, its check and its files.
 - `line-go`: a click leads the chat to the request, the end of the line back to the latest.
 - `line-lead`: held and led, the pointer takes the chat from request to request.
 - `line-keys`: the line is one stop of the keyboard, and two keys walk through the requests from anywhere in the chat.
 - `line-long`: a long talk closes up, and its oldest requests fold into three dots.
+- `line-home`: a row of Home draws the last ten requests of its session with the same signs.
+- `line-morning`: what the queue did in the night is drawn with the same signs.
+- `line-edits`: going to a request also shows the edits of that request in `Changes`, and `To the present` or `Esc` brings the edits of now back.
+- `line-broke`: the search for what broke a check walks over the line.
+- `line-absent`: where there is no line the row of the steps of the plan stays.
 
 ## How to get to it (user POV)
 
@@ -31,6 +36,8 @@ Steps:
 - **Go.** `click id:line-of-work`. The chat stands at the request, and `id:jump-to-latest` is there.
 - **Walk.** `key cmd-alt-up`, then `key cmd-alt-down`. The chat goes one request back and one on.
 - **What fell.** Scene `broke`: the last sign is a red cut.
+- **Edits of a request.** `key cmd-shift-g`, then `key cmd-alt-up` twice (`scripts/shots/line-edits.txt`). `id:edits-of-a-request` stands in the panel.
+- **The search.** Scene `broke-seeks`: a ring runs over the line.
 
 ## Gotchas
 

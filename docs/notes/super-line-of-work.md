@@ -1,6 +1,6 @@
 # The line of work
 
-In the backlog. Behind `closed::Part::Line`, shut in a release. While it is shut the row of the steps stays in the chat. `super/line-of-work` holds the first of three parts: the facts and the line in the chat. `super/line-of-work-2` holds all three.
+Open since 0.11.0: the line in the chat, on Home, in the morning, in the search for what broke, and the edits of one request. `closed::Part::Line` is in no shut list.
 
 ## Changelog
 
@@ -19,16 +19,12 @@ In the backlog. Behind `closed::Part::Line`, shut in a release. While it is shut
 - A return puts out what was asked after its point, a return that is undone lights it again (`line_of_work/undone.rs`). A point belongs to the message within 15 s of it, as in `cockpit/back.rs`.
 - `workline::WorkLine` stands in the shell above the chat, not in it: pointing at the line draws the line and leaves the kept chat alone (`workline::pointing_at_the_line_does_not_draw_the_chat`). Its stop for the keyboard and the screen reader is in the chat, so that Tab comes to it between the head and the feed.
 - The hour of a commit made with the button comes from git by its hash (`ade_git::commits_named`).
-- **The price** is not known yet. Run 51924176726 measured a release build, where the door is shut, so no line stood in it: it only shows that a shut door costs nothing (a chat of 6,300 events +1.4 %, Home with 48 sessions -0.3 %).
+- **The price** with the door open, run 51930394514: a chat costs +1.8 % of the instructions and Home +0.4 %, under the 5 % that were set. The measurements without a line were taken out with the shut door, the ones with it stay.
 - **Looked at** in pictures of the demo: 1440, 1000 and 880, black and light, ru and en: at work, a red check, a commit, a return, a day of twelve requests, the hint, home, the morning, and a film of leading. Mended after the first look: a second rule under the head while the chat is scrolled, the name too near to the line, a commit that read as a sign of its own, the hint that lay on the request it had led to. The quieter commit of an undone request came after the last pictures.
 - What is read from the disk does not take the lines of an edit that was heard live (`line_of_work/happened.rs`).
-- **On `super/line-of-work-2`**: home with the last ten requests in place of the segments, the morning with the same signs, the search for what broke on the line in place of its own track, and "Edits of this request" in the panel (`Checkpoints::edits_between_points` finds a point by its name).
-- **Left**, in this order:
-  - The price with the door open, chat and home: `load/line-of-work-2`, `target/load/report.txt`. Over 5 % needs its cause and a mend.
-  - "Edits of this request" in a picture: the demo has no git points, so only its test with a real git has seen it.
-  - The Mac part of the check, and VoiceOver by ear.
-  - A person who speaks Kazakh has not read `words/kk/line.toml`, and no picture was made in Kazakh.
-  - Open the door: take `Part::Line` out of `SHUT_IN_A_RELEASE`, its row out of the feature map, its version into `sources.md`.
+- **Edits of a request** in the demo come from the edits of its own feed (`stage/git.rs`): the demo has no git points. A real git holds them in `workline::the_edits_of_one_request_stand_beside_the_chat`.
+- **A chat that asks in words and rests** waits for you on the line, as the line over the message box and Home say (`Cockpit::asks_at_rest`).
+- **Left:** VoiceOver by ear, and a person who speaks Kazakh has not read `words/kk/line.toml`.
 
 ## Design
 

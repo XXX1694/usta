@@ -6,6 +6,7 @@ pub const PR_SHEET: &str = "pr-sheet";
 pub const PR_PAGE: &str = "pr-page";
 pub const PR_HEADING: &str = "pr-heading";
 pub const PR_FILES: &str = "pr-files";
+pub const PR_OPENS_THERE: &str = "pr-opens-there";
 pub const PR_STAT: &str = "pr-stat";
 pub const PR_BACK: &str = "pr-back";
 pub const PR_LOG: &str = "pr-log";
