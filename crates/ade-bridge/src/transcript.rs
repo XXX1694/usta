@@ -23,11 +23,12 @@ const AT_ONCE: u64 = 8 * 1024 * 1024;
 const QUEUED: &str = "queue-operation";
 const ENQUEUED: &str = "enqueue";
 const BRIDGE: &str = "bridge_status";
-const WANTED: [&[u8]; 4] = [
+const WANTED: [&[u8]; 5] = [
     b"\"assistant\"",
     b"\"ai-title\"",
     b"<task-notification>",
     BRIDGE.as_bytes(),
+    goal::GOAL.as_bytes(),
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,6 +70,12 @@ struct Line {
     subtype: Option<String>,
     #[serde(default)]
     url: Option<String>,
+    #[serde(default)]
+    attachment: Value,
+    #[serde(default)]
+    timestamp: Value,
+    #[serde(default)]
+    version: Value,
 }
 
 #[derive(Deserialize)]
@@ -227,6 +234,11 @@ pub(crate) fn entries(line: &[u8]) -> Vec<Entry> {
             link.map(|link| Entry::Phone(link.to_owned()))
                 .into_iter()
                 .collect()
+        }
+        "attachment" if line.sidechain != Some(true) => {
+            let (at, version) = (line.timestamp.as_str(), line.version.as_str());
+            let news = goal::news(&line.attachment, at, version);
+            news.map(Entry::Goal).into_iter().collect()
         }
         QUEUED if line.operation.as_deref() == Some(ENQUEUED) => {
             let note = line.content.as_str().filter(|text| is_a_note(text));
