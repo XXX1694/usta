@@ -1,5 +1,6 @@
 use ade_words as say;
 
+use super::standing::Standing;
 use super::{Ended, Proof, ProvenCheck, SeenOnDevice};
 use crate::asked::revealed;
 use crate::wish::{self, Act};
@@ -23,6 +24,13 @@ pub struct Evidence {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WhichChecks {
+    Tests,
+    One(String),
+    Several,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum Name {
     Tests,
     SomeTests,
@@ -31,6 +39,7 @@ enum Name {
     Build,
     SomeOfTheBuild,
     Own(String),
+    Typed(String),
 }
 
 fn cut(text: &str) -> String {
@@ -64,7 +73,7 @@ impl Name {
             [Act::CheckCode] => Name::CodeCheck,
             [Act::Build] if check.is_part => Name::SomeOfTheBuild,
             [Act::Build] => Name::Build,
-            _ => Name::Own(cut(&check.command)),
+            _ => Name::Typed(cut(&check.command)),
         }
     }
 
@@ -76,9 +85,18 @@ impl Name {
             Name::SomeCode => say::proof::some_code().to_owned(),
             Name::Build => say::proof::build().to_owned(),
             Name::SomeOfTheBuild => say::proof::some_of_the_build().to_owned(),
-            Name::Own(name) => name.clone(),
+            Name::Own(name) | Name::Typed(name) => name.clone(),
         }
     }
+}
+
+fn which(names: &[Name]) -> Option<WhichChecks> {
+    Some(match names {
+        [] => return None,
+        [Name::Tests] => WhichChecks::Tests,
+        [Name::Typed(_)] | [_, _, ..] => WhichChecks::Several,
+        [only] => WhichChecks::One(only.said()),
+    })
 }
 
 fn listed(names: &[Name]) -> String {
@@ -113,7 +131,7 @@ fn names_beside<'a>(checks: impl Iterator<Item = &'a ProvenCheck>, holding: &[Na
     let mut names = Vec::new();
     for check in checks {
         let name = match Name::of(check) {
-            name if holding.contains(&name) => Name::Own(cut(&check.command)),
+            name if holding.contains(&name) => Name::Typed(cut(&check.command)),
             name => name,
         };
         if !names.contains(&name) {
@@ -181,10 +199,30 @@ impl SeenOnDevice {
     }
 }
 
+impl Standing<'_> {
+    fn names_that_hold(&self) -> Vec<Name> {
+        names_beside(self.holds.iter().copied(), &[])
+    }
+
+    fn names_that_fell(&self, holding: &[Name]) -> Vec<Name> {
+        let fell = self.troubled.iter().copied();
+        names_beside(fell.filter(|check| check.is_failed()), holding)
+    }
+}
+
 impl Proof {
     fn was_seen(&self) -> bool {
         let holds = |seen: &SeenOnDevice| seen.passed == Some(true) && !seen.is_outdated;
         self.seen.iter().any(holds)
+    }
+
+    pub fn which_hold(&self) -> Option<WhichChecks> {
+        which(&self.standing().names_that_hold())
+    }
+
+    pub fn which_fell(&self) -> Option<WhichChecks> {
+        let standing = self.standing();
+        which(&standing.names_that_fell(&standing.names_that_hold()))
     }
 
     pub fn evidence(&self) -> Option<Evidence> {
@@ -192,13 +230,10 @@ impl Proof {
             return None;
         }
         let standing = self.standing();
-        let holding = names_beside(standing.holds.iter().copied(), &[]);
+        let holding = standing.names_that_hold();
         let holds = passed(&holding);
         let troubled = || standing.troubled.iter().copied();
-        let fell = failed(&names_beside(
-            troubled().filter(|check| check.is_failed()),
-            &holding,
-        ));
+        let fell = failed(&standing.names_that_fell(&holding));
         let fell_there = self.seen.iter().any(|seen| seen.passed == Some(false));
         let there = fell_there.then(|| say::proof::failed_on_a_device().to_owned());
         if fell.is_some() || there.is_some() {

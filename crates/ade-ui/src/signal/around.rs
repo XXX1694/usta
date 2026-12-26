@@ -1,7 +1,10 @@
+use std::rc::Rc;
+
 use ade_core::{AgentStatus, TaskSession, Timeline, TimelineItem};
 
 use super::Turn;
 use crate::cockpit::{Awaited, Cockpit, Link};
+use crate::evidence::Judged;
 use crate::forge::PrMood;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -12,6 +15,8 @@ pub struct Around {
     pub queued: usize,
     pub asks_in_the_terminal: bool,
     pub turn: Turn,
+    pub(crate) judged: Option<Rc<Judged>>,
+    pub(crate) pass_is_over: bool,
     pub is_clean: bool,
     pub holds_its_work: bool,
     pub approved: Vec<String>,
@@ -43,6 +48,8 @@ impl Around {
             queued: cockpit.queued_for(session.id),
             asks_in_the_terminal,
             turn: turn.unwrap_or_default(),
+            judged: cockpit.judged(session),
+            pass_is_over: !cockpit.pass_holds(session),
             is_clean,
             holds_its_work: is_its_own && session.diff.files > 0,
             approved: approved.map(|check| check.name.clone()).collect(),

@@ -4,7 +4,8 @@ use std::time::{Duration, Instant};
 
 use ade_core::{
     AfterRule, AgentKind, AgentStatus, BusEvent, QueueDo, QueueDraft, QueueReason, QueueStep,
-    QueueTaskId, QueuedTask, SessionId, Store, TaskAfter, TaskCheck, TerminalId, time,
+    QueueTaskId, QueuedTask, SessionChange, SessionId, Store, TaskAfter, TaskCheck, TerminalId,
+    time,
 };
 use ade_host::Letters;
 use ade_host::launch::From;
@@ -158,10 +159,13 @@ async fn who_was_answered_while_the_queue_stood_still_is_not_started_twice() {
     assert!(store.queue_rules().unwrap().paused);
     assert_eq!(store.queue().unwrap()[0].step, QueueStep::Asked);
 
-    let mut session = store.session(stopped.session_id.unwrap()).unwrap().unwrap();
-    session.agent_status = AgentStatus::Idle;
-    session.does(Told::Resuming);
-    let told = BusEvent::Session(Arc::new(session.clone()));
+    let session = store.session(stopped.session_id.unwrap()).unwrap().unwrap();
+    let comes_back = SessionChange::Settled {
+        status: AgentStatus::Idle,
+        note: Told::Resuming.into(),
+        trouble: None,
+    };
+    let told = BusEvent::Change(session.id, Arc::new(comes_back));
     let told = Letters::default().writes(&told).unwrap();
     yard.window.says(told).await;
     let conversation = session.agent_session.clone().unwrap();
