@@ -3,6 +3,10 @@ with = ["base"]
 en = "Merged into {base}. The project folder still has the old files"
 ru = "Влит в {base}. В папке проекта пока старые файлы"
 
+[still_old]
+en = "The project folder still has the old files"
+ru = "В папке проекта пока старые файлы"
+
 [take]
 en = "Bring into the project"
 ru = "Забрать в проект"

@@ -1,0 +1,6 @@
+# scene saves-pr
+wait 700
+key cmd-shift-h
+wait 700
+click id:floor-files
+wait 1200

@@ -107,6 +107,46 @@ fn every_file_is_settled_in_its_own_way_and_the_merge_is_made() {
     assert!(!words.contains('#'), "{words}");
 }
 
+fn settled() -> Repo {
+    let repo = two_branches();
+    merge_here(&repo.root, "main").unwrap();
+    repo.write("cart.rs", "one\nTWO\n2\n");
+    settle(&repo.path("cart.rs")).unwrap();
+    for (path, side) in [
+        ("left.rs", Side::Ours),
+        ("taken.rs", Side::Theirs),
+        ("mark.bin", Side::Ours),
+        ("цена товара.txt", Side::Ours),
+    ] {
+        take_a_side(&repo.root, path, side).unwrap();
+    }
+    repo
+}
+
+#[test]
+fn what_is_written_after_a_file_was_settled_goes_into_the_merge() {
+    let repo = settled();
+    repo.write("cart.rs", "one\nTWO\nby hand\n");
+    repo.write("цена товара.txt", "цена от руки\n");
+    repo.write("new.rs", "new, by hand\n");
+    repo.write("own.rs", "of nobody's merge\n");
+    finish_merging(&repo.root).unwrap();
+    let made = |path: &str| repo.git(&["show", &format!("HEAD:{path}")]);
+    assert!(made("cart.rs").contains("by hand"), "a settled file");
+    assert!(made("цена товара.txt").contains("от руки"), "kept as ours");
+    assert!(made("new.rs").contains("by hand"), "it came with the merge");
+    assert_eq!(repo.git(&["status", "--porcelain"]).trim(), "?? own.rs");
+}
+
+#[test]
+fn a_settled_file_with_marks_again_stops_the_merge() {
+    let repo = settled();
+    repo.write("cart.rs", "one\n<<<<<<< mine\nTWO\n");
+    let refused = finish_merging(&repo.root);
+    assert!(matches!(refused, Err(GitError::Conflicted(file)) if file == "cart.rs"));
+    assert!(merging(&repo.root).unwrap().is_some(), "it stays open");
+}
+
 #[test]
 fn a_merge_given_up_leaves_every_byte_as_it_was() {
     let repo = two_branches();

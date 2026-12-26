@@ -7,10 +7,10 @@ use ade_core::{
     AgentStatus, BusEvent, Ended, GateStatus, Project, Proof, ProvenChange, TaskSession, Tone,
     TraceEvent, TraceKind, TracePayload, time,
 };
-use ade_ui::cockpit::{Cockpit, PanelTab};
+use ade_ui::cockpit::{Cockpit, GitAction, PanelTab};
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
 
 use crate::support::repo::Repo;
 use crate::support::wakeups::live_for;
@@ -138,6 +138,33 @@ impl Desk<'_> {
         live_for(UNFOLDED, self.cx);
     }
 
+    fn commits_from_the_panel(&mut self, message: &str) {
+        let (view, id) = (self.view.clone(), self.sessions[0].id);
+        self.view.update(self.cx, |view, cx| {
+            assert!(view.git_act(id, GitAction::Commit(message.to_owned()), cx));
+        });
+        wait_until(self.cx, "the commit", |cx| {
+            view.read_with(cx, |view, _| {
+                let git = view.git_of(view.state().session(id).unwrap());
+                let newest = git.and_then(|git| git.made.first());
+                newest.is_some_and(|made| made.subject == message)
+            })
+        });
+        live_for(UNFOLDED, self.cx);
+    }
+
+    fn hands_in_and_goes_on_by_hand(&mut self) {
+        self.edits(0, "espresso\nlatte\nraf\n");
+        self.checks(0);
+        self.opens_the_changes(0);
+        self.commits_from_the_panel("Add raf");
+        let told = label(self.cx, ids::CHANGES_PROOF);
+        assert_eq!(told.as_deref(), Some("Tests passed."));
+        self.repo.write(MENU, "espresso\nlatte\nraf by hand\n");
+        self.sees_files(1);
+        self.commits_from_the_panel("Raise the raf by hand");
+    }
+
     fn neighbour(&mut self) -> Option<String> {
         self.view.read_with(self.cx, |view, _| {
             view.agent_in(self.project.id).map(|it| it.title.clone())
@@ -194,6 +221,39 @@ fn what_came_after_the_commit_is_not_said_to_be_checked(cx: &mut TestAppContext)
     let of_the_session = of_the_session.unwrap();
     assert_eq!(of_the_session.tone, Tone::Proven, "its own work is checked");
     assert_eq!(of_the_session.line, "Tests passed.");
+}
+
+#[gpui_kit::test]
+fn a_commit_of_a_person_takes_no_word_from_the_session(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    desk.hands_in_and_goes_on_by_hand();
+    assert!(label(desk.cx, ids::CHANGES_REVIEW).is_some());
+    assert_eq!(
+        label(desk.cx, ids::CHANGES_PROOF),
+        None,
+        "nobody checked it"
+    );
+}
+
+#[gpui_kit::test]
+fn the_word_about_the_tests_stands_at_the_commit_of_the_session(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    desk.repo.git(&["switch", "--quiet", "-c", "raf"]);
+    desk.hands_in_and_goes_on_by_hand();
+    let short = |at: &str, desk: &Desk<'_>| {
+        let hash = desk.repo.git(&["rev-parse", at]);
+        hash[..7].to_owned()
+    };
+    let (by_hand, own) = (short("HEAD", &desk), short("HEAD~1", &desk));
+    let tops = desk.cx.update(|window, _| {
+        let top = |id: ElementId| window.find(id).bounds().top();
+        [
+            top(ids::commit_made(&by_hand)),
+            top(ids::CHANGES_PROOF.into()),
+            top(ids::commit_made(&own)),
+        ]
+    });
+    assert!(tops.is_sorted(), "{tops:?}");
 }
 
 fn keeps(home: &Path, proof: &Proof) {

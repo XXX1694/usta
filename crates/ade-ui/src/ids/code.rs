@@ -132,6 +132,10 @@ pub fn code_site(place: &str, part: &str) -> ElementId {
     scoped("code-site", format!("{place}/{part}"))
 }
 
+pub fn merge_drops(place: &str, side: &str) -> ElementId {
+    scoped("merge-drops", format!("{place}/{side}"))
+}
+
 pub fn code_act(place: usize) -> ElementId {
     scoped("code-act", place.to_string())
 }

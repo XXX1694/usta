@@ -826,6 +826,37 @@ ru = "На {server}"
 en = "On the server"
 ru = "На сервере"
 
+[all_mine]
+en = "All mine"
+ru = "Всё моё"
+
+[all_theirs]
+en = "All theirs"
+ru = "Всё их"
+
+[all_from_this_mac]
+en = "All from this Mac"
+ru = "Всё с этого Mac"
+
+[all_from_a_server]
+with = ["server"]
+en = "All from {server}"
+ru = "Всё с {server}"
+
+[all_from_the_server]
+en = "All from the server"
+ru = "Всё с сервера"
+
+[drops]
+with = ["side", "n: count"]
+en = { one = "“{side}” drops {n} line", other = "“{side}” drops {n} lines" }
+ru = { one = "«{side}» уберёт {n} строку", few = "«{side}» уберёт {n} строки", many = "«{side}» уберёт {n} строк" }
+
+[drops_here]
+with = ["n: count"]
+en = { one = "drops {n} line", other = "drops {n} lines" }
+ru = { one = "уберёт {n} строку", few = "уберёт {n} строки", many = "уберёт {n} строк" }
+
 [the_result]
 en = "Result"
 ru = "Итог"

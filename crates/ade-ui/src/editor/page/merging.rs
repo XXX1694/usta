@@ -14,6 +14,7 @@ use crate::editor::desk::How;
 use crate::editor::document::Document;
 use crate::editor::merge_bar::{Shown, bar};
 use crate::editor::reasons::{Act, Reason};
+use crate::editor::sides::Names;
 use crate::editor::three;
 use crate::fault::{Mend, resolve_the_merge};
 use crate::theme::layout;
@@ -96,6 +97,12 @@ impl CodePage {
         self.is_in_three(document, cx)
     }
 
+    pub(super) fn names_of_the_sides(&self, other: &str, cx: &App) -> Names {
+        let here = self.merge_here(cx);
+        let view = here.and_then(|here| self.cockpit.read(cx).git_at(here.root));
+        Names::of(other, view.and_then(|view| view.server))
+    }
+
     pub(super) fn with_both_sides(
         &self,
         document: &Entity<Document>,
@@ -105,16 +112,11 @@ impl CodePage {
         if !self.is_in_three(document, cx) {
             return Err(result);
         }
-        let here = self.merge_here(cx);
-        let view = here.as_ref().and_then(|here| {
-            let cockpit = self.cockpit.read(cx);
-            cockpit.git_at(here.root)
-        });
-        let server = view.and_then(|view| view.server);
-        let branch = here.and_then(|here| here.branch);
+        let branch = self.merge_here(cx).and_then(|here| here.branch);
         let branch = SharedString::from(branch.unwrap_or_default().to_owned());
         let read = document.read(cx);
-        Ok(three::three(read, branch, server, result, cx)
+        let names = self.names_of_the_sides(read.merges_with().unwrap_or_default(), cx);
+        Ok(three::three(read, branch, names, result, cx)
             .unwrap_or_else(|| gpui_kit::Empty.into_any_element()))
     }
 

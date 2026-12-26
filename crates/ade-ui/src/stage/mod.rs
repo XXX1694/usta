@@ -14,6 +14,7 @@ mod road;
 mod rule;
 mod services;
 mod side_talk;
+mod table;
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -141,6 +142,11 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
             tracing::warn!(%error, "the demo phone was not handed over");
         }
     }
+    let table = table::Table::of(scene);
+    let events = match &table {
+        Some(table) => table.holds(events),
+        None => events,
+    };
     let cast = Cast {
         events,
         turns,
@@ -186,6 +192,9 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         if let Some(shown) = shown.filter(|_| scene.seeks_when_it_broke()) {
             broke::set(scene, shown, cockpit, cx);
         }
+        if let Some(shown) = shown.filter(|_| scene == Scene::PrMerged) {
+            cockpit.lags_behind((shown, forge::NUMBER));
+        }
         if scene == Scene::Why {
             cockpit.tells_reasons_without_git();
             cockpit.show_panel(PanelTab::Changes, cx);
@@ -202,6 +211,9 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         .map(|project| project.id);
     if let Some(project) = of {
         services::set(project, &cockpit, &panel, cx);
+    }
+    if let Some(table) = table {
+        table.comes_to(scene, shell, cx);
     }
     looks::set(scene, shown, &cockpit, cx);
     bar::set(shell, cx);

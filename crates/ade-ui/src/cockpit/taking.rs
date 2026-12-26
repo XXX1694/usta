@@ -19,6 +19,18 @@ pub enum Taking {
     Stays(String),
 }
 
+impl Taking {
+    pub(crate) fn told(&self, lags: impl FnOnce() -> String) -> Option<(String, bool)> {
+        Some(match self {
+            Taking::Lags => (lags(), true),
+            Taking::Takes => (say::taking::is_taking().to_owned(), false),
+            Taking::Came(commits) => (say::taking::came(*commits as usize), false),
+            Taking::Stays(why) => (why.clone(), true),
+            Taking::Looks | Taking::Level => return None,
+        })
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Takings(HashMap<SessionId, (u64, Taking)>);
 
@@ -92,16 +104,28 @@ impl Cockpit {
     }
 
     pub fn taking_of(&self, session: SessionId) -> Option<(&Taking, &str)> {
-        let (_, taking) = self.takings.0.get(&session)?;
-        let base = &self.pr_of(session)?.seen.as_ref()?.base;
+        let (number, taking) = self.takings.0.get(&session)?;
+        let seen = self.pr_of(session)?.seen.as_ref()?;
+        if seen.state != PrState::Merged || seen.id.number != *number {
+            return None;
+        }
+        let base = &seen.base;
         let is_told = !matches!(taking, Taking::Looks | Taking::Level);
         is_told.then_some((taking, base.as_str()))
+    }
+
+    pub(crate) fn lags_behind(&mut self, (session, number): (SessionId, u64)) {
+        self.takings.0.insert(session, (number, Taking::Lags));
     }
 
     pub fn takes_into_the_project(&mut self, session: SessionId, cx: &mut Context<Self>) {
         let Some(Merged { number, base, root }) = self.merged_by(session) else {
             return;
         };
+        if self.stands_in(session) {
+            self.takings.0.insert(session, (number, Taking::Came(3)));
+            return cx.notify();
+        }
         self.takings.0.insert(session, (number, Taking::Takes));
         cx.notify();
         let folder = root.clone();

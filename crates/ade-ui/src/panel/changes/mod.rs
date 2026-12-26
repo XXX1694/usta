@@ -34,6 +34,7 @@ mod shelf;
 mod shown;
 mod steps;
 mod takes;
+mod taking;
 mod timeline;
 mod top;
 mod unsaved;

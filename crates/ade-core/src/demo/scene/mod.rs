@@ -1,3 +1,4 @@
+mod at_hand;
 mod beat;
 mod board;
 mod broke;
@@ -100,6 +101,11 @@ pub enum Scene {
     PrMends,
     PrStopped,
     Road,
+    Asks,
+    Saves,
+    SavesPr,
+    Parted,
+    PartedHere,
     Looks,
     Variants,
     VariantsHome,
@@ -122,7 +128,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 55] = [
+    pub const ALL: [Scene; 60] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::ChatSent,
@@ -170,6 +176,11 @@ impl Scene {
         Scene::PrMends,
         Scene::PrStopped,
         Scene::Road,
+        Scene::Asks,
+        Scene::Saves,
+        Scene::SavesPr,
+        Scene::Parted,
+        Scene::PartedHere,
         Scene::Looks,
         Scene::Variants,
         Scene::VariantsHome,
@@ -229,6 +240,11 @@ impl Scene {
             Scene::PrMends => "pr-mends",
             Scene::PrStopped => "pr-stopped",
             Scene::Road => "road",
+            Scene::Asks => "asks",
+            Scene::Saves => "saves",
+            Scene::SavesPr => "saves-pr",
+            Scene::Parted => "parted",
+            Scene::PartedHere => "parted-here",
             Scene::Looks => "looks",
             Scene::Variants => "variants",
             Scene::VariantsHome => "variants-home",
@@ -282,6 +298,8 @@ impl Scene {
             Scene::Return => &returns::ROLE,
             Scene::ReturnBusy => &returns::BUSY,
             Scene::Road => &rested::ON_THE_ROAD,
+            Scene::Asks => &at_hand::ASKS,
+            Scene::SavesPr => &at_hand::IN_A_COPY,
             Scene::Broke | Scene::BrokeSeeks | Scene::BrokeFound | Scene::BrokeUnsteady => {
                 &broke::ROLE
             }
@@ -294,6 +312,9 @@ impl Scene {
             | Scene::PrWayIn
             | Scene::PrMends
             | Scene::PrStopped
+            | Scene::Saves
+            | Scene::Parted
+            | Scene::PartedHere
             | Scene::Looks => &rested::SENT,
             Scene::Guest => &visitors::ABLE,
             Scene::GuestPoor => &visitors::POOR,

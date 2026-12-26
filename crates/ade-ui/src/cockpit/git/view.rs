@@ -45,6 +45,7 @@ pub struct GitView {
     pub under_way: Option<Halfway>,
     pub merging: Option<Arc<Merging>>,
     pub made: Vec<Made>,
+    pub earlier: Vec<Made>,
 }
 
 fn is_on_a_copy_of_its_own(snapshot: &Snapshot) -> bool {
@@ -53,22 +54,28 @@ fn is_on_a_copy_of_its_own(snapshot: &Snapshot) -> bool {
     own.is_some() && snapshot.upstream == own
 }
 
-fn made(root: &Path, snapshot: &Snapshot, base: Option<&str>) -> Vec<Made> {
+fn made(root: &Path, snapshot: &Snapshot, base: Option<&str>) -> (Vec<Made>, Vec<Made>) {
     if snapshot.head.is_none() {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     }
     let base = base.filter(|base| snapshot.branch.as_deref() != Some(base));
     let is_unsent = is_on_a_copy_of_its_own(snapshot) && snapshot.ahead > 0;
     let since = match base {
         _ if is_unsent => Since::TheServer,
         Some(base) => Since::Base(base),
-        None => Since::TheOneBefore,
+        None => Since::Ever,
     };
-    commits_made(root, since, MOST_MADE).unwrap_or_default()
+    let mut made = commits_made(root, since, MOST_MADE).unwrap_or_default();
+    let told = match since {
+        Since::Ever => made.len().min(1),
+        _ => made.len(),
+    };
+    let earlier = made.split_off(told);
+    (made, earlier)
 }
 
 impl GitView {
-    pub(super) fn read(root: &Path) -> Result<Self, GitError> {
+    pub(crate) fn read(root: &Path) -> Result<Self, GitError> {
         let snapshot = ade_git::snapshot(root)?;
         let files = ade_git::changes(root)?;
         let base = ade_git::default_branch(root)?;
@@ -79,9 +86,9 @@ impl GitView {
             _ => 0,
         };
         let address = ade_git::origin_address(root);
-        let made = match files.is_empty() {
+        let (made, earlier) = match files.is_empty() {
             true => made(root, &snapshot, base.as_deref()),
-            false => Vec::new(),
+            false => (Vec::new(), Vec::new()),
         };
         Ok(Self {
             snapshot,
@@ -94,6 +101,7 @@ impl GitView {
             under_way: ade_git::under_way(root),
             merging: ade_git::merging(root).unwrap_or_default().map(Arc::new),
             made,
+            earlier,
         })
     }
 

@@ -201,6 +201,7 @@ impl Cockpit {
             session: Some(session),
             action: Some(action.clone()),
         };
+        let is_its_own = self.has_work_to_commit(session);
         let job = cx.background_spawn(async move {
             let Some(saved) = saved else {
                 return perform(&doing, action, &seen);
@@ -210,7 +211,10 @@ impl Cockpit {
             perform(&doing, action, &seen)
         });
         cx.spawn(async move |this, cx| {
-            let done = job.await;
+            let mut done = job.await;
+            if let Ok(done) = &mut done {
+                done.made.take_if(|_| !is_its_own);
+            }
             this.update(cx, |this, cx| this.git_done(session, &root, done, cx))
                 .ok();
         })

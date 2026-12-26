@@ -1,0 +1,5 @@
+# scene saves
+# first saves-typed
+wait 700
+key cmd-shift-h
+wait 900

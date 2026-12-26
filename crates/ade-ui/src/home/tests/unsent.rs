@@ -37,6 +37,7 @@ fn on_a_branch_the_server_lacks(session: &TaskSession) -> GitView {
         under_way: None,
         merging: None,
         made: Vec::new(),
+        earlier: Vec::new(),
     }
 }
 

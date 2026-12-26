@@ -27,6 +27,7 @@ fn view() -> GitView {
         under_way: None,
         merging: None,
         made: Vec::new(),
+        earlier: Vec::new(),
     }
 }
 
@@ -391,7 +392,9 @@ fn the_count_over_the_list_is_the_count_of_the_list() {
     let _english = here(Tongue::English);
     let listed = |number| ade_git::Made {
         id: ade_git::CommitId::numbered(number),
+        at: 0,
         subject: "Add a price".to_owned(),
+        paths: Vec::new(),
         files: 1,
         added: 1,
         removed: 0,

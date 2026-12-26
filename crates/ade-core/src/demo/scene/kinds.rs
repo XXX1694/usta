@@ -17,6 +17,13 @@ impl Scene {
         self == Scene::Collide
     }
 
+    pub fn has_real_files(self) -> bool {
+        matches!(
+            self,
+            Scene::Saves | Scene::SavesPr | Scene::Parted | Scene::PartedHere
+        )
+    }
+
     pub fn has_a_phone(self) -> bool {
         matches!(self, Scene::Preview | Scene::PreviewPair | Scene::Phones)
     }
@@ -59,6 +66,7 @@ impl Scene {
                 | Scene::PrMends
                 | Scene::PrStopped
                 | Scene::Road
+                | Scene::SavesPr
         )
     }
 }

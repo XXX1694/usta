@@ -14,7 +14,7 @@ use super::road::{Place, Way};
 use crate::cockpit::{Cockpit, GitView, PanelTab, pretended};
 
 const ADDRESS: &str = "git@github.com:harbor/app.git";
-const NUMBER: u64 = 42;
+pub(super) const NUMBER: u64 = 42;
 const HEAD: &str = "3f9c2ab7d1e04c55";
 const BRANCH: &str = "fix/currency-picker-default";
 const RUN: u64 = 7_741;

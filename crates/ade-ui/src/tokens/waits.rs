@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+pub const GIT_OF_THE_DEMO: Duration = Duration::from_secs(10);
 pub const CHECKS_OF_THE_DEMO: Duration = Duration::from_millis(2_600);
 pub const DEMO_BEGINS_BY_ITSELF: Duration = Duration::from_secs(8);
 pub const GIVEN: Duration = Duration::from_millis(600);

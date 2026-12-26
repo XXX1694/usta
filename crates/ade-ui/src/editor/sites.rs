@@ -15,7 +15,9 @@ use gpui_kit::{
 use super::beside::{Block, Face};
 use super::document::{Document, Kind};
 use super::glow::rows_of;
+use super::losing::{Loss, loses};
 use super::settle::{Pick, Site};
+use super::sides::{Names, Told};
 use crate::code::source_text;
 use crate::motion::now;
 use crate::shortcuts::{TakeBoth, TakeMine, TakeOther};
@@ -88,41 +90,12 @@ pub(super) fn columns(field: &EditorState, window: &Window, cx: &App) -> usize {
     }
 }
 
-struct Told {
-    kind: Kind,
-    who: Option<String>,
-    age: Option<String>,
-}
-
-impl Told {
-    fn caption(&self) -> SharedString {
-        match (self.kind, self.who.as_deref()) {
-            (Kind::WrittenOver, _) => say::code::your_save().into(),
-            (Kind::Clash, Some(who)) => say::code::version_of(who).into(),
-            (Kind::Clash, None) => say::code::version_on_disk().into(),
-        }
-    }
-
-    fn beside(&self) -> Option<SharedString> {
-        let who = self.who.clone().filter(|_| self.kind == Kind::Clash);
-        let said: Vec<String> = [who, self.age.clone()].into_iter().flatten().collect();
-        (!said.is_empty()).then(|| said.join(" · ").into())
-    }
-
-    fn nothing(&self) -> SharedString {
-        match (self.kind, self.who.as_deref()) {
-            (Kind::WrittenOver, _) => say::code::nothing_was_here().into(),
-            (Kind::Clash, Some(who)) => say::code::he_removed(who).into(),
-            (Kind::Clash, None) => say::code::removed_on_disk().into(),
-        }
-    }
-}
-
 struct Place {
     at: usize,
     key: String,
     document: WeakEntity<Document>,
     is_touched: bool,
+    losses: Option<[Loss; 2]>,
 }
 
 type Answer = fn(&mut Document, usize, &mut Window, &mut gpui_kit::Context<Document>);
@@ -166,21 +139,14 @@ impl Place {
             let leave = self.button("leave", say::code::leave_it(), cx, leaves);
             return vec![back.into_any_element(), leave.into_any_element()];
         }
-        let mine = match self.is_touched {
-            true => say::code::keep_this(),
-            false => say::code::mine(),
-        };
-        let other: SharedString = match told.who.as_deref() {
-            Some(who) => say::code::from(who).into(),
-            None => say::code::from_disk().into(),
-        };
+        let [mine, other] = told.sides(self.is_touched);
         let hint = div()
             .type_note()
             .text_color(fill::idle(cx))
             .truncate()
             .child(say::code::or_edit_yours());
         vec![
-            self.button("mine", mine, cx, takes(Choice::Ours))
+            self.button("mine", mine.clone(), cx, takes(Choice::Ours))
                 .tooltip_with_action(mine, &TakeMine, None)
                 .into_any_element(),
             self.button("other", other.clone(), cx, takes(Choice::Theirs))
@@ -191,6 +157,16 @@ impl Place {
                 .into_any_element(),
             hint.into_any_element(),
         ]
+    }
+
+    fn drops(&self, told: &Told, cx: &App) -> Vec<AnyElement> {
+        let sides = told.sides(self.is_touched).into_iter();
+        let losses = self.losses.iter().flatten();
+        let lines = ["drops-mine", "drops-theirs"].into_iter().zip(sides);
+        let lines = lines.zip(losses).filter_map(|((part, side), loss)| {
+            loses(ids::code_site(&self.key, part), &side, loss, cx)
+        });
+        lines.collect()
     }
 
     fn unfolds(&self, more: usize, cx: &App) -> impl IntoElement + use<> {
@@ -245,6 +221,8 @@ fn face(place: Place, told: Told, shape: Shape, lang: Option<Lang>) -> Face {
             let buttons = row(origin, height * BUTTONS as f32)
                 .gap(space::S2)
                 .children(place.buttons(&told, cx));
+            let drops = place.drops(&told, cx).into_iter();
+            let drops = drops.map(|line| row(origin, height).child(line));
             let shown = height * (CAPTION + shape.rows_of_text()) as f32;
             v_flex()
                 .id(ids::code_site(&place.key, "place"))
@@ -264,6 +242,7 @@ fn face(place: Place, told: Told, shape: Shape, lang: Option<Lang>) -> Face {
                 )
                 .children(more)
                 .child(buttons)
+                .children(drops)
                 .child(
                     div()
                         .absolute()
@@ -293,6 +272,7 @@ fn stands_at(field: &EditorState, site: &Site) -> (usize, bool) {
 pub(super) fn blocks(
     document: &Entity<Document>,
     who: Option<&str>,
+    names: Option<&Names>,
     window: &Window,
     cx: &App,
 ) -> Vec<Block> {
@@ -311,24 +291,30 @@ pub(super) fn blocks(
         let stood = now(cx).saturating_duration_since(at);
         figures::age(stood.as_secs())
     });
+    let losses = read.losses(cx);
     let block = |(at, site): (usize, &Site)| {
+        let losses = losses.as_ref().and_then(|it| it.places.get(at)).cloned();
+        let of_the_drops = losses.iter().flatten().filter(|loss| loss.count() > 0);
+        let of_the_drops = of_the_drops.count();
         let shape = Shape::of(&site.other, columns, site.is_unfolded);
         let (line, is_above) = stands_at(field, site);
         let told = Told {
             kind,
             who: who.map(str::to_owned),
             age: age.clone(),
+            names: names.cloned(),
         };
         let place = Place {
             at,
             key: format!("{}#{at}", path.display()),
             document: document.downgrade(),
             is_touched: site.is_touched,
+            losses,
         };
         Block {
             line,
             is_above,
-            rows: shape.rows(),
+            rows: shape.rows() + of_the_drops,
             face: face(place, told, shape, lang),
         }
     };

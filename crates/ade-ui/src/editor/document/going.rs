@@ -1,8 +1,9 @@
 use gpui_kit::component::input::RopeExt as _;
 use gpui_kit::{Context, Window};
 
+use super::Document;
+use super::bringing::{A_THIRD, shows, shows_below};
 use super::folds::opens_around;
-use super::{Document, bringing};
 use crate::cockpit::Where;
 use crate::editor::spot::Spot;
 
@@ -73,7 +74,10 @@ impl Document {
         };
         if field.read(cx).line_height().is_some() {
             self.going.shows = None;
-            bringing::shows(&field, place, cx);
+            match self.is_of_a_merge() {
+                true => shows_below(&field, place, A_THIRD, cx),
+                false => shows(&field, place, cx),
+            }
         } else {
             cx.on_next_frame(window, |_, _, cx| cx.notify());
         }

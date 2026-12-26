@@ -1,0 +1,4 @@
+# scene pr-merged
+wait 700
+click id:changes-take
+wait 900

@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use ade_core::timeline::FileChange;
-use ade_core::{DiffStat, EventId, TaskSession, Timeline, TimelineItem, TracePayload};
+use ade_core::{EventId, TaskSession, Timeline, TimelineItem, TracePayload, time};
 use ade_git::{ChangeKind, DiffLine, FileDiff, FileStatus, Hunk, LineKind, Snapshot};
 
 pub(super) use ade_git::Made;
@@ -42,6 +42,7 @@ pub(super) fn view_of(session: &TaskSession, timeline: Option<&Timeline>) -> Git
         under_way: None,
         merging: None,
         made: Vec::new(),
+        earlier: Vec::new(),
     }
 }
 
@@ -89,10 +90,13 @@ pub(super) fn edits_of_each_request(timeline: &Timeline) -> HashMap<EventId, Vec
         .collect()
 }
 
-pub(super) fn made_of(message: &str, stat: DiffStat) -> Made {
+pub(super) fn made_of(message: &str, view: &GitView) -> Made {
+    let (stat, files) = (view.stat(), view.files.iter());
     Made {
         id: pretended(),
+        at: time::now().timestamp(),
         subject: message.to_owned(),
+        paths: files.map(|file| file.path.clone()).collect(),
         files: stat.files,
         added: stat.added,
         removed: stat.removed,

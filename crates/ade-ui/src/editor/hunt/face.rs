@@ -217,7 +217,7 @@ pub(in crate::editor) fn hunt(page: &CodePage, cx: &Context<CodePage>) -> Option
         .size_full();
     let swept = page.reason_of_the_swap().and_then(|reason| {
         let told = super::super::reasons::told(&[reason], None)?;
-        Some(super::super::reason::reason(told, None, cx))
+        Some(super::super::reason::reason(told, None, None, cx))
     });
     let page = v_flex()
         .id(ids::HUNT)

@@ -88,6 +88,7 @@ mod editor_git;
 mod editor_leave;
 mod editor_lines;
 mod editor_link;
+mod editor_losing;
 mod editor_merge;
 mod editor_merge_open;
 mod editor_mistakes;

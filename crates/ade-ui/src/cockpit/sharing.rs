@@ -280,6 +280,11 @@ impl Cockpit {
         }
     }
 
+    pub(super) fn has_work_to_commit(&self, session: SessionId) -> bool {
+        let is_working = self.state.session(session).is_some_and(|it| is_at_it(it));
+        is_working || self.sharing.has_loose_edits(session) != Some(false)
+    }
+
     pub(crate) fn has_handed_all_in(&self, session: &TaskSession) -> bool {
         let is_at_rest = !is_at_it(session) && session.slot.is_none();
         is_at_rest && self.has_loose_work(session) == Some(false)

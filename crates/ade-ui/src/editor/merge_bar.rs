@@ -60,6 +60,7 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
     let finish = Button::new(ids::MERGE_FINISH)
         .label(word_of_the_end(has_an_agent_at_work, has_unsaved))
         .commit(!is_whole || rests, cx)
+        .ml_auto()
         .on_click(
             cx.listener(move |page, _, window, cx| page.finishes_the_merge(session, window, cx)),
         );
@@ -67,10 +68,10 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
         .id(ids::MERGE_BAR)
         .flex_none()
         .w_full()
-        .h(size::ROW)
+        .min_h(size::ROW)
         .px(space::S4)
-        .gap(space::S2)
-        .overflow_hidden()
+        .flex_wrap()
+        .gap_x(space::S1)
         .child(
             div()
                 .flex_none()
@@ -82,6 +83,7 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
             div()
                 .flex_1()
                 .min_w_0()
+                .pl(space::S1)
                 .truncate()
                 .type_note()
                 .tabular()
