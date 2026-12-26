@@ -5,7 +5,7 @@ use chrono::{DateTime, Utc};
 use gpui_kit::Context;
 
 use super::{CenterView, Cockpit, HomeKey, PanelTab};
-use crate::signal;
+use crate::signal::{self, Sign};
 use crate::triage::{Kind, Matter};
 
 #[derive(Clone, Copy, Debug)]
@@ -40,11 +40,12 @@ fn a_card(session: SessionId, item: &TimelineItem) -> Option<(Since, Matter)> {
     Some((event.started_at, matter))
 }
 
-fn asked_without_a_card(session: &TaskSession) -> Kind {
+fn asked_without_a_card(session: &TaskSession, sign: Sign) -> Kind {
     let asks = session.agent_status == AgentStatus::NeedsYou && session.trouble.is_none();
     match HomeKey::of(session) {
         HomeKey::NeedsYou if asks => Kind::Question,
         HomeKey::NeedsYou => Kind::Fall,
+        _ if sign == Sign::Failed => Kind::Fall,
         _ => Kind::Pr,
     }
 }
@@ -77,7 +78,7 @@ impl Cockpit {
                 let open = items.filter(|item| item.awaits_user());
                 let cards: Vec<_> = open.filter_map(|item| a_card(session.id, item)).collect();
                 match cards.is_empty() {
-                    true => whole(asked_without_a_card(session)),
+                    true => whole(asked_without_a_card(session, line.sign)),
                     false => cards,
                 }
             }

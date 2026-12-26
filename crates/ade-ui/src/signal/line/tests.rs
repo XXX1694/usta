@@ -1,3 +1,4 @@
+mod checked;
 mod rests;
 
 use ade_core::{AgentStatus, Cause, Fact, SessionTask, Trouble, time, wish};

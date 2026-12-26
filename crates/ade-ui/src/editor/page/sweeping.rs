@@ -7,7 +7,7 @@ use gpui_kit::component::input::Rope;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Task, Window};
 
-use super::{CodePage, by_hand};
+use super::CodePage;
 use crate::editor::reasons::{Reason, Unsaved};
 use crate::toasts::{self, Toast};
 
@@ -158,7 +158,7 @@ impl CodePage {
             let is_whole = stopped.is_none() && left.is_empty();
             let told = cx.update(|window, cx| {
                 page.update(cx, |page, cx| {
-                    by_hand::are_saved(paths_of(&many), cx);
+                    page.are_saved_by_hand(paths_of(&many), cx);
                     let is_left = |path: &PathBuf| left.contains(path);
                     let done = counts.iter().filter(|(path, _)| !is_left(path));
                     let swept = Swept {

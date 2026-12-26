@@ -20,8 +20,8 @@ pub use around::Around;
 pub(crate) use known::Lines;
 pub use line::{Line, Sign, line};
 pub use told::{Told, changed};
-pub(crate) use turn::Turns;
 pub use turn::{Files, Turn};
+pub(crate) use turn::{Turns, has_passed_since};
 
 use closing::Flag;
 
