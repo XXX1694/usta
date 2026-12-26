@@ -1,11 +1,10 @@
 #![cfg(unix)]
 
-use std::process::Command;
-
 use ade_core::{BusEvent, TracePayload};
 use serde_json::{Value, json};
 
 use crate::checkpoints::{repository, works_in};
+use crate::support::slow_disk::SlowDisk;
 use crate::support::{Rig, hook, rig};
 
 const MARK: &str = "USTA_LEAK_7f3a9c";
@@ -163,18 +162,15 @@ async fn a_command_ends_in_the_chat_also_when_its_secrets_cannot_be_found_in_tim
     let folder = repository();
     std::fs::write(folder.path().join(".env"), "PASS=another-one\n").unwrap();
     works_in(&mut rig, folder.path()).await;
-    let git_waits = folder.path().join(".git/info/exclude");
-    std::fs::remove_file(&git_waits).ok();
-    let made = Command::new("/usr/bin/mkfifo").arg(&git_waits).status();
-    assert!(made.unwrap().success());
+    let what_git_reads = folder.path().join(".git/info/exclude");
+    std::fs::remove_file(&what_git_reads).ok();
+    let disk = SlowDisk::of(what_git_reads);
 
     let printed = "DB_PASSWORD=correct-horse\n";
     ends(&mut rig, "1", "cat .env", printed).await;
+    disk.answers_again();
     says(&mut rig, "It is correct-horse.").await;
 
-    let goes_on = std::fs::File::options().write(true).open(&git_waits);
-    std::fs::remove_file(&git_waits).unwrap();
-    drop(goes_on);
     let told = all_told(&rig);
     assert!(told.contains("exit_code: Some(0)"), "the command has ended");
     assert!(told.contains("It is"), "the chat goes on");
