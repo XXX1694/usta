@@ -203,6 +203,26 @@ fn a_name_that_is_nowhere_becomes_a_new_file(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_word_that_is_nowhere_makes_no_file_of_itself(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    let there = |yard: &Yard<'_>| fs::read_dir(yard.path("")).unwrap().count();
+    let before = there(&yard);
+    yard.seeks("lighthouse");
+    for words in [None, Some("Mend the lighthouse.")] {
+        if let Some(words) = words {
+            yard.presses("cmd-a");
+            yard.says(words);
+        }
+        assert!(yard.finds_nothing());
+        yard.presses("enter");
+        frame(yard.cx);
+        assert!(yard.has_a_palette(), "Enter has nothing to take");
+    }
+    assert_eq!(there(&yard), before);
+    assert_eq!(yard.front(), None);
+}
+
+#[gpui_kit::test]
 fn the_files_that_were_open_stand_there_before_a_letter_is_typed(cx: &mut TestAppContext) {
     let mut yard = yard(cx, &SHOP);
     for name in ["main", "settle", "README"] {

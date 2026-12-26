@@ -191,5 +191,9 @@ jobs:
           docker compose version --short
           ssh -V
 
+      - name: A search beside a volume that has a name
+        run: cargo test -p ade-bridge --test all --locked -- broke_live --ignored --nocapture
+
       - name: Services and servers that are real
+        if: ${{ !cancelled() }}
         run: cargo test -p ade-services --test live --locked -- --ignored --test-threads=1 --nocapture

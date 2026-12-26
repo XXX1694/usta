@@ -15,6 +15,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::sync::watch;
 
 use super::Cockpit;
+use super::docker::FindsDocker;
 use crate::closed::Part;
 use crate::motion::now;
 
@@ -103,7 +104,11 @@ impl Hunted {
     }
 }
 
-fn on_its_own(quest: Quest, stop: watch::Receiver<bool>) -> UnboundedReceiver<BrokeNews> {
+fn on_its_own(
+    quest: Quest,
+    finds: FindsDocker,
+    stop: watch::Receiver<bool>,
+) -> UnboundedReceiver<BrokeNews> {
     let (tell, told) = unbounded_channel();
     let begun = std::thread::Builder::new()
         .name("usta-broke".to_owned())
@@ -112,7 +117,7 @@ fn on_its_own(quest: Quest, stop: watch::Receiver<bool>) -> UnboundedReceiver<Br
                 .enable_all()
                 .build();
             match runtime {
-                Ok(runtime) => runtime.block_on(quest.seek(stop, tell)),
+                Ok(runtime) => runtime.block_on(quest.beside(finds()).seek(stop, tell)),
                 Err(error) => {
                     let _ = tell.send(BrokeNews::Over(Finding::Trouble(error.to_string())));
                 }
@@ -190,6 +195,7 @@ impl Cockpit {
             ended: ended.clone(),
             records: records.collect(),
             is_shared: self.shares_its_folder(session),
+            docker: None,
         })
     }
 
@@ -227,7 +233,8 @@ impl Cockpit {
         };
         let took = self.took(session, red);
         let check = quest.check.name.clone();
-        let surveyed = cx.background_spawn(async move { quest.survey() });
+        let finds = self.finds_docker();
+        let surveyed = cx.background_spawn(async move { quest.beside(finds()).survey() });
         cx.spawn(async move |this, cx| {
             let survey = match surveyed.await {
                 Ok(survey) => survey,
@@ -267,6 +274,7 @@ impl Cockpit {
         let Some(quest) = self.quest(session, cx) else {
             return;
         };
+        let finds = self.finds_docker();
         let (stop, stopped) = watch::channel(false);
         let Some(hunted) = self.hunts.known.get_mut(&session) else {
             return;
@@ -277,7 +285,7 @@ impl Cockpit {
         hunted.answers.fill(None);
         hunted.hunt = Hunt::Copies;
         hunted.stop = Some(stop);
-        let mut told = on_its_own(quest, stopped);
+        let mut told = on_its_own(quest, finds, stopped);
         cx.notify();
         cx.spawn(async move |this, cx| {
             while let Some(news) = told.recv().await {
