@@ -1,4 +1,5 @@
 mod ends;
+mod goal;
 
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
@@ -14,6 +15,7 @@ use crate::report::is_a_note;
 use crate::status::Usage;
 
 pub use ends::answer_before;
+pub use goal::GoalNews;
 
 const PIECE: usize = 256 * 1024;
 const LONGEST_LINE: usize = 4 * 1024 * 1024;
@@ -35,6 +37,7 @@ pub enum Entry {
     Usage { used_tokens: u64 },
     Note(String),
     Phone(String),
+    Goal(GoalNews),
 }
 
 #[derive(Debug)]

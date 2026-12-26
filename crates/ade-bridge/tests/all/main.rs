@@ -26,6 +26,7 @@ mod forwarder;
 mod gate_memory;
 mod gates;
 mod git;
+mod goal;
 mod guarded;
 mod hushed;
 mod in_terminal;
