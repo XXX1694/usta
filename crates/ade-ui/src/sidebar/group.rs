@@ -64,6 +64,19 @@ fn chevron(open: bool, always: bool, cx: &App) -> Div {
         .child(sign)
 }
 
+fn folded(project: ProjectId, sessions: usize, cx: &App) -> Option<impl IntoElement + use<>> {
+    (sessions > 0).then(|| {
+        div()
+            .id(ids::sidebar_folded(project))
+            .flex_none()
+            .tabular()
+            .text_color(fill::idle(cx))
+            .aria_label(say::count::sessions(sessions))
+            .child(SharedString::from(sessions.to_string()))
+            .test_support()
+    })
+}
+
 impl Sidebar {
     pub(super) fn label_row(
         &self,
@@ -193,7 +206,11 @@ impl Sidebar {
                             .child(SharedString::from(project.name.clone())),
                     )
                     .when(holds.anything(), |title| {
-                        title.child(chevron(holds.open, near, cx))
+                        title.children(folded(id, holds.folded, cx)).child(chevron(
+                            holds.open,
+                            near || !holds.open,
+                            cx,
+                        ))
                     })
                     .test_support(),
             )

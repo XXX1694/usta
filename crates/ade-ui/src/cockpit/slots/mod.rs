@@ -316,7 +316,7 @@ impl Cockpit {
             move |place| {
                 let mut config = place.config()?;
                 config.worktrees.slots = slots;
-                config.save(&place.root)
+                place.saves(&config)
             },
             cx,
         );

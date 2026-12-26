@@ -348,6 +348,11 @@ mod tests {
             said(&[Reason::ChooseFirst(2)], Tongue::Russian),
             "Не сохранено: сначала выберите в 2 местах. | Следующее место | "
         );
+        assert_eq!(
+            said(&[Reason::MayServe("tsc")], Tongue::Russian),
+            "Включить проверку кода? Запустится tsc и код этого проекта. | Включить, Не в этом \
+             проекте | "
+        );
         let over = [Reason::WrittenOver { at: 0, places: 2 }];
         assert_eq!(
             said_of(Some("Claude"), &over, Tongue::English),

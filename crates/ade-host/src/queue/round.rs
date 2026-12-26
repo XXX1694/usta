@@ -104,6 +104,11 @@ impl Drive {
         let since = live.since.max(task.changed_at);
         let is_late = task.step == QueueStep::Starting && now - since > STARTS_WITHIN;
         let news = self.sight(&session, now).news(task);
+        let is_a_variant = self.variants.session_of(id).is_some();
+        let news = news.map(|news| match news {
+            QueueNews::Interrupted if is_a_variant => QueueNews::StoppedBy(QueueReason::Person),
+            other => other,
+        });
         if let Some(news) = news {
             self.moves(id, news).await;
         } else if hears_nothing && is_late {
@@ -126,6 +131,7 @@ impl Drive {
             busy,
             roots: &self.roots,
             copies,
+            sessions: &self.sessions,
             free_space,
             battery_is_low: self.grounds.stands.borrow().is_low,
             is_offline: self.network.holds_back(now),
@@ -153,13 +159,14 @@ impl Drive {
     }
 
     fn copies(&self) -> HashMap<ProjectId, usize> {
-        let mut copies = HashMap::new();
-        for task in &self.tasks {
+        let mut held = HashSet::new();
+        for task in self.tasks.iter().filter(|task| task.holds_its_copy()) {
             let session = task.session_id.and_then(|id| self.sessions.get(&id));
-            let holds = session.is_some_and(|session| session.slot.is_some());
-            if holds && task.holds_its_copy() {
-                *copies.entry(task.project_id).or_default() += 1;
-            }
+            held.extend(session.and_then(|session| Some((task.project_id, session.slot?))));
+        }
+        let mut copies = HashMap::new();
+        for (project, _) in held {
+            *copies.entry(project).or_default() += 1;
         }
         copies
     }
@@ -295,7 +302,9 @@ impl Drive {
             let ended_at = task.and_then(|task| task.ended_at);
             let rested_at = session.and_then(|session| session.rested_at);
             let since = ended_at.map(|ended| rested_at.map_or(ended, |rested| rested.max(ended)));
+            let is_left_open = session.is_some_and(|it| it.is_active() && it.stopped_at.is_some());
             let is_stopped = task.is_none_or(|task| task.step == QueueStep::Stopped);
+            let is_stopped = is_stopped && !is_left_open;
             let is_answered = task
                 .zip(session)
                 .is_some_and(|(task, session)| goes_on_for_the_person(task, session));

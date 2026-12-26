@@ -4,7 +4,8 @@ use std::time::{Duration, Instant};
 
 use ade_core::{
     AfterRule, AgentKind, AgentStatus, BusEvent, QueueDo, QueueDraft, QueueReason, QueueStep,
-    QueueTaskId, QueuedTask, SessionId, Store, TaskAfter, TaskCheck, TerminalId, time,
+    QueueTaskId, QueuedTask, SessionChange, SessionId, Store, TaskAfter, TaskCheck, TerminalId,
+    VariantGroup, VariantsDo, time,
 };
 use ade_host::Letters;
 use ade_host::launch::From;
@@ -14,6 +15,7 @@ use ade_words::Told;
 use chrono::TimeDelta;
 
 use crate::own_process::ran_in_its_own_process;
+use crate::variants::{is_judged, steps, ways};
 use crate::window::PATIENCE;
 use crate::yard::{Yard, outfit};
 
@@ -109,6 +111,36 @@ async fn a_question_closed_in_the_terminal_is_no_end_either() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_stop_beside_a_helper_stays_a_stop_when_the_helper_has_reported() {
+    let mut yard = Yard::opens().await;
+    let first = yard.adds(yard.draft("one delegates")).await;
+    let after = QueueDraft {
+        after: TaskAfter::Task(first, AfterRule::Any),
+        ..yard.draft("two")
+    };
+    let second = yard.adds(after).await;
+    yard.is_in(first, QueueStep::Working).await;
+    let stopped = yard.is_stopped_by_the_person(first).await;
+    fs::write(yard.at("helped"), "").unwrap();
+    comes("the helper to report", || {
+        yard.read("said").contains("Stop is answered")
+    })
+    .await;
+    tokio::time::sleep(A_FEW_ROUNDS).await;
+    let store = Store::open(&yard.at("usta.db")).unwrap();
+    let mut kept = store.queue().unwrap().into_iter();
+    let kept = kept.find(|task| task.id == first).unwrap();
+    assert!(kept.was_interrupted(), "{kept:?}");
+    assert_eq!(yard.read("started").lines().count(), 1, "nobody begins");
+
+    let agent = yard.agent_of(stopped.session_id.unwrap()).await;
+    yard.is_told_by_the_person(agent, "go on with the total")
+        .await;
+    yard.is_in(first, QueueStep::Done).await;
+    yard.is_in(second, QueueStep::Done).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_check_the_person_chose_does_not_fail_because_of_a_stop() {
     let mut yard = Yard::opens().await;
     let draft = QueueDraft {
@@ -122,6 +154,35 @@ async fn a_check_the_person_chose_does_not_fail_because_of_a_stop() {
     yard.is_told_by_the_person(agent, "write the total").await;
     yard.is_in(id, QueueStep::Done).await;
     assert!(yard.steps_of(id).contains(&QueueStep::Checking));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_variant_stopped_in_its_chat_is_over_and_can_be_compared_and_taken() {
+    let mut yard = Yard::opens().await;
+    let draft = ways(&yard, "Fix the total", &["wanders", "two"]);
+    let group = yard.tries(draft).await;
+    let step = |group: &VariantGroup| group.variant(1).unwrap().course.step;
+    let works = |group: &VariantGroup| step(group) == QueueStep::Working;
+    yard.until_ways("the first to work", works).await;
+    fs::write(yard.at("stop"), "").unwrap();
+    let is_over = |group: &VariantGroup| step(group).is_over();
+    let over = yard.until_ways("the first to be over", is_over).await;
+    let first = over.variant(1).unwrap().clone();
+    assert_eq!(first.course.step, QueueStep::Stopped);
+    assert_eq!(first.proof.reason, Some(QueueReason::Person));
+    tokio::time::sleep(A_FEW_ROUNDS).await;
+    let agent = yard.terminal_of(first.session).await;
+    assert!(agent.is_some(), "the person may still write to it");
+
+    let ready = yard.until_ways("the judgement", is_judged).await;
+    assert_eq!(steps(&ready), [QueueStep::Stopped, QueueStep::Done]);
+    let take = VariantsDo::Take {
+        group: group.id,
+        no: 1,
+    };
+    yard.asks(QueueDo::Variants(take)).await;
+    let is_taken = |group: &VariantGroup| group.chosen == Some(1);
+    yard.until_ways("the first to be taken", is_taken).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -158,10 +219,13 @@ async fn who_was_answered_while_the_queue_stood_still_is_not_started_twice() {
     assert!(store.queue_rules().unwrap().paused);
     assert_eq!(store.queue().unwrap()[0].step, QueueStep::Asked);
 
-    let mut session = store.session(stopped.session_id.unwrap()).unwrap().unwrap();
-    session.agent_status = AgentStatus::Idle;
-    session.does(Told::Resuming);
-    let told = BusEvent::Session(Arc::new(session.clone()));
+    let session = store.session(stopped.session_id.unwrap()).unwrap().unwrap();
+    let comes_back = SessionChange::Settled {
+        status: AgentStatus::Idle,
+        note: Told::Resuming.into(),
+        trouble: None,
+    };
+    let told = BusEvent::Change(session.id, Arc::new(comes_back));
     let told = Letters::default().writes(&told).unwrap();
     yard.window.says(told).await;
     let conversation = session.agent_session.clone().unwrap();

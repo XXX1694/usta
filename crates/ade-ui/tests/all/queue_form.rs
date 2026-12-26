@@ -1,16 +1,19 @@
 use std::sync::Arc;
 
-use ade_core::{AfterRule, Project, QueueDo, QueuedTask, Store, TaskAfter};
-use ade_ui::{ids, new_task};
+use ade_core::{AfterRule, Project, QueueDo, QueueDraft, QueuedTask, Store, TaskAfter};
+use ade_ui::{ids, new_task, toasts};
+use chrono::Local;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 use crate::support::keys::{bind, press};
-use crate::support::pointer::bounds;
+use crate::support::pointer::{bounds, click_on};
 use crate::support::stored::{Stand, stand_at_a_host};
+use crate::support::wakeups::{UNTIL_IT_STANDS, pass};
 use crate::support::{frame, project, wait_until};
 
+const MANY: usize = 9;
 const TEXTS: [&str; 5] = [
     "Receipts for expenses",
     "Cover the exporter",
@@ -71,9 +74,35 @@ fn wait_for_so_many(stand: &Stand, many: usize, cx: &mut VisualTestContext) {
 
 fn writes_and_adds(stand: &Stand, text: &str, cx: &mut VisualTestContext) {
     let many = tasks(stand, cx).len() + 1;
+    press(cx, "cmd-shift-n");
+    assert!(bounds(cx, ids::NEW_TASK_FORM).is_some(), "the form is open");
     cx.simulate_input(text);
     press(cx, "enter");
     wait_for_so_many(stand, many, cx);
+    is_over(cx);
+}
+
+fn is_over(cx: &mut VisualTestContext) {
+    wait_until(cx, "the form to close", |cx| {
+        !cx.update(|window, cx| window.has_active_dialog(cx))
+    });
+    pass(UNTIL_IT_STANDS, cx);
+}
+
+fn starts_at_a_time(cx: &mut VisualTestContext) {
+    cx.update(|window, cx| window.click(ids::NEW_TASK_START, cx));
+    frame(cx);
+    for key in ["up", "up", "enter"] {
+        press(cx, key);
+    }
+}
+
+fn told(cx: &mut VisualTestContext) -> String {
+    cx.update(|window, _| {
+        let told = window.try_find(ids::NEW_TASK_NEEDS);
+        let told = told.and_then(|told| told.label().map(str::to_owned));
+        told.unwrap_or_default()
+    })
 }
 
 #[gpui_kit::test]
@@ -95,31 +124,24 @@ fn the_choices_of_the_agent_stand_in_one_line_as_in_a_new_session(cx: &mut TestA
 #[gpui_kit::test]
 fn five_tasks_go_into_the_queue_with_the_keyboard_alone(cx: &mut TestAppContext) {
     let (stand, cx) = paused_queue(cx);
-    opens_the_form(&stand, cx);
-    assert!(bounds(cx, ids::NEW_TASK_FORM).is_some(), "the form is open");
     for text in TEXTS {
         writes_and_adds(&stand, text, cx);
     }
-    press(cx, "enter");
-    frame(cx);
     let all = tasks(&stand, cx);
     let texts: Vec<&str> = all.iter().map(|task| task.text.as_str()).collect();
     assert_eq!(texts, TEXTS, "in the order they were written");
     let of = |task: &QueuedTask| (task.place, task.check.clone(), task.after, task.model);
     assert!(all.iter().all(|task| of(task) == of(&all[0])));
-    press(cx, "escape");
-    frame(cx);
-    assert!(!cx.update(|window, cx| window.has_active_dialog(cx)));
+    for task in &all {
+        assert!(bounds(cx, ids::queue_task(task.id)).is_some(), "on Home");
+    }
 }
 
 #[gpui_kit::test]
 fn a_task_of_the_queue_is_changed_in_the_same_form(cx: &mut TestAppContext) {
     let (stand, cx) = paused_queue(cx);
-    opens_the_form(&stand, cx);
     writes_and_adds(&stand, TEXTS[0], cx);
     writes_and_adds(&stand, TEXTS[1], cx);
-    press(cx, "escape");
-    frame(cx);
     let [first, second] = &tasks(&stand, cx)[..] else {
         panic!("two tasks");
     };
@@ -152,13 +174,72 @@ fn a_task_of_the_queue_is_changed_in_the_same_form(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_last_one_is_taken_back(cx: &mut TestAppContext) {
+fn an_added_task_stands_in_a_long_queue_too(cx: &mut TestAppContext) {
+    let (stand, cx) = paused_queue(cx);
+    let project = stand
+        .cockpit
+        .read_with(cx, |it, _| it.state().projects()[0].id);
+    for at in 0..MANY {
+        let draft = QueueDraft::new(project, format!("Task {at}"));
+        stand
+            .cockpit
+            .update(cx, |it, cx| it.tells_the_queue(QueueDo::Add(draft), cx));
+        wait_for_so_many(&stand, at + 1, cx);
+    }
+    let shown = |stand: &Stand, cx: &mut VisualTestContext| {
+        let last = tasks(stand, cx).last().unwrap().id;
+        bounds(cx, ids::queue_task(last)).is_some()
+    };
+    assert!(!shown(&stand, cx), "the end of a long queue is folded");
+    writes_and_adds(&stand, TEXTS[0], cx);
+    assert!(shown(&stand, cx), "what was added is seen");
+}
+
+#[gpui_kit::test]
+fn away_from_home_a_toast_says_where_the_task_went(cx: &mut TestAppContext) {
+    let (stand, cx) = paused_queue(cx);
+    stand.cockpit.update(cx, |it, cx| it.show_settings(cx));
+    frame(cx);
+    writes_and_adds(&stand, TEXTS[0], cx);
+    let toast = cx.update(|_, cx| toasts::shown(cx)).remove(0);
+    assert_eq!(toast.message().as_ref(), TEXTS[0]);
+    assert_eq!(toast.heading().unwrap().as_ref(), "In the queue now");
+}
+
+#[gpui_kit::test]
+fn the_hour_of_a_task_is_a_value_and_not_a_hint(cx: &mut TestAppContext) {
     let (stand, cx) = paused_queue(cx);
     opens_the_form(&stand, cx);
-    writes_and_adds(&stand, TEXTS[0], cx);
-    writes_and_adds(&stand, TEXTS[1], cx);
-    let undo = bounds(cx, ids::NEW_TASK_UNDO).expect("the undo of the last");
-    crate::support::pointer::click_on(cx, undo.center());
+    cx.simulate_input(TEXTS[0]);
+    assert!(bounds(cx, ids::NEW_TASK_NEEDS).is_none());
+    starts_at_a_time(cx);
+    let needs = bounds(cx, ids::NEW_TASK_NEEDS).expect("what the night needs");
+    let clock = bounds(cx, ids::NEW_TASK_CLOCK).expect("the hour");
+    assert!(needs.top() >= clock.bottom());
+    cx.update(|window, cx| window.click(ids::NEW_TASK_ADD, cx));
     wait_for_so_many(&stand, 1, cx);
-    assert_eq!(tasks(&stand, cx)[0].text, TEXTS[0]);
+    let TaskAfter::Time(at) = tasks(&stand, cx)[0].after else {
+        panic!("it waits for an hour");
+    };
+    let at = at.with_timezone(&Local).format("%H:%M").to_string();
+    assert_eq!(at, "02:00");
+}
+
+#[gpui_kit::test]
+fn a_wrong_hour_is_told_until_it_is_mended(cx: &mut TestAppContext) {
+    const WRONG: &str = "Write the time like 02:00.";
+    let (stand, cx) = paused_queue(cx);
+    opens_the_form(&stand, cx);
+    cx.simulate_input(TEXTS[0]);
+    starts_at_a_time(cx);
+    let clock = bounds(cx, ids::NEW_TASK_CLOCK).unwrap();
+    click_on(cx, clock.center());
+    press(cx, "end");
+    cx.simulate_input("99");
+    cx.update(|window, cx| window.click(ids::NEW_TASK_ADD, cx));
+    frame(cx);
+    assert_eq!(told(cx), WRONG);
+    press(cx, "backspace");
+    assert_ne!(told(cx), WRONG, "it goes with the first letter");
+    assert!(tasks(&stand, cx).is_empty());
 }

@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 pub use check::{Ended, ProvenCheck};
 pub use page::is_of_a_screen;
-pub use told::{Evidence, Tone};
+pub use told::{Evidence, Tone, WhichChecks};
 
 use place::Place;
 
@@ -74,6 +74,23 @@ pub struct Proof {
     pub head: Option<String>,
     #[serde(skip)]
     place: Place,
+}
+
+pub fn leaves_the_proof_as_it_was(command: &TraceEvent) -> bool {
+    let TracePayload::Command {
+        command,
+        exit_code,
+        output,
+    } = &command.payload
+    else {
+        return false;
+    };
+    if output == REFUSED {
+        return true;
+    }
+    let has_passed = *exit_code == Some(0);
+    let reading = ran::read(command, Some(has_passed), &Place::default());
+    !reading.may_change && (has_passed || reading.checks.is_empty())
 }
 
 fn short(text: &str) -> String {
@@ -201,6 +218,15 @@ impl Proof {
 
     fn is_outdated(&self, at: DateTime<Utc>) -> bool {
         self.changed_at.is_some_and(|changed| at < changed)
+    }
+
+    pub fn is_written_by_its_checks(&self, at: DateTime<Utc>) -> bool {
+        let is_fresh = |check: &&ProvenCheck| !check.is_outdated && !check.is_from_earlier;
+        let fresh = || self.checks.iter().filter(is_fresh);
+        let began = fresh().map(|check| check.started_at).min();
+        let ended = fresh().map(|check| check.at).max();
+        let is_within = |(began, ended)| began <= at && at <= ended;
+        !self.shared && began.zip(ended).is_some_and(is_within)
     }
 
     pub fn may_have_changed(&mut self, at: DateTime<Utc>) {

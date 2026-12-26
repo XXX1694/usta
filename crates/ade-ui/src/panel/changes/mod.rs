@@ -14,6 +14,7 @@ mod index;
 mod lines;
 mod made;
 mod merging;
+mod message;
 mod more;
 mod moves;
 mod next;
@@ -71,7 +72,7 @@ pub(super) use self::shown::Shown;
 use self::walk::Stop;
 use self::why::Reasons;
 use super::Panel;
-use crate::cockpit::{Cockpit, GitAction, GitView, ShowFile};
+use crate::cockpit::{Cockpit, CommitWords, GitAction, GitView, ShowFile};
 use crate::dialogs::{Question, Weight, ask};
 use crate::focus::Walk;
 use crate::ids;
@@ -96,7 +97,7 @@ pub(super) struct ReviewState {
     line: Option<one_line::LineEdit>,
     pub(super) comment: Entity<InputState>,
     pub(super) message: Entity<InputState>,
-    proposed: Option<String>,
+    proposed: Option<CommitWords>,
     named_in: say::Tongue,
     writes: bool,
     pub(super) shelf: Shelf,

@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use ade_core::{
     BusEvent, DraftRefused, Morning, QueueAsk, QueueDo, QueueReason, QueueRules, QueueStep,
-    QueueTaskId, QueuedTask, Routine, RoutineId, SessionId, TaskAfter,
+    QueueTaskId, QueuedTask, Routine, RoutineId, SessionId, TaskAfter, keep_their_copies,
 };
 use ade_host::Link;
 use ade_host::wire::Outfit;
@@ -117,8 +117,7 @@ impl Queued {
     }
 
     pub(super) fn keep_their_copies(&self) -> impl Iterator<Item = SessionId> {
-        let held = self.tasks.iter().filter(|task| task.holds_its_copy());
-        held.filter_map(|task| task.session_id)
+        keep_their_copies(&self.tasks).into_iter()
     }
 
     pub(crate) fn hears(&mut self, event: &BusEvent) -> bool {
@@ -146,6 +145,7 @@ pub(super) struct AtTheHost {
     outfit: Option<Outfit>,
     pub(super) leaving: HashMap<QueueTaskId, Task<()>>,
     pub(super) off_the_schedule: HashMap<RoutineId, Leaving>,
+    pub(super) unfolds: bool,
     _prefs: Option<Subscription>,
 }
 
@@ -156,6 +156,7 @@ impl Cockpit {
             outfit: None,
             leaving: HashMap::new(),
             off_the_schedule: HashMap::new(),
+            unfolds: false,
             _prefs: Some(cx.observe_global::<AppPrefs>(Self::gives_the_outfit)),
         };
         self.offer_the_phone();

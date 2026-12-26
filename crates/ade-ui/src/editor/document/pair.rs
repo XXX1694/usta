@@ -13,7 +13,7 @@ const LONGEST: usize = 20_000;
 
 #[derive(Debug, Default)]
 pub(super) struct Pair {
-    seen: Option<(Option<usize>, usize)>,
+    seen: Option<(Option<usize>, usize, u64)>,
     lights: Option<RangeDecorationCollection>,
 }
 
@@ -96,11 +96,6 @@ fn pair_at(text: &Rope, lang: Lang, cursor: usize) -> Option<[usize; 2]> {
 }
 
 impl Document {
-    pub(super) fn pairs_up_again(&mut self, cx: &mut Context<Self>) {
-        self.pair.seen = None;
-        self.pairs_up(cx);
-    }
-
     pub(super) fn pairs_up(&mut self, cx: &mut Context<Self>) {
         let Some(field) = self.field().cloned() else {
             return;
@@ -110,7 +105,7 @@ impl Document {
             [(place, _)] if place.is_empty() => Some(place.start),
             _ => None,
         };
-        let seen = Some((cursor, state.text().len()));
+        let seen = Some((cursor, state.text().len(), self.turn));
         if self.pair.seen == seen {
             return;
         }

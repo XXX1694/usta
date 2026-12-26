@@ -9,6 +9,8 @@ mod record;
 mod server;
 mod written;
 
+use std::io;
+
 use ade_core::{Base, Lack};
 
 pub use self::env::{Env, NotKnown, bases_named_in, env_of_a_copy};
@@ -46,7 +48,7 @@ pub enum Trouble {
     ServiceSleeps { service: String },
     Strange { name: String },
     WasThere { path: String },
-    NotWritten { name: String, why: String },
+    NotWritten { name: String, why: io::ErrorKind },
     IsAnother { variable: String },
     IsUnread { variable: String },
     ListIsUnread,
@@ -76,9 +78,9 @@ impl std::fmt::Debug for Given {
 }
 
 impl Given {
-    pub fn not_written(&self) -> Option<&str> {
+    pub fn not_written(&self) -> Option<io::Error> {
         self.troubles.iter().find_map(|trouble| match trouble {
-            Trouble::NotWritten { why, .. } => Some(why.as_str()),
+            Trouble::NotWritten { why, .. } => Some((*why).into()),
             _ => None,
         })
     }

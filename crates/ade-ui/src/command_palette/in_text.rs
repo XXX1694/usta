@@ -6,6 +6,8 @@ use ade_words as say;
 use gpui_kit::{Context, Task};
 
 use super::Palette;
+use super::asked::Sign;
+use super::finder::Finder;
 use super::found::nothing_row;
 use super::rows::Row;
 use crate::editor::hunt::{Quest, Stop, stream};
@@ -27,7 +29,27 @@ pub(super) struct InText {
     _asking: Option<Task<()>>,
 }
 
+pub(super) fn may_be_looked_for(words: &str) -> bool {
+    words.chars().count() >= LEAST_LETTERS
+}
+
 impl InText {
+    pub(super) fn lines(&self) -> &[Rc<Row>] {
+        &self.rows
+    }
+
+    pub(super) fn is_done_with(&self, words: &str) -> bool {
+        !may_be_looked_for(words) || (!self.is_asked && self.words == words)
+    }
+
+    pub(super) fn waits_for_other_words(&mut self) {
+        *self = Self {
+            rows: mem::take(&mut self.rows),
+            is_old: true,
+            ..Self::default()
+        };
+    }
+
     pub(super) fn is_behind(&self) -> bool {
         self.is_asked && (self.is_old || self.rows.is_empty())
     }
@@ -50,16 +72,29 @@ impl InText {
 }
 
 impl Palette {
+    pub(super) fn turns_to_the_text(&mut self, cx: &mut Context<Self>) {
+        let is_new = |finder: &Finder| {
+            let words = finder.asked.words.trim();
+            finder.is_out_of_names && may_be_looked_for(words) && finder.in_text.words != words
+        };
+        if self.finder.as_ref().is_some_and(is_new) {
+            self.seeks_in_the_text(cx);
+        }
+    }
+
     pub(super) fn seeks_in_the_text(&mut self, cx: &mut Context<Self>) {
         let Some(finder) = &mut self.finder else {
             return;
         };
-        let words = finder.asked.words.clone();
+        let words = match finder.asked.sign {
+            Sign::Text => finder.asked.words.clone(),
+            _ => finder.asked.words.trim().to_owned(),
+        };
         if words == finder.in_text.words {
             return self.seek(cx);
         }
         let before = mem::take(&mut finder.in_text);
-        if words.chars().count() < LEAST_LETTERS {
+        if !may_be_looked_for(&words) {
             return self.seek(cx);
         }
         finder.in_text = InText {

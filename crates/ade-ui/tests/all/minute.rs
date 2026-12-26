@@ -141,6 +141,26 @@ fn the_demo_begins_with_a_task_that_only_wants_enter(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_demo_nobody_touches_begins_by_itself(cx: &mut TestAppContext) {
+    let mut set = begin(cx);
+    assert!(set.told().contains("Press Start"), "the button is named");
+    set.until("the session", |set| set.star().is_some());
+    assert!(!set.cx.update(|window, cx| window.has_active_dialog(cx)));
+}
+
+#[gpui_kit::test]
+fn a_task_a_person_writes_is_not_started_for_him(cx: &mut TestAppContext) {
+    let mut set = begin(cx);
+    press(set.cx, "end");
+    set.cx.simulate_input(" and");
+    for _ in 0..40 {
+        set.cx.executor().advance_clock(A_STEP);
+        frame(set.cx);
+    }
+    assert!(set.star().is_none(), "he is still writing");
+}
+
+#[gpui_kit::test]
 fn the_demo_waits_for_the_two_things_a_person_decides(cx: &mut TestAppContext) {
     let mut set = begin(cx);
     set.starts();

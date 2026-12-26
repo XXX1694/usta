@@ -31,9 +31,8 @@ fn why_not(trouble: &WhyNot) -> String {
         WhyNot::IsTooBig { name, size, most } => {
             say::bases::is_too_big(name, figures::disk(*size), figures::disk(*most))
         }
-        WhyNot::Said { name, why } | WhyNot::NotWritten { name, why } => {
-            say::bases::was_not_made(name, why)
-        }
+        WhyNot::Said { name, why } => say::bases::was_not_made(name, why),
+        WhyNot::NotWritten { name, why } => say::bases::was_not_made(name, why.to_string()),
     }
 }
 
@@ -222,7 +221,7 @@ mod tests {
             },
             WhyNot::NotWritten {
                 name: name(),
-                why: "no space left".to_owned(),
+                why: std::io::ErrorKind::StorageFull,
             },
             WhyNot::IsAnother {
                 variable: "DATABASE_URL".to_owned(),

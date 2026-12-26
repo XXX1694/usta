@@ -14,5 +14,6 @@ mod ground;
 mod kit;
 mod knowledge;
 mod log_sources;
+mod own_config;
 mod services;
 mod suggest;

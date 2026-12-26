@@ -27,11 +27,11 @@ pub const NEW_TASK_COMMAND: &str = "new-task-command";
 pub const NEW_TASK_MODEL: &str = "new-task-model";
 pub const NEW_TASK_EFFORT: &str = "new-task-effort";
 pub const NEW_TASK_MODE: &str = "new-task-mode";
+pub const NEW_TASK_NEEDS: &str = "new-task-needs";
 pub const NEW_TASK_TOLD: &str = "new-task-told";
 pub const NEW_TASK_OPENS_CLAUDE: &str = "new-task-opens-claude";
 pub const NEW_TASK_ADD: &str = "new-task-add";
 pub const NEW_TASK_CLOSE: &str = "new-task-close";
-pub const NEW_TASK_UNDO: &str = "new-task-undo";
 
 fn of(what: &'static str, id: impl Display) -> ElementId {
     ElementId::Name(format!("{what}-{id}").into())
@@ -77,10 +77,6 @@ pub fn queue_start(id: QueueTaskId) -> ElementId {
     of("queue-start", id)
 }
 
-pub fn new_task_added(id: QueueTaskId) -> ElementId {
-    of("new-task-added", id)
-}
-
 pub fn routine(id: RoutineId) -> ElementId {
     of("routine", id)
 }
@@ -103,8 +99,4 @@ pub fn routine_menu(id: RoutineId) -> ElementId {
 
 pub fn routine_undo(id: RoutineId) -> ElementId {
     of("routine-undo", id)
-}
-
-pub fn new_task_scheduled(id: RoutineId) -> ElementId {
-    of("new-task-scheduled", id)
 }

@@ -1,5 +1,7 @@
+use std::sync::Arc;
 use std::time::Instant;
 
+use ade_core::Project;
 use ade_words as say;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
@@ -118,13 +120,13 @@ pub(super) fn headline(
         .test_support()
 }
 
-pub(super) fn begin(cockpit: &Entity<Cockpit>, cx: &App) -> Button {
-    let launcher = cockpit.clone();
+pub(super) fn begin(cockpit: &Entity<Cockpit>, first: Option<Arc<Project>>, cx: &App) -> Button {
+    let (launcher, project) = (cockpit.clone(), first.map(|project| project.id));
     Button::new(ids::HOME_NEW_SESSION)
         .label(say::commands::new_session())
         .commit(false, cx)
         .on_click(move |_, window, cx| {
-            new_session::open(&launcher, None, window, cx);
+            new_session::open(&launcher, project, window, cx);
         })
 }
 

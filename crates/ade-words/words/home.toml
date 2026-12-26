@@ -11,6 +11,11 @@ ru = { one = "{^n} сессия ждёт вас.", few = "{^n} сессии жд
 en = "Nothing is running."
 ru = "Ничего не запущено."
 
+[what_to_do_in]
+with = ["name"]
+en = "What should Claude do in {name}?"
+ru = "Что сделать в {name}?"
+
 [at_work]
 with = ["n: spelled"]
 en = { one = "{^n} working.", other = "{^n} working." }

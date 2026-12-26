@@ -120,7 +120,7 @@ pub use files::{EditFile, FileMoved, ShowFile, ToTheChat};
 pub use forge::{CheckLog, Drafted, Heard, PrDeed, Refusal, TakenIssue};
 pub(crate) use forge::{holds_a_key, issue_closed_by, order_of};
 pub use frame::{Fit, Lead, Want, Widths, fit};
-pub use git::{GitView, Review};
+pub use git::{CommitWords, GitView, Review};
 pub use given::{Gift, Kind, Wrapped};
 pub use ground::Look;
 pub use groups::{GroupKey, HomeKey, SidebarGroup, is_moving, sidebar_groups};
@@ -182,6 +182,7 @@ pub struct Cockpit {
     selected: Option<SessionId>,
     view: CenterView,
     before_code: CenterView,
+    before_settings: CenterView,
     file_in_front: Option<PathBuf>,
     leads_to: Option<navigation::Chapter>,
     pinned: Vec<SessionId>,
@@ -277,6 +278,7 @@ impl Cockpit {
             selected: None,
             view: CenterView::Home,
             before_code: CenterView::Home,
+            before_settings: CenterView::Home,
             file_in_front: None,
             leads_to: None,
             pinned: Vec::new(),
@@ -350,6 +352,7 @@ impl Cockpit {
                     this.follow_troubles(cx);
                     this.keep_up_with_the_prs(cx);
                     this.lines.forget();
+                    this.sees_what_fell();
                 }),
                 setups,
             ],

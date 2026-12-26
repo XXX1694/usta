@@ -71,13 +71,22 @@ impl Cockpit {
         if let Some(chosen) = self.arrival.project {
             return self.state.project(chosen);
         }
-        let [only] = self.state.projects() else {
+        let [_] = self.state.projects() else {
             return None;
         };
-        let untouched = self.state.sessions().is_empty()
-            && self.earlier_count(only.id, false) == 0
-            && self.earlier_count(only.id, true) == 0;
-        (untouched && self.readiness().next_step().is_some()).then_some(only)
+        let only = self.project_before_any_session();
+        only.filter(|_| self.readiness().next_step().is_some())
+    }
+
+    pub fn project_before_any_session(&self) -> Option<&Arc<Project>> {
+        let projects = self.state.projects().iter();
+        let is_untouched = |project: &Arc<Project>| {
+            let mut counts = [false, true].into_iter();
+            counts.all(|archived| self.earlier_count(project.id, archived) == 0)
+        };
+        let nobody_worked = self.state.sessions().is_empty() && projects.clone().all(is_untouched);
+        let newest = projects.max_by_key(|project| project.created_at);
+        newest.filter(|_| nobody_worked)
     }
 
     pub fn choose_first_project(&mut self, project: ProjectId, cx: &mut Context<Self>) {

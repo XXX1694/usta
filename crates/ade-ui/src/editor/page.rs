@@ -230,7 +230,7 @@ impl CodePage {
                     match happening {
                         Happening::Typed => page.offers_after_typing(document, window, cx),
                         Happening::Saved => {
-                            by_hand::is_saved(document, cx);
+                            page.is_saved_by_hand(document, cx);
                             page.is_saved_in_a_merge(document, cx);
                         }
                     }

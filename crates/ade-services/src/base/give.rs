@@ -98,7 +98,7 @@ impl Bases {
             if given.not_written().is_none() {
                 given.troubles.push(Trouble::NotWritten {
                     name: names.join(", "),
-                    why: error.to_string(),
+                    why: error.kind(),
                 });
             }
         }
@@ -116,7 +116,7 @@ impl Bases {
         let own = record.bases[at].clone();
         let is_kept = own.is_made && is_the_same_work;
         if let Base::File { path } = &own.base {
-            if is_kept && copy.join(path).exists() {
+            if is_kept && file::stands_by_itself(&copy.join(path)) {
                 return Ok(());
             }
             if !own.is_ours() && file::is_somebody_elses(copy, path) {
@@ -152,7 +152,7 @@ impl Bases {
         (record.bases[at].is_made, record.bases[at].is_begun) = (false, true);
         record.writes(copy).map_err(|error| Trouble::NotWritten {
             name: own.name.clone(),
-            why: error.to_string(),
+            why: error.kind(),
         })?;
         server.makes(&known.user_of(&own.base))?;
         record.bases[at].is_made = true;

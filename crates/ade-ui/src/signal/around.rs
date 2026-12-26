@@ -1,7 +1,10 @@
+use std::rc::Rc;
+
 use ade_core::{AgentStatus, TaskSession, Timeline, TimelineItem};
 
 use super::Turn;
 use crate::cockpit::{Awaited, Cockpit, Link};
+use crate::evidence::Judged;
 use crate::forge::PrMood;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -12,6 +15,9 @@ pub struct Around {
     pub queued: usize,
     pub asks_in_the_terminal: bool,
     pub turn: Turn,
+    pub(crate) judged: Option<Rc<Judged>>,
+    pub(crate) pass_is_over: bool,
+    pub(crate) is_proven_anew: bool,
     pub is_clean: bool,
     pub holds_its_work: bool,
     pub approved: Vec<String>,
@@ -34,6 +40,9 @@ impl Around {
             && cockpit.git_of(session).is_some()
             && !cockpit.has_new_commits(session);
         let is_its_own = session.slot.is_some() || cockpit.has_edited(session) == Some(true);
+        let turn = turn.unwrap_or_default();
+        let proof = cockpit.proof_of(session);
+        let is_proven_anew = proof.is_some_and(|proof| Some(proof.began_at) >= turn.asked_at);
         let approved = session.project_id.map(|id| cockpit.approved_checks(id));
         let approved = approved.unwrap_or_default().iter();
         Self {
@@ -42,7 +51,10 @@ impl Around {
             starts: cockpit.agent_link(session) == Link::Starting,
             queued: cockpit.queued_for(session.id),
             asks_in_the_terminal,
-            turn: turn.unwrap_or_default(),
+            turn,
+            is_proven_anew,
+            judged: cockpit.judged(session),
+            pass_is_over: !cockpit.pass_holds(session),
             is_clean,
             holds_its_work: is_its_own && session.diff.files > 0,
             approved: approved.map(|check| check.name.clone()).collect(),

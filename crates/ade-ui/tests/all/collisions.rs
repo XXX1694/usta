@@ -134,6 +134,12 @@ impl Desk<'_> {
         self.cx.update(|window, _| window.try_find(id).is_some())
     }
 
+    fn lets_the_row_grow(&mut self) {
+        frame(self.cx);
+        later(self.cx);
+        frame(self.cx);
+    }
+
     fn told(&mut self) -> usize {
         found(&self.cockpit, self.cx).len()
     }
@@ -229,7 +235,7 @@ fn both_are_opened_and_warned_and_nothing_is_sent(cx: &mut TestAppContext) {
     write(desk.root(1), THEME, &lines(&[(5, "profile")]));
     desk.waits("the collision", |all| !all.is_empty());
     let both = found(&desk.cockpit, desk.cx)[0].both;
-    frame(desk.cx);
+    desk.lets_the_row_grow();
     assert!(!desk.sees(ids::collision_warn(both)), "folded at first");
     desk.cx
         .update(|window, cx| window.click(ids::collision(both), cx));

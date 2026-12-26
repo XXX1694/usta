@@ -4,15 +4,18 @@ use std::sync::Arc;
 use ade_files::Spans;
 use ade_lsp::{Mistake, Weight};
 use gpui_kit::component::highlighter::{Diagnostic, DiagnosticSeverity};
-use gpui_kit::component::input::RopeExt as _;
+use gpui_kit::component::input::{EditorState, Rope, RopeExt as _};
 use gpui_kit::{AppContext as _, Context, Task};
 
 use super::Document;
+use super::contest::PAUSE;
+use crate::editor::gutter::seen_rows;
 
 #[derive(Default)]
 pub(super) struct Mistakes {
     all: Vec<Mistake>,
     carrying: Option<Task<()>>,
+    laying: Option<Task<()>>,
 }
 
 pub(super) fn carried(place: &Range<usize>, old: &Range<usize>, now: usize) -> Range<usize> {
@@ -40,6 +43,22 @@ fn severity(weight: Weight) -> DiagnosticSeverity {
         Weight::Note => DiagnosticSeverity::Info,
         Weight::Hint => DiagnosticSeverity::Hint,
     }
+}
+
+fn mark_of(mistake: &Mistake, text: &Rope) -> Diagnostic {
+    let at = |offset: usize| text.offset_to_position(offset.min(text.len()));
+    let place = at(mistake.place.start)..at(mistake.place.end);
+    Diagnostic::new(place, mistake.words.clone()).with_severity(severity(mistake.weight))
+}
+
+fn near_the_screen(field: &EditorState) -> Option<Range<usize>> {
+    let screen = field.visible_row_range()?.len();
+    let seen = seen_rows(field);
+    let text = field.text();
+    let last = text.lines_len().saturating_sub(1);
+    let first = seen.start.min(seen.end).saturating_sub(screen).min(last);
+    let end = (seen.start.max(seen.end) + screen).min(last);
+    Some(text.line_start_offset(first)..text.line_end_offset(end))
 }
 
 impl Document {
@@ -103,22 +122,56 @@ impl Document {
         self.mistakes
             .all
             .sort_by_key(|mistake| (mistake.place.start, mistake.place.end));
-        let all = &self.mistakes.all;
+        let near = near_the_screen(field.read(cx));
+        let is_near = |mistake: &&Mistake| {
+            let place = &mistake.place;
+            near.as_ref()
+                .is_none_or(|near| place.start <= near.end && place.end >= near.start)
+        };
+        let near: Vec<&Mistake> = self.mistakes.all.iter().filter(is_near).collect();
+        let are_some_far = near.len() < self.mistakes.all.len();
         field.update(cx, |field, cx| {
             let text = field.text().clone();
-            let length = text.len();
-            let told = all.iter().map(|mistake| {
-                let at = |offset: usize| text.offset_to_position(offset.min(length));
-                let place = at(mistake.place.start)..at(mistake.place.end);
-                Diagnostic::new(place, mistake.words.clone())
-                    .with_severity(severity(mistake.weight))
-            });
             if let Some(shown) = field.diagnostics_mut() {
                 shown.reset(&text);
-                shown.extend(told);
+                shown.extend(near.into_iter().map(|mistake| mark_of(mistake, &text)));
             }
             cx.notify();
         });
+        self.mistakes.laying = are_some_far.then(|| Self::lays_the_far_ones(cx));
+    }
+
+    fn lays_the_far_ones(cx: &Context<Self>) -> Task<()> {
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(PAUSE).await;
+            let begun = this.update(cx, |this, cx| {
+                let field = this.field()?.read(cx);
+                let mut shown = field.diagnostics()?.clone();
+                let (text, all) = (field.text().clone(), this.mistakes.all.clone());
+                let laid = cx.background_spawn(async move {
+                    shown.reset(&text);
+                    shown.extend(all.iter().map(|mistake| mark_of(mistake, &text)));
+                    shown
+                });
+                Some((this.turn, laid))
+            });
+            let Ok(Some((turn, laid))) = begun else {
+                return;
+            };
+            let laid = laid.await;
+            this.update(cx, |this, cx| {
+                let Some(field) = this.field().filter(|_| this.turn == turn).cloned() else {
+                    return;
+                };
+                field.update(cx, |field, cx| {
+                    if let Some(shown) = field.diagnostics_mut() {
+                        *shown = laid;
+                    }
+                    cx.notify();
+                });
+            })
+            .ok();
+        })
     }
 
     pub fn mistake_on(&self, line: Range<usize>) -> Option<&Mistake> {

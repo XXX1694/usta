@@ -429,6 +429,10 @@ ru = "Звуки выключены"
 en = "sound mute quiet silence volume notification"
 ru = "звук тишина тихо громкость уведомление"
 
+[in_the_text]
+en = "In the text of the project"
+ru = "В тексте проекта"
+
 [in_conversations]
 en = "In conversations"
 ru = "В разговорах"

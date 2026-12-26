@@ -6,6 +6,7 @@ use crate::error::GitError;
 use crate::history::CommitId;
 use crate::ignored::ignored_directories;
 use crate::include::{LeftOut, Place, arrive, leave_no_empty_folder};
+use crate::lease::Lease;
 use crate::only_here::brought;
 use crate::recycle;
 use crate::run::Git;
@@ -68,6 +69,24 @@ impl Pool {
             }
         }
         Err(GitError::BranchExists(wanted.to_owned()))
+    }
+
+    pub fn hands_over(
+        &self,
+        index: u8,
+        from: &[String],
+        to: &str,
+    ) -> Result<Option<Slot>, GitError> {
+        let _guard = self.lock()?;
+        self.existing(index)?;
+        let lease = lease::read(&self.lease_path(index))?;
+        let Some(lease) = lease.filter(|lease| from.contains(&lease.holder)) else {
+            return Ok(None);
+        };
+        let base = self.base()?;
+        let given = Lease::new(to, (&lease.branch, lease.made_its_branch));
+        lease::write(&self.lease_path(index), &given)?;
+        self.describe(index, base.as_deref()).map(Some)
     }
 
     pub fn reacquire(

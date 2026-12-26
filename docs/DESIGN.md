@@ -77,7 +77,6 @@ The key is the name of the role in a look file (`crates/ade-ui/src/look/ready/*.
 
 **A view asks for a colour** from `cx.look()`, `fill::*` or `cx.theme()`; a size and a length of motion are a token. The fills, `code::source_text`, `code::text_color` and `Sign::ink` take `cx` for that. The tests `roles::no_view_names_a_colour`, `no_view_names_a_size` and `no_view_names_a_curve` read the sources and name the line that breaks it: they refuse any number inside `px(…)`, a share inside `opacity`, `alpha` and `mix`, a hex colour anywhere in a string, and the colours the kit thinks up by itself (`theme.blue`, `chart_1`). A length of time may stand only as a named constant of the files listed in `roles::CLOCKS`.
 
-
 | Role | Key | Call | Value | Use |
 | - | - | - | - | - |
 | Ground | `ground.page` | `theme.background`, `theme.sidebar`, `theme.title_bar` | `#050505` | everything the eye rests on |
@@ -302,7 +301,7 @@ One outline set, Lucide from the kit: `row_icon` 16 in rows and in the margin, `
 | A word that opens a list | `.opens(cx)`: a quiet chevron close after the word. It must be seen without the pointer |
 | An action without a label | `Button::new(id).ghost().icon(..).tooltip(..)` |
 | An action that cannot run | `.idle(cx, disabled)` from `widgets::Idle`: text in `fill::off`, no plate, and the tooltip says why. Never `.disabled(..)` alone |
-| Order of answers | one row, the primary first at the left edge of the text and the only filled one, the others words with room around them. A button that decides for longer says in its own label for what ("Always allow \"flutter pub add\"", `Asked::lasting`); what does not fit there stands under it as a sentence. Tab follows the same order. The answers of a request stand in one order: Allow, Deny, Always allow, Reply. Deny never moves. While the field of Reply is open, Always allow is off: Shift-Tab from the field leads to Deny, as before. |
+| Order of answers | one row, the primary first at the left edge of the text and the only filled one, the others words with room around them. A button that decides for longer says in its own label for what ("Always allow \"flutter pub add\"", `Asked::lasting`); what does not fit there stands under it as a sentence. Tab follows the same order. The answers of a request stand in one order: Allow, Deny, Reply, then what changes the mode, and what is remembered ("Allow always") last. Deny never moves. While the field of Reply is open, Always allow is off: Shift-Tab from the field leads to Deny, as before. |
 | A meant answer | every way to answer a card goes through `SessionView::reply_if_meant` (`cards/rest.rs`). A card takes an answer when it has stood still for `motion::REST` 300 ms, and its answers light up in that time. A click counts when it was pressed on the resting card, did not bring the window forward, and belongs to a series that began on this card; otherwise it only chooses |
 | After an answer from the keyboard | the focus goes back to the composer, and that Enter is spent: held, or pressed again within `motion::REST`, it sends nothing until it was let go (`cards/spent.rs`) |
 | An answered card | one line: what was asked, then the decision as a word (Allowed, Always allowed, Denied, Approved), never the sign alone |
@@ -653,7 +652,6 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 
 - A row of Home gets a new fact through `Shown` and a line in the table of `home/tests/still.rs`; it never reads the cockpit while it is drawn. Home itself is never kept whole: inside a kept view that is drawn, nothing kept is replayed (`gpui` 0.3.0, `view.rs`, `refreshing`).
 
-
 - The bookmark of a kept answer stays in the margin; before that it shows only under the pointer.
 
 - Settings, "Small jobs on a local model": a switch, then the models of this Mac. The person picks; none is taken by itself.
@@ -742,6 +740,14 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 - A saved rule folds into one line with Open and Delete, and a quiet line under it says who reads it.
 - What is wrong with the words in the form stands in the form and goes with the next letter.
 - **The sheet of a question on the side**: popover ground, hairline, `LG`, `width::SIDE_TALK` 380, at the right end of the text above the message box; it moves nothing. Questions in `type_meta` quiet, answers in `type_body`, then the field, copy and a cross. It is summoned by the person and closes with Escape or the same key.
+- A row speaks of checks in the words of the proof: "Ready, tests passed", "Tests failed", "Finished, not checked". It never shows a typed command: two checks or an unknown command are "checks".
+- The answers of a request stand in one order: Allow, Deny, Reply, then what changes the mode, and what is remembered ("Allow always") last with its sentence under it. Where Claude Code offers nothing to remember, the button and its sentence are not there.
+- A form that adds closes when it is done, and what was added is seen: on Home the queue is unfolded, elsewhere a toast names it and leads there. The list "In the queue now" and its Undo inside the form are gone, a task is taken back in its row.
+- A grey example in a field is never something that could be taken for a choice: an hour is a value.
+- A strip over a file is never cut: what is asked goes on in the next line.
+- What a project can run is offered in the preview with the whole command beside one button (`about_an_app_that_never_ran`), for a site, a server and a phone alike. A command that comes with the project still waits for its approval on the page of the project.
+- A folded line with sessions keeps its arrow and a number; an unfolded one shows its arrow under the pointer, as before.
+- Escape on Settings: in a field it leaves the field, then it leaves the page.
 
 ## Since 0.10.0
 
