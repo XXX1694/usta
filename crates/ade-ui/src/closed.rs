@@ -110,8 +110,7 @@ impl Part {
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Acp
-            | Part::Before
+            Part::Before
             | Part::Broke
             | Part::OwnBase
             | Part::Phone
@@ -122,6 +121,10 @@ impl Part {
             | Part::Triage
             | Part::Variants => !IS_RELEASED.get(),
             Part::Code | Part::Collisions | Part::Fork | Part::Links | Part::Why => true,
+            Part::Acp => {
+                let is_lent = cfg!(test) || IS_LENT.get() || guests_are_asked_for();
+                is_lent && !IS_RELEASED.get() && agents_outlive_the_window()
+            }
         }
     }
 
