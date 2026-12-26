@@ -1,4 +1,4 @@
-use ade_core::{AgentKind, SessionId, TaskSession};
+use ade_core::{AgentKind, ProjectId, TaskSession};
 use ade_project::first_tasks;
 use ade_words as say;
 use gpui_kit::component::button::Button;
@@ -7,10 +7,10 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, Hsla, Role, SharedString, TestSupportExt, div};
 
 use crate::cockpit::Cockpit;
-use crate::ids;
 use crate::tokens::{Type, press, size, space};
 use crate::widgets::ROW_GROUP;
 use crate::words::Words as _;
+use crate::{ids, new_session};
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Look {
@@ -28,9 +28,8 @@ impl Look {
     }
 }
 
-fn offered(cockpit: &Entity<Cockpit>, session: &TaskSession, cx: &App) -> [&'static str; 3] {
+fn offered(cockpit: &Entity<Cockpit>, project: Option<ProjectId>, cx: &App) -> [&'static str; 3] {
     let view = cockpit.read(cx);
-    let project = session.project_id;
     let stack = project
         .and_then(|project| view.state().project(project))
         .and_then(|project| project.stack.as_deref());
@@ -43,12 +42,10 @@ fn offered(cockpit: &Entity<Cockpit>, session: &TaskSession, cx: &App) -> [&'sta
 fn row(
     at: usize,
     task: &'static str,
-    session: SessionId,
-    look: Look,
-    cockpit: &Entity<Cockpit>,
+    adds: Option<&'static str>,
+    lights_up: bool,
     cx: &App,
 ) -> Button {
-    let cockpit = cockpit.clone();
     let line = h_flex()
         .flex_1()
         .min_w_0()
@@ -61,34 +58,52 @@ fn row(
                 .whitespace_normal()
                 .child(task),
         )
-        .children(look.is_roomy.then(|| {
+        .children(adds.map(|adds| {
             div()
                 .flex_none()
                 .type_meta()
                 .text_color(cx.theme().muted_foreground)
                 .invisible()
                 .group_hover(ROW_GROUP, |adds| adds.visible())
-                .child(say::panel::add_to_message())
+                .child(adds)
         }));
     let ink = cx.theme().muted_foreground;
     Button::new(ids::first_task(at))
-        .accessibility_label(SharedString::from(format!(
-            "{}: {task}",
-            say::panel::add_to_message()
-        )))
-        .when(look.lights_up, |row| row.group(ROW_GROUP))
-        .word_once_moved(look.lights_up, ink, cx)
+        .when(lights_up, |row| row.group(ROW_GROUP))
+        .word_once_moved(lights_up, ink, cx)
         .w_full()
         .h_auto()
         .min_h(size::ROW_LG)
         .py(space::S1)
         .font_normal()
         .child(line)
-        .on_click(move |_, _, cx| {
-            cockpit.update(cx, |cockpit, cx| {
-                cockpit.offer_draft(session, task.to_owned(), cx);
-            });
-        })
+}
+
+fn group(rows: impl Iterator<Item = Button>) -> AnyElement {
+    v_flex()
+        .id(ids::FIRST_TASKS)
+        .role(Role::Group)
+        .aria_label(say::window::first_tasks_to_try())
+        .mx(-press::PAD)
+        .children(rows.map(|row| div().w_full().child(row)))
+        .test_support()
+        .into_any_element()
+}
+
+pub(crate) fn before_a_session(
+    cockpit: &Entity<Cockpit>,
+    project: ProjectId,
+    cx: &App,
+) -> AnyElement {
+    let tasks = offered(cockpit, Some(project), cx).into_iter().enumerate();
+    group(tasks.map(|(at, task)| {
+        let cockpit = cockpit.clone();
+        row(at, task, None, true, cx)
+            .accessibility_label(task)
+            .on_click(move |_, window, cx| {
+                new_session::open_with_a_task(&cockpit, project, task, window, cx);
+            })
+    }))
 }
 
 pub(crate) fn examples(
@@ -100,20 +115,19 @@ pub(crate) fn examples(
     if session.agent != AgentKind::Claude {
         return None;
     }
-    let tasks = offered(cockpit, session, cx).into_iter().enumerate();
-    let rows = tasks.map(|(at, task)| {
-        div()
-            .w_full()
-            .child(row(at, task, session.id, look, cockpit, cx))
-    });
-    Some(
-        v_flex()
-            .id(ids::FIRST_TASKS)
-            .role(Role::Group)
-            .aria_label(say::window::first_tasks_to_try())
-            .mx(-press::PAD)
-            .children(rows)
-            .test_support()
-            .into_any_element(),
-    )
+    let session_id = session.id;
+    let tasks = offered(cockpit, session.project_id, cx)
+        .into_iter()
+        .enumerate();
+    let adds = say::panel::add_to_message();
+    Some(group(tasks.map(|(at, task)| {
+        let cockpit = cockpit.clone();
+        row(at, task, look.is_roomy.then_some(adds), look.lights_up, cx)
+            .accessibility_label(SharedString::from(format!("{adds}: {task}")))
+            .on_click(move |_, _, cx| {
+                cockpit.update(cx, |cockpit, cx| {
+                    cockpit.offer_draft(session_id, task.to_owned(), cx);
+                });
+            })
+    })))
 }

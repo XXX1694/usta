@@ -96,6 +96,7 @@ pub enum Scene {
     PrTalk,
     PrMerged,
     PrForm,
+    PrWayIn,
     PrMends,
     PrStopped,
     Road,
@@ -121,7 +122,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 54] = [
+    pub const ALL: [Scene; 55] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::ChatSent,
@@ -165,6 +166,7 @@ impl Scene {
         Scene::PrTalk,
         Scene::PrMerged,
         Scene::PrForm,
+        Scene::PrWayIn,
         Scene::PrMends,
         Scene::PrStopped,
         Scene::Road,
@@ -223,6 +225,7 @@ impl Scene {
             Scene::PrTalk => "pr-talk",
             Scene::PrMerged => "pr-merged",
             Scene::PrForm => "pr-form",
+            Scene::PrWayIn => "pr-way-in",
             Scene::PrMends => "pr-mends",
             Scene::PrStopped => "pr-stopped",
             Scene::Road => "road",
@@ -288,6 +291,7 @@ impl Scene {
             | Scene::PrTalk
             | Scene::PrMerged
             | Scene::PrForm
+            | Scene::PrWayIn
             | Scene::PrMends
             | Scene::PrStopped
             | Scene::Looks => &rested::SENT,

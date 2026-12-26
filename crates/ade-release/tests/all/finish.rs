@@ -6,7 +6,8 @@ use std::thread;
 use std::time::Duration;
 
 use ade_release::{
-    Arrival, Back, Fault, Hold, Opens, Patience, Plan, Signer, came_back, finish_within,
+    Arrival, Back, Errand, Fault, Hold, Opens, Patience, Plan, Signer, came_back, finish_within,
+    is_being_replaced,
 };
 
 use crate::yard::{App, Yard, image_with, put_app};
@@ -21,6 +22,13 @@ const AT_ONCE: Patience = Patience {
     ..SOON
 };
 
+fn ends_soon() -> i32 {
+    let mut quits = Command::new("/bin/sleep").arg("0.3").spawn().unwrap();
+    let pid = i32::try_from(quits.id()).unwrap();
+    thread::spawn(move || quits.wait());
+    pid
+}
+
 fn plan(yard: &Yard, does: &str) -> (Plan, PathBuf) {
     let bytes = image_with(&App {
         does,
@@ -30,11 +38,21 @@ fn plan(yard: &Yard, does: &str) -> (Plan, PathBuf) {
     let told = yard.folder.path().join("told");
     let words = vec![told.to_string_lossy().into_owned()];
     let lock = yard.folder.path().join("usta.lock");
-    let mut plan = Plan::of(&staged, &yard.room, &lock, words);
-    let mut quits = Command::new("/bin/sleep").arg("0.3").spawn().unwrap();
-    plan.pid = i32::try_from(quits.id()).unwrap();
-    thread::spawn(move || quits.wait());
+    let mut plan = Plan::of(&staged, Errand::Restarts, &yard.room, &lock, words);
+    plan.pid = ends_soon();
     (plan, told)
+}
+
+fn left(yard: &Yard) -> (Plan, PathBuf) {
+    let (mut plan, told) = plan(yard, "");
+    plan.errand = Errand::Leaves;
+    (plan, told)
+}
+
+fn first_start(yard: &Yard, quit: &Plan) -> Plan {
+    let mut plan = Plan::looks_after(&arrival(yard), &quit.lock, quit.arguments.clone());
+    plan.pid = ends_soon();
+    plan
 }
 
 fn finish(plan: &Plan, patience: Patience) -> Result<bool, Fault> {
@@ -197,4 +215,104 @@ fn nothing_is_changed_while_the_old_usta_still_runs() {
     assert!(finish(&plan, soon).is_err());
     assert_eq!(yard.build(), 30);
     assert!(!told.exists());
+}
+
+#[test]
+fn a_quit_puts_the_new_one_in_place_and_opens_nothing() {
+    let yard = Yard::new();
+    let (plan, told) = left(&yard);
+    assert_eq!(yard.build(), 30, "nothing is changed before the quit");
+    assert_eq!(finish(&plan, SOON), Ok(true));
+    assert_eq!(yard.build(), 31);
+    assert!(!told.exists(), "nobody asked for a window");
+    assert_eq!(yard.beside(), [".Usta.app.update", "Usta.app"], "kept");
+    let new = arrival(&yard);
+    assert!(new.is_new() && new.has_nobody_to_look_after_it());
+    assert_eq!(came_back(&yard.room), None);
+}
+
+#[test]
+fn the_first_start_after_a_quit_gives_the_place_back_when_it_falls() {
+    let yard = Yard::new();
+    let (quit, told) = left(&yard);
+    assert_eq!(finish(&quit, SOON), Ok(true));
+    assert_eq!(finish(&first_start(&yard, &quit), AT_ONCE), Ok(false));
+    comes_to_say(&told, "30\n");
+    assert_eq!(yard.build(), 30);
+    assert_eq!(came_back(&yard.room), Some(Back::DidNotStart));
+    assert!(!arrival(&yard).is_new());
+}
+
+#[test]
+fn a_first_start_that_stays_keeps_the_place() {
+    let yard = Yard::new();
+    let (quit, told) = left(&yard);
+    assert_eq!(finish(&quit, SOON), Ok(true));
+    let plan = first_start(&yard, &quit);
+    assert!(arrival(&yard).stays());
+    assert_eq!(finish(&plan, SOON), Ok(true));
+    assert_eq!(yard.build(), 31);
+    assert!(!told.exists());
+    arrival(&yard).tidies_soon();
+    assert_eq!(yard.beside(), ["Usta.app"]);
+}
+
+#[test]
+fn a_quit_puts_nothing_in_place_that_was_changed_after_its_proof() {
+    let yard = Yard::new();
+    let (plan, told) = left(&yard);
+    put_app(
+        &plan.staged,
+        &App {
+            build: 32,
+            ..App::default()
+        },
+    );
+    assert_eq!(finish(&plan, SOON), Err(Fault::WrongSignature));
+    assert_eq!(yard.build(), 30);
+    assert!(!told.exists(), "the old one is not opened either");
+    let why = Back::Refused(Fault::WrongSignature);
+    assert_eq!(came_back(&yard.room), Some(why));
+}
+
+#[test]
+fn only_an_older_usta_comes_back() {
+    let yard = Yard::new();
+    let (quit, _) = left(&yard);
+    assert_eq!(finish(&quit, SOON), Ok(true));
+    put_app(
+        &quit.staged,
+        &App {
+            build: 99,
+            ..App::default()
+        },
+    );
+    let plan = first_start(&yard, &quit);
+    assert_eq!(finish(&plan, AT_ONCE), Err(Fault::AnotherVersion));
+    assert_eq!(yard.build(), 31);
+}
+
+#[test]
+fn who_is_opened_in_the_middle_of_an_exchange_knows_it() {
+    let yard = Yard::new();
+    let program = yard.place.join("Contents/MacOS/Usta");
+    assert!(!is_being_replaced(&program));
+    let held = Hold::on(&[&yard.place]);
+    assert!(is_being_replaced(&program));
+    drop(held);
+    assert!(!is_being_replaced(&program));
+}
+
+#[test]
+fn a_new_usta_that_does_not_even_begin_is_known_before_it_is_put_in_place() {
+    for (does, wanted) in [("exit 0", Ok(())), ("exit 1", Err(Fault::DoesNotBegin))] {
+        let yard = Yard::new();
+        let bytes = image_with(&App {
+            does,
+            ..App::default()
+        });
+        let staged = yard.staged(&bytes, 31, &Signer::nobody()).unwrap();
+        assert_eq!(staged.begins(), wanted, "{does}");
+        assert_eq!(yard.build(), 30);
+    }
 }

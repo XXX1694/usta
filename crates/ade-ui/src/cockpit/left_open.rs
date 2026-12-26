@@ -14,7 +14,7 @@ pub(super) struct LeftOpen(HashSet<SessionId>);
 
 impl LeftOpen {
     pub(super) fn has(&self, session: &TaskSession) -> bool {
-        self.0.contains(&session.id)
+        (self.0.contains(&session.id) || session.was_let_go())
             && !session.archived
             && time::now() - session.updated_at < STAYS_FOR
     }

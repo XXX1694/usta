@@ -80,6 +80,15 @@ impl Queued {
             .filter(|task| task.step == QueueStep::Waiting)
     }
 
+    pub fn goes_on_by_itself(&self) -> usize {
+        let goes_on =
+            |task: &&Arc<QueuedTask>| matches!(task.step, QueueStep::Waiting | QueueStep::Limited);
+        match self.rules.paused {
+            true => 0,
+            false => self.tasks.iter().filter(goes_on).count(),
+        }
+    }
+
     pub(super) fn place_beside(&self, id: QueueTaskId, by: isize) -> Option<Option<QueueTaskId>> {
         let order: Vec<QueueTaskId> = self.waiting().map(|task| task.id).collect();
         let at = order.iter().position(|known| *known == id)?;

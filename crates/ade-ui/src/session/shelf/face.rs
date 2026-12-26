@@ -16,7 +16,7 @@ use gpui_kit::{
 
 use super::telling::{Shown, shown};
 use super::tile::{square, told};
-use super::{Landing, Piece, SessionView, Stands};
+use super::{Landing, Piece, SessionView};
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
@@ -24,7 +24,6 @@ use crate::motion::{self, Edge, Reveal};
 use crate::tokens::{Type, radius, shelf as shape, space};
 use crate::widgets::row_icon;
 
-const PIECE: &str = "piece";
 const TAKES_IT_OUT: &str = "shelf-takes-it-out";
 
 fn uncovered(edge: Edge, is_there: bool, natural: Pixels, body: impl IntoElement) -> AnyElement {
@@ -47,35 +46,44 @@ fn uncovered(edge: Edge, is_there: bool, natural: Pixels, body: impl IntoElement
         .into_any_element()
 }
 
-fn close(session: SessionId, id: u64, always: bool, cx: &Context<SessionView>) -> impl IntoElement {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Out {
+    OverThePicture,
+    BesideTheWords,
+}
+
+fn close(session: SessionId, id: u64, stands: Out, cx: &Context<SessionView>) -> impl IntoElement {
     let theme = cx.theme();
-    let hover = fill::pressed(cx);
-    let sign = div()
+    let (hover, bright) = (fill::pressed(cx), theme.foreground);
+    let cross = div()
         .size(shape::CLOSE)
         .flex()
         .items_center()
         .justify_center()
-        .rounded_full()
-        .bg(theme.popover)
-        .border_1()
-        .border_color(theme.border)
-        .text_color(theme.foreground)
-        .group_hover(TAKES_IT_OUT, move |sign| sign.bg(hover))
         .child(Icon::new(IconName::X).with_size(Size::Size(shape::CLOSE_SIGN)));
+    let cross = match stands {
+        Out::OverThePicture => cross
+            .rounded_full()
+            .bg(theme.popover)
+            .border_1()
+            .border_color(theme.border)
+            .text_color(theme.foreground)
+            .group_hover(TAKES_IT_OUT, move |cross| cross.bg(hover)),
+        Out::BesideTheWords => cross
+            .text_color(fill::idle(cx))
+            .group_hover(TAKES_IT_OUT, move |cross| cross.text_color(bright)),
+    };
     div()
         .id(ids::piece_remove(id))
         .group(TAKES_IT_OUT)
-        .absolute()
-        .top_0()
-        .right_0()
+        .flex_none()
         .size(shape::CLOSE_REACH)
         .flex()
         .items_center()
         .justify_center()
-        .when(!always, |reach| {
-            reach
-                .invisible()
-                .group_hover(PIECE, |reach| reach.visible())
+        .map(|reach| match stands {
+            Out::OverThePicture => reach.absolute().top_0().right_0(),
+            Out::BesideTheWords => reach.mt(space::S2),
         })
         .role(Role::Button)
         .aria_label(say::session::remove())
@@ -84,7 +92,7 @@ fn close(session: SessionId, id: u64, always: bool, cx: &Context<SessionView>) -
             cx.stop_propagation();
             view.remove_piece(session, id, window, cx);
         }))
-        .child(sign)
+        .child(cross)
         .test_support()
 }
 
@@ -107,6 +115,7 @@ fn piece(
         square: inside,
         words,
         room,
+        words_come,
         spoken,
         hint,
     } = shown(
@@ -120,14 +129,13 @@ fn piece(
         cx,
     );
     let is_there = piece.is_there();
-    let is_lost = matches!(piece.stands, Stands::Lost { .. });
+    let has_words = words.is_some();
     let edge = match stands {
         true => Edge::WHOLE,
         false => Edge::shown(is_there, piece.gone.or(piece.since), window, cx),
     };
     let body = h_flex()
         .id(ids::piece(id))
-        .group(PIECE)
         .role(Role::Button)
         .aria_label(spoken)
         .rounded(radius::LG)
@@ -146,9 +154,21 @@ fn piece(
         .child(
             square(shape::TILE, cx)
                 .child(inside)
-                .child(close(session, id, is_lost, cx)),
+                .children((!has_words).then(|| close(session, id, Out::OverThePicture, cx))),
         )
-        .children(words.zip(room).map(|(words, room)| told(words, room, cx)))
+        .children(
+            words
+                .zip(room)
+                .map(|(words, room)| motion::risen(told(words, room, cx), words_come)),
+        )
+        .children(has_words.then(|| {
+            let cross = close(session, id, Out::BesideTheWords, cx);
+            div()
+                .self_start()
+                .ml(-space::S2)
+                .opacity(words_come)
+                .child(cross)
+        }))
         .when(piece.focus.is_focused(window), |body| {
             body.child(
                 div()
@@ -161,7 +181,8 @@ fn piece(
         })
         .test_support()
         .track_focus(&piece.focus);
-    let natural = shape::TILE + room.unwrap_or(space::S2);
+    let beside = room.map(|room| room + shape::CLOSE_REACH - space::S2);
+    let natural = shape::TILE + beside.unwrap_or(space::S2);
     uncovered(edge, is_there || stands, natural, body)
 }
 

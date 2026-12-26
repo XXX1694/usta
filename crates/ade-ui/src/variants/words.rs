@@ -9,7 +9,7 @@ use crate::cockpit::{Cockpit, none_worked};
 use crate::format::disk;
 use crate::queue::morning::written;
 use crate::signal::{Around, Line, Sign, line};
-use crate::trouble::reset_time;
+use crate::trouble::comes_at;
 
 pub fn day(at: DateTime<Utc>) -> String {
     let at = at.with_timezone(&Local);
@@ -91,7 +91,7 @@ fn of_the_plan(group: &VariantGroup, cockpit: &Cockpit, now: DateTime<Utc>) -> S
     let tasks = group.variants.iter().filter_map(|it| ways.task(it.task));
     let goes_on = tasks.filter_map(|task| task.continue_at).min();
     match goes_on {
-        Some(at) => say::variants::waits_for_the_plan(reset_time(at, now)),
+        Some(at) => say::variants::waits_for_the_plan(comes_at(at, now)),
         None => say::variants::waits_for_the_plan_somehow().to_owned(),
     }
 }

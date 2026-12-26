@@ -117,6 +117,8 @@ impl Render for ErrandView {
                 .label(say::connections::check())
                 .commit(false, cx)
                 .on_click(cx.listener(|this, _, window, cx| {
+                    this.cockpit
+                        .update(cx, |cockpit, cx| cockpit.errand_is_done(cx));
                     check_now(&this.cockpit.clone(), cx);
                     this.close(window, cx);
                 }))

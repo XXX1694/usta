@@ -65,10 +65,11 @@ pub(crate) async fn end_one(seat: Arc<Seat>) {
 }
 
 pub(crate) async fn end_all(seats: &Seats) -> usize {
-    let all = seats.live().len();
+    let all = seats.live();
+    all.iter().for_each(|seat| seat.lets_go());
     seats.forgets_the_gone();
     end(&seats.sessions()).await;
-    all
+    all.len()
 }
 
 async fn are_gone(sessions: &BTreeSet<u32>, within: Duration) -> bool {

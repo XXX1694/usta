@@ -65,6 +65,7 @@ mod tests {
             ended: ended.then_some(End {
                 code: Some(0),
                 signal: None,
+                by_usta: false,
             }),
             about: Value::Null,
         };

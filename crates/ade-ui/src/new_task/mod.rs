@@ -19,8 +19,7 @@ use crate::cockpit::{CenterView, Choices, Cockpit};
 use crate::{demo, dialogs, layout_memory, prefs};
 
 const AT_NIGHT: &str = "02:00";
-const TASK_LINES: usize = 10;
-const LEAST_LINES: usize = 3;
+const MOST_LINES: usize = 6;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Start {
@@ -189,19 +188,11 @@ impl NewTaskForm {
         }
         let text: Entity<TextareaState> = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .auto_grow(LEAST_LINES, TASK_LINES)
+                .auto_grow(1, MOST_LINES)
                 .submit_on_enter(true)
                 .placeholder(say::new_session::what_should_claude_do())
                 .default_value(text)
         });
-        let field =
-            |value: String, hint: &'static str, window: &mut Window, cx: &mut Context<Self>| {
-                cx.new(|cx| {
-                    InputState::new(window, cx)
-                        .placeholder(hint)
-                        .default_value(value)
-                })
-            };
         let (mut days, mut hour) = (RoutineDays::default(), routine::USUAL_HOUR.to_owned());
         if let Purpose::Reschedule(id) = purpose
             && let Some(known) = cockpit.read(cx).state().queue().routine(id)
@@ -210,9 +201,22 @@ impl NewTaskForm {
             days = known.draft.days;
             hour = known.draft.clock.format("%H:%M").to_string();
         }
-        let hour = field(hour, routine::USUAL_HOUR, window, cx);
-        let own_check = field(command, say::queue::like_a_check(), window, cx);
-        let clock = field(clock, AT_NIGHT, window, cx);
+        let of_the_clock =
+            |value: String, hint: &'static str, window: &mut Window, cx: &mut Context<Self>| {
+                cx.new(|cx| {
+                    InputState::new(window, cx)
+                        .placeholder(hint)
+                        .validate(|written, _| when::may_be_a_clock(written))
+                        .default_value(value)
+                })
+            };
+        let hour = of_the_clock(hour, routine::USUAL_HOUR, window, cx);
+        let own_check = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(say::queue::like_a_check())
+                .default_value(command)
+        });
+        let clock = of_the_clock(clock, AT_NIGHT, window, cx);
         let mends =
             |form: &mut Self, _: Entity<InputState>, event: &InputEvent, cx: &mut Context<Self>| {
                 form.is_mended(event, cx);

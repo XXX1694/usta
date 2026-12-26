@@ -74,12 +74,12 @@ ru = "Ждёт сброса лимита, до {at}"
 [limit_until]
 with = ["at"]
 en = "Limit, resets {at}"
-ru = "Лимит, сброс в {at}"
+ru = "Лимит, сброс {at}"
 
 [limit_of_a_model_until]
 with = ["model", "at"]
 en = "{model} limit, resets {at}"
-ru = "Лимит {model}, сброс в {at}"
+ru = "Лимит {model}, сброс {at}"
 
 [limit_is_back]
 en = "Your limit has reset"

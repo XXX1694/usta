@@ -375,6 +375,10 @@ ru = "Usta закрылась во время работы"
 en = "Ended when Usta quit"
 ru = "Закончилась вместе с Usta"
 
+[let_go]
+en = "Finished, Usta closed Claude Code"
+ru = "Закончено, Usta закрыла Claude Code"
+
 [running_in_the_terminal]
 en = "Running in the terminal"
 ru = "Работает в терминале"

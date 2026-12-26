@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use ade_core::ids::SessionId;
 use ade_forge::{
     Ask, Check, Gate, Joins, Lack, Marks, News, Outcome, Place, Pr, PrId, PrState, Read, Review,
-    Rota,
+    Rota, Stands,
 };
 use chrono::{DateTime, TimeDelta, Utc};
 
@@ -202,6 +202,49 @@ fn after_a_push_the_pr_is_looked_for_twice() {
         day.now += TimeDelta::seconds(1);
     }
     assert_eq!(times, [5, 30]);
+}
+
+#[test]
+fn a_push_takes_the_old_checks_down_until_the_new_ones_are_read() {
+    let mut day = Day::with_a_pr();
+    let failed = || pr(&[Outcome::Failed]);
+    let read = |day: &mut Day, pr: Pr| day.rota.read(&pr_42(), new(pr), day.now);
+    read(&mut day, failed());
+    let news = day
+        .rota
+        .waits_for_new_checks(day.session, "9f8e7d6", day.now);
+    let stands = |news: &[News]| {
+        let seen = news[0].followed.as_ref()?.seen.as_ref()?;
+        Some(seen.stands())
+    };
+    assert_eq!(stands(&news), Some(Stands::NotSaidYet));
+    day.now += TimeDelta::seconds(5);
+    assert_eq!(
+        read(&mut day, failed()),
+        [],
+        "the server has not seen it yet"
+    );
+    let fresh = Pr {
+        head: "9f8e7d6".to_owned(),
+        ..pr(&[Outcome::Runs])
+    };
+    let news = read(&mut day, fresh);
+    assert_eq!(stands(&news), Some(Stands::Checking { done: 0, all: 1 }));
+
+    let same = day
+        .rota
+        .waits_for_new_checks(day.session, "9f8e7d6", day.now);
+    assert_eq!(same, [], "these are the checks of what was sent");
+    day.rota
+        .waits_for_new_checks(day.session, "5c4d3e2", day.now);
+    day.now += TimeDelta::minutes(2);
+    let old = Pr {
+        head: "9f8e7d6".to_owned(),
+        ..failed()
+    };
+    let news = read(&mut day, old);
+    let failed = Stands::Failed(vec!["check 0".to_owned()]);
+    assert_eq!(stands(&news), Some(failed), "nobody waits for ever");
 }
 
 #[test]

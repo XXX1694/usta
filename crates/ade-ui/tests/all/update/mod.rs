@@ -1,15 +1,17 @@
+mod ahead;
 mod leaves;
 mod look;
+mod quits;
+mod stand;
 mod stays;
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{AgentStatus, BusEvent, SessionId, TaskSession};
-use ade_release::{Elsewhere, Fault, Offer, Staged};
-use ade_ui::release::{self, Brought, Hands, Heard, Way};
+use ade_release::{Elsewhere, Fault};
+use ade_ui::release::{self, Brought, Heard, Way};
 use ade_ui::shortcuts::LookForUpdate;
 use ade_ui::{Shell, ids, layout_memory};
 use gpui_kit::base::test_support::texts;
@@ -17,82 +19,11 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
 
+use self::stand::{Stand, answer, staged};
 use crate::support::keys::bind;
 use crate::support::settings::click;
 use crate::support::yard::desk;
 use crate::support::{cockpit, feed, frame, open, project};
-
-const DIGEST: &str = "sha256:825030a129e7a9dd119bfe159d6128631464470fbd1fe85cc5263579fc4f006a";
-
-type Result = std::result::Result<Brought, Fault>;
-
-struct Stand {
-    answer: Arc<Mutex<Heard>>,
-    brings: Arc<Mutex<Result>>,
-    offers: Arc<Mutex<Vec<String>>>,
-    begun: Arc<AtomicUsize>,
-}
-
-fn answer(tag: &str) -> Heard {
-    let asset = serde_json::json!({ "name": "Usta.dmg", "size": 31_293_975, "digest": DIGEST });
-    let body = "## What's Changed\n* A log one can read by @dev in https://example.com/22\n";
-    let answer = serde_json::json!({ "tag_name": tag, "assets": [asset], "body": body });
-    Heard::Answer(answer.to_string())
-}
-
-fn staged(tag: &str) -> Staged {
-    let Heard::Answer(answer) = answer(tag) else {
-        unreachable!()
-    };
-    Staged {
-        bundle: PathBuf::from("/work/.Usta.app.update"),
-        place: PathBuf::from("/work/Usta.app"),
-        release: Offer::from_answer(&answer).unwrap().release,
-        code_hash: "00".to_owned(),
-    }
-}
-
-impl Stand {
-    fn with(way: Way, cx: &mut VisualTestContext) -> Self {
-        let ready = Ok(Brought::Staged(staged("v0.3.0-beta.41")));
-        let stand = Self {
-            answer: Arc::new(Mutex::new(answer("v0.3.0-beta.41"))),
-            brings: Arc::new(Mutex::new(ready)),
-            offers: Arc::default(),
-            begun: Arc::default(),
-        };
-        let (heard, brings) = (Arc::clone(&stand.answer), Arc::clone(&stand.brings));
-        let (offers, begun) = (Arc::clone(&stand.offers), Arc::clone(&stand.begun));
-        let hands = Hands {
-            finds: Arc::new(move || way),
-            brings: Arc::new(move |offer, _, _| {
-                offers.lock().unwrap().push(offer.tag.clone());
-                brings.lock().unwrap().clone()
-            }),
-            begins: Arc::new(move |_| {
-                begun.fetch_add(1, Ordering::SeqCst);
-                Ok(())
-            }),
-        };
-        let door: release::Door = Arc::new(move || heard.lock().unwrap().clone());
-        cx.update(|_, cx| release::watch("0.2.0", Some("31"), door, hands, cx));
-        cx.run_until_parked();
-        passes(2, cx);
-        stand
-    }
-
-    fn brings(&self, brings: Result) {
-        *self.brings.lock().unwrap() = brings;
-    }
-
-    fn answers(&self, heard: Heard) {
-        *self.answer.lock().unwrap() = heard;
-    }
-
-    fn begun(&self) -> usize {
-        self.begun.load(Ordering::SeqCst)
-    }
-}
 
 fn at_home(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
     let (shell, cx) = open(cx, None);
@@ -145,6 +76,17 @@ fn passes(seconds: u64, cx: &mut VisualTestContext) {
     frame(cx);
 }
 
+fn looks_again(cx: &mut VisualTestContext) {
+    cx.update(|_, cx| {
+        layout_memory::change(cx, |kept| {
+            kept.release_asked_at = kept.release_asked_at.map(|at| at - 90_000);
+        });
+    });
+    cx.executor().advance_clock(Duration::from_secs(60 * 60));
+    cx.run_until_parked();
+    passes(2, cx);
+}
+
 fn asks(cx: &mut VisualTestContext) -> bool {
     frame(cx);
     cx.update(|window, cx| window.has_active_dialog(cx))
@@ -156,15 +98,15 @@ fn an_update_goes_from_its_offer_to_the_restart(cx: &mut TestAppContext) {
     let stand = Stand::with(Way::Itself, cx);
     let offer = said("Usta 0.3, New version", "Update to 0.3");
     assert_eq!(says(cx), offer);
-    assert!(
-        stand.offers.lock().unwrap().is_empty(),
-        "nothing without a click"
-    );
+    assert!(stand.offered().is_empty(), "nothing without a click");
 
     click(ids::BAR_VERSION, cx);
     assert!(!asks(cx), "the cell says what it does and does it");
-    assert_eq!(says(cx), said("Usta 0.3, Ready", "Restart"));
-    assert_eq!(*stand.offers.lock().unwrap(), ["v0.3.0-beta.41"]);
+    assert_eq!(
+        says(cx),
+        said("Usta 0.3 is ready", "Usta 0.3 is ready Restart")
+    );
+    assert_eq!(stand.offered(), ["v0.3.0-beta.41"]);
     assert_eq!(stand.begun(), 0, "nothing restarts without a click");
 
     click(ids::BAR_VERSION, cx);
@@ -184,7 +126,10 @@ fn a_new_version_says_what_it_is_good_for(cx: &mut TestAppContext) {
     let good_for = "Usta 0.3, Two chats side by side";
     assert_eq!(says(cx), said(good_for, "Update to 0.3"));
     click(ids::BAR_VERSION, cx);
-    assert_eq!(says(cx), said("Usta 0.3, Ready", "Restart"));
+    assert_eq!(
+        says(cx),
+        said("Usta 0.3 is ready", "Usta 0.3 is ready Restart")
+    );
 }
 
 #[gpui_kit::test]
@@ -230,7 +175,10 @@ fn what_went_wrong_is_named_and_has_a_button(cx: &mut TestAppContext) {
     );
     stand.brings(Ok(Brought::Staged(staged("v0.3.0-beta.41"))));
     click(ids::QUESTION_OTHER, cx);
-    assert_eq!(says(cx), said("Usta 0.3, Ready", "Restart"));
+    assert_eq!(
+        says(cx),
+        said("Usta 0.3 is ready", "Usta 0.3 is ready Restart")
+    );
 }
 
 #[gpui_kit::test]
@@ -243,7 +191,7 @@ fn a_wrong_signature_does_not_offer_to_try_at_once(cx: &mut TestAppContext) {
     assert_eq!(says(cx), wrong);
     click(ids::BAR_VERSION, cx);
     assert!(asks(cx), "the reason is told in the window");
-    assert_eq!(stand.offers.lock().unwrap().len(), 1);
+    assert_eq!(stand.offered().len(), 1);
 }
 
 #[gpui_kit::test]
@@ -253,7 +201,7 @@ fn no_connection_stops_at_nothing(cx: &mut TestAppContext) {
     stand.answers(Heard::Nobody);
     click(ids::BAR_VERSION, cx);
     assert_eq!(says(cx), said("Usta 0.3, Stopped at 0%", "Stopped at 0%"));
-    assert!(stand.offers.lock().unwrap().is_empty());
+    assert!(stand.offered().is_empty());
 }
 
 #[gpui_kit::test]
@@ -263,10 +211,7 @@ fn a_release_that_was_taken_back_is_no_longer_offered(cx: &mut TestAppContext) {
     stand.answers(answer("v0.1.0-beta.20"));
     click(ids::BAR_VERSION, cx);
     assert!(!offers(cx));
-    assert!(
-        stand.offers.lock().unwrap().is_empty(),
-        "never an older one"
-    );
+    assert!(stand.offered().is_empty(), "never an older one");
 }
 
 #[gpui_kit::test]
@@ -297,13 +242,7 @@ fn later_hides_it_until_the_next_version_and_settings_keep_it(cx: &mut TestAppCo
     assert_eq!(label(ids::SETTINGS_RELEASE, cx), "Update");
 
     stand.answers(answer("v0.3.1-beta.42"));
-    cx.update(|_, cx| {
-        layout_memory::change(cx, |kept| {
-            kept.release_asked_at = kept.release_asked_at.map(|at| at - 90_000);
-        });
-    });
-    cx.executor().advance_clock(Duration::from_secs(60 * 60));
-    cx.run_until_parked();
+    looks_again(cx);
     assert_eq!(says(cx), said("Usta 0.3.1, New version", "Update to 0.3.1"));
 }
 
@@ -351,7 +290,10 @@ fn asks_before_it_stops(status: AgentStatus, cx: &mut TestAppContext) {
     assert_eq!(label(ids::QUESTION_ANSWER, cx), "When they finish");
     assert_eq!(label(ids::QUESTION_OTHER, cx), "Restart now");
     click(ids::QUESTION_CANCEL, cx);
-    assert_eq!(says(cx), said("Usta 0.3, Ready", "Restart"));
+    assert_eq!(
+        says(cx),
+        said("Usta 0.3 is ready", "Usta 0.3 is ready Restart")
+    );
     passes(10, cx);
     assert_eq!(stand.begun(), 0, "a no is a no");
 

@@ -1,0 +1,27 @@
+name: usage
+
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: usage
+  cancel-in-progress: false
+
+jobs:
+  numbers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: The counters of GitHub become an open page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/usage/publish.sh

@@ -226,13 +226,6 @@ impl Drive {
         self.desk.seats.ends(live.terminal);
     }
 
-    pub(super) fn ends_every_agent_of(&mut self, id: QueueTaskId, session: SessionId) {
-        self.ends_the_agent(id);
-        for terminal in self.desk.seats.agents_of(session) {
-            self.desk.seats.ends(terminal);
-        }
-    }
-
     pub(super) async fn starts_the_agent_anew(&mut self, id: QueueTaskId, owes: SendWhy) {
         self.ends_the_agent(id);
         let session = self.live.get(&id).map(|live| live.session);
@@ -266,7 +259,9 @@ impl Drive {
         let (session, is_let_go) = (live.session, live.is_let_go);
         if self.is_over(id) {
             self.live.remove(&id);
-            if self.sessions.get(&session).is_some_and(|it| it.is_active()) {
+            let has_another = !self.desk.seats.agents_of(session).is_empty();
+            let known = self.sessions.get(&session).filter(|_| !has_another);
+            if known.is_some_and(|it| it.is_active()) {
                 self.settles(session, None);
             }
             return;

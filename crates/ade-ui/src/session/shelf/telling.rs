@@ -7,7 +7,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Hsla, Pixels, SharedString, Window, div};
 
 use super::album::Face;
-use super::flight::in_flight;
+use super::flight::{in_flight, words_after};
 use super::tile::{
     developed, longest_note, name_of, note_of, room_for, short, signed, still, whole_room_for,
 };
@@ -22,6 +22,7 @@ pub(super) struct Shown {
     pub square: AnyElement,
     pub words: Option<(String, String)>,
     pub room: Option<Pixels>,
+    pub words_come: f32,
     pub spoken: String,
     pub hint: Option<SharedString>,
 }
@@ -32,6 +33,7 @@ impl Shown {
             square: square.into_any_element(),
             words: None,
             room: None,
+            words_come: 1.,
             spoken: spoken.into(),
             hint: None,
         }
@@ -148,6 +150,7 @@ fn here(path: &Path, known: Option<&Face>, window: &Window, cx: &App) -> Shown {
                 let words = (short(&words.0), words.1);
                 let mut shown = Shown::new(square, spoken.clone()).saying(words, window);
                 shown.hint = Some(spoken.into());
+                shown.words_come = words_after(path, window, cx);
                 return shown;
             }
             let mut shown = Shown::new(square, spoken.clone());

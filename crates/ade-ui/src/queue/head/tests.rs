@@ -140,7 +140,7 @@ fn a_project_nobody_opened_claude_in_is_named_over_the_queue() {
     assert_eq!(usual.clone().beside_an_unopened(None), usual);
     let named = usual.beside_an_unopened(unopened());
     assert_eq!(named.opens(), Some(harbor));
-    assert!(named.is_bright() && named.has_a_line_over() && !named.shows_a_bar());
+    assert!(named.is_bright() && named.has_a_line_under() && !named.shows_a_bar());
     let told = said_in(Tongue::Russian, || named.told(time::now()));
     assert!(
         told.starts_with("В harbor_app Claude ещё не открывали."),

@@ -1,5 +1,197 @@
 # Changelog
 
+## 0.9.0-beta, 26 December 2026
+
+- **Updates come by themselves.** A new version is loaded ahead and checked. Press Restart beside the feather, or close Usta and open it again, and it is the new one. One switch in Settings ends it. The step to 0.9.0 itself still goes by the Update button.
+- **Everything that waits, in one pass.** ⌘⇧A leads from one matter to the next: requests, questions, what fell, changes to read, pull requests.
+- **The first day is easier.** Home asks what Claude should do in your project, the preview starts it with one press, search finds the words inside the files at once, and the demo begins by itself and speaks your language.
+- **One word about the state of the work, everywhere.** The sidebar, Home, the chat, the bar and Changes say the same, and checks that write files themselves no longer take "Tests passed" back.
+- **Before and after.** When an agent has played a saved scenario, you see which screens look different, with a curtain between the two pictures. Point at an element of a phone or a page, and it stands in your message.
+- **The message that broke it.** A check that turned red finds the message after which it broke.
+- **A rule out of your message.** What you have told an agent twice becomes a rule of the project with one press.
+
+**An open counter, said openly.** Usta now counts one thing: how many people use it. On a day you use it, it downloads a tiny file from GitHub, and GitHub counts the downloads: `day.txt` once a day at most, `week.txt` once a week, `month.txt` once a month, `first.txt` once ever. The request has no name, no ID and no version in it. GitHub sees your network address, as with any download, and Usta never gets it. You are told before the first time, and counted ten minutes later at the earliest. A build of your own, and a start by an agent or a robot, are not counted. Settings, Usta, "Count me in the open counter" ends it, and then not one request is made. [The numbers](https://github.com/XXX1694/usta/tree/stats) are open to everybody.
+
+### Added
+
+#### Updates
+
+- A new version is loaded quietly and checked, and only then the feather shows: "Usta 0.10 is ready", Restart. On an expensive or a constrained network nothing is loaded by itself.
+- It goes in when you quit, but only when nobody works then: agents that go on without the window, a schedule and what is not saved yet keep the old one for that time. A version that falls at its first start gives its place back to the old one.
+- Settings, Usta: "Download and install by itself". Switched off, everything goes by the button as before.
+
+#### The first day
+
+- The first Home of a project offers three tasks instead of an empty queue. A click opens a new session with the words in it.
+- Before the first session Home asks "What should Claude do in harbor?" and no longer says that nothing is running.
+- The preview offers the command Usta knows for any project, not only for a site: one press starts it, and nothing else is approved.
+- Search shows the lines of the project at once when a word stands only in the text of the files. "Nothing with …" now means that it is nowhere.
+- The demo names the button to press, begins by itself when nobody touches it for eight seconds, and speaks the language of Usta: the task, the answers, the question.
+- A task for the night has its hour from the start, 02:00, and says beside it what the Mac needs. After "Add to the queue" the form closes and the new task is in sight.
+- The strip over a file asks "Turn on code checks?" and names the program that will run.
+
+#### Looking over
+
+- ⌘⇧A goes through everything that waits for you, one after another. "3 of 7" stands above the chat, "Later" or the same key puts one off, Escape stops, and at the end you are back where you were. A key that answered one card never answers the next one.
+- A check that turned red offers to find the message after which it broke. Usta tries the project as it was before earlier messages, in a copy of its own, and names the message, the files it changed and the way back. A check that passes and fails on the same files blames nobody. In Docker it clears only what the search made: a volume with a name of its own is the one your project uses, it is never removed and is named before the search.
+
+#### Screens
+
+- When an agent has played a saved scenario, the end of its turn says how many screens look different. A click opens the pair in the body of its device with a curtain between them; the places that changed are framed, for iPhone, Android and the page apart. "As it should be" makes the new look the one the next run is compared with, "Fix it" puts both pictures into your message. The clock, whatever moves by itself and password fields are left out.
+- Point in Preview, or ⌘⇧S: the element under the pointer is framed on the iPhone, the Android phone and the page, and a click puts it into your message as a small picture with its name. Write "larger" beside it and send. What stands in a password field never goes along, neither as text nor in the picture.
+
+#### Rules
+
+- Make a rule out of your own message: point at it, press the sign, press Save. The rule is a file in `.claude/rules`, and new sessions read it.
+- When you correct the agent a second time about the same thing, it can offer a rule: Save, Edit or No. Nothing is written without your press, and a No is remembered. An offer says when the session has read text by other people.
+- Usta sees before the writing when such a rule stands already or when another one says the opposite, and leads to the old one. A rule can be deleted in the chat and in Knowledge; the file goes to the Trash.
+
+#### A question on the side
+
+- ⌘⇧L asks Claude something while the agent works: the answer comes in a small sheet above the message box and does not become part of the conversation. `/btw` in the message box does the same.
+
+### Changed
+
+- ⌘⇧A begins with the one that waits longest, and it goes on to changes and pull requests after the questions.
+- A request offers "Allow always" only when there is something to remember, and it stands last, so Allow, Deny and Reply are always in the same place.
+- After a commit a new task takes Changes back to the edits that go on; the last commit no longer stands there while the agent works.
+- A press on Continue, and Usta going on by itself, stand in the chat as the event "Continued" and not as an English message of yours. The word "continue" that you typed stays your message.
+- A commit carries one line, a whole thought of up to 72 letters. When the request is longer, "Add the request" stands under the message: a press puts all of it into the field, where you see it and can change it. What stands in the field is what goes. A request that holds a password, an address or a path of this Mac is not offered.
+- Usta looks for a new version at every start and every four hours. It asked once a day, so a version that came out in the morning was told of only in the evening.
+- Later hides the feather until the next version. What is loaded still goes in when you quit.
+- The field of a new task begins with one line and grows with what you write, up to six. A wrong hour is told at once, and nothing can be added until it is mended.
+- What is attached to a message has its cross beside the name, always in sight. A message that waits says what goes with it, "Sign in · Button", not only how many.
+- Under a live screen "Take over" is a word, not a hand. When two agents share a phone, the signs of both roles stand there, and the buttons of the device fold into one when the line has no room.
+- A collision in Changes says the file and the session once each and opens both side by side. On Home it takes a second line before it cuts a name.
+- Knowledge: a note that Claude would not find offers "Add the line". You see `MEMORY.md` with the line in it and save it.
+- An empty side panel folds away in a large window too and comes with the first change. In a narrow chat the hour of a message stands over it, under the pointer only.
+- A folded project shows its arrow all the time and says how many sessions it holds.
+- Escape leaves Settings and goes back to where you were.
+- Claude Code no longer suggests a next message in the sessions Usta starts: nobody saw the suggestions, and each was a request on your plan.
+
+### Fixed
+
+- In the morning a finished task of the night is simply ready: "Ready, tests passed", "Ready to commit". Before, Usta closed its agent a minute after the end and then said that something had stopped Claude Code. Write to it, and the agent comes back by itself. The same holds when the next task takes over the worktree, when you quit and stop everything, and when Usta updates. What an earlier version has already marked as stopped keeps that mark.
+- A settings file that cannot be read keeps Usta from updating by itself: it no longer switches back on what you had switched off.
+- A task that goes on in the worktree of the task above really begins there and sees what was done. Before, it failed at once with "The worktree was not made".
+- Closing Usta while a task of the queue waits for your limit to reset asks first, as it does for any task that waits. The queue used to stop without a word, and nothing went on at the promised hour.
+- "Stop" holds a task of the queue also when a helper is still at work: what the helper reports afterwards does not take the task on.
+- A session that was cut off or stopped says "Change not finished" in Changes, not "Ready to commit". The button stays.
+- Checks of the project that write files themselves, format the code or leave a report of coverage, no longer turn "tests passed" into "not checked" the moment they end. Neither does a question to the agent after its tests.
+- A file that somebody changed in another editor while the tests ran is "not checked", not "Tests passed. Nothing changed since". The same holds for what you saved in Code meanwhile, also after Usta is opened again.
+- ⌘K offers a new file only for a name with a dot or a slash. A word that is nowhere finds nothing, and Enter makes no empty file of it.
+- `.ade/config.toml` that Usta wrote is signed "written by Usta" in Changes and does not take back "tests passed". A line that somebody else changed there still does.
+- Typing in a file with many mistakes is quick, and the chat beside the code is not drawn anew at every letter.
+- In the form of a task an error about the hour stands under the hour and goes away with the first letter that mends it.
+- The headline of Home ends a cut name with three dots, not four.
+- In a narrow window "Open it now" stands under its sentence, not over it at the other edge.
+- Russian: «завтра в 09:00», not «09:00 завтра», in the queue and beside limits. Kazakh: a file that is read or written keeps its name whole.
+- "Warn both" writes its note in the language of the window, and shorter.
+- Knowledge: the sentence about what Claude reads goes to a second line instead of leaving the window. The faint code beside an empty chat ends before the question.
+
+## 0.8.0-beta, 26 December 2026
+
+- **Your code, inside Usta.** The files of a project, tabs, search and replace, and an editor that loses no letter, beside the chat with the agent.
+- **Hints from the language servers you already have.** Errors, definitions, new names and fixes for Rust, TypeScript, Go, Swift, Dart and Python. Vim keys, if you like.
+- **A merge conflict is settled in the window.** Mine on the left, theirs on the right, the result below.
+- **Why this line.** Press a line in Changes, and you see the message it came from and what was checked after it.
+- **Sessions that will collide are told before the merge,** and any conversation can go on separately.
+
+### Added
+
+#### The code
+
+- The files of a project stand at the foot of the sidebar, beside the commits: what git says of them, where an agent reads or edits right now, new files, new names, the Trash, and an undo for the last deed. In the tree you type to filter.
+- ⌘E goes to the code and back to where you were. Opened from a chat, the code takes the middle and the chat stands beside it.
+- ⌘P and ⌘K find a file by a few letters. `%` searches the text, `@` and `#` the symbols, `:` leads to a line, `>` to the commands.
+- ⌘⇧F searches the text of the project and replaces it. You see every place before it changes, and one undo takes all of it back.
+- Two files stand side by side: ⌘\ opens the second area, ⌥⌘← and ⌥⌘→ go between them. Tabs and areas stand where they were after a restart.
+- What changed since the last commit is marked beside the numbers. A click on a mark shows what was there and puts it back, ⌥⌘Z does the same under the cursor.
+- Blocks fold with ⌥⌘[ and unfold with ⌥⌘], the bracket beside the cursor is framed with its other end, ⌘D chooses the next same word, ⌘/ makes a comment.
+- What you wrote is not lost: an unsaved text comes back after a restart or a crash, and "Past versions of the file" in the palette brings an earlier one back. The text of a private file such as `.env` is never kept aside; Usta asks before it goes.
+- "Open in…" leads to the other editors of this Mac, at the same line.
+
+#### The agent in your code
+
+- ⌥⌘F goes after the agent: the file it edits opens, and the edit glows in the middle. Press a key or click in the code, and it lets go. With two areas open it follows in the one where you are not writing.
+- When the agent changes the lines you are writing, neither text is lost: both stand there with "Mine", "From Claude" and "Both". What it changed elsewhere in the file comes in by itself.
+- ⌘L gives the chosen lines to the message as a link to the file and its lines.
+- A path in an answer, in the output of a command or in a terminal (hold ⌘) opens the file at its line.
+- In Changes a line can be changed where you read it, "Edit here" opens the whole file, and a changed picture stands before and after.
+
+#### Language servers
+
+- Usta speaks with rust-analyzer, the server of TypeScript, gopls, sourcekit-lsp, the server of Dart and Pyright when they stand on this Mac. If one is missing, it shows the command; Usta installs nothing itself.
+- Words are offered while you type, F12 or ⌘-click goes to the definition, ⇧F12 lists where a word is used, F2 gives a new name, ⌘. offers fixes, F8 walks the errors. Format on save is chosen for each language.
+- A server runs code of the project, so it starts by itself only where you approved the checks; elsewhere one line asks. While an agent works, the check of the project waits for the end of its turn.
+- One that stops answering is told of and can be started again.
+
+#### Vim keys
+
+- In Settings, off until you choose them: commands, insert, visual and visual lines, motions, text objects, counts, registers, the dot, search and the commands after a colon. The shortcuts with ⌘ stay, and the bar says the mode. Marks and macros are not there yet.
+
+#### Merge conflicts
+
+- "Mine", "Theirs" and "Both" are buttons and keys (⌥1, ⌥2, ⌥3), and the result can be written by hand. A file deleted on one side, or one that is no text, is settled as a whole.
+- A merge can be given up at any moment, and every file goes back to what it was. It is neither finished nor given up while an agent works in the folder.
+- When Claude settles a file, "File is settled" tells git. A file that still has conflict marks is never told as settled.
+
+#### Sessions
+
+- When Claude Code says that a `/goal` is met, the chat says "Goal reached" with the time it took, and the wing opens once. A goal that ended at its own limit is no victory.
+- Two sessions that change the same lines are told on Home before the merge: "Pay" and "Profile" edit theme.dart, 2 places will collide. Open both side by side, or put a note into both message boxes; you send it. A file that another session edits too has a small sign in Changes.
+- Continue separately, in the menu of a message: a new session with the same conversation up to there, in the same folder or in a worktree of its own. The first one stays as it is.
+- An active goal has a way back to the files as they were before it.
+
+#### Changes and pull requests
+
+- The sheet of a PR says the news in its heading: "Check test failed", "maria asks for changes", "Checks passed". The line over the button is gone, and the button that asks Claude to fix is the main one.
+- Where nothing was committed, Changes says "Nothing to commit yet" and keeps Push in the dots.
+- While the agent works, the foot of Changes is one line. In a low window the list shows four files and how many are left, so the code gets the room.
+- "Give to Claude" became "Ask Claude to fix".
+- A click on a line of Changes tells why it is there: your message, what the agent said before the edit and the checks after it. Each of the three leads to its place in the chat. What came from a command, from you or from another session is told so.
+- Changes can stand by messages instead of files: each message with the lines it brought.
+- Let Claude fix the checks: a failed one goes to it with its log, up to three times, and you see which try it is. It stops by itself at the same error twice or when nothing was committed, and waits while you work in the session or your plan rests. The Mac stays awake while the checks run.
+
+#### Asked first
+
+- A folder that came in an archive or from a shared disk can carry git settings that run a command of their own or send git through another server. Usta reads those settings before it calls git, shows them and asks: "Trust this folder?" Until the answer nothing of it runs. Settings, Projects, "Trusted folders" lists the ones you trust, and Forget makes Usta ask again.
+- Usta asks before Claude runs what it has just downloaded, in every mode: `curl … | sh`, `bash <(curl …)`, `sh -c "$(curl …)"`, or a file saved and started by one command.
+- When an agent wants to commit a private file such as `.env`, the card names the file.
+
+### Changed
+
+- A session keeps "Ready" until its work is committed. A word of thanks after the work no longer turns the row into "Answered, no files changed".
+- In a low window the morning is shorter: the sentence takes one line, tasks that were checked, stopped or skipped fold into "3 more", and the question with its answers fits below. A commit with a private file says so in the row at every width.
+- The status bar speaks of checks once: while a PR has checks of its own, the PR tells them. "Not checked" no longer stands beside "tests passed".
+- The usage in the status bar is named: "Limit: 5h 41% · week 18%".
+- Steps of a working session have a number beside their lines, and a session that has just begun says "now".
+- "Review" on Home stands at the edge of the row, where "Answer" stands.
+- A permission under the score of a team stands right below the last agent, not at the bottom of the window.
+- In a small window an empty Changes panel is folded and comes with the first change. Open or close it yourself and it stays as you left it.
+- The phone in Preview is larger in a small window: the state and the buttons stand in one row, the check shows its last three steps.
+- The window of a return says first what will be deleted, then what will be restored, and fits a small window without scrolling.
+- A new session has a field of three lines for the task. A new task shows the sign of the project and the choices of the agent in one line, as a new session does.
+- Search names a return by the words of your message.
+- Clearer words for a check of a task, for the weight of rules in Knowledge, for the lead and the device tools in Settings, and for Docker.
+- A long chat scrolls and redraws lighter: the button that keeps a decision is made for the answer under the pointer only.
+- ⌘⇧F searches the text of the project. It used to open the palette.
+- The bar at the bottom shows the language server with its errors and the place of the cursor while the code is in front.
+- Copies of the history from before an update are deleted after 30 days. When a session or a project is deleted, the older copies go at once, only the one from before the last update stays for its 30 days.
+
+### Fixed
+
+- The guard of dangerous commands, the permission cards and the checks no longer depend on one file in your project. Before, a cleanup such as `git clean -fdx` deleted that file, the next agent worked without the guard, and Usta said nothing. Now every agent Usta starts brings them along, and the file comes back by itself.
+- "Stop" in the middle of a task of the queue no longer makes it done. The task waits for you, its agent stays, and the next task does not begin. Write to the agent and the task goes on.
+- The bar no longer says "Checks passed" about edits nobody checked: after you stop an agent, after a limit cuts its turn short, or after you edit a file yourself, it says "Not checked", as Changes does. Home and the row of the session say the same. Files you brought back are not told as tested either.
+- Quitting asks about an unsaved `.env` also while agents go on without the window: first the file, then the agents.
+- An update asks before it stops agents that work while the history of your chats is still closed.
+- An agent whose hooks have been silent for over ten minutes is no longer shown as if everything were fine. The chat says that there is no news and offers the terminal.
+- In a very large folder or on a slow disk the end of a command no longer gets lost when Usta cannot look for secrets in time. The chat then hides what the command printed, the terminal has it all.
+- Home and the window at rest cost less, also when many sessions work in one folder.
+- "Go back to here" is no longer missing at a message that was sent right after a return.
+- Both signs beside the hour of a message are whole, also in a narrow chat.
+
 ## 0.7.0-beta, 26 December 2026
 
 - **Agents work without the window.** Put tasks in a queue for the night, close Usta and go. In the morning Home says what is done, what was checked and what went wrong.

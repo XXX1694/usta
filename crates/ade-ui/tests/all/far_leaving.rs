@@ -14,7 +14,7 @@ use chrono::NaiveTime;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
-use crate::far_reopen::{begins_a_turn, starts_an_agent};
+use crate::far_reopen::{begins_a_turn, ends_its_turn, starts_an_agent};
 use crate::quit_system::{asked, told};
 use crate::support::settings::click;
 use crate::support::stored::{Stand, stand_at_a_host, the_next_window};
@@ -103,6 +103,30 @@ fn an_idle_agent_asks_nothing(cx: &mut TestAppContext) {
         !reads.session(id).unwrap().unwrap().is_active()
     });
     assert!(!lives(&process));
+}
+
+#[gpui_kit::test]
+fn who_has_finished_is_only_let_go_when_everything_is_stopped(cx: &mut TestAppContext) {
+    let (stand, cx) = stand_at_a_host(cx);
+    stand.opens(cx);
+    let (id, process) = an_agent(&stand, true, cx);
+    ends_its_turn(&stand, id, cx);
+    asks_to_quit(&stand, cx);
+    assert!(!is_asked(cx));
+    leaves(cx);
+    let terminals = stand.cockpit.read_with(cx, |it, _| it.terminals().clone());
+    wait_until(cx, "the end of the agent to be told", |cx| {
+        terminals.read_with(cx, |terminals, cx| terminals.running_in(id, cx) == 0)
+    });
+    assert!(!lives(&process));
+    let reads = Store::open(&stand.file()).unwrap();
+    wait_until(cx, "the agent to be let go", |_| {
+        reads.session(id).unwrap().unwrap().was_let_go()
+    });
+    let trouble = stand.cockpit.read_with(cx, |cockpit, _| {
+        cockpit.state().session(id).unwrap().trouble.clone()
+    });
+    assert_eq!(trouble, None, "nothing has stopped it but Usta");
 }
 
 #[test]

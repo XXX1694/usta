@@ -118,7 +118,7 @@ fn watched(here: &str, heard: Heard, cx: &mut VisualTestContext) -> Arc<AtomicUs
     let hands = Hands {
         finds: Arc::new(|| Way::Itself),
         brings: Arc::new(|_, _, _| Err(Fault::Damaged)),
-        begins: Arc::new(|_| Ok(())),
+        ..Hands::default()
     };
     cx.update(|_, cx| release::watch(here, Some("31"), door, hands, cx));
     passes(Duration::from_secs(2), cx);

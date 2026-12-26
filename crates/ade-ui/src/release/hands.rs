@@ -2,8 +2,9 @@ use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_release::{Fault, Going, Offer, Place, Plan, Signer, Staged, Web};
+use ade_release::{Errand, Fault, Going, Offer, Place, Plan, Signer, Staged, Web};
 
+use super::network;
 use crate::demo;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,13 +22,29 @@ pub enum Brought {
 
 type Finds = dyn Fn() -> Way + Send + Sync;
 type Brings = dyn Fn(&Offer, Way, &Going) -> Result<Brought, Fault> + Send + Sync;
-type Begins = dyn Fn(&Staged) -> io::Result<()> + Send + Sync;
+type Begins = dyn Fn(&Staged, Errand) -> io::Result<()> + Send + Sync;
+type MayLoad = dyn Fn() -> bool + Send + Sync;
+type Forgets = dyn Fn() + Send + Sync;
 
 #[derive(Clone)]
 pub struct Hands {
     pub finds: Arc<Finds>,
     pub brings: Arc<Brings>,
     pub begins: Arc<Begins>,
+    pub may_load: Arc<MayLoad>,
+    pub forgets: Arc<Forgets>,
+}
+
+impl Default for Hands {
+    fn default() -> Self {
+        Self {
+            finds: Arc::new(|| Way::Elsewhere),
+            brings: Arc::new(|_, _, _| Err(Fault::Cancelled)),
+            begins: Arc::new(|_, _| Ok(())),
+            may_load: Arc::new(|| true),
+            forgets: Arc::new(|| {}),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -62,23 +79,27 @@ impl Grounds {
         let place = Place::of(&self.program)?;
         let image = ade_release::fetch(&self.web, offer, room, going)?;
         let staged = ade_release::stage(&image, offer, &place, signer, room, going)?;
+        staged.begins()?;
         Ok(Brought::Staged(staged))
     }
 
-    fn begin(&self, staged: &Staged) -> io::Result<()> {
+    fn begin(&self, staged: &Staged, errand: Errand) -> io::Result<()> {
         let arguments = self.arguments.clone();
-        Plan::of(staged, &self.room, &self.lock, arguments).begin(&self.program)
+        Plan::of(staged, errand, &self.room, &self.lock, arguments).begin(&self.program)
     }
 }
 
 impl Hands {
     pub(crate) fn of(grounds: Grounds) -> Self {
         let grounds = Arc::new(grounds);
-        let (finds, brings, begins) = (Arc::clone(&grounds), Arc::clone(&grounds), grounds);
+        let (finds, brings) = (Arc::clone(&grounds), Arc::clone(&grounds));
+        let (begins, forgets) = (Arc::clone(&grounds), grounds);
         Self {
             finds: Arc::new(move || finds.way()),
             brings: Arc::new(move |offer, way, going| brings.bring(offer, way, going)),
-            begins: Arc::new(move |staged| begins.begin(staged)),
+            begins: Arc::new(move |staged, errand| begins.begin(staged, errand)),
+            may_load: Arc::new(network::is_free),
+            forgets: Arc::new(move || ade_release::forget(&forgets.room)),
         }
     }
 }

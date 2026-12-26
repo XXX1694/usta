@@ -111,6 +111,10 @@ impl FarEnd {
         self.shared.emit(TerminalEvent::NotTyped(bytes));
     }
 
+    pub fn was_let_go(&self) {
+        self.shared.emit(TerminalEvent::LetGo);
+    }
+
     pub fn ended(&self, code: Option<i32>, signal: Option<i32>) {
         if let Some(signal) = signal {
             self.shared.emit(TerminalEvent::Signalled(signal));

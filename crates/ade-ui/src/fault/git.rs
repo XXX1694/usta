@@ -10,7 +10,7 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 
 use self::around::Around;
-pub(crate) use self::asks::RESOLVE_THE_MERGE;
+pub(crate) use self::asks::resolve_the_merge;
 use self::asks::*;
 use self::names::{name_of, names_nobody};
 use super::trusting::about_commands;
@@ -139,9 +139,9 @@ fn about_snag(snag: Snag, doing: &Doing, around: Around) -> Fault {
         Snag::SignIn => fault(
             IconName::KeyRound,
             say::fault::server_does_not_know,
-            say::fault::push_once_in_terminal,
+            around.how_to_sign_in(),
         )
-        .maybe(doing.pushes_by_hand())
+        .maybe(around.signs_in.clone().or(doing.pushes_by_hand()))
         .maybe_also(around.corrects_if_new(doing)),
         Snag::NoAccess => fault(
             IconName::Lock,
@@ -354,7 +354,7 @@ fn about_snag(snag: Snag, doing: &Doing, around: Around) -> Fault {
             say::fault::this_file_holds_two,
             say::fault::merge_left_both_in,
         )
-        .maybe(doing.asks(RESOLVE_THE_MERGE.to_owned())),
+        .maybe(doing.asks(resolve_the_merge())),
         Snag::NoRemote => fault(
             IconName::CloudUpload,
             say::fault::this_project_has_no,
