@@ -143,7 +143,7 @@ pub fn state(variant: &Variant, cockpit: &Cockpit, now: DateTime<Utc>) -> String
     let session = cockpit.state().session(variant.session);
     let own = |session| line(session, &Around::of(session, cockpit), now).said();
     if cockpit.goes_on_again(variant) {
-        return session.and_then(own).unwrap_or_default();
+        return session.and_then(|session| own(session)).unwrap_or_default();
     }
     match variant.course.step {
         QueueStep::Waiting => say::variants::waits_in_line().to_owned(),
