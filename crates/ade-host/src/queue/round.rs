@@ -27,7 +27,7 @@ fn is_at_work(session: &TaskSession) -> bool {
     )
 }
 
-fn goes_on_for_the_person(task: &QueuedTask, session: &TaskSession) -> bool {
+pub(super) fn goes_on_for_the_person(task: &QueuedTask, session: &TaskSession) -> bool {
     let began_later = task
         .ended_at
         .zip(session.turn_started_at)

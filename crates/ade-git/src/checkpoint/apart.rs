@@ -11,7 +11,7 @@ use ade_core::disk;
 
 use self::bring::Bringing;
 use self::ends::{ends_who_lives_in, removes};
-use self::paths::Paths;
+use self::paths::{Copy, Paths};
 use super::shadow::{CONFIG, RAW, finished, quoted};
 use super::stands::Stand;
 use super::{Checkpoints, milliseconds};
@@ -53,13 +53,17 @@ impl Apart {
         alive.lock()?;
         let work = place.join("work");
         let project = kept.root.canonicalize()?;
-        let within = within.canonicalize()?;
-        let paths = Paths::between(&project, &kept.common, &work);
-        let inside = within.strip_prefix(&project).unwrap_or(Path::new(""));
+        let real = within.canonicalize()?;
+        let inside = real.strip_prefix(&project).unwrap_or(Path::new(""));
         let folder = match inside.as_os_str().is_empty() {
             true => work.clone(),
             false => work.join(inside),
         };
+        let copy = Copy {
+            work: &work,
+            folder: &folder,
+        };
+        let paths = Paths::between(within, &project, &kept.common, &copy);
         let apart = Self {
             folder,
             layout: place.join(LAYOUT),

@@ -2,7 +2,7 @@ use ade_core::{PhoneLink, SessionId, Settled, Stage, TaskSession, TraceEvent, Tr
 use ade_core::{TracePayload, time};
 use ade_terminal::reading::Reading;
 
-use super::known::Known;
+use super::known::{Known, Next};
 use super::menu::Menu;
 use super::*;
 
@@ -84,4 +84,31 @@ fn only_what_is_awaited_is_looked_at() {
     assert!(!known.is_to_be_looked_at(), "Usta holds it itself");
     known.learns_of_a_card(&card(Some(Settled::Elsewhere)));
     assert!(known.is_to_be_looked_at(), "the terminal has it");
+}
+
+#[test]
+fn the_command_is_sent_only_when_nothing_else_stands_in_the_line() {
+    let ours = Some("/remote-control");
+    let hinted = Some("/remote-control [name]");
+    let words = Some("half a thought/remote-control");
+    let before = Some("/remote-controlhalf a thought");
+    for (is_free, draft, is_sent) in [
+        (true, ours, Next::Enter),
+        (true, hinted, Next::Enter),
+        (true, None, Next::Type),
+        (true, words, Next::Wait),
+        (true, before, Next::Wait),
+        (false, ours, Next::Wait),
+        (false, None, Next::Wait),
+    ] {
+        assert_eq!(Next::of(is_free, draft), is_sent, "{is_free} {draft:?}");
+    }
+}
+
+#[test]
+fn a_phone_on_its_way_out_is_watched_and_not_for_ever() {
+    let mut leaving = session(linked(), AgentStatus::Idle);
+    leaving.phone.wanted = Some(false);
+    let known = Known::of(Arc::new(leaving));
+    assert!(known.is_to_be_looked_at(), "the person may press it now");
 }

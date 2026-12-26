@@ -103,6 +103,11 @@ with = ["n: count"]
 en = { one = "{n} project", other = "{n} projects" }
 ru = { one = "{n} проект", few = "{n} проекта", many = "{n} проектов" }
 
+[quiet_projects]
+with = ["n: count"]
+en = { one = "{n} more project at rest", other = "{n} more projects at rest" }
+ru = { one = "Ещё {n} проект без дела", few = "Ещё {n} проекта без дела", many = "Ещё {n} проектов без дела" }
+
 [no_sessions_yet]
 en = "No sessions yet"
 ru = "Сессий ещё не было"

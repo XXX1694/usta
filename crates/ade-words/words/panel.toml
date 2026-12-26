@@ -352,3 +352,8 @@ ru = "не вышло"
 [tab_ended]
 en = "ended"
 ru = "закончился"
+
+[more_steps]
+with = ["n"]
+en = "{n} more"
+ru = "Ещё {n}"

@@ -6,6 +6,7 @@ use super::scoped;
 pub const BACK: &str = "back";
 pub const BACK_LIST: &str = "back-list";
 pub const BACK_CHANGED: &str = "back-changed";
+pub const BACK_TOLD: &str = "back-told";
 pub const BACK_YES: &str = "back-yes";
 pub const BACK_WITH_MINE: &str = "back-with-mine";
 pub const BACK_CANCEL: &str = "back-cancel";

@@ -1,12 +1,14 @@
 use std::collections::{HashMap, VecDeque};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use ade_bridge::{HookKind, ToolCall};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::allow::What;
-use crate::deed::{Deed, all_at_once, deeds};
-use crate::said::{Call, Kind, Status, seen, text_of, word};
+use crate::command::told_beside;
+use crate::deed::{By, Deed, all_at_once, becomes, deeds};
+use crate::ended::ended;
+use crate::said::{Call, Kind, Status, word};
 
 const MOST_OPEN: usize = 256;
 const REMEMBERED: usize = 256;
@@ -31,9 +33,14 @@ pub(crate) struct Now {
     pub(crate) is_over: bool,
 }
 
+#[derive(Debug, Default)]
+pub(crate) struct Wanted {
+    pub(crate) what: Vec<What>,
+    pub(crate) becomes: Vec<(PathBuf, String)>,
+}
+
 pub(crate) struct Calls {
-    whose: String,
-    at: PathBuf,
+    by: By,
     open: HashMap<String, Known>,
     order: VecDeque<String>,
     over: VecDeque<String>,
@@ -49,6 +56,8 @@ fn joined(known: &mut Call, news: Call) {
     let told = |value: Option<Value>| value.filter(|value| !value.is_null());
     known.raw_input = told(news.raw_input).or(known.raw_input.take());
     known.raw_output = told(news.raw_output).or(known.raw_output.take());
+    known.meta = news.meta.or(known.meta.take());
+    known.beside = news.beside.or(known.beside.take());
 }
 
 impl Deed {
@@ -67,7 +76,12 @@ impl Deed {
 }
 
 fn whats(deeds: &[Deed]) -> Vec<What> {
-    deeds.iter().filter_map(Deed::what).collect()
+    let whats = deeds.iter().filter_map(Deed::what);
+    whats.filter(What::acts).collect()
+}
+
+fn is_over(status: Option<Status>) -> bool {
+    matches!(status, Some(Status::Completed | Status::Failed))
 }
 
 fn acts(call: &Call, what: &[What]) -> bool {
@@ -81,70 +95,10 @@ pub(crate) fn terminal_in(call: &Call) -> Option<&str> {
     word(shown, "terminalId")
 }
 
-fn printed(call: &Call) -> String {
-    let parts = call.content.iter().flatten();
-    let texts: Vec<String> = parts
-        .filter_map(|part| text_of(part.get("content")?))
-        .collect();
-    if !texts.is_empty() {
-        return texts.join("\n");
-    }
-    match &call.raw_output {
-        None => String::new(),
-        Some(Value::String(text)) => seen(text),
-        Some(other) => {
-            let known = ["stdout", "output", "stderr", "text"];
-            let known = known.iter().filter_map(|key| other.get(key)?.as_str());
-            let known: Vec<String> = known.map(seen).collect();
-            match known.is_empty() {
-                true => other.to_string(),
-                false => known.join("\n"),
-            }
-        }
-    }
-}
-
-fn exit_code(call: &Call) -> Option<i64> {
-    let output = call.raw_output.as_ref()?;
-    let known = ["exitCode", "exit_code"].into_iter();
-    known.filter_map(|key| output.get(key)?.as_i64()).next()
-}
-
-fn ended(id: &str, call: &Call, deed: Deed) -> HookKind {
-    let code = exit_code(call).filter(|code| *code != 0);
-    let has_failed = call.status == Some(Status::Failed) || code.is_some();
-    if has_failed {
-        let said = printed(call);
-        let error = match code {
-            Some(code) => format!("Exit code {code}\n{said}"),
-            None => said,
-        };
-        return HookKind::PostToolUseFailure {
-            tool_name: deed.tool,
-            tool_input: deed.input,
-            tool_use_id: Some(id.to_owned()),
-            error: error.trim_end().into(),
-            is_interrupt: false,
-        };
-    }
-    let response = match deed.done {
-        Value::Null => json!({ "stdout": printed(call) }),
-        done => done,
-    };
-    HookKind::PostToolUse {
-        tool_name: deed.tool,
-        tool_input: deed.input,
-        tool_use_id: Some(id.to_owned()),
-        tool_response: response,
-        duration_ms: None,
-    }
-}
-
 impl Calls {
-    pub(crate) fn of(whose: &str, at: &Path) -> Self {
+    pub(crate) fn of(by: By) -> Self {
         Self {
-            whose: whose.to_owned(),
-            at: at.to_owned(),
+            by,
             open: HashMap::new(),
             order: VecDeque::new(),
             over: VecDeque::new(),
@@ -152,7 +106,7 @@ impl Calls {
     }
 
     pub(crate) fn anew(&self) -> Self {
-        Self::of(&self.whose, &self.at)
+        Self::of(self.by.clone())
     }
 
     pub(crate) fn is_anything_open(&self) -> bool {
@@ -173,7 +127,7 @@ impl Calls {
             return Told::default();
         }
         let is_over = status != Status::InProgress;
-        let deeds = deeds(&known.call, &self.whose, &self.at);
+        let deeds = deeds(&known.call, &self.by);
         let what = whats(&deeds);
         let now = Now {
             call: deeds[0].call(&id),
@@ -209,7 +163,10 @@ impl Calls {
         self.over.push_back(id.to_owned());
     }
 
-    fn learns(&mut self, news: Call) {
+    fn learns(&mut self, mut news: Call) {
+        if !is_over(news.status) {
+            news.beside = told_beside(&news);
+        }
         let id = news.tool_call_id.clone();
         if let Some(known) = self.open.get_mut(&id) {
             joined(&mut known.call, news);
@@ -234,7 +191,7 @@ impl Calls {
         if !known.begun.is_empty() {
             return Vec::new();
         }
-        known.begun = deeds(&known.call, &self.whose, &self.at);
+        known.begun = deeds(&known.call, &self.by);
         let first = known.begun.first();
         let first = first.map(|deed| HookKind::PreToolUse(deed.call(id)));
         first.into_iter().collect()
@@ -252,13 +209,18 @@ impl Calls {
         ended.collect()
     }
 
-    pub(crate) fn asks(&mut self, news: Call) -> Option<(Vec<HookKind>, ToolCall, Vec<What>)> {
+    pub(crate) fn asks(&mut self, news: Call) -> Option<(Vec<HookKind>, ToolCall, Wanted)> {
         let id = news.tool_call_id.clone();
         self.learns(news);
         let told = self.begins(&id);
-        let known = self.open.get(&id)?;
-        let deed = all_at_once(&known.begun, &known.call, &self.whose);
-        Some((told, deed.call(&id), whats(&known.begun)))
+        let known = self.open.get_mut(&id)?;
+        known.begun = deeds(&known.call, &self.by);
+        let deed = all_at_once(&known.begun, &known.call, &self.by.whose);
+        let wanted = Wanted {
+            what: known.begun.iter().filter_map(Deed::what).collect(),
+            becomes: becomes(&known.call),
+        };
+        Some((told, deed.call(&id), wanted))
     }
 
     pub(crate) fn turn_is_over(&mut self) {
@@ -277,11 +239,16 @@ pub(crate) fn is_long(call: &Call) -> bool {
 #[cfg(test)]
 mod tests {
     use serde::Deserialize as _;
+    use serde_json::json;
 
     use super::*;
 
     fn calls() -> Calls {
-        Calls::of("gemini", Path::new("/work/harbor"))
+        Calls::of(By {
+            whose: "gemini".to_owned(),
+            at: "/work/harbor".into(),
+            titles_are_commands: true,
+        })
     }
 
     fn told(calls: &mut Calls, news: Value) -> Vec<HookKind> {
@@ -344,6 +311,41 @@ mod tests {
         let ended = |kind: &&HookKind| matches!(kind, HookKind::PostToolUse { .. });
         assert_eq!(told.iter().filter(ended).count(), 2);
         assert_eq!(told.len(), 3);
+    }
+
+    #[test]
+    fn a_card_is_made_of_the_call_as_it_came_with_the_question() {
+        let mut calls = calls();
+        let early = json!({
+            "toolCallId": "t1", "kind": "execute", "status": "in_progress", "title": "make test",
+        });
+        told(&mut calls, early);
+        let asked = json!({
+            "toolCallId": "t1", "kind": "execute", "status": "pending", "title": "make ship",
+        });
+        let (_, call, wanted) = calls.asks(Call::deserialize(asked).unwrap()).unwrap();
+        assert_eq!(call.tool_input["command"], "make ship");
+        assert_eq!(wanted.what, [What::Command("make ship".to_owned())]);
+    }
+
+    #[test]
+    fn what_was_printed_does_not_move_a_command_to_another_folder() {
+        let mut calls = calls();
+        let beside = |text: &str| json!([{ "content": { "type": "text", "text": text } }]);
+        let begun = json!({
+            "toolCallId": "t1", "kind": "execute", "status": "in_progress",
+            "title": "make", "content": beside("[in app]"),
+        });
+        told(&mut calls, begun);
+        let done = json!({
+            "toolCallId": "t1", "status": "completed", "title": "make",
+            "content": beside("[in ../other]"),
+        });
+        let ended = told(&mut calls, done);
+        let [HookKind::PostToolUse { tool_input, .. }] = &ended[..] else {
+            panic!("{ended:?}");
+        };
+        assert_eq!(tool_input["command"], "cd /work/harbor/app && make");
     }
 
     #[test]

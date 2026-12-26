@@ -72,7 +72,7 @@ use server::{Door, Incoming, Shared, is_there};
 use supervisor::{Ended, Kept, News, always_beats, keep_up};
 
 pub use address::Address;
-pub use asked::PLAN_TOOL;
+pub use asked::{COMMAND_IS_NOT_NAMED, PLAN_TOOL};
 pub use doorstep::Doorstep;
 pub use engine::DENIED;
 pub use error::BridgeError;

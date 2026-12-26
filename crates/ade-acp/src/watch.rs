@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use crate::allow::{What, Yes};
+use crate::allow::What;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Seen {
@@ -30,7 +30,7 @@ impl Watch {
         self.allowed.contains_key(call)
     }
 
-    pub(crate) fn looks(&mut self, call: &str, now: &[What], acts: bool, yes: &Yes) -> Seen {
+    pub(crate) fn looks(&mut self, call: &str, now: &[What], acts: bool, lasting: &[What]) -> Seen {
         if self.noticed.contains(call) {
             return Seen::Fine;
         }
@@ -46,7 +46,7 @@ impl Watch {
             None if !acts => Seen::Fine,
             _ => {
                 let is_known =
-                    |what: &What| self.ours.contains(&what.told()) || yes.lasts_for(what);
+                    |what: &What| self.ours.contains(&what.told()) || lasting.contains(what);
                 match !now.is_empty() && now.iter().all(is_known) {
                     true => Seen::Fine,
                     false => Seen::Unasked,
@@ -76,13 +76,13 @@ mod tests {
 
     #[test]
     fn what_was_allowed_is_fine_and_something_else_is_told_once() {
-        let (mut watch, yes) = (Watch::default(), Yes::default());
+        let mut watch = Watch::default();
         watch.is_allowed("a", vec![runs("make test")]);
         assert_eq!(
-            watch.looks("a", &[runs("make test")], true, &yes),
+            watch.looks("a", &[runs("make test")], true, &[]),
             Seen::Fine
         );
-        let other = watch.looks("a", &[runs("make ship")], true, &yes);
+        let other = watch.looks("a", &[runs("make ship")], true, &[]);
         assert_eq!(
             other,
             Seen::Another {
@@ -91,29 +91,35 @@ mod tests {
             }
         );
         assert_eq!(
-            watch.looks("a", &[runs("make ship")], true, &yes),
+            watch.looks("a", &[runs("make ship")], true, &[]),
             Seen::Fine
         );
     }
 
     #[test]
     fn a_deed_nobody_asked_about_is_noticed_unless_it_went_through_us() {
-        let (mut watch, mut yes) = (Watch::default(), Yes::default());
-        yes.is_given_for_good(&runs("make lint"));
+        let mut watch = Watch::default();
+        let lasting = [runs("make lint")];
         watch.was_done_by_us(&runs("make test"));
         for known in ["make test", "make lint"] {
-            assert_eq!(watch.looks(known, &[runs(known)], true, &yes), Seen::Fine);
+            assert_eq!(
+                watch.looks(known, &[runs(known)], true, &lasting),
+                Seen::Fine
+            );
         }
-        assert_eq!(watch.looks("b", &[runs("make")], true, &yes), Seen::Unasked);
-        assert_eq!(watch.looks("c", &[], true, &yes), Seen::Unasked);
-        assert_eq!(watch.looks("d", &[], false, &yes), Seen::Fine);
+        assert_eq!(
+            watch.looks("b", &[runs("make")], true, &lasting),
+            Seen::Unasked
+        );
+        assert_eq!(watch.looks("c", &[], true, &lasting), Seen::Unasked);
+        assert_eq!(watch.looks("d", &[], false, &lasting), Seen::Fine);
     }
 
     #[test]
     fn a_yes_to_who_did_not_say_what_covers_nothing_that_comes_to_light() {
-        let (mut watch, yes) = (Watch::default(), Yes::default());
+        let mut watch = Watch::default();
         watch.is_allowed("a", Vec::new());
-        assert_eq!(watch.looks("a", &[], true, &yes), Seen::Fine);
-        assert_eq!(watch.looks("a", &[runs("make")], true, &yes), Seen::Unasked);
+        assert_eq!(watch.looks("a", &[], true, &[]), Seen::Fine);
+        assert_eq!(watch.looks("a", &[runs("make")], true, &[]), Seen::Unasked);
     }
 }

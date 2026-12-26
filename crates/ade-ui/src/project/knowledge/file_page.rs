@@ -1,3 +1,6 @@
+use std::path::Path;
+
+use ade_project::knowledge::Places;
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -15,7 +18,13 @@ use crate::page::{self, Leaf};
 use crate::tokens::{Type, press, radius, space};
 use crate::words::Words as _;
 
-pub(super) fn page_of(page: &FilePage, leaf: Leaf, cx: &Context<ProjectView>) -> AnyElement {
+pub(super) fn page_of(
+    page: &FilePage,
+    places: Option<&Places>,
+    leaf: Leaf,
+    cx: &Context<ProjectView>,
+) -> AnyElement {
+    let named = |file: &Path| places.map_or_else(|| home_path(file), |places| places.name_of(file));
     let theme = cx.theme();
     let is_kept = !page.can_be_written();
     let is_raced = page.said == Some(Said::ChangedOutside);
@@ -25,12 +34,12 @@ pub(super) fn page_of(page: &FilePage, leaf: Leaf, cx: &Context<ProjectView>) ->
         .label(say::knowledge::back())
         .word(theme.muted_foreground, cx)
         .on_click(cx.listener(|this, _, _, cx| this.close_knowledge(cx)));
-    let place = page.opens.file.as_deref().map(home_path);
+    let place = page.opens.file.as_deref().map(named);
     let goes_to = page
         .opened
         .as_ref()
         .and_then(|opened| opened.leads_to.as_deref());
-    let goes_to = goes_to.map(|file| say::knowledge::leads_to(home_path(file)));
+    let goes_to = goes_to.map(|file| say::knowledge::leads_to(named(file)));
     let told = [page.only_read.clone(), goes_to].into_iter().flatten();
     let head = v_flex()
         .w_full()

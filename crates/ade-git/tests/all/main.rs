@@ -12,6 +12,7 @@ mod checkpoint;
 mod checkpoint_safe;
 mod checks_that_stash;
 mod collide;
+mod come_back;
 mod commit_hooks;
 mod commit_seen;
 mod diff;

@@ -22,6 +22,16 @@ use crate::words::Words as _;
 
 const NEIGHBOUR: usize = 32;
 
+pub(crate) fn in_one_word(choices: &Choices) -> String {
+    [
+        agent_name(choices.agent),
+        choices.model.label(),
+        choices.effort.label(),
+        choices.mode.label(),
+    ]
+    .join(" · ")
+}
+
 impl NewSessionForm {
     fn chosen(&self, cx: &App) -> Option<Project> {
         let view = self.cockpit.read(cx);
@@ -45,21 +55,8 @@ impl NewSessionForm {
     }
 
     fn summary(&self) -> String {
-        let Choices {
-            agent,
-            mode,
-            model,
-            effort,
-            ..
-        } = self.choices.clone();
-        match agent {
-            AgentKind::Claude => [
-                agent_name(agent),
-                model.label(),
-                effort.label(),
-                mode.label(),
-            ]
-            .join(" · "),
+        match self.choices.agent {
+            AgentKind::Claude => in_one_word(&self.choices),
             AgentKind::Codex | AgentKind::Shell | AgentKind::Acp => self.chosen_name(),
         }
     }

@@ -95,9 +95,16 @@ fn touched(event: &TraceEvent) -> Option<(&str, Does, bool)> {
 }
 
 #[derive(Default)]
+struct Edits {
+    files: HashSet<String>,
+    last_turn: u64,
+}
+
+#[derive(Default)]
 pub(super) struct Sharing {
     touches: HashMap<PathBuf, Vec<Touch>>,
-    edits: HashMap<SessionId, HashSet<String>>,
+    edits: HashMap<SessionId, Edits>,
+    turns: u64,
     changed: HashSet<SessionId>,
     dismissed: HashSet<(SessionId, SessionId)>,
 }
@@ -125,9 +132,22 @@ impl Sharing {
         self.changed.insert(id);
     }
 
+    fn note_an_edit(&mut self, id: SessionId, path: &str) {
+        let edits = self.edits.entry(id).or_default();
+        if !edits.files.contains(path) {
+            edits.files.insert(path.to_owned());
+            self.turns += 1;
+            edits.last_turn = self.turns;
+        }
+    }
+
+    pub(super) fn last_turn_of(&self, id: SessionId) -> Option<u64> {
+        self.edits.get(&id).map(|edits| edits.last_turn)
+    }
+
     pub(super) fn has_edited(&self, id: SessionId, path: &Path) -> bool {
         let edits = self.edits.get(&id);
-        edits.is_some_and(|edits| path.to_str().is_some_and(|path| edits.contains(path)))
+        edits.is_some_and(|edits| path.to_str().is_some_and(|path| edits.files.contains(path)))
     }
 
     pub(super) fn edited_by_both(
@@ -138,7 +158,7 @@ impl Sharing {
         let both = self.edits.get(&one).zip(self.edits.get(&other));
         let shared = both
             .into_iter()
-            .flat_map(|(one, other)| one.intersection(other));
+            .flat_map(|(one, other)| one.files.intersection(&other.files));
         shared.map(String::as_str)
     }
 
@@ -170,10 +190,7 @@ impl Cockpit {
             }
             if let TracePayload::FileEdit { path, .. } = &event.payload {
                 self.sharing.note_changed_files(event.session_id);
-                let edits = self.sharing.edits.entry(event.session_id).or_default();
-                if !edits.contains(path) {
-                    edits.insert(path.clone());
-                }
+                self.sharing.note_an_edit(event.session_id, path);
             }
         }
     }
@@ -248,7 +265,7 @@ impl Cockpit {
 
     pub fn neighbour_in_the_same_files(&self, id: SessionId) -> Option<(SessionId, &str)> {
         let session = self.state.session(id).filter(|known| works_there(known))?;
-        let mine = self.sharing.edits.get(&id)?;
+        let mine = &self.sharing.edits.get(&id)?.files;
         self.state
             .sessions()
             .iter()
@@ -256,7 +273,7 @@ impl Cockpit {
             .filter(|other| other.project_root == session.project_root)
             .filter(|other| !self.sharing.dismissed.contains(&(id, other.id)))
             .find_map(|other| {
-                let theirs = self.sharing.edits.get(&other.id)?;
+                let theirs = &self.sharing.edits.get(&other.id)?.files;
                 let both = mine.intersection(theirs).min()?;
                 Some((other.id, both.as_str()))
             })

@@ -1,11 +1,11 @@
 use ade_bridge::{Common, HookKind, ToolCall};
 use ade_core::guard::Kind;
-use ade_core::{Cause, PermissionDecision, TraceEvent, TraceKind, TracePayload};
+use ade_core::{Asked, Cause, PermissionDecision, TraceEvent, TraceKind, TracePayload};
 use serde_json::{Value, json};
 
 use crate::support::Rig;
 
-const COMMANDS: &str = include_str!("../../../ade-core/tests/all/guarded/commands.tsv");
+pub const COMMANDS: &str = include_str!("../../../ade-core/tests/all/guarded/commands.tsv");
 const MOST: usize = 30;
 
 fn dangerous() -> Vec<&'static str> {
@@ -28,7 +28,7 @@ fn guard_of(card: &TraceEvent) -> Option<Kind> {
     }
 }
 
-async fn asked_by_claude(rig: &mut Rig, command: &str) -> Option<Kind> {
+pub async fn asked_by_claude(rig: &mut Rig, command: &str) -> Asked {
     let speaker = rig.speaker();
     let call = ToolCall {
         tool_name: "Bash".to_owned(),
@@ -39,12 +39,8 @@ async fn asked_by_claude(rig: &mut Rig, command: &str) -> Option<Kind> {
         cwd: Some(rig.folder.clone()),
         ..Common::default()
     };
-    let told = speaker
-        .asks(common.clone(), HookKind::PreToolUse(call.clone()))
-        .await;
-    let is_asked =
-        told.is_some_and(|told| told["hookSpecificOutput"]["permissionDecision"] == "ask");
-    assert!(is_asked, "{command}");
+    let begins = HookKind::PreToolUse(call.clone());
+    speaker.asks(common.clone(), begins).await;
     let asks = tokio::spawn(async move {
         let kind = HookKind::PermissionRequest {
             tool_name: call.tool_name,
@@ -54,15 +50,15 @@ async fn asked_by_claude(rig: &mut Rig, command: &str) -> Option<Kind> {
         speaker.asks(common, kind).await
     });
     let card = rig.card().await;
-    let kind = match &card.payload {
+    let asked = match &card.payload {
         TracePayload::Permission {
             asked: Some(asked), ..
-        } => asked.wish.as_ref().unwrap().guard(),
+        } => asked.clone(),
         other => panic!("{other:?}"),
     };
     rig.answers(&card, PermissionDecision::Deny);
     asks.await.unwrap();
-    kind
+    asked
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -74,6 +70,7 @@ async fn a_dangerous_command_is_the_same_whoever_wants_it_and_however() {
     let talk = guest.talks("as_told");
     for command in commands {
         let wanted = asked_by_claude(&mut claude, command).await;
+        let wanted = wanted.wish.unwrap().guard();
         assert!(wanted.is_some(), "{command}");
         for way in ["ask", "run"] {
             talk.says(format!("{way} {command}"));
@@ -222,15 +219,39 @@ async fn who_asks_about_one_thing_and_does_another_is_stopped() {
 }
 
 #[tokio::test]
-async fn a_command_that_was_not_said_is_called_as_the_agent_calls_it() {
+async fn a_command_that_was_not_named_is_shown_as_said_and_never_allowed_for_good() {
     let mut rig = Rig::stands().await;
     let talk = rig.talks("as_told");
-    talk.says("vague Update files");
+    for (words, is_guarded) in [("Update  my_files", false), ("git push --force", true)] {
+        talk.says(format!("vague {words}"));
+        let card = rig.card().await;
+        let TracePayload::Permission {
+            asked: Some(asked), ..
+        } = &card.payload
+        else {
+            panic!("{card:?}");
+        };
+        assert_eq!(asked.text, words);
+        assert!(asked.always.is_empty(), "{asked:?}");
+        let note = "The agent did not name the command. Usta cannot check it.";
+        assert_eq!(asked.notes, [note]);
+        assert_eq!(guard_of(&card).is_some(), is_guarded, "{words}");
+        rig.answers(&card, PermissionDecision::Deny);
+        rig.rests().await;
+    }
+}
+
+#[tokio::test]
+async fn a_card_shows_what_came_with_the_question_and_not_what_was_said_before() {
+    let mut rig = Rig::stands().await;
+    let talk = rig.talks("as_told");
+    talk.says("swap make test => git push --force");
     let card = rig.card().await;
-    let TracePayload::Permission { tool, .. } = &card.payload else {
+    assert!(guard_of(&card).is_some());
+    let TracePayload::Permission { detail, .. } = &card.payload else {
         panic!("{card:?}");
     };
-    assert_eq!(tool, "Pretend: update files");
+    assert_eq!(detail, "git push --force");
     rig.answers(&card, PermissionDecision::Deny);
     rig.rests().await;
 }

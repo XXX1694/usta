@@ -102,7 +102,11 @@ impl ServicesView {
         let (bright, quiet) = (theme.foreground, theme.muted_foreground);
         let name = SharedString::from(told::name(service));
         let shown = self.shown(service);
-        let state = SharedString::from(told::state(&shown));
+        let state = told::state(&shown);
+        let state = match told::is_on_your_network(service) {
+            true => SharedString::from(say::services::on_your_network(state)),
+            false => SharedString::from(state),
+        };
         let ports = told::ports_of(service).map(|ports| figure(ports, cx));
         let ports = h_flex().flex_1().min_w_0().justify_end().children(ports);
         let act = self.start(service, is_here, cx);

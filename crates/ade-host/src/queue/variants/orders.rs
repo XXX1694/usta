@@ -1,8 +1,10 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::{
-    BusEvent, DraftRefused, Folder, GroupState, QueueReason, QueueStep, QueueTaskId, SessionChange,
-    TaskSession, VariantGroup, VariantGroupId, VariantsDo, VariantsDraft, time,
+    BusEvent, DraftRefused, Folder, GroupState, ProjectId, QueueReason, QueueStep, QueueTaskId,
+    SessionChange, SessionId, TaskSession, Variant, VariantGroup, VariantGroupId, VariantsDo,
+    VariantsDraft, time,
 };
 use tokio::task::spawn_blocking;
 use uuid::Uuid;
@@ -24,9 +26,8 @@ impl Drive {
             VariantsDo::SnapAgain { group, page } => {
                 let known = self.variants.group(group);
                 let known = known.filter(|group| group.state == GroupState::Ready);
-                let is_judged = known.ok_or(DraftRefused::NotToBeTaken)?.is_judged;
-                self.stops_judging(group);
-                self.begins_to_judge(group, page, !is_judged);
+                known.ok_or(DraftRefused::NotToBeTaken)?;
+                self.snaps_again(group, page);
                 Ok(())
             }
             VariantsDo::TakeAway { group, no } => {
@@ -48,11 +49,21 @@ impl Drive {
 
     fn is_lost_and_free(&self, id: VariantGroupId, no: u8) -> Result<(), DraftRefused> {
         let known = self.variants.group(id).filter(|it| it.is_decided());
-        let is_lost = known.is_some_and(|it| it.others().any(|other| other.no == no));
+        let is_it = |other: &Variant| other.no == no && !other.folder.is_gone();
+        let is_lost = known.is_some_and(|it| it.others().any(is_it));
         match is_lost && !self.variants.busy.contains(&(id, no)) {
             true => Ok(()),
             false => Err(DraftRefused::NotToBeTaken),
         }
+    }
+
+    async fn root_of(&mut self, project: ProjectId) -> Option<PathBuf> {
+        if !self.roots.contains_key(&project) {
+            let read = self.desk.asks(move |store| store.project(project)).await;
+            let root = read.ok().flatten()?.root;
+            self.roots.insert(project, root);
+        }
+        self.roots.get(&project).cloned()
     }
 
     async fn tries_several_ways(
@@ -65,7 +76,7 @@ impl Drive {
         if self.variants.group(id).is_some() {
             return Ok(());
         }
-        let root = self.roots.get(&draft.project_id).cloned();
+        let root = self.root_of(draft.project_id).await;
         let root = root.ok_or(DraftRefused::NothingToCopy)?;
         let stand = spawn_blocking(move || ade_git::head_now(&root)).await;
         let stand = stand.ok().and_then(Result::ok).flatten();
@@ -97,29 +108,35 @@ impl Drive {
             return;
         };
         let others = group.variants.iter().filter(|it| Some(it.no) != taken);
-        let others: Vec<QueueTaskId> = others.map(|variant| variant.task).collect();
-        for task in others {
+        let others = others.map(|variant| (variant.task, variant.session));
+        for (task, session) in others.collect::<Vec<(QueueTaskId, SessionId)>>() {
             if self.task(task).is_some_and(|it| !it.step.is_over()) {
                 self.is_stopped(task, QueueReason::Person).await;
             }
             self.ends_the_agent(task);
+            for terminal in self.desk.seats.agents_of(session) {
+                self.desk.seats.ends(terminal);
+            }
         }
     }
 
     async fn decides(&mut self, id: VariantGroupId, taken: Option<u8>) {
         self.stops_judging(id);
         self.ends_the_others(id, taken).await;
-        let was_kept = taken.and_then(|no| self.variants.group(id)?.variant(no)?.kept.clone());
-        if let Some(no) = taken.filter(|_| was_kept.is_some()) {
-            self.no_longer_keeps(id, no);
-        }
         let at = time::now();
+        let (mut is_taken, mut was_kept) = (false, None);
         self.variants.changes(id, |group| {
-            group.takes(taken, at);
-            if let Some(chosen) = taken.and_then(|no| group.variant_mut(no)) {
-                (chosen.kept, chosen.folder) = (None, Folder::Here);
+            is_taken = group.takes(taken, at);
+            if let Some(chosen) = taken
+                .filter(|_| is_taken)
+                .and_then(|no| group.variant_mut(no))
+            {
+                (was_kept, chosen.folder) = (chosen.kept.take(), Folder::Here);
             }
         });
+        if let Some((no, kept)) = taken.zip(was_kept) {
+            self.no_longer_keeps(id, no, kept);
+        }
         let tasks = self.variants.group(id).map(|group| {
             let tasks = group.variants.iter().map(|variant| variant.task);
             tasks.collect::<Vec<_>>()
@@ -132,11 +149,18 @@ impl Drive {
         let variant = known.ok_or(DraftRefused::NotToBeTaken)?;
         let is_busy = self.variants.busy.contains(&(id, no));
         let is_nothing = matches!(variant.course.step, QueueStep::Skipped);
-        if !variant.course.step.is_over() || is_busy || is_nothing {
+        let has_a_chat = self.sessions.contains_key(&variant.session);
+        if !variant.course.step.is_over() || is_busy || is_nothing || !has_a_chat {
             return Err(DraftRefused::NotToBeTaken);
         }
         if variant.folder.is_gone() {
             let kept = variant.kept.clone().ok_or(DraftRefused::NotToBeTaken)?;
+            self.variants.changes(id, |group| {
+                if let Some(variant) = group.variant_mut(no) {
+                    variant.folder = Folder::ComesBack(time::now());
+                }
+            });
+            self.tells_what_changed().await;
             self.brings_back(id, no, kept);
             return Ok(());
         }

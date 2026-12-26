@@ -38,7 +38,9 @@ pub struct Described {
     #[serde(default)]
     pub always_asks: bool,
     #[serde(default)]
-    pub instead: Option<String>,
+    pub needs_a_key: bool,
+    #[serde(default)]
+    pub titles_are_commands: bool,
     #[serde(default)]
     pub(crate) settings: Option<String>,
     #[serde(default)]
@@ -86,7 +88,8 @@ impl Described {
             install: None,
             update: None,
             always_asks: false,
-            instead: None,
+            needs_a_key: false,
+            titles_are_commands: false,
             settings: None,
             keys: Vec::new(),
         })
@@ -136,11 +139,10 @@ mod tests {
     #[test]
     fn the_list_is_read_and_each_agent_can_be_named() {
         let ids: Vec<&str> = known().iter().map(|agent| agent.id.as_str()).collect();
-        assert_eq!(ids, ["gemini", "antigravity"]);
+        assert_eq!(ids, ["gemini"]);
         let gemini = named("gemini").unwrap();
         assert!(gemini.always_asks && gemini.install.is_some());
-        let instead = gemini.instead.as_deref().and_then(named).unwrap();
-        assert!(!instead.always_asks, "nobody has seen that it always asks");
+        assert!(gemini.titles_are_commands, "it sends no other command");
     }
 
     #[test]

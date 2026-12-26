@@ -369,6 +369,10 @@ impl TraceEvent {
                 (*asked, *settled) = (None, None);
                 *decision = Some(PermissionDecision::Cancelled);
             }
+            TracePayload::Permission {
+                settled: settled @ Some(Settled::Runs),
+                ..
+            } => *settled = Some(Settled::Here),
             TracePayload::Question {
                 answer, settled, ..
             } if answer.is_none() => {

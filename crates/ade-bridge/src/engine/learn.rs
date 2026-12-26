@@ -16,6 +16,7 @@ fn learned(heard: &TaskSession, ours: &TaskSession) -> OnThePhone {
         link: ours.link.clone(),
         wanted: ours.wanted.or(heard.wanted),
         seen_at: ours.seen_at.max(heard.seen_at),
+        lost_at: ours.lost_at,
     }
 }
 

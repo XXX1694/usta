@@ -1,14 +1,14 @@
+use std::path::PathBuf;
 use std::process::ExitStatus;
 
 use ade_bridge::{HookKind, ToolCall};
-use ade_core::is_private;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::allow::What;
 use crate::asks::{Asked, Choices, cancelled};
-use crate::deed::{Deed, changed};
-use crate::files::{Read, Write, may_be_written_unasked};
+use crate::calls::Wanted;
+use crate::deed::Deed;
 use crate::form::{Form, declined};
 use crate::life::Life;
 use crate::may::{Decision, NOT_ALLOWED, Question, picks};
@@ -23,7 +23,14 @@ pub(crate) enum Errand {
         id: Value,
         call: String,
         choices: Choices,
-        what: Vec<What>,
+        wanted: Wanted,
+        decision: Decision,
+    },
+    Read {
+        id: Value,
+        place: PathBuf,
+        call: Option<ToolCall>,
+        answer: Answer,
         decision: Decision,
     },
     Wrote {
@@ -119,7 +126,7 @@ impl Life {
         self.link.answers(id, Err(Refusal::new(code, why)));
     }
 
-    fn waits_for_the_person(
+    pub(crate) fn waits_for_the_person(
         &mut self,
         id: &Value,
         when_cancelled: Answer,
@@ -129,10 +136,11 @@ impl Life {
         self.questions.spawn(errand);
     }
 
-    fn question(&self, call: ToolCall, is_known: bool, offers: Vec<String>) -> Question {
+    pub(crate) fn question(&self, call: ToolCall, is_known: bool, offers: Vec<String>) -> Question {
         Question {
             speaker: self.speaker.clone(),
             common: self.common(),
+            folder: self.folder.clone(),
             call,
             is_known,
             offers,
@@ -143,13 +151,14 @@ impl Life {
         let choices = asked.choices();
         self.is_interrupted_by_a_deed().await;
         let named = asked.tool_call.tool_call_id.clone();
-        let Some((told, deed, what)) = self.calls.asks(asked.tool_call) else {
+        let Some((told, deed, wanted)) = self.calls.asks(asked.tool_call) else {
             return Err(Refusal::new(BAD_WORDS, "a request without a call"));
         };
         for kind in told {
             self.tells(kind).await;
         }
-        let is_known = !what.is_empty() && what.iter().all(|what| self.yes.lasts_for(what));
+        let lasting = self.yes.lasting_of(&wanted.what).await.len();
+        let is_known = lasting > 0 && lasting == wanted.what.len();
         let question = self.question(deed, is_known, choices.offers());
         let asked = id.clone();
         self.waits_for_the_person(&id, Ok(cancelled()), async move {
@@ -158,84 +167,18 @@ impl Life {
                 id: asked,
                 call: named,
                 choices,
-                what,
+                wanted,
             }
         });
         Ok(())
     }
 
-    fn reads(&mut self, id: Value, read: Read) {
-        let (speaker, common) = (self.speaker.clone(), self.common());
-        let name = self.makes("read");
-        self.jobs.spawn(async move {
-            let answer = read.is_answered().await;
-            let path = read.path.to_string_lossy().into_owned();
-            if let Ok(told) = &answer
-                && is_private(&path)
-            {
-                let input = json!({ "file_path": path });
-                let deed = Deed {
-                    tool: "Read".to_owned(),
-                    input: input.clone(),
-                    done: Value::Null,
-                };
-                let begins = HookKind::PreToolUse(deed.call(&name));
-                speaker.tells(common.clone(), begins).await;
-                let ends = HookKind::PostToolUse {
-                    tool_name: deed.tool,
-                    tool_input: input,
-                    tool_use_id: Some(name),
-                    tool_response: json!({ "stdout": told["content"] }),
-                    duration_ms: None,
-                };
-                speaker.tells(common, ends).await;
-            }
-            Errand::Told(id, answer)
-        });
-    }
-
-    fn writes(&mut self, id: Value, write: Write) {
-        let what = What::File(write.path.clone());
-        let was_granted = self.yes.takes_once(&what);
-        let is_known = self.yes.lasts_for(&what);
-        let folder = self.folder.clone();
-        let asked = id.clone();
-        let name = self.makes("write");
-        let mut question = self.question(ToolCall::default(), is_known, Vec::new());
-        let cancelled = Err(Refusal::new(CANCELLED, NOT_ALLOWED));
-        self.waits_for_the_person(&id, cancelled, async move {
-            let before = match write.before().await {
-                Ok(before) => before,
-                Err(refusal) => return Errand::Answered(asked, Err(refusal)),
-            };
-            let path = write.path.to_string_lossy();
-            let deed = changed(&path, before.as_deref(), &write.content);
-            let mut decision = Decision::Yes { for_good: false };
-            if !was_granted {
-                question.call = deed.call(&name);
-                question.is_known |= may_be_written_unasked(&write.path, &folder).await;
-                decision = question.decides().await;
-            }
-            let answer = match &decision {
-                Decision::Yes { .. } => write.is_done().await,
-                other => Err(other.refusal()),
-            };
-            Errand::Wrote {
-                id: asked,
-                deed,
-                answer,
-                decision,
-            }
-        });
-    }
-
     async fn may_run(&mut self, id: Value, run: Run) {
         let run = run.of(&self.folder);
         let line = run.line();
-        let what = What::Command(line.clone());
         let deed = Deed {
             tool: "Bash".to_owned(),
-            input: json!({ "command": line }),
+            input: json!({ "command": &line }),
             done: Value::Null,
         };
         let has_a_row = self.calls.runs(&line);
@@ -245,10 +188,10 @@ impl Life {
             self.tells(HookKind::PreToolUse(call.clone())).await;
         }
         let row = (!has_a_row).then(|| call.clone());
-        if self.yes.takes_once(&what) {
+        if self.yes.takes_once(&line) {
             return self.runs(&id, &run, row);
         }
-        let question = self.question(call, self.yes.lasts_for(&what), Vec::new());
+        let question = self.question(call, self.yes.lasts_for_the_command(&line), Vec::new());
         let asked = id.clone();
         let cancelled = Err(Refusal::new(CANCELLED, NOT_ALLOWED));
         self.waits_for_the_person(&id, cancelled, async move {

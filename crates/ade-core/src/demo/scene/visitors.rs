@@ -131,7 +131,7 @@ pub(super) const POOR: Role = Role {
     status: AgentStatus::Idle,
     context: 0,
     visitor: Some(&Visitor {
-        name: "Antigravity",
+        name: "OpenCode",
         always_asks: false,
         is_able: false,
         ran_unasked: None,
@@ -174,7 +174,7 @@ pub(super) const STOPPED: Role = Role {
     status: AgentStatus::NeedsYou,
     activity: None,
     visitor: Some(&Visitor {
-        name: "Antigravity",
+        name: "OpenCode",
         always_asks: false,
         is_able: true,
         ran_unasked: Some(OLD_BUILD),

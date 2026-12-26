@@ -107,10 +107,12 @@ pub(super) fn clock(at: DateTime<Utc>) -> String {
 }
 
 fn port(port: &Port) -> String {
-    match port.is_open_to_the_network {
-        true => say::services::on_your_network(port.published),
-        false => port.published.to_string(),
-    }
+    port.published.to_string()
+}
+
+pub(super) fn is_on_your_network(service: &Service) -> bool {
+    let mut ports = service.ports.iter();
+    service.condition.is_up() && ports.any(|port| port.is_open_to_the_network)
 }
 
 fn whole_port(port: &Port) -> String {
@@ -121,7 +123,11 @@ fn whole_port(port: &Port) -> String {
 }
 
 pub(super) fn ports(ports: &[Port]) -> Option<String> {
-    let told: Vec<String> = ports.iter().map(port).collect();
+    let told = ports.iter().map(|port| match port.is_open_to_the_network {
+        true => say::services::on_your_network(port.published),
+        false => port.published.to_string(),
+    });
+    let told: Vec<String> = told.collect();
     (!told.is_empty()).then(|| told.join(", "))
 }
 

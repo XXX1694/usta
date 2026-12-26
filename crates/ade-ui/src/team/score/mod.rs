@@ -44,6 +44,15 @@ pub(super) fn room_for_voices(room: Room, files: usize) -> f32 {
     room.height - f32::from(above + below)
 }
 
+pub(super) fn left_below(room: Room, files: usize, rows: usize) -> Pixels {
+    let left = px(room_for_voices(room, files) - score::ROW.points() * rows as f32);
+    let air = match files {
+        0 => Pixels::ZERO,
+        _ => space::S3,
+    };
+    (left - air).max(Pixels::ZERO)
+}
+
 impl TeamView {
     pub(super) fn is_a_score(&self, cx: &App) -> bool {
         let view = self.cockpit.read(cx);

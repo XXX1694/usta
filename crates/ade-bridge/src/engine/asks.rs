@@ -6,6 +6,7 @@ use ade_core::{
 use ade_words::Told;
 use serde_json::Value;
 use tokio::sync::oneshot;
+use tokio::time::Instant;
 
 use super::Live;
 use super::verdict::accepting_edits;
@@ -34,6 +35,7 @@ pub(super) enum Ask {
         answer: Option<Answer>,
         in_terminal: bool,
         said: Option<PermissionDecision>,
+        said_at: Option<Instant>,
     },
     Questions {
         visit: Visit,
@@ -191,6 +193,7 @@ impl Live {
                     answer: held_unless(is_shown, answer),
                     in_terminal: is_shown,
                     said: None,
+                    said_at: None,
                 });
             }
             HookKind::PreToolUse(call) => {

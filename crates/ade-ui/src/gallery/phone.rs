@@ -17,6 +17,7 @@ fn stands() -> Vec<(&'static str, Stand)> {
         url: Some(LINK.to_owned()),
         quiet_since,
         beside,
+        is_busy: false,
     };
     let quiet = time::now() - TimeDelta::minutes(12);
     let on_battery = Beside {
@@ -30,9 +31,12 @@ fn stands() -> Vec<(&'static str, Stand)> {
     vec![
         ("off", Stand::Off),
         ("pressed in a turn", Stand::AfterTheTurn),
+        ("words in the line", Stand::AfterTheDraft),
         ("asked", Stand::Connecting),
         ("linked", on(None, Beside::default())),
         ("quiet, on battery", on(Some(quiet), on_battery)),
+        ("to be disconnected", Stand::Leaving { is_busy: false }),
+        ("in a turn", Stand::Leaving { is_busy: true }),
         ("lost", Stand::Lost),
         ("an old version", lack(PhoneLack::Old("2.1.310".to_owned()))),
         ("signed out", lack(PhoneLack::SignedOut)),
