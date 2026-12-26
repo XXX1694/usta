@@ -87,6 +87,18 @@ impl Cockpit {
         self.gits.nowhere.looks.insert(project, looks);
     }
 
+    pub(crate) fn stages_a_commit_sent_nowhere(&mut self, cx: &mut Context<Self>) {
+        let shown = self.shown_session().and_then(|id| self.state.session(id));
+        let Some(project) = shown.and_then(|session| session.project_id) else {
+            return;
+        };
+        let one = SentNowhere {
+            base: "main".to_owned(),
+            commits: 1,
+        };
+        self.knows_what_was_sent_nowhere(project, Some(one), cx);
+    }
+
     fn knows_what_was_sent_nowhere(
         &mut self,
         project: ProjectId,

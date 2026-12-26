@@ -350,8 +350,8 @@ mod tests {
         );
         assert_eq!(
             said(&[Reason::MayServe("tsc")], Tongue::Russian),
-            "Включить проверку кода? Запустится tsc и код этого проекта. | Включить, Не в этом \
-             проекте | "
+            "Показывать ошибки в коде? Для этого запустится tsc и код проекта. | Включить, Не в \
+             этом проекте | "
         );
         let over = [Reason::WrittenOver { at: 0, places: 2 }];
         assert_eq!(

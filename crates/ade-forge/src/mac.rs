@@ -64,6 +64,10 @@ pub fn is_here(kind: Kind) -> bool {
     find_program(program_of(kind), &[]).is_some()
 }
 
+pub fn can_install_here() -> bool {
+    find_program(BREW, &[]).is_some()
+}
+
 pub fn is_signed_in(repo: &Repo) -> bool {
     let asks = ["auth", "status", "--hostname", &repo.domain];
     let program = find_program(program_of(repo.kind), &[]);
@@ -88,6 +92,6 @@ impl Doors for OnThisMac {
     }
 
     fn can_install(&self) -> bool {
-        find_program(BREW, &[]).is_some()
+        can_install_here()
     }
 }

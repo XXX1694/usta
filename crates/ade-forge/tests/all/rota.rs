@@ -210,7 +210,9 @@ fn a_push_takes_the_old_checks_down_until_the_new_ones_are_read() {
     let failed = || pr(&[Outcome::Failed]);
     let read = |day: &mut Day, pr: Pr| day.rota.read(&pr_42(), new(pr), day.now);
     read(&mut day, failed());
-    let news = day.rota.waits_for_new_checks(day.session, day.now);
+    let news = day
+        .rota
+        .waits_for_new_checks(day.session, "9f8e7d6", day.now);
     let stands = |news: &[News]| {
         let seen = news[0].followed.as_ref()?.seen.as_ref()?;
         Some(seen.stands())
@@ -229,7 +231,12 @@ fn a_push_takes_the_old_checks_down_until_the_new_ones_are_read() {
     let news = read(&mut day, fresh);
     assert_eq!(stands(&news), Some(Stands::Checking { done: 0, all: 1 }));
 
-    day.rota.waits_for_new_checks(day.session, day.now);
+    let same = day
+        .rota
+        .waits_for_new_checks(day.session, "9f8e7d6", day.now);
+    assert_eq!(same, [], "these are the checks of what was sent");
+    day.rota
+        .waits_for_new_checks(day.session, "5c4d3e2", day.now);
     day.now += TimeDelta::minutes(2);
     let old = Pr {
         head: "9f8e7d6".to_owned(),

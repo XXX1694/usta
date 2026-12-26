@@ -277,7 +277,9 @@ impl Cockpit {
         let is_let_go = !is_there && self.forge.looks_at(keeper, id, place);
         if is_a_push {
             keeper.pushed(id);
-            keeper.waits_for_new_checks(id);
+            if let Some(head) = now.head.clone() {
+                keeper.waits_for_new_checks(id, head);
+            }
         }
         if let Some(pr) = named.filter(|_| !is_named) {
             keeper.numbered(id, pr);

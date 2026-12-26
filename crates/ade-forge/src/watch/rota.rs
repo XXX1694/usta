@@ -177,13 +177,18 @@ impl Rota {
         }
     }
 
-    pub fn waits_for_new_checks(&mut self, session: SessionId, now: DateTime<Utc>) -> Vec<News> {
+    pub fn waits_for_new_checks(
+        &mut self,
+        session: SessionId,
+        head: &str,
+        now: DateTime<Utc>,
+    ) -> Vec<News> {
         let looked = self.sessions.get(&session);
         let Some(id) = looked.and_then(|looked| looked.pr.clone()) else {
             return Vec::new();
         };
         let watched = self.prs.get_mut(&id);
-        match watched.is_some_and(|watched| watched.waits_for_new_checks(now)) {
+        match watched.is_some_and(|watched| watched.waits_for_new_checks(head, now)) {
             true => self.news_of(&id, |_| true),
             false => Vec::new(),
         }

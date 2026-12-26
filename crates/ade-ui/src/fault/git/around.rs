@@ -1,14 +1,25 @@
 use std::path::{Path, PathBuf};
 
+use ade_core::forge::{Kind, Repo};
 use ade_git::{FolderCommand, GitError, Snag};
 
 use super::Doing;
 use crate::fault::Mend;
+use crate::forge::WayIn;
+
+const WITH_A_PASSWORD: &str = "https://";
+
+pub(super) fn github_that_asks_for_a_password(address: &str) -> Option<Repo> {
+    let place = address.strip_prefix(WITH_A_PASSWORD)?;
+    let repo = Repo::at(address).filter(|repo| repo.kind == Kind::GitHub)?;
+    (!place.contains('@')).then_some(repo)
+}
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct Around {
     pub(super) page: Option<String>,
     pub(super) address: Option<String>,
+    pub(super) signs_in: Option<Mend>,
     pub(super) has_answered: bool,
     pub(super) is_for_one_project: bool,
     pub(super) untrusted: Option<PathBuf>,
@@ -28,7 +39,11 @@ impl Around {
                 | Snag::StrangeServer
                 | Snag::Offline
         );
+        let asks = (snag == Snag::SignIn).then(|| ade_git::origin_address(root));
+        let github = asks.flatten();
+        let github = github.and_then(|address| github_that_asks_for_a_password(&address));
         Self {
+            signs_in: github.map(|repo| WayIn::on_this_mac(repo.kind).mend(&repo)),
             page: is_about_the_server
                 .then(|| ade_git::home_page(root))
                 .flatten(),

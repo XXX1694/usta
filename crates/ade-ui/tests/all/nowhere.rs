@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::forge::{Outcome, Pr};
 use ade_ui::cockpit::{PanelTab, SentNowhere};
@@ -10,7 +11,10 @@ use crate::support::forge::{ADDRESS, Server, followed, pr_42};
 use crate::support::repo::{commit_all, git, write};
 use crate::support::review::{Desk, desk};
 use crate::support::settings::click;
+use crate::support::wakeups::live_for;
 use crate::support::{frame, open, wait_until};
+
+const GONE: Duration = Duration::from_secs(1);
 
 fn label(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Option<String> {
     let id = id.into();
@@ -59,7 +63,13 @@ fn home_names_the_commits_that_are_only_here_and_leads_to_them(cx: &mut TestAppC
 
     desk.repo.git(&["update-ref", there, "main"]);
     desk.cockpit.update(cx, |cockpit, cx| cockpit.show_home(cx));
-    wait_until(cx, "the line to go", |cx| label(cx, line.clone()).is_none());
+    wait_until(cx, "the server to have it", |cx| {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            cockpit.sent_nowhere(desk.project).is_none()
+        })
+    });
+    live_for(GONE, cx);
+    assert_eq!(label(cx, line), None);
 }
 
 #[gpui_kit::test]

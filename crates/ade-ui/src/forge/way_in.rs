@@ -1,6 +1,6 @@
 use ade_core::Lack;
 use ade_core::forge::{Kind, Repo};
-use ade_forge::{Doors, program_of};
+use ade_forge::{Doors, can_install_here, is_here, program_of};
 use ade_words as say;
 
 use crate::fault::{Errand, Mend};
@@ -31,6 +31,14 @@ impl WayIn {
             Lack::NoProgram if doors.can_install() => Some(WayIn::Install),
             Lack::NoProgram => Some(WayIn::Download),
             _ => None,
+        }
+    }
+
+    pub(crate) fn on_this_mac(kind: Kind) -> Self {
+        match (is_here(kind), can_install_here()) {
+            (true, _) => WayIn::SignIn,
+            (false, true) => WayIn::Install,
+            (false, false) => WayIn::Download,
         }
     }
 

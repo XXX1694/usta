@@ -28,8 +28,9 @@ impl Watched {
         self.seen.as_ref().is_some_and(Pr::is_over)
     }
 
-    pub(super) fn waits_for_new_checks(&mut self, now: DateTime<Utc>) -> bool {
-        let Some(seen) = self.seen.as_ref().filter(|pr| !pr.is_over()) else {
+    pub(super) fn waits_for_new_checks(&mut self, head: &str, now: DateTime<Utc>) -> bool {
+        let is_older = |pr: &&Pr| !pr.is_over() && !pr.head.starts_with(head);
+        let Some(seen) = self.seen.as_ref().filter(is_older) else {
             return false;
         };
         let waits = seen.before_new_checks();
