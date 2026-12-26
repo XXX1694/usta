@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use ade_core::{
     AgentStatus, BusEvent, Cause, DiffStat, Ended, GateStatus, Limit, SessionId, SessionTask,
     TaskSession, TaskState, ToolStatus, TraceKind, TracePayload, Trouble, time,

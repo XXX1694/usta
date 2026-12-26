@@ -45,7 +45,7 @@ fn a_new_task_takes_the_panel_back_from_the_last_commit(cx: &mut TestAppContext)
     begins_a_turn(&shell, (&desk, chat), cx);
     assert!(!is_drawn(cx, "Committed"), "that was the task before");
     assert!(bounds(cx, ids::CHANGES_MADE).is_none());
-    assert!(is_drawn(cx, "Nothing to commit yet"));
+    assert!(bounds(cx, ids::CHANGES_REVIEW).is_some());
 
     desk.repo.write(FILE, "one line\n");
     wait_until(cx, "the edit that goes on", |cx| {
