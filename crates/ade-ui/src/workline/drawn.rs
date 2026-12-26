@@ -114,7 +114,7 @@ impl Drawn {
                 Ordering::Less => sign_of(request),
                 _ => sign_of_the_last(session, request, cockpit),
             },
-            has_a_commit: request.commit().is_some(),
+            has_a_commit: request.has_a_commit(),
         });
         let marks: Vec<Mark> = marks.collect();
         let works = marks.last().is_some_and(|mark| mark.sign == Sign::Now);

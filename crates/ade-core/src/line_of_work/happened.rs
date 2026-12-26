@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, TimeDelta, Utc};
 
 use super::GO_ON;
 use crate::enclosed;
@@ -11,6 +11,7 @@ use crate::trace::{TraceEvent, TraceKind, TracePayload};
 use crate::wish::{self, Act};
 
 const LONGEST: usize = 240;
+const WRITTEN_WITHIN: TimeDelta = TimeDelta::milliseconds(1);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Happened {
@@ -130,7 +131,10 @@ impl Happening {
 }
 
 pub(super) fn keep(known: &mut Vec<Happening>, happening: Happening) -> bool {
-    if let Some(same) = known.iter_mut().find(|it| it.id == happening.id) {
+    let near = known.partition_point(|it| it.at < happening.at - WRITTEN_WITHIN);
+    let near = known[near..].iter_mut();
+    let mut near = near.take_while(|it| it.at <= happening.at + WRITTEN_WITHIN);
+    if let Some(same) = near.find(|it| it.id == happening.id) {
         let is_news = *same != happening;
         *same = happening;
         return is_news;
