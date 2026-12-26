@@ -117,3 +117,29 @@ fn a_pushed_slot_nobody_uses_is_removed_and_its_branch_stays() {
         "Add the feature"
     );
 }
+
+#[test]
+fn a_copy_of_somebody_who_only_answered_does_not_fill_the_pool() {
+    let repo = Repo::new();
+    repo.write("src/lib.txt", "library\n");
+    repo.commit_all("project");
+    let home = repo.base.join("slots");
+    let pool = Pool::new(&repo.root, &home, 1).unwrap();
+    let first = pool.acquire("answered", "usta/a", "main", &[]).unwrap();
+    let both = || Holders::now(vec!["answered".to_owned()]);
+
+    assert_eq!(pool.holding_nothing(&both()).unwrap(), 0, "it is at work");
+    let resting = both().resting(vec!["answered".to_owned()]);
+    assert_eq!(pool.holding_nothing(&resting).unwrap(), 1);
+    let wider = Pool::new(&repo.root, &home, 2).unwrap();
+    let next = wider.acquire("next", "usta/b", "main", &[]).unwrap();
+    assert_eq!(next.index, 2);
+    assert_eq!(next.holder.as_deref(), Some("next"));
+    assert!(
+        first.path.join("src/lib.txt").exists(),
+        "nobody lost a folder"
+    );
+
+    support::write(&first.path, "src/lib.txt", b"changed\n");
+    assert_eq!(pool.holding_nothing(&resting).unwrap(), 0, "it keeps work");
+}

@@ -10,6 +10,7 @@ use super::line::when;
 use crate::cockpit::HomeKey;
 use crate::signal::{self, Sign, changed};
 use crate::tokens::{home, space};
+use crate::workline::Drawn;
 
 const MOST_SEGMENTS: usize = 8;
 
@@ -17,6 +18,7 @@ const MOST_SEGMENTS: usize = 8;
 pub(super) enum Way {
     Compare(VariantGroupId),
     Review,
+    Send,
     Chat(&'static str),
 }
 
@@ -43,6 +45,7 @@ pub(super) struct Shown {
     pub(super) text: Option<SharedString>,
     pub(super) spoken: SharedString,
     pub(super) steps: Option<Steps>,
+    pub(super) work: Option<Drawn>,
     pub(super) changed: Option<SharedString>,
     pub(super) way: Option<Way>,
     pub(super) age: SharedString,
@@ -69,6 +72,7 @@ impl Shown {
             text: text_of(entry).map(SharedString::from),
             spoken: spoken(entry),
             steps: steps_of(entry, columns),
+            work: entry.work.clone(),
             changed: changed_of(entry),
             way: way_of(entry),
             age: when(session, now),
@@ -152,6 +156,7 @@ fn way_of(entry: &Entry) -> Option<Way> {
         return Some(Way::Compare(group));
     }
     match entry.section {
+        HomeKey::Review | HomeKey::Away if entry.waits_to_be_sent() => Some(Way::Send),
         HomeKey::Review | HomeKey::Away if entry.can_be_reviewed() => Some(Way::Review),
         HomeKey::NeedsYou | HomeKey::Away if entry.line.sign != Sign::Ready => {
             Some(Way::Chat(entry.way()))

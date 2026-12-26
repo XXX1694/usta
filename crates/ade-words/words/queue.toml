@@ -767,3 +767,11 @@ ru = "Usta не смогла это записать. Посмотрите, ес
 [no_own_base]
 en = "Its worktree had no database of its own."
 ru = "У её копии не было своей базы."
+
+[overnight_at_two]
+en = "Overnight, at 02:00"
+ru = "На ночь, в 02:00"
+
+[starts_while_you_sleep]
+en = "Starts while you sleep, the time can be changed"
+ru = "Начнёт, пока вы спите, время можно поменять"

@@ -32,6 +32,7 @@ pub enum Part {
     Why,
     OwnBase,
     Acp,
+    Line,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -81,6 +82,7 @@ const OF_THE_PRS: &[&str] = &[
     "pr-green",
     "pr-talk",
     "pr-merged",
+    "saves-pr",
     "pr-form",
     "road",
 ];
@@ -88,7 +90,7 @@ const OF_THE_PRS: &[&str] = &[
 const OF_THE_GUESTS: &[&str] = &[ids::NEW_SESSION_AGENTS, ids::NEW_SESSION_OWN];
 
 impl Part {
-    pub const ALL: [Part; 16] = [
+    pub const ALL: [Part; 17] = [
         Part::Broke,
         Part::Code,
         Part::Links,
@@ -105,6 +107,7 @@ impl Part {
         Part::Why,
         Part::OwnBase,
         Part::Acp,
+        Part::Line,
     ];
 
     pub fn is_open(self) -> bool {
@@ -136,6 +139,7 @@ impl Part {
                     ids::FLOOR_FILES,
                     ids::FILES_ADD,
                 ],
+                scenes: &["saves", "parted", "parted-here"],
                 ..NOTHING
             },
             Part::Links => Behind {
@@ -190,6 +194,16 @@ impl Part {
             },
             Part::OwnBase => Behind {
                 marks: OF_THE_BASES,
+                ..NOTHING
+            },
+            Part::Line => Behind {
+                actions: &["usta::PreviousRequest", "usta::NextRequest"],
+                marks: &[
+                    ids::LINE,
+                    ids::LINE_KEYS,
+                    ids::LINE_TOLD,
+                    ids::EDITS_OF_A_REQUEST,
+                ],
                 ..NOTHING
             },
         }

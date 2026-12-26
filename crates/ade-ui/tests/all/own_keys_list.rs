@@ -13,7 +13,7 @@ use crate::support::{cockpit, frame, open};
 fn at_the_keys(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
     let (shell, cx) = open(cx, None);
     bind(&shell, cx);
-    cx.simulate_resize(size(px(1440.), px(6000.)));
+    cx.simulate_resize(size(px(1440.), px(9000.)));
     press(cx, "cmd-,");
     (shell, cx)
 }

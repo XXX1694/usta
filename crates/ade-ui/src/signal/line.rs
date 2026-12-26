@@ -5,6 +5,7 @@ use ade_core::{
 use ade_words::{self as say, Told, figures};
 use chrono::{DateTime, TimeDelta, Utc};
 
+use super::checked::{checked, judged, touched_nothing, was_checked_before};
 use super::{Around, Files};
 use crate::cockpit::Awaited;
 use crate::evidence::{Checked, Judged, parted};
@@ -165,22 +166,6 @@ fn fell(judged: &Judged) -> String {
     }
 }
 
-fn judged(around: &Around) -> Option<&Judged> {
-    let is_about_this = around.holds_its_work || around.is_proven_anew;
-    let is_about_this = is_about_this || around.turn.files != Files::Untouched;
-    around.judged.as_deref().filter(|_| is_about_this)
-}
-
-fn checked(session: &TaskSession, around: &Around) -> Option<Checked> {
-    let judged = judged(around);
-    let checked = Checked::of(session, judged, around.pass_is_over);
-    let touched_nothing = around.turn.files == Files::Untouched && !around.holds_its_work;
-    checked.filter(|checked| {
-        let says_nothing = *checked == Checked::Unknown && judged.is_none();
-        !(says_nothing && touched_nothing)
-    })
-}
-
 fn that_passed(around: &Around) -> WhichChecks {
     let hold = judged(around).and_then(|judged| judged.hold.clone());
     hold.unwrap_or_else(|| which(&around.turn.passed))
@@ -273,6 +258,12 @@ fn works(session: &TaskSession, around: &Around, now: DateTime<Utc>) -> Works {
     (told(Sign::Works(doing.toil()), step), lasts)
 }
 
+pub(super) fn asks_you(session: &TaskSession, around: &Around) -> bool {
+    let is_told_done = checked(session, around) == Some(Checked::Passed);
+    let has_edited = around.turn.files == Files::Edited;
+    around.turn.ends_with_a_question && !(has_edited && is_told_done)
+}
+
 fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
     if around.queued > 0 {
         return told(Sign::Paused, say::signal::message_waits());
@@ -289,6 +280,9 @@ fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
     if let Some(judged) = judged.filter(|judged| judged.has_fallen()) {
         return told(Sign::Failed, fell(judged));
     }
+    if asks_you(session, around) {
+        return told(Sign::NeedsYou, say::signal::asks_you());
+    }
     let steps = session.steps_now().unwrap_or_default();
     let left = steps.total.saturating_sub(steps.done);
     let turn = &around.turn;
@@ -303,15 +297,14 @@ fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
         left if has_changed => return told(Sign::Ready, say::home::steps_left(left)),
         left => return told(Sign::Answered, say::signal::answered_steps_left(left)),
     }
-    let touched_nothing = turn.files == Files::Untouched && !around.holds_its_work;
+    let touched_nothing = touched_nothing(around);
     let was_left_unchecked = around.holds_its_work || turn.files == Files::Edited;
     let is_sure = around.is_clean || !turn.has_run_something;
-    let was_checked_before = touched_nothing && turn.passed.is_empty() && judged.is_none();
     match checked(session, around) {
         Some(Checked::Passed) if around.is_unsent => {
             told(Sign::Ready, say::signal::ready_not_sent())
         }
-        Some(Checked::Passed) if !was_checked_before => {
+        Some(Checked::Passed) if !was_checked_before(around) => {
             told(Sign::Ready, passed(&that_passed(around)))
         }
         Some(Checked::Unknown) => told(Sign::Ready, say::signal::finished_not_checked()),
@@ -358,6 +351,8 @@ pub fn line(session: &TaskSession, around: &Around, now: DateTime<Utc>) -> Line 
         told(mood.sign(), words)
     } else if !session.talks_in_the_chat() && status != AgentStatus::ReadyForReview {
         return silent(Sign::NotStarted);
+    } else if around.awaits_its_proof {
+        told(Sign::Works(Toil::Thinks), say::signal::thinking())
     } else {
         rests(session, around)
     };

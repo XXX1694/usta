@@ -112,6 +112,7 @@ Code: `ade-ui/src/home`, `ade-ui/src/cockpit/state`, `ade-core/src/rested.rs`
 | `home-grant` | 0.6.1 | `ade-ui/src/home/wants.rs::only_a_whole_command_that_can_be_undone_is_granted_on_home` |
 | `home-rows` | 0.6.0 | `ade-ui/src/home/tests/stands.rs::a_row_of_who_works_tells_the_step_and_what_is_left` |
 | `home-review` | 0.1.0 | `ade-ui/tests/all/window.rs::review_opens_the_session_with_the_changes_panel` |
+| `home-send` | 0.11.0 | `ade-ui/src/home/tests/unsent.rs::checked_work_that_was_not_sent_is_named_and_one_press_leads_to_sending_it` |
 | `home-away` | 0.6.1 | `ade-ui/src/home/tests/away.rs::what_ended_while_nobody_looked_stands_apart_until_it_is_seen` |
 | `home-repair` | 0.2.0 | `ade-ui/tests/all/ground.rs::a_folder_that_comes_back_is_noticed_without_a_restart` |
 | `home-sent-nowhere` | 0.10.0 | `ade-ui/tests/all/nowhere.rs::home_names_the_commits_that_are_only_here_and_leads_to_them` |
@@ -195,6 +196,7 @@ Code: `ade-ui/src/sidebar`, `ade-ui/src/session_menu`, `ade-ui/src/cockpit/manag
 | - | - | - |
 | `list-groups` | 0.5.1 | `ade-ui/tests/all/window.rs::the_sidebar_groups_sessions_collapses_groups_and_pins` |
 | `list-row` | 0.5.1 | `ade-ui/tests/all/look.rs::a_row_takes_two_lines_and_an_ended_one_takes_one` |
+| `list-asks` | 0.11.0 | `ade-ui/tests/all/asks_at_rest.rs::an_answer_that_ends_with_a_question_waits_in_every_place` |
 | `list-step` | 0.2.0 | `ade-ui/tests/all/keys.rs::keys_step_through_the_sessions_in_the_order_of_the_sidebar` |
 | `list-pin` | 0.1.0 | `ade-ui/tests/all/sessions_manage.rs::a_pinned_session_is_listed_once_and_survives_being_outside_the_window` |
 | `list-rename` | 0.2.0 | `ade-ui/tests/all/sessions_manage.rs::a_name_given_in_the_menu_is_kept_over_what_the_agent_says` |
@@ -292,6 +294,26 @@ Code: `ade-ui/src/session`, `ade-core/src/timeline`, `ade-core/src/deeds`, `ade-
 | `chat-paths` | 0.8.0 | `ade-ui/tests/all/output_paths.rs::a_file_in_the_output_of_a_command_opens_with_a_press` |
 | `chat-copy` | 0.6.2 | `ade-ui/tests/all/message_change.rs::a_sent_message_is_selected_with_the_mouse_and_copied` |
 | `chat-goal-reached` | 0.8.0 | `ade-ui/tests/all/win.rs::a_goal_that_is_reached_is_a_victory_told_once_until_the_next_turn` |
+
+## line-of-work
+
+Code: `ade-core/src/line_of_work`, `ade-core/src/store/line.rs`, `ade-ui/src/workline`, `ade-ui/src/session/workline.rs`, `ade-ui/src/cockpit/worklines.rs`, `ade-ui/src/cockpit/of_request.rs`, `ade-ui/src/panel/of_request.rs`
+
+| Sub-feature | Since | Test |
+| - | - | - |
+| `line-signs` | 0.11.0 | `ade-ui/tests/all/workline.rs::every_request_is_a_sign_of_what_came_of_it` |
+| `line-state` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_last_sign_is_the_word_of_the_state` |
+| `line-turn` | 0.11.0 | `ade-ui/tests/all/workline.rs::a_turn_grows_by_its_plan_or_by_its_steps` |
+| `line-hint` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_hint_tells_the_request_and_its_facts` |
+| `line-go` | 0.11.0 | `ade-ui/tests/all/workline.rs::a_click_leads_the_chat_and_the_end_brings_it_back` |
+| `line-lead` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_chat_goes_with_the_pointer` |
+| `line-keys` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_line_is_one_stop_of_the_keyboard` |
+| `line-long` | 0.11.0 | `ade-ui/src/workline/lay.rs::as_many_requests_stand_apart_as_the_design_says` |
+| `line-home` | 0.11.0 | `ade-ui/tests/all/workline.rs::home_draws_the_line_of_who_works` |
+| `line-morning` | 0.11.0 | `ade-ui/src/home/tests/night.rs::the_night_is_a_ladder_in_the_order_of_time` |
+| `line-edits` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_edits_of_one_request_stand_beside_the_chat` |
+| `line-broke` | 0.11.0 | `ade-ui/tests/all/broke.rs::the_search_walks_over_the_line_of_work` |
+| `line-absent` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_row_of_the_steps_stays_where_there_is_no_line` |
 
 ## cards
 
@@ -403,6 +425,7 @@ Code: `ade-core/src/proof`, `ade-bridge/src/proofs`, `ade-ui/src/session/passing
 
 | Sub-feature | Since | Test |
 | - | - | - |
+| `proof-commit` | 0.11.0 | `ade-ui/tests/all/same_folder.rs::the_word_about_the_tests_stands_at_the_commit_of_the_session` |
 | `proof-line` | 0.6.1 | `ade-core/tests/all/proof_told.rs::every_turn_has_one_line_of_proof` |
 | `proof-since` | 0.6.1 | `ade-bridge/tests/all/proof_since.rs::a_commit_of_the_same_files_keeps_the_proof_and_a_commit_of_others_does_not` |
 | `proof-one-word` | 0.9.0 | `ade-ui/src/home/tests/one_word.rs::a_row_the_headline_and_the_sidebar_say_what_the_checks_said` |
@@ -473,6 +496,7 @@ Code: `ade-forge`, `ade-ui/src/forge`, `ade-ui/src/panel/changes/sheet`, `ade-ui
 | - | - | - |
 | `pr-open` | 0.7.0 | `ade-ui/tests/all/pr_form.rs::a_pr_is_opened_with_my_words_and_found_at_once` |
 | `pr-checks` | 0.7.0 | `ade-ui/tests/all/pr_sheet.rs::running_checks_stand_as_a_strip_that_folds_when_all_have_passed` |
+| `pr-page` | 0.11.0 | `ade-ui/tests/all/changes_pr.rs::the_foot_says_how_the_pr_of_the_branch_stands` |
 | `pr-comments` | 0.7.0 | `ade-ui/tests/all/pr_sheet.rs::comments_name_who_is_outside_and_go_to_the_agent_as_quotes` |
 | `pr-give` | 0.7.0 | `ade-ui/tests/all/pr_sheet.rs::the_log_goes_into_the_message_box_beside_my_words_and_only_once` |
 | `pr-mend` | 0.8.0 | `ade-ui/tests/all/pr_mend.rs::with_a_host_claude_may_fix_it_after_one_question` |
@@ -483,6 +507,7 @@ Code: `ade-forge`, `ade-ui/src/forge`, `ade-ui/src/panel/changes/sheet`, `ade-ui
 | `pr-gitlab` | 0.7.0 | `ade-forge/tests/all/lab.rs::a_merge_request_is_read_with_the_jobs_of_its_pipeline` |
 | `pr-way-in` | 0.10.0 | `ade-ui/tests/all/way_in.rs::whoever_is_not_signed_in_is_led_in_and_then_the_pr_opens` |
 | `pr-take-along` | 0.10.0 | `ade-ui/tests/all/nowhere.rs::a_merge_says_what_is_left_open_and_takes_my_commits_along` |
+| `pr-taken-in` | 0.11.0 | `ade-ui/tests/all/pr_taken_in.rs::what_was_merged_comes_into_the_project_by_one_button` |
 
 ## commits
 
@@ -530,6 +555,7 @@ Code: `ade-ui/src/files`, `ade-files/src/tree`, `ade-files/src/index.rs`, `ade-f
 | `files-rename` | 0.8.0 | `ade-ui/tests/all/files_tree.rs::a_new_name_takes_the_open_tab_along_and_can_be_undone` |
 | `files-trash` | 0.8.0 | `ade-ui/tests/all/files_tree.rs::a_file_goes_into_the_bin_and_comes_back` |
 | `files-live` | 0.8.0 | `ade-ui/tests/all/files_tree.rs::a_file_that_an_agent_edits_is_not_binned_without_a_word` |
+| `files-place` | 0.11.0 | `ade-ui/tests/all/files_place.rs::home_shows_the_folder_of_the_project_and_a_session_its_copy` |
 
 ## editor
 
@@ -597,6 +623,9 @@ Code: `ade-ui/src/editor/document/merging.rs`, `ade-ui/src/editor/page/merging.r
 | `merge-whole` | 0.8.0 | `ade-git/tests/all/merged_here.rs::every_file_is_settled_in_its_own_way_and_the_merge_is_made` |
 | `merge-give-up` | 0.8.0 | `ade-git/tests/all/merged_here.rs::a_merge_given_up_leaves_every_byte_as_it_was` |
 | `merge-ask` | 0.8.0 | `ade-ui/src/fault/worktree.rs::a_conflict_names_its_files_and_is_settled_here_or_by_the_agent` |
+| `merge-names` | 0.11.0 | `ade-ui/src/editor/sides.rs::a_side_that_is_the_server_is_called_by_its_place` |
+| `merge-drops` | 0.11.0 | `ade-ui/tests/all/editor_losing.rs::before_a_side_is_taken_it_is_said_what_goes` |
+| `merge-late-save` | 0.11.0 | `ade-git/tests/all/merged_here.rs::what_is_written_after_a_file_was_settled_goes_into_the_merge` |
 
 ## agent-in-the-code
 
@@ -693,6 +722,8 @@ Code: `ade-git/src/pool`, `ade-git/src/include`, `ade-git/src/ignored.rs`, `ade-
 | - | - | - |
 | `trees-list` | 0.1.0 | `ade-ui/tests/all/worktrees_tab.rs::the_worktrees_tab_lists_them_keeps_the_limit_and_removes_the_unused` |
 | `trees-files` | 0.5.2 | `ade-git/tests/all/include.rs::a_listed_file_comes_along_into_a_new_worktree` |
+| `trees-spare` | 0.11.0 | `ade-git/tests/all/pool_holders.rs::a_copy_of_somebody_who_only_answered_does_not_fill_the_pool` |
+| `trees-named` | 0.11.0 | `ade-ui/src/editor/tabs.rs::a_working_copy_is_called_by_its_task` |
 | `trees-again` | 0.1.0 | `ade-git/tests/all/pool.rs::a_released_slot_is_recycled_with_its_caches_but_without_its_leftovers` |
 | `trees-safe` | 0.5.1 | `ade-ui/tests/all/worktree_files.rs::a_worktree_with_files_of_its_own_asks_before_it_goes` |
 | `trees-names` | 0.10.0 | `ade-host/src/copies.rs::a_branch_is_called_by_the_words_of_its_task` |
@@ -811,6 +842,7 @@ Code: `ade-ui/src/settings.rs`, `ade-ui/src/settings`, `ade-core/src/prefs`, `ad
 | `set-new-sessions` | 0.2.0 | `ade-ui/tests/all/keys.rs::a_new_session_starts_with_what_was_chosen_in_settings` |
 | `set-claude` | 0.2.0 | `ade-ui/tests/all/keys.rs::settings_change_at_once_and_are_kept_in_their_file` |
 | `set-terminal` | 0.1.0 | `ade-core/tests/all/prefs.rs::a_font_size_out_of_range_is_brought_back_into_it` |
+| `set-editor` | 0.11.0 | none |
 | `set-motion` | 0.2.0 | `ade-ui/tests/all/motion.rs::with_reduced_motion_a_group_folds_at_once` |
 | `set-file` | 0.2.0 | `ade-ui/tests/all/keys.rs::a_settings_file_that_cannot_be_read_is_said_and_left_alone` |
 | `set-escape` | 0.9.0 | `ade-ui/tests/all/first_day.rs::escape_leads_out_of_the_settings_to_where_one_was` |

@@ -24,6 +24,7 @@ mod limit;
 mod listing;
 mod made;
 mod merge;
+mod named;
 mod only_here;
 mod parted;
 mod passing;
@@ -49,6 +50,7 @@ mod since;
 mod snag;
 mod snapshot;
 mod staged;
+mod take_in;
 mod taken_out;
 mod trust;
 mod undo;
@@ -84,6 +86,7 @@ pub use limit::Limit;
 pub use listing::{files_of, ignored_among};
 pub use made::{Made, Since, commits_made};
 pub use merge::MergeOutcome;
+pub use named::{Named, commits_named};
 pub use only_here::{OnlyHere, Own, bases_are_given};
 pub use parted::{
     Begun, Merging, Parted, Settled, Side, Sides, finish_merging, give_up_merging, has_marks,
@@ -118,6 +121,7 @@ pub use snapshot::{
     is_repository, snapshot, tip,
 };
 pub use staged::{ToCommit, to_commit};
+pub use take_in::{InTheWay, TakenIn, lags_behind, take_in};
 pub use taken_out::TakenOut;
 pub use trust::{
     FolderCommand, forget_trust, keep_trust_in, may_run_git, trust, trusted_folders,

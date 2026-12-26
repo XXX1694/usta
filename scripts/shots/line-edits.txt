@@ -1,0 +1,6 @@
+# scene chat
+wait 800
+key cmd-shift-g
+wait 300
+key cmd-alt-up
+wait 1800

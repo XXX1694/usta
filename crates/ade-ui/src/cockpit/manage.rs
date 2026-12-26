@@ -260,6 +260,7 @@ impl Cockpit {
         self.loaded.remove(&id);
         self.pages.forget(id);
         self.turns.forget(id);
+        self.worklines.forget(id);
         self.pinned.retain(|pinned| *pinned != id);
         if !self.leaves_its_column(id) && self.selected == Some(id) {
             self.selected = None;

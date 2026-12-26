@@ -12,6 +12,7 @@ One file for one area, all with the same four headings. Where a capability lives
 - Never the history of a person, a real project, the installed Usta, a real server or somebody else's containers.
 - English, the look `black`, 1440x900 and reduced motion, unless the recipe says otherwise.
 - A recipe starts from a fresh start of its scene.
+- `scripts/feature.sh <name or number in this list>` plays one feature and takes one picture of it, from `scripts/shots/map/`. A feature without one says why after `No picture:`.
 
 ## Driving conventions
 
@@ -32,12 +33,10 @@ One file for one area, all with the same four headings. Where a capability lives
 
 ## What a release does not show
 
-A door in `crates/ade-ui/src/closed.rs` keeps an unfinished part out of a release: out of the window, the palette, the menus and Settings. A debug build shows it. The doors that are shut stand here, one row for each, with the file of the feature behind it.
+A door in `crates/ade-ui/src/closed.rs` keeps an unfinished part out of a release: out of the window, the palette, the menus and Settings. A debug build shows it. The doors that are shut stand here, one row for each, with the file of the feature behind it. No door is shut now.
 
 | Door | Behind it |
 | - | - |
-
-No door is shut since 0.10.0.
 
 ## Full sweep
 
@@ -77,6 +76,7 @@ Walk the list below from top to bottom and end with [multi-surface-journeys](mul
 
 - [message-box](message-box.md): The box under the chat takes words, files, commands and a goal, waits when the agent is not ready, and holds the choice of model, effort and permissions.
 - [chat](chat.md): The chat reads like a page: the message is a chapter, the answer is text, what was done stands between them in quiet lines that unfold.
+- [line-of-work](line-of-work.md): Every request of a chat is a dot on one line under its head, and the shape of the dot says what came of it.
 - [cards](cards.md): When an agent waits, a card stands in the chat with the whole request.
 - [guard](guard.md): A guard looks at every command before it runs, in every mode, also in Auto.
 - [team](team.md): When one agent sends others, a tab shows who called whom, what each does, for how long and what it brought, and opens over the whole window as a score in time.

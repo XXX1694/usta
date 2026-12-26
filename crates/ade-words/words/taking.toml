@@ -1,0 +1,54 @@
+[lags]
+with = ["base"]
+en = "Merged into {base}. The project folder still has the old files"
+ru = "Влит в {base}. В папке проекта пока старые файлы"
+
+[still_old]
+en = "The project folder still has the old files"
+ru = "В папке проекта пока старые файлы"
+
+[take]
+en = "Bring into the project"
+ru = "Забрать в проект"
+
+[is_taking]
+en = "Bringing it in"
+ru = "Забираю"
+
+[came]
+with = ["n: count"]
+en = { one = "{n} new commit in the project folder", other = "{n} new commits in the project folder" }
+ru = { one = "В папке проекта {n} новый коммит", few = "В папке проекта {n} новых коммита", many = "В папке проекта {n} новых коммитов" }
+
+[another_branch]
+with = ["branch"]
+en = "The project folder is on another branch: {branch}"
+ru = "В папке проекта открыта другая ветка: {branch}"
+
+[unfinished]
+en = "A merge is not finished in the project folder"
+ru = "В папке проекта не закончено слияние"
+
+[loose]
+with = ["n: count"]
+en = { one = "{n} file in the project folder is not committed", other = "{n} files in the project folder are not committed" }
+ru = { one = "В папке проекта не закоммичен {n} файл", few = "В папке проекта не закоммичены {n} файла", many = "В папке проекта не закоммичено {n} файлов" }
+
+[own_commits]
+with = ["n: count"]
+en = { one = "{n} commit in the project folder is not on the server yet", other = "{n} commits in the project folder are not on the server yet" }
+ru = { one = "В папке проекта {n} коммит ещё не на сервере", few = "В папке проекта {n} коммита ещё не на сервере", many = "В папке проекта {n} коммитов ещё не на сервере" }
+
+[own_file]
+with = ["file"]
+en = "The new commits bring {file}, and the project folder already has yours"
+ru = "С новыми коммитами приходит {file}, а в папке проекта уже лежит ваш"
+
+[own_edit]
+with = ["file"]
+en = "The new commits bring {file}, and your version is not committed"
+ru = "С новыми коммитами приходит {file}, а ваш вариант не закоммичен"
+
+[did_not]
+en = "It did not come, the folder is as it was"
+ru = "Не получилось забрать, папка осталась как была"

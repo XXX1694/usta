@@ -15,6 +15,8 @@ If Ollama runs on this Mac it can name sessions, draft commits and sum up what w
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh local-model`.
+
 Preconditions:
 
 - Ollama with one small model, or the pretended one of `crates/ade-small/tests/all/pretend.rs`.

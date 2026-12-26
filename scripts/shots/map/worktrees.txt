@@ -1,0 +1,9 @@
+# ground shop
+key cmd-k
+wait 600
+type shop
+wait 900
+key enter
+wait 1500
+click label:Worktrees
+wait 1000

@@ -1,0 +1,8 @@
+# ground shop
+# prefs {"vim_keys":true}
+key cmd-e
+wait 1200
+click id:code-changed-lib/total.ts
+wait 1500
+type jjw
+wait 600

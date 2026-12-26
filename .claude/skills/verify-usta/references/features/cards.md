@@ -5,7 +5,7 @@ When an agent waits, a card stands in the chat with the whole request. It is ans
 ## Sub-features
 
 - `card-allow`: `Allow` and `Deny`, side by side in the same place.
-- `card-words`: says in words what will happen: a package, a server, two folders deleted.
+- `card-words`: says in words what will happen: a package, a server, two folders deleted. A request to install names what is downloaded and says that it may be refused, only when the whole command is understood: another source or place, a set variable, an unknown flag or another step of the chain leaves the card without that sentence.
 - `card-always`: `Allow always` only when there is something to remember, and says what.
 - `card-auto`: `Switch to Auto` allows this one and lets Claude decide from there on.
 - `card-reply`: `Reply` denies with words for the agent.
@@ -22,6 +22,8 @@ When an agent waits, a card stands in the chat with the whole request. It is ans
 - Short commands and questions are answered on Home too, requests of helpers in the team.
 
 ## Driving it with the driver
+
+One picture: `scripts/feature.sh cards`.
 
 Preconditions:
 

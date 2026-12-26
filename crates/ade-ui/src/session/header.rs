@@ -18,7 +18,7 @@ use crate::ids;
 use crate::phone;
 use crate::status::{Tone, name_of, status_label};
 use crate::theme::layout;
-use crate::tokens::{Type, sheet, size, space};
+use crate::tokens::{Type, sheet, size, space, workline};
 use crate::variants::strip;
 use crate::widgets::dot;
 
@@ -58,6 +58,7 @@ impl SessionView {
         let is_alone = !view.sidebar_shown() && !bar::is_shown(view, cx);
         let status = match status == AgentStatus::ReadyForReview && has_fallen(session, view) {
             true => AgentStatus::GateFailed,
+            false if view.asks_at_rest(id) => AgentStatus::Idle,
             false => status,
         };
         let beside = self.sheet().annotated() && view.sidebar_shown();
@@ -66,6 +67,9 @@ impl SessionView {
             .id(ids::SESSION_NAME)
             .flex_1()
             .min_w_0()
+            .when(self.may_have_a_line(session, cx), |name| {
+                name.pb(workline::UNDER_THE_NAME)
+            })
             .child(
                 div()
                     .type_running_head()
@@ -150,7 +154,11 @@ impl SessionView {
                         }),
                 ),
         );
-        column_head::column_head(ids::SESSION_HEAD, Rule::Open, row, cx)
+        let rule = match self.has_a_line(id, cx) {
+            true => Rule::Ruled,
+            false => Rule::Open,
+        };
+        column_head::column_head(ids::SESSION_HEAD, rule, row, cx)
     }
 }
 

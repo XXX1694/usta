@@ -1,4 +1,5 @@
 mod edits;
+mod learnt;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -102,6 +103,7 @@ fn touched(event: &TraceEvent) -> Option<(&str, Does, bool)> {
 pub(super) struct Sharing {
     touches: HashMap<PathBuf, Vec<Touch>>,
     edits: HashMap<SessionId, Edits>,
+    learnt: HashSet<SessionId>,
     turns: u64,
     changed: HashSet<SessionId>,
     dismissed: HashSet<(SessionId, SessionId)>,
@@ -111,6 +113,7 @@ pub(super) struct Sharing {
 impl Sharing {
     pub(super) fn forget(&mut self, id: SessionId) {
         self.edits.remove(&id);
+        self.learnt.remove(&id);
         for touches in self.touches.values_mut() {
             touches.retain(|touch| touch.session != id);
         }
@@ -153,6 +156,10 @@ fn left_its_copy(session: &TaskSession) -> bool {
 pub(super) fn works_there(session: &TaskSession) -> bool {
     let is_there = session.is_active() || left_its_copy(session);
     is_there && session.agent != AgentKind::Shell
+}
+
+pub(super) fn has_its_own_changes(session: &TaskSession) -> bool {
+    session.is_active() || session.was_let_go()
 }
 
 fn is_at_it(session: &TaskSession) -> bool {
@@ -254,13 +261,8 @@ impl Cockpit {
     }
 
     pub(super) fn shows_git_of(&self, session: &TaskSession) -> bool {
-        let is_there = session.is_active() || left_its_copy(session);
-        (is_there || self.is_in_use(session.id)) && !self.left_its_worktree(session)
-    }
-
-    pub(super) fn has_its_own_changes(&self, session: &TaskSession) -> bool {
-        let is_looked_at = session.was_let_go() && self.is_in_use(session.id);
-        session.is_active() || left_its_copy(session) || is_looked_at
+        let is_there = has_its_own_changes(session) || self.is_in_use(session.id);
+        is_there && !self.left_its_worktree(session)
     }
 
     pub(super) fn lands_the_edits(&mut self, root: &Path, view: &GitView) {
@@ -276,6 +278,11 @@ impl Cockpit {
             Some(_) => Some(session.diff.files > 0),
             None => self.sharing.has_loose_edits(session.id),
         }
+    }
+
+    pub(super) fn has_work_to_commit(&self, session: SessionId) -> bool {
+        let is_working = self.state.session(session).is_some_and(|it| is_at_it(it));
+        is_working || self.sharing.has_loose_edits(session) != Some(false)
     }
 
     pub(crate) fn has_handed_all_in(&self, session: &TaskSession) -> bool {

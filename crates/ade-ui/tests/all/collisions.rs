@@ -384,3 +384,52 @@ fn six_sessions_in_one_file_do_not_fill_home(cx: &mut TestAppContext) {
     assert_eq!(shown.count(), 2, "those that made room are gone");
     assert!(desk.sees(ids::home_more("collisions")));
 }
+
+#[gpui_kit::test]
+fn a_collision_names_the_session_whose_change_is_not_committed(cx: &mut TestAppContext) {
+    let repo = Repo::new();
+    repo.write(THEME, &lines(&[]));
+    repo.commit_all("theme");
+    let project = Project::new("harbor", &repo.root);
+    let [raf, cocoa, mut cappuccino] = ["Raf", "Cocoa", "Cappuccino"]
+        .map(|name| session(&project, name, AgentStatus::ReadyForReview));
+    cappuccino.project_root = copy(&repo, "copy-cappuccino");
+    let sessions = vec![raf.clone(), cocoa.clone(), cappuccino.clone()];
+    let mut desk = stand(project, sessions, Some(repo), cx);
+    let has = |desk: &mut Desk<'_>, files: usize| {
+        let (cockpit, session) = (desk.cockpit.clone(), raf.clone());
+        wait_until(desk.cx, "git to be read", |cx| {
+            cockpit.read_with(cx, |cockpit, _| {
+                let git = cockpit.git_of(&session);
+                git.is_some_and(|git| git.files.len() == files)
+            })
+        });
+    };
+    let theme = raf.project_root.join(THEME);
+    has(&mut desk, 0);
+    write(&raf.project_root, THEME, &lines(&[(5, "raf")]));
+    desk.hears(vec![edit(&raf, &theme)]);
+    has(&mut desk, 1);
+    git(&raf.project_root, &["commit", "--quiet", "-am", "Raf"]);
+    has(&mut desk, 0);
+    write(
+        &raf.project_root,
+        THEME,
+        &lines(&[(5, "raf"), (30, "cocoa")]),
+    );
+    desk.hears(vec![edit(&cocoa, &theme)]);
+    write(
+        &cappuccino.project_root,
+        THEME,
+        &lines(&[(30, "cappuccino")]),
+    );
+    desk.waits("the collision", |all| !all.is_empty());
+    let mut heard_last = desk.cockpit.read_with(desk.cx, |cockpit, _| {
+        let known = cockpit.state().session(raf.id).unwrap();
+        TaskSession::clone(known)
+    });
+    heard_last.updated_at += chrono::TimeDelta::minutes(5);
+    desk.hears(vec![BusEvent::Session(Arc::new(heard_last))]);
+    let both = found(&desk.cockpit, desk.cx)[0].both;
+    assert_eq!(both, [cocoa.id, cappuccino.id], "raf is committed");
+}

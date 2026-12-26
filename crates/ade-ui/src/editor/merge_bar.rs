@@ -7,6 +7,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, TestSupportExt, div};
 
 use super::page::CodePage;
+use super::page::saving::word_of_the_end;
 use crate::tokens::{Type, size, space};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
@@ -18,6 +19,7 @@ pub(super) struct Shown<'a> {
     pub(super) is_busy: bool,
     pub(super) has_an_agent_at_work: bool,
     pub(super) is_at_an_open_file: bool,
+    pub(super) has_unsaved: bool,
 }
 
 pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement + use<> {
@@ -27,6 +29,7 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
         is_busy,
         has_an_agent_at_work,
         is_at_an_open_file,
+        has_unsaved,
     } = *shown;
     let rests = is_busy || has_an_agent_at_work;
     let is_whole = merging.is_whole();
@@ -55,20 +58,20 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
             page.goes_to_the_next_parted(session, window, cx);
         }));
     let finish = Button::new(ids::MERGE_FINISH)
-        .label(match has_an_agent_at_work {
-            true => say::code::when_the_agent_stops(),
-            false => say::code::finish_the_merge(),
-        })
+        .label(word_of_the_end(has_an_agent_at_work, has_unsaved))
         .commit(!is_whole || rests, cx)
-        .on_click(cx.listener(move |page, _, _, cx| page.finishes_the_merge(session, cx)));
+        .ml_auto()
+        .on_click(
+            cx.listener(move |page, _, window, cx| page.finishes_the_merge(session, window, cx)),
+        );
     h_flex()
         .id(ids::MERGE_BAR)
         .flex_none()
         .w_full()
-        .h(size::ROW)
+        .min_h(size::ROW)
         .px(space::S4)
-        .gap(space::S2)
-        .overflow_hidden()
+        .flex_wrap()
+        .gap_x(space::S1)
         .child(
             div()
                 .flex_none()
@@ -80,6 +83,7 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
             div()
                 .flex_1()
                 .min_w_0()
+                .pl(space::S1)
                 .truncate()
                 .type_note()
                 .tabular()

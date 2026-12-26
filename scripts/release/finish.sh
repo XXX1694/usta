@@ -15,12 +15,19 @@ esac
 build="$(echo "$told" | sed -n 's/^build=//p')"
 version="$(echo "$tag" | sed 's/^v\(.*\)-beta\..*$/\1/')"
 
-made="$(gh run list --workflow dmg --commit "$commit" --limit 5 --json databaseId,headBranch --jq ".[] | select(.headBranch == \"$tag\") | .databaseId" | head -n 1)"
+made="$(gh run list --workflow dmg --commit "$commit" --event push --limit 5 --json databaseId,headBranch --jq ".[] | select(.headBranch == \"$tag\") | .databaseId" | head -n 1)"
 [ -n "$made" ] || refuse "GitHub has not built an image for it"
 green="$("$root/scripts/green.sh" "$commit")"
 if [ -z "$green" ]; then
-  parts="$(gh run view "$made" --json jobs --jq '.jobs[] | select(.name | startswith("check / ")) | .conclusion')"
-  [ -n "$parts" ] && [ -z "$(echo "$parts" | grep -v '^success$')" ] || refuse "GitHub has no green check of $commit"
+  parts="$(gh run view "$made" --json jobs --jq '.jobs[] | select(.name | startswith("check / ")) | select(.conclusion != "skipped") | "\(.name | ltrimstr("check / ")) \(.conclusion)"')"
+  for part in lint crates window; do
+    echo "$parts" | grep -qx "$part success" || refuse "GitHub has no green check of $commit"
+  done
+  [ -z "$(echo "$parts" | grep -v ' success$')" ] || refuse "GitHub has no green check of $commit"
+fi
+if [ -z "$("$root/scripts/walked.sh" "$commit")" ]; then
+  walk="$(gh run view "$made" --json jobs --jq '.jobs[] | select(.name | startswith("person / ")) | .conclusion')"
+  [ "$walk" = success ] || refuse "nobody walked $commit the way a person starts it"
 fi
 ended="$(gh run view "$made" --json jobs --jq '.jobs[] | select(.name == "image") | .conclusion')"
 [ "$ended" = success ] || refuse "the image of GitHub is not there yet (${ended:-it is being built})"

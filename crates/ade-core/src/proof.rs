@@ -5,6 +5,7 @@ mod page;
 mod place;
 mod ran;
 mod reach;
+mod request;
 mod standing;
 mod told;
 
@@ -15,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 pub use check::{Ended, ProvenCheck};
 pub use page::is_of_a_screen;
+pub use request::Stood;
 pub use told::{Evidence, Tone, WhichChecks};
 
 use place::Place;

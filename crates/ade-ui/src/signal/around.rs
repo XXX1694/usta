@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use ade_core::{AgentStatus, TaskSession, Timeline, TimelineItem};
 
-use super::Turn;
+use super::{Files, Turn};
 use crate::cockpit::{Awaited, Cockpit, Link};
 use crate::evidence::Judged;
 use crate::forge::PrMood;
@@ -21,6 +21,7 @@ pub struct Around {
     pub is_clean: bool,
     pub holds_its_work: bool,
     pub is_unsent: bool,
+    pub awaits_its_proof: bool,
     pub approved: Vec<String>,
     pub pr: Option<(PrMood, String)>,
 }
@@ -43,6 +44,10 @@ impl Around {
         let holds_its_own = cockpit.has_loose_work(session);
         let holds_its_own = holds_its_own.or_else(|| cockpit.has_edited(session));
         let turn = turn.unwrap_or_default();
+        let has_done = turn.files == Files::Edited || turn.has_run_something;
+        let has_worked = turn.asked_at.is_some() && has_done;
+        let may_be_done = has_worked && !session.was_interrupted();
+        let awaits_its_proof = may_be_done && cockpit.is_waiting_for_a_proof(session);
         let proof = cockpit.proof_of(session);
         let is_proven_anew = proof.is_some_and(|proof| Some(proof.began_at) >= turn.asked_at);
         let approved = session.project_id.map(|id| cockpit.approved_checks(id));
@@ -62,6 +67,7 @@ impl Around {
             is_unsent: cockpit
                 .git_of(session)
                 .is_some_and(|git| git.waits_to_be_sent()),
+            awaits_its_proof,
             approved: approved.map(|check| check.name.clone()).collect(),
             pr: cockpit.pr_told(session.id),
         }

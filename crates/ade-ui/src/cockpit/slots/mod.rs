@@ -13,7 +13,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_core::{ProjectId, SessionId, TaskSession};
+use ade_core::{AgentStatus, ProjectId, SessionId, TaskSession};
 use ade_git::{CommitId, Holders, OnlyHere, Slot, TakenOut};
 use ade_host::copies::{Named, Yard};
 use gpui_kit::component::WindowExt as _;
@@ -29,6 +29,14 @@ use self::work::explain;
 use super::{Choices, Cockpit};
 use crate::fault::Fault;
 use crate::toasts;
+
+fn has_answered_and_rests(session: &TaskSession) -> bool {
+    let rests = matches!(
+        session.agent_status,
+        AgentStatus::Idle | AgentStatus::ReadyForReview
+    );
+    rests && !session.waits_for_subagents && session.turn_started_at.is_some()
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SlotRow {
@@ -136,7 +144,13 @@ impl Cockpit {
             .chain(self.state.ways().keep_their_copies())
             .map(|id| id.to_string())
             .collect();
-        Holders::now(in_use)
+        Holders::now(in_use).resting(self.only_answered())
+    }
+
+    fn only_answered(&self) -> Vec<String> {
+        let sessions = self.state.sessions().iter();
+        let answered = sessions.filter(|session| has_answered_and_rests(session));
+        answered.map(|session| session.id.to_string()).collect()
     }
 
     pub fn slot_standing(&self, session: &TaskSession) -> Option<Standing> {

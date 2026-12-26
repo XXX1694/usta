@@ -63,7 +63,7 @@ impl SessionView {
         }
     }
 
-    fn light(&mut self, key: EventId, cx: &mut Context<Self>) {
+    pub(super) fn light(&mut self, key: EventId, cx: &mut Context<Self>) {
         self.found.lit = Some((key, now(cx)));
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(motion::FOUND).await;

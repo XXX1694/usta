@@ -116,6 +116,14 @@ pub fn code_tab(path: &Path) -> ElementId {
     scoped("code-tab", path.display().to_string())
 }
 
+pub fn code_tab_menu(path: &Path) -> ElementId {
+    scoped("code-tab-menu", path.display().to_string())
+}
+
+pub fn code_tab_folder(path: &Path) -> ElementId {
+    scoped("code-tab-folder", path.display().to_string())
+}
+
 pub fn code_close(path: &Path) -> ElementId {
     scoped("code-close", path.display().to_string())
 }
@@ -126,6 +134,10 @@ pub fn code_changed(path: &str) -> ElementId {
 
 pub fn code_site(place: &str, part: &str) -> ElementId {
     scoped("code-site", format!("{place}/{part}"))
+}
+
+pub fn merge_drops(place: &str, side: &str) -> ElementId {
+    scoped("merge-drops", format!("{place}/{side}"))
 }
 
 pub fn code_act(place: usize) -> ElementId {

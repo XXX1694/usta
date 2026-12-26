@@ -173,7 +173,7 @@ dependencies = [
 
 [[package]]
 name = "ade-acp"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "ade-bridge",
  "ade-core",
@@ -191,7 +191,7 @@ dependencies = [
 
 [[package]]
 name = "ade-bench"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "ade-bridge",
  "ade-core",
@@ -208,7 +208,7 @@ dependencies = [
 
 [[package]]
 name = "ade-board"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "ade-devices",
  "ade-words",
@@ -233,7 +233,7 @@ dependencies = [
 
 [[package]]
 name = "ade-bridge"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "ade-core",
  "ade-git",
@@ -254,7 +254,7 @@ dependencies = [
 
 [[package]]
 name = "ade-core"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "ade-words",
  "chrono",
@@ -273,7 +273,7 @@ dependencies = [
 
 [[package]]
 name = "ade-devices"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "ade-core",
  "base64 0.23.1",
@@ -300,7 +300,7 @@ dependencies = [
 
 [[package]]
 name = "ade-draw"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "roxmltree",
  "serde",
@@ -309,7 +309,7 @@ dependencies = [
 
 [[package]]
 name = "ade-files"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "ade-core",
  "ade-words",
@@ -334,7 +334,7 @@ dependencies = [
 
 [[package]]
 name = "ade-forge"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "ade-core",
  "chrono",
@@ -345,7 +345,7 @@ dependencies = [
 
 [[package]]
 name = "ade-git"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "ade-core",
  "chrono",
@@ -362,7 +362,7 @@ dependencies = [
 
 [[package]]
 name = "ade-host"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "ade-acp",
  "ade-bridge",
@@ -392,7 +392,7 @@ dependencies = [
 
 [[package]]
 name = "ade-lsp"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "ade-core",
  "ade-files",
@@ -406,7 +406,7 @@ dependencies = [
 
 [[package]]
 name = "ade-mcp"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "ade-board",
  "ade-bridge",
@@ -426,7 +426,7 @@ dependencies = [
 
 [[package]]
 name = "ade-project"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "ade-core",
  "ade-words",
@@ -442,7 +442,7 @@ dependencies = [
 
 [[package]]
 name = "ade-release"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "ade-core",
  "ade-words",
@@ -456,7 +456,7 @@ dependencies = [
 
 [[package]]
 name = "ade-services"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "ade-core",
  "chrono",
@@ -472,7 +472,7 @@ dependencies = [
 
 [[package]]
 name = "ade-small"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "ade-core",
  "http-body-util",
@@ -486,7 +486,7 @@ dependencies = [
 
 [[package]]
 name = "ade-terminal"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "ade-core",
  "alacritty_terminal",
@@ -500,7 +500,7 @@ dependencies = [
 
 [[package]]
 name = "ade-ui"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "ade-board",
  "ade-bridge",
@@ -552,14 +552,14 @@ dependencies = [
 
 [[package]]
 name = "ade-vim"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "regex",
 ]
 
 [[package]]
 name = "ade-words"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "toml 1.2.3+spec-1.1.0",
 ]

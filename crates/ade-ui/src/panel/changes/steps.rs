@@ -13,10 +13,10 @@ use gpui_kit::{
 use super::answers::{Act, Shown};
 use super::drafting::sends;
 use super::next::{Foot, Next, Other};
-use super::takes::what_goes_in;
 use crate::choice::menu_of;
 use crate::closed::Part;
 use crate::cockpit::{Cockpit, GitAction, GitView};
+use crate::editor::page::saving::word_of_the_end;
 use crate::forge::PrOther;
 use crate::panel::Panel;
 use crate::publish::{self, Sends};
@@ -340,14 +340,12 @@ impl Steps<'_> {
         let session = self.session.id;
         let cockpit = self.panel.cockpit.read(cx);
         let is_changing = cockpit.someone_works_beside(self.session);
-        let button = Button::new(ids::CHANGES_FINISH_MERGE).label(match is_changing {
-            true => say::code::when_the_agent_stops(),
-            false => say::code::finish_the_merge(),
-        });
+        let word = word_of_the_end(is_changing, self.panel.has_unsaved(session, cx));
+        let button = Button::new(ids::CHANGES_FINISH_MERGE).label(word);
         let rests = self.busy || is_changing;
         let button = button.first(self.panel.leads_with_a_step(cx), rests, cx);
-        button.on_click(cx.listener(move |this, _, _, cx| {
-            this.act(session, GitAction::FinishTheMerge, cx);
+        button.on_click(cx.listener(move |this, _, window, cx| {
+            this.finish_the_merge(session, window, cx);
         }))
     }
 
@@ -366,11 +364,7 @@ impl Steps<'_> {
         let is_named = self.panel.commit_message(cx).is_some();
         let rests = self.busy || !self.view.has_a_commit() || !is_named;
         let leads = self.panel.leads_with_commit(cx);
-        let what = what_goes_in(self.view, is_named);
-        let hint = match rests {
-            true => what,
-            false => say::panel::stays_on_this_mac(what),
-        };
+        let hint = self.hint_of_the_commit((rests, is_named), cx);
         let button = Button::new(ids::CHANGES_COMMIT).tooltip(hint);
         let (button, ink) = match (rests, leads) {
             (true, _) => (button.commit(true, cx), fill::off(cx)),
@@ -383,14 +377,17 @@ impl Steps<'_> {
         };
         let button = button
             .font_weight(FontWeight::MEDIUM)
-            .on_click(cx.listener(move |this, _, _, cx| this.commit(session, cx)));
+            .on_click(cx.listener(move |this, _, window, cx| this.commit(session, window, cx)));
         let shown = Shown {
             act: Act::Commit,
             deed: Deed::COMMIT,
             button,
             ink,
             ground,
-            rests: None,
+            rests: self
+                .panel
+                .has_unsaved(session, cx)
+                .then(say::acts::save_and_commit),
         };
         self.panel.answering(session, shown, cx)
     }

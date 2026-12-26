@@ -9,6 +9,9 @@ Mine on the left, theirs on the right, the result below. Every place is answered
 - `merge-whole`: a deleted or a binary file is settled as a whole.
 - `merge-give-up`: gives the merge up, every file goes back.
 - `merge-ask`: asks Claude to settle it.
+- `merge-names`: when the other side is the server, the sides are called `On this Mac` and `On GitHub`; two branches of this Mac stay `Mine` and `Theirs`.
+- `merge-drops`: before a side is taken one quiet line says what it drops: how many lines and which, for the open place (`merge-drops`, `merge-place/mine`) and for `Take all`.
+- `merge-late-save`: what is saved by ⌘S after a file was settled goes into the merge; marks of a conflict in it stop the end of the merge.
 
 ## How to get to it (user POV)
 
@@ -17,12 +20,15 @@ Mine on the left, theirs on the right, the result below. Every place is answered
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh merge-conflicts`.
+
 Preconditions:
 
-- A git project with a merge that stopped, `--data`. No scene holds it.
+- Scene `parted`: the other side is the server. Scene `parted-here`: two branches of this Mac. Both lay a real git project into the temporary folder. The deeds of git are not done there; for those a git project with a merge that stopped, `--data`.
 
 Steps:
 
+- **Open.** Play `scripts/shots/parted.txt`. Both sides, the result and what each choice drops stand on one page.
 - **Answer.** At an open place `key alt-1`. The count in `id:merge-bar` goes down, the next place comes.
 - **Finish.** `click id:merge-finish`. The merge is made and the bar goes.
 

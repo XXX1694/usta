@@ -14,6 +14,7 @@ use crate::editor::desk::How;
 use crate::editor::document::Document;
 use crate::editor::merge_bar::{Shown, bar};
 use crate::editor::reasons::{Act, Reason};
+use crate::editor::sides::Names;
 use crate::editor::three;
 use crate::fault::{Mend, resolve_the_merge};
 use crate::theme::layout;
@@ -96,6 +97,12 @@ impl CodePage {
         self.is_in_three(document, cx)
     }
 
+    pub(super) fn names_of_the_sides(&self, other: &str, cx: &App) -> Names {
+        let here = self.merge_here(cx);
+        let view = here.and_then(|here| self.cockpit.read(cx).git_at(here.root));
+        Names::of(other, view.and_then(|view| view.server))
+    }
+
     pub(super) fn with_both_sides(
         &self,
         document: &Entity<Document>,
@@ -108,7 +115,8 @@ impl CodePage {
         let branch = self.merge_here(cx).and_then(|here| here.branch);
         let branch = SharedString::from(branch.unwrap_or_default().to_owned());
         let read = document.read(cx);
-        Ok(three::three(read, branch, result, cx)
+        let names = self.names_of_the_sides(read.merges_with().unwrap_or_default(), cx);
+        Ok(three::three(read, branch, names, result, cx)
             .unwrap_or_else(|| gpui_kit::Empty.into_any_element()))
     }
 
@@ -126,6 +134,7 @@ impl CodePage {
             is_busy: cockpit.git_busy(here.session),
             has_an_agent_at_work: self.someone_works_in(here.session, cx),
             is_at_an_open_file: here.left(document.path()).is_some(),
+            has_unsaved: !cockpit.unsaved_in(here.session).is_empty(),
         };
         Some(bar(&shown, cx).into_any_element())
     }
@@ -187,10 +196,26 @@ impl CodePage {
         }
     }
 
-    pub fn finishes_the_merge(&mut self, session: SessionId, cx: &mut Context<Self>) {
-        self.cockpit.update(cx, |cockpit, cx| {
-            cockpit.git_act(session, GitAction::FinishTheMerge, cx);
-        });
+    pub fn finishes_the_merge(
+        &mut self,
+        session: SessionId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let finishes = move |cockpit: &mut Cockpit, saved, cx: &mut Context<Cockpit>| {
+            cockpit.git_act_on_saved(session, GitAction::FinishTheMerge, saved, cx);
+        };
+        let cockpit = self.cockpit.clone();
+        let Some(to_save) = cockpit.read(cx).to_save_in(session) else {
+            return cockpit.update(cx, |cockpit, cx| finishes(cockpit, None, cx));
+        };
+        let saved = self.saves_these(to_save.files.clone(), window, cx);
+        cx.spawn(async move |_, cx| {
+            if saved.await {
+                cockpit.update(cx, |cockpit, cx| finishes(cockpit, Some(to_save), cx));
+            }
+        })
+        .detach();
     }
 
     pub(crate) fn asks_to_give_up_the_merge(

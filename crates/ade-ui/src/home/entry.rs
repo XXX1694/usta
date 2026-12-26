@@ -12,6 +12,7 @@ use super::away::Away;
 use super::queue;
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::signal::{self, Line, Sign};
+use crate::workline::Drawn;
 
 #[derive(Clone)]
 pub(super) struct Entry {
@@ -21,6 +22,8 @@ pub(super) struct Entry {
     pub(super) has_its_change: bool,
     pub(super) asked: Option<String>,
     pub(super) compares: Option<VariantGroupId>,
+    asks_at_rest: bool,
+    pub(super) work: Option<Drawn>,
     way_to_the_pr: Option<&'static str>,
 }
 
@@ -35,7 +38,9 @@ impl Entry {
         let section = HomeKey::told_by(line.sign, session);
         let has_edited = match cockpit.has_handed_all_in(session) {
             true => Some(false),
-            false => cockpit.has_edited(session),
+            false => cockpit
+                .has_edited(session)
+                .or_else(|| cockpit.has_loose_work(session)),
         };
         let is_its_own = match has_edited {
             Some(true) => true,
@@ -54,8 +59,18 @@ impl Entry {
                 .then(|| cockpit.last_request(session))
                 .flatten(),
             compares: group.filter(|it| it.is_judged).map(|it| it.id),
+            asks_at_rest: cockpit.asks_at_rest(session.id),
+            work: cockpit
+                .line_of(session.id)
+                .filter(|_| works)
+                .and_then(|line| Drawn::on_home(session, line, cockpit)),
             way_to_the_pr: cockpit.way_to_the_pr(session.id),
         }
+    }
+
+    pub(super) fn waits_to_be_sent(&self) -> bool {
+        let is_said = self.line.proof.as_deref() == Some(say::home::not_sent());
+        self.line.sign == Sign::Ready && is_said
     }
 
     pub(super) fn can_be_reviewed(&self) -> bool {
@@ -67,7 +82,7 @@ impl Entry {
     }
 
     pub(super) fn way(&self) -> &'static str {
-        match self.waits_for_an_answer() {
+        match self.waits_for_an_answer() || self.asks_at_rest {
             true => say::home::answer(),
             false => self.way_to_the_pr.unwrap_or(say::home::open()),
         }

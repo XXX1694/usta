@@ -3,13 +3,16 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Editor, EditorState, GutterStyle};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, Entity, SharedString, TestSupportExt, div, relative};
 
 use super::document::{Document, Stage};
+use super::losing::{Loss, both_ways};
 use super::page::CodePage;
 use super::reasons::Act;
+use super::sides::Names;
 use crate::shortcuts::{NextPlace, PreviousPlace, TakeBoth, TakeMine, TakeOther};
 use crate::theme::layout;
 use crate::tokens::{Type, beside, size, space};
@@ -18,10 +21,11 @@ use crate::{fill, ids};
 
 struct Side<'a> {
     id: &'static str,
-    title: &'static str,
+    title: SharedString,
     branch: SharedString,
     field: &'a Entity<EditorState>,
     is_empty: bool,
+    drops: Option<&'a Loss>,
     takes: (&'static str, Act),
 }
 
@@ -36,12 +40,12 @@ fn caption(cx: &Context<CodePage>) -> Div {
         .bg(fill::inset(cx))
 }
 
-fn title(words: &'static str, cx: &Context<CodePage>) -> Div {
+fn title(words: impl Into<SharedString>, cx: &Context<CodePage>) -> Div {
     div()
         .flex_none()
         .type_meta()
         .text_color(cx.theme().foreground)
-        .child(words)
+        .child(words.into())
 }
 
 fn quiet(words: impl Into<SharedString>, cx: &Context<CodePage>) -> Div {
@@ -62,11 +66,20 @@ impl Side<'_> {
         let spoken = format!("{}, {}", self.title, self.branch);
         let head = caption(cx)
             .child(title(self.title, cx))
-            .child(quiet(self.branch, cx))
-            .child(div().flex_1())
+            .child(quiet(self.branch, cx).flex_1())
             .when(self.is_empty, |row| {
                 row.child(quiet(say::code::nothing_here(), cx).flex_none())
             })
+            .children(self.drops.map(|loss| {
+                let listed = SharedString::from(loss.listed());
+                let told = SharedString::from(say::code::drops_here(loss.count()));
+                quiet(told.clone(), cx)
+                    .id(ids::merge_drops(id, "all"))
+                    .flex_none()
+                    .aria_label(told)
+                    .tooltip(move |window, cx| Tooltip::new(listed.clone()).build(window, cx))
+                    .test_support()
+            }))
             .child(
                 Button::new(id)
                     .label(say::code::take_all())
@@ -109,15 +122,15 @@ fn step(
     button.on_click(cx.listener(move |page, _, _, cx| page.goes_to_a_place(by, cx)))
 }
 
-fn takes(choice: Choice, is_touched: bool, cx: &Context<CodePage>) -> Button {
+fn takes(choice: Choice, names: &Names, is_touched: bool, cx: &Context<CodePage>) -> Button {
     let (id, words) = match (choice, is_touched) {
-        (Choice::Ours, true) => (ids::MERGE_MINE, say::code::keep_this()),
-        (Choice::Ours, false) => (ids::MERGE_MINE, say::code::mine()),
-        (Choice::Theirs, _) => (ids::MERGE_THEIRS, say::code::theirs()),
-        (Choice::Both, _) => (ids::MERGE_BOTH, say::code::both()),
+        (Choice::Ours, true) => (ids::MERGE_MINE, say::code::keep_this().into()),
+        (Choice::Ours, false) => (ids::MERGE_MINE, names.mine.clone()),
+        (Choice::Theirs, _) => (ids::MERGE_THEIRS, names.theirs.clone()),
+        (Choice::Both, _) => (ids::MERGE_BOTH, SharedString::from(say::code::both())),
     };
     let button = Button::new(id)
-        .label(words)
+        .label(words.clone())
         .offered(cx.theme().foreground, cx);
     let button = match choice {
         Choice::Ours => button.tooltip_with_action(words, &TakeMine, None),
@@ -127,8 +140,24 @@ fn takes(choice: Choice, is_touched: bool, cx: &Context<CodePage>) -> Button {
     button.on_click(cx.listener(move |page, _, window, cx| page.answers_here(choice, window, cx)))
 }
 
+fn drops_here(
+    names: &Names,
+    is_touched: bool,
+    losses: &[Loss; 2],
+    cx: &Context<CodePage>,
+) -> Option<impl IntoElement + use<>> {
+    let mine: SharedString = match is_touched {
+        true => say::code::keep_this().into(),
+        false => names.mine.clone(),
+    };
+    let names = [&*mine, &*names.theirs];
+    let told = both_ways(ids::MERGE_PLACE, names, losses, cx)?;
+    Some(caption(cx).h_auto().min_h(size::ROW).child(told))
+}
+
 fn over_the_result(
     stage: Stage,
+    names: &Names,
     is_touched: bool,
     cx: &Context<CodePage>,
 ) -> impl IntoElement + use<> {
@@ -160,33 +189,43 @@ fn over_the_result(
         .child(div().flex_1())
         .children(
             [Choice::Ours, Choice::Theirs, Choice::Both]
-                .map(|choice| takes(choice, is_touched, cx)),
+                .map(|choice| takes(choice, names, is_touched, cx)),
         )
 }
 
 pub(super) fn three(
     document: &Document,
     mine: SharedString,
+    names: Names,
     result: AnyElement,
     cx: &Context<CodePage>,
 ) -> Option<AnyElement> {
     let ([ours, theirs], stage) = (document.sides()?, document.stage()?);
     let [is_mine_empty, is_theirs_empty] = document.has_nothing_here().unwrap_or_default();
     let other = document.merges_with().unwrap_or_default().to_owned();
+    let losses = document.losses(cx).unwrap_or_default();
+    let here = losses.places.get(document.stands_at());
+    let everywhere = |side: usize| {
+        let has_more = losses.places.len() > 1;
+        let loss = Some(&losses.all[side]).filter(|loss| loss.count() > 0);
+        loss.filter(|_| has_more)
+    };
     let mine = Side {
         id: ids::MERGE_OURS_SIDE,
-        title: say::code::mine(),
+        title: names.mine.clone(),
         branch: mine,
         field: ours,
         is_empty: is_mine_empty,
+        drops: everywhere(0),
         takes: (ids::MERGE_ALL_MINE, Act::KeepAllMine),
     };
     let theirs = Side {
         id: ids::MERGE_THEIR_SIDE,
-        title: say::code::theirs(),
+        title: names.theirs.clone(),
         branch: other.into(),
         field: theirs,
         is_empty: is_theirs_empty,
+        drops: everywhere(1),
         takes: (ids::MERGE_ALL_THEIRS, Act::TakeAllOthers),
     };
     let line = cx.theme().border;
@@ -202,7 +241,13 @@ pub(super) fn three(
         .id(ids::MERGE_THREE)
         .size_full()
         .child(both)
-        .child(over_the_result(stage, document.is_touched_here(), cx))
+        .child(over_the_result(
+            stage,
+            &names,
+            document.is_touched_here(),
+            cx,
+        ))
+        .children(here.and_then(|here| drops_here(&names, document.is_touched_here(), here, cx)))
         .child(div().flex_1().min_h_0().pt(space::S1).child(result))
         .test_support();
     Some(whole.into_any_element())

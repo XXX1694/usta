@@ -22,9 +22,11 @@ One button at the foot of Changes is always the next step of the work: Commit, P
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh commit-and-push`.
+
 Preconditions:
 
-- Scene `minute` near its end, or `road`. A push needs a server: use a bare repository beside the project.
+- Scene `minute` near its end, or `road`. `saves` stands on a real folder, for files that are not saved: `scripts/shots/saves-commit.txt`. A push needs a server: use a bare repository beside the project.
 
 Steps:
 

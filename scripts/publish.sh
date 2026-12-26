@@ -16,6 +16,9 @@ build="$(echo "$told" | sed -n 's/^build=//p')"
 version="$(echo "$tag" | sed 's/^v\(.*\)-beta\..*$/\1/')"
 checked="$root/target/check/$commit.txt"
 grep -Eq '^result +passed$' "$checked" 2>/dev/null || refuse "scripts/check.sh is not green on this commit"
+walked="$root/target/walked/$commit.txt"
+grep -Eq '^result +passed$' "$walked" 2>/dev/null || [ -n "$("$root/scripts/walked.sh" "$commit")" ] ||
+  refuse "nobody walked this commit the way a person starts it (scripts/as-a-person.py)"
 
 eval "$("$root/scripts/release/identity.sh")"
 export USTA_SIGN USTA_NOTARY

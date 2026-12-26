@@ -40,9 +40,10 @@ fn a_card(session: SessionId, item: &TimelineItem) -> Option<(Since, Matter)> {
     Some((event.started_at, matter))
 }
 
-fn asked_without_a_card(session: &TaskSession, sign: Sign) -> Kind {
+fn asked_without_a_card(session: &TaskSession, sign: Sign, asks_at_rest: bool) -> Kind {
     let asks = session.agent_status == AgentStatus::NeedsYou && session.trouble.is_none();
     match HomeKey::of(session) {
+        _ if asks_at_rest => Kind::Question,
         HomeKey::NeedsYou if asks => Kind::Question,
         HomeKey::NeedsYou => Kind::Fall,
         _ if sign == Sign::Failed => Kind::Fall,
@@ -51,6 +52,25 @@ fn asked_without_a_card(session: &TaskSession, sign: Sign) -> Kind {
 }
 
 impl Cockpit {
+    pub(super) fn sees_who_asks(&mut self) {
+        let now = time::now();
+        let asks = |session: &&Arc<TaskSession>| {
+            let is_at_rest = matches!(HomeKey::of(session), HomeKey::Review | HomeKey::Idle);
+            let timeline = self.state.timeline(session.id).filter(|_| is_at_rest);
+            let turn = timeline.map(|timeline| self.turns.of(session.id, timeline));
+            turn.is_some_and(|turn| turn.ends_with_a_question)
+                && self.pr_told(session.id).is_none()
+                && signal::known(session, self, now).sign == Sign::NeedsYou
+        };
+        let sessions = self.state.sessions().iter();
+        let asks = sessions.filter(asks).map(|session| session.id).collect();
+        self.state.asks = asks;
+    }
+
+    pub fn asks_at_rest(&self, id: SessionId) -> bool {
+        self.state.asks.contains(&id)
+    }
+
     pub fn all_that_waits(&self) -> Vec<Matter> {
         let now = time::now();
         let sessions = self.state.on_home().into_iter();
@@ -78,7 +98,11 @@ impl Cockpit {
                 let open = items.filter(|item| item.awaits_user());
                 let cards: Vec<_> = open.filter_map(|item| a_card(session.id, item)).collect();
                 match cards.is_empty() {
-                    true => whole(asked_without_a_card(session, line.sign)),
+                    true => whole(asked_without_a_card(
+                        session,
+                        line.sign,
+                        self.asks_at_rest(session.id),
+                    )),
                     false => cards,
                 }
             }

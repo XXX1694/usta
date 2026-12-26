@@ -18,6 +18,8 @@ A task that comes back by itself: on weekdays, every day or on one day of the we
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh schedules`.
+
 Preconditions:
 
 - Scene `queue`.

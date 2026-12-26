@@ -1,6 +1,8 @@
-use std::fs;
+use std::fs::{self, File};
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::process::Command;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use ade_release::{Fault, Signer, examine};
 
@@ -55,6 +57,33 @@ fn an_app_with_another_name_or_changed_inside_is_refused() {
     changed.resize(changed.len().max(1_100_000), 0);
     let refused = yard.staged(&changed, 31, &Signer::nobody());
     assert!(refused.is_err());
+    stands(&yard);
+}
+
+#[test]
+fn a_refused_app_goes_though_a_program_of_usta_still_has_its_lock() {
+    let yard = Yard::new();
+    let beside = yard.place.with_file_name(".Usta.app.update");
+    let neighbour = thread::spawn(move || {
+        let until = Instant::now() + Duration::from_secs(60);
+        while Instant::now() < until {
+            if let Some(folder) = File::open(&beside).ok()
+                && folder.try_lock_shared().is_ok()
+            {
+                return Some(folder);
+            }
+            thread::sleep(Duration::from_millis(1));
+        }
+        None
+    });
+    let bytes = image_with(&App {
+        build: 29,
+        ..App::default()
+    });
+    let refused = yard.staged(&bytes, 31, &Signer::nobody());
+    assert_eq!(refused, Err(Fault::AnotherVersion));
+    let held = neighbour.join().unwrap();
+    assert!(held.is_some(), "the neighbour had the lock in time");
     stands(&yard);
 }
 

@@ -23,6 +23,8 @@ The iPhone simulator, the Android emulator, a web page or the requests of a back
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh preview`.
+
 Preconditions:
 
 - Scene `preview`; `preview-pair` and `phones` for two devices. A real device needs `--data` and Xcode or the Android SDK.

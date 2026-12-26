@@ -6,6 +6,7 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, SharedString, TestSupportExt, div};
 
+use super::unsaved::not_saved;
 use crate::cockpit::{GitAction, SentNowhere};
 use crate::ids;
 use crate::panel::Panel;
@@ -53,6 +54,15 @@ pub(super) fn before_merging(
             .child(plain(told))
             .test_support()
     });
+    let unsaved = not_saved(panel, session, cx).map(|(told, saves)| {
+        h_flex()
+            .id(ids::CHANGES_UNSAVED)
+            .aria_label(told.clone())
+            .gap(space::S3)
+            .child(div().flex_1().min_w_0().child(plain(told)))
+            .child(saves)
+            .test_support()
+    });
     let mine = left_out(panel, session, pr, cx).map(|found| {
         let told = say::pr::mine_is_not_in_it(found.commits, &found.base);
         let told = SharedString::from(told);
@@ -74,12 +84,13 @@ pub(super) fn before_merging(
             .child(adds)
             .test_support()
     });
-    let has_any = comments.is_some() || mine.is_some();
+    let has_any = comments.is_some() || unsaved.is_some() || mine.is_some();
     has_any.then(|| {
         v_flex()
             .gap(space::S1)
             .type_body()
             .children(comments)
+            .children(unsaved)
             .children(mine)
     })
 }

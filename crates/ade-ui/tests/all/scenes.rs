@@ -358,3 +358,21 @@ fn a_scene_where_nothing_was_done_counts_no_commits(cx: &mut TestAppContext) {
     assert!(!told.iter().any(|it| it.starts_with("0 commit")));
     assert!(!set.sees(ids::CHANGES_OPEN_PR), "nobody is sent to push");
 }
+
+#[gpui_kit::test]
+fn the_scene_of_a_conflict_stands_on_a_real_one(cx: &mut TestAppContext) {
+    for (scene, other) in [
+        (Scene::Parted, "origin/main"),
+        (Scene::PartedHere, "feature/flags"),
+    ] {
+        let mut set = set(scene, cx);
+        let (cockpit, id) = (set.cockpit.clone(), set.shown());
+        wait_until(set.cx, "the conflict", |cx| {
+            cockpit.read_with(cx, |cockpit, _| {
+                let session = cockpit.state().session(id).unwrap();
+                let merging = cockpit.git_of(session).and_then(|git| git.merging.clone());
+                merging.is_some_and(|it| it.other == other && it.left.len() == 1)
+            })
+        });
+    }
+}

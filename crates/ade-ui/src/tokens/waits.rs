@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+pub const GIT_OF_THE_DEMO: Duration = Duration::from_secs(10);
 pub const CHECKS_OF_THE_DEMO: Duration = Duration::from_millis(2_600);
 pub const DEMO_BEGINS_BY_ITSELF: Duration = Duration::from_secs(8);
 pub const GIVEN: Duration = Duration::from_millis(600);
@@ -11,6 +12,8 @@ pub const AN_ISSUE_CLOSES: [Duration; 3] = [
     Duration::from_secs(60),
     Duration::from_secs(300),
 ];
+pub const THE_HAND_RESTS: Duration = Duration::from_millis(150);
+pub const THE_LINE_TELLS: Duration = Duration::from_millis(200);
 pub const PASTE_LANDS: Duration = Duration::from_millis(150);
 pub const ANSWER_BESIDE: Duration = Duration::from_secs(120);
 pub const ANSWER_IS_DRAWN: Duration = Duration::from_millis(400);
@@ -20,6 +23,7 @@ pub const AFTER_A_REFUSAL: Duration = Duration::from_secs(1);
 pub const STILL_LAST: Duration = Duration::from_millis(400);
 pub const COUNTED_AT_ONCE: Duration = Duration::from_millis(50);
 pub const SERVER_AGAIN: Duration = Duration::from_secs(30);
+pub const HISTORY_AGAIN: Duration = Duration::from_secs(5);
 pub const WHOLE_TYPING: Duration = Duration::from_millis(420);
 pub const NO_BUFFER: Duration = Duration::from_millis(4);
 pub const NOT_ASKED_FOR: Duration = Duration::from_secs(24 * 60 * 60);

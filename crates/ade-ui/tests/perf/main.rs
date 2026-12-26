@@ -25,6 +25,7 @@ mod services;
 #[cfg(target_os = "macos")]
 mod simulator;
 mod team;
+mod workline;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};

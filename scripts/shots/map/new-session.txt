@@ -1,0 +1,3 @@
+# scene home
+click id:sidebar-new-session
+wait 900

@@ -39,6 +39,7 @@ fn the_foot_says_how_the_pr_of_the_branch_stands(cx: &mut TestAppContext) {
         let step = window.find(ids::CHANGES_PR);
         assert_eq!(step.label(), Some("See what failed"));
         assert!(window.try_find(ids::CHANGES_PR_OVER).is_none());
+        assert!(window.try_find(ids::PR_OPENS_THERE).is_some());
     });
     let asked = server.asked.lock().unwrap().clone();
     assert_eq!(asked[..2], ["find feature/splits", "read"]);

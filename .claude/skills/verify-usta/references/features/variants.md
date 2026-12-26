@@ -18,6 +18,8 @@ One task is done by two to four agents, each in a copy of its own, and stands co
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh variants`.
+
 Preconditions:
 
 - Scenes `variants`, `variants-home`, `variants-chosen`.

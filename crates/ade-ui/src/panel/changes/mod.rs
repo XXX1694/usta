@@ -34,8 +34,10 @@ mod shelf;
 mod shown;
 mod steps;
 mod takes;
+mod taking;
 mod timeline;
 mod top;
+mod unsaved;
 mod walk;
 mod why;
 
@@ -154,11 +156,15 @@ impl ReviewState {
             },
         )
         .detach();
-        cx.subscribe(&message, |this, _, event: &InputEvent, cx| match event {
-            InputEvent::PressEnter { shift: false, .. } => this.commit_shown(cx),
-            InputEvent::Change => cx.notify(),
-            _ => {}
-        })
+        cx.subscribe_in(
+            &message,
+            window,
+            |this, _, event: &InputEvent, window, cx| match event {
+                InputEvent::PressEnter { shift: false, .. } => this.commit_shown(window, cx),
+                InputEvent::Change => cx.notify(),
+                _ => {}
+            },
+        )
         .detach();
         cx.observe(&comment, |_, _, cx| cx.notify()).detach();
         cx.observe(&message, |_, _, cx| cx.notify()).detach();

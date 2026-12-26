@@ -109,3 +109,5 @@ only_this_mac = "OLLAMA_HOST басқа машинаны көрсетеді. Ust
 said_by_a_local_model = "{text} · жергілікті модель"
 status_bar = "Күй жолағы"
 what_the_bar_says = "Тармақ, агенттер, лимиттер және нұсқа"
+format_on_save = "Сақтағанда пішімдеу"
+in_no_language = "Өшірулі"

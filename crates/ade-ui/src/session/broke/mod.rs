@@ -169,7 +169,7 @@ fn goes(
             view.cockpit
                 .update(cx, |cockpit, cx| cockpit.calls_the_hunt_off(session, cx));
         }));
-    let has_places = !hunted.answers.is_empty();
+    let has_places = !hunted.answers.is_empty() && !view.has_a_line(session, cx);
     let count = count.map(|count| words(count, fill::idle(cx)).flex_none().type_note());
     let way = h_flex()
         .w_full()
@@ -221,7 +221,7 @@ fn over(
             .text_color(theme.muted_foreground)
             .child(SharedString::from(line))
     });
-    let has_places = !hunted.answers.is_empty();
+    let has_places = !hunted.answers.is_empty() && !view.has_a_line(session, cx);
     let told = v_flex()
         .w_full()
         .gap(space::S2)

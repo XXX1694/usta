@@ -12,7 +12,9 @@ const HEAD: &str = "a1b2c3d";
 fn view(unmerged: u32) -> GitView {
     let made = Made {
         id: CommitId::numbered(1),
+        at: 0,
         subject: "Face ID on the sign-in screen".to_owned(),
+        paths: Vec::new(),
         files: 4,
         added: 30,
         removed: 0,
@@ -37,6 +39,7 @@ fn view(unmerged: u32) -> GitView {
         under_way: None,
         merging: None,
         made: vec![made; usize::from(unmerged > 0)],
+        earlier: Vec::new(),
     }
 }
 

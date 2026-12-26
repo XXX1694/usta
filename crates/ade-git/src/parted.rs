@@ -11,6 +11,7 @@ use crate::halfway::{Halfway, halfway};
 use crate::join::LIMIT;
 use crate::limit::Limit;
 use crate::run::{Git, failure};
+use crate::snapshot::FileStatus;
 use crate::undo::gives_back_a_mark;
 use crate::{hidden, repo, snapshot};
 
@@ -284,6 +285,24 @@ pub fn take_a_side(root: &Path, path: &str, side: Side) -> Result<(), GitError> 
     Ok(())
 }
 
+fn takes_what_was_written_since(root: &Path) -> Result<(), GitError> {
+    let settled = merging(root)?.map(|open| open.settled).unwrap_or_default();
+    let is_of_the_merge = |file: &FileStatus| {
+        let came_with_it = file.staged.is_some() || settled.contains(&file.path);
+        came_with_it && file.unstaged.is_some() && !root.join(&file.path).is_dir()
+    };
+    let files = snapshot::snapshot(root)?.files.into_iter();
+    for file in files.filter(is_of_the_merge) {
+        let text = fs::read(root.join(&file.path)).unwrap_or_default();
+        if has_marks(&String::from_utf8_lossy(&text)) {
+            return Err(GitError::Conflicted(file.path));
+        }
+        let add = ["add", "-A", "--", &file.path];
+        Git::at(root).literal().run(&add)?;
+    }
+    Ok(())
+}
+
 pub fn finish_merging(root: &Path) -> Result<String, GitError> {
     let root = repo::worktree(root)?;
     let git = Git::at(&root);
@@ -293,6 +312,7 @@ pub fn finish_merging(root: &Path) -> Result<String, GitError> {
     if !under_way(&root)? {
         return Err(GitError::Stale);
     }
+    takes_what_was_written_since(&root)?;
     let limit = Limit::of(COMMIT_LIMIT);
     match git.runs_within(&FINISH, &limit) {
         Ok(()) => short_head(&git),

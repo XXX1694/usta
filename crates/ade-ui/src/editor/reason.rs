@@ -1,13 +1,15 @@
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex};
+use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, TestSupportExt, div};
+use gpui_kit::{Context, SharedString, TestSupportExt, div};
 
+use super::losing::{Losses, both_ways};
 use super::page::CodePage;
-use super::reasons::Told;
-use crate::tokens::{Type, size, space};
+use super::reasons::{Act, Told};
+use super::sides::Names;
+use crate::tokens::{Type, size, space, width};
 use crate::widgets::dot;
 use crate::words::Words as _;
 use crate::{fill, ids};
@@ -38,15 +40,36 @@ fn pager(place: (usize, usize), cx: &Context<CodePage>) -> impl IntoElement + us
         .child(step(ids::CODE_PLACE_AFTER, IconName::ChevronRight, 1, cx))
 }
 
+fn all_of_a_side(act: Act, names: &Names) -> Option<SharedString> {
+    let [mine, theirs] = &names.all;
+    match act {
+        Act::KeepAllMine => Some(mine.clone()),
+        Act::TakeAllOthers => Some(theirs.clone()),
+        _ => None,
+    }
+}
+
 pub(super) fn reason(
     told: Told,
     who: Option<&str>,
+    of_the_merge: Option<(&Losses, &Names)>,
     cx: &Context<CodePage>,
 ) -> impl IntoElement + use<> {
+    let label = |act: Act| {
+        let of_a_side = of_the_merge.and_then(|(_, names)| all_of_a_side(act, names));
+        of_a_side.unwrap_or_else(|| act.label(who))
+    };
+    let everywhere = [Act::KeepAllMine, Act::TakeAllOthers];
+    let losses = of_the_merge.filter(|_| told.acts == everywhere);
+    let drops = losses.and_then(|(losses, _)| {
+        let names = everywhere.map(label);
+        let names = names.each_ref().map(|name| &**name);
+        both_ways(ids::CODE_REASON, names, &losses.all, cx)
+    });
     let places = told.place.map(|(_, places)| places);
     let acts = told.acts.iter().enumerate().map(|(place, act)| {
         let act = *act;
-        let button = Button::new(ids::code_act(place)).label(act.label(who));
+        let button = Button::new(ids::code_act(place)).label(label(act));
         let button = match act.is_first() {
             true => button.offered(cx.theme().foreground, cx),
             false => button.control(cx),
@@ -67,15 +90,10 @@ pub(super) fn reason(
             .text_color(fill::idle(cx))
             .child(more)
     });
-    h_flex()
-        .id(ids::CODE_REASON)
-        .flex_none()
-        .w_full()
-        .min_h(size::ROW)
-        .px(space::S4)
-        .py(space::S1)
+    let words = h_flex()
+        .flex_1()
+        .min_w(width::LANE_TOLD)
         .gap(space::S2)
-        .bg(fill::inset(cx))
         .children(waits)
         .child(
             div()
@@ -84,9 +102,30 @@ pub(super) fn reason(
                 .type_meta()
                 .text_color(cx.theme().foreground)
                 .child(told.words),
-        )
+        );
+    let answers = h_flex()
+        .min_w_0()
+        .flex_wrap()
+        .gap(space::S2)
         .children(pager)
         .children(acts)
-        .children(more)
+        .children(more);
+    let row = h_flex()
+        .w_full()
+        .min_h(size::ROW)
+        .py(space::S1)
+        .flex_wrap()
+        .gap_x(space::S2)
+        .gap_y(space::S1)
+        .child(words)
+        .child(answers);
+    v_flex()
+        .id(ids::CODE_REASON)
+        .flex_none()
+        .w_full()
+        .px(space::S4)
+        .bg(fill::inset(cx))
+        .child(row)
+        .children(drops.map(|drops| drops.pb(space::S2)))
         .test_support()
 }

@@ -1,4 +1,4 @@
-use ade_git::{Made, Since, commits_made, commits_since};
+use ade_git::{CommitId, Made, Since, commits_made, commits_named, commits_since};
 
 use crate::support::Repo;
 
@@ -35,8 +35,30 @@ fn the_commits_of_a_branch_are_told_with_what_they_change() {
     assert_eq!(made[0].id.to_string(), repo.git(&["rev-parse", "HEAD"]));
     let newest = commits_made(&repo.root, Since::Base("main"), 1).unwrap();
     assert_eq!(told(&newest), [("A picture", 1, 0, 0)]);
-    let last = commits_made(&repo.root, Since::TheOneBefore, 6).unwrap();
+    let last = commits_made(&repo.root, Since::Ever, 1).unwrap();
     assert_eq!(last, newest);
+    let ever = commits_made(&repo.root, Since::Ever, 6).unwrap();
+    assert_eq!(ever.len(), 4, "from the very first one");
+}
+
+#[test]
+fn a_commit_names_its_files_and_its_time() {
+    let repo = on_a_branch();
+    repo.write("меню.txt", "латте\nраф\nкакао\n");
+    repo.commit_all("The menu");
+    repo.git(&["mv", "меню.txt", "the menu.txt"]);
+    repo.write("notes.txt", "one\n");
+    repo.commit_all("The menu is called otherwise");
+    let made = commits_made(&repo.root, Since::Ever, 6).unwrap();
+    let paths = |at: usize| -> Vec<&str> { made[at].paths.iter().map(String::as_str).collect() };
+    let mut moved = paths(0);
+    moved.sort_unstable();
+    assert_eq!(moved, ["notes.txt", "the menu.txt", "меню.txt"]);
+    assert_eq!((made[0].files, made[0].added, made[0].removed), (2, 0, 2));
+    assert_eq!(paths(1), ["меню.txt"]);
+    assert_eq!(paths(3), ["lib/a name with spaces.txt", "notes.txt"]);
+    let second = repo.git(&["show", "-s", "--format=%ct", "HEAD"]);
+    assert_eq!(made[0].at.to_string(), second.trim());
 }
 
 #[test]
@@ -55,6 +77,22 @@ fn what_is_on_the_server_is_not_told_again() {
     repo.git(&["update-ref", there, "HEAD"]);
     let left = commits_made(&repo.root, Since::TheServer, 6).unwrap();
     assert!(left.is_empty());
+}
+
+#[test]
+fn a_commit_is_found_by_its_name_with_its_hour() {
+    let repo = on_a_branch();
+    let head = repo.git(&["rev-parse", "HEAD"]);
+    let gone = "0123456789012345678901234567890123456789".to_owned();
+    let asked = [&gone, &head].map(|hash| CommitId::parse(hash).unwrap());
+    let named = commits_named(&repo.root, &asked).unwrap();
+    let [only] = named.as_slice() else {
+        panic!("{named:?}");
+    };
+    assert_eq!((&only.hash, only.subject.as_str()), (&head, "A picture"));
+    let second = repo.git(&["show", "-s", "--format=%ct", "HEAD"]);
+    assert_eq!(only.at.timestamp().to_string(), second);
+    assert_eq!(commits_named(&repo.root, &[]).unwrap(), []);
 }
 
 #[test]

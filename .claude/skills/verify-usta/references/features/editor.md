@@ -7,7 +7,7 @@ Files open in tabs beside the chat. The editor saves without spoiling the form o
 - `editor-open`: tabs that stand there after a restart.
 - `editor-save`: saves and keeps line ends, marks and rights.
 - `editor-unsaved`: unsaved text comes back after a restart or a crash.
-- `editor-past`: `Past versions of the file` brings an earlier text back.
+- `editor-past`: `Past versions of the file` brings an earlier text back; it is also in the menu of a file in the tree and of a tab.
 - `editor-two`: a second area beside the first.
 - `editor-find`: finds and replaces in the file.
 - `editor-lines`: moves, doubles, removes and comments lines, chooses the same words.
@@ -24,9 +24,11 @@ Files open in tabs beside the chat. The editor saves without spoiling the form o
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh editor`.
+
 Preconditions:
 
-- A real folder with `--data`. In the demo files are few and invented.
+- A real folder with `--data`; the picture makes one with `scripts/shots/ground/shop.sh`.
 
 Steps:
 
@@ -36,5 +38,5 @@ Steps:
 
 ## Gotchas
 
-- The editor has no item in the menu bar. `cmd-e`, the tree and the palette are the ways in.
+- `View` > `Code`, `cmd-e`, the tree and the palette are the ways in.
 - Only UTF-8 is written. Another encoding, a large file and a locked file open to be read, with the reason over the text.

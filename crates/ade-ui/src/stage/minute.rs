@@ -122,7 +122,7 @@ impl Stage {
         let cockpit = self.cockpit.read(cx);
         let known = cockpit.state().session(session);
         let view = known.and_then(|session| cockpit.git_of(session));
-        let made = view.map(|view| made_of(message, view.stat()));
+        let made = view.map(|view| made_of(message, view));
         let Some(minute) = &mut self.minute else {
             return;
         };

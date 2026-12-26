@@ -120,7 +120,7 @@ impl Welcome {
             .child(
                 div()
                     .pt(space::S4)
-                    .h(space::S4 + size::ROW_SM)
+                    .h(space::S4 + size::ROW_SM * 2.)
                     .children(self.below(now, told, cx)),
             );
         let key = ElementId::from((ElementId::from(ids::WELCOME_TITLE), told.title.clone()));

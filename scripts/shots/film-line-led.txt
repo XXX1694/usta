@@ -1,0 +1,19 @@
+# only 1440x900-ru
+# scene chat
+wait 800
+move 480 300
+record start @OUT@.mp4 crop=264,24,696,420
+wait 200
+move 448 52
+wait 500
+down 448 52
+wait 100
+move 420 52
+wait 350
+move 392 52
+wait 350
+move 361 52
+wait 500
+up 361 52
+wait 700
+record stop

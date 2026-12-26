@@ -17,10 +17,13 @@ impl CodePage {
         let is_in_three = self.lays_out_the_merge(document, window, cx);
         let who = self.who_changed(document, cx);
         let other = document.read(cx).merges_with().map(str::to_owned);
+        let names = other
+            .as_deref()
+            .map(|other| self.names_of_the_sides(other, cx));
         let who = other.or(who);
         let mut blocks = match is_in_three {
             true => Vec::new(),
-            false => sites::blocks(document, who.as_deref(), window, cx),
+            false => sites::blocks(document, who.as_deref(), names.as_ref(), window, cx),
         };
         if blocks.is_empty() && !is_in_three {
             blocks.extend(peek::peek(document, window, cx));

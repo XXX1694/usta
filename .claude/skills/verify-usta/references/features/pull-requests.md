@@ -6,6 +6,7 @@ From the form to the merge without leaving Changes: checks, their logs, comments
 
 - `pr-open`: a form with title, text, branch and draft.
 - `pr-checks`: the checks as a strip, a failed one unfolded with its error.
+- `pr-page`: the line with the count of files carries the external sign, a press opens the browser.
 - `pr-comments`: open comments, given to Claude as quotes.
 - `pr-give`: puts a log or a comment into the message box.
 - `pr-mend`: lets Claude fix the checks, up to three tries.
@@ -16,6 +17,7 @@ From the form to the merge without leaving Changes: checks, their logs, comments
 - `pr-gitlab`: merge requests of GitLab.
 - `pr-way-in`: without a sign-in or without `gh` leads in with one button.
 - `pr-take-along`: the question before a merge names open comments and commits that are only here, and `Add to the PR` takes them along.
+- `pr-taken-in`: after a merge the chat, and the foot of Changes under `Merged`, say that the project folder still has the old files, `Bring into the project` steps it forward (`id:session-take`, `id:changes-take`); loose files, own commits, another branch, or a file of yours that git ignores or was told not to see are told as the reason, the last two by name, and nothing is touched.
 
 ## How to get to it (user POV)
 
@@ -23,9 +25,11 @@ From the form to the merge without leaving Changes: checks, their logs, comments
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh pull-requests`.
+
 Preconditions:
 
-- Scenes `pr-form`, `pr-failed`, `pr-green`, `pr-talk`, `pr-merged`, `pr-mends`, `pr-stopped`, `pr-way-in`.
+- Scenes `pr-form`, `pr-failed`, `pr-green`, `pr-talk`, `pr-merged`, `saves-pr`, `pr-mends`, `pr-stopped`, `pr-way-in`.
 
 Steps:
 

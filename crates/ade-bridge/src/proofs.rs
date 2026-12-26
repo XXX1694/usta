@@ -14,7 +14,7 @@ use ade_core::{
 use ade_git::Checkpoints;
 use ade_project::OwnConfigs;
 use ade_project::safe::{private_folder, replace_as};
-pub use read::{latest_proof, proof_of_its_work};
+pub use read::{latest_proof, proof_of_its_work, proofs_of};
 use writes::{last_by_others, top_of, writes_of};
 
 const FOLDER: &str = "proofs";
@@ -313,6 +313,8 @@ mod tests {
         keep(&home, &proof).unwrap();
         let read = latest_proof(&home, session, &folder, &[]).unwrap();
         assert_eq!(read, proof, "nothing was touched");
+        assert_eq!(proofs_of(&home, session), [proof.clone()]);
+        assert!(proofs_of(&home, SessionId::new()).is_empty());
 
         proof.ended_at = Utc::now() - chrono::TimeDelta::seconds(60);
         keep(&home, &proof).unwrap();

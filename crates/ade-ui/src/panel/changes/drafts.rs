@@ -7,7 +7,7 @@ use gpui_kit::{App, Context, Window};
 
 use super::Target;
 use super::answers::Act;
-use crate::cockpit::{Cockpit, GitAction};
+use crate::cockpit::{Cockpit, GitAction, ToSave};
 use crate::panel::Panel;
 use crate::turning::Deed;
 
@@ -170,24 +170,36 @@ impl Panel {
             .update(cx, |message, cx| message.focus(window, cx));
     }
 
-    pub(super) fn commit_shown(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn commit_shown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let view = self.cockpit.read(cx);
         let shown = view.panel_session_in_sight();
         let shown = shown.filter(|session| view.has_edits(*session));
         if let Some(session) = shown.filter(|session| !view.git_busy(*session)) {
-            self.commit(session, cx);
+            self.commit(session, window, cx);
         }
     }
 
-    pub fn commit(&mut self, session: SessionId, cx: &mut Context<Self>) {
+    pub fn commit(&mut self, session: SessionId, window: &mut Window, cx: &mut Context<Self>) {
         let written = self.review.message.read(cx).value().to_string();
         let Some(message) = self.commit_message(cx) else {
             return;
         };
+        self.saves_first(session, window, cx, move |panel, saved, cx| {
+            panel.commits(session, (message, written), saved, cx);
+        });
+    }
+
+    fn commits(
+        &mut self,
+        session: SessionId,
+        (message, written): (String, String),
+        saved: Option<ToSave>,
+        cx: &mut Context<Self>,
+    ) {
         let told = (Act::Commit, Deed::COMMIT, self.ground_of_commit(cx));
         let named = message.lines().next().unwrap_or_default().to_owned();
         let does = |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
-            cockpit.git_act(session, GitAction::Commit(message), cx)
+            cockpit.git_act_on_saved(session, GitAction::Commit(message), saved, cx)
         };
         let started = self.act_and_answer(session, told, does, cx);
         if started {

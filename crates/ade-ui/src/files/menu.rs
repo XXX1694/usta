@@ -5,8 +5,18 @@ use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::{App, ClipboardItem, Context, Entity, Window};
 
 use super::Files;
+use crate::editor::page::leaving;
 use crate::editor::page::outside::{self, opens_outside};
 use crate::outside::Outside;
+
+pub(crate) fn past_versions(path: &Path) -> PopupMenuItem {
+    let path = path.to_owned();
+    PopupMenuItem::new(say::commands::past_versions()).on_click(move |_, window, cx| {
+        if let Some(page) = leaving::page(cx) {
+            page.update(cx, |page, cx| page.shows_past_of_a_file(&path, window, cx));
+        }
+    })
+}
 
 fn programs(menu: PopupMenu, path: &Path, cx: &App) -> PopupMenu {
     let entry = |label: &'static str, with: Option<Outside>| {
@@ -56,6 +66,7 @@ pub(super) fn menu(
                     let path = path.clone();
                     move |menu, _, cx| programs(menu, &path, cx)
                 })
+                .item(past_versions(&path))
                 .separator(),
         };
         menu.item(entry(say::code::new_file(), new_file))

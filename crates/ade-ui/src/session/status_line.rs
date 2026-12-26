@@ -1,4 +1,5 @@
 mod looks;
+mod taking;
 
 use std::time::Instant;
 
@@ -48,7 +49,8 @@ impl SessionView {
         let awaited = self.cockpit.read(cx).awaited();
         let counted = awaited.map(|awaited| awaited.of_claude());
         let shown = self.sign_now(session, cx);
-        let at_work = thinking::thinking_bar(session, elapsed, counted, shown, sheet, cx);
+        let said = (counted, self.step_beside(session, cx));
+        let at_work = thinking::thinking_bar(session, elapsed, said, shown, sheet, cx);
         let notice = self.notice(session, sheet, cx);
         let along = match &notice {
             None => self
@@ -78,6 +80,7 @@ impl SessionView {
             .then(|| self.done(session, sheet, window, cx))
             .flatten();
         let looks = rests.then(|| self.looks_line(session, sheet, cx)).flatten();
+        let taking = self.taking_line(session, sheet, cx).filter(|_| rests);
         let broke = self.when_it_broke(session, rests, sheet, window, cx);
         let starts = matches!(quiet, Some(Line::Starting | Line::StillStarting(_)));
         if at_work.is_none() && !starts {
@@ -102,6 +105,7 @@ impl SessionView {
                     .children(quiet)
                     .children(done)
                     .children(looks)
+                    .children(taking)
                     .children(broke),
             )
             .children(jump::jump(self, cx))
@@ -129,7 +133,13 @@ impl SessionView {
         window: &Window,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
-        let timeline = self.cockpit.read(cx).state().timeline(session.id)?;
+        let view = self.cockpit.read(cx);
+        if view.asks_at_rest(session.id) {
+            let lid = self.lid_now(session.id, window, cx);
+            let told = (say::signal::asks_you(), None);
+            return Some(thinking::waiting_line(session, (told, lid), sheet, cx));
+        }
+        let timeline = view.state().timeline(session.id)?;
         let asked = match timeline.awaiting_user()? {
             TimelineItem::Permission(asked) | TimelineItem::Question(asked) => asked.started_at,
             _ => return None,
@@ -139,7 +149,8 @@ impl SessionView {
             self.keep_the_clock(cx);
         }
         let lid = self.lid_now(session.id, window, cx);
-        Some(thinking::waiting_line(session, (waited, lid), sheet, cx))
+        let told = (say::status::waits_for_you(), Some(waited));
+        Some(thinking::waiting_line(session, (told, lid), sheet, cx))
     }
 
     fn quiet_line(&self, session: &TaskSession, line: &Line, cx: &Context<Self>) -> AnyElement {

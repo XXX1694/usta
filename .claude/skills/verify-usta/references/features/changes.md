@@ -23,6 +23,8 @@ The panel shows what differs from the last commit, whoever changed it: files, li
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh changes`.
+
 Preconditions:
 
 - Scene `chat`. For real files `--data` and a git project of one's own making.

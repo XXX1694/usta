@@ -151,7 +151,7 @@ fn nobody_to_ask_leaves_what_is_known_to_the_button(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_switch_in_settings_gives_the_button_back(cx: &mut TestAppContext) {
     let (_shell, cx) = at_home(cx);
-    cx.simulate_resize(size(px(1440.), px(2600.)));
+    cx.simulate_resize(size(px(1440.), px(2800.)));
     click(ids::BAR_SETTINGS, cx);
     assert!(shows(cx, ids::SETTINGS_UPDATES_ITSELF));
     click(ids::SETTINGS_UPDATES_ITSELF, cx);

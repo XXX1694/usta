@@ -15,6 +15,8 @@ The person and an agent write in the same files. The editor follows the agent, j
 
 ## Driving it with the driver
 
+No picture: it needs a live agent that writes while the person is in the file; the tests pretend one.
+
 Preconditions:
 
 - A real session in a project with `--data`. The tests pretend the agent: `editor_follow.rs`, `editor_race.rs`, `editor_clash.rs`.

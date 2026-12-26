@@ -2,7 +2,7 @@ name: again
 
 on:
   workflow_run:
-    workflows: [check, dmg]
+    workflows: [check, dmg, person]
     types: [completed]
 
 permissions:

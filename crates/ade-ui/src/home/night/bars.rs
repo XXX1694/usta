@@ -6,6 +6,7 @@ use gpui_kit::{AnyElement, App, Div, Hsla, div, relative};
 use super::super::leaf::Leaf;
 use super::rung::{Rung, Stands};
 use super::scale::Part;
+use crate::closed;
 use crate::fill;
 use crate::look::ActiveLook as _;
 use crate::theme::layout;
@@ -93,7 +94,10 @@ impl Rung {
             .relative()
             .h_full()
             .children(self.ground(cx))
-            .children(self.drawn_runs(cx));
+            .children(match closed::Part::Line.is_open() {
+                true => self.drawn_line(cx),
+                false => self.drawn_runs(cx),
+            });
         match self.leaf {
             Leaf::Annotated => column.flex_1(),
             Leaf::Plain => column.flex_none().w(night::SCALE_NARROW),

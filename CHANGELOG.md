@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.11.0-beta, 26 December 2026
+
+- **The line of work.** A chat is one line under its head: every request is a dot, and its shape says what came of it. Point at it to read the request, click to go there, hold and lead to walk through the whole talk.
+- **"Asks you" is not "Ready".** An agent that ends its answer with a question stands among those that wait.
+- **Nothing gets lost at a commit or a merge.** Text that is not saved goes into the commit, and before you take a side in a conflict Usta says which lines go.
+- **What was merged comes home.** One press brings it into the folder of the project.
+- **Checked and not sent** work has `Push` on its row of Home.
+
+### Added
+
+- The line of work, also on Home in place of "3/5", in the morning, in the search for what broke, and as "Edits of this request". ⌥⌘↑ and ⌥⌘↓ go from request to request. The line is one stop of the keyboard, and VoiceOver reads each request with what came of it.
+- After a pull request is merged, the chat and the end of the road in Changes offer "Bring into the project". The project folder gets what was merged, or says why it stays as it is. A file that only you have is never replaced: it is named, and nothing is touched.
+- "Code" in the View menu. "Past versions of the file" in the menu of a file, and formatting on save in Settings.
+- A request to install something says what will be downloaded, where it goes, and that you may refuse it. A command that is not understood to the last word gets no such sentence.
+- A task can be put on for the night with one click in its form.
+
+### Changed
+
+- An agent that ends its answer with a question no longer looks finished: the list, Home, the bar, the chat and ⌘⇧A say "Asks you".
+- The pinned row of the steps is gone from the chat: the plan is in the line.
+- When a file of the folder has text that is not saved, Commit is called "Save and commit" and does both, "Finish the merge" too. Before a push, a pull request and a merge one line names the file and offers Save.
+- Before you take a side in a conflict, one line at the buttons says how many lines go and which.
+- In a conflict with what is on GitHub the two sides are called "On this Mac" and "On GitHub", in a narrow window too.
+- Home names checked work that was not sent, and `Push` on its row opens the way to send it.
+- "Files" on Home opens the folder of the project, not the copy of the last session. A file opened from a copy says which worktree it stands in.
+- Two files of one name are told apart by the task of their working copy, not by `slot-1`.
+- Hover the context, the limits and the model line to learn what they are. The sign-in step says what its button does.
+
+### Fixed
+
+- A session row keeps working until the verdict on its turn is there, so "not checked" no longer flashes before "tests passed".
+- "Tests passed" stands at the commit of the session only. A commit you make afterwards from its panel is not called the work of the agent.
+- A commit no longer takes a file from the disk while other text stands on the screen. What you save with ⌘S after a file of a merge was settled goes into the merge.
+- After a restart Usta knows whose changes are not committed without opening the sessions: the figures and Review stay on Home.
+- A working copy held by a session that only answered no longer makes the next session fail.
+- In a narrow window the bar over a conflict no longer writes its words one letter under the other.
+- After an edit is undone, the queue on Home says "not checked", like the rest of the window.
+- The count over the list of commits is the count of the list, and a line with the files of a pull request shows that it opens in the browser.
+- A web page that an agent opens no longer waits for the keychain of the Mac: the Chrome of Usta has a profile of its own and never asks for it.
+- VoiceOver reads the words of a mistake that a language server found.
+
 ## 0.10.0-beta, 26 December 2026
 
 - **Answer from your phone.** Send a session to the phone with a code to scan, and its questions reach you away from the Mac.

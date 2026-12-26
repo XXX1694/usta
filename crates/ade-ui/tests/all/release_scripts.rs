@@ -3,7 +3,7 @@ use std::path::Path;
 use std::process::Command;
 
 use crate::script::script;
-use crate::support::release_yard::{Yard, a_yard_with_a_tag, checked};
+use crate::support::release_yard::{Yard, a_yard_with_a_tag, checked, walked};
 
 #[test]
 fn a_tag_of_this_version_with_a_new_number_goes_out() {
@@ -106,6 +106,8 @@ fn a_release_from_this_mac_needs_a_green_check_of_its_commit() {
     checked(&yard, "failed");
     refuses("scripts/check.sh is not green on this commit");
     checked(&yard, "passed");
+    refuses("nobody walked this commit");
+    fs::write(yard.path("bin/gh.walked"), "33\n").unwrap();
     fs::write(yard.path("new.txt"), "not committed").unwrap();
     refuses("there are uncommitted changes");
 }
@@ -114,6 +116,7 @@ fn a_release_from_this_mac_needs_a_green_check_of_its_commit() {
 fn a_release_from_this_mac_carries_the_number_of_its_tag() {
     let yard = a_yard_with_a_tag();
     checked(&yard, "passed");
+    walked(&yard);
     let told = yard.run("publish.sh", &["v0.5.0-beta.28"]);
     assert!(told.status.success(), "{told:?}");
     let image = fs::read_to_string(yard.path("target/bundle/Usta.dmg")).unwrap();
@@ -159,6 +162,7 @@ fn what_changed_while_the_image_was_made_stops_the_release() {
     ] {
         let yard = a_yard_with_a_tag();
         checked(&yard, "passed");
+        walked(&yard);
         fs::write(yard.path("bin/gh.tags"), "v0.5.0-beta.27\n").unwrap();
         fs::write(yard.path("bin/meanwhile"), meanwhile).unwrap();
         let told = yard.run("publish.sh", &["v0.5.0-beta.28"]);

@@ -1,0 +1,6 @@
+# ground shop
+key ctrl-`
+wait 3000
+type git status
+key enter
+wait 2500

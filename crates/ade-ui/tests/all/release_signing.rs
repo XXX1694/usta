@@ -3,7 +3,7 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 use crate::script::script;
-use crate::support::release_yard::{Yard, a_yard_with_a_tag, checked};
+use crate::support::release_yard::{Yard, a_yard_with_a_tag, checked, walked};
 
 const KEYS: &str = r#"  1) 11AA "Apple Development: Somebody (AAAAAAAAAA)"
   2) 22BB "Developer ID Application: Somebody (BBBBBBBBBB)"
@@ -14,6 +14,7 @@ const KEYS: &str = r#"  1) 11AA "Apple Development: Somebody (AAAAAAAAAA)"
 fn a_release_from_this_mac_is_signed_and_told_to_apple_when_both_are_there() {
     let yard = a_yard_with_a_tag();
     checked(&yard, "passed");
+    walked(&yard);
     fs::write(yard.path("bin/security.keys"), KEYS).unwrap();
     let identity = |yard: &Yard| {
         let told = yard.run("release/identity.sh", &[]);
@@ -187,16 +188,30 @@ fn what_github_built_and_checked_is_signed_here_and_goes_out() {
     refuses("GitHub has not built an image for it");
     github("made", "22\n");
     refuses("GitHub has no green check of ");
-    github("parts", "success\nfailure\nsuccess\n");
+    github("parts", "lint success\ncrates failure\nwindow success\n");
     refuses("GitHub has no green check of ");
-    github("parts", "success\nsuccess\nsuccess\n");
+    github("parts", "lint success\ncrates success\n");
+    refuses("GitHub has no green check of ");
+    github(
+        "parts",
+        "lint success\ncrates success\nwindow success\nquick failure\n",
+    );
+    refuses("GitHub has no green check of ");
+    github("parts", "lint success\ncrates success\nwindow success\n");
+    refuses("nobody walked ");
+    github("walk", "failure\n");
+    refuses("nobody walked ");
+    github("walk", "success\n");
     refuses("the image of GitHub is not there yet (it is being built)");
+    github("walk", "");
     github("parts", "");
     github("green", "11\n");
     refuses("GitHub has no green check of ");
     github("passed", "crates window\n");
     refuses("GitHub has no green check of ");
     github("passed", "crates lint window\n");
+    refuses("nobody walked ");
+    github("walked", "33\n");
     refuses("the image of GitHub is not there yet (it is being built)");
     github("ended", "failure\n");
     refuses("the image of GitHub is not there yet (failure)");

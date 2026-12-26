@@ -1,0 +1,6 @@
+# scene parted
+wait 1500
+key cmd-shift-g
+wait 1200
+click id:changes-conflicts
+wait 1800

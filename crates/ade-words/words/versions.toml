@@ -71,6 +71,14 @@ ru = "Docker, серверы и логи"
 en = "Other agents have a chat too"
 ru = "Чат и для других агентов"
 
+[asks_you]
+en = "A question is not “Ready”: it says Asks you"
+ru = "Вопрос больше не «Готово»: «Спрашивает вас»"
+
+[nothing_lost]
+en = "A commit and a merge lose no text"
+ru = "Коммит и слияние не теряют текст"
+
 [not_tried]
 en = "Not tried yet with a real phone or a real Gemini: tell us"
 ru = "С настоящим телефоном и Gemini ещё не пробовали: скажите нам"

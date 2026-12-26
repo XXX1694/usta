@@ -238,6 +238,12 @@ impl Proof {
         which(&standing.names_that_fell(&standing.names_that_hold()))
     }
 
+    pub(super) fn checks_said(&self) -> Option<String> {
+        let standing = self.standing();
+        let holding = standing.names_that_hold();
+        failed(&standing.names_that_fell(&holding)).or_else(|| passed(&holding))
+    }
+
     pub fn evidence(&self) -> Option<Evidence> {
         if self.changes.is_empty() {
             return None;

@@ -16,6 +16,8 @@ Two sessions of one project no longer spoil each other's data: every worktree ge
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh own-databases`.
+
 Preconditions:
 
 - Docker with a service of the compose file, or a SQLite file that git ignores.

@@ -1,0 +1,9 @@
+# scene asks
+wait 500
+key cmd-l
+wait 200
+type The first one
+key enter
+wait 300
+key cmd-shift-h
+wait 700

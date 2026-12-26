@@ -38,12 +38,14 @@ mod history;
 mod keeping;
 mod kit;
 mod knowledge;
+mod known;
 mod lacks;
 mod left_open;
 mod link;
 mod manage;
 mod navigation;
 mod notes;
+mod of_request;
 mod outlived;
 mod own_words;
 mod pages;
@@ -64,6 +66,7 @@ mod rules;
 mod run;
 mod server;
 mod services;
+mod settling;
 mod setup;
 mod sharing;
 mod side;
@@ -77,10 +80,12 @@ mod start;
 mod state;
 mod steady;
 mod stumble;
+mod taking;
 mod teams;
 mod trouble;
 mod undo;
 mod unopened;
+mod unsaved;
 mod unsent;
 mod variants;
 mod waits;
@@ -88,16 +93,14 @@ mod ways;
 mod whereabouts;
 mod why;
 mod wiped;
+mod worklines;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_bridge::{Health, Installer};
-use ade_core::{
-    AgentKind, BusSubscription, EventBus, Project, ProjectId, SessionId, Store, Surface,
-    TaskSession, time, title_of,
-};
+use ade_core::{BusSubscription, EventBus, ProjectId, SessionId, Store, Surface, time};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, FocusHandle, Subscription, Task};
 
@@ -130,6 +133,7 @@ pub use knowledge::{Looked, Person};
 pub use link::SendBlock;
 pub use manage::{Ending, given_name};
 pub use navigation::{Chapter, PanelTab};
+pub use of_request::{OfRequest, Read};
 pub use pages::Back;
 pub use pair::Half;
 pub(crate) use queue_acts::why_refused;
@@ -151,8 +155,10 @@ pub(crate) use stand_in::{pretended, pretended_merge};
 pub use start::Link;
 pub(crate) use state::own_words::is_said_by_usta;
 pub use state::{Change, CockpitState, rests};
+pub use taking::Taking;
 pub(crate) use teams::Awaited;
 pub use trouble::Trouble;
+pub(crate) use unsaved::{ToSave, unsaved_told};
 pub use variants::{Before, Lacks};
 pub(crate) use waits::{PanelStood, Place};
 pub use ways::{Ways, lead, name_of, none_worked};
@@ -211,6 +217,8 @@ pub struct Cockpit {
     page_focus: FocusHandle,
     turns: Turns,
     lines: Lines,
+    worklines: worklines::Worklines,
+    of_requests: of_request::OfRequests,
     resync: history::Resync,
     search: spoken::Search,
     pages: pages::Pages,
@@ -219,6 +227,7 @@ pub struct Cockpit {
     links: link::AgentLinks,
     repairs: repair::Repairs,
     kept: unsent::Kept,
+    settling: settling::Settling,
     keeping: keeping::Keeping,
     setups: setup::Setups,
     gits: git::Gits,
@@ -251,6 +260,7 @@ pub struct Cockpit {
     at_the_host: queued::AtTheHost,
     phones: phone::Phones,
     side_talks: side_talk::SideTalks,
+    takings: taking::Takings,
     _pump: Option<Task<()>>,
     _events: [Subscription; 3],
 }
@@ -273,6 +283,7 @@ impl Cockpit {
         let services = services::Services::beside(&terminals, cx);
         let desk = cx.new(|_| Desk::default());
         cx.subscribe(&desk, Self::compare_what_ended).detach();
+        cx.subscribe_self(Self::a_line_hears).detach();
         Self {
             state: CockpitState::since(time::now()),
             bus,
@@ -307,6 +318,8 @@ impl Cockpit {
             page_focus: cx.focus_handle(),
             turns: Turns::default(),
             lines: Lines::default(),
+            worklines: worklines::Worklines::default(),
+            of_requests: of_request::OfRequests::default(),
             resync: history::Resync::default(),
             search: spoken::Search::default(),
             pages: pages::Pages::default(),
@@ -315,6 +328,7 @@ impl Cockpit {
             links: link::AgentLinks::default(),
             repairs: repair::Repairs::default(),
             kept: unsent::Kept::default(),
+            settling: settling::Settling::default(),
             keeping: keeping::Keeping::default(),
             setups: setup::Setups::default(),
             gits: git::Gits::default(),
@@ -347,6 +361,7 @@ impl Cockpit {
             at_the_host: queued::AtTheHost::default(),
             phones: phone::Phones::default(),
             side_talks: side_talk::SideTalks::default(),
+            takings: taking::Takings::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [
                 terminal_events,
@@ -355,6 +370,9 @@ impl Cockpit {
                     this.keep_up_with_the_prs(cx);
                     this.lines.forget();
                     this.sees_what_fell();
+                    this.sees_who_asks();
+                    this.looks_at_the_project_after_a_merge(cx);
+                    this.the_lines_learn_the_proofs();
                 }),
                 setups,
             ],
@@ -368,63 +386,5 @@ impl Cockpit {
     pub fn use_person(&mut self, person: Option<Person>) {
         self.person = person;
         self.lends_the_rulebook();
-    }
-
-    pub fn terminals(&self) -> &Entity<Terminals> {
-        &self.terminals
-    }
-
-    pub fn availability(&self, agent: AgentKind) -> Availability {
-        match agent {
-            AgentKind::Claude => self.claude_availability(),
-            AgentKind::Codex => self.codex,
-            AgentKind::Shell | AgentKind::Acp => Availability::Found,
-        }
-    }
-
-    pub fn state(&self) -> &CockpitState {
-        &self.state
-    }
-
-    pub fn view(&self) -> CenterView {
-        self.view
-    }
-
-    pub fn selected(&self) -> Option<SessionId> {
-        self.selected
-    }
-
-    pub fn selected_session(&self) -> Option<&Arc<TaskSession>> {
-        self.selected.and_then(|id| self.state.session(id))
-    }
-
-    pub fn selected_project(&self) -> Option<&Arc<Project>> {
-        self.selected_session()
-            .and_then(|session| self.state.project_of(session))
-    }
-
-    pub(crate) fn last_request(&self, session: &TaskSession) -> Option<String> {
-        let timeline = self.state.timeline(session.id)?;
-        let asked = self.turns.last_request(session.id, timeline)?;
-        let is_the_name = title_of(&asked).as_deref() == Some(&*session.title);
-        (!is_the_name).then_some(asked)
-    }
-
-    pub(crate) fn has_edited(&self, session: &TaskSession) -> Option<bool> {
-        let timeline = self.state.timeline(session.id);
-        let timeline = timeline.filter(|_| session.talks_in_the_chat())?;
-        Some(self.turns.has_edited(session.id, timeline))
-    }
-
-    pub(crate) fn turns(&self) -> &Turns {
-        &self.turns
-    }
-
-    pub(crate) fn lines(&self) -> &Lines {
-        &self.lines
-    }
-
-    pub fn skipped_events(&self) -> u64 {
-        self.skipped
     }
 }

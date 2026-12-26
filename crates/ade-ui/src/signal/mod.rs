@@ -1,7 +1,9 @@
 mod around;
+mod checked;
 mod closing;
 mod known;
 mod line;
+mod question;
 mod told;
 mod turn;
 
@@ -17,6 +19,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, Hsla, SharedString, TestSupportExt, div};
 
 pub use around::Around;
+pub(crate) use checked::{came_of_the_turn, judged};
 pub(crate) use known::Lines;
 pub use line::{Line, Sign, line};
 pub use told::{Told, changed};

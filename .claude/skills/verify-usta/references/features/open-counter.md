@@ -15,6 +15,8 @@ Usta counts one thing, how many people use it, says so first and can be switched
 
 ## Driving it with the driver
 
+No picture: a build that Usta has not signed never counts and shows nothing of it.
+
 Preconditions:
 
 - A build that Usta has not signed never counts and shows nothing of it.

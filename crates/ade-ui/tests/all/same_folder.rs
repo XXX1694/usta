@@ -7,10 +7,10 @@ use ade_core::{
     AgentStatus, BusEvent, Ended, GateStatus, Project, Proof, ProvenChange, TaskSession, Tone,
     TraceEvent, TraceKind, TracePayload, time,
 };
-use ade_ui::cockpit::{Cockpit, PanelTab};
+use ade_ui::cockpit::{Cockpit, GitAction, PanelTab};
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
 
 use crate::support::repo::Repo;
 use crate::support::wakeups::live_for;
@@ -26,6 +26,25 @@ struct Desk<'a> {
     project: Project,
     sessions: [TaskSession; 2],
     cx: &'a mut VisualTestContext,
+}
+
+pub fn passed(session: &TaskSession, repo: &Repo, file: &str) -> Proof {
+    let mut proof = Proof::begins(session.id, "Add raf", time::now());
+    proof.changes.push(ProvenChange {
+        path: file.to_owned(),
+        added: 1,
+        removed: 0,
+    });
+    let passed = trace(session, TraceKind::GateCheck, "tests").with_payload(TracePayload::Gate {
+        check: "tests".to_owned(),
+        command: "npm test".to_owned(),
+        status: GateStatus::Passed,
+        output: String::new(),
+        ended: Some(Ended::Passed),
+    });
+    proof.hear(&passed.finished());
+    proof.head = Some(repo.git(&["rev-parse", "HEAD"]).trim().to_owned());
+    proof
 }
 
 fn label(cx: &mut VisualTestContext, id: &'static str) -> Option<String> {
@@ -106,23 +125,7 @@ impl Desk<'_> {
     }
 
     fn checks(&mut self, who: usize) -> Proof {
-        let session = &self.sessions[who];
-        let mut proof = Proof::begins(session.id, "Add raf", time::now());
-        proof.changes.push(ProvenChange {
-            path: MENU.to_owned(),
-            added: 1,
-            removed: 0,
-        });
-        let passed =
-            trace(session, TraceKind::GateCheck, "tests").with_payload(TracePayload::Gate {
-                check: "tests".to_owned(),
-                command: "npm test".to_owned(),
-                status: GateStatus::Passed,
-                output: String::new(),
-                ended: Some(Ended::Passed),
-            });
-        proof.hear(&passed.finished());
-        proof.head = Some(self.repo.git(&["rev-parse", "HEAD"]).trim().to_owned());
+        let proof = passed(&self.sessions[who], &self.repo, MENU);
         let told = BusEvent::Proof(Arc::new(proof.clone()));
         feed(&self.shell, self.cx, vec![told]);
         proof
@@ -133,6 +136,33 @@ impl Desk<'_> {
         self.view
             .update(self.cx, |view, cx| view.show_panel(PanelTab::Changes, cx));
         live_for(UNFOLDED, self.cx);
+    }
+
+    fn commits_from_the_panel(&mut self, message: &str) {
+        let (view, id) = (self.view.clone(), self.sessions[0].id);
+        self.view.update(self.cx, |view, cx| {
+            assert!(view.git_act(id, GitAction::Commit(message.to_owned()), cx));
+        });
+        wait_until(self.cx, "the commit", |cx| {
+            view.read_with(cx, |view, _| {
+                let git = view.git_of(view.state().session(id).unwrap());
+                let newest = git.and_then(|git| git.made.first());
+                newest.is_some_and(|made| made.subject == message)
+            })
+        });
+        live_for(UNFOLDED, self.cx);
+    }
+
+    fn hands_in_and_goes_on_by_hand(&mut self) {
+        self.edits(0, "espresso\nlatte\nraf\n");
+        self.checks(0);
+        self.opens_the_changes(0);
+        self.commits_from_the_panel("Add raf");
+        let told = label(self.cx, ids::CHANGES_PROOF);
+        assert_eq!(told.as_deref(), Some("Tests passed."));
+        self.repo.write(MENU, "espresso\nlatte\nraf by hand\n");
+        self.sees_files(1);
+        self.commits_from_the_panel("Raise the raf by hand");
     }
 
     fn neighbour(&mut self) -> Option<String> {
@@ -193,6 +223,39 @@ fn what_came_after_the_commit_is_not_said_to_be_checked(cx: &mut TestAppContext)
     assert_eq!(of_the_session.line, "Tests passed.");
 }
 
+#[gpui_kit::test]
+fn a_commit_of_a_person_takes_no_word_from_the_session(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    desk.hands_in_and_goes_on_by_hand();
+    assert!(label(desk.cx, ids::CHANGES_REVIEW).is_some());
+    assert_eq!(
+        label(desk.cx, ids::CHANGES_PROOF),
+        None,
+        "nobody checked it"
+    );
+}
+
+#[gpui_kit::test]
+fn the_word_about_the_tests_stands_at_the_commit_of_the_session(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    desk.repo.git(&["switch", "--quiet", "-c", "raf"]);
+    desk.hands_in_and_goes_on_by_hand();
+    let short = |at: &str, desk: &Desk<'_>| {
+        let hash = desk.repo.git(&["rev-parse", at]);
+        hash[..7].to_owned()
+    };
+    let (by_hand, own) = (short("HEAD", &desk), short("HEAD~1", &desk));
+    let tops = desk.cx.update(|window, _| {
+        let top = |id: ElementId| window.find(id).bounds().top();
+        [
+            top(ids::commit_made(&by_hand)),
+            top(ids::CHANGES_PROOF.into()),
+            top(ids::commit_made(&own)),
+        ]
+    });
+    assert!(tops.is_sorted(), "{tops:?}");
+}
+
 fn keeps(home: &Path, proof: &Proof) {
     let pages = home.join("proofs").join(proof.session_id.to_string());
     fs::create_dir_all(&pages).unwrap();
@@ -224,4 +287,32 @@ fn who_changes_files_by_commands_only_does_not_vouch_for_what_came_after(cx: &mu
         "the proof to be known as one of its commit",
         |cx| proof_over_the_files(cx).is_none(),
     );
+}
+
+#[gpui_kit::test]
+fn over_a_text_that_is_not_saved_nothing_is_said_to_be_checked(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    desk.edits(0, "espresso\nlatte\nraf\n");
+    desk.checks(0);
+    desk.opens_the_changes(0);
+    assert!(proof_over_the_files(desk.cx).is_some());
+
+    let file = desk.repo.root.join(MENU);
+    desk.view
+        .update(desk.cx, |view, cx| view.open_at(file, None, cx));
+    let page = desk
+        .shell
+        .read_with(desk.cx, |shell, _| shell.code().clone());
+    wait_until(desk.cx, "the file to be read", |cx| {
+        page.read_with(cx, |page, cx| {
+            page.front()
+                .is_some_and(|front| front.read(cx).field().is_some())
+        })
+    });
+    frame(desk.cx);
+    desk.cx.simulate_input("mine ");
+    desk.view
+        .update(desk.cx, |view, cx| view.show_panel(PanelTab::Changes, cx));
+    live_for(UNFOLDED, desk.cx);
+    assert_eq!(proof_over_the_files(desk.cx), None);
 }

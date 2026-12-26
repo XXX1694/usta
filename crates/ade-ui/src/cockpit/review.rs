@@ -9,8 +9,9 @@ use gpui_kit::{AppContext as _, Context, Task, Window};
 
 use super::at_work::GitWork;
 use super::outlived::Mark;
+use super::unsaved::ToSave;
 use super::{Change, Cockpit, PanelTab};
-use crate::fault::{Doing, Fault};
+use crate::fault::{Doing, Fault, about_git};
 use crate::terminals::PUSH_TAB;
 use perform::perform;
 
@@ -174,6 +175,16 @@ impl Cockpit {
         action: GitAction,
         cx: &mut Context<Self>,
     ) -> bool {
+        self.git_act_on_saved(session, action, None, cx)
+    }
+
+    pub(crate) fn git_act_on_saved(
+        &mut self,
+        session: SessionId,
+        action: GitAction,
+        saved: Option<ToSave>,
+        cx: &mut Context<Self>,
+    ) -> bool {
         if self.pretends(session, &action, cx) {
             return true;
         }
@@ -188,11 +199,22 @@ impl Cockpit {
         let doing = Doing {
             root: root.clone(),
             session: Some(session),
-            action: None,
+            action: Some(action.clone()),
         };
-        let job = cx.background_spawn(async move { perform(&doing, action, &seen) });
+        let is_its_own = self.has_work_to_commit(session);
+        let job = cx.background_spawn(async move {
+            let Some(saved) = saved else {
+                return perform(&doing, action, &seen);
+            };
+            let seen = saved.as_saved();
+            let seen = seen.map_err(|error| Box::new(about_git(&error, &doing)))?;
+            perform(&doing, action, &seen)
+        });
         cx.spawn(async move |this, cx| {
-            let done = job.await;
+            let mut done = job.await;
+            if let Ok(done) = &mut done {
+                done.made.take_if(|_| !is_its_own);
+            }
             this.update(cx, |this, cx| this.git_done(session, &root, done, cx))
                 .ok();
         })

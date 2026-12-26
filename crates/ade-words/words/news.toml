@@ -110,6 +110,14 @@ ru = "Обновления приходят сами"
 en = "Close it, open it, it is new"
 ru = "Закрыли, открыли, уже новая"
 
+[line]
+en = "The line of work"
+ru = "Линия работы"
+
+[line_line]
+en = "Every request is a dot on it"
+ru = "Каждая просьба это точка"
+
 [phone]
 en = "Answer from your phone"
 ru = "Ответ с телефона"

@@ -22,6 +22,7 @@ pub const BAR_POPOVER: &str = "bar-popover";
 pub const BAR_COMPACT: &str = "bar-compact";
 pub const BAR_ADD_CHECKS: &str = "bar-add-checks";
 pub const SETTINGS_BAR: &str = "settings-bar";
+pub const SETTINGS_FORM_ON_SAVE: &str = "settings-form-on-save";
 
 pub fn bar_figure(cell: &'static str, place: &str) -> ElementId {
     scoped(cell, place.to_owned())

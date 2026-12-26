@@ -178,12 +178,14 @@ impl Cockpit {
     }
 
     fn who_changes(&self, root: &Path, files: &[Met]) -> Option<SessionId> {
-        let has_changed = |session: &TaskSession| {
-            let mut paths = files.iter().map(|met| root.join(&met.path));
-            paths.any(|path| self.sharing.has_edited(session.id, &path))
+        let paths: Vec<PathBuf> = files.iter().map(|met| root.join(&met.path)).collect();
+        let edited = |session: &TaskSession| {
+            let stands = paths.iter();
+            let stands = stands.filter_map(|path| self.sharing.edited(session.id, path));
+            stands.max()
         };
         let there = self.who_is_in(root);
-        let there = there.max_by_key(|session| (has_changed(session), session.updated_at));
+        let there = there.max_by_key(|session| (edited(session), session.updated_at));
         there.map(|session| session.id)
     }
 

@@ -100,7 +100,7 @@ fn does_now(session: &TaskSession) -> Option<String> {
 pub(super) fn thinking_bar(
     session: &TaskSession,
     elapsed: Duration,
-    counted: Option<String>,
+    (counted, step): (Option<String>, Option<SharedString>),
     shown: Shown,
     sheet: Sheet,
     cx: &App,
@@ -148,6 +148,14 @@ pub(super) fn thinking_bar(
                     .child(clock),
             )
         })
+        .children(step.map(|step| {
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_color(fill::idle(cx))
+                .child(step)
+        }))
         .aria_label(label)
         .test_support();
     Some(sheet.row(beside, line).into_any_element())
@@ -155,7 +163,7 @@ pub(super) fn thinking_bar(
 
 pub(super) fn waiting_line(
     session: &TaskSession,
-    (waited, lid): (Duration, f32),
+    ((told, waited), lid): ((&'static str, Option<Duration>), f32),
     sheet: Sheet,
     cx: &App,
 ) -> AnyElement {
@@ -164,8 +172,8 @@ pub(super) fn waiting_line(
         .child(waiting_mark(session.agent, size::MARK.px(), lid, cx))
         .into_any_element();
     let (beside, inline) = sheet.placed(sign);
-    let told = say::status::waits_for_you();
-    let clock = SharedString::from(clock(waited));
+    let waited = waited.filter(|_| !cx.reduce_motion());
+    let clock = waited.map(|waited| SharedString::from(clock(waited)));
     let line = h_flex()
         .id(ids::SESSION_WAITS)
         .w_full()
@@ -175,7 +183,7 @@ pub(super) fn waiting_line(
         .text_color(cx.theme().muted_foreground)
         .children(inline)
         .child(div().min_w_0().truncate().child(told))
-        .when(!cx.reduce_motion(), |line| {
+        .when_some(clock, |line, clock| {
             line.child(
                 div()
                     .flex_none()

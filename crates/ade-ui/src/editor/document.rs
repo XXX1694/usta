@@ -197,6 +197,10 @@ impl Document {
         self.is_edited
     }
 
+    pub(super) fn is_being_read(&self) -> bool {
+        matches!(self.body, Body::Reading)
+    }
+
     pub fn is_only_read(&self) -> bool {
         self.page().is_some_and(|page| page.access != Access::Free)
     }

@@ -19,7 +19,7 @@ const FOLDERS_WITH_A_DOT: [&str; 10] = [
     "xcworkspace",
 ];
 const LONGEST_ENDING: usize = 5;
-const PLAIN: [&str; 44] = [
+pub(super) const PLAIN: [&str; 44] = [
     "-D",
     "--save-dev",
     "-S",
@@ -65,7 +65,7 @@ const PLAIN: [&str; 44] = [
     "-W",
     "-l",
 ];
-const VALUED: [&str; 39] = [
+pub(super) const VALUED: [&str; 39] = [
     "-F",
     "-C",
     "-c",

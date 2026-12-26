@@ -2,6 +2,7 @@ use std::path::{Component, Path};
 
 use ade_lsp::Weight;
 use ade_words as say;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, div};
@@ -46,6 +47,14 @@ pub(super) fn path(
             .child(div().truncate().child(name))
             .child(div().flex_none().child(BETWEEN))
     });
+    let copy = page.copy_that_holds(path, cx).map(|slot| {
+        let name = SharedString::from(say::session::worktree(slot));
+        h_flex()
+            .flex_none()
+            .gap(space::S1)
+            .child(div().child(name.clone()).test_text(name))
+            .child(BETWEEN)
+    });
     let is_the_agents = page.place_of_the_agent(cx) == Some(path);
     let follows = is_the_agents.then(|| page.label_of_following(cx)).flatten();
     let is_front = page.path_in_front() == Some(path);
@@ -64,6 +73,7 @@ pub(super) fn path(
         .overflow_hidden()
         .type_note()
         .text_color(fill::idle(cx))
+        .children(copy)
         .children(folders)
         .child(div().flex_none().text_color(ink).child(file))
         .child(div().flex_1())
