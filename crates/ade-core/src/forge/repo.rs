@@ -25,6 +25,13 @@ impl Kind {
             Kind::GitLab => "GitLab",
         }
     }
+
+    pub fn home(self) -> &'static str {
+        match self {
+            Kind::GitHub => GITHUB,
+            Kind::GitLab => GITLAB,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -81,6 +88,10 @@ impl Repo {
 
     pub fn page(&self) -> String {
         format!("{SECURE}{}/{}", self.domain, self.path)
+    }
+
+    pub fn is_on_a_server_of_its_own(&self) -> bool {
+        self.domain != self.kind.home()
     }
 
     pub fn is_home_of(&self, link: &str) -> bool {

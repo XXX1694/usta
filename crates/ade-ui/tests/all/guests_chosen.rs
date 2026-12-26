@@ -63,6 +63,10 @@ fn an_agent_that_is_not_here_is_told_with_its_command_and_looked_for_again(
     });
     frame(cx);
     assert_eq!(label(cx, ids::NEW_SESSION_AGENTS), "Gemini CLI");
+    assert_eq!(
+        label(cx, ids::NEW_SESSION_REMARK),
+        "Not tried yet with a real Gemini CLI: tell us"
+    );
     for of_claude in [
         ids::NEW_SESSION_MODE,
         ids::NEW_SESSION_MODEL,

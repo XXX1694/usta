@@ -216,6 +216,8 @@ ade-project/src/gates/
 ade-project/src/kit.rs
 # single texts
 {program} auth login --hostname {domain}
+{program} auth setup-git --hostname {domain}
+auth git-credential
 Usta
 Claude Code
 Codex

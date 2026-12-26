@@ -12,7 +12,7 @@ use crate::support::tour::{
     comes_in, controls, every_dialog, every_place, nameless, opens, places, told,
 };
 
-const MOST_STOPS: usize = 90;
+const MOST_STOPS: usize = 150;
 const MOST_ROWS: usize = 60;
 const MOST_IN_A_ROW: usize = 4;
 const WALKS: usize = 8;
@@ -71,6 +71,8 @@ fn stands_on(stop: &FocusHandle, cx: &mut VisualTestContext) {
 #[derive(Default)]
 struct Reached {
     stops: Vec<FocusHandle>,
+    unseen: Vec<FocusHandle>,
+    times_lost: usize,
     kinds: BTreeSet<String>,
     unnamed_stops: usize,
 }
@@ -83,17 +85,30 @@ impl Reached {
     }
 
     fn goes_round(&mut self, key: &str, cx: &mut VisualTestContext) {
+        let mut was_lost = false;
         for _ in 0..MOST_STOPS {
             press(cx, key);
             let here = self.looks(cx);
             let Some(stop) = here.stop else {
+                was_lost = true;
                 continue;
             };
+            let is_seen = !here.places.is_empty();
             if self.stops.contains(&stop) {
-                return;
+                let is_there = is_seen || self.unseen.contains(&stop);
+                if is_there && !was_lost {
+                    return;
+                }
+                self.times_lost += usize::from(!is_there);
+                was_lost = true;
+                continue;
+            }
+            was_lost = !is_seen;
+            if !is_seen {
+                self.unseen.push(stop.clone());
+                self.unnamed_stops += 1;
             }
             self.stops.push(stop);
-            self.unnamed_stops += usize::from(here.places.is_empty());
         }
     }
 
@@ -172,6 +187,10 @@ fn out_of_reach(cx: &mut VisualTestContext) -> Vec<String> {
             reached.unnamed_stops,
             blind.len()
         ));
+    }
+    if !missed.is_empty() {
+        let (stops, lost) = (reached.stops.len(), reached.times_lost);
+        missed.push(format!("after {stops} stops, {lost} of them went away"));
     }
     missed
 }

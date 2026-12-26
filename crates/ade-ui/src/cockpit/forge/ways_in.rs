@@ -29,9 +29,8 @@ impl Cockpit {
     }
 
     pub(crate) fn way_in_to_a(&self, kind: Kind) -> Option<WayIn> {
-        let mut known = self.forge.ways_in.0.iter();
-        let found = known.find(|((server, _), _)| *server == kind);
-        found.map(|(_, way)| *way)
+        let usual = (kind, kind.home().to_owned());
+        self.forge.ways_in.0.get(&usual).copied()
     }
 
     fn repo_with_something_to_open(&self, session: SessionId) -> Option<Repo> {

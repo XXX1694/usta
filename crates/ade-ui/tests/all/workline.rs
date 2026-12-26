@@ -194,12 +194,14 @@ fn the_hint_tells_the_request_and_its_facts(cx: &mut TestAppContext) {
     live_for(TOLD_AFTER, cx);
     frame(cx);
     let plate = bounds(cx, ids::LINE_TOLD).expect("the hint came");
-    let is_told = |cx: &mut VisualTestContext, words: &str| {
-        let inside = |text: &str| text.contains(words);
-        cx.update(|window, _| texts(window).iter().any(|text| inside(text.text())))
-    };
-    assert!(is_told(cx, "task 2"));
-    assert!(is_told(cx, "tests failed · 1 file +4 −1"));
+    let all = cx.update(|window, _| texts(window));
+    let told: Vec<String> = all.iter().map(|it| it.text().to_owned()).collect();
+    for words in ["task 2", "tests failed · 1 file +4 −1"] {
+        assert!(
+            told.iter().any(|it| it.contains(words)),
+            "{words}: {told:?}"
+        );
+    }
     let band = bounds(cx, ids::LINE).unwrap();
     assert!(plate.top() > band.bottom());
 }

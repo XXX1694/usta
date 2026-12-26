@@ -1,5 +1,5 @@
 use super::super::rules;
-use super::around::github_that_asks_for_a_password;
+use super::around::{github_that_asks_for_a_password, way_to_be_known};
 use super::*;
 use ade_git::Halfway;
 
@@ -248,4 +248,29 @@ fn a_first_push_to_github_leads_to_its_sign_in_and_to_no_password() {
     );
     let fault = about_snag(Snag::SignIn, &doing(), Around::default());
     assert!(matches!(fault.main, Some(Mend::PushInTerminal(_))));
+}
+
+#[test]
+fn who_is_signed_in_is_not_sent_to_sign_in_again() {
+    let repo = github_that_asks_for_a_password("https://github.com/harbor/app.git").unwrap();
+    let told = |is_signed_in: bool, asks_gh: bool| {
+        let around = Around {
+            signs_in: way_to_be_known(&repo, is_signed_in, asks_gh),
+            ..Around::default()
+        };
+        about_snag(Snag::SignIn, &doing(), around)
+    };
+    let fault = told(true, false);
+    assert_eq!(
+        fault.main.as_ref().and_then(Mend::line).as_deref(),
+        Some("gh auth setup-git --hostname github.com")
+    );
+    rules::hold_for(&[fault]);
+    let fault = told(true, true);
+    assert!(
+        matches!(fault.main, Some(Mend::PushInTerminal(_))),
+        "neither window would change a thing"
+    );
+    let signs_in = |fault: &Fault| matches!(fault.main, Some(Mend::Run(Errand::LetGitAsk(_))));
+    assert!(!signs_in(&told(false, false)) && !signs_in(&told(false, true)));
 }
