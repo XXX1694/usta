@@ -366,7 +366,12 @@ impl Steps<'_> {
         let is_named = self.panel.commit_message(cx).is_some();
         let rests = self.busy || !self.view.has_a_commit() || !is_named;
         let leads = self.panel.leads_with_commit(cx);
-        let button = Button::new(ids::CHANGES_COMMIT).tooltip(what_goes_in(self.view, is_named));
+        let what = what_goes_in(self.view, is_named);
+        let hint = match rests {
+            true => what,
+            false => say::panel::stays_on_this_mac(what),
+        };
+        let button = Button::new(ids::CHANGES_COMMIT).tooltip(hint);
         let (button, ink) = match (rests, leads) {
             (true, _) => (button.commit(true, cx), fill::off(cx)),
             (false, true) => (button.commit(false, cx), theme.primary_foreground),

@@ -33,14 +33,16 @@
 
 - **Home.** Who needs you, who works and what is ready, across all your projects, in plain words. A thin bar at the bottom of the window keeps the rest in sight: the branch, the checks, who needs you, how much of your plan is used.
 - **A chat you can read.** What the agent did is one quiet line, what it asks is a card you answer on the spot. The agent is your real Claude Code, and Usta sends it only what you wrote or put in the queue yourself, `continue` when a task of the queue goes on after a pause, and the log of a failed check when you asked it to mend a pull request.
-- **Changes.** The diff of a session, a comment on any line, commit, push, and the pull request up to its merge: its checks, the log of a failed one and the comments stand in the same place. Press a line, and you see the message it came from. A failed check is mended by Claude when you ask. Agents that work side by side get a worktree each.
+- **Changes.** The diff of a session, a comment on any line, commit, push, and the pull request up to its merge: its checks, the log of a failed one and the comments stand in the same place. Press a line, and you see the message it came from. A failed check is mended by Claude when you ask. Agents that work side by side get a worktree each and, if you like, a database of its own.
 - **Code.** The files of a project open beside the chat: tabs, search and replace, hints from the language servers you already have, Vim keys if you like. You see what the agent writes as it writes it, and a merge conflict is settled right there.
 - **Preview.** iPhone simulators, Android emulators and web pages, live inside the window. Touch the screen, and the agent waits. Point at an element, and it goes into your message.
 - **Services.** The Docker services of a project and the logs of your servers stand beside the app. One press puts an error into the message for Claude.
 - **Knowledge.** Everything Claude reads before your first word: rules, memory, skills. You see which rules quarrel and mend them right there. A message of yours becomes a rule with one press.
 - **Checks.** Your own commands run after every turn, only those you approved.
 - **Looking over.** ⌘⇧A leads through everything that waits for you, one after another. A screen shows how it looked before and after, and a check that fell names the message after which it broke.
-- **The night.** Put tasks in a queue, close the window and go. Agents work without it, two at a time, and leave a fifth of your plan to you. In the morning Home says what is done, what was checked and what failed. The Mac stays awake for them while its lid is open; with the lid closed, or on a battery under 20 %, the queue waits.
+- **Several ways.** Give one task to two, three or four agents at once, compare what came out and keep one.
+- **The phone.** Send a session to your phone and answer from there.
+- **The night.** Put tasks in a queue, close the window and go. Agents work without it, two at a time, and leave a fifth of your plan to you. In the morning Home says what is done, what was checked and what failed. A task can come back on a schedule. The Mac stays awake for them while its lid is open; with the lid closed, or on a battery under 20 %, the queue waits.
 - **Back to here.** Every message of yours leads back to the files as they were before it. What you changed yourself stays.
 - **Trouble in plain words.** No network, a used up plan, a lost sign-in: what happened, and the next step on a button.
 
@@ -71,14 +73,15 @@ Usta has no server and no account. It counts one thing, how many people use it, 
 - It opens an empty connection to `api.anthropic.com` to see whether Claude can be reached, and sends nothing over it.
 - On a day you use it, Usta downloads [a tiny file](https://github.com/XXX1694/usta/releases/tag/usage) from GitHub: `day.txt` once a day, `week.txt` once a week, `month.txt` once a month, `first.txt` once ever. GitHub counts the downloads, and [the numbers](https://github.com/XXX1694/usta/tree/stats) are open to everybody. The request has no name, no ID and no version in it. GitHub sees your network address, as with any download, and Usta never gets it. Usta says so before it counts you for the first time, and a build of your own is never counted. Settings → Usta → Count me in the open counter switches it off, and then not one request is made.
 - About the pull requests of your sessions it asks GitHub or GitLab through your own `gh` or `glab`, and writes there only when you press a button.
-- Claude Code talks to Anthropic as it always does.
+- Claude Code talks to Anthropic as it always does, and shows a session on your phone the same way if you sent it there. Another agent talks to its own company.
 - A report about a problem is a text you see, copy and post yourself.
 
 Your sessions are kept in a file on this Mac. Adding a project writes lines into its `.claude/settings.local.json`, so that Claude Code tells Usta on this same Mac what it does.
 
 ## Known limits
 
-- Codex runs in a terminal tab, it has no chat here.
+- Codex runs in a terminal tab, it has no chat here. Gemini CLI has one.
+- Nobody has tried Usta with a phone in the hand or with a real sign-in to Gemini yet. If something is wrong there, [tell us](https://github.com/XXX1694/usta/issues).
 - Live phones were proven with one iPhone simulator (iOS 26.4) and one Android emulator (API 35). Real phones do not work in Preview.
 - The live picture of a simulator uses private parts of Xcode, and a new Xcode can break it. Usta then says so and shows a slower picture.
 

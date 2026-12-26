@@ -290,6 +290,11 @@ with = ["n: count"]
 en = { one = "The {n} file you see", other = "The {n} files you see" }
 ru = { one = "{n} файл, который вы видите", few = "{n} файла, которые вы видите", many = "{n} файлов, которые вы видите" }
 
+[stays_on_this_mac]
+with = ["what"]
+en = "{what}. Stays on this Mac, is sent nowhere"
+ru = "{what}. Останется на этом Mac, никуда не уйдёт"
+
 [files_you_staged]
 with = ["n: count"]
 en = { one = "Only the {n} file that you staged", other = "Only the {n} files that you staged" }

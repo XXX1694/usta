@@ -47,6 +47,13 @@ pub(super) fn line_frame(
         })
 }
 
+pub(super) fn under_a_card(is_under_a_card: bool) -> Pixels {
+    match is_under_a_card {
+        true => home::UNDER_A_CARD,
+        false => Pixels::ZERO,
+    }
+}
+
 pub(super) fn sign(sign: impl IntoElement) -> Div {
     h_flex()
         .flex_none()

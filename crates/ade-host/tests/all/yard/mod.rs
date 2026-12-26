@@ -60,8 +60,8 @@ $more"
   done
   printf '%s\n' "$line" >> '@ROOT@/raw'
   text="$(printf '%s' "$line" | sed 's/.*200~//; s/.\[201~.*//')"
-  printf '%s' "$text" | tr '\n' '\t' >> '@ROOT@/heard'
-  echo >> '@ROOT@/heard'
+  line=$(printf '%s' "$text" | tr '\n' '\t')
+  printf '%s\n' "$line" >> '@ROOT@/heard'
   quoted="$(printf '%s' "$text" | sed 's/"/\\"/g' | awk 'NR > 1 { printf "\\n" } { printf "%s", $0 }')"
   hook notify UserPromptSubmit ",\"prompt\":\"$quoted\""
   case "$text" in

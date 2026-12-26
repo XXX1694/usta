@@ -108,6 +108,7 @@ impl CodePage {
     }
 
     pub(in crate::editor) fn remembers_soon(&mut self, cx: &mut Context<Self>) {
+        self.tells_what_is_unsaved(cx);
         if self.recalled.is_none() {
             return;
         }

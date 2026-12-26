@@ -1,4 +1,4 @@
-use ade_git::{Made, Since, commits_made, commits_named};
+use ade_git::{Made, Since, commits_made, commits_named, commits_since};
 
 use crate::support::Repo;
 
@@ -70,4 +70,23 @@ fn a_commit_is_found_by_its_name_with_its_hour() {
     let second = repo.git(&["show", "-s", "--format=%ct", "HEAD"]);
     assert_eq!(only.at.timestamp().to_string(), second);
     assert_eq!(commits_named(&repo.root, &[]).unwrap(), []);
+}
+
+#[test]
+fn what_each_commit_took_along_is_told_from_the_first_one() {
+    let repo = on_a_branch();
+    let told = commits_since(&repo.root, "main").unwrap();
+    let paths: Vec<Vec<&str>> = told
+        .iter()
+        .map(|landed| landed.paths.iter().map(String::as_str).collect())
+        .collect();
+    assert_eq!(
+        paths,
+        [
+            vec!["lib/a name with spaces.txt", "notes.txt"],
+            vec!["picture.bin"],
+        ]
+    );
+    assert!(told[0].at > 0 && told[0].at <= told[1].at);
+    assert!(commits_since(&repo.root, "HEAD").unwrap().is_empty());
 }

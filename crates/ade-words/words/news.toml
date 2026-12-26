@@ -109,3 +109,27 @@ ru = "Обновления приходят сами"
 [ahead_line]
 en = "Close it, open it, it is new"
 ru = "Закрыли, открыли, уже новая"
+
+[phone]
+en = "Answer from your phone"
+ru = "Ответ с телефона"
+
+[phone_line]
+en = "Needs a Claude plan, not tried yet"
+ru = "Нужна подписка, ещё не проверено"
+
+[variants]
+en = "One task, several ways"
+ru = "Одна задача, разные пути"
+
+[variants_line]
+en = "Compare them and keep one"
+ru = "Сравните и оставьте одно"
+
+[schedule]
+en = "Tasks on a schedule"
+ru = "Задачи по расписанию"
+
+[schedule_line]
+en = "Every weekday at nine"
+ru = "Каждый будний день в девять"

@@ -1,0 +1,34 @@
+# Status bar
+
+One line of 24 points at the bottom says where the person is and how the machine is: branch, edits, checks, pull request, context, services, queue, agents, limits, version. Every cell is a button.
+
+## Sub-features
+
+- `bar-cells`: each cell opens the place it speaks of.
+- `bar-keys`: `f6` leads in, the arrows walk, Enter opens, Escape leaves.
+- `bar-limits`: shows the five hour and the weekly limit and opens Usage.
+- `bar-context`: says how full the context is and offers `Compact`.
+- `bar-hide`: hides by a right click, by the palette or in Settings.
+- `bar-code`: shows the language server, its errors and the place of the cursor in the code.
+
+## How to get to it (user POV)
+
+- Look at the bottom edge of the window. `f6` from anywhere.
+- `View` > `Hide or show the status bar`, or `Settings` > `Look` > `Status bar`.
+
+## Driving it with the driver
+
+Preconditions:
+
+- Scene `home`, or `chat` for the cells of a session.
+
+Steps:
+
+- **Open Settings.** `click id:bar-settings` (`scripts/shots/settings.txt`). The page `Settings` stands in the middle.
+- **Walk.** `key f6`, `key right`, `key enter`. The place of the second cell opens.
+- **Checks.** `click id:bar-checks`. A popover tells each check, its command and its time.
+
+## Gotchas
+
+- In a narrow window the least important cells leave first. A missing cell is not a missing fact.
+- `id:bar-pr` and `id:bar-services` exist only while there is a pull request or a compose file.

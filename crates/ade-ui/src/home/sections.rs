@@ -10,6 +10,7 @@ use super::night::{self, Rung};
 use super::nowhere::{self, NowhereLine};
 use super::queue::{self, Over, QueueLine, QueueTop, RoutineLine};
 use super::row::height;
+use super::unsaved::Unsaved;
 use super::waiting::Waiting;
 use crate::cockpit::{Both, Cockpit, HomeKey};
 use crate::ids;
@@ -56,6 +57,7 @@ impl Fold {
 pub(super) enum Place {
     Session(SessionId, HomeKey),
     Collision(Both, Part),
+    Unsaved,
     Nowhere(ProjectId),
     Heading(HomeKey),
     More(Fold),
@@ -73,6 +75,7 @@ pub(super) enum Place {
 pub(super) enum Item {
     Waiting(Waiting),
     Collision(Piece),
+    Unsaved(Unsaved),
     Nowhere(NowhereLine),
     Row(Entry, SharedString, Leaf),
     Heading(HomeKey),
@@ -124,6 +127,7 @@ impl Item {
             Self::Row(entry, ..) => Some(entry),
             Self::Heading(_)
             | Self::Collision(_)
+            | Self::Unsaved(_)
             | Self::Nowhere(_)
             | Self::More(..)
             | Self::QueueTop(_)
@@ -141,10 +145,19 @@ impl Item {
         self.entry().map(|entry| entry.session.id)
     }
 
+    fn stands_off(&mut self) {
+        match self {
+            Self::Unsaved(unsaved) => unsaved.is_under_a_card = true,
+            Self::Nowhere(line) => line.is_under_a_card = true,
+            _ => {}
+        }
+    }
+
     pub(super) fn spot(&self) -> Option<Spot> {
         match self {
             Self::More(key, _) => Some(Spot::More(*key)),
             Self::Collision(piece) => piece.spot(),
+            Self::Unsaved(_) => Some(Spot::Unsaved),
             Self::Nowhere(line) => Some(Spot::Nowhere(line.project)),
             Self::Task(line) => Some(Spot::Task(line.id)),
             Self::Routine(line) => Some(Spot::Routine(line.id)),
@@ -165,6 +178,7 @@ impl Placed for Item {
                 Place::Session(entry.session.id, entry.section)
             }
             Self::Collision(piece) => Place::Collision(piece.both(), piece.part()),
+            Self::Unsaved(_) => Place::Unsaved,
             Self::Nowhere(line) => Place::Nowhere(line.project),
             Self::Heading(key) => Place::Heading(*key),
             Self::More(key, _) => Place::More(*key),
@@ -192,7 +206,8 @@ impl Placed for Item {
         match self {
             Self::Waiting(waiting) => waiting.height(),
             Self::Collision(piece) => piece.room(),
-            Self::Nowhere(_) => NowhereLine::height(),
+            Self::Unsaved(unsaved) => unsaved.room(),
+            Self::Nowhere(line) => line.height(),
             Self::Row(_, _, leaf) => height(*leaf),
             Self::Heading(_) | Self::Routines => {
                 home::OVER_A_SECTION + size::META_LINE + home::UNDER_A_SECTION + layout::HAIRLINE
@@ -289,12 +304,17 @@ pub(super) fn items(
             false => row((entry, name)),
         });
     }
+    let cards = items.len();
+    items.extend(Unsaved::of(cockpit.read(cx)).map(Item::Unsaved));
     items.extend(collisions(cockpit, columns, &unfolded, window, cx));
     items.extend(
         nowhere::lines(cockpit.read(cx))
             .into_iter()
             .map(Item::Nowhere),
     );
+    if is_told_whole && cards > 0 {
+        items[cards..].iter_mut().take(1).for_each(Item::stands_off);
+    }
     for key in SECTIONS {
         let these = taken(key);
         if key == HomeKey::Review {

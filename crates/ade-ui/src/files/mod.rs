@@ -46,6 +46,7 @@ pub struct Files {
     marked: Option<Arc<GitView>>,
     hands: Rc<HashMap<PathBuf, Vec<Hand>>>,
     in_front: Option<PathBuf>,
+    unsaved: Vec<PathBuf>,
     focus: FocusHandle,
     at: Option<PathBuf>,
     waits_for_a_place: bool,
@@ -78,6 +79,7 @@ impl Files {
             marked: None,
             hands: Rc::default(),
             in_front: None,
+            unsaved: Vec::new(),
             focus: cx.focus_handle().tab_stop(true),
             at: None,
             waits_for_a_place: false,
@@ -125,6 +127,7 @@ impl Files {
         let root = cockpit.root_of_the_files(project).unwrap_or_default();
         let (hands, in_front) = (cockpit.hands_now(now(cx)), cockpit.file_in_front());
         let in_front = in_front.map(Path::to_owned);
+        let unsaved = cockpit.unsaved_files().to_vec();
         let view = cockpit
             .selected_session()
             .and_then(|session| cockpit.git_of(session))
@@ -146,6 +149,10 @@ impl Files {
         if *self.hands != hands {
             self.hands = Rc::new(hands);
             self.looks_when_a_sign_goes(cx);
+            cx.notify();
+        }
+        if self.unsaved != unsaved {
+            self.unsaved = unsaved;
             cx.notify();
         }
         if self.in_front != in_front {

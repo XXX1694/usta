@@ -1,0 +1,41 @@
+# Requests, questions and plans
+
+When an agent waits, a card stands in the chat with the whole request. It is answered where it stands, once, and never by accident.
+
+## Sub-features
+
+- `card-allow`: `Allow` and `Deny`, side by side in the same place.
+- `card-words`: says in words what will happen: a package, a server, two folders deleted.
+- `card-always`: `Allow always` only when there is something to remember, and says what.
+- `card-auto`: `Switch to Auto` allows this one and lets Claude decide from there on.
+- `card-reply`: `Reply` denies with words for the agent.
+- `card-final`: what cannot be undone is said under the title, and the keyboard stands on `Deny`.
+- `card-question`: a question with options, notes and an answer of one's own.
+- `card-plan`: a plan is approved or answered step by step.
+- `card-helper`: says which helper asks.
+- `card-meant`: a click that was on its way answers nothing.
+- `card-elsewhere`: an answer in the terminal closes the card.
+
+## How to get to it (user POV)
+
+- Open a session that needs the person, or go there with `cmd-shift-a`.
+- Short commands and questions are answered on Home too, requests of helpers in the team.
+
+## Driving it with the driver
+
+Preconditions:
+
+- Scenes `permission`, `permission-edit`, `permission-delete`, `question`, `plan`.
+
+Steps:
+
+- **Allow.** In `permission`, `wait 1000`, `key tab` to `Allow`, `key enter`. The card folds and the row says `Allowed`.
+- **Final.** Open `permission-delete`. The ring of the keyboard stands on `Deny`.
+- **Question.** In `question`, `key 2`. The second option is chosen and sent.
+- **Plan.** In `plan`, press the number of a step and type. `Reply` sends all notes as one text.
+
+## Gotchas
+
+- A card that has just come takes no answer for a third of a second. Wait before the first press.
+- No digit ever allows a command.
+- Allowed for good means until the session ends for edits, and a rule of the project for commands. The button says which.
