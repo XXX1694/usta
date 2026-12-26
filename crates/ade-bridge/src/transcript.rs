@@ -1,4 +1,5 @@
 mod ends;
+mod goal;
 
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
@@ -14,6 +15,7 @@ use crate::report::is_a_note;
 use crate::status::Usage;
 
 pub use ends::answer_before;
+pub use goal::GoalNews;
 
 const PIECE: usize = 256 * 1024;
 const LONGEST_LINE: usize = 4 * 1024 * 1024;
@@ -21,11 +23,12 @@ const AT_ONCE: u64 = 8 * 1024 * 1024;
 const QUEUED: &str = "queue-operation";
 const ENQUEUED: &str = "enqueue";
 const BRIDGE: &str = "bridge_status";
-const WANTED: [&[u8]; 4] = [
+const WANTED: [&[u8]; 5] = [
     b"\"assistant\"",
     b"\"ai-title\"",
     b"<task-notification>",
     BRIDGE.as_bytes(),
+    goal::GOAL.as_bytes(),
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,6 +38,7 @@ pub enum Entry {
     Usage { used_tokens: u64 },
     Note(String),
     Phone(String),
+    Goal(GoalNews),
 }
 
 #[derive(Debug)]
@@ -66,6 +70,12 @@ struct Line {
     subtype: Option<String>,
     #[serde(default)]
     url: Option<String>,
+    #[serde(default)]
+    attachment: Value,
+    #[serde(default)]
+    timestamp: Value,
+    #[serde(default)]
+    version: Value,
 }
 
 #[derive(Deserialize)]
@@ -224,6 +234,11 @@ pub(crate) fn entries(line: &[u8]) -> Vec<Entry> {
             link.map(|link| Entry::Phone(link.to_owned()))
                 .into_iter()
                 .collect()
+        }
+        "attachment" if line.sidechain != Some(true) => {
+            let (at, version) = (line.timestamp.as_str(), line.version.as_str());
+            let news = goal::news(&line.attachment, at, version);
+            news.map(Entry::Goal).into_iter().collect()
         }
         QUEUED if line.operation.as_deref() == Some(ENQUEUED) => {
             let note = line.content.as_str().filter(|text| is_a_note(text));

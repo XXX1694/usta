@@ -13,6 +13,7 @@ use gpui_kit::{
 
 use super::next::Foot;
 use super::road::Road;
+use super::sheet::tells_it_all;
 use super::steps::Steps;
 use crate::closed::Part;
 use crate::cockpit::GitView;
@@ -130,6 +131,7 @@ impl Panel {
     }
 
     pub(in crate::panel) fn see_who_writes(&mut self, window: &Window, cx: &App) {
+        self.review.index.sees(window);
         let field = self.review.message.focus_handle(cx);
         self.review.writes = field.is_focused(window);
     }
@@ -245,6 +247,10 @@ impl Panel {
             cockpit.can_merge_slot(session.id),
             cockpit.someone_works_beside(session),
         );
+        let foot = match cockpit.has_new_commits(session) {
+            true => foot,
+            false => foot.when_nothing_was_done(view),
+        };
         let pr = cockpit.pr_of(session.id).filter(|_| Part::Links.is_open());
         let now = time::now();
         let mending = cockpit.mending_of(session.id).map(|mending| &**mending);
@@ -268,8 +274,10 @@ impl Panel {
         foot: &'a Foot,
         cx: &App,
     ) -> Option<&'a PrLine> {
-        let pr = foot.pr.as_ref().filter(|pr| !pr.is_merged());
-        pr.filter(|_| self.sheet_of(session, view, cx).is_some())
+        let pr = foot.pr.as_ref().filter(|pr| !pr.is_merged())?;
+        let sheet = self.sheet_of(session, view, cx)?;
+        let is_told = sheet.seen.as_ref().is_some_and(|pr| tells_it_all(pr, foot));
+        (!is_told).then_some(pr)
     }
 
     pub(super) fn has_dots_in_the_foot(&self, view: &GitView, foot: &Foot, cx: &App) -> bool {
@@ -312,6 +320,9 @@ fn first_row(
         row.child(message(panel, cx)).children(others)
     } else if let Some(pr) = panel.pr_in_the_foot(session.id, view, foot, cx) {
         row.child(told(foot, pr, is_marked, cx)).children(others)
+    } else if foot.only_tells() {
+        let line = quiet(foot.line.clone(), cx).flex_1().min_w_0().truncate();
+        row.child(line).children(others)
     } else {
         row.children(others.map(|others| div().ml(-press::PAD).child(others)))
     };
