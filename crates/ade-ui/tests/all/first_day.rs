@@ -1,3 +1,4 @@
+use std::slice::from_ref;
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, BusEvent, Project, TaskSession};
@@ -43,7 +44,7 @@ fn a_folded_project_says_how_many_sessions_it_holds(cx: &mut TestAppContext) {
     let harbor = project("harbor_app");
     let sessions =
         ["Biometric unlock", "Trip totals"].map(|title| session(&harbor, title, AgentStatus::Idle));
-    let (_, cx) = window_with(&[harbor.clone()], &sessions, cx);
+    let (_, cx) = window_with(from_ref(&harbor), &sessions, cx);
     let count = ids::sidebar_folded(harbor.id);
     assert_eq!(label(count.clone(), cx), None, "they are all in sight");
     cx.update(|window, cx| window.click(ids::sidebar_project(harbor.id), cx));
@@ -58,7 +59,7 @@ fn a_folded_project_says_how_many_sessions_it_holds(cx: &mut TestAppContext) {
 fn escape_leads_out_of_the_settings_to_where_one_was(cx: &mut TestAppContext) {
     let harbor = project("harbor_app");
     let unlock = session(&harbor, "Biometric unlock", AgentStatus::Idle);
-    let (cockpit, cx) = window_with(&[harbor.clone()], &[unlock.clone()], cx);
+    let (cockpit, cx) = window_with(from_ref(&harbor), from_ref(&unlock), cx);
     let opens: [fn(&mut Cockpit, &TaskSession, &mut gpui_kit::Context<Cockpit>); 3] = [
         |cockpit, _, cx| cockpit.show_home(cx),
         |cockpit, session, cx| cockpit.open_session(session.id, cx),
@@ -92,7 +93,7 @@ fn escape_in_a_field_of_the_settings_leaves_the_field_first(cx: &mut TestAppCont
 fn before_any_session_home_asks_what_to_do(cx: &mut TestAppContext) {
     let (harbor, mut atlas) = (project("harbor_app"), project("atlas"));
     atlas.created_at = harbor.created_at + chrono::TimeDelta::seconds(1);
-    let (_, cx) = window_with(&[harbor.clone(), atlas], &[], cx);
+    let (_, cx) = window_with(&[harbor, atlas], &[], cx);
     assert_eq!(
         label(ids::HOME_HEADLINE, cx).as_deref(),
         Some("What should Claude do in atlas?"),
