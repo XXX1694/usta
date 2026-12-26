@@ -1,5 +1,5 @@
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::{
@@ -76,6 +76,9 @@ impl Ground {
         let equipped = equipped.map_err(|error| not_ready(&error))?;
         if let Some(error) = equipped.without_hooks {
             return Err(QueueReason::Hooks(error));
+        }
+        if let Some(why) = equipped.base.not_written() {
+            return Err(QueueReason::Copy(why.to_owned()));
         }
         Ok(Ready {
             head: ade_git::stands_at(&equipped.slot.path),
@@ -164,12 +167,32 @@ impl Drive {
         let copies: Vec<_> = copies.collect();
         let read = spawn_blocking(move || {
             let known = copies.into_iter().map(|(bases, root, copy)| {
-                let env = bases.known_to(&root, &copy).env;
-                (copy, env)
+                let given = bases.known_to(&root, &copy);
+                (copy, given)
             });
-            known.filter(|(_, env)| !env.is_empty()).collect()
+            known.collect::<Vec<_>>()
         });
-        self.copies.env = read.await.unwrap_or_default();
+        let known = read.await.unwrap_or_else(|error| {
+            tracing::error!(%error, "which bases the worktrees have is not known");
+            Vec::new()
+        });
+        for (copy, given) in known {
+            if given.lacks_a_base() {
+                self.works_without_a_base(&copy);
+            }
+            if !given.env.is_empty() {
+                self.copies.env.insert(copy, given.env);
+            }
+        }
+    }
+
+    fn works_without_a_base(&mut self, copy: &Path) {
+        let is_there = |task: &&QueuedTask| {
+            let session = task.session_id.and_then(|id| self.sessions.get(&id));
+            !task.step.is_over() && session.is_some_and(|it| it.project_root == copy)
+        };
+        let there = self.tasks.iter().filter(is_there).map(|task| task.id);
+        self.copies.without_a_base.extend(there);
     }
 
     pub(super) fn in_use(&self) -> Vec<String> {
@@ -243,7 +266,7 @@ impl Drive {
         if let Some(port) = ready.port {
             self.ports.insert(ready.root.clone(), port);
         }
-        if !ready.base.troubles.is_empty() {
+        if ready.base.lacks_a_base() {
             let count = ready.base.troubles.len();
             tracing::warn!(count, "a worktree has no base of its own");
             self.copies.without_a_base.insert(id);

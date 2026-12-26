@@ -24,23 +24,30 @@ fn why_not(trouble: &WhyNot) -> String {
         WhyNot::Docker(Lack::NoProgram) => say::bases::no_docker().to_owned(),
         WhyNot::Docker(_) => say::bases::docker_is_silent().to_owned(),
         WhyNot::ServiceSleeps { service } => say::bases::service_sleeps(service),
-        WhyNot::Strange { name } => say::bases::strange(name),
+        WhyNot::Strange { name } | WhyNot::WasThere { path: name } => say::bases::strange(name),
         WhyNot::IsAnother { variable } => say::bases::is_another(variable),
         WhyNot::IsUnread { variable } => say::bases::is_unread(variable),
         WhyNot::ListIsUnread => say::bases::list_is_unread().to_owned(),
         WhyNot::IsTooBig { name, size, most } => {
             say::bases::is_too_big(name, figures::disk(*size), figures::disk(*most))
         }
-        WhyNot::Said { name, why } => say::bases::was_not_made(name, why),
+        WhyNot::Said { name, why } | WhyNot::NotWritten { name, why } => {
+            say::bases::was_not_made(name, why)
+        }
     }
 }
 
 fn keeps_what_it_had(given: &Given) -> bool {
-    let has_one = !given.names.is_empty() || !given.files.is_empty();
+    let was_there = |trouble: &WhyNot| matches!(trouble, WhyNot::WasThere { .. });
+    let has_one =
+        !given.names.is_empty() || !given.files.is_empty() || given.troubles.iter().any(was_there);
     let changes_nothing = |trouble: &WhyNot| {
         matches!(
             trouble,
-            WhyNot::ListIsUnread | WhyNot::Docker(_) | WhyNot::ServiceSleeps { .. }
+            WhyNot::ListIsUnread
+                | WhyNot::Docker(_)
+                | WhyNot::ServiceSleeps { .. }
+                | WhyNot::WasThere { .. }
         )
     };
     has_one && given.troubles.iter().all(changes_nothing)
@@ -161,7 +168,9 @@ impl Cockpit {
             this.update(cx, |this, cx| {
                 for (copy, mut given) in known {
                     if !this.shelf.given.contains_key(&copy) {
-                        let is_unread = |why: &WhyNot| matches!(why, WhyNot::IsUnread { .. });
+                        let is_unread = |why: &WhyNot| {
+                            matches!(why, WhyNot::IsUnread { .. } | WhyNot::ListIsUnread)
+                        };
                         given.troubles.retain(is_unread);
                         this.is_given(&copy, given, cx);
                     }
@@ -180,6 +189,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_file_that_was_there_is_told_as_left_and_not_as_missing() {
+        let of = |troubles| Given {
+            troubles,
+            ..Given::default()
+        };
+        let was_there = || WhyNot::WasThere {
+            path: "dev.db".to_owned(),
+        };
+        assert!(keeps_what_it_had(&of(vec![was_there()])));
+        assert!(!keeps_what_it_had(&of(vec![WhyNot::ListIsUnread])));
+        let too_big = WhyNot::IsTooBig {
+            name: "harbor".to_owned(),
+            size: 2,
+            most: 1,
+        };
+        assert!(!keeps_what_it_had(&of(vec![was_there(), too_big])));
+    }
+
+    #[test]
     fn whatever_kept_a_base_from_being_made_is_a_sentence() {
         let name = || "harbor_dev_copy_2".to_owned();
         for trouble in [
@@ -189,6 +217,13 @@ mod tests {
                 service: "db".to_owned(),
             },
             WhyNot::Strange { name: name() },
+            WhyNot::WasThere {
+                path: "dev.db".to_owned(),
+            },
+            WhyNot::NotWritten {
+                name: name(),
+                why: "no space left".to_owned(),
+            },
             WhyNot::IsAnother {
                 variable: "DATABASE_URL".to_owned(),
             },
