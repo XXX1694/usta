@@ -5,7 +5,7 @@ When an agent waits, a card stands in the chat with the whole request. It is ans
 ## Sub-features
 
 - `card-allow`: `Allow` and `Deny`, side by side in the same place.
-- `card-words`: says in words what will happen: a package, a server, two folders deleted.
+- `card-words`: says in words what will happen: a package, a server, two folders deleted. A request to install names what is downloaded and says that it may be refused.
 - `card-always`: `Allow always` only when there is something to remember, and says what.
 - `card-auto`: `Switch to Auto` allows this one and lets Claude decide from there on.
 - `card-reply`: `Reply` denies with words for the agent.

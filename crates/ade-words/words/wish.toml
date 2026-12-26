@@ -929,3 +929,36 @@ ru = "удалить контейнер"
 [brings_scripts]
 en = "A package may run its own scripts."
 ru = "Пакет может запускать свои скрипты."
+
+[fetches_into_project]
+with = ["names"]
+en = "Downloads {names} into this project."
+ru = "Скачает {names} в этот проект."
+
+[installs_onto_the_mac]
+with = ["names"]
+en = "Installs {names} on this Mac."
+ru = "Поставит {names} на этот Mac."
+
+[fetches_for_python]
+with = ["names"]
+en = "Downloads {names} for Python."
+ru = "Скачает {names} для Python."
+
+[fetches_what_is_listed]
+en = "Downloads everything on the project's own list of what it needs."
+ru = "Скачает всё, что нужно проекту по его списку."
+
+[runs_a_fetched]
+with = ["name"]
+en = "Runs {name}, downloading it first if the project has none."
+ru = "Запустит {name}, а если его в проекте нет, сначала скачает."
+
+[you_may_refuse]
+en = "You can say no: the agent will ask what to do next."
+ru = "Можно отказать, агент спросит, что дальше."
+
+[and_so_many_more]
+with = ["names", "n: count"]
+en = { one = "{names} and {n} more", other = "{names} and {n} more" }
+ru = { one = "{names} и ещё {n}", few = "{names} и ещё {n}", many = "{names} и ещё {n}" }
