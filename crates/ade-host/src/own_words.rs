@@ -1,7 +1,5 @@
-use ade_core::{Going, QueuedTask, enclosed};
+use ade_core::{GO_ON, Going, QueuedTask, enclosed};
 use ade_terminal::Why;
-
-const GO_ON: &str = "continue";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum After {
