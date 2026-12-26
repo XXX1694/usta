@@ -20,10 +20,10 @@ use crate::motion::now;
 use crate::phone::{Act, Beside, Stand, reason, told};
 use crate::prefs;
 use crate::toasts::{self, Toast};
+use crate::tokens::waits;
 
 const COMMAND: &str = "/remote-control";
 const LEAVES: &str = "phone-leaves";
-const LOOKS_AGAIN: Duration = Duration::from_secs(1);
 
 #[derive(Default)]
 pub(super) struct Phones {
@@ -286,7 +286,9 @@ impl Cockpit {
     }
 
     fn looks_at_the_line_again(&self, cx: &mut Context<Self>) {
-        let pause = cx.background_executor().timer(LOOKS_AGAIN);
+        let pause = cx
+            .background_executor()
+            .timer(waits::A_PHONE_IS_LOOKED_AT_AGAIN);
         cx.spawn(async move |this, cx| {
             pause.await;
             this.update(cx, |_, cx| cx.notify()).ok();
