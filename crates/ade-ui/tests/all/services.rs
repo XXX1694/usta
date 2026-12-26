@@ -62,7 +62,7 @@ fn every_service_says_its_state_and_its_port_and_others_only_their_names(cx: &mu
     assert!(is_there(ids::service_page("storage"), cx));
     assert!(!is_there(ids::service_page("db"), cx), "it is no page");
 
-    assert_eq!(label(ids::SERVICES_OTHERS, cx), "1 other on this Mac");
+    assert_eq!(label(ids::SERVICES_OTHERS, cx), "1 more from other projects");
     let other = ids::other_service("cache of ledger");
     assert!(!is_there(other.clone(), cx));
     cx.update(|window, cx| window.click(ids::SERVICES_OTHERS, cx));

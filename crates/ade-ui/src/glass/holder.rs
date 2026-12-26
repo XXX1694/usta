@@ -122,11 +122,13 @@ impl Screen {
         } else {
             (
                 say::glass::take_over(),
-                say::glass::take_over_and_it_waits(),
+                say::glass::agent_waits_while_you(),
             )
         };
         let button = Button::new(ids::live_button(&self.key, "hold"))
             .accessibility_label(label)
+            .icon(row_icon(IconName::Hand))
+            .tooltip(format!("{label}. {note}"))
             .on_click(cx.listener(move |this, _, _, cx| {
                 let hold = this.live().hold();
                 if held {
@@ -136,11 +138,9 @@ impl Screen {
                     hold.take_over();
                 }
             }));
-        Some(if held {
-            let button = button.xsmall().label(label).tooltip(note);
-            button.offered(cx.theme().foreground, cx)
-        } else {
-            button.ghost().icon(row_icon(IconName::Hand)).tooltip(note)
+        Some(match held {
+            true => button.offered(cx.theme().foreground, cx),
+            false => button.ghost(),
         })
     }
 }

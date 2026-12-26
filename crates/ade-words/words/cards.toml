@@ -24,7 +24,7 @@ ru = "Отказать"
 
 [switch_to_auto]
 en = "Stop asking (Auto)"
-ru = "Дальше не спрашивать (Авто)"
+ru = "Авто без вопросов"
 
 [claude_decides_from_here]
 en = "Claude decides from here on. Anything dangerous still asks."

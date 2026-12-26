@@ -107,9 +107,9 @@ ru = "Агент"
 en = "Take over"
 ru = "Взять управление"
 
-[take_over_and_it_waits]
-en = "Take over. The agent waits while you use the screen"
-ru = "Взять управление. Агент подождёт, пока вы работаете с экраном"
+[agent_waits_while_you]
+en = "The agent waits while you use the screen"
+ru = "Агент ждёт, пока вы работаете с экраном"
 
 [give_back]
 en = "Give back"
