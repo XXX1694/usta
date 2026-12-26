@@ -27,12 +27,13 @@ fn is_at_work(session: &TaskSession) -> bool {
     )
 }
 
+fn was_written_to_later(task: &QueuedTask, session: &TaskSession) -> bool {
+    let both = task.ended_at.zip(session.turn_started_at);
+    both.is_some_and(|(ended, began)| began > ended)
+}
+
 pub(super) fn goes_on_for_the_person(task: &QueuedTask, session: &TaskSession) -> bool {
-    let began_later = task
-        .ended_at
-        .zip(session.turn_started_at)
-        .is_some_and(|(ended, began)| began > ended);
-    began_later && is_at_work(session)
+    was_written_to_later(task, session) && is_at_work(session)
 }
 
 impl Drive {
@@ -303,13 +304,13 @@ impl Drive {
             let rested_at = session.and_then(|session| session.rested_at);
             let since = ended_at.map(|ended| rested_at.map_or(ended, |rested| rested.max(ended)));
             let is_left_open = session.is_some_and(|it| it.is_active() && it.stopped_at.is_some());
+            let both = task.zip(session);
+            let is_written_to = both.is_some_and(|(task, it)| was_written_to_later(task, it));
+            let is_answered = both.is_some_and(|(task, it)| goes_on_for_the_person(task, it));
             let is_stopped = task.is_none_or(|task| task.step == QueueStep::Stopped);
-            let is_stopped = is_stopped && !is_left_open;
-            let is_answered = task
-                .zip(session)
-                .is_some_and(|(task, session)| goes_on_for_the_person(task, session));
-            let is_past =
-                since.is_some_and(|since| is_stopped || !is_answered && now - since > STAYS_FOR);
+            let goes_at_once = is_stopped && !is_left_open && !is_written_to;
+            let is_past = since.is_some_and(|since| goes_at_once || now - since > STAYS_FOR);
+            let is_past = is_past && !is_answered;
             if (is_past || task.is_none()) && !live.is_let_go {
                 live.is_let_go = true;
                 ended.push(live.terminal);

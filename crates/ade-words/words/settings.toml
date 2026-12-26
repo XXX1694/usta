@@ -366,8 +366,8 @@ en = "Look for new versions"
 ru = "Проверять новые версии"
 
 [asks_github]
-en = "Asks GitHub once a day, sends nothing about you"
-ru = "Раз в день спрашивает GitHub, о вас ничего не сообщает"
+en = "Asks GitHub at every start, sends nothing about you"
+ru = "Спрашивает GitHub при запуске, о вас ничего не сообщает"
 
 [log]
 en = "Log"

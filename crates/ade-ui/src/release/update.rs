@@ -77,10 +77,11 @@ pub fn watch(version: &str, build: Option<&str>, door: Door, hands: Hands, cx: &
         update.hands = Some(hands);
         update.way = None;
         update._looks = Some(cx.spawn(async move |this, cx| {
+            let mut is_a_start = true;
             loop {
                 let asked = this.update(cx, |update, cx| {
                     update.learn_the_way(cx);
-                    is_due(cx).then(|| update.ask(cx))
+                    is_due(std::mem::take(&mut is_a_start), cx).then(|| update.ask(cx))
                 });
                 let Ok(asked) = asked else { return };
                 if let Some(asked) = asked {

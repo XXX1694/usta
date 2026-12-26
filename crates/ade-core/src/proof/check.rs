@@ -1,7 +1,8 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use super::short;
+use super::{ran, short};
+use crate::wish::{self, Act};
 
 const NOT_RUN_AGAIN: &str = "not run again, no file changed since it passed";
 
@@ -40,6 +41,13 @@ pub struct ProvenCheck {
 impl ProvenCheck {
     pub fn not_run_again(name: &str) -> String {
         format!("{name}: {NOT_RUN_AGAIN}")
+    }
+
+    pub(super) fn may_write(&self) -> bool {
+        let wished = wish::of(&self.command);
+        let acts = wished.acts();
+        let formats = !acts.is_empty() && acts.iter().all(|act| matches!(act, Act::Format));
+        formats || ran::rewrites(&self.command)
     }
 
     pub(super) fn holds(&self) -> bool {

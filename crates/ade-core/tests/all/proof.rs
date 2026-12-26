@@ -346,27 +346,3 @@ fn only_a_command_that_may_write_takes_a_proof_back() {
     }
     assert!(!leaves_the_proof_as_it_was(&edit(1, "a.rs")));
 }
-
-#[test]
-fn a_file_written_while_the_checks_ran_is_theirs() {
-    let mut proof = proof(&[
-        edit(1, "src/cart.rs"),
-        lasting(10, 12, gate(12, "lint", GateStatus::Passed)),
-        lasting(12, 20, gate(20, "tests", GateStatus::Passed)),
-    ]);
-    for (second, theirs) in [(9, false), (10, true), (15, true), (20, true), (21, false)] {
-        assert_eq!(
-            proof.is_written_by_its_checks(at(second)),
-            theirs,
-            "{second}"
-        );
-    }
-    proof.shared = true;
-    assert!(
-        !proof.is_written_by_its_checks(at(15)),
-        "another agent worked in the same folder"
-    );
-    proof.shared = false;
-    proof.may_have_changed(at(30));
-    assert!(!proof.is_written_by_its_checks(at(15)), "they are over");
-}

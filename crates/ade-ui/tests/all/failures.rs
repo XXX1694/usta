@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use ade_core::{AgentStatus, Cause, Limit};
+use ade_core::{AgentStatus, Cause, EventId, Limit, TimelineItem};
 use ade_ui::cockpit::Wait;
 use ade_ui::ids;
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -322,4 +322,37 @@ fn the_notice_is_answered_without_a_mouse(cx: &mut TestAppContext) {
         desk.trouble(id, cx).is_none()
     });
     assert_eq!(stage.typed(), ["fix the total", "continue"]);
+}
+
+#[gpui_kit::test]
+fn a_press_on_continue_is_an_event_and_the_same_word_typed_is_a_message(cx: &mut TestAppContext) {
+    let scene = failing("unknown", "Something new");
+    let stage = Stage::new(&scene.replace("rest\n", "hear; prompt; answer \"Done.\"; rest\n"));
+    let (desk, cx) = stage.opens(cx);
+    let id = desk.begins(stage.folder.path(), cx);
+    desk.is_ready(id, cx);
+    desk.says("fix the total", cx);
+    desk.is_in_trouble(id, cx);
+    let asked = |cx: &mut VisualTestContext| -> Vec<EventId> {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            let told = cockpit.state().timeline(id).unwrap().items().iter();
+            let asked = told.filter(|item| matches!(item, TimelineItem::Prompt(_)));
+            asked.map(TimelineItem::key).collect()
+        })
+    };
+    presses(ids::SESSION_NOTICE_MAIN, cx);
+    until(cx, "the press to be heard", |cx| asked(cx).len() == 2);
+    until(cx, "the agent to rest", |cx| {
+        let status = desk.session(id, cx).agent_status;
+        matches!(status, AgentStatus::Idle | AgentStatus::ReadyForReview)
+    });
+    desk.says("continue", cx);
+    until(cx, "the word to be heard", |cx| asked(cx).len() == 3);
+    frame(cx);
+    let asked = asked(cx);
+    assert!(shows(ids::timeline_row(asked[1]), cx), "the button");
+    assert!(!shows(ids::prompt(asked[1]), cx));
+    assert!(shows(ids::prompt(asked[2]), cx), "the person");
+    assert!(!shows(ids::timeline_row(asked[2]), cx));
+    assert_eq!(stage.typed(), ["fix the total", "continue", "continue"]);
 }

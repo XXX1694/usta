@@ -6,7 +6,7 @@ use ade_core::{
     AgentStatus, BusEvent, BusRecv, Cause, EventId, Limit, TaskSession, TraceEvent, TraceKind,
     TracePayload, Trouble,
 };
-use ade_ui::{Shell, ids};
+use ade_ui::{Shell, ids, layout_memory};
 use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, Pixels, TestAppContext, VisualTestContext, px, size};
@@ -155,6 +155,9 @@ fn not_one_frame_loses_the_text_when_a_notice_comes_and_goes(cx: &mut TestAppCon
     pass(SETTLED, desk.cx);
 
     let goes_on = trace(&desk.session, TraceKind::Prompt, "continue").finished();
+    let id = goes_on.id;
+    desk.cx
+        .update(|_, cx| layout_memory::change(cx, |kept| kept.went_on.push(id)));
     desk.session.agent_status = AgentStatus::Working;
     desk.session.trouble = None;
     desk.session.updated_at += chrono::Duration::milliseconds(5);

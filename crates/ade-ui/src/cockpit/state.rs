@@ -16,8 +16,10 @@ use super::queued::Queued;
 use super::teams::TeamsOf;
 use super::ways::Ways;
 use crate::forge::PrMood;
+use own_words::OwnWords;
 
 mod in_groups;
+pub(crate) mod own_words;
 
 const ENDED_LIMIT: usize = 8;
 const CUT_NEEDS_YOU_FOR: TimeDelta = TimeDelta::days(3);
@@ -64,6 +66,7 @@ pub struct CockpitState {
     runs_since: DateTime<Utc>,
     queue: Queued,
     ways: Ways,
+    pub(super) own_words: OwnWords,
 }
 
 fn was_cut_off(session: &TaskSession) -> bool {
@@ -89,9 +92,13 @@ impl CockpitState {
     pub(super) fn as_it_stands(&self, id: SessionId) -> impl Fn(TraceEvent) -> TraceEvent + use<> {
         let is_active = self.session(id).is_some_and(|it| it.is_active());
         let runs_since = self.runs_since;
-        move |event| match is_active && event.started_at >= runs_since {
-            true => event,
-            false => event.settled(),
+        let own_words = self.own_words.clone();
+        move |event| {
+            let event = own_words.signs(event);
+            match is_active && event.started_at >= runs_since {
+                true => event,
+                false => event.settled(),
+            }
         }
     }
 

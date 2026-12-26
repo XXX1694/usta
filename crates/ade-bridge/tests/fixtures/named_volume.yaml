@@ -1,0 +1,23 @@
+services:
+  db:
+    image: alpine:3.22
+    command: sleep 3600
+    init: true
+    labels: { usta-test: "1" }
+    volumes:
+      - pgdata:/data
+      - ledger:/ledger
+      - cache:/cache
+      - /nameless
+networks:
+  default:
+    labels: { usta-test: "1" }
+volumes:
+  pgdata:
+    name: usta-test-harbor-pgdata
+    labels: { usta-test: "1" }
+  ledger:
+    name: usta-test-harbor-ledger
+    external: true
+  cache:
+    labels: { usta-test: "1" }
