@@ -4,9 +4,19 @@ from datetime import date, datetime, timedelta, timezone
 RELEASE = "usage"
 FILES = {"day.txt": "day", "week.txt": "week", "month.txt": "month", "first.txt": "first"}
 IMAGE = ".dmg"
+FIRST_IMAGE = "v0.9.0-beta.36"
 HEAD = ["time", "name", "count"]
 SHAPE = "%Y-%m-%dT%H:%MZ"
 READ_AFTER = timedelta(hours=1)
+
+
+def version(tag):
+    parts = "".join(letter if letter.isdigit() else " " for letter in tag).split()
+    return [int(part) for part in parts]
+
+
+def is_shown(tag):
+    return version(tag) >= version(FIRST_IMAGE)
 
 
 def read_counts(lines):
@@ -15,7 +25,7 @@ def read_counts(lines):
         tag, name, count = line.rstrip("\n").split("\t")
         if tag == RELEASE and name in FILES:
             counts[FILES[name]] = int(count)
-        elif tag != RELEASE and name.endswith(IMAGE):
+        elif tag != RELEASE and name.endswith(IMAGE) and is_shown(tag):
             counts[tag] = counts.get(tag, 0) + int(count)
     return counts
 
@@ -25,6 +35,11 @@ def read_rows(path):
         return []
     with path.open(newline="") as file:
         return [(row["time"], row["name"], int(row["count"])) for row in csv.DictReader(file)]
+
+
+def read_ours(path):
+    with path.open(newline="") as file:
+        return {row["tag"]: int(row["count"]) for row in csv.DictReader(file)}
 
 
 def write_rows(path, rows):
@@ -103,6 +118,12 @@ def hours(rows, name, today, count):
     return sums
 
 
-def images(rows):
+def images(rows, ours):
     counts = last_counts(rows)
-    return {name: count for name, count in counts.items() if name not in FILES.values()}
+    tags = [name for name in counts if name not in FILES.values()]
+    return {tag: max(0, counts[tag] - ours.get(tag, 0)) for tag in tags}
+
+
+def taken_away(rows, ours):
+    counts = last_counts(rows)
+    return sum(min(counts[tag], count) for tag, count in ours.items() if tag in counts)

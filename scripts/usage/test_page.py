@@ -11,6 +11,7 @@ import page
 
 REPOSITORY = "harbor/app"
 SATURDAY = datetime(2026, 12, 26, 14, 7, tzinfo=timezone.utc)
+OURS = {"v0.9.0-beta.36": 2, "v0.10.0-beta.38": 1}
 MORNING = [0, 0, 1, 3, 7, 9, 8, 6, 5, 4, 4, 3, 3, 4, 5, 4, 3, 3, 2, 2, 1, 1, 0, 0]
 
 
@@ -51,7 +52,7 @@ def invented(folder, until=SATURDAY, length=75):
                 counts[name] += 1
             if images and chance.random() < 0.5:
                 images[list(images)[-1]] += 1
-        page.draw(folder, REPOSITORY, lines(**counts, images=images.items()), now)
+        page.draw(folder, REPOSITORY, lines(**counts, images=images.items()), now, OURS)
 
 
 class Reading(unittest.TestCase):
@@ -60,6 +61,12 @@ class Reading(unittest.TestCase):
         told += ["v0.9.0-beta.36\tnotes.md\t99\n", "usage\tother.txt\t5\n"]
         wanted = {"day": 4, "week": 3, "month": 2, "first": 1, "v0.9.0-beta.36": 7}
         self.assertEqual(counted.read_counts(told), wanted)
+
+    def test_a_download_before_the_counter_is_not_read(self):
+        old = [("v0.8.0-beta.35", 3), ("v0.1.0-beta", 7), ("v0.9.0-beta.35", 1)]
+        new = [("v0.9.0-beta.36", 4), ("v0.10.0-beta.37", 5), ("v1.0.0", 6)]
+        read = counted.read_counts(lines(images=old + new))
+        self.assertEqual([tag for tag in read if tag.startswith("v")], [tag for tag, _ in new])
 
     def test_a_row_is_written_only_for_what_changed(self):
         rows = counted.changes([], {"day": 1, "week": 1}, SATURDAY)
@@ -95,6 +102,25 @@ class Summing(unittest.TestCase):
         self.assertEqual(days, [(date(2026, 12, 28), 3)])
 
 
+class Ours(unittest.TestCase):
+    rows = [
+        ("2026-12-27T05:07Z", "day", 3),
+        ("2026-12-27T05:07Z", "v0.9.0-beta.36", 9),
+        ("2026-12-28T05:07Z", "v0.10.0-beta.38", 1),
+    ]
+
+    def test_our_own_checks_are_taken_away_and_never_below_nothing(self):
+        ours = {"v0.9.0-beta.36": 2, "v0.10.0-beta.38": 4, "v0.11.0-beta.40": 5}
+        shown = counted.images(self.rows, ours)
+        self.assertEqual(shown, {"v0.9.0-beta.36": 7, "v0.10.0-beta.38": 0})
+        self.assertEqual(counted.taken_away(self.rows, ours), 3)
+
+    def test_the_file_of_our_checks_can_be_read(self):
+        for tag, count in counted.read_ours(page.OURS).items():
+            self.assertTrue(counted.is_shown(tag), tag)
+            self.assertGreater(count, 0, tag)
+
+
 class Drawing(unittest.TestCase):
     def setUp(self):
         room = tempfile.TemporaryDirectory()
@@ -105,7 +131,7 @@ class Drawing(unittest.TestCase):
         return {path.name: path.read_text() for path in self.folder.iterdir()}
 
     def test_the_first_hour_with_nobody_is_a_page_too(self):
-        page.draw(self.folder, REPOSITORY, lines(), SATURDAY)
+        page.draw(self.folder, REPOSITORY, lines(), SATURDAY, {})
         for name, drawn in self.drawn().items():
             if name.endswith(".svg"):
                 ElementTree.fromstring(drawn)
@@ -113,10 +139,19 @@ class Drawing(unittest.TestCase):
 
     def test_the_same_numbers_change_nothing(self):
         told = lines(4, 3, 2, 1, [("v0.9.0-beta.36", 7)])
-        page.draw(self.folder, REPOSITORY, told, SATURDAY)
+        page.draw(self.folder, REPOSITORY, told, SATURDAY, OURS)
         before = self.drawn()
-        page.draw(self.folder, REPOSITORY, told, SATURDAY + timedelta(hours=3))
+        page.draw(self.folder, REPOSITORY, told, SATURDAY + timedelta(hours=3), OURS)
         self.assertEqual(self.drawn(), before)
+
+    def test_the_page_says_how_many_of_the_downloads_were_ours(self):
+        told = lines(4, 3, 2, 1, [("v0.9.0-beta.36", 7), ("v0.8.0-beta.35", 50)])
+        page.draw(self.folder, REPOSITORY, told, SATURDAY, OURS)
+        drawn = self.drawn()
+        self.assertIn("5 с версии 0.9.0, без наших проверок: 2.", drawn["README.md"])
+        self.assertIn("Сборки разработчиков и роботов проекта не считаются.", drawn["README.md"])
+        self.assertIn(">5</text>", drawn["images.svg"])
+        self.assertNotIn("0.8.0", drawn["images.svg"] + drawn["usage.csv"])
 
     def test_the_page_says_the_numbers_and_shows_every_picture(self):
         invented(self.folder, length=9)

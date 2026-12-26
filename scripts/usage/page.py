@@ -12,13 +12,14 @@ HOURS_OF = 30
 IMAGES = 12
 AHEAD = 5
 GITHUB = "https://github.com/"
+OURS = Path(__file__).with_name("ours.csv")
 PICTURES = {
     "day": ("People a day", "Людей в день"),
     "week": ("People a week", "Людей в неделю"),
     "month": ("People a month", "Людей в месяц"),
     "hours": ("When people come", "Когда заходят"),
     "first": ("New a day", "Новых в день"),
-    "images": ("Downloads", "Скачивания"),
+    "images": ("Downloads, together with updates", "Скачивания, вместе с обновлениями"),
 }
 
 PAGE = """# Usta in numbers · Usta в числах
@@ -56,11 +57,11 @@ The hour of the first use in a day, for the last {hours_of} days. · Час, к�
 
 ![New a day · Новых в день](first.svg)
 
-## Downloads · Скачивания
+## Downloads, together with updates · Скачивания, вместе с обновлениями
 
-{all_images} in all versions. · Во всех версиях {all_images}.
+{all_images} since 0.9.0, without our own checks: {ours}. This is not a number of people: an Usta that updates itself downloads too. · {all_images} с версии 0.9.0, без наших проверок: {ours}. Это не число людей: Usta, которая обновляет себя, тоже скачивает.
 
-![Downloads · Скачивания](images.svg)
+![Downloads, together with updates · Скачивания, вместе с обновлениями](images.svg)
 
 ## How it is counted
 
@@ -70,7 +71,8 @@ The hour of the first use in a day, for the last {hours_of} days. · Час, к�
 - Whoever switched the counter off in Settings is not here.
 - Anybody can download these files, programs too, so a number can be higher than the truth.
 - New is an Usta that is counted for the first time, also one that was installed before there was a counter.
-- Downloads include the updates Usta brings by itself.
+- Builds of the developers and of the robots of this project are not counted.
+- Downloads before 0.9.0 are not shown, as our own cannot be told apart there. Later ones are written down in [ours.csv]({repository}/blob/beta/scripts/usage/ours.csv) and taken away.
 - The numbers are read once an hour, and GitHub is sometimes late. An hour or a day can get a little of its neighbour.
 - Whoever works at midnight UTC is counted at that hour, as a new day begins then.
 - A faint column is not over yet.
@@ -83,12 +85,13 @@ The hour of the first use in a day, for the last {hours_of} days. · Час, к�
 - Тех, кто выключил счётчик в Настройках, здесь нет.
 - Скачать эти файлы может кто угодно, и программы-роботы тоже, поэтому число бывает больше правды.
 - Новая это Usta, которую посчитали впервые, даже если её поставили до появления счётчика.
-- В скачиваниях есть и обновления, которые Usta приносит сама.
+- Сборки разработчиков и роботов проекта не считаются.
+- Скачивания до 0.9.0 не показаны: наши среди них не отличить. Более поздние наши записаны в [ours.csv]({repository}/blob/beta/scripts/usage/ours.csv) и вычтены.
 - Числа читаются раз в час, и GitHub иногда опаздывает. Часу или дню может достаться немного от соседнего.
 - Кто работает в полночь UTC, посчитан в этот час: тогда начинается новый день.
 - Неяркий столбик ещё не закончился.
 
-All numbers are in [usage.csv](usage.csv), the page is drawn by [scripts/usage]({repository}/tree/beta/scripts/usage). · Все числа в [usage.csv](usage.csv), страницу рисует [scripts/usage]({repository}/tree/beta/scripts/usage).
+All numbers, as GitHub tells them, are in [usage.csv](usage.csv), the page is drawn by [scripts/usage]({repository}/tree/beta/scripts/usage). · Все числа, как их даёт GitHub, в [usage.csv](usage.csv), страницу рисует [scripts/usage]({repository}/tree/beta/scripts/usage).
 """
 
 
@@ -96,14 +99,14 @@ def named(picture):
     return " · ".join(PICTURES[picture])
 
 
-def pictures(rows, today):
+def pictures(rows, today, ours):
     days = counted.days(rows, "day", today, DAYS)
     new = counted.days(rows, "first", today, DAYS)
     weeks = counted.weeks(rows, "week", today, WEEKS)
     months = counted.months(rows, "month", today, MONTHS)
     hours = counted.hours(rows, "day", today, HOURS_OF)
-    images = list(counted.images(rows).items())
-    images.sort(key=lambda image: version(image[0]), reverse=True)
+    images = list(counted.images(rows, ours).items())
+    images.sort(key=lambda image: counted.version(image[0]), reverse=True)
 
     def by_time(picture, sums, label, step):
         labels = charts.every([label(begins) for begins, _ in sums], step)
@@ -123,11 +126,6 @@ def pictures(rows, today):
     }
 
 
-def version(tag):
-    parts = "".join(letter if letter.isdigit() else " " for letter in tag).split()
-    return [int(part) for part in parts]
-
-
 def now_of(rows, today):
     last = {
         "day": counted.days(rows, "day", today, 1),
@@ -140,7 +138,7 @@ def now_of(rows, today):
     return {name: charts.grouped(sums[-1][1]) for name, sums in last.items()}
 
 
-def draw(folder, repository, lines, now):
+def draw(folder, repository, lines, now, ours):
     path = folder / "usage.csv"
     rows = counted.read_rows(path)
     changes = counted.changes(rows, counted.read_counts(lines), now)
@@ -149,7 +147,7 @@ def draw(folder, repository, lines, now):
         counted.write_rows(path, rows)
     today = (now - counted.READ_AFTER).date()
     numbers = now_of(rows, today)
-    for name, drawn in pictures(rows, today).items():
+    for name, drawn in pictures(rows, today, ours).items():
         (folder / f"{name}.svg").write_text(drawn)
     (folder / "today.svg").write_text(charts.badge("people today", numbers["day"]))
     page = PAGE.format(
@@ -159,11 +157,13 @@ def draw(folder, repository, lines, now):
         since=counted.since(rows),
         hours_of=HOURS_OF,
         all_new=charts.grouped(counted.last_counts(rows).get("first", 0)),
-        all_images=charts.grouped(sum(counted.images(rows).values())),
+        all_images=charts.grouped(sum(counted.images(rows, ours).values())),
+        ours=charts.grouped(counted.taken_away(rows, ours)),
         repository=GITHUB + repository,
     )
     (folder / "README.md").write_text(page)
 
 
 if __name__ == "__main__":
-    draw(Path(sys.argv[1]), sys.argv[2], sys.stdin, datetime.now(timezone.utc))
+    known = counted.read_ours(OURS)
+    draw(Path(sys.argv[1]), sys.argv[2], sys.stdin, datetime.now(timezone.utc), known)

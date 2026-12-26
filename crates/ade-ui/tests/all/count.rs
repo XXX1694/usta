@@ -1,9 +1,10 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use ade_core::counted::{Counted, Mark};
 use ade_core::time;
 use ade_release::Release;
-use ade_ui::release::count::{self, Adds, PAGE};
+use ade_ui::release::count::{self, Counts, PAGE};
 use ade_ui::shortcuts::OpenSettings;
 use ade_ui::{ids, layout_memory, news, prefs};
 use ade_words::{Tongue, here};
@@ -23,15 +24,27 @@ const A_DAY: i64 = 24;
 struct GitHub {
     asked: Arc<Mutex<Vec<Mark>>>,
     is_away: Arc<Mutex<bool>>,
+    proofs: Arc<AtomicUsize>,
+    is_a_build_of_somebody: bool,
 }
 
 impl GitHub {
-    fn door(&self) -> Adds {
-        let own = self.clone();
-        Arc::new(move |mark| {
-            own.asked.lock().unwrap().push(mark);
-            !*own.is_away.lock().unwrap()
-        })
+    fn counts(&self) -> Counts {
+        let (own, proved) = (self.clone(), self.clone());
+        Counts {
+            is_official: Arc::new(move || {
+                proved.proofs.fetch_add(1, Ordering::SeqCst);
+                !proved.is_a_build_of_somebody
+            }),
+            adds: Arc::new(move |mark| {
+                own.asked.lock().unwrap().push(mark);
+                !*own.is_away.lock().unwrap()
+            }),
+        }
+    }
+
+    fn proofs(&self) -> usize {
+        self.proofs.load(Ordering::SeqCst)
     }
 
     fn asked(&self) -> Vec<Mark> {
@@ -67,8 +80,8 @@ fn shows(cx: &mut VisualTestContext, id: &'static str) -> bool {
 
 fn counts<'a>(github: &GitHub, cx: &'a mut TestAppContext) -> &'a mut VisualTestContext {
     time::hold(SATURDAY.parse().unwrap());
-    let door = github.door();
-    cx.update(|cx| count::count(door, cx));
+    let counts = github.counts();
+    cx.update(|cx| count::count(counts, cx));
     let (shell, cx) = open(cx, None);
     bind(&shell, cx);
     cx.update(|window, _| window.activate_window());
@@ -106,6 +119,23 @@ fn a_day_of_use_is_one_visit_however_long_it_lasts(cx: &mut TestAppContext) {
     assert_eq!(github.asked(), [Mark::Day], "Sunday is of the same week");
     hours(A_DAY, cx);
     assert_eq!(github.asked(), [Mark::Day, Mark::Week], "Monday");
+    assert_eq!(github.proofs(), 3, "the signature is looked at once a day");
+}
+
+#[gpui_kit::test]
+fn a_build_usta_has_not_signed_never_asks_and_says_nothing(cx: &mut TestAppContext) {
+    let github = GitHub {
+        is_a_build_of_somebody: true,
+        ..GitHub::default()
+    };
+    let cx = counts(&github, cx);
+    is_told(cx);
+    hours(3 * A_DAY, cx);
+    assert!(github.asked().is_empty());
+    assert_eq!(github.proofs(), 1);
+    assert_eq!(kept(cx).day, None);
+    frame(cx);
+    assert!(shows(cx, ids::HOME_WELCOME) && !shows(cx, ids::COUNT_TOLD));
 }
 
 #[gpui_kit::test]
@@ -118,6 +148,7 @@ fn switched_off_is_not_one_request(cx: &mut TestAppContext) {
     assert!(!cx.update(|_, cx| prefs::current(cx).counts_me));
     hours(3 * A_DAY, cx);
     assert!(github.asked().is_empty());
+    assert_eq!(github.proofs(), 0);
     click(ids::SETTINGS_COUNT, cx);
     minutes(1, cx);
     assert_eq!(github.asked(), Mark::ALL, "and on again");

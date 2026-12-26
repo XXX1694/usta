@@ -120,7 +120,7 @@ def rows(named, pairs):
                 f'H{NAMES}Z"/>'
             )
         parts.append(text(NAMES + long + 8, y + 4, grouped(value), "start"))
-    return picture(ROW * len(pairs), named, parts)
+    return picture(ROW * max(len(pairs), 1), named, parts)
 
 
 def badge(name, value):
