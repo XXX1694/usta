@@ -10,7 +10,8 @@ use gpui_kit::{TestAppContext, VisualTestContext};
 use crate::support::failing::{CONVERSATION, Stage, shows};
 use crate::support::kept::{kept, listed, open};
 use crate::support::mac::until;
-use crate::support::{cockpit, feed, frame, open_session, session};
+use crate::support::review::desk;
+use crate::support::{self, cockpit, feed, frame, open_session, session};
 
 const TALKS: &str = "start; while :; do hear; prompt; answer \"Done.\"; done\n";
 
@@ -56,6 +57,30 @@ fn a_session_whose_agent_usta_let_go_stands_as_it_did(cx: &mut TestAppContext) {
     view.update(cx, |view, cx| view.archive_session(evening.id, true, cx));
     frame(cx);
     assert!(!listed(cx, evening.id), "the person puts it away");
+}
+
+#[gpui_kit::test]
+fn a_commit_is_seen_by_a_session_whose_agent_was_let_go(cx: &mut TestAppContext) {
+    let (shell, cx) = support::open(cx, None);
+    let desk = desk(&shell, cx);
+    let mut ready = TaskSession::new("Fix the total", "Fix the total", &desk.repo.root)
+        .with_project(desk.project)
+        .with_agent_status(AgentStatus::ReadyForReview);
+    ready.does("The total is right now");
+    let gone = SessionChange::LetGo.on(&ready).unwrap();
+    feed(&shell, cx, vec![BusEvent::Session(Arc::new(gone))]);
+    desk.open(ready.id, cx);
+    let changed = |cx: &mut VisualTestContext| {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            let known = cockpit.state().session(ready.id).unwrap();
+            assert!(known.was_let_go(), "git brings no agent back");
+            known.diff.files
+        })
+    };
+    desk.edit(cx);
+    until(cx, "the change to be told", |cx| changed(cx) == 1);
+    desk.repo.commit_all("the total");
+    until(cx, "the commit to be told", |cx| changed(cx) == 0);
 }
 
 #[gpui_kit::test]

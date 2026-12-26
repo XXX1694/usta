@@ -161,6 +161,11 @@ impl Cockpit {
         (session.is_active() || self.is_in_use(session.id)) && !self.left_its_worktree(session)
     }
 
+    fn has_its_own_changes(&self, session: &TaskSession) -> bool {
+        let is_looked_at = || session.slot.is_some() || self.is_in_use(session.id);
+        session.is_active() || session.was_let_go() && is_looked_at()
+    }
+
     pub(super) fn track(&mut self, root: PathBuf, cx: &mut Context<Self>) {
         let (changed, mut changes) = unbounded_channel::<()>();
         let folder = root.clone();
@@ -376,7 +381,7 @@ impl Cockpit {
             .state
             .sessions()
             .iter()
-            .filter(|session| session.project_root == root && session.is_active())
+            .filter(|session| session.project_root == root && self.has_its_own_changes(session))
             .filter(|session| !self.left_its_worktree(session))
             .map(|session| session.id)
             .collect();
