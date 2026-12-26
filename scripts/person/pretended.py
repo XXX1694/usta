@@ -20,7 +20,7 @@ case "$1 $2" in
   "--version "*) echo "{version} (Claude Code)" ;;
   "auth status") cat "{account}" ;;
   "mcp list") echo "{server}: https://tide.harbour.example/mcp (HTTP) - ✓ Connected" ;;
-  *) echo "The pier is open"; while read -r line; do echo "heard"; done; sleep 900 ;;
+  *) exec "{python}" "{beside}/agent.py" {port} "$@" ;;
 esac
 """
 
@@ -74,7 +74,7 @@ class World:
 
     def puts(self, name, script):
         program = self.programs / name
-        program.write_text(f'#!/bin/sh\necho "{name} $*" >> "{self.asked}"\n{script.strip()}\n')
+        program.write_text(f'#!/bin/sh\necho "{name} $1 $2 $3" >> "{self.asked}"\n{script.strip()}\n')
         program.chmod(0o755)
 
     def claude_is(self, state):
@@ -86,14 +86,14 @@ class World:
         self.programs.mkdir(parents=True)
         self.project.mkdir(parents=True)
         self.claude_is("out")
+        python = {"python": sys.executable, "beside": BESIDE, "port": PORT, "colour": COLOUR}
+        python["mistake"] = MISTAKE
         told = {"version": VERSION_OF_CLAUDE, "account": self.account, "server": SERVER}
-        self.puts("claude", filled(CLAUDE, told))
+        self.puts("claude", filled(CLAUDE, {**told, **python}))
         self.puts("gh", filled(GH, {"login": LOGIN}))
         names = "".join(f"{name}\\n" for name in SERVICES)
         self.puts("docker", filled(DOCKER, {"containers": self.containers, "services": names}))
         self.puts("ssh", SSH)
-        python = {"python": sys.executable, "beside": BESIDE, "port": PORT, "colour": COLOUR}
-        python["mistake"] = MISTAKE
         self.puts("npm", filled(NPM, python))
         self.puts("pyright-langserver", filled(PYRIGHT, python))
         for name in (".zprofile", ".zshrc"):

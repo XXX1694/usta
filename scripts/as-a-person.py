@@ -241,8 +241,7 @@ class Person:
         self.leaves("escape")
 
     def asks_docker(self):
-        acts = self.finds_in_the_palette("Services")
-        acts.append("click role:listboxoption label:Services")
+        acts = ["key cmd-shift-v", "wait 900", "click label:Services within=preview-surfaces"]
         for service, port in pretended.SERVICES.items():
             row = self.of(f"id:service-{service}")
             self.asks(f"docker-{service}", row, rf"^{service}, .*{port}", 45, acts)
@@ -272,8 +271,9 @@ class Person:
 
     def asks_for_the_page(self):
         acts = ["key cmd-r", "wait 1200", self.pressed("id:fault-main-server")]
+        self.asks("page-address", self.of("id:bar-port"), str(pretended.PORT), 60, acts)
         coloured = rf"^([3-9]\d|100)% of the page is {pretended.COLOUR}$"
-        self.asks("page", self.sees_the_page, coloured, 90, acts)
+        self.asks("page", self.sees_the_page, coloured, 90)
 
     def asks_for_an_update(self):
         cell = self.of("id:bar-version")
