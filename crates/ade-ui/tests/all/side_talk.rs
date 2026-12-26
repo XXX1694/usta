@@ -247,6 +247,24 @@ fn stop_reaches_the_agent_behind_the_open_answer(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn stop_before_the_question_is_sent_leaves_nothing_of_it_in_the_prompt(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    status(&desk.shell, desk.session, AgentStatus::Working, desk.cx);
+    press(desk.cx, KEY);
+    let (cockpit, session) = (desk.cockpit.clone(), desk.session);
+    desk.cx.update(|window, cx| {
+        window.input("what is left?", cx);
+        window.press("enter", cx);
+        cockpit.update(cx, |cockpit, cx| cockpit.interrupt(session, cx));
+    });
+    desk.reaches_the_agent("^[");
+    let screen = desk.screen();
+    assert!(screen.contains(CLEARS), "{screen}");
+    assert!(!screen.contains("^M"), "it was not sent: {screen}");
+    assert_eq!(desk.answers(), [Answered::Never]);
+}
+
+#[gpui_kit::test]
 fn the_key_and_escape_close_it_and_the_message_box_has_the_keyboard(cx: &mut TestAppContext) {
     let desk = desk(cx);
     for close in [KEY, "escape"] {
