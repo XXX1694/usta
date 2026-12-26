@@ -50,6 +50,7 @@ pub(crate) struct Looked {
     pub(crate) replaces: bool,
     pub(crate) is_password: bool,
     pub(crate) plan: Option<String>,
+    pub(crate) private: Option<String>,
     pub(crate) is_refused: bool,
     pub(crate) may_be_shown: bool,
 }
