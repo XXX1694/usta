@@ -10,6 +10,7 @@ use ade_core::{
     TaskSession, TraceEvent, TraceKind, TracePayload,
 };
 use ade_git::{Checkpoints, GitError};
+use ade_project::OwnConfigs;
 use ade_project::safe::{private_folder, replace_as};
 use chrono::{DateTime, Utc};
 
@@ -193,8 +194,12 @@ pub fn latest_proof(
     let arrived = arrived_since(folder, proof.head.as_deref());
     let own = proof.changes.iter().map(|change| change.path.as_str());
     let all = own.chain(files.iter().map(String::as_str));
+    let own_configs = OwnConfigs::at(home);
     let touched = match &arrived {
-        Ok(arrived) => last_touched(folder, all.chain(arrived.iter().map(String::as_str))),
+        Ok(arrived) => {
+            let all = all.chain(arrived.iter().map(String::as_str));
+            last_touched(folder, all, &own_configs)
+        }
         Err(_) => (proof.changed_at <= Some(proof.ended_at)).then(Utc::now),
     };
     if let Some(at) = touched.filter(|at| Some(*at) > proof.changed_at.max(Some(proof.ended_at))) {
@@ -223,14 +228,22 @@ fn paths(changes: &[ProvenChange]) -> impl Iterator<Item = &str> {
     changes.iter().map(|change| change.path.as_str())
 }
 
+fn top_of(folder: &Path) -> PathBuf {
+    let root = Checkpoints::of(folder, "any").map(|kept| kept.root().to_path_buf());
+    root.unwrap_or_else(|_| folder.to_path_buf())
+}
+
 fn last_touched<'a>(
     folder: &Path,
     files: impl IntoIterator<Item = &'a str>,
+    own_configs: &OwnConfigs,
 ) -> Option<DateTime<Utc>> {
-    let root = Checkpoints::of(folder, "any").map(|kept| kept.root().to_path_buf());
-    let root = root.unwrap_or_else(|_| folder.to_path_buf());
+    let root = top_of(folder);
     let touched = files.into_iter().filter_map(|path| {
         let file = root.join(path);
+        if own_configs.wrote(&file) {
+            return None;
+        }
         let there = file
             .ancestors()
             .take_while(|place| *place != root)
@@ -269,9 +282,16 @@ async fn write_down(home: PathBuf, bus: EventBus, due: Due) {
         let mut proof = task.proof;
         let words = task.last_words.as_deref().and_then(first_sentence);
         proof.ends(words);
-        let counted = changes_in(&task.folder, session, task.point.as_deref());
-        let edited = last_touched(&task.folder, paths(&proof.changes));
-        let found = last_touched(&task.folder, paths(counted.as_deref().unwrap_or_default()));
+        let own_configs = OwnConfigs::at(&home);
+        let mut counted = changes_in(&task.folder, session, task.point.as_deref());
+        if let Some(counted) = &mut counted {
+            let root = top_of(&task.folder);
+            counted.retain(|change| !own_configs.wrote(&root.join(&change.path)));
+        }
+        let touched =
+            |changes: &[ProvenChange]| last_touched(&task.folder, paths(changes), &own_configs);
+        let edited = touched(&proof.changes);
+        let found = touched(counted.as_deref().unwrap_or_default());
         if let Some(at) = edited.max(found) {
             proof.may_have_changed(at);
         }

@@ -4,6 +4,9 @@ use std::collections::HashMap;
 use ade_core::{
     EventId, GateStatus, RowKind, SessionId, Timeline, TimelineItem, TracePayload, enclosed,
 };
+use chrono::{DateTime, Utc};
+
+use crate::trouble::GO_ON;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Files {
@@ -79,6 +82,7 @@ pub(crate) struct Turns {
     turns: Known<Turn>,
     requests: Known<Option<String>>,
     edits: Known<bool>,
+    worked: Known<Option<DateTime<Utc>>>,
 }
 
 fn kept<T: Clone>(
@@ -98,18 +102,45 @@ fn kept<T: Clone>(
     }
 }
 
+fn goes_on(asked: &TracePayload) -> bool {
+    matches!(asked, TracePayload::Text { text } if text == GO_ON)
+}
+
 fn last_request(timeline: &Timeline) -> Option<String> {
     let mut items = timeline.items().iter().rev();
     let asked = items.find_map(|item| match item {
-        TimelineItem::Prompt(event) => Some(event),
+        TimelineItem::Prompt(event) => Some(&event.payload).filter(|asked| !goes_on(asked)),
         _ => None,
     })?;
-    let TracePayload::Text { text } = &asked.payload else {
+    let TracePayload::Text { text } = asked else {
         return None;
     };
     let told = enclosed::told(text);
     let mut lines = told.lines().map(str::trim);
     lines.find(|line| !line.is_empty()).map(str::to_owned)
+}
+
+fn does_something(item: &TimelineItem) -> bool {
+    match item {
+        TimelineItem::Row(row) => row.events().iter().any(|event| {
+            let kind = RowKind::of(event);
+            !matches!(kind, Some(RowKind::Read | RowKind::Search))
+        }),
+        TimelineItem::Subagent(_) => true,
+        _ => false,
+    }
+}
+
+fn last_worked(timeline: &Timeline) -> Option<DateTime<Utc>> {
+    let mut has_worked = false;
+    let mut items = timeline.items().iter().rev();
+    items.find_map(|item| match item {
+        TimelineItem::Prompt(event) => has_worked.then_some(event.started_at),
+        item => {
+            has_worked |= does_something(item);
+            None
+        }
+    })
 }
 
 fn mark_of(timeline: &Timeline) -> Mark {
@@ -128,6 +159,15 @@ impl Turns {
         kept(&self.requests, (session, timeline), mark, last_request)
     }
 
+    pub(crate) fn last_worked(
+        &self,
+        session: SessionId,
+        timeline: &Timeline,
+    ) -> Option<DateTime<Utc>> {
+        let mark = mark_of(timeline);
+        kept(&self.worked, (session, timeline), mark, last_worked)
+    }
+
     pub(crate) fn has_edited(&self, session: SessionId, timeline: &Timeline) -> bool {
         let mark = (0, timeline.outputs_revision(), None);
         kept(&self.edits, (session, timeline), mark, |timeline| {
@@ -139,5 +179,6 @@ impl Turns {
         self.turns.borrow_mut().remove(&session);
         self.requests.borrow_mut().remove(&session);
         self.edits.borrow_mut().remove(&session);
+        self.worked.borrow_mut().remove(&session);
     }
 }

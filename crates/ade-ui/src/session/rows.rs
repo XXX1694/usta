@@ -325,6 +325,32 @@ pub(super) fn error(
     folded(view, ix, line, (RowKind::Tool, events), sheet, window, cx)
 }
 
+pub(super) fn went_on(
+    view: &SessionView,
+    ix: usize,
+    event: &Arc<TraceEvent>,
+    window: &Window,
+    cx: &Context<SessionView>,
+) -> AnyElement {
+    let line = Line {
+        id: ids::timeline_row(event.id),
+        key: event.id,
+        icon: IconName::Play,
+        named: say::session::went_on().to_owned(),
+        at_work: false,
+        tint: None,
+        label: RowLabel::default(),
+        extra: None,
+        said: Some(Said {
+            words: say::session::went_on().to_owned(),
+            ink: cx.theme().muted_foreground,
+        }),
+        toggle: None,
+    };
+    let told = (RowKind::Tool, std::slice::from_ref(event));
+    folded(view, ix, line, told, view.sheet(), window, cx)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

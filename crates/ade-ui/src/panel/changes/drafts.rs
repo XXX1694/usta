@@ -106,7 +106,13 @@ impl Panel {
 
     pub(super) fn commit_message(&self, cx: &App) -> Option<String> {
         self.written_message(cx)
-            .or_else(|| self.review.proposed.clone())
+            .or_else(|| Some(self.review.proposed.as_ref()?.subject.clone()))
+    }
+
+    pub(super) fn commit_body(&self, cx: &App) -> Option<String> {
+        let proposed = self.review.proposed.as_ref();
+        let proposed = proposed.filter(|_| self.written_message(cx).is_none());
+        proposed?.body.clone()
     }
 
     pub(in crate::panel) fn name_the_commit(
@@ -128,9 +134,10 @@ impl Panel {
             return;
         }
         self.review.named_in = tongue;
-        let shown = proposed
-            .clone()
-            .unwrap_or_else(|| say::panel::commit_message().to_owned());
+        let shown = proposed.as_ref().map_or_else(
+            || say::panel::commit_message().to_owned(),
+            |proposed| proposed.subject.clone(),
+        );
         self.review.proposed = proposed;
         self.review.message.update(cx, |message, cx| {
             message.set_placeholder(shown, window, cx);
@@ -159,6 +166,10 @@ impl Panel {
         };
         let told = (Act::Commit, Deed::COMMIT, self.ground_of_commit(cx));
         let named = message.clone();
+        let message = match self.commit_body(cx) {
+            Some(body) => format!("{message}\n\n{body}"),
+            None => message,
+        };
         let does = |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
             cockpit.git_act(session, GitAction::Commit(message), cx)
         };

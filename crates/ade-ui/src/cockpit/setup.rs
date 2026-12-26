@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use ade_core::{Base, ProjectId};
 use ade_project::{
-    Approvals, Check, Config, Gates, Kit, KitItem, KitKind, ProjectError, Run, Standing,
-    Suggestion, standing, suggest,
+    Approvals, Check, Config, Gates, Kit, KitItem, KitKind, OwnConfigs, ProjectError, Run,
+    Standing, Suggestion, standing, suggest,
 };
 use ade_words as say;
 use gpui_kit::{AppContext as _, Context, Task};
@@ -67,6 +67,15 @@ impl Place {
 
     pub(super) fn config(&self) -> Result<Config, ProjectError> {
         Ok(Config::load(&self.root)?.unwrap_or_default())
+    }
+
+    pub(super) fn saves(&self, config: &Config) -> Result<(), ProjectError> {
+        let home = self.home.as_deref();
+        let kept = home.map(|home| OwnConfigs::at(home).remember(&self.root, config));
+        if let Some(Err(error)) = kept {
+            tracing::warn!(%error, "the config is not known as written by Usta");
+        }
+        config.save(&self.root)
     }
 
     fn has_reviewed(&self, gates: &Gates) -> Result<bool, ProjectError> {
@@ -240,7 +249,7 @@ impl Cockpit {
                 let approve = approve || place.has_reviewed(&config.gates)?;
                 change(&mut config.gates);
                 config.gates.validate().map_err(ProjectError::Invalid)?;
-                config.save(&place.root)?;
+                place.saves(&config)?;
                 if config.gates.checks.is_empty() {
                     place.approvals()?.revoke(place.project)?;
                 } else if approve {

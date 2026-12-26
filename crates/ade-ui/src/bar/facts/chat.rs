@@ -1,15 +1,15 @@
 use ade_core::forge::Stands;
-use ade_core::{ContextUsage, DiffStat, GateStatus, Proof, SessionId, TaskSession, Tone};
+use ade_core::{ContextUsage, DiffStat, SessionId, TaskSession};
 use ade_words as say;
 
 use crate::cockpit::{Cockpit, GitView, RunState};
+use crate::evidence::{Checked, parted};
 use crate::forge::{PrLine, PrMood, name_of};
 use crate::format;
 use ade_core::time;
 use gpui_kit::App;
 
 const LONGEST_SENTENCE: usize = 24;
-const SENTENCE_ENDS: &str = ". ";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Chat {
@@ -45,14 +45,6 @@ pub struct Checks {
     pub line: Option<String>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Checked {
-    Going,
-    Passed,
-    Failed(usize),
-    Unknown,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pr {
     pub name: String,
@@ -83,8 +75,8 @@ pub struct Port {
 }
 
 fn first_sentence(line: &str) -> Option<String> {
-    let first = line.split(SENTENCE_ENDS).next()?.trim_end_matches('.');
-    (first.chars().count() <= LONGEST_SENTENCE).then(|| first.to_owned())
+    let (first, _) = parted(line);
+    (first.chars().count() <= LONGEST_SENTENCE).then_some(first)
 }
 
 impl Branch {
@@ -104,45 +96,16 @@ impl Branch {
 }
 
 impl Checks {
-    fn proven_by(proof: &Proof, gate: GateStatus) -> Option<Self> {
-        let evidence = proof.evidence()?;
-        let is_open = matches!(evidence.tone, Tone::Open | Tone::Unable);
-        if is_open && gate == GateStatus::Passed && proof.checks_of_the_project_hold() {
-            return None;
-        }
-        let checks = proof.checks.iter().chain(&proof.ran);
-        let fell = checks.filter(|check| check.tone() == Tone::Failed).count();
-        Some(Self {
-            stand: match evidence.tone {
-                Tone::Proven => Checked::Passed,
-                Tone::Failed => Checked::Failed(fell.max(1)),
-                Tone::Open | Tone::Unable => Checked::Unknown,
-            },
-            sentence: first_sentence(&evidence.line),
-            line: Some(evidence.line),
-        })
-    }
-
     fn of(session: &TaskSession, cockpit: &Cockpit) -> Option<Self> {
-        let bare = |stand| {
-            Some(Self {
-                stand,
-                sentence: None,
-                line: None,
-            })
-        };
-        if session.gate_status == GateStatus::Running {
-            return bare(Checked::Going);
-        }
-        let proven = cockpit.proof_of(session);
-        if let Some(checks) = proven.and_then(|proof| Self::proven_by(proof, session.gate_status)) {
-            return Some(checks);
-        }
-        match session.gate_status {
-            GateStatus::Failed if session.is_active() => bare(Checked::Failed(1)),
-            GateStatus::Passed if !session.main_agent_works() => bare(Checked::Passed),
-            _ => None,
-        }
+        let judged = cockpit.judged(session);
+        let stand = Checked::of(session, judged.as_deref())?;
+        let judged = judged.filter(|judged| judged.decides(session.gate_status));
+        let line = judged.map(|judged| judged.evidence.line.clone());
+        Some(Self {
+            stand,
+            sentence: line.as_deref().and_then(first_sentence),
+            line,
+        })
     }
 }
 
@@ -230,8 +193,6 @@ impl Chat {
 
 #[cfg(test)]
 mod tests {
-    use ade_core::{Ended, ProvenChange, ProvenCheck};
-
     use super::*;
 
     #[test]
@@ -243,43 +204,5 @@ mod tests {
         );
         assert_eq!(of("Тесты не прошли.").as_deref(), Some("Тесты не прошли"));
         assert_eq!(of("Integration, smoke and unit tests failed."), None);
-    }
-
-    fn proof(is_checked: bool, is_edited_since: bool) -> Proof {
-        let at = time::now();
-        let mut proof = Proof::begins(SessionId::new(), "Add coupons", at);
-        proof.changes.push(ProvenChange {
-            path: "lib/cart.dart".to_owned(),
-            added: 4,
-            removed: 1,
-        });
-        proof.checks.extend(is_checked.then(|| ProvenCheck {
-            name: "tests".to_owned(),
-            command: "flutter test".to_owned(),
-            passed: true,
-            ended: Some(Ended::Passed),
-            at,
-            started_at: at,
-            is_outdated: is_edited_since,
-            is_from_earlier: false,
-            suites: Vec::new(),
-            is_part: false,
-        }));
-        proof
-    }
-
-    fn told(proof: &Proof) -> Option<Checked> {
-        Checks::proven_by(proof, GateStatus::Passed).map(|checks| checks.stand)
-    }
-
-    #[test]
-    fn a_pass_is_told_only_while_the_checks_hold() {
-        assert_eq!(told(&proof(true, false)), None, "a screen nobody saw");
-        assert_eq!(told(&proof(true, true)), Some(Checked::Unknown), "edited");
-        assert_eq!(
-            told(&proof(false, false)),
-            Some(Checked::Unknown),
-            "stopped"
-        );
     }
 }

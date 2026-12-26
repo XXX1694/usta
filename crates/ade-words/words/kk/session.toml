@@ -1,5 +1,6 @@
 runs_in_terminal = "Терминалда жұмыс істейді"
 open_terminal = "Терминалды ашу"
+went_on = "Жалғасты"
 what_should_claude_do = "Claude неден бастасын?"
 no_messages = "Хабарлама жоқ"
 device_board = "Құрылғылар тақтасы"

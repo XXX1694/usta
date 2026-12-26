@@ -1,0 +1,185 @@
+use std::sync::Arc;
+
+use ade_core::{SessionId, Stage, Timeline, TraceKind};
+use chrono::DateTime;
+
+use super::*;
+
+fn told(kind: TraceKind, said: &str, at: i64) -> Arc<TraceEvent> {
+    let payload = match kind {
+        TraceKind::FileEdit => TracePayload::FileEdit {
+            path: said.to_owned(),
+            added: 1,
+            removed: 0,
+            diff: String::new(),
+        },
+        _ => TracePayload::Text {
+            text: said.to_owned(),
+        },
+    };
+    let mut event = TraceEvent::new(SessionId::new(), Stage::Implementer, "claude", kind, said)
+        .with_payload(payload);
+    event.started_at = DateTime::from_timestamp(at, 0).unwrap();
+    Arc::new(event)
+}
+
+fn subject(asked: &str) -> Option<String> {
+    match named(asked) {
+        Named::Task(task) => Some(task),
+        Named::Withheld | Named::Nothing => None,
+    }
+}
+
+#[test]
+fn a_commit_is_named_after_what_was_asked_since_the_last_one() {
+    let timeline = Timeline::from_events([
+        told(TraceKind::Prompt, "Count the items", 10),
+        told(TraceKind::FileEdit, "cart.js", 11),
+        told(TraceKind::Prompt, "What is left to do", 20),
+        told(TraceKind::Prompt, "Add the tax", 30),
+        told(TraceKind::FileEdit, "tax.js", 31),
+    ]);
+    let named = |committed: Option<i64>| {
+        let turns = turns_since(timeline.items(), committed);
+        let edited = turns.into_iter().find(|turn| turn.edits);
+        edited.and_then(|turn| turn.task)
+    };
+    assert_eq!(named(None).as_deref(), Some("Count the items"));
+    assert_eq!(named(Some(15)).as_deref(), Some("Add the tax"));
+    assert_eq!(named(Some(35)), None);
+}
+
+#[test]
+fn a_task_becomes_one_short_line() {
+    for (asked, named) in [
+        ("Fix the cart.", Some("Fix the cart")),
+        (
+            "\n  Make the page dark!\nand the menu",
+            Some("Make the page dark"),
+        ),
+        ("@cart.js:3 rename this", Some("rename this")),
+        (
+            "Посчитай товары в корзине",
+            Some("Посчитай товары в корзине"),
+        ),
+        (
+            "Find every place where the total of the cart is counted twice and repair it",
+            Some("Find every place where the total of the cart is counted twice and repair"),
+        ),
+        (
+            "Посчитай сумму всех товаров в корзине и покажи её на странице page",
+            Some("Посчитай сумму всех товаров в корзине и покажи её на странице page"),
+        ),
+        ("yes", None),
+        ("/compact now", None),
+        ("<task-notification> done", None),
+        ("", None),
+    ] {
+        assert_eq!(subject(asked).as_deref(), named, "{asked}");
+    }
+}
+
+#[test]
+fn a_request_longer_than_a_line_is_told_whole_under_it() {
+    let discount = "исправь: в корзине должна быть скидка 10 процентов от пяти товаров";
+    assert_eq!(subject(discount).as_deref(), Some(discount), "it fits");
+    assert_eq!(whole(discount), None);
+    assert_eq!(whole("Fix the cart."), None);
+    let long = "Give ten percent off when there are five things in the cart \
+                and say so under the total";
+    assert_eq!(
+        subject(long).as_deref(),
+        Some("Give ten percent off when there are five things in the cart")
+    );
+    assert_eq!(whole(long).as_deref(), Some(long));
+    let two = "Fix the cart\n\n@cart.js the total is wrong";
+    assert_eq!(
+        whole(two).as_deref(),
+        Some("Fix the cart\n\nthe total is wrong")
+    );
+    let endless = whole(&"count the cart ".repeat(200)).unwrap();
+    assert!(endless.ends_with("cart…") || endless.ends_with("count…"));
+    assert!(endless.chars().count() <= MOST_OF_A_BODY + 1);
+}
+
+#[test]
+fn a_body_keeps_on_this_mac_what_a_subject_keeps() {
+    for asked in [
+        "Fix the parser of the log\nit is in /Users/anna/Secret/app.log",
+        "Fix the sign-in form\nthe password is hunter2",
+        "Fix the page of the shop\nit is at http://localhost:5173",
+    ] {
+        assert!(subject(asked).is_some(), "{asked}");
+        assert_eq!(whole(asked), None, "{asked}");
+    }
+    assert_eq!(whole("ok, do it\nand the menu too"), None);
+}
+
+#[test]
+fn what_should_stay_on_this_mac_names_no_commit() {
+    for asked in [
+        "Use sk-ant-api03-AbCdEf1234567890 as the key of the shop",
+        "Log in as anna@example.com with password hunter2 and fix it",
+        "Log in with the password hunter2 and fix it",
+        "Войди с паролем hunter2 и почини вход",
+        "Put the token AbCd1234EfGh into the config",
+        "Fix /Users/anna/Secret/app.log and the parser",
+        "Fix the parser of ~/Secret and the log",
+        "Compare it with ../other-shop and repair it",
+        "Open file:///Users/anna/notes and repair it",
+        "Read C:\\Users\\anna\\notes and repair it",
+        "Make it look like https://claude.ai please",
+        "Make it look like client-acme.com please",
+        "Open http://localhost:5173 and repair the menu",
+        "Send the logs to 10.0.12.7 every hour",
+        "Send the logs to db-prod.acme.cloud every hour",
+        "Run it with DB_PASS=qwertyuiop and repair it",
+        "Use qwertyuiopasdfghjklzxcvbnm for the shop",
+        "Call the shop at +7 701 123 45 67 when it breaks",
+        "Make the page \u{202e}dark for everyone",
+        "Make the page \u{7}dark for everyone",
+    ] {
+        assert_eq!(subject(asked), None, "{asked}");
+    }
+}
+
+#[test]
+fn what_names_no_task_names_no_commit() {
+    for asked in [
+        "ok, do it",
+        "да, давай",
+        "Да, так и сделай пожалуйста",
+        "yes please go on",
+        "do it",
+        "error[E0308]: mismatched types",
+        "TypeError: total is not a function",
+        "[Image #1]",
+        "@/Users/anna/Client\\ Acme notes.md fix the typos",
+    ] {
+        assert_eq!(subject(asked), None, "{asked}");
+    }
+}
+
+#[test]
+fn what_was_put_beside_the_words_is_left_out() {
+    for (asked, named) in [
+        (
+            "\"/Users/anna/Client Acme/release notes.md\" fix the typos here",
+            "fix the typos here",
+        ),
+        (
+            "@\"/Users/anna/Client Acme notes.md\" fix the typos here",
+            "fix the typos here",
+        ),
+        (
+            "[Image #1] [Image #2] Make the header like this",
+            "Make the header like this",
+        ),
+        (
+            "@cart.js \"/Users/anna/Client Acme/a b.md\" count the tax",
+            "count the tax",
+        ),
+    ] {
+        assert_eq!(subject(asked).as_deref(), Some(named), "{asked}");
+    }
+}

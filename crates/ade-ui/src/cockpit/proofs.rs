@@ -1,44 +1,98 @@
-use std::collections::HashMap;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::path::Path;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, BusEvent, BusRecv, Evidence, Proof, SessionId, TaskSession, TimelineItem,
+    AgentStatus, BusEvent, BusRecv, Evidence, Proof, SessionId, TaskSession, Tone, time,
 };
+use ade_words::{Tongue, tongue};
 use gpui_kit::{AppContext as _, Context};
 
-use super::Cockpit;
+use super::{Cockpit, GitView};
+use crate::evidence::Judged;
+use crate::signal::{self, Sign};
+
+struct Known {
+    proof: Arc<Proof>,
+    judged: RefCell<Option<(Tongue, Option<Rc<Judged>>)>>,
+}
 
 #[derive(Default)]
-pub(super) struct Proofs(HashMap<SessionId, Arc<Proof>>);
+pub(super) struct Proofs(HashMap<SessionId, Known>);
+
+impl Known {
+    fn new(proof: Arc<Proof>) -> Self {
+        Self {
+            proof,
+            judged: RefCell::default(),
+        }
+    }
+
+    fn judged(&self) -> Option<Rc<Judged>> {
+        let spoken = tongue();
+        let mut kept = self.judged.borrow_mut();
+        match &*kept {
+            Some((said, judged)) if *said == spoken => judged.clone(),
+            _ => {
+                let judged = Judged::of(&self.proof).map(Rc::new);
+                *kept = Some((spoken, judged.clone()));
+                judged
+            }
+        }
+    }
+}
+
+fn is_busy(session: &TaskSession) -> bool {
+    matches!(
+        session.agent_status,
+        AgentStatus::Working | AgentStatus::NeedsYou
+    )
+}
 
 impl Cockpit {
-    pub fn proof_of(&self, session: &TaskSession) -> Option<&Arc<Proof>> {
-        let proof = self.proofs.0.get(&session.id)?;
-        let is_busy = matches!(
-            session.agent_status,
-            AgentStatus::Working | AgentStatus::NeedsYou
-        );
+    fn known_proof(&self, session: &TaskSession) -> Option<&Known> {
+        let known = self.proofs.0.get(&session.id)?;
+        if is_busy(session) {
+            return None;
+        }
         let timeline = self.state.timeline(session.id);
-        let mut items = timeline
-            .into_iter()
-            .flat_map(|told| told.items().iter().rev());
-        let asked = items.find_map(|item| match item {
-            TimelineItem::Prompt(event) => Some(event.started_at),
-            _ => None,
-        });
-        let is_of_this_turn = asked.is_none_or(|asked| asked <= proof.began_at);
-        (is_of_this_turn && !is_busy).then_some(proof)
+        let worked = timeline.and_then(|told| self.turns().last_worked(session.id, told));
+        let is_the_last_work = worked.is_none_or(|worked| worked <= known.proof.began_at);
+        is_the_last_work.then_some(known)
+    }
+
+    pub fn proof_of(&self, session: &TaskSession) -> Option<&Arc<Proof>> {
+        self.known_proof(session).map(|known| &known.proof)
+    }
+
+    pub(crate) fn judged(&self, session: &TaskSession) -> Option<Rc<Judged>> {
+        self.known_proof(session)?.judged()
     }
 
     pub fn evidence_of(&self, session: &TaskSession) -> Option<Evidence> {
-        self.proof_of(session)?.evidence()
+        self.judged(session).map(|judged| judged.evidence.clone())
+    }
+
+    pub(super) fn sees_what_fell(&mut self) {
+        let now = time::now();
+        let has_fallen = |session: &&Arc<TaskSession>| {
+            let judged = self.judged(session);
+            judged.is_some_and(|judged| judged.has_fallen())
+                && signal::known(session, self, now).sign == Sign::Failed
+        };
+        let sessions = self.state.sessions().iter();
+        let fell: HashSet<SessionId> = sessions.filter(has_fallen).map(|it| it.id).collect();
+        self.state.fell = fell;
     }
 
     pub(super) fn hear_proofs(&mut self, batch: &[BusRecv]) {
         for message in batch {
             match message {
                 BusRecv::Event(BusEvent::Proof(proof)) => {
-                    self.proofs.0.insert(proof.session_id, Arc::clone(proof));
+                    let known = Known::new(Arc::clone(proof));
+                    self.proofs.0.insert(proof.session_id, known);
                 }
                 BusRecv::Event(BusEvent::SessionDeleted(id)) => {
                     self.proofs.0.remove(id);
@@ -48,31 +102,59 @@ impl Cockpit {
         }
     }
 
-    pub(super) fn read_the_proof(&mut self, id: SessionId, cx: &mut Context<Self>) {
-        let (Some(home), Some(session)) = (self.home(), self.state.session(id)) else {
+    pub(super) fn read_the_proof(&self, id: SessionId, cx: &mut Context<Self>) {
+        let session = self.state.session(id).cloned();
+        self.reads(session.into_iter().collect(), cx);
+    }
+
+    pub(super) fn read_the_proofs(&self, root: &Path, cx: &mut Context<Self>) {
+        let may_age = |session: &TaskSession| {
+            let judged = self.judged(session);
+            judged.is_none_or(|judged| judged.evidence.tone == Tone::Proven)
+        };
+        let is_told = |session: &TaskSession| {
+            let rests = self.state.is_open(session) && !is_busy(session);
+            self.selected == Some(session.id) || rests && may_age(session)
+        };
+        let here = self.state.sessions().iter();
+        let here = here.filter(|session| session.project_root == root);
+        let told = here.filter(|session| is_told(session)).cloned().collect();
+        self.reads(told, cx);
+    }
+
+    fn reads(&self, sessions: Vec<Arc<TaskSession>>, cx: &mut Context<Self>) {
+        let Some(home) = self.home().filter(|_| !sessions.is_empty()) else {
             return;
         };
-        let folder = session.project_root.clone();
-        let files = self.git_of(session).map(|git| {
-            let files = git.files.iter();
-            files.map(|file| file.path.clone()).collect::<Vec<_>>()
+        let told = sessions.into_iter().map(|session| {
+            let view = self.git_of(&session).map(Arc::clone);
+            (session, view)
         });
-        let files = files.unwrap_or_default();
+        let told: Vec<(Arc<TaskSession>, Option<Arc<GitView>>)> = told.collect();
         let read = cx.background_spawn(async move {
-            ade_bridge::latest_proof(&home, id, &folder, &files).map(Arc::new)
+            let read = told.iter().filter_map(|(session, view)| {
+                let files = view.iter().flat_map(|view| &view.files);
+                let files: Vec<String> = files.map(|file| file.path.clone()).collect();
+                ade_bridge::latest_proof(&home, session.id, &session.project_root, &files)
+            });
+            read.map(Arc::new).collect::<Vec<_>>()
         });
         cx.spawn(async move |this, cx| {
-            let Some(proof) = read.await else {
-                return;
-            };
-            this.update(cx, |this, cx| {
-                if this.proofs.0.get(&id) != Some(&proof) {
-                    this.proofs.0.insert(id, proof);
-                    cx.notify();
-                }
-            })
-            .ok();
+            let read = read.await;
+            this.update(cx, |this, cx| this.takes_proofs(read, cx)).ok();
         })
         .detach();
+    }
+
+    fn takes_proofs(&mut self, read: Vec<Arc<Proof>>, cx: &mut Context<Self>) {
+        for proof in read {
+            let known = self.proofs.0.get(&proof.session_id);
+            let is_older = known.is_some_and(|known| proof.began_at < known.proof.began_at);
+            if is_older || known.is_some_and(|known| known.proof == proof) {
+                continue;
+            }
+            self.proofs.0.insert(proof.session_id, Known::new(proof));
+            cx.notify();
+        }
     }
 }

@@ -175,7 +175,7 @@ impl Cockpit {
 
     fn ask_for_a_draft(&mut self, session: &TaskSession, cx: &mut Context<Self>) {
         let id = session.id;
-        let is_named = self.commit_subject(session).is_some();
+        let is_named = self.commit_words(session).is_some();
         let Some(key) = self.draft_key(session).filter(|_| is_named) else {
             return;
         };
@@ -202,16 +202,16 @@ impl Cockpit {
         });
     }
 
-    pub fn commit_draft(&self, session: &TaskSession) -> Option<String> {
-        let plain = self.commit_subject(session)?;
+    pub fn commit_draft(&self, session: &TaskSession) -> Option<CommitWords> {
+        let plain = self.commit_words(session)?;
         let key = self.draft_key(session);
         let known = self.small.drafts.get(&session.id);
         let drafted = known.filter(|(known, _)| Some(*known) == key);
-        Some(
-            drafted
-                .and_then(|(_, draft)| draft.clone())
-                .unwrap_or(plain),
-        )
+        let drafted = drafted.and_then(|(_, draft)| draft.clone());
+        Some(CommitWords {
+            subject: drafted.unwrap_or(plain.subject),
+            body: plain.body,
+        })
     }
 
     pub fn small_summary(&self, session: &TaskSession) -> Option<&str> {
