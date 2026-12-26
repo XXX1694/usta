@@ -2,6 +2,7 @@ use std::sync::atomic::Ordering;
 
 use ade_core::Layout;
 use ade_ui::prefs;
+use gpui_kit::{px, size};
 
 use super::*;
 
@@ -150,10 +151,10 @@ fn nobody_to_ask_leaves_what_is_known_to_the_button(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_switch_in_settings_gives_the_button_back(cx: &mut TestAppContext) {
     let (_shell, cx) = at_home(cx);
+    cx.simulate_resize(size(px(1440.), px(2600.)));
     click(ids::BAR_SETTINGS, cx);
-    let switch = || ElementId::from((ElementId::from(ids::SETTINGS_UPDATES_ITSELF), "switch"));
     assert!(shows(cx, ids::SETTINGS_UPDATES_ITSELF));
-    click(switch(), cx);
+    click(ids::SETTINGS_UPDATES_ITSELF, cx);
     assert!(!cx.update(|_, cx| prefs::read(cx).updates_itself));
     let stand = Stand::by_itself(Way::Itself, cx);
     assert_eq!(says(cx), by_the_button());

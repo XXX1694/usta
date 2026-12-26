@@ -94,10 +94,7 @@ fn an_agent_that_goes_on_without_the_window_keeps_the_old_one(cx: &mut TestAppCo
 
     quits(&there.shell, cx);
     click(ids::QUESTION_OTHER, cx);
-    wait_until(cx, "the new one to go in", |cx| {
-        passes(1, cx);
-        stand.left() == 1
-    });
+    wait_until(cx, "the new one to go in", |_| stand.left() == 1);
     assert!(!lives(&process), "only when everybody was stopped");
 }
 
