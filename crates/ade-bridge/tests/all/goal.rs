@@ -104,8 +104,8 @@ async fn tells(rig: &Rig, name: &str, talk: &Path, mut body: Value) {
     body["transcript_path"] = json!(talk);
     body["cwd"] = json!("/Users/dev/work/harbor");
     body["permission_mode"] = json!("default");
-    let answer = rig.send(&format!("/notify/{name}"), &body.to_string());
-    assert_eq!(answer.await.0, 204);
+    let (route, body) = (format!("/notify/{name}"), body.to_string());
+    assert_eq!(rig.send(&route, &body).await.0, 204);
 }
 
 fn ended(event: &BusEvent) -> Option<TaskSession> {
