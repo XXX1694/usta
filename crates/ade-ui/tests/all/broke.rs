@@ -242,13 +242,13 @@ fn staged(scene: Scene, cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualT
 #[gpui_kit::test]
 fn the_search_walks_over_the_line_of_work(cx: &mut TestAppContext) {
     let (shell, cx) = staged(Scene::BrokeSeeks, cx);
-    let line = shell.read_with(cx, |shell, cx| shell.session().read(cx).line().clone());
     assert!(sees(ids::LINE, cx) && sees(ids::BROKE_STOP, cx));
     assert!(!sees(ids::BROKE_TRACK, cx), "one scale is enough");
-    let ring = cx.update(|window, cx| line.read(cx).sought(window, cx));
-    let count = line.read_with(cx, |line, cx| line.drawn(cx).unwrap().marks.len());
-    let ring = ring.expect("the ring is on its way");
-    assert!(ring >= 0. && ring < count as f32, "{ring} of {count}");
+    let goes = cockpit(&shell, cx).read_with(cx, |cockpit, _| {
+        let session = cockpit.shown_session()?;
+        Some(matches!(cockpit.hunted(session)?.hunt, Hunt::Runs { .. }))
+    });
+    assert_eq!(goes, Some(true), "and the ring is on its way over the line");
 }
 
 #[gpui_kit::test]

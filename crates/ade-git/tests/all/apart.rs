@@ -94,6 +94,19 @@ fn equal_states_are_one_and_the_last_is_what_lies_there_now() {
 }
 
 #[test]
+fn the_edits_between_two_points_are_found_by_their_names() {
+    let repo = a_shop();
+    let stands = two_turns(&repo);
+    let kept = kept(&repo.root);
+    let trees = kept.edits_between(&stands[0].tree, &stands[1].tree);
+    let name = |at: usize| stands[at].points[0].id.as_str();
+    let points = kept.edits_between_points(name(0), name(1)).unwrap();
+    assert_eq!(points.len(), 3);
+    assert_eq!(points, trees.unwrap());
+    assert!(kept.edits_between_points(name(0), "HEAD").is_err());
+}
+
+#[test]
 fn a_copy_shows_every_state_and_the_folder_of_the_person_stays_as_it_was() {
     let repo = a_shop();
     let stands = two_turns(&repo);

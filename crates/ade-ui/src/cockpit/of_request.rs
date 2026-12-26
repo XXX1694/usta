@@ -1,7 +1,7 @@
 use ade_core::{EventId, SessionId, TaskSession};
-use ade_git::FileDiff;
+use ade_git::{Checkpoints, FileDiff, GitError};
 use chrono::{DateTime, Utc};
-use gpui_kit::{Context, Task};
+use gpui_kit::{AppContext as _, Context, Task};
 
 use super::{Cockpit, PanelTab};
 use crate::closed::Part;
@@ -62,7 +62,7 @@ impl Cockpit {
                     edits: edits.map_or(Read::Goes, |was| was.edits),
                 });
                 cx.notify();
-                Some(this.edits_between(session, points, cx))
+                Some(this.edits_between_points(session, points, cx))
             });
             let Ok(Some(read)) = asked else { return };
             let read = read.await;
@@ -81,6 +81,20 @@ impl Cockpit {
             })
             .ok();
         }));
+    }
+
+    fn edits_between_points(
+        &self,
+        session: SessionId,
+        (from, to): (String, String),
+        cx: &Context<Self>,
+    ) -> Task<Result<Vec<FileDiff>, GitError>> {
+        let folder = self.state.session(session);
+        let folder = folder.map(|known| known.project_root.clone());
+        cx.background_spawn(async move {
+            let folder = folder.ok_or_else(|| GitError::InvalidName(session.to_string()))?;
+            Checkpoints::of(&folder, &session.to_string())?.edits_between_points(&from, &to)
+        })
     }
 
     pub fn shows_the_edits_of_now(&mut self, cx: &mut Context<Self>) {

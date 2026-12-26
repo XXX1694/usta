@@ -19,6 +19,12 @@ struct Edited {
 }
 
 impl Checkpoints {
+    pub fn edits_between_points(&self, from: &str, to: &str) -> Result<Vec<FileDiff>, GitError> {
+        let shadow = self.open()?;
+        let commit = |id: &str| shadow.commit(&self.session, id);
+        self.edits_between(&commit(from)?, &commit(to)?)
+    }
+
     pub fn edits_between(&self, from: &str, to: &str) -> Result<Vec<FileDiff>, GitError> {
         let shadow = self.open()?;
         let edited = shadow.edited(from, to)?;
