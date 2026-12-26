@@ -123,6 +123,8 @@ fn the_bases_of_a_project_are_found_and_what_is_not_known_is_named() {
     );
     let alone = Found::in_the_project(&shop.root, None, every);
     assert!(alone.bases.is_empty(), "without Docker nothing is claimed");
+    assert!(found.is_whole());
+    assert!(!alone.is_whole(), "and no shorter list is offered");
 }
 
 #[test]
