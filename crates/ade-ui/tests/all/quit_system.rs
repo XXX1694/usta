@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, Project, TaskSession};
+use ade_core::{AgentStatus, BusEvent, Guest, Project, SessionId, TaskSession};
 use ade_ui::cockpit::Choices;
 use ade_ui::ids;
 use ade_ui::quit::{self, PATIENCE, Why};
@@ -11,7 +11,9 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use crate::support::yard::desk;
-use crate::support::{cockpit, feed, frame, open, quitting_warns, use_fake_agent, wait_until};
+use crate::support::{
+    cockpit, feed, frame, open, project, quitting_warns, session, use_fake_agent, wait_until,
+};
 
 pub type Answer = Rc<Cell<Option<bool>>>;
 
@@ -137,6 +139,52 @@ fn the_dock_asks_what_the_keys_ask_and_the_mac_does_not_wait_for_it(cx: &mut Tes
     });
 }
 
+fn holds_the_mac_up_only_at_work(
+    shell: &Entity<ade_ui::Shell>,
+    id: SessionId,
+    cx: &mut VisualTestContext,
+) {
+    let cockpit = cockpit(shell, cx);
+    for (status, commands, holds) in [
+        (AgentStatus::Idle, 0, false),
+        (AgentStatus::Idle, 1, true),
+        (AgentStatus::ReadyForReview, 0, false),
+        (AgentStatus::Working, 0, true),
+        (AgentStatus::NeedsYou, 0, true),
+    ] {
+        let mut known = cockpit.read_with(cx, |cockpit, _| {
+            TaskSession::clone(cockpit.state().session(id).unwrap())
+        });
+        known.agent_status = status;
+        known.commands_left_running = commands;
+        feed(shell, cx, vec![BusEvent::Session(Arc::new(known))]);
+        let answer = asked(shell, Why::LogOut, cx);
+        assert_eq!(told(cx), holds, "{status:?}");
+        if holds {
+            cx.update(|window, cx| window.press("escape", cx));
+            wait_until(cx, "a no", |_| answer.get() == Some(false));
+            wait_until(cx, "the question to go", |cx| !asks(cx));
+        } else {
+            assert_eq!(answer.get(), Some(true), "{status:?}");
+        }
+    }
+}
+
+#[gpui_kit::test]
+fn an_agent_without_a_terminal_holds_the_mac_up_like_any_other(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let harbor = project("harbor_app");
+    let guest = session(&harbor, "Round the total", AgentStatus::Idle)
+        .with_guest(Guest::named("gemini", "Gemini CLI"));
+    let id = guest.id;
+    let events = vec![
+        BusEvent::Project(Arc::new(harbor)),
+        BusEvent::Session(Arc::new(guest)),
+    ];
+    feed(&shell, cx, events);
+    holds_the_mac_up_only_at_work(&shell, id, cx);
+}
+
 #[gpui_kit::test]
 fn an_agent_at_rest_does_not_hold_the_mac_up_and_one_that_waits_does(cx: &mut TestAppContext) {
     let folder = tempfile::tempdir().unwrap();
@@ -154,27 +202,5 @@ fn an_agent_at_rest_does_not_hold_the_mac_up_and_one_that_waits_does(cx: &mut Te
     wait_until(cx, "the agent to run", |cx| {
         cx.update(|_, cx| quitting_warns(&cockpit, cx)).is_some()
     });
-    for (status, commands, holds) in [
-        (AgentStatus::Idle, 0, false),
-        (AgentStatus::Idle, 1, true),
-        (AgentStatus::ReadyForReview, 0, false),
-        (AgentStatus::Working, 0, true),
-        (AgentStatus::NeedsYou, 0, true),
-    ] {
-        let mut known = cockpit.read_with(cx, |cockpit, _| {
-            TaskSession::clone(cockpit.state().session(session).unwrap())
-        });
-        known.agent_status = status;
-        known.commands_left_running = commands;
-        feed(&shell, cx, vec![BusEvent::Session(Arc::new(known))]);
-        let answer = asked(&shell, Why::LogOut, cx);
-        assert_eq!(told(cx), holds, "{status:?}");
-        if holds {
-            cx.update(|window, cx| window.press("escape", cx));
-            wait_until(cx, "a no", |_| answer.get() == Some(false));
-            wait_until(cx, "the question to go", |cx| !asks(cx));
-        } else {
-            assert_eq!(answer.get(), Some(true), "{status:?}");
-        }
-    }
+    holds_the_mac_up_only_at_work(&shell, session, cx);
 }
