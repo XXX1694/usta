@@ -19,8 +19,7 @@ use std::collections::VecDeque;
 use std::time::Duration;
 
 use ade_core::{
-    BusEvent, BusRecv, EventBus, GoBack, Played, Player, Returns, Scene,
-    SessionId, Staged,
+    BusEvent, BusRecv, EventBus, GoBack, Played, Player, Returns, Scene, SessionId, Staged,
 };
 use ade_mcp::Toolbox;
 use gpui_kit::prelude::*;

@@ -289,7 +289,7 @@ fn a_screen_that_never_stands_still_gives_nothing_and_says_so(cx: &mut TestAppCo
     assert!(heard.names().is_empty());
     assert!(set.is_pointing(), "one more click may do it");
     let line = ids::live_button(KEY, "point-line");
-    assert!(set.sees(line.into()));
+    assert!(set.sees(line));
     set.wait_for("the frame again", |set| {
         set.hovers(0.5, 0.65);
         set.framed().as_deref() == Some("Pay")
