@@ -149,6 +149,47 @@ fn nobody_is_blamed_for_what_came_from_the_trunk() {
 }
 
 #[test]
+fn a_branch_that_was_squashed_into_the_trunk_meets_nobody_there() {
+    let repo = shop();
+    let one = repo.worktree("slot-1", "task/pay");
+    edits(&one, 5, "pay");
+    commits(&one, "pay");
+    git(&repo.root, &["merge", "--quiet", "--squash", "task/pay"]);
+    git(&repo.root, &["commit", "--quiet", "-m", "pay, squashed"]);
+    let other = repo.worktree("slot-2", "task/profile");
+    edits(&other, 5, "profile");
+    assert_eq!(met(&one, &other), [], "the trunk has it all");
+    assert_eq!(met(&other, &one), []);
+    edits(&one, 40, "pay again");
+    assert_eq!(
+        met(&one, &other),
+        found(THEME, 0),
+        "only what is new counts"
+    );
+    edits(&other, 40, "profile again");
+    assert_eq!(met(&one, &other), found(THEME, 1));
+}
+
+#[test]
+fn a_squash_made_by_the_session_on_the_trunk_is_no_collision() {
+    let repo = shop();
+    let began = git(&repo.root, &["rev-parse", "HEAD"]);
+    let one = repo.worktree("slot-1", "task/pay");
+    edits(&one, 5, "pay");
+    commits(&one, "pay");
+    git(&repo.root, &["merge", "--quiet", "--squash", "task/pay"]);
+    git(&repo.root, &["commit", "--quiet", "-m", "pay, squashed"]);
+    edits(&repo.root, 5, "on the trunk");
+    let run = |one: &Held, other: &Held| Trial::of(one, other).unwrap().run().unwrap();
+    let trunk = held(&repo.root, Some(&began));
+    assert_eq!(run(&held(&one, None), &trunk), []);
+    assert_eq!(run(&trunk, &held(&one, None)), []);
+    edits(&one, 5, "pay once more");
+    let met = run(&held(&one, None), &trunk);
+    assert_eq!((met.len(), met[0].places), (1, 1));
+}
+
+#[test]
 fn work_on_the_trunk_counts_from_where_the_session_began() {
     let repo = shop();
     let began = git(&repo.root, &["rev-parse", "--short=7", "HEAD"]);
