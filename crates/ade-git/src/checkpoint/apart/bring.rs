@@ -4,7 +4,7 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use super::venv;
+use super::paths::Paths;
 use crate::error::GitError;
 use crate::include::leads_out;
 use crate::run::Git;
@@ -18,6 +18,7 @@ pub(super) struct Bringing<'a> {
     pub(super) room: u64,
     pub(super) stop: &'a AtomicBool,
     pub(super) is_short: bool,
+    pub(super) paths: &'a Paths,
 }
 
 #[derive(Default)]
@@ -45,7 +46,6 @@ impl Bringing<'_> {
             };
             let leads_away = about.is_symlink() && leads_out(self.project, &from);
             if leads_away && self.leads_within(&from).is_none() {
-                brought.skipped.push(name.clone());
                 continue;
             }
             if let Some(above) = to.parent() {
@@ -53,6 +53,9 @@ impl Bringing<'_> {
             }
             self.is_short = false;
             if self.copies(&from, &to, &about).is_ok() {
+                if about.is_file() {
+                    self.is_short |= self.paths.change(&to).is_err();
+                }
                 brought.names.push(name.clone());
             } else {
                 self.is_short = true;
@@ -123,9 +126,7 @@ impl Bringing<'_> {
             }
             self.is_short |= copied.is_err();
         }
-        if venv::is_one(to) {
-            venv::leads_into(to, self.project, self.work);
-        }
+        self.paths.change_a_python(to);
         fs::set_permissions(to, about.permissions())
     }
 }

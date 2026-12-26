@@ -1,6 +1,7 @@
 use ade_bridge::broke::{Culprit, Finding, NotChecked};
 use ade_core::broke::{Answer, Hand, Turn};
 use ade_core::{Checkpoint, Moment};
+use ade_services::Met;
 use ade_words as say;
 
 use crate::session::along::named;
@@ -15,7 +16,7 @@ pub(super) struct Told {
 
 pub(super) fn brief(note: &str) -> String {
     if note.chars().count() <= MOST_OF_A_NOTE {
-        return note.trim().to_owned();
+        return note.trim().trim_end_matches('.').to_owned();
     }
     let cut: String = note.chars().take(MOST_OF_A_NOTE).collect();
     let whole = cut
@@ -96,6 +97,15 @@ fn culprit(culprit: &Culprit) -> Told {
     }
 }
 
+pub(super) fn bases(met: &[Met]) -> Option<String> {
+    let named = |met: &Met| match met.is_here {
+        true => met.name.clone(),
+        false => say::broke::far_base(&met.name),
+    };
+    let names: Vec<String> = met.iter().map(named).collect();
+    (!names.is_empty()).then(|| say::broke::meets_a_base(names.join("; ")))
+}
+
 fn why(reasons: &[(usize, NotChecked)]) -> String {
     match reasons.last().map(|(_, why)| why) {
         Some(NotChecked::NotStarted) | None => say::broke::does_not_start().to_owned(),
@@ -123,6 +133,10 @@ pub(super) fn found(finding: &Finding) -> Told {
         Finding::Unsteady { .. } => {
             told(say::broke::unsteady(), say::broke::same_files().to_owned())
         }
+        Finding::FailsApart => told(
+            say::broke::fails_apart(),
+            say::broke::it_passed_here().to_owned(),
+        ),
         Finding::PassesApart => told(
             say::broke::passes_apart(),
             say::broke::not_the_files().to_owned(),
@@ -212,6 +226,20 @@ mod tests {
     fn a_long_message_is_cut_between_words() {
         let long = "Take the totals out of the summary, and put them where the list ends";
         assert_eq!(brief(long), "Take the totals out of the summary, and put…");
-        assert_eq!(brief("Add coupons"), "Add coupons");
+        assert_eq!(brief("Add coupons."), "Add coupons");
+    }
+
+    #[test]
+    fn the_bases_the_old_code_will_meet_are_named_before_the_search() {
+        let met = |name: &str, is_here| Met {
+            name: name.to_owned(),
+            is_here,
+        };
+        assert_eq!(bases(&[]), None);
+        let both = bases(&[met("harbor_dev", true), met("live", false)]).unwrap();
+        assert!(
+            both.ends_with("harbor_dev; live, not on this Mac"),
+            "{both}"
+        );
     }
 }

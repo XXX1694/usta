@@ -1,6 +1,7 @@
 mod address;
 mod env;
 mod file;
+mod meets;
 mod record;
 mod server;
 mod written;
@@ -12,6 +13,7 @@ use ade_core::{Base, Lack};
 use self::address::Address;
 pub use self::env::{Env, NotKnown, bases_named_in, env_of_a_copy};
 use self::env::{Known, env_of};
+pub use self::meets::{Met, bases_met_in};
 use self::record::{Own, Record, own_name};
 use self::server::{Verb, Wish, asks};
 use self::written::{Value, bases_in};

@@ -165,7 +165,26 @@ fn a_link_into_the_project_leads_into_the_copy_and_what_is_gone_is_named() {
     let leads = fs::read_link(apart.folder().join("node_modules/shop")).unwrap();
     assert_eq!(leads, apart.folder().join("app/src"));
     assert_eq!(apart.lacks(&stands[0]), [".env.local", "link"]);
-    assert_eq!(apart.skipped(), ["link"]);
+    assert!(apart.skipped().is_empty(), "a link is lacking, not short");
+}
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn what_there_is_no_room_for_without_clones_is_named() {
+    let repo = a_shop();
+    repo.write(".gitignore", "node_modules/\ndata/\n");
+    repo.write("data/small.json", "{}\n");
+    let large = fs::File::create(repo.path("data/large.bin")).unwrap();
+    large.set_len(201 << 20).unwrap();
+    two_turns(&repo);
+    let home = repo.base.join("apart");
+    let mut apart = Apart::begin(&kept(&repo.root), &repo.root, &home).unwrap();
+    let now = kept(&repo.root).holds_the_stands().unwrap().pop().unwrap();
+    apart.lays(&now).unwrap();
+    apart.brings(&now, &AtomicBool::new(false)).unwrap();
+    assert!(apart.folder().join("data/small.json").exists());
+    assert!(!apart.folder().join("data/large.bin").exists());
+    assert_eq!(apart.skipped(), ["data/"]);
 }
 
 #[test]

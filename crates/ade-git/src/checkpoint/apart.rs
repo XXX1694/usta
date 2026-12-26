@@ -1,6 +1,6 @@
 mod bring;
 mod ends;
-mod venv;
+mod paths;
 
 use std::fs::{self, File};
 use std::io::{ErrorKind, Write as _};
@@ -11,6 +11,7 @@ use ade_core::disk;
 
 use self::bring::Bringing;
 use self::ends::{ends_who_lives_in, removes};
+use self::paths::Paths;
 use super::shadow::{CONFIG, RAW, finished, quoted};
 use super::stands::Stand;
 use super::{Checkpoints, milliseconds};
@@ -34,6 +35,7 @@ pub struct Apart {
     project: PathBuf,
     lock: PathBuf,
     skipped: Vec<String>,
+    paths: Paths,
     _alive: File,
 }
 
@@ -52,6 +54,7 @@ impl Apart {
         let work = place.join("work");
         let project = kept.root.canonicalize()?;
         let within = within.canonicalize()?;
+        let paths = Paths::between(&project, &kept.common, &work);
         let inside = within.strip_prefix(&project).unwrap_or(Path::new(""));
         let apart = Self {
             folder: work.join(inside),
@@ -61,6 +64,7 @@ impl Apart {
             work,
             lock,
             skipped: Vec::new(),
+            paths,
             _alive: alive,
         };
         disk::create_own_folder(&apart.work)?;
@@ -85,6 +89,7 @@ impl Apart {
             room: room_for_copies(&self.project, &self.work),
             stop,
             is_short: false,
+            paths: &self.paths,
         };
         let brought = bringing.brings(&now.had)?;
         let exclude = self.layout.join(EXCLUDE);
@@ -108,6 +113,15 @@ impl Apart {
         }
         fs::create_dir_all(&self.folder)?;
         Ok(())
+    }
+
+    pub fn lead_here(&self, text: &str) -> String {
+        self.paths.lead_here(text)
+    }
+
+    pub fn name(&self) -> String {
+        let name = self.place.file_name().unwrap_or_default();
+        format!("usta-apart-{}", name.to_string_lossy())
     }
 
     pub fn skipped(&self) -> &[String] {

@@ -337,6 +337,7 @@ impl Cockpit {
             survey: Survey {
                 states: Vec::new(),
                 about_runs: 0,
+                bases: Vec::new(),
             },
             answers: Vec::new(),
             hunt: Hunt::Offered,
