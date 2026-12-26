@@ -1,17 +1,15 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::{
-    AgentStatus, BusEvent, BusRecv, Evidence, Proof, SessionId, TaskSession, Tone, time,
-};
+use ade_core::{AgentStatus, BusEvent, BusRecv, Evidence, Proof, SessionId, TaskSession, time};
 use ade_words::{Tongue, tongue};
 use gpui_kit::{AppContext as _, Context};
 
 use super::{Cockpit, GitView};
-use crate::evidence::Judged;
+use crate::evidence::{Checked, Judged};
 use crate::signal::{self, Sign};
 
 struct Known {
@@ -28,6 +26,11 @@ impl Known {
             proof,
             judged: RefCell::default(),
         }
+    }
+
+    fn ages(&mut self) {
+        Arc::make_mut(&mut self.proof).may_have_changed(time::now());
+        self.judged = RefCell::default();
     }
 
     fn judged(&self) -> Option<Rc<Judged>> {
@@ -71,6 +74,30 @@ impl Cockpit {
         self.known_proof(session)?.judged()
     }
 
+    pub(crate) fn pass_holds(&self, session: &TaskSession) -> bool {
+        let Some(Known { proof, .. }) = self.proofs.0.get(&session.id) else {
+            return true;
+        };
+        let timeline = self.state.timeline(session.id);
+        proof.checks_of_the_project_hold()
+            || timeline.is_some_and(|told| signal::has_passed_since(told, proof.ended_at))
+    }
+
+    pub(crate) fn a_person_saved(&mut self, files: &[PathBuf], cx: &mut Context<Self>) {
+        let is_beside = |session: &&Arc<TaskSession>| {
+            let root = &session.project_root;
+            files.iter().any(|file| file.starts_with(root))
+        };
+        let beside = self.state.sessions().iter().filter(is_beside);
+        let beside: Vec<SessionId> = beside.map(|session| session.id).collect();
+        for session in beside {
+            if let Some(known) = self.proofs.0.get_mut(&session) {
+                known.ages();
+            }
+        }
+        cx.notify();
+    }
+
     pub fn evidence_of(&self, session: &TaskSession) -> Option<Evidence> {
         self.judged(session).map(|judged| judged.evidence.clone())
     }
@@ -110,7 +137,8 @@ impl Cockpit {
     pub(super) fn read_the_proofs(&self, root: &Path, cx: &mut Context<Self>) {
         let may_age = |session: &TaskSession| {
             let judged = self.judged(session);
-            judged.is_none_or(|judged| judged.evidence.tone == Tone::Proven)
+            let checked = Checked::of(session, judged.as_deref(), false);
+            judged.is_none() || checked == Some(Checked::Passed)
         };
         let is_told = |session: &TaskSession| {
             let rests = self.state.is_open(session) && !is_busy(session);
@@ -149,7 +177,8 @@ impl Cockpit {
     fn takes_proofs(&mut self, read: Vec<Arc<Proof>>, cx: &mut Context<Self>) {
         for proof in read {
             let known = self.proofs.0.get(&proof.session_id);
-            let is_older = known.is_some_and(|known| proof.began_at < known.proof.began_at);
+            let age = |proof: &Proof| (proof.began_at, proof.changed_at);
+            let is_older = known.is_some_and(|known| age(&proof) < age(&known.proof));
             if is_older || known.is_some_and(|known| known.proof == proof) {
                 continue;
             }

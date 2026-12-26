@@ -168,6 +168,16 @@ fn judged(around: &Around) -> Option<&Judged> {
     around.judged.as_deref().filter(|_| is_about_this)
 }
 
+fn checked(session: &TaskSession, around: &Around) -> Option<Checked> {
+    let judged = judged(around);
+    let checked = Checked::of(session, judged, around.pass_is_over);
+    let touched_nothing = around.turn.files == Files::Untouched && !around.holds_its_work;
+    checked.filter(|checked| {
+        let says_nothing = *checked == Checked::Unknown && judged.is_none();
+        !(says_nothing && touched_nothing)
+    })
+}
+
 fn that_passed(around: &Around) -> WhichChecks {
     let hold = judged(around).and_then(|judged| judged.hold.clone());
     hold.unwrap_or_else(|| which(&around.turn.passed))
@@ -180,7 +190,7 @@ fn proof(session: &TaskSession, around: &Around) -> Option<String> {
     if left > 0 {
         return Some(say::home::steps_left(left));
     }
-    let checked = Checked::of(session, judged(around));
+    let checked = checked(session, around);
     if checked == Some(Checked::Passed) {
         return Some(match that_passed(around) {
             WhichChecks::Tests => say::home::tests_passed().to_owned(),
@@ -290,8 +300,7 @@ fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
     let was_left_unchecked = around.holds_its_work || turn.files == Files::Edited;
     let is_sure = around.is_clean || !turn.has_run_something;
     let was_checked_before = touched_nothing && turn.passed.is_empty() && judged.is_none();
-    let checked = Checked::of(session, judged);
-    match checked {
+    match checked(session, around) {
         Some(Checked::Passed) if !was_checked_before => {
             told(Sign::Ready, passed(&that_passed(around)))
         }

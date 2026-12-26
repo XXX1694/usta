@@ -64,7 +64,11 @@ impl Judged {
 }
 
 impl Checked {
-    pub(crate) fn of(session: &TaskSession, judged: Option<&Judged>) -> Option<Self> {
+    pub(crate) fn of(
+        session: &TaskSession,
+        judged: Option<&Judged>,
+        pass_is_over: bool,
+    ) -> Option<Self> {
         let gate = session.gate_status;
         if let Some(judged) = judged.filter(|judged| judged.decides(gate)) {
             return Some(judged.stands());
@@ -72,7 +76,9 @@ impl Checked {
         match gate {
             GateStatus::Running => Some(Self::Going),
             GateStatus::Failed if session.is_active() => Some(Self::Failed(1)),
-            GateStatus::Passed if !session.main_agent_works() => Some(Self::Passed),
+            GateStatus::Passed if session.main_agent_works() => None,
+            GateStatus::Passed if pass_is_over => Some(Self::Unknown),
+            GateStatus::Passed => Some(Self::Passed),
             _ => None,
         }
     }
@@ -132,7 +138,8 @@ pub(crate) mod tests {
 
     fn told(gate: GateStatus, proof: &Proof) -> Option<Checked> {
         let session = TaskSession::new("Coupons", "Add coupons", "/work/shop");
-        Checked::of(&session.with_gate_status(gate), Judged::of(proof).as_ref())
+        let session = session.with_gate_status(gate);
+        Checked::of(&session, Judged::of(proof).as_ref(), false)
     }
 
     #[test]

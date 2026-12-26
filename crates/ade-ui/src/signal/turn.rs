@@ -2,7 +2,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use ade_core::{
-    EventId, GateStatus, RowKind, SessionId, Timeline, TimelineItem, TracePayload, enclosed,
+    EventId, GateStatus, ProvenCheck, RowKind, SessionId, Timeline, TimelineItem, TracePayload,
+    enclosed,
 };
 use chrono::{DateTime, Utc};
 
@@ -140,6 +141,26 @@ fn last_worked(timeline: &Timeline) -> Option<DateTime<Utc>> {
             has_worked |= does_something(item);
             None
         }
+    })
+}
+
+pub(crate) fn has_passed_since(timeline: &Timeline, at: DateTime<Utc>) -> bool {
+    let items = timeline.items().iter().rev();
+    let mut turn = items.take_while(|item| !matches!(item, TimelineItem::Prompt(_)));
+    turn.any(|item| {
+        let TimelineItem::Gate(event) = item else {
+            return false;
+        };
+        let TracePayload::Gate {
+            check,
+            status: GateStatus::Passed,
+            output,
+            ..
+        } = &event.payload
+        else {
+            return false;
+        };
+        event.started_at > at && *output != ProvenCheck::not_run_again(check)
     })
 }
 

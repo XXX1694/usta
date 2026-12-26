@@ -98,7 +98,8 @@ impl Branch {
 impl Checks {
     fn of(session: &TaskSession, cockpit: &Cockpit) -> Option<Self> {
         let judged = cockpit.judged(session);
-        let stand = Checked::of(session, judged.as_deref())?;
+        let pass_is_over = !cockpit.pass_holds(session);
+        let stand = Checked::of(session, judged.as_deref(), pass_is_over)?;
         let judged = judged.filter(|judged| judged.decides(session.gate_status));
         let line = judged.map(|judged| judged.evidence.line.clone());
         Some(Self {
