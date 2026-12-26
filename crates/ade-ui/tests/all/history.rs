@@ -152,7 +152,8 @@ fn a_history_that_cannot_be_copied_is_not_updated(cx: &mut TestAppContext) {
     drop(Store::open(&stand.file()).unwrap());
     sqlite(
         &stand.file(),
-        "DROP TABLE queue_sends; DROP TABLE queue_runs; DROP TABLE queue_tasks; \
+        "DROP TABLE variants; DROP TABLE variant_groups; DROP TABLE plan_steps; \
+         DROP TABLE queue_sends; DROP TABLE queue_runs; DROP TABLE queue_tasks; \
          DROP TABLE queue_routines; DROP TABLE queue_state; DROP TABLE plan_seen; \
          DROP TABLE heard_words; DROP TABLE heard_events; DROP INDEX sessions_not_heard; \
          ALTER TABLE sessions DROP COLUMN heard; \
@@ -167,6 +168,8 @@ fn a_history_that_cannot_be_copied_is_not_updated(cx: &mut TestAppContext) {
          DROP TABLE copy_ports; DROP TABLE forge_prs; DROP TABLE forge_watch; \
          DROP TABLE forge_repairs; DROP TABLE issue_links; \
          ALTER TABLE sessions DROP COLUMN strangers; \
+         ALTER TABLE sessions DROP COLUMN phone_wanted; \
+         ALTER TABLE sessions DROP COLUMN phone_seen_at; \
          CREATE INDEX trace_events_git ON trace_events (session_id); PRAGMA user_version = 9",
     );
     let copies = stand.folder.path().join("copies");

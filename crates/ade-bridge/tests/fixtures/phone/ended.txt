@@ -1,0 +1,2 @@
+● Remote Control disconnected: this session was ended or archived from another device or app
+  (code 4090)

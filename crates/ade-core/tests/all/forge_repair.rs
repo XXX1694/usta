@@ -1,6 +1,6 @@
 use ade_core::forge::{
-    Check, Fell, Gate, Here, Joins, Outcome, Pr, PrState, Repair, Repo, Review, Step, Try, Wait,
-    WhyOff,
+    AgentIs, Check, Fell, Gate, Here, Joins, Outcome, Pr, PrState, Repair, Repo, Review, Step, Try,
+    Wait, WhyOff,
 };
 use ade_core::{Store, TaskSession, time};
 use chrono::DateTime;
@@ -67,9 +67,9 @@ fn at(head: &str) -> Here<'_> {
     Here {
         head,
         is_sent: true,
-        is_agent_there: true,
-        is_agent_free: true,
-        has_it_answered: false,
+        agent: AgentIs::AtRest,
+        may_it_hear: true,
+        lacks_a_log: false,
         does_a_person_work: false,
         plan_rests_until: None,
     }
@@ -129,7 +129,8 @@ fn nothing_is_sent_before_all_of_it_is_true() {
     };
     rests(&another, &fell(LOG), &at("a"));
     let busy = Here {
-        is_agent_free: false,
+        agent: AgentIs::AtWork,
+        may_it_hear: false,
         ..at("a")
     };
     rests(&red("a"), &fell(LOG), &busy);
@@ -151,12 +152,24 @@ fn it_waits_for_the_person_and_for_the_plan() {
         ..by_a_person
     };
     assert_eq!(step(&limited), Step::Waits(Wait::Plan(until)));
-    let alone = Here {
-        is_agent_there: false,
-        is_agent_free: false,
+    for (agent, wait) in [
+        (AgentIs::Gone, Wait::NoAgent),
+        (AgentIs::WaitingForYou, Wait::InTheChat),
+        (AgentIs::Limited(until), Wait::Plan(until)),
+    ] {
+        let here = Here {
+            agent,
+            may_it_hear: false,
+            ..at("a")
+        };
+        assert_eq!(step(&here), Step::Waits(wait), "{agent:?}");
+    }
+    let silent = Here {
+        lacks_a_log: true,
         ..at("a")
     };
-    assert_eq!(step(&alone), Step::Waits(Wait::NoAgent));
+    let step = repair.next(&red("a"), &[], &silent);
+    assert_eq!(step, Step::Waits(Wait::NoLog), "it says what it lacks");
 }
 
 #[test]
@@ -171,27 +184,57 @@ fn a_mend_that_was_not_pushed_waits_for_the_push() {
     assert_eq!(step(&only_here), Step::Waits(Wait::NotPushed));
     assert_eq!(step(&at("b")), Step::Rests, "GitHub has not seen it yet");
     let at_work = Here {
-        is_agent_free: false,
+        agent: AgentIs::AtWork,
         ..only_here
     };
     assert_eq!(repair.next(&red("a"), &fell(LOG), &at_work), Step::Rests);
 }
 
 #[test]
-fn an_answer_without_a_commit_ends_it() {
+fn after_the_message_it_is_told_who_holds_the_repair() {
     let mut repair = repair();
     repair.takes(sent(&repair, "a", LOG));
-    let answered = Here {
-        has_it_answered: true,
-        ..at("a")
-    };
-    let step = |here: &Here| repair.next(&red("a"), &fell(LOG), here);
-    assert_eq!(step(&answered), Step::Stops(WhyOff::NoCommit));
-    let at_work = Here {
-        is_agent_free: false,
-        ..answered
-    };
-    assert_eq!(step(&at_work), Step::Rests);
+    let until = DateTime::from_timestamp(1_798_000_000, 0).unwrap();
+    for (agent, wanted) in [
+        (AgentIs::AtWork, Step::Rests),
+        (AgentIs::Answered, Step::Stops(WhyOff::NoCommit)),
+        (AgentIs::Gone, Step::Waits(Wait::NoAgent)),
+        (AgentIs::WaitingForYou, Step::Waits(Wait::InTheChat)),
+        (AgentIs::Limited(until), Step::Waits(Wait::Plan(until))),
+    ] {
+        let here = Here { agent, ..at("a") };
+        assert_eq!(
+            repair.next(&red("a"), &fell(LOG), &here),
+            wanted,
+            "{agent:?}"
+        );
+    }
+}
+
+#[test]
+fn whoever_asks_again_after_no_commit_gets_one_more_message_for_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("usta.db");
+    let session = TaskSession::new("Splits", "prompt", "/work");
+    let mut repair = repair();
+    let first = repair.key("a");
+    repair.takes(sent(&repair, "a", LOG));
+    repair.why_off = Some(WhyOff::NoCommit);
+    repair.is_asked_for_again();
+    let second = repair.key("a");
+    assert_ne!(
+        first, second,
+        "the queue would take it for the same message"
+    );
+    repair.takes(sent(&repair, "a", LOG));
+    assert_eq!(repair.next(&red("a"), &fell(LOG), &at("a")), Step::Rests);
+    let keys: Vec<String> = repair.keys().map(|(key, _)| key).collect();
+    assert_eq!(keys, [first, second]);
+
+    let store = Store::open(&path).unwrap();
+    store.upsert_session(&session).unwrap();
+    store.keep_repair(session.id, &repair, time::now()).unwrap();
+    assert_eq!(store.repairs().unwrap()[&session.id], repair);
 }
 
 #[test]

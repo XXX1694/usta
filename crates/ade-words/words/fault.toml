@@ -130,9 +130,9 @@ ru = "Доверять этой папке"
 en = "Trust this folder?"
 ru = "Доверять этой папке?"
 
-[its_git_settings_run]
-en = "Its git settings run commands of their own when git works here:"
-ru = "Настройки git в этой папке запускают свои команды, когда git здесь работает:"
+[it_brings_git_settings]
+en = "It brings these git settings. They can run commands or send git through another server:"
+ru = "Она приносит эти настройки git. Они могут запускать команды или вести git через чужой сервер:"
 
 [a_clone_brings_none]
 en = "Until you trust it, Usta does not call git here. An archive or a shared disk can bring such lines, a clone cannot."
@@ -146,9 +146,9 @@ ru = "Доверять папке"
 en = "Open without git"
 ru = "Открыть без git"
 
-[folder_brings_commands]
-en = "This folder brings its own commands"
-ru = "Эта папка приносит свои команды"
+[folder_brings_settings]
+en = "This folder brings its own git settings"
+ru = "Эта папка приносит свои настройки git"
 
 [git_is_off_until]
 en = "Git is off here until you look at them and trust the folder."

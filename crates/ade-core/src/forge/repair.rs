@@ -49,6 +49,8 @@ pub enum Wait {
     NotPushed,
     PersonWorks,
     NoAgent,
+    InTheChat,
+    NoLog,
     Plan(DateTime<Utc>),
 }
 
@@ -61,13 +63,23 @@ pub enum Step {
     Mended(usize),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AgentIs {
+    Gone,
+    AtWork,
+    AtRest,
+    Answered,
+    WaitingForYou,
+    Limited(DateTime<Utc>),
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Here<'a> {
     pub head: &'a str,
     pub is_sent: bool,
-    pub is_agent_there: bool,
-    pub is_agent_free: bool,
-    pub has_it_answered: bool,
+    pub agent: AgentIs,
+    pub may_it_hear: bool,
+    pub lacks_a_log: bool,
     pub does_a_person_work: bool,
     pub plan_rests_until: Option<DateTime<Utc>>,
 }
@@ -78,6 +90,18 @@ pub struct Repair {
     pub made: Vec<Try>,
     pub counted: usize,
     pub why_off: Option<WhyOff>,
+    pub may_repeat: bool,
+}
+
+impl AgentIs {
+    fn holds_it(self) -> Option<Wait> {
+        match self {
+            AgentIs::Gone => Some(Wait::NoAgent),
+            AgentIs::WaitingForYou => Some(Wait::InTheChat),
+            AgentIs::Limited(until) => Some(Wait::Plan(until)),
+            AgentIs::AtWork | AgentIs::AtRest | AgentIs::Answered => None,
+        }
+    }
 }
 
 fn has_passed(pr: &Pr) -> bool {
@@ -92,16 +116,36 @@ impl Repair {
             made: Vec::new(),
             counted: 0,
             why_off: None,
+            may_repeat: false,
+        }
+    }
+
+    fn key_after(&self, head: &str, before: &[Try]) -> String {
+        let first = format!("repair:{}:{head}", self.pr.page());
+        match before.iter().filter(|made| made.head == head).count() {
+            0 => first,
+            sent => format!("{first}:{}", sent + 1),
         }
     }
 
     pub fn key(&self, head: &str) -> String {
-        format!("repair:{}:{head}", self.pr.page())
+        self.key_after(head, &self.made)
+    }
+
+    pub fn keys(&self) -> impl Iterator<Item = (String, &Try)> {
+        let numbered = self.made.iter().enumerate();
+        numbered.map(|(at, made)| (self.key_after(&made.head, &self.made[..at]), made))
+    }
+
+    pub(crate) fn is_a_key_of(&self, key: &str, made: &Try) -> bool {
+        let rest = key.strip_prefix(&self.key_after(&made.head, &[]));
+        rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(':'))
     }
 
     pub fn takes(&mut self, made: Try) {
         self.made.push(made);
         self.counted += 1;
+        self.may_repeat = false;
     }
 
     pub fn begins_anew(&mut self) {
@@ -109,13 +153,15 @@ impl Repair {
     }
 
     pub fn is_asked_for_again(&mut self) {
-        if self.why_off.take().is_some_and(|why| why != WhyOff::Person) {
+        let why = self.why_off.take();
+        self.may_repeat = why == Some(WhyOff::NoCommit);
+        if why.is_some_and(|why| why != WhyOff::Person) {
             self.counted = 0;
         }
     }
 
     fn was_sent(&self, head: &str) -> bool {
-        self.made.iter().any(|made| made.head == head)
+        !self.may_repeat && self.made.iter().any(|made| made.head == head)
     }
 
     fn falls_the_same_way(&self, fell: &[Fell]) -> bool {
@@ -136,15 +182,22 @@ impl Repair {
         }
         let is_pushed = here.head == pr.head;
         if self.was_sent(&pr.head) {
-            return match is_pushed {
-                _ if !here.is_agent_free => Step::Rests,
-                true if here.has_it_answered => Step::Stops(WhyOff::NoCommit),
-                false if !here.is_sent => Step::Waits(Wait::NotPushed),
-                _ => Step::Rests,
+            return match here.agent {
+                AgentIs::AtWork => Step::Rests,
+                _ if !is_pushed && here.is_sent => Step::Rests,
+                _ if !is_pushed => Step::Waits(Wait::NotPushed),
+                AgentIs::Answered => Step::Stops(WhyOff::NoCommit),
+                agent => agent.holds_it().map_or(Step::Rests, Step::Waits),
             };
         }
-        if fell.is_empty() || !is_pushed {
+        if !is_pushed {
             return Step::Rests;
+        }
+        if fell.is_empty() {
+            return match here.lacks_a_log {
+                true => Step::Waits(Wait::NoLog),
+                false => Step::Rests,
+            };
         }
         if self.falls_the_same_way(fell) {
             return Step::Stops(WhyOff::SameError);
@@ -155,13 +208,13 @@ impl Repair {
         if here.does_a_person_work {
             return Step::Waits(Wait::PersonWorks);
         }
-        if !here.is_agent_there {
-            return Step::Waits(Wait::NoAgent);
+        if let Some(wait) = here.agent.holds_it() {
+            return Step::Waits(wait);
         }
         if let Some(until) = here.plan_rests_until {
             return Step::Waits(Wait::Plan(until));
         }
-        if !here.is_agent_free {
+        if !here.may_it_hear {
             return Step::Rests;
         }
         Step::Sends(Try {

@@ -1,10 +1,13 @@
+use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::{
     Cause, QueueNews, QueueSend, QueueStep, QueueTaskId, QueuedTask, RunWhy, SendState, SendWhy,
     TaskSession, time,
 };
+use ade_project::Gates;
 use ade_project::gates::{self, Report};
+use ade_services::env_of_a_copy;
 use ade_words::Told;
 use chrono::{DateTime, TimeDelta, Utc};
 use tokio::task::spawn_blocking;
@@ -73,6 +76,16 @@ fn told_by(report: &Report) -> QueueNews {
     QueueNews::ChecksDidNotRun(Told::ChecksCouldNotRun { reasons }.in_english())
 }
 
+async fn runs_again(shell: &str, folder: &Path, plan: &Gates) -> Report {
+    let copy = folder.to_path_buf();
+    let read = spawn_blocking(move || env_of_a_copy(&copy).map_err(|error| error.to_string()));
+    let env = read.await.unwrap_or_else(|error| Err(error.to_string()));
+    match env {
+        Ok(env) => gates::run(shell, folder, &env, plan, |_| {}).await,
+        Err(why) => Report::of_none_started(plan, &why),
+    }
+}
+
 impl Drive {
     pub(super) async fn goes_on(&mut self, id: QueueTaskId, rise: Rise) {
         let Some(task) = self.task(id).cloned() else {
@@ -114,9 +127,7 @@ impl Drive {
             });
             let plan = known.await.ok().flatten();
             let news = match plan.filter(|plan| !plan.checks.is_empty()) {
-                Some(plan) => {
-                    told_by(&gates::run(&shell, &session.project_root, &plan, |_| {}).await)
-                }
+                Some(plan) => told_by(&runs_again(&shell, &session.project_root, &plan).await),
                 None => QueueNews::ChecksDidNotRun(String::new()),
             };
             let _ = own.send(Word::News(id, news));

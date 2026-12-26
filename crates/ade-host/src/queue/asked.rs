@@ -194,6 +194,9 @@ impl Drive {
                 self.keeps_the_rules().await;
             }
             QueueDo::Seen(seen) => self.has_seen(&seen).await,
+            QueueDo::Variants(wants) => {
+                self.is_asked_of_variants(ask.request, wants).await?;
+            }
             QueueDo::Routine(wants) => self.is_asked_for_a_routine(wants, ask.request).await?,
         }
         Ok(())

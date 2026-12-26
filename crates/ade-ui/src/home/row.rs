@@ -156,6 +156,15 @@ impl Row {
     fn way(&self, way: Way, cx: &App) -> Button {
         let (id, cockpit) = (self.shown.id, &self.cockpit);
         let button = match way {
+            Way::Compare(group) => {
+                let opens = cockpit.clone();
+                Button::new(ids::home_review(id))
+                    .label(say::variants::compare())
+                    .on_click(move |_, _, cx| {
+                        cx.stop_propagation();
+                        opens.update(cx, |cockpit, cx| cockpit.open_variants(group, cx));
+                    })
+            }
             Way::Review => {
                 let reviewer = cockpit.clone();
                 Button::new(ids::home_review(id))

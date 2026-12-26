@@ -173,6 +173,7 @@ fn the_command_buttons_give_their_room_to_a_card_that_waits(cx: &mut TestAppCont
             detail: "rm -r build".to_owned(),
             asked: None,
             decision: None,
+            settled: None,
         },
     );
     feed(&shell, cx, vec![BusEvent::Trace(Arc::new(card))]);

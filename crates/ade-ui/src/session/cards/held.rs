@@ -282,9 +282,13 @@ impl SessionView {
         let TracePayload::Question { options, .. } = &event.payload else {
             return;
         };
+        let may_be_chosen = match event.is_shown_elsewhere() {
+            true => 0,
+            false => options.len(),
+        };
         self.cards.0.entry(event.id).or_insert_with(|| Waiting {
             session: event.session_id,
-            hands: Hands::Question(Options::new(options.len(), cx)),
+            hands: Hands::Question(Options::new(may_be_chosen, cx)),
             rest: Rc::default(),
             seen: Cell::default(),
         });

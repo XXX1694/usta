@@ -377,6 +377,26 @@ ru = "Задачи ждали бы друг друга."
 en = "The task before it is not in the queue any more."
 ru = "Предыдущей задачи в очереди уже нет."
 
+[refused_how_many]
+en = "A task can be tried in two to four ways."
+ru = "Вариантов может быть от двух до четырёх."
+
+[refused_long_hint]
+en = "What to do differently is too long, 2,000 characters at most."
+ru = "Указание слишком длинное, можно до 2000 знаков."
+
+[refused_plan_in_variants]
+en = "Variants do the work, the Plan mode only plans it."
+ru = "Варианты делают работу, режим «План» её только планирует."
+
+[refused_not_to_be_taken]
+en = "This variant cannot be taken now."
+ru = "Этот вариант сейчас взять нельзя."
+
+[refused_nothing_to_copy]
+en = "Variants live in worktrees, a git commit is needed."
+ru = "Варианты живут в рабочих копиях, нужен коммит в git."
+
 [actions]
 en = "Task actions"
 ru = "Действия с задачей"

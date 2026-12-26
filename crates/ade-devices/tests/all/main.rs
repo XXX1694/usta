@@ -36,5 +36,6 @@ mod support;
 mod web_dialogs;
 mod web_live;
 mod web_page;
+mod web_snap;
 mod web_tree;
 mod web_wire;

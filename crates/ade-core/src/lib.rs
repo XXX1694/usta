@@ -13,6 +13,7 @@ pub mod disk;
 pub mod enclosed;
 pub mod error;
 pub mod fact;
+pub mod forecast;
 pub mod forge;
 pub mod gist;
 pub mod given;
@@ -27,6 +28,7 @@ pub mod listens;
 pub mod made;
 pub mod model;
 pub mod open_files;
+pub mod phone;
 mod plain;
 pub mod pointed;
 pub mod prefs;
@@ -57,6 +59,7 @@ pub mod trace;
 pub mod trouble;
 pub mod unsent;
 mod untitled;
+pub mod variants;
 pub mod veil;
 mod whisper;
 pub mod why;
@@ -79,10 +82,11 @@ pub use demo::{
 };
 pub use error::{StoreError, StoreTrouble};
 pub use fact::{Fact, Line};
+pub use forecast::{Expected, Forecast, PlanStep};
 pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{
     ActivityId, EventId, HandoffId, ProjectId, QueueTaskId, RoutineId, SessionId, TerminalId,
-    WindowId,
+    VariantGroupId, WindowId,
 };
 pub use lack::{Lack, Remedy};
 pub use layout::{Beside, LAYOUT_FILE, Layout, WindowPlace};
@@ -91,6 +95,7 @@ pub use listens::Listens;
 pub use made::{Claim, GitCommand};
 pub use model::{Effort, ModelChoice};
 pub use open_files::allow_many_files;
+pub use phone::{OnThePhone, PhoneAsks, PhoneLack, PhoneLink, PhoneNews};
 pub use plain::plain;
 pub use prefs::{
     Density, HintsSeen, LocalModel, LookChoice, OwnKeys, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES,
@@ -101,7 +106,9 @@ pub use program::{
     Answer, Environment, Flow, Leash, Piece, Program, ProgramError, end_all_flows, find_program,
 };
 pub use project::{Project, Surface, reordered};
-pub use proof::{Ended, Evidence, Proof, ProvenChange, ProvenCheck, SeenOnDevice, Tone};
+pub use proof::{
+    Ended, Evidence, Proof, ProvenChange, ProvenCheck, SeenOnDevice, Tone, is_of_a_screen,
+};
 pub use queue::{
     AfterRule, Cost, DraftRefused, Due, Facts, MOST_AT_ONCE, MOST_RESETS, Morning, Move, NotNow,
     Notice, OnSchedule, Outcome, PlanSeen, PlanSpent, PlanWindow, QueueAsk, QueueDo, QueueDraft,
@@ -134,11 +141,17 @@ pub use timeline::{
 pub use toil::Toil;
 pub use toll::Toll;
 pub use trace::{
-    BOARD, PermissionDecision, QuestionAnswer, ToolStatus, TraceEvent, TraceKind, TracePayload,
-    board_platform, refused_by_claude,
+    BOARD, PermissionDecision, QuestionAnswer, Settled, ToolStatus, TraceEvent, TraceKind,
+    TracePayload, board_platform, refused_by_claude,
 };
 pub use trouble::{Cause, Limit, Trouble};
 pub use unsent::{Changing, Going, Unsent};
 pub use untitled::UNTITLED;
+pub use variants::{
+    Begins, COMES_BACK_FOR, Course, FEWEST_VARIANTS, Folder, GroupHeld, GroupState, Judging, Kept,
+    LIES_FOR, LONGEST_HINT, MOST_VARIANTS, NoPicture, Size, Touched, Variant, VariantCheck,
+    VariantChecks, VariantDraft, VariantGroup, VariantPicture, VariantProof, VariantsDo,
+    VariantsDraft, WhatIsJudged, WhyStays,
+};
 pub use whisper::Whisper;
 pub use wish::Wish;

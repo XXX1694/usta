@@ -138,6 +138,7 @@ impl Crew {
                     detail: "make".to_owned(),
                     asked: None,
                     decision,
+                    settled: None,
                 });
         card.finished_at = None;
         let card = by(who, card);

@@ -8,7 +8,7 @@ use ade_terminal::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::launch::Kit;
+use crate::launch::{Kit, NightPhone};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Protocol {
@@ -298,4 +298,6 @@ pub struct ToolAsk {
 pub struct Outfit {
     pub kit: Kit,
     pub worktrees: PathBuf,
+    #[serde(default)]
+    pub phone: NightPhone,
 }

@@ -73,6 +73,7 @@ fn request(of: &TaskSession, tool: &str, detail: &str, asked: Option<Asked>) -> 
         detail: detail.to_owned(),
         asked,
         decision: None,
+        settled: None,
     })
 }
 
@@ -160,6 +161,7 @@ fn question(of: &TaskSession) -> TraceEvent {
             "Easy to look into by hand".to_owned(),
         ],
         answer: None,
+        settled: None,
     })
 }
 

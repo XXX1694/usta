@@ -33,6 +33,7 @@ fn shown<'a>(
             detail: "short".to_owned(),
             asked: Some(asked),
             decision: None,
+            settled: None,
         });
     let id = request.id;
     events.extend((0..40).map(|turn| {
@@ -258,6 +259,7 @@ fn the_next_waiting_session_opens_with_the_keyboard_on_its_request(cx: &mut Test
             detail: "short".to_owned(),
             asked: Some(command()),
             decision: None,
+            settled: None,
         });
     events.push(BusEvent::Session(Arc::new(waiting.clone())));
     events.push(BusEvent::Trace(Arc::new(request)));

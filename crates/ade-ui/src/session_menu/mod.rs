@@ -1,5 +1,6 @@
 mod dialogs;
 
+use ade_core::VariantGroup;
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -10,6 +11,7 @@ use gpui_kit::{Anchor, App, Context, Div, Entity, MouseButton, Window};
 
 use crate::cockpit::Cockpit;
 use crate::ids;
+use crate::variants::asks_to_take_none;
 
 pub use dialogs::what_stays;
 pub(crate) use dialogs::{end_after_a_question, end_and_put_away};
@@ -36,6 +38,25 @@ pub fn more(cockpit: &Entity<Cockpit>, id: ade_core::SessionId, place: &'static 
         )
 }
 
+fn of_the_variants(menu: PopupMenu, cockpit: &Entity<Cockpit>, group: &VariantGroup) -> PopupMenu {
+    let (id, all) = (group.id, group.variants.len());
+    menu.item(entry(
+        say::variants::compare(),
+        cockpit,
+        move |cockpit, _, cx| {
+            cockpit.update(cx, |cockpit, cx| cockpit.open_variants(id, cx));
+        },
+    ))
+    .separator()
+    .item(entry(
+        say::variants::take_none(),
+        cockpit,
+        move |cockpit, window, cx| {
+            asks_to_take_none(&cockpit, id, all, window, cx);
+        },
+    ))
+}
+
 fn items(
     menu: PopupMenu,
     cockpit: &Entity<Cockpit>,
@@ -43,6 +64,9 @@ fn items(
     cx: &App,
 ) -> PopupMenu {
     let view = cockpit.read(cx);
+    if let Some(group) = view.state().ways().open_one(id) {
+        return of_the_variants(menu, cockpit, group);
+    }
     let Some(session) = view.known_session(id) else {
         return menu;
     };
@@ -74,6 +98,17 @@ fn items(
                 cockpit.update(cx, |cockpit, cx| cockpit.toggle_pin(id, cx));
             },
         ))
+    };
+    let to_the_phone = view.offers_the_phone(id, cx) && !view.is_on_the_phone(id);
+    let menu = match to_the_phone {
+        false => menu,
+        true => menu.item(entry(
+            say::phone::send(),
+            cockpit,
+            move |cockpit, window, cx| {
+                cockpit.update(cx, |cockpit, cx| cockpit.sends_to_the_phone(id, window, cx));
+            },
+        )),
     };
     let has_an_open_one = view.selected_session().is_some();
     let menu = match has_an_open_one && !archived && !view.has_a_column(id) {

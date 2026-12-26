@@ -4,9 +4,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{
-    BusEvent, BusQueue, Cause, Move, PlanSeen, ProjectId, Proof, QueueNews, QueueRules, QueueRun,
-    QueueSend, QueueStep, QueueTaskId, QueuedTask, Routine, RunWhy, SendWhy, SessionId, StoreError,
-    TaskSession, TerminalId, TraceEvent, TraceKind, time,
+    BusEvent, BusQueue, Cause, Move, PhoneLack, PlanSeen, ProjectId, Proof, QueueNews, QueueRules,
+    QueueRun, QueueSend, QueueStep, QueueTaskId, QueuedTask, Routine, RunWhy, SendWhy, SessionId,
+    StoreError, TaskSession, TerminalId, TraceEvent, TraceKind, time,
 };
 use chrono::{DateTime, Utc};
 use tokio::sync::mpsc;
@@ -19,6 +19,7 @@ use super::line::{Halt, Signs, is_a_sign};
 use super::mends::Mends;
 use super::network::Network;
 use super::rise::{Rise, rises, waits_for_the_person};
+use super::variants::Variants;
 use super::{Grounds, Word};
 use crate::wire::Outfit;
 
@@ -81,6 +82,8 @@ pub(crate) struct Drive {
     pub(super) live: HashMap<QueueTaskId, Live>,
     pub(super) outfit: Option<Outfit>,
     pub(super) rising: Vec<(QueueTaskId, Rise)>,
+    pub(super) variants: Variants,
+    pub(super) without_a_phone: HashMap<SessionId, PhoneLack>,
     pub(super) network: Network,
     is_at_rest: bool,
     pub(super) left_a_command: HashSet<QueueTaskId>,
@@ -111,24 +114,23 @@ impl Drive {
         told: mpsc::UnboundedReceiver<Word>,
     ) -> Result<Self, StoreError> {
         let heard = desk.bus.queue(is_about_the_queue);
-        let store = Arc::clone(&desk.store);
-        let kept = grounds.outfit.clone();
+        let (store, kept) = (Arc::clone(&desk.store), grounds.outfit.clone());
         let read = spawn_blocking(move || {
             let outfit = std::fs::read(&kept).ok();
             let outfit = outfit.and_then(|outfit| serde_json::from_slice(&outfit).ok());
-            let (tasks, routines) = (store.queue()?, store.routines()?);
-            let sends = store.sends()?;
+            let (tasks, routines, sends) = (store.queue()?, store.routines()?, store.sends()?);
             let sessions = tasks.iter().filter_map(|task| task.session_id);
             let sessions = sessions.filter_map(|id| store.session(id).transpose());
             let sessions = sessions.collect::<Result<Vec<_>, _>>()?;
             let (projects, ports) = (store.projects()?, store.ports_lent()?);
             let (rules, plan) = (store.queue_rules()?, store.plan_seen()?);
-            let queue = (tasks, routines, sends, sessions);
-            Ok::<_, StoreError>((queue, projects, ports, rules, plan, outfit))
+            let (queue, ways) = ((tasks, routines, sends, sessions), store.variant_groups()?);
+            Ok::<_, StoreError>((queue, projects, ports, rules, plan, (ways, outfit)))
         });
-        let ((tasks, routines, sends, sessions), projects, ports, rules, plan, outfit) = read
+        let (queue, projects, ports, rules, plan, (groups, outfit)) = read
             .await
             .map_err(|error| StoreError::Files(error.into()))??;
+        let (tasks, routines, sends, sessions) = queue;
         let mut drive = Self {
             desk,
             grounds,
@@ -155,6 +157,8 @@ impl Drive {
             live: HashMap::new(),
             outfit,
             rising: Vec::new(),
+            variants: Variants::that_were_here(groups),
+            without_a_phone: HashMap::new(),
             network: Network::default(),
             is_at_rest: false,
             left_a_command: HashSet::new(),
@@ -252,7 +256,9 @@ impl Drive {
                 let _ = tell.send(());
             }
             Word::Outfit(outfit) => self.wears(outfit).await,
+            Word::Variants(news) => self.hears_of_variants(news).await,
             Word::Tells(outbox) => {
+                self.tells_the_variants(&outbox);
                 self.tells(&outbox);
                 self.tells_the_mornings(&outbox).await;
             }
@@ -366,6 +372,7 @@ impl Drive {
     }
 
     pub(super) fn is_now(&mut self, task: QueuedTask) {
+        self.variants.sees(&task);
         self.desk
             .bus
             .publish(BusEvent::QueueTask(Arc::new(task.clone())));

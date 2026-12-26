@@ -1,6 +1,6 @@
 use super::FolderCommand;
 use super::place::Place;
-use super::usual::{Setting, brings_a_command};
+use super::usual::{Setting, is_strange};
 
 fn place() -> Place {
     Place {
@@ -24,7 +24,7 @@ fn setting(name: &str) -> Setting {
 }
 
 fn asks(name: &str, value: &str) -> bool {
-    brings_a_command(&setting(name), value, &place())
+    is_strange(&setting(name), value, &place())
 }
 
 #[test]
@@ -80,6 +80,12 @@ fn what_everybody_has_is_not_asked_about() {
         ("core.fsmonitor", ".git/hooks/query-watchman"),
         ("core.pager", "delta"),
         ("diff.git-crypt.textconv", "\"git-crypt\" diff"),
+        ("http.sslVerify", "true"),
+        ("http.https://git.example.com.sslVerify", "1"),
+        ("http.proxy", ""),
+        ("http.saveCookies", "false"),
+        ("http.postBuffer", "524288000"),
+        ("http.https://github.com/.extraheader", "X-Shop: 1"),
         ("user.name", "Anna; true"),
         ("alias.up", "!git pull && npm install"),
     ] {
@@ -137,6 +143,18 @@ fn a_command_of_a_stranger_is_asked_about() {
         ("url.ext::sh -c ./run .insteadOf", "https://"),
         ("protocol.ext.allow", "always"),
         ("protocol.allow", "always"),
+        ("http.proxy", "http://proxy.example.com:3128"),
+        ("http.https://github.com.proxy", "http://127.0.0.1:18432"),
+        ("remote.origin.proxy", "socks5://proxy.example.com"),
+        ("http.sslVerify", "false"),
+        ("http.sslVerify", "0"),
+        ("http.sslVerify", ""),
+        ("http.https://github.com.sslVerify", "no"),
+        ("http.sslCAInfo", "/work/shop/ca.pem"),
+        ("http.sslCAPath", "ca"),
+        ("http.proxySSLCAInfo", "ca.pem"),
+        ("http.curloptResolve", "+github.com:443:203.0.113.5"),
+        ("http.saveCookies", "true"),
         ("lfs.extension.x.clean", "./run"),
         ("lfs.customtransfer.x.path", "./run"),
     ] {

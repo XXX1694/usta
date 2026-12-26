@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use ade_core::forge::{MendAsk, MendStand, Merging, Outcome, Rules, WhyOff};
+use ade_core::forge::{MendAsk, MendStand, Merging, Outcome, Rules, Wait, WhyOff};
 use ade_core::{BusEvent, BusQueue, Project, SendState, SendWhy, SessionId, Store};
 use ade_forge::{
     Body, Door, Doors, Draft, Issue, JobId, Kind, Lack, Marks, Pr, PrId, Read, Repo, Sought, Thread,
@@ -180,6 +180,10 @@ async fn until(what: &str, is_so: impl Fn() -> bool) {
 }
 
 async fn stands(told: &mut BusQueue, wanted: &MendStand) {
+    stands_so(told, |stand| stand == wanted).await;
+}
+
+async fn stands_so(told: &mut BusQueue, is_so: impl Fn(&MendStand) -> bool) {
     let mut seen = Vec::new();
     let begun = Instant::now();
     while begun.elapsed() < PATIENCE {
@@ -188,13 +192,13 @@ async fn stands(told: &mut BusQueue, wanted: &MendStand) {
             break;
         };
         if let BusEvent::Mending(_, Some(mending)) = event {
-            if mending.stand == *wanted {
+            if is_so(&mending.stand) {
                 return;
             }
             seen.push(mending.stand.clone());
         }
     }
-    panic!("never {wanted:?}, only {seen:?}");
+    panic!("never so, only {seen:?}");
 }
 
 fn sent(yard: &Yard) -> Vec<String> {
@@ -279,16 +283,51 @@ async fn the_same_error_twice_stops_it_and_the_person_may_stop_it_too() {
 async fn an_agent_that_commits_nothing_is_told_as_it_is() {
     let (folder, shop) = a_folder_with_a_shop();
     std::fs::write(folder.path().join("gives-up"), "").unwrap();
-    let (yard, _server, _, mut told) = a_red_pr_in(folder, shop, true).await;
-    stands(&mut told, &MendStand::Stopped(WhyOff::NoCommit)).await;
+    let (yard, server, session, mut told) = a_red_pr_in(folder, shop, true).await;
+    let without = MendStand::Stopped(WhyOff::NoCommit);
+    stands(&mut told, &without).await;
+    assert_eq!(sent(&yard).len(), 1);
+
+    let id = server.says.lock().unwrap().id.clone();
+    let asks = BusEvent::Mends(session, Arc::new(MendAsk::On(id)));
+    yard.house.bus.publish(asks);
+    stands(&mut told, &MendStand::Armed).await;
+    stands(&mut told, &without).await;
+    assert_eq!(
+        sent(&yard).len(),
+        2,
+        "who asks again is not met with silence"
+    );
+}
+
+async fn after_a_message_to(flag: &str) -> (Yard, BusQueue) {
+    let (folder, shop) = a_folder_with_a_shop();
+    std::fs::write(folder.path().join(flag), "").unwrap();
+    let (yard, _server, _, told) = a_red_pr_in(folder, shop, true).await;
+    (yard, told)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_that_left_does_not_fix_any_more() {
+    let (yard, mut told) = after_a_message_to("leaves-now").await;
+    stands(&mut told, &MendStand::Waits(Wait::NoAgent)).await;
+    assert_eq!(sent(&yard).len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_at_its_limit_is_waited_for() {
+    let (yard, mut told) = after_a_message_to("runs-out").await;
+    let waits = |stand: &MendStand| matches!(stand, MendStand::Waits(Wait::Plan(_)));
+    stands_so(&mut told, waits).await;
     assert_eq!(sent(&yard).len(), 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_log_that_cannot_be_read_is_not_asked_for_at_every_look() {
-    let (yard, server, _, _told) = a_red_pr_whose_log(false).await;
+    let (yard, server, _, mut told) = a_red_pr_whose_log(false).await;
     let logs = || server.asked.lock().unwrap().len();
     until("the log to be asked for", || logs() == 1).await;
+    stands(&mut told, &MendStand::Waits(Wait::NoLog)).await;
     tokio::time::sleep(Duration::from_secs(7)).await;
     assert_eq!(logs(), 1, "the server is left in peace for a while");
     assert!(sent(&yard).is_empty());

@@ -238,6 +238,9 @@ const MIGRATIONS: &[&str] = &[
         BEGIN SELECT RAISE(IGNORE); END;",
     super::queue::TABLES,
     super::queue::ROUTINES,
+    super::variants::TABLES,
+    "ALTER TABLE sessions ADD COLUMN phone_wanted INTEGER;
+    ALTER TABLE sessions ADD COLUMN phone_seen_at INTEGER;",
 ];
 
 pub(super) fn supported_version() -> u32 {
