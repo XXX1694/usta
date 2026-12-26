@@ -131,3 +131,34 @@ fn a_row_says_nothing_about_files_that_usta_does_not_know() {
         );
     }
 }
+
+#[test]
+fn an_answer_that_ends_with_a_question_waits_for_the_person() {
+    let after = |files: Files, gate: GateStatus, passed: &[&str]| {
+        let mut session = session().with_gate_status(gate);
+        session.agent_status = AgentStatus::ReadyForReview;
+        session.does(Told::Finished);
+        let turn = Turn {
+            files,
+            ends_with_a_question: true,
+            passed: passed.iter().map(|name| (*name).to_owned()).collect(),
+            ..Turn::default()
+        };
+        let around = Around {
+            is_open: true,
+            turn,
+            ..Around::default()
+        };
+        let line = line(&session, &around, noon());
+        assert_eq!(line.proof.is_none(), line.sign == Sign::NeedsYou);
+        (line.sign, line.text.unwrap_or_default())
+    };
+    let asks = (Sign::NeedsYou, "Asks you".to_owned());
+    assert_eq!(after(Files::Untouched, GateStatus::NotRun, &[]), asks);
+    assert_eq!(after(Files::Edited, GateStatus::NotRun, &[]), asks);
+    assert_eq!(
+        after(Files::Edited, GateStatus::Passed, &["test"]),
+        (Sign::Ready, "Ready, tests passed".to_owned()),
+        "a word of courtesy after work that is proven"
+    );
+}

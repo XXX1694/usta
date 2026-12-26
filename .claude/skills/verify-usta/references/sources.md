@@ -195,6 +195,7 @@ Code: `ade-ui/src/sidebar`, `ade-ui/src/session_menu`, `ade-ui/src/cockpit/manag
 | - | - | - |
 | `list-groups` | 0.5.1 | `ade-ui/tests/all/window.rs::the_sidebar_groups_sessions_collapses_groups_and_pins` |
 | `list-row` | 0.5.1 | `ade-ui/tests/all/look.rs::a_row_takes_two_lines_and_an_ended_one_takes_one` |
+| `list-asks` | 0.11.0 | `ade-ui/tests/all/asks_at_rest.rs::an_answer_that_ends_with_a_question_waits_in_every_place` |
 | `list-step` | 0.2.0 | `ade-ui/tests/all/keys.rs::keys_step_through_the_sessions_in_the_order_of_the_sidebar` |
 | `list-pin` | 0.1.0 | `ade-ui/tests/all/sessions_manage.rs::a_pinned_session_is_listed_once_and_survives_being_outside_the_window` |
 | `list-rename` | 0.2.0 | `ade-ui/tests/all/sessions_manage.rs::a_name_given_in_the_menu_is_kept_over_what_the_agent_says` |
@@ -483,6 +484,7 @@ Code: `ade-forge`, `ade-ui/src/forge`, `ade-ui/src/panel/changes/sheet`, `ade-ui
 | `pr-gitlab` | 0.7.0 | `ade-forge/tests/all/lab.rs::a_merge_request_is_read_with_the_jobs_of_its_pipeline` |
 | `pr-way-in` | 0.10.0 | `ade-ui/tests/all/way_in.rs::whoever_is_not_signed_in_is_led_in_and_then_the_pr_opens` |
 | `pr-take-along` | 0.10.0 | `ade-ui/tests/all/nowhere.rs::a_merge_says_what_is_left_open_and_takes_my_commits_along` |
+| `pr-taken-in` | 0.11.0 | `ade-ui/tests/all/pr_taken_in.rs::what_was_merged_comes_into_the_project_by_one_button` |
 
 ## commits
 
@@ -530,6 +532,7 @@ Code: `ade-ui/src/files`, `ade-files/src/tree`, `ade-files/src/index.rs`, `ade-f
 | `files-rename` | 0.8.0 | `ade-ui/tests/all/files_tree.rs::a_new_name_takes_the_open_tab_along_and_can_be_undone` |
 | `files-trash` | 0.8.0 | `ade-ui/tests/all/files_tree.rs::a_file_goes_into_the_bin_and_comes_back` |
 | `files-live` | 0.8.0 | `ade-ui/tests/all/files_tree.rs::a_file_that_an_agent_edits_is_not_binned_without_a_word` |
+| `files-place` | 0.11.0 | `ade-ui/tests/all/files_place.rs::home_shows_the_folder_of_the_project_and_a_session_its_copy` |
 
 ## editor
 
@@ -597,6 +600,7 @@ Code: `ade-ui/src/editor/document/merging.rs`, `ade-ui/src/editor/page/merging.r
 | `merge-whole` | 0.8.0 | `ade-git/tests/all/merged_here.rs::every_file_is_settled_in_its_own_way_and_the_merge_is_made` |
 | `merge-give-up` | 0.8.0 | `ade-git/tests/all/merged_here.rs::a_merge_given_up_leaves_every_byte_as_it_was` |
 | `merge-ask` | 0.8.0 | `ade-ui/src/fault/worktree.rs::a_conflict_names_its_files_and_is_settled_here_or_by_the_agent` |
+| `merge-names` | 0.11.0 | `ade-ui/src/editor/three.rs::a_side_that_is_the_server_is_called_by_its_place` |
 
 ## agent-in-the-code
 

@@ -813,6 +813,19 @@ ru = "Решено файлов: {done} из {all}"
 en = "Theirs"
 ru = "Их"
 
+[on_this_mac]
+en = "On this Mac"
+ru = "На этом Mac"
+
+[on_a_server]
+with = ["server"]
+en = "On {server}"
+ru = "На {server}"
+
+[on_the_server]
+en = "On the server"
+ru = "На сервере"
+
 [the_result]
 en = "Result"
 ru = "Итог"

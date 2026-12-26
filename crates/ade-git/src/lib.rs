@@ -49,6 +49,7 @@ mod since;
 mod snag;
 mod snapshot;
 mod staged;
+mod take_in;
 mod taken_out;
 mod trust;
 mod undo;
@@ -118,6 +119,7 @@ pub use snapshot::{
     is_repository, snapshot, tip,
 };
 pub use staged::{ToCommit, to_commit};
+pub use take_in::{InTheWay, TakenIn, lags_behind, take_in};
 pub use taken_out::TakenOut;
 pub use trust::{
     FolderCommand, forget_trust, keep_trust_in, may_run_git, trust, trusted_folders,

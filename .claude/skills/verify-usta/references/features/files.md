@@ -10,6 +10,7 @@ The tree of files stands at the foot of the sidebar, with what git says of them 
 - `files-rename`: a new name, a move by hand, with an undo.
 - `files-trash`: into the Trash and back.
 - `files-live`: shows where an agent is at work.
+- `files-place`: on Home and on the page of a project the tree is the folder of the project, in a session it is the copy the session works in; over the text of a file from a copy stands which worktree it is.
 
 ## How to get to it (user POV)
 

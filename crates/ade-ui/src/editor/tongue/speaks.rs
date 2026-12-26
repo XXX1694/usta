@@ -30,6 +30,14 @@ impl CodePage {
         roots.max_by_key(|root| root.as_os_str().len()).cloned()
     }
 
+    pub(in crate::editor) fn copy_that_holds(&self, path: &Path, cx: &Context<Self>) -> Option<u8> {
+        let root = self.project_of(path, cx)?;
+        let mut sessions = self.cockpit.read(cx).state().sessions().iter();
+        sessions
+            .find(|it| it.slot.is_some() && it.project_root == root)?
+            .slot
+    }
+
     fn is_a_copy_of(&self, within: &Path, cx: &Context<Self>) -> PathBuf {
         let state = self.cockpit.read(cx).state();
         let mut projects = state.projects().iter();

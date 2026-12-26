@@ -105,10 +105,16 @@ impl CodePage {
         if !self.is_in_three(document, cx) {
             return Err(result);
         }
-        let branch = self.merge_here(cx).and_then(|here| here.branch);
+        let here = self.merge_here(cx);
+        let view = here.as_ref().and_then(|here| {
+            let cockpit = self.cockpit.read(cx);
+            cockpit.git_at(here.root)
+        });
+        let server = view.and_then(|view| view.server);
+        let branch = here.and_then(|here| here.branch);
         let branch = SharedString::from(branch.unwrap_or_default().to_owned());
         let read = document.read(cx);
-        Ok(three::three(read, branch, result, cx)
+        Ok(three::three(read, branch, server, result, cx)
             .unwrap_or_else(|| gpui_kit::Empty.into_any_element()))
     }
 

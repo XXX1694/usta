@@ -22,6 +22,7 @@ impl CockpitState {
         match self.moods.get(&session.id) {
             Some(mood) => mood.section(),
             None if self.fell.contains(&session.id) => HomeKey::NeedsYou,
+            None if self.asks.contains(&session.id) => HomeKey::NeedsYou,
             None => own,
         }
     }

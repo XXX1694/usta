@@ -21,6 +21,7 @@ pub(super) struct Entry {
     pub(super) has_its_change: bool,
     pub(super) asked: Option<String>,
     pub(super) compares: Option<VariantGroupId>,
+    asks_at_rest: bool,
     way_to_the_pr: Option<&'static str>,
 }
 
@@ -54,6 +55,7 @@ impl Entry {
                 .then(|| cockpit.last_request(session))
                 .flatten(),
             compares: group.filter(|it| it.is_judged).map(|it| it.id),
+            asks_at_rest: cockpit.asks_at_rest(session.id),
             way_to_the_pr: cockpit.way_to_the_pr(session.id),
         }
     }
@@ -67,7 +69,7 @@ impl Entry {
     }
 
     pub(super) fn way(&self) -> &'static str {
-        match self.waits_for_an_answer() {
+        match self.waits_for_an_answer() || self.asks_at_rest {
             true => say::home::answer(),
             false => self.way_to_the_pr.unwrap_or(say::home::open()),
         }

@@ -6,6 +6,7 @@ The sidebar holds every project with its sessions. Who needs the person stands o
 
 - `list-groups`: `Needs you`, `Working`, then the projects.
 - `list-row`: a row says what its session does and how many steps are left.
+- `list-asks`: an answer that ends with a question stands under `Needs you` as `Asks you`, with a quiet amber dot and no sound; after proven work a word of courtesy stays `Ready`.
 - `list-step`: `cmd-1` to `cmd-9`, `ctrl-tab`, `cmd-shift-]` and `cmd-shift-[` go from session to session.
 - `list-pin`: pins a session to the top.
 - `list-rename`: a name given by the person stays.

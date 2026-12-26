@@ -142,6 +142,7 @@ impl Cockpit {
     }
 
     pub fn open_in_code(&mut self, path: PathBuf, is_look: bool, cx: &mut Context<Self>) {
+        self.file_in_front = Some(path.clone());
         cx.emit(EditFile {
             path,
             is_look,
@@ -150,6 +151,7 @@ impl Cockpit {
     }
 
     pub fn open_at(&mut self, path: PathBuf, spot: Option<Spot>, cx: &mut Context<Self>) {
+        self.file_in_front = Some(path.clone());
         cx.emit(EditFile {
             path,
             is_look: false,
@@ -183,8 +185,22 @@ impl Cockpit {
     }
 
     pub fn root_of_the_files(&self, project: Option<ProjectId>) -> Option<PathBuf> {
-        let session = self.selected_session().map(|it| it.project_root.clone());
-        session.or_else(|| Some(self.state.project(project?)?.root.clone()))
+        let session = self.selected_session();
+        let copy = session.map(|it| it.project_root.clone());
+        let project = project.or_else(|| session?.project_id);
+        let project = project.and_then(|id| self.state.project(id));
+        let project = project.map(|project| project.root.clone());
+        let in_front = self.file_in_front();
+        let holds = |root: &PathBuf| in_front.is_some_and(|path| path.starts_with(root));
+        match self.view {
+            CenterView::Session | CenterView::Variants(_) => copy.or(project),
+            CenterView::Code => {
+                let holds_it = copy.clone().filter(holds);
+                let holds_it = holds_it.or_else(|| project.clone().filter(holds));
+                holds_it.or(copy).or(project)
+            }
+            _ => project.or(copy),
+        }
     }
 
     pub fn root_at_hand(&self) -> Option<PathBuf> {

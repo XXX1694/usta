@@ -205,3 +205,6 @@ not_by_lines = "Сізде де, мұнда да өзгерген: {other}. Жо
 keep_my_file = "Менікі қалсын"
 take_their_file = "Олардікін алу"
 delete_the_file = "Жою"
+on_this_mac = "Осы Mac-те"
+on_a_server = "{server} жағында"
+on_the_server = "Серверде"

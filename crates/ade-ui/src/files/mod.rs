@@ -128,10 +128,7 @@ impl Files {
         let (hands, in_front) = (cockpit.hands_now(now(cx)), cockpit.file_in_front());
         let in_front = in_front.map(Path::to_owned);
         let unsaved = cockpit.unsaved_files().to_vec();
-        let view = cockpit
-            .selected_session()
-            .and_then(|session| cockpit.git_of(session))
-            .cloned();
+        let view = cockpit.git_at(&root).cloned();
         let is_another =
             |known: &Arc<GitView>| !view.as_ref().is_some_and(|it| Arc::ptr_eq(it, known));
         let has_other_marks = self.marked.as_ref().map_or(view.is_some(), is_another);

@@ -16,9 +16,35 @@ use crate::tokens::{Type, beside, size, space};
 use crate::words::Words as _;
 use crate::{fill, ids};
 
+const OF_THE_SERVER: &str = "origin/";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Names {
+    mine: SharedString,
+    theirs: SharedString,
+}
+
+impl Names {
+    fn of(other: &str, server: Option<&str>) -> Self {
+        if !other.starts_with(OF_THE_SERVER) {
+            return Self {
+                mine: say::code::mine().into(),
+                theirs: say::code::theirs().into(),
+            };
+        }
+        Self {
+            mine: say::code::on_this_mac().into(),
+            theirs: match server {
+                Some(server) => say::code::on_a_server(server).into(),
+                None => say::code::on_the_server().into(),
+            },
+        }
+    }
+}
+
 struct Side<'a> {
     id: &'static str,
-    title: &'static str,
+    title: SharedString,
     branch: SharedString,
     field: &'a Entity<EditorState>,
     is_empty: bool,
@@ -36,12 +62,12 @@ fn caption(cx: &Context<CodePage>) -> Div {
         .bg(fill::inset(cx))
 }
 
-fn title(words: &'static str, cx: &Context<CodePage>) -> Div {
+fn title(words: impl Into<SharedString>, cx: &Context<CodePage>) -> Div {
     div()
         .flex_none()
         .type_meta()
         .text_color(cx.theme().foreground)
-        .child(words)
+        .child(words.into())
 }
 
 fn quiet(words: impl Into<SharedString>, cx: &Context<CodePage>) -> Div {
@@ -109,15 +135,15 @@ fn step(
     button.on_click(cx.listener(move |page, _, _, cx| page.goes_to_a_place(by, cx)))
 }
 
-fn takes(choice: Choice, is_touched: bool, cx: &Context<CodePage>) -> Button {
+fn takes(choice: Choice, names: &Names, is_touched: bool, cx: &Context<CodePage>) -> Button {
     let (id, words) = match (choice, is_touched) {
-        (Choice::Ours, true) => (ids::MERGE_MINE, say::code::keep_this()),
-        (Choice::Ours, false) => (ids::MERGE_MINE, say::code::mine()),
-        (Choice::Theirs, _) => (ids::MERGE_THEIRS, say::code::theirs()),
-        (Choice::Both, _) => (ids::MERGE_BOTH, say::code::both()),
+        (Choice::Ours, true) => (ids::MERGE_MINE, say::code::keep_this().into()),
+        (Choice::Ours, false) => (ids::MERGE_MINE, names.mine.clone()),
+        (Choice::Theirs, _) => (ids::MERGE_THEIRS, names.theirs.clone()),
+        (Choice::Both, _) => (ids::MERGE_BOTH, SharedString::from(say::code::both())),
     };
     let button = Button::new(id)
-        .label(words)
+        .label(words.clone())
         .offered(cx.theme().foreground, cx);
     let button = match choice {
         Choice::Ours => button.tooltip_with_action(words, &TakeMine, None),
@@ -129,6 +155,7 @@ fn takes(choice: Choice, is_touched: bool, cx: &Context<CodePage>) -> Button {
 
 fn over_the_result(
     stage: Stage,
+    names: &Names,
     is_touched: bool,
     cx: &Context<CodePage>,
 ) -> impl IntoElement + use<> {
@@ -160,22 +187,24 @@ fn over_the_result(
         .child(div().flex_1())
         .children(
             [Choice::Ours, Choice::Theirs, Choice::Both]
-                .map(|choice| takes(choice, is_touched, cx)),
+                .map(|choice| takes(choice, names, is_touched, cx)),
         )
 }
 
 pub(super) fn three(
     document: &Document,
     mine: SharedString,
+    server: Option<&str>,
     result: AnyElement,
     cx: &Context<CodePage>,
 ) -> Option<AnyElement> {
     let ([ours, theirs], stage) = (document.sides()?, document.stage()?);
     let [is_mine_empty, is_theirs_empty] = document.has_nothing_here().unwrap_or_default();
     let other = document.merges_with().unwrap_or_default().to_owned();
+    let names = Names::of(&other, server);
     let mine = Side {
         id: ids::MERGE_OURS_SIDE,
-        title: say::code::mine(),
+        title: names.mine.clone(),
         branch: mine,
         field: ours,
         is_empty: is_mine_empty,
@@ -183,7 +212,7 @@ pub(super) fn three(
     };
     let theirs = Side {
         id: ids::MERGE_THEIR_SIDE,
-        title: say::code::theirs(),
+        title: names.theirs.clone(),
         branch: other.into(),
         field: theirs,
         is_empty: is_theirs_empty,
@@ -202,8 +231,31 @@ pub(super) fn three(
         .id(ids::MERGE_THREE)
         .size_full()
         .child(both)
-        .child(over_the_result(stage, document.is_touched_here(), cx))
+        .child(over_the_result(
+            stage,
+            &names,
+            document.is_touched_here(),
+            cx,
+        ))
         .child(div().flex_1().min_h_0().pt(space::S1).child(result))
         .test_support();
     Some(whole.into_any_element())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_side_that_is_the_server_is_called_by_its_place() {
+        let told = |other: &str, server: Option<&str>| {
+            let names = Names::of(other, server);
+            [names.mine.to_string(), names.theirs.to_string()]
+        };
+        let at_github = told("origin/main", Some("GitHub"));
+        assert_eq!(at_github, ["On this Mac", "On GitHub"]);
+        let at_a_server = told("origin/main", None);
+        assert_eq!(at_a_server, ["On this Mac", "On the server"]);
+        assert_eq!(told("task/latte", Some("GitHub")), ["Mine", "Theirs"]);
+    }
 }

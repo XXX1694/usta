@@ -273,6 +273,12 @@ fn works(session: &TaskSession, around: &Around, now: DateTime<Utc>) -> Works {
     (told(Sign::Works(doing.toil()), step), lasts)
 }
 
+pub(super) fn asks_you(session: &TaskSession, around: &Around) -> bool {
+    let is_told_done = checked(session, around) == Some(Checked::Passed);
+    let has_edited = around.turn.files == Files::Edited;
+    around.turn.ends_with_a_question && !(has_edited && is_told_done)
+}
+
 fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
     if around.queued > 0 {
         return told(Sign::Paused, say::signal::message_waits());
@@ -288,6 +294,9 @@ fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
     let judged = judged(around);
     if let Some(judged) = judged.filter(|judged| judged.has_fallen()) {
         return told(Sign::Failed, fell(judged));
+    }
+    if asks_you(session, around) {
+        return told(Sign::NeedsYou, say::signal::asks_you());
     }
     let steps = session.steps_now().unwrap_or_default();
     let left = steps.total.saturating_sub(steps.done);
