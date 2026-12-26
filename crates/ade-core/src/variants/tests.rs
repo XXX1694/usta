@@ -156,6 +156,56 @@ fn who_thinks_again_keeps_the_day_of_the_others() {
 }
 
 #[test]
+fn when_the_taken_chat_is_deleted_another_may_still_be_taken() {
+    let at = time::now();
+    let mut group = ended(at);
+    group.takes(Some(2), at);
+    group.state = GroupState::Gone;
+    assert!(!group.takes(Some(2), at), "its chat is no more");
+    assert!(!group.takes(None, at));
+    assert!(group.takes(Some(1), at));
+    assert_eq!((group.state, group.chosen), (GroupState::Chosen, Some(1)));
+}
+
+#[test]
+fn a_copy_that_comes_back_is_held_until_it_is_whole() {
+    let at = time::now();
+    let mut group = ended(at);
+    group.takes(Some(2), at);
+    let first = group.variants[0].session;
+    for (folder, is_held) in [
+        (Folder::Gone(at), false),
+        (Folder::ComesBack(at), true),
+        (Folder::NotBack(at), true),
+    ] {
+        assert!(folder.is_gone());
+        group.variants[0].folder = folder;
+        assert_eq!(group.holds().any(|held| held == first), is_held);
+    }
+}
+
+#[test]
+fn a_proof_of_an_earlier_turn_is_known_and_let_go() {
+    let at = time::now();
+    let later = Some(at + TimeDelta::minutes(1));
+    let mut proof = VariantProof {
+        size: Some(Size::default()),
+        checks: VariantChecks::NoneChosen,
+        dollars: Some(2.),
+        looked_at: Some(at),
+        ..VariantProof::default()
+    };
+    assert!(!proof.is_of_an_earlier_turn(None));
+    assert!(!proof.is_of_an_earlier_turn(Some(at)));
+    assert!(proof.is_of_an_earlier_turn(later));
+    proof.begins_anew();
+    assert_eq!((proof.size, proof.looked_at), (None, None));
+    assert_eq!(proof.checks, VariantChecks::NotYet);
+    assert_eq!(proof.dollars, Some(2.), "what it took is still true");
+    assert!(!proof.is_of_an_earlier_turn(later));
+}
+
+#[test]
 fn nobody_is_taken_while_at_work() {
     let at = time::now();
     let (mut group, _) = made(at);

@@ -62,6 +62,7 @@ fn a_group_comes_back_whole_with_everything_it_knows() {
         print: "tree".to_owned(),
         left_out: vec!["notes.mov".to_owned()],
         branch: Some("task/one".to_owned()),
+        made_its_branch: true,
         head: Some("7c2e91a0".to_owned()),
         leaves_at: at + TimeDelta::days(7),
     });

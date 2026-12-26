@@ -12,6 +12,7 @@ use super::{News, Weight};
 use crate::queue::Word;
 use crate::queue::drive::{Drive, said};
 use crate::queue::places::{Ground, Look, Plan};
+use crate::queue::round::goes_on_for_the_person;
 
 fn weighed(folder: &std::path::Path, base: &str) -> Option<(Size, Touched)> {
     let weighed = ade_git::weighed_since(folder, base);
@@ -63,6 +64,50 @@ impl Drive {
         session.slot.map(|_| session.project_root.clone())
     }
 
+    fn turn_of(&self, variant: &Variant) -> Option<DateTime<Utc>> {
+        self.sessions.get(&variant.session)?.turn_started_at
+    }
+
+    fn works_again(&self, variant: &Variant) -> bool {
+        let task = self.task(variant.task);
+        let session = self.sessions.get(&variant.session);
+        let both = task.zip(session);
+        both.is_some_and(|(task, session)| goes_on_for_the_person(task, session))
+    }
+
+    pub(super) fn somebody_works_again(&self, group: &VariantGroup) -> bool {
+        group
+            .variants
+            .iter()
+            .any(|variant| self.works_again(variant))
+    }
+
+    fn lets_old_proofs_go(&mut self, id: VariantGroupId) {
+        let Some(group) = self.variants.group(id).filter(|it| !it.is_decided()) else {
+            return;
+        };
+        let is_old = |it: &&Variant| it.proof.is_of_an_earlier_turn(self.turn_of(it));
+        let old: Vec<u8> = group
+            .variants
+            .iter()
+            .filter(is_old)
+            .map(|it| it.no)
+            .collect();
+        if old.is_empty() {
+            return;
+        }
+        self.stops_judging(id);
+        for no in &old {
+            self.variants.weighing.remove(&(id, *no));
+        }
+        self.variants.changes(id, |group| {
+            group.is_judged = false;
+            for variant in group.variants.iter_mut().filter(|it| old.contains(&it.no)) {
+                variant.proof.begins_anew();
+            }
+        });
+    }
+
     fn weighs(&mut self, id: VariantGroupId) {
         let Some(group) = self.variants.group(id) else {
             return;
@@ -70,7 +115,8 @@ impl Drive {
         let is_due = |variant: &&Variant| {
             let is_over = variant.course.step.is_over();
             let is_asked = self.variants.weighing.contains(&(id, variant.no));
-            is_over && variant.proof.size.is_none() && !is_asked
+            let is_new = variant.proof.looked_at.is_none();
+            is_over && is_new && !is_asked && !self.works_again(variant)
         };
         let due: Vec<_> = group
             .variants
@@ -82,6 +128,7 @@ impl Drive {
         for (no, task, folder) in due {
             self.variants.weighing.insert((id, no));
             let (own, desk, base) = (self.own.clone(), self.desk.clone(), base.clone());
+            let looked_at = time::now();
             tokio::spawn(async move {
                 let runs = desk.asks(move |store| store.runs_of(task)).await;
                 let runs = runs.unwrap_or_default();
@@ -92,6 +139,7 @@ impl Drive {
                     size,
                     touched: touched.unwrap_or_default(),
                     dollars: (!dollars.is_empty()).then(|| dollars.iter().sum()),
+                    looked_at,
                 };
                 let _ = own.send(Word::Variants(News::Weighed(id, no, weight)));
             });
@@ -101,6 +149,10 @@ impl Drive {
     fn said_by(&self, session: SessionId) -> Option<String> {
         let proofs = self.proofs.get(&session)?;
         let said = proofs.iter().max_by_key(|proof| proof.began_at)?;
+        let turn = self.sessions.get(&session)?.turn_started_at;
+        if turn.is_some_and(|began| said.ended_at < began) {
+            return None;
+        }
         ade_core::variants::first_words(said.said.as_deref()?)
     }
 
@@ -150,6 +202,7 @@ impl Drive {
     pub(in crate::queue) async fn goes_round_the_variants(&mut self, now: DateTime<Utc>) {
         let all: Vec<VariantGroupId> = self.variants.groups.iter().map(|it| it.id).collect();
         for id in all {
+            self.lets_old_proofs_go(id);
             self.weighs(id);
             let ended = self.variants.group(id);
             let ended = ended.filter(|it| it.state == GroupState::Running && it.is_over());
@@ -203,27 +256,10 @@ impl Drive {
                     variant.proof.size = weight.size;
                     variant.proof.touched = weight.touched;
                     variant.proof.dollars = weight.dollars;
+                    variant.proof.looked_at = Some(weight.looked_at);
                 }
             }),
-            News::Judging(id, judging) => {
-                self.variants.changes(id, |group| group.judging = judging);
-            }
-            News::Checked(id, no, checks) => self.variants.changes(id, |group| {
-                if let Some(variant) = group.variant_mut(no) {
-                    variant.proof.checks = checks;
-                }
-            }),
-            News::Pictured(id, no, picture) => self.variants.changes(id, |group| {
-                if let Some(variant) = group.variant_mut(no) {
-                    variant.proof.picture = picture;
-                }
-            }),
-            News::IsJudged(id) => {
-                self.variants.judge = None;
-                self.variants.changes(id, |group| {
-                    (group.judging, group.is_judged) = (None, true);
-                });
-            }
+            News::Judged(run, verdict) => self.hears_the_judge(run, verdict),
             News::Kept(id, no, kept) => self.was_kept(id, no, kept),
             News::Retired(id, no, how) => self.was_retired(id, no, how, time::now()),
             News::TakenAway(id, no, how) => self.was_taken_away(id, no, how, time::now()),
