@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -11,12 +11,14 @@ use crate::uri;
 
 const MOST_PIECES: usize = 200;
 const MOST_COMPARED: usize = 4 * 1024 * 1024;
+const PAST_TEXTS: usize = 8;
+const LARGE: usize = 1024 * 1024;
 
 #[derive(Clone, Debug)]
 pub(crate) struct Page {
     pub(crate) text: Arc<str>,
     pub(crate) version: i64,
-    before: Option<(i64, Arc<str>)>,
+    before: VecDeque<(i64, Arc<str>)>,
 }
 
 #[derive(Debug, Default)]
@@ -24,9 +26,22 @@ pub(crate) struct Book(BTreeMap<PathBuf, Page>);
 
 impl Page {
     pub(crate) fn text_of(&self, version: Option<i64>) -> Arc<str> {
-        let before = self.before.as_ref();
-        let before = before.filter(|(known, _)| Some(*known) == version);
+        let is_not_older = |known: i64| version.is_some_and(|version| version <= known);
+        let mut before = self.before.iter();
+        let before = before.find(|(known, _)| is_not_older(*known));
         before.map_or(&self.text, |(_, text)| text).clone()
+    }
+
+    fn turns(&mut self, text: Arc<str>) {
+        let most = match self.text.len() > LARGE {
+            true => 1,
+            false => PAST_TEXTS,
+        };
+        let before = std::mem::replace(&mut self.text, text);
+        self.before.push_back((self.version, before));
+        let too_many = self.before.len().saturating_sub(most);
+        self.before.drain(..too_many);
+        self.version += 1;
     }
 
     fn opened(&self, path: &Path) -> Value {
@@ -78,7 +93,7 @@ impl Book {
         let page = Page {
             text,
             version: 1,
-            before: None,
+            before: VecDeque::new(),
         };
         let told = page.opened(path);
         self.0.insert(path.to_owned(), page);
@@ -97,9 +112,7 @@ impl Book {
             false => pieces(&page.text, &text),
         };
         let pieces = pieces.unwrap_or_else(|| vec![json!({ "text": *text })]);
-        let before = std::mem::replace(&mut page.text, text);
-        page.before = Some((page.version, before));
-        page.version += 1;
+        page.turns(text);
         Some(json!({
             "textDocument": { "uri": uri::of(path), "version": page.version },
             "contentChanges": pieces,
@@ -166,6 +179,14 @@ mod tests {
         let page = book.page(path).unwrap();
         assert_eq!(&*page.text_of(Some(5)), "one\n");
         assert_eq!(&*page.text_of(None), "two\n");
+        assert_eq!(&*page.text_of(Some(6)), "two\n");
+        assert_eq!(&*page.text_of(Some(2)), texts[1], "a slow server is late");
+        for turn in 0..PAST_TEXTS {
+            book.changes(path, format!("{turn}\n").into(), false)
+                .unwrap();
+        }
+        let page = book.page(path).unwrap();
+        assert_eq!(&*page.text_of(Some(1)), "two\n", "the oldest that is kept");
         assert!(book.closes(path).is_some() && book.page(path).is_none());
     }
 }
