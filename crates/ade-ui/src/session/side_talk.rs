@@ -242,7 +242,10 @@ impl SessionView {
         let cockpit = self.cockpit.read(cx);
         let asked = cockpit.asked_beside(session.id);
         let theme = cx.theme();
-        let told = why(cockpit.why_not_beside(session.id, cx));
+        let two_drafts = cockpit
+            .two_drafts_wait(session.id, cx)
+            .then(say::side_talk::two_drafts);
+        let told = why(cockpit.why_not_beside(session.id, cx)).or(two_drafts);
         let told = told.or_else(|| asked.is_empty().then(say::side_talk::stays_apart));
         let talk = (!asked.is_empty()).then(|| {
             let all = asked.iter().enumerate();

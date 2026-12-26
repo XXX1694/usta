@@ -5,39 +5,70 @@ use gpui_kit::{App, Context, KeyUpEvent, Subscription, Window};
 
 use super::Triage;
 use crate::motion::now;
-use crate::tokens::motion;
+use crate::tokens::{motion, waits};
 
 #[derive(Debug, Default)]
 pub(super) struct Hands {
-    held_since: Option<Instant>,
+    held: Option<(String, Instant)>,
     arrived: Option<Instant>,
+    wrote: Option<Instant>,
 }
 
 impl Hands {
     pub(super) fn arrive(&mut self, at: Instant) {
         self.arrived = Some(at);
+        self.wrote = None;
     }
 
-    fn lets_go(&mut self) {
-        self.held_since = None;
+    pub(super) fn answer(&mut self) {
+        self.wrote = None;
     }
 
-    fn is_meant(&mut self, at: Instant) -> bool {
+    fn write(&mut self, at: Instant) {
+        self.wrote = Some(at);
+    }
+
+    fn are_writing(&self, has_words: bool, at: Instant) -> bool {
+        self.wrote.is_some_and(|wrote| {
+            has_words || at.saturating_duration_since(wrote) < waits::HANDS_ARE_STILL
+        })
+    }
+
+    fn lets_go(&mut self, key: &str) {
+        self.held.take_if(|(held, _)| held == key);
+    }
+
+    fn is_meant(&mut self, key: &str, at: Instant) -> bool {
         let within = |since: Option<Instant>, span| {
             since.is_some_and(|since| at.saturating_duration_since(since) < span)
         };
-        let is_held = within(self.held_since, motion::REPEAT);
+        let held = self.held.take_if(|(held, _)| held == key);
+        let is_held = within(held.map(|(_, since)| since), motion::REPEAT);
         let has_just_come = within(self.arrived, motion::REST);
-        self.held_since = Some(at);
+        self.held = Some((key.to_owned(), at));
         !is_held && !has_just_come
     }
 }
 
+fn answers_a_card(key: &str) -> bool {
+    key == "space" || key.len() == 1 && key.starts_with(|sign: char| sign.is_ascii_digit())
+}
+
 impl Triage {
-    pub(crate) fn enter_is_let_go(&mut self, event: &KeyUpEvent) {
-        if event.keystroke.key == "enter" {
-            self.hands.lets_go();
-        }
+    pub(crate) fn a_key_is_let_go(&mut self, event: &KeyUpEvent) {
+        self.hands.lets_go(&event.keystroke.key);
+    }
+
+    pub(super) fn somebody_writes(&self, window: &mut Window, cx: &mut App) -> bool {
+        let has_words = window
+            .focused_input(cx)
+            .map(|field| !field.value(cx).trim().is_empty());
+        let has_words = match has_words {
+            Some(has_words) => has_words,
+            None if self.cockpit.read(cx).types_in_a_terminal(window, cx) => false,
+            None => return false,
+        };
+        self.hands.are_writing(has_words, now(cx))
     }
 
     pub(super) fn hears_an_escape_nobody_took(
@@ -59,8 +90,18 @@ impl Triage {
         let (this, own) = (cx.weak_entity(), window.window_handle());
         cx.intercept_keystrokes(move |event, window, cx| {
             let key = &event.keystroke;
-            let is_plain = !key.modifiers.modified();
-            if window.window_handle() != own || !is_plain || window.has_active_dialog(cx) {
+            if window.window_handle() != own || window.has_active_dialog(cx) {
+                return;
+            }
+            let is_in_a_field = window.has_focused_input(cx);
+            this.update(cx, |this, cx| {
+                let types = is_in_a_field || this.cockpit.read(cx).types_in_a_terminal(window, cx);
+                if types && this.is_on() {
+                    this.hands.write(now(cx));
+                }
+            })
+            .ok();
+            if key.modifiers.modified() {
                 return;
             }
             let takes =
@@ -70,7 +111,10 @@ impl Triage {
                 };
             let focused = window.focused(cx);
             let is_taken = match key.key.as_str() {
-                "enter" => takes(cx, &|this, cx| !this.hands.is_meant(now(cx))),
+                "enter" => takes(cx, &|this, cx| !this.hands.is_meant("enter", now(cx))),
+                other if answers_a_card(other) && !is_in_a_field => {
+                    takes(cx, &|this, cx| !this.hands.is_meant(other, now(cx)))
+                }
                 "escape" => takes(cx, &|this, cx| {
                     let is_where_it_landed = focused.is_some() && this.lands_on == focused;
                     if is_where_it_landed {
@@ -97,21 +141,37 @@ mod tests {
     fn a_held_key_is_one_press_and_a_quick_second_one_is_none() {
         let start = Instant::now();
         let after = |ms| start + Duration::from_millis(ms);
-        let mut hands = Hands::default();
-        assert!(hands.is_meant(start));
-        for ms in [500, 600, 700, 2_500] {
-            assert!(!hands.is_meant(after(ms)), "a repeat at {ms}");
+        for key in ["enter", "space", "1"] {
+            let mut hands = Hands::default();
+            assert!(hands.is_meant(key, start));
+            for ms in [500, 600, 700, 2_500] {
+                assert!(!hands.is_meant(key, after(ms)), "{key}: a repeat at {ms}");
+            }
+            hands.lets_go(key);
+            assert!(hands.is_meant(key, after(2_600)));
+            hands.lets_go(key);
+            hands.arrive(after(2_700));
+            assert!(!hands.is_meant(key, after(2_900)), "the next one just came");
+            hands.lets_go(key);
+            assert!(hands.is_meant(key, after(3_100)));
+            assert!(hands.is_meant(key, after(5_200)), "a key-up nobody heard");
         }
-        hands.lets_go();
-        assert!(hands.is_meant(after(2_600)));
-        hands.lets_go();
-        hands.arrive(after(2_700));
-        assert!(!hands.is_meant(after(2_900)), "the next card has just come");
-        hands.lets_go();
-        assert!(hands.is_meant(after(3_100)));
+    }
+
+    #[test]
+    fn who_writes_is_known_by_the_words_and_by_the_last_key() {
+        let start = Instant::now();
+        let after = |ms| start + Duration::from_millis(ms);
+        let mut hands = Hands::default();
         assert!(
-            hands.is_meant(after(5_200)),
-            "a key-up nobody heard is over"
+            !hands.are_writing(true, start),
+            "an old draft is no writing"
         );
+        hands.write(start);
+        assert!(hands.are_writing(false, after(1_900)), "it was just sent");
+        assert!(!hands.are_writing(false, after(2_100)));
+        assert!(hands.are_writing(true, after(60_000)), "words still stand");
+        hands.arrive(after(60_100));
+        assert!(!hands.are_writing(true, after(60_200)));
     }
 }

@@ -28,6 +28,6 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         self.triage
-            .update(cx, |triage, _| triage.enter_is_let_go(event));
+            .update(cx, |triage, _| triage.a_key_is_let_go(event));
     }
 }

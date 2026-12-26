@@ -17,6 +17,7 @@ use crate::cockpit::{Change, Cockpit, PanelStood, Place};
 use crate::motion::{now, turned_at};
 use crate::panel::Panel;
 use crate::session::SessionView;
+use crate::tips::{self, Tip};
 use crate::toasts::{self, Toast};
 use crate::tokens::{motion, waits};
 
@@ -106,6 +107,7 @@ impl Triage {
             toasts::push(nothing, window, cx);
             return;
         };
+        tips::followed(Tip::NextNeedsYou, cx);
         if run.place().1 >= LEAST {
             toasts::dismiss_key(KEY, cx);
             self.began_at = Some(place);
@@ -225,6 +227,7 @@ impl Triage {
         };
         if is_answered {
             run.decides();
+            self.hands.answer();
             self.goes_on_after(motion::TURN, window, cx);
         }
     }
@@ -236,8 +239,22 @@ impl Triage {
         let over = cx.background_executor().timer(pause);
         self.next = Some(cx.spawn_in(window, async move |this, cx| {
             over.await;
-            this.update_in(cx, |this, window, cx| this.goes_on(from, window, cx))
-                .ok();
+            loop {
+                let waits = this.update_in(cx, |this, window, cx| {
+                    let waits =
+                        !this.has_gone_elsewhere(from, cx) && this.somebody_writes(window, cx);
+                    if !waits {
+                        this.goes_on(from, window, cx);
+                    }
+                    waits
+                });
+                if !waits.unwrap_or(false) {
+                    return;
+                }
+                cx.background_executor()
+                    .timer(waits::THE_HANDS_ARE_SEEN)
+                    .await;
+            }
         }));
     }
 

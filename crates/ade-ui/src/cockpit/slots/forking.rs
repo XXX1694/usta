@@ -94,11 +94,18 @@ impl Copy {
         copied.map_err(Refused::NoCopy)?;
         let brought = own.filter(|_| self.next.is_none());
         let brought = brought.map(|own| ade_git::bring_edits(&self.folder, own));
-        if let Some(Err(error)) = &brought {
+        let brought = brought.transpose().unwrap_or_else(|error| {
             tracing::warn!(kind = %error.in_short(), "the edits did not go along");
+            None
+        });
+        let brought = brought.unwrap_or_default();
+        if let Some(error) = &brought.first_failure {
+            tracing::warn!(kind = %error.in_short(), "some of the edits did not go along");
         }
-        let edits = brought.and_then(Result::ok).unwrap_or_default();
-        Ok(Made { equipped, edits })
+        Ok(Made {
+            equipped,
+            edits: brought.files,
+        })
     }
 }
 

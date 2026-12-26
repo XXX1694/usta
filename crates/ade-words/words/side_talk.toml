@@ -33,3 +33,7 @@ ru = "Сначала агент ждёт вашего ответа."
 [copy]
 en = "Copy the answer"
 ru = "Скопировать ответ"
+
+[two_drafts]
+en = "Two drafts wait in the agent's terminal. Send one of them first."
+ru = "В терминале агента два неотправленных текста. Сначала отправьте один из них."
