@@ -28,6 +28,25 @@ struct Desk<'a> {
     cx: &'a mut VisualTestContext,
 }
 
+pub fn passed(session: &TaskSession, repo: &Repo, file: &str) -> Proof {
+    let mut proof = Proof::begins(session.id, "Add raf", time::now());
+    proof.changes.push(ProvenChange {
+        path: file.to_owned(),
+        added: 1,
+        removed: 0,
+    });
+    let passed = trace(session, TraceKind::GateCheck, "tests").with_payload(TracePayload::Gate {
+        check: "tests".to_owned(),
+        command: "npm test".to_owned(),
+        status: GateStatus::Passed,
+        output: String::new(),
+        ended: Some(Ended::Passed),
+    });
+    proof.hear(&passed.finished());
+    proof.head = Some(repo.git(&["rev-parse", "HEAD"]).trim().to_owned());
+    proof
+}
+
 fn label(cx: &mut VisualTestContext, id: &'static str) -> Option<String> {
     cx.update(|window, _| {
         let found = window.try_find(id)?;
@@ -106,23 +125,7 @@ impl Desk<'_> {
     }
 
     fn checks(&mut self, who: usize) -> Proof {
-        let session = &self.sessions[who];
-        let mut proof = Proof::begins(session.id, "Add raf", time::now());
-        proof.changes.push(ProvenChange {
-            path: MENU.to_owned(),
-            added: 1,
-            removed: 0,
-        });
-        let passed =
-            trace(session, TraceKind::GateCheck, "tests").with_payload(TracePayload::Gate {
-                check: "tests".to_owned(),
-                command: "npm test".to_owned(),
-                status: GateStatus::Passed,
-                output: String::new(),
-                ended: Some(Ended::Passed),
-            });
-        proof.hear(&passed.finished());
-        proof.head = Some(self.repo.git(&["rev-parse", "HEAD"]).trim().to_owned());
+        let proof = passed(&self.sessions[who], &self.repo, MENU);
         let told = BusEvent::Proof(Arc::new(proof.clone()));
         feed(&self.shell, self.cx, vec![told]);
         proof
