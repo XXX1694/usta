@@ -1,7 +1,7 @@
 use image::RgbImage;
 
 use super::Rect;
-use super::shifted::{is_another_still, moved_by};
+use super::shifted::is_drawn_anew;
 
 const CELLS_ACROSS: u32 = 96;
 const SMALLEST_CELL: u32 = 4;
@@ -59,12 +59,12 @@ fn is_another(before: &RgbImage, after: &RgbImage, rect: Rect) -> bool {
             others += usize::from(far);
         }
     }
-    is_enough(others, rect)
+    others >= enough(rect)
 }
 
-pub(super) fn is_enough(others: usize, cell: Rect) -> bool {
-    let all = cell.width() * cell.height();
-    others > 0 && others as f32 >= all as f32 * SHARE_OF_A_CELL
+pub(super) fn enough(cell: Rect) -> usize {
+    let all = (cell.width() * cell.height()) as f32;
+    ((all * SHARE_OF_A_CELL).ceil() as usize).max(1)
 }
 
 fn exact(before: &RgbImage, after: &RgbImage, rough: Rect, apart: &[Rect]) -> Rect {
@@ -156,25 +156,11 @@ pub fn changed(before: &RgbImage, after: &RgbImage, apart: &[Rect]) -> Vec<Rect>
         .iter()
         .map(|cell| {
             let rect = grid.rect(*cell);
-            !apart.iter().any(|apart| apart.meets(rect)) && is_another(before, after, rect)
+            let is_apart = apart.iter().any(|apart| apart.meets(rect));
+            !is_apart && is_another(before, after, rect) && is_drawn_anew(before, after, rect)
         })
         .collect();
-    let first = marked.clone();
-    let mut found = Vec::new();
-    let mut still = vec![false; marked.len()];
-    for rough in grouped(&grid, &mut marked) {
-        let Some(shift) = moved_by(before, after, rough) else {
-            found.push(rough);
-            continue;
-        };
-        let inside = cells.iter().filter(|cell| rough.meets(grid.rect(**cell)));
-        for cell in inside.filter(|cell| first[grid.index(**cell)]) {
-            let is_another = is_another_still(before, after, grid.rect(*cell), shift);
-            still[grid.index(*cell)] = is_another;
-        }
-    }
-    found.extend(grouped(&grid, &mut still));
-    let found = found.into_iter();
+    let found = grouped(&grid, &mut marked).into_iter();
     let found = found.map(|rough| exact(before, after, rough, &apart));
     let mut found = at_most(without_overlaps(found.collect()), MOST);
     found.sort_by_key(|rect| (rect.top, rect.left));

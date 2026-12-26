@@ -110,21 +110,18 @@ impl Part {
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Broke
-            | Part::Code
-            | Part::Phone
-            | Part::Schedule
-            | Part::Variants
-            | Part::SideTalk
-            | Part::Point
+            Part::Acp
             | Part::Before
-            | Part::Why
-            | Part::OwnBase => !IS_RELEASED.get(),
-            Part::Links | Part::Triage | Part::Fork | Part::Collisions | Part::Rules => true,
-            Part::Acp => {
-                let is_lent = cfg!(test) || IS_LENT.get() || guests_are_asked_for();
-                is_lent && !IS_RELEASED.get() && agents_outlive_the_window()
-            }
+            | Part::Broke
+            | Part::OwnBase
+            | Part::Phone
+            | Part::Point
+            | Part::Rules
+            | Part::Schedule
+            | Part::SideTalk
+            | Part::Triage
+            | Part::Variants => !IS_RELEASED.get(),
+            Part::Code | Part::Collisions | Part::Fork | Part::Links | Part::Why => true,
         }
     }
 
@@ -348,9 +345,9 @@ mod tests {
         as_in_a_release(|| {
             assert!(!Part::Broke.is_open(), "the search is not ready");
             assert!(!Part::Why.is_open(), "the reasons are not ready");
-            assert!(!Part::Code.is_open(), "the editor is not ready");
-            assert!([Part::Links, Part::Triage, Part::Fork].map(Part::is_open) == [true; 3]);
+            let ready = [Part::Code, Part::Links, Part::Triage, Part::Fork];
+            assert!(ready.map(Part::is_open) == [true; 4]);
         });
-        assert!(Part::Code.is_open(), "and only while it looks");
+        assert!(Part::Schedule.is_open(), "and only while it looks");
     }
 }

@@ -126,6 +126,14 @@ impl Bench {
     }
 }
 
+fn reached_through_the_cable(device: &str, port: u16) {
+    let serial = device.trim_start_matches("android:");
+    let port = format!("tcp:{port}");
+    let mut adb = std::process::Command::new("adb");
+    let done = adb.args(["-s", serial, "reverse", &port, &port]).status();
+    assert!(done.unwrap().success(), "adb reverse {port}");
+}
+
 fn scenario(address: &str) -> String {
     format!(
         "version = 1\nname = \"Pay\"\nabout = \"The button is there\"\n\n[apps]\n\
@@ -138,14 +146,12 @@ fn nothing_ten_times_and_then_the_button(platform: &str, device: &str) {
     let (home, project) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let is_blue = Arc::new(AtomicBool::new(false));
     let port = served(Arc::clone(&is_blue));
-    let host = if platform == "android" {
-        "10.0.2.2"
-    } else {
-        "127.0.0.1"
-    };
+    if platform == "android" {
+        reached_through_the_cable(device, port);
+    }
     let scenarios = project.path().join(".ade/scenarios");
     std::fs::create_dir_all(&scenarios).unwrap();
-    let text = scenario(&format!("http://{host}:{port}/"));
+    let text = scenario(&format!("http://127.0.0.1:{port}/"));
     std::fs::write(scenarios.join("pay.toml"), text).unwrap();
     let toolbox = Toolbox::new(EventBus::new(1024), home.path());
     let session = SessionId::new();
