@@ -171,11 +171,10 @@ impl Finder {
             true => "",
             false => say::commands::in_the_text(),
         };
-        if is_told && self.in_text.is_done_with(words) {
-            let nothing = rows.is_empty().then(|| nothing_row(words));
+        if rows.is_empty() && is_told && self.in_text.is_done_with(words) {
             let new = || new_file_row(&self.look.root, self.in_front.as_deref(), words);
             let new = may_be_a_name(words).then(new);
-            rows.extend(nothing.into_iter().chain(new).map(Rc::new));
+            rows.extend([nothing_row(words)].into_iter().chain(new).map(Rc::new));
         }
         Section {
             title,

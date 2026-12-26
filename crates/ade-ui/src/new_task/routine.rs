@@ -24,6 +24,10 @@ impl NewTaskForm {
         matches!(self.start, Start::At | Start::Repeats)
     }
 
+    pub(super) fn is_about_the_hour(&self) -> bool {
+        self.problem.as_deref() == Some(say::queue::refused_time())
+    }
+
     fn scheduled(&self, cx: &App) -> Result<RoutineDraft, &'static str> {
         let task = self.draft(cx)?;
         let clock = when::clock_in(&self.hour.read(cx).value());

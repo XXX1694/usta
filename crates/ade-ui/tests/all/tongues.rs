@@ -9,7 +9,7 @@ use ade_ui::editor::desk::How;
 use ade_ui::editor::facts::{self, Facts, Place, Speaker, Speaks};
 use ade_ui::editor::reasons::Reason;
 use ade_ui::{ids, prefs};
-use gpui_kit::TestAppContext;
+use gpui_kit::{TestAppContext, px, size};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt as _;
 
@@ -164,6 +164,20 @@ fn a_server_starts_only_when_the_person_allows_it_and_shows_mistakes(cx: &mut Te
     assert!(!told.is_empty(), "it goes with its line");
     assert!(told.iter().all(|word| word == "bad"), "{told:?}");
     yard.waits_for_mistakes(&["bad", "bad"]);
+}
+
+#[gpui_kit::test]
+fn what_would_run_is_read_whole_in_a_narrow_window_too(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &CRATE);
+    yard.has_a_server("");
+    yard.opens_the_crate(TEXT);
+    let mut height = |width: f32| {
+        yard.cx.simulate_resize(size(px(width), px(640.)));
+        frame(yard.cx);
+        yard.cx
+            .update(|window, _| window.find(ids::CODE_REASON).bounds().size.height)
+    };
+    assert!(height(880.) > height(2_400.), "it goes on in the next line");
 }
 
 #[gpui_kit::test]

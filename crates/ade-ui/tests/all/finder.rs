@@ -161,10 +161,11 @@ fn a_word_that_stands_only_in_the_text_is_shown_at_once(cx: &mut TestAppContext)
     yard.writes("README.md", "The harbour is empty.\n");
     yard.seeks("harbour");
     assert!(!yard.finds_nothing(), "the line is there");
-    yard.presses("enter");
+    yard.presses("down enter");
     assert!(!yard.has_a_palette(), "one press goes to the line");
     assert_eq!(yard.front().as_deref(), Some("README.md"));
     assert_eq!(yard.chosen(), (1, "harbour".to_owned()));
+    assert!(!yard.path("harbour").exists(), "nothing else is offered");
 }
 
 #[gpui_kit::test]

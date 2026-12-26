@@ -81,8 +81,6 @@ pub(super) fn reason(
             div()
                 .flex_1()
                 .min_w_0()
-                .text_ellipsis()
-                .line_clamp(2)
                 .type_meta()
                 .text_color(cx.theme().foreground)
                 .child(told.words),

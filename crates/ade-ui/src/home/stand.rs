@@ -216,30 +216,6 @@ mod tests {
     }
 
     #[test]
-    fn a_first_project_is_asked_about_and_not_called_idle() {
-        let project = Project::new("harbor", "/work/harbor");
-        let told = |stand: Stand, room: usize, tongue| {
-            let stand = stand.begins_in(Some(&project));
-            let fits = |whole: &str| whole.chars().count() <= room;
-            whole(&said_in(tongue, || stand.said(fits)))
-        };
-        let empty = || Stand {
-            is_empty: true,
-            ..Stand::default()
-        };
-        assert_eq!(told(empty(), 80, Tongue::Russian), "Что сделать в harbor?");
-        assert_eq!(told(empty(), 10, Tongue::Russian), "Что сделать Claude?");
-        let works = Stand {
-            working: 1,
-            ..Stand::default()
-        };
-        assert_eq!(
-            told(works, 80, Tongue::Russian),
-            "Вас ничего не ждёт. Одна в работе."
-        );
-    }
-
-    #[test]
     fn the_ready_one_is_named_only_in_a_sentence_of_one_line() {
         let calm = (0, 5, 1);
         assert_eq!(
@@ -320,6 +296,30 @@ mod tests {
         assert_eq!(
             whole(&said),
             "Две сессии ждут вас. За ночь готово 3 из 8, проверено 2."
+        );
+    }
+
+    #[test]
+    fn a_first_project_is_asked_about_and_not_called_idle() {
+        let project = Project::new("harbor", "/work/harbor");
+        let told = |stand: Stand, room: usize, tongue| {
+            let stand = stand.begins_in(Some(&project));
+            let fits = |whole: &str| whole.chars().count() <= room;
+            whole(&said_in(tongue, || stand.said(fits)))
+        };
+        let empty = || Stand {
+            is_empty: true,
+            ..Stand::default()
+        };
+        assert_eq!(told(empty(), 80, Tongue::Russian), "Что сделать в harbor?");
+        assert_eq!(told(empty(), 10, Tongue::Russian), "Что сделать Claude?");
+        let works = Stand {
+            working: 1,
+            ..Stand::default()
+        };
+        assert_eq!(
+            told(works, 80, Tongue::Russian),
+            "Вас ничего не ждёт. Одна в работе."
         );
     }
 }

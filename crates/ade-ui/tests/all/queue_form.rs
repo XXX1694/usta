@@ -99,7 +99,7 @@ fn starts_at_a_time(cx: &mut VisualTestContext) {
 
 fn told(cx: &mut VisualTestContext) -> String {
     cx.update(|window, _| {
-        let told = window.try_find(ids::NEW_TASK_TOLD);
+        let told = window.try_find(ids::NEW_TASK_NEEDS);
         let told = told.and_then(|told| told.label().map(str::to_owned));
         told.unwrap_or_default()
     })

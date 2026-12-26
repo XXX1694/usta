@@ -134,8 +134,15 @@ impl NewTaskForm {
 
     pub(super) fn started(&self, row: Div, cx: &Context<Self>) -> Div {
         let needs = self.has_an_hour().then(|| {
-            let needs = say::queue::lid_and_power();
-            hint(needs, cx).id(ids::NEW_TASK_NEEDS).test_support()
+            let wrong = self.problem.clone().filter(|_| self.is_about_the_hour());
+            let bright = wrong.is_some().then_some(cx.theme().foreground);
+            let told = wrong.unwrap_or_else(|| say::queue::lid_and_power().into());
+            hint(told.clone(), cx)
+                .id(ids::NEW_TASK_NEEDS)
+                .role(Role::Status)
+                .aria_label(told)
+                .when_some(bright, |line, bright| line.text_color(bright))
+                .test_support()
         });
         let rows = v_flex().w_full().child(row).children(needs);
         labelled(say::queue::to_start(), rows, cx)
