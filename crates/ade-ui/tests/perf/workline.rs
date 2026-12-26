@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, BusEvent, TaskSession, TraceKind, TracePayload};
-use ade_ui::closed::{as_in_a_release, as_opened};
 use ade_ui::ids;
 use gpui_kit::{Entity, Modifiers, TestAppContext, VisualTestContext, point, px};
 
@@ -39,9 +38,9 @@ fn talk(cx: &mut TestAppContext) -> (Entity<ade_ui::Shell>, TaskSession, &mut Vi
     (shell, busy, cx)
 }
 
-fn measures(names: [&'static str; 3], has_a_line: bool, cx: &mut TestAppContext) {
+fn measures(names: [&'static str; 3], cx: &mut TestAppContext) {
     let (shell, busy, cx) = talk(cx);
-    assert_eq!(bounds(cx, ids::LINE).is_some(), has_a_line);
+    assert!(bounds(cx, ids::LINE).is_some());
     let cockpit = cockpit(&shell, cx);
     let [stream, scroll, redraw] = names;
     let mut frames = Frames::new(stream);
@@ -67,20 +66,13 @@ fn measures(names: [&'static str; 3], has_a_line: bool, cx: &mut TestAppContext)
 #[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
 fn a_talk_with_its_line_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
     let names = ["line_stream", "line_scroll", "line_redraw"];
-    as_opened(|| measures(names, true, cx));
-}
-
-#[gpui_kit::test]
-#[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
-fn a_talk_without_its_line_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
-    let names = ["no_line_stream", "no_line_scroll", "no_line_redraw"];
-    as_in_a_release(|| measures(names, false, cx));
+    measures(names, cx);
 }
 
 #[gpui_kit::test]
 #[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
 fn the_pointer_on_the_line_is_answered_within_the_frame_budget(cx: &mut TestAppContext) {
-    as_opened(|| leads(cx));
+    leads(cx);
 }
 
 fn leads(cx: &mut TestAppContext) {
@@ -97,7 +89,7 @@ fn leads(cx: &mut TestAppContext) {
     within_budget(frames.report(), "a hand on the line");
 }
 
-fn measures_home(name: &'static str, has_a_line: bool, cx: &mut TestAppContext) {
+fn measures_home(name: &'static str, cx: &mut TestAppContext) {
     let (shell, sessions, cx) = overview(cx);
     for session in &sessions {
         for number in 0..ON_HOME {
@@ -114,7 +106,7 @@ fn measures_home(name: &'static str, has_a_line: bool, cx: &mut TestAppContext) 
         let place = bounds(cx, ids::line_on_home(session.id));
         place.is_some()
     });
-    assert_eq!(lined.count() > 0, has_a_line);
+    assert!(lined.count() > 0);
     let home = updates(name, (&shell, &sessions), cx);
     within_budget(home.report(), "a home of talks with ten requests");
 }
@@ -122,11 +114,5 @@ fn measures_home(name: &'static str, has_a_line: bool, cx: &mut TestAppContext) 
 #[gpui_kit::test]
 #[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
 fn a_home_with_its_lines_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
-    as_opened(|| measures_home("line_home", true, cx));
-}
-
-#[gpui_kit::test]
-#[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
-fn a_home_without_its_lines_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
-    as_in_a_release(|| measures_home("no_line_home", false, cx));
+    measures_home("line_home", cx);
 }

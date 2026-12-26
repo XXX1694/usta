@@ -1,5 +1,7 @@
+use std::collections::{BTreeMap, HashMap};
+
 use ade_core::timeline::FileChange;
-use ade_core::{DiffStat, TaskSession, Timeline};
+use ade_core::{DiffStat, EventId, TaskSession, Timeline, TimelineItem, TracePayload};
 use ade_git::{ChangeKind, DiffLine, FileDiff, FileStatus, Hunk, LineKind, Snapshot};
 
 pub(super) use ade_git::Made;
@@ -41,6 +43,50 @@ pub(super) fn view_of(session: &TaskSession, timeline: Option<&Timeline>) -> Git
         merging: None,
         made: Vec::new(),
     }
+}
+
+pub(super) fn edits_of_each_request(timeline: &Timeline) -> HashMap<EventId, Vec<FileDiff>> {
+    let mut asked: Vec<_> = timeline
+        .items()
+        .iter()
+        .filter_map(|item| match item {
+            TimelineItem::Prompt(event) => Some((event.started_at, event.id)),
+            _ => None,
+        })
+        .collect();
+    asked.sort();
+    let mut edits: HashMap<EventId, BTreeMap<String, FileChange>> = asked
+        .iter()
+        .map(|(_, request)| (*request, BTreeMap::new()))
+        .collect();
+    for event in timeline.told_events() {
+        let TracePayload::FileEdit {
+            path,
+            added,
+            removed,
+            diff,
+        } = &event.payload
+        else {
+            continue;
+        };
+        let of = asked.iter().rev().find(|(at, _)| *at <= event.started_at);
+        let Some(files) = of.and_then(|(_, request)| edits.get_mut(request)) else {
+            continue;
+        };
+        let change = files.entry(path.clone()).or_insert_with(|| FileChange {
+            path: path.clone(),
+            added: 0,
+            removed: 0,
+            hunks: Vec::new(),
+        });
+        change.added += added;
+        change.removed += removed;
+        change.hunks.push(diff.clone());
+    }
+    edits
+        .into_iter()
+        .map(|(request, files)| (request, files.values().map(file).collect()))
+        .collect()
 }
 
 pub(super) fn made_of(message: &str, stat: DiffStat) -> Made {
