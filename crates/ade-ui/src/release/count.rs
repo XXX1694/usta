@@ -1,3 +1,4 @@
+use std::fs;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
@@ -5,11 +6,11 @@ use std::time::Duration;
 
 use ade_core::counted::Mark;
 use ade_core::time;
-use ade_release::Web;
+use ade_release::{Signer, Web, plist_value};
 use ade_words as say;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Global, Task, TestSupportExt, div};
+use gpui_kit::{App, Global, TestSupportExt, div};
 
 use super::{AGENT, CURL, Heard, LONGEST, MOST_BYTES, heard_from};
 use crate::launch::Launch;
@@ -17,28 +18,57 @@ use crate::tokens::Type;
 use crate::{demo, ids, layout_memory, offscreen, prefs};
 
 const TAG: &str = "usage";
+const INFO: &str = "Contents/Info.plist";
+const BUILD: &str = "CFBundleVersion";
+const BUILT_HERE: &str = "target/bundle/Usta.app";
+const NOT_A_PERSON: [&str; 4] = ["USTA_NOT_COUNTED", "USTA_SESSION", "CLAUDECODE", "CI"];
 const MOST_TURNS: &str = "3";
 const LOOKS_EVERY: Duration = Duration::from_secs(60);
 pub const PAGE: &str = "https://github.com/XXX1694/usta/tree/stats";
 
-pub type Adds = Arc<dyn Fn(Mark) -> bool + Send + Sync>;
-
-struct Counter {
-    _counts: Task<()>,
+#[derive(Clone)]
+pub struct Counts {
+    pub is_official: Arc<dyn Fn() -> bool + Send + Sync>,
+    pub adds: Arc<dyn Fn(Mark) -> bool + Send + Sync>,
 }
 
-impl Global for Counter {}
+struct Counting;
+
+impl Global for Counting {}
 
 pub(crate) fn begin(launch: &Launch, cx: &mut App) {
     let program = std::env::current_exe().ok();
-    if program.is_some_and(|program| is_real(launch, &program, offscreen::is_driven())) {
-        count(Arc::new(add), cx);
+    let Some(bundle) = program.and_then(|program| demo::bundle_of(&program)) else {
+        return;
+    };
+    let is_set = |name: &str| std::env::var_os(name).is_some_and(|value| !value.is_empty());
+    let is_a_person = is_opened_by_a_person(launch, is_set, offscreen::is_driven());
+    if is_a_person && came_from_a_tag(&bundle) {
+        let counts = Counts {
+            is_official: Arc::new(move || is_official(&bundle)),
+            adds: Arc::new(add),
+        };
+        count(counts, cx);
     }
 }
 
-fn is_real(launch: &Launch, program: &Path, is_driven: bool) -> bool {
-    let is_a_trial = launch.demo || launch.smoke || launch.gallery || launch.data.is_some();
-    !is_a_trial && !is_driven && demo::bundle_of(program).is_some()
+fn is_opened_by_a_person(launch: &Launch, is_set: impl Fn(&str) -> bool, is_driven: bool) -> bool {
+    let usual = Launch {
+        projects: launch.projects.clone(),
+        ..Launch::default()
+    };
+    *launch == usual && !is_driven && !NOT_A_PERSON.into_iter().any(is_set)
+}
+
+fn came_from_a_tag(bundle: &Path) -> bool {
+    let info = fs::read_to_string(bundle.join(INFO)).unwrap_or_default();
+    let build = plist_value(&info, BUILD);
+    let has_its_number = build.is_some_and(|build| build.parse::<u64>().is_ok());
+    has_its_number && !bundle.ends_with(BUILT_HERE)
+}
+
+fn is_official(bundle: &Path) -> bool {
+    came_from_a_tag(bundle) && Signer::usta().has_signed(bundle)
 }
 
 fn asks_for(mark: Mark) -> Command {
@@ -58,30 +88,46 @@ fn add(mark: Mark) -> bool {
     matches!(heard_from(asks_for(mark)), Heard::Answer(_))
 }
 
-pub fn count(adds: Adds, cx: &mut App) {
-    let counts = cx.spawn(async move |cx| {
+pub fn count(counts: Counts, cx: &mut App) {
+    cx.set_global(Counting);
+    cx.spawn(async move |cx| {
         loop {
             cx.background_executor().timer(LOOKS_EVERY).await;
+            if cx.update(|cx| owed(cx)).is_empty() {
+                continue;
+            }
+            let is_official = Arc::clone(&counts.is_official);
+            if !cx.background_spawn(async move { is_official() }).await {
+                cx.update(|cx| {
+                    cx.remove_global::<Counting>();
+                    cx.refresh_windows();
+                });
+                return;
+            }
             for mark in cx.update(takes_the_day) {
                 if !cx.update(|cx| is_on(cx)) {
                     break;
                 }
-                let adds = Arc::clone(&adds);
+                let adds = Arc::clone(&counts.adds);
                 if !cx.background_spawn(async move { adds(mark) }).await {
                     break;
                 }
                 cx.update(|cx| note(mark, cx));
             }
         }
-    });
-    cx.set_global(Counter { _counts: counts });
+    })
+    .detach();
 }
 
-fn takes_the_day(cx: &mut App) -> Vec<Mark> {
+fn owed(cx: &App) -> Vec<Mark> {
     if !is_on(cx) || cx.active_window().is_none() {
         return Vec::new();
     }
-    let owed = layout_memory::current(cx).counted.owes(time::now());
+    layout_memory::current(cx).counted.owes(time::now())
+}
+
+fn takes_the_day(cx: &mut App) -> Vec<Mark> {
+    let owed = owed(cx);
     if !owed.is_empty() {
         note(Mark::Day, cx);
     }
@@ -97,7 +143,7 @@ fn is_on(cx: &App) -> bool {
 }
 
 pub(crate) fn counts(cx: &App) -> bool {
-    cx.has_global::<Counter>() && is_on(cx)
+    cx.has_global::<Counting>() && is_on(cx)
 }
 
 pub(crate) fn is_to_tell(cx: &App) -> bool {
@@ -124,30 +170,90 @@ pub(crate) fn told(cx: &App) -> impl IntoElement + use<> {
 mod tests {
     use super::*;
 
-    const INSTALLED: &str = "/Applications/Usta.app/Contents/MacOS/Usta";
+    const SCRIPTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts");
 
     fn launch(arguments: &[&str]) -> Launch {
         Launch::from_args(arguments.iter().map(|it| (*it).to_owned())).unwrap()
     }
 
+    fn nothing(_: &str) -> bool {
+        false
+    }
+
+    fn put(bundle: &Path, version: &str, build: &str) {
+        let mut told = Command::new("/bin/sh");
+        told.arg(format!("{SCRIPTS}/release/info-plist.sh"));
+        let info = told.args([version, build]).output().unwrap().stdout;
+        fs::create_dir_all(bundle.join("Contents")).unwrap();
+        fs::write(bundle.join(INFO), info).unwrap();
+    }
+
     #[test]
-    fn only_an_installed_usta_with_a_window_for_a_person_is_counted() {
-        let installed = Path::new(INSTALLED);
-        assert!(is_real(&launch(&[]), installed, false));
-        assert!(is_real(&launch(&["/work/harbor"]), installed, false));
-        assert!(!is_real(&launch(&[]), installed, true), "driven");
+    fn a_smoke_a_demo_a_gallery_and_other_data_are_not_a_person() {
+        assert!(is_opened_by_a_person(&launch(&[]), nothing, false));
+        let with_a_folder = launch(&["/work/harbor"]);
+        assert!(is_opened_by_a_person(&with_a_folder, nothing, false));
         for trial in [
-            &["--demo"][..],
-            &["--smoke"],
+            &["--smoke"][..],
+            &["--demo"],
             &["--gallery"],
             &["--data", "/tmp/usta/test.db"],
+            &["--write-sounds", "/tmp/usta"],
         ] {
-            assert!(!is_real(&launch(trial), installed, false), "{trial:?}");
+            let trial = launch(trial);
+            assert!(!is_opened_by_a_person(&trial, nothing, false), "{trial:?}");
         }
-        let tests = std::env::current_exe().unwrap();
-        assert!(!is_real(&launch(&[]), &tests, false), "a test");
+    }
+
+    #[test]
+    fn a_driven_window_is_not_a_person() {
+        assert!(!is_opened_by_a_person(&launch(&[]), nothing, true));
+    }
+
+    #[test]
+    fn an_agent_a_robot_and_whoever_asks_not_to_be_counted_are_not_a_person() {
+        for name in ["USTA_NOT_COUNTED", "USTA_SESSION", "CLAUDECODE", "CI"] {
+            let is_set = |asked: &str| asked == name;
+            assert!(
+                !is_opened_by_a_person(&launch(&[]), is_set, false),
+                "{name}"
+            );
+        }
+        let is_set = |asked: &str| asked == "HOME";
+        assert!(is_opened_by_a_person(&launch(&[]), is_set, false));
+    }
+
+    #[test]
+    fn a_build_from_the_sources_did_not_come_from_a_tag() {
+        let script = fs::read_to_string(format!("{SCRIPTS}/bundle-macos.sh")).unwrap();
+        assert!(script.contains("build=\"${USTA_BUILD:-$version}\""));
+        assert!(script.contains("out=\"$root/target/bundle\""));
+        let folder = tempfile::tempdir().unwrap();
+        let installed = folder.path().join("Usta.app");
+        assert!(!came_from_a_tag(&installed), "there is none");
+        put(&installed, "0.9.0", "0.9.0");
+        assert!(!came_from_a_tag(&installed), "built without a tag");
+        put(&installed, "0.9.0", "36");
+        assert!(came_from_a_tag(&installed));
+        let built = folder.path().join(BUILT_HERE);
+        put(&built, "0.9.0", "36");
+        assert!(!came_from_a_tag(&built), "where a release is made");
+    }
+
+    #[test]
+    fn a_bundle_with_a_number_and_without_the_signature_of_usta_is_not_official() {
+        let folder = tempfile::tempdir().unwrap();
+        let bundle = folder.path().join("Usta.app");
+        put(&bundle, "0.9.0", "36");
+        assert!(came_from_a_tag(&bundle) && !is_official(&bundle));
+    }
+
+    #[test]
+    fn a_test_and_a_program_without_a_bundle_are_not_even_asked() {
+        let test = std::env::current_exe().unwrap();
+        assert_eq!(demo::bundle_of(&test), None);
         let built = Path::new("/work/usta/target/release/ade-ui");
-        assert!(!is_real(&launch(&[]), built, false), "no bundle");
+        assert_eq!(demo::bundle_of(built), None);
     }
 
     #[test]
