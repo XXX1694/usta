@@ -296,18 +296,23 @@ Code: `ade-ui/src/session`, `ade-core/src/timeline`, `ade-core/src/deeds`, `ade-
 
 ## line-of-work
 
-Code: `ade-core/src/line_of_work`, `ade-core/src/store/line.rs`, `ade-ui/src/workline`, `ade-ui/src/session/workline.rs`, `ade-ui/src/cockpit/worklines.rs`
+Code: `ade-core/src/line_of_work`, `ade-core/src/store/line.rs`, `ade-ui/src/workline`, `ade-ui/src/session/workline.rs`, `ade-ui/src/cockpit/worklines.rs`, `ade-ui/src/cockpit/of_request.rs`, `ade-ui/src/panel/of_request.rs`
 
 | Sub-feature | Since | Test |
 | - | - | - |
-| `line-signs` | `Line` | `ade-ui/tests/all/workline.rs::every_request_is_a_sign_of_what_came_of_it` |
-| `line-state` | `Line` | `ade-ui/tests/all/workline.rs::the_last_sign_is_the_word_of_the_state` |
-| `line-turn` | `Line` | `ade-ui/tests/all/workline.rs::a_turn_grows_by_its_plan_or_by_its_steps` |
-| `line-hint` | `Line` | `ade-ui/tests/all/workline.rs::the_hint_tells_the_request_and_its_facts` |
-| `line-go` | `Line` | `ade-ui/tests/all/workline.rs::a_click_leads_the_chat_and_the_end_brings_it_back` |
-| `line-lead` | `Line` | `ade-ui/tests/all/workline.rs::the_chat_goes_with_the_pointer` |
-| `line-keys` | `Line` | `ade-ui/tests/all/workline.rs::the_line_is_one_stop_of_the_keyboard` |
-| `line-long` | `Line` | `ade-ui/src/workline/lay.rs::as_many_requests_stand_apart_as_the_design_says` |
+| `line-signs` | 0.11.0 | `ade-ui/tests/all/workline.rs::every_request_is_a_sign_of_what_came_of_it` |
+| `line-state` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_last_sign_is_the_word_of_the_state` |
+| `line-turn` | 0.11.0 | `ade-ui/tests/all/workline.rs::a_turn_grows_by_its_plan_or_by_its_steps` |
+| `line-hint` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_hint_tells_the_request_and_its_facts` |
+| `line-go` | 0.11.0 | `ade-ui/tests/all/workline.rs::a_click_leads_the_chat_and_the_end_brings_it_back` |
+| `line-lead` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_chat_goes_with_the_pointer` |
+| `line-keys` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_line_is_one_stop_of_the_keyboard` |
+| `line-long` | 0.11.0 | `ade-ui/src/workline/lay.rs::as_many_requests_stand_apart_as_the_design_says` |
+| `line-home` | 0.11.0 | `ade-ui/tests/all/workline.rs::home_draws_the_line_of_who_works` |
+| `line-morning` | 0.11.0 | `ade-ui/src/home/tests/night.rs::the_night_is_a_ladder_in_the_order_of_time` |
+| `line-edits` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_edits_of_one_request_stand_beside_the_chat` |
+| `line-broke` | 0.11.0 | `ade-ui/tests/all/broke.rs::the_search_walks_over_the_line_of_work` |
+| `line-absent` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_row_of_the_steps_stays_where_there_is_no_line` |
 
 ## cards
 

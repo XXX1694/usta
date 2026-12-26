@@ -111,11 +111,10 @@ fn every_request_is_a_sign_of_what_came_of_it(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_release_keeps_the_row_of_the_steps(cx: &mut TestAppContext) {
+fn a_release_draws_the_line(cx: &mut TestAppContext) {
     as_in_a_release(|| {
         let (_, cx) = chat_of(AgentStatus::Done, |of| talk(of, 3), cx);
-        assert!(bounds(cx, ids::LINE).is_none());
-        assert!(bounds(cx, ids::TASKS_TOGGLE).is_some());
+        assert!(bounds(cx, ids::LINE).is_some());
     });
 }
 
