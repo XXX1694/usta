@@ -110,17 +110,18 @@ impl Part {
 
     pub fn is_open(self) -> bool {
         match self {
+            Part::OwnBase | Part::Phone | Part::Schedule | Part::Variants => !IS_RELEASED.get(),
             Part::Before
             | Part::Broke
-            | Part::OwnBase
-            | Part::Phone
+            | Part::Code
+            | Part::Collisions
+            | Part::Fork
+            | Part::Links
             | Part::Point
             | Part::Rules
-            | Part::Schedule
             | Part::SideTalk
             | Part::Triage
-            | Part::Variants => !IS_RELEASED.get(),
-            Part::Code | Part::Collisions | Part::Fork | Part::Links | Part::Why => true,
+            | Part::Why => true,
             Part::Acp => {
                 let is_lent = cfg!(test) || IS_LENT.get() || guests_are_asked_for();
                 is_lent && !IS_RELEASED.get() && agents_outlive_the_window()
@@ -347,15 +348,15 @@ mod tests {
         assert!(Part::ALL.into_iter().all(Part::is_open));
         as_in_a_release(|| {
             let open: Vec<Part> = Part::ALL.into_iter().filter(|it| it.is_open()).collect();
-            let ready = [
-                Part::Code,
-                Part::Links,
-                Part::Fork,
-                Part::Collisions,
-                Part::Why,
+            let shut = [
+                Part::Acp,
+                Part::OwnBase,
+                Part::Phone,
+                Part::Schedule,
+                Part::Variants,
             ];
-            assert_eq!(open.len(), ready.len(), "{open:?}");
-            assert!(ready.into_iter().all(Part::is_open));
+            assert_eq!(open.len() + shut.len(), Part::ALL.len(), "{open:?}");
+            assert!(!shut.into_iter().any(Part::is_open));
         });
         assert!(Part::Schedule.is_open(), "and only while it looks");
     }

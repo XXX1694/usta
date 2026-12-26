@@ -189,6 +189,7 @@ pub(super) fn chosen(star: &Role, now: DateTime<Utc>) -> Vec<BusEvent> {
                 print: "tree".to_owned(),
                 left_out: Vec::new(),
                 branch: Some(format!("task/dec-22-{at}a4f")),
+                made_its_branch: true,
                 head: Some(BASE.to_owned()),
                 leaves_at,
             });

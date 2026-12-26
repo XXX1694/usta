@@ -1,11 +1,13 @@
 use std::sync::Arc;
 
 use ade_core::{
-    BusEvent, Folder, Kept, QueueDraft, QueueStep, QueuedTask, SessionId, VariantPicture, time,
+    AgentStatus, BusEvent, Folder, Kept, QueueDraft, QueueStep, QueuedTask, SessionId,
+    VariantPicture, time,
 };
 use ade_git::Met;
 use ade_ui::cockpit::{Between, CenterView};
 use ade_ui::{Shell, ids};
+use chrono::TimeDelta;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 
@@ -201,6 +203,30 @@ fn take_this_asks_only_while_somebody_works_and_takes_one(cx: &mut TestAppContex
 }
 
 #[gpui_kit::test]
+fn a_finished_variant_that_works_again_is_not_stopped_without_a_word(cx: &mut TestAppContext) {
+    let mut tried = Tried::so_many(3);
+    tried.goes(&[QueueStep::Done; 3]).is_judged();
+    let (shell, cx) = tried.opens(cx);
+    tried.sessions[0].agent_status = AgentStatus::Working;
+    tried.sessions[0].turn_started_at = Some(time::now() + TimeDelta::minutes(1));
+    tried.group.is_judged = false;
+    let works = BusEvent::Session(Arc::new(tried.sessions[0].clone()));
+    feed(&shell, cx, vec![works, tried.told()]);
+    pass(UNTIL_IT_STANDS, cx);
+    let lead = tried.sessions[0].id;
+    let told = told_on_home(lead, cx);
+    assert!(told.contains("3 variants, 2 finished"), "{told}");
+    tried.compares(&shell, cx);
+    let asks = |cx: &mut VisualTestContext| cx.update(|window, cx| window.has_active_dialog(cx));
+    click(cx, ids::variant_take(1));
+    assert!(!asks(cx), "who works again is not taken yet");
+    click(cx, ids::variant_take(2));
+    assert!(asks(cx));
+    let page = shell.read_with(cx, |shell, _| shell.variants().clone());
+    assert_eq!(page.read_with(cx, |page, _| page.taking()), None);
+}
+
+#[gpui_kit::test]
 fn a_folder_that_did_not_come_back_is_told_and_may_be_tried_again(cx: &mut TestAppContext) {
     let mut tried = Tried::so_many(2);
     tried.goes(&[QueueStep::Done; 2]).is_judged();
@@ -211,6 +237,7 @@ fn a_folder_that_did_not_come_back_is_told_and_may_be_tried_again(cx: &mut TestA
         print: "tree".to_owned(),
         left_out: Vec::new(),
         branch: Some("task/two".to_owned()),
+        made_its_branch: true,
         head: None,
         leaves_at: time::now(),
     });

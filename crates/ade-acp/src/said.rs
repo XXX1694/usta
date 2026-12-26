@@ -59,6 +59,10 @@ pub(crate) struct Call {
     pub(crate) raw_input: Option<Value>,
     #[serde(deserialize_with = "unless_odd")]
     pub(crate) raw_output: Option<Value>,
+    #[serde(rename = "_meta", deserialize_with = "unless_odd")]
+    pub(crate) meta: Option<Value>,
+    #[serde(skip)]
+    pub(crate) beside: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -108,6 +112,10 @@ pub(crate) fn word<'a>(of: &'a Value, key: &str) -> Option<&'a str> {
     of.get(key)
         .and_then(Value::as_str)
         .filter(|word| !word.is_empty())
+}
+
+pub(crate) fn first<'a>(input: &'a Value, keys: &[&str]) -> Option<&'a str> {
+    keys.iter().find_map(|key| word(input, key))
 }
 
 pub(crate) fn seen(text: &str) -> String {

@@ -3,7 +3,10 @@ ade-acp/src/able.rs
 ade-acp/src/allow.rs
 ade-acp/src/bin/
 ade-acp/src/calls.rs
+ade-acp/src/command.rs
 ade-acp/src/deed.rs
+ade-acp/src/disk.rs
+ade-acp/src/ended.rs
 ade-acp/src/files.rs
 ade-acp/src/gemini.rs
 ade-acp/src/lacks.rs

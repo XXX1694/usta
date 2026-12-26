@@ -26,6 +26,7 @@ pub enum VariantChecks {
     NotYet,
     NoneChosen,
     NoneApproved,
+    BaseNotKnown,
     Ran(Vec<VariantCheck>),
     FolderGone,
 }
@@ -53,6 +54,7 @@ pub enum NoPicture {
     SnapInPreview,
     NoBrowser,
     PageDidNotOpen(String),
+    BaseNotKnown,
     FolderGone,
 }
 
@@ -86,6 +88,24 @@ pub struct VariantProof {
     pub picture: VariantPicture,
     #[serde(default)]
     pub dollars: Option<f64>,
+    #[serde(default)]
+    pub looked_at: Option<DateTime<Utc>>,
+}
+
+impl VariantProof {
+    pub fn is_of_an_earlier_turn(&self, turn_began: Option<DateTime<Utc>>) -> bool {
+        let known = self.looked_at.zip(turn_began);
+        known.is_some_and(|(looked_at, began)| began > looked_at)
+    }
+
+    pub fn begins_anew(&mut self) {
+        *self = Self {
+            ended: self.ended,
+            reason: self.reason.take(),
+            dollars: self.dollars,
+            ..Self::default()
+        };
+    }
 }
 
 const MOST_WORDS_OF_THE_AGENT: usize = 240;

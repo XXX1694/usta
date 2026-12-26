@@ -16,6 +16,7 @@ pub struct Begins {
     pub agent: String,
     pub command: Command,
     pub folder: PathBuf,
+    pub titles_are_commands: bool,
     pub conversation: Option<String>,
     pub servers: Vec<Value>,
     pub notes: Notes,

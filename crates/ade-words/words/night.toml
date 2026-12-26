@@ -43,3 +43,8 @@ ru = "Остановлена"
 [skipped]
 en = "Skipped"
 ru = "Пропущена"
+
+[holds]
+with = ["file"]
+en = "{file} committed"
+ru = "{file} в коммите"

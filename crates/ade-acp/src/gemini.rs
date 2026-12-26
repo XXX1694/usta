@@ -78,7 +78,6 @@ impl Described {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agents::named;
 
     fn pointed(command: &Command) -> Option<PathBuf> {
         let mut known = command.get_envs();
@@ -122,8 +121,8 @@ mod tests {
     fn only_gemini_has_such_a_file() {
         let home = tempfile::tempdir().unwrap();
         let forwarder = Forwarder::at(home.path());
-        let mut command = Command::new("antigravity");
-        let other = named("antigravity").unwrap();
+        let mut command = Command::new("opencode");
+        let other = Described::own("Open Code", "opencode acp").unwrap();
         assert!(!other.is_guarded_from_inside(&mut command, home.path(), &forwarder));
         assert_eq!(pointed(&command), None);
     }

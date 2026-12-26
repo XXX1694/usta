@@ -12,6 +12,8 @@ use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::repo::Repo;
+use crate::support::services::is_there as sees;
+use crate::support::settings::click;
 use crate::support::wakeups::{UNTIL_IT_STANDS, pass};
 use crate::support::{cockpit, command, feed, frame, open_on, trace, wait_until};
 
@@ -61,17 +63,6 @@ impl Desk {
         feed(&self.shell, cx, told);
         id
     }
-}
-
-fn sees(id: impl Into<ElementId>, cx: &mut VisualTestContext) -> bool {
-    let id = id.into();
-    cx.update(|window, _| window.try_find(id).is_some())
-}
-
-fn click(id: impl Into<ElementId>, cx: &mut VisualTestContext) {
-    let id = id.into();
-    cx.update(|window, cx| window.click(id, cx));
-    frame(cx);
 }
 
 fn desk(cx: &mut TestAppContext) -> (Desk, &mut VisualTestContext) {
@@ -372,6 +363,10 @@ fn the_answers_stand_in_the_smallest_window(cx: &mut TestAppContext) {
     assert!(list.bottom() <= answer.top(), "{list:?} {answer:?}");
     let mine = bounds(ids::back_group("mine"), cx);
     assert!(mine.top() >= list.top() && mine.top() < list.top() + px(8.));
+    let deleted = bounds(ids::back_group("go"), cx);
+    let restored = bounds(ids::back_group("change"), cx);
+    assert!(deleted.top() < list.bottom(), "{deleted:?} {list:?}");
+    assert!(deleted.bottom() <= restored.top(), "it is told first");
 }
 
 #[gpui_kit::test]

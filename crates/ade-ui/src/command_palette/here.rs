@@ -105,12 +105,19 @@ pub(super) fn back_rows(cockpit: &Cockpit) -> Vec<Row> {
     let messages = cockpit.messages_to_go_back_to(session).into_iter();
     let rows = messages.map(|(point, said)| {
         let also = say::back::command_also().split(' ');
+        let command = SharedString::from(say::back::command_label(hour(point.taken_at)));
+        let said = match said.trim().is_empty() {
+            true => command.clone(),
+            false => said.into(),
+        };
         Row {
-            label: say::back::command_label(hour(point.taken_at)).into(),
+            label: said,
             keywords: also.map(SharedString::from).collect(),
             target: Target::Back(session, Rc::new(point)),
-            face: Face::Message { said: said.into() },
-            other_names: Vec::new(),
+            face: Face::Message {
+                said: command.clone(),
+            },
+            other_names: vec![command],
             at_rest: AtRest::Never,
         }
     });

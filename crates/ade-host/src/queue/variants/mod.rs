@@ -26,6 +26,7 @@ pub(crate) struct Weight {
     size: Option<Size>,
     touched: Touched,
     dollars: Option<f64>,
+    looked_at: DateTime<Utc>,
 }
 
 pub(crate) struct Back {
@@ -36,10 +37,7 @@ pub(crate) struct Back {
 pub(crate) enum News {
     Copies(VariantGroupId, Result<(), GroupHeld>),
     Weighed(VariantGroupId, u8, Weight),
-    Judging(VariantGroupId, Option<Judging>),
-    Checked(VariantGroupId, u8, VariantChecks),
-    Pictured(VariantGroupId, u8, VariantPicture),
-    IsJudged(VariantGroupId),
+    Judged(Run, Verdict),
     Kept(VariantGroupId, u8, Result<Option<Keepsake>, String>),
     Retired(VariantGroupId, u8, Result<Retired, String>),
     TakenAway(VariantGroupId, u8, Result<Keepsake, String>),
@@ -48,9 +46,19 @@ pub(crate) enum News {
     IsFree(VariantGroupId, u8),
 }
 
+type Run = u64;
+
+pub(crate) enum Verdict {
+    Looks(Judging),
+    Checked(u8, VariantChecks),
+    Pictured(u8, VariantPicture),
+    IsOver,
+}
+
 type Place = (VariantGroupId, u8);
 
 struct Judge {
+    run: Run,
     group: VariantGroupId,
     works: JoinHandle<()>,
 }
@@ -71,14 +79,26 @@ pub(crate) struct Variants {
     weighing: HashSet<Place>,
     busy: HashSet<Place>,
     judge: Option<Judge>,
+    judged: Run,
+    to_be_snapped: HashMap<VariantGroupId, Option<String>>,
     meter: Meter,
 }
 
 impl Variants {
-    pub(super) fn that_were_here(groups: Vec<VariantGroup>) -> Self {
+    pub(super) fn that_were_here(mut groups: Vec<VariantGroup>) -> Self {
+        let mut changed = HashSet::new();
+        for group in &mut groups {
+            for variant in &mut group.variants {
+                if let Folder::ComesBack(at) = variant.folder {
+                    variant.folder = Folder::NotBack(at);
+                    changed.insert(group.id);
+                }
+            }
+        }
         Self {
             was_here: groups.iter().map(|group| group.id).collect(),
             groups,
+            changed,
             ..Self::default()
         }
     }

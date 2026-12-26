@@ -11,6 +11,7 @@ use crate::repo;
 
 const KEEPSAKES: &str = "refs/usta-kept";
 const NOT_TAKEN: &str = "Not taken";
+const BEFORE_THE_RETURN: &str = "Before its files came back";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Keepsake {
@@ -18,6 +19,7 @@ pub struct Keepsake {
     pub print: String,
     pub left_out: Vec<String>,
     pub branch: Option<String>,
+    pub made_its_branch: bool,
     pub head: Option<String>,
 }
 
@@ -78,6 +80,7 @@ impl Checkpoints {
             print,
             left_out: taken.left_out,
             branch: repo::branch(&repo::open(&self.root)?)?,
+            made_its_branch: false,
             head: shadow.head(),
         })
     }
@@ -116,6 +119,26 @@ impl Checkpoints {
         match missed.is_empty() {
             true => Ok(()),
             false => Err(GitError::ChangedMeanwhile(missed)),
+        }
+    }
+
+    pub(crate) fn returns(
+        project: &Path,
+        session: &str,
+        kept: &Keepsake,
+        (into, is_new): (&Path, bool),
+    ) -> Result<(), GitError> {
+        let own = Self::of(into, session)?;
+        if own.print()? == kept.print {
+            return Ok(());
+        }
+        if !is_new {
+            own.take(BEFORE_THE_RETURN)?;
+        }
+        Self::bring_back(project, (session, &kept.point), into)?;
+        match own.print()? == kept.print {
+            true => Ok(()),
+            false => Err(GitError::ChangedMeanwhile(Vec::new())),
         }
     }
 

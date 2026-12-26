@@ -14,10 +14,12 @@ pub(crate) struct Lease {
     pub(crate) since: u64,
     #[serde(default)]
     pub(crate) nanos: u32,
+    #[serde(default)]
+    pub(crate) made_its_branch: bool,
 }
 
 impl Lease {
-    pub(crate) fn new(holder: &str, branch: &str) -> Self {
+    pub(crate) fn new(holder: &str, (branch, made_its_branch): (&str, bool)) -> Self {
         let elapsed = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or(Duration::ZERO);
@@ -26,6 +28,7 @@ impl Lease {
             branch: branch.to_owned(),
             since: elapsed.as_secs(),
             nanos: elapsed.subsec_nanos(),
+            made_its_branch,
         }
     }
 

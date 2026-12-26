@@ -21,6 +21,7 @@ pub struct Rig {
     pub session: TaskSession,
     pub folder: PathBuf,
     pub notes: PathBuf,
+    pub titles_are_commands: bool,
     pub seen: Vec<BusEvent>,
     last_turn: Option<DateTime<Utc>>,
     heard: BusSubscription,
@@ -32,6 +33,12 @@ impl Rig {
     pub async fn stands() -> Self {
         let guest = Guest::named("pretend", "Pretend").always_asking(true);
         Self::with(|session| session.with_guest(guest)).await
+    }
+
+    pub async fn like_gemini() -> Self {
+        let mut rig = Self::stands().await;
+        rig.titles_are_commands = true;
+        rig
     }
 
     pub async fn of_claude() -> Self {
@@ -52,6 +59,7 @@ impl Rig {
         bus.publish_session(session.clone());
         Self {
             notes: home.path().join("notes"),
+            titles_are_commands: false,
             bus,
             session,
             folder,
@@ -95,6 +103,7 @@ impl Rig {
             agent: "pretend".to_owned(),
             command,
             folder: self.folder.clone(),
+            titles_are_commands: self.titles_are_commands,
             conversation: conversation.map(str::to_owned),
             servers: Vec::new(),
             notes: Arc::new(|_| {}),

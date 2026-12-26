@@ -180,6 +180,7 @@ pub(super) const WIDGET: Role = Role {
     title: "Widget timeline refreshes after a workout sync",
     prompt: "The Home Screen widget shows stale rings until the app is opened.",
     branch: "fix/widget-timeline-refresh",
+    slot: Some(1),
     diff: DiffStat {
         added: 46,
         removed: 9,

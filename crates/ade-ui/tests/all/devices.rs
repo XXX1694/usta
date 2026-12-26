@@ -10,7 +10,7 @@ use ade_ui::cockpit::{Choices, PanelTab};
 use ade_ui::ids;
 use ade_ui::terminals::ToolServer;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ImgResourceLoader, Resource, TestAppContext};
+use gpui_kit::{ImgResourceLoader, Resource, TestAppContext, px, size};
 use serde_json::json;
 
 use crate::support::device::{Notes, OnePage, picture};
@@ -165,6 +165,31 @@ fn step(
         capture,
     })
     .finished()
+}
+
+#[gpui_kit::test]
+fn a_low_window_keeps_its_height_for_the_screen_and_not_for_the_steps(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let (_, running, _, events) = world();
+    feed(&shell, cx, events);
+    open_session(&shell, cx, running.id);
+    let cockpit = cockpit(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Preview, cx));
+    let checked = ["the cart", "the total", "the coupon", "the receipt"];
+    let steps = checked.map(|what| step(&running, "check_passed", what, None));
+    let ids = [0, 1, 2, 3].map(|at: usize| steps[at].id);
+    let events = steps.map(|step| BusEvent::Trace(Arc::new(step)));
+    feed(&shell, cx, events.to_vec());
+    let sees = |cx: &mut gpui_kit::VisualTestContext| {
+        frame(cx);
+        cx.update(|window, _| ids.map(|id| window.try_find(ids::qa_step(id)).is_some()))
+    };
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    assert_eq!(sees(cx), [true; 4]);
+    cx.simulate_resize(size(px(880.), px(640.)));
+    assert_eq!(sees(cx), [false, true, true, true], "the last three");
+    cx.update(|window, cx| window.click(ids::QA_MORE, cx));
+    assert_eq!(sees(cx), [true; 4]);
 }
 
 #[gpui_kit::test]

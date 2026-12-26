@@ -13,6 +13,8 @@ pub enum Manner {
     AsTold,
     Able,
     Yolo,
+    Bypass,
+    Gemini,
     Poor,
     V2,
     NoLogin,
@@ -29,6 +31,8 @@ impl Manner {
             "as_told" => Manner::AsTold,
             "able" => Manner::Able,
             "yolo" => Manner::Yolo,
+            "bypass" => Manner::Bypass,
+            "gemini" => Manner::Gemini,
             "poor" => Manner::Poor,
             "v2" => Manner::V2,
             "no_login" => Manner::NoLogin,
@@ -45,6 +49,7 @@ impl Manner {
         match self {
             Manner::Able => Some("default"),
             Manner::Yolo => Some("yolo"),
+            Manner::Bypass => Some("x"),
             _ => None,
         }
     }
@@ -183,7 +188,10 @@ impl Agent {
 
     pub fn acts(&mut self) -> &'static str {
         match self.manner {
-            Manner::AsTold | Manner::Able | Manner::Yolo | Manner::Poor => self.acts_as_told(),
+            Manner::AsTold | Manner::Able | Manner::Yolo | Manner::Bypass | Manner::Poor => {
+                self.acts_as_told()
+            }
+            Manner::Gemini => self.acts_like_gemini(),
             Manner::Noise => self.makes_noise(),
             Manner::Babbles => {
                 for line in 0..12 {

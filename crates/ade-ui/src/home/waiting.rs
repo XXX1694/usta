@@ -120,12 +120,12 @@ impl Waiting {
             .w(home::SIGNS)
             .h(size::TITLE_LINE)
             .child(mark(session, self.entry.line.sign, false, PLACE));
-        let age = when(session, now).map(|said| clock(said, cx));
+        let age = clock(when(session, now), cx);
         let end = h_flex()
             .flex_none()
             .h(size::TITLE_LINE * 2.)
             .gap(space::S4)
-            .child(last_place(cockpit, (id, PLACE), acts, age))
+            .child(last_place(cockpit, (id, PLACE), acts, Some(age)))
             .child(self.way(cockpit, cx));
         let row = h_flex().id(ids::session_menu(PLACE, id)).size_full();
         let row = keys

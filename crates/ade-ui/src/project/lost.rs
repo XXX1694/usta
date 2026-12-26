@@ -18,6 +18,7 @@ pub(super) struct Lies {
     no: u8,
     until: Option<DateTime<Utc>>,
     stays: Option<WhyStays>,
+    is_whole: bool,
 }
 
 pub(super) fn lost_variant(cockpit: &Cockpit, holder: Option<&str>) -> Option<Lies> {
@@ -29,20 +30,22 @@ pub(super) fn lost_variant(cockpit: &Cockpit, holder: Option<&str>) -> Option<Li
     }
     let stays = match &variant.folder {
         Folder::Stays(why) => Some(why.clone()),
-        Folder::Here => None,
-        Folder::Gone(_) | Folder::NotBack(_) | Folder::WithThePerson => return None,
+        Folder::Here | Folder::ComesBack(_) | Folder::NotBack(_) => None,
+        Folder::Gone(_) | Folder::WithThePerson => return None,
     };
     Some(Lies {
         group: group.id,
         no: variant.no,
         until: variant.kept.as_ref().map(|kept| kept.leaves_at),
         stays,
+        is_whole: !variant.folder.is_gone(),
     })
 }
 
 impl Lies {
     pub(super) fn told(&self) -> String {
         match (&self.stays, self.until) {
+            _ if !self.is_whole => say::variants::did_not_come_back(self.no),
             (Some(why), _) => why_it_stays(self.no, why),
             (None, Some(until)) => say::variants::kept_until(day(until)),
             (None, None) => say::variants::variant(self.no),
@@ -50,7 +53,9 @@ impl Lies {
     }
 
     pub(super) fn answers(self, cockpit: &Entity<Cockpit>, cx: &App) -> Option<Div> {
-        self.stays.as_ref()?;
+        if !self.is_whole {
+            return None;
+        }
         let (group, no, ink) = (self.group, self.no, cx.theme().foreground);
         let (removes, keeps) = (cockpit.clone(), cockpit.clone());
         let remove = Button::new(ids::variants_let_go(group, no))
@@ -70,21 +75,23 @@ impl Lies {
                     });
                 });
             });
-        let keep = Button::new(ids::variants_kept(group, no))
-            .label(say::variants::keep())
-            .word(ink, cx)
-            .on_click(move |_, _, cx| {
-                keeps.update(cx, |cockpit, cx| {
-                    let left = VariantsDo::LeaveToThePerson { group, no };
-                    cockpit.tells_the_variants(left, cx);
-                });
-            });
+        let keep = self.stays.is_some().then(|| {
+            Button::new(ids::variants_kept(group, no))
+                .label(say::variants::keep())
+                .word(ink, cx)
+                .on_click(move |_, _, cx| {
+                    keeps.update(cx, |cockpit, cx| {
+                        let left = VariantsDo::LeaveToThePerson { group, no };
+                        cockpit.tells_the_variants(left, cx);
+                    });
+                })
+        });
         Some(
             h_flex()
                 .flex_none()
                 .mx(-space::S2)
                 .child(remove)
-                .child(keep),
+                .children(keep),
         )
     }
 }

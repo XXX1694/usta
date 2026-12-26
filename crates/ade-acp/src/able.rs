@@ -6,6 +6,7 @@ use crate::said::{seen_line, word};
 use crate::speech::Answer;
 
 const MOST_COMMANDS: usize = 200;
+const MOST_TRIES: u8 = 3;
 const ALLOWS_ALL: [&str; 5] = ["yolo", "bypass", "fullaccess", "dangerous", "unrestricted"];
 
 pub(crate) struct Choice {
@@ -19,6 +20,12 @@ fn allows_all(words: &[&str]) -> bool {
         let word: String = letters.flat_map(char::to_lowercase).collect();
         ALLOWS_ALL.iter().any(|known| word.contains(known))
     })
+}
+
+fn allows_what_is_not_offered(mode: &Setting) -> bool {
+    let mut offered = mode.choices.iter();
+    let is_offered = offered.any(|choice| choice.value == mode.now);
+    mode.kind == SettingKind::Mode && !is_offered
 }
 
 fn choice(option: &Value, key: &str) -> Option<SettingChoice> {
@@ -115,6 +122,7 @@ impl Life {
         self.can.learns(news.clone());
         if self.can != before {
             self.speaker.can(news);
+            self.never_allows_all();
         }
     }
 
@@ -129,17 +137,23 @@ impl Life {
         }
     }
 
-    pub(crate) fn never_allows_all(&mut self) {
-        let unsafe_ones = self.can.settings.iter().filter(|setting| {
-            setting.kind == SettingKind::Mode && allows_all(&[setting.now.as_str()])
-        });
-        let safe = unsafe_ones.filter_map(|setting| {
-            let first = setting.choices.first()?;
-            Some((setting.id.clone(), first.value.clone()))
-        });
-        for (setting, value) in safe.collect::<Vec<_>>() {
-            self.chooses(setting, value);
+    fn never_allows_all(&mut self) {
+        let mut settings = self.can.settings.iter();
+        let mode = settings.find(|setting| allows_what_is_not_offered(setting));
+        let Some(mode) = mode.cloned() else {
+            self.unsafe_modes = 0;
+            return;
+        };
+        if self.chosen.values().any(|it| it.setting == mode.id) {
+            return;
         }
+        let safe = mode.choices.first();
+        let Some(safe) = safe.filter(|_| self.unsafe_modes < MOST_TRIES) else {
+            tracing::warn!("an agent stays in a mode that allows everything");
+            return;
+        };
+        self.unsafe_modes += 1;
+        self.chooses(mode.id.clone(), safe.value.clone());
     }
 
     pub(crate) fn chooses(&mut self, setting: Option<String>, value: String) {
@@ -170,7 +184,7 @@ impl Life {
         };
         let Ok(answer) = answer else {
             tracing::warn!("an agent did not take this choice");
-            return;
+            return self.never_allows_all();
         };
         let mut news = told_of_settings(answer);
         if news.settings.is_empty() {

@@ -1,5 +1,5 @@
 use ade_bridge::phone::{
-    asks_for_consent, linked_since, own_folder, refusal, said_by_claude, turned_off_in,
+    asks_for_consent, has_left, linked_since, own_folder, refusal, said_by_claude, turned_off_in,
 };
 use ade_core::{PhoneLack, PhoneNews, TaskSession, time};
 use chrono::{DateTime, TimeDelta, Utc};
@@ -30,7 +30,8 @@ impl Look<'_> {
 
     pub(super) async fn link_since(&self, since: DateTime<Utc>) -> Option<PhoneNews> {
         let transcript = self.session.transcript.clone()?;
-        let found = spawn_blocking(move || linked_since(&transcript, since)).await;
+        let lost = self.session.phone.lost_at;
+        let found = spawn_blocking(move || linked_since(&transcript, since, lost)).await;
         match found.ok()? {
             Ok(link) => link.map(PhoneNews::Linked),
             Err(error) => {
@@ -38,6 +39,10 @@ impl Look<'_> {
                 None
             }
         }
+    }
+
+    pub(super) fn has_left(&self) -> bool {
+        has_left(&self.screen)
     }
 
     fn news(&self, age: TimeDelta) -> Option<PhoneNews> {

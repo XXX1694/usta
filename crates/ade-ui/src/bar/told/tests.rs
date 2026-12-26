@@ -1,3 +1,5 @@
+mod pr;
+
 use ade_core::{DiffStat, SessionId};
 use ade_words::{Tongue, said_in};
 
@@ -179,10 +181,16 @@ fn limits(five_hours: Option<u8>, week: Option<u8>, resets: Option<&str>) -> Fac
 fn both_limits_stand_until_one_is_nearly_spent() {
     let calm = limits(Some(41), Some(12), Some("15:45"));
     let told = shown(&calm, What::Plan);
-    assert_eq!(told, ["5h 41%, week 12%", "5\u{a0}ч 41%, неделя 12%"]);
+    assert_eq!(
+        told,
+        [
+            "Limit: 5h 41% · week 12%",
+            "Лимит: 5\u{a0}ч 41% · неделя 12%"
+        ]
+    );
     let [english, _] = said(&calm, What::Plan).map(Option::unwrap);
     assert!(!english.runs[0].is_bright);
-    assert_eq!(english.shorter.unwrap().1[0].text, "5h 41%");
+    assert_eq!(english.shorter.unwrap().1[0].text, "Limit 41%");
     assert_eq!(
         english.tip,
         [
@@ -192,7 +200,13 @@ fn both_limits_stand_until_one_is_nearly_spent() {
     );
     let near = limits(Some(93), Some(12), Some("15:45"));
     let told = shown(&near, What::Plan);
-    assert_eq!(told, ["5h 93%, until 15:45", "5\u{a0}ч 93%, до 15:45"]);
+    assert_eq!(
+        told,
+        [
+            "Limit: 5h 93%, until 15:45",
+            "Лимит: 5\u{a0}ч 93%, до 15:45"
+        ]
+    );
     let [english, _] = said(&near, What::Plan).map(Option::unwrap);
     assert!(english.runs[0].is_bright);
     let [spent, _] = said(&limits(Some(100), None, Some("02:10")), What::Plan).map(Option::unwrap);
@@ -203,11 +217,11 @@ fn both_limits_stand_until_one_is_nearly_spent() {
 fn the_fuller_limit_is_the_one_that_stays() {
     let [english, russian] = said(&limits(Some(12), Some(18), None), What::Plan);
     let short = |cell: Option<Cell>| cell.unwrap().shorter.unwrap().1[0].text.clone();
-    assert_eq!([short(english), short(russian)], ["Week 18%", "Неделя 18%"]);
+    assert_eq!([short(english), short(russian)], ["Limit 18%", "Лимит 18%"]);
     let alone = shown(&limits(None, Some(49), None), What::Plan);
     assert_eq!(
         alone,
-        ["Week 49%", "Неделя 49%"],
+        ["Limit: week 49%", "Лимит: неделя 49%"],
         "nobody told of the other"
     );
     assert_eq!(said(&limits(None, None, None), What::Plan), [None, None]);
@@ -276,28 +290,6 @@ fn checks_are_quiet_until_one_falls() {
 }
 
 #[test]
-fn a_pr_that_goes_by_itself_leaves_and_a_broken_one_keeps_its_name() {
-    let pr = |stands, line: &str| {
-        in_the_chat(|chat| {
-            chat.pr = Some(Pr {
-                name: "PR 42".to_owned(),
-                line: line.to_owned(),
-                tip: line.to_owned(),
-                stands,
-            });
-        })
-    };
-    let [calm, _] = said(&pr(Fares::Calm, "PR 42, checks: 3 of 7"), What::Pr).map(Option::unwrap);
-    assert_eq!(calm.goes, Some(Turn::CalmPr));
-    let [broken, _] =
-        said(&pr(Fares::Broken, "PR 42: 1 check failed"), What::Pr).map(Option::unwrap);
-    assert_eq!(broken.runs[0].sign, Some(Sign::Failed));
-    let (turn, runs) = broken.shorter.unwrap();
-    assert_eq!((turn, runs[0].text.as_str()), (Turn::WordsOfThePr, "PR 42"));
-    assert_eq!(runs[0].sign, Some(Sign::Failed));
-}
-
-#[test]
 fn the_context_is_bright_when_it_fills_up() {
     let of = |percent| {
         in_the_chat(|chat| {
@@ -339,7 +331,11 @@ fn the_queue_says_how_many_or_what_holds_it() {
     let told = shown(&held, What::Queue);
     assert_eq!(told, ["Queue waits until 02:10", "Очередь ждёт до 02:10"]);
     let limit = shown(&held, What::Plan);
-    assert_eq!(limit, ["5h 100%", "5\u{a0}ч 100%"], "the time is said once");
+    assert_eq!(
+        limit,
+        ["Limit: 5h 100%", "Лимит: 5\u{a0}ч 100%"],
+        "the time is said once"
+    );
 }
 
 #[test]

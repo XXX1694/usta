@@ -16,7 +16,7 @@ use gpui_kit::{
 use crate::tokens::motion::{self, OPENS};
 use crate::tokens::{ease_out, space};
 
-fn child(id: &ElementId, name: &'static str) -> ElementId {
+pub(crate) fn child(id: &ElementId, name: &'static str) -> ElementId {
     ElementId::NamedChild(Arc::new(id.clone()), name.into())
 }
 
