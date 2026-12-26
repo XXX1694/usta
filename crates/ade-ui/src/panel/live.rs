@@ -92,6 +92,10 @@ impl Panel {
                 self.regroup(session, window, cx);
             }
         }
+        let view = self.cockpit.read(cx);
+        let there = view.session_of_the_panel().zip(surface);
+        let helpers = there.map(|(session, surface)| view.helpers_on(session, surface));
+        let helpers = helpers.unwrap_or_default();
         if let Some(live) = &self.live {
             let shown = |screen: &&LiveScreen| shown_on(screen.platform, surface);
             live.goes_over_to(surface, cx);
@@ -101,6 +105,7 @@ impl Panel {
                 let watched = shown_on(screen.platform, surface);
                 screen.view.update(cx, |view, cx| {
                     view.stand_at(place, narrow, cx);
+                    view.is_shared_by(helpers.clone(), cx);
                     view.watch(watched, window, cx);
                 });
                 place += usize::from(watched);

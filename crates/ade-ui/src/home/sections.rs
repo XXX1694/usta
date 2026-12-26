@@ -59,6 +59,7 @@ pub(super) enum Place {
     More(Fold),
     QueueTop,
     Task(QueueTaskId),
+    Routines,
     Routine(RoutineId),
     AddTask,
     Over(QueueTaskId, HomeKey),
@@ -75,6 +76,7 @@ pub(super) enum Item {
     More(Fold, Option<usize>),
     QueueTop(QueueTop),
     Task(QueueLine),
+    Routines,
     Routine(RoutineLine),
     AddTask,
     Over(Over, HomeKey),
@@ -122,6 +124,7 @@ impl Item {
             | Self::More(..)
             | Self::QueueTop(_)
             | Self::Task(_)
+            | Self::Routines
             | Self::Routine(_)
             | Self::AddTask
             | Self::NightTop(_)
@@ -161,6 +164,7 @@ impl Placed for Item {
             Self::More(key, _) => Place::More(*key),
             Self::QueueTop(_) => Place::QueueTop,
             Self::Task(line) => Place::Task(line.id),
+            Self::Routines => Place::Routines,
             Self::Routine(line) => Place::Routine(line.id),
             Self::AddTask => Place::AddTask,
             Self::Over(over, key) => Place::Over(over.id, *key),
@@ -183,7 +187,7 @@ impl Placed for Item {
             Self::Waiting(waiting) => waiting.height(),
             Self::Collision(piece) => piece.room(),
             Self::Row(_, _, leaf) => height(*leaf),
-            Self::Heading(_) => {
+            Self::Heading(_) | Self::Routines => {
                 home::OVER_A_SECTION + size::META_LINE + home::UNDER_A_SECTION + layout::HAIRLINE
             }
             Self::More(Fold::Night, _) => tokens_night::ROW_NARROW.px(),

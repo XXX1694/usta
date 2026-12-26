@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use ade_core::EventId;
+use ade_core::{EventId, enclosed as text};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
@@ -13,9 +13,26 @@ use super::album::Face;
 use super::tile::{developed, name_of, note_of, room_for, short, signed, square, still, told};
 use super::{SessionView, large};
 use crate::carried::{Kind, Seen, is_a_picture, is_an_element, without_lines};
-use crate::glass::name_of_an_element;
+use crate::glass::{name_and_kind_of_an_element, name_of_an_element};
 use crate::ids;
 use crate::tokens::{radius, shelf as shape, size, space};
+
+impl SessionView {
+    pub(in crate::session) fn names_what_is_enclosed(&self, message: &str) -> Option<String> {
+        let files = text::opened(message).files;
+        let (first, others) = files.split_first()?;
+        let first = Path::new(first);
+        let element = match self.shelf.album.face(first) {
+            Some(Face::Here(seen, _)) => seen.element.as_ref(),
+            _ => None,
+        };
+        let named = element.map_or_else(|| short(&name_of(first)), name_and_kind_of_an_element);
+        Some(match others.len() {
+            0 => named,
+            more => say::roles::and_more(named, more),
+        })
+    }
+}
 
 pub(in crate::session) fn enclosed_files(
     view: &SessionView,

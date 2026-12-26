@@ -3,12 +3,13 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, Window, div};
 
 use super::Pointing;
 use crate::glass::Screen;
 use crate::ids;
-use crate::tokens::{Type, press, size, space};
+use crate::key_caps::caps;
+use crate::tokens::{Type, size, space};
 use crate::widgets::dot;
 use crate::words::Words as _;
 
@@ -25,8 +26,13 @@ impl Pointing {
 }
 
 impl Screen {
-    pub(in crate::glass) fn line_under(&self, focused: bool, cx: &Context<Self>) -> AnyElement {
-        let usual = self.bar(focused, cx);
+    pub(in crate::glass) fn line_under(
+        &self,
+        focused: bool,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let usual = self.bar(focused, window, cx);
         let pointing = self.pointing.read(cx);
         if !pointing.is_on() {
             return usual;
@@ -39,9 +45,15 @@ impl Screen {
         let leaves = self.pointing.clone();
         let cancel = Button::new(ids::live_button(&self.key, "point-cancel"))
             .xsmall()
-            .label(say::common::cancel())
+            .accessibility_label(say::common::cancel())
+            .child(
+                h_flex()
+                    .gap(space::S1)
+                    .child(say::common::cancel())
+                    .child(caps(say::common::escape_key(), cx)),
+            )
             .word(cx.theme().foreground, cx)
-            .mr(-press::PAD)
+            .mr(-space::S1)
             .on_click(move |_, _, cx| leaves.update(cx, |pointing, cx| pointing.ends(cx)));
         let line = h_flex()
             .absolute()

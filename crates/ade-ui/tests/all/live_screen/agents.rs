@@ -5,8 +5,9 @@ use ade_devices::live::{AFTER_A_TOUCH, Area, Source};
 use ade_mcp::{Act, Caller, Deed, News};
 use ade_ui::glass::Way;
 use ade_ui::ids;
+use ade_words::{Tongue, here};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Modifiers, TestAppContext};
+use gpui_kit::{Modifiers, TestAppContext, px, size};
 use tokio::sync::broadcast::{Sender, channel};
 
 use super::desk::{KEY, PHONE, Set, bright, grip, phone, picture, set};
@@ -160,6 +161,31 @@ fn the_person_takes_the_screen_over_and_gives_it_back(cx: &mut TestAppContext) {
     set.click("hold");
     assert!(!set.is_held());
     assert_eq!(set.picture(), stood);
+}
+
+#[gpui_kit::test]
+fn the_line_under_a_phone_stays_one_line_in_every_tongue(cx: &mut TestAppContext) {
+    let mut set = phone(cx);
+    let button = |name: &str| ids::live_button(KEY, name);
+    for tongue in Tongue::ALL {
+        let _here = here(tongue);
+        for wide in [440., 760.] {
+            set.cx.simulate_resize(size(px(wide), px(700.)));
+            set.draw();
+            set.draw();
+            let (hold, who) = set.cx.update(|window, _| {
+                let hold = window.find(button("hold")).bounds();
+                (hold, window.find(ids::live_holder(KEY)).bounds())
+            });
+            let told = format!("{tongue:?}, {wide}: {hold:?} {who:?}");
+            let apart = (hold.center().y - who.center().y).abs();
+            assert!(apart <= px(2.), "{told}");
+            assert!(hold.right() <= px(wide), "{told}");
+            let in_a_row = set.sees(button("lock"));
+            assert_ne!(in_a_row, set.sees(button("more")), "{told}");
+            assert!(in_a_row || wide < 760., "{told}");
+        }
+    }
 }
 
 #[gpui_kit::test]

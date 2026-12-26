@@ -79,7 +79,11 @@ impl Top {
             (Some(_), None) => size::ROW_XL.px(),
             (Some(head), Some(lines)) => {
                 let over = head.has_a_line_over().then_some(size::ROW_XL.px());
-                over.unwrap_or(space::S2) + size::BODY_LINE * lines as f32 + space::S2
+                let under = head.has_a_line_under().then_some(size::ROW_SM + space::S2);
+                over.unwrap_or(space::S2)
+                    + size::BODY_LINE * lines as f32
+                    + space::S2
+                    + under.unwrap_or_default()
             }
         };
         let phone = self.phone.as_ref().map(|_| Night::height());
@@ -190,6 +194,12 @@ fn stands_narrow(head: &Head, cockpit: &Entity<Cockpit>, cx: &App) -> impl IntoE
             .child(div().flex_1())
             .children(what_to_press(head, cockpit, cx))
     });
+    let under = head.has_a_line_under().then(|| {
+        h_flex()
+            .h(size::ROW_SM)
+            .mt(space::S2)
+            .children(what_to_press(head, cockpit, cx))
+    });
     v_flex()
         .id(ids::QUEUE_STANDS)
         .role(Role::Status)
@@ -204,6 +214,7 @@ fn stands_narrow(head: &Head, cockpit: &Entity<Cockpit>, cx: &App) -> impl IntoE
                 .child(told.clone())
                 .test_text(told),
         )
+        .children(under)
         .test_support()
 }
 

@@ -98,7 +98,7 @@ ru = "Пауза: {why}"
 [limit_until]
 with = ["at"]
 en = "The limit is used up. The queue goes on at {at}."
-ru = "Лимит исчерпан. Очередь продолжит в {at}."
+ru = "Лимит исчерпан. Очередь продолжит {at}."
 
 [limit]
 en = "The limit is used up. The queue goes on after the reset."
@@ -107,7 +107,7 @@ ru = "Лимит исчерпан. Очередь продолжит после 
 [reserve_until]
 with = ["used", "kept", "at"]
 en = "{used}% used. The last {kept}% are yours, the queue goes on at {at}."
-ru = "Израсходовано {used}%. Последние {kept}% ваши, очередь продолжит в {at}."
+ru = "Израсходовано {used}%. Последние {kept}% ваши, очередь продолжит {at}."
 
 [reserve]
 with = ["used", "kept"]
@@ -167,7 +167,7 @@ ru = "после предыдущей задачи"
 [at_time]
 with = ["at"]
 en = "at {at}"
-ru = "в {at}"
+ru = "{at}"
 
 [folder_busy]
 en = "when the project folder is free"
@@ -188,7 +188,7 @@ ru = "нужно 15\u00A0ГБ свободного места"
 [late]
 with = ["at"]
 en = "was due at {at}"
-ru = "должна была начаться в {at}"
+ru = "должна была начаться {at}"
 
 [late_somehow]
 en = "was due earlier"
@@ -237,7 +237,7 @@ ru = "Показывает план"
 [after_the_limit_at]
 with = ["at"]
 en = "goes on at {at}, after the limit"
-ru = "продолжит в {at}, после лимита"
+ru = "продолжит {at}, после лимита"
 
 [after_the_limit]
 en = "goes on after the limit"
@@ -256,7 +256,7 @@ ru = "ждёт лимит {model}"
 [stopped_at_reserve_until]
 with = ["at"]
 en = "stopped at your reserve, goes on at {at}"
-ru = "остановилась у вашего запаса, продолжит в {at}"
+ru = "остановилась у вашего запаса, продолжит {at}"
 
 [stopped_at_reserve]
 en = "stopped at your reserve"
@@ -631,7 +631,7 @@ ru = "Агент: {words}"
 [missed]
 with = ["at"]
 en = "Skipped: at {at} the Mac slept or Usta was closed."
-ru = "Пропущена: в {at} Mac спал или Usta была закрыта."
+ru = "Пропущена: {at} Mac спал или Usta была закрыта."
 
 [missed_times]
 with = ["n: count"]
@@ -641,7 +641,7 @@ ru = { one = "Пропущена {n} раз: Mac спал или Usta была �
 [still_went]
 with = ["at"]
 en = "Skipped: at {at} the run before it still went."
-ru = "Пропущена: в {at} ещё шёл прошлый запуск."
+ru = "Пропущена: {at} ещё шёл прошлый запуск."
 
 [still_went_times]
 with = ["n: count"]
@@ -733,8 +733,8 @@ ru = "Поставить по расписанию"
 
 [first_run]
 with = ["at"]
-en = "First run: {at}. Each time in a new worktree. It starts without a window too, while the Mac is awake."
-ru = "Первый запуск: {at}. Каждый раз в новой рабочей копии. Начнётся и без окна, если Mac не спит."
+en = "First run: {at}. Each time in a new worktree. It starts with the window closed too, while the Mac is awake."
+ru = "Первый запуск: {at}. Каждый раз в новой рабочей копии. Сработает и при закрытом окне, если Mac не спит."
 
 [schedule_holds_no_key]
 en = "There is a key in the text. A schedule is kept for long: take the key out."

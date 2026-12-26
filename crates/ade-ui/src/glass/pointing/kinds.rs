@@ -58,6 +58,14 @@ pub(crate) fn name_of_an_element(element: &Recalled) -> (String, String) {
     }
 }
 
+pub(crate) fn name_and_kind_of_an_element(element: &Recalled) -> String {
+    let kind = kind_of(&element.element.role);
+    match element.element.name.as_str() {
+        "" => kind.to_owned(),
+        name => format!("{name} · {kind}"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use ade_core::pointed::Named;
@@ -82,5 +90,8 @@ mod tests {
         let words = |title: &str, note: &str| (title.to_owned(), note.to_owned());
         assert_eq!(named("Sign in"), words("Sign in", "Button · Harbor phone"));
         assert_eq!(named(""), words("Button", "Harbor phone"));
+        let in_a_line = |name| name_and_kind_of_an_element(&recalled(name));
+        assert_eq!(in_a_line("Sign in"), "Sign in · Button");
+        assert_eq!(in_a_line(""), "Button");
     }
 }

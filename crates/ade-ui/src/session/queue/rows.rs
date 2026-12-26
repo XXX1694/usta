@@ -1,12 +1,15 @@
+use std::path::PathBuf;
+
 use ade_core::{SessionId, enclosed};
 use ade_words as say;
 use gpui_kit::assets::IconName;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, ElementId, SharedString, Stateful, TestSupportExt, div,
+    AnyElement, App, Context, Div, ElementId, SharedString, Stateful, TestSupportExt, div, relative,
 };
 
 use super::takes_messages;
@@ -14,21 +17,27 @@ use crate::cockpit::Wait;
 use crate::fill;
 use crate::ids;
 use crate::session::SessionView;
-use crate::tokens::{Type, sheet, size, space};
+use crate::tokens::{Type, sheet, shelf, size, space};
 use crate::widgets::{Idle as _, ROW_GROUP, inline_icon};
 use crate::words::Words as _;
 
-pub fn queue_row(id: ElementId, text: &str, remove: Button, cx: &App) -> Stateful<Div> {
+pub fn queue_row(
+    id: ElementId,
+    text: &str,
+    enclosed: Option<String>,
+    remove: Button,
+    cx: &App,
+) -> Stateful<Div> {
     let theme = cx.theme();
-    let files = enclosed::opened(text).files.len();
-    let enclosed = (files > 0).then(|| {
-        h_flex()
+    let enclosed = enclosed.map(SharedString::from).map(|named| {
+        div()
             .flex_none()
-            .gap(space::S1)
-            .type_note()
+            .max_w(relative(shelf::NAMED_IN_A_ROW))
+            .truncate()
+            .type_meta()
             .text_color(fill::idle(cx))
-            .child(inline_icon(IconName::Paperclip))
-            .child(SharedString::from(files.to_string()))
+            .child(named.clone())
+            .test_text(named)
     });
     h_flex()
         .id(id)
@@ -97,11 +106,23 @@ pub fn queue_list(
         .children(rows)
 }
 
+fn looks_at_what_waits(view: &mut SessionView, session: SessionId, cx: &mut Context<SessionView>) {
+    let waiting = view.queue.pending.get(&session).into_iter().flatten();
+    let first = |text: &str| enclosed::opened(text).files.first().map(PathBuf::from);
+    let files = waiting.filter_map(|queued| first(&queued.text));
+    let files: Vec<PathBuf> = files.filter(|file| file.is_absolute()).collect();
+    for file in files {
+        view.look_at(&file, cx);
+    }
+}
+
 pub(in crate::session) fn queued_rows(
-    view: &SessionView,
+    view: &mut SessionView,
     session: SessionId,
-    cx: &Context<SessionView>,
+    cx: &mut Context<SessionView>,
 ) -> Option<AnyElement> {
+    looks_at_what_waits(view, session, cx);
+    let (view, cx) = (&*view, &*cx);
     let stands = view.stands_first(session, cx);
     let pending = view.queue.pending.get(&session)?.iter();
     let mut pending = pending
@@ -112,7 +133,8 @@ pub(in crate::session) fn queued_rows(
         let id = queued.id;
         let remove = Button::new(ids::queued_remove(session, id))
             .on_click(cx.listener(move |view, _, _, cx| view.unqueue(session, id, cx)));
-        queue_row(ids::queued(session, id), &queued.text, remove, cx)
+        let enclosed = view.names_what_is_enclosed(&queued.text);
+        queue_row(ids::queued(session, id), &queued.text, enclosed, remove, cx)
             .test_support()
             .into_any_element()
     });

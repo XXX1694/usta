@@ -83,6 +83,7 @@ pub(crate) enum Mend {
     AddServer(SessionId, Option<String>),
     Ask(SessionId, String),
     OpenSession(SessionId),
+    OpenBeside(SessionId),
     OpenHistory(Opening),
     GoBack(WayBack),
     ResetSettings,
@@ -116,6 +117,7 @@ impl Mend {
             Mend::AddServer(_, Some(_)) => say::fault::change_address_dots(),
             Mend::Ask(_, _) => say::fault::ask_agent(),
             Mend::OpenSession(_) => say::fault::open_other_session(),
+            Mend::OpenBeside(_) => say::collide::open_both(),
             Mend::ResetSettings => say::fault::reset_settings(),
             Mend::KeepAndRun(_, _) | Mend::RunApp(_) => say::fault::run_it(),
             Mend::InstallPackages(_, _) => say::fault::install_them(),
@@ -209,6 +211,10 @@ impl Mend {
             Mend::OpenSession(session) => {
                 let session = *session;
                 cockpit.update(cx, |cockpit, cx| cockpit.open_session(session, cx));
+            }
+            Mend::OpenBeside(session) => {
+                let session = *session;
+                cockpit.update(cx, |cockpit, cx| cockpit.open_beside(session, cx));
             }
             Mend::ResetSettings => prefs::begin_anew(window, cx),
             Mend::KeepAndRun(session, seen) => {

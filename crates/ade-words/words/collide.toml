@@ -1,11 +1,12 @@
 [will_collide]
-en = "Will collide with another session"
-ru = "Столкнётся с другой сессией"
+with = ["file"]
+en = "Will collide in {file}"
+ru = "Столкнётся в {file}"
 
 [changes_the_same_lines]
-with = ["title", "file"]
-en = "“{title}” changes the same lines of {file}."
-ru = "«{title}» меняет те же строки в {file}."
+with = ["title"]
+en = "“{title}” changes the same lines."
+ru = "Те же строки меняет «{title}»."
 
 [in_one_file]
 with = ["one", "other", "file", "n: count"]
@@ -37,9 +38,14 @@ with = ["n: count"]
 en = { one = "{n} place", other = "{n} places" }
 ru = { one = "{n} место", few = "{n} места", many = "{n} мест" }
 
+[places_will_collide]
+with = ["n: count"]
+en = { one = "{n} place will collide", other = "{n} places will collide" }
+ru = { one = "{n} место столкнётся", few = "{n} места столкнутся", many = "{n} мест столкнутся" }
+
 [other_places]
-en = "Other places"
-ru = "Разные места"
+en = "other lines, no collision"
+ru = "разные строки, не столкнутся"
 
 [open_both]
 en = "Open both"
