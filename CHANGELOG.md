@@ -53,6 +53,7 @@
 
 ### Changed
 
+- The three examples of a new project have an arrow: they are pressed, not read. Commit says under the pointer that it stays on this Mac and is sent nowhere.
 - "Not saved yet" over a file offers Save beside Discard. A file with text that is not saved has a dot in Files, and Home says so in one line that leads to it.
 - A finished task says who ran the checks: "Claude ran the tests" when only Claude did, and "checked" counts only what Usta checked itself.
 - "Push" says where it goes: "Push to GitHub", or "Push to the server" for any other.
@@ -61,12 +62,15 @@
 
 ### Fixed
 
+- "Tests passed" no longer stands over files that changed after the commit those tests belong to. The session itself keeps saying that its own work is checked. A change that was put aside with `git stash` and taken back belongs to its session again.
 - A session that has committed keeps "Ready, tests passed" when somebody else changes the folder after it. "Committed" stands only in the session whose commit it is, another one of the same folder says how many commits are not sent.
 - What is already merged is not said to collide any more. "Another agent changes the same files" is said only while both changes wait for a commit, and "Works here too" names only a session that is working.
 - A session that ended stays where it was for three days, or until you archive it.
 - "All 1 are done and checked" is now "1 is done and checked".
 - Without a sign-in to GitHub, or without `gh`, "Open PR" no longer asks you to push again and opens a browser. Usta says what is missing and gives one button: sign in, or install `gh`. Settings say the same.
 - The first push to GitHub over https leads to the same sign-in. It used to send you to a terminal that asked for a password GitHub does not take.
+- Whoever is signed in with `gh` while git does not ask it is no longer sent to sign in again. Usta offers the one command that joins the two, `gh auth setup-git`. A sign-in to a GitLab of your own names its address.
+- "Open a new PR in the browser?" says that new commits are pushed first.
 - A folder in Files no longer hangs on "Reading…" when a file in it was opened from the search or from the chat.
 - `.ade/config.toml` that Usta wrote stays out of the commit of a task. "Add" beside it takes it along.
 - After a push the red check of the commit before no longer stands for a few seconds.

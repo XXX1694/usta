@@ -2563,6 +2563,33 @@ What two reviews of the update found, all of it repaired:
 - A branch that is in its base, or whose PR is merged at the very commit that stands in the worktree, is left out of the comparison of worktrees.
 - The fifth session of the evening was not cut off by a limit of rows: Usta had ended it, so it went to "earlier". Since it is let go instead (super/morning-1), it stays where it was, and no "1 more" is needed.
 
+**morning-3**
+
+- `Cockpit::evidence_over_the_files` answers for what lies uncommitted in the folder, `evidence_of` answers for the work of the session. The first is silent when the session has handed all in, or when its proof was read as of its commit (`Proof::is_committed`, never written to disk). The second reason covers a session that changes files by commands only: nobody knows its edits one by one.
+- An edit that git stopped showing without a commit remembers when it went (`Edit::went_at`). It comes back with the file, unless another session has edited that file since.
+
+**road-2**
+
+- `around::way_to_be_known` decides after a push that GitHub refused over https: nobody signed in leads to the sign-in, a sign-in that git does not ask to `Errand::LetGitAsk`, and both in place to the push in the terminal, because neither window would change anything.
+- `ade_git::asks_gh_who_you_are` reads `credential.helper` by the address (`--get-urlmatch`). The errand looks at the same thing from the home folder, so it closes when git asks `gh`, not before.
+- `forge/server.rs` names the server of a repository. A domain too long for a button loses its beginning, never its end: the end says whose server it is.
+- `Cockpit::way_in_to_a` answers Settings for `github.com` and `gitlab.com` only. A sign-in missing on another GitLab stays in the project that needs it.
+- `is_untried` in `ade-acp/src/agents.toml` puts the line into the form; take it off after a live run.
+- `without_a_mouse` walks a scene whose board is alive. When the place under the keyboard goes away with a lane that ended, Tab begins anew, and the walk took that for a full round. It now goes on until it finds a new place, and a failure says how many stops there were and how many went away.
+
+**second-walk**
+
+- 2026-12-26. Three more newcomers walked from the first window to the first answer (missing, signed out, ready), without a README. What two of them stumbled over is mended here.
+
+**feature-map**
+
+- 2026-12-26. **A map of what Usta can do** (`.claude/skills/verify-usta/references/features`): 68 areas and the ways that cross them, each told from the side of a person: what it does, how to get there, how the driver plays it, what goes wrong. The form is the feature map of Lauren Tan (pstack, `create-verification-skill`): a list in `README.md`, one file for an area, four headings, no insides of the code. It belongs to a small skill, `verify-usta`, that says how the driver of Usta is started. Nobody calls the skill by itself (`disable-model-invocation`), so it costs a session nothing until somebody asks for it.
+- `references/sources.md` stands apart from the map: 438 sub-features with the version that brought them, the test that holds them and the folders to read. Two have no test: `Run now` of a schedule, and the words about what else was done since a message.
+- `ade-core/tests/all/feature_map.rs` compares the map with the code: the list and its files, the headings, every test, folder, id, scene and script that is named, and the doors with `closed.rs`. On its first day it told that five doors had been opened under the map. It knows nothing of the sentences: whether they are true only a run of the driver can say.
+- The recipes that name a file of `scripts/shots` were played when those scripts were made. The other steps were written from the code and the tests and have not been played yet.
+- `CLAUDE.md` has the rule: a change of what a person can do changes its file of the map in the same commit.
+- Found on the way: seven usual keys were not in `docs/KEYS.md` and stand there now (`⌘⇧H`, `⌘O`, `⌘⇧V`, `⌘L`, `⌘⇧M`, `⌘⇧I`, `⌃Space`). Still open: `HandoffPacket` in `ade-core` is stored and carried, but only tests ever make one. The editor has no item in the menu bar, and `Past versions of the file` and `Format this language on save` are only in the palette.
+
 **doors**
 
 - `closed::SHUT_IN_A_RELEASE` names what a release holds back, and it is empty since 0.10.0. To shut a part again, put it there: its actions, marks, samples and scenes go with it (`Part::behind`). Other agents need the host, so `USTA_HOST=0` still takes them away.
