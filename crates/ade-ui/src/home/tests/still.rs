@@ -4,7 +4,8 @@ use std::time::Duration;
 
 use ade_core::forge::{Followed, Repo};
 use ade_core::{
-    AgentKind, AgentStatus, BusEvent, Density, QueueDraft, QueueStep, QueuedTask, TaskState, time,
+    AgentKind, AgentStatus, BusEvent, Density, QueueDraft, QueueStep, QueuedTask, TaskState,
+    TraceEvent, TraceKind, TracePayload, time,
 };
 use ade_words::{Tongue, here};
 use chrono::TimeDelta;
@@ -25,8 +26,8 @@ macro_rules! compared {
     }};
 }
 
-fn turned(was: &Shown, is: &Shown) -> [(&'static str, bool); 14] {
-    compared!(was, is; id agent section sign is_seen name text spoken steps changed way age leaf hand)
+fn turned(was: &Shown, is: &Shown) -> [(&'static str, bool); 15] {
+    compared!(was, is; id agent section sign is_seen name text spoken steps work changed way age leaf hand)
 }
 
 struct Fact {
@@ -67,7 +68,14 @@ fn follows(it: &mut Watched<'_>, says: &str, review: &str) {
     it.hears(BusEvent::Forge(it.of(Who::Ready).id, Some(followed)));
 }
 
-const FACTS: [Fact; 20] = [
+const FACTS: [Fact; 21] = [
+    fact("a request on the line", Who::Works, |it| {
+        let of = it.of(Who::Works).clone();
+        let asked = TraceEvent::new(of.id, of.stage, "claude", TraceKind::Prompt, "Round it");
+        let text = "Round it".to_owned();
+        let asked = asked.with_payload(TracePayload::Text { text }).finished();
+        it.hears(BusEvent::Trace(Arc::new(asked)));
+    }),
     fact("the step", Who::Works, |it| {
         it.turns(Who::Works, |session| {
             session.tasks[1].state = TaskState::Done;

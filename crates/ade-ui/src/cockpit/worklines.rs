@@ -100,7 +100,11 @@ impl Cockpit {
     pub(super) fn reads_the_lines(&mut self, cx: &mut Context<Self>) {
         let at_work = self.state.active_sessions();
         let at_work = at_work.filter(|session| session.agent_status == AgentStatus::Working);
+        let of_the_night = self.state.queue().tasks().iter();
+        let of_the_night =
+            of_the_night.filter(|task| task.step.is_over() && task.seen_at.is_none());
         let wanted = self.in_use().chain(at_work.map(|session| session.id));
+        let wanted = wanted.chain(of_the_night.filter_map(|task| task.session_id));
         let wanted: Vec<SessionId> = wanted.collect();
         self.reads_these_lines(&wanted, cx);
     }
