@@ -11,11 +11,11 @@ use crate::shell::Shell;
 use crate::tokens::waits;
 
 const FOLDER: &str = "usta-demo-work";
-const PROJECT: &str = "harbor";
-const COPY: &str = "harbor-2";
+const PROJECT: &str = "harbor_app";
+const COPY: &str = "harbor_app-2";
 const KEPT: &str = "kept";
-const TOLD: &str = "~/demo/harbor";
-const TOLD_COPIES: &str = "~/demo/.worktrees/harbor";
+const TOLD: &str = "~/demo/harbor_app";
+const TOLD_COPIES: &str = "~/demo/.worktrees/harbor_app";
 const PICKER: &str = "lib/expenses/currency_picker.dart";
 const BEFORE: &str = include_str!("table/before.dart");
 const MINE: &str = include_str!("table/mine.dart");

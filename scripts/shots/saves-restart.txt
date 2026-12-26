@@ -1,7 +1,7 @@
 # scene saves
 # first saves-typed
 wait 900
-key cmd-p
+key cmd-k
 wait 500
 type currency_picker
 wait 900
