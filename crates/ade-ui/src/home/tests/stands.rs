@@ -13,7 +13,7 @@ use super::{Desk, RESTED, asks, desk, edited, told};
 use crate::cockpit::HomeKey;
 use crate::ids;
 
-fn asked_for(session: &TaskSession, words: &str) -> BusEvent {
+pub(super) fn asked_for(session: &TaskSession, words: &str) -> BusEvent {
     let text = TracePayload::Text {
         text: words.to_owned(),
     };
@@ -30,7 +30,7 @@ fn committed(session: &TaskSession) -> BusEvent {
 }
 
 impl Desk<'_> {
-    fn sections(&mut self) -> Vec<(HomeKey, String, bool)> {
+    pub(super) fn sections(&mut self) -> Vec<(HomeKey, String, bool)> {
         let cockpit = self
             .shell
             .read_with(self.cx, |shell, _| shell.cockpit().clone());
@@ -51,7 +51,7 @@ impl Desk<'_> {
         })
     }
 
-    fn row_words(&mut self, id: SessionId) -> String {
+    pub(super) fn row_words(&mut self, id: SessionId) -> String {
         let row = ids::session_words(PLACE, id);
         self.cx.update(|window, _| {
             let drawn = texts(window);
