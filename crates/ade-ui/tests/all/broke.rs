@@ -143,7 +143,10 @@ fn a_red_check_leads_to_the_message_that_broke_it_and_back_before_it(cx: &mut Te
 fn a_search_can_be_called_off_and_leaves_nothing(cx: &mut TestAppContext) {
     let (desk, cx) = desk("sleep 300; false", cx);
     click(ids::BROKE_FIND, cx);
-    wait_until(cx, "the first run", |cx| sees(ids::BROKE_TRACK, cx));
+    wait_until(cx, "the first run", |cx| {
+        matches!(desk.hunt(cx), Some(Hunt::Runs { .. }))
+    });
+    assert!(sees(ids::BROKE_TRACK, cx));
     assert!(desk.left_apart() > 0, "it works in a copy");
     click(ids::BROKE_STOP, cx);
     wait_until(cx, "the offer to come back", |cx| sees(ids::BROKE_FIND, cx));
