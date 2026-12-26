@@ -162,3 +162,18 @@ fn the_list_glides_to_a_file_that_is_near(cx: &mut TestAppContext) {
     live_for(Duration::from_millis(500), cx);
     assert!(way(cx).abs() < px(2.));
 }
+
+#[gpui_kit::test]
+fn while_the_agent_works_the_foot_is_one_line_until_somebody_writes(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let session = a_chat_in(&desk, cx);
+    status(&shell, session, AgentStatus::Working, cx);
+    desk.edit(cx);
+    live_for(GONE, cx);
+    assert!(bounds(cx, ids::CHANGES_MESSAGE).is_some());
+    assert!(bounds(cx, ids::CHANGES_COMMIT).is_none());
+    typed(ids::CHANGES_MESSAGE, "Reword the notes", cx);
+    live_for(GONE, cx);
+    assert!(bounds(cx, ids::CHANGES_COMMIT).is_some());
+}

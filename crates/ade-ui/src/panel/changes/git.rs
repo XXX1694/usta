@@ -52,7 +52,7 @@ pub(super) fn review(
             panel,
             session,
             view,
-            (stood.as_ref().unwrap_or(pr), road),
+            (stood.as_ref().unwrap_or(pr), &stands.foot, road),
             cx,
         )
     } else if !view.files.is_empty() {
@@ -96,7 +96,7 @@ fn tells(panel: &Panel, session: &TaskSession, road: &Road, cx: &App) -> bool {
 }
 
 fn clean(foot: &Foot, cx: &App) -> impl IntoElement + use<> {
-    let said = say::panel::no_uncommitted_changes();
+    let said = say::panel::nothing_to_commit_yet();
     div()
         .id(ids::CHANGES_REVIEW)
         .aria_label(SharedString::from(foot.line.clone()))

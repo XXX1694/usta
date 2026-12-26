@@ -48,11 +48,11 @@ ru = "Не закоммичено"
 
 [ready_to_merge]
 en = "Ready to merge"
-ru = "Можно сливать"
+ru = "Можно вливать"
 
 [nothing_to_merge]
 en = "Nothing to merge"
-ru = "Сливать нечего"
+ru = "Вливать нечего"
 
 [it_did_not_answer]
 en = "It did not answer in four seconds."
@@ -207,7 +207,7 @@ ru = "Usta не покажет, что агент там делает, пока 
 [merged_into]
 with = ["base", "commit"]
 en = "Merged into {base} as {commit}."
-ru = "Слито в {base}, {commit}."
+ru = "Влито в {base}, {commit}."
 
 [already_has_everything]
 with = ["base"]

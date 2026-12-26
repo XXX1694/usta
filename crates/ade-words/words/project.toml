@@ -316,7 +316,7 @@ ru = "незакоммиченные правки"
 
 [nothing_to_merge]
 en = "nothing to merge"
-ru = "сливать нечего"
+ru = "вливать нечего"
 
 [this_worktree]
 en = "this worktree"
@@ -340,7 +340,7 @@ ru = "без ветки"
 
 [merge]
 en = "Merge"
-ru = "Слить"
+ru = "Влить"
 
 [remove_dots]
 en = "Remove…"
@@ -352,7 +352,7 @@ ru = "Убрать ненужные"
 
 [deletes_free_merged_worktrees]
 en = "Deletes free, merged worktrees and asks about files only they have"
-ru = "Удалит свободные слитые копии и спросит о файлах, которые есть только в них"
+ru = "Удалит свободные влитые копии и спросит о файлах, которые есть только в них"
 
 [refresh]
 en = "Refresh"
@@ -476,7 +476,7 @@ ru = "{merge}, запушено"
 [merge_into]
 with = ["branch", "base"]
 en = "Merge {branch} into {base}?"
-ru = "Слить {branch} в {base}?"
+ru = "Влить {branch} в {base}?"
 
 [new_branches_start]
 with = ["base"]

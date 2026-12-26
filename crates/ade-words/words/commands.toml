@@ -228,7 +228,7 @@ ru = "гит пулреквест запрос слияние ревью"
 
 [merge]
 en = "Merge"
-ru = "Слить"
+ru = "Влить"
 
 [merge_nick]
 en = "Merge"
@@ -241,7 +241,7 @@ ru = "гит влить ветка слияние копия"
 [merge_into]
 with = ["branch", "base"]
 en = "Merge {branch} into {base}?"
-ru = "Слить {branch} в {base}?"
+ru = "Влить {branch} в {base}?"
 
 [end_session]
 en = "End session"

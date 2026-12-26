@@ -1,4 +1,4 @@
-use ade_core::SessionId;
+use ade_core::TaskSession;
 use ade_core::forge::{Note, Pr, Thread};
 use ade_words as say;
 use gpui_kit::base::TestTextExt as _;
@@ -8,6 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, TestSupportExt, div};
 
 use super::super::footer::quiet;
+use super::super::pr::called;
 use super::head;
 use crate::cockpit::Cockpit;
 use crate::ids;
@@ -65,11 +66,12 @@ fn said(note: &Note, place: Option<String>, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-fn comment(session: SessionId, thread: &Thread, cx: &Context<Panel>) -> AnyElement {
+fn comment(session: &TaskSession, thread: &Thread, cx: &Context<Panel>) -> AnyElement {
     let theme = cx.theme();
+    let (session, asks) = (session.id, say::pr::give_to(called(session)));
     let id = thread.id.clone();
     let gives = Button::new(ids::pr_give_comment(&thread.id))
-        .label(say::pr::give_this())
+        .label(asks)
         .word(theme.muted_foreground, cx)
         .ml(-press::PAD)
         .on_click(cx.listener(move |this, _, _, cx| {
@@ -105,7 +107,7 @@ fn comment(session: SessionId, thread: &Thread, cx: &Context<Panel>) -> AnyEleme
 
 pub(super) fn comments(
     panel: &Panel,
-    session: SessionId,
+    session: &TaskSession,
     pr: &Pr,
     cx: &Context<Panel>,
 ) -> Option<AnyElement> {
@@ -113,19 +115,20 @@ pub(super) fn comments(
     if threads.is_empty() {
         return None;
     }
-    let shows_all = panel.review.sheet.shows_every_comment.contains(&session);
+    let shows_all = panel.review.sheet.shows_every_comment.contains(&session.id);
     let shown = match shows_all {
         true => threads.len(),
         false => threads.len().min(MOST),
     };
     let left = threads.len() - shown;
+    let id = session.id;
     let more = (left > 0).then(|| {
         Button::new(ids::PR_MORE_COMMENTS)
             .label(say::pr::more_comments(left))
             .word(cx.theme().muted_foreground, cx)
             .ml(-press::PAD)
             .on_click(cx.listener(move |this, _, _, cx| {
-                this.review.sheet.shows_every_comment.insert(session);
+                this.review.sheet.shows_every_comment.insert(id);
                 cx.notify();
             }))
     });

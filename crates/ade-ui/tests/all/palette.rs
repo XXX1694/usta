@@ -270,7 +270,7 @@ fn a_step_is_found_by_the_word_people_say_in_russian(cx: &mut TestAppContext) {
             .read_with(cx, |cockpit, _| cockpit.can_merge_slot(id))
     });
     let _here = here(Tongue::Russian);
-    for (typed, named) in [("мерж", "Слить"), ("сли", "Слить"), ("пуш", "Запушить")]
+    for (typed, named) in [("мерж", "Влить"), ("сли", "Влить"), ("пуш", "Запушить")]
     {
         assert_eq!(first(&shell, typed, cx), named, "{typed}");
     }
