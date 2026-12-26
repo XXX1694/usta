@@ -61,6 +61,10 @@ fn inside(root: &Path, paths: impl IntoIterator<Item = PathBuf>) -> Vec<String> 
     inside.collect()
 }
 
+fn may_be_a_name(words: &str) -> bool {
+    !words.contains(char::is_whitespace) || words.contains(['.', '/'])
+}
+
 impl Finder {
     pub(super) fn at_hand(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Self> {
         if !Part::Code.is_open() {
@@ -169,8 +173,9 @@ impl Finder {
         };
         if is_told && self.in_text.is_done_with(words) {
             let nothing = rows.is_empty().then(|| nothing_row(words));
-            let new = new_file_row(&self.look.root, self.in_front.as_deref(), words);
-            rows.extend(nothing.into_iter().chain([new]).map(Rc::new));
+            let new = || new_file_row(&self.look.root, self.in_front.as_deref(), words);
+            let new = may_be_a_name(words).then(new);
+            rows.extend(nothing.into_iter().chain(new).map(Rc::new));
         }
         Section {
             title,

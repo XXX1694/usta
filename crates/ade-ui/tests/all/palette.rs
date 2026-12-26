@@ -13,7 +13,9 @@ use crate::support::keys::{bind, has_focus, press};
 use crate::support::repo::{Repo, commit_all};
 use crate::support::review::{Desk, desk};
 use crate::support::settings::click;
-use crate::support::{cockpit, feed, frame, open, project, session, world, yard};
+use crate::support::{
+    cockpit, feed, frame, later, open, project, session, wait_until, world, yard,
+};
 
 const STEPS: [&str; 5] = ["Commit", "Push", "Open PR", "Merge", "End session"];
 
@@ -94,8 +96,10 @@ fn a_letter_too_many_finds_nothing_and_says_what_was_typed(cx: &mut TestAppConte
 
     press(cx, "cmd-k");
     cx.update(|window, cx| window.input("nothing like this", cx));
-    frame(cx);
-    cx.update(|window, _| assert!(window.find(ids::PALETTE_NOTHING).visible()));
+    wait_until(cx, "names and texts to be looked through", |cx| {
+        later(cx);
+        cx.update(|window, _| window.try_find(ids::PALETTE_NOTHING).is_some())
+    });
     press(cx, "enter");
     cx.update(|window, cx| assert!(window.has_active_dialog(cx), "there is nothing to open"));
 }
@@ -198,7 +202,7 @@ fn merge_and_the_end_of_a_session_are_a_word_away(cx: &mut TestAppContext) {
     let (id, slot) = desk.started(None, cx);
     crate::support::repo::write(&slot, "src/app.txt", "app, improved\n");
     commit_all(&slot, "improve the app");
-    crate::support::wait_until(cx, "the worktree to be ready to merge", |cx| {
+    wait_until(cx, "the worktree to be ready to merge", |cx| {
         desk.cockpit
             .read_with(cx, |cockpit, _| cockpit.can_merge_slot(id))
     });
@@ -208,7 +212,7 @@ fn merge_and_the_end_of_a_session_are_a_word_away(cx: &mut TestAppContext) {
     press(cx, "enter");
     cx.update(|window, cx| assert!(window.has_active_dialog(cx), "it asks first"));
     press(cx, "enter");
-    crate::support::wait_until(cx, "the merge to land in the project folder", |cx| {
+    wait_until(cx, "the merge to land in the project folder", |cx| {
         frame(cx);
         desk.repo.read("src/app.txt") == "app, improved\n"
     });
@@ -265,7 +269,7 @@ fn a_step_is_found_by_the_word_people_say_in_russian(cx: &mut TestAppContext) {
     has_a_server_at(&desk.repo);
     crate::support::repo::write(&slot, "src/app.txt", "app, improved\n");
     commit_all(&slot, "improve the app");
-    crate::support::wait_until(cx, "the worktree to be ready to merge", |cx| {
+    wait_until(cx, "the worktree to be ready to merge", |cx| {
         desk.cockpit
             .read_with(cx, |cockpit, _| cockpit.can_merge_slot(id))
     });
@@ -279,7 +283,7 @@ fn a_step_is_found_by_the_word_people_say_in_russian(cx: &mut TestAppContext) {
         assert_eq!(first(&shell, typed, cx), named, "{typed}");
     }
     crate::support::repo::write(&slot, "src/app.txt", "app, once more\n");
-    crate::support::wait_until(cx, "the edit to be seen", |cx| {
+    wait_until(cx, "the edit to be seen", |cx| {
         desk.cockpit
             .read_with(cx, |cockpit, _| cockpit.can_commit())
     });

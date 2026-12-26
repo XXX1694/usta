@@ -5,7 +5,7 @@ use ade_core::{AgentStatus, BusEvent, Project, TaskSession};
 use ade_ui::cockpit::{CenterView, Cockpit};
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::keys::{bind, press};
 use crate::support::wakeups::{UNTIL_IT_STANDS, pass};
@@ -80,6 +80,7 @@ fn escape_leads_out_of_the_settings_to_where_one_was(cx: &mut TestAppContext) {
 fn escape_in_a_field_of_the_settings_leaves_the_field_first(cx: &mut TestAppContext) {
     let harbor = project("harbor_app");
     let (cockpit, cx) = window_with(&[harbor], &[], cx);
+    cx.simulate_resize(size(px(1440.), px(6000.)));
     press(cx, "cmd-,");
     cx.update(|window, cx| window.click(ids::KEYS_SEARCH, cx));
     frame(cx);
