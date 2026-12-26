@@ -120,10 +120,7 @@ impl Screen {
         let (label, note) = if held {
             (say::glass::give_back(), say::glass::agent_goes_on())
         } else {
-            (
-                say::glass::take_over(),
-                say::glass::agent_waits_while_you(),
-            )
+            (say::glass::take_over(), say::glass::agent_waits_while_you())
         };
         let button = Button::new(ids::live_button(&self.key, "hold"))
             .accessibility_label(label)
