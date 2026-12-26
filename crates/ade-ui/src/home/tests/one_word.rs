@@ -117,7 +117,8 @@ impl Desk<'_> {
         let bar = self.cx.update(|window, _| {
             let drawn = texts(window).into_iter();
             let own = drawn.filter(|text| text.path().contains(&ElementId::from(ids::BAR_CHECKS)));
-            own.map(|text| text.text().to_string()).collect()
+            let own: Vec<String> = own.map(|text| text.text().to_string()).collect();
+            own.join(" ")
         });
         let (row, changes) = cockpit.read_with(self.cx, |cockpit, _| {
             let session = cockpit.state().session(id).unwrap();
