@@ -10,7 +10,6 @@ use ade_ui::closed::as_in_a_release;
 use ade_ui::workline::{Drawn, Sign, Tail};
 use ade_ui::{Shell, ids};
 use gpui_kit::base::test_support::texts;
-use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px,
     size,
