@@ -52,11 +52,17 @@ impl Rung {
         })
     }
 
-    fn commit_under_the_line(&self, ends: f32, cx: &App) -> Option<Div> {
+    fn commit_under_its_sign(&self, ends: f32, cx: &App) -> Option<Div> {
+        let has_fallen = matches!(&self.stands, Stands::Over(it) if it.outcome == Outcome::Failed);
+        let sign = match has_fallen {
+            true => token::FELL_HIGH,
+            false => token::PASSED,
+        };
         let cut = div()
             .absolute()
             .top(relative(0.5))
-            .left(token::NEAR)
+            .left(-token::COMMIT_WIDE / 2.)
+            .mt(sign / 2. + token::COMMIT_UNDER)
             .w(token::COMMIT_WIDE)
             .h(token::COMMIT_HIGH)
             .bg(cx.theme().foreground);
@@ -94,7 +100,7 @@ impl Rung {
             .chain(waits)
             .chain(runs)
             .chain([begins])
-            .chain(self.commit_under_the_line(last.to, cx))
+            .chain(self.commit_under_its_sign(last.to, cx))
             .chain(ends)
             .map(IntoElement::into_any_element)
             .collect()

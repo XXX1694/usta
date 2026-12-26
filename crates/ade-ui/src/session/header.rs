@@ -18,7 +18,7 @@ use crate::ids;
 use crate::phone;
 use crate::status::{Tone, name_of, status_label};
 use crate::theme::layout;
-use crate::tokens::{Type, sheet, size, space};
+use crate::tokens::{Type, sheet, size, space, workline};
 use crate::variants::strip;
 use crate::widgets::dot;
 
@@ -66,6 +66,9 @@ impl SessionView {
             .id(ids::SESSION_NAME)
             .flex_1()
             .min_w_0()
+            .when(self.may_have_a_line(session, cx), |name| {
+                name.pb(workline::UNDER_THE_NAME)
+            })
             .child(
                 div()
                     .type_running_head()
