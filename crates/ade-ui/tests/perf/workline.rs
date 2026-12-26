@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, BusEvent, TaskSession, TraceKind, TracePayload};
-use ade_ui::closed::as_in_a_release;
+use ade_ui::closed::{as_in_a_release, as_opened};
 use ade_ui::ids;
-use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Entity, Modifiers, TestAppContext, VisualTestContext, point, px};
 
 use super::{FRAMES, Frames, steps, wheel, within_budget};
+use crate::support::pointer::bounds;
 use crate::support::{cockpit, feed, open, open_session, project, session, trace};
 
 const REQUESTS: usize = 60;
@@ -37,8 +37,9 @@ fn talk(cx: &mut TestAppContext) -> (Entity<ade_ui::Shell>, TaskSession, &mut Vi
     (shell, busy, cx)
 }
 
-fn measures(names: [&'static str; 3], cx: &mut TestAppContext) {
+fn measures(names: [&'static str; 3], has_a_line: bool, cx: &mut TestAppContext) {
     let (shell, busy, cx) = talk(cx);
+    assert_eq!(bounds(cx, ids::LINE).is_some(), has_a_line);
     let cockpit = cockpit(&shell, cx);
     let [stream, scroll, redraw] = names;
     let mut frames = Frames::new(stream);
@@ -64,21 +65,25 @@ fn measures(names: [&'static str; 3], cx: &mut TestAppContext) {
 #[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
 fn a_talk_with_its_line_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
     let names = ["line_stream", "line_scroll", "line_redraw"];
-    measures(names, cx);
+    as_opened(|| measures(names, true, cx));
 }
 
 #[gpui_kit::test]
 #[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
 fn a_talk_without_its_line_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
     let names = ["no_line_stream", "no_line_scroll", "no_line_redraw"];
-    as_in_a_release(|| measures(names, cx));
+    as_in_a_release(|| measures(names, false, cx));
 }
 
 #[gpui_kit::test]
 #[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
 fn the_pointer_on_the_line_is_answered_within_the_frame_budget(cx: &mut TestAppContext) {
+    as_opened(|| leads(cx));
+}
+
+fn leads(cx: &mut TestAppContext) {
     let (_, _, cx) = talk(cx);
-    let band = cx.update(|window, _| window.find(ids::LINE).bounds());
+    let band = bounds(cx, ids::LINE).expect("the line stands");
     let mut frames = Frames::new("line_pointed_at");
     for at in 0..FRAMES {
         let along = band.size.width * (at % REQUESTS) as f32 / REQUESTS as f32;

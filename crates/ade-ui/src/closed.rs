@@ -213,6 +213,13 @@ pub(crate) fn agents_outlive_the_window() -> bool {
     !*SHUT.get_or_init(|| std::env::var_os(HOST).is_some_and(|value| value == OFF))
 }
 
+pub fn as_opened<R>(look: impl FnOnce() -> R) -> R {
+    let before = IS_RELEASED.replace(false);
+    let seen = look();
+    IS_RELEASED.set(before);
+    seen
+}
+
 pub fn as_in_a_release<R>(look: impl FnOnce() -> R) -> R {
     as_in_a_release_without(&[], look)
 }
