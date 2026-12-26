@@ -68,15 +68,18 @@ impl Drive {
         self.sessions.get(&variant.session)?.turn_started_at
     }
 
-    fn goes_on(&self, variant: &Variant) -> bool {
+    fn works_again(&self, variant: &Variant) -> bool {
         let task = self.task(variant.task);
         let session = self.sessions.get(&variant.session);
         let both = task.zip(session);
         both.is_some_and(|(task, session)| goes_on_for_the_person(task, session))
     }
 
-    pub(super) fn somebody_goes_on(&self, group: &VariantGroup) -> bool {
-        group.variants.iter().any(|variant| self.goes_on(variant))
+    pub(super) fn somebody_works_again(&self, group: &VariantGroup) -> bool {
+        group
+            .variants
+            .iter()
+            .any(|variant| self.works_again(variant))
     }
 
     fn lets_old_proofs_go(&mut self, id: VariantGroupId) {
@@ -113,7 +116,7 @@ impl Drive {
             let is_over = variant.course.step.is_over();
             let is_asked = self.variants.weighing.contains(&(id, variant.no));
             let is_new = variant.proof.looked_at.is_none();
-            is_over && is_new && !is_asked && !self.goes_on(variant)
+            is_over && is_new && !is_asked && !self.works_again(variant)
         };
         let due: Vec<_> = group
             .variants

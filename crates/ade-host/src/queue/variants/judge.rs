@@ -182,7 +182,7 @@ impl Drive {
     fn is_settled(&self, group: &VariantGroup) -> bool {
         let is_looked_at = |variant: &Variant| variant.proof.looked_at.is_some();
         let is_ready = group.state == GroupState::Ready;
-        is_ready && group.variants.iter().all(is_looked_at) && !self.somebody_goes_on(group)
+        is_ready && group.variants.iter().all(is_looked_at) && !self.somebody_works_again(group)
     }
 
     pub(super) fn judges(&mut self, id: VariantGroupId) {

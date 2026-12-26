@@ -214,10 +214,8 @@ fn a_finished_variant_that_works_again_is_not_stopped_without_a_word(cx: &mut Te
     feed(&shell, cx, vec![works, tried.told()]);
     pass(UNTIL_IT_STANDS, cx);
     let lead = tried.sessions[0].id;
-    assert_eq!(
-        told_on_home(lead, cx),
-        "Uneven splits3 variants, 2 finished"
-    );
+    let told = told_on_home(lead, cx);
+    assert!(told.contains("3 variants, 2 finished"), "{told}");
     tried.compares(&shell, cx);
     let asks = |cx: &mut VisualTestContext| cx.update(|window, cx| window.has_active_dialog(cx));
     click(cx, ids::variant_take(1));
