@@ -49,6 +49,11 @@ with = ["n: count"]
 en = { one = "After {n} terminal", other = "After {n} terminals" }
 ru = { one = "После {n} терминала", few = "После {n} терминалов", many = "После {n} терминалов" }
 
+[after_the_agents]
+room = { px = 130, face = "note" }
+en = "After the agents"
+ru = "После агентов"
+
 [after_the_scenario]
 room = { px = 130, face = "note" }
 en = "After the scenario"
