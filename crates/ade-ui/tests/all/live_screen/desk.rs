@@ -71,7 +71,7 @@ pub fn set(cx: &mut TestAppContext, source: Source, way: Way) -> Set<'_> {
     });
     closes_with_the_test(cx);
     let screen = built.borrow_mut().take().unwrap();
-    cx.simulate_resize(size(px(400.), px(700.)));
+    cx.simulate_resize(size(px(560.), px(700.)));
     Set {
         live,
         feed,

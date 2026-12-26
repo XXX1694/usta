@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use ade_core::{AgentStatus, Project, TaskSession};
+use ade_core::{AgentStatus, Project, ProjectId, TaskSession};
 use ade_words as say;
 use chrono::{DateTime, Utc};
 use gpui_kit::assets::IconName;
@@ -27,6 +27,11 @@ use crate::{ids, new_session, session_menu};
 
 const PLACE: &str = "home-project";
 
+pub(super) fn has_a_fault(cockpit: &Cockpit, project: ProjectId) -> bool {
+    let fault = cockpit.fault_of_project(project);
+    fault.is_some_and(|fault| fault.waits)
+}
+
 #[derive(Clone, Copy, Default)]
 pub(super) struct Shelf {
     open: bool,
@@ -44,7 +49,7 @@ impl Quiet {
     pub(super) fn of(
         cockpit: &Entity<Cockpit>,
         columns: Columns,
-        always: bool,
+        (always, told_above): (bool, Option<ProjectId>),
         window: &mut Window,
         cx: &mut App,
     ) -> Self {
@@ -52,6 +57,7 @@ impl Quiet {
         let quiet = cockpit.read(cx).state().quiet_projects();
         let projects = quiet
             .into_iter()
+            .filter(|(project, _)| Some(project.id) != told_above)
             .map(|(project, last)| (Arc::clone(project), last.cloned()));
         Self {
             projects: projects.collect(),

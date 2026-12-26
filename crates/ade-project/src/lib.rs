@@ -37,7 +37,7 @@ pub use first_tasks::{first_tasks, is_empty, is_first_task};
 pub use frontmatter::{Document, choose_model, model_in};
 pub use ground::{Ground, has_its_own_status_line, identity, look, settings_file};
 pub use import::{Draft, describe, drafts};
-pub use kit::{Kit, KitItem, KitKind, plain_name, slug, valid_name};
+pub use kit::{Kit, KitItem, KitKind, latin_slug, plain_name, slug, valid_name};
 pub use log_sources::{LogSource, LogSources};
 pub use own_config::OwnConfigs;
 pub use requests::{Request, requests};

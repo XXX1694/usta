@@ -124,3 +124,23 @@ ru = { monday = "{clock} в понедельник", tuesday = "{clock} во в�
 with = ["clock", "day"]
 en = "{clock} on {day}"
 ru = "{clock}, {day}"
+
+[comes_at_clock]
+with = ["clock"]
+en = "{clock}"
+ru = "в {clock}"
+
+[comes_tomorrow]
+with = ["clock"]
+en = "{clock} tomorrow"
+ru = "завтра в {clock}"
+
+[comes_on_weekday]
+with = ["clock", "day: weekday"]
+en = { monday = "{clock} on Monday", tuesday = "{clock} on Tuesday", wednesday = "{clock} on Wednesday", thursday = "{clock} on Thursday", friday = "{clock} on Friday", saturday = "{clock} on Saturday", sunday = "{clock} on Sunday" }
+ru = { monday = "в понедельник в {clock}", tuesday = "во вторник в {clock}", wednesday = "в среду в {clock}", thursday = "в четверг в {clock}", friday = "в пятницу в {clock}", saturday = "в субботу в {clock}", sunday = "в воскресенье в {clock}" }
+
+[comes_on_day]
+with = ["clock", "day"]
+en = "{clock} on {day}"
+ru = "{day} в {clock}"

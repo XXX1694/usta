@@ -19,6 +19,7 @@ use tokio::sync::oneshot;
 use crate::cockpit::{Cockpit, GitWork};
 use crate::dialogs::{Question, Weight, ask, ask_out_of_the_blue};
 use crate::editor::page::leaving;
+use crate::release;
 use crate::storage::{self, Stored};
 use holding::Counted;
 
@@ -152,11 +153,11 @@ fn runs_ended(end: EndRuns, longest: Duration, cx: &App) -> Task<bool> {
     })
 }
 
-pub fn ready_to_leave(cx: &mut App) -> Option<Task<()>> {
+pub fn ready_to_leave(cx: &mut App) -> Option<Task<bool>> {
     ready_within(LONGEST_PUT_BACK, cx)
 }
 
-fn ready_within(longest: Duration, cx: &mut App) -> Option<Task<()>> {
+fn ready_within(longest: Duration, cx: &mut App) -> Option<Task<bool>> {
     let texts = leaving::keeps_everything(cx);
     let others = others_ready_within(longest, cx);
     let Some(texts) = texts else {
@@ -164,18 +165,23 @@ fn ready_within(longest: Duration, cx: &mut App) -> Option<Task<()>> {
     };
     let limit = cx.background_executor().timer(longest.min(LONGEST_SAVE));
     Some(cx.background_spawn(async move {
-        tokio::select! {
+        let are_kept = tokio::select! {
             biased;
-            () = texts => {}
-            () = limit => tracing::error!("Usta quits before every open text was kept"),
+            () = texts => true,
+            () = limit => false,
+        };
+        if !are_kept {
+            tracing::error!("Usta quits before every open text was kept");
         }
-        if let Some(others) = others {
-            others.await;
-        }
+        let are_ready = match others {
+            Some(others) => others.await,
+            None => true,
+        };
+        are_kept && are_ready
     }))
 }
 
-fn others_ready_within(longest: Duration, cx: &App) -> Option<Task<()>> {
+fn others_ready_within(longest: Duration, cx: &App) -> Option<Task<bool>> {
     let saving = cx.try_global::<Saving>().map(|it| Arc::clone(&it.0));
     let playing = cx.try_global::<Playing>().map(|it| Arc::clone(&it.0));
     let stops = apart::stops(cx);
@@ -195,21 +201,26 @@ fn others_ready_within(longest: Duration, cx: &App) -> Option<Task<()>> {
         })
     });
     Some(cx.background_spawn(async move {
+        let mut is_whole = true;
         if let Some(ended) = ended
             && !ended.await
         {
+            is_whole = false;
             tracing::error!("Usta quits before a run gave its devices back");
         }
         if let Some(saved) = saved
             && !saved.await
         {
+            is_whole = false;
             tracing::error!("Usta quits before everything was stored");
         }
         if let Some(stops) = stops
             && !stops.await
         {
+            is_whole = false;
             tracing::error!("Usta quits before every agent was stopped");
         }
+        is_whole
     }))
 }
 
@@ -233,15 +244,25 @@ pub fn saved(stored: Arc<Stored>, cx: &App) -> Task<bool> {
 
 pub(crate) fn leave(cx: &mut App) -> bool {
     let Some(ready) = ready_to_leave(cx) else {
+        makes_room_for_the_new_one(true, cx);
         cx.quit();
         return true;
     };
     cx.spawn(async move |cx| {
-        ready.await;
-        cx.update(|cx| cx.quit());
+        let is_whole = ready.await;
+        cx.update(|cx| {
+            makes_room_for_the_new_one(is_whole, cx);
+            cx.quit();
+        });
     })
     .detach();
     false
+}
+
+fn makes_room_for_the_new_one(is_whole: bool, cx: &mut App) {
+    if is_whole && apart::nobody_stays(cx) {
+        release::goes_in_at_the_end(cx);
+    }
 }
 
 pub(crate) fn leave_for_the_new_one(cx: &mut App) {

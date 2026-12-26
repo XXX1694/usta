@@ -5,7 +5,7 @@ use ade_devices::Sketch;
 use ade_devices::live::Picture;
 use gpui_kit::Context;
 
-use super::{Pick, Pointed, Pointing, face};
+use super::{Pick, Pointed, Pointing, TakesOff, face};
 use crate::tokens::cursor::pointing as shape;
 
 const TIMES: usize = 3;
@@ -88,6 +88,6 @@ impl Pointing {
             at,
             picture,
         }));
-        self.ends(cx);
+        self.ends_with(Some(TakesOff::default()), cx);
     }
 }

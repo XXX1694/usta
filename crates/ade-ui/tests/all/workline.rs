@@ -184,6 +184,7 @@ fn the_chat_goes_with_the_pointer(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_hint_tells_the_request_and_its_facts(cx: &mut TestAppContext) {
     let (chat, cx) = chat_of(AgentStatus::Done, |of| talk(of, 5), cx);
+    live_for(SETTLED, cx);
     let at = place(&chat.shell, 2, cx);
     cx.simulate_mouse_move(at, None, Modifiers::default());
     frame(cx);

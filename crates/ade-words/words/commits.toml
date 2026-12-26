@@ -161,7 +161,7 @@ ru = "в {folder}"
 [to_push]
 with = ["n"]
 en = "{n} to push"
-ru = "{n} запушить"
+ru = "{n} отправить"
 
 [to_pull]
 with = ["n"]

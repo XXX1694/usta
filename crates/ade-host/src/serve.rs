@@ -153,6 +153,7 @@ pub async fn run_feeling(
     let lock = door.closes();
     drop(phone);
     host.clerk.lets_the_queue_rest().await;
+    host.lets_everyone_go();
     let guests = match &host.guests {
         Some(guests) => guests.all_leave().await,
         None => 0,

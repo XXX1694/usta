@@ -196,6 +196,19 @@ fn pointed_from(text: &str) -> Vec<String> {
 }
 
 impl Memory {
+    pub fn index_file(&self) -> PathBuf {
+        self.folder.join(INDEX)
+    }
+
+    pub fn line_for(&self, note: &Note) -> Option<String> {
+        let inside = note.file.strip_prefix(&self.folder).ok()?;
+        let link = format!("- [{}]({})", note.name, inside.to_string_lossy());
+        (!note.is_in_the_index).then(|| match note.about.as_str() {
+            "" => link,
+            about => format!("{link}: {about}"),
+        })
+    }
+
     pub fn pointing_to(&self, note: &Note) -> Vec<&str> {
         let stem = note.file.file_stem().map(|stem| stem.to_string_lossy());
         let is_named = |name: &String| *name == note.name || Some(name.as_str()) == stem.as_deref();

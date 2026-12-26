@@ -92,9 +92,14 @@ impl Flow<'_> {
             Item::More(key, rest) => self.more(*key, (*rest, item.room()), window, cx),
             Item::QueueTop(top) => top.drawn(cockpit, cx),
             Item::Task(line) => line.drawn(cockpit, keys, window, cx),
+            Item::Routines => {
+                let title = (Fold::Routines.name(), say::queue::on_a_schedule());
+                heading(title, item.room(), None::<Div>, None, cx)
+            }
             Item::Routine(line) => line.drawn(cockpit, keys, window, cx),
             Item::Over(over, _) => over.drawn(cockpit, keys, window, cx),
             Item::Collision(piece) => piece.drawn(cockpit, keys, window, cx),
+            Item::Nowhere(line) => line.drawn(cockpit, keys, window, cx),
             Item::AddTask => queue::add_task(cockpit, keys, window, cx),
             Item::NightTop(top) => top.drawn(cockpit, self.away, self.columns, window, cx),
             Item::Rung(rung) => rung.drawn(cockpit, keys, window, cx),

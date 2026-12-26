@@ -228,6 +228,10 @@ impl Cockpit {
             self.refresh_git(&root, cx);
         }
         self.look_at_the_ground(cx);
+        self.looks_for_a_way_in_again(cx);
+        self.connections()
+            .clone()
+            .update(cx, |connections, cx| connections.forgets_the_lacks(cx));
         if let Some(shown) = self.shown_session() {
             self.look_at_the_pr_again(shown);
         }

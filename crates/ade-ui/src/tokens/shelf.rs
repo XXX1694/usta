@@ -11,6 +11,7 @@ pub const WIDEST: Pixels = px(320.);
 pub const NARROWEST: Pixels = px(72.);
 pub const NAME: Size = at(168.);
 pub const ROWS: f32 = 2.6;
+pub const NAMED_IN_A_ROW: f32 = 0.5;
 pub const LANDING: Size = at(252.);
 pub const CLOSE_REACH: Pixels = px(24.);
 pub const CLOSE: Pixels = px(18.);

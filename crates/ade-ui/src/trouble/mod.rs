@@ -6,5 +6,5 @@ mod words;
 
 pub use acts::{Act, Acts, Case, acts};
 pub use ade_core::GO_ON;
-pub use when::{countdown, reset_time};
+pub use when::{comes_at, countdown, reset_time};
 pub use words::{Told, line, told, told_of};

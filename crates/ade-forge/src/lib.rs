@@ -17,5 +17,5 @@ pub use door::{Body, Door, Draft, Marks, Read, Sought};
 pub use falls::{Fall, falls_of};
 pub use hub::Hub;
 pub use lab::Lab;
-pub use mac::{OnThisMac, is_signed_in, program_of};
+pub use mac::{OnThisMac, can_install_here, is_here, is_signed_in, program_of};
 pub use watch::{Ask, Doors, Keeper, News, Place, Rota};

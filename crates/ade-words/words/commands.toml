@@ -208,15 +208,19 @@ ru = "гит сохранить записать правки сообщение
 
 [push]
 en = "Push"
-ru = "Запушить"
+ru = "Отправить на сервер"
+
+[push_to_github]
+en = "Push to GitHub"
+ru = "Отправить на GitHub"
 
 [push_nick]
 en = "Push"
-ru = "Пуш"
+ru = "Отправить"
 
 [push_also]
-en = "git send upload server commits"
-ru = "гит отправить сервер коммиты"
+en = "git send upload server commits push"
+ru = "гит запушить пуш сервер коммиты"
 
 [open_pr]
 en = "Open PR"

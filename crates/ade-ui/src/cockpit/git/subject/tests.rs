@@ -1,9 +1,12 @@
 use std::sync::Arc;
 
+use ade_core::forge::Repo;
 use ade_core::{SessionId, Stage, Timeline, TraceKind};
+use ade_words::{Tongue, said_in};
 use chrono::DateTime;
 
 use super::*;
+use crate::forge::to_fix_the_check;
 
 fn told(kind: TraceKind, said: &str, at: i64) -> Arc<TraceEvent> {
     let payload = match kind {
@@ -210,5 +213,20 @@ fn what_was_put_beside_the_words_is_left_out() {
         ),
     ] {
         assert_eq!(subject(asked).as_deref(), Some(named), "{asked}");
+    }
+}
+
+#[test]
+fn a_repair_of_a_check_is_named_in_the_tongue_of_the_window() {
+    let pr = Repo::at("git@github.com:harbor/app.git").unwrap().pr(1);
+    let asks = || to_fix_the_check(&pr, "90b36ca11d", "test");
+    for (tongue, named) in [
+        (Tongue::Russian, "Починить проверку test"),
+        (Tongue::English, "Fix the test check"),
+    ] {
+        let asked = said_in(tongue, asks);
+        let asked = enclosed::enclose(&asked, ["/data/given/01/check-test-1a2b.txt"]);
+        assert_eq!(subject(&asked).as_deref(), Some(named));
+        assert!(asked.contains("PR 1") && asked.contains("90b36ca"));
     }
 }

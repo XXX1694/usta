@@ -31,6 +31,8 @@ pub enum Fault {
     AnotherVersion,
     #[error("macOS {needs} is needed")]
     OldMacos { needs: String },
+    #[error("the new version does not even begin")]
+    DoesNotBegin,
     #[error("{tool} failed")]
     Tool { tool: &'static str },
 }
@@ -44,6 +46,17 @@ impl Fault {
             | Fault::Taken { folder } => Some(folder),
             _ => None,
         }
+    }
+
+    pub fn is_of_the_file(&self) -> bool {
+        matches!(
+            self,
+            Fault::Damaged
+                | Fault::WrongSignature
+                | Fault::AnotherVersion
+                | Fault::OldMacos { .. }
+                | Fault::DoesNotBegin
+        )
     }
 
     pub fn kind(&self) -> &'static str {
@@ -61,6 +74,7 @@ impl Fault {
             Fault::WrongSignature => "wrong signature",
             Fault::AnotherVersion => "another version",
             Fault::OldMacos { .. } => "old macOS",
+            Fault::DoesNotBegin => "does not begin",
             Fault::Tool { tool } => tool,
         }
     }

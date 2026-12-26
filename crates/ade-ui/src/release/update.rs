@@ -3,9 +3,10 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ade_release::{Arrival, Back, Fault, Going, Hold, Offer, Release, Staged};
+use ade_release::{Arrival, Back, Errand, Fault, Going, Hold, Offer, Release, Staged};
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Pixels, Point, Task, Window, point};
 
+use super::ahead::Ahead;
 use super::flight::{Flight, Slot};
 use super::frame::{self, Frame};
 use super::hands::{Brought, Hands, Way};
@@ -26,6 +27,7 @@ pub(crate) struct Update {
     hands: Option<Hands>,
     way: Option<Way>,
     pub(super) stage: Stage,
+    pub(super) ahead: Ahead,
     pub(super) waits: Option<Task<()>>,
     pub(super) slot: Slot,
     flies_since: Option<Instant>,
@@ -76,12 +78,15 @@ pub fn watch(version: &str, build: Option<&str>, door: Door, hands: Hands, cx: &
         update.door = Some(door);
         update.hands = Some(hands);
         update.way = None;
+        update.follows_the_switch(cx);
         update._looks = Some(cx.spawn(async move |this, cx| {
             let mut is_a_start = true;
             loop {
                 let asked = this.update(cx, |update, cx| {
                     update.learn_the_way(cx);
-                    is_due(std::mem::take(&mut is_a_start), cx).then(|| update.ask(cx))
+                    let is_a_start = std::mem::take(&mut is_a_start);
+                    let asks = is_due(is_a_start, cx) || is_a_start && update.awaits(cx);
+                    asks.then(|| update.ask(cx))
                 });
                 let Ok(asked) = asked else { return };
                 if let Some(asked) = asked {
@@ -100,6 +105,10 @@ impl Update {
 
     pub(super) fn way(&self) -> Option<Way> {
         self.way
+    }
+
+    pub(super) fn hands(&self) -> Option<Hands> {
+        self.hands.clone()
     }
 
     pub(super) fn is_watching(&self) -> bool {
@@ -132,6 +141,7 @@ impl Update {
     pub(super) fn stands(&mut self, stage: Stage, cx: &mut Context<Self>) {
         self.stage = stage;
         self.waits = None;
+        self.speaks();
         if self.stage.staged().is_none() {
             self.hold = None;
         }
@@ -144,18 +154,9 @@ impl Update {
         }
     }
 
-    pub(super) fn cancel(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn stops_the_download(&mut self, cx: &mut Context<Self>) {
         self.call_off();
         self.stands(Stage::Out, cx);
-    }
-
-    pub(super) fn put_off(&mut self, cx: &mut Context<Self>) {
-        layout_memory::change(cx, |kept| kept.release_later.clone_from(&kept.release));
-        match &self.stage {
-            Stage::Waiting(staged) => self.stands(Stage::Ready(staged.clone()), cx),
-            Stage::Coming(_) => self.cancel(cx),
-            _ => cx.notify(),
-        }
     }
 
     pub(super) fn is_spoiled(&mut self, cx: &mut Context<Self>) {
@@ -184,7 +185,9 @@ impl Update {
             let heard = cx.background_spawn(async move { door() }).await;
             this.update(cx, |update, cx| {
                 note(&heard, cx);
+                update.hears(&heard, cx);
                 update.learn_the_way(cx);
+                update.prepares(cx);
                 cx.notify();
             })
             .ok();
@@ -208,6 +211,7 @@ impl Update {
                 let found = found.await;
                 offers.update(cx, |update, cx| {
                     update.way = Some(found);
+                    update.prepares(cx);
                     cx.notify();
                 });
                 cx.update(flies_once);
@@ -217,30 +221,48 @@ impl Update {
     }
 
     pub(super) fn begin(&mut self, cx: &mut Context<Self>) {
-        let (Some(hands), Some(here), Some(way)) =
-            (self.hands.clone(), self.here.clone(), self.way)
-        else {
+        let is_ready_to_begin = self.hands.is_some() && self.here.is_some() && self.way.is_some();
+        if !is_ready_to_begin || matches!(self.stage, Stage::Leaving(_)) {
             return;
-        };
-        if matches!(self.stage, Stage::Coming(_) | Stage::Leaving(_)) {
+        }
+        self.is_wanted();
+        if self.comes_to_light(cx) || matches!(self.stage, Stage::Coming(_)) {
             return;
         }
         layout_memory::change(cx, |kept| kept.release_later = None);
         let going = Arc::new(Going::default());
         self.stands(Stage::Coming(Arc::clone(&going)), cx);
         self.tell_how_far(&going, cx);
+        self.brings(going, None, cx);
+    }
+
+    pub(super) fn brings(
+        &mut self,
+        going: Arc<Going>,
+        offer: Option<Offer>,
+        cx: &mut Context<Self>,
+    ) {
+        let (Some(hands), Some(here), Some(way)) = (self.hands(), self.here.clone(), self.way)
+        else {
+            return;
+        };
         let before = self.work.take();
         let own = Arc::clone(&going);
         self.work = Some(cx.spawn(async move |this, cx| {
             if let Some(before) = before {
                 before.await;
             }
-            let Ok(asked) = this.update(cx, |update, cx| update.ask(cx)) else {
-                return;
+            let offer = match offer {
+                Some(offer) => Ok(offer),
+                None => {
+                    let Ok(asked) = this.update(cx, |update, cx| update.ask(cx)) else {
+                        return;
+                    };
+                    offered(&asked.await, &here)
+                }
             };
-            let heard = asked.await;
             let brought = cx.background_spawn(async move {
-                let offer = offered(&heard, &here)?;
+                let offer = offer?;
                 let brought = (hands.brings)(&offer, way, &going)?;
                 let hold = match &brought {
                     Brought::Staged(staged) => Some(Hold::on(&[&staged.bundle])),
@@ -271,15 +293,20 @@ impl Update {
             }
             Ok((Brought::Image(image), _)) => Stage::Downloaded(image),
             Err(Fault::Cancelled) => Stage::Out,
+            Err(fault) if self.is_quiet() => {
+                self.gives_up(&fault, cx);
+                Stage::Out
+            }
             Err(fault) => {
                 tracing::warn!(kind = fault.kind(), "the update did not come");
                 Stage::Failed(Trouble::Fault(fault))
             }
         };
         self.stands(stage, cx);
+        self.settles(cx);
     }
 
-    fn tell_how_far(&mut self, going: &Arc<Going>, cx: &mut Context<Self>) {
+    pub(super) fn tell_how_far(&mut self, going: &Arc<Going>, cx: &mut Context<Self>) {
         let own = Arc::clone(going);
         self._tells = Some(cx.spawn(async move |this, cx| {
             let mut told = (own.percent(), own.is_checking());
@@ -304,13 +331,17 @@ impl Update {
         let Some(hands) = self.hands.clone() else {
             return false;
         };
-        let begun = (hands.begins)(&staged);
+        let begun = (hands.begins)(&staged, Errand::Restarts);
         let has_begun = begun.is_ok();
         let stage = match begun {
             Ok(()) => {
                 self.folds_at = self.slot.get().map(|at| (at.x.into(), at.y.into()));
                 self.turns = Some((frame::Way::Folds, Cell::default()));
-                layout_memory::change(cx, |kept| kept.release_folds_at = self.folds_at);
+                let left = Some(staged.release.tag());
+                layout_memory::change(cx, |kept| {
+                    kept.release_folds_at = self.folds_at;
+                    kept.release_left = left;
+                });
                 Stage::Leaving(staged)
             }
             Err(_) => {
@@ -340,7 +371,7 @@ pub(crate) fn unfolds(room: &Path, cx: &mut App) {
     });
 }
 
-fn flies_once(cx: &mut App) {
+pub(super) fn flies_once(cx: &mut App) {
     let kept = layout_memory::current(cx);
     if !is_shown(cx) || is_put_off(cx) || kept.release_flown == kept.release {
         return;

@@ -226,7 +226,7 @@ fn the_hour_of_a_task_is_a_value_and_not_a_hint(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_wrong_hour_is_told_until_it_is_mended(cx: &mut TestAppContext) {
+fn a_wrong_hour_is_told_at_once_and_nothing_can_be_added(cx: &mut TestAppContext) {
     const WRONG: &str = "Write the time like 02:00.";
     let (stand, cx) = paused_queue(cx);
     opens_the_form(&stand, cx);
@@ -236,10 +236,42 @@ fn a_wrong_hour_is_told_until_it_is_mended(cx: &mut TestAppContext) {
     click_on(cx, clock.center());
     press(cx, "end");
     cx.simulate_input("99");
-    cx.update(|window, cx| window.click(ids::NEW_TASK_ADD, cx));
+    frame(cx);
+    assert_ne!(told(cx), WRONG, "a clock takes no sixth sign");
+    press(cx, "cmd-a");
+    cx.simulate_input("25:00");
     frame(cx);
     assert_eq!(told(cx), WRONG);
-    press(cx, "backspace");
-    assert_ne!(told(cx), WRONG, "it goes with the first letter");
+    cx.update(|window, cx| window.click(ids::NEW_TASK_ADD, cx));
+    press(cx, "enter");
+    frame(cx);
+    assert!(bounds(cx, ids::NEW_TASK_FORM).is_some(), "the form stays");
     assert!(tasks(&stand, cx).is_empty());
+    press(cx, "cmd-a");
+    cx.simulate_input("2:30");
+    frame(cx);
+    assert_ne!(told(cx), WRONG);
+    cx.update(|window, cx| window.click(ids::NEW_TASK_ADD, cx));
+    wait_for_so_many(&stand, 1, cx);
+}
+
+#[gpui_kit::test]
+fn the_field_of_a_task_is_as_tall_as_its_words(cx: &mut TestAppContext) {
+    let (stand, cx) = paused_queue(cx);
+    opens_the_form(&stand, cx);
+    let tall = |cx: &mut VisualTestContext| {
+        frame(cx);
+        bounds(cx, ids::NEW_TASK_TEXT).unwrap().size.height
+    };
+    cx.simulate_input("Receipts");
+    let one = tall(cx);
+    press(cx, "shift-enter");
+    cx.simulate_input("for expenses");
+    let two = tall(cx);
+    assert!(two > one, "{one:?} {two:?}");
+    for _ in 0..12 {
+        press(cx, "shift-enter");
+    }
+    let most = tall(cx);
+    assert!(most < one * 7., "{one:?} {most:?}");
 }

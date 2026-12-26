@@ -1,5 +1,6 @@
 use ade_core::{DiffStat, LineOfWork, Request, SessionTask, TaskSession};
 use ade_words as say;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, SharedString, div};
@@ -148,7 +149,8 @@ impl Told {
                 .type_meta()
                 .tabular()
                 .text_color(quiet)
-                .child(text)
+                .child(text.clone())
+                .test_text(text)
         };
         let steps = (!self.steps.is_empty()).then(|| steps::list(&self.steps, cx).pt(space::S1));
         v_flex()
@@ -159,7 +161,8 @@ impl Told {
                     .w_full()
                     .type_body()
                     .line_clamp(token::MOST_WORDS)
-                    .child(self.words),
+                    .child(self.words.clone())
+                    .test_text(self.words),
             )
             .children(facts.map(line))
             .children(self.commit.map(line))
