@@ -2,18 +2,19 @@ use std::ops::Range;
 use std::sync::Arc;
 use std::time::Duration;
 
+use ade_core::{BusEvent, TraceKind, TracePayload};
 use ade_lsp::{Mistake, Weight};
-use ade_ui::ids;
 use gpui_kit::base::test_support::texts;
-use gpui_kit::{ElementId, TestAppContext, px, size};
+use gpui_kit::{TestAppContext, px, size};
 
 use crate::editor_page::{Bench, bench};
-use crate::support::frame;
 use crate::support::wakeups::pass;
+use crate::support::{feed, frame, trace};
 
 const LINES: usize = 600;
 const LINE: &str = "let total = price;\n";
 const WRONG: &str = "price";
+const SAID: &str = "The basket shows the right total now";
 const REST: Duration = Duration::from_millis(130);
 const UNTIL_IT_HAS_ENTERED: usize = 90;
 
@@ -54,11 +55,8 @@ impl Bench<'_> {
     }
 
     fn has_drawn_the_chat(&mut self) -> bool {
-        let parts = [ids::PANEL_TABS, ids::COMPOSER, ids::SESSION_TIMELINE];
-        let parts = parts.map(ElementId::from);
         let drawn = self.cx.update(|window, _| texts(window));
-        let mut paths = drawn.iter().map(|text| text.path());
-        paths.any(|path| parts.iter().any(|part| path.contains(part)))
+        drawn.iter().any(|text| text.text().contains(SAID))
     }
 
     fn is_quiet(&mut self) {
@@ -100,6 +98,15 @@ fn the_chat_beside_the_code_rests_while_a_person_types(cx: &mut TestAppContext) 
     bench.cockpit.update(bench.cx, |cockpit, cx| {
         cockpit.open_at(path.clone(), None, cx);
     });
+    let talked = bench
+        .cockpit
+        .read_with(bench.cx, |cockpit, _| cockpit.selected_session().cloned());
+    let said = trace(&talked.unwrap(), TraceKind::Message, "Done")
+        .with_payload(TracePayload::Text {
+            text: SAID.to_owned(),
+        })
+        .finished();
+    feed(&shell, bench.cx, vec![BusEvent::Trace(Arc::new(said))]);
     pass(UNTIL_IT_HAS_ENTERED, bench.cx);
     frame(bench.cx);
     assert!(bench.has_drawn_the_chat(), "a full redraw");
