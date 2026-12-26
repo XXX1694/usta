@@ -28,7 +28,8 @@ take() {
     print "screenshot $file"
     print "quit"
   } > "$room/script.txt"
-  USTA_SCRIPT="$room/script.txt" GPUI_KIT_DRIVER="socket:$room/s" GPUI_KIT_DRIVER_SIZE="$size" \
+  TMPDIR="$(mktemp -d "$room/ground.XXXX")" \
+    USTA_SCRIPT="$room/script.txt" GPUI_KIT_DRIVER="socket:$room/s" GPUI_KIT_DRIVER_SIZE="$size" \
     USTA_TONGUE="$tongue" USTA_LOOK="$look" USTA_MOTION="$motion" USTA_TIPS="$tips" env ${=told} \
     perl -e 'alarm 120; exec @ARGV' "$usta" --demo $stage > "$room/told" 2>&1
   if [ -s "$file" ]; then print "ok ${file#$out/}"; else
