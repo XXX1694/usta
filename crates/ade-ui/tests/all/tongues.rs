@@ -9,9 +9,9 @@ use ade_ui::editor::desk::How;
 use ade_ui::editor::facts::{self, Facts, Place, Speaker, Speaks};
 use ade_ui::editor::reasons::Reason;
 use ade_ui::{ids, prefs};
-use gpui_kit::{TestAppContext, px, size};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{TestAppContext, px, size};
 
 use crate::files_tree::{Yard, yard};
 use crate::pretend_server::{LOG, MODE, OTHER};
