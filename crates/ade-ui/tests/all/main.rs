@@ -110,6 +110,7 @@ mod files_care;
 mod files_tree;
 mod finder;
 mod first_chat;
+mod first_day;
 mod first_run;
 mod floating;
 mod fold;

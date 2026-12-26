@@ -117,9 +117,28 @@ impl Cockpit {
     pub fn show_settings(&mut self, cx: &mut Context<Self>) {
         self.leave_commit(cx);
         if self.view != CenterView::Settings {
+            self.before_settings = self.view;
             self.view = CenterView::Settings;
             shelf::learn_the_fonts(cx);
             cx.notify();
+        }
+    }
+
+    pub fn leave_settings(&mut self, cx: &mut Context<Self>) {
+        if self.view != CenterView::Settings {
+            return;
+        }
+        let chat = self.selected.filter(|id| self.state.session(*id).is_some());
+        match (self.before_settings, chat) {
+            (CenterView::Session, Some(chat)) => self.open_chat(chat, cx),
+            (CenterView::Project(id), _) if self.state.project(id).is_some() => {
+                self.open_project(id, cx);
+            }
+            (view @ (CenterView::Board | CenterView::Code), _) => {
+                self.view = view;
+                cx.notify();
+            }
+            _ => self.show_home(cx),
         }
     }
 

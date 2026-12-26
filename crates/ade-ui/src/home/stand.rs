@@ -1,4 +1,4 @@
-use ade_core::TaskSession;
+use ade_core::{Project, TaskSession};
 use ade_words as say;
 
 use super::Entry;
@@ -34,6 +34,7 @@ pub(super) struct Stand {
     pub(super) the_ready_one: Option<String>,
     pub(super) away: News,
     pub(super) night: Option<(Night, When)>,
+    pub(super) first_project: Option<String>,
     pub(super) is_empty: bool,
 }
 
@@ -98,7 +99,16 @@ impl Stand {
             the_ready_one: ready.next().map(|entry| name_in_a_sentence(&entry.session)),
             away,
             night,
+            first_project: None,
             is_empty: entries.is_empty() && queued == 0 && night.is_none(),
+        }
+    }
+
+    pub(super) fn begins_in(self, project: Option<&Project>) -> Self {
+        let first_project = project.filter(|_| self.is_empty);
+        Self {
+            first_project: first_project.map(|project| project.name.clone()),
+            ..self
         }
     }
 
@@ -113,7 +123,11 @@ impl Stand {
     fn told(&self, is_named: bool) -> Sentences {
         let the_ready_one = self.the_ready_one.as_deref().filter(|_| is_named);
         let first = match (self.waiting, self.is_empty) {
-            (0, true) => say::home::nothing_is_running().to_owned(),
+            (0, true) => match self.first_project.as_deref() {
+                Some(name) if is_named => say::home::what_to_do_in(name),
+                Some(_) => say::new_session::what_should_claude_do().to_owned(),
+                None => say::home::nothing_is_running().to_owned(),
+            },
             (0, false) => say::home::nothing_needs_you().to_owned(),
             (many, _) => say::home::need_you(many),
         };
@@ -163,6 +177,7 @@ mod tests {
             is_empty: waiting + working + ready == 0,
             away: News::default(),
             night: None,
+            first_project: None,
         };
         let fits = |whole: &str| whole.chars().count() <= room;
         whole(&said_in(tongue, || stand.said(fits)))
@@ -201,6 +216,30 @@ mod tests {
     }
 
     #[test]
+    fn a_first_project_is_asked_about_and_not_called_idle() {
+        let project = Project::new("harbor", "/work/harbor");
+        let told = |stand: Stand, room: usize, tongue| {
+            let stand = stand.begins_in(Some(&project));
+            let fits = |whole: &str| whole.chars().count() <= room;
+            whole(&said_in(tongue, || stand.said(fits)))
+        };
+        let empty = || Stand {
+            is_empty: true,
+            ..Stand::default()
+        };
+        assert_eq!(told(empty(), 80, Tongue::Russian), "Что сделать в harbor?");
+        assert_eq!(told(empty(), 10, Tongue::Russian), "Что сделать Claude?");
+        let works = Stand {
+            working: 1,
+            ..Stand::default()
+        };
+        assert_eq!(
+            told(works, 80, Tongue::Russian),
+            "Вас ничего не ждёт. Одна в работе."
+        );
+    }
+
+    #[test]
     fn the_ready_one_is_named_only_in_a_sentence_of_one_line() {
         let calm = (0, 5, 1);
         assert_eq!(
@@ -229,6 +268,7 @@ mod tests {
                 the_ready_one: Some("Seen before".to_owned()),
                 away,
                 night: None,
+                first_project: None,
                 is_empty: false,
             };
             let fits = |whole: &str| whole.chars().count() <= room;
@@ -273,6 +313,7 @@ mod tests {
             the_ready_one: None,
             away: News::default(),
             night: Some((night, When::Overnight)),
+            first_project: None,
             is_empty: false,
         };
         let said = said_in(Tongue::Russian, || stand.said(|_| true));
