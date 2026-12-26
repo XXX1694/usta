@@ -61,3 +61,27 @@ ru = "Полоса внизу"
 [bar_line]
 en = "All that matters in one line"
 ru = "Всё важное в одной строке"
+
+[code]
+en = "Code inside Usta"
+ru = "Код внутри Usta"
+
+[code_line]
+en = "Files, search, hints, Vim"
+ru = "Файлы, поиск, подсказки, Vim"
+
+[conflict]
+en = "Settle a conflict here"
+ru = "Конфликт решается здесь"
+
+[conflict_line]
+en = "Mine, theirs or both"
+ru = "Моё, их или оба"
+
+[why]
+en = "Why this line"
+ru = "Почему эта строка"
+
+[why_line]
+en = "The message it came from"
+ru = "Из какого сообщения она взялась"

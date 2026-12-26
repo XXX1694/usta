@@ -31,8 +31,9 @@
 ## What you get
 
 - **Home.** Who needs you, who works and what is ready, across all your projects, in plain words. A thin bar at the bottom of the window keeps the rest in sight: the branch, the checks, who needs you, how much of your plan is used.
-- **A chat you can read.** What the agent did is one quiet line, what it asks is a card you answer on the spot. The agent is your real Claude Code, and Usta sends it only what you wrote or put in the queue yourself, and `continue` when a task of the queue goes on after a pause.
-- **Changes.** The diff of a session, a comment on any line, commit, push, and the pull request up to its merge: its checks, the log of a failed one and the comments stand in the same place. Agents that work side by side get a worktree each.
+- **A chat you can read.** What the agent did is one quiet line, what it asks is a card you answer on the spot. The agent is your real Claude Code, and Usta sends it only what you wrote or put in the queue yourself, `continue` when a task of the queue goes on after a pause, and the log of a failed check when you asked it to mend a pull request.
+- **Changes.** The diff of a session, a comment on any line, commit, push, and the pull request up to its merge: its checks, the log of a failed one and the comments stand in the same place. Press a line, and you see the message it came from. A failed check is mended by Claude when you ask. Agents that work side by side get a worktree each.
+- **Code.** The files of a project open beside the chat: tabs, search and replace, hints from the language servers you already have, Vim keys if you like. You see what the agent writes as it writes it, and a merge conflict is settled right there.
 - **Preview.** iPhone simulators, Android emulators and web pages, live inside the window. Touch the screen, and the agent waits.
 - **Services.** The Docker services of a project and the logs of your servers stand beside the app. One press puts an error into the message for Claude.
 - **Knowledge.** Everything Claude reads before your first word: rules, memory, skills. You see which rules quarrel and mend them right there.
@@ -58,7 +59,7 @@ All versions are in [Releases](https://github.com/XXX1694/usta/releases), what c
 
 - A Mac with Apple Silicon and macOS 13 or newer.
 - [Claude Code](https://claude.com/claude-code) with your own account. The demo runs without it.
-- For parts you may not need: Google Chrome for web pages, Xcode for iPhone simulators, the Android SDK for emulators, `gh` or `glab` for pull requests, Docker for services. Usta says what is missing.
+- For parts you may not need: Google Chrome for web pages, Xcode for iPhone simulators, the Android SDK for emulators, `gh` or `glab` for pull requests, Docker for services, a language server for hints in the code. Usta says what is missing.
 
 ## What leaves your Mac
 

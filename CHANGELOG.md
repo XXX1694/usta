@@ -1,5 +1,74 @@
 # Changelog
 
+## 0.8.0-beta, not out yet
+
+- **Your code, inside Usta.** The files of a project, tabs, search and replace, and an editor that loses no letter, beside the chat with the agent.
+- **Hints from the language servers you already have.** Errors, definitions, new names and fixes for Rust, TypeScript, Go, Swift, Dart and Python. Vim keys, if you like.
+- **A merge conflict is settled in the window.** Mine on the left, theirs on the right, the result below.
+- **Why this line.** Press a line in Changes, and you see the message it came from and what was checked after it.
+- **Sessions that will collide are told before the merge,** and any conversation can go on separately.
+
+### Added
+
+#### The code
+
+- The files of a project stand at the foot of the sidebar, beside the commits: what git says of them, where an agent reads or edits right now, new files, new names, the Trash, and an undo for the last deed. In the tree you type to filter.
+- ⌘E goes to the code and back to where you were. Opened from a chat, the code takes the middle and the chat stands beside it.
+- ⌘P and ⌘K find a file by a few letters. `%` searches the text, `@` and `#` the symbols, `:` leads to a line, `>` to the commands.
+- ⌘⇧F searches the text of the project and replaces it. You see every place before it changes, and one undo takes all of it back.
+- Two files stand side by side: ⌘\ opens the second area, ⌥⌘← and ⌥⌘→ go between them. Tabs and areas stand where they were after a restart.
+- What changed since the last commit is marked beside the numbers. A click on a mark shows what was there and puts it back, ⌥⌘Z does the same under the cursor.
+- Blocks fold with ⌥⌘[ and unfold with ⌥⌘], the bracket beside the cursor is framed with its other end, ⌘D chooses the next same word, ⌘/ makes a comment.
+- What you wrote is not lost: an unsaved text comes back after a restart or a crash, and "Past versions of the file" in the palette brings an earlier one back. The text of a private file such as `.env` is never kept aside; Usta asks before it goes.
+- "Open in…" leads to the other editors of this Mac, at the same line.
+
+#### The agent in your code
+
+- ⌥⌘F goes after the agent: the file it edits opens, and the edit glows in the middle. Press a key or click in the code, and it lets go. With two areas open it follows in the one where you are not writing.
+- When the agent changes the lines you are writing, neither text is lost: both stand there with "Mine", "From Claude" and "Both". What it changed elsewhere in the file comes in by itself.
+- ⌘L gives the chosen lines to the message as a link to the file and its lines.
+- A path in an answer, in the output of a command or in a terminal (hold ⌘) opens the file at its line.
+- In Changes a line can be changed where you read it, "Edit here" opens the whole file, and a changed picture stands before and after.
+
+#### Language servers
+
+- Usta speaks with rust-analyzer, the server of TypeScript, gopls, sourcekit-lsp, the server of Dart and Pyright when they stand on this Mac. If one is missing, it shows the command; Usta installs nothing itself.
+- Words are offered while you type, F12 or ⌘-click goes to the definition, ⇧F12 lists where a word is used, F2 gives a new name, ⌘. offers fixes, F8 walks the errors. Format on save is chosen for each language.
+- A server runs code of the project, so it starts by itself only where you approved the checks; elsewhere one line asks. While an agent works, the check of the project waits for the end of its turn.
+- One that stops answering is told of and can be started again.
+
+#### Vim keys
+
+- In Settings, off until you choose them: commands, insert, visual and visual lines, motions, text objects, counts, registers, the dot, search and the commands after a colon. The shortcuts with ⌘ stay, and the bar says the mode. Marks and macros are not there yet.
+
+#### Merge conflicts
+
+- "Mine", "Theirs" and "Both" are buttons and keys (⌥1, ⌥2, ⌥3), and the result can be written by hand. A file deleted on one side, or one that is no text, is settled as a whole.
+- A merge can be given up at any moment, and every file goes back to what it was. It is neither finished nor given up while an agent works in the folder.
+- When Claude settles a file, "File is settled" tells git. A file that still has conflict marks is never told as settled.
+
+#### Sessions
+
+- Two sessions that change the same lines are told on Home before the merge: "Pay" and "Profile" edit theme.dart, 2 places will collide. Open both side by side, or put a note into both message boxes; you send it. A file that another session edits too has a small sign in Changes.
+- Continue separately, in the menu of a message: a new session with the same conversation up to there, in the same folder or in a worktree of its own. The first one stays as it is.
+- An active goal has a way back to the files as they were before it.
+
+#### Pull requests
+
+- Let Claude fix the checks: a failed one goes to it with its log, up to three times, and you see which try it is. It stops by itself at the same error twice or when nothing was committed, and waits while you work in the session or your plan rests.
+- Changes can stand by messages instead of files: each message with the lines it brought.
+
+#### Asked first
+
+- A folder that came in an archive or from a shared disk can carry git settings that run a command of their own or send git through another server. Usta reads those settings before it calls git, shows them and asks: "Trust this folder?" Until the answer nothing of it runs.
+- Usta asks before Claude runs what it has just downloaded, in every mode: `curl … | sh`, `bash <(curl …)`, `sh -c "$(curl …)"`, or a file saved and started by one command.
+
+### Changed
+
+- ⌘⇧F searches the text of the project. It used to open the palette.
+- The bar at the bottom shows the language server with its errors and the place of the cursor while the code is in front.
+- Copies of the history from before an update are deleted after 30 days. When a session or a project is deleted, the older copies go at once, only the one from before the last update stays for its 30 days.
+
 ## 0.7.0-beta, 26 December 2026
 
 - **Agents work without the window.** Put tasks in a queue for the night, close Usta and go. In the morning Home says what is done, what was checked and what went wrong.
