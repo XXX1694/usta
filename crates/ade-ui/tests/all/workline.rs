@@ -454,6 +454,7 @@ fn a_line_at_rest_asks_for_nothing(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn the_edits_of_one_request_stand_beside_the_chat(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
     let (shell, cx) = open(cx, None);
     cx.simulate_resize(size(px(1440.), px(900.)));
     let repo = Repo::new();
