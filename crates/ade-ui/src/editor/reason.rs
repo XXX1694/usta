@@ -41,7 +41,7 @@ fn pager(place: (usize, usize), cx: &Context<CodePage>) -> impl IntoElement + us
 }
 
 fn all_of_a_side(act: Act, names: &Names) -> Option<SharedString> {
-    let [mine, theirs] = names.all.as_ref()?;
+    let [mine, theirs] = &names.all;
     match act {
         Act::KeepAllMine => Some(mine.clone()),
         Act::TakeAllOthers => Some(theirs.clone()),

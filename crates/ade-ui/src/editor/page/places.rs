@@ -20,7 +20,6 @@ impl CodePage {
         let names = other
             .as_deref()
             .map(|other| self.names_of_the_sides(other, cx));
-        let names = names.filter(|names| names.all.is_some());
         let who = other.or(who);
         let mut blocks = match is_in_three {
             true => Vec::new(),

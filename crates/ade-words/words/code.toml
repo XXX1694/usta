@@ -826,6 +826,14 @@ ru = "На {server}"
 en = "On the server"
 ru = "На сервере"
 
+[all_mine]
+en = "All mine"
+ru = "Всё моё"
+
+[all_theirs]
+en = "All theirs"
+ru = "Всё их"
+
 [all_from_this_mac]
 en = "All from this Mac"
 ru = "Всё с этого Mac"

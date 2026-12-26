@@ -8,7 +8,7 @@ use gpui_kit::{Context, TestSupportExt, div};
 
 use super::page::CodePage;
 use super::page::saving::word_of_the_end;
-use crate::tokens::{Type, size, space, width};
+use crate::tokens::{Type, size, space};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
 use crate::{fill, ids};
@@ -60,6 +60,7 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
     let finish = Button::new(ids::MERGE_FINISH)
         .label(word_of_the_end(has_an_agent_at_work, has_unsaved))
         .commit(!is_whole || rests, cx)
+        .ml_auto()
         .on_click(
             cx.listener(move |page, _, window, cx| page.finishes_the_merge(session, window, cx)),
         );
@@ -81,7 +82,7 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
         .child(
             div()
                 .flex_1()
-                .min_w(width::LANE_STATE)
+                .min_w_0()
                 .truncate()
                 .type_note()
                 .tabular()

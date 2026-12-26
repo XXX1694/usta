@@ -4,6 +4,9 @@ use gpui_kit::{App, Context, Entity, Window};
 
 use super::folds::{is_hidden, opens_around};
 
+const HALF: f64 = 0.5;
+pub(super) const A_THIRD: f64 = 1. / 3.;
+
 struct Stays {
     place: usize,
     from_the_top: f64,
@@ -90,13 +93,17 @@ pub(super) fn is_seen(field: &EditorState, place: usize) -> bool {
 }
 
 pub(super) fn shows(field: &Entity<EditorState>, place: usize, cx: &mut App) {
+    shows_below(field, place, HALF, cx);
+}
+
+pub(super) fn shows_below(field: &Entity<EditorState>, place: usize, part: f64, cx: &mut App) {
     field.update(cx, |field, cx| {
         let Some(height) = height_of_a_line(field) else {
             return;
         };
         opens_around(field, place, cx);
         let seen = f64::from(f32::from(field.input_bounds().size.height));
-        let middle = row_of(field, place) * height - (seen - height) / 2.;
+        let middle = row_of(field, place) * height - (seen - height) * part;
         field.set_scroll_y_f64(-middle.max(0.), cx);
     });
 }
