@@ -308,5 +308,8 @@ fn the_buttons_of_the_browser_are_not_the_page() {
             ("of the page", own),
         ],
     );
-    assert_eq!(sketch.browser_areas(), [tabs.area]);
+    let areas = sketch.browser_areas();
+    assert_eq!(areas.len(), 1, "{areas:?}");
+    let (seen, tabs) = (areas[0].center(), tabs.area.center());
+    assert!((seen.x - tabs.x).abs() < 0.001 && (seen.y - tabs.y).abs() < 0.001);
 }

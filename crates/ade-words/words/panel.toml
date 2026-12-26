@@ -74,9 +74,9 @@ ru = "В одну колонку"
 en = "Side by side"
 ru = "В две колонки"
 
-[no_uncommitted_changes]
-en = "No uncommitted changes"
-ru = "Незакоммиченных правок нет"
+[nothing_to_commit_yet]
+en = "Nothing to commit yet"
+ru = "Коммитить пока нечего"
 
 [dismiss]
 en = "Dismiss"
@@ -108,7 +108,7 @@ ru = "Отменить правки"
 
 [merge]
 en = "Merge"
-ru = "Слить"
+ru = "Влить"
 
 [every_change_is_committed]
 en = "Every change is committed"
@@ -256,7 +256,7 @@ ru = "Просмотрено {seen} из {all}"
 [merge_a_branch]
 with = ["branch", "base"]
 en = "Merge {branch} into {base}?"
-ru = "Слить {branch} в {base}?"
+ru = "Влить {branch} в {base}?"
 
 [kept_in]
 with = ["place"]

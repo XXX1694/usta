@@ -1,6 +1,7 @@
 use std::time::Instant;
 
-use ade_core::enclosed;
+use ade_core::goal::GoalEnd;
+use ade_core::{TaskSession, enclosed};
 use ade_words as say;
 use chrono::{DateTime, Utc};
 
@@ -49,11 +50,12 @@ pub struct Goal {
     pub condition: String,
     pub since: Instant,
     pub cleared: Option<DateTime<Utc>>,
+    pub ended: Option<GoalEnd>,
 }
 
 impl Goal {
-    pub fn outlived_by(&self, cleared: Option<DateTime<Utc>>) -> bool {
-        cleared != self.cleared
+    pub fn outlived_by(&self, session: &TaskSession) -> bool {
+        session.cleared_at != self.cleared || session.goal_end != self.ended
     }
 }
 
@@ -104,16 +106,28 @@ mod tests {
     }
 
     #[test]
-    fn a_clear_after_the_goal_was_set_ends_it() {
-        let earlier = DateTime::<Utc>::from_timestamp(1_000, 0);
-        let later = DateTime::<Utc>::from_timestamp(2_000, 0);
+    fn a_clear_or_a_verdict_after_the_goal_was_set_ends_it() {
+        let at = |seconds| DateTime::<Utc>::from_timestamp(seconds, 0).unwrap();
+        let end = |seconds| GoalEnd {
+            at: at(seconds),
+            took_seconds: None,
+            is_reached: true,
+        };
+        let mut session = TaskSession::new("Coupons", "", "/work/shop");
+        session.cleared_at = Some(at(1_000));
+        session.goal_end = Some(end(1_000));
         let goal = Goal {
             condition: "ship it".to_owned(),
             since: Instant::now(),
-            cleared: earlier,
+            cleared: session.cleared_at,
+            ended: session.goal_end,
         };
-        assert!(!goal.outlived_by(earlier));
-        assert!(goal.outlived_by(later));
+        assert!(!goal.outlived_by(&session), "the one before it ended");
+        let mut cleared = session.clone();
+        cleared.cleared_at = Some(at(2_000));
+        assert!(goal.outlived_by(&cleared));
+        session.goal_end = Some(end(2_000));
+        assert!(goal.outlived_by(&session));
     }
 
     #[test]

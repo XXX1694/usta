@@ -85,7 +85,7 @@ ru = "{pr} отстал от {base}"
 [held]
 with = ["pr", "server"]
 en = "{pr}, {server} does not allow merging yet"
-ru = "{pr}, {server} пока не даёт слить"
+ru = "{pr}, {server} пока не даёт влить"
 
 [all_passed]
 with = ["pr"]
@@ -110,7 +110,7 @@ ru = "{pr}, проверок здесь нет"
 [merged]
 with = ["pr"]
 en = "{pr} merged"
-ru = "{pr} слит"
+ru = "{pr} влит"
 
 [closed]
 with = ["pr"]
@@ -203,6 +203,43 @@ ru = "Вход в GitLab"
 en = "Answer here. It closes by itself when you are signed in."
 ru = "Отвечайте здесь. Окно закроется само, когда вход выполнен."
 
+[facts]
+with = ["pr", "base", "n: count"]
+en = { one = "{pr} into {base}, {n} commit", other = "{pr} into {base}, {n} commits" }
+ru = { one = "{pr} в {base}, {n} коммит", few = "{pr} в {base}, {n} коммита", many = "{pr} в {base}, {n} коммитов" }
+
+[news_one_failed]
+with = ["check"]
+en = "Check {check} failed"
+ru = "Упала проверка {check}"
+
+[news_failed]
+with = ["n: count"]
+en = { one = "{n} check failed", other = "{n} checks failed" }
+ru = { one = "Упала {n} проверка", few = "Упали {n} проверки", many = "Упали {n} проверок" }
+
+[news_one_asks]
+with = ["who"]
+en = "{who} asks for changes"
+ru = "{who} просит правок"
+
+[news_changes_asked]
+en = "Changes are asked for"
+ru = "Просят правок"
+
+[news_conflicts]
+with = ["base"]
+en = "Conflicts with {base}"
+ru = "В конфликте с {base}"
+
+[news_checking]
+en = "Checks are running"
+ru = "Проверки идут"
+
+[news_passed]
+en = "Checks passed"
+ru = "Проверки прошли"
+
 [into]
 with = ["base", "n: count"]
 en = { one = "Into {base}, {n} commit", other = "Into {base}, {n} commits" }
@@ -261,13 +298,13 @@ ru = "Лог не прочитался"
 
 [give_to]
 with = ["agent"]
-en = "Give to {agent}"
-ru = "Отдать {agent}"
+en = "Ask {agent} to fix"
+ru = "Поручить {agent}"
 
 [give_comments]
-with = ["n: count"]
-en = { one = "Give {n} comment", other = "Give {n} comments" }
-ru = { one = "Отдать {n} замечание", few = "Отдать {n} замечания", many = "Отдать {n} замечаний" }
+with = ["agent", "n: count"]
+en = { one = "Ask {agent} to fix {n} comment", other = "Ask {agent} to fix {n} comments" }
+ru = { one = "Поручить {agent} {n} замечание", few = "Поручить {agent} {n} замечания", many = "Поручить {agent} {n} замечаний" }
 
 [in_the_field]
 en = "In the message box"
@@ -284,10 +321,6 @@ ru = "Скрытый текст убран"
 [code_changed]
 en = "The code has changed since"
 ru = "Код с тех пор изменился"
-
-[give_this]
-en = "Give this"
-ru = "Отдать это"
 
 [more_comments]
 with = ["n: count"]
@@ -322,7 +355,7 @@ ru = "Codex"
 [merge_asks]
 with = ["pr", "base"]
 en = "Merge {pr} into {base}?"
-ru = "Слить {pr} в {base}?"
+ru = "Влить {pr} в {base}?"
 
 [as_one]
 en = "As one commit"
@@ -340,7 +373,7 @@ ru = "Коммитами поверх {base}"
 [not_merged]
 with = ["pr"]
 en = "{pr} was not merged"
-ru = "{pr} не слит"
+ru = "{pr} не влит"
 
 [server_said]
 with = ["server", "words"]
@@ -349,11 +382,11 @@ ru = "{server}: {words}"
 
 [merge_anyway]
 en = "Merge anyway…"
-ru = "Слить всё равно…"
+ru = "Влить всё равно…"
 
 [merges_anyway]
 en = "Merge anyway"
-ru = "Слить всё равно"
+ru = "Влить всё равно"
 
 [check_is_red]
 with = ["check"]
@@ -460,8 +493,8 @@ en = "Let Claude fix the checks of {pr}?"
 ru = "Пусть Claude чинит проверки {pr}?"
 
 [claude_fixes_how]
-en = "A failed check goes to Claude with its log, up to 3 times. After green checks the count starts anew. This spends your plan. Comments are never sent. Other programs may write in the log too, so Claude asks before anything that cannot be undone and before it runs what it has downloaded."
-ru = "Упавшая проверка уходит Claude вместе с логом, до 3 раз. После зелёных проверок счёт начинается заново. Это тратит ваш план. Замечания не отправляются никогда. В лог могут писать и посторонние программы, поэтому перед необратимым и перед запуском скачанного Claude спросит."
+en = "A failed check goes to Claude with its log, up to 3 times. After green checks the count starts anew. It uses your plan limit. Comments are never sent. Other programs may write in the log too, so Claude asks before anything that cannot be undone and before it runs what it has downloaded."
+ru = "Упавшая проверка уходит Claude вместе с логом, до 3 раз. После зелёных проверок счёт начинается заново. Расходует лимит подписки. Замечания не отправляются никогда. В лог могут писать и посторонние программы, поэтому перед необратимым и перед запуском скачанного Claude спросит."
 
 [claude_fixes_yes]
 en = "Let Claude fix them"
