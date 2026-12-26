@@ -192,10 +192,7 @@ fn long_names_never_push_the_actions_out_of_a_row(cx: &mut TestAppContext) {
         let (left, right) = span(cx, ids::home_card(crowd.ready.id));
         let review = span(cx, ids::home_review(crowd.ready.id));
         assert!(right <= page, "the row fits at {width}");
-        assert!(
-            left < review.0 && review.1 < page,
-            "Review fits at {width}"
-        );
+        assert!(left < review.0 && review.1 < page, "Review fits at {width}");
     }
 }
 
