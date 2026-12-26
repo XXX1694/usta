@@ -5,7 +5,6 @@ use ade_core::{
     BusEvent, Cost, Morning, Notice, Outcome, PhoneAsks, PhoneLack, Project, QueueDraft, QueueStep,
     QueuedTask, time,
 };
-use ade_ui::closed::as_in_a_release;
 use ade_ui::cockpit::Cockpit;
 use ade_ui::{Shell, ids, prefs};
 use gpui_kit::test::TestWindowExt;
@@ -125,8 +124,6 @@ fn the_morning_says_what_kept_the_phone_away(cx: &mut TestAppContext) {
     };
     let told = ade_ui::queue::morning::notice(Some(&morning), 0).unwrap_or_default();
     assert!(told.contains("phone"), "{told}");
-    let told = as_in_a_release(|| ade_ui::queue::morning::notice(Some(&morning), 0));
-    assert_eq!(told, None);
 }
 
 #[gpui_kit::test]

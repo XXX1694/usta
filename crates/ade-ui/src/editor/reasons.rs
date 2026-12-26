@@ -199,7 +199,7 @@ impl Reason {
             Reason::NotSaved(Unsaved::Locked | Unsaved::NoAccess) => {
                 &[Act::TryAgain, Act::ShowInFinder]
             }
-            Reason::Restored | Reason::LeftUnsaved => &[Act::Discard],
+            Reason::Restored | Reason::LeftUnsaved => &[Act::Save, Act::Discard],
             Reason::Torn => &[Act::PutEarlierBack, Act::LeaveTorn],
             Reason::OnlyRead(Why::NoPermission | Why::Locked) => &[Act::ShowInFinder],
             Reason::OnlyRead(Why::NotUtf8(_)) | Reason::TooLarge(_) | Reason::NotText => {
@@ -369,6 +369,10 @@ mod tests {
         assert_eq!(
             said(&swept, Tongue::Russian),
             "Изменено 12 мест в 3 файлах. | Отменить, Закрыть | "
+        );
+        assert_eq!(
+            said(&[Reason::LeftUnsaved], Tongue::Russian),
+            "Ещё не сохранено. | Сохранить, Выбросить | "
         );
         assert_eq!(told(&over, None).unwrap().place, Some((1, 2)));
         assert!(told(&over, None).unwrap().waits && !told(&joined, None).unwrap().waits);

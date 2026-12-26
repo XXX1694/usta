@@ -1,0 +1,39 @@
+# The line of work
+
+Every request of a chat is a dot on one line under its head, and the shape of the dot says what came of it.
+
+## Sub-features
+
+- `line-signs`: a dot was answered, a ring was edited and not checked, a green disc passed, a red cut fell, a notch below is a commit. What was undone is dim.
+- `line-state`: the last sign says the same as the status bar and the lists.
+- `line-turn`: the request at work ends in a turquoise line that grows by the steps of the plan, or by every step that is done.
+- `line-hint`: the pointer brings the words of the request, its hour, its check and its files.
+- `line-go`: a click leads the chat to the request, the end of the line back to the latest.
+- `line-lead`: held and led, the pointer takes the chat from request to request.
+- `line-keys`: the line is one stop of the keyboard, and two keys walk through the requests from anywhere in the chat.
+- `line-long`: a long talk closes up, and its oldest requests fold into three dots.
+
+## How to get to it (user POV)
+
+- Under the head of an open chat, from its first request on.
+- `cmd-alt-up` and `cmd-alt-down`, `Previous request` and `Next request` in the palette.
+
+## Driving it with the driver
+
+Preconditions:
+
+- Scene `chat`: four requests, the last one at work.
+
+Steps:
+
+- **Look.** The line `id:line-of-work` lies on the rule under the head.
+- **Ask.** `move id:line-of-work`, `wait 900`. The hint `id:line-of-work-told` stands under the line.
+- **Go.** `click id:line-of-work`. The chat stands at the request, and `id:jump-to-latest` is there.
+- **Walk.** `key cmd-alt-up`, then `key cmd-alt-down`. The chat goes one request back and one on.
+- **What fell.** Scene `broke`: the last sign is a red cut.
+
+## Gotchas
+
+- Two chats side by side, a chat beside Code and a shell have no line. The row of the steps stands there instead.
+- A check that the agent ran itself is known for the last twenty requests. An older one keeps the ring, and its hint does not speak of checks.
+- A message that only says `continue` is no request of its own.

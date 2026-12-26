@@ -17,6 +17,7 @@ case "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)
     gh release edit "$tag" --draft=false --latest --verify-tag
     ;;
   *)
-    gh release create "$tag" "$image" --verify-tag --title "Usta ${tag#v}" --notes-file "$notes" --generate-notes --latest
+    before="$(gh release view --json tagName --jq .tagName 2>/dev/null || true)"
+    gh release create "$tag" "$image" --verify-tag --title "Usta ${tag#v}" --notes-file "$notes" --generate-notes ${before:+--notes-start-tag "$before"} --latest
     ;;
 esac

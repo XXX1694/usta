@@ -160,15 +160,6 @@ impl Cockpit {
             .is_some_and(|tracked| tracked.missing)
     }
 
-    fn shows_git_of(&self, session: &TaskSession) -> bool {
-        (session.is_active() || self.is_in_use(session.id)) && !self.left_its_worktree(session)
-    }
-
-    fn has_its_own_changes(&self, session: &TaskSession) -> bool {
-        let is_looked_at = || session.slot.is_some() || self.is_in_use(session.id);
-        session.is_active() || session.was_let_go() && is_looked_at()
-    }
-
     pub(super) fn track(&mut self, root: PathBuf, cx: &mut Context<Self>) {
         let (changed, mut changes) = unbounded_channel::<()>();
         let folder = root.clone();
@@ -262,6 +253,7 @@ impl Cockpit {
             && !again
         {
             self.weigh_the_note(root, view);
+            self.lands_the_edits(root, view);
         }
         let Some(tracked) = self.gits.roots.get_mut(root) else {
             return;

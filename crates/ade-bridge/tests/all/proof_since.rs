@@ -4,7 +4,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
-use ade_bridge::latest_proof;
+use ade_bridge::{latest_proof, proof_of_its_work};
 use ade_core::{BusEvent, Proof, TaskSession, Tone};
 use ade_project::{CONFIG_FILE, Config, OwnConfigs};
 use serde_json::json;
@@ -92,6 +92,37 @@ async fn a_commit_of_the_same_files_keeps_the_proof_and_a_commit_of_others_does_
         let evidence = changed.evidence().unwrap();
         assert_eq!(evidence.tone, Tone::Open, "{}", evidence.line);
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_was_committed_stays_checked_whoever_writes_after_that() {
+    let mut rig = rig().await;
+    let folder = repository();
+    let root = folder.path();
+    let proof = turn(&mut rig, root, &["cargo test"]).await;
+    assert!(proof.is_proven(), "{proof:?}");
+    commits(root);
+    tokio::time::sleep(Duration::from_millis(2_100)).await;
+    std::fs::write(root.join("cart.rs"), "three\n").unwrap();
+    let files = ["cart.rs".to_owned()];
+    let read = || proof_of_its_work(rig.home.path(), rig.session.id, root, &files).unwrap();
+    assert!(read().is_proven(), "another session wrote it: {:?}", read());
+    assert!(read().is_committed, "it is not of what lies there now");
+    commits(root);
+    assert!(read().is_proven(), "and committed it");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_changed_between_the_check_and_the_commit_is_not_checked() {
+    let mut rig = rig().await;
+    let folder = repository();
+    let root = folder.path();
+    let proof = turn(&mut rig, root, &["cargo test"]).await;
+    assert!(proof.is_proven(), "{proof:?}");
+    std::fs::write(root.join("cart.rs"), "by hand\n").unwrap();
+    commits(root);
+    let read = proof_of_its_work(rig.home.path(), rig.session.id, root, &[]).unwrap();
+    assert!(!read.is_proven(), "{read:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
