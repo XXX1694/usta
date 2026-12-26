@@ -75,6 +75,7 @@ fn git(root: &Path, added: u32, ahead: u32) -> GitView {
         under_way: None,
         merging: None,
         made: Vec::new(),
+        earlier: Vec::new(),
     }
 }
 

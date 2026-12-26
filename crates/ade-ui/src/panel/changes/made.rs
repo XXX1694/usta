@@ -118,16 +118,21 @@ pub(super) fn made(
     };
     let left = commits(view).saturating_sub(view.made.len());
     let evidence = cockpit.evidence_of(session);
-    let rows = view.made.iter().map(|made| row(session, made, cx));
+    let proven = evidence.zip(cockpit.proven_from(session, view));
+    let after_it = proven.as_ref().map_or(0, |(_, from)| *from);
+    let (after_it, under_it) = view.made.split_at(after_it);
+    let rows = |made: &[Made]| {
+        let rows = made.iter().map(|made| row(session, made, cx));
+        let rows = rows.collect::<Vec<_>>();
+        v_flex().w_full().pt(space::S4).children(rows)
+    };
     let rest = v_flex()
         .w_full()
         .opacity(rest_comes(&passage))
-        .children(evidence.map(|evidence| proof(evidence, cx)))
+        .children((!after_it.is_empty()).then(|| rows(after_it)))
+        .children(proven.map(|(evidence, _)| proof(evidence, cx)))
         .child(
-            v_flex()
-                .w_full()
-                .pt(space::S4)
-                .children(rows.collect::<Vec<_>>())
+            rows(under_it)
                 .children((left > 0).then(|| quiet(say::home::more(left), cx).pt(space::S1))),
         );
     let body = v_flex()

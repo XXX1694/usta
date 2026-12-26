@@ -181,10 +181,8 @@ fn before_a_push_it_is_said_what_is_not_saved(cx: &mut TestAppContext) {
     assert_eq!(label(work.cx, ids::CHANGES_UNSAVED), None);
 }
 
-#[gpui_kit::test]
-fn a_merge_takes_what_is_on_the_screen(cx: &mut TestAppContext) {
-    let (shell, cx) = open(cx, None);
-    let mut bench: Bench<'_> = two_branches(&shell, cx);
+fn a_settled_merge<'a>(shell: &Entity<Shell>, cx: &'a mut VisualTestContext) -> Bench<'a> {
+    let mut bench = two_branches(shell, cx);
     bench.acts(GitAction::MergeHere("theirs".to_owned()));
     bench
         .desk
@@ -198,10 +196,10 @@ fn a_merge_takes_what_is_on_the_screen(cx: &mut TestAppContext) {
     bench.waits_for_a_whole_merge();
     let file = bench.desk.repo.root.join(FILE);
     writes(&bench.page, &bench.desk, &file, bench.cx);
-    let word = label(bench.cx, ids::MERGE_FINISH);
-    assert_eq!(word.as_deref(), Some("Save and finish the merge"));
-    let word = label(bench.cx, ids::CHANGES_FINISH_MERGE);
-    assert_eq!(word.as_deref(), Some("Save and finish the merge"));
+    bench
+}
+
+fn finishes(bench: &mut Bench<'_>) {
     click(ids::MERGE_FINISH, bench.cx);
     bench
         .desk
@@ -211,4 +209,33 @@ fn a_merge_takes_what_is_on_the_screen(cx: &mut TestAppContext) {
     let made = bench.desk.repo.git(&["show", &format!("HEAD:{FILE}")]);
     assert!(made.starts_with("mine line 1\n"), "{}", &made[..20]);
     assert_eq!(bench.desk.repo.git(&["status", "--porcelain"]), "");
+}
+
+#[gpui_kit::test]
+fn a_merge_takes_what_is_on_the_screen(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let mut bench = a_settled_merge(&shell, cx);
+    let word = label(bench.cx, ids::MERGE_FINISH);
+    assert_eq!(word.as_deref(), Some("Save and finish the merge"));
+    let word = label(bench.cx, ids::CHANGES_FINISH_MERGE);
+    assert_eq!(word.as_deref(), Some("Save and finish the merge"));
+    finishes(&mut bench);
+}
+
+#[gpui_kit::test]
+fn a_merge_takes_what_was_saved_by_key_before_its_end(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let mut bench = a_settled_merge(&shell, cx);
+    let page = bench.page.clone();
+    bench
+        .cx
+        .update(|window, cx| page.update(cx, |page, cx| page.save_by_key(window, cx)));
+    let (cockpit, repo) = (bench.desk.cockpit.clone(), &bench.desk.repo);
+    wait_until(bench.cx, "the text to be saved", |cx| {
+        let is_saved = repo.read(FILE).starts_with("mine ");
+        is_saved && cockpit.read_with(cx, |cockpit, _| cockpit.unsaved_files().is_empty())
+    });
+    let word = label(bench.cx, ids::MERGE_FINISH);
+    assert_eq!(word.as_deref(), Some("Finish the merge"));
+    finishes(&mut bench);
 }
