@@ -11,8 +11,10 @@ use crate::support::failing::{CONVERSATION, Stage, shows};
 use crate::support::kept::{kept, listed, open};
 use crate::support::mac::until;
 use crate::support::review::desk;
+use crate::support::wakeups::pass;
 use crate::support::{self, cockpit, feed, frame, open_session, session};
 
+const UNTIL_ITS_ROOM_CLOSES: usize = 40;
 const TALKS: &str = "start; while :; do hear; prompt; answer \"Done.\"; done\n";
 
 fn said_of(session: &TaskSession, cx: &mut VisualTestContext) -> String {
@@ -55,7 +57,7 @@ fn a_session_whose_agent_usta_let_go_stands_as_it_did(cx: &mut TestAppContext) {
     }
 
     view.update(cx, |view, cx| view.archive_session(evening.id, true, cx));
-    frame(cx);
+    pass(UNTIL_ITS_ROOM_CLOSES, cx);
     assert!(!listed(cx, evening.id), "the person puts it away");
 }
 
