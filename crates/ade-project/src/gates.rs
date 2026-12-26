@@ -91,6 +91,18 @@ pub struct Report {
 }
 
 impl Report {
+    pub fn of_none_started(gates: &Gates, why: &str) -> Self {
+        let checks = gates.checks.iter().map(|check| Checked {
+            check: check.clone(),
+            outcome: Outcome::Unstartable(why.to_owned()),
+            output: String::new(),
+            took: Duration::ZERO,
+        });
+        Self {
+            checked: checks.collect(),
+        }
+    }
+
     pub fn passed(&self) -> bool {
         self.checked.iter().all(|checked| checked.outcome.passed())
     }
@@ -131,24 +143,13 @@ impl Report {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-pub struct Where<'a> {
-    pub shell: &'a str,
-    pub folder: &'a Path,
-    pub env: &'a [(String, String)],
-}
-
 pub async fn run(
     shell: &str,
     folder: &Path,
+    env: &[(String, String)],
     gates: &Gates,
-    progress: impl FnMut(Progress),
+    mut progress: impl FnMut(Progress),
 ) -> Report {
-    let env = &[];
-    run_with(Where { shell, folder, env }, gates, progress).await
-}
-
-pub async fn run_with(at: Where<'_>, gates: &Gates, mut progress: impl FnMut(Progress)) -> Report {
     let deadline = Instant::now() + Duration::from_secs(gates.timeout_seconds);
     let mut report = Report::default();
     let mut out_of_time = false;
@@ -162,7 +163,7 @@ pub async fn run_with(at: Where<'_>, gates: &Gates, mut progress: impl FnMut(Pro
             }
         } else {
             progress(Progress::Started(check.clone()));
-            one(at, check, deadline).await
+            one(shell, (folder, env), check, deadline).await
         };
         if stopped() {
             std::future::pending::<()>().await;
@@ -174,7 +175,12 @@ pub async fn run_with(at: Where<'_>, gates: &Gates, mut progress: impl FnMut(Pro
     report
 }
 
-async fn one(at: Where<'_>, check: &Check, deadline: Instant) -> Checked {
+async fn one(
+    shell: &str,
+    (folder, env): (&Path, &[(String, String)]),
+    check: &Check,
+    deadline: Instant,
+) -> Checked {
     let started = Instant::now();
     let done = |outcome: Outcome, output: String| Checked {
         check: check.clone(),
@@ -182,11 +188,11 @@ async fn one(at: Where<'_>, check: &Check, deadline: Instant) -> Checked {
         output,
         took: started.elapsed(),
     };
-    let mut command = Command::new(at.shell);
+    let mut command = Command::new(shell);
     command
         .args(["-l", "-i", "-c", &through_sh()])
-        .current_dir(at.folder)
-        .envs(at.env.iter().map(|(name, value)| (name, value)))
+        .current_dir(folder)
+        .envs(env.iter().map(|(name, value)| (name, value)))
         .env(COMMAND_VARIABLE, &check.run)
         .env("CI", "true")
         .env("NO_COLOR", "1")
