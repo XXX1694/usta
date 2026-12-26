@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, BusEvent, BusQueue, CheckpointNews, EventBus, EventId, GoBack, Moment, Project,
-    TaskSession, TraceEvent, TraceKind, TracePayload,
+    AgentStatus, BusEvent, BusQueue, BusRecv, Checkpoint, CheckpointNews, EventBus, EventId,
+    GoBack, Moment, Project, TaskSession, TraceEvent, TraceKind, TracePayload,
 };
 use ade_git::Checkpoints;
 use ade_ui::cockpit::{BackStands, NoPoint};
@@ -269,6 +269,25 @@ fn the_sign_of_a_message_is_reached_by_keys(cx: &mut TestAppContext) {
     assert_eq!(here, Some(desk.message.id));
     press(cx, "tab");
     assert!(has_focus(cx, ids::prompt_change(desk.message.id)));
+    for width in [1440., 1000., 880.] {
+        cx.simulate_resize(size(px(width), px(800.)));
+        frame(cx);
+        let bounds = |id: ElementId, cx: &mut VisualTestContext| {
+            cx.update(|window, _| window.try_find(id).unwrap().bounds())
+        };
+        let column = bounds(ids::SESSION_TIMELINE.into(), cx);
+        let pencil = bounds(ids::prompt_change(desk.message.id), cx);
+        let way_back = bounds(ids::back_sign(desk.message.id), cx);
+        assert!(
+            pencil.left() >= column.left(),
+            "{width} {pencil:?} {column:?}"
+        );
+        assert!(
+            pencil.right() <= way_back.left(),
+            "{width} {pencil:?} {way_back:?}"
+        );
+        assert!(way_back.right() <= column.right(), "{width} {way_back:?}");
+    }
     press(cx, "tab");
     assert!(has_focus(cx, ids::back_sign(desk.message.id)));
     press(cx, "enter");
@@ -353,4 +372,32 @@ fn the_answers_stand_in_the_smallest_window(cx: &mut TestAppContext) {
     assert!(list.bottom() <= answer.top(), "{list:?} {answer:?}");
     let mine = bounds(ids::back_group("mine"), cx);
     assert!(mine.top() >= list.top() && mine.top() < list.top() + px(8.));
+}
+
+#[gpui_kit::test]
+fn a_point_taken_while_the_list_is_read_is_not_lost(cx: &mut TestAppContext) {
+    let (desk, cx) = desk(cx);
+    let session = desk.session.id;
+    let known = cockpit(&desk.shell, cx);
+    let point = known.read_with(cx, |it, _| it.point_kept(session, &desk.point).cloned());
+    let late = Checkpoint {
+        id: "taken-meanwhile".to_owned(),
+        taken_at: ade_core::time::now(),
+        ..point.unwrap()
+    };
+    let went = desk.kept().go_back_as_seen(&desk.point, None, &[]).unwrap();
+    let saved = went.saved.id.clone();
+    let news = [
+        CheckpointNews::WentBack(went),
+        CheckpointNews::Taken(late.clone()),
+    ];
+    let told = news.map(|news| BusRecv::Event(BusEvent::Checkpoint(session, Arc::new(news))));
+    known.update(cx, |it, cx| it.receive(told.into(), cx));
+    wait_until(cx, "the list to be read again", |cx| {
+        known.read_with(cx, |it, _| it.point_kept(session, &saved).is_some())
+    });
+    known.read_with(cx, |it, _| {
+        assert!(it.point_kept(session, &late.id).is_some(), "it was lost");
+        assert!(it.point_kept(session, &desk.point).is_some());
+    });
 }

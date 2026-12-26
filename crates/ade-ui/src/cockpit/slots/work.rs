@@ -32,6 +32,7 @@ impl Cockpit {
             if let Some(port) = equipped.port {
                 self.lends(&equipped.slot.path, port, cx);
             }
+            self.is_given(&equipped.slot.path, equipped.base, cx);
             equipped.slot
         })
     }

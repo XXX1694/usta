@@ -1,12 +1,13 @@
 use std::fs;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::PoisonError;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Instant;
 
 use crate::board::{Going, Shared};
 use crate::film::film;
 use crate::lane::{Player, Script};
+use crate::looks::screens::{DID_NOT_PASS, SECRET, ends_a_screen, told};
 use crate::outcome::Outcome;
 use crate::report::keep_still;
 use crate::ring::{Ring, Snap};
@@ -23,6 +24,7 @@ const BROKEN: &str = "the runner itself broke, this is a fault of Usta";
 pub(crate) struct Job {
     pub lane: usize,
     pub variant: Variant,
+    pub has_shown: AtomicBool,
 }
 
 pub(crate) struct Group {
@@ -114,6 +116,7 @@ fn run_lane(
     seat: &mut dyn Seat,
     has_shown: bool,
 ) -> bool {
+    job.has_shown.store(has_shown, Ordering::SeqCst);
     let ring = seat.live().map(|live| Ring::around(&live));
     let script = Script {
         scenario: &going.scenario,
@@ -188,6 +191,34 @@ fn until_now(ring: &Ring) -> Vec<Snap> {
     snaps
 }
 
+fn keep_the_look(
+    shared: &Shared,
+    going: &Going,
+    job: &Job,
+    number: usize,
+    player: &mut Player<'_>,
+) {
+    let has_none = |why: &str| {
+        shared.lane(&going.id, job.lane, |lane| {
+            lane.steps[number].no_look = Some(why.to_owned());
+        });
+    };
+    if job.has_shown.load(Ordering::SeqCst) || player.shows_a_value() {
+        return has_none(SECRET);
+    }
+    let name = format!("lane-{}-step-{}.png", job.lane + 1, number + 1);
+    match player.looks(&going.folder.join(name)) {
+        Ok(look) => shared.lane(&going.id, job.lane, |lane| {
+            lane.steps[number].no_look = None;
+            lane.steps[number].look = Some(look);
+        }),
+        Err(why) => {
+            tracing::info!(why, "a step has no picture to compare");
+            has_none(told(&why));
+        }
+    }
+}
+
 fn play(shared: &Shared, going: &Going, job: &Job, player: &mut Player<'_>) -> LaneIs {
     for (number, step) in going.scenario.steps.iter().enumerate() {
         shared.lane(&going.id, job.lane, |lane| {
@@ -208,10 +239,19 @@ fn play(shared: &Shared, going: &Going, job: &Job, player: &mut Player<'_>) -> L
             step.took = (is != StepIs::NotReached).then_some(done.took);
             step.why.clone_from(&why);
             step.seen.clone_from(&done.seen);
+            if is == StepIs::Failed && step.no_look.is_some() {
+                step.no_look = Some(DID_NOT_PASS.to_owned());
+            }
         });
         let outcome = done.outcome.clone();
         going.done.lock().unwrap_or_else(PoisonError::into_inner)[job.lane][number] = Some(done);
         shared.compare(going, number);
+        if shared.keeps_looks()
+            && outcome == Outcome::Passed
+            && ends_a_screen(&going.scenario.steps, number)
+        {
+            keep_the_look(shared, going, job, number, player);
+        }
         match outcome {
             Outcome::Stopped => return LaneIs::Stopped,
             Outcome::Failed(why) => {
@@ -233,6 +273,7 @@ pub(crate) fn grouped(places: &[Place], variants: &[Variant], pages: &AtomicUsiz
         Job {
             lane: lanes - 1,
             variant: variant.clone(),
+            has_shown: AtomicBool::new(false),
         }
     };
     let mut groups = Vec::new();

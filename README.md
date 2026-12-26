@@ -93,4 +93,4 @@ The parts of the program are in [docs/CRATES.md](docs/CRATES.md), the rules of a
 
 <h2 id="license">License</h2>
 
-[Apache 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), as you like. What you contribute is licensed the same way. The fonts JetBrains Mono and Manrope are under the SIL Open Font License 1.1. The logos of other products belong to their owners ([notice](crates/ade-ui/assets/brands/NOTICE.md)).
+[Apache 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), as you like. What you contribute is licensed the same way. The fonts JetBrains Mono and Manrope are under the SIL Open Font License 1.1. The crate [nucleo-matcher](https://crates.io/crates/nucleo-matcher) inside is under the Mozilla Public License 2.0 and unchanged, its source is there. The logos of other products belong to their owners ([notice](crates/ade-ui/assets/brands/NOTICE.md)).

@@ -1,21 +1,26 @@
+mod picture;
 mod settings;
 
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use ade_devices::live::Clock;
+use ade_devices::live::{Clock, Cut};
 use ade_devices::{Before, Frame, Node};
 
 use crate::aim::{Aim, Found, Purpose, names_on, short};
 use crate::compare::{Seen, compare, fingerprint, seen_in};
 use crate::hidden::{as_the_page_is_read, hide, hide_in};
+use crate::looks::screens::CAME_OR_WENT;
+use crate::looks::{Look, Rect, calm};
 use crate::outcome::{Done, Outcome, Played};
 use crate::patience::{Patience, Stillness};
 use crate::scenario::{Act, Expect, Platform, Scenario, Step, Way, filled};
 use crate::seat::{Doing, Seat, Stop};
 use crate::stroke::{self, Spot};
 use crate::variant::Variant;
+use picture::{bar_of, covered, kept, pictured};
 
 const MOST_NAMES: usize = 200;
 const STOPPED: &str = "stopped";
@@ -124,6 +129,38 @@ impl<'a> Player<'a> {
 
     pub fn still(&mut self) -> Result<Frame, String> {
         self.seat.still()
+    }
+
+    pub(crate) fn looks(&mut self, file: &Path) -> Result<Look, String> {
+        let covers = self.seat.covers()?;
+        let pause = self.script.patience.pause * 2;
+        let (seat, stop) = (&mut *self.seat, self.stop);
+        let take = || pictured(&seat.still()?);
+        let waits = || {
+            thread::sleep(pause);
+            match stop.is_wanted() {
+                true => Err(STOPPED.to_owned()),
+                false => Ok(()),
+            }
+        };
+        let (mut picture, mut moves) = calm(take, waits)?;
+        if self.seat.covers()?.private != covers.private {
+            return Err(CAME_OR_WENT.to_owned());
+        }
+        let size = picture.dimensions();
+        let not_the_app = covers.not_the_app.into_iter();
+        moves.extend(not_the_app.filter_map(|area| Cut::of(area, size).map(Rect::from)));
+        for area in covers.private {
+            moves.extend(covered(&mut picture, area));
+        }
+        moves.extend(bar_of(self.script.platform, size));
+        kept(&picture, file)?;
+        Ok(Look {
+            file: file.to_path_buf(),
+            size,
+            mood: self.seat.mood(),
+            moves,
+        })
     }
 
     pub fn play(&mut self, step: &Step) -> Done {

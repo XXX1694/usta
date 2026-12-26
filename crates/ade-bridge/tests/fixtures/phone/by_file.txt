@@ -1,0 +1,3 @@
+❯ /remote-control
+  ⎿  Remote Control is disabled by your organization's policy (managed setting
+     `disableRemoteControl`).

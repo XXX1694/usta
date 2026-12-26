@@ -171,7 +171,9 @@ fn what_of(event: &TraceEvent) -> Option<What> {
                 answer: match decision {
                     None => Answer::Open,
                     Some(PermissionDecision::Deny) => Answer::Refused,
-                    Some(PermissionDecision::Cancelled) => Answer::Dropped,
+                    Some(PermissionDecision::Cancelled | PermissionDecision::NotAsked) => {
+                        Answer::Dropped
+                    }
                     Some(_) => Answer::Given,
                 },
             }))

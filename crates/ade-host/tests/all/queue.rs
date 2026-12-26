@@ -10,7 +10,7 @@ use ade_host::wire::ToHost;
 use ade_project::{Approvals, Run};
 
 use crate::window::PATIENCE;
-use crate::yard::{Yard, a_folder_with_a_shop};
+use crate::yard::{Yard, a_folder_with_a_shop, git};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_task_goes_to_its_own_copy_and_is_done_without_a_hand() {
@@ -202,6 +202,29 @@ async fn a_project_without_git_is_worked_on_in_its_own_folder() {
     let done = yard.is_in(id, QueueStep::Done).await;
     assert_eq!(done.place, TaskPlace::Main);
     assert!(yard.shop.root.join("result.txt").exists());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_night_does_not_begin_in_a_folder_nobody_trusts() {
+    let (folder, shop) = a_folder_with_a_shop();
+    let mark = folder.path().join("the command ran");
+    let clean = format!("touch '{}'; cat", mark.display());
+    git(&shop.root, &["config", "filter.x.clean", &clean]);
+    let mut yard = Yard::over(folder, shop).await;
+    for place in [TaskPlace::Main, TaskPlace::NewCopy] {
+        let draft = QueueDraft {
+            place,
+            ..yard.draft("Fix the rounding")
+        };
+        let id = yard.adds(draft).await;
+        let failed = yard.is_in(id, QueueStep::Failed).await;
+        let Some(QueueReason::Copy(why)) = failed.reason else {
+            panic!("{failed:?}");
+        };
+        assert!(why.contains("filter.x.clean = touch"), "{why}");
+    }
+    assert_eq!(yard.read("started"), "", "no agent began");
+    assert!(!mark.exists());
 }
 
 #[tokio::test(flavor = "multi_thread")]

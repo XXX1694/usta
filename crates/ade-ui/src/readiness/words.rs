@@ -122,7 +122,9 @@ fn cloud(provider: &str) -> &str {
 fn signed_in(method: &Method) -> String {
     match method {
         Method::Subscription(Some(name)) => plan(name),
-        Method::Subscription(None) | Method::Other => say::readiness::signed_in().to_owned(),
+        Method::Subscription(None) | Method::LongLived | Method::Other => {
+            say::readiness::signed_in().to_owned()
+        }
         Method::ApiKey => say::readiness::api_key().to_owned(),
         Method::Cloud(provider) => cloud(provider).to_owned(),
         Method::Gateway => say::readiness::company_gateway().to_owned(),

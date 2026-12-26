@@ -1,8 +1,8 @@
 use ade_terminal::input::{Mods, MouseAction, MouseButton as Reported, MouseReport};
 use ade_terminal::{CellPoint, CellSide, GridSize, SelectionKind};
 use gpui_kit::{
-    Context, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
-    ScrollEvent, Size, Window,
+    Bounds, Context, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
+    Point, ScrollEvent, Size, Window, point,
 };
 
 use super::{Link, TerminalView};
@@ -49,6 +49,14 @@ fn reported(button: MouseButton) -> Option<Reported> {
 }
 
 impl TerminalView {
+    pub fn cell_bounds(&self, row: usize, column: usize) -> Bounds<Pixels> {
+        let origin = point(
+            self.origin.x + self.cell.width * column as f32,
+            self.origin.y + self.cell.height * row as f32,
+        );
+        Bounds::new(origin, self.cell)
+    }
+
     fn report(
         &self,
         button: Reported,
@@ -122,6 +130,7 @@ impl TerminalView {
                 .unwrap_or(Reported::None);
             self.report(button, MouseAction::Motion, event.modifiers, at);
         }
+        self.points(event.modifiers, cx);
     }
 
     pub(super) fn mouse_up(

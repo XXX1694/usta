@@ -175,6 +175,7 @@ impl Teller {
                     detail: (*detail).to_owned(),
                     asked: None,
                     decision: Some(PermissionDecision::AllowOnce),
+                    settled: None,
                 };
                 let author = self.duty.clone();
                 let event = self.asked_by(author.as_ref(), TraceKind::Permission, *detail);
@@ -278,7 +279,7 @@ impl Teller {
             if self.session.attention.is_some() {
                 self.session.asks_for(Fact::Wants(wish.clone()));
             }
-            asked.wish = Some(wish);
+            asked.wish = Some(Box::new(wish));
         }
         let event = self
             .asked_by(author, TraceKind::Permission, request.detail)
@@ -288,6 +289,7 @@ impl Teller {
                 detail: request.detail.to_owned(),
                 asked: Some(asked),
                 decision: None,
+                settled: None,
             });
         self.open = Some(event.clone());
         self.show(event);
@@ -305,6 +307,7 @@ impl Teller {
             options: options.iter().map(|option| (*option).to_owned()).collect(),
             answer,
             about: about.iter().map(|about| (*about).to_owned()).collect(),
+            settled: None,
         };
         let event = self
             .event(self.main, TraceKind::Question, question)

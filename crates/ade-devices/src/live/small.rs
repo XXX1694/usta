@@ -10,7 +10,9 @@ impl Picture {
     pub fn small(&self, longest: u32) -> Option<RgbImage> {
         let picture = match &self.pixels {
             #[cfg(target_os = "macos")]
-            Pixels::Bgra(surface) => surface_of(surface, self.size, longest)?,
+            Pixels::Bgra(surface) => with_bytes_of(surface, self.size, |bytes, stride| {
+                shrunk(bytes, stride, self.size, longest, [2, 1, 0])
+            })?,
             Pixels::Rgba { memory, stride } => {
                 shrunk(memory.bytes(), *stride, self.size, longest, [0, 1, 2])?
             }
@@ -35,7 +37,11 @@ impl Picture {
 }
 
 #[cfg(target_os = "macos")]
-fn surface_of(surface: &super::Surface, size: (u32, u32), longest: u32) -> Option<RgbImage> {
+pub(super) fn with_bytes_of<T>(
+    surface: &super::Surface,
+    size: (u32, u32),
+    read: impl FnOnce(&[u8], usize) -> Option<T>,
+) -> Option<T> {
     use objc2_io_surface::IOSurfaceLockOptions;
 
     let surface = &surface.0;
@@ -47,9 +53,9 @@ fn surface_of(surface: &super::Surface, size: (u32, u32), longest: u32) -> Optio
     let start = surface.base_address().cast::<u8>();
     let length = stride * size.1 as usize;
     let bytes = unsafe { std::slice::from_raw_parts(start.as_ptr(), length) };
-    let small = shrunk(bytes, stride, size, longest, [2, 1, 0]);
+    let seen = read(bytes, stride);
     unsafe { surface.unlock(reading, std::ptr::null_mut()) };
-    small
+    seen
 }
 
 fn shrunk(

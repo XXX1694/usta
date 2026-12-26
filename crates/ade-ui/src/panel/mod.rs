@@ -3,6 +3,7 @@ pub(crate) mod changes;
 mod live;
 pub(crate) mod new_tab;
 mod outputs;
+mod pointing;
 mod preview;
 mod run_control;
 mod runtime;
@@ -240,6 +241,7 @@ impl Render for Panel {
             }
             PanelTab::Terminal => terminal::terminal(self, &session, cx),
             PanelTab::Team => kept(&self.team),
+            PanelTab::Chat => self.chat.clone().into_any_element(),
         };
         let head = segmented_within(
             self.room_for_tabs(window, cx),

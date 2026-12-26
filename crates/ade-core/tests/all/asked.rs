@@ -116,6 +116,7 @@ fn a_settled_permission_no_longer_holds_what_it_asked_about() {
         detail: ".env".to_owned(),
         asked: Some(Asked::new(AskedKind::Change, "+TOKEN=1")),
         decision: None,
+        settled: None,
     });
     assert!(matches!(
         event.settled().payload,

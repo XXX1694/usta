@@ -1,0 +1,26 @@
+[place]
+with = ["at", "all"]
+en = "{at} of {all}"
+ru = "{at} из {all}"
+
+[later]
+en = "Later"
+ru = "Потом"
+
+[later_hint]
+en = "It goes on waiting for you"
+ru = "Останется среди тех, кто вас ждёт"
+
+[leave]
+en = "Stop here"
+ru = "Остановиться здесь"
+
+[decided]
+with = ["n"]
+en = "{n} decided."
+ru = "Решено: {n}."
+
+[put_off]
+with = ["n"]
+en = "{n} put off."
+ru = "Отложено: {n}."

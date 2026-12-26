@@ -1,5 +1,6 @@
 mod agents;
 mod desk;
+mod pointing;
 
 use std::time::Duration;
 

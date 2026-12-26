@@ -14,7 +14,7 @@ use crate::widgets::ROW_GROUP;
 use crate::{fill, ids};
 
 impl SessionView {
-    pub(super) fn leads_back_to(&self, key: EventId, cx: &App) -> Option<Checkpoint> {
+    pub(in crate::session) fn leads_back_to(&self, key: EventId, cx: &App) -> Option<Checkpoint> {
         let cockpit = self.cockpit.read(cx);
         let event = cockpit.state().timeline(self.shown?)?.event(key)?;
         match &event.payload {

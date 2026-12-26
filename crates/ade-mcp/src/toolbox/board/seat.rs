@@ -1,7 +1,7 @@
 use std::sync::{Arc, MutexGuard};
 use std::time::Duration;
 
-use ade_board::{Doing, Seat};
+use ade_board::{Covers, Doing, Seat};
 use ade_bridge::Caller;
 use ade_devices::live::{Calm, Live};
 use ade_devices::{Before, Device, DeviceError, Frame, Node, Setting, Target};
@@ -326,6 +326,18 @@ impl Seat for LaneSeat {
 
     fn still(&mut self) -> Result<Frame, String> {
         self.device().screenshot().map_err(said)
+    }
+
+    fn covers(&mut self) -> Result<Covers, String> {
+        let sketch = self.device().sketch().map_err(said)?;
+        Ok(Covers {
+            private: sketch.private_areas(),
+            not_the_app: sketch.browser_areas(),
+        })
+    }
+
+    fn mood(&mut self) -> String {
+        self.device().mood()
     }
 
     fn set(&mut self, setting: &Setting, app: &str) -> Result<Before, String> {

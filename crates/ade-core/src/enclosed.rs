@@ -1,9 +1,31 @@
 use ade_words as say;
 
+use crate::pointed::words_of;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Opened<'a> {
     pub words: &'a str,
     pub files: Vec<&'a str>,
+}
+
+const LINES: &str = "#L";
+
+pub fn with_lines(path: &str, first: usize, last: usize) -> String {
+    match first == last {
+        true => format!("{path}{LINES}{first}"),
+        false => format!("{path}{LINES}{first}-{last}"),
+    }
+}
+
+pub fn parted(path: &str) -> (&str, Option<(usize, usize)>) {
+    let Some((file, lines)) = path.rsplit_once(LINES) else {
+        return (path, None);
+    };
+    let (first, last) = lines.split_once('-').unwrap_or((lines, lines));
+    match (first.parse(), last.parse()) {
+        (Ok(first), Ok(last)) if !file.is_empty() => (file, Some((first, last))),
+        _ => (path, None),
+    }
 }
 
 pub fn mention(path: &str) -> String {
@@ -18,11 +40,25 @@ fn mentioned(text: &str) -> Option<&str> {
     (!path.is_empty() && !path.contains('"')).then_some(path)
 }
 
+fn mentions<P: AsRef<str>>(files: impl IntoIterator<Item = P>) -> Vec<String> {
+    let mut mentions = Vec::new();
+    for file in files {
+        mentions.extend(words_of(file.as_ref()).map(|words| mention(&words)));
+        mentions.push(mention(file.as_ref()));
+    }
+    mentions
+}
+
+fn without_their_words(files: Vec<&str>) -> Vec<&str> {
+    let words: Vec<String> = files.iter().filter_map(|file| words_of(file)).collect();
+    let is_shown = |file: &&str| !words.iter().any(|words| words == file);
+    files.into_iter().filter(is_shown).collect()
+}
+
 pub fn in_a_line<P: AsRef<str>>(words: &str, files: impl IntoIterator<Item = P>) -> String {
-    let mentions = files.into_iter().map(|file| mention(file.as_ref()));
     let parts: Vec<String> = [words.trim_end().to_owned()]
         .into_iter()
-        .chain(mentions)
+        .chain(mentions(files))
         .filter(|part| !part.is_empty())
         .collect();
     parts.join(" ")
@@ -40,10 +76,7 @@ pub fn words_of_a_line(text: &str) -> &str {
 
 pub fn enclose<P: AsRef<str>>(words: &str, files: impl IntoIterator<Item = P>) -> String {
     let words = words.trim_end();
-    let mentions: Vec<String> = files
-        .into_iter()
-        .map(|file| mention(file.as_ref()))
-        .collect();
+    let mentions = mentions(files);
     match (words.is_empty(), mentions.is_empty()) {
         (_, true) => words.to_owned(),
         (true, false) => mentions.join("\n"),
@@ -77,7 +110,7 @@ pub fn opened(text: &str) -> Opened<'_> {
     files.reverse();
     Opened {
         words: rest.trim_end(),
-        files,
+        files: without_their_words(files),
     }
 }
 
@@ -128,6 +161,20 @@ mod tests {
         assert_eq!(words_of_a_line(&line), "/goal it stands still");
         assert_eq!(words_of_a_line("/goal say \"hi\""), "/goal say \"hi\"");
         assert_eq!(in_a_line("/goal", [""; 0]), "/goal");
+    }
+
+    #[test]
+    fn a_file_may_be_given_with_its_lines() {
+        let some = with_lines("lib/total.dart", 28, 30);
+        assert_eq!(some, "lib/total.dart#L28-30");
+        assert_eq!(parted(&some), ("lib/total.dart", Some((28, 30))));
+        let one = with_lines("lib/total.dart", 28, 28);
+        assert_eq!(parted(&one), ("lib/total.dart", Some((28, 28))));
+        for plain in ["lib/total.dart", "a#Lb", "#L3", "notes#L", "a#L3-"] {
+            assert_eq!(parted(plain), (plain, None));
+        }
+        let text = enclose("Why?", [some.as_str()]);
+        assert_eq!(opened(&text).files, [some.as_str()]);
     }
 
     #[test]

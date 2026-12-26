@@ -377,6 +377,7 @@ fn an_open_file_says_its_errors_and_its_place() {
                 line: 42,
                 column: 7,
             }),
+            mode: None,
         }),
         ..Facts::default()
     };

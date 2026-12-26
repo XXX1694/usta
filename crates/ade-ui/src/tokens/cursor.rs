@@ -1,3 +1,5 @@
+pub mod pointing;
+
 pub mod size {
     use gpui_kit::{Pixels, px};
 

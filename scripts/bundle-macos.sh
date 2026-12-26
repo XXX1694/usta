@@ -13,7 +13,7 @@ registry="${CARGO_HOME:-$HOME/.cargo}"
 CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME=/home$cut--remap-path-prefix=$registry=/cargo$cut--remap-path-prefix=$root=/usta"
 export CARGO_ENCODED_RUSTFLAGS
 export CFLAGS="${CFLAGS:-} -ffile-prefix-map=$registry=/cargo"
-cargo build --release -p ade-ui -p ade-host --manifest-path "$root/Cargo.toml"
+cargo build --release -p ade-ui -p ade-host --features ade-ui/code --manifest-path "$root/Cargo.toml"
 
 case "$app" in
   */target/bundle/Usta.app) rm -rf "$app" ;;

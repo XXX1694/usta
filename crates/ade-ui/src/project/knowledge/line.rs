@@ -96,6 +96,7 @@ pub enum Act {
 pub enum Removal {
     Note(PathBuf),
     Kit(KitKind, String),
+    Rule(PathBuf),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

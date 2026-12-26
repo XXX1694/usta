@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::ids::SessionId;
+use crate::phone::PhoneNews;
 use crate::session::PermissionMode;
 use crate::strangers::Strangers;
 use crate::trace::{PermissionDecision, QuestionAnswer};
@@ -37,6 +38,10 @@ pub enum UserReply {
     AnsweredInTerminal {
         session_id: SessionId,
     },
+    Phone {
+        session_id: SessionId,
+        news: PhoneNews,
+    },
 }
 
 impl UserReply {
@@ -45,6 +50,7 @@ impl UserReply {
             UserReply::Permission { session_id, .. }
             | UserReply::Question { session_id, .. }
             | UserReply::PermissionMode { session_id, .. }
+            | UserReply::Phone { session_id, .. }
             | UserReply::HasTextOf { session_id, .. }
             | UserReply::TrustsTheText { session_id }
             | UserReply::AsksInTerminal { session_id }
@@ -61,7 +67,8 @@ impl UserReply {
             | UserReply::HasTextOf { .. }
             | UserReply::TrustsTheText { .. }
             | UserReply::AsksInTerminal { .. }
-            | UserReply::AnsweredInTerminal { .. } => None,
+            | UserReply::AnsweredInTerminal { .. }
+            | UserReply::Phone { .. } => None,
         }
     }
 }

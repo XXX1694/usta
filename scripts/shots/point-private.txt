@@ -1,0 +1,9 @@
+# scene preview
+# only 1440x900-ru 880x640-ru
+wait 600
+key cmd-shift-s
+wait 900
+key down
+key right
+key right
+wait 700

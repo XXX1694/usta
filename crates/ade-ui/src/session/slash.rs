@@ -2,6 +2,8 @@ use ade_core::{Effort, ModelChoice};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 
+use crate::closed::Part;
+
 const WITHOUT_XHIGH: [Effort; 4] = [Effort::Low, Effort::Medium, Effort::High, Effort::Max];
 const XHIGH_MISSING_FAMILIES: [&str; 2] = ["opus", "sonnet"];
 const XHIGH_MISSING_VERSIONS: [&str; 2] = ["4.6", "4-6"];
@@ -12,6 +14,7 @@ const SECURITY: &str = "/security-review";
 const INIT: &str = "/init";
 const GOAL: &str = "/goal";
 const EFFORT: &str = "/effort";
+const BESIDE: &str = "/btw";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Scale(&'static [Effort]);
@@ -101,6 +104,7 @@ impl Command {
             INIT => say::session::write_claude_md(),
             GOAL => say::session::goal(),
             EFFORT => say::session::effort(),
+            BESIDE => say::side_talk::ask(),
             _ => say::session::clear_it_all(),
         }
     }
@@ -110,6 +114,7 @@ impl Command {
 pub enum Pick {
     Goal,
     Effort,
+    Beside,
     Run(Command),
     Clear,
 }
@@ -125,6 +130,10 @@ impl Pick {
                 text: EFFORT,
                 icon: IconName::Gauge,
             },
+            Pick::Beside => Command {
+                text: BESIDE,
+                icon: IconName::MessageCircleQuestionMark,
+            },
             Pick::Run(command) => command,
             Pick::Clear => CLEAR,
         }
@@ -132,8 +141,10 @@ impl Pick {
 }
 
 fn every() -> impl Iterator<Item = Pick> {
+    let beside = Part::SideTalk.is_open().then_some(Pick::Beside);
     [Pick::Goal, Pick::Effort]
         .into_iter()
+        .chain(beside)
         .chain(COMMANDS.into_iter().map(Pick::Run))
         .chain([Pick::Clear])
 }
@@ -231,12 +242,13 @@ mod tests {
 
     #[test]
     fn typing_a_slash_lists_the_commands_that_match() {
-        assert_eq!(picks("/").len(), 7);
+        assert_eq!(picks("/").len(), 8);
         assert_eq!(picks("/").last(), Some(&Pick::Clear));
         assert_eq!(picks("/co"), vec![Pick::Run(COMMANDS[0])]);
         assert_eq!(picks("/sec"), vec![Pick::Run(COMMANDS[2])]);
         assert_eq!(picks("/review"), vec![Pick::Run(COMMANDS[1])]);
         assert_eq!(picks("/go"), vec![Pick::Goal]);
+        assert_eq!(picks("/btw"), vec![Pick::Beside]);
         assert_eq!(picks("/conv"), vec![Pick::Clear]);
         assert!(picks("/zzz").is_empty());
         assert!(named("/rev"));

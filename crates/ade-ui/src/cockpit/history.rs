@@ -39,8 +39,10 @@ impl Cockpit {
         self.read_the_prs(Arc::clone(&store), cx);
         self.pen = Some(Pen::Own(Arc::clone(&store)));
         self.store = Some(store);
+        self.lends_the_rulebook();
         self.read_unsent(cx);
         self.read_the_ports(cx);
+        self.read_the_bases(cx);
         self.hydrate_pins(cx);
         self.refresh_earlier(cx);
         for shown in self.in_use() {
@@ -96,6 +98,9 @@ impl Cockpit {
             let BusEvent::Reply(reply) = word else {
                 continue;
             };
+            if let Some(request) = reply.request_id() {
+                self.may_be_answered_again(request);
+            }
             let session = reply.session_id();
             let is_asked = |row: &&Arc<TraceEvent>| {
                 row.awaits_user() && card_of(row).map(|(number, _)| number) == reply.request_id()

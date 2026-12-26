@@ -1,3 +1,4 @@
+mod bases;
 mod checks;
 mod checks_tab;
 mod editor;
@@ -8,6 +9,7 @@ pub mod knowledge;
 mod left_behind;
 mod limits;
 mod logs;
+mod lost;
 mod model;
 mod run;
 mod worktrees;
@@ -96,6 +98,7 @@ impl ProjectView {
         let observers = [
             cx.observe(&cockpit, |this, _, cx| {
                 this.follow_knowledge(cx);
+                this.follow_to_the_copies(cx);
                 cx.notify();
             }),
             cx.observe(&sources, |_, _, cx| cx.notify()),
@@ -113,6 +116,16 @@ impl ProjectView {
             parked: HashMap::new(),
             scroll: ScrollHandle::new(),
             _observers: observers,
+        }
+    }
+
+    fn follow_to_the_copies(&mut self, cx: &mut Context<Self>) {
+        let Some(project) = self.shown(cx) else {
+            return;
+        };
+        let leads = |it: &mut Cockpit, _: &mut Context<Cockpit>| it.leads_to_copies(project);
+        if self.cockpit.update(cx, leads) {
+            self.show(ProjectTab::Worktrees, cx);
         }
     }
 
@@ -155,6 +168,7 @@ impl ProjectView {
             if let (ProjectTab::Worktrees, Some(project)) = (tab, self.shown(cx)) {
                 self.cockpit.update(cx, |cockpit, cx| {
                     cockpit.review_worktrees(project, true, cx);
+                    cockpit.looks_for_bases(project, cx);
                 });
             }
             self.look_for_scenarios(cx);
@@ -238,6 +252,7 @@ impl Render for ProjectView {
         let setup = view.setup(id).cloned().unwrap_or_default();
         self.follow(id, window, cx);
         self.follow_the_decision(cx);
+        self.follow_the_rule(window, cx);
         self.forms.run.sync(&setup.config.run, window, cx);
         self.lay_knowledge(window, cx);
         let leaf = page::leaf(&self.cockpit, cx);

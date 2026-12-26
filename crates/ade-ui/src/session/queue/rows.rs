@@ -10,7 +10,6 @@ use gpui_kit::{
 };
 
 use super::takes_messages;
-use super::when::goes_when;
 use crate::cockpit::Wait;
 use crate::fill;
 use crate::ids;
@@ -60,7 +59,7 @@ pub fn queue_row(id: ElementId, text: &str, remove: Button, cx: &App) -> Statefu
 
 pub fn queue_list(
     rows: impl IntoIterator<Item = AnyElement>,
-    waits: Option<Wait>,
+    waits: Option<&'static str>,
     send_now: Option<Button>,
     cx: &App,
 ) -> Div {
@@ -91,7 +90,7 @@ pub fn queue_list(
                         .child(say::session::queued())
                         .tooltip(move |window, cx| Tooltip::new(when).build(window, cx)),
                 )
-                .children(waits.map(|wait| div().min_w_0().truncate().child(goes_when(wait))))
+                .children(waits.map(|told| div().min_w_0().truncate().child(told)))
                 .child(div().flex_1())
                 .children(send_now),
         )
@@ -117,7 +116,7 @@ pub(in crate::session) fn queued_rows(
             .test_support()
             .into_any_element()
     });
-    let waits = view.cockpit.read(cx).waits_for(session, cx);
+    let waits = view.goes_when(session, cx);
     let send_now = send_now(view, session, cx).filter(|_| stands.is_none());
     Some(
         queue_list(rows, waits, send_now, cx)

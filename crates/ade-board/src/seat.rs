@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use ade_devices::live::Live;
+use ade_devices::live::{Area, Live};
 use ade_devices::{Before, Frame, Key, Node, Setting, Target};
 
 use crate::variant::Place;
@@ -26,6 +26,12 @@ pub enum Doing<'a> {
     },
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Covers {
+    pub private: Vec<Area>,
+    pub not_the_app: Vec<Area>,
+}
+
 pub trait Seat: Send {
     fn screen(&self) -> String;
 
@@ -44,6 +50,14 @@ pub trait Seat: Send {
     fn checked(&mut self, words: &str, passed: bool);
 
     fn still(&mut self) -> Result<Frame, String>;
+
+    fn covers(&mut self) -> Result<Covers, String> {
+        Ok(Covers::default())
+    }
+
+    fn mood(&mut self) -> String {
+        String::new()
+    }
 
     fn set(&mut self, setting: &Setting, app: &str) -> Result<Before, String>;
 

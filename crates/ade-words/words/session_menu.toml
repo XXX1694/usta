@@ -65,8 +65,8 @@ en = "The agent is still working."
 ru = "Агент ещё работает."
 
 [forgotten]
-en = "Its history leaves Usta. A copy from before an update keeps it until newer copies replace it. Claude Code's own transcript stays."
-ru = "История сессии уйдёт из Usta. В копии перед обновлением она останется, пока её не сменят новые копии. Запись самого Claude Code останется."
+en = "Its history leaves Usta. The copy from before the last update keeps it for up to 30 days, older copies go now. Claude Code's own transcript stays."
+ru = "История сессии уйдёт из Usta. В копии перед последним обновлением она останется не дольше 30 дней, старые копии удалятся сразу. Запись самого Claude Code останется."
 
 [keeps_its_files]
 with = ["slot"]

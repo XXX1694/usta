@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -6,13 +6,15 @@ use ade_core::{
     BusEvent, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask, RunWhy,
     SendWhy, SessionId, Store, TaskPlace, TaskSession,
 };
-use ade_git::{GitError, Holders, Ports};
+use ade_git::{CommitId, GitError, Holders, Ports};
 use ade_project::Approvals;
+use ade_services::{Docker, Given};
 use ade_words::Told;
 use tokio::task::spawn_blocking;
 
 use super::Word;
 use super::drive::{Drive, said};
+use crate::bases::OwnBases;
 use crate::copies::Yard;
 use crate::wire::Outfit;
 
@@ -24,12 +26,15 @@ pub(crate) struct Ready {
     branch: Option<String>,
     setup: Option<String>,
     port: Option<u16>,
+    base: Given,
     head: Option<String>,
 }
 
 #[derive(Default)]
 pub(crate) struct Copies {
     pub(super) heads: HashMap<QueueTaskId, String>,
+    pub(super) env: HashMap<PathBuf, Vec<(String, String)>>,
+    pub(super) without_a_base: HashSet<QueueTaskId>,
 }
 
 #[derive(Clone)]
@@ -39,6 +44,7 @@ struct Ground {
     project: ProjectId,
     session: SessionId,
     place: TaskPlace,
+    from: Option<CommitId>,
     before: Option<TaskSession>,
     in_use: Vec<String>,
 }
@@ -55,12 +61,13 @@ impl Ground {
         let in_use = Holders::now(self.in_use.clone());
         let equipped = match (self.place, &self.before) {
             (TaskPlace::Main, _) => return self.is_the_main_folder(),
-            (TaskPlace::NewCopy, _) => self.yard.prepares(self.session, ("", None), &in_use),
+            (TaskPlace::NewCopy, _) => self.yard.prepares(self.session, ("", self.from), &in_use),
             (TaskPlace::SameCopy(_), Some(before)) => {
                 let (Some(slot), Some(branch)) = (before.slot, before.branch.as_deref()) else {
                     return self.is_the_folder_of(before);
                 };
-                self.yard.reclaims(slot, &self.session.to_string(), branch)
+                let (own, after) = (self.session.to_string(), before.id.to_string());
+                self.yard.reclaims(slot, (&own, Some(&after)), branch)
             }
             (TaskPlace::SameCopy(_), None) => {
                 return Err(QueueReason::FolderGone);
@@ -77,6 +84,7 @@ impl Ground {
             branch: equipped.slot.branch,
             setup: self.setup(),
             port: equipped.port.map(|lent| lent.first),
+            base: equipped.base,
         })
     }
 
@@ -88,6 +96,10 @@ impl Ground {
 
     fn is_the_main_folder(&self) -> Result<Ready, QueueReason> {
         let root = self.yard.root.clone();
+        let brings = ade_git::untrusted_commands(&root);
+        if !brings.is_empty() {
+            return Err(not_ready(&GitError::Untrusted(brings)));
+        }
         if let Some(hooks) = &self.yard.hooks {
             let installed = hooks.install(&root);
             installed.map_err(|error| QueueReason::Hooks(error.to_string()))?;
@@ -98,6 +110,7 @@ impl Ground {
             branch: None,
             setup: None,
             port: None,
+            base: Given::default(),
             head: None,
         })
     }
@@ -109,6 +122,7 @@ impl Ground {
             branch: before.branch.clone(),
             setup: None,
             port: None,
+            base: Given::default(),
             head: None,
         })
     }
@@ -116,29 +130,64 @@ impl Ground {
 
 impl Drive {
     pub(super) async fn begins(&mut self, id: QueueTaskId) {
-        let news = QueueNews::Begins(SessionId::new());
+        let session = self.variants.session_of(id).unwrap_or_default();
+        let news = QueueNews::Begins(session);
         if self.moves(id, news).await.is_some() {
             self.prepares(id);
         }
     }
 
-    fn in_use(&self) -> Vec<String> {
+    pub(super) fn yard(&self, project: ProjectId) -> Option<Yard> {
+        let ports: Arc<dyn Ports> = Arc::<Store>::clone(&self.desk.store);
+        Some(Yard {
+            root: self.roots.get(&project)?.clone(),
+            home: self.outfit.as_ref()?.worktrees.clone(),
+            limit: COPIES,
+            hooks: Some(self.grounds.hooks.clone()),
+            ports: Some(ports),
+            bases: Some(self.bases_of(project)),
+        })
+    }
+
+    pub(super) fn bases_of(&self, project: ProjectId) -> OwnBases {
+        let approvals = self.grounds.approvals.clone();
+        OwnBases::of(approvals, project, Arc::new(Docker::locate))
+    }
+
+    pub(super) async fn knows_the_bases(&mut self) {
+        let sessions = self.sessions.values().filter(|it| it.slot.is_some());
+        let copies = sessions.filter_map(|session| {
+            let project = session.project_id?;
+            let root = self.roots.get(&project)?.clone();
+            Some((self.bases_of(project), root, session.project_root.clone()))
+        });
+        let copies: Vec<_> = copies.collect();
+        let read = spawn_blocking(move || {
+            let known = copies.into_iter().map(|(bases, root, copy)| {
+                let env = bases.known_to(&root, &copy).env;
+                (copy, env)
+            });
+            known.filter(|(_, env)| !env.is_empty()).collect()
+        });
+        self.copies.env = read.await.unwrap_or_default();
+    }
+
+    pub(super) fn in_use(&self) -> Vec<String> {
         let sessions = self.sessions.values().filter(|session| session.is_active());
         let of_tasks = self.tasks.iter().filter(|task| task.holds_its_copy());
         let of_tasks = of_tasks.filter_map(|task| task.session_id);
         let seated = self.desk.seats.live().into_iter();
         let seated = seated.filter_map(|seat| seat.session());
         let all = sessions.map(|session| session.id).chain(of_tasks);
-        all.chain(seated).map(|id| id.to_string()).collect()
+        let all = all.chain(seated).chain(self.variants.holds());
+        all.map(|id| id.to_string()).collect()
     }
 
     pub(super) fn prepares(&mut self, id: QueueTaskId) {
         let Some(task) = self.task(id) else {
             return;
         };
-        let root = self.roots.get(&task.project_id);
-        let (Some(session), Some(root), Some(outfit)) = (task.session_id, root, &self.outfit)
-        else {
+        let (Some(session), Some(yard)) = (task.session_id, self.yard(task.project_id)) else {
             let gone = Err(QueueReason::FolderGone);
             let _ = self.own.send(Word::Ready(id, gone));
             return;
@@ -147,15 +196,9 @@ impl Drive {
             TaskPlace::SameCopy(owner) => self.task(owner).and_then(|owner| owner.session_id),
             TaskPlace::NewCopy | TaskPlace::Main => None,
         };
-        let ports: Arc<dyn Ports> = Arc::<Store>::clone(&self.desk.store);
         let ground = Ground {
-            yard: Yard {
-                root: root.clone(),
-                home: outfit.worktrees.clone(),
-                limit: COPIES,
-                hooks: Some(self.grounds.hooks.clone()),
-                ports: Some(ports),
-            },
+            yard,
+            from: self.variants.base_of(id),
             approvals: self.grounds.approvals.clone(),
             project: task.project_id,
             session,
@@ -171,13 +214,16 @@ impl Drive {
         });
     }
 
-    fn session_of(task: &QueuedTask, id: SessionId, ready: &Ready) -> TaskSession {
+    fn session_of(&self, task: &QueuedTask, id: SessionId, ready: &Ready) -> TaskSession {
+        let phone = self.outfit.as_ref().map(|outfit| &outfit.phone);
+        let on_the_phone = phone.and_then(|phone| phone.for_a_task(task.phone));
         let mut session = TaskSession::new("", "", &ready.root)
             .with_id(id)
             .with_project(task.project_id)
             .with_permission_mode(task.mode)
             .with_model(task.model.alias())
-            .with_effort(task.effort);
+            .with_effort(task.effort)
+            .wanting_the_phone(on_the_phone);
         session.waits_with(&task.text);
         session.slot = ready.slot;
         session.branch.clone_from(&ready.branch);
@@ -197,10 +243,19 @@ impl Drive {
         if let Some(port) = ready.port {
             self.ports.insert(ready.root.clone(), port);
         }
+        if !ready.base.troubles.is_empty() {
+            let count = ready.base.troubles.len();
+            tracing::warn!(count, "a worktree has no base of its own");
+            self.copies.without_a_base.insert(id);
+        }
+        self.copies
+            .env
+            .insert(ready.root.clone(), ready.base.env.clone());
         if let Some(head) = ready.head.clone() {
             self.copies.heads.insert(id, head);
         }
-        let session = Arc::new(Self::session_of(&task, session, &ready));
+        let session = Arc::new(self.session_of(&task, session, &ready));
+        self.notes_that_the_phone_is_away(&task, session.id);
         self.desk
             .bus
             .publish(BusEvent::Session(Arc::clone(&session)));

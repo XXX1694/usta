@@ -1,0 +1,103 @@
+[make_it_a_rule]
+en = "Make it a rule"
+ru = "Сделать правилом"
+
+[a_rule_of_the_project]
+en = "A rule of this project"
+ru = "Правило проекта"
+
+[looks_like_a_rule]
+en = "This looks like a rule. Save it?"
+ru = "Похоже на правило. Сохранить?"
+
+[you_said]
+with = ["words"]
+en = "You said: {words}"
+ru = "Вы сказали: {words}"
+
+[for_every_file]
+en = "For every session"
+ru = "Для всех сессий"
+
+[only_for]
+with = ["files"]
+en = "Only with {files}"
+ru = "Только вместе с {files}"
+
+[every_file]
+en = "Every file, or *.g.dart, src/**"
+ru = "Все файлы или *.g.dart, src/**"
+
+[text_of_the_rule]
+en = "Rule"
+ru = "Правило"
+
+[its_files]
+en = "Files"
+ru = "Файлы"
+
+[stands_already]
+with = ["place", "line"]
+en = "It stands already in {place}: “{line}”"
+ru = "Такое уже есть в {place}: «{line}»"
+
+[quarrels_with]
+with = ["place", "line"]
+en = "It quarrels with {place}: “{line}”"
+ru = "Спорит с {place}: «{line}»"
+
+[open_the_old]
+en = "Open the old one"
+ru = "Открыть старое"
+
+[change_the_old]
+en = "Change the old one"
+ru = "Изменить старое"
+
+[edit]
+en = "Edit"
+ru = "Изменить"
+
+[no]
+en = "No"
+ru = "Нет"
+
+[kept]
+en = "The rule is saved."
+ru = "Правило сохранено."
+
+[who_reads_it]
+en = "New sessions in the project folder read it, those in their own copy read it after a commit."
+ru = "Новые сессии в папке проекта его прочтут, в копиях — после коммита."
+
+[open]
+en = "Open"
+ru = "Открыть"
+
+[needs_words]
+en = "A rule needs words"
+ru = "Правилу нужны слова"
+
+[too_long]
+with = ["most", "n"]
+en = "The rule is longer than {most} characters, it has {n}. Shorten it."
+ru = "Правило длиннее {most} знаков, сейчас их {n}. Сократите его."
+
+[not_kept]
+with = ["why"]
+en = "Not saved: {why}"
+ru = "Не сохранено: {why}"
+
+[not_deleted]
+with = ["why"]
+en = "Not deleted: {why}"
+ru = "Не удалено: {why}"
+
+[delete_the_rule]
+with = ["name"]
+en = "Delete the rule {name}?"
+ru = "Удалить правило {name}?"
+
+[file_goes_to_the_trash]
+en = "The file goes to the Trash. Running sessions still remember it."
+ru = "Файл уйдёт в Корзину. Работающие сессии его ещё помнят."

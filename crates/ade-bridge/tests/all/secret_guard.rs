@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use ade_core::{BusEvent, TracePayload};
 use serde_json::{Value, json};
 
 use crate::checkpoints::repository;
@@ -93,4 +94,53 @@ async fn an_agent_that_commits_the_env_asks_first() {
     assert_eq!(beside, None, "the folder beside holds no secret");
     let everything = there(everything);
     assert!(asked(&rig, elsewhere.path(), &everything).await.is_some());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_card_names_the_private_file_and_not_what_is_in_it() {
+    let mut rig = rig().await;
+    let folder = repository();
+    std::fs::create_dir(folder.path().join("web")).unwrap();
+    std::fs::write(folder.path().join("web/.env"), "KEY=USTA_LEAK_7f3a9c\n").unwrap();
+    for (command, named) in [
+        ("git add -A && git commit -m 'Add a cart'", Some("web/.env")),
+        ("git status", None),
+    ] {
+        let body = json!({
+            "hook_event_name": "PermissionRequest",
+            "session_id": "6020c294-1a2b-4c3d-8e9f-001122334455",
+            "cwd": folder.path(),
+            "tool_name": "Bash",
+            "tool_input": { "command": command },
+            "permission_suggestions": [],
+        });
+        let (port, token) = (rig.bridge.port().unwrap(), rig.bridge.token());
+        let (session, body) = (rig.session.id.to_string(), body.to_string());
+        let answer = tokio::spawn(async move {
+            let path = "/ask/PermissionRequest";
+            post(port, path, Some(&token), Some(&session), &body).await
+        });
+        let payload = rig
+            .until("the card of the commit", |event| match event {
+                BusEvent::Trace(row) => match &row.payload {
+                    TracePayload::Permission { detail, .. } if detail.contains(command) => {
+                        Some(row.payload.clone())
+                    }
+                    _ => None,
+                },
+                _ => None,
+            })
+            .await;
+        let TracePayload::Permission { asked, .. } = &payload else {
+            unreachable!("a card was waited for");
+        };
+        let wish = asked
+            .as_ref()
+            .and_then(|asked| asked.wish.as_ref())
+            .unwrap();
+        assert_eq!(wish.private(), named, "{command}");
+        assert_eq!(wish.may_be_allowed_beside_the_chat(), named.is_none());
+        assert!(!format!("{payload:?}").contains("USTA_LEAK"));
+        answer.abort();
+    }
 }

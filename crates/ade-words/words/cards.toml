@@ -109,6 +109,10 @@ ru = "Отказано"
 en = "Cancelled"
 ru = "Отменено"
 
+[not_asked]
+en = "Did not ask"
+ru = "Не спросил"
+
 [the_agent]
 en = "The agent"
 ru = "Агент"

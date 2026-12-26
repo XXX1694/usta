@@ -1,4 +1,4 @@
-use ade_core::{EventId, TraceEvent};
+use ade_core::{Ability, EventId, TraceEvent};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TextSelection;
@@ -11,8 +11,10 @@ use gpui_kit::{
 };
 
 use super::SessionView;
+use super::apart::apart;
 use super::back;
 use super::items::body_of;
+use crate::closed::Part;
 use crate::fill;
 use crate::ids;
 use crate::tokens::{Type, inner_ring, size, space};
@@ -20,8 +22,8 @@ use crate::widgets::{ROW_GROUP, inline_icon};
 use crate::words::Words as _;
 
 impl SessionView {
-    fn is_led_to(&self, message: EventId, window: &Window) -> bool {
-        let signs = [&self.pencil, &self.way_back];
+    pub(super) fn is_led_to(&self, message: EventId, window: &Window) -> bool {
+        let signs = [&self.pencil, &self.way_back, &self.rules.sign];
         let is_on_a_sign = signs.iter().any(|sign| sign.is_focused(window));
         self.rings(message, window) || (is_on_a_sign && self.walk.is_here(message.into()))
     }
@@ -63,16 +65,15 @@ pub(super) fn beside_the_hour(
         return hour;
     }
     let is_led = view.is_led_to(event.id, window);
-    let takes_its_place = !view.sheet().annotated();
     let way_back = back::sign(view, event, is_led, cx);
+    let takes_its_place = !view.sheet().annotated() || way_back.is_some();
     let acts = [pencil(view, event.id, window, cx)];
     let acts = h_flex()
         .absolute()
         .top_0()
         .h(size::CHAPTER_LINE)
-        .gap(space::S0_5)
         .map(|acts| match takes_its_place {
-            true => acts.right_0(),
+            true => acts.right(-space::S0_5),
             false => acts.right_full().pr(space::S1),
         })
         .when(!is_led, |acts| acts.invisible())
@@ -113,13 +114,20 @@ pub(super) fn strip(
         .child(inline_icon(IconName::Pencil))
         .child(div().flex_1().min_w_0().truncate().child(told.clone()))
         .child(leaves);
+    let is_a_guest = view
+        .shown
+        .is_some_and(|session| view.cockpit.read(cx).is_a_guest(session));
+    let stays = match is_a_guest {
+        true => say::guests::it_remembers_the_earlier(),
+        false => say::editing::earlier_one_stays(),
+    };
     let earlier = (!is_the_last).then(|| {
         div()
             .id(ids::COMPOSER_CHANGING_EARLIER)
             .pb(space::S1)
             .type_note()
             .text_color(fill::idle(cx))
-            .child(say::editing::earlier_one_stays())
+            .child(stays)
             .test_support()
     });
     let strip = v_flex()
@@ -146,6 +154,7 @@ pub(super) fn menu(
         let selected = TextSelection::selected_text(window, cx);
         let selected = Some(selected.trim().to_owned()).filter(|text| !text.is_empty());
         let piece = selected.clone().unwrap_or_default();
+        let said = piece.clone();
         let menu = match selected {
             Some(selected) => menu.item(copies(say::editing::copy_selected(), selected)),
             None => menu,
@@ -161,6 +170,16 @@ pub(super) fn menu(
         let changes = PopupMenuItem::new(say::editing::change()).on_click(move |_, window, cx| {
             its.update(cx, |view, cx| view.changes_a_message(message, window, cx));
         });
+        let maker = view.clone();
+        let piece = said.clone();
+        let is_kept = Part::Rules.is_open() && view.read(cx).shown_can(Ability::KeepsRules, cx);
+        let ruled = is_kept.then(|| {
+            PopupMenuItem::new(say::rule::make_it_a_rule()).on_click(move |_, window, cx| {
+                maker.update(cx, |view, cx| {
+                    view.makes_a_rule(message, &piece, window, cx)
+                });
+            })
+        });
         let goes_back = view.read(cx).names_the_return(message, cx).map(|label| {
             let view = view.clone();
             PopupMenuItem::new(label).on_click(move |_, window, cx| {
@@ -172,9 +191,16 @@ pub(super) fn menu(
             .separator()
             .item(changes)
             .item(keeps);
-        match goes_back {
+        let menu = match ruled {
+            Some(ruled) => menu.item(ruled),
+            None => menu,
+        };
+        let menu = match goes_back {
             Some(goes_back) => menu.item(goes_back),
             None => menu,
-        }
+        };
+        apart(&view, message, cx)
+            .into_iter()
+            .fold(menu, PopupMenu::item)
     }
 }

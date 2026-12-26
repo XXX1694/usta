@@ -22,6 +22,7 @@ fn a_card_answered_out_of_sight_is_let_go(cx: &mut TestAppContext) {
             detail: "rm -r build".to_owned(),
             asked: None,
             decision: None,
+            settled: None,
         });
     events.push(BusEvent::Trace(Arc::new(card.clone())));
     feed(&shell, cx, events);

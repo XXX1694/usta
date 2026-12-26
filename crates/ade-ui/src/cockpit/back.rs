@@ -45,6 +45,24 @@ pub(super) struct Backs {
 }
 
 impl Backs {
+    fn ids_of(&self, session: SessionId) -> Vec<String> {
+        let known = self.known.get(&session).into_iter();
+        let points = known.flat_map(|known| &known.points);
+        points.map(|point| point.id.clone()).collect()
+    }
+
+    fn learns(&mut self, session: SessionId, mut read: Known, before: &[String]) {
+        let known = self.known.remove(&session).unwrap_or_default();
+        let is_read = |point: &Checkpoint| read.points.iter().any(|it| it.id == point.id);
+        let came_meanwhile = |point: &Checkpoint| !before.contains(&point.id) && !is_read(point);
+        let points = known.points.into_iter();
+        let late: Vec<Checkpoint> = points.filter(came_meanwhile).collect();
+        read.has_no_git &= late.is_empty();
+        read.points.extend(late);
+        read.points.sort_by_key(|point| point.taken_at);
+        self.known.insert(session, read);
+    }
+
     pub(super) fn forget(&mut self, session: SessionId) {
         self.known.remove(&session);
         self.stands.remove(&session);
@@ -89,6 +107,26 @@ impl Cockpit {
         })
     }
 
+    pub(super) fn points_before_messages(&self, session: SessionId) -> usize {
+        let known = self.backs.known.get(&session);
+        let points = known.into_iter().flat_map(|known| &known.points);
+        points
+            .filter(|point| point.moment == Moment::Before)
+            .count()
+    }
+
+    pub(super) fn shares_its_folder(&self, session: SessionId) -> bool {
+        let Some(own) = self.state.session(session) else {
+            return false;
+        };
+        let mut sessions = self.state.sessions().iter();
+        sessions.any(|other| {
+            other.id != session
+                && other.project_root == own.project_root
+                && other.updated_at > own.created_at
+        })
+    }
+
     pub fn messages_to_go_back_to(&self, session: SessionId) -> Vec<(Checkpoint, String)> {
         let items = self
             .state
@@ -111,6 +149,7 @@ impl Cockpit {
             return;
         };
         let folder = known.project_root.clone();
+        let before = self.backs.ids_of(session);
         let read =
             cx.background_spawn(
                 async move { Checkpoints::of(&folder, &session.to_string())?.list() },
@@ -131,7 +170,7 @@ impl Cockpit {
                 }
             };
             this.update(cx, |this, cx| {
-                this.backs.known.insert(session, known);
+                this.backs.learns(session, known, &before);
                 cx.notify();
             })
             .ok();

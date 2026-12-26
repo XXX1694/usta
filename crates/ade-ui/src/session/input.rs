@@ -1,28 +1,27 @@
 use std::path::PathBuf;
 
+use ade_core::SessionId;
 use ade_core::enclosed::{self, Opened};
-use ade_core::{AgentKind, SessionId};
 use ade_words as say;
 use gpui_kit::{App, Context, Focusable as _, PathPromptOptions, Window};
 
 use super::SessionView;
 use crate::layout_memory;
-use crate::status::agent_name;
 
-pub(super) fn placeholder(agent: AgentKind, goal: bool, card: bool) -> String {
+pub(super) fn placeholder(agent: &str, goal: bool, card: bool) -> String {
     if card {
         say::composer::answer_above_first().to_owned()
     } else if goal {
         say::composer::what_done_means().to_owned()
     } else {
-        say::composer::write_to(agent_name(agent))
+        say::composer::write_to(agent)
     }
 }
 
 impl SessionView {
     pub(super) fn sync_placeholder(
         &mut self,
-        agent: AgentKind,
+        agent: &str,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -62,7 +61,8 @@ impl SessionView {
             self.send_goal(window, cx);
             return;
         }
-        if self.sends_when_it_is_here(now, window, cx) {
+        let is_kept = self.takes_a_side_question(window, cx);
+        if is_kept || self.sends_when_it_is_here(now, window, cx) {
             return;
         }
         let text = self.message(cx);
@@ -185,7 +185,9 @@ impl SessionView {
                 continue;
             }
             self.put_files(session, &files, window, cx);
-            words.push(said);
+            if !said.is_empty() {
+                words.push(said);
+            }
         }
         let is_shown = self.shown == Some(session);
         if words.is_empty() {

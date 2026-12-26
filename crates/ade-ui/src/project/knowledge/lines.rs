@@ -8,7 +8,7 @@ use ade_words as say;
 use ade_words::figures::grouped;
 
 use super::line::{Act, Fold, Line, Opens, Removal, Section};
-use super::{decided, told};
+use super::{decided, rule, told};
 use crate::cockpit::{KeptDecision, Looked};
 
 const MOST_CLASHES: usize = 5;
@@ -301,7 +301,9 @@ fn of_a_source(looked: &Looked, source: &Source, section: Section) -> Line {
         note: told::not_loaded(source),
         is_missing: matches!(source.loads, Loads::Not(_)),
         hint,
-        removal: kit.map(|(kind, name)| Removal::Kit(kind, name)),
+        removal: kit
+            .map(|(kind, name)| Removal::Kit(kind, name))
+            .or_else(|| rule::removal(source, &looked.places.root)),
         ..Line::new(
             format!("source-{section:?}-{}", source.name),
             section,

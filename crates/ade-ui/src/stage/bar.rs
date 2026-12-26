@@ -144,6 +144,7 @@ fn plays(part: &str, chat: &TaskSession, shell: &Entity<Shell>, cx: &mut App) {
                     line: 42,
                     column: 7,
                 }),
+                mode: None,
             };
             let bar = shell.read(cx).bar().clone();
             bar.update(cx, |bar, cx| bar.reads(Some(reading), cx));

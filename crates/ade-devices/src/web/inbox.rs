@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
@@ -41,10 +42,30 @@ pub(crate) struct Inbox {
     pub dialog: Option<Dialog>,
     requests: HashMap<String, String>,
     unimportant: HashSet<String>,
+    under_way: HashSet<String>,
+    last_traffic: Option<Instant>,
 }
 
 impl Inbox {
+    pub(crate) fn is_quiet_for(&self, long: Duration) -> bool {
+        let last = self.last_traffic;
+        self.under_way.is_empty() && last.is_none_or(|last| last.elapsed() >= long)
+    }
+
+    fn traffic(&mut self, method: &str, params: &Value) {
+        let request = text(&params["requestId"]);
+        match method {
+            "Network.requestWillBeSent" => drop(self.under_way.insert(request)),
+            "Network.loadingFinished" | "Network.loadingFailed" => {
+                self.under_way.remove(&request);
+            }
+            _ => return,
+        }
+        self.last_traffic = Some(Instant::now());
+    }
+
     pub(crate) fn take_in(&mut self, method: &str, params: &Value) {
+        self.traffic(method, params);
         match method {
             "Runtime.consoleAPICalled" => self.console(params),
             "Runtime.exceptionThrown" => self.exception(params),

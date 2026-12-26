@@ -227,7 +227,9 @@ impl SessionView {
                 .waits
                 .set(self.cockpit.read(cx).waits_for(session, cx));
         }
-        let when = given.waits.get().map(|wait| say::capital(&goes_when(wait)));
+        let is_a_guest = self.cockpit.read(cx).is_a_guest(session);
+        let when = given.waits.get();
+        let when = when.map(|wait| say::capital(&goes_when(wait, is_a_guest)));
         let waits = given.message.filter(|_| given.went.is_none());
         let removes = waits.map(|id| {
             Button::new(ids::queued_remove(session, id))

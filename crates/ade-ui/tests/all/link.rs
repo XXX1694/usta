@@ -48,6 +48,7 @@ fn permission(session: &TaskSession, decision: Option<PermissionDecision>) -> Tr
         detail: "rm -r build".to_owned(),
         asked: None,
         decision,
+        settled: None,
     }
 }
 
@@ -224,6 +225,7 @@ fn a_question_without_choices_only_points_to_the_terminal(cx: &mut TestAppContex
             options: Vec::new(),
             answer: None,
             about: Vec::new(),
+            settled: None,
         },
     );
     let card_id = card.id;

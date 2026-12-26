@@ -21,7 +21,7 @@ pub enum Token {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Open {
+pub enum Open {
     #[default]
     Nothing,
     Comment(&'static str),
@@ -32,6 +32,7 @@ pub struct Lexer {
     lang: Lang,
     spec: &'static Spec,
     open: Open,
+    runs_on: bool,
 }
 
 pub type Spans = Vec<(Range<usize>, Token)>;
@@ -67,14 +68,28 @@ impl Line<'_> {
 
 impl Lexer {
     pub fn new(lang: Lang) -> Self {
+        Self::after(lang, Open::Nothing)
+    }
+
+    pub fn after(lang: Lang, open: Open) -> Self {
         Self {
             lang,
             spec: lang.spec(),
-            open: Open::Nothing,
+            open,
+            runs_on: false,
         }
     }
 
+    pub fn open(&self) -> Open {
+        self.open
+    }
+
+    pub(super) fn runs_on(&self) -> bool {
+        self.runs_on
+    }
+
     pub fn line(&mut self, text: &str) -> Spans {
+        self.runs_on = false;
         if self.lang == Lang::Diff {
             return diff_line(text);
         }
@@ -114,6 +129,7 @@ impl Lexer {
             }
             None => {
                 line.push(line.text.len(), token);
+                self.runs_on = true;
                 false
             }
         }
@@ -125,6 +141,7 @@ impl Lexer {
             Some(found) => line.push(start + found + close.len(), token),
             None => {
                 line.push(line.text.len(), token);
+                self.runs_on = true;
                 self.open = match token {
                     Token::Comment => Open::Comment(close),
                     _ => Open::Text(close),
@@ -151,6 +168,7 @@ impl Lexer {
                     .is_none_or(char::is_whitespace))
         {
             line.push(line.text.len(), Token::Comment);
+            self.runs_on = true;
             return false;
         }
         if let Some((open, close)) = spec.block_comment
@@ -220,6 +238,7 @@ impl Lexer {
     fn quoted(&mut self, line: &mut Line<'_>, quote: char) {
         let mut end = line.text.len();
         let mut escaped = false;
+        self.runs_on = true;
         for (offset, c) in line.text[line.at + quote.len_utf8()..].char_indices() {
             if escaped {
                 escaped = false;
@@ -227,6 +246,7 @@ impl Lexer {
                 escaped = true;
             } else if c == quote {
                 end = line.at + quote.len_utf8() + offset + c.len_utf8();
+                self.runs_on = false;
                 break;
             }
         }

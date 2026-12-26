@@ -1,0 +1,2 @@
+# scene rule
+wait 900

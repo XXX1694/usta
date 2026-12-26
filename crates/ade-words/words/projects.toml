@@ -19,8 +19,8 @@ en = "Remove project"
 ru = "Убрать проект"
 
 [its_sessions_and_their]
-en = "Its sessions and their history leave Usta. A copy from before an update keeps them until newer copies replace it. The files on disk stay."
-ru = "Его сессии и их история уйдут из Usta. Копия, сделанная перед обновлением, хранит их, пока её не сменят новые. Файлы на диске останутся."
+en = "Its sessions and their history leave Usta. The copy from before the last update keeps them for up to 30 days, older copies go now. The files on disk stay."
+ru = "Его сессии и их история уйдут из Usta. Копия перед последним обновлением хранит их не дольше 30 дней, старые копии удалятся сразу. Файлы на диске останутся."
 
 [it_is_here]
 en = "It is here"

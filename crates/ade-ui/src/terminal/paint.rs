@@ -1,4 +1,4 @@
-use ade_terminal::{Cursor, CursorShape, Rgb, Snapshot, Span, Style};
+use ade_terminal::{Cursor, CursorShape, Rgb, RowRange, Snapshot, Span, Style};
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{
     App, BorderStyle, Bounds, Font, FontFeatures, Hsla, PaintQuad, Pixels, Point, ShapedLine,
@@ -51,6 +51,7 @@ pub(super) struct Scene<'a> {
     pub focused: bool,
     pub marked: &'a str,
     pub selection: Hsla,
+    pub underlined: &'a [RowRange],
 }
 
 #[derive(Default)]
@@ -96,6 +97,9 @@ impl Frame {
                 scene.selection,
             ));
         }
+        for range in scene.underlined {
+            base.quads.push(scene.underline(*range));
+        }
         let top = scene
             .snapshot
             .cursor
@@ -138,6 +142,14 @@ impl Scene<'_> {
             self.at(row, column),
             size(cell.width * count as f32, cell.height),
         )
+    }
+
+    fn underline(&self, range: RowRange) -> PaintQuad {
+        let cells = range.end.saturating_sub(range.start);
+        let mut line = self.cells(range.row, range.start, cells);
+        line.origin.y += line.size.height - layout::HAIRLINE;
+        line.size.height = layout::HAIRLINE;
+        fill(line, hsla(self.snapshot.foreground))
     }
 
     fn shape(

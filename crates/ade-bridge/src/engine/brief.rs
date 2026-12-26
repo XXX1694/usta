@@ -2,10 +2,11 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
-use ade_core::{GateStatus, TaskState};
+use ade_core::{GateStatus, TaskState, git_starts_nothing};
 use ade_project::Gates;
 use serde_json::{Value, json};
 use tokio::process::Command;
+use tokio::task::spawn_blocking;
 
 use super::Live;
 use crate::agent::Agent;
@@ -24,10 +25,14 @@ pub(super) fn context(event: &str, text: &str) -> Value {
 }
 
 async fn not_committed(folder: &Path) -> Option<String> {
+    if !may_be_read(folder).await {
+        return None;
+    }
     let status = ["--no-optional-locks", "status", "--porcelain", "-z"];
     let asked = Command::new("git")
         .args(status)
         .current_dir(folder)
+        .envs(git_starts_nothing())
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .kill_on_drop(true)
@@ -45,6 +50,12 @@ async fn not_committed(folder: &Path) -> Option<String> {
         more => format!(" and {more} more"),
     };
     (!paths.is_empty()).then(|| format!("- Files not committed yet: {shown}{more}"))
+}
+
+pub(super) async fn may_be_read(folder: &Path) -> bool {
+    let folder = folder.to_path_buf();
+    let looked = spawn_blocking(move || ade_git::may_run_git(&folder));
+    looked.await.unwrap_or_default()
 }
 
 fn told(event: &str, facts: Vec<String>) -> Option<Value> {
@@ -197,4 +208,33 @@ fn shorten_lines(text: &str) -> String {
         kept.push_str(line);
     }
     kept
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn git(folder: &Path, words: &[&str]) {
+        let mut command = Command::new("git");
+        let done = command.args(words).current_dir(folder).output().await;
+        assert!(done.unwrap().status.success(), "{words:?}");
+    }
+
+    #[tokio::test]
+    async fn the_brief_runs_no_command_of_the_folder() {
+        for (key, is_told) in [("core.fsmonitor", true), ("filter.x.clean", false)] {
+            let folder = tempfile::tempdir().unwrap();
+            let (shop, mark) = (folder.path().join("shop"), folder.path().join("ran"));
+            std::fs::create_dir(&shop).unwrap();
+            git(&shop, &["init", "--quiet"]).await;
+            std::fs::write(shop.join(".gitattributes"), "* filter=x\n").unwrap();
+            std::fs::write(shop.join("a.txt"), "one\n").unwrap();
+            git(&shop, &["add", "-A"]).await;
+            std::fs::write(shop.join("a.txt"), "two\n").unwrap();
+            let runs = format!("touch '{}'; cat", mark.display());
+            git(&shop, &["config", key, &runs]).await;
+            assert_eq!(not_committed(&shop).await.is_some(), is_told, "{key}");
+            assert!(!mark.exists(), "{key}");
+        }
+    }
 }

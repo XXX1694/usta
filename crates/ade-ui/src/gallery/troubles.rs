@@ -93,6 +93,7 @@ fn sample(at: usize, trouble: &Trouble, is_open: bool, cx: &App) -> AnyElement {
         answers: [main, also, details, copy].into_iter().flatten().collect(),
         raw: trouble.said.clone().filter(|_| is_open),
         command: (acts.main == Some(Act::SignIn)).then(|| "claude auth login".into()),
+        to_copy: None,
     };
     face(shown, Sheet::Plain, cx)
 }
@@ -112,6 +113,7 @@ fn question(at: usize, greeting: Greeting, is_open: bool, cx: &App) -> AnyElemen
         answers: vec![main.into_any_element()],
         raw: None,
         command: None,
+        to_copy: None,
     };
     face(shown, Sheet::Plain, cx)
 }

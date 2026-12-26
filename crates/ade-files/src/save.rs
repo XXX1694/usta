@@ -19,7 +19,7 @@ mod turn;
 
 pub(crate) use exchange::{fresh_name, is_a_fresh_name, remove};
 pub(crate) use in_place::overwrite;
-pub(crate) use system::forget_rules;
+pub(crate) use system::{forget_rules, settle};
 
 const QUIET: Duration = Duration::from_millis(15);
 const LONGEST_WAIT: u32 = 12;

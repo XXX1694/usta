@@ -2,7 +2,7 @@ use std::fs;
 
 use crate::support;
 use crate::support::Repo;
-use ade_git::{ChangeKind, DiffLine, FileDiff, LineKind, changes};
+use ade_git::{ChangeKind, DiffLine, FileDiff, LineKind, changes, committed_bytes};
 
 fn only(repo: &Repo) -> FileDiff {
     let mut found = changes(&repo.root).unwrap();
@@ -342,4 +342,16 @@ fn staged_and_unstaged_edits_form_one_diff_against_the_last_commit() {
     );
     assert_eq!(found[1].old_path.as_deref(), Some("was.txt"));
     assert_eq!(headers(&found[0]), git_headers(&repo, "mixed.txt"));
+}
+
+#[test]
+fn the_earlier_bytes_of_a_file_are_read_from_the_last_commit() {
+    let repo = Repo::new();
+    fs::write(repo.root.join("a.png"), b"\0first").unwrap();
+    repo.commit_all("a picture");
+    fs::write(repo.root.join("a.png"), b"\0second").unwrap();
+    let read = |path: &str, at_most: u64| committed_bytes(&repo.root, path, at_most).unwrap();
+    assert_eq!(read("a.png", 100).as_deref(), Some(&b"\0first"[..]));
+    assert_eq!(read("a.png", 3), None, "too large to look at");
+    assert_eq!(read("none.png", 100), None);
 }

@@ -1,0 +1,897 @@
+[chat]
+en = "Chat"
+ru = "Чат"
+
+[edit_here]
+en = "Edit here"
+ru = "Править здесь"
+
+[no_open_files]
+en = "No open files"
+ru = "Открытых файлов нет"
+
+[open_file_dots]
+en = "Open file…"
+ru = "Открыть файл…"
+
+[save_question]
+with = ["name"]
+en = "Save the changes in {name}?"
+ru = "Сохранить правки в {name}?"
+
+[save_files_question]
+with = ["n: count"]
+en = { one = "Save the changes in {n} file?", other = "Save the changes in {n} files?" }
+ru = { one = "Сохранить правки в {n} файле?", few = "Сохранить правки в {n} файлах?", many = "Сохранить правки в {n} файлах?" }
+
+[lost_unless_saved]
+en = "Otherwise this text is lost."
+ru = "Иначе этот текст пропадёт."
+
+[save]
+en = "Save"
+ru = "Сохранить"
+
+[do_not_save]
+en = "Don't save"
+ru = "Не сохранять"
+
+[spoken]
+with = ["name"]
+en = "Code, {name}"
+ru = "Код, {name}"
+
+[tab_unsaved]
+with = ["name"]
+en = "{name}, not saved"
+ru = "{name}, не сохранено"
+
+[not_there]
+with = ["name"]
+en = "{name} is not here."
+ru = "Файла {name} здесь нет."
+
+[not_readable]
+en = "This file cannot be read."
+ru = "Этот файл не читается."
+
+[disk_full]
+en = "Not saved: the disk is full. Your text is here."
+ru = "Не сохранено: на диске нет места. Ваш текст здесь."
+
+[write_failed]
+en = "Not saved: the file could not be written. Your text is here."
+ru = "Не сохранено: файл не записался. Ваш текст здесь."
+
+[changed_there]
+en = "Not saved: the same lines changed on disk. Your text is here."
+ru = "Не сохранено: те же строки изменились на диске. Ваш текст здесь."
+
+[locked_since]
+en = "Not saved: the file is locked. Your text is here."
+ru = "Не сохранено: файл защищён. Ваш текст здесь."
+
+[no_access_since]
+en = "Not saved: no access to the file. Your text is here."
+ru = "Не сохранено: нет доступа к файлу. Ваш текст здесь."
+
+[gone]
+en = "The file is no longer on disk. Your text is still here."
+ru = "Файла больше нет на диске. Ваш текст ещё здесь."
+
+[create_again]
+en = "Create it again"
+ru = "Создать заново"
+
+[left_unsaved]
+en = "Not saved yet."
+ru = "Ещё не сохранено."
+
+[discard]
+en = "Discard"
+ru = "Выбросить"
+
+[not_utf8]
+with = ["name"]
+en = "{name}, read only. Usta writes UTF-8 only."
+ru = "{name}, только чтение. Usta пишет только в UTF-8."
+
+[no_access]
+en = "You may not write to this file."
+ru = "В этот файл нельзя писать: нет доступа."
+
+[locked]
+en = "This file is locked, read only."
+ru = "Файл защищён, только чтение."
+
+[too_large]
+with = ["size"]
+en = "{size}, too large to edit here."
+ru = "{size}, править здесь нельзя."
+
+[not_text]
+en = "This is not text."
+ru = "Это не текст."
+
+[private_file]
+en = "A private file. Unsaved text lives only until you close it."
+ru = "Секретный файл. Несохранённое живёт, пока он открыт."
+
+[open_in_dots]
+en = "Open in…"
+ru = "Открыть в…"
+
+[more_reasons]
+with = ["n"]
+en = "{n} more"
+ru = "ещё {n}"
+
+[he_joined]
+with = ["n: count", "who"]
+en = { one = "{who} changed {n} other place here. Your edits are intact.", other = "{who} changed {n} other places here. Your edits are intact." }
+ru = { one = "{who} изменил здесь {n} другое место. Ваши правки целы.", few = "{who} изменил здесь {n} других места. Ваши правки целы.", many = "{who} изменил здесь {n} других мест. Ваши правки целы." }
+
+[the_disk_joined]
+with = ["n: count"]
+en = { one = "{n} other place changed on disk. Your edits are intact.", other = "{n} other places changed on disk. Your edits are intact." }
+ru = { one = "На диске изменилось {n} другое место. Ваши правки целы.", few = "На диске изменились {n} других места. Ваши правки целы.", many = "На диске изменилось {n} других мест. Ваши правки целы." }
+
+[show]
+en = "Show"
+ru = "Показать"
+
+[take_back]
+en = "Undo"
+ru = "Отменить"
+
+[he_changed_the_same]
+with = ["who"]
+en = "{who} changed the same lines. Your text is untouched."
+ru = "{who} изменил те же строки. Ваш текст не тронут."
+
+[the_same_changed]
+en = "The same lines changed on disk. Your text is untouched."
+ru = "На диске изменились те же строки. Ваш текст не тронут."
+
+[he_changed_a_large_file]
+with = ["who"]
+en = "{who} changed this large file too."
+ru = "{who} тоже изменил этот большой файл."
+
+[a_large_file_changed]
+en = "This large file changed on disk too."
+ru = "Этот большой файл изменился и на диске."
+
+[choose_first]
+with = ["n: count"]
+en = { one = "Not saved: choose in {n} place first.", other = "Not saved: choose in {n} places first." }
+ru = { one = "Не сохранено: сначала выберите в {n} месте.", few = "Не сохранено: сначала выберите в {n} местах.", many = "Не сохранено: сначала выберите в {n} местах." }
+
+[he_wrote_over]
+with = ["n: count", "who"]
+en = { one = "{who} wrote over your save in {n} place.", other = "{who} wrote over your save in {n} places." }
+ru = { one = "{who} записал поверх вашего сохранения в {n} месте.", few = "{who} записал поверх вашего сохранения в {n} местах.", many = "{who} записал поверх вашего сохранения в {n} местах." }
+
+[was_written_over]
+with = ["n: count"]
+en = { one = "Your save was written over in {n} place.", other = "Your save was written over in {n} places." }
+ru = { one = "Ваше сохранение перезаписали в {n} месте.", few = "Ваше сохранение перезаписали в {n} местах.", many = "Ваше сохранение перезаписали в {n} местах." }
+
+[he_rewrote]
+with = ["n: count", "who"]
+en = { one = "{who} rewrote {n} place you had saved.", other = "{who} rewrote {n} places you had saved." }
+ru = { one = "{who} переписал {n} место, которое вы сохранили.", few = "{who} переписал {n} места, которые вы сохранили.", many = "{who} переписал {n} мест, которые вы сохранили." }
+
+[was_rewritten]
+with = ["n: count"]
+en = { one = "{n} place you had saved was rewritten.", other = "{n} places you had saved were rewritten." }
+ru = { one = "Переписано {n} место, которое вы сохранили.", few = "Переписаны {n} места, которые вы сохранили.", many = "Переписано {n} мест, которые вы сохранили." }
+
+[all_settled]
+en = "All places are settled. ⌘S saves."
+ru = "Все места решены. ⌘S сохранит."
+
+[keep_all_mine]
+en = "Keep all mine"
+ru = "Оставить всё моё"
+
+[take_all_from]
+with = ["who"]
+en = "Take all from {who}"
+ru = "Взять всё от {who}"
+
+[take_all_from_disk]
+en = "Take all from disk"
+ru = "Взять всё с диска"
+
+[keep_mine]
+en = "Keep mine"
+ru = "Оставить мой"
+
+[take_from]
+with = ["who"]
+en = "Take from {who}"
+ru = "Взять от {who}"
+
+[take_from_disk]
+en = "Take from disk"
+ru = "Взять с диска"
+
+[next_place]
+en = "Next place"
+ru = "Следующее место"
+
+[put_all_back]
+en = "Put all mine back"
+ru = "Вернуть всё моё"
+
+[leave_it]
+en = "Leave it"
+ru = "Оставить так"
+
+[place_of]
+with = ["at", "all"]
+en = "{at} of {all}"
+ru = "{at} из {all}"
+
+[place_before]
+en = "Previous place"
+ru = "Предыдущее место"
+
+[in_this_file]
+with = ["n: count"]
+en = { one = "In {n} place of this file, ⌘Z brings it back", other = "In {n} places of this file, ⌘Z brings it back" }
+ru = { one = "В {n} месте этого файла, ⌘Z вернёт", few = "В {n} местах этого файла, ⌘Z вернёт", many = "В {n} местах этого файла, ⌘Z вернёт" }
+
+[version_of]
+with = ["who"]
+en = "{who}'s version"
+ru = "Версия {who}"
+
+[version_on_disk]
+en = "The version on disk"
+ru = "Версия с диска"
+
+[your_save]
+en = "Your save"
+ru = "Ваше сохранение"
+
+[he_removed]
+with = ["who"]
+en = "{who} removed these lines"
+ru = "{who} удалил эти строки"
+
+[removed_on_disk]
+en = "These lines are gone from the disk"
+ru = "На диске этих строк больше нет"
+
+[nothing_was_here]
+en = "Nothing was here"
+ru = "Здесь ничего не было"
+
+[mine]
+en = "Mine"
+ru = "Моё"
+
+[keep_this]
+en = "Keep this"
+ru = "Готово так"
+
+[from]
+with = ["who"]
+en = "From {who}"
+ru = "От {who}"
+
+[from_disk]
+en = "From disk"
+ru = "С диска"
+
+[both]
+en = "Both"
+ru = "Оба"
+
+[or_edit_yours]
+en = "or edit your line"
+ru = "или поправьте свою строку"
+
+[put_back]
+en = "Put back"
+ru = "Вернуть"
+
+[more_lines]
+with = ["n: count"]
+en = { one = "{n} more line", other = "{n} more lines" }
+ru = { one = "Ещё {n} строка", few = "Ещё {n} строки", many = "Ещё {n} строк" }
+
+[tab_disputed]
+with = ["name"]
+en = "{name}, a dispute"
+ru = "{name}, спор"
+
+[restored]
+en = "Restored after a crash, not saved yet."
+ru = "Восстановлено после сбоя, ещё не сохранено."
+
+[torn]
+en = "Usta stopped while it was writing this file."
+ru = "Usta остановилась, пока записывала этот файл."
+
+[put_earlier_back]
+en = "Put the earlier text back"
+ru = "Вернуть прежний текст"
+
+[files]
+en = "Files"
+ru = "Файлы"
+
+[reading_dots]
+en = "Reading…"
+ru = "Чтение…"
+
+[empty]
+en = "Empty"
+ru = "Пусто"
+
+[no_access_to_the_folder]
+en = "No access"
+ru = "Нет доступа"
+
+[nothing_here_yet]
+en = "Nothing here yet"
+ru = "Здесь пока пусто"
+
+[not_found]
+with = ["typed"]
+en = "Not found: “{typed}”"
+ru = "Не нашлось: «{typed}»"
+
+[search_ignored_too]
+en = "Search ignored files too"
+ru = "Искать и в игнорируемых"
+
+[new_file]
+en = "New file"
+ru = "Новый файл"
+
+[new_folder]
+en = "New folder"
+ru = "Новая папка"
+
+[rename]
+en = "Rename"
+ru = "Переименовать"
+
+[open]
+en = "Open"
+ru = "Открыть"
+
+[copy_path]
+en = "Copy the path"
+ru = "Скопировать путь"
+
+[into_the_bin]
+en = "Move to the Trash"
+ru = "Отправить в Корзину"
+
+[bin_question]
+with = ["name"]
+en = "Move {name} to the Trash?"
+ru = "Отправить {name} в Корзину?"
+
+[bin_question_with_files]
+with = ["n: count", "name"]
+en = { one = "Move {name} and its {n} file to the Trash?", other = "Move {name} and its {n} files to the Trash?" }
+ru = { one = "Отправить {name} и {n} файл в Корзину?", few = "Отправить {name} и {n} файла в Корзину?", many = "Отправить {name} и {n} файлов в Корзину?" }
+
+[in_the_bin]
+with = ["name"]
+en = "In the Trash: {name}"
+ru = "В Корзине: {name}"
+
+[not_in_the_bin]
+en = "It is no longer in the Trash."
+ru = "В Корзине его уже нет."
+
+[is_edited_right_now]
+with = ["who"]
+en = "{who} is editing it right now."
+ru = "Его сейчас правит {who}."
+
+[name_of_the_file]
+en = "Name of the file"
+ru = "Имя файла"
+
+[one_is_here_already]
+en = "There is one here already"
+ru = "Такой здесь уже есть"
+
+[name_ends_with_a_slash]
+en = "The name can't have “/” at the end"
+ru = "Имя не может кончаться на «/»"
+
+[name_leads_away]
+en = "The name leads out of this folder"
+ru = "Имя ведёт за пределы этой папки"
+
+[name_too_long]
+en = "The name is too long"
+ru = "Имя слишком длинное"
+
+[it_is_not_there]
+en = "It is not there any more"
+ru = "Его здесь уже нет"
+
+[it_did_not_work]
+en = "It did not work"
+ru = "Не получилось"
+
+[is_modified]
+en = "modified"
+ru = "изменён"
+
+[is_renamed]
+en = "renamed"
+ru = "переименован"
+
+[is_new]
+en = "new"
+ru = "новый"
+
+[is_deleted]
+en = "deleted"
+ru = "удалён"
+
+[is_conflicted]
+en = "in conflict"
+ru = "конфликт"
+
+[so_many_changed]
+with = ["n: count"]
+en = { one = "{n} changed", other = "{n} changed" }
+ru = { one = "{n} изменённый", few = "{n} изменённых", many = "{n} изменённых" }
+
+[is_read_by]
+with = ["who"]
+en = "{who} reads it"
+ru = "читает {who}"
+
+[is_edited_by]
+with = ["who"]
+en = "{who} edits it"
+ru = "правит {who}"
+
+[an_unsaved_text_is_here]
+en = "An unsaved text has this name"
+ru = "Под этим именем есть несохранённый текст"
+
+[there_is_work_in_it]
+en = "Something is written in it since it was made."
+ru = "С тех пор как вы его создали, в нём уже что-то написано."
+
+[is_in_now]
+with = ["name", "folder"]
+en = "{name} is in {folder} now"
+ru = "{name} теперь в {folder}"
+
+[closed_unsaved]
+en = "Closed, not saved. The text is kept: click to open it."
+ru = "Закрыт без сохранения. Текст цел: нажмите, чтобы открыть."
+
+[new_lines]
+en = "New lines"
+ru = "Новые строки"
+
+[changed_lines]
+en = "Changed lines"
+ru = "Изменённые строки"
+
+[removed_lines]
+en = "Lines were removed here"
+ru = "Здесь удалены строки"
+
+[it_was]
+en = "It was"
+ru = "Было"
+
+[find_in_the_file]
+en = "Find in the file"
+ru = "Найти в файле"
+
+[put_instead]
+en = "Replace with"
+ru = "Заменить на"
+
+[replace]
+en = "Replace"
+ru = "Замена"
+
+[replace_all]
+with = ["n"]
+en = "Replace all {n}"
+ru = "Заменить все {n}"
+
+[keep_the_case]
+en = "Match the case"
+ru = "Учитывать регистр"
+
+[whole_words]
+en = "Whole words"
+ru = "Слова целиком"
+
+[an_expression]
+en = "Regular expression"
+ru = "Регулярное выражение"
+
+[expression_is_not_finished]
+en = "The expression is not finished"
+ru = "Выражение не закончено"
+
+[hints_run_the_code]
+with = ["server"]
+en = "Hints run the code of this project: {server}."
+ru = "Подсказки исполняют код этого проекта: {server}."
+
+[server_fell]
+with = ["server"]
+en = "{server} stopped 3 times."
+ru = "{server} упал 3 раза."
+
+[no_server]
+with = ["server"]
+en = "No {server} on this Mac: no hints, no errors."
+ru = "На Mac нет {server}: без подсказок и ошибок."
+
+[start_server]
+en = "Start"
+ru = "Запустить"
+
+[not_here]
+en = "Not here"
+ru = "Не здесь"
+
+[start_again]
+en = "Start again"
+ru = "Запустить снова"
+
+[copy_last_words]
+en = "Copy its journal"
+ru = "Скопировать журнал"
+
+[copy_install]
+en = "Copy the command"
+ru = "Скопировать команду"
+
+[do_not_show]
+en = "Don't show"
+ru = "Не показывать"
+
+[reads_the_project]
+en = "Reading the project…"
+ru = "Читает проект…"
+
+[no_definition]
+en = "No definition found"
+ru = "Определение не нашлось"
+
+[so_many_errors]
+with = ["n: count"]
+en = { one = "{n} error", other = "{n} errors" }
+ru = { one = "{n} ошибка", few = "{n} ошибки", many = "{n} ошибок" }
+
+[no_references]
+en = "Nothing refers to it"
+ru = "Нигде не используется"
+
+[so_many_references]
+with = ["n: count"]
+en = { one = "Used in {n} place", other = "Used in {n} places" }
+ru = { one = "Используется в {n} месте", few = "Используется в {n} местах", many = "Используется в {n} местах" }
+
+[so_many_definitions]
+with = ["n: count"]
+en = { one = "{n} definition", other = "{n} definitions" }
+ru = { one = "{n} определение", few = "{n} определения", many = "{n} определений" }
+
+[so_many_places]
+with = ["n: count"]
+en = { one = "{n} place", other = "{n} places" }
+ru = { one = "{n} место", few = "{n} места", many = "{n} мест" }
+
+[in_so_many_files]
+with = ["n: count", "places"]
+en = { one = "{places} in {n} file", other = "{places} in {n} files" }
+ru = { one = "{places} в {n} файле", few = "{places} в {n} файлах", many = "{places} в {n} файлах" }
+
+[swept]
+with = ["what"]
+en = "Changed {what}."
+ru = "Изменено {what}."
+
+[left_as_it_is]
+with = ["n: count", "names"]
+en = { one = "{names} is left as it is: changed meanwhile or read only.", other = "{names} are left as they are: changed meanwhile or read only." }
+ru = { one = "{names} не тронут: успел измениться или только для чтения.", few = "{names} не тронуты: успели измениться или только для чтения.", many = "{names} не тронуты: успели измениться или только для чтения." }
+
+[more_files]
+with = ["n: count"]
+en = { one = "{n} more file", other = "{n} more files" }
+ru = { one = "ещё {n} файл", few = "ещё {n} файла", many = "ещё {n} файлов" }
+
+[rename_in_files]
+with = ["n: count"]
+en = { one = "Rename in {n} file", other = "Rename in {n} files" }
+ru = { one = "Переименовать в {n} файле", few = "Переименовать в {n} файлах", many = "Переименовать в {n} файлах" }
+
+[new_name]
+en = "New name"
+ru = "Новое имя"
+
+[nothing_to_rename]
+en = "Nothing to rename here"
+ru = "Здесь нечего переименовать"
+
+[not_every_file_can_change]
+with = ["n: count"]
+en = { one = "{n} file cannot be changed, so nothing was renamed", other = "{n} files cannot be changed, so nothing was renamed" }
+ru = { one = "{n} файл нельзя изменить, поэтому ничего не переименовано", few = "{n} файла нельзя изменить, поэтому ничего не переименовано", many = "{n} файлов нельзя изменить, поэтому ничего не переименовано" }
+
+[not_formatted]
+en = "Not formatted: the server gave nothing"
+ru = "Не отформатировано: сервер ничего не ответил"
+
+[search]
+en = "Search"
+ru = "Поиск"
+
+[find_in_the_project]
+en = "Find in the project"
+ru = "Найти в проекте"
+
+[where_to_look]
+en = "Where to look"
+ru = "Где искать"
+
+[only_in]
+en = "Only in"
+ru = "Только в"
+
+[except]
+en = "Except"
+ru = "Кроме"
+
+[mask_is_not_finished]
+en = "The mask is not finished"
+ru = "Маска не закончена"
+
+[searching_so_far]
+with = ["n: count"]
+en = { one = "Searching… {n} so far", other = "Searching… {n} so far" }
+ru = { one = "Идёт поиск… {n} пока", few = "Идёт поиск… {n} пока", many = "Идёт поиск… {n} пока" }
+
+[first_places]
+with = ["n: count"]
+en = { one = "First {n}. Narrow the search.", other = "First {n}. Narrow the search." }
+ru = { one = "Первые {n}. Уточните запрос.", few = "Первые {n}. Уточните запрос.", many = "Первые {n}. Уточните запрос." }
+
+[more_here]
+with = ["n: count"]
+en = { one = "{n} more here", other = "{n} more here" }
+ru = { one = "Ещё {n} здесь", few = "Ещё {n} здесь", many = "Ещё {n} здесь" }
+
+[replace_in_files]
+with = ["n: count", "places"]
+en = { one = "Replace {places} in {n} file", other = "Replace {places} in {n} files" }
+ru = { one = "Заменить {places} в {n} файле", few = "Заменить {places} в {n} файлах", many = "Заменить {places} в {n} файлах" }
+
+[delete_in_files]
+with = ["n: count", "places"]
+en = { one = "Delete {places} in {n} file", other = "Delete {places} in {n} files" }
+ru = { one = "Удалить {places} в {n} файле", few = "Удалить {places} в {n} файлах", many = "Удалить {places} в {n} файлах" }
+
+[give_to_the_chat]
+en = "Add to chat"
+ru = "Дать в чат"
+
+[only_the_path]
+en = "Only the path of a private file"
+ru = "У секретного файла только путь"
+
+[the_old_text_will_be_seen]
+en = "Not saved: the agent will see the old text. Click to save."
+ru = "Не сохранено: агент увидит старый текст. Щёлкните, чтобы сохранить."
+
+[the_agent]
+en = "the agent"
+ru = "агент"
+
+[with_the_agent]
+with = ["name"]
+en = "With {name}"
+ru = "Рядом: {name}"
+
+[back_to_the_agent]
+with = ["name"]
+en = "Back to {name}"
+ru = "Вернуться: {name}"
+
+[the_agent_is_done]
+with = ["n: count", "name"]
+en = { one = "{name} is done, {n} file", other = "{name} is done, {n} files" }
+ru = { one = "{name} закончил, {n} файл", few = "{name} закончил, {n} файла", many = "{name} закончил, {n} файлов" }
+
+[default_app]
+en = "Default app"
+ru = "Программа по умолчанию"
+
+[did_not_open]
+with = ["name"]
+en = "{name} did not open. Click to try again."
+ru = "{name}: не открылось. Щёлкните, чтобы попробовать ещё раз."
+
+[change_the_line]
+en = "Change the line"
+ru = "Править строку"
+
+[a_line_is_changed]
+en = "The line is changed. Click to undo."
+ru = "Строка изменена. Щёлкните, чтобы отменить."
+
+[saved_without_a_form]
+en = "Saved as it was: the server did not format it in time"
+ru = "Сохранено как было: сервер не успел отформатировать"
+
+[is_formed_on_save]
+with = ["language"]
+en = "{language} is formatted on every save now"
+ru = "{language}: теперь форматируется при каждом сохранении"
+
+[is_not_formed_on_save]
+with = ["language"]
+en = "{language} is no longer formatted on save"
+ru = "{language}: при сохранении больше не форматируется"
+
+[nothing_to_fix]
+en = "Nothing to fix here"
+ru = "Здесь нечего исправить"
+
+[the_server_did_nothing]
+en = "The server did nothing"
+ru = "Сервер ничего не сделал"
+
+[nothing_was_changed]
+with = ["n: count"]
+en = { one = "{n} file cannot be changed, so nothing was", other = "{n} files cannot be changed, so nothing was" }
+ru = { one = "{n} файл нельзя изменить, поэтому ничего не тронуто", few = "{n} файла нельзя изменить, поэтому ничего не тронуто", many = "{n} файлов нельзя изменить, поэтому ничего не тронуто" }
+
+[no_room_for_two]
+en = "Not enough room for two"
+ru = "Для двух областей мало места"
+
+[not_put_back]
+with = ["n: count", "names"]
+en = { one = "{n} file is changed and could not be put back: {names}. Undo can be asked again.", other = "{n} files are changed and could not be put back: {names}. Undo can be asked again." }
+ru = { one = "{n} файл изменён, вернуть не вышло: {names}. Отменить можно ещё раз.", few = "{n} файла изменены, вернуть не вышло: {names}. Отменить можно ещё раз.", many = "{n} файлов изменены, вернуть не вышло: {names}. Отменить можно ещё раз." }
+
+[changed_in_files]
+with = ["n: count"]
+en = { one = "Changed in {n} file. Click to undo.", other = "Changed in {n} files. Click to undo." }
+ru = { one = "Изменено в {n} файле. Щёлкните, чтобы отменить.", few = "Изменено в {n} файлах. Щёлкните, чтобы отменить.", many = "Изменено в {n} файлах. Щёлкните, чтобы отменить." }
+
+[server_silent]
+with = ["server"]
+en = "{server} does not answer."
+ru = "{server} не отвечает."
+
+[moves_files]
+en = "The server wants to move files too. Nothing was changed."
+ru = "Сервер хочет переставить и файлы. Ничего не изменено."
+
+[past_versions]
+en = "Past versions"
+ru = "Прошлые версии"
+
+[no_past_versions]
+en = "There are no other versions of this file yet."
+ru = "Других версий этого файла пока нет."
+
+[differs_in_lines]
+with = ["n: count"]
+en = { one = "{n} line differs", other = "{n} lines differ" }
+ru = { one = "отличается {n} строка", few = "отличаются {n} строки", many = "отличаются {n} строк" }
+
+[merging_with]
+with = ["other"]
+en = "Merging {other}"
+ru = "Слияние с {other}"
+
+[files_settled]
+with = ["done", "all"]
+en = "Files settled: {done} of {all}"
+ru = "Решено файлов: {done} из {all}"
+
+[theirs]
+en = "Theirs"
+ru = "Их"
+
+[the_result]
+en = "Result"
+ru = "Итог"
+
+[take_all]
+en = "Take all"
+ru = "Взять всё"
+
+[nothing_here]
+en = "Nothing here"
+ru = "Здесь пусто"
+
+[next_file]
+en = "Next file"
+ru = "Следующий файл"
+
+[finish_the_merge]
+en = "Finish the merge"
+ru = "Завершить слияние"
+
+[when_the_agent_stops]
+en = "When Claude stops"
+ru = "Когда Claude закончит"
+
+[give_up]
+en = "Give up"
+ru = "Отказаться"
+
+[give_up_dots]
+en = "Give up the merge…"
+ru = "Отказаться от слияния…"
+
+[give_up_question]
+en = "Give up the merge?"
+ru = "Отказаться от слияния?"
+
+[give_up_note]
+en = "Everything goes back to before the merge. What you chose here will be lost."
+ru = "Всё вернётся к виду до слияния. Сделанный здесь выбор пропадёт."
+
+[gone_there]
+with = ["other"]
+en = "Deleted in {other}, changed by you."
+ru = "В {other} файл удалён, у вас изменён."
+
+[gone_here]
+with = ["other"]
+en = "Deleted by you, changed in {other}."
+ru = "У вас файл удалён, в {other} изменён."
+
+[gone_on_both_sides]
+en = "Both sides moved or deleted this file."
+ru = "Обе стороны убрали этот файл."
+
+[marks_left]
+en = "Conflict marks are still in the text, so the file is not settled."
+ru = "В тексте остались метки конфликта, поэтому файл не решён."
+
+[not_told_to_git]
+en = "Nothing is left to choose here. Git waits for your word."
+ru = "Выбирать здесь больше нечего. Git ждёт вашего слова."
+
+[the_file_is_settled]
+en = "File is settled"
+ru = "Файл решён"
+
+[not_by_lines]
+with = ["other"]
+en = "Changed by you and in {other}. It cannot be joined line by line."
+ru = "Изменён и у вас, и в {other}. По строкам его не соединить."
+
+[keep_my_file]
+en = "Keep mine"
+ru = "Оставить мой"
+
+[take_their_file]
+en = "Take theirs"
+ru = "Взять их файл"
+
+[delete_the_file]
+en = "Delete"
+ru = "Удалить"

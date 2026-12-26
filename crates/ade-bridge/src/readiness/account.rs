@@ -23,6 +23,7 @@ const THIRD_PARTY: &str = "third_party";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Method {
     Subscription(Option<String>),
+    LongLived,
     ApiKey,
     Cloud(String),
     Gateway,
@@ -70,7 +71,8 @@ struct Status {
 impl Status {
     fn method(self) -> Method {
         match self.auth_method.as_deref() {
-            Some(CLAUDE_LOGIN | LONG_LIVED) => Method::Subscription(self.subscription_type),
+            Some(CLAUDE_LOGIN) => Method::Subscription(self.subscription_type),
+            Some(LONG_LIVED) => Method::LongLived,
             Some(API_KEY) => Method::ApiKey,
             Some(THIRD_PARTY) => Method::Cloud(self.api_provider.unwrap_or_default()),
             _ if self.api_key_source.is_some() => Method::ApiKey,
@@ -171,7 +173,7 @@ mod tests {
             ),
             (
                 r#"{"loggedIn":true,"authMethod":"oauth_token"}"#,
-                Method::Subscription(None),
+                Method::LongLived,
             ),
             (
                 r#"{"loggedIn":true,"authMethod":"api_key","apiKeySource":"ANTHROPIC_API_KEY"}"#,

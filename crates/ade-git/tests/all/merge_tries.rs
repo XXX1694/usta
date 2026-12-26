@@ -81,7 +81,7 @@ fn merges_like_git(what: &str, make: impl Fn() -> Repo) {
 }
 
 fn set(repo: Repo, key: &str, value: &str) -> Repo {
-    repo.git(&["config", key, value]);
+    repo.runs(key, value);
     repo
 }
 
@@ -171,7 +171,7 @@ fn the_files_of_a_merge_come_as_git_writes_them() {
             |other| write(other, "work.nb", b"code\noutput: 42\n"),
             |_| {},
         );
-        repo.git(&["config", "filter.strip.clean", "grep -v ^output || true"]);
+        repo.runs("filter.strip.clean", "grep -v ^output || true");
         set(repo, "filter.strip.smudge", "cat")
     });
 }
@@ -231,7 +231,7 @@ fn waits_in(repo: &Repo, at: &str, here: &Path, go: &Path) {
     match at {
         "smudge" => {
             let slow = format!("cat; {waits}");
-            repo.git(&["config", "filter.slow.smudge", &slow]);
+            repo.runs("filter.slow.smudge", &slow);
             write(&repo.root, ".git/info/attributes", b"new.txt filter=slow\n");
             repo.hook("commit-msg", "exit 0");
         }
@@ -249,7 +249,9 @@ fn waits_in(repo: &Repo, at: &str, here: &Path, go: &Path) {
 fn a_merge_is_finished_also_when_usta_is_gone() {
     if let Some(root) = std::env::var_os(RUNS) {
         ade_git::isolate();
-        let _ = bring_in(Path::new(&root));
+        let root = Path::new(&root);
+        ade_git::trust(root, &ade_git::untrusted_commands(root)).unwrap();
+        let _ = bring_in(root);
         return;
     }
     let points = [
@@ -561,7 +563,7 @@ fn a_check_that_refuses_writes_nothing_over_the_merge_of_somebody_else() {
 #[test]
 fn a_merge_is_not_stopped_while_git_writes_its_files() {
     let repo = plain();
-    repo.git(&["config", "filter.slow.smudge", "cat; sleep 3"]);
+    repo.runs("filter.slow.smudge", "cat; sleep 3");
     write(&repo.root, ".git/info/attributes", b"new.txt filter=slow\n");
     repo.hook("pre-merge-commit", "while :; do sleep 0.05; done");
     let ended = bring_in_within(&repo.root, &Limit::of(Duration::from_secs(1)));

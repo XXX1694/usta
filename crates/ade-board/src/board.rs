@@ -11,13 +11,14 @@ use tokio::sync::watch;
 
 use crate::crew::{self, Group, grouped};
 use crate::limit::Limit;
+use crate::looks::screens::ahead;
 use crate::outcome::Done;
 use crate::patience::Patience;
 use crate::report;
 use crate::room::Room;
 use crate::scenario::Scenario;
 use crate::seat::{Seats, Stop};
-use crate::state::{BoardState, LaneIs, LaneState, RunIs, RunState, StepState};
+use crate::state::{BoardState, LaneIs, LaneState, RunIs, RunState};
 use crate::variant::{Place, Variant, lane_name};
 use crate::{differences, words};
 
@@ -58,6 +59,7 @@ pub(crate) struct Shared {
     stops: Mutex<HashMap<String, Arc<Going>>>,
     swept: AtomicBool,
     pages: AtomicUsize,
+    keeps_looks: AtomicBool,
 }
 
 #[derive(Clone)]
@@ -95,6 +97,7 @@ impl Board {
                 stops: Mutex::default(),
                 swept: AtomicBool::new(false),
                 pages: AtomicUsize::new(0),
+                keeps_looks: AtomicBool::new(false),
             }),
         }
     }
@@ -113,6 +116,10 @@ impl Board {
             shared.room = Room::checked_by(shared.limit, is_short);
         }
         self
+    }
+
+    pub fn keep_looks(&self, wanted: bool) {
+        self.shared.keeps_looks.store(wanted, Ordering::SeqCst);
     }
 
     pub fn state(&self) -> watch::Receiver<Arc<BoardState>> {
@@ -281,6 +288,10 @@ fn asked_for_values(scenario: &Scenario, values: &BTreeMap<String, String>) -> R
 }
 
 impl Shared {
+    pub(crate) fn keeps_looks(&self) -> bool {
+        self.keeps_looks.load(Ordering::SeqCst)
+    }
+
     fn announce(&self, going: &Going, owner: String, groups: &[Group]) {
         let steps = &going.scenario.steps;
         let lanes = groups
@@ -291,7 +302,7 @@ impl Shared {
                 device: place.device.clone(),
                 platform: place.platform.word().to_owned(),
                 variant: variant.words(),
-                steps: vec![StepState::default(); steps.len()],
+                steps: ahead(steps, self.keeps_looks()),
                 ..LaneState::default()
             })
             .collect();
