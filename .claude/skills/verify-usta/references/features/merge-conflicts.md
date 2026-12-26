@@ -22,10 +22,11 @@ Mine on the left, theirs on the right, the result below. Every place is answered
 
 Preconditions:
 
-- A git project with a merge that stopped, `--data`. No scene holds it.
+- Scene `parted`: the other side is the server. Scene `parted-here`: two branches of this Mac. Both lay a real git project into the temporary folder. The deeds of git are not done there; for those a git project with a merge that stopped, `--data`.
 
 Steps:
 
+- **Open.** Play `scripts/shots/parted.txt`. Both sides, the result and what each choice drops stand on one page.
 - **Answer.** At an open place `key alt-1`. The count in `id:merge-bar` goes down, the next place comes.
 - **Finish.** `click id:merge-finish`. The merge is made and the bar goes.
 

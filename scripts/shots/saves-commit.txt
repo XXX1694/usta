@@ -1,0 +1,14 @@
+# scene saves
+wait 900
+key cmd-p
+wait 500
+type currency_picker
+wait 900
+key enter
+wait 1500
+key cmd-up
+type // One list for every trip.
+key enter
+wait 600
+key cmd-shift-g
+wait 1200

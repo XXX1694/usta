@@ -82,6 +82,7 @@ const OF_THE_PRS: &[&str] = &[
     "pr-green",
     "pr-talk",
     "pr-merged",
+    "saves-pr",
     "pr-form",
     "road",
 ];
@@ -138,6 +139,7 @@ impl Part {
                     ids::FLOOR_FILES,
                     ids::FILES_ADD,
                 ],
+                scenes: &["saves", "parted", "parted-here"],
                 ..NOTHING
             },
             Part::Links => Behind {

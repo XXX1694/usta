@@ -19,7 +19,15 @@ take() {
   local tips=""
   [ -z "$steps" ] || ! grep -q '^# tips' "$steps" || tips=1
   local told="$([ -z "$steps" ] || sed -n 's/^# env //p' "$steps")"
+  local first="$([ -z "$steps" ] || sed -n 's/^# first //p' "$steps")"
+  local ground="$(mktemp -d "$room/ground.XXXX")"
   mkdir -p "${file:h}"
+  if [ -n "$first" ]; then
+    { print "wait 2500"; grep -v '^#' "scripts/shots/first/$first.txt"; print "quit" } > "$room/first.txt"
+    TMPDIR="$ground" USTA_SCRIPT="$room/first.txt" GPUI_KIT_DRIVER="socket:$room/s" GPUI_KIT_DRIVER_SIZE="$size" \
+      USTA_TONGUE="$tongue" USTA_LOOK="$look" USTA_MOTION="$motion" env ${=told} \
+      perl -e 'alarm 120; exec @ARGV' "$usta" --demo $stage > "$room/told-first" 2>&1
+  fi
   {
     print "wait 2500"
     [ -z "$steps" ] || grep -v '^#' "$steps" | sed "s#@OUT@#${file%.png}#g"
@@ -28,7 +36,7 @@ take() {
     print "screenshot $file"
     print "quit"
   } > "$room/script.txt"
-  TMPDIR="$(mktemp -d "$room/ground.XXXX")" \
+  TMPDIR="$ground" \
     USTA_SCRIPT="$room/script.txt" GPUI_KIT_DRIVER="socket:$room/s" GPUI_KIT_DRIVER_SIZE="$size" \
     USTA_TONGUE="$tongue" USTA_LOOK="$look" USTA_MOTION="$motion" USTA_TIPS="$tips" env ${=told} \
     perl -e 'alarm 120; exec @ARGV' "$usta" --demo $stage > "$room/told" 2>&1

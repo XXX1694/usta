@@ -110,10 +110,19 @@ impl Cockpit {
         is_told.then_some((taking, base.as_str()))
     }
 
+    pub(crate) fn lags_behind_in_the_demo(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        self.takings.0.insert(session, (0, Taking::Lags));
+        cx.notify();
+    }
+
     pub fn takes_into_the_project(&mut self, session: SessionId, cx: &mut Context<Self>) {
         let Some(Merged { number, base, root }) = self.merged_by(session) else {
             return;
         };
+        if self.stands_in(session) {
+            self.takings.0.insert(session, (number, Taking::Came(3)));
+            return cx.notify();
+        }
         self.takings.0.insert(session, (number, Taking::Takes));
         cx.notify();
         let folder = root.clone();

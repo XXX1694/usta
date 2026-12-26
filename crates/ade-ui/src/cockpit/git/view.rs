@@ -75,7 +75,7 @@ fn made(root: &Path, snapshot: &Snapshot, base: Option<&str>) -> (Vec<Made>, Vec
 }
 
 impl GitView {
-    pub(super) fn read(root: &Path) -> Result<Self, GitError> {
+    pub(crate) fn read(root: &Path) -> Result<Self, GitError> {
         let snapshot = ade_git::snapshot(root)?;
         let files = ade_git::changes(root)?;
         let base = ade_git::default_branch(root)?;
