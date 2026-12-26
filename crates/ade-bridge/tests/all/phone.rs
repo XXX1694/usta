@@ -2,8 +2,9 @@ use std::time::{Duration, Instant};
 
 use ade_core::{
     AgentStatus, Asked, BusEvent, Guest, PermissionDecision, PhoneLink, PhoneNews, QuestionAnswer,
-    Settled, TaskSession, TraceEvent, TracePayload, UserReply,
+    Settled, TaskSession, TraceEvent, TracePayload, UserReply, time,
 };
+use chrono::{DateTime, TimeDelta, Utc};
 use serde_json::{Value, json};
 
 use crate::checkpoints::repository;
@@ -339,4 +340,43 @@ async fn a_phone_the_person_sent_away_is_gone_at_the_first_sign() {
         );
         assert_eq!(phone.wanted, Some(false));
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_link_that_is_read_late_brings_no_lost_phone_back() {
+    let mut rig = rig().await;
+    let talk = rig.home.path().join("talk.jsonl");
+    std::fs::write(&talk, "").unwrap();
+    let start = json!({ "source": "startup", "transcript_path": talk });
+    hears(&mut rig, "SessionStart", start, None).await;
+    let line = |url: &str, at: DateTime<Utc>| {
+        let told = json!({
+            "type": "system", "subtype": "bridge_status", "url": url, "timestamp": at.to_rfc3339(),
+        });
+        format!("{told}\n")
+    };
+    let mut said = line(LINK, time::now());
+    std::fs::write(&talk, &said).unwrap();
+    for news in [
+        PhoneNews::Wanted,
+        PhoneNews::Asked,
+        PhoneNews::Linked(LINK.to_owned()),
+    ] {
+        says(&rig, news);
+    }
+    rig.quiet().await;
+    for tool in ["toolu_1", "toolu_2"] {
+        hears(&mut rig, "PreToolUse", bash(tool, "ls"), None).await;
+    }
+    let is_lost = |rig: &Rig| matches!(rig.latest_session().phone.link, PhoneLink::Lost { .. });
+    assert!(is_lost(&rig), "a line that was known kept it alive");
+    let another = "https://claude.ai/code/session_02";
+    said += &line(another, time::now() - TimeDelta::minutes(5));
+    std::fs::write(&talk, &said).unwrap();
+    hears(&mut rig, "PreToolUse", bash("toolu_3", "ls"), None).await;
+    assert!(is_lost(&rig), "that link is older than the loss");
+    said += &line(another, time::now() + TimeDelta::seconds(1));
+    std::fs::write(&talk, &said).unwrap();
+    let session = hears(&mut rig, "PreToolUse", bash("toolu_4", "ls"), Some(ID)).await;
+    assert_eq!(url_of(&session), Some(another));
 }

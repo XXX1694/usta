@@ -71,7 +71,7 @@ impl Live {
                     }
                 }
                 Entry::Note(note) => self.takes_the_cost(&note, bus),
-                Entry::Phone(link) => self.has_a_link(link),
+                Entry::Phone(link, at) => self.reads_of_a_link(link, at),
                 Entry::Goal(news) => self.hears_of_the_goal(news),
                 Entry::Text(text) => {
                     if !self.streamed {
