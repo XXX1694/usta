@@ -205,8 +205,11 @@ fn a_question_is_answered_under_the_score(cx: &mut TestAppContext) {
     );
     let who = set.key(1);
     assert!(set.sees(ids::team_asks(Some(who))));
-    let last = (0..4).map(|at| set.span(ids::team_member(Some(set.key(at)))).1);
-    let last = last.fold(px(0.), Pixels::max);
+    let mut last = px(0.);
+    for at in 0..4 {
+        let member = set.key(at);
+        last = last.max(set.span(ids::team_member(Some(member))).1);
+    }
     let (top, bottom) = set.span(ids::team_ask(card, "card"));
     assert!(top > last, "it covers nobody");
     assert!(top - last < UNDER_THE_LAST, "{:?} apart", top - last);

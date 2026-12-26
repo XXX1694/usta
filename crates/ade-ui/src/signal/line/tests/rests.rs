@@ -1,4 +1,5 @@
 use super::*;
+use crate::signal::Turn;
 
 fn after_a_turn(status: AgentStatus, turn: Turn, is_clean: bool) -> (Sign, String) {
     let mut session = session();
@@ -16,7 +17,7 @@ fn after_a_turn(status: AgentStatus, turn: Turn, is_clean: bool) -> (Sign, Strin
 
 #[test]
 fn work_that_was_not_committed_stays_ready_after_a_word_of_thanks() {
-    let thanked = |gate, holds_its_work| {
+    let thanked = |gate: GateStatus, holds_its_work: bool| {
         let mut session = session().with_gate_status(gate);
         session.agent_status = AgentStatus::Idle;
         session.does(Told::Finished);
