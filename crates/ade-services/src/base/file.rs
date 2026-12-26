@@ -95,7 +95,8 @@ fn beside(file: &Path, end: &str) -> PathBuf {
 }
 
 pub(crate) fn is_somebody_elses(copy: &Path, path: &str) -> bool {
-    if is_missing(&copy.join(path)) {
+    let file = copy.join(path);
+    if is_missing(&file) || is_a_link(&file) {
         return false;
     }
     let brought = Brought::to(copy);
@@ -107,6 +108,14 @@ pub(crate) fn is_somebody_elses(copy: &Path, path: &str) -> bool {
             Err(_) => !is_missing(&place),
         }
     })
+}
+
+pub(crate) fn stands_by_itself(file: &Path) -> bool {
+    file.exists() && !is_a_link(file)
+}
+
+fn is_a_link(place: &Path) -> bool {
+    fs::symlink_metadata(place).is_ok_and(|meta| meta.is_symlink())
 }
 
 fn is_missing(place: &Path) -> bool {

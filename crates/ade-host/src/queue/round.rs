@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use ade_core::{
-    AgentStatus, Cause, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask,
-    SendWhy, SessionId, TaskSession, TerminalId, time,
+    AgentStatus, Cause, Fact, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId,
+    QueuedTask, SendWhy, SessionId, TaskSession, TerminalId, time,
 };
 use ade_words::Told;
 use chrono::{DateTime, TimeDelta, Utc};
@@ -25,6 +25,10 @@ fn is_at_work(session: &TaskSession) -> bool {
         session.agent_status,
         AgentStatus::Working | AgentStatus::NeedsYou
     )
+}
+
+pub(super) fn was_interrupted(session: &TaskSession) -> bool {
+    session.activity_fact == Some(Fact::Told(Told::Interrupted))
 }
 
 pub(super) fn goes_on_for_the_person(task: &QueuedTask, session: &TaskSession) -> bool {
@@ -104,6 +108,11 @@ impl Drive {
         let since = live.since.max(task.changed_at);
         let is_late = task.step == QueueStep::Starting && now - since > STARTS_WITHIN;
         let news = self.sight(&session, now).news(task);
+        let is_a_variant = self.variants.session_of(id).is_some();
+        let news = news.map(|news| match news {
+            QueueNews::Interrupted if is_a_variant => QueueNews::StoppedBy(QueueReason::Person),
+            other => other,
+        });
         if let Some(news) = news {
             self.moves(id, news).await;
         } else if hears_nothing && is_late {
@@ -295,7 +304,9 @@ impl Drive {
             let ended_at = task.and_then(|task| task.ended_at);
             let rested_at = session.and_then(|session| session.rested_at);
             let since = ended_at.map(|ended| rested_at.map_or(ended, |rested| rested.max(ended)));
+            let was_interrupted = session.is_some_and(was_interrupted);
             let is_stopped = task.is_none_or(|task| task.step == QueueStep::Stopped);
+            let is_stopped = is_stopped && !was_interrupted;
             let is_answered = task
                 .zip(session)
                 .is_some_and(|(task, session)| goes_on_for_the_person(task, session));

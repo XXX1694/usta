@@ -77,9 +77,6 @@ impl Ground {
         if let Some(error) = equipped.without_hooks {
             return Err(QueueReason::Hooks(error));
         }
-        if let Some(why) = equipped.base.not_written() {
-            return Err(QueueReason::Copy(why.to_owned()));
-        }
         Ok(Ready {
             head: ade_git::stands_at(&equipped.slot.path),
             root: equipped.slot.path,

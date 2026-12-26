@@ -81,6 +81,53 @@ fn two_worktrees_do_not_spoil_the_base_of_each_other(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn nobody_begins_in_a_worktree_whose_base_cannot_be_written_down(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    desk.repo
+        .write(".gitignore", "cache/\nsetup.log\n*.sqlite3\n");
+    desk.repo.commit_all("ignore the base");
+    puts(&desk.repo.root.join(FILE), "harbor");
+    quitting_agent(&shell, &desk.repo.base, cx);
+    let (_, first) = starts(&desk, "usta/one", None, cx);
+    let bases = vec![Base::File {
+        path: FILE.to_owned(),
+    }];
+    desk.cockpit.update(cx, |cockpit, cx| {
+        cockpit.gives_every_copy_a_base(desk.project, bases.clone(), cx);
+    });
+    wait_until(cx, "the answer to be kept", |cx| {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            let setup = cockpit.setup(desk.project);
+            setup.is_some_and(|setup| setup.approved_bases == bases)
+        })
+    });
+    std::fs::create_dir(first.with_file_name("slot-2.base.json")).unwrap();
+    let wanted = SlotStart {
+        project: desk.project,
+        choices: Choices::default(),
+        branch: "usta/two".to_owned(),
+        from: None,
+        setup: false,
+        task: None,
+    };
+    let starts = cx.update(|window, cx| {
+        desk.cockpit
+            .update(cx, |cockpit, cx| cockpit.start_in_slot(wanted, window, cx))
+    });
+    assert!(starts);
+    wait_until(cx, "the window to say no", |cx| {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            cockpit.slot_problem(desk.project).is_some()
+        })
+    });
+    let sessions = desk
+        .cockpit
+        .read_with(cx, |cockpit, _| cockpit.state().sessions().len());
+    assert_eq!(sessions, 1, "no agent works beside the common base");
+}
+
+#[gpui_kit::test]
 fn the_page_of_the_project_asks_and_says_what_it_does_not_know(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let desk = desk(&shell, cx);

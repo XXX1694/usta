@@ -6,6 +6,8 @@ use ade_core::{
 use ade_words::Told;
 use chrono::{DateTime, TimeDelta, Utc};
 
+use super::round::was_interrupted;
+
 const A_MINUTE: TimeDelta = TimeDelta::minutes(1);
 const COMES_AGAIN_AFTER: TimeDelta = TimeDelta::minutes(15);
 const AGENT_MAY_BE_GONE: TimeDelta = TimeDelta::seconds(5);
@@ -98,8 +100,7 @@ impl Sight<'_> {
     }
 
     fn was_interrupted(&self) -> bool {
-        let by_the_person = Some(Fact::Told(Told::Interrupted));
-        self.has_rested() && self.session.activity_fact == by_the_person
+        self.has_rested() && was_interrupted(self.session)
     }
 
     fn turn_ended(&self) -> Option<QueueNews> {

@@ -99,7 +99,7 @@ impl Yard {
         }
     }
 
-    fn equips(&self, slot: Slot, holder: &str, after: Option<&str>) -> Equipped {
+    fn equips(&self, slot: Slot, holder: &str, after: Option<&str>) -> Result<Equipped, GitError> {
         let without_hooks = self.hooks.as_ref().and_then(|hooks| {
             let failed = hooks.install(&slot.path).err().map(|error| {
                 tracing::warn!(%error, slot = %slot.path.display(), "Claude Code hooks were not installed in the worktree");
@@ -110,12 +110,16 @@ impl Yard {
             }
             failed
         });
-        Equipped {
+        let base = self.gives_a_base(&slot, holder, after);
+        if let Some(error) = base.not_written() {
+            return Err(error.into());
+        }
+        Ok(Equipped {
             port: self.port_of(&slot.path),
-            base: self.gives_a_base(&slot, holder, after),
+            base,
             slot,
             without_hooks,
-        }
+        })
     }
 
     pub fn prepares(
@@ -137,7 +141,7 @@ impl Yard {
             false => pool.acquire_from(&holder, written, (&base, from), &seed),
         };
         match taken {
-            Ok(slot) => Ok(self.equips(slot, &holder, None)),
+            Ok(slot) => self.equips(slot, &holder, None),
             Err(GitError::PoolFull) if pool.hides_edits_of_nobody_here(in_use)? => {
                 Err(GitError::PoolKeeps)
             }
@@ -154,6 +158,6 @@ impl Yard {
         let pool = self.pool()?.ok_or(GitError::NoSuchSlot(index))?;
         let base = base_of(&self.root)?;
         let slot = pool.reacquire(index, holder, branch, &base)?;
-        Ok(self.equips(slot, holder, after))
+        self.equips(slot, holder, after)
     }
 }
