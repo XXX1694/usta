@@ -88,6 +88,28 @@ impl Cockpit {
         }
     }
 
+    pub(super) fn points_around(
+        &self,
+        session: SessionId,
+        asked_at: DateTime<Utc>,
+    ) -> Option<(String, String)> {
+        let points = &self.backs.known.get(&session)?.points;
+        let apart = |point: &&Checkpoint| (point.taken_at - asked_at).abs();
+        let of_messages = || points.iter().filter(|point| point.moment == Moment::Before);
+        let before = of_messages().min_by_key(apart)?;
+        if apart(&before) > BELONGS_WITHIN {
+            return None;
+        }
+        let next = of_messages().find(|point| point.taken_at > before.taken_at);
+        let is_of_the_turn = |point: &&Checkpoint| {
+            let is_later = point.taken_at > before.taken_at;
+            is_later && next.is_none_or(|next| point.taken_at < next.taken_at)
+        };
+        let mut after = points.iter().filter(|point| point.moment == Moment::After);
+        let after = after.rfind(is_of_the_turn).or(next)?;
+        Some((before.id.clone(), after.id.clone()))
+    }
+
     pub fn message_of_a_point(&self, session: SessionId, point: &Checkpoint) -> Option<EventId> {
         let items = self.state.timeline(session)?.items().iter();
         let prompts = items.filter_map(|item| match item {

@@ -2,6 +2,7 @@ mod apart;
 pub(crate) mod changes;
 mod live;
 pub(crate) mod new_tab;
+mod of_request;
 mod outputs;
 mod pointing;
 mod preview;
@@ -232,11 +233,14 @@ impl Render for Panel {
         let tabs = self.cockpit.clone();
         let pick = Rc::clone(&all);
         let body = match tab {
-            PanelTab::Changes => {
-                let changes = changes::changes(self, &session, cx);
-                self.goes_on_moving(window, cx);
-                changes
-            }
+            PanelTab::Changes => match self.edits_of_a_request(&session, cx) {
+                Some(edits) => edits,
+                None => {
+                    let changes = changes::changes(self, &session, cx);
+                    self.goes_on_moving(window, cx);
+                    changes
+                }
+            },
             PanelTab::Preview => {
                 let told = self.outputs.told(&session, timeline);
                 preview::preview(self, &session, &told.steps, &told.checks, (&*window, &*cx))

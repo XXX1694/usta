@@ -1,5 +1,6 @@
 mod drawn;
 mod hand;
+mod hunt;
 mod lay;
 mod moves;
 mod paint;

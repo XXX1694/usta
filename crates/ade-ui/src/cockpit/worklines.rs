@@ -2,7 +2,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, BusRecv, LineOfWork, SessionId, Store, StoreError, time};
+use ade_core::{
+    AgentStatus, BusEvent, BusRecv, LineOfWork, SessionId, Store, StoreError, TraceKind, time,
+};
 use gpui_kit::{AppContext as _, Context};
 
 use super::{Change, Cockpit};
@@ -84,7 +86,10 @@ impl Cockpit {
             match event {
                 BusEvent::Trace(event) => {
                     let line = self.worklines.known.entry(event.session_id).or_default();
-                    line.hears(event);
+                    let is_asked = event.kind == TraceKind::Prompt;
+                    if line.hears(event) && is_asked && self.selected == Some(event.session_id) {
+                        self.shows_the_edits_of_now(cx);
+                    }
                 }
                 BusEvent::Proof(proof) => {
                     if let Some(line) = self.worklines.known.get_mut(&proof.session_id) {

@@ -71,6 +71,12 @@ impl Lay {
         self.from + self.step * (request as f32 - self.before as f32)
     }
 
+    pub(crate) fn beside(&self, request: f32) -> Option<Pixels> {
+        let x = self.from + self.step * (request - self.before as f32);
+        let is_there = x >= self.from - self.step && x <= self.x(self.last()) + self.step;
+        is_there.then(|| x.max(token::RING / 2.))
+    }
+
     pub(crate) fn last(&self) -> usize {
         (self.before + self.shown).saturating_sub(1)
     }

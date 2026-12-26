@@ -39,6 +39,19 @@ with = ["n"]
 en = "{n} later"
 ru = "Ещё {n} позже"
 
+[edits_of_this]
+with = ["at"]
+en = "Edits of this request, {at}"
+ru = "Правки этой просьбы, {at}"
+
+[to_the_present]
+en = "Back to now"
+ru = "К нынешним"
+
+[no_file_changed]
+en = "No file changed"
+ru = "Файлы не менялись"
+
 [previous_request]
 en = "Previous request"
 ru = "Предыдущая просьба"

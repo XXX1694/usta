@@ -2,7 +2,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::ids::EventId;
 
-const BELONGS_WITHIN: TimeDelta = TimeDelta::seconds(15);
+pub(super) const BELONGS_WITHIN: TimeDelta = TimeDelta::seconds(15);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Return {

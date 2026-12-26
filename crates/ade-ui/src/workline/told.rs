@@ -5,6 +5,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, SharedString, div};
 
 use super::drawn::{Sign, sign_of, sign_of_the_last, waits};
+use super::hunt;
 use crate::cockpit::{Cockpit, hour};
 use crate::evidence::parted;
 use crate::signal::changed;
@@ -63,6 +64,12 @@ fn facts(session: &TaskSession, line: &LineOfWork, at: usize, cockpit: &Cockpit)
         false => sign_of(request),
     };
     let mut facts = vec![hour(request.at)];
+    let sought = cockpit.hunted(session.id);
+    if let Some(said) = sought.and_then(|hunted| hunt::said_of(hunted, line, at)) {
+        facts.push(said.to_owned());
+        facts.extend(change_of(request));
+        return facts;
+    }
     let plan = session.task_progress();
     match sign {
         Sign::Undone => {
