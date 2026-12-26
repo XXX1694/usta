@@ -889,7 +889,7 @@
  {
   "command": "gh pr merge 12 --squash",
   "en": "wants to merge a pull request",
-  "ru": "хочет слить PR",
+  "ru": "хочет влить PR",
   "notes": [
    [
     "This cannot be undone.",

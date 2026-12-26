@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::forge::{Followed, Outcome, Pr, PrState};
+use ade_core::goal::GoalEnd;
 use ade_core::{AgentStatus, BusEvent, GateStatus, TaskSession, TraceKind, TracePayload, time};
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
@@ -124,6 +125,58 @@ fn a_merged_pr_is_a_victory_told_once_until_the_next_turn(cx: &mut TestAppContex
         &shell,
         cx,
         vec![told(&followed), BusEvent::Trace(Arc::new(asked.finished()))],
+    );
+    frame(cx);
+    assert_eq!(won(cx), None, "the next turn has its own words");
+}
+
+fn ends_its_goal(ready: &TaskSession, end: GoalEnd) -> BusEvent {
+    let mut ended = ready.clone();
+    ended.goal_end = Some(end);
+    ended.touch();
+    BusEvent::Session(Arc::new(ended))
+}
+
+#[gpui_kit::test]
+fn a_goal_that_is_reached_is_a_victory_told_once_until_the_next_turn(cx: &mut TestAppContext) {
+    let (shell, ready, cx) = desk(cx);
+    cx.update(|window, _| window.activate_window());
+    let reached = GoalEnd {
+        at: time::now(),
+        took_seconds: Some(8),
+        is_reached: true,
+    };
+    let long_ago = GoalEnd {
+        at: time::now() - chrono::Duration::hours(1),
+        ..reached
+    };
+    feed(&shell, cx, vec![ends_its_goal(&ready, long_ago)]);
+    frame(cx);
+    assert_eq!(won(cx), None, "it is no news any more");
+    let at_its_limit = GoalEnd {
+        is_reached: false,
+        ..reached
+    };
+    feed(&shell, cx, vec![ends_its_goal(&ready, at_its_limit)]);
+    frame(cx);
+    assert_eq!(won(cx), None, "the work may be unfinished");
+
+    feed(&shell, cx, vec![ends_its_goal(&ready, reached)]);
+    frame(cx);
+    assert_eq!(won(cx).as_deref(), Some("Goal reached, 8s"));
+    live_for(THE_WING, cx);
+    pass(UNTIL_IT_STANDS, cx);
+    let_the_toolkit_rest(cx);
+    feed(&shell, cx, vec![ends_its_goal(&ready, reached)]);
+    frame(cx);
+    assert_eq!(pass(30, cx), 0, "the same news opens no second wing");
+
+    let text = "Now the receipts".to_owned();
+    let asked = trace(&ready, TraceKind::Prompt, &text).with_payload(TracePayload::Text { text });
+    feed(
+        &shell,
+        cx,
+        vec![BusEvent::Trace(Arc::new(asked.finished()))],
     );
     frame(cx);
     assert_eq!(won(cx), None, "the next turn has its own words");

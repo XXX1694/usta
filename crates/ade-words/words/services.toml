@@ -298,8 +298,8 @@ ru = "Данные останутся."
 
 [give_to]
 with = ["agent"]
-en = "Give to {agent}"
-ru = "Отдать {agent}"
+en = "Ask {agent} to fix"
+ru = "Поручить {agent}"
 
 [give_the_log_of]
 with = ["name", "agent"]
