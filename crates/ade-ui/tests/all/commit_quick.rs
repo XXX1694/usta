@@ -105,7 +105,9 @@ fn a_long_task_is_a_line_and_the_whole_of_it_under_the_line(cx: &mut TestAppCont
     assert_eq!(body(cx).as_deref(), Some(task.as_str()));
     typed(ids::CHANGES_MESSAGE, "Mine", cx);
     assert_eq!(body(cx), None, "a person says it in their own words");
-    cx.update(|window, cx| window.press("backspace backspace backspace backspace", cx));
+    for _ in "Mine".chars() {
+        cx.update(|window, cx| window.press("backspace", cx));
+    }
     assert!(body(cx).is_some());
     click(ids::CHANGES_COMMIT, cx);
     desk.wait_for(cx, "the commit to be made", |view| view.files.is_empty());

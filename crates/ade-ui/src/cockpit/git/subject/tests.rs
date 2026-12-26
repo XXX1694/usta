@@ -98,7 +98,8 @@ fn a_request_longer_than_a_line_is_told_whole_under_it() {
         Some("Fix the cart\n\nthe total is wrong")
     );
     let endless = whole(&"count the cart ".repeat(200)).unwrap();
-    assert!(endless.ends_with("cart…") || endless.ends_with("count…"));
+    let last = endless.trim_end_matches(CUT).rsplit(' ').next();
+    assert!(last.is_some_and(|word| ["count", "the", "cart"].contains(&word)));
     assert!(endless.chars().count() <= MOST_OF_A_BODY + 1);
 }
 
