@@ -13,7 +13,7 @@ use crate::aim::{Aim, Found, Purpose, names_on, short};
 use crate::compare::{Seen, compare, fingerprint, seen_in};
 use crate::hidden::{as_the_page_is_read, hide, hide_in};
 use crate::looks::screens::CAME_OR_WENT;
-use crate::looks::{Look, calm};
+use crate::looks::{Look, Rect, calm};
 use crate::outcome::{Done, Outcome, Played};
 use crate::patience::{Patience, Stillness};
 use crate::scenario::{Act, Expect, Platform, Scenario, Step, Way, filled};
@@ -149,7 +149,7 @@ impl<'a> Player<'a> {
         }
         let size = picture.dimensions();
         let not_the_app = covers.not_the_app.into_iter();
-        moves.extend(not_the_app.filter_map(|area| Some(Cut::of(area, size)?.into())));
+        moves.extend(not_the_app.filter_map(|area| Cut::of(area, size).map(Rect::from)));
         for area in covers.private {
             moves.extend(covered(&mut picture, area));
         }

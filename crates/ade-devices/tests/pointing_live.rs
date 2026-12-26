@@ -146,8 +146,10 @@ fn the_password_is_nowhere(platform: &str, device: &mut dyn Device, live: &Live)
         let shot = sketch.shot(&picture, at).unwrap();
         kept(platform, &format!("private-{at}"), &shot);
         let covered = shot.pixels().filter(|pixel| pixel.0 == COVER).count();
-        let all = (shot.width() * shot.height()) as usize;
-        assert!(covered * 2 > all, "{platform}: {covered} of {all}");
+        let (area, shown) = (sketch.parts()[at].area, picture.shown_size());
+        let field = area.width * shown.0 as f32 * area.height * shown.1 as f32;
+        println!("{platform}: {covered} of the {field} pixels of a field are covered");
+        assert!(covered as f32 > field * 0.97, "{platform}: {area:?}");
     }
 }
 
