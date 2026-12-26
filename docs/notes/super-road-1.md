@@ -13,6 +13,7 @@
 ### Fixed
 
 - Without a sign-in to GitHub, or without `gh`, "Open PR" no longer asks you to push again and opens a browser. Usta says what is missing and gives one button: sign in, or install `gh`. Settings say the same.
+- The first push to GitHub over https leads to the same sign-in. It used to send you to a terminal that asked for a password GitHub does not take.
 - A folder in Files no longer hangs on "Reading…" when a file in it was opened from the search or from the chat.
 - The question before a merge says how many comments are still open.
 - `.ade/config.toml` that Usta wrote stays out of the commit of a task. "Add" beside it takes it along.
@@ -26,7 +27,9 @@
 - **"Reading…" that never ended.** `Files::follows` opened the folders over the file in front (`Model::shows`) and laid the rows, but asked nobody to read them: `reads_what_is_wanted` ran only after a press on a folder or after another folder had changed. The row "Reading…" is also what an unread folder looks like, so it stood until somebody folded and opened it.
 - **Commits sent nowhere** (`ade_git::commits_sent_nowhere`): `rev-list main --not --remotes`, so what a pushed branch holds is not counted. When a trial merge into `origin/main` changes nothing, the server has it already, squashed. Without `origin/main` nothing is claimed.
 - `asks::to_mend` of the automatic repair stays English: `was_sent_to_mend` knows it by its words. So do the requests of `fault/git/asks.rs` other than the merge.
-- `Rota::waits_for_new_checks`: after a push from the window the checks of the old head are taken down, and an answer of the server with the old head is not believed for a minute.
+- `Rota::waits_for_new_checks(session, head)`: when a push is seen, the checks of another head are taken down, and an answer of the server with that old head is not believed for a minute. Checks read already for the pushed head stay.
+- `Snag::SignIn` on `https://github.com/…` without a key in the address takes `WayIn::on_this_mac` for its button; ssh, GitLab and other servers keep the push in the terminal.
+- The demo has the scene `pr-way-in`: a sent branch, nobody signed in, one commit in main that is only here. `pr-green` has the commit too, for the question before the merge.
 - `ade_core::stays_here` is the guard of commit subjects, moved from the window: the host names branches by the same rule.
 - The config of Usta is out of `GitView::files` only while it is new to git; `GitView::set_aside` names it.
 
