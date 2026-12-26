@@ -3,6 +3,8 @@
 use std::fs;
 
 use ade_bridge::broke::Finding;
+use ade_core::{Base, Store};
+use ade_services::Bases;
 
 use crate::broke::{Talk, culprit, seek};
 use crate::script::script;
@@ -82,4 +84,48 @@ async fn containers_of_the_copy_have_a_name_of_their_own_and_go_with_it() {
     let down = format!("compose -p {name} down --volumes");
     assert!(told.starts_with(&down), "{told}");
     assert!(talk.is_clear());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_own_base_of_a_worktree_is_a_file_that_the_search_does_not_reach() {
+    let mut talk = Talk::new();
+    let copy = talk.folder.path().canonicalize().unwrap();
+    let root = talk.home.path().canonicalize().unwrap().join("harbor");
+    fs::create_dir(&root).unwrap();
+    let common = root.join("dev.sqlite3");
+    Store::open(&common).unwrap();
+    fs::write(root.join(".env"), format!("BASE={}\n", common.display())).unwrap();
+    talk.write(".gitignore", "*.sqlite3\n");
+    let file = Base::File {
+        path: "dev.sqlite3".to_owned(),
+    };
+    let given = Bases::of(&root, None, vec![file]).gives(&copy, None);
+    assert_eq!(given.troubles, []);
+    talk.turns(3);
+    let (own, seen) = (copy.join("dev.sqlite3"), talk.home.path().join("seen"));
+    let before = [fs::read(&own).unwrap(), fs::read(&common).unwrap()];
+    let run = format!(
+        "echo \"$BASE\" > '{}'; echo changed >> \"$BASE\"; test ! -e total.txt",
+        seen.display()
+    );
+    let heard = seek(talk.quest(&run)).await;
+    assert_eq!(culprit(&heard).turns[0].message.note, "Message 3");
+    assert_eq!(
+        [fs::read(&own).unwrap(), fs::read(&common).unwrap()],
+        before
+    );
+    let seen = fs::read_to_string(&seen).unwrap();
+    assert!(seen.ends_with("/dev.sqlite3\n"), "{seen}");
+    let apart = talk.apart().canonicalize().unwrap();
+    assert!(seen.starts_with(&apart.display().to_string()), "{seen}");
+
+    let mut record = copy.as_os_str().to_owned();
+    record.push(".base.json");
+    fs::write(&record, "{ half").unwrap();
+    let ran = talk.home.path().join("ran");
+    let run = format!("touch '{}'; false", ran.display());
+    let heard = seek(talk.quest(&run)).await;
+    fs::remove_file(&record).unwrap();
+    assert_eq!(heard.finding, Finding::BaseNotKnown);
+    assert!(!ran.exists(), "nothing runs on a base nobody knows");
 }

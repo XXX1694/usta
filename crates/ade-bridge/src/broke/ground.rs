@@ -1,21 +1,18 @@
-use std::path::Path;
-
-use ade_git::{Apart, GitError};
+use ade_git::Apart;
 use ade_project::gates;
 use ade_project::{Check, Gates};
-use ade_services::{Env, compose_file, env_of_a_copy};
+use ade_services::{Env, compose_file};
 
 const PROJECT_OF_COMPOSE: &str = "COMPOSE_PROJECT_NAME";
 const CLEARS_WITHIN: u64 = 60;
 
-pub(super) fn env_in(apart: &Apart, folder: &Path) -> Result<Env, GitError> {
-    let given = env_of_a_copy(folder).map_err(std::io::Error::other)?;
+pub(super) fn env_in(apart: &Apart, given: Env) -> Env {
     let mut env: Env = given
         .into_iter()
         .map(|(name, value)| (name, apart.lead_here(&value)))
         .collect();
     env.push((PROJECT_OF_COMPOSE.to_owned(), apart.name()));
-    Ok(env)
+    env
 }
 
 pub(super) async fn clears_containers(shell: &str, apart: &Apart, env: &Env) {

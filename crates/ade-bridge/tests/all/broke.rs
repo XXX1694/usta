@@ -68,7 +68,7 @@ impl Talk {
         }
     }
 
-    fn apart(&self) -> PathBuf {
+    pub fn apart(&self) -> PathBuf {
         self.home.path().join("apart")
     }
 

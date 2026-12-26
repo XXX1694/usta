@@ -142,6 +142,10 @@ pub(super) fn found(finding: &Finding) -> Told {
             say::broke::not_the_files().to_owned(),
         ),
         Finding::NotChecked(reasons) => told(say::broke::nothing_checked(), why(reasons)),
+        Finding::BaseNotKnown => told(
+            say::broke::did_not_work(),
+            say::broke::base_not_known().to_owned(),
+        ),
         Finding::Trouble(reason) => told(say::broke::did_not_work(), reason.clone()),
         Finding::Stopped => told(say::broke::find_when(), String::new()),
     }

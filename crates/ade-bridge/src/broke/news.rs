@@ -29,6 +29,7 @@ pub enum Finding {
     PassesApart,
     FailsApart,
     NotChecked(Vec<(usize, NotChecked)>),
+    BaseNotKnown,
     Stopped,
     Trouble(String),
 }

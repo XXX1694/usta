@@ -177,6 +177,10 @@ ru = "С тех пор пропали файлы: {names}."
 en = "The search did not work"
 ru = "Поиск не удался"
 
+[base_not_known]
+en = "Which database this worktree has could not be read, so nothing was run."
+ru = "Не прочиталось, какая база у этой рабочей копии, поэтому ничего не запускали."
+
 [back_here]
 en = "Go back here"
 ru = "Вернуться сюда"

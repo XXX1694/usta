@@ -54,6 +54,7 @@ struct Seeking {
 
 enum Way {
     Stopped,
+    BaseNotKnown,
     Lost(GitError),
 }
 
@@ -111,6 +112,7 @@ impl Quest {
         let finding = match self.goes(&mut stop, &is_over, &tell).await {
             Ok(finding) => finding,
             Err(Way::Stopped) => Finding::Stopped,
+            Err(Way::BaseNotKnown) => Finding::BaseNotKnown,
             Err(Way::Lost(error)) => Finding::Trouble(error.to_string()),
         };
         let let_go = move || kept.and_then(|kept| kept.lets_the_stands_go());
@@ -163,14 +165,15 @@ async fn within<T: Send + 'static>(
 }
 
 impl Seeking {
-    fn begins(quest: Quest, is_over: &AtomicBool) -> Result<Self, GitError> {
+    fn begins(quest: Quest, is_over: &AtomicBool) -> Result<Self, Way> {
+        let given = env_of_a_copy(&quest.folder).map_err(|_| Way::BaseNotKnown)?;
         let kept = quest.kept()?;
         let stands = kept.holds_the_stands()?;
         let Some(now) = stands.last() else {
-            return Err(GitError::InvalidName(quest.session.to_string()));
+            return Err(GitError::InvalidName(quest.session.to_string()).into());
         };
         let mut apart = Apart::begin(&kept, &quest.folder, &quest.home)?;
-        let env = ground::env_in(&apart, &quest.folder)?;
+        let env = ground::env_in(&apart, given);
         apart.lays(now)?;
         apart.brings(now, is_over)?;
         Ok(Self {
