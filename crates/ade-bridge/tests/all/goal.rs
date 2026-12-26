@@ -142,21 +142,21 @@ async fn a_verdict_written_after_the_last_hook_is_heard() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_old_victory_is_not_read_again_when_the_talk_is_picked_up() {
-    let mut rig = rig().await;
-    let folder = tempfile::tempdir().unwrap();
-    let talk = folder.path().join("talk.jsonl");
-    append(&talk, &set());
-    append(&talk, &met());
-    tells(&rig, "SessionStart", &talk, json!({ "source": "resume" })).await;
-    let prompt = json!({ "prompt": "Now the receipts" });
-    tells(&rig, "UserPromptSubmit", &talk, prompt).await;
-    tells(
-        &rig,
-        "Stop",
-        &talk,
-        json!({ "last_assistant_message": "Done." }),
-    )
-    .await;
-    rig.quiet().await;
-    assert_eq!(rig.latest_session().goal_end, None);
+    let before = time::now() - chrono::Duration::minutes(3);
+    for source in ["resume", "fork"] {
+        let mut rig = rig().await;
+        let folder = tempfile::tempdir().unwrap();
+        let talk = folder.path().join("talk.jsonl");
+        append(&talk, &set());
+        let mut old = met();
+        old["timestamp"] = json!(before.to_rfc3339());
+        append(&talk, &old);
+        tells(&rig, "SessionStart", &talk, json!({ "source": source })).await;
+        let prompt = json!({ "prompt": "Now the receipts" });
+        tells(&rig, "UserPromptSubmit", &talk, prompt).await;
+        let stop = json!({ "last_assistant_message": "Done." });
+        tells(&rig, "Stop", &talk, stop).await;
+        rig.quiet().await;
+        assert_eq!(rig.latest_session().goal_end, None, "{source}");
+    }
 }
