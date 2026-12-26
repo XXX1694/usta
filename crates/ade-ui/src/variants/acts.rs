@@ -111,6 +111,7 @@ fn foot(
     page: &VariantsPage,
     group: &VariantGroup,
     variant: &Variant,
+    grid: Grid,
     cx: &Context<VariantsPage>,
 ) -> Div {
     let theme = cx.theme();
@@ -135,18 +136,20 @@ fn foot(
             .test_text(told)
     });
     let opens = page.cockpit.clone();
-    let chat = Button::new(ids::variant_chat(no))
-        .label(say::variants::open_the_chat())
-        .word(theme.muted_foreground, cx)
-        .on_click(move |_, _, cx| {
-            opens.update(cx, |cockpit, cx| cockpit.open_chat(session, cx));
-        });
+    let chat = (grid.column >= measure::CHAT_FITS.px()).then(|| {
+        Button::new(ids::variant_chat(no))
+            .label(say::variants::open_the_chat())
+            .word(theme.muted_foreground, cx)
+            .on_click(move |_, _, cx| {
+                opens.update(cx, |cockpit, cx| cockpit.open_chat(session, cx));
+            })
+    });
     h_flex()
         .gap(space::S2)
         .ml(-press::PAD)
         .children(take)
         .children(taken)
-        .child(chat)
+        .children(chat)
 }
 
 fn did_not_come_back(group: &VariantGroup) -> Option<String> {
@@ -195,7 +198,7 @@ pub(super) fn feet(
         div()
             .flex_none()
             .w(grid.column)
-            .child(foot(page, group, variant, cx))
+            .child(foot(page, group, variant, grid, cx))
     });
     v_flex()
         .flex_none()

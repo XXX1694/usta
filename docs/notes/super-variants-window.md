@@ -7,6 +7,7 @@
 - Variants never count as sessions that collide: until the choice none of them is going anywhere, after it only the taken one is. The pass over what waits takes the card of a variant and opens its chat; a group that waits for the choice is left to Home.
 - The demo has three scenes for the pictures: `variants` (all ended), `variants-home` (one line on Home), `variants-chosen` (the chat after the choice). Their two drawings of a page lie in `ade-ui/assets/demo/`.
 - A take that was refused, or a folder that did not come back (`Folder::NotBack`), frees the buttons and says so under the columns; the keepsake is untouched and the take may be tried again.
+- On Home a group at work tells how many have finished, not what the first of them was asked. In a column narrower than `variants::CHAT_FITS` only "Take this" stands at the foot, the head of the column opens the chat.
 
 ## Design
 

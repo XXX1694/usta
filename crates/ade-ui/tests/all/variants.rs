@@ -1,115 +1,29 @@
 use std::sync::Arc;
 
-use ade_core::{
-    AgentStatus, BusEvent, Folder, GroupState, Kept, NoPicture, Project, QueueDraft, QueueStep,
-    QueuedTask, Size, TaskSession, VariantCheck, VariantChecks, VariantDraft, VariantGroup,
-    VariantGroupId, VariantPicture, VariantsDraft, time,
-};
+use ade_core::{BusEvent, Folder, Kept, QueueDraft, QueueStep, QueuedTask, VariantPicture, time};
 use ade_git::Met;
 use ade_ui::cockpit::{Between, CenterView};
 use ade_ui::{Shell, ids};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 
-use crate::support::keys::{bind, press};
+use crate::support::keys::press;
 use crate::support::pointer::{bounds, click_on};
 use crate::support::triage::{KEY, asks};
+use crate::support::tried::{Tried, WIDTHS};
 use crate::support::wakeups::{UNTIL_IT_STANDS, pass};
-use crate::support::{cockpit, feed, frame, open, project, session};
-
-const WIDTHS: [f32; 3] = [1440., 1000., 880.];
-
-struct Tried {
-    harbor: Project,
-    group: VariantGroup,
-    tasks: Vec<QueuedTask>,
-    sessions: Vec<TaskSession>,
-}
-
-impl Tried {
-    fn so_many(many: usize) -> Self {
-        let harbor = project("harbor_app");
-        let each = vec![VariantDraft::default(); many];
-        let draft = VariantsDraft::new(harbor.id, "Uneven splits", each);
-        let base = ("7c2e91a0d4".to_owned(), Some("main".to_owned()));
-        let made = VariantGroup::of(VariantGroupId::new(), &draft, base, 0, time::now());
-        let (mut group, tasks) = made;
-        group.has_copies = true;
-        let sessions = group.variants.iter().map(|variant| {
-            session(&harbor, "Uneven splits", AgentStatus::Working).with_id(variant.session)
-        });
-        Self {
-            sessions: sessions.collect(),
-            harbor,
-            group,
-            tasks,
-        }
-    }
-
-    fn goes(&mut self, steps: &[QueueStep]) -> &mut Self {
-        for (at, step) in steps.iter().enumerate() {
-            let variant = &mut self.group.variants[at];
-            variant.course = variant.course.clone().goes(*step, time::now());
-            variant.proof.ended = step.is_over().then_some(*step);
-            self.sessions[at].agent_status = match step {
-                QueueStep::Asked => AgentStatus::NeedsYou,
-                step if step.is_over() => AgentStatus::Done,
-                _ => AgentStatus::Working,
-            };
-        }
-        self
-    }
-
-    fn is_judged(&mut self) -> &mut Self {
-        for variant in &mut self.group.variants {
-            variant.proof.checks = VariantChecks::Ran(vec![VariantCheck {
-                name: "tests".to_owned(),
-                passed: variant.no != 2,
-                how: String::new(),
-            }]);
-            variant.proof.size = Some(Size {
-                files: 8,
-                added: 99,
-                removed: 10,
-            });
-            variant.proof.picture = VariantPicture::Missing(NoPicture::NoDevCommand);
-        }
-        (self.group.state, self.group.is_judged) = (GroupState::Ready, true);
-        self
-    }
-
-    fn told(&self) -> BusEvent {
-        BusEvent::Variants(Arc::new(self.group.clone()))
-    }
-
-    fn events(&self) -> Vec<BusEvent> {
-        let sessions = self.sessions.iter().cloned().map(Arc::new);
-        let tasks = self.tasks.iter().cloned().map(Arc::new);
-        let mut events = vec![BusEvent::Project(Arc::new(self.harbor.clone()))];
-        events.extend(sessions.map(BusEvent::Session));
-        events.extend(tasks.map(BusEvent::QueueTask));
-        events.push(self.told());
-        events
-    }
-
-    fn opens<'a>(&self, cx: &'a mut TestAppContext) -> (Entity<Shell>, &'a mut VisualTestContext) {
-        let (shell, cx) = open(cx, None);
-        bind(&shell, cx);
-        feed(&shell, cx, self.events());
-        cx.simulate_resize(size(px(WIDTHS[0]), px(900.)));
-        pass(UNTIL_IT_STANDS, cx);
-        (shell, cx)
-    }
-
-    fn compares(&self, shell: &Entity<Shell>, cx: &mut VisualTestContext) {
-        cockpit(shell, cx).update(cx, |it, cx| it.open_variants(self.group.id, cx));
-        frame(cx);
-        frame(cx);
-    }
-}
+use crate::support::{cockpit, feed, frame};
 
 fn view(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> CenterView {
     cockpit(shell, cx).read_with(cx, |it, _| it.view())
+}
+
+fn words(cx: &mut VisualTestContext) -> String {
+    cx.update(|window, _| {
+        let drawn = gpui_kit::base::test_support::texts(window);
+        let told: Vec<String> = drawn.iter().map(|it| it.text().to_owned()).collect();
+        told.join("|")
+    })
 }
 
 fn click(cx: &mut VisualTestContext, id: impl Into<gpui_kit::ElementId>) {
@@ -147,6 +61,10 @@ fn three_variants_are_one_line_and_one_who_needs_you(cx: &mut TestAppContext) {
         });
         assert_eq!(counted, needs_you, "{steps:?}");
         assert_eq!(queued, 0, "its tasks are not told in the queue as well");
+        if needs_you == 0 && !judged {
+            let told = words(cx).matches("3 variants").count();
+            assert_eq!(told, 2, "{steps:?}: on Home and in the sidebar");
+        }
         cx.update(|window, _| window.remove_window());
         cx.run_until_parked();
     }
@@ -193,6 +111,9 @@ fn the_columns_stand_side_by_side_at_every_width(cx: &mut TestAppContext) {
                 let (head, take) = (bounds(cx, ids::variant_head(no)).unwrap(), foot(cx, no));
                 assert!(head.right() <= px(width), "{many} at {width}");
                 assert!(take.bottom() <= px(640.), "{many} at {width}");
+                if let Some(chat) = bounds(cx, ids::variant_chat(no)) {
+                    assert!(chat.right() <= head.right() + px(24.), "{many} at {width}");
+                }
                 if no > 1 {
                     let before = bounds(cx, ids::variant_head(no - 1)).unwrap();
                     assert!(before.right() < head.left(), "{many} at {width}");
@@ -289,11 +210,7 @@ fn a_folder_that_did_not_come_back_is_told_and_may_be_tried_again(cx: &mut TestA
     feed(&shell, cx, vec![tried.told()]);
     frame(cx);
     assert_eq!(taking(cx), None);
-    let page = cx.update(|window, _| {
-        let drawn = gpui_kit::base::test_support::texts(window);
-        let told: Vec<String> = drawn.iter().map(|it| it.text().to_owned()).collect();
-        told.join("|")
-    });
+    let page = words(cx);
     assert!(page.contains("could not be made again"), "{page}");
     click(cx, ids::variant_take(2));
     assert_eq!(taking(cx), Some(2), "and may be tried again");
@@ -386,6 +303,4 @@ fn an_ordinary_task_beside_a_group_stays_in_the_queue(cx: &mut TestAppContext) {
     );
     frame(cx);
     assert!(bounds(cx, ids::queue_task(other.id)).is_some());
-    let folder = tried.group.variants[0].folder.clone();
-    assert_eq!(folder, Folder::Here);
 }
