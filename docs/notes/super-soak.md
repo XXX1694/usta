@@ -1,0 +1,3 @@
+## Progress
+
+- 2026-12-26. **Four hours with twenty agents in terminals of the host, on GitHub's Mac** (the code of 0.8.0's train, a release build, stand-ins for Claude Code: 5 079 turns, a commit and a card now and then). The memory of Usta and its host together: 365 MB at the start, 386 after one hour, 390 after two, 391 after three, 396 after four. The last two hours grow by 0.9 % an hour, so it is a shelf; live heap 387 MB at two hours and 388 at four. Threads 58 to 59, open files 553 all along, no error of an agent. The host itself takes 2.5 MB. Before the host, on the owner's Mac (0.5.1): 422 to 446 MB.

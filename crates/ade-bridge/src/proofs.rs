@@ -1,6 +1,7 @@
+mod writes;
+
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -12,7 +13,8 @@ use ade_core::{
 use ade_git::{Checkpoints, GitError};
 use ade_project::OwnConfigs;
 use ade_project::safe::{private_folder, replace_as};
-use chrono::{DateTime, Utc};
+use chrono::Utc;
+use writes::{last_by_hand, last_by_others, top_of, writes_of};
 
 const FOLDER: &str = "proofs";
 const KEPT: usize = 20;
@@ -198,11 +200,14 @@ pub fn latest_proof(
     let touched = match &arrived {
         Ok(arrived) => {
             let all = all.chain(arrived.iter().map(String::as_str));
-            touched(folder, all, &own_configs).into_iter().max()
+            let writes = writes_of(folder, all, &own_configs);
+            writes.iter().map(|write| write.at).max()
         }
         Err(_) => (proof.changed_at <= Some(proof.ended_at)).then(Utc::now),
     };
-    if let Some(at) = touched.filter(|at| Some(*at) > proof.changed_at.max(Some(proof.ended_at))) {
+    let touched = touched.filter(|at| *at > proof.ended_at);
+    let changed = touched.max(last_by_hand(folder, session, proof.began_at));
+    if let Some(at) = changed.filter(|at| Some(*at) > proof.changed_at) {
         proof.may_have_changed(at);
         remember(&page, &proof);
     }
@@ -226,34 +231,6 @@ fn remember(page: &Path, proof: &Proof) {
 
 fn paths(changes: &[ProvenChange]) -> impl Iterator<Item = &str> {
     changes.iter().map(|change| change.path.as_str())
-}
-
-fn top_of(folder: &Path) -> PathBuf {
-    let root = Checkpoints::of(folder, "any").map(|kept| kept.root().to_path_buf());
-    root.unwrap_or_else(|_| folder.to_path_buf())
-}
-
-fn touched<'a>(
-    folder: &Path,
-    files: impl IntoIterator<Item = &'a str>,
-    own_configs: &OwnConfigs,
-) -> Vec<DateTime<Utc>> {
-    let root = top_of(folder);
-    let touched = files.into_iter().filter_map(|path| {
-        let file = root.join(path);
-        if own_configs.wrote(&file) {
-            return None;
-        }
-        let there = file
-            .ancestors()
-            .take_while(|place| *place != root)
-            .chain([root.as_path()])
-            .find_map(|place| fs::symlink_metadata(place).ok())?;
-        let nanoseconds = u32::try_from(there.ctime_nsec()).unwrap_or_default();
-        let moved = DateTime::from_timestamp(there.ctime(), nanoseconds)?;
-        Some(moved.max(there.modified().ok()?.into()))
-    });
-    touched.collect()
 }
 
 fn asked_in(event: &TraceEvent) -> Option<&str> {
@@ -292,9 +269,8 @@ async fn write_down(home: PathBuf, bus: EventBus, due: Due) {
         proof.shared = task.beside.iter().any(shares);
         let found = paths(counted.as_deref().unwrap_or_default());
         let all = paths(&proof.changes).chain(found);
-        let touched = touched(&task.folder, all, &own_configs).into_iter();
-        let by_others = touched.filter(|at| !proof.is_written_by_its_checks(*at));
-        if let Some(at) = by_others.max() {
+        let writes = writes_of(&task.folder, all, &own_configs);
+        if let Some(at) = last_by_others(&proof, &task.folder, &writes) {
             proof.may_have_changed(at);
         }
         proof.changes = counted.unwrap_or(proof.changes);

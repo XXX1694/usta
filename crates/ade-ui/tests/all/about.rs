@@ -15,6 +15,7 @@ use crate::support::settings::click;
 use crate::support::{feed, frame, open, open_session, wait_until, world};
 
 const NEWER: &str = r#"{"tag_name":"v0.3.0-beta.41","html_url":"https://example.com"}"#;
+const OLDER: &str = r#"{"tag_name":"v0.2.0-beta.31","html_url":"https://example.com"}"#;
 const TWO_LOOKS: Duration = Duration::from_secs(2 * 60 * 60);
 const SECRETS: [&str; 9] = [
     "anna",
@@ -165,7 +166,7 @@ fn the_same_or_an_older_version_says_nothing(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn github_is_asked_once_a_day_and_never_when_it_is_switched_off(cx: &mut TestAppContext) {
+fn github_is_asked_every_four_hours_and_never_when_it_is_switched_off(cx: &mut TestAppContext) {
     let cx = at_rest(cx);
     let asked = watched("0.2.0", Heard::Answer(NEWER.to_owned()), cx);
     passes(TWO_LOOKS, cx);
@@ -184,6 +185,25 @@ fn github_is_asked_once_a_day_and_never_when_it_is_switched_off(cx: &mut TestApp
     cx.update(|_, cx| prefs::change(cx, |prefs| prefs.look_for_releases = true));
     passes(Duration::from_secs(60 * 60), cx);
     assert_eq!(asked.load(Ordering::SeqCst), 2);
+}
+
+#[gpui_kit::test]
+fn every_start_asks_but_not_one_right_after_another(cx: &mut TestAppContext) {
+    let cx = at_rest(cx);
+    let first = watched("0.2.0", Heard::Answer(OLDER.to_owned()), cx);
+    assert_eq!(first.load(Ordering::SeqCst), 1);
+    assert!(!offers_a_newer_one(cx));
+
+    let at_once = watched("0.2.0", Heard::Answer(NEWER.to_owned()), cx);
+    assert_eq!(at_once.load(Ordering::SeqCst), 0, "asked a moment ago");
+    cx.update(|_, cx| {
+        layout_memory::change(cx, |kept| {
+            kept.release_asked_at = kept.release_asked_at.map(|at| at - 3_600);
+        });
+    });
+    let an_hour_later = watched("0.2.0", Heard::Answer(NEWER.to_owned()), cx);
+    assert_eq!(an_hour_later.load(Ordering::SeqCst), 1);
+    assert!(offers_a_newer_one(cx));
 }
 
 #[gpui_kit::test]

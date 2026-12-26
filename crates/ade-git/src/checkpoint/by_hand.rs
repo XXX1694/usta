@@ -38,6 +38,23 @@ impl Checkpoints {
         let notes: Vec<Note> = files.map(|path| Note { at, path }).collect();
         shadow.notes_by_hand(&notes)
     }
+
+    pub fn last_saved_by_hand(
+        &self,
+        folder: &Path,
+        since: DateTime<Utc>,
+    ) -> Result<Option<DateTime<Utc>>, GitError> {
+        let Some(shadow) = self.existing()? else {
+            return Ok(None);
+        };
+        let (root, folder) = (fs::canonicalize(&self.root)?, fs::canonicalize(folder)?);
+        let within = folder.strip_prefix(&root).unwrap_or(Path::new(""));
+        let since = since.timestamp_millis();
+        let is_here = |note: &Note| note.at > since && Path::new(&note.path).starts_with(within);
+        let notes = shadow.by_hand().into_iter();
+        let last = notes.filter(is_here).map(|note| note.at).max();
+        Ok(last.and_then(DateTime::from_timestamp_millis))
+    }
 }
 
 impl Shadow {
