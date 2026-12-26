@@ -7,8 +7,11 @@ use ade_git::Tip;
 use chrono::{DateTime, TimeDelta, Utc};
 
 use super::super::sight::A_COMMAND_MAY_RUN;
+use crate::awake::Need;
 
 const A_TURN_HAS_BEGUN: TimeDelta = TimeDelta::seconds(15);
+const A_PUSH_IS_SEEN_WITHIN: TimeDelta = TimeDelta::minutes(10);
+const CHECKS_MAY_RUN: TimeDelta = TimeDelta::hours(6);
 
 pub(super) struct Mend {
     pub(super) repair: Repair,
@@ -23,6 +26,22 @@ pub(super) struct Mend {
     pub(super) heard_at: Option<DateTime<Utc>>,
     pub(super) tip: Option<Tip>,
     pub(super) stand: MendStand,
+    pub(super) watched: Option<(Watched, DateTime<Utc>)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Watched {
+    Push(String),
+    Checks(String),
+}
+
+impl Watched {
+    fn is_worth_waiting(&self, waited: TimeDelta) -> bool {
+        match self {
+            Self::Push(_) => waited < A_PUSH_IS_SEEN_WITHIN,
+            Self::Checks(_) => waited < CHECKS_MAY_RUN,
+        }
+    }
 }
 
 impl Mend {
@@ -44,6 +63,37 @@ impl Mend {
             heard_at: None,
             tip: None,
             stand,
+            watched: None,
+        }
+    }
+
+    fn what_goes_on_there(&self) -> Option<Watched> {
+        let pr = self.pr.as_ref().filter(|pr| !pr.is_over())?;
+        let tip = self.tip.as_ref();
+        let sent = tip.filter(|tip| tip.is_sent && tip.head != pr.head);
+        match sent {
+            Some(tip) => Some(Watched::Push(tip.head.clone())),
+            None => pr.is_going().then(|| Watched::Checks(pr.head.clone())),
+        }
+    }
+
+    pub(super) fn need(&mut self, now: DateTime<Utc>) -> Need {
+        if self.repair.why_off.is_some() {
+            self.watched = None;
+            return Need::Nothing;
+        }
+        if self.is_sending || self.is_reading {
+            return Need::Works;
+        }
+        let since = self.watched.take();
+        self.watched = self.what_goes_on_there().map(|watched| {
+            let known = since.filter(|(before, _)| *before == watched);
+            known.unwrap_or((watched, now))
+        });
+        let watched = self.watched.as_ref();
+        match watched.is_some_and(|(what, since)| what.is_worth_waiting(now - *since)) {
+            true => Need::Works,
+            false => Need::Nothing,
         }
     }
 
@@ -110,5 +160,70 @@ impl Mend {
         let mended = self.mended.as_ref();
         let mended = mended.filter(|(at, _)| Some(at.as_str()) == head);
         mended.map_or(MendStand::Armed, |(_, tries)| MendStand::Done(*tries))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_core::forge::{Repo, WhyOff};
+    use ade_core::time;
+    use serde_json::json;
+
+    use super::*;
+
+    fn pr(head: &str, outcome: &str) -> Pr {
+        let id = Repo::at("git@github.com:harbor/app.git").unwrap().pr(42);
+        serde_json::from_value(json!({
+            "url": id.page(), "id": id, "title": "Splits", "state": "open", "is_draft": false,
+            "head": head, "branch": "splits", "base": "main", "from_a_fork": false,
+            "joins": "yes", "gate": "open", "review": "none", "open_threads": 0,
+            "checks": [{ "name": "test", "group": "ci", "outcome": outcome, "job": null }],
+            "changed_at": "2026-12-24T17:39:09Z",
+        }))
+        .unwrap()
+    }
+
+    fn mends(head: &str, outcome: &str, tip: &str) -> Mend {
+        let seen = pr(head, outcome);
+        let mut mend = Mend::of(Repair::of(seen.id.clone()));
+        mend.pr = Some(seen);
+        mend.tip = Some(Tip {
+            branch: Some("splits".to_owned()),
+            head: tip.to_owned(),
+            is_sent: true,
+        });
+        mend
+    }
+
+    #[test]
+    fn checks_that_run_are_work_and_checks_that_ended_are_not() {
+        let now = time::now();
+        for (outcome, need) in [
+            ("runs", Need::Works),
+            ("waits", Need::Works),
+            ("passed", Need::Nothing),
+            ("failed", Need::Nothing),
+        ] {
+            assert_eq!(mends("one", outcome, "one").need(now), need, "{outcome}");
+        }
+        let mut off = mends("one", "runs", "one");
+        off.repair.why_off = Some(WhyOff::Person);
+        assert_eq!(off.need(now), Need::Nothing, "nobody mends it");
+    }
+
+    #[test]
+    fn checks_and_a_push_are_not_waited_for_for_ever() {
+        let begun = time::now();
+        let after = |minutes| begun + TimeDelta::minutes(minutes);
+        let mut hangs = mends("one", "runs", "one");
+        assert_eq!(hangs.need(begun), Need::Works);
+        assert_eq!(hangs.need(after(359)), Need::Works);
+        assert_eq!(hangs.need(after(360)), Need::Nothing);
+        hangs.pr = Some(pr("two", "runs"));
+        hangs.tip.as_mut().unwrap().head = "two".to_owned();
+        assert_eq!(hangs.need(after(361)), Need::Works, "these are new ones");
+        let mut pushed = mends("one", "failed", "two");
+        assert_eq!(pushed.need(begun), Need::Works, "GitHub did not see it yet");
+        assert_eq!(pushed.need(after(10)), Need::Nothing);
     }
 }
