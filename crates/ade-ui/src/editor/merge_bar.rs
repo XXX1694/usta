@@ -71,7 +71,7 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
         .min_h(size::ROW)
         .px(space::S4)
         .flex_wrap()
-        .gap_x(space::S2)
+        .gap_x(space::S1)
         .child(
             div()
                 .flex_none()
@@ -83,6 +83,7 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
             div()
                 .flex_1()
                 .min_w_0()
+                .pl(space::S1)
                 .truncate()
                 .type_note()
                 .tabular()

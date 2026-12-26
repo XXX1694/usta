@@ -3,12 +3,14 @@
 ### Changed
 
 - Before you take a side in a conflict, one line at the buttons says what goes: how many lines and which. It stands for the open place and for "Take all", also when both branches are yours.
+- In a narrow window the sides of a conflict are called as in a wide one: "On this Mac" and "On GitHub", "Mine" and "Theirs".
 - "Merged" at the end of the road in Changes offers "Bring into the project", as the chat does.
 
 ### Fixed
 
-- "Tests passed" stands at the commit of the session only. A commit you make afterwards from its panel has no word of its own, and its history does not call it the work of the agent.
+- "Tests passed" stands at the commit of the session only. A commit you make afterwards from its panel has no word of its own, and the history does not call it the work of the agent.
 - What you save by ⌘S after a file of a merge was settled goes into the merge. If marks of a conflict are back in it, the merge does not end and names the file.
+- In a narrow window the bar over a conflict no longer writes its words one letter under the other, and "Finish the merge" is not cut off.
 
 ## Progress
 
@@ -21,4 +23,5 @@
 
 ## Design
 
+- A bar whose buttons do not fit breaks into a second line. It never squeezes its words.
 - The price of a choice stands beside the choice, in one quiet line, and names the button it belongs to: "“On GitHub” drops 2 lines" and the lines themselves. No colour, no question afterwards.
