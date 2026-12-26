@@ -1,5 +1,7 @@
 #![cfg(unix)]
 
+use std::process::Command;
+
 use ade_core::{BusEvent, TracePayload};
 use serde_json::{Value, json};
 
@@ -153,6 +155,31 @@ async fn a_private_file_nobody_here_can_read_hides_what_was_printed() {
         assert!(told.contains("exit_code: Some(0)"), "the command has ended");
         assert!(!told.contains("correct-horse"), "{command}");
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_command_ends_in_the_chat_also_when_its_secrets_cannot_be_found_in_time() {
+    let mut rig = rig().await;
+    let folder = repository();
+    std::fs::write(folder.path().join(".env"), "PASS=another-one\n").unwrap();
+    works_in(&mut rig, folder.path()).await;
+    let git_waits = folder.path().join(".git/info/exclude");
+    std::fs::remove_file(&git_waits).ok();
+    let made = Command::new("/usr/bin/mkfifo").arg(&git_waits).status();
+    assert!(made.unwrap().success());
+
+    let printed = "DB_PASSWORD=correct-horse\n";
+    ends(&mut rig, "1", "cat .env", printed).await;
+    says(&mut rig, "It is correct-horse.").await;
+
+    let goes_on = std::fs::File::options().write(true).open(&git_waits);
+    std::fs::remove_file(&git_waits).unwrap();
+    drop(goes_on);
+    let told = all_told(&rig);
+    assert!(told.contains("exit_code: Some(0)"), "the command has ended");
+    assert!(told.contains("It is"), "the chat goes on");
+    assert!(!told.contains("correct-horse"), "{told}");
+    assert_eq!(rig.bridge.falls().borrow().series(), 0, "nobody hung");
 }
 
 #[tokio::test(flavor = "multi_thread")]
