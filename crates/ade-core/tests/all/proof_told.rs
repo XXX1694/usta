@@ -1,5 +1,6 @@
 use ade_core::{
     Ended, GateStatus, Proof, SessionId, Stage, Tone, TraceEvent, TraceKind, TracePayload,
+    WhichChecks,
 };
 use ade_words::{Tongue, here};
 use chrono::{DateTime, Utc};
@@ -319,6 +320,34 @@ fn what_did_not_pass_is_never_called_passed() {
         let says_all = says_passed && first.starts_with("Tests");
         assert!(!says_all || some_whole, "{line}");
     }
+}
+
+#[test]
+fn a_row_names_the_checks_and_never_a_typed_command() {
+    let _english = here(Tongue::English);
+    let holds = |events: &[TraceEvent]| proof(events).which_hold();
+    let fell = |events: &[TraceEvent]| proof(events).which_fell();
+    let edited = || edit(1, "a.rs");
+    let one = |name: &str| Some(WhichChecks::One(name.to_owned()));
+    let tests = || check(2, "tests", Ended::Passed);
+    assert_eq!(holds(&[edited(), tests()]), Some(WhichChecks::Tests));
+    assert_eq!(
+        holds(&[edited(), ran(2, "cargo test", 0)]),
+        Some(WhichChecks::Tests),
+        "the agent ran them itself"
+    );
+    assert_eq!(
+        holds(&[edited(), check(2, "lint", Ended::Passed)]),
+        one("lint")
+    );
+    assert_eq!(
+        holds(&[edited(), tests(), check(3, "lint", Ended::Passed)]),
+        Some(WhichChecks::Several)
+    );
+    assert_eq!(holds(&[edited()]), None);
+    let red = ran(2, "cargo test", 101);
+    assert_eq!(fell(&[edited(), red]), Some(WhichChecks::Tests));
+    assert_eq!(fell(&[edited(), tests()]), None);
 }
 
 #[test]

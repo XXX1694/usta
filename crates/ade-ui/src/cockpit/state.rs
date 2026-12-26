@@ -60,6 +60,7 @@ pub struct CockpitState {
     first_tasks: FirstTasks,
     pub(super) left_open: LeftOpen,
     pub(super) moods: HashMap<SessionId, PrMood>,
+    pub(super) fell: HashSet<SessionId>,
     runs_since: DateTime<Utc>,
     queue: Queued,
     ways: Ways,
@@ -164,14 +165,6 @@ impl CockpitState {
         let mut shown = self.by_project();
         shown.extend(self.cut_off().filter(|session| !self.is_open(session)));
         shown
-    }
-
-    pub fn section_of(&self, session: &TaskSession) -> HomeKey {
-        let own = HomeKey::of(session);
-        let is_at_rest = matches!(own, HomeKey::Review | HomeKey::Idle);
-        let may_tell = is_at_rest && self.is_open(session) && !session.waits_for_time(time::now());
-        let mood = self.moods.get(&session.id).filter(|_| may_tell);
-        mood.map_or(own, |mood| mood.section())
     }
 
     pub fn pending(&self) -> Vec<&Arc<TaskSession>> {
