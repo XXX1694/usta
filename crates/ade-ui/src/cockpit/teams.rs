@@ -281,22 +281,30 @@ impl Cockpit {
     }
 
     pub(crate) fn helpers_on(&self, session: &TaskSession, surface: Surface) -> Vec<Helper> {
-        let known = self.known_team_of(session.id);
-        let known = known.as_ref();
-        let named = |agent: String| {
-            let mut pictures = known?.pictures.iter().zip(&known?.names).rev();
-            pictures.find_map(|(picture, names)| {
-                let mut members = picture.members.iter();
-                let member = members.find(|it| it.agent_id() == Some(agent.as_str()))?;
-                Some(Helper {
-                    role: role_of(member),
-                    name: names.short(member.key()?)?.to_owned(),
-                    agent: agent.clone(),
-                })
-            })
+        let Some(known) = self.known_team_of(session.id) else {
+            return Vec::new();
         };
-        let agents = self.agents_on(session, surface).into_iter().flatten();
-        agents.filter_map(named).collect()
+        let Some((picture, names)) = known.pictures.last().zip(known.names.last()) else {
+            return Vec::new();
+        };
+        let acted = self.agents_on(session, surface);
+        let is_the_only_device = self.device_surfaces(session.id) == [surface];
+        let is_here = |member: &&Member| {
+            let has_acted = acted.iter().flatten();
+            let has_acted = has_acted
+                .map(String::as_str)
+                .any(|it| member.agent_id() == Some(it));
+            has_acted || (is_the_only_device && member.drives_a_device())
+        };
+        let open = picture.each_agent_once().filter(|member| member.is_open());
+        let here = open.filter(is_here).filter_map(|member| {
+            Some(Helper {
+                agent: member.agent_id()?.to_owned(),
+                role: role_of(member),
+                name: names.short(member.key()?)?.to_owned(),
+            })
+        });
+        here.collect()
     }
 
     pub(crate) fn standing_of(&self, member: EventId) -> Option<Standing> {

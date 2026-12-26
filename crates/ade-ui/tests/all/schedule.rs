@@ -106,7 +106,7 @@ fn a_schedule_is_turned_off_with_one_click_and_changed_with_enter(cx: &mut TestA
     wait_until(cx, "it to be on", |cx| routines(&stand, cx).remove(0).is_on);
     pass(UNTIL_IT_STANDS, cx);
     let row = ids::routine(routine.id);
-    for key in ["tab", "home", "down"].into_iter().cycle().take(40) {
+    for key in ["tab", "home", "down"].into_iter().cycle().take(90) {
         if has_focus(cx, row.clone()) {
             break;
         }

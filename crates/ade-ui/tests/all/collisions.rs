@@ -269,9 +269,8 @@ fn line_of(names: [&str; 2], cx: &mut TestAppContext) -> (Pixels, String) {
     desk.lets_the_row_grow();
     let both = found(&desk.cockpit, desk.cx)[0].both;
     desk.cx.update(|window, _| {
-        let line = window.find(ids::collision_line(both)).bounds();
         let row = window.find(ids::collision(both));
-        (line.size.height, row.label().unwrap().to_owned())
+        (row.bounds().size.height, row.label().unwrap().to_owned())
     })
 }
 

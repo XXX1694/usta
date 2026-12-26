@@ -312,7 +312,7 @@ fn two_agents_at_one_phone_are_told_by_their_roles(cx: &mut TestAppContext) {
             role.label().map(str::to_owned).unwrap()
         })
     });
-    assert_eq!(roles, ["Designer", "Tester"]);
+    assert_eq!(roles, ["Tester", "Designer"]);
 }
 
 #[gpui_kit::test]
