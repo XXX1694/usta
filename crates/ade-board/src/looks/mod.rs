@@ -2,6 +2,7 @@ mod accepted;
 mod beside;
 mod calm;
 mod changed;
+pub(crate) mod screens;
 
 use std::path::PathBuf;
 

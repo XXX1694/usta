@@ -137,6 +137,8 @@ pub struct StepState {
     pub seen: Option<Seen>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub look: Option<Look>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub no_look: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

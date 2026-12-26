@@ -5,6 +5,7 @@ use ade_words as say;
 use gpui_kit::{Context, KeyDownEvent, Pixels, Point, Task, Window};
 
 use super::Judging;
+use crate::cockpit::{Judged, LookAt};
 use crate::toasts::{self, Toast};
 
 const NOTE: &str = "look";
@@ -17,7 +18,7 @@ impl Judging {
         toasts::push(note, window, cx);
     }
 
-    fn accepts(&mut self, at: Vec<usize>, window: &mut Window, cx: &mut Context<Self>) {
+    fn accepts(&mut self, at: Vec<LookAt>, window: &mut Window, cx: &mut Context<Self>) {
         let session = self.session;
         let kept = self
             .cockpit
@@ -34,22 +35,27 @@ impl Judging {
         .detach();
     }
 
+    fn seen_now(&self) -> Option<LookAt> {
+        self.at.clone().filter(|_| self.is_drawn())
+    }
+
     pub fn accept(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(at) = self.at {
+        if let Some(at) = self.seen_now() {
             self.accepts(vec![at], window, cx);
         }
     }
 
     pub fn accept_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let all = self.comparison(cx).map(|it| it.open().collect());
+        let comparison = self.comparison(cx);
+        let all = comparison.map(|it| it.open().map(Judged::at).collect());
         self.accepts(all.unwrap_or_default(), window, cx);
     }
 
     pub fn fix(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let session = self.session;
-        let written = self.at.and_then(|at| {
+        let written = self.seen_now().and_then(|at| {
             self.cockpit
-                .update(cx, |cockpit, cx| cockpit.writes_a_look(session, at, cx))
+                .update(cx, |cockpit, cx| cockpit.writes_a_look(session, &at, cx))
         });
         let Some(written) = written else {
             return;

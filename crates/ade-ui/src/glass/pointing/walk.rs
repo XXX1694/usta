@@ -24,7 +24,9 @@ impl Pointing {
         cx: &mut Context<Self>,
     ) {
         self.over = self.place_at(event.position);
-        self.follows_the_pointer(cx);
+        if !self.is_taking() {
+            self.follows_the_pointer(cx);
+        }
     }
 
     pub(super) fn left_by_the_pointer(
@@ -33,7 +35,7 @@ impl Pointing {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !is_over && self.over.take().is_some() {
+        if !is_over && self.over.take().is_some() && !self.is_taking() {
             self.frames(None, cx);
         }
     }
@@ -91,7 +93,9 @@ impl Pointing {
             _ => return,
         };
         cx.stop_propagation();
-        self.over = None;
-        self.frames(to, cx);
+        if !self.is_taking() {
+            self.over = None;
+            self.frames(to, cx);
+        }
     }
 }

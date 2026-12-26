@@ -149,6 +149,21 @@ fn the_password_is_nowhere(platform: &str, device: &mut dyn Device, live: &Live)
     }
 }
 
+fn a_still_screen_is_read_the_same_twice(platform: &str, device: &mut dyn Device) {
+    let first = sketched_with(device, "Pay now");
+    let mut took = Vec::new();
+    for _ in 0..5 {
+        let begun = Instant::now();
+        let later = device.sketch().unwrap();
+        took.push(begun.elapsed().as_millis());
+        let (at, _) = called(&first, "Pay now").unwrap();
+        let again = first.stands_still_in(&later, at);
+        assert!(again.is_some(), "{platform}: {first:?}\n{later:?}");
+        assert_eq!(later.part(again.unwrap()).unwrap().name, "Pay now");
+    }
+    println!("{platform}: read again in {took:?} ms");
+}
+
 fn drive(platform: &str, device: &mut dyn Device, address: &str) {
     device.open(address).unwrap();
     let live = device.live().unwrap();
@@ -158,6 +173,7 @@ fn drive(platform: &str, device: &mut dyn Device, address: &str) {
     sleep(Duration::from_secs(3));
     a_button_is_where_it_is_seen(platform, device, &live, ("Pay now", [200, 30, 30]));
     the_password_is_nowhere(platform, device, &live);
+    a_still_screen_is_read_the_same_twice(platform, device);
     let begun = Instant::now();
     let sketch = device.sketch().unwrap();
     let took = begun.elapsed();

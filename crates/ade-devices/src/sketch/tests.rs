@@ -254,3 +254,31 @@ fn a_shown_password_without_a_name_is_known_by_the_words_before_it() {
         "{said}"
     );
 }
+
+fn form(shift: f32, has_a_field: bool) -> Sketch {
+    let mut children = vec![
+        node("button", "Pay", "e1", vec![]),
+        node("button", "Pay", "e2", vec![]),
+    ];
+    if has_a_field {
+        children.push(field("Password", "hunter2", "e3"));
+    }
+    let tree = node("view", "Ferry", "page", children);
+    let row = |top: f32| spot(0.1, top + shift, 0.8, 0.05);
+    sketched(
+        &tree,
+        &[("e1", row(0.2)), ("e2", row(0.4)), ("e3", row(0.6))],
+    )
+}
+
+#[test]
+fn an_element_that_stands_still_is_the_same_one_and_a_moved_field_is_seen() {
+    let first = form(0.0, true);
+    assert_eq!(first.stands_still_in(&form(0.001, true), 2), Some(2));
+    for moved in [form(0.02, true), form(0.0, false)] {
+        assert_eq!(first.stands_still_in(&moved, 2), None);
+        assert_eq!(first.found_again_in(&moved, 2), Some(2), "the near one");
+    }
+    assert_eq!(first.stands_still_in(&form(0.0, true), 0), Some(0));
+    assert_eq!(form(0.0, false).stands_still_in(&form(0.0, true), 1), None);
+}
