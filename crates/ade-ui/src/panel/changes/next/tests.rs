@@ -385,3 +385,24 @@ fn without_a_sign_in_the_step_is_to_get_in() {
     assert_eq!(foot.others, [Other::OpenThere, Other::DiscardAll]);
     assert_eq!(through(&there, None).next, Some(Next::OpenPr));
 }
+
+#[test]
+fn the_count_over_the_list_is_the_count_of_the_list() {
+    let _english = here(Tongue::English);
+    let listed = |name: &str| ade_git::Made {
+        id: ade_git::CommitId::parse(name).unwrap(),
+        subject: "Add a price".to_owned(),
+        files: 1,
+        added: 1,
+        removed: 0,
+    };
+    let two = GitView {
+        made: vec![
+            listed("54e2a6f54e2a6f54e2a6f54e2a6f54e2a6f54e2a"),
+            listed("7544751754475175447517544751754475175447"),
+        ],
+        server: Some("GitHub"),
+        ..with(1)
+    };
+    assert_eq!(line(sent(two, 0, 0)), "2 commits, all on GitHub");
+}

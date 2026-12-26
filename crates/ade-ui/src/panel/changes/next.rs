@@ -215,10 +215,14 @@ impl Foot {
         let own_copy = view.is_on_a_copy_of_its_own();
         let on_base = view.base.is_none() || view.on_base();
         let commits = view.unmerged as usize;
+        let carried = match !on_base && commits > 0 {
+            true => commits.max(view.made.len()),
+            false => commits,
+        };
         let unsent = match (own_copy, on_base) {
             (true, _) => Some(snapshot.ahead as usize),
             (false, true) => None,
-            (false, false) => Some(commits),
+            (false, false) => Some(carried),
         };
         let can_push = view.remote && has_a_branch && unsent != Some(0);
         let can_open = view.remote && has_a_branch && !on_base && commits > 0;
@@ -258,8 +262,8 @@ impl Foot {
         }
         if can_open {
             let line = match view.server {
-                Some(server) => say::next::all_there(commits, server),
-                None => say::next::all_on_the_server(commits),
+                Some(server) => say::next::all_there(carried, server),
+                None => say::next::all_on_the_server(carried),
             };
             return Self::does(line, Next::OpenPr, known([merge]));
         }
