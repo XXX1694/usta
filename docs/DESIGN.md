@@ -798,3 +798,20 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 - **New session**: the hint of the branch follows the words of the task. "From issue…" keeps its place while the task is written.
 - One dot, in the ink of the text, marks a file with unsaved text: in the tab, in Files, and on a closed folder that holds it.
 - Home has one quiet line for unsaved text, above the collisions. It is not amber: nothing waits for an answer.
+
+## Since 0.11.0
+
+- **The line of work** (`workline/`, `tokens/workline.rs`): on the hairline under the head, from the left edge of the text, axis 51.5, 8 of page below it, the name of the chat 3 higher than without a line. Steps of 28, closer when there are many, never under 9; then the oldest fold into three dots, and a click on them turns the page. It is as long as the work.
+- Signs: a dot 4 `ink.quiet` answered; a ring 6 edited, not checked; a disc 6 `state.passed`; a cut 2 × 12 `state.failed`; a dot 4 `ink.text` with a line of 2 `accent.mark` in 40 at work; a disc 8 `state.waits` at its end; a notch 2 × 4 under its sign a commit. What was undone is a dot 4 `ink.off` on a dashed thread. They differ by shape, not by colour alone.
+- Up to eight steps of the plan are parts of the turn, more are one share. Without a plan it grows with every step that is done and never comes to its end by itself.
+- Amber once: while the card is in sight the disc is `ink.text`, when the card has left the view it is amber.
+- The thread between two requests is brighter where the chat is being read.
+- A new request comes over 170 ms while the others glide; a turn that ends folds into its sign over 360. Nothing on the line moves without end. Reduce motion: everything is at its place at once.
+- The hint is 320 wide on the popover ground, 200 ms after the pointer came, and follows it at once from then on. It is not there for the request the chat was just led to: the chat tells it, and the hint would lie on it.
+- Not there: an empty chat, a shell, two chats side by side, the chat beside Code. There the row of the steps stays.
+- A bar whose buttons do not fit breaks into a second line. It never squeezes its words.
+- The price of a choice stands beside the choice, in one quiet line, and names the button it belongs to: "“On GitHub” drops 2 lines" and the lines themselves. No colour, no question afterwards.
+- The name of a button says all that it does: "Save and commit". The file that is not saved is named in its tooltip, and in one quiet line with Save before a push or a merge.
+- On Home a row of checked, unsent work has `Push` in place of `Review`; the sentence of Home says it instead of "Nothing needs you". No amber.
+- An arrow to the right opens something here; what opens in the browser has the external sign.
+- One hint on hover or one quiet line, never a screen of explanation: a request to install, the cells of the bar, the model line, the sign-in step, the night in the form of a task.

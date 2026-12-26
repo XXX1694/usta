@@ -37,12 +37,13 @@ Source of truth for the state of the build. Update after every milestone. Keep i
 | The code inside, 0.8.0 | In progress | `git log --oneline v0.7.0-beta.34..` | The files of a project, the editor, search and replace, language servers, Vim keys, merge conflicts, the reason of a line, sessions that will collide, a conversation that goes on separately, the repair of a pull request on request, trust in a folder. See 0.8.0 below. |
 | Trust in the work of agents, 0.9.0 | In progress | `git log --oneline v0.8.0-beta.35..` | One pass over all that waits, the look of a screen before and after, pointing at an element, the message that broke a check, a rule out of a message, a question on the side. See 0.9.0 below. |
 | The phone, several ways, other agents, 0.10.0 | In progress | `git log --oneline v0.9.0-beta.36..` | A session on the phone, one task done several ways, agents that speak ACP, tasks on a schedule, a database for every worktree. See 0.10.0 below. |
+| The line of work, 0.11.0 | In progress | `git log --oneline v0.10.0-beta.37..` | A chat as one line of requests, "Asks you", nothing lost at a commit or a merge, merged work brought into the project, a walk of every release the way a person starts it. See 0.11.0 below. |
 
 Status values: `Not started`, `In progress`, `Done`, `Partial`.
 
 ## Current focus
 
-One large release instead of many small ones (the owner, 2026-12-26): 0.7.0 carries everything that is ready, the next ones follow by theme: the code editor, trust in the work of agents, the phone and other agents. What each holds is in `.ade/runtime/super-plan/GENERAL.md`, the measure of every part in `PROMPT.md` beside it (both local). Where they and `docs/ROADMAP.md` differ, they are the newer ones.
+One release at a time instead of many small ones (the owner, 2026-12-26). 0.11.0 carries the line of work and what the second day of a newcomer asked for; what is decided and not out yet is `docs/backlog`. What each holds is in `.ade/runtime/super-plan/GENERAL.md`, the measure of every part in `PROMPT.md` beside it (both local). Where they and `docs/ROADMAP.md` differ, they are the newer ones.
 
 The map of everything a person can meet is `docs/SCENARIOS.md`: 207 rows, none open, 18 not checked with the reason (a second Mac, a real server, permissions of macOS). What is known and not repaired stands in Known issues.
 
@@ -2599,6 +2600,65 @@ What two reviews of the update found, all of it repaired:
 
 - `closed::SHUT_IN_A_RELEASE` names what a release holds back, and it is empty since 0.10.0. To shut a part again, put it there: its actions, marks, samples and scenes go with it (`Part::behind`). Other agents need the host, so `USTA_HOST=0` still takes them away.
 
+### 0.11.0: the line of work, and nothing lost on the way (2026-12-26)
+
+**line-of-work**
+
+- **What a line knows** is `ade_core::LineOfWork`: requests, edits, checks, commits and returns, in any order and as often as they come. `Store::line_of(session)` reads them in one go. An edit is read from its line in the feed, its packed details are never opened; those of checks, returns and git commands are.
+- A request is judged by the `Proof` that is kept for it (`ade_bridge::proofs_of`, the last twenty of a session), else by the checks of the project that Usta saw (`Proof::of_a_request`). A check that the agent ran itself is known from a kept proof only: an older request then has the ring, and its hint does not say "not checked".
+- The last sign is `evidence::Checked`, the word of the bar and of the lists, held by `workline::the_last_sign_is_the_word_of_the_state`.
+- A return puts out what was asked after its point, a return that is undone lights it again (`line_of_work/undone.rs`). A point belongs to the message within 15 s of it, as in `cockpit/back.rs`.
+- `workline::WorkLine` stands in the shell above the chat, not in it: pointing at the line draws the line and leaves the kept chat alone (`workline::pointing_at_the_line_does_not_draw_the_chat`). Its stop for the keyboard and the screen reader is in the chat, so that Tab comes to it between the head and the feed.
+- The hour of a commit made with the button comes from git by its hash (`ade_git::commits_named`).
+- **The price** with the door open, run 51930394514: a chat costs +1.8 % of the instructions and Home +0.4 %, under the 5 % that were set. The measurements without a line were taken out with the shut door, the ones with it stay.
+- **Looked at** in pictures of the demo: 1440, 1000 and 880, black and light, ru and en: at work, a red check, a commit, a return, a day of twelve requests, the hint, home, the morning, and a film of leading. Mended after the first look: a second rule under the head while the chat is scrolled, the name too near to the line, a commit that read as a sign of its own, the hint that lay on the request it had led to. The quieter commit of an undone request came after the last pictures.
+- What is read from the disk does not take the lines of an edit that was heard live (`line_of_work/happened.rs`).
+- **Edits of a request** in the demo come from the edits of its own feed (`stage/git.rs`): the demo has no git points. A real git holds them in `workline::the_edits_of_one_request_stand_beside_the_chat`.
+- **A chat that asks in words and rests** waits for you on the line, as the line over the message box and Home say (`Cockpit::asks_at_rest`).
+- **Left:** VoiceOver by ear, and a person who speaks Kazakh has not read `words/kk/line.toml`.
+
+**saves**
+
+- Which commit took the work is read from git and the proof, so it survives a restart (`newest_of_the_work` in `cockpit/commits.rs`): from the oldest to the newest, a commit counts when it takes a file of the proof that no earlier one took, when it was there before the proof ended, or when the session is known as its maker. `GitView::earlier` keeps the commits behind the one that is shown where there is no server and no base.
+- A commit from the panel is written down as made by the session only when the session had something to commit (`Cockpit::has_work_to_commit`).
+- `finish_merging` stages again what belongs to the merge and was written later: files that were settled and files the merge brought. Files of nobody's merge stay out.
+- The losses are lines that stand on one side and nowhere on the other, empty ones left out (`editor/losing.rs`). They are weighed once per change of the text.
+- Scenes `saves`, `saves-pr`, `parted` and `parted-here` lay a real git project into the temporary folder (`stage/table.rs`); `asks` ends with a question. A script may begin with `# first <name>`: that script runs first in the same folder, so the picture is taken after a restart.
+- The rule of "Asks you" was held against 190 answers of our own runs: none was taken for a question by mistake. All of them are runs without a person, and none ended with a question at all.
+
+**commit-with-unsaved-text**
+
+- `Cockpit::to_save_in` holds the unsaved files of a folder together with the `GitView` the person had before the eyes at the press. The files go through the usual save of the editor (`editor/page/saving.rs`). A refusal or a dispute opens the file with its reason, and nothing is committed. `git_act_on_saved` then replaces only the saved files in that view, so a change an agent makes in the meantime is still left out of the commit. A file that was staged whole, or settled in the merge, is staged again.
+- A file belongs to the deepest git root that holds it, so a worktree inside a project does not count as the project.
+- `Store::last_edits` gives the last edit of every file by session. `Cockpit::learns_the_edits` asks it once for each session of a shared folder, when git has been read there. Before that only the history of an opened session told of its edits.
+- The folder of a session whose agent was let go is followed by git like any other.
+
+**second-day**
+
+- Whether an answer asks is read from the text, without a model (`signal/question.rs`): the last text of the turn ends with a question mark, quotes, brackets and marks of Markdown may follow it, and it stands outside of code and of a quotation. The question must be the last thing of the turn: work done after it asks nobody.
+- After edits whose checks passed the word stays "Ready": "Done. Anything else?" is courtesy. After edits nobody checked the question wins, for there "Finished, not checked" says less than "Asks you". What this may get wrong: a project without checks and an agent that always ends with a courteous question.
+- It is amber and stands among those that wait, for a person has to answer. It makes no sound of its own: the end of the turn was told already, and nobody is held up by a card.
+- The tree follows what is shown (`Cockpit::root_of_the_files`): a session or its variants show the copy, the code shows the folder that holds the file in front, every other page shows the project. The marks of git in the tree are those of the folder shown, no longer those of the last session.
+- What was merged is brought in by a step forward only (`ade_git::take_in`, `merge --ff-only`): the folder must stand on the base branch, with nothing loose and no commits of its own. Whether it lags is asked of the server once for a merged pull request of the session that is shown, in the background. The button stands in the chat, for the road and the panel belong to others in this train.
+
+**home-and-the-day**
+
+- The cockpit waits up to 3 s for the proof of a turn that edited or ran something (`cockpit/settling.rs`); the bridge takes 400 ms plus the time of git.
+- A copy of an idle session is never handed over: its agent may still sit in that folder. The pool gets one more place instead, up to four of them.
+
+**hints-and-pictures**
+
+- B-13: `scripts/feature.sh <name or number>` takes one picture of one feature of the map, from `scripts/shots/map/`. The code features stand on a throwaway project made by `scripts/shots/ground/shop.sh` and opened through `USTA_DRIVER_FOLDER`; no new demo scene was needed. Six features have no picture and say why after `No picture:`.
+- B-11 and B-14: the hints, the menu item, past versions in the menu of a file and form on save in Settings are in.
+- B-11a: `ade_core::wish::fetched` reads the package name from npm, pnpm, yarn, bun, npx, pip, uv, pipx, cargo, go, brew, gem, bundle and pod commands; a command it does not surely read gets no line.
+
+**as-a-person**
+
+- Every release is walked the way a person starts it: `scripts/as-a-person.py` opens the app with its host, gives it a home of its own and pretended `claude`, `gh`, `docker`, `ssh`, `npm` and `pyright-langserver`, lets the pretended agent open the page of the project through the tools of Usta, and waits for each answer in the window. An answer that does not come is printed as `SILENT` with what the window says instead, and the walk is red. It refuses to walk at all when the host does not run: without it the window falls back to its own terminals and everything answers, which is how Docker, the servers and GitHub stayed silent from 0.7.0 to 0.9.0 with green checks.
+- `person.yml` runs it on branches `person/**`, by hand, and on a tag: `dmg.yml` and `finish.sh` publish nothing on a commit without a green walk.
+- What the walk found on its first day: where the login keychain does not open, `Page.navigate` never answered and the page stayed white. `Services` is in the palette only after Preview was open once, because `look_for_services` looks for a compose file only then.
+- `scripts/update-trial.py` still opens Usta without its host: only `ade-ui` lies in its bundle.
+
 ## Known issues
 
 Gone through against the code on 2026-12-26: what was repaired is gone from here, what is known and alive stands in one line each.
@@ -2613,6 +2673,9 @@ Gone through against the code on 2026-12-26: what was repaired is gone from here
 - Pictures under `captures/<session>/` go by age (30 days) and not with their session.
 - Patches in `.git/usta/reverted/` are pruned only when something is reverted again.
 - A push by hand does not pause the repair of a PR, a message does.
+- In a narrow window (1000 and 880) the first place of a conflict opens at the lower edge, and the buttons of the choice are not seen without a scroll. "Next place" sets it right.
+- `Services` is not in ⌘K until Preview was open once: only then is a compose file looked for (`panel/mod.rs`).
+- `scripts/update-trial.py` puts only `ade-ui` into its bundle, so an update is tried without the host.
 - The window and the host each ask the server about a PR that Claude mends.
 - A selection in the terminal stops at its edge.
 - A commit cannot be cancelled by hand; it is stopped after ten minutes, a push after two.
@@ -2625,6 +2688,8 @@ Gone through against the code on 2026-12-26: what was repaired is gone from here
 
 **Limits of what Usta can know**
 
+- Whether "Asks you" is right in a live talk with a person is not known: it gave no false one in 190 answers, all of runs without a person.
+- After an agent committed and edited the same file again, a commit of that file by the person in their own terminal leaves the word about the tests at the first commit.
 - Which of several agents has which task is told only when Claude Code tells it, at their return.
 - A subagent that writes to the main agent may be told twice (seen only with made-up events).
 - A question that only the terminal shows is known by its shape; one of an unknown shape calls nobody, and a message that is not answered within 6 s is called not taken.
