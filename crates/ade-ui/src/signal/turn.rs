@@ -3,7 +3,7 @@ use std::collections::HashMap;
 
 use ade_core::{
     EventId, GateStatus, ProvenCheck, RowKind, SessionId, Timeline, TimelineItem, TracePayload,
-    enclosed,
+    enclosed, leaves_the_proof_as_it_was,
 };
 use chrono::{DateTime, Utc};
 
@@ -21,6 +21,7 @@ pub enum Files {
 pub struct Turn {
     pub files: Files,
     pub has_run_something: bool,
+    pub asked_at: Option<DateTime<Utc>>,
     pub passed: Vec<String>,
     pub failed: Vec<String>,
 }
@@ -31,8 +32,9 @@ impl Turn {
         let mut has_edited = false;
         for item in timeline.items().iter().rev() {
             match item {
-                TimelineItem::Prompt(_) => {
+                TimelineItem::Prompt(event) => {
                     turn.files = Files::Untouched;
+                    turn.asked_at = Some(event.started_at);
                     break;
                 }
                 TimelineItem::Row(row) => {
@@ -124,8 +126,8 @@ fn last_request(timeline: &Timeline) -> Option<String> {
 fn does_something(item: &TimelineItem) -> bool {
     match item {
         TimelineItem::Row(row) => row.events().iter().any(|event| {
-            let kind = RowKind::of(event);
-            !matches!(kind, Some(RowKind::Read | RowKind::Search))
+            let only_reads = matches!(RowKind::of(event), Some(RowKind::Read | RowKind::Search));
+            !only_reads && !leaves_the_proof_as_it_was(event)
         }),
         TimelineItem::Subagent(_) => true,
         _ => false,

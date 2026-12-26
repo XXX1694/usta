@@ -117,7 +117,7 @@ pub use program::{
 pub use project::{Project, Surface, reordered};
 pub use proof::{
     Ended, Evidence, Proof, ProvenChange, ProvenCheck, SeenOnDevice, Tone, WhichChecks,
-    is_of_a_screen,
+    is_of_a_screen, leaves_the_proof_as_it_was,
 };
 pub use queue::{
     AfterRule, Cost, DraftRefused, Due, Facts, MOST_AT_ONCE, MOST_RESETS, Morning, Move, NotNow,

@@ -226,3 +226,53 @@ fn checks_that_passed_a_moment_ago_wait_for_no_proof(cx: &mut TestAppContext) {
     assert_eq!(said.row.as_deref(), Some("Ready, tests passed"));
     assert_eq!(said.home, "Widget timeline|Tests passed");
 }
+
+#[gpui_kit::test]
+fn a_command_that_only_reads_leaves_what_the_agent_tested(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    let mut done = desk.session("Widget timeline", AgentStatus::ReadyForReview);
+    done.diff = DiffStat {
+        added: 46,
+        removed: 9,
+        files: 2,
+    };
+    desk.hears(vec![
+        told(&done),
+        asked_for(&done, "Refresh it"),
+        edited(&done),
+        proven(&done, true),
+        asked_for(&done, "What is here?"),
+        ran(&done, "ls -la"),
+    ]);
+    let said = desk.says_of(done.id);
+    assert_eq!(said.home, "Widget timeline|Tests passed");
+    assert_eq!(said.row.as_deref(), Some("Ready, tests passed"));
+    assert_eq!(said.bar, "Tests passed");
+    assert!(said.changes.unwrap().starts_with("Tests passed."));
+
+    desk.hears(vec![asked_for(&done, "Tidy it"), ran(&done, "./tidy.sh")]);
+    let said = desk.says_of(done.id);
+    assert_eq!(said.home, "Widget timeline|Not checked");
+    assert_eq!(said.row.as_deref(), Some("Finished, not checked"));
+}
+
+#[gpui_kit::test]
+fn what_a_person_saved_while_the_checks_ran_is_not_checked(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    let done = green(&mut desk, "Widget timeline");
+    desk.hears(vec![
+        asked_for(&done, "Round it"),
+        edited(&done),
+        checked(&done, ""),
+    ]);
+    let comes_later = proven(&done, true);
+    desk.a_person_saves("lib/total.dart");
+    let said = desk.says_of(done.id);
+    assert_eq!(said.row.as_deref(), Some("Finished, not checked"));
+
+    desk.hears(vec![comes_later]);
+    let said = desk.says_of(done.id);
+    assert_eq!(said.home, "Widget timeline|Not checked");
+    assert_eq!(said.row.as_deref(), Some("Finished, not checked"));
+    assert_eq!(said.bar, "Not checked");
+}

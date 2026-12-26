@@ -162,9 +162,8 @@ fn fell(judged: &Judged) -> String {
 }
 
 fn judged(around: &Around) -> Option<&Judged> {
-    let turn = &around.turn;
-    let is_about_this = around.holds_its_work || turn.has_run_something;
-    let is_about_this = is_about_this || turn.files != Files::Untouched;
+    let is_about_this = around.holds_its_work || around.is_proven_anew;
+    let is_about_this = is_about_this || around.turn.files != Files::Untouched;
     around.judged.as_deref().filter(|_| is_about_this)
 }
 

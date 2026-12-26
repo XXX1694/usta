@@ -198,7 +198,7 @@ pub fn latest_proof(
     let touched = match &arrived {
         Ok(arrived) => {
             let all = all.chain(arrived.iter().map(String::as_str));
-            last_touched(folder, all, &own_configs)
+            touched(folder, all, &own_configs).into_iter().max()
         }
         Err(_) => (proof.changed_at <= Some(proof.ended_at)).then(Utc::now),
     };
@@ -233,11 +233,11 @@ fn top_of(folder: &Path) -> PathBuf {
     root.unwrap_or_else(|_| folder.to_path_buf())
 }
 
-fn last_touched<'a>(
+fn touched<'a>(
     folder: &Path,
     files: impl IntoIterator<Item = &'a str>,
     own_configs: &OwnConfigs,
-) -> Option<DateTime<Utc>> {
+) -> Vec<DateTime<Utc>> {
     let root = top_of(folder);
     let touched = files.into_iter().filter_map(|path| {
         let file = root.join(path);
@@ -253,7 +253,7 @@ fn last_touched<'a>(
         let moved = DateTime::from_timestamp(there.ctime(), nanoseconds)?;
         Some(moved.max(there.modified().ok()?.into()))
     });
-    touched.max()
+    touched.collect()
 }
 
 fn asked_in(event: &TraceEvent) -> Option<&str> {
@@ -288,17 +288,17 @@ async fn write_down(home: PathBuf, bus: EventBus, due: Due) {
             let root = top_of(&task.folder);
             counted.retain(|change| !own_configs.wrote(&root.join(&change.path)));
         }
-        let touched =
-            |changes: &[ProvenChange]| last_touched(&task.folder, paths(changes), &own_configs);
-        let edited = touched(&proof.changes);
-        let found = touched(counted.as_deref().unwrap_or_default());
-        if let Some(at) = edited.max(found) {
+        let shares = |other: &PathBuf| share_files(&task.folder, other, session);
+        proof.shared = task.beside.iter().any(shares);
+        let found = paths(counted.as_deref().unwrap_or_default());
+        let all = paths(&proof.changes).chain(found);
+        let touched = touched(&task.folder, all, &own_configs).into_iter();
+        let by_others = touched.filter(|at| !proof.is_written_by_its_checks(*at));
+        if let Some(at) = by_others.max() {
             proof.may_have_changed(at);
         }
         proof.changes = counted.unwrap_or(proof.changes);
         proof.head = ade_git::stands_at(&task.folder);
-        let shares = |other: &PathBuf| share_files(&task.folder, other, session);
-        proof.shared = task.beside.iter().any(shares);
         if !proof.says_something() {
             return None;
         }
