@@ -298,10 +298,12 @@ impl Cockpit {
         };
         let open = picture.each_agent_once().filter(|member| member.is_open());
         let here = open.filter(is_here).filter_map(|member| {
+            let key = member.key()?;
+            let known_as = member.agent_id().map(str::to_owned);
             Some(Helper {
-                agent: member.agent_id()?.to_owned(),
+                agent: known_as.unwrap_or_else(|| key.to_string()),
                 role: role_of(member),
-                name: names.short(member.key()?)?.to_owned(),
+                name: names.short(key)?.to_owned(),
             })
         });
         here.collect()

@@ -131,7 +131,7 @@ impl Screen {
                 .flex_none()
                 .gap(space::S1)
                 .child(sign_of(Some(helper.agent.as_str())).mark(size::SIGN))
-                .child(emblem(id, icon, helper.name.clone(), LINE.px(), ink))
+                .child(emblem(id, icon, helper.name.clone(), LINE.px(), ink).test_support())
         });
         let who = h_flex()
             .gap(space::S2)
