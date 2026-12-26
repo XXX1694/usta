@@ -81,6 +81,8 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
         says,
         writes,
     } = *asks;
+    let private = wish.private().map(say::wish::commits_a_secret);
+    let private_aloud = private.as_deref().map(|said| said.trim_end_matches('.'));
     let plan = is_plan(tool);
     let goes_back = plan && writes;
     let button = |action| Button::new(ids::permission_action(id, action)).px(press::TIGHT);
@@ -243,6 +245,7 @@ pub(crate) fn face(
     let spoken: Vec<&str> = [first]
         .into_iter()
         .chain(follows_aloud)
+        .chain(private_aloud)
         .chain(strangers_aloud)
         .chain(asks_anyway)
         .chain(whose)
@@ -307,6 +310,7 @@ pub(crate) fn face(
                 })),
         )
         .children(follows.into_iter().map(|what| consequence(what, cx)))
+        .children(private.map(stated))
         .children(strangers.map(stated))
         .children(asks_anyway.map(|told| beneath(told, cx)))
         .children(notes.iter().map(|told| warning(note(told), cx)))

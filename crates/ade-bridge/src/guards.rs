@@ -130,6 +130,7 @@ async fn question(
         None => reason(guard_of(tool, input, Place::default()), None),
     };
     let secret = commits_a_secret(event, tool, input).await;
+    let secret = secret.map(ade_words::wish::commits_a_secret);
     let said: Vec<String> = secret.into_iter().chain(reason).collect();
     (!said.is_empty()).then(|| asks_first(&said.join(" ")))
 }
@@ -180,10 +181,14 @@ impl Duty {
     }
 }
 
-async fn commits_a_secret(event: &HookEvent, tool: &str, input: &Value) -> Option<String> {
+pub(crate) async fn commits_a_secret(
+    event: &HookEvent,
+    tool: &str,
+    input: &Value,
+) -> Option<String> {
     let folder = event.common.cwd.clone()?;
     let (tool, input) = (tool.to_owned(), input.clone());
-    let looks = move || secret_guard::reason(&tool, &input, &folder);
+    let looks = move || secret_guard::private_file(&tool, &input, &folder);
     tokio::task::spawn_blocking(looks).await.ok().flatten()
 }
 

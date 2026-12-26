@@ -1,6 +1,8 @@
 ## Changelog
 
 - A folder that came in an archive or from a shared disk can carry git settings that run a command of their own or send git through another server. Usta now reads those settings before it calls git, shows them and asks: "Trust this folder?" Until the answer nothing of it runs.
+- Settings, Projects: "Trusted folders" with their number. It opens the list, and Forget makes Usta ask about a folder again.
+- When an agent wants to commit a private file such as `.env`, the card now names the file.
 - Copies of the session history from before an update are deleted after 30 days. When a session or a project is deleted, the older copies go at once, only the copy from before the last update stays for its 30 days.
 
 ## Progress
@@ -14,6 +16,8 @@
   - **Settings that lead git to another server** are asked about too: `http.proxy`, `remote.*.proxy`, `http.curloptResolve` (tried by hand, git talked to the other server), and by the documentation `http.sslVerify = false`, `http.sslCAInfo`, `http.sslCAPath`, `http.proxySSLCAInfo` and `http.saveCookies`, each also for one address (`http.<url>.*`). Not asked about: `url.*.insteadOf` and the address of `origin`. They can name any server as well, but the keeper of passwords gives a key only to the server it belongs to.
   - The answer is kept in `trusted-folders.json` of the data folder: the folder of the repository and a SHA-256 of every line, never the line, which may hold a password. A new or changed line is asked about again, a line that went is not. One answer serves all worktrees.
   - While git is closed: `is_repository` and `has_commits` still answer, so nobody is offered to begin a new repository; secrets are looked for by walking through the folder; the night does not start an agent there.
+- **Trusted folders in Settings** (`settings/trusted.rs`) stand under Projects, because Settings has no chapter about safety. Without a trusted folder there is no row. Forgetting needs no question: the next call of git asks again.
+- **The card of a commit names the private file** (`Wish::private`). The name is looked for again when the card is made (`server/looks.rs`), only for a command with `git add` or `git commit`. Such a request cannot be allowed on Home, where the line would be missing.
 - **Copies of the store** (`store/copies.rs`): older than 30 days go once a day (`Tidies`), all but the way back go together with a deleted session or project. The way back is the newest copy with an older schema.
 
 - **`gh` and `glab` count as the net** (`guard/downloaded.rs`): `gh gist view … | sh`, `gh api … | bash`, `gh release download … && sh i.sh` ask like `curl … | sh`. What they say of this Mac (`completion`, `auth`, `config`, `alias`) stays quiet, so `eval "$(gh completion -s bash)"` does not ask.
@@ -23,7 +27,6 @@
 - `gh release download` without a name, or with `*` in the pattern, saves files the guard cannot name, so running one of them later is not asked about. The same holds for `gh extension install`, `gh repo clone` and `git clone`.
 - Hooks that came in the archive (`.git/hooks`, or `core.hooksPath` inside the project) are not asked about. They run at the first commit, push, merge or worktree, as in every other program of git.
 - An agent and the person's own terminal call git themselves, with the folder's settings. For the agent Claude Code asks its own question first.
-- There is no list of trusted folders in Settings yet. To forget all answers, delete `trusted-folders.json` while Usta is closed.
 - The copy from before the last update still holds a deleted session for up to 30 days. The dialog says so.
 
 ## Design
