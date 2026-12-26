@@ -60,6 +60,8 @@ pub enum DraftRefused {
     HoldsAKey,
     #[error("the last run of this schedule still goes")]
     StillGoes,
+    #[error("it was not written down")]
+    NotKept,
 }
 
 impl QueueDraft {

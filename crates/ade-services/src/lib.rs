@@ -20,7 +20,8 @@ mod watch;
 
 pub use act::{Act, Order, Ready, Taken, Unread, port_that_was_taken, reason_in};
 pub use base::{
-    Bases, Env, Found, Given, NotKnown, Trouble, Unsure, bases_named_in, env_of_a_copy,
+    Bases, Env, Found, Given, NotKnown, Trouble, Unsure, Work, bases_named_in, env_of_a_copy,
+    given_in,
 };
 pub use blueprint::{Blueprint, Plan};
 pub use condition::Condition;

@@ -2,9 +2,9 @@ use std::fmt;
 use std::path::Path;
 use std::sync::Arc;
 
-use ade_core::ProjectId;
+use ade_core::{Base, ProjectId};
 use ade_project::Approvals;
-use ade_services::{Bases, Docker, Given};
+use ade_services::{Bases, Docker, Given, Work, given_in};
 
 pub type FindsDocker = Arc<dyn Fn() -> Option<Docker> + Send + Sync>;
 
@@ -33,17 +33,19 @@ impl OwnBases {
         }
     }
 
-    fn at(&self, root: &Path) -> Bases {
+    fn approved(&self) -> Option<Vec<Base>> {
         let approved = self.approvals.load_bases(self.project);
-        let approved = approved.unwrap_or_else(|error| {
+        let told = approved.inspect_err(|error| {
             tracing::warn!(%error, "which bases a worktree gets is not known");
-            Vec::new()
         });
-        Bases::of(root, (self.finds)(), approved)
+        told.ok()
     }
 
-    pub(crate) fn gives(&self, root: &Path, copy: &Path, branch: Option<&str>) -> Given {
-        let given = self.at(root).gives(copy, branch);
+    pub(crate) fn gives(&self, root: &Path, copy: &Path, work: Work<'_>) -> Given {
+        let given = match self.approved() {
+            Some(approved) => Bases::of(root, (self.finds)(), approved).gives(copy, work),
+            None => Bases::of(root, None, Vec::new()).leaves_as_it_is(copy),
+        };
         if let Err(error) = ade_git::bases_are_given(copy, &given.files) {
             tracing::warn!(kind = %error.in_short(), "the base of a worktree would keep it");
         }
@@ -51,10 +53,16 @@ impl OwnBases {
     }
 
     pub fn known_to(&self, root: &Path, copy: &Path) -> Given {
-        self.at(root).known_to(copy)
+        Bases::of(root, None, Vec::new()).known_to(copy)
     }
 
     pub(crate) fn takes_back_from_the_gone(&self, root: &Path, folder: &Path) {
-        self.at(root).takes_back_from_the_gone(folder);
+        if let Some(approved) = self.approved() {
+            Bases::of(root, (self.finds)(), approved).takes_back_from_the_gone(folder);
+        }
+    }
+
+    pub(crate) fn given_in(root: &Path, folder: &Path) -> Vec<String> {
+        given_in(root, folder)
     }
 }

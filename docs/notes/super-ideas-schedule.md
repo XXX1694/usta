@@ -14,6 +14,8 @@
 - The proof of a turn is published only when something changed or was checked, so a look around left nothing for the morning. Now the host remembers the commit a worktree began with; when it stands there clean at the end, the morning has `Notice::ChangedNothing` with the last words of the agent. After a restart of the host the beginning is not known, and nothing is claimed.
 - A schedule is kept for long, so it holds no key: the host refuses a text with a known key or with a value of the project's private files.
 - While a schedule is on, the host stays after Usta is quit, also when nobody works, and nothing is asked about it; idle agents end as they did. The Mac is kept awake for its hour as for a task with an hour: on the mains, from six hours before. After a restart of the Mac nobody starts the host before the window is opened.
+- What the store did not keep is refused with `DraftRefused::NotKept`: the form keeps its words, a switch stays as it was, a removed schedule stays known. The same for a task of the queue.
+- "Remove" turns the schedule off at once and deletes it ten seconds later, so quitting in between leaves nothing that runs. "Undo" turns it on again if it was on; a run that already waited for its place is not put back.
 - Claude Code has `/loop` and `CronCreate`: they live in one session and only while it is open. Claude Desktop has schedules, without the queue, the reserve and the checks.
 - N-13: `docs/VISION.md` names the schedule, `ways.rs` holds the words and that a schedule says nothing once it is off.
 - Migration: `queue_routines`, two columns in `queue_tasks`.

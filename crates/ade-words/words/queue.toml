@@ -749,6 +749,10 @@ ru = "В тексте есть ключ. Расписание хранится �
 en = "Its last run still goes."
 ru = "Прошлый запуск ещё идёт."
 
+[refused_not_kept]
+en = "Usta could not write this down. See if there is space on the disk."
+ru = "Usta не смогла это записать. Посмотрите, есть ли место на диске."
+
 [no_own_base]
 en = "Its worktree had no database of its own."
 ru = "У её копии не было своей базы."
