@@ -16,6 +16,7 @@ pub enum QueueNews {
     Heard,
     NotHeard,
     Asks(QueueReason),
+    Interrupted,
     Answered,
     LimitReached {
         limit: Limit,
@@ -150,6 +151,11 @@ impl QueuedTask {
             {
                 task.goes(Step::Asked, Some(why), at)
             }
+            (Step::Working | Step::Asked | Step::Checking, News::Interrupted) => {
+                let mut task = task.goes(Step::Asked, Some(QueueReason::Person), at);
+                task.changed_at = at;
+                task
+            }
             (Step::Asked, News::Answered) => {
                 let step = match self.started_at {
                     Some(_) => Step::Working,
@@ -167,7 +173,7 @@ impl QueuedTask {
                 task.waits_for_the_plan(QueueReason::Reserve, continue_at, at)
             }
             (Step::Starting | Step::Working | Step::Asked | Step::Checking, News::IsPutAside)
-                if self.started_at.is_some() =>
+                if self.started_at.is_some() && !self.was_interrupted() =>
             {
                 let mut task = task.goes(Step::Limited, Some(QueueReason::Paused), at);
                 task.stops += 1;
@@ -211,6 +217,11 @@ impl QueuedTask {
                 task.goes(Step::Failed, Some(QueueReason::ChecksNotRun(told)), at)
             }
             (Step::Starting, News::Fell(Cause::ConversationGone)) => task,
+            (Step::Asked, News::Fell(cause))
+                if self.was_interrupted() && cause.ended_the_agent() =>
+            {
+                task.goes(Step::Stopped, Some(QueueReason::Person), at)
+            }
             (Step::Starting | Step::Working | Step::Asked, News::Fell(cause))
                 if !waits_for_a_reset(&cause) =>
             {

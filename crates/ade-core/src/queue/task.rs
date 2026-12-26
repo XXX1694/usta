@@ -160,6 +160,10 @@ impl QueuedTask {
         })
     }
 
+    pub fn was_interrupted(&self) -> bool {
+        self.step == QueueStep::Asked && self.reason == Some(QueueReason::Person)
+    }
+
     pub fn holds_its_copy(&self) -> bool {
         !self.step.is_over() || self.seen_at.is_none()
     }

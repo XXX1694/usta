@@ -6,6 +6,8 @@ use std::time::Duration;
 use rusqlite::backup::{Backup, StepResult};
 use rusqlite::{Connection, OpenFlags};
 
+use super::brought::Brought;
+
 const BEGINS_WITH: &[u8] = b"SQLite format 3\0";
 const ENDINGS: [&str; 4] = ["db", "db3", "sqlite", "sqlite3"];
 const DEEPEST: usize = 3;
@@ -15,6 +17,7 @@ const WHOLE: i32 = -1;
 const TRIES: u32 = 60;
 const PAUSE: Duration = Duration::from_millis(50);
 const BESIDE: [&str; 3] = ["-wal", "-shm", "-journal"];
+const WHERE_ROWS_ARE: [&str; 3] = ["", "-wal", "-journal"];
 const HALF_WRITTEN: &str = ".usta-part";
 const NOT_OF_THE_PROJECT: [&str; 12] = [
     "node_modules",
@@ -89,6 +92,26 @@ fn beside(file: &Path, end: &str) -> PathBuf {
     let mut name = file.as_os_str().to_owned();
     name.push(end);
     PathBuf::from(name)
+}
+
+pub(crate) fn is_somebody_elses(copy: &Path, path: &str) -> bool {
+    if is_missing(&copy.join(path)) {
+        return false;
+    }
+    let brought = Brought::to(copy);
+    WHERE_ROWS_ARE.iter().any(|end| {
+        let inside = format!("{path}{end}");
+        let place = copy.join(&inside);
+        match fs::symlink_metadata(&place) {
+            Ok(meta) => meta.len() > 0 && !brought.holds_as_it_came(&inside, &place, &meta),
+            Err(_) => !is_missing(&place),
+        }
+    })
+}
+
+fn is_missing(place: &Path) -> bool {
+    let found = fs::symlink_metadata(place);
+    found.is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
 }
 
 fn gone(file: &Path) -> io::Result<()> {

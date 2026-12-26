@@ -10,7 +10,7 @@ use ade_core::{
     GuestWish, SessionChange, SessionId, Trouble,
 };
 use ade_words::Told;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio::time::{sleep, timeout};
 
 use crate::clerk::Errand;
@@ -33,6 +33,7 @@ pub(crate) struct Guests {
     seats: Arc<Seats>,
     errands: mpsc::UnboundedSender<Errand>,
     all: Mutex<HashMap<SessionId, Sits>>,
+    count: watch::Sender<usize>,
 }
 
 struct Sits {
@@ -168,6 +169,7 @@ impl Guests {
             seats,
             errands,
             all: Mutex::default(),
+            count: watch::Sender::default(),
         });
         tokio::spawn(hears(Arc::downgrade(&guests), heard));
         guests
@@ -225,7 +227,7 @@ impl Guests {
             is_leaving: false,
             next: None,
         };
-        held(&self.all).insert(session, sits);
+        self.changes(|all| all.insert(session, sits));
         self.seats.changes.notify_waiters();
         let guests = Arc::downgrade(self);
         tokio::spawn(async move {
@@ -239,7 +241,7 @@ impl Guests {
 
     fn is_gone(self: &Arc<Self>, session: SessionId, over: &Over) {
         tracing::info!(%session, "a guest left");
-        let gone = held(&self.all).remove(&session);
+        let gone = self.changes(|all| all.remove(&session));
         match gone.and_then(|sits| sits.next) {
             Some(next) => self.begins(session, *next),
             None => self.settles(session, settled(over)),
@@ -256,6 +258,17 @@ impl Guests {
             sits.next = None;
             sits.leaves();
         }
+    }
+
+    fn changes<R>(&self, change: impl FnOnce(&mut HashMap<SessionId, Sits>) -> R) -> R {
+        let mut all = held(&self.all);
+        let changed = change(&mut all);
+        self.count.send_replace(all.len());
+        changed
+    }
+
+    pub(crate) fn count(&self) -> watch::Receiver<usize> {
+        self.count.subscribe()
     }
 
     pub(crate) fn is_empty(&self) -> bool {

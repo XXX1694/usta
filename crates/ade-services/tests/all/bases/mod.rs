@@ -17,6 +17,7 @@ const CONFIG: &str = r#"{"name":"harbor","services":{"db":{"ports":[
 {"target":5432,"published":"5433","host_ip":"127.0.0.1"}]},"web":{}}}"#;
 
 mod kept;
+mod there;
 
 fn every(paths: &[String]) -> Vec<String> {
     paths.to_vec()

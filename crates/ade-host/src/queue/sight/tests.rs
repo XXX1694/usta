@@ -126,6 +126,43 @@ fn a_turn_ends_with_checks_or_without_and_not_while_helpers_work() {
 }
 
 #[test]
+fn a_turn_the_person_stopped_is_not_its_end() {
+    let mut stopped = session(AgentStatus::Idle, GateStatus::NotRun);
+    stopped.does(Told::Interrupted);
+    stopped.commands_left_running = 1;
+    let interrupted = Some(QueueNews::Interrupted);
+    for step in [QueueStep::Working, QueueStep::Asked, QueueStep::Checking] {
+        assert_eq!(sees(&stopped).news(&task(step)), interrupted, "{step:?}");
+    }
+    let of_an_earlier_turn = Sight {
+        heard: stopped.rested_at.map(|at| at + A_MINUTE),
+        ..sees(&stopped)
+    };
+    assert_eq!(of_an_earlier_turn.news(&task(QueueStep::Working)), None);
+}
+
+#[test]
+fn who_was_stopped_waits_until_a_new_turn_begins() {
+    let mut waits = task(QueueStep::Asked);
+    waits.reason = Some(QueueReason::Person);
+    let mut stopped = session(AgentStatus::Idle, GateStatus::NotRun);
+    stopped.turn_started_at = Some(waits.changed_at - A_MINUTE);
+    stopped.does(Told::Interrupted);
+    assert_eq!(sees(&stopped).news(&waits), None, "it is known already");
+    stopped.does("The total is half done");
+    assert_eq!(sees(&stopped).news(&waits), None, "late words are no end");
+    let mut works = stopped.clone();
+    works.agent_status = AgentStatus::Working;
+    assert_eq!(sees(&works).news(&waits), Some(QueueNews::Answered));
+    stopped.turn_started_at = Some(waits.changed_at + TimeDelta::seconds(1));
+    let ended = sees(&stopped).news(&waits);
+    assert!(
+        matches!(ended, Some(QueueNews::TurnEnded { .. })),
+        "{ended:?}"
+    );
+}
+
+#[test]
 fn a_rest_from_before_the_message_is_not_the_end_of_its_turn() {
     let idle = session(AgentStatus::Idle, GateStatus::NotRun);
     let working = task(QueueStep::Working);
