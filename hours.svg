@@ -6,6 +6,8 @@
 <text x="44.0" y="101.0" text-anchor="end">1</text>
 <path stroke="#737c87" stroke-opacity="0.25" d="M52 22.0H852"/>
 <text x="44.0" y="26.0" text-anchor="end">2</text>
+<path fill="#12988a" fill-opacity="1" d="M557.0 172V101.0Q557.0 97.0 561.0 97.0H576.3Q580.3 97.0 580.3 101.0V172Z"/>
+<text x="568.7" y="91.0" text-anchor="middle">1</text>
 <text x="44.0" y="190.0" text-anchor="end">UTC</text>
 <text x="68.7" y="190.0" text-anchor="middle">00</text>
 <text x="102.0" y="190.0" text-anchor="middle">01</text>

@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="103" height="20" role="img" aria-label="people today: 0">
+<svg xmlns="http://www.w3.org/2000/svg" width="103" height="20" role="img" aria-label="people today: 1">
 <path fill="#555" d="M0 0h85v20H0z"/>
 <path fill="#18181b" d="M85 0h18v20h-18z"/>
 <g fill="#fff" text-anchor="middle" font-family="Verdana, Geneva, DejaVu Sans, sans-serif" font-size="11">
 <text x="42.5" y="14" textLength="73">people today</text>
-<text x="94.0" y="14" textLength="6">0</text>
+<text x="94.0" y="14" textLength="6">1</text>
 </g>
 </svg>

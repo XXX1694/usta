@@ -6,6 +6,8 @@
 <text x="44.0" y="101.0" text-anchor="end">1</text>
 <path stroke="#737c87" stroke-opacity="0.25" d="M52 22.0H852"/>
 <text x="44.0" y="26.0" text-anchor="end">2</text>
+<path fill="#12988a" fill-opacity="0.45" d="M825.8 172V101.0Q825.8 97.0 829.8 97.0H843.4Q847.4 97.0 847.4 101.0V172Z"/>
+<text x="836.6" y="91.0" text-anchor="middle">1</text>
 <text x="67.4" y="190.0" text-anchor="middle">2026-06-29</text>
 <text x="221.2" y="190.0" text-anchor="middle">2026-08-03</text>
 <text x="375.1" y="190.0" text-anchor="middle">2026-09-07</text>

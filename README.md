@@ -4,8 +4,8 @@ Anyone may look, without an account. · Смотреть может каждый
 
 | | Today · Сегодня | This week · Эта неделя | This month · Этот месяц |
 |:--|--:|--:|--:|
-| People · Люди | **0** | **0** | **0** |
-| New · Новые | 0 | 0 | 0 |
+| People · Люди | **1** | **1** | **1** |
+| New · Новые | 1 | 1 | 1 |
 
 2026-12-26, the week from 2026-12-21, the time is UTC. Counted since 2026-12-26. · 2026-12-26, неделя с 2026-12-21, время UTC. Считаем с 2026-12-26.
 
@@ -29,15 +29,15 @@ The hour of the first use in a day, for the last 30 days. · Час, когда 
 
 ## New · Новые
 
-0 in all. · Всего 0.
+1 in all. · Всего 1.
 
 ![New a day · Новых в день](first.svg)
 
 ## Downloads, together with updates · Скачивания, вместе с обновлениями
 
-0 since 0.9.0, without our own checks: 0. This is not a number of people: an Usta that updates itself downloads too.
+2 since 0.9.0, without our own checks: 1. This is not a number of people: an Usta that updates itself downloads too.
 
-0 с версии 0.9.0, без наших проверок: 0. Это не число людей: Usta, которая обновляет себя, тоже скачивает.
+2 с версии 0.9.0, без наших проверок: 1. Это не число людей: Usta, которая обновляет себя, тоже скачивает.
 
 ![Downloads, together with updates · Скачивания, вместе с обновлениями](images.svg)
 
