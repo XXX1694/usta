@@ -1,4 +1,5 @@
 use std::fs;
+use std::path::Path;
 
 use ade_git::{Checkpoints, Retired, StaysFor};
 
@@ -75,4 +76,123 @@ fn a_copy_that_stays_keeps_what_it_was_given() {
     lost.stays_for(&kept, own);
     let keys = fs::read_to_string(lost.slot.path.join("keys.db")).unwrap();
     assert_eq!(keys, "KEY=1\n");
+}
+
+fn commits(copy: &Path, file: &str, text: &str) {
+    support::write(copy, file, text.as_bytes());
+    support::git(copy, &["add", "-A"]);
+    support::git(copy, &["commit", "--quiet", "-m", file]);
+}
+
+fn off_its_branch(copy: &Path) {
+    support::git(copy, &["switch", "--quiet", "--detach"]);
+    an_hour_of_work(copy);
+}
+
+fn stops_at_a_conflict(copy: &Path, rebase: &[&str]) {
+    let stopped = support::try_git(copy, rebase);
+    assert!(!stopped.status.success(), "it stops at a conflict");
+}
+
+fn begins_theirs(copy: &Path) {
+    support::git(copy, &["switch", "--quiet", "-c", "theirs"]);
+    commits(copy, "shared.txt", "theirs\n");
+    support::git(copy, &["switch", "--quiet", "task/a"]);
+}
+
+fn halfway_through_a_rebase(copy: &Path) {
+    begins_theirs(copy);
+    commits(copy, "shared.txt", "mine\n");
+    stops_at_a_conflict(copy, &["rebase", "theirs"]);
+    support::write(copy, "new.txt", b"new\n");
+}
+
+fn halfway_with_edits_put_aside(copy: &Path) {
+    begins_theirs(copy);
+    commits(copy, "own.txt", "own\n");
+    commits(copy, "shared.txt", "mine\n");
+    support::write(copy, "goes.txt", b"put aside\n");
+    stops_at_a_conflict(copy, &["rebase", "--autostash", "theirs"]);
+}
+
+fn halfway_through_a_bisect(copy: &Path) {
+    for step in ["one", "two", "three", "four"] {
+        commits(copy, "step.txt", step);
+    }
+    support::git(copy, &["bisect", "start", "HEAD", "HEAD~4"]);
+    support::write(copy, "shared.txt", b"changed\n");
+}
+
+#[test]
+fn a_copy_off_its_branch_comes_back_byte_for_byte() {
+    let ways: [fn(&Path); 3] = [
+        off_its_branch,
+        halfway_through_a_rebase,
+        halfway_through_a_bisect,
+    ];
+    for work in ways {
+        let lost = Lost::after(work);
+        let before = everything_in(&lost.slot.path);
+        let kept = lost.is_kept();
+        assert_eq!(kept.branch, None);
+        assert_eq!(lost.retires(&kept), Retired::Left);
+        let back = lost.brings_back(&kept);
+        assert_eq!(everything_in(&back), before);
+        let head = support::git(&back, &["rev-parse", "HEAD"]);
+        assert_eq!(Some(head), kept.head);
+        assert!(lost.pool.needs_no_keepsake(LOSER, &kept).unwrap());
+        let again = lost.is_kept();
+        assert_eq!(again.branch.as_deref(), Some("task/kept"));
+        assert!(again.made_its_branch);
+    }
+}
+
+#[test]
+fn edits_come_back_even_when_the_commit_they_stood_on_is_gone() {
+    let lost = Lost::after(|copy| {
+        support::git(copy, &["switch", "--quiet", "-c", "aside"]);
+        commits(copy, "aside.txt", "aside\n");
+        support::git(copy, &["switch", "--quiet", "--detach"]);
+        support::write(copy, "shared.txt", b"changed\n");
+    });
+    let before = everything_in(&lost.slot.path);
+    let kept = lost.is_kept();
+    assert_eq!(lost.retires(&kept), Retired::Left);
+    lost.repo.git(&["branch", "--quiet", "-D", "aside"]);
+    lost.repo
+        .git(&["reflog", "expire", "--expire=now", "--all"]);
+    lost.repo.git(&["gc", "--quiet", "--prune=now"]);
+    assert_eq!(everything_in(&lost.brings_back(&kept)), before);
+}
+
+#[test]
+fn edits_a_rebase_put_aside_keep_the_copy_and_leave_on_a_branch() {
+    let lost = Lost::after(halfway_with_edits_put_aside);
+    let kept = lost.is_kept();
+    lost.stays_for(&kept, StaysFor::LooseCommits);
+    let before = everything_in(&lost.slot.path);
+    let kept = lost
+        .pool
+        .takes_away(lost.slot.index, LOSER, &lost.base, |_| {})
+        .unwrap();
+    assert!(!lost.slot.path.exists());
+    assert_eq!(kept.branch.as_deref(), Some("task/kept"));
+    let aside = lost.repo.git(&["show", "task/kept-2:goes.txt"]);
+    assert_eq!(aside, "put aside");
+    assert_eq!(everything_in(&lost.brings_back(&kept)), before);
+}
+
+#[test]
+fn commits_a_bisect_began_from_keep_the_copy() {
+    let lost = Lost::after(|copy| {
+        for step in ["one", "two", "three", "four"] {
+            commits(copy, "step.txt", step);
+        }
+        support::git(copy, &["switch", "--quiet", "--detach"]);
+        commits(copy, "step.txt", "five");
+        support::git(copy, &["bisect", "start", "HEAD", "HEAD~5"]);
+    });
+    let kept = lost.is_kept();
+    assert_ne!(kept.head, None);
+    lost.stays_for(&kept, StaysFor::LooseCommits);
 }

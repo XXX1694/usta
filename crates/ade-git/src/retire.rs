@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use crate::checkpoint::{Checkpoints, Keepsake};
 use crate::error::GitError;
+use crate::history::CommitId;
 use crate::lease;
 use crate::pool::Pool;
 use crate::repo;
@@ -11,6 +12,14 @@ use crate::run::Git;
 use crate::snapshot;
 
 const MOST_NAMED: usize = 20;
+const BEGAN_FROM: [&str; 6] = [
+    "BISECT_START",
+    "MERGE_AUTOSTASH",
+    "rebase-merge/orig-head",
+    "rebase-merge/autostash",
+    "rebase-apply/orig-head",
+    "rebase-apply/autostash",
+];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StaysFor {
@@ -38,19 +47,39 @@ fn somebody_stands_in(_: &Path) -> bool {
     false
 }
 
-fn has_loose_commits(path: &Path) -> Result<bool, GitError> {
-    if repo::branch(&repo::open(path)?)?.is_some() {
-        return Ok(false);
+fn stands_on(path: &Path) -> Result<Vec<CommitId>, GitError> {
+    let own = repo::git_dir(&repo::open(path)?)?;
+    let mut all = Vec::from_iter(CommitId::head_of(path)?);
+    for name in BEGAN_FROM {
+        match fs::read_to_string(own.join(name)) {
+            Ok(commit) => all.extend(CommitId::parse(commit.trim())),
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
     }
-    let holders = [
-        "for-each-ref",
-        "--count=1",
-        "--contains=HEAD",
-        "refs/heads",
-        "refs/remotes",
-        "refs/tags",
+    Ok(all)
+}
+
+fn is_only_here(path: &Path, commit: &str) -> Result<bool, GitError> {
+    let held_by_none = [
+        "rev-list",
+        "--max-count=1",
+        commit,
+        "--not",
+        "--branches",
+        "--remotes",
+        "--tags",
     ];
-    Ok(Git::at(path).run(&holders)?.is_empty())
+    Ok(!Git::at(path).run(&held_by_none)?.is_empty())
+}
+
+fn has_loose_commits(path: &Path) -> Result<bool, GitError> {
+    for commit in stands_on(path)? {
+        if is_only_here(path, &commit.to_string())? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn move_out(from: &Path, to: &Path, file: &str) -> Result<(), GitError> {
@@ -116,6 +145,16 @@ impl Pool {
         self.keepsake_of((index, &path), holder, rests_on).map(Some)
     }
 
+    fn still_has(&self, commit: Option<&str>) -> Result<Option<CommitId>, GitError> {
+        let Some(commit) = commit.and_then(CommitId::parse) else {
+            return Ok(None);
+        };
+        let wanted = commit.to_string() + "^{commit}";
+        let look = ["rev-parse", "--verify", "--quiet", &wanted];
+        let is_here = Git::at(&self.repo).succeeds(&look)?;
+        Ok(is_here.then_some(commit))
+    }
+
     pub fn brings_back(
         &self,
         holder: &str,
@@ -128,8 +167,13 @@ impl Pool {
         let (index, path) = match known {
             Some(known) => known,
             None => {
-                let branch = kept.branch.as_deref().ok_or(GitError::Detached)?;
-                let slot = self.acquire(holder, branch, base, seed)?;
+                let slot = match kept.branch.as_deref() {
+                    Some(branch) => self.acquire(holder, branch, base, seed)?,
+                    None => {
+                        let from = self.still_has(kept.head.as_deref())?;
+                        self.acquire_new(holder, KEPT_BRANCH, (base, from), seed)?
+                    }
+                };
                 (slot.index, slot.path)
             }
         };
@@ -148,6 +192,22 @@ impl Pool {
         Ok(is_the_same)
     }
 
+    fn gives_branches_to_loose_commits(
+        &self,
+        path: &Path,
+    ) -> Result<Vec<(String, String)>, GitError> {
+        let mut made = Vec::new();
+        for commit in stands_on(path)? {
+            let commit = commit.to_string();
+            if is_only_here(path, &commit)? {
+                let branch = snapshot::free_branch(&self.repo, KEPT_BRANCH)?;
+                Git::at(&self.repo).run(&["branch", &branch, &commit])?;
+                made.push((commit, branch));
+            }
+        }
+        Ok(made)
+    }
+
     pub fn takes_away(
         &self,
         index: u8,
@@ -162,15 +222,16 @@ impl Pool {
         if !is_its_own || somebody_stands_in(&path) {
             return Err(GitError::SlotTaken(index));
         }
-        let had_loose_commits = has_loose_commits(&path)?;
-        if had_loose_commits {
-            let branch = snapshot::free_branch(&self.repo, KEPT_BRANCH)?;
-            Git::at(&path).run(&["switch", "--quiet", "-c", &branch])?;
-        }
+        let made = self.gives_branches_to_loose_commits(&path)?;
         self.takes_its_own_away(index, &path)?;
         leave(&path);
         let mut kept = self.keepsake_of((index, &path), holder, rests_on)?;
-        kept.made_its_branch |= had_loose_commits;
+        let of_the_head = made
+            .into_iter()
+            .find(|(commit, _)| Some(commit) == kept.head.as_ref());
+        if let Some((_, branch)) = of_the_head {
+            (kept.branch, kept.made_its_branch) = (Some(branch), true);
+        }
         let own = self.sieve(index, &path).finds()?;
         if !own.is_empty() || !kept.left_out.is_empty() {
             let place = self.place_for(&path)?;
