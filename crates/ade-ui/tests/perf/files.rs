@@ -62,7 +62,7 @@ fn fifty_thousand_files_scroll_and_filter_within_a_frame(cx: &mut TestAppContext
         });
     }
     let unfolded = unfolded.report();
-    let place = cx.update(|window, _| window.find(ids::FILES_LIST).bounds().center());
+    let place = cx.update(|window, _| window.find(ids::FILES).bounds().center());
     let mut frames = Frames::new("files_scroll");
     for step in 0..STEPS {
         frames.frame(cx, |cx| {
