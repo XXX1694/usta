@@ -74,3 +74,7 @@ ru = "Правило из вашего сообщения"
 [guests]
 en = "Other agents have a chat too"
 ru = "Чат и для других агентов"
+
+[not_tried]
+en = "Not tried yet with a real phone or a real Gemini: tell us"
+ru = "С настоящим телефоном и Gemini ещё не пробовали: скажите нам"
