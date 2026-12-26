@@ -119,6 +119,7 @@ pub(super) fn of_a_server(server: &McpServer) -> Told {
             None => server.name.clone(),
         },
         aside: aside.map(str::to_owned).or(place),
+        unseen: None,
         state,
         way,
         detail: server.detail.clone(),
