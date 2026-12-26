@@ -15,6 +15,8 @@ use ade_devices::{Device, Part, Sketch, Target};
 
 const PATIENCE: Duration = Duration::from_secs(420);
 const COMES_WITHIN: Duration = Duration::from_secs(90);
+const OPENS_WITHIN: Duration = Duration::from_secs(20);
+const OPENED_AT_MOST: usize = 4;
 const LOOKS_EVERY: Duration = Duration::from_millis(700);
 const COVER: [u8; 3] = [128, 128, 128];
 const TYPED: &str = "hunter2";
@@ -171,8 +173,27 @@ fn reached_through_the_cable(serial: &str, port: u16) {
     assert!(done.unwrap().success(), "adb reverse {port}");
 }
 
+fn opens(device: &mut dyn Device, address: &str) {
+    for time in 1..=OPENED_AT_MOST {
+        device.open(address).unwrap();
+        let begun = Instant::now();
+        while begun.elapsed() < OPENS_WITHIN {
+            sleep(LOOKS_EVERY);
+            let sketch = device.sketch().unwrap_or_default();
+            if called(&sketch, "Pay now").is_some() {
+                return;
+            }
+            if let Some((_, refuses)) = called(&sketch, REFUSES) {
+                let refuses = Target::Element(refuses.reference.clone());
+                device.tap(&refuses).unwrap();
+            }
+        }
+        println!("the page is not there after {time}");
+    }
+}
+
 fn drive(platform: &str, device: &mut dyn Device, address: &str) {
-    device.open(address).unwrap();
+    opens(device, address);
     let live = device.live().unwrap();
     live.pace(Pace::Full);
     println!("{platform}: {:?}", live.status().borrow().source);

@@ -6,7 +6,7 @@ use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use ade_devices::live::Clock;
+use ade_devices::live::{Clock, Cut};
 use ade_devices::{Before, Frame, Node};
 
 use crate::aim::{Aim, Found, Purpose, names_on, short};
@@ -132,7 +132,7 @@ impl<'a> Player<'a> {
     }
 
     pub(crate) fn looks(&mut self, file: &Path) -> Result<Look, String> {
-        let private = self.seat.private()?;
+        let covers = self.seat.covers()?;
         let pause = self.script.patience.pause * 2;
         let (seat, stop) = (&mut *self.seat, self.stop);
         let take = || pictured(&seat.still()?);
@@ -144,11 +144,13 @@ impl<'a> Player<'a> {
             }
         };
         let (mut picture, mut moves) = calm(take, waits)?;
-        if self.seat.private()? != private {
+        if self.seat.covers()?.private != covers.private {
             return Err(CAME_OR_WENT.to_owned());
         }
         let size = picture.dimensions();
-        for area in private {
+        let not_the_app = covers.not_the_app.into_iter();
+        moves.extend(not_the_app.filter_map(|area| Some(Cut::of(area, size)?.into())));
+        for area in covers.private {
             moves.extend(covered(&mut picture, area));
         }
         moves.extend(bar_of(self.script.platform, size));
