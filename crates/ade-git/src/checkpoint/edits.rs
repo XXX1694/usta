@@ -22,16 +22,11 @@ impl Checkpoints {
     pub fn edits_between_points(&self, from: &str, to: &str) -> Result<Vec<FileDiff>, GitError> {
         let shadow = self.open()?;
         let commit = |id: &str| shadow.commit(&self.session, id);
-        self.edits_between(&commit(from)?, &commit(to)?)
+        shadow.compared(&commit(from)?, &commit(to)?)
     }
 
     pub fn edits_between(&self, from: &str, to: &str) -> Result<Vec<FileDiff>, GitError> {
-        let shadow = self.open()?;
-        let edited = shadow.edited(from, to)?;
-        let wanted = edited.iter().flat_map(Edited::wanted);
-        let mut sides = shadow.sides(wanted.collect())?;
-        let compared = edited.into_iter().map(|file| file.compared(&mut sides));
-        Ok(compared.collect())
+        self.open()?.compared(from, to)
     }
 }
 
@@ -74,6 +69,14 @@ impl Edited {
 }
 
 impl Shadow {
+    fn compared(&self, from: &str, to: &str) -> Result<Vec<FileDiff>, GitError> {
+        let edited = self.edited(from, to)?;
+        let wanted = edited.iter().flat_map(Edited::wanted);
+        let mut sides = self.sides(wanted.collect())?;
+        let compared = edited.into_iter().map(|file| file.compared(&mut sides));
+        Ok(compared.collect())
+    }
+
     fn edited(&self, from: &str, to: &str) -> Result<Vec<Edited>, GitError> {
         let compare = [
             "diff-tree",
