@@ -154,8 +154,8 @@ impl Table {
         });
         let folder = self.0.join(PROJECT);
         let laid = cx.background_spawn(async move {
-            if let Err(error) = self.lays(scene) {
-                tracing::warn!(kind = %error.kind(), "the folder of the demo could not be laid");
+            if self.lays(scene).is_err() {
+                tracing::warn!("the folder of the demo could not be laid");
             }
             GitView::read(&folder).map(|view| (folder, view))
         });

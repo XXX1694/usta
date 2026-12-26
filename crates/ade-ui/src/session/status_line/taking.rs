@@ -37,6 +37,7 @@ impl SessionView {
             .id(ids::SESSION_TAKING)
             .w_full()
             .min_h(size::ROW)
+            .py(space::S1)
             .gap(space::S2)
             .type_body()
             .text_color(quiet)

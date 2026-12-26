@@ -79,10 +79,10 @@ fn in_a_narrow_window_it_is_said_at_the_place_and_for_all_of_them(cx: &mut TestA
     let place = format!("{}#0", path.display());
     let parts = ["drops-mine", "drops-theirs"].map(|part| ids::code_site(&place, part));
     wait_until(bench.cx, "the narrow view", |cx| {
+        frame(cx);
         cx.update(|window, _| {
-            parts
-                .iter()
-                .all(|part| window.try_find(part.clone()).is_some())
+            let mut parts = parts.iter();
+            parts.all(|part| window.try_find(part.clone()).is_some())
         })
     });
     assert_eq!(parts.map(|part| label(&mut bench, part)), first);
