@@ -5,7 +5,7 @@ use ade_core::AgentKind;
 use ade_ui::cockpit::{Choices, PanelTab};
 use ade_ui::{ids, new_session};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{TestAppContext, VisualTestContext};
+use gpui_kit::{TestAppContext, VisualTestContext, px, size};
 
 use crate::own_process::ran_in_its_own_process;
 use crate::support::repo::{commit_all, git, write};
@@ -177,6 +177,7 @@ fn settings_list_the_trusted_folders_and_forget_one(cx: &mut TestAppContext) {
         return;
     }
     let (stand, _shell, cx) = stand(cx);
+    cx.simulate_resize(size(px(1440.), px(2800.)));
     let (shop, mark) = a_folder_from_an_archive(&stand);
     let shows = |cx: &mut VisualTestContext| {
         stand
@@ -192,7 +193,7 @@ fn settings_list_the_trusted_folders_and_forget_one(cx: &mut TestAppContext) {
     frame(cx);
 
     ade_git::trust(&shop, &ade_git::untrusted_commands(&shop)).unwrap();
-    assert!(shows(cx));
+    wait_until(cx, "the row of the trusted folders", |cx| shows(cx));
     let forget = ids::trusted_forget(&shop);
     let is_listed = |cx: &mut VisualTestContext| {
         cx.update(|window, _| window.try_find(ids::trusted_forget(&shop)).is_some())
@@ -206,8 +207,6 @@ fn settings_list_the_trusted_folders_and_forget_one(cx: &mut TestAppContext) {
     wait_until(cx, "the folder to be forgotten", |_| {
         ade_git::untrusted_commands(&shop).len() == 1
     });
-    frame(cx);
-    let is_there = cx.update(|window, _| window.try_find(ids::SETTINGS_TRUSTED).is_some());
-    assert!(!is_there, "the row went with the last folder");
+    wait_until(cx, "the row to go with the last folder", |cx| !shows(cx));
     assert!(!mark.exists());
 }
