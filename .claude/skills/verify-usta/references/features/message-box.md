@@ -12,7 +12,7 @@ The box under the chat takes words, files, commands and a goal, waits when the a
 - `box-stop`: stops the agent.
 - `box-files`: files and pictures by drop, by `cmd-u` or by `cmd-v`, as tiles.
 - `box-slash`: `/` lists the commands of Claude Code that Usta knows.
-- `box-choices`: one line, `Opus · High · Auto`, opens model, effort and permissions.
+- `box-choices`: one line, `Opus · High · Auto`, opens model, effort and permissions and says on hover what the three are.
 - `box-goal`: work until something is done: `/goal`, with its state, its stop and a way back.
 - `box-clear`: compacts the context or clears the conversation.
 
@@ -23,6 +23,8 @@ The box under the chat takes words, files, commands and a goal, waits when the a
 - `escape` in the box or `cmd-shift-.` anywhere stops the agent.
 
 ## Driving it with the driver
+
+One picture: `scripts/feature.sh message-box`.
 
 Preconditions:
 

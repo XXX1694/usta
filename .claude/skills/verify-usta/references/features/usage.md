@@ -13,6 +13,8 @@ Where the money of the last 7 or 30 days went, by project, model and session. An
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh usage`.
+
 Preconditions:
 
 - Scene `home`.

@@ -20,6 +20,8 @@ What an agent did once and what passed becomes a file and is repeated without a 
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh device-board`.
+
 Preconditions:
 
 - Scenes `board` and `board-report`.

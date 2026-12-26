@@ -27,6 +27,7 @@ mod doing;
 mod drawings;
 mod facts;
 mod feature_map;
+mod fetched;
 mod forge_repair;
 mod forge_repo;
 mod forge_stands;

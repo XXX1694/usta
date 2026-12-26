@@ -20,6 +20,8 @@ A used up limit, a lost network, an expired sign-in, a crash: the chat says what
 
 ## Driving it with the driver
 
+No picture: no stand-in `claude` of a picture ends with a trouble; the tests of `ade-ui` do.
+
 Preconditions:
 
 - A stand-in `claude` that ends with the trouble, see `crates/ade-ui/tests/support`. No scene of the demo holds one: the demo never fails.

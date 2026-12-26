@@ -18,6 +18,8 @@ When one agent sends others, a tab shows who called whom, what each does, for ho
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh team`.
+
 Preconditions:
 
 - Scenes `team`, `team-one`, `team-named`, `team-long`, `team-crowd`.

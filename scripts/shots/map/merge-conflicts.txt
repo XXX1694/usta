@@ -1,0 +1,5 @@
+# ground shop
+key cmd-e
+wait 1200
+click id:code-changed-lib/price.ts
+wait 1800

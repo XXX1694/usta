@@ -4,6 +4,7 @@ use gpui_kit::{
     AnyWindowHandle, App, Entity, KeyBinding, Menu, MenuItem, OsAction, SystemMenuType, actions,
 };
 
+use super::code::ToggleCode;
 use super::text::{LargerText, SmallerText, UsualText};
 use super::{
     GoHome, LookForUpdate, NewSession, NewTask, NextNeedsYou, OpenPalette, OpenSettings,
@@ -116,6 +117,7 @@ pub fn menus() -> Vec<Menu> {
                 MenuItem::action(say::commands::hide_or_show_the_bar(), ToggleBar),
                 MenuItem::separator(),
                 MenuItem::action(say::menu::changes(), ShowChanges),
+                MenuItem::action(say::commands::code(), ToggleCode),
                 MenuItem::action(say::menu::preview(), ShowPreview),
                 MenuItem::action(say::point::point_at_an_element(), PointAtElement),
                 MenuItem::action(say::menu::device_board(), ShowBoard),

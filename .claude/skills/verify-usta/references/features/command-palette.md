@@ -20,6 +20,8 @@ One field finds files, sessions, projects, commands, words said in old conversat
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh command-palette`.
+
 Preconditions:
 
 - Scene `home`. For files and text a real folder with `--data`, or the ground of the demo.

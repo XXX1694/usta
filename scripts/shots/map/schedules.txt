@@ -1,0 +1,3 @@
+# scene queue
+key cmd-shift-n
+wait 1200

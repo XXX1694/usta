@@ -19,6 +19,8 @@
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh phone`.
+
 Preconditions:
 
 - Scene `phones` shows devices, not this. There is no scene of a linked session; the tests `phone.rs`, `phone_night.rs` and `phone_leaves.rs` pretend one.

@@ -23,6 +23,8 @@ The sidebar holds every project with its sessions. Who needs the person stands o
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh session-list`.
+
 Preconditions:
 
 - Scene `home` or `chat`.

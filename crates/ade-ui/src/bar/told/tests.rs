@@ -196,7 +196,8 @@ fn both_limits_stand_until_one_is_nearly_spent() {
         english.tip,
         [
             "41% of the 5-hour limit, resets 15:45",
-            "12% of the weekly limit, resets 15:45"
+            "12% of the weekly limit, resets 15:45",
+            "How much of your Claude plan's limit is used up"
         ]
     );
     let near = limits(Some(93), Some(12), Some("15:45"));

@@ -15,6 +15,8 @@ The helpers of a project and what they know: taken from a library, written by ha
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh agents-and-skills`.
+
 Preconditions:
 
 - A throwaway project with `--data`: this writes into `.claude/agents` and `.claude/skills`.

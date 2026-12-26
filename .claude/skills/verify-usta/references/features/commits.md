@@ -17,6 +17,8 @@ The history of the project stands under the sessions: my branch, the branches of
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh commits`.
+
 Preconditions:
 
 - Scene `home` or `chat`: every project of the demo has a history.

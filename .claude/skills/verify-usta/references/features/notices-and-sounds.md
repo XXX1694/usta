@@ -16,6 +16,8 @@ Usta calls the person when a session needs them, is ready or has stopped, and on
 
 ## Driving it with the driver
 
+No picture: the driver plays no sound and posts no notification.
+
 Preconditions:
 
 - A real window. The driver plays no sound and posts no notification.

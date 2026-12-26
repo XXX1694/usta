@@ -2,6 +2,7 @@ mod act;
 pub(crate) mod call;
 mod databases;
 mod doubts;
+mod fetched;
 pub(crate) mod files;
 mod git;
 pub(crate) mod ground;
@@ -17,6 +18,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 pub use act::{Act, Consequence, Weight};
+pub use fetched::{Fetched, fetched};
 pub use ground::Place;
 pub use request::Request;
 pub use things::Count;

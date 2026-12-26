@@ -14,6 +14,8 @@ The editor understands Vim: commands, insert, visual, motions, objects, counts, 
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh vim-keys`.
+
 Preconditions:
 
 - A real file open in the editor.

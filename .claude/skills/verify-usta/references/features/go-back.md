@@ -16,6 +16,8 @@ Every message leads back to the files as they were before it. A list shows first
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh go-back`.
+
 Preconditions:
 
 - Scene `return`; `return-busy` for an agent at work.

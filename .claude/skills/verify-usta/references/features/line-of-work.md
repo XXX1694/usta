@@ -25,6 +25,8 @@ Every request of a chat is a dot on one line under its head, and the shape of th
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh line-of-work`.
+
 Preconditions:
 
 - Scene `chat`: four requests, the last one at work.

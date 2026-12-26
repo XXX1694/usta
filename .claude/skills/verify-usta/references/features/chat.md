@@ -22,6 +22,8 @@ The chat reads like a page: the message is a chapter, the answer is text, what w
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh chat`.
+
 Preconditions:
 
 - Scene `chat`; `long` for a long one, `chat-start` for an empty one, `asking` for the moment before a question.

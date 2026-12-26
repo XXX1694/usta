@@ -15,7 +15,7 @@ use gpui_kit::{
 
 use super::body::{body, count, noted_card};
 use super::rest::not_yet;
-use super::stated::{consequence, stated};
+use super::stated::{consequence, stated, why_fetched};
 use super::worded::{always, is_about_edits, is_remembered, note, rules};
 use super::{Held, moved, quiet, slip, title_line, waits};
 use crate::ids;
@@ -229,6 +229,8 @@ pub(crate) fn face(
     let strangers_aloud = strangers.as_deref().map(|said| said.trim_end_matches('.'));
     let private = wish.private().map(say::wish::commits_a_secret);
     let private_aloud = private.as_deref().map(|said| said.trim_end_matches('.'));
+    let why = why_fetched(tool, asked, detail);
+    let why_aloud = why.as_deref().map(|said| said.trim_end_matches('.'));
     let plan = is_plan(tool);
     let title = title(agent, tool, wish);
     let follows = match plan {
@@ -243,6 +245,7 @@ pub(crate) fn face(
     let whose = [kind.as_deref(), task.as_deref()].into_iter().flatten();
     let spoken: Vec<&str> = [first]
         .into_iter()
+        .chain(why_aloud)
         .chain(follows_aloud)
         .chain(private_aloud)
         .chain(strangers_aloud)
@@ -308,6 +311,7 @@ pub(crate) fn face(
                         .type_code()
                 })),
         )
+        .children(why.map(|why| beneath(why, cx)))
         .children(follows.into_iter().map(|what| consequence(what, cx)))
         .children(private.map(stated))
         .children(strangers.map(stated))

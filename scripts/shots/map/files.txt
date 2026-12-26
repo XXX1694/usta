@@ -1,0 +1,3 @@
+# ground shop
+key cmd-e
+wait 1500

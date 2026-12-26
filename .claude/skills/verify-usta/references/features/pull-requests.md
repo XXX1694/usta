@@ -25,6 +25,8 @@ From the form to the merge without leaving Changes: checks, their logs, comments
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh pull-requests`.
+
 Preconditions:
 
 - Scenes `pr-form`, `pr-failed`, `pr-green`, `pr-talk`, `pr-merged`, `saves-pr`, `pr-mends`, `pr-stopped`, `pr-way-in`.

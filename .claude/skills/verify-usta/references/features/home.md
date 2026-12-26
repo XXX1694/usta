@@ -20,6 +20,8 @@ The first page of every morning: one sentence says who needs the person, below i
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh home`.
+
 Preconditions:
 
 - Scene `home`; `home-away` for the absence, `win` and `team` for other states.

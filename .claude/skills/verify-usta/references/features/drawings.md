@@ -15,6 +15,8 @@ Claude draws a diagram, a chart or an illustration, and Usta shows it in its own
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh drawings`.
+
 Preconditions:
 
 - Scene `drawings`.

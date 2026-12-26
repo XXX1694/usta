@@ -20,6 +20,8 @@ Mine on the left, theirs on the right, the result below. Every place is answered
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh merge-conflicts`.
+
 Preconditions:
 
 - Scene `parted`: the other side is the server. Scene `parted-here`: two branches of this Mac. Both lay a real git project into the temporary folder. The deeds of git are not done there; for those a git project with a merge that stopped, `--data`.

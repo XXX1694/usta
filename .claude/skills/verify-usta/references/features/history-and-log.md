@@ -16,6 +16,8 @@ Sessions are kept in a file on this Mac. A damaged or a newer one never costs th
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh history-and-log`.
+
 Preconditions:
 
 - `--data` with a file that is damaged by hand. The demo has no file.

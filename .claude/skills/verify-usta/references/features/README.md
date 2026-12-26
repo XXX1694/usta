@@ -12,6 +12,7 @@ One file for one area, all with the same four headings. Where a capability lives
 - Never the history of a person, a real project, the installed Usta, a real server or somebody else's containers.
 - English, the look `black`, 1440x900 and reduced motion, unless the recipe says otherwise.
 - A recipe starts from a fresh start of its scene.
+- `scripts/feature.sh <name or number in this list>` plays one feature and takes one picture of it, from `scripts/shots/map/`. A feature without one says why after `No picture:`.
 
 ## Driving conventions
 

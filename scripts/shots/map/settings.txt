@@ -1,0 +1,3 @@
+# scene home
+key cmd-,
+wait 1000

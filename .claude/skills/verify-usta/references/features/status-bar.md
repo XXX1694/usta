@@ -6,8 +6,8 @@ One line of 24 points at the bottom says where the person is and how the machine
 
 - `bar-cells`: each cell opens the place it speaks of.
 - `bar-keys`: `f6` leads in, the arrows walk, Enter opens, Escape leaves.
-- `bar-limits`: shows the five hour and the weekly limit and opens Usage.
-- `bar-context`: says how full the context is and offers `Compact`.
+- `bar-limits`: shows the five hour and the weekly limit, says on hover what they count and opens Usage.
+- `bar-context`: says how full the context is, says on hover what that means and offers `Compact`.
 - `bar-hide`: hides by a right click, by the palette or in Settings.
 - `bar-code`: shows the language server, its errors and the place of the cursor in the code.
 
@@ -17,6 +17,8 @@ One line of 24 points at the bottom says where the person is and how the machine
 - `View` > `Hide or show the status bar`, or `Settings` > `Look` > `Status bar`.
 
 ## Driving it with the driver
+
+One picture: `scripts/feature.sh status-bar`.
 
 Preconditions:
 

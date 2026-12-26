@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_files::Spans;
@@ -8,6 +8,7 @@ use gpui_kit::{App, AppContext as _, Context, Window};
 use super::CodePage;
 use super::leaving::page;
 use crate::command_palette::open_past;
+use crate::editor::desk::How;
 use crate::toasts::{self, Toast};
 
 pub(crate) fn takes_the_past(path: &Path, then: &str, window: &mut Window, cx: &mut App) {
@@ -21,13 +22,43 @@ impl CodePage {
         let Some(front) = self.front().map(|front| front.read(cx)) else {
             return;
         };
-        let Some(text) = front.field().map(|field| field.read(cx).text().clone()) else {
-            return;
-        };
-        let (disk, path) = (Arc::clone(&self.disk), front.path().to_owned());
+        let path = front.path().to_owned();
+        if let Some(typed) = self.typed_in(&path, cx) {
+            self.looks_back(path, Some(typed), window, cx);
+        }
+    }
+
+    pub(crate) fn shows_past_of_a_file(
+        &mut self,
+        path: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open(path, How::ToStay, window, cx);
+        let typed = self.typed_in(path, cx);
+        self.looks_back(path.to_owned(), typed, window, cx);
+    }
+
+    fn typed_in(&self, path: &Path, cx: &App) -> Option<String> {
+        let field = self.document(path)?.read(cx).field()?;
+        Some(field.read(cx).text().to_string())
+    }
+
+    fn looks_back(
+        &mut self,
+        path: PathBuf,
+        typed: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let disk = Arc::clone(&self.disk);
         let read = cx.background_spawn({
             let path = path.clone();
-            async move { disk.past_of(&path, &text.to_string()) }
+            async move {
+                let on_disk = || Some(disk.read_afresh(&path)?.text.to_string());
+                let text = typed.or_else(on_disk);
+                text.map_or_else(Vec::new, |text| disk.past_of(&path, &text))
+            }
         });
         let cockpit = self.cockpit.clone();
         cx.spawn_in(window, async move |_, cx| {

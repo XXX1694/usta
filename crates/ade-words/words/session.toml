@@ -111,8 +111,8 @@ en = "Effort"
 ru = "Глубина"
 
 [model_effort_permissions]
-en = "Model, effort, permissions"
-ru = "Модель, глубина, разрешения"
+en = "Which model answers, how long it thinks and when it asks you first"
+ru = "Какая модель отвечает, как долго думает и когда сначала спросит вас"
 
 [enter_applies]
 en = "Enter applies"

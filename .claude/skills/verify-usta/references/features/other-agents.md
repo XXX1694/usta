@@ -18,6 +18,8 @@ Beside Claude Code a session can run Codex or a plain shell in its terminal. An 
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh other-agents`.
+
 Preconditions:
 
 - Scenes `guest`, `guest-poor`, `guest-asks`, `guest-stopped` show the chat of such an agent.

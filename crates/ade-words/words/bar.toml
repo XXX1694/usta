@@ -175,3 +175,11 @@ ru = { one = "{n} ошибка", few = "{n} ошибки", many = "{n} ошиб�
 with = ["line", "column"]
 en = "Line {line}, column {column}"
 ru = "Строка {line}, столбец {column}"
+
+[how_much_the_chat_holds]
+en = "How much of what this chat can hold is already taken"
+ru = "Сколько памяти этого разговора уже занято"
+
+[how_much_of_the_plan]
+en = "How much of your Claude plan's limit is used up"
+ru = "Сколько лимита вашего тарифа Claude уже потрачено"

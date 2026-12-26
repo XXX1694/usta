@@ -17,6 +17,8 @@ What the person has told an agent twice becomes a rule of the project with one p
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh rules-from-messages`.
+
 Preconditions:
 
 - Scene `rule` for an offer, `win` for a message of one's own.

@@ -1,0 +1,7 @@
+# scene chat
+key cmd-k
+wait 500
+type commits
+wait 700
+key enter
+wait 900

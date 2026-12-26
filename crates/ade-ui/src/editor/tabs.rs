@@ -4,7 +4,7 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{Tab, Tabs};
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::menu::PopupMenuItem;
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex};
 use gpui_kit::prelude::*;
@@ -16,6 +16,7 @@ use super::document::Document;
 use super::hunt;
 use super::page::CodePage;
 use crate::choice::menu_of;
+use crate::files::menu::past_versions;
 use crate::names::{Script, short_title};
 use crate::shortcuts::ToggleCode;
 use crate::theme::layout;
@@ -57,6 +58,7 @@ fn tab(page: &Entity<CodePage>, at: usize, name: Name, cx: &App) -> Option<Tab> 
         false => bright,
     };
     let (picks, closes) = (page.clone(), page.clone());
+    let asked = tab.path.clone();
     let (picked, closed) = (tab.path.clone(), tab.path.clone());
     let sign = div()
         .relative()
@@ -111,6 +113,7 @@ fn tab(page: &Entity<CodePage>, at: usize, name: Name, cx: &App) -> Option<Tab> 
             .text_color(if is_seen { bright } else { quiet })
             .child(
                 h_flex()
+                    .id(ids::code_tab_menu(&tab.path))
                     .h_full()
                     .gap(space::S1)
                     .type_body()
@@ -128,7 +131,8 @@ fn tab(page: &Entity<CodePage>, at: usize, name: Name, cx: &App) -> Option<Tab> 
                                 Tooltip::new(whole.clone()).build(window, cx)
                             })
                     }))
-                    .child(sign),
+                    .child(sign)
+                    .context_menu(move |menu, _, _| menu.item(past_versions(&asked))),
             )
             .when(is_front, |tab| {
                 tab.child(

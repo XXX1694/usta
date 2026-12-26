@@ -14,6 +14,8 @@ What Claude and Usta are connected with: GitHub, GitLab, Docker, Linear, Jira, S
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh connections`.
+
 Preconditions:
 
 - Scene `preview` with `USTA_STAGE_SERVICES=linked`.

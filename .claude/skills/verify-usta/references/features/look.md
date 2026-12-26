@@ -19,6 +19,8 @@ Six themes, own ones, an accent, a font, a density, a size of the text and three
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh look`.
+
 Preconditions:
 
 - Any scene. `USTA_LOOK`, `USTA_TONGUE`, `USTA_TEXT` and `USTA_DENSITY` put one on from the start.
