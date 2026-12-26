@@ -184,7 +184,11 @@ pub(crate) fn paint(
                 _ => token::PASSED,
             };
             let below = sign / 2. + token::COMMIT_UNDER;
-            pen.under(x, below, theme.foreground.opacity(shown));
+            let ink = match mark.sign {
+                Sign::Undone => quiet,
+                _ => theme.foreground,
+            };
+            pen.under(x, below, ink.opacity(shown));
         }
         let turns = if at == ends { moves.turns } else { 1. };
         let ink = |ink: Hsla| ink.opacity(shown * turns);
