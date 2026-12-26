@@ -347,3 +347,19 @@ fn a_merge_is_not_given_up_from_under_an_agent_at_work() {
         assert_eq!(foot.others, others);
     }
 }
+
+#[test]
+fn where_nothing_was_done_nobody_is_sent_to_the_server() {
+    let _english = here(Tongue::English);
+    let main = on_main(view());
+    let foot = Foot::of(&main, false, false).when_nothing_was_done(&main);
+    assert_eq!(
+        (foot.next, foot.others.as_slice()),
+        (None, &[Other::Push][..])
+    );
+    assert!(foot.only_tells());
+    assert_eq!(foot.line, "Not on the server yet");
+    let own = sent(with(3), 1, 0);
+    let foot = Foot::of(&own, false, false);
+    assert_eq!(foot.clone().when_nothing_was_done(&own), foot);
+}

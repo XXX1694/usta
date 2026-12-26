@@ -1,2 +1,4 @@
+goal_reached = "Мақсатқа жетті"
+goal_reached_in = "Мақсатқа жетті, {time}"
 checks_again = "Тексеруден қайтадан өтті"
 checks_again_in = "Тексеруден қайтадан өтті, {time}"

@@ -6,7 +6,7 @@ use ade_ui::ids;
 use ade_ui::triage::Kind;
 use gpui_kit::TestAppContext;
 
-use crate::support::agent::write;
+use crate::support::agent::{write, written};
 use crate::support::keys::{has_focus, press};
 use crate::support::pointer::bounds;
 use crate::support::triage::{Desk, KEY, asks, desk, question, two_questions};
@@ -244,6 +244,10 @@ fn a_digit_typed_on_does_not_answer_the_question_that_just_came(cx: &mut TestApp
         next_reply(&mut desk.replies),
         UserReply::Question { .. }
     ));
+    for _ in 0..3 {
+        desk.presses("1", true);
+    }
+    assert_eq!(written(&desk.shell, desk.cx), "", "it is no word either");
     desk.goes_on();
     assert_eq!(desk.place(), Some((2, 3)));
     for _ in 0..3 {

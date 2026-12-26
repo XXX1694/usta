@@ -2,7 +2,7 @@ use ade_core::EventBus;
 use tokio::time::Instant;
 
 use super::gates::Checks;
-use super::{Live, brief, keeper, transcript};
+use super::{Live, brief, goal, keeper, transcript};
 use crate::event::HookKind;
 use crate::server::Incoming;
 
@@ -31,6 +31,7 @@ impl Live {
 
     pub(super) async fn take(&mut self, message: Incoming, checks: &Checks, bus: &EventBus) {
         self.stirs(&message);
+        let may_be_judged = goal::may_be_judged(&message);
         if let Incoming::Event { event, .. } | Incoming::Ask { event, .. } = &message {
             self.hears_the_phone(event);
         }
@@ -106,6 +107,9 @@ impl Live {
             Incoming::Fall(_) => panic!("a test dropped the engine"),
             #[cfg(test)]
             Incoming::Hang(_) => std::future::pending().await,
+        }
+        if may_be_judged {
+            self.waits_for_the_verdict();
         }
     }
 }

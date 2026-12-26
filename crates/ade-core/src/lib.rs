@@ -18,6 +18,7 @@ pub mod forecast;
 pub mod forge;
 pub mod gist;
 pub mod given;
+pub mod goal;
 pub mod guard;
 mod guest;
 pub mod handoff;

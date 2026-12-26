@@ -584,7 +584,7 @@ ru = "Их спрятала проверка, а здесь работали. В
 
 [merge_is_made_and]
 en = "The merge is made, and somebody went on here"
-ru = "Всё слито, но здесь кто-то продолжил работу"
+ru = "Всё влито, но здесь кто-то продолжил работу"
 
 [nothing_was_pushed_look]
 en = "Nothing was pushed. Look at Changes first, files of the merge may be missing there."

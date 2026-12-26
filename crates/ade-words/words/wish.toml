@@ -457,11 +457,11 @@ ru = "Открывает PR"
 
 [to_merge_pull_request]
 en = "merge a pull request"
-ru = "слить PR"
+ru = "влить PR"
 
 [now_merge_pull_request]
 en = "Merging a pull request"
-ru = "Сливает PR"
+ru = "Вливает PR"
 
 [to_read_github]
 en = "read from GitHub"
