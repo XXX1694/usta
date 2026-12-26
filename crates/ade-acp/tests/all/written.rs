@@ -81,3 +81,23 @@ async fn a_file_outside_the_project_is_read_only_after_a_yes() {
     rig.rests().await;
     assert_eq!(was_told(&rig), 2, "and none is left for the next");
 }
+
+#[tokio::test]
+async fn a_link_to_a_file_outside_that_is_not_there_yet_asks_about_that_place() {
+    let mut rig = Rig::stands().await;
+    let outside = rig.folder.parent().unwrap().join("later.txt");
+    std::os::unix::fs::symlink(&outside, rig.folder.join("notes.txt")).unwrap();
+    let talk = rig.talks("as_told");
+    for decision in [PermissionDecision::Deny, PermissionDecision::AllowOnce] {
+        talk.says("write notes.txt hello");
+        let card = rig.card().await;
+        assert!(!outside.exists(), "nothing is written before a yes");
+        let TracePayload::Permission { detail, .. } = &card.payload else {
+            panic!("{card:?}");
+        };
+        assert_eq!(*detail, outside.display().to_string(), "where it leads");
+        rig.answers(&card, decision);
+        rig.rests().await;
+        assert_eq!(outside.exists(), decision == PermissionDecision::AllowOnce);
+    }
+}
