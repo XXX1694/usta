@@ -34,4 +34,5 @@ usta_speaks_acp_with_it = "Usta онымен ACP арқылы сөйлеседі
 add_the_agent = "Қосу"
 remove_the_agent = "Тізімнен алып тастау"
 this_agent_may_not_ask = "Бұл агент сұрамай әрекет етуі мүмкін"
+not_tried = "Нағыз {agent} агентімен әлі сыналмады: ақау болса, айтыңыз"
 what_should_the_agent_do = "Агент не істесін?"

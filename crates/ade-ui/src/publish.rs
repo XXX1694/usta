@@ -139,30 +139,24 @@ impl Sends {
         let (title, then, answer) = match (action, self.is_there) {
             (GitAction::OpenPr, true) => (
                 say::publish::open_a_new_one_there(),
-                None,
+                say::publish::sends_what_is_new(),
                 say::publish::open_it(),
             ),
             (GitAction::OpenPr, false) => (
                 there,
-                Some(say::publish::browser_then_opens_new()),
+                say::publish::browser_then_opens_new(),
                 say::publish::push_and_open(),
             ),
             _ => (
                 there,
-                Some(say::publish::everybody_who_may_read()),
+                say::publish::everybody_who_may_read(),
                 say::publish::push(),
             ),
         };
         let branch = say::publish::the_branch(&self.branch);
-        let note = [Some(branch.as_str()), then];
         Question {
             title: title.into(),
-            note: note
-                .into_iter()
-                .flatten()
-                .collect::<Vec<_>>()
-                .join(" ")
-                .into(),
+            note: [branch.as_str(), then].join(" ").into(),
             answer,
             weight: Weight::Usual,
         }
@@ -198,7 +192,7 @@ mod tests {
     }
 
     #[test]
-    fn a_question_names_the_place_and_never_sends_twice() {
+    fn a_question_names_the_place_and_everything_that_is_sent() {
         let [title, note, answer] = asked(true, false, &GitAction::Push);
         assert_eq!(title, "Отправить на GitHub?");
         assert!(note.starts_with("Ветка task/add-matcha."), "{note}");
@@ -208,10 +202,10 @@ mod tests {
         let there = asked(true, true, &GitAction::OpenPr);
         let page = [
             "Открыть новый PR в браузере?",
-            "Ветка task/add-matcha.",
+            "Ветка task/add-matcha. Если в ней есть новое, Usta сначала отправит его.",
             "Открыть",
         ];
-        assert_eq!(there, page, "everything was sent a moment ago");
+        assert_eq!(there, page, "a commit made meanwhile goes too");
     }
 
     #[test]

@@ -44,7 +44,11 @@ impl NewSessionForm {
         let name = self.chosen_name();
         if self.choices.agent == AgentKind::Acp {
             let told = say::new_session::this_agent_may_not_ask();
-            return self.may_not_ask().then(|| told.to_owned());
+            let warns = self.may_not_ask().then(|| told.to_owned());
+            return warns.or_else(|| {
+                self.is_untried()
+                    .then(|| say::new_session::not_tried(&name))
+            });
         }
         let other = self.choices.agent != AgentKind::Claude;
         if other && self.agent_missing(cx) {
@@ -219,7 +223,13 @@ impl NewSessionForm {
             .gap(space::S3)
             .child(agents)
             .children(self.forgets_the_agent(cx));
-        let remark = self.remark(cx).map(|remark| hint(remark, cx));
+        let remark = self.remark(cx).map(|remark| {
+            let remark = SharedString::from(remark);
+            hint(remark.clone(), cx)
+                .id(ids::NEW_SESSION_REMARK)
+                .aria_label(remark)
+                .test_support()
+        });
         labelled(
             say::new_session::agent(),
             v_flex().w_full().child(tabs).children(remark),

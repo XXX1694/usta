@@ -139,3 +139,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: ./scripts/release/finish.sh "$GITHUB_REF_NAME"
+
+      - uses: actions/upload-artifact@v7
+        if: steps.certificate.outputs.certificate == 'here'
+        with:
+          name: Usta-as-published
+          path: target/bundle/Usta.dmg
+          if-no-files-found: ignore

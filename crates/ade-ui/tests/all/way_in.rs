@@ -85,3 +85,27 @@ fn a_sign_in_lost_while_a_pr_is_written_keeps_its_words(cx: &mut TestAppContext)
     assert!(is_written(cx), "nothing that was written is lost");
     assert!(server.heard("create").is_empty());
 }
+
+#[gpui_kit::test]
+fn a_gitlab_of_somebodys_own_is_named_and_does_not_pass_for_the_usual_one(cx: &mut TestAppContext) {
+    let server = Server::saying(pr_42(&[("test", Outcome::Passed)]));
+    *server.finds.lock().unwrap() = false;
+    *server.shut.lock().unwrap() = Some(Lack::NoSignIn);
+    let (desk, _shell, cx) = followed(cx, &server);
+    let own = "git@gitlab.example.com:harbor/app.git";
+    desk.repo.git(&["remote", "set-url", "origin", own]);
+    let root = desk.repo.root.clone();
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.refresh_git(&root, cx));
+    wait_until(cx, "the name of the server", |cx| {
+        label(cx, ids::CHANGES_ENTER).as_deref() == Some("Sign in to gitlab.example.com")
+    });
+    assert_eq!(
+        label(cx, ids::CHANGES_PR_UNDER).as_deref(),
+        Some("To open a PR from here, sign in to gitlab.example.com")
+    );
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    let row = label(cx, ids::connection("GitLab"));
+    assert_eq!(row.as_deref(), Some("GitLab, not checked"));
+}

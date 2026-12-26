@@ -62,3 +62,7 @@ ru = "Открыть новый PR в браузере?"
 [open_it]
 en = "Open"
 ru = "Открыть"
+
+[sends_what_is_new]
+en = "If it has anything new, Usta pushes that first."
+ru = "Если в ней есть новое, Usta сначала отправит его."

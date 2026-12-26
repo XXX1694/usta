@@ -162,7 +162,7 @@ impl Foot {
             next: Some(Next::Enter(way)),
             others: std::iter::once(Other::OpenThere).chain(others).collect(),
             needs: Some(Needs {
-                told: way.told(repo.kind),
+                told: way.told(repo),
                 command: way.mend(repo).line().filter(|_| way == WayIn::Install),
             }),
             ..self
