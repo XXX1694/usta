@@ -71,13 +71,12 @@ impl NewTaskForm {
         });
     }
 
-    pub(super) fn told(&self, cx: &Context<Self>) -> Div {
+    pub(super) fn told(&self, cx: &Context<Self>) -> Option<Div> {
         let unopened = self.unopened(cx);
+        let needs = || (!self.has_an_hour()).then(|| say::queue::lid_and_power().into());
         let told = match unopened {
             Some(_) => say::queue::never_opened().into(),
-            None => self
-                .warning(cx)
-                .unwrap_or_else(|| say::queue::lid_and_power().into()),
+            None => self.warning(cx).or_else(needs)?,
         };
         let line = div().id(ids::NEW_TASK_TOLD).role(Role::Status);
         let line = line.aria_label(told.clone()).child(hint(told, cx));
@@ -94,6 +93,6 @@ impl NewTaskForm {
             .w_full()
             .child(line.test_support())
             .children(opens.map(|opens| h_flex().child(opens)));
-        labelled("", told, cx).pt(space::S2)
+        Some(labelled("", told, cx).pt(space::S2))
     }
 }

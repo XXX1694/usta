@@ -146,6 +146,7 @@ pub(super) struct AtTheHost {
     outfit: Option<Outfit>,
     pub(super) leaving: HashMap<QueueTaskId, Task<()>>,
     pub(super) off_the_schedule: HashMap<RoutineId, Leaving>,
+    pub(super) unfolds: bool,
     _prefs: Option<Subscription>,
 }
 
@@ -156,6 +157,7 @@ impl Cockpit {
             outfit: None,
             leaving: HashMap::new(),
             off_the_schedule: HashMap::new(),
+            unfolds: false,
             _prefs: Some(cx.observe_global::<AppPrefs>(Self::gives_the_outfit)),
         };
         self.offer_the_phone();
