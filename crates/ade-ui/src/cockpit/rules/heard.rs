@@ -1,4 +1,5 @@
 use ade_core::enclosed;
+use ade_project::knowledge::LONGEST_RULE;
 
 const FENCE: &str = "```";
 const QUOTE: char = '>';
@@ -18,6 +19,27 @@ pub fn own_words(message: &str) -> String {
         }
     }
     kept.join("\n").trim().to_owned()
+}
+
+fn unwrapped(message: &str) -> String {
+    let words = enclosed::opened(message).words;
+    let lines = words.lines();
+    let lines = lines.filter(|line| !line.trim_start().starts_with(FENCE));
+    let lines = lines.map(|line| line.trim_start_matches([QUOTE, ' ', '\t']));
+    let lines: Vec<&str> = lines.collect();
+    lines.join("\n").trim().to_owned()
+}
+
+pub(super) fn words_for_a_rule(message: &str) -> String {
+    let own = own_words(message);
+    if !own.is_empty() {
+        return own;
+    }
+    let whole = unwrapped(message);
+    match whole.chars().count() > LONGEST_RULE {
+        true => String::new(),
+        false => whole,
+    }
 }
 
 fn plain(text: &str) -> String {
@@ -86,6 +108,18 @@ mod tests {
         }
         assert_eq!(own_words("Look\n\n@\"given/issue-12.txt\""), "Look");
         assert_eq!(own_words("> only a quote"), "");
+    }
+
+    #[test]
+    fn a_message_of_one_quote_or_one_paste_still_gives_a_rule_its_words() {
+        assert_eq!(words_for_a_rule(FIRST), "Не трогай сгенерированные файлы!");
+        assert_eq!(
+            words_for_a_rule("> keep out\n> of dist"),
+            "keep out\nof dist"
+        );
+        assert_eq!(words_for_a_rule("```sh\nmake fmt\n```"), "make fmt");
+        let log = format!("```\n{}\n```", "error at line 5\n".repeat(100));
+        assert_eq!(words_for_a_rule(&log), "");
     }
 
     #[test]

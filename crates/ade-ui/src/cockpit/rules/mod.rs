@@ -14,8 +14,9 @@ use ade_words as say;
 use gpui_kit::{AppContext as _, Context};
 
 pub use self::heard::own_words;
+use self::heard::words_for_a_rule;
 use self::judge::Judge;
-use self::look::{Ground, Looked};
+use self::look::Ground;
 use super::{Change, Cockpit};
 use crate::closed::Part;
 use crate::trash::Trash;
@@ -38,6 +39,7 @@ pub struct RuleCard {
     pub said: Vec<String>,
     pub is_offered: bool,
     pub stands: RuleStands,
+    first_words: String,
     is_known: bool,
 }
 
@@ -121,8 +123,8 @@ impl Cockpit {
         words: &str,
         cx: &mut Context<Self>,
     ) -> bool {
-        let rule = NewRule::of(&own_words(words), []).filter(|_| Part::Rules.is_open());
-        rule.is_some_and(|rule| self.lays_a_card((session, key), rule, Vec::new(), cx))
+        let rule = NewRule::of(&words_for_a_rule(words), []).unwrap_or_default();
+        Part::Rules.is_open() && self.lays_a_card((session, key), rule, Vec::new(), cx)
     }
 
     fn lays_a_card(
@@ -143,21 +145,23 @@ impl Cockpit {
             said,
             is_offered,
             stands: RuleStands::Looking,
+            first_words: rule.text.clone(),
             is_known: !is_offered,
         };
         self.rules.cards.insert(key, card);
         cx.emit(Change::RuleCard(key));
-        let looked = cx.background_spawn(async move { ground.look(&rule) });
+        let offer = is_offered.then_some(key);
+        let looked = cx.background_spawn(async move { ground.stands(offer, &rule) });
         cx.spawn(async move |this, cx| {
-            let looked = looked.await;
-            this.update(cx, |this, cx| this.has_looked_at_rules(key, looked, cx))
+            let stands = looked.await;
+            this.update(cx, |this, cx| this.has_looked_at_rules(key, stands, cx))
                 .ok();
         })
         .detach();
         true
     }
 
-    fn has_looked_at_rules(&mut self, key: EventId, looked: Looked, cx: &mut Context<Self>) {
+    fn has_looked_at_rules(&mut self, key: EventId, stands: RuleStands, cx: &mut Context<Self>) {
         let Some(card) = self.rules.cards.get_mut(&key) else {
             return;
         };
@@ -165,13 +169,7 @@ impl Cockpit {
             return;
         }
         card.is_known = true;
-        card.stands = match looked {
-            Looked { is_refused, .. } if is_refused && card.is_offered => RuleStands::Gone,
-            Looked {
-                kept: Some(file), ..
-            } => RuleStands::Kept(file),
-            looked => RuleStands::Open(looked.meets),
-        };
+        card.stands = stands;
         self.tells_of_the_rule(key, cx);
     }
 
@@ -187,11 +185,7 @@ impl Cockpit {
         self.tells_of_the_rule(key, cx);
     }
 
-    pub fn saves_a_rule(&mut self, key: EventId, rule: Option<NewRule>, cx: &mut Context<Self>) {
-        let Some(rule) = rule else {
-            let why = say::rule::needs_words().to_owned();
-            return self.rule_stands(key, RuleStands::Failed(why), cx);
-        };
+    pub fn saves_a_rule(&mut self, key: EventId, rule: NewRule, cx: &mut Context<Self>) {
         let Some(card) = self.rules.cards.get(&key) else {
             return;
         };
@@ -201,9 +195,10 @@ impl Cockpit {
             return;
         };
         let is_warned = card.is_warned_of(&rule);
+        let offer = card.is_offered.then_some(key);
         let written = {
             let rule = rule.clone();
-            cx.background_spawn(async move { writes(&ground, &rule, is_warned) })
+            cx.background_spawn(async move { writes(&ground, offer, &rule, is_warned) })
         };
         if let Some(card) = self.rules.cards.get_mut(&key) {
             card.rule = rule;
@@ -229,7 +224,7 @@ impl Cockpit {
         let Some(card) = self.rules.cards.get(&key) else {
             return;
         };
-        let (project, text) = (card.project.to_string(), card.rule.text.clone());
+        let (project, text) = (card.project.to_string(), card.first_words.clone());
         if let Some(home) = self.home().filter(|_| card.is_offered) {
             cx.background_spawn(async move {
                 if let Err(error) = refuse_rule(&home, &project, &text) {
@@ -292,18 +287,21 @@ impl Cockpit {
     }
 }
 
-fn writes(ground: &Ground, rule: &NewRule, is_warned: bool) -> Wrote {
+fn writes(ground: &Ground, offer: Option<EventId>, rule: &NewRule, is_warned: bool) -> Wrote {
     let looked = ground.look(rule);
-    if let Some(file) = looked.kept {
-        return Wrote::Kept(file);
-    }
-    match looked.meets {
-        Meets::Nothing => {}
-        Meets::Against(_) if is_warned => {}
-        meets => return Wrote::Asks(meets),
-    }
-    match rule.keep(&ground.root) {
-        Ok(file) => Wrote::Kept(file),
+    let kept = match (looked.kept, looked.meets) {
+        (Some(file), _) => Ok(file),
+        (None, Meets::Nothing) => rule.keep(&ground.root),
+        (None, Meets::Against(_)) if is_warned => rule.keep(&ground.root),
+        (None, meets) => return Wrote::Asks(meets),
+    };
+    match kept {
+        Ok(file) => {
+            if let Some(offer) = offer {
+                ground.remembers(offer, &file);
+            }
+            Wrote::Kept(file)
+        }
         Err(error) => Wrote::Failed(error.to_string()),
     }
 }

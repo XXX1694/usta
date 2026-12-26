@@ -22,6 +22,7 @@ pub struct Held {
     common: PathBuf,
     head: String,
     base: String,
+    is_on_the_trunk: bool,
     committed: BTreeSet<String>,
     loose: BTreeMap<String, Option<Stamp>>,
 }
@@ -37,7 +38,7 @@ impl Held {
             return Ok(None);
         };
         let root = repo::root(&repo)?;
-        let base = began_at(&repo, &root, &head, since)?;
+        let (base, is_on_the_trunk) = began_at(&repo, &root, &head, since)?;
         let committed = match base == head {
             true => BTreeSet::new(),
             false => written_between(&root, &base, &head)?,
@@ -48,6 +49,7 @@ impl Held {
             root,
             head,
             base,
+            is_on_the_trunk,
             committed,
         }))
     }
@@ -79,7 +81,7 @@ fn began_at(
     root: &Path,
     head: &str,
     since: Option<&str>,
-) -> Result<String, GitError> {
+) -> Result<(String, bool), GitError> {
     let trunk = snapshot::default_branch_in(repo)?;
     let is_on_it = trunk.is_some() && repo::branch(repo)? == trunk;
     let mut known: Vec<String> = Vec::new();
@@ -103,7 +105,7 @@ fn began_at(
     let told = Git::at(root).output(&asks)?;
     let told = String::from_utf8_lossy(&told.stdout).into_owned();
     let found = told.lines().next().unwrap_or(head);
-    Ok(found.to_owned())
+    Ok((found.to_owned(), is_on_it))
 }
 
 fn written_between(root: &Path, base: &str, head: &str) -> Result<BTreeSet<String>, GitError> {
