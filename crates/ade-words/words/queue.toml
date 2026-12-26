@@ -173,6 +173,10 @@ ru = "в {at}"
 en = "when the project folder is free"
 ru = "когда освободится папка проекта"
 
+[after_your_chat]
+en = "when you are done in the chat of the task before it"
+ru = "когда вы закончите в чате прошлой задачи"
+
 [see_above]
 en = "waits, see above"
 ru = "ждёт, см. выше"

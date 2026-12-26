@@ -1,5 +1,6 @@
 use ade_core::{
-    AfterRule, QueueReason, QueueStep, QueueTaskId, QueuedTask, TaskAfter, Trouble, time, title_of,
+    AfterRule, QueueReason, QueueStep, QueueTaskId, QueuedTask, TaskAfter, TaskPlace, Trouble,
+    time, title_of,
 };
 use ade_words::{self as say, Told};
 use chrono::{DateTime, Utc};
@@ -65,6 +66,9 @@ fn reason_at(task: &QueuedTask, queued: &Queued, now: DateTime<Utc>) -> String {
             Some(at) => say::queue::stopped_at_reserve_until(at),
             None => say::queue::stopped_at_reserve().to_owned(),
         },
+        QueueReason::FolderBusy if is_in_a_copy_of_another(task, queued) => {
+            say::queue::after_your_chat().to_owned()
+        }
         QueueReason::NoSpace if task.step == QueueStep::Waiting => {
             say::queue::no_space_yet().to_owned()
         }
@@ -159,6 +163,14 @@ fn places(task: &QueuedTask, queued: &Queued) -> &'static str {
         true => say::queue::next(),
         false => say::queue::places(),
     }
+}
+
+fn is_in_a_copy_of_another(task: &QueuedTask, queued: &Queued) -> bool {
+    let TaskPlace::SameCopy(owner) = task.place else {
+        return false;
+    };
+    let owner = queued.task(owner);
+    owner.is_none_or(|owner| owner.place != TaskPlace::Main)
 }
 
 fn after(task: &QueuedTask, id: QueueTaskId, queued: &Queued) -> String {
@@ -293,6 +305,26 @@ mod tests {
             assert_eq!(told(Tongue::English), english);
             assert_eq!(told(Tongue::Russian), russian);
         }
+    }
+
+    #[test]
+    fn a_task_that_waits_for_the_person_does_not_name_a_task() {
+        let mut first = task("Trip export", 0);
+        let mut second = task("Cover the exporter with tests", 1);
+        second.place = TaskPlace::SameCopy(first.id);
+        second.reason = Some(QueueReason::FolderBusy);
+        let told = |tongue, first: &QueuedTask| {
+            let mut queued = Queued::default();
+            queued.takes(Arc::new(first.clone()));
+            said_in(tongue, || reason(&second, &queued))
+        };
+        let english = "when you are done in the chat of the task before it";
+        assert_eq!(told(Tongue::English, &first), english);
+        let russian = "когда вы закончите в чате прошлой задачи";
+        assert_eq!(told(Tongue::Russian, &first), russian);
+        first.place = TaskPlace::Main;
+        let folder = "when the project folder is free";
+        assert_eq!(told(Tongue::English, &first), folder);
     }
 
     #[test]

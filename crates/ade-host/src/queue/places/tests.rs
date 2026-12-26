@@ -160,7 +160,8 @@ fn a_copy_takes_one_at_a_time_and_not_beside_a_person() {
     let waits = Look::Waits(QueueReason::AfterTask(owner));
     assert_eq!(yard.looks(next), Look::Goes);
     yard.busy.insert(copy);
-    assert_eq!(yard.looks(next), waits, "the person goes on with the first");
+    let beside_a_person = Look::Waits(QueueReason::FolderBusy);
+    assert_eq!(yard.looks(next), beside_a_person, "no task is waited for");
     assert_eq!(yard.looks(plain), Look::Goes, "another copy is free");
     yard.busy.clear();
     yard.puts(QueueStep::Asked, next);

@@ -239,8 +239,8 @@ impl Drive {
             earlier: earlier.iter().map(|(_, it)| it.to_string()).collect(),
             in_use: self.in_use(),
         };
-        for (task, _) in earlier {
-            self.ends_the_agent(task);
+        for (task, session) in earlier {
+            self.ends_every_agent_of(task, session);
         }
         let own = self.own.clone();
         tokio::spawn(async move {
