@@ -15,6 +15,7 @@ mod collide;
 mod come_back;
 mod commit_hooks;
 mod commit_seen;
+mod credential;
 mod diff;
 mod edits;
 mod foreseen;

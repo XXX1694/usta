@@ -42,6 +42,8 @@ pub struct Described {
     #[serde(default)]
     pub titles_are_commands: bool,
     #[serde(default)]
+    pub is_untried: bool,
+    #[serde(default)]
     pub(crate) settings: Option<String>,
     #[serde(default)]
     keys: Vec<String>,

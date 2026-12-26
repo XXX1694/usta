@@ -199,6 +199,19 @@ ru = "Войти в GitHub"
 en = "Sign in to GitLab"
 ru = "Войти в GitLab"
 
+[sign_in_to]
+with = ["server"]
+en = "Sign in to {server}"
+ru = "Войти в {server}"
+
+[let_git_ask]
+en = "Let git use gh"
+ru = "Связать git с gh"
+
+[let_git_ask_dots]
+en = "Let git use gh…"
+ru = "Связать git с gh…"
+
 [sign_in_to_open]
 with = ["server"]
 en = "To open a PR from here, sign in to {server}"

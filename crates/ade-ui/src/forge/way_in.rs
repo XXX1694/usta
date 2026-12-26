@@ -3,6 +3,7 @@ use ade_core::forge::{Kind, Repo};
 use ade_forge::{Doors, can_install_here, is_here, program_of};
 use ade_words as say;
 
+use super::{server_name, sign_in_on_a_button};
 use crate::fault::{Errand, Mend};
 
 const PAGE_OF_GH: &str = "https://cli.github.com";
@@ -42,21 +43,21 @@ impl WayIn {
         }
     }
 
-    pub(crate) fn label(self, kind: Kind) -> &'static str {
-        match (self, kind) {
-            (WayIn::SignIn | WayIn::SignInAgain, Kind::GitHub) => say::pr::sign_in_to_github(),
-            (WayIn::SignIn | WayIn::SignInAgain, Kind::GitLab) => say::pr::sign_in_to_gitlab(),
+    pub(crate) fn label(self, repo: &Repo) -> String {
+        let said = match (self, repo.kind) {
+            (WayIn::SignIn | WayIn::SignInAgain, _) => return sign_in_on_a_button(repo),
             (WayIn::Install, Kind::GitHub) => say::pr::install_gh(),
             (WayIn::Install, Kind::GitLab) => say::pr::install_glab(),
             (WayIn::Download, Kind::GitHub) => say::pr::download_gh(),
             (WayIn::Download, Kind::GitLab) => say::pr::download_glab(),
-        }
+        };
+        said.to_owned()
     }
 
-    pub(crate) fn told(self, kind: Kind) -> String {
+    pub(crate) fn told(self, repo: &Repo) -> String {
         match self {
-            WayIn::SignIn | WayIn::SignInAgain => say::pr::sign_in_to_open(kind.name()),
-            WayIn::Install | WayIn::Download => say::pr::program_to_open(program_of(kind)),
+            WayIn::SignIn | WayIn::SignInAgain => say::pr::sign_in_to_open(server_name(repo)),
+            WayIn::Install | WayIn::Download => say::pr::program_to_open(program_of(repo.kind)),
         }
     }
 
@@ -122,10 +123,8 @@ mod tests {
             ),
         ] {
             let way = way.unwrap();
-            let said = said_in(Tongue::Russian, || {
-                (way.label(repo.kind), way.told(repo.kind))
-            });
-            assert_eq!(said, (label, told.to_owned()));
+            let said = said_in(Tongue::Russian, || (way.label(&repo), way.told(&repo)));
+            assert_eq!(said, (label.to_owned(), told.to_owned()));
             assert_eq!(way.mend(&repo).line().as_deref(), line);
         }
         assert_eq!(out(Lack::Offline, true), None, "it passes by itself");
