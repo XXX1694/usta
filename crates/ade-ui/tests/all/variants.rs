@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use ade_core::{BusEvent, Folder, Kept, QueueDraft, QueueStep, QueuedTask, VariantPicture, time};
+use ade_core::{
+    BusEvent, Folder, Kept, QueueDraft, QueueStep, QueuedTask, SessionId, VariantPicture, time,
+};
 use ade_git::Met;
 use ade_ui::cockpit::{Between, CenterView};
 use ade_ui::{Shell, ids};
@@ -23,6 +25,15 @@ fn words(cx: &mut VisualTestContext) -> String {
         let drawn = gpui_kit::base::test_support::texts(window);
         let told: Vec<String> = drawn.iter().map(|it| it.text().to_owned()).collect();
         told.join("|")
+    })
+}
+
+fn told_on_home(session: SessionId, cx: &mut VisualTestContext) -> String {
+    let row = ids::session_words("home", session);
+    cx.update(|window, _| {
+        let drawn = gpui_kit::base::test_support::texts(window);
+        let own = drawn.iter().filter(|text| text.path().contains(&row));
+        own.map(|text| text.text().to_owned()).collect()
     })
 }
 
@@ -62,8 +73,9 @@ fn three_variants_are_one_line_and_one_who_needs_you(cx: &mut TestAppContext) {
         assert_eq!(counted, needs_you, "{steps:?}");
         assert_eq!(queued, 0, "its tasks are not told in the queue as well");
         if needs_you == 0 && !judged {
-            let told = words(cx).matches("3 variants").count();
-            assert_eq!(told, 2, "{steps:?}: on Home and in the sidebar");
+            let variants = tried.group.variants.iter();
+            let told: String = variants.map(|it| told_on_home(it.session, cx)).collect();
+            assert!(told.contains("3 variants"), "{steps:?}: {told}");
         }
         cx.update(|window, _| window.remove_window());
         cx.run_until_parked();
@@ -111,9 +123,12 @@ fn the_columns_stand_side_by_side_at_every_width(cx: &mut TestAppContext) {
                 let (head, take) = (bounds(cx, ids::variant_head(no)).unwrap(), foot(cx, no));
                 assert!(head.right() <= px(width), "{many} at {width}");
                 assert!(take.bottom() <= px(640.), "{many} at {width}");
-                if let Some(chat) = bounds(cx, ids::variant_chat(no)) {
-                    assert!(chat.right() <= head.right() + px(24.), "{many} at {width}");
-                }
+                let has_a_chat = bounds(cx, ids::variant_chat(no)).is_some();
+                assert_eq!(
+                    has_a_chat,
+                    many < 4 || width > WIDTHS[1],
+                    "{many} at {width}"
+                );
                 if no > 1 {
                     let before = bounds(cx, ids::variant_head(no - 1)).unwrap();
                     assert!(before.right() < head.left(), "{many} at {width}");

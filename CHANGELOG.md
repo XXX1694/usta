@@ -75,7 +75,7 @@
 - ⌘⇧A begins with the one that waits longest, and it goes on to changes and pull requests after the questions.
 - Claude Code no longer suggests a next message in the sessions Usta starts: nobody saw the suggestions, and each was a request on your plan.
 
-## 0.8.0-beta, not out yet
+## 0.8.0-beta, 26 December 2026
 
 - **Your code, inside Usta.** The files of a project, tabs, search and replace, and an editor that loses no letter, beside the chat with the agent.
 - **Hints from the language servers you already have.** Errors, definitions, new names and fixes for Rust, TypeScript, Go, Swift, Dart and Python. Vim keys, if you like.
@@ -132,18 +132,24 @@
 
 - A click on a line of Changes tells why it is there: your message, what the agent said before the edit and the checks after it. Each of the three leads to its place in the chat. What came from a command, from you or from another session is told so.
 - Changes can stand by messages instead of files: each message with the lines it brought.
-- Let Claude fix the checks: a failed one goes to it with its log, up to three times, and you see which try it is. It stops by itself at the same error twice or when nothing was committed, and waits while you work in the session or your plan rests.
+- Let Claude fix the checks: a failed one goes to it with its log, up to three times, and you see which try it is. It stops by itself at the same error twice or when nothing was committed, and waits while you work in the session or your plan rests. The Mac stays awake while the checks run.
 
 #### Asked first
 
-- A folder that came in an archive or from a shared disk can carry git settings that run a command of their own or send git through another server. Usta reads those settings before it calls git, shows them and asks: "Trust this folder?" Until the answer nothing of it runs.
+- A folder that came in an archive or from a shared disk can carry git settings that run a command of their own or send git through another server. Usta reads those settings before it calls git, shows them and asks: "Trust this folder?" Until the answer nothing of it runs. Settings, Projects, "Trusted folders" lists the ones you trust, and Forget makes Usta ask again.
 - Usta asks before Claude runs what it has just downloaded, in every mode: `curl … | sh`, `bash <(curl …)`, `sh -c "$(curl …)"`, or a file saved and started by one command.
+- When an agent wants to commit a private file such as `.env`, the card names the file.
 
 ### Changed
 
 - ⌘⇧F searches the text of the project. It used to open the palette.
 - The bar at the bottom shows the language server with its errors and the place of the cursor while the code is in front.
 - Copies of the history from before an update are deleted after 30 days. When a session or a project is deleted, the older copies go at once, only the one from before the last update stays for its 30 days.
+
+### Fixed
+
+- "Go back to here" is no longer missing at a message that was sent right after a return.
+- Both signs beside the hour of a message are whole, also in a narrow chat.
 
 ## 0.7.0-beta, 26 December 2026
 

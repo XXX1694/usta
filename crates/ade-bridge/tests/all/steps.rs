@@ -94,7 +94,7 @@ async fn a_request_carries_what_will_happen() {
     let TracePayload::Permission { asked, .. } = &card.payload else {
         panic!("{card:?}");
     };
-    assert_eq!(asked.as_ref().unwrap().wish.as_ref(), Some(&wish));
+    assert_eq!(asked.as_ref().unwrap().wish.as_deref(), Some(&wish));
     request.abort();
 
     let folder = rig.session.project_root.display().to_string();

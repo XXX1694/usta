@@ -279,7 +279,7 @@ impl Teller {
             if self.session.attention.is_some() {
                 self.session.asks_for(Fact::Wants(wish.clone()));
             }
-            asked.wish = Some(wish);
+            asked.wish = Some(Box::new(wish));
         }
         let event = self
             .asked_by(author, TraceKind::Permission, request.detail)

@@ -26,6 +26,12 @@ pub enum Doing<'a> {
     },
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Covers {
+    pub private: Vec<Area>,
+    pub not_the_app: Vec<Area>,
+}
+
 pub trait Seat: Send {
     fn screen(&self) -> String;
 
@@ -45,8 +51,8 @@ pub trait Seat: Send {
 
     fn still(&mut self) -> Result<Frame, String>;
 
-    fn private(&mut self) -> Result<Vec<Area>, String> {
-        Ok(Vec::new())
+    fn covers(&mut self) -> Result<Covers, String> {
+        Ok(Covers::default())
     }
 
     fn mood(&mut self) -> String {

@@ -6,6 +6,8 @@ use std::path::Path;
 use crate::error::GitError;
 use crate::snapshot::{FileStatus, snapshot};
 
+const COMES: &str = ".usta-comes";
+
 fn is_gone<T>(done: io::Result<T>) -> io::Result<()> {
     match done {
         Err(error) if error.kind() != ErrorKind::NotFound => Err(error),
@@ -24,11 +26,16 @@ fn puts(from: &Path, to: &Path) -> io::Result<()> {
     if let Some(folder) = to.parent() {
         fs::create_dir_all(folder)?;
     }
-    is_gone(fs::remove_file(to))?;
-    match about.is_symlink() {
-        true => symlink(fs::read_link(from)?, to),
-        false => fs::copy(from, to).map(drop),
+    let comes = to.with_file_name(COMES);
+    let made = match about.is_symlink() {
+        true => fs::read_link(from).and_then(|leads| symlink(leads, &comes)),
+        false => fs::copy(from, &comes).map(drop),
+    };
+    let put = made.and_then(|()| fs::rename(&comes, to));
+    if put.is_err() {
+        is_gone(fs::remove_file(&comes))?;
     }
+    put
 }
 
 fn paths(file: &FileStatus) -> impl Iterator<Item = &str> {
@@ -36,13 +43,27 @@ fn paths(file: &FileStatus) -> impl Iterator<Item = &str> {
     old.into_iter().chain([file.path.as_str()])
 }
 
-pub fn bring_edits(from: &Path, to: &Path) -> Result<usize, GitError> {
+#[derive(Debug, Default)]
+pub struct CameAlong {
+    pub files: usize,
+    pub first_failure: Option<GitError>,
+}
+
+pub fn bring_edits(from: &Path, to: &Path) -> Result<CameAlong, GitError> {
     let (here, there) = (snapshot(from)?, snapshot(to)?);
+    let mut brought = CameAlong::default();
     if here.head != there.head || !there.is_clean() {
-        return Ok(0);
+        return Ok(brought);
     }
-    for path in here.files.iter().flat_map(paths) {
-        puts(&here.root.join(path), &there.root.join(path))?;
+    for file in &here.files {
+        let mut paths = paths(file);
+        let put = |path: &str| puts(&here.root.join(path), &there.root.join(path));
+        match paths.try_for_each(put) {
+            Ok(()) => brought.files += 1,
+            Err(error) => {
+                brought.first_failure.get_or_insert(error.into());
+            }
+        }
     }
-    Ok(here.files.len())
+    Ok(brought)
 }

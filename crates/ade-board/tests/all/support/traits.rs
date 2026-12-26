@@ -19,4 +19,5 @@ pub struct Traits {
     pub wide: u32,
     pub mood: &'static str,
     pub hides_the_button: bool,
+    pub button_of_a_browser: bool,
 }

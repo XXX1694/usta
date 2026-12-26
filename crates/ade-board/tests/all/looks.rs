@@ -239,3 +239,17 @@ fn looks_accepted_at_the_same_moment_are_all_kept() {
         .collect();
     assert_eq!(stands, vec![Stands::Same; 8]);
 }
+
+#[test]
+fn what_the_browser_draws_around_the_page_is_no_change() {
+    let accepted = tempfile::tempdir().unwrap();
+    let place = accepted.path();
+    let of_a_browser = |ink: [u8; 3]| Traits {
+        button_of_a_browser: true,
+        ..looking(Some(ink), false)
+    };
+    let (_one, first) = alone(of_a_browser([9, 90, 200]));
+    accept(&first, &pairs(&first, place, MAIN)[0], place, MAIN).unwrap();
+    let (_other, later) = alone(of_a_browser([200, 30, 30]));
+    assert_eq!(pairs(&later, place, MAIN)[0].stands, Stands::Same);
+}
