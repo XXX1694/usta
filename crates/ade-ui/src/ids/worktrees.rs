@@ -10,6 +10,18 @@ pub const WORKTREES_BRING: &str = "worktrees-bring";
 pub const WORKTREES_NONE: &str = "worktrees-none";
 pub const WORKTREES_REFRESH: &str = "worktrees-refresh";
 pub const LEFT_BEHIND: &str = "left-behind";
+pub const BASES_SWITCH: &str = "bases-switch";
+pub const BASES_SWITCH_ITSELF: &str = "bases-switch-itself";
+pub const BASES_CHANGED: &str = "bases-changed";
+pub const BASES_AGAIN: &str = "bases-again";
+
+pub fn base(name: &str) -> ElementId {
+    ElementId::from(SharedString::from(format!("base-{name}")))
+}
+
+pub fn unsure_base(variable: &str) -> ElementId {
+    ElementId::from(SharedString::from(format!("unsure-base-{variable}")))
+}
 
 pub fn worktree(index: u8) -> ElementId {
     ElementId::from(("worktree", usize::from(index)))

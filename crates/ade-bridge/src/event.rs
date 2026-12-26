@@ -32,6 +32,8 @@ pub struct Common {
     pub context_window: Option<ContextWindow>,
     #[serde(default, deserialize_with = "crate::effort::reported")]
     pub effort: Option<Effort>,
+    #[serde(skip)]
+    pub phone: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -189,7 +191,10 @@ pub enum HookKind {
     },
     PostCompact,
     CwdChanged,
-    Interrupt,
+    Interrupt {
+        #[serde(default)]
+        reason: String,
+    },
     PostToolBatch,
     #[serde(other)]
     Other,
@@ -203,6 +208,14 @@ pub struct HookEvent {
 }
 
 impl HookEvent {
+    pub fn said(common: Common, kind: HookKind) -> Self {
+        Self {
+            name: String::new(),
+            common,
+            kind,
+        }
+    }
+
     pub fn parse(payload: Value) -> Result<Self, BridgeError> {
         let name = payload
             .get("hook_event_name")

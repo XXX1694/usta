@@ -34,7 +34,7 @@ fn send_of(going: &Going) -> QueueSend {
     }
 }
 
-fn takes_messages(session: &TaskSession) -> bool {
+pub(super) fn takes_messages(session: &TaskSession) -> bool {
     let rests = matches!(
         session.agent_status,
         AgentStatus::Idle | AgentStatus::ReadyForReview | AgentStatus::GateFailed
@@ -100,14 +100,14 @@ impl Drive {
         *self.grounds.windows.borrow() > 0
     }
 
-    fn agent_of(&self, session: SessionId) -> Option<TerminalId> {
+    pub(super) fn agent_of(&self, session: SessionId) -> Option<TerminalId> {
         let all = self.desk.seats.seen().into_iter();
         let mut own = all.filter(|seen| seen.session == Some(session) && seen.ended.is_none());
         let agent = own.find(|seen| is_an_agent(&seen.about));
         agent.map(|seen| seen.terminal)
     }
 
-    fn is_at_a_task(&self, session: SessionId) -> bool {
+    pub(super) fn is_at_a_task(&self, session: SessionId) -> bool {
         let mut own = self
             .tasks
             .iter()

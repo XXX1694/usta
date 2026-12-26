@@ -12,7 +12,137 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  pointed-mac:
+    name: page and simulator
+    if: (startsWith(github.ref, 'refs/heads/live/point') || startsWith(github.ref, 'refs/heads/live/before')) && !endsWith(github.ref, '-android')
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: 0
+      USTA_SHOTS: ${{ github.workspace }}/pointed
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: live-point-mac-${{ hashFiles('Cargo.lock') }}
+          restore-keys: live-point-mac-
+
+      - name: What drives a simulator
+        run: |
+          brew install cameroncooke/axe/axe || {
+            echo "::warning::what Usta tells the person to type does not install axe"
+            brew tap cameroncooke/axe
+            brew trust cameroncooke/axe
+            brew install axe
+          }
+          axe --version
+          xcrun simctl list devices available | grep iPhone | head
+
+      - name: A page in Chrome
+        run: cargo test -p ade-devices --test pointing_live --locked -- web --ignored
+
+      - name: A page in the simulator
+        if: ${{ !cancelled() }}
+        run: cargo test -p ade-devices --test pointing_live --locked -- ios --ignored
+
+      - name: Before and after, the page
+        if: ${{ !cancelled() }}
+        run: cargo test -p ade-mcp --test looks_live --locked -- web --ignored
+
+      - name: Before and after, the simulator
+        if: ${{ !cancelled() }}
+        run: |
+          udid=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone 17"))][0].udid')
+          cargo test -p ade-mcp --test looks_live --locked -- ios "ios:$udid" --ignored
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pointed-mac
+          path: pointed
+          if-no-files-found: ignore
+
+  pointed-android:
+    name: page in the emulator
+    if: startsWith(github.ref, 'refs/heads/live/point') || startsWith(github.ref, 'refs/heads/live/before')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      USTA_SHOTS: ${{ github.workspace }}/pointed
+      IMAGE: system-images;android-34;google_apis;x86_64
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Rust
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --no-self-update
+          rustup default 1.100.1
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: live-point-linux-${{ hashFiles('Cargo.lock') }}
+          restore-keys: live-point-linux-
+
+      - name: Build the test
+        run: cargo test -p ade-devices --test pointing_live --locked --no-run
+
+      - name: An emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          mkdir -p "$ANDROID_AVD_HOME"
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$tools/sdkmanager" --install "$IMAGE" emulator platform-tools > /dev/null
+          echo no | "$tools/avdmanager" create avd -n usta -k "$IMAGE" -d pixel_6
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd usta -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          adb="$ANDROID_HOME/platform-tools/adb"
+          timeout 600 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          "$adb" shell settings put global captive_portal_mode 0
+          timeout 180 "$adb" shell 'until dumpsys connectivity | grep -q "Active default network: [0-9]"; do sleep 2; done' || echo "::warning::the emulator has no network"
+          "$adb" shell settings put global window_animation_scale 0
+          "$adb" shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
+          "$adb" shell am set-debug-app --persistent com.android.chrome || true
+
+      - name: A page in the emulator
+        run: cargo test -p ade-devices --test pointing_live --locked -- android --ignored
+
+      - name: Before and after, the emulator
+        if: ${{ !cancelled() }}
+        run: cargo test -p ade-mcp --test looks_live --locked -- android android:emulator-5554 --ignored
+
+      - name: What the emulator said
+        if: failure()
+        run: |
+          tail -50 emulator.log
+          mkdir -p pointed
+          "$ANDROID_HOME/platform-tools/adb" exec-out screencap -p > pointed/android-at-the-end.png || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pointed-android
+          path: pointed
+          if-no-files-found: ignore
+
   live:
+    if: "!startsWith(github.ref, 'refs/heads/live/point') && !startsWith(github.ref, 'refs/heads/live/before')"
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

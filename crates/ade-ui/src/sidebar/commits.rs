@@ -1,10 +1,10 @@
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
 use std::time::Instant;
 
 use ade_core::{ProjectId, SessionId};
-use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -14,8 +14,10 @@ use gpui_kit::{
 };
 
 use super::Sidebar;
+use super::floors::{self, Floor};
 use crate::column_head::edge;
 use crate::commits::{Chronicle, Tree, distance};
+use crate::files::Files;
 use crate::focus::Keyboard as _;
 use crate::motion::{Edge, now, turned_at};
 use crate::tokens::motion::OPENS;
@@ -29,6 +31,8 @@ const TREE_COMES_FIRST: f32 = 10_000.;
 pub(super) struct Commits {
     chronicle: Entity<Chronicle>,
     tree: Entity<Tree>,
+    pub(super) files: Entity<Files>,
+    pub(super) floors: HashMap<ProjectId, Floor>,
     hidden: bool,
     asked: Option<ProjectId>,
     was_open: bool,
@@ -43,10 +47,14 @@ struct Border;
 impl Commits {
     pub(super) fn new(chronicle: Entity<Chronicle>, cx: &mut Context<Sidebar>) -> Self {
         let tree = cx.new(|cx| Tree::new(chronicle.clone(), cx));
+        let files = cx.new(|cx| Files::new(chronicle.clone(), cx));
         cx.observe(&tree, |_, _, cx| cx.notify()).detach();
+        cx.observe(&files, |_, _, cx| cx.notify()).detach();
         Self {
             chronicle,
             tree,
+            files,
+            floors: floors::kept(cx),
             hidden: false,
             asked: None,
             was_open: false,
@@ -55,6 +63,12 @@ impl Commits {
             turned: None,
             stood: Rc::default(),
         }
+    }
+}
+
+impl Commits {
+    pub(super) fn project(&self, cx: &App) -> Option<ProjectId> {
+        self.chronicle.read(cx).project()
     }
 }
 
@@ -79,10 +93,18 @@ impl Sidebar {
 
     fn hide_commits(&mut self, hidden: bool, cx: &mut Context<Self>) {
         self.commits.hidden = hidden;
-        self.commits
-            .chronicle
-            .update(cx, |chronicle, cx| chronicle.set_looked_at(!hidden, cx));
+        self.looks_at_its_floor(cx);
         cx.notify();
+    }
+
+    fn looks_at_its_floor(&self, cx: &mut Context<Self>) {
+        let (is_shown, has_files) = (!self.commits.hidden, self.shows_files(cx));
+        self.commits.chronicle.update(cx, |chronicle, cx| {
+            chronicle.set_looked_at(is_shown && !has_files, cx);
+        });
+        self.commits.files.update(cx, |files, cx| {
+            files.is_looked_at(is_shown && has_files, cx);
+        });
     }
 
     pub fn commits_shown(&self, cx: &App) -> bool {
@@ -90,6 +112,9 @@ impl Sidebar {
         let Some(project) = chronicle.project().filter(|_| !self.commits.hidden) else {
             return false;
         };
+        if self.shows_files(cx) {
+            return true;
+        }
         let has_a_tree = chronicle.has_a_tree().unwrap_or(self.commits.was_open);
         self.commits.asked == Some(project) || has_a_tree
     }
@@ -113,6 +138,7 @@ impl Sidebar {
     }
 
     pub fn focus_commits(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.turns_to(Floor::Commits, cx);
         self.show_commits(true, cx);
         if self.commits_shown(cx) {
             self.commits
@@ -148,6 +174,7 @@ impl Sidebar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
+        self.looks_at_its_floor(cx);
         let middle = v_flex().relative().flex_1().min_h_0().w_full();
         let list = div().min_h_0().w_full().child(list);
         self.commits.was_open = self.commits_shown(cx);
@@ -161,10 +188,16 @@ impl Sidebar {
             return middle.child(list.flex_1()).children(head);
         }
         let width = self.cockpit.read(cx).fit_widths().sidebar - space::S2 * 2.;
-        let tree = self
-            .commits
-            .tree
-            .update(cx, |tree, cx| tree.whole(width, window, cx));
+        let tree = match self.shows_files(cx) {
+            true => {
+                let files = self.commits.files.clone();
+                files.update(cx, |files, cx| files.whole(window, cx))
+            }
+            false => {
+                let tree = self.commits.tree.clone();
+                tree.update(cx, |tree, cx| tree.whole(width, window, cx))
+            }
+        };
         if let Some((edge, whole)) = turning {
             let floor = self.floor_on_its_way(tree, edge, whole, cx);
             return middle.child(list.flex_1()).child(floor);
@@ -297,7 +330,8 @@ impl Sidebar {
         } else {
             IconName::ChevronRight
         };
-        let arrows = (!shown).then(|| distance(&self.commits.chronicle, cx));
+        let is_about_commits = !self.shows_files(cx);
+        let arrows = (!shown && is_about_commits).then(|| distance(&self.commits.chronicle, cx));
         h_flex()
             .id(ids::COMMITS_FOLD)
             .flex_none()
@@ -312,7 +346,7 @@ impl Sidebar {
             .font_medium()
             .text_color(cx.theme().muted_foreground)
             .aria_expanded(shown)
-            .child(say::commands::commits())
+            .children(self.floor_words(cx))
             .child(inline_icon(chevron).text_color(fill::idle(cx)))
             .child(
                 div()
@@ -325,6 +359,7 @@ impl Sidebar {
                     .children(self.project_name(cx)),
             )
             .children(arrows.flatten())
+            .children(self.adds_a_file(cx))
             .on_click(cx.listener(|this, _, _, cx| {
                 let shown = this.commits_shown(cx);
                 this.show_commits(!shown, cx);

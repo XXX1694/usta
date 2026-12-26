@@ -17,6 +17,7 @@ doctest = false
 ade-core.workspace = true
 ade-git.workspace = true
 ade-project.workspace = true
+ade-services.workspace = true
 ade-words.workspace = true
 axum.workspace = true
 chrono.workspace = true

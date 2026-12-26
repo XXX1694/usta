@@ -114,7 +114,7 @@ impl Answer {
             Some(End {
                 at,
                 went_well: true,
-            }) => (Some(at), Some(at + DONE_STANDS)),
+            }) => (Some(at), Some(at + TURNS + DONE_STANDS)),
             Some(End { at, .. }) => (None, Some(at)),
             None => (None, None),
         };
@@ -167,10 +167,10 @@ mod tests {
         answer.ends(true, start + millis(900));
         assert_eq!(at(&answer, 899), Stage::Does);
         assert_eq!(at(&answer, 901), Stage::Did);
-        assert_eq!(at(&answer, 1_499), Stage::Did, "it stands for 0.6 s");
-        assert_eq!(at(&answer, 1_600), Stage::Rests);
-        assert!(!answer.is_over(start + millis(1_600)));
-        assert!(answer.is_over(start + millis(1_751)));
+        assert_eq!(at(&answer, 1_749), Stage::Did, "whole, it stands for 0.6 s");
+        assert_eq!(at(&answer, 1_751), Stage::Rests);
+        assert!(!answer.is_over(start + millis(1_990)));
+        assert!(answer.is_over(start + millis(2_001)));
     }
 
     #[test]

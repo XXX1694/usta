@@ -92,9 +92,9 @@ static OLDEST_FIRST: [Version; 12] = [
         tag: "0.7.0-beta.34",
         day: Some(Day(26, DECEMBER)),
         lines: &[
-            say::versions::asks_before,
-            say::versions::own_keys,
-            say::versions::a_minute,
+            say::news::night,
+            say::news::to_merged,
+            say::versions::services,
         ],
     },
 ];

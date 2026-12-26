@@ -70,7 +70,7 @@ pub(super) fn put_where_nothing_is(draft: &Path, meta: &Metadata, target: &Path)
     }
 }
 
-pub(super) fn leads_out(project: &Path, link: &Path) -> bool {
+pub(crate) fn leads_out(project: &Path, link: &Path) -> bool {
     let Ok(leads) = fs::read_link(link) else {
         return true;
     };

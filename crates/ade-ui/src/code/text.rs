@@ -6,7 +6,7 @@ use std::rc::Rc;
 use gpui_kit::{
     App, AvailableSpace, Bounds, Element, ElementId, GlobalElementId, HighlightStyle, Hsla,
     InspectorElementId, LayoutId, Pixels, ShapedLine, SharedString, Style, TextAlign, TextRun,
-    TextStyle, Window, point, px, relative, size,
+    TextStyle, UnderlineStyle, Window, point, px, relative, size,
 };
 
 use super::wrap::{Row, wrap};
@@ -57,6 +57,17 @@ impl CodeText {
             highlights,
             margin: None,
         }
+    }
+
+    pub fn with_a_link(mut self, place: Range<usize>, line: UnderlineStyle) -> Self {
+        if self.highlights.is_empty() && self.text.get(place.clone()).is_some() {
+            let underlined = HighlightStyle {
+                underline: Some(line),
+                ..HighlightStyle::default()
+            };
+            self.highlights = Rc::from([(place, underlined)]);
+        }
+        self
     }
 
     pub fn with_margin(mut self, margin: Margin) -> Self {

@@ -1,10 +1,13 @@
 mod actions;
 pub(crate) mod along;
+mod apart;
 mod arrivals;
 pub(crate) mod back;
 pub(crate) mod beside;
 mod blank;
 mod board_line;
+mod broke;
+mod by_usta;
 pub(crate) mod cards;
 mod changing;
 mod chapter;
@@ -27,6 +30,7 @@ mod figure;
 mod found;
 mod goal;
 pub(crate) mod goal_card;
+mod guests;
 mod header;
 mod hold;
 mod input;
@@ -41,17 +45,21 @@ mod message_acts;
 pub(crate) mod notice;
 mod pages;
 mod pair;
+mod passing;
+mod paths;
 mod prompt;
 pub(crate) mod queue;
 pub(crate) mod reader;
 mod recall;
 mod rows;
+mod rule;
 mod run;
 mod said;
 mod setting;
 mod settling;
 pub(crate) mod sheet;
 pub(crate) mod shelf;
+mod side_talk;
 pub(crate) mod slash;
 pub(crate) mod slash_list;
 mod standing;
@@ -85,19 +93,22 @@ use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     Context, Entity, FocusHandle, FollowMode, ListAlignment, ListState, Pixels, Subscription,
-    Window,
+    WeakEntity, Window,
 };
 
 use crate::board::Moved;
-use crate::cockpit::{Change, Cockpit};
+use crate::cockpit::{Change, Cockpit, ToTheChat};
 use crate::drawing;
 use crate::focus::Walk;
 use crate::look::Look;
 use crate::motion::{Edge, Toggles};
+use crate::status::{agent_name, name_of};
 use crate::steady::Steady;
 use crate::text_size;
 use crate::theme::layout;
 use crate::tokens::{answer, sheet as paper, size, space};
+use crate::triage::Triage;
+use crate::variants::strip::after_the_choice;
 use crate::widgets::quiet;
 use crew::Crews;
 
@@ -141,6 +152,7 @@ pub struct SessionView {
     drafts: drafts::Drafts,
     changes: changing::Changes,
     pencil: FocusHandle,
+    rules: rule::Rules,
     tells_the_way_up: Option<SessionId>,
     shelf: shelf::Shelf,
     recall: Option<recall::Recall>,
@@ -157,12 +169,14 @@ pub struct SessionView {
     pair: pair::Paired,
     life: life::Life,
     pointed: Option<EventId>,
-    _subscriptions: [Subscription; 10],
+    triage: Option<WeakEntity<Triage>>,
+    side_sheet: side_talk::SideSheet,
+    _subscriptions: [Subscription; 11],
 }
 
 impl SessionView {
     pub fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let placeholder = input::placeholder(AgentKind::Claude, false, false);
+        let placeholder = input::placeholder(agent_name(AgentKind::Claude), false, false);
         let composer = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(1, 8)
@@ -187,6 +201,7 @@ impl SessionView {
                     }
                     this.follow_selection(window, cx);
                     this.follow_the_agent(window, cx);
+                    this.asks_when_it_broke(cx);
                     this.flush_queue(cx);
                 }),
                 cx.subscribe_in(&cockpit, window, |this, _, change: &Change, window, cx| {
@@ -197,6 +212,15 @@ impl SessionView {
                         change => this.apply(change, window, cx),
                     }
                 }),
+                cx.subscribe_in(
+                    &cockpit,
+                    window,
+                    |this, _, given: &ToTheChat, window, cx| {
+                        if !this.is_behind() {
+                            this.takes_a_place(given.0.as_deref(), window, cx);
+                        }
+                    },
+                ),
                 cx.subscribe_in(
                     &composer,
                     window,
@@ -229,6 +253,7 @@ impl SessionView {
                 cx.subscribe(&desk, |_, _, _: &Moved, cx| cx.notify()),
                 cx.on_app_quit(Self::save_unsent),
             ];
+        paths::stands(cockpit.downgrade(), cx);
         Self {
             cockpit,
             shown: None,
@@ -269,6 +294,7 @@ impl SessionView {
             drafts: drafts::Drafts::default(),
             changes: changing::Changes::default(),
             pencil: cx.focus_handle().tab_stop(true),
+            rules: rule::Rules::new(cx),
             tells_the_way_up: None,
             shelf: shelf::Shelf::default(),
             recall: None,
@@ -285,6 +311,8 @@ impl SessionView {
             pair: pair::Paired::default(),
             life: life::Life::default(),
             pointed: None,
+            triage: None,
+            side_sheet: side_talk::SideSheet::default(),
             _subscriptions: subscriptions,
         }
     }
@@ -316,7 +344,7 @@ impl Render for SessionView {
         self.stand_while_it_settles();
         self.texts.turn();
         self.step_into_feed(window, cx);
-        self.sync_placeholder(session.agent, window, cx);
+        self.sync_placeholder(name_of(&session), window, cx);
         let since = self.working_since(&session, cx);
         let block = self.cockpit.read(cx).send_block(cx);
         self.forget_goal_if_gone(
@@ -333,6 +361,9 @@ impl Render for SessionView {
         self.hide_what_is_told_below(cx);
         self.begin_frame();
         let sheet = self.sheet();
+        let is_aside = self.cockpit.read(cx).shows_the_chat_aside();
+        let head = (!is_aside).then(|| self.head(&session, project.as_deref(), window, cx));
+        let side_sheet = self.side_sheet(&session, sheet, window, cx);
         v_flex()
             .relative()
             .size_full()
@@ -341,7 +372,8 @@ impl Render for SessionView {
                 |at| at.size.width,
                 cx.entity(),
             ))
-            .child(self.head(&session, project.as_deref(), window, cx))
+            .children(head.map(IntoElement::into_any_element))
+            .children(self.strip_of_the_triage(sheet, window, cx))
             .children(tasks::checklist(
                 &session,
                 (
@@ -371,7 +403,12 @@ impl Render for SessionView {
                             .map(|queue| sheet.row(None, queue)),
                     )
                     .children(has_a_line.then(|| self.status(&session, since, window, cx)))
-                    .child(sheet.row(None, composer::composer(self, &session, window, cx))),
+                    .children(
+                        after_the_choice(&self.cockpit, session.id, cx)
+                            .map(|strip| sheet.row(None, strip)),
+                    )
+                    .child(sheet.row(None, composer::composer(self, &session, window, cx)))
+                    .children(side_sheet),
             )
             .into_any_element()
     }

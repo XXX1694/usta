@@ -73,6 +73,7 @@ fn git(root: &Path, added: u32, ahead: u32) -> GitView {
         server: Some("GitHub"),
         repo: None,
         under_way: None,
+        merging: None,
         made: Vec::new(),
     }
 }

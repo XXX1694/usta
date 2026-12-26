@@ -11,6 +11,7 @@ pub const PR_BACK: &str = "pr-back";
 pub const PR_LOG: &str = "pr-log";
 pub const PR_STRIP: &str = "pr-strip";
 pub const PR_RUN_AGAIN: &str = "pr-run-again";
+pub const PR_LET_CLAUDE_FIX: &str = "pr-let-claude-fix";
 pub const PR_PASSED: &str = "pr-passed";
 pub const PR_MORE_COMMENTS: &str = "pr-more-comments";
 pub const PR_MERGE_ASKS: &str = "pr-merge-asks";

@@ -1,0 +1,10 @@
+╭──────────────────────────────────────────────────────────────────────────╮
+│ Remote Control                                                           │
+│                                                                          │
+│ Opens a secure connection to claude.ai. Control your Claude Code         │
+│ sessions from your phone or claude.ai.                                   │
+│                                                                          │
+│ ❯ 1. Enable Remote Control                                               │
+│   2. Never mind                                                          │
+╰──────────────────────────────────────────────────────────────────────────╯
+  Enter to confirm · Esc to cancel

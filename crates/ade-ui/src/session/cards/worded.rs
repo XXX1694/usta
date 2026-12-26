@@ -1,3 +1,4 @@
+use ade_core::Asked;
 use ade_core::asked::revealed;
 use ade_words::{self as say, Tongue, said_in};
 
@@ -139,6 +140,25 @@ fn rule(told: &str) -> String {
 
 pub(super) fn lasting(told: &str) -> String {
     retold(told, &REACHES, rule).unwrap_or_else(|| rule(told))
+}
+
+pub(super) fn rules(asked: &Asked) -> String {
+    let rules = asked.always.iter().map(|rule| lasting(rule));
+    rules.collect::<Vec<_>>().join("; ")
+}
+
+pub(super) fn is_about_edits(asked: &Asked) -> bool {
+    matches!(asked.always.as_slice(), [only] if is_about_every_edit(only))
+}
+
+pub(super) fn always(asked: Option<&Asked>) -> String {
+    if asked.is_some_and(is_about_edits) {
+        return say::cards::allow_edits().to_owned();
+    }
+    match asked.and_then(|asked| asked.lasting.as_deref()) {
+        Some(short) => say::cards::always_allow(lasting(short)),
+        None => say::cards::allow_always().to_owned(),
+    }
 }
 
 #[cfg(test)]

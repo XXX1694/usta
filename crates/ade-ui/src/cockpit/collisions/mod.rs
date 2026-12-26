@@ -1,0 +1,322 @@
+mod book;
+mod letter;
+
+use std::collections::{BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+use ade_core::{AgentStatus, SessionId, TaskSession};
+use ade_git::Met;
+use gpui_kit::{AppContext as _, Context};
+
+use self::book::{Book, Seat};
+use self::letter::letter;
+use super::Cockpit;
+use super::sharing::works_there;
+use crate::closed::Part;
+use crate::fault::{Fault, about_a_collision};
+
+const BETWEEN_LOOKS: Duration = Duration::from_millis(400);
+
+pub type Both = [SessionId; 2];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Ground {
+    OneFolder,
+    TwoCopies,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Collision {
+    pub both: Both,
+    pub ground: Ground,
+    pub files: Vec<Met>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Between {
+    pub roots: [PathBuf; 2],
+    pub files: Vec<Met>,
+}
+
+#[derive(Default)]
+pub(super) struct Collisions {
+    found: Vec<Between>,
+    book: Book,
+    is_looking: bool,
+    again: bool,
+    put_away: HashMap<Both, BTreeSet<String>>,
+}
+
+fn is_at_work(session: &TaskSession) -> bool {
+    matches!(
+        session.agent_status,
+        AgentStatus::Working | AgentStatus::NeedsYou
+    )
+}
+
+impl Collisions {
+    pub(super) fn forget(&mut self, id: SessionId) {
+        self.put_away.retain(|both, _| !both.contains(&id));
+    }
+}
+
+impl Collision {
+    pub fn clashes(&self) -> impl Iterator<Item = &Met> {
+        self.files.iter().filter(|met| met.collides())
+    }
+
+    fn told(&self) -> BTreeSet<String> {
+        let is_told = |met: &&Met| self.ground == Ground::OneFolder || met.collides();
+        let told = self.files.iter().filter(is_told);
+        told.map(|met| met.path.clone()).collect()
+    }
+
+    pub(crate) fn beside(&self, id: SessionId) -> Option<SessionId> {
+        let [one, other] = self.both;
+        match id {
+            id if id == one => Some(other),
+            id if id == other => Some(one),
+            _ => None,
+        }
+    }
+}
+
+impl Cockpit {
+    pub(super) fn look_for_collisions(&mut self, cx: &mut Context<Self>) {
+        if !Part::Collisions.is_open() {
+            return;
+        }
+        if self.collisions.is_looking {
+            self.collisions.again = true;
+            return;
+        }
+        self.collisions.is_looking = true;
+        cx.spawn(async move |this, cx| {
+            loop {
+                let begins = this.update(cx, |this, cx| this.begins_to_look(cx));
+                let Ok(Some((book, seats))) = begins else {
+                    return;
+                };
+                let looked = cx.background_spawn(async move { book.looks(seats) });
+                let (found, book) = looked.await;
+                let goes_on = this.update(cx, |this, cx| this.has_compared(found, book, cx));
+                if !goes_on.unwrap_or_default() {
+                    return;
+                }
+                cx.background_executor().timer(BETWEEN_LOOKS).await;
+            }
+        })
+        .detach();
+    }
+
+    fn begins_to_look(&mut self, cx: &mut Context<Self>) -> Option<(Book, Vec<Seat>)> {
+        self.collisions.again = false;
+        let seats = self.seats();
+        if seats.len() < 2 {
+            self.has_compared(Vec::new(), Book::default(), cx);
+            return None;
+        }
+        Some((std::mem::take(&mut self.collisions.book), seats))
+    }
+
+    fn has_compared(&mut self, found: Vec<Between>, book: Book, cx: &mut Context<Self>) -> bool {
+        self.collisions.book = book;
+        self.show_collisions(found, cx);
+        self.collisions.is_looking = self.collisions.again;
+        self.collisions.is_looking
+    }
+
+    pub fn show_collisions(&mut self, found: Vec<Between>, cx: &mut Context<Self>) {
+        if self.collisions.found != found {
+            self.collisions.found = found;
+            cx.notify();
+        }
+    }
+
+    fn seats(&self) -> Vec<Seat> {
+        let mut seats: Vec<Seat> = Vec::new();
+        for (root, tracked) in &self.gits.roots {
+            let Some(view) = tracked.view.as_ref().filter(|_| !tracked.missing) else {
+                continue;
+            };
+            if self.who_is_in(root).next().is_some() {
+                seats.push(Seat {
+                    root: root.clone(),
+                    view: Arc::clone(view),
+                    since: tracked.first_head.clone().flatten(),
+                });
+            }
+        }
+        seats.sort_by(|one, other| one.root.cmp(&other.root));
+        seats
+    }
+
+    fn who_is_in(&self, root: &Path) -> impl Iterator<Item = &Arc<TaskSession>> {
+        self.state.sessions().iter().filter(move |session| {
+            session.project_root == root && works_there(session) && !self.left_its_worktree(session)
+        })
+    }
+
+    fn who_changes(&self, root: &Path, files: &[Met]) -> Option<SessionId> {
+        let has_changed = |session: &TaskSession| {
+            let mut paths = files.iter().map(|met| root.join(&met.path));
+            paths.any(|path| self.sharing.has_edited(session.id, &path))
+        };
+        let there = self.who_is_in(root);
+        let there = there.max_by_key(|session| (has_changed(session), session.updated_at));
+        there.map(|session| session.id)
+    }
+
+    fn between_copies(&self) -> impl Iterator<Item = Collision> {
+        let found = self.collisions.found.iter();
+        let found = found.filter(|between| between.files.iter().any(Met::collides));
+        found.filter_map(move |between| {
+            let [one, other] = &between.roots;
+            Some(Collision {
+                both: self.in_order(
+                    self.who_changes(one, &between.files)?,
+                    self.who_changes(other, &between.files)?,
+                ),
+                ground: Ground::TwoCopies,
+                files: between.files.clone(),
+            })
+        })
+    }
+
+    fn in_order(&self, one: SessionId, other: SessionId) -> Both {
+        let began = |id: SessionId| self.state.session(id).map(|session| session.created_at);
+        match (began(one), one) <= (began(other), other) {
+            true => [one, other],
+            false => [other, one],
+        }
+    }
+
+    fn in_one_folder(&self) -> Vec<Collision> {
+        let sessions = self.state.sessions().iter();
+        let is_there =
+            |session: &&Arc<TaskSession>| works_there(session) && !self.left_its_worktree(session);
+        let there: Vec<&Arc<TaskSession>> = sessions.filter(is_there).collect();
+        let mut found = Vec::new();
+        for (at, one) in there.iter().enumerate() {
+            for other in &there[at + 1..] {
+                let is_one_folder = one.project_root == other.project_root;
+                let shared = is_one_folder.then(|| self.both_change(one, other));
+                let Some(shared) = shared.flatten() else {
+                    continue;
+                };
+                found.push(Collision {
+                    both: self.in_order(one.id, other.id),
+                    ground: Ground::OneFolder,
+                    files: shared,
+                });
+            }
+        }
+        found
+    }
+
+    fn both_change(&self, one: &TaskSession, other: &TaskSession) -> Option<Vec<Met>> {
+        if !(is_at_work(one) || is_at_work(other)) {
+            return None;
+        }
+        let root = &one.project_root;
+        let view = self.git_of(one);
+        let is_loose = |path: &str| {
+            view.is_none_or(|view| view.files.iter().any(|file| file.path.as_str() == path))
+        };
+        let shared = self.sharing.edited_by_both(one.id, other.id);
+        let shared = shared.map(|path| {
+            let path = Path::new(path);
+            path.strip_prefix(root).unwrap_or(path)
+        });
+        let mut shared: Vec<Met> = shared
+            .filter_map(Path::to_str)
+            .filter(|path| is_loose(path))
+            .map(|path| Met {
+                path: path.to_owned(),
+                places: 0,
+            })
+            .collect();
+        shared.sort_by(|one, other| one.path.cmp(&other.path));
+        let changed = |session: &TaskSession| self.sharing.has_changed_files(session.id);
+        let both_at_work = is_at_work(one) && is_at_work(other);
+        let is_told = !shared.is_empty() || (both_at_work && (changed(one) || changed(other)));
+        is_told.then_some(shared)
+    }
+
+    pub fn collisions(&self) -> Vec<Collision> {
+        if !Part::Collisions.is_open() {
+            return Vec::new();
+        }
+        let all = self.in_one_folder().into_iter();
+        let all = all.chain(self.between_copies());
+        let ways = self.state.ways();
+        let may_go_nowhere = |id: &SessionId| ways.stands_behind(*id);
+        let all = all.filter(|it| !it.both.iter().any(may_go_nowhere));
+        let mut all: Vec<Collision> = all.filter(|it| !self.is_put_away(it)).collect();
+        all.sort_by_key(|collision| {
+            let places: u32 = collision.files.iter().map(|met| met.places).sum();
+            (u32::MAX - places, collision.both)
+        });
+        all
+    }
+
+    fn is_put_away(&self, collision: &Collision) -> bool {
+        let known = self.collisions.put_away.get(&collision.both);
+        known.is_some_and(|known| collision.told().is_subset(known))
+    }
+
+    pub fn hides_collision(&mut self, collision: &Collision, cx: &mut Context<Self>) {
+        let known = self.collisions.put_away.entry(collision.both).or_default();
+        known.extend(collision.told());
+        cx.notify();
+    }
+
+    pub(super) fn clash_of(&self, id: SessionId) -> Option<Collision> {
+        let mut all = self.collisions().into_iter();
+        all.find(|it| it.both.contains(&id) && it.ground == Ground::TwoCopies)
+    }
+
+    pub(super) fn fault_of_collision(&self, id: SessionId) -> Option<Fault> {
+        let collision = self.clash_of(id)?;
+        let first = collision.clashes().next()?;
+        let other = self.state.session(collision.beside(id)?)?;
+        Some(about_a_collision(
+            other.shown_title(),
+            &first.path,
+            other.id,
+        ))
+    }
+
+    pub fn also_changes(&self, id: SessionId, path: &str) -> Option<(&Arc<TaskSession>, u32)> {
+        let root = &self.state.session(id)?.project_root;
+        self.collisions.found.iter().find_map(|between| {
+            let met = between.files.iter().find(|met| met.path == path)?;
+            let [one, other] = &between.roots;
+            let there = match root {
+                root if root == one => other,
+                root if root == other => one,
+                _ => return None,
+            };
+            let who = self.who_changes(there, std::slice::from_ref(met))?;
+            Some((self.state.session(who)?, met.places))
+        })
+    }
+
+    pub fn open_both(&mut self, [one, other]: Both, cx: &mut Context<Self>) {
+        self.open_session(one, cx);
+        self.open_beside(other, cx);
+    }
+
+    pub fn warn_both(&mut self, collision: &Collision, cx: &mut Context<Self>) {
+        for id in collision.both {
+            let other = collision.beside(id).and_then(|it| self.state.session(it));
+            if let Some(other) = other {
+                let words = letter(collision, other);
+                self.offer_draft(id, words, cx);
+            }
+        }
+        self.open_both(collision.both, cx);
+    }
+}

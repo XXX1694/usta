@@ -15,7 +15,9 @@ use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, KeyDownEvent, ScrollHandle, TestSupportExt, div};
+use gpui_kit::{
+    AnyElement, App, Context, Div, FocusHandle, KeyDownEvent, ScrollHandle, TestSupportExt, div,
+};
 
 use super::footer::quiet;
 use super::road::Road;
@@ -43,9 +45,14 @@ pub(super) struct Sheet {
     given: Option<(SessionId, Instant)>,
     strips: HashMap<SessionId, strip::Strip>,
     scroll: ScrollHandle,
+    top: Option<FocusHandle>,
 }
 
 impl Sheet {
+    pub(super) fn top(&mut self, cx: &App) -> FocusHandle {
+        self.top.get_or_insert_with(|| cx.focus_handle()).clone()
+    }
+
     pub(super) fn forget(&mut self, session: SessionId) {
         self.over_the_files.remove(&session);
         self.strips.remove(&session);
@@ -227,23 +234,28 @@ fn opening(
             cx,
         ))
         .children(back.map(|back| h_flex().pb(space::S2).child(back)))
-        .child(heading(words, &passage, cx))
+        .child(
+            h_flex()
+                .w_full()
+                .h(road::HEADING_OF_A_PR)
+                .child(heading(words, &passage, cx)),
+        )
         .child(
             v_flex()
                 .w_full()
                 .opacity(heading_comes(&passage))
+                .child(
+                    div()
+                        .type_body()
+                        .line_clamp(layout::PR_TITLE_LINES)
+                        .child(plain(pr.title.clone().into())),
+                )
                 .child(
                     h_flex()
                         .w_full()
                         .gap(space::S2)
                         .child(counts(pr, cx))
                         .child(there),
-                )
-                .child(
-                    div()
-                        .type_body()
-                        .line_clamp(layout::PR_TITLE_LINES)
-                        .child(plain(pr.title.clone().into())),
                 ),
         )
 }
@@ -259,6 +271,9 @@ pub(super) fn sheet(
     let is_behind = view.snapshot.behind > 0 && !newer_there.is_empty();
     let (id, covers_the_files) = (session.id, !view.files.is_empty());
     let body = v_flex()
+        .when_some(panel.review.sheet.top.as_ref(), |body, top| {
+            body.track_focus(top)
+        })
         .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
             if event.keystroke.modifiers.modified() {
                 return;

@@ -130,6 +130,7 @@ fn the_agent_is_told_when_to_draw_within_what_claude_code_reads() {
     }
     assert_eq!(
         drawing::allowed("usta"),
-        "mcp__usta__draw_diagram,mcp__usta__draw_chart,mcp__usta__draw_picture"
+        "mcp__usta__draw_diagram,mcp__usta__draw_chart,mcp__usta__draw_picture,\
+         mcp__usta__suggest_rule"
     );
 }

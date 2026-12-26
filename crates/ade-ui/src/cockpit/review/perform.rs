@@ -1,4 +1,6 @@
-use ade_git::{Brought, Committed, GitError, Reverted};
+use std::path::Path;
+
+use ade_git::{Begun, Brought, Committed, GitError, Reverted};
 use ade_words as say;
 
 use super::{Done, GitAction};
@@ -86,6 +88,32 @@ pub(super) fn perform(
                 _ => Ok(Done::told(say::git::newer_are_here())),
             }
         }
+        GitAction::MergeHere(other) => stays_open(root, &other).map_err(stopped),
+        GitAction::MeetTheBase(base) => {
+            match ade_git::bring_in_the_base(root, &base).map_err(stopped)? {
+                Brought::Conflicts(_) => {
+                    stays_open(root, &format!("origin/{base}")).map_err(stopped)
+                }
+                _ => Ok(Done::told(say::git::newer_are_here())),
+            }
+        }
+        GitAction::TakeASide { path, side } => ade_git::take_a_side(root, &path, side)
+            .map(quiet)
+            .map_err(stopped),
+        GitAction::FinishTheMerge => {
+            let other = seen.merging.as_ref().map(|merging| merging.other.clone());
+            let commit = ade_git::finish_merging(root).map_err(stopped)?;
+            Ok(Done {
+                made: ade_git::find_commit(root, HEAD).ok(),
+                ..Done::told(&say::cockpit::merged_with(
+                    other.unwrap_or_default(),
+                    commit,
+                ))
+            })
+        }
+        GitAction::GiveUpTheMerge => ade_git::give_up_merging(root)
+            .map(|()| Done::told(say::cockpit::merge_given_up()))
+            .map_err(stopped),
         GitAction::BringIn(then) => go_on(
             ade_git::bring_in(root).map_err(stopped)?,
             "",
@@ -117,6 +145,17 @@ pub(super) fn perform(
             }
         }
     }
+}
+
+fn stays_open(root: &Path, other: &str) -> Result<Done, GitError> {
+    Ok(match ade_git::merge_here(root, other)? {
+        Begun::Nothing => Done::told(&say::cockpit::already_has_everything(other)),
+        Begun::Whole(commit) => Done::told(&say::cockpit::merged_with(other, commit)),
+        Begun::Parted(files) => Done {
+            edits: files.first().map(|first| root.join(first)),
+            ..Done::default()
+        },
+    })
 }
 
 fn told_of(done: &Committed) -> String {

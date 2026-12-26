@@ -200,7 +200,7 @@ ru = "элемент с идентификатором {id}"
 [a_place]
 with = ["across", "down"]
 en = "the place {across}%, {down}%"
-ru = "точка {across} %, {down} %"
+ru = "точка {across}%, {down}%"
 
 [role_button]
 en = "button"
@@ -658,3 +658,27 @@ ru = "Виртуального устройства Android нет. Создай
 with = ["tool", "hint"]
 en = "{tool} is not installed. Install it with: {hint}"
 ru = "{tool} не установлен. Установить: {hint}"
+
+[the_screen_never_rested]
+en = "The screen never came to rest"
+ru = "Экран так и не замер"
+
+[a_hidden_field_came_or_went]
+en = "A hidden field came or went"
+ru = "Закрытое поле появилось или исчезло"
+
+[a_secret_may_be_seen]
+en = "A value that is never written down may be on the screen"
+ru = "На экране могло быть значение, которое нигде не записывается"
+
+[the_step_did_not_pass]
+en = "The step did not pass"
+ru = "Шаг не прошёл"
+
+[the_run_did_not_get_there]
+en = "The run did not get there"
+ru = "Прогон сюда не дошёл"
+
+[the_screen_gave_no_picture]
+en = "The screen gave no picture"
+ru = "Экран не дал снимка"

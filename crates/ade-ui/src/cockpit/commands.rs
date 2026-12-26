@@ -9,6 +9,7 @@ use gpui_kit::{App, Context, Entity, Focusable as _, Window};
 
 use super::{CenterView, Choices, Cockpit, PanelTab};
 use crate::demo;
+use crate::editor::page::leaving;
 use crate::terminals::{Preset, Terminals, TerminalsEvent};
 
 pub(super) use ade_core::UNTITLED as NEW_SESSION_TITLE;
@@ -87,6 +88,7 @@ impl Cockpit {
             return;
         };
         self.dispatch(BusEvent::ProjectRemoved(id), cx);
+        drop(leaving::servers_leave(&root, cx));
         self.drop_hooks(root, cx);
     }
 
@@ -142,6 +144,9 @@ impl Cockpit {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> SessionId {
+        if session.agent == AgentKind::Acp {
+            return self.launch_a_guest(session, front, cx);
+        }
         session.does(Told::RunningInTheTerminal);
         let id = session.id;
         if let Some(others) = self.strangers_it_begins_with(id) {

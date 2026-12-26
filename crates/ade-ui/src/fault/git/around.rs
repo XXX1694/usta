@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use ade_git::{GitError, Snag};
+use ade_git::{FolderCommand, GitError, Snag};
 
 use super::Doing;
 use crate::fault::Mend;
@@ -13,6 +13,7 @@ pub(super) struct Around {
     pub(super) is_for_one_project: bool,
     pub(super) untrusted: Option<PathBuf>,
     pub(super) private: Option<PathBuf>,
+    pub(super) brings: Vec<FolderCommand>,
 }
 
 impl Around {
@@ -40,6 +41,10 @@ impl Around {
             private: match error {
                 GitError::InTheWay(files) => files.first().map(|file| root.join(file)),
                 _ => None,
+            },
+            brings: match error {
+                GitError::Untrusted(commands) => commands.clone(),
+                _ => Vec::new(),
             },
         }
     }

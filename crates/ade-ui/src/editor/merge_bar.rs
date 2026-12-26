@@ -1,0 +1,94 @@
+use ade_core::SessionId;
+use ade_git::Merging;
+use ade_words as say;
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme, h_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{Context, TestSupportExt, div};
+
+use super::page::CodePage;
+use crate::tokens::{Type, size, space};
+use crate::widgets::Idle as _;
+use crate::words::Words as _;
+use crate::{fill, ids};
+
+pub(super) struct Shown<'a> {
+    pub(super) session: SessionId,
+    pub(super) merging: &'a Merging,
+    pub(super) is_busy: bool,
+    pub(super) has_an_agent_at_work: bool,
+    pub(super) is_at_an_open_file: bool,
+}
+
+pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement + use<> {
+    let Shown {
+        session,
+        merging,
+        is_busy,
+        has_an_agent_at_work,
+        is_at_an_open_file,
+    } = *shown;
+    let rests = is_busy || has_an_agent_at_work;
+    let is_whole = merging.is_whole();
+    let count = say::code::files_settled(merging.settled.len(), merging.files());
+    let gives_up = Button::new(ids::MERGE_GIVE_UP)
+        .label(say::code::give_up())
+        .tooltip(match has_an_agent_at_work {
+            true => say::code::when_the_agent_stops(),
+            false => say::code::give_up_dots(),
+        })
+        .control(cx)
+        .idle(cx, rests)
+        .on_click(cx.listener(move |page, _, window, cx| {
+            page.asks_to_give_up_the_merge(session, window, cx);
+        }));
+    let asks = Button::new(ids::MERGE_ASK)
+        .label(say::next::ask_to_resolve())
+        .control(cx)
+        .on_click(cx.listener(move |page, _, window, cx| {
+            page.gives_the_merge_to_the_agent(session, window, cx);
+        }));
+    let next = Button::new(ids::MERGE_NEXT_FILE)
+        .label(say::code::next_file())
+        .offered(cx.theme().foreground, cx)
+        .on_click(cx.listener(move |page, _, window, cx| {
+            page.goes_to_the_next_parted(session, window, cx);
+        }));
+    let finish = Button::new(ids::MERGE_FINISH)
+        .label(match has_an_agent_at_work {
+            true => say::code::when_the_agent_stops(),
+            false => say::code::finish_the_merge(),
+        })
+        .commit(!is_whole || rests, cx)
+        .on_click(cx.listener(move |page, _, _, cx| page.finishes_the_merge(session, cx)));
+    h_flex()
+        .id(ids::MERGE_BAR)
+        .flex_none()
+        .w_full()
+        .h(size::ROW)
+        .px(space::S4)
+        .gap(space::S2)
+        .overflow_hidden()
+        .child(
+            div()
+                .flex_none()
+                .type_meta()
+                .text_color(cx.theme().foreground)
+                .child(say::code::merging_with(&merging.other)),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .type_note()
+                .tabular()
+                .text_color(fill::idle(cx))
+                .child(count),
+        )
+        .when(!is_whole && !is_at_an_open_file, |row| row.child(next))
+        .when(!is_whole, |row| row.child(asks))
+        .child(gives_up)
+        .child(finish)
+        .test_support()
+}

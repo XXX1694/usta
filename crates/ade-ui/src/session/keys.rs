@@ -1,4 +1,4 @@
-use ade_core::{AgentKind, ModelChoice, TaskSession};
+use ade_core::{AgentKind, ModelChoice, SettingKind, TaskSession};
 use gpui_kit::{Context, Window};
 
 use super::SessionView;
@@ -29,6 +29,9 @@ impl SessionView {
         else {
             return;
         };
+        if session.agent == AgentKind::Acp {
+            return self.cycles_for_the_guest(&session, SettingKind::Mode, cx);
+        }
         if session.agent != AgentKind::Claude || !cockpit.can_switch_mode(session.id, cx) {
             return;
         }
@@ -45,6 +48,13 @@ impl SessionView {
         let Some(session) = self.shown_and_ready(cx) else {
             return;
         };
+        match session.agent {
+            AgentKind::Claude => {}
+            AgentKind::Acp => {
+                return self.cycles_for_the_guest(&session, SettingKind::Model, cx);
+            }
+            AgentKind::Codex | AgentKind::Shell => return,
+        }
         let current = session.model.as_deref().and_then(ModelChoice::named);
         if let Some(next) = next_after(&ModelChoice::ALL, current) {
             self.run_command(&slash::model_command(next), cx);
@@ -52,8 +62,13 @@ impl SessionView {
     }
 
     pub fn open_effort(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.shown_and_ready(cx).is_some() && !self.effort.open {
-            self.effort_opened(true, window, cx);
+        let Some(session) = self.shown_and_ready(cx) else {
+            return;
+        };
+        match session.agent {
+            AgentKind::Acp => self.cycles_for_the_guest(&session, SettingKind::Effort, cx),
+            AgentKind::Claude if !self.effort.open => self.effort_opened(true, window, cx),
+            _ => {}
         }
     }
 }

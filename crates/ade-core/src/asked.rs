@@ -39,7 +39,7 @@ pub struct Asked {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wish: Option<Wish>,
     #[serde(skip)]
-    unsaved: Option<String>,
+    unsaved: Option<Box<str>>,
 }
 
 impl Asked {
@@ -69,11 +69,11 @@ impl Asked {
         let Self {
             text, tail, hidden, ..
         } = Self::new(self.kind, whole);
-        self.unsaved = Some(if hidden == 0 {
-            text
-        } else {
-            format!("{text}\n… {hidden} characters are not shown …\n{tail}")
-        });
+        let shown = match hidden {
+            0 => text,
+            _ => format!("{text}\n… {hidden} characters are not shown …\n{tail}"),
+        };
+        self.unsaved = Some(shown.into());
         self
     }
 
@@ -82,7 +82,7 @@ impl Asked {
     }
 
     pub(crate) fn puts_back(&mut self, unsaved: String) {
-        self.unsaved = Some(unsaved);
+        self.unsaved = Some(unsaved.into());
     }
 
     pub fn shown(&self) -> &str {

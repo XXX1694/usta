@@ -19,7 +19,7 @@ use crate::tokens::motion;
 const WHICH: &str = "USTA_STAGE_BAR";
 const THEN: char = '/';
 const NEWER: &str = "v0.7.1-beta.99";
-const SERVER: &str = "rust-analyzer";
+const SERVER: &str = "dart";
 const TASKS: [&str; 5] = [
     "Receipts for expenses",
     "Cover the split sheet with tests",
@@ -96,7 +96,7 @@ fn is_ahead(session: &TaskSession, cockpit: &Entity<Cockpit>, cx: &mut App) {
         let Some(mut git) = cockpit.git_of(session).map(|git| (**git).clone()) else {
             return;
         };
-        git.snapshot.upstream = Some("origin".to_owned());
+        git.snapshot.upstream = Some(format!("origin/{}", git.branch_label()));
         (git.snapshot.ahead, git.snapshot.behind) = (1, 2);
         cockpit.show_git(session.project_root.clone(), git, cx);
     });
@@ -144,6 +144,7 @@ fn plays(part: &str, chat: &TaskSession, shell: &Entity<Shell>, cx: &mut App) {
                     line: 42,
                     column: 7,
                 }),
+                mode: None,
             };
             let bar = shell.read(cx).bar().clone();
             bar.update(cx, |bar, cx| bar.reads(Some(reading), cx));

@@ -162,6 +162,19 @@ impl Pool {
         lease::clear(&self.lease_path(index))
     }
 
+    pub(crate) fn tears_down_what_is_saved(&self, index: u8, path: &Path) -> Result<(), GitError> {
+        let repo = self
+            .linked(path)
+            .ok_or_else(|| GitError::OutsidePool(path.to_path_buf()))?;
+        let git_dir = repo::git_dir(&repo)?;
+        backup::hand_over(&git_dir, &self.common)?;
+        checkpoint::hand_over((path, &git_dir), (&self.repo, &self.common))?;
+        let remove = ["worktree", "remove", "--force", repo::utf8(path)?];
+        Git::at(&self.repo).run(&remove)?;
+        lease::clear(&self.brought_path(index))?;
+        lease::clear(&self.lease_path(index))
+    }
+
     fn worktrees_in(&self, slot: &Path) -> Result<Vec<PathBuf>, GitError> {
         let list = Git::at(&self.repo).run(&["worktree", "list", "--porcelain", "-z"])?;
         let known = list.split(|byte| *byte == 0);

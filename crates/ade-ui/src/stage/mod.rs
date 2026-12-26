@@ -1,28 +1,32 @@
 mod agents;
 mod bar;
 mod board;
+mod broke;
+mod collide;
 mod forge;
 mod git;
+mod hears;
+mod looks;
 mod memory;
 mod minute;
 mod phones;
 mod road;
+mod rule;
 mod services;
+mod side_talk;
 
 use std::collections::VecDeque;
 use std::time::Duration;
 
 use ade_core::{
-    BusEvent, BusRecv, BusSubscription, EventBus, GoBack, Played, Player, Returns, Scene,
-    SessionId, Staged,
+    BusEvent, BusRecv, EventBus, GoBack, Played, Player, Returns, Scene, SessionId, Staged,
 };
 use ade_mcp::Toolbox;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, Global, Task};
-use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+use tokio::sync::mpsc::unbounded_channel;
 
-use crate::bridge;
-use crate::cockpit::{Cockpit, ForTheStage, PanelTab};
+use crate::cockpit::{Cockpit, PanelTab};
 use crate::demo;
 use crate::glass::Screen;
 use crate::panel::Panel;
@@ -34,8 +38,6 @@ use git::Made;
 pub use memory::remembers;
 pub use minute::begin;
 pub use phones::{demo_toolbox, pass, scene_toolbox, toolbox_for};
-
-const COMMAND: char = '/';
 
 pub struct Stage {
     cockpit: Entity<Cockpit>,
@@ -115,7 +117,7 @@ fn stand(
         minute: None,
         walk: road::Walk::default(),
         playing: None,
-        _heard: [listen(replies, cx), hear(prompts, cx)],
+        _heard: [hears::the_bus(replies, cx), hears::the_person(prompts, cx)],
     })
 }
 
@@ -158,6 +160,12 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         if let Some(sent) = shown.filter(|_| scene.has_a_pr() && walks.is_none()) {
             show_what_was_sent(cockpit, sent, cx);
         }
+        if scene.has_a_collision() {
+            collide::set(cockpit, cx);
+        }
+        if let Some(shown) = shown.filter(|_| scene == Scene::Rule) {
+            rule::offer(cockpit, shown, cx);
+        }
         if let Some(shown) = shown {
             cockpit.stages_the_points(shown, &returns.points);
             cockpit.open_session(shown, cx);
@@ -172,6 +180,13 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         if scene.has_a_pr() {
             forge::follow((scene, way), cockpit, cx);
         }
+        if let Some(shown) = shown.filter(|_| scene.seeks_when_it_broke()) {
+            broke::set(scene, shown, cockpit, cx);
+        }
+        if scene == Scene::Why {
+            cockpit.tells_reasons_without_git();
+            cockpit.show_panel(PanelTab::Changes, cx);
+        }
     });
     if let Some((session, task)) = shown.zip(task) {
         cockpit.update(cx, |cockpit, cx| cockpit.stand_in_starts(session, cx));
@@ -185,6 +200,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
     if let Some(project) = of {
         services::set(project, &cockpit, &panel, cx);
     }
+    looks::set(scene, shown, &cockpit, cx);
     bar::set(shell, cx);
     let page = shell.read(cx).board().clone();
     let shown = shown.filter(|_| scene.has_a_board());
@@ -228,52 +244,6 @@ fn show_what_was_sent(cockpit: &mut Cockpit, session: SessionId, cx: &mut Contex
     let mut view = git::view_of(&known, None);
     forge::sent(&mut view);
     cockpit.show_git(known.project_root.clone(), view, cx);
-}
-
-fn listen(replies: BusSubscription, cx: &mut Context<Stage>) -> Task<()> {
-    bridge::pump(replies, cx, |stage, batch, cx| {
-        for message in batch {
-            let reply = match message {
-                BusRecv::Event(BusEvent::Reply(reply)) => reply,
-                BusRecv::Event(BusEvent::GoBack(wanted)) => {
-                    stage.goes_back(&wanted, cx);
-                    continue;
-                }
-                _ => continue,
-            };
-            let events = stage.player.hear(&reply);
-            let card_closed = events
-                .iter()
-                .any(|event| matches!(event, BusEvent::Trace(_)));
-            stage.tell(events, cx);
-            if card_closed {
-                stage.go_on(reply.session_id(), cx);
-            }
-        }
-    })
-}
-
-fn hear(mut prompts: UnboundedReceiver<ForTheStage>, cx: &mut Context<Stage>) -> Task<()> {
-    cx.spawn(async move |this, cx| {
-        while let Some(heard) = prompts.recv().await {
-            let heard = this.update(cx, |stage, cx| match heard {
-                ForTheStage::Commit(session, message) if stage.is_on_the_road(session) => {
-                    stage.commits_on_the_road(session, &message, cx);
-                }
-                ForTheStage::Commit(session, message) => stage.commits(session, &message, cx),
-                ForTheStage::Push(session) => stage.goes_to(road::Place::Pushed, session, cx),
-                ForTheStage::Prompt(_, text) if text.starts_with(COMMAND) => {}
-                ForTheStage::Prompt(session, text) => {
-                    let events = stage.player.prompt(session, &text);
-                    stage.tell(events, cx);
-                    stage.go_on(session, cx);
-                }
-            });
-            if heard.is_err() {
-                return;
-            }
-        }
-    })
 }
 
 impl Stage {

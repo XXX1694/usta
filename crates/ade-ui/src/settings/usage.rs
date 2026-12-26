@@ -1,8 +1,9 @@
+use std::collections::BTreeSet;
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 
-use ade_core::Spending;
 use ade_core::spending::{Share, shares, whole};
+use ade_core::{Ability, AgentKind, Spending, TaskSession};
 use ade_words as say;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -17,6 +18,7 @@ use crate::fill;
 use crate::ids;
 use crate::page::{self, Leaf};
 use crate::segmented::{Segment, segmented};
+use crate::status::name_of;
 use crate::tokens::usage::{BAR, MOST_ROWS};
 use crate::tokens::{Type, size, space, width};
 use crate::widgets::section_label;
@@ -206,6 +208,15 @@ fn list(
         .children(rows)
 }
 
+fn silent(sessions: &[Arc<TaskSession>]) -> impl Iterator<Item = String> + use<> {
+    let guests = sessions.iter().filter(|session| {
+        let has_worked = session.agent == AgentKind::Acp && !session.prompt.is_empty();
+        has_worked && !session.can(Ability::TellsItsPrice)
+    });
+    let names = guests.map(|session| name_of(session).to_owned());
+    names.collect::<BTreeSet<String>>().into_iter()
+}
+
 fn headline(sum: u64, days: u32, first: Option<(&str, u64)>, cx: &App) -> Div {
     let whole = match days {
         WEEK => say::usage::of_the_week(price(sum)),
@@ -239,14 +250,18 @@ fn headline(sum: u64, days: u32, first: Option<(&str, u64)>, cx: &App) -> Div {
 fn told(all: &[Spending], days: u32, cockpit: &Cockpit, cx: &App) -> Div {
     let sum = whole(all);
     let body = v_flex().w_full().gap(space::S5);
+    let silent = silent(cockpit.state().sessions());
+    let silent = silent.map(|name| {
+        page::hint(say::usage::does_not_tell(&name), cx)
+            .id(ids::usage_silent(&name))
+            .test_support()
+    });
     if sum == 0 {
         let quiet = cx.theme().muted_foreground;
-        return body.child(
-            div()
-                .type_body()
-                .text_color(quiet)
-                .child(say::usage::nothing()),
-        );
+        let nothing = div().type_body().text_color(quiet);
+        return body
+            .child(nothing.child(say::usage::nothing()))
+            .children(silent);
     }
     let state = cockpit.state();
     let known = |one: &Spending| one.project.filter(|id| state.project(*id).is_some());
@@ -271,6 +286,7 @@ fn told(all: &[Spending], days: u32, cockpit: &Cockpit, cx: &App) -> Div {
             sum,
             cx,
         ))
+        .children(silent)
 }
 
 fn kept(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Entity<Usage> {

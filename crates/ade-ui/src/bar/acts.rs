@@ -1,11 +1,13 @@
 use ade_core::Surface;
 use gpui_kit::{Action, Context, Window};
 
+use super::Bar;
 use super::cell::What;
-use super::{Asks, Bar};
 use crate::cockpit::PanelTab;
 use crate::release;
-use crate::shortcuts::{NextNeedsYou, OpenSettings, ShowChanges, ToggleCommits};
+use crate::shortcuts::{
+    GoToLine, NextNeedsYou, NextPlace, OpenSettings, ShowChanges, ToggleCommits,
+};
 
 impl Bar {
     pub(super) fn key_of(&self, what: What) -> Option<Box<dyn Action>> {
@@ -13,6 +15,8 @@ impl Bar {
             What::Settings => Some(Box::new(OpenSettings)),
             What::Branch => Some(Box::new(ToggleCommits)),
             What::Changes | What::Pr => Some(Box::new(ShowChanges)),
+            What::Server => Some(Box::new(NextPlace)),
+            What::Place => Some(Box::new(GoToLine)),
             What::Agents => (!self.facts.agents.waiting.is_empty())
                 .then(|| Box::new(NextNeedsYou) as Box<dyn Action>),
             _ => None,
@@ -35,8 +39,8 @@ impl Bar {
             What::Pr => self
                 .cockpit
                 .update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx)),
-            What::Server => cx.emit(Asks::NextError),
-            What::Place => cx.emit(Asks::GoToLine),
+            What::Server => window.dispatch_action(Box::new(NextPlace), cx),
+            What::Place => window.dispatch_action(Box::new(GoToLine), cx),
             What::Services => self.cockpit.update(cx, |cockpit, cx| {
                 cockpit.show_panel(PanelTab::Preview, cx);
                 cockpit.show_services(cx);
@@ -49,12 +53,7 @@ impl Bar {
             What::Agents if self.facts.agents.waiting.is_empty() => {
                 self.cockpit.update(cx, |cockpit, cx| cockpit.show_home(cx))
             }
-            What::Agents => {
-                self.cockpit
-                    .update(cx, |cockpit, cx| cockpit.open_next_pending(cx));
-                self.session
-                    .update(cx, |session, cx| session.reach_request(window, cx));
-            }
+            What::Agents => window.dispatch_action(Box::new(NextNeedsYou), cx),
             What::Plan => self
                 .cockpit
                 .update(cx, |cockpit, cx| cockpit.show_usage(cx)),

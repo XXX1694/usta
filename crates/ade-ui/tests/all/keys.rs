@@ -102,9 +102,10 @@ fn the_palette_lists_sessions_projects_and_every_command(cx: &mut TestAppContext
                 .iter()
                 .any(|word| word == "project")
         );
+        let commands = shortcuts::commands().into_iter();
+        let commands = commands.filter(|command| !command.needs_a_file());
         let pages = ["Connections"].len();
-        let commands = shortcuts::commands().len() + pages;
-        assert_eq!(sections[2].rows.len(), commands);
+        assert_eq!(sections[2].rows.len(), commands.count() + pages);
     });
 }
 
@@ -178,13 +179,13 @@ fn keys_step_through_the_sessions_in_the_order_of_the_sidebar(cx: &mut TestAppCo
     press(cx, "cmd-shift-a");
     assert_eq!(shown(&cockpit, cx).1, Some(waiting[1]));
     press(cx, "cmd-shift-a");
-    assert_eq!(
-        shown(&cockpit, cx).1,
-        Some(waiting[0]),
-        "and wraps around too"
-    );
+    assert_eq!(shown(&cockpit, cx).1, Some(waiting[0]));
     press(cx, "cmd-shift-a");
-    assert_eq!(shown(&cockpit, cx).1, Some(waiting[1]));
+    let over = shown(&cockpit, cx).1;
+    assert_eq!(over, Some(waiting[0]), "back where it began");
+    press(cx, "cmd-shift-a");
+    let anew = shown(&cockpit, cx).1;
+    assert_eq!(anew, Some(waiting[1]), "and the next one begins anew");
 
     press(cx, "cmd-shift-h");
     assert_eq!(shown(&cockpit, cx), (CenterView::Home, None));
@@ -316,7 +317,7 @@ fn a_settings_file_that_cannot_be_read_is_said_and_left_alone(cx: &mut TestAppCo
     cx.executor().allow_parking();
     cx.update(|_, cx| prefs::install(Loaded::read(Some(file.clone())), cx));
     let cockpit = with_keys(&shell, cx);
-    cx.simulate_resize(size(px(1440.), px(2_000.)));
+    cx.simulate_resize(size(px(1440.), px(3_000.)));
 
     press(cx, "cmd-,");
     assert_eq!(shown(&cockpit, cx).0, CenterView::Settings);
@@ -387,6 +388,7 @@ fn a_new_session_starts_with_what_was_chosen_in_settings(cx: &mut TestAppContext
         form.read_with(cx, |form, _| form.choices()),
         Choices {
             agent: AgentKind::Claude,
+            guest: None,
             mode: PermissionMode::Plan,
             model: ModelChoice::Sonnet,
             effort: Effort::Max,

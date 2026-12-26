@@ -1,4 +1,4 @@
-use ade_core::{ProjectId, SessionId};
+use ade_core::{Begins, ProjectId, SessionId};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, Context, Window};
 
@@ -16,6 +16,19 @@ pub(super) struct Coming {
 }
 
 impl NewSessionForm {
+    pub(super) fn mend(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.missing_guest(cx).is_some() {
+            self.cockpit
+                .update(cx, |cockpit, cx| cockpit.check_readiness(cx));
+        } else if let Some(step) = self.in_the_way(cx).and_then(|told| told.step) {
+            self.cockpit
+                .update(cx, |cockpit, cx| cockpit.take_step(step, window, cx));
+        } else if let Some(mend) = self.fault(cx).and_then(|fault| fault.main) {
+            let cockpit = self.cockpit.clone();
+            window.defer(cx, move |window, cx| mend.run(&cockpit, window, cx));
+        }
+    }
+
     pub(super) fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.is_waiting() {
             window.close_dialog(cx);
@@ -43,13 +56,16 @@ impl NewSessionForm {
     }
 
     pub fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.tries(cx).is_some() {
+            return self.start_all(Begins::Now, window, cx);
+        }
         if demo::is_waiting(cx) {
             return self.start_the_demo(window, cx);
         }
         let Some(project) = self.project.filter(|_| self.can_start(cx)) else {
             return;
         };
-        let choices = self.choices;
+        let choices = self.choices.clone();
         if self.place == Place::Worktree && self.is_looking(cx) {
             self.hurried = Some(self.written_branch(cx));
             return;
@@ -120,7 +136,8 @@ impl NewSessionForm {
     }
 
     pub(super) fn agent_missing(&self, cx: &App) -> bool {
-        self.cockpit.read(cx).availability(self.choices.agent) == Availability::Missing
+        self.missing_guest(cx).is_some()
+            || self.cockpit.read(cx).availability(self.choices.agent) == Availability::Missing
     }
 
     pub(super) fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {

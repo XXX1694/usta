@@ -1,12 +1,15 @@
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use ade_core::{ProjectId, SessionId, WayBack};
+use ade_git::FolderCommand;
 use ade_words as say;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, Entity, Window};
 
 use super::devices::page_label;
 use super::errand::{self, Errand};
+use super::trusting::{self, Stranger};
 use super::way_back;
 use crate::cockpit::{Cockpit, FETCH_LINE, GitAction, PUSH_LINE};
 use crate::storage::Opening;
@@ -73,6 +76,7 @@ pub(crate) enum Mend {
     Again(SessionId, GitAction),
     GetThem(SessionId, Box<GitAction>),
     JoinThem(SessionId, Box<GitAction>),
+    SettleHere(SessionId, String),
     PushInTerminal(SessionId),
     FetchInTerminal(SessionId),
     Introduce(SessionId, Option<Box<GitAction>>),
@@ -88,6 +92,7 @@ pub(crate) enum Mend {
     OpenApp(PathBuf, Program),
     ShowTheApp(PathBuf),
     Run(Errand),
+    Trust(PathBuf, Vec<FolderCommand>),
 }
 
 impl Mend {
@@ -103,6 +108,7 @@ impl Mend {
             Mend::Again(_, _) => say::common::try_again(),
             Mend::GetThem(_, _) => say::fault::get_them_and_push(),
             Mend::JoinThem(_, _) => say::fault::join_them_and_push(),
+            Mend::SettleHere(_, _) => say::fault::settle_it_here(),
             Mend::PushInTerminal(_) => say::fault::push_in_terminal(),
             Mend::FetchInTerminal(_) => say::fault::get_them_in_terminal(),
             Mend::Introduce(_, _) => say::fault::say_who_you_are_dots(),
@@ -121,6 +127,7 @@ impl Mend {
             Mend::OpenHistory(Opening::Back(_)) => say::fault::go_back(),
             Mend::GoBack(_) => say::fault::use_copy_dots(),
             Mend::Run(errand) => errand.label(),
+            Mend::Trust(_, _) => say::fault::trust_folder_dots(),
         }
     }
 
@@ -167,6 +174,14 @@ impl Mend {
             Mend::JoinThem(session, then) => {
                 let (session, joins) = (*session, GitAction::JoinIn(then.clone()));
                 cockpit.update(cx, |cockpit, cx| cockpit.git_act(session, joins, cx));
+            }
+            Mend::SettleHere(session, other) => {
+                let (session, merges) = (*session, GitAction::MergeHere(other.clone()));
+                cockpit.update(cx, |cockpit, cx| {
+                    cockpit.dismiss_git_note(session, cx);
+                    cockpit.open_session(session, cx);
+                    cockpit.git_act(session, merges, cx);
+                });
             }
             Mend::PushInTerminal(session) | Mend::FetchInTerminal(session) => {
                 let (session, line) = match self {
@@ -218,6 +233,14 @@ impl Mend {
             }
             Mend::GoBack(way) => way_back::ask(cockpit, way, window, cx),
             Mend::Run(errand) => errand::open(cockpit, errand.clone(), window, cx),
+            Mend::Trust(root, brings) => {
+                let stranger = Stranger {
+                    root: root.clone(),
+                    brings: brings.clone(),
+                    without_git: None,
+                };
+                trusting::ask(cockpit, stranger, window, cx, Rc::new(|_, _| {}));
+            }
         }
     }
 }

@@ -10,6 +10,11 @@ pub const AN_ISSUE_CLOSES: [Duration; 3] = [
     Duration::from_secs(60),
     Duration::from_secs(300),
 ];
+pub const PASTE_LANDS: Duration = Duration::from_millis(150);
+pub const ANSWER_BESIDE: Duration = Duration::from_secs(120);
+pub const ANSWER_IS_DRAWN: Duration = Duration::from_millis(400);
+pub const A_TALK_IS_COPIED: Duration = Duration::from_secs(60);
+pub const A_DEED_IS_SEEN: Duration = Duration::from_millis(700);
 pub const AFTER_A_REFUSAL: Duration = Duration::from_secs(1);
 pub const STILL_LAST: Duration = Duration::from_millis(400);
 pub const COUNTED_AT_ONCE: Duration = Duration::from_millis(50);
@@ -26,6 +31,8 @@ pub const RETURN_LOOKS_AT_WORK: Duration = Duration::from_millis(500);
 pub const RETURN_SETTLES: Duration = Duration::from_millis(300);
 pub const LIST_HOLDS: Duration = Duration::from_secs(5);
 pub const LIST_LETS_GO: Duration = Duration::from_millis(300);
+pub const HANDS_ARE_STILL: Duration = Duration::from_secs(2);
+pub const THE_HANDS_ARE_SEEN: Duration = Duration::from_millis(250);
 pub const HANDS_REST: Duration = Duration::from_millis(400);
 pub const TOAST_PASSES: Duration = Duration::from_secs(6);
 pub const TO_THINK_BETTER: Duration = Duration::from_secs(8);

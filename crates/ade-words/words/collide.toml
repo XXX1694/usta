@@ -1,0 +1,68 @@
+[will_collide]
+en = "Will collide with another session"
+ru = "Столкнётся с другой сессией"
+
+[changes_the_same_lines]
+with = ["title", "file"]
+en = "“{title}” changes the same lines of {file}."
+ru = "«{title}» меняет те же строки в {file}."
+
+[in_one_file]
+with = ["one", "other", "file", "n: count"]
+en = { one = "“{one}” and “{other}” edit {file}, {n} place will collide", other = "“{one}” and “{other}” edit {file}, {n} places will collide" }
+ru = { one = "«{one}» и «{other}» правят {file}, {n} место столкнётся", few = "«{one}» и «{other}» правят {file}, {n} места столкнутся", many = "«{one}» и «{other}» правят {file}, {n} мест столкнутся" }
+
+[in_this_file]
+with = ["one", "other", "file"]
+en = "“{one}” and “{other}” will collide in {file}"
+ru = "«{one}» и «{other}» столкнутся в {file}"
+
+[in_files]
+with = ["one", "other", "n: count"]
+en = { one = "“{one}” and “{other}” will collide in {n} file", other = "“{one}” and “{other}” will collide in {n} files" }
+ru = { one = "«{one}» и «{other}» столкнутся в {n} файле", few = "«{one}» и «{other}» столкнутся в {n} файлах", many = "«{one}» и «{other}» столкнутся в {n} файлах" }
+
+[in_one_folder]
+with = ["one", "other"]
+en = "“{one}” and “{other}” work in one folder"
+ru = "«{one}» и «{other}» работают в одной папке"
+
+[one_file_of_one_folder]
+with = ["one", "other", "file"]
+en = "“{one}” and “{other}” edit {file} in one folder"
+ru = "«{one}» и «{other}» правят {file} в одной папке"
+
+[places]
+with = ["n: count"]
+en = { one = "{n} place", other = "{n} places" }
+ru = { one = "{n} место", few = "{n} места", many = "{n} мест" }
+
+[other_places]
+en = "Other places"
+ru = "Разные места"
+
+[open_both]
+en = "Open both"
+ru = "Открыть обе"
+
+[warn_both]
+en = "Warn both"
+ru = "Предупредить обе"
+
+[warn_both_puts]
+en = "Puts a note into both message boxes. You send it."
+ru = "Вставит заметку в оба поля сообщения. Отправите вы."
+
+[put_away]
+en = "Hide"
+ru = "Скрыть"
+
+[edits_it_too]
+with = ["title"]
+en = "“{title}” edits this file too, in other places"
+ru = "«{title}» тоже правит этот файл, места разные"
+
+[collides_here]
+with = ["title", "n: count"]
+en = { one = "“{title}” edits this file too, {n} place will collide", other = "“{title}” edits this file too, {n} places will collide" }
+ru = { one = "«{title}» тоже правит этот файл, {n} место столкнётся", few = "«{title}» тоже правит этот файл, {n} места столкнутся", many = "«{title}» тоже правит этот файл, {n} мест столкнутся" }

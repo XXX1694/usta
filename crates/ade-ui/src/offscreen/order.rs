@@ -11,6 +11,7 @@ const FILM: &str = ".mp4";
 
 pub enum Order {
     Wait(Duration),
+    Rest(Duration),
     Start(Film),
     Stop,
     Next(usize),
@@ -47,6 +48,7 @@ fn order(line: &str) -> Result<Order> {
     let rest = rest.trim();
     Ok(match verb {
         "wait" => Order::Wait(millis(rest)?),
+        "rest" => Order::Rest(millis(rest)?),
         "next" if rest.is_empty() => Order::Next(1),
         "next" => Order::Next(rest.parse().context("`next` takes a number")?),
         "record" if rest == "stop" => Order::Stop,

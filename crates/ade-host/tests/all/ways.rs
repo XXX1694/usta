@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -46,6 +46,7 @@ fn every_way_to_an_agent_is_named() {
     sources_in(&own, &mut files);
     let mut ways: BTreeMap<(String, String), usize> = BTreeMap::new();
     let (mut presses, mut makes) = (Vec::new(), Vec::new());
+    let mut persons = BTreeSet::new();
     for file in files {
         let name = file.strip_prefix(&own).unwrap().display().to_string();
         let text = fs::read_to_string(&file).unwrap();
@@ -56,6 +57,9 @@ fn every_way_to_an_agent_is_named() {
             }
             if line.contains("line.write(") {
                 presses.push(name.clone());
+            }
+            if line.contains(".types_for_the_person(") {
+                persons.insert(name.clone());
             }
             if line.contains("OwnWords {") && !line.contains("impl") {
                 makes.push(format!("{name}: {}", line.trim()));
@@ -70,6 +74,7 @@ fn every_way_to_an_agent_is_named() {
         ways,
         [
             ("own_words.rs", "Mend", 1),
+            ("own_words.rs", "Repair", 1),
             ("own_words.rs", "Reset", 1),
             ("own_words.rs", "Said", 1),
             ("own_words.rs", "Task", 1),
@@ -81,18 +86,29 @@ fn every_way_to_an_agent_is_named() {
     );
     assert_eq!(presses, ["seats.rs"; 5], "nobody goes past a seat");
     assert_eq!(makes, ["own_words.rs: pub(crate) struct OwnWords {"]);
+    let persons: Vec<&str> = persons.iter().map(String::as_str).collect();
+    assert_eq!(
+        persons,
+        ["phone/known.rs", "seats/phone.rs", "serve.rs"],
+        "what a person typed, and /remote-control after a press on Send to phone"
+    );
 }
 
 #[test]
-fn words_of_usta_are_made_in_three_ways_only() {
+fn words_of_usta_are_made_in_four_ways_only() {
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/own_words.rs");
     let text = fs::read_to_string(file).unwrap();
     let made = text.lines().filter(|line| line.contains("-> Self {"));
     let named = made.map(|line| line.split(['(', ')']).nth(2).unwrap().trim());
     let named: Vec<&str> = named.map(|name| name.trim_start_matches("fn ")).collect();
-    let three = ["of_a_task", "that_it_goes_on", "put_ahead_by_the_person"];
+    let four = [
+        "of_a_task",
+        "that_it_goes_on",
+        "put_ahead_by_the_person",
+        "of_a_repair",
+    ];
     assert_eq!(
-        named, three,
+        named, four,
         "docs/VISION.md names what Usta sends by itself"
     );
     let fields = text

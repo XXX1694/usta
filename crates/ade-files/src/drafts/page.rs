@@ -117,6 +117,32 @@ fn head_of(file: &Path) -> Option<Head> {
     serde_json::from_slice(&line).ok()
 }
 
+pub(super) fn path_of(file: &Path) -> Option<PathBuf> {
+    Some(head_of(file)?.path)
+}
+
+pub(super) fn carry(
+    folder: &Path,
+    (was, file): (&str, &Path),
+    (name, path): (&str, &Path),
+) -> io::Result<()> {
+    let whole = fs::read_to_string(file)?;
+    let (head, text) = whole.split_once('\n').ok_or(io::ErrorKind::InvalidData)?;
+    let head: Head = serde_json::from_str(head)?;
+    let base = head.base.replacen(was, name, 1);
+    if base != head.base {
+        fs::copy(folder.join(&head.base), folder.join(&base)).ok();
+    }
+    let head = Head {
+        path: path.to_owned(),
+        base,
+        ..head
+    };
+    let head = serde_json::to_vec(&head)?;
+    let page = folder.join(name).with_extension(DRAFT);
+    replace(&page, &[&head, b"\n", text.as_bytes()])
+}
+
 pub(super) fn base_of(file: &Path) -> Option<PathBuf> {
     Some(file.with_file_name(head_of(file)?.base))
 }

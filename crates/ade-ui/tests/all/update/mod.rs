@@ -24,8 +24,6 @@ use crate::support::{cockpit, feed, frame, open, project};
 
 const DIGEST: &str = "sha256:825030a129e7a9dd119bfe159d6128631464470fbd1fe85cc5263579fc4f006a";
 
-const UNTIL_THE_BAR_LOOKS: u64 = 21;
-
 type Result = std::result::Result<Brought, Fault>;
 
 struct Stand {
@@ -182,7 +180,7 @@ fn a_new_version_says_what_it_is_good_for(cx: &mut TestAppContext) {
     cx.update(|_, cx| {
         layout_memory::change(cx, |kept| kept.release_headlines = headlines.into());
     });
-    passes(UNTIL_THE_BAR_LOOKS, cx);
+    passes(21, cx);
     let good_for = "Usta 0.3, Two chats side by side";
     assert_eq!(says(cx), said(good_for, "Update to 0.3"));
     click(ids::BAR_VERSION, cx);

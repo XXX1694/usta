@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, SessionId, StoreAsk, TaskSession};
+use ade_core::{AgentStatus, BusEvent, GuestWish, SessionId, StoreAsk, TaskSession};
 use ade_words::{self as say, Told};
 use gpui_kit::{App, AppContext as _, Context};
 
@@ -69,6 +69,7 @@ impl Cockpit {
         }
         self.terminals
             .update(cx, |terminals, cx| terminals.forget(id, cx));
+        self.wishes(id, GuestWish::Close);
         self.links.forget(id);
         self.release_device(id, cx);
         self.settle_with(id, AgentStatus::Done, Told::EndedInUsta, None, cx);
@@ -236,10 +237,13 @@ impl Cockpit {
 
     pub(super) fn lets_go_of(&mut self, id: SessionId, cx: &mut Context<Self>) {
         self.backs.forget(id);
+        self.hunts.forget(id);
         self.links.forget(id);
+        self.side_talks.forget(id);
         self.forge.forget(id);
         self.repairs.forget(id);
         self.sharing.forget(id);
+        self.collisions.forget(id);
         self.servers.forget(id);
         self.loaded.remove(&id);
         self.pages.forget(id);

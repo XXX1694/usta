@@ -40,6 +40,7 @@ fn card(request: &str, detail: String) -> BusEvent {
         detail,
         asked: None,
         decision: None,
+        settled: None,
     });
     BusEvent::Trace(Arc::new(row))
 }

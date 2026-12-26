@@ -1,4 +1,5 @@
 mod digest;
+mod fault;
 mod running;
 #[cfg(unix)]
 mod state;
@@ -14,6 +15,7 @@ use tokio::process::Command;
 use crate::config::{Check, Gates};
 pub use ade_core::plain;
 use digest::digest;
+pub use fault::{Fault, fault_in, is_made_anew};
 pub use running::stop_all;
 use running::{Group, stopped};
 #[cfg(unix)]
@@ -89,6 +91,18 @@ pub struct Report {
 }
 
 impl Report {
+    pub fn of_none_started(gates: &Gates, why: &str) -> Self {
+        let checks = gates.checks.iter().map(|check| Checked {
+            check: check.clone(),
+            outcome: Outcome::Unstartable(why.to_owned()),
+            output: String::new(),
+            took: Duration::ZERO,
+        });
+        Self {
+            checked: checks.collect(),
+        }
+    }
+
     pub fn passed(&self) -> bool {
         self.checked.iter().all(|checked| checked.outcome.passed())
     }
@@ -132,6 +146,7 @@ impl Report {
 pub async fn run(
     shell: &str,
     folder: &Path,
+    env: &[(String, String)],
     gates: &Gates,
     mut progress: impl FnMut(Progress),
 ) -> Report {
@@ -148,7 +163,7 @@ pub async fn run(
             }
         } else {
             progress(Progress::Started(check.clone()));
-            one(shell, folder, check, deadline).await
+            one(shell, (folder, env), check, deadline).await
         };
         if stopped() {
             std::future::pending::<()>().await;
@@ -160,7 +175,12 @@ pub async fn run(
     report
 }
 
-async fn one(shell: &str, folder: &Path, check: &Check, deadline: Instant) -> Checked {
+async fn one(
+    shell: &str,
+    (folder, env): (&Path, &[(String, String)]),
+    check: &Check,
+    deadline: Instant,
+) -> Checked {
     let started = Instant::now();
     let done = |outcome: Outcome, output: String| Checked {
         check: check.clone(),
@@ -172,6 +192,7 @@ async fn one(shell: &str, folder: &Path, check: &Check, deadline: Instant) -> Ch
     command
         .args(["-l", "-i", "-c", &through_sh()])
         .current_dir(folder)
+        .envs(env.iter().map(|(name, value)| (name, value)))
         .env(COMMAND_VARIABLE, &check.run)
         .env("CI", "true")
         .env("NO_COLOR", "1")

@@ -4,9 +4,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{
-    BusEvent, BusQueue, Cause, Move, PlanSeen, ProjectId, Proof, QueueNews, QueueRules, QueueRun,
-    QueueSend, QueueStep, QueueTaskId, QueuedTask, Routine, RunWhy, SendWhy, SessionId, StoreError,
-    TaskSession, TerminalId, TraceEvent, TraceKind, time,
+    BusEvent, BusQueue, Cause, Move, PhoneLack, PlanSeen, ProjectId, Proof, QueueNews, QueueRules,
+    QueueRun, QueueSend, QueueStep, QueueTaskId, QueuedTask, Routine, RunWhy, SendWhy, SessionId,
+    StoreError, TaskSession, TerminalId, TraceEvent, TraceKind, time,
 };
 use chrono::{DateTime, Utc};
 use tokio::sync::mpsc;
@@ -16,11 +16,11 @@ use tokio::time::{MissedTickBehavior, interval};
 use super::begin::Copies;
 use super::deliver::Desk;
 use super::line::{Halt, Signs, is_a_sign};
+use super::mends::Mends;
 use super::network::Network;
 use super::rise::{Rise, rises, waits_for_the_person};
+use super::variants::Variants;
 use super::{Grounds, Word};
-use crate::outbox::Outbox;
-use crate::windows::told as in_a_letter;
 use crate::wire::Outfit;
 
 const LOOKS_EVERY: Duration = Duration::from_secs(2);
@@ -82,9 +82,12 @@ pub(crate) struct Drive {
     pub(super) live: HashMap<QueueTaskId, Live>,
     pub(super) outfit: Option<Outfit>,
     pub(super) rising: Vec<(QueueTaskId, Rise)>,
+    pub(super) variants: Variants,
+    pub(super) without_a_phone: HashMap<SessionId, PhoneLack>,
     pub(super) network: Network,
     is_at_rest: bool,
     pub(super) left_a_command: HashSet<QueueTaskId>,
+    pub(super) mends: Mends,
 }
 
 fn is_about_the_queue(event: &BusEvent) -> bool {
@@ -93,8 +96,12 @@ fn is_about_the_queue(event: &BusEvent) -> bool {
         | BusEvent::SessionDeleted(_)
         | BusEvent::Project(_)
         | BusEvent::ProjectRemoved(_)
+        | BusEvent::Mends(..)
         | BusEvent::Proof(_) => true,
-        BusEvent::Trace(row) => row.is_a_card() || row.kind == TraceKind::Message || is_a_sign(row),
+        BusEvent::Trace(row) => {
+            let is_said = matches!(row.kind, TraceKind::Message | TraceKind::Prompt);
+            row.is_a_card() || is_said || is_a_sign(row)
+        }
         _ => false,
     }
 }
@@ -107,24 +114,23 @@ impl Drive {
         told: mpsc::UnboundedReceiver<Word>,
     ) -> Result<Self, StoreError> {
         let heard = desk.bus.queue(is_about_the_queue);
-        let store = Arc::clone(&desk.store);
-        let kept = grounds.outfit.clone();
+        let (store, kept) = (Arc::clone(&desk.store), grounds.outfit.clone());
         let read = spawn_blocking(move || {
             let outfit = std::fs::read(&kept).ok();
             let outfit = outfit.and_then(|outfit| serde_json::from_slice(&outfit).ok());
-            let (tasks, routines) = (store.queue()?, store.routines()?);
-            let sends = store.sends()?;
+            let (tasks, routines, sends) = (store.queue()?, store.routines()?, store.sends()?);
             let sessions = tasks.iter().filter_map(|task| task.session_id);
             let sessions = sessions.filter_map(|id| store.session(id).transpose());
             let sessions = sessions.collect::<Result<Vec<_>, _>>()?;
             let (projects, ports) = (store.projects()?, store.ports_lent()?);
             let (rules, plan) = (store.queue_rules()?, store.plan_seen()?);
-            let queue = (tasks, routines, sends, sessions);
-            Ok::<_, StoreError>((queue, projects, ports, rules, plan, outfit))
+            let (queue, ways) = ((tasks, routines, sends, sessions), store.variant_groups()?);
+            Ok::<_, StoreError>((queue, projects, ports, rules, plan, (ways, outfit)))
         });
-        let ((tasks, routines, sends, sessions), projects, ports, rules, plan, outfit) = read
+        let (queue, projects, ports, rules, plan, (groups, outfit)) = read
             .await
             .map_err(|error| StoreError::Files(error.into()))??;
+        let (tasks, routines, sends, sessions) = queue;
         let mut drive = Self {
             desk,
             grounds,
@@ -151,9 +157,12 @@ impl Drive {
             live: HashMap::new(),
             outfit,
             rising: Vec::new(),
+            variants: Variants::that_were_here(groups),
+            without_a_phone: HashMap::new(),
             network: Network::default(),
             is_at_rest: false,
             left_a_command: HashSet::new(),
+            mends: Mends::default(),
             tasks,
             routines,
         };
@@ -162,7 +171,9 @@ impl Drive {
                 drive.may_have_lost_the_network(&task);
             }
         }
+        drive.knows_the_bases().await;
         drive.rises(&sends).await;
+        drive.mends_rise().await;
         drive.catches_up_with_mornings().await;
         Ok(drive)
     }
@@ -223,6 +234,7 @@ impl Drive {
                 _ = looks.tick() => {
                     self.feels_the_network();
                     self.says_what_waits().await;
+                    self.mends_go_round().await;
                 }
                 _ = signs.tick() => self.gives_a_sign().await,
             }
@@ -244,7 +256,9 @@ impl Drive {
                 let _ = tell.send(());
             }
             Word::Outfit(outfit) => self.wears(outfit).await,
+            Word::Variants(news) => self.hears_of_variants(news).await,
             Word::Tells(outbox) => {
+                self.tells_the_variants(&outbox);
                 self.tells(&outbox);
                 self.tells_the_mornings(&outbox).await;
             }
@@ -260,17 +274,7 @@ impl Drive {
             Word::Ended(id, terminal, cause) => self.has_ended(id, terminal, cause).await,
             Word::Feels(is_there) => self.network.was_felt(is_there),
             Word::Carried(id, carried) => self.was_carried(id, carried),
-        }
-    }
-
-    fn tells(&self, outbox: &Outbox) {
-        let rules = BusEvent::QueueState(Arc::new(self.rules.clone()));
-        let tasks = self.tasks.iter().cloned().map(Arc::new);
-        let tasks = tasks.map(BusEvent::QueueTask);
-        let routines = self.routines.iter().cloned().map(Arc::new);
-        let routines = routines.map(BusEvent::QueueRoutine);
-        for event in std::iter::once(rules).chain(tasks).chain(routines) {
-            outbox.say(in_a_letter(&event));
+            Word::Mend(word) => self.mend_hears(word).await,
         }
     }
 
@@ -368,6 +372,7 @@ impl Drive {
     }
 
     pub(super) fn is_now(&mut self, task: QueuedTask) {
+        self.variants.sees(&task);
         self.desk
             .bus
             .publish(BusEvent::QueueTask(Arc::new(task.clone())));

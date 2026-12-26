@@ -40,6 +40,7 @@ fn payloads() -> Vec<TracePayload> {
             detail: "rm build/".into(),
             asked: None,
             decision: Some(PermissionDecision::AllowOnce),
+            settled: None,
         },
         TracePayload::Usage {
             used_tokens: 42_000,
@@ -251,6 +252,7 @@ fn question_payloads_and_user_replies_round_trip() {
         options: vec!["Gesture".to_owned(), "Keyboard shortcut".to_owned()],
         answer: Some(ade_core::QuestionAnswer::Chosen { index: 1 }),
         about: Vec::new(),
+        settled: None,
     });
     let text = serde_json::to_string(&question).unwrap();
     assert_eq!(serde_json::from_str::<TraceEvent>(&text).unwrap(), question);

@@ -1,3 +1,5 @@
+mod looks;
+
 use std::time::Instant;
 
 use ade_core::{TaskSession, TimelineItem, time};
@@ -14,6 +16,7 @@ use super::{SessionView, jump, thinking};
 use crate::craft::clock;
 use crate::ids;
 use crate::motion::now;
+use crate::shortcuts::NewSession;
 use crate::tokens::{Type, size, space};
 use crate::trouble::Act;
 use crate::words::Words as _;
@@ -21,8 +24,10 @@ use crate::words::Words as _;
 fn words(line: &Line) -> &'static str {
     match line {
         Line::Starting => say::status::starting(),
+        Line::AgentStarts => say::guests::agent_is_starting(),
         Line::StillStarting(_) => say::status::still_starting(),
         Line::Ended => say::status::ended(),
+        Line::StaysToRead => say::guests::stays_to_read(),
         Line::NeverBegun => say::status::never_begun(),
         Line::Taken => say::status::worktree_taken(),
         Line::Gone => say::status::worktree_gone(),
@@ -72,6 +77,8 @@ impl SessionView {
         let done = rests
             .then(|| self.done(session, sheet, window, cx))
             .flatten();
+        let looks = rests.then(|| self.looks_line(session, sheet, cx)).flatten();
+        let broke = self.when_it_broke(session, rests, sheet, window, cx);
         let starts = matches!(quiet, Some(Line::Starting | Line::StillStarting(_)));
         if at_work.is_none() && !starts {
             self.sign_rests(session.id);
@@ -93,7 +100,9 @@ impl SessionView {
                     .children(along)
                     .children(waits)
                     .children(quiet)
-                    .children(done),
+                    .children(done)
+                    .children(looks)
+                    .children(broke),
             )
             .children(jump::jump(self, cx))
     }
@@ -139,6 +148,7 @@ impl SessionView {
         let act = match line {
             Line::Ended => Some(Act::Resume),
             Line::NeverBegun => Some(Act::StartAgain),
+            Line::StaysToRead => Some(Act::NewSession),
             _ => None,
         };
         let spent = match line {
@@ -163,9 +173,12 @@ impl SessionView {
                 Button::new(ids::SESSION_RESUME)
                     .label(act.label())
                     .word(theme.foreground, cx)
-                    .on_click(cx.listener(move |view, _, window: &mut Window, cx| {
-                        view.resume(id, window, cx);
-                    }))
+                    .on_click(
+                        cx.listener(move |view, _, window: &mut Window, cx| match act {
+                            Act::NewSession => window.dispatch_action(Box::new(NewSession), cx),
+                            _ => view.resume(id, window, cx),
+                        }),
+                    )
             }))
             .test_support()
             .into_any_element()
