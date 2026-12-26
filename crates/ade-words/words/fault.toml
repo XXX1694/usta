@@ -590,6 +590,14 @@ ru = "Всё влито, но здесь кто-то продолжил рабо
 en = "Nothing was pushed. Look at Changes first, files of the merge may be missing there."
 ru = "Ничего не отправлено. Сначала посмотрите «Правки»: там может не хватать файлов слияния."
 
+[settle_the_merge]
+en = "Resolve the merge conflicts in this folder"
+ru = "Решить конфликты слияния в этой папке"
+
+[how_to_settle_the_merge]
+en = "Bring both sides together so that both changes keep their meaning, then run the checks and tell me what you decided."
+ru = "Сведи обе стороны так, чтобы обе правки сохранили смысл, потом запусти проверки и скажи, что решено."
+
 [part_of_stopped_merge]
 en = "A part of a stopped merge is still here"
 ru = "Здесь осталась часть остановленного слияния"

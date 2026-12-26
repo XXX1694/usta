@@ -1,4 +1,4 @@
-use ade_core::SessionId;
+use ade_core::{ProjectId, SessionId};
 use gpui_kit::ElementId;
 
 use super::scoped;
@@ -35,4 +35,12 @@ pub fn collision_file(both: [SessionId; 2], path: &str) -> ElementId {
 
 pub fn also_changes(path: &str) -> ElementId {
     scoped("also-changes", path.to_owned())
+}
+
+pub fn sent_nowhere(project: ProjectId) -> ElementId {
+    scoped("sent-nowhere", project.to_string())
+}
+
+pub fn sent_nowhere_line(project: ProjectId) -> ElementId {
+    scoped("sent-nowhere-line", project.to_string())
 }

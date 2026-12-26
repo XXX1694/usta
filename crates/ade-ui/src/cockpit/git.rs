@@ -1,3 +1,4 @@
+mod nowhere;
 mod ours;
 mod stays_here;
 mod subject;
@@ -12,6 +13,7 @@ use ade_git::{FolderCommand, GitError, Watch};
 use gpui_kit::{AppContext as _, Context, Task};
 use tokio::sync::mpsc::unbounded_channel;
 
+pub use self::nowhere::SentNowhere;
 pub use self::subject::CommitWords;
 pub use self::view::{GitView, Review};
 use super::slots::Standing;
@@ -33,6 +35,7 @@ pub(super) struct Tracked {
 pub(super) struct Gits {
     pub(super) roots: HashMap<PathBuf, Tracked>,
     ours: HashSet<PathBuf>,
+    nowhere: nowhere::Nowhere,
 }
 
 impl Cockpit {
@@ -272,6 +275,7 @@ impl Cockpit {
                     cx.notify();
                     self.read_the_proofs(root, cx);
                     self.looks_who_wrote_the_config(root, cx);
+                    self.looks_what_was_sent_nowhere(root, cx);
                 }
                 if grew {
                     self.files_were_added(root, cx);

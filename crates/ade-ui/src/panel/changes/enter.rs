@@ -2,7 +2,7 @@ use ade_core::forge::Repo;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, FontWeight, SharedString, Window};
+use gpui_kit::{App, Context, FontWeight, SharedString, TestSupportExt, Window};
 
 use super::footer::quiet;
 use super::next::Needs;

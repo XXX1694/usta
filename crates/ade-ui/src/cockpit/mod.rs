@@ -121,7 +121,7 @@ pub use files::{EditFile, FileMoved, ShowFile, ToTheChat};
 pub use forge::{CheckLog, Drafted, Drafting, Heard, PrDeed, Refusal, TakenIssue};
 pub(crate) use forge::{holds_a_key, issue_closed_by, order_of};
 pub use frame::{Fit, Lead, Want, Widths, fit};
-pub use git::{CommitWords, GitView, Review};
+pub use git::{CommitWords, GitView, Review, SentNowhere};
 pub use given::{Gift, Kind, Wrapped};
 pub use ground::Look;
 pub use groups::{GroupKey, HomeKey, SidebarGroup, is_moving, sidebar_groups};

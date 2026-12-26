@@ -233,6 +233,36 @@ ru = "Закроется само, когда программа появитс�
 en = "Open a PR in the browser…"
 ru = "Открыть PR в браузере…"
 
+[fix_the_check]
+with = ["check"]
+en = "Fix the {check} check"
+ru = "Починить проверку {check}"
+
+[it_failed_on]
+with = ["pr", "sha"]
+en = "It failed on {pr} at {sha}. Find the cause and fix it."
+ru = "Она упала в {pr} на коммите {sha}. Найди причину и почини."
+
+[answer_the_comment]
+with = ["pr"]
+en = "Address the review comment on {pr}"
+ru = "Разобрать замечание к {pr}"
+
+[answer_the_comments]
+with = ["pr"]
+en = "Address the review comments on {pr}"
+ru = "Разобрать замечания к {pr}"
+
+[settle_the_conflicts]
+with = ["pr", "base"]
+en = "Resolve the conflicts of {pr} with {base}"
+ru = "Решить конфликты {pr} с {base}"
+
+[how_to_settle_them]
+with = ["base"]
+en = "Fetch origin, merge origin/{base} into this branch, resolve the conflicts, then commit and push."
+ru = "Забери origin, влей origin/{base} в эту ветку, реши конфликты, сделай коммит и отправь на сервер."
+
 [answer_in_the_terminal]
 en = "Answer here. It closes by itself when you are signed in."
 ru = "Отвечайте здесь. Окно закроется само, когда вход выполнен."
@@ -390,6 +420,20 @@ ru = "Codex"
 with = ["pr", "base"]
 en = "Merge {pr} into {base}?"
 ru = "Влить {pr} в {base}?"
+
+[mine_is_not_in_it]
+with = ["n: count", "base"]
+en = { one = "{n} commit of yours in {base} is not in this PR", other = "{n} commits of yours in {base} are not in this PR" }
+ru = { one = "{n} ваш коммит из {base} не вошёл в этот PR", few = "{n} ваших коммита из {base} не вошли в этот PR", many = "{n} ваших коммитов из {base} не вошли в этот PR" }
+
+[add_mine]
+en = "Add to the PR"
+ru = "Добавить в PR"
+
+[comments_are_open]
+with = ["n: count"]
+en = { one = "{n} comment is still open", other = "{n} comments are still open" }
+ru = { one = "{n} замечание без ответа", few = "{n} замечания без ответа", many = "{n} замечаний без ответа" }
 
 [as_one]
 en = "As one commit"

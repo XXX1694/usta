@@ -1,4 +1,4 @@
-use ade_core::{QueueTaskId, RoutineId, SessionId};
+use ade_core::{ProjectId, QueueTaskId, RoutineId, SessionId};
 use gpui_kit::{App, Entity, Pixels, SharedString, Window};
 
 use super::Entry;
@@ -7,6 +7,7 @@ use super::collide::{self, Part, Piece};
 use super::keys::Spot;
 use super::leaf::{Columns, Leaf};
 use super::night::{self, Rung};
+use super::nowhere::{self, NowhereLine};
 use super::queue::{self, Over, QueueLine, QueueTop, RoutineLine};
 use super::row::height;
 use super::waiting::Waiting;
@@ -55,6 +56,7 @@ impl Fold {
 pub(super) enum Place {
     Session(SessionId, HomeKey),
     Collision(Both, Part),
+    Nowhere(ProjectId),
     Heading(HomeKey),
     More(Fold),
     QueueTop,
@@ -70,6 +72,7 @@ pub(super) enum Place {
 pub(super) enum Item {
     Waiting(Waiting),
     Collision(Piece),
+    Nowhere(NowhereLine),
     Row(Entry, SharedString, Leaf),
     Heading(HomeKey),
     More(Fold, Option<usize>),
@@ -119,6 +122,7 @@ impl Item {
             Self::Row(entry, ..) => Some(entry),
             Self::Heading(_)
             | Self::Collision(_)
+            | Self::Nowhere(_)
             | Self::More(..)
             | Self::QueueTop(_)
             | Self::Task(_)
@@ -138,6 +142,7 @@ impl Item {
         match self {
             Self::More(key, _) => Some(Spot::More(*key)),
             Self::Collision(piece) => piece.spot(),
+            Self::Nowhere(line) => Some(Spot::Nowhere(line.project)),
             Self::Task(line) => Some(Spot::Task(line.id)),
             Self::Routine(line) => Some(Spot::Routine(line.id)),
             Self::AddTask => Some(Spot::AddTask),
@@ -157,6 +162,7 @@ impl Placed for Item {
                 Place::Session(entry.session.id, entry.section)
             }
             Self::Collision(piece) => Place::Collision(piece.both(), piece.part()),
+            Self::Nowhere(line) => Place::Nowhere(line.project),
             Self::Heading(key) => Place::Heading(*key),
             Self::More(key, _) => Place::More(*key),
             Self::QueueTop(_) => Place::QueueTop,
@@ -182,6 +188,7 @@ impl Placed for Item {
         match self {
             Self::Waiting(waiting) => waiting.height(),
             Self::Collision(piece) => piece.room(),
+            Self::Nowhere(_) => NowhereLine::height(),
             Self::Row(_, _, leaf) => height(*leaf),
             Self::Heading(_) => {
                 home::OVER_A_SECTION + size::META_LINE + home::UNDER_A_SECTION + layout::HAIRLINE
@@ -279,6 +286,11 @@ pub(super) fn items(
         });
     }
     items.extend(collisions(cockpit, columns, &unfolded, window, cx));
+    items.extend(
+        nowhere::lines(cockpit.read(cx))
+            .into_iter()
+            .map(Item::Nowhere),
+    );
     for key in SECTIONS {
         let these = taken(key);
         if key == HomeKey::Review {
