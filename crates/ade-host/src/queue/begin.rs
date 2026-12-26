@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ade_core::{
     BusEvent, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask, RunWhy,
-    SendWhy, SessionId, Store, TaskPlace, TaskSession,
+    SendWhy, SessionId, Store, TaskPlace, TaskSession, began_its_copy, keep_their_copies,
 };
 use ade_git::{CommitId, GitError, Holders, Ports};
 use ade_project::Approvals;
@@ -46,6 +46,7 @@ struct Ground {
     place: TaskPlace,
     from: Option<CommitId>,
     before: Option<TaskSession>,
+    earlier: Vec<String>,
     in_use: Vec<String>,
 }
 
@@ -63,11 +64,12 @@ impl Ground {
             (TaskPlace::Main, _) => return self.is_the_main_folder(),
             (TaskPlace::NewCopy, _) => self.yard.prepares(self.session, ("", self.from), &in_use),
             (TaskPlace::SameCopy(_), Some(before)) => {
-                let (Some(slot), Some(branch)) = (before.slot, before.branch.as_deref()) else {
+                let Some(slot) = before.slot else {
                     return self.is_the_folder_of(before);
                 };
-                let (own, after) = (self.session.to_string(), before.id.to_string());
-                self.yard.reclaims(slot, (&own, Some(&after)), branch)
+                let (own, branch) = (self.session.to_string(), before.branch.as_deref());
+                let branch = branch.unwrap_or_default();
+                self.yard.reclaims(slot, (&own, &self.earlier), branch)
             }
             (TaskPlace::SameCopy(_), None) => {
                 return Err(QueueReason::FolderGone);
@@ -194,8 +196,7 @@ impl Drive {
 
     pub(super) fn in_use(&self) -> Vec<String> {
         let sessions = self.sessions.values().filter(|session| session.is_active());
-        let of_tasks = self.tasks.iter().filter(|task| task.holds_its_copy());
-        let of_tasks = of_tasks.filter_map(|task| task.session_id);
+        let of_tasks = keep_their_copies(&self.tasks).into_iter();
         let seated = self.desk.seats.live().into_iter();
         let seated = seated.filter_map(|seat| seat.session());
         let all = sessions.map(|session| session.id).chain(of_tasks);
@@ -203,10 +204,21 @@ impl Drive {
         all.map(|id| id.to_string()).collect()
     }
 
+    fn earlier_in_the_copy_of(&self, task: &QueuedTask) -> Vec<(QueueTaskId, SessionId)> {
+        let begun_by = |task: &QueuedTask| began_its_copy(task, &self.tasks).id;
+        let own = begun_by(task);
+        let over = self.tasks.iter().filter(|other| other.step.is_over());
+        let there = over.filter(|other| other.id != task.id && begun_by(other) == own);
+        there
+            .filter_map(|other| Some((other.id, other.session_id?)))
+            .collect()
+    }
+
     pub(super) fn prepares(&mut self, id: QueueTaskId) {
-        let Some(task) = self.task(id) else {
+        let Some(task) = self.task(id).cloned() else {
             return;
         };
+        let earlier = self.earlier_in_the_copy_of(&task);
         let (Some(session), Some(yard)) = (task.session_id, self.yard(task.project_id)) else {
             let gone = Err(QueueReason::FolderGone);
             let _ = self.own.send(Word::Ready(id, gone));
@@ -224,8 +236,12 @@ impl Drive {
             session,
             place: task.place,
             before: owner.and_then(|id| self.sessions.get(&id).map(|it| TaskSession::clone(it))),
+            earlier: earlier.iter().map(|(_, it)| it.to_string()).collect(),
             in_use: self.in_use(),
         };
+        for (task, _) in earlier {
+            self.ends_the_agent(task);
+        }
         let own = self.own.clone();
         tokio::spawn(async move {
             let prepared = spawn_blocking(move || ground.is_prepared()).await;

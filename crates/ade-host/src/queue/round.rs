@@ -135,6 +135,7 @@ impl Drive {
             busy,
             roots: &self.roots,
             copies,
+            sessions: &self.sessions,
             free_space,
             battery_is_low: self.grounds.stands.borrow().is_low,
             is_offline: self.network.holds_back(now),
@@ -162,13 +163,14 @@ impl Drive {
     }
 
     fn copies(&self) -> HashMap<ProjectId, usize> {
-        let mut copies = HashMap::new();
-        for task in &self.tasks {
+        let mut held = HashSet::new();
+        for task in self.tasks.iter().filter(|task| task.holds_its_copy()) {
             let session = task.session_id.and_then(|id| self.sessions.get(&id));
-            let holds = session.is_some_and(|session| session.slot.is_some());
-            if holds && task.holds_its_copy() {
-                *copies.entry(task.project_id).or_default() += 1;
-            }
+            held.extend(session.and_then(|session| Some((task.project_id, session.slot?))));
+        }
+        let mut copies = HashMap::new();
+        for (project, _) in held {
+            *copies.entry(project).or_default() += 1;
         }
         copies
     }

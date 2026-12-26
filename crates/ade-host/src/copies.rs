@@ -152,12 +152,14 @@ impl Yard {
     pub fn reclaims(
         &self,
         index: u8,
-        (holder, after): (&str, Option<&str>),
+        (holder, before): (&str, &[String]),
         branch: &str,
     ) -> Result<Equipped, GitError> {
         let pool = self.pool()?.ok_or(GitError::NoSuchSlot(index))?;
-        let base = base_of(&self.root)?;
-        let slot = pool.reacquire(index, holder, branch, &base)?;
-        self.equips(slot, holder, after)
+        let slot = match pool.hands_over(index, before, holder)? {
+            Some(slot) => slot,
+            None => pool.reacquire(index, holder, branch, &base_of(&self.root)?)?,
+        };
+        self.equips(slot, holder, before.first().map(String::as_str))
     }
 }
