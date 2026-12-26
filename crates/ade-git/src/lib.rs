@@ -100,7 +100,6 @@ pub use pull::{
     Brought, bring_in, bring_in_a_stranger, bring_in_the_base, bring_in_within, fetch_own_branch,
 };
 pub use rehouse::rehouse;
-pub use take_in::{InTheWay, TakenIn, lags_behind, take_in};
 pub use remote::{
     compare_url, has_met_origin, has_origin, home_page, origin_address, push, restore_origin,
     set_origin,
@@ -120,6 +119,7 @@ pub use snapshot::{
     is_repository, snapshot, tip,
 };
 pub use staged::{ToCommit, to_commit};
+pub use take_in::{InTheWay, TakenIn, lags_behind, take_in};
 pub use taken_out::TakenOut;
 pub use trust::{
     FolderCommand, forget_trust, keep_trust_in, may_run_git, trust, trusted_folders,
