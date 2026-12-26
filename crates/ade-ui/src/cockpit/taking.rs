@@ -40,12 +40,22 @@ struct Merged {
     root: PathBuf,
 }
 
+fn told_of(files: &[String], told: impl Fn(&str) -> String) -> String {
+    let first = files.first().map(|file| told(file)).unwrap_or_default();
+    match files.len() {
+        0 | 1 => first,
+        many => format!("{first} · {}", say::code::more_reasons(many - 1)),
+    }
+}
+
 fn told(why: InTheWay) -> String {
     match why {
         InTheWay::AnotherBranch(branch) => say::taking::another_branch(branch),
         InTheWay::Unfinished => say::taking::unfinished().to_owned(),
         InTheWay::Loose(files) => say::taking::loose(files as usize),
         InTheWay::OwnCommits(commits) => say::taking::own_commits(commits as usize),
+        InTheWay::OwnFiles(files) => told_of(&files, |file| say::taking::own_file(file)),
+        InTheWay::OwnEdits(files) => told_of(&files, |file| say::taking::own_edit(file)),
     }
 }
 
@@ -140,5 +150,30 @@ impl Cockpit {
             .ok();
         })
         .detach();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_words::{Tongue, here};
+
+    use super::*;
+
+    #[test]
+    fn a_file_in_the_way_is_named() {
+        let _english = here(Tongue::English);
+        let files = |names: &[&str]| names.iter().map(|&name| name.to_owned()).collect();
+        let stays = |why| match after(Ok(TakenIn::Not(why))) {
+            Taking::Stays(told) => told,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(
+            stays(InTheWay::OwnFiles(files(&[".env"]))),
+            "The new commits bring .env, and the project folder already has yours"
+        );
+        assert_eq!(
+            stays(InTheWay::OwnEdits(files(&["menu.txt", "prices.txt"]))),
+            "The new commits change menu.txt, and your edits in it are not committed · 1 more"
+        );
     }
 }

@@ -1,4 +1,5 @@
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -107,6 +108,24 @@ fn a_commit_saves_what_is_on_the_screen_and_takes_it(cx: &mut TestAppContext) {
     assert!(work.desk.repo.read(FILE).starts_with("mine line 1\n"));
     let other = fs::read_to_string(&elsewhere).unwrap();
     assert_eq!(other, "text\n", "nobody asked to save it");
+}
+
+#[gpui_kit::test]
+fn a_commit_takes_what_was_written_through_a_link(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let mut work = work(&shell, cx);
+    let link = work.desk.repo.root.join("src/short.txt");
+    symlink("notes.txt", &link).unwrap();
+    work.desk.repo.commit_all("a second name");
+    work.desk.edit(work.cx);
+    writes(&work.page, &work.desk, &link, work.cx);
+    let word = label(work.cx, ids::CHANGES_COMMIT);
+    assert_eq!(word.as_deref(), Some("Save and commit"));
+    work.commits();
+    work.desk
+        .wait_for(work.cx, "the commit", |view| view.files.is_empty());
+    assert!(work.committed().starts_with("mine line 1\nline two\n"));
+    assert!(link.is_symlink());
 }
 
 #[gpui_kit::test]

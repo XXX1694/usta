@@ -19,6 +19,8 @@ pub enum InTheWay {
     Unfinished,
     Loose(u32),
     OwnCommits(u32),
+    OwnFiles(Vec<String>),
+    OwnEdits(Vec<String>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -80,6 +82,14 @@ fn in_the_way(repo: &Repository, base: &str) -> Result<Option<InTheWay>, GitErro
     Ok((own > 0).then_some(InTheWay::OwnCommits(own)))
 }
 
+fn steps_forward(root: &Path, comes: &str, commits: u32) -> Result<TakenIn, GitError> {
+    Git::at(root).runs_within(
+        &["merge", "--quiet", "--ff-only", comes],
+        &Limit::of(STEP_LIMIT),
+    )?;
+    Ok(TakenIn::Commits(commits))
+}
+
 pub fn take_in(root: &Path, base: &str) -> Result<TakenIn, GitError> {
     let repo = repo::open(root)?;
     let missing = missing(&repo, base)?;
@@ -89,10 +99,37 @@ pub fn take_in(root: &Path, base: &str) -> Result<TakenIn, GitError> {
     if missing == 0 {
         return Ok(TakenIn::Nothing);
     }
-    let root = repo::root(&repo)?;
-    Git::at(&root).runs_within(
-        &["merge", "--quiet", "--ff-only", &theirs(base)],
-        &Limit::of(STEP_LIMIT),
-    )?;
-    Ok(TakenIn::Commits(missing))
+    steps_forward(&repo::root(&repo)?, &theirs(base), missing)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+    use crate::run::isolate;
+
+    #[test]
+    fn a_file_that_comes_after_the_look_is_not_replaced() {
+        isolate();
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path();
+        let (git, own) = (Git::at(root), root.join(".env"));
+        let does = |args: &[&str]| git.run(args).unwrap();
+        does(&["init", "--quiet"]);
+        fs::write(root.join(".gitignore"), ".env\n").unwrap();
+        does(&["add", "-A"]);
+        does(&["commit", "--quiet", "-m", "one"]);
+        does(&["switch", "--quiet", "-c", "side"]);
+        fs::write(&own, "TEMPLATE\n").unwrap();
+        does(&["add", "--force", ".env"]);
+        does(&["commit", "--quiet", "-m", "two"]);
+        does(&["switch", "--quiet", "main"]);
+
+        fs::write(&own, "MY_SECRET=1\n").unwrap();
+        let taken = steps_forward(root, "side", 1);
+        assert_eq!(fs::read_to_string(&own).unwrap(), "MY_SECRET=1\n");
+        let stands = InTheWay::OwnFiles(vec![".env".to_owned()]);
+        assert_eq!(taken.unwrap(), TakenIn::Not(stands));
+    }
 }
