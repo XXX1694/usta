@@ -62,7 +62,7 @@ impl Book {
                 if !files.is_empty() {
                     found.push(Between {
                         roots: [root.clone(), beside.clone()],
-                        files: files.clone(),
+                        files: files.as_slice().into(),
                     });
                 }
                 book.0.push((trial, files));
