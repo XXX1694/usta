@@ -177,6 +177,18 @@ impl Rota {
         }
     }
 
+    pub fn waits_for_new_checks(&mut self, session: SessionId, now: DateTime<Utc>) -> Vec<News> {
+        let looked = self.sessions.get(&session);
+        let Some(id) = looked.and_then(|looked| looked.pr.clone()) else {
+            return Vec::new();
+        };
+        let watched = self.prs.get_mut(&id);
+        match watched.is_some_and(|watched| watched.waits_for_new_checks(now)) {
+            true => self.news_of(&id, |_| true),
+            false => Vec::new(),
+        }
+    }
+
     pub fn again(&mut self, session: SessionId, now: DateTime<Utc>) {
         let Some(looked) = self.sessions.get_mut(&session) else {
             return;
@@ -337,7 +349,10 @@ impl Rota {
         if read.is_ok() {
             watched.read_at = Some(now);
         }
-        if let Ok(Read::New(pr, marks)) = read {
+        if let Ok(Read::New(pr, marks)) = read
+            && !watched.is_the_one_before(&pr, now)
+        {
+            watched.left = None;
             watched.thinks = match pr.joins {
                 Joins::Unknown => watched.thinks + 1,
                 _ => 0,

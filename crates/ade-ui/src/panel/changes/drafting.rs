@@ -72,7 +72,7 @@ impl Panel {
         form.is_shown.then_some(form)
     }
 
-    pub(super) fn draft_a_pr(
+    pub(crate) fn draft_a_pr(
         &mut self,
         session: SessionId,
         sends: Sends,

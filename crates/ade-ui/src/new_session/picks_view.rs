@@ -64,7 +64,8 @@ impl NewSessionForm {
                 .ml(-press::PAD)
                 .on_click(cx.listener(|form, _, window, cx| form.show_issues(window, cx)))
         });
-        button.map(|button| labelled("", h_flex().child(button), cx))
+        self.has_room_for_issues(cx)
+            .then(|| labelled("", h_flex().h(size::ROW).children(button), cx))
     }
 
     fn row(

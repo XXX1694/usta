@@ -5,7 +5,7 @@ use gpui_kit::{AnyWindowHandle, App, Entity, Window, actions};
 
 use super::command::command;
 use super::{Command, ShowChanges, on};
-use crate::closed::FOR_EVERYBODY;
+use crate::closed::{FOR_EVERYBODY, Part};
 use crate::cockpit::{Cockpit, GitAction, GitView, PanelTab};
 use crate::publish::{self, Sends};
 use crate::session_menu;
@@ -159,6 +159,10 @@ fn publishes(step: Step, shell: &Entity<Shell>, window: &mut Window, cx: &mut Ap
         _ => GitAction::Push,
     };
     cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
+    if step == Step::OpenPr && Part::Links.is_open() {
+        let panel = shell.read(cx).panel().clone();
+        return panel.update(cx, |panel, cx| panel.draft_a_pr(id, sends, window, cx));
+    }
     publish::confirm(&sends, action, window, cx, move |action, cx| {
         cockpit.update(cx, |cockpit, cx| cockpit.git_act(id, action, cx));
     });
