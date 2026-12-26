@@ -10,7 +10,9 @@ leaves() { asks "DROP DATABASE IF EXISTS \`$1\`"; }
 if [ "$verb" = look ]; then
   state=free
   if stands "$own"; then state=stands; fi
-  size="$(asks "SELECT CAST(COALESCE(SUM(data_length + index_length), 0) AS UNSIGNED) FROM information_schema.tables WHERE table_schema = '$base'")"
+  fresh="SET SESSION information_schema_stats_expiry = 0;"
+  counts="SELECT CAST(COALESCE(SUM(data_length + index_length), 0) AS UNSIGNED) FROM information_schema.tables WHERE table_schema = '$base'"
+  size="$(asks "$fresh $counts" 2> /dev/null || asks "$counts")"
   echo "$state $size"
   exit 0
 fi
