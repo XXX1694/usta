@@ -19,6 +19,8 @@ A folder that moved, a disk that is away, no rights, broken settings, a folder o
 
 ## Driving it with the driver
 
+No picture: the folder has to be moved or broken after it was added, which a script of one picture cannot do.
+
 Preconditions:
 
 - `--data` and a throwaway folder that is moved, locked or broken by hand. No scene holds it.

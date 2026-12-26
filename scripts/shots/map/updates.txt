@@ -1,0 +1,5 @@
+# ground shop
+key cmd-,
+wait 800
+scroll id:settings-scroll 0 -5000
+wait 800

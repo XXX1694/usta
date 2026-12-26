@@ -22,6 +22,8 @@ From an empty Mac to the first answer. Usta looks for Claude Code, the account a
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh first-start`.
+
 Preconditions:
 
 - A launch with `--data <empty folder>/usta.db`, never `--demo`: the demo skips every step.

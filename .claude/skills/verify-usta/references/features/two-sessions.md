@@ -16,6 +16,8 @@ A second chat stands beside the first. One of them is active, and only it hears 
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh two-sessions`.
+
 Preconditions:
 
 - Scene `chat` at 1440x900.

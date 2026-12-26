@@ -22,6 +22,8 @@ A guard looks at every command before it runs, in every mode, also in Auto. What
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh guard`.
+
 Preconditions:
 
 - Scenes `guard`, `guard-server`, `guard-text`.

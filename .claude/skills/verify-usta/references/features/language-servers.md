@@ -19,6 +19,8 @@ Errors, definitions, uses, new names and fixes from the language servers that st
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh language-servers`.
+
 Preconditions:
 
 - A real project with `--data` and its server on this Mac. The tests pretend one: `crates/ade-lsp/tests/all/pretend.rs`.

@@ -18,6 +18,8 @@ One page that applies at once: new sessions, Claude Code, look, terminal, editor
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh settings`.
+
 Preconditions:
 
 - Scene `home`.

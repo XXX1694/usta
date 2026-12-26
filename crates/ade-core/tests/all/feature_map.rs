@@ -203,3 +203,33 @@ fn every_scene_script_and_id_of_a_recipe_exists() {
         }
     }
 }
+
+#[test]
+fn every_feature_can_be_played_or_says_why_not() {
+    for feature in features().iter().filter(|name| *name != JOURNEYS) {
+        let map = map_of(feature);
+        let script = root().join(format!("scripts/shots/map/{feature}.txt"));
+        let has_none = map.lines().any(|line| line.starts_with("No picture: "));
+        assert_ne!(script.exists(), has_none, "{feature}");
+        let told = format!("`scripts/feature.sh {feature}`");
+        assert_eq!(map.contains(&told), !has_none, "{feature}");
+    }
+}
+
+#[test]
+fn every_picture_of_the_map_has_a_stage_that_is_there() {
+    let scenes = read("crates/ade-core/src/demo/scene/mod.rs");
+    for name in names_in("scripts/shots/map", ".txt") {
+        assert!(features().contains(&name), "{name} is no feature");
+        let script = read(&format!("scripts/shots/map/{name}.txt"));
+        let head = script.lines().next().unwrap_or_default();
+        if let Some(scene) = head.strip_prefix("# scene ") {
+            let told = format!("=> \"{scene}\",");
+            assert!(scenes.contains(&told), "{name} stages {scene}");
+        } else {
+            let ground = head.strip_prefix("# ground ").unwrap();
+            let made = root().join(format!("scripts/shots/ground/{ground}.sh"));
+            assert!(made.exists(), "{name} stands on {ground}");
+        }
+    }
+}

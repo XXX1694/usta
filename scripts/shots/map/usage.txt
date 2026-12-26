@@ -1,0 +1,7 @@
+# scene home
+key cmd-k
+wait 600
+type usage
+wait 900
+key enter
+wait 1200

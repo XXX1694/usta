@@ -20,6 +20,8 @@ One window with a sidebar, a middle and a side panel. Columns fold when the room
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh window-frame`.
+
 Preconditions:
 
 - Scene `chat` at 1440x900.

@@ -17,6 +17,8 @@ Home tells what the queue did: a ladder of bars on one scale from the evening to
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh morning`.
+
 Preconditions:
 
 - Scene `morning`.

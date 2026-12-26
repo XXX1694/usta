@@ -1,0 +1,3 @@
+# scene chat
+key cmd-\
+wait 1200

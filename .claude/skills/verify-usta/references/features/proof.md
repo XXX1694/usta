@@ -20,6 +20,8 @@ When an agent finishes, one line says what was checked and what was not. A check
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh proof`.
+
 Preconditions:
 
 - Scene `chat` for the line, `broke`, `broke-seeks`, `broke-found`, `broke-unsteady` for the search.

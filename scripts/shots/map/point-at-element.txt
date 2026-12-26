@@ -1,0 +1,3 @@
+# scene preview
+key cmd-shift-s
+wait 900

@@ -17,6 +17,8 @@ Copies of the project for agents. Usta makes them, brings the needed files along
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh worktrees`.
+
 Preconditions:
 
 - A throwaway git project with `--data` and one session in a worktree.

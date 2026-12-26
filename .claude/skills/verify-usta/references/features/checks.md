@@ -16,6 +16,8 @@ The own commands of a project run when an agent says that it has finished. A fai
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh checks`.
+
 Preconditions:
 
 - Scene `home`, then the page of a project. A real run needs an agent.

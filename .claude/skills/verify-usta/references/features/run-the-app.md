@@ -18,6 +18,8 @@ One press starts the project with the command Usta knows, and Preview opens at t
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh run-the-app`.
+
 Preconditions:
 
 - Scene `preview`. A real run needs `--data` and a project with a dev command.

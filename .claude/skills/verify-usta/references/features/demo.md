@@ -16,6 +16,8 @@
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh demo`.
+
 Preconditions:
 
 - None. The scene `minute` is the demo itself.

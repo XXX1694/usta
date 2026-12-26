@@ -24,6 +24,8 @@ The box under the chat takes words, files, commands and a goal, waits when the a
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh message-box`.
+
 Preconditions:
 
 - Scene `chat`.

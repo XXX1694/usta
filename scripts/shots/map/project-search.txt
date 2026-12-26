@@ -1,0 +1,7 @@
+# ground shop
+key cmd-e
+wait 900
+key cmd-shift-f
+wait 700
+type total
+wait 2000

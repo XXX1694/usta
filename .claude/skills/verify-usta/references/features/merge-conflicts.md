@@ -18,6 +18,8 @@ Mine on the left, theirs on the right, the result below. Every place is answered
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh merge-conflicts`.
+
 Preconditions:
 
 - A git project with a merge that stopped, `--data`. No scene holds it.

@@ -15,6 +15,8 @@ A command that shows the log of a server is written once and starts only on a pr
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh server-logs`.
+
 Preconditions:
 
 - Scene `preview` with `USTA_STAGE_SERVICES=far`.

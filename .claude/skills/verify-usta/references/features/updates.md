@@ -20,6 +20,8 @@ A new version is loaded ahead, checked and put in place when Usta is closed or b
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh updates`.
+
 Preconditions:
 
 - Only a build with the driver can be told another web server: `USTA_DRIVER_UPDATES`. The whole way is `scripts/update-trial.py`.

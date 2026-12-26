@@ -1,0 +1,16 @@
+# ground shop
+key cmd-k
+wait 600
+type vim
+wait 900
+key enter
+wait 1200
+key cmd-e
+wait 900
+click id:code-open-file
+wait 700
+type total
+wait 900
+key enter
+wait 1500
+type jjw

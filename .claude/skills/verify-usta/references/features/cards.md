@@ -23,6 +23,8 @@ When an agent waits, a card stands in the chat with the whole request. It is ans
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh cards`.
+
 Preconditions:
 
 - Scenes `permission`, `permission-edit`, `permission-delete`, `question`, `plan`.

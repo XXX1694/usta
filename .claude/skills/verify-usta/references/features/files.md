@@ -18,6 +18,8 @@ The tree of files stands at the foot of the sidebar, with what git says of them 
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh files`.
+
 Preconditions:
 
 - Scene `chat`. For real deeds a folder of one's own making with `--data`.

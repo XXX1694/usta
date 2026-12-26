@@ -14,6 +14,8 @@ A second session with the same conversation up to one message. The first one kno
 
 ## Driving it with the driver
 
+No picture: the copy of a conversation is made by Claude Code.
+
 Preconditions:
 
 - A real session with a conversation, `--data` and Claude Code. No scene holds it: the copy is made by Claude Code.

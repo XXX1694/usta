@@ -24,9 +24,11 @@ Files open in tabs beside the chat. The editor saves without spoiling the form o
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh editor`.
+
 Preconditions:
 
-- A real folder with `--data`. In the demo files are few and invented.
+- A real folder with `--data`; the picture makes one with `scripts/shots/ground/shop.sh`.
 
 Steps:
 

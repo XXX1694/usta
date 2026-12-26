@@ -18,6 +18,8 @@ The containers of the compose file of a project: what is healthy, what fell, the
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh services`.
+
 Preconditions:
 
 - Scene `preview` with `USTA_STAGE_SERVICES=well`, `fell`, `taken`, `asks`, `off`, `far` or `linked`.

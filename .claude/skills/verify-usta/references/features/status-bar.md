@@ -18,6 +18,8 @@ One line of 24 points at the bottom says where the person is and how the machine
 
 ## Driving it with the driver
 
+One picture: `scripts/feature.sh status-bar`.
+
 Preconditions:
 
 - Scene `home`, or `chat` for the cells of a session.

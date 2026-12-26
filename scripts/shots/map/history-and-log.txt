@@ -1,0 +1,7 @@
+# ground shop
+key cmd-k
+wait 600
+type history
+wait 900
+key enter
+wait 1200
