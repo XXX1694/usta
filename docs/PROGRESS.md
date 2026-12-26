@@ -2326,142 +2326,99 @@ What two reviews of the update found, all of it repaired:
 
 ## Known issues
 
-- When the history on the disk is found broken and a new one is begun, it starts from what the window holds. For a chat aside that is what it held when the damage was found: its last 450 to 600 events, not up to 1500 rows.
-- The name Usta offers for a commit comes from the messages since the last commit. In a chat that was aside for long, messages before the cut are not looked at.
-- A cost that comes without the words of the report, for one of more than 64 reports ago, is counted in the statistics and not shown on the report.
-- A subagent that is written to after more than 256 others have come and gone gets a block of its own instead of its old one.
-- A width that changes while a full-screen program runs (vim) is tidied after the program ends.
-- **Text and files of `⌘V` are still read on the main thread,** by GPUI: an app that hangs holds the window until it answers.
-- **A file an app promises when it is dropped** (`NSFilePromiseReceiver`) is asked for on the main thread. An app that hangs in that very moment holds the window. To move it needs a real drag to be seen first.
-- **A dropped picture is read after the drag has ended.** An app that hands it over only during the drag would no longer be served; Safari, Chrome and Photos are to be tried.
-- **A promised file from a real app was not dragged by hand here.** The native way was driven with a picture on the pasteboard (PNG and TIFF, a plain text is refused) on the real window class; the promise itself is only tested from the moment it arrives, because macOS keeps promises only within a real drag.
-- **An agent that failed offers no way on.** The team says why it stopped; the main agent decides whether to start it again, and the panel does not say so.
-- **A menu goes at once.** The kit draws nothing after a menu has closed, so it comes softly and cannot leave softly.
-- **A history with more than five lines at once stays hard to read.** The tree is grey and lines rest before a lane is taken again, but the lines beyond the fifth share one.
-- **Which of several agents has which task is not known while the turn waits for them** (independent review of the team, G4). Claude Code names an agent and its launch together only when the agent is back. Until then the team shows each task once and says "Working"; an agent of the group that asks or has ended stands in a row of its own.
-- **One message can be told twice** (G12, seen only with made-up events). A subagent that writes to `main` with `SendMessage`, and the prompt that brings the message, are two messages. How a subagent writes to the main agent is not documented.
-- **After a restart of Usta an agent that is woken is a stranger** (G14). It has its kind but no task, and its old team does not come back. Its id is known, so it could be found by it.
-- **The clock of the Mac** (G21). Its sleep counts as work in the team. When the clock is set back, what was heard before is not shown until the old time is reached again. Rare.
-- **A team that is woken after hours has short bars.** The break is no work and is not in "All done in", but the scale under the names still runs through it.
-- **Old commits in another alphabet are unreadable in the tree** (independent review, R5). A commit that says `encoding windows-1251` is read as UTF-8; git decodes it. It needs `encoding_rs` in `ade-git`.
-- **In a partial clone a commit may not open** (R5). With `--filter=blob:none` one file that is not on this Mac makes the page of the commit a fault. Usta fetches nothing by itself; the list of files could still be shown.
-- **What the guards of a merge do not cover.** With git older than 2.38 Usta cannot know the result of a merge before, and none of the guards stand. A change somebody makes to a file git already has, in the milliseconds between git's own look and its writing, is written over, as with every `git merge`. When one of several files is put back, the merge is made and Usta says so. If git itself is killed while the branch moves, `index.lock` stays until the next merge of Usta takes it away.
-- **An empty `MERGE_HEAD` is moved aside for 5 s** (`ade-git/src/undo.rs`). Another git that stands still for longer between opening and writing it loses its mark. What Usta had no time to give back, it gives back before the next merge. One that is older than the merge (a power cut, a killed git of somebody else) still reads as a merge that is not finished; `git merge --abort` in the terminal takes it away.
-- **A question that only the terminal shows can be lost from sight in rare cases** (independent review, 2026-12-23). A subagent asks while the main agent works on: the main agent's next tool takes the notice away. A permission to launch a subagent is not among the calls Usta follows. A question is known by the shape of the screen since 0.5.1 (Foundation → A question in the terminal); `/theme`, whose preview follows the list, is not known without a rule in sight, and the question about trust, the menu of the limit and the boxes of the 1.0 versions were composed by hand, not recorded. Nothing is typed into a terminal whose prompt is gone: the screen is read again right before typing.
-- **Settings of a company** are read from the managed and the project's files; profiles of a device management are not.
-- **The first point of a large repository may be late.** Usta reads all files once when the session starts. A message sent before that is done waits up to five seconds; a point that is still being taken when the agent begins is marked `late`.
-- **Home with many sessions costs more than after the first design pass.** `overview_48_sessions_1_update_a_frame` takes 5.40 / 5.48 ms on 2026-12-23. It was 4.05 / 4.19 ms after the first design pass, 23 to 29 ms on design pass 5 and 18.07 / 18.80 ms on `9d76200`; rows are built only near the view now. While accessibility is active every row is built, for the screen reader, and a frame takes 10.80 / 11.08 ms; another helper app can switch that on too.
-- **A finger may stay down on an emulator that Usta did not start, after a SIGKILL of Usta.** Suspected in the review, neither proven nor fixed. An emulator that Usta started ends by itself.
-- **A simulator that the person restarted while Usta ran may be shut down at quit.** Usta booted it first and may still take it for its own. The look back at the next start compares the boot time; quitting does not.
-- **An old database may hold, in clear, text that an agent typed on a device,** passwords too. Since `c4505d9` such text is never written down. Rows from before are left as they are, because Usta does not rewrite the owner's data by itself; deleting a session deletes its rows, though SQLite may keep the bytes in free pages for a while.
-- **Never proven with live devices:** an iPad; any Xcode but 26.4.1; any iOS but 26.4; any Android but API 35; several real devices of one kind at once (the limit of the board for two and more simulators or emulators and for 9 to 12 pages is computed, not measured); a display of 120 Hz; a run of hours; a physical phone, which Usta does not offer.
-- **The simulator's picture and touch use private frameworks of Xcode.** A new Xcode can change them. Usta checks what it finds, says what is missing and falls back to AXe, then to screenshots.
-- **On the board** a step in Safari takes 5 to 9 s and in Chrome on Android 4 to 10 s (before the quick hands; the same runner now takes 0.3 to 0.6 s a step in a list, the board itself was not measured again). Text size does not enlarge a page in the phones' browsers, a language for such a page is refused in words, and a setting changed by a run that a crash cut short stays until the device is started through Usta again.
+Gone through against the code on 2026-12-26: what was repaired is gone from here, what is known and alive stands in one line each.
 
-- **Claude Code holds back single presses in `auto` mode.** `device_tap`, `device_type` and `device_key` reached Usta 1.7 to 4 s after the model had asked for them, median 3 s; in `default` mode it is 0.18 s with the answer. `open_app`, readings and `device_steps` are not held back. Most likely the safety check of that mode; Usta neither causes it nor changes it. It is very likely where the 2.3 s for a tap on a web page came from, and one more reason for lists.
-- **A touch of the person on a text field of an emulator** (API 35) counts as a pen: Android may show its bar for handwriting over the app. The same happens in Android Studio.
-- **A list in Safari stays below two steps a second** (1.8).
-- **Usta 0.5.0 and older cannot open the history of 0.5.1** (schema 12) and do not know the folder of copies. Whoever goes back to them has to put the copy from `copies/` in the place of `usta.db` by hand, and loses what came after it.
-- **Any program of the same person can still answer in place of Usta** by writing `bridge/endpoint`. The socket in a closed folder comes with the host process.
-- **A command an agent left running is forgotten only at its next `Stop`.** When it ends by itself, or somebody stops it in the terminal, every question at quitting until then still names it.
-- **The suggested commit message looks only at the turns that are read,** so after a restart it may name the last task of a very long uncommitted stretch and not its first. "A new history" after a damaged one takes over the rows that are read, not the whole chat.
-- **While the transcript of a session cannot be read,** a change of its folder or branch by the window counts as late and is dropped (`learn.rs`).
-- **One lock of the store for all who read and write.** While another program holds the file, every write waits for SQLite under that lock, up to 5 s, and opening a chat, reading earlier messages and the size in Settings stand behind it. SQLite itself would let them read (WAL). A second connection only for reading heals it; that is a change of `Store`, left for after 0.5.1.
-- A git that only reads (`git log` in a pager, `git commit` with its editor open) keeps Usta from taking a left lock away. That is the safe side; "Something else works with git here" names the file then.
-- A program that locks a repository, closes the file and goes on working under the lock without being called git (JGit writes its locks so) is not seen. A lock it makes while Usta stops a merge, and holds for longer than two seconds, would go. A git in a container or on another Mac that shares the folder is not seen either.
-- When Usta ends in the 2 ms git stands still, it stays so and holds its lock. `kill -CONT` wakes it.
-- ⌘Q does not ask while a merge runs: git ends it alone, and nobody takes it back or clears its locks. A logout asks.
-- 20 000 listed files take about 12 s in a debug build; a list of a few keys costs nothing one sees. The pool is locked meanwhile.
-- Files inside a build folder that came with the worktree are compared one by one when the list names that folder: 20 000 of them cost 7 to 10 s in a debug build, a file of 4 GiB 5 s.
-- A disk without hard links (exFAT) keeps new files out, they are named as refused.
-- While such a check writes the index all the time, a change a person stages himself is taken for the check's, unless it puts a file of the merge back to what it was.
-- Files put back in the moment the check begins its own `git reset --hard` are lost, as with `git merge` in a terminal: Usta needs a look to see them.
-- A check with a stash that puts files of the merge back without a reset (`git stash push <paths>`, `git stash -p`, a formatter that undoes a change of spaces), or in a project without a log of HEAD (`core.logAllRefUpdates=false`), is taken for a disturbance. The files stay as they are.
-- An edit a person makes without touching the index while such a check runs is written over by the `git reset --hard` of the check itself, as with `git merge` in a terminal.
-- A check that is stopped while it holds `index.lock` leaves the file behind. Usta then waits 2 s for the lock to go by itself and looks for about 0.4 s for a program that has it open, before it takes the lock away (`leftover.rs`). With the processor nearly taken away from it, clearing one took 15 s in one measurement.
-- A value that is short, encoded or cut into pieces is not recognised.
-- A value of a private file with letters and digits is hidden everywhere, also when it is no secret, such as the name of a region.
-- What was written before this version stays as it is.
-- A server that neither reads `PORT` nor says its address is looked for on the port of the worktree and not found there. `$USTA_PORT` in the dev command helps.
-- When the agent of a worktree has started the server itself and a person presses Run too, the port counts as taken and the second server gets the next block.
-- Cookies on `localhost` do not know ports. The browser of the preview has a profile of its own for each start, a page opened in the person's browser shares them.
-- "Bring them along" on the page of the project only writes the list. Worktrees that stand already get the files when they are given out again.
-- An agent that was started before the files came does not know about them until it looks.
-- What a person changes while the agent works counts as the agent's.
-- What the agent changes in the first moment after it goes on by itself may count as the person's. It is left alone then, not lost.
-- The points of a folder grow with every turn now, not only with every message.
-- This holds off the sleep of a Mac nobody touches. What a closed lid does has to be tried on a real Mac by its owner.
-- The words are the same on a low battery, when the Mac may sleep after all. The window does not know the battery: the host does, and the head of the queue is to tell it.
-- The deeds since the message are read from the part of the chat that is in the window.
-- What was written before the marks at the end of a turn existed is said to be nobody's: Usta does not know whose edits they are.
-- The guard reads the words of a command. A script that commits inside, `cd` into another repository in the same command, and an alias of git are not seen.
-- What `ask` does in the mode that skips every permission is not described by Claude Code and was not tried.
-- The card of such a commit says "wants to commit" and does not name the file. The reason stands in the terminal.
-- A value shorter than 8 characters, encoded or cut into parts is not recognised.
-- `gh release download` without a name, or with `*` in the pattern, saves files the guard cannot name, so running one of them later is not asked about. The same holds for `gh extension install`, `gh repo clone` and `git clone`.
-- Hooks that came in the archive (`.git/hooks`, or `core.hooksPath` inside the project) are not asked about. They run at the first commit, push, merge or worktree, as in every other program of git.
-- An agent and the person's own terminal call git themselves, with the folder's settings. For the agent Claude Code asks its own question first.
-- There is no list of trusted folders in Settings yet. To forget all answers, delete `trusted-folders.json` while Usta is closed.
-- The copy from before the last update still holds a deleted session for up to 30 days. The dialog says so.
-- An agent that mends is told that Usta brings the next log. If it fetches one itself with `gh run view --log`, the session gets the mark, and in the night its next command waits for the person.
-- What an archive holds (`curl … | tar xz && ./install.sh`), and what a program downloads by itself, is not seen.
-- While it is on, the window and the host each ask the server about the same PR.
-- A commit the person pushes by hand does not pause it, a message does.
-- While the last checks run and nobody works, the Mac may fall asleep: it goes on after waking.
+**To repair**
+
+- A commit written in another alphabet (`encoding windows-1251`) is unreadable in the tree: `ade-git/src/history` reads it as UTF-8.
+- In a partial clone (`--filter=blob:none`) one file that is not on this Mac makes the whole page of a commit a fault; the list of files could still be shown.
+- There is no list of trusted folders in Settings. To forget the answers, delete `trusted-folders.json` while Usta is closed.
+- The card of a commit with a private file does not name the file, though the guard knows it (`secret_guard::reason`).
+- A comment on a line of a file with a space in its path is written as `"path with space":12` and not as a mention.
+- `/work/app` and `/work/app/` count as two projects: the root is compared as written.
+- A watch over git that does not start is only written into the journal; Changes then follow the session and Refresh.
+- Pictures under `captures/<session>/` go by age (30 days) and not with their session.
+- Patches in `.git/usta/reverted/` are pruned only when something is reverted again.
+- While the last checks of a PR run that Claude mends and nobody works, the Mac may fall asleep. A push by hand does not pause the repair, a message does.
+- The window and the host each ask the server about a PR that Claude mends.
+- A selection in the terminal stops at its edge.
+- A commit cannot be cancelled by hand; it is stopped after ten minutes, a push after two.
+- A question with several answers is answered in the terminal, not in the card.
+- In a diff a comment or a text over several lines has its colour only on the first one; the editor keeps it (`syntax::open_after`).
+- One lock of the store for all who read and write: while another program holds the file, opening a chat waits up to 5 s. A second connection for reading heals it.
+- An agent of the team that failed says why, and offers no way on.
+- After a restart of Usta an agent of a team that is woken has no task and stands outside of its old team.
+- Reports of `/loop` and of Claude Code's own schedules look like messages of the person.
+
+**Limits of what Usta can know**
+
+- Which of several agents has which task is told only when Claude Code tells it, at their return.
+- A subagent that writes to the main agent may be told twice (seen only with made-up events).
+- A question that only the terminal shows is known by its shape; one of an unknown shape calls nobody, and a message that is not answered within 6 s is called not taken.
+- A cycle of modes with a fifth one (`Bypass`) is not handled; the picker follows what Claude Code reports. Until the first prompt it shows the mode the session was started with.
+- In a folder without git a file changed by a shell command is no edit, so the turn ends idle.
+- What a person changes while the agent works counts as the agent's; what the agent changes in the first moment after it went on by itself may count as the person's and is left alone.
+- Edits from before the marks at the end of a turn existed are said to be nobody's.
+- The first point of a large repository may be late; it is marked so.
+- The name offered for a commit is made of the messages that are read, so in a very long chat it may name the last task.
+- The deeds a return cannot take back are read from the part of the chat in the window.
+- A command an agent left running is named at quitting until its next `Stop`.
+- While the transcript of a session cannot be read, a change of its folder or branch is dropped.
+- Settings of a company are read from files; profiles of a device management are not.
+- Only the agent Usta starts gets the tools of Usta, `claude` typed into a tab does not.
+- The sleep of the Mac counts as work in the team, and a team woken after hours has short bars.
+
+**The guard and secrets**
+
+- It reads the words of a command: a script written earlier, a git alias, an archive that is unpacked and run, and files `gh release download` saves without a name are not seen.
+- What `ask` does in the mode that skips every permission was not tried.
+- A value shorter than 8 characters, encoded or cut into parts is not recognised as a secret; a longer value of a private file is hidden also when it is none.
+- An old history may hold text an agent typed on a device before `c4505d9`; deleting the session deletes it. The copy from before the last update keeps a deleted session for up to 30 days.
+- Hooks that came in an archive are not asked about: they run at a commit, a push, a merge or a new worktree, as in every program of git.
+- An agent and the person's own terminal call git with the settings of the folder.
+- An agent that fetches the log of a check itself marks its session, and at night its next command waits.
+- Any program of the same person can write `bridge/endpoint`, as it can write every other file of theirs.
+
+**Merges and worktrees**
+
+- With git older than 2.38 the result of a merge is not known before, and no guard of a merge stands.
+- What a person writes in the milliseconds between git's look and its writing, or while a check runs its own `git reset --hard`, is lost as with git in a terminal.
+- A check that puts files of the merge back without a reset, or in a project without a log of HEAD, is taken for a disturbance; the files stay.
+- A program that works under a lock it has closed (JGit), and git in a container or on another Mac, are not seen. An empty `MERGE_HEAD` is moved aside for 5 s.
+- When Usta ends in the 2 ms git stands still, git stays so; `kill -CONT` wakes it.
+- A list of 20,000 files to bring into a worktree takes seconds, and the pool is locked meanwhile. A disk without hard links refuses new files by name.
+- Worktrees that stand already get the files of "Bring them along" when they are given out again, and a running agent does not know of them until it looks.
+- A server that neither reads `PORT` nor says its address is not found in a worktree (`$USTA_PORT` in the command helps); one the agent started itself makes Run take the next block. Cookies on `localhost` do not know ports.
+- The branch and the diff of a session are frozen when it ends; an edit of its last moment may be missing.
+
+**The window**
+
+- `⌘V` and a promised file that is dropped are read on the main thread by GPUI: an app that hangs holds the window. A promised file of a real app was never dragged by hand here, nor one that is handed over only during the drag.
+- A menu goes at once: the kit draws nothing after it has closed.
+- In the tree of commits the lines beyond the fifth share a lane.
+- A history that was found broken begins anew from what the window holds: the last 450 to 600 events of a chat aside.
+- A report of an agent beyond the last 64 gets its price only in the statistics, one beyond the last 256 a block of its own.
+- A width that changes while a full-screen program runs is tidied after it ends, and after Resume the terminal is laid out for 80 columns until Claude Code draws again.
+- Option is Meta in a terminal until it is turned off in Settings.
+- Runtime reads requests from the visible screen of Run only (`METHOD /path status`).
+- A change of `.ade/config.toml` from outside is noticed when the project is opened.
+
+**Devices**
+
+- Never tried live: an iPad, any Xcode but 26.4.1, any iOS but 26.4, any Android but API 35, several real devices of one kind at once, a display of 120 Hz, a physical phone (not offered).
+- The picture and the touch of a simulator use private frameworks of Xcode; when they change, Usta falls back to AXe and then to screenshots.
+- A finger may stay down on an emulator Usta did not start, after a SIGKILL. A simulator the person restarted may be shut down at quit. A simulator of a killed Usta goes off at the next start.
+- A page in Safari stays below two steps a second. Text size does not enlarge a page in the browser of a phone, and its language cannot be set.
+- In `auto` Claude Code holds single presses back for about 3 s, lists of steps not.
+- A touch of the person on a text field of an emulator counts as a pen.
+- Letters outside ASCII reach Android through the clipboard, which needs the live screen.
+- The budget of screenshots stops a careless agent, not a determined one: it opens the runs itself.
 
 ### Open questions from design pass 2
 
-- The transcript's goal record (checked again 2026-12-21: the hooks page still does not describe `goal_status`). The `claude` 2.1.353 binary holds an attachment type `goal_status` and the strings "Goal set: ", "Goal achieved", "Goal couldn't be achieved", "Goal cleared: " and "Goal paused" (read with `strings`, not run). Its format is not documented, so the goal card does not read it; once it is, the card can show the verdict.
-
-- Design pass leftovers: a hover fade is on sidebar sessions and Home cards only, other rows change their hover colour at once; diff lines are highlighted one by one, so a block comment or a long string that spans lines is coloured only on its first line; an expanded timeline detail is laid out twice while it is open (`MotionReveal`).
-- In the dock each of Usta's tools asks for permission the first time (Decisions); `Allow always` in the card allows one tool at a time, and the setting in Settings allows all of them for new agents.
-- A release build ignores the offscreen driver (`GPUI_KIT_DRIVER`) and opens a real window. Look at the app offscreen with a debug build only. This is how a real window with demo data was open for about two and a half minutes on 2026-12-20 during the memory measurement.
-- Frame times are CPU time per frame on the test platform; frames on screen and memory over hours with live terminals and device frames were not measured.
-- Claude Code's own dialogs in the terminal that no hook reports (seen: a plugin recommendation after a turn) are read off the screen by their shape (`terminal/choice.rs`); nothing is typed while one stands there. A dialog of a shape Usta does not know calls nobody; then a message that no `UserPromptSubmit` answers within 6 s is called not taken, and nothing more is typed until the person has seen the terminal. A turn without any event for 3 minutes and without a running step says so. A question that a `Notification` told of is over when the call it was about has ended, when the form of a server is sent, or when its choice was on the screen and has been gone for 3 s (`UserReply::AnsweredInTerminal`): no hook tells of the answer itself, and an approved command may run for long. A question whose foot the screen never showed waits for the next hook.
-- What an agent may do without a card is decided by Claude Code's settings, not by Usta: a project whose `.claude/settings.json` allows commands (this repository allows `cargo` and `git`) gets no card for them.
-- A paste mark is removed only as a whole line pair; a prompt that Claude Code reports in another wrapped form would show the wrapper.
-- Agent text over 4 KiB is parsed off the main thread and appears a frame later (`ade-ui/tests/said.rs` checks that it then takes its full height); while it streams, a list or a code fence that is not closed yet is drawn as far as it goes.
-- Shortcuts cannot be changed in Settings; the list there is read-only.
-- An emulator or simulator that Usta started is shut down when Usta quits or the last session lets it go. When Usta is killed, the emulator ends by itself after about two minutes and the simulator goes off at Usta's next start. At quit the shutdown is started and not waited for, so a simulator may take a few more seconds to go.
-- Only the agent Usta starts for a session gets Usta's tools: `claude` typed into a plain terminal tab, or started from the `Claude Code` tab preset, has no session to belong to and no tools.
-- The screenshot budget is counted per verification run, and the agent opens runs and reports failed checks itself, so it stops careless screenshots, not a determined agent. Captures under `<data folder>/captures/<session>/` are removed by age only (30 days without a new capture, swept on the first tool call after a start), not at once with their session.
-- The two pipes to Chrome become close-on-exec one call after they are made; a process started by another thread in between inherits them, and the browser's end would then not be seen closing. Terminals, the emulator and the kept helpers no longer do; what is left are children that end by themselves soon, and the server of adb, which stays when its first call falls into that moment.
-- The agent's typing on Android goes through `adb shell input text` for ASCII and through the clipboard for everything else, which needs the live screen; without it other text is refused with that reason. Letters typed one by one in mixed scripts kept their order in 20 texts of 20 on the real emulator (Russian, Kazakh, English, digits).
-- An unnamed Android button is listed as `button [eN]` with its texts as children; tapping the text works.
-- Failed requests for a page's favicon are left out of `web_console`.
-- Option acts as Meta in a terminal by default, so characters that need Option on some keyboard layouts cannot be typed there until `Settings`, `Option is Meta` is turned off.
-- A drag that leaves the terminal stops selecting at its edge.
-- Two projects with one root: the store refuses the second one (`StoreError::RootTaken`); in a batch from the bus it is skipped with a warning and the rest is kept. The root is compared as written, so `/work/app` and `/work/app/` count as two.
-- A hook install made before Phase 5 has no `Stop` question. Usta rewrites an outdated install by itself the next time it looks at the project's hooks; until then that project's checks do not run.
-- `Stop` in the Preview header closes the Run tab together with its output.
-- Runtime reads requests from the visible screen of the Run terminal only, in the common `METHOD /path status` forms; there is no proxy.
-- The session header Play button shows the dev command in its tooltip only; the full text is in Project settings, where it was approved.
-- A repository made with `git init` during a session is noticed at the next event of that session, not at once.
-- The branch and the diff of a session are frozen when it ends; an edit made in its last moment may be missing from them.
-- Usta notices a change of `.ade/config.toml` made outside it when the project's settings are opened or refreshed, not at once; until then Run and the checks keep using the approved text, which is the safe side.
-- The import screen for prompts was not looked at under the driver (it starts with the system folder picker); its behaviour is covered by a window test.
-- The Shift-Tab cycle of Claude Code depends on the account and its settings. Usta knows two cycles (with and without `Auto`) and learns which one applies from the first mode Claude Code reports after a pick; between a wrong pick and that report (the next prompt or tool call) Claude Code can be in another mode than the picker shows. A cycle with a fifth mode (`Bypass`) is not handled: the picker follows what Claude Code reports and the chat says so.
-- Without hooks (or in a folder Claude Code does not trust) nothing is typed into a Claude session, because Usta cannot know what the terminal is showing; messages wait in the queue, and the chat says why.
-- At a plan limit Claude Code may show a menu of its own in the terminal (documented, not seen). Usta sends Escape before the words of a message there. That Escape does no harm at an empty prompt was seen on 2.1.357; that it closes this menu was not.
-- "The connection is back" is a plain connection to `api.anthropic.com:443`, tried only while an offline notice stands (after 5, 5, 10, 20, then every 30 s), and said only after a try that failed: behind a proxy the first try may succeed and prove nothing. It is not tried when Claude Code's words name a proxy or a certificate. Nothing is promised; Continue is always there.
-- A subagent's own tool calls appear as rows of the main timeline, each row belonging to one agent and signed with the subagent's type. Tasks of the checklist are matched by title, so two tasks with the same title show as one.
-- A failing shell command was never seen live: `PostToolUseFailure` is handled from the field names found in the binary, and the row shows exit code 1 because the payload carries none.
-- Until the first prompt of a session no hook payload carries the permission mode, so the picker shows the mode the session was started with.
-- In a folder without git, a file the agent changes through a shell command is not counted as an edit, so such a turn ends `Idle`, not `Ready for review`. In a repository the status comes from git.
-- Reports of `/loop`, scheduled tasks and other sessions still show as the user's messages: no hook field marks them. An agent team's teammates do not hold a session Working, because an idle teammate may be listed too.
-- Compacting a session at rest ends with the same toast as a finished turn, with what the agent said last.
-- A question with several selectable answers is not answered from the card; `Answer in terminal` hands it to Claude Code's own dialog.
-- Right after `Resume` the terminal shows the restored conversation laid out for 80 columns for a moment, until Claude Code redraws it for the real width.
-- `htop` and `codex` are not installed on this Mac, so they were not exercised; `vim`, `top`-style full-screen programs and the real `claude` CLI were (trust prompt, `/help`, `/exit`).
-- `Stage` takes the file as it is on disk at the click, not as the diff on screen showed it a moment earlier.
-- A commit is stopped after ten minutes and a push after two, with everything their hooks started: first an interrupt, so a hook can put back what it moved away, and five seconds later a kill. A commit cannot be cancelled by hand before that.
-- A file watch that fails to start is logged only; the panel then refreshes on session events and on `Refresh`.
-- A comment on a file whose path has a space is written as `"path with space":line`, not as a mention; whether Claude Code opens the file from that was not checked.
-- A half-written comment on a diff line follows the next line that is clicked. When its line or its file leaves the diff, the box moves under the file or above the commit message and names the place it was written for; the line number can be out of date by then.
-- Ids of diff lines use the line's place inside its hunk, so a click that lands while the diff is being replaced can hit the neighbouring line.
-- Patches in `.git/usta/reverted/` are pruned on the next revert: older than 30 days, or past the newest 200. A repository nobody reverts in again keeps its old patches.
-- The Changes list follows files by their place in the list: when a file appears or goes away above the ones in view, the view shifts by that file's height. A click still acts on the file that was drawn.
-- The frame time of a Markdown message was measured on plain sentences; long answers with lists and code were only checked for layout.
+- Does Escape close the menu Claude Code shows at a plan limit? At an empty prompt it does no harm (2.1.357); the menu itself was not seen.
+- "The connection is back" is one plain connection to `api.anthropic.com:443`: behind a proxy it may prove nothing. Nothing is promised, Continue is always there.
+- What a closed lid does to the night has to be tried on a real Mac by its owner.
 
 ## Итог
 
