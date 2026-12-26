@@ -1,4 +1,5 @@
 use std::fs;
+use std::path::Path;
 
 use ade_core::{Base, Notice, Project, QueueReason, QueueStep, QueueTaskId, Store};
 use ade_project::Approvals;
@@ -103,6 +104,25 @@ async fn a_base_that_came_along_with_the_private_files_becomes_its_own() {
     assert!(record.contains("\"is_made\": true"), "{record}");
 }
 
+async fn begins_anew_in_the_middle(
+    mut yard: Yard,
+    meanwhile: impl FnOnce(&Path),
+) -> (Yard, QueueTaskId) {
+    let id = yard.adds(yard.draft("one holds")).await;
+    let working = yard.is_in(id, QueueStep::Working).await;
+    let store = Store::open(&yard.at("usta.db")).unwrap();
+    let session = store.session(working.session_id.unwrap()).unwrap().unwrap();
+    drop(store);
+    let shop = yard.shop.clone();
+    drop(yard.window);
+    let folder = yard.house.stops().await;
+    meanwhile(&session.project_root.with_extension("base.json"));
+    fs::write(folder.path().join("let-go"), "").unwrap();
+    let mut yard = Yard::over(folder, shop).await;
+    yard.is_in(id, QueueStep::Done).await;
+    (yard, id)
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn after_a_restart_an_unreadable_record_never_leads_to_the_common_base() {
     let (folder, shop) = a_folder_with_a_shop();
@@ -112,22 +132,35 @@ async fn after_a_restart_an_unreadable_record_never_leads_to_the_common_base() {
     let approvals = Approvals::at(folder.path());
     approvals.approve_bases(shop.id, &[far_base()]).unwrap();
 
-    let mut yard = Yard::over(folder, shop).await;
-    let id = yard.adds(yard.draft("one holds")).await;
-    let working = yard.is_in(id, QueueStep::Working).await;
-    let store = Store::open(&yard.at("usta.db")).unwrap();
-    let session = store.session(working.session_id.unwrap()).unwrap().unwrap();
-    let record = session.project_root.with_extension("base.json");
-    drop(store);
-    let shop = yard.shop.clone();
-    drop(yard.window);
-    let folder = yard.house.stops().await;
-    assert!(record.exists(), "{}", record.display());
-    fs::write(&record, "{ half").unwrap();
-    fs::write(folder.path().join("let-go"), "").unwrap();
+    let yard = Yard::over(folder, shop).await;
+    let is_torn = |record: &Path| {
+        assert!(record.exists(), "{}", record.display());
+        fs::write(record, "{ half").unwrap();
+    };
+    let (yard, id) = begins_anew_in_the_middle(yard, is_torn).await;
+    let told = yard.read("base");
+    assert!(told.contains(".invalid/"), "{told}");
+    assert!(!told.contains("localhost"), "{told}");
+    says_in_the_morning_that_it_had_none(&yard, id).await;
+}
 
-    let mut yard = Yard::over(folder, shop).await;
-    yard.is_in(id, QueueStep::Done).await;
+#[tokio::test(flavor = "multi_thread")]
+async fn after_a_restart_an_unreadable_list_never_leads_to_the_common_base() {
+    let (folder, shop) = a_folder_with_a_shop();
+    let common = "postgres://app@localhost:5999/harbor_dev";
+    fs::write(shop.root.join(".gitignore"), ".env\n").unwrap();
+    fs::write(shop.root.join(".env"), format!("DATABASE_URL={common}\n")).unwrap();
+    let approvals = Approvals::at(folder.path());
+    approvals.approve_bases(shop.id, &[far_base()]).unwrap();
+    let list = folder
+        .path()
+        .join("bases")
+        .join(format!("{}.toml", shop.id));
+    fs::write(&list, "[[bases]]\nkind = \"of a newer Usta\"\n").unwrap();
+
+    let yard = Yard::over(folder, shop).await;
+    let has_none = |record: &Path| assert!(!record.exists(), "{}", record.display());
+    let (yard, id) = begins_anew_in_the_middle(yard, has_none).await;
     let told = yard.read("base");
     assert!(told.contains(".invalid/"), "{told}");
     assert!(!told.contains("localhost"), "{told}");
