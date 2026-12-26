@@ -2,6 +2,10 @@
 en = "Commit"
 ru = "Закоммитить"
 
+[save_and_commit]
+en = "Save and commit"
+ru = "Сохранить и закоммитить"
+
 [committing]
 en = "Committing"
 ru = "Идёт коммит"

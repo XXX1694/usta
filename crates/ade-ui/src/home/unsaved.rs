@@ -1,7 +1,5 @@
 use std::path::PathBuf;
 
-use ade_core::timeline::file_name;
-use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::{ActiveTheme, h_flex};
@@ -10,7 +8,7 @@ use gpui_kit::{AnyElement, App, Entity, Pixels, SharedString, TestSupportExt, Wi
 
 use super::keys::{Keys, Spot};
 use super::line::{line_frame, sign, under_a_card};
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Cockpit, unsaved_told};
 use crate::ids;
 use crate::tokens::{Type, size};
 use crate::widgets::inline_icon;
@@ -25,15 +23,9 @@ pub(super) struct Unsaved {
 impl Unsaved {
     pub(super) fn of(cockpit: &Cockpit) -> Option<Self> {
         let files = cockpit.unsaved_files();
-        let first = files.first()?.clone();
-        let told = say::code::tab_unsaved(file_name(&first.to_string_lossy()));
-        let told = match files.len() {
-            1 => told,
-            many => format!("{told} · {}", say::code::more_reasons(many - 1)),
-        };
         Some(Self {
-            first,
-            told: told.into(),
+            first: files.first()?.clone(),
+            told: unsaved_told(files)?.into(),
             is_under_a_card: false,
         })
     }

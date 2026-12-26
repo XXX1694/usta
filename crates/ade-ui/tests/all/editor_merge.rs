@@ -187,7 +187,9 @@ fn a_conflict_is_settled_place_by_place_and_the_merge_is_made(cx: &mut TestAppCo
     });
     bench.waits_for_a_whole_merge();
     let page = bench.page.clone();
-    page.update(bench.cx, |page, cx| page.finishes_the_merge(session, cx));
+    page.update_in(bench.cx, |page, window, cx| {
+        page.finishes_the_merge(session, window, cx);
+    });
     bench.desk.wait_for_git(bench.cx);
     let parents = bench.desk.repo.git(&["log", "-1", "--format=%P"]);
     assert_eq!(parents.split_whitespace().count(), 2);

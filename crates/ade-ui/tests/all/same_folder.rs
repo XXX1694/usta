@@ -225,3 +225,29 @@ fn who_changes_files_by_commands_only_does_not_vouch_for_what_came_after(cx: &mu
         |cx| proof_over_the_files(cx).is_none(),
     );
 }
+
+#[gpui_kit::test]
+fn over_a_text_that_is_not_saved_nothing_is_said_to_be_checked(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    desk.edits(0, "espresso\nlatte\nraf\n");
+    desk.checks(0);
+    desk.opens_the_changes(0);
+    assert!(proof_over_the_files(desk.cx).is_some());
+
+    let file = desk.repo.root.join(MENU);
+    desk.view
+        .update(desk.cx, |view, cx| view.open_at(file, None, cx));
+    let page = desk
+        .shell
+        .read_with(desk.cx, |shell, _| shell.code().clone());
+    wait_until(desk.cx, "the file to be read", |cx| {
+        page.read_with(cx, |page, cx| {
+            page.front()
+                .is_some_and(|front| front.read(cx).field().is_some())
+        })
+    });
+    frame(desk.cx);
+    desk.cx.simulate_input("mine ");
+    frame(desk.cx);
+    assert_eq!(proof_over_the_files(desk.cx), None);
+}

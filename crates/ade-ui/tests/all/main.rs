@@ -279,6 +279,7 @@ mod troubles_kept;
 mod two_sessions;
 mod two_sessions_hands;
 mod unopened;
+mod unsaved_commit;
 mod unsaved_file;
 mod unsent;
 mod update;
