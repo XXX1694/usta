@@ -1,7 +1,8 @@
 use std::time::Duration;
 
-use ade_core::AgentStatus;
+use ade_core::{AgentStatus, enclosed};
 use ade_ui::ids;
+use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
@@ -79,6 +80,28 @@ fn a_queued_message_keeps_its_id_when_the_one_before_it_is_sent(cx: &mut TestApp
     cx.update(|window, _| {
         assert!(window.try_find(ids::queued(id, 0)).is_none());
         assert!(window.try_find(ids::queued(id, 1)).is_some());
+    });
+}
+
+#[gpui_kit::test]
+fn a_queued_message_names_what_goes_with_it(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let notes = folder.path().join("notes.md");
+    std::fs::write(&notes, "Prices are in cents.").unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let (cockpit, id) = ready(&shell, folder.path(), cx);
+    status(&shell, id, AgentStatus::Working, cx);
+    let draft = enclosed::enclose("", [notes.to_string_lossy()]);
+    cockpit.update(cx, |cockpit, cx| cockpit.offer_draft(id, draft, cx));
+    frame(cx);
+    write(cx, "read this", "enter");
+    frame(cx);
+    cx.update(|window, _| {
+        assert!(window.try_find(ids::queued(id, 0)).is_some());
+        let drawn = texts(window);
+        let is_named = drawn.iter().any(|text| text.text() == "notes.md");
+        assert!(is_named, "the message says what goes with it");
     });
 }
 
