@@ -65,6 +65,7 @@ pub(crate) fn after_the_choice(
         .id(ids::VARIANTS_STRIP)
         .w_full()
         .min_h(size::ROW)
+        .py(space::S1)
         .gap(space::S3)
         .child(
             div()

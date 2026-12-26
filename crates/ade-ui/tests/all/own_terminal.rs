@@ -8,6 +8,7 @@ use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 use crate::support;
 use crate::support::failing::{Desk, Stage, shows};
 use crate::support::frame;
+use crate::support::wakeups::{UNTIL_IT_STANDS, pass};
 
 const RESTS: &str = "start; rest\n";
 const TERMINAL: usize = 2;
@@ -20,6 +21,9 @@ fn in_a_chat<'a>(
     cx.simulate_resize(size(px(1440.), px(900.)));
     let id = desk.begins(stage.folder.path(), cx);
     desk.is_ready(id, cx);
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
+    pass(UNTIL_IT_STANDS, cx);
     (desk, id, cx)
 }
 

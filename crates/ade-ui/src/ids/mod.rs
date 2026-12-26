@@ -151,6 +151,7 @@ pub const SESSION_BLANK: &str = "session-blank";
 pub const SESSION_FIRST: &str = "session-first";
 pub const SESSION_FIRST_WAITS: &str = "session-first-waits";
 pub const SESSION_QUESTION: &str = "session-question";
+pub const SESSION_MAY_RUN_UNASKED: &str = "session-may-run-unasked";
 pub const SESSION_DONE: &str = "session-done";
 pub const SESSION_THINKING: &str = "session-thinking";
 pub const FIELD: &str = "field";

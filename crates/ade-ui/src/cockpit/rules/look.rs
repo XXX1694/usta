@@ -11,6 +11,8 @@ use super::RuleStands;
 use crate::cockpit::Person;
 use crate::demo_ground::DemoGround;
 
+const FENCE: &str = "---\n";
+
 #[derive(Clone)]
 pub(super) struct Ground {
     pub(super) root: PathBuf,
@@ -24,6 +26,25 @@ pub(super) struct Looked {
     pub(super) meets: Meets,
     pub(super) is_refused: bool,
     pub(super) kept: Option<PathBuf>,
+}
+
+fn words_in(file: &Path) -> Option<String> {
+    let whole = std::fs::read_to_string(file).ok()?;
+    let head = whole.strip_prefix(FENCE);
+    let head = head.and_then(|rest| rest.split_once(&format!("\n{FENCE}")));
+    let words = head.map_or(whole.as_str(), |(_, words)| words);
+    NewRule::of(words, []).map(|rule| rule.text)
+}
+
+pub(super) fn as_it_is_kept(stands: &RuleStands, rule: NewRule) -> NewRule {
+    let words = match stands {
+        RuleStands::Kept(file) => words_in(file),
+        _ => None,
+    };
+    NewRule {
+        text: words.unwrap_or(rule.text),
+        ..rule
+    }
 }
 
 impl Ground {
@@ -110,6 +131,25 @@ impl Ground {
         };
         if let Err(error) = remember_kept(home, &self.project, &offer.to_string(), file) {
             tracing::warn!(%error, "a kept rule could not be remembered");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_kept_rule_is_told_in_the_words_of_its_file() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("rule.md");
+        for paths in [vec![], vec!["src/**".to_owned()]] {
+            let edited = NewRule::of("Keep out of the build", paths).unwrap();
+            std::fs::write(&file, edited.written()).unwrap();
+            let offered = NewRule::of("Never touch the build", []).unwrap();
+            let kept = as_it_is_kept(&RuleStands::Kept(file.clone()), offered.clone());
+            assert_eq!(kept.text, edited.text);
+            assert_eq!(as_it_is_kept(&RuleStands::Gone, offered.clone()), offered);
         }
     }
 }

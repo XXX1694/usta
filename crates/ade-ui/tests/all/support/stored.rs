@@ -114,7 +114,15 @@ pub fn the_next_window(last: Stand, cx: &mut VisualTestContext) -> (Stand, &mut 
 }
 
 pub fn stand_at_a_host(cx: &mut TestAppContext) -> (Stand, &mut VisualTestContext) {
+    stand_at_a_host_with(cx, |_| {})
+}
+
+pub fn stand_at_a_host_with(
+    cx: &mut TestAppContext,
+    is_there_before: impl FnOnce(&Stand),
+) -> (Stand, &mut VisualTestContext) {
     let (mut stand, cx) = stand(cx);
+    is_there_before(&stand);
     let place = stand.place();
     fs::create_dir_all(&place.folder).unwrap();
     let own = place.clone();

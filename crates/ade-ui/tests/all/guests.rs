@@ -325,6 +325,11 @@ fn a_dead_agent_offers_only_what_it_can(cx: &mut TestAppContext) {
     });
     frame(desk.cx);
     assert!(desk.shows(ids::SESSION_NOTICE_RAW));
+    assert!(desk.shows(ids::SESSION_NOTICE_COPY));
+    assert!(
+        !desk.shows(ids::SESSION_NOTICE_DETAILS),
+        "the command stands there"
+    );
     assert_eq!(desk.label(ids::SESSION_NOTICE_MAIN), "See the changes");
     desk.cx
         .update(|window, cx| window.click(ids::SESSION_NOTICE_MAIN, cx));

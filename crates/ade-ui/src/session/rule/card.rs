@@ -4,8 +4,10 @@ use ade_core::EventId;
 use ade_project::knowledge::{Meets, NewRule, Spot};
 use ade_words as say;
 use gpui_kit::assets::IconName;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Escape;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, SharedString, TestSupportExt, Window, div};
@@ -13,13 +15,13 @@ use gpui_kit::{AnyElement, App, Context, Div, SharedString, TestSupportExt, Wind
 use super::form::Form;
 use super::sight::sought;
 use crate::cockpit::{RuleCard, RuleFile, RuleStands};
+use crate::emblem::emblem;
 use crate::folio::{blank, labelled, lines};
 use crate::ids;
 use crate::motion::Reveal;
 use crate::session::SessionView;
 use crate::session::sheet::Sheet;
 use crate::tokens::{Type, sheet, space};
-use crate::widgets::inline_icon;
 use crate::words::Words as _;
 
 const LONGEST_LINE: usize = 90;
@@ -75,21 +77,45 @@ fn files_of(rule: &NewRule) -> String {
     }
 }
 
+fn why(card: &RuleCard) -> String {
+    let asked = match card.said.len() {
+        0 => None,
+        2 => Some(say::rule::asked_twice().to_owned()),
+        times => Some(say::rule::asked_often(times)),
+    };
+    let files = match (card.rule.paths.is_empty(), asked.is_some()) {
+        (true, true) => None,
+        (true, false) => Some(say::rule::for_every_file().to_owned()),
+        (false, _) => Some(card.rule.paths.join(", ")),
+    };
+    let told: Vec<String> = asked.into_iter().chain(files).collect();
+    told.join(" · ")
+}
+
+fn whole_why(card: &RuleCard) -> String {
+    let said = card.said.iter().map(|words| format!("“{}”", short(words)));
+    let told: Vec<String> = said.chain([files_of(&card.rule)]).collect();
+    told.join("\n")
+}
+
+fn hinted(line: Div, id: &'static str, hint: String) -> impl IntoElement {
+    let hint = SharedString::from(hint);
+    line.id(id)
+        .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+        .test_support()
+}
+
 fn written(card: &RuleCard, cx: &App) -> Div {
     let text = div()
         .w_full()
-        .type_body()
+        .type_living()
         .text_color(cx.theme().foreground)
         .child(SharedString::from(card.rule.text.clone()));
-    let said = card.said.iter().map(|words| format!("“{}”", short(words)));
-    let said = said.collect::<Vec<_>>().join(", ");
-    let said = (!said.is_empty()).then(|| quiet(say::rule::you_said(said), cx));
-    v_flex()
-        .w_full()
-        .gap(space::S1)
-        .child(text)
-        .child(quiet(files_of(&card.rule), cx))
-        .children(said)
+    v_flex().w_full().gap(space::S1).child(text).child(hinted(
+        quiet(why(card), cx),
+        ids::RULE_WHY,
+        whole_why(card),
+    ))
 }
 
 fn fields(form: &Form, cx: &App) -> Div {
@@ -120,7 +146,11 @@ impl Acts<'_> {
     fn save(&self, leads: bool, cx: &Context<SessionView>) -> Button {
         let key = self.key;
         let ink = cx.theme().foreground;
-        let button = Button::new(ids::RULE_SAVE).label(say::common::save());
+        let label = match self.is_edited {
+            true => say::common::save(),
+            false => say::rule::save_the_rule(),
+        };
+        let button = Button::new(ids::RULE_SAVE).label(label);
         let button = match leads {
             true => button.offered(ink, cx),
             false => button.word(ink, cx),
@@ -181,7 +211,7 @@ impl Acts<'_> {
     }
 }
 
-fn kept(key: EventId, file: &Path, cx: &Context<SessionView>) -> Div {
+fn kept(key: EventId, card: &RuleCard, file: &Path, cx: &Context<SessionView>) -> Div {
     let (ink, soft) = (cx.theme().foreground, cx.theme().muted_foreground);
     let file = RuleFile {
         file: file.to_path_buf(),
@@ -190,26 +220,46 @@ fn kept(key: EventId, file: &Path, cx: &Context<SessionView>) -> Div {
     let open = Button::new(ids::RULE_OPEN)
         .label(say::rule::open())
         .word(ink, cx)
+        .flex_none()
         .on_click(cx.listener(move |view, _, _, cx| {
             view.opens_the_file_of_a_rule(key, file.clone(), cx);
         }));
     let delete = Button::new(ids::RULE_DELETE)
         .label(say::knowledge::delete())
         .word(soft, cx)
+        .flex_none()
         .on_click(cx.listener(move |view, _, _, cx| {
             view.cockpit
                 .update(cx, |cockpit, cx| cockpit.deletes_the_rule(key, cx));
         }));
+    let told = SharedString::from(say::rule::kept(&card.rule.text));
     let saved = div()
+        .min_w_0()
+        .truncate()
         .type_body()
         .text_color(soft)
         .pr(space::S1)
-        .child(say::rule::kept());
-    let row = h_flex().flex_wrap().gap(space::S1);
+        .child(told.clone())
+        .test_text(told);
+    let saved = div().min_w_0().child(saved);
     v_flex()
         .w_full()
-        .child(row.child(saved).child(open).child(delete))
+        .child(
+            h_flex()
+                .w_full()
+                .gap(space::S1)
+                .child(hinted(saved, ids::RULE_KEPT, card.rule.text.clone()))
+                .child(open)
+                .child(delete),
+        )
         .child(quiet(say::rule::who_reads_it(), cx))
+}
+
+fn name_of(card: &RuleCard) -> &'static str {
+    match card.is_offered {
+        true => say::rule::looks_like_a_rule(),
+        false => say::rule::a_rule_of_the_project(),
+    }
 }
 
 fn asks(
@@ -219,10 +269,7 @@ fn asks(
     strangers: Option<String>,
     cx: &Context<SessionView>,
 ) -> Div {
-    let title = match card.is_offered {
-        true => say::rule::looks_like_a_rule(),
-        false => say::rule::a_rule_of_the_project(),
-    };
+    let title = form.map(|_| quiet(say::rule::a_rule_of_the_project(), cx));
     let told = match &card.stands {
         RuleStands::Open(meets) => told_of(meets),
         _ => None,
@@ -251,7 +298,7 @@ fn asks(
     v_flex()
         .w_full()
         .gap(space::S3)
-        .child(quiet(title, cx))
+        .children(title)
         .child(match form {
             Some(form) => fields(form, cx),
             None => written(card, cx),
@@ -284,7 +331,7 @@ fn body(
     }
     let form = view.rules.form_of(key);
     let told = match &card.stands {
-        RuleStands::Kept(file) => kept(key, file, cx),
+        RuleStands::Kept(file) => kept(key, card, file, cx),
         _ => asks(key, card, form, strangers_near(view, card, cx), cx),
     };
     let told = v_flex()
@@ -296,8 +343,14 @@ fn body(
         }))
         .child(told)
         .test_support();
-    let sign = inline_icon(IconName::Scale).text_color(cx.theme().muted_foreground);
-    let sign = h_flex().h(sheet::ENTRY).child(sign).into_any_element();
+    let sign = emblem(
+        ids::rule_mark(key),
+        IconName::Scale,
+        name_of(card),
+        sheet::ENTRY.px(),
+        cx.theme().muted_foreground,
+    );
+    let sign = sign.into_any_element();
     let told = div()
         .relative()
         .w_full()
