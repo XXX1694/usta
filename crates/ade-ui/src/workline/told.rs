@@ -9,7 +9,7 @@ use super::drawn::{Sign, sign_of, sign_of_the_last, waits};
 use super::hunt;
 use crate::cockpit::{Cockpit, hour};
 use crate::evidence::parted;
-use crate::signal::changed;
+use crate::signal::{Around, changed, judged};
 use crate::steps;
 use crate::tokens::{Type, space, workline as token};
 
@@ -26,7 +26,8 @@ fn said_of(
     is_last: bool,
     cockpit: &Cockpit,
 ) -> Option<String> {
-    let judged = cockpit.judged(session).filter(|_| is_last);
+    let around = is_last.then(|| Around::of(session, cockpit));
+    let judged = around.as_ref().and_then(judged);
     let judged = judged.filter(|judged| judged.decides(session.gate_status));
     let said = judged.map(|judged| judged.evidence.line.clone());
     let said = said.or_else(|| request.said())?;
