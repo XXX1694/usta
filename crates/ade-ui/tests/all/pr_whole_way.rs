@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use ade_core::forge::{Outcome, Pr, PrStage, PrState};
-use ade_ui::cockpit::CenterView;
+use ade_ui::cockpit::{CenterView, PanelTab};
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -114,6 +114,9 @@ fn an_ended_session_with_a_merged_pr_asks_for_no_other(cx: &mut TestAppContext) 
         let view = desk.cockpit.read_with(cx, |cockpit, _| cockpit.view());
         view == CenterView::Code
     });
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
+    waits_for_the_step(cx, "End session");
     click(ids::CHANGES_PR, cx);
     wait_until(cx, "Home", |cx| {
         let view = desk.cockpit.read_with(cx, |cockpit, _| cockpit.view());
