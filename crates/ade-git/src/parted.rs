@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use crate::actions::{COMMIT_LIMIT, short_head};
 use crate::error::GitError;
@@ -12,6 +14,10 @@ use crate::run::{Git, failure};
 use crate::undo::gives_back_a_mark;
 use crate::{hidden, repo, snapshot};
 
+const MARKS: [&str; 2] = ["<<<<<<< ", ">>>>>>> "];
+const INDEX_LOCK: &str = "index.lock";
+const LOOKS_EVERY: Duration = Duration::from_millis(20);
+const WAITS_FOR_GIT: Duration = Duration::from_secs(2);
 const MERGE_HEAD: &str = "MERGE_HEAD";
 const MERGE_WORDS: &str = "MERGE_MSG";
 const WITH_THE_BASE: (&str, &str) = ("merge.conflictStyle", "diff3");
@@ -31,6 +37,13 @@ pub enum Begun {
     Nothing,
     Whole(String),
     Parted(Vec<String>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Settled {
+    Told,
+    HasMarks,
+    NotAsked,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -199,28 +212,56 @@ pub fn merging(root: &Path) -> Result<Option<Merging>, GitError> {
     }))
 }
 
-pub fn is_parted(file: &Path) -> bool {
-    let (Some(folder), Some(name)) = (file.parent(), file.file_name()) else {
-        return false;
-    };
-    let Some(name) = name.to_str() else {
-        return false;
-    };
+pub fn has_marks(text: &str) -> bool {
+    let is_a_mark = |line: &str| MARKS.iter().any(|mark| line.starts_with(mark));
+    text.lines().any(is_a_mark)
+}
+
+fn place_of(file: &Path) -> Option<(&Path, &str)> {
+    Some((file.parent()?, file.file_name()?.to_str()?))
+}
+
+fn is_unmerged(folder: &Path, name: &str) -> bool {
     let asked = ["ls-files", "--unmerged", "-z", "--", name];
     let found = Git::at(folder).literal().run(&asked);
     found.is_ok_and(|listing| !listing.is_empty())
 }
 
-pub fn settle(file: &Path) -> Result<bool, GitError> {
-    if !is_parted(file) {
-        return Ok(false);
+fn is_being_written(folder: &Path) -> bool {
+    let own = repo::open(folder).and_then(|repo| repo::git_dir(&repo));
+    own.is_ok_and(|own| own.join(INDEX_LOCK).exists())
+}
+
+pub fn is_parted(file: &Path) -> bool {
+    let Some((folder, name)) = place_of(file) else {
+        return false;
+    };
+    let until = Instant::now() + WAITS_FOR_GIT;
+    loop {
+        let goes_on = is_being_written(folder);
+        if is_unmerged(folder, name) {
+            return true;
+        }
+        if !goes_on || Instant::now() >= until {
+            return false;
+        }
+        thread::sleep(LOOKS_EVERY);
     }
-    let folder = file.parent().unwrap_or(file);
-    let name = file.file_name().and_then(|name| name.to_str());
-    let name = name.ok_or_else(|| GitError::InvalidPath(file.display().to_string()))?;
+}
+
+pub fn settle(file: &Path) -> Result<Settled, GitError> {
+    let place = place_of(file);
+    let (folder, name) = place.ok_or_else(|| GitError::InvalidPath(file.display().to_string()))?;
+    if !is_unmerged(folder, name) {
+        return Ok(Settled::NotAsked);
+    }
+    let text = fs::read(file).unwrap_or_default();
+    if has_marks(&String::from_utf8_lossy(&text)) {
+        return Ok(Settled::HasMarks);
+    }
     let add = ["add", "-A", "--", name];
     Git::at(folder).literal().run(&add)?;
-    Ok(true)
+    Ok(Settled::Told)
 }
 
 pub fn take_a_side(root: &Path, path: &str, side: Side) -> Result<(), GitError> {

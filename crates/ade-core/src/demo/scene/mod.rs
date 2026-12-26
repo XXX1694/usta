@@ -6,6 +6,7 @@ mod crew;
 mod crowd;
 mod drawings;
 mod invoices;
+mod kinds;
 mod long;
 mod minute;
 mod minute_steps;
@@ -30,6 +31,7 @@ mod splits_crew;
 mod squad;
 mod teller;
 mod variants;
+mod visitors;
 mod why;
 
 use std::time::Duration;
@@ -100,6 +102,10 @@ pub enum Scene {
     Variants,
     VariantsHome,
     VariantsChosen,
+    Guest,
+    GuestPoor,
+    GuestAsks,
+    GuestStopped,
 }
 
 pub struct Staged {
@@ -114,7 +120,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 50] = [
+    pub const ALL: [Scene; 54] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::ChatSent,
@@ -165,6 +171,10 @@ impl Scene {
         Scene::Variants,
         Scene::VariantsHome,
         Scene::VariantsChosen,
+        Scene::Guest,
+        Scene::GuestPoor,
+        Scene::GuestAsks,
+        Scene::GuestStopped,
     ];
 
     pub fn name(self) -> &'static str {
@@ -219,71 +229,15 @@ impl Scene {
             Scene::Variants => "variants",
             Scene::VariantsHome => "variants-home",
             Scene::VariantsChosen => "variants-chosen",
+            Scene::Guest => "guest",
+            Scene::GuestPoor => "guest-poor",
+            Scene::GuestAsks => "guest-asks",
+            Scene::GuestStopped => "guest-stopped",
         }
     }
 
     pub fn named(name: &str) -> Option<Scene> {
         Scene::ALL.into_iter().find(|scene| scene.name() == name)
-    }
-
-    pub fn is_home(self) -> bool {
-        matches!(
-            self,
-            Scene::Home
-                | Scene::HomeAway
-                | Scene::Collide
-                | Scene::Queue
-                | Scene::Morning
-                | Scene::VariantsHome
-        )
-    }
-
-    pub fn has_a_collision(self) -> bool {
-        self == Scene::Collide
-    }
-
-    pub fn has_a_phone(self) -> bool {
-        matches!(self, Scene::Preview | Scene::PreviewPair | Scene::Phones)
-    }
-
-    pub fn has_a_team(self) -> bool {
-        matches!(
-            self,
-            Scene::Team | Scene::TeamOne | Scene::TeamNamed | Scene::TeamLong | Scene::TeamCrowd
-        )
-    }
-
-    pub fn is_after_an_absence(self) -> bool {
-        matches!(self, Scene::HomeAway | Scene::Morning)
-    }
-
-    fn has_points(self) -> bool {
-        matches!(self, Scene::Return | Scene::ReturnBusy)
-    }
-
-    pub fn seeks_when_it_broke(self) -> bool {
-        matches!(
-            self,
-            Scene::Broke | Scene::BrokeSeeks | Scene::BrokeFound | Scene::BrokeUnsteady
-        )
-    }
-
-    pub fn has_a_board(self) -> bool {
-        matches!(self, Scene::Board | Scene::BoardReport)
-    }
-
-    pub fn has_a_pr(self) -> bool {
-        matches!(
-            self,
-            Scene::PrFailed
-                | Scene::PrGreen
-                | Scene::PrTalk
-                | Scene::PrMerged
-                | Scene::PrForm
-                | Scene::PrMends
-                | Scene::PrStopped
-                | Scene::Road
-        )
     }
 
     pub fn held_at() -> DateTime<Utc> {
@@ -336,6 +290,10 @@ impl Scene {
             | Scene::PrMends
             | Scene::PrStopped
             | Scene::Looks => &rested::SENT,
+            Scene::Guest => &visitors::ABLE,
+            Scene::GuestPoor => &visitors::POOR,
+            Scene::GuestAsks => &visitors::ASKING,
+            Scene::GuestStopped => &visitors::STOPPED,
         }
     }
 

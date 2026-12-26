@@ -19,6 +19,7 @@ pub use self::appearance::{Density, LookChoice, TEXT_SIZES, TextSize};
 pub use self::hints::HintsSeen;
 pub use self::keys::OwnKeys;
 pub use self::written::NotUnderstood;
+use crate::guest::Guest;
 use crate::model::{Effort, ModelChoice};
 use crate::phone::PhoneAsks;
 use crate::session::PermissionMode;
@@ -90,6 +91,11 @@ pub struct Prefs {
     pub keys: OwnKeys,
     #[serde(deserialize_with = "known_or_usual")]
     pub hints: HintsSeen,
+    #[serde(
+        deserialize_with = "known_or_usual",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub own_agents: Vec<Guest>,
     #[serde(skip)]
     pub not_understood: NotUnderstood,
 }
@@ -140,6 +146,7 @@ impl Default for Prefs {
             tongue: None,
             keys: OwnKeys::default(),
             hints: HintsSeen::default(),
+            own_agents: Vec::new(),
             not_understood: NotUnderstood::default(),
         }
     }

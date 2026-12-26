@@ -81,6 +81,10 @@ impl Cockpit {
         cx.notify();
     }
 
+    pub(crate) fn is_walked(&self) -> bool {
+        !self.stand_ins.walks.is_empty()
+    }
+
     pub(crate) fn may_walk(&mut self, session: SessionId) {
         self.stand_ins.walks.insert(session);
     }
@@ -103,6 +107,7 @@ impl Cockpit {
 
     pub fn has_agent(&self, session: SessionId, cx: &App) -> bool {
         self.stand_ins.sessions.contains(&session)
+            || self.has_a_guest(session)
             || self.terminals.read(cx).running_agent(session, cx).is_some()
     }
 

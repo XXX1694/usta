@@ -4,8 +4,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use ade_core::{ProjectId, SessionId};
-use ade_project::gates::{self, FilesState};
+use ade_project::gates::{self, FilesState, Report};
 use ade_project::{Approvals, Gates};
+use ade_services::{Env, env_of_a_copy};
 use tokio::sync::mpsc::UnboundedSender;
 use tokio::task::{JoinHandle, JoinSet};
 
@@ -24,6 +25,13 @@ async fn files_of(folder: &Path) -> Option<FilesState> {
         true => FilesState::of(folder).await,
         false => None,
     }
+}
+
+async fn env_of(folder: &Path) -> Result<Env, String> {
+    let copy = folder.to_path_buf();
+    let read = tokio::task::spawn_blocking(move || env_of_a_copy(&copy));
+    let read = read.await.map_err(|error| error.to_string())?;
+    read.map_err(|error| error.to_string())
 }
 
 #[derive(Clone)]
@@ -110,10 +118,13 @@ impl Checks {
                 return tell(Step::Unchanged(plan));
             }
             let ordered = plan.starting_with(&memory.failed);
-            let report = gates::run(&shell, &folder, &ordered, |progress| {
-                tell(Step::Progress(progress))
-            })
-            .await;
+            let report = match env_of(&folder).await {
+                Ok(env) => {
+                    let told = |progress| tell(Step::Progress(progress));
+                    gates::run(&shell, &folder, &env, &ordered, told).await
+                }
+                Err(why) => Report::of_none_started(&ordered, &why),
+            };
             let is_still = report.passed() && files_of(&folder).await == before;
             let logs = memory.logs;
             let written = tokio::task::spawn_blocking(move || {

@@ -1,7 +1,7 @@
 use ade_core::asked::revealed;
 use ade_core::guard::Kind;
 use ade_core::strangers::Strangers;
-use ade_core::{Asked, EventId, PermissionDecision, Wish};
+use ade_core::{Asked, AskedKind, EventId, PermissionDecision, Wish};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -16,7 +16,7 @@ use gpui_kit::{
 use super::body::{body, count, noted_card};
 use super::rest::not_yet;
 use super::stated::{consequence, stated};
-use super::worded::{is_about_every_edit, lasting, note};
+use super::worded::{always, is_about_edits, note, rules};
 use super::{Held, moved, quiet, slip, title_line, waits};
 use crate::ids;
 use crate::motion::Reveal;
@@ -49,6 +49,7 @@ pub(crate) struct Face<'a> {
     pub detail: &'a str,
     pub wish: &'a Wish,
     pub in_auto: bool,
+    pub is_a_guest: bool,
     pub held: &'a Held,
     pub sent: bool,
     pub is_shown_elsewhere: bool,
@@ -61,6 +62,7 @@ pub(crate) struct Asks<'a> {
     pub tool: &'a str,
     pub asked: Option<&'a Asked>,
     pub is_final: bool,
+    pub is_a_guest: bool,
     pub leads: bool,
     pub sent: bool,
     pub says: bool,
@@ -73,6 +75,7 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
         tool,
         asked,
         is_final,
+        is_a_guest,
         leads,
         sent,
         says,
@@ -98,9 +101,13 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
             Some((PermissionDecision::AllowAcceptingEdits, accept))
         }
         false if is_final => None,
+        false if is_a_guest && asked.is_none_or(|asked| asked.always.is_empty()) => None,
         false => {
-            let label = always(asked);
-            let whole = asked.filter(|asked| asked.lasting.is_some());
+            let label = match is_a_guest {
+                true => say::guests::for_this_session().to_owned(),
+                false => always(asked),
+            };
+            let whole = asked.filter(|asked| is_a_guest || asked.lasting.is_some());
             let whole = whole.map(|asked| sentence(&rules(asked)));
             let spoken = whole.as_ref().map(|whole| format!("{label}. {whole}"));
             let always = button("always")
@@ -135,25 +142,6 @@ fn sentence(text: &str) -> String {
     let mut letters = text.chars();
     let first = letters.next().map(char::to_uppercase);
     first.into_iter().flatten().chain(letters).collect()
-}
-
-fn rules(asked: &Asked) -> String {
-    let rules = asked.always.iter().map(|rule| lasting(rule));
-    rules.collect::<Vec<_>>().join("; ")
-}
-
-pub(super) fn is_about_edits(asked: &Asked) -> bool {
-    matches!(asked.always.as_slice(), [only] if is_about_every_edit(only))
-}
-
-fn always(asked: Option<&Asked>) -> String {
-    if asked.is_some_and(is_about_edits) {
-        return say::cards::allow_edits().to_owned();
-    }
-    match asked.and_then(|asked| asked.lasting.as_deref()) {
-        Some(short) => say::cards::always_allow(lasting(short)),
-        None => say::cards::allow_always().to_owned(),
-    }
 }
 
 pub(crate) fn says(id: EventId, open: bool, sent: bool, cx: &App) -> Button {
@@ -229,6 +217,7 @@ pub(crate) fn face(
         detail,
         wish,
         in_auto,
+        is_a_guest,
         held,
         sent,
         is_shown_elsewhere,
@@ -267,9 +256,11 @@ pub(crate) fn face(
     let lasting = asked
         .filter(|asked| !in_terminal && !asked.always.is_empty() && asked.lasting.is_none())
         .filter(|asked| !held.is_final && !is_about_edits(asked))
+        .filter(|asked| !is_a_guest || asked.kind != AskedKind::Command)
         .map(|asked| {
             let name = match plan {
                 true => say::cards::approve_with_edits(),
+                false if is_a_guest => say::guests::for_this_session(),
                 false => say::cards::allow_always(),
             };
             let text = say::cards::what_it_does(name, rules(asked));

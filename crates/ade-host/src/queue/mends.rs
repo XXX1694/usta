@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use ade_core::forge::{Here, MendAsk, MendStand, Pr, Repair, Step, Try, WhyOff};
+use ade_core::forge::{AgentIs, Here, MendAsk, MendStand, Pr, Repair, Step, Try, WhyOff};
 use ade_core::{BusEvent, Lack, SessionId, Store, TaskSession, TraceEvent, TracePayload, time};
 use ade_forge::{Fall, Keeper, News, Place, falls_of};
 use chrono::{DateTime, TimeDelta, Utc};
@@ -12,6 +12,7 @@ use super::deliver::Delivered;
 use super::drive::{Drive, said};
 use super::said::takes_messages;
 
+mod agent;
 mod one;
 mod sends;
 
@@ -126,6 +127,7 @@ impl Drive {
             self.sessions.insert(id, Arc::new(session));
             let is_on = repair.why_off.is_none();
             self.mends.known.insert(id, Mend::of(repair));
+            self.recalls_the_last(id).await;
             if is_on {
                 self.follows_the_pr(id).await;
             }
@@ -142,6 +144,7 @@ impl Drive {
                     .unwrap_or_else(|| Repair::of(pr.clone()));
                 repair.is_asked_for_again();
                 self.mends.known.insert(id, Mend::of(repair));
+                self.recalls_the_last(id).await;
                 self.mends.looks_away(id);
                 self.follows_the_pr(id).await;
             }
@@ -197,7 +200,10 @@ impl Drive {
                 };
                 mend.is_reading = false;
                 match read {
-                    Ok(falls) => mend.falls = Some((head, falls)),
+                    Ok(falls) => {
+                        mend.logs_rest = None;
+                        mend.falls = Some((head, falls));
+                    }
                     Err(lack) => {
                         tracing::debug!(?lack, "a log waits to be read again");
                         let soon = time::now() + A_LOG_IS_ASKED_AGAIN;
@@ -205,7 +211,7 @@ impl Drive {
                             Lack::Limited { until } => until.unwrap_or(soon).max(soon),
                             _ => soon,
                         };
-                        mend.logs_rest_until = Some(until);
+                        mend.logs_rest = Some((head, until));
                     }
                 }
             }
@@ -276,7 +282,8 @@ impl Drive {
         }
         let terminal = self.agent_of(id);
         let seat = terminal.and_then(|terminal| self.desk.seat_of(&session, terminal));
-        let is_free = seat.is_some() && takes_messages(&session) && !self.is_at_a_task(id);
+        let may_hear = seat.is_some() && takes_messages(&session) && !self.is_at_a_task(id);
+        let is_at_work = terminal.is_some() && self.is_at_a_task(id);
         let plan_rests_until = self.plan_rests_until(now);
         self.reads_the_logs(&session, now);
         let Some(mend) = self.mends.known.get_mut(&id) else {
@@ -288,9 +295,12 @@ impl Drive {
         let here = Here {
             head: &tip.head,
             is_sent: tip.is_sent,
-            is_agent_there: terminal.is_some(),
-            is_agent_free: is_free && !mend.is_sending,
-            has_it_answered: mend.has_answered(&session, now),
+            agent: match is_at_work || mend.is_sending {
+                true => AgentIs::AtWork,
+                false => mend.agent_in(&session, terminal, now),
+            },
+            may_it_hear: may_hear && !mend.is_sending,
+            lacks_a_log: mend.lacks_a_log(),
             does_a_person_work: mend.begun_by_the_person_at.as_deref() == Some(&*pr.head),
             plan_rests_until,
         };

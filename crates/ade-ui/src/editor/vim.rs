@@ -3,14 +3,16 @@ mod keys;
 mod lights;
 mod steps;
 
+use std::collections::HashMap;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use ade_files::{Span, Spans};
 use ade_lsp::Lead;
 use ade_vim::{Ask, Did, Key, Mode, News, Scroll, View, Vim};
 use ade_words as say;
-use gpui_kit::component::input::{EditorState, RopeExt as _};
+use gpui_kit::component::input::{EditorState, Rope, RopeExt as _};
 use gpui_kit::{
     App, ClipboardItem, Context, Entity, Focusable as _, KeystrokeEvent, Subscription, Window,
 };
@@ -31,9 +33,17 @@ const A_TAB: &str = "\t";
 pub(in crate::editor) struct Pilot {
     vim: Vim,
     lit: Option<Lit>,
-    stops: Stops,
+    stops: HashMap<PathBuf, Stops>,
     left: Option<Left>,
     typed_in: Option<PathBuf>,
+    read: Option<Copied>,
+    own: Option<Spans>,
+}
+
+struct Copied {
+    path: PathBuf,
+    turn: u64,
+    text: Arc<str>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -44,7 +54,48 @@ struct Left {
     length: usize,
 }
 
+impl Pilot {
+    fn reads(&mut self, path: &Path, turn: u64, now: &Rope) -> Arc<str> {
+        let is_known = |known: &&Copied| {
+            known.path == path && known.turn == turn && known.text.len() == now.len()
+        };
+        if let Some(known) = self.read.as_ref().filter(is_known) {
+            return Arc::clone(&known.text);
+        }
+        let text: Arc<str> = now.to_string().into();
+        self.read = Some(Copied {
+            path: path.to_owned(),
+            turn,
+            text: Arc::clone(&text),
+        });
+        text
+    }
+
+    fn stops_in(&mut self, path: &Path) -> &mut Stops {
+        self.stops.entry(path.to_owned()).or_default()
+    }
+
+    fn is_carried(&mut self, path: &Path, edits: &Spans) {
+        let is_own = self.own.take_if(|own| own == edits).is_some();
+        if is_own || self.vim.mode() != Mode::Insert {
+            return;
+        }
+        if let Some(left) = self.left.as_mut().filter(|left| left.path == path) {
+            left.is_carried(edits);
+            self.vim.is_carried(|place| edits.carry(place));
+        }
+    }
+}
+
 impl Left {
+    fn is_carried(&mut self, edits: &Spans) {
+        let grown = |span: &Span| span.new.len().cast_signed() - span.old.len().cast_signed();
+        let grown: isize = edits.iter().map(grown).sum();
+        self.length = self.length.saturating_add_signed(grown);
+        self.cursor = edits.carry(self.cursor);
+        self.chosen = edits.carry(self.chosen.start)..edits.carry(self.chosen.end);
+    }
+
     fn has_only_typed(&self, now: &Self) -> bool {
         let moved = now.cursor.cast_signed() - self.cursor.cast_signed();
         let grown = now.length.cast_signed() - self.length.cast_signed();
@@ -137,6 +188,17 @@ impl CodePage {
         }
     }
 
+    pub(in crate::editor) fn hears_what_was_brought(
+        &mut self,
+        document: &Entity<Document>,
+        edits: &Spans,
+        cx: &App,
+    ) {
+        if let Some(pilot) = &mut self.pilot {
+            pilot.is_carried(document.read(cx).path(), edits);
+        }
+    }
+
     pub(in crate::editor) fn is_pressed_by_the_mouse(&mut self) {
         if let Some(pilot) = &mut self.pilot {
             pilot.typed_in = None;
@@ -172,14 +234,14 @@ impl CodePage {
         if !read.focus_handle(cx).is_focused(window) || read.is_composing() {
             return;
         }
-        let path = front.read(cx).path().to_owned();
+        let (path, turn) = (front.read(cx).path().to_owned(), front.read(cx).turn());
         let here = stands(read, &path);
         let before = read.text().clone();
-        let text = before.to_string();
         let (half, indent) = (half_a_page(read), unit_of(read));
         let Some(pilot) = &mut self.pilot else {
             return;
         };
+        let text = pilot.reads(&path, turn, &before);
         let typed_in = pilot.typed_in.take();
         let has_typed = pilot.vim.mode() == Mode::Insert
             && (typed_in.is_some_and(|typed_in| typed_in == path)
@@ -216,7 +278,7 @@ impl CodePage {
             return;
         }
         if !was_typing && (did.edit.is_some() || pilot.vim.mode() == Mode::Insert) {
-            pilot.stops.begins(before);
+            pilot.stops_in(&path).begins(before);
         }
         cx.stop_propagation();
         self.lets_the_agent_go(cx);
@@ -245,6 +307,9 @@ impl CodePage {
             && let Ok(edits) = Spans::new(vec![Span { old, new }], text)
         {
             document.update(cx, |document, cx| document.replaces(&edits, window, cx));
+            if let Some(pilot) = &mut self.pilot {
+                pilot.own = Some(edits).filter(|edits| !edits.is_empty());
+            }
         }
         let (cursor, chosen) = (did.cursor, did.selection);
         let is_back = chosen.as_ref().is_some_and(|chosen| chosen.start == cursor);

@@ -1,5 +1,6 @@
 mod doings;
 mod face;
+mod guests;
 mod stands;
 mod times;
 
@@ -42,7 +43,12 @@ impl SessionView {
         let stands = stands(self.cockpit.read(cx), session, cx)?;
         self.keep_the_minutes(session, cx);
         let trouble = session.trouble.as_ref();
-        let opens_itself = trouble.is_some_and(|trouble| trouble.cause == Cause::NotStarted);
+        let opens_itself = trouble.is_some_and(|trouble| {
+            matches!(
+                trouble.cause,
+                Cause::NotStarted | Cause::RanUnasked | Cause::RanAnother
+            )
+        });
         let is_turned = trouble.is_some_and(|trouble| self.notice.turned == Some(trouble.since));
         let is_open = opens_itself != is_turned;
         let written = !self.has_nothing_to_say(cx);

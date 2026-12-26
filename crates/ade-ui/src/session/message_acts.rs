@@ -1,4 +1,4 @@
-use ade_core::{EventId, TraceEvent};
+use ade_core::{Ability, EventId, TraceEvent};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TextSelection;
@@ -65,8 +65,8 @@ pub(super) fn beside_the_hour(
         return hour;
     }
     let is_led = view.is_led_to(event.id, window);
-    let takes_its_place = !view.sheet().annotated();
     let way_back = back::sign(view, event, is_led, cx);
+    let takes_its_place = !view.sheet().annotated() || way_back.is_some();
     let acts = [pencil(view, event.id, window, cx)];
     let acts = h_flex()
         .absolute()
@@ -115,13 +115,20 @@ pub(super) fn strip(
         .child(inline_icon(IconName::Pencil))
         .child(div().flex_1().min_w_0().truncate().child(told.clone()))
         .child(leaves);
+    let is_a_guest = view
+        .shown
+        .is_some_and(|session| view.cockpit.read(cx).is_a_guest(session));
+    let stays = match is_a_guest {
+        true => say::guests::it_remembers_the_earlier(),
+        false => say::editing::earlier_one_stays(),
+    };
     let earlier = (!is_the_last).then(|| {
         div()
             .id(ids::COMPOSER_CHANGING_EARLIER)
             .pb(space::S1)
             .type_note()
             .text_color(fill::idle(cx))
-            .child(say::editing::earlier_one_stays())
+            .child(stays)
             .test_support()
     });
     let strip = v_flex()
@@ -166,7 +173,8 @@ pub(super) fn menu(
         });
         let maker = view.clone();
         let piece = said.clone();
-        let ruled = Part::Rules.is_open().then(|| {
+        let is_kept = Part::Rules.is_open() && view.read(cx).shown_can(Ability::KeepsRules, cx);
+        let ruled = is_kept.then(|| {
             PopupMenuItem::new(say::rule::make_it_a_rule()).on_click(move |_, window, cx| {
                 maker.update(cx, |view, cx| {
                     view.makes_a_rule(message, &piece, window, cx)

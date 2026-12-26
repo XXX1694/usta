@@ -1,4 +1,4 @@
-use ade_core::{PhoneLink, PhoneNews, time};
+use ade_core::{Ability, PhoneLink, PhoneNews, time};
 
 use super::{HEARD_EVERY_MS, Live};
 use crate::agent::Agent;
@@ -8,7 +8,8 @@ const GONE_AFTER: u8 = 2;
 
 impl Live {
     pub(super) fn hears_the_phone(&mut self, event: &HookEvent) {
-        if !Agent::of(&event.common).is_main() {
+        let has_a_phone = self.session.can(Ability::LivesOnThePhone);
+        if !has_a_phone || !Agent::of(&event.common).is_main() {
             return;
         }
         if let HookKind::SessionStart { source } = &event.kind {

@@ -16,7 +16,7 @@ pub use issue::{Issue, IssueId, IssueLink};
 pub use mending::{MendAsk, MendStand, Mending};
 pub use plain::{LONGEST_NAME, Uncovered, named, plain, uncovered};
 pub use pr::{Commit, Gate, Joins, Pr, PrState, Review};
-pub use repair::{Fell, Here, MOST_TRIES, Repair, Step, Try, Wait, WhyOff};
+pub use repair::{AgentIs, Fell, Here, MOST_TRIES, Repair, Step, Try, Wait, WhyOff};
 pub use repo::{Kind, PrId, Repo};
 pub use rules::{Merging, Rules};
 pub use stands::{Proven, Stands};

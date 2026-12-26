@@ -98,6 +98,8 @@ fn the_chosen_tongue_is_spoken_from_the_start_and_can_be_let_go() {
     assert!(heard.told().iter().any(|line| line == "As in macOS"));
 }
 
+const NAME_OF_A_KEY: &str = "Tab";
+
 struct Stage {
     project: ProjectId,
     sessions: [SessionId; 2],
@@ -109,7 +111,7 @@ fn whole_sentences(here: usize) -> HashSet<&'static str> {
     let texts = ade_words::ALL.iter().filter(differs);
     let texts = texts.flat_map(|entry| entry.said[0].iter().copied());
     let has_letters = |text: &&str| text.chars().any(char::is_alphabetic);
-    let whole = texts.filter(|text| !text.contains('{'));
+    let whole = texts.filter(|text| !text.contains('{') && *text != NAME_OF_A_KEY);
     whole.filter(has_letters).collect()
 }
 

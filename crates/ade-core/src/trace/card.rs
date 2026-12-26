@@ -1,4 +1,4 @@
-use super::{REFUSED_BY_CLAUDE, Settled, TraceEvent, TracePayload};
+use super::{Settled, TraceEvent, TracePayload};
 
 impl TraceEvent {
     pub fn is_a_card(&self) -> bool {
@@ -49,15 +49,5 @@ impl TraceEvent {
     pub fn is_left_open(&self) -> bool {
         let is_a_request = matches!(self.payload, TracePayload::Permission { .. });
         self.awaits_user() || is_a_request && self.settled_by() == Some(Settled::Sent)
-    }
-
-    pub fn was_asked(&self) -> bool {
-        match &self.payload {
-            TracePayload::Permission { request_id, .. } => {
-                !request_id.starts_with(REFUSED_BY_CLAUDE)
-            }
-            TracePayload::Question { .. } => true,
-            _ => false,
-        }
     }
 }

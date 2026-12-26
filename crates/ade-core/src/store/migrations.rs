@@ -241,6 +241,7 @@ const MIGRATIONS: &[&str] = &[
     super::variants::TABLES,
     "ALTER TABLE sessions ADD COLUMN phone_wanted INTEGER;
     ALTER TABLE sessions ADD COLUMN phone_seen_at INTEGER;",
+    "ALTER TABLE sessions ADD COLUMN guest TEXT;",
 ];
 
 pub(super) fn supported_version() -> u32 {

@@ -1,4 +1,5 @@
 mod fields;
+mod guests;
 mod issue;
 mod issue_view;
 mod picks;
@@ -19,6 +20,7 @@ use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, FocusHandle, Focusable as _, Global, Subscription, Window};
 
+use self::guests::OwnAgent;
 use self::issue::Sighted;
 use self::picks::Picks;
 use self::place::usual_place;
@@ -66,6 +68,7 @@ pub struct NewSessionForm {
     waiting: Option<Coming>,
     hurried: Option<String>,
     every_choice: bool,
+    own: Option<OwnAgent>,
     mend_focus: FocusHandle,
     start_focus: FocusHandle,
     cancel_focus: FocusHandle,
@@ -229,6 +232,7 @@ impl NewSessionForm {
             waiting: None,
             hurried: None,
             every_choice: layout_memory::current(cx).every_choice,
+            own: None,
             mend_focus: cx.focus_handle(),
             start_focus: cx.focus_handle(),
             cancel_focus: cx.focus_handle(),
@@ -250,7 +254,7 @@ impl NewSessionForm {
     }
 
     pub fn choices(&self) -> Choices {
-        self.choices
+        self.choices.clone()
     }
 
     pub fn place(&self, cx: &App) -> Place {
@@ -325,6 +329,8 @@ impl NewSessionForm {
     fn confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.cancel_focus.is_focused(window) {
             self.cancel(window, cx);
+        } else if self.is_naming_another() {
+            self.add_another(window, cx);
         } else if self.mend_focus.is_focused(window) {
             self.mend(window, cx);
         } else {
@@ -340,14 +346,6 @@ impl NewSessionForm {
             return Some(self.task.focus_handle(cx));
         }
         self.can_start(cx).then(|| self.start_focus.clone())
-    }
-
-    fn leaves_the_task(&self, cx: &App) -> bool {
-        !self.takes_a_task() && !self.task.read(cx).value().trim().is_empty()
-    }
-
-    fn takes_a_task(&self) -> bool {
-        self.choices.agent == AgentKind::Claude
     }
 
     fn written_task(&self, cx: &App) -> Option<String> {
@@ -385,18 +383,8 @@ impl NewSessionForm {
         let ground = self.project.and_then(|project| view.ground_of(project));
         ground.is_some_and(|ground| match self.choices.agent {
             AgentKind::Claude => ground.keeps_usta_deaf(),
-            AgentKind::Codex | AgentKind::Shell => ground.is_out_of_reach(),
+            AgentKind::Codex | AgentKind::Shell | AgentKind::Acp => ground.is_out_of_reach(),
         })
-    }
-
-    fn mend(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(step) = self.in_the_way(cx).and_then(|told| told.step) {
-            self.cockpit
-                .update(cx, |cockpit, cx| cockpit.take_step(step, window, cx));
-        } else if let Some(mend) = self.fault(cx).and_then(|fault| fault.main) {
-            let cockpit = self.cockpit.clone();
-            window.defer(cx, move |window, cx| mend.run(&cockpit, window, cx));
-        }
     }
 
     fn show_every_choice(&mut self, every: bool, cx: &mut Context<Self>) {

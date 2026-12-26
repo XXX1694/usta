@@ -95,7 +95,8 @@ pub(in super::super) fn question(
     });
     let told_only: Vec<Div> = told_only.collect();
     let hover = fill::hover(cx);
-    let in_terminal = view.cockpit.read(cx).has_agent(session_id, cx);
+    let in_terminal = !view.cockpit.read(cx).is_a_guest(session_id)
+        && view.cockpit.read(cx).has_agent(session_id, cx);
     let skip = {
         let request_id = request_id.clone();
         cx.listener(move |this, click: &ClickEvent, window, cx| {

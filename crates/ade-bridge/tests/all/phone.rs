@@ -1,8 +1,8 @@
 use std::time::{Duration, Instant};
 
 use ade_core::{
-    AgentStatus, Asked, BusEvent, PermissionDecision, PhoneLink, PhoneNews, QuestionAnswer,
-    Settled, TraceEvent, TracePayload, UserReply,
+    AgentStatus, Asked, BusEvent, Guest, PermissionDecision, PhoneLink, PhoneNews, QuestionAnswer,
+    Settled, TaskSession, TraceEvent, TracePayload, UserReply,
 };
 use serde_json::{Value, json};
 
@@ -65,6 +65,26 @@ async fn a_shown_question_goes_to_the_phone_at_once_and_its_card_only_tells() {
         None,
         "nothing here answers it"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn another_agent_has_no_phone_so_its_question_is_held_here() {
+    let mut rig = rig().await;
+    shows_what_is_asked(&rig);
+    let guest = Guest::named("gemini", "Gemini CLI").always_asking(true);
+    let folder = rig.session.project_root.clone();
+    rig.session = TaskSession::new("Round the total", "", folder).with_guest(guest);
+    rig.bus.publish_session(rig.session.clone());
+    let prompt = json!({ "prompt": "Build it" });
+    let session = hears(&mut rig, "UserPromptSubmit", prompt, Some(ID)).await;
+    assert_eq!(session.phone.link, PhoneLink::Off);
+    let (request, card) = holds(&mut rig, bash("toolu_1", "make")).await;
+    a_moment().await;
+    assert!(!request.is_finished(), "it waits for the person here");
+    assert!(!card.waits_in_terminal() && !card.is_shown_elsewhere());
+    rig.allows(&card);
+    let (status, body) = request.await.unwrap();
+    assert!(status == 200 && body.contains("\"allow\""), "{body}");
 }
 
 #[tokio::test]

@@ -8,6 +8,7 @@ use gpui_kit::{Context, TestSupportExt, div};
 
 use super::page::CodePage;
 use crate::tokens::{Type, size, space};
+use crate::widgets::Idle as _;
 use crate::words::Words as _;
 use crate::{fill, ids};
 
@@ -32,8 +33,12 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
     let count = say::code::files_settled(merging.settled.len(), merging.files());
     let gives_up = Button::new(ids::MERGE_GIVE_UP)
         .label(say::code::give_up())
-        .tooltip(say::code::give_up_dots())
+        .tooltip(match has_an_agent_at_work {
+            true => say::code::when_the_agent_stops(),
+            false => say::code::give_up_dots(),
+        })
         .control(cx)
+        .idle(cx, rests)
         .on_click(cx.listener(move |page, _, window, cx| {
             page.asks_to_give_up_the_merge(session, window, cx);
         }));

@@ -9,7 +9,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Pixels, Role, SharedString, TestSupportExt};
 
 use super::head::file_place;
-use super::shelf::Shown;
+use super::shown::Shown;
 use crate::cockpit::GitView;
 use crate::figures::stat;
 use crate::fill;

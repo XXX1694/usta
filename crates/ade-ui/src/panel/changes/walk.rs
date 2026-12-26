@@ -4,7 +4,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, KeyDownEvent, Role, TestSupportExt, Window, div, px};
 
 use super::lines::{place_of, split_rows};
-use super::shelf::Shown;
+use super::shown::Shown;
 use crate::cockpit::GitAction;
 use crate::ids;
 use crate::panel::Panel;

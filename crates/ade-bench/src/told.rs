@@ -16,7 +16,7 @@ pub fn told(folder: &Path, command: &str) -> Result<()> {
     let plan = Gates::of([Check::new("check", command)]);
     let logs = std::env::temp_dir().join(format!("usta-told-{}", std::process::id()));
     let began = Instant::now();
-    let report = runtime.block_on(run("/bin/zsh", folder, &plan, |_| {}));
+    let report = runtime.block_on(run("/bin/zsh", folder, &[], &plan, |_| {}));
     let raw: usize = report.checked.iter().map(|it| it.output.len()).sum();
     let now = report.for_agent_keeping(Some(&logs)).unwrap_or_default();
     println!(

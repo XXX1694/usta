@@ -17,6 +17,7 @@ use crate::forge::{PrOther, PrStep, about_conflicts};
 use crate::panel::Panel;
 use crate::session_menu::end_and_put_away;
 use crate::shortcuts::FocusComposer;
+use crate::status::name_of;
 use crate::turning::Deed;
 use crate::words::Words as _;
 use crate::{fill, ids};
@@ -57,8 +58,9 @@ impl PrStep {
     }
 }
 
-fn called(agent: AgentKind) -> &'static str {
-    match agent {
+fn called(session: &TaskSession) -> &str {
+    match session.agent {
+        AgentKind::Acp => name_of(session),
         AgentKind::Codex => say::pr::codex(),
         _ => say::pr::claude(),
     }
@@ -108,7 +110,7 @@ impl Steps<'_> {
             Some(PrDeed::RunningAgain) => say::pr::starting_again().to_owned(),
             Some(PrDeed::Creating) => say::pr::opening().to_owned(),
             None if is_given => say::pr::in_the_field().to_owned(),
-            None => step.label(server, called(self.session.agent)),
+            None => step.label(server, called(self.session)),
         };
         if self.panel.is_merging_the_pr(session, cx) {
             return self.merging_word(leads, cx);
