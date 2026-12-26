@@ -72,6 +72,20 @@
 
 ### Changed
 
+- A session keeps "Ready" until its work is committed. A word of thanks after the work no longer turns the row into "Answered, no files changed".
+- In a low window the morning is shorter: the sentence takes one line, tasks that were checked, stopped or skipped fold into "3 more", and the question with its answers fits below. A commit with a private file says so in the row at every width.
+- The status bar speaks of checks once: while a PR has checks of its own, the PR tells them. "Not checked" no longer stands beside "tests passed".
+- The usage in the status bar is named: "Limit: 5h 41% · week 18%".
+- Steps of a working session have a number beside their lines, and a session that has just begun says "now".
+- "Review" on Home stands at the edge of the row, where "Answer" stands.
+- A permission under the score of a team stands right below the last agent, not at the bottom of the window.
+- In a small window an empty Changes panel is folded and comes with the first change. Open or close it yourself and it stays as you left it.
+- The phone in Preview is larger in a small window: the state and the buttons stand in one row, the check shows its last three steps.
+- The window of a return says first what will be deleted, then what will be restored, and fits a small window without scrolling.
+- A new session has a field of three lines for the task. A new task shows the sign of the project and the choices of the agent in one line, as a new session does.
+- Search names a return by the words of your message.
+- Clearer words for a check of a task, for the weight of rules in Knowledge, for the lead and the device tools in Settings, and for Docker.
+- A long chat scrolls and redraws lighter: the button that keeps a decision is made for the answer under the pointer only.
 - ⌘⇧F searches the text of the project. It used to open the palette.
 - The bar at the bottom shows the language server with its errors and the place of the cursor while the code is in front.
 - Copies of the history from before an update are deleted after 30 days. When a session or a project is deleted, the older copies go at once, only the one from before the last update stays for its 30 days.
