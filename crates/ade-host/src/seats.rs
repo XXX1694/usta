@@ -350,6 +350,12 @@ impl Seats {
         self.everyone().iter().map(|seat| seat.seen()).collect()
     }
 
+    pub(crate) fn agents_of(&self, session: SessionId) -> Vec<TerminalId> {
+        let live = self.live().into_iter();
+        let own = live.filter(|it| it.session == Some(session) && is_an_agent(&it.about));
+        own.map(|seat| seat.terminal).collect()
+    }
+
     pub(crate) fn has_lost_its_agent(&self, session: SessionId) -> bool {
         let seen = self.seen().into_iter();
         let agents = seen.filter(|it| it.session == Some(session) && is_an_agent(&it.about));

@@ -109,15 +109,13 @@ impl Cockpit {
     }
 
     pub(super) fn yard(&self, project: ProjectId) -> Option<Yard> {
+        let held = u8::try_from(self.state.ways().hold_in(project)).unwrap_or(u8::MAX);
+        let own = self.setup(project);
+        let own = own.map_or(ade_project::DEFAULT_SLOTS, |it| it.config.worktrees.slots);
         Some(Yard {
             root: self.state.project(project)?.root.clone(),
             home: self.slots.home.clone()?,
-            limit: self
-                .setup(project)
-                .map_or(ade_project::DEFAULT_SLOTS, |setup| {
-                    setup.config.worktrees.slots
-                })
-                .min(ade_git::MOST_FOR_A_PERSON),
+            limit: own.min(ade_git::MOST_FOR_A_PERSON).saturating_add(held),
             hooks: self.hooks.clone(),
             ports: self.lender(),
             bases: self.own_bases(project),

@@ -13,6 +13,8 @@ pub struct Kept {
     #[serde(default)]
     pub branch: Option<String>,
     #[serde(default)]
+    pub made_its_branch: bool,
+    #[serde(default)]
     pub head: Option<String>,
     pub leaves_at: DateTime<Utc>,
 }
@@ -40,12 +42,13 @@ pub enum Folder {
     Here,
     Stays(WhyStays),
     Gone(DateTime<Utc>),
+    ComesBack(DateTime<Utc>),
     NotBack(DateTime<Utc>),
     WithThePerson,
 }
 
 impl Folder {
     pub fn is_gone(&self) -> bool {
-        matches!(self, Self::Gone(_) | Self::NotBack(_))
+        matches!(self, Self::Gone(_) | Self::ComesBack(_) | Self::NotBack(_))
     }
 }

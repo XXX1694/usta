@@ -1,6 +1,6 @@
 use std::fs;
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::checkpoint::{Checkpoints, Keepsake};
 use crate::error::GitError;
@@ -89,6 +89,65 @@ pub fn forget_branch(project: &Path, branch: &str, head: &str) -> Result<bool, G
 const KEPT_BRANCH: &str = "task/kept";
 
 impl Pool {
+    fn keepsake_of(
+        &self,
+        (index, path): (u8, &Path),
+        holder: &str,
+        rests_on: &str,
+    ) -> Result<Keepsake, GitError> {
+        let lease = lease::read(&self.lease_path(index))?;
+        let made = lease.filter(|lease| lease.made_its_branch);
+        let points = Checkpoints::of(path, holder)?;
+        let mut kept = points.keep_for_long(&self.repo, rests_on)?;
+        kept.made_its_branch = made.is_some_and(|made| kept.branch == Some(made.branch));
+        Ok(kept)
+    }
+
+    pub fn keeps_for_long(
+        &self,
+        holder: &str,
+        rests_on: &str,
+    ) -> Result<Option<Keepsake>, GitError> {
+        let _guard = self.lock()?;
+        let Some(index) = self.held_by(holder)? else {
+            return Ok(None);
+        };
+        let path = self.existing(index)?;
+        self.keepsake_of((index, &path), holder, rests_on).map(Some)
+    }
+
+    pub fn brings_back(
+        &self,
+        holder: &str,
+        kept: &Keepsake,
+        base: &str,
+        seed: &[String],
+    ) -> Result<(u8, PathBuf), GitError> {
+        let known = self.copy_of(holder)?;
+        let is_new = known.is_none();
+        let (index, path) = match known {
+            Some(known) => known,
+            None => {
+                let branch = kept.branch.as_deref().ok_or(GitError::Detached)?;
+                let slot = self.acquire(holder, branch, base, seed)?;
+                (slot.index, slot.path)
+            }
+        };
+        Checkpoints::returns(&self.repo, holder, kept, (&path, is_new))?;
+        Ok((index, path))
+    }
+
+    pub fn needs_no_keepsake(&self, holder: &str, kept: &Keepsake) -> Result<bool, GitError> {
+        let Some((_, path)) = self.copy_of(holder)? else {
+            return Ok(false);
+        };
+        let is_the_same = Checkpoints::of(&path, holder)?.print()? == kept.print;
+        if is_the_same {
+            Checkpoints::forget_keepsakes(&self.repo, holder)?;
+        }
+        Ok(is_the_same)
+    }
+
     pub fn takes_away(
         &self,
         index: u8,
@@ -103,14 +162,15 @@ impl Pool {
         if !is_its_own || somebody_stands_in(&path) {
             return Err(GitError::SlotTaken(index));
         }
-        if has_loose_commits(&path)? {
+        let had_loose_commits = has_loose_commits(&path)?;
+        if had_loose_commits {
             let branch = snapshot::free_branch(&self.repo, KEPT_BRANCH)?;
             Git::at(&path).run(&["switch", "--quiet", "-c", &branch])?;
         }
         self.takes_its_own_away(index, &path)?;
         leave(&path);
-        let points = Checkpoints::of(&path, holder)?;
-        let mut kept = points.keep_for_long(&self.repo, rests_on)?;
+        let mut kept = self.keepsake_of((index, &path), holder, rests_on)?;
+        kept.made_its_branch |= had_loose_commits;
         let own = self.sieve(index, &path).finds()?;
         if !own.is_empty() || !kept.left_out.is_empty() {
             let place = self.place_for(&path)?;
@@ -153,6 +213,7 @@ impl Pool {
         if own.is_empty() {
             return Ok(None);
         }
+        self.equip(index, path, &[])?;
         let named = own.found.into_iter().take(MOST_NAMED);
         Ok(Some(StaysFor::OwnFiles(named.map(|it| it.path).collect())))
     }

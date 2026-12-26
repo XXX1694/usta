@@ -9,18 +9,18 @@ use ade_git::{Checkpoints, CommitId, Holders, Keepsake, Pool, Retired, Slot, Sta
 
 use crate::support::{self, Repo};
 
-const LOSER: &str = "session-a";
+pub const LOSER: &str = "session-a";
 const TOO_LARGE: u64 = 40 * 1024 * 1024;
 
-struct Lost {
-    repo: Repo,
-    pool: Pool,
-    slot: Slot,
-    base: String,
+pub struct Lost {
+    pub repo: Repo,
+    pub pool: Pool,
+    pub slot: Slot,
+    pub base: String,
 }
 
 impl Lost {
-    fn after(work: impl Fn(&Path)) -> Self {
+    pub fn after(work: impl Fn(&Path)) -> Self {
         let repo = Repo::new();
         repo.write(".gitignore", "*.db\ntarget/\n");
         repo.write("shared.txt", "base\n");
@@ -44,18 +44,23 @@ impl Lost {
         }
     }
 
-    fn is_kept(&self) -> Keepsake {
-        let points = Checkpoints::of(&self.slot.path, LOSER).unwrap();
-        points.keep_for_long(&self.repo.root, &self.base).unwrap()
+    pub fn is_kept(&self) -> Keepsake {
+        let kept = self.pool.keeps_for_long(LOSER, &self.base).unwrap();
+        kept.expect("it has a copy")
     }
 
-    fn retires(&self, kept: &Keepsake) -> Retired {
+    pub fn retires(&self, kept: &Keepsake) -> Retired {
         self.pool
             .retire(self.slot.index, LOSER, kept, |_| {})
             .unwrap()
     }
 
-    fn stays_for(&self, kept: &Keepsake, why: StaysFor) {
+    pub fn brings_back(&self, kept: &Keepsake) -> PathBuf {
+        let back = self.pool.brings_back(LOSER, kept, &self.base, &[]);
+        back.unwrap().1
+    }
+
+    pub fn stays_for(&self, kept: &Keepsake, why: StaysFor) {
         assert_eq!(self.retires(kept), Retired::Stays(why));
         assert!(self.slot.path.is_dir(), "the folder is there");
     }
@@ -74,7 +79,7 @@ fn read_in(folder: &Path, file: &str) -> String {
     fs::read_to_string(folder.join(file)).unwrap()
 }
 
-fn everything_in(root: &Path) -> BTreeMap<String, (u32, Vec<u8>)> {
+pub fn everything_in(root: &Path) -> BTreeMap<String, (u32, Vec<u8>)> {
     let mut found = BTreeMap::new();
     let mut open = vec![root.to_path_buf()];
     while let Some(folder) = open.pop() {
@@ -103,7 +108,7 @@ fn everything_in(root: &Path) -> BTreeMap<String, (u32, Vec<u8>)> {
     found
 }
 
-fn an_hour_of_work(copy: &Path) {
+pub fn an_hour_of_work(copy: &Path) {
     support::write(copy, "shared.txt", b"changed\n");
     support::write(copy, "new/имя с пробелом.txt", b"brand new\n");
     support::write(copy, "bytes.bin", &[0, 159, 146, 150]);
