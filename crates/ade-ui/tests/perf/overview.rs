@@ -18,7 +18,9 @@ const STATUSES: [AgentStatus; 4] = [
     AgentStatus::Idle,
 ];
 
-fn overview(cx: &mut TestAppContext) -> (Entity<Shell>, Vec<TaskSession>, &mut VisualTestContext) {
+pub(super) fn overview(
+    cx: &mut TestAppContext,
+) -> (Entity<Shell>, Vec<TaskSession>, &mut VisualTestContext) {
     let (shell, cx) = open(cx, None);
     let mut events = Vec::new();
     let mut sessions = Vec::new();
@@ -57,7 +59,7 @@ fn talked(session: &TaskSession) -> Vec<BusEvent> {
         .collect()
 }
 
-fn updates(
+pub(super) fn updates(
     name: &'static str,
     (shell, sessions): (&Entity<Shell>, &[TaskSession]),
     cx: &mut VisualTestContext,

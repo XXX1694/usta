@@ -5,12 +5,14 @@ use ade_ui::closed::{as_in_a_release, as_opened};
 use ade_ui::ids;
 use gpui_kit::{Entity, Modifiers, TestAppContext, VisualTestContext, point, px};
 
+use super::overview::{overview, updates};
 use super::{FRAMES, Frames, steps, wheel, within_budget};
 use crate::support::pointer::bounds;
 use crate::support::{cockpit, feed, open, open_session, project, session, trace};
 
 const REQUESTS: usize = 60;
 const STEPS_OF_A_REQUEST: usize = 40;
+const ON_HOME: usize = 10;
 
 fn asked(of: &TaskSession, number: usize) -> BusEvent {
     let text = format!("Take the total of step {number} out of the summary");
@@ -93,4 +95,38 @@ fn leads(cx: &mut TestAppContext) {
         });
     }
     within_budget(frames.report(), "a hand on the line");
+}
+
+fn measures_home(name: &'static str, has_a_line: bool, cx: &mut TestAppContext) {
+    let (shell, sessions, cx) = overview(cx);
+    for session in &sessions {
+        for number in 0..ON_HOME {
+            let mut turn = vec![asked(session, number)];
+            turn.extend(steps(
+                session,
+                number * STEPS_OF_A_REQUEST,
+                STEPS_OF_A_REQUEST,
+            ));
+            feed(&shell, cx, turn);
+        }
+    }
+    let lined = sessions.iter().filter(|session| {
+        let place = bounds(cx, ids::line_on_home(session.id));
+        place.is_some()
+    });
+    assert_eq!(lined.count() > 0, has_a_line);
+    let home = updates(name, (&shell, &sessions), cx);
+    within_budget(home.report(), "a home of talks with ten requests");
+}
+
+#[gpui_kit::test]
+#[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
+fn a_home_with_its_lines_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
+    as_opened(|| measures_home("line_home", true, cx));
+}
+
+#[gpui_kit::test]
+#[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
+fn a_home_without_its_lines_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
+    as_in_a_release(|| measures_home("no_line_home", false, cx));
 }
