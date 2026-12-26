@@ -202,6 +202,38 @@ mod tests {
         }
     }
 
+    fn found(text: &str) -> Opened {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("cart.rs");
+        std::fs::write(&file, text).unwrap();
+        match ade_files::open(&file) {
+            Ok(ade_files::Found::Text(opened)) => opened,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_text_older_than_the_conflict_first_takes_in_what_git_joined() {
+        let marked = found(FILE);
+        let parting = Parting::of(FILE).unwrap();
+        let older = "zero\nTWO\nthree\nseven\n";
+        let road = parting.road(None, (older, &Basis::found(&found(older))), &marked);
+        let Road::Nearer { from, mine } = road else {
+            panic!("it does not stand in the conflict yet");
+        };
+        assert_eq!((&*from.text, &*mine.text), (older, &*parting.ours));
+        let road = parting.road(None, (&mine.text, &Basis::found(&mine)), &marked);
+        let Road::Here(basis) = road else {
+            panic!("it stands in the conflict now");
+        };
+        assert_eq!(basis.text, parting.base);
+        let mut chosen = basis;
+        chosen.text = parting.theirs.clone();
+        let road = parting.road(None, (&parting.ours, &chosen), &marked);
+        let is_kept = matches!(road, Road::Here(basis) if basis.text == parting.theirs);
+        assert!(is_kept, "what was chosen before a restart stays");
+    }
+
     #[test]
     fn a_place_that_is_left_is_known_among_all_of_them() {
         let parting = Parting::of(FILE).unwrap();
