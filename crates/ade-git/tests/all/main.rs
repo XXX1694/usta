@@ -50,6 +50,7 @@ mod revert;
 mod revert_shelf;
 mod revert_staged;
 mod secrets_of;
+mod sent_nowhere;
 mod snapshot;
 mod staged;
 mod strange_config;

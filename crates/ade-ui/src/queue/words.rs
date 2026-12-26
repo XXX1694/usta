@@ -6,7 +6,7 @@ use ade_words::{self as say, Told};
 use chrono::{DateTime, Utc};
 
 use crate::cockpit::Queued;
-use crate::trouble::{reset_time, told};
+use crate::trouble::{comes_at, reset_time, told};
 
 const LONGEST_NAME: usize = 40;
 const TESTS: &str = "tests";
@@ -47,9 +47,9 @@ fn reason_at(task: &QueuedTask, queued: &Queued, now: DateTime<Utc>) -> String {
     match why {
         QueueReason::Places => places(task, queued).to_owned(),
         QueueReason::AfterTask(id) => after(task, *id, queued),
-        QueueReason::AfterTime(at) => say::queue::at_time(reset_time(*at, now)),
+        QueueReason::AfterTime(at) => say::queue::at_time(comes_at(*at, now)),
         QueueReason::Late => match task.after {
-            TaskAfter::Time(at) => say::queue::late(reset_time(at, now)),
+            TaskAfter::Time(at) => say::queue::late(comes_at(at, now)),
             TaskAfter::Now | TaskAfter::Task(..) => say::queue::late_somehow().to_owned(),
         },
         QueueReason::FiveHour | QueueReason::Weekly | QueueReason::Unnamed => {
@@ -58,8 +58,8 @@ fn reason_at(task: &QueuedTask, queued: &Queued, now: DateTime<Utc>) -> String {
                 None => say::queue::after_the_limit().to_owned(),
             }
         }
-        QueueReason::Model(model) => match goes_on(task, now) {
-            Some(at) => say::queue::model_limit_at(model, at),
+        QueueReason::Model(model) => match task.continue_at {
+            Some(at) => say::queue::model_limit_at(model, reset_time(at, now)),
             None => say::queue::model_limit(model),
         },
         QueueReason::Reserve if task.step == QueueStep::Limited => match goes_on(task, now) {
@@ -80,7 +80,7 @@ fn reason_at(task: &QueuedTask, queued: &Queued, now: DateTime<Utc>) -> String {
             )
         }
         QueueReason::Missed(times) | QueueReason::StillGoes(times) => {
-            let at = task.call.map(|call| reset_time(call.due, now));
+            let at = task.call.map(|call| comes_at(call.due, now));
             let at = at.unwrap_or_default();
             match (why, *times) {
                 (QueueReason::Missed(_), ..=1) => say::queue::missed(at),
@@ -184,7 +184,7 @@ fn after(task: &QueuedTask, id: QueueTaskId, queued: &Queued) -> String {
 }
 
 fn goes_on(task: &QueuedTask, now: DateTime<Utc>) -> Option<String> {
-    task.continue_at.map(|at| reset_time(at, now))
+    task.continue_at.map(|at| comes_at(at, now))
 }
 
 #[cfg(test)]
@@ -292,7 +292,7 @@ mod tests {
             (
                 AfterRule::Good,
                 "after “Trip export” works out",
-                "если выйдет «Trip export»",
+                "если получится «Trip export»",
             ),
             (
                 AfterRule::Any,

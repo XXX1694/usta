@@ -2,16 +2,61 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use ade_core::SessionId;
+use ade_git::{ChangeKind, GitError};
 use ade_project::{CONFIG_FILE, OwnConfigs};
 use gpui_kit::{AppContext as _, Context};
 
+use super::GitView;
 use crate::cockpit::Cockpit;
 
 fn is_a_config(path: &str) -> bool {
     Path::new(path).ends_with(CONFIG_FILE)
 }
 
+impl GitView {
+    pub fn set_aside(&self) -> Option<&str> {
+        let is_listed = |path: &str| self.files.iter().any(|file| file.path == path);
+        let mut known = self.snapshot.files.iter().map(|file| file.path.as_str());
+        known.find(|path| is_a_config(path) && !is_listed(path))
+    }
+
+    fn without_the_configs_of(mut self, own: &OwnConfigs) -> Self {
+        let root = self.snapshot.root.clone();
+        self.files.retain(|file| {
+            let is_new = file.kind == ChangeKind::Untracked && !file.staged;
+            !(is_new && is_a_config(&file.path) && own.wrote(&root.join(&file.path)))
+        });
+        self
+    }
+}
+
 impl Cockpit {
+    fn configs_to_set_aside(&self, root: &Path) -> Option<OwnConfigs> {
+        let home = self.home()?;
+        (!self.gits.along.contains(root)).then(|| OwnConfigs::at(&home))
+    }
+
+    pub(super) fn reading_of(
+        &self,
+        root: &Path,
+    ) -> impl FnOnce() -> Result<GitView, GitError> + Send + use<> {
+        let (folder, own) = (root.to_owned(), self.configs_to_set_aside(root));
+        move || {
+            let view = GitView::read(&folder)?;
+            Ok(match own {
+                Some(own) => view.without_the_configs_of(&own),
+                None => view,
+            })
+        }
+    }
+
+    pub fn takes_the_config_along(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        if let Some(root) = self.git_root_of(session) {
+            self.gits.along.insert(root.clone());
+            self.refresh_git(&root, cx);
+        }
+    }
+
     pub fn was_written_by_usta(&self, session: SessionId, path: &str) -> bool {
         let session = self.state.session(session).filter(|_| is_a_config(path));
         let view = session.and_then(|session| self.git_of(session));

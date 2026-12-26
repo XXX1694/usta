@@ -41,6 +41,15 @@ fn proven(tally: &Tally) -> Proven {
 }
 
 impl Pr {
+    pub fn before_new_checks(&self) -> Self {
+        Self {
+            joins: Joins::Unknown,
+            gate: Gate::Unknown,
+            checks: Vec::new(),
+            ..self.clone()
+        }
+    }
+
     fn names_of(&self, outcome: &Outcome) -> Vec<String> {
         let such = self.checks.iter().filter(|it| it.outcome == *outcome);
         such.map(|check| check.name.clone()).collect()

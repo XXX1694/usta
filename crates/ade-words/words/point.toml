@@ -15,8 +15,8 @@ en = "No live screen to point at"
 ru = "Нет живого экрана, на который можно указать"
 
 [click_what_you_mean]
-en = "Click what you mean, Esc leaves"
-ru = "Щёлкните по элементу, Esc — выйти"
+en = "Click what you mean"
+ru = "Щёлкните по элементу"
 
 [reading_the_screen]
 en = "Reading the screen"

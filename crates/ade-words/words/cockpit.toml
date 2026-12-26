@@ -140,11 +140,11 @@ ru = "Правки отменены"
 
 [pushed]
 en = "Pushed"
-ru = "Запушено"
+ru = "Отправлено"
 
 [pushed_open_pull_request]
 en = "Pushed. Open the pull request on your git host."
-ru = "Запушено. Откройте pull request на своём git-сервере."
+ru = "Отправлено. Откройте pull request на своём git-сервере."
 
 [run_commands_in_ade]
 en = "The run commands in .ade/config.toml changed while you were looking. Read them again."

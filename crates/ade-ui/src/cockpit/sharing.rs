@@ -146,7 +146,7 @@ impl Sharing {
     }
 }
 
-pub(super) fn left_its_copy(session: &TaskSession) -> bool {
+fn left_its_copy(session: &TaskSession) -> bool {
     session.was_let_go() && session.slot.is_some()
 }
 
@@ -251,6 +251,11 @@ impl Cockpit {
             .iter()
             .filter(|session| is_at_it(session) && session.project_root == *root)
             .max_by_key(|session| session.updated_at)
+    }
+
+    pub(super) fn shows_git_of(&self, session: &TaskSession) -> bool {
+        let is_there = session.is_active() || left_its_copy(session);
+        (is_there || self.is_in_use(session.id)) && !self.left_its_worktree(session)
     }
 
     pub(super) fn has_its_own_changes(&self, session: &TaskSession) -> bool {

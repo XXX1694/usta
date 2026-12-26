@@ -22,6 +22,7 @@ pub enum Stage {
 pub enum Deed {
     Commit,
     Push,
+    PushToGitHub,
     OpenPr,
     Get,
     Merge,
@@ -34,10 +35,18 @@ impl Deed {
     pub const GET: Self = Self::Get;
     pub const MERGE: Self = Self::Merge;
 
+    pub fn sending(to_github: bool) -> Self {
+        match to_github {
+            true => Self::PushToGitHub,
+            false => Self::Push,
+        }
+    }
+
     pub fn word(self, stage: Stage) -> &'static str {
         match (stage, self) {
             (Stage::Rests, Self::Commit) => say::acts::commit(),
             (Stage::Rests, Self::Push) => say::acts::push(),
+            (Stage::Rests, Self::PushToGitHub) => say::acts::push_to_github(),
             (Stage::Rests, Self::OpenPr) => say::acts::open_pr(),
             (Stage::Rests, Self::Get) => say::acts::get_them(),
             (Stage::Rests, Self::Merge) => say::acts::merge(),

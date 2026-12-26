@@ -3,6 +3,7 @@ use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, SharedString, TestSupportExt, Window, div};
 
+use super::offered::{Said, said};
 use super::perform;
 use super::told::Act;
 use super::update::update;
@@ -28,7 +29,7 @@ pub(crate) fn puts_off(cx: &mut App) {
 }
 
 pub(crate) fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
-    let Some((name, told)) = super::offered::said(cockpit, cx) else {
+    let Some(Said { name, spoken, told }) = said(cockpit, cx) else {
         return;
     };
     let why = told.why.map(SharedString::from);
@@ -47,7 +48,10 @@ pub(crate) fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App)
         _ => act.label(),
     };
     let proposal = Proposal {
-        title: name,
+        title: match act {
+            Act::Restart => spoken.into(),
+            _ => name.into(),
+        },
         answer,
         other: match is_repaired_first {
             true => Act::Retry.label(),

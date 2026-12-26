@@ -7,3 +7,9 @@
 0.7.0|en|Agents work at night
 0.7.0|ru|Агенты работают ночью
 0.7.0|kk|Агенттер түнде істейді
+0.8.0|en|Code inside Usta
+0.8.0|ru|Код внутри Usta
+0.8.0|kk|Код Usta ішінде
+0.9.0|en|Everything in one pass
+0.9.0|ru|Разбор одним проходом
+0.9.0|kk|Бәрін қатарынан шешу

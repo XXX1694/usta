@@ -24,3 +24,7 @@ day = "{day} {month}"
 at_clock_tomorrow = "ертең {clock}"
 at_clock_on_weekday = { monday = "дүйсенбіде {clock}", tuesday = "сейсенбіде {clock}", wednesday = "сәрсенбіде {clock}", thursday = "бейсенбіде {clock}", friday = "жұмада {clock}", saturday = "сенбіде {clock}", sunday = "жексенбіде {clock}" }
 at_clock_on_day = "{day}, {clock}"
+comes_at_clock = "{clock}"
+comes_tomorrow = "ертең {clock}"
+comes_on_weekday = { monday = "дүйсенбіде {clock}", tuesday = "сейсенбіде {clock}", wednesday = "сәрсенбіде {clock}", thursday = "бейсенбіде {clock}", friday = "жұмада {clock}", saturday = "сенбіде {clock}", sunday = "жексенбіде {clock}" }
+comes_on_day = "{day}, {clock}"

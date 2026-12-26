@@ -1,7 +1,7 @@
+use ade_core::stays_here::{names_a_sign_in, stays_here};
 use ade_core::{RowKind, SessionId, TaskSession, TimelineItem, TraceEvent, TracePayload, enclosed};
 
 use super::GitView;
-use super::stays_here::{names_a_sign_in, stays_here};
 use crate::cockpit::Cockpit;
 use crate::cockpit::state::rests;
 

@@ -71,7 +71,10 @@ fn after_a_commit_stands_what_was_made_and_the_next_step(cx: &mut TestAppContext
         assert!(is_drawn(cx, words), "{words}");
     }
     live_for(Duration::from_secs(2), cx);
-    assert_eq!(label(cx, ids::CHANGES_OPEN_PR).as_deref(), Some("Push"));
+    assert_eq!(
+        label(cx, ids::CHANGES_OPEN_PR).as_deref(),
+        Some("Push to GitHub")
+    );
     wait_until(cx, "the tree of commits to show it too", |cx| {
         let top = history(&shell, cx).and_then(|tree| Some(tree.commit(0)?.subject.clone()));
         top.as_deref() == Some("Reword the notes")

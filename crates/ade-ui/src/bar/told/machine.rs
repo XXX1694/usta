@@ -111,7 +111,14 @@ pub(super) fn version(here: &str, offered: Option<&Offered>) -> Cell {
         return Cell::new(What::Version, vec![Run::quiet(here)], &*name).tells([name.clone()]);
     };
     let said = |text: &str| vec![Run::bright(text).signed(Sign::Feather)];
-    let cell = Cell::new(What::Version, said(&offered.text), &*offered.spoken);
+    let whole = match &offered.lead {
+        Some(lead) => {
+            let lead = Run::quiet(lead).signed(Sign::Feather);
+            vec![lead, Run::bright(&offered.text)]
+        }
+        None => said(&offered.text),
+    };
+    let cell = Cell::new(What::Version, whole, &*offered.spoken);
     let cell = match &offered.shorter {
         Some(shorter) => cell.shorter(Turn::LongWords, said(shorter)),
         None => cell,

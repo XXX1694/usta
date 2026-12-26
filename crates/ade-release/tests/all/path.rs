@@ -1,5 +1,6 @@
 use std::fs;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 
@@ -117,4 +118,50 @@ fn a_file_that_was_changed_later_is_noticed_before_it_is_opened() {
     assert!(!is_whole(&image));
     fs::remove_file(&image).unwrap();
     assert!(!is_whole(&image));
+}
+
+#[test]
+fn a_download_that_minds_the_network_neither_starts_nor_goes_on_over_a_dear_one() {
+    let bytes = image_with(&App::default());
+    let offer = offer(&bytes, 31);
+    let page = Page::with(Serves {
+        bytes: bytes.clone(),
+        waits: Some(Duration::from_millis(100)),
+        ..Serves::default()
+    });
+    let folder = tempfile::tempdir().unwrap();
+    let is_free = Arc::new(AtomicBool::new(false));
+    let minding = || {
+        let is_free = Arc::clone(&is_free);
+        Going::only_while(move || is_free.load(Ordering::SeqCst))
+    };
+    let get = |going: &Going| fetch(&page.web, &offer, folder.path(), going);
+    assert_eq!(get(&minding()), Err(Fault::Cancelled));
+    assert!(page.asked().is_empty(), "not a byte");
+
+    is_free.store(true, Ordering::SeqCst);
+    let going = minding();
+    thread::scope(|scope| {
+        let comes = scope.spawn(|| get(&going));
+        while going.percent() < 20 {
+            assert!(!comes.is_finished());
+            thread::sleep(Duration::from_millis(10));
+        }
+        is_free.store(false, Ordering::SeqCst);
+        assert_eq!(comes.join().unwrap(), Err(Fault::Cancelled));
+    });
+
+    is_free.store(true, Ordering::SeqCst);
+    page.changes(|serves| serves.waits = None);
+    let image = get(&minding()).unwrap();
+    assert_eq!(fs::read(&image).unwrap(), bytes);
+    let asked = page.asked();
+    assert!(
+        asked.last().unwrap().ends_with('-'),
+        "it goes on: {asked:?}"
+    );
+
+    is_free.store(false, Ordering::SeqCst);
+    assert_eq!(get(&minding()), Ok(image), "what is here costs nothing");
+    assert_eq!(page.asked().len(), asked.len());
 }

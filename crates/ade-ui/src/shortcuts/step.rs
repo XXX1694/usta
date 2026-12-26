@@ -5,11 +5,12 @@ use gpui_kit::{AnyWindowHandle, App, Entity, Window, actions};
 
 use super::command::command;
 use super::{Command, ShowChanges, on};
-use crate::closed::FOR_EVERYBODY;
+use crate::closed::{FOR_EVERYBODY, Part};
 use crate::cockpit::{Cockpit, GitAction, GitView, PanelTab};
+use crate::publish::{self, Sends};
+use crate::session_menu;
 use crate::shell::Shell;
 use crate::toasts::{self, Toast};
-use crate::{publish, session_menu};
 
 actions!(usta, [Commit, Push, OpenPr, Merge, EndSession]);
 
@@ -23,7 +24,7 @@ enum Step {
 }
 
 impl Step {
-    fn command(self) -> Command {
+    fn command(self, is_to_github: bool) -> Command {
         match self {
             Self::Commit => command(
                 FOR_EVERYBODY,
@@ -35,7 +36,10 @@ impl Step {
             .called(say::commands::commit_nick),
             Self::Push => command(
                 FOR_EVERYBODY,
-                say::commands::push,
+                match is_to_github {
+                    true => say::commands::push_to_github,
+                    false => say::commands::push,
+                },
                 IconName::ArrowUpToLine,
                 say::commands::push_also,
                 || Box::new(Push),
@@ -109,8 +113,11 @@ fn files_to_commit(cockpit: &Cockpit) -> Option<String> {
 
 pub fn steps(cockpit: &Cockpit, cx: &App) -> Vec<Command> {
     let steps = possible(cockpit, cx).into_iter();
+    let shown = cockpit.shown_session();
+    let shown = shown.and_then(|id| cockpit.git_of(cockpit.state().session(id)?));
+    let is_to_github = shown.is_some_and(|view| view.goes_to_github());
     let told = |step: Step| {
-        let mut command = step.command();
+        let mut command = step.command(is_to_github);
         command.aside = files_to_commit(cockpit).filter(|_| step == Step::Commit);
         command
     };
@@ -144,8 +151,7 @@ fn publishes(step: Step, shell: &Entity<Shell>, window: &mut Window, cx: &mut Ap
     };
     let view = cockpit.read(cx);
     let session = view.state().session(id);
-    let Some(branch) = session.and_then(|session| Some(view.git_of(session)?.branch_label()))
-    else {
+    let Some(sends) = session.and_then(|session| Some(Sends::of(view.git_of(session)?))) else {
         return;
     };
     let action = match step {
@@ -153,7 +159,11 @@ fn publishes(step: Step, shell: &Entity<Shell>, window: &mut Window, cx: &mut Ap
         _ => GitAction::Push,
     };
     cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
-    publish::confirm(&branch, action, window, cx, move |action, cx| {
+    if step == Step::OpenPr && Part::Links.is_open() {
+        let panel = shell.read(cx).panel().clone();
+        return panel.update(cx, |panel, cx| panel.draft_a_pr(id, sends, window, cx));
+    }
+    publish::confirm(&sends, action, window, cx, move |action, cx| {
         cockpit.update(cx, |cockpit, cx| cockpit.git_act(id, action, cx));
     });
 }

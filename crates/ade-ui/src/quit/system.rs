@@ -10,8 +10,8 @@ use tokio::sync::oneshot;
 use super::apart;
 use super::words::Parting;
 use super::{
-    LAST_WORDS, LONGEST_SAVE, Why, is_asking, note_the_question, only_git_is_at_work, parting_of,
-    ready_within, requested,
+    LAST_WORDS, LONGEST_SAVE, Why, is_asking, makes_room_for_the_new_one, note_the_question,
+    only_git_is_at_work, parting_of, ready_within, requested,
 };
 use crate::cockpit::Cockpit;
 use crate::dialogs::{Question, Weight, ask_out_of_the_blue};
@@ -99,6 +99,9 @@ fn goes_within(
     cx: &mut App,
 ) -> Task<bool> {
     let Some(parting) = parting_of(cockpit, why, cx) else {
+        if why == Why::Asked {
+            apart::lets_an_idle_host_go(cockpit, cx);
+        }
         return once_ready(why, Task::ready(true), whole, cx);
     };
     unfolds(window);
@@ -138,8 +141,12 @@ fn once_ready(why: Why, answered: Task<bool>, whole: Duration, cx: &mut App) -> 
             }
             ready_within(left, cx)
         });
-        if let Some(ready) = ready {
-            ready.await;
+        let is_whole = match ready {
+            Some(ready) => ready.await,
+            None => true,
+        };
+        if why == Why::Asked {
+            cx.update(|cx| makes_room_for_the_new_one(is_whole, cx));
         }
         true
     })

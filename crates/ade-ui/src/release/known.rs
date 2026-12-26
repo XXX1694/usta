@@ -49,7 +49,10 @@ pub(super) fn note(heard: &Heard, cx: &mut App) {
 }
 
 pub(super) fn newer(cx: &App) -> Option<Release> {
-    let here = known(cx)?.here()?;
+    newer_than(known(cx)?.here()?, cx)
+}
+
+pub(super) fn newer_than(here: &Release, cx: &App) -> Option<Release> {
     let tag = layout_memory::current(cx).release?;
     let there = Release::tagged(&tag)?;
     (prefs::read(cx).look_for_releases && there.is_newer_than(here)).then_some(there)
@@ -67,8 +70,8 @@ pub(super) fn headline(cx: &App) -> Option<String> {
 
 pub(super) fn is_shown(cx: &App) -> bool {
     let Some(own) = known(cx) else { return false };
-    let is_here = own.stage.staged().is_some() || newer(cx).is_some();
-    is_here && own.way().is_some()
+    let is_offered = || newer(cx).is_some_and(|there| !own.is_kept_back(&there, cx));
+    own.way().is_some() && (own.face().staged().is_some() || is_offered())
 }
 
 pub(super) fn shown_release(cx: &App) -> Option<Release> {

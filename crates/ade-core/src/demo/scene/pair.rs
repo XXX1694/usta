@@ -1,4 +1,4 @@
-use super::beat::{Beat, Call, Cue, Ending, Helper, Move, Role, Who, on_the_phone};
+use super::beat::{Beat, Call, Cue, Ending, Helper, Move, Role, Who, called, on_the_phone};
 use super::sign_in::{BASE, BUILT};
 use crate::demo::harbor::BIOMETRIC_UNLOCK as JOB;
 use crate::demo::script::Step;
@@ -21,8 +21,10 @@ const CREW: &[Helper] = &[
         task: "Walk through sign-in and a new expense",
         seconds: 41,
         steps: &[
+            called("usta: device_start", "Harbor phone"),
             on_the_phone("device_start", "ios:harbor-phone"),
             on_the_phone("open_app", "app.harbor.expenses"),
+            called("usta: get_accessibility_tree", "the screen of Harbor phone"),
             on_the_phone("read_screen", "7 elements"),
         ],
         ending: Ending::Doing(&TYPES_THE_EMAIL),
@@ -31,7 +33,10 @@ const CREW: &[Helper] = &[
         role: "Design",
         task: "Compare the screens with the design",
         seconds: 38,
-        steps: &[on_the_phone("read_screen", "7 elements")],
+        steps: &[
+            called("usta: get_accessibility_tree", "the screen of Harbor phone"),
+            on_the_phone("read_screen", "7 elements"),
+        ],
         ending: Ending::Doing(&TYPES_THE_PASSWORD),
     },
 ];

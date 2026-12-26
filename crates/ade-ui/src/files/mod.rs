@@ -50,6 +50,7 @@ pub struct Files {
     focus: FocusHandle,
     at: Option<PathBuf>,
     waits_for_a_place: bool,
+    waits_to_be_seen: bool,
     scroll: UniformListScrollHandle,
     filter: Filter,
     naming: Option<Naming>,
@@ -82,6 +83,7 @@ impl Files {
             focus: cx.focus_handle().tab_stop(true),
             at: None,
             waits_for_a_place: false,
+            waits_to_be_seen: false,
             scroll: UniformListScrollHandle::new(),
             filter: Filter::default(),
             naming: None,
@@ -157,6 +159,7 @@ impl Files {
             if let Some(path) = &in_front {
                 self.model.shows(path);
                 self.at = Some(path.clone());
+                self.reads_what_is_wanted(cx);
             }
             self.in_front = in_front;
             self.lays(cx);
@@ -171,6 +174,7 @@ impl Files {
         self.model = Model::new(root, open);
         self.at = None;
         self.waits_for_a_place = true;
+        self.waits_to_be_seen = false;
         self.naming = None;
         self.last_deed = None;
         self.told = None;
@@ -212,8 +216,10 @@ impl Files {
             .map(|(at, _)| at)
     }
 
-    fn brings_into_view(&self) {
-        if let Some(at) = self.at.as_deref().and_then(|at| self.place_of(at)) {
+    fn brings_into_view(&mut self) {
+        let place = self.at.as_deref().and_then(|at| self.place_of(at));
+        self.waits_to_be_seen = self.at.is_some() && place.is_none();
+        if let Some(at) = place {
             self.scroll.scroll_to_item(at, ScrollStrategy::Nearest);
         }
     }

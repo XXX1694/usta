@@ -4,6 +4,7 @@ use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 
 use crate::fault::{Elsewhere, Fault};
+use crate::hold::is_held;
 
 const PROGRAMS: &str = "Contents/MacOS";
 const MOVED: &str = "AppTranslocation";
@@ -54,6 +55,10 @@ impl Place {
         self.bundle
             .with_file_name(format!(".{}.{BESIDE}", name.to_string_lossy()))
     }
+}
+
+pub fn is_being_replaced(program: &Path) -> bool {
+    Place::of(program).is_ok_and(|place| is_held(place.bundle()))
 }
 
 fn as_c(path: &Path) -> Option<CString> {

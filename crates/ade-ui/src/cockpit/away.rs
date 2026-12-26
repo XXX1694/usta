@@ -62,7 +62,7 @@ impl Cockpit {
     }
 
     pub fn comes_back(&mut self, cx: &mut Context<Self>) {
-        self.somebody_looks_at_the_prs();
+        self.somebody_looks_at_the_prs(cx);
         self.looks_where_claude_was_opened(None, cx);
         let absence = self.away.left_at.take().and_then(Absence::since);
         if absence.is_some() {
