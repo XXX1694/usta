@@ -20,7 +20,7 @@ use crate::support::{cockpit, feed, frame, open, open_session, trace, wait_until
 
 const TALK: &str = "6020c294-1a2b-4c3d-8e9f-001122334455";
 const ANSWER: &str = "bc09e781-f597-45c7-9bff-a16ea9d35b78";
-const CONTINUE_SEPARATELY: usize = 4;
+const CONTINUE_SEPARATELY: usize = 5;
 const AGENT: &str = concat!(
     "case \"$*\" in *--fork-session*)\n",
     "  printf '%s\\n' \"$*\" > \"$0.copy\"\n",

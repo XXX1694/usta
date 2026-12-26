@@ -1,5 +1,5 @@
 will_collide = "Басқа сессиямен қақтығысады"
-changes_the_same_lines = "«{title}» {file} файлында дәл сол жолдарды өзгертіп жатыр."
+changes_the_same_lines = "«{title}» {file} файлында сол жолдарды өзгертуде."
 in_one_file = "«{one}» және «{other}» {file} файлын өзгертіп жатыр, {n} жерде қақтығысады"
 in_this_file = "«{one}» және «{other}» {file} файлында қақтығысады"
 in_files = "«{one}» және «{other}» {n} файлда қақтығысады"

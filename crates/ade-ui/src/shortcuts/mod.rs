@@ -7,6 +7,7 @@ use gpui_kit::{Action, AnyWindowHandle, App, Context, Entity, KeyBinding, Window
 use crate::closed::{self, Part};
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::shell::Shell;
+use crate::tips::{self, Tip};
 use crate::toasts::{self, Toast};
 use crate::{about, command_palette, new_session, new_task, projects, quit, release, sounds};
 
@@ -361,6 +362,7 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     });
     on::<NextNeedsYou>(shell, handle, cx, |shell, window, cx| {
         if Part::Triage.is_open() {
+            tips::followed(Tip::NextNeedsYou, cx);
             let triage = shell.read(cx).triage().clone();
             return triage.update(cx, |triage, cx| triage.next(window, cx));
         }

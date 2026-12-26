@@ -243,7 +243,8 @@ impl Drive {
             self.ports.insert(ready.root.clone(), port);
         }
         if !ready.base.troubles.is_empty() {
-            tracing::warn!(troubles = ?ready.base.troubles, "a worktree has no base of its own");
+            let count = ready.base.troubles.len();
+            tracing::warn!(count, "a worktree has no base of its own");
             self.copies.without_a_base.insert(id);
         }
         self.copies
