@@ -1,0 +1,34 @@
+# Updates
+
+A new version is loaded ahead, checked and put in place when Usta is closed or by one press. A version that does not start gives its place back.
+
+## Sub-features
+
+- `up-ahead`: loads a new version quietly and says so when it is ready.
+- `up-quit`: goes in at a quit, when nobody works.
+- `up-button`: the old way by a button, with the reason of every failure.
+- `up-asks`: never stops an agent without a question.
+- `up-back`: goes back to the old version when the new one does not start.
+- `up-signed`: takes only what Usta has signed.
+- `up-news`: shows once what is new.
+- `up-feathers`: a feather for every version.
+
+## How to get to it (user POV)
+
+- The feather at the version in the bar. `Usta` > `Check for Updates…`, `Update Usta` in the palette.
+- `Settings` > `Usta` > `Download and install by itself`.
+
+## Driving it with the driver
+
+Preconditions:
+
+- Only a build with the driver can be told another web server: `USTA_DRIVER_UPDATES`. The whole way is `scripts/update-trial.py`.
+
+Steps:
+
+- **Offered.** Start with `USTA_DRIVER_RELEASE=<newer tag>`. The bar shows a feather in `id:bar-version`.
+
+## Gotchas
+
+- Nothing is loaded by itself on an expensive or constrained network, nor by a copy that cannot replace itself.
+- Never let a run update the installed Usta of a person.

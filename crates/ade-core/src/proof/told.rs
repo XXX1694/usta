@@ -23,6 +23,19 @@ pub struct Evidence {
     pub line: String,
 }
 
+impl Evidence {
+    pub fn without_what_came_after(self) -> Self {
+        let first = self
+            .line
+            .split_once(". ")
+            .map(|(first, _)| format!("{first}."));
+        Self {
+            line: first.unwrap_or(self.line),
+            tone: self.tone,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WhichChecks {
     Tests,

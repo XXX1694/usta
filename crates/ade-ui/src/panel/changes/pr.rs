@@ -13,7 +13,7 @@ use super::steps::Steps;
 use crate::closed::Part;
 use crate::cockpit::{Cockpit, GitAction, Heard, PrDeed};
 use crate::fault::{Errand, Mend};
-use crate::forge::{PrOther, PrStep, about_conflicts};
+use crate::forge::{PrOther, PrStep, about_conflicts, sign_in_beside_its_name};
 use crate::panel::Panel;
 use crate::session_menu::end_and_put_away;
 use crate::shortcuts::FocusComposer;
@@ -110,7 +110,13 @@ impl Steps<'_> {
             Some(PrDeed::RunningAgain) => say::pr::starting_again().to_owned(),
             Some(PrDeed::Creating) => say::pr::opening().to_owned(),
             None if is_given => say::pr::in_the_field().to_owned(),
-            None => step.label(server, called(self.session)),
+            None => match (step, &pr) {
+                (PrStep::SignIn, Some(pr)) => sign_in_beside_its_name(&pr.repo, say::pr::sign_in()),
+                (PrStep::SignInAgain, Some(pr)) => {
+                    sign_in_beside_its_name(&pr.repo, say::pr::sign_in_again())
+                }
+                _ => step.label(server, called(self.session)),
+            },
         };
         if self.panel.is_merging_the_pr(session, cx) {
             return self.merging_word(leads, cx);

@@ -1,6 +1,7 @@
-use ade_git::Halfway;
-
 use std::path::Path;
+
+use ade_git::Halfway;
+use ade_words as say;
 
 pub(super) const MOVE_TO_A_BRANCH: &str = "The server refused my push because this branch is protected. Move my unpushed commits to a new branch with a fitting name and leave this branch as it is on the server. Do not force anything.";
 pub(super) const FOLLOW_THE_SERVER: &str = "The server refused my push. Run the push again to read its answer, tell me what its rule asks for, and change the unpushed commits so that it takes them. Do not force anything.";
@@ -12,9 +13,13 @@ pub(super) const FIND_WHAT_HANGS: &str = "A git merge in this project did not en
 pub(super) const FINISH_OURS: &str = "Usta began a merge. A check of the project stopped it, and somebody changed files in the same folder meanwhile, so the merge still stands. Look at git status there, tell me what each side changed, repair what the check found and finish the merge so that both sides and the other changes keep their meaning. Throw nothing away and do not push.";
 pub(super) const TELL_WHAT_IS_LEFT: &str = "Usta merged commits while somebody else worked in the same folder. Look at git status and at the last commits there, and tell me in plain words what of the merge is in place, what is missing, and what somebody else did meanwhile. Change nothing yet.";
 pub(super) const FINISH_IT: &str = "Look at git status and tell me in plain words what is left. Then finish it so that both sides keep their meaning, and run the checks. Throw nothing away and do not push.";
-pub(crate) const RESOLVE_THE_MERGE: &str = "There are unresolved merge conflicts in this folder. Bring both sides together so that both changes keep their meaning, then run the checks and tell me what you decided.";
 pub(super) const MAKE_A_BRANCH: &str = "HEAD is detached here. Make a branch with a fitting name from this commit and switch to it, keep all uncommitted changes.";
 pub(super) const EXPLAIN_GIT: &str = "A git command failed in this project. Look at git status and at what is unusual in this repository, tell me in plain words what is wrong and what you suggest. Change nothing yet.";
+
+pub(crate) fn resolve_the_merge() -> String {
+    let how = say::fault::how_to_settle_the_merge();
+    format!("{}\n{how}", say::fault::settle_the_merge())
+}
 
 pub(super) fn there(words: &str, root: &Path) -> String {
     format!("{words} The folder is {}", root.display())

@@ -292,7 +292,7 @@ mod tests {
             (
                 AfterRule::Good,
                 "after “Trip export” works out",
-                "если выйдет «Trip export»",
+                "если получится «Trip export»",
             ),
             (
                 AfterRule::Any,

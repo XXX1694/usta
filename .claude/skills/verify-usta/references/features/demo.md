@@ -1,0 +1,32 @@
+# The demo
+
+`See a demo` opens a second window with invented projects and tells one minute of work: a task, two helpers, a phone, a question, green tests, a commit. Nothing in it is real and no account is needed.
+
+## Sub-features
+
+- `demo-open`: opens beside the real window and says how to leave.
+- `demo-story`: waits only for what a person decides: Start, the answer, the commit.
+- `demo-alone`: begins by itself when nobody touches it for eight seconds.
+- `demo-tongue`: speaks the language of Usta: the task, the answers, the question.
+
+## How to get to it (user POV)
+
+- `See a demo` on every step of the first start.
+- `ade-ui --demo` from a terminal, `--demo --scene <name>` for one still state.
+
+## Driving it with the driver
+
+Preconditions:
+
+- None. The scene `minute` is the demo itself.
+
+Steps:
+
+- **Whole story.** Play `scripts/shots/minute-1-start.txt` to `minute-6-over.txt` in order. The last one ends with the commit in the tree.
+- **Answer.** After `key enter` and 27 seconds of the clock, `key 1` answers the question and the story goes on.
+- **Leave.** `click id:demo-leave`. The window closes and the real one stays.
+
+## Gotchas
+
+- The clock of a script is not the clock of the wall. `wait 27000` passes in a moment.
+- `--demo` never touches the data of the person, so nothing done there proves that anything is stored.

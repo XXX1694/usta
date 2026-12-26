@@ -17,6 +17,7 @@ mod shaping;
 mod stepping;
 pub mod sweeping;
 mod twins;
+mod unsaved;
 mod watching;
 
 pub use areas::{Areas, Side};
@@ -273,6 +274,7 @@ impl CodePage {
         }
         let is_in_front = self.front() == Some(&of);
         self.speaks_of(&of, cx);
+        self.tells_what_is_unsaved(cx);
         if self.wants_the_keyboard && is_in_front && self.focus.is_focused(window) {
             self.takes_the_keyboard(window, cx);
         }

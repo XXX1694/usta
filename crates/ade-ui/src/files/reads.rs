@@ -120,6 +120,9 @@ impl Files {
             self.filter.is_old();
             self.reads_what_is_wanted(cx);
             self.lays(cx);
+            if self.waits_to_be_seen {
+                self.brings_into_view();
+            }
         }
     }
 

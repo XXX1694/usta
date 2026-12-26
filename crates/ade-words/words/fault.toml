@@ -32,15 +32,15 @@ ru = "Открыть страницу"
 
 [get_them_and_push]
 en = "Get them and push"
-ru = "Забрать и запушить"
+ru = "Забрать и отправить"
 
 [join_them_and_push]
 en = "Join them and push"
-ru = "Соединить и запушить"
+ru = "Соединить и отправить"
 
 [push_in_terminal]
 en = "Push in the terminal"
-ru = "Запушить в терминале"
+ru = "Отправить в терминале"
 
 [get_them_in_terminal]
 en = "Get them in the terminal"
@@ -436,7 +436,7 @@ ru = "На сервере есть коммиты, которых у вас не
 
 [somebody_pushed_to_this]
 en = "Somebody pushed to this branch before you. Get their commits, then yours go up."
-ru = "Кто-то запушил в эту ветку раньше. Заберите чужие коммиты, потом уйдут ваши."
+ru = "Кто-то отправил коммиты в эту ветку раньше. Заберите их, потом уйдут ваши."
 
 [server_does_not_know]
 en = "The server does not know who you are"
@@ -444,11 +444,19 @@ ru = "Сервер вас не узнал"
 
 [push_once_in_terminal]
 en = "Push once in the terminal and answer it there. This Mac remembers the answer."
-ru = "Запушьте один раз в терминале и ответьте там. Mac запомнит ответ."
+ru = "Отправьте один раз в терминале и ответьте там. Mac запомнит ответ."
+
+[github_takes_no_password]
+en = "GitHub takes no password here. Sign in once, and this Mac remembers it."
+ru = "Пароль здесь GitHub не принимает. Войдите один раз, Mac запомнит."
+
+[git_does_not_ask_gh]
+en = "You are signed in with gh, but git does not ask it. One command mends that."
+ru = "Вход через gh есть, но git её не спрашивает. Это чинит одна команда."
 
 [you_may_not_push]
 en = "You may not push to this repository"
-ru = "У вас нет права пушить в этот репозиторий"
+ru = "У вас нет права отправлять в этот репозиторий"
 
 [ask_its_owner_for]
 en = "Ask its owner for access, or sign in with another account in the terminal."
@@ -472,7 +480,7 @@ ru = "Проверьте интернет или VPN. Ваши коммиты ц
 
 [push_took_longer_than]
 en = "The push took longer than two minutes"
-ru = "Пуш шёл дольше двух минут"
+ru = "Отправка шла дольше двух минут"
 
 [large_upload_or_check]
 en = "A large upload or a check of this project can. In the terminal it has no limit."
@@ -492,7 +500,7 @@ ru = "Mac видит этот сервер впервые"
 
 [push_once_in_terminal_and]
 en = "Push once in the terminal and answer yes, if the address is the one you know."
-ru = "Запушьте один раз в терминале и ответьте yes, если адрес вам знаком."
+ru = "Отправьте один раз в терминале и ответьте yes, если адрес вам знаком."
 
 [server_protects_this_branch]
 en = "The server protects this branch"
@@ -536,7 +544,7 @@ ru = "Коммита нет, сообщение сохранено. Агент �
 
 [check_of_this_project_stopped]
 en = "A check of this project stopped the push"
-ru = "Проверка проекта остановила пуш"
+ru = "Проверка проекта остановила отправку"
 
 [nothing_was_sent_your]
 en = "Nothing was sent, your commits are safe. The agent can repair what it found."
@@ -588,7 +596,15 @@ ru = "Всё влито, но здесь кто-то продолжил рабо
 
 [nothing_was_pushed_look]
 en = "Nothing was pushed. Look at Changes first, files of the merge may be missing there."
-ru = "Ничего не запушено. Сначала посмотрите «Правки»: там может не хватать файлов слияния."
+ru = "Ничего не отправлено. Сначала посмотрите «Правки»: там может не хватать файлов слияния."
+
+[settle_the_merge]
+en = "Resolve the merge conflicts in this folder"
+ru = "Решить конфликты слияния в этой папке"
+
+[how_to_settle_the_merge]
+en = "Bring both sides together so that both changes keep their meaning, then run the checks and tell me what you decided."
+ru = "Сведи обе стороны так, чтобы обе правки сохранили смысл, потом запусти проверки и скажи, что решено."
 
 [part_of_stopped_merge]
 en = "A part of a stopped merge is still here"

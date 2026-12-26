@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use ade_core::{Lack, ProjectId};
 use ade_services::Known;
 use ade_words as say;
@@ -14,6 +16,7 @@ use super::{Around, Checked, Connections, Tool};
 use crate::choice::{Hang, Options, choice};
 use crate::closed::Part;
 use crate::cockpit::{Cockpit, PanelTab};
+use crate::fault::Mend;
 use crate::ids;
 use crate::page::{self, Leaf};
 use crate::tokens::{Type, press, size, space};
@@ -31,17 +34,34 @@ fn project_now(cockpit: &Cockpit, connections: &Connections) -> Option<ProjectId
     chosen.or_else(opened).or_else(first)
 }
 
+fn around(cockpit: &Cockpit, root: PathBuf, cx: &App) -> Around {
+    let terminals = cockpit.terminals().read(cx);
+    Around {
+        claude: terminals.claude_program().to_owned(),
+        shell: terminals.shell().into(),
+        root,
+    }
+}
+
+fn look_at_the_tools(cockpit: &Entity<Cockpit>, cx: &mut App) {
+    let known = cockpit.read(cx);
+    let connections = known.connections().clone();
+    let project = project_now(known, connections.read(cx));
+    let project = project.and_then(|project| known.state().project(project));
+    let root = project.map(|project| project.root.clone());
+    let Some(root) = root.or_else(std::env::home_dir) else {
+        return;
+    };
+    let around = around(known, root, cx);
+    connections.update(cx, |connections, cx| connections.looks(around, cx));
+}
+
 pub(crate) fn check_in(cockpit: &Entity<Cockpit>, project: ProjectId, cx: &mut App) {
     let known = cockpit.read(cx);
     let Some(root) = known.state().project(project).map(|it| it.root.clone()) else {
         return;
     };
-    let terminals = known.terminals().read(cx);
-    let around = Around {
-        claude: terminals.claude_program().to_owned(),
-        shell: terminals.shell().into(),
-        root,
-    };
+    let around = around(known, root, cx);
     let connections = known.connections().clone();
     connections.update(cx, |connections, cx| {
         connections.check(project, around, cx);
@@ -65,6 +85,8 @@ fn takes(
     match (way, project) {
         (Way::HowToInstall(address), _) => cx.open_url(address),
         (Way::SignInTo(tool), _) => sign_in_to(cockpit, *tool, window, cx),
+        (Way::Look, _) => look_at_the_tools(cockpit, cx),
+        (Way::Run(errand), _) => Mend::Run(errand.clone()).run(cockpit, window, cx),
         (Way::CheckAgain, _) => check_now(cockpit, cx),
         (Way::Connect(known), Some(project)) => connect(cockpit, project, *known, window, cx),
         (Way::SignIn(name), Some(project)) => sign_in(cockpit, project, name, window, cx),
@@ -236,7 +258,9 @@ pub(crate) fn connections(leaf: Leaf, cockpit: &Entity<Cockpit>, cx: &App) -> Op
     let row = |id: String, told: Told| row(id, told, cockpit, project, cx);
     let mut rows = vec![head(cockpit, project, connections, cx)];
     for tool in Tool::ALL {
-        rows.push(row(tool.name().to_owned(), of_a_tool(tool, connections)));
+        let way_in = tool.kind().and_then(|kind| known.way_in_to_a(kind));
+        let told = of_a_tool(tool, connections, way_in);
+        rows.push(row(tool.name().to_owned(), told));
     }
     for known in Known::ALL {
         let told = of_a_known(known, project, connections);

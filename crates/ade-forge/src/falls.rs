@@ -26,7 +26,7 @@ pub fn falls_of(door: &dyn Door, pr: &Pr, values: &Values) -> Result<Vec<Fall>, 
             continue;
         };
         let log = given::log(&found.text, values);
-        let label = Label::of_a_check(&pr.id, &pr.head, &check.name, &log.text);
+        let label = Label::of_a_check(&pr.id, &check.name, &log.text);
         let fell = Fell::of(check, &log.text);
         falls.extend(fell.map(|fell| Fall { fell, label, log }));
     }

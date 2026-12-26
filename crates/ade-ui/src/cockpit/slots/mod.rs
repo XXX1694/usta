@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use ade_core::{ProjectId, SessionId, TaskSession};
 use ade_git::{CommitId, Holders, OnlyHere, Slot, TakenOut};
-use ade_host::copies::Yard;
+use ade_host::copies::{Named, Yard};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Context, Window};
 
@@ -236,10 +236,15 @@ impl Cockpit {
         self.slots.preparing = Some((wanted.project, session));
         self.slots.arriving.insert(session);
         let (branch, from) = (wanted.branch.trim().to_owned(), wanted.from);
+        let task = wanted.task.clone().unwrap_or_default();
         let in_use = self.holders(cx);
         let vantage = self.vantage(window, cx);
         let job = cx.background_spawn(async move {
-            yard.prepares(session, (&branch, from), &in_use)
+            let named = Named {
+                branch: &branch,
+                task: &task,
+            };
+            yard.prepares(session, (named, from), &in_use)
                 .map_err(|error| explain(&error, &yard, None))
         });
         cx.spawn_in(window, async move |this, cx| {

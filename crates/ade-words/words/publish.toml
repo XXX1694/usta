@@ -16,11 +16,11 @@ ru = "Адрес пустого репозитория"
 
 [change_and_push]
 en = "Change and push"
-ru = "Изменить и запушить"
+ru = "Изменить и отправить"
 
 [add_and_push]
 en = "Add and push"
-ru = "Добавить и запушить"
+ru = "Добавить и отправить"
 
 [your_name_in_commits]
 en = "Your name in commits"
@@ -36,13 +36,33 @@ ru = "Ваша почта в коммитах"
 
 [push_and_open]
 en = "Push and open"
-ru = "Запушить и открыть"
+ru = "Отправить и открыть"
 
 [push]
 en = "Push"
-ru = "Запушить"
+ru = "Отправить"
 
-[push_to_origin]
+[to_github]
+en = "Push to GitHub?"
+ru = "Отправить на GitHub?"
+
+[to_the_server]
+en = "Push to the server?"
+ru = "Отправить на сервер?"
+
+[the_branch]
 with = ["branch"]
-en = "Push {branch} to origin?"
-ru = "Запушить {branch} в origin?"
+en = "The branch is {branch}."
+ru = "Ветка {branch}."
+
+[open_a_new_one_there]
+en = "Open a new PR in the browser?"
+ru = "Открыть новый PR в браузере?"
+
+[open_it]
+en = "Open"
+ru = "Открыть"
+
+[sends_what_is_new]
+en = "If it has anything new, Usta pushes that first."
+ru = "Если в ней есть новое, Usta сначала отправит его."

@@ -2,7 +2,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::DiffStat;
-use ade_core::forge::Repo;
+use ade_core::forge::{Kind, Repo};
 use ade_git::{
     FileDiff, FileStatus, GitError, Halfway, Made, Merging, Seen, Since, Snapshot, commits_made,
 };
@@ -130,6 +130,21 @@ impl GitView {
 
     pub fn is_on_a_copy_of_its_own(&self) -> bool {
         is_on_a_copy_of_its_own(&self.snapshot)
+    }
+
+    pub fn goes_to_github(&self) -> bool {
+        self.server == Some(Kind::GitHub.name())
+    }
+
+    pub fn waits_to_be_sent(&self) -> bool {
+        let is_whole = self.files.is_empty() && self.under_way.is_none();
+        let has_its_branch = self.remote && self.base.is_some() && !self.on_base();
+        let is_there = self.is_on_a_copy_of_its_own() && self.snapshot.ahead == 0;
+        is_whole
+            && has_its_branch
+            && self.snapshot.branch.is_some()
+            && self.unmerged > 0
+            && !is_there
     }
 
     pub fn on_base(&self) -> bool {

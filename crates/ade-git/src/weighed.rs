@@ -7,7 +7,7 @@ use crate::hunk::LineKind;
 use crate::recycle::loose_files;
 use crate::repo;
 use crate::run::{Git, args};
-use crate::snapshot::{self, ChangeKind};
+use crate::snapshot::{self, ChangeKind, FileStatus};
 
 const COMPARE: [&str; 6] = [
     "diff",
@@ -19,6 +19,7 @@ const COMPARE: [&str; 6] = [
 ];
 const NEW: &str = "A";
 const HOOKS: &str = ".claude/settings.local.json";
+const CONFIG: &str = ".ade/config.toml";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Weighed {
@@ -44,8 +45,13 @@ pub fn head_now(root: &Path) -> Result<Option<HeadNow>, GitError> {
     Ok(Some(HeadNow {
         commit,
         branch: repo::branch(&repo)?,
-        not_committed: files.iter().filter(|file| file.path != HOOKS).count(),
+        not_committed: files.iter().filter(|file| is_work(file)).count(),
     }))
+}
+
+fn is_work(file: &FileStatus) -> bool {
+    let is_of_usta = file.path == CONFIG && file.is_untracked();
+    file.path != HOOKS && !is_of_usta
 }
 
 fn listed(bytes: &[u8]) -> impl Iterator<Item = String> {

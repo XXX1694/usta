@@ -1,0 +1,33 @@
+# Back to here
+
+Every message leads back to the files as they were before it. A list shows first what would change, what the person changed stays, and one undo takes it back.
+
+## Sub-features
+
+- `back-list`: shows restored, deleted, brought back and kept files before anything moves.
+- `back-mine`: leaves what the person wrote, or takes it along on request.
+- `back-undo`: one `Undo` brings everything back.
+- `back-since`: says what else was done since then: a commit, a push, a changed database.
+- `back-goal`: an active goal leads back to before it.
+
+## How to get to it (user POV)
+
+- The sign beside the hour of a message, or `Go back to <hour>…` in the palette (type `undo`).
+
+## Driving it with the driver
+
+Preconditions:
+
+- Scene `return`; `return-busy` for an agent at work.
+
+Steps:
+
+- **Look.** Play `scripts/shots/back-all.txt`. The list `id:back-list` names every file and nothing has moved.
+- **Go.** Play `scripts/shots/back-went.txt`. The row says that the files are back, with `Undo`.
+- **At work.** Play `scripts/shots/back-busy.txt`. The way back is shut and says why.
+
+## Gotchas
+
+- Files that git ignores are neither kept nor brought back.
+- The conversation stays as it is, only files go back.
+- Without git there is nothing to go back to, and the message says so.

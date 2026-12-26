@@ -1,0 +1,41 @@
+# Message box
+
+The box under the chat takes words, files, commands and a goal, waits when the agent is not ready, and holds the choice of model, effort and permissions.
+
+## Sub-features
+
+- `box-send`: Enter sends. A session that has ended goes on with the message.
+- `box-queue`: a message for a busy agent waits in sight; `cmd-enter` sends it at once.
+- `box-draft`: every session keeps its draft, also after a restart.
+- `box-recall`: `up` brings back earlier messages.
+- `box-change`: a sent message can be changed and sent again.
+- `box-stop`: stops the agent.
+- `box-files`: files and pictures by drop, by `cmd-u` or by `cmd-v`, as tiles.
+- `box-slash`: `/` lists the commands of Claude Code that Usta knows.
+- `box-choices`: one line, `Opus · High · Auto`, opens model, effort and permissions.
+- `box-goal`: work until something is done: `/goal`, with its state, its stop and a way back.
+- `box-clear`: compacts the context or clears the conversation.
+
+## How to get to it (user POV)
+
+- `cmd-l` puts the keyboard there. A click on a session does it too.
+- The plus holds `Add files…`, the goal, `Ask on the side`, `Compact context`, `Review changes`, `Security review`, `Write CLAUDE.md`, `Clear conversation`.
+- `escape` in the box or `cmd-shift-.` anywhere stops the agent.
+
+## Driving it with the driver
+
+Preconditions:
+
+- Scene `chat`.
+
+Steps:
+
+- **Choices.** `click id:composer-choices` or `key cmd-shift-e`. The popover `id:choices-popover` holds the three.
+- **Commands.** `click id:composer`, `type /`. `id:slash-list` shows the commands; `key escape` closes it.
+- **Files.** `carry 700 400 /tmp/a.png`, then `carry drop`. A tile stands in `id:shelf` over the words.
+
+## Gotchas
+
+- While a card waits for an answer nothing is typed into the agent. Answer the card first.
+- `type` sends letters, `key enter` sends the message. In a demo nobody answers.
+- `cmd-l` in the code gives the chosen lines to the message instead.

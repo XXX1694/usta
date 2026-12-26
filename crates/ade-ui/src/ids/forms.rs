@@ -64,6 +64,7 @@ pub const NEW_SESSION_BRANCH: &str = "new-session-branch";
 pub const NEW_SESSION_SETUP: &str = "new-session-setup";
 pub const NEW_SESSION_FAULT: &str = "new-session";
 pub const NEW_SESSION_CANCEL: &str = "new-session-cancel";
+pub const NEW_SESSION_REMARK: &str = "new-session-remark";
 pub const NEW_SESSION_FROM_ISSUE: &str = "new-session-from-issue";
 pub const NEW_SESSION_PICKS: &str = "new-session-picks";
 pub const NEW_SESSION_PICKS_LIST: &str = "new-session-picks-list";

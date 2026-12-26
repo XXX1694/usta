@@ -189,11 +189,7 @@ impl NewSessionForm {
                 window,
                 |this, task, event: &InputEvent, window, cx| {
                     if matches!(event, InputEvent::Change) {
-                        let written = task.read(cx).value().to_string();
-                        this.link = task_link::found_in(&written);
-                        cx.default_global::<Written>().words = written;
-                        this.look_for_an_issue(window, cx);
-                        cx.notify();
+                        this.has_written(task.read(cx).value().to_string(), window, cx);
                     }
                 },
             ),

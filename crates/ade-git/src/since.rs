@@ -9,6 +9,7 @@ use crate::run::Git;
 const NOTHING_COMMITTED: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const HEAD: &str = "HEAD";
 const SHORTEST: usize = 7;
+const COMMIT: char = '\u{1e}';
 
 pub fn stands_at(root: &Path) -> Option<String> {
     let repo = repo::open(root).ok()?;
@@ -81,4 +82,39 @@ pub fn paths_since(root: &Path, commit: &str) -> Result<Vec<String>, GitError> {
     let told = String::from_utf8_lossy(&told);
     let paths = told.split('\0').filter(|path| !path.is_empty());
     Ok(paths.map(ToOwned::to_owned).collect())
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Landed {
+    pub at: i64,
+    pub paths: Vec<String>,
+}
+
+impl Landed {
+    fn read(told: &str) -> Option<Self> {
+        let mut parts = told.split('\0').map(|part| part.trim_start_matches('\n'));
+        let at = parts.next()?.trim().parse().ok()?;
+        let paths = parts.filter(|path| !path.is_empty());
+        Some(Self {
+            at,
+            paths: paths.map(ToOwned::to_owned).collect(),
+        })
+    }
+}
+
+pub fn commits_since(root: &Path, commit: &str) -> Result<Vec<Landed>, GitError> {
+    let range = format!("{}..{HEAD}", repo::revision(commit)?);
+    let asks = [
+        "log",
+        "-z",
+        "--reverse",
+        "--no-renames",
+        "--name-only",
+        "--format=%x1e%ct",
+        &range,
+        "--",
+    ];
+    let told = Git::at(root).run(&asks)?;
+    let told = String::from_utf8_lossy(&told);
+    Ok(told.split(COMMIT).filter_map(Landed::read).collect())
 }

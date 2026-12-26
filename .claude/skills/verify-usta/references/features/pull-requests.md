@@ -1,0 +1,40 @@
+# Pull requests
+
+From the form to the merge without leaving Changes: checks, their logs, comments, a merge after one question. GitHub through `gh`, GitLab through `glab`.
+
+## Sub-features
+
+- `pr-open`: a form with title, text, branch and draft.
+- `pr-checks`: the checks as a strip, a failed one unfolded with its error.
+- `pr-comments`: open comments, given to Claude as quotes.
+- `pr-give`: puts a log or a comment into the message box.
+- `pr-mend`: lets Claude fix the checks, up to three tries.
+- `pr-again`: runs a check again.
+- `pr-merge`: merges the way the repository allows, and stops when something new was pushed.
+- `pr-after`: deletes the branch, closes the issue, puts the session away.
+- `pr-home`: a session stands on Home where its pull request puts it.
+- `pr-gitlab`: merge requests of GitLab.
+- `pr-way-in`: without a sign-in or without `gh` leads in with one button.
+- `pr-take-along`: the question before a merge names open comments and commits that are only here, and `Add to the PR` takes them along.
+
+## How to get to it (user POV)
+
+- `Open PR` at the foot of Changes or in the palette. Later the line `id:changes-pr` in the same place, or `id:bar-pr` in the bar.
+
+## Driving it with the driver
+
+Preconditions:
+
+- Scenes `pr-form`, `pr-failed`, `pr-green`, `pr-talk`, `pr-merged`, `pr-mends`, `pr-stopped`, `pr-way-in`.
+
+Steps:
+
+- **Form.** Play `scripts/shots/pr-form.txt`. Title and text stand filled, `id:pr-base` holds the branch.
+- **Failed.** Play `scripts/shots/pr-failed.txt`. The failed check is open with the lines around the error and `id:pr-log`.
+- **Merge.** Play `scripts/shots/pr-merge.txt`. The question `id:pr-merge-asks` says how it merges and what is left open.
+
+## Gotchas
+
+- GitLab was written after its documentation and never ran against a real server.
+- The demo asks no server. A real one is `cargo test -p ade-ui --test all live_pr` with a repository made for it.
+- A check without a log is not offered to be fixed.

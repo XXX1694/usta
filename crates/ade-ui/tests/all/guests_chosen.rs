@@ -1,7 +1,7 @@
 use ade_core::{AgentKind, Guest, Project};
 use ade_ui::cockpit::Availability;
 use ade_ui::new_session::NewSessionForm;
-use ade_ui::{closed, ids, prefs};
+use ade_ui::{ids, prefs};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext, px, size};
@@ -22,7 +22,6 @@ fn opened<'a>(
     folder: &std::path::Path,
     cx: &'a mut TestAppContext,
 ) -> (Entity<NewSessionForm>, &'a mut VisualTestContext) {
-    closed::lends_the_guests();
     let (shell, cx) = open(cx, None);
     cx.simulate_resize(size(px(1440.), px(1600.)));
     let desk = mac.move_in(&shell, cx);
@@ -64,6 +63,10 @@ fn an_agent_that_is_not_here_is_told_with_its_command_and_looked_for_again(
     });
     frame(cx);
     assert_eq!(label(cx, ids::NEW_SESSION_AGENTS), "Gemini CLI");
+    assert_eq!(
+        label(cx, ids::NEW_SESSION_REMARK),
+        "Not tried yet with a real Gemini CLI: tell us"
+    );
     for of_claude in [
         ids::NEW_SESSION_MODE,
         ids::NEW_SESSION_MODEL,

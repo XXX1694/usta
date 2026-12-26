@@ -51,7 +51,6 @@ pub(crate) fn is_not_proven(settled: Option<Settled>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::closed::as_in_a_release;
 
     #[test]
     fn allowed_is_only_said_of_what_ran() {
@@ -85,6 +84,5 @@ mod tests {
         ] {
             assert_eq!(told(by, settled), line, "{by:?} {settled:?}");
         }
-        as_in_a_release(|| assert_eq!(told(allow, Some(Settled::Sent)), "Allowed"));
     }
 }

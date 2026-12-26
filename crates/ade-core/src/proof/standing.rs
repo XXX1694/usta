@@ -61,6 +61,11 @@ impl ProvenCheck {
 }
 
 impl Proof {
+    pub fn was_checked_by_the_agent_alone(&self) -> bool {
+        let has_one = |checks: &[ProvenCheck]| checks.iter().any(ProvenCheck::holds);
+        has_one(&self.ran) && !has_one(&self.checks)
+    }
+
     pub fn checks_of_the_project_hold(&self) -> bool {
         !self.checks.is_empty() && self.checks.iter().all(ProvenCheck::holds)
     }

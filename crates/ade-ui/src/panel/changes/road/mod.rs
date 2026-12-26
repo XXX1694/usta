@@ -72,7 +72,7 @@ impl Road {
             _ if is_closed || needs_you => Some(Stop::Pr),
             _ if pr.is_some() => Some(Stop::Merged),
             Some(Next::Get | Next::Push) => Some(Stop::Push),
-            Some(Next::OpenPr) => Some(Stop::Pr),
+            Some(Next::OpenPr | Next::Enter(_)) => Some(Stop::Pr),
             Some(Next::Merge) => Some(Stop::Merged),
             _ if view.made.is_empty() => return None,
             _ if !view.remote => stops.get(1).copied(),

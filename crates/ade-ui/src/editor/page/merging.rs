@@ -15,7 +15,7 @@ use crate::editor::document::Document;
 use crate::editor::merge_bar::{Shown, bar};
 use crate::editor::reasons::{Act, Reason};
 use crate::editor::three;
-use crate::fault::{Mend, RESOLVE_THE_MERGE};
+use crate::fault::{Mend, resolve_the_merge};
 use crate::theme::layout;
 use crate::toasts::{self, Toast};
 
@@ -248,7 +248,7 @@ impl CodePage {
     ) {
         let cockpit = self.cockpit.clone();
         window.defer(cx, move |window, cx| {
-            Mend::Ask(session, RESOLVE_THE_MERGE.to_owned()).run(&cockpit, window, cx);
+            Mend::Ask(session, resolve_the_merge()).run(&cockpit, window, cx);
         });
     }
 

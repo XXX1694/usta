@@ -33,7 +33,10 @@ impl Entry {
     ) -> Self {
         let line = signal::known(session, cockpit, now);
         let section = HomeKey::told_by(line.sign, session);
-        let has_edited = cockpit.has_edited(session);
+        let has_edited = match cockpit.has_handed_all_in(session) {
+            true => Some(false),
+            false => cockpit.has_edited(session),
+        };
         let is_its_own = match has_edited {
             Some(true) => true,
             Some(false) => session.slot.is_some() || (is_alone && section != HomeKey::Idle),

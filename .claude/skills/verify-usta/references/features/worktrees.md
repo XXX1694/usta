@@ -1,0 +1,32 @@
+# Worktrees
+
+Copies of the project for agents. Usta makes them, brings the needed files along, uses them again and never removes one that holds work.
+
+## Sub-features
+
+- `trees-list`: who works where, how much room it takes, the limit.
+- `trees-files`: brings files that git ignores, named in `.worktreeinclude`.
+- `trees-again`: uses a finished one again with its caches.
+- `trees-safe`: asks before one with files of its own goes.
+- `trees-names`: a branch is called by the words of its task.
+- `trees-merge`: merges one from the list.
+
+## How to get to it (user POV)
+
+- The page of a project, tab `Worktrees`. `New worktree` in `New session`.
+
+## Driving it with the driver
+
+Preconditions:
+
+- A throwaway git project with `--data` and one session in a worktree.
+
+Steps:
+
+- **List.** Open the tab. `id:worktrees` names the session, the branch and the size of each.
+- **Limit.** Change `id:worktrees-limit`. The next session in a full house says so.
+
+## Gotchas
+
+- The copies live in `~/.ade/worktrees`, with `--data` beside that file. Nothing of a run belongs into the real home.
+- Only what a build makes is thrown away in silence.

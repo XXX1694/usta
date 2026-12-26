@@ -1,6 +1,7 @@
 use std::time::Duration;
 
-use ade_core::forge::{Outcome, Pr, PrState};
+use ade_core::forge::{Outcome, Pr, PrStage, PrState};
+use ade_ui::cockpit::{CenterView, PanelTab};
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -90,4 +91,46 @@ fn from_a_red_check_to_a_merged_pr_and_a_session_put_away(cx: &mut TestAppContex
     let kept = std::fs::read_to_string(desk.repo.root.join("notes.txt")).unwrap();
     assert_eq!(kept, "not committed yet\n");
     assert_eq!(desk.repo.git(&["rev-parse", "HEAD"]), fixed);
+}
+
+#[gpui_kit::test]
+fn an_ended_session_with_a_merged_pr_asks_for_no_other(cx: &mut TestAppContext) {
+    let server = Server::saying(pr_42(&[("test", Outcome::Passed)]));
+    let (desk, _shell, cx) = followed(cx, &server);
+    let here = desk.repo.git(&["rev-parse", "HEAD"]);
+    server.says(Ok(Pr {
+        state: PrState::Merged,
+        head: here,
+        ..pr_42(&[("test", Outcome::Passed)])
+    }));
+    desk.cockpit
+        .update(cx, |cockpit, _| cockpit.look_at_the_pr_again(desk.session));
+    waits_for_the_step(cx, "End session");
+    let file = desk.repo.root.join("src/splits.txt");
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.open_in_code(file, false, cx));
+    wait_until(cx, "the file in front", |cx| {
+        frame(cx);
+        let view = desk.cockpit.read_with(cx, |cockpit, _| cockpit.view());
+        view == CenterView::Code
+    });
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
+    waits_for_the_step(cx, "End session");
+    click(ids::CHANGES_PR, cx);
+    wait_until(cx, "Home", |cx| {
+        let view = desk.cockpit.read_with(cx, |cockpit, _| cockpit.view());
+        view == CenterView::Home
+    });
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.open_session(desk.session, cx));
+    for _ in 0..5 {
+        frame(cx);
+    }
+    let is_merged = desk.cockpit.read_with(cx, |cockpit, _| {
+        let known = cockpit.pr_of(desk.session);
+        known.is_some_and(|known| known.stage == PrStage::Merged)
+    });
+    assert!(is_merged, "what came of it is remembered");
+    cx.update(|window, _| assert!(window.try_find(ids::CHANGES_OPEN_PR).is_none()));
 }

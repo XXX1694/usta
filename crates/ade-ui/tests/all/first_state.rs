@@ -12,6 +12,7 @@ use tempfile::TempDir;
 use crate::support::forge::a_chat_in;
 use crate::support::pointer::bounds;
 use crate::support::review::{Desk, FILE, desk};
+use crate::support::settings::{click, typed};
 use crate::support::wakeups::live_for;
 use crate::support::{feed, frame, open, open_session, trace, wait_until, world};
 
@@ -72,7 +73,16 @@ fn a_config_that_usta_wrote_is_signed(cx: &mut TestAppContext) {
         };
         cockpit.save_run(desk.project, run, cx);
     });
+    desk.edit(cx);
+    let aside = |cx: &mut VisualTestContext| bounds(cx, ids::CHANGES_SET_ASIDE).is_some();
+    wait_until(cx, "the config to stand aside", |cx| {
+        frame(cx);
+        aside(cx)
+    });
+    assert!(bounds(cx, ids::changed_file(CONFIG_FILE)).is_none());
+    click(ids::CHANGES_TAKE_ALONG, cx);
     wait_until(cx, "the signature", |cx| is_drawn(cx, "written by Usta"));
+    assert!(!aside(cx), "it goes along now");
 
     desk.repo
         .write(CONFIG_FILE, "[run]\ndev = \"npm run other\"\n");
@@ -80,6 +90,36 @@ fn a_config_that_usta_wrote_is_signed(cx: &mut TestAppContext) {
         !is_drawn(cx, "written by Usta")
     });
     assert!(bounds(cx, ids::changed_file(CONFIG_FILE)).is_some());
+}
+
+#[gpui_kit::test]
+fn the_commit_of_a_task_leaves_the_config_of_usta_where_it_is(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let home = TempDir::new().unwrap();
+    desk.cockpit.update(cx, |cockpit, cx| {
+        cockpit.use_home(home.path().to_path_buf(), cx);
+        let run = Run {
+            dev: Some("npm run dev".to_owned()),
+            ..Run::default()
+        };
+        cockpit.save_run(desk.project, run, cx);
+    });
+    desk.edit(cx);
+    wait_until(cx, "the config to stand aside", |cx| {
+        frame(cx);
+        bounds(cx, ids::CHANGES_SET_ASIDE).is_some()
+    });
+    typed(ids::CHANGES_MESSAGE, "Reword the notes", cx);
+    click(ids::CHANGES_COMMIT, cx);
+    desk.wait_for_git(cx);
+    desk.wait_for(cx, "the commit", |view| view.files.is_empty());
+    let taken = desk.repo.git(&["show", "--name-only", "--format=", "HEAD"]);
+    assert_eq!(taken.trim(), FILE);
+    let left = desk.repo.git(&["status", "--porcelain", "-uall"]);
+    assert_eq!(left.trim(), format!("?? {CONFIG_FILE}"));
+    let note = desk.note(cx).map(|(told, _)| told).unwrap_or_default();
+    assert!(!note.contains("config"), "{note}");
 }
 
 #[gpui_kit::test]

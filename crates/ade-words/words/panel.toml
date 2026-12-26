@@ -82,6 +82,15 @@ ru = "В две колонки"
 en = "written by Usta"
 ru = "записала Usta"
 
+[stays_out]
+with = ["file"]
+en = "{file}: written by Usta, stays out of the commit"
+ru = "{file}: записала Usta, в коммит не войдёт"
+
+[take_it_along]
+en = "Add"
+ru = "Добавить"
+
 [nothing_to_commit_yet]
 en = "Nothing to commit yet"
 ru = "Коммитить пока нечего"
@@ -280,6 +289,11 @@ ru = "Отменить правки в {file}?"
 with = ["n: count"]
 en = { one = "The {n} file you see", other = "The {n} files you see" }
 ru = { one = "{n} файл, который вы видите", few = "{n} файла, которые вы видите", many = "{n} файлов, которые вы видите" }
+
+[stays_on_this_mac]
+with = ["what"]
+en = "{what}. Stays on this Mac, is sent nowhere"
+ru = "{what}. Останется на этом Mac, никуда не уйдёт"
 
 [files_you_staged]
 with = ["n: count"]

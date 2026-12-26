@@ -101,7 +101,12 @@ fn goes_on_after_the_commit(session: &TaskSession, view: &GitView) -> bool {
 }
 
 fn tells(panel: &Panel, (session, view): (&TaskSession, &GitView), road: &Road, cx: &App) -> bool {
-    let has_made = !road.is_over() || panel.cockpit.read(cx).has_new_commits(session);
+    let cockpit = panel.cockpit.read(cx);
+    let has_its_own = || {
+        let is_new = cockpit.has_new_commits(session);
+        is_new && !cockpit.were_made_by_another(session, &view.made)
+    };
+    let has_made = !road.is_over() || has_its_own();
     has_made && !goes_on_after_the_commit(session, view)
 }
 

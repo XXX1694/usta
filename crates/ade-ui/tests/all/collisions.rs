@@ -203,6 +203,25 @@ fn a_collision_is_seen_soon_after_the_second_edit_and_goes_when_it_is_taken_back
 }
 
 #[gpui_kit::test]
+fn what_is_merged_does_not_collide_any_more(cx: &mut TestAppContext) {
+    let mut desk = desk(&["Pay", "Profile"], cx);
+    let (pay, profile) = (desk.root(0).to_owned(), desk.root(1).to_owned());
+    write(&pay, THEME, &lines(&[(5, "pay")]));
+    write(&profile, THEME, &lines(&[(5, "profile")]));
+    desk.waits("the collision", |all| !all.is_empty());
+
+    git(&pay, &["commit", "--quiet", "-am", "Pay with a card"]);
+    let branch = git(&pay, &["rev-parse", "--abbrev-ref", "HEAD"]);
+    git(
+        &desk.project.root,
+        &["merge", "--quiet", "--ff-only", &branch],
+    );
+    write(&pay, "stir.txt", "something moves\n");
+    std::fs::remove_file(pay.join("stir.txt")).unwrap();
+    desk.waits("the merged one to be left out", <[Collision]>::is_empty);
+}
+
+#[gpui_kit::test]
 fn other_places_of_one_file_stay_off_home_and_are_told_beside_the_file(cx: &mut TestAppContext) {
     let mut desk = desk(&["Pay", "Profile"], cx);
     write(desk.root(0), THEME, &lines(&[(5, "pay")]));

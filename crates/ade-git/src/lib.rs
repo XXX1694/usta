@@ -5,6 +5,7 @@ mod checkpoint;
 mod collect;
 mod collide;
 mod committed;
+mod credential;
 mod diff;
 mod discard;
 mod edits;
@@ -60,8 +61,9 @@ pub use actions::{commit, commit_within, exclude, stage, unstage};
 pub use begin::{begin, introduce, introduces_everywhere};
 pub use checkpoint::{Apart, Checkpoints, Keepsake, Stand, TextThen};
 pub use collect::{Collected, Fate};
-pub use collide::{Held, Met, Trial};
+pub use collide::{Held, Met, Trial, commits_sent_nowhere};
 pub use committed::{LineChange, committed_bytes, committed_text, line_changes};
+pub use credential::asks_gh_who_you_are;
 pub use diff::{FileDiff, Stamp, changes};
 pub use discard::{Left, Stopped, discard_every, discard_file};
 pub use edits::{CameAlong, bring_edits};
@@ -107,7 +109,9 @@ pub use revert::{Reverted, restore, revert_hunk};
 pub use run::isolate;
 pub use seed::cache_env;
 pub use seen::{Committed, Seen, commit_seen, is_a_secret};
-pub use since::{is_in_the_history, newer_there, paths_since, stands_at, subjects_since};
+pub use since::{
+    Landed, commits_since, is_in_the_history, newer_there, paths_since, stands_at, subjects_since,
+};
 pub use snag::{Snag, snag, untrusted_folder};
 pub use snapshot::{
     ChangeKind, FileStatus, Snapshot, Tip, ahead_of, default_branch, free_branch, has_commits,

@@ -1,4 +1,4 @@
-use ade_core::forge::{Check, Gate, Joins, Outcome, PrState, Repo, Review};
+use ade_core::forge::{Check, Gate, Joins, Outcome, PrState, Review};
 use ade_words::{Tongue, said_in};
 use chrono::TimeDelta;
 

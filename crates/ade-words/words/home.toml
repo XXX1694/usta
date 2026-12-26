@@ -65,6 +65,10 @@ ru = { one = "Ещё {n} строка", few = "Ещё {n} строки", many = 
 en = "Tests passed"
 ru = "Тесты прошли"
 
+[not_sent]
+en = "Not sent"
+ru = "Не отправлено"
+
 [check_passed]
 with = ["name"]
 en = "Passed: {name}"
@@ -224,3 +228,8 @@ ru = "Отметить просмотренными"
 [section_actions]
 en = "Section actions"
 ru = "Действия с разделом"
+
+[sent_nowhere]
+with = ["project", "n: count", "base"]
+en = { one = "{project}: {n} commit in {base} is only on this Mac", other = "{project}: {n} commits in {base} are only on this Mac" }
+ru = { one = "{project}: {n} коммит в {base} есть только на этом Mac", few = "{project}: {n} коммита в {base} есть только на этом Mac", many = "{project}: {n} коммитов в {base} есть только на этом Mac" }

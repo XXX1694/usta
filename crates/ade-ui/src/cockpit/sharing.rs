@@ -1,16 +1,20 @@
+mod edits;
+
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ade_core::{
-    AgentKind, BusEvent, BusRecv, SessionId, TaskSession, ToolStatus, TraceEvent, TracePayload,
+    AgentKind, AgentStatus, BusEvent, BusRecv, SessionId, TaskSession, ToolStatus, TraceEvent,
+    TracePayload,
 };
 use gpui_kit::Context;
 
-use super::Cockpit;
+use super::{Cockpit, GitView};
 use crate::crew::capitalized;
 use crate::fault::{Fault, about_neighbour};
+use edits::Edits;
 
 const AT_ONCE: Duration = Duration::from_secs(5);
 const STAYS: Duration = Duration::from_secs(3);
@@ -95,18 +99,13 @@ fn touched(event: &TraceEvent) -> Option<(&str, Does, bool)> {
 }
 
 #[derive(Default)]
-struct Edits {
-    files: HashSet<String>,
-    last_turn: u64,
-}
-
-#[derive(Default)]
 pub(super) struct Sharing {
     touches: HashMap<PathBuf, Vec<Touch>>,
     edits: HashMap<SessionId, Edits>,
     turns: u64,
     changed: HashSet<SessionId>,
     dismissed: HashSet<(SessionId, SessionId)>,
+    unsaved: Vec<PathBuf>,
 }
 
 impl Sharing {
@@ -132,34 +131,14 @@ impl Sharing {
         self.changed.insert(id);
     }
 
-    fn note_an_edit(&mut self, id: SessionId, path: &str) {
-        let edits = self.edits.entry(id).or_default();
-        if !edits.files.contains(path) {
-            edits.files.insert(path.to_owned());
-            self.turns += 1;
-            edits.last_turn = self.turns;
-        }
+    pub(super) fn unsaved(&self) -> &[PathBuf] {
+        &self.unsaved
     }
 
-    pub(super) fn last_turn_of(&self, id: SessionId) -> Option<u64> {
-        self.edits.get(&id).map(|edits| edits.last_turn)
-    }
-
-    pub(super) fn has_edited(&self, id: SessionId, path: &Path) -> bool {
-        let edits = self.edits.get(&id);
-        edits.is_some_and(|edits| path.to_str().is_some_and(|path| edits.files.contains(path)))
-    }
-
-    pub(super) fn edited_by_both(
-        &self,
-        one: SessionId,
-        other: SessionId,
-    ) -> impl Iterator<Item = &str> {
-        let both = self.edits.get(&one).zip(self.edits.get(&other));
-        let shared = both
-            .into_iter()
-            .flat_map(|(one, other)| one.files.intersection(&other.files));
-        shared.map(String::as_str)
+    pub(super) fn are_unsaved(&mut self, files: Vec<PathBuf>) -> bool {
+        let is_news = self.unsaved != files;
+        self.unsaved = files;
+        is_news
     }
 
     pub(super) fn has_changed_files(&self, id: SessionId) -> bool {
@@ -167,8 +146,18 @@ impl Sharing {
     }
 }
 
+fn left_its_copy(session: &TaskSession) -> bool {
+    session.was_let_go() && session.slot.is_some()
+}
+
 pub(super) fn works_there(session: &TaskSession) -> bool {
-    session.is_active() && session.agent != AgentKind::Shell
+    let is_there = session.is_active() || left_its_copy(session);
+    is_there && session.agent != AgentKind::Shell
+}
+
+fn is_at_it(session: &TaskSession) -> bool {
+    let status = session.agent_status;
+    works_there(session) && matches!(status, AgentStatus::Working | AgentStatus::NeedsYou)
 }
 
 impl Cockpit {
@@ -190,7 +179,8 @@ impl Cockpit {
             }
             if let TracePayload::FileEdit { path, .. } = &event.payload {
                 self.sharing.note_changed_files(event.session_id);
-                self.sharing.note_an_edit(event.session_id, path);
+                let at = event.finished_at.unwrap_or(event.started_at);
+                self.sharing.note_an_edit(event.session_id, path, at);
             }
         }
     }
@@ -259,24 +249,52 @@ impl Cockpit {
         self.state
             .sessions()
             .iter()
-            .filter(|session| works_there(session) && session.project_root == *root)
+            .filter(|session| is_at_it(session) && session.project_root == *root)
             .max_by_key(|session| session.updated_at)
     }
 
+    pub(super) fn shows_git_of(&self, session: &TaskSession) -> bool {
+        let is_there = session.is_active() || left_its_copy(session);
+        (is_there || self.is_in_use(session.id)) && !self.left_its_worktree(session)
+    }
+
+    pub(super) fn has_its_own_changes(&self, session: &TaskSession) -> bool {
+        let is_looked_at = session.was_let_go() && self.is_in_use(session.id);
+        session.is_active() || left_its_copy(session) || is_looked_at
+    }
+
+    pub(super) fn lands_the_edits(&mut self, root: &Path, view: &GitView) {
+        let here = self.state.sessions().iter();
+        let here = here.filter(|session| session.project_root == root);
+        let here: Vec<SessionId> = here.map(|session| session.id).collect();
+        let dirty: Vec<&str> = view.files.iter().map(|file| file.path.as_str()).collect();
+        self.sharing.land(&here, view.snapshot.committed_at, &dirty);
+    }
+
+    pub(crate) fn has_loose_work(&self, session: &TaskSession) -> Option<bool> {
+        match session.slot {
+            Some(_) => Some(session.diff.files > 0),
+            None => self.sharing.has_loose_edits(session.id),
+        }
+    }
+
+    pub(crate) fn has_handed_all_in(&self, session: &TaskSession) -> bool {
+        let is_at_rest = !is_at_it(session) && session.slot.is_none();
+        is_at_rest && self.has_loose_work(session) == Some(false)
+    }
+
     pub fn neighbour_in_the_same_files(&self, id: SessionId) -> Option<(SessionId, &str)> {
-        let session = self.state.session(id).filter(|known| works_there(known))?;
-        let mine = &self.sharing.edits.get(&id)?.files;
-        self.state
-            .sessions()
-            .iter()
-            .filter(|other| other.id != id && works_there(other))
-            .filter(|other| other.project_root == session.project_root)
-            .filter(|other| !self.sharing.dismissed.contains(&(id, other.id)))
-            .find_map(|other| {
-                let theirs = &self.sharing.edits.get(&other.id)?.files;
-                let both = mine.intersection(theirs).min()?;
-                Some((other.id, both.as_str()))
-            })
+        let is_here = |known: &&Arc<TaskSession>| works_there(known) || known.was_let_go();
+        let session = self.state.session(id).filter(is_here)?;
+        let is_beside = |other: &&Arc<TaskSession>| {
+            let is_another = other.id != id && other.project_root == session.project_root;
+            is_another && is_here(other) && !self.sharing.dismissed.contains(&(id, other.id))
+        };
+        let mut beside = self.state.sessions().iter().filter(is_beside);
+        beside.find_map(|other| {
+            let both = self.sharing.edited_by_both(id, other.id).min()?;
+            Some((other.id, both))
+        })
     }
 
     pub fn fault_of_sharing(&self, id: SessionId) -> Option<Fault> {

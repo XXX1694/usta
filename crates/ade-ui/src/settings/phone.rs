@@ -29,8 +29,12 @@ pub(super) fn rows(chosen: &Prefs, cx: &App) -> Vec<Stateful<Div>> {
         |prefs, on| prefs.queue_phone = on,
     );
     let told = Aside::told(say::phone::questions_told());
+    let what_goes = Aside {
+        regret: Some(say::phone::what_it_sees().into()),
+        told: None,
+    };
     vec![
-        page::setting(say::phone::night, Aside::default(), night, cx),
+        page::setting(say::phone::night, what_goes, night, cx),
         page::setting(say::phone::questions, told, asks, cx),
     ]
 }

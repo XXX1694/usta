@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use ade_core::forge::Kind;
 use ade_core::{Lack, Program, ProjectId, find_program, time};
 use ade_services::{Docker, Known, McpServer, McpServers};
 use chrono::{DateTime, Utc};
@@ -14,6 +15,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Task};
 use serde_json::Value;
 
+use crate::forge::page_of_the_program;
 use crate::tokens::services::ANSWER_COMES;
 
 pub(crate) use connect::{connect, sign_in};
@@ -87,10 +89,18 @@ impl Tool {
         }
     }
 
+    fn kind(self) -> Option<Kind> {
+        match self {
+            Tool::GitHub => Some(Kind::GitHub),
+            Tool::GitLab => Some(Kind::GitLab),
+            Tool::Docker => None,
+        }
+    }
+
     fn is_installed_from(self) -> &'static str {
         match self {
-            Tool::GitHub => "https://cli.github.com",
-            Tool::GitLab => "https://gitlab.com/gitlab-org/cli#installation",
+            Tool::GitHub => page_of_the_program(Kind::GitHub),
+            Tool::GitLab => page_of_the_program(Kind::GitLab),
             Tool::Docker => "https://docs.docker.com/desktop/setup/install/mac-install/",
         }
     }
@@ -152,6 +162,10 @@ impl Connections {
         self.finds = Some(Arc::new(Tools::on_this_mac));
     }
 
+    pub fn can_look_around(&self) -> bool {
+        self.finds.is_some()
+    }
+
     pub fn use_tools(&mut self, finds: FindsTools) {
         self.finds = Some(finds);
     }
@@ -202,12 +216,21 @@ impl Connections {
         checked.servers.as_ref().ok()?.of_the(known)
     }
 
+    pub fn forgets_the_lacks(&mut self, cx: &mut Context<Self>) {
+        let known = self.tools.len();
+        self.tools
+            .retain(|_, reach| !matches!(reach, Reach::Lacks(_)));
+        if self.tools.len() < known {
+            cx.notify();
+        }
+    }
+
     pub fn check(&mut self, project: ProjectId, around: Around, cx: &mut Context<Self>) {
         let Some(finds) = self.finds.clone().filter(|_| self.checking.is_none()) else {
             return;
         };
         self.chosen = Some(project);
-        let (also_finds, also_around) = (Arc::clone(&finds), around.clone());
+        self.looks(around.clone(), cx);
         let lists = cx.background_spawn(async move {
             let program = finds(&around).claude.ok_or(Lack::NoProgram)?;
             McpServers::of(&program, &around.root).map(Arc::new)
@@ -222,8 +245,15 @@ impl Connections {
             });
         });
         self.checking = Some((project, checking));
+        cx.notify();
+    }
+
+    pub fn looks(&mut self, around: Around, cx: &mut Context<Self>) {
+        let Some(finds) = self.finds.clone() else {
+            return;
+        };
         let looks = cx.background_spawn(async move {
-            let tools = also_finds(&also_around);
+            let tools = finds(&around);
             std::thread::scope(|scope| {
                 let asked = Tool::ALL.map(|tool| {
                     let tools = &tools;

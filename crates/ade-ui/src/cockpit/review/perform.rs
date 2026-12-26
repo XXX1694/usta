@@ -52,6 +52,7 @@ pub(super) fn perform(
             .map(|()| Done::told(say::git::branch_begun()))
             .map_err(|error| Box::new(about_worktree(&error, doing))),
         GitAction::Commit(message) => ade_git::commit_seen(root, &message, seen.as_listed())
+            .map(|done| without_what_was_set_aside(done, seen))
             .map(|done| Done {
                 note: Some(told_of(&done)),
                 committed: true,
@@ -156,6 +157,12 @@ fn stays_open(root: &Path, other: &str) -> Result<Done, GitError> {
             ..Done::default()
         },
     })
+}
+
+fn without_what_was_set_aside(mut done: Committed, seen: &GitView) -> Committed {
+    done.left_out
+        .retain(|path| seen.set_aside() != Some(path.as_str()));
+    done
 }
 
 fn told_of(done: &Committed) -> String {

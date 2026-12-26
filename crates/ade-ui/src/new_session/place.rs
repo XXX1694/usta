@@ -1,9 +1,10 @@
 use std::sync::Arc;
 
 use ade_core::ProjectId;
+use ade_host::copies::branch_named_by;
 use gpui_kit::{App, Context, Window};
 
-use super::{NewSessionForm, Place};
+use super::{NewSessionForm, Place, Written, task_link};
 use crate::cockpit::Worktrees;
 use crate::layout_memory;
 
@@ -31,17 +32,33 @@ impl NewSessionForm {
 
     pub(super) fn branch_name(&self, cx: &App) -> String {
         let written = self.written_branch(cx);
-        let free = || self.worktrees(cx)?.free_branch.clone();
         match written.is_empty() {
-            true => free().unwrap_or_default(),
+            true => self.branch_on_offer(cx).unwrap_or_default(),
             false => written,
         }
     }
 
+    fn branch_on_offer(&self, cx: &App) -> Option<String> {
+        let free = self.worktrees(cx)?.free_branch.clone()?;
+        let task = self.whole_task(cx).unwrap_or_default();
+        Some(branch_named_by(&task).unwrap_or(free))
+    }
+
+    pub(super) fn has_written(
+        &mut self,
+        words: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.link = task_link::found_in(&words);
+        cx.default_global::<Written>().words = words;
+        self.look_for_an_issue(window, cx);
+        self.name_the_branch(window, cx);
+        cx.notify();
+    }
+
     pub(super) fn name_the_branch(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let free = self
-            .worktrees(cx)
-            .and_then(|known| known.free_branch.clone());
+        let free = self.branch_on_offer(cx);
         if self.offered_branch != free {
             self.offered_branch.clone_from(&free);
             let shown = free.unwrap_or_default();

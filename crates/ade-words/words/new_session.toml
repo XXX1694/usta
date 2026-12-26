@@ -146,6 +146,11 @@ ru = "Убрать из списка"
 en = "This agent may act without asking"
 ru = "Этот агент может действовать без вопроса"
 
+[not_tried]
+with = ["agent"]
+en = "Not tried yet with a real {agent}: tell us"
+ru = "С настоящим {agent} ещё не пробовали: скажите нам"
+
 [what_should_the_agent_do]
 en = "What should the agent do?"
 ru = "Что сделать агенту?"

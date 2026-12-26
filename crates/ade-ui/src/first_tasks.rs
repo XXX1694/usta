@@ -1,6 +1,7 @@
 use ade_core::{AgentKind, ProjectId, TaskSession};
 use ade_project::first_tasks;
 use ade_words as say;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -8,9 +9,9 @@ use gpui_kit::{AnyElement, App, Entity, Hsla, Role, SharedString, TestSupportExt
 
 use crate::cockpit::Cockpit;
 use crate::tokens::{Type, press, size, space};
-use crate::widgets::ROW_GROUP;
+use crate::widgets::{ROW_GROUP, inline_icon};
 use crate::words::Words as _;
-use crate::{ids, new_session};
+use crate::{fill, ids, new_session};
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Look {
@@ -39,33 +40,39 @@ fn offered(cockpit: &Entity<Cockpit>, project: Option<ProjectId>, cx: &App) -> [
     first_tasks(stack, empty)
 }
 
-fn row(
-    at: usize,
-    task: &'static str,
-    adds: Option<&'static str>,
-    lights_up: bool,
-    cx: &App,
-) -> Button {
+#[derive(Clone, Copy)]
+enum Press {
+    Starts,
+    Adds { is_told: bool },
+}
+
+fn row(at: usize, task: &'static str, press: Press, lights_up: bool, cx: &App) -> Button {
+    let starts = matches!(press, Press::Starts);
+    let is_told = matches!(press, Press::Adds { is_told: true });
     let line = h_flex()
         .flex_1()
         .min_w_0()
         .gap(space::S3)
         .child(
             div()
-                .flex_1()
+                .when(!starts, |words| words.flex_1())
                 .min_w_0()
                 .text_left()
                 .whitespace_normal()
                 .child(task),
         )
-        .children(adds.map(|adds| {
+        .when(starts, |line| {
+            let leads = inline_icon(IconName::ChevronRight).flex_none();
+            line.gap(space::S1).child(leads.text_color(fill::idle(cx)))
+        })
+        .children(is_told.then(|| {
             div()
                 .flex_none()
                 .type_meta()
                 .text_color(cx.theme().muted_foreground)
                 .invisible()
                 .group_hover(ROW_GROUP, |adds| adds.visible())
-                .child(adds)
+                .child(say::panel::add_to_message())
         }));
     let ink = cx.theme().muted_foreground;
     Button::new(ids::first_task(at))
@@ -98,7 +105,7 @@ pub(crate) fn before_a_session(
     let tasks = offered(cockpit, Some(project), cx).into_iter().enumerate();
     group(tasks.map(|(at, task)| {
         let cockpit = cockpit.clone();
-        row(at, task, None, true, cx)
+        row(at, task, Press::Starts, true, cx)
             .accessibility_label(task)
             .on_click(move |_, window, cx| {
                 new_session::open_with_a_task(&cockpit, project, task, window, cx);
@@ -122,7 +129,10 @@ pub(crate) fn examples(
     let adds = say::panel::add_to_message();
     Some(group(tasks.map(|(at, task)| {
         let cockpit = cockpit.clone();
-        row(at, task, look.is_roomy.then_some(adds), look.lights_up, cx)
+        let press = Press::Adds {
+            is_told: look.is_roomy,
+        };
+        row(at, task, press, look.lights_up, cx)
             .accessibility_label(SharedString::from(format!("{adds}: {task}")))
             .on_click(move |_, _, cx| {
                 cockpit.update(cx, |cockpit, cx| {

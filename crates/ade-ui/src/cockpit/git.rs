@@ -1,5 +1,5 @@
+mod nowhere;
 mod ours;
-mod stays_here;
 mod subject;
 mod view;
 
@@ -12,6 +12,7 @@ use ade_git::{FolderCommand, GitError, Watch};
 use gpui_kit::{AppContext as _, Context, Task};
 use tokio::sync::mpsc::unbounded_channel;
 
+pub use self::nowhere::SentNowhere;
 pub use self::subject::CommitWords;
 pub use self::view::{GitView, Review};
 use super::slots::Standing;
@@ -33,6 +34,8 @@ pub(super) struct Tracked {
 pub(super) struct Gits {
     pub(super) roots: HashMap<PathBuf, Tracked>,
     ours: HashSet<PathBuf>,
+    along: HashSet<PathBuf>,
+    nowhere: nowhere::Nowhere,
 }
 
 impl Cockpit {
@@ -157,15 +160,6 @@ impl Cockpit {
             .is_some_and(|tracked| tracked.missing)
     }
 
-    fn shows_git_of(&self, session: &TaskSession) -> bool {
-        (session.is_active() || self.is_in_use(session.id)) && !self.left_its_worktree(session)
-    }
-
-    fn has_its_own_changes(&self, session: &TaskSession) -> bool {
-        let is_looked_at = || session.slot.is_some() || self.is_in_use(session.id);
-        session.is_active() || session.was_let_go() && is_looked_at()
-    }
-
     pub(super) fn track(&mut self, root: PathBuf, cx: &mut Context<Self>) {
         let (changed, mut changes) = unbounded_channel::<()>();
         let folder = root.clone();
@@ -233,8 +227,8 @@ impl Cockpit {
             return;
         }
         tracked.loading = true;
-        let folder = root.to_owned();
-        let read = cx.background_spawn(async move { GitView::read(&folder) });
+        let reads = self.reading_of(root);
+        let read = cx.background_spawn(async move { reads() });
         let root = root.to_owned();
         cx.spawn(async move |this, cx| {
             let read = read.await;
@@ -259,6 +253,7 @@ impl Cockpit {
             && !again
         {
             self.weigh_the_note(root, view);
+            self.lands_the_edits(root, view);
         }
         let Some(tracked) = self.gits.roots.get_mut(root) else {
             return;
@@ -278,6 +273,7 @@ impl Cockpit {
                     self.read_the_proofs(root, cx);
                     self.looks_who_wrote_the_config(root, cx);
                 }
+                self.looks_what_was_sent_nowhere(root, cx);
                 if grew {
                     self.files_were_added(root, cx);
                 }

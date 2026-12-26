@@ -20,11 +20,28 @@ pub(super) struct Watched {
     pub(super) thinks: usize,
     pub(super) soon: Vec<DateTime<Utc>>,
     pub(super) is_asked: bool,
+    pub(super) left: Option<(String, DateTime<Utc>)>,
 }
 
 impl Watched {
     pub(super) fn is_over(&self) -> bool {
         self.seen.as_ref().is_some_and(Pr::is_over)
+    }
+
+    pub(super) fn waits_for_new_checks(&mut self, head: &str, now: DateTime<Utc>) -> bool {
+        let is_older = |pr: &&Pr| !pr.is_over() && !pr.head.starts_with(head);
+        let Some(seen) = self.seen.as_ref().filter(is_older) else {
+            return false;
+        };
+        let waits = seen.before_new_checks();
+        self.left = Some((seen.head.clone(), now));
+        self.seen = Some(waits);
+        true
+    }
+
+    pub(super) fn is_the_one_before(&self, pr: &Pr, now: DateTime<Utc>) -> bool {
+        let left = self.left.as_ref();
+        left.is_some_and(|(head, at)| *head == pr.head && !pr.is_over() && now - *at < FRESH)
     }
 
     pub(super) fn next(&self, now: DateTime<Utc>, sight: Sight) -> Option<DateTime<Utc>> {

@@ -18,6 +18,10 @@ const LOOKS_AT_LEAST: Duration = Duration::from_secs(60);
 pub trait Doors: Send + Sync {
     fn door(&self, kind: Kind) -> Result<Arc<dyn Door>, Lack>;
     fn is_in_the_history(&self, root: &Path, sha: &str) -> bool;
+
+    fn can_install(&self) -> bool {
+        false
+    }
 }
 
 enum Word {
@@ -27,6 +31,7 @@ enum Word {
     Window(bool),
     Numbered(SessionId, PrId),
     Pushed(SessionId),
+    WaitsForNewChecks(SessionId, String),
     Again(SessionId),
     Soon(PrId, Vec<i64>),
     Found(SessionId, Place, Result<Vec<PrId>, Lack>),
@@ -70,6 +75,10 @@ impl Keeper {
 
     pub fn numbered(&self, session: SessionId, id: PrId) {
         self.tell(Word::Numbered(session, id));
+    }
+
+    pub fn waits_for_new_checks(&self, session: SessionId, head: String) {
+        self.tell(Word::WaitsForNewChecks(session, head));
     }
 
     pub fn pushed(&self, session: SessionId) {
@@ -137,6 +146,9 @@ fn takes(rota: &mut Rota, word: Word) -> Vec<News> {
         Word::Remembers(session, followed) => rota.remembers(session, *followed),
         Word::Shows(session) => rota.shows(session, now),
         Word::Window(is_open) => rota.window(is_open),
+        Word::WaitsForNewChecks(session, head) => {
+            return rota.waits_for_new_checks(session, &head, now);
+        }
         Word::Pushed(session) => rota.pushed(session, now),
         Word::Again(session) => rota.again(session, now),
         Word::Soon(pr, seconds) => rota.soon(&pr, &seconds, now),

@@ -1,0 +1,35 @@
+# Window, columns and menu bar
+
+One window with a sidebar, a middle and a side panel. Columns fold when the room is short, and everything stands where it stood after a restart.
+
+## Sub-features
+
+- `frame-columns`: shows and hides the sidebar and the panel, and folds one of them in a narrow window.
+- `frame-memory`: keeps place, widths, pins and folds.
+- `frame-quiet-panel`: folds an empty panel until the first change comes.
+- `frame-panel-window`: puts the panel into a window of its own and takes it back.
+- `frame-panel-stays`: holds that panel at one session while the person goes on elsewhere.
+- `frame-menu-bar`: Usta, Edit, View, Session, Window and Help in the menu bar of macOS.
+- `frame-one-usta`: one Usta for one data folder; a second one says so and closes.
+
+## How to get to it (user POV)
+
+- `cmd-b` for the sidebar, `cmd-j` for the panel, or their buttons `id:sidebar-toggle` and `id:session-panel-toggle`.
+- The button at the end of the tabs of the panel, or `Open the panel in a window` in the palette.
+- Drag the edge of a column, a double click puts it back.
+
+## Driving it with the driver
+
+Preconditions:
+
+- Scene `chat` at 1440x900.
+
+Steps:
+
+- **Fold.** `key cmd-b`, then `key cmd-j`. The middle takes the room and the text does not jump.
+- **Narrow.** `resize 880 640`. The sidebar gives way before the chat does.
+- **Own window.** `click id:panel-apart`. The panel leaves the window and the middle takes its room.
+
+## Gotchas
+
+- A script speaks to the first window only. What the panel does in its own window is seen by the tests `panel_window.rs`.

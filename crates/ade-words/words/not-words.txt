@@ -216,6 +216,8 @@ ade-project/src/gates/
 ade-project/src/kit.rs
 # single texts
 {program} auth login --hostname {domain}
+{program} auth setup-git --hostname {domain}
+auth git-credential
 Usta
 Claude Code
 Codex
@@ -228,6 +230,7 @@ glab auth login
 Docker
 sudo xcode-select --switch /Applications/Xcode.app
 xcodebuild -downloadPlatform iOS
+brew install
 git config --global --add safe.directory '{quoted}'
 git {command}\n{stderr}
 Usta {usta}

@@ -1,0 +1,39 @@
+# The conversation
+
+The chat reads like a page: the message is a chapter, the answer is text, what was done stands between them in quiet lines that unfold.
+
+## Sub-features
+
+- `chat-text`: text, tables and code of the agent; links open web addresses only.
+- `chat-steps`: what was done, in plain words, unfolds in place.
+- `chat-line`: one line with the eagle says what is done now and for how long.
+- `chat-helpers`: every helper has an entry with its role, steps and report.
+- `chat-tasks`: the task list of the agent stands pinned on top.
+- `chat-long`: a long chat opens at its end at once.
+- `chat-still`: nothing that comes or goes moves the line that is read.
+- `chat-pictures`: sent pictures open large.
+- `chat-paths`: a path in an answer or in an output opens the file.
+- `chat-copy`: copies a message or a selection.
+- `chat-goal-reached`: says `Goal reached` once, with the time it took.
+
+## How to get to it (user POV)
+
+- Open any session. `id:jump-to-latest` leads to the end.
+
+## Driving it with the driver
+
+Preconditions:
+
+- Scene `chat`; `long` for a long one, `chat-start` for an empty one, `asking` for the moment before a question.
+
+Steps:
+
+- **Unfold.** `click` a row of the feed or walk with `tab` and `key down`, then `key enter`. The detail stands under it.
+- **Far up.** In scene `long`, `scroll id:session-timeline 0 4000`. Earlier pages come and the read line stays.
+- **Next step.** `next 1` plays one step of the scene. The line over the box changes its words.
+
+## Gotchas
+
+- `next` works only in a scene with steps left.
+- Not every step of an agent is a row: work of one kind joins into one line.
+- What a command prints of a private file never stands here, only in the terminal.

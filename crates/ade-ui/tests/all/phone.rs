@@ -5,7 +5,6 @@ use ade_core::{
     PermissionDecision, PhoneLack, PhoneLink, PhoneNews, SessionId, Settled, TaskSession,
     TraceEvent, TraceKind, TracePayload, UserReply, time,
 };
-use ade_ui::closed::as_in_a_release;
 use ade_ui::{Shell, ids, toasts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
@@ -180,13 +179,11 @@ fn what_is_missing_stands_in_the_place_of_the_invitation(cx: &mut TestAppContext
 }
 
 #[gpui_kit::test]
-fn nobody_but_claude_has_a_phone_and_a_release_has_none(cx: &mut TestAppContext) {
+fn nobody_but_claude_has_a_phone(cx: &mut TestAppContext) {
     let mut codex = desk(cx, linked(), AgentKind::Codex);
     assert!(!codex.shows(ids::SESSION_PHONE));
-    as_in_a_release(|| {
-        let mut desk = desk(cx, linked(), AgentKind::Claude);
-        assert!(!desk.shows(ids::SESSION_PHONE));
-    });
+    let mut claude = desk(cx, linked(), AgentKind::Claude);
+    assert!(claude.shows(ids::SESSION_PHONE));
 }
 
 #[gpui_kit::test]

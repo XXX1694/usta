@@ -17,6 +17,7 @@ pub const LEAST_FOR_SEGMENTS: Size = at(420.);
 pub const OVER_A_SECTION: Pixels = px(36.);
 pub const OVER_THE_PROJECTS: Pixels = px(20.);
 pub const UNDER_A_SECTION: Pixels = px(6.);
+pub const UNDER_A_CARD: Pixels = px(16.);
 pub const LOW: Size = at(720.);
 pub const ROWS_AT_ONCE: usize = 6;
 pub const TASKS_AT_ONCE: usize = 8;

@@ -363,3 +363,25 @@ fn where_nothing_was_done_nobody_is_sent_to_the_server() {
     let foot = Foot::of(&own, false, false);
     assert_eq!(foot.clone().when_nothing_was_done(&own), foot);
 }
+
+#[test]
+fn without_a_sign_in_the_step_is_to_get_in() {
+    let _english = here(Tongue::English);
+    let there = GitView {
+        repo: Repo::at("git@github.com:harbor/app.git"),
+        ..sent(with(3), 0, 0)
+    };
+    let through = |view: &GitView, way| Foot::of(view, false, false).through(way, view);
+    let foot = through(&there, Some(WayIn::Install));
+    assert_eq!(foot.next, Some(Next::Enter(WayIn::Install)));
+    assert_eq!(foot.others, [Other::OpenThere], "a browser needs no gh");
+    let needs = foot.needs.unwrap();
+    assert_eq!(needs.told, "To open a PR from here, Usta needs gh");
+    assert_eq!(needs.command.as_deref(), Some("brew install gh"));
+    let signs_in = through(&there, Some(WayIn::SignIn));
+    assert_eq!(signs_in.needs.unwrap().command, None);
+    let foot = through(&edited(there.clone()), Some(WayIn::SignIn));
+    assert_eq!((foot.next, foot.needs), (Some(Next::Commit), None));
+    assert_eq!(foot.others, [Other::OpenThere, Other::DiscardAll]);
+    assert_eq!(through(&there, None).next, Some(Next::OpenPr));
+}

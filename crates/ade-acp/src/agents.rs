@@ -42,6 +42,8 @@ pub struct Described {
     #[serde(default)]
     pub titles_are_commands: bool,
     #[serde(default)]
+    pub is_untried: bool,
+    #[serde(default)]
     pub(crate) settings: Option<String>,
     #[serde(default)]
     keys: Vec<String>,
@@ -90,6 +92,7 @@ impl Described {
             always_asks: false,
             needs_a_key: false,
             titles_are_commands: false,
+            is_untried: false,
             settings: None,
             keys: Vec::new(),
         })

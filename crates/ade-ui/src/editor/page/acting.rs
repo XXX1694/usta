@@ -22,7 +22,7 @@ impl CodePage {
         };
         let path = front.read(cx).path().to_owned();
         match act {
-            Act::TryAgain | Act::CreateAgain => self.save(window, cx),
+            Act::TryAgain | Act::Save | Act::CreateAgain => self.save(window, cx),
             Act::Discard => front.update(cx, |document, cx| document.discard(window, cx)),
             Act::ShowInFinder => cx.reveal_path(&path),
             Act::OpenIn if front.read(cx).shut().is_some() => cx.open_with_system(&path),

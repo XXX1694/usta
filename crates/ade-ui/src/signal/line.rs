@@ -194,6 +194,9 @@ fn proof(session: &TaskSession, around: &Around) -> Option<String> {
         return Some(say::home::steps_left(left));
     }
     let checked = checked(session, around);
+    if checked == Some(Checked::Passed) && around.is_unsent {
+        return Some(say::home::not_sent().to_owned());
+    }
     if checked == Some(Checked::Passed) {
         return Some(match that_passed(around) {
             WhichChecks::Tests => say::home::tests_passed().to_owned(),
@@ -305,6 +308,9 @@ fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
     let is_sure = around.is_clean || !turn.has_run_something;
     let was_checked_before = touched_nothing && turn.passed.is_empty() && judged.is_none();
     match checked(session, around) {
+        Some(Checked::Passed) if around.is_unsent => {
+            told(Sign::Ready, say::signal::ready_not_sent())
+        }
         Some(Checked::Passed) if !was_checked_before => {
             told(Sign::Ready, passed(&that_passed(around)))
         }

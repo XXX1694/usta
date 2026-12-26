@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use ade_core::forge::PrState;
 use ade_core::{AgentStatus, SessionId, TaskSession};
 use ade_git::Met;
 use gpui_kit::{AppContext as _, Context};
@@ -186,8 +187,32 @@ impl Cockpit {
         there.map(|session| session.id)
     }
 
-    fn between_copies(&self) -> impl Iterator<Item = Collision> {
+    fn has_landed(&self, root: &Path) -> bool {
+        let tracked = self.gits.roots.get(root);
+        let known = tracked.and_then(|it| Some((it.view.as_ref()?, it.first_head.as_ref()?)));
+        let Some((view, first)) = known.filter(|(view, _)| view.files.is_empty()) else {
+            return false;
+        };
+        let has_commits = view.snapshot.head != *first;
+        let is_on_its_own = view.base.is_some() && !view.on_base();
+        let is_in_the_base = has_commits && is_on_its_own && view.unmerged == 0;
+        let head = view.snapshot.head.as_deref();
+        let is_merged = |session: &Arc<TaskSession>| {
+            let seen = self.pr_of(session.id).and_then(|known| known.seen.as_ref());
+            seen.is_some_and(|pr| {
+                pr.state == PrState::Merged && head.is_some_and(|head| pr.head.starts_with(head))
+            })
+        };
+        is_in_the_base || self.who_is_in(root).any(is_merged)
+    }
+
+    fn still_differ(&self) -> impl Iterator<Item = &Between> {
         let found = self.collisions.found.iter();
+        found.filter(|between| !between.roots.iter().any(|root| self.has_landed(root)))
+    }
+
+    fn between_copies(&self) -> impl Iterator<Item = Collision> {
+        let found = self.still_differ();
         let found = found.filter(|between| between.files.iter().any(Met::collides));
         found.filter_map(move |between| {
             let [one, other] = &between.roots;
@@ -322,7 +347,7 @@ impl Cockpit {
 
     pub fn also_changes(&self, id: SessionId, path: &str) -> Option<(&Arc<TaskSession>, u32)> {
         let root = &self.state.session(id)?.project_root;
-        self.collisions.found.iter().find_map(|between| {
+        self.still_differ().find_map(|between| {
             let met = between.files.iter().find(|met| met.path == path)?;
             let [one, other] = &between.roots;
             let there = match root {

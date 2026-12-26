@@ -3,7 +3,7 @@ use ade_words as say;
 
 use crate::closed::Part;
 use crate::cockpit::GitView;
-use crate::forge::{PrLine, PrOther, PrStep};
+use crate::forge::{PrLine, PrOther, PrStep, WayIn};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Next {
@@ -15,6 +15,7 @@ pub(super) enum Next {
     SeeConflicts,
     FinishMerge,
     BeginBranch,
+    Enter(WayIn),
     Pr(PrStep),
 }
 
@@ -22,6 +23,7 @@ pub(super) enum Next {
 pub(super) enum Other {
     Push,
     OpenPr,
+    OpenThere,
     Merge,
     AddServer,
     Terminal,
@@ -38,6 +40,13 @@ pub(super) struct Foot {
     pub(super) others: Vec<Other>,
     pub(super) pr: Option<PrLine>,
     pub(super) over: Option<String>,
+    pub(super) needs: Option<Needs>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Needs {
+    pub(super) told: String,
+    pub(super) command: Option<String>,
 }
 
 fn unfinished(what: Halfway) -> &'static str {
@@ -64,6 +73,7 @@ impl Foot {
             others: Vec::new(),
             pr: None,
             over: None,
+            needs: None,
         }
     }
 
@@ -120,7 +130,8 @@ impl Foot {
             Some(Next::Merge) => Some(Other::Merge),
             _ => None,
         });
-        let here = here.filter(|other| !matches!(other, Other::OpenPr | Other::Push));
+        let here =
+            here.filter(|other| !matches!(other, Other::OpenPr | Other::OpenThere | Other::Push));
         let others = pr.others.iter().copied().map(Other::Pr).chain(here);
         Self {
             line: pr.line.clone(),
@@ -128,6 +139,33 @@ impl Foot {
             others: others.collect(),
             pr: Some(pr),
             over: None,
+            needs: None,
+        }
+    }
+
+    pub(super) fn through(self, way: Option<WayIn>, view: &GitView) -> Self {
+        let way = way.filter(|_| self.pr.is_none());
+        let Some((way, repo)) = way.zip(view.repo.as_ref()) else {
+            return self;
+        };
+        let others = self.others.into_iter().map(|other| match other {
+            Other::OpenPr => Other::OpenThere,
+            other => other,
+        });
+        if self.next != Some(Next::OpenPr) {
+            return Self {
+                others: others.collect(),
+                ..self
+            };
+        }
+        Self {
+            next: Some(Next::Enter(way)),
+            others: std::iter::once(Other::OpenThere).chain(others).collect(),
+            needs: Some(Needs {
+                told: way.told(repo),
+                command: way.mend(repo).line().filter(|_| way == WayIn::Install),
+            }),
+            ..self
         }
     }
 

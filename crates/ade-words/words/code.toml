@@ -528,8 +528,8 @@ ru = "Выражение не закончено"
 
 [hints_run_the_code]
 with = ["server"]
-en = "Turn on code checks? This runs {server} and code of this project."
-ru = "Включить проверку кода? Запустится {server} и код этого проекта."
+en = "Show mistakes in the code? This runs {server} and code of this project."
+ru = "Показывать ошибки в коде? Для этого запустится {server} и код проекта."
 
 [server_fell]
 with = ["server"]

@@ -16,7 +16,7 @@ mod worktree;
 pub(crate) use devices::{Around, about_lack};
 pub(crate) use errand::Errand;
 pub(crate) use face::{Notice, sign_in_a_list};
-pub(crate) use git::{Doing, RESOLVE_THE_MERGE, about_an_address, about_git, leads_nowhere};
+pub(crate) use git::{Doing, about_an_address, about_git, leads_nowhere, resolve_the_merge};
 pub(crate) use mend::{Mend, Pane};
 pub(crate) use phrase::{Phrase, Phrased};
 pub(crate) use project::{about_concern, about_ground, about_place, about_usta_file};

@@ -779,3 +779,22 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 - The signs of a message stand in one place, left of it: change, go back, make a rule. Where they do not fit beside the hour they take its place. In a narrow lane there is room for two, then the rule is in the menu of the message.
 - Under the title of a chat another agent stands before the worktree, because a narrow head cuts the end.
 - A command that ran without asking stands in the notice with a copy sign in its block; there are no details to hide.
+
+## Since 0.10.0
+
+- The sign of the phone stands before Pin. Quiet and without a word while there is no link; with a link the word "On the phone" in the ink of the text. Never turquoise (it is no agent) and never amber (nothing waits). In a tight head the quiet sign goes into the session's menu.
+- The word opens in `motion::BASE` when the link comes, and is simply there with Reduce motion. Its card is a popover of `width::PHONE` 296: the state, one quiet line, one neutral action. The code is black on a white plate in every theme, 3 px a module, four modules of quiet around it.
+- A request that is answered elsewhere keeps its card, whole, with "Answer on the phone or in the terminal" and one button; its options stand without digits and without a hover. The sidebar and Home say what it asks, as for any other question, and the button of Home leads to the terminal of the agent.
+- "You denied it, but it ran" is bold, stays, and goes to a line of its own when the chat is narrow; the command is always seen.
+- **Several ways** (`new_session/several*.rs`): the list takes the place of Runs in and Agent; one left folds back into the usual form with its hint in the task.
+- **The comparison** (`variants/`): a grid of `variants::Grid`, names of `variants::NAMES` beside the columns while a column has `variants::LEAST` 220, else above them. The row of the answers stands at the bottom and does not scroll. The picture has its room from the first frame. ← → and 1 to 4 choose a column, Enter opens its chat; nothing is taken by a key alone.
+- A schedule is a line of the queue with a small grey switch in the margin instead of a number. The next run stands in the column of the reason, how often it comes behind it. Off, the name is quiet and the line says what it was.
+- Four schedules at once, the rest folds.
+- In the form "On a schedule" puts the days and the hour in the same row and takes the row Where away: every run has a worktree of its own.
+- A section Database under the worktrees of a project: one switch, then a row for every base (the name in mono, what it is in quiet ink), then a quiet sentence for what is not known. A project without any of this has no section.
+- **The foot of Changes, when something is missing**: one quiet line says what for, a command stands under it in mono only where Usta can run it, the block is the one way in. Never two ways side by side.
+- **Home**: under the collisions a quiet line with `CloudUpload` for each project with commits that are only on this Mac. It is hidden while an agent works in the project folder.
+- **The question before a merge**: what is left open stands between the figures and the way of merging, in the ink of text, without a sign.
+- **New session**: the hint of the branch follows the words of the task. "From issue…" keeps its place while the task is written.
+- One dot, in the ink of the text, marks a file with unsaved text: in the tab, in Files, and on a closed folder that holds it.
+- Home has one quiet line for unsaved text, above the collisions. It is not amber: nothing waits for an answer.

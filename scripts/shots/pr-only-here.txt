@@ -1,0 +1,4 @@
+# scene pr-way-in
+wait 900
+click id:sidebar-home
+wait 900

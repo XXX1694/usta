@@ -3,6 +3,8 @@ use ade_services::{Known, McpServer, Standing};
 use ade_words as say;
 
 use super::{Connections, Reach, Tool};
+use crate::fault::Errand;
+use crate::forge::WayIn;
 use ade_core::ProjectId;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -10,6 +12,8 @@ pub(super) enum Way {
     Connect(Known),
     SignIn(String),
     SignInTo(Tool),
+    Look,
+    Run(Errand),
     CheckAgain,
     OpenTerminal,
     HowToInstall(&'static str),
@@ -30,6 +34,8 @@ impl Way {
         match self {
             Way::Connect(_) => say::connections::connect(),
             Way::SignIn(_) | Way::SignInTo(_) => say::connections::sign_in(),
+            Way::Look => say::connections::check(),
+            Way::Run(errand) => errand.label(),
             Way::CheckAgain => say::connections::check_again(),
             Way::OpenTerminal => say::services::open_terminal(),
             Way::HowToInstall(_) => say::connections::how_to_install(),
@@ -37,7 +43,19 @@ impl Way {
     }
 }
 
-pub(super) fn of_a_tool(tool: Tool, connections: &Connections) -> Told {
+fn on_the_road(tool: Tool, way_in: WayIn) -> Option<(String, Way)> {
+    let absent = || say::connections::is_not_on_this_mac(tool.program());
+    Some(match way_in {
+        WayIn::SignIn | WayIn::SignInAgain => (
+            say::connections::sign_in_needed().to_owned(),
+            Way::SignInTo(tool),
+        ),
+        WayIn::Install => (absent(), Way::Run(Errand::InstallForge(tool.kind()?))),
+        WayIn::Download => (absent(), Way::HowToInstall(tool.is_installed_from())),
+    })
+}
+
+pub(super) fn of_a_tool(tool: Tool, connections: &Connections, way_in: Option<WayIn>) -> Told {
     let told = |aside: Option<String>, state, way| Told {
         name: tool.name().to_owned(),
         aside,
@@ -49,10 +67,20 @@ pub(super) fn of_a_tool(tool: Tool, connections: &Connections) -> Told {
     if connections.is_looking() {
         return told(quiet(say::connections::checking()), None, None);
     }
-    match connections.reach(tool) {
+    let reach = connections.reach(tool);
+    let is_stuck = matches!(reach, None | Some(Reach::Lacks(_)));
+    let known = way_in.filter(|_| is_stuck);
+    if let Some((aside, way)) = known.and_then(|way_in| on_the_road(tool, way_in)) {
+        return told(Some(aside), None, Some(way));
+    }
+    match reach {
         None => Told {
             unseen: Some(say::connections::not_checked()),
-            ..told(None, None, None)
+            ..told(
+                None,
+                None,
+                connections.can_look_around().then_some(Way::Look),
+            )
         },
         Some(Reach::Connected(account)) => {
             let account = Some(account.clone()).filter(|account| !account.is_empty());
@@ -196,9 +224,16 @@ mod tests {
 
     #[test]
     fn before_a_check_nothing_is_claimed() {
-        let connections = Connections::default();
-        let github = of_a_tool(Tool::GitHub, &connections);
+        let mut connections = Connections::default();
+        let github = of_a_tool(Tool::GitHub, &connections, None);
         assert_eq!((github.aside, github.unseen), (None, Some("not checked")));
+        assert_eq!(github.way, None, "no button that does nothing");
+        connections.may_look_around();
+        let github = of_a_tool(Tool::GitHub, &connections, None);
+        assert_eq!(github.way, Some(Way::Look), "the row leads somewhere");
+        let github = of_a_tool(Tool::GitHub, &connections, Some(WayIn::SignIn));
+        assert_eq!(github.aside.as_deref(), Some("Sign in needed"));
+        assert_eq!(github.way, Some(Way::SignInTo(Tool::GitHub)));
         let project = Some(ProjectId::new());
         let linear = of_a_known(Known::Linear, project, &connections);
         assert_eq!(linear.way, Some(Way::Connect(Known::Linear)));

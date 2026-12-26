@@ -20,6 +20,7 @@ pub struct Around {
     pub(crate) is_proven_anew: bool,
     pub is_clean: bool,
     pub holds_its_work: bool,
+    pub is_unsent: bool,
     pub approved: Vec<String>,
     pub pr: Option<(PrMood, String)>,
 }
@@ -39,7 +40,8 @@ impl Around {
         let is_clean = session.diff.files == 0
             && cockpit.git_of(session).is_some()
             && !cockpit.has_new_commits(session);
-        let is_its_own = session.slot.is_some() || cockpit.has_edited(session) == Some(true);
+        let holds_its_own = cockpit.has_loose_work(session);
+        let holds_its_own = holds_its_own.or_else(|| cockpit.has_edited(session));
         let turn = turn.unwrap_or_default();
         let proof = cockpit.proof_of(session);
         let is_proven_anew = proof.is_some_and(|proof| Some(proof.began_at) >= turn.asked_at);
@@ -56,7 +58,10 @@ impl Around {
             judged: cockpit.judged(session),
             pass_is_over: !cockpit.pass_holds(session),
             is_clean,
-            holds_its_work: is_its_own && session.diff.files > 0,
+            holds_its_work: holds_its_own == Some(true) && session.diff.files > 0,
+            is_unsent: cockpit
+                .git_of(session)
+                .is_some_and(|git| git.waits_to_be_sent()),
             approved: approved.map(|check| check.name.clone()).collect(),
             pr: cockpit.pr_told(session.id),
         }

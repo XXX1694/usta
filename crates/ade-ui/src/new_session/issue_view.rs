@@ -12,6 +12,7 @@ use super::issue::{Found, Sighted};
 use crate::cockpit::TakenIssue;
 use crate::fault::{Errand, Mend};
 use crate::folio::labelled;
+use crate::forge::sign_in_beside_its_name;
 use crate::ids;
 use crate::page::hint;
 use crate::theme::layout;
@@ -82,7 +83,7 @@ impl NewSessionForm {
         let signs_in = has_no_sign_in.then(|| {
             let (cockpit, repo) = (self.cockpit.clone(), sighted.id.repo.clone());
             Button::new(ids::NEW_SESSION_ISSUE_MEND)
-                .label(say::pr::sign_in())
+                .label(sign_in_beside_its_name(&repo, say::pr::sign_in()))
                 .word(cx.theme().foreground, cx)
                 .on_click(move |_, window, cx| {
                     let (cockpit, repo) = (cockpit.clone(), repo.clone());

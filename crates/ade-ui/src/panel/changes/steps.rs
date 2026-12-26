@@ -19,10 +19,11 @@ use crate::closed::Part;
 use crate::cockpit::{Cockpit, GitAction, GitView};
 use crate::forge::PrOther;
 use crate::panel::Panel;
+use crate::publish::{self, Sends};
 use crate::turning::Deed;
 use crate::widgets::{Idle as _, inline_icon};
 use crate::words::Words as _;
-use crate::{fill, ids, publish};
+use crate::{fill, ids};
 
 pub(super) struct Steps<'a> {
     pub(super) panel: &'a Panel,
@@ -35,36 +36,19 @@ pub(super) struct Steps<'a> {
 struct Doer {
     panel: WeakEntity<Panel>,
     session: ade_core::SessionId,
-    branch: String,
+    sends: Sends,
     base: String,
     pr: Option<PrId>,
 }
 
-impl Other {
-    fn label(self, base: &str, server: &str) -> String {
-        match self {
-            Other::Push => say::acts::push().to_owned(),
-            Other::OpenPr => say::acts::open_pr().to_owned(),
-            Other::Merge => say::next::merge_here(base),
-            Other::AddServer => say::next::add_a_server().to_owned(),
-            Other::Terminal => say::next::open_terminal().to_owned(),
-            Other::AskToResolve => say::next::ask_to_resolve().to_owned(),
-            Other::GiveUpMerge => say::code::give_up_dots().to_owned(),
-            Other::DiscardAll => say::next::discard_all().to_owned(),
-            Other::Pr(PrOther::OpenPage) => say::pr::open_page(server),
-            Other::Pr(PrOther::RunAgain) => say::pr::run_again().to_owned(),
-            Other::Pr(PrOther::MergeAnyway) => say::pr::merge_anyway().to_owned(),
-            Other::Pr(PrOther::DeleteTheBranch) => say::pr::delete_the_branch().to_owned(),
-            Other::Pr(PrOther::CloseTheIssue) => say::issue::close_dots().to_owned(),
-            Other::Pr(PrOther::StopFixing) => say::pr::stop_fixing().to_owned(),
-            Other::Pr(PrOther::AskToResolve) => say::next::ask_to_resolve().to_owned(),
-        }
-    }
-}
-
 impl Doer {
-    fn server(&self) -> &'static str {
-        self.pr.as_ref().map_or("", |pr| pr.repo.kind.name())
+    fn label(&self, other: Other) -> String {
+        let server = self.pr.as_ref().map_or("", |pr| pr.repo.kind.name());
+        other.label(&self.sends, &self.base, server)
+    }
+
+    fn sending(&self) -> Deed {
+        Deed::sending(self.sends.is_to_github)
     }
 
     fn acts(&self, act: (Act, Deed), action: GitAction, cx: &mut App) {
@@ -84,24 +68,25 @@ impl Doer {
         let pushes = move |action: GitAction, cx: &mut App| {
             own.acts((Act::Publish, deed), action, cx);
         };
-        publish::confirm(&self.branch, action, window, cx, pushes);
+        publish::confirm(&self.sends, action, window, cx, pushes);
     }
 
     fn opens_a_pr(&self, window: &mut Window, cx: &mut App) {
         if !Part::Links.is_open() {
             return self.publishes(GitAction::OpenPr, Deed::OPEN_PR, window, cx);
         }
-        let (session, branch) = (self.session, self.branch.clone());
+        let (session, sends) = (self.session, self.sends.clone());
         let drafts = |panel: &mut Panel, cx: &mut Context<Panel>| {
-            panel.draft_a_pr(session, branch, window, cx);
+            panel.draft_a_pr(session, sends, window, cx);
         };
         self.panel.update(cx, drafts).ok();
     }
 
     fn does(&self, other: Other, window: &mut Window, cx: &mut App) {
         match other {
-            Other::Push => self.publishes(GitAction::Push, Deed::PUSH, window, cx),
+            Other::Push => self.publishes(GitAction::Push, self.sending(), window, cx),
             Other::OpenPr => self.opens_a_pr(window, cx),
+            Other::OpenThere => self.publishes(GitAction::OpenPr, Deed::OPEN_PR, window, cx),
             Other::AddServer => {
                 let own = self.clone();
                 let pushes = move |action: GitAction, cx: &mut App| {
@@ -110,7 +95,7 @@ impl Doer {
                 publish::ask_for_a_server(None, window, cx, pushes);
             }
             Other::Merge => {
-                let question = say::panel::merge_a_branch(&self.branch, &self.base);
+                let question = say::panel::merge_a_branch(&self.sends.branch, &self.base);
                 let session = self.session;
                 let asks = |panel: &mut Panel, cx: &mut Context<Panel>| {
                     panel.confirm_merge(session, question, window, cx);
@@ -198,7 +183,7 @@ impl Steps<'_> {
         Doer {
             panel: cx.weak_entity(),
             session: self.session.id,
-            branch: self.view.branch_label(),
+            sends: Sends::of(self.view),
             base: self.view.base.clone().unwrap_or_default(),
             pr: foot.pr.as_ref().map(|pr| pr.id.clone()),
         }
@@ -228,7 +213,7 @@ impl Steps<'_> {
             false => cx.theme().foreground,
         };
         Button::new(ids::CHANGES_OPEN_PR)
-            .label(only.label(&doer.base, doer.server()))
+            .label(doer.label(only))
             .word(ink, cx)
             .idle(cx, self.busy)
             .on_click(move |_, window, cx| doer.does(only, window, cx))
@@ -256,7 +241,7 @@ impl Steps<'_> {
         let build = move |menu: PopupMenu, _: &mut Window, _: &mut Context<PopupMenu>| {
             let menu = others.iter().fold(menu, |menu, other| {
                 let (other, doer) = (*other, doer.clone());
-                let item = PopupMenuItem::new(other.label(&doer.base, doer.server()));
+                let item = PopupMenuItem::new(doer.label(other));
                 menu.item(item.on_click(move |_, window, cx| doer.does(other, window, cx)))
             });
             let Some(split) = columns else {
@@ -292,12 +277,13 @@ impl Steps<'_> {
             Next::SeeConflicts => return Some(self.see_conflicts(cx)),
             Next::FinishMerge => return Some(self.finish_the_merge(cx)),
             Next::BeginBranch => return Some(self.begin_branch(cx)),
+            Next::Enter(way) => return Some(self.enter(way, cx)),
             Next::Pr(step) => return Some(self.pr_step(step, foot, cx)),
             _ => {}
         }
         let (act, deed) = match next {
             Next::Get => (Act::Get, Deed::GET),
-            Next::Push => (Act::Publish, Deed::PUSH),
+            Next::Push => (Act::Publish, Deed::sending(self.view.goes_to_github())),
             Next::OpenPr => (Act::Publish, Deed::OPEN_PR),
             _ => (Act::Merge, Deed::MERGE),
         };
@@ -380,7 +366,12 @@ impl Steps<'_> {
         let is_named = self.panel.commit_message(cx).is_some();
         let rests = self.busy || !self.view.has_a_commit() || !is_named;
         let leads = self.panel.leads_with_commit(cx);
-        let button = Button::new(ids::CHANGES_COMMIT).tooltip(what_goes_in(self.view, is_named));
+        let what = what_goes_in(self.view, is_named);
+        let hint = match rests {
+            true => what,
+            false => say::panel::stays_on_this_mac(what),
+        };
+        let button = Button::new(ids::CHANGES_COMMIT).tooltip(hint);
         let (button, ink) = match (rests, leads) {
             (true, _) => (button.commit(true, cx), fill::off(cx)),
             (false, true) => (button.commit(false, cx), theme.primary_foreground),

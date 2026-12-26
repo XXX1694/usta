@@ -71,7 +71,10 @@ fn after_a_commit_stands_what_was_made_and_the_next_step(cx: &mut TestAppContext
         assert!(is_drawn(cx, words), "{words}");
     }
     live_for(Duration::from_secs(2), cx);
-    assert_eq!(label(cx, ids::CHANGES_OPEN_PR).as_deref(), Some("Push"));
+    assert_eq!(
+        label(cx, ids::CHANGES_OPEN_PR).as_deref(),
+        Some("Push to GitHub")
+    );
     wait_until(cx, "the tree of commits to show it too", |cx| {
         let top = history(&shell, cx).and_then(|tree| Some(tree.commit(0)?.subject.clone()));
         top.as_deref() == Some("Reword the notes")
@@ -182,4 +185,20 @@ fn while_the_agent_works_the_foot_is_one_line_until_somebody_writes(cx: &mut Tes
     typed(ids::CHANGES_MESSAGE, "Reword the notes", cx);
     live_for(GONE, cx);
     assert!(bounds(cx, ids::CHANGES_COMMIT).is_some());
+}
+
+#[gpui_kit::test]
+fn a_commit_of_another_session_is_not_called_ones_own(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    commits(&desk, cx);
+    live_for(ANSWERED + GONE, cx);
+    assert!(is_drawn(cx, "Committed"));
+    let other = desk.start_another(cx);
+    desk.open(other, cx);
+    live_for(ANSWERED + GONE, cx);
+    assert!(!is_drawn(cx, "Committed"), "it has done nothing yet");
+    desk.open(desk.session, cx);
+    live_for(ANSWERED + GONE, cx);
+    assert!(is_drawn(cx, "Committed"));
 }

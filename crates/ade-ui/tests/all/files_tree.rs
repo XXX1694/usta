@@ -308,3 +308,34 @@ fn what_others_make_appears_by_itself(cx: &mut TestAppContext) {
         })
     });
 }
+
+#[gpui_kit::test]
+fn a_file_opened_from_elsewhere_fills_every_folder_over_it(cx: &mut TestAppContext) {
+    let yard = yard(cx, &SHOP);
+    let total = yard.path("lib/basket/total.dart");
+    let cockpit = yard
+        .shell
+        .read_with(yard.cx, |shell, _| shell.cockpit().clone());
+    yard.cx.update(|_, cx| {
+        cockpit.update(cx, |cockpit, cx| cockpit.open_in_code(total, true, cx));
+    });
+    for _ in 0..4 {
+        frame(yard.cx);
+    }
+    let whole = [
+        "v lib",
+        " v basket",
+        "  basket.dart",
+        "  total.dart",
+        " main.dart",
+        "> test",
+        "pubspec.yaml",
+        "README.md",
+    ];
+    assert_eq!(
+        yard.rows(),
+        whole,
+        "nobody has to fold it and open it again"
+    );
+    assert_eq!(yard.here().as_deref(), Some("total.dart"));
+}

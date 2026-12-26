@@ -3,7 +3,7 @@ use ade_words as say;
 use gpui_kit::component::input::InputState;
 use gpui_kit::{App, AppContext as _, Entity, Window};
 
-use crate::cockpit::{Cockpit, GitAction};
+use crate::cockpit::{Cockpit, GitAction, GitView};
 use crate::dialogs::{Naming, Question, Weight, ask, ask_for_name};
 use ade_core::veil::without_credentials;
 
@@ -115,37 +115,98 @@ pub(crate) fn introduce(
     });
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Sends {
+    pub(crate) branch: String,
+    pub(crate) is_to_github: bool,
+    pub(crate) is_there: bool,
+}
+
+impl Sends {
+    pub(crate) fn of(view: &GitView) -> Self {
+        Self {
+            branch: view.branch_label(),
+            is_to_github: view.goes_to_github(),
+            is_there: view.is_on_a_copy_of_its_own() && view.snapshot.ahead == 0,
+        }
+    }
+
+    fn asks(&self, action: &GitAction) -> Question {
+        let there = match self.is_to_github {
+            true => say::publish::to_github(),
+            false => say::publish::to_the_server(),
+        };
+        let (title, then, answer) = match (action, self.is_there) {
+            (GitAction::OpenPr, true) => (
+                say::publish::open_a_new_one_there(),
+                say::publish::sends_what_is_new(),
+                say::publish::open_it(),
+            ),
+            (GitAction::OpenPr, false) => (
+                there,
+                say::publish::browser_then_opens_new(),
+                say::publish::push_and_open(),
+            ),
+            _ => (
+                there,
+                say::publish::everybody_who_may_read(),
+                say::publish::push(),
+            ),
+        };
+        let branch = say::publish::the_branch(&self.branch);
+        Question {
+            title: title.into(),
+            note: [branch.as_str(), then].join(" ").into(),
+            answer,
+            weight: Weight::Usual,
+        }
+    }
+}
+
 pub(crate) fn confirm(
-    branch: &str,
+    sends: &Sends,
     action: GitAction,
     window: &mut Window,
     cx: &mut App,
     pushes: impl Fn(GitAction, &mut App) + 'static,
 ) {
-    let opens = action == GitAction::OpenPr;
-    let question = Question {
-        title: say::publish::push_to_origin(branch).into(),
-        note: if opens {
-            say::publish::browser_then_opens_new()
-        } else {
-            say::publish::everybody_who_may_read()
-        }
-        .into(),
-        answer: if opens {
-            say::publish::push_and_open()
-        } else {
-            say::publish::push()
-        },
-        weight: Weight::Usual,
-    };
-    ask(question, window, cx, move |_, cx| {
+    ask(sends.asks(&action), window, cx, move |_, cx| {
         pushes(action.clone(), cx)
     });
 }
 
 #[cfg(test)]
 mod tests {
+    use ade_words::{Tongue, said_in};
+
     use super::*;
+
+    fn asked(is_to_github: bool, is_there: bool, action: &GitAction) -> [String; 3] {
+        let sends = Sends {
+            branch: "task/add-matcha".to_owned(),
+            is_to_github,
+            is_there,
+        };
+        let asks = said_in(Tongue::Russian, || sends.asks(action));
+        [asks.title, asks.note, asks.answer.into()].map(|said| said.to_string())
+    }
+
+    #[test]
+    fn a_question_names_the_place_and_everything_that_is_sent() {
+        let [title, note, answer] = asked(true, false, &GitAction::Push);
+        assert_eq!(title, "Отправить на GitHub?");
+        assert!(note.starts_with("Ветка task/add-matcha."), "{note}");
+        assert_eq!(answer, "Отправить");
+        let [title, ..] = asked(false, false, &GitAction::Push);
+        assert_eq!(title, "Отправить на сервер?");
+        let there = asked(true, true, &GitAction::OpenPr);
+        let page = [
+            "Открыть новый PR в браузере?",
+            "Ветка task/add-matcha. Если в ней есть новое, Usta сначала отправит его.",
+            "Открыть",
+        ];
+        assert_eq!(there, page, "a commit made meanwhile goes too");
+    }
 
     #[test]
     fn a_key_in_an_address_is_not_shown_and_not_lost() {

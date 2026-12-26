@@ -1,7 +1,7 @@
+use ade_core::stays_here::{names_a_sign_in, stays_here};
 use ade_core::{RowKind, SessionId, TaskSession, TimelineItem, TraceEvent, TracePayload, enclosed};
 
 use super::GitView;
-use super::stays_here::{names_a_sign_in, stays_here};
 use crate::cockpit::Cockpit;
 use crate::cockpit::state::rests;
 
@@ -225,7 +225,11 @@ impl Cockpit {
             other.id != session.id && is_here
         };
         let mut others = self.state.sessions().iter();
-        !others.any(|other| is_beside(other) && left_work(other, git.snapshot.committed_at))
+        !others.any(|other| {
+            is_beside(other)
+                && !self.has_handed_all_in(other)
+                && left_work(other, git.snapshot.committed_at)
+        })
     }
 }
 

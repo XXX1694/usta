@@ -8,7 +8,7 @@ use gpui_kit::{AppContext as _, Context, Task};
 
 use super::PrDeed;
 use crate::cockpit::Cockpit;
-use crate::forge::closes;
+use crate::forge::{WayIn, closes};
 
 const MOST_COMMITS: usize = 50;
 const MOST_TEMPLATE: usize = 16 * 1024;
@@ -29,6 +29,13 @@ pub struct Drafted {
     pub draft: Draft,
     pub bases: Vec<String>,
     pub secrets: Values,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Drafting {
+    Here(Box<Drafted>),
+    Needs(Repo, WayIn),
+    OnThePage,
 }
 
 fn plain_file(root: &Path, name: &str) -> Option<PathBuf> {
@@ -90,15 +97,15 @@ pub(crate) fn issue_closed_by(body: &str) -> Option<u64> {
 }
 
 impl Cockpit {
-    pub fn drafts_a_pr(&self, session: SessionId, cx: &Context<Self>) -> Task<Option<Drafted>> {
+    pub fn drafts_a_pr(&self, session: SessionId, cx: &Context<Self>) -> Task<Drafting> {
         let known = self.state().session(session);
         let git = known.and_then(|known| self.git_of(known));
         let (Some(known), Some(git), Some(doors)) = (known, git, self.doors()) else {
-            return Task::ready(None);
+            return Task::ready(Drafting::OnThePage);
         };
         let place = git.repo.clone().zip(git.snapshot.branch.clone());
         let (Some((repo, branch)), Some(base)) = (place, git.base.clone()) else {
-            return Task::ready(None);
+            return Task::ready(Drafting::OnThePage);
         };
         let rules = self.rules_of(&repo).cloned();
         let title = known.shown_title().to_owned();
@@ -106,11 +113,18 @@ impl Cockpit {
         let issue = self.issue_of(session).filter(|link| link.id.repo == repo);
         let closing = issue.map(closes);
         cx.background_spawn(async move {
-            let door = doors.door(repo.kind).ok()?;
-            let rules = rules.or_else(|| door.rules(&repo).ok())?;
-            if rules.is_fork {
-                return None;
-            }
+            let door = doors.door(repo.kind);
+            let rules = door.and_then(|door| rules.map_or_else(|| door.rules(&repo), Ok));
+            let rules = match rules {
+                Ok(rules) if rules.is_fork => return Drafting::OnThePage,
+                Ok(rules) => rules,
+                Err(lack) => {
+                    return match WayIn::out_of(&lack, &*doors) {
+                        Some(way) => Drafting::Needs(repo, way),
+                        None => Drafting::OnThePage,
+                    };
+                }
+            };
             let subjects = ade_git::subjects_since(&root, &base, MOST_COMMITS).unwrap_or_default();
             let title = match subjects.as_slice() {
                 [only] => only.clone(),
@@ -127,12 +141,12 @@ impl Cockpit {
                 is_draft: false,
             };
             let secrets = ade_git::secrets_of(&root);
-            Some(Drafted {
+            Drafting::Here(Box::new(Drafted {
                 repo,
                 draft,
                 bases,
                 secrets,
-            })
+            }))
         })
     }
 
@@ -170,6 +184,7 @@ impl Cockpit {
         };
         let followed = Some(Box::new(begun));
         self.write_the_prs(vec![StoreAsk::Pr { session, followed }], cx);
+        let server = repo.clone();
         let made = cx.background_spawn(async move {
             if !is_sent && let Err(error) = ade_git::push(&root) {
                 tracing::warn!(kind = %error.in_short(), "the branch was not pushed before its PR");
@@ -179,8 +194,17 @@ impl Cockpit {
         });
         cx.spawn(async move |this, cx| {
             let made = made.await;
-            this.update(cx, |this, cx| this.pr_was_made(session, made, cx))
-                .ok();
+            this.update(cx, |this, cx| {
+                if matches!(
+                    made,
+                    Err(Lack::NoSignIn | Lack::SignInExpired | Lack::NoProgram)
+                ) {
+                    this.forge.deeds.forgets_the_rules_of(&server);
+                    this.read_the_rules(&server, false, cx);
+                }
+                this.pr_was_made(session, made, cx);
+            })
+            .ok();
         })
         .detach();
         cx.notify();

@@ -306,6 +306,12 @@ impl NewSessionForm {
         ]
     }
 
+    pub(super) fn is_untried(&self) -> bool {
+        let guest = self.choices.guest.as_ref();
+        let known = guest.and_then(|guest| ade_host::known_guest(&guest.id));
+        known.is_some_and(|known| known.is_untried)
+    }
+
     pub(super) fn missing_guest(&self, cx: &App) -> Option<&'static Described> {
         let guest = self.choices.guest.as_ref();
         let guest = guest.filter(|_| self.choices.agent == AgentKind::Acp)?;

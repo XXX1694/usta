@@ -55,6 +55,7 @@ impl Scene {
                 | Scene::PrTalk
                 | Scene::PrMerged
                 | Scene::PrForm
+                | Scene::PrWayIn
                 | Scene::PrMends
                 | Scene::PrStopped
                 | Scene::Road

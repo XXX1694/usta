@@ -8,7 +8,7 @@ use crate::closed::Part;
 use crate::cockpit::GitAction;
 use crate::dialogs::{Naming, Question, Weight, ask, ask_for_name};
 use crate::editor::page::leaving;
-use crate::fault::{Mend, RESOLVE_THE_MERGE};
+use crate::fault::{Mend, resolve_the_merge};
 use crate::panel::Panel;
 
 const FOR_EXAMPLE: &str = "fix/login-button";
@@ -59,7 +59,7 @@ impl Panel {
     ) {
         let cockpit = self.cockpit.clone();
         window.defer(cx, move |window, cx| {
-            Mend::Ask(session, RESOLVE_THE_MERGE.to_owned()).run(&cockpit, window, cx);
+            Mend::Ask(session, resolve_the_merge()).run(&cockpit, window, cx);
         });
     }
 

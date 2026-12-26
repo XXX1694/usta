@@ -143,7 +143,7 @@ impl Panel {
         cx: &App,
     ) -> Opening {
         let seen = self.viewed_files();
-        let evidence = self.cockpit.read(cx).evidence_of(session);
+        let evidence = self.cockpit.read(cx).evidence_over_the_files(session);
         let (words, evidence) = heading_of(foot, evidence, was_cut_short(session));
         Opening {
             road: Road::of(view, foot),

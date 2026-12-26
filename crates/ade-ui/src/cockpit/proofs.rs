@@ -4,7 +4,9 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, BusRecv, Evidence, Proof, SessionId, TaskSession, time};
+use ade_core::{
+    AgentStatus, BusEvent, BusRecv, Evidence, Proof, SessionId, TaskSession, Tone, time,
+};
 use ade_words::{Tongue, tongue};
 use chrono::{DateTime, Utc};
 use gpui_kit::{AppContext as _, Context};
@@ -98,7 +100,7 @@ impl Cockpit {
     pub(crate) fn a_person_saved(&mut self, files: &[PathBuf], cx: &mut Context<Self>) {
         let is_beside = |session: &&Arc<TaskSession>| {
             let root = &session.project_root;
-            files.iter().any(|file| file.starts_with(root))
+            files.iter().any(|file| file.starts_with(root)) && !self.has_handed_all_in(session)
         };
         let beside = self.state.sessions().iter().filter(is_beside);
         let beside: Vec<SessionId> = beside.map(|session| session.id).collect();
@@ -112,7 +114,18 @@ impl Cockpit {
     }
 
     pub fn evidence_of(&self, session: &TaskSession) -> Option<Evidence> {
-        self.judged(session).map(|judged| judged.evidence.clone())
+        let evidence = self.judged(session)?.evidence.clone();
+        let is_of_its_commit = evidence.tone == Tone::Proven && self.has_handed_all_in(session);
+        Some(match is_of_its_commit {
+            true => evidence.without_what_came_after(),
+            false => evidence,
+        })
+    }
+
+    pub(crate) fn evidence_over_the_files(&self, session: &TaskSession) -> Option<Evidence> {
+        let is_committed = self.proof_of(session)?.is_committed;
+        let is_of_these_files = !is_committed && !self.has_handed_all_in(session);
+        is_of_these_files.then(|| self.evidence_of(session))?
     }
 
     pub(super) fn sees_what_fell(&mut self) {
@@ -155,7 +168,8 @@ impl Cockpit {
         };
         let is_told = |session: &TaskSession| {
             let rests = self.state.is_open(session) && !is_busy(session);
-            self.selected == Some(session.id) || rests && may_age(session)
+            let is_kept = self.has_handed_all_in(session) && self.judged(session).is_some();
+            !is_kept && (self.selected == Some(session.id) || rests && may_age(session))
         };
         let here = self.state.sessions().iter();
         let here = here.filter(|session| session.project_root == root);
@@ -176,7 +190,11 @@ impl Cockpit {
             let read = told.iter().filter_map(|(session, view)| {
                 let files = view.iter().flat_map(|view| &view.files);
                 let files: Vec<String> = files.map(|file| file.path.clone()).collect();
-                ade_bridge::latest_proof(&home, session.id, &session.project_root, &files)
+                let folder = &session.project_root;
+                match session.slot {
+                    Some(_) => ade_bridge::latest_proof(&home, session.id, folder, &files),
+                    None => ade_bridge::proof_of_its_work(&home, session.id, folder, &files),
+                }
             });
             read.map(Arc::new).collect::<Vec<_>>()
         });

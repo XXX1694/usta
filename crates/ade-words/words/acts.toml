@@ -12,15 +12,19 @@ ru = "Закоммичено"
 
 [push]
 en = "Push"
-ru = "Запушить"
+ru = "Отправить на сервер"
+
+[push_to_github]
+en = "Push to GitHub"
+ru = "Отправить на GitHub"
 
 [pushing]
 en = "Pushing"
-ru = "Идёт пуш"
+ru = "Отправляю"
 
 [pushed]
 en = "Pushed"
-ru = "Запушено"
+ru = "Отправлено"
 
 [open_pr]
 en = "Open PR"

@@ -4,18 +4,19 @@ mod issues;
 mod mends;
 mod talk;
 mod told;
+mod ways_in;
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use ade_core::forge::{Followed, Mending, PrId};
+use ade_core::forge::{Followed, Mending, Pr, PrId};
 use ade_core::{BusEvent, BusRecv, SessionId, Store, StoreAsk, TaskSession, time};
 use ade_forge::{Doors, Keeper, News, Place};
 use ade_words as say;
 use gpui_kit::{AppContext as _, Context, Task};
 
 pub use self::deeds::{PrDeed, Refusal};
-pub use self::drafts::Drafted;
+pub use self::drafts::{Drafted, Drafting};
 pub(crate) use self::drafts::{holds_a_key, issue_closed_by};
 pub use self::issues::TakenIssue;
 pub(crate) use self::talk::order_of;
@@ -41,6 +42,7 @@ pub(super) struct Forge {
     deeds: deeds::Deeds,
     issues: issues::Issues,
     mends: HashMap<SessionId, Arc<Mending>>,
+    ways_in: ways_in::WaysIn,
     is_on_a_stage: bool,
     left: Option<Task<()>>,
 }
@@ -124,11 +126,12 @@ impl Cockpit {
         }));
     }
 
-    pub(super) fn somebody_looks_at_the_prs(&mut self) {
+    pub(super) fn somebody_looks_at_the_prs(&mut self, cx: &mut Context<Self>) {
         self.forge.left = None;
         if let Some(keeper) = &self.forge.keeper {
             keeper.window(true);
         }
+        self.looks_for_a_way_in_again(cx);
     }
 
     pub(super) fn doors(&self) -> Option<Arc<dyn Doors>> {
@@ -169,6 +172,9 @@ impl Cockpit {
         for message in batch {
             match message {
                 BusRecv::Event(BusEvent::Forge(session, news)) => {
+                    if news.is_none() && self.keeps_its_end(*session) {
+                        continue;
+                    }
                     self.forge.deeds.hears(*session, news.as_deref());
                     match news {
                         Some(news) => self.forge.followed.insert(*session, Arc::clone(news)),
@@ -251,6 +257,13 @@ impl Cockpit {
         self.forge.keeper = Some(keeper);
     }
 
+    fn keeps_its_end(&self, session: SessionId) -> bool {
+        let is_put_away = self.known_session(session).is_some_and(|it| it.archived);
+        let followed = self.forge.followed.get(&session);
+        let seen = followed.and_then(|followed| followed.seen.as_ref());
+        is_put_away && seen.is_some_and(Pr::is_over)
+    }
+
     fn follow_the_branch(&mut self, keeper: &Keeper, session: &TaskSession) -> bool {
         let id = session.id;
         let git = self.git_of(session).cloned();
@@ -271,9 +284,16 @@ impl Cockpit {
             named: named.clone(),
         };
         let is_a_push = now.is_a_push_after(told);
-        let is_let_go = !is_there && self.forge.looks_at(keeper, id, place);
+        let keeps_its_end = self.keeps_its_end(id);
+        if keeps_its_end && !is_there {
+            keeper.looks_at(id, None);
+        }
+        let is_let_go = !keeps_its_end && !is_there && self.forge.looks_at(keeper, id, place);
         if is_a_push {
             keeper.pushed(id);
+            if let Some(head) = now.head.clone() {
+                keeper.waits_for_new_checks(id, head);
+            }
         }
         if let Some(pr) = named.filter(|_| !is_named) {
             keeper.numbered(id, pr);

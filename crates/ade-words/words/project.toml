@@ -471,7 +471,7 @@ ru = { one = "{n} коммит к слиянию", few = "{n} коммита к 
 [and_pushed]
 with = ["merge"]
 en = "{merge}, pushed"
-ru = "{merge}, запушено"
+ru = "{merge}, отправлено"
 
 [merge_into]
 with = ["branch", "base"]

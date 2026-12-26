@@ -6,7 +6,7 @@ use ade_core::{
     AgentKind, BusEvent, EventId, SessionId, StoreAsk, TaskSession, TimelineItem, TraceEvent,
 };
 use ade_git::{CommitId, Holders};
-use ade_host::copies::{Equipped, Yard};
+use ade_host::copies::{Equipped, Named, Yard};
 use ade_words as say;
 use chrono::{DateTime, Utc};
 use gpui_kit::{AppContext as _, AsyncWindowContext, Context, WeakEntity, Window};
@@ -50,6 +50,7 @@ struct Copy {
     transcript: PathBuf,
     next: Option<Next>,
     folder: PathBuf,
+    title: String,
     own: Option<(Yard, Holders)>,
 }
 
@@ -83,7 +84,11 @@ impl Copy {
             None => None,
             Some((yard, in_use)) => {
                 let head = CommitId::head_of(&self.folder);
-                let made = head.and_then(|head| yard.prepares(session, ("", head), in_use));
+                let named = Named {
+                    task: &self.title,
+                    ..Named::default()
+                };
+                let made = head.and_then(|head| yard.prepares(session, (named, head), in_use));
                 Some(made.map_err(|error| Refused::NoWorktree(explain(&error, yard, None)))?)
             }
         };
@@ -205,6 +210,7 @@ impl Cockpit {
             transcript,
             next,
             folder: known.project_root.clone(),
+            title: known.shown_title().to_owned(),
             own: own.map(|(_, own)| own),
         };
         self.slots.forking = true;

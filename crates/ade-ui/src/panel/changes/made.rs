@@ -24,13 +24,14 @@ fn commits(view: &GitView) -> usize {
     }
 }
 
-fn words(view: &GitView, foot: &Foot, road: &Road) -> String {
+fn words(view: &GitView, foot: &Foot, road: &Road, is_anothers: bool) -> String {
     let made = || match commits(view) {
         1 => say::road::committed().to_owned(),
         many => say::road::commits_made(many),
     };
     match road.stop() {
         _ if foot.pr.is_some() || foot.next == Some(Next::Get) => foot.line.clone(),
+        _ if is_anothers => foot.line.clone(),
         Some(Stop::Pr) => say::acts::pushed().to_owned(),
         Some(_) => made(),
         None if road.is_a_line() => say::acts::pushed().to_owned(),
@@ -106,15 +107,17 @@ pub(super) fn made(
     cx: &Context<Panel>,
 ) -> AnyElement {
     let passage = panel.review.road.passage(cx);
+    let cockpit = panel.cockpit.read(cx);
+    let is_anothers = cockpit.were_made_by_another(session, &view.made);
     let words = Heading {
         id: ids::CHANGES_REVIEW.into(),
-        words: words(view, foot, road),
+        words: words(view, foot, road, is_anothers),
         told: foot.line.clone(),
         is_the_end: false,
         figures: Some(sum(&view.made, session, cx)),
     };
     let left = commits(view).saturating_sub(view.made.len());
-    let evidence = panel.cockpit.read(cx).evidence_of(session);
+    let evidence = cockpit.evidence_of(session);
     let rows = view.made.iter().map(|made| row(session, made, cx));
     let rest = v_flex()
         .w_full()

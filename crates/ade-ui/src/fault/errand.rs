@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use ade_core::forge::{Kind, Repo};
 use ade_devices::{Lack, lacks_for_ios};
-use ade_forge::{is_signed_in, program_of};
+use ade_forge::{is_here, is_signed_in, program_of};
 use ade_terminal::{Command, SpawnOptions};
 use ade_words as say;
 use gpui_kit::component::button::Button;
@@ -16,6 +16,7 @@ use gpui_kit::{
 };
 
 use crate::cockpit::Cockpit;
+use crate::forge::sign_in_whole;
 use crate::terminal::TerminalView;
 use crate::terminal::palette::palette;
 use crate::text_size::within;
@@ -27,6 +28,7 @@ use crate::{fill, ids};
 
 const LOOKS_EVERY: Duration = Duration::from_secs(2);
 const TERMINAL_KEY: u64 = 1;
+const BREW_INSTALL: &str = "brew install";
 const DEVELOPER: &str = "/usr/bin/xcode-select";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -38,6 +40,8 @@ pub(crate) enum Errand {
     DownloadSimulator,
     InstallAxe,
     SignIn(Repo),
+    LetGitAsk(Repo),
+    InstallForge(Kind),
 }
 
 impl Errand {
@@ -50,22 +54,25 @@ impl Errand {
             Errand::DownloadSimulator => say::fault::download_it_dots(),
             Errand::InstallAxe => say::fault::install_axe_dots(),
             Errand::SignIn(_) => say::pr::sign_in(),
+            Errand::LetGitAsk(_) => say::pr::let_git_ask_dots(),
+            Errand::InstallForge(Kind::GitHub) => say::pr::install_gh(),
+            Errand::InstallForge(Kind::GitLab) => say::pr::install_glab(),
         }
     }
 
-    fn title(&self) -> &'static str {
-        match self {
+    fn title(&self) -> String {
+        let said = match self {
             Errand::InstallGit => say::fault::install_git(),
             Errand::AcceptLicence => say::fault::accept_apples_licence(),
             Errand::TrustFolder(_) => say::fault::trust_this_folder(),
             Errand::ChooseXcode => say::fault::use_xcode(),
             Errand::DownloadSimulator => say::fault::download_iphone_simulator(),
             Errand::InstallAxe => say::fault::install_axe(),
-            Errand::SignIn(repo) => match repo.kind {
-                Kind::GitHub => say::pr::sign_in_to_github(),
-                Kind::GitLab => say::pr::sign_in_to_gitlab(),
-            },
-        }
+            Errand::SignIn(repo) => return sign_in_whole(repo),
+            Errand::LetGitAsk(_) => say::pr::let_git_ask(),
+            Errand::InstallForge(_) => self.label(),
+        };
+        said.to_owned()
     }
 
     pub(crate) fn line(&self) -> String {
@@ -79,6 +86,11 @@ impl Errand {
                 let (program, domain) = (program_of(repo.kind), &repo.domain);
                 format!("{program} auth login --hostname {domain}")
             }
+            Errand::LetGitAsk(repo) => {
+                let (program, domain) = (program_of(repo.kind), &repo.domain);
+                format!("{program} auth setup-git --hostname {domain}")
+            }
+            Errand::InstallForge(kind) => format!("{BREW_INSTALL} {}", program_of(*kind)),
             Errand::TrustFolder(root) => {
                 let quoted = root.to_string_lossy().replace('\'', "'\\''");
                 format!("git config --global --add safe.directory '{quoted}'")
@@ -90,11 +102,12 @@ impl Errand {
         match self {
             Errand::InstallGit => say::fault::go_on_in_apples(),
             Errand::AcceptLicence => say::fault::space_turns_pages_then(),
-            Errand::TrustFolder(_) => say::fault::working_dots(),
+            Errand::TrustFolder(_) | Errand::LetGitAsk(_) => say::fault::working_dots(),
             Errand::ChooseXcode => say::fault::type_password_of_this(),
             Errand::DownloadSimulator => say::fault::it_closes_by_itself(),
             Errand::InstallAxe => say::fault::it_closes_by_itself_when(),
             Errand::SignIn(_) => say::pr::answer_in_the_terminal(),
+            Errand::InstallForge(_) => say::pr::closes_when_it_is_there(),
         }
     }
 
@@ -119,6 +132,9 @@ impl Errand {
             }
             Errand::InstallAxe => lacks_for_ios() != Some(Lack::Axe),
             Errand::SignIn(repo) => is_signed_in(repo),
+            Errand::LetGitAsk(repo) => std::env::home_dir()
+                .is_some_and(|home| ade_git::asks_gh_who_you_are(&home, &repo.domain)),
+            Errand::InstallForge(kind) => is_here(*kind),
             Errand::TrustFolder(root) => {
                 succeeds("git", &["-C", &root.to_string_lossy(), "rev-parse"])
             }
@@ -135,7 +151,7 @@ struct ErrandView {
 }
 
 pub(super) fn open(cockpit: &Entity<Cockpit>, errand: Errand, window: &mut Window, cx: &mut App) {
-    let named = errand.title();
+    let named = SharedString::from(errand.title());
     let view = cx.new(|cx| ErrandView::new(cockpit.clone(), errand, window, cx));
     let shown = view.clone();
     let dialog = window.open_dialog(cx, move |dialog, window, cx| {
@@ -147,7 +163,7 @@ pub(super) fn open(cockpit: &Entity<Cockpit>, errand: Errand, window: &mut Windo
             .w(within(layout::PALETTE_WIDTH, window))
             .close_button(false)
             .overlay_closable(false)
-            .title(div().type_title().child(named))
+            .title(div().type_title().child(named.clone()))
             .on_ok(|_, _, _| false)
             .child(shown.clone())
     });
@@ -223,7 +239,7 @@ impl Render for ErrandView {
         v_flex()
             .id(ids::ERRAND)
             .role(Role::Group)
-            .aria_label(self.errand.title())
+            .aria_label(SharedString::from(self.errand.title()))
             .w_full()
             .gap(space::S3)
             .child(mono(line, cx).text_color(quiet))
@@ -264,6 +280,16 @@ mod tests {
         assert_eq!(
             errand.line(),
             "git config --global --add safe.directory '/Volumes/Work/it'\\''s mine'"
+        );
+    }
+    #[test]
+    fn a_sign_in_names_the_server_the_key_goes_to() {
+        let own = Repo::at("git@gitlab.example.com:harbor/app.git").unwrap();
+        let errand = Errand::SignIn(own);
+        assert_eq!(errand.title(), "Sign in to gitlab.example.com");
+        assert_eq!(
+            errand.line(),
+            "glab auth login --hostname gitlab.example.com"
         );
     }
 }

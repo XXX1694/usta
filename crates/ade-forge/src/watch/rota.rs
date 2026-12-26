@@ -1,3 +1,5 @@
+mod after_a_push;
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
@@ -12,7 +14,6 @@ use crate::door::{Marks, Read};
 
 const MOST_AT_ONCE: usize = 2;
 const MOST_PRS: usize = 20;
-const AFTER_A_PUSH: [i64; 2] = [5, 30];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Place {
@@ -163,18 +164,6 @@ impl Rota {
         self.prs.entry(id.clone()).or_default();
         self.forget_the_rest();
         self.news_of(&id, |other| other == session)
-    }
-
-    pub fn pushed(&mut self, session: SessionId, now: DateTime<Utc>) {
-        let Some(looked) = self.sessions.get_mut(&session) else {
-            return;
-        };
-        looked.place.is_pushed = true;
-        let watched = looked.pr.as_ref().and_then(|id| self.prs.get_mut(id));
-        match watched.filter(|watched| !watched.is_over()) {
-            Some(watched) => watched.soon = in_seconds(now, &AFTER_A_PUSH),
-            None => looked.seeks = in_seconds(now, &AFTER_A_PUSH),
-        }
     }
 
     pub fn again(&mut self, session: SessionId, now: DateTime<Utc>) {
@@ -337,7 +326,10 @@ impl Rota {
         if read.is_ok() {
             watched.read_at = Some(now);
         }
-        if let Ok(Read::New(pr, marks)) = read {
+        if let Ok(Read::New(pr, marks)) = read
+            && !watched.is_the_one_before(&pr, now)
+        {
+            watched.left = None;
             watched.thinks = match pr.joins {
                 Joins::Unknown => watched.thinks + 1,
                 _ => 0,

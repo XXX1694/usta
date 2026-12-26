@@ -8,5 +8,6 @@ update = "brew upgrade gemini-cli"
 always_asks = true
 titles_are_commands = true
 needs_a_key = true
+is_untried = true
 settings = "gemini"
 keys = ["GEMINI_", "GOOGLE_", "CLOUDSDK_"]

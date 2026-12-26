@@ -10,6 +10,7 @@ use gpui_kit::{
 };
 
 use super::answers::Act;
+use super::before_merging::before_merging;
 use super::footer::quiet;
 use crate::choice::{Hang, Options, choice};
 use crate::cockpit::Cockpit;
@@ -116,6 +117,10 @@ impl Panel {
         if self.review.asks.as_ref().is_some_and(|asks| !stands(asks)) {
             self.review.asks = None;
         }
+    }
+
+    pub(super) fn forgets_the_question(&mut self) {
+        self.review.asks = None;
     }
 
     fn answer_the_merge(&mut self, merges: bool, cx: &mut Context<Self>) {
@@ -294,6 +299,7 @@ pub(super) fn question(
         .children(red.map(|red| div().type_body().child(plain(red.into()))))
         .child(div().type_title().child(plain(title.into())))
         .child(quiet(what, cx))
+        .children(before_merging(panel, session, pr, cx))
         .children(the_way(panel, pr, cx))
         .child(
             h_flex()

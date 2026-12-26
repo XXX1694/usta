@@ -1,5 +1,87 @@
 # Changelog
 
+## 0.10.0-beta, 26 December 2026
+
+- **Answer from your phone.** Send a session to the phone with a code to scan, and its questions reach you away from the Mac.
+- **One task, several ways.** Two to four agents do it side by side, you compare what came out and keep one.
+- **Other agents have a chat too.** Gemini CLI or a command of your own, with the same cards, checks and guard as Claude.
+- **Tasks on a schedule.** "On weekdays at 09:00 check the dependencies", in the queue you know.
+- **A database of its own for every worktree,** so two sessions of one project no longer spoil each other's data.
+- **The way to GitHub without a dead end.** Usta says what is missing before you press, and one button signs you in or installs `gh`. Commits that stand only on this Mac are named before they are forgotten.
+
+### Added
+
+#### The phone
+
+- The sign of a phone in the head of a session, "Send to phone", and a code to scan. It goes through Remote Control of Claude Code, so the phone needs the Claude app with your account, and the account a Claude subscription: a key is not enough. Usta says whether the link stands, and what is missing when it does not.
+- The night queue can go to the phone too, all of it or one task. A switch in Settings leaves questions only on the phone.
+- Usta never says "Allowed" before the command ran, and tells you when a command ran although you denied it.
+- Nobody has tried this with a phone in the hand yet. Tell us if something is wrong.
+
+#### Several ways
+
+- "Try it several ways…" in New session: two to four lines, each with a model, an effort and what to do differently, and what the whole will take of your plan. Each works in a worktree of its own from the same commit.
+- When they have ended, the same checks run in each, and they stand side by side: the picture of the page, the checks and the change. Usta names no winner. "Take this" keeps one, the others can be brought back for seven days or removed at once.
+- What you take comes back with every edit, also when its agent had left its branch or had stopped halfway through a rebase. The comparison shows what each agent said at the end, also when it changed nothing.
+- Stopping one of them in its chat ends that one alone: the others can still be compared, and the stopped one can be taken.
+- A group is one line on Home and in the sidebar until you have chosen. In the comparison the checks and the size of the change stand first, and only a variant whose checks did not fail has a filled button. Write to one you stopped, and it answers.
+
+#### Other agents
+
+- New session has a menu of agents: Claude Code, Gemini CLI, Codex, Shell and "Another agent…" with a name and a command that speaks ACP. Codex and Shell work in a terminal tab as before.
+- The chat of another agent is the same sheet, with its name under the title. What it cannot do is not shown, and what is missing on this Mac stands there with the command to copy.
+- One guard for all of them: what cannot be undone, text by other people and private files are asked about as with Claude. When an agent does not name its command, the card shows its words whole and says that Usta cannot check it. What an agent did without a question is a row "Did not ask", and if the guard would have asked, its turn is stopped.
+- When it writes through a link in the project to a file outside, it asks first, and the card names the place the link leads to. An update and logging out of the Mac ask before they stop such an agent.
+- Nobody has tried this with a real sign-in to Gemini yet, only with a stand-in written after its source (0.74.1). Tell us if something is wrong.
+
+#### Schedules
+
+- In the form of a task choose Start, On a schedule. Every run is a task of the queue in a new worktree, with the reserve of your plan.
+- Home shows the schedules under a heading of their own, "On a schedule", with their next run. One click on the switch turns one off, and a removed one has an undo.
+- A run the Mac slept through is told as skipped and is not caught up with. A run never begins while the one before it goes.
+
+#### Databases
+
+- A Postgres or MySQL of your compose file, or a SQLite file of the project: turn it on in the project, tab Worktrees, and every worktree gets a copy with the data of that moment. A copy over 500 MB is not made.
+- A worktree never falls back to the common database: if its own could not be made, the program fails and Usta says why.
+- A SQLite file that was already in a worktree is left alone, and Usta says so. A database it gave outlives turning this off and on.
+- What Usta does not know about a database, it says: an address on another computer, a port no service of the project has, an address put together from other variables.
+
+#### The way to GitHub
+
+- Home and the question before a merge name your commits in the main branch that are neither in a pull request nor on the server. On Home one press leads to them, before a merge "Add to the PR" takes them along. The question before a merge also says how many comments are still open.
+
+### Changed
+
+- The three examples of a new project have an arrow: they are pressed, not read. Commit says under the pointer that it stays on this Mac and is sent nowhere.
+- "Not saved yet" over a file offers Save beside Discard. A file with text that is not saved has a dot in Files, and Home says so in one line that leads to it.
+- A finished task says who ran the checks: "Claude ran the tests" when only Claude did, and "checked" counts only what Usta checked itself.
+- "Push" says where it goes: "Push to GitHub", or "Push to the server" for any other.
+- A branch in a worktree is called by the words of its task, `task/add-matcha`, not by a day and four letters. A task without words or with something private in it keeps the old name.
+- "Ask Claude to fix" writes its request in the language of the window, and the commit is named after it: "Fix the test check".
+
+### Fixed
+
+- **Docker, the containers of a project, the servers of `~/.ssh/config` and "Check" in Settings answer again.** From 0.7.0 on, with the agents kept beside the window, they had nobody to ask: Preview showed no services, the list of servers stayed empty, and the button was silent.
+- A task for the night with "The checks of the project" says at the choice when the project has none, and leads to where they are added. In the morning it says so beside what Claude ran.
+- Finished and checked work in a branch that is not on the server says "Not sent" instead of "Tests passed", in the sidebar and on Home.
+- After "End session" on a merged pull request Usta goes Home, and the session does not ask for another pull request.
+- "Tests passed" stays when the last thing the checks do is to write a report of their own. Sometimes it turned into "not checked": the report was younger than the end of the checks by less than a millisecond.
+- A mistake a slow language server tells about an older text stands under the right word at once. For a moment it stood under another one while you typed.
+- "Tests passed" no longer stands over files that changed after the commit those tests belong to. The session itself keeps saying that its own work is checked. A change that was put aside with `git stash` and taken back belongs to its session again.
+- A session that has committed keeps "Ready, tests passed" when somebody else changes the folder after it. "Committed" stands only in the session whose commit it is, another one of the same folder says how many commits are not sent.
+- What is already merged is not said to collide any more. "Another agent changes the same files" is said only while both changes wait for a commit, and "Works here too" names only a session that is working.
+- A session that ended stays where it was for three days, or until you archive it.
+- "All 1 are done and checked" is now "1 is done and checked".
+- Without a sign-in to GitHub, or without `gh`, "Open PR" no longer asks you to push again and opens a browser. Usta says what is missing and gives one button: sign in, or install `gh`. Settings say the same.
+- The first push to GitHub over https leads to the same sign-in. It used to send you to a terminal that asked for a password GitHub does not take.
+- Whoever is signed in with `gh` while git does not ask it is no longer sent to sign in again. Usta offers the one command that joins the two, `gh auth setup-git`. A sign-in to a GitLab of your own names its address.
+- "Open a new PR in the browser?" says that new commits are pushed first.
+- A folder in Files no longer hangs on "Reading…" when a file in it was opened from the search or from the chat.
+- `.ade/config.toml` that Usta wrote stays out of the commit of a task. "Add" beside it takes it along.
+- After a push the red check of the commit before no longer stands for a few seconds.
+- A task that goes on in the worktree of the task before it no longer works beside an agent you opened there yourself. While you go on in that chat, the task says that it waits for you.
+
 ## 0.9.0-beta, 26 December 2026
 
 - **Updates come by themselves.** A new version is loaded ahead and checked. Press Restart beside the feather, or close Usta and open it again, and it is the new one. One switch in Settings ends it. The step to 0.9.0 itself still goes by the Update button.

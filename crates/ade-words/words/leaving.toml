@@ -60,8 +60,8 @@ en = { one = "{n} more task starts from the queue.", other = "{n} more tasks sta
 ru = { one = "Из очереди начнётся ещё {n} задача.", few = "Из очереди начнутся ещё {n} задачи.", many = "Из очереди начнётся ещё {n} задач." }
 
 [the_queue_goes_on]
-en = "The queue needs no window: it starts them when their time comes."
-ru = "Окно для этого не нужно: очередь начнёт их в своё время."
+en = "The window closes, and the queue starts them when their time comes."
+ru = "Окно закроется, а очередь начнёт их в своё время."
 
 [leave_the_queue]
 en = "Leave the queue going"

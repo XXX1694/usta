@@ -9,6 +9,7 @@ use gpui_kit::{AppContext as _, Context};
 
 use super::Heard;
 use crate::cockpit::{Change, Cockpit};
+use crate::forge::WayIn;
 use crate::motion::now;
 use crate::tokens::waits;
 
@@ -47,6 +48,16 @@ impl Deeds {
         self.going.remove(&session);
         self.refused.remove(&session);
         self.newer.remove(&session);
+    }
+
+    pub(super) fn repos_without_rules(&self) -> Vec<Repo> {
+        let missing = self.rules.iter();
+        let missing = missing.filter(|(_, heard)| matches!(heard, Heard::Missing(_)));
+        missing.map(|(repo, _)| repo.clone()).collect()
+    }
+
+    pub(super) fn forgets_the_rules_of(&mut self, repo: &Repo) {
+        self.rules.remove(repo);
     }
 
     pub(super) fn hears(&mut self, session: SessionId, followed: Option<&Followed>) {
@@ -116,14 +127,21 @@ impl Cockpit {
         };
         self.forge.deeds.rules.insert(repo.clone(), Heard::Reading);
         let asked = repo.clone();
-        let read = cx.background_spawn(async move { doors.door(asked.kind)?.rules(&asked) });
+        let read = cx.background_spawn(async move {
+            let read = doors.door(asked.kind).and_then(|door| door.rules(&asked));
+            let lack = read.as_ref().err();
+            let way = lack.and_then(|lack| WayIn::out_of(lack, &*doors));
+            (read, way)
+        });
         let repo = repo.clone();
         cx.spawn(async move |this, cx| {
-            let heard = match read.await {
+            let (read, way) = read.await;
+            let heard = match read {
                 Ok(rules) => Heard::Here(Arc::new(rules)),
                 Err(lack) => Heard::Missing(lack),
             };
             this.update(cx, |this, cx| {
+                this.forge.ways_in.learns(&repo, way);
                 this.forge.deeds.rules.insert(repo, heard);
                 cx.notify();
             })

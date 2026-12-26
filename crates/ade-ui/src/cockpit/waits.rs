@@ -90,7 +90,8 @@ impl Cockpit {
     }
 
     fn has_changes_to_read(&self, session: &TaskSession) -> bool {
-        let is_its_own = session.slot.is_some() || self.has_edited(session) != Some(false);
+        let is_its_own = self.has_loose_work(session);
+        let is_its_own = is_its_own.or_else(|| self.has_edited(session)) != Some(false);
         let has_files = match self.git_of(session) {
             Some(view) => !view.files.is_empty(),
             None => session.diff.files > 0,

@@ -278,7 +278,9 @@ fn a_step_is_found_by_the_word_people_say_in_russian(cx: &mut TestAppContext) {
         ("мерж", "Влить"),
         ("вли", "Влить"),
         ("слить", "Влить"),
-        ("пуш", "Запушить"),
+        ("пуш", "Отправить на сервер"),
+        ("запуш", "Отправить на сервер"),
+        ("отправ", "Отправить на сервер"),
     ] {
         assert_eq!(first(&shell, typed, cx), named, "{typed}");
     }
