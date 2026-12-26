@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use ade_core::wish::{self, Act};
 use ade_core::{
-    AgentStatus, BusEvent, BusRecv, Checkpoint, CheckpointNews, Foreseen, GoBack, Moment,
+    AgentStatus, BusEvent, BusRecv, Checkpoint, CheckpointNews, EventId, Foreseen, GoBack, Moment,
     SessionId, TimelineItem, TraceEvent, TracePayload, WentBack,
 };
 use ade_git::{Checkpoints, GitError};
@@ -86,6 +86,17 @@ impl Cockpit {
             None if known.has_no_git => Err(NoPoint::NoGit),
             None => Err(NoPoint::NotKept),
         }
+    }
+
+    pub fn message_of_a_point(&self, session: SessionId, point: &Checkpoint) -> Option<EventId> {
+        let items = self.state.timeline(session)?.items().iter();
+        let prompts = items.filter_map(|item| match item {
+            TimelineItem::Prompt(event) => Some(event),
+            _ => None,
+        });
+        let apart = |event: &TraceEvent| (point.taken_at - event.started_at).abs();
+        let nearest = prompts.min_by_key(|event| apart(event))?;
+        (apart(nearest) <= BELONGS_WITHIN).then_some(nearest.id)
     }
 
     pub fn point_kept(&self, session: SessionId, id: &str) -> Option<&Checkpoint> {

@@ -145,6 +145,21 @@ fn the_columns_stand_side_by_side_at_every_width(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn what_decides_stands_first_and_above_the_buttons(cx: &mut TestAppContext) {
+    let mut tried = Tried::so_many(3);
+    tried.goes(&[QueueStep::Done; 3]).is_judged();
+    let (shell, cx) = tried.opens(cx);
+    tried.compares(&shell, cx);
+    cx.simulate_resize(size(px(880.), px(640.)));
+    pass(UNTIL_IT_STANDS, cx);
+    let rows = ["head", "checks", "size", "said", "picture"];
+    let rows = rows.map(|row| bounds(cx, ids::variant_row(row)).unwrap());
+    assert!(rows.windows(2).all(|two| two[0].bottom() <= two[1].top()));
+    let take = bounds(cx, ids::variant_take(1)).unwrap();
+    assert!(rows[2].bottom() < take.top(), "{:?} {take:?}", rows[2]);
+}
+
+#[gpui_kit::test]
 fn a_picture_that_comes_last_moves_nothing(cx: &mut TestAppContext) {
     let mut tried = Tried::so_many(3);
     tried.goes(&[QueueStep::Done; 3]).is_judged();
@@ -153,7 +168,7 @@ fn a_picture_that_comes_last_moves_nothing(cx: &mut TestAppContext) {
     }
     let (shell, cx) = tried.opens(cx);
     tried.compares(&shell, cx);
-    let below = |cx: &mut VisualTestContext| bounds(cx, ids::variant_row("checks")).unwrap().top();
+    let below = |cx: &mut VisualTestContext| bounds(cx, ids::variant_row("time")).unwrap().top();
     let before = below(cx);
     tried.group.variants[1].proof.picture = VariantPicture::Taken {
         file: "demo/variant-1.svg".to_owned(),

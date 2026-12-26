@@ -16,24 +16,32 @@ use gpui_kit::{TestAppContext, VisualTestContext};
 use tokio::sync::watch;
 
 use crate::support::settings::click;
-use crate::support::stored::{Stand, files, stand, stand_at_a_host};
+use crate::support::stored::{Stand, files, stand, stand_at_a_host_with};
 use crate::support::{frame, wait_until};
 
 #[gpui_kit::test]
 fn a_damaged_history_is_kept_and_a_new_one_begins_on_a_press(cx: &mut TestAppContext) {
     let (stand, cx) = stand(cx);
+    is_damaged(&stand);
     begins_anew_on_a_press(&stand, cx);
 }
 
 #[gpui_kit::test]
 fn a_damaged_history_of_a_host_is_kept_and_a_new_one_begins_on_a_press(cx: &mut TestAppContext) {
-    let (stand, cx) = stand_at_a_host(cx);
+    let (stand, cx) = stand_at_a_host_with(cx, is_damaged);
     begins_anew_on_a_press(&stand, cx);
 }
 
+fn damaged() -> String {
+    "these are only words, not a database at all. ".repeat(40)
+}
+
+fn is_damaged(stand: &Stand) {
+    fs::write(stand.file(), damaged()).unwrap();
+}
+
 fn begins_anew_on_a_press(stand: &Stand, cx: &mut VisualTestContext) {
-    let broken = "these are only words, not a database at all. ".repeat(40);
-    fs::write(stand.file(), &broken).unwrap();
+    let broken = damaged();
     stand.opens(cx);
     assert_eq!(
         stand.headline(cx).as_deref(),

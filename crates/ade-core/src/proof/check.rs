@@ -45,8 +45,9 @@ impl ProvenCheck {
 
     pub(super) fn may_write(&self) -> bool {
         let wished = wish::of(&self.command);
-        let mut acts = wished.acts().iter();
-        acts.any(|act| matches!(act, Act::Format)) || ran::rewrites(&self.command)
+        let acts = wished.acts();
+        let formats = !acts.is_empty() && acts.iter().all(|act| matches!(act, Act::Format));
+        formats || ran::rewrites(&self.command)
     }
 
     pub(super) fn holds(&self) -> bool {

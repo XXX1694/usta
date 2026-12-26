@@ -120,10 +120,14 @@ fn foot(
     let is_taken = group.chosen == Some(no);
     let may = may_be_taken(group, variant, page.cockpit.read(cx)) && page.taking.is_none();
     let entity = cx.entity();
+    let is_offered = may && variant.proof.checks.fell().is_none();
     let take = (!is_taken).then(|| {
         Button::new(ids::variant_take(no))
             .label(say::variants::take_this())
-            .offered(theme.foreground, cx)
+            .map(|button| match is_offered {
+                true => button.offered(theme.foreground, cx),
+                false => button.word(theme.foreground, cx),
+            })
             .idle(cx, !may)
             .on_click(move |_, window, cx| wants_to_take(&entity, no, window, cx))
     });
