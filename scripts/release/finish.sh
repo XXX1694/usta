@@ -22,6 +22,10 @@ if [ -z "$green" ]; then
   parts="$(gh run view "$made" --json jobs --jq '.jobs[] | select(.name | startswith("check / ")) | .conclusion')"
   [ -n "$parts" ] && [ -z "$(echo "$parts" | grep -v '^success$')" ] || refuse "GitHub has no green check of $commit"
 fi
+if [ -z "$("$root/scripts/walked.sh" "$commit")" ]; then
+  walk="$(gh run view "$made" --json jobs --jq '.jobs[] | select(.name | startswith("person / ")) | .conclusion')"
+  [ "$walk" = success ] || refuse "nobody walked $commit the way a person starts it"
+fi
 ended="$(gh run view "$made" --json jobs --jq '.jobs[] | select(.name == "image") | .conclusion')"
 [ "$ended" = success ] || refuse "the image of GitHub is not there yet (${ended:-it is being built})"
 
