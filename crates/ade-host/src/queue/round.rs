@@ -304,7 +304,7 @@ impl Drive {
             let ended_at = task.and_then(|task| task.ended_at);
             let rested_at = session.and_then(|session| session.rested_at);
             let since = ended_at.map(|ended| rested_at.map_or(ended, |rested| rested.max(ended)));
-            let was_interrupted = session.is_some_and(was_interrupted);
+            let was_interrupted = session.is_some_and(|session| was_interrupted(session));
             let is_stopped = task.is_none_or(|task| task.step == QueueStep::Stopped);
             let is_stopped = is_stopped && !was_interrupted;
             let is_answered = task
