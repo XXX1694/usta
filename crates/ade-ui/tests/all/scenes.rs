@@ -235,9 +235,7 @@ fn a_plan_an_edit_and_a_question_open_on_their_card(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_plan_has_the_small_window_for_itself_while_there_is_nothing_to_commit(
-    cx: &mut TestAppContext,
-) {
+fn a_plan_has_the_window_for_itself_while_there_is_nothing_to_commit(cx: &mut TestAppContext) {
     let set = set(Scene::Plan, cx);
     let shown = |wide: f32, cx: &mut VisualTestContext| {
         cx.simulate_resize(size(px(wide), px(700.)));
@@ -245,7 +243,7 @@ fn a_plan_has_the_small_window_for_itself_while_there_is_nothing_to_commit(
         set.cockpit
             .read_with(cx, |cockpit, _| cockpit.panel_shown())
     };
-    assert!(shown(1440., set.cx));
+    assert!(!shown(1440., set.cx));
     assert!(!shown(1000., set.cx));
     assert!(!shown(880., set.cx));
 }

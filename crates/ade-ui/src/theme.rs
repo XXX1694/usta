@@ -45,7 +45,6 @@ pub mod layout {
     pub const SIDEBAR_NARROW: Pixels = px(240.);
     pub const SIDEBAR_WORDED: Size = at(248.);
     pub const SIDEBAR_RANGE: Range<Pixels> = px(216.)..px(360.);
-    pub const EMPTY_PANEL_FOLDS: Pixels = px(1000.);
     pub const PANEL_WIDTH: Pixels = px(480.);
     pub const PANEL_RANGE: Range<Pixels> = px(320.)..px(760.);
     const PANEL_WORDS: Size = at(284.);

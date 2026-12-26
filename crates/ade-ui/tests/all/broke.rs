@@ -2,15 +2,15 @@ use std::sync::Arc;
 
 use ade_bridge::broke::Finding;
 use ade_core::{
-    AgentStatus, BusEvent, GateStatus, Moment, Project, Scene, SessionId, TaskSession, TraceEvent,
-    TraceKind, TracePayload,
+    AgentStatus, BusEvent, GateStatus, Moment, Project, Scene, SessionId, TaskSession,
+    TimelineItem, TraceEvent, TraceKind, TracePayload,
 };
 use ade_git::Checkpoints;
 use ade_project::{Approvals, Check, Gates};
 use ade_ui::cockpit::{Cockpit, Hunt};
 use ade_ui::{ids, stage};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
 use tempfile::TempDir;
 
 use crate::support::repo::Repo;
@@ -190,4 +190,32 @@ fn every_scene_of_the_search_shows_its_place(cx: &mut TestAppContext) {
         assert!(sees(id, cx), "{}", scene.name());
         assert!(sees(ids::BROKE, cx));
     }
+}
+
+#[gpui_kit::test]
+fn a_place_of_the_search_leads_to_its_message(cx: &mut TestAppContext) {
+    ade_core::time::hold(Scene::held_at());
+    let bus = ade_core::EventBus::new(1_024);
+    let (shell, cx) = open_on(cx, &bus);
+    cx.executor().allow_parking();
+    cx.simulate_resize(size(px(880.), px(640.)));
+    cx.update(|_, cx| {
+        stage::set(Scene::BrokeFound, &shell, stage::scene_toolbox(), &bus, cx);
+    });
+    frame(cx);
+    assert!(sees(ids::BROKE_LEGEND, cx));
+    let asked: Vec<_> = cockpit(&shell, cx).read_with(cx, |cockpit, _| {
+        let session = cockpit.shown_session().unwrap();
+        let items = cockpit.state().timeline(session).unwrap().items().iter();
+        let prompts = items.filter(|item| matches!(item, TimelineItem::Prompt(_)));
+        prompts.map(TimelineItem::key).collect()
+    });
+    let top = |id, cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.try_find(id).map(|found| found.bounds().top()))
+    };
+    let feed = top(ids::SESSION_TIMELINE.into(), cx).unwrap();
+    click(ids::broke_place(1), cx);
+    frame(cx);
+    let led_to = top(ids::prompt(asked[0]), cx).expect("the first message is drawn");
+    assert!(led_to >= feed, "{led_to:?} under {feed:?}");
 }
