@@ -69,7 +69,15 @@ impl Collisions {
 
 impl Collision {
     pub fn clashes(&self) -> impl Iterator<Item = &Met> {
-        self.files.iter().filter(|met| met.collides())
+        let may_clash: &[Met] = match self.ground {
+            Ground::OneFolder => &[],
+            Ground::TwoCopies => &self.files,
+        };
+        may_clash.iter().filter(|met| met.collides())
+    }
+
+    fn places(&self) -> u32 {
+        self.clashes().map(|met| met.places).sum()
     }
 
     fn told(&self) -> BTreeSet<String> {
@@ -281,10 +289,7 @@ impl Cockpit {
         let may_go_nowhere = |id: &SessionId| ways.stands_behind(*id);
         let all = all.filter(|it| !it.both.iter().any(may_go_nowhere));
         let mut all: Vec<Collision> = all.filter(|it| !self.is_put_away(it)).collect();
-        all.sort_by_cached_key(|collision| {
-            let places: u32 = collision.files.iter().map(|met| met.places).sum();
-            (u32::MAX - places, collision.both)
-        });
+        all.sort_by_cached_key(|collision| (u32::MAX - collision.places(), collision.both));
         all
     }
 
