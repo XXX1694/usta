@@ -105,7 +105,9 @@ impl Cockpit {
         }
         if archived {
             self.pinned.retain(|pinned| *pinned != id);
-            if !self.leaves_its_column(id) && self.shown_session() == Some(id) {
+            let is_in_front = self.shown_session() == Some(id);
+            let is_beside_the_code = self.view == CenterView::Code && self.selected == Some(id);
+            if !self.leaves_its_column(id) && (is_in_front || is_beside_the_code) {
                 self.view = CenterView::Home;
             }
         }
