@@ -37,6 +37,7 @@ pub fn capital(text: &impl ToString) -> String {
 
 pub fn small(text: &str) -> String {
     let word = text.split_whitespace().next().unwrap_or_default();
+    let word = word.trim_end_matches(':');
     let is_a_plain_word =
         word.chars().all(char::is_alphabetic) && word.chars().skip(1).all(char::is_lowercase);
     let mut letters = text.chars();

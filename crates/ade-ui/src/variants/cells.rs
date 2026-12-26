@@ -15,7 +15,7 @@ use super::VariantsPage;
 use super::grid::Grid;
 use super::words::{self, dollars, is_at_work, lasted, models, state};
 use crate::session::shelf::open_large;
-use crate::tokens::{Type, motion as timing, radius, space, variants as measure};
+use crate::tokens::{Type, motion as timing, radius, size, space, variants as measure};
 use crate::widgets::{diff_stat, inline_icon};
 use crate::{fill, ids, motion};
 
@@ -33,12 +33,12 @@ fn quiet(text: impl Into<SharedString>, cx: &App) -> AnyElement {
     said_in(cx.theme().muted_foreground, text)
 }
 
-fn below(text: String, cx: &App) -> AnyElement {
+fn below(text: String, ink: Hsla) -> AnyElement {
     let text = SharedString::from(text);
     div()
         .type_meta()
         .tabular()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(ink)
         .child(text.clone())
         .test_text(text)
         .into_any_element()
@@ -206,6 +206,13 @@ pub(super) fn said(
     }
 }
 
+fn verdict(group: &VariantGroup, variant: &Variant) -> (Option<bool>, String) {
+    match is_judged_now(group, variant.no, WhatIsJudged::Checks) {
+        true => (None, say::variants::being_checked().to_owned()),
+        false => words::checks(&variant.proof.checks),
+    }
+}
+
 pub(super) fn checks(
     _: &VariantsPage,
     group: &VariantGroup,
@@ -214,28 +221,24 @@ pub(super) fn checks(
     cx: &Context<VariantsPage>,
 ) -> AnyElement {
     let theme = cx.theme();
-    if is_judged_now(group, variant.no, WhatIsJudged::Checks) {
-        return quiet(say::variants::being_checked(), cx);
-    }
-    let (passed, told) = words::checks(&variant.proof.checks);
-    let Some(passed) = passed else {
-        return quiet(told, cx);
+    let (passed, told) = verdict(group, variant);
+    let sign = passed.map(|passed| match passed {
+        true => inline_icon(IconName::Check).text_color(theme.success),
+        false => inline_icon(IconName::X).text_color(theme.danger),
+    });
+    let sign = sign.map(|sign| h_flex().flex_none().h(size::BODY_LINE).child(sign));
+    let told = match passed {
+        Some(_) => said_in(theme.foreground, told),
+        None => quiet(told, cx),
     };
-    let (icon, ink) = match passed {
-        true => (IconName::Check, theme.success),
-        false => (IconName::X, theme.danger),
-    };
+    let touched = words::touched(&variant.proof.touched).into_iter();
+    let touched = touched.map(|told| below(told, theme.foreground));
     h_flex()
         .w_full()
         .items_start()
         .gap(space::S2)
-        .child(
-            div()
-                .flex_none()
-                .pt(space::S0_5)
-                .child(inline_icon(icon).text_color(ink)),
-        )
-        .child(div().min_w_0().child(said_in(theme.foreground, told)))
+        .children(sign)
+        .child(v_flex().min_w_0().child(told).children(touched))
         .into_any_element()
 }
 
@@ -261,19 +264,6 @@ pub(super) fn size(
     }
 }
 
-pub(super) fn touched(
-    _: &VariantsPage,
-    _: &VariantGroup,
-    variant: &Variant,
-    _: Grid,
-    cx: &Context<VariantsPage>,
-) -> AnyElement {
-    let lines = words::touched(&variant.proof.touched).into_iter();
-    let ink = cx.theme().foreground;
-    let line = |told: String| div().font_medium().child(said_in(ink, told));
-    v_flex().children(lines.map(line)).into_any_element()
-}
-
 pub(super) fn time(
     _: &VariantsPage,
     _: &VariantGroup,
@@ -286,7 +276,8 @@ pub(super) fn time(
         return div().into_any_element();
     }
     let waited = |time: TimeDelta, told: fn(String) -> String| {
-        (time >= TimeDelta::minutes(1)).then(|| below(told(lasted(time)), cx))
+        (time >= TimeDelta::minutes(1))
+            .then(|| below(told(lasted(time)), cx.theme().muted_foreground))
     };
     let person = waited(course.waited_for_the_person(), |time| {
         say::variants::waited_for_you(time)

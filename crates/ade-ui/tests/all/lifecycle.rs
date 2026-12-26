@@ -13,7 +13,7 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{SystemNotificationResponse, TestAppContext, VisualTestContext};
 
-use crate::support::wakeups::pass;
+use crate::support::wakeups::{UNTIL_IT_STANDS, pass};
 use crate::support::{
     agent_screen, cockpit, feed, frame, next_reply, open, open_session, project, quitting_warns,
     session, trace, use_fake_agent, use_plain_shell, wait_until, world,
@@ -305,7 +305,7 @@ fn a_question_can_be_left_to_the_terminal_while_the_agent_runs(cx: &mut TestAppC
     let card = question.id;
     feed(&shell, cx, vec![BusEvent::Trace(Arc::new(question))]);
     cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
-    pass(ARRIVED, cx);
+    pass(ARRIVED + UNTIL_IT_STANDS, cx);
     while heard.try_recv().is_some() {}
 
     cx.update(|window, cx| {
