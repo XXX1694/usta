@@ -292,6 +292,12 @@ impl Render for Shell {
             false => Pixels::ZERO,
         };
         let backdrop = (!zones.is_empty()).then(|| field::field(zones, foot, live, window, cx));
+        let running = match shown {
+            _ if in_session || reads_here => None,
+            CenterView::Settings => settings::running_head(&self.cockpit, window, cx),
+            CenterView::Project(_) => self.project.read(cx).running_head(cx),
+            _ => None,
+        };
         let theme = cx.theme();
         let head = (!in_session && !reads_here).then(|| {
             column_head::column_head(
@@ -300,7 +306,8 @@ impl Render for Shell {
                 column_head::row(&self.cockpit, space::S3, true, window, cx)
                     .when(shown == CenterView::Board, |row| {
                         row.child(board::way_back(&self.cockpit, cx))
-                    }),
+                    })
+                    .children(running),
                 cx,
             )
         });

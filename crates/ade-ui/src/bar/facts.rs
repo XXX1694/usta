@@ -27,6 +27,7 @@ pub struct Reading {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Facts {
+    pub is_at_home: bool,
     pub is_in_settings: bool,
     pub in_the_way: Option<InTheWay>,
     pub chat: Option<Chat>,
@@ -48,6 +49,7 @@ impl Facts {
         let view = cockpit.read(cx);
         let plan = view.state().plan();
         Self {
+            is_at_home: view.view() == CenterView::Home,
             is_in_settings: view.view() == CenterView::Settings,
             in_the_way: InTheWay::of(view, cx),
             chat: Chat::of(view, cx),
@@ -57,7 +59,7 @@ impl Facts {
             agents: Agents::of(view),
             limits: plan.map_or_else(Limits::default, |plan| Limits::of(plan, time::now())),
             version: about::number(cx),
-            offered: release::offered(cockpit, cx),
+            offered: release::offered(cockpit, cx).filter(|_| release::has_room(cx)),
         }
     }
 }

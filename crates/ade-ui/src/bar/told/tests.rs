@@ -143,20 +143,20 @@ fn agents_say_who_works_and_who_waits() {
 #[test]
 fn a_crowd_is_named_up_to_five() {
     let [english, russian] = said(&agents(9, 2, true), What::Agents).map(Option::unwrap);
-    assert_eq!(english.tip.len(), 6);
-    assert_eq!(english.tip[5], "and 6 more");
+    assert_eq!(english.tip[5..], ["and 6 more"]);
     assert_eq!(russian.tip[5], "и ещё 6");
 }
 
 #[test]
-fn on_home_the_count_stands_where_the_chat_would() {
-    let mut facts = agents(2, 0, false);
-    let in_a_chat = row(&facts, true);
-    assert!(in_a_chat.right.iter().any(|cell| cell.what == What::Agents));
-    facts.chat = None;
-    let at_home = row(&facts, true);
-    assert_eq!(at_home.left[1].what, What::Agents);
-    assert!(at_home.right.iter().all(|cell| cell.what != What::Agents));
+fn home_counts_the_agents_itself() {
+    let mut facts = agents(2, 1, true);
+    for chat in [facts.chat.clone(), None] {
+        facts.chat = chat;
+        let elsewhere = row(&facts, true);
+        assert!(elsewhere.right.iter().any(|cell| cell.what == What::Agents));
+    }
+    facts.is_at_home = true;
+    assert_eq!(said(&facts, What::Agents), [None, None]);
 }
 
 fn limits(five_hours: Option<u8>, week: Option<u8>, resets: Option<&str>) -> Facts {

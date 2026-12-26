@@ -43,7 +43,7 @@ fn an_ordinary_queue_tells_the_window_that_is_nearer_to_the_reserve() {
     );
     assert_eq!(
         told(&near, Tongue::Russian),
-        "Израсходовано 41\u{a0}% пятичасового лимита. Очередь остановится на 80\u{a0}%."
+        "Израсходовано 41% пятичасового лимита. Очередь остановится на 80%."
     );
     let week = head(QueueRules::default(), &waits, Some(plan(10, 60)));
     assert!(told(&week, Tongue::English).starts_with("60% of the weekly limit"));

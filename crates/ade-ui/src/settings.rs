@@ -274,11 +274,22 @@ fn allowed_by_macos(cx: &App) -> Button {
         .on_click(|_, _, cx| cx.open_url(Pane::Notifications.address()))
 }
 
+fn scroll(window: &mut Window, cx: &mut App) -> ScrollHandle {
+    let scroll = window.use_keyed_state(ids::SETTINGS_SCROLL, cx, |_, _| ScrollHandle::new());
+    scroll.read(cx).clone()
+}
+
+pub fn running_head(
+    cockpit: &Entity<Cockpit>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<AnyElement> {
+    let scroll = scroll(window, cx);
+    page::running_head(cockpit, &scroll, say::settings::settings(), cx)
+}
+
 pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> AnyElement {
-    let scroll = window
-        .use_keyed_state(ids::SETTINGS_SCROLL, cx, |_, _| ScrollHandle::new())
-        .read(cx)
-        .clone();
+    let scroll = scroll(window, cx);
     let anchors = Anchors::of(&scroll, window, cx);
     anchors.follow(cockpit, &scroll, window, cx);
     let leaf = page::leaf(cockpit, cx);
@@ -323,8 +334,5 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
             cx,
         ))
         .test_support();
-    let name = say::settings::settings();
-    page::scrolled(ids::SETTINGS_SCROLL, &scroll, page::sheet(leaf, told), cx)
-        .children(page::running_head(cockpit, &scroll, name, cx))
-        .into_any_element()
+    page::scrolled(ids::SETTINGS_SCROLL, &scroll, page::sheet(leaf, told), cx).into_any_element()
 }
