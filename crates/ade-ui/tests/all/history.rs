@@ -403,3 +403,22 @@ fn settings_can_be_reset_and_the_old_file_stays(cx: &mut TestAppContext) {
         .unwrap();
     assert_eq!(fs::read_to_string(old).unwrap(), "{ oops");
 }
+
+#[gpui_kit::test]
+fn a_window_beside_a_host_may_look_around_too(cx: &mut TestAppContext) {
+    let (stand, cx) = stand_at_a_host(cx);
+    stand.opens(cx);
+    let can_look = |cx: &mut VisualTestContext| {
+        stand.cockpit.read_with(cx, |cockpit, cx| {
+            cockpit.connections().read(cx).can_look_around()
+        })
+    };
+    assert!(!can_look(cx));
+    let home = stand.folder.path().join("data");
+    let ear = Ear::new(stand.runtime.handle(), stand.bus.clone(), home);
+    let hears = Hears::AtTheHost(Arc::clone(stand.host.as_ref().unwrap()));
+    let heard = Heard::default();
+    cx.update(|_, cx| hearing::settle(&stand.cockpit, Ok(hears), ear, &heard, cx));
+    frame(cx);
+    assert!(can_look(cx), "Check in Settings has whom to ask");
+}

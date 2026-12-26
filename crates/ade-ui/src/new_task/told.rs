@@ -6,7 +6,7 @@ use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, Role, SharedString, TestSupportExt, Window, div};
 
-use super::{Check, NewTaskForm};
+use super::{Check, NewTaskForm, Purpose};
 use crate::folio::labelled;
 use crate::ids;
 use crate::page::hint;
@@ -25,14 +25,7 @@ impl NewTaskForm {
     fn warning(&self, cx: &App) -> Option<SharedString> {
         let own_check = self.own_check.read(cx).value();
         let was_forgotten = self.written(cx).contains(KEY) || own_check.contains(KEY);
-        let has_checks = self
-            .project
-            .is_some_and(|id| !self.cockpit.read(cx).approved_checks(id).is_empty());
-        let is_unchecked = match self.check {
-            Check::Project => !has_checks,
-            Check::Own => false,
-            Check::Nothing => true,
-        };
+        let is_unchecked = self.check == Check::Nothing;
         let is_kept = self.is_on_a_schedule();
         self.problem.clone().or_else(|| {
             let told = match () {
@@ -56,17 +49,52 @@ impl NewTaskForm {
             .then_some(project)
     }
 
-    fn opens_claude(&mut self, project: ProjectId, window: &mut Window, cx: &mut Context<Self>) {
+    fn project_without_checks(&self, cx: &App) -> Option<ProjectId> {
+        let project = self.project.filter(|_| self.check == Check::Project)?;
+        let cockpit = self.cockpit.read(cx);
+        let is_known = cockpit.setup(project).is_some();
+        let has_none = cockpit.approved_checks(project).is_empty();
+        (is_known && has_none).then_some(project)
+    }
+
+    pub(super) fn without_checks(&self, cx: &Context<Self>) -> Option<Div> {
+        let project = self.project_without_checks(cx)?;
+        let told = SharedString::from(say::queue::project_has_no_checks());
+        let adds = Button::new(ids::NEW_TASK_ADDS_CHECKS)
+            .label(say::proof::add_checks())
+            .word(cx.theme().foreground, cx)
+            .ml(-press::PAD)
+            .on_click(cx.listener(move |form, _, window, cx| {
+                match form.purpose {
+                    Purpose::Add => form.puts_itself_by(project, window, cx),
+                    _ => window.close_dialog(cx),
+                }
+                form.cockpit
+                    .update(cx, |cockpit, cx| cockpit.open_project(project, cx));
+            }));
+        let line = hint(told.clone(), cx)
+            .id(ids::NEW_TASK_WITHOUT_CHECKS)
+            .role(Role::Status)
+            .aria_label(told)
+            .test_support();
+        Some(v_flex().w_full().child(line).child(h_flex().child(adds)))
+    }
+
+    fn puts_itself_by(&mut self, project: ProjectId, window: &mut Window, cx: &mut Context<Self>) {
         let written = self.written(cx);
         let draft = self
             .draft(cx)
             .unwrap_or_else(|_| QueueDraft::new(project, written));
-        let cockpit = self.cockpit.clone();
         window.close_dialog(cx);
-        cockpit.update(cx, |cockpit, cx| {
-            if !draft.text.is_empty() {
-                cockpit.puts_the_draft_by(draft);
-            }
+        if !draft.text.is_empty() {
+            self.cockpit
+                .update(cx, |cockpit, _| cockpit.puts_the_draft_by(draft));
+        }
+    }
+
+    fn opens_claude(&mut self, project: ProjectId, window: &mut Window, cx: &mut Context<Self>) {
+        self.puts_itself_by(project, window, cx);
+        self.cockpit.update(cx, |cockpit, cx| {
             cockpit.opens_claude_in(project, window, cx);
         });
     }

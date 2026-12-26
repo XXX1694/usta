@@ -193,7 +193,9 @@ impl NewTaskForm {
             div().flex_1().min_w_0().child(own)
         });
         let row = h_flex().w_full().gap(space::S3).child(field);
-        labelled(say::queue::to_check(), row.children(own), cx)
+        let rows = v_flex().w_full().child(row.children(own));
+        let rows = rows.children(self.without_checks(cx));
+        labelled(say::queue::to_check(), rows, cx)
     }
 
     fn agent_row(&self, cx: &Context<Self>) -> Div {

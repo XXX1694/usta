@@ -110,7 +110,7 @@ async fn a_report_that_the_tests_leave_is_theirs() {
     let proof = proof(&mut rig).await;
     let mut changed = proof.changes.iter().map(|change| change.path.as_str());
     assert!(changed.any(|path| path == "coverage.txt"), "{proof:?}");
-    assert!(proof.is_proven(), "{:?}", proof.unproven());
+    assert!(proof.is_proven(), "{:?} {proof:#?}", proof.unproven());
     assert!(after_a_restart(&rig, root).is_proven());
 }
 

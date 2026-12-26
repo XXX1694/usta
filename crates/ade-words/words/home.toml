@@ -65,6 +65,10 @@ ru = { one = "Ещё {n} строка", few = "Ещё {n} строки", many = 
 en = "Tests passed"
 ru = "Тесты прошли"
 
+[not_sent]
+en = "Not sent"
+ru = "Не отправлено"
+
 [check_passed]
 with = ["name"]
 en = "Passed: {name}"

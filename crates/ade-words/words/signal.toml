@@ -102,6 +102,10 @@ ru = "Готово, прошло: {name}"
 en = "Ready, checks passed"
 ru = "Готово, проверки прошли"
 
+[ready_not_sent]
+en = "Ready, not sent"
+ru = "Готово, не отправлено"
+
 [finished_not_checked]
 en = "Finished, not checked"
 ru = "Готово, не проверено"

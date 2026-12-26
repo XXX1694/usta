@@ -20,6 +20,7 @@ pub struct Around {
     pub(crate) is_proven_anew: bool,
     pub is_clean: bool,
     pub holds_its_work: bool,
+    pub is_unsent: bool,
     pub approved: Vec<String>,
     pub pr: Option<(PrMood, String)>,
 }
@@ -58,6 +59,9 @@ impl Around {
             pass_is_over: !cockpit.pass_holds(session),
             is_clean,
             holds_its_work: holds_its_own == Some(true) && session.diff.files > 0,
+            is_unsent: cockpit
+                .git_of(session)
+                .is_some_and(|git| git.waits_to_be_sent()),
             approved: approved.map(|check| check.name.clone()).collect(),
             pr: cockpit.pr_told(session.id),
         }

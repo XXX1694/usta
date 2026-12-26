@@ -2400,6 +2400,11 @@ What two reviews of the update found, all of it repaired:
 
 ### 0.10.0: the phone, one task several ways, other agents, schedules (2026-12-26)
 
+- `hearing::looks_around` is what both ways to hear the agents owe the window. `settle_at_the_host` had only `probe_devices`: `may_ask_docker` and `may_read_servers` came into the other branch alone, so with a host, the usual way, `Connections::finds` stayed empty and `looks` returned at once. A row offers "Check" only when there is somebody to ask.
+- `Cockpit::keeps_its_end`: an archived session lets its branch go, but not the PR that is over. The keeper stops looking at it.
+- `GitView::waits_to_be_sent` is about a branch of its own with commits that no server has. What is not checked stays "not checked": that comes before the sending.
+- 2026-12-26. **What a released Usta could not do and no test told.** Every test and every walk used a window without a host, or one where the tools were given by hand. The first walk through the usual way found it: with a host Docker, the servers and the check of GitHub had nobody to ask. `history::` holds it now.
+- Open: `proof_writes::a_report_that_the_tests_leave_is_theirs` fell once on a Mac of GitHub (run 51930281152) and passed before and after. The live proof took the report the check wrote for somebody else's. The wrong side is the safe one, "not checked". The cause is not known: the point of a turn is written down after its tree is read, so that is not it.
 **phone-link**
 
 - 2026-12-26. **The phone, without its window** (`closed::Part::Phone` comes with the window). Remote Control of Claude Code is what links a session; Usta only asks for it, reads whether it stands and writes down what really happened.
