@@ -47,6 +47,10 @@ impl Cockpit {
             .and_then(|tracked| tracked.view.as_ref())
     }
 
+    pub(crate) fn git_at(&self, root: &Path) -> Option<&Arc<GitView>> {
+        self.gits.roots.get(root)?.view.as_ref()
+    }
+
     pub fn has_no_repository(&self, session: &TaskSession) -> bool {
         self.is_missing(&session.project_root)
     }
