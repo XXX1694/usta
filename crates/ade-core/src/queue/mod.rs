@@ -7,6 +7,7 @@ mod routine;
 mod rules;
 mod runs;
 mod sends;
+mod sharing;
 mod step;
 mod task;
 
@@ -22,5 +23,6 @@ pub use routine::{Due, OnSchedule, Routine, RoutineDays, RoutineDraft};
 pub use rules::{MOST_AT_ONCE, PlanSeen, PlanWindow, QueueRules, RESERVES};
 pub use runs::{PlanSpent, QueueRun, RunWhy, Stretch};
 pub use sends::{QueueSend, SendState, SendWhy};
+pub use sharing::{began_its_copy, keep_their_copies};
 pub use step::QueueStep;
 pub use task::{AfterRule, QueuedTask, TaskAfter, TaskCheck, TaskPlace};

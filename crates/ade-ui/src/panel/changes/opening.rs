@@ -1,4 +1,4 @@
-use ade_core::{Evidence, SessionId, TaskSession, Tone};
+use ade_core::{AgentStatus, Evidence, SessionId, TaskSession, Tone};
 use ade_words as say;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
@@ -29,10 +29,21 @@ pub(super) struct Opening {
     edge: Edge,
 }
 
-fn heading_of(foot: &Foot, evidence: Option<Evidence>) -> (String, Option<Evidence>) {
+fn was_cut_short(session: &TaskSession) -> bool {
+    let status = session.agent_status;
+    let is_in_trouble = session.trouble.is_some() && status != AgentStatus::Working;
+    status == AgentStatus::Failed || is_in_trouble || session.was_interrupted()
+}
+
+fn heading_of(
+    foot: &Foot,
+    evidence: Option<Evidence>,
+    was_cut_short: bool,
+) -> (String, Option<Evidence>) {
     let is_ready = foot.next == Some(Next::Commit);
     match evidence {
         _ if !is_ready => (foot.line.clone(), evidence),
+        other if was_cut_short => (say::road::unfinished().to_owned(), other),
         Some(it) if it.tone == Tone::Failed => {
             let (words, rest) = parted(&it.line);
             (words, rest.map(|line| Evidence { line, ..it }))
@@ -133,7 +144,7 @@ impl Panel {
     ) -> Opening {
         let seen = self.viewed_files();
         let evidence = self.cockpit.read(cx).evidence_of(session);
-        let (words, evidence) = heading_of(foot, evidence);
+        let (words, evidence) = heading_of(foot, evidence, was_cut_short(session));
         Opening {
             road: Road::of(view, foot),
             words,
@@ -146,7 +157,8 @@ impl Panel {
 
 #[cfg(test)]
 mod tests {
-    use ade_words::{Tongue, here};
+    use ade_core::{Cause, Trouble};
+    use ade_words::{Told, Tongue, here};
 
     use super::*;
 
@@ -156,7 +168,7 @@ mod tests {
         let foot = Foot::does("4 files", Next::Commit, Vec::new());
         let told = |tone, line: &str| {
             let line = line.to_owned();
-            heading_of(&foot, Some(Evidence { tone, line }))
+            heading_of(&foot, Some(Evidence { tone, line }), false)
         };
         let (words, proof) = told(Tone::Proven, "Tests passed. Nothing changed since.");
         assert_eq!(words, "Ready to commit");
@@ -166,6 +178,27 @@ mod tests {
         assert_eq!(proof.unwrap().line, "The rest was not run.");
         assert_eq!(told(Tone::Failed, "Tests failed.").1, None);
         let clash = Foot::does("1 file conflicts", Next::SeeConflicts, Vec::new());
-        assert_eq!(heading_of(&clash, None).0, "1 file conflicts");
+        assert_eq!(heading_of(&clash, None, true).0, "1 file conflicts");
+    }
+
+    #[test]
+    fn a_change_that_was_cut_short_is_not_ready() {
+        let _english = here(Tongue::English);
+        let foot = Foot::does("1 file", Next::Commit, Vec::new());
+        let session = || TaskSession::new("Rename the tea", "Rename it", "/work/harbor");
+        let mut cut = session().with_agent_status(AgentStatus::Failed);
+        cut.trouble = Some(Trouble::new(Cause::Cut).cutting_short(true));
+        let mut stopped = session();
+        stopped.does(Told::Interrupted);
+        let mut done = session().with_agent_status(AgentStatus::ReadyForReview);
+        done.does(Told::Finished);
+        for (session, words) in [
+            (cut, "Change not finished"),
+            (stopped, "Change not finished"),
+            (done, "Ready to commit"),
+        ] {
+            let was_cut = was_cut_short(&session);
+            assert_eq!(heading_of(&foot, None, was_cut).0, words);
+        }
     }
 }

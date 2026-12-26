@@ -305,7 +305,6 @@ impl Row {
             Face::More
             | Face::Quiet
             | Face::Nothing
-            | Face::Instead(_)
             | Face::Plain
             | Face::Sign(_)
             | Face::File(_)

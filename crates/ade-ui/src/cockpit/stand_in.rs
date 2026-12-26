@@ -138,8 +138,9 @@ impl Cockpit {
                 GitNote::said(say::demo::not_done_yet())
             }
             GitAction::Commit(message) => {
-                self.tells_the_stage(ForTheStage::Commit(session, message.clone()));
-                self.stand_ins.commits.push((session, message.clone()));
+                let subject = message.lines().next().unwrap_or_default().to_owned();
+                self.tells_the_stage(ForTheStage::Commit(session, subject.clone()));
+                self.stand_ins.commits.push((session, subject));
                 cx.emit(Change::Committed(session));
                 GitNote::done(say::cockpit::committed_as(pretended().short()))
             }

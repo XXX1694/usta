@@ -127,35 +127,46 @@ fn a_turn_ends_with_checks_or_without_and_not_while_helpers_work() {
 
 #[test]
 fn a_turn_the_person_stopped_is_not_its_end() {
-    let mut stopped = session(AgentStatus::Idle, GateStatus::NotRun);
-    stopped.does(Told::Interrupted);
-    stopped.commands_left_running = 1;
+    let mut rests = session(AgentStatus::Idle, GateStatus::NotRun);
+    rests.stopped_at = rests.rested_at;
+    rests.commands_left_running = 1;
+    let mut helped = session(AgentStatus::Working, GateStatus::NotRun);
+    helped.stopped_at = helped.rested_at;
+    helped.waits_for_subagents = true;
     let interrupted = Some(QueueNews::Interrupted);
-    for step in [QueueStep::Working, QueueStep::Asked, QueueStep::Checking] {
-        assert_eq!(sees(&stopped).news(&task(step)), interrupted, "{step:?}");
+    for stopped in [&rests, &helped] {
+        for step in [QueueStep::Working, QueueStep::Asked, QueueStep::Checking] {
+            assert_eq!(sees(stopped).news(&task(step)), interrupted, "{step:?}");
+        }
     }
     let of_an_earlier_turn = Sight {
-        heard: stopped.rested_at.map(|at| at + A_MINUTE),
-        ..sees(&stopped)
+        heard: rests.rested_at.map(|at| at + A_MINUTE),
+        ..sees(&rests)
     };
     assert_eq!(of_an_earlier_turn.news(&task(QueueStep::Working)), None);
 }
 
 #[test]
-fn who_was_stopped_waits_until_a_new_turn_begins() {
+fn who_was_stopped_waits_until_the_person_writes() {
     let mut waits = task(QueueStep::Asked);
     waits.reason = Some(QueueReason::Person);
     let mut stopped = session(AgentStatus::Idle, GateStatus::NotRun);
     stopped.turn_started_at = Some(waits.changed_at - A_MINUTE);
-    stopped.does(Told::Interrupted);
+    stopped.stopped_at = stopped.rested_at;
     assert_eq!(sees(&stopped).news(&waits), None, "it is known already");
-    stopped.does("The total is half done");
-    assert_eq!(sees(&stopped).news(&waits), None, "late words are no end");
-    let mut works = stopped.clone();
-    works.agent_status = AgentStatus::Working;
-    assert_eq!(sees(&works).news(&waits), Some(QueueNews::Answered));
-    stopped.turn_started_at = Some(waits.changed_at + TimeDelta::seconds(1));
-    let ended = sees(&stopped).news(&waits);
+    let mut by_itself = stopped.clone();
+    by_itself.agent_status = AgentStatus::Working;
+    assert_eq!(sees(&by_itself).news(&waits), None, "a helper reported");
+
+    let mut back = stopped.clone();
+    back.stopped_at = None;
+    assert_eq!(sees(&back).news(&waits), None, "it came back and is silent");
+    let mut written_to = back.clone();
+    written_to.agent_status = AgentStatus::Working;
+    let answered = Some(QueueNews::Answered);
+    assert_eq!(sees(&written_to).news(&waits), answered);
+    back.turn_started_at = Some(waits.changed_at + TimeDelta::seconds(1));
+    let ended = sees(&back).news(&waits);
     assert!(
         matches!(ended, Some(QueueNews::TurnEnded { .. })),
         "{ended:?}"

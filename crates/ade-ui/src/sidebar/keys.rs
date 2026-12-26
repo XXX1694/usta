@@ -60,7 +60,7 @@ impl Sidebar {
     fn is_unfolded(&self, spot: Spot, cx: &App) -> bool {
         match spot {
             Spot::Group(GroupKey::Project(project)) => {
-                let live = self.has_live(project, cx);
+                let live = self.live_in(project, cx);
                 self.holds(project, live, cx).open
             }
             Spot::Group(key) => !self.is_collapsed(key),
@@ -74,8 +74,8 @@ impl Sidebar {
 
     pub(super) fn press(&mut self, spot: Spot, cx: &mut Context<Self>) {
         match spot {
-            Spot::Group(GroupKey::Project(project)) if !self.has_live(project, cx) => {
-                let holds = self.holds(project, false, cx);
+            Spot::Group(GroupKey::Project(project)) if self.live_in(project, cx) == 0 => {
+                let holds = self.holds(project, 0, cx);
                 self.cockpit.update(cx, |cockpit, cx| match holds.earlier {
                     0 => cockpit.open_project(project, cx),
                     _ => cockpit.toggle_earlier(project, false, cx),
@@ -104,7 +104,7 @@ impl Sidebar {
             Spot::Group(GroupKey::Project(project)) => Some(project),
             _ => None,
         };
-        let holds = project.map(|id| self.holds(id, self.has_live(id, cx), cx));
+        let holds = project.map(|id| self.holds(id, self.live_in(id, cx), cx));
         let is_empty = holds.is_some_and(|holds| !holds.anything());
         let earlier = holds.filter(|holds| holds.live && !holds.all && holds.earlier > 0);
         match (key, self.is_unfolded(here, cx)) {

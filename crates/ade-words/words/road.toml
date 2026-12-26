@@ -27,6 +27,10 @@ ru = "Шаг {at} из {all}: {name}"
 en = "Ready to commit"
 ru = "Готово к коммиту"
 
+[unfinished]
+en = "Change not finished"
+ru = "Правка не закончена"
+
 [committed]
 en = "Committed"
 ru = "Коммит сделан"

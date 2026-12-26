@@ -1,3 +1,4 @@
+mod ours;
 mod stays_here;
 mod subject;
 mod view;
@@ -11,6 +12,7 @@ use ade_git::{FolderCommand, GitError, Watch};
 use gpui_kit::{AppContext as _, Context, Task};
 use tokio::sync::mpsc::unbounded_channel;
 
+pub use self::subject::CommitWords;
 pub use self::view::{GitView, Review};
 use super::slots::Standing;
 use super::{Change, Cockpit};
@@ -30,6 +32,7 @@ pub(super) struct Tracked {
 #[derive(Default)]
 pub(super) struct Gits {
     pub(super) roots: HashMap<PathBuf, Tracked>,
+    ours: HashSet<PathBuf>,
 }
 
 impl Cockpit {
@@ -268,6 +271,7 @@ impl Cockpit {
                     tracked.view = Some(Arc::new(view));
                     cx.notify();
                     self.read_the_proofs(root, cx);
+                    self.looks_who_wrote_the_config(root, cx);
                 }
                 if grew {
                     self.files_were_added(root, cx);

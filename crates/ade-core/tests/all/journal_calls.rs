@@ -24,9 +24,10 @@ const WRITTEN_FROM: [&str; 9] = [
     "tool = %call.tool",
     "why = %shut",
 ];
-const BESIDE_GIT: [&str; 18] = [
+const BESIDE_GIT: [&str; 19] = [
     "which bases a worktree gets is not known",
     "a kept rule could not be remembered",
+    "the config is not known as written by Usta",
     "nobody can follow the pull requests",
     "the host cannot leave a sign of its life",
     "the queue is not written down",

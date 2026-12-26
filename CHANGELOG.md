@@ -3,12 +3,23 @@
 ## 0.9.0-beta, 26 December 2026
 
 - **Everything that waits, in one pass.** ⌘⇧A leads from one matter to the next: requests, questions, what fell, changes to read, pull requests.
+- **The first day is easier.** Home asks what Claude should do in your project, the preview starts it with one press, search finds the words inside the files at once, and the demo begins by itself and speaks your language.
+- **One word about the state of the work, everywhere.** The sidebar, Home, the chat, the bar and Changes say the same, and checks that write files themselves no longer take "Tests passed" back.
 - **Before and after.** When an agent has played a saved scenario, you see which screens look different, with a curtain between the two pictures.
 - **Point at it.** Click an element on a phone or a page, and it stands in your message.
 - **The message that broke it.** A check that turned red finds the message after which it broke.
 - **A rule out of your message.** What you have told an agent twice becomes a rule of the project with one press.
 
 ### Added
+
+#### The first day
+
+- Before the first session Home asks "What should Claude do in harbor?" and no longer says that nothing is running.
+- The preview offers the command Usta knows for any project, not only for a site: one press starts it, and nothing else is approved.
+- Search shows the lines of the project at once when a word stands only in the text of the files. "Nothing with …" now means that it is nowhere.
+- The demo names the button to press, begins by itself when nobody touches it for eight seconds, and speaks the language of Usta: the task, the answers, the question.
+- A task for the night has its hour from the start, 02:00, and says beside it what the Mac needs. After "Add to the queue" the form closes and the new task is in sight.
+- The strip over a file asks "Turn on code checks?" and names the program that will run.
 
 #### Looking over
 
@@ -33,7 +44,24 @@
 ### Changed
 
 - ⌘⇧A begins with the one that waits longest, and it goes on to changes and pull requests after the questions.
+- A request offers "Allow always" only when there is something to remember, and it stands last, so Allow, Deny and Reply are always in the same place.
+- After a commit a new task takes Changes back to the edits that go on; the last commit no longer stands there while the agent works.
+- "Continue" stands in the chat as the event "Continued", not as an English message of yours.
+- A folded project shows its arrow all the time and says how many sessions it holds.
+- Escape leaves Settings and goes back to where you were.
 - Claude Code no longer suggests a next message in the sessions Usta starts: nobody saw the suggestions, and each was a request on your plan.
+
+### Fixed
+
+- A task that goes on in the worktree of the task above really begins there and sees what was done. Before, it failed at once with "The worktree was not made".
+- "Stop" holds a task of the queue also when a helper is still at work: what the helper reports afterwards does not take the task on.
+- A session that was cut off or stopped says "Change not finished" in Changes, not "Ready to commit". The button stays.
+- Checks of the project that write files themselves, format the code or leave a report of coverage, no longer turn "tests passed" into "not checked" the moment they end. Neither does a question to the agent after its tests.
+- A commit is named with a whole thought of up to 72 letters. A longer request goes under the first line, and you see both before you commit. A request that holds a password, an address or a path of this Mac stays out.
+- `.ade/config.toml` that Usta wrote is signed "written by Usta" in Changes and does not take back "tests passed". A line that somebody else changed there still does.
+- Typing in a file with many mistakes is quick, and the chat beside the code is not drawn anew at every letter.
+- In the form of a task an error about the hour stands under the hour and goes away with the first letter that mends it.
+- The headline of Home ends a cut name with three dots, not four.
 
 ## 0.8.0-beta, 26 December 2026
 
@@ -135,7 +163,6 @@
 - An agent whose hooks have been silent for over ten minutes is no longer shown as if everything were fine. The chat says that there is no news and offers the terminal.
 - In a very large folder or on a slow disk the end of a command no longer gets lost when Usta cannot look for secrets in time. The chat then hides what the command printed, the terminal has it all.
 - Home and the window at rest cost less, also when many sessions work in one folder.
-- Two sessions that collide stay told on Home, and an open row stays open, when git cannot be read for a moment.
 - "Go back to here" is no longer missing at a message that was sent right after a return.
 - Both signs beside the hour of a message are whole, also in a narrow chat.
 

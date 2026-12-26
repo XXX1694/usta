@@ -4,6 +4,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
+use ade_bridge::latest_proof;
 use ade_core::{
     BusEvent, CheckpointNews, Ended, GateStatus, ProjectId, Proof, TaskSession, TraceEvent,
     TraceKind, TracePayload,
@@ -143,6 +144,37 @@ async fn checks_that_passed_are_not_run_again_until_a_file_changes() {
     assert_eq!(stops(&mut rig, None).await, None);
     assert_eq!((ran(&rig).len(), count()), (4, 2));
     assert_eq!(rows(&rig, true).len(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_the_checks_wrote_themselves_is_not_a_change_after_them() {
+    let mut rig = rig().await;
+    let folder = repository();
+    let root = folder.path();
+    let tests = "sleep 0.1; echo tidy >> code.txt; echo all > coverage.txt";
+    checked_by(&mut rig, root, &[("lint", "true"), ("tests", tests)]).await;
+    let path = root.join("code.txt");
+    rig.told("UserPromptSubmit", json!({ "prompt": "Add coupons" }))
+        .await;
+    std::fs::write(&path, "two\n").unwrap();
+    let edit = json!({
+        "tool_name": "Edit",
+        "tool_use_id": "toolu_edit",
+        "tool_input": { "file_path": path, "old_string": "a", "new_string": "b" },
+        "tool_response": { "filePath": path, "structuredPatch": [] },
+    });
+    rig.told("PostToolUse", edit).await;
+    assert_eq!(stops(&mut rig, None).await, None);
+    let proof = proof(&mut rig).await;
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "two\ntidy\n");
+    assert!(proof.is_proven(), "{:?}", proof.unproven());
+
+    let files = ["code.txt", "coverage.txt"].map(str::to_owned);
+    let read = || latest_proof(rig.home.path(), rig.session.id, root, &files).unwrap();
+    assert!(read().is_proven(), "{:?}", read().unproven());
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    std::fs::write(&path, "by hand\n").unwrap();
+    assert!(!read().is_proven(), "a person came after the checks");
 }
 
 #[tokio::test(flavor = "multi_thread")]

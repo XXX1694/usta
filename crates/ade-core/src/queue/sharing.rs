@@ -1,0 +1,34 @@
+use std::borrow::Borrow;
+use std::collections::HashSet;
+
+use super::{QueuedTask, TaskPlace};
+use crate::ids::{QueueTaskId, SessionId};
+
+pub fn began_its_copy<'a, T: Borrow<QueuedTask>>(
+    task: &'a QueuedTask,
+    tasks: &'a [T],
+) -> &'a QueuedTask {
+    let mut first = task;
+    for _ in tasks {
+        let TaskPlace::SameCopy(owner) = first.place else {
+            break;
+        };
+        let mut known = tasks.iter().map(Borrow::<QueuedTask>::borrow);
+        let Some(owner) = known.find(|known| known.id == owner) else {
+            break;
+        };
+        first = owner;
+    }
+    first
+}
+
+pub fn keep_their_copies<T: Borrow<QueuedTask>>(tasks: &[T]) -> Vec<SessionId> {
+    let all = || tasks.iter().map(Borrow::<QueuedTask>::borrow);
+    let begun_by = |task: &QueuedTask| began_its_copy(task, tasks).id;
+    let awaited: HashSet<QueueTaskId> = all()
+        .filter(|task| matches!(task.place, TaskPlace::SameCopy(_)) && !task.step.is_over())
+        .map(begun_by)
+        .collect();
+    let kept = all().filter(|task| task.holds_its_copy() || awaited.contains(&begun_by(task)));
+    kept.filter_map(|task| task.session_id).collect()
+}

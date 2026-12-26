@@ -478,8 +478,8 @@ en = "Agent"
 ru = "Агент"
 
 [lid_and_power]
-en = "Leave the lid open and the power on, then the queue works all night."
-ru = "Оставьте крышку открытой, а питание включённым, тогда очередь проработает всю ночь."
+en = "Leave the Mac plugged in, with its lid open"
+ru = "Оставьте Mac на зарядке с открытой крышкой"
 
 [looks_like_a_key]
 en = "This looks like a key. The agent gets it as written. Usta forgets it when the task is over."
@@ -513,11 +513,6 @@ ru = "Результат никто не проверит, он будет по�
 [in_the_queue_now]
 en = "In the queue now"
 ru = "Сейчас в очереди"
-
-[and_more]
-with = ["n: count"]
-en = { one = "and {n} more", other = "and {n} more" }
-ru = { one = "и ещё {n}", few = "и ещё {n}", many = "и ещё {n}" }
 
 [not_added]
 en = "Not added, your text is here. Try again."

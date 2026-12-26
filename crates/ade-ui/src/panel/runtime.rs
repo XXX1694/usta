@@ -8,7 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, Entity, SharedString, TestSupportExt, div};
 
 use super::Panel;
-use super::preview::{Stage, below_it};
+use super::preview::{Stage, below_it, offer_to_run};
 use super::run_control::RunControl;
 use crate::detail::last_line;
 use crate::folio::above;
@@ -117,6 +117,8 @@ pub(super) fn runtime(
 ) -> Stage {
     let run = run_view(panel, session, cx);
     let runs_here = run.is_none() && !control.is_running();
+    let offer = || offer_to_run(control, panel, session.id, cx);
+    let offer = runs_here.then(offer).flatten();
     let seen: Vec<Request> = run
         .as_ref()
         .and_then(|view| view.read(cx).screen_text())
@@ -125,7 +127,10 @@ pub(super) fn runtime(
     let recent = &seen[seen.len().saturating_sub(RECENT_REQUESTS)..];
     let stage = match run {
         Some(view) => div().size_full().child(view),
-        None => idle(control, runs_here, cx),
+        None => match offer {
+            Some(offer) => div().size_full().child(offer.body),
+            None => idle(control, runs_here, cx),
+        },
     };
     let ended = run_view(panel, session, cx)
         .filter(|run| run.read(cx).exit().is_some())

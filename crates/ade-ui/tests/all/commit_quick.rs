@@ -88,6 +88,34 @@ fn a_commit_nobody_named_is_named_after_the_task(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_long_task_is_a_line_and_the_whole_of_it_under_the_line(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let line = "Reword the notes of the harbor so that a guest who comes at night finds";
+    let task = format!("{line} the open door");
+    asked_for(&shell, &desk, &task, cx);
+    desk.edit(cx);
+    let body = |cx: &mut VisualTestContext| {
+        frame(cx);
+        cx.update(|window, _| {
+            let body = window.try_find(ids::CHANGES_BODY)?;
+            body.label().map(ToString::to_string)
+        })
+    };
+    assert_eq!(body(cx).as_deref(), Some(task.as_str()));
+    typed(ids::CHANGES_MESSAGE, "Mine", cx);
+    assert_eq!(body(cx), None, "a person says it in their own words");
+    for _ in "Mine".chars() {
+        cx.update(|window, cx| window.press("backspace", cx));
+    }
+    assert!(body(cx).is_some());
+    click(ids::CHANGES_COMMIT, cx);
+    desk.wait_for(cx, "the commit to be made", |view| view.files.is_empty());
+    let whole = desk.repo.git(&["log", "-1", "--format=%B"]);
+    assert_eq!(whole.trim(), format!("{line}\n\n{task}"));
+}
+
+#[gpui_kit::test]
 fn a_key_in_the_task_never_names_a_commit(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let desk = desk(&shell, cx);

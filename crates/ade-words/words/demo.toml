@@ -1,6 +1,6 @@
 [you_give]
-en = "This is a demo, nothing in it is real. You give the task."
-ru = "Это демо, в нём нет ничего настоящего. Вы ставите задачу."
+en = "This is a demo, nothing in it is real. Press Start."
+ru = "Это демо, в нём нет ничего настоящего. Нажмите «Начать»."
 
 [they_work]
 en = "They do the work."
@@ -33,3 +33,143 @@ ru = "Посмотреть ещё раз"
 [on_your_project]
 en = "Try it on your project"
 ru = "Теперь на своём проекте"
+
+[minute_task]
+en = "Add Face ID to the sign-in screen"
+ru = "Добавь Face ID на экран входа"
+
+[minute_face_id_on_the_screen]
+en = "Face ID on the sign-in screen"
+ru = "Face ID на экране входа"
+
+[minute_step_port]
+en = "Put Face ID behind a port"
+ru = "Вынести Face ID в отдельный порт"
+
+[minute_step_button]
+en = "Add the button"
+ru = "Добавить кнопку"
+
+[minute_step_phone]
+en = "Check it on a phone"
+ru = "Проверить на телефоне"
+
+[minute_step_tests]
+en = "Cover it with tests"
+ru = "Покрыть тестами"
+
+[minute_reads_first]
+en = "I'll read the sign-in screen first. The password stays as it is, Face ID comes beside it."
+ru = "Сначала прочитаю экран входа. Пароль останется как есть, Face ID встанет рядом."
+
+[minute_four_steps]
+en = "It is four steps. Two helpers take the first two side by side."
+ru = "Здесь четыре шага. Первые два сделают два помощника одновременно."
+
+[minute_both_are_in]
+en = "Both are in. Now I look at it on the phone."
+ru = "Оба готовы. Теперь посмотрю на телефоне."
+
+[minute_does_it_that_way]
+en = "Clear, I do it that way and cover it with tests."
+ru = "Понятно, сделаю так и покрою тестами."
+
+[minute_face_id_is_in]
+en = "Face ID is in, beside the password. All 14 tests pass, and both ways were tried on the phone."
+ru = "Face ID стоит рядом с паролем. Все 14 тестов прошли, оба способа проверены на телефоне."
+
+[minute_no_face_id]
+en = "What should happen on a phone with no Face ID?"
+ru = "Что делать на телефоне без Face ID?"
+
+[minute_hides_the_button]
+en = "Hide the button"
+ru = "Скрыть кнопку"
+
+[minute_nobody_sees_it]
+en = "Nobody sees what does not work"
+ru = "Никто не увидит того, что не работает"
+
+[minute_shows_and_explains]
+en = "Show it and explain how to turn Face ID on"
+ru = "Показать и объяснить, как включить Face ID"
+
+[minute_one_tap_leads]
+en = "One tap leads to the settings of the phone"
+ru = "Одно касание ведёт в настройки телефона"
+
+[minute_asks_the_passcode]
+en = "Ask for the passcode instead"
+ru = "Спросить код-пароль телефона"
+
+[minute_works_everywhere]
+en = "Works on every phone, less private"
+ru = "Есть на любом телефоне, но его могут подсмотреть"
+
+[minute_has_a_port]
+en = "Face ID has a port of its own."
+ru = "У Face ID теперь свой порт."
+
+[minute_button_stands]
+en = "The button stands under Sign in."
+ru = "Кнопка стоит под Sign in."
+
+[minute_both_ways_work]
+en = "Both ways in work on the phone."
+ru = "На телефоне работают оба способа входа."
+
+[minute_is_approved]
+en = "Approved. The password still works and no test needs a phone."
+ru = "Принято. Пароль работает как раньше, тестам телефон не нужен."
+
+[minute_hired_for_the_port]
+en = "Put Face ID behind a small port"
+ru = "Вынести Face ID в небольшой порт"
+
+[minute_hired_for_the_button]
+en = "Add the button to the sign-in screen"
+ru = "Добавить кнопку на экран входа"
+
+[minute_hired_for_the_phone]
+en = "Walk through sign-in on the phone"
+ru = "Пройти вход на телефоне"
+
+[minute_hired_for_a_look]
+en = "Review the change"
+ru = "Проверить правку"
+
+[minute_trips_are_shown]
+en = "Trips are shown after Face ID"
+ru = "После Face ID видны поездки"
+
+[minute_trip_totals]
+en = "Trip totals in the currency of the trip"
+ru = "Итоги поездки в её валюте"
+
+[minute_converts]
+en = "Convert the amounts"
+ru = "Пересчитать суммы"
+
+[minute_no_payments_yet]
+en = "Empty state for the payments list"
+ru = "Пустой список платежей"
+
+[minute_cover_with_a_test]
+en = "Cover it with a test"
+ru = "Покрыть тестом"
+
+[minute_no_second_transfer]
+en = "Idempotency keys for POST /transfers"
+ru = "Повтор не создаёт второй перевод"
+
+[minute_replays]
+en = "Replay the stored response"
+ru = "Вернуть сохранённый ответ"
+
+[minute_remembers_the_currency]
+en = "Currency picker remembers the last choice"
+ru = "Выбор валюты запоминается"
+
+[minute_widget_refreshes]
+en = "Widget timeline refreshes after a workout sync"
+ru = "Виджет обновляется после тренировки"

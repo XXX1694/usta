@@ -11,6 +11,7 @@ use gpui_kit::{
 };
 
 use super::also::also;
+use super::footer::quiet;
 use super::walk::Stop;
 use crate::code::text_color;
 use crate::figures::stat;
@@ -139,7 +140,7 @@ fn head(
         .pl(space::S5)
         .pr(edge)
         .gap(space::S3)
-        .child(place(file, viewed, cx))
+        .child(place(file, viewed, panel, cx))
         .children(also(
             panel.cockpit.read(cx),
             file.session,
@@ -157,18 +158,14 @@ fn head(
         .children(menu)
 }
 
-fn place(file: &Listed<'_>, viewed: bool, cx: &App) -> impl IntoElement {
+fn place(file: &Listed<'_>, viewed: bool, panel: &Panel, cx: &App) -> impl IntoElement {
     let id = file.id(ids::changed_file_name(file.path));
+    let cockpit = panel.cockpit.read(cx);
+    let is_ours = cockpit.was_written_by_usta(file.session, file.path);
+    let told = is_ours.then(say::panel::written_by_usta);
+    let told = told.into_iter().chain(file.staged.then_some("staged"));
     file_place(id, file.path, viewed, cx)
-        .when(file.staged, |row| {
-            row.child(
-                div()
-                    .flex_none()
-                    .type_meta()
-                    .text_color(cx.theme().muted_foreground)
-                    .child("staged"),
-            )
-        })
+        .children(told.map(|told| quiet(told, cx).flex_none()))
         .test_support()
 }
 

@@ -12,6 +12,7 @@ use crate::closed::Part;
 use crate::folio::{blank, labelled, lines, measure, parted};
 use crate::ids;
 use crate::new_session::{Listed, in_one_word};
+use crate::page::hint;
 use crate::tokens::{press, space, width};
 use crate::words::Words as _;
 
@@ -128,7 +129,23 @@ impl NewTaskForm {
             div().flex_none().w(measure::LABEL).child(clock)
         });
         let row = h_flex().w_full().gap(space::S3).child(field);
-        labelled(say::queue::to_start(), row.children(clock), cx)
+        self.started(row.children(clock), cx)
+    }
+
+    pub(super) fn started(&self, row: Div, cx: &Context<Self>) -> Div {
+        let needs = self.has_an_hour().then(|| {
+            let wrong = self.problem.clone().filter(|_| self.is_about_the_hour());
+            let bright = wrong.is_some().then_some(cx.theme().foreground);
+            let told = wrong.unwrap_or_else(|| say::queue::lid_and_power().into());
+            hint(told.clone(), cx)
+                .id(ids::NEW_TASK_NEEDS)
+                .role(Role::Status)
+                .aria_label(told)
+                .when_some(bright, |line, bright| line.text_color(bright))
+                .test_support()
+        });
+        let rows = v_flex().w_full().child(row).children(needs);
+        labelled(say::queue::to_start(), rows, cx)
     }
 
     fn place_row(&self, cx: &Context<Self>) -> Div {
@@ -263,8 +280,7 @@ impl Render for NewTaskForm {
             .children((!self.is_on_a_schedule()).then(|| self.place_row(cx)))
             .child(self.check_row(cx))
             .child(self.agent_row(cx))
-            .child(self.told(cx))
-            .children(self.added_rows(cx))
+            .children(self.told(cx))
             .test_support()
     }
 }

@@ -1,6 +1,7 @@
 nothing_needs_you = "Сізді күтетін ештеңе жоқ."
 need_you = "{^n} сессия сізді күтеді."
 nothing_is_running = "Ештеңе жүріп жатқан жоқ."
+what_to_do_in = "{name} жобасында не істеу керек?"
 at_work = "{^n} сессия жұмыста."
 one_is_ready = "Дайын: {name}."
 are_ready = "{^n} сессия дайын."

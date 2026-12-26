@@ -37,27 +37,6 @@ pub(super) fn nothing_line(told: &SharedString, cx: &App) -> Div {
     )
 }
 
-pub(super) fn instead_line(label: &SharedString, sign: &'static str, cx: &App) -> Div {
-    line()
-        .child(
-            div()
-                .id(ids::PALETTE_NOTHING)
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .type_body()
-                .child(label.clone())
-                .test_support(),
-        )
-        .child(
-            div()
-                .flex_none()
-                .type_meta()
-                .text_color(cx.theme().muted_foreground)
-                .child(sign),
-        )
-}
-
 impl FileFace {
     pub(super) fn row(&self, cx: &App) -> Div {
         let quiet = cx.theme().muted_foreground;

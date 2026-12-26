@@ -138,15 +138,10 @@ pub(super) fn rest_row(kind: Kind, left: usize) -> Row {
     found_row(label, Target::Rest(kind), Face::Quiet)
 }
 
-pub(super) fn in_text_row(words: &str, is_instead: bool) -> Row {
+pub(super) fn in_text_row(words: &str) -> Row {
     let label = say::commands::search_the_text(words);
     let target = Target::InText(words.to_owned());
-    let sign = Sign::Text.letter();
-    let face = match is_instead {
-        true => Face::Instead(sign),
-        false => Face::Sign(sign),
-    };
-    found_row(label, target, face)
+    found_row(label, target, Face::Sign(Sign::Text.letter()))
 }
 
 pub(super) fn nowhere_row(told: String) -> Row {

@@ -34,7 +34,8 @@ impl NewTaskForm {
             Check::Nothing => true,
         };
         let is_kept = self.is_on_a_schedule();
-        self.problem.clone().or_else(|| {
+        let problem = self.problem.clone().filter(|_| !self.is_about_the_hour());
+        problem.or_else(|| {
             let told = match () {
                 () if was_forgotten => say::queue::key_was_forgotten(),
                 () if is_kept && self.holds_a_key(cx) => say::queue::schedule_holds_no_key(),
@@ -50,7 +51,8 @@ impl NewTaskForm {
 
     fn unopened(&self, cx: &App) -> Option<ProjectId> {
         let cockpit = self.cockpit.read(cx);
-        let project = self.project.filter(|_| self.problem.is_none())?;
+        let is_calm = self.problem.is_none() || self.is_about_the_hour();
+        let project = self.project.filter(|_| is_calm)?;
         cockpit
             .claude_waits_to_be_opened_in(project)
             .then_some(project)
@@ -71,13 +73,12 @@ impl NewTaskForm {
         });
     }
 
-    pub(super) fn told(&self, cx: &Context<Self>) -> Div {
+    pub(super) fn told(&self, cx: &Context<Self>) -> Option<Div> {
         let unopened = self.unopened(cx);
+        let needs = || (!self.has_an_hour()).then(|| say::queue::lid_and_power().into());
         let told = match unopened {
             Some(_) => say::queue::never_opened().into(),
-            None => self
-                .warning(cx)
-                .unwrap_or_else(|| say::queue::lid_and_power().into()),
+            None => self.warning(cx).or_else(needs)?,
         };
         let line = div().id(ids::NEW_TASK_TOLD).role(Role::Status);
         let line = line.aria_label(told.clone()).child(hint(told, cx));
@@ -94,6 +95,6 @@ impl NewTaskForm {
             .w_full()
             .child(line.test_support())
             .children(opens.map(|opens| h_flex().child(opens)));
-        labelled("", told, cx).pt(space::S2)
+        Some(labelled("", told, cx).pt(space::S2))
     }
 }

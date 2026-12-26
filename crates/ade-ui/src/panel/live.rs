@@ -9,7 +9,7 @@ use gpui_kit::{
 
 use super::Panel;
 use super::pointing::listened_to;
-use super::preview::{Stage, in_the_middle};
+use super::preview::{Stage, in_the_middle, offer_to_run};
 use super::run_control::RunControl;
 use super::verification::has_little_height;
 use crate::cockpit::{PanelTab, surface_of};
@@ -259,7 +259,7 @@ fn caption(name: &str, system: &str, cx: &Context<Panel>) -> Div {
 }
 
 pub(super) fn waiting(
-    surface: Surface,
+    (session, surface): (SessionId, Surface),
     run: &RunControl,
     cx: &Context<Panel>,
     panel: &Panel,
@@ -277,6 +277,10 @@ pub(super) fn waiting(
         .missing_device(surface)
         .map(|missing| say::again(missing).into_owned());
     let runs_here = !run.is_running() && missing.is_none();
+    let offer = || offer_to_run(run, panel, session, cx);
+    if let Some(offer) = runs_here.then(offer).flatten() {
+        return offer;
+    }
     let help = match missing {
         Some(missing) => Some(
             div()

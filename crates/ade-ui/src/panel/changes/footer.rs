@@ -3,7 +3,6 @@ use ade_core::{AgentStatus, DiffStat, SessionId, TaskSession, time};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::input::{Escape, Input, MoveDown};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -11,6 +10,7 @@ use gpui_kit::{
     TestSupportExt, Window, div,
 };
 
+use super::message::{body_of_the_commit, message};
 use super::next::Foot;
 use super::road::Road;
 use super::sheet::tells_it_all;
@@ -20,7 +20,6 @@ use crate::cockpit::GitView;
 use crate::focus::Keyboard as _;
 use crate::forge::{PrLine, sign as sign_of};
 use crate::panel::Panel;
-use crate::shortcuts::FocusComposer;
 use crate::tokens::{Type, press, size, space};
 use crate::widgets::{inline_icon, plain};
 use crate::words::Words as _;
@@ -203,33 +202,6 @@ fn under(
     Some(line.pt(space::S3).test_support())
 }
 
-fn message(panel: &Panel, cx: &Context<Panel>) -> impl IntoElement + use<> {
-    let line = match panel.review.writes {
-        true => cx.theme().ring,
-        false => cx.theme().input,
-    };
-    let field = Input::new(&panel.review.message)
-        .aria_label(say::panel::commit_message())
-        .appearance(false)
-        .type_body();
-    div()
-        .id(ids::CHANGES_MESSAGE)
-        .flex_1()
-        .min_w_0()
-        .border_b_1()
-        .border_color(line)
-        .on_action(|_: &Escape, window, cx| {
-            window.dispatch_action(Box::new(FocusComposer), cx);
-        })
-        .capture_action(cx.listener(|panel, _: &MoveDown, window, cx| {
-            window.focus(panel.review.walk.focus(), cx);
-            cx.stop_propagation();
-            cx.notify();
-        }))
-        .child(div().ml(-size::FIELD_INSET).child(field))
-        .test_support()
-}
-
 fn named(message: String) -> Div {
     div()
         .flex_1()
@@ -374,6 +346,7 @@ pub(super) fn footer(
     let over = over(foot, session.id, cx);
     let under = under(foot, (refused, issue), cx);
     let row = first_row(steps, (foot, road), cx);
+    let body = body_of_the_commit(panel, session.id, steps.view, cx);
     let buttons = buttons(steps, foot, cx);
     let has_words = over.is_some() || under.is_some() || row.is_some();
     let is_there = has_words || buttons.is_some();
@@ -382,6 +355,7 @@ pub(super) fn footer(
             .children(over)
             .children(under)
             .children(row)
+            .children(body)
             .children(buttons)
     })
 }
