@@ -171,7 +171,8 @@ impl Cockpit {
             Some(git) => {
                 let is_clean = git.review() == Review::Clean && git.under_way.is_none();
                 let is_even = git.snapshot.ahead == 0 && git.snapshot.behind == 0;
-                let has_a_deed = self.has_new_commits(session) || self.pr_of(session.id).is_some();
+                let was_made = !git.made.is_empty() && self.has_new_commits(session);
+                let has_a_deed = was_made || self.pr_of(session.id).is_some();
                 is_clean && is_even && !has_a_deed
             }
             None => self.is_reading_git_of(session),

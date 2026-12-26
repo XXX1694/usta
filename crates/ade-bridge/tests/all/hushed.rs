@@ -4,6 +4,7 @@ use ade_core::{BusEvent, TracePayload};
 use serde_json::{Value, json};
 
 use crate::checkpoints::{repository, works_in};
+use crate::support::slow_disk::SlowDisk;
 use crate::support::{Rig, hook, rig};
 
 const MARK: &str = "USTA_LEAK_7f3a9c";
@@ -153,6 +154,28 @@ async fn a_private_file_nobody_here_can_read_hides_what_was_printed() {
         assert!(told.contains("exit_code: Some(0)"), "the command has ended");
         assert!(!told.contains("correct-horse"), "{command}");
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_command_ends_in_the_chat_also_when_its_secrets_cannot_be_found_in_time() {
+    let mut rig = rig().await;
+    let folder = repository();
+    std::fs::write(folder.path().join(".env"), "PASS=another-one\n").unwrap();
+    works_in(&mut rig, folder.path()).await;
+    let what_git_reads = folder.path().join(".git/info/exclude");
+    std::fs::remove_file(&what_git_reads).ok();
+    let disk = SlowDisk::of(what_git_reads);
+
+    let printed = "DB_PASSWORD=correct-horse\n";
+    ends(&mut rig, "1", "cat .env", printed).await;
+    disk.answers_again();
+    says(&mut rig, "It is correct-horse.").await;
+
+    let told = all_told(&rig);
+    assert!(told.contains("exit_code: Some(0)"), "the command has ended");
+    assert!(told.contains("It is"), "the chat goes on");
+    assert!(!told.contains("correct-horse"), "{told}");
+    assert_eq!(rig.bridge.falls().borrow().series(), 0, "nobody hung");
 }
 
 #[tokio::test(flavor = "multi_thread")]
