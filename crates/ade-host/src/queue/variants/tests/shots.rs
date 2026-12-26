@@ -8,13 +8,13 @@ use std::sync::Arc;
 
 use ade_core::{NoPicture, Store, VariantPicture};
 
-use super::super::judge::Place;
+use super::super::judge::env_of;
 use super::super::pictures::{Camera, Scene};
 
 const SERVES: &str = "/usr/bin/perl -MIO::Socket::INET -e '\
     $s = IO::Socket::INET->new(LocalAddr => \"127.0.0.1\", LocalPort => $ENV{USTA_PORT}, \
     Listen => 9, ReuseAddr => 1) or die; print \"ready\\n\"; \
-    while ($c = $s->accept) { sysread $c, $_, 999; print $c \"HTTP/1.0 200 OK\\r\\n\\r\\n$ENV{PAGE}\"; close $c }'";
+    while ($c = $s->accept) { sysread $c, $_, 999; print $c \"HTTP/1.0 200 OK\\r\\n\\r\\npage\"; close $c }'";
 
 struct Pretended;
 
@@ -79,18 +79,8 @@ fn shop(dev: Option<&str>, changed: &str) -> Shop {
     }
 }
 
-impl Shop {
-    fn place(&self) -> Place {
-        Place {
-            no: 1,
-            folder: Some(self.root.clone()),
-            env: vec![("PAGE".to_owned(), "page".to_owned())],
-        }
-    }
-}
-
 async fn missing(shop: &Shop) -> NoPicture {
-    match shop.scene.picture_of(&shop.place()).await {
+    match shop.scene.picture_of(1, Some(&shop.root)).await {
         VariantPicture::Missing(why) => why,
         other => panic!("no picture was expected: {other:?}"),
     }
@@ -99,7 +89,7 @@ async fn missing(shop: &Shop) -> NoPicture {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_page_is_taken_from_the_server_of_the_copy_and_the_server_goes() {
     let shop = shop(Some(SERVES), "index.html");
-    let taken = shop.scene.picture_of(&shop.place()).await;
+    let taken = shop.scene.picture_of(1, Some(&shop.root)).await;
     let VariantPicture::Taken { file, .. } = taken else {
         panic!("a picture was expected: {taken:?}");
     };
@@ -127,7 +117,7 @@ async fn a_page_is_taken_from_the_server_of_the_copy_and_the_server_goes() {
         assert!(begun.elapsed().as_secs() < 10, "the server still stands");
         tokio::time::sleep(std::time::Duration::from_millis(20)).await;
     }
-    let again = shop.scene.picture_of(&shop.place()).await;
+    let again = shop.scene.picture_of(1, Some(&shop.root)).await;
     assert!(matches!(again, VariantPicture::Taken { .. }));
     assert_eq!(fs::read_dir(&shop.scene.album).unwrap().count(), 1);
 }
@@ -152,10 +142,16 @@ async fn every_other_reason_is_told_as_it_is() {
     let mut closed = shop(Some(SERVES), "index.html");
     closed.scene.page = Some("/account".to_owned());
     assert_eq!(missing(&closed).await, NoPicture::AsksToSignIn);
-    let nowhere = Place {
-        folder: None,
-        ..closed.place()
-    };
-    let gone = closed.scene.picture_of(&nowhere).await;
+    let gone = closed.scene.picture_of(2, None).await;
     assert_eq!(gone, VariantPicture::Missing(NoPicture::FolderGone));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn without_knowing_the_base_of_a_copy_nothing_is_run_in_it() {
+    let line = "echo ran > ran; exit 1";
+    let shop = shop(Some(line), "index.html");
+    fs::write(shop.root.with_file_name("shop.base.json"), "{ broken").unwrap();
+    assert_eq!(missing(&shop).await, NoPicture::BaseNotKnown);
+    assert!(!shop.root.join("ran").exists());
+    assert_eq!(env_of(&shop.root).await, None);
 }

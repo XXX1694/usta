@@ -130,7 +130,7 @@ impl Quiet {
         window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement + use<> {
-        let told = SharedString::from(say::home::projects(self.projects.len()));
+        let told = SharedString::from(say::home::quiet_projects(self.projects.len()));
         let shelf = self.shelf.clone();
         let press = move |_: &mut Window, cx: &mut App| {
             let at = motion::now(cx);

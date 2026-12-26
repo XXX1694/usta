@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use ade_core::EventId;
 use tokio::time::Instant;
 
 use crate::said::Chunk;
@@ -31,11 +32,22 @@ struct Open {
     whole: String,
 }
 
-#[derive(Default)]
 pub(crate) struct Tale {
+    name: EventId,
     open: Option<Open>,
     due: Option<Instant>,
     told: u64,
+}
+
+impl Default for Tale {
+    fn default() -> Self {
+        Self {
+            name: EventId::new(),
+            open: None,
+            due: None,
+            told: 0,
+        }
+    }
 }
 
 impl Tale {
@@ -51,13 +63,10 @@ impl Tale {
         if !goes_on {
             self.told += 1;
         }
-        let told = self.told;
+        let named = format!("{}-{}", self.name, self.told);
         let open = self.open.get_or_insert_with(|| Open {
             voice,
-            message: match &chunk.message {
-                Some(given) => format!("{given}-{told}"),
-                None => format!("said-{told}"),
-            },
+            message: named,
             given: chunk.message,
             index: 0,
             fresh: String::new(),
@@ -138,6 +147,15 @@ mod tests {
         assert_eq!(tale.last_words(), None, "something else came after it");
         tale.takes(Voice::Aloud, chunk(Some("m2"), "Three"));
         assert_ne!(tale.ends().unwrap().message, first.message);
+    }
+
+    #[test]
+    fn the_same_agent_begun_again_does_not_go_on_with_its_old_message() {
+        let names = [Tale::default(), Tale::default()].map(|mut tale| {
+            tale.takes(Voice::Aloud, chunk(Some("m1"), "One"));
+            tale.flush().unwrap().message
+        });
+        assert_ne!(names[0], names[1]);
     }
 
     #[test]

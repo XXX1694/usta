@@ -344,3 +344,35 @@ ru = "нет связи с Claude"
 [why_not_known]
 en = "it did not connect"
 ru = "он не подключился"
+
+[allowed_and_runs]
+en = "Allowed, running"
+ru = "Разрешено, выполняется"
+
+[after_the_draft]
+en = "Waits for an empty line in the terminal"
+ru = "Ждёт пустой строки в терминале"
+
+[after_the_draft_told]
+en = "There is text in it. Send it or clear it, then the phone connects."
+ru = "В ней есть текст. Отправьте его или сотрите, и телефон подключится."
+
+[disconnect_after]
+en = "Disconnect after this turn"
+ru = "Отключить после этого хода"
+
+[until_you_press]
+en = "On your phone until you press Disconnect"
+ru = "На телефоне, пока не нажмёте Disconnect"
+
+[it_is_in_the_terminal]
+en = "It is in the terminal of this session."
+ru = "Он в терминале этой сессии."
+
+[clear_the_line]
+en = "Clear the line in the terminal, then disconnect"
+ru = "Сотрите строку в терминале и отключите снова"
+
+[answer_first]
+en = "Answer the question first, then disconnect"
+ru = "Сначала ответьте на вопрос, потом отключите"

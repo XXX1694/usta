@@ -155,6 +155,9 @@ impl Cockpit {
     }
 
     pub fn show_git(&mut self, root: PathBuf, view: GitView, cx: &mut Context<Self>) {
+        let known = self.gits.roots.get(&root);
+        let first_head = known.and_then(|known| known.first_head.clone());
+        let first_head = first_head.unwrap_or_else(|| view.snapshot.head.clone());
         self.gits.roots.insert(
             root,
             Tracked {
@@ -164,7 +167,7 @@ impl Cockpit {
                 stale: false,
                 missing: false,
                 fault: None,
-                first_head: None,
+                first_head: Some(first_head),
                 _listener: Task::ready(()),
             },
         );

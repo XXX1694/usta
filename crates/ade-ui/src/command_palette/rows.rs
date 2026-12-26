@@ -314,8 +314,8 @@ impl Row {
     }
 
     pub(super) fn hit(&self, sought: &Sought) -> Option<Hit> {
-        let names = std::iter::once(&self.label).chain(&self.other_names);
-        sought.hit(names, &self.keywords)
+        let label = (!matches!(self.target, Target::Back(..))).then_some(&self.label);
+        sought.hit(label.into_iter().chain(&self.other_names), &self.keywords)
     }
 }
 

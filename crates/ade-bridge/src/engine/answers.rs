@@ -3,6 +3,8 @@ use ade_core::{
     TracePayload, UserReply,
 };
 
+use tokio::time::Instant;
+
 use super::Live;
 use super::asks::{Ask, NOT_ALLOWED, asked_as};
 use super::running::{Outcome, settled};
@@ -118,6 +120,7 @@ impl Live {
             event,
             answer,
             said,
+            said_at,
             ..
         }) = found
         else {
@@ -138,7 +141,7 @@ impl Live {
         };
         bus.publish_trace(TraceEvent::clone(event));
         if is_taken {
-            *said = Some(decision);
+            (*said, *said_at) = (Some(decision), Some(Instant::now()));
             if decision == PermissionDecision::Deny
                 && let Some(row) = self.tools.end_same(by, tool_name, tool_input)
             {

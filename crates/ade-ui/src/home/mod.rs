@@ -137,7 +137,7 @@ fn home(
     }
     let steps = entrance.steps(cockpit.read(cx).absence(), motion::now(cx));
     let now = time::now();
-    let columns = Columns::of(center_width(cockpit, cx));
+    let columns = Columns::of(center_width(cockpit, cx), window);
     let leaf = columns.leaf;
     let away = Away::of(cockpit, window, cx);
     let entries = entries(cockpit, &away, cx);
@@ -185,7 +185,10 @@ fn home(
     if let Some((from, to)) = next {
         keys.go_on(Spot::Session(from), Spot::Session(to), cx);
     }
-    let steps_back = asked.is_some() && !night_is_told;
+    let steps_back = match night_is_told {
+        true => columns.is_low,
+        false => asked.is_some(),
+    };
     let sentence = opening::headline(&stand, columns, (&ask, steps_back), window, cx);
     let begin = is_empty.then(|| h_flex().pt(space::S5).child(opening::begin(cockpit, cx)));
     let questions = ask.drawn(cockpit, &keys, columns.text, window, cx);

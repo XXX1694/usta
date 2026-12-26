@@ -1,5 +1,8 @@
+use std::time::Duration;
+
 use ade_core::{EventBus, PermissionDecision, QuestionAnswer, Settled, TraceEvent, TracePayload};
 use serde_json::Value;
+use tokio::time::Instant;
 
 use super::Live;
 use super::answers::{answered, decided, is_a_leave};
@@ -9,7 +12,15 @@ use crate::asked::PLAN_TOOL;
 use crate::event::ToolCall;
 
 const OF_A_SERVER: &str = "mcp__";
-const ALONE_AT_WORK: [&str; 5] = ["Bash", "Edit", "Write", "MultiEdit", "NotebookEdit"];
+const ALONE_AT_WORK: [&str; 6] = [
+    "Bash",
+    "Edit",
+    "Write",
+    "MultiEdit",
+    "NotebookEdit",
+    PLAN_TOOL,
+];
+const RUNS_FOR_SURE_AFTER: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum End {
@@ -49,7 +60,8 @@ fn at_the_end(
     said: Option<PermissionDecision>,
     end: End,
 ) -> Option<Written> {
-    let is_sent = event.settled_by() == Some(Settled::Sent);
+    let how = event.settled_by();
+    let is_unproven = event.is_not_proven();
     match (written(event), said, end) {
         (None, _, End::Denied) => Some(NOT_THERE),
         (None, _, End::Passed) if event.is_shown_elsewhere() => Some(SOMEWHERE),
@@ -63,8 +75,12 @@ fn at_the_end(
         (Some(_), Some(given), End::Passed) if tool.starts_with(OF_A_SERVER) => {
             Some((given, Some(Settled::Here)))
         }
-        (Some(_), Some(_), End::Passed) => is_sent.then_some(NOT_THERE),
-        (Some(_), Some(_), End::Left) => is_sent.then_some(NOBODY_KNOWS),
+        (Some(_), Some(_), End::Passed) => is_unproven.then_some(NOT_THERE),
+        (Some(_), Some(given), End::Left) => match how {
+            Some(Settled::Sent) => Some(NOBODY_KNOWS),
+            Some(Settled::Runs) => Some((given, Some(Settled::Here))),
+            _ => None,
+        },
     }
 }
 
@@ -106,7 +122,52 @@ impl Live {
         }
     }
 
+    pub(super) fn runs_for_sure_at(&self) -> Option<Instant> {
+        let sent = self.asks.iter().filter_map(|ask| match ask {
+            Ask::Permission { event, said_at, .. } if event.settled_by() == Some(Settled::Sent) => {
+                *said_at
+            }
+            _ => None,
+        });
+        sent.min().map(|at| at + RUNS_FOR_SURE_AFTER)
+    }
+
+    pub(super) fn takes_it_for_running(&mut self, now: Instant, bus: &EventBus) {
+        for ask in &mut self.asks {
+            let Ask::Permission {
+                event,
+                tool_name,
+                said: Some(given),
+                said_at: Some(at),
+                ..
+            } = ask
+            else {
+                continue;
+            };
+            let is_due = *at + RUNS_FOR_SURE_AFTER <= now;
+            if !is_due || event.settled_by() != Some(Settled::Sent) {
+                continue;
+            }
+            let how = match tool_name.starts_with(OF_A_SERVER) {
+                true => Settled::Here,
+                false => Settled::Runs,
+            };
+            corrects(event, (*given, Some(how)), bus);
+        }
+    }
+
+    fn forgets_a_denial_that_is_tried_again(&mut self, by: &Agent, call: &ToolCall) {
+        self.asks.retain(|ask| {
+            !matches!(ask, Ask::Permission { by: asker, tool_name, tool_input, said: Some(said), .. }
+                if asker == by
+                    && !is_a_leave(*said)
+                    && *tool_name == call.tool_name
+                    && *tool_input == call.tool_input)
+        });
+    }
+
     pub(super) fn moves_on(&mut self, by: &Agent, call: &ToolCall, bus: &EventBus) {
+        self.forgets_a_denial_that_is_tried_again(by, call);
         let mut is_past = false;
         for ask in &mut self.asks {
             let Ask::Permission {
@@ -126,10 +187,10 @@ impl Live {
             let is_alone = ALONE_AT_WORK.contains(&tool_name.as_str());
             let is_open = *in_terminal;
             let is_unproven = match said {
-                Some(given) => is_a_leave(*given) && event.settled_by() == Some(Settled::Sent),
+                Some(given) => is_a_leave(*given) && event.is_not_proven(),
                 None => true,
             };
-            if asker != by || is_this || !(is_open || is_alone && is_unproven) {
+            if asker != by || is_this || !is_alone || !(is_open || is_unproven) {
                 continue;
             }
             *in_terminal = false;
@@ -229,7 +290,7 @@ mod tests {
     #[test]
     fn nothing_is_called_allowed_that_nobody_saw_run() {
         use PermissionDecision::{AllowOnce, Cancelled, Deny};
-        use Settled::{Elsewhere, Here, Sent};
+        use Settled::{Elsewhere, Here, Runs, Sent};
         let (allow, deny) = (Some(AllowOnce), Some(Deny));
         for (row, said, end, now) in [
             ((None, None), None, End::Denied, Some(NOT_THERE)),
@@ -249,6 +310,14 @@ mod tests {
                 (Some(Sent), allow),
                 allow,
                 End::Interrupted,
+                Some((AllowOnce, Some(Here))),
+            ),
+            ((Some(Runs), allow), allow, End::Denied, Some(NOT_THERE)),
+            ((Some(Runs), allow), allow, End::Passed, Some(NOT_THERE)),
+            (
+                (Some(Runs), allow),
+                allow,
+                End::Left,
                 Some((AllowOnce, Some(Here))),
             ),
             ((Some(Here), allow), allow, End::Passed, None),

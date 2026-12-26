@@ -42,8 +42,8 @@ en = "Sign in to it in the terminal, then start again."
 ru = "Войдите в него в терминале и начните снова."
 
 [sign_in_with_a_key]
-en = "It takes an API key, Vertex or Code Assist. A personal account works in Antigravity."
-ru = "Нужен ключ API, Vertex или Code Assist. С личным аккаунтом работает Antigravity."
+en = "It takes an API key, Vertex or Code Assist, a personal account will not do."
+ru = "Нужен ключ API, Vertex или Code Assist, личный аккаунт не подойдёт."
 
 [account_not_let_in]
 with = ["agent"]

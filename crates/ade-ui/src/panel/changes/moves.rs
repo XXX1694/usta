@@ -1,6 +1,7 @@
 use ade_core::{AgentStatus, TaskSession};
 use gpui_kit::{App, Pixels, Window, point};
 
+use super::next::{Foot, Next};
 use super::road::Road;
 use super::{ReviewState, Stands};
 use crate::cockpit::{GitView, PanelTab};
@@ -43,6 +44,11 @@ fn is_at_rest(session: &TaskSession) -> bool {
 }
 
 impl Panel {
+    fn commits_too_early(&self, session: &TaskSession, cx: &App) -> bool {
+        let is_written = self.commit_message(cx).is_some();
+        !is_at_rest(session) && !is_written && !self.is_answering(session.id, cx)
+    }
+
     pub(super) fn what_it_says(
         &mut self,
         session: &TaskSession,
@@ -52,6 +58,12 @@ impl Panel {
         let (id, at) = (session.id, now(cx));
         let foot = self.foot_of(session, view, cx);
         let answered = self.foot_while_it_answers(id, foot.clone(), cx);
+        let answered = Foot {
+            next: answered
+                .next
+                .filter(|next| *next != Next::Commit || !self.commits_too_early(session, cx)),
+            ..answered
+        };
         let waits = self.is_on_its_way_to_main(id, cx);
         let road = Road::of(view, &foot);
         let road = road.map(|road| if waits { road.before_its_end() } else { road });

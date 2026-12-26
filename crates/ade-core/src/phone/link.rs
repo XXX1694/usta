@@ -35,6 +35,8 @@ pub struct OnThePhone {
     pub wanted: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seen_at: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lost_at: Option<DateTime<Utc>>,
 }
 
 impl OnThePhone {
@@ -49,6 +51,7 @@ pub enum PhoneNews {
     Wanted,
     NotWanted,
     Asked,
+    Left,
     Linked(String),
     Refused(PhoneLack),
 }
@@ -122,6 +125,7 @@ mod tests {
         }
         for news in [
             PhoneNews::Wanted,
+            PhoneNews::Left,
             PhoneNews::Linked("https://claude.ai/code/session_1".to_owned()),
             PhoneNews::Refused(PhoneLack::Key(Some("ANTHROPIC_API_KEY".to_owned()))),
         ] {

@@ -14,7 +14,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
-use crate::deed::command_line;
+use crate::command::command_line;
 use crate::talk::Notes;
 
 const SHELL: &str = "/bin/sh";

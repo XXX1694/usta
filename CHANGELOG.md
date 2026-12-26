@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.0-beta, not out yet
+## 0.9.0-beta, 26 December 2026
 
 - **Everything that waits, in one pass.** ⌘⇧A leads from one matter to the next: requests, questions, what fell, changes to read, pull requests.
 - **Before and after.** When an agent has played a saved scenario, you see which screens look different, with a curtain between the two pictures.
@@ -84,12 +84,17 @@
 
 #### Sessions
 
+- When Claude Code says that a `/goal` is met, the chat says "Goal reached" with the time it took, and the wing opens once. A goal that ended at its own limit is no victory.
 - Two sessions that change the same lines are told on Home before the merge: "Pay" and "Profile" edit theme.dart, 2 places will collide. Open both side by side, or put a note into both message boxes; you send it. A file that another session edits too has a small sign in Changes.
 - Continue separately, in the menu of a message: a new session with the same conversation up to there, in the same folder or in a worktree of its own. The first one stays as it is.
 - An active goal has a way back to the files as they were before it.
 
 #### Changes and pull requests
 
+- The sheet of a PR says the news in its heading: "Check test failed", "maria asks for changes", "Checks passed". The line over the button is gone, and the button that asks Claude to fix is the main one.
+- Where nothing was committed, Changes says "Nothing to commit yet" and keeps Push in the dots.
+- While the agent works, the foot of Changes is one line. In a low window the list shows four files and how many are left, so the code gets the room.
+- "Give to Claude" became "Ask Claude to fix".
 - A click on a line of Changes tells why it is there: your message, what the agent said before the edit and the checks after it. Each of the three leads to its place in the chat. What came from a command, from you or from another session is told so.
 - Changes can stand by messages instead of files: each message with the lines it brought.
 - Let Claude fix the checks: a failed one goes to it with its log, up to three times, and you see which try it is. It stops by itself at the same error twice or when nothing was committed, and waits while you work in the session or your plan rests. The Mac stays awake while the checks run.
@@ -102,6 +107,20 @@
 
 ### Changed
 
+- A session keeps "Ready" until its work is committed. A word of thanks after the work no longer turns the row into "Answered, no files changed".
+- In a low window the morning is shorter: the sentence takes one line, tasks that were checked, stopped or skipped fold into "3 more", and the question with its answers fits below. A commit with a private file says so in the row at every width.
+- The status bar speaks of checks once: while a PR has checks of its own, the PR tells them. "Not checked" no longer stands beside "tests passed".
+- The usage in the status bar is named: "Limit: 5h 41% · week 18%".
+- Steps of a working session have a number beside their lines, and a session that has just begun says "now".
+- "Review" on Home stands at the edge of the row, where "Answer" stands.
+- A permission under the score of a team stands right below the last agent, not at the bottom of the window.
+- In a small window an empty Changes panel is folded and comes with the first change. Open or close it yourself and it stays as you left it.
+- The phone in Preview is larger in a small window: the state and the buttons stand in one row, the check shows its last three steps.
+- The window of a return says first what will be deleted, then what will be restored, and fits a small window without scrolling.
+- A new session has a field of three lines for the task. A new task shows the sign of the project and the choices of the agent in one line, as a new session does.
+- Search names a return by the words of your message.
+- Clearer words for a check of a task, for the weight of rules in Knowledge, for the lead and the device tools in Settings, and for Docker.
+- A long chat scrolls and redraws lighter: the button that keeps a decision is made for the answer under the pointer only.
 - ⌘⇧F searches the text of the project. It used to open the palette.
 - The bar at the bottom shows the language server with its errors and the place of the cursor while the code is in front.
 - Copies of the history from before an update are deleted after 30 days. When a session or a project is deleted, the older copies go at once, only the one from before the last update stays for its 30 days.

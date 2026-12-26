@@ -45,7 +45,7 @@ pub(super) struct Shown {
     pub(super) steps: Option<Steps>,
     pub(super) changed: Option<SharedString>,
     pub(super) way: Option<Way>,
-    pub(super) age: Option<SharedString>,
+    pub(super) age: SharedString,
     pub(super) leaf: Leaf,
     pub(super) hand: Hand,
 }

@@ -230,6 +230,12 @@ impl Layout {
         let bound = |key: &Keystroke, action: Box<dyn Action>| {
             KeyBinding::load(&key.unparse(self.os), action, None, false, None, cx).ok()
         };
+        let twin_of = |other: &KeyBinding| {
+            let key = only_key(other)?;
+            let twin = Some(typed(&key)).filter(|twin| *twin != key)?;
+            let (action, place) = (other.action().boxed_clone(), other.predicate());
+            KeyBinding::load(&twin.unparse(self.os), action, place, false, None, cx).ok()
+        };
         let mut all: Vec<KeyBinding> = Vec::new();
         for place in &self.places {
             let twins = place.keys.iter().map(typed);
@@ -238,7 +244,10 @@ impl Layout {
             let keys = keys.chain(place.keys.first().cloned());
             all.extend(keys.filter_map(|key| bound(&key, (place.action)())));
         }
-        all.extend(self.others.iter().cloned());
+        for other in &self.others {
+            all.extend(twin_of(other));
+            all.push(other.clone());
+        }
         all
     }
 }

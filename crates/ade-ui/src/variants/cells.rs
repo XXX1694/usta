@@ -13,7 +13,7 @@ use gpui_kit::{
 
 use super::VariantsPage;
 use super::grid::Grid;
-use super::words::{self, dollars, lasted, models, state};
+use super::words::{self, dollars, is_at_work, lasted, models, state};
 use crate::session::shelf::open_large;
 use crate::tokens::{Type, motion as timing, radius, space, variants as measure};
 use crate::widgets::{diff_stat, inline_icon};
@@ -184,13 +184,13 @@ pub(super) fn picture(
 }
 
 pub(super) fn said(
-    _: &VariantsPage,
+    page: &VariantsPage,
     _: &VariantGroup,
     variant: &Variant,
     _: Grid,
     cx: &Context<VariantsPage>,
 ) -> AnyElement {
-    let is_over = variant.course.step.is_over();
+    let is_over = !is_at_work(variant, page.cockpit.read(cx));
     match &variant.proof.said {
         Some(said) => {
             let said = SharedString::from(said.clone());

@@ -3,6 +3,7 @@ use std::time::Duration;
 use ade_core::{AgentStatus, EventBus, GoBack, Scene, SessionId, TimelineItem, time};
 use ade_ui::cockpit::{BackStands, CenterView, Cockpit, PanelTab, Review};
 use ade_ui::{Shell, ids, stage};
+use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
@@ -297,4 +298,24 @@ fn the_messages_of_a_scene_can_be_gone_back_to(cx: &mut TestAppContext) {
     });
     frame(set.cx);
     assert!(set.sees(ids::SESSION_WENT_BACK));
+}
+
+#[gpui_kit::test]
+fn a_scene_where_nothing_was_done_counts_no_commits(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Drawings, cx);
+    set.cockpit.update(set.cx, |cockpit, cx| {
+        cockpit.show_panel(PanelTab::Changes, cx);
+    });
+    frame(set.cx);
+    let told = set.cx.update(|window, _| {
+        let drawn = texts(window);
+        let told: Vec<String> = drawn.iter().map(|text| text.text().to_owned()).collect();
+        told
+    });
+    assert!(
+        told.iter().any(|it| it == "Nothing to commit yet"),
+        "{told:?}"
+    );
+    assert!(!told.iter().any(|it| it.starts_with("0 commit")));
+    assert!(!set.sees(ids::CHANGES_OPEN_PR), "nobody is sent to push");
 }

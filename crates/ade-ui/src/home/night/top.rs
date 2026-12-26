@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use ade_words as say;
 use chrono::{DateTime, Local, Utc};
-use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Div, Entity, Pixels, Role, SharedString, TestSupportExt, Window, div, relative,
@@ -44,12 +44,8 @@ impl Top {
         Self { scale, title, leaf }
     }
 
-    pub(in crate::home) fn height(&self) -> Pixels {
-        let lines = match self.leaf {
-            Leaf::Annotated => 1.,
-            Leaf::Plain => 2.,
-        };
-        night::OVER_THE_NIGHT + size::META_LINE * lines + night::UNDER_THE_HOURS
+    pub(in crate::home) fn height() -> Pixels {
+        night::OVER_THE_NIGHT + size::META_LINE + night::UNDER_THE_HOURS
     }
 
     fn limit(&self, width: Pixels, ends: [&str; 2], window: &Window, cx: &App) -> Option<Div> {
@@ -83,6 +79,24 @@ impl Top {
             .child(SharedString::from(ends))
     }
 
+    fn spent(
+        &self,
+        away: &Away,
+        cockpit: &Entity<Cockpit>,
+        columns: Columns,
+        window: &Window,
+        cx: &App,
+    ) -> Option<SharedString> {
+        let script = Script::words(face::NOTE.px());
+        let reaches = |text: &str| script.reaches(text, window, cx);
+        let beside = night::SCALE_NARROW + night::SAID_SHORTLY;
+        let gaps = space::S4 * 2. + space::S2;
+        let room = columns.text - beside.px() - gaps - reaches(self.title);
+        let ways = away.spans(cockpit.read(cx))?.into_iter();
+        let mut ways = ways.filter(|way| reaches(way) <= room);
+        ways.next().map(SharedString::from)
+    }
+
     pub(in crate::home) fn drawn(
         &self,
         cockpit: &Entity<Cockpit>,
@@ -92,36 +106,28 @@ impl Top {
         cx: &App,
     ) -> AnyElement {
         let hours = self.hours(scale_width(columns), window, cx);
-        let aside = away.beside_the_title(cockpit, cx);
-        let title = h_flex().h(size::META_LINE).child(self.title);
+        let line = || h_flex().flex_none().h(size::META_LINE);
+        let title = line().child(self.title);
+        let ends = |width: Pixels| line().w(width).justify_end();
+        let body = h_flex().gap(space::S4);
         let body = match self.leaf {
-            Leaf::Annotated => h_flex()
-                .gap(space::S4)
-                .child(title.flex_none().w(home::NAME))
+            Leaf::Annotated => body
+                .child(title.w(home::NAME))
                 .child(hours.flex_1())
-                .child(
+                .child(ends(night::SAID.px()).children(away.beside_the_title(cockpit, cx))),
+            Leaf::Plain => {
+                let spent = self.spent(away, cockpit, columns, window, cx);
+                body.child(
                     h_flex()
-                        .flex_none()
-                        .w(night::SAID)
-                        .h(size::META_LINE)
-                        .justify_end()
-                        .children(aside),
+                        .flex_1()
+                        .min_w_0()
+                        .gap(space::S2)
+                        .child(title)
+                        .children(spent.map(|spent| div().tabular().child(spent))),
                 )
-                .into_any_element(),
-            Leaf::Plain => v_flex()
-                .child(
-                    title
-                        .justify_between()
-                        .child(h_flex().flex_none().h(size::META_LINE).children(aside)),
-                )
-                .child(
-                    h_flex()
-                        .justify_end()
-                        .gap(space::S4)
-                        .child(hours.flex_none().w(night::SCALE_NARROW))
-                        .child(div().flex_none().w(night::SAID_SHORTLY)),
-                )
-                .into_any_element(),
+                .child(hours.flex_none().w(night::SCALE_NARROW))
+                .child(ends(night::SAID_SHORTLY.px()).children(away.marks(cockpit, cx)))
+            }
         };
         div()
             .id(ids::home_section(HomeKey::Away.name()))
@@ -129,7 +135,7 @@ impl Top {
             .aria_label(self.title)
             .flex_none()
             .w_full()
-            .h(self.height())
+            .h(Self::height())
             .pt(night::OVER_THE_NIGHT)
             .type_caption()
             .line_height(size::META_LINE)

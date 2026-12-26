@@ -13,7 +13,7 @@ pub struct Wanted {
 }
 
 impl Pool {
-    fn held_by(&self, holder: &str) -> Result<Option<u8>, GitError> {
+    pub(crate) fn held_by(&self, holder: &str) -> Result<Option<u8>, GitError> {
         for index in self.indices()? {
             let lease = lease::read(&self.lease_path(index))?;
             if lease.is_some_and(|lease| lease.holder == holder) {

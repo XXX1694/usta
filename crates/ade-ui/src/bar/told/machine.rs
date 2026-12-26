@@ -50,7 +50,7 @@ enum Of {
 fn alone(of: Of, limit: &Limit) -> String {
     match of {
         Of::FiveHours => say::bar::five_hours(limit.percent),
-        Of::Week => say::bar::week_alone(limit.percent),
+        Of::Week => say::bar::week(limit.percent),
     }
 }
 
@@ -74,29 +74,24 @@ pub(super) fn limits(limits: &Limits, is_told_by_the_queue: bool) -> Option<Cell
         .filter_map(|(of, limit)| Some((of, limit?)));
     let both: Vec<(Of, &Limit)> = both.collect();
     let (of, fullest) = *both.iter().rev().max_by_key(|(_, limit)| limit.percent)?;
-    let short = alone(of, fullest);
-    let resets = fullest.resets.as_ref().filter(|_| !is_told_by_the_queue);
-    let long = match (resets, both.as_slice()) {
-        (_, _) if is_told_by_the_queue && fullest.percent >= NEARLY => None,
-        (Some(at), _) if fullest.percent >= NEARLY => Some(say::bar::limit_until(&short, at)),
-        (_, [(_, hours), (_, week)]) => {
-            let hours = say::bar::five_hours(hours.percent);
-            Some(say::bar::both_limits(hours, say::bar::week(week.percent)))
+    let is_nearly_spent = fullest.percent >= NEARLY;
+    let resets = fullest.resets.as_ref().filter(|_| is_nearly_spent);
+    let used = match (resets, both.as_slice()) {
+        _ if is_told_by_the_queue && is_nearly_spent => alone(of, fullest),
+        (Some(at), _) => say::bar::limit_until(alone(of, fullest), at),
+        (None, [(_, hours), (_, week)]) => {
+            say::bar::both_limits(alone(Of::FiveHours, hours), alone(Of::Week, week))
         }
-        _ => None,
+        (None, _) => alone(of, fullest),
     };
     let told: Vec<String> = both.iter().map(|(of, limit)| whole(*of, limit)).collect();
     let said = |text: String| match NEARLY_SPENT.contains(&fullest.percent) {
         true => vec![Run::bright(text)],
         false => vec![Run::quiet(text)],
     };
-    let spoken = told.join(", ");
-    let cell = match long {
-        Some(long) => {
-            Cell::new(What::Plan, said(long), spoken).shorter(Turn::LongWords, said(short))
-        }
-        None => Cell::new(What::Plan, said(short), spoken),
-    };
+    let short = said(say::bar::limit_share(fullest.percent));
+    let cell = Cell::new(What::Plan, said(say::bar::limit(used)), told.join(", "));
+    let cell = cell.shorter(Turn::LongWords, short);
     Some(cell.tells(told))
 }
 

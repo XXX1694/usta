@@ -34,7 +34,7 @@ fn from_a_red_check_to_a_merged_pr_and_a_session_put_away(cx: &mut TestAppContex
     desk.cockpit
         .update(cx, |cockpit, cx| cockpit.use_home(place, cx));
 
-    waits_for_the_step(cx, "Give to Claude");
+    waits_for_the_step(cx, "Ask Claude to fix");
     click(ids::CHANGES_PR, cx);
     let given = |cx: &mut VisualTestContext| {
         shell.read_with(cx, |shell, cx| {

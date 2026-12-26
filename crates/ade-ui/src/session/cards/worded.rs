@@ -6,7 +6,7 @@ type Phrase = fn() -> &'static str;
 type Template = fn(&str) -> String;
 type Inner = fn(&str) -> String;
 
-const NOTES: [Phrase; 9] = [
+const NOTES: [Phrase; 10] = [
     say::cards::deletes_a_cell,
     say::cards::inserts_a_cell_at_the_top,
     say::cards::replaces_a_cell,
@@ -16,6 +16,7 @@ const NOTES: [Phrase; 9] = [
     say::cards::empty_file,
     say::cards::no_text_of_the_plan,
     say::cards::replaces_the_file,
+    say::cards::command_is_not_named,
 ];
 const CELLS: [Template; 3] = [
     |cell| say::cards::deletes_the_cell(cell),

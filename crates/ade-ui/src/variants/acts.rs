@@ -7,7 +7,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, Entity, SharedString, Window, div};
 
 use super::grid::Grid;
-use super::words::day;
+use super::words::{day, is_at_work};
 use super::{Taking, VariantsPage};
 use crate::cockpit::Cockpit;
 use crate::dialogs::{self, Question, Weight};
@@ -16,17 +16,15 @@ use crate::tokens::{Type, press, space, variants as measure};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
-fn is_at_work(variant: &Variant) -> bool {
-    !variant.course.step.is_over()
-}
-
-fn may_be_taken(group: &VariantGroup, variant: &Variant) -> bool {
+fn may_be_taken(group: &VariantGroup, variant: &Variant, cockpit: &Cockpit) -> bool {
     let is_there = match variant.folder {
+        Folder::ComesBack(_) => false,
         Folder::Gone(_) | Folder::NotBack(_) => variant.kept.is_some(),
         Folder::Here | Folder::Stays(_) | Folder::WithThePerson => true,
     };
     let was_begun = variant.course.step != QueueStep::Skipped;
-    variant.course.step.is_over() && was_begun && is_there && group.chosen != Some(variant.no)
+    let is_taken = group.chosen == Some(variant.no);
+    !is_at_work(variant, cockpit) && was_begun && is_there && !is_taken
 }
 
 fn takes(page: &Entity<VariantsPage>, group: VariantGroupId, no: u8, cx: &mut App) {
@@ -66,7 +64,9 @@ pub(super) fn wants_to_take(
         return;
     };
     let id = group.id;
-    if !group.variants.iter().any(is_at_work) {
+    let cockpit = page.read(cx).cockpit.read(cx);
+    let mut others = group.variants.iter().filter(|other| other.no != no);
+    if !others.any(|other| is_at_work(other, cockpit)) {
         return takes(page, id, no, cx);
     }
     let question = Question {
@@ -86,8 +86,9 @@ pub(crate) fn asks_to_take_none(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let known = cockpit.read(cx).state().ways().group(group);
-    let works = known.is_some_and(|group| group.variants.iter().any(is_at_work));
+    let view = cockpit.read(cx);
+    let known = view.state().ways().group(group);
+    let works = known.is_some_and(|it| it.variants.iter().any(|one| is_at_work(one, view)));
     let note = match works {
         true => say::variants::still_at_work(),
         false => say::variants::kept_for_a_week(),
@@ -117,7 +118,7 @@ fn foot(
     let theme = cx.theme();
     let (no, session) = (variant.no, variant.session);
     let is_taken = group.chosen == Some(no);
-    let may = may_be_taken(group, variant) && page.taking.is_none();
+    let may = may_be_taken(group, variant, page.cockpit.read(cx)) && page.taking.is_none();
     let entity = cx.entity();
     let take = (!is_taken).then(|| {
         Button::new(ids::variant_take(no))

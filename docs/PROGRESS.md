@@ -1874,6 +1874,25 @@ What two reviews of the update found, all of it repaired:
 
 ### 0.8.0: the code inside, a line that knows its reason, sessions that will collide (2026-12-26)
 
+- `Around::holds_its_work`: the copy has uncommitted files and they are of this session, by its own worktree or by its own edits. A folder shared with others is not guessed.
+- `Pr::tells_checks` decides who speaks in the bar. A local failure stays when the PR has not failed: a fall is never hidden.
+- `Rung::can_be_folded`, `Columns::is_low`: below 720 pt of height.
+- 2026-12-26. `Cockpit::has_an_empty_panel` (`cockpit/frame.rs`) folds the panel up to 1000 points while git is read or is clean. A pull request, commits that wait, a rebase under way or a conflict keep it open. What the program itself opens (a terminal lent to a question, the first work of a fresh install) does not count as the person's choice; the choice lives until Usta is closed.
+- When Usta does not know which files the person changed, the window of a return says so in sight; the other remarks are a hint of its first line.
+- After a return the word that undoes it stands once, above the field; the row in the feed has it when that line is gone. The word above undoes at once, the row asks first.
+- The words of a message are not searched among the commands of the palette, only `Go back to 09:45` and its synonyms.
+- In place of the line "Measured in instructions of a frame" of Home that rests, whose numbers were of f5161371. Measured in instructions of a frame (callgrind on Linux, the same program twice differs by 0.01 %), v0.5.1-beta.28 to 0.7.0 at 201b2f5d, the black look. Home, 48 sessions in 12 projects: an update of one session 85.4 to 77.4 million, the same after 2,000 events a session 86.7 to 83.2, a draw where nothing changed 8.4 to 5.7. The chat, 6,000 events: an event a frame 31.7 to 30.3, a scroll 31.8 to 28.7, a redraw 30.5 to 28.7. In each of the six looks every one of these lines is lighter than it was.
+- Between f5161371 and 201b2f5d an update of one session on Home grew from 73.1 to 77.4 million; what grew was not looked for.
+- Time on a Mac of GitHub was measured once, nine rounds, at c9433594, before the button was mended: Home within 3 % and the start 1 % faster, but the scroll of the chat 17 %, its redraw 18 % and an open session at rest with an agent at work 15 % slower than v0.5.1-beta.28. The time after the mending is not measured.
+- The button that keeps a decision was built for every answer of the chat and seen only under the pointer. It is built for the answer the pointer is on, for an answer already kept and for a screen reader (`session/items.rs`), held by `decided::the_mark_of_a_decision_takes_no_room_in_the_chat`.
+- The words under the heading of the sheet of a PR dropped by 6 pt when it became Merged, because that heading is larger. It has one height now (`road::HEADING_OF_A_PR`).
+- The scene `road` (`--demo road`, for the camera only) told of a lost project folder where the tree of commits stands. It tells the made-up tree now, and the merge lands in it.
+- "0 commits made" came from the base branch without a pair on the server: nobody knows how much of it is new. Unless the session committed something, there is no road and Push is quiet (`Foot::when_nothing_was_done`).
+- The digits of a figure that stand moved by a part of a point when the others began and ended their turn: the turn was drawn from the rounded right edge. It is drawn from the left one now.
+- The verdict of a goal is a line of the transcript: `type: attachment`, `attachment.type: goal_status`, `met: true`. The evaluator is a Stop hook itself (code.claude.com/docs/en/goal), so its line may come after Usta heard the Stop: the engine reads on for a minute (`engine/goal.rs`, 0.7 s, then ever later), only while a goal is set or when it is not known whether one is.
+- How a goal that ended at its own limit is marked was not seen in a live transcript. Claude Code 2.1.358 knows the difference ("Goal ended by its own stop rule"), so any field Usta does not know, other than null or false, and any older version keep it silent.
+- What an earlier talk brought along is older than the session and is not told again.
+- The card of an active goal goes with its verdict, whatever the verdict was. An impossible goal still leaves its card until the next `/goal clear`, `/clear` or the end of the agent: its line was not seen either.
 **editor-again**
 
 - 2026-12-25. The editor remembers. `desk.json` beside the drafts holds the open tabs and which one is in front; after a restart they stand there, and no file is read before its tab is looked at. It also says whether Usta ended well: after a fall an unsaved text says «Restored after a crash», otherwise «Not saved yet».
@@ -2210,7 +2229,7 @@ What two reviews of the update found, all of it repaired:
 - A place is "could not be checked" when the check does not start, runs out of time, does not build, or misses a private file or one its output names. What does not build is read from the sayings of 38 tools; a tool that is not in the list counts as failed.
 - What a search leaves after a crash is cleared at the next start (`~/.ade/apart`, a lock beside each copy says whether somebody still works in it).
 - A copy that contradicts the chat names nobody: where a check passed in the chat and fails in the copy, the answer is "does not work in a separate copy". Without such a record, a check that is red everywhere is said to be either older than the chat or not at home in a copy.
-- What leads to the folder of the project leads into the copy: links, a Python environment (its programs, `.pth` and editable installs), paths in `.env` and in the variables of an own database. A file in the project that is a database is therefore a clone.
+- What leads to the folder of the project leads into the copy: links, a Python environment (its programs, `.pth` and editable installs), paths in `.env` and in the variables of an own database. A file in the project that is a database is therefore a clone. The folder is known by every name it has: its real path, the name it was opened by, and on a Mac the path without `/private`.
 - The check gets the variables of the worktree (`env_of_a_copy`); when they cannot be read, nothing runs. A database on a server is the real one, and the offer names it before the press. `COMPOSE_PROJECT_NAME` is one of the copy, and its containers, volumes and images go when the search ends; after a crash of Usta they stay.
 
 **ideas-rules**

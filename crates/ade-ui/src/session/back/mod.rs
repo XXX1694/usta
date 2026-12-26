@@ -12,6 +12,7 @@ use ade_core::{Checkpoint, Foreseen, GoBack, Moment, SessionId};
 use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::dialog::DialogEntrance;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -221,12 +222,6 @@ impl Back {
 
     fn told(&self, seen: &Foreseen, cx: &Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme();
-        let note = |words: String| {
-            div()
-                .type_note()
-                .text_color(theme.muted_foreground)
-                .child(words)
-        };
         let deeds = self.cockpit.read(cx);
         let deeds = deeds.deeds_since(self.session, self.point.taken_at);
         let named = deeds.iter().take(MOST_DEEDS).copied().collect::<Vec<_>>();
@@ -236,19 +231,33 @@ impl Back {
             all if all > MOST_DEEDS => Some(say::back::and_more(named, all - MOST_DEEDS)),
             _ => Some(named),
         };
-        let whose = match (seen.knows_mine, seen.is_nothing()) {
-            (_, true) => None,
-            (true, _) => Some(say::back::counts_as_his()),
-            (false, _) => Some(say::back::nobody_knows()),
+        let deeds = deeds.map(say::back::since_then);
+        let (more, unknown) = match seen.knows_mine {
+            true => (Some(say::back::counts_as_his()), None),
+            false => (None, Some(say::back::nobody_knows())),
         };
+        let more: Vec<String> = deeds.into_iter().chain(more.map(str::to_owned)).collect();
+        let more = SharedString::from(more.join(" "));
         v_flex()
             .pt(space::S4)
             .border_t_1()
             .border_color(theme.border)
-            .child(div().type_note().child(say::back::only_files()))
-            .children(deeds.map(|deeds| note(say::back::since_then(deeds))))
-            .child(note(say::back::conversation_stays().to_owned()))
-            .children(whose.map(|whose| note(whose.to_owned())))
+            .type_meta()
+            .child(
+                div()
+                    .id(ids::BACK_TOLD)
+                    .child(say::back::only_files())
+                    .when(!more.is_empty(), |line| {
+                        line.tooltip(move |window, cx| Tooltip::new(more.clone()).build(window, cx))
+                    })
+                    .test_support(),
+            )
+            .children(unknown)
+            .child(
+                div()
+                    .text_color(theme.muted_foreground)
+                    .child(say::back::conversation_stays()),
+            )
     }
 
     fn answers(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
@@ -352,9 +361,10 @@ impl Back {
             let at = hour(self.point.taken_at);
             return quiet(say::back::nothing_changed(at).into());
         }
+        let at = hour(self.point.taken_at);
         let groups = Group::ALL
             .into_iter()
-            .filter_map(|kind| group(kind, seen, self.unfolded.contains(&kind), cx));
+            .filter_map(|kind| group(kind, seen, &at, self.unfolded.contains(&kind), cx));
         let news = self.changed_at.map(|_| {
             div()
                 .id(ids::BACK_CHANGED)

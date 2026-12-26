@@ -150,7 +150,9 @@ impl Cockpit {
         if self.panel_in_view() {
             self.frame.panel_waits = self.frame.lent.is_some();
         } else if self.panel_collapsed && self.has_room_for_the_panel() {
+            let is_the_persons = self.frame.panel_is_the_persons;
             self.show_panel(PanelTab::Changes, cx);
+            self.frame.panel_is_the_persons = is_the_persons;
         }
     }
 
@@ -196,8 +198,10 @@ impl Cockpit {
         cx: &mut Context<Self>,
     ) {
         let lent = self.lent_to(session, room);
+        let is_the_persons = self.frame.panel_is_the_persons;
         self.turn_the_panel_to(PanelTab::Terminal);
         self.reveal_panel(cx);
+        self.frame.panel_is_the_persons = is_the_persons;
         self.terminal_maximized |= room == Room::Whole;
         self.frame.lent = Some(lent);
         self.terminals.update(cx, |terminals, cx| {

@@ -3,16 +3,20 @@ use std::sync::Arc;
 
 use ade_core::{TraceEvent, TracePayload, deeds};
 use ade_words as say;
-use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, SharedString, TestSupportExt, div, image_cache, img, retain_all,
+    AnyElement, App, Context, SharedString, TestSupportExt, Window, div, image_cache, img,
+    retain_all,
 };
 
+use super::Panel;
 use crate::emblem::{device_icon, emblem};
 use crate::ids;
 use crate::theme::layout;
-use crate::tokens::{Type, phone, radius, size, space};
+use crate::tokens::{Type, answer, phone, radius, size, space};
+use crate::words::Words as _;
 
 const RUN_BEGAN: &str = "verify_begin";
 const CHECK_PASSED: &str = "check_passed";
@@ -50,7 +54,7 @@ fn told(action: &str, detail: &str) -> SharedString {
     }
 }
 
-fn line(step: &TraceEvent, cx: &App) -> Div {
+fn line(step: &TraceEvent, cx: &App) -> impl IntoElement + use<> {
     let theme = cx.theme();
     let (action, detail, capture) = step_of(step);
     let said = told(action, detail);
@@ -94,16 +98,43 @@ fn line(step: &TraceEvent, cx: &App) -> Div {
                 .test_support()
         }));
     h_flex()
+        .id(ids::qa_step(step.id))
         .w_full()
         .items_start()
         .gap(space::S3)
         .child(sign)
         .child(line)
+        .test_support()
 }
 
-pub(super) fn verification(steps: &[Arc<TraceEvent>], cx: &App) -> AnyElement {
+pub(super) fn has_little_height(window: &Window) -> bool {
+    window.viewport_size().height < answer::TALL_WINDOW
+}
+
+pub(super) fn verification(
+    steps: &[Arc<TraceEvent>],
+    is_unfolded: bool,
+    window: &Window,
+    cx: &Context<Panel>,
+) -> AnyElement {
     let theme = cx.theme();
-    let hidden = steps.len().saturating_sub(layout::QA_STEPS);
+    let most = match has_little_height(window) && !is_unfolded {
+        true => layout::QA_STEPS_LOW,
+        false => layout::QA_STEPS,
+    };
+    let more = steps.len().min(layout::QA_STEPS).saturating_sub(most);
+    let more = (more > 0).then(|| {
+        Button::new(ids::QA_MORE)
+            .xsmall()
+            .label(say::panel::more_steps(more))
+            .word(theme.muted_foreground, cx)
+            .opens(cx)
+            .on_click(cx.listener(|panel, _, _, cx| {
+                panel.shows_more_steps = true;
+                cx.notify();
+            }))
+    });
+    let hidden = steps.len().saturating_sub(most);
     let quiet = theme.muted_foreground;
     let result = run_result(steps).map(|(passed, failed)| {
         h_flex()
@@ -123,9 +154,11 @@ pub(super) fn verification(steps: &[Arc<TraceEvent>], cx: &App) -> AnyElement {
     });
     let title = h_flex()
         .w_full()
-        .justify_between()
+        .gap(space::S2)
         .pb(space::S2)
         .child(div().type_running_head().child(say::panel::verification()))
+        .children(more)
+        .child(div().flex_1())
         .children(result);
     v_flex()
         .id(ids::QA_CARD)

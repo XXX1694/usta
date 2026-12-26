@@ -11,6 +11,9 @@ mod start;
 mod task_link;
 mod view;
 
+pub(crate) use fields::Listed;
+pub(crate) use view::in_one_word;
+
 use ade_core::{AgentKind, ProjectId};
 use ade_git::CommitId;
 use ade_services::TaskLink;
@@ -32,6 +35,7 @@ use crate::readiness::mend;
 use crate::readiness::words::Told;
 use crate::{demo, dialogs, layout_memory, prefs};
 
+const LEAST_LINES: usize = 3;
 const TASK_LINES: usize = 6;
 const AGENTS: [AgentKind; 3] = [AgentKind::Claude, AgentKind::Codex, AgentKind::Shell];
 
@@ -173,7 +177,7 @@ impl NewSessionForm {
         let (kept, issue) = (kept.words.clone(), kept.issue.clone());
         let task = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .auto_grow(1, TASK_LINES)
+                .auto_grow(LEAST_LINES, TASK_LINES)
                 .submit_on_enter(true)
                 .placeholder(say::new_session::what_should_claude_do())
                 .default_value(kept.clone())

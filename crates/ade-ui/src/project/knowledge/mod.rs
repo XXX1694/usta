@@ -357,7 +357,11 @@ pub(super) fn knowledge_tab(
     cx: &Context<ProjectView>,
 ) -> AnyElement {
     match &view.forms.knowledge.file {
-        Some(page) => file_page::page_of(page, leaf, cx),
+        Some(page) => {
+            let places = view.forms.knowledge.looked.as_ref();
+            let places = places.map(|looked| &looked.places);
+            file_page::page_of(page, places, leaf, cx)
+        }
         None => list::list(view, project, setup, leaf, cx),
     }
 }

@@ -17,7 +17,7 @@ use crate::tokens::{face, motion, space};
 
 fn word(stand: &Stand) -> Option<&'static str> {
     match stand {
-        Stand::On { .. } => Some(say::phone::on_the_phone()),
+        Stand::On { .. } | Stand::Leaving { .. } => Some(say::phone::on_the_phone()),
         Stand::Lost => Some(say::phone::disconnected()),
         _ => None,
     }
@@ -25,7 +25,7 @@ fn word(stand: &Stand) -> Option<&'static str> {
 
 fn spoken(stand: &Stand, link: &PhoneLink) -> String {
     match (stand, link) {
-        (Stand::On { .. }, PhoneLink::On { heard_at, .. }) => {
+        (Stand::On { .. } | Stand::Leaving { .. }, PhoneLink::On { heard_at, .. }) => {
             say::phone::spoken_on(clock(*heard_at))
         }
         (Stand::Lost, _) => say::phone::spoken_lost().to_owned(),
@@ -54,7 +54,7 @@ pub(crate) fn sign(
     if !view.offers_the_phone(id, cx) {
         return None;
     }
-    let stand = view.phone_stand(id)?;
+    let stand = view.phone_stand(id, cx)?;
     let link = &view.state().session(id)?.phone.link;
     let word = word(&stand);
     if is_tight && word.is_none() && !link.is_awaited() {
