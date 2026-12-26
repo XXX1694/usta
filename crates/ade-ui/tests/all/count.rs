@@ -4,6 +4,7 @@ use ade_core::counted::{Counted, Mark};
 use ade_core::time;
 use ade_release::Release;
 use ade_ui::release::count::{self, Adds, PAGE};
+use ade_ui::shortcuts::OpenSettings;
 use ade_ui::{ids, layout_memory, news, prefs};
 use ade_words::{Tongue, here};
 use chrono::TimeDelta;
@@ -86,6 +87,12 @@ fn is_not_told(cx: &mut VisualTestContext) {
     cx.update(|_, cx| layout_memory::change(cx, |kept| kept.counted = Counted::default()));
 }
 
+fn settings(cx: &mut VisualTestContext) {
+    cx.simulate_resize(size(px(1000.), px(4000.)));
+    cx.update(|window, cx| window.dispatch_action(Box::new(OpenSettings), cx));
+    frame(cx);
+}
+
 #[gpui_kit::test]
 fn a_day_of_use_is_one_visit_however_long_it_lasts(cx: &mut TestAppContext) {
     let github = GitHub::default();
@@ -106,7 +113,7 @@ fn switched_off_is_not_one_request(cx: &mut TestAppContext) {
     let github = GitHub::default();
     let cx = counts(&github, cx);
     is_told(cx);
-    click(ids::BAR_SETTINGS, cx);
+    settings(cx);
     click(ids::SETTINGS_COUNT, cx);
     assert!(!cx.update(|_, cx| prefs::current(cx).counts_me));
     hours(3 * A_DAY, cx);
@@ -146,8 +153,7 @@ fn the_line_is_seen_whole_in_the_smallest_window_in_every_tongue(cx: &mut TestAp
         cx.update(|window, _| window.refresh());
         frame(cx);
         let line = bounds(cx, ids::COUNT_TOLD).unwrap();
-        let bar = bounds(cx, ids::BAR_SETTINGS).unwrap();
-        assert!(line.bottom() <= bar.top(), "{tongue:?}: {line:?}");
+        assert!(line.bottom() <= px(640.), "{tongue:?}: {line:?}");
         assert!(line.right() <= px(880.), "{tongue:?}: {line:?}");
     }
 }
@@ -212,7 +218,7 @@ fn what_is_new_says_it_once(cx: &mut TestAppContext) {
 fn settings_lead_to_the_open_numbers(cx: &mut TestAppContext) {
     let github = GitHub::default();
     let cx = counts(&github, cx);
-    click(ids::BAR_SETTINGS, cx);
+    settings(cx);
     click(ids::SETTINGS_HOW_MANY, cx);
     assert_eq!(cx.opened_url().as_deref(), Some(PAGE));
 }

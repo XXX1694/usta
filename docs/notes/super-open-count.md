@@ -15,7 +15,7 @@
 - **The page** is the branch `stats`, written once an hour by `.github/workflows/usage.yml` with the usual token of the run. `usage.csv` gets a row only for a number that changed. A reading belongs to the hour before it. `scripts/usage/test_page.py <folder>` draws a page of invented numbers.
 - The tag `usage` stands on the oldest commit, so the release lies at the bottom of the list and is never the latest.
 - GitHub stops the hourly run of a public repository after 60 days without any activity in it. It is switched on again under Actions.
-- "What leaves your Mac" names the counter in three languages, and says again when a new version is looked for: at every start and every four hours.
+- "What leaves your Mac" names the counter in three languages.
 
 ## Design
 

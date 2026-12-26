@@ -39,7 +39,6 @@ fn saved_settings_come_back_and_leave_nothing_else_in_the_folder() {
         compact_at: Some(200_000),
         reduce_motion: Some(true),
         look_for_releases: false,
-        counts_me: false,
         look: LookChoice {
             theme: Some("light".to_owned()),
             by_day: Some("kiiz".to_owned()),
@@ -50,6 +49,7 @@ fn saved_settings_come_back_and_leave_nothing_else_in_the_folder() {
         text_size: TextSize::nearest(120),
         density: Density::Roomy,
         status_bar: false,
+        counts_me: false,
         tongue: Some(Tongue::Russian),
         keys,
         ..Prefs::default()

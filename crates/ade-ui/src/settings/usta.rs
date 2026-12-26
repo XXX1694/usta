@@ -45,9 +45,9 @@ pub(super) fn usta(
             looks,
             cx,
         ),
-        counted::row(chosen, cx),
     ];
     rows.extend(history);
+    rows.push(counted::row(chosen, cx));
     rows.extend((!chosen.hints.is_fresh()).then(|| {
         let again = Button::new(ids::SETTINGS_HINTS)
             .label(say::tips::show_again())
