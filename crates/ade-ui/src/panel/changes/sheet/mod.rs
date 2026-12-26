@@ -227,7 +227,12 @@ fn opening(
             cx,
         ))
         .children(back.map(|back| h_flex().pb(space::S2).child(back)))
-        .child(heading(words, &passage, cx))
+        .child(
+            h_flex()
+                .w_full()
+                .h(road::HEADING_OF_A_PR)
+                .child(heading(words, &passage, cx)),
+        )
         .child(
             v_flex()
                 .w_full()
