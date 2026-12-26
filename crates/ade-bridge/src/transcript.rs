@@ -37,7 +37,7 @@ pub enum Entry {
     Text(String),
     Usage { used_tokens: u64 },
     Note(String),
-    Phone(String),
+    Phone(String, Option<DateTime<Utc>>),
     Goal(GoalNews),
 }
 
@@ -231,7 +231,8 @@ pub(crate) fn entries(line: &[u8]) -> Vec<Entry> {
         }
         "system" if line.subtype.as_deref() == Some(BRIDGE) => {
             let link = line.url.as_deref().and_then(as_a_link);
-            link.map(|link| Entry::Phone(link.to_owned()))
+            let at = line.timestamp.as_str().and_then(|at| at.parse().ok());
+            link.map(|link| Entry::Phone(link.to_owned(), at))
                 .into_iter()
                 .collect()
         }
