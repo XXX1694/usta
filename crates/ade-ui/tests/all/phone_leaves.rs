@@ -4,6 +4,7 @@ use ade_core::{
     AgentStatus, BusEvent, BusSubscription, EventBus, PhoneLink, PhoneNews, TaskSession, TraceKind,
     TracePayload, UserReply, time,
 };
+use ade_ui::cockpit::ForTheStage;
 use ade_ui::{Shell, ids, toasts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
@@ -18,7 +19,7 @@ struct Desk<'a> {
     shell: Entity<Shell>,
     session: TaskSession,
     replies: BusSubscription,
-    typed: UnboundedReceiver<(ade_core::SessionId, String)>,
+    typed: UnboundedReceiver<ForTheStage>,
     cx: &'a mut VisualTestContext,
 }
 
@@ -118,7 +119,9 @@ fn a_phone_sent_away_hides_its_code_and_says_what_is_left_to_press(cx: &mut Test
     let mut desk = desk(cx, AgentStatus::Idle);
     assert!(desk.shows_the_code());
     desk.clicks(ids::PHONE_ACT);
-    let (_, typed) = desk.typed.try_recv().expect("the command went");
+    let ForTheStage::Prompt(_, typed) = desk.typed.try_recv().expect("the command went") else {
+        panic!("not a command");
+    };
     assert_eq!(typed, "/remote-control");
     assert!(matches!(
         next_reply(&mut desk.replies),

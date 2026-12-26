@@ -306,7 +306,11 @@ async fn a_lost_phone_is_remembered_by_the_time_it_went_away() {
     rig.quiet().await;
     let phone = rig.latest_session().phone;
     assert_eq!(phone.link, PhoneLink::AfterTheTurn);
-    assert_eq!(phone.lost_at, Some(lost_at), "a link older than that is dead");
+    assert_eq!(
+        phone.lost_at,
+        Some(lost_at),
+        "a link older than that is dead"
+    );
     let start = json!({ "source": "resume" });
     let started = hears(&mut rig, "SessionStart", start, None).await;
     assert_eq!(started.phone.lost_at, None);
@@ -328,7 +332,11 @@ async fn a_phone_the_person_sent_away_is_gone_at_the_first_sign() {
         }
         rig.quiet().await;
         let phone = rig.latest_session().phone;
-        assert_eq!(phone.link, PhoneLink::Off, "seen {is_seen}: nothing is lost");
+        assert_eq!(
+            phone.link,
+            PhoneLink::Off,
+            "seen {is_seen}: nothing is lost"
+        );
         assert_eq!(phone.wanted, Some(false));
     }
 }
