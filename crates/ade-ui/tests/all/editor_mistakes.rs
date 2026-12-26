@@ -51,7 +51,7 @@ impl Bench<'_> {
         marks.len()
     }
 
-    fn rests(&mut self) {
+    fn is_quiet(&mut self) {
         self.cx.executor().advance_clock(REST);
         frame(self.cx);
     }
@@ -65,18 +65,18 @@ fn a_letter_moves_the_marks_in_sight_at_once_and_the_far_ones_when_typing_rests(
     let path = bench.file("total.rs", &LINE.repeat(LINES));
     bench.opens(&path);
     bench.is_wrong_in_every_line();
-    bench.rests();
+    bench.is_quiet();
     assert_eq!(bench.lies_on_its_words(), LINES);
     for (key, line) in [("cmd-up", 0), ("cmd-down", LINES - 1)] {
         bench.presses(key);
-        bench.rests();
+        bench.is_quiet();
         bench.cx.simulate_input("ab");
         let near = bench.lies_on_its_words();
         assert!(near > 0 && near < LINES / 2, "{near} are laid at once");
         let text = bench.text();
         let seen = text.match_indices(WRONG).nth(line).unwrap().0;
         assert!(bench.marks().iter().any(|place| place.start == seen));
-        bench.rests();
+        bench.is_quiet();
         assert_eq!(bench.lies_on_its_words(), LINES, "the far ones came");
     }
 }
