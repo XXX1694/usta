@@ -38,4 +38,3 @@ pub const TOAST_PASSES: Duration = Duration::from_secs(6);
 pub const TO_THINK_BETTER: Duration = Duration::from_secs(8);
 pub const SESSION_NOTE: Duration = Duration::from_secs(10);
 pub const TASK_MAY_COME_BACK: Duration = Duration::from_secs(10);
-pub const A_PHONE_IS_LOOKED_AT_AGAIN: Duration = Duration::from_secs(1);
