@@ -37,9 +37,7 @@ impl Panel {
     ) -> Written {
         self.puts_the_drafts_down(cx);
         self.review.written_for = None;
-        for field in [&self.review.message, &self.review.comment] {
-            field.update(cx, |field, cx| field.set_value("", window, cx));
-        }
+        self.puts_in_the_fields(String::new(), String::new(), window, cx);
         Written {
             drafts: take(&mut self.review.drafts),
             committing: take(&mut self.review.committing),
@@ -91,12 +89,23 @@ impl Panel {
         let (target, comment) = kept.comment.unzip();
         self.review.written_for = selected;
         self.review.target = target;
-        for (field, text) in [
-            (&self.review.message, kept.message),
-            (&self.review.comment, comment.unwrap_or_default()),
-        ] {
-            field.update(cx, |field, cx| field.set_value(text, window, cx));
-        }
+        self.puts_in_the_fields(kept.message, comment.unwrap_or_default(), window, cx);
+    }
+
+    fn puts_in_the_fields(
+        &self,
+        message: String,
+        comment: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let review = &self.review;
+        review
+            .message
+            .update(cx, |field, cx| field.set_value(message, window, cx));
+        review
+            .comment
+            .update(cx, |field, cx| field.set_value(comment, window, cx));
     }
 
     pub(super) fn written_message(&self, cx: &App) -> Option<String> {
@@ -106,7 +115,24 @@ impl Panel {
 
     pub(super) fn commit_message(&self, cx: &App) -> Option<String> {
         self.written_message(cx)
-            .or_else(|| self.review.proposed.clone())
+            .or_else(|| Some(self.review.proposed.as_ref()?.subject.clone()))
+    }
+
+    pub(super) fn message_with_the_request(&self, cx: &App) -> Option<String> {
+        let written = self.written_message(cx);
+        let proposed = self.review.proposed.as_ref()?;
+        proposed.with_the_request(written.as_deref())
+    }
+
+    pub(super) fn add_the_request(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(whole) = self.message_with_the_request(cx) else {
+            return;
+        };
+        self.review.message.update(cx, |message, cx| {
+            message.set_value(whole, window, cx);
+            message.focus(window, cx);
+        });
+        cx.notify();
     }
 
     pub(in crate::panel) fn name_the_commit(
@@ -128,9 +154,10 @@ impl Panel {
             return;
         }
         self.review.named_in = tongue;
-        let shown = proposed
-            .clone()
-            .unwrap_or_else(|| say::panel::commit_message().to_owned());
+        let shown = proposed.as_ref().map_or_else(
+            || say::panel::commit_message().to_owned(),
+            |proposed| proposed.subject.clone(),
+        );
         self.review.proposed = proposed;
         self.review.message.update(cx, |message, cx| {
             message.set_placeholder(shown, window, cx);
@@ -158,7 +185,7 @@ impl Panel {
             return;
         };
         let told = (Act::Commit, Deed::COMMIT, self.ground_of_commit(cx));
-        let named = message.clone();
+        let named = message.lines().next().unwrap_or_default().to_owned();
         let does = |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
             cockpit.git_act(session, GitAction::Commit(message), cx)
         };

@@ -45,6 +45,7 @@ mod manage;
 mod navigation;
 mod notes;
 mod outlived;
+mod own_words;
 mod pages;
 mod pair;
 mod phone;
@@ -120,7 +121,7 @@ pub use files::{EditFile, FileMoved, ShowFile, ToTheChat};
 pub use forge::{CheckLog, Drafted, Heard, PrDeed, Refusal, TakenIssue};
 pub(crate) use forge::{holds_a_key, issue_closed_by, order_of};
 pub use frame::{Fit, Lead, Want, Widths, fit};
-pub use git::{GitView, Review};
+pub use git::{CommitWords, GitView, Review};
 pub use given::{Gift, Kind, Wrapped};
 pub use ground::Look;
 pub use groups::{GroupKey, HomeKey, SidebarGroup, is_moving, sidebar_groups};
@@ -148,6 +149,7 @@ pub use spoken::{SpokenPlace, Talked};
 pub use stand_in::ForTheStage;
 pub(crate) use stand_in::{pretended, pretended_merge};
 pub use start::Link;
+pub(crate) use state::own_words::is_said_by_usta;
 pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;
 pub use trouble::Trouble;
@@ -182,6 +184,7 @@ pub struct Cockpit {
     selected: Option<SessionId>,
     view: CenterView,
     before_code: CenterView,
+    before_settings: CenterView,
     file_in_front: Option<PathBuf>,
     leads_to: Option<navigation::Chapter>,
     pinned: Vec<SessionId>,
@@ -277,6 +280,7 @@ impl Cockpit {
             selected: None,
             view: CenterView::Home,
             before_code: CenterView::Home,
+            before_settings: CenterView::Home,
             file_in_front: None,
             leads_to: None,
             pinned: Vec::new(),

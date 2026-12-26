@@ -3,7 +3,9 @@ use std::sync::Arc;
 use crate::support::keys::{bind, press};
 use crate::support::pointer::bounds;
 use crate::support::wakeups::pass;
-use crate::support::{feed, frame, next_reply, open, open_session, project, session, trace};
+use crate::support::{
+    asked_with_a_rule, feed, frame, next_reply, open, open_session, project, session, trace,
+};
 use ade_core::{
     AgentStatus, BusEvent, BusSubscription, EventBus, EventId, PermissionDecision, QuestionAnswer,
     TaskSession, TraceEvent, TraceKind, TracePayload, UserReply,
@@ -122,7 +124,7 @@ fn permission(of: &TaskSession, request: &str, decision: Option<PermissionDecisi
         request_id: request.to_owned(),
         tool: "Bash".to_owned(),
         detail: "npm run build".to_owned(),
-        asked: None,
+        asked: Some(asked_with_a_rule("npm run build")),
         decision,
         settled: None,
     })

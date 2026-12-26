@@ -98,8 +98,7 @@ impl Sight<'_> {
     }
 
     fn was_interrupted(&self) -> bool {
-        let by_the_person = Some(Fact::Told(Told::Interrupted));
-        self.has_rested() && self.session.activity_fact == by_the_person
+        self.heard.is_some() && self.session.stopped_at >= self.heard
     }
 
     fn turn_ended(&self) -> Option<QueueNews> {

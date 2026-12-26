@@ -82,3 +82,29 @@ fn an_answer_after_the_commit_is_not_the_work_before_it() {
     let said = told(&done(), &proof(CODE, true, false), untouched);
     assert_eq!(said.0, Sign::Answered);
 }
+
+#[test]
+fn a_change_made_by_a_command_belongs_to_the_turn_that_proved_it() {
+    let _english = ade_words::here(Tongue::English);
+    let of = |is_proven_anew: bool| {
+        let around = Around {
+            is_open: true,
+            is_clean: true,
+            is_proven_anew,
+            judged: Judged::of(&proof(CODE, true, false)).map(Into::into),
+            turn: Turn {
+                files: Files::Untouched,
+                has_run_something: true,
+                ..Turn::default()
+            },
+            ..Around::default()
+        };
+        line(&done(), &around, noon()).text.unwrap_or_default()
+    };
+    assert_eq!(of(true), "Ready, tests passed", "a script wrote the files");
+    assert_eq!(
+        of(false),
+        "Answered, no files changed",
+        "a look around after the commit"
+    );
+}

@@ -12,6 +12,7 @@ use super::crew::Part;
 use super::items::body_of;
 use super::pages::Place;
 use super::prompt;
+use crate::cockpit::is_said_by_usta;
 use crate::detail::has_detail;
 use crate::ids;
 use crate::tokens::{size, space};
@@ -77,7 +78,8 @@ impl SessionView {
         };
         let mut stops = Vec::new();
         for (ix, item) in timeline.items().iter().enumerate() {
-            if !is_stop(item) && !matches!(item, TimelineItem::Prompt(_)) {
+            let is_said = matches!(item, TimelineItem::Prompt(it) if !is_said_by_usta(it));
+            if !is_stop(item) && !is_said {
                 continue;
             }
             let TimelineItem::Subagent(_) = item else {

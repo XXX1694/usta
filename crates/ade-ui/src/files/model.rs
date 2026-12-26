@@ -38,6 +38,15 @@ pub enum Folder {
     Shut,
 }
 
+impl Folder {
+    fn count(&self) -> usize {
+        match self {
+            Self::Read(entries) => entries.len(),
+            Self::Reading | Self::Shut => 1,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Naming {
     pub folder: PathBuf,
@@ -166,7 +175,8 @@ impl Model {
     }
 
     pub fn rows(&self, naming: Option<&Naming>) -> Vec<Row> {
-        let mut rows = Vec::new();
+        let room = self.folders.values().map(Folder::count).sum();
+        let mut rows = Vec::with_capacity(room);
         self.add_rows(&self.root, 0, naming, &mut rows);
         rows
     }

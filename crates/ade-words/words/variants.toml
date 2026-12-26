@@ -220,10 +220,6 @@ ru = "Проверки"
 en = "Change"
 ru = "Правка"
 
-[row_touched]
-en = "Touched checks"
-ru = "Тронул проверки"
-
 [row_time]
 en = "Time"
 ru = "Время"
@@ -371,8 +367,8 @@ ru = "Открыть чат"
 
 [expected_and_came]
 with = ["low", "high", "came"]
-en = "Expected {low}–{high}%, came to {came}%"
-ru = "Думали {low}–{high}\u00A0%, вышло {came}\u00A0%"
+en = "All together: {came}% of the 5-hour limit, expected {low}–{high}%"
+ru = "Все вместе: {came}\u00A0% пятичасового лимита, ждали {low}–{high}\u00A0%"
 
 [goes_on]
 with = ["no", "day"]

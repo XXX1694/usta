@@ -13,6 +13,7 @@ pub const PREVIEW_PICTURE: &str = "preview-picture";
 pub const PREVIEW_TOUCH_LOST: &str = "preview-touch-lost";
 pub const PREVIEW_POINT: &str = "preview-point";
 pub const POINTED_LABEL: &str = "pointed-label";
+pub const POINTED_NAME: &str = "pointed-name";
 pub fn pointing(key: &str) -> ElementId {
     scoped("pointing", key.to_owned())
 }

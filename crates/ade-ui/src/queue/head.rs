@@ -3,7 +3,7 @@ use ade_words as say;
 use chrono::{DateTime, Utc};
 
 use crate::cockpit::Queued;
-use crate::trouble::{reset_time, told};
+use crate::trouble::{comes_at, reset_time, told};
 
 const WHOLE: u8 = 100;
 
@@ -158,7 +158,11 @@ impl Head {
     }
 
     pub fn has_a_line_over(&self) -> bool {
-        self.shows_a_bar() && self.bar.is_some() || self.act().is_some() || self.opens().is_some()
+        self.shows_a_bar() && self.bar.is_some()
+    }
+
+    pub fn has_a_line_under(&self) -> bool {
+        !self.has_a_line_over() && (self.act().is_some() || self.opens().is_some())
     }
 
     pub fn is_bright(&self) -> bool {
@@ -173,7 +177,7 @@ impl Head {
     }
 
     pub fn told(&self, now: DateTime<Utc>) -> String {
-        let clock = |at: DateTime<Utc>| reset_time(at, now);
+        let comes = |at: DateTime<Utc>| comes_at(at, now);
         let used = self.bar.map_or(WHOLE - self.kept, |bar| bar.used);
         match &self.stands {
             Stands::HostWasDown => say::queue::host_was_down().to_owned(),
@@ -183,11 +187,11 @@ impl Head {
             }
             Stands::Paused { finish: 0 } => say::queue::paused().to_owned(),
             Stands::Paused { finish } => say::queue::paused_with_so_many(*finish),
-            Stands::Limit(Some(at)) => say::queue::limit_until(clock(*at)),
+            Stands::Limit(Some(at)) => say::queue::limit_until(comes(*at)),
             Stands::Limit(None) => say::queue::limit().to_owned(),
-            Stands::Reserve(Some(at)) => say::queue::reserve_until(used, self.kept, clock(*at)),
+            Stands::Reserve(Some(at)) => say::queue::reserve_until(used, self.kept, comes(*at)),
             Stands::Reserve(None) => say::queue::reserve(used, self.kept),
-            Stands::Spends(until) => say::queue::spends_until(self.kept, clock(*until)),
+            Stands::Spends(until) => say::queue::spends_until(self.kept, reset_time(*until, now)),
             Stands::Battery => say::queue::battery().to_owned(),
             Stands::Unopened(_, name) => say::queue::never_opened_in(name),
             Stands::AskedMany(many) => say::queue::asked_many(*many),

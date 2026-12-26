@@ -14,6 +14,7 @@ use self::clip::Clip;
 use self::film::{film, still};
 use self::told::{NEWEST_FIRST, Piece, between};
 use crate::feather::{Mood, feather};
+use crate::release::count;
 use crate::text_size::within;
 use crate::tokens::motion::UNFOLDED;
 use crate::tokens::{Type, news, radius, space};
@@ -85,6 +86,8 @@ fn wide(count: usize) -> Pixels {
 fn open(here: Release, pieces: Vec<&'static Piece>, window: &mut Window, cx: &mut App) {
     let first = cx.focus_handle();
     let focus = first.clone();
+    let tells = count::is_to_tell(cx);
+    count::has_told(cx);
     window.open_dialog(cx, move |dialog, window, cx| {
         let columns = pieces.iter();
         let columns = columns.map(|piece| column(piece, wide(pieces.len()), &here, window, cx));
@@ -99,6 +102,8 @@ fn open(here: Release, pieces: Vec<&'static Piece>, window: &mut Window, cx: &mu
             .commit(false, cx)
             .track_focus(&focus)
             .on_click(|_, window, cx| window.close_dialog(cx));
+        let told = tells.then(|| div().flex_1().min_w_0().child(count::told(cx)));
+        let foot = h_flex().w_full().gap(space::S4).child(done).children(told);
         dialog
             .entrance(DialogEntrance::Fade)
             .rounded(radius::LG)
@@ -114,7 +119,7 @@ fn open(here: Release, pieces: Vec<&'static Piece>, window: &mut Window, cx: &mu
                     .gap(space::S6)
                     .child(head(&here, cx))
                     .child(columns)
-                    .child(h_flex().w_full().child(done))
+                    .child(foot)
                     .test_support(),
             )
     });

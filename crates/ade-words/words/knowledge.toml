@@ -275,6 +275,10 @@ ru = "Claude здесь ещё ничего не запомнил"
 en = "Claude will not find it: no line in MEMORY.md"
 ru = "Claude её не найдёт: нет строки в MEMORY.md"
 
+[add_the_line]
+en = "Add the line"
+ru = "Добавить строку"
+
 [line_without_a_note]
 en = "A line in MEMORY.md without its note"
 ru = "Строка в MEMORY.md без заметки"

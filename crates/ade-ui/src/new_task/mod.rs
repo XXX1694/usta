@@ -1,12 +1,12 @@
-mod added;
 mod routine;
+mod sent;
 mod told;
 mod view;
 mod when;
 
 use ade_core::{
-    AfterRule, DraftRefused, ProjectId, QueueDo, QueueDraft, QueueTaskId, QueuedTask, RoutineDays,
-    RoutineId, TaskAfter, TaskCheck, TaskPlace, time,
+    AfterRule, ProjectId, QueueDo, QueueDraft, QueueTaskId, QueuedTask, RoutineDays, RoutineId,
+    TaskAfter, TaskCheck, TaskPlace,
 };
 use ade_words as say;
 use chrono::{DateTime, Local, Utc};
@@ -18,8 +18,8 @@ use gpui_kit::{App, Context, Entity, SharedString, Subscription, Window};
 use crate::cockpit::{CenterView, Choices, Cockpit};
 use crate::{demo, dialogs, layout_memory, prefs};
 
-const TASK_LINES: usize = 10;
-const LEAST_LINES: usize = 3;
+const AT_NIGHT: &str = "02:00";
+const MOST_LINES: usize = 6;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Start {
@@ -66,7 +66,6 @@ pub struct NewTaskForm {
     check: Check,
     start: Start,
     before: Option<QueueTaskId>,
-    opened_at: DateTime<Utc>,
     is_sending: bool,
     problem: Option<SharedString>,
     _subscriptions: Vec<Subscription>,
@@ -159,7 +158,8 @@ impl NewTaskForm {
             true => Check::Project,
             false => Check::Nothing,
         };
-        let (mut text, mut command, mut clock) = Default::default();
+        let (mut text, mut command) = Default::default();
+        let mut clock = AT_NIGHT.to_owned();
         if let Some(draft) = draft {
             (choices.model, choices.effort) = (draft.model, draft.effort);
             choices.mode = draft.mode;
@@ -188,19 +188,11 @@ impl NewTaskForm {
         }
         let text: Entity<TextareaState> = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .auto_grow(LEAST_LINES, TASK_LINES)
+                .auto_grow(1, MOST_LINES)
                 .submit_on_enter(true)
                 .placeholder(say::new_session::what_should_claude_do())
                 .default_value(text)
         });
-        let field =
-            |value: String, hint: &'static str, window: &mut Window, cx: &mut Context<Self>| {
-                cx.new(|cx| {
-                    InputState::new(window, cx)
-                        .placeholder(hint)
-                        .default_value(value)
-                })
-            };
         let (mut days, mut hour) = (RoutineDays::default(), routine::USUAL_HOUR.to_owned());
         if let Purpose::Reschedule(id) = purpose
             && let Some(known) = cockpit.read(cx).state().queue().routine(id)
@@ -209,24 +201,32 @@ impl NewTaskForm {
             days = known.draft.days;
             hour = known.draft.clock.format("%H:%M").to_string();
         }
-        let hour = field(hour, routine::USUAL_HOUR, window, cx);
-        let own_check = field(command, say::queue::like_a_check(), window, cx);
-        let clock = field(clock, "02:00", window, cx);
-        let redraws =
-            |_: &mut Self, _: Entity<InputState>, _: &InputEvent, cx: &mut Context<Self>| {
-                cx.notify();
+        let of_the_clock =
+            |value: String, hint: &'static str, window: &mut Window, cx: &mut Context<Self>| {
+                cx.new(|cx| {
+                    InputState::new(window, cx)
+                        .placeholder(hint)
+                        .validate(|written, _| when::may_be_a_clock(written))
+                        .default_value(value)
+                })
+            };
+        let hour = of_the_clock(hour, routine::USUAL_HOUR, window, cx);
+        let own_check = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(say::queue::like_a_check())
+                .default_value(command)
+        });
+        let clock = of_the_clock(clock, AT_NIGHT, window, cx);
+        let mends =
+            |form: &mut Self, _: Entity<InputState>, event: &InputEvent, cx: &mut Context<Self>| {
+                form.is_mended(event, cx);
             };
         let subscriptions = vec![
             cx.observe(&cockpit, |_, _, cx| cx.notify()),
-            cx.subscribe(&own_check, redraws),
-            cx.subscribe(&clock, redraws),
-            cx.subscribe(&hour, redraws),
-            cx.subscribe(&text, |form, _, event: &InputEvent, cx| {
-                if matches!(event, InputEvent::Change) {
-                    form.problem = None;
-                    cx.notify();
-                }
-            }),
+            cx.subscribe(&own_check, mends),
+            cx.subscribe(&clock, mends),
+            cx.subscribe(&hour, mends),
+            cx.subscribe(&text, |form, _, event, cx| form.is_mended(event, cx)),
         ];
         Self {
             cockpit,
@@ -243,15 +243,22 @@ impl NewTaskForm {
             check,
             start,
             before,
-            opened_at: time::now(),
             is_sending: false,
             problem: None,
             _subscriptions: subscriptions,
         }
     }
 
+    fn is_mended(&mut self, event: &InputEvent, cx: &mut Context<Self>) {
+        if matches!(event, InputEvent::Change) {
+            self.problem = None;
+        }
+        cx.notify();
+    }
+
     fn takes_the_project(&mut self, project: ProjectId, cx: &mut Context<Self>) {
         self.project = Some(project);
+        self.problem = None;
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.looks_where_claude_was_opened(Some(project), cx);
         });
@@ -334,55 +341,5 @@ impl NewTaskForm {
             Purpose::Again(id, before) if **before == draft => QueueDo::Again(*id),
             _ => QueueDo::Add(draft),
         })
-    }
-
-    fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.is_sending || self.written(cx).is_empty() {
-            return;
-        }
-        let wants = match self.wants(cx) {
-            Ok(wants) => wants,
-            Err(why) => {
-                self.problem = Some(why.into());
-                cx.notify();
-                return;
-            }
-        };
-        self.is_sending = true;
-        cx.notify();
-        let answer = self
-            .cockpit
-            .update(cx, |it, cx| it.asks_the_queue(wants, cx));
-        cx.spawn_in(window, async move |form, cx| {
-            let answer = answer.await;
-            let _ = form.update_in(cx, |form, window, cx| form.hears(answer, window, cx));
-        })
-        .detach();
-    }
-
-    fn hears(
-        &mut self,
-        answer: Option<Result<(), DraftRefused>>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.is_sending = false;
-        self.problem = match answer {
-            Some(Ok(())) => None,
-            Some(Err(why)) => Some(crate::cockpit::why_refused(why).into()),
-            None => Some(say::queue::not_added().into()),
-        };
-        if self.problem.is_none() {
-            match self.purpose {
-                Purpose::Add => self.text.update(cx, |text, cx| {
-                    text.set_value("", window, cx);
-                    text.focus(window, cx);
-                }),
-                Purpose::Edit(_) | Purpose::Again(..) | Purpose::Reschedule(_) => {
-                    window.close_dialog(cx);
-                }
-            }
-        }
-        cx.notify();
     }
 }

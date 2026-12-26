@@ -10,7 +10,7 @@ use ade_core::{Checkpoint, Ended, SessionId};
 use ade_git::{Apart, Checkpoints, GitError, Stand, is_private};
 use ade_project::gates::{self, Fault, is_made_anew};
 use ade_project::{Check, Gates};
-use ade_services::{Env, Met, bases_met_in, env_of_a_copy};
+use ade_services::{Docker, Env, Met, bases_met_in, env_of_a_copy};
 use chrono::{DateTime, Utc};
 use tokio::sync::{mpsc::UnboundedSender, watch};
 use tokio::task::spawn_blocking;
@@ -31,6 +31,7 @@ pub struct Quest {
     pub ended: Option<Ended>,
     pub records: Vec<(DateTime<Utc>, bool)>,
     pub is_shared: bool,
+    pub docker: Option<Docker>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -76,6 +77,11 @@ pub fn is_worth_seeking(ended: Option<&Ended>) -> bool {
 }
 
 impl Quest {
+    #[must_use]
+    pub fn beside(self, docker: Option<Docker>) -> Self {
+        Self { docker, ..self }
+    }
+
     fn kept(&self) -> Result<Checkpoints, GitError> {
         Checkpoints::of(&self.folder, &self.session.to_string())
     }
@@ -96,7 +102,13 @@ impl Quest {
 
     fn bases(&self) -> Vec<Met> {
         let env = env_of_a_copy(&self.folder).unwrap_or_default();
-        bases_met_in(&self.folder, &env)
+        let mut met = bases_met_in(&self.folder, &env);
+        if let Some(docker) = &self.docker {
+            met.extend(ground::volumes_met(docker, &self.shell, &self.folder));
+        }
+        met.sort_unstable();
+        met.dedup();
+        met
     }
 
     fn symptom(&self) -> Fault {
@@ -132,7 +144,7 @@ impl Quest {
         let begins = move || Seeking::begins(quest, &over);
         let mut seeking = within(stop, is_over, begins).await??;
         let found = seeking.seeks(stop, is_over, tell).await;
-        ground::clears_containers(&seeking.quest.shell, &seeking.apart, &seeking.env).await;
+        ground::clears_containers(&seeking.quest, &seeking.apart, &seeking.env).await;
         let clears = move || seeking.clears();
         let _ = spawn_blocking(clears).await;
         found

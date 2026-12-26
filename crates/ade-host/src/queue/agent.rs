@@ -259,7 +259,9 @@ impl Drive {
         let (session, is_let_go) = (live.session, live.is_let_go);
         if self.is_over(id) {
             self.live.remove(&id);
-            if self.sessions.get(&session).is_some_and(|it| it.is_active()) {
+            let has_another = !self.desk.seats.agents_of(session).is_empty();
+            let known = self.sessions.get(&session).filter(|_| !has_another);
+            if known.is_some_and(|it| it.is_active()) {
                 self.settles(session, None);
             }
             return;

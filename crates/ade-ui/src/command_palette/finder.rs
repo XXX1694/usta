@@ -6,19 +6,19 @@ use std::sync::Arc;
 use ade_files::index::Files;
 use ade_files::rank::{Ranked, Ranker, Warm};
 use ade_words as say;
+use gpui_kit::base::IndexPath;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, Global, Task};
 
-use super::Palette;
 use super::arranged::{Sources, arranged, only_commands, resting, section};
 use super::asked::{Asked, Sign};
-use super::foot::nothing_with;
 use super::found::{Look, in_text_row, new_file_row, nothing_row, nowhere_row, spot_row};
 use super::given::Given;
 use super::here::decided;
 use super::in_text::InText;
 use super::named::Named;
-use super::rows::{Kind, Row, Section};
+use super::rows::{Kind, Row, Section, Target};
+use super::{Palette, chosen};
 use crate::closed::Part;
 use crate::cockpit::{CenterView, Cockpit};
 use crate::editor::hunt::Stop;
@@ -40,6 +40,7 @@ pub(super) struct Finder {
     pub(super) given: Given,
     pub(super) open: HashSet<Kind>,
     pub(super) goes_when_told: bool,
+    pub(super) is_out_of_names: bool,
     in_front: Option<PathBuf>,
     index: Option<Arc<Files>>,
     warm: Arc<Warm>,
@@ -58,6 +59,10 @@ fn inside(root: &Path, paths: impl IntoIterator<Item = PathBuf>) -> Vec<String> 
         Some(path.to_owned())
     });
     inside.collect()
+}
+
+fn may_be_a_name(words: &str) -> bool {
+    words.trim_end_matches('.').contains(['.', '/'])
 }
 
 impl Finder {
@@ -105,6 +110,7 @@ impl Finder {
             given: Given::default(),
             open: HashSet::new(),
             goes_when_told: false,
+            is_out_of_names: false,
             found: Vec::new(),
             best: None,
             is_ranking: false,
@@ -148,22 +154,31 @@ impl Finder {
 
     fn further(&self, is_told: bool, has_found: bool) -> Section {
         let words = self.asked.words.trim();
-        let is_for_a_line = self.asked.spot.is_some();
-        let rows = match (has_found, is_told) {
+        let rows = match (has_found, self.asked.spot.is_some()) {
             _ if words.is_empty() => Vec::new(),
-            (true, _) if is_for_a_line => Vec::new(),
-            (true, _) => vec![in_text_row(words, false)],
-            (false, false) => Vec::new(),
-            (false, true) if is_for_a_line => vec![nothing_row(words)],
-            (false, true) => vec![
-                in_text_row(words, true),
-                new_file_row(&self.look.root, self.in_front.as_deref(), words),
-            ],
+            (true, true) => Vec::new(),
+            (true, false) => vec![in_text_row(words)],
+            (false, true) if is_told => vec![nothing_row(words)],
+            (false, true) => Vec::new(),
+            (false, false) => return self.in_the_text(is_told, words),
         };
-        let is_instead = !has_found && is_told && !is_for_a_line && !words.is_empty();
+        section(Kind::Further, rows.into_iter().map(Rc::new).collect())
+    }
+
+    fn in_the_text(&self, is_told: bool, words: &str) -> Section {
+        let mut rows = self.in_text.lines().to_vec();
+        let title = match rows.is_empty() {
+            true => "",
+            false => say::commands::in_the_text(),
+        };
+        if rows.is_empty() && is_told && self.in_text.is_done_with(words) {
+            let new = || new_file_row(&self.look.root, self.in_front.as_deref(), words);
+            let new = may_be_a_name(words).then(new);
+            rows.extend([nothing_row(words)].into_iter().chain(new).map(Rc::new));
+        }
         Section {
-            told: is_instead.then(|| nothing_with(words).into()),
-            ..section(Kind::Further, rows.into_iter().map(Rc::new).collect())
+            title,
+            ..section(Kind::Further, rows)
         }
     }
 }
@@ -174,6 +189,26 @@ impl Palette {
         let is_behind = |finder: &&mut Finder| has_nothing && finder.is_behind();
         if let Some(finder) = self.finder.as_mut().filter(is_behind) {
             finder.goes_when_told = true;
+        }
+    }
+
+    pub(super) fn goes_if_it_was_told(&mut self, cx: &mut Context<Self>) {
+        let is_told = |finder: &&mut Finder| finder.goes_when_told && !finder.is_behind();
+        let Some(finder) = self.finder.as_mut().filter(is_told) else {
+            return;
+        };
+        finder.goes_when_told = false;
+        let is_there = |at: &IndexPath| {
+            let row = self.row_at(*at);
+            row.is_some_and(|row| !matches!(row.target, Target::NewFile { .. }))
+        };
+        if let Some(at) = self.first_place().filter(is_there) {
+            let (palette, window) = (cx.entity(), self.window);
+            cx.defer(move |cx| {
+                window
+                    .update(cx, |_, window, cx| chosen(&palette, at, window, cx))
+                    .ok();
+            });
         }
     }
 
@@ -234,7 +269,7 @@ impl Palette {
             }
             Sign::Everything if finder.given.is_there() => self.seek(cx),
             Sign::Everything if !finder.asked.is_nothing() && finder.index.is_some() => {
-                finder.in_text = InText::default();
+                finder.in_text.waits_for_other_words();
                 self.ranks(cx);
             }
             _ => {
@@ -285,6 +320,7 @@ impl Palette {
         };
         let from = finder.sources(self);
         let (mut best, mut meant) = (None, self.sought.clone());
+        let mut is_out_of_names = false;
         let mut shown: Vec<Section> = match finder.asked.sign {
             Sign::Text => vec![section(Kind::Best, finder.in_text.rows())],
             Sign::Here | Sign::Symbols => {
@@ -315,6 +351,7 @@ impl Palette {
                 let is_read = finder.index.is_some() && !finder.is_ranking;
                 let is_told = is_read && !self.talks.is_asked();
                 let has_found = best.is_some() || talks.is_some() || decided.is_some();
+                is_out_of_names = is_told && !has_found && finder.asked.spot.is_none();
                 let further = finder.further(is_told, has_found);
                 let talks = talks.unwrap_or_else(|| section(Kind::Talks, Vec::new()));
                 let last = [talks, further];
@@ -328,6 +365,7 @@ impl Palette {
         (self.shown, self.meant) = (shown, meant);
         if let Some(finder) = &mut self.finder {
             finder.best = best;
+            finder.is_out_of_names = is_out_of_names;
         }
     }
 }

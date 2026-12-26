@@ -31,7 +31,7 @@ pub(crate) mod welcome;
 
 use ade_core::time;
 use ade_words as say;
-use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex};
+use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Entity, FocusHandle, Pixels, TestSupportExt, Window, div,
@@ -52,8 +52,8 @@ use self::stand::Stand;
 use self::turn::coming;
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::queue::morning::{Night, When};
-use crate::tokens::{Type, home as measure, size, space};
-use crate::{ids, motion, page};
+use crate::tokens::{Type, home as measure, sheet, size, space};
+use crate::{first_tasks, ids, motion, page};
 
 pub use crate::tokens::leaf::PAGE;
 
@@ -145,8 +145,12 @@ fn home(
     let is_empty = entries.is_empty()
         && in_the_queue == 0
         && Night::of(cockpit.read(cx).state().queue()).is_none();
-    let quiet = Quiet::of(cockpit, columns, is_empty, window, cx);
+    let first = cockpit.read(cx).project_before_any_session().cloned();
+    let begins = first.as_ref().filter(|_| is_empty).map(|first| first.id);
+    let begins = begins.filter(|id| !quiet::has_a_fault(cockpit.read(cx), *id));
+    let quiet = Quiet::of(cockpit, columns, (is_empty, begins), window, cx);
     let stand = Stand::of(&entries, in_the_queue, night(cockpit, &away, cx));
+    let stand = stand.begins_in(first.as_deref());
     let ladder = Ladder::of(cockpit, &away, columns, window, cx);
     let waits = |entry: &&Entry| entry.section == HomeKey::NeedsYou;
     let waiting: Vec<Entry> = entries.iter().filter(waits).cloned().collect();
@@ -190,7 +194,20 @@ fn home(
         false => asked.is_some(),
     };
     let sentence = opening::headline(&stand, columns, (&ask, steps_back), window, cx);
-    let begin = is_empty.then(|| h_flex().pt(space::S5).child(opening::begin(cockpit, cx)));
+    let begin = is_empty.then(|| {
+        let examples = begins.map(|project| {
+            let examples = first_tasks::before_a_session(cockpit, project, cx);
+            div()
+                .w_full()
+                .max_w(sheet::MEASURE)
+                .pt(space::S5)
+                .child(examples)
+        });
+        v_flex()
+            .pt(space::S5)
+            .child(h_flex().child(opening::begin(cockpit, first, cx)))
+            .children(examples)
+    });
     let questions = ask.drawn(cockpit, &keys, columns.text, window, cx);
     let flow = Flow {
         cockpit,

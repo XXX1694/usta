@@ -18,25 +18,37 @@ use crate::words::Words as _;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Offered {
+    pub lead: Option<String>,
     pub text: String,
     pub shorter: Option<String>,
     pub spoken: String,
     pub why: Option<String>,
 }
 
-pub(super) fn said(cockpit: &Entity<Cockpit>, cx: &App) -> Option<(SharedString, Told)> {
+pub(super) struct Said {
+    pub(super) name: String,
+    pub(super) spoken: String,
+    pub(super) told: Told,
+}
+
+pub(super) fn said(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Said> {
     let own = known(cx).filter(|_| is_shown(cx))?;
     let (here, there) = (own.here()?, shown_release(cx)?);
     let old = here.name_over(&there);
     let holding = Holding::by(cockpit, cx);
-    let name = say::update::usta(there.name_over(here));
-    let mut told = told(&own.stage, own.way()?, &old, &holding);
+    let version = there.name_over(here);
+    let name = say::update::usta(&version);
+    let mut told = told(own.face(), own.way()?, &old, &holding);
     if told.act == Some(Act::Update)
         && let Some(headline) = headline(cx)
     {
         told.line = headline;
     }
-    Some((name.into(), told))
+    let spoken = match told.act {
+        Some(Act::Restart) => say::update::is_ready(&version),
+        _ => say::update::says(&name, &told.line),
+    };
+    Some(Said { name, spoken, told })
 }
 
 fn is_done_at_once(act: &Act) -> bool {
@@ -45,27 +57,29 @@ fn is_done_at_once(act: &Act) -> bool {
 
 pub(crate) fn offered(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Offered> {
     let own = known(cx).filter(|_| !is_put_off(cx))?;
-    let (name, told) = said(cockpit, cx)?;
+    let Said { spoken, told, .. } = said(cockpit, cx)?;
     let there = shown_release(cx)?.name_over(own.here()?);
     let whole = match told.act {
         Some(Act::Update) => Some(say::bar::update_to(there)),
         Some(Act::Download) => Some(say::bar::download(there)),
         _ => None,
     };
+    let lead = (told.act == Some(Act::Restart)).then(|| spoken.clone());
     let short = match &told.act {
         Some(act @ (Act::Update | Act::Download | Act::Restart)) => act.label().to_owned(),
         _ => told.line.clone(),
     };
     Some(Offered {
-        spoken: say::update::says(&name, &told.line),
-        shorter: whole.is_some().then(|| short.clone()),
+        spoken,
+        shorter: (whole.is_some() || lead.is_some()).then(|| short.clone()),
+        lead,
         text: whole.unwrap_or(short),
         why: told.why,
     })
 }
 
 pub(crate) fn takes(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
-    let act = said(cockpit, cx).and_then(|(_, told)| told.act);
+    let act = said(cockpit, cx).and_then(|said| said.told.act);
     match act.filter(is_done_at_once) {
         Some(act) => perform(&act, cockpit, window, cx),
         None => window::open(cockpit, window, cx),
@@ -123,7 +137,7 @@ pub(crate) fn place_of_the_sign(cx: &App) -> Option<AnyElement> {
 }
 
 pub(crate) fn sign(extent: Pixels, cx: &App) -> Option<AnyElement> {
-    let mood = known(cx)?.stage.mood();
+    let mood = known(cx)?.face().mood();
     Some(feather(&shown_release(cx)?, extent, mood, cx))
 }
 
@@ -143,15 +157,15 @@ fn button(act: Act, cockpit: &Entity<Cockpit>, cx: &App) -> Button {
 }
 
 pub(crate) fn setting(cockpit: &Entity<Cockpit>, cx: &App) -> Option<AnyElement> {
-    let (name, told) = said(cockpit, cx)?;
+    let Said { name, spoken, told } = said(cockpit, cx)?;
     let line = match told.act {
         Some(Act::Update) => name,
-        _ => say::update::says(&name, &told.line).into(),
+        _ => spoken,
     };
     let said = h_flex()
         .gap(space::S2)
         .children(sign(size::ICON.px(), cx))
-        .child(div().tabular().child(line))
+        .child(div().tabular().child(SharedString::from(line)))
         .children(told.act.map(|act| button(act, cockpit, cx)));
     Some(said.into_any_element())
 }

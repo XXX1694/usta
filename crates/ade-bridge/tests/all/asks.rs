@@ -347,7 +347,7 @@ async fn the_card_carries_what_allow_always_sends() {
     assert_eq!(decision["updatedPermissions"], suggestions);
 
     let held = ask(&mut rig, "Bash", json!({ "command": "ls" })).await;
-    assert_eq!(held.asked().always.len(), 1);
+    assert!(held.asked().always.is_empty(), "nothing to remember");
     let held = ask(&mut rig, "ExitPlanMode", json!({ "plan": "Say hello" })).await;
     assert_eq!(held.asked().always.len(), 1, "a plan can accept its edits");
 }

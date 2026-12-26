@@ -17,7 +17,6 @@ use super::sight::Sight;
 use crate::awake::Need;
 
 const STARTS_WITHIN: TimeDelta = TimeDelta::seconds(60);
-const STAYS_FOR: TimeDelta = TimeDelta::seconds(60);
 const MOST_TRIES: u8 = 2;
 
 fn is_at_work(session: &TaskSession) -> bool {
@@ -27,12 +26,13 @@ fn is_at_work(session: &TaskSession) -> bool {
     )
 }
 
+pub(super) fn was_written_to_later(task: &QueuedTask, session: &TaskSession) -> bool {
+    let both = task.ended_at.zip(session.turn_started_at);
+    both.is_some_and(|(ended, began)| began > ended)
+}
+
 pub(super) fn goes_on_for_the_person(task: &QueuedTask, session: &TaskSession) -> bool {
-    let began_later = task
-        .ended_at
-        .zip(session.turn_started_at)
-        .is_some_and(|(ended, began)| began > ended);
-    began_later && is_at_work(session)
+    was_written_to_later(task, session) && is_at_work(session)
 }
 
 impl Drive {
@@ -104,6 +104,11 @@ impl Drive {
         let since = live.since.max(task.changed_at);
         let is_late = task.step == QueueStep::Starting && now - since > STARTS_WITHIN;
         let news = self.sight(&session, now).news(task);
+        let is_a_variant = self.variants.session_of(id).is_some();
+        let news = news.map(|news| match news {
+            QueueNews::Interrupted if is_a_variant => QueueNews::StoppedBy(QueueReason::Person),
+            other => other,
+        });
         if let Some(news) = news {
             self.moves(id, news).await;
         } else if hears_nothing && is_late {
@@ -126,6 +131,7 @@ impl Drive {
             busy,
             roots: &self.roots,
             copies,
+            sessions: &self.sessions,
             free_space,
             battery_is_low: self.grounds.stands.borrow().is_low,
             is_offline: self.network.holds_back(now),
@@ -153,13 +159,14 @@ impl Drive {
     }
 
     fn copies(&self) -> HashMap<ProjectId, usize> {
-        let mut copies = HashMap::new();
-        for task in &self.tasks {
+        let mut held = HashSet::new();
+        for task in self.tasks.iter().filter(|task| task.holds_its_copy()) {
             let session = task.session_id.and_then(|id| self.sessions.get(&id));
-            let holds = session.is_some_and(|session| session.slot.is_some());
-            if holds && task.holds_its_copy() {
-                *copies.entry(task.project_id).or_default() += 1;
-            }
+            held.extend(session.and_then(|session| Some((task.project_id, session.slot?))));
+        }
+        let mut copies = HashMap::new();
+        for (project, _) in held {
+            *copies.entry(project).or_default() += 1;
         }
         copies
     }
@@ -284,30 +291,6 @@ impl Drive {
         let looks_busy = known.is_some_and(|it| it.agent_status == AgentStatus::Working);
         if is_starting && looks_busy {
             self.comes_to_rest(session, Told::Resuming);
-        }
-    }
-
-    fn lets_go_of_who_ended(&mut self, now: DateTime<Utc>) {
-        let mut ended = Vec::new();
-        for (id, live) in &mut self.live {
-            let task = self.tasks.iter().find(|task| task.id == *id);
-            let session = self.sessions.get(&live.session);
-            let ended_at = task.and_then(|task| task.ended_at);
-            let rested_at = session.and_then(|session| session.rested_at);
-            let since = ended_at.map(|ended| rested_at.map_or(ended, |rested| rested.max(ended)));
-            let is_stopped = task.is_none_or(|task| task.step == QueueStep::Stopped);
-            let is_answered = task
-                .zip(session)
-                .is_some_and(|(task, session)| goes_on_for_the_person(task, session));
-            let is_past =
-                since.is_some_and(|since| is_stopped || !is_answered && now - since > STAYS_FOR);
-            if (is_past || task.is_none()) && !live.is_let_go {
-                live.is_let_go = true;
-                ended.push(live.terminal);
-            }
-        }
-        for terminal in ended {
-            self.desk.seats.ends(terminal);
         }
     }
 }

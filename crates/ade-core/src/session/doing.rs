@@ -66,6 +66,27 @@ impl TaskSession {
         self.attention_fact = None;
     }
 
+    pub fn was_interrupted(&self) -> bool {
+        let doing = self.doing();
+        doing.is_some_and(|doing| doing.act.is(&Told::Interrupted))
+    }
+
+    pub fn was_let_go(&self) -> bool {
+        let is_at_rest = self.agent_status == AgentStatus::Done && self.trouble.is_none();
+        let has_finished = || {
+            let doing = self.doing();
+            doing.is_some_and(|doing| doing.act.is(&Told::LetGo))
+        };
+        is_at_rest && (has_finished() || self.was_interrupted())
+    }
+
+    pub fn rests_as(&self) -> AgentStatus {
+        match self.was_let_go() && self.diff.files > 0 {
+            true => AgentStatus::ReadyForReview,
+            false => self.agent_status,
+        }
+    }
+
     pub fn doing(&self) -> Option<Doing> {
         let text = self.activity.as_deref()?;
         let known = self.activity_fact.as_ref();

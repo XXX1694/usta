@@ -9,11 +9,13 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use crate::support::keys::{bind, press};
+use crate::support::pointer::bounds;
 use crate::support::review::{Desk, FILE, desk};
 use crate::support::settings::{click, typed};
 use crate::support::{feed, frame, open, trace};
 
 const TASK: &str = "Reword the notes of the harbor.";
+const THE_ANSWER_HAS_PASSED: Duration = Duration::from_secs(11);
 
 fn asked(shell: &Entity<Shell>, desk: &Desk, cx: &mut VisualTestContext) {
     asked_for(shell, desk, TASK, cx);
@@ -72,6 +74,25 @@ fn waits_for_a_message(cx: &mut VisualTestContext) -> bool {
     })
 }
 
+fn whole(desk: &Desk) -> String {
+    let message = desk.repo.git(&["log", "-1", "--format=%B"]);
+    message.trim().to_owned()
+}
+
+fn offers_the_request(cx: &mut VisualTestContext) -> bool {
+    frame(cx);
+    bounds(cx, ids::CHANGES_ADD_THE_REQUEST).is_some()
+}
+
+fn height_of_an_empty_field(desk: &Desk, cx: &mut VisualTestContext) -> f32 {
+    cx.executor().advance_clock(THE_ANSWER_HAS_PASSED);
+    let longer = format!("{}one more\n", desk.repo.read(FILE));
+    desk.write(cx, FILE, &longer, 1);
+    frame(cx);
+    let field = bounds(cx, ids::CHANGES_MESSAGE).unwrap();
+    f32::from(field.size.height)
+}
+
 fn subject(desk: &Desk) -> String {
     desk.repo.git(&["log", "-1", "--format=%s"])
 }
@@ -85,6 +106,71 @@ fn a_commit_nobody_named_is_named_after_the_task(cx: &mut TestAppContext) {
     click(ids::CHANGES_COMMIT, cx);
     desk.wait_for(cx, "the commit to be made", |view| view.files.is_empty());
     assert_eq!(subject(&desk), "Reword the notes of the harbor");
+}
+
+#[gpui_kit::test]
+fn a_long_request_stays_out_of_the_commit(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let task = "Reword the notes of the harbor\ncome in as admin, qwe12345, and look";
+    asked_for(&shell, &desk, task, cx);
+    desk.edit(cx);
+    assert!(offers_the_request(cx));
+    click(ids::CHANGES_COMMIT, cx);
+    desk.wait_for(cx, "the commit to be made", |view| view.files.is_empty());
+    assert_eq!(whole(&desk), "Reword the notes of the harbor");
+}
+
+#[gpui_kit::test]
+fn a_request_is_added_by_a_press_and_goes_as_it_stands_in_the_field(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let line = "Reword the notes of the harbor so that a guest who comes at night finds";
+    let task = format!("{line} the open door\nand the light beside it\nand the bell");
+    asked_for(&shell, &desk, &task, cx);
+    desk.edit(cx);
+    let height = |cx: &mut VisualTestContext| {
+        let field = bounds(cx, ids::CHANGES_MESSAGE).unwrap();
+        f32::from(field.size.height)
+    };
+    let one_line = height(cx);
+    click(ids::CHANGES_ADD_THE_REQUEST, cx);
+    frame(cx);
+    assert!(!offers_the_request(cx), "it is in the field");
+    assert!(height(cx) > one_line * 2., "every line of it is seen");
+    cx.update(|window, cx| window.input("Quietly: ", cx));
+    frame(cx);
+    click(ids::CHANGES_COMMIT, cx);
+    desk.wait_for(cx, "the commit to be made", |view| view.files.is_empty());
+    assert_eq!(whole(&desk), format!("Quietly: {line}\n\n{task}"));
+    assert_eq!(height_of_an_empty_field(&desk, cx), one_line);
+}
+
+#[gpui_kit::test]
+fn a_request_goes_under_the_line_a_person_wrote(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let task = "Reword the notes of the harbor\nand the bell";
+    asked_for(&shell, &desk, task, cx);
+    desk.edit(cx);
+    typed(ids::CHANGES_MESSAGE, "Mine", cx);
+    click(ids::CHANGES_ADD_THE_REQUEST, cx);
+    press(cx, "enter");
+    desk.wait_for(cx, "the commit to be made", |view| view.files.is_empty());
+    assert_eq!(whole(&desk), format!("Mine\n\n{task}"));
+}
+
+#[gpui_kit::test]
+fn a_request_of_one_line_or_with_a_secret_is_not_offered(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    asked(&shell, &desk, cx);
+    desk.edit(cx);
+    assert!(!offers_the_request(cx), "the line says it all");
+    let secret = "Reword the notes of the harbor\nthe password is hunter2";
+    asked_for(&shell, &desk, secret, cx);
+    assert!(!waits_for_a_message(cx));
+    assert!(!offers_the_request(cx));
 }
 
 #[gpui_kit::test]

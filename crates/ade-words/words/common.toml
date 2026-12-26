@@ -33,3 +33,7 @@ ru = "Отмена"
 [save]
 en = "Save"
 ru = "Сохранить"
+
+[escape_key]
+en = "Esc"
+ru = "Esc"

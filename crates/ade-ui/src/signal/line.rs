@@ -8,7 +8,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 use super::{Around, Files};
 use crate::cockpit::Awaited;
 use crate::evidence::{Checked, Judged, parted};
-use crate::trouble::{self, reset_time};
+use crate::trouble::{self, comes_at, reset_time};
 
 const LONG: TimeDelta = TimeDelta::seconds(60);
 const TESTS: [&str; 2] = ["test", "tests"];
@@ -93,13 +93,17 @@ fn held_up(session: &TaskSession, now: DateTime<Utc>) -> Option<(Sign, String)> 
             told(Sign::NeedsYou, say::signal::limit_is_back())
         }
         (Cause::Limit(limit), Some(at)) => {
-            let at = reset_time(at, now);
             let words = match limit {
-                Limit::Model(model) => say::signal::limit_of_a_model_until(model, &at),
-                _ => say::signal::limit_until(&at),
+                Limit::Model(model) => {
+                    say::signal::limit_of_a_model_until(model, comes_at(at, now))
+                }
+                _ => say::signal::limit_until(comes_at(at, now)),
             };
             match session.waits_for_time(now) {
-                true => told(Sign::Paused, say::signal::waits_for_the_limit(at)),
+                true => told(
+                    Sign::Paused,
+                    say::signal::waits_for_the_limit(reset_time(at, now)),
+                ),
                 false => told(Sign::NeedsYou, words),
             }
         }
@@ -119,7 +123,7 @@ fn shorter(
         Sign::WaitsForAgents => around.awaited.as_ref().map(Awaited::in_a_number),
         Sign::Paused => {
             let trouble = session.trouble.as_ref()?;
-            let at = reset_time(trouble.resets_at?, now);
+            let at = comes_at(trouble.resets_at?, now);
             Some(say::signal::limit_until(at))
         }
         _ => None,
@@ -162,9 +166,8 @@ fn fell(judged: &Judged) -> String {
 }
 
 fn judged(around: &Around) -> Option<&Judged> {
-    let turn = &around.turn;
-    let is_about_this = around.holds_its_work || turn.has_run_something;
-    let is_about_this = is_about_this || turn.files != Files::Untouched;
+    let is_about_this = around.holds_its_work || around.is_proven_anew;
+    let is_about_this = is_about_this || around.turn.files != Files::Untouched;
     around.judged.as_deref().filter(|_| is_about_this)
 }
 
@@ -271,14 +274,12 @@ fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
     if around.queued > 0 {
         return told(Sign::Paused, say::signal::message_waits());
     }
-    let was_stopped = session
-        .doing()
-        .is_some_and(|doing| doing.act.is(&Told::Interrupted));
-    if was_stopped {
+    if session.was_interrupted() {
         return told(Sign::Stopped, say::signal::you_stopped_it());
     }
     let was_asked = !session.prompt.is_empty() || session.turn_started_at.is_some();
-    if !was_asked && session.agent_status != AgentStatus::ReadyForReview {
+    let is_for_review = session.rests_as() == AgentStatus::ReadyForReview;
+    if !was_asked && !is_for_review {
         return told(Sign::NotStarted, say::signal::not_started());
     }
     let judged = judged(around);
@@ -292,7 +293,7 @@ fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
         _ if around.holds_its_work => true,
         Files::Edited => true,
         Files::Untouched => false,
-        Files::Unknown => session.agent_status == AgentStatus::ReadyForReview,
+        Files::Unknown => is_for_review,
     };
     match left {
         0 => {}
@@ -310,9 +311,7 @@ fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
         Some(Checked::Unknown) => told(Sign::Ready, say::signal::finished_not_checked()),
         _ if was_left_unchecked => told(Sign::Ready, say::signal::finished_not_checked()),
         _ if touched_nothing && is_sure => told(Sign::Answered, say::signal::answered()),
-        _ if session.agent_status == AgentStatus::ReadyForReview => {
-            told(Sign::Ready, say::signal::finished())
-        }
+        _ if is_for_review => told(Sign::Ready, say::signal::finished()),
         _ => told(Sign::Answered, say::signal::finished()),
     }
 }

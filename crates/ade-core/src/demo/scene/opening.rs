@@ -2,6 +2,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 
 use super::beat::{Role, project_id, session_id};
 use super::cast;
+use super::tongue::in_the_tongue;
 use crate::demo::script::CONTEXT_WINDOW;
 use crate::fact::Line;
 use crate::session::TaskSession;
@@ -15,18 +16,23 @@ pub(super) fn opened(role: &Role, now: DateTime<Utc>) -> TaskSession {
     };
     let index = u32::try_from(role.project).unwrap_or(0);
     let began = now - TimeDelta::seconds(i64::from(role.began));
-    let mut session = TaskSession::new(role.title, role.prompt, folder)
-        .with_id(session_id(role.key))
-        .with_project(project_id(index))
-        .with_agent(role.agent)
-        .with_model(role.model)
-        .with_branch(role.branch)
-        .with_agent_status(role.status)
-        .with_permission_mode(role.mode)
-        .with_diff(role.diff)
-        .orchestrating(role.orchestrates)
-        .with_tasks(role.tasks.iter().copied().map(SessionTask::new).collect())
-        .with_timestamps(began, now);
+    let tasks = role.tasks.iter().map(|task| in_the_tongue(task));
+    let mut session = TaskSession::new(
+        in_the_tongue(role.title),
+        in_the_tongue(role.prompt),
+        folder,
+    )
+    .with_id(session_id(role.key))
+    .with_project(project_id(index))
+    .with_agent(role.agent)
+    .with_model(role.model)
+    .with_branch(role.branch)
+    .with_agent_status(role.status)
+    .with_permission_mode(role.mode)
+    .with_diff(role.diff)
+    .orchestrating(role.orchestrates)
+    .with_tasks(tasks.map(SessionTask::new).collect())
+    .with_timestamps(began, now);
     session.slot = role.slot;
     session.effort = role.effort;
     session.strangers = role.strangers();

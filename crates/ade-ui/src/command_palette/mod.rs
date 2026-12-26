@@ -163,6 +163,7 @@ impl Palette {
     fn seek(&mut self, cx: &mut Context<Self>) {
         if self.finder.is_some() {
             self.arranges(cx);
+            self.turns_to_the_text(cx);
         } else {
             let earlier = (self.earlier.as_slice(), self.earlier_stands);
             self.shown = found(&self.sections, earlier, &self.sought);
@@ -232,22 +233,6 @@ impl Palette {
             _ => return false,
         }
         true
-    }
-
-    fn goes_if_it_was_told(&mut self, cx: &mut Context<Self>) {
-        let is_told = |finder: &&mut Finder| finder.goes_when_told && !finder.is_behind();
-        let Some(finder) = self.finder.as_mut().filter(is_told) else {
-            return;
-        };
-        finder.goes_when_told = false;
-        if let Some(at) = self.first_place() {
-            let (palette, window) = (cx.entity(), self.window);
-            cx.defer(move |cx| {
-                window
-                    .update(cx, |_, window, cx| chosen(&palette, at, window, cx))
-                    .ok();
-            });
-        }
     }
 
     fn creates(&self, folder: PathBuf, name: String, cx: &mut Context<Self>) {

@@ -4,6 +4,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
+use ade_bridge::latest_proof;
 use ade_core::{
     BusEvent, CheckpointNews, Ended, GateStatus, ProjectId, Proof, TaskSession, TraceEvent,
     TraceKind, TracePayload,
@@ -17,7 +18,7 @@ use crate::support::{Rig, bash, hook, rig, stop};
 const AGAIN: &str = "second fix in a row";
 const HELD: &str = "not run again, no file changed since it passed";
 
-fn repository() -> tempfile::TempDir {
+pub fn repository() -> tempfile::TempDir {
     let folder = tempfile::tempdir().unwrap();
     std::fs::write(folder.path().join("code.txt"), "one").unwrap();
     for arguments in [
@@ -36,7 +37,7 @@ fn repository() -> tempfile::TempDir {
     folder
 }
 
-async fn checked_by(rig: &mut Rig, folder: &Path, checks: &[(&str, &str)]) {
+pub async fn checked_by(rig: &mut Rig, folder: &Path, checks: &[(&str, &str)]) {
     let project = ProjectId::new();
     let gates = Gates::of(checks.iter().map(|(name, run)| Check::new(*name, *run)));
     Approvals::at(rig.home.path())
@@ -51,7 +52,7 @@ async fn checked_by(rig: &mut Rig, folder: &Path, checks: &[(&str, &str)]) {
     rig.quiet().await;
 }
 
-async fn stops(rig: &mut Rig, scratch: Option<&Path>) -> Option<String> {
+pub async fn stops(rig: &mut Rig, scratch: Option<&Path>) -> Option<String> {
     let mut body = stop("Done.", &[]);
     if let Some(scratch) = scratch {
         body["scratchpad_dir"] = json!(scratch);
@@ -66,7 +67,7 @@ async fn stops(rig: &mut Rig, scratch: Option<&Path>) -> Option<String> {
     Some(answer["reason"].as_str().unwrap().to_owned())
 }
 
-async fn proof(rig: &mut Rig) -> Proof {
+pub async fn proof(rig: &mut Rig) -> Proof {
     if let Some(proof) = rig.seen.iter().rev().find_map(proof_in) {
         rig.seen.retain(|event| proof_in(event).is_none());
         return proof;
@@ -143,6 +144,42 @@ async fn checks_that_passed_are_not_run_again_until_a_file_changes() {
     assert_eq!(stops(&mut rig, None).await, None);
     assert_eq!((ran(&rig).len(), count()), (4, 2));
     assert_eq!(rows(&rig, true).len(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_the_checks_wrote_themselves_is_not_a_change_after_them() {
+    let mut rig = rig().await;
+    let folder = repository();
+    let root = folder.path();
+    std::fs::write(root.join("tidy.sh"), "sleep 0.1\necho tidy >> code.txt\n").unwrap();
+    let checks = [
+        ("lint", "true"),
+        ("format", "sh tidy.sh --write"),
+        ("tests", "echo all > coverage.txt"),
+    ];
+    checked_by(&mut rig, root, &checks).await;
+    let path = root.join("code.txt");
+    rig.told("UserPromptSubmit", json!({ "prompt": "Add coupons" }))
+        .await;
+    std::fs::write(&path, "two\n").unwrap();
+    let edit = json!({
+        "tool_name": "Edit",
+        "tool_use_id": "toolu_edit",
+        "tool_input": { "file_path": path, "old_string": "a", "new_string": "b" },
+        "tool_response": { "filePath": path, "structuredPatch": [] },
+    });
+    rig.told("PostToolUse", edit).await;
+    assert_eq!(stops(&mut rig, None).await, None);
+    let proof = proof(&mut rig).await;
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "two\ntidy\n");
+    assert!(proof.is_proven(), "{:?}", proof.unproven());
+
+    let files = ["code.txt", "coverage.txt"].map(str::to_owned);
+    let read = || latest_proof(rig.home.path(), rig.session.id, root, &files).unwrap();
+    assert!(read().is_proven(), "{:?}", read().unproven());
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    std::fs::write(&path, "by hand\n").unwrap();
+    assert!(!read().is_proven(), "a person came after the checks");
 }
 
 #[tokio::test(flavor = "multi_thread")]

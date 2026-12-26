@@ -122,6 +122,10 @@ ru = "Терминал"
 en = "Team"
 ru = "Команда"
 
+[team_in_short]
+en = "Team"
+ru = "Команда"
+
 [earlier_messages_could_not]
 en = "Earlier messages could not be read"
 ru = "Прежние сообщения не прочитались"

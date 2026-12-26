@@ -4,6 +4,7 @@ mod begin;
 mod deliver;
 mod drive;
 mod learn;
+mod let_go;
 mod line;
 mod mends;
 mod morning;

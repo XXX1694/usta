@@ -33,6 +33,7 @@ pub struct Launch {
     pub screen: Option<Screening>,
     pub fetch: Option<Board>,
     pub finish: Option<Plan>,
+    pub only_begins: bool,
     pub sounds: Option<PathBuf>,
 }
 
@@ -94,6 +95,7 @@ impl Launch {
                     let plan = args.next().and_then(|words| Plan::read(&words));
                     launch.finish = Some(plan.context(PLAN_NEEDS)?);
                 }
+                ade_release::BEGINS => launch.only_begins = true,
                 ade_mcp::PROXY_FLAG => proxying = true,
                 ade_mcp::HOME_FLAG => home = args.next().map(PathBuf::from),
                 ade_mcp::SESSION_FLAG => session = args.next(),
@@ -295,6 +297,13 @@ mod tests {
         assert_eq!(alone.journal_folder(), None);
         assert!(parse(&["--scene"]).is_err());
         assert!(parse(&["--scene", "nowhere"]).is_err());
+    }
+
+    #[test]
+    fn a_new_version_shows_that_it_begins_before_it_is_put_in_place() {
+        let begins = parse(&[ade_release::BEGINS]).unwrap_or_default();
+        assert!(begins.only_begins);
+        assert!(crate::run(begins).is_ok(), "and opens nothing");
     }
 
     #[test]

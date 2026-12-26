@@ -78,17 +78,23 @@ fn stands_in_the_middle(page: &Entity<CodePage>, lines: usize, cx: &mut VisualTe
     frame(cx);
 }
 
-fn types(name: &'static str, keys: &[&'static str], cx: &mut VisualTestContext) -> Duration {
-    let mut frames = Frames::new(name);
+fn types(
+    [name, by_itself]: [&'static str; 2],
+    keys: &[&'static str],
+    cx: &mut VisualTestContext,
+) -> Duration {
+    let (mut frames, mut alone) = (Frames::new(name), Frames::new(by_itself));
     for key in 0..KEYS {
         let key = Keystroke::parse(keys[key % keys.len()]).unwrap();
         let started = Instant::now();
         cx.update(|window, cx| window.dispatch_keystroke(key, cx));
+        alone.took.push(started.elapsed());
         cx.update(|window, cx| window.render_frame(cx));
         frames.took.push(started.elapsed());
         cx.run_until_parked();
     }
-    frames.report()
+    frames.report();
+    alone.report()
 }
 
 #[gpui_kit::test]
@@ -147,14 +153,23 @@ fn a_key_on_the_whole_page_is_drawn_within_its_budget(cx: &mut TestAppContext) {
         has_its_mistakes(&page, cx);
         stands_in_the_middle(&page, lines, cx);
         memory("a_whole_page");
-        for (name, keys) in [
-            ("page_letters", &["l", "e", "t", "x"][..]),
-            ("page_enter", &["enter"]),
-            ("page_brackets", &["(", "[", "{", "a"]),
-            ("page_walks_down", &["down"]),
-            ("page_leafs", &["pagedown", "pagedown", "pageup"]),
+        for (names, keys) in [
+            (
+                ["page_letters", "page_letters_by_itself"],
+                &["l", "e", "t", "x"][..],
+            ),
+            (["page_enter", "page_enter_by_itself"], &["enter"]),
+            (
+                ["page_brackets", "page_brackets_by_itself"],
+                &["(", "[", "{", "a"],
+            ),
+            (["page_walks_down", "page_walks_down_by_itself"], &["down"]),
+            (
+                ["page_leafs", "page_leafs_by_itself"],
+                &["pagedown", "pagedown", "pageup"],
+            ),
         ] {
-            let took = types(name, keys, cx);
+            let (name, took) = (names[1], types(names, keys, cx));
             let is_measured = !cfg!(debug_assertions) && lines == 10_000;
             assert!(
                 !is_measured || took < KEY_BUDGET,

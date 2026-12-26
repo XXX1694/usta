@@ -2,9 +2,10 @@ use std::time::Duration;
 
 use ade_core::{
     AgentStatus, BusEvent, GateStatus, MINUTE_TASK, Player, QuestionAnswer, SessionId, Shows,
-    Standing, SubagentState, Teams, Telling, Timeline, TimelineItem, ToolStatus, TraceKind,
-    TracePayload, UserReply, minute, time,
+    Standing, SubagentState, TaskState, Teams, Telling, Timeline, TimelineItem, ToolStatus,
+    TraceKind, TracePayload, UserReply, minute, time,
 };
+use ade_words::{Tongue, here};
 use chrono::TimeDelta;
 
 use crate::common::{sessions, traces};
@@ -228,4 +229,43 @@ fn whoever_is_hired_is_known_at_once() {
         2,
         "both stand in the team in this very frame"
     );
+}
+
+fn is_russian(text: &str) -> bool {
+    text.chars().any(|letter| ('а'..='я').contains(&letter))
+}
+
+#[test]
+fn the_minute_is_told_in_the_tongue_of_the_window() {
+    let _here = here(Tongue::Russian);
+    let (star, seen) = whole();
+    for session in sessions(&seen.events) {
+        assert!(is_russian(&session.title), "{}", session.title);
+        let is = |state: TaskState| session.tasks.iter().find(move |task| task.state == state);
+        let step = is(TaskState::InProgress).or_else(|| is(TaskState::Pending));
+        let step = step.filter(|_| session.agent_status == AgentStatus::Working);
+        assert!(step.is_none_or(|step| is_russian(&step.title)), "{step:?}");
+    }
+    let told = traces(&seen.events).into_iter();
+    let told = told.filter(|event| event.session_id == star && event.kind != TraceKind::Prompt);
+    for event in told {
+        let said: Vec<&str> = match &event.payload {
+            TracePayload::Text { text } | TracePayload::Report { text, .. } => vec![text],
+            TracePayload::Question {
+                question,
+                options,
+                about,
+                ..
+            } => {
+                let all = options.iter().chain(about).map(String::as_str);
+                all.chain([question.as_str()]).collect()
+            }
+            TracePayload::Device { action, detail, .. } if action == "check_passed" => vec![detail],
+            TracePayload::Tool { input, .. } => input["description"].as_str().into_iter().collect(),
+            _ => Vec::new(),
+        };
+        for text in said {
+            assert!(is_russian(text), "{text}");
+        }
+    }
 }

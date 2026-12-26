@@ -1,3 +1,4 @@
+use std::fmt;
 use std::fs::{self, File};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
@@ -41,14 +42,40 @@ impl Web {
     }
 }
 
-#[derive(Debug, Default)]
+type Allows = dyn Fn() -> bool + Send + Sync;
+
+#[derive(Default)]
 pub struct Going {
     percent: AtomicU8,
     is_checking: AtomicBool,
     is_cancelled: AtomicBool,
+    allows: Option<Box<Allows>>,
+}
+
+impl fmt::Debug for Going {
+    fn fmt(&self, to: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut told = to.debug_struct("Going");
+        told.field("percent", &self.percent());
+        told.field("is_checking", &self.is_checking());
+        told.finish_non_exhaustive()
+    }
 }
 
 impl Going {
+    pub fn only_while(allows: impl Fn() -> bool + Send + Sync + 'static) -> Self {
+        Self {
+            allows: Some(Box::new(allows)),
+            ..Self::default()
+        }
+    }
+
+    pub fn may_load(&self) -> Result<(), Fault> {
+        match self.allows.as_ref().is_none_or(|allows| allows()) {
+            true => self.goes_on(),
+            false => Err(Fault::Cancelled),
+        }
+    }
+
     pub fn percent(&self) -> u8 {
         self.percent.load(Ordering::Relaxed)
     }
@@ -102,6 +129,7 @@ pub fn fetch(web: &Web, offer: &Offer, folder: &Path, going: &Going) -> Result<P
     }
     has_room(offer, folder, length(&part))?;
     if length(&part) < offer.size {
+        going.may_load()?;
         comes(web, offer, &part, going)?;
     }
     going.checks();
@@ -119,7 +147,7 @@ pub fn is_whole(image: &Path) -> bool {
     named.is_some_and(|named| hash_of(image).is_some_and(|hash| hash == named))
 }
 
-pub(crate) fn forget(folder: &Path) {
+pub fn forget(folder: &Path) {
     forget_all_but(folder, &[]);
 }
 
@@ -211,7 +239,7 @@ fn asked(web: &Web, offer: &Offer, part: &Path, going: &Going) -> Result<Option<
     let child = ade_core::takes_nothing_along(&mut command).spawn();
     let mut child = Asked(child.map_err(|_| Fault::Tool { tool: "curl" })?);
     loop {
-        going.goes_on()?;
+        going.may_load()?;
         going.came(length(part), offer.size);
         match child.0.try_wait() {
             Ok(None) => thread::sleep(LOOKS_EVERY),

@@ -14,6 +14,7 @@ mod index;
 mod lines;
 mod made;
 mod merging;
+mod message;
 mod more;
 mod moves;
 mod next;
@@ -40,7 +41,7 @@ use std::sync::Arc;
 use ade_core::{SessionId, TaskSession};
 use ade_git::{ChangeKind, FileDiff};
 use ade_words as say;
-use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
@@ -71,13 +72,13 @@ pub(super) use self::shown::Shown;
 use self::walk::Stop;
 use self::why::Reasons;
 use super::Panel;
-use crate::cockpit::{Cockpit, GitAction, GitView, ShowFile};
+use crate::cockpit::{Cockpit, CommitWords, GitAction, GitView, ShowFile};
 use crate::dialogs::{Question, Weight, ask};
 use crate::focus::Walk;
 use crate::ids;
 use crate::text_size;
 use crate::tips::{self, Tip};
-use crate::tokens::space;
+use crate::tokens::{review, space};
 use crate::tongue;
 use crate::turning::Deed;
 
@@ -95,8 +96,8 @@ pub(super) struct ReviewState {
     pictures: pictures::Pictures,
     line: Option<one_line::LineEdit>,
     pub(super) comment: Entity<InputState>,
-    pub(super) message: Entity<InputState>,
-    proposed: Option<String>,
+    pub(super) message: Entity<TextareaState>,
+    proposed: Option<CommitWords>,
     named_in: say::Tongue,
     writes: bool,
     pub(super) shelf: Shelf,
@@ -133,8 +134,12 @@ pub(super) struct Stands {
 impl ReviewState {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Panel>) -> Self {
         let comment = tongue::field(say::panel::comment, window, cx);
-        let message =
-            cx.new(|cx| InputState::new(window, cx).placeholder(say::panel::commit_message()));
+        let message = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .auto_grow(1, review::MESSAGE_LINES)
+                .submit_on_enter(true)
+                .placeholder(say::panel::commit_message())
+        });
         cx.subscribe_in(
             &comment,
             window,
@@ -146,14 +151,13 @@ impl ReviewState {
         )
         .detach();
         cx.subscribe(&message, |this, _, event: &InputEvent, cx| match event {
-            InputEvent::PressEnter { .. } => this.commit_shown(cx),
+            InputEvent::PressEnter { shift: false, .. } => this.commit_shown(cx),
             InputEvent::Change => cx.notify(),
             _ => {}
         })
         .detach();
-        for field in [&comment, &message] {
-            cx.observe(field, |_, _, cx| cx.notify()).detach();
-        }
+        cx.observe(&comment, |_, _, cx| cx.notify()).detach();
+        cx.observe(&message, |_, _, cx| cx.notify()).detach();
         let shelf = Shelf::new();
         text_size::keeps_its_rows_whole(shelf.rows(), cx);
         Self {

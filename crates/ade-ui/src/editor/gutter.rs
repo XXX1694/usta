@@ -40,7 +40,7 @@ fn told(kind: Kind) -> &'static str {
     }
 }
 
-fn seen_rows(field: &EditorState) -> Range<usize> {
+pub(super) fn seen_rows(field: &EditorState) -> Range<usize> {
     let rows = field.visible_row_range().unwrap_or_default();
     let map = field.display_map();
     let line = |row: usize| map.display_row_to_buffer_line(row);

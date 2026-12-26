@@ -5,7 +5,7 @@ use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, Entity, SharedString, Window, div};
 
-use super::{history, switch};
+use super::{counted, history, switch};
 use crate::cockpit::Cockpit;
 use crate::page::{self, Aside, Leaf};
 use crate::tokens::{press, space};
@@ -46,7 +46,22 @@ pub(super) fn usta(
             cx,
         ),
     ];
+    rows.extend(chosen.look_for_releases.then(|| {
+        let itself = switch(
+            ids::SETTINGS_UPDATES_ITSELF,
+            say::settings::updates_itself(),
+            chosen.updates_itself,
+            |prefs, on| prefs.updates_itself = on,
+        );
+        page::setting(
+            say::settings::updates_itself,
+            Aside::told(say::settings::installs_at_a_quit()),
+            itself,
+            cx,
+        )
+    }));
     rows.extend(history);
+    rows.push(counted::row(chosen, cx));
     rows.extend((!chosen.hints.is_fresh()).then(|| {
         let again = Button::new(ids::SETTINGS_HINTS)
             .label(say::tips::show_again())

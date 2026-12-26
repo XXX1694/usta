@@ -279,6 +279,7 @@ impl Live {
             self.rest_as_before();
         } else if self.turn != Turn::Over || self.session.trouble.is_none() {
             self.forgets_the_pass();
+            self.session.stopped_at = Some(ade_core::time::now());
             self.end_turn(Told::Interrupted);
         }
     }

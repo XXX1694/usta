@@ -1,11 +1,12 @@
 use ade_core::{
-    AfterRule, QueueReason, QueueStep, QueueTaskId, QueuedTask, TaskAfter, Trouble, time, title_of,
+    AfterRule, QueueReason, QueueStep, QueueTaskId, QueuedTask, TaskAfter, TaskPlace, Trouble,
+    time, title_of,
 };
 use ade_words::{self as say, Told};
 use chrono::{DateTime, Utc};
 
 use crate::cockpit::Queued;
-use crate::trouble::{reset_time, told};
+use crate::trouble::{comes_at, reset_time, told};
 
 const LONGEST_NAME: usize = 40;
 const TESTS: &str = "tests";
@@ -46,9 +47,9 @@ fn reason_at(task: &QueuedTask, queued: &Queued, now: DateTime<Utc>) -> String {
     match why {
         QueueReason::Places => places(task, queued).to_owned(),
         QueueReason::AfterTask(id) => after(task, *id, queued),
-        QueueReason::AfterTime(at) => say::queue::at_time(reset_time(*at, now)),
+        QueueReason::AfterTime(at) => say::queue::at_time(comes_at(*at, now)),
         QueueReason::Late => match task.after {
-            TaskAfter::Time(at) => say::queue::late(reset_time(at, now)),
+            TaskAfter::Time(at) => say::queue::late(comes_at(at, now)),
             TaskAfter::Now | TaskAfter::Task(..) => say::queue::late_somehow().to_owned(),
         },
         QueueReason::FiveHour | QueueReason::Weekly | QueueReason::Unnamed => {
@@ -57,14 +58,17 @@ fn reason_at(task: &QueuedTask, queued: &Queued, now: DateTime<Utc>) -> String {
                 None => say::queue::after_the_limit().to_owned(),
             }
         }
-        QueueReason::Model(model) => match goes_on(task, now) {
-            Some(at) => say::queue::model_limit_at(model, at),
+        QueueReason::Model(model) => match task.continue_at {
+            Some(at) => say::queue::model_limit_at(model, reset_time(at, now)),
             None => say::queue::model_limit(model),
         },
         QueueReason::Reserve if task.step == QueueStep::Limited => match goes_on(task, now) {
             Some(at) => say::queue::stopped_at_reserve_until(at),
             None => say::queue::stopped_at_reserve().to_owned(),
         },
+        QueueReason::FolderBusy if is_in_a_copy_of_another(task, queued) => {
+            say::queue::after_your_chat().to_owned()
+        }
         QueueReason::NoSpace if task.step == QueueStep::Waiting => {
             say::queue::no_space_yet().to_owned()
         }
@@ -76,7 +80,7 @@ fn reason_at(task: &QueuedTask, queued: &Queued, now: DateTime<Utc>) -> String {
             )
         }
         QueueReason::Missed(times) | QueueReason::StillGoes(times) => {
-            let at = task.call.map(|call| reset_time(call.due, now));
+            let at = task.call.map(|call| comes_at(call.due, now));
             let at = at.unwrap_or_default();
             match (why, *times) {
                 (QueueReason::Missed(_), ..=1) => say::queue::missed(at),
@@ -161,6 +165,14 @@ fn places(task: &QueuedTask, queued: &Queued) -> &'static str {
     }
 }
 
+fn is_in_a_copy_of_another(task: &QueuedTask, queued: &Queued) -> bool {
+    let TaskPlace::SameCopy(owner) = task.place else {
+        return false;
+    };
+    let owner = queued.task(owner);
+    owner.is_none_or(|owner| owner.place != TaskPlace::Main)
+}
+
 fn after(task: &QueuedTask, id: QueueTaskId, queued: &Queued) -> String {
     let Some(name) = name_of(id, queued) else {
         return say::queue::after_a_gone_one().to_owned();
@@ -172,7 +184,7 @@ fn after(task: &QueuedTask, id: QueueTaskId, queued: &Queued) -> String {
 }
 
 fn goes_on(task: &QueuedTask, now: DateTime<Utc>) -> Option<String> {
-    task.continue_at.map(|at| reset_time(at, now))
+    task.continue_at.map(|at| comes_at(at, now))
 }
 
 #[cfg(test)]
@@ -293,6 +305,26 @@ mod tests {
             assert_eq!(told(Tongue::English), english);
             assert_eq!(told(Tongue::Russian), russian);
         }
+    }
+
+    #[test]
+    fn a_task_that_waits_for_the_person_does_not_name_a_task() {
+        let mut first = task("Trip export", 0);
+        let mut second = task("Cover the exporter with tests", 1);
+        second.place = TaskPlace::SameCopy(first.id);
+        second.reason = Some(QueueReason::FolderBusy);
+        let told = |tongue, first: &QueuedTask| {
+            let mut queued = Queued::default();
+            queued.takes(Arc::new(first.clone()));
+            said_in(tongue, || reason(&second, &queued))
+        };
+        let english = "when you are done in the chat of the task before it";
+        assert_eq!(told(Tongue::English, &first), english);
+        let russian = "когда вы закончите в чате прошлой задачи";
+        assert_eq!(told(Tongue::Russian, &first), russian);
+        first.place = TaskPlace::Main;
+        let folder = "when the project folder is free";
+        assert_eq!(told(Tongue::English, &first), folder);
     }
 
     #[test]

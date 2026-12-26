@@ -7,7 +7,7 @@ use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, div};
 
-use crate::session::notice::{Face, face, greeted, sign};
+use crate::session::notice::{Face, Spelled, face, greeted, sign};
 use crate::session::sheet::Sheet;
 use crate::tokens::{Type, space, width};
 use crate::trouble::{Act, Case, acts, told};
@@ -91,7 +91,14 @@ fn sample(at: usize, trouble: &Trouble, is_open: bool, cx: &App) -> AnyElement {
         waits: !acts.rests,
         starts_with_a_word: acts.rests,
         answers: [main, also, details, copy].into_iter().flatten().collect(),
-        raw: trouble.said.clone().filter(|_| is_open),
+        raw: trouble
+            .said
+            .clone()
+            .filter(|_| is_open)
+            .map(|words| Spelled {
+                words,
+                copies: None,
+            }),
         command: (acts.main == Some(Act::SignIn)).then(|| "claude auth login".into()),
         to_copy: None,
     };

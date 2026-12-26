@@ -169,7 +169,7 @@ impl Cockpit {
         let Some(session) = self.state.session(id) else {
             return Some(SendBlock::NotRunning);
         };
-        if !self.has_agent(session.id, cx) {
+        if session.was_let_go() || !self.has_agent(session.id, cx) {
             return Some(SendBlock::NotRunning);
         }
         if !session.talks_in_the_chat() {

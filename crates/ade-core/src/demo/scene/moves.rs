@@ -3,6 +3,7 @@ use serde_json::json;
 
 use super::beat::{Move, Who};
 use super::teller::Teller;
+use super::tongue::in_the_tongue;
 use crate::deeds::{self, Tense};
 use crate::demo::script::Step;
 use crate::fact::Line;
@@ -57,7 +58,7 @@ fn said(tool: &str, target: &str, done: bool) -> String {
 pub(super) fn shown(step: &Step, done: bool) -> Option<Shown> {
     Some(match step {
         Step::Think(text) => spoken(TraceKind::Thought, text),
-        Step::Say(text) => spoken(TraceKind::Message, text),
+        Step::Say(text) => spoken(TraceKind::Message, in_the_tongue(text)),
         Step::Tool {
             tool,
             target,
@@ -139,11 +140,11 @@ pub(super) fn shown(step: &Step, done: bool) -> Option<Shown> {
             detail,
         } => Shown {
             kind: TraceKind::DeviceAction,
-            summary: format!("{action} · {detail}"),
+            summary: format!("{action} · {}", in_the_tongue(detail)),
             payload: TracePayload::Device {
                 platform: (*platform).to_owned(),
                 action: (*action).to_owned(),
-                detail: (*detail).to_owned(),
+                detail: in_the_tongue(detail).to_owned(),
                 capture: None,
             },
         },
@@ -206,7 +207,8 @@ impl Teller {
                 self.session.agent_status = AgentStatus::NeedsYou;
                 let now = self.now;
                 self.session.goes_back_to(WAITING, now);
-                self.session.asks_for(Line::recalled(*question));
+                self.session
+                    .asks_for(Line::recalled(in_the_tongue(question)));
             }
             Move::Hires(by, hire) => self.hires(*by, hire),
             Move::Writes {

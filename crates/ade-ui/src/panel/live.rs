@@ -9,7 +9,7 @@ use gpui_kit::{
 
 use super::Panel;
 use super::pointing::listened_to;
-use super::preview::{Stage, in_the_middle};
+use super::preview::{Stage, in_the_middle, offer_to_run};
 use super::run_control::RunControl;
 use super::verification::has_little_height;
 use crate::cockpit::{PanelTab, surface_of};
@@ -92,6 +92,10 @@ impl Panel {
                 self.regroup(session, window, cx);
             }
         }
+        let view = self.cockpit.read(cx);
+        let there = view.session_of_the_panel().zip(surface);
+        let helpers = there.map(|(session, surface)| view.helpers_on(session, surface));
+        let helpers = helpers.unwrap_or_default();
         if let Some(live) = &self.live {
             let shown = |screen: &&LiveScreen| shown_on(screen.platform, surface);
             live.goes_over_to(surface, cx);
@@ -101,6 +105,7 @@ impl Panel {
                 let watched = shown_on(screen.platform, surface);
                 screen.view.update(cx, |view, cx| {
                     view.stand_at(place, narrow, cx);
+                    view.is_shared_by(helpers.clone(), cx);
                     view.watch(watched, window, cx);
                 });
                 place += usize::from(watched);
@@ -259,7 +264,7 @@ fn caption(name: &str, system: &str, cx: &Context<Panel>) -> Div {
 }
 
 pub(super) fn waiting(
-    surface: Surface,
+    (session, surface): (SessionId, Surface),
     run: &RunControl,
     cx: &Context<Panel>,
     panel: &Panel,
@@ -277,6 +282,10 @@ pub(super) fn waiting(
         .missing_device(surface)
         .map(|missing| say::again(missing).into_owned());
     let runs_here = !run.is_running() && missing.is_none();
+    let offer = || offer_to_run(run, panel, session, cx);
+    if let Some(offer) = runs_here.then(offer).flatten() {
+        return offer;
+    }
     let help = match missing {
         Some(missing) => Some(
             div()

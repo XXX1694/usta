@@ -123,9 +123,10 @@ impl Bar {
             Side::Right => None,
         };
         let scope = scope.unwrap_or_else(|| OF_THE_MACHINE.to_owned());
-        let after_the_feather = match run.sign {
-            Some(Sign::Feather) => release::words(cx),
-            _ => 1.0,
+        let has_a_feather = |run: &Run| run.sign == Some(Sign::Feather);
+        let after_the_feather = match drawn.cell.runs.iter().any(has_a_feather) {
+            true => release::words(cx),
+            false => 1.0,
         };
         let told = (!run.text.is_empty()).then(|| {
             words(run, &format!("{scope}-{at}"), drawn.cell.what, ink).opacity(after_the_feather)

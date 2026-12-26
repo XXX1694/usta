@@ -1,9 +1,10 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use ade_core::{
     Cause, PlanSeen, PlanWindow, ProjectId, QueueReason, QueueRules, QueueStep, QueuedTask,
-    TaskAfter, TaskPlace,
+    SessionId, TaskAfter, TaskPlace, TaskSession, began_its_copy,
 };
 use chrono::{DateTime, TimeDelta, Utc};
 
@@ -22,6 +23,7 @@ pub(crate) struct Ground<'a> {
     pub(crate) busy: &'a HashSet<PathBuf>,
     pub(crate) roots: &'a HashMap<ProjectId, PathBuf>,
     pub(crate) copies: &'a HashMap<ProjectId, usize>,
+    pub(crate) sessions: &'a HashMap<SessionId, Arc<TaskSession>>,
     pub(crate) free_space: Option<u64>,
     pub(crate) battery_is_low: bool,
     pub(crate) is_offline: bool,
@@ -93,26 +95,46 @@ impl Ground<'_> {
         }
     }
 
-    fn is_the_folder_busy(&self, task: &QueuedTask) -> bool {
-        let Some(root) = self.roots.get(&task.project_id) else {
-            return false;
-        };
-        let is_there = |other: &&QueuedTask| {
-            other.id != task.id
-                && other.project_id == task.project_id
-                && other.place == TaskPlace::Main
-        };
-        let mut there = self.tasks.iter().filter(is_there);
-        self.busy.contains(root) || there.any(|other| other.step.holds_its_folder())
+    fn shares_its_folder(&self, task: &QueuedTask, other: &QueuedTask) -> bool {
+        let one = began_its_copy(task, self.tasks);
+        let two = began_its_copy(other, self.tasks);
+        let are_in_the_main = one.place == TaskPlace::Main && two.place == TaskPlace::Main;
+        one.id == two.id || are_in_the_main && one.project_id == two.project_id
+    }
+
+    fn neighbours<'b>(&'b self, task: &'b QueuedTask) -> impl Iterator<Item = &'b QueuedTask> {
+        let others = self.tasks.iter().filter(move |other| other.id != task.id);
+        others.filter(move |other| self.shares_its_folder(task, other))
+    }
+
+    fn is_held_by_a_task(&self, task: &QueuedTask) -> bool {
+        self.neighbours(task).any(|other| {
+            let is_its_owner = task.place == TaskPlace::SameCopy(other.id);
+            other.step.holds_its_folder() || is_its_owner && !other.step.is_over()
+        })
+    }
+
+    fn is_held_by_the_person(&self, task: &QueuedTask) -> bool {
+        let there = self.neighbours(task);
+        let sessions = there.filter_map(|other| self.sessions.get(&other.session_id?));
+        let mut folders = sessions.map(|session| &session.project_root);
+        let is_in_the_main = began_its_copy(task, self.tasks).place == TaskPlace::Main;
+        let root = self.roots.get(&task.project_id);
+        let root = root.filter(|_| is_in_the_main);
+        root.is_some_and(|root| self.busy.contains(root))
+            || folders.any(|folder| self.busy.contains(folder))
     }
 
     fn room_of(&self, task: &QueuedTask) -> Option<QueueReason> {
         let copies = self.copies.get(&task.project_id).copied();
         match task.place {
-            TaskPlace::Main => self
-                .is_the_folder_busy(task)
-                .then_some(QueueReason::FolderBusy),
-            TaskPlace::SameCopy(_) => None,
+            TaskPlace::SameCopy(owner) if self.is_held_by_a_task(task) => {
+                Some(QueueReason::AfterTask(owner))
+            }
+            TaskPlace::Main | TaskPlace::SameCopy(_) => {
+                let is_busy = self.is_held_by_a_task(task) || self.is_held_by_the_person(task);
+                is_busy.then_some(QueueReason::FolderBusy)
+            }
             TaskPlace::NewCopy => {
                 let is_full = copies.unwrap_or_default() >= MOST_COPIES;
                 let is_tight = self.free_space.is_some_and(|free| free < LEAST_SPACE);

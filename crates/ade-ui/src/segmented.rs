@@ -15,6 +15,7 @@ use crate::tokens::{Type, face, inner_ring, radius, size, space, toc::HOVERED};
 
 pub struct Segment {
     label: SharedString,
+    shorter: Option<SharedString>,
     count: Option<(usize, Hsla)>,
     missing: Option<&'static str>,
     signs: Vec<Sign>,
@@ -25,11 +26,17 @@ impl Segment {
     pub fn new(label: impl Into<SharedString>) -> Self {
         Self {
             label: label.into(),
+            shorter: None,
             count: None,
             missing: None,
             signs: Vec::new(),
             about: SharedString::default(),
         }
+    }
+
+    pub fn or_shorter(mut self, label: impl Into<SharedString>) -> Self {
+        self.shorter = Some(label.into());
+        self
     }
 
     pub fn counted(mut self, count: usize, color: Hsla) -> Self {
@@ -117,6 +124,12 @@ pub fn segmented_within(
     };
     if !fits(&segments, pad) {
         segments.iter_mut().for_each(|segment| segment.count = None);
+    }
+    if !fits(&segments, pad) {
+        for segment in &mut segments {
+            let shorter = segment.shorter.take();
+            segment.label = shorter.unwrap_or_else(|| segment.label.clone());
+        }
     }
     track(id, segments, selected, Spread::Content(pad), pick, cx).flex_none()
 }

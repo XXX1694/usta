@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use ade_core::{AgentStatus, BusEvent, BusRecv, Evidence, Proof, SessionId, TaskSession, time};
 use ade_words::{Tongue, tongue};
+use chrono::{DateTime, Utc};
 use gpui_kit::{AppContext as _, Context};
 
 use super::{Cockpit, GitView};
@@ -18,7 +19,21 @@ struct Known {
 }
 
 #[derive(Default)]
-pub(super) struct Proofs(HashMap<SessionId, Known>);
+pub(super) struct Proofs {
+    known: HashMap<SessionId, Known>,
+    saved: HashMap<SessionId, DateTime<Utc>>,
+}
+
+impl Proofs {
+    fn takes(&mut self, mut proof: Arc<Proof>) {
+        let session = proof.session_id;
+        let saved = self.saved.get(&session).copied();
+        if let Some(at) = saved.filter(|at| Some(*at) > proof.changed_at) {
+            Arc::make_mut(&mut proof).may_have_changed(at);
+        }
+        self.known.insert(session, Known::new(proof));
+    }
+}
 
 impl Known {
     fn new(proof: Arc<Proof>) -> Self {
@@ -26,11 +41,6 @@ impl Known {
             proof,
             judged: RefCell::default(),
         }
-    }
-
-    fn ages(&mut self) {
-        Arc::make_mut(&mut self.proof).may_have_changed(time::now());
-        self.judged = RefCell::default();
     }
 
     fn judged(&self) -> Option<Rc<Judged>> {
@@ -56,7 +66,7 @@ fn is_busy(session: &TaskSession) -> bool {
 
 impl Cockpit {
     fn known_proof(&self, session: &TaskSession) -> Option<&Known> {
-        let known = self.proofs.0.get(&session.id)?;
+        let known = self.proofs.known.get(&session.id)?;
         if is_busy(session) {
             return None;
         }
@@ -75,12 +85,14 @@ impl Cockpit {
     }
 
     pub(crate) fn pass_holds(&self, session: &TaskSession) -> bool {
-        let Some(Known { proof, .. }) = self.proofs.0.get(&session.id) else {
+        let Some(Known { proof, .. }) = self.proofs.known.get(&session.id) else {
             return true;
         };
         let timeline = self.state.timeline(session.id);
+        let saved = self.proofs.saved.get(&session.id).copied();
+        let since = saved.map_or(proof.ended_at, |saved| saved.max(proof.ended_at));
         proof.checks_of_the_project_hold()
-            || timeline.is_some_and(|told| signal::has_passed_since(told, proof.ended_at))
+            || timeline.is_some_and(|told| signal::has_passed_since(told, since))
     }
 
     pub(crate) fn a_person_saved(&mut self, files: &[PathBuf], cx: &mut Context<Self>) {
@@ -91,8 +103,9 @@ impl Cockpit {
         let beside = self.state.sessions().iter().filter(is_beside);
         let beside: Vec<SessionId> = beside.map(|session| session.id).collect();
         for session in beside {
-            if let Some(known) = self.proofs.0.get_mut(&session) {
-                known.ages();
+            self.proofs.saved.insert(session, time::now());
+            if let Some(known) = self.proofs.known.remove(&session) {
+                self.proofs.takes(known.proof);
             }
         }
         cx.notify();
@@ -118,11 +131,11 @@ impl Cockpit {
         for message in batch {
             match message {
                 BusRecv::Event(BusEvent::Proof(proof)) => {
-                    let known = Known::new(Arc::clone(proof));
-                    self.proofs.0.insert(proof.session_id, known);
+                    self.proofs.takes(Arc::clone(proof));
                 }
                 BusRecv::Event(BusEvent::SessionDeleted(id)) => {
-                    self.proofs.0.remove(id);
+                    self.proofs.known.remove(id);
+                    self.proofs.saved.remove(id);
                 }
                 _ => {}
             }
@@ -176,13 +189,13 @@ impl Cockpit {
 
     fn takes_proofs(&mut self, read: Vec<Arc<Proof>>, cx: &mut Context<Self>) {
         for proof in read {
-            let known = self.proofs.0.get(&proof.session_id);
+            let known = self.proofs.known.get(&proof.session_id);
             let age = |proof: &Proof| (proof.began_at, proof.changed_at);
             let is_older = known.is_some_and(|known| age(&proof) < age(&known.proof));
             if is_older || known.is_some_and(|known| known.proof == proof) {
                 continue;
             }
-            self.proofs.0.insert(proof.session_id, Known::new(proof));
+            self.proofs.takes(proof);
             cx.notify();
         }
     }

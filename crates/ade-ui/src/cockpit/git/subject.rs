@@ -1,11 +1,11 @@
-use ade_core::{RowKind, SessionId, TaskSession, TimelineItem, TraceEvent, TracePayload};
+use ade_core::{RowKind, SessionId, TaskSession, TimelineItem, TraceEvent, TracePayload, enclosed};
 
 use super::GitView;
-use super::stays_here::stays_here;
+use super::stays_here::{names_a_sign_in, stays_here};
 use crate::cockpit::Cockpit;
 use crate::cockpit::state::rests;
 
-const LONGEST: usize = 60;
+const LONGEST: usize = 72;
 const FEWEST_WORDS: usize = 2;
 const SMALL_WORD: usize = 3;
 const CUT: char = '…';
@@ -46,6 +46,28 @@ const FAILURES: [&str; 6] = [
     "exception",
     "traceback",
 ];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CommitWords {
+    pub subject: String,
+    pub request: Option<String>,
+}
+
+impl CommitWords {
+    pub(crate) fn with_the_request(&self, written: Option<&str>) -> Option<String> {
+        let request = self.request.as_deref()?;
+        let line = written.unwrap_or(&self.subject);
+        if line.contains('\n') {
+            return None;
+        }
+        let (first, rest) = request.split_once('\n').unwrap_or((request, ""));
+        let under = match first.trim_end_matches(ENDS) == line {
+            true => rest.trim_start(),
+            false => request,
+        };
+        Some(format!("{line}\n\n{under}"))
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Named {
@@ -129,6 +151,23 @@ fn shortened(words: &[&str]) -> Option<String> {
     (kept >= FEWEST_WORDS).then(|| line.trim_end_matches(ENDS).to_owned())
 }
 
+fn whole(asked: &str) -> Option<String> {
+    let Named::Task(subject) = named(asked) else {
+        return None;
+    };
+    let lines = enclosed::opened(asked).words.lines();
+    let lines: Vec<&str> = lines
+        .map(|line| without_what_is_beside(line).trim_end())
+        .collect();
+    let words = |text: &str| text.split_whitespace().count();
+    let all: usize = lines.iter().map(|line| words(line)).sum();
+    let is_private = |line: &&str| stays_here(line) || names_a_sign_in(line);
+    if all <= words(&subject) || lines.iter().any(is_private) {
+        return None;
+    }
+    Some(lines.join("\n").trim().to_owned())
+}
+
 fn text_of(prompt: &TraceEvent) -> &str {
     match &prompt.payload {
         TracePayload::Text { text } => text,
@@ -149,7 +188,7 @@ impl Cockpit {
         git.is_some_and(|git| git.has_a_commit())
     }
 
-    pub fn commit_subject(&self, session: &TaskSession) -> Option<String> {
+    fn turn_to_commit(&self, session: &TaskSession) -> Option<Turn<'_>> {
         let git = self.git_of(session)?;
         let committed = git.snapshot.committed_at;
         let is_of_one_task = rests(session.agent_status) && self.worked_alone(session, git);
@@ -157,15 +196,25 @@ impl Cockpit {
             return None;
         }
         let items = self.state.timeline(session.id)?.items();
-        let turns = turns_since(items, committed);
-        let turn = turns.iter().find(|turn| turn.edits).or(turns.last())?;
+        let mut turns = turns_since(items, committed);
+        let edited = turns.iter().position(|turn| turn.edits);
+        let at = edited.or(turns.len().checked_sub(1))?;
+        Some(turns.swap_remove(at))
+    }
+
+    pub(in crate::cockpit) fn commit_words(&self, session: &TaskSession) -> Option<CommitWords> {
+        let turn = self.turn_to_commit(session)?;
         let task = turn.task.as_ref()?;
         let is_own = session.given_title.is_none() && turn.asked == session.prompt;
         let title = Some(&session.title).filter(|title| is_own && !title.ends_with(CUT));
-        match title.map(|title| named(title)) {
-            Some(Named::Task(title)) => Some(title),
-            _ => Some(task.clone()),
-        }
+        let subject = match title.map(|title| named(title)) {
+            Some(Named::Task(title)) => title,
+            _ => task.clone(),
+        };
+        Some(CommitWords {
+            subject,
+            request: whole(turn.asked),
+        })
     }
 
     fn worked_alone(&self, session: &TaskSession, git: &GitView) -> bool {
@@ -227,154 +276,4 @@ fn turns_since(items: &[TimelineItem], committed: Option<i64>) -> Vec<Turn<'_>> 
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-
-    use ade_core::{SessionId, Stage, Timeline, TraceKind};
-    use chrono::DateTime;
-
-    use super::*;
-
-    fn told(kind: TraceKind, said: &str, at: i64) -> Arc<TraceEvent> {
-        let payload = match kind {
-            TraceKind::FileEdit => TracePayload::FileEdit {
-                path: said.to_owned(),
-                added: 1,
-                removed: 0,
-                diff: String::new(),
-            },
-            _ => TracePayload::Text {
-                text: said.to_owned(),
-            },
-        };
-        let mut event = TraceEvent::new(SessionId::new(), Stage::Implementer, "claude", kind, said)
-            .with_payload(payload);
-        event.started_at = DateTime::from_timestamp(at, 0).unwrap();
-        Arc::new(event)
-    }
-
-    fn subject(asked: &str) -> Option<String> {
-        match named(asked) {
-            Named::Task(task) => Some(task),
-            Named::Withheld | Named::Nothing => None,
-        }
-    }
-
-    #[test]
-    fn a_commit_is_named_after_what_was_asked_since_the_last_one() {
-        let timeline = Timeline::from_events([
-            told(TraceKind::Prompt, "Count the items", 10),
-            told(TraceKind::FileEdit, "cart.js", 11),
-            told(TraceKind::Prompt, "What is left to do", 20),
-            told(TraceKind::Prompt, "Add the tax", 30),
-            told(TraceKind::FileEdit, "tax.js", 31),
-        ]);
-        let named = |committed: Option<i64>| {
-            let turns = turns_since(timeline.items(), committed);
-            let edited = turns.into_iter().find(|turn| turn.edits);
-            edited.and_then(|turn| turn.task)
-        };
-        assert_eq!(named(None).as_deref(), Some("Count the items"));
-        assert_eq!(named(Some(15)).as_deref(), Some("Add the tax"));
-        assert_eq!(named(Some(35)), None);
-    }
-
-    #[test]
-    fn a_task_becomes_one_short_line() {
-        for (asked, named) in [
-            ("Fix the cart.", Some("Fix the cart")),
-            (
-                "\n  Make the page dark!\nand the menu",
-                Some("Make the page dark"),
-            ),
-            ("@cart.js:3 rename this", Some("rename this")),
-            (
-                "Посчитай товары в корзине",
-                Some("Посчитай товары в корзине"),
-            ),
-            (
-                "Find every place where the total of the cart is counted twice and repair it",
-                Some("Find every place where the total of the cart is counted"),
-            ),
-            (
-                "Посчитай сумму всех товаров в корзине и покажи её на странице page",
-                Some("Посчитай сумму всех товаров в корзине и покажи"),
-            ),
-            ("yes", None),
-            ("/compact now", None),
-            ("<task-notification> done", None),
-            ("", None),
-        ] {
-            assert_eq!(subject(asked).as_deref(), named, "{asked}");
-        }
-    }
-
-    #[test]
-    fn what_should_stay_on_this_mac_names_no_commit() {
-        for asked in [
-            "Use sk-ant-api03-AbCdEf1234567890 as the key of the shop",
-            "Log in as anna@example.com with password hunter2 and fix it",
-            "Log in with the password hunter2 and fix it",
-            "Войди с паролем hunter2 и почини вход",
-            "Put the token AbCd1234EfGh into the config",
-            "Fix /Users/anna/Secret/app.log and the parser",
-            "Fix the parser of ~/Secret and the log",
-            "Compare it with ../other-shop and repair it",
-            "Open file:///Users/anna/notes and repair it",
-            "Read C:\\Users\\anna\\notes and repair it",
-            "Make it look like https://claude.ai please",
-            "Make it look like client-acme.com please",
-            "Open http://localhost:5173 and repair the menu",
-            "Send the logs to 10.0.12.7 every hour",
-            "Send the logs to db-prod.acme.cloud every hour",
-            "Run it with DB_PASS=qwertyuiop and repair it",
-            "Use qwertyuiopasdfghjklzxcvbnm for the shop",
-            "Call the shop at +7 701 123 45 67 when it breaks",
-            "Make the page \u{202e}dark for everyone",
-            "Make the page \u{7}dark for everyone",
-        ] {
-            assert_eq!(subject(asked), None, "{asked}");
-        }
-    }
-
-    #[test]
-    fn what_names_no_task_names_no_commit() {
-        for asked in [
-            "ok, do it",
-            "да, давай",
-            "Да, так и сделай пожалуйста",
-            "yes please go on",
-            "do it",
-            "error[E0308]: mismatched types",
-            "TypeError: total is not a function",
-            "[Image #1]",
-            "@/Users/anna/Client\\ Acme notes.md fix the typos",
-        ] {
-            assert_eq!(subject(asked), None, "{asked}");
-        }
-    }
-
-    #[test]
-    fn what_was_put_beside_the_words_is_left_out() {
-        for (asked, named) in [
-            (
-                "\"/Users/anna/Client Acme/release notes.md\" fix the typos here",
-                "fix the typos here",
-            ),
-            (
-                "@\"/Users/anna/Client Acme notes.md\" fix the typos here",
-                "fix the typos here",
-            ),
-            (
-                "[Image #1] [Image #2] Make the header like this",
-                "Make the header like this",
-            ),
-            (
-                "@cart.js \"/Users/anna/Client Acme/a b.md\" count the tax",
-                "count the tax",
-            ),
-        ] {
-            assert_eq!(subject(asked).as_deref(), Some(named), "{asked}");
-        }
-    }
-}
+mod tests;

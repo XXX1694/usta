@@ -1,11 +1,12 @@
 [will_collide]
-en = "Will collide with another session"
-ru = "Столкнётся с другой сессией"
+with = ["file"]
+en = "Will collide in {file}"
+ru = "Столкнётся в {file}"
 
 [changes_the_same_lines]
-with = ["title", "file"]
-en = "“{title}” changes the same lines of {file}."
-ru = "«{title}» меняет те же строки в {file}."
+with = ["title"]
+en = "“{title}” changes the same lines."
+ru = "Те же строки меняет «{title}»."
 
 [in_one_file]
 with = ["one", "other", "file", "n: count"]
@@ -37,9 +38,14 @@ with = ["n: count"]
 en = { one = "{n} place", other = "{n} places" }
 ru = { one = "{n} место", few = "{n} места", many = "{n} мест" }
 
+[places_will_collide]
+with = ["n: count"]
+en = { one = "{n} place will collide", other = "{n} places will collide" }
+ru = { one = "{n} место столкнётся", few = "{n} места столкнутся", many = "{n} мест столкнутся" }
+
 [other_places]
-en = "Other places"
-ru = "Разные места"
+en = "other lines"
+ru = "разные строки"
 
 [open_both]
 en = "Open both"
@@ -66,3 +72,33 @@ ru = "«{title}» тоже правит этот файл, места разны
 with = ["title", "n: count"]
 en = { one = "“{title}” edits this file too, {n} place will collide", other = "“{title}” edits this file too, {n} places will collide" }
 ru = { one = "«{title}» тоже правит этот файл, {n} место столкнётся", few = "«{title}» тоже правит этот файл, {n} места столкнутся", many = "«{title}» тоже правит этот файл, {n} мест столкнутся" }
+
+[letter_who]
+with = ["title"]
+en = "“{title}”"
+ru = "«{title}»"
+
+[letter_who_on_a_branch]
+with = ["title", "branch"]
+en = "“{title}”, branch `{branch}`,"
+ru = "«{title}», ветка `{branch}`,"
+
+[letter_and_more]
+with = ["named", "n: count"]
+en = { one = "{named} and {n} more", other = "{named} and {n} more" }
+ru = { one = "{named} и ещё {n}", few = "{named} и ещё {n}", many = "{named} и ещё {n}" }
+
+[letter_of_two_copies]
+with = ["who", "files"]
+en = "Session {who} changes the same lines: {files}. Keep your change there small or put it in another place, and tell me what both sides have to agree on. Do not touch the other worktree."
+ru = "Сессия {who} меняет те же строки: {files}. Держи свою правку там небольшой или вынеси её в другое место и скажи мне, о чём обеим сторонам надо договориться. Чужую рабочую копию не трогай."
+
+[letter_of_one_folder]
+with = ["title"]
+en = "Session “{title}” works in this same folder. Read a file again before you change it, do not undo or overwrite changes that are not yours, and commit only your own files."
+ru = "Сессия «{title}» работает в этой же папке. Перечитывай файл перед правкой, не отменяй и не перезаписывай чужие изменения, коммить только свои файлы."
+
+[letter_both_changed]
+with = ["files"]
+en = "You both changed: {files}."
+ru = "Вы обе правили: {files}."

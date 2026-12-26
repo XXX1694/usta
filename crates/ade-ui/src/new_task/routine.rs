@@ -7,17 +7,30 @@ use gpui_kit::{App, Context, Div, SharedString, div};
 
 use super::{NewTaskForm, Purpose, Start, when};
 use crate::choice::{Hang, Options, choice};
-use crate::folio::{blank, labelled, measure};
+use crate::folio::{blank, measure};
 use crate::ids;
 use crate::queue::routine::on_which_days;
 use crate::tokens::space;
-use crate::trouble::reset_time;
+use crate::trouble::comes_at;
 
 pub(super) const USUAL_HOUR: &str = "09:00";
 
 impl NewTaskForm {
     pub(super) fn is_on_a_schedule(&self) -> bool {
         self.start == Start::Repeats
+    }
+
+    pub(super) fn has_an_hour(&self) -> bool {
+        matches!(self.start, Start::At | Start::Repeats)
+    }
+
+    pub(super) fn has_a_wrong_hour(&self, cx: &App) -> bool {
+        let written = match self.start {
+            Start::At => &self.clock,
+            Start::Repeats => &self.hour,
+            Start::WhenFree | Start::After(_) => return false,
+        };
+        when::clock_in(&written.read(cx).value()).is_none()
     }
 
     fn scheduled(&self, cx: &App) -> Result<RoutineDraft, &'static str> {
@@ -45,7 +58,7 @@ impl NewTaskForm {
         let clock = when::clock_in(&self.hour.read(cx).value())?;
         let now = time::now();
         let next = self.days.next(clock, now, &Local)?;
-        Some(say::queue::first_run(reset_time(next, now)).into())
+        Some(say::queue::first_run(comes_at(next, now)).into())
     }
 
     fn days_and_hour(&self, cx: &Context<Self>) -> [Div; 2] {
@@ -66,6 +79,6 @@ impl NewTaskForm {
     pub(super) fn schedule_row(&self, start: Option<impl IntoElement>, cx: &Context<Self>) -> Div {
         let row = h_flex().w_full().gap(space::S3).children(start);
         let row = row.children(self.days_and_hour(cx));
-        labelled(say::queue::to_start(), row, cx)
+        self.started(row, cx)
     }
 }

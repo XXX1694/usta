@@ -44,6 +44,7 @@ mod prefs;
 mod program;
 mod proof;
 mod proof_told;
+mod proof_writes;
 mod scenes;
 mod serialization;
 mod spoken;

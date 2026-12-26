@@ -281,6 +281,7 @@ pub mod sheet {
     pub const RULE_HANG: Pixels = px(14.);
     pub const ENTRY: Size = at(26.).breathes(24., 30.);
     pub const ANNOTATED: Size = at(620.);
+    pub const SIGN: Pixels = px(20.);
     pub const LANE: Size = at(34.);
     pub const LANE_GAP: Pixels = px(18.);
     pub const LANE_EDGE: Pixels = px(4.);

@@ -76,6 +76,23 @@ pub struct Proof {
     place: Place,
 }
 
+pub fn leaves_the_proof_as_it_was(command: &TraceEvent) -> bool {
+    let TracePayload::Command {
+        command,
+        exit_code,
+        output,
+    } = &command.payload
+    else {
+        return false;
+    };
+    if output == REFUSED {
+        return true;
+    }
+    let has_passed = *exit_code == Some(0);
+    let reading = ran::read(command, Some(has_passed), &Place::default());
+    !reading.may_change && (has_passed || reading.checks.is_empty())
+}
+
 fn short(text: &str) -> String {
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
     if line.chars().count() <= LINE {
@@ -201,6 +218,22 @@ impl Proof {
 
     fn is_outdated(&self, at: DateTime<Utc>) -> bool {
         self.changed_at.is_some_and(|changed| at < changed)
+    }
+
+    pub fn is_written_by_its_checks(
+        &self,
+        at: DateTime<Utc>,
+        came_at: Option<DateTime<Utc>>,
+    ) -> bool {
+        let is_fresh = |check: &&ProvenCheck| !check.is_outdated && !check.is_from_earlier;
+        let fresh = || self.checks.iter().filter(is_fresh);
+        let began = fresh().map(|check| check.started_at).min();
+        let is_new = came_at
+            .zip(began)
+            .is_some_and(|(came, began)| began <= came);
+        let ran_then = |check: &&ProvenCheck| check.started_at <= at && at <= check.at;
+        let mut then = fresh().filter(ran_then);
+        !self.shared && then.any(|check| is_new || check.may_write())
     }
 
     pub fn may_have_changed(&mut self, at: DateTime<Utc>) {

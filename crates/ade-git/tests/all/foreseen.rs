@@ -5,6 +5,7 @@ use std::os::unix::fs::PermissionsExt as _;
 
 use ade_core::{Foreseen, Mine, Moment, Stays};
 use ade_git::{Checkpoints, GitError};
+use chrono::{TimeDelta, Utc};
 
 use crate::support::{Repo, git};
 
@@ -230,4 +231,22 @@ fn a_folder_without_points_keeps_no_notes() {
     let repo = shop();
     Checkpoints::are_saved_by_hand(&repo.root, &[repo.path("old.rs")]).unwrap();
     assert!(!repo.root.join(".git/usta").exists());
+}
+
+#[test]
+fn the_last_save_by_hand_is_known_for_each_folder_of_a_repository() {
+    let repo = shop();
+    repo.write("api/total.rs", "one\n");
+    kept(&repo).take("Add coupons").unwrap();
+    let before = Utc::now() - TimeDelta::seconds(1);
+    let last = |folder: &str, since| {
+        let folder = repo.path(folder);
+        kept(&repo).last_saved_by_hand(&folder, since).unwrap()
+    };
+    assert_eq!(last("", before), None);
+    Checkpoints::are_saved_by_hand(&repo.root, &[repo.path("cart.rs")]).unwrap();
+    let saved = last("", before).unwrap();
+    assert!(saved > before);
+    assert_eq!(last("", saved), None, "nothing after it");
+    assert_eq!(last("api", before), None, "another folder");
 }

@@ -1,3 +1,4 @@
+mod ours;
 mod stays_here;
 mod subject;
 mod view;
@@ -11,6 +12,7 @@ use ade_git::{FolderCommand, GitError, Watch};
 use gpui_kit::{AppContext as _, Context, Task};
 use tokio::sync::mpsc::unbounded_channel;
 
+pub use self::subject::CommitWords;
 pub use self::view::{GitView, Review};
 use super::slots::Standing;
 use super::{Change, Cockpit};
@@ -30,6 +32,7 @@ pub(super) struct Tracked {
 #[derive(Default)]
 pub(super) struct Gits {
     pub(super) roots: HashMap<PathBuf, Tracked>,
+    ours: HashSet<PathBuf>,
 }
 
 impl Cockpit {
@@ -158,6 +161,11 @@ impl Cockpit {
         (session.is_active() || self.is_in_use(session.id)) && !self.left_its_worktree(session)
     }
 
+    fn has_its_own_changes(&self, session: &TaskSession) -> bool {
+        let is_looked_at = || session.slot.is_some() || self.is_in_use(session.id);
+        session.is_active() || session.was_let_go() && is_looked_at()
+    }
+
     pub(super) fn track(&mut self, root: PathBuf, cx: &mut Context<Self>) {
         let (changed, mut changes) = unbounded_channel::<()>();
         let folder = root.clone();
@@ -268,6 +276,7 @@ impl Cockpit {
                     tracked.view = Some(Arc::new(view));
                     cx.notify();
                     self.read_the_proofs(root, cx);
+                    self.looks_who_wrote_the_config(root, cx);
                 }
                 if grew {
                     self.files_were_added(root, cx);
@@ -372,7 +381,7 @@ impl Cockpit {
             .state
             .sessions()
             .iter()
-            .filter(|session| session.project_root == root && session.is_active())
+            .filter(|session| session.project_root == root && self.has_its_own_changes(session))
             .filter(|session| !self.left_its_worktree(session))
             .map(|session| session.id)
             .collect();

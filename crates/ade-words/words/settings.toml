@@ -365,9 +365,17 @@ ru = "Новые версии"
 en = "Look for new versions"
 ru = "Проверять новые версии"
 
+[updates_itself]
+en = "Download and install by itself"
+ru = "Скачивать и ставить самой"
+
+[installs_at_a_quit]
+en = "Installs when you quit, if nobody works then"
+ru = "Ставит при выходе, если никто не работает"
+
 [asks_github]
-en = "Asks GitHub once a day, sends nothing about you"
-ru = "Раз в день спрашивает GitHub, о вас ничего не сообщает"
+en = "Asks GitHub at a start and every 4 hours"
+ru = "Спрашивает GitHub при запуске и каждые 4 часа"
 
 [log]
 en = "Log"

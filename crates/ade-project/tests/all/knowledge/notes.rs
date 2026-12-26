@@ -52,7 +52,13 @@ fn notes_are_told_with_their_kind_and_whether_claude_finds_them() {
         ["Write the test.", "Then the code.", "Then rest."]
     );
     assert!(first.is_in_the_index);
-    assert!(!told(&memory, "alone").is_in_the_index);
+    assert_eq!(memory.line_for(first), None);
+    let alone = told(&memory, "alone");
+    assert!(!alone.is_in_the_index);
+    assert_eq!(
+        memory.line_for(alone).as_deref(),
+        Some("- [alone](alone.md): About alone")
+    );
     let lost: Vec<(usize, &str)> = memory
         .lost
         .iter()

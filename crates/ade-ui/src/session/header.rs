@@ -1,4 +1,4 @@
-use ade_core::{AgentStatus, GateStatus, Project, TaskSession, Tone as Proven, time};
+use ade_core::{AgentKind, AgentStatus, GateStatus, Project, TaskSession, Tone as Proven, time};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -16,7 +16,7 @@ use crate::figures::quiet_stat;
 use crate::forge::PrMood;
 use crate::ids;
 use crate::phone;
-use crate::status::{Tone, status_label};
+use crate::status::{Tone, name_of, status_label};
 use crate::theme::layout;
 use crate::tokens::{Type, sheet, size, space};
 use crate::variants::strip;
@@ -53,7 +53,7 @@ impl SessionView {
         let place = place(session, project);
         let status = match session.waits_for_time(time::now()) {
             true => AgentStatus::Idle,
-            false => session.agent_status,
+            false => session.rests_as(),
         };
         let is_alone = !view.sidebar_shown() && !bar::is_shown(view, cx);
         let status = match status == AgentStatus::ReadyForReview && has_fallen(session, view) {
@@ -172,7 +172,7 @@ fn tells(status: AgentStatus) -> bool {
 fn place(session: &TaskSession, project: Option<&Project>) -> String {
     joined([
         project.map(|project| project.name.clone()),
-        None,
+        other_agent(session),
         session.slot.map(say::session::worktree),
     ])
 }
@@ -180,12 +180,18 @@ fn place(session: &TaskSession, project: Option<&Project>) -> String {
 pub(super) fn whole_place(session: &TaskSession, project: Option<&Project>) -> String {
     joined([
         project.map(|project| project.name.clone()),
+        other_agent(session),
         session.branch.clone(),
         session.slot.map(say::session::worktree),
     ])
 }
 
-fn joined(parts: [Option<String>; 3]) -> String {
+fn other_agent(session: &TaskSession) -> Option<String> {
+    let is_another = session.agent != AgentKind::Claude;
+    is_another.then(|| name_of(session).to_owned())
+}
+
+fn joined<const MANY: usize>(parts: [Option<String>; MANY]) -> String {
     let parts: Vec<String> = parts.into_iter().flatten().collect();
     parts.join(" · ")
 }
@@ -205,4 +211,22 @@ fn status_sign(status: AgentStatus, sign: impl IntoElement) -> impl IntoElement 
         .child(sign)
         .tooltip(move |window, cx| Tooltip::new(label).build(window, cx))
         .test_support()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn another_agent_is_named_before_what_a_narrow_head_cuts() {
+        let mut session = TaskSession::new("Split", "Split it", "/work/harbor");
+        let project = Project::new("harbor", "/work/harbor");
+        session.slot = Some(3);
+        assert_eq!(place(&session, Some(&project)), "harbor · worktree 3");
+        session.agent = AgentKind::Codex;
+        assert_eq!(
+            place(&session, Some(&project)),
+            "harbor · Codex · worktree 3"
+        );
+    }
 }

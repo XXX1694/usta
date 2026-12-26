@@ -1,5 +1,7 @@
 mod face;
+mod going;
 mod kinds;
+mod label;
 mod line;
 mod taking;
 mod walk;
@@ -13,7 +15,7 @@ use ade_devices::live::{Area, Live, Picture, Place};
 use ade_devices::{Part, Sketch};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, Point, SharedString, Task, Window,
+    Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, SharedString, Task, Window,
 };
 use tokio::sync::watch;
 
@@ -24,7 +26,9 @@ use crate::motion::{now, opened};
 use crate::shortcuts::FocusComposer;
 use crate::tokens::cursor::pointing as shape;
 
-pub(crate) use self::kinds::{kind_of, name_of_an_element};
+use self::going::Going;
+pub(crate) use self::going::TakesOff;
+pub(crate) use self::kinds::{kind_of, name_and_kind_of_an_element, name_of_an_element};
 use self::taking::Taking;
 
 pub type Reader = Arc<dyn Fn() -> Result<Sketch, String> + Send + Sync>;
@@ -63,10 +67,11 @@ pub struct Pointing {
     framed: Option<Framed>,
     clicked: Option<Place>,
     taking: Option<Taking>,
+    going: Option<Going>,
     has_moved: bool,
     trouble: Option<SharedString>,
     reading: Option<Task<()>>,
-    origin: Rc<Cell<Option<Point<Pixels>>>>,
+    room: Rc<Cell<Option<Bounds<Pixels>>>>,
 }
 
 impl Pointing {
@@ -99,10 +104,11 @@ impl Pointing {
             framed: None,
             clicked: None,
             taking: None,
+            going: None,
             has_moved: false,
             trouble: None,
             reading: None,
-            origin: Rc::default(),
+            room: Rc::default(),
         }
     }
 
@@ -123,15 +129,21 @@ impl Pointing {
             return;
         }
         self.is_on = true;
+        self.going = None;
         self.focus.focus(window, cx);
         self.read_after(Duration::ZERO, cx);
         cx.notify();
     }
 
     pub fn ends(&mut self, cx: &mut Context<Self>) {
+        self.ends_with(None, cx);
+    }
+
+    fn ends_with(&mut self, flight: Option<TakesOff>, cx: &mut Context<Self>) {
         if !std::mem::take(&mut self.is_on) {
             return;
         }
+        self.goes_dark(flight, cx);
         self.sketch = None;
         self.looked_like = None;
         self.framed = None;

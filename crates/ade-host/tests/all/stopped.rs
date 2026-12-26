@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 
 use ade_core::{
     AfterRule, AgentKind, AgentStatus, BusEvent, QueueDo, QueueDraft, QueueReason, QueueStep,
-    QueueTaskId, QueuedTask, SessionChange, SessionId, Store, TaskAfter, TaskCheck, TerminalId,
-    time,
+    QueueTaskId, QueuedTask, SessionChange, SessionId, Store, TaskAfter, TaskCheck, TaskSession,
+    TerminalId, VariantGroup, VariantsDo, time,
 };
 use ade_host::Letters;
 use ade_host::launch::From;
@@ -15,12 +15,13 @@ use ade_words::Told;
 use chrono::TimeDelta;
 
 use crate::own_process::ran_in_its_own_process;
+use crate::variants::{folder_of, is_judged, steps, ways};
 use crate::window::PATIENCE;
 use crate::yard::{Yard, outfit};
 
 const A_FEW_ROUNDS: Duration = Duration::from_secs(5);
 
-async fn comes(what: &str, is_so: impl Fn() -> bool) {
+pub async fn comes(what: &str, is_so: impl Fn() -> bool) {
     let begun = Instant::now();
     while !is_so() {
         assert!(begun.elapsed() < PATIENCE, "{what}");
@@ -55,7 +56,23 @@ impl Yard {
         self.window.says(ToHost::Input(terminal, typed)).await;
     }
 
-    async fn begins_anew(self) -> Self {
+    pub async fn opens_the_chat_of(&mut self, session: &TaskSession) -> TerminalId {
+        let before = self.read("started").lines().count();
+        let conversation = session.agent_session.clone().unwrap();
+        let kit = outfit(self.house.folder.path()).kit;
+        let options = SpawnOptions::new(kit.resumes(session, &conversation).unwrap())
+            .in_directory(&session.project_root)
+            .with_env(ade_bridge::SESSION_VARIABLE, session.id.to_string());
+        let about = From::Agent(AgentKind::Claude, Some(conversation)).about(&options);
+        let agent = TerminalId::new();
+        let spawn = Spawn::of(agent, Some(session.id), &options).about(about);
+        self.window.says(ToHost::Spawn(spawn)).await;
+        let agents = || self.read("started").lines().count();
+        comes("the agent of the window", || agents() == before + 1).await;
+        agent
+    }
+
+    pub async fn begins_anew(self) -> Self {
         let shop = self.shop.clone();
         drop(self.window);
         let folder = self.house.stops().await;
@@ -110,6 +127,36 @@ async fn a_question_closed_in_the_terminal_is_no_end_either() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_stop_beside_a_helper_stays_a_stop_when_the_helper_has_reported() {
+    let mut yard = Yard::opens().await;
+    let first = yard.adds(yard.draft("one delegates")).await;
+    let after = QueueDraft {
+        after: TaskAfter::Task(first, AfterRule::Any),
+        ..yard.draft("two")
+    };
+    let second = yard.adds(after).await;
+    yard.is_in(first, QueueStep::Working).await;
+    let stopped = yard.is_stopped_by_the_person(first).await;
+    fs::write(yard.at("helped"), "").unwrap();
+    comes("the helper to report", || {
+        yard.read("said").contains("Stop is answered")
+    })
+    .await;
+    tokio::time::sleep(A_FEW_ROUNDS).await;
+    let store = Store::open(&yard.at("usta.db")).unwrap();
+    let mut kept = store.queue().unwrap().into_iter();
+    let kept = kept.find(|task| task.id == first).unwrap();
+    assert!(kept.was_interrupted(), "{kept:?}");
+    assert_eq!(yard.read("started").lines().count(), 1, "nobody begins");
+
+    let agent = yard.agent_of(stopped.session_id.unwrap()).await;
+    yard.is_told_by_the_person(agent, "go on with the total")
+        .await;
+    yard.is_in(first, QueueStep::Done).await;
+    yard.is_in(second, QueueStep::Done).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_check_the_person_chose_does_not_fail_because_of_a_stop() {
     let mut yard = Yard::opens().await;
     let draft = QueueDraft {
@@ -123,6 +170,50 @@ async fn a_check_the_person_chose_does_not_fail_because_of_a_stop() {
     yard.is_told_by_the_person(agent, "write the total").await;
     yard.is_in(id, QueueStep::Done).await;
     assert!(yard.steps_of(id).contains(&QueueStep::Checking));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_variant_stopped_in_its_chat_is_over_and_can_be_compared_and_taken() {
+    let mut yard = Yard::opens().await;
+    let draft = ways(&yard, "Fix the total", &["wanders", "two"]);
+    let group = yard.tries(draft).await;
+    let step = |group: &VariantGroup| group.variant(1).unwrap().course.step;
+    let works = |group: &VariantGroup| step(group) == QueueStep::Working;
+    yard.until_ways("the first to work", works).await;
+    fs::write(yard.at("stop"), "").unwrap();
+    let is_over = |group: &VariantGroup| step(group).is_over();
+    let over = yard.until_ways("the first to be over", is_over).await;
+    let first = over.variant(1).unwrap().clone();
+    assert_eq!(first.course.step, QueueStep::Stopped);
+    assert_eq!(first.proof.reason, Some(QueueReason::Person));
+    tokio::time::sleep(A_FEW_ROUNDS).await;
+    let agent = yard.terminal_of(first.session).await;
+    let agent = agent.expect("the person may still write to it");
+    yard.is_told_by_the_person(agent, "it broods").await;
+    comes("the agent to hear it", || {
+        yard.read("heard").contains("it broods")
+    })
+    .await;
+    tokio::time::sleep(A_FEW_ROUNDS).await;
+    let now = yard.terminal_of(first.session).await;
+    assert_eq!(now, Some(agent), "it is at the answer");
+    fs::write(yard.at("let-go"), "").unwrap();
+    let result = folder_of(&yard, first.session).join("result.txt");
+    let is_there = || fs::read_to_string(&result).is_ok_and(|text| text == "it broods\n");
+    comes("the answer", is_there).await;
+    tokio::time::sleep(A_FEW_ROUNDS).await;
+    let now = yard.terminal_of(first.session).await;
+    assert_eq!(now, Some(agent), "there is time to write once more");
+
+    let ready = yard.until_ways("the judgement", is_judged).await;
+    assert_eq!(steps(&ready), [QueueStep::Stopped, QueueStep::Done]);
+    let take = VariantsDo::Take {
+        group: group.id,
+        no: 1,
+    };
+    yard.asks(QueueDo::Variants(take)).await;
+    let is_taken = |group: &VariantGroup| group.chosen == Some(1);
+    yard.until_ways("the first to be taken", is_taken).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -168,17 +259,7 @@ async fn who_was_answered_while_the_queue_stood_still_is_not_started_twice() {
     let told = BusEvent::Change(session.id, Arc::new(comes_back));
     let told = Letters::default().writes(&told).unwrap();
     yard.window.says(told).await;
-    let conversation = session.agent_session.clone().unwrap();
-    let kit = outfit(yard.house.folder.path()).kit;
-    let options = SpawnOptions::new(kit.resumes(&session, &conversation).unwrap())
-        .in_directory(&session.project_root)
-        .with_env(ade_bridge::SESSION_VARIABLE, session.id.to_string());
-    let about = From::Agent(AgentKind::Claude, Some(conversation)).about(&options);
-    let agent = TerminalId::new();
-    let spawn = Spawn::of(agent, Some(session.id), &options).about(about);
-    yard.window.says(ToHost::Spawn(spawn)).await;
-    let agents = || yard.read("started").lines().count();
-    comes("the agent of the window", || agents() == 2).await;
+    let agent = yard.opens_the_chat_of(&session).await;
     yard.is_told_by_the_person(agent, "go on with the total")
         .await;
     let result = session.project_root.join("result.txt");

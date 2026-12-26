@@ -11,6 +11,7 @@ struct Yard {
     plan: Vec<PlanSeen>,
     busy: HashSet<PathBuf>,
     copies: HashMap<ProjectId, usize>,
+    sessions: HashMap<SessionId, Arc<TaskSession>>,
     free_space: Option<u64>,
     battery_is_low: bool,
     is_offline: bool,
@@ -37,6 +38,7 @@ impl Yard {
             plan: vec![seen(PlanWindow::FiveHour, 10, now)],
             busy: HashSet::new(),
             copies: HashMap::new(),
+            sessions: HashMap::new(),
             free_space: Some(LEAST_SPACE),
             battery_is_low: false,
             is_offline: false,
@@ -67,6 +69,7 @@ impl Yard {
             busy: &self.busy,
             roots: &roots,
             copies: &self.copies,
+            sessions: &self.sessions,
             free_space: self.free_space,
             battery_is_low: self.battery_is_low,
             is_offline: self.is_offline,
@@ -138,6 +141,39 @@ fn the_main_folder_takes_one_at_a_time_and_not_beside_a_person() {
     yard.busy.clear();
     yard.puts(QueueStep::Asked, main);
     assert_eq!(yard.looks(main), Look::Waits(QueueReason::FolderBusy));
+}
+
+#[test]
+fn a_copy_takes_one_at_a_time_and_not_beside_a_person() {
+    let mut yard = Yard::quiet();
+    let copy = PathBuf::from("/work/copies/slot-1");
+    let session = TaskSession::new("First", "", &copy);
+    let owner = yard.puts(QueueStep::Done, |task| task.session_id = Some(session.id));
+    yard.sessions.insert(session.id, Arc::new(session));
+    let beside = |rule| {
+        move |task: &mut QueuedTask| {
+            task.place = TaskPlace::SameCopy(owner);
+            task.after = TaskAfter::Task(owner, rule);
+        }
+    };
+    let next = beside(AfterRule::Good);
+    let waits = Look::Waits(QueueReason::AfterTask(owner));
+    assert_eq!(yard.looks(next), Look::Goes);
+    yard.busy.insert(copy.clone());
+    let beside_a_person = Look::Waits(QueueReason::FolderBusy);
+    assert_eq!(yard.looks(next), beside_a_person, "no task is waited for");
+    assert_eq!(yard.looks(plain), Look::Goes, "another copy is free");
+    yard.busy.clear();
+    yard.puts(QueueStep::Asked, next);
+    assert_eq!(yard.looks(next), waits, "another one is there already");
+    yard.busy.insert(copy);
+    assert_eq!(yard.looks(next), waits, "a task is named before a person");
+    yard.busy.clear();
+    yard.tasks[1].step = QueueStep::Failed;
+    assert_eq!(yard.looks(next), Look::Goes);
+    yard.tasks[0].step = QueueStep::Asked;
+    let at_once = |task: &mut QueuedTask| task.place = TaskPlace::SameCopy(owner);
+    assert_eq!(yard.looks(at_once), waits, "it did not end yet");
 }
 
 #[test]

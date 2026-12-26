@@ -3,6 +3,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 use super::beat::{Beat, Request, Role, event_id};
 use super::moves::{Shown, seconds_of, shown};
 use super::opening::opened;
+use super::tongue::in_the_tongue;
 use crate::asked::Asked;
 use crate::bus::BusEvent;
 use crate::demo::script::Step;
@@ -301,12 +302,14 @@ impl Teller {
         (options, about): (&[&str], &[&str]),
         answer: Option<QuestionAnswer>,
     ) {
+        let question = in_the_tongue(question);
+        let all = |told: &[&str]| told.iter().map(|it| in_the_tongue(it).to_owned()).collect();
         let payload = TracePayload::Question {
             request_id: format!("question:{question}"),
             question: question.to_owned(),
-            options: options.iter().map(|option| (*option).to_owned()).collect(),
+            options: all(options),
             answer,
-            about: about.iter().map(|about| (*about).to_owned()).collect(),
+            about: all(about),
             settled: None,
         };
         let event = self

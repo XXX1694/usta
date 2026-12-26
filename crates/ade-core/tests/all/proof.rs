@@ -1,5 +1,6 @@
 use ade_core::{
     GateStatus, Proof, ProvenCheck, SessionId, Stage, TraceEvent, TraceKind, TracePayload,
+    leaves_the_proof_as_it_was,
 };
 use chrono::{DateTime, TimeDelta, Utc};
 
@@ -326,4 +327,22 @@ fn work_of_another_session_in_the_same_folder_is_said() {
     let mut answer = proof(&[]);
     answer.shared = true;
     assert!(answer.is_proven());
+}
+
+#[test]
+fn only_a_command_that_may_write_takes_a_proof_back() {
+    for (run, code, leaves) in [
+        ("ls -la", 0, true),
+        ("ls nowhere", 1, true),
+        ("git log -1 && cat README.md", 0, true),
+        ("cargo test", 0, true),
+        ("cargo test", 101, false),
+        ("sed -i '' s/a/b/ a.rs", 0, false),
+        ("npm install", 0, false),
+        ("cat a.rs > b.rs", 0, false),
+    ] {
+        let event = command(1, run, Some(code));
+        assert_eq!(leaves_the_proof_as_it_was(&event), leaves, "{run} {code}");
+    }
+    assert!(!leaves_the_proof_as_it_was(&edit(1, "a.rs")));
 }

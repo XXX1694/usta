@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use ade_core::{
     BusEvent, DraftRefused, Morning, QueueAsk, QueueDo, QueueReason, QueueRules, QueueStep,
-    QueueTaskId, QueuedTask, Routine, RoutineId, SessionId, TaskAfter,
+    QueueTaskId, QueuedTask, Routine, RoutineId, SessionId, TaskAfter, keep_their_copies,
 };
 use ade_host::Link;
 use ade_host::wire::Outfit;
@@ -80,6 +80,15 @@ impl Queued {
             .filter(|task| task.step == QueueStep::Waiting)
     }
 
+    pub fn goes_on_by_itself(&self) -> usize {
+        let goes_on =
+            |task: &&Arc<QueuedTask>| matches!(task.step, QueueStep::Waiting | QueueStep::Limited);
+        match self.rules.paused {
+            true => 0,
+            false => self.tasks.iter().filter(goes_on).count(),
+        }
+    }
+
     pub(super) fn place_beside(&self, id: QueueTaskId, by: isize) -> Option<Option<QueueTaskId>> {
         let order: Vec<QueueTaskId> = self.waiting().map(|task| task.id).collect();
         let at = order.iter().position(|known| *known == id)?;
@@ -117,8 +126,7 @@ impl Queued {
     }
 
     pub(super) fn keep_their_copies(&self) -> impl Iterator<Item = SessionId> {
-        let held = self.tasks.iter().filter(|task| task.holds_its_copy());
-        held.filter_map(|task| task.session_id)
+        keep_their_copies(&self.tasks).into_iter()
     }
 
     pub(crate) fn hears(&mut self, event: &BusEvent) -> bool {
@@ -146,6 +154,7 @@ pub(super) struct AtTheHost {
     outfit: Option<Outfit>,
     pub(super) leaving: HashMap<QueueTaskId, Task<()>>,
     pub(super) off_the_schedule: HashMap<RoutineId, Leaving>,
+    pub(super) unfolds: bool,
     _prefs: Option<Subscription>,
 }
 
@@ -156,6 +165,7 @@ impl Cockpit {
             outfit: None,
             leaving: HashMap::new(),
             off_the_schedule: HashMap::new(),
+            unfolds: false,
             _prefs: Some(cx.observe_global::<AppPrefs>(Self::gives_the_outfit)),
         };
         self.offer_the_phone();

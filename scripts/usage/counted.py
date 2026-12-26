@@ -1,0 +1,129 @@
+import csv
+from datetime import date, datetime, timedelta, timezone
+
+RELEASE = "usage"
+FILES = {"day.txt": "day", "week.txt": "week", "month.txt": "month", "first.txt": "first"}
+IMAGE = ".dmg"
+FIRST_IMAGE = "v0.9.0-beta.36"
+HEAD = ["time", "name", "count"]
+SHAPE = "%Y-%m-%dT%H:%MZ"
+READ_AFTER = timedelta(hours=1)
+
+
+def version(tag):
+    parts = "".join(letter if letter.isdigit() else " " for letter in tag).split()
+    return [int(part) for part in parts]
+
+
+def is_shown(tag):
+    return version(tag) >= version(FIRST_IMAGE)
+
+
+def read_counts(lines):
+    counts = {}
+    for line in lines:
+        tag, name, count = line.rstrip("\n").split("\t")
+        if tag == RELEASE and name in FILES:
+            counts[FILES[name]] = int(count)
+        elif tag != RELEASE and name.endswith(IMAGE) and is_shown(tag):
+            counts[tag] = counts.get(tag, 0) + int(count)
+    return counts
+
+
+def read_rows(path):
+    if not path.exists():
+        return []
+    with path.open(newline="") as file:
+        return [(row["time"], row["name"], int(row["count"])) for row in csv.DictReader(file)]
+
+
+def read_ours(path):
+    with path.open(newline="") as file:
+        return {row["tag"]: int(row["count"]) for row in csv.DictReader(file)}
+
+
+def write_rows(path, rows):
+    with path.open("w", newline="") as file:
+        table = csv.writer(file, lineterminator="\n")
+        table.writerow(HEAD)
+        table.writerows(rows)
+
+
+def last_counts(rows):
+    return {name: count for _, name, count in rows}
+
+
+def changes(rows, counts, now):
+    known = last_counts(rows)
+    changed = [name for name in counts if known.get(name) != counts[name]]
+    return [(now.strftime(SHAPE), name, counts[name]) for name in changed]
+
+
+def came(rows, wanted):
+    before = 0
+    for time, name, count in rows:
+        if name != wanted:
+            continue
+        read = datetime.strptime(time, SHAPE).replace(tzinfo=timezone.utc)
+        yield read - READ_AFTER, count - before if count >= before else count
+        before = count
+
+
+def since(rows):
+    return min(time for time, _, _ in rows).split("T")[0]
+
+
+def monday(day):
+    return day - timedelta(days=day.weekday())
+
+
+def month(day):
+    return day.replace(day=1)
+
+
+def summed(rows, name, period):
+    sums = {}
+    for when, count in came(rows, name):
+        begins = period(when.date())
+        sums[begins] = sums.get(begins, 0) + count
+    return sums
+
+
+def days(rows, name, today, count):
+    sums = summed(rows, name, lambda day: day)
+    shown = [today - timedelta(days=back) for back in reversed(range(count))]
+    return [(day, sums.get(day, 0)) for day in shown]
+
+
+def weeks(rows, name, today, count):
+    sums = summed(rows, name, monday)
+    shown = [monday(today) - timedelta(weeks=back) for back in reversed(range(count))]
+    return [(week, sums.get(week, 0)) for week in shown]
+
+
+def months(rows, name, today, count):
+    sums = summed(rows, name, month)
+    place = today.year * 12 + today.month - 1
+    numbers = range(place - count + 1, place + 1)
+    shown = [date(number // 12, number % 12 + 1, 1) for number in numbers]
+    return [(begins, sums.get(begins, 0)) for begins in shown]
+
+
+def hours(rows, name, today, count):
+    since = today - timedelta(days=count - 1)
+    sums = [0] * 24
+    for when, added in came(rows, name):
+        if since <= when.date() <= today:
+            sums[when.hour] += added
+    return sums
+
+
+def images(rows, ours):
+    counts = last_counts(rows)
+    tags = [name for name in counts if name not in FILES.values()]
+    return {tag: max(0, counts[tag] - ours.get(tag, 0)) for tag in tags}
+
+
+def taken_away(rows, ours):
+    counts = last_counts(rows)
+    return sum(min(counts[tag], count) for tag, count in ours.items() if tag in counts)

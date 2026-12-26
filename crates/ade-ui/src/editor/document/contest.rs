@@ -12,7 +12,7 @@ use crate::editor::settle::{self, After, Pick, Site};
 use crate::motion::now;
 
 const SETTLED_STANDS: Duration = Duration::from_secs(4);
-const PAUSE: Duration = Duration::from_millis(120);
+pub(super) const PAUSE: Duration = Duration::from_millis(120);
 const NOT_AT_ONCE: Duration = Duration::from_millis(500);
 const MOST_STEPS_BACK: usize = 20;
 

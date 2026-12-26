@@ -5,7 +5,8 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
-use crate::ids::{ProjectId, SessionId};
+use crate::counted::Counted;
+use crate::ids::{EventId, ProjectId, SessionId};
 use crate::prefs::{PrefsError, replace_file};
 
 pub const LAYOUT_FILE: &str = "layout.json";
@@ -67,6 +68,10 @@ pub struct Layout {
     #[serde(deserialize_with = "readable")]
     pub release_seen: Option<String>,
     #[serde(deserialize_with = "readable")]
+    pub release_left: Option<String>,
+    #[serde(deserialize_with = "readable")]
+    pub release_refused: Option<String>,
+    #[serde(deserialize_with = "readable")]
     pub release_folds_at: Option<(f32, f32)>,
     #[serde(deserialize_with = "each_readable")]
     pub release_notes: Vec<String>,
@@ -74,6 +79,10 @@ pub struct Layout {
     pub release_headlines: Vec<String>,
     #[serde(deserialize_with = "readable")]
     pub knows_the_way_up: bool,
+    #[serde(deserialize_with = "readable")]
+    pub counted: Counted,
+    #[serde(deserialize_with = "each_readable")]
+    pub went_on: Vec<EventId>,
     #[serde(deserialize_with = "each_readable")]
     pub in_worktrees: Vec<ProjectId>,
     #[serde(deserialize_with = "each_readable")]

@@ -6,7 +6,8 @@ use super::Heard;
 use super::update::{Shared, Update};
 use crate::{layout_memory, prefs};
 
-const A_DAY: i64 = 24 * 60 * 60;
+const BETWEEN_LOOKS: i64 = 4 * 60 * 60;
+const AFTER_A_RESTART: i64 = 10 * 60;
 
 pub(super) fn known(cx: &App) -> Option<&Update> {
     Some(cx.try_global::<Shared>()?.0.read(cx))
@@ -20,10 +21,15 @@ pub(crate) fn turns(cx: &App) -> bool {
     known(cx).is_some_and(Update::turns)
 }
 
-pub(super) fn is_due(cx: &App) -> bool {
+pub(super) fn is_due(is_a_start: bool, cx: &App) -> bool {
     let asked = layout_memory::current(cx).release_asked_at;
     let now = time::now().timestamp();
-    let is_old = asked.is_none_or(|asked| !(0..A_DAY).contains(&(now - asked)));
+    let rests = if is_a_start {
+        AFTER_A_RESTART
+    } else {
+        BETWEEN_LOOKS
+    };
+    let is_old = asked.is_none_or(|asked| !(0..rests).contains(&(now - asked)));
     prefs::read(cx).look_for_releases && is_old
 }
 
@@ -43,7 +49,10 @@ pub(super) fn note(heard: &Heard, cx: &mut App) {
 }
 
 pub(super) fn newer(cx: &App) -> Option<Release> {
-    let here = known(cx)?.here()?;
+    newer_than(known(cx)?.here()?, cx)
+}
+
+pub(super) fn newer_than(here: &Release, cx: &App) -> Option<Release> {
     let tag = layout_memory::current(cx).release?;
     let there = Release::tagged(&tag)?;
     (prefs::read(cx).look_for_releases && there.is_newer_than(here)).then_some(there)
@@ -61,8 +70,8 @@ pub(super) fn headline(cx: &App) -> Option<String> {
 
 pub(super) fn is_shown(cx: &App) -> bool {
     let Some(own) = known(cx) else { return false };
-    let is_here = own.stage.staged().is_some() || newer(cx).is_some();
-    is_here && own.way().is_some()
+    let is_offered = || newer(cx).is_some_and(|there| !own.is_kept_back(&there, cx));
+    own.way().is_some() && (own.face().staged().is_some() || is_offered())
 }
 
 pub(super) fn shown_release(cx: &App) -> Option<Release> {

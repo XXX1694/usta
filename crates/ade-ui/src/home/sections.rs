@@ -59,6 +59,7 @@ pub(super) enum Place {
     More(Fold),
     QueueTop,
     Task(QueueTaskId),
+    Routines,
     Routine(RoutineId),
     AddTask,
     Over(QueueTaskId, HomeKey),
@@ -75,6 +76,7 @@ pub(super) enum Item {
     More(Fold, Option<usize>),
     QueueTop(QueueTop),
     Task(QueueLine),
+    Routines,
     Routine(RoutineLine),
     AddTask,
     Over(Over, HomeKey),
@@ -92,6 +94,14 @@ impl Unfolded {
 
     pub(super) fn has(&self, key: Fold) -> bool {
         self.0.contains(&key)
+    }
+
+    fn opens(&mut self, keys: impl IntoIterator<Item = Fold>) {
+        for key in keys {
+            if !self.has(key) {
+                self.0.push(key);
+            }
+        }
     }
 
     pub(super) fn turn(&mut self, key: Fold) {
@@ -114,6 +124,7 @@ impl Item {
             | Self::More(..)
             | Self::QueueTop(_)
             | Self::Task(_)
+            | Self::Routines
             | Self::Routine(_)
             | Self::AddTask
             | Self::NightTop(_)
@@ -153,6 +164,7 @@ impl Placed for Item {
             Self::More(key, _) => Place::More(*key),
             Self::QueueTop(_) => Place::QueueTop,
             Self::Task(line) => Place::Task(line.id),
+            Self::Routines => Place::Routines,
             Self::Routine(line) => Place::Routine(line.id),
             Self::AddTask => Place::AddTask,
             Self::Over(over, key) => Place::Over(over.id, *key),
@@ -175,7 +187,7 @@ impl Placed for Item {
             Self::Waiting(waiting) => waiting.height(),
             Self::Collision(piece) => piece.room(),
             Self::Row(_, _, leaf) => height(*leaf),
-            Self::Heading(_) => {
+            Self::Heading(_) | Self::Routines => {
                 home::OVER_A_SECTION + size::META_LINE + home::UNDER_A_SECTION + layout::HAIRLINE
             }
             Self::More(Fold::Night, _) => tokens_night::ROW_NARROW.px(),
@@ -248,7 +260,11 @@ pub(super) fn items(
     window: &mut Window,
     cx: &mut App,
 ) -> Vec<Item> {
-    let unfolded = Unfolded(Unfolded::kept(window, cx).read(cx).0.clone());
+    let kept = Unfolded::kept(window, cx);
+    if cockpit.update(cx, |cockpit, _| cockpit.takes_the_unfolding()) {
+        kept.update(cx, |kept, _| kept.opens([Fold::Queue, Fold::Routines]));
+    }
+    let unfolded = Unfolded(kept.read(cx).0.clone());
     let mut sections = named(entries, columns, window, cx);
     let mut taken = |key: HomeKey| -> Vec<(Entry, SharedString)> {
         let all = std::mem::take(&mut sections).into_iter();

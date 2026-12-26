@@ -1,11 +1,23 @@
 use std::time::Duration;
 
+use ade_core::SessionChange;
 use tokio::time::timeout;
 
 use super::Host;
+use crate::clerk::Errand;
+use crate::launch::is_an_agent;
 use crate::wire::When;
 
 impl Host {
+    pub(super) fn lets_everyone_go(&self) {
+        let seen = self.seats.seen().into_iter();
+        let agents = seen.filter(|it| it.ended.is_none() && is_an_agent(&it.about));
+        for session in agents.filter_map(|it| it.session) {
+            self.clerk
+                .takes(Errand::Settles(session, SessionChange::LetGo));
+        }
+    }
+
     fn has_nobody(&self) -> bool {
         let guests = self.guests.as_ref();
         self.seats.live().is_empty() && guests.is_none_or(|guests| guests.is_empty())

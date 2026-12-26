@@ -156,24 +156,70 @@ fn the_text_of_the_project_is_searched_with_what_is_not_saved(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
-fn nothing_found_leads_into_the_text_and_to_a_new_file(cx: &mut TestAppContext) {
+fn a_word_that_stands_only_in_the_text_is_shown_at_once(cx: &mut TestAppContext) {
     let mut yard = yard(cx, &SHOP);
     yard.writes("README.md", "The harbour is empty.\n");
     yard.seeks("harbour");
-    assert!(yard.finds_nothing(), "no name is like it");
+    assert!(!yard.finds_nothing(), "the line is there");
+    yard.presses("down enter");
+    assert!(!yard.has_a_palette(), "one press goes to the line");
+    assert_eq!(yard.front().as_deref(), Some("README.md"));
+    assert_eq!(yard.chosen(), (1, "harbour".to_owned()));
+    assert!(!yard.path("harbour").exists(), "nothing else is offered");
+}
+
+#[gpui_kit::test]
+fn an_enter_before_the_answer_goes_to_the_line_and_makes_no_file(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.writes("README.md", "The harbour is empty.\n");
+    yard.presses("cmd-p");
+    yard.types("harbour");
     yard.presses("enter");
-    assert!(yard.has_a_palette(), "the word is looked for in the text");
-    live_for(ANSWERED, yard.cx);
+    wait_until(yard.cx, "the file with the word", |cx| {
+        live_for(ANSWERED, cx);
+        !cx.update(|window, cx| window.has_active_dialog(cx))
+    });
     frame(yard.cx);
-    assert!(!yard.finds_nothing());
-    yard.presses("enter");
     assert_eq!(yard.front().as_deref(), Some("README.md"));
 
+    yard.presses("cmd-p");
+    yard.types("lighthouse");
+    yard.presses("enter");
+    live_for(ANSWERED, yard.cx);
+    frame(yard.cx);
+    assert!(yard.has_a_palette() && yard.finds_nothing());
+    assert!(!yard.path("lighthouse.md").exists(), "nobody saw the offer");
+}
+
+#[gpui_kit::test]
+fn a_name_that_is_nowhere_becomes_a_new_file(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
     yard.seeks("lib/basket.dart");
-    yard.presses("down enter");
+    assert!(yard.finds_nothing(), "neither a name nor a line is like it");
+    yard.presses("enter");
     frame(yard.cx);
     assert!(yard.path("lib/basket.dart").is_file());
     assert_eq!(yard.front().as_deref(), Some("basket.dart"));
+}
+
+#[gpui_kit::test]
+fn a_word_that_is_nowhere_makes_no_file_of_itself(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    let there = |yard: &Yard<'_>| fs::read_dir(yard.path("")).unwrap().count();
+    let before = there(&yard);
+    yard.seeks("lighthouse");
+    for words in [None, Some("Mend the lighthouse.")] {
+        if let Some(words) = words {
+            yard.presses("cmd-a");
+            yard.says(words);
+        }
+        assert!(yard.finds_nothing());
+        yard.presses("enter");
+        frame(yard.cx);
+        assert!(yard.has_a_palette(), "Enter has nothing to take");
+    }
+    assert_eq!(there(&yard), before);
+    assert_eq!(yard.front(), None);
 }
 
 #[gpui_kit::test]

@@ -3,7 +3,7 @@ use ade_words as say;
 use chrono::{DateTime, Local, TimeZone, Utc};
 
 use super::acts::Case;
-use super::when::{countdown, until};
+use super::when::{comes, countdown};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Told {
@@ -189,7 +189,7 @@ where
     let time = trouble
         .resets_at
         .zip(trouble.left(now))
-        .map(|(at, left)| say::trouble::resets_at(until(at, now, zone), countdown(left)));
+        .map(|(at, left)| say::trouble::resets_at(comes(at, now, zone), countdown(left)));
     let next = match limit {
         Limit::Model(_) => say::trouble::another_model_may_still(),
         Limit::Spend => say::trouble::raise_it_in_settings(),
@@ -247,9 +247,9 @@ where
     }
     Some(match (&trouble.cause, trouble.resets_at) {
         (Cause::Limit(Limit::Model(model)), Some(at)) => {
-            say::trouble::model_limit_resets(model, until(at, now, zone))
+            say::trouble::model_limit_resets(model, comes(at, now, zone))
         }
-        (Cause::Limit(_), Some(at)) => say::trouble::limit_resets(until(at, now, zone)),
+        (Cause::Limit(_), Some(at)) => say::trouble::limit_resets(comes(at, now, zone)),
         (cause, _) => cause.said(),
     })
 }

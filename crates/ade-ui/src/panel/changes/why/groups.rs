@@ -11,15 +11,23 @@ use crate::fill;
 use crate::ids;
 use crate::panel::Panel;
 use crate::tokens::{Type, space};
+use crate::trouble::GO_ON;
 use crate::widgets::empty_state;
 
 const MOST_FILES: usize = 40;
 
+fn named(note: &str) -> String {
+    match note {
+        GO_ON => say::session::went_on().to_owned(),
+        note => note.to_owned(),
+    }
+}
+
 fn told(reason: &Reason) -> (String, Option<String>) {
     match reason {
-        Reason::Message(message) => (message.note.clone(), Some(hour(message.taken_at))),
-        Reason::Meanwhile(message) => (say::why::meanwhile(&message.note), None),
-        Reason::Person(Some(message)) => (say::why::by_you_after(&message.note), None),
+        Reason::Message(message) => (named(&message.note), Some(hour(message.taken_at))),
+        Reason::Meanwhile(message) => (say::why::meanwhile(named(&message.note)), None),
+        Reason::Person(Some(message)) => (say::why::by_you_after(named(&message.note)), None),
         Reason::Person(None) => (say::why::by_you().to_owned(), None),
         Reason::Before => (say::why::was_here().to_owned(), None),
         Reason::NotKnown => (say::why::others_not_known().to_owned(), None),

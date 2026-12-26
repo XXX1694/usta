@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, GuestWish, SessionId, StoreAsk, TaskSession};
+use ade_core::{AgentStatus, BusEvent, GuestWish, SessionChange, SessionId, StoreAsk, TaskSession};
 use ade_words::{self as say, Told};
 use gpui_kit::{App, AppContext as _, Context};
 
@@ -67,13 +67,23 @@ impl Cockpit {
         if !self.is_running(id, cx) {
             return;
         }
+        self.ends_what_runs_in(id, cx);
+        self.settle_with(id, AgentStatus::Done, Told::EndedInUsta, None, cx);
+        cx.notify();
+    }
+
+    pub(crate) fn lets_go_of_the_agent(&mut self, id: SessionId, cx: &mut Context<Self>) {
+        self.change(id, &SessionChange::LetGo, cx);
+        self.ends_what_runs_in(id, cx);
+        cx.notify();
+    }
+
+    fn ends_what_runs_in(&mut self, id: SessionId, cx: &mut Context<Self>) {
         self.terminals
             .update(cx, |terminals, cx| terminals.forget(id, cx));
         self.wishes(id, GuestWish::Close);
         self.links.forget(id);
         self.release_device(id, cx);
-        self.settle_with(id, AgentStatus::Done, Told::EndedInUsta, None, cx);
-        cx.notify();
     }
 
     pub fn rename_session(&mut self, id: SessionId, typed: &str, cx: &mut Context<Self>) -> bool {

@@ -4,7 +4,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::DropdownMenu as _;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Div, Role, TestSupportExt, Window, div};
+use gpui_kit::{App, Context, Div, Role, SharedString, TestSupportExt, Window, div};
 
 use super::{AfterRule, Check, NewTaskForm, Place, Purpose, Start};
 use crate::choice::{Hang, Options, choice};
@@ -12,6 +12,7 @@ use crate::closed::Part;
 use crate::folio::{blank, labelled, lines, measure, parted};
 use crate::ids;
 use crate::new_session::{Listed, in_one_word};
+use crate::page::hint;
 use crate::tokens::{press, space, width};
 use crate::words::Words as _;
 
@@ -128,7 +129,26 @@ impl NewTaskForm {
             div().flex_none().w(measure::LABEL).child(clock)
         });
         let row = h_flex().w_full().gap(space::S3).child(field);
-        labelled(say::queue::to_start(), row.children(clock), cx)
+        self.started(row.children(clock), cx)
+    }
+
+    pub(super) fn started(&self, row: Div, cx: &Context<Self>) -> Div {
+        let needs = self.has_an_hour().then(|| {
+            let is_wrong = self.has_a_wrong_hour(cx);
+            let bright = is_wrong.then_some(cx.theme().foreground);
+            let told = SharedString::from(match is_wrong {
+                true => say::queue::refused_time(),
+                false => say::queue::lid_and_power(),
+            });
+            hint(told.clone(), cx)
+                .id(ids::NEW_TASK_NEEDS)
+                .role(Role::Status)
+                .aria_label(told)
+                .when_some(bright, |line, bright| line.text_color(bright))
+                .test_support()
+        });
+        let rows = v_flex().w_full().child(row).children(needs);
+        labelled(say::queue::to_start(), rows, cx)
     }
 
     fn place_row(&self, cx: &Context<Self>) -> Div {
@@ -227,7 +247,8 @@ impl NewTaskForm {
             _ if self.is_on_a_schedule() => say::queue::put_on_a_schedule(),
             Purpose::Add | Purpose::Again(..) => say::queue::add_to_the_queue(),
         };
-        let is_off = self.is_sending || self.written(cx).is_empty();
+        let is_unready = self.written(cx).is_empty() || self.has_a_wrong_hour(cx);
+        let is_off = self.is_sending || is_unready;
         let add = Button::new(ids::NEW_TASK_ADD)
             .label(label)
             .commit(is_off, cx)
@@ -263,8 +284,7 @@ impl Render for NewTaskForm {
             .children((!self.is_on_a_schedule()).then(|| self.place_row(cx)))
             .child(self.check_row(cx))
             .child(self.agent_row(cx))
-            .child(self.told(cx))
-            .children(self.added_rows(cx))
+            .children(self.told(cx))
             .test_support()
     }
 }
