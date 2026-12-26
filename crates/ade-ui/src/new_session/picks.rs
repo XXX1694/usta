@@ -67,11 +67,15 @@ impl Picks {
 }
 
 impl NewSessionForm {
-    pub(super) fn offers_issues(&self, cx: &App) -> bool {
+    pub(super) fn has_room_for_issues(&self, cx: &App) -> bool {
         let project = self.project.filter(|_| self.takes_a_task());
         let has_a_server =
             project.is_some_and(|project| self.cockpit.read(cx).server_of(project).is_some());
-        has_a_server && self.issue.is_none() && self.task.read(cx).value().trim().is_empty()
+        has_a_server && self.issue.is_none()
+    }
+
+    pub(super) fn offers_issues(&self, cx: &App) -> bool {
+        self.has_room_for_issues(cx) && self.task.read(cx).value().trim().is_empty()
     }
 
     pub(super) fn show_issues(&mut self, window: &mut Window, cx: &mut Context<Self>) {

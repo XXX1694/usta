@@ -137,7 +137,7 @@ impl Door for Pretend {
         _is_known_here: &dyn Fn(&str) -> bool,
     ) -> Result<Vec<PrId>, Lack> {
         let is_there = match self.0 {
-            Scene::PrForm => false,
+            Scene::PrForm | Scene::PrWayIn => false,
             Scene::Road => self.1.stands_at() >= Place::Checked,
             _ => true,
         };
@@ -179,6 +179,9 @@ impl Door for Pretend {
     }
 
     fn rules(&self, _repo: &Repo) -> Result<Rules, Lack> {
+        if self.0 == Scene::PrWayIn {
+            return Err(Lack::NoSignIn);
+        }
         Ok(Rules {
             ways: vec![Merging::Squash, Merging::Merge],
             usual: Merging::Squash,
@@ -254,5 +257,8 @@ pub(super) fn follow((scene, way): (Scene, Way), cockpit: &mut Cockpit, cx: &mut
         head: Some(HEAD.to_owned()),
         stand,
     }));
+    if matches!(scene, Scene::PrGreen | Scene::PrWayIn) {
+        cockpit.stages_a_commit_sent_nowhere(cx);
+    }
     cockpit.show_panel(PanelTab::Changes, cx);
 }

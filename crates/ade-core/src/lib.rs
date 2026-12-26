@@ -49,6 +49,7 @@ mod shell;
 pub mod shell_steps;
 pub mod spending;
 pub mod spent;
+pub mod stays_here;
 mod still_git;
 pub mod store;
 pub mod strangers;

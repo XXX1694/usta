@@ -13,6 +13,7 @@ use crate::watch::Doors;
 
 const GH: &str = "gh";
 const GLAB: &str = "glab";
+const BREW: &str = "brew";
 const SOON: Duration = Duration::from_secs(20);
 
 type History = Box<dyn Fn(&Path, &str) -> bool + Send + Sync>;
@@ -59,6 +60,14 @@ pub fn program_of(kind: Kind) -> &'static str {
     }
 }
 
+pub fn is_here(kind: Kind) -> bool {
+    find_program(program_of(kind), &[]).is_some()
+}
+
+pub fn can_install_here() -> bool {
+    find_program(BREW, &[]).is_some()
+}
+
 pub fn is_signed_in(repo: &Repo) -> bool {
     let asks = ["auth", "status", "--hostname", &repo.domain];
     let program = find_program(program_of(repo.kind), &[]);
@@ -80,5 +89,9 @@ impl Doors for OnThisMac {
 
     fn is_in_the_history(&self, root: &Path, sha: &str) -> bool {
         (self.history)(root, sha)
+    }
+
+    fn can_install(&self) -> bool {
+        can_install_here()
     }
 }

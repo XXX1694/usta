@@ -13,7 +13,7 @@ use gpui_kit::{AppContext as _, Context};
 
 use crate::closed::Part;
 use crate::cockpit::Cockpit;
-use crate::forge::{Label, quoted};
+use crate::forge::{Label, quoted, to_answer_the_comments, to_fix_the_check};
 
 const NEAR: usize = 12;
 const MOST_COMMENTS: usize = 20;
@@ -103,6 +103,7 @@ impl Cockpit {
             return;
         }
         let shown = self.shown_session();
+        self.looks_for_a_way_in(shown, cx);
         let known = shown.and_then(|session| self.pr_of(session).cloned());
         let read_at = known.as_ref().and_then(|known| known.read_at);
         let seen = known.and_then(|known| known.seen.clone());
@@ -222,11 +223,17 @@ impl Cockpit {
         let Some(log) = log.as_ref().clone() else {
             return false;
         };
-        let label = Label::of_a_check(&pr.id, &pr.head, &check.name, &log.whole.text);
+        let label = Label::of_a_check(&pr.id, &check.name, &log.whole.text);
+        let words = to_fix_the_check(&pr.id, &pr.head, &check.name);
         let of_a_fork = pr
             .from_a_fork
             .then(|| Strangers::place(pr.id.repo.kind.name()));
-        self.give(session, label, Told::Cleaned(log.whole, of_a_fork), cx);
+        self.give(
+            session,
+            (label, words),
+            Told::Cleaned(log.whole, of_a_fork),
+            cx,
+        );
         true
     }
 
@@ -245,13 +252,20 @@ impl Cockpit {
         }
         let one = threads.first().filter(|_| only.is_some());
         let text = quoted(&threads);
+        let words = to_answer_the_comments(&pr.id, one.is_some());
         let label = Label::of_comments(&pr.id, one, &text);
         let others = others_in(&threads);
-        self.give(session, label, Told::AsWritten(text, others), cx);
+        self.give(session, (label, words), Told::AsWritten(text, others), cx);
         true
     }
 
-    fn give(&mut self, session: SessionId, label: Label, told: Told, cx: &mut Context<Self>) {
+    fn give(
+        &mut self,
+        session: SessionId,
+        (label, words): (Label, String),
+        told: Told,
+        cx: &mut Context<Self>,
+    ) {
         let root = self
             .state
             .session(session)
@@ -259,7 +273,7 @@ impl Cockpit {
         let (Some(home), Some(root)) = (self.home(), root) else {
             return;
         };
-        let Label { name, from, words } = label;
+        let Label { name, from } = label;
         let key = (session, name.clone());
         let known = self.forge.talk.given.get(&key).cloned();
         let strangers = match &told {

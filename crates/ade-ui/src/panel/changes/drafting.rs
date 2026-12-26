@@ -15,13 +15,14 @@ use super::footer::quiet;
 use super::road::Road;
 use super::top::{Heading, heading, over_the_heading};
 use crate::choice::{Hang, Options, choice};
-use crate::cockpit::{Cockpit, Drafted, GitAction, PrDeed, holds_a_key, issue_closed_by};
+use crate::cockpit::{Cockpit, Drafted, Drafting, GitAction, PrDeed, holds_a_key, issue_closed_by};
 use crate::folio::{blank, lines};
 use crate::panel::Panel;
+use crate::publish::{self, Sends};
 use crate::theme::layout;
 use crate::tokens::{Type, press, road, space};
 use crate::words::Words as _;
-use crate::{ids, page, publish};
+use crate::{ids, page};
 
 pub(super) struct Form {
     drafted: Drafted,
@@ -71,10 +72,10 @@ impl Panel {
         form.is_shown.then_some(form)
     }
 
-    pub(super) fn draft_a_pr(
+    pub(crate) fn draft_a_pr(
         &mut self,
         session: SessionId,
-        branch: String,
+        sends: Sends,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -90,13 +91,22 @@ impl Panel {
         cx.spawn_in(window, async move |this, cx| {
             let drafted = drafted.await;
             this.update_in(cx, |this, window, cx| match drafted {
-                Some(drafted) => {
-                    let form = Form::new(drafted, window, cx);
+                Drafting::Here(drafted) => {
+                    let form = Form::new(*drafted, window, cx);
                     form.title.focus_handle(cx).focus(window, cx);
                     this.review.forms.insert(session, form);
                     cx.notify();
                 }
-                None => this.open_the_page_instead(session, &branch, window, cx),
+                Drafting::Needs(repo, way) => {
+                    let learns = |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
+                        cockpit.read_the_rules(&repo, true, cx);
+                    };
+                    this.cockpit.update(cx, learns);
+                    this.goes_in(way, repo, window, cx);
+                }
+                Drafting::OnThePage => {
+                    this.open_the_page_instead(session, sends, window, cx);
+                }
             })
             .ok();
         })
@@ -106,14 +116,13 @@ impl Panel {
     fn open_the_page_instead(
         &mut self,
         session: SessionId,
-        branch: &str,
+        sends: Sends,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let panel = cx.weak_entity();
-        let branch = branch.to_owned();
         window.defer(cx, move |window, cx| {
-            publish::confirm(&branch, GitAction::OpenPr, window, cx, move |action, cx| {
+            publish::confirm(&sends, GitAction::OpenPr, window, cx, move |action, cx| {
                 panel
                     .update(cx, |panel, cx| {
                         panel.publish_the_branch(session, action, cx)

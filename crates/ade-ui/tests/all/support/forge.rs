@@ -47,6 +47,7 @@ pub struct Server {
     pub finds: Mutex<bool>,
     pub issues: Mutex<Vec<(Issue, Body)>>,
     pub is_silent: Mutex<bool>,
+    pub shut: Mutex<Option<Lack>>,
 }
 
 impl Server {
@@ -68,6 +69,7 @@ impl Server {
             finds: Mutex::new(true),
             issues: Mutex::default(),
             is_silent: Mutex::default(),
+            shut: Mutex::default(),
         })
     }
 
@@ -176,7 +178,10 @@ pub struct There(pub Arc<Server>);
 
 impl Doors for There {
     fn door(&self, _kind: Kind) -> Result<Arc<dyn Door>, Lack> {
-        Ok(Arc::clone(&self.0) as Arc<dyn Door>)
+        match self.0.shut.lock().unwrap().clone() {
+            Some(lack) => Err(lack),
+            None => Ok(Arc::clone(&self.0) as Arc<dyn Door>),
+        }
     }
 
     fn is_in_the_history(&self, _root: &Path, _sha: &str) -> bool {

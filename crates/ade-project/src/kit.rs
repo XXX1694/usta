@@ -330,7 +330,7 @@ pub fn slug(text: &str) -> String {
     latin_slug(text).unwrap_or_else(|| "prompt".to_owned())
 }
 
-pub(crate) fn latin_slug(text: &str) -> Option<String> {
+pub fn latin_slug(text: &str) -> Option<String> {
     let mut name = String::new();
     for next in text.chars().flat_map(char::to_lowercase) {
         if next.is_ascii_alphanumeric() {
