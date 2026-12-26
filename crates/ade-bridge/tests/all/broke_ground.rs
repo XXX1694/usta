@@ -4,7 +4,7 @@ use std::fs;
 
 use ade_bridge::broke::Finding;
 use ade_core::{Base, Store};
-use ade_services::Bases;
+use ade_services::{Bases, Work};
 
 use crate::broke::{Talk, culprit, seek};
 use crate::script::script;
@@ -99,7 +99,12 @@ async fn the_own_base_of_a_worktree_is_a_file_that_the_search_does_not_reach() {
     let file = Base::File {
         path: "dev.sqlite3".to_owned(),
     };
-    let given = Bases::of(&root, None, vec![file]).gives(&copy, None);
+    let work = Work {
+        holder: "one",
+        after: None,
+        branch: None,
+    };
+    let given = Bases::of(&root, None, vec![file]).gives(&copy, work);
     assert_eq!(given.troubles, []);
     talk.turns(3);
     let (own, seen) = (copy.join("dev.sqlite3"), talk.home.path().join("seen"));
