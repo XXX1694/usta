@@ -36,6 +36,7 @@ impl Live {
             detail: what,
             asked: None,
             decision: Some(PermissionDecision::NotAsked),
+            settled: None,
         });
         bus.publish_trace(row.finished());
     }

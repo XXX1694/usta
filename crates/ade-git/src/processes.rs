@@ -88,6 +88,13 @@ pub(crate) fn folder_of(process: i32) -> Option<PathBuf> {
     Some(PathBuf::from(OsStr::from_bytes(path.to_bytes())))
 }
 
+pub(crate) fn stand_in(folder: &Path) -> bool {
+    let all = all().unwrap_or_default();
+    let others = all.into_iter().filter(|process| !is_git(*process));
+    let mut folders = others.filter_map(folder_of);
+    folders.any(|place| place.starts_with(folder))
+}
+
 pub(crate) fn of_group(leader: u32) -> Vec<i32> {
     let Ok(leader) = i32::try_from(leader) else {
         return Vec::new();

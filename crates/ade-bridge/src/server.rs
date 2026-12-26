@@ -33,6 +33,7 @@ use crate::forwarder::SESSION_HEADER;
 use crate::guards::Guards;
 use crate::key::Key;
 use crate::loaded::LoadedRules;
+use crate::phone::phone_in;
 use crate::status::StatusLine;
 use crate::tools::{Asked, TOOL_USE_HEADER, Tools, as_tool_use};
 use crate::visit::{AskId, Visit};
@@ -50,6 +51,7 @@ pub(crate) struct Looked {
     pub(crate) is_password: bool,
     pub(crate) plan: Option<String>,
     pub(crate) is_refused: bool,
+    pub(crate) may_be_shown: bool,
 }
 
 #[derive(Debug)]
@@ -142,6 +144,7 @@ pub(crate) struct Shared {
     tools: Option<Arc<dyn Tools>>,
     patience: Duration,
     given: Given,
+    prefs: Arc<std::path::Path>,
     loaded: Option<LoadedRules>,
 }
 
@@ -152,6 +155,7 @@ impl Shared {
         guards: Guards,
         tools: Option<Arc<dyn Tools>>,
         patience: Duration,
+        prefs: &std::path::Path,
     ) -> Self {
         Self {
             key,
@@ -161,6 +165,7 @@ impl Shared {
             tools,
             patience,
             given: Given::default(),
+            prefs: Arc::from(prefs),
             loaded: None,
         }
     }
@@ -297,7 +302,8 @@ async fn notify(
     };
     match event(&name, &body) {
         Ok(event) if shared.has_noted(session, &event).await => StatusCode::NO_CONTENT,
-        Ok(event) => {
+        Ok(mut event) => {
+            event.common.phone = phone_in(&headers);
             shared.hears(session, event).await;
             StatusCode::NO_CONTENT
         }

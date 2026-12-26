@@ -1,8 +1,10 @@
 mod building;
 mod doing;
+mod title;
 mod whose;
 
 pub use doing::Doing;
+pub use title::title_of;
 pub use whose::AgentKind;
 
 use std::path::PathBuf;
@@ -16,6 +18,7 @@ use crate::forge::PrId;
 use crate::guest::Guest;
 use crate::ids::{ProjectId, SessionId};
 use crate::model::Effort;
+use crate::phone::OnThePhone;
 use crate::spent::Spent;
 use crate::telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
 use crate::time;
@@ -156,19 +159,6 @@ pub struct DiffStat {
     pub files: u32,
 }
 
-const LONGEST_TITLE: usize = 72;
-
-pub fn title_of(task: &str) -> Option<String> {
-    let mut lines = task.lines().map(str::trim);
-    let line = lines.find(|line| !line.is_empty())?;
-    let mut title: String = line.chars().take(LONGEST_TITLE).collect();
-    if title.len() < line.len() {
-        title.pop();
-        title.push('…');
-    }
-    Some(title)
-}
-
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TaskSession {
@@ -259,6 +249,8 @@ pub struct TaskSession {
     pub guest: Option<Guest>,
     #[serde(default)]
     pub archived: bool,
+    #[serde(default, skip_serializing_if = "OnThePhone::is_nothing")]
+    pub phone: OnThePhone,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -316,6 +308,7 @@ impl TaskSession {
             strangers: None,
             guest: None,
             archived: false,
+            phone: OnThePhone::default(),
             created_at,
             updated_at: created_at,
         }

@@ -5,6 +5,8 @@ mod issue_view;
 mod picks;
 mod picks_view;
 mod place;
+mod several;
+mod several_view;
 mod start;
 mod task_link;
 mod view;
@@ -22,6 +24,7 @@ use self::guests::OwnAgent;
 use self::issue::Sighted;
 use self::picks::Picks;
 use self::place::usual_place;
+use self::several::Several;
 use self::start::Coming;
 use crate::cockpit::{CenterView, Choices, Cockpit, TakenIssue, Watching};
 use crate::fault::Fault;
@@ -60,6 +63,7 @@ pub struct NewSessionForm {
     issue: Option<Sighted>,
     left: Option<String>,
     picks: Option<Picks>,
+    several: Option<Several>,
     setup: bool,
     waiting: Option<Coming>,
     hurried: Option<String>,
@@ -223,6 +227,7 @@ impl NewSessionForm {
             issue: issue.map(Sighted::taken_before),
             left: None,
             picks: None,
+            several: None,
             setup: false,
             waiting: None,
             hurried: None,
@@ -273,6 +278,7 @@ impl NewSessionForm {
         self.hurried = None;
         self.place = usual_place(self.project, cx);
         self.learn_worktrees(cx);
+        self.looks_before(cx);
         self.learn_the_server(cx);
         cx.notify();
     }

@@ -1,0 +1,3 @@
+❯ /remote-control
+  ⎿  Remote Control requires a claude.ai subscription. Run `claude auth login` to sign in with
+     your claude.ai account.

@@ -21,6 +21,7 @@ pub use self::keys::OwnKeys;
 pub use self::written::NotUnderstood;
 use crate::guest::Guest;
 use crate::model::{Effort, ModelChoice};
+use crate::phone::PhoneAsks;
 use crate::session::PermissionMode;
 
 pub const PREFS_FILE: &str = "settings.json";
@@ -80,6 +81,9 @@ pub struct Prefs {
     #[serde(deserialize_with = "on_unless_told")]
     pub status_bar: bool,
     #[serde(deserialize_with = "known_or_usual")]
+    pub phone_asks: PhoneAsks,
+    #[serde(deserialize_with = "known_or_usual")]
+    pub queue_phone: bool,
     pub local_model: LocalModel,
     #[serde(with = "appearance::tongue")]
     pub tongue: Option<Tongue>,
@@ -136,6 +140,8 @@ impl Default for Prefs {
             text_size: TextSize::default(),
             density: Density::default(),
             status_bar: true,
+            phone_asks: PhoneAsks::default(),
+            queue_phone: false,
             local_model: LocalModel::default(),
             tongue: None,
             keys: OwnKeys::default(),

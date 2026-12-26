@@ -203,6 +203,9 @@ mod tests {
             KeepsAGoal,
             HasHelpers,
             Compacts,
+            AnswersBeside,
+            GoesOnApart,
+            KeepsRules,
         ];
         assert_eq!(known.len() + of_claude.len(), Ability::ALL.len());
         assert!(!known.iter().any(|ability| of_claude.contains(ability)));

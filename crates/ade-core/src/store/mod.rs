@@ -24,6 +24,7 @@ mod spending;
 mod spoken;
 mod trace;
 mod unsent;
+mod variants;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -207,6 +208,8 @@ impl Store {
                 | BusEvent::QueueTaskRemoved(_)
                 | BusEvent::QueueState(_)
                 | BusEvent::QueueMorning(_)
+                | BusEvent::Variants(_)
+                | BusEvent::VariantsGone(_)
                 | BusEvent::QueueRoutine(_)
                 | BusEvent::QueueRoutineRemoved(_) => {}
             }

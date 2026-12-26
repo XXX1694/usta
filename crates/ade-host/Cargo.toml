@@ -21,6 +21,7 @@ path = "src/main.rs"
 ade-acp.workspace = true
 ade-bridge.workspace = true
 ade-core.workspace = true
+ade-devices.workspace = true
 ade-forge.workspace = true
 ade-git.workspace = true
 ade-project.workspace = true

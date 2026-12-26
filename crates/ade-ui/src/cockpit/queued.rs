@@ -102,6 +102,19 @@ impl Queued {
         }
     }
 
+    pub(super) fn gives_away(
+        &mut self,
+        wanted: impl Iterator<Item = QueueTaskId>,
+    ) -> Vec<Arc<QueuedTask>> {
+        let wanted: Vec<QueueTaskId> = wanted.collect();
+        let (given, kept) = std::mem::take(&mut self.tasks)
+            .into_iter()
+            .partition(|task| wanted.contains(&task.id));
+        self.tasks = kept;
+        self.mornings.retain(|id, _| !wanted.contains(id));
+        given
+    }
+
     pub(super) fn keep_their_copies(&self) -> impl Iterator<Item = SessionId> {
         let held = self.tasks.iter().filter(|task| task.holds_its_copy());
         held.filter_map(|task| task.session_id)
@@ -144,6 +157,8 @@ impl Cockpit {
             off_the_schedule: HashMap::new(),
             _prefs: Some(cx.observe_global::<AppPrefs>(Self::gives_the_outfit)),
         };
+        self.offer_the_phone();
+        self.looks_beside_the_phone(cx);
         self.gives_the_outfit(cx);
     }
 
@@ -154,7 +169,8 @@ impl Cockpit {
         let Some(worktrees) = self.worktrees_home() else {
             return;
         };
-        let outfit = self.terminals.read(cx).outfit(worktrees, cx);
+        let phone = self.night_on_the_phone(cx);
+        let outfit = self.terminals.read(cx).outfit(worktrees, phone, cx);
         if self.at_the_host.outfit.as_ref() != Some(&outfit) {
             host.wears(outfit.clone());
             self.at_the_host.outfit = Some(outfit);
@@ -166,10 +182,17 @@ impl Cockpit {
         wants: QueueDo,
         cx: &Context<Self>,
     ) -> Task<Option<Result<(), DraftRefused>>> {
+        self.asks_the_queue_as(QueueAsk::new(wants), cx)
+    }
+
+    pub(super) fn asks_the_queue_as(
+        &self,
+        ask: QueueAsk,
+        cx: &Context<Self>,
+    ) -> Task<Option<Result<(), DraftRefused>>> {
         let Some(host) = self.at_the_host.host.clone() else {
             return Task::ready(None);
         };
-        let ask = QueueAsk::new(wants);
         cx.background_spawn(async move { host.asks_the_queue(ask).await })
     }
 }

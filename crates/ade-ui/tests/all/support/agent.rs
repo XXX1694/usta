@@ -68,6 +68,7 @@ pub fn permission(shell: &Entity<Shell>, id: SessionId, cx: &mut VisualTestConte
             detail: "rm -r build".to_owned(),
             asked: None,
             decision: None,
+            settled: None,
         },
     );
     feed(shell, cx, vec![BusEvent::Trace(Arc::new(card))]);

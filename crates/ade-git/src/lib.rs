@@ -39,6 +39,7 @@ mod rehouse;
 mod relevance;
 mod remote;
 mod repo;
+mod retire;
 mod revert;
 mod run;
 mod seed;
@@ -52,11 +53,12 @@ mod trust;
 mod undo;
 mod usage;
 mod watch;
+mod weighed;
 pub mod why;
 
 pub use actions::{commit, commit_within, exclude, stage, unstage};
 pub use begin::{begin, introduce, introduces_everywhere};
-pub use checkpoint::{Apart, Checkpoints, Stand, TextThen};
+pub use checkpoint::{Apart, Checkpoints, Keepsake, Stand, TextThen};
 pub use collect::{Collected, Fate};
 pub use collide::{Held, Met, Trial};
 pub use committed::{LineChange, committed_bytes, committed_text, line_changes};
@@ -86,7 +88,7 @@ pub use parted::{
     merging, settle, take_a_side,
 };
 pub use passing::{Passing, passing};
-pub use pool::{MOST_FOR_A_PERSON, Pool, Slot};
+pub use pool::{MOST_FOR_A_PERSON, Pool, Slot, Wanted};
 pub use ports::{Lent, Ports, free_ports_of_the_gone, port_env, port_of, port_to_run};
 pub use private::{
     Unkept, is_private, read_secrets, secrets_ignored, secrets_in, secrets_of, secrets_unkept,
@@ -100,6 +102,7 @@ pub use remote::{
     set_origin,
 };
 pub use repo::root_of;
+pub use retire::{Retired, StaysFor, forget_branch};
 pub use revert::{Reverted, restore, revert_hunk};
 pub use run::isolate;
 pub use seed::cache_env;
@@ -114,3 +117,4 @@ pub use staged::{ToCommit, to_commit};
 pub use taken_out::TakenOut;
 pub use trust::{FolderCommand, keep_trust_in, may_run_git, trust, untrusted_commands};
 pub use watch::{Watch, watch};
+pub use weighed::{HeadNow, Weighed, between, head_now, weighed_since};

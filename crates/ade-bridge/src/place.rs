@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde_json::Value;
@@ -54,7 +55,8 @@ pub fn told_whole<'a>(
     let there = there.filter(|there| !is_the_same(folder, there));
     let goes = there.map(|there| format!("cd {}", quoted(&there.to_string_lossy())));
     let variables = variables.into_iter();
-    let set = variables.filter(|(name, value)| !changes_nothing(name, value));
+    let changing = variables.filter(|(name, value)| !changes_nothing(name, value));
+    let set = changing.collect::<BTreeMap<_, _>>().into_iter();
     let set = set.map(|(name, value)| format!("export {}={}", quoted(name), quoted(value)));
     let parts: Vec<String> = set.chain(goes).chain([command.to_owned()]).collect();
     parts.join(" && ")

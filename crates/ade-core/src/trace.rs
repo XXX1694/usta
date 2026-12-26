@@ -1,7 +1,10 @@
+mod card;
 mod nobody_asked;
+mod settled;
 mod told;
 
 pub use nobody_asked::{done_unasked, refused_by_claude};
+pub use settled::Settled;
 
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
@@ -154,6 +157,12 @@ pub enum TracePayload {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         asked: Option<Asked>,
         decision: Option<PermissionDecision>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "settled::if_known"
+        )]
+        settled: Option<Settled>,
     },
     Usage {
         used_tokens: u64,
@@ -183,6 +192,12 @@ pub enum TracePayload {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         about: Vec<String>,
         answer: Option<QuestionAnswer>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "settled::if_known"
+        )]
+        settled: Option<Settled>,
     },
     Drawing {
         key: String,
@@ -339,37 +354,6 @@ impl TraceEvent {
         self.parent_id.map(|_| self.agent.as_str())
     }
 
-    pub fn is_a_card(&self) -> bool {
-        matches!(
-            self.payload,
-            TracePayload::Permission { .. } | TracePayload::Question { .. }
-        )
-    }
-
-    pub fn awaits_user(&self) -> bool {
-        matches!(
-            self.payload,
-            TracePayload::Permission { decision: None, .. }
-                | TracePayload::Question { answer: None, .. }
-        )
-    }
-
-    pub fn waits_in_terminal(&self) -> bool {
-        match &self.payload {
-            TracePayload::Permission {
-                decision: None,
-                asked: Some(asked),
-                ..
-            } => asked.in_terminal,
-            TracePayload::Question {
-                answer: None,
-                options,
-                ..
-            } => options.is_empty(),
-            _ => false,
-        }
-    }
-
     pub fn is_settled(&self) -> bool {
         !self.is_running() && !self.awaits_user()
     }
@@ -377,12 +361,18 @@ impl TraceEvent {
     pub fn settled(mut self) -> Self {
         match &mut self.payload {
             TracePayload::Permission {
-                decision, asked, ..
-            } if decision.is_none() => {
-                *asked = None;
+                decision,
+                asked,
+                settled,
+                ..
+            } if decision.is_none() || *settled == Some(Settled::Sent) => {
+                (*asked, *settled) = (None, None);
                 *decision = Some(PermissionDecision::Cancelled);
             }
-            TracePayload::Question { answer, .. } if answer.is_none() => {
+            TracePayload::Question {
+                answer, settled, ..
+            } if answer.is_none() => {
+                *settled = None;
                 *answer = Some(QuestionAnswer::Skipped);
             }
             _ => {}

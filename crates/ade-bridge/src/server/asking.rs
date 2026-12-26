@@ -15,6 +15,7 @@ use crate::event::{HookEvent, HookKind};
 use crate::forwarder::ASK_HEADER;
 use crate::guards::Verdict;
 use crate::patience::Patience;
+use crate::phone::phone_in;
 use crate::visit::Visit;
 
 const GUARDED: &str = "PreToolUse";
@@ -132,13 +133,20 @@ pub(super) async fn ask(
     if hook == BEFORE_TOOL {
         return judged(&shared, session, &body).await;
     }
-    let asked = match event(&hook, &body) {
+    let phone = phone_in(&headers);
+    let heard = || {
+        event(&hook, &body).map(|mut heard| {
+            heard.common.phone = phone.clone();
+            heard
+        })
+    };
+    let asked = match heard() {
         Ok(asked) => asked,
         Err(_) if hook == GUARDED => return said(Some(&denied(UNREADABLE))),
         Err(status) => return status.into_response(),
     };
     let name = headers.get(ASK_HEADER).and_then(|name| name.to_str().ok());
-    let again = || event(&hook, &body).ok();
+    let again = || heard().ok();
     said(shared.is_asked(session, name, asked, again).await.as_ref())
 }
 
@@ -153,6 +161,8 @@ impl Shared {
         let Verdict { refusal, question } = self.guards.verdict(session, &asked).await;
         let mut looked = looks::look(self, session, &asked).await;
         looked.is_refused = refusal.is_some();
+        let is_shown = looked.may_be_shown && !self.guards.would_ask(session, &asked).await;
+        looked.may_be_shown = is_shown;
         let mut waiting = Waiting {
             patience: Patience::starting(due_within(&asked.kind, self.patience)),
             visit: self.comes_first(name, &asked),

@@ -15,7 +15,7 @@ use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use crate::support::keys::bind;
 use crate::support::pointer::bounds;
 use crate::support::wakeups::let_cards_rest;
-use crate::support::{cockpit, feed, frame, open_on, open_session, project, trace};
+use crate::support::{cockpit, feed, frame, later, open_on, open_session, project, trace};
 
 const NAME: &str = "Gemini CLI";
 const BY_ABILITY: [(Ability, &str); 5] = [
@@ -123,6 +123,7 @@ impl<'a> Desk<'a> {
                 detail: "make".to_owned(),
                 asked: Some(asked),
                 decision: None,
+                settled: None,
             },
         );
         let always = ids::permission_action(card.id, "always");
@@ -162,7 +163,7 @@ fn what_an_agent_cannot_is_nowhere_and_nothing_is_greyed_for_it(cx: &mut TestApp
     let offered = shortcuts::commands_for(Some(&session));
     assert!(offered.iter().all(|command| command.needs.is_none()));
     let all = shortcuts::commands().len();
-    assert_eq!(all - offered.len(), 5);
+    assert_eq!(all - offered.len(), 7);
     assert!(desk.shows(ids::COMPOSER_PLUS) && desk.shows(ids::COMPOSER_SEND));
     assert!(desk.shows(ids::COMPOSER_MAY_NOT_ASK));
 }
@@ -178,6 +179,8 @@ fn what_only_claude_does_is_not_offered_beside_a_message(cx: &mut TestAppContext
         .finished();
     let message = told.id;
     feed(&desk.shell, desk.cx, vec![BusEvent::Trace(Arc::new(told))]);
+    later(desk.cx);
+    frame(desk.cx);
     desk.cx.update(|window, cx| {
         window.hover(ids::prompt(message), cx);
         window.render_frame(cx);
@@ -345,7 +348,11 @@ fn a_message_for_an_agent_that_still_starts_waits_and_goes_by_itself(cx: &mut Te
     desk.wishes();
     desk.says("Fix the rounding");
     assert_eq!(desk.wishes(), []);
-    assert!(desk.shows(ids::QUEUE));
+    let (shell, id) = (desk.shell.clone(), desk.id);
+    let stands = shell.read_with(desk.cx, |shell, cx| {
+        shell.session().read(cx).given_first(id).is_some()
+    });
+    assert!(stands, "it stands in the chat and waits");
     desk.changes(|session| session.heard_at = Some(time::now()));
     desk.cx.executor().advance_clock(Duration::from_secs(5));
     frame(desk.cx);

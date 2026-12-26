@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use ade_core::ProjectId;
-use ade_project::gates::{FilesState, Outcome, Progress, plain, run};
+use ade_project::gates::{FilesState, Outcome, Progress, Where, plain, run, run_with};
 use ade_project::{Approvals, Check, Config, Gates, ProjectError, Standing, standing};
 
 const SHELL: &str = "/bin/sh";
@@ -169,6 +169,19 @@ async fn checks_run_in_the_folder_and_report_what_failed_with_the_raw_output() {
     let fine = run(SHELL, folder.path(), &gates(&[("ok", "true")]), |_| {}).await;
     assert!(fine.passed());
     assert_eq!(fine.for_agent(), None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_check_of_a_copy_hears_of_the_base_of_that_copy() {
+    let folder = tempfile::tempdir().unwrap();
+    let env = [("DATABASE_URL".to_owned(), "copy_2".to_owned())];
+    let at = Where {
+        shell: SHELL,
+        folder: folder.path(),
+        env: &env,
+    };
+    let own = gates(&[("base", "test \"$DATABASE_URL\" = copy_2")]);
+    assert!(run_with(at, &own, |_| {}).await.passed());
 }
 
 #[tokio::test(flavor = "multi_thread")]

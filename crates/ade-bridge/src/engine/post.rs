@@ -31,6 +31,9 @@ impl Live {
 
     pub(super) async fn take(&mut self, message: Incoming, checks: &Checks, bus: &EventBus) {
         self.stirs(&message);
+        if let Incoming::Event { event, .. } | Incoming::Ask { event, .. } = &message {
+            self.hears_the_phone(event);
+        }
         match message {
             Incoming::Checked { run, step, .. } => self.checked(run, step, bus),
             Incoming::Ask {

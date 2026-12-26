@@ -16,7 +16,7 @@ use gpui_kit::{
 use super::body::{body, count, noted_card};
 use super::rest::not_yet;
 use super::stated::{consequence, stated};
-use super::worded::{is_about_every_edit, lasting, note};
+use super::worded::{always, note, rules};
 use super::{Held, moved, quiet, slip, title_line, waits};
 use crate::ids;
 use crate::motion::Reveal;
@@ -52,6 +52,7 @@ pub(crate) struct Face<'a> {
     pub is_a_guest: bool,
     pub held: &'a Held,
     pub sent: bool,
+    pub is_shown_elsewhere: bool,
     pub ready: f32,
     pub words: Reveal,
 }
@@ -143,25 +144,6 @@ fn sentence(text: &str) -> String {
     first.into_iter().flatten().chain(letters).collect()
 }
 
-fn rules(asked: &Asked) -> String {
-    let rules = asked.always.iter().map(|rule| lasting(rule));
-    rules.collect::<Vec<_>>().join("; ")
-}
-
-pub(super) fn is_about_edits(asked: &Asked) -> bool {
-    matches!(asked.always.as_slice(), [only] if is_about_every_edit(only))
-}
-
-fn always(asked: Option<&Asked>) -> String {
-    if asked.is_some_and(is_about_edits) {
-        return say::cards::allow_edits().to_owned();
-    }
-    match asked.and_then(|asked| asked.lasting.as_deref()) {
-        Some(short) => say::cards::always_allow(lasting(short)),
-        None => say::cards::allow_always().to_owned(),
-    }
-}
-
 pub(crate) fn says(id: EventId, open: bool, sent: bool, cx: &App) -> Button {
     let quiet = cx.theme().muted_foreground;
     Button::new(ids::permission_action(id, "says"))
@@ -238,6 +220,7 @@ pub(crate) fn face(
         is_a_guest,
         held,
         sent,
+        is_shown_elsewhere,
         ready,
         words,
     } = face;
@@ -338,7 +321,11 @@ pub(crate) fn face(
         })
         .child(body(id, tool, asked, detail, held, (open, sent), cx))
         .when(in_terminal, |card| {
-            card.child(moved(ids::permission_action(id, "moved"), cx))
+            card.child(moved(
+                ids::permission_action(id, "moved"),
+                is_shown_elsewhere,
+                cx,
+            ))
         })
         .child(decide)
         .children(field)

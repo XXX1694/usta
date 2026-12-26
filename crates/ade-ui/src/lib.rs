@@ -71,6 +71,7 @@ pub mod outside;
 mod page;
 mod panel;
 pub mod pen;
+pub mod phone;
 mod place;
 pub mod prefs;
 pub mod project;
@@ -115,6 +116,7 @@ pub mod trash;
 pub mod triage;
 mod trouble;
 pub(crate) mod turning;
+pub mod variants;
 mod widgets;
 mod words;
 

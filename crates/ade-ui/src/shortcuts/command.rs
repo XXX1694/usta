@@ -124,6 +124,13 @@ pub fn every_command() -> Vec<Command> {
             || Box::new(NewTask),
         ),
         command(
+            Some(Part::Variants),
+            say::variants::compare_variants,
+            IconName::Columns2,
+            say::variants::find_compare,
+            || Box::new(CompareVariants),
+        ),
+        command(
             FOR_EVERYBODY,
             say::commands::next_needs_you,
             IconName::Bell,
@@ -182,6 +189,22 @@ pub fn every_command() -> Vec<Command> {
             say::commands::stop_agent_also,
             || Box::new(StopAgent),
         ),
+        command(
+            Some(Part::Phone),
+            say::phone::send,
+            IconName::Smartphone,
+            say::phone::send_also,
+            || Box::new(SendToPhone),
+        )
+        .needing(Ability::LivesOnThePhone),
+        command(
+            Some(Part::Phone),
+            say::phone::disconnect_command,
+            IconName::Smartphone,
+            say::phone::disconnect_also,
+            || Box::new(DisconnectPhone),
+        )
+        .needing(Ability::LivesOnThePhone),
         command(
             FOR_EVERYBODY,
             say::knowledge::save_a_decision,

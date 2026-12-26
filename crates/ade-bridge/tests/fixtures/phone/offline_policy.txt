@@ -1,0 +1,2 @@
+● Remote Control disconnected: couldn't verify your organization's policy — check your
+  network connection and try again

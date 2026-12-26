@@ -1,0 +1,127 @@
+use std::sync::Arc;
+
+use ade_core::{Variant, VariantGroup};
+use ade_words as say;
+use gpui_kit::base::TestTextExt as _;
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, Context, Div, Role, SharedString, TestSupportExt, div};
+
+use super::VariantsPage;
+use super::cells;
+use super::grid::Grid;
+use super::words::came_to;
+use crate::ids;
+use crate::tokens::{Type, space, variants as measure};
+
+type Cell = fn(&VariantsPage, &VariantGroup, &Variant, Grid, &Context<VariantsPage>) -> AnyElement;
+
+struct Row {
+    id: &'static str,
+    name: Option<&'static str>,
+    cell: Cell,
+}
+
+fn all(group: &VariantGroup) -> Vec<Row> {
+    let row = |id, name, cell| Row {
+        id,
+        name: Some(name),
+        cell,
+    };
+    let has_touched = |variant: &Variant| !variant.proof.touched.is_nothing();
+    let touched = group.variants.iter().any(has_touched);
+    let touched = touched.then(|| row("touched", say::variants::row_touched(), cells::touched));
+    let above = [
+        Row {
+            id: "head",
+            name: None,
+            cell: cells::head,
+        },
+        row("picture", say::variants::row_picture(), cells::picture),
+        row("said", say::variants::row_said(), cells::said),
+        row("checks", say::variants::row_checks(), cells::checks),
+        row("size", say::variants::row_size(), cells::size),
+    ];
+    let below = [
+        row("time", say::variants::row_time(), cells::time),
+        row("cost", say::variants::row_cost(), cells::cost),
+        row("asked", say::variants::row_asked(), cells::asked),
+    ];
+    above.into_iter().chain(touched).chain(below).collect()
+}
+
+fn drawn(
+    page: &VariantsPage,
+    group: &VariantGroup,
+    row: Row,
+    grid: Grid,
+    cx: &Context<VariantsPage>,
+) -> impl IntoElement + use<> {
+    let theme = cx.theme();
+    let name = |name: &'static str| {
+        div()
+            .type_meta()
+            .text_color(theme.muted_foreground)
+            .child(name)
+            .test_text(name)
+    };
+    let beside = grid.names.map(|width| {
+        let beside = div().flex_none().w(width);
+        beside.children(row.name.map(name))
+    });
+    let above = row.name.filter(|_| grid.names.is_none()).map(name);
+    let cells = group.variants.iter().map(|variant| {
+        div()
+            .flex_none()
+            .w(grid.column)
+            .min_w_0()
+            .child((row.cell)(page, group, variant, grid, cx))
+    });
+    v_flex()
+        .id(ids::variant_row(row.id))
+        .role(Role::Row)
+        .aria_label(row.name.unwrap_or_default())
+        .w_full()
+        .py(space::S3)
+        .gap(space::S2)
+        .when(row.name.is_some(), |line| {
+            line.border_t_1().border_color(theme.border)
+        })
+        .children(above)
+        .child(
+            h_flex()
+                .w_full()
+                .items_start()
+                .gap(measure::GAP)
+                .children(beside)
+                .children(cells),
+        )
+        .test_support()
+}
+
+pub(super) fn rows(
+    page: &VariantsPage,
+    group: &Arc<VariantGroup>,
+    grid: Grid,
+    cx: &Context<VariantsPage>,
+) -> Div {
+    let rows = all(group).into_iter();
+    let rows: Vec<AnyElement> = rows
+        .map(|row| drawn(page, group, row, grid, cx).into_any_element())
+        .collect();
+    let came = came_to(group).map(|told| {
+        let told = SharedString::from(told);
+        div()
+            .id(ids::VARIANTS_CAME_TO)
+            .pt(space::S4)
+            .pl(grid
+                .names
+                .map_or(gpui_kit::Pixels::ZERO, |names| names + measure::GAP))
+            .type_meta()
+            .tabular()
+            .text_color(cx.theme().muted_foreground)
+            .child(told.clone())
+            .test_text(told)
+    });
+    v_flex().w_full().children(rows).children(came)
+}

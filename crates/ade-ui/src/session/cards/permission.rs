@@ -7,9 +7,8 @@ use ade_core::{
     TracePayload, UserReply, Wish,
 };
 use ade_words as say;
-use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme, h_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, ClickEvent, Context, ListOffset, Pixels, Role as Aria, TestSupportExt, Window,
@@ -21,49 +20,19 @@ use super::super::entry;
 use super::super::sheet::Sheet;
 use super::asker::Asker;
 use super::beside;
-use super::face::{Asks, Face, actions, face, is_about_edits, is_plan, says};
+use super::decision::told_of;
+use super::face::{Asks, Face, actions, face, is_plan, says};
 use super::trust::stops_asking;
 use crate::emblem::emblem;
 use crate::ids;
 use crate::motion::Reveal;
+use crate::phone::told;
 use crate::role::Role;
 use crate::status::name_of;
 use crate::tips::{self, Tip};
 use crate::tokens::{press, sheet as paper, size, space};
 use crate::widgets::{Idle as _, mono};
 use crate::words::Words as _;
-
-pub(crate) fn decided(
-    decision: PermissionDecision,
-    tool: &str,
-    asked: Option<&Asked>,
-) -> &'static str {
-    let plan = is_plan(tool);
-    match decision {
-        PermissionDecision::AllowOnce if plan => say::cards::approved(),
-        PermissionDecision::AllowAcceptingEdits if plan => say::cards::approved_with_edits(),
-        PermissionDecision::Deny if plan => say::cards::kept_planning(),
-        PermissionDecision::AllowOnce => say::cards::allowed(),
-        PermissionDecision::AllowAlways if asked.is_some_and(is_about_edits) => {
-            say::cards::edits_allowed()
-        }
-        PermissionDecision::AllowAlways => say::cards::always_allowed(),
-        PermissionDecision::AllowAcceptingEdits => say::cards::allowed_with_edits(),
-        PermissionDecision::AllowInAuto => say::cards::allowed_then_auto(),
-        PermissionDecision::Deny => say::cards::denied(),
-        PermissionDecision::Cancelled => say::cards::cancelled(),
-        PermissionDecision::NotAsked => say::cards::not_asked(),
-    }
-}
-
-pub(crate) fn icon_of(decision: PermissionDecision) -> IconName {
-    match decision {
-        PermissionDecision::Deny => IconName::Ban,
-        PermissionDecision::Cancelled => IconName::X,
-        PermissionDecision::NotAsked => IconName::TriangleAlert,
-        _ => IconName::Check,
-    }
-}
 
 fn answered(
     event: &TraceEvent,
@@ -73,8 +42,10 @@ fn answered(
     sheet: Sheet,
     cx: &Context<SessionView>,
 ) -> AnyElement {
-    let word = decided(decision, tool, asked);
-    let icon = icon_of(decision);
+    let settled = event.settled_by();
+    let (icon, word) = told_of(decision, settled, tool, asked);
+    let is_against_me = told::ran_against_the_person(settled);
+    let bright = cx.theme().foreground;
     let detail = ade_core::asked::revealed(detail).into_owned();
     let is_of_a_subagent = event.subagent().is_some();
     let plan = is_plan(tool);
@@ -85,16 +56,20 @@ fn answered(
     };
     let body = h_flex()
         .gap(space::S2)
+        .when(is_against_me, |body| body.flex_wrap().gap_y_0())
         .child(said.min_w_0().truncate().when(!is_of_a_subagent, |said| {
             said.text_color(cx.theme().foreground)
         }))
         .child(
             div()
                 .id(ids::decided(event.id))
-                .flex_none()
                 .role(Aria::Label)
-                .aria_label(word)
-                .child(word)
+                .aria_label(word.clone())
+                .map(|word| match is_against_me {
+                    true => word.min_w_0().font_semibold().text_color(bright),
+                    false => word.flex_none(),
+                })
+                .child(word.clone())
                 .test_support(),
         );
     entry::answered(
@@ -189,6 +164,7 @@ pub(in super::super) fn permission(
         detail,
         asked,
         decision,
+        ..
     } = &event.payload
     else {
         return div().into_any_element();
@@ -291,6 +267,7 @@ pub(in super::super) fn permission(
         is_a_guest,
         held,
         sent,
+        is_shown_elsewhere: event.is_shown_elsewhere(),
         ready: view.ready_share(id, cx),
         words: Reveal::new(
             &ids::permission_reason(id),
@@ -303,10 +280,11 @@ pub(in super::super) fn permission(
     let open = Button::new(ids::permission_action(id, "whole"))
         .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.read_whole(id, cx)));
     let tip = tips::line(Tip::Answer, &view.cockpit, cx);
+    let has_a_tip = !is_plan(tool) && !event.is_shown_elsewhere();
     let slip = view
         .guarded(
             id,
-            face(shown, footer, terminal, open, cx).children(tip.filter(|_| !is_plan(tool))),
+            face(shown, footer, terminal, open, cx).children(tip.filter(|_| has_a_tip)),
         )
         .test_support()
         .track_focus(&card);
@@ -322,8 +300,11 @@ fn allowed_once(item: &TimelineItem) -> Option<&str> {
         TracePayload::Permission {
             detail,
             decision: Some(PermissionDecision::AllowOnce),
+            settled,
             ..
-        } => Some(detail),
+        } if !told::ran_against_the_person(*settled) && !told::is_not_proven(*settled) => {
+            Some(detail)
+        }
         _ => None,
     }
 }

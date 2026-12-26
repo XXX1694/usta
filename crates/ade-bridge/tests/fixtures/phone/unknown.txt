@@ -1,0 +1,2 @@
+❯ /remote-control
+  ⎿  Remote Control got an unexpected server response. Run `claude update`, then try again.

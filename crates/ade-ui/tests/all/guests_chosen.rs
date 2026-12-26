@@ -4,7 +4,7 @@ use ade_ui::new_session::NewSessionForm;
 use ade_ui::{closed, ids, prefs};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext, px, size};
 
 use crate::script::known_to_macos;
 use crate::support::mac::{Mac, SIGNED_IN, until};
@@ -24,6 +24,7 @@ fn opened<'a>(
 ) -> (Entity<NewSessionForm>, &'a mut VisualTestContext) {
     closed::lends_the_guests();
     let (shell, cx) = open(cx, None);
+    cx.simulate_resize(size(px(1440.), px(1600.)));
     let desk = mac.move_in(&shell, cx);
     desk.update(cx, |cockpit, cx| cockpit.check_readiness(cx));
     until(cx, "the first look", |cx| {
@@ -77,12 +78,13 @@ fn an_agent_that_is_not_here_is_told_with_its_command_and_looked_for_again(
     };
     assert!(!start(cx));
     mac.link("bin/gemini", &known_to_macos("gemini", "#!/bin/sh\n"));
-    let asked = mac.questions();
+    let looks = || mac.asked().matches("command -v 'gemini'").count();
+    let looked = looks();
+    assert!(looked > 0, "{}", mac.asked());
     cx.update(|window, cx| window.click(ids::NEW_SESSION_LOOK_AGAIN, cx));
-    until(cx, "the shell to be asked again", |_| {
-        mac.questions() > asked
+    until(cx, "the button to ask for the agent again", |_| {
+        looks() > looked
     });
-    assert!(mac.asked().contains("gemini"), "{}", mac.asked());
     let desk = form.read_with(cx, |form, _| form.cockpit().clone());
     until(cx, "the cockpit to know the agent", |cx| {
         let known = desk.read_with(cx, |cockpit, _| cockpit.availability_of(&gemini()));

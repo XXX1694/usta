@@ -65,6 +65,7 @@ impl Turn {
                     detail: "make".to_owned(),
                     asked: None,
                     decision: None,
+                    settled: None,
                 });
         asks.finished_at = None;
         asks.parent_id = by;
@@ -178,6 +179,7 @@ fn an_answered_question_of_a_subagent_goes_with_its_steps() {
         options: vec!["One".to_owned()],
         answer,
         about: Vec::new(),
+        settled: None,
     };
     let asks = turn
         .event(TraceKind::Question, "Which one?")
