@@ -93,8 +93,8 @@ fn types(
         frames.took.push(started.elapsed());
         cx.run_until_parked();
     }
-    alone.report();
-    frames.report()
+    frames.report();
+    alone.report()
 }
 
 #[gpui_kit::test]
@@ -169,7 +169,7 @@ fn a_key_on_the_whole_page_is_drawn_within_its_budget(cx: &mut TestAppContext) {
                 &["pagedown", "pagedown", "pageup"],
             ),
         ] {
-            let (name, took) = (names[0], types(names, keys, cx));
+            let (name, took) = (names[1], types(names, keys, cx));
             let is_measured = !cfg!(debug_assertions) && lines == 10_000;
             assert!(
                 !is_measured || took < KEY_BUDGET,
