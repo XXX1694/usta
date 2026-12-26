@@ -15,8 +15,7 @@ pub(crate) struct ToSave {
 }
 
 fn name_in(root: &Path, file: &Path) -> Option<String> {
-    let folder = file.parent()?.canonicalize().ok()?;
-    let real = folder.join(file.file_name()?);
+    let real = ade_files::real_name(file);
     let inside = real.strip_prefix(root.canonicalize().ok()?).ok()?;
     Some(inside.to_str()?.to_owned())
 }
