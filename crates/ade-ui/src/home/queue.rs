@@ -46,7 +46,8 @@ pub(super) fn tells_of(session: SessionId, cockpit: &Cockpit) -> bool {
 }
 
 fn may_begin(cockpit: &Cockpit) -> bool {
-    cockpit.has_a_queue() && !cockpit.state().projects().is_empty()
+    let has_worked = cockpit.project_before_any_session().is_none();
+    has_worked && cockpit.has_a_queue() && !cockpit.state().projects().is_empty()
 }
 
 pub(super) fn listed(cockpit: &Cockpit) -> Vec<Arc<QueuedTask>> {
@@ -89,7 +90,8 @@ pub(super) fn items(
     let view = cockpit.read(cx);
     let tasks = listed(view);
     let all = tasks.len();
-    if all == 0 && !may_begin(view) {
+    let routines = routines(view, leaf, is_open(Fold::Routines));
+    if all == 0 && routines.is_empty() && !may_begin(view) {
         return Vec::new();
     }
     let rest = all.saturating_sub(home::TASKS_AT_ONCE);
@@ -109,7 +111,7 @@ pub(super) fn items(
     items.extend(lines.map(|(at, task)| Item::Task(Line::of(&task, (at + 1, all), leaf, view))));
     items.extend((rest > 0).then(|| Item::More(Fold::Queue, (!is_whole).then_some(rest))));
     items.push(Item::AddTask);
-    items.extend(routines(view, leaf, is_open(Fold::Routines)));
+    items.extend(routines);
     items
 }
 

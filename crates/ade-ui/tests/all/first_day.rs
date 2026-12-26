@@ -101,3 +101,16 @@ fn before_any_session_home_asks_what_to_do(cx: &mut TestAppContext) {
         "the project that was added last"
     );
 }
+
+#[gpui_kit::test]
+fn an_example_on_the_first_home_opens_a_new_session(cx: &mut TestAppContext) {
+    let harbor = project("harbor_app");
+    let (_, cx) = window_with(&[harbor.clone()], &[], cx);
+    let is_there = |id: ElementId, cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.try_find(id).is_some())
+    };
+    assert!(!is_there(ids::home_project(harbor.id), cx), "asked above");
+    cx.update(|window, cx| window.click(ids::first_task(0), cx));
+    frame(cx);
+    assert!(is_there(ids::NEW_SESSION_FORM.into(), cx));
+}

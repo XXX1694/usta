@@ -99,6 +99,13 @@ fn the_queue_names_the_project_that_would_stop_it(cx: &mut TestAppContext) {
     feed(&shell, cx, vec![told(&task(&harbor, "Receipts", 0))]);
     let is_named = |cx: &mut VisualTestContext| bounds(cx, ids::QUEUE_OPENS_CLAUDE).is_some();
     wait_until(cx, "the queue to name it", |cx| is_named(cx));
+    cx.simulate_resize(size(px(880.), px(640.)));
+    frame(cx);
+    let words = bounds(cx, ids::QUEUE_STANDS).unwrap();
+    let opens = bounds(cx, ids::QUEUE_OPENS_CLAUDE).unwrap();
+    let away = (opens.left() - words.left()).abs();
+    assert!(away <= px(1.), "{opens:?} begins where {words:?} begin");
+    assert!(opens.top() > words.center().y, "{opens:?} {words:?}");
 
     let root = harbor.root.to_string_lossy().into_owned();
     trusts(serde_json::json!({ root: { "hasTrustDialogAccepted": true } }));

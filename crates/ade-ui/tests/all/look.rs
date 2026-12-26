@@ -279,5 +279,8 @@ fn an_empty_store_welcomes_and_offers_the_first_project(cx: &mut TestAppContext)
     feed(&shell, cx, vec![BusEvent::Project(Arc::new(infra.clone()))]);
     assert!(!shows(cx, ids::HOME_WELCOME));
     assert!(shows(cx, ids::HOME_NEW_SESSION));
-    assert!(shows(cx, ids::home_begin(infra.id)));
+    assert!(!shows(cx, ids::home_begin(infra.id)), "it is asked above");
+    for at in 0..3 {
+        assert!(shows(cx, ids::first_task(at)), "{at}");
+    }
 }

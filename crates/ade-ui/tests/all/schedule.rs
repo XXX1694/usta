@@ -106,7 +106,7 @@ fn a_schedule_is_turned_off_with_one_click_and_changed_with_enter(cx: &mut TestA
     wait_until(cx, "it to be on", |cx| routines(&stand, cx).remove(0).is_on);
     pass(UNTIL_IT_STANDS, cx);
     let row = ids::routine(routine.id);
-    for key in ["tab", "home"].into_iter().cycle().take(40) {
+    for key in ["tab", "home", "down"].into_iter().cycle().take(40) {
         if has_focus(cx, row.clone()) {
             break;
         }
@@ -207,7 +207,11 @@ fn schedules_stand_under_the_tasks_at_every_width_and_the_rest_is_folded(cx: &mu
             .iter()
             .map(|it| bounds(cx, ids::routine(it.id)).unwrap())
             .collect();
-        assert!(task.bottom() <= rows[0].top(), "{width}");
+        let heading = bounds(cx, ids::home_section("routines")).unwrap();
+        let add = bounds(cx, ids::QUEUE_ADD).unwrap();
+        assert!(task.bottom() <= add.top(), "{width}");
+        assert!(add.bottom() <= heading.top(), "{width}");
+        assert!(heading.bottom() <= rows[0].top(), "{width}");
         assert!(rows.windows(2).all(|two| two[0].bottom() <= two[1].top()));
         assert!(rows.iter().all(|row| row.right() <= px(width)), "{width}");
         for routine in &all[..4] {
