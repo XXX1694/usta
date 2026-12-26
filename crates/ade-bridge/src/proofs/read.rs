@@ -71,7 +71,9 @@ pub fn proof_of_its_work(
 ) -> Option<Proof> {
     let (page, proof) = newest_page(home, session)?;
     let landed = committed_at(folder, &proof);
-    Some(aged((page, proof), home, folder, files, landed))
+    let mut proof = aged((page, proof), home, folder, files, landed);
+    proof.is_committed = landed.is_some();
+    Some(proof)
 }
 
 fn committed_at(folder: &Path, proof: &Proof) -> Option<DateTime<Utc>> {
