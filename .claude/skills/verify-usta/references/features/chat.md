@@ -4,17 +4,17 @@ The chat reads like a page: the message is a chapter, the answer is text, what w
 
 ## Sub-features
 
-- `chat-text` text, tables and code of the agent; links open web addresses only.
-- `chat-steps` what was done, in plain words, unfolds in place.
-- `chat-line` one line with the eagle says what is done now and for how long.
-- `chat-helpers` every helper has an entry with its role, steps and report.
-- `chat-tasks` the task list of the agent stands pinned on top.
-- `chat-long` a long chat opens at its end at once.
-- `chat-still` nothing that comes or goes moves the line that is read.
-- `chat-pictures` sent pictures open large.
-- `chat-paths` a path in an answer or in an output opens the file.
-- `chat-copy` copies a message or a selection.
-- `chat-goal-reached` says `Goal reached` once, with the time it took.
+- `chat-text`: text, tables and code of the agent; links open web addresses only.
+- `chat-steps`: what was done, in plain words, unfolds in place.
+- `chat-line`: one line with the eagle says what is done now and for how long.
+- `chat-helpers`: every helper has an entry with its role, steps and report.
+- `chat-tasks`: the task list of the agent stands pinned on top.
+- `chat-long`: a long chat opens at its end at once.
+- `chat-still`: nothing that comes or goes moves the line that is read.
+- `chat-pictures`: sent pictures open large.
+- `chat-paths`: a path in an answer or in an output opens the file.
+- `chat-copy`: copies a message or a selection.
+- `chat-goal-reached`: says `Goal reached` once, with the time it took.
 
 ## How to get to it (user POV)
 

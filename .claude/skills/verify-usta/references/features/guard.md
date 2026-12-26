@@ -4,17 +4,17 @@ A guard looks at every command before it runs, in every mode, also in Auto. What
 
 ## Sub-features
 
-- `guard-final` asks before a forced push, a merge, a release, a deleted repository or Docker data.
-- `guard-server` asks before anything but plain reading on a server, a cluster, a deploy or a migration.
-- `guard-downloaded` asks before what was just downloaded is run.
-- `guard-strangers` after reading text by other people a session asks before everything but reading.
-- `guard-secret-commit` asks before a private file goes into a commit, and names it.
-- `guard-secret-hidden` values of private files are hidden in the chat, the history and the data of Usta.
-- `guard-lead` the lead of a team may not write code itself.
-- `guard-windows` no agent opens the window of a simulator or an emulator.
-- `guard-stays` outlives a cleanup of the project, and a time without it is told.
-- `guard-frozen` a frozen Usta refuses calls instead of letting them pass.
-- `guard-off` one switch turns the asking off.
+- `guard-final`: asks before a forced push, a merge, a release, a deleted repository or Docker data.
+- `guard-server`: asks before anything but plain reading on a server, a cluster, a deploy or a migration.
+- `guard-downloaded`: asks before what was just downloaded is run.
+- `guard-strangers`: after reading text by other people a session asks before everything but reading.
+- `guard-secret-commit`: asks before a private file goes into a commit, and names it.
+- `guard-secret-hidden`: values of private files are hidden in the chat, the history and the data of Usta.
+- `guard-lead`: the lead of a team may not write code itself.
+- `guard-windows`: no agent opens the window of a simulator or an emulator.
+- `guard-stays`: outlives a cleanup of the project, and a time without it is told.
+- `guard-frozen`: a frozen Usta refuses calls instead of letting them pass.
+- `guard-off`: one switch turns the asking off.
 
 ## How to get to it (user POV)
 

@@ -4,10 +4,10 @@ If Ollama runs on this Mac it can name sessions, draft commits and sum up what w
 
 ## Sub-features
 
-- `small-off` off by default, nothing changes without it.
-- `small-title` a better title for a session.
-- `small-commit` a draft of a commit.
-- `small-here` only this Mac is called, a model that goes to a cloud is not offered.
+- `small-off`: off by default, nothing changes without it.
+- `small-title`: a better title for a session.
+- `small-commit`: a draft of a commit.
+- `small-here`: only this Mac is called, a model that goes to a cloud is not offered.
 
 ## How to get to it (user POV)
 

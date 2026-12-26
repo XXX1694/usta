@@ -4,18 +4,18 @@ Files open in tabs beside the chat. The editor saves without spoiling the form o
 
 ## Sub-features
 
-- `editor-open` tabs that stand there after a restart.
-- `editor-save` saves and keeps line ends, marks and rights.
-- `editor-unsaved` unsaved text comes back after a restart or a crash.
-- `editor-past` `Past versions of the file` brings an earlier text back.
-- `editor-two` a second area beside the first.
-- `editor-find` finds and replaces in the file.
-- `editor-lines` moves, doubles, removes and comments lines, chooses the same words.
-- `editor-folds` folds blocks.
-- `editor-git-marks` marks changed lines, a click shows what was there and puts it back.
-- `editor-steps` back and ahead through the places.
-- `editor-outside` opens the file in another program at the same line.
-- `editor-private` the unsaved text of a private file is never kept aside.
+- `editor-open`: tabs that stand there after a restart.
+- `editor-save`: saves and keeps line ends, marks and rights.
+- `editor-unsaved`: unsaved text comes back after a restart or a crash.
+- `editor-past`: `Past versions of the file` brings an earlier text back.
+- `editor-two`: a second area beside the first.
+- `editor-find`: finds and replaces in the file.
+- `editor-lines`: moves, doubles, removes and comments lines, chooses the same words.
+- `editor-folds`: folds blocks.
+- `editor-git-marks`: marks changed lines, a click shows what was there and puts it back.
+- `editor-steps`: back and ahead through the places.
+- `editor-outside`: opens the file in another program at the same line.
+- `editor-private`: the unsaved text of a private file is never kept aside.
 
 ## How to get to it (user POV)
 

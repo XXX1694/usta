@@ -4,14 +4,14 @@ Errors, definitions, uses, new names and fixes from the language servers that st
 
 ## Sub-features
 
-- `lsp-start` starts by itself only where the checks were approved, elsewhere one line asks.
-- `lsp-errors` errors under the text, `f8` walks them.
-- `lsp-words` offers words while one types.
-- `lsp-definition` goes to the definition and lists the uses.
-- `lsp-rename` gives a new name everywhere.
-- `lsp-fix` offers fixes.
-- `lsp-format` formats a file, on save when chosen for the language.
-- `lsp-missing` a missing server shows the command that installs it.
+- `lsp-start`: starts by itself only where the checks were approved, elsewhere one line asks.
+- `lsp-errors`: errors under the text, `f8` walks them.
+- `lsp-words`: offers words while one types.
+- `lsp-definition`: goes to the definition and lists the uses.
+- `lsp-rename`: gives a new name everywhere.
+- `lsp-fix`: offers fixes.
+- `lsp-format`: formats a file, on save when chosen for the language.
+- `lsp-missing`: a missing server shows the command that installs it.
 
 ## How to get to it (user POV)
 

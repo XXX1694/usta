@@ -4,17 +4,17 @@ The box under the chat takes words, files, commands and a goal, waits when the a
 
 ## Sub-features
 
-- `box-send` Enter sends. A session that has ended goes on with the message.
-- `box-queue` a message for a busy agent waits in sight; `cmd-enter` sends it at once.
-- `box-draft` every session keeps its draft, also after a restart.
-- `box-recall` `up` brings back earlier messages.
-- `box-change` a sent message can be changed and sent again.
-- `box-stop` stops the agent.
-- `box-files` files and pictures by drop, by `cmd-u` or by `cmd-v`, as tiles.
-- `box-slash` `/` lists the commands of Claude Code that Usta knows.
-- `box-choices` one line, `Opus · High · Auto`, opens model, effort and permissions.
-- `box-goal` work until something is done: `/goal`, with its state, its stop and a way back.
-- `box-clear` compacts the context or clears the conversation.
+- `box-send`: Enter sends. A session that has ended goes on with the message.
+- `box-queue`: a message for a busy agent waits in sight; `cmd-enter` sends it at once.
+- `box-draft`: every session keeps its draft, also after a restart.
+- `box-recall`: `up` brings back earlier messages.
+- `box-change`: a sent message can be changed and sent again.
+- `box-stop`: stops the agent.
+- `box-files`: files and pictures by drop, by `cmd-u` or by `cmd-v`, as tiles.
+- `box-slash`: `/` lists the commands of Claude Code that Usta knows.
+- `box-choices`: one line, `Opus · High · Auto`, opens model, effort and permissions.
+- `box-goal`: work until something is done: `/goal`, with its state, its stop and a way back.
+- `box-clear`: compacts the context or clears the conversation.
 
 ## How to get to it (user POV)
 

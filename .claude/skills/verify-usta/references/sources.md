@@ -2,7 +2,7 @@
 
 For the upkeep of the [feature map](features/README.md), not for driving. Every sub-feature has the version that brought it and the test that holds it.
 
-- `Since` is the version of `CHANGELOG.md`. `0.10` is in the code and in no release yet. The name of a door means that a release does not show it.
+- `Since` is the version of `CHANGELOG.md`. Where a door keeps a part out of a release, the name of the door stands there instead.
 - `Test` is a file under `crates/` and a function in it. The test holds the core of the sentence in the map, seldom all of it. `none` is a gap.
 - `Code` is where to begin to read, under `crates/`, not a full list.
 
@@ -114,7 +114,7 @@ Code: `ade-ui/src/home`, `ade-ui/src/cockpit/state`, `ade-core/src/rested.rs`
 | `home-review` | 0.1.0 | `ade-ui/tests/all/window.rs::review_opens_the_session_with_the_changes_panel` |
 | `home-away` | 0.6.1 | `ade-ui/src/home/tests/away.rs::what_ended_while_nobody_looked_stands_apart_until_it_is_seen` |
 | `home-repair` | 0.2.0 | `ade-ui/tests/all/ground.rs::a_folder_that_comes_back_is_noticed_without_a_restart` |
-| `home-sent-nowhere` | 0.10 | `ade-ui/tests/all/nowhere.rs::home_names_the_commits_that_are_only_here_and_leads_to_them` |
+| `home-sent-nowhere` | 0.10.0 | `ade-ui/tests/all/nowhere.rs::home_names_the_commits_that_are_only_here_and_leads_to_them` |
 
 ## triage
 
@@ -164,12 +164,12 @@ Code: `ade-ui/src/new_task/routine.rs`, `ade-ui/src/home/queue`, `ade-core/src/q
 
 | Sub-feature | Since | Test |
 | - | - | - |
-| `schedule-set` | Schedule | `ade-ui/tests/all/schedule.rs::a_task_is_put_on_a_schedule_in_the_form_of_a_task` |
-| `schedule-switch` | Schedule | `ade-ui/tests/all/schedule.rs::a_schedule_is_turned_off_with_one_click_and_changed_with_enter` |
-| `schedule-now` | Schedule | none |
-| `schedule-undo` | Schedule | `ade-ui/tests/all/schedule.rs::a_schedule_taken_out_by_mistake_comes_back` |
-| `schedule-missed` | Schedule | `ade-host/tests/all/routines.rs::what_was_due_while_nobody_was_there_is_told_once_and_not_caught_up_with` |
-| `schedule-one` | Schedule | `ade-host/tests/all/routines.rs::a_run_does_not_begin_while_the_one_before_it_goes` |
+| `schedule-set` | 0.10.0 | `ade-ui/tests/all/schedule.rs::a_task_is_put_on_a_schedule_in_the_form_of_a_task` |
+| `schedule-switch` | 0.10.0 | `ade-ui/tests/all/schedule.rs::a_schedule_is_turned_off_with_one_click_and_changed_with_enter` |
+| `schedule-now` | 0.10.0 | none |
+| `schedule-undo` | 0.10.0 | `ade-ui/tests/all/schedule.rs::a_schedule_taken_out_by_mistake_comes_back` |
+| `schedule-missed` | 0.10.0 | `ade-host/tests/all/routines.rs::what_was_due_while_nobody_was_there_is_told_once_and_not_caught_up_with` |
+| `schedule-one` | 0.10.0 | `ade-host/tests/all/routines.rs::a_run_does_not_begin_while_the_one_before_it_goes` |
 
 ## new-session
 
@@ -224,10 +224,11 @@ Code: `ade-acp`, `ade-ui/src/session/guests.rs`, `ade-ui/src/new_session/guests.
 | - | - | - |
 | `agent-shell` | 0.1.0 | `ade-ui/tests/all/terminals.rs::a_new_session_runs_its_program_in_the_terminal_tab` |
 | `agent-codex` | 0.1.0 | `ade-bridge/src/readiness/claude.rs::codex_is_known_once_the_shell_is_up` |
-| `agent-gemini` | Acp | `ade-acp/tests/all/as_gemini.rs::every_command_of_the_guard_is_known_by_its_title` |
-| `agent-own` | Acp | `ade-ui/tests/all/guests_chosen.rs::an_agent_of_ones_own_is_added_once_and_kept` |
-| `agent-lacks` | Acp | `ade-ui/tests/all/guests.rs::what_an_agent_cannot_is_nowhere_and_nothing_is_greyed_for_it` |
-| `agent-checked` | Acp | `ade-acp/tests/all/checked.rs::the_checks_send_another_agent_back_and_its_proof_is_the_same` |
+| `agent-gemini` | 0.10.0 | `ade-acp/tests/all/as_gemini.rs::every_command_of_the_guard_is_known_by_its_title` |
+| `agent-own` | 0.10.0 | `ade-ui/tests/all/guests_chosen.rs::an_agent_of_ones_own_is_added_once_and_kept` |
+| `agent-lacks` | 0.10.0 | `ade-ui/tests/all/guests.rs::what_an_agent_cannot_is_nowhere_and_nothing_is_greyed_for_it` |
+| `agent-unasked` | 0.10.0 | `ade-acp/tests/all/as_gemini.rs::a_dangerous_command_it_ran_by_itself_is_stopped` |
+| `agent-checked` | 0.10.0 | `ade-acp/tests/all/checked.rs::the_checks_send_another_agent_back_and_its_proof_is_the_same` |
 
 ## variants
 
@@ -235,12 +236,12 @@ Code: `ade-ui/src/variants`, `ade-ui/src/new_session/several.rs`, `ade-core/src/
 
 | Sub-feature | Since | Test |
 | - | - | - |
-| `variants-start` | Variants | `ade-ui/tests/all/variants_form.rs::a_task_is_tried_in_three_ways_from_the_form` |
-| `variants-forecast` | Variants | `ade-core/src/forecast/tests.rs::what_may_reach_the_reserve_is_told_and_the_nearer_window_speaks` |
-| `variants-compare` | Variants | `ade-ui/tests/all/variants.rs::the_columns_stand_side_by_side_at_every_width` |
-| `variants-take` | Variants | `ade-ui/tests/all/variants.rs::take_this_asks_only_while_somebody_works_and_takes_one` |
-| `variants-kept` | Variants | `ade-git/tests/all/retire.rs::an_untouched_copy_leaves_and_its_work_comes_back_byte_for_byte` |
-| `variants-one-line` | Variants | `ade-ui/tests/all/variants.rs::three_variants_are_one_line_and_one_who_needs_you` |
+| `variants-start` | 0.10.0 | `ade-ui/tests/all/variants_form.rs::a_task_is_tried_in_three_ways_from_the_form` |
+| `variants-forecast` | 0.10.0 | `ade-core/src/forecast/tests.rs::what_may_reach_the_reserve_is_told_and_the_nearer_window_speaks` |
+| `variants-compare` | 0.10.0 | `ade-ui/tests/all/variants.rs::the_columns_stand_side_by_side_at_every_width` |
+| `variants-take` | 0.10.0 | `ade-ui/tests/all/variants.rs::take_this_asks_only_while_somebody_works_and_takes_one` |
+| `variants-kept` | 0.10.0 | `ade-git/tests/all/retire.rs::an_untouched_copy_leaves_and_its_work_comes_back_byte_for_byte` |
+| `variants-one-line` | 0.10.0 | `ade-ui/tests/all/variants.rs::three_variants_are_one_line_and_one_who_needs_you` |
 
 ## phone
 
@@ -248,13 +249,13 @@ Code: `ade-ui/src/phone`, `ade-ui/src/cockpit/phone.rs`, `ade-bridge/src/phone`,
 
 | Sub-feature | Since | Test |
 | - | - | - |
-| `phone-send` | Phone | `ade-ui/tests/all/phone.rs::a_session_is_sent_to_the_phone_and_the_wish_can_be_taken_back` |
-| `phone-code` | Phone | `ade-ui/tests/all/phone.rs::a_linked_session_shows_its_link_as_a_picture_and_to_copy` |
-| `phone-lacks` | Phone | `ade-ui/tests/all/phone.rs::what_is_missing_stands_in_the_place_of_the_invitation` |
-| `phone-race` | Phone | `ade-bridge/tests/all/phone_race.rs::an_answer_from_elsewhere_closes_the_card_and_a_late_allow_changes_nothing` |
-| `phone-denied-ran` | Phone | `ade-ui/tests/all/phone.rs::a_denial_that_did_not_hold_is_seen_without_opening_anything` |
-| `phone-night` | Phone | `ade-ui/tests/all/phone_night.rs::the_queue_says_that_the_night_goes_without_the_phone_and_why` |
-| `phone-disconnect` | Phone | `ade-ui/tests/all/phone_leaves.rs::a_phone_is_disconnected_after_the_turn_and_not_in_it` |
+| `phone-send` | 0.10.0 | `ade-ui/tests/all/phone.rs::a_session_is_sent_to_the_phone_and_the_wish_can_be_taken_back` |
+| `phone-code` | 0.10.0 | `ade-ui/tests/all/phone.rs::a_linked_session_shows_its_link_as_a_picture_and_to_copy` |
+| `phone-lacks` | 0.10.0 | `ade-ui/tests/all/phone.rs::what_is_missing_stands_in_the_place_of_the_invitation` |
+| `phone-race` | 0.10.0 | `ade-bridge/tests/all/phone_race.rs::an_answer_from_elsewhere_closes_the_card_and_a_late_allow_changes_nothing` |
+| `phone-denied-ran` | 0.10.0 | `ade-ui/tests/all/phone.rs::a_denial_that_did_not_hold_is_seen_without_opening_anything` |
+| `phone-night` | 0.10.0 | `ade-ui/tests/all/phone_night.rs::the_queue_says_that_the_night_goes_without_the_phone_and_why` |
+| `phone-disconnect` | 0.10.0 | `ade-ui/tests/all/phone_leaves.rs::a_phone_is_disconnected_after_the_turn_and_not_in_it` |
 
 ## message-box
 
@@ -459,7 +460,7 @@ Code: `ade-ui/src/panel/changes/road`, `ade-ui/src/panel/changes/next`, `ade-ui/
 | `commit-road` | 0.7.0 | `ade-ui/src/panel/changes/road/tests.rs::the_road_says_where_one_stands` |
 | `push-server` | 0.1.0 | `ade-ui/tests/all/git_troubles.rs::a_push_behind_the_server_is_repaired_in_one_press` |
 | `push-new-server` | 0.2.0 | `ade-ui/tests/all/git_servers.rs::a_project_without_a_server_gets_one_where_push_is` |
-| `push-says-where` | 0.10 | `ade-ui/src/panel/changes/next/tests.rs::a_server_with_a_name_is_called_by_it` |
+| `push-says-where` | 0.10.0 | `ade-ui/src/panel/changes/next/tests.rs::a_server_with_a_name_is_called_by_it` |
 | `merge-worktree` | 0.1.0 | `ade-git/tests/all/pool_lifecycle.rs::a_finished_slot_merges_into_the_main_worktree` |
 | `merge-conflict` | 0.2.0 | `ade-ui/tests/all/git_troubles.rs::a_conflict_changes_nothing_and_goes_to_the_agent_as_a_draft` |
 | `git-in-words` | 0.2.0 | `ade-ui/tests/all/commit_quick.rs::what_git_says_goes_by_itself_but_never_with_an_undo` |
@@ -480,8 +481,8 @@ Code: `ade-forge`, `ade-ui/src/forge`, `ade-ui/src/panel/changes/sheet`, `ade-ui
 | `pr-after` | 0.7.0 | `ade-ui/tests/all/pr_issue.rs::an_issue_that_stayed_open_after_the_merge_is_told_and_closed` |
 | `pr-home` | 0.7.0 | `ade-ui/tests/all/pr_home.rs::a_resting_session_stands_where_its_pr_puts_it` |
 | `pr-gitlab` | 0.7.0 | `ade-forge/tests/all/lab.rs::a_merge_request_is_read_with_the_jobs_of_its_pipeline` |
-| `pr-way-in` | 0.10 | `ade-ui/tests/all/way_in.rs::whoever_is_not_signed_in_is_led_in_and_then_the_pr_opens` |
-| `pr-take-along` | 0.10 | `ade-ui/tests/all/nowhere.rs::a_merge_says_what_is_left_open_and_takes_my_commits_along` |
+| `pr-way-in` | 0.10.0 | `ade-ui/tests/all/way_in.rs::whoever_is_not_signed_in_is_led_in_and_then_the_pr_opens` |
+| `pr-take-along` | 0.10.0 | `ade-ui/tests/all/nowhere.rs::a_merge_says_what_is_left_open_and_takes_my_commits_along` |
 
 ## commits
 
@@ -694,7 +695,7 @@ Code: `ade-git/src/pool`, `ade-git/src/include`, `ade-git/src/ignored.rs`, `ade-
 | `trees-files` | 0.5.2 | `ade-git/tests/all/include.rs::a_listed_file_comes_along_into_a_new_worktree` |
 | `trees-again` | 0.1.0 | `ade-git/tests/all/pool.rs::a_released_slot_is_recycled_with_its_caches_but_without_its_leftovers` |
 | `trees-safe` | 0.5.1 | `ade-ui/tests/all/worktree_files.rs::a_worktree_with_files_of_its_own_asks_before_it_goes` |
-| `trees-names` | 0.10 | `ade-host/src/copies.rs::a_branch_is_called_by_the_words_of_its_task` |
+| `trees-names` | 0.10.0 | `ade-host/src/copies.rs::a_branch_is_called_by_the_words_of_its_task` |
 | `trees-merge` | 0.1.0 | `ade-ui/tests/all/worktrees_tab.rs::a_worktree_left_with_commits_is_merged_from_the_list_or_the_refusal_is_explained` |
 
 ## own-databases
@@ -703,11 +704,11 @@ Code: `ade-services/src/base`, `ade-ui/src/project/bases.rs`, `ade-ui/src/cockpi
 
 | Sub-feature | Since | Test |
 | - | - | - |
-| `base-found` | OwnBase | `ade-services/tests/all/bases/mod.rs::the_bases_of_a_project_are_found_and_what_is_not_known_is_named` |
-| `base-on` | OwnBase | `ade-ui/tests/all/bases.rs::the_page_of_the_project_asks_and_says_what_it_does_not_know` |
-| `base-own` | OwnBase | `ade-ui/tests/all/bases.rs::two_worktrees_do_not_spoil_the_base_of_each_other` |
-| `base-never-common` | OwnBase | `ade-services/tests/all/bases/mod.rs::a_copy_never_falls_back_to_the_common_base` |
-| `base-off` | OwnBase | `ade-ui/tests/all/bases.rs::the_bases_of_the_worktrees_are_not_taken_away_before_the_answer` |
+| `base-found` | 0.10.0 | `ade-services/tests/all/bases/mod.rs::the_bases_of_a_project_are_found_and_what_is_not_known_is_named` |
+| `base-on` | 0.10.0 | `ade-ui/tests/all/bases.rs::the_page_of_the_project_asks_and_says_what_it_does_not_know` |
+| `base-own` | 0.10.0 | `ade-ui/tests/all/bases.rs::two_worktrees_do_not_spoil_the_base_of_each_other` |
+| `base-never-common` | 0.10.0 | `ade-services/tests/all/bases/mod.rs::a_copy_never_falls_back_to_the_common_base` |
+| `base-off` | 0.10.0 | `ade-ui/tests/all/bases.rs::the_bases_of_the_worktrees_are_not_taken_away_before_the_answer` |
 
 ## preview
 

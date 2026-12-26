@@ -4,17 +4,17 @@ When an agent waits, a card stands in the chat with the whole request. It is ans
 
 ## Sub-features
 
-- `card-allow` `Allow` and `Deny`, side by side in the same place.
-- `card-words` says in words what will happen: a package, a server, two folders deleted.
-- `card-always` `Allow always` only when there is something to remember, and says what.
-- `card-auto` `Switch to Auto` allows this one and lets Claude decide from there on.
-- `card-reply` `Reply` denies with words for the agent.
-- `card-final` what cannot be undone is said under the title, and the keyboard stands on `Deny`.
-- `card-question` a question with options, notes and an answer of one's own.
-- `card-plan` a plan is approved or answered step by step.
-- `card-helper` says which helper asks.
-- `card-meant` a click that was on its way answers nothing.
-- `card-elsewhere` an answer in the terminal closes the card.
+- `card-allow`: `Allow` and `Deny`, side by side in the same place.
+- `card-words`: says in words what will happen: a package, a server, two folders deleted.
+- `card-always`: `Allow always` only when there is something to remember, and says what.
+- `card-auto`: `Switch to Auto` allows this one and lets Claude decide from there on.
+- `card-reply`: `Reply` denies with words for the agent.
+- `card-final`: what cannot be undone is said under the title, and the keyboard stands on `Deny`.
+- `card-question`: a question with options, notes and an answer of one's own.
+- `card-plan`: a plan is approved or answered step by step.
+- `card-helper`: says which helper asks.
+- `card-meant`: a click that was on its way answers nothing.
+- `card-elsewhere`: an answer in the terminal closes the card.
 
 ## How to get to it (user POV)
 

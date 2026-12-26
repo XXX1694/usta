@@ -1,17 +1,16 @@
 # Other agents
 
-Beside Claude Code a session can run Codex or a plain shell in its terminal. An agent that speaks ACP, such as Gemini CLI, gets the same chat, cards and checks behind a door.
-
-Behind the door `Acp`, not in a release yet: `agent-gemini`, `agent-own`, `agent-lacks`, `agent-checked`.
+Beside Claude Code a session can run Codex or a plain shell in its terminal. An agent that speaks ACP, such as Gemini CLI, gets the same chat, cards and checks.
 
 ## Sub-features
 
-- `agent-shell` a session that is a shell.
-- `agent-codex` Codex in its terminal, without a chat.
-- `agent-gemini` Gemini CLI in the chat, under the same guard.
-- `agent-own` `Another agent…` takes a name and a command.
-- `agent-lacks` shows nothing an agent cannot do.
-- `agent-checked` the checks and the proof are the same for every agent.
+- `agent-shell`: a session that is a shell.
+- `agent-codex`: Codex in its terminal, without a chat.
+- `agent-gemini`: Gemini CLI in the chat, under the same guard.
+- `agent-own`: `Another agent…` takes a name and a command.
+- `agent-lacks`: shows nothing an agent cannot do.
+- `agent-unasked`: says `Did not ask` about what an agent did without a question, and stops its turn when the guard would have asked.
+- `agent-checked`: the checks and the proof are the same for every agent.
 
 ## How to get to it (user POV)
 
@@ -21,7 +20,6 @@ Behind the door `Acp`, not in a release yet: `agent-gemini`, `agent-own`, `agent
 
 Preconditions:
 
-- The door `Acp` is shut in a release. A debug build opens it with `USTA_GUESTS=1`, and only while the host is on.
 - Scenes `guest`, `guest-poor`, `guest-asks`, `guest-stopped` show the chat of such an agent.
 
 Steps:
@@ -32,4 +30,5 @@ Steps:
 ## Gotchas
 
 - Codex and a shell have no hooks: no cards, no checks, no proof.
-- No live Gemini was ever seen with this. The pretended agents are `pretend` and `as_gemini` of the tests of `ade-acp`.
+- Nobody has tried it with a real sign-in to Gemini yet. The tests of `ade-acp` pretend one that was written after its source.
+- With `USTA_HOST=0` only Claude Code, Codex and a shell are offered.

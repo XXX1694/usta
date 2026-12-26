@@ -4,9 +4,9 @@ The editor understands Vim: commands, insert, visual, motions, objects, counts, 
 
 ## Sub-features
 
-- `vim-on` a switch in Settings, off by default.
-- `vim-commands` does what Vim did with the same text.
-- `vim-mode` the bar says the mode.
+- `vim-on`: a switch in Settings, off by default.
+- `vim-commands`: does what Vim did with the same text.
+- `vim-mode`: the bar says the mode.
 
 ## How to get to it (user POV)
 

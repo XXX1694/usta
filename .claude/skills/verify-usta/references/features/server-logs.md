@@ -4,10 +4,10 @@ A command that shows the log of a server is written once and starts only on a pr
 
 ## Sub-features
 
-- `logs-add` a name and a command for the project.
-- `logs-groups` errors in groups with a count and the last time.
-- `logs-question` says when the command asks something in its terminal.
-- `logs-ssh` servers of `~/.ssh/config` open from the plus of the terminal.
+- `logs-add`: a name and a command for the project.
+- `logs-groups`: errors in groups with a count and the last time.
+- `logs-question`: says when the command asks something in its terminal.
+- `logs-ssh`: servers of `~/.ssh/config` open from the plus of the terminal.
 
 ## How to get to it (user POV)
 

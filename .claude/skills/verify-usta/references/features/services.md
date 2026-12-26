@@ -4,13 +4,13 @@ The containers of the compose file of a project: what is healthy, what fell, the
 
 ## Sub-features
 
-- `serv-list` state and port of every service.
-- `serv-start` starts, stops and restarts in a terminal that is seen.
-- `serv-danger` names before the first start what is dangerous in the file.
-- `serv-port` says who holds a taken port.
-- `serv-others` asks before stopping what another session needs.
-- `serv-log` the log with `Errors` alone.
-- `serv-give` gives the log to Claude without its keys.
+- `serv-list`: state and port of every service.
+- `serv-start`: starts, stops and restarts in a terminal that is seen.
+- `serv-danger`: names before the first start what is dangerous in the file.
+- `serv-port`: says who holds a taken port.
+- `serv-others`: asks before stopping what another session needs.
+- `serv-log`: the log with `Errors` alone.
+- `serv-give`: gives the log to Claude without its keys.
 
 ## How to get to it (user POV)
 

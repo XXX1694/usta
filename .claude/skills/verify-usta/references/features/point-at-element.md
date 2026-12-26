@@ -4,9 +4,9 @@ The person points at an element of a live screen, and it stands in the message a
 
 ## Sub-features
 
-- `point-click` frames what the pointer is over, a click gives it.
-- `point-keys` the arrows walk the elements.
-- `point-private` what stands in a password field never goes along.
+- `point-click`: frames what the pointer is over, a click gives it.
+- `point-keys`: the arrows walk the elements.
+- `point-private`: what stands in a password field never goes along.
 
 ## How to get to it (user POV)
 

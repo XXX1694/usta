@@ -4,10 +4,10 @@ Finds a word in every file, shows every place before it changes, and takes the w
 
 ## Sub-features
 
-- `hunt-find` lists the places as they come.
-- `hunt-replace` replaces in many files, with one undo.
-- `hunt-choose` leaves out a place or a file.
-- `hunt-narrow` case, whole words, an expression, `Only in` and `Except`.
+- `hunt-find`: lists the places as they come.
+- `hunt-replace`: replaces in many files, with one undo.
+- `hunt-choose`: leaves out a place or a file.
+- `hunt-narrow`: case, whole words, an expression, `Only in` and `Except`.
 
 ## How to get to it (user POV)
 

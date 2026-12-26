@@ -4,12 +4,12 @@ Copies of the project for agents. Usta makes them, brings the needed files along
 
 ## Sub-features
 
-- `trees-list` who works where, how much room it takes, the limit.
-- `trees-files` brings files that git ignores, named in `.worktreeinclude`.
-- `trees-again` uses a finished one again with its caches.
-- `trees-safe` asks before one with files of its own goes.
-- `trees-names` a branch is called by the words of its task.
-- `trees-merge` merges one from the list.
+- `trees-list`: who works where, how much room it takes, the limit.
+- `trees-files`: brings files that git ignores, named in `.worktreeinclude`.
+- `trees-again`: uses a finished one again with its caches.
+- `trees-safe`: asks before one with files of its own goes.
+- `trees-names`: a branch is called by the words of its task.
+- `trees-merge`: merges one from the list.
 
 ## How to get to it (user POV)
 

@@ -4,10 +4,10 @@ One key leads from one matter to the next, over all projects: requests, question
 
 ## Sub-features
 
-- `triage-next` opens the next matter and says `3 of 7` over the chat.
-- `triage-later` the same key or `Later` puts one off to the end.
-- `triage-stop` Escape stops; at the end the person is back where they were.
-- `triage-safe` a key that answered one card never answers the next.
+- `triage-next`: opens the next matter and says `3 of 7` over the chat.
+- `triage-later`: the same key or `Later` puts one off to the end.
+- `triage-stop`: Escape stops; at the end the person is back where they were.
+- `triage-safe`: a key that answered one card never answers the next.
 
 ## How to get to it (user POV)
 

@@ -4,13 +4,13 @@ When one agent sends others, a tab shows who called whom, what each does, for ho
 
 ## Sub-features
 
-- `team-tab` a tab that comes with the first helpers.
-- `team-member` a click opens the task, steps, report and files of one agent.
-- `team-answer` answers a request of a helper beside the list.
-- `team-score` the whole window as bars over time.
-- `team-past` pulling the line back shows how the work went.
-- `team-messages` what the agents wrote to each other.
-- `team-shared-file` names a file that two of them changed.
+- `team-tab`: a tab that comes with the first helpers.
+- `team-member`: a click opens the task, steps, report and files of one agent.
+- `team-answer`: answers a request of a helper beside the list.
+- `team-score`: the whole window as bars over time.
+- `team-past`: pulling the line back shows how the work went.
+- `team-messages`: what the agents wrote to each other.
+- `team-shared-file`: names a file that two of them changed.
 
 ## How to get to it (user POV)
 

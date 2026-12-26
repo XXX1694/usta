@@ -4,14 +4,14 @@ The first page of every morning: one sentence says who needs the person, below i
 
 ## Sub-features
 
-- `home-sentence` one sentence: who needs you, who works, what is ready.
-- `home-answer` the question that waits longest stands large, a digit or a click answers it.
-- `home-grant` allows or denies a command that is seen whole and can be undone.
-- `home-rows` a row says the step, what is left, the size of the change and the time.
-- `home-review` `Review` opens a ready session with its changes.
-- `home-away` after ten minutes away a section says what happened meanwhile.
-- `home-repair` a project that cannot be reached shows `Repair`.
-- `home-sent-nowhere` names commits of the main branch that are only on this Mac.
+- `home-sentence`: one sentence: who needs you, who works, what is ready.
+- `home-answer`: the question that waits longest stands large, a digit or a click answers it.
+- `home-grant`: allows or denies a command that is seen whole and can be undone.
+- `home-rows`: a row says the step, what is left, the size of the change and the time.
+- `home-review`: `Review` opens a ready session with its changes.
+- `home-away`: after ten minutes away a section says what happened meanwhile.
+- `home-repair`: a project that cannot be reached shows `Repair`.
+- `home-sent-nowhere`: names commits of the main branch that are only on this Mac.
 
 ## How to get to it (user POV)
 

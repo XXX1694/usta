@@ -4,11 +4,11 @@ Two sessions that change the same lines are told on Home before the merge, with 
 
 ## Sub-features
 
-- `collide-told` names both sessions, the file and the number of places.
-- `collide-open` opens both side by side.
-- `collide-warn` puts a note into both message boxes, the person sends it.
-- `collide-hide` puts it away until another file collides.
-- `collide-file` a sign in Changes for a file that another session edits too.
+- `collide-told`: names both sessions, the file and the number of places.
+- `collide-open`: opens both side by side.
+- `collide-warn`: puts a note into both message boxes, the person sends it.
+- `collide-hide`: puts it away until another file collides.
+- `collide-file`: a sign in Changes for a file that another session edits too.
 
 ## How to get to it (user POV)
 

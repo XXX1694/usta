@@ -4,10 +4,10 @@ The person and an agent write in the same files. The editor follows the agent, j
 
 ## Sub-features
 
-- `with-follow` opens the file it edits and lights the edit, until the person types.
-- `with-join` an edit elsewhere in the file comes in by itself.
-- `with-clash` the same lines stand twice, with `Mine`, `From Claude` and `Both`.
-- `with-give` gives the chosen lines to the message as a link.
+- `with-follow`: opens the file it edits and lights the edit, until the person types.
+- `with-join`: an edit elsewhere in the file comes in by itself.
+- `with-clash`: the same lines stand twice, with `Mine`, `From Claude` and `Both`.
+- `with-give`: gives the chosen lines to the message as a link.
 
 ## How to get to it (user POV)
 

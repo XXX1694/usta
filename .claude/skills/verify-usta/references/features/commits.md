@@ -4,11 +4,11 @@ The history of the project stands under the sessions: my branch, the branches of
 
 ## Sub-features
 
-- `commits-tree` the tree of the open project, folded by its edge.
-- `commits-open` a click opens a commit with its files.
-- `commits-server` says in words what waits to be pushed or fetched.
-- `commits-agents` the branches of agents grow beside it and lead to their sessions.
-- `commits-branch` makes a branch or a session from a commit.
+- `commits-tree`: the tree of the open project, folded by its edge.
+- `commits-open`: a click opens a commit with its files.
+- `commits-server`: says in words what waits to be pushed or fetched.
+- `commits-agents`: the branches of agents grow beside it and lead to their sessions.
+- `commits-branch`: makes a branch or a session from a commit.
 
 ## How to get to it (user POV)
 

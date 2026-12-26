@@ -4,11 +4,11 @@ Usta calls the person when a session needs them, is ready or has stopped, and on
 
 ## Sub-features
 
-- `note-system` a notification of macOS, and the icon in the Dock jumps.
-- `note-sounds` four quiet sounds, one for everything that comes at once.
-- `note-silent` silent about what is being looked at.
-- `note-toasts` short notes in the window; a problem stays, news goes.
-- `note-counter` the number of who waits stands at the head of the window and leads there.
+- `note-system`: a notification of macOS, and the icon in the Dock jumps.
+- `note-sounds`: four quiet sounds, one for everything that comes at once.
+- `note-silent`: silent about what is being looked at.
+- `note-toasts`: short notes in the window; a problem stays, news goes.
+- `note-counter`: the number of who waits stands at the head of the window and leads there.
 
 ## How to get to it (user POV)
 

@@ -4,13 +4,13 @@ Everything Claude reads before the first word stands in one place, with its weig
 
 ## Sub-features
 
-- `know-list` every source with its weight, what did not load says why.
-- `know-quarrel` names rules that ask for opposite things and files that are not there.
-- `know-write` one's own files are written right there.
-- `know-memory` the memory of Claude is read, changed and deleted.
-- `know-note-line` a note that Claude would not find gets its line.
-- `know-draft` unsaved words come back.
-- `know-decide` `Save as a decision…` keeps an answer as a file in `.ade/decisions`.
+- `know-list`: every source with its weight, what did not load says why.
+- `know-quarrel`: names rules that ask for opposite things and files that are not there.
+- `know-write`: one's own files are written right there.
+- `know-memory`: the memory of Claude is read, changed and deleted.
+- `know-note-line`: a note that Claude would not find gets its line.
+- `know-draft`: unsaved words come back.
+- `know-decide`: `Save as a decision…` keeps an answer as a file in `.ade/decisions`.
 
 ## How to get to it (user POV)
 

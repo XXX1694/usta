@@ -4,13 +4,13 @@ A folder that moved, a disk that is away, no rights, broken settings, a folder o
 
 ## Sub-features
 
-- `ground-moved` a moved folder is found again with its sessions and worktrees.
-- `ground-read-only` a folder that may not be written.
-- `ground-settings` a mistake in the settings of Claude, with its line.
-- `ground-back` the repair is noticed by itself.
-- `ground-hooks` puts the lines through which Claude Code tells Usta what it does into the project, and repairs them.
-- `ground-stranger` asks before git runs a command that a folder brings along.
-- `ground-forget` lists the trusted folders and forgets one.
+- `ground-moved`: a moved folder is found again with its sessions and worktrees.
+- `ground-read-only`: a folder that may not be written.
+- `ground-settings`: a mistake in the settings of Claude, with its line.
+- `ground-back`: the repair is noticed by itself.
+- `ground-hooks`: puts the lines through which Claude Code tells Usta what it does into the project, and repairs them.
+- `ground-stranger`: asks before git runs a command that a folder brings along.
+- `ground-forget`: lists the trusted folders and forgets one.
 
 ## How to get to it (user POV)
 

@@ -4,10 +4,10 @@ Usta counts one thing, how many people use it, says so first and can be switched
 
 ## Sub-features
 
-- `count-day` one download of a tiny public file on a day of use.
-- `count-told` nobody is counted before the line was on the screen.
-- `count-off` switched off it makes no request at all.
-- `count-numbers` leads to the open numbers.
+- `count-day`: one download of a tiny public file on a day of use.
+- `count-told`: nobody is counted before the line was on the screen.
+- `count-off`: switched off it makes no request at all.
+- `count-numbers`: leads to the open numbers.
 
 ## How to get to it (user POV)
 

@@ -4,12 +4,12 @@ Leaving never loses work in silence. Usta asks when an agent, a file, a commit o
 
 ## Sub-features
 
-- `quit-asks` asks the same from the keys, the menu, the window and the Dock.
-- `quit-goes-on` leaves the agents and the queue at work without the window.
-- `quit-system` makes a logout, a restart and a shutdown wait for the answer.
-- `quit-git` waits for a commit, a merge or a push that is being made.
-- `quit-unsaved` asks about an unsaved private file, other texts are kept by themselves.
-- `quit-limit` asks also when only a task that waits for the limit is left.
+- `quit-asks`: asks the same from the keys, the menu, the window and the Dock.
+- `quit-goes-on`: leaves the agents and the queue at work without the window.
+- `quit-system`: makes a logout, a restart and a shutdown wait for the answer.
+- `quit-git`: waits for a commit, a merge or a push that is being made.
+- `quit-unsaved`: asks about an unsaved private file, other texts are kept by themselves.
+- `quit-limit`: asks also when only a task that waits for the limit is left.
 
 ## How to get to it (user POV)
 

@@ -4,10 +4,10 @@ A second chat stands beside the first. One of them is active, and only it hears 
 
 ## Sub-features
 
-- `two-open` opens by a key, the menu, an Option click or by carrying a row to the right half.
-- `two-active` only the active column gets Enter, Stop and files.
-- `two-close` closing a column leaves its agent at work.
-- `two-restart` both are there again after a restart.
+- `two-open`: opens by a key, the menu, an Option click or by carrying a row to the right half.
+- `two-active`: only the active column gets Enter, Stop and files.
+- `two-close`: closing a column leaves its agent at work.
+- `two-restart`: both are there again after a restart.
 
 ## How to get to it (user POV)
 

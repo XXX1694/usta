@@ -4,15 +4,15 @@ One field finds files, sessions, projects, commands, words said in old conversat
 
 ## Sub-features
 
-- `palette-open` opens over the window, Enter takes the first row.
-- `palette-commands` lists every command with its keys.
-- `palette-steps` offers Commit, Push, Open PR, Merge and End session only while they are possible.
-- `palette-files` finds a file by a few letters and makes a new one for a name with a dot or a slash.
-- `palette-signs` `%` text, `@` and `#` symbols, `:` a line, `>` commands.
-- `palette-text` shows lines of the project at once when a word stands only in the text.
-- `palette-talks` finds what was said in any conversation and opens it at that line.
-- `palette-decisions` finds a saved decision by its words.
-- `palette-servers` opens a server of `~/.ssh/config` in a terminal.
+- `palette-open`: opens over the window, Enter takes the first row.
+- `palette-commands`: lists every command with its keys.
+- `palette-steps`: offers Commit, Push, Open PR, Merge and End session only while they are possible.
+- `palette-files`: finds a file by a few letters and makes a new one for a name with a dot or a slash.
+- `palette-signs`: `%` text, `@` and `#` symbols, `:` a line, `>` commands.
+- `palette-text`: shows lines of the project at once when a word stands only in the text.
+- `palette-talks`: finds what was said in any conversation and opens it at that line.
+- `palette-decisions`: finds a saved decision by its words.
+- `palette-servers`: opens a server of `~/.ssh/config` in a terminal.
 
 ## How to get to it (user POV)
 

@@ -4,10 +4,10 @@ Claude draws a diagram, a chart or an illustration, and Usta shows it in its own
 
 ## Sub-features
 
-- `draw-tool` diagrams and charts from the tool of Usta.
-- `draw-mermaid` Mermaid and SVG blocks of the text.
-- `draw-large` opens large, names a part under the pointer.
-- `draw-change` a drawing of the same name is changed in its place.
+- `draw-tool`: diagrams and charts from the tool of Usta.
+- `draw-mermaid`: Mermaid and SVG blocks of the text.
+- `draw-large`: opens large, names a part under the pointer.
+- `draw-change`: a drawing of the same name is changed in its place.
 
 ## How to get to it (user POV)
 

@@ -4,14 +4,14 @@ When an agent finishes, one line says what was checked and what was not. A check
 
 ## Sub-features
 
-- `proof-line` `Tests passed. Nothing changed since.`, `Not checked.`, `Tests failed.`
-- `proof-since` stops claiming it when a file changed after the check.
-- `proof-one-word` the sidebar, Home, the chat, the bar and Changes say the same.
-- `proof-details` a click shows every check, its command and its time.
-- `proof-green-again` the eagle opens a wing once when a failed check passes.
-- `broke-find` tries the project as it was before earlier messages, in a copy, and names the message.
-- `broke-unsteady` a check that passes and fails on the same files blames nobody.
-- `broke-back` offers the way back to before that message.
+- `proof-line`: `Tests passed. Nothing changed since.`, `Not checked.`, `Tests failed.`
+- `proof-since`: stops claiming it when a file changed after the check.
+- `proof-one-word`: the sidebar, Home, the chat, the bar and Changes say the same.
+- `proof-details`: a click shows every check, its command and its time.
+- `proof-green-again`: the eagle opens a wing once when a failed check passes.
+- `broke-find`: tries the project as it was before earlier messages, in a copy, and names the message.
+- `broke-unsteady`: a check that passes and fails on the same files blames nobody.
+- `broke-back`: offers the way back to before that message.
 
 ## How to get to it (user POV)
 

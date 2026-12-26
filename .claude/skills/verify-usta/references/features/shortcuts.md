@@ -4,11 +4,11 @@ Every command with a key can get another one, and the whole window can be used w
 
 ## Sub-features
 
-- `keys-list` the list in Settings is searched by name or by keys.
-- `keys-record` a click on the keys records new ones.
-- `keys-taken` keys of another command move only after a yes.
-- `keys-refused` refuses what macOS, a terminal or a text field needs.
-- `keys-no-mouse` every control has a name for the screen reader and is reached by the keyboard.
+- `keys-list`: the list in Settings is searched by name or by keys.
+- `keys-record`: a click on the keys records new ones.
+- `keys-taken`: keys of another command move only after a yes.
+- `keys-refused`: refuses what macOS, a terminal or a text field needs.
+- `keys-no-mouse`: every control has a name for the screen reader and is reached by the keyboard.
 
 ## How to get to it (user POV)
 

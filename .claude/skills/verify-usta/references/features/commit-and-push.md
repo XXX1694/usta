@@ -4,17 +4,17 @@ One button at the foot of Changes is always the next step of the work: Commit, P
 
 ## Sub-features
 
-- `commit-quick` the commit is named after the task, Enter commits.
-- `commit-seen` takes the files as they were seen.
-- `commit-request` `Add the request` puts the whole message under the line.
-- `commit-secret` a private file stays out by itself.
-- `commit-road` Commit, Push, PR, Merged with one place for the next step.
-- `push-server` pushes, and gets the newer commits first when the server has them.
-- `push-new-server` sets up a server where there is none.
-- `push-says-where` says `Push to GitHub` when it goes there.
-- `merge-worktree` merges the worktree of a session into the project.
-- `merge-conflict` a conflict changes nothing; it leads to the files or to Claude.
-- `git-in-words` says in plain words why git stopped, with the next step.
+- `commit-quick`: the commit is named after the task, Enter commits.
+- `commit-seen`: takes the files as they were seen.
+- `commit-request`: `Add the request` puts the whole message under the line.
+- `commit-secret`: a private file stays out by itself.
+- `commit-road`: Commit, Push, PR, Merged with one place for the next step.
+- `push-server`: pushes, and gets the newer commits first when the server has them.
+- `push-new-server`: sets up a server where there is none.
+- `push-says-where`: says `Push to GitHub` when it goes there.
+- `merge-worktree`: merges the worktree of a session into the project.
+- `merge-conflict`: a conflict changes nothing; it leads to the files or to Claude.
+- `git-in-words`: says in plain words why git stopped, with the next step.
 
 ## How to get to it (user POV)
 

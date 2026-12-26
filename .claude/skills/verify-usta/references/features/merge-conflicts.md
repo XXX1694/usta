@@ -4,11 +4,11 @@ Mine on the left, theirs on the right, the result below. Every place is answered
 
 ## Sub-features
 
-- `merge-open` opens the files in conflict one after another.
-- `merge-answer` `Mine`, `Theirs`, `Both`, or written by hand.
-- `merge-whole` a deleted or a binary file is settled as a whole.
-- `merge-give-up` gives the merge up, every file goes back.
-- `merge-ask` asks Claude to settle it.
+- `merge-open`: opens the files in conflict one after another.
+- `merge-answer`: `Mine`, `Theirs`, `Both`, or written by hand.
+- `merge-whole`: a deleted or a binary file is settled as a whole.
+- `merge-give-up`: gives the merge up, every file goes back.
+- `merge-ask`: asks Claude to settle it.
 
 ## How to get to it (user POV)
 

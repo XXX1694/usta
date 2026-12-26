@@ -4,15 +4,15 @@ A form that begins with the question `What should Claude do?` and starts an agen
 
 ## Sub-features
 
-- `new-task` Enter starts with what was written, an empty field starts an empty session.
-- `new-choices` agent, model, effort, permissions and the orchestrator fold into one line.
-- `new-worktree` works in a separate copy on a branch named by the task.
-- `new-setup` runs the approved setup of the project before the task goes.
-- `new-issue` a link or a number of an issue brings its title and text along.
-- `new-issue-list` `From an issue…` lists the issues of the person.
-- `new-task-link` a link to Linear, Jira, Sentry or Figma says whether Claude can open it.
-- `new-in-the-way` says what is missing with its button, and `Start` comes alive by itself.
-- `new-kept` keeps the words when the form is closed.
+- `new-task`: Enter starts with what was written, an empty field starts an empty session.
+- `new-choices`: agent, model, effort, permissions and the orchestrator fold into one line.
+- `new-worktree`: works in a separate copy on a branch named by the task.
+- `new-setup`: runs the approved setup of the project before the task goes.
+- `new-issue`: a link or a number of an issue brings its title and text along.
+- `new-issue-list`: `From an issue…` lists the issues of the person.
+- `new-task-link`: a link to Linear, Jira, Sentry or Figma says whether Claude can open it.
+- `new-in-the-way`: says what is missing with its button, and `Start` comes alive by itself.
+- `new-kept`: keeps the words when the form is closed.
 
 ## How to get to it (user POV)
 

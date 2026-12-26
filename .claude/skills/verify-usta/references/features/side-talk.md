@@ -4,9 +4,9 @@ Asks Claude something while the agent works. The answer stands in a small sheet 
 
 ## Sub-features
 
-- `side-ask` asks through `/btw` of Claude Code.
-- `side-draft` puts aside what stands in the line of the terminal and brings it back.
-- `side-silent` says when no answer came.
+- `side-ask`: asks through `/btw` of Claude Code.
+- `side-draft`: puts aside what stands in the line of the terminal and brings it back.
+- `side-silent`: says when no answer came.
 
 ## How to get to it (user POV)
 

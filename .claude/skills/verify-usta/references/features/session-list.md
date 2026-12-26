@@ -4,17 +4,17 @@ The sidebar holds every project with its sessions. Who needs the person stands o
 
 ## Sub-features
 
-- `list-groups` `Needs you`, `Working`, then the projects.
-- `list-row` a row says what its session does and how many steps are left.
-- `list-step` `cmd-1` to `cmd-9`, `ctrl-tab`, `cmd-shift-]` and `cmd-shift-[` go from session to session.
-- `list-pin` pins a session to the top.
-- `list-rename` a name given by the person stays.
-- `list-archive` archives and brings back.
-- `list-delete` deletes after a question.
-- `list-end` ends the agent, the conversation stays.
-- `list-resume` resumes an ended or an earlier session.
-- `list-earlier` earlier sessions unfold under each project.
-- `list-back` what was open yesterday stands in its place.
+- `list-groups`: `Needs you`, `Working`, then the projects.
+- `list-row`: a row says what its session does and how many steps are left.
+- `list-step`: `cmd-1` to `cmd-9`, `ctrl-tab`, `cmd-shift-]` and `cmd-shift-[` go from session to session.
+- `list-pin`: pins a session to the top.
+- `list-rename`: a name given by the person stays.
+- `list-archive`: archives and brings back.
+- `list-delete`: deletes after a question.
+- `list-end`: ends the agent, the conversation stays.
+- `list-resume`: resumes an ended or an earlier session.
+- `list-earlier`: earlier sessions unfold under each project.
+- `list-back`: what was open yesterday stands in its place.
 
 ## How to get to it (user POV)
 

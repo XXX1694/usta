@@ -4,12 +4,12 @@ One press starts the project with the command Usta knows, and Preview opens at t
 
 ## Sub-features
 
-- `run-start` starts and stops the dev command.
-- `run-offered` offers the command it knows, one press approves exactly that.
-- `run-approve` a command that came with the project waits for a yes.
-- `run-ports` every worktree has its own port and page.
-- `run-why-ended` says why the app ended: a taken port, a missing package.
-- `run-setup` the setup command of a fresh copy.
+- `run-start`: starts and stops the dev command.
+- `run-offered`: offers the command it knows, one press approves exactly that.
+- `run-approve`: a command that came with the project waits for a yes.
+- `run-ports`: every worktree has its own port and page.
+- `run-why-ended`: says why the app ended: a taken port, a missing package.
+- `run-setup`: the setup command of a fresh copy.
 
 ## How to get to it (user POV)
 

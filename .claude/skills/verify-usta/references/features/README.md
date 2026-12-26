@@ -32,15 +32,12 @@ One file for one area, all with the same four headings. Where a capability lives
 
 ## What a release does not show
 
-A door in `crates/ade-ui/src/closed.rs` keeps an unfinished part out of a release: out of the window, the palette, the menus and Settings. A debug build shows it.
+A door in `crates/ade-ui/src/closed.rs` keeps an unfinished part out of a release: out of the window, the palette, the menus and Settings. A debug build shows it. The doors that are shut stand here, one row for each, with the file of the feature behind it.
 
 | Door | Behind it |
 | - | - |
-| `Acp` | [other-agents](other-agents.md): Gemini CLI and own agents in the chat. Needs `USTA_GUESTS=1` as well |
-| `OwnBase` | [own-databases](own-databases.md) |
-| `Phone` | [phone](phone.md) |
-| `Schedule` | [schedules](schedules.md) |
-| `Variants` | [variants](variants.md) |
+
+No door is shut since 0.10.0.
 
 ## Full sweep
 
@@ -65,16 +62,16 @@ Walk the list below from top to bottom and end with [multi-surface-journeys](mul
 - [triage](triage.md): One key leads from one matter to the next, over all projects: requests, questions, what fell, changes to read, pull requests.
 - [queue](queue.md): Tasks that run without the person, two at a time, each in a worktree of its own, also with the window closed.
 - [morning](morning.md): Home tells what the queue did: a ladder of bars on one scale from the evening to now, what is checked, what is not and why something stopped.
-- [schedules](schedules.md): A task that comes back by itself: on weekdays, every day or on one day of the week, at an hour. Shut: `Schedule`.
+- [schedules](schedules.md): A task that comes back by itself: on weekdays, every day or on one day of the week, at an hour.
 
 ## Sessions
 
 - [new-session](new-session.md): A form that begins with the question `What should Claude do?` and starts an agent in the project folder or in a worktree of its own.
 - [session-list](session-list.md): The sidebar: groups, rows, order, pin, rename, archive, delete, resume, earlier sessions.
 - [two-sessions](two-sessions.md): A second chat beside the first, which one hears the keyboard, closing a column.
-- [other-agents](other-agents.md): Codex and a shell in the terminal; Gemini CLI and own agents in the chat, shut: `Acp`.
-- [variants](variants.md): One task is done by two to four agents, each in a copy of its own, and stands compared side by side. Shut: `Variants`.
-- [phone](phone.md): `Send to phone` links a session with the Claude app through Remote Control of Claude Code. Shut: `Phone`.
+- [other-agents](other-agents.md): Codex and a shell in the terminal; Gemini CLI and own agents in the chat.
+- [variants](variants.md): One task is done by two to four agents, each in a copy of its own, and stands compared side by side.
+- [phone](phone.md): `Send to phone` links a session with the Claude app through Remote Control of Claude Code.
 
 ## The chat
 
@@ -119,7 +116,7 @@ Walk the list below from top to bottom and end with [multi-surface-journeys](mul
 - [knowledge](knowledge.md): Everything Claude reads before the first word stands in one place, with its weight in tokens and whose it is: rules, memory, skills, agents, servers, hooks, decisions.
 - [agents-and-skills](agents-and-skills.md): The helpers of a project and what they know: taken from a library, written by hand or made out of prompts.
 - [worktrees](worktrees.md): Copies of the project for agents: the list, the limit, files that come along, what is never thrown away.
-- [own-databases](own-databases.md): Two sessions of one project no longer spoil each other's data: every worktree gets a copy of the Postgres, MySQL or SQLite of the project. Shut: `OwnBase`.
+- [own-databases](own-databases.md): Two sessions of one project no longer spoil each other's data: every worktree gets a copy of the Postgres, MySQL or SQLite of the project.
 
 ## Screens and services
 

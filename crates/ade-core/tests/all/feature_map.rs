@@ -153,7 +153,7 @@ fn every_folder_the_map_points_at_is_there() {
 #[test]
 fn a_door_is_told_as_shut_exactly_while_it_is() {
     let doors = read("crates/ade-ui/src/closed.rs");
-    let shut: BTreeSet<_> = between(&doors, "let shut = [", "]")
+    let shut: BTreeSet<_> = between(&doors, "const SHUT_IN_A_RELEASE: &[Part] = &[", "]")
         .split(',')
         .filter_map(|part| part.trim().strip_prefix("Part::"))
         .map(str::to_owned)

@@ -4,18 +4,18 @@ The panel shows what differs from the last commit, whoever changed it: files, li
 
 ## Sub-features
 
-- `changes-live` shows an edit as soon as it is on the disk.
-- `changes-list` begins with the list of files, a click leads to the file.
-- `changes-viewed` `Viewed` folds a file until it changes again.
-- `changes-side` one column or side by side.
-- `changes-comment` a comment on a line goes into the message box.
-- `changes-edit` changes a line where it is read.
-- `changes-stage` stages a file or takes it out.
-- `changes-revert` takes one change or one file back, with an undo.
-- `changes-discard-all` discards all edits after a question, with one undo.
-- `changes-pictures` a changed picture stands before and after.
-- `changes-shared` tells two agents in one file apart.
-- `changes-no-git` without git shows the edits of the agent and offers `Set up git`.
+- `changes-live`: shows an edit as soon as it is on the disk.
+- `changes-list`: begins with the list of files, a click leads to the file.
+- `changes-viewed`: `Viewed` folds a file until it changes again.
+- `changes-side`: one column or side by side.
+- `changes-comment`: a comment on a line goes into the message box.
+- `changes-edit`: changes a line where it is read.
+- `changes-stage`: stages a file or takes it out.
+- `changes-revert`: takes one change or one file back, with an undo.
+- `changes-discard-all`: discards all edits after a question, with one undo.
+- `changes-pictures`: a changed picture stands before and after.
+- `changes-shared`: tells two agents in one file apart.
+- `changes-no-git`: without git shows the edits of the agent and offers `Set up git`.
 
 ## How to get to it (user POV)
 

@@ -4,13 +4,13 @@ One window with a sidebar, a middle and a side panel. Columns fold when the room
 
 ## Sub-features
 
-- `frame-columns` shows and hides the sidebar and the panel, and folds one of them in a narrow window.
-- `frame-memory` keeps place, widths, pins and folds.
-- `frame-quiet-panel` folds an empty panel until the first change comes.
-- `frame-panel-window` puts the panel into a window of its own and takes it back.
-- `frame-panel-stays` holds that panel at one session while the person goes on elsewhere.
-- `frame-menu-bar` Usta, Edit, View, Session, Window and Help in the menu bar of macOS.
-- `frame-one-usta` one Usta for one data folder; a second one says so and closes.
+- `frame-columns`: shows and hides the sidebar and the panel, and folds one of them in a narrow window.
+- `frame-memory`: keeps place, widths, pins and folds.
+- `frame-quiet-panel`: folds an empty panel until the first change comes.
+- `frame-panel-window`: puts the panel into a window of its own and takes it back.
+- `frame-panel-stays`: holds that panel at one session while the person goes on elsewhere.
+- `frame-menu-bar`: Usta, Edit, View, Session, Window and Help in the menu bar of macOS.
+- `frame-one-usta`: one Usta for one data folder; a second one says so and closes.
 
 ## How to get to it (user POV)
 

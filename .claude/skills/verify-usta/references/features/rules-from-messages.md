@@ -4,11 +4,11 @@ What the person has told an agent twice becomes a rule of the project with one p
 
 ## Sub-features
 
-- `rule-make` the sign of a message opens a form with its words.
-- `rule-offer` the agent offers a rule after the second correction.
-- `rule-no` a no is remembered.
-- `rule-quarrel` names a rule that stands already or says the opposite.
-- `rule-delete` deletes a rule into the Trash.
+- `rule-make`: the sign of a message opens a form with its words.
+- `rule-offer`: the agent offers a rule after the second correction.
+- `rule-no`: a no is remembered.
+- `rule-quarrel`: names a rule that stands already or says the opposite.
+- `rule-delete`: deletes a rule into the Trash.
 
 ## How to get to it (user POV)
 

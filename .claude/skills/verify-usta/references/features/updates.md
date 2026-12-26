@@ -4,14 +4,14 @@ A new version is loaded ahead, checked and put in place when Usta is closed or b
 
 ## Sub-features
 
-- `up-ahead` loads a new version quietly and says so when it is ready.
-- `up-quit` goes in at a quit, when nobody works.
-- `up-button` the old way by a button, with the reason of every failure.
-- `up-asks` never stops an agent without a question.
-- `up-back` goes back to the old version when the new one does not start.
-- `up-signed` takes only what Usta has signed.
-- `up-news` shows once what is new.
-- `up-feathers` a feather for every version.
+- `up-ahead`: loads a new version quietly and says so when it is ready.
+- `up-quit`: goes in at a quit, when nobody works.
+- `up-button`: the old way by a button, with the reason of every failure.
+- `up-asks`: never stops an agent without a question.
+- `up-back`: goes back to the old version when the new one does not start.
+- `up-signed`: takes only what Usta has signed.
+- `up-news`: shows once what is new.
+- `up-feathers`: a feather for every version.
 
 ## How to get to it (user POV)
 

@@ -4,11 +4,11 @@ Sessions are kept in a file on this Mac. A damaged or a newer one never costs th
 
 ## Sub-features
 
-- `hist-kept` projects and sessions come back.
-- `hist-damaged` a damaged history is kept and a new one begins.
-- `hist-newer` going back to an older Usta offers the copy from before.
-- `hist-weight` says what the history weighs; old details are packed.
-- `hist-log` a log of what went wrong, without messages, keys or names.
+- `hist-kept`: projects and sessions come back.
+- `hist-damaged`: a damaged history is kept and a new one begins.
+- `hist-newer`: going back to an older Usta offers the copy from before.
+- `hist-weight`: says what the history weighs; old details are packed.
+- `hist-log`: a log of what went wrong, without messages, keys or names.
 
 ## How to get to it (user POV)
 

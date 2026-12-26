@@ -4,11 +4,11 @@ The own commands of a project run when an agent says that it has finished. A fai
 
 ## Sub-features
 
-- `checks-suggested` suggests checks for the stack.
-- `checks-approve` runs only what the person approved, word for word.
-- `checks-back` a failure sends the agent back with the first real errors.
-- `checks-tries` after the allowed tries it says that the checks failed.
-- `checks-skip` does not run again what passed on the same files.
+- `checks-suggested`: suggests checks for the stack.
+- `checks-approve`: runs only what the person approved, word for word.
+- `checks-back`: a failure sends the agent back with the first real errors.
+- `checks-tries`: after the allowed tries it says that the checks failed.
+- `checks-skip`: does not run again what passed on the same files.
 
 ## How to get to it (user POV)
 

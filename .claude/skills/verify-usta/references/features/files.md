@@ -4,12 +4,12 @@ The tree of files stands at the foot of the sidebar, with what git says of them 
 
 ## Sub-features
 
-- `files-tree` folders by the arrows, a file by a click.
-- `files-filter` letters narrow the tree.
-- `files-new` new files and folders, named in their place.
-- `files-rename` a new name, a move by hand, with an undo.
-- `files-trash` into the Trash and back.
-- `files-live` shows where an agent is at work.
+- `files-tree`: folders by the arrows, a file by a click.
+- `files-filter`: letters narrow the tree.
+- `files-new`: new files and folders, named in their place.
+- `files-rename`: a new name, a move by hand, with an undo.
+- `files-trash`: into the Trash and back.
+- `files-live`: shows where an agent is at work.
 
 ## How to get to it (user POV)
 

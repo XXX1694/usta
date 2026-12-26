@@ -4,11 +4,11 @@ Every message leads back to the files as they were before it. A list shows first
 
 ## Sub-features
 
-- `back-list` shows restored, deleted, brought back and kept files before anything moves.
-- `back-mine` leaves what the person wrote, or takes it along on request.
-- `back-undo` one `Undo` brings everything back.
-- `back-since` says what else was done since then: a commit, a push, a changed database.
-- `back-goal` an active goal leads back to before it.
+- `back-list`: shows restored, deleted, brought back and kept files before anything moves.
+- `back-mine`: leaves what the person wrote, or takes it along on request.
+- `back-undo`: one `Undo` brings everything back.
+- `back-since`: says what else was done since then: a commit, a push, a changed database.
+- `back-goal`: an active goal leads back to before it.
 
 ## How to get to it (user POV)
 

@@ -4,8 +4,8 @@ Where the money of the last 7 or 30 days went, by project, model and session. An
 
 ## Sub-features
 
-- `usage-sum` a sentence with the sum, then bars.
-- `usage-silent` names an agent that does not tell its price.
+- `usage-sum`: a sentence with the sum, then bars.
+- `usage-silent`: names an agent that does not tell its price.
 
 ## How to get to it (user POV)
 

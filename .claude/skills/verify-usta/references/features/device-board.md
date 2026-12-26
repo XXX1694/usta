@@ -4,14 +4,14 @@ What an agent did once and what passed becomes a file and is repeated without a 
 
 ## Sub-features
 
-- `board-save` keeps a way through the app as `.ade/scenarios/*`.
-- `board-run` runs a scenario on chosen devices and variants.
-- `board-lanes` every device has a lane with its live screen.
-- `board-part` the row where devices part stands out.
-- `board-report` a report with the failed step, its picture and the seconds before.
-- `board-secret` asks for a secret and writes it nowhere.
-- `board-takeover` takes one lane over or stops it.
-- `board-give` gives the conclusion to the agent.
+- `board-save`: keeps a way through the app as `.ade/scenarios/*`.
+- `board-run`: runs a scenario on chosen devices and variants.
+- `board-lanes`: every device has a lane with its live screen.
+- `board-part`: the row where devices part stands out.
+- `board-report`: a report with the failed step, its picture and the seconds before.
+- `board-secret`: asks for a secret and writes it nowhere.
+- `board-takeover`: takes one lane over or stops it.
+- `board-give`: gives the conclusion to the agent.
 
 ## How to get to it (user POV)
 

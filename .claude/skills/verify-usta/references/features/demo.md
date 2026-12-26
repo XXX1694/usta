@@ -4,10 +4,10 @@
 
 ## Sub-features
 
-- `demo-open` opens beside the real window and says how to leave.
-- `demo-story` waits only for what a person decides: Start, the answer, the commit.
-- `demo-alone` begins by itself when nobody touches it for eight seconds.
-- `demo-tongue` speaks the language of Usta: the task, the answers, the question.
+- `demo-open`: opens beside the real window and says how to leave.
+- `demo-story`: waits only for what a person decides: Start, the answer, the commit.
+- `demo-alone`: begins by itself when nobody touches it for eight seconds.
+- `demo-tongue`: speaks the language of Usta: the task, the answers, the question.
 
 ## How to get to it (user POV)
 

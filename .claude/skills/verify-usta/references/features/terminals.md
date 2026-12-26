@@ -4,11 +4,11 @@ The own shells of the person stand in the panel, in the folder of the session. T
 
 ## Sub-features
 
-- `term-shell` a shell opens at once in the folder of the session.
-- `term-tabs` several tabs, one of them maximized.
-- `term-agent` the screen of Claude Code when it asks there or is called.
-- `term-paths` a path opens its file with `cmd` held.
-- `term-outlive` terminals of agents outlive the window.
+- `term-shell`: a shell opens at once in the folder of the session.
+- `term-tabs`: several tabs, one of them maximized.
+- `term-agent`: the screen of Claude Code when it asks there or is called.
+- `term-paths`: a path opens its file with `cmd` held.
+- `term-outlive`: terminals of agents outlive the window.
 
 ## How to get to it (user POV)
 

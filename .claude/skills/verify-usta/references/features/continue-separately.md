@@ -4,8 +4,8 @@ A second session with the same conversation up to one message. The first one kno
 
 ## Sub-features
 
-- `fork-here` goes on from any message in the same folder.
-- `fork-worktree` goes on in a worktree of its own, with the edits nobody committed.
+- `fork-here`: goes on from any message in the same folder.
+- `fork-worktree`: goes on in a worktree of its own, with the edits nobody committed.
 
 ## How to get to it (user POV)
 

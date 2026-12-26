@@ -2,16 +2,14 @@
 
 One task is done by two to four agents, each in a copy of its own, and stands compared side by side. The person takes one, Usta never names a winner.
 
-Behind the door `Variants`: a release does not show it yet.
-
 ## Sub-features
 
-- `variants-start` `Try it several ways…` with a model, an effort and other words for each.
-- `variants-forecast` says before the start what it takes of the plan.
-- `variants-compare` columns with the picture, the last words, checks, size, time and cost.
-- `variants-take` `Take this` lets one go on and the others rest.
-- `variants-kept` keeps the others for seven days and brings one back whole.
-- `variants-one-line` a group is one line on Home and in the sidebar.
+- `variants-start`: `Try it several ways…` with a model, an effort and other words for each.
+- `variants-forecast`: says before the start what it takes of the plan.
+- `variants-compare`: columns with the picture, the last words, checks, size, time and cost.
+- `variants-take`: `Take this` lets one go on and the others rest, also when that one was stopped.
+- `variants-kept`: keeps the others for seven days and brings one back whole.
+- `variants-one-line`: a group is one line on Home and in the sidebar.
 
 ## How to get to it (user POV)
 
@@ -22,7 +20,6 @@ Behind the door `Variants`: a release does not show it yet.
 
 Preconditions:
 
-- The door `Variants` is shut in a release. A debug build has it open.
 - Scenes `variants`, `variants-home`, `variants-chosen`.
 
 Steps:

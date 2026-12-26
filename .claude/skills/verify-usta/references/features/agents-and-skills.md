@@ -4,10 +4,10 @@ The helpers of a project and what they know: taken from a library, written by ha
 
 ## Sub-features
 
-- `kit-library` planner, implementer, reviewer and qa from the library.
-- `kit-edit` changes instructions, description and model.
-- `kit-import` makes skills out of a folder of prompts.
-- `kit-remove` removes one.
+- `kit-library`: planner, implementer, reviewer and qa from the library.
+- `kit-edit`: changes instructions, description and model.
+- `kit-import`: makes skills out of a folder of prompts.
+- `kit-remove`: removes one.
 
 ## How to get to it (user POV)
 

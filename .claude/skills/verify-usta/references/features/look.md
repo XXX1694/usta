@@ -4,14 +4,14 @@ Six themes, own ones, an accent, a font, a density, a size of the text and three
 
 ## Sub-features
 
-- `look-theme` Black, Graphite, High contrast, Light, Kiiz, Dala.
-- `look-day-night` one by day and one by night, as in macOS.
-- `look-own` a theme of one's own as a small file.
-- `look-accent` the colour of the agent and of the main button.
-- `look-font` the font of the window.
-- `look-density` tight, usual, roomy.
-- `look-size` 90 to 130 % of the text.
-- `look-tongue` English, Russian and, from 0.7.0, Kazakh.
+- `look-theme`: Black, Graphite, High contrast, Light, Kiiz, Dala.
+- `look-day-night`: one by day and one by night, as in macOS.
+- `look-own`: a theme of one's own as a small file.
+- `look-accent`: the colour of the agent and of the main button.
+- `look-font`: the font of the window.
+- `look-density`: tight, usual, roomy.
+- `look-size`: 90 to 130 % of the text.
+- `look-tongue`: English, Russian and, from 0.7.0, Kazakh.
 
 ## How to get to it (user POV)
 

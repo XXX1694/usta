@@ -4,9 +4,9 @@ The versions of everything, and a report in the words of the person with exactly
 
 ## Sub-features
 
-- `about-versions` versions of Usta, macOS and Claude Code to copy.
-- `report-write` a problem or an idea; the person copies and posts it.
-- `report-leave-out` any group of lines can be left out.
+- `about-versions`: versions of Usta, macOS and Claude Code to copy.
+- `report-write`: a problem or an idea; the person copies and posts it.
+- `report-leave-out`: any group of lines can be left out.
 
 ## How to get to it (user POV)
 

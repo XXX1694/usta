@@ -4,9 +4,9 @@ What Claude and Usta are connected with: GitHub, GitLab, Docker, Linear, Jira, S
 
 ## Sub-features
 
-- `conn-check` asks nobody before `Check` is pressed.
-- `conn-add` shows the whole command before it runs.
-- `conn-sentry` Sentry only for one project.
+- `conn-check`: asks nobody before `Check` is pressed.
+- `conn-add`: shows the whole command before it runs.
+- `conn-sentry`: Sentry only for one project.
 
 ## How to get to it (user POV)
 

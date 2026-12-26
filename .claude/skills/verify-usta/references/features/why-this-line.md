@@ -4,9 +4,9 @@ A click on a line of Changes tells the message it came from, what the agent said
 
 ## Sub-features
 
-- `why-line` message, words and checks, each leads into the chat.
-- `why-honest` says when a command, another session or the person wrote it.
-- `why-messages` the changes stand by messages instead of files.
+- `why-line`: message, words and checks, each leads into the chat.
+- `why-honest`: says when a command, another session or the person wrote it.
+- `why-messages`: the changes stand by messages instead of files.
 
 ## How to get to it (user POV)
 

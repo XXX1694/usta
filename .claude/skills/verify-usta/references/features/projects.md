@@ -4,11 +4,11 @@ A project is a folder. Usta finds its stack, connects it with Claude Code and ke
 
 ## Sub-features
 
-- `project-add` adds a folder and knows its stack and logo.
-- `project-order` moves it up or down.
-- `project-remove` removes it and takes only the lines of Usta out of its settings.
-- `project-page` tabs Run, Checks, Scenarios, Knowledge, Worktrees.
-- `project-inside` asks about a folder inside another project or one that holds everything.
+- `project-add`: adds a folder and knows its stack and logo.
+- `project-order`: moves it up or down.
+- `project-remove`: removes it and takes only the lines of Usta out of its settings.
+- `project-page`: tabs Run, Checks, Scenarios, Knowledge, Worktrees.
+- `project-inside`: asks about a folder inside another project or one that holds everything.
 
 ## How to get to it (user POV)
 
