@@ -18,10 +18,10 @@ pub(crate) fn claimed_in_turn(home: &Path) -> Option<Instance> {
     let program = std::env::current_exe().ok()?;
     let claimed = once_it_is_replaced(home, || is_being_replaced(&program))?;
     drop(claimed);
-    let refused = Command::new(&program)
+    let error = Command::new(&program)
         .args(std::env::args_os().skip(1))
         .exec();
-    tracing::warn!(error = %refused, "the new version could not take over");
+    tracing::warn!(%error, "the new version could not take over");
     instance::claim(home)
 }
 
