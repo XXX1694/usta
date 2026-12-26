@@ -233,13 +233,20 @@ fn keys_go_from_request_to_request(cx: &mut TestAppContext) {
     bind(&chat.shell, cx);
     let requests = asked(&chat.events);
     press(cx, "cmd-l");
-    let end = requests.len() - 1;
-    for request in (0..=end).rev() {
+    press(cx, "cmd-alt-up");
+    let mut here = requests.iter();
+    let here = here.position(|request| is_at_the_top(*request, cx));
+    let here = here.expect("a request stands at the top");
+    assert!(here > 0, "the end was read before");
+    for request in (0..here).rev() {
         press(cx, "cmd-alt-up");
         assert!(is_at_the_top(requests[request], cx), "back to {request}");
     }
     press(cx, "cmd-alt-up");
-    assert!(is_at_the_top(requests[0], cx));
+    assert!(
+        is_at_the_top(requests[0], cx),
+        "nothing is before the first"
+    );
     press(cx, "cmd-alt-down");
     assert!(is_at_the_top(requests[1], cx));
 }

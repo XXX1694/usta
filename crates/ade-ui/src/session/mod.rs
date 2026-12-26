@@ -377,6 +377,9 @@ impl Render for SessionView {
         let head = (!is_aside).then(|| self.head(&session, project.as_deref(), window, cx));
         let side_sheet = self.side_sheet(&session, sheet, window, cx);
         let is_lined = self.has_a_line(session.id, cx);
+        let first = self.first_message(session.id, window, cx);
+        let is_blank = first.is_none() && self.list.item_count() == 0;
+        let has_words = !is_blank && self.may_have_a_line(&session, cx);
         let tasks = (self.tasks_open(), self.tasks_since);
         let tasks = (!is_lined).then(|| (tasks.0, Edge::shown(tasks.0, tasks.1, window, cx)));
         v_flex()
@@ -388,14 +391,14 @@ impl Render for SessionView {
                 cx.entity(),
             ))
             .children(head.map(IntoElement::into_any_element))
-            .children(is_lined.then(|| div().flex_none().w_full().h(line::UNDER)))
+            .children(has_words.then(|| div().flex_none().w_full().h(line::UNDER)))
             .children(self.strip_of_the_triage(sheet, window, cx))
             .children(self.keys_of_the_line(cx))
             .children(tasks.and_then(|tasks| tasks::checklist(&session, tasks, sheet, cx)))
             .children(goal_card::card(self, &session, block.is_none(), sheet, cx))
-            .child(match self.first_message(session.id, window, cx) {
+            .child(match first {
                 Some(first) => first,
-                None if self.list.item_count() == 0 => blank::blank(self, &session, window, cx),
+                None if is_blank => blank::blank(self, &session, window, cx),
                 None => self.timeline(&session, sheet, window, cx),
             })
             .child(

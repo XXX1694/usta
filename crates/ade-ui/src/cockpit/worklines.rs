@@ -1,12 +1,12 @@
+mod read;
+
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_core::{
-    AgentStatus, BusEvent, BusRecv, LineOfWork, SessionId, Store, StoreError, TraceKind, time,
-};
+use ade_core::{AgentStatus, BusEvent, BusRecv, LineOfWork, SessionId, TraceKind, time};
 use gpui_kit::{AppContext as _, Context};
 
+use self::read::{Place, learns_the_commits, read};
 use super::{Change, Cockpit};
 use crate::closed::Part;
 
@@ -24,39 +24,6 @@ impl Worklines {
 
     pub(super) fn is_read_anew(&mut self) {
         self.read.clear();
-    }
-}
-
-struct Place {
-    session: SessionId,
-    folder: PathBuf,
-    home: Option<PathBuf>,
-}
-
-fn read(store: &Store, place: &Place) -> Result<LineOfWork, StoreError> {
-    let session = place.session;
-    let mut line = store.line_of(session)?;
-    let home = place.home.as_deref();
-    let proofs = home.map(|home| ade_bridge::proofs_of(home, session));
-    for proof in proofs.into_iter().flatten() {
-        line.proves(&Arc::new(proof));
-    }
-    learns_the_commits(&mut line, place, &store.commits_of(session)?);
-    Ok(line)
-}
-
-fn learns_the_commits(line: &mut LineOfWork, place: &Place, hashes: &[String]) {
-    match ade_git::commits_named(&place.folder, hashes) {
-        Ok(commits) => commits.into_iter().for_each(|commit| {
-            line.keeps_a_commit(
-                place.session,
-                &commit.hash,
-                (commit.at, commit.subject.clone()),
-            );
-        }),
-        Err(error) => {
-            tracing::debug!(kind = %error.in_short(), "the hours of the commits are not known");
-        }
     }
 }
 
