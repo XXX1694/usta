@@ -36,10 +36,10 @@ WORDS = {
     },
     "ru": {
         "out": ("Новая версия", "Обновить"),
-        "coming": (r"Загрузка \d+\s%", "Отмена"),
+        "coming": (r"Загрузка \d+\s?%", "Отмена"),
         "ready": ("готова", "Перезапустить"),
         "damaged": ("Файл повреждён", "Ещё раз"),
-        "stopped": (r"Обрыв на 41\s%", "Ещё раз"),
+        "stopped": (r"Обрыв на 41\s?%", "Ещё раз"),
         "closed": ("Нет доступа", "Показать"),
         "foreign": ("Чужая подпись", "Подробнее"),
         "lame": ("Не запустилась", "Ещё раз"),
@@ -404,6 +404,9 @@ class Trial:
         self.until("the old Usta is open", self.window.is_open)
         self.shows("ready")
         self.shoot("ready-by-itself")
+        self.window.does("click id:bar-settings")
+        self.window.does("scroll 900 450 0 -200000")
+        self.shoot("settings")
         loads = [line for line in self.page.asked if IMAGE in line]
         if len(loads) != 1 or self.build() != OLD:
             self.fails(f"it came once and nothing is changed yet: {loads}, {self.build()}")
