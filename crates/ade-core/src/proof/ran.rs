@@ -64,10 +64,11 @@ const RUNS_NOTHING: [&str; 12] = [
 const VERBOSE_WITH_V: [&str; 9] = [
     "pytest", "unittest", "go", "cargo", "dart", "flutter", "swift", "mypy", "ruff",
 ];
+const UPDATES: &str = "-u";
 const REWRITES: [&str; 6] = [
     "--fix",
     "--write",
-    "-u",
+    UPDATES,
     "--updateSnapshot",
     "--update-snapshots",
     "--snapshot-update",
@@ -154,6 +155,17 @@ pub(super) fn read(command: &str, passed: Option<bool>, place: &Place) -> Readin
         };
     }
     reading
+}
+
+pub(super) fn rewrites(command: &str) -> bool {
+    let script = statements(command).unwrap_or_default();
+    steps_of(&script).any(|step| {
+        let mut flags = called(step).iter().filter_map(|word| {
+            let word = word.as_str();
+            REWRITES.into_iter().find(|flag| *flag == word)
+        });
+        flags.any(|flag| flag != UPDATES || reach_of(step).is_some())
+    })
 }
 
 fn steps_of(script: &[Statement]) -> impl Iterator<Item = &Step> {

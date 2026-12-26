@@ -1,8 +1,8 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use super::place::Place;
 use super::{ran, short};
+use crate::wish::{self, Act};
 
 const NOT_RUN_AGAIN: &str = "not run again, no file changed since it passed";
 
@@ -44,7 +44,9 @@ impl ProvenCheck {
     }
 
     pub(super) fn may_write(&self) -> bool {
-        ran::read(&self.command, Some(self.passed), &Place::default()).may_change
+        let wished = wish::of(&self.command);
+        let mut acts = wished.acts().iter();
+        acts.any(|act| matches!(act, Act::Format)) || ran::rewrites(&self.command)
     }
 
     pub(super) fn holds(&self) -> bool {

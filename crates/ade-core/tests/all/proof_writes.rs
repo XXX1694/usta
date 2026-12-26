@@ -30,7 +30,7 @@ fn a_file_that_was_there_is_theirs_only_while_a_check_that_writes_runs() {
     let mut proof = proof(&[
         runs(10, 12, "cargo fmt"),
         runs(13, 20, "cargo test"),
-        runs(21, 23, "./scripts/tidy.sh"),
+        runs(21, 23, "npx eslint . --fix"),
     ]);
     for (second, theirs) in [
         (9, false),
@@ -59,6 +59,28 @@ fn a_file_that_was_there_is_theirs_only_while_a_check_that_writes_runs() {
         !proof.is_written_by_its_checks(at(11), None),
         "they are over"
     );
+}
+
+#[test]
+fn only_a_check_known_to_write_answers_for_a_file_that_was_there() {
+    for (command, writes) in [
+        ("cargo fmt --all", true),
+        ("npx prettier --write src", true),
+        ("npx jest -u", true),
+        ("npm test", false),
+        ("./gradlew test", false),
+        ("bundle exec rspec", false),
+        ("composer test", false),
+        ("python manage.py test", false),
+        ("bin/rails test", false),
+        ("npm run check", false),
+        ("./scripts/check.sh", false),
+        ("python -u run_tests.py", false),
+    ] {
+        let proof = proof(&[runs(10, 20, command)]);
+        let theirs = proof.is_written_by_its_checks(at(15), None);
+        assert_eq!(theirs, writes, "{command}");
+    }
 }
 
 #[test]
