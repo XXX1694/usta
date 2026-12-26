@@ -67,6 +67,7 @@ mod composer_room;
 mod composer_stop;
 mod composer_targets;
 mod connections;
+mod count;
 mod decided;
 mod deeds;
 mod devices;

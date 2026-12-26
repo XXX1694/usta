@@ -218,6 +218,7 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
         }
     }
     learn_the_version(release::hands_for(&launch), cx);
+    release::count::begin(&launch, cx);
     if let Some(room) = launch.update_room() {
         release::unfolds(&room, cx);
     }

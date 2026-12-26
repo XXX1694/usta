@@ -14,6 +14,7 @@ use self::path::Path;
 use crate::cockpit::Cockpit;
 use crate::hints::Stirred;
 use crate::readiness::words::{self, Stands, Told};
+use crate::release::count;
 use crate::tokens::waits;
 use crate::{ids, page, projects};
 
@@ -66,6 +67,7 @@ fn the_project() -> Told {
 impl Welcome {
     fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let path = Path::of(cockpit.read(cx));
+        cx.defer(count::has_told);
         Self {
             _cockpit: cx.observe_in(&cockpit, window, |this, _, window, cx| {
                 this.follow(window, cx);

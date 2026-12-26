@@ -1,0 +1,200 @@
+use std::sync::{Arc, Mutex};
+
+use ade_core::counted::{Counted, Mark};
+use ade_core::time;
+use ade_release::Release;
+use ade_ui::release::count::{self, Adds, PAGE};
+use ade_ui::{ids, layout_memory, news, prefs};
+use chrono::TimeDelta;
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{TestAppContext, VisualTestContext};
+
+use crate::support::keys::bind;
+use crate::support::settings::click;
+use crate::support::{frame, open};
+
+const SATURDAY: &str = "2026-12-26T09:00:00Z";
+const A_DAY: i64 = 24;
+
+#[derive(Clone, Default)]
+struct GitHub {
+    asked: Arc<Mutex<Vec<Mark>>>,
+    is_away: Arc<Mutex<bool>>,
+}
+
+impl GitHub {
+    fn door(&self) -> Adds {
+        let own = self.clone();
+        Arc::new(move |mark| {
+            own.asked.lock().unwrap().push(mark);
+            !*own.is_away.lock().unwrap()
+        })
+    }
+
+    fn asked(&self) -> Vec<Mark> {
+        std::mem::take(&mut *self.asked.lock().unwrap())
+    }
+
+    fn goes_away(&self, is_away: bool) {
+        *self.is_away.lock().unwrap() = is_away;
+    }
+}
+
+fn pass(step: TimeDelta, cx: &mut VisualTestContext) {
+    time::hold(time::now() + step);
+    cx.executor().advance_clock(step.to_std().unwrap());
+    cx.run_until_parked();
+}
+
+fn minutes(count: i64, cx: &mut VisualTestContext) {
+    (0..count).for_each(|_| pass(TimeDelta::minutes(1), cx));
+}
+
+fn hours(count: i64, cx: &mut VisualTestContext) {
+    (0..count).for_each(|_| pass(TimeDelta::hours(1), cx));
+}
+
+fn kept(cx: &mut VisualTestContext) -> Counted {
+    cx.update(|_, cx| layout_memory::current(cx).counted)
+}
+
+fn shows(cx: &mut VisualTestContext, id: &'static str) -> bool {
+    cx.update(|window, _| window.try_find(id).is_some())
+}
+
+fn counts<'a>(github: &GitHub, cx: &'a mut TestAppContext) -> &'a mut VisualTestContext {
+    time::hold(SATURDAY.parse().unwrap());
+    let door = github.door();
+    cx.update(|cx| count::count(door, cx));
+    let (shell, cx) = open(cx, None);
+    bind(&shell, cx);
+    cx.update(|window, _| window.activate_window());
+    frame(cx);
+    cx
+}
+
+fn is_told(cx: &mut VisualTestContext) {
+    let an_hour_ago = time::now().timestamp() - 3_600;
+    cx.update(|_, cx| {
+        layout_memory::change(cx, |kept| kept.counted.told_at = Some(an_hour_ago));
+    });
+}
+
+fn is_not_told(cx: &mut VisualTestContext) {
+    cx.update(|_, cx| layout_memory::change(cx, |kept| kept.counted = Counted::default()));
+}
+
+#[gpui_kit::test]
+fn a_day_of_use_is_one_visit_however_long_it_lasts(cx: &mut TestAppContext) {
+    let github = GitHub::default();
+    let cx = counts(&github, cx);
+    is_told(cx);
+    minutes(1, cx);
+    assert_eq!(github.asked(), Mark::ALL);
+    hours(14, cx);
+    assert!(github.asked().is_empty(), "once a day is enough");
+    hours(A_DAY, cx);
+    assert_eq!(github.asked(), [Mark::Day], "Sunday is of the same week");
+    hours(A_DAY, cx);
+    assert_eq!(github.asked(), [Mark::Day, Mark::Week], "Monday");
+}
+
+#[gpui_kit::test]
+fn switched_off_is_not_one_request(cx: &mut TestAppContext) {
+    let github = GitHub::default();
+    let cx = counts(&github, cx);
+    is_told(cx);
+    click(ids::BAR_SETTINGS, cx);
+    click(ids::SETTINGS_COUNT, cx);
+    assert!(!cx.update(|_, cx| prefs::current(cx).counts_me));
+    hours(3 * A_DAY, cx);
+    assert!(github.asked().is_empty());
+    click(ids::SETTINGS_COUNT, cx);
+    minutes(1, cx);
+    assert_eq!(github.asked(), Mark::ALL, "and on again");
+}
+
+#[gpui_kit::test]
+fn nobody_is_counted_before_the_line_was_on_the_screen(cx: &mut TestAppContext) {
+    let github = GitHub::default();
+    let cx = counts(&github, cx);
+    is_not_told(cx);
+    hours(2 * A_DAY, cx);
+    assert!(github.asked().is_empty());
+}
+
+#[gpui_kit::test]
+fn the_first_screen_says_it_and_leaves_ten_minutes_to_switch_it_off(cx: &mut TestAppContext) {
+    let github = GitHub::default();
+    let cx = counts(&github, cx);
+    assert!(shows(cx, ids::HOME_WELCOME) && shows(cx, ids::COUNT_TOLD));
+    minutes(9, cx);
+    assert!(github.asked().is_empty(), "there is still time");
+    minutes(2, cx);
+    assert_eq!(github.asked(), Mark::ALL);
+}
+
+#[gpui_kit::test]
+fn without_a_connection_it_is_silent_until_the_next_day(cx: &mut TestAppContext) {
+    let github = GitHub::default();
+    let cx = counts(&github, cx);
+    is_told(cx);
+    github.goes_away(true);
+    hours(5, cx);
+    assert_eq!(github.asked(), [Mark::Day], "one try");
+    assert_eq!(kept(cx).week, None);
+    github.goes_away(false);
+    hours(5, cx);
+    assert!(github.asked().is_empty(), "not again today");
+    hours(5, cx);
+    assert_eq!(github.asked(), Mark::ALL);
+}
+
+#[gpui_kit::test]
+fn a_window_nobody_looks_at_is_not_a_day_of_use(cx: &mut TestAppContext) {
+    let github = GitHub::default();
+    let cx = counts(&github, cx);
+    is_told(cx);
+    cx.deactivate_window();
+    hours(2 * A_DAY, cx);
+    assert!(github.asked().is_empty());
+}
+
+#[gpui_kit::test]
+fn a_window_that_does_not_count_says_nothing_of_it(cx: &mut TestAppContext) {
+    let (_shell, cx) = open(cx, None);
+    frame(cx);
+    assert!(shows(cx, ids::HOME_WELCOME));
+    assert!(!shows(cx, ids::COUNT_TOLD));
+    assert_eq!(kept(cx), Counted::default());
+}
+
+#[gpui_kit::test]
+fn what_is_new_says_it_once(cx: &mut TestAppContext) {
+    let github = GitHub::default();
+    let cx = counts(&github, cx);
+    let here = Release::tagged("v0.7.0-beta.34").unwrap();
+    is_not_told(cx);
+    for is_first in [true, false] {
+        cx.update(|window, cx| {
+            layout_memory::change(cx, |kept| kept.release_seen = None);
+            news::show_once(&here, true, window, cx);
+        });
+        frame(cx);
+        assert!(shows(cx, ids::NEWS_DONE));
+        let told =
+            cx.update(|window, _| window.within(ids::NEWS).try_find(ids::COUNT_TOLD).is_some());
+        assert_eq!(told, is_first);
+        assert!(kept(cx).told_at.is_some());
+        click(ids::NEWS_DONE, cx);
+    }
+}
+
+#[gpui_kit::test]
+fn settings_lead_to_the_open_numbers(cx: &mut TestAppContext) {
+    let github = GitHub::default();
+    let cx = counts(&github, cx);
+    click(ids::BAR_SETTINGS, cx);
+    click(ids::SETTINGS_HOW_MANY, cx);
+    assert_eq!(cx.opened_url().as_deref(), Some(PAGE));
+}
