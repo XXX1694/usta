@@ -73,7 +73,7 @@ impl Pointing {
             return None;
         }
         let (area, is_whole) = (going.area, going.is_whole);
-        let picture = self.shaded(area, is_whole, face::Inks::of(shown, cx));
+        let picture = self.shaded(Some(area), is_whole, face::Inks::of(shown, cx));
         Some(picture.into_any_element())
     }
 }

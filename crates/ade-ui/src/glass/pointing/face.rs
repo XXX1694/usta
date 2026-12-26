@@ -117,7 +117,7 @@ impl Pointing {
 
     pub(super) fn shaded(
         &self,
-        area: Area,
+        area: Option<Area>,
         is_whole: bool,
         inks: Inks,
     ) -> impl IntoElement + use<> {
@@ -125,7 +125,7 @@ impl Pointing {
         canvas(
             move |bounds, _, _| room.set(Some(bounds)),
             move |_, (), window, _| {
-                if let Some(laid) = laid.get() {
+                if let Some((laid, area)) = laid.get().zip(area) {
                     paint(&laid, area, is_whole, inks, window);
                 }
             },
@@ -156,7 +156,7 @@ impl Pointing {
         }
         let inks = self.inks(window, cx);
         let is_whole = self.framed.as_ref().is_some_and(|framed| framed.at == 0);
-        let picture = area.map(|area| self.shaded(area, is_whole, inks).into_any_element());
+        let picture = self.shaded(area, is_whole, inks).into_any_element();
         let words = self
             .laid
             .get()
@@ -164,7 +164,7 @@ impl Pointing {
             .zip(self.room.get())
             .zip(self.part())
             .map(|(((laid, area), room), part)| label(part, &laid, area, room, cx));
-        [picture, words]
+        [Some(picture), words]
     }
 }
 
