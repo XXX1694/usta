@@ -3,6 +3,7 @@
 - A folder that came in an archive or from a shared disk can carry git settings that run a command of their own or send git through another server. Usta now reads those settings before it calls git, shows them and asks: "Trust this folder?" Until the answer nothing of it runs.
 - Settings, Projects: "Trusted folders" with their number. It opens the list, and Forget makes Usta ask about a folder again.
 - When an agent wants to commit a private file such as `.env`, the card now names the file.
+- In a very large folder or on a slow disk the end of a command no longer gets lost when Usta cannot look for secrets in time. The chat then hides what the command printed, the terminal has it all.
 - Copies of the session history from before an update are deleted after 30 days. When a session or a project is deleted, the older copies go at once, only the copy from before the last update stays for its 30 days.
 
 ## Progress
@@ -21,6 +22,8 @@
 - **Copies of the store** (`store/copies.rs`): older than 30 days go once a day (`Tidies`), all but the way back go together with a deleted session or project. The way back is the newest copy with an older schema.
 
 - **`gh` and `glab` count as the net** (`guard/downloaded.rs`): `gh gist view … | sh`, `gh api … | bash`, `gh release download … && sh i.sh` ask like `curl … | sh`. What they say of this Mac (`completion`, `auth`, `config`, `alias`) stays quiet, so `eval "$(gh completion -s bash)"` does not ask.
+
+- **A command ends in the chat also when its secrets are not found in time** (`engine/hushed.rs`). The search through a folder has five seconds. After that the end of the command is told with its output hidden, and the search goes on beside and still teaches the bus. Before, a search of ten to fifteen seconds (a huge repository, a disk on the net) made the supervisor raise the session again, and the end of the command was lost without a word. A search that falls hides the output too; before, it let it through.
 
 ## Known issues
 
