@@ -175,8 +175,8 @@ impl Model {
     }
 
     pub fn rows(&self, naming: Option<&Naming>) -> Vec<Row> {
-        let mut rows = Vec::new();
-        rows.reserve(self.folders.values().map(Folder::count).sum());
+        let room = self.folders.values().map(Folder::count).sum();
+        let mut rows = Vec::with_capacity(room);
         self.add_rows(&self.root, 0, naming, &mut rows);
         rows
     }
