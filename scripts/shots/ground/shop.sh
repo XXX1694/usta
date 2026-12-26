@@ -16,7 +16,10 @@ chmod 755 "$home/.local/bin/claude"
 printf 'PS1="shop %%%% "\n' > "$home/.zshrc"
 
 cd "$shop"
-in_shop() { git -c user.name=Demo -c user.email=demo@example.com "$@"; }
+in_shop() {
+  HOME="$home" XDG_CONFIG_HOME="$home/.config" GIT_CONFIG_NOSYSTEM=1 \
+    git -c user.name=Demo -c user.email=demo@example.com "$@"
+}
 
 cat > README.md <<'TEXT'
 # Shop

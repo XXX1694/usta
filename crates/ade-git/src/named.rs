@@ -3,6 +3,7 @@ use std::path::Path;
 use chrono::{DateTime, Utc};
 
 use crate::error::GitError;
+use crate::history::CommitId;
 use crate::run::Git;
 
 const FORMAT: &str = "--format=%H%x1f%ct%x1f%s";
@@ -24,11 +25,12 @@ fn read(line: &str) -> Option<Named> {
     })
 }
 
-pub fn commits_named(root: &Path, hashes: &[String]) -> Result<Vec<Named>, GitError> {
-    if hashes.is_empty() {
+pub fn commits_named(root: &Path, ids: &[CommitId]) -> Result<Vec<Named>, GitError> {
+    if ids.is_empty() {
         return Ok(Vec::new());
     }
     let asks = ["log", "--no-walk=unsorted", "--ignore-missing", FORMAT];
+    let hashes: Vec<String> = ids.iter().map(CommitId::to_string).collect();
     let hashes = hashes.iter().map(String::as_str);
     let asks: Vec<&str> = asks.into_iter().chain(hashes).chain(["--"]).collect();
     let told = Git::at(root).run(&asks)?;

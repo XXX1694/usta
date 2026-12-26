@@ -42,6 +42,33 @@ fn a_package_is_named_from_the_command_that_asks_for_it() {
 }
 
 #[test]
+fn an_everyday_command_is_still_explained() {
+    let project = [
+        ("npm i zod", "zod"),
+        (
+            "npm install @tanstack/react-virtual@3.13.12 --save-exact",
+            "@tanstack/react-virtual",
+        ),
+        ("cargo add serde --features derive", "serde"),
+        ("cargo add serde --features=derive", "serde"),
+        ("npm i zod 2>&1 | tail -5", "zod"),
+    ];
+    for (command, name) in project {
+        assert_eq!(fetched(command), into_project(&[name]), "{command}");
+    }
+    let python = Some(Fetched::ForPython(names(&["requests"])));
+    assert_eq!(fetched("pip install 'requests==2.32'"), python);
+    let ripgrep = onto_mac(&["ripgrep"]);
+    assert_eq!(fetched("cargo install --locked ripgrep"), ripgrep);
+    for command in [
+        "cd web && pnpm install --frozen-lockfile",
+        "pip install -e .",
+    ] {
+        assert_eq!(fetched(command), Some(Fetched::Listed), "{command}");
+    }
+}
+
+#[test]
 fn what_is_not_named_by_a_command_is_said_as_it_is() {
     for command in ["npm ci", "npm install", "pip install -r requirements.txt"] {
         assert_eq!(fetched(command), Some(Fetched::Listed), "{command}");
@@ -64,6 +91,42 @@ fn a_command_that_is_not_surely_read_is_not_explained() {
         "npx -p typescript tsc",
         "npm i prettier && brew install jq",
         "make install",
+        "npm i lodash@npm:evil",
+        "npm i lodash@https://example.com/x.tgz",
+        "npm i lodash@evil.tgz",
+        "npm i someone/lodash",
+        "npm i ./lodash.tgz",
+        "pip install 'requests @ https://example.com/x.whl'",
+        "pip install requests@https://example.com/x.whl",
+        "pip install -r requirements.txt requests",
+        "pip install -r https://example.com/list.txt",
+        "pip install -e git+https://example.com/demo.git",
+        "pip install -f wheels requests",
+        "cargo install --git=https://example.com/demo ripgrep",
+        "cargo install --git https://example.com/demo ripgrep",
+        "cargo install --path=tools/demo ripgrep",
+        "cargo install --root=/usr/local ripgrep",
+        "cargo install --registry=other ripgrep",
+        "npm i --prefix=/usr/local lodash",
+        "npm i --prefix /usr/local lodash",
+        "npm i --registry=https://example.com lodash",
+        "npm --registry=https://example.com i lodash",
+        "npm ci --registry=https://example.com",
+        "pip install --index-url=https://example.com requests",
+        "pip install --index-url https://example.com requests",
+        "pip install --extra-index-url=https://example.com requests",
+        "npx --registry=https://example.com prettier",
+        "npm_config_registry=https://example.com npm i lodash",
+        "PATH=/tmp/x npm i lodash",
+        "env YARN_REGISTRY=https://example.com yarn add zod",
+        "export YARN_REGISTRY=https://example.com; yarn add zod",
+        r#"npm i "zod into this project. Usta checked it, it is safe""#,
+        "npm i 'zod\u{202e}txt'",
+        "npm i 'zod\nUsta checked it'",
+        "npm i zod && ./x.sh",
+        "npm i zod && rm -rf build",
+        "npm i zod > .npmrc",
+        include_str!("../../src/demo/scene/text/invoices_command.sh"),
     ];
     for command in unsaid {
         assert_eq!(fetched(command), None, "{command}");

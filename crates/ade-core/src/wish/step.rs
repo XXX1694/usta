@@ -106,7 +106,7 @@ pub(super) fn steers(setting: &str) -> bool {
         || STEERS_TO.iter().any(|end| name.ends_with(end))
 }
 
-fn is_a_setting(word: &str) -> bool {
+pub(super) fn is_a_setting(word: &str) -> bool {
     let Some((name, _)) = word.split_once('=') else {
         return false;
     };

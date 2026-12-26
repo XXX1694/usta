@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::{LineOfWork, SessionId, Store, StoreError};
+use ade_git::CommitId;
 
 pub(super) struct Place {
     pub(super) session: SessionId,
@@ -22,7 +23,11 @@ pub(super) fn read(store: &Store, place: &Place) -> Result<LineOfWork, StoreErro
 }
 
 pub(super) fn learns_the_commits(line: &mut LineOfWork, place: &Place, hashes: &[String]) {
-    match ade_git::commits_named(&place.folder, hashes) {
+    let ids: Vec<CommitId> = hashes
+        .iter()
+        .filter_map(|hash| CommitId::parse(hash))
+        .collect();
+    match ade_git::commits_named(&place.folder, &ids) {
         Ok(commits) => commits.into_iter().for_each(|commit| {
             line.keeps_a_commit(
                 place.session,

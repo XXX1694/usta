@@ -149,16 +149,24 @@ pub fn a_yard_with_a_tag() -> Yard {
     yard
 }
 
-pub fn checked(yard: &Yard, result: &str) {
+fn reports(yard: &Yard, folder: &str, result: &str) {
     let mut asked = Command::new("/usr/bin/git");
     let asked = asked.current_dir(yard.room.path());
     let head = asked.args(["rev-parse", "HEAD"]).output().unwrap().stdout;
     let head = String::from_utf8(head).unwrap();
-    let report = yard.path(&format!("target/check/{}.txt", head.trim()));
+    let report = yard.path(&format!("target/{folder}/{}.txt", head.trim()));
     fs::create_dir_all(report.parent().unwrap()).unwrap();
     fs::write(
         report,
         format!("commit         {head}result         {result}\n"),
     )
     .unwrap();
+}
+
+pub fn checked(yard: &Yard, result: &str) {
+    reports(yard, "check", result);
+}
+
+pub fn walked(yard: &Yard) {
+    reports(yard, "walked", "passed");
 }

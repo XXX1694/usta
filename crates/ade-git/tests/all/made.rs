@@ -1,4 +1,4 @@
-use ade_git::{Made, Since, commits_made, commits_named, commits_since};
+use ade_git::{CommitId, Made, Since, commits_made, commits_named, commits_since};
 
 use crate::support::Repo;
 
@@ -84,7 +84,8 @@ fn a_commit_is_found_by_its_name_with_its_hour() {
     let repo = on_a_branch();
     let head = repo.git(&["rev-parse", "HEAD"]);
     let gone = "0123456789012345678901234567890123456789".to_owned();
-    let named = commits_named(&repo.root, &[gone, head.clone()]).unwrap();
+    let asked = [&gone, &head].map(|hash| CommitId::parse(hash).unwrap());
+    let named = commits_named(&repo.root, &asked).unwrap();
     let [only] = named.as_slice() else {
         panic!("{named:?}");
     };

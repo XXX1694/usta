@@ -302,6 +302,20 @@ class Person:
         shutil.rmtree(self.room, ignore_errors=True)
 
 
+def asked_of_git(*words):
+    told = subprocess.run(["git", "-C", str(ROOT), *words], capture_output=True, text=True)
+    return told.stdout.strip() if told.returncode == 0 else None
+
+
+def walk_report():
+    commit = asked_of_git("rev-parse", "HEAD")
+    if not commit:
+        return None
+    report = ROOT / "target" / "walked" / f"{commit}.txt"
+    report.unlink(missing_ok=True)
+    return report if asked_of_git("status", "--porcelain") == "" else None
+
+
 manifest = (ROOT / "Cargo.toml").read_text()
 VERSION = re.search(r'^version = "(.*)"', manifest, re.M).group(1)
 if len(sys.argv) != 3:
@@ -311,6 +325,7 @@ shown.mkdir(parents=True, exist_ok=True)
 program = Path(sys.argv[1]).resolve()
 if not program.with_name(HOST).is_file():
     sys.exit(f"FAILED: {HOST} does not lie beside {program.name}: cargo build -p ade-ui -p ade-host --features ade-ui/driver")
+report = walk_report()
 person = Person(program, shown)
 try:
     person.settles()
@@ -320,4 +335,7 @@ finally:
     person.ends()
 if person.silent:
     sys.exit(f"PERSON_SILENT {len(person.silent)} of {person.seen}: {', '.join(person.silent)}")
+if report:
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text("result         passed\n")
 print(f"PERSON_OK {person.seen} answers seen in the window")

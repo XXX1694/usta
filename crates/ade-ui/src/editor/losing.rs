@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use ade_core::asked::revealed;
 use ade_words as say;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex};
@@ -46,7 +47,8 @@ impl Loss {
     fn takes(&mut self, line: &str) {
         self.count += 1;
         if self.lines.len() < LISTED {
-            self.lines.push(line.chars().take(LONGEST).collect());
+            self.lines
+                .push(revealed(line).chars().take(LONGEST).collect());
         }
     }
 
@@ -159,6 +161,12 @@ mod tests {
         let twice = Loss::between("a\na\n", "a\n");
         assert_eq!(told(&twice), (1, vec!["a"]), "the second one is lost");
         assert_eq!(Loss::between("a\n", "b\na\n"), Loss::default());
+    }
+
+    #[test]
+    fn a_sign_nobody_sees_is_named_in_what_is_lost() {
+        let loss = Loss::between("price\u{202e}1500\n", "");
+        assert_eq!(told(&loss), (1, vec!["price⟨U+202E⟩1500"]));
     }
 
     #[test]

@@ -1,3 +1,4 @@
+use ade_core::asked::revealed;
 use ade_core::{DiffStat, LineOfWork, Request, SessionTask, TaskSession};
 use ade_words as say;
 use gpui_kit::base::TestTextExt as _;
@@ -12,6 +13,8 @@ use crate::evidence::parted;
 use crate::signal::changed;
 use crate::steps;
 use crate::tokens::{Type, space, workline as token};
+
+const LONGEST_SUBJECT: usize = 120;
 
 pub(super) struct Told {
     words: SharedString,
@@ -49,9 +52,14 @@ fn change_of(request: &Request) -> Option<String> {
 
 fn commit_of(request: &Request) -> Option<String> {
     Some(match request.commit()? {
-        Some(subject) => say::line::commit(subject),
+        Some(subject) => say::line::commit(shown_subject(subject)),
         None => say::line::a_commit().to_owned(),
     })
+}
+
+fn shown_subject(subject: &str) -> String {
+    let subject: String = subject.chars().take(LONGEST_SUBJECT).collect();
+    revealed(&subject).into_owned()
 }
 
 fn facts(session: &TaskSession, line: &LineOfWork, at: usize, cockpit: &Cockpit) -> Vec<String> {
