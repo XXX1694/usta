@@ -64,8 +64,11 @@ impl CodePage {
         }
         if let Some(told) = told(&reasons, who.as_deref()) {
             let losses = read.losses(cx);
-            let all = losses.as_ref().map(|losses| &losses.all);
-            parts.push(reason::reason(told, who.as_deref(), all, cx).into_any_element());
+            let other = read.merges_with();
+            let names = other.map(|other| self.names_of_the_sides(other, cx));
+            let of_the_merge = losses.as_deref().zip(names.as_ref());
+            let reason = reason::reason(told, who.as_deref(), of_the_merge, cx);
+            parts.push(reason.into_any_element());
         }
         let body = div()
             .flex_1()

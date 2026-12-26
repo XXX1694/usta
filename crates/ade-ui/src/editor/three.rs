@@ -66,8 +66,7 @@ impl Side<'_> {
         let spoken = format!("{}, {}", self.title, self.branch);
         let head = caption(cx)
             .child(title(self.title, cx))
-            .child(quiet(self.branch, cx))
-            .child(div().flex_1())
+            .child(quiet(self.branch, cx).flex_1())
             .when(self.is_empty, |row| {
                 row.child(quiet(say::code::nothing_here(), cx).flex_none())
             })
@@ -153,7 +152,7 @@ fn drops_here(
     };
     let names = [&*mine, &*names.theirs];
     let told = both_ways(ids::MERGE_PLACE, names, losses, cx)?;
-    Some(caption(cx).child(told))
+    Some(caption(cx).h_auto().min_h(size::ROW).child(told))
 }
 
 fn over_the_result(

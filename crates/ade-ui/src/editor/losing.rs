@@ -6,7 +6,7 @@ use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, TestSupportExt, div};
 
-use crate::tokens::{Type, space};
+use crate::tokens::{Type, space, width};
 use crate::{fill, ids};
 
 const NAMED: usize = 3;
@@ -94,15 +94,17 @@ pub(super) fn both_ways(
     cx: &App,
 ) -> Option<Div> {
     let cell = |side: &str, name: &str, loss: &Loss| {
-        let told = loses(ids::merge_drops(place, side), name, loss, cx);
-        div().flex_1().min_w_0().children(told)
+        let told = loses(ids::merge_drops(place, side), name, loss, cx)?;
+        let cell = div().flex_1().min_w(width::NOTE).child(told);
+        Some(cell)
     };
-    let [mine, theirs] = [
+    let cells = [
         cell("mine", mine, &losses[0]),
         cell("theirs", theirs, &losses[1]),
     ];
-    let is_said = losses.iter().any(|loss| loss.count > 0);
-    is_said.then(|| h_flex().w_full().gap(space::S4).child(mine).child(theirs))
+    let row = h_flex().w_full().flex_wrap().gap_x(space::S4);
+    let is_said = cells.iter().any(Option::is_some);
+    is_said.then(|| row.children(cells.into_iter().flatten()))
 }
 
 pub(super) fn loses(id: ElementId, side: &str, loss: &Loss, cx: &App) -> Option<AnyElement> {

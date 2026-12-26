@@ -826,6 +826,19 @@ ru = "На {server}"
 en = "On the server"
 ru = "На сервере"
 
+[all_from_this_mac]
+en = "All from this Mac"
+ru = "Всё с этого Mac"
+
+[all_from_a_server]
+with = ["server"]
+en = "All from {server}"
+ru = "Всё с {server}"
+
+[all_from_the_server]
+en = "All from the server"
+ru = "Всё с сервера"
+
 [drops]
 with = ["side", "n: count"]
 en = { one = "“{side}” drops {n} line", other = "“{side}” drops {n} lines" }

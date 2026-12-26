@@ -8,7 +8,7 @@ use gpui_kit::{Context, TestSupportExt, div};
 
 use super::page::CodePage;
 use super::page::saving::word_of_the_end;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, size, space, width};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
 use crate::{fill, ids};
@@ -67,10 +67,10 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
         .id(ids::MERGE_BAR)
         .flex_none()
         .w_full()
-        .h(size::ROW)
+        .min_h(size::ROW)
         .px(space::S4)
-        .gap(space::S2)
-        .overflow_hidden()
+        .flex_wrap()
+        .gap_x(space::S2)
         .child(
             div()
                 .flex_none()
@@ -81,7 +81,7 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
         .child(
             div()
                 .flex_1()
-                .min_w_0()
+                .min_w(width::LANE_STATE)
                 .truncate()
                 .type_note()
                 .tabular()

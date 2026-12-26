@@ -12,3 +12,7 @@ key enter
 wait 600
 key cmd-shift-g
 wait 1200
+click id:changes-message
+wait 200
+type The last currency comes first
+wait 500

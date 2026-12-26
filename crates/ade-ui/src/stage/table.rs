@@ -12,7 +12,8 @@ use crate::tokens::waits;
 
 const FOLDER: &str = "usta-demo-work";
 const PROJECT: &str = "harbor_app";
-const COPY: &str = "harbor_app-2";
+const COPIES: &str = "copies";
+const COPY: &str = "2-8";
 const KEPT: &str = "kept";
 const TOLD: &str = "~/demo/harbor_app";
 const TOLD_COPIES: &str = "~/demo/.worktrees/harbor_app";
@@ -75,8 +76,10 @@ fn writes(folder: &Path, name: &str, text: &str) -> io::Result<()> {
 fn moved(told: &Path, folder: &Path) -> Option<PathBuf> {
     match told {
         told if told == Path::new(TOLD) => Some(folder.join(PROJECT)),
-        told if told.starts_with(TOLD_COPIES) => Some(folder.join(COPY)),
-        _ => None,
+        told => {
+            let copy = told.strip_prefix(TOLD_COPIES).ok()?;
+            Some(folder.join(COPIES).join(copy))
+        }
     }
 }
 
@@ -119,7 +122,7 @@ impl Table {
             hand.writes(name, text)?;
         }
         hand.commits(BEFORE, "The currency picker")?;
-        writes(&self.0.join(COPY), PICKER, MINE)?;
+        writes(&self.0.join(COPIES).join(COPY), PICKER, MINE)?;
         match scene {
             Scene::Parted => self.parts(&hand, "origin/main"),
             Scene::PartedHere => self.parts(&hand, BRANCH),

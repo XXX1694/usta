@@ -9,7 +9,7 @@ const OF_THE_SERVER: &str = "origin/";
 pub(super) struct Names {
     pub(super) mine: SharedString,
     pub(super) theirs: SharedString,
-    pub(super) are_places: bool,
+    pub(super) all: Option<[SharedString; 2]>,
 }
 
 impl Names {
@@ -18,16 +18,20 @@ impl Names {
             return Self {
                 mine: say::code::mine().into(),
                 theirs: say::code::theirs().into(),
-                are_places: false,
+                all: None,
             };
         }
+        let all_theirs = match server {
+            Some(server) => say::code::all_from_a_server(server).into(),
+            None => say::code::all_from_the_server().into(),
+        };
         Self {
             mine: say::code::on_this_mac().into(),
             theirs: match server {
                 Some(server) => say::code::on_a_server(server).into(),
                 None => say::code::on_the_server().into(),
             },
-            are_places: true,
+            all: Some([say::code::all_from_this_mac().into(), all_theirs]),
         }
     }
 }
