@@ -14,3 +14,4 @@
 - A sign-in by a long-lived token is a kind of its own (`Method::LongLived`), the phone does not take it.
 - The Mac stays awake up to an hour for a question that the phone can answer, in a chat as in the queue.
 - The migration adds `phone_wanted` and `phone_seen_at` to `sessions`; it is number 21 of the plan and comes after the one of the variants. `queue_tasks.phone` keeps its column: 0 as the setting says, 1 on the phone, 2 not.
+- What only a phone in the hand can tell: a held question is seen there and its answer lets the hook go; the same for a question of a helper; a denial there; the consent of Claude Code on an account that never gave it, at night. Until then `closed::Part::Phone` stays shut.
