@@ -144,7 +144,7 @@ impl Quest {
         let begins = move || Seeking::begins(quest, &over);
         let mut seeking = within(stop, is_over, begins).await??;
         let found = seeking.seeks(stop, is_over, tell).await;
-        ground::clears_containers(&seeking.quest.shell, &seeking.apart, &seeking.env).await;
+        ground::clears_containers(&seeking.quest, &seeking.apart, &seeking.env).await;
         let clears = move || seeking.clears();
         let _ = spawn_blocking(clears).await;
         found

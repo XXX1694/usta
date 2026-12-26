@@ -99,6 +99,18 @@ async fn a_copy_that_left_nothing_in_docker_has_nothing_removed_by_name() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_copy_is_cleared_also_when_only_the_project_has_a_compose_file_now() {
+    let mut talk = Talk::new();
+    talk.turns(3);
+    talk.write("compose.yaml", COMPOSE);
+    let stand = Stand::answers(&talk, ANSWERS);
+    let mut quest = talk.quest("test ! -e total.txt");
+    quest.shell = stand.shell.display().to_string();
+    seek(quest).await;
+    assert!(stand.told().contains("_cache\n"), "{}", stand.told());
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn the_person_is_told_which_volumes_the_copy_would_share_with_the_project() {
     let mut talk = Talk::new();
     talk.write(".gitignore", ".env\n");
