@@ -2100,7 +2100,7 @@ What two reviews of the update found, all of it repaired:
 - Seen live on 2.1.358 with Haiku in a scratch repository: a copy cut at the first message knows its word and not the second message; made from another worktree of the repository it runs there; the original has the same hash before and after.
 - The place in the conversation is found in the transcript by the words and the time of the next message (`ade_bridge::answer_before`). When it is not there, for example after `/clear`, nothing starts and Usta says so. Nothing is guessed.
 - `StoreAsk::Fork` copies the rows of the chat with ids of their own (`EventId::derived`), so nothing of the copy shows in the original. What the original had spent is not counted again. An older host does not know this ask: then the chat of the copy begins empty and says so.
-- In a worktree of its own the copy begins at the commit of the original and takes its uncommitted files along (`ade_git::bring_edits`), but only when it goes on from the last message: the files of an earlier moment are not known. What stayed is told in a line. A session that already has a worktree always gets a new one.
+- In a worktree of its own the copy begins at the commit of the original and takes its uncommitted files along (`ade_git::bring_edits`), but only when it goes on from the last message: the files of an earlier moment are not known. A file that cannot be put does not stop the others, is left as the commit has it, and is counted among those that stayed. What stayed is told in a line. A session that already has a worktree always gets a new one.
 - Text from strangers in the conversation is remembered for the copy too, so the guard asks there as in the first one.
 - The menu asks for the copy only after it has closed: with the keyboard still in the menu Usta would take the person for gone elsewhere and leave the new session in the background. A test of the menu found it.
 - No checkpoint of its own for a goal: `/goal` fires `UserPromptSubmit`, so the point is taken already. The goal card got the sign that leads to it.
@@ -2116,6 +2116,8 @@ What two reviews of the update found, all of it repaired:
   - **Settings that lead git to another server** are asked about too: `http.proxy`, `remote.*.proxy`, `http.curloptResolve` (tried by hand, git talked to the other server), and by the documentation `http.sslVerify = false`, `http.sslCAInfo`, `http.sslCAPath`, `http.proxySSLCAInfo` and `http.saveCookies`, each also for one address (`http.<url>.*`). Not asked about: `url.*.insteadOf` and the address of `origin`. They can name any server as well, but the keeper of passwords gives a key only to the server it belongs to.
   - The answer is kept in `trusted-folders.json` of the data folder: the folder of the repository and a SHA-256 of every line, never the line, which may hold a password. A new or changed line is asked about again, a line that went is not. One answer serves all worktrees.
   - While git is closed: `is_repository` and `has_commits` still answer, so nobody is offered to begin a new repository; secrets are looked for by walking through the folder; the night does not start an agent there.
+- **Trusted folders in Settings** (`settings/trusted.rs`) stand under Projects, because Settings has no chapter about safety. Without a trusted folder there is no row. Forgetting needs no question: the next call of git asks again.
+- **The card of a commit names the private file** (`Wish::private`). The name is looked for again when the card is made (`server/looks.rs`), only for a command with `git add` or `git commit`. Such a request cannot be allowed on Home, where the line would be missing.
 - **Copies of the store** (`store/copies.rs`): older than 30 days go once a day (`Tidies`), all but the way back go together with a deleted session or project. The way back is the newest copy with an older schema.
 
 - **`gh` and `glab` count as the net** (`guard/downloaded.rs`): `gh gist view … | sh`, `gh api … | bash`, `gh release download … && sh i.sh` ask like `curl … | sh`. What they say of this Mac (`completion`, `auth`, `config`, `alias`) stays quiet, so `eval "$(gh completion -s bash)"` does not ask.
@@ -2143,6 +2145,15 @@ What two reviews of the update found, all of it repaired:
 - A block that moved keeps its message: two lines and 24 letters are enough to know it again.
 - The reading starts with the click, so opening a diff costs nothing more; the test has a file of 10 000 lines and twelve turns.
 
+**editor-door**
+
+- 2026-12-26. The door of the editor is open: `Part::Code` in `closed.rs`. To shut it again, give `is_open` back its look at the release for `Part::Code`.
+
+**night-signs**
+
+- 2026-12-26. `Mend::need` (`ade-host/src/queue/mends/one.rs`): checks that run and a push GitHub has not seen yet are work for the Mac. Checks are waited for 6 hours, a push 10 minutes; under 20 % of battery the Mac may sleep as before.
+- The list of points is merged, not replaced (`Backs::learns`): what came while it was read stays, what was known before and is gone from the disk goes.
+
 **papers**
 
 - One train carries the code of 0.8.0 to 0.11.0, a release differs by the doors that are open. A note of a branch is folded into the journal with the release that opens its door, the rest waits in `docs/notes/`.
@@ -2155,7 +2166,8 @@ What two reviews of the update found, all of it repaired:
 
 - 2026-12-26. **One pass over all that waits** (`ade-ui/src/triage`, door `Part::Triage`). No new page and no new key: ⌘⇧A, the counter "N need you" and the menu lead into it, each matter is answered where it always is (the card, the notice, Changes), so a request that cannot be undone asks for the same attention as in the chat. One alone is opened as before, without the strip.
 - The model is `triage/run.rs`, without GPUI: requests, questions, falls, changes, PRs, within a kind the longest waiting first, what is in sight first among its kind. What is new comes last. A card that somebody answered in the terminal leaves the count, what is no card counts as decided once it is gone, a lost answer comes back at the end.
-- **A key that answered one card never answers the next** (`triage/hands.rs`): while Enter is held, its repeats reach nobody, and neither does a press within 300 ms after the next one came. A key-up that nobody heard is over after 2 s.
+- **A key that answered one card never answers the next** (`triage/hands.rs`): while Enter is held, its repeats reach nobody, and neither does a press within 300 ms after the next one came. A key-up that nobody heard is over after 2 s. The same holds for Space and the digits.
+- **Nobody is led away who writes**: while words that were typed at this matter stand in a field, or a key went into a field or a terminal within the last 2 s, the pass waits, also when the agent went on by itself. An old draft does not hold it.
 - Within a kind the longest waiting comes first, also among the cards of one session: until now ⌘⇧A began with the newest one and went round in a circle.
 - The side panel opens for changes and pull requests and is afterwards as it was. Going to another session or page by hand ends the pass without a word.
 
@@ -2206,8 +2218,9 @@ What two reviews of the update found, all of it repaired:
 - 2026-12-26. **A question on the side** (`cockpit/side_talk.rs`, door `Part::SideTalk`). It is Claude Code's own `/btw`, typed into the agent's terminal by the press of the person, and nothing else: no request of Usta's own. It answers from what is in the conversation, without tools, mostly from the prompt cache.
 - **The answer is not read from the screen.** Claude Code answers with a helper of its own, and `SubagentStop` with an empty `agent_type` brings its last words (documented on the hooks page, seen on 2.1.358 with Haiku, while a command ran: 1.2 s, no line in the transcript, the next turn did not know of it). The bridge tells it as `BusEvent::Whisper`, which nobody keeps.
 - **Prompt suggestions are off in the sessions that Usta starts** (`CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false`). They end with the same hook, so one could be taken for the answer; nobody sees them in the chat, and each is a request on the plan. To undo: `NO_SUGGESTIONS` in `ade-bridge/src/forwarder.rs`.
-- While Claude Code shows its answer over the terminal, messages wait like before a start (`SendBlock::NotHeard`). 400 ms after the answer Usta puts it away with Space (documented) and Ctrl+U, and only when no request is open there. An answer that does not come within 60 s is said, with the way to the terminal.
-- Not seen live: the sheet of the terminal itself, that is Space after the answer. A new folder asks whether it is trusted, and that is the person's answer to give. So the door stays shut until somebody has looked once.
+- While Claude Code shows its answer over the terminal, messages wait like before a start (`SendBlock::NotHeard`). 400 ms after the answer Usta puts it away with Space, and only when no request is open there. An answer that does not come within two minutes is said, with the way to the terminal; the Space that follows cancels the question, so no answer comes late under the next one.
+- **Seen live twice** on 2.1.358 with Haiku in a real terminal, with the very keys Usta sends: the sheet comes, the hook brings the answer in 1.6 to 1.8 s, also while `sleep 14` runs and without stopping it, Space puts the sheet away, the next message reaches the agent as it is, and none of the questions is in the transcript.
+- **What the live look changed.** (1) A pasted `/btw …` of more than 800 signs is folded by Claude Code into "Pasted text" and becomes an ordinary message of the conversation. So `/btw ` is typed and only the question is pasted: 1,879 signs were answered on the side. (2) A draft in the terminal was glued to the command and went to the agent, and Ctrl+U afterwards would have wiped it. Now Ctrl+S puts the draft by first (`Screen::holds_a_draft` reads the prompt between its two rules), and Claude Code brings it back itself after the question. Its shelf has room for one: with a second draft nothing is asked and Usta says why. (3) Stop while the sheet is open: Space, then Escape, interrupts the agent.
 
 ### 0.10.0: the phone, one task several ways, other agents, schedules (2026-12-26)
 
@@ -2396,18 +2409,15 @@ What two reviews of the update found, all of it repaired:
 - What was written before the marks at the end of a turn existed is said to be nobody's: Usta does not know whose edits they are.
 - The guard reads the words of a command. A script that commits inside, `cd` into another repository in the same command, and an alias of git are not seen.
 - What `ask` does in the mode that skips every permission is not described by Claude Code and was not tried.
-- The card of such a commit says "wants to commit" and does not name the file. The reason stands in the terminal.
 - A value shorter than 8 characters, encoded or cut into parts is not recognised.
 - `gh release download` without a name, or with `*` in the pattern, saves files the guard cannot name, so running one of them later is not asked about. The same holds for `gh extension install`, `gh repo clone` and `git clone`.
 - Hooks that came in the archive (`.git/hooks`, or `core.hooksPath` inside the project) are not asked about. They run at the first commit, push, merge or worktree, as in every other program of git.
 - An agent and the person's own terminal call git themselves, with the folder's settings. For the agent Claude Code asks its own question first.
-- There is no list of trusted folders in Settings yet. To forget all answers, delete `trusted-folders.json` while Usta is closed.
 - The copy from before the last update still holds a deleted session for up to 30 days. The dialog says so.
 - An agent that mends is told that Usta brings the next log. If it fetches one itself with `gh run view --log`, the session gets the mark, and in the night its next command waits for the person.
 - What an archive holds (`curl … | tar xz && ./install.sh`), and what a program downloads by itself, is not seen.
 - While it is on, the window and the host each ask the server about the same PR.
 - A commit the person pushes by hand does not pause it, a message does.
-- While the last checks run and nobody works, the Mac may fall asleep: it goes on after waking.
 
 ### Open questions from design pass 2
 

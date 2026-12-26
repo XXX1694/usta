@@ -64,7 +64,7 @@ pub use collide::{Held, Met, Trial};
 pub use committed::{LineChange, committed_bytes, committed_text, line_changes};
 pub use diff::{FileDiff, Stamp, changes};
 pub use discard::{Left, Stopped, discard_every, discard_file};
-pub use edits::bring_edits;
+pub use edits::{CameAlong, bring_edits};
 pub use error::{GitError, NotReady};
 pub use halfway::{Halfway, under_way};
 pub use history::{
@@ -115,6 +115,9 @@ pub use snapshot::{
 };
 pub use staged::{ToCommit, to_commit};
 pub use taken_out::TakenOut;
-pub use trust::{FolderCommand, keep_trust_in, may_run_git, trust, untrusted_commands};
+pub use trust::{
+    FolderCommand, forget_trust, keep_trust_in, may_run_git, trust, trusted_folders,
+    untrusted_commands,
+};
 pub use watch::{Watch, watch};
 pub use weighed::{HeadNow, Weighed, between, head_now, weighed_since};

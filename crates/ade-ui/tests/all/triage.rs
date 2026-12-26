@@ -6,6 +6,7 @@ use ade_ui::ids;
 use ade_ui::triage::Kind;
 use gpui_kit::TestAppContext;
 
+use crate::support::agent::{write, written};
 use crate::support::keys::{has_focus, press};
 use crate::support::pointer::bounds;
 use crate::support::triage::{Desk, KEY, asks, desk, question, two_questions};
@@ -13,6 +14,7 @@ use crate::support::wakeups::{let_cards_rest, pass};
 use crate::support::{cockpit, next_reply, open_session, project, session};
 
 const UNTIL_A_DEED_IS_SEEN: usize = 60;
+const UNTIL_HANDS_ARE_STILL: usize = 160;
 
 fn projects(count: usize) -> Vec<Project> {
     let named = |at: usize| project(&format!("project_{at}"));
@@ -200,6 +202,60 @@ fn what_comes_meanwhile_waits_at_the_end(cx: &mut TestAppContext) {
         press(desk.cx, KEY);
     }
     assert_eq!(desk.here().unwrap().card, Some(card.id));
+}
+
+#[gpui_kit::test]
+fn who_writes_is_not_led_away_and_answers_nothing_with_the_next_words(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    let harbor = project("harbor_app");
+    desk.hears(vec![BusEvent::Project(Arc::new(harbor.clone()))]);
+    let [first, second] = ["Checks", "Types"].map(|title| {
+        let mut fell = session(&harbor, title, AgentStatus::GateFailed);
+        fell.gate_status = GateStatus::Failed;
+        desk.knows(&fell);
+        fell
+    });
+    press(desk.cx, KEY);
+    let here = desk.here().unwrap().session;
+    let mut goes_on = if here == first.id { first } else { second };
+    write(desk.cx, "and one more thing", "");
+    goes_on.gate_status = GateStatus::NotRun;
+    goes_on.agent_status = AgentStatus::Working;
+    desk.knows(&goes_on);
+    pass(UNTIL_A_DEED_IS_SEEN + UNTIL_HANDS_ARE_STILL, desk.cx);
+    assert_eq!(desk.here().unwrap().session, here, "the words still stand");
+
+    press(desk.cx, "cmd-a");
+    press(desk.cx, "backspace");
+    pass(UNTIL_A_DEED_IS_SEEN, desk.cx);
+    assert_eq!(desk.here().unwrap().session, here, "a key was just pressed");
+    pass(UNTIL_HANDS_ARE_STILL, desk.cx);
+    assert_ne!(desk.here().unwrap().session, here);
+    assert_eq!(desk.place(), Some((2, 2)));
+}
+
+#[gpui_kit::test]
+fn a_digit_typed_on_does_not_answer_the_question_that_just_came(cx: &mut TestAppContext) {
+    let (mut desk, _) = two_questions(cx);
+    press(desk.cx, KEY);
+    let_cards_rest(desk.cx);
+    desk.presses("1", false);
+    assert!(matches!(
+        next_reply(&mut desk.replies),
+        UserReply::Question { .. }
+    ));
+    for _ in 0..3 {
+        desk.presses("1", true);
+    }
+    assert_eq!(written(&desk.shell, desk.cx), "", "it is no word either");
+    desk.goes_on();
+    assert_eq!(desk.place(), Some((2, 3)));
+    for _ in 0..3 {
+        desk.presses("1", true);
+    }
+    desk.presses("space", false);
+    pass(UNTIL_A_DEED_IS_SEEN, desk.cx);
+    assert_eq!(desk.place(), Some((2, 3)), "only the first one is answered");
 }
 
 #[gpui_kit::test]

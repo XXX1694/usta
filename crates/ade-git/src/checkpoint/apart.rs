@@ -56,8 +56,12 @@ impl Apart {
         let within = within.canonicalize()?;
         let paths = Paths::between(&project, &kept.common, &work);
         let inside = within.strip_prefix(&project).unwrap_or(Path::new(""));
+        let folder = match inside.as_os_str().is_empty() {
+            true => work.clone(),
+            false => work.join(inside),
+        };
         let apart = Self {
-            folder: work.join(inside),
+            folder,
             layout: place.join(LAYOUT),
             project,
             place,

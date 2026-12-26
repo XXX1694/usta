@@ -5,7 +5,7 @@ use ade_devices::{Device, DeviceError, FrameFormat, Target};
 const LOGIN: &str = include_str!("../fixtures/login_dump.xml");
 const DUMP: &str = "-s emulator-5554 exec-out uiautomator dump /dev/tty";
 const SCREENCAP: &str = "-s emulator-5554 exec-out screencap -p";
-const OPEN_ADDRESS: &str = "-s emulator-5554 shell am start -a android.intent.action.VIEW -d 'https://example.com/cart?item=7&coupon=it'\\''s' --es com.android.browser.application_id usta";
+const OPEN_ADDRESS: &str = "-s emulator-5554 shell am start -a android.intent.action.VIEW -d 'https://example.com/cart?item=7&coupon=it'\\''s'";
 const OPEN_ACTIVITY: &str = "-s emulator-5554 shell am start -n com.example.shop/.LoginActivity";
 const OPEN_PACKAGE: &str =
     "-s emulator-5554 shell monkey -p com.example.shop -c android.intent.category.LAUNCHER 1";
