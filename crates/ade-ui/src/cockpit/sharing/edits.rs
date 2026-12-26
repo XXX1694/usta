@@ -16,6 +16,12 @@ struct Edit {
     went_at: Option<DateTime<Utc>>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(in crate::cockpit) enum Stands {
+    Landed,
+    Loose,
+}
+
 #[derive(Default)]
 pub(super) struct Edits {
     files: HashMap<String, Edit>,
@@ -82,11 +88,11 @@ impl Sharing {
         self.edits.get(&id).map(|edits| edits.last_turn)
     }
 
-    pub(in crate::cockpit) fn has_edited(&self, id: SessionId, path: &Path) -> bool {
-        let edits = self.edits.get(&id);
-        edits.is_some_and(|edits| {
-            path.to_str()
-                .is_some_and(|path| edits.files.contains_key(path))
+    pub(in crate::cockpit) fn edited(&self, id: SessionId, path: &Path) -> Option<Stands> {
+        let edit = self.edits.get(&id)?.files.get(path.to_str()?)?;
+        Some(match edit.has_landed {
+            true => Stands::Landed,
+            false => Stands::Loose,
         })
     }
 

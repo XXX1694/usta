@@ -1,3 +1,6 @@
+use std::collections::HashMap;
+
+use chrono::{DateTime, Utc};
 use rusqlite::params;
 
 use super::Store;
@@ -5,7 +8,7 @@ use super::details::row::{self, THAT_RUN_GIT};
 use crate::error::StoreError;
 use crate::ids::{ActivityId, ProjectId, SessionId};
 use crate::made::GitCommand;
-use crate::trace::TraceEvent;
+use crate::trace::{TraceEvent, TracePayload};
 
 impl Store {
     pub fn upsert_trace_event(&self, event: &TraceEvent) -> Result<(), StoreError> {
@@ -18,6 +21,24 @@ impl Store {
             "WHERE session_id = ?1 ORDER BY started_at, id",
             [session_id.to_string()],
         )
+    }
+
+    pub fn last_edits(
+        &self,
+        session: SessionId,
+    ) -> Result<HashMap<String, DateTime<Utc>>, StoreError> {
+        let told = row::events(
+            &*self.lock()?,
+            "WHERE session_id = ?1 AND kind = 'file_edit' ORDER BY started_at, id",
+            [session.to_string()],
+        )?;
+        let edits = told.into_iter().filter_map(|event| match event.payload {
+            TracePayload::FileEdit { path, .. } => {
+                Some((path, event.finished_at.unwrap_or(event.started_at)))
+            }
+            _ => None,
+        });
+        Ok(edits.collect())
     }
 
     pub fn git_commands(&self, project: ProjectId) -> Result<Vec<GitCommand>, StoreError> {

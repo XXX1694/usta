@@ -49,6 +49,9 @@ impl Cockpit {
         for shown in self.in_use() {
             self.load_history(shown, cx);
         }
+        for root in self.roots_read() {
+            self.learns_the_edits(&root, cx);
+        }
     }
 
     fn tells_when_the_host_is_away(&mut self, host: &Link, cx: &mut Context<Self>) {

@@ -1,6 +1,7 @@
 use ade_core::{
-    BusEvent, Project, ProjectId, Store, TaskSession, TraceEvent, TraceKind, TracePayload,
+    BusEvent, Project, ProjectId, Store, TaskSession, TraceEvent, TraceKind, TracePayload, time,
 };
+use chrono::TimeDelta;
 
 fn session_in(project: ProjectId) -> TaskSession {
     let mut session = TaskSession::new("Totals", "prompt", "/work");
@@ -66,4 +67,42 @@ fn commits_and_git_commands_are_found_by_their_project() {
     assert!(store.git_commands(here.id).unwrap().is_empty());
     assert!(store.commits_made(here.id).unwrap().is_empty());
     assert_eq!(store.commits_made(there.id).unwrap().len(), 1);
+}
+
+#[test]
+fn the_last_edit_of_every_file_is_known_by_its_session() {
+    let store = Store::open_in_memory().unwrap();
+    let project = Project::new("here", "/work");
+    let (mine, other) = (session_in(project.id), session_in(project.id));
+    let begun = time::now();
+    let at = |minutes: i64| begun + TimeDelta::minutes(minutes);
+    for (session, path, minutes) in [
+        (&mine, "/work/menu.js", 1),
+        (&mine, "/work/cart.js", 2),
+        (&mine, "/work/menu.js", 3),
+        (&other, "/work/menu.js", 9),
+    ] {
+        let edit = TraceEvent::new(
+            session.id,
+            session.stage,
+            "claude",
+            TraceKind::FileEdit,
+            path,
+        );
+        let edit = edit.with_payload(TracePayload::FileEdit {
+            path: path.to_owned(),
+            added: 1,
+            removed: 0,
+            diff: "+one".to_owned(),
+        });
+        let edit = edit.with_timestamps(at(minutes), Some(at(minutes)));
+        store.upsert_trace_event(&edit).unwrap();
+    }
+    store.upsert_trace_event(&ran(&mine, "cargo test")).unwrap();
+    let edits = store.last_edits(mine.id).unwrap();
+    assert_eq!(edits.len(), 2);
+    for (path, minutes) in [("/work/menu.js", 3), ("/work/cart.js", 2)] {
+        let known = edits[path].timestamp_millis();
+        assert_eq!(known, at(minutes).timestamp_millis(), "{path}");
+    }
 }
