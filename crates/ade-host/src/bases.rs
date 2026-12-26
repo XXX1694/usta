@@ -53,7 +53,11 @@ impl OwnBases {
     }
 
     pub fn known_to(&self, root: &Path, copy: &Path) -> Given {
-        Bases::of(root, None, Vec::new()).known_to(copy)
+        let bases = Bases::of(root, None, Vec::new());
+        match self.approved() {
+            Some(_) => bases.known_to(copy),
+            None => bases.leaves_as_it_is(copy),
+        }
     }
 
     pub(crate) fn takes_back_from_the_gone(&self, root: &Path, folder: &Path) {

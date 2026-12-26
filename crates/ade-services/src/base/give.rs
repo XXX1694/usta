@@ -46,8 +46,13 @@ impl Bases {
 
     pub fn known_to(&self, copy: &Path) -> Given {
         let mut given = Given::default();
-        let Some(record) = Record::of(copy) else {
-            return given;
+        let record = match Record::read(copy) {
+            Ok(Some(record)) => record,
+            Ok(None) => return given,
+            Err(error) => {
+                tracing::error!(%error, "which bases a worktree has cannot be read");
+                return self.is_closed_to(copy);
+            }
         };
         let bases = record.bases.iter().map(|own| &own.base);
         (given.env, given.troubles) = env_of(&self.root, copy, bases);
@@ -56,15 +61,21 @@ impl Bases {
     }
 
     pub fn leaves_as_it_is(&self, copy: &Path) -> Given {
-        let mut given = match Record::of(copy) {
-            Some(_) => self.known_to(copy),
-            None => Given {
-                env: closed(&self.root, copy),
-                ..Given::default()
-            },
-        };
+        let has_any = Record::of(copy).is_some_and(|record| !record.bases.is_empty());
+        if !has_any {
+            return self.is_closed_to(copy);
+        }
+        let mut given = self.known_to(copy);
         given.troubles.push(Trouble::ListIsUnread);
         given
+    }
+
+    fn is_closed_to(&self, copy: &Path) -> Given {
+        Given {
+            env: closed(&self.root, copy),
+            troubles: vec![Trouble::ListIsUnread],
+            ..Given::default()
+        }
     }
 
     pub fn gives(&self, copy: &Path, work: Work<'_>) -> Given {
@@ -82,7 +93,14 @@ impl Bases {
             given.troubles.extend(made.err());
         }
         if let Err(error) = record.writes(copy) {
-            tracing::warn!(%error, "what a worktree was given is not written down");
+            tracing::error!(%error, "what a worktree was given is not written down");
+            let names: Vec<&str> = record.bases.iter().map(|own| own.name.as_str()).collect();
+            if given.not_written().is_none() {
+                given.troubles.push(Trouble::NotWritten {
+                    name: names.join(", "),
+                    why: error.to_string(),
+                });
+            }
         }
         given.tells(&record);
         given
@@ -98,10 +116,14 @@ impl Bases {
         let own = record.bases[at].clone();
         let is_kept = own.is_made && is_the_same_work;
         if let Base::File { path } = &own.base {
-            if !is_kept || !copy.join(path).exists() {
-                self.copies_the_file(copy, path)?;
-                record.bases[at].is_made = true;
+            if is_kept && copy.join(path).exists() {
+                return Ok(());
             }
+            if !own.is_ours() && file::is_somebody_elses(copy, path) {
+                return Err(Trouble::WasThere { path: path.clone() });
+            }
+            self.copies_the_file(copy, path)?;
+            record.bases[at].is_made = true;
             return Ok(());
         }
         let known = Known::of(&self.root);
@@ -128,7 +150,7 @@ impl Bases {
             });
         }
         (record.bases[at].is_made, record.bases[at].is_begun) = (false, true);
-        record.writes(copy).map_err(|error| Trouble::Said {
+        record.writes(copy).map_err(|error| Trouble::NotWritten {
             name: own.name.clone(),
             why: error.to_string(),
         })?;
@@ -157,8 +179,12 @@ impl Bases {
             left: Vec::new(),
             ..record.clone()
         };
-        let own = record.bases.into_iter().chain(record.left);
-        for own in own.filter(Own::is_on_a_server) {
+        let (is_there, own) = (copy.exists(), record.bases.into_iter().chain(record.left));
+        for own in own.filter(Own::is_ours) {
+            if !own.is_on_a_server() {
+                stays.left.extend(is_there.then_some(own));
+                continue;
+            }
             let dropped = self
                 .finds(&record.root, &own)
                 .and_then(|server| server.drops());

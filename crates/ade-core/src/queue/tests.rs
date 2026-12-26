@@ -1,4 +1,5 @@
 mod drafts;
+mod interrupted;
 mod routines;
 
 use std::collections::HashSet;
@@ -46,6 +47,7 @@ fn every_news(at: DateTime<Utc>) -> Vec<(&'static str, QueueNews)> {
         ("heard", QueueNews::Heard),
         ("not heard", QueueNews::NotHeard),
         ("asks", QueueNews::Asks(QueueReason::Permission)),
+        ("interrupted", QueueNews::Interrupted),
         ("answered", QueueNews::Answered),
         ("limit", limit(Limit::Weekly)),
         ("spend", limit(Limit::Spend)),
@@ -118,6 +120,7 @@ const MOVES: [(QueueStep, &[(&str, QueueStep)]); 11] = {
             &[
                 ("heard", Working),
                 ("asks", Asked),
+                ("interrupted", Asked),
                 ("limit", Limited),
                 ("spend", Failed),
                 ("reserve", Limited),
@@ -136,6 +139,7 @@ const MOVES: [(QueueStep, &[(&str, QueueStep)]); 11] = {
             &[
                 ("heard", Working),
                 ("asks", Asked),
+                ("interrupted", Asked),
                 ("answered", Working),
                 ("limit", Limited),
                 ("spend", Failed),
@@ -164,6 +168,7 @@ const MOVES: [(QueueStep, &[(&str, QueueStep)]); 11] = {
             Checking,
             &[
                 ("heard", Working),
+                ("interrupted", Asked),
                 ("put aside", Limited),
                 ("sent back", Working),
                 ("passed", Done),

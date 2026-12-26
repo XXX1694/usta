@@ -28,6 +28,7 @@ mod raised;
 mod routines;
 mod safe;
 mod said;
+mod stopped;
 mod survives;
 mod tools;
 mod variants;

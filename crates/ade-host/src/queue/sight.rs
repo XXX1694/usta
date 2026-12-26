@@ -88,19 +88,28 @@ impl Sight<'_> {
         })
     }
 
+    fn has_rested(&self) -> bool {
+        let session = self.session;
+        let is_resting = matches!(
+            session.agent_status,
+            AgentStatus::Idle | AgentStatus::ReadyForReview | AgentStatus::GateFailed
+        );
+        is_resting && self.heard.is_some() && session.rested_at >= self.heard
+    }
+
+    fn was_interrupted(&self) -> bool {
+        let by_the_person = Some(Fact::Told(Told::Interrupted));
+        self.has_rested() && self.session.activity_fact == by_the_person
+    }
+
     fn turn_ended(&self) -> Option<QueueNews> {
         let session = self.session;
         if session.gate_status == GateStatus::Running && self.heard.is_some() {
             return Some(self.ended_with(true));
         }
-        let is_resting = matches!(
-            session.agent_status,
-            AgentStatus::Idle | AgentStatus::ReadyForReview | AgentStatus::GateFailed
-        );
         let is_alone = !session.waits_for_subagents && !self.waits_for_a_command();
-        let rested_since = self.heard.is_some() && session.rested_at >= self.heard;
         let has_checks = session.gate_status != GateStatus::NotRun;
-        (is_resting && is_alone && rested_since).then(|| self.ended_with(has_checks))
+        (self.has_rested() && is_alone).then(|| self.ended_with(has_checks))
     }
 
     fn waits_for_a_command(&self) -> bool {
@@ -134,12 +143,15 @@ impl Sight<'_> {
         }
     }
 
+    fn has_a_new_turn(&self, task: &QueuedTask) -> bool {
+        let turn = self.session.turn_started_at;
+        turn.is_some_and(|began| began > task.changed_at)
+    }
+
     fn goes_on_by_itself(&self, task: &QueuedTask) -> bool {
         let session = self.session;
         let by_claude = Some(Fact::Told(Told::GoesOnAfterTheLimit));
-        let turn = session.turn_started_at;
-        let is_a_new_turn = turn.is_some_and(|began| began > task.changed_at);
-        let went_on = is_a_new_turn || session.activity_fact == by_claude;
+        let went_on = self.has_a_new_turn(task) || session.activity_fact == by_claude;
         went_on && session.agent_status == AgentStatus::Working
     }
 
@@ -169,6 +181,9 @@ impl Sight<'_> {
         {
             return Some(fell);
         }
+        if (is_in_a_turn || task.step == QueueStep::Checking) && self.was_interrupted() {
+            return (!task.was_interrupted()).then_some(QueueNews::Interrupted);
+        }
         match task.step {
             QueueStep::Starting | QueueStep::Working if is_asked => {
                 Some(QueueNews::Asks(self.asks()))
@@ -177,6 +192,7 @@ impl Sight<'_> {
                 Some(QueueNews::Answered)
             }
             QueueStep::Asked if !is_asked && task.started_at.is_none() => Some(QueueNews::Answered),
+            QueueStep::Asked if task.was_interrupted() && !self.has_a_new_turn(task) => None,
             QueueStep::Working | QueueStep::Asked if !is_asked => self.turn_ended(),
             QueueStep::Checking => self.checked(),
             QueueStep::Limited if self.goes_on_by_itself(task) => Some(QueueNews::Heard),
