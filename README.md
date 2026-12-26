@@ -17,17 +17,21 @@
 
 <p align="center">A Mac app around your own Claude Code. <a href="https://github.com/XXX1694/usta/releases/latest/download/Usta.dmg">Download it</a>, open it and press <i>See a demo</i>: one minute, without an account.</p>
 
-![Two sessions ask, a key answers the first and a click the second, then nothing needs you](docs/screens/answer.gif)
+![A full queue in the evening, then the morning: what is done, what was checked and what fell](docs/screens/night.gif)
 
-**They call you.** The first question stands large on Home. Answer it with a key, and the next one moves up.
+**The night and the morning.** Put tasks in a queue and go. In the morning Home says what is done, what was checked and what failed.
 
-![Two helpers work side by side, hand in one after the other, and a tester goes on](docs/screens/team.gif)
+![The diff of four files is read and committed](docs/screens/commit.gif)
 
-**A team at work.** An agent takes helpers, and you see who does what and who waits for whom.
+**Read, then committed.** The diff stands beside the chat, you press Commit, and the next step is Push.
 
-![An agent signs in on a live phone, then the diff is read and committed](docs/screens/phone.gif)
+![The pointer runs along the line under the head of a chat and leads to an earlier request and its edits](docs/screens/line.gif)
 
-**Checked on a phone, then committed.** The agent walks through your app on a simulator, you read the diff and press Commit.
+**The line of work.** Every request is a dot. Point to read it, click to go there and see its edits.
+
+![Commit, push, a pull request, its checks and the merge in one panel](docs/screens/pr.gif)
+
+**Up to the merge.** Commit, push, open the pull request, wait for its checks and merge, in one place.
 
 ## What you get
 
