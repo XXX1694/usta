@@ -183,3 +183,19 @@ fn while_the_agent_works_the_foot_is_one_line_until_somebody_writes(cx: &mut Tes
     live_for(GONE, cx);
     assert!(bounds(cx, ids::CHANGES_COMMIT).is_some());
 }
+
+#[gpui_kit::test]
+fn a_commit_of_another_session_is_not_called_ones_own(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    commits(&desk, cx);
+    live_for(ANSWERED + GONE, cx);
+    assert!(is_drawn(cx, "Committed"));
+    let other = desk.start_another(cx);
+    desk.open(other, cx);
+    live_for(ANSWERED + GONE, cx);
+    assert!(!is_drawn(cx, "Committed"), "it has done nothing yet");
+    desk.open(desk.session, cx);
+    live_for(ANSWERED + GONE, cx);
+    assert!(is_drawn(cx, "Committed"));
+}

@@ -21,7 +21,7 @@ use super::model::{Kind, Note, Row};
 use crate::cockpit::{Does, Hand};
 use crate::marks::tool_icon;
 use crate::theme::layout;
-use crate::tokens::{Type, radius, space, tree as token};
+use crate::tokens::{Type, radius, size, space, tree as token};
 use crate::widgets::inline_icon;
 use crate::{fill, ids};
 
@@ -180,6 +180,15 @@ impl Files {
             .into_any_element()
     }
 
+    fn holds_unsaved(&self, row: &Row) -> bool {
+        let mut unsaved = self.unsaved.iter();
+        match row.is_folder() {
+            true if self.model.is_open(&row.path) => false,
+            true => unsaved.any(|path| path.starts_with(&row.path)),
+            false => unsaved.any(|path| **path == *row.path),
+        }
+    }
+
     fn spoken(row: &Row, mark: Option<Mark>, inside: usize, hands: &[Hand]) -> String {
         let doing = hands.iter().map(|hand| match hand.does {
             Does::Reads => say::code::is_read_by(&hand.name),
@@ -208,6 +217,12 @@ impl Files {
             false => 0,
         };
         let hands = self.hands_at(row);
+        let is_unsaved = self.holds_unsaved(row);
+        let spoken = Self::spoken(row, mark, inside, &hands);
+        let spoken = match is_unsaved {
+            true => say::code::tab_unsaved(&spoken),
+            false => spoken,
+        };
         let Inks { name, mark: ink } = inks(row, mark, cx);
         let is_here = self.at.as_deref() == Some(&*row.path);
         let is_in_front = self.in_front.as_deref() == Some(&*row.path);
@@ -241,7 +256,7 @@ impl Files {
         line(row.depth, cx)
             .id(ids::file_row(&row.path))
             .role(Role::TreeItem)
-            .aria_label(Self::spoken(row, mark, inside, &hands))
+            .aria_label(spoken)
             .aria_level(row.depth + 1)
             .aria_position_in_set(at + 1)
             .aria_size_of_set(places)
@@ -277,6 +292,13 @@ impl Files {
                     .child(SharedString::from(who))
             }))
             .children(hands.iter().map(|hand| sign(hand.does, cx)))
+            .children(is_unsaved.then(|| {
+                div()
+                    .flex_none()
+                    .size(size::DOT)
+                    .rounded_full()
+                    .bg(cx.theme().foreground)
+            }))
             .children(
                 letter.map(|letter| div().flex_none().type_note().text_color(ink).child(letter)),
             )

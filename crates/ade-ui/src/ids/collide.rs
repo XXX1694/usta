@@ -4,6 +4,8 @@ use gpui_kit::ElementId;
 use super::scoped;
 
 pub const HOME_COLLISION: &str = "home-collision";
+pub const HOME_UNSAVED: &str = "home-unsaved";
+pub const HOME_UNSAVED_LINE: &str = "home-unsaved-line";
 
 fn of_both(name: &'static str, [one, other]: [SessionId; 2]) -> ElementId {
     scoped(name, format!("{one}-{other}"))

@@ -105,6 +105,7 @@ pub(super) struct Sharing {
     turns: u64,
     changed: HashSet<SessionId>,
     dismissed: HashSet<(SessionId, SessionId)>,
+    unsaved: Vec<PathBuf>,
 }
 
 impl Sharing {
@@ -128,6 +129,16 @@ impl Sharing {
 
     pub(super) fn note_changed_files(&mut self, id: SessionId) {
         self.changed.insert(id);
+    }
+
+    pub(super) fn unsaved(&self) -> &[PathBuf] {
+        &self.unsaved
+    }
+
+    pub(super) fn are_unsaved(&mut self, files: Vec<PathBuf>) -> bool {
+        let is_news = self.unsaved != files;
+        self.unsaved = files;
+        is_news
     }
 
     pub(super) fn has_changed_files(&self, id: SessionId) -> bool {

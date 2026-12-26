@@ -610,9 +610,17 @@ en = "{when} nothing got done."
 ru = "{when} ничего не закончено."
 
 [all_are_good]
-with = ["when", "all"]
-en = "{when} all {all} are done and checked."
-ru = "{when} закончены и проверены все {all}."
+with = ["when", "n: count"]
+en = { one = "{when} {n} is done and checked.", other = "{when} all {n} are done and checked." }
+ru = { one = "{when} закончена и проверена {n}.", few = "{when} закончены и проверены все {n}.", many = "{when} закончены и проверены все {n}." }
+
+[claude_ran_the_tests]
+en = "Claude ran the tests."
+ru = "Claude прогнал тесты."
+
+[claude_ran_the_checks]
+en = "Claude ran the checks."
+ru = "Claude прогнал проверки."
 
 [over_spoken]
 with = ["name", "result", "spent"]
