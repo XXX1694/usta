@@ -38,7 +38,7 @@ fn the_commits_of_a_branch_are_told_with_what_they_change() {
     let last = commits_made(&repo.root, Since::Ever, 1).unwrap();
     assert_eq!(last, newest);
     let ever = commits_made(&repo.root, Since::Ever, 6).unwrap();
-    assert_eq!(ever.len(), 3);
+    assert_eq!(ever.len(), 4, "from the very first one");
 }
 
 #[test]

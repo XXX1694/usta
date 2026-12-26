@@ -6,7 +6,6 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, SharedString, TestSupportExt};
 
 use super::footer::quiet;
-use super::next::Foot;
 use crate::ids;
 use crate::panel::Panel;
 use crate::tokens::{press, space};
@@ -15,10 +14,8 @@ use crate::words::Words as _;
 pub(super) fn brings_it_in(
     panel: &Panel,
     session: SessionId,
-    foot: &Foot,
     cx: &Context<Panel>,
 ) -> Option<impl IntoElement + use<>> {
-    foot.pr.as_ref().filter(|pr| pr.is_merged())?;
     let (taking, _) = panel.cockpit.read(cx).taking_of(session)?;
     let (told, may_take) = taking.told(|| say::taking::still_old().to_owned())?;
     let told = SharedString::from(told);

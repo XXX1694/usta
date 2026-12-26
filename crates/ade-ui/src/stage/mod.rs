@@ -190,7 +190,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
             broke::set(scene, shown, cockpit, cx);
         }
         if let Some(shown) = shown.filter(|_| scene == Scene::PrMerged) {
-            cockpit.lags_behind_in_the_demo(shown, cx);
+            cockpit.lags_behind((shown, forge::NUMBER));
         }
         if scene == Scene::Why {
             cockpit.tells_reasons_without_git();

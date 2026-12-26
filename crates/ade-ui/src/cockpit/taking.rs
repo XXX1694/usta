@@ -104,15 +104,18 @@ impl Cockpit {
     }
 
     pub fn taking_of(&self, session: SessionId) -> Option<(&Taking, &str)> {
-        let (_, taking) = self.takings.0.get(&session)?;
-        let base = &self.pr_of(session)?.seen.as_ref()?.base;
+        let (number, taking) = self.takings.0.get(&session)?;
+        let seen = self.pr_of(session)?.seen.as_ref()?;
+        if seen.state != PrState::Merged || seen.id.number != *number {
+            return None;
+        }
+        let base = &seen.base;
         let is_told = !matches!(taking, Taking::Looks | Taking::Level);
         is_told.then_some((taking, base.as_str()))
     }
 
-    pub(crate) fn lags_behind_in_the_demo(&mut self, session: SessionId, cx: &mut Context<Self>) {
-        self.takings.0.insert(session, (0, Taking::Lags));
-        cx.notify();
+    pub(crate) fn lags_behind(&mut self, (session, number): (SessionId, u64)) {
+        self.takings.0.insert(session, (number, Taking::Lags));
     }
 
     pub fn takes_into_the_project(&mut self, session: SessionId, cx: &mut Context<Self>) {

@@ -74,7 +74,7 @@ fn in_a_narrow_window_it_is_said_at_the_place_and_for_all_of_them(cx: &mut TestA
     );
     assert_eq!(drops(&mut bench, HERE), first);
 
-    bench.cx.simulate_resize(size(px(700.), px(640.)));
+    bench.cx.simulate_resize(size(px(620.), px(640.)));
     let path = bench.desk.repo.root.join(FILE);
     let place = format!("{}#0", path.display());
     let parts = ["drops-mine", "drops-theirs"].map(|part| ids::code_site(&place, part));

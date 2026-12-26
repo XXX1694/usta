@@ -419,6 +419,7 @@ Code: `ade-core/src/proof`, `ade-bridge/src/proofs`, `ade-ui/src/session/passing
 
 | Sub-feature | Since | Test |
 | - | - | - |
+| `proof-commit` | 0.11.0 | `ade-ui/tests/all/same_folder.rs::the_word_about_the_tests_stands_at_the_commit_of_the_session` |
 | `proof-line` | 0.6.1 | `ade-core/tests/all/proof_told.rs::every_turn_has_one_line_of_proof` |
 | `proof-since` | 0.6.1 | `ade-bridge/tests/all/proof_since.rs::a_commit_of_the_same_files_keeps_the_proof_and_a_commit_of_others_does_not` |
 | `proof-one-word` | 0.9.0 | `ade-ui/src/home/tests/one_word.rs::a_row_the_headline_and_the_sidebar_say_what_the_checks_said` |
@@ -615,7 +616,9 @@ Code: `ade-ui/src/editor/document/merging.rs`, `ade-ui/src/editor/page/merging.r
 | `merge-whole` | 0.8.0 | `ade-git/tests/all/merged_here.rs::every_file_is_settled_in_its_own_way_and_the_merge_is_made` |
 | `merge-give-up` | 0.8.0 | `ade-git/tests/all/merged_here.rs::a_merge_given_up_leaves_every_byte_as_it_was` |
 | `merge-ask` | 0.8.0 | `ade-ui/src/fault/worktree.rs::a_conflict_names_its_files_and_is_settled_here_or_by_the_agent` |
-| `merge-names` | 0.11.0 | `ade-ui/src/editor/three.rs::a_side_that_is_the_server_is_called_by_its_place` |
+| `merge-names` | 0.11.0 | `ade-ui/src/editor/sides.rs::a_side_that_is_the_server_is_called_by_its_place` |
+| `merge-drops` | 0.11.0 | `ade-ui/tests/all/editor_losing.rs::before_a_side_is_taken_it_is_said_what_goes` |
+| `merge-late-save` | 0.11.0 | `ade-git/tests/all/merged_here.rs::what_is_written_after_a_file_was_settled_goes_into_the_merge` |
 
 ## agent-in-the-code
 

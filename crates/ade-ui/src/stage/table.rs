@@ -2,13 +2,13 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
 
 use ade_core::{BusEvent, Program, Scene, find_program};
 use gpui_kit::{AnyView, App, AppContext as _, Context, Entity, Window};
 
 use crate::cockpit::{Cockpit, GitView};
 use crate::shell::Shell;
+use crate::tokens::waits;
 
 const FOLDER: &str = "usta-demo-work";
 const PROJECT: &str = "harbor";
@@ -28,7 +28,6 @@ const OTHERS: [(&str, &str); 3] = [
 const ADDRESS: &str = "https://github.com/harbor-demo/harbor.git";
 const ON_THE_SERVER: &str = "refs/remotes/origin/main";
 const BRANCH: &str = "feature/flags";
-const PATIENCE: Duration = Duration::from_secs(10);
 const NOBODY: [&str; 6] = [
     "-c",
     "user.name=Usta",
@@ -52,7 +51,7 @@ impl Hand {
     fn does(&self, args: &[&str]) -> io::Result<()> {
         let git = Program::at(&self.git).with(&NOBODY);
         let git = git.in_folder(&self.folder).unattended();
-        let done = git.output(args, PATIENCE);
+        let done = git.output(args, waits::GIT_OF_THE_DEMO);
         done.map(drop).map_err(io::Error::other)
     }
 
@@ -156,7 +155,7 @@ impl Table {
         let folder = self.0.join(PROJECT);
         let laid = cx.background_spawn(async move {
             if let Err(error) = self.lays(scene) {
-                tracing::warn!(%error, "the folder of the demo could not be laid");
+                tracing::warn!(kind = %error.kind(), "the folder of the demo could not be laid");
             }
             GitView::read(&folder).map(|view| (folder, view))
         });
