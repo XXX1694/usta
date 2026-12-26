@@ -86,6 +86,7 @@ mod waits;
 mod ways;
 mod whereabouts;
 mod why;
+mod wiped;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;

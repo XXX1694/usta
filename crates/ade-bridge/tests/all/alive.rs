@@ -1,3 +1,7 @@
+use std::path::Path;
+use std::process::Command;
+
+use ade_bridge::quote;
 use serde_json::{Value, json};
 
 use crate::install::{installer, settings};
@@ -31,4 +35,29 @@ fn a_session_is_given_the_hooks_of_the_file_word_for_word() {
 
     assert!(given["hooks"].is_object(), "{given}");
     assert_eq!(given["hooks"], settings(project.path())["hooks"]);
+}
+
+#[test]
+fn beside_a_line_of_the_person_a_session_is_given_the_guard_alone() {
+    let home = tempfile::tempdir().unwrap();
+    let installer = installer(home.path());
+    let whole: Value = serde_json::from_str(&installer.for_one_session()).unwrap();
+    let beside: Value = serde_json::from_str(&installer.beside_their_own_line()).unwrap();
+    assert!(beside.get("statusLine").is_none());
+    assert_eq!(beside["hooks"], whole["hooks"]);
+    assert_eq!(beside["disableAllHooks"], false);
+}
+
+#[test]
+fn what_a_session_is_given_passes_the_shells_whole() {
+    let home = Path::new("/Users/Айгерим/Library/Application Support/Usta");
+    let given = installer(home).for_one_session();
+    assert!(given.len() < 12 * 1024, "{} bytes", given.len());
+    let shells = ["/bin/sh", "/bin/bash", "/bin/zsh"].map(Path::new);
+    for shell in shells.into_iter().filter(|shell| shell.exists()) {
+        let line = format!("printf '%s' {}", quote(&given));
+        let printed = Command::new(shell).args(["-c", &line]).output().unwrap();
+        let printed = String::from_utf8(printed.stdout).unwrap();
+        assert_eq!(printed, given, "{}", shell.display());
+    }
 }

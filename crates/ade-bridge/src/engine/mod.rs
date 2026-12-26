@@ -70,6 +70,7 @@ pub(crate) struct Live {
     turn: Turn,
     compaction: Option<Compaction>,
     stirred: Instant,
+    hooked: Option<Instant>,
     tools: Tools,
     in_terminal: InTerminal,
     message: Option<Streaming>,
@@ -105,6 +106,7 @@ pub(crate) struct Live {
 
 impl Live {
     fn new(session: TaskSession) -> Self {
+        let hooked = session.heard_at.map(|_| Instant::now());
         Self {
             session,
             crew: Crew::default(),
@@ -112,6 +114,7 @@ impl Live {
             turn: Turn::default(),
             compaction: None,
             stirred: Instant::now(),
+            hooked,
             tools: Tools::default(),
             in_terminal: InTerminal::default(),
             message: None,

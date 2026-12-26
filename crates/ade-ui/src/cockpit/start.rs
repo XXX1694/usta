@@ -138,6 +138,7 @@ impl Cockpit {
             _look: self.look_for_a_greeting(id, &[], cx),
         };
         self.links.started.insert(id, started);
+        self.looks_at_the_hooks_of(id, cx);
     }
 
     fn count_the_start(id: SessionId, cx: &Context<Self>) -> Task<()> {

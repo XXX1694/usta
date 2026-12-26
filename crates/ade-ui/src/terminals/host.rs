@@ -10,32 +10,39 @@ use serde_json::Value;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedReceiver;
 
+use super::lent::Errand;
 use super::{Launch, TabId, Terminals, about};
 
 const PROGRAM: &str = "usta-host";
 
 #[derive(Clone, Default)]
-pub enum Seat {
+enum Stands {
     #[default]
     Here,
     AtTheHost(Arc<Link>, SessionId, Value),
     FoundThere(Arc<Link>, TerminalId),
 }
 
+#[derive(Clone, Default)]
+pub struct Seat {
+    stands: Stands,
+    first: Option<Errand>,
+}
+
 impl Seat {
     pub(crate) fn was_found(&self) -> bool {
-        matches!(self, Seat::FoundThere(..))
+        matches!(self.stands, Stands::FoundThere(..))
     }
 
     pub(crate) fn host(&self) -> Option<Arc<Link>> {
-        match self {
-            Seat::Here => None,
-            Seat::AtTheHost(link, ..) | Seat::FoundThere(link, _) => Some(Arc::clone(link)),
+        match &self.stands {
+            Stands::Here => None,
+            Stands::AtTheHost(link, ..) | Stands::FoundThere(link, _) => Some(Arc::clone(link)),
         }
     }
 
     pub(crate) fn ends(&self) {
-        if let Seat::FoundThere(link, terminal) = self {
+        if let Stands::FoundThere(link, terminal) = &self.stands {
             link.ends(*terminal);
         }
     }
@@ -44,12 +51,15 @@ impl Seat {
         self,
         options: SpawnOptions,
     ) -> Result<(Terminal, UnboundedReceiver<TerminalEvent>), String> {
-        match self {
-            Seat::Here => Terminal::spawn(options).map_err(|error| error.to_string()),
-            Seat::AtTheHost(link, session, about) => {
+        if let Some(errand) = &self.first {
+            errand.is_run();
+        }
+        match self.stands {
+            Stands::Here => Terminal::spawn(options).map_err(|error| error.to_string()),
+            Stands::AtTheHost(link, session, about) => {
                 link.opens(Some(session), options, about).await
             }
-            Seat::FoundThere(link, terminal) => link.shows(terminal, options).await,
+            Stands::FoundThere(link, terminal) => link.shows(terminal, options).await,
         }
     }
 }
@@ -106,16 +116,21 @@ impl Terminals {
         cx: &mut Context<Self>,
     ) -> Option<SessionId> {
         let (session, launch) = (seen.session?, about::read(seen.about)?);
-        let seat = Seat::FoundThere(Arc::clone(host), seen.terminal);
+        let seat = Seat {
+            stands: Stands::FoundThere(Arc::clone(host), seen.terminal),
+            first: None,
+        };
         self.open_at(seat, session, launch, false, window, cx);
         Some(session)
     }
 
     pub(super) fn seat(&self, session: SessionId, launch: &Launch) -> Seat {
-        match &self.host {
-            Some(host) => Seat::AtTheHost(Arc::clone(host), session, about::told(launch)),
-            None => Seat::Here,
-        }
+        let stands = match &self.host {
+            Some(host) => Stands::AtTheHost(Arc::clone(host), session, about::told(launch)),
+            None => Stands::Here,
+        };
+        let first = self.lent.as_ref().and_then(|lent| lent.before(launch));
+        Seat { stands, first }
     }
 
     pub fn focus_active(&self, session: SessionId, window: &mut Window, cx: &mut Context<Self>) {
