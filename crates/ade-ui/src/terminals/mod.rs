@@ -1,5 +1,7 @@
 mod about;
 mod agents;
+mod copies;
+mod guests;
 mod host;
 mod preset;
 mod relay;
@@ -18,11 +20,12 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, Focusable, Subscription, Window};
 
 use self::agents::Origin;
+pub use self::copies::Copier;
 pub use self::host::{Seat, link_to_the_host};
 pub use self::preset::{
     Host, Offer, Preset, ToolServer, agent_command, agent_program, resume_command,
 };
-pub use self::run::{PUSH_TAB, RUN_TAB, SERVICE_SHELL_TAB, SERVICES_TAB, SETUP_TAB};
+pub use self::run::{AGENT_TAB, PUSH_TAB, RUN_TAB, SERVICE_SHELL_TAB, SERVICES_TAB, SETUP_TAB};
 use crate::terminal::palette::palette;
 use crate::terminal::{PlacePressed, TerminalView, TerminalViewEvent};
 pub use ade_bridge::readiness::CliVersion;
@@ -124,6 +127,7 @@ pub struct Terminals {
     docks: HashMap<SessionId, Dock>,
     shared_caches: HashSet<SessionId>,
     ports: HashMap<PathBuf, u16>,
+    own_env: HashMap<PathBuf, Vec<(String, String)>>,
     next: u64,
     shell: String,
     tools: Option<ToolServer>,
@@ -155,6 +159,7 @@ impl Terminals {
             docks: HashMap::new(),
             shared_caches: HashSet::new(),
             ports: HashMap::new(),
+            own_env: HashMap::new(),
             next: 1,
             shell: shell.into(),
             tools: None,
@@ -279,6 +284,10 @@ impl Terminals {
             dock.active = dock.neighbour_of(at);
         }
         cx.notify();
+    }
+
+    pub(crate) fn lend_env(&mut self, copy: &Path, env: Vec<(String, String)>) {
+        self.own_env.insert(copy.to_owned(), env);
     }
 
     pub(crate) fn lend_port(&mut self, copy: &Path, first: u16) {

@@ -45,6 +45,10 @@ pub(crate) trait Door: Send + 'static {
     fn lets_go(&mut self);
 }
 
+pub fn is_on_battery() -> bool {
+    !MacDoor::default().power().is_plugged
+}
+
 struct Keeper<D> {
     door: D,
     stands: Stands,

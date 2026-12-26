@@ -7,6 +7,7 @@ use std::process::{Command, Output};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use ade_git::{trust, untrusted_commands};
 use tempfile::TempDir;
 
 use crate::script::script;
@@ -71,6 +72,7 @@ impl Repo {
             &repo.base,
             &["init", "--quiet", "--bare", origin.to_str().unwrap()],
         );
+        git(&origin, &["config", "receive.autogc", "false"]);
         repo.git(&["remote", "add", "origin", origin.to_str().unwrap()]);
         repo.git(&["push", "--quiet", "--set-upstream", "origin", "main"]);
         repo
@@ -78,6 +80,12 @@ impl Repo {
 
     pub fn git(&self, args: &[&str]) -> String {
         git(&self.root, args)
+    }
+
+    pub fn runs(&self, name: &str, command: &str) {
+        self.git(&["config", name, command]);
+        let commands = untrusted_commands(&self.root);
+        trust(&self.root, &commands).unwrap();
     }
 
     pub fn path(&self, relative: &str) -> PathBuf {

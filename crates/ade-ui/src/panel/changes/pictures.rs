@@ -183,6 +183,7 @@ mod tests {
             bytes: 41 * 1024,
             size: Some((640, 480)),
             still: None,
+            element: None,
         };
         let told = told("Before", &seen);
         assert!(told.starts_with("Before, 640 × 480, "), "{told}");

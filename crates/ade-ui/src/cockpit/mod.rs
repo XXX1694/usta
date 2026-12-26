@@ -7,10 +7,14 @@ mod aside;
 mod at_work;
 mod away;
 mod back;
+mod bases;
+mod before;
 mod begin;
 mod board;
+mod broke;
 mod choices;
 mod code;
+mod collisions;
 mod commands;
 mod commits;
 mod decisions;
@@ -29,6 +33,7 @@ mod git;
 mod given;
 mod ground;
 mod groups;
+mod guests;
 mod history;
 mod keeping;
 mod kit;
@@ -42,6 +47,8 @@ mod notes;
 mod outlived;
 mod pages;
 mod pair;
+mod phone;
+mod pointed;
 mod ports;
 mod proofs;
 mod questions;
@@ -52,12 +59,14 @@ mod receive;
 mod rehouse;
 mod repair;
 mod review;
+mod rules;
 mod run;
 mod server;
 mod services;
 mod setup;
 mod sharing;
 mod side;
+mod side_talk;
 mod slots;
 mod small;
 mod spoken;
@@ -72,7 +81,11 @@ mod trouble;
 mod undo;
 mod unopened;
 mod unsent;
+mod variants;
+mod waits;
+mod ways;
 mod whereabouts;
+mod why;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -92,7 +105,10 @@ pub use apart::PanelWanted;
 pub use at_work::GitWork;
 pub use away::Absence;
 pub use back::{BackStands, NoPoint, hour};
+pub use before::{Comparison, Judged, LookAt, Unseen};
+pub use broke::{Hunt, Hunted};
 pub use choices::Choices;
+pub use collisions::{Between, Both, Collision, Ground as Collides};
 pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;
 pub use decisions::Kept as KeptDecision;
@@ -120,11 +136,13 @@ pub use readiness::Watching;
 pub use repair::{Going, Probe};
 pub(crate) use review::{FETCH_LINE, PUSH_LINE};
 pub use review::{GitAction, GitNote};
+pub use rules::{RuleCard, RuleFile, RuleStands, own_words};
 pub use run::RunState;
 pub(crate) use server::TAKES_LONG;
 pub use setup::{ProjectSetup, Saved};
 pub use sharing::{Does, Edited, Hand, Where};
-pub use slots::{Along, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
+pub use side_talk::{Answered, SideQuestion, question_beside};
+pub use slots::{Along, Fork, Forks, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use spoken::{SpokenPlace, Talked};
 pub use stand_in::ForTheStage;
 pub(crate) use stand_in::{pretended, pretended_merge};
@@ -132,6 +150,10 @@ pub use start::Link;
 pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;
 pub use trouble::Trouble;
+pub use variants::{Before, Lacks};
+pub(crate) use waits::{PanelStood, Place};
+pub use ways::{Ways, lead, name_of, none_worked};
+pub use why::{Asked, Why};
 
 use crate::board::Desk;
 use crate::bridge;
@@ -147,6 +169,7 @@ pub enum CenterView {
     Session,
     Project(ade_core::ProjectId),
     Board,
+    Variants(ade_core::VariantGroupId),
     Code,
     Settings,
 }
@@ -170,6 +193,7 @@ pub struct Cockpit {
     watch: readiness::Watch,
     arrival: arrival::Arrival,
     codex: Availability,
+    guests: Option<Vec<String>>,
     hooks: Option<Installer>,
     health: HashMap<ProjectId, Health>,
     reviewed: HashSet<ProjectId>,
@@ -187,6 +211,7 @@ pub struct Cockpit {
     search: spoken::Search,
     pages: pages::Pages,
     proofs: proofs::Proofs,
+    before: before::Before,
     links: link::AgentLinks,
     repairs: repair::Repairs,
     kept: unsent::Kept,
@@ -199,10 +224,15 @@ pub struct Cockpit {
     reviews: review::Reviews,
     slots: slots::Slots,
     sharing: sharing::Sharing,
+    collisions: collisions::Collisions,
+    rules: rules::Rules,
     servers: server::Servers,
     ssh: ssh::Ssh,
     ports: ports::Ports,
+    shelf: bases::Shelf,
     backs: back::Backs,
+    hunts: broke::Hunts,
+    reasons_need_no_git: bool,
     services: services::Services,
     lacks: lacks::Lacks,
     devices: devices::Devices,
@@ -210,10 +240,13 @@ pub struct Cockpit {
     person: Option<Person>,
     demo_ground: Option<DemoGround>,
     decided: decisions::Decisions,
+    tried: variants::Tried,
     small: small::Small,
     stand_ins: stand_in::StandIns,
     unopened: unopened::Unopened,
     at_the_host: queued::AtTheHost,
+    phones: phone::Phones,
+    side_talks: side_talk::SideTalks,
     _pump: Option<Task<()>>,
     _events: [Subscription; 3],
 }
@@ -234,6 +267,8 @@ impl Cockpit {
             .detach();
         let setups = cx.observe(&terminals, |this, _, cx| this.follow_the_setups(cx));
         let services = services::Services::beside(&terminals, cx);
+        let desk = cx.new(|_| Desk::default());
+        cx.subscribe(&desk, Self::compare_what_ended).detach();
         Self {
             state: CockpitState::since(time::now()),
             bus,
@@ -253,6 +288,7 @@ impl Cockpit {
             watch: readiness::Watch::default(),
             arrival: arrival::Arrival::default(),
             codex: Availability::Unknown,
+            guests: None,
             hooks: None,
             health: HashMap::new(),
             reviewed: HashSet::new(),
@@ -270,6 +306,7 @@ impl Cockpit {
             search: spoken::Search::default(),
             pages: pages::Pages::default(),
             proofs: proofs::Proofs::default(),
+            before: before::Before::default(),
             links: link::AgentLinks::default(),
             repairs: repair::Repairs::default(),
             kept: unsent::Kept::default(),
@@ -282,21 +319,29 @@ impl Cockpit {
             reviews: review::Reviews::default(),
             slots: slots::Slots::default(),
             sharing: sharing::Sharing::default(),
+            collisions: collisions::Collisions::default(),
+            rules: rules::Rules::default(),
             servers: server::Servers::default(),
             ssh: ssh::Ssh::default(),
             ports: ports::Ports::default(),
+            shelf: bases::Shelf::default(),
             backs: back::Backs::default(),
+            hunts: broke::Hunts::default(),
+            reasons_need_no_git: false,
             services,
             lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),
-            desk: cx.new(|_| Desk::default()),
+            desk,
             person: None,
             demo_ground: None,
             decided: decisions::Decisions::default(),
+            tried: variants::Tried::default(),
             small: small::Small::default(),
             stand_ins: stand_in::StandIns::default(),
             unopened: unopened::Unopened::default(),
             at_the_host: queued::AtTheHost::default(),
+            phones: phone::Phones::default(),
+            side_talks: side_talk::SideTalks::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [
                 terminal_events,
@@ -316,6 +361,7 @@ impl Cockpit {
 
     pub fn use_person(&mut self, person: Option<Person>) {
         self.person = person;
+        self.lends_the_rulebook();
     }
 
     pub fn terminals(&self) -> &Entity<Terminals> {
@@ -326,7 +372,7 @@ impl Cockpit {
         match agent {
             AgentKind::Claude => self.claude_availability(),
             AgentKind::Codex => self.codex,
-            AgentKind::Shell => Availability::Found,
+            AgentKind::Shell | AgentKind::Acp => Availability::Found,
         }
     }
 
@@ -360,7 +406,7 @@ impl Cockpit {
 
     pub(crate) fn has_edited(&self, session: &TaskSession) -> Option<bool> {
         let timeline = self.state.timeline(session.id);
-        let timeline = timeline.filter(|_| session.agent == AgentKind::Claude)?;
+        let timeline = timeline.filter(|_| session.talks_in_the_chat())?;
         Some(self.turns.has_edited(session.id, timeline))
     }
 

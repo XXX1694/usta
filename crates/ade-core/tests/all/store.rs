@@ -2,8 +2,9 @@ use std::sync::{Arc, Barrier};
 use std::thread;
 
 use ade_core::{
-    AgentStatus, BusEvent, DiffStat, GateResult, GateStatus, HandoffPacket, SessionId, Stage,
-    Store, StoreError, TaskSession, ToolStatus, TraceEvent, TraceKind, TracePayload,
+    AgentKind, AgentStatus, BusEvent, DiffStat, GateResult, GateStatus, Guest, HandoffPacket,
+    SessionId, Stage, Store, StoreError, TaskSession, ToolStatus, TraceEvent, TraceKind,
+    TracePayload,
 };
 use chrono::{DateTime, TimeDelta, Utc};
 
@@ -30,12 +31,12 @@ fn migrations_apply_once_and_survive_reopen() {
     let session = TaskSession::new("Persisted", "prompt", "/tmp/project");
     {
         let store = Store::open(&path).unwrap();
-        assert_eq!(store.schema_version().unwrap(), 19);
+        assert_eq!(store.schema_version().unwrap(), 22);
         store.upsert_session(&session).unwrap();
     }
 
     let reopened = Store::open(&path).unwrap();
-    assert_eq!(reopened.schema_version().unwrap(), 19);
+    assert_eq!(reopened.schema_version().unwrap(), 22);
     assert_eq!(reopened.session(session.id).unwrap(), Some(session));
 }
 
@@ -50,7 +51,7 @@ fn a_new_history_that_several_open_at_once_opens_for_each() {
                 scope.spawn(|| {
                     together.wait();
                     let store = Store::open(&path).unwrap();
-                    assert_eq!(store.schema_version().unwrap(), 19);
+                    assert_eq!(store.schema_version().unwrap(), 22);
                 });
             }
         });
@@ -71,7 +72,7 @@ fn newer_schema_is_rejected() {
         error,
         StoreError::SchemaTooNew {
             found: 99,
-            supported: 19
+            supported: 22
         }
     ));
 }
@@ -216,4 +217,19 @@ fn record_persists_a_mixed_batch() {
     assert_eq!(store.session(session.id).unwrap(), Some(session.clone()));
     assert_eq!(store.trace_events(session.id).unwrap(), vec![trace]);
     assert_eq!(store.handoffs(session.id).unwrap(), vec![packet]);
+}
+
+#[test]
+fn whose_session_it_is_comes_back_from_the_store() {
+    let folder = tempfile::tempdir().unwrap();
+    let store = Store::open(&folder.path().join("usta.db")).unwrap();
+    let own = Guest::named("own-open", "Open").run_by("open acp");
+    let guest = Guest::named("gemini", "Gemini CLI").always_asking(true);
+    for guest in [own, guest] {
+        let session = TaskSession::new("Cart", "", "/work/shop").with_guest(guest);
+        store.upsert_session(&session).unwrap();
+        let kept = store.session(session.id).unwrap().unwrap();
+        assert_eq!(kept, session);
+        assert_eq!(kept.agent, AgentKind::Acp);
+    }
 }

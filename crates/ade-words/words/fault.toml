@@ -126,6 +126,34 @@ ru = "Принять лицензию Apple"
 en = "Trust this folder"
 ru = "Доверять этой папке"
 
+[trust_this_folder_question]
+en = "Trust this folder?"
+ru = "Доверять этой папке?"
+
+[it_brings_git_settings]
+en = "It brings these git settings. They can run commands or send git through another server:"
+ru = "Она приносит эти настройки git. Они могут запускать команды или вести git через чужой сервер:"
+
+[a_clone_brings_none]
+en = "Until you trust it, Usta does not call git here. An archive or a shared disk can bring such lines, a clone cannot."
+ru = "Пока вы не доверяете папке, Usta не вызывает здесь git. Такие строки приходят с архивом или с общего диска, клон их не приносит."
+
+[trust_the_folder]
+en = "Trust the folder"
+ru = "Доверять папке"
+
+[open_without_git]
+en = "Open without git"
+ru = "Открыть без git"
+
+[folder_brings_settings]
+en = "This folder brings its own git settings"
+ru = "Эта папка приносит свои настройки git"
+
+[git_is_off_until]
+en = "Git is off here until you look at them and trust the folder."
+ru = "Git здесь выключен, пока вы не посмотрите их и не скажете, что доверяете."
+
 [use_xcode]
 en = "Use Xcode"
 ru = "Выбрать Xcode"

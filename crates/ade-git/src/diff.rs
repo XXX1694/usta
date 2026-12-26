@@ -9,7 +9,7 @@ use crate::repo;
 use crate::snapshot::{self, ChangeKind, FileStatus};
 
 const BINARY_PROBE: usize = 8000;
-const LARGEST: u64 = 1024 * 1024;
+pub(crate) const LARGEST: u64 = 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileDiff {
@@ -38,6 +38,10 @@ impl Stamp {
             bytes: meta.len(),
             modified: meta.modified().ok(),
         })
+    }
+
+    pub(crate) fn bytes(self) -> u64 {
+        self.bytes
     }
 }
 
@@ -143,27 +147,30 @@ impl<'repo> Reader<'repo> {
     }
 
     fn working(&self, path: &str) -> Result<Side, GitError> {
-        let full = self.root.join(path);
-        let meta = match fs::symlink_metadata(&full) {
-            Ok(meta) => meta,
-            Err(error) if is_absent(&error) => return Ok(Side::Missing),
-            Err(error) => return Err(error.into()),
-        };
-        if meta.is_symlink() {
-            let target = fs::read_link(&full)?;
-            return Ok(classify(target.into_os_string().into_encoded_bytes()));
-        }
-        if !meta.is_file() {
-            return Ok(Side::Opaque);
-        }
-        if meta.len() > LARGEST {
-            return Ok(Side::TooLarge);
-        }
-        match fs::read(&full) {
-            Ok(bytes) => Ok(classify(bytes)),
-            Err(error) if is_absent(&error) => Ok(Side::Missing),
-            Err(error) => Err(error.into()),
-        }
+        on_disk(&self.root.join(path))
+    }
+}
+
+pub(crate) fn on_disk(full: &Path) -> Result<Side, GitError> {
+    let meta = match fs::symlink_metadata(full) {
+        Ok(meta) => meta,
+        Err(error) if is_absent(&error) => return Ok(Side::Missing),
+        Err(error) => return Err(error.into()),
+    };
+    if meta.is_symlink() {
+        let target = fs::read_link(full)?;
+        return Ok(classify(target.into_os_string().into_encoded_bytes()));
+    }
+    if !meta.is_file() {
+        return Ok(Side::Opaque);
+    }
+    if meta.len() > LARGEST {
+        return Ok(Side::TooLarge);
+    }
+    match fs::read(full) {
+        Ok(bytes) => Ok(classify(bytes)),
+        Err(error) if is_absent(&error) => Ok(Side::Missing),
+        Err(error) => Err(error.into()),
     }
 }
 

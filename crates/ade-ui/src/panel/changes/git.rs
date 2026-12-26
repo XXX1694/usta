@@ -56,7 +56,7 @@ pub(super) fn review(
             cx,
         )
     } else if !view.files.is_empty() {
-        super::file_rows(panel, cx)
+        super::why::changes(panel, session.id, cx)
     } else if let Some(road) = road.filter(|road| tells(panel, session, road, cx)) {
         made(panel, session, view, (&stands.foot, road), cx)
     } else {

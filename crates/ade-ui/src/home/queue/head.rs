@@ -15,6 +15,7 @@ use gpui_kit::{
 
 use super::super::flow::heading;
 use super::super::leaf::Columns;
+use super::phone::Night;
 use crate::cockpit::Cockpit;
 use crate::ids;
 use crate::names::Script;
@@ -32,6 +33,7 @@ pub(in crate::home) struct Top {
     is_paused: bool,
     at_once: u8,
     reserve: u8,
+    phone: Option<Night>,
     lines: Option<usize>,
 }
 
@@ -67,6 +69,7 @@ impl Top {
             is_paused: rules.paused,
             at_once: rules.at_once,
             reserve: rules.reserve,
+            phone: Night::of(cockpit.read(cx), cx).filter(|_| has_tasks),
         }
     }
 
@@ -79,7 +82,8 @@ impl Top {
                 over.unwrap_or(space::S2) + size::BODY_LINE * lines as f32 + space::S2
             }
         };
-        heading_height() + line
+        let phone = self.phone.as_ref().map(|_| Night::height());
+        heading_height() + line + phone.unwrap_or_default()
     }
 
     pub(in crate::home) fn drawn(&self, cockpit: &Entity<Cockpit>, cx: &App) -> AnyElement {
@@ -95,6 +99,7 @@ impl Top {
             .flex_none()
             .child(heading(title, heading_height(), aside, None, cx))
             .children(stands)
+            .children(self.phone.as_ref().map(|phone| phone.drawn(cockpit, cx)))
             .into_any_element()
     }
 
@@ -123,7 +128,7 @@ fn settings(cockpit: &Entity<Cockpit>, at_once: u8, reserve: u8) -> impl IntoEle
         .xsmall()
         .icon(IconName::Ellipsis)
         .tooltip(say::queue::settings())
-        .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+        .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, cx| {
             let menu = menu.label(say::queue::at_once());
             let menu = (1..=MOST_AT_ONCE).fold(menu, |menu, many| {
                 let set = QueueDo::Set {
@@ -133,7 +138,7 @@ fn settings(cockpit: &Entity<Cockpit>, at_once: u8, reserve: u8) -> impl IntoEle
                 choice(menu, &cockpit, many.to_string(), many == at_once, set)
             });
             let menu = menu.separator().label(say::queue::keep_back());
-            RESERVES.into_iter().fold(menu, |menu, share| {
+            let menu = RESERVES.into_iter().fold(menu, |menu, share| {
                 let set = QueueDo::Set {
                     at_once: None,
                     reserve: Some(share),
@@ -143,7 +148,8 @@ fn settings(cockpit: &Entity<Cockpit>, at_once: u8, reserve: u8) -> impl IntoEle
                     share => say::queue::percent(share),
                 };
                 choice(menu, &cockpit, told, share == reserve, set)
-            })
+            });
+            super::phone::switch(menu, cx)
         })
 }
 

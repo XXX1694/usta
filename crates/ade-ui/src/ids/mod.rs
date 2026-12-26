@@ -5,9 +5,12 @@ use crate::cockpit::GroupKey;
 
 mod back;
 mod bar;
+mod before;
 mod board;
+mod broke;
 mod changes;
 mod code;
+mod collide;
 mod commits;
 mod composer;
 mod connections;
@@ -21,25 +24,34 @@ mod knowledge;
 mod look;
 mod manage;
 mod permission;
+mod phone;
 mod pr;
 mod preview;
 mod project;
 mod proof;
 mod queue;
 mod readiness;
+mod rule;
 mod services;
 mod shelf;
+mod side_talk;
 mod subagent;
 mod team;
+mod triage;
 mod usage;
+mod variants;
+mod why;
 mod win;
 mod worktrees;
 
 pub use back::*;
 pub use bar::*;
+pub use before::*;
 pub use board::*;
+pub use broke::*;
 pub use changes::*;
 pub use code::*;
+pub use collide::*;
 pub use commits::*;
 pub use composer::*;
 pub use connections::*;
@@ -53,17 +65,23 @@ pub use knowledge::*;
 pub use look::*;
 pub use manage::*;
 pub use permission::*;
+pub use phone::*;
 pub use pr::*;
 pub use preview::*;
 pub use project::*;
 pub use proof::*;
 pub use queue::*;
 pub use readiness::*;
+pub use rule::*;
 pub use services::*;
 pub use shelf::*;
+pub use side_talk::*;
 pub use subagent::*;
 pub use team::*;
+pub use triage::*;
 pub use usage::*;
+pub use variants::*;
+pub use why::*;
 pub use win::*;
 pub use worktrees::*;
 
@@ -93,6 +111,7 @@ pub const EFFORT_PANEL: &str = "effort-panel";
 pub const SLASH_LIST: &str = "slash-list";
 pub const GOAL_CARD: &str = "goal-card";
 pub const GOAL_SIGN: &str = "goal-sign";
+pub const GOAL_BACK: &str = "goal-back";
 pub const GOAL_STOP: &str = "goal-stop";
 pub const GOAL_STATUS: &str = "goal-status";
 pub const PANEL_TABS: &str = "panel-tabs";
@@ -286,6 +305,10 @@ pub fn prompt_more(id: EventId) -> ElementId {
 
 pub fn prompt_change(id: EventId) -> ElementId {
     scoped("prompt-change", id.to_string())
+}
+
+pub fn prompt_stops(id: EventId) -> ElementId {
+    scoped("prompt-stops", id.to_string())
 }
 
 pub fn prompt_words(id: EventId) -> ElementId {

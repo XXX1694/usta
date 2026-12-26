@@ -37,22 +37,24 @@ use gpui_kit::{
 
 use super::desk::{Desk, How};
 use super::disk::{Disk, Recall};
-use super::document::{Document, Happening};
+use super::document::{Brought, Document, Happening};
 use super::find::Finding;
 use super::follow::Following;
 use super::hunt::{Hunt, hunt};
 use super::tongue::{Mending, Offering, Renaming, Tongues};
 use super::trail::Trail;
+use super::vim::{self, Pilot};
 use super::{KEY_CONTEXT, STANDS_AT_A_PLACE, nothing};
 use crate::closed::Part;
 use crate::cockpit::{Cockpit, EditFile, FileMoved, GitView};
 use crate::ids;
+use crate::prefs::AppPrefs;
 
 const TRIAL_HOME: &str = "usta-code";
 
 struct Opened {
     document: Entity<Document>,
-    _hears: [Subscription; 2],
+    _hears: [Subscription; 3],
 }
 
 pub struct CodePage {
@@ -83,8 +85,9 @@ pub struct CodePage {
     pub(super) seen_by_git: Option<Arc<GitView>>,
     gives_back: Option<(SessionId, Vec<PathBuf>)>,
     settling: Option<PathBuf>,
+    pub(super) pilot: Option<Pilot>,
     _listens: Task<()>,
-    _follows: [Subscription; 6],
+    _follows: [Subscription; 8],
 }
 
 impl CodePage {
@@ -119,6 +122,8 @@ impl CodePage {
             cx.observe_keystrokes(Self::hears_a_key),
             watching::looks_on_return(window, cx),
             again::ends_well(cx),
+            cx.observe_global::<AppPrefs>(|page, cx| page.follows_the_choice_of_vim(cx)),
+            vim::hears_first(cx),
         ];
         leaving::stands(cx);
         if Part::Code.is_open() {
@@ -155,6 +160,7 @@ impl CodePage {
             seen_by_git: None,
             gives_back: None,
             settling: None,
+            pilot: None,
             _listens: listens,
             _follows: follows,
         }
@@ -230,6 +236,9 @@ impl CodePage {
                     }
                 },
             ),
+            cx.subscribe(&document, |page, document, brought: &Brought, cx| {
+                page.hears_what_was_brought(&document, &brought.0, cx);
+            }),
         ];
         let opened = Opened {
             document,

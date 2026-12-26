@@ -11,6 +11,7 @@ pub const CODE_RIGHT: &str = "code-right";
 pub const CODE_MORE_TABS: &str = "code-more-tabs";
 pub const CODE_TO_CHAT: &str = "code-to-chat";
 pub const CODE_PATH: &str = "code-path";
+pub const CODE_VIM: &str = "code-vim";
 pub const CODE_REASON: &str = "code-reason";
 pub const CODE_PLACE_BEFORE: &str = "code-place-before";
 pub const CODE_PLACE_AFTER: &str = "code-place-after";

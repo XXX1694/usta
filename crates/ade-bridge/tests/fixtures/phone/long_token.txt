@@ -1,0 +1,3 @@
+● Remote Control failed: Remote Control requires a full-scope login token. Long-lived tokens
+  (from `claude setup-token` or CLAUDE_CODE_OAUTH_TOKEN) are limited to inference-only for
+  security reasons. Run `claude auth login` to use Remote Control.

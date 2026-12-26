@@ -1,14 +1,14 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_core::SessionId;
-use ade_git::{Merging, Parted, Side, Sides};
+use ade_core::{SessionId, TaskSession};
+use ade_git::{Merging, Parted, Settled, Side, Sides};
 use ade_words as say;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Entity, SharedString, Window};
 
 use super::CodePage;
-use crate::cockpit::GitAction;
+use crate::cockpit::{Cockpit, GitAction};
 use crate::dialogs::{self, Question, Weight};
 use crate::editor::desk::How;
 use crate::editor::document::Document;
@@ -17,6 +17,7 @@ use crate::editor::reasons::{Act, Reason};
 use crate::editor::three;
 use crate::fault::{Mend, RESOLVE_THE_MERGE};
 use crate::theme::layout;
+use crate::toasts::{self, Toast};
 
 struct Here<'a> {
     session: SessionId,
@@ -26,7 +27,23 @@ struct Here<'a> {
     branch: Option<&'a str>,
 }
 
-impl Here<'_> {
+impl<'a> Here<'a> {
+    fn of(cockpit: &'a Cockpit, session: &'a TaskSession) -> Option<Self> {
+        let view = cockpit.git_of(session)?;
+        Some(Self {
+            session: session.id,
+            root: &session.project_root,
+            real: &view.snapshot.root,
+            merging: view.merging.as_deref()?,
+            branch: view.snapshot.branch.as_deref(),
+        })
+    }
+
+    fn is_about(&self, path: &Path) -> bool {
+        let name = self.name_of(path);
+        name.is_some_and(|name| self.merging.is_about(&name))
+    }
+
     fn name_of(&self, path: &Path) -> Option<String> {
         let inside = path.strip_prefix(self.root);
         let inside = inside.or_else(|_| path.strip_prefix(self.real)).ok()?;
@@ -41,15 +58,26 @@ impl Here<'_> {
 impl CodePage {
     fn merge_here<'a>(&self, cx: &'a App) -> Option<Here<'a>> {
         let cockpit = self.cockpit.read(cx);
-        let session = cockpit.selected_session()?;
-        let view = cockpit.git_of(session)?;
-        Some(Here {
-            session: session.id,
-            root: &session.project_root,
-            real: &view.snapshot.root,
-            merging: view.merging.as_deref()?,
-            branch: view.snapshot.branch.as_deref(),
-        })
+        Here::of(cockpit, cockpit.selected_session()?)
+    }
+
+    fn merge_of<'a>(&self, session: SessionId, cx: &'a App) -> Option<Here<'a>> {
+        let cockpit = self.cockpit.read(cx);
+        Here::of(cockpit, cockpit.state().session(session)?)
+    }
+
+    fn merge_about<'a>(&self, path: &Path, cx: &'a App) -> Option<Here<'a>> {
+        let cockpit = self.cockpit.read(cx);
+        let all = cockpit.state().sessions().iter();
+        let all = cockpit.selected_session().into_iter().chain(all);
+        let mut all = all.filter_map(|session| Here::of(cockpit, session));
+        all.find(|here| here.is_about(path))
+    }
+
+    fn someone_works_in(&self, session: SessionId, cx: &App) -> bool {
+        let cockpit = self.cockpit.read(cx);
+        let known = cockpit.state().session(session);
+        known.is_some_and(|session| cockpit.someone_works_beside(session))
     }
 
     fn is_in_three(&self, document: &Entity<Document>, cx: &App) -> bool {
@@ -89,37 +117,40 @@ impl CodePage {
         document: &Document,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
-        let here = self.merge_here(cx)?;
+        let about = self.merge_about(document.path(), cx);
+        let here = about.or_else(|| self.merge_here(cx))?;
         let cockpit = self.cockpit.read(cx);
-        let session = cockpit.state().session(here.session)?;
         let shown = Shown {
             session: here.session,
             merging: here.merging,
             is_busy: cockpit.git_busy(here.session),
-            has_an_agent_at_work: cockpit.someone_works_beside(session),
+            has_an_agent_at_work: self.someone_works_in(here.session, cx),
             is_at_an_open_file: here.left(document.path()).is_some(),
         };
         Some(bar(&shown, cx).into_any_element())
     }
 
     pub(super) fn reason_of_the_merge(&self, document: &Document, cx: &App) -> Option<Reason> {
-        let here = self.merge_here(cx)?;
+        let here = self.merge_about(document.path(), cx)?;
         let left = here.left(document.path())?;
+        let is_being_told = self.settling.as_deref() == Some(document.path());
         match left.sides {
             Sides::OnlyOurs => Some(Reason::GoneThere),
             Sides::OnlyTheirs => Some(Reason::GoneHere),
             Sides::Nobody => Some(Reason::GoneOnBothSides),
             Sides::Both if document.shut().is_some() => Some(Reason::NotByLines),
+            Sides::Both if document.has_marks(cx) => Some(Reason::MarksLeft),
+            Sides::Both if !is_being_told && document.is_whole(cx) => Some(Reason::NotToldToGit),
             Sides::Both => None,
         }
     }
 
-    pub(super) fn other_side(&self, cx: &App) -> Option<String> {
-        Some(self.merge_here(cx)?.merging.other.clone())
+    pub(super) fn other_side(&self, path: &Path, cx: &App) -> Option<String> {
+        Some(self.merge_about(path, cx)?.merging.other.clone())
     }
 
     pub(super) fn takes_a_side(&mut self, act: Act, path: &Path, cx: &mut Context<Self>) {
-        let Some(here) = self.merge_here(cx) else {
+        let Some(here) = self.merge_about(path, cx) else {
             return;
         };
         let (Some(left), Some(path)) = (here.left(path), here.name_of(path)) else {
@@ -142,8 +173,7 @@ impl CodePage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let next = self.merge_here(cx).filter(|here| here.session == session);
-        let next = next.and_then(|here| {
+        let next = self.merge_of(session, cx).and_then(|here| {
             let front = self.path_in_front();
             let left = here.merging.left.iter();
             let left = left.map(|parted| here.root.join(&parted.path));
@@ -169,6 +199,9 @@ impl CodePage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.someone_works_in(session, cx) {
+            return;
+        }
         let question = Question {
             title: say::code::give_up_question().into(),
             note: say::code::give_up_note().into(),
@@ -176,14 +209,23 @@ impl CodePage {
             weight: Weight::Destructive,
         };
         let page = cx.weak_entity();
-        dialogs::ask(question, window, cx, move |_, cx| {
-            page.update(cx, |page, cx| page.gives_up_the_merge(session, cx))
+        dialogs::ask(question, window, cx, move |window, cx| {
+            page.update(cx, |page, cx| page.gives_up_the_merge(session, window, cx))
                 .ok();
         });
     }
 
-    fn gives_up_the_merge(&mut self, session: SessionId, cx: &mut Context<Self>) {
-        let Some(here) = self.merge_here(cx).filter(|here| here.session == session) else {
+    fn gives_up_the_merge(
+        &mut self,
+        session: SessionId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.someone_works_in(session, cx) {
+            let waits = Toast::info(say::code::when_the_agent_stops().to_owned());
+            return toasts::push(waits, window, cx);
+        }
+        let Some(here) = self.merge_of(session, cx) else {
             return;
         };
         let settled = here.merging.settled.iter();
@@ -211,23 +253,27 @@ impl CodePage {
     }
 
     pub(super) fn follows_the_merge(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let giving = self.gives_back.as_ref().map(|(session, _)| *session);
         let cockpit = self.cockpit.read(cx);
-        let is_given_up = self.gives_back.as_ref().is_some_and(|(session, _)| {
-            let known = cockpit.state().session(*session);
-            let view = known.and_then(|session| cockpit.git_of(session));
-            view.is_none_or(|view| view.merging.is_none()) && !cockpit.git_busy(*session)
+        let giving = giving.filter(|session| !cockpit.git_busy(*session));
+        let has_failed = giving.is_some_and(|session| {
+            let note = cockpit.git_note(session);
+            note.is_some_and(|note| note.fault.is_some())
         });
-        if let Some((_, files)) = self.gives_back.take_if(|_| is_given_up) {
+        let is_given_up = giving.is_some_and(|session| self.merge_of(session, cx).is_none());
+        let given = self.gives_back.take_if(|_| has_failed || is_given_up);
+        if let Some((_, files)) = given.filter(|_| !has_failed) {
             for path in files {
                 self.gives_the_file_back(&path, window, cx);
             }
         }
         let is_settled = self.settling.as_ref().is_some_and(|path| {
-            self.merge_here(cx)
-                .is_some_and(|here| here.left(path).is_none())
+            let here = self.merge_about(path, cx);
+            here.is_none_or(|here| here.left(path).is_none())
         });
         if let Some(path) = self.settling.take_if(|_| is_settled) {
-            let session = self.merge_here(cx).map(|here| here.session);
+            let here = self.merge_here(cx).filter(|here| here.is_about(&path));
+            let session = here.map(|here| here.session);
             let is_in_front = self.path_in_front() == Some(path.as_path());
             if let Some(session) = session.filter(|_| is_in_front) {
                 self.goes_to_the_next_parted(session, window, cx);
@@ -247,31 +293,56 @@ impl CodePage {
             .detach();
     }
 
+    pub(super) fn settles_the_file(
+        &mut self,
+        document: &Entity<Document>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let read = document.read(cx);
+        let is_to_be_written = read.is_edited() || read.is_of_a_merge();
+        if is_to_be_written && !read.is_only_read() {
+            return document.update(cx, |document, cx| document.save(window, cx));
+        }
+        self.tells_git_it_is_settled(document, cx);
+    }
+
     pub(super) fn is_saved_in_a_merge(
         &mut self,
         document: &Entity<Document>,
         cx: &mut Context<Self>,
     ) {
-        let path = document.read(cx).path().to_owned();
-        let Some(here) = self.merge_here(cx) else {
-            return;
-        };
-        let name = here.name_of(&path);
-        if !name.is_some_and(|name| here.merging.is_about(&name)) {
-            return;
+        if self.merge_about(document.read(cx).path(), cx).is_some() {
+            self.tells_git_it_is_settled(document, cx);
         }
-        let root = here.root.to_owned();
+    }
+
+    fn tells_git_it_is_settled(&mut self, document: &Entity<Document>, cx: &mut Context<Self>) {
+        let path = document.read(cx).path().to_owned();
+        let here = self.merge_about(&path, cx);
+        let root = here.map(|here| here.root.to_owned());
         document.update(cx, |document, cx| document.merges_no_more(cx));
         self.settling = Some(path.clone());
-        let settled = cx.background_spawn(async move { ade_git::settle(&path) });
-        let cockpit = self.cockpit.downgrade();
-        cx.spawn(async move |_, cx| {
-            if let Err(error) = settled.await {
+        let settled = cx.background_spawn({
+            let path = path.clone();
+            async move { ade_git::settle(&path) }
+        });
+        cx.spawn(async move |page, cx| {
+            let settled = settled.await;
+            if let Err(error) = &settled {
                 tracing::warn!(kind = %error.in_short(), "a settled file was not told to git");
             }
-            cockpit
-                .update(cx, |cockpit, cx| cockpit.refresh_git(&root, cx))
-                .ok();
+            let is_told = matches!(settled, Ok(Settled::Told));
+            page.update(cx, |page, cx| {
+                page.settling
+                    .take_if(|settling| !is_told && *settling == path);
+                if let Some(root) = root {
+                    page.cockpit
+                        .update(cx, |cockpit, cx| cockpit.refresh_git(&root, cx));
+                }
+                cx.notify();
+            })
+            .ok();
         })
         .detach();
     }

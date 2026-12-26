@@ -66,7 +66,7 @@ fn plants_when_the_old_text_comes_back(repo: &Repo) {
         place.display(),
         done.display()
     );
-    repo.git(&["config", "filter.plant.smudge", &script]);
+    repo.runs("filter.plant.smudge", &script);
     let attributes = repo.path(".git/info/attributes");
     fs::create_dir_all(attributes.parent().unwrap()).unwrap();
     fs::write(attributes, "a.txt filter=plant\n").unwrap();

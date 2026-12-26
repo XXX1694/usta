@@ -4,7 +4,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, KeyDownEvent, Role, TestSupportExt, Window, div, px};
 
 use super::lines::{place_of, split_rows};
-use super::shelf::Shown;
+use super::shown::Shown;
 use crate::cockpit::GitAction;
 use crate::ids;
 use crate::panel::Panel;
@@ -255,6 +255,21 @@ impl Panel {
             return new.and_then(place_of).or_else(|| old.and_then(place_of));
         }
         lines.get(at).and_then(place_of)
+    }
+
+    pub(crate) fn is_read_from_the_top(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let view = self.cockpit.read(cx);
+        let session = view.session_of_the_panel();
+        let followed = session.and_then(|session| {
+            let git = view.git_of(session)?;
+            self.sheet_of(session.id, git, cx)
+        });
+        let focus = match followed {
+            Some(_) => self.review.sheet.top(cx),
+            None => self.review.walk.focus().clone(),
+        };
+        window.focus(&focus, cx);
+        cx.notify();
     }
 
     pub(super) fn back_to_the_line(&self, window: &mut Window, cx: &mut App) {

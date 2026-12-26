@@ -1,0 +1,40 @@
+
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Haiku 5.5 · Claude Pro
+ ▝▝   ▝▝   ~/work/harbor_app
+
+
+❯ Remember the word heron. Answer only: ok
+
+⏺ ok
+
+✻ Churned for 3s · done 5:01 AM
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                   ctrl+g to edit in Vim     @/"""\@
+──────────────────────────────────────────────────────────────────────────────────────────────────────────   |      /
+❯ first line of a draft                                                                                     /^\___/^|
+  second line of it                                                                                        <(  · ω ·)>
+──────────────────────────────────────────────────────────────────────────────────────────────────────────  ("")_("")o
+  ⏸ manual mode on                                                                                            Pebbles

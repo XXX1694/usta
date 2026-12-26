@@ -1,10 +1,13 @@
+use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::{
     Cause, QueueNews, QueueSend, QueueStep, QueueTaskId, QueuedTask, RunWhy, SendState, SendWhy,
     TaskSession, time,
 };
+use ade_project::Gates;
 use ade_project::gates::{self, Report};
+use ade_services::env_of_a_copy;
 use ade_words::Told;
 use chrono::{DateTime, TimeDelta, Utc};
 use tokio::task::spawn_blocking;
@@ -73,6 +76,16 @@ fn told_by(report: &Report) -> QueueNews {
     QueueNews::ChecksDidNotRun(Told::ChecksCouldNotRun { reasons }.in_english())
 }
 
+async fn runs_again(shell: &str, folder: &Path, plan: &Gates) -> Report {
+    let copy = folder.to_path_buf();
+    let read = spawn_blocking(move || env_of_a_copy(&copy).map_err(|error| error.to_string()));
+    let env = read.await.unwrap_or_else(|error| Err(error.to_string()));
+    match env {
+        Ok(env) => gates::run(shell, folder, &env, plan, |_| {}).await,
+        Err(why) => Report::of_none_started(plan, &why),
+    }
+}
+
 impl Drive {
     pub(super) async fn goes_on(&mut self, id: QueueTaskId, rise: Rise) {
         let Some(task) = self.task(id).cloned() else {
@@ -114,9 +127,7 @@ impl Drive {
             });
             let plan = known.await.ok().flatten();
             let news = match plan.filter(|plan| !plan.checks.is_empty()) {
-                Some(plan) => {
-                    told_by(&gates::run(&shell, &session.project_root, &plan, |_| {}).await)
-                }
+                Some(plan) => told_by(&runs_again(&shell, &session.project_root, &plan).await),
                 None => QueueNews::ChecksDidNotRun(String::new()),
             };
             let _ = own.send(Word::News(id, news));
@@ -181,7 +192,10 @@ impl Drive {
 
 #[cfg(test)]
 mod tests {
-    use ade_core::{ProjectId, QueueDraft};
+    use ade_core::{Base, Engine, ProjectId, QueueDraft};
+    use ade_project::Check;
+    use ade_project::gates::Outcome;
+    use serde_json::json;
 
     use super::*;
 
@@ -254,5 +268,36 @@ mod tests {
         assert!(!waits_for_the_person(ago(9), now));
         assert!(waits_for_the_person(ago(10), now));
         assert!(waits_for_the_person(None, now));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_check_after_a_restart_goes_to_the_base_of_its_worktree() {
+        let folder = tempfile::tempdir().unwrap();
+        let (env, copy) = (folder.path().join(".env"), folder.path().join("slot-3"));
+        std::fs::create_dir(&copy).unwrap();
+        let common = "postgres://app@localhost/harbor_dev";
+        std::fs::write(&env, format!("DATABASE_URL={common}\n")).unwrap();
+        let base = Base::Server {
+            engine: Engine::Postgres,
+            service: "db".to_owned(),
+            name: "harbor_dev".to_owned(),
+            variables: vec!["DATABASE_URL".to_owned()],
+        };
+        let own = json!({ "base": base, "name": "harbor_dev_copy_3", "is_made": true });
+        let record = json!({ "root": folder.path(), "branch": null, "bases": [own] });
+        let kept = folder.path().join("slot-3.base.json");
+        std::fs::write(kept, record.to_string()).unwrap();
+        let plan = Gates::of([Check::new("base", "echo \"$DATABASE_URL\"")]);
+        let report = runs_again("/bin/sh", &copy, &plan).await;
+        assert_eq!(
+            report.checked[0].output.trim(),
+            format!("{common}_copy_3"),
+            "never the common one"
+        );
+        std::fs::write(&env, "").unwrap();
+        let report = runs_again("/bin/sh", &copy, &plan).await;
+        let outcome = &report.checked[0].outcome;
+        assert!(matches!(outcome, Outcome::Unstartable(_)), "{outcome:?}");
     }
 }

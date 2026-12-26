@@ -15,12 +15,14 @@ use crate::toil::Toil;
 const SERVER: &str = "usta";
 pub const SHELL_TOOL: &str = "Bash";
 pub const WRITE_TOOL: &str = "Write";
-const SILENT: [&str; 5] = [
+pub const OFFERS_A_RULE: &str = "usta: suggest_rule";
+const SILENT: [&str; 6] = [
     "ToolSearch",
     "report_progress",
     "draw_diagram",
     "draw_chart",
     "draw_picture",
+    "suggest_rule",
 ];
 
 fn parts(tool: &str) -> Option<(&str, &str)> {

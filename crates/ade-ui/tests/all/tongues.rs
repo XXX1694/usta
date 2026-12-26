@@ -98,7 +98,7 @@ impl Yard<'_> {
         assert_eq!(self.mistakes(), wanted);
     }
 
-    fn told_below(&mut self) -> Vec<(What, String)> {
+    pub fn told_below(&mut self) -> Vec<(What, String)> {
         frame(self.cx);
         self.shell.read_with(self.cx, |shell, cx| {
             let bar = shell.bar().read(cx);

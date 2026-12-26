@@ -146,10 +146,36 @@ fn a_schedule_taken_out_by_mistake_comes_back(cx: &mut TestAppContext) {
         .update(cx, |it, cx| it.takes_off_the_schedule(routine.id, cx));
     frame(cx);
     assert!(leaves(cx));
+    wait_until(cx, "it to be off at once, whatever comes after", |cx| {
+        !routines(&stand, cx).remove(0).is_on
+    });
+    stand
+        .cockpit
+        .update(cx, |it, cx| it.takes_off_the_schedule(routine.id, cx));
+    pass(UNTIL_IT_STANDS, cx);
     let undo = bounds(cx, ids::routine_undo(routine.id)).unwrap();
     click_on(cx, undo.center());
     assert!(!leaves(cx));
-    assert_eq!(routines(&stand, cx).len(), 1);
+    wait_until(cx, "it to be on again", |cx| {
+        routines(&stand, cx).remove(0).is_on
+    });
+
+    let turn = QueueDo::Routine(RoutineDo::Turn(routine.id, false));
+    stand
+        .cockpit
+        .update(cx, |it, cx| it.tells_the_queue(turn, cx));
+    wait_until(cx, "it to be off", |cx| {
+        !routines(&stand, cx).remove(0).is_on
+    });
+    stand.cockpit.update(cx, |it, cx| {
+        it.takes_off_the_schedule(routine.id, cx);
+        it.keeps_its_schedule(routine.id, cx);
+    });
+    pass(UNTIL_IT_STANDS, cx);
+    assert!(
+        !routines(&stand, cx).remove(0).is_on,
+        "what was off stays off"
+    );
 }
 
 #[gpui_kit::test]

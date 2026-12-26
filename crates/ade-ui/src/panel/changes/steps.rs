@@ -56,6 +56,7 @@ impl Other {
             Other::Pr(PrOther::MergeAnyway) => say::pr::merge_anyway().to_owned(),
             Other::Pr(PrOther::DeleteTheBranch) => say::pr::delete_the_branch().to_owned(),
             Other::Pr(PrOther::CloseTheIssue) => say::issue::close_dots().to_owned(),
+            Other::Pr(PrOther::StopFixing) => say::pr::stop_fixing().to_owned(),
             Other::Pr(PrOther::AskToResolve) => say::next::ask_to_resolve().to_owned(),
         }
     }
@@ -157,6 +158,9 @@ impl Doer {
                         panel.ask_to_delete_the_branch(session, window, cx);
                     }
                     PrOther::CloseTheIssue => panel.ask_to_close_the_issue(session, window, cx),
+                    PrOther::StopFixing => panel
+                        .cockpit
+                        .update(cx, |cockpit, _| cockpit.stops_mending(session)),
                 };
                 self.panel.update(cx, goes).ok();
             }
@@ -340,8 +344,14 @@ impl Steps<'_> {
 
     fn finish_the_merge(&self, cx: &Context<Panel>) -> Button {
         let session = self.session.id;
-        let button = Button::new(ids::CHANGES_FINISH_MERGE).label(say::code::finish_the_merge());
-        let button = button.first(self.panel.leads_with_a_step(cx), self.busy, cx);
+        let cockpit = self.panel.cockpit.read(cx);
+        let is_changing = cockpit.someone_works_beside(self.session);
+        let button = Button::new(ids::CHANGES_FINISH_MERGE).label(match is_changing {
+            true => say::code::when_the_agent_stops(),
+            false => say::code::finish_the_merge(),
+        });
+        let rests = self.busy || is_changing;
+        let button = button.first(self.panel.leads_with_a_step(cx), rests, cx);
         button.on_click(cx.listener(move |this, _, _, cx| {
             this.act(session, GitAction::FinishTheMerge, cx);
         }))

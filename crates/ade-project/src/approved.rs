@@ -3,7 +3,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use ade_core::ProjectId;
+use ade_core::{Base, ProjectId};
 use serde::{Deserialize, Serialize};
 
 use crate::config::{Gates, Run};
@@ -14,6 +14,7 @@ const FOLDER: &str = "gates";
 const RUN_FOLDER: &str = "runs";
 const LEFT_FOLDER: &str = "files-left";
 const SERVICES_FOLDER: &str = "services";
+const BASES_FOLDER: &str = "bases";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Standing {
@@ -46,6 +47,13 @@ pub struct Approvals {
     runs: PathBuf,
     left: PathBuf,
     services: PathBuf,
+    bases: PathBuf,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct ApprovedBases {
+    #[serde(default)]
+    bases: Vec<Base>,
 }
 
 impl Approvals {
@@ -55,6 +63,7 @@ impl Approvals {
             runs: home.join(RUN_FOLDER),
             left: home.join(LEFT_FOLDER),
             services: home.join(SERVICES_FOLDER),
+            bases: home.join(BASES_FOLDER),
         }
     }
 
@@ -187,6 +196,36 @@ impl Approvals {
             reason: error.to_string(),
         })?;
         private_folder(&self.services)
+            .and_then(|()| replace_as(&path, text.as_bytes(), Some(0o600)))
+            .map_err(|source| ProjectError::Unwritable { path, source })
+    }
+
+    pub fn load_bases(&self, project: ProjectId) -> Result<Vec<Base>, ProjectError> {
+        let path = self.bases.join(format!("{project}.toml"));
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(source) => return Err(ProjectError::Unreadable { path, source }),
+        };
+        match toml::from_str::<ApprovedBases>(&text) {
+            Ok(approved) => Ok(approved.bases),
+            Err(error) => Err(ProjectError::Config {
+                path,
+                reason: error.message().to_owned(),
+            }),
+        }
+    }
+
+    pub fn approve_bases(&self, project: ProjectId, bases: &[Base]) -> Result<(), ProjectError> {
+        let path = self.bases.join(format!("{project}.toml"));
+        let approved = ApprovedBases {
+            bases: bases.to_vec(),
+        };
+        let text = toml::to_string_pretty(&approved).map_err(|error| ProjectError::Config {
+            path: path.clone(),
+            reason: error.to_string(),
+        })?;
+        private_folder(&self.bases)
             .and_then(|()| replace_as(&path, text.as_bytes(), Some(0o600)))
             .map_err(|source| ProjectError::Unwritable { path, source })
     }

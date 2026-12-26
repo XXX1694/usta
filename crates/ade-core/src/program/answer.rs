@@ -19,6 +19,15 @@ pub enum ProgramError {
     Io(#[from] io::Error),
 }
 
+impl ProgramError {
+    pub fn in_short(&self) -> String {
+        match self {
+            ProgramError::Failed { program, .. } => format!("{program} failed"),
+            other => other.to_string(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Answer {
     pub code: Option<i32>,

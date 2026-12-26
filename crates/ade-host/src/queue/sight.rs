@@ -10,7 +10,7 @@ const A_MINUTE: TimeDelta = TimeDelta::minutes(1);
 const COMES_AGAIN_AFTER: TimeDelta = TimeDelta::minutes(15);
 const AGENT_MAY_BE_GONE: TimeDelta = TimeDelta::seconds(5);
 const TRIES_AFTER: [i64; 4] = [30, 60, 120, 300];
-const A_COMMAND_MAY_RUN: TimeDelta = TimeDelta::minutes(30);
+pub(super) const A_COMMAND_MAY_RUN: TimeDelta = TimeDelta::minutes(30);
 const WHOLE: u8 = 100;
 
 pub(crate) struct Sight<'a> {

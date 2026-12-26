@@ -61,6 +61,7 @@ fn permission(of: &TaskSession, request: &str) -> TraceEvent {
         detail: "rm -r build".to_owned(),
         asked: None,
         decision: None,
+        settled: None,
     })
 }
 
@@ -71,6 +72,7 @@ fn question(of: &TaskSession, options: &[&str]) -> TraceEvent {
         options: options.iter().map(|&option| option.to_owned()).collect(),
         answer: None,
         about: Vec::new(),
+        settled: None,
     })
 }
 
@@ -343,7 +345,7 @@ fn the_key_walks_through_the_cards_that_wait_in_one_session(cx: &mut TestAppCont
         [0, 1].map(|at| has_focus(cx, ids::permission_card(found[at])))
     };
     press(cx, "cmd-shift-a");
-    assert_eq!(on(cx), [false, true]);
+    assert_eq!(on(cx), [true, false], "who waits longest is first");
     press(cx, "cmd-shift-a");
-    assert_eq!(on(cx), [true, false]);
+    assert_eq!(on(cx), [false, true]);
 }

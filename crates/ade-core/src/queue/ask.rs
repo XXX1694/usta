@@ -3,8 +3,9 @@ use uuid::Uuid;
 
 use super::{QueueDraft, RoutineDraft};
 use crate::ids::{QueueTaskId, RoutineId};
+use crate::variants::VariantsDo;
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct QueueAsk {
     pub request: Uuid,
     #[serde(rename = "do")]
@@ -20,7 +21,7 @@ impl QueueAsk {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum QueueDo {
     Add(QueueDraft),
@@ -46,6 +47,7 @@ pub enum QueueDo {
         reserve: Option<u8>,
     },
     Seen(Vec<QueueTaskId>),
+    Variants(VariantsDo),
     Routine(RoutineDo),
 }
 

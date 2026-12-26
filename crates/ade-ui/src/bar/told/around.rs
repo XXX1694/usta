@@ -94,8 +94,10 @@ pub(super) fn server(reading: &Reading) -> Option<Cell> {
 pub(super) fn place(reading: &Reading) -> Option<Cell> {
     let Spot { line, column } = reading.place?;
     let tip = say::bar::place_in_the_file(line, column);
-    let shown = Run::quiet(format!("{line}:{column}"));
-    let cell = Cell::new(What::Place, vec![shown], &*tip)
+    let mode = reading.mode.iter().map(Run::bright);
+    let place = Run::quiet(format!("{line}:{column}"));
+    let shown = mode.chain([place]).collect();
+    let cell = Cell::new(What::Place, shown, &*tip)
         .tells([tip.clone()])
         .goes(Turn::Place);
     Some(cell)

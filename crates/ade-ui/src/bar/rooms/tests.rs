@@ -20,6 +20,7 @@ fn ground(room: f32) -> Ground {
         room: px(room),
         letters: px(13.),
         chat: None,
+        is_at_home: false,
         tongue: Tongue::English,
     }
 }
@@ -129,7 +130,16 @@ fn another_chat_another_width_and_reduced_motion_move_nothing() {
         chat: Some(SessionId::new()),
         ..ground(1000.)
     };
-    for (ground, is_still) in [(ground(900.), false), (other, false), (ground(1000.), true)] {
+    let home = Ground {
+        is_at_home: true,
+        ..ground(1000.)
+    };
+    for (ground, is_still) in [
+        (home, false),
+        (ground(900.), false),
+        (other, false),
+        (ground(1000.), true),
+    ] {
         let mut rooms = started(now);
         rooms.follow(with_edits("3 files", 80.), ground, now, is_still);
         assert_eq!(widths(&rooms, now), [px(30.), px(80.), px(50.)]);

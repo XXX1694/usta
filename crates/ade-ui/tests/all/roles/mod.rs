@@ -41,6 +41,7 @@ const CLOCKS: &[&str] = &[
     "cockpit/agent.rs",
     "cockpit/answers.rs",
     "cockpit/arrival.rs",
+    "cockpit/collisions/mod.rs",
     "cockpit/devices.rs",
     "cockpit/door.rs",
     "cockpit/ground.rs",

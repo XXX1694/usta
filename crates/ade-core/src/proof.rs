@@ -14,6 +14,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 pub use check::{Ended, ProvenCheck};
+pub use page::is_of_a_screen;
 pub use told::{Evidence, Tone};
 
 use place::Place;

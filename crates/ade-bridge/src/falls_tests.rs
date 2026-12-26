@@ -187,7 +187,14 @@ async fn a_door_that_fell_opens_on_the_same_port_and_nobody_is_turned_away() {
     let (incoming, mut heard) = unbounded_channel();
     let guards = Guards::on(&EventBus::new(16));
     let key = Key::new().unwrap();
-    let shared = Shared::new(key.clone(), incoming, guards, None, AT_ONCE);
+    let shared = Shared::new(
+        key.clone(),
+        incoming,
+        guards,
+        None,
+        AT_ONCE,
+        std::path::Path::new("/nowhere"),
+    );
     let bound = Bound::to_a_port().unwrap();
     let Doorstep::Port(port) = bound.doorstep().unwrap() else {
         panic!("a port was asked for");

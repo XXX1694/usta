@@ -169,8 +169,8 @@ fn the_counter_opens_a_session_that_needs_the_person(cx: &mut TestAppContext) {
     cockpit.read_with(cx, |cockpit, _| {
         assert_eq!(
             cockpit.shown_session(),
-            Some(crowd.asking.id),
-            "a session that is only ready for review does not need the person yet"
+            Some(crowd.ready.id),
+            "who asks comes first, the changes to read after that"
         );
     });
 }

@@ -22,6 +22,7 @@ use crate::ids;
 use crate::motion::{now, progress};
 use crate::shortcuts::CloseColumn;
 use crate::signal;
+use crate::status::name_of;
 use crate::tokens::{Type, mix, motion, size, space};
 use crate::widgets::still_mark;
 
@@ -312,7 +313,7 @@ impl SessionView {
             .truncate()
             .type_living()
             .text_color(quiet)
-            .child(input::placeholder(session.agent, false, false));
+            .child(input::placeholder(name_of(session), false, false));
         v_flex()
             .relative()
             .w_full()

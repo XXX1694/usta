@@ -29,16 +29,14 @@ pub fn row(facts: &Facts, is_whole: bool) -> Row {
     if !is_whole {
         return only_what_is_in_the_way(facts);
     }
-    let agents = machine::agents(&facts.agents);
-    let (here, there) = match facts.chat {
-        Some(_) => (None, agents),
-        None => (agents, None),
+    let agents = match facts.is_at_home {
+        true => None,
+        false => machine::agents(&facts.agents),
     };
     let chat = facts.chat.iter().flat_map(session::cells);
     let left = [settings(facts.is_in_settings)]
         .into_iter()
         .chain(facts.in_the_way.as_ref().map(around::in_the_way))
-        .chain(here)
         .chain(chat);
     let reading = facts.reading.as_ref();
     let port = facts.chat.as_ref().and_then(|chat| chat.port.as_ref());
@@ -50,7 +48,7 @@ pub fn row(facts: &Facts, is_whole: bool) -> Row {
         facts.services.as_ref().map(around::services),
         port.map(around::port),
         queue.map(around::queue),
-        there,
+        agents,
         machine::limits(&facts.limits, is_told_by_the_queue),
         Some(machine::version(&facts.version, facts.offered.as_ref())),
     ];

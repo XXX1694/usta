@@ -33,6 +33,7 @@ pub(super) fn name_of(snag: Snag) -> &'static str {
         Snag::Busy => "git-lock",
         Snag::MayNotWrite => "git-may-not-write",
         Snag::ForeignOwner => "git-foreign-owner",
+        Snag::Untrusted => "git-untrusted",
         Snag::EditsInTheWay => "edits-in-the-way",
         Snag::Unrelated => "unrelated-histories",
         Snag::FirstCommit => "server-first-commit",

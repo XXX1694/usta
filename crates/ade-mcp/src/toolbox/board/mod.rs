@@ -147,6 +147,10 @@ impl BoardView {
         self.board.state()
     }
 
+    pub fn keep_looks(&self, wanted: bool) {
+        self.board.keep_looks(wanted);
+    }
+
     pub fn stop(&self, run: &str) -> bool {
         self.board.stop(run)
     }

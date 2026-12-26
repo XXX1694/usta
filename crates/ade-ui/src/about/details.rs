@@ -35,6 +35,7 @@ fn account_of(readiness: &Readiness) -> &'static str {
         (ClaudeCode::Broken, _) => "Claude Code does not start",
         (ClaudeCode::Outdated(_), _) => "Claude Code is too old",
         (_, Account::SignedIn(Method::Subscription(_))) => "signed in with a plan",
+        (_, Account::SignedIn(Method::LongLived)) => "signed in with a long-lived token",
         (_, Account::SignedIn(Method::ApiKey)) => "signed in with a key",
         (_, Account::SignedIn(Method::Cloud(_))) => "signed in through a cloud",
         (_, Account::SignedIn(Method::Gateway)) => "signed in through a gateway",

@@ -4,9 +4,10 @@ use ade_words as say;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Action, AnyWindowHandle, App, Context, Entity, KeyBinding, Window, actions};
 
-use crate::closed;
+use crate::closed::{self, Part};
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::shell::Shell;
+use crate::tips::{self, Tip};
 use crate::toasts::{self, Toast};
 use crate::{about, command_palette, new_session, new_task, projects, quit, release, sounds};
 
@@ -23,19 +24,21 @@ mod menu;
 mod own;
 mod refused;
 mod step;
+mod talk;
 mod text;
 
 pub use areas::*;
 pub use bar::{ShowBar, ToggleBar};
 pub use beside::{CloseColumn, OpenBeside, PanelApart, ToTheLeft, ToTheRight};
 pub use code::*;
-pub use command::{Command, commands, every_command, the_palette, titled};
+pub use command::{Command, commands, commands_for, every_command, the_palette, titled};
 pub use ide::*;
 pub use lines::*;
 pub use menu::*;
 pub use own::Layout;
 pub use refused::{Refusal, shown};
 pub use step::*;
+pub use talk::{AskOnTheSide, ContinueApart};
 pub use text::{LargerText, SmallerText, UsualText};
 
 actions!(
@@ -57,6 +60,7 @@ actions!(
         ShowChanges,
         ShowPreview,
         ShowBoard,
+        PointAtElement,
         ShowAbout,
         ShowVersions,
         ShowTeam,
@@ -68,7 +72,10 @@ actions!(
         CycleModel,
         OpenEffort,
         StopAgent,
-        SaveDecision
+        SendToPhone,
+        DisconnectPhone,
+        SaveDecision,
+        CompareVariants
     ]
 );
 
@@ -87,6 +94,7 @@ fn usual_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-shift-g", ShowChanges, None),
         KeyBinding::new("cmd-shift-v", ShowPreview, None),
         KeyBinding::new("cmd-shift-d", ShowBoard, None),
+        KeyBinding::new("cmd-shift-s", PointAtElement, None),
         KeyBinding::new("cmd-shift-t", ShowTeam, None),
         KeyBinding::new("ctrl-tab", NextSession, None),
         KeyBinding::new("ctrl-shift-tab", PreviousSession, None),
@@ -102,6 +110,7 @@ fn usual_bindings() -> Vec<KeyBinding> {
         .chain(beside::bindings())
         .chain(ide::bindings())
         .chain(menu::bindings())
+        .chain(talk::bindings())
         .chain(text::bindings())
         .chain(code::bindings())
         .chain(lines::bindings())
@@ -193,6 +202,7 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     areas::bind(shell, handle, cx);
     menu::bind(shell, handle, cx);
     step::bind(shell, handle, cx);
+    talk::bind(shell, handle, cx);
     let cockpit = shell.read(cx).cockpit().clone();
     let closing = cockpit.clone();
     window.on_window_should_close(cx, move |window, cx| quit::request(&closing, window, cx));
@@ -211,6 +221,11 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     on::<NewSession>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
         new_session::open(&cockpit, None, window, cx);
+    });
+    in_cockpit::<CompareVariants>(shell, handle, cx, |cockpit, _, cx| {
+        if let Some(group) = cockpit.latest_variants() {
+            cockpit.open_variants(group, cx);
+        }
     });
     on::<NewTask>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
@@ -255,6 +270,23 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     on::<StopAgent>(shell, handle, cx, |shell, _, cx| {
         let session = shell.read(cx).session().clone();
         session.update(cx, |session, cx| session.stop_agent(cx));
+    });
+    on::<SendToPhone>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        cockpit.update(cx, |cockpit, cx| {
+            if let Some(id) = cockpit.phone_in_reach(cx) {
+                cockpit.sends_to_the_phone(id, window, cx);
+            }
+        });
+    });
+    on::<DisconnectPhone>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        cockpit.update(cx, |cockpit, cx| {
+            let linked = cockpit.phone_in_reach(cx);
+            if let Some(id) = linked.filter(|id| cockpit.is_on_the_phone(*id)) {
+                cockpit.disconnects_the_phone(id, window, cx);
+            }
+        });
     });
     on::<ToggleTerminal>(shell, handle, cx, |shell, window, cx| {
         toggle_beside_the_chat(shell, window, cx, Cockpit::toggle_terminal);
@@ -302,6 +334,10 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
         cockpit.show_panel(PanelTab::Preview, cx);
     });
     in_cockpit::<ShowBoard>(shell, handle, cx, |cockpit, _, cx| cockpit.open_board(cx));
+    on::<PointAtElement>(shell, handle, cx, |shell, window, cx| {
+        let panel = shell.read(cx).panel().clone();
+        panel.update(cx, |panel, cx| panel.point_from_the_keyboard(window, cx));
+    });
     on::<ShowTeam>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
         if !cockpit.update(cx, |cockpit, cx| cockpit.show_team(cx)) {
@@ -325,6 +361,11 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
         cockpit.step_session(-1, cx);
     });
     on::<NextNeedsYou>(shell, handle, cx, |shell, window, cx| {
+        if Part::Triage.is_open() {
+            tips::followed(Tip::NextNeedsYou, cx);
+            let triage = shell.read(cx).triage().clone();
+            return triage.update(cx, |triage, cx| triage.next(window, cx));
+        }
         let (cockpit, session) = (
             shell.read(cx).cockpit().clone(),
             shell.read(cx).session().clone(),

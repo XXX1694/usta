@@ -8,6 +8,7 @@ use gpui_kit::{AnyElement, App, Context, Div, Role, SharedString, TestSupportExt
 
 use super::place::usual_place;
 use super::{NewSessionForm, Place};
+use crate::closed::Part;
 use crate::cockpit::Choices;
 use crate::fault::Notice;
 use crate::folio::{blank, labelled, lines, parted};
@@ -30,13 +31,17 @@ impl NewSessionForm {
     }
 
     fn remark(&self, cx: &App) -> Option<String> {
-        let name = agent_name(self.choices.agent);
+        let name = self.chosen_name();
+        if self.choices.agent == AgentKind::Acp {
+            let told = say::new_session::this_agent_may_not_ask();
+            return self.may_not_ask().then(|| told.to_owned());
+        }
         let other = self.choices.agent != AgentKind::Claude;
         if other && self.agent_missing(cx) {
-            return Some(say::new_session::not_on_this_mac(name));
+            return Some(say::new_session::not_on_this_mac(&name));
         }
         self.leaves_the_task(cx)
-            .then(|| say::new_session::starts_without_the_task(name))
+            .then(|| say::new_session::starts_without_the_task(&name))
     }
 
     fn summary(&self) -> String {
@@ -46,7 +51,7 @@ impl NewSessionForm {
             model,
             effort,
             ..
-        } = self.choices;
+        } = self.choices.clone();
         match agent {
             AgentKind::Claude => [
                 agent_name(agent),
@@ -55,7 +60,7 @@ impl NewSessionForm {
                 mode.label(),
             ]
             .join(" · "),
-            AgentKind::Codex | AgentKind::Shell => agent_name(agent).to_owned(),
+            AgentKind::Codex | AgentKind::Shell | AgentKind::Acp => self.chosen_name(),
         }
     }
 
@@ -91,6 +96,7 @@ impl NewSessionForm {
             .on_click(cx.listener(|form, _, _, cx| form.show_every_choice(false, cx)));
         [self.agent_row(cx)]
             .into_iter()
+            .chain(self.own_rows(cx))
             .chain(self.claude_rows(cx))
             .chain([labelled("", h_flex().child(fewer), cx)])
             .collect()
@@ -196,8 +202,26 @@ impl NewSessionForm {
             .collect()
     }
 
+    fn rows_of_the_choice(&self, place: Place, window: &Window, cx: &Context<Self>) -> Vec<Div> {
+        if let Some(several) = self.tries(cx) {
+            let rows = self.rows_of_several(several, window, cx).into_iter();
+            return rows.chain(self.costs_of_several(several, cx)).collect();
+        }
+        let rows = self.place_rows(place, cx).into_iter();
+        let rows = rows.chain(self.choice_rows(cx));
+        rows.chain(self.offer_of_several(cx)).collect()
+    }
+
     fn agent_row(&self, cx: &Context<Self>) -> Div {
-        let tabs = h_flex().w_full().child(self.agent_field(cx));
+        let agents = match Part::Acp.is_open() {
+            true => self.agents_menu(cx).into_any_element(),
+            false => self.agent_field(cx).into_any_element(),
+        };
+        let tabs = h_flex()
+            .w_full()
+            .gap(space::S3)
+            .child(agents)
+            .children(self.forgets_the_agent(cx));
         let remark = self.remark(cx).map(|remark| hint(remark, cx));
         labelled(
             say::new_session::agent(),
@@ -234,7 +258,20 @@ impl NewSessionForm {
         ]
     }
 
+    pub(super) fn cancel_button(&self, cx: &Context<Self>) -> Button {
+        Button::new(ids::NEW_SESSION_CANCEL)
+            .label(say::new_session::cancel())
+            .word(cx.theme().foreground, cx)
+            .mr(-press::PAD)
+            .track_focus(&self.cancel_focus)
+            .idle(cx, self.is_waiting())
+            .on_click(cx.listener(|form, _, window, cx| form.cancel(window, cx)))
+    }
+
     pub(super) fn answers(&self, cx: &Context<Self>) -> Div {
+        if let Some(several) = self.tries(cx) {
+            return self.answers_of_several(several, cx);
+        }
         let misses = self.misses_a_step(cx);
         let failed = self.fault(cx).is_some_and(|fault| fault.main.is_some());
         let mends = misses || failed;
@@ -252,12 +289,7 @@ impl NewSessionForm {
             })
             .track_focus(&self.start_focus)
             .on_click(cx.listener(|form, _, window, cx| form.start(window, cx)));
-        let cancel = Button::new(ids::NEW_SESSION_CANCEL)
-            .label(say::new_session::cancel())
-            .word(cx.theme().foreground, cx)
-            .track_focus(&self.cancel_focus)
-            .idle(cx, self.is_waiting())
-            .on_click(cx.listener(|form, _, window, cx| form.cancel(window, cx)));
+        let cancel = self.cancel_button(cx);
         let answers = match self.picks.is_some() {
             true => h_flex().w_full().justify_end().child(cancel),
             false => parted(start, Some(cancel.into_any_element())),
@@ -267,7 +299,10 @@ impl NewSessionForm {
 
     fn task_row(&self, cx: &App) -> Option<Div> {
         self.takes_a_task().then(|| {
-            let name = say::new_session::what_should_claude_do();
+            let name = match self.choices.agent {
+                AgentKind::Acp => say::new_session::what_should_the_agent_do(),
+                _ => say::new_session::what_should_claude_do(),
+            };
             let field = lines(ids::NEW_SESSION_TASK, &self.task, name);
             labelled(say::new_session::task(), field, cx).pb(space::S2)
         })
@@ -289,7 +324,7 @@ impl Render for NewSessionForm {
         let place = self.place(cx);
         let in_the_way = match self.fault_row(cx) {
             Some(row) => Some(row.into_any_element()),
-            None => self.in_the_way_row(cx),
+            None => self.guest_row(cx).or_else(|| self.in_the_way_row(cx)),
         };
         let project = h_flex()
             .w_full()
@@ -305,8 +340,7 @@ impl Render for NewSessionForm {
             .children(self.offer_of_issues(cx))
             .children(self.link_row(cx))
             .child(labelled(say::new_session::project(), project, cx))
-            .children(self.place_rows(place, cx))
-            .children(self.choice_rows(cx))
+            .children(self.rows_of_the_choice(place, window, cx))
             .children(in_the_way)
             .when(self.is_waiting(), |rows| {
                 rows.relative()

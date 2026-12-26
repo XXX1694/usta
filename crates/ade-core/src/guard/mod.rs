@@ -1,5 +1,6 @@
 mod by_name;
 mod docker;
+mod downloaded;
 pub mod foreign;
 mod migration;
 pub(crate) mod on_github;
@@ -14,11 +15,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
 
-use crate::shell_steps::{SUBSTITUTED, Step, steps};
+use crate::shell_steps::{Link, SUBSTITUTED, Step, linked};
 use crate::wish::Act;
 use crate::wish::call::Call;
 use crate::wish::ground::{Ground, Place};
 
+use downloaded::Downloaded;
 use migration::is_live;
 use push::{Standing, goes_to_a_branch};
 use unwrapped::{Inner, begin, called, inner, last_part, runs_a_file, setting};
@@ -70,6 +72,7 @@ pub fn asks(command: &str, place: Place<'_>) -> Option<Guard> {
         is_on_its_branch: true,
         settings: Settings::new(),
         scripts: HashMap::new(),
+        downloaded: Downloaded::default(),
         has_read_live: false,
         depth: 0,
     };
@@ -82,6 +85,7 @@ struct Reader<'a> {
     is_on_its_branch: bool,
     settings: Settings,
     scripts: HashMap<String, String>,
+    downloaded: Downloaded,
     has_read_live: bool,
     depth: usize,
 }
@@ -89,8 +93,14 @@ struct Reader<'a> {
 impl Reader<'_> {
     fn whole(&mut self, command: &str) -> Option<Guard> {
         let mut most: Option<Guard> = None;
-        for step in steps(command).unwrap_or_else(|| roughly(command)) {
-            let Some(found) = self.step(&step) else {
+        let (steps, links) = linked(command).unwrap_or_else(|| roughly(command));
+        let mut brought = Vec::with_capacity(steps.len());
+        for (step, link) in steps.iter().zip(&links) {
+            let settings = &self.settings;
+            let known = |words: &[String]| known(settings, words);
+            let from_the_net = self.downloaded.runs((step, link), known, &mut brought);
+            let itself = self.step(step);
+            let Some(found) = from_the_net.or(itself) else {
                 continue;
             };
             if most.as_ref().is_none_or(|known| found.kind > known.kind) {
@@ -203,20 +213,7 @@ impl Reader<'_> {
     }
 
     fn known(&self, words: &[String]) -> Vec<String> {
-        let mut known = Vec::with_capacity(words.len());
-        for word in words {
-            let name = word.strip_prefix('$').map(|name| {
-                let braced = name.strip_prefix('{');
-                braced
-                    .and_then(|name| name.strip_suffix('}'))
-                    .unwrap_or(name)
-            });
-            match name.and_then(|name| self.settings.get(name)) {
-                Some(value) => known.extend(value.split_whitespace().map(str::to_owned)),
-                None => known.push(word.clone()),
-            }
-        }
-        known
+        known(&self.settings, words)
     }
 
     fn judged(&self, call: Call<'_>, given: &[String]) -> Option<Guard> {
@@ -243,6 +240,23 @@ impl Reader<'_> {
     }
 }
 
+fn known(settings: &Settings, words: &[String]) -> Vec<String> {
+    let mut known = Vec::with_capacity(words.len());
+    for word in words {
+        let name = word.strip_prefix('$').map(|name| {
+            let braced = name.strip_prefix('{');
+            braced
+                .and_then(|name| name.strip_suffix('}'))
+                .unwrap_or(name)
+        });
+        match name.and_then(|name| settings.get(name)) {
+            Some(value) => known.extend(value.split_whitespace().map(str::to_owned)),
+            None => known.push(word.clone()),
+        }
+    }
+    known
+}
+
 fn plain(path: &str) -> &str {
     path.strip_prefix("./").unwrap_or(path)
 }
@@ -252,12 +266,18 @@ fn is_a_live_file(word: &str) -> bool {
     (name.starts_with(".env") || name.ends_with(".env")) && is_live(name)
 }
 
-fn roughly(command: &str) -> Vec<Step> {
+fn roughly(command: &str) -> (Vec<Step>, Vec<Link>) {
     let parts = command.split(ENDS_A_PART).map(|part| {
         let words = part.split_whitespace();
         let words = words.map(|word| word.trim_matches(['"', '\'']).to_owned());
         words.collect::<Vec<String>>()
     });
     let said = parts.filter(|words| !words.is_empty());
-    said.map(|words| Step::of(&words)).collect()
+    let steps: Vec<Step> = said.map(|words| Step::of(&words)).collect();
+    let after_another = |at: usize| Link {
+        fed_by: at.saturating_sub(1)..at,
+        ..Link::default()
+    };
+    let links = (0..steps.len()).map(after_another).collect();
+    (steps, links)
 }

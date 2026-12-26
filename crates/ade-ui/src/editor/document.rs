@@ -8,6 +8,7 @@ mod keeping;
 mod looking;
 mod merging;
 mod mistakes;
+mod moving;
 mod pair;
 mod places;
 mod rooms;
@@ -15,6 +16,7 @@ mod saving;
 mod shaping;
 mod stops;
 
+use std::cell::Cell;
 use std::mem;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -79,6 +81,8 @@ pub struct Document {
     body: Body,
     is_edited: bool,
     stands: u64,
+    turn: u64,
+    marks: Cell<Option<(u64, bool)>>,
     saving: Saving,
     keeping: Keeping,
     looking: Looking,
@@ -93,6 +97,11 @@ pub struct Document {
     pair: Pair,
     stops: Stops,
 }
+
+#[derive(Clone, Debug)]
+pub struct Brought(pub Spans);
+
+impl EventEmitter<Brought> for Document {}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Happening {
@@ -114,6 +123,8 @@ impl Document {
             body: Body::Reading,
             is_edited: false,
             stands: 0,
+            turn: 0,
+            marks: Cell::default(),
             saving: Saving::default(),
             keeping: Keeping::default(),
             looking: Looking::default(),
@@ -157,24 +168,6 @@ impl Document {
             self.stands += 1;
             self.keeping.edited();
         }
-    }
-
-    pub fn is_now_at(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
-        self.disk.leave(&self.path);
-        self.forgets(cx);
-        self.path = path.to_owned();
-        self.real = None;
-        self.is_private |= super::is_private(path);
-        self.keeping.edited();
-        if self.is_edited {
-            self.keeps_soon(cx);
-        }
-        let stamp = self.page().map(|page| page.basis.stamp.clone());
-        let (disk, path) = (Arc::clone(&self.disk), self.path.clone());
-        cx.background_spawn(async move { disk.follow(&path, stamp.as_ref()) })
-            .detach();
-        self.looks(window, cx);
-        cx.notify();
     }
 
     pub fn path(&self) -> &Path {
@@ -274,6 +267,7 @@ impl Document {
         } = sheet;
         self.is_private |= is_private;
         self.is_edited = text != basis.text;
+        self.turn += 1;
         let name = self.path.to_string_lossy();
         let field = cx.new(|cx| super::field(&name, text.to_string(), window, cx));
         field.update(cx, |field, cx| field.set_selected_range(cursor, cx));
@@ -347,6 +341,7 @@ impl Document {
             };
             back_in(&this, handle, cx, |this, window, cx| {
                 this.begins_anew(&opened, window, cx);
+                this.looks(window, cx);
             });
         })
         .detach();

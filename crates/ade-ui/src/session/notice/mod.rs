@@ -1,5 +1,6 @@
 mod doings;
 mod face;
+mod guests;
 mod stands;
 mod times;
 
@@ -9,7 +10,7 @@ pub(crate) use stands::{greeted, sign};
 
 use ade_core::{Cause, EventId, SessionId, TimelineItem, TraceKind};
 use chrono::{DateTime, Utc};
-use gpui_kit::{AnyElement, Context, Window};
+use gpui_kit::{AnyElement, App, Context, FocusHandle, Window};
 
 use super::SessionView;
 use super::hold::Foot;
@@ -22,6 +23,14 @@ pub(super) struct NoticeState {
     hidden: Option<EventId>,
     types_there: bool,
     in_view: Option<SessionId>,
+    first: Option<FocusHandle>,
+}
+
+impl NoticeState {
+    pub(super) fn first_answer(&mut self, cx: &App) -> FocusHandle {
+        let handle = || cx.focus_handle().tab_stop(true);
+        self.first.get_or_insert_with(handle).clone()
+    }
 }
 
 impl SessionView {
@@ -34,7 +43,12 @@ impl SessionView {
         let stands = stands(self.cockpit.read(cx), session, cx)?;
         self.keep_the_minutes(session, cx);
         let trouble = session.trouble.as_ref();
-        let opens_itself = trouble.is_some_and(|trouble| trouble.cause == Cause::NotStarted);
+        let opens_itself = trouble.is_some_and(|trouble| {
+            matches!(
+                trouble.cause,
+                Cause::NotStarted | Cause::RanUnasked | Cause::RanAnother
+            )
+        });
         let is_turned = trouble.is_some_and(|trouble| self.notice.turned == Some(trouble.since));
         let is_open = opens_itself != is_turned;
         let written = !self.has_nothing_to_say(cx);

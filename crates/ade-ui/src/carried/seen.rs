@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ade_core::enclosed;
+use ade_core::pointed::{self, Recalled};
 use ade_words as say;
 use gpui_kit::RenderImage;
 use gpui_kit::assets::IconName;
@@ -49,6 +50,7 @@ pub(crate) struct Seen {
     pub bytes: u64,
     pub size: Option<(u32, u32)>,
     pub still: Option<Arc<RenderImage>>,
+    pub element: Option<Recalled>,
 }
 
 pub(crate) fn without_lines(path: &Path) -> PathBuf {
@@ -141,7 +143,17 @@ pub(crate) fn look(path: &Path, longest: u32) -> Option<Seen> {
         bytes,
         size,
         still,
+        element: element_on(path),
     })
+}
+
+fn element_on(path: &Path) -> Option<Recalled> {
+    let words = pointed::words_of(&path.to_string_lossy())?;
+    pointed::read(&std::fs::read_to_string(words).ok()?)
+}
+
+pub(crate) fn is_an_element(path: &Path) -> bool {
+    pointed::is_a_picture_of_one(&path.to_string_lossy())
 }
 
 type Found = (Arc<RenderImage>, Option<(u32, u32)>);
@@ -163,6 +175,7 @@ pub(crate) fn look_at(bytes: Vec<u8>, longest: u32) -> Option<Seen> {
         bytes: length,
         size: Some((picture.width(), picture.height())),
         still: Some(drawn(picture, longest)),
+        element: None,
     })
 }
 
