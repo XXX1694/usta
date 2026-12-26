@@ -209,7 +209,7 @@ impl Seeking {
         };
         let folder = self.apart.folder().to_path_buf();
         let report = tokio::select! {
-            report = gates::run(&self.quest.shell, &folder, &plan, |_| {}) => report,
+            report = gates::run(&self.quest.shell, &folder, &[], &plan, |_| {}) => report,
             () = stopped(stop) => return Err(Way::Stopped),
         };
         let Some(checked) = report.checked.first() else {

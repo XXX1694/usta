@@ -1,18 +1,20 @@
 mod address;
+mod env;
 mod file;
 mod record;
 mod server;
 mod written;
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use ade_core::{Base, Lack};
 
 use self::address::Address;
-use self::record::{Own, Record, named_after, own_name};
+pub use self::env::{Env, NotKnown, bases_named_in, env_of_a_copy};
+use self::env::{Known, env_of};
+use self::record::{Own, Record, own_name};
 use self::server::{Verb, Wish, asks};
-use self::written::{Value, bases_in, that_name};
+use self::written::{Value, bases_in};
 use crate::docker::Docker;
 use crate::place::compose_file;
 
@@ -176,32 +178,6 @@ pub struct Bases {
     approved: Vec<Base>,
 }
 
-struct Known {
-    addresses: BTreeMap<String, Address>,
-}
-
-impl Known {
-    fn of(root: &Path) -> Self {
-        let read = bases_in(root).into_iter();
-        let addresses = read.filter_map(|(name, value)| match value {
-            Value::Address(address) => Some((name, address)),
-            Value::Built | Value::TwoAnswers | Value::InParts => None,
-        });
-        Self {
-            addresses: addresses.collect(),
-        }
-    }
-
-    fn user_of(&self, base: &Base) -> String {
-        let Base::Server { variables, .. } = base else {
-            return String::new();
-        };
-        let mut own = variables.iter().filter_map(|it| self.addresses.get(it));
-        own.find_map(|address| address.user.clone())
-            .unwrap_or_default()
-    }
-}
-
 impl Bases {
     pub fn of(root: &Path, docker: Option<Docker>, approved: Vec<Base>) -> Self {
         Self {
@@ -211,48 +187,13 @@ impl Bases {
         }
     }
 
-    fn env_of(&self, copy: &Path, troubles: &mut Vec<Trouble>) -> Vec<(String, String)> {
-        let known = Known::of(&self.root);
-        let mut env = Vec::new();
-        for base in &self.approved {
-            match base {
-                Base::File { path } => {
-                    let (from, to) = (self.root.join(path), copy.join(path));
-                    let (from, to) = (from.to_string_lossy(), to.to_string_lossy());
-                    for (name, value) in that_name(&self.root, &from) {
-                        env.push((name, value.replace(&*from, &to)));
-                    }
-                }
-                Base::Server {
-                    name, variables, ..
-                } => {
-                    for variable in variables {
-                        let Some(address) = known.addresses.get(variable) else {
-                            troubles.push(Trouble::IsAnother {
-                                variable: variable.clone(),
-                            });
-                            continue;
-                        };
-                        if address.name != *name {
-                            troubles.push(Trouble::IsAnother {
-                                variable: variable.clone(),
-                            });
-                        }
-                        let own = named_after(&address.name, copy);
-                        env.push((variable.clone(), address.named(&own)));
-                    }
-                }
-            }
-        }
-        env
-    }
-
     pub fn known_to(&self, copy: &Path) -> Given {
         let mut given = Given::default();
         let Some(record) = Record::of(copy) else {
             return given;
         };
-        given.env = self.env_of(copy, &mut given.troubles);
+        let bases = record.bases.iter().map(|own| &own.base);
+        (given.env, given.troubles) = env_of(&self.root, copy, bases);
         given.tells(&record);
         given
     }
@@ -266,7 +207,7 @@ impl Bases {
             }
             return given;
         }
-        given.env = self.env_of(copy, &mut given.troubles);
+        (given.env, given.troubles) = env_of(&self.root, copy, self.approved.iter());
         let is_the_same_work = known
             .as_ref()
             .is_some_and(|known| known.branch.as_deref() == branch);
