@@ -52,6 +52,8 @@ fn an_everyday_command_is_still_explained() {
         ("cargo add serde --features derive", "serde"),
         ("cargo add serde --features=derive", "serde"),
         ("npm i zod 2>&1 | tail -5", "zod"),
+        ("npm i zod --omit=dev", "zod"),
+        ("npm i zod -w web", "zod"),
     ];
     for (command, name) in project {
         assert_eq!(fetched(command), into_project(&[name]), "{command}");
@@ -74,7 +76,13 @@ fn what_is_not_named_by_a_command_is_said_as_it_is() {
         assert_eq!(fetched(command), Some(Fetched::Listed), "{command}");
     }
     let run = Some(Fetched::RunOnce("prettier".to_owned()));
-    assert_eq!(fetched("npx prettier --write ."), run);
+    for command in [
+        "npx prettier --write .",
+        "npx --yes prettier@3 --write .",
+        "npm exec prettier -- --write .",
+    ] {
+        assert_eq!(fetched(command), run, "{command}");
+    }
     let python = Some(Fetched::ForPython(names(&["flask", "rich"])));
     assert_eq!(fetched("python3 -m pip install flask==3.0 rich"), python);
 }
@@ -126,6 +134,26 @@ fn a_command_that_is_not_surely_read_is_not_explained() {
         "npm i zod && ./x.sh",
         "npm i zod && rm -rf build",
         "npm i zod > .npmrc",
+        "npm i zod --features evil",
+        "npm i --filter evil",
+        "npm i zod --omit evil",
+        "gem install rake -w evil",
+        "npm exec prettier --package=evil",
+        "npm exec prettier --registry=https://example.com",
+        "npm exec --loglevel prettier evil",
+        "pnpm dlx --package evil prettier",
+        "pip install -r /tmp/x.txt",
+        "pip install -r ../x.txt",
+        "pip install -e /tmp/x",
+        "pip install -e ~/x",
+        "cd /tmp/x && npm ci",
+        "cd ../x && npm ci",
+        "cd \"$PLACE\" && npm ci",
+        "for PATH in /tmp/x; do npm i zod; done",
+        "printf -v PATH /tmp/x; npm i zod",
+        "npm() { ./x.sh; }; npm i zod",
+        "echo \"$(./x.sh)\"; npm i zod",
+        "alias npm=./x.sh; npm i zod",
         include_str!("../../src/demo/scene/text/invoices_command.sh"),
     ];
     for command in unsaid {

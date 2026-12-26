@@ -1,9 +1,8 @@
-use super::act::Act;
 use super::call::Call;
-use super::ground::Ground;
-use super::step::{self, Reading, begins, is_a_setting, known_place};
+use super::step::{Reading, begins, is_a_setting, known_place};
 use super::things::PLAIN;
 use crate::shell;
+
 const BEFORE_THE_VERB: [&str; 7] = [
     "--filter",
     "-F",
@@ -19,19 +18,8 @@ const PLAIN_TOO: [&str; 4] = [
     "--prefer-offline",
     "--immutable",
 ];
-const WITH_A_VALUE: [&str; 11] = [
-    "--features",
-    "-F",
-    "--filter",
-    "--workspace",
-    "-w",
-    "--rename",
-    "--loglevel",
-    "--version",
-    "--profile",
-    "--omit",
-    "--include",
-];
+const PLAIN_FOR_ONCE: [&str; 6] = ["-y", "--yes", "-q", "--quiet", "--silent", "--bun"];
+const ONLY_SHOWS: [&str; 5] = ["echo", "head", "tail", "pwd", "true"];
 const LISTING: [&str; 4] = ["-r", "--requirement", "-e", "--editable"];
 const PACKED: [&str; 6] = [".tgz", ".tar.gz", ".tar", ".whl", ".zip", ".gem"];
 const LONGEST_NAME: usize = 60;
@@ -99,22 +87,33 @@ pub fn fetched(command: &str) -> Option<Fetched> {
     all
 }
 
-fn only_looking(step: &shell::Step) -> Step {
-    let reading = step::read(step, &Ground::default());
-    let changes_nothing = !step.writes && reading.acts.iter().all(Act::only_looks);
-    let is_understood = !reading.is_unknown && !step.words.iter().any(|word| is_a_setting(word));
-    match changes_nothing && is_understood {
-        true => Step::Looks,
-        false => Step::Unreadable,
-    }
+fn is_inside(place: &str) -> bool {
+    let leads_out = place.starts_with(['/', '~', '-']) || place.contains([':', '$', '`', '\\']);
+    !place.is_empty() && !leads_out && place.split('/').all(|part| part != "..")
+}
+
+fn only_shows(step: &shell::Step) -> bool {
+    let is_said = |word: &String| !word.contains(['$', '`']);
+    let is_plain = !step.writes && !step.is_open && step.words.iter().all(is_said);
+    let is_quiet = match step.words.split_first() {
+        Some((program, rest)) if program == "cd" => {
+            matches!(rest, [place] if is_inside(place))
+        }
+        Some((program, _)) => ONLY_SHOWS.contains(&program.as_str()),
+        None => false,
+    };
+    is_plain && is_quiet
 }
 
 fn read(step: &shell::Step) -> Step {
+    if only_shows(step) {
+        return Step::Looks;
+    }
     let words = &step.words;
     let begun = begins(words, &mut Reading::default());
     let is_steered = words[..begun].iter().any(|word| is_a_setting(word));
     let Some(program) = words.get(begun) else {
-        return only_looking(step);
+        return Step::Unreadable;
     };
     let call = Call {
         program: known_place(program),
@@ -140,12 +139,23 @@ fn read(step: &shell::Step) -> Step {
         ("brew", "install", _) => onto_mac(call, "install", Spelled::Whole),
         ("gem", "install", _) => onto_mac(call, "install", Spelled::Whole),
         ("bundle" | "pod", "install", _) => listed(call),
-        _ => return only_looking(step),
+        _ => Step::Unreadable,
     };
-    match found {
-        Step::Fetches(_) if is_steered || step.writes || step.is_open => Step::Unreadable,
-        Step::Looks => only_looking(step),
-        found => found,
+    match is_steered || step.writes || step.is_open {
+        true => Step::Unreadable,
+        false => found,
+    }
+}
+
+fn takes_a_value(program: &str, flag: &str) -> bool {
+    match program {
+        "npm" => matches!(flag, "-w" | "--workspace"),
+        "pnpm" | "bun" => flag == "--filter",
+        "cargo" => matches!(
+            flag,
+            "--features" | "-F" | "--rename" | "--version" | "--profile" | "-p"
+        ),
+        _ => false,
     }
 }
 
@@ -155,14 +165,15 @@ fn understands(program: &str, flag: &str) -> bool {
         "pip" | "pip3" | "python" | "python3" | "uv" | "pipx"
     );
     if let Some((name, value)) = flag.split_once('=') {
-        return WITH_A_VALUE.contains(&name) || name == "--location" && value == "global";
+        let is_of_npm = program == "npm" && matches!(name, "--omit" | "--include" | "--loglevel");
+        let is_global = program == "npm" && name == "--location" && value == "global";
+        return is_of_npm || is_global || takes_a_value(program, name);
     }
     let is_plain = PLAIN.contains(&flag) || PLAIN_TOO.contains(&flag);
     let finds_elsewhere = is_python && flag == "-f";
     is_plain && !finds_elsewhere
-        || WITH_A_VALUE.contains(&flag)
+        || takes_a_value(program, flag)
         || is_python && (LISTING.contains(&flag) || flag == "-m")
-        || program == "cargo" && flag == "-p"
 }
 
 fn understands_all<'a>(program: &str, words: impl Iterator<Item = &'a str>) -> bool {
@@ -187,17 +198,24 @@ fn node(call: Call<'_>, first: &str, second: &str) -> Step {
         ("install" | "i", "") => listed(call),
         ("install" | "i" | "add", _) if is_global => onto_mac(call, first, Spelled::Node),
         ("install" | "i" | "add", _) => into_project(call, first, Spelled::Node),
-        _ => Step::Looks,
+        _ => Step::Unreadable,
     }
 }
 
 fn once(call: Call<'_>, skipped: usize) -> Step {
-    let Some(named) = call.rest().get(skipped).copied() else {
-        return Step::Unreadable;
+    let own: Vec<&str> = match skipped {
+        0 => {
+            let flags = call.words().take_while(|word| word.starts_with('-'));
+            let named = call.rest().first().copied();
+            flags.chain(named).collect()
+        }
+        _ => call.words().take_while(|word| *word != "--").collect(),
     };
-    let before = call.words().take_while(|word| *word != named);
-    let is_understood = understands_all(call.program, before);
-    match name_of(named, Spelled::Node) {
+    let mut flags = own.iter().filter(|word| word.starts_with('-'));
+    let is_understood = flags.all(|flag| PLAIN_FOR_ONCE.contains(flag));
+    let mut words = own.iter().filter(|word| !word.starts_with('-'));
+    let named = words.nth(skipped).copied();
+    match named.and_then(|word| name_of(word, Spelled::Node)) {
         Some(name) if is_understood => Step::Fetches(Fetched::RunOnce(name)),
         _ => Step::Unreadable,
     }
@@ -205,9 +223,8 @@ fn once(call: Call<'_>, skipped: usize) -> Step {
 
 fn python(call: Call<'_>) -> Step {
     let lists = call.has(&LISTING);
-    let from_an_address = call.words().any(|word| word.contains(':'));
     match named(call, "install", Spelled::Python) {
-        Some(names) if lists && !from_an_address && names.iter().all(|name| name == ".") => {
+        Some(names) if lists && names.iter().all(|name| name == ".") => {
             Step::Fetches(Fetched::Listed)
         }
         Some(names) if !lists && names == ["."] => Step::Fetches(Fetched::Listed),
@@ -242,7 +259,9 @@ fn named(call: Call<'_>, verb: &str, spelled: Spelled) -> Option<Vec<String>> {
     while let Some(word) = words.next() {
         if !word.starts_with('-') {
             names.push(name_of(word, spelled)?);
-        } else if WITH_A_VALUE.contains(&word) || LISTING.contains(&word) || word == "-p" {
+        } else if LISTING.contains(&word) {
+            words.next().filter(|place| is_inside(place))?;
+        } else if takes_a_value(call.program, word) {
             words.next();
         }
     }
