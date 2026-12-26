@@ -35,6 +35,7 @@ pub mod team;
 pub mod toc;
 pub mod tree;
 pub mod usage;
+pub mod variants;
 pub mod waits;
 pub mod welcome;
 

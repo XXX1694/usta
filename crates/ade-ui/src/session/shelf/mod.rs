@@ -19,6 +19,7 @@ use gpui_kit::{App, Context, Window};
 pub(super) use self::enclosed::enclosed_files;
 pub(super) use self::face::shelf;
 pub(crate) use self::flight::lifts;
+pub(crate) use self::large::open as open_large;
 pub(super) use self::state::Shelf;
 use self::state::{Landing, Piece, Stands};
 use super::SessionView;

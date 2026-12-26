@@ -238,6 +238,7 @@ const MIGRATIONS: &[&str] = &[
         BEGIN SELECT RAISE(IGNORE); END;",
     super::queue::TABLES,
     super::queue::ROUTINES,
+    super::variants::TABLES,
 ];
 
 pub(super) fn supported_version() -> u32 {

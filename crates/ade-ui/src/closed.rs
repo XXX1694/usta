@@ -19,6 +19,7 @@ pub enum Part {
     Broke,
     Code,
     Links,
+    Variants,
     Schedule,
     Triage,
     Fork,
@@ -69,10 +70,11 @@ const OF_THE_PRS: &[&str] = &[
 ];
 
 impl Part {
-    pub const ALL: [Part; 13] = [
+    pub const ALL: [Part; 14] = [
         Part::Broke,
         Part::Code,
         Part::Links,
+        Part::Variants,
         Part::Schedule,
         Part::Triage,
         Part::Fork,
@@ -90,6 +92,7 @@ impl Part {
             Part::Broke
             | Part::Code
             | Part::Schedule
+            | Part::Variants
             | Part::SideTalk
             | Part::Point
             | Part::Before
@@ -153,6 +156,11 @@ impl Part {
             },
             Part::Schedule => Behind {
                 marks: OF_THE_SCHEDULE,
+                ..NOTHING
+            },
+            Part::Variants => Behind {
+                actions: &["usta::CompareVariants"],
+                scenes: &["variants", "variants-home", "variants-chosen"],
                 ..NOTHING
             },
             Part::Point => Behind {

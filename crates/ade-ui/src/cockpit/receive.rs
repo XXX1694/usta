@@ -48,6 +48,9 @@ impl Cockpit {
         self.hear_prs(&batch, cx);
         self.hear_commits(&batch);
         self.show_the_first_work(cx);
+        if changes.contains(&Change::Ways) {
+            self.may_open_what_was_tried(cx);
+        }
         if changes.contains(&Change::Projects) {
             self.review_hooks(cx);
             self.look_at_the_ground(cx);

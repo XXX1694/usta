@@ -9,7 +9,7 @@ use ade_bridge::Forwarder;
 use ade_core::{
     AgentKind, BusEvent, PermissionDecision, Project, QueueAsk, QueueDo, QueueDraft, QueueStep,
     QueueTaskId, QueuedTask, SessionId, Store, StoreAsk, TaskSession, TerminalId, TraceEvent,
-    TracePayload, Unsent, UserReply, WindowId,
+    TracePayload, Unsent, UserReply, VariantGroup, WindowId,
 };
 use ade_forge::Doors;
 use ade_host::Letters;
@@ -135,6 +135,8 @@ $more"
     hook notify PreToolUse "$call"
     hook notify PostToolUse "$call,\"tool_response\":{\"stdout\":\"$said\",\"stderr\":\"\"}"
     ;;
+  *weakens*) echo weak > tests/total_test.txt ;;
+  *costs*) costs 0.5 ;;
   *pushes*)
     echo KEY=quiet > .env
     for command in 'git push -f origin main' 'git add .env'; do
@@ -161,11 +163,14 @@ $more"
 done
 "#;
 
+mod tried;
+
 pub struct Yard {
     pub house: House,
     pub window: Window,
     pub shop: Project,
     seen: Vec<QueuedTask>,
+    ways: Vec<VariantGroup>,
     replies: u64,
 }
 
@@ -190,6 +195,8 @@ pub fn a_folder_with_a_shop() -> (tempfile::TempDir, Project) {
     git(&shop, &["config", "user.name", "Somebody"]);
     git(&shop, &["config", "user.email", "somebody@example.com"]);
     fs::write(shop.join("total.txt"), "12\n").unwrap();
+    fs::create_dir(shop.join("tests")).unwrap();
+    fs::write(shop.join("tests/total_test.txt"), "strict\n").unwrap();
     git(&shop, &["add", "."]);
     git(&shop, &["commit", "-qm", "first"]);
     let hook = Forwarder::at(folder.path()).script.display().to_string();
@@ -244,6 +251,7 @@ impl Yard {
             window,
             shop,
             seen: Vec::new(),
+            ways: Vec::new(),
             replies: 0,
         }
     }
@@ -299,6 +307,10 @@ impl Yard {
         match ade_core::wire::read(&written).unwrap() {
             BusEvent::QueueTask(task) => {
                 self.seen.push(QueuedTask::clone(&task));
+                None
+            }
+            BusEvent::Variants(group) => {
+                self.ways.push(VariantGroup::clone(&group));
                 None
             }
             BusEvent::Trace(row) => Some(TraceEvent::clone(&row)),

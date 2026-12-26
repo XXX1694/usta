@@ -16,6 +16,7 @@ mod routines;
 mod said;
 mod sight;
 mod tells;
+mod variants;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -73,6 +74,7 @@ pub(crate) enum Word {
     Feels(bool),
     Carried(SessionId, Result<Carried, String>),
     Mend(MendWord),
+    Variants(variants::News),
 }
 
 pub(crate) struct Queue {

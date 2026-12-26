@@ -251,6 +251,9 @@ impl Cockpit {
         }
         let all = self.in_one_folder().into_iter();
         let all = all.chain(self.between_copies());
+        let ways = self.state.ways();
+        let may_go_nowhere = |id: &SessionId| ways.stands_behind(*id);
+        let all = all.filter(|it| !it.both.iter().any(may_go_nowhere));
         let mut all: Vec<Collision> = all.filter(|it| !self.is_put_away(it)).collect();
         all.sort_by_key(|collision| {
             let places: u32 = collision.files.iter().map(|met| met.places).sum();

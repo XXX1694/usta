@@ -79,7 +79,9 @@ mod trouble;
 mod undo;
 mod unopened;
 mod unsent;
+mod variants;
 mod waits;
+mod ways;
 mod whereabouts;
 mod why;
 
@@ -146,7 +148,9 @@ pub use start::Link;
 pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;
 pub use trouble::Trouble;
+pub use variants::{Before, Lacks};
 pub(crate) use waits::{PanelStood, Place};
+pub use ways::{Ways, lead, name_of, none_worked};
 pub use why::{Asked, Why};
 
 use crate::board::Desk;
@@ -163,6 +167,7 @@ pub enum CenterView {
     Session,
     Project(ade_core::ProjectId),
     Board,
+    Variants(ade_core::VariantGroupId),
     Code,
     Settings,
 }
@@ -232,6 +237,7 @@ pub struct Cockpit {
     person: Option<Person>,
     demo_ground: Option<DemoGround>,
     decided: decisions::Decisions,
+    tried: variants::Tried,
     small: small::Small,
     stand_ins: stand_in::StandIns,
     unopened: unopened::Unopened,
@@ -324,6 +330,7 @@ impl Cockpit {
             person: None,
             demo_ground: None,
             decided: decisions::Decisions::default(),
+            tried: variants::Tried::default(),
             small: small::Small::default(),
             stand_ins: stand_in::StandIns::default(),
             unopened: unopened::Unopened::default(),

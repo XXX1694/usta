@@ -152,7 +152,8 @@ fn a_history_that_cannot_be_copied_is_not_updated(cx: &mut TestAppContext) {
     drop(Store::open(&stand.file()).unwrap());
     sqlite(
         &stand.file(),
-        "DROP TABLE queue_sends; DROP TABLE queue_runs; DROP TABLE queue_tasks; \
+        "DROP TABLE variants; DROP TABLE variant_groups; DROP TABLE plan_steps; \
+         DROP TABLE queue_sends; DROP TABLE queue_runs; DROP TABLE queue_tasks; \
          DROP TABLE queue_routines; DROP TABLE queue_state; DROP TABLE plan_seen; \
          DROP TABLE heard_words; DROP TABLE heard_events; DROP INDEX sessions_not_heard; \
          ALTER TABLE sessions DROP COLUMN heard; \
