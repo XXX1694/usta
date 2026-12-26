@@ -31,7 +31,7 @@ jobs:
       - uses: actions/cache/restore@v6
         id: program
         with:
-          path: target/person/ade-ui
+          path: target/person
           key: person-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'crates/**', 'assets/**') }}
 
       - uses: actions/cache/restore@v6
@@ -50,14 +50,14 @@ jobs:
         if: steps.program.outputs.cache-hit != 'true'
         run: |
           xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
-          cargo build -p ade-ui --features driver
+          cargo build -p ade-ui -p ade-host --features ade-ui/driver
           mkdir -p target/person
-          cp target/debug/ade-ui target/person/ade-ui
+          cp target/debug/ade-ui target/debug/usta-host target/person/
 
       - uses: actions/cache/save@v6
         if: steps.program.outputs.cache-hit != 'true' && github.ref_type != 'tag'
         with:
-          path: target/person/ade-ui
+          path: target/person
           key: ${{ steps.program.outputs.cache-primary-key }}
 
       - name: What a person asks is answered in the window

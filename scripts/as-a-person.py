@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 USAGE = "usage: as-a-person.py <ade-ui with the driver> <folder for pictures>"
 WIDTH, HEIGHT = 1440, 900
 HERE, OFFERED = 9730, 9731
+HOST = "usta-host"
 TASK = "Count the lanterns"
 ROLES = [
     "button",
@@ -114,6 +115,7 @@ class Person:
         program = self.app / "Contents" / "MacOS" / "Usta"
         program.parent.mkdir(parents=True)
         shutil.copy(self.program, program)
+        shutil.copy(self.program.with_name(HOST), program.with_name(HOST))
         info = subprocess.run(
             [str(ROOT / "scripts/release/info-plist.sh"), VERSION, str(HERE)],
             check=True,
@@ -150,7 +152,15 @@ class Person:
             if time.monotonic() > end or self.process.poll() is not None:
                 sys.exit("FAILED: Usta did not open its window")
             time.sleep(0.2)
+        while not self.runs(self.app / "Contents" / "MacOS" / HOST):
+            if time.monotonic() > end:
+                sys.exit("FAILED: Usta runs without its host, nobody starts it so")
+            time.sleep(0.2)
         print(f"open: Usta {VERSION} beside its host", flush=True)
+
+    def runs(self, program):
+        found = subprocess.run(["pgrep", "-f", str(program)], capture_output=True, text=True)
+        return [int(number) for number in found.stdout.split()]
 
     def shoot(self, name):
         with contextlib.suppress(NotThere, OSError, ValueError):
@@ -231,7 +241,8 @@ class Person:
         self.leaves("escape")
 
     def asks_docker(self):
-        acts = [*self.finds_in_the_palette("Services"), "key enter"]
+        acts = self.finds_in_the_palette("Services")
+        acts.append("click role:listboxoption label:Services")
         for service, port in pretended.SERVICES.items():
             row = self.of(f"id:service-{service}")
             self.asks(f"docker-{service}", row, rf"^{service}, .*{port}", 45, acts)
@@ -269,8 +280,8 @@ class Person:
         self.asks("update", cell, rf"\({OFFERED}\), New version", 60)
 
     def goes(self):
-        self.asks_for_an_update()
         self.signs_in()
+        self.asks_for_an_update()
         self.asks_github()
         self.asks_docker()
         self.asks_for_servers()
@@ -285,10 +296,9 @@ class Person:
             shutil.copy(log, self.pictures / f"journal-{log.name}")
         if self.world.asked.exists():
             shutil.copy(self.world.asked, self.pictures / "asked.txt")
-        found = subprocess.run(["pgrep", "-f", str(self.room)], capture_output=True, text=True)
-        for own in found.stdout.split():
+        for own in self.runs(self.room):
             with contextlib.suppress(ProcessLookupError):
-                os.kill(int(own), signal.SIGKILL)
+                os.kill(own, signal.SIGKILL)
         shutil.rmtree(self.room, ignore_errors=True)
 
 
