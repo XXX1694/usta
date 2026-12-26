@@ -2555,6 +2555,14 @@ What two reviews of the update found, all of it repaired:
 - `ade_core::stays_here` is the guard of commit subjects, moved from the window: the host names branches by the same rule.
 - The config of Usta is out of `GitView::files` only while it is new to git; `GitView::set_aside` names it.
 
+**morning-2**
+
+- `Sharing` (`cockpit/sharing/edits.rs`) knows for every file a session edited whether the change still waits for a commit: it lands when git shows the file clean after a commit, or when it was taken back. After a restart the time of the last commit decides, and only if somebody else changed the file after it. "Mixed", "works here", the message of a commit, the line of a session and Home all ask this one rule.
+- `ade_bridge::proof_of_its_work` reads a proof as of the commit that took all of its files along; `latest_proof` is as strict as before and serves worktrees.
+- Who made a commit is asked from the commits Usta made and from the git commands the agents ran, also those of before the restart. An unknown maker counts as one's own, as before.
+- A branch that is in its base, or whose PR is merged at the very commit that stands in the worktree, is left out of the comparison of worktrees.
+- The fifth session of the evening was not cut off by a limit of rows: Usta had ended it, so it went to "earlier". Since it is let go instead (super/morning-1), it stays where it was, and no "1 more" is needed.
+
 **doors**
 
 - `closed::SHUT_IN_A_RELEASE` names what a release holds back, and it is empty since 0.10.0. To shut a part again, put it there: its actions, marks, samples and scenes go with it (`Part::behind`). Other agents need the host, so `USTA_HOST=0` still takes them away.

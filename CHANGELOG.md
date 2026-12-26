@@ -13,7 +13,7 @@
 
 #### The phone
 
-- The sign of a phone in the head of a session, "Send to phone", and a code to scan. It goes through Remote Control of Claude Code, so the phone needs the Claude app with your account. Usta says whether the link stands, and what is missing when it does not.
+- The sign of a phone in the head of a session, "Send to phone", and a code to scan. It goes through Remote Control of Claude Code, so the phone needs the Claude app with your account, and the account a Claude subscription: a key is not enough. Usta says whether the link stands, and what is missing when it does not.
 - The night queue can go to the phone too, all of it or one task. A switch in Settings leaves questions only on the phone.
 - Usta never says "Allowed" before the command ran, and tells you when a command ran although you denied it.
 - Nobody has tried this with a phone in the hand yet. Tell us if something is wrong.
@@ -53,12 +53,18 @@
 
 ### Changed
 
+- "Not saved yet" over a file offers Save beside Discard. A file with text that is not saved has a dot in Files, and Home says so in one line that leads to it.
+- A finished task says who ran the checks: "Claude ran the tests" when only Claude did, and "checked" counts only what Usta checked itself.
 - "Push" says where it goes: "Push to GitHub", or "Push to the server" for any other.
 - A branch in a worktree is called by the words of its task, `task/add-matcha`, not by a day and four letters. A task without words or with something private in it keeps the old name.
 - "Ask Claude to fix" writes its request in the language of the window, and the commit is named after it: "Fix the test check".
 
 ### Fixed
 
+- A session that has committed keeps "Ready, tests passed" when somebody else changes the folder after it. "Committed" stands only in the session whose commit it is, another one of the same folder says how many commits are not sent.
+- What is already merged is not said to collide any more. "Another agent changes the same files" is said only while both changes wait for a commit, and "Works here too" names only a session that is working.
+- A session that ended stays where it was for three days, or until you archive it.
+- "All 1 are done and checked" is now "1 is done and checked".
 - Without a sign-in to GitHub, or without `gh`, "Open PR" no longer asks you to push again and opens a browser. Usta says what is missing and gives one button: sign in, or install `gh`. Settings say the same.
 - The first push to GitHub over https leads to the same sign-in. It used to send you to a terminal that asked for a password GitHub does not take.
 - A folder in Files no longer hangs on "Reading…" when a file in it was opened from the search or from the chat.

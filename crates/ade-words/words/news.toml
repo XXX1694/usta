@@ -115,8 +115,8 @@ en = "Answer from your phone"
 ru = "Ответ с телефона"
 
 [phone_line]
-en = "Scan the code, and it is linked"
-ru = "Отсканируйте код, и связь есть"
+en = "Needs a Claude plan, not tried yet"
+ru = "Нужна подписка, ещё не проверено"
 
 [variants]
 en = "One task, several ways"

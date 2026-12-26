@@ -796,3 +796,5 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 - **Home**: under the collisions a quiet line with `CloudUpload` for each project with commits that are only on this Mac. It is hidden while an agent works in the project folder.
 - **The question before a merge**: what is left open stands between the figures and the way of merging, in the ink of text, without a sign.
 - **New session**: the hint of the branch follows the words of the task. "From issue…" keeps its place while the task is written.
+- One dot, in the ink of the text, marks a file with unsaved text: in the tab, in Files, and on a closed folder that holds it.
+- Home has one quiet line for unsaved text, above the collisions. It is not amber: nothing waits for an answer.
