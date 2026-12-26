@@ -1,8 +1,7 @@
 use ade_devices::live::Live;
 use ade_mcp::News;
 use ade_words as say;
-use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, SharedString, Task, TestSupportExt, div};
@@ -10,17 +9,36 @@ use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::RecvError;
 
 use super::screen::Screen;
+use crate::agent_look::sign_of;
 use crate::emblem::emblem;
 use crate::ids;
 use crate::role::Role;
 use crate::tips::{self, Tip};
 use crate::tokens::cursor::size;
 use crate::tokens::size::ROW as LINE;
-use crate::tokens::space;
-use crate::widgets::{dot, row_icon};
+use crate::tokens::{Type as _, space};
+use crate::widgets::dot;
 use crate::words::Words as _;
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Helper {
+    pub(crate) agent: String,
+    pub(crate) role: Role,
+    pub(crate) name: String,
+}
+
 impl Screen {
+    pub(crate) fn is_shared_by(&mut self, helpers: Vec<Helper>, cx: &mut Context<Self>) {
+        let helpers = match helpers.len() {
+            0 | 1 => Vec::new(),
+            _ => helpers,
+        };
+        if self.line.shared_by != helpers {
+            self.line.shared_by = helpers;
+            cx.notify();
+        }
+    }
+
     pub(super) fn hear_who_holds(live: &Live, cx: &mut Context<Self>) -> Task<()> {
         let hold = live.hold().clone();
         let mut holding = hold.holding();
@@ -81,6 +99,9 @@ impl Screen {
             };
             return self.held_by(dot(cx.theme().foreground), SharedString::from(name));
         }
+        if !self.is_narrow() && !self.line.shared_by.is_empty() {
+            return self.held_by_several(cx);
+        }
         let who = self.cursors.read(cx).who();
         let sign = self.cursors.read(cx).sign().mark(size::SIGN);
         match who.and_then(|who| who.kind.clone()) {
@@ -99,6 +120,29 @@ impl Screen {
             true => say::glass::agent(),
             false => say::glass::agent_uses_it(),
         }
+    }
+
+    fn held_by_several(&self, cx: &Context<Self>) -> AnyElement {
+        let ink = cx.theme().muted_foreground;
+        let helpers = self.line.shared_by.iter().enumerate().map(|(at, helper)| {
+            let id = ids::live_button(&self.key, &format!("role-{at}"));
+            let icon = helper.role.icon();
+            h_flex()
+                .flex_none()
+                .gap(space::S1)
+                .child(sign_of(Some(helper.agent.as_str())).mark(size::SIGN))
+                .child(emblem(id, icon, helper.name.clone(), LINE.px(), ink))
+        });
+        let who = h_flex()
+            .gap(space::S2)
+            .child(say::glass::agents_use_it())
+            .children(helpers);
+        h_flex()
+            .id(ids::live_holder(&self.key))
+            .flex_none()
+            .child(who)
+            .test_support()
+            .into_any_element()
     }
 
     fn held_by(&self, sign: impl IntoElement, who: impl IntoElement) -> AnyElement {
@@ -123,9 +167,9 @@ impl Screen {
             (say::glass::take_over(), say::glass::agent_waits_while_you())
         };
         let button = Button::new(ids::live_button(&self.key, "hold"))
-            .accessibility_label(label)
-            .icon(row_icon(IconName::Hand))
-            .tooltip(format!("{label}. {note}"))
+            .label(label)
+            .type_meta()
+            .tooltip(note)
             .on_click(cx.listener(move |this, _, _, cx| {
                 let hold = this.live().hold();
                 if held {
@@ -137,7 +181,7 @@ impl Screen {
             }));
         Some(match held {
             true => button.offered(cx.theme().foreground, cx),
-            false => button.ghost(),
+            false => button.word(cx.theme().foreground, cx),
         })
     }
 }

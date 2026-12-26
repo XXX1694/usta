@@ -4,14 +4,15 @@ use std::rc::Rc;
 
 use ade_core::team::Member;
 use ade_core::{
-    AgentStatus, EventId, Picture, SessionId, Standing, TaskSession, Team, Teams, Timeline, Toil,
-    TraceEvent, time,
+    AgentStatus, EventId, Picture, SessionId, Standing, Surface, TaskSession, Team, Teams,
+    Timeline, Toil, TraceEvent, time,
 };
 use ade_words::{self as say, Told, Tongue, tongue};
 use chrono::{DateTime, TimeDelta, Utc};
 
 use super::{Cockpit, CockpitState, rests};
-use crate::crew::{Names, together};
+use crate::crew::{Names, role_of, together};
+use crate::glass::Helper;
 
 const MOST_AWAITED: usize = 2;
 
@@ -277,6 +278,25 @@ impl Cockpit {
         let mut members = known.pictures.iter().flat_map(|picture| &picture.members);
         let member = members.find(|member| member.agent_id() == Some(agent_id))?;
         self.short_name_of(member.key()?)
+    }
+
+    pub(crate) fn helpers_on(&self, session: &TaskSession, surface: Surface) -> Vec<Helper> {
+        let known = self.known_team_of(session.id);
+        let known = known.as_ref();
+        let named = |agent: String| {
+            let mut pictures = known?.pictures.iter().zip(&known?.names).rev();
+            pictures.find_map(|(picture, names)| {
+                let mut members = picture.members.iter();
+                let member = members.find(|it| it.agent_id() == Some(agent.as_str()))?;
+                Some(Helper {
+                    role: role_of(member),
+                    name: names.short(member.key()?)?.to_owned(),
+                    agent: agent.clone(),
+                })
+            })
+        };
+        let agents = self.agents_on(session, surface).into_iter().flatten();
+        agents.filter_map(named).collect()
     }
 
     pub(crate) fn standing_of(&self, member: EventId) -> Option<Standing> {

@@ -328,14 +328,14 @@ en = "{name} did not start."
 ru = "{name}: не запустился."
 
 [passed_count]
-with = ["n"]
-en = "{n} passed"
-ru = "Прошло {n}"
+with = ["n: count"]
+en = { one = "{n} passed", other = "{n} passed" }
+ru = { one = "{n} пройдена", few = "{n} пройдены", many = "{n} пройдено" }
 
 [failed_count]
-with = ["n"]
-en = "{n} failed"
-ru = "Не прошло {n}"
+with = ["n: count"]
+en = { one = "{n} failed", other = "{n} failed" }
+ru = { one = "{n} не пройдена", few = "{n} не пройдены", many = "{n} не пройдено" }
 
 [picture_before]
 en = "Before"

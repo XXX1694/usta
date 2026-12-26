@@ -6,7 +6,9 @@ use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Hsla, SharedString, TestSupportExt, div, transparent_black};
+use gpui_kit::{
+    AnyElement, Context, Hsla, SharedString, TestSupportExt, Window, div, transparent_black,
+};
 
 use super::screen::Screen;
 use crate::fill;
@@ -83,7 +85,7 @@ impl Screen {
         }
     }
 
-    pub(super) fn bar(&self, focused: bool, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn bar(&self, focused: bool, window: &Window, cx: &Context<Self>) -> AnyElement {
         let said = self.said(focused, cx);
         let muted = cx.theme().muted_foreground;
         let source = &self.status().source;
@@ -139,8 +141,9 @@ impl Screen {
             .ml_auto()
             .gap(space::S3)
             .children(self.take_over(cx))
-            .children(self.buttons(cx));
+            .children(self.buttons(self.folds_its_buttons(window, cx), cx));
         h_flex()
+            .relative()
             .flex_none()
             .w_full()
             .flex_wrap()
@@ -148,6 +151,7 @@ impl Screen {
             .bg(cx.theme().background)
             .type_meta()
             .text_color(muted)
+            .child(self.measures_its_line(cx))
             .child(who)
             .child(acts)
             .into_any_element()
@@ -176,12 +180,12 @@ impl Screen {
             .child(holder)
     }
 
-    fn buttons(&self, cx: &Context<Self>) -> Option<AnyElement> {
+    fn buttons(&self, is_folded: bool, cx: &Context<Self>) -> Option<AnyElement> {
         if !self.can_be_touched() {
             return None;
         }
         let grip = &self.status().source.grip;
-        if self.is_narrow() {
+        if is_folded {
             return self.menu();
         }
         let pushed = grip.buttons.iter().map(|button| {

@@ -3,7 +3,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, Window, div};
 
 use super::Pointing;
 use crate::glass::Screen;
@@ -25,8 +25,13 @@ impl Pointing {
 }
 
 impl Screen {
-    pub(in crate::glass) fn line_under(&self, focused: bool, cx: &Context<Self>) -> AnyElement {
-        let usual = self.bar(focused, cx);
+    pub(in crate::glass) fn line_under(
+        &self,
+        focused: bool,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let usual = self.bar(focused, window, cx);
         let pointing = self.pointing.read(cx);
         if !pointing.is_on() {
             return usual;
