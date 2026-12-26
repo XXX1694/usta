@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use ade_bridge::phone::{known_before, own_folder, sends_every_session};
 use ade_bridge::readiness::Step;
@@ -20,10 +20,10 @@ use crate::motion::now;
 use crate::phone::{Act, Beside, Stand, reason, told};
 use crate::prefs;
 use crate::toasts::{self, Toast};
+use crate::tokens::motion;
 
 const COMMAND: &str = "/remote-control";
 const LEAVES: &str = "phone-leaves";
-const LOOKS_AGAIN: Duration = Duration::from_secs(1);
 
 #[derive(Default)]
 pub(super) struct Phones {
@@ -286,7 +286,7 @@ impl Cockpit {
     }
 
     fn looks_at_the_line_again(&self, cx: &mut Context<Self>) {
-        let pause = cx.background_executor().timer(LOOKS_AGAIN);
+        let pause = cx.background_executor().timer(motion::SECOND);
         cx.spawn(async move |this, cx| {
             pause.await;
             this.update(cx, |_, cx| cx.notify()).ok();
