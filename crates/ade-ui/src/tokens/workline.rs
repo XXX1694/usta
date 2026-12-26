@@ -33,7 +33,6 @@ pub const MOVED: Pixels = px(4.);
 pub const TOLD: Size = at(320.);
 pub const MOST_PARTS: usize = 8;
 pub const MOST_WORDS: usize = 2;
-pub const ON_HOME: usize = 10;
 pub const A_PAGE: usize = 10;
 pub const STEPS_AHEAD: f32 = 6.;
 pub const HALF_A_STEP: f32 = 0.5;

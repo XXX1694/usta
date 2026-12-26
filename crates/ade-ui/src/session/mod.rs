@@ -376,9 +376,9 @@ impl Render for SessionView {
         let is_aside = self.cockpit.read(cx).shows_the_chat_aside();
         let head = (!is_aside).then(|| self.head(&session, project.as_deref(), window, cx));
         let side_sheet = self.side_sheet(&session, sheet, window, cx);
-        let has_a_line = self.has_a_line(session.id, cx);
+        let is_lined = self.has_a_line(session.id, cx);
         let tasks = (self.tasks_open(), self.tasks_since);
-        let tasks = (!has_a_line).then(|| (tasks.0, Edge::shown(tasks.0, tasks.1, window, cx)));
+        let tasks = (!is_lined).then(|| (tasks.0, Edge::shown(tasks.0, tasks.1, window, cx)));
         v_flex()
             .relative()
             .size_full()
@@ -388,7 +388,7 @@ impl Render for SessionView {
                 cx.entity(),
             ))
             .children(head.map(IntoElement::into_any_element))
-            .children(has_a_line.then(|| div().flex_none().w_full().h(line::UNDER)))
+            .children(is_lined.then(|| div().flex_none().w_full().h(line::UNDER)))
             .children(self.strip_of_the_triage(sheet, window, cx))
             .children(self.keys_of_the_line(cx))
             .children(tasks.and_then(|tasks| tasks::checklist(&session, tasks, sheet, cx)))

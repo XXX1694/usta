@@ -128,10 +128,4 @@ impl Drawn {
     pub(crate) fn works(&self) -> bool {
         self.tail.is_some()
     }
-
-    pub(crate) fn last_ones(mut self, most: usize) -> Self {
-        let earlier = self.marks.len().saturating_sub(most);
-        self.marks.drain(..earlier);
-        self
-    }
 }
