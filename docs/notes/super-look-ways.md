@@ -25,4 +25,5 @@
 - The rule beside a message is `state.failed` while the finding that names this message, and no other, is in sight.
 - An offered rule is `type_living`, under it one line of `type_meta`; the words of the person are in its tooltip. Its button says Save the rule, because no title does.
 - The signs of a message stand in one place, left of it: change, go back, make a rule. Where they do not fit beside the hour they take its place. In a narrow lane there is room for two, then the rule is in the menu of the message.
+- Under the title of a chat another agent stands before the worktree, because a narrow head cuts the end.
 - A command that ran without asking stands in the notice with a copy sign in its block; there are no details to hide.

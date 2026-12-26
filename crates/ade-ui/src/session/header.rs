@@ -172,17 +172,17 @@ fn tells(status: AgentStatus) -> bool {
 fn place(session: &TaskSession, project: Option<&Project>) -> String {
     joined([
         project.map(|project| project.name.clone()),
-        session.slot.map(say::session::worktree),
         other_agent(session),
+        session.slot.map(say::session::worktree),
     ])
 }
 
 pub(super) fn whole_place(session: &TaskSession, project: Option<&Project>) -> String {
     joined([
         project.map(|project| project.name.clone()),
+        other_agent(session),
         session.branch.clone(),
         session.slot.map(say::session::worktree),
-        other_agent(session),
     ])
 }
 
@@ -211,4 +211,22 @@ fn status_sign(status: AgentStatus, sign: impl IntoElement) -> impl IntoElement 
         .child(sign)
         .tooltip(move |window, cx| Tooltip::new(label).build(window, cx))
         .test_support()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn another_agent_is_named_before_what_a_narrow_head_cuts() {
+        let mut session = TaskSession::new("Split", "Split it", "/work/harbor");
+        let project = Project::new("harbor", "/work/harbor");
+        session.slot = Some(3);
+        assert_eq!(place(&session, Some(&project)), "harbor · worktree 3");
+        session.agent = AgentKind::Codex;
+        assert_eq!(
+            place(&session, Some(&project)),
+            "harbor · Codex · worktree 3"
+        );
+    }
 }
