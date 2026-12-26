@@ -3,7 +3,7 @@ key cmd-e
 wait 900
 click id:code-open-file
 wait 700
-type price
+type price.ts
 wait 900
 key enter
 wait 1500

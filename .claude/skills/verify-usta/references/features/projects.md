@@ -19,6 +19,8 @@ A project is a folder. Usta finds its stack, connects it with Claude Code and ke
 
 One picture: `scripts/feature.sh projects`.
 
+One picture: `scripts/feature.sh projects`.
+
 Preconditions:
 
 - Scene `home` for the page, `--data` and a folder for adding.

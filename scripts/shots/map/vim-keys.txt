@@ -1,16 +1,19 @@
 # ground shop
-key cmd-k
+key cmd-,
+wait 800
+scroll id:settings-scroll 0 -1700
+wait 800
+click id:settings-vim
 wait 600
-type vim
-wait 900
-key enter
-wait 1200
+key escape
+wait 600
 key cmd-e
 wait 900
 click id:code-open-file
 wait 700
-type total
+type total.ts
 wait 900
 key enter
 wait 1500
 type jjw
+wait 600

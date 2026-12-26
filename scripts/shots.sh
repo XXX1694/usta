@@ -19,7 +19,7 @@ take() {
   local ground="$([ -z "$steps" ] || sed -n 's/^# ground //p' "$steps")"
   local around=()
   if [ -n "$ground" ]; then
-    local place="$(mktemp -d "$room/place.XXXX")"
+    local place="$(cd "$(mktemp -d "$room/place.XXXX")" && pwd -P)"
     scripts/shots/ground/$ground.sh "$place"
     stage=(--data "$place/usta.db")
     around=(HOME="$place/home" SHELL=/bin/zsh PATH="$place/home/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin" USTA_HOST=0 USTA_NOT_COUNTED=1 USTA_DRIVER_FOLDER="$place/$ground")
@@ -30,7 +30,7 @@ take() {
   mkdir -p "${file:h}"
   {
     print "wait 2500"
-    [ -z "$ground" ] || print "wait 6000\nclick id:home-start\nwait 3000"
+    [ -z "$ground" ] || grep -q '^# stays$' "$steps" || print "wait 6000\nclick id:home-start\nwait 3000"
     [ -z "$steps" ] || grep -v '^#' "$steps" | sed "s#@OUT@#${file%.png}#g"
     [ -n "$steps" ] && grep -q '^# points$' "$steps" || print "move 1 1"
     print "wait 1300"

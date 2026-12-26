@@ -1,5 +1,5 @@
-# ground shop
+# scene home
 key cmd-,
 wait 800
-scroll id:settings-scroll 0 -2600
+scroll id:settings-scroll 0 -500
 wait 800
