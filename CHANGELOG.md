@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.0-beta, not out yet
+## 0.7.0-beta, 26 December 2026
 
 - **Agents work without the window.** Put tasks in a queue for the night, close Usta and go. In the morning Home says what is done, what was checked and what went wrong.
 - **From a pull request to the merge.** Open it, watch its checks, read the comments and merge, without leaving Changes.
