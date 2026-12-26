@@ -113,7 +113,7 @@ impl Drive {
             if self.task(task).is_some_and(|it| !it.step.is_over()) {
                 self.is_stopped(task, QueueReason::Person).await;
             }
-            self.ends_every_agent_of(task, session);
+            self.is_ended_for_the_person(task, session);
         }
     }
 

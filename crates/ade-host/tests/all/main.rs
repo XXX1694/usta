@@ -16,6 +16,7 @@ mod guests;
 mod heavy;
 mod house;
 mod ledger;
+mod let_go;
 mod link;
 mod live_mend;
 mod live_night;

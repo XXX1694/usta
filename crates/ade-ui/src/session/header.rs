@@ -53,7 +53,7 @@ impl SessionView {
         let place = place(session, project);
         let status = match session.waits_for_time(time::now()) {
             true => AgentStatus::Idle,
-            false => session.agent_status,
+            false => session.rests_as(),
         };
         let is_alone = !view.sidebar_shown() && !bar::is_shown(view, cx);
         let status = match status == AgentStatus::ReadyForReview && has_fallen(session, view) {

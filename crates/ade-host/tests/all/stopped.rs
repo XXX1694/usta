@@ -21,7 +21,7 @@ use crate::yard::{Yard, outfit};
 
 const A_FEW_ROUNDS: Duration = Duration::from_secs(5);
 
-async fn comes(what: &str, is_so: impl Fn() -> bool) {
+pub async fn comes(what: &str, is_so: impl Fn() -> bool) {
     let begun = Instant::now();
     while !is_so() {
         assert!(begun.elapsed() < PATIENCE, "{what}");
@@ -72,7 +72,7 @@ impl Yard {
         agent
     }
 
-    async fn begins_anew(self) -> Self {
+    pub async fn begins_anew(self) -> Self {
         let shop = self.shop.clone();
         drop(self.window);
         let folder = self.house.stops().await;
