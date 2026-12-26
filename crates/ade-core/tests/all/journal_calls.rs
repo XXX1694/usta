@@ -13,8 +13,9 @@ const WRITTEN_AS_THEY_ARE: [&str; 15] = [
     "also", "build", "ended", "error", "fault", "part", "pause", "platform", "problem", "reason",
     "refused", "scene", "since", "until", "why",
 ];
-const WRITTEN_FROM: [&str; 8] = [
+const WRITTEN_FROM: [&str; 9] = [
     "kind = %error.in_short()",
+    "kind = ?error.kind()",
     "kind = ?shut.trouble",
     "kind = ?trouble",
     "kind = fault.kind()",

@@ -314,7 +314,9 @@ fn six_sessions_in_one_file_do_not_fill_home(cx: &mut TestAppContext) {
     let all = found(&desk.cockpit, desk.cx);
     let told = begun.elapsed();
     assert!(told < A_FRAME, "{told:?} for fifteen pairs");
+    frame(desk.cx);
+    later(desk.cx);
     let shown = all.iter().filter(|it| desk.sees(ids::collision(it.both)));
-    assert_eq!(shown.count(), 2);
+    assert_eq!(shown.count(), 2, "those that made room are gone");
     assert!(desk.sees(ids::home_more("collisions")));
 }
