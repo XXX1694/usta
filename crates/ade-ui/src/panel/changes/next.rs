@@ -82,6 +82,24 @@ impl Foot {
         }
     }
 
+    pub(super) fn when_nothing_was_done(self, view: &GitView) -> Self {
+        let on_base = view.base.is_none() || view.on_base();
+        let is_unsent = on_base && !view.is_on_a_copy_of_its_own();
+        if !is_unsent || self.next != Some(Next::Push) {
+            return self;
+        }
+        let others = std::iter::once(Other::Push).chain(self.others);
+        Self {
+            next: None,
+            others: others.collect(),
+            ..self
+        }
+    }
+
+    pub(super) fn only_tells(&self) -> bool {
+        self.next.is_none() && self.others.first() == Some(&Other::Push)
+    }
+
     pub(super) fn with(self, pr: Option<PrLine>, view: &GitView) -> Self {
         let head = view.snapshot.head.as_deref();
         let Some(pr) = pr.filter(|pr| pr.is_about(head)) else {

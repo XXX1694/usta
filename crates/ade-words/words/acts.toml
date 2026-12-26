@@ -28,7 +28,7 @@ ru = "Открыть PR"
 
 [merge]
 en = "Merge"
-ru = "Слить"
+ru = "Влить"
 
 [merging]
 en = "Merging"
@@ -36,7 +36,7 @@ ru = "Идёт слияние"
 
 [merged]
 en = "Merged"
-ru = "Слито"
+ru = "Влито"
 
 [get_them]
 en = "Get them"
