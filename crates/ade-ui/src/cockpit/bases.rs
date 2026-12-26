@@ -6,8 +6,8 @@ use ade_core::{Base, Lack, ProjectId};
 use ade_host::bases::OwnBases;
 use ade_project::Approvals;
 use ade_services::{Found, Given, Trouble as WhyNot};
-use ade_words as say;
-use gpui_kit::{AppContext as _, Context};
+use ade_words::{self as say, figures};
+use gpui_kit::{App, AppContext as _, Context, Task};
 
 use super::{Cockpit, Trouble};
 use crate::closed::Part;
@@ -26,8 +26,24 @@ fn why_not(trouble: &WhyNot) -> String {
         WhyNot::ServiceSleeps { service } => say::bases::service_sleeps(service),
         WhyNot::Strange { name } => say::bases::strange(name),
         WhyNot::IsAnother { variable } => say::bases::is_another(variable),
+        WhyNot::IsUnread { variable } => say::bases::is_unread(variable),
+        WhyNot::ListIsUnread => say::bases::list_is_unread().to_owned(),
+        WhyNot::IsTooBig { name, size, most } => {
+            say::bases::is_too_big(name, figures::disk(*size), figures::disk(*most))
+        }
         WhyNot::Said { name, why } => say::bases::was_not_made(name, why),
     }
+}
+
+fn keeps_what_it_had(given: &Given) -> bool {
+    let has_one = !given.names.is_empty() || !given.files.is_empty();
+    let changes_nothing = |trouble: &WhyNot| {
+        matches!(
+            trouble,
+            WhyNot::ListIsUnread | WhyNot::Docker(_) | WhyNot::ServiceSleeps { .. }
+        )
+    };
+    has_one && given.troubles.iter().all(changes_nothing)
 }
 
 impl Cockpit {
@@ -47,6 +63,14 @@ impl Cockpit {
     pub fn base_of_the_copy(&self, copy: &Path) -> Option<&str> {
         let given = self.shelf.given.get(copy)?;
         given.names.first().map(String::as_str)
+    }
+
+    pub fn names_the_given_bases(&self, project: ProjectId, cx: &App) -> Task<Vec<String>> {
+        let yard = self.yard(project);
+        cx.background_spawn(async move {
+            let named = yard.map(|yard| yard.names_the_given_bases());
+            named.unwrap_or_default()
+        })
     }
 
     pub fn looks_for_bases(&mut self, project: ProjectId, cx: &mut Context<Self>) {
@@ -100,7 +124,10 @@ impl Cockpit {
             let why: Vec<String> = given.troubles.iter().map(why_not).collect();
             let trouble = Trouble::new(
                 format!("base-{}", copy.display()),
-                say::bases::no_own_base(),
+                match keeps_what_it_had(&given) {
+                    true => say::bases::was_left_as_it_is(),
+                    false => say::bases::no_own_base(),
+                },
                 say::bases::common_is_safe(why.join(" ")),
             );
             self.report(trouble, cx);
@@ -134,7 +161,8 @@ impl Cockpit {
             this.update(cx, |this, cx| {
                 for (copy, mut given) in known {
                     if !this.shelf.given.contains_key(&copy) {
-                        given.troubles.clear();
+                        let is_unread = |why: &WhyNot| matches!(why, WhyNot::IsUnread { .. });
+                        given.troubles.retain(is_unread);
                         this.is_given(&copy, given, cx);
                     }
                 }
@@ -163,6 +191,15 @@ mod tests {
             WhyNot::Strange { name: name() },
             WhyNot::IsAnother {
                 variable: "DATABASE_URL".to_owned(),
+            },
+            WhyNot::IsUnread {
+                variable: "DATABASE_URL".to_owned(),
+            },
+            WhyNot::ListIsUnread,
+            WhyNot::IsTooBig {
+                name: name(),
+                size: 700 * 1024 * 1024,
+                most: 500 * 1024 * 1024,
             },
             WhyNot::Said {
                 name: name(),

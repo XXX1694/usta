@@ -711,3 +711,5 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 - Signs nobody can see and long gaps in such a command are shown: `⟨U+202E⟩`, `⟨␣×500⟩`.
 - Changes of a folder whose git is closed hold the notice alone, at the top: no "No changes yet", which would not be true.
 - The question is the usual dialog and not the card inside the panel that Polina drew.
+- The three facts stand in the box of the comment, above its field, one line each, with the sign in front. Nothing jumps: their room is kept while they are read.
+- The switch Files / Messages is there from the second message on.

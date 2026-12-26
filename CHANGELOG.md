@@ -53,10 +53,11 @@
 - Continue separately, in the menu of a message: a new session with the same conversation up to there, in the same folder or in a worktree of its own. The first one stays as it is.
 - An active goal has a way back to the files as they were before it.
 
-#### Pull requests
+#### Changes and pull requests
 
-- Let Claude fix the checks: a failed one goes to it with its log, up to three times, and you see which try it is. It stops by itself at the same error twice or when nothing was committed, and waits while you work in the session or your plan rests.
+- A click on a line of Changes tells why it is there: your message, what the agent said before the edit and the checks after it. Each of the three leads to its place in the chat. What came from a command, from you or from another session is told so.
 - Changes can stand by messages instead of files: each message with the lines it brought.
+- Let Claude fix the checks: a failed one goes to it with its log, up to three times, and you see which try it is. It stops by itself at the same error twice or when nothing was committed, and waits while you work in the session or your plan rests.
 
 #### Asked first
 

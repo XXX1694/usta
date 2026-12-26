@@ -16,7 +16,9 @@ impl Pointing {
     fn told(&self) -> (&'static str, Option<SharedString>) {
         match (&self.trouble, &self.sketch) {
             (Some(why), _) => (say::point::screen_was_not_read(), Some(why.clone())),
+            (None, _) if self.is_taking() => (say::point::taking_the_element(), None),
             (None, None) => (say::point::reading_the_screen(), None),
+            (None, Some(_)) if self.has_moved => (say::point::screen_has_moved(), None),
             (None, Some(_)) => (say::point::click_what_you_mean(), None),
         }
     }

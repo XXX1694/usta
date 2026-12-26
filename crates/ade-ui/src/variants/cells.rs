@@ -159,7 +159,8 @@ pub(super) fn picture(
                 true => img(file.clone()),
                 false => img(SharedString::from(file.to_string_lossy().into_owned())),
             };
-            let shown = shown.size_full().object_fit(ObjectFit::Cover);
+            let shown = shown.size_full().rounded(radius::LG);
+            let shown = shown.object_fit(ObjectFit::Cover);
             let all = VariantsPage::pictures(group);
             let shown = div().size_full().child(shown);
             let id = ids::variant_picture_comes(no);
@@ -250,7 +251,8 @@ pub(super) fn size(
         Some(size) => {
             let files = usize::try_from(size.files).unwrap_or_default();
             h_flex()
-                .gap(space::S3)
+                .flex_wrap()
+                .gap_x(space::S3)
                 .child(said_in(cx.theme().foreground, say::count::files(files)))
                 .child(diff_stat(size.added, size.removed, true, cx))
                 .into_any_element()

@@ -19,6 +19,7 @@ const LOOKS_EVERY: Duration = Duration::from_millis(700);
 const COVER: [u8; 3] = [128, 128, 128];
 const TYPED: &str = "hunter2";
 const REFUSES: &str = "No thanks";
+const OFFLINE: &str = "No internet";
 const SHOTS: &str = "USTA_SHOTS";
 const PAGE: &str = "<!doctype html><meta charset=utf-8><meta name=viewport \
     content='width=device-width, initial-scale=1'><title>Ferry</title><style>\
@@ -149,15 +150,49 @@ fn the_password_is_nowhere(platform: &str, device: &mut dyn Device, live: &Live)
     }
 }
 
+fn a_still_screen_is_read_the_same_twice(platform: &str, device: &mut dyn Device) {
+    let first = sketched_with(device, "Pay now");
+    let mut took = Vec::new();
+    for _ in 0..5 {
+        let begun = Instant::now();
+        let later = device.sketch().unwrap();
+        took.push(begun.elapsed().as_millis());
+        let (at, _) = called(&first, "Pay now").unwrap();
+        let again = first.stands_still_in(&later, at);
+        assert!(again.is_some(), "{platform}: {first:?}\n{later:?}");
+        assert_eq!(later.part(again.unwrap()).unwrap().name, "Pay now");
+    }
+    println!("{platform}: read again in {took:?} ms");
+}
+
+fn comes_in(device: &mut dyn Device, address: &str) {
+    let is_offline = |device: &mut dyn Device| {
+        let sketch = device.sketch();
+        sketch.is_ok_and(|sketch| called(&sketch, OFFLINE).is_some())
+    };
+    sleep(LOOKS_EVERY);
+    for _ in 0..12 {
+        if !is_offline(device) {
+            break;
+        }
+        println!("the browser has no network yet");
+        sleep(Duration::from_secs(5));
+        device.open(address).unwrap();
+        sleep(Duration::from_secs(2));
+    }
+    sketched_with(device, "Pay now");
+}
+
 fn drive(platform: &str, device: &mut dyn Device, address: &str) {
     device.open(address).unwrap();
     let live = device.live().unwrap();
     live.pace(Pace::Full);
     println!("{platform}: {:?}", live.status().borrow().source);
-    sketched_with(device, "Pay now");
+    comes_in(device, address);
     sleep(Duration::from_secs(3));
     a_button_is_where_it_is_seen(platform, device, &live, ("Pay now", [200, 30, 30]));
     the_password_is_nowhere(platform, device, &live);
+    a_still_screen_is_read_the_same_twice(platform, device);
     let begun = Instant::now();
     let sketch = device.sketch().unwrap();
     let took = begun.elapsed();

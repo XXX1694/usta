@@ -105,7 +105,7 @@ pub use apart::PanelWanted;
 pub use at_work::GitWork;
 pub use away::Absence;
 pub use back::{BackStands, NoPoint, hour};
-pub use before::{Comparison, Judged};
+pub use before::{Comparison, Judged, LookAt, Unseen};
 pub use broke::{Hunt, Hunted};
 pub use choices::Choices;
 pub use collisions::{Between, Both, Collision, Ground as Collides};

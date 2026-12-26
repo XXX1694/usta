@@ -1,3 +1,4 @@
+mod ground;
 mod news;
 
 use std::path::PathBuf;
@@ -7,8 +8,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use ade_core::broke::{Answer, Next, Search, Verdict, told_by, turns_between};
 use ade_core::{Checkpoint, Ended, SessionId};
 use ade_git::{Apart, Checkpoints, GitError, Stand, is_private};
-use ade_project::gates::{self, Fault};
+use ade_project::gates::{self, Fault, is_made_anew};
 use ade_project::{Check, Gates};
+use ade_services::{Env, Met, bases_met_in, env_of_a_copy};
 use chrono::{DateTime, Utc};
 use tokio::sync::{mpsc::UnboundedSender, watch};
 use tokio::task::spawn_blocking;
@@ -35,6 +37,7 @@ pub struct Quest {
 pub struct Survey {
     pub states: Vec<Vec<Checkpoint>>,
     pub about_runs: usize,
+    pub bases: Vec<Met>,
 }
 
 struct Seeking {
@@ -43,12 +46,15 @@ struct Seeking {
     stands: Vec<Stand>,
     search: Search,
     apart: Arc<Apart>,
+    env: Env,
+    bases: Vec<Met>,
     laid: usize,
     unknown: Vec<(usize, NotChecked)>,
 }
 
 enum Way {
     Stopped,
+    BaseNotKnown,
     Lost(GitError),
 }
 
@@ -76,7 +82,7 @@ impl Quest {
 
     fn search(&self, stands: &[Stand]) -> Search {
         let told = told_by(&points_of(stands), &self.records);
-        Search::among(stands.len()).told(told.passed, told.failed)
+        Search::among(stands.len()).told(told)
     }
 
     pub fn survey(&self) -> Result<Survey, GitError> {
@@ -84,7 +90,13 @@ impl Quest {
         Ok(Survey {
             about_runs: self.search(&stands).about_runs(),
             states: points_of(&stands),
+            bases: self.bases(),
         })
+    }
+
+    fn bases(&self) -> Vec<Met> {
+        let env = env_of_a_copy(&self.folder).unwrap_or_default();
+        bases_met_in(&self.folder, &env)
     }
 
     fn symptom(&self) -> Fault {
@@ -100,6 +112,7 @@ impl Quest {
         let finding = match self.goes(&mut stop, &is_over, &tell).await {
             Ok(finding) => finding,
             Err(Way::Stopped) => Finding::Stopped,
+            Err(Way::BaseNotKnown) => Finding::BaseNotKnown,
             Err(Way::Lost(error)) => Finding::Trouble(error.to_string()),
         };
         let let_go = move || kept.and_then(|kept| kept.lets_the_stands_go());
@@ -119,6 +132,7 @@ impl Quest {
         let begins = move || Seeking::begins(quest, &over);
         let mut seeking = within(stop, is_over, begins).await??;
         let found = seeking.seeks(stop, is_over, tell).await;
+        ground::clears_containers(&seeking.quest.shell, &seeking.apart, &seeking.env).await;
         let clears = move || seeking.clears();
         let _ = spawn_blocking(clears).await;
         found
@@ -151,19 +165,23 @@ async fn within<T: Send + 'static>(
 }
 
 impl Seeking {
-    fn begins(quest: Quest, is_over: &AtomicBool) -> Result<Self, GitError> {
+    fn begins(quest: Quest, is_over: &AtomicBool) -> Result<Self, Way> {
+        let given = env_of_a_copy(&quest.folder).map_err(|_| Way::BaseNotKnown)?;
         let kept = quest.kept()?;
         let stands = kept.holds_the_stands()?;
         let Some(now) = stands.last() else {
-            return Err(GitError::InvalidName(quest.session.to_string()));
+            return Err(GitError::InvalidName(quest.session.to_string()).into());
         };
-        let apart = Apart::begin(&kept, &quest.folder, &quest.home)?;
+        let mut apart = Apart::begin(&kept, &quest.folder, &quest.home)?;
+        let env = ground::env_in(&apart, given);
         apart.lays(now)?;
         apart.brings(now, is_over)?;
         Ok(Self {
             search: quest.search(&stands),
             laid: stands.len() - 1,
             apart: Arc::new(apart),
+            env,
+            bases: quest.bases(),
             unknown: Vec::new(),
             quest,
             kept,
@@ -180,6 +198,7 @@ impl Seeking {
         let _ = tell.send(BrokeNews::Stands(Survey {
             about_runs: self.search.about_runs(),
             states: points_of(&self.stands),
+            bases: self.bases.clone(),
         }));
         loop {
             let at = match self.search.step() {
@@ -209,7 +228,7 @@ impl Seeking {
         };
         let folder = self.apart.folder().to_path_buf();
         let report = tokio::select! {
-            report = gates::run(&self.quest.shell, &folder, &[], &plan, |_| {}) => report,
+            report = gates::run(&self.quest.shell, &folder, &self.env, &plan, |_| {}) => report,
             () = stopped(stop) => return Err(Way::Stopped),
         };
         let Some(checked) = report.checked.first() else {
@@ -238,6 +257,10 @@ impl Seeking {
             let name = name.trim_end_matches('/');
             is_private(name) || is_named_in(output, name)
         });
+        let skipped = self.apart.skipped().iter();
+        lacks.extend(skipped.filter(|name| !is_made_anew(name)).cloned());
+        lacks.sort_unstable();
+        lacks.dedup();
         lacks
     }
 
@@ -247,6 +270,7 @@ impl Seeking {
             Verdict::Always { since } => return Ok(Finding::Always { since }),
             Verdict::Unsteady { at } => return Ok(Finding::Unsteady { at }),
             Verdict::PassesApart => return Ok(Finding::PassesApart),
+            Verdict::FailsApart => return Ok(Finding::FailsApart),
             Verdict::Unknown => return Ok(Finding::NotChecked(self.unknown.clone())),
         };
         let trees = (

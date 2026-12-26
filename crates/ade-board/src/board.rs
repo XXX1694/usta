@@ -11,13 +11,14 @@ use tokio::sync::watch;
 
 use crate::crew::{self, Group, grouped};
 use crate::limit::Limit;
+use crate::looks::screens::ahead;
 use crate::outcome::Done;
 use crate::patience::Patience;
 use crate::report;
 use crate::room::Room;
 use crate::scenario::Scenario;
 use crate::seat::{Seats, Stop};
-use crate::state::{BoardState, LaneIs, LaneState, RunIs, RunState, StepState};
+use crate::state::{BoardState, LaneIs, LaneState, RunIs, RunState};
 use crate::variant::{Place, Variant, lane_name};
 use crate::{differences, words};
 
@@ -301,7 +302,7 @@ impl Shared {
                 device: place.device.clone(),
                 platform: place.platform.word().to_owned(),
                 variant: variant.words(),
-                steps: vec![StepState::default(); steps.len()],
+                steps: ahead(steps, self.keeps_looks()),
                 ..LaneState::default()
             })
             .collect();

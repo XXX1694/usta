@@ -16,7 +16,7 @@ pub use told::{Edited, Told, is_the_file, told};
 pub enum Source {
     Before,
     Edit { event: EventId, turn: Option<usize> },
-    Meanwhile { turn: Option<usize> },
+    Meanwhile { turn: Option<usize>, by_hand: bool },
     Person { turn: Option<usize> },
     NotKnown,
 }
@@ -25,6 +25,7 @@ pub enum Source {
 pub struct Step {
     pub turn: Option<usize>,
     pub hand: Hand,
+    pub by_hand: bool,
     pub edits: Vec<Patch>,
     pub text: Option<String>,
 }
@@ -46,9 +47,9 @@ impl Source {
 
     pub fn turn(self) -> Option<usize> {
         match self {
-            Source::Edit { turn, .. } | Source::Meanwhile { turn } | Source::Person { turn } => {
-                turn
-            }
+            Source::Edit { turn, .. }
+            | Source::Meanwhile { turn, .. }
+            | Source::Person { turn } => turn,
             Source::Before | Source::NotKnown => None,
         }
     }

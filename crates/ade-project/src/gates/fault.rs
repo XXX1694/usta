@@ -43,6 +43,28 @@ const DOES_NOT_BUILD: [&str; 38] = [
     "ld: symbol(s) not found",
 ];
 
+const MADE_ANEW: [&str; 14] = [
+    "target",
+    "build",
+    "dist",
+    "out",
+    "coverage",
+    ".next",
+    ".nuxt",
+    ".turbo",
+    ".gradle",
+    ".dart_tool",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    "DerivedData",
+];
+
+pub fn is_made_anew(path: &str) -> bool {
+    let name = path.trim_end_matches('/').rsplit('/').next();
+    name.is_some_and(|name| MADE_ANEW.contains(&name))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
     NotStarted,

@@ -4,6 +4,7 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use super::paths::Paths;
 use crate::error::GitError;
 use crate::include::leads_out;
 use crate::run::Git;
@@ -16,12 +17,20 @@ pub(super) struct Bringing<'a> {
     pub(super) home: &'a Path,
     pub(super) room: u64,
     pub(super) stop: &'a AtomicBool,
+    pub(super) is_short: bool,
+    pub(super) paths: &'a Paths,
+}
+
+#[derive(Default)]
+pub(super) struct Brought {
+    pub(super) names: Vec<String>,
+    pub(super) skipped: Vec<String>,
 }
 
 impl Bringing<'_> {
-    pub(super) fn brings(&mut self, names: &[String]) -> Result<Vec<String>, GitError> {
+    pub(super) fn brings(&mut self, names: &[String]) -> Result<Brought, GitError> {
         let others = self.others()?;
-        let mut brought = Vec::new();
+        let mut brought = Brought::default();
         for name in names {
             if self.stop.load(Ordering::Relaxed) {
                 break;
@@ -42,8 +51,17 @@ impl Bringing<'_> {
             if let Some(above) = to.parent() {
                 fs::create_dir_all(above)?;
             }
+            self.is_short = false;
             if self.copies(&from, &to, &about).is_ok() {
-                brought.push(name.clone());
+                if about.is_file() {
+                    self.is_short |= self.paths.change(&to).is_err();
+                }
+                brought.names.push(name.clone());
+            } else {
+                self.is_short = true;
+            }
+            if self.is_short {
+                brought.skipped.push(name.clone());
             }
         }
         Ok(brought)
@@ -73,7 +91,11 @@ impl Bringing<'_> {
         if about.is_dir() {
             return self.copies_all_in(from, to, about);
         }
-        if !about.is_file() || about.len() > self.room {
+        if !about.is_file() {
+            return Ok(());
+        }
+        if about.len() > self.room {
+            self.is_short = true;
             return Ok(());
         }
         self.room -= about.len();
@@ -102,7 +124,9 @@ impl Bringing<'_> {
             if copied.is_err() && self.stop.load(Ordering::Relaxed) {
                 return copied;
             }
+            self.is_short |= copied.is_err();
         }
+        self.paths.change_a_python(to);
         fs::set_permissions(to, about.permissions())
     }
 }

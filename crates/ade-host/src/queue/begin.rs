@@ -66,7 +66,8 @@ impl Ground {
                 let (Some(slot), Some(branch)) = (before.slot, before.branch.as_deref()) else {
                     return self.is_the_folder_of(before);
                 };
-                self.yard.reclaims(slot, &self.session.to_string(), branch)
+                let (own, after) = (self.session.to_string(), before.id.to_string());
+                self.yard.reclaims(slot, (&own, Some(&after)), branch)
             }
             (TaskPlace::SameCopy(_), None) => {
                 return Err(QueueReason::FolderGone);

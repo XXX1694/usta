@@ -1,43 +1,34 @@
 use std::path::Path;
 use std::time::Duration;
 
-use ade_core::{Engine, Lack};
+use ade_core::{Base, Engine, Lack};
 
 use super::Trouble;
+use super::record::Own;
 use crate::container::Container;
 use crate::docker::{Docker, first_complaint};
 
 const PATIENCE: Duration = Duration::from_secs(180);
+pub(crate) const LARGEST: u64 = 500 * 1024 * 1024;
+const BOUNDED: &str = include_str!("bounded.sh");
 const POSTGRES: &str = include_str!("postgres.sh");
 const MYSQL: &str = include_str!("mysql.sh");
 const CALLED: &str = "usta";
-const OURS: &str = "ours";
+const LOOK: &str = "look";
+const MAKE: &str = "make";
+const DROP: &str = "drop";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Verb {
-    Make,
-    Keep,
-    Drop,
+pub(crate) struct Look {
+    pub(crate) stands: bool,
+    pub(crate) size: u64,
 }
 
-impl Verb {
-    fn word(self) -> &'static str {
-        match self {
-            Verb::Make => "make",
-            Verb::Keep => "keep",
-            Verb::Drop => "drop",
-        }
-    }
-}
-
-pub(crate) struct Wish<'a> {
-    pub(crate) verb: Verb,
-    pub(crate) engine: Engine,
-    pub(crate) service: &'a str,
-    pub(crate) base: &'a str,
-    pub(crate) own: &'a str,
-    pub(crate) who: &'a str,
-    pub(crate) is_ours: bool,
+pub(crate) struct Server<'a> {
+    docker: &'a Docker,
+    container: String,
+    script: &'static str,
+    base: &'a str,
+    own: &'a str,
 }
 
 fn told(lack: Lack, name: &str) -> Trouble {
@@ -63,41 +54,85 @@ fn stands(containers: Vec<Container>, root: &Path, service: &str) -> Option<Cont
     })
 }
 
-pub(crate) fn asks(docker: &Docker, root: &Path, wish: &Wish<'_>) -> Result<(), Trouble> {
-    let containers = docker.containers().map_err(|lack| told(lack, wish.own))?;
-    let Some(container) = stands(containers, root, wish.service) else {
-        return Err(Trouble::ServiceSleeps {
-            service: wish.service.to_owned(),
-        });
+fn seen(line: &str) -> Option<Look> {
+    let (state, size) = line.split_once(' ')?;
+    let stands = match state {
+        "stands" => true,
+        "free" => false,
+        _ => return None,
     };
-    let script = match wish.engine {
-        Engine::Postgres => POSTGRES,
-        Engine::Mysql => MYSQL,
-    };
-    let ours = if wish.is_ours { OURS } else { "" };
-    let words = [
-        "exec",
-        &container.id,
-        "sh",
-        "-c",
-        script,
-        CALLED,
-        wish.verb.word(),
-        wish.base,
-        wish.own,
-        wish.who,
-        ours,
-    ];
-    let answer = docker.program().asked(&words, PATIENCE);
-    let answer = answer.map_err(|lack| told(lack, wish.own))?.text();
-    match answer.lines().last().map(str::trim) {
-        Some("made" | "kept" | "empty" | "gone") => Ok(()),
-        Some("strange") => Err(Trouble::Strange {
-            name: wish.own.to_owned(),
-        }),
-        _ => Err(Trouble::Said {
-            name: wish.own.to_owned(),
-            why: answer,
-        }),
+    let size = size.trim().parse().ok()?;
+    Some(Look { stands, size })
+}
+
+impl<'a> Server<'a> {
+    pub(crate) fn finds(docker: &'a Docker, root: &Path, own: &'a Own) -> Result<Self, Trouble> {
+        let (engine, service, base) = match &own.base {
+            Base::Server {
+                engine,
+                service,
+                name,
+                ..
+            } => (*engine, service, name),
+            Base::File { path } => {
+                return Err(Trouble::Strange { name: path.clone() });
+            }
+        };
+        let containers = docker.containers().map_err(|lack| told(lack, &own.name))?;
+        let Some(container) = stands(containers, root, service) else {
+            return Err(Trouble::ServiceSleeps {
+                service: service.clone(),
+            });
+        };
+        Ok(Self {
+            docker,
+            container: container.id,
+            script: match engine {
+                Engine::Postgres => POSTGRES,
+                Engine::Mysql => MYSQL,
+            },
+            base,
+            own: &own.name,
+        })
+    }
+
+    fn asks<T>(
+        &self,
+        verb: &str,
+        who: &str,
+        read: impl FnOnce(&str) -> Option<T>,
+    ) -> Result<T, Trouble> {
+        let words = [
+            "exec",
+            &self.container,
+            "sh",
+            "-c",
+            BOUNDED,
+            CALLED,
+            self.script,
+            verb,
+            self.base,
+            self.own,
+            who,
+        ];
+        let answer = self.docker.program().asked(&words, PATIENCE);
+        let answer = answer.map_err(|lack| told(lack, self.own))?.text();
+        let last = answer.lines().last().unwrap_or_default().trim();
+        read(last).ok_or_else(|| Trouble::Said {
+            name: self.own.to_owned(),
+            why: answer.clone(),
+        })
+    }
+
+    pub(crate) fn looks(&self) -> Result<Look, Trouble> {
+        self.asks(LOOK, "", seen)
+    }
+
+    pub(crate) fn makes(&self, who: &str) -> Result<(), Trouble> {
+        self.asks(MAKE, who, |last| (last == "made").then_some(()))
+    }
+
+    pub(crate) fn drops(&self) -> Result<(), Trouble> {
+        self.asks(DROP, "", |last| (last == "gone").then_some(()))
     }
 }

@@ -17,6 +17,7 @@ pub enum Verdict {
     Always { since: usize },
     Unsteady { at: usize },
     PassesApart,
+    FailsApart,
     Unknown,
 }
 
@@ -29,6 +30,7 @@ pub enum Next {
 #[derive(Clone, Debug)]
 pub struct Search {
     answers: Vec<Vec<Answer>>,
+    told: Vec<Option<bool>>,
     passed: Option<usize>,
     failed: Option<usize>,
     last: Option<usize>,
@@ -38,6 +40,7 @@ impl Search {
     pub fn among(states: usize) -> Self {
         Self {
             answers: vec![Vec::new(); states.max(1)],
+            told: vec![None; states.max(1)],
             passed: None,
             failed: None,
             last: None,
@@ -45,13 +48,19 @@ impl Search {
     }
 
     #[must_use]
-    pub fn told(mut self, passed: Option<usize>, failed: Option<usize>) -> Self {
+    pub fn told(mut self, told: Vec<Option<bool>>) -> Self {
+        if told.len() != self.answers.len() {
+            return self;
+        }
+        self.told = told;
         let now = self.now();
-        self.passed = passed.filter(|at| *at < now);
-        self.failed = failed.filter(|at| *at < now && Some(*at) > self.passed);
-        let all = depth(now, true);
+        let is = |at: &usize, wanted| self.told[*at] == Some(wanted);
+        let passed = (0..now).rfind(|at| is(at, true));
+        let after = passed.map_or(0, |at| at + 1);
+        self.failed = (after..now).find(|at| is(at, false));
         let between = |at: usize| self.failed.unwrap_or(now) - at - 1;
-        self.passed = self.passed.filter(|at| depth(between(*at), true) < all);
+        let all = depth(now, true);
+        self.passed = passed.filter(|at| depth(between(*at), true) < all);
         self
     }
 
@@ -134,6 +143,9 @@ impl Search {
                 return Next::Run(last);
             }
         }
+        if let Some(verdict) = self.contradicts_the_talk() {
+            return Next::Over(verdict);
+        }
         let good = self.good();
         let Some(bad) = self.bad(good) else {
             return Next::Over(match self.has(self.now(), Answer::Passed) {
@@ -148,11 +160,28 @@ impl Search {
         if self.is_untried(bad) {
             return Next::Run(bad);
         }
+        if let Some(at) = self.green_in_the_talk_after(good) {
+            return Next::Run(at);
+        }
         match good {
             None => Next::Over(Verdict::Always { since: bad }),
             Some(good) if self.is_untried(good) => Next::Run(good),
             Some(good) => self.makes_sure(good, bad),
         }
+    }
+
+    fn contradicts_the_talk(&self) -> Option<Verdict> {
+        let mut told = self.told.iter().enumerate();
+        told.find_map(|(at, told)| match told {
+            Some(true) if self.has(at, Answer::Failed) => Some(Verdict::FailsApart),
+            Some(false) if self.has(at, Answer::Passed) => Some(Verdict::PassesApart),
+            _ => None,
+        })
+    }
+
+    fn green_in_the_talk_after(&self, good: Option<usize>) -> Option<usize> {
+        let last = self.told.iter().rposition(|told| *told == Some(true))?;
+        (Some(last) > good && self.is_untried(last)).then_some(last)
     }
 
     fn open_between(&self, good: Option<usize>, bad: usize) -> Vec<usize> {

@@ -99,7 +99,7 @@ fn a_copy_shows_every_state_and_the_folder_of_the_person_stays_as_it_was() {
     let stands = two_turns(&repo);
     let before = whole(&repo);
     let home = repo.base.join("apart");
-    let apart = Apart::begin(&kept(&repo.root), &repo.path("app"), &home).unwrap();
+    let mut apart = Apart::begin(&kept(&repo.root), &repo.path("app"), &home).unwrap();
     let place = apart.place().to_path_buf();
     let work = apart.folder().parent().unwrap().to_path_buf();
     let read = |name: &str| fs::read_to_string(work.join(name)).ok();
@@ -158,13 +158,82 @@ fn a_link_into_the_project_leads_into_the_copy_and_what_is_gone_is_named() {
     let stands = two_turns(&repo);
     fs::remove_file(repo.path(".env.local")).unwrap();
     let home = repo.base.join("apart");
-    let apart = Apart::begin(&kept(&repo.root), &repo.root, &home).unwrap();
+    let mut apart = Apart::begin(&kept(&repo.root), &repo.root, &home).unwrap();
     let now = kept(&repo.root).holds_the_stands().unwrap().pop().unwrap();
     apart.lays(&now).unwrap();
     apart.brings(&now, &AtomicBool::new(false)).unwrap();
     let leads = fs::read_link(apart.folder().join("node_modules/shop")).unwrap();
     assert_eq!(leads, apart.folder().join("app/src"));
     assert_eq!(apart.lacks(&stands[0]), [".env.local", "link"]);
+    assert!(apart.skipped().is_empty(), "a link is lacking, not short");
+}
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn what_there_is_no_room_for_without_clones_is_named() {
+    let repo = a_shop();
+    repo.write(".gitignore", "node_modules/\ndata/\n");
+    repo.write("data/small.json", "{}\n");
+    let large = fs::File::create(repo.path("data/large.bin")).unwrap();
+    large.set_len(201 << 20).unwrap();
+    two_turns(&repo);
+    let home = repo.base.join("apart");
+    let mut apart = Apart::begin(&kept(&repo.root), &repo.root, &home).unwrap();
+    let now = kept(&repo.root).holds_the_stands().unwrap().pop().unwrap();
+    apart.lays(&now).unwrap();
+    apart.brings(&now, &AtomicBool::new(false)).unwrap();
+    assert!(apart.folder().join("data/small.json").exists());
+    assert!(!apart.folder().join("data/large.bin").exists());
+    assert_eq!(apart.skipped(), ["data/"]);
+}
+
+#[test]
+fn a_python_of_the_project_works_on_the_files_of_the_copy() {
+    let repo = a_shop();
+    repo.write(".gitignore", ".venv/\n");
+    let root = repo.root.display().to_string();
+    let packages = ".venv/lib/python3.12/site-packages";
+    let named = [
+        (
+            ".venv/pyvenv.cfg".to_owned(),
+            format!("command = python -m venv {root}/.venv\n"),
+        ),
+        (
+            ".venv/bin/pytest".to_owned(),
+            format!("#!{root}/.venv/bin/python\nrun()\n"),
+        ),
+        (format!("{packages}/shop.pth"), format!("{root}/app/src\n")),
+        (
+            format!("{packages}/__editable___shop.py"),
+            format!("MAP = {{'shop': '{root}/app'}}\n"),
+        ),
+    ];
+    for (name, text) in &named {
+        repo.write(name, text);
+    }
+    let foreign = format!("{packages}/other.py");
+    repo.write(&foreign, &format!("# {root}\n"));
+    two_turns(&repo);
+    let before = whole(&repo);
+    let home = repo.base.join("apart");
+    let mut apart = Apart::begin(&kept(&repo.root), &repo.root, &home).unwrap();
+    let now = kept(&repo.root).holds_the_stands().unwrap().pop().unwrap();
+    apart.lays(&now).unwrap();
+    apart.brings(&now, &AtomicBool::new(false)).unwrap();
+    let work = apart.folder().display().to_string();
+    for (name, text) in &named {
+        let here = fs::read_to_string(apart.folder().join(name)).unwrap();
+        assert_eq!(here, text.replace(&root, &work), "{name}");
+    }
+    let same = fs::read_to_string(apart.folder().join(&foreign)).unwrap();
+    assert_eq!(
+        same,
+        format!("# {root}\n"),
+        "only what leads there is changed"
+    );
+    drop(apart);
+    kept(&repo.root).lets_the_stands_go().unwrap();
+    assert_eq!(whole(&repo), before);
 }
 
 #[test]

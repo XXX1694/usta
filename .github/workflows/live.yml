@@ -14,7 +14,7 @@ concurrency:
 jobs:
   pointed-mac:
     name: page and simulator
-    if: startsWith(github.ref, 'refs/heads/live/point') || startsWith(github.ref, 'refs/heads/live/before')
+    if: (startsWith(github.ref, 'refs/heads/live/point') || startsWith(github.ref, 'refs/heads/live/before')) && !endsWith(github.ref, '-android')
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -36,9 +36,12 @@ jobs:
 
       - name: What drives a simulator
         run: |
-          brew tap cameroncooke/axe
-          brew trust cameroncooke/axe
-          brew install axe
+          brew install cameroncooke/axe/axe || {
+            echo "::warning::what Usta tells the person to type does not install axe"
+            brew tap cameroncooke/axe
+            brew trust cameroncooke/axe
+            brew install axe
+          }
           axe --version
           xcrun simctl list devices available | grep iPhone | head
 
@@ -46,12 +49,15 @@ jobs:
         run: cargo test -p ade-devices --test pointing_live --locked -- web --ignored
 
       - name: A page in the simulator
+        if: ${{ !cancelled() }}
         run: cargo test -p ade-devices --test pointing_live --locked -- ios --ignored
 
       - name: Before and after, the page
+        if: ${{ !cancelled() }}
         run: cargo test -p ade-mcp --test looks_live --locked -- web --ignored
 
       - name: Before and after, the simulator
+        if: ${{ !cancelled() }}
         run: |
           udid=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone 17"))][0].udid')
           cargo test -p ade-mcp --test looks_live --locked -- ios "ios:$udid" --ignored
@@ -108,6 +114,8 @@ jobs:
             -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
           adb="$ANDROID_HOME/platform-tools/adb"
           timeout 600 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          "$adb" shell settings put global captive_portal_mode 0
+          timeout 180 "$adb" shell 'until dumpsys connectivity | grep -q "Active default network: [0-9]"; do sleep 2; done' || echo "::warning::the emulator has no network"
           "$adb" shell settings put global window_animation_scale 0
           "$adb" shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
           "$adb" shell am set-debug-app --persistent com.android.chrome || true
@@ -116,6 +124,7 @@ jobs:
         run: cargo test -p ade-devices --test pointing_live --locked -- android --ignored
 
       - name: Before and after, the emulator
+        if: ${{ !cancelled() }}
         run: cargo test -p ade-mcp --test looks_live --locked -- android android:emulator-5554 --ignored
 
       - name: What the emulator said

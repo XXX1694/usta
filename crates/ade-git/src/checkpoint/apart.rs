@@ -1,5 +1,6 @@
 mod bring;
 mod ends;
+mod paths;
 
 use std::fs::{self, File};
 use std::io::{ErrorKind, Write as _};
@@ -10,6 +11,7 @@ use ade_core::disk;
 
 use self::bring::Bringing;
 use self::ends::{ends_who_lives_in, removes};
+use self::paths::Paths;
 use super::shadow::{CONFIG, RAW, finished, quoted};
 use super::stands::Stand;
 use super::{Checkpoints, milliseconds};
@@ -32,6 +34,8 @@ pub struct Apart {
     folder: PathBuf,
     project: PathBuf,
     lock: PathBuf,
+    skipped: Vec<String>,
+    paths: Paths,
     _alive: File,
 }
 
@@ -50,6 +54,7 @@ impl Apart {
         let work = place.join("work");
         let project = kept.root.canonicalize()?;
         let within = within.canonicalize()?;
+        let paths = Paths::between(&project, &kept.common, &work);
         let inside = within.strip_prefix(&project).unwrap_or(Path::new(""));
         let apart = Self {
             folder: work.join(inside),
@@ -58,6 +63,8 @@ impl Apart {
             place,
             work,
             lock,
+            skipped: Vec::new(),
+            paths,
             _alive: alive,
         };
         disk::create_own_folder(&apart.work)?;
@@ -74,20 +81,23 @@ impl Apart {
         &self.place
     }
 
-    pub fn brings(&self, now: &Stand, stop: &AtomicBool) -> Result<(), GitError> {
+    pub fn brings(&mut self, now: &Stand, stop: &AtomicBool) -> Result<(), GitError> {
         let mut bringing = Bringing {
             project: &self.project,
             work: &self.work,
             home: self.place.parent().unwrap_or(&self.place),
             room: room_for_copies(&self.project, &self.work),
             stop,
+            is_short: false,
+            paths: &self.paths,
         };
         let brought = bringing.brings(&now.had)?;
         let exclude = self.layout.join(EXCLUDE);
         let mut exclude = File::options().append(true).open(exclude)?;
-        for name in brought {
-            writeln!(exclude, "{}", as_a_pattern(&name))?;
+        for name in &brought.names {
+            writeln!(exclude, "{}", as_a_pattern(name))?;
         }
+        self.skipped = brought.skipped;
         Ok(())
     }
 
@@ -103,6 +113,19 @@ impl Apart {
         }
         fs::create_dir_all(&self.folder)?;
         Ok(())
+    }
+
+    pub fn lead_here(&self, text: &str) -> String {
+        self.paths.lead_here(text)
+    }
+
+    pub fn name(&self) -> String {
+        let name = self.place.file_name().unwrap_or_default();
+        format!("usta-apart-{}", name.to_string_lossy())
+    }
+
+    pub fn skipped(&self) -> &[String] {
+        &self.skipped
     }
 
     pub fn lacks(&self, stand: &Stand) -> Vec<String> {

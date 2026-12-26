@@ -1,5 +1,6 @@
 use ade_core::{SessionId, TaskSession, Tone};
 use gpui_kit::assets::IconName;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Entity, Role, SharedString, TestSupportExt, div};
@@ -53,15 +54,15 @@ impl SessionView {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let comparison = self.cockpit.read(cx).looks_of(session)?;
-        let (words, is_settled) = line_of(comparison);
+        let told = line_of(comparison);
         let judging = self.judging_of(session.id, cx);
-        let judging = judging.filter(|_| !is_settled).cloned();
+        let judging = judging.filter(|_| told.can_open).cloned();
         let is_open = judging.is_some();
         if let Some(judging) = &judging {
             let yields = !self.has_nothing_to_say(cx);
             judging.update(cx, |judging, _| judging.yields(yields));
         }
-        let tone = match is_settled {
+        let tone = match told.is_good {
             true => Tone::Proven,
             false => Tone::Open,
         };
@@ -72,6 +73,9 @@ impl SessionView {
             false => IconName::ChevronRight,
         });
         let of = session.clone();
+        let mut name = vec![told.words.clone()];
+        name.extend(told.more.clone().into_iter().chain(told.hint.clone()));
+        let quiet = cx.theme().muted_foreground;
         let line = h_flex()
             .id(ids::looks_line(session.id))
             .w_full()
@@ -79,10 +83,18 @@ impl SessionView {
             .gap(space::S2)
             .type_body()
             .text_color(cx.theme().foreground)
-            .aria_label(words.clone())
+            .aria_label(name.join(". "))
             .children(inline)
-            .child(div().min_w_0().child(SharedString::from(words)))
-            .when(!is_settled, |line| {
+            .child(div().min_w_0().child(SharedString::from(told.words)))
+            .children(told.more.map(|more| {
+                let more = SharedString::from(more);
+                div().min_w_0().truncate().text_color(quiet).child(more)
+            }))
+            .when_some(told.hint, |line, hint| {
+                let hint = SharedString::from(hint);
+                line.tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+            })
+            .when(told.can_open, |line| {
                 line.cursor_pointer()
                     .role(Role::Button)
                     .aria_expanded(is_open)

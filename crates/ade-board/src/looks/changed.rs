@@ -1,10 +1,11 @@
 use image::RgbImage;
 
 use super::Rect;
+use super::shifted::{is_another_still, moved_by};
 
 const CELLS_ACROSS: u32 = 96;
 const SMALLEST_CELL: u32 = 4;
-const TONE: u8 = 10;
+pub(super) const TONE: u8 = 10;
 const SHARE_OF_A_CELL: f32 = 0.1;
 const REACH: u32 = 2;
 const MOST: usize = 12;
@@ -55,10 +56,14 @@ fn is_another(before: &RgbImage, after: &RgbImage, rect: Rect) -> bool {
                 .iter()
                 .zip(other)
                 .any(|(one, other)| one.abs_diff(other) > TONE);
-            others += u32::from(far);
+            others += usize::from(far);
         }
     }
-    let all = rect.width() * rect.height();
+    is_enough(others, rect)
+}
+
+pub(super) fn is_enough(others: usize, cell: Rect) -> bool {
+    let all = cell.width() * cell.height();
     others > 0 && others as f32 >= all as f32 * SHARE_OF_A_CELL
 }
 
@@ -154,7 +159,22 @@ pub fn changed(before: &RgbImage, after: &RgbImage, apart: &[Rect]) -> Vec<Rect>
             !apart.iter().any(|apart| apart.meets(rect)) && is_another(before, after, rect)
         })
         .collect();
-    let found = grouped(&grid, &mut marked).into_iter();
+    let first = marked.clone();
+    let mut found = Vec::new();
+    let mut still = vec![false; marked.len()];
+    for rough in grouped(&grid, &mut marked) {
+        let Some(shift) = moved_by(before, after, rough) else {
+            found.push(rough);
+            continue;
+        };
+        let inside = cells.iter().filter(|cell| rough.meets(grid.rect(**cell)));
+        for cell in inside.filter(|cell| first[grid.index(**cell)]) {
+            let is_another = is_another_still(before, after, grid.rect(*cell), shift);
+            still[grid.index(*cell)] = is_another;
+        }
+    }
+    found.extend(grouped(&grid, &mut still));
+    let found = found.into_iter();
     let found = found.map(|rough| exact(before, after, rough, &apart));
     let mut found = at_most(without_overlaps(found.collect()), MOST);
     found.sort_by_key(|rect| (rect.top, rect.left));

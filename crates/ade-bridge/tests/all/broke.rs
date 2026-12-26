@@ -17,22 +17,22 @@ use crate::checkpoints::repository;
 
 const LONG: Duration = Duration::from_secs(60);
 
-struct Talk {
-    folder: tempfile::TempDir,
-    home: tempfile::TempDir,
+pub struct Talk {
+    pub folder: tempfile::TempDir,
+    pub home: tempfile::TempDir,
     session: SessionId,
     points: Vec<Checkpoint>,
 }
 
-struct Heard {
-    finding: Finding,
+pub struct Heard {
+    pub finding: Finding,
     places: BTreeSet<usize>,
     most: usize,
     runs: usize,
 }
 
 impl Talk {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             folder: repository(),
             home: tempfile::tempdir().unwrap(),
@@ -41,11 +41,11 @@ impl Talk {
         }
     }
 
-    fn kept(&self) -> Checkpoints {
+    pub fn kept(&self) -> Checkpoints {
         Checkpoints::of(self.folder.path(), &self.session.to_string()).unwrap()
     }
 
-    fn write(&self, name: &str, text: &str) {
+    pub fn write(&self, name: &str, text: &str) {
         fs::write(self.folder.path().join(name), text).unwrap();
     }
 
@@ -56,7 +56,7 @@ impl Talk {
         self.kept().mark(Moment::After).unwrap();
     }
 
-    fn turns(&mut self, culprit: usize) {
+    pub fn turns(&mut self, culprit: usize) {
         for turn in 1..=16 {
             self.turn(&format!("Message {turn}"), |talk| {
                 talk.write("cart.rs", &format!("turn {turn}\n"));
@@ -68,11 +68,11 @@ impl Talk {
         }
     }
 
-    fn apart(&self) -> PathBuf {
+    pub fn apart(&self) -> PathBuf {
         self.home.path().join("apart")
     }
 
-    fn quest(&self, run: &str) -> Quest {
+    pub fn quest(&self, run: &str) -> Quest {
         Quest {
             session: self.session,
             folder: self.folder.path().to_path_buf(),
@@ -114,12 +114,12 @@ impl Talk {
         seen
     }
 
-    fn is_clear(&self) -> bool {
+    pub fn is_clear(&self) -> bool {
         fs::read_dir(self.apart()).is_ok_and(|mut left| left.next().is_none())
     }
 }
 
-async fn seek(quest: Quest) -> Heard {
+pub async fn seek(quest: Quest) -> Heard {
     let (tell, mut told) = mpsc::unbounded_channel();
     let (_go_on, stop) = watch::channel(false);
     let seeking = tokio::spawn(quest.seek(stop, tell));
@@ -144,7 +144,7 @@ async fn seek(quest: Quest) -> Heard {
     heard
 }
 
-fn culprit(heard: &Heard) -> &Culprit {
+pub fn culprit(heard: &Heard) -> &Culprit {
     match &heard.finding {
         Finding::Broke(culprit) => culprit,
         other => panic!("nobody was named: {other:?}"),

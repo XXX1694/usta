@@ -12,6 +12,8 @@ use image::{Rgb, RgbImage};
 use crate::cockpit::{Cockpit, Comparison};
 
 const STEP: &str = "Check: The last currency comes first";
+const NEXT: &str = "Check: The amount is in tenge";
+const RESTLESS: &str = "The screen never came to rest";
 const SCENARIO: &str = "Choose a currency";
 const DARK: u8 = 90;
 const PAGE: (u32, u32) = (1280, 800);
@@ -88,15 +90,20 @@ impl Folder {
     }
 }
 
-fn lane(name: &str, platform: &str) -> LaneState {
+fn passed(no_look: Option<&str>) -> StepState {
+    StepState {
+        is: StepIs::Passed,
+        no_look: no_look.map(str::to_owned),
+        ..StepState::default()
+    }
+}
+
+fn lane(name: &str, platform: &str, no_look: Option<&str>) -> LaneState {
     LaneState {
         name: name.to_owned(),
         platform: platform.to_owned(),
         state: LaneIs::Passed,
-        steps: vec![StepState {
-            is: StepIs::Passed,
-            ..StepState::default()
-        }],
+        steps: [None, no_look].map(passed).to_vec(),
         ..LaneState::default()
     }
 }
@@ -117,11 +124,11 @@ fn comparison() -> Option<Comparison> {
         id: "demo-looks".to_owned(),
         scenario: SCENARIO.to_owned(),
         is: RunIs::Passed,
-        steps: vec![STEP.to_owned()],
+        steps: [STEP, NEXT].map(str::to_owned).to_vec(),
         lanes: vec![
-            lane("iPhone 17 Pro", "ios"),
-            lane("Pixel 9 Pro", "android"),
-            lane("Web page", "web"),
+            lane("iPhone 17 Pro", "ios", None),
+            lane("Pixel 9 Pro", "android", Some(RESTLESS)),
+            lane("Web page", "web", None),
         ],
         ..RunState::default()
     };

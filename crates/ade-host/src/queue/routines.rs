@@ -6,7 +6,8 @@ use chrono::{DateTime, Local, Utc};
 use tokio::task::spawn_blocking;
 use uuid::Uuid;
 
-use super::drive::{Drive, said};
+use super::asked::not_kept;
+use super::drive::Drive;
 
 impl Drive {
     pub(super) fn has_a_routine(&self) -> bool {
@@ -35,7 +36,7 @@ impl Drive {
         };
         if routine.is_ahead_of_the_clock(now) {
             let routine = routine.dealt_with(now);
-            self.keeps_the_routine(routine, Vec::new()).await;
+            let _ = self.keeps_the_routine(routine, Vec::new()).await;
             return;
         }
         let Some(called) = routine.called(now, &Local, self.still_goes(id)) else {
@@ -52,7 +53,7 @@ impl Drive {
             tasks.push(routine.puts(draft, due, self.next_position(), now));
         }
         let is_kept = self.keeps_the_routine(routine.dealt_with(now), tasks);
-        if is_kept.await {
+        if is_kept.await.is_ok() {
             for id in skipped {
                 self.tells_the_morning(id).await;
             }
@@ -75,15 +76,16 @@ impl Drive {
         self.routines.iter().find(|routine| routine.id == id)
     }
 
-    async fn keeps_the_routine(&mut self, routine: Routine, tasks: Vec<QueuedTask>) -> bool {
+    async fn keeps_the_routine(
+        &mut self,
+        routine: Routine,
+        tasks: Vec<QueuedTask>,
+    ) -> Result<(), DraftRefused> {
         let kept = (routine.clone(), tasks.clone());
         let written = self
             .desk
             .asks(move |store| store.keep_routine(&kept.0, &kept.1));
-        if let Err(error) = written.await {
-            said(Err(error));
-            return false;
-        }
+        written.await.map_err(not_kept)?;
         let told = BusEvent::QueueRoutine(routine.clone().into());
         self.desk.bus.publish(told);
         match self.routines.iter_mut().find(|it| it.id == routine.id) {
@@ -93,7 +95,7 @@ impl Drive {
         for task in tasks {
             self.is_now(task);
         }
-        true
+        Ok(())
     }
 
     async fn holds_a_key(&self, draft: &RoutineDraft) -> bool {
@@ -143,20 +145,20 @@ impl Drive {
                 if self.routine(id).is_none() {
                     self.may_be_kept(&draft).await?;
                     let routine = Routine::new(id, draft, now);
-                    self.keeps_the_routine(routine, Vec::new()).await;
+                    self.keeps_the_routine(routine, Vec::new()).await?;
                 }
             }
             RoutineDo::Edit(id, draft) => {
                 let routine = known(self, id)?;
                 self.may_be_kept(&draft).await?;
                 let routine = routine.changed(draft, now);
-                self.keeps_the_routine(routine, Vec::new()).await;
+                self.keeps_the_routine(routine, Vec::new()).await?;
             }
             RoutineDo::Turn(id, is_on) => {
                 let routine = known(self, id)?;
                 if routine.is_on != is_on {
                     let routine = routine.turned(is_on, now);
-                    self.keeps_the_routine(routine, Vec::new()).await;
+                    self.keeps_the_routine(routine, Vec::new()).await?;
                 }
                 if !is_on {
                     self.takes_back_what_waits(id).await;
@@ -169,11 +171,12 @@ impl Drive {
                 }
                 let draft = self.placed(routine.draft.task.clone()).await;
                 let task = routine.puts(draft, now, self.next_position(), now);
-                self.puts_in(task, request).await;
+                self.puts_in(task, request).await?;
             }
             RoutineDo::Remove(id) => {
+                let gone = self.desk.asks(move |store| store.forget_routine(id));
+                gone.await.map_err(not_kept)?;
                 self.takes_back_what_waits(id).await;
-                said(self.desk.asks(move |store| store.forget_routine(id)).await);
                 self.routines.retain(|routine| routine.id != id);
                 self.desk.bus.publish(BusEvent::QueueRoutineRemoved(id));
             }

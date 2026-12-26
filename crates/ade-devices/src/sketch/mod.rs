@@ -1,5 +1,6 @@
 mod hit;
 mod shot;
+mod still;
 
 use crate::live::Area;
 use crate::private::{is_hidden_already, names_a_password};

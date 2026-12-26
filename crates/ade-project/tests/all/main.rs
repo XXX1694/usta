@@ -8,6 +8,7 @@ mod decisions;
 mod detect;
 mod files_state;
 mod gates;
+mod gates_env;
 mod gates_quit;
 mod ground;
 mod kit;

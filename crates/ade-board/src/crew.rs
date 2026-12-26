@@ -7,11 +7,12 @@ use std::time::Instant;
 use crate::board::{Going, Shared};
 use crate::film::film;
 use crate::lane::{Player, Script};
+use crate::looks::screens::{DID_NOT_PASS, SECRET, ends_a_screen, told};
 use crate::outcome::Outcome;
 use crate::report::keep_still;
 use crate::ring::{Ring, Snap};
 use crate::room::BUSY;
-use crate::scenario::{Act, Platform, Step};
+use crate::scenario::Platform;
 use crate::seat::Seat;
 use crate::state::{LaneIs, StepIs};
 use crate::variant::{Place, Variant};
@@ -190,14 +191,6 @@ fn until_now(ring: &Ring) -> Vec<Snap> {
     snaps
 }
 
-fn ends_a_screen(going: &Going, number: usize) -> bool {
-    let steps = &going.scenario.steps;
-    let is_a_look = |step: &Step| matches!(step.act, Act::Check { .. } | Act::Note(_));
-    let is_followed_by_an_act = steps.get(number + 1).is_none_or(|next| !is_a_look(next));
-    let is_the_last = number + 1 == steps.len();
-    is_the_last || (is_a_look(&steps[number]) && is_followed_by_an_act)
-}
-
 fn keep_the_look(
     shared: &Shared,
     going: &Going,
@@ -205,15 +198,24 @@ fn keep_the_look(
     number: usize,
     player: &mut Player<'_>,
 ) {
+    let has_none = |why: &str| {
+        shared.lane(&going.id, job.lane, |lane| {
+            lane.steps[number].no_look = Some(why.to_owned());
+        });
+    };
     if job.has_shown.load(Ordering::SeqCst) || player.shows_a_value() {
-        return;
+        return has_none(SECRET);
     }
     let name = format!("lane-{}-step-{}.png", job.lane + 1, number + 1);
     match player.looks(&going.folder.join(name)) {
         Ok(look) => shared.lane(&going.id, job.lane, |lane| {
+            lane.steps[number].no_look = None;
             lane.steps[number].look = Some(look);
         }),
-        Err(why) => tracing::info!(why, "a step has no picture to compare"),
+        Err(why) => {
+            tracing::info!(why, "a step has no picture to compare");
+            has_none(told(&why));
+        }
     }
 }
 
@@ -237,11 +239,17 @@ fn play(shared: &Shared, going: &Going, job: &Job, player: &mut Player<'_>) -> L
             step.took = (is != StepIs::NotReached).then_some(done.took);
             step.why.clone_from(&why);
             step.seen.clone_from(&done.seen);
+            if is == StepIs::Failed && step.no_look.is_some() {
+                step.no_look = Some(DID_NOT_PASS.to_owned());
+            }
         });
         let outcome = done.outcome.clone();
         going.done.lock().unwrap_or_else(PoisonError::into_inner)[job.lane][number] = Some(done);
         shared.compare(going, number);
-        if shared.keeps_looks() && outcome == Outcome::Passed && ends_a_screen(going, number) {
+        if shared.keeps_looks()
+            && outcome == Outcome::Passed
+            && ends_a_screen(&going.scenario.steps, number)
+        {
             keep_the_look(shared, going, job, number, player);
         }
         match outcome {
