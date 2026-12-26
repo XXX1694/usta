@@ -8,6 +8,7 @@ pub mod bus;
 pub mod change;
 pub mod checkpoint;
 pub mod child_output;
+pub mod counted;
 pub mod deeds;
 pub mod demo;
 pub mod disk;

@@ -14,8 +14,8 @@ ru = "Последний прогон занял {time}"
 
 [meets_a_base]
 with = ["names"]
-en = "Earlier versions of the code will work on your database: {names}"
-ru = "Прежние версии кода будут работать с вашей базой: {names}"
+en = "Old code will run on your database: {names}"
+ru = "Старый код будет работать с вашей базой: {names}"
 
 [far_base]
 with = ["name"]
@@ -64,6 +64,14 @@ ru = "прошла"
 [failed]
 en = "failed"
 ru = "не прошла"
+
+[passed_until]
+en = "passed"
+ru = "проходило"
+
+[broke_from]
+en = "broke"
+ru = "сломалось"
 
 [not_checked]
 en = "could not be checked"

@@ -157,10 +157,7 @@ impl Cockpit {
 
     fn has_an_empty_panel(&self) -> bool {
         let stands_by_itself = !self.frame.panel_is_the_persons && self.frame.lent.is_none();
-        stands_by_itself
-            && self.frame.widths.window <= layout::EMPTY_PANEL_FOLDS
-            && self.panel_tab() == PanelTab::Changes
-            && self.has_no_changes_to_show()
+        stands_by_itself && self.panel_tab() == PanelTab::Changes && self.has_no_changes_to_show()
     }
 
     fn has_no_changes_to_show(&self) -> bool {
@@ -175,7 +172,7 @@ impl Cockpit {
                 let has_a_deed = was_made || self.pr_of(session.id).is_some();
                 is_clean && is_even && !has_a_deed
             }
-            None => self.is_reading_git_of(session),
+            None => session.diff.files == 0 && self.is_reading_git_of(session),
         }
     }
 

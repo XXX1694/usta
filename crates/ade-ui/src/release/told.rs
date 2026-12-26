@@ -177,6 +177,11 @@ fn failed(trouble: &Trouble) -> (String, Act, String) {
             Act::Details,
             say::update::why_old_macos(needs),
         ),
+        Fault::DoesNotBegin => said(
+            say::update::did_not_start(),
+            Act::Retry,
+            say::update::why_does_not_begin(),
+        ),
         Fault::AnotherVersion => said(
             say::update::did_not_work(),
             Act::Retry,

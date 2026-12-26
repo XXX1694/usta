@@ -11,7 +11,7 @@ use crate::folio::{blank, measure};
 use crate::ids;
 use crate::queue::routine::on_which_days;
 use crate::tokens::space;
-use crate::trouble::reset_time;
+use crate::trouble::comes_at;
 
 pub(super) const USUAL_HOUR: &str = "09:00";
 
@@ -24,8 +24,13 @@ impl NewTaskForm {
         matches!(self.start, Start::At | Start::Repeats)
     }
 
-    pub(super) fn is_about_the_hour(&self) -> bool {
-        self.problem.as_deref() == Some(say::queue::refused_time())
+    pub(super) fn has_a_wrong_hour(&self, cx: &App) -> bool {
+        let written = match self.start {
+            Start::At => &self.clock,
+            Start::Repeats => &self.hour,
+            Start::WhenFree | Start::After(_) => return false,
+        };
+        when::clock_in(&written.read(cx).value()).is_none()
     }
 
     fn scheduled(&self, cx: &App) -> Result<RoutineDraft, &'static str> {
@@ -53,7 +58,7 @@ impl NewTaskForm {
         let clock = when::clock_in(&self.hour.read(cx).value())?;
         let now = time::now();
         let next = self.days.next(clock, now, &Local)?;
-        Some(say::queue::first_run(reset_time(next, now)).into())
+        Some(say::queue::first_run(comes_at(next, now)).into())
     }
 
     fn days_and_hour(&self, cx: &Context<Self>) -> [Div; 2] {

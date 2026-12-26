@@ -151,8 +151,13 @@ async fn what_the_checks_wrote_themselves_is_not_a_change_after_them() {
     let mut rig = rig().await;
     let folder = repository();
     let root = folder.path();
-    let tests = "sleep 0.1; echo tidy >> code.txt; echo all > coverage.txt";
-    checked_by(&mut rig, root, &[("lint", "true"), ("tests", tests)]).await;
+    std::fs::write(root.join("tidy.sh"), "sleep 0.1\necho tidy >> code.txt\n").unwrap();
+    let checks = [
+        ("lint", "true"),
+        ("format", "sh tidy.sh --write"),
+        ("tests", "echo all > coverage.txt"),
+    ];
+    checked_by(&mut rig, root, &checks).await;
     let path = root.join("code.txt");
     rig.told("UserPromptSubmit", json!({ "prompt": "Add coupons" }))
         .await;

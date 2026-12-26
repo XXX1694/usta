@@ -8,6 +8,7 @@ use super::{Now, Welcome};
 use crate::motion::entering;
 use crate::readiness::mend;
 use crate::readiness::words::Told;
+use crate::release::count;
 use crate::shortcuts::AddProject;
 use crate::tokens::{Type, size, space, welcome};
 use crate::widgets::brand_mark;
@@ -155,6 +156,10 @@ impl Welcome {
                     .pt(space::S8)
                     .children(demo_word(cx)),
             )
+            .children(count::counts(cx).then(|| {
+                let told = count::told(cx);
+                div().w_full().pt(space::S6).text_center().child(told)
+            }))
             .into_any_element()
     }
 }

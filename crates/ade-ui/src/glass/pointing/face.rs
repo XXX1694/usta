@@ -5,7 +5,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, BorderStyle, Bounds, ContentMask, Context, Corners, CursorStyle, Edges, Hsla,
     MouseButton, PaintQuad, Pixels, Role, SharedString, TestSupportExt, Window, canvas, div, point,
-    quad, transparent_black,
+    px, quad, transparent_black,
 };
 
 use super::label::{label, words_of};
@@ -18,10 +18,20 @@ use crate::tokens::radius;
 use crate::{fill, ids};
 
 #[derive(Clone, Copy)]
-struct Inks {
+pub(super) struct Inks {
     around: Hsla,
     frame: Hsla,
     edge: Hsla,
+}
+
+impl Inks {
+    pub(super) fn of(shown: f32, cx: &App) -> Self {
+        Self {
+            around: cx.theme().overlay.opacity(shown * shape::AROUND),
+            frame: fill::finger(cx).alpha(shown),
+            edge: fill::finger_edge(cx).opacity(shown),
+        }
+    }
 }
 
 pub(super) fn cut_out(laid: &Laid, area: Area) -> Bounds<Pixels> {
@@ -54,10 +64,14 @@ fn lined(
     )
 }
 
-fn lit(framed: Bounds<Pixels>) -> Bounds<Pixels> {
-    let half = framed.size.map(|side| size::FRAME.min(side / 2.));
-    let line = point(half.width, half.height);
-    Bounds::from_corners(framed.origin + line, framed.bottom_right() - line)
+fn lit(framed: Bounds<Pixels>, scale: f32) -> Bounds<Pixels> {
+    let line = framed.size.map(|side| (size::FRAME / 2.).min(side / 2.));
+    let line = point(line.width, line.height);
+    let on_whole_pixels = |at: Pixels| px((f32::from(at) * scale).round() / scale);
+    Bounds::from_corners(
+        (framed.origin + line).map(on_whole_pixels),
+        (framed.bottom_right() - line).map(on_whole_pixels),
+    )
 }
 
 fn shades(picture: Bounds<Pixels>, lit: Bounds<Pixels>) -> [Bounds<Pixels>; 4] {
@@ -83,7 +97,12 @@ fn shade(laid: &Laid, lit: Bounds<Pixels>, ink: Hsla, window: &mut Window) {
 fn paint(laid: &Laid, area: Area, is_whole: bool, inks: Inks, window: &mut Window) {
     let bounds = placed(laid, area);
     if !is_whole {
-        shade(laid, lit(bounds), inks.around, window);
+        shade(
+            laid,
+            lit(bounds, window.scale_factor()),
+            inks.around,
+            window,
+        );
     }
     let corner = match is_whole {
         true => laid.corner,
@@ -102,11 +121,28 @@ impl Pointing {
         let framed = self.framed.as_ref();
         let since = framed.filter(|framed| framed.from.is_none());
         let shown = progress(true, since.map(|framed| framed.since), FAST, window, cx);
-        Inks {
-            around: cx.theme().overlay.opacity(shown * shape::AROUND),
-            frame: fill::finger(cx).alpha(shown),
-            edge: fill::finger_edge(cx).opacity(shown),
-        }
+        Inks::of(shown, cx)
+    }
+
+    pub(super) fn shaded(
+        &self,
+        area: Option<Area>,
+        is_whole: bool,
+        inks: Inks,
+    ) -> impl IntoElement + use<> {
+        let (laid, room) = (self.laid.clone(), self.room.clone());
+        canvas(
+            move |bounds, _, _| room.set(Some(bounds)),
+            move |_, (), window, _| {
+                if let Some((laid, area)) = laid.get().zip(area) {
+                    paint(&laid, area, is_whole, inks, window);
+                }
+            },
+        )
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
     }
 
     fn spoken(&self) -> SharedString {
@@ -129,20 +165,7 @@ impl Pointing {
         }
         let inks = self.inks(window, cx);
         let is_whole = self.framed.as_ref().is_some_and(|framed| framed.at == 0);
-        let (laid, room) = (self.laid.clone(), self.room.clone());
-        let picture = canvas(
-            move |bounds, _, _| room.set(Some(bounds)),
-            move |_, (), window, _| {
-                if let Some((laid, area)) = laid.get().zip(area) {
-                    paint(&laid, area, is_whole, inks, window);
-                }
-            },
-        )
-        .absolute()
-        .top_0()
-        .left_0()
-        .size_full()
-        .into_any_element();
+        let picture = self.shaded(area, is_whole, inks).into_any_element();
         let words = self
             .laid
             .get()
@@ -157,7 +180,8 @@ impl Pointing {
 impl Render for Pointing {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.is_on {
-            return div().into_any_element();
+            let shade = self.last_shade(window, cx);
+            return div().children(shade).into_any_element();
         }
         let drawn = self.drawn(window, cx);
         div()
@@ -184,8 +208,6 @@ impl Render for Pointing {
 
 #[cfg(test)]
 mod tests {
-    use gpui_kit::px;
-
     use super::*;
 
     fn at(left: f32, top: f32, right: f32, bottom: f32) -> Bounds<Pixels> {
@@ -202,7 +224,7 @@ mod tests {
             at(10., 215., 13., 220.),
             picture,
         ] {
-            let lit = lit(framed);
+            let lit = lit(framed, 1.);
             let shades = shades(picture, lit);
             for (x, y) in (0..100).flat_map(|x| (0..200).map(move |y| (x, y))) {
                 let place = point(px(x as f32 + 10.5), px(y as f32 + 20.5));
@@ -210,6 +232,24 @@ mod tests {
                 let is_lit = lit.contains(&place);
                 assert_eq!(shaded, usize::from(!is_lit), "{place:?} of {framed:?}");
                 assert!(!is_lit || framed.contains(&place));
+            }
+        }
+    }
+
+    #[test]
+    fn the_shades_meet_on_whole_pixels_and_under_the_frame() {
+        let framed = at(20.3, 150.6, 100.7, 170.2);
+        for scale in [1., 2.] {
+            let lit = lit(framed, scale);
+            for (edge, frame) in [
+                (lit.left(), framed.left()),
+                (lit.top(), framed.top()),
+                (lit.right(), framed.right()),
+                (lit.bottom(), framed.bottom()),
+            ] {
+                let pixels = f32::from(edge) * scale;
+                assert!((pixels - pixels.round()).abs() < 1e-3, "{edge:?}");
+                assert!((edge - frame).abs() < size::FRAME, "{edge:?} {frame:?}");
             }
         }
     }

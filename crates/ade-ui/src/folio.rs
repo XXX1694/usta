@@ -125,7 +125,7 @@ impl RenderOnce for Lines {
                         .aria_label(self.name)
                         .appearance(false)
                         .xsmall()
-                        .px(size::FIELD_FRAME)
+                        .px(size::FIELD_INSET - space::S1)
                         .py(space::S2)
                         .type_body(),
                 ),

@@ -105,7 +105,7 @@ static OLDEST_FIRST: &[Version] = &[
     Version {
         tag: "0.9.0-beta.36",
         day: Some(Day(26, DECEMBER)),
-        lines: &[say::news::triage, say::news::before, say::versions::rule],
+        lines: &[say::news::ahead, say::news::triage, say::news::before],
     },
 ];
 

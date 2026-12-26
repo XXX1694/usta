@@ -2346,6 +2346,49 @@ What two reviews of the update found, all of it repaired:
 
 - 2026-12-26. **Four hours with twenty agents in terminals of the host, on GitHub's Mac** (the code of 0.8.0's train, a release build, stand-ins for Claude Code: 5 079 turns, a commit and a card now and then). The memory of Usta and its host together: 365 MB at the start, 386 after one hour, 390 after two, 391 after three, 396 after four. The last two hours grow by 0.9 % an hour, so it is a shelf; live heap 387 MB at two hours and 388 at four. Threads 58 to 59, open files 553 all along, no error of an agent. The host itself takes 2.5 MB. Before the host, on the owner's Mac (0.5.1): 422 to 446 MB.
 
+**update-ahead**
+
+- 2026-12-26. **Loaded ahead** (`release/ahead.rs`). When a look finds a newer version, the copy can replace itself (`Way::Itself`) and the switch is on, the download begins without a word. The bar says nothing of the version until it is ready, or until the try has failed: then stands "Update" as before, without an error. The proofs are those of the button: hash, signature of the image and of the app, notarization, and once more before the exchange. Nothing of the last run is trusted: a start asks GitHub again, compares the hash of the image that lies there with the answer and unpacks it anew.
+- **Once for a version.** What broke off goes on from its place with the next look (a start, or four hours). A file that is itself wrong (hash, signature, version, macOS, does not begin) is thrown away and not asked for again until another version is out (`release_refused` in the layout).
+- **A dear network** (`release/network.rs`): `nw_path_monitor` of Network.framework, called through `block2`, which Usta has already. Expensive, constrained, without a way or without an answer in 3 s: nothing is loaded by itself, and what is under way stops there and goes on another time. Whoever presses Update is asked nothing.
+- **It goes in at a quit** (`quit.rs`, `makes_room_for_the_new_one`): after everything was stored and every agent stopped, a helper waits for the end of Usta, proves the copy again, exchanges the two and opens nothing. ⌘Q, the red button and Quit in the Dock count; logging out, a restart and a shutdown of the Mac do not, there is no time for a proof.
+- Quit in the Dock lets an idle host go now, as ⌘Q did. It stayed behind before, and with it nothing could be replaced.
+- **The way back after a quit.** Nobody watches a start that comes hours later, so the new version looks after itself: with the lock in its hands and before any window it starts a helper that knows its number (`Errand::LooksAfter`). If it falls before it has lived 5 s with its history, the helper puts the old one back and opens it, and that version is not put in place by itself again. What cannot run at all is found earlier: the unpacked copy is started once with `--begins`, which ends at once and opens nothing. Every later version has to know this flag, a test in `launch.rs` holds it.
+- **Closed and opened at once.** The exchange takes a second or two and holds the lock of the data. Who is opened in between waits for it, up to 15 s, instead of saying that Usta runs already, and then becomes the new version (`release/turn.rs`).
+- **A start tidies first.** The copy of the last run beside the app goes before a new one is unpacked there, and a copy in the making is held, so that no other start clears it.
+- `scripts/update-trial.py` speaks to the bar again and walks this way too: it comes by itself, a quit, a new one that is killed at its first start, closed and opened at once.
+
+**open-count**
+
+- 2026-12-26. **An open counter without a server** (`ade_core::counted` for the rules, `release/count.rs` for the asking, `scripts/usage` for the page). Four files of the release `usage` are downloaded: `day.txt`, `week.txt`, `month.txt`, `first.txt`, and `download_count` of GitHub is the whole store. Chosen over a service or a server of our own, because then nobody, the owner included, holds anything about a person.
+- **Who is counted: a released Usta that a person opened**, and nothing else (`release/count.rs`). The start has no flag at all, only folders; the window is not driven; none of `USTA_NOT_COUNTED`, `USTA_SESSION`, `CLAUDECODE` and `CI` is set, so an agent or a robot that starts the program is out; the number of the build came from a tag, and the bundle does not stand in `target/bundle`. Before the first request of a day the signature is checked in the background by `Signer::usta()`, the one an update is checked with. A bundle that fails is never asked for again in this run, and the line about the counter goes. A window of Usta has to be the active one. The marks lie in `layout.json` under `counted`.
+- **`USTA_NOT_COUNTED=1`** is read from the environment of the program: `open --env USTA_NOT_COUNTED=1 -a Usta`, or `launchctl setenv USTA_NOT_COUNTED 1` for every start until the next login.
+- **Our own downloads are written into `scripts/usage/ours.csv`**, one row a tag, and the page takes them away. Whoever downloads a released image to check it adds one there. `usage.csv` keeps what GitHub tells. Images before `v0.9.0-beta.36` are not read at all.
+- **Never download `day.txt` and the other three by hand:** each time is a person on the page. Whether they are there is told by `gh release view usage`.
+- **At most one visit a day.** The mark of the day is set before the request, so a failure is tried again the next day and not earlier. A week, a month and the first time are marked only when they came through. A visit ends at the first file that did not come.
+- **Said first, counted later.** The line stands on the first screen, or once in What is new, and the first request goes ten minutes later at the earliest. Whoever has seen neither is not counted. So a release in which somebody updates to the counter needs at least one piece in `news/told.rs`, or the people who updated stay uncounted until the next one that has.
+- Settings that cannot be read count as switched off: the file may say so.
+- **The day is a day of UTC**, for the app and for the page. Then one Usta is never two in one day. The price: whoever works at midnight UTC is counted at that hour, and the page says so.
+- **The page** is the branch `stats`, written once an hour by `.github/workflows/usage.yml` with the usual token of the run. `usage.csv` gets a row only for a number that changed. A reading belongs to the hour before it. `scripts/usage/test_page.py <folder>` draws a page of invented numbers.
+- The tag `usage` stands on the oldest commit, so the release lies at the bottom of the list and is never the latest.
+- GitHub stops the hourly run of a public repository after 60 days without any activity in it. It is switched on again under Actions.
+- "What leaves your Mac" names the counter in three languages.
+
+- `commit_hooks::a_hook_that_never_ends…` failed once on Linux without a change of ade-git: a killed orphan answers `kill -0` until the first process of the system has taken it. The test now waits for that, 30 s at the most, while the process itself would sleep for ten minutes.
+
+**look-days**
+
+- `trouble::comes_at` is a time as a sentence needs it: in Russian it brings its own preposition ("в 15:45", "завтра в 09:00"), so the phrases around it have none. After "до" and alone the bare `reset_time` stays.
+- The dimming of a picked element waits for the flight through one shared cell (`glass::TakesOff`): the shelf sets it when the picture is first drawn on its way. Without a flight in 600 ms it goes by itself.
+- Which agents are at a phone comes from `Cockpit::helpers_on`, not from the cursors: a cursor leaves after six seconds, its agent does not.
+
+**look-ways**
+
+- `scripts/shots.sh` gives every picture a temporary folder of its own: a rule saved in one picture stood as saved in all that followed.
+- `Cockpit::message_of_a_point` finds the message of a restore point by the time, as `point_before` finds the point of a message.
+- A kept rule is told in the words of its file (`rules/look.rs`), because the person may have edited what the agent offered.
+- While git is read for the first time, the panel stays when the session is known to have changed files, so it does not slide in at every opening.
+
 ## Known issues
 
 Gone through against the code on 2026-12-26: what was repaired is gone from here, what is known and alive stands in one line each.

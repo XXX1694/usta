@@ -2,18 +2,27 @@
 
 ## 0.9.0-beta, 26 December 2026
 
+- **Updates come by themselves.** A new version is loaded ahead and checked. Press Restart beside the feather, or close Usta and open it again, and it is the new one. One switch in Settings ends it. The step to 0.9.0 itself still goes by the Update button.
 - **Everything that waits, in one pass.** ⌘⇧A leads from one matter to the next: requests, questions, what fell, changes to read, pull requests.
 - **The first day is easier.** Home asks what Claude should do in your project, the preview starts it with one press, search finds the words inside the files at once, and the demo begins by itself and speaks your language.
 - **One word about the state of the work, everywhere.** The sidebar, Home, the chat, the bar and Changes say the same, and checks that write files themselves no longer take "Tests passed" back.
-- **Before and after.** When an agent has played a saved scenario, you see which screens look different, with a curtain between the two pictures.
-- **Point at it.** Click an element on a phone or a page, and it stands in your message.
+- **Before and after.** When an agent has played a saved scenario, you see which screens look different, with a curtain between the two pictures. Point at an element of a phone or a page, and it stands in your message.
 - **The message that broke it.** A check that turned red finds the message after which it broke.
 - **A rule out of your message.** What you have told an agent twice becomes a rule of the project with one press.
 
+**An open counter, said openly.** Usta now counts one thing: how many people use it. On a day you use it, it downloads a tiny file from GitHub, and GitHub counts the downloads: `day.txt` once a day at most, `week.txt` once a week, `month.txt` once a month, `first.txt` once ever. The request has no name, no ID and no version in it. GitHub sees your network address, as with any download, and Usta never gets it. You are told before the first time, and counted ten minutes later at the earliest. A build of your own, and a start by an agent or a robot, are not counted. Settings, Usta, "Count me in the open counter" ends it, and then not one request is made. [The numbers](https://github.com/XXX1694/usta/tree/stats) are open to everybody.
+
 ### Added
+
+#### Updates
+
+- A new version is loaded quietly and checked, and only then the feather shows: "Usta 0.10 is ready", Restart. On an expensive or a constrained network nothing is loaded by itself.
+- It goes in when you quit, but only when nobody works then: agents that go on without the window, a schedule and what is not saved yet keep the old one for that time. A version that falls at its first start gives its place back to the old one.
+- Settings, Usta: "Download and install by itself". Switched off, everything goes by the button as before.
 
 #### The first day
 
+- The first Home of a project offers three tasks instead of an empty queue. A click opens a new session with the words in it.
 - Before the first session Home asks "What should Claude do in harbor?" and no longer says that nothing is running.
 - The preview offers the command Usta knows for any project, not only for a site: one press starts it, and nothing else is approved.
 - Search shows the lines of the project at once when a word stands only in the text of the files. "Nothing with …" now means that it is nowhere.
@@ -49,6 +58,13 @@
 - A press on Continue, and Usta going on by itself, stand in the chat as the event "Continued" and not as an English message of yours. The word "continue" that you typed stays your message.
 - A commit carries one line, a whole thought of up to 72 letters. When the request is longer, "Add the request" stands under the message: a press puts all of it into the field, where you see it and can change it. What stands in the field is what goes. A request that holds a password, an address or a path of this Mac is not offered.
 - Usta looks for a new version at every start and every four hours. It asked once a day, so a version that came out in the morning was told of only in the evening.
+- Later hides the feather until the next version. What is loaded still goes in when you quit.
+- The field of a new task begins with one line and grows with what you write, up to six. A wrong hour is told at once, and nothing can be added until it is mended.
+- What is attached to a message has its cross beside the name, always in sight. A message that waits says what goes with it, "Sign in · Button", not only how many.
+- Under a live screen "Take over" is a word, not a hand. When two agents share a phone, the signs of both roles stand there, and the buttons of the device fold into one when the line has no room.
+- A collision in Changes says the file and the session once each and opens both side by side. On Home it takes a second line before it cuts a name.
+- Knowledge: a note that Claude would not find offers "Add the line". You see `MEMORY.md` with the line in it and save it.
+- An empty side panel folds away in a large window too and comes with the first change. In a narrow chat the hour of a message stands over it, under the pointer only.
 - A folded project shows its arrow all the time and says how many sessions it holds.
 - Escape leaves Settings and goes back to where you were.
 - Claude Code no longer suggests a next message in the sessions Usta starts: nobody saw the suggestions, and each was a request on your plan.
@@ -65,6 +81,8 @@
 - Typing in a file with many mistakes is quick, and the chat beside the code is not drawn anew at every letter.
 - In the form of a task an error about the hour stands under the hour and goes away with the first letter that mends it.
 - The headline of Home ends a cut name with three dots, not four.
+- In a narrow window "Open it now" stands under its sentence, not over it at the other edge.
+- Russian: «завтра в 09:00», not «09:00 завтра», in the queue and beside limits. Kazakh: a file that is read or written keeps its name whole.
 - "Warn both" writes its note in the language of the window, and shorter.
 - Knowledge: the sentence about what Claude reads goes to a second line instead of leaving the window. The faint code beside an empty chat ends before the question.
 

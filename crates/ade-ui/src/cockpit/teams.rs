@@ -4,14 +4,15 @@ use std::rc::Rc;
 
 use ade_core::team::Member;
 use ade_core::{
-    AgentStatus, EventId, Picture, SessionId, Standing, TaskSession, Team, Teams, Timeline, Toil,
-    TraceEvent, time,
+    AgentStatus, EventId, Picture, SessionId, Standing, Surface, TaskSession, Team, Teams,
+    Timeline, Toil, TraceEvent, time,
 };
 use ade_words::{self as say, Told, Tongue, tongue};
 use chrono::{DateTime, TimeDelta, Utc};
 
 use super::{Cockpit, CockpitState, rests};
-use crate::crew::{Names, together};
+use crate::crew::{Names, role_of, together};
+use crate::glass::Helper;
 
 const MOST_AWAITED: usize = 2;
 
@@ -277,6 +278,35 @@ impl Cockpit {
         let mut members = known.pictures.iter().flat_map(|picture| &picture.members);
         let member = members.find(|member| member.agent_id() == Some(agent_id))?;
         self.short_name_of(member.key()?)
+    }
+
+    pub(crate) fn helpers_on(&self, session: &TaskSession, surface: Surface) -> Vec<Helper> {
+        let Some(known) = self.known_team_of(session.id) else {
+            return Vec::new();
+        };
+        let Some((picture, names)) = known.pictures.last().zip(known.names.last()) else {
+            return Vec::new();
+        };
+        let acted = self.agents_on(session, surface);
+        let is_the_only_device = self.device_surfaces(session.id) == [surface];
+        let is_here = |member: &&Member| {
+            let has_acted = acted.iter().flatten();
+            let has_acted = has_acted
+                .map(String::as_str)
+                .any(|it| member.agent_id() == Some(it));
+            has_acted || (is_the_only_device && member.drives_a_device())
+        };
+        let open = picture.each_agent_once().filter(|member| member.is_open());
+        let here = open.filter(is_here).filter_map(|member| {
+            let key = member.key()?;
+            let known_as = member.agent_id().map(str::to_owned);
+            Some(Helper {
+                agent: known_as.unwrap_or_else(|| key.to_string()),
+                role: role_of(member),
+                name: names.short(key)?.to_owned(),
+            })
+        });
+        here.collect()
     }
 
     pub(crate) fn standing_of(&self, member: EventId) -> Option<Standing> {

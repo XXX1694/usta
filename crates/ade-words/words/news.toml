@@ -102,10 +102,10 @@ ru = "До и после"
 en = "What changed on the screen"
 ru = "Что изменилось на экране"
 
-[point]
-en = "Point at it"
-ru = "Покажите пальцем"
+[ahead]
+en = "Updates come by themselves"
+ru = "Обновления приходят сами"
 
-[point_line]
-en = "A click, and it is in the message"
-ru = "Щелчок, и оно в сообщении"
+[ahead_line]
+en = "Close it, open it, it is new"
+ru = "Закрыли, открыли, уже новая"

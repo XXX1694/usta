@@ -31,10 +31,9 @@ use crate::storage::{Keeper, Shut, Stored};
 use crate::terminals;
 use crate::theme::layout;
 use crate::tongue;
-use crate::trouble::report::Versions;
 use crate::{
-    about, assets, carried, gallery, hearing, history, layout_memory, prefs, projects, quit,
-    release, shortcuts, smoke, storage, terminal, theme, tips, tools,
+    assets, carried, gallery, hearing, history, layout_memory, prefs, projects, quit, release,
+    shortcuts, smoke, storage, terminal, theme, tips, tools,
 };
 
 const APP_ID: &str = "dev.usta.app";
@@ -52,6 +51,9 @@ struct Feeds {
 }
 
 pub fn run(launch: Launch) -> Result<()> {
+    if launch.only_begins {
+        return Ok(());
+    }
     if let Some(proxying) = &launch.proxy {
         return tools::serve(proxying);
     }
@@ -78,7 +80,7 @@ pub fn run(launch: Launch) -> Result<()> {
         time::hold_for_all(Scene::held_at());
     }
     let claimed = match launch.bridge_home() {
-        Some(home) => match instance::claim(&home) {
+        Some(home) => match release::claimed_in_turn(&home) {
             Some(claimed) => Some(claimed),
             None => {
                 eprintln!("usta: {}", instance::taken_message(&home));
@@ -87,6 +89,7 @@ pub fn run(launch: Launch) -> Result<()> {
         },
         None => None,
     };
+    release::looks_after_a_new_version(&launch);
     begin_the_journal(launch.journal_folder());
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(BACKGROUND_THREADS)
@@ -205,6 +208,7 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
         gallery::open(launch.smoke, cx);
         return;
     }
+    release::count::begin(&launch, cx);
     if launch.demo && launch.scene.is_none() {
         demo::stand_here(cx);
         demo::open_through(demo::another_usta, cx);
@@ -217,27 +221,8 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
             sounds::play_aloud(cx);
         }
     }
-    learn_the_version(release::hands_for(&launch), cx);
-    if let Some(room) = launch.update_room() {
-        release::unfolds(&room, cx);
-    }
+    release::learns_the_version(&launch, cx);
     open_main_window(launch, feeds, cx);
-}
-
-fn learn_the_version(hands: Option<release::Hands>, cx: &App) {
-    let read = cx.background_spawn(async { Versions::read(None) });
-    let watched = release::door().zip(hands);
-    cx.spawn(async move |cx| {
-        let versions = read.await;
-        cx.update(|cx| {
-            journal::tell(&versions.line());
-            if let Some((door, hands)) = watched {
-                release::watch(&versions.usta, versions.build.as_deref(), door, hands, cx);
-            }
-            about::stand(versions, cx);
-        });
-    })
-    .detach();
 }
 
 fn connect(

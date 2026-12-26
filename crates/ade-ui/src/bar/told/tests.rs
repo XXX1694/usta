@@ -1,4 +1,5 @@
 mod pr;
+mod version;
 
 use ade_core::{DiffStat, SessionId};
 use ade_words::{Tongue, said_in};
@@ -9,7 +10,6 @@ use crate::bar::facts::{
     Agents, Branch, Chat, Checked, Checks, Context, Facts, Fares, Goes, InTheWay, Limit, Limits,
     Port, Pr, Queue, Reading, Server, Services, Spot,
 };
-use crate::release::Offered;
 
 fn chat(branch: Option<Branch>, changes: Option<DiffStat>) -> Facts {
     Facts {
@@ -172,6 +172,7 @@ fn limits(five_hours: Option<u8>, week: Option<u8>, resets: Option<&str>) -> Fac
         limits: Limits {
             five_hours: of(five_hours),
             week: of(week),
+            is_beside_a_guest: false,
         },
         ..Facts::default()
     }
@@ -225,24 +226,6 @@ fn the_fuller_limit_is_the_one_that_stays() {
         "nobody told of the other"
     );
     assert_eq!(said(&limits(None, None, None), What::Plan), [None, None]);
-}
-
-#[test]
-fn a_new_version_is_a_bright_verb() {
-    let facts = Facts {
-        version: "0.7.0".to_owned(),
-        offered: Some(Offered {
-            text: "Update to 0.7.1".to_owned(),
-            shorter: Some("Update".to_owned()),
-            spoken: "Usta 0.7.1, New version".to_owned(),
-            why: None,
-        }),
-        ..Facts::default()
-    };
-    let [cell, _] = said(&facts, What::Version).map(Option::unwrap);
-    assert!(cell.runs[0].is_bright);
-    assert_eq!(cell.runs[0].sign, Some(Sign::Feather));
-    assert_eq!(cell.shorter.unwrap().0, Turn::LongWords);
 }
 
 fn in_the_chat(tell: impl FnOnce(&mut Chat)) -> Facts {

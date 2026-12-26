@@ -10,10 +10,18 @@ ru = "Правило проекта"
 en = "This looks like a rule. Save it?"
 ru = "Похоже на правило. Сохранить?"
 
-[you_said]
-with = ["words"]
-en = "You said: {words}"
-ru = "Вы сказали: {words}"
+[asked_twice]
+en = "You asked for this twice"
+ru = "Вы просили об этом дважды"
+
+[asked_often]
+with = ["n: count"]
+en = { one = "You asked for this {n} time", other = "You asked for this {n} times" }
+ru = { one = "Вы просили об этом {n} раз", few = "Вы просили об этом {n} раза", many = "Вы просили об этом {n} раз" }
+
+[save_the_rule]
+en = "Save the rule"
+ru = "Сохранить правило"
 
 [for_every_file]
 en = "For every session"
@@ -63,12 +71,13 @@ en = "No"
 ru = "Нет"
 
 [kept]
-en = "The rule is saved."
-ru = "Правило сохранено."
+with = ["rule"]
+en = "Saved: {rule}"
+ru = "Сохранено: {rule}"
 
 [who_reads_it]
-en = "New sessions in the project folder read it, those in their own copy read it after a commit."
-ru = "Новые сессии в папке проекта его прочтут, в копиях — после коммита."
+en = "In force from the next session, in worktrees after a commit"
+ru = "Действует с новой сессии, в рабочих копиях после коммита"
 
 [open]
 en = "Open"

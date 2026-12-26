@@ -1,6 +1,6 @@
 [live]
 en = "Live"
-ru = "Живой"
+ru = "Вживую"
 
 [nothing_changes_on_screen]
 en = "Nothing changes on the screen"
@@ -131,6 +131,10 @@ ru = "Управляете вы"
 [agent_uses_it]
 en = "Agent is using it"
 ru = "Управляет агент"
+
+[agents_use_it]
+en = "Used by"
+ru = "Управляют"
 
 [agent_waits]
 en = "You have it, the agent waits"
