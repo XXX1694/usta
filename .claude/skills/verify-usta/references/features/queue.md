@@ -1,0 +1,41 @@
+# Queue for the night
+
+Tasks that run without the person, two at a time, each in a worktree of its own, also with the window closed. A part of the plan stays with the person.
+
+## Sub-features
+
+- `queue-add`: a form takes the words, the project, the agent, the check and the start.
+- `queue-start`: begins when a place is free, after another task or at an hour.
+- `queue-two`: runs two at once, the number is chosen in the settings of the queue.
+- `queue-reserve`: stops at the part of the plan the person keeps, a fifth by default.
+- `queue-same-copy`: goes on in the worktree of the task above.
+- `queue-check`: verifies with the checks of the project, a command or nothing.
+- `queue-order`: moves, changes, stops and removes a task, with one undo.
+- `queue-pause`: `Pause` and `Go on` for the whole queue.
+- `queue-recovers`: goes on after a limit, a lost network and one crash.
+- `queue-awake`: keeps the Mac awake while an agent works.
+- `queue-trust`: says before the night that a project was never opened in Claude.
+
+## How to get to it (user POV)
+
+- `cmd-shift-n`, `Session` > `New task`, `Add a task` under the queue on Home, the queue cell of the bar.
+- The dots of the queue on Home hold `Tasks at once` and `Keep back of my plan`.
+
+## Driving it with the driver
+
+Preconditions:
+
+- Scene `queue`. A real night needs `--data`, a git project and Claude Code.
+
+Steps:
+
+- **Form.** Play `scripts/shots/task-form.txt`, then `scripts/shots/task-written.txt`. `id:new-task-add` lights up with the first word.
+- **Hour.** In the form `click id:new-task-start` and choose `At a time`. The hour stands at 02:00 and a wrong one is told at once.
+- **Pause.** `click id:queue-pause`. The head says `Paused.` and offers `Go on`.
+
+## Gotchas
+
+- The reserve is known only after one task has told how much of the plan is used. Until then one runs alone.
+- With the lid closed or under 20 % of battery nothing new begins.
+- The queue lives in the host. With `USTA_HOST=0` Home says that there is none.
+- The demo shows the queue and runs nothing.

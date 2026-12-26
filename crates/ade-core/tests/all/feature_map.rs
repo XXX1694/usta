@@ -1,0 +1,205 @@
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+const HEADINGS: [&str; 4] = [
+    "Sub-features",
+    "How to get to it (user POV)",
+    "Driving it with the driver",
+    "Gotchas",
+];
+const JOURNEYS: &str = "multi-surface-journeys";
+const NO_TEST: &str = "none";
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn read(path: &str) -> String {
+    let path = root().join(path);
+    fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+}
+
+fn skill(path: &str) -> String {
+    read(&format!(".claude/skills/verify-usta/{path}"))
+}
+
+fn names_in(folder: &str, ending: &str) -> BTreeSet<String> {
+    fs::read_dir(root().join(folder))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter_map(|name| name.strip_suffix(ending).map(str::to_owned))
+        .collect()
+}
+
+fn features() -> BTreeSet<String> {
+    let folder = ".claude/skills/verify-usta/references/features";
+    let mut files = names_in(folder, ".md");
+    assert!(files.remove("README"), "the map has no list");
+    files
+}
+
+fn map_of(feature: &str) -> String {
+    skill(&format!("references/features/{feature}.md"))
+}
+
+fn quoted(text: &str) -> impl Iterator<Item = &str> {
+    text.split('`').skip(1).step_by(2)
+}
+
+fn between<'a>(text: &'a str, from: &str, to: &str) -> &'a str {
+    let (_, after) = text.split_once(from).unwrap_or_else(|| panic!("no {from}"));
+    after.split_once(to).map_or(after, |(inside, _)| inside)
+}
+
+fn sub_features(map: &str) -> BTreeSet<String> {
+    between(map, "## Sub-features", "\n## ")
+        .lines()
+        .filter_map(|line| line.strip_prefix("- `")?.split('`').next())
+        .map(str::to_owned)
+        .collect()
+}
+
+struct Row {
+    feature: String,
+    name: String,
+    since: String,
+    test: String,
+}
+
+fn rows(sources: &str) -> Vec<Row> {
+    let mut feature = String::new();
+    let mut rows = Vec::new();
+    for line in sources.lines() {
+        if let Some(name) = line.strip_prefix("## ") {
+            name.clone_into(&mut feature);
+        } else if line.starts_with("| `") {
+            let cells: Vec<_> = line.split('|').map(str::trim).collect();
+            let cell = |at: usize| cells[at].trim_matches('`').to_owned();
+            rows.push(Row {
+                feature: feature.clone(),
+                name: cell(1),
+                since: cell(2),
+                test: cell(3),
+            });
+        }
+    }
+    rows
+}
+
+fn all_text_in(folder: &str) -> String {
+    let files = names_in(folder, ".rs");
+    let texts = files
+        .iter()
+        .map(|name| read(&format!("{folder}/{name}.rs")));
+    texts.collect::<Vec<_>>().join("\n")
+}
+
+fn literals(line: &str) -> impl Iterator<Item = &str> {
+    line.split('"').skip(1).step_by(2)
+}
+
+#[test]
+fn the_list_of_the_map_names_every_file_once_and_nothing_else() {
+    let list = map_of("README");
+    let named: Vec<_> = list
+        .lines()
+        .filter_map(|line| line.strip_prefix("- [")?.split(']').next())
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(named.iter().cloned().collect::<BTreeSet<_>>(), features());
+    assert_eq!(named.len(), features().len(), "a file is named twice");
+}
+
+#[test]
+fn every_feature_is_told_under_the_same_four_headings() {
+    for feature in features().iter().filter(|name| *name != JOURNEYS) {
+        let map = map_of(feature);
+        let headings: Vec<_> = map
+            .lines()
+            .filter_map(|it| it.strip_prefix("## "))
+            .collect();
+        assert_eq!(headings, HEADINGS, "{feature}");
+        assert!(!sub_features(&map).is_empty(), "{feature} can do nothing");
+    }
+}
+
+#[test]
+fn every_sub_feature_has_its_version_and_its_test() {
+    let rows = rows(&skill("references/sources.md"));
+    for feature in features().iter().filter(|name| *name != JOURNEYS) {
+        let of_the_feature = rows.iter().filter(|row| row.feature == *feature);
+        let listed: BTreeSet<_> = of_the_feature.map(|row| row.name.clone()).collect();
+        assert_eq!(listed, sub_features(&map_of(feature)), "{feature}");
+    }
+    for row in rows.iter().filter(|row| row.test != NO_TEST) {
+        let (file, test) = row.test.split_once("::").unwrap();
+        let source = read(&format!("crates/{file}"));
+        let told = format!("fn {test}(");
+        assert!(source.contains(&told), "{} is held by no {test}", row.name);
+    }
+}
+
+#[test]
+fn every_folder_the_map_points_at_is_there() {
+    let sources = skill("references/sources.md");
+    let code = sources.lines().filter_map(|it| it.strip_prefix("Code: "));
+    for path in code.flat_map(quoted) {
+        let place = root().join("crates").join(path);
+        assert!(place.exists() || root().join(path).exists(), "{path}");
+    }
+}
+
+#[test]
+fn a_door_is_told_as_shut_exactly_while_it_is() {
+    let doors = read("crates/ade-ui/src/closed.rs");
+    let shut: BTreeSet<_> = between(&doors, "const SHUT_IN_A_RELEASE: &[Part] = &[", "]")
+        .split(',')
+        .filter_map(|part| part.trim().strip_prefix("Part::"))
+        .map(str::to_owned)
+        .collect();
+    let list = map_of("README");
+    let told: BTreeSet<_> = between(&list, "| Door |", "\n## ")
+        .lines()
+        .filter_map(|line| line.strip_prefix("| `")?.split('`').next())
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(told, shut);
+    let is_a_door = |since: &String| !since.starts_with(|first: char| first.is_ascii_digit());
+    let rows = rows(&skill("references/sources.md"));
+    let marked = rows.into_iter().map(|row| row.since).filter(is_a_door);
+    assert_eq!(marked.collect::<BTreeSet<_>>(), shut);
+}
+
+#[test]
+fn every_scene_script_and_id_of_a_recipe_exists() {
+    let scenes = read("crates/ade-core/src/demo/scene/mod.rs");
+    let scripts = names_in("scripts/shots", ".txt");
+    let ids = all_text_in("crates/ade-ui/src/ids");
+    let whole: BTreeSet<_> = ids.lines().flat_map(literals).collect();
+    let made = ids.lines().filter(|line| !line.starts_with("pub const"));
+    let begun: BTreeSet<_> = made.flat_map(literals).collect();
+    for feature in features() {
+        let map = map_of(&feature);
+        for said in quoted(&map) {
+            for id in said.split("id:").skip(1) {
+                let ends = |it: char| !(it.is_ascii_alphanumeric() || it == '-');
+                let id = id.split(ends).next().unwrap();
+                let grows = |begin: &&str| id.starts_with(&format!("{begin}-"));
+                let is_there = whole.contains(id) || begun.iter().any(grows);
+                assert!(is_there, "{feature} points at {id}");
+            }
+            if let Some(script) = said.strip_suffix(".txt") {
+                let script = script.trim_start_matches("scripts/shots/");
+                assert!(scripts.contains(script), "{feature} plays {script}");
+            }
+        }
+        let after = |word| map.split(word).skip(1).collect::<Vec<_>>();
+        for told in after("cene `").into_iter().chain(after("cenes `")) {
+            let of_a_line = told.lines().next().unwrap();
+            let scene = of_a_line.split('`').next().unwrap();
+            let is_there = scenes.contains(&format!("\"{scene}\"")) || scene == "minute";
+            assert!(is_there, "{feature} opens {scene}");
+        }
+    }
+}

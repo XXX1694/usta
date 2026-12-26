@@ -1,0 +1,32 @@
+# Run the project
+
+One press starts the project with the command Usta knows, and Preview opens at the address the server names. Every worktree has a port of its own.
+
+## Sub-features
+
+- `run-start`: starts and stops the dev command.
+- `run-offered`: offers the command it knows, one press approves exactly that.
+- `run-approve`: a command that came with the project waits for a yes.
+- `run-ports`: every worktree has its own port and page.
+- `run-why-ended`: says why the app ended: a taken port, a missing package.
+- `run-setup`: the setup command of a fresh copy.
+
+## How to get to it (user POV)
+
+- `cmd-r` and `cmd-.`, the sign of play in the head of the session, `Run` in Preview.
+- The commands stand on the page of the project, tab `Run`.
+
+## Driving it with the driver
+
+Preconditions:
+
+- Scene `preview`. A real run needs `--data` and a project with a dev command.
+
+Steps:
+
+- **Run.** `click id:preview-run`. The button becomes `Stop` and `id:preview-port` names the address.
+
+## Gotchas
+
+- The run goes in a terminal of its own. Its output stands in the tab `Terminal`.
+- A port that somebody else holds is left to him and named.
