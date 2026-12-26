@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 
 use ade_core::{
     AfterRule, AgentKind, AgentStatus, BusEvent, QueueDo, QueueDraft, QueueReason, QueueStep,
-    QueueTaskId, QueuedTask, SessionChange, SessionId, Store, TaskAfter, TaskCheck, TerminalId,
-    VariantGroup, VariantsDo, time,
+    QueueTaskId, QueuedTask, SessionChange, SessionId, Store, TaskAfter, TaskCheck, TaskSession,
+    TerminalId, VariantGroup, VariantsDo, time,
 };
 use ade_host::Letters;
 use ade_host::launch::From;
@@ -15,7 +15,7 @@ use ade_words::Told;
 use chrono::TimeDelta;
 
 use crate::own_process::ran_in_its_own_process;
-use crate::variants::{is_judged, steps, ways};
+use crate::variants::{folder_of, is_judged, steps, ways};
 use crate::window::PATIENCE;
 use crate::yard::{Yard, outfit};
 
@@ -54,6 +54,22 @@ impl Yard {
     async fn is_told_by_the_person(&mut self, terminal: TerminalId, words: &str) {
         let typed = format!("{words}\r").into_bytes();
         self.window.says(ToHost::Input(terminal, typed)).await;
+    }
+
+    pub async fn opens_the_chat_of(&mut self, session: &TaskSession) -> TerminalId {
+        let before = self.read("started").lines().count();
+        let conversation = session.agent_session.clone().unwrap();
+        let kit = outfit(self.house.folder.path()).kit;
+        let options = SpawnOptions::new(kit.resumes(session, &conversation).unwrap())
+            .in_directory(&session.project_root)
+            .with_env(ade_bridge::SESSION_VARIABLE, session.id.to_string());
+        let about = From::Agent(AgentKind::Claude, Some(conversation)).about(&options);
+        let agent = TerminalId::new();
+        let spawn = Spawn::of(agent, Some(session.id), &options).about(about);
+        self.window.says(ToHost::Spawn(spawn)).await;
+        let agents = || self.read("started").lines().count();
+        comes("the agent of the window", || agents() == before + 1).await;
+        agent
     }
 
     async fn begins_anew(self) -> Self {
@@ -172,7 +188,22 @@ async fn a_variant_stopped_in_its_chat_is_over_and_can_be_compared_and_taken() {
     assert_eq!(first.proof.reason, Some(QueueReason::Person));
     tokio::time::sleep(A_FEW_ROUNDS).await;
     let agent = yard.terminal_of(first.session).await;
-    assert!(agent.is_some(), "the person may still write to it");
+    let agent = agent.expect("the person may still write to it");
+    yard.is_told_by_the_person(agent, "it broods").await;
+    comes("the agent to hear it", || {
+        yard.read("heard").contains("it broods")
+    })
+    .await;
+    tokio::time::sleep(A_FEW_ROUNDS).await;
+    let now = yard.terminal_of(first.session).await;
+    assert_eq!(now, Some(agent), "it is at the answer");
+    fs::write(yard.at("let-go"), "").unwrap();
+    let result = folder_of(&yard, first.session).join("result.txt");
+    let is_there = || fs::read_to_string(&result).is_ok_and(|text| text == "it broods\n");
+    comes("the answer", is_there).await;
+    tokio::time::sleep(A_FEW_ROUNDS).await;
+    let now = yard.terminal_of(first.session).await;
+    assert_eq!(now, Some(agent), "there is time to write once more");
 
     let ready = yard.until_ways("the judgement", is_judged).await;
     assert_eq!(steps(&ready), [QueueStep::Stopped, QueueStep::Done]);
@@ -228,17 +259,7 @@ async fn who_was_answered_while_the_queue_stood_still_is_not_started_twice() {
     let told = BusEvent::Change(session.id, Arc::new(comes_back));
     let told = Letters::default().writes(&told).unwrap();
     yard.window.says(told).await;
-    let conversation = session.agent_session.clone().unwrap();
-    let kit = outfit(yard.house.folder.path()).kit;
-    let options = SpawnOptions::new(kit.resumes(&session, &conversation).unwrap())
-        .in_directory(&session.project_root)
-        .with_env(ade_bridge::SESSION_VARIABLE, session.id.to_string());
-    let about = From::Agent(AgentKind::Claude, Some(conversation)).about(&options);
-    let agent = TerminalId::new();
-    let spawn = Spawn::of(agent, Some(session.id), &options).about(about);
-    yard.window.says(ToHost::Spawn(spawn)).await;
-    let agents = || yard.read("started").lines().count();
-    comes("the agent of the window", || agents() == 2).await;
+    let agent = yard.opens_the_chat_of(&session).await;
     yard.is_told_by_the_person(agent, "go on with the total")
         .await;
     let result = session.project_root.join("result.txt");

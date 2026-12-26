@@ -24,7 +24,7 @@
 #### Looking over
 
 - ⌘⇧A goes through everything that waits for you, one after another. "3 of 7" stands above the chat, "Later" or the same key puts one off, Escape stops, and at the end you are back where you were. A key that answered one card never answers the next one.
-- A check that turned red offers to find the message after which it broke. Usta tries the project as it was before earlier messages, in a copy of its own, and names the message, the files it changed and the way back. A check that passes and fails on the same files blames nobody.
+- A check that turned red offers to find the message after which it broke. Usta tries the project as it was before earlier messages, in a copy of its own, and names the message, the files it changed and the way back. A check that passes and fails on the same files blames nobody. In Docker it clears only what the search made: a volume with a name of its own is the one your project uses, it is never removed and is named before the search.
 
 #### Screens
 
@@ -46,7 +46,9 @@
 - ⌘⇧A begins with the one that waits longest, and it goes on to changes and pull requests after the questions.
 - A request offers "Allow always" only when there is something to remember, and it stands last, so Allow, Deny and Reply are always in the same place.
 - After a commit a new task takes Changes back to the edits that go on; the last commit no longer stands there while the agent works.
-- "Continue" stands in the chat as the event "Continued", not as an English message of yours.
+- A press on Continue, and Usta going on by itself, stand in the chat as the event "Continued" and not as an English message of yours. The word "continue" that you typed stays your message.
+- A commit carries one line, a whole thought of up to 72 letters. When the request is longer, "Add the request" stands under the message: a press puts all of it into the field, where you see it and can change it. What stands in the field is what goes. A request that holds a password, an address or a path of this Mac is not offered.
+- Usta looks for a new version at every start and every four hours. It asked once a day, so a version that came out in the morning was told of only in the evening.
 - A folded project shows its arrow all the time and says how many sessions it holds.
 - Escape leaves Settings and goes back to where you were.
 - Claude Code no longer suggests a next message in the sessions Usta starts: nobody saw the suggestions, and each was a request on your plan.
@@ -57,11 +59,14 @@
 - "Stop" holds a task of the queue also when a helper is still at work: what the helper reports afterwards does not take the task on.
 - A session that was cut off or stopped says "Change not finished" in Changes, not "Ready to commit". The button stays.
 - Checks of the project that write files themselves, format the code or leave a report of coverage, no longer turn "tests passed" into "not checked" the moment they end. Neither does a question to the agent after its tests.
-- A commit is named with a whole thought of up to 72 letters. A longer request goes under the first line, and you see both before you commit. A request that holds a password, an address or a path of this Mac stays out.
+- A file that somebody changed in another editor while the tests ran is "not checked", not "Tests passed. Nothing changed since". The same holds for what you saved in Code meanwhile, also after Usta is opened again.
+- ⌘K offers a new file only for a name with a dot or a slash. A word that is nowhere finds nothing, and Enter makes no empty file of it.
 - `.ade/config.toml` that Usta wrote is signed "written by Usta" in Changes and does not take back "tests passed". A line that somebody else changed there still does.
 - Typing in a file with many mistakes is quick, and the chat beside the code is not drawn anew at every letter.
 - In the form of a task an error about the hour stands under the hour and goes away with the first letter that mends it.
 - The headline of Home ends a cut name with three dots, not four.
+- "Warn both" writes its note in the language of the window, and shorter.
+- Knowledge: the sentence about what Claude reads goes to a second line instead of leaving the window. The faint code beside an empty chat ends before the question.
 
 ## 0.8.0-beta, 26 December 2026
 

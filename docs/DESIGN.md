@@ -753,3 +753,10 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 - What a project can run is offered in the preview with the whole command beside one button (`about_an_app_that_never_ran`), for a site, a server and a phone alike. A command that comes with the project still waits for its approval on the page of the project.
 - A folded line with sessions keeps its arrow and a number; an unfolded one shows its arrow under the pointer, as before.
 - Escape on Settings: in a field it leaves the field, then it leaves the page.
+- The message of a commit is a field that grows from one line to twelve. Enter commits, Shift+Enter begins a new line, Down goes to the files from the end of the text.
+- "Add the request" is a quiet word under the field, there only while the message has one line.
+- The chip of a pointed element begins where the element begins. It stays inside the picture when it fits there and goes past the edge of a small phone when it does not; it never leaves the panel, and the kind is cut before the name.
+- A hole in a dimmed picture is four masked fills of the whole picture (`pointing/face.rs`), never one quad with uneven borders: the shader picks the border by the quarter of the quad.
+- `folio::lines` keeps the air of a field outside of its text, so a text that scrolls shows whole lines only. The form of a rule comes to rest on a whole line after the wheel.
+- The form of a rule is brought into sight when it opens, while it is written and when something is wrong with it (`session/rule/sight.rs`): whole when it fits, else its beginning.
+- `field::beside_nothing` ends `sheet::GAP` before the text; less than `field::LEAST` is no zone at all.

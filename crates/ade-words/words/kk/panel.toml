@@ -1,5 +1,6 @@
 add_to_message = "Хабарламаға қосу"
 commit_message = "Коммит хабарламасы"
+add_the_request = "Сұрауды қосу"
 binary_file = "Бинарлық файл"
 over_1_mb_not = "1 МБ-тан үлкен, көрсетілмеген"
 file_type_changed = "Файл түрі өзгерді"

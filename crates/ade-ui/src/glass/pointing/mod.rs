@@ -1,5 +1,6 @@
 mod face;
 mod kinds;
+mod label;
 mod line;
 mod taking;
 mod walk;
@@ -13,7 +14,7 @@ use ade_devices::live::{Area, Live, Picture, Place};
 use ade_devices::{Part, Sketch};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, Point, SharedString, Task, Window,
+    Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, SharedString, Task, Window,
 };
 use tokio::sync::watch;
 
@@ -66,7 +67,7 @@ pub struct Pointing {
     has_moved: bool,
     trouble: Option<SharedString>,
     reading: Option<Task<()>>,
-    origin: Rc<Cell<Option<Point<Pixels>>>>,
+    room: Rc<Cell<Option<Bounds<Pixels>>>>,
 }
 
 impl Pointing {
@@ -102,7 +103,7 @@ impl Pointing {
             has_moved: false,
             trouble: None,
             reading: None,
-            origin: Rc::default(),
+            room: Rc::default(),
         }
     }
 

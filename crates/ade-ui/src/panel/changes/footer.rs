@@ -10,7 +10,7 @@ use gpui_kit::{
     TestSupportExt, Window, div,
 };
 
-use super::message::{body_of_the_commit, message};
+use super::message::{message, offers_the_request};
 use super::next::Foot;
 use super::road::Road;
 use super::sheet::tells_it_all;
@@ -285,7 +285,7 @@ fn first_row(
     let is_marked = road.is_some_and(|road| road.needs_you);
     let others = foot.next.is_none().then(|| steps.others(foot, cx));
     let others = others.flatten();
-    let row = h_flex().w_full().h(size::SUBBAR).gap(space::S3);
+    let row = h_flex().w_full().min_h(size::SUBBAR).gap(space::S3);
     let row = if let Some(message) = panel.message_on_its_way(session.id, cx) {
         row.child(named(message)).children(others)
     } else if !view.files.is_empty() {
@@ -298,7 +298,8 @@ fn first_row(
     } else {
         row.children(others.map(|others| div().ml(-press::PAD).child(others)))
     };
-    let clip = div().flex_none().w_full().h(room).overflow_hidden();
+    let clip = div().flex_none().w_full();
+    let clip = clip.when(edge.opened < 1., |clip| clip.h(room).overflow_hidden());
     Some(clip.child(row.opacity(edge.words)))
 }
 
@@ -346,7 +347,7 @@ pub(super) fn footer(
     let over = over(foot, session.id, cx);
     let under = under(foot, (refused, issue), cx);
     let row = first_row(steps, (foot, road), cx);
-    let body = body_of_the_commit(panel, session.id, steps.view, cx);
+    let request = offers_the_request(panel, session.id, steps.view, cx);
     let buttons = buttons(steps, foot, cx);
     let has_words = over.is_some() || under.is_some() || row.is_some();
     let is_there = has_words || buttons.is_some();
@@ -355,7 +356,7 @@ pub(super) fn footer(
             .children(over)
             .children(under)
             .children(row)
-            .children(body)
+            .children(request)
             .children(buttons)
     })
 }

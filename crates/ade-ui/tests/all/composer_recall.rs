@@ -8,7 +8,16 @@ use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use crate::support::agent::written;
 use crate::support::{feed, frame, open, open_session, project, session, trace};
 
+const ASKED: [&str; 3] = ["add the\nunlock screen", "/review", "run the tests"];
+
 fn asked(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
+    asked_for(&ASKED, cx)
+}
+
+fn asked_for<'a>(
+    texts: &[&str],
+    cx: &'a mut TestAppContext,
+) -> (Entity<Shell>, &'a mut VisualTestContext) {
     let (shell, cx) = open(cx, None);
     let harbor = project("harbor_app");
     let chat = session(&harbor, "Biometric unlock", AgentStatus::Idle);
@@ -17,10 +26,10 @@ fn asked(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
         BusEvent::Project(Arc::new(harbor)),
         BusEvent::Session(Arc::new(chat.clone())),
     ];
-    for text in ["add the\nunlock screen", "/review", "run the tests"] {
+    for text in texts {
         let prompt = trace(&chat, TraceKind::Prompt, text)
             .with_payload(TracePayload::Text {
-                text: text.to_owned(),
+                text: (*text).to_owned(),
             })
             .finished();
         events.push(BusEvent::Trace(Arc::new(prompt)));
@@ -49,6 +58,13 @@ fn arrows_walk_the_earlier_prompts_and_come_back_to_empty(cx: &mut TestAppContex
     assert_eq!(press(&shell, cx, "down"), "run the tests");
     assert_eq!(press(&shell, cx, "down"), "");
     assert_eq!(press(&shell, cx, "down"), "");
+}
+
+#[gpui_kit::test]
+fn the_word_to_go_on_comes_back_when_a_person_wrote_it(cx: &mut TestAppContext) {
+    let (shell, cx) = asked_for(&["run the tests", "continue"], cx);
+    assert_eq!(press(&shell, cx, "up"), "continue");
+    assert_eq!(press(&shell, cx, "up"), "run the tests");
 }
 
 #[gpui_kit::test]
