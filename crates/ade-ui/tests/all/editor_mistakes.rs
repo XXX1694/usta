@@ -98,6 +98,7 @@ fn the_chat_beside_the_code_rests_while_a_person_types(cx: &mut TestAppContext) 
     };
     assert!(sees(&mut bench, ids::COMPOSER), "the chat is there");
     bench.cx.simulate_input("a");
+    bench.cx.simulate_input("b");
     assert!(sees(&mut bench, ids::CODE_PAGE), "the page was drawn");
     assert!(!sees(&mut bench, ids::COMPOSER), "the chat was not");
     let panel = shell.read_with(bench.cx, |shell, _| shell.panel().clone());

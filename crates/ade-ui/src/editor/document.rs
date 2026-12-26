@@ -306,7 +306,7 @@ impl Document {
         self.steps_back(&text);
         self.marks_follow(cx);
         self.lays_the_mistakes(cx);
-        self.pairs_up_again(cx);
+        self.pairs_up(cx);
         cx.emit(Happening::Typed);
         self.news.follows(&text);
         let Body::Text(page) = &mut self.body else {
