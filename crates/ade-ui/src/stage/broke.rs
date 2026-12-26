@@ -1,6 +1,7 @@
 use ade_bridge::broke::{BrokeNews, Culprit, Finding, Survey};
 use ade_core::broke::{Answer, Hand, Search, Turn};
 use ade_core::{Checkpoint, Moment, ProvenChange, Scene, SessionId, TimelineItem};
+use ade_services::Met;
 use chrono::TimeDelta;
 use gpui_kit::Context;
 
@@ -87,6 +88,13 @@ pub(super) fn set(
     let mut news = vec![BrokeNews::Stands(Survey {
         states,
         about_runs: about,
+        bases: match scene {
+            Scene::Broke => vec![Met {
+                name: "harbor_dev".to_owned(),
+                is_here: true,
+            }],
+            _ => Vec::new(),
+        },
     })];
     let heard = |at, answer| BrokeNews::Heard { at, answer };
     let runs = |at, done| BrokeNews::Runs { at, done, about };

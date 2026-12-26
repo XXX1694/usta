@@ -7,7 +7,7 @@ use ade_core::{
     AgentStatus, Base, BusEvent, GateStatus, ProjectId, Store, TaskSession, TraceKind, TracePayload,
 };
 use ade_project::{Approvals, Check, Gates};
-use ade_services::Bases;
+use ade_services::{Bases, Work};
 use serde_json::{Value, json};
 
 use crate::support::{Rig, rig};
@@ -270,7 +270,12 @@ async fn a_check_of_a_worktree_goes_to_the_base_of_that_worktree() {
     let file = Base::File {
         path: "dev.sqlite3".to_owned(),
     };
-    let given = Bases::of(&root, None, vec![file]).gives(&copy, None);
+    let work = Work {
+        holder: "one",
+        after: None,
+        branch: None,
+    };
+    let given = Bases::of(&root, None, vec![file]).gives(&copy, work);
     assert_eq!(given.troubles, []);
     let gates = Gates::of([Check::new("base", "echo \"$DATABASE_URL\"; exit 1")]);
     in_project(&mut rig, &copy, Some(gates)).await;

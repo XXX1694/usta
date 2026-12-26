@@ -108,7 +108,7 @@ impl Cockpit {
         self.slots.preparing.map(|(_, session)| session)
     }
 
-    fn yard(&self, project: ProjectId) -> Option<Yard> {
+    pub(super) fn yard(&self, project: ProjectId) -> Option<Yard> {
         Some(Yard {
             root: self.state.project(project)?.root.clone(),
             home: self.slots.home.clone()?,

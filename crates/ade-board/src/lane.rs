@@ -12,6 +12,7 @@ use ade_devices::{Before, Frame, Node};
 use crate::aim::{Aim, Found, Purpose, names_on, short};
 use crate::compare::{Seen, compare, fingerprint, seen_in};
 use crate::hidden::{as_the_page_is_read, hide, hide_in};
+use crate::looks::screens::CAME_OR_WENT;
 use crate::looks::{Look, calm};
 use crate::outcome::{Done, Outcome, Played};
 use crate::patience::{Patience, Stillness};
@@ -23,7 +24,6 @@ use picture::{bar_of, covered, kept, pictured};
 
 const MOST_NAMES: usize = 200;
 const STOPPED: &str = "stopped";
-const NOT_THE_SAME: &str = "a private field came or went while the picture was taken";
 const CRASHED: &str = "the app or the page crashed";
 
 pub struct Script<'a> {
@@ -145,7 +145,7 @@ impl<'a> Player<'a> {
         };
         let (mut picture, mut moves) = calm(take, waits)?;
         if self.seat.private()? != private {
-            return Err(NOT_THE_SAME.to_owned());
+            return Err(CAME_OR_WENT.to_owned());
         }
         let size = picture.dimensions();
         for area in private {

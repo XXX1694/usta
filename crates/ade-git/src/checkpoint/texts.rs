@@ -1,4 +1,5 @@
 use ade_core::Checkpoint;
+use chrono::{DateTime, Utc};
 
 use super::Checkpoints;
 use super::shadow::{Shadow, text};
@@ -43,6 +44,13 @@ impl Checkpoints {
             }
         });
         Ok(texts.collect())
+    }
+}
+
+impl Checkpoints {
+    pub fn saved_by_hand(&self, path: &str) -> Result<Vec<DateTime<Utc>>, GitError> {
+        let shadow = self.existing()?;
+        Ok(shadow.map_or_else(Vec::new, |shadow| shadow.moments_saved_by_hand(path)))
     }
 }
 

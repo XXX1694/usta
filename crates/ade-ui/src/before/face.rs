@@ -1,6 +1,4 @@
-use std::sync::Arc;
-
-use ade_board::{Pair, RunState, Stands};
+use ade_board::{LaneState, Pair, Stands};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -11,8 +9,8 @@ use gpui_kit::{
     Role, SharedString, TestSupportExt, Window, div,
 };
 
-use super::Judging;
-use crate::cockpit::Comparison;
+use super::{Judging, beside, step_told};
+use crate::cockpit::{Comparison, Judged};
 use crate::glass::{Curtain, curtain};
 use crate::ids;
 use crate::segmented::{Segment, segmented};
@@ -21,10 +19,10 @@ use crate::widgets::{inline_icon, quiet};
 use crate::words::Words as _;
 
 const WEB: &str = "web";
-const CHECK: &str = "Check: ";
+const BETWEEN: &str = " · ";
 
-pub(super) fn is_a_page(run: &RunState, pair: &Pair) -> bool {
-    run.lanes[pair.lane].platform == WEB
+pub(super) fn is_a_page(judged: &Judged) -> bool {
+    judged.lane().platform == WEB
 }
 
 fn platform(name: &str) -> &'static str {
@@ -35,13 +33,14 @@ fn platform(name: &str) -> &'static str {
     }
 }
 
-fn lanes_open(comparison: &Comparison) -> Vec<usize> {
-    let mut lanes: Vec<usize> = comparison
-        .open()
-        .map(|at| comparison.judged[at].pair.lane)
-        .collect();
-    lanes.dedup();
-    lanes
+fn first_of_each_device(comparison: &Comparison) -> Vec<&Judged> {
+    let mut firsts: Vec<&Judged> = Vec::new();
+    for judged in comparison.open() {
+        if !firsts.iter().any(|known| known.is_on_the_device_of(judged)) {
+            firsts.push(judged);
+        }
+    }
+    firsts
 }
 
 fn told(pair: &Pair) -> String {
@@ -55,13 +54,13 @@ fn told(pair: &Pair) -> String {
 impl Judging {
     pub(super) fn picture(
         &mut self,
-        run: &RunState,
-        pair: &Pair,
+        judged: &Judged,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let pair = &judged.pair;
         let share = self.hem.seen(window, cx);
-        let known = self.prints.as_ref().filter(|it| Some(it.of) == self.at);
+        let known = self.prints.as_ref().filter(|_| self.is_drawn());
         let is_gone = known.is_some_and(|prints| prints.after.is_none());
         if is_gone {
             return quiet(say::before::pictures_are_gone(), cx).into_any_element();
@@ -82,7 +81,7 @@ impl Judging {
             is_keyed: self.focus.is_focused(window) && window.last_input_was_keyboard(),
         };
         let can_be_drawn = hangs.before.is_some();
-        let platform = run.lanes[pair.lane].platform.as_str();
+        let platform = judged.lane().platform.as_str();
         let drawn = curtain(platform, hangs, self.hung.clone(), cx);
         div()
             .id(ids::LOOK_CURTAIN)
@@ -112,43 +111,37 @@ impl Judging {
             .into_any_element()
     }
 
-    fn lanes(&self, comparison: &Arc<Comparison>, pair: &Pair, cx: &Context<Self>) -> AnyElement {
-        let run = &comparison.run;
-        let lanes = lanes_open(comparison);
-        let platforms: Vec<&str> = lanes
-            .iter()
-            .map(|lane| run.lanes[*lane].platform.as_str())
-            .collect();
-        let is_one_each = platforms
-            .iter()
-            .all(|one| platforms.iter().filter(|other| *other == one).count() == 1);
-        let name = |lane: usize| match is_one_each {
-            true => platform(&run.lanes[lane].platform).to_owned(),
-            false => run.lanes[lane].name.clone(),
-        };
+    fn devices(&self, comparison: &Comparison, judged: &Judged, cx: &Context<Self>) -> AnyElement {
+        let firsts = first_of_each_device(comparison);
+        let lanes: Vec<&LaneState> = firsts.iter().map(|first| first.lane()).collect();
+        let is_one_each = lanes.iter().all(|one| {
+            let same = lanes.iter().filter(|other| other.platform == one.platform);
+            same.count() == 1
+        });
         if lanes.len() < 2 {
-            let name = SharedString::from(run.lanes[pair.lane].name.clone());
             return div()
                 .min_w_0()
                 .truncate()
                 .type_meta()
                 .text_color(cx.theme().muted_foreground)
-                .child(name)
+                .child(SharedString::from(judged.lane().name.clone()))
                 .into_any_element();
         }
-        let selected = lanes.iter().position(|lane| *lane == pair.lane);
-        let (this, known) = (cx.entity(), Arc::clone(comparison));
-        let segments: Vec<Segment> = lanes.iter().map(|lane| Segment::new(name(*lane))).collect();
+        let names = lanes.iter().map(|lane| match is_one_each {
+            true => platform(&lane.platform).to_owned(),
+            false => lane.name.clone(),
+        });
+        let segments: Vec<Segment> = names.map(Segment::new).collect();
+        let mut selected = firsts.iter();
+        let selected = selected.position(|first| first.is_on_the_device_of(judged));
+        let places: Vec<_> = firsts.iter().map(|first| first.at()).collect();
+        let this = cx.entity();
         segmented(
             ids::LOOK_LANES,
             segments,
             selected.unwrap_or_default(),
             move |index: &usize, _, cx| {
-                let mut open = known.open();
-                let first = lanes
-                    .get(*index)
-                    .and_then(|lane| open.find(|at| known.judged[*at].pair.lane == *lane));
-                if let Some(first) = first {
+                if let Some(first) = places.get(*index).cloned() {
                     this.update(cx, |this, cx| this.goes_to(first, cx));
                 }
             },
@@ -157,12 +150,10 @@ impl Judging {
         .into_any_element()
     }
 
-    fn walk(&self, comparison: &Comparison, pair: &Pair, cx: &Context<Self>) -> Option<Div> {
-        let row = comparison.open();
-        let row: Vec<usize> = row
-            .filter(|at| comparison.judged[*at].pair.lane == pair.lane)
-            .collect();
-        let here = row.iter().position(|at| Some(*at) == self.at)?;
+    fn walk(&self, comparison: &Comparison, judged: &Judged, cx: &Context<Self>) -> Option<Div> {
+        let row = beside(comparison, judged);
+        let at = judged.at();
+        let here = row.iter().position(|known| *known == at)?;
         if row.len() < 2 {
             return None;
         }
@@ -229,21 +220,23 @@ impl Judging {
 
     pub(super) fn words(
         &self,
-        comparison: &Arc<Comparison>,
-        pair: &Pair,
+        comparison: &Comparison,
+        judged: &Judged,
         larger: Option<Button>,
         cx: &Context<Self>,
     ) -> Div {
-        let step = comparison.run.steps[pair.step].as_str();
-        let step = step.strip_prefix(CHECK).unwrap_or(step);
-        let step = say::again(step).into_owned();
+        let step = step_told(judged.step());
+        let told = match comparison.has_many_scenarios() {
+            true => [judged.run.scenario.as_str(), &told(&judged.pair)].join(BETWEEN),
+            false => told(&judged.pair),
+        };
         let head = h_flex()
             .min_w_0()
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child(self.lanes(comparison, pair, cx)),
+                    .child(self.devices(comparison, judged, cx)),
             )
             .children(larger);
         v_flex()
@@ -266,11 +259,11 @@ impl Judging {
                         div()
                             .type_meta()
                             .text_color(cx.theme().muted_foreground)
-                            .child(SharedString::from(told(pair))),
+                            .child(SharedString::from(told)),
                     )
                     .test_support(),
             )
-            .children(self.walk(comparison, pair, cx))
+            .children(self.walk(comparison, judged, cx))
             .child(self.answers(comparison, cx))
     }
 
@@ -285,21 +278,20 @@ impl Judging {
 
 impl Render for Judging {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let known = self.comparison(cx).zip(self.pair(cx));
-        let Some((comparison, pair)) = known else {
+        let known = self.shown(cx);
+        let Some((comparison, judged)) = known else {
             return div().into_any_element();
         };
-        let run = Arc::clone(&comparison.run);
-        let is_a_page = is_a_page(&run, &pair);
+        let is_a_page = is_a_page(&judged);
         let tall = Self::tall(is_a_page, window);
-        let picture = self.picture(&run, &pair, window, cx);
+        let picture = self.picture(&judged, window, cx);
         let view = cx.entity();
         let larger = Button::new(ids::LOOK_LARGE)
             .icon(inline_icon(IconName::Maximize2))
             .word(cx.theme().muted_foreground, cx)
             .tooltip(say::before::larger())
             .on_click(move |_, window, cx| super::open_large(&view, window, cx));
-        let words = self.words(&comparison, &pair, Some(larger), cx);
+        let words = self.words(&comparison, &judged, Some(larger), cx);
         let picture = div().flex_none().h(tall).child(picture);
         match is_a_page {
             true => v_flex()

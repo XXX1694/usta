@@ -39,16 +39,18 @@ impl Entry {
             Some(false) => session.slot.is_some() || (is_alone && section != HomeKey::Idle),
             None => session.slot.is_some() || is_alone,
         };
-        let ways = cockpit.state().ways().open_one(session.id);
-        let ways = ways.filter(|group| group.is_judged);
+        let group = cockpit.state().ways().open_one(session.id);
         let (works, was_begun) = (section == HomeKey::Working, line.sign != Sign::NotStarted);
+        let tells_its_request = works && group.is_none();
         Self {
             session: Arc::clone(session),
             section,
             line,
             has_its_change: session.diff.files > 0 && was_begun && is_its_own,
-            asked: works.then(|| cockpit.last_request(session)).flatten(),
-            compares: ways.map(|group| group.id),
+            asked: tells_its_request
+                .then(|| cockpit.last_request(session))
+                .flatten(),
+            compares: group.filter(|it| it.is_judged).map(|it| it.id),
             way_to_the_pr: cockpit.way_to_the_pr(session.id),
         }
     }

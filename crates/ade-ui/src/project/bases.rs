@@ -5,10 +5,11 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme, Sizable as _};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, SharedString, Stateful, TestSupportExt, div};
+use gpui_kit::{App, Context, Div, SharedString, Stateful, TestSupportExt, Window, div};
 
 use super::ProjectView;
 use crate::cockpit::ProjectSetup;
+use crate::dialogs::{Question, Weight, ask};
 use crate::ids;
 use crate::page::{self, Aside, Leaf};
 use crate::tokens::Type;
@@ -75,8 +76,11 @@ fn switch(
         .accessibility_label(say::bases::own_for_every_copy())
         .checked(is_on)
         .small()
-        .on_click(cx.listener(move |this, wanted: &bool, _, cx| {
-            let bases = if *wanted { bases.clone() } else { Vec::new() };
+        .on_click(cx.listener(move |this, wanted: &bool, window, cx| {
+            if !*wanted {
+                return this.asks_to_take_the_bases_back(project, window, cx);
+            }
+            let bases = bases.clone();
             this.cockpit.update(cx, |cockpit, cx| {
                 cockpit.gives_every_copy_a_base(project, bases, cx);
             });
@@ -84,6 +88,40 @@ fn switch(
     let turn = div().id(ids::BASES_SWITCH).child(turn).test_support();
     let told = Aside::told(example(&found.bases));
     page::setting(say::bases::own_for_every_copy, told, turn, cx)
+}
+
+impl ProjectView {
+    fn asks_to_take_the_bases_back(
+        &mut self,
+        project: ProjectId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let names = self.cockpit.read(cx).names_the_given_bases(project, cx);
+        cx.spawn_in(window, async move |this, cx| {
+            let names = names.await;
+            this.update_in(cx, |this, window, cx| {
+                let cockpit = this.cockpit.clone();
+                let turns_off = move |cx: &mut App| {
+                    cockpit.update(cx, |cockpit, cx| {
+                        cockpit.gives_every_copy_a_base(project, Vec::new(), cx);
+                    });
+                };
+                if names.is_empty() {
+                    return turns_off(cx);
+                }
+                let question = Question {
+                    title: say::bases::take_them_back_asks().into(),
+                    note: say::bases::take_them_back_drops(names.join(", ")).into(),
+                    answer: say::bases::take_them_back(),
+                    weight: Weight::Destructive,
+                };
+                ask(question, window, cx, move |_, cx| turns_off(cx));
+            })
+            .ok();
+        })
+        .detach();
+    }
 }
 
 fn changed(project: ProjectId, found: &Found, cx: &Context<ProjectView>) -> Stateful<Div> {
@@ -123,7 +161,7 @@ pub(super) fn bases(
     if is_on || !found.bases.is_empty() {
         rows.push(switch(project, &found, is_on, cx));
     }
-    if is_on && !found.bases.is_empty() && *approved != found.bases {
+    if is_on && found.is_whole() && !found.bases.is_empty() && *approved != found.bases {
         rows.push(changed(project, &found, cx));
     }
     rows.extend(found.bases.iter().map(|base| line(base, cx)));

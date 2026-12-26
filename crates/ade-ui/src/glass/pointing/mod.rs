@@ -1,6 +1,7 @@
 mod face;
 mod kinds;
 mod line;
+mod taking;
 mod walk;
 
 use std::cell::Cell;
@@ -24,6 +25,7 @@ use crate::shortcuts::FocusComposer;
 use crate::tokens::cursor::pointing as shape;
 
 pub(crate) use self::kinds::{kind_of, name_of_an_element};
+use self::taking::Taking;
 
 pub type Reader = Arc<dyn Fn() -> Result<Sketch, String> + Send + Sync>;
 
@@ -60,6 +62,8 @@ pub struct Pointing {
     over: Option<Place>,
     framed: Option<Framed>,
     clicked: Option<Place>,
+    taking: Option<Taking>,
+    has_moved: bool,
     trouble: Option<SharedString>,
     reading: Option<Task<()>>,
     origin: Rc<Cell<Option<Point<Pixels>>>>,
@@ -94,6 +98,8 @@ impl Pointing {
             over: None,
             framed: None,
             clicked: None,
+            taking: None,
+            has_moved: false,
             trouble: None,
             reading: None,
             origin: Rc::default(),
@@ -130,6 +136,8 @@ impl Pointing {
         self.looked_like = None;
         self.framed = None;
         self.clicked = None;
+        self.taking = None;
+        self.has_moved = false;
         self.trouble = None;
         self.reading = None;
         cx.emit(Pointed::Over);
@@ -180,12 +188,17 @@ impl Pointing {
             return;
         }
         let moved = self.has_moved_since(before.as_ref());
+        let taking = self.taking.take();
         self.looked_like = before.or_else(|| self.glance());
         match read {
             Ok(sketch) => {
                 self.trouble = None;
-                self.framed = None;
                 self.sketch = Some(Arc::new(sketch));
+                if let Some(taking) = taking {
+                    self.has_read_again(taking, moved, cx);
+                    return cx.notify();
+                }
+                self.framed = None;
                 self.follows_the_pointer(cx);
             }
             Err(why) => {
@@ -204,29 +217,13 @@ impl Pointing {
     }
 
     pub(super) fn look_again(&mut self, cx: &mut Context<Self>) {
-        if !self.is_on || !self.has_moved_since(self.looked_like.as_ref()) {
+        if !self.is_on || self.is_taking() || !self.has_moved_since(self.looked_like.as_ref()) {
             return;
         }
         self.sketch = None;
         self.framed = None;
         self.read_after(shape::LOOKS_AGAIN, cx);
         cx.notify();
-    }
-
-    fn picks(&mut self, at: usize, cx: &mut Context<Self>) {
-        let picture = self.live.pictures().borrow().clone();
-        let Some((sketch, picture)) = self.sketch.clone().zip(picture) else {
-            return;
-        };
-        let frame = sketch.frame_of(at, picture.shown_size());
-        let from = self.laid.get().zip(frame);
-        cx.emit(Pointed::At(Pick {
-            from: from.map(|(laid, area)| face::cut_out(&laid, area)),
-            sketch,
-            at,
-            picture,
-        }));
-        self.ends(cx);
     }
 
     fn frames(&mut self, at: Option<usize>, cx: &mut Context<Self>) {

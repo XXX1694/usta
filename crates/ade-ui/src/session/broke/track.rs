@@ -111,8 +111,10 @@ pub(super) fn track(hunted: &Hunted, window: &Window, cx: &App) -> AnyElement {
     let wide = token::APART * (count.max(2) - 1) as f32;
     div()
         .id(ids::BROKE_TRACK)
-        .px(token::HIT / 2.)
-        .w_full()
+        .pl(token::PASSED / 2.)
+        .pr(token::HIT / 2.)
+        .flex_1()
+        .min_w_0()
         .max_w(wide + token::HIT)
         .child(
             div()

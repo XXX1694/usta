@@ -10,6 +10,7 @@ use ade_host::wire::Outfit;
 use gpui_kit::{AppContext as _, Context, Subscription, Task};
 
 use super::Cockpit;
+use super::queue_acts::Leaving;
 use crate::prefs::AppPrefs;
 
 #[derive(Debug, Default)]
@@ -144,7 +145,7 @@ pub(super) struct AtTheHost {
     host: Option<Arc<Link>>,
     outfit: Option<Outfit>,
     pub(super) leaving: HashMap<QueueTaskId, Task<()>>,
-    pub(super) off_the_schedule: HashMap<RoutineId, Task<()>>,
+    pub(super) off_the_schedule: HashMap<RoutineId, Leaving>,
     _prefs: Option<Subscription>,
 }
 

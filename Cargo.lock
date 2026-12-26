@@ -378,6 +378,7 @@ dependencies = [
  "chrono",
  "core-foundation",
  "libc",
+ "rusqlite",
  "security-framework",
  "serde",
  "serde_json",

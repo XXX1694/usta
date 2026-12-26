@@ -15,6 +15,7 @@ pub struct Traits {
     pub meets: Option<Arc<Barrier>>,
     pub paints: Option<[u8; 3]>,
     pub ticks: bool,
+    pub restless: bool,
     pub wide: u32,
     pub mood: &'static str,
     pub hides_the_button: bool,

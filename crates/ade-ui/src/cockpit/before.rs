@@ -1,33 +1,23 @@
+mod compared;
+
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_board::{Pair, RunIs, RunState, Stands, accept, pairs, side_by_side};
+use ade_board::{RunIs, RunState, Stands, accept, pairs, side_by_side};
 use ade_core::pointed::{Compared as Told, Seen};
-use ade_core::{AgentStatus, SessionId, TaskSession, TimelineItem, time};
+use ade_core::{AgentStatus, SessionId, TaskSession, TimelineItem};
 use chrono::{DateTime, Utc};
 use gpui_kit::{AppContext as _, Context, Entity, Task};
 use image::ImageFormat;
 
+pub use self::compared::{Comparison, Judged, LookAt, Unseen};
 use super::Cockpit;
 use crate::board::{Desk, Moved};
 use crate::closed::Part;
 
 const LOOKS: &str = "looks";
-
-#[derive(Clone, Debug)]
-pub struct Judged {
-    pub pair: Pair,
-    pub is_accepted: bool,
-}
-
-#[derive(Clone, Debug)]
-pub struct Comparison {
-    pub run: Arc<RunState>,
-    pub judged: Vec<Judged>,
-    pub at: DateTime<Utc>,
-}
 
 #[derive(Default)]
 pub(super) struct Before {
@@ -35,37 +25,20 @@ pub(super) struct Before {
     known: HashSet<String>,
 }
 
-impl Judged {
-    pub fn is_open(&self) -> bool {
-        !self.is_accepted && self.pair.stands != Stands::Same
-    }
-}
-
-impl Comparison {
-    pub fn new(run: Arc<RunState>, pairs: Vec<Pair>) -> Self {
-        let judged = pairs.into_iter().map(|pair| Judged {
-            pair,
-            is_accepted: false,
-        });
-        Self {
-            run,
-            judged: judged.collect(),
-            at: time::now(),
-        }
-    }
-
-    pub fn open(&self) -> impl Iterator<Item = usize> + '_ {
-        let judged = self.judged.iter().enumerate();
-        judged
-            .filter(|(_, judged)| judged.is_open())
-            .map(|(at, _)| at)
-    }
+struct Accepted {
+    at: PathBuf,
+    by: String,
 }
 
 impl Cockpit {
-    fn accepted_looks(&self, session: SessionId) -> Option<PathBuf> {
-        let project = self.state.session(session)?.project_id?;
-        Some(self.home_or_aside().join(LOOKS).join(project.to_string()))
+    fn accepted_looks(&self, session: SessionId) -> Option<Accepted> {
+        let session = self.state.session(session)?;
+        let project = session.project_id?.to_string();
+        let copy = || session.project_root.display().to_string();
+        Some(Accepted {
+            at: self.home_or_aside().join(LOOKS).join(project),
+            by: session.branch.clone().unwrap_or_else(copy),
+        })
     }
 
     pub(super) fn compare_what_ended(
@@ -82,17 +55,18 @@ impl Cockpit {
             if !self.before.known.insert(run.id.clone()) {
                 continue;
             }
-            let has_looks = |run: &RunState| {
+            let has_screens = |run: &RunState| {
                 let mut steps = run.lanes.iter().flat_map(|lane| &lane.steps);
-                steps.any(|step| step.look.is_some())
+                steps.any(|step| step.look.is_some() || step.no_look.is_some())
             };
             let session: Option<SessionId> = run.owner.parse().ok();
             let place = session.and_then(|session| Some((session, self.accepted_looks(session)?)));
-            let Some((session, accepted)) = place.filter(|_| has_looks(&run)) else {
+            let Some((session, accepted)) = place.filter(|_| has_screens(&run)) else {
                 continue;
             };
             let compared = Arc::clone(&run);
-            let found = cx.background_spawn(async move { pairs(&compared, &accepted) });
+            let found =
+                cx.background_spawn(async move { pairs(&compared, &accepted.at, &accepted.by) });
             cx.spawn(async move |this, cx| {
                 let pairs = found.await;
                 this.update(cx, |this, cx| {
@@ -110,10 +84,26 @@ impl Cockpit {
         comparison: Comparison,
         cx: &mut Context<Self>,
     ) {
-        if !comparison.judged.is_empty() {
-            self.before.of.insert(session, Arc::new(comparison));
-            cx.notify();
-        }
+        let known = self.before.of.get(&session);
+        let known = known.filter(|known| self.is_of_this_turn(session, known.at));
+        let whole = match known {
+            Some(known) => known.followed_by(comparison),
+            None => comparison,
+        };
+        self.before.of.insert(session, Arc::new(whole));
+        cx.notify();
+    }
+
+    fn is_of_this_turn(&self, session: SessionId, at: DateTime<Utc>) -> bool {
+        let timeline = self.state.timeline(session);
+        let mut items = timeline
+            .into_iter()
+            .flat_map(|told| told.items().iter().rev());
+        let asked = items.find_map(|item| match item {
+            TimelineItem::Prompt(event) => Some(event.started_at),
+            _ => None,
+        });
+        asked.is_none_or(|asked| asked <= at)
     }
 
     pub fn looks_of(&self, session: &TaskSession) -> Option<&Arc<Comparison>> {
@@ -122,43 +112,33 @@ impl Cockpit {
             session.agent_status,
             AgentStatus::Working | AgentStatus::NeedsYou
         );
-        let timeline = self.state.timeline(session.id);
-        let mut items = timeline
-            .into_iter()
-            .flat_map(|told| told.items().iter().rev());
-        let asked = items.find_map(|item| match item {
-            TimelineItem::Prompt(event) => Some(event.started_at),
-            _ => None,
-        });
-        let is_of_this_turn = asked.is_none_or(|asked| asked <= comparison.at);
-        (is_of_this_turn && !is_busy).then_some(comparison)
+        let is_told = !is_busy && !comparison.judged.is_empty();
+        (is_told && self.is_of_this_turn(session.id, comparison.at)).then_some(comparison)
     }
 
     pub fn accept_the_look(
         &mut self,
         session: SessionId,
-        at: Vec<usize>,
+        at: Vec<LookAt>,
         cx: &mut Context<Self>,
     ) -> Option<Task<io::Result<()>>> {
         let accepted = self.accepted_looks(session)?;
         let comparison = Arc::clone(self.before.of.get(&session)?);
-        let chosen = at.iter().filter_map(|at| comparison.judged.get(*at));
-        let chosen: Vec<Pair> = chosen.map(|judged| judged.pair.clone()).collect();
-        let run = Arc::clone(&comparison.run);
+        let chosen = at.iter().filter_map(|at| comparison.find(at));
+        let chosen: Vec<Judged> = chosen.cloned().collect();
         let written = cx.background_spawn(async move {
+            let Accepted { at, by } = &accepted;
             chosen
                 .iter()
-                .try_for_each(|pair| accept(&run, pair, &accepted))
+                .try_for_each(|judged| accept(&judged.run, &judged.pair, at, by))
         });
         Some(cx.spawn(async move |this, cx| {
             written.await?;
             this.update(cx, |this, cx| {
                 if let Some(known) = this.before.of.get_mut(&session) {
                     let known = Arc::make_mut(known);
-                    for at in at {
-                        if let Some(judged) = known.judged.get_mut(at) {
-                            judged.is_accepted = true;
-                        }
+                    for at in &at {
+                        known.accept(at);
                     }
                 }
                 cx.notify();
@@ -170,16 +150,15 @@ impl Cockpit {
     pub fn writes_a_look(
         &self,
         session: SessionId,
-        at: usize,
+        at: &LookAt,
         cx: &Context<Self>,
     ) -> Option<Task<io::Result<PathBuf>>> {
         let home = self.home_or_aside();
         let root = self.state.session(session)?.project_root.clone();
-        let comparison = Arc::clone(self.before.of.get(&session)?);
+        let judged = self.before.of.get(&session)?.find(at)?.clone();
         Some(cx.background_spawn(async move {
-            let Judged { pair, .. } = &comparison.judged[at];
-            let run = &comparison.run;
-            let lane = &run.lanes[pair.lane];
+            let Judged { run, pair, .. } = &judged;
+            let lane = judged.lane();
             let read = |look: &ade_board::Look| image::open(&look.file);
             let before = pair.before.as_ref().map(read).transpose();
             let before = before.map_err(io::Error::other)?;
@@ -198,7 +177,7 @@ impl Cockpit {
             written.map_err(io::Error::other)?;
             let told = Told {
                 scenario: run.scenario.clone(),
-                step: run.steps[pair.step].clone(),
+                step: judged.step().to_owned(),
                 device: format!("{} ({})", lane.name, lane.platform),
                 size: pair.after.size,
                 places: places

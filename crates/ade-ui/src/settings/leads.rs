@@ -1,4 +1,4 @@
-use gpui_kit::{App, Entity, Pixels, Point, ScrollAnchor, ScrollHandle, Window};
+use gpui_kit::{App, Entity, Pixels, ScrollAnchor, ScrollHandle, Window};
 
 use super::usage;
 use crate::cockpit::{Chapter, Cockpit};
@@ -7,7 +7,7 @@ use crate::ids;
 #[derive(Default)]
 struct Led {
     to: Option<Chapter>,
-    stands_at: Option<Point<Pixels>>,
+    stands_at: Option<Pixels>,
 }
 
 pub(super) struct Anchors {
@@ -40,7 +40,7 @@ impl Anchors {
         anchor.scroll_to(window, cx);
         let (led, scroll) = (led.clone(), scroll.clone());
         window.on_next_frame(move |_, cx| {
-            led.update(cx, |led, _| led.stands_at = Some(scroll.offset()));
+            led.update(cx, |led, _| led.stands_at = Some(scroll.offset().y));
             cx.notify(page);
         });
     }
@@ -69,7 +69,7 @@ impl Anchors {
             return;
         };
         led.update(cx, |led, _| led.to = None);
-        if stands_at.is_none_or(|stands_at| stands_at == scroll.offset()) {
+        if stands_at.is_none_or(|stands_at| stands_at == scroll.offset().y) {
             self.comes_into_sight(to, (&led, scroll), window, cx);
         }
     }

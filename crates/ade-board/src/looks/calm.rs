@@ -1,11 +1,11 @@
 use image::RgbImage;
 
+use super::screens::RESTLESS;
 use super::{Rect, changed};
 
 const AGREE: usize = 2;
 const MOST_LOOKS: usize = 9;
 const TOO_MUCH: f32 = 0.3;
-const RESTLESS: &str = "the screen never came to rest";
 
 fn is_another_screen(before: &RgbImage, after: &RgbImage, moved: &[Rect]) -> bool {
     let (width, height) = after.dimensions();

@@ -12,6 +12,16 @@ with = ["time"]
 en = "The last run took {time}"
 ru = "Последний прогон занял {time}"
 
+[meets_a_base]
+with = ["names"]
+en = "Earlier versions of the code will work on your database: {names}"
+ru = "Прежние версии кода будут работать с вашей базой: {names}"
+
+[far_base]
+with = ["name"]
+en = "{name}, not on this Mac"
+ru = "{name}, не на этом Mac"
+
 [copies]
 en = "Making a copy of the project…"
 ru = "Готовит копию проекта…"
@@ -103,16 +113,16 @@ en = { one = "{n} run", other = "{n} runs agree" }
 ru = { one = "{n} прогон", few = "{n} прогона сходятся", many = "{n} прогонов сходятся" }
 
 [fails_at_first]
-en = "It fails before the first message too"
-ru = "Не проходит и до первого сообщения"
+en = "In a copy it fails before the first message too"
+ru = "В копии не проходит и до первого сообщения"
 
 [fails_everywhere]
-en = "It fails wherever it could be checked"
-ru = "Не проходит везде, где удалось проверить"
+en = "In a copy it fails wherever it could be checked"
+ru = "В копии не проходит везде, где удалось проверить"
 
 [nobody_broke_it]
-en = "No message of this chat turned it red."
-ru = "Ни одно сообщение этого чата её не ломало."
+en = "Either it failed before this chat, or it does not work in a separate copy."
+ru = "Или она падала ещё до этого чата, или не работает в отдельной копии."
 
 [no_green_place]
 en = "Usta found no place where it passes."
@@ -129,6 +139,14 @@ ru = "Одни и те же файлы то проходят, то нет, по�
 [passes_apart]
 en = "It passes in a separate copy"
 ru = "В отдельной копии проверка проходит"
+
+[fails_apart]
+en = "This check does not work in a separate copy"
+ru = "В отдельной копии эта проверка не работает"
+
+[it_passed_here]
+en = "On the same files it passed in this chat, so no message is named."
+ru = "На тех же файлах в этом чате она проходила, поэтому сообщение не названо."
 
 [not_the_files]
 en = "The files alone do not explain the failure."
@@ -158,6 +176,10 @@ ru = "С тех пор пропали файлы: {names}."
 [did_not_work]
 en = "The search did not work"
 ru = "Поиск не удался"
+
+[base_not_known]
+en = "Which database this worktree has could not be read, so nothing was run."
+ru = "Не прочиталось, какая база у этой рабочей копии, поэтому ничего не запускали."
 
 [back_here]
 en = "Go back here"

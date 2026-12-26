@@ -6,6 +6,7 @@ pub const BROKE: &str = "broke";
 pub const BROKE_SIGN: &str = "broke-sign";
 pub const BROKE_FOUND: &str = "broke-found";
 pub const BROKE_FIND: &str = "broke-find";
+pub const BROKE_BASES: &str = "broke-bases";
 pub const BROKE_STOP: &str = "broke-stop";
 pub const BROKE_TRACK: &str = "broke-track";
 pub const BROKE_BACK: &str = "broke-back";

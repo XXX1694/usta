@@ -15,7 +15,7 @@ use tokio::process::Command;
 use crate::config::{Check, Gates};
 pub use ade_core::plain;
 use digest::digest;
-pub use fault::{Fault, fault_in};
+pub use fault::{Fault, fault_in, is_made_anew};
 pub use running::stop_all;
 use running::{Group, stopped};
 #[cfg(unix)]

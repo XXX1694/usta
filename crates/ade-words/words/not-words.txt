@@ -38,6 +38,7 @@ ade-board/src/words.rs
 ade-board/src/writing.rs
 ade-bridge/src/always.rs
 ade-bridge/src/asked.rs
+ade-bridge/src/broke/ground.rs
 ade-bridge/src/describe.rs
 ade-bridge/src/doorstep.rs
 ade-bridge/src/event.rs

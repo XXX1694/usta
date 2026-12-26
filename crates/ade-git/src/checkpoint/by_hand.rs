@@ -63,6 +63,13 @@ impl Shadow {
             .collect()
     }
 
+    pub(super) fn moments_saved_by_hand(&self, path: &str) -> Vec<DateTime<Utc>> {
+        let notes = self.by_hand().into_iter();
+        let own = notes.filter(|note| note.path == path);
+        own.filter_map(|note| DateTime::from_timestamp_millis(note.at))
+            .collect()
+    }
+
     pub(super) fn saved_by_hand_since(&self, moment: DateTime<Utc>) -> HashSet<String> {
         let since = moment.timestamp_millis();
         let notes = self.by_hand().into_iter();

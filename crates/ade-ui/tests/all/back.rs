@@ -286,6 +286,7 @@ fn the_sign_of_a_message_is_reached_by_keys(cx: &mut TestAppContext) {
             pencil.right() <= way_back.left(),
             "{width} {pencil:?} {way_back:?}"
         );
+        assert!(way_back.right() <= column.right(), "{width} {way_back:?}");
     }
     press(cx, "tab");
     assert!(has_focus(cx, ids::back_sign(desk.message.id)));

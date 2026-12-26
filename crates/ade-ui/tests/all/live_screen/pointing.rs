@@ -1,14 +1,14 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use ade_devices::live::{Act, Area};
+use ade_devices::live::{Area, Phase};
 use ade_devices::{Node, Sketch, Spot};
 use ade_ui::glass::Pointed;
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext, TouchPhase, point, px};
 
-use super::desk::{KEY, PHONE, Set, bright, phone};
+use super::desk::{KEY, PHONE, Set, bright, phone, touches};
 
 const TITLE: Area = Area {
     left: 0.1,
@@ -24,18 +24,27 @@ const PAY: Area = Area {
 };
 
 fn sketch() -> Sketch {
+    with_a_field(None)
+}
+
+fn with_a_field(top: Option<f32>) -> Sketch {
     let node = |role: &str, name: &str| Node {
         name: name.to_owned(),
         reference: name.to_owned(),
         ..Node::new(role)
     };
     let tree = Node {
-        children: vec![node("heading", "Cart"), node("button", "Pay")],
+        children: vec![
+            node("heading", "Cart"),
+            node("button", "Pay"),
+            node("textbox", "Password"),
+        ],
         ..Node::new("screen")
     };
     Sketch::of(&tree, |node| match node.name.as_str() {
         "Cart" => Some(Spot::from(TITLE)),
         "Pay" => Some(Spot::from(PAY)),
+        "Password" => top.map(|top| Spot::from(Area { top, ..TITLE })),
         _ => None,
     })
 }
@@ -43,6 +52,7 @@ fn sketch() -> Sketch {
 #[derive(Clone, Default)]
 struct Heard {
     names: Arc<Mutex<Vec<String>>>,
+    hidden: Arc<Mutex<Option<f32>>>,
     overs: Arc<AtomicUsize>,
     reads: Arc<AtomicUsize>,
 }
@@ -59,6 +69,13 @@ impl Heard {
 
 impl Set<'_> {
     fn learns_to_point(&mut self) -> Heard {
+        self.learns_to_point_with(|_| sketch())
+    }
+
+    fn learns_to_point_with(
+        &mut self,
+        read: impl Fn(usize) -> Sketch + Send + Sync + 'static,
+    ) -> Heard {
         let heard = Heard::default();
         let (told, reads) = (heard.clone(), Arc::clone(&heard.reads));
         let screen = self.screen.clone();
@@ -66,14 +83,15 @@ impl Set<'_> {
             let pointing = screen.read(cx).pointing().clone();
             pointing.update(cx, |pointing, _| {
                 pointing.reads_with(Arc::new(move || {
-                    reads.fetch_add(1, Ordering::SeqCst);
-                    Ok(sketch())
+                    Ok(read(reads.fetch_add(1, Ordering::SeqCst)))
                 }));
             });
             cx.subscribe(&pointing, move |_, pointed, _| match pointed {
                 Pointed::At(pick) => {
                     let name = pick.sketch.part(pick.at).unwrap().name.clone();
                     told.names.lock().unwrap().push(name);
+                    let hidden = pick.sketch.parts().iter().find(|part| part.is_private);
+                    *told.hidden.lock().unwrap() = hidden.map(|part| part.area.top);
                 }
                 Pointed::Over => {
                     told.overs.fetch_add(1, Ordering::SeqCst);
@@ -114,8 +132,15 @@ impl Set<'_> {
 }
 
 fn pointing(cx: &mut TestAppContext) -> (Set<'_>, Heard) {
+    pointing_with(cx, |_| sketch())
+}
+
+fn pointing_with(
+    cx: &mut TestAppContext,
+    read: impl Fn(usize) -> Sketch + Send + Sync + 'static,
+) -> (Set<'_>, Heard) {
     let mut set = phone(cx);
-    let heard = set.learns_to_point();
+    let heard = set.learns_to_point_with(read);
     set.begins_to_point();
     set.wait_for("the screen to be read", |set| {
         set.hovers(0.5, 0.65);
@@ -137,7 +162,7 @@ fn what_the_pointer_is_over_is_framed_and_a_click_gives_it_and_touches_nothing(
     assert_eq!(set.framed().as_deref(), Some(""), "the screen itself");
     let pay = set.at(0.5, 0.65);
     set.cx.simulate_click(pay, Modifiers::none());
-    set.draw();
+    set.wait_for("the element", |_| !heard.names().is_empty());
     assert_eq!(heard.names(), ["Pay"]);
     assert!(!set.is_pointing(), "one click, one element");
     assert_eq!(heard.overs.load(Ordering::SeqCst), 1);
@@ -210,7 +235,7 @@ fn the_keyboard_walks_enter_gives_and_escape_leaves(cx: &mut TestAppContext) {
     set.cx.simulate_keystrokes("right right");
     assert_eq!(set.framed().as_deref(), Some("Pay"), "the last one stays");
     set.cx.simulate_keystrokes("enter");
-    set.draw();
+    set.wait_for("the element", |_| !heard.names().is_empty());
     assert_eq!(heard.names(), ["Pay"]);
     set.begins_to_point();
     assert!(set.is_pointing());
@@ -234,7 +259,40 @@ fn the_wheel_still_scrolls_the_device(cx: &mut TestAppContext) {
         touch_phase: TouchPhase::Started,
         ..ScrollEvent::default()
     });
-    let acts = set.acts(1);
-    assert!(matches!(acts[0], Act::Wheel(_)), "{acts:?}");
+    let acts = touches(&set.acts(2));
+    assert_eq!(acts[0], (Phase::Down, 0.5, 0.65), "a phone has no wheel");
+    assert!(acts[1].0 == Phase::Move && acts[1].2 < 0.65, "{acts:?}");
     assert!(set.is_pointing());
+}
+
+#[gpui_kit::test]
+fn a_field_that_moved_before_the_click_is_covered_where_it_is_now(cx: &mut TestAppContext) {
+    let (mut set, heard) = pointing_with(cx, |read| match read {
+        0 => with_a_field(Some(0.3)),
+        _ => with_a_field(Some(0.34)),
+    });
+    let pay = set.at(0.5, 0.65);
+    set.cx.simulate_click(pay, Modifiers::none());
+    set.wait_for("the element", |_| !heard.names().is_empty());
+    assert_eq!(heard.names(), ["Pay"]);
+    assert_eq!(*heard.hidden.lock().unwrap(), Some(0.34));
+    assert_eq!(heard.reads(), 3, "read until two readings agree");
+}
+
+#[gpui_kit::test]
+fn a_screen_that_never_stands_still_gives_nothing_and_says_so(cx: &mut TestAppContext) {
+    let (mut set, heard) =
+        pointing_with(cx, |read| with_a_field(Some(0.2 + (read % 2) as f32 * 0.1)));
+    let pay = set.at(0.5, 0.65);
+    set.cx.simulate_click(pay, Modifiers::none());
+    set.wait_for("three more readings", |_| heard.reads() == 4);
+    set.draw();
+    assert!(heard.names().is_empty());
+    assert!(set.is_pointing(), "one more click may do it");
+    let line = ids::live_button(KEY, "point-line");
+    assert!(set.sees(line));
+    set.wait_for("the frame again", |set| {
+        set.hovers(0.5, 0.65);
+        set.framed().as_deref() == Some("Pay")
+    });
 }

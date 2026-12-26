@@ -7,7 +7,9 @@ use ade_ui::Shell;
 use ade_ui::cockpit::Comparison;
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px};
+use gpui_kit::{
+    Entity, Keystroke, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px,
+};
 use image::{Rgb, RgbImage};
 use tempfile::TempDir;
 
@@ -27,6 +29,7 @@ struct Desk<'a> {
     home: TempDir,
     project: ade_core::ProjectId,
     run: Arc<RunState>,
+    by: String,
     cx: &'a mut VisualTestContext,
 }
 
@@ -129,6 +132,8 @@ fn desk(cx: &mut TestAppContext) -> Desk<'_> {
     let run = Arc::new(run);
     let comparison = Comparison::new(Arc::clone(&run), pairs.to_vec());
     let id = done.id;
+    let copy = || done.project_root.display().to_string();
+    let by = done.branch.clone().unwrap_or_else(copy);
     cockpit(&shell, cx).update(cx, |cockpit, cx| {
         cockpit.shows_the_looks(id, comparison, cx);
     });
@@ -139,6 +144,7 @@ fn desk(cx: &mut TestAppContext) -> Desk<'_> {
         home,
         project: harbor.id,
         run,
+        by,
         cx,
     }
 }
@@ -181,11 +187,52 @@ impl Desk<'_> {
             let comparison = cockpit.looks_of(session).unwrap();
             comparison
                 .open()
-                .map(|at| {
-                    let pair = &comparison.judged[at].pair;
-                    (pair.lane, pair.step)
-                })
+                .map(|judged| (judged.pair.lane, judged.pair.step))
                 .collect()
+        })
+    }
+
+    fn plays(&mut self, scenario: &str, stands: &[Stands], unseen: usize) {
+        let after = self.run.lanes[0].steps[0].look.clone().unwrap();
+        let known = stands.len();
+        let steps = (0..known + unseen).map(|step| StepState {
+            no_look: (step >= known).then(|| "The run did not get there".to_owned()),
+            ..StepState::default()
+        });
+        let run = RunState {
+            id: format!("20261226-0400-{scenario}"),
+            owner: self.session.to_string(),
+            scenario: scenario.to_owned(),
+            is: RunIs::Passed,
+            steps: (0..known + unseen).map(|at| format!("Step {at}")).collect(),
+            lanes: vec![LaneState {
+                name: "iPhone 17 Pro".to_owned(),
+                platform: "ios".to_owned(),
+                steps: steps.collect(),
+                ..LaneState::default()
+            }],
+            ..RunState::default()
+        };
+        let pairs = stands.iter().enumerate().map(|(step, stands)| Pair {
+            lane: 0,
+            step,
+            before: Some(after.clone()),
+            after: after.clone(),
+            stands: stands.clone(),
+        });
+        let comparison = Comparison::new(Arc::new(run), pairs.collect());
+        let id = self.session;
+        cockpit(&self.shell, self.cx).update(self.cx, |cockpit, cx| {
+            cockpit.shows_the_looks(id, comparison, cx);
+        });
+        frame(self.cx);
+    }
+
+    fn line(&mut self) -> String {
+        let id = ids::looks_line(self.session);
+        self.cx.update(|window, _| {
+            let line = window.find(id);
+            line.label().map(ToString::to_string).unwrap_or_default()
         })
     }
 
@@ -206,7 +253,7 @@ fn the_end_of_a_turn_tells_of_changed_screens_and_a_press_accepts_one(cx: &mut T
     desk.waits_for("the look to be kept", |desk| desk.open_looks().len() == 2);
     assert_eq!(desk.open_looks(), [(0, 1), (1, 0)]);
     let stands = |desk: &Desk<'_>| -> Vec<Stands> {
-        let pairs = pairs(&desk.run, &desk.accepted()).into_iter();
+        let pairs = pairs(&desk.run, &desk.accepted(), &desk.by).into_iter();
         pairs.map(|pair| pair.stands).collect()
     };
     let now = stands(&desk);
@@ -275,4 +322,64 @@ fn the_curtain_goes_with_the_pointer_and_with_the_keys(cx: &mut TestAppContext) 
     desk.cx.simulate_keystrokes("space");
     assert!((share(&mut desk).unwrap() - 1.0).abs() < f32::EPSILON);
     assert_eq!(BUTTON.width(), 240);
+}
+
+#[gpui_kit::test]
+fn a_second_scenario_of_the_turn_does_not_say_that_all_is_as_before(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    assert!(desk.line().starts_with("2 screens look different"));
+    desk.plays("Sign in", &[Stands::Same, Stands::Same], 0);
+    let line = desk.line();
+    assert!(line.starts_with("2 screens look different"), "{line}");
+    assert_eq!(desk.open_looks().len(), 3);
+    desk.plays("Pay", &[Stands::Same, Stands::Same], 0);
+    assert_eq!(
+        desk.open_looks(),
+        [(1, 0)],
+        "the phone that was not played again"
+    );
+}
+
+#[gpui_kit::test]
+fn screens_without_a_picture_are_told_and_nothing_is_green(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    desk.plays("Sign in", &[Stands::Same], 3);
+    let line = desk.line();
+    assert!(line.contains("3 without a picture"), "{line}");
+    assert!(line.contains("The run did not get there"), "{line}");
+    desk.opens();
+    desk.click(ids::LOOK_ALL);
+    desk.waits_for("all to be kept", |desk| desk.open_looks().is_empty());
+    let line = desk.line();
+    assert!(line.starts_with("Compared 5 of 8 screens"), "{line}");
+}
+
+#[gpui_kit::test]
+fn a_second_enter_does_not_accept_a_screen_nobody_has_seen(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    desk.opens();
+    let curtain = |window: &mut gpui_kit::Window| window.find(ids::LOOK_CURTAIN).bounds();
+    let place = desk.cx.update(|window, _| curtain(window)).center();
+    desk.cx.simulate_click(place, Modifiers::none());
+    let enter = Keystroke::parse("enter").unwrap();
+    let again = enter.clone();
+    desk.cx
+        .update(|window, cx| window.dispatch_keystroke(enter, cx));
+    while desk.open_looks().len() == 3 {
+        assert!(desk.cx.executor().tick(), "the first one was never kept");
+    }
+    desk.cx
+        .update(|window, cx| window.dispatch_keystroke(again, cx));
+    desk.waits_for("the next pictures", |desk| {
+        let shell = desk.shell.clone();
+        let share = desk
+            .cx
+            .update(|_, cx| shell.read(cx).session().read(cx).curtain_at(cx));
+        share.is_some()
+    });
+    assert_eq!(desk.open_looks().len(), 2);
+    desk.cx.simulate_keystrokes("enter");
+    desk.waits_for("the next one to be kept", |desk| {
+        desk.open_looks().len() == 1
+    });
 }

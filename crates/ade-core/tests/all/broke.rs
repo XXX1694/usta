@@ -1,4 +1,4 @@
-use ade_core::broke::{Answer, Hand, Next, Search, Told, Verdict, told_by, turns_between};
+use ade_core::broke::{Answer, Hand, Next, Search, Verdict, told_by, turns_between};
 use ade_core::{Checkpoint, Moment};
 use chrono::{DateTime, TimeDelta, Utc};
 
@@ -68,23 +68,43 @@ fn every_length_ends_and_names_the_right_turn() {
     }
 }
 
+fn told(states: usize, green: &[usize], red: &[usize]) -> Vec<Option<bool>> {
+    let mut told = vec![None; states];
+    green.iter().for_each(|at| told[*at] = Some(true));
+    red.iter().for_each(|at| told[*at] = Some(false));
+    told
+}
+
 #[test]
 fn what_was_seen_in_the_talk_makes_the_way_shorter_and_is_still_checked() {
-    let told = || Search::among(17).told(Some(9), Some(10));
-    assert!(told().about_runs() + 3 < Search::among(17).about_runs());
-    let went = seek(told(), red_from(10));
+    let search = || Search::among(17).told(told(17, &[9], &[10]));
+    assert!(search().about_runs() + 3 < Search::among(17).about_runs());
+    let went = seek(search(), red_from(10));
     assert_eq!(went.verdict, Verdict::Broke { good: 9, bad: 10 });
     assert_eq!(went.states.len(), 2);
     for culprit in 1..=16 {
-        let went = seek(told(), red_from(culprit));
-        let wanted = Verdict::Broke {
-            good: culprit - 1,
-            bad: culprit,
-        };
-        assert_eq!(went.verdict, wanted, "a wrong record misleads nobody");
-        let one_told = seek(Search::among(17).told(Some(0), None), red_from(culprit));
-        assert!(one_told.states.len() <= 5);
+        let search = Search::among(17).told(told(17, &[0], &[]));
+        let went = seek(search, red_from(culprit));
+        assert!(went.states.len() <= 5);
+        assert!(matches!(went.verdict, Verdict::Broke { .. }));
     }
+}
+
+#[test]
+fn a_copy_that_contradicts_the_talk_blames_nobody_and_excuses_nobody() {
+    for culprit in 0..=9 {
+        let search = Search::among(17).told(told(17, &[9], &[10]));
+        let went = seek(search, red_from(culprit));
+        assert_eq!(went.verdict, Verdict::FailsApart, "{culprit}");
+    }
+    for green in [0, 3, 15] {
+        let search = Search::among(17).told(told(17, &[green], &[]));
+        let went = seek(search, |_| Answer::Failed);
+        assert_eq!(went.verdict, Verdict::FailsApart, "green at {green}");
+    }
+    let search = Search::among(17).told(told(17, &[9], &[10]));
+    let went = seek(search, red_from(14));
+    assert_eq!(went.verdict, Verdict::PassesApart);
 }
 
 #[test]
@@ -203,11 +223,17 @@ fn a_point_that_came_late_says_nothing_about_whose_the_change_is() {
 fn a_record_counts_for_the_state_it_was_made_in() {
     let talk = a_talk();
     let at = |second: i64| DateTime::<Utc>::UNIX_EPOCH + TimeDelta::seconds(second);
-    let told = |passed, failed| Told { passed, failed };
-    assert_eq!(told_by(&talk, &[]), Told::default());
+    let nothing = told(5, &[], &[]);
+    assert_eq!(told_by(&talk, &[]), nothing);
     let first_red_then_mended = [(at(15), false), (at(19), true), (at(55), false)];
-    let wanted = told(Some(1), Some(3));
+    let wanted = told(5, &[1], &[3]);
     assert_eq!(told_by(&talk, &first_red_then_mended), wanted);
-    assert_eq!(told_by(&talk, &[(at(35), false)]), told(None, Some(2)));
-    assert_eq!(told_by(&talk, &[(at(70), true)]), Told::default());
+    let red = told(5, &[], &[2]);
+    assert_eq!(told_by(&talk, &[(at(35), false)]), red);
+    assert_eq!(told_by(&talk, &[(at(70), true)]), nothing);
+    let mut twice = a_talk();
+    twice[1].push(point(24, Moment::Before, "Is it well?"));
+    twice[1].push(point(28, Moment::After, "After the turn"));
+    let both = [(at(15), true), (at(26), false)];
+    assert_eq!(told_by(&twice, &both), nothing, "it says both, so nothing");
 }

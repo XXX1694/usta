@@ -10,7 +10,9 @@ use crate::terminal::TerminalView;
 use crate::tokens::waits;
 
 const ASKS: &str = "/btw";
+const BEGINS: &str = "/btw ";
 const PUTS_AWAY: &str = " ";
+const PUTS_A_DRAFT_BY: &str = "\u{13}";
 const CLEARS_THE_LINE: &str = "\u{15}";
 const LONGEST: usize = 2_000;
 const MOST_KEPT: usize = 20;
@@ -31,7 +33,23 @@ pub struct SideQuestion {
 #[derive(Default)]
 struct SideTalk {
     asked: Vec<SideQuestion>,
+    is_sent: bool,
     goes_on: Option<Task<()>>,
+}
+
+impl SideTalk {
+    fn way_out(&self) -> &'static str {
+        match self.is_sent {
+            true => PUTS_AWAY,
+            false => CLEARS_THE_LINE,
+        }
+    }
+}
+
+enum Stroke {
+    Types(&'static str),
+    Pastes(Arc<str>),
+    Sends,
 }
 
 #[derive(Default)]
@@ -47,8 +65,13 @@ impl SideTalks {
         talk.is_some_and(|talk| talk.goes_on.is_some())
     }
 
-    fn last(&mut self, session: SessionId) -> Option<&mut SideQuestion> {
-        self.0.get_mut(&session)?.asked.last_mut()
+    fn unanswered(&mut self, session: SessionId) -> Option<&mut SideQuestion> {
+        let last = self.0.get_mut(&session)?.asked.last_mut()?;
+        (last.answered == Answered::NotYet).then_some(last)
+    }
+
+    fn way_out(&self, session: SessionId) -> &'static str {
+        self.0.get(&session).map_or(PUTS_AWAY, SideTalk::way_out)
     }
 }
 
@@ -84,65 +107,104 @@ impl Cockpit {
         }
     }
 
+    pub fn two_drafts_wait(&self, session: SessionId, cx: &App) -> bool {
+        let view = self.terminals.read(cx).running_agent(session, cx);
+        view.is_some_and(|view| {
+            let view = view.read(cx);
+            view.has_put_a_draft_by() && view.holds_a_draft()
+        })
+    }
+
     pub fn ask_beside(
         &mut self,
         session: SessionId,
         question: &str,
         cx: &mut Context<Self>,
     ) -> bool {
-        let question = in_a_line(question);
+        let question: Arc<str> = in_a_line(question).into();
         if question.is_empty() || self.why_not_beside(session, cx).is_some() {
             return false;
         }
-        let line = format!("{ASKS} {question}");
-        let is_played = self.stand_in_hears(session, &line);
+        let is_played = self.stand_in_hears(session, &format!("{BEGINS}{question}"));
         let view = self.terminals.read(cx).running_agent(session, cx);
         let goes_on = match (is_played, view) {
             (true, _) => self.waits_for_an_answer_beside(session, None, cx),
             (false, Some(view)) if !self.finds_a_choice(session, cx) => {
-                view.update(cx, |view, cx| view.paste_text(&line, cx));
-                self.waits_for_an_answer_beside(session, Some(view), cx)
+                if self.two_drafts_wait(session, cx) {
+                    return false;
+                }
+                let strokes = Self::strokes_of(&question, view.read(cx).holds_a_draft());
+                self.waits_for_an_answer_beside(session, Some((view, strokes)), cx)
             }
             _ => return false,
         };
         let talk = self.side_talks.0.entry(session).or_default();
         talk.asked.push(SideQuestion {
-            question: question.into(),
+            question,
             answered: Answered::NotYet,
         });
         let over = talk.asked.len().saturating_sub(MOST_KEPT);
         talk.asked.drain(..over);
+        talk.is_sent = is_played;
         talk.goes_on = Some(goes_on);
         cx.notify();
         true
     }
 
+    fn strokes_of(question: &Arc<str>, over_a_draft: bool) -> Vec<Stroke> {
+        let puts_by = over_a_draft.then_some(Stroke::Types(PUTS_A_DRAFT_BY));
+        let asks = [
+            Stroke::Types(BEGINS),
+            Stroke::Pastes(Arc::clone(question)),
+            Stroke::Sends,
+        ];
+        puts_by.into_iter().chain(asks).collect()
+    }
+
     fn waits_for_an_answer_beside(
         &self,
         session: SessionId,
-        view: Option<Entity<TerminalView>>,
+        typed: Option<(Entity<TerminalView>, Vec<Stroke>)>,
         cx: &Context<Self>,
     ) -> Task<()> {
         cx.spawn(async move |this, cx| {
-            if let Some(view) = &view {
-                cx.background_executor().timer(waits::PASTE_LANDS).await;
-                let is_typed = this.update(cx, |this, cx| {
-                    let is_free = this.may_type_beside(session, view, cx);
-                    if is_free {
-                        view.update(cx, |view, cx| view.type_text("\r", cx));
+            if let Some((view, strokes)) = &typed {
+                for stroke in strokes {
+                    let is_struck =
+                        this.update(cx, |this, cx| this.strikes(session, view, stroke, cx));
+                    if !is_struck.unwrap_or(false) {
+                        this.update(cx, |this, cx| this.nobody_answers(session, cx))
+                            .ok();
+                        return;
                     }
-                    is_free
-                });
-                if !is_typed.unwrap_or(false) {
-                    this.update(cx, |this, cx| this.nobody_answers(session, cx))
-                        .ok();
-                    return;
+                    cx.background_executor().timer(waits::PASTE_LANDS).await;
                 }
             }
             cx.background_executor().timer(waits::ANSWER_BESIDE).await;
             this.update(cx, |this, cx| this.nobody_answers(session, cx))
                 .ok();
         })
+    }
+
+    fn strikes(
+        &mut self,
+        session: SessionId,
+        view: &Entity<TerminalView>,
+        stroke: &Stroke,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !self.may_type_beside(session, view, cx) {
+            return false;
+        }
+        view.update(cx, |view, cx| match stroke {
+            Stroke::Types(keys) => view.type_text(keys, cx),
+            Stroke::Pastes(text) => view.paste_text(text, cx),
+            Stroke::Sends => view.type_text("\r", cx),
+        });
+        if let (Stroke::Sends, Some(talk)) = (stroke, self.side_talks.0.get_mut(&session)) {
+            talk.is_sent = true;
+        }
+        true
     }
 
     pub(super) fn stops_behind_the_side_talk(
@@ -154,12 +216,11 @@ impl Cockpit {
         if !self.is_asked_beside(session) {
             return false;
         }
-        if let Some(last) = self.side_talks.last(session)
-            && last.answered == Answered::NotYet
-        {
+        if let Some(last) = self.side_talks.unanswered(session) {
             last.answered = Answered::Never;
         }
-        view.update(cx, |view, cx| view.type_text(PUTS_AWAY, cx));
+        let way_out = self.side_talks.way_out(session);
+        view.update(cx, |view, cx| view.type_text(way_out, cx));
         let view = view.clone();
         let stops = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(waits::PASTE_LANDS).await;
@@ -187,9 +248,7 @@ impl Cockpit {
     }
 
     fn nobody_answers(&mut self, session: SessionId, cx: &mut Context<Self>) {
-        if let Some(last) = self.side_talks.last(session)
-            && last.answered == Answered::NotYet
-        {
+        if let Some(last) = self.side_talks.unanswered(session) {
             last.answered = Answered::Never;
         }
         self.puts_the_answer_away(session, cx);
@@ -200,11 +259,7 @@ impl Cockpit {
             let BusRecv::Event(BusEvent::Whisper(session, said)) = message else {
                 continue;
             };
-            let waits = self
-                .side_talks
-                .last(*session)
-                .filter(|last| last.answered == Answered::NotYet);
-            if let Some(last) = waits {
+            if let Some(last) = self.side_talks.unanswered(*session) {
                 last.answered = Answered::Said(said.text.as_str().into());
                 self.puts_the_answer_away(*session, cx);
             }
@@ -218,28 +273,24 @@ impl Cockpit {
             self.lets_the_line_go(session, cx);
             return;
         };
+        let way_out = self.side_talks.way_out(session);
         let puts_away = cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(waits::ANSWER_IS_DRAWN).await;
-                let is_free = this.update(cx, |this, cx| {
+                let is_over = this.update(cx, |this, cx| {
                     let is_free = this.may_type_beside(session, &view, cx);
                     if is_free {
-                        view.update(cx, |view, cx| view.type_text(PUTS_AWAY, cx));
+                        view.update(cx, |view, cx| view.type_text(way_out, cx));
                     }
                     is_free || !view.read(cx).is_running()
                 });
-                if is_free.unwrap_or(true) {
+                if is_over.unwrap_or(true) {
                     break;
                 }
             }
             cx.background_executor().timer(waits::PASTE_LANDS).await;
-            this.update(cx, |this, cx| {
-                if this.may_type_beside(session, &view, cx) {
-                    view.update(cx, |view, cx| view.type_text(CLEARS_THE_LINE, cx));
-                }
-                this.lets_the_line_go(session, cx);
-            })
-            .ok();
+            this.update(cx, |this, cx| this.lets_the_line_go(session, cx))
+                .ok();
         });
         if let Some(talk) = self.side_talks.0.get_mut(&session) {
             talk.goes_on = Some(puts_away);
