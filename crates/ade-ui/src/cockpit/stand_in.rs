@@ -81,6 +81,10 @@ impl Cockpit {
         cx.notify();
     }
 
+    pub(crate) fn is_walked(&self) -> bool {
+        !self.stand_ins.walks.is_empty()
+    }
+
     pub(crate) fn may_walk(&mut self, session: SessionId) {
         self.stand_ins.walks.insert(session);
     }

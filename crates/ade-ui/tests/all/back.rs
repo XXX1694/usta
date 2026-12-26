@@ -269,6 +269,24 @@ fn the_sign_of_a_message_is_reached_by_keys(cx: &mut TestAppContext) {
     assert_eq!(here, Some(desk.message.id));
     press(cx, "tab");
     assert!(has_focus(cx, ids::prompt_change(desk.message.id)));
+    for width in [1440., 1000., 880.] {
+        cx.simulate_resize(size(px(width), px(800.)));
+        frame(cx);
+        let bounds = |id: ElementId, cx: &mut VisualTestContext| {
+            cx.update(|window, _| window.try_find(id).unwrap().bounds())
+        };
+        let column = bounds(ids::SESSION_TIMELINE.into(), cx);
+        let pencil = bounds(ids::prompt_change(desk.message.id), cx);
+        let way_back = bounds(ids::back_sign(desk.message.id), cx);
+        assert!(
+            pencil.left() >= column.left(),
+            "{width} {pencil:?} {column:?}"
+        );
+        assert!(
+            pencil.right() <= way_back.left(),
+            "{width} {pencil:?} {way_back:?}"
+        );
+    }
     press(cx, "tab");
     assert!(has_focus(cx, ids::back_sign(desk.message.id)));
     press(cx, "enter");
