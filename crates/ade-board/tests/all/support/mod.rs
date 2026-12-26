@@ -6,10 +6,10 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ade_board::{
-    Act, Aim, Board, BoardState, Doing, Expect, LaneIs, Limit, Order, Patience, Place, Platform,
-    RunIs, RunState, Scenario, Seat, Seats, Step, Variant,
+    Act, Aim, Board, BoardState, Covers, Doing, Expect, LaneIs, Limit, Order, Patience, Place,
+    Platform, RunIs, RunState, Scenario, Seat, Seats, Step, Variant,
 };
-use ade_devices::live::{Area, Feed, Grip, Live, Memory, Picture, Source};
+use ade_devices::live::{Feed, Grip, Live, Memory, Picture, Source};
 use ade_devices::{Before, Bounds, Frame, Node, Setting, Target};
 
 pub use self::traits::Traits;
@@ -182,8 +182,8 @@ impl Seat for Phone {
         Ok(Frame::png(bytes.into_inner()))
     }
 
-    fn private(&mut self) -> Result<Vec<Area>, String> {
-        Ok(painted::hidden(&self.traits))
+    fn covers(&mut self) -> Result<Covers, String> {
+        Ok(painted::covers(&self.traits))
     }
 
     fn mood(&mut self) -> String {

@@ -38,7 +38,7 @@ fn host_of(url: &str) -> String {
 
 impl Wish {
     pub fn asked(tool: &str, detail: &str, asked: Option<&Asked>) -> Self {
-        let known = asked.and_then(|asked| asked.wish.clone());
+        let known = asked.and_then(|asked| asked.wish.as_deref().cloned());
         known.unwrap_or_else(|| match asked {
             Some(asked) if asked.hidden > 0 => Self::unread(),
             Some(asked) if asked.kind == AskedKind::Command => Self::of_request(tool, &asked.text),

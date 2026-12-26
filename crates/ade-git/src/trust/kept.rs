@@ -11,6 +11,7 @@ use sha2::{Digest as _, Sha256};
 use super::FolderCommand;
 
 const FILE: &str = "trusted-folders.json";
+const OF_A_PROJECT: &str = ".git";
 const HALF: &str = "trusted-folders.json.part";
 
 type Folders = BTreeMap<String, BTreeSet<String>>;
@@ -44,6 +45,34 @@ pub(super) fn keep(folder: &Path, commands: &[FolderCommand]) -> io::Result<()> 
     let mut kept = on_the_disk();
     kept.entry(folder).or_default().extend(here.iter().cloned());
     write(&home, &kept)
+}
+
+pub fn trusted_folders() -> Vec<PathBuf> {
+    let said = SAID.lock().unwrap_or_else(PoisonError::into_inner);
+    let known: BTreeSet<PathBuf> = said
+        .keys()
+        .chain(on_the_disk().keys())
+        .map(|name| project_of(name))
+        .collect();
+    known.into_iter().collect()
+}
+
+pub fn forget_trust(folder: &Path) -> io::Result<()> {
+    let mut said = SAID.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut kept = on_the_disk();
+    let known = kept.len();
+    kept.retain(|name, _| project_of(name) != folder);
+    if let Some(home) = home().filter(|_| kept.len() != known) {
+        write(&home, &kept)?;
+    }
+    said.retain(|name, _| project_of(name) != folder);
+    Ok(())
+}
+
+fn project_of(name: &str) -> PathBuf {
+    let folder = Path::new(name);
+    let project = folder.parent().filter(|_| folder.ends_with(OF_A_PROJECT));
+    project.unwrap_or(folder).to_path_buf()
 }
 
 fn home() -> Option<PathBuf> {
