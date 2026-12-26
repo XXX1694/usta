@@ -7,12 +7,13 @@ use ade_core::{AgentStatus, BusEvent};
 use ade_files::Choice;
 use ade_git::Side;
 use ade_ui::cockpit::GitAction;
+use ade_ui::editor::document::Document;
 use ade_ui::editor::reasons::Reason;
 use ade_ui::editor::settle::Pick;
 use ade_ui::ids;
-use gpui_kit::TestAppContext;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{Entity, TestAppContext};
 
 use crate::editor_merge::{Bench, LEFT, joined, two_branches};
 use crate::support::agent::status;
@@ -54,10 +55,7 @@ impl Bench<'_> {
     }
 
     fn looks(&mut self) {
-        let front = self
-            .page
-            .read_with(self.cx, |page, _| page.front().cloned());
-        front.unwrap().update_in(self.cx, |document, window, cx| {
+        self.document().update_in(self.cx, |document, window, cx| {
             document.looks(window, cx);
         });
         for _ in 0..4 {
@@ -68,10 +66,7 @@ impl Bench<'_> {
     }
 
     fn picks_everything(&mut self, choice: Choice) {
-        let front = self
-            .page
-            .read_with(self.cx, |page, _| page.front().cloned());
-        front.unwrap().update_in(self.cx, |document, window, cx| {
+        self.document().update_in(self.cx, |document, window, cx| {
             document.picks(Pick::All(choice), window, cx);
         });
         frame(self.cx);
@@ -82,6 +77,28 @@ impl Bench<'_> {
         self.acts(GitAction::MergeHere("theirs".to_owned()));
         self.desk
             .wait_for(self.cx, "the merge", |view| view.merging.is_some());
+    }
+
+    fn merges_under_the_tab(&mut self) {
+        let tab = self.document();
+        self.merges();
+        let first = self.document().read_with(self.cx, |document, _| {
+            document
+                .path()
+                .strip_prefix(&self.desk.repo.root)
+                .unwrap()
+                .to_owned()
+        });
+        assert_eq!(first, PathBuf::from(LEFT), "the first file is shown");
+        self.opens();
+        assert_eq!(self.document(), tab, "the tab is the one that was open");
+    }
+
+    fn document(&mut self) -> Entity<Document> {
+        let front = self
+            .page
+            .read_with(self.cx, |page, _| page.front().cloned());
+        front.unwrap()
     }
 
     fn nobody_has_chosen(&mut self) {
@@ -104,7 +121,7 @@ fn a_tab_opened_before_the_conflict_takes_no_side_by_itself(cx: &mut TestAppCont
     let mut bench = two_branches(&shell, cx);
     bench.opens();
     assert_eq!(bench.text(), mine());
-    bench.merges();
+    bench.merges_under_the_tab();
     bench.looks();
     bench.nobody_has_chosen();
     bench.stands_at(0, 0);
@@ -123,7 +140,7 @@ fn what_was_not_saved_before_the_conflict_stands_in_it(cx: &mut TestAppContext) 
     bench.opens();
     bench.cx.update(|window, cx| window.press("cmd-up", cx));
     bench.cx.simulate_input("typed ");
-    bench.merges();
+    bench.merges_under_the_tab();
     bench.looks();
     bench.nobody_has_chosen();
     bench.stands_at(0, 0);
@@ -136,17 +153,14 @@ fn a_line_typed_where_git_joined_by_itself_is_asked_about_first(cx: &mut TestApp
     let (shell, cx) = open(cx, None);
     let mut bench = two_branches(&shell, cx);
     bench.opens();
-    let front = bench
-        .page
-        .read_with(bench.cx, |page, _| page.front().cloned());
-    let field = front.unwrap();
+    let field = bench.document();
     let field = field.read_with(bench.cx, |front, _| front.field().cloned());
     field.unwrap().update(bench.cx, |field, cx| {
         let at = field.text().to_string().find("line 80\n").unwrap();
         field.set_selected_range(at..at, cx);
     });
     bench.cx.simulate_input("typed ");
-    bench.merges();
+    bench.merges_under_the_tab();
     bench.looks();
     bench.nobody_has_chosen();
     assert!(bench.text().contains("\ntyped line 80\n"));
@@ -178,7 +192,7 @@ fn what_the_agent_settles_is_not_taken_from_under_his_hands(cx: &mut TestAppCont
     let (shell, cx) = open(cx, None);
     let mut bench = two_branches(&shell, cx);
     bench.opens();
-    bench.merges();
+    bench.merges_under_the_tab();
     bench.looks();
     let his = joined("three, THREE\n", "150, ours\n");
     fs::write(bench.file(), &his).unwrap();
@@ -311,7 +325,7 @@ fn a_place_the_agent_settled_among_the_marks_is_not_asked_about(cx: &mut TestApp
     let (shell, cx) = open(cx, None);
     let mut bench = two_branches(&shell, cx);
     bench.opens();
-    bench.merges();
+    bench.merges_under_the_tab();
     bench.looks();
     let parted = bench.on_the_disk();
     let (from, to) = (
@@ -332,7 +346,7 @@ fn what_was_chosen_stays_chosen_when_another_line_changes(cx: &mut TestAppContex
     let (shell, cx) = open(cx, None);
     let mut bench = two_branches(&shell, cx);
     bench.opens();
-    bench.merges();
+    bench.merges_under_the_tab();
     bench.looks();
     bench.stands_at(0, 0);
     click(ids::MERGE_MINE, bench.cx);
@@ -342,7 +356,11 @@ fn what_was_chosen_stays_chosen_when_another_line_changes(cx: &mut TestAppContex
     fs::write(bench.file(), &changed).unwrap();
     bench.looks();
     bench.stands_at(1, 1);
-    let kept = joined("three\n", "150, mine\n").replace("line 100\n", "100, the agent\n");
-    assert_eq!(bench.text(), kept);
-    assert_eq!(bench.on_the_disk(), changed);
+    assert_eq!(bench.on_the_disk(), changed, "nothing was written");
+    click(ids::MERGE_MINE, bench.cx);
+    let whole = joined("three\n", "150, mine\n").replace("line 100\n", "100, the agent\n");
+    let file = bench.file();
+    wait_until(bench.cx, "both choices and the line of the agent", |_| {
+        fs::read_to_string(&file).unwrap() == whole
+    });
 }
