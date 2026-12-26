@@ -1,4 +1,4 @@
-use ade_git::{Made, Since, commits_made, commits_since};
+use ade_git::{Made, Since, commits_made, commits_named, commits_since};
 
 use crate::support::Repo;
 
@@ -55,6 +55,21 @@ fn what_is_on_the_server_is_not_told_again() {
     repo.git(&["update-ref", there, "HEAD"]);
     let left = commits_made(&repo.root, Since::TheServer, 6).unwrap();
     assert!(left.is_empty());
+}
+
+#[test]
+fn a_commit_is_found_by_its_name_with_its_hour() {
+    let repo = on_a_branch();
+    let head = repo.git(&["rev-parse", "HEAD"]);
+    let gone = "0123456789012345678901234567890123456789".to_owned();
+    let named = commits_named(&repo.root, &[gone, head.clone()]).unwrap();
+    let [only] = named.as_slice() else {
+        panic!("{named:?}");
+    };
+    assert_eq!((&only.hash, only.subject.as_str()), (&head, "A picture"));
+    let second = repo.git(&["show", "-s", "--format=%ct", "HEAD"]);
+    assert_eq!(only.at.timestamp().to_string(), second);
+    assert_eq!(commits_named(&repo.root, &[]).unwrap(), []);
 }
 
 #[test]

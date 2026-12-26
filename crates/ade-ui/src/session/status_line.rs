@@ -49,7 +49,8 @@ impl SessionView {
         let awaited = self.cockpit.read(cx).awaited();
         let counted = awaited.map(|awaited| awaited.of_claude());
         let shown = self.sign_now(session, cx);
-        let at_work = thinking::thinking_bar(session, elapsed, counted, shown, sheet, cx);
+        let said = (counted, self.step_beside(session, cx));
+        let at_work = thinking::thinking_bar(session, elapsed, said, shown, sheet, cx);
         let notice = self.notice(session, sheet, cx);
         let along = match &notice {
             None => self

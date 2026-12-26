@@ -28,6 +28,7 @@ pub mod journal;
 pub mod lack;
 pub mod layout;
 pub mod letter;
+pub mod line_of_work;
 pub mod listens;
 pub mod made;
 pub mod model;
@@ -101,6 +102,7 @@ pub use ids::{
 pub use lack::{Lack, Remedy};
 pub use layout::{Beside, LAYOUT_FILE, Layout, WindowPlace};
 pub use letter::{Delivery, Letter};
+pub use line_of_work::{GO_ON, LineOfWork, MOST_REQUESTS, Request};
 pub use listens::Listens;
 pub use made::{Claim, GitCommand};
 pub use model::{Effort, ModelChoice};
@@ -118,7 +120,7 @@ pub use program::{
 };
 pub use project::{Project, Surface, reordered};
 pub use proof::{
-    Ended, Evidence, Proof, ProvenChange, ProvenCheck, SeenOnDevice, Tone, WhichChecks,
+    Ended, Evidence, Proof, ProvenChange, ProvenCheck, SeenOnDevice, Stood, Tone, WhichChecks,
     is_of_a_screen, leaves_the_proof_as_it_was,
 };
 pub use queue::{

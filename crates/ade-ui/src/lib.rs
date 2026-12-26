@@ -119,6 +119,7 @@ pub(crate) mod turning;
 pub mod variants;
 mod widgets;
 mod words;
+pub mod workline;
 
 pub use app::run;
 pub use launch::Launch;

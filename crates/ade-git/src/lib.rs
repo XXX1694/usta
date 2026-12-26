@@ -24,6 +24,7 @@ mod limit;
 mod listing;
 mod made;
 mod merge;
+mod named;
 mod only_here;
 mod parted;
 mod passing;
@@ -85,6 +86,7 @@ pub use limit::Limit;
 pub use listing::{files_of, ignored_among};
 pub use made::{Made, Since, commits_made};
 pub use merge::MergeOutcome;
+pub use named::{Named, commits_named};
 pub use only_here::{OnlyHere, Own, bases_are_given};
 pub use parted::{
     Begun, Merging, Parted, Settled, Side, Sides, finish_merging, give_up_merging, has_marks,

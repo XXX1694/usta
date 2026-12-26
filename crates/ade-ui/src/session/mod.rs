@@ -71,6 +71,7 @@ mod thinking;
 mod unsent;
 mod walk;
 mod win;
+mod workline;
 
 use ade_words as say;
 pub(crate) use chapter::opens_a_chapter;
@@ -93,7 +94,7 @@ use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     Context, Entity, FocusHandle, FollowMode, ListAlignment, ListState, Pixels, Subscription,
-    WeakEntity, Window,
+    WeakEntity, Window, div,
 };
 
 use crate::board::Moved;
@@ -106,10 +107,11 @@ use crate::status::{agent_name, name_of};
 use crate::steady::Steady;
 use crate::text_size;
 use crate::theme::layout;
-use crate::tokens::{answer, sheet as paper, size, space};
+use crate::tokens::{answer, sheet as paper, size, space, workline as line};
 use crate::triage::Triage;
 use crate::variants::strip::after_the_choice;
 use crate::widgets::quiet;
+use crate::workline::WorkLine;
 use crew::Crews;
 
 pub struct SessionView {
@@ -172,6 +174,7 @@ pub struct SessionView {
     pointed: Option<EventId>,
     triage: Option<WeakEntity<Triage>>,
     side_sheet: side_talk::SideSheet,
+    line: Entity<WorkLine>,
     _subscriptions: [Subscription; 11],
 }
 
@@ -255,6 +258,12 @@ impl SessionView {
                 cx.on_app_quit(Self::save_unsent),
             ];
         paths::stands(cockpit.downgrade(), cx);
+        let line = cx.entity();
+        let line = cx.new(|cx| WorkLine::new(cockpit.clone(), &line, cx));
+        cx.subscribe(&line, |this, _, goes, cx| {
+            this.goes_along_the_line(*goes, cx)
+        })
+        .detach();
         Self {
             cockpit,
             shown: None,
@@ -315,6 +324,7 @@ impl SessionView {
             pointed: None,
             triage: None,
             side_sheet: side_talk::SideSheet::default(),
+            line,
             _subscriptions: subscriptions,
         }
     }
@@ -366,6 +376,12 @@ impl Render for SessionView {
         let is_aside = self.cockpit.read(cx).shows_the_chat_aside();
         let head = (!is_aside).then(|| self.head(&session, project.as_deref(), window, cx));
         let side_sheet = self.side_sheet(&session, sheet, window, cx);
+        let is_lined = self.has_a_line(session.id, cx);
+        let first = self.first_message(session.id, window, cx);
+        let is_blank = first.is_none() && self.list.item_count() == 0;
+        let has_words = !is_blank && self.may_have_a_line(&session, cx);
+        let tasks = (self.tasks_open(), self.tasks_since);
+        let tasks = (!is_lined).then(|| (tasks.0, Edge::shown(tasks.0, tasks.1, window, cx)));
         v_flex()
             .relative()
             .size_full()
@@ -375,20 +391,14 @@ impl Render for SessionView {
                 cx.entity(),
             ))
             .children(head.map(IntoElement::into_any_element))
+            .children(has_words.then(|| div().flex_none().w_full().h(line::UNDER)))
             .children(self.strip_of_the_triage(sheet, window, cx))
-            .children(tasks::checklist(
-                &session,
-                (
-                    self.tasks_open(),
-                    Edge::shown(self.tasks_open(), self.tasks_since, window, cx),
-                ),
-                sheet,
-                cx,
-            ))
+            .children(self.keys_of_the_line(cx))
+            .children(tasks.and_then(|tasks| tasks::checklist(&session, tasks, sheet, cx)))
             .children(goal_card::card(self, &session, block.is_none(), sheet, cx))
-            .child(match self.first_message(session.id, window, cx) {
+            .child(match first {
                 Some(first) => first,
-                None if self.list.item_count() == 0 => blank::blank(self, &session, window, cx),
+                None if is_blank => blank::blank(self, &session, window, cx),
                 None => self.timeline(&session, sheet, window, cx),
             })
             .child(

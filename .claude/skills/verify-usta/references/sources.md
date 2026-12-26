@@ -294,6 +294,21 @@ Code: `ade-ui/src/session`, `ade-core/src/timeline`, `ade-core/src/deeds`, `ade-
 | `chat-copy` | 0.6.2 | `ade-ui/tests/all/message_change.rs::a_sent_message_is_selected_with_the_mouse_and_copied` |
 | `chat-goal-reached` | 0.8.0 | `ade-ui/tests/all/win.rs::a_goal_that_is_reached_is_a_victory_told_once_until_the_next_turn` |
 
+## line-of-work
+
+Code: `ade-core/src/line_of_work`, `ade-core/src/store/line.rs`, `ade-ui/src/workline`, `ade-ui/src/session/workline.rs`, `ade-ui/src/cockpit/worklines.rs`
+
+| Sub-feature | Since | Test |
+| - | - | - |
+| `line-signs` | `Line` | `ade-ui/tests/all/workline.rs::every_request_is_a_sign_of_what_came_of_it` |
+| `line-state` | `Line` | `ade-ui/tests/all/workline.rs::the_last_sign_is_the_word_of_the_state` |
+| `line-turn` | `Line` | `ade-ui/tests/all/workline.rs::a_turn_grows_by_its_plan_or_by_its_steps` |
+| `line-hint` | `Line` | `ade-ui/tests/all/workline.rs::the_hint_tells_the_request_and_its_facts` |
+| `line-go` | `Line` | `ade-ui/tests/all/workline.rs::a_click_leads_the_chat_and_the_end_brings_it_back` |
+| `line-lead` | `Line` | `ade-ui/tests/all/workline.rs::the_chat_goes_with_the_pointer` |
+| `line-keys` | `Line` | `ade-ui/tests/all/workline.rs::the_line_is_one_stop_of_the_keyboard` |
+| `line-long` | `Line` | `ade-ui/src/workline/lay.rs::as_many_requests_stand_apart_as_the_design_says` |
+
 ## cards
 
 Code: `ade-ui/src/session/cards`, `ade-core/src/wish`, `ade-core/src/plain.rs`, `ade-bridge/src/engine`, `ade-bridge/src/denial.rs`

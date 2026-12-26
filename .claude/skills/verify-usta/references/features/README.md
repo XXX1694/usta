@@ -36,8 +36,7 @@ A door in `crates/ade-ui/src/closed.rs` keeps an unfinished part out of a releas
 
 | Door | Behind it |
 | - | - |
-
-No door is shut since 0.10.0.
+| `Line` | [line-of-work](line-of-work.md) |
 
 ## Full sweep
 
@@ -77,6 +76,7 @@ Walk the list below from top to bottom and end with [multi-surface-journeys](mul
 
 - [message-box](message-box.md): The box under the chat takes words, files, commands and a goal, waits when the agent is not ready, and holds the choice of model, effort and permissions.
 - [chat](chat.md): The chat reads like a page: the message is a chapter, the answer is text, what was done stands between them in quiet lines that unfold.
+- [line-of-work](line-of-work.md): Every request of a chat is a dot on one line under its head, and the shape of the dot says what came of it.
 - [cards](cards.md): When an agent waits, a card stands in the chat with the whole request.
 - [guard](guard.md): A guard looks at every command before it runs, in every mode, also in Auto.
 - [team](team.md): When one agent sends others, a tab shows who called whom, what each does, for how long and what it brought, and opens over the whole window as a score in time.

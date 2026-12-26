@@ -58,13 +58,21 @@ impl GitCommand {
         named.then_some(Claim::Named)
     }
 
+    pub(crate) fn subject_told(&self) -> Option<&str> {
+        self.made_lines().last().map(|(_, subject)| subject)
+    }
+
     fn hashes(&self) -> impl Iterator<Item = &str> {
+        self.made_lines().map(|(hash, _)| hash)
+    }
+
+    fn made_lines(&self) -> impl Iterator<Item = (&str, &str)> {
         self.said.lines().filter_map(|line| {
-            let (inside, _) = line.trim_start().strip_prefix('[')?.split_once(']')?;
+            let (inside, subject) = line.trim_start().strip_prefix('[')?.split_once(']')?;
             let (_, hash) = inside.rsplit_once(' ')?;
             let is_hash = hash.len() >= SHORTEST_HASH
                 && hash.bytes().all(|letter| letter.is_ascii_hexdigit());
-            is_hash.then_some(hash)
+            is_hash.then_some((hash, subject.trim()))
         })
     }
 }

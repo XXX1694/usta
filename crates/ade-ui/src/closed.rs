@@ -32,10 +32,11 @@ pub enum Part {
     Why,
     OwnBase,
     Acp,
+    Line,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
-const SHUT_IN_A_RELEASE: &[Part] = &[];
+const SHUT_IN_A_RELEASE: &[Part] = &[Part::Line];
 
 pub struct Behind {
     pub actions: &'static [&'static str],
@@ -88,7 +89,7 @@ const OF_THE_PRS: &[&str] = &[
 const OF_THE_GUESTS: &[&str] = &[ids::NEW_SESSION_AGENTS, ids::NEW_SESSION_OWN];
 
 impl Part {
-    pub const ALL: [Part; 16] = [
+    pub const ALL: [Part; 17] = [
         Part::Broke,
         Part::Code,
         Part::Links,
@@ -105,6 +106,7 @@ impl Part {
         Part::Why,
         Part::OwnBase,
         Part::Acp,
+        Part::Line,
     ];
 
     pub fn is_open(self) -> bool {
@@ -192,6 +194,11 @@ impl Part {
                 marks: OF_THE_BASES,
                 ..NOTHING
             },
+            Part::Line => Behind {
+                actions: &["usta::PreviousRequest", "usta::NextRequest"],
+                marks: &[ids::LINE, ids::LINE_KEYS, ids::LINE_TOLD],
+                ..NOTHING
+            },
         }
     }
 }
@@ -199,6 +206,13 @@ impl Part {
 pub(crate) fn agents_outlive_the_window() -> bool {
     static SHUT: OnceLock<bool> = OnceLock::new();
     !*SHUT.get_or_init(|| std::env::var_os(HOST).is_some_and(|value| value == OFF))
+}
+
+pub fn as_opened<R>(look: impl FnOnce() -> R) -> R {
+    let before = IS_RELEASED.replace(false);
+    let seen = look();
+    IS_RELEASED.set(before);
+    seen
 }
 
 pub fn as_in_a_release<R>(look: impl FnOnce() -> R) -> R {

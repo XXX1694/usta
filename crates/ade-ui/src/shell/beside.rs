@@ -7,6 +7,7 @@ use gpui_kit::{
 };
 
 use super::Shell;
+use crate::closed::Part;
 use crate::cockpit::Half;
 use crate::ids;
 use crate::kept::kept;
@@ -65,7 +66,9 @@ impl Shell {
         let moving = self.halves.follow(is_pair, (beside, width), window, cx);
         let chat = div().size_full().child(kept(&self.session));
         if !is_pair && moving.is_at_rest() {
-            return chat.into_any_element();
+            let line = Part::Line.is_open();
+            let line = line.then(|| self.session.read(cx).line().clone());
+            return chat.relative().children(line).into_any_element();
         }
         let pushed = moving.pushes();
         let chat = div()

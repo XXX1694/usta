@@ -11,13 +11,25 @@ use chrono::{DateTime, Utc};
 use super::writes::{last_by_hand, placed, top_of, writes_of};
 use super::{FOLDER, paths};
 
-fn newest_page(home: &Path, session: SessionId) -> Option<(PathBuf, Proof)> {
+fn pages_of(home: &Path, session: SessionId) -> impl Iterator<Item = PathBuf> {
     let kept = home.join(FOLDER).join(session.to_string());
-    let written = fs::read_dir(kept).ok()?;
+    let written = fs::read_dir(kept).into_iter().flatten();
     let written = written.filter_map(|entry| Some(entry.ok()?.path()));
-    let newest = written.filter(|file| file.extension().is_some_and(|end| end == "json"));
-    let page = newest.max()?;
-    let proof = serde_json::from_slice(&fs::read(&page).ok()?).ok()?;
+    written.filter(|file| file.extension().is_some_and(|end| end == "json"))
+}
+
+fn read(page: &Path) -> Option<Proof> {
+    serde_json::from_slice(&fs::read(page).ok()?).ok()
+}
+
+pub fn proofs_of(home: &Path, session: SessionId) -> Vec<Proof> {
+    let pages = pages_of(home, session);
+    pages.filter_map(|page| read(&page)).collect()
+}
+
+fn newest_page(home: &Path, session: SessionId) -> Option<(PathBuf, Proof)> {
+    let page = pages_of(home, session).max()?;
+    let proof = read(&page)?;
     Some((page, proof))
 }
 
