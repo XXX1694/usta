@@ -159,13 +159,16 @@ fn a_copy_takes_one_at_a_time_and_not_beside_a_person() {
     let next = beside(AfterRule::Good);
     let waits = Look::Waits(QueueReason::AfterTask(owner));
     assert_eq!(yard.looks(next), Look::Goes);
-    yard.busy.insert(copy);
+    yard.busy.insert(copy.clone());
     let beside_a_person = Look::Waits(QueueReason::FolderBusy);
     assert_eq!(yard.looks(next), beside_a_person, "no task is waited for");
     assert_eq!(yard.looks(plain), Look::Goes, "another copy is free");
     yard.busy.clear();
     yard.puts(QueueStep::Asked, next);
     assert_eq!(yard.looks(next), waits, "another one is there already");
+    yard.busy.insert(copy);
+    assert_eq!(yard.looks(next), waits, "a task is named before a person");
+    yard.busy.clear();
     yard.tasks[1].step = QueueStep::Failed;
     assert_eq!(yard.looks(next), Look::Goes);
     yard.tasks[0].step = QueueStep::Asked;
