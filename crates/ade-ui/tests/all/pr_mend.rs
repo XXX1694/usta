@@ -181,6 +181,13 @@ fn the_foot_says_which_try_it_is_and_why_it_stopped(cx: &mut TestAppContext) {
         assert!(told.contains("PR 42: test failed"), "{told}");
         assert!(told.contains(words), "{told}");
     }
+    stands(&desk, Some(MendStand::Waits(Wait::NoAgent)), cx);
+    let in_the_list = desk
+        .cockpit
+        .read_with(cx, |cockpit, _| cockpit.pr_told(desk.session).unwrap());
+    let (mood, line) = in_the_list;
+    assert_eq!(line, "PR 42: test failed", "nobody fixes");
+    assert_eq!(format!("{mood:?}"), "NeedsYou", "the list calls the person");
     stands(&desk, None, cx);
     assert!(!all(cx).contains("Fixing"));
 }
