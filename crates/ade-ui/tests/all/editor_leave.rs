@@ -3,8 +3,10 @@ use std::fs;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
+use ade_core::{AgentStatus, BusEvent, Guest, Store};
 use ade_ui::editor::reasons::{Reason, Unsaved};
 use ade_ui::quit::{self, Why};
 use ade_ui::{Shell, ids};
@@ -14,7 +16,7 @@ use gpui_kit::{Entity, TestAppContext};
 
 use crate::editor_page::{Bench, bench};
 use crate::quit_system::asked;
-use crate::support::{cockpit, frame, wait_until};
+use crate::support::{cockpit, feed, frame, project, session, wait_until};
 
 const A_PAUSE: Duration = Duration::from_millis(600);
 
@@ -28,6 +30,19 @@ impl Bench<'_> {
         self.cx.update(|window, cx| window.click(button, cx));
         frame(self.cx);
         frame(self.cx);
+    }
+
+    fn offers(&mut self) -> String {
+        frame(self.cx);
+        self.cx.update(|window, _| {
+            let found = window.try_find(ids::QUESTION_ANSWER);
+            let label = found.and_then(|found| found.label().map(ToString::to_string));
+            label.unwrap_or_default()
+        })
+    }
+
+    fn agents_outlive_the_window(&mut self) {
+        self.cx.update(|_, cx| quit::plays_a_host(cx));
     }
 
     fn types_in(&mut self, name: &str) -> PathBuf {
@@ -118,19 +133,17 @@ fn quitting_waits_for_the_last_letters(cx: &mut TestAppContext) {
     assert!(again.is_none(), "there is nothing more to wait for");
 }
 
-#[gpui_kit::test]
-fn quitting_asks_to_save_a_text_that_is_kept_nowhere(cx: &mut TestAppContext) {
-    let (shell, mut bench) = bench(cx);
+fn quitting_asks_to_save(shell: &Entity<Shell>, mut bench: Bench<'_>) {
     let path = bench.types_in(".env");
     let has_left = bench.knows_when_it_leaves();
-    assert!(!bench.quits(&shell));
+    assert!(!bench.quits(shell));
     assert!(bench.asks());
     bench.answers(ids::QUESTION_CANCEL);
     bench.passes(A_PAUSE);
     assert!(!has_left.get());
     assert_eq!(fs::read_to_string(&path).unwrap(), "KEY=1\n");
 
-    assert!(!bench.quits(&shell));
+    assert!(!bench.quits(shell));
     bench.answers(ids::QUESTION_ANSWER);
     bench.passes(A_PAUSE);
     assert_eq!(fs::read_to_string(&path).unwrap(), "mineKEY=1\n");
@@ -138,16 +151,77 @@ fn quitting_asks_to_save_a_text_that_is_kept_nowhere(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_text_that_may_go_goes_without_a_trace(cx: &mut TestAppContext) {
+fn quitting_asks_to_save_a_text_that_is_kept_nowhere(cx: &mut TestAppContext) {
+    let (shell, bench) = bench(cx);
+    quitting_asks_to_save(&shell, bench);
+}
+
+#[gpui_kit::test]
+fn quitting_asks_to_save_also_when_agents_outlive_the_window(cx: &mut TestAppContext) {
     let (shell, mut bench) = bench(cx);
+    bench.agents_outlive_the_window();
+    quitting_asks_to_save(&shell, bench);
+}
+
+fn a_text_goes_without_a_trace(shell: &Entity<Shell>, mut bench: Bench<'_>) {
     let path = bench.types_in(".env");
     let has_left = bench.knows_when_it_leaves();
-    assert!(!bench.quits(&shell));
+    assert!(!bench.quits(shell));
     bench.answers(ids::QUESTION_OTHER);
     bench.passes(A_PAUSE);
     assert!(has_left.get());
     assert_eq!(fs::read_to_string(&path).unwrap(), "KEY=1\n");
     assert_eq!(bench.drafts(), 0);
+}
+
+#[gpui_kit::test]
+fn a_text_that_may_go_goes_without_a_trace(cx: &mut TestAppContext) {
+    let (shell, bench) = bench(cx);
+    a_text_goes_without_a_trace(&shell, bench);
+}
+
+#[gpui_kit::test]
+fn a_text_that_may_go_goes_also_when_agents_outlive_the_window(cx: &mut TestAppContext) {
+    let (shell, mut bench) = bench(cx);
+    bench.agents_outlive_the_window();
+    a_text_goes_without_a_trace(&shell, bench);
+}
+
+#[gpui_kit::test]
+fn the_files_are_asked_about_first_and_the_agents_after_them(cx: &mut TestAppContext) {
+    let (shell, mut bench) = bench(cx);
+    bench.agents_outlive_the_window();
+    let store = Arc::new(Store::open_in_memory().unwrap());
+    let cockpit = bench.cockpit.clone();
+    cockpit.update(bench.cx, |cockpit, cx| cockpit.use_store(store, cx));
+    let kiln = project("kiln");
+    let guest = session(&kiln, "Round the total", AgentStatus::Working)
+        .with_guest(Guest::named("gemini", "Gemini CLI"));
+    let events = vec![
+        BusEvent::Project(Arc::new(kiln)),
+        BusEvent::Session(Arc::new(guest)),
+    ];
+    feed(&shell, bench.cx, events);
+    let path = bench.types_in(".env");
+    let has_left = bench.knows_when_it_leaves();
+
+    assert!(!bench.quits(&shell));
+    assert_eq!(bench.offers(), "Save");
+    bench.answers(ids::QUESTION_OTHER);
+    assert_eq!(bench.offers(), "Leave it working");
+    bench.answers(ids::QUESTION_CANCEL);
+    bench.passes(A_PAUSE);
+    assert!(!has_left.get(), "a no to the second question is a no");
+
+    assert!(!bench.quits(&shell));
+    assert_eq!(bench.offers(), "Save", "the text is still there");
+    bench.presses("enter");
+    assert_eq!(fs::read_to_string(&path).unwrap(), "mineKEY=1\n");
+    assert_eq!(bench.offers(), "Leave it working");
+    assert!(!has_left.get());
+    bench.answers(ids::QUESTION_ANSWER);
+    bench.passes(A_PAUSE);
+    assert!(has_left.get());
 }
 
 #[gpui_kit::test]

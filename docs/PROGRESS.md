@@ -2149,6 +2149,7 @@ What two reviews of the update found, all of it repaired:
 - **Copies of the store** (`store/copies.rs`): older than 30 days go once a day (`Tidies`), all but the way back go together with a deleted session or project. The way back is the newest copy with an older schema.
 
 - **`gh` and `glab` count as the net** (`guard/downloaded.rs`): `gh gist view … | sh`, `gh api … | bash`, `gh release download … && sh i.sh` ask like `curl … | sh`. What they say of this Mac (`completion`, `auth`, `config`, `alias`) stays quiet, so `eval "$(gh completion -s bash)"` does not ask.
+- **A command ends in the chat also when its secrets are not found in time** (`engine/hushed.rs`). The search through a folder has five seconds. After that the end of the command is told with its output hidden, and the search goes on beside and still teaches the bus. Before, a search of ten to fifteen seconds (a huge repository, a disk on the net) made the supervisor raise the session again, and the end of the command was lost without a word. A search that falls hides the output too; before, it let it through.
 
 **forge-mend**
 
@@ -2181,6 +2182,45 @@ What two reviews of the update found, all of it repaired:
 
 - 2026-12-26. `Mend::need` (`ade-host/src/queue/mends/one.rs`): checks that run and a push GitHub has not seen yet are work for the Mac. Checks are waited for 6 hours, a push 10 minutes; under 20 % of battery the Mac may sleep as before.
 - The list of points is merged, not replaced (`Backs::learns`): what came while it was read stays, what was known before and is gone from the disk goes.
+
+**home-still**
+
+- Time on a Mac of GitHub, nine rounds, v0.5.1-beta.28 to 1aecc68b4 (0.7.0): the chat, Home at work, two chats and the start are within 10 %, Home at rest is 12 % slower with an agent and 13 % without. The two changes below came after it, their time is not measured.
+- A third of a frame of a resting window went into the letters of code beside the page (`field/`). What is written there is kept until a width or a height changes, and the shaped lines too while no agent works and the pointer is away. `field::tests::what_is_kept_is_what_would_be_written_anew` changes every fact of the scene and compares with a field written anew; a new field of `Scene` does not compile until it is named there.
+- `Cockpit::collisions()` is asked at every draw of Home. For every pair in one folder it gathered, sorted and copied the files both had changed: 739 million instructions a frame with 48 sessions of 1,500 files. The files of a pair are kept with what they were read from, the edits of each, the folder and the view of git (`cockpit/collisions/shared.rs`), and are compared again when one of these is another.
+- `app_run::a_door_held_by_a_stranger_is_told_until_it_is_free` fell on Linux by chance: `alacritty_terminal` 0.26.0 drops the last words of a program that ends while the window holds the terminal, for the read ends there with an error (`event_loop.rs`, `pty_read`). By its source a Mac keeps them. The command of the test waits a second before it ends: 144 of 144 passed, twelve at once.
+
+**final-hooks**
+
+- **The hooks travel with the agent** (`Installer::guards`, `for_one_session`, `Kit::for_the_queue`). The groups of `.claude/settings.local.json` go word for word into `--settings` as well, for the window and for the night. Seen live on Claude Code 2.1.358: the same command text in both places runs once, even when the timeout, the caption or `async` differ; another text runs twice. So the text of a command must stay the same in both places, `a_session_is_given_the_hooks_of_the_file_word_for_word` holds it. The lines of 0.7.0 are the same as today's, nothing speaks twice after the update.
+- **The file stays**, for a `claude` somebody types in a terminal session. It is put right (`Installer::mends`) before every start of Claude Code, on the thread that opens the terminal, so the agent never reads older lines. A terminal session puts it right when it opens. When Usta looks at the folders (a page is opened, the window comes to the front), a wiped file comes back (`cockpit/wiped.rs`). A folder that is gone is not made again, a file with a mistake is left as it is, what the person took out in Settings stays out until Claude Code is started there.
+- **The night takes the hooks from the host itself**, not from the kit a window left, so a kit written by an older window cannot start an agent without them.
+- **The line is 8 to 9 KB.** zsh and bash do not print it (tried in a terminal, also when the program is not found). `ps` shows it; it holds paths and no secret. fish reads two backslashes in single quotes as one, so a backslash goes as `\u005c`.
+- **A status line of the person or the team** keeps its place: such a session is given the hooks without our line.
+- **The status line is no sign that the hooks live** (`engine/post.rs`). Alone it does not open the composer: the start says that Claude Code has not answered, with "Start again". After a hook spoke it carries a long thought for ten minutes, then "No news from Claude Code" comes three minutes later.
+
+**final-quit**
+
+- 2026-12-26. **What a leaving window counts** moved to `quit/holding.rs`. A session counts when a terminal runs in it or when a guest is active in it (`Cockpit::has_a_guest`, not `has_agent`: the stand-ins of a demo must not hold the Mac up). A guest at rest is stopped without a question, as Claude is.
+- While the history is shut the window has found no terminal of the host, so `apart::living_unseen` asks the link. `Some(n)` counts as terminals, as at ⌘Q, for the update and for the end of the Mac's day. `None` (another protocol, a silent host) is `Holding::is_unknown`: only the update asks then, because it ends the host with everybody in it; ⌘Q leaves the host alone.
+- With a host the question about files comes first and goes on to the question about agents. The second one is opened by `window.defer`: Enter answers a dialog before it closes, and one opened at once would be closed in its place.
+- `Link::living()` counts guests too: `Welcome::guests` says how many sit at the host, a frame `Guests` tells every change. An older window skips the frame, an older host sends no number and has no guests.
+
+**final-stop**
+
+- **A turn the person stopped is not its end.** Stop in the chat, Escape and a question closed in the terminal all come as `Told::Interrupted`. `Sight::news` turns it into `QueueNews::Interrupted`, and the task is `Asked` for the reason `Person`: no new step and no new words, "You stopped it." was there. A stop during the checks is the same, not a failed check.
+- `QueuedTask::was_interrupted` is what nobody may go on from by themselves (N-13): it is not put aside with the others when the host rests, an agent that ends then ends the task as stopped by the person, and after a restart of the host the agent comes back to its conversation and is told nothing (`Rise::StandsBy`). If the window has already brought it back, the queue goes along with that one instead of starting a second.
+- Only a turn that began after the stop can end such a task, so late words of the stopped turn do not.
+- **A SQLite file in a worktree is written over only if Usta made it, or if it lies there as Usta brought it** (`base/brought.rs` reads `slot-N.brought.json`, the files of `.worktreeinclude` and the cloned folders; the format is held by a test of the host that goes the whole way). Rows that are still in `-wal` or `-journal` count as data. An empty file does not. Everything else is `Trouble::WasThere`.
+- Turning the databases off keeps the record of a file for the same work. For other work in the same worktree the claim is dropped: whose file it is then, nobody knows.
+- `Bases::known_to` tells an unreadable record from none: it closes the common base as an unreadable list does. The host asks it after a restart and has the morning say that the worktree had no database of its own.
+- A record that could not be written is `Trouble::NotWritten`, and the queue does not begin such a task: after a restart nobody would know its database.
+
+**board-beats**
+
+- 2026-12-26. **A pass is told only while the checks hold** (`Proof::checks_of_the_project_hold`). The bar took a bare `GateStatus::Passed` over an open proof, so a turn that was stopped, or an edit of the person, stood beside "Checks passed". The bridge now forgets the pass of an earlier turn when a turn is interrupted, fails or goes back to a point (`forgets_the_pass`, `files_went_back`).
+- `cockpit/collisions/book.rs`: a copy that could not be read keeps what was known of it; before, one failed read took the row off Home and folded it.
+- The demo of three devices in the tests runs by the frames of the window (`Beats::by_hand`), not by the wall clock: on a slow machine the run ended before its pictures were drawn.
 
 **papers**
 
@@ -2249,17 +2289,6 @@ What two reviews of the update found, all of it repaired:
 - While Claude Code shows its answer over the terminal, messages wait like before a start (`SendBlock::NotHeard`). 400 ms after the answer Usta puts it away with Space, and only when no request is open there. An answer that does not come within two minutes is said, with the way to the terminal; the Space that follows cancels the question, so no answer comes late under the next one.
 - **Seen live twice** on 2.1.358 with Haiku in a real terminal, with the very keys Usta sends: the sheet comes, the hook brings the answer in 1.6 to 1.8 s, also while `sleep 14` runs and without stopping it, Space puts the sheet away, the next message reaches the agent as it is, and none of the questions is in the transcript.
 - **What the live look changed.** (1) A pasted `/btw …` of more than 800 signs is folded by Claude Code into "Pasted text" and becomes an ordinary message of the conversation. So `/btw ` is typed and only the question is pasted: 1,879 signs were answered on the side. (2) A draft in the terminal was glued to the command and went to the agent, and Ctrl+U afterwards would have wiped it. Now Ctrl+S puts the draft by first (`Screen::holds_a_draft` reads the prompt between its two rules), and Claude Code brings it back itself after the question. Its shelf has room for one: with a second draft nothing is asked and Usta says why. (3) Stop while the sheet is open: Space, then Escape, interrupts the agent.
-
-**folder-trust**
-
-- **A command ends in the chat also when its secrets are not found in time** (`engine/hushed.rs`). The search through a folder has five seconds. After that the end of the command is told with its output hidden, and the search goes on beside and still teaches the bus. Before, a search of ten to fifteen seconds (a huge repository, a disk on the net) made the supervisor raise the session again, and the end of the command was lost without a word. A search that falls hides the output too; before, it let it through.
-
-**home-still**
-
-- Time on a Mac of GitHub, nine rounds, v0.5.1-beta.28 to 1aecc68b4 (0.7.0): the chat, Home at work, two chats and the start are within 10 %, Home at rest is 12 % slower with an agent and 13 % without. The two changes below came after it, their time is not measured.
-- A third of a frame of a resting window went into the letters of code beside the page (`field/`). What is written there is kept until a width or a height changes, and the shaped lines too while no agent works and the pointer is away. `field::tests::what_is_kept_is_what_would_be_written_anew` changes every fact of the scene and compares with a field written anew; a new field of `Scene` does not compile until it is named there.
-- `Cockpit::collisions()` is asked at every draw of Home. For every pair in one folder it gathered, sorted and copied the files both had changed: 739 million instructions a frame with 48 sessions of 1,500 files. The files of a pair are kept with what they were read from, the edits of each, the folder and the view of git (`cockpit/collisions/shared.rs`), and are compared again when one of these is another.
-- `app_run::a_door_held_by_a_stranger_is_told_until_it_is_free` fell on Linux by chance: `alacritty_terminal` 0.26.0 drops the last words of a program that ends while the window holds the terminal, for the read ends there with an error (`event_loop.rs`, `pty_read`). By its source a Mac keeps them. The command of the test waits a second before it ends: 144 of 144 passed, twelve at once.
 
 ## Known issues
 
@@ -2342,6 +2371,9 @@ What two reviews of the update found, all of it repaired:
 - What an archive holds (`curl … | tar xz && ./install.sh`), and what a program downloads by itself, is not seen.
 - While it is on, the window and the host each ask the server about the same PR.
 - A commit the person pushes by hand does not pause it, a message does.
+- A terminal session that was open when the file was wiped, and where somebody types `claude` before Usta looked at the folder again, has no guard for that conversation. The same holds for tabs "Claude Code" in the panel: as before, nobody listens to them.
+- An agent that a Usta before 0.8.0 started has the hooks only from the file.
+- fish was not tried: it is not on the Mac this was made on. By its documentation the line reads the same there; it may print the whole line when `claude` is not found.
 
 ### Open questions from design pass 2
 

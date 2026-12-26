@@ -71,12 +71,13 @@ impl Life {
             }
             Errand::Wrote {
                 id,
+                place,
                 deed,
                 answer,
                 decision,
             } => {
                 if let (Ok(_), Some(what)) = (&answer, deed.what()) {
-                    self.is_given(&what, &decision);
+                    self.is_given(&What::File(place), &decision);
                     self.watch.was_done_by_us(&what);
                     self.unseen
                         .retain(|known| known.what().as_ref() != Some(&what));

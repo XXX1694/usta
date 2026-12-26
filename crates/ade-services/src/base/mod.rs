@@ -1,4 +1,5 @@
 mod address;
+mod brought;
 mod env;
 mod file;
 mod found;
@@ -44,6 +45,8 @@ pub enum Trouble {
     Docker(Lack),
     ServiceSleeps { service: String },
     Strange { name: String },
+    WasThere { path: String },
+    NotWritten { name: String, why: String },
     IsAnother { variable: String },
     IsUnread { variable: String },
     ListIsUnread,
@@ -73,6 +76,22 @@ impl std::fmt::Debug for Given {
 }
 
 impl Given {
+    pub fn not_written(&self) -> Option<&str> {
+        self.troubles.iter().find_map(|trouble| match trouble {
+            Trouble::NotWritten { why, .. } => Some(why.as_str()),
+            _ => None,
+        })
+    }
+
+    pub fn lacks_a_base(&self) -> bool {
+        let has_one = !self.names.is_empty() || !self.files.is_empty();
+        self.troubles.iter().any(|trouble| match trouble {
+            Trouble::WasThere { .. } => false,
+            Trouble::ListIsUnread => !has_one,
+            _ => true,
+        })
+    }
+
     fn leads_to_its_own(&self, variable: &str) -> bool {
         let mut known = self.env.iter().filter(|(name, _)| name == variable);
         known.any(|(_, address)| !env::leads_nowhere(address))

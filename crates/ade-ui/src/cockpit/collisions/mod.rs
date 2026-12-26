@@ -101,10 +101,10 @@ impl Cockpit {
         cx.spawn(async move |this, cx| {
             loop {
                 let begins = this.update(cx, |this, cx| this.begins_to_look(cx));
-                let Ok(Some((book, seats))) = begins else {
+                let Ok(Some((book, seats, before))) = begins else {
                     return;
                 };
-                let looked = cx.background_spawn(async move { book.looks(seats) });
+                let looked = cx.background_spawn(async move { book.looks(seats, &before) });
                 let (found, book) = looked.await;
                 let goes_on = this.update(cx, |this, cx| this.has_compared(found, book, cx));
                 if !goes_on.unwrap_or_default() {
@@ -116,14 +116,18 @@ impl Cockpit {
         .detach();
     }
 
-    fn begins_to_look(&mut self, cx: &mut Context<Self>) -> Option<(Book, Vec<Seat>)> {
+    fn begins_to_look(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) -> Option<(Book, Vec<Seat>, Vec<Between>)> {
         self.collisions.again = false;
         let seats = self.seats();
         if seats.len() < 2 {
             self.has_compared(Vec::new(), Book::default(), cx);
             return None;
         }
-        Some((std::mem::take(&mut self.collisions.book), seats))
+        let before = self.collisions.found.clone();
+        Some((std::mem::take(&mut self.collisions.book), seats, before))
     }
 
     fn has_compared(&mut self, found: Vec<Between>, book: Book, cx: &mut Context<Self>) -> bool {

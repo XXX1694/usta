@@ -73,6 +73,7 @@ impl Window {
                 refused: Vec::new(),
                 ledger: LedgerIs::Nowhere,
                 leaves_somebody: false,
+                guests: 0,
             },
         };
         let ToWindow::Challenge(challenge) = window.hears().await else {

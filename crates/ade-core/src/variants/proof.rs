@@ -111,7 +111,10 @@ impl VariantProof {
 const MOST_WORDS_OF_THE_AGENT: usize = 240;
 
 pub fn first_words(said: &str) -> Option<String> {
-    let line = said.lines().map(str::trim).find(|line| !line.is_empty())?;
+    let is_a_mark = |sign: char| sign.is_whitespace() || "#*_>`".contains(sign);
+    let lines = said.lines().map(str::trim_end);
+    let mut lines = lines.map(|line| line.trim_start_matches(is_a_mark));
+    let line = lines.find(|line| !line.is_empty())?;
     let ends = |(at, sign): (usize, char)| {
         let rest = &line[at + sign.len_utf8()..];
         let is_over = rest.is_empty() || rest.starts_with(char::is_whitespace);

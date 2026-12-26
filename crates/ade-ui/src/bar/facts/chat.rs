@@ -107,7 +107,7 @@ impl Checks {
     fn proven_by(proof: &Proof, gate: GateStatus) -> Option<Self> {
         let evidence = proof.evidence()?;
         let is_open = matches!(evidence.tone, Tone::Open | Tone::Unable);
-        if is_open && gate == GateStatus::Passed {
+        if is_open && gate == GateStatus::Passed && proof.checks_of_the_project_hold() {
             return None;
         }
         let checks = proof.checks.iter().chain(&proof.ran);
@@ -230,6 +230,8 @@ impl Chat {
 
 #[cfg(test)]
 mod tests {
+    use ade_core::{Ended, ProvenChange, ProvenCheck};
+
     use super::*;
 
     #[test]
@@ -241,5 +243,43 @@ mod tests {
         );
         assert_eq!(of("Тесты не прошли.").as_deref(), Some("Тесты не прошли"));
         assert_eq!(of("Integration, smoke and unit tests failed."), None);
+    }
+
+    fn proof(is_checked: bool, is_edited_since: bool) -> Proof {
+        let at = time::now();
+        let mut proof = Proof::begins(SessionId::new(), "Add coupons", at);
+        proof.changes.push(ProvenChange {
+            path: "lib/cart.dart".to_owned(),
+            added: 4,
+            removed: 1,
+        });
+        proof.checks.extend(is_checked.then(|| ProvenCheck {
+            name: "tests".to_owned(),
+            command: "flutter test".to_owned(),
+            passed: true,
+            ended: Some(Ended::Passed),
+            at,
+            started_at: at,
+            is_outdated: is_edited_since,
+            is_from_earlier: false,
+            suites: Vec::new(),
+            is_part: false,
+        }));
+        proof
+    }
+
+    fn told(proof: &Proof) -> Option<Checked> {
+        Checks::proven_by(proof, GateStatus::Passed).map(|checks| checks.stand)
+    }
+
+    #[test]
+    fn a_pass_is_told_only_while_the_checks_hold() {
+        assert_eq!(told(&proof(true, false)), None, "a screen nobody saw");
+        assert_eq!(told(&proof(true, true)), Some(Checked::Unknown), "edited");
+        assert_eq!(
+            told(&proof(false, false)),
+            Some(Checked::Unknown),
+            "stopped"
+        );
     }
 }

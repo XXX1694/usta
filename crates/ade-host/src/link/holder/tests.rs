@@ -83,6 +83,7 @@ fn welcome(terminal: TerminalId, ended: Option<End>) -> Welcome {
         refused: Vec::new(),
         ledger: LedgerIs::Nowhere,
         leaves_somebody: false,
+        guests: 0,
     }
 }
 

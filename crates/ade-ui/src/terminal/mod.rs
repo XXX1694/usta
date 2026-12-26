@@ -118,7 +118,7 @@ impl TerminalView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        Self::at(Seat::Here, key, options, window, cx)
+        Self::at(Seat::default(), key, options, window, cx)
     }
 
     pub(crate) fn at(

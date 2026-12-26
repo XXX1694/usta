@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 use crate::allow::is_in_one_of;
 use crate::deed::{Deed, changed};
-use crate::files::{NO_FILE, Read, Write, is_plain_in, may_be_read_unasked};
+use crate::files::{NO_FILE, Read, Write, is_plain_in, leads_to, may_be_read_unasked};
 use crate::life::Life;
 use crate::may::{Decision, NOT_ALLOWED};
 use crate::requests::Errand;
@@ -74,9 +74,13 @@ impl Life {
             };
             let path = write.path.to_string_lossy();
             let deed = changed(&path, before.as_deref(), &write.content);
+            let place = leads_to(&write.path, &folder).await;
+            let place = place.unwrap_or_else(|| write.path.clone());
             let mut decision = GRANTED;
             if !was_granted {
-                question.call = deed.call(&name);
+                let there = place.to_string_lossy();
+                let shown = changed(&there, before.as_deref(), &write.content);
+                question.call = shown.call(&name);
                 question.is_known = is_plain_in(&write.path, &folder).await
                     || is_in_one_of(&granted, &write.path).await;
                 decision = question.decides().await;
@@ -87,6 +91,7 @@ impl Life {
             };
             Errand::Wrote {
                 id: asked,
+                place,
                 deed,
                 answer,
                 decision,
