@@ -1,3 +1,5 @@
+use ade_bridge::{Common, HookKind, Speaker, ToolCall};
+use ade_core::{Guest, TaskSession, TraceKind};
 use serde_json::{Value, json};
 
 use crate::support::{Rig, rig};
@@ -39,4 +41,89 @@ async fn a_hook_of_another_agent_hears_a_no_only_to_what_nobody_allowed() {
     assert_eq!(judged(&rig, "run_shell_command", elsewhere).await, None);
     speaker.takes_back();
     assert!(judged(&rig, "run_shell_command", push).await.is_some());
+}
+
+fn guest(rig: &mut Rig) -> Speaker {
+    let guest = Guest::named("gemini", "Gemini CLI").always_asking(true);
+    let folder = rig.session.project_root.clone();
+    rig.session = TaskSession::new("Round the total", "", folder).with_guest(guest);
+    rig.bus.publish_session(rig.session.clone());
+    rig.bridge.speaker(rig.session.id)
+}
+
+fn call(tool: &str, input: Value) -> ToolCall {
+    ToolCall {
+        tool_name: tool.to_owned(),
+        tool_input: input,
+        tool_use_id: Some("call-1".to_owned()),
+        ..ToolCall::default()
+    }
+}
+
+async fn says(speaker: &Speaker, (message, index): (&str, u32), delta: &str) {
+    let kind = HookKind::MessageDisplay {
+        turn_id: String::new(),
+        message_id: message.to_owned(),
+        index,
+        last: false,
+        delta: delta.to_owned(),
+    };
+    speaker.tells(Common::default(), kind).await;
+}
+
+async fn begins(speaker: &Speaker, prompt: &str) {
+    let prompt = prompt.to_owned();
+    let kind = HookKind::UserPromptSubmit { prompt };
+    speaker.tells(Common::default(), kind).await;
+}
+
+async fn ends(speaker: &Speaker, last: &str) {
+    let kind = HookKind::Stop {
+        last_assistant_message: Some(last.to_owned()),
+        stop_hook_active: false,
+        background_tasks: Vec::new(),
+    };
+    speaker.asks(Common::default(), kind).await;
+}
+
+fn messages(rig: &Rig) -> Vec<String> {
+    let mut rows = rig.rows();
+    rows.retain(|row| row.kind == TraceKind::Message);
+    rows.into_iter().map(|row| row.summary).collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_last_words_of_an_agent_are_told_once_whatever_is_noticed_beside_them() {
+    let mut rig = rig().await;
+    let speaker = guest(&mut rig);
+    begins(&speaker, "Go on").await;
+    says(&speaker, ("m1", 0), "It is done.").await;
+    speaker.did_unasked(call("Bash", json!({ "command": "make" })));
+    ends(&speaker, "It is done.").await;
+    rig.quiet().await;
+    assert_eq!(messages(&rig), ["It is done."]);
+
+    begins(&speaker, "Read it").await;
+    says(&speaker, ("m2", 0), "I read").await;
+    let read = call("Read", json!({ "file_path": "/work/key" }));
+    let kind = HookKind::PreToolUse(read);
+    speaker.tells(Common::default(), kind).await;
+    says(&speaker, ("m2", 1), " and it is done.").await;
+    ends(&speaker, "I read and it is done.").await;
+    rig.quiet().await;
+    assert_eq!(messages(&rig), ["It is done.", "I read and it is done."]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_same_words_in_the_next_turn_are_told_again() {
+    let mut rig = rig().await;
+    let speaker = guest(&mut rig);
+    begins(&speaker, "Go on").await;
+    says(&speaker, ("m1", 0), "Done.").await;
+    speaker.did_unasked(call("Bash", json!({ "command": "make" })));
+    ends(&speaker, "Done.").await;
+    begins(&speaker, "Once more").await;
+    ends(&speaker, "Done.").await;
+    rig.quiet().await;
+    assert_eq!(messages(&rig), ["Done.", "Done."]);
 }
