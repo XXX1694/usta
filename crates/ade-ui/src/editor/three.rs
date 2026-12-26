@@ -73,10 +73,13 @@ impl Side<'_> {
             })
             .children(self.drops.map(|loss| {
                 let listed = SharedString::from(loss.listed());
-                quiet(say::code::drops_here(loss.count()), cx)
+                let told = SharedString::from(say::code::drops_here(loss.count()));
+                quiet(told.clone(), cx)
                     .id(ids::merge_drops(id, "all"))
                     .flex_none()
+                    .aria_label(told)
                     .tooltip(move |window, cx| Tooltip::new(listed.clone()).build(window, cx))
+                    .test_support()
             }))
             .child(
                 Button::new(id)
