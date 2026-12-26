@@ -11,6 +11,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, SharedString, TestSupportExt, Window, div};
 
 use super::form::Form;
+use super::sight::sought;
 use crate::cockpit::{RuleCard, RuleFile, RuleStands};
 use crate::folio::{blank, labelled, lines};
 use crate::ids;
@@ -297,7 +298,12 @@ fn body(
         .test_support();
     let sign = inline_icon(IconName::Scale).text_color(cx.theme().muted_foreground);
     let sign = h_flex().h(sheet::ENTRY).child(sign).into_any_element();
-    Some(page.row(Some(sign), reveal.wrap(told)).into_any_element())
+    let told = div()
+        .relative()
+        .w_full()
+        .child(reveal.wrap(told))
+        .children(sought(view, key, cx));
+    Some(page.row(Some(sign), told).into_any_element())
 }
 
 pub(in crate::session) fn offered(

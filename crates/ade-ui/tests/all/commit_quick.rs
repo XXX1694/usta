@@ -15,6 +15,7 @@ use crate::support::settings::{click, typed};
 use crate::support::{feed, frame, open, trace};
 
 const TASK: &str = "Reword the notes of the harbor.";
+const THE_ANSWER_HAS_PASSED: Duration = Duration::from_secs(11);
 
 fn asked(shell: &Entity<Shell>, desk: &Desk, cx: &mut VisualTestContext) {
     asked_for(shell, desk, TASK, cx);
@@ -84,6 +85,7 @@ fn offers_the_request(cx: &mut VisualTestContext) -> bool {
 }
 
 fn height_of_an_empty_field(desk: &Desk, cx: &mut VisualTestContext) -> f32 {
+    cx.executor().advance_clock(THE_ANSWER_HAS_PASSED);
     let longer = format!("{}one more\n", desk.repo.read(FILE));
     desk.write(cx, FILE, &longer, 1);
     frame(cx);

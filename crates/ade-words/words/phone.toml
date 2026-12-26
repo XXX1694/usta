@@ -284,8 +284,8 @@ en = "Already answered"
 ru = "Уже отвечено"
 
 [questions]
-en = "Questions do not come to the phone"
-ru = "Вопросы не приходят на телефон"
+en = "Questions only on the phone"
+ru = "Вопросы только на телефоне"
 
 [questions_told]
 en = "Usta then lets go of them, you answer there"

@@ -2,9 +2,13 @@ use ade_core::time;
 use ade_project::knowledge::{Shares, about};
 use ade_words as say;
 use ade_words::figures::grouped;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, Hsla, Role, SharedString, TestSupportExt, div, relative};
+use gpui_kit::{
+    AnyElement, App, Div, HighlightStyle, Hsla, Role, SharedString, StyledText, TestSupportExt,
+    div, relative,
+};
 
 use super::told::weight;
 use crate::cockpit::Looked;
@@ -51,11 +55,35 @@ fn parts(shares: &Shares, cx: &App) -> [Part; 4] {
     ]
 }
 
-fn phrase(shares: &Shares) -> [String; 2] {
-    [
-        say::knowledge::before_your_first_message(grouped(about(shares.whole()))),
-        say::knowledge::yours_are(grouped(about(shares.ours))),
-    ]
+fn phrase(shares: &Shares, cx: &App) -> AnyElement {
+    let whole = say::knowledge::before_your_first_message(grouped(about(shares.whole())));
+    let ours = say::knowledge::yours_are(grouped(about(shares.ours)));
+    let from = whole.len();
+    let said = SharedString::from(format!("{whole} {ours}"));
+    let quiet = HighlightStyle {
+        color: Some(cx.theme().muted_foreground),
+        ..HighlightStyle::default()
+    };
+    StyledText::new(said.clone())
+        .with_highlights([(from..said.len(), quiet)])
+        .test_text(said)
+        .into_any_element()
+}
+
+fn headline(shares: &Shares, cx: &App) -> Div {
+    let whole = div()
+        .id(ids::KNOWLEDGE_WHOLE)
+        .min_w_0()
+        .type_title()
+        .child(phrase(shares, cx))
+        .test_support();
+    h_flex()
+        .w_full()
+        .flex_wrap()
+        .items_baseline()
+        .justify_between()
+        .gap_x(space::S5)
+        .child(whole)
 }
 
 pub(super) fn strip(looked: &Looked, leaf: Leaf, cx: &App) -> Div {
@@ -75,8 +103,6 @@ pub(super) fn strip(looked: &Looked, leaf: Leaf, cx: &App) -> Div {
         .map(|part| format!("{} {}", part.name, weight(part.tokens)))
         .collect::<Vec<_>>()
         .join(", ");
-    let quiet = cx.theme().muted_foreground;
-    let [whole_said, ours_said] = phrase(shares);
     let last = looked.last_session.map(|at| {
         page::hint(
             say::knowledge::last_session(reset_time(at, time::now())),
@@ -117,30 +143,7 @@ pub(super) fn strip(looked: &Looked, leaf: Leaf, cx: &App) -> Div {
     let body = v_flex()
         .w_full()
         .gap(space::S3)
-        .child(
-            h_flex()
-                .w_full()
-                .flex_wrap()
-                .items_baseline()
-                .justify_between()
-                .gap_x(space::S5)
-                .child(
-                    div()
-                        .id(ids::KNOWLEDGE_WHOLE)
-                        .type_title()
-                        .child(
-                            h_flex()
-                                .flex_wrap()
-                                .gap_x(space::S1)
-                                .child(SharedString::from(whole_said))
-                                .child(
-                                    div().text_color(quiet).child(SharedString::from(ours_said)),
-                                ),
-                        )
-                        .test_support(),
-                )
-                .children(last),
-        )
+        .child(headline(shares, cx).children(last))
         .child(bar)
         .child(names);
     leaf.row(body).pt(space::S6)
@@ -149,11 +152,48 @@ pub(super) fn strip(looked: &Looked, leaf: Leaf, cx: &App) -> Div {
 #[cfg(test)]
 mod tests {
     use ade_project::knowledge::Shares;
-    use gpui_kit::TestAppContext;
+    use ade_words::{Tongue, here};
     use gpui_kit::component::ActiveTheme;
+    use gpui_kit::prelude::*;
+    use gpui_kit::test::TestWindowExt as _;
+    use gpui_kit::{Context, Pixels, TestAppContext, Window, div, px};
 
-    use super::parts;
+    use super::{headline, parts};
+    use crate::ids;
     use crate::look::{self, pairs::MARK, shade::ratio};
+    use crate::tokens::size;
+
+    const COLUMN: Pixels = px(552.);
+
+    struct Column;
+
+    impl Render for Column {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let shares = Shares {
+                ours: 230,
+                plugins: 0,
+                usta: 1_200,
+                rest: 54_000,
+            };
+            div().w(COLUMN).child(headline(&shares, cx))
+        }
+    }
+
+    #[gpui_kit::test]
+    fn the_headline_goes_to_a_second_line_before_it_leaves_the_column(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            look::wear(look::usual(), false, cx);
+        });
+        let _here = here(Tongue::Kazakh);
+        let (_, cx) = cx.add_window_view(|_, _| Column);
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            let said = window.find(ids::KNOWLEDGE_WHOLE).bounds();
+            assert!(said.right() <= COLUMN, "{said:?}");
+            assert!(said.size.height >= size::HEADLINE.px() * 2., "{said:?}");
+        });
+    }
 
     #[gpui_kit::test]
     fn every_share_is_seen_on_the_page_and_is_quieter_than_the_one_before(cx: &mut TestAppContext) {

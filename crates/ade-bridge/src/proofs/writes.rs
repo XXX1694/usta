@@ -20,13 +20,27 @@ pub(super) fn top_of(folder: &Path) -> PathBuf {
     root.unwrap_or_else(|_| folder.to_path_buf())
 }
 
+fn placed(root: &Path, path: &str) -> PathBuf {
+    let file = root.join(path);
+    if file.starts_with(root) {
+        return file;
+    }
+    let within = || {
+        let folder = fs::canonicalize(file.parent()?).ok()?;
+        let real = folder.join(file.file_name()?);
+        let root_itself = fs::canonicalize(root).ok()?;
+        Some(root.join(real.strip_prefix(root_itself).ok()?))
+    };
+    within().unwrap_or(file)
+}
+
 pub(super) fn writes_of<'a>(
     folder: &Path,
     files: impl IntoIterator<Item = &'a str>,
     own_configs: &OwnConfigs,
 ) -> Vec<Write> {
     let root = top_of(folder);
-    let files = files.into_iter().map(|path| root.join(path));
+    let files = files.into_iter().map(|path| placed(&root, path));
     let by_somebody = files.filter(|file| !own_configs.wrote(file));
     by_somebody
         .filter_map(|file| write_of(file, &root))
@@ -90,7 +104,8 @@ pub(super) fn last_by_others(
     writes: &[Write],
 ) -> Option<DateTime<Utc>> {
     let root = top_of(folder);
-    let edited = proof.changes.iter().map(|change| root.join(&change.path));
+    let edited = proof.changes.iter();
+    let edited = edited.map(|change| placed(&root, &change.path));
     let before = Before {
         edited: edited.collect(),
         kept: Checkpoints::of(folder, &proof.session_id.to_string()).ok(),
@@ -117,4 +132,27 @@ pub(super) fn last_by_hand(
     last.inspect_err(|error| tracing::debug!(%error, "nobody knows what was saved by hand"))
         .ok()
         .flatten()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_named_by_another_way_to_the_project_is_the_same_file() {
+        let place = tempfile::tempdir().unwrap();
+        let (shop, link) = (place.path().join("shop"), place.path().join("link"));
+        fs::create_dir_all(shop.join("src")).unwrap();
+        std::os::unix::fs::symlink(&shop, &link).unwrap();
+        let there = shop.join("src/cart.rs");
+        for path in [
+            "src/cart.rs".to_owned(),
+            there.display().to_string(),
+            link.join("src/cart.rs").display().to_string(),
+        ] {
+            assert_eq!(placed(&shop, &path), there, "{path}");
+        }
+        let outside = place.path().join("notes.md");
+        assert_eq!(placed(&shop, &outside.display().to_string()), outside);
+    }
 }

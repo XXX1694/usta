@@ -1,5 +1,5 @@
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
-use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Div, ElementId, Entity, Focusable as _, Hsla, IntoElement, Pixels,
@@ -124,6 +124,9 @@ impl RenderOnce for Lines {
                     Textarea::new(&self.state)
                         .aria_label(self.name)
                         .appearance(false)
+                        .xsmall()
+                        .px(size::FIELD_FRAME)
+                        .py(space::S2)
                         .type_body(),
                 ),
             )
