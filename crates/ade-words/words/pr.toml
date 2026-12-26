@@ -307,8 +307,8 @@ en = { one = "Ask {agent} to fix {n} comment", other = "Ask {agent} to fix {n} c
 ru = { one = "Поручить {agent} {n} замечание", few = "Поручить {agent} {n} замечания", many = "Поручить {agent} {n} замечаний" }
 
 [in_the_field]
-en = "In the field"
-ru = "В поле"
+en = "In the message box"
+ru = "В поле сообщения"
 
 [outside]
 en = "outside"

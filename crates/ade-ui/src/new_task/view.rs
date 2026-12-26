@@ -1,16 +1,17 @@
 use ade_core::{Effort, ModelChoice, PermissionMode};
 use ade_words as say;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::menu::DropdownMenu as _;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Div, Role, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{App, Context, Div, Role, TestSupportExt, Window, div};
 
 use super::{AfterRule, Check, NewTaskForm, Place, Purpose, Start};
 use crate::choice::{Hang, Options, choice};
 use crate::closed::Part;
 use crate::folio::{blank, labelled, lines, measure, parted};
 use crate::ids;
+use crate::new_session::{Listed, in_one_word};
 use crate::tokens::{press, space, width};
 use crate::words::Words as _;
 
@@ -74,29 +75,30 @@ impl NewTaskForm {
     fn project_field(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let view = self.cockpit.read(cx);
         let chosen = self.project.and_then(|id| view.state().project(id));
-        let name = chosen.map_or(say::new_session::choose_a_folder().into(), |project| {
-            SharedString::from(project.name.clone())
-        });
-        let (cockpit, form, current) = (self.cockpit.clone(), cx.weak_entity(), self.project);
-        Button::new(ids::NEW_TASK_PROJECT)
+        let button = Button::new(ids::NEW_TASK_PROJECT)
             .word(cx.theme().foreground, cx)
-            .ml(-press::PAD)
-            .label(name)
-            .opens(cx)
-            .dropdown_menu(move |menu, _, cx| {
-                let projects = cockpit.read(cx).state().projects().iter();
-                let menu = menu.min_w(width::LANE).max_w(width::LANE);
-                projects.fold(menu, |menu, project| {
-                    let (form, id) = (form.clone(), project.id);
-                    let item = PopupMenuItem::new(project.name.clone());
-                    menu.item(item.checked(current == Some(id)).on_click(move |_, _, cx| {
-                        form.update(cx, |form, cx| {
-                            form.takes_the_project(id, cx);
-                        })
-                        .ok();
-                    }))
-                })
+            .ml(-press::PAD);
+        let button = match chosen {
+            Some(project) => button
+                .accessibility_label(project.name.clone())
+                .child(Listed::of(project).name(cx)),
+            None => button.label(say::new_session::choose_a_folder()),
+        };
+        let (cockpit, form, current) = (self.cockpit.clone(), cx.weak_entity(), self.project);
+        button.opens(cx).dropdown_menu(move |menu, _, cx| {
+            let projects = cockpit.read(cx).state().projects().iter();
+            let menu = menu.min_w(width::LANE).max_w(width::LANE);
+            projects.fold(menu, |menu, project| {
+                let (form, id) = (form.clone(), project.id);
+                let item = Listed::of(project).item();
+                menu.item(item.checked(current == Some(id)).on_click(move |_, _, cx| {
+                    form.update(cx, |form, cx| {
+                        form.takes_the_project(id, cx);
+                    })
+                    .ok();
+                }))
             })
+        })
     }
 
     fn start_row(&self, cx: &Context<Self>) -> Div {
@@ -175,6 +177,20 @@ impl NewTaskForm {
     }
 
     fn agent_row(&self, cx: &Context<Self>) -> Div {
+        if !self.every_choice {
+            let all = Button::new(ids::NEW_TASK_CHOICES)
+                .label(in_one_word(&self.choices))
+                .word(cx.theme().foreground, cx)
+                .ml(-press::PAD)
+                .tooltip(say::new_session::agent_and_its_choices())
+                .opens(cx)
+                .on_click(cx.listener(|form, _, _, cx| {
+                    form.every_choice = true;
+                    cx.notify();
+                }));
+            let row = h_flex().w_full().child(all);
+            return labelled(say::queue::which_agent(), row, cx);
+        }
         let model = choice(
             ids::NEW_TASK_MODEL,
             Hang::Start,
@@ -217,7 +233,7 @@ impl NewTaskForm {
             .commit(is_off, cx)
             .on_click(cx.listener(|form, _, window, cx| form.send(window, cx)));
         let close = Button::new(ids::NEW_TASK_CLOSE)
-            .label(say::queue::close())
+            .label(say::new_session::cancel())
             .word(cx.theme().foreground, cx)
             .on_click(cx.listener(|_, _, window, cx| {
                 use gpui_kit::component::WindowExt as _;

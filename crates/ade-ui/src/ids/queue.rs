@@ -16,6 +16,7 @@ pub const QUEUE_ADD_LINE: &str = "queue-add-line";
 pub const NEW_TASK_FORM: &str = "new-task-form";
 pub const NEW_TASK_TEXT: &str = "new-task-text";
 pub const NEW_TASK_PROJECT: &str = "new-task-project";
+pub const NEW_TASK_CHOICES: &str = "new-task-choices";
 pub const NEW_TASK_START: &str = "new-task-start";
 pub const NEW_TASK_CLOCK: &str = "new-task-clock";
 pub const NEW_TASK_DAYS: &str = "new-task-days";

@@ -11,6 +11,7 @@ use super::Panel;
 use super::pointing::listened_to;
 use super::preview::{Stage, in_the_middle};
 use super::run_control::RunControl;
+use super::verification::has_little_height;
 use crate::cockpit::{PanelTab, surface_of};
 use crate::fill;
 use crate::glass::{Glass, Screen};
@@ -204,8 +205,12 @@ pub(super) fn screen(
     panel: &Panel,
     session: SessionId,
     surface: Surface,
-    cx: &Context<Panel>,
+    (window, cx): (&Window, &Context<Panel>),
 ) -> Option<AnyElement> {
+    let under = match has_little_height(window) {
+        true => space::S2,
+        false => space::S4,
+    };
     let shown: Vec<&LiveScreen> = panel
         .live_screens(session)
         .filter(|screen| shown_on(screen.platform, Some(surface)))
@@ -232,7 +237,7 @@ pub(super) fn screen(
             .gap(space::S6)
             .px(space::S5)
             .pt(phone::ROOM)
-            .pb(space::S4)
+            .pb(under)
             .overflow_hidden()
             .children(figures)
             .test_support()
