@@ -277,6 +277,7 @@ mod two_sessions;
 mod two_sessions_hands;
 mod unopened;
 mod unsent;
+mod usage_page;
 mod update;
 mod variants;
 mod variants_copies;

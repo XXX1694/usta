@@ -130,7 +130,9 @@ mod tests {
     fn a_week_begins_on_monday_and_goes_over_the_new_year() {
         let thursday = at("2026-12-31T12:00:00Z");
         let mut counted = told_at(thursday - TimeDelta::days(1));
-        Mark::ALL.map(|mark| counted.note(mark, thursday));
+        for mark in Mark::ALL {
+            counted.note(mark, thursday);
+        }
         let after = |days| counted.owes(thursday + TimeDelta::days(days));
         assert_eq!(after(1), [Mark::Day, Mark::Month]);
         assert_eq!(after(3), [Mark::Day, Mark::Month]);
