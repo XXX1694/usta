@@ -78,7 +78,6 @@ pub mod size {
     pub const ROW_TWO: Size = at(48.).breathes(44., 54.);
     pub const KEY: Size = at(20.);
     pub const FIELD_INSET: Pixels = px(10.);
-    pub const FIELD_FRAME: Pixels = px(6.);
     pub const DIGIT: Size = at(8.);
     pub const STRIPE: Pixels = px(2.);
     pub const SIGN: Size = at(16.);
@@ -282,7 +281,6 @@ pub mod sheet {
     pub const RULE_HANG: Pixels = px(14.);
     pub const ENTRY: Size = at(26.).breathes(24., 30.);
     pub const ANNOTATED: Size = at(620.);
-    pub const HOUR: Size = at(36.);
     pub const SIGN: Pixels = px(20.);
     pub const LANE: Size = at(34.);
     pub const LANE_GAP: Pixels = px(18.);

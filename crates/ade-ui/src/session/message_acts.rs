@@ -74,7 +74,7 @@ fn steps_aside(hour: AnyElement, is_led: bool) -> Div {
 
 fn fits_beside_the_hour(view: &SessionView, signs: usize) -> bool {
     let margin = view.sheet().text_left(view.room.get()) - sheet::GAP;
-    margin - sheet::HOUR >= sheet::SIGN * signs as f32
+    margin - sheet::LANE >= sheet::SIGN * signs as f32
 }
 
 pub(super) fn beside_the_hour(

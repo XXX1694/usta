@@ -5,7 +5,7 @@ use crate::support::scripted::{
     AGENT_SESSION, ScriptedAgent, Task, macos_has_looked_at, scripted_agent,
 };
 use crate::support::settings::{choose, click, typed};
-use crate::support::wakeups::let_cards_rest;
+use crate::support::wakeups::{UNTIL_IT_STANDS, let_cards_rest, pass};
 use crate::support::{
     self, cockpit, frame, later, open_on, open_session, use_plain_shell, wait_until,
 };
@@ -295,7 +295,7 @@ fn a_task_goes_from_a_prompt_to_a_commit_and_is_there_after_a_restart(
     wait_until(cx, "the edit to be read from git", |cx| {
         changed(&cockpit, session, cx) == [(FILE.to_owned(), false)]
     });
-    frame(cx);
+    pass(UNTIL_IT_STANDS, cx);
     choose(ids::changed_file_menu(FILE), 2, cx);
     wait_until(cx, "the file to be staged", |cx| {
         changed(&cockpit, session, cx) == [(FILE.to_owned(), true)]

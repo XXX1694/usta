@@ -215,18 +215,6 @@ fn both_limits_stand_until_one_is_nearly_spent() {
 }
 
 #[test]
-fn beside_another_agent_the_limit_says_whose_it_is() {
-    let mut facts = limits(Some(41), None, None);
-    facts.limits.is_beside_a_guest = true;
-    assert_eq!(
-        shown(&facts, What::Plan),
-        ["Claude limit: 5h 41%", "Лимит Claude: 5\u{a0}ч 41%"]
-    );
-    let [english, _] = said(&facts, What::Plan).map(Option::unwrap);
-    assert_eq!(english.shorter.unwrap().1[0].text, "Claude limit 41%");
-}
-
-#[test]
 fn the_fuller_limit_is_the_one_that_stays() {
     let [english, russian] = said(&limits(Some(12), Some(18), None), What::Plan);
     let short = |cell: Option<Cell>| cell.unwrap().shorter.unwrap().1[0].text.clone();

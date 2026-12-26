@@ -253,9 +253,13 @@ impl Render for Panel {
                     PanelTab::Team if !tells_the_team => (at_work, theme.muted_foreground),
                     _ => (0, theme.muted_foreground),
                 };
-                Segment::new(tab.label())
+                let segment = Segment::new(tab.label())
                     .counted(count, ink)
-                    .about(session.id)
+                    .about(session.id);
+                match tab {
+                    PanelTab::Team => segment.or_shorter(say::cockpit::team_in_short()),
+                    _ => segment,
+                }
             }),
             selected,
             move |index: &usize, window, cx| {

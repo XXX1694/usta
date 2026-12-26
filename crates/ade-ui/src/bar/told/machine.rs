@@ -121,3 +121,34 @@ pub(super) fn version(here: &str, offered: Option<&Offered>) -> Cell {
         .chain(offered.why.clone());
     cell.tells(told)
 }
+
+#[cfg(test)]
+mod tests {
+    use ade_words::{Tongue, said_in};
+
+    use super::*;
+
+    #[test]
+    fn beside_another_agent_the_limit_says_whose_it_is() {
+        let used = Limits {
+            five_hours: Some(Limit {
+                percent: 41,
+                resets: None,
+            }),
+            week: None,
+            is_beside_a_guest: true,
+        };
+        let told = [Tongue::English, Tongue::Russian].map(|tongue| {
+            let cell = said_in(tongue, || limits(&used, false)).unwrap();
+            let short = cell.shorter.unwrap().1[0].text.clone();
+            [cell.runs[0].text.clone(), short]
+        });
+        assert_eq!(
+            told,
+            [
+                ["Claude limit: 5h 41%", "Claude limit 41%"],
+                ["Лимит Claude: 5\u{a0}ч 41%", "Лимит Claude 41%"]
+            ]
+        );
+    }
+}

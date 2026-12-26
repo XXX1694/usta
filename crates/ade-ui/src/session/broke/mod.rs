@@ -55,10 +55,11 @@ impl SessionView {
         let named = say::broke::find_when();
         let sign = emblem(ids::BROKE_SIGN.into(), icon, named, size::ROW.px(), ink);
         let (beside, inline) = sheet.placed(sign.into_any_element());
+        self.lays_the_places(&hunted, window);
         let body = match &hunted.hunt {
             Hunt::Offered => offered(session.id, &hunted, cx),
-            Hunt::Copies | Hunt::Runs { .. } => goes(session.id, &hunted, window, cx),
-            Hunt::Over(finding) => over(session.id, &hunted, finding, window, cx),
+            Hunt::Copies | Hunt::Runs { .. } => goes(self, session.id, &hunted, window, cx),
+            Hunt::Over(finding) => over(self, session.id, &hunted, finding, window, cx),
         };
         let body = h_flex()
             .id(ids::BROKE)
@@ -138,7 +139,13 @@ fn offered(session: SessionId, hunted: &Hunted, cx: &Context<SessionView>) -> Di
         .children(bases)
 }
 
-fn goes(session: SessionId, hunted: &Hunted, window: &Window, cx: &Context<SessionView>) -> Div {
+fn goes(
+    view: &SessionView,
+    session: SessionId,
+    hunted: &Hunted,
+    window: &Window,
+    cx: &Context<SessionView>,
+) -> Div {
     let theme = cx.theme();
     let (said, count) = match hunted.hunt {
         Hunt::Runs {
@@ -169,7 +176,7 @@ fn goes(session: SessionId, hunted: &Hunted, window: &Window, cx: &Context<Sessi
         .gap(space::S3)
         .pb(space::S3)
         .when(has_places, |way| {
-            way.child(track(session, hunted, None, window, cx))
+            way.child(track(view, session, hunted, None, window, cx))
         })
         .children(count);
     v_flex()
@@ -182,6 +189,7 @@ fn goes(session: SessionId, hunted: &Hunted, window: &Window, cx: &Context<Sessi
 }
 
 fn over(
+    view: &SessionView,
     session: SessionId,
     hunted: &Hunted,
     finding: &Finding,
@@ -226,7 +234,7 @@ fn over(
             told.child(
                 h_flex()
                     .w_full()
-                    .child(track(session, hunted, under, window, cx))
+                    .child(track(view, session, hunted, under, window, cx))
                     .children(room),
             )
         })

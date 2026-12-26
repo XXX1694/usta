@@ -6,14 +6,16 @@ use gpui_kit::component::h_flex;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Role, SharedString, TestSupportExt, Window, div, relative,
+    AnyElement, App, Context, Div, KeyDownEvent, Role, SharedString, TestSupportExt, Window, div,
+    relative,
 };
 
 use super::told::{message_at, place};
 use crate::cockpit::{Hunt, Hunted};
+use crate::focus::Keyboard as _;
 use crate::motion::progress;
 use crate::session::SessionView;
-use crate::tokens::{Type, broke as token, motion};
+use crate::tokens::{Type, broke as token, motion, radius};
 use crate::{fill, ids};
 
 fn share(at: f32, states: usize) -> f32 {
@@ -113,7 +115,28 @@ pub(super) fn legend(hunted: &Hunted, cx: &App) -> impl IntoElement + use<> {
         .test_support()
 }
 
+fn walked(key: &str) -> &str {
+    match key {
+        "left" => "up",
+        "right" => "down",
+        key => key,
+    }
+}
+
+fn begins_at(hunted: &Hunted) -> usize {
+    range(&hunted.answers).1
+}
+
+impl SessionView {
+    pub(super) fn lays_the_places(&mut self, hunted: &Hunted, window: &Window) {
+        let order = (0..hunted.answers.len()).collect();
+        let is_held = self.places.is_focused(window);
+        self.places.lay(order, Some(begins_at(hunted)), is_held);
+    }
+}
+
 pub(super) fn track(
+    view: &SessionView,
     session: SessionId,
     hunted: &Hunted,
     under: Option<AnyElement>,
@@ -131,8 +154,11 @@ pub(super) fn track(
         let named = told.clone();
         let is_open = (good..=bad).contains(&at);
         let message = message_at(states, at).cloned();
-        stands_at(share(at as f32, count))
-            .id(ids::broke_place(at))
+        let place = stands_at(share(at as f32, count)).id(ids::broke_place(at));
+        view.places
+            .stop(at, place)
+            .keyboard_ring(cx)
+            .rounded(radius::MD)
             .role(Role::Button)
             .aria_label(named)
             .cursor_pointer()
@@ -161,6 +187,14 @@ pub(super) fn track(
         .flex_1()
         .min_w_0()
         .max_w(wide + token::HIT)
+        .on_key_down(cx.listener(|view, event: &KeyDownEvent, window, cx| {
+            let is_plain = !event.keystroke.modifiers.modified();
+            if is_plain && view.places.step(walked(&event.keystroke.key)) {
+                window.focus(&view.places.focus().clone(), cx);
+                cx.stop_propagation();
+                cx.notify();
+            }
+        }))
         .child(
             div()
                 .relative()
