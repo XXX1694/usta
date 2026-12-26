@@ -41,7 +41,7 @@ impl SessionView {
                 let options = options.map(|(at, label)| {
                     let about = about.get(at).filter(|about| !about.is_empty());
                     let about = about.map(|about| revealed(about));
-                    option(&revealed(label), about.as_deref(), at, false, cx)
+                    option(&revealed(label), about.as_deref(), Some(at), false, cx)
                 });
                 v_flex()
                     .child(title_line(revealed(question).into_owned()))

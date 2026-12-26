@@ -160,6 +160,7 @@ mod tests {
             detail: "npm install".to_owned(),
             asked: None,
             decision: None,
+            settled: None,
         });
         store.upsert_trace_event(&asks).unwrap();
         let fork = TaskSession::new("Trip totals, apart", "", "/work/harbor");

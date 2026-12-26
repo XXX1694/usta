@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{PlanSpent, QueueReason, QueueRun, QueueStep, QueuedTask, Stretch, TaskCheck};
 use crate::ids::QueueTaskId;
+use crate::phone::PhoneLack;
 use crate::proof::{Proof, Tone};
 
 const LONGEST_FINDING: usize = 400;
@@ -27,6 +28,7 @@ pub enum Notice {
     AsksAtTheEnd,
     WentOnAfterAFall,
     SharedItsFolder,
+    WithoutAPhone(PhoneLack),
     LeftACommand,
     NoOwnBase,
     ChangedNothing(Option<String>),
@@ -67,6 +69,7 @@ pub struct Facts<'a> {
     pub proofs: Vec<Proof>,
     pub private_files: Vec<String>,
     pub was_alone: bool,
+    pub without_a_phone: Option<PhoneLack>,
     pub left_a_command: bool,
     pub without_a_base: bool,
     pub changed_nothing: bool,
@@ -157,6 +160,7 @@ impl Morning {
         if proof.as_ref().is_some_and(|proof| proof.shared) {
             notices.push(Notice::SharedItsFolder);
         }
+        notices.extend(facts.without_a_phone.map(Notice::WithoutAPhone));
         Self {
             task: task.id,
             outcome: outcome_of(task, proof.as_ref()),
@@ -228,6 +232,7 @@ mod tests {
             proofs,
             private_files: Vec::new(),
             was_alone: true,
+            without_a_phone: None,
             left_a_command: false,
             without_a_base: false,
             changed_nothing: false,

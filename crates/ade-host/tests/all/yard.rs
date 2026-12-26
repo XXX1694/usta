@@ -9,11 +9,11 @@ use ade_bridge::Forwarder;
 use ade_core::{
     AgentKind, BusEvent, PermissionDecision, Project, QueueAsk, QueueDo, QueueDraft, QueueStep,
     QueueTaskId, QueuedTask, SessionId, Store, StoreAsk, TaskSession, TerminalId, TraceEvent,
-    TracePayload, Unsent, UserReply, WindowId,
+    TracePayload, Unsent, UserReply, VariantGroup, WindowId,
 };
 use ade_forge::Doors;
 use ade_host::Letters;
-use ade_host::launch::{From, Kit};
+use ade_host::launch::{From, Kit, NightPhone};
 use ade_host::wire::{LedgerIs, Outfit, Spawn, ToHost, ToWindow};
 use ade_terminal::SpawnOptions;
 
@@ -135,6 +135,8 @@ $more"
     hook notify PreToolUse "$call"
     hook notify PostToolUse "$call,\"tool_response\":{\"stdout\":\"$said\",\"stderr\":\"\"}"
     ;;
+  *weakens*) echo weak > tests/total_test.txt ;;
+  *costs*) costs 0.5 ;;
   *pushes*)
     echo KEY=quiet > .env
     for command in 'git push -f origin main' 'git add .env'; do
@@ -161,11 +163,15 @@ $more"
 done
 "#;
 
+mod tried;
+
 pub struct Yard {
     pub house: House,
     pub window: Window,
     pub shop: Project,
+    pub terminal: Option<TerminalId>,
     seen: Vec<QueuedTask>,
+    ways: Vec<VariantGroup>,
     replies: u64,
 }
 
@@ -190,6 +196,8 @@ pub fn a_folder_with_a_shop() -> (tempfile::TempDir, Project) {
     git(&shop, &["config", "user.name", "Somebody"]);
     git(&shop, &["config", "user.email", "somebody@example.com"]);
     fs::write(shop.join("total.txt"), "12\n").unwrap();
+    fs::create_dir(shop.join("tests")).unwrap();
+    fs::write(shop.join("tests/total_test.txt"), "strict\n").unwrap();
     git(&shop, &["add", "."]);
     git(&shop, &["commit", "-qm", "first"]);
     let hook = Forwarder::at(folder.path()).script.display().to_string();
@@ -203,13 +211,14 @@ pub fn a_folder_with_a_shop() -> (tempfile::TempDir, Project) {
     (folder, shop)
 }
 
-fn outfit(folder: &Path) -> Outfit {
+pub fn outfit(folder: &Path) -> Outfit {
     let root = folder.canonicalize().unwrap();
     let mut kit = Kit::plain(root.join("shell").display().to_string());
     kit.claude = root.join("claude").display().to_string();
     Outfit {
         kit,
         worktrees: root.join("worktrees"),
+        phone: NightPhone::default(),
     }
 }
 
@@ -243,7 +252,9 @@ impl Yard {
             house,
             window,
             shop,
+            terminal: None,
             seen: Vec::new(),
+            ways: Vec::new(),
             replies: 0,
         }
     }
@@ -258,7 +269,9 @@ impl Yard {
             .in_directory(&session.project_root)
             .with_env(ade_bridge::SESSION_VARIABLE, session.id.to_string());
         let about = From::Agent(AgentKind::Claude, None).about(&options);
-        let spawn = Spawn::of(TerminalId::new(), Some(session.id), &options).about(about);
+        let terminal = TerminalId::new();
+        self.terminal = Some(terminal);
+        let spawn = Spawn::of(terminal, Some(session.id), &options).about(about);
         self.window.says(ToHost::Spawn(spawn)).await;
         session
     }
@@ -299,6 +312,10 @@ impl Yard {
         match ade_core::wire::read(&written).unwrap() {
             BusEvent::QueueTask(task) => {
                 self.seen.push(QueuedTask::clone(&task));
+                None
+            }
+            BusEvent::Variants(group) => {
+                self.ways.push(VariantGroup::clone(&group));
                 None
             }
             BusEvent::Trace(row) => Some(TraceEvent::clone(&row)),

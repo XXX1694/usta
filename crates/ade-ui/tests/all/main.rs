@@ -178,6 +178,8 @@ mod panel_pinned;
 mod panel_window;
 #[cfg(target_os = "macos")]
 mod pasteboard;
+mod phone;
+mod phone_night;
 mod pointing;
 mod ports;
 mod pr_form;
@@ -268,6 +270,8 @@ mod two_sessions_hands;
 mod unopened;
 mod unsent;
 mod update;
+mod variants;
+mod variants_form;
 mod why;
 mod wide_words;
 mod win;

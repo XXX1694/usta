@@ -1,16 +1,15 @@
 use ade_core::deeds::{self, Tense};
 use ade_core::{
-    EventBus, Fact, Line, PermissionDecision, PermissionMode, QuestionAnswer, TraceEvent,
-    TraceKind, TracePayload, UserReply,
+    EventBus, Fact, Line, PermissionDecision, QuestionAnswer, Settled, TraceEvent, TraceKind,
+    TracePayload,
 };
 use ade_words::Told;
 use serde_json::Value;
 use tokio::sync::oneshot;
 
 use super::Live;
-use super::running::{Outcome, settled};
-use super::verdict::{accepting_edits, permission_answer};
-use crate::agent::{Agent, Whose};
+use super::verdict::accepting_edits;
+use crate::agent::Agent;
 use crate::always;
 use crate::asked::{PLAN_TOOL, QUESTION_TOOL, asked};
 use crate::describe::{deed, detail, shorten, uncapitalized};
@@ -34,6 +33,7 @@ pub(super) enum Ask {
         event: Box<TraceEvent>,
         answer: Option<Answer>,
         in_terminal: bool,
+        said: Option<PermissionDecision>,
     },
     Questions {
         visit: Visit,
@@ -89,42 +89,14 @@ pub(super) fn asked_as(event: &TraceEvent) -> Option<&str> {
     }
 }
 
-pub(super) fn decided(event: &TraceEvent, decision: PermissionDecision) -> TraceEvent {
-    let payload = match event.payload.clone() {
-        TracePayload::Permission {
-            request_id,
-            tool,
-            detail,
-            ..
-        } => TracePayload::Permission {
-            request_id,
-            tool,
-            detail,
-            asked: None,
-            decision: Some(decision),
-        },
-        other => other,
-    };
-    event.clone().with_payload(payload).finished()
-}
-
-pub(super) fn answered(event: &TraceEvent, answer: QuestionAnswer) -> TraceEvent {
-    let payload = match event.payload.clone() {
-        TracePayload::Question {
-            request_id,
-            question,
-            options,
-            ..
-        } => TracePayload::Question {
-            request_id,
-            question,
-            options,
-            answer: Some(answer),
-            about: Vec::new(),
-        },
-        other => other,
-    };
-    event.clone().with_payload(payload).finished()
+fn held_unless(is_shown: bool, answer: Answer) -> Option<Answer> {
+    match is_shown {
+        true => {
+            let _ = answer.send(None);
+            None
+        }
+        false => Some(answer),
+    }
 }
 
 impl Live {
@@ -138,13 +110,15 @@ impl Live {
     ) {
         self.absorb(&event.common);
         let by = Agent::of(&event.common);
+        let is_shown = looked.may_be_shown && event.common.phone.is_some();
         match event.kind {
             HookKind::PermissionRequest {
                 tool_name,
                 tool_input,
                 ..
             } if tool_name == QUESTION_TOOL => {
-                self.questions(visit, by, tool_input, answer, bus);
+                let held = held_unless(is_shown, answer);
+                self.questions(visit, by, tool_input, held, bus);
             }
             HookKind::PermissionRequest {
                 tool_name,
@@ -170,6 +144,7 @@ impl Live {
                     asked.always = always::meaning(&permission_suggestions);
                     asked.lasting = always::brief(&permission_suggestions);
                 }
+                asked.in_terminal = is_shown;
                 self.starts_to_ask(&by, bus);
                 let (summary, attention) = if tool_name == PLAN_TOOL {
                     (Told::PlanReady, Fact::from(Told::PlanReady))
@@ -193,6 +168,7 @@ impl Live {
                         detail: what.clone(),
                         asked: Some(asked),
                         decision: None,
+                        settled: is_shown.then_some(Settled::Elsewhere),
                     });
                 bus.publish_trace(event.clone());
                 self.needs_you(in_brief(attention));
@@ -203,8 +179,9 @@ impl Live {
                     tool_input,
                     suggestions: permission_suggestions,
                     event: Box::new(event),
-                    answer: Some(answer),
-                    in_terminal: false,
+                    answer: held_unless(is_shown, answer),
+                    in_terminal: is_shown,
+                    said: None,
                 });
             }
             HookKind::PreToolUse(call) => {
@@ -227,117 +204,12 @@ impl Live {
 
     pub(super) fn starts_to_ask(&mut self, by: &Agent, bus: &EventBus) {
         self.wake();
+        self.forgets_what_was_answered(by);
         match by {
             Agent::Main => self.open_turn(),
             Agent::Sub(id) => self.crew.works(id),
         }
         self.close_message(by, bus);
-    }
-
-    pub(super) fn reply(&mut self, reply: &UserReply, bus: &EventBus) {
-        match reply {
-            UserReply::Permission {
-                request_id,
-                decision,
-                reason,
-                ..
-            } => {
-                let found = self.asks.iter().position(|ask| {
-                    matches!(ask, Ask::Permission { event, answer: Some(answer), .. }
-                        if asked_as(event) == Some(request_id.as_str()) && !answer.is_closed())
-                });
-                let Some(Ask::Permission {
-                    by,
-                    tool_name,
-                    tool_input,
-                    suggestions,
-                    event,
-                    answer,
-                    ..
-                }) = found.map(|at| self.asks.remove(at))
-                else {
-                    return;
-                };
-                if let Some(answer) = answer {
-                    let plan = (tool_name == PLAN_TOOL).then(|| tool_input.clone());
-                    let _ = answer.send(permission_answer(
-                        *decision,
-                        reason.as_deref(),
-                        &suggestions,
-                        plan,
-                    ));
-                }
-                if *decision == PermissionDecision::AllowInAuto {
-                    self.ask_mode(PermissionMode::Auto);
-                }
-                bus.publish_trace(decided(&event, *decision));
-                if *decision == PermissionDecision::Deny
-                    && let Some(row) = self.tools.end_same(&by, &tool_name, &tool_input)
-                {
-                    let refused = Outcome::Failed(NOT_ALLOWED.to_owned());
-                    bus.publish_trace(settled(row, refused));
-                }
-                self.resume();
-            }
-            UserReply::Question {
-                request_id, answer, ..
-            } => self.question_reply(request_id, *answer, bus),
-            UserReply::PermissionMode { mode, .. } => self.ask_mode(*mode),
-            UserReply::HasTextOf { strangers, .. } => self.meets(strangers),
-            UserReply::TrustsTheText { .. } => self.trusts_the_text(),
-            UserReply::AsksInTerminal { .. } => self.was_seen_to_ask(),
-            UserReply::AnsweredInTerminal { .. } => self.answered_in_the_terminal(),
-        }
-    }
-
-    pub(super) fn permission_settled(
-        &mut self,
-        by: &Agent,
-        tool: &str,
-        input: &Value,
-        decision: PermissionDecision,
-        bus: &EventBus,
-    ) {
-        let found = self.asks.iter().position(|ask| {
-            matches!(ask, Ask::Permission { by: asker, tool_name, tool_input, .. }
-                if asker == by
-                    && tool_name == tool
-                    && (tool_input == input || tool == PLAN_TOOL))
-        });
-        if let Some(Ask::Permission { event, answer, .. }) = found.map(|at| self.asks.remove(at)) {
-            if let Some(answer) = answer {
-                let _ = answer.send(None);
-            }
-            bus.publish_trace(decided(&event, decision));
-            self.resume();
-        }
-    }
-
-    pub(super) fn cancel_asks(
-        &mut self,
-        whose: Whose<'_>,
-        decision: PermissionDecision,
-        bus: &EventBus,
-    ) {
-        let (gone, kept): (Vec<Ask>, Vec<Ask>) = std::mem::take(&mut self.asks)
-            .into_iter()
-            .partition(|ask| whose.covers(ask.by()));
-        self.asks = kept;
-        for mut ask in gone {
-            ask.let_go();
-            match ask {
-                Ask::Permission { event, .. } => {
-                    if event.is_running() {
-                        bus.publish_trace(decided(&event, decision));
-                    }
-                }
-                Ask::Questions { items, .. } => {
-                    for item in items.into_iter().filter(|item| item.chosen.is_none()) {
-                        bus.publish_trace(answered(&item.event, QuestionAnswer::Skipped));
-                    }
-                }
-            }
-        }
     }
 }
 

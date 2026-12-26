@@ -35,6 +35,12 @@ pub(super) fn forget_project(connection: &Connection, project: &str) -> Result<(
     Ok(())
 }
 
+pub(super) fn keep_tasks(connection: &Connection, tasks: &[QueuedTask]) -> Result<(), StoreError> {
+    tasks
+        .iter()
+        .try_for_each(|task| task::upsert(connection, task))
+}
+
 impl Store {
     pub fn queue(&self) -> Result<Vec<QueuedTask>, StoreError> {
         task::all(&*self.lock()?)

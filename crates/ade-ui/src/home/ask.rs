@@ -194,14 +194,14 @@ impl Ask {
         let grant = wants.grant.as_ref().filter(|_| is_whole);
         let grant = grant.map(|grant| asker.granted(grant, window, cx));
         let answer = (options.is_none() && grant.is_none()).then(|| {
-            let label = match wants.command {
-                Some(_) => say::team::read_in_the_chat(),
-                None => entry.way(),
+            let way = match (wants.is_shown, &wants.command) {
+                (true, _) => to_the_terminal(ids::home_answer(id), cockpit, id)
+                    .label(say::cards::answer_in_terminal()),
+                (false, Some(_)) => to_the_chat(ids::home_answer(id), cockpit, id)
+                    .label(say::team::read_in_the_chat()),
+                (false, None) => to_the_chat(ids::home_answer(id), cockpit, id).label(entry.way()),
             };
-            let way = to_the_chat(ids::home_answer(id), cockpit, id)
-                .label(label)
-                .offered(cx.theme().foreground, cx)
-                .min_w(leaf::ACTION);
+            let way = way.offered(cx.theme().foreground, cx).min_w(leaf::ACTION);
             h_flex().pt(space::S3).child(way)
         });
         let chat = options.is_some().then(|| {
@@ -344,6 +344,17 @@ pub(super) fn command(cut: &Cut, cx: &App) -> Div {
         .bg(fill::inset(cx))
         .child(mono(cut.shown.clone(), cx).w_full())
         .children(more)
+}
+
+fn to_the_terminal(id: ElementId, cockpit: &Entity<Cockpit>, session: SessionId) -> Button {
+    let opened = cockpit.clone();
+    Button::new(id).on_click(move |_, window, cx| {
+        cx.stop_propagation();
+        opened.update(cx, |cockpit, cx| {
+            cockpit.open_what_waits(session, cx);
+            cockpit.open_agent_terminal(window, cx);
+        });
+    })
 }
 
 pub(super) fn to_the_chat(id: ElementId, cockpit: &Entity<Cockpit>, session: SessionId) -> Button {

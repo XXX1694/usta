@@ -138,6 +138,9 @@ fn a_store_from_the_previous_version_opens_with_its_sessions_unchanged() {
                  DROP INDEX trace_events_outputs;
                  DROP INDEX trace_events_git;
                  ALTER TABLE trace_events DROP COLUMN runs_git;
+                 DROP TABLE variants;
+                 DROP TABLE variant_groups;
+                 DROP TABLE plan_steps;
                  DROP TABLE queue_sends;
                  DROP TABLE queue_runs;
                  DROP TABLE queue_tasks;
@@ -147,6 +150,8 @@ fn a_store_from_the_previous_version_opens_with_its_sessions_unchanged() {
                  ALTER TABLE trace_events DROP COLUMN fact;
                  ALTER TABLE sessions DROP COLUMN activity_fact;
                  ALTER TABLE sessions DROP COLUMN attention_fact;
+                 ALTER TABLE sessions DROP COLUMN phone_wanted;
+                 ALTER TABLE sessions DROP COLUMN phone_seen_at;
                  ALTER TABLE sessions DROP COLUMN rested_at;
                  ALTER TABLE sessions DROP COLUMN seen_at;
                  DROP TRIGGER deleted_session_commit;
@@ -171,7 +176,7 @@ fn a_store_from_the_previous_version_opens_with_its_sessions_unchanged() {
 
     let store = Store::open(&path).unwrap();
 
-    assert_eq!(store.schema_version().unwrap(), 19);
+    assert_eq!(store.schema_version().unwrap(), 20);
     let kept = store.session(session.id).unwrap().unwrap();
     assert_eq!(kept, session);
     assert_eq!(kept.effort, None);

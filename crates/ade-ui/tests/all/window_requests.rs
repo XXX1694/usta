@@ -39,6 +39,7 @@ fn permission(asked: Asked) -> (TraceKind, TracePayload) {
         detail: "rm -r build".to_owned(),
         asked: Some(asked),
         decision: None,
+        settled: None,
     };
     (TraceKind::Permission, payload)
 }
@@ -50,6 +51,7 @@ fn question() -> (TraceKind, TracePayload) {
         options: Vec::new(),
         answer: None,
         about: Vec::new(),
+        settled: None,
     };
     (TraceKind::Question, payload)
 }

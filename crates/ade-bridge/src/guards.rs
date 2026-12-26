@@ -15,7 +15,7 @@ use tokio::sync::Notify;
 use crate::agent::Agent;
 use crate::denial::asks_first;
 use crate::describe::guard_of;
-use crate::event::{HookEvent, HookKind, ToolCall};
+use crate::event::{HookEvent, HookKind};
 use crate::foreign::does_more_than_read;
 use crate::halts::Halts;
 use crate::{orchestrator_guard, secret_guard, window_guard};
@@ -98,20 +98,40 @@ impl Guards {
                 return Verdict::refuses(ban);
             }
         }
-        let reason = match &duty {
-            Some(duty) => duty.asks(event, call).await,
-            None => {
-                let guard = guard_of(&call.tool_name, &call.tool_input, Place::default());
-                reason(guard, None)
-            }
-        };
-        let secret = commits_a_secret(event, call).await;
-        let said: Vec<String> = secret.into_iter().chain(reason).collect();
         Verdict {
             refusal: None,
-            question: (!said.is_empty()).then(|| asks_first(&said.join(" "))),
+            question: question(duty.as_ref(), event, &call.tool_name, &call.tool_input).await,
         }
     }
+
+    pub(crate) async fn would_ask(&self, session: SessionId, event: &HookEvent) -> bool {
+        let HookKind::PermissionRequest {
+            tool_name,
+            tool_input,
+            ..
+        } = &event.kind
+        else {
+            return false;
+        };
+        let duty = self.duty(session).await;
+        let asked = question(duty.as_ref(), event, tool_name, tool_input).await;
+        asked.is_some()
+    }
+}
+
+async fn question(
+    duty: Option<&Duty>,
+    event: &HookEvent,
+    tool: &str,
+    input: &Value,
+) -> Option<Value> {
+    let reason = match duty {
+        Some(duty) => duty.asks(event, tool, input).await,
+        None => reason(guard_of(tool, input, Place::default()), None),
+    };
+    let secret = commits_a_secret(event, tool, input).await;
+    let said: Vec<String> = secret.into_iter().chain(reason).collect();
+    (!said.is_empty()).then(|| asks_first(&said.join(" ")))
 }
 
 #[derive(Default)]
@@ -140,8 +160,7 @@ fn reason(guard: Option<Guard>, strangers: Option<&Strangers>) -> Option<String>
 }
 
 impl Duty {
-    async fn asks(&self, event: &HookEvent, call: &ToolCall) -> Option<String> {
-        let (tool, input) = (&call.tool_name, &call.tool_input);
+    async fn asks(&self, event: &HookEvent, tool: &str, input: &Value) -> Option<String> {
         let at = event.common.cwd.as_deref();
         let real = self.real_folder(at).await;
         let place = Place {
@@ -161,9 +180,9 @@ impl Duty {
     }
 }
 
-async fn commits_a_secret(event: &HookEvent, call: &ToolCall) -> Option<String> {
+async fn commits_a_secret(event: &HookEvent, tool: &str, input: &Value) -> Option<String> {
     let folder = event.common.cwd.clone()?;
-    let (tool, input) = (call.tool_name.clone(), call.tool_input.clone());
+    let (tool, input) = (tool.to_owned(), input.clone());
     let looks = move || secret_guard::reason(&tool, &input, &folder);
     tokio::task::spawn_blocking(looks).await.ok().flatten()
 }

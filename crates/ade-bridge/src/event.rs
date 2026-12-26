@@ -32,6 +32,8 @@ pub struct Common {
     pub context_window: Option<ContextWindow>,
     #[serde(default, deserialize_with = "crate::effort::reported")]
     pub effort: Option<Effort>,
+    #[serde(skip)]
+    pub phone: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -189,7 +191,10 @@ pub enum HookKind {
     },
     PostCompact,
     CwdChanged,
-    Interrupt,
+    Interrupt {
+        #[serde(default)]
+        reason: String,
+    },
     PostToolBatch,
     #[serde(other)]
     Other,

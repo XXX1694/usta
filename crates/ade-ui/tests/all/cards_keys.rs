@@ -61,6 +61,7 @@ fn permission(of: &TaskSession, request: &str) -> TraceEvent {
         detail: "rm -r build".to_owned(),
         asked: None,
         decision: None,
+        settled: None,
     })
 }
 
@@ -71,6 +72,7 @@ fn question(of: &TaskSession, options: &[&str]) -> TraceEvent {
         options: options.iter().map(|&option| option.to_owned()).collect(),
         answer: None,
         about: Vec::new(),
+        settled: None,
     })
 }
 

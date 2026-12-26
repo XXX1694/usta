@@ -192,7 +192,7 @@ impl Shadow {
     }
 
     fn drop_refs(self, gone: &[String], all: usize) -> Result<Option<Self>, GitError> {
-        if gone.len() == all {
+        if gone.len() == all && !self.has_keepsakes()? {
             self.vanish()?;
             return Ok(None);
         }

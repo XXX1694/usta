@@ -1627,6 +1627,8 @@ What two reviews of the update found, all of it repaired:
 
 - The foot of Changes says neither how many files changed nor the branch, and the tab has no number: the bar at the bottom of the window does (`super/bar`). Side by side went into the dots of the foot.
 - The demo has a scene `road`: commit, push, open the PR and merge it, everything pretended (`stage/road.rs`). The commit of the demo comes into its tree.
+- The head of the sheet of a PR and its road said Merged half a second before the button did. Now all three say it at once (`is_on_its_way_to_main`).
+- Merged stood whole for 0.38 s, measured on the film. The 0.6 s now begin when the new ending is there.
 
 **candy-chat**
 

@@ -74,6 +74,7 @@ impl Script {
             detail: "rm -r build".to_owned(),
             asked: None,
             decision,
+            settled: None,
         };
         let said = Said("Bash".to_owned(), payload);
         self.tell(Some(by), after, TraceKind::Permission, said);

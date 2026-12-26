@@ -1,6 +1,7 @@
 mod about;
 mod line;
 mod models;
+mod phone;
 
 use ade_core::{AgentKind, SessionId, TaskSession};
 use ade_terminal::Command;
@@ -13,6 +14,7 @@ pub(crate) use about::is_an_agent;
 pub use about::{About, From, SETUP_TAB};
 pub use line::{Conversation, tab_line, told_to_the_lead};
 pub use models::pinned_models;
+pub use phone::{NightPhone, PHONE_IS_OFF};
 
 pub const CLAUDE: &str = "claude";
 const GOES_ON_BY_ITSELF: &str = "autoContinueAtUsageLimit";
@@ -71,23 +73,23 @@ impl Kit {
         }
     }
 
-    fn flags(&self, session: SessionId) -> String {
-        let mut flags = String::new();
+    fn flags(&self, session: &TaskSession) -> String {
+        let mut flags = phone::flag(session);
         if let Some(tools) = &self.tools {
-            flags.push_str(&tools.flags(session));
+            flags.push_str(&tools.flags(session.id));
         }
         if let Some(tokens) = self.compact_at {
             flags.push_str(&format!(" --autocompact {tokens}"));
         }
-        if let Some(settings) = &self.status_line {
-            flags.push_str(&format!(" --settings {}", ade_bridge::quote(settings)));
+        if let Some(settings) = phone::settings(session, self.status_line.as_deref()) {
+            flags.push_str(&format!(" --settings {}", ade_bridge::quote(&settings)));
         }
         flags
     }
 
     fn claude(&self, session: &TaskSession, conversation: Conversation<'_>) -> Command {
         let line = launch_line(&self.claude, session, conversation);
-        Command::in_login_shell(self.shell.as_str(), line + &self.flags(session.id))
+        Command::in_login_shell(self.shell.as_str(), line + &self.flags(session))
     }
 
     pub fn starts(&self, session: &TaskSession) -> Command {

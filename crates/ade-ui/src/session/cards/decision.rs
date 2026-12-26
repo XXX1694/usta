@@ -1,0 +1,47 @@
+use ade_core::{Asked, PermissionDecision, Settled};
+use ade_words as say;
+use gpui_kit::SharedString;
+use gpui_kit::assets::IconName;
+
+use super::face::{is_about_edits, is_plan};
+use crate::phone::told;
+
+fn decided(decision: PermissionDecision, tool: &str, asked: Option<&Asked>) -> &'static str {
+    let plan = is_plan(tool);
+    match decision {
+        PermissionDecision::AllowOnce if plan => say::cards::approved(),
+        PermissionDecision::AllowAcceptingEdits if plan => say::cards::approved_with_edits(),
+        PermissionDecision::Deny if plan => say::cards::kept_planning(),
+        PermissionDecision::AllowOnce => say::cards::allowed(),
+        PermissionDecision::AllowAlways if asked.is_some_and(is_about_edits) => {
+            say::cards::edits_allowed()
+        }
+        PermissionDecision::AllowAlways => say::cards::always_allowed(),
+        PermissionDecision::AllowAcceptingEdits => say::cards::allowed_with_edits(),
+        PermissionDecision::AllowInAuto => say::cards::allowed_then_auto(),
+        PermissionDecision::Deny => say::cards::denied(),
+        PermissionDecision::Cancelled => say::cards::cancelled(),
+    }
+}
+
+fn icon_of(decision: PermissionDecision) -> IconName {
+    match decision {
+        PermissionDecision::Deny => IconName::Ban,
+        PermissionDecision::Cancelled => IconName::X,
+        _ => IconName::Check,
+    }
+}
+
+pub(crate) fn told_of(
+    decision: PermissionDecision,
+    settled: Option<Settled>,
+    tool: &str,
+    asked: Option<&Asked>,
+) -> (IconName, SharedString) {
+    let icon = match told::ran_against_the_person(settled) {
+        true => IconName::Minus,
+        false => icon_of(decision),
+    };
+    let word = told::decision(decided(decision, tool, asked), decision, settled);
+    (icon, word.into())
+}

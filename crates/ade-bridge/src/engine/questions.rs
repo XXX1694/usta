@@ -1,9 +1,10 @@
-use ade_core::{EventBus, Line, QuestionAnswer, TraceKind, TracePayload};
+use ade_core::{EventBus, Line, QuestionAnswer, Settled, TraceKind, TracePayload};
 use ade_words::Told;
 use serde_json::{Map, Value, json};
 
 use super::Live;
-use super::asks::{Answer, Ask, Question, answered, asked_as};
+use super::answers::answered;
+use super::asks::{Answer, Ask, Question, asked_as};
 use super::verdict::decided_as;
 use crate::agent::Agent;
 use crate::describe::shorten;
@@ -15,9 +16,10 @@ impl Live {
         visit: Visit,
         by: Agent,
         tool_input: Value,
-        answer: Answer,
+        answer: Option<Answer>,
         bus: &EventBus,
     ) {
+        let is_shown = answer.is_none();
         let asked = tool_input
             .get("questions")
             .and_then(Value::as_array)
@@ -64,6 +66,7 @@ impl Live {
                     options: labels.clone(),
                     about,
                     answer: None,
+                    settled: is_shown.then_some(Settled::Elsewhere),
                 });
             items.push(Question {
                 text,
@@ -72,20 +75,22 @@ impl Live {
                 chosen: None,
             });
         }
-        if !pickable {
+        if !pickable && !is_shown {
             items.iter_mut().for_each(hand_over);
         }
         for item in &items {
             bus.publish_trace(item.event.clone());
         }
-        let answer = if pickable {
-            Some(answer)
-        } else {
-            let _ = answer.send(None);
-            None
+        let answer = match answer {
+            Some(answer) if !pickable => {
+                let _ = answer.send(None);
+                None
+            }
+            other => other,
         };
         let first = items.first().map(|item| item.text.clone());
-        self.needs_you(match (pickable, first) {
+        let first = first.filter(|text| !text.is_empty());
+        self.needs_you(match (pickable || is_shown, first) {
             (true, Some(first)) => Line::from(first),
             (true, None) => Told::HasAQuestion.into(),
             (false, _) => Told::WaitsInTheTerminal.into(),
@@ -96,7 +101,7 @@ impl Live {
             tool_input,
             items,
             answer,
-            in_terminal: !pickable,
+            in_terminal: is_shown || !pickable,
         });
     }
 
@@ -106,6 +111,7 @@ impl Live {
         reply: QuestionAnswer,
         bus: &EventBus,
     ) {
+        let how = self.is_answered_as();
         let Some(at) = self.asks.iter().position(|ask| {
             matches!(ask, Ask::Questions { items, .. }
                 if items.iter().any(|item| asked_as(&item.event) == Some(request_id)))
@@ -140,7 +146,7 @@ impl Live {
         for item in items.iter_mut() {
             if asked_as(&item.event) == Some(request_id) {
                 item.chosen = Some(reply);
-                item.event = answered(&item.event, reply);
+                item.event = answered(&item.event, reply, Some(how));
                 bus.publish_trace(item.event.clone());
             }
         }
@@ -156,11 +162,15 @@ impl Live {
             }
         }
         let updated = json!({ "questions": tool_input["questions"], "answers": answers });
-        if let Some(answer) = answer.take() {
-            let decision = json!({ "behavior": "allow", "updatedInput": updated });
-            let _ = answer.send(Some(decided_as(&decision)));
+        let decision = json!({ "behavior": "allow", "updatedInput": updated });
+        let sends = |answer: Answer| answer.send(Some(decided_as(&decision))).is_ok();
+        if !answer.take().is_some_and(sends) {
+            for item in items.iter_mut().filter(|_| how != Settled::Sent) {
+                let reply = item.chosen.unwrap_or(QuestionAnswer::Skipped);
+                item.event = answered(&item.event, reply, Some(Settled::Sent));
+                bus.publish_trace(item.event.clone());
+            }
         }
-        self.asks.remove(at);
         self.resume();
     }
 
@@ -179,7 +189,10 @@ impl Live {
             let _ = answer.send(None);
         }
         let given = response.get("answers").and_then(Value::as_object);
-        for item in items.into_iter().filter(|item| item.chosen.is_none()) {
+        for item in items {
+            if given.is_none() && item.chosen.is_some() {
+                continue;
+            }
             let label = given
                 .and_then(|given| given.get(&item.text))
                 .and_then(Value::as_str);
@@ -188,11 +201,18 @@ impl Live {
                 .map_or(QuestionAnswer::Skipped, |index| QuestionAnswer::Chosen {
                     index,
                 });
+            let how = match item.chosen == Some(reply) {
+                true => Settled::Here,
+                false => Settled::Elsewhere,
+            };
             let mut event = item.event;
+            if item.chosen == Some(reply) && event.settled_by() == Some(how) {
+                continue;
+            }
             if let TracePayload::Question { options, .. } = &mut event.payload {
                 options.clone_from(&item.labels);
             }
-            bus.publish_trace(answered(&event, reply));
+            bus.publish_trace(answered(&event, reply, Some(how)));
         }
         self.resume();
     }
@@ -202,10 +222,13 @@ pub(super) fn hand_over(item: &mut Question) {
     item.chosen = None;
     item.event.finished_at = None;
     if let TracePayload::Question {
-        options, answer, ..
+        options,
+        answer,
+        settled,
+        ..
     } = &mut item.event.payload
     {
         options.clear();
-        *answer = None;
+        (*answer, *settled) = (None, None);
     }
 }
