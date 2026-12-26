@@ -43,9 +43,10 @@ fn speaks(program: &str) -> bool {
 }
 
 fn fetches(call: Call<'_>) -> bool {
-    let mut words = call.words().filter(|word| !word.starts_with('-'));
-    let asks_a_server = || words.next().is_some_and(|word| !ONLY_HERE.contains(&word));
-    FETCHES.contains(&call.program) || (FORGES.contains(&call.program) && asks_a_server())
+    let is_about_this_mac = |word: &str| ONLY_HERE.contains(&word);
+    let asked = call.words().find(|word| !word.starts_with('-'));
+    let asks_a_server = asked.is_some_and(|word| !is_about_this_mac(word));
+    FETCHES.contains(&call.program) || (FORGES.contains(&call.program) && asks_a_server)
 }
 
 fn operand(call: Call<'_>) -> Option<&str> {
