@@ -26,8 +26,8 @@ pub(super) fn volumes_met(docker: &Docker, shell: &str, folder: &Path) -> Vec<Me
         let docker = docker.as_in_the_terminal(Path::new(shell), folder)?;
         docker.volumes_met_in(folder)
     });
-    met.unwrap_or_else(|lack| {
-        tracing::info!(?lack, "which volumes a check will meet is not known");
+    met.unwrap_or_else(|_| {
+        tracing::info!("which volumes a check will meet is not known");
         Vec::new()
     })
 }
