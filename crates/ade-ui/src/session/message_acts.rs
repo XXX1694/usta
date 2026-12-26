@@ -70,9 +70,8 @@ pub(super) fn beside_the_hour(
         .absolute()
         .top_0()
         .h(size::CHAPTER_LINE)
-        .gap(space::S0_5)
         .map(|acts| match takes_its_place {
-            true => acts.right_0(),
+            true => acts.right(-space::S0_5),
             false => acts.right_full().pr(space::S1),
         })
         .when(!is_led, |acts| acts.invisible())
