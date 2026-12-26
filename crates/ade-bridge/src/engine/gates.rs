@@ -253,6 +253,13 @@ impl Live {
         }
     }
 
+    pub(super) fn files_went_back(&mut self, fact: String) {
+        self.brought_back = Some(fact);
+        if self.session.gate_status != GateStatus::Running {
+            self.session.gate_status = GateStatus::NotRun;
+        }
+    }
+
     pub(super) fn drop_checks(&mut self, bus: &EventBus) {
         if self.session.gate_status == GateStatus::Running {
             self.session.gate_status = GateStatus::NotRun;
