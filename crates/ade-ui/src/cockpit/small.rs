@@ -7,7 +7,7 @@ use ade_small::{Door, Job, Line};
 use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::Context;
 
-use super::{Change, Cockpit};
+use super::{Change, Cockpit, CommitWords};
 use crate::local_model::{away_from_the_window, done};
 use crate::prefs;
 use crate::session::body_of;
