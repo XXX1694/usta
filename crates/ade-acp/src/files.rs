@@ -1,5 +1,5 @@
 use std::io::ErrorKind;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use ade_core::is_private;
 use serde::Deserialize;
@@ -200,8 +200,9 @@ mod tests {
         let room = tempfile::tempdir().unwrap();
         let folder = room.path().join("harbor");
         std::fs::create_dir(&folder).unwrap();
-        let write = |name: &str| std::fs::write(room.path().join(name), "a").unwrap();
-        ["harbor/cart.rs", "harbor/.env", "key"].map(write);
+        for name in ["harbor/cart.rs", "harbor/.env", "key"] {
+            std::fs::write(room.path().join(name), "a").unwrap();
+        }
         std::os::unix::fs::symlink(room.path().join("key"), folder.join("notes.txt")).unwrap();
         let may = async |name: &str| {
             let read = read(&room.path().join(name), None, None);
