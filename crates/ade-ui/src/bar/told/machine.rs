@@ -102,7 +102,8 @@ pub(super) fn limits(limits: &Limits, is_told_by_the_queue: bool) -> Option<Cell
     let short = said(short);
     let cell = Cell::new(What::Plan, said(whole), told.join(", "));
     let cell = cell.shorter(Turn::LongWords, short);
-    Some(cell.tells(told))
+    let meaning = say::bar::how_much_of_the_plan().to_owned();
+    Some(cell.tells(told.into_iter().chain([meaning])))
 }
 
 pub(super) fn version(here: &str, offered: Option<&Offered>) -> Cell {

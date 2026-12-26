@@ -7,8 +7,20 @@ en = "Copy command"
 ru = "Скопировать команду"
 
 [with_anthropic_console_account]
-en = "With an Anthropic Console account"
-ru = "С аккаунтом Anthropic Console"
+en = "Pay for each request with an Anthropic Console account, no subscription"
+ru = "Оплата за каждый запрос с аккаунта Anthropic Console, без подписки"
+
+[the_browser_signs_you_in]
+en = "Opens the browser, where you sign in to Claude"
+ru = "Откроет браузер, где вы войдёте в Claude"
+
+[downloads_claude_code]
+en = "Downloads Claude Code and sets it up"
+ru = "Скачает и поставит Claude Code"
+
+[brings_claude_code_up_to_date]
+en = "Brings Claude Code up to date"
+ru = "Обновит Claude Code"
 
 [install_claude_code]
 en = "Install Claude Code"

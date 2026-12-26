@@ -128,8 +128,19 @@ impl NewTaskForm {
             let clock = blank(ids::NEW_TASK_CLOCK, &self.clock).named(say::queue::at_a_time());
             div().flex_none().w(measure::LABEL).child(clock)
         });
+        let tonight = (self.start == Start::WhenFree).then(|| {
+            Button::new(ids::NEW_TASK_TONIGHT)
+                .label(say::queue::overnight_at_two())
+                .tooltip(say::queue::starts_while_you_sleep())
+                .word(cx.theme().muted_foreground, cx)
+                .on_click(cx.listener(|form, _, _, cx| {
+                    form.start = Start::At;
+                    form.problem = None;
+                    cx.notify();
+                }))
+        });
         let row = h_flex().w_full().gap(space::S3).child(field);
-        self.started(row.children(clock), cx)
+        self.started(row.children(clock).children(tonight), cx)
     }
 
     pub(super) fn started(&self, row: Div, cx: &Context<Self>) -> Div {

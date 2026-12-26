@@ -5,7 +5,7 @@ Tasks that run without the person, two at a time, each in a worktree of its own,
 ## Sub-features
 
 - `queue-add`: a form takes the words, the project, the agent, the check and the start.
-- `queue-start`: begins when a place is free, after another task or at an hour.
+- `queue-start`: begins when a place is free, after another task or at an hour; `Overnight, at 02:00` stands beside the choice.
 - `queue-two`: runs two at once, the number is chosen in the settings of the queue.
 - `queue-reserve`: stops at the part of the plan the person keeps, a fifth by default.
 - `queue-same-copy`: goes on in the worktree of the task above.

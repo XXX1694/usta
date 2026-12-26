@@ -116,11 +116,12 @@ fn pr(pr: &Pr) -> Cell {
 fn context(context: &Context) -> Cell {
     let text = say::session::context_share(context.percent);
     let spoken = format!("{text}, {}", context.tokens);
-    let tip = context.tokens.clone();
+    let meaning = say::bar::how_much_the_chat_holds().to_owned();
+    let tip = [meaning, context.tokens.clone()];
     match context.percent >= FILLS_UP {
-        true => Cell::new(What::Context, vec![Run::bright(text)], spoken).tells([tip]),
+        true => Cell::new(What::Context, vec![Run::bright(text)], spoken).tells(tip),
         false => Cell::new(What::Context, vec![Run::quiet(text)], spoken)
-            .tells([tip])
+            .tells(tip)
             .goes(Turn::Context),
     }
 }

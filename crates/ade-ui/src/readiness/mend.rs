@@ -12,8 +12,22 @@ use crate::ids;
 use crate::tokens::{Type, face, space};
 use crate::widgets::mono;
 
+fn does(step: Step) -> &'static str {
+    match step {
+        Step::Install => say::readiness::downloads_claude_code(),
+        Step::Update => say::readiness::brings_claude_code_up_to_date(),
+        Step::SignIn | Step::SignInToConsole => say::readiness::the_browser_signs_you_in(),
+    }
+}
+
 pub(crate) fn command(told: &Told, readiness: &Readiness, cx: &App) -> Option<Div> {
-    Some(shown(told.step?.line(readiness).into(), cx))
+    let step = told.step?;
+    let said = div()
+        .type_meta()
+        .text_color(cx.theme().muted_foreground)
+        .child(does(step));
+    let line = to_copy(step.line(readiness).into(), cx);
+    Some(v_flex().items_center().child(said).child(line))
 }
 
 pub(crate) fn to_copy(line: SharedString, cx: &App) -> Div {

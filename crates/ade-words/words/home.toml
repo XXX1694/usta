@@ -174,8 +174,8 @@ en = "My company signs me in"
 ru = "Через компанию"
 
 [goes_on_without]
-en = "Goes on without this step"
-ru = "Дальше без этого шага"
+en = "Your work set up the sign in: Usta goes on without this step"
+ru = "Вход настроен на работе: Usta пойдёт дальше без этого шага"
 
 [account]
 en = "Account"
