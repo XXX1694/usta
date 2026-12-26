@@ -28,6 +28,7 @@ jobs:
       build: ${{ steps.tag.outputs.build }}
       published: ${{ steps.tag.outputs.published }}
       checked: ${{ steps.green.outputs.checked }}
+      walked: ${{ steps.green.outputs.walked }}
     permissions:
       contents: read
       actions: read
@@ -52,6 +53,8 @@ jobs:
         run: |
           green="$(./scripts/green.sh "$GITHUB_SHA")"
           [ -z "$green" ] || echo "checked=true" >> "$GITHUB_OUTPUT"
+          walked="$(./scripts/walked.sh "$GITHUB_SHA")"
+          [ -z "$walked" ] || echo "walked=true" >> "$GITHUB_OUTPUT"
 
   check:
     needs: tag
@@ -60,6 +63,13 @@ jobs:
     permissions:
       contents: read
       actions: read
+
+  person:
+    needs: tag
+    if: needs.tag.outputs.published == 'false' && needs.tag.outputs.walked != 'true'
+    uses: ./.github/workflows/person.yml
+    permissions:
+      contents: read
 
   image:
     needs: tag
@@ -109,8 +119,8 @@ jobs:
           key: ${{ steps.cache.outputs.cache-primary-key }}
 
   publish:
-    needs: [tag, check, image]
-    if: ${{ !cancelled() && github.event_name == 'push' && github.ref_type == 'tag' && needs.image.result == 'success' && (needs.check.result == 'success' || needs.tag.outputs.checked == 'true') }}
+    needs: [tag, check, person, image]
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref_type == 'tag' && needs.image.result == 'success' && (needs.check.result == 'success' || needs.tag.outputs.checked == 'true') && (needs.person.result == 'success' || needs.tag.outputs.walked == 'true') }}
     runs-on: macos-26
     timeout-minutes: 60
     environment: release
