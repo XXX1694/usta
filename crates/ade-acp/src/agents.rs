@@ -92,6 +92,7 @@ impl Described {
             always_asks: false,
             needs_a_key: false,
             titles_are_commands: false,
+            is_untried: false,
             settings: None,
             keys: Vec::new(),
         })
