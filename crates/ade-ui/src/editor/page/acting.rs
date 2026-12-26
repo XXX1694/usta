@@ -55,7 +55,7 @@ impl CodePage {
                 self.takes_a_side(act, &path, cx);
             }
             Act::ShowTheMarks => front.update(cx, |document, cx| document.shows_the_marks(cx)),
-            Act::TheFileIsSettled => self.settles(&front, window, cx),
+            Act::TheFileIsSettled => self.settles_the_file(&front, window, cx),
             Act::StartServer
             | Act::NotHere
             | Act::StartAgain

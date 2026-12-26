@@ -293,7 +293,7 @@ impl CodePage {
             .detach();
     }
 
-    pub(super) fn settles(
+    pub(super) fn settles_the_file(
         &mut self,
         document: &Entity<Document>,
         window: &mut Window,
