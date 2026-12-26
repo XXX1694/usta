@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use ade_core::forge::{PrId, PrState};
 use ade_core::{AgentStatus, EventId, SessionId, TaskSession, time};
@@ -24,6 +24,7 @@ use crate::widgets::still_mark;
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Victory {
     Merged(PrId),
+    Reached(DateTime<Utc>, Option<u64>),
     GreenAgain(EventId),
 }
 
@@ -41,6 +42,11 @@ impl SessionView {
         let seen = known.seen.as_ref()?;
         let is_merged = seen.state == PrState::Merged && Part::Links.is_open();
         is_merged.then(|| (Victory::Merged(seen.id.clone()), seen.changed_at))
+    }
+
+    fn reached(session: &TaskSession) -> Option<Won> {
+        let end = session.goal_end.filter(|end| end.is_reached)?;
+        Some((Victory::Reached(end.at, end.took_seconds), end.at))
     }
 
     fn green_again(
@@ -65,10 +71,10 @@ impl SessionView {
         cx: &App,
     ) -> Option<Win> {
         let asked = self.asked_at(session.id, cx);
-        let merged = self
-            .merged_pr(session.id, cx)
-            .filter(|(_, at)| asked.is_none_or(|asked| *at >= asked));
-        let (of, ended) = merged.or_else(|| self.green_again(session.id, asked, cx))?;
+        let of_this_turn = |(_, at): &Won| asked.is_none_or(|asked| *at >= asked);
+        let merged = self.merged_pr(session.id, cx).filter(of_this_turn);
+        let won = merged.or_else(|| Self::reached(session).filter(of_this_turn));
+        let (of, ended) = won.or_else(|| self.green_again(session.id, asked, cx))?;
         let known = self.life.wins.get(&session.id);
         if let Some(known) = known.filter(|known| known.of == of) {
             return Some(known.clone());
@@ -107,6 +113,10 @@ pub(super) fn win_line(
     let (beside, inline) = sheet.placed(sign);
     let told = SharedString::from(match (&win.of, finished) {
         (Victory::Merged(pr), _) => say::pr::merged(name_of(pr)),
+        (Victory::Reached(_, Some(took)), _) => {
+            say::win::goal_reached_in(clock(Duration::from_secs(*took)))
+        }
+        (Victory::Reached(_, None), _) => say::win::goal_reached().to_owned(),
         (_, Some(finished)) => say::win::checks_again_in(clock(finished.took())),
         (_, None) => say::win::checks_again().to_owned(),
     });

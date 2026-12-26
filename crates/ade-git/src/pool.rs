@@ -316,7 +316,7 @@ impl Pool {
         &self,
         index: u8,
         holder: &str,
-        branch: &str,
+        branch: (&str, bool),
         base: &str,
     ) -> Result<Slot, GitError> {
         lease::write(&self.lease_path(index), &Lease::new(holder, branch))?;

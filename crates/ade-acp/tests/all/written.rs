@@ -31,6 +31,8 @@ async fn a_private_value_an_agent_met_stays_out_of_everything_usta_keeps() {
     std::fs::write(rig.folder.join(".env"), format!("HARBOR_TOKEN={SECRET}\n")).unwrap();
     let talk = rig.talks("as_told");
     talk.says("read .env\nprint .env\nsay It is there");
+    let card = rig.card().await;
+    rig.answers(&card, PermissionDecision::AllowOnce);
     rig.rests().await;
     let rows = rig.rows();
     assert!(
@@ -40,4 +42,42 @@ async fn a_private_value_an_agent_met_stays_out_of_everything_usta_keeps() {
     let leaks = |event: &&BusEvent| serde_json::to_string(event).unwrap().contains(SECRET);
     let leaked: Vec<&BusEvent> = rig.seen.iter().filter(leaks).collect();
     assert!(leaked.is_empty(), "{leaked:#?}");
+}
+
+#[tokio::test]
+async fn a_file_outside_the_project_is_read_only_after_a_yes() {
+    let mut rig = Rig::stands().await;
+    let outside = rig.folder.parent().unwrap().join("key.txt");
+    std::fs::write(&outside, SECRET).unwrap();
+    std::os::unix::fs::symlink(&outside, rig.folder.join("link.txt")).unwrap();
+    let was_told = |rig: &Rig| {
+        let notes = std::fs::read_to_string(&rig.notes).unwrap();
+        notes.matches(SECRET).count()
+    };
+    let talk = rig.talks("as_told");
+    talk.says("read cart.rs");
+    rig.rests().await;
+    assert!(
+        rig.rows_of(TraceKind::Permission).is_empty(),
+        "its own file"
+    );
+    for path in [outside.display().to_string(), "link.txt".to_owned()] {
+        talk.says(format!("read {path}"));
+        let card = rig.card().await;
+        rig.answers(&card, PermissionDecision::Deny);
+        rig.rests().await;
+        assert_eq!(was_told(&rig), 0, "{path}");
+    }
+    let twice = format!("read {}\nread link.txt", outside.display());
+    talk.says(twice);
+    let card = rig.card().await;
+    rig.answers(&card, PermissionDecision::AllowOnce);
+    rig.rests().await;
+    assert_eq!(was_told(&rig), 2, "one yes is enough for one turn");
+    assert_eq!(rig.rows_of(TraceKind::Permission).len(), 3);
+    talk.says("read link.txt");
+    let card = rig.card().await;
+    rig.answers(&card, PermissionDecision::Deny);
+    rig.rests().await;
+    assert_eq!(was_told(&rig), 2, "and none is left for the next");
 }

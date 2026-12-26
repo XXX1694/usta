@@ -15,7 +15,7 @@ use crate::ids;
 use crate::names::{Names, Script};
 use crate::sidebar::Placed;
 use crate::theme::layout;
-use crate::tokens::{face, home, size, space};
+use crate::tokens::{face, home, night as tokens_night, size, space};
 
 const TOLD_WHOLE: usize = 2;
 const SECTIONS: [HomeKey; 4] = [
@@ -178,12 +178,13 @@ impl Placed for Item {
             Self::Heading(_) => {
                 home::OVER_A_SECTION + size::META_LINE + home::UNDER_A_SECTION + layout::HAIRLINE
             }
+            Self::More(Fold::Night, _) => tokens_night::ROW_NARROW.px(),
             Self::More(..) | Self::AddTask => size::ROW_LG.px(),
             Self::QueueTop(top) => top.height(),
             Self::Task(line) => line.height(),
             Self::Routine(line) => line.height(),
             Self::Over(over, _) => over.height(),
-            Self::NightTop(top) => top.height(),
+            Self::NightTop(_) => night::Top::height(),
             Self::Rung(rung) => rung.height(),
         }
     }
@@ -192,7 +193,7 @@ impl Placed for Item {
 fn room_for_a_name(columns: Columns) -> Pixels {
     match columns.leaf {
         Leaf::Annotated => home::NAME.px(),
-        Leaf::Plain => columns.text - space::S4 * 3. - home::SEGMENTS - home::AGE,
+        Leaf::Plain => columns.text - space::S4 * 3. - home::PROGRESS - home::AGE,
     }
 }
 

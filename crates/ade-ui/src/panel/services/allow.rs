@@ -238,7 +238,7 @@ mod tests {
             ]
         );
         let socket = Some("/var/run/docker.sock".to_owned());
-        let told = "worker controls Docker on this Mac".to_owned();
+        let told = "worker gets control of all Docker on this Mac".to_owned();
         assert_eq!(asks.dangers(), [(told, socket)]);
         assert_eq!(
             asks.title("compose.yaml"),

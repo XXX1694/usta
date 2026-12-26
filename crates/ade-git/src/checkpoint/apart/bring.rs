@@ -107,9 +107,7 @@ impl Bringing<'_> {
     }
 
     fn leads_within(&self, link: &Path) -> Option<PathBuf> {
-        let leads = fs::read_link(link).ok()?;
-        let inside = leads.strip_prefix(self.project).ok()?;
-        Some(self.work.join(inside))
+        self.paths.of_a_link(&fs::read_link(link).ok()?)
     }
 
     fn copies_all_in(&mut self, from: &Path, to: &Path, about: &Metadata) -> io::Result<()> {

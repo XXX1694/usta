@@ -6,12 +6,13 @@ use ade_bridge::readiness::{Account, Method};
 use ade_core::forecast::{Forecast, Ground, PlanStep, Prices};
 use ade_core::variants::LEAST_SPACE;
 use ade_core::{
-    DraftRefused, ModelChoice, PlanSeen, ProjectId, QueueAsk, QueueDo, SessionId, Store,
+    DraftRefused, ModelChoice, PlanSeen, ProjectId, QueueAsk, QueueDo, SessionId, Store, Variant,
     VariantGroup, VariantGroupId, VariantsDo, VariantsDraft, time,
 };
 use ade_git::{CommitId, FileDiff, GitError, Pool};
 use gpui_kit::{AppContext as _, Context, Task};
 
+use super::ways::goes_on_again;
 use super::{CenterView, Cockpit};
 
 const COPIES: u8 = 12;
@@ -205,6 +206,11 @@ impl Cockpit {
         };
         let base = group.base.clone();
         cx.background_spawn(async move { ade_git::between(&one, &other, &base).ok() })
+    }
+
+    pub fn goes_on_again(&self, variant: &Variant) -> bool {
+        let session = self.state.session(variant.session);
+        session.is_some_and(|session| goes_on_again(variant, session))
     }
 
     pub fn is_of_open_variants(&self, session: SessionId) -> bool {

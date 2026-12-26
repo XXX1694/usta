@@ -29,7 +29,7 @@ pub(super) fn set(cockpit: &mut Cockpit, cx: &mut Context<Cockpit>) {
     });
     let found = Between {
         roots,
-        files: files.to_vec(),
+        files: files.into(),
     };
     cockpit.show_collisions(vec![found], cx);
 }

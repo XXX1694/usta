@@ -59,6 +59,7 @@ pub struct Pr {
     pub line: String,
     pub tip: String,
     pub stands: Fares,
+    pub tells_checks: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,8 +104,12 @@ impl Branch {
 }
 
 impl Checks {
-    fn proven_by(proof: &Proof) -> Option<Self> {
+    fn proven_by(proof: &Proof, gate: GateStatus) -> Option<Self> {
         let evidence = proof.evidence()?;
+        let is_open = matches!(evidence.tone, Tone::Open | Tone::Unable);
+        if is_open && gate == GateStatus::Passed {
+            return None;
+        }
         let checks = proof.checks.iter().chain(&proof.ran);
         let fell = checks.filter(|check| check.tone() == Tone::Failed).count();
         Some(Self {
@@ -130,7 +135,7 @@ impl Checks {
             return bare(Checked::Going);
         }
         let proven = cockpit.proof_of(session);
-        if let Some(checks) = proven.and_then(|proof| Self::proven_by(proof)) {
+        if let Some(checks) = proven.and_then(|proof| Self::proven_by(proof, session.gate_status)) {
             return Some(checks);
         }
         match session.gate_status {
@@ -150,6 +155,7 @@ impl Pr {
         let name = name_of(&told.id);
         let seen = followed.seen.as_ref().filter(|_| !told.is_dim());
         let stands = seen.map(|pr| pr.stands());
+        let tells_checks = seen.is_some_and(|pr| !pr.is_over() && !pr.checks.is_empty());
         let line = match &stands {
             Some(Stands::Failed(checks)) => say::pr::failed(&name, checks.len()),
             Some(Stands::ChangesAsked(_)) => say::pr::changes_asked(&name),
@@ -170,6 +176,7 @@ impl Pr {
                 (Some(_), Some(PrMood::Ready)) => Fares::Ready,
                 _ => Fares::Calm,
             },
+            tells_checks,
             name,
         })
     }

@@ -1862,6 +1862,25 @@ What two reviews of the update found, all of it repaired:
 
 ### 0.8.0: the code inside, a line that knows its reason, sessions that will collide (2026-12-26)
 
+- `Around::holds_its_work`: the copy has uncommitted files and they are of this session, by its own worktree or by its own edits. A folder shared with others is not guessed.
+- `Pr::tells_checks` decides who speaks in the bar. A local failure stays when the PR has not failed: a fall is never hidden.
+- `Rung::can_be_folded`, `Columns::is_low`: below 720 pt of height.
+- 2026-12-26. `Cockpit::has_an_empty_panel` (`cockpit/frame.rs`) folds the panel up to 1000 points while git is read or is clean. A pull request, commits that wait, a rebase under way or a conflict keep it open. What the program itself opens (a terminal lent to a question, the first work of a fresh install) does not count as the person's choice; the choice lives until Usta is closed.
+- When Usta does not know which files the person changed, the window of a return says so in sight; the other remarks are a hint of its first line.
+- After a return the word that undoes it stands once, above the field; the row in the feed has it when that line is gone. The word above undoes at once, the row asks first.
+- The words of a message are not searched among the commands of the palette, only `Go back to 09:45` and its synonyms.
+- In place of the line "Measured in instructions of a frame" of Home that rests, whose numbers were of f5161371. Measured in instructions of a frame (callgrind on Linux, the same program twice differs by 0.01 %), v0.5.1-beta.28 to 0.7.0 at 201b2f5d, the black look. Home, 48 sessions in 12 projects: an update of one session 85.4 to 77.4 million, the same after 2,000 events a session 86.7 to 83.2, a draw where nothing changed 8.4 to 5.7. The chat, 6,000 events: an event a frame 31.7 to 30.3, a scroll 31.8 to 28.7, a redraw 30.5 to 28.7. In each of the six looks every one of these lines is lighter than it was.
+- Between f5161371 and 201b2f5d an update of one session on Home grew from 73.1 to 77.4 million; what grew was not looked for.
+- Time on a Mac of GitHub was measured once, nine rounds, at c9433594, before the button was mended: Home within 3 % and the start 1 % faster, but the scroll of the chat 17 %, its redraw 18 % and an open session at rest with an agent at work 15 % slower than v0.5.1-beta.28. The time after the mending is not measured.
+- The button that keeps a decision was built for every answer of the chat and seen only under the pointer. It is built for the answer the pointer is on, for an answer already kept and for a screen reader (`session/items.rs`), held by `decided::the_mark_of_a_decision_takes_no_room_in_the_chat`.
+- The words under the heading of the sheet of a PR dropped by 6 pt when it became Merged, because that heading is larger. It has one height now (`road::HEADING_OF_A_PR`).
+- The scene `road` (`--demo road`, for the camera only) told of a lost project folder where the tree of commits stands. It tells the made-up tree now, and the merge lands in it.
+- "0 commits made" came from the base branch without a pair on the server: nobody knows how much of it is new. Unless the session committed something, there is no road and Push is quiet (`Foot::when_nothing_was_done`).
+- The digits of a figure that stand moved by a part of a point when the others began and ended their turn: the turn was drawn from the rounded right edge. It is drawn from the left one now.
+- The verdict of a goal is a line of the transcript: `type: attachment`, `attachment.type: goal_status`, `met: true`. The evaluator is a Stop hook itself (code.claude.com/docs/en/goal), so its line may come after Usta heard the Stop: the engine reads on for a minute (`engine/goal.rs`, 0.7 s, then ever later), only while a goal is set or when it is not known whether one is.
+- How a goal that ended at its own limit is marked was not seen in a live transcript. Claude Code 2.1.358 knows the difference ("Goal ended by its own stop rule"), so any field Usta does not know, other than null or false, and any older version keep it silent.
+- What an earlier talk brought along is older than the session and is not told again.
+- The card of an active goal goes with its verdict, whatever the verdict was. An impossible goal still leaves its card until the next `/goal clear`, `/clear` or the end of the agent: its line was not seen either.
 **editor-again**
 
 - 2026-12-25. The editor remembers. `desk.json` beside the drafts holds the open tabs and which one is in front; after a restart they stand there, and no file is read before its tab is looked at. It also says whether Usta ended well: after a fall an unsaved text says «Restored after a crash», otherwise «Not saved yet».
@@ -2198,7 +2217,7 @@ What two reviews of the update found, all of it repaired:
 - A place is "could not be checked" when the check does not start, runs out of time, does not build, or misses a private file or one its output names. What does not build is read from the sayings of 38 tools; a tool that is not in the list counts as failed.
 - What a search leaves after a crash is cleared at the next start (`~/.ade/apart`, a lock beside each copy says whether somebody still works in it).
 - A copy that contradicts the chat names nobody: where a check passed in the chat and fails in the copy, the answer is "does not work in a separate copy". Without such a record, a check that is red everywhere is said to be either older than the chat or not at home in a copy.
-- What leads to the folder of the project leads into the copy: links, a Python environment (its programs, `.pth` and editable installs), paths in `.env` and in the variables of an own database. A file in the project that is a database is therefore a clone.
+- What leads to the folder of the project leads into the copy: links, a Python environment (its programs, `.pth` and editable installs), paths in `.env` and in the variables of an own database. A file in the project that is a database is therefore a clone. The folder is known by every name it has: its real path, the name it was opened by, and on a Mac the path without `/private`.
 - The check gets the variables of the worktree (`env_of_a_copy`); when they cannot be read, nothing runs. A database on a server is the real one, and the offer names it before the press. `COMPOSE_PROJECT_NAME` is one of the copy, and its containers, volumes and images go when the search ends; after a crash of Usta they stay.
 
 **ideas-rules**
@@ -2232,16 +2251,22 @@ What two reviews of the update found, all of it repaired:
 - **Two ways of a question**, `phone_asks` in the settings, read when the question comes: `held` (usual) keeps the hook as before; `shown` lets it go at once, but only when this very hook says that the phone is linked, and never for what a guard asks about. A shown card closes when the menu has been gone from the agent's screen for four looks of half a second. To make `shown` usual: `#[default]` in `ade-core/src/phone/asks.rs`.
 - **Who answered**: `settled` in the payload of a permission and a question: `sent` (allowed here, nobody saw it run yet, only in a linked session), `here`, `elsewhere`, `against_mine` (denied here, it ran). An answered request stays with the engine until a fact comes: `PostToolUse` or its failure says it ran; `Interrupt` with `permission_denied`, another tool after one that works alone, or the end of the turn say it did not. An MCP tool never says that it ran, so the end of a turn proves nothing about it.
 - A card that was open, or allowed and never seen running, when Usta stopped claims nothing afterwards: `TraceEvent::settled` clears who answered, in the store after a restart and in a branch of a conversation.
+- **The second look (26.12).** A phone that went away leaves `phone.lost_at`; a link in the conversation counts only when it is younger, so "Connect again" types the command instead of finding the dead link. The command never joins words that stand in the line of the terminal: the host waits until the line is empty and looks once more before Enter (`phone/known.rs::Next`).
+- After "Disconnect in the terminal…" the phone is gone at the first sign: the line "Remote Control disconnected" under the last `/remote-control` (seen in the program 2.1.358, not live), or one silent hook. It is `Off` then, not lost.
+- `Settled::Runs`: five seconds without a denial after an allow in a linked session. A fact still corrects it; a session closed meanwhile keeps "Allowed". For an MCP tool it is `Here` at once.
+- A question that is open elsewhere is closed by another call of its agent only for a tool that works alone (`ALONE_AT_WORK`); a fetch is closed by the menu that went away or by its own result. A denied call that its agent tries again takes the old denial with it, so no alarm.
 - A command that failed was allowed: `PostToolUseFailure` no longer writes "denied". A request the agent went past in the terminal is now "denied", not "cancelled".
 - A sign-in by a long-lived token is a kind of its own (`Method::LongLived`), the phone does not take it.
 - The Mac stays awake up to an hour for a question that the phone can answer, in a chat as in the queue.
 - The migration adds `phone_wanted` and `phone_seen_at` to `sessions`; it is number 21 of the plan and comes after the one of the variants. `queue_tasks.phone` keeps its column: 0 as the setting says, 1 on the phone, 2 not.
+- What only a phone in the hand can tell: a held question is seen there and its answer lets the hook go; the same for a question of a helper; a denial there; the consent of Claude Code on an account that never gave it, at night. The door was opened with 0.10.0 before anybody tried it so, and the changelog says it.
 
 **phone-window**
 
 - 2026-12-26. **The phone in the window** (`closed::Part::Phone`, shut in a release: no sign, no commands, no settings, and the words of the race stay as they were). `ade-ui/src/phone/`: `stand.rs` what is shown, `reason.rs` every lack with its words and its button, `card.rs`, `sign.rs`, `qr.rs`, `told.rs` the words of the race. `cockpit/phone.rs` asks and never types, but for one thing: "Disconnect in the terminal…" opens the panel of Claude Code, the person presses Disconnect.
 - What is missing is known before anybody asks (`ade_bridge::phone::known_before`: the version, the sign-in) and goes to the host with the outfit, so a night without a sign-in for the phone starts its tasks without it and says so in the queue and in the morning.
 - One pass over all that waits (⌘⇧A) shows the same cards, so what waits on the phone is read there and answered nowhere but on the phone or in the terminal.
+- The card says what a wish waits for: the turn, or an empty line in the terminal. In a turn "Disconnect" is shut and says when it opens; after the press the code is gone and the card says what is left to press. A toast promises "Press Disconnect there" only when the command went.
 - A request that has an answer takes no second one, wherever the second is pressed (`Cockpit::is_answered_already`).
 - Only a denial that was given in this window calls the person with a system notification when the command ran all the same; an old row of a race read again after a start calls nobody.
 - The words of the phone are said in Kazakh too (`words/kk/phone.toml`), nobody has proofread them yet.
@@ -2255,6 +2280,10 @@ What two reviews of the update found, all of it repaired:
 - Checks and the server for the picture run with what the copy was given, `gates::run_with`: three copies whose tests share the common base would fail each other. A copy that leaves takes its own base along (`Yard::takes_the_bases_back`); one that comes back gets it anew when its session goes on.
 - Who is not taken is saved at once as a keepsake: a point outside the project's own objects, under `refs/usta-kept/`, which the usual tidying of points leaves alone. On the eighth day `Pool::retire` compares the copy with the keepsake and lets it go only when everything in it is saved; whatever is not (an ignored file of its own, a file over 32 MB, a repository inside, commits no branch holds, an edit after the choice) keeps the copy and is named. The keepsake and an unpublished branch live 30 days more. Taking a variant whose copy has left brings the copy back.
 - What a task takes of the plan is worked out from own numbers (`ade_core::forecast`): the middle half of the prices of finished tasks times the median of percent per dollar. Fewer than five of either: it says so.
+- 2026-12-26, after the review. A copy comes back through `Pool::brings_back`: a copy that is already there gets its files as well, the keepsake goes only when the print of the copy is the one that was kept, and the folder is `ComesBack` in the store before anything is touched, so a host that fell in the middle finds `NotBack` and the group still holds the copy. Before files are brought into a copy that somebody may have written in, a usual point is taken.
+- Usta forgets a branch only when it made it for the variant (`Lease::made_its_branch`, `Kept::made_its_branch`). A branch a variant merely stood on stays. A branch that came back with its copy counts as the person's from then on.
+- What is known of a variant is of one turn: `VariantProof::looked_at`. A later turn lets size, checks, picture and words go, and the group is judged again when everybody rests; only what is not known yet is checked. The word of a judge carries its number, so a judge that was stopped says nothing any more, and snapping again waits for the judge of another group.
+- When it cannot be read which base a copy has, neither the checks nor its server are run (`BaseNotKnown`).
 - A test cannot see the real Chrome of a person: the host's pictures are tested with a pretended camera, the camera itself against a pretended browser (`web_snap`).
 
 **variants-window**
@@ -2264,6 +2293,7 @@ What two reviews of the update found, all of it repaired:
 - Nothing on the page says who is better: every button is neutral, the order is the number, only a check that passed or failed has a colour.
 - "Remove…" on a variant that could not leave by itself never deletes what only it has: commits no branch holds get a branch, the edits a keepsake, ignored and large files are moved out beside the worktrees.
 - Variants never count as sessions that collide: until the choice none of them is going anywhere, after it only the taken one is. The pass over what waits takes the card of a variant and opens its chat; a group that waits for the choice is left to Home.
+- Copies a group holds do not count into the worktrees a person may have; every variant not taken has "Remove…" at once. "Take this" asks also when a finished variant works again, and one that works again cannot be taken until it rests.
 - The demo has three scenes for the pictures: `variants` (all ended), `variants-home` (one line on Home), `variants-chosen` (the chat after the choice). Their two drawings of a page lie in `ade-ui/assets/demo/`.
 - A take that was refused, or a folder that did not come back (`Folder::NotBack`), frees the buttons and says so under the columns; the keepsake is untouched and the take may be tried again.
 - On Home a group at work tells how many have finished, not what the first of them was asked. In a column narrower than `variants::CHAT_FITS` only "Take this" stands at the foot, the head of the column opens the chat.
@@ -2279,15 +2309,21 @@ What two reviews of the update found, all of it repaired:
 
 - 2026-12-26. **Guests live in the host** (`ade-host/src/guests.rs`). A window asks with `BusEvent::Guest`: it crosses as every other word, in order, counted, and is sent again after a break of the line. The turn goes on when the window is killed.
 - Every process of a guest leads a session of its own, and the host knows its number: such a program cannot knock at the socket of the host, a host with a guest does not leave, and nothing is left behind when the guest ends.
+- The number of a process is forgotten once nobody is left in its session or the number belongs to a process that began at another time (`leaders.rs`), so the end of a guest cannot reach somebody else.
 - The store has one more column, `sessions.guest`.
 
 **acp-cards**
 
-- 2026-12-25. **One guard for every agent.** `session/request_permission`, `terminal/create` and `fs/write_text_file` go through `guards.rs`, the same decision the hook of Claude gets. A table of 30 commands compares Claude, a request and a terminal.
+- 2026-12-25. **One guard for every agent.** `session/request_permission`, `terminal/create` and `fs/write_text_file` go through `guards.rs`, the same decision the hook of Claude gets. Thirty commands of the table compare Claude, a request and a terminal, and all of it compares Claude and a title.
 - “Always” is kept by Usta: the exact command or the folder, for this session. The agent hears `allow_once` and never `allow_always`. What the guard asks about is asked again every time.
 - What an agent did without a question is a row “Did not ask”. If the guard would have asked, the turn is stopped and the session waits for the person: `RanUnasked`. Asked about one command and ran another: `RanAnother`. Both are noticed after the deed, and the words say so.
-- Gemini gets a settings file of its own through `GEMINI_CLI_SYSTEM_SETTINGS_PATH` with a `BeforeTool` hook, when neither the Mac nor the person has one. Nothing of the project or of `~/.gemini` is touched. Seen only with a pretended Gemini.
-- A card and the hook of Gemini tell the whole of a command: another folder stands before it as `cd …`, variables that may change what runs as `export …`. A lasting yes is for that whole line.
+- Gemini gets a settings file of its own through `GEMINI_CLI_SYSTEM_SETTINGS_PATH`, when neither the Mac nor the person has one: no mode that allows everything, no "always" of its own. Nothing of the project or of `~/.gemini` is touched. The `BeforeTool` hook in it is **no protection**: Gemini CLI 0.74.1 calls no hooks in ACP (`acpSession.ts` runs the tool itself). The guard stands on the card alone.
+- **Gemini never sends `rawInput`.** The command is the whole `title`, the folder and the reason stand in the text beside it (`[in src] (Build it) [background]`). `titles_are_commands` in `agents.toml` says so. The pretend agent has this manner (`gemini`), written from the source of 0.74.1, and the whole table of the guard goes through it. Of any other agent that names no command the card shows its words whole and says that Usta cannot check it, and no yes to it lasts.
+- A card is made of the call as it came with the question. A yes to a change of a file is for that text only. A yes "for this session" never covers `.git`, `.claude`, `.gemini`, `.husky`, `.mcp.json`, a private file or a link that leads out.
+- Through Usta an agent reads a file of the project without a card; a private one or one outside, by its real place, asks. One yes is enough until the turn ends.
+- An agent that stands in a mode Usta does not offer is told to leave it, at the start and in the middle, three times at most.
+- Antigravity is not in the list until somebody has seen it work.
+- A card tells the whole of a command: another folder stands before it as `cd …`, variables that may change what runs as `export …`. A lasting yes is for that whole line.
 - A file is written without a card only when its real place, behind every link, is a plain file of the project. `.git`, `.claude`, `.gemini`, `.husky` and `.mcp.json` always ask: what stands there runs later.
 
 **acp-able**
@@ -2298,7 +2334,7 @@ What two reviews of the update found, all of it repaired:
 
 **acp-window**
 
-- Behind `Part::Acp`: New session has a menu of agents (Claude Code, Gemini CLI, Antigravity, Codex, Shell) and "Another agent…" with a name and a command, kept in `settings.json` as `own_agents`. "Another agent…" on one of your own opens it to be mended, "Remove from the list" takes it away. In a debug build the door opens with `USTA_GUESTS=1`.
+- Behind `Part::Acp`: New session has a menu of agents (Claude Code, Gemini CLI, Codex, Shell) and "Another agent…" with a name and a command, kept in `settings.json` as `own_agents`. "Another agent…" on one of your own opens it to be mended, "Remove from the list" takes it away.
 - What an agent lacks stands in the form and above the message box with its own words, the command to copy and one button.
 - The chat of another agent is the same sheet: its name instead of Claude, one word under the message for its mode, model and effort, which grows at its end as they become known, "May not ask" when nobody knows if it asks. One menu holds them all and scrolls.
 - Permissions, Model and Effort leave the palette when the open session cannot do them.
@@ -2336,6 +2372,10 @@ What two reviews of the update found, all of it repaired:
 - `ade_git::bases_are_given`: a given SQLite file does not keep its worktree from being removed, however it changed.
 - Checked with real servers on a branch `live/…`: `crates/ade-services/tests/live/bases.rs`.
 - The door is `closed::Part::OwnBase`.
+
+**doors**
+
+- `closed::SHUT_IN_A_RELEASE` names what a release holds back, and it is empty since 0.10.0. To shut a part again, put it there: its actions, marks, samples and scenes go with it (`Part::behind`). Other agents need the host, so `USTA_HOST=0` still takes them away.
 
 ## Known issues
 

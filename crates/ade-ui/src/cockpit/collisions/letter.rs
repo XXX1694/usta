@@ -68,7 +68,7 @@ mod tests {
         Collision {
             both: [SessionId::new(), SessionId::new()],
             ground,
-            files,
+            files: files.into(),
         }
     }
 

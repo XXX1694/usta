@@ -91,7 +91,7 @@ fn the_whole_way_goes_through_the_real_server(cx: &mut TestAppContext) {
     cockpit.update(cx, |cockpit, cx| cockpit.follow_the_prs_of_this_mac(cx));
 
     wait(cx, "the log of the red check", |cx| {
-        step(cx, ids::CHANGES_PR).as_deref() == Some("Give to Claude")
+        step(cx, ids::CHANGES_PR).as_deref() == Some("Ask Claude to fix")
     });
     click(ids::CHANGES_PR, cx);
     let given = |cx: &mut VisualTestContext| {

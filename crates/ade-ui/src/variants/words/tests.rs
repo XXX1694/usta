@@ -80,6 +80,7 @@ fn nothing_that_was_not_checked_says_that_it_passed() {
         VariantChecks::NotYet,
         VariantChecks::NoneChosen,
         VariantChecks::NoneApproved,
+        VariantChecks::BaseNotKnown,
         VariantChecks::FolderGone,
         VariantChecks::Ran(Vec::new()),
     ] {
@@ -110,6 +111,7 @@ fn every_way_a_picture_or_a_copy_can_fail_has_words_of_its_own() {
         NoPicture::SnapInPreview,
         NoPicture::NoBrowser,
         NoPicture::PageDidNotOpen("net::ERR".to_owned()),
+        NoPicture::BaseNotKnown,
         NoPicture::FolderGone,
     ];
     let mut told: Vec<String> = whys.iter().map(no_picture).collect();

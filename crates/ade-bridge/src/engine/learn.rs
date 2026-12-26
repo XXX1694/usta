@@ -16,6 +16,7 @@ fn learned(heard: &TaskSession, ours: &TaskSession) -> OnThePhone {
         link: ours.link.clone(),
         wanted: ours.wanted.or(heard.wanted),
         seen_at: ours.seen_at.max(heard.seen_at),
+        lost_at: ours.lost_at,
     }
 }
 
@@ -138,6 +139,7 @@ impl Live {
         merged.turn_started_at = ours.turn_started_at;
         merged.waits_for_subagents = ours.waits_for_subagents;
         merged.phone = learned(heard, ours);
+        merged.goal_end = ours.goal_end.or(heard.goal_end);
         merged.commands_left_running = ours.commands_left_running;
         merged.gate_status = ours.gate_status;
         merged.strangers = ours.strangers.clone().or(merged.strangers);

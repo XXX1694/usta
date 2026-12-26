@@ -60,25 +60,23 @@ fn the_password_is_covered_in_its_own_picture_and_in_that_of_its_neighbours() {
     let sketch = phone.sketch().unwrap();
     let shown = picture.shown_size();
     let field = Cut::of(called(&sketch, "Password").1.area, shown).unwrap();
-    let mut seen = 0;
+    let mut touched = Vec::new();
     for at in 0..sketch.parts().len() {
-        let whole = Cut::of(sketch.parts()[at].area, shown).unwrap();
-        if whole.shared_with(field).is_none() && sketch.parts()[at].name != "Email" {
+        let frame = Cut::of(sketch.frame_of(at, shown).unwrap(), shown).unwrap();
+        let Some(shared) = frame.shared_with(field) else {
             continue;
-        }
-        let shot = sketch.shot(&picture, at).unwrap();
-        let covered = shot.pixels().filter(|pixel| pixel.0 == COVER).count();
-        let least = match sketch.parts()[at].name.as_str() {
-            "Password" => ((field.right - field.left) * (field.bottom - field.top)) as usize,
-            _ => 1,
         };
-        assert!(covered >= least, "{:?}", sketch.parts()[at]);
-        seen += 1;
+        let shot = sketch.shot(&picture, at).unwrap();
+        for y in shared.top..shared.bottom {
+            for x in shared.left..shared.right {
+                let pixel = shot.get_pixel(x - frame.left, y - frame.top).0;
+                assert_eq!(pixel, COVER, "{x}, {y} of {:?}", sketch.parts()[at]);
+            }
+        }
+        touched.push(sketch.parts()[at].name.as_str());
     }
-    assert!(
-        seen >= 3,
-        "the field, the one above it and the whole screen"
-    );
+    assert!(touched.contains(&"Password"), "{touched:?}");
+    assert!(touched.len() >= 2, "the whole screen too: {touched:?}");
     live.close();
 }
 

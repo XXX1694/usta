@@ -125,6 +125,17 @@ impl Live {
         }
     }
 
+    fn was_the_last_to_say(&self, words: &str) -> bool {
+        let began = self.session.turn_started_at;
+        self.message.is_none()
+            && self.closed.as_ref().is_some_and(|closed| {
+                closed.by.is_main()
+                    && closed.message_id.is_some()
+                    && began.is_none_or(|began| closed.event.started_at >= began)
+                    && closed.text().trim() == words
+            })
+    }
+
     pub(super) fn conclude(&mut self, last: Option<&str>, bus: &EventBus) {
         let Some(last) = last.map(str::trim).filter(|last| !last.is_empty()) else {
             self.close_message(&Agent::Main, bus);
@@ -139,8 +150,9 @@ impl Live {
             });
         let is_told = self.said_since_the_prompt
             && self.said.as_deref().is_some_and(|said| said.trim() == last);
-        if !continues && is_told {
+        if !continues && (is_told || self.was_the_last_to_say(last)) {
             self.close_message(&Agent::Main, bus);
+            self.said = Some(last.to_owned());
             return;
         }
         if !continues {

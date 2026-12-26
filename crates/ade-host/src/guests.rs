@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
@@ -11,16 +11,16 @@ use ade_core::{
 };
 use ade_words::Told;
 use tokio::sync::mpsc;
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
 use crate::clerk::Errand;
+use crate::leaders::Leaders;
 use crate::seats::Seats;
 use crate::stop::end;
 
 const SHELL_ANSWERS_WITHIN: Duration = Duration::from_secs(10);
 const ALL_LEAVE_WITHIN: Duration = Duration::from_secs(4);
-
-type Leaders = Arc<Mutex<BTreeSet<u32>>>;
+const LOOKS_ROUND_EVERY: Duration = Duration::from_secs(20);
 
 fn held<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
     what.lock().unwrap_or_else(PoisonError::into_inner)
@@ -101,10 +101,11 @@ impl Ground {
             agent: agent.id,
             command,
             folder: start.folder,
+            titles_are_commands: agent.titles_are_commands,
             conversation: start.conversation,
             servers: start.tools.as_deref().map(servers_in).unwrap_or_default(),
             notes: Arc::new(move |leader| {
-                held(&leaders).insert(leader);
+                leaders.has(leader);
                 seats.also_has(leader);
             }),
         })
@@ -135,6 +136,19 @@ fn settled(over: &Over) -> SessionChange {
         }
         Over::Fell(exit) => failed(GuestTrouble::Closed { code: exit.code }, Some(&exit.said)),
         Over::Deaf => failed(GuestTrouble::Deaf, None),
+    }
+}
+
+async fn ends(talk: &Talk, leaders: &Leaders) -> Over {
+    loop {
+        tokio::select! {
+            over = talk.is_over() => return over,
+            () = sleep(LOOKS_ROUND_EVERY) => {
+                if leaders.has_many() {
+                    leaders.forgets_the_gone();
+                }
+            }
+        }
     }
 }
 
@@ -202,7 +216,7 @@ impl Guests {
             home: self.home.clone(),
             forwarder: self.forwarder.clone(),
             seats: Arc::clone(&self.seats),
-            leaders: Arc::clone(&leaders),
+            leaders: leaders.clone(),
         };
         let speaker = self.speakers.of(session);
         let talk = Arc::new(Talk::begins(ground.prepares(start), speaker));
@@ -215,9 +229,8 @@ impl Guests {
         self.seats.changes.notify_waiters();
         let guests = Arc::downgrade(self);
         tokio::spawn(async move {
-            let over = talk.is_over().await;
-            let left = held(&leaders).clone();
-            end(&left).await;
+            let over = ends(&talk, &leaders).await;
+            end(&leaders.left()).await;
             if let Some(guests) = guests.upgrade() {
                 guests.is_gone(session, &over);
             }

@@ -1,5 +1,6 @@
-use std::fs;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use ade_git::{
     Checkpoints, GitError, begin, changes, compare_url, default_branch, files_of, free_branch,
@@ -13,6 +14,7 @@ use crate::support::{Repo, git, write};
 
 const ATTRIBUTES: &str = "* filter=x diff=x merge=x\n";
 const LONG_ENOUGH: &str = "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n";
+const LONG_AGO: SystemTime = SystemTime::UNIX_EPOCH;
 const NOWHERE: &str = "ssh://git@127.0.0.1:1/shop.git";
 
 type Read = fn(&Path);
@@ -132,6 +134,12 @@ impl Stranger {
         let value = value(&self);
         git(&self.repo.path("module"), &["config", key, &value]);
         self
+    }
+
+    fn edits_a_file_without_a_change_of_its_length(&self) {
+        self.repo.write("a.txt", "six\n");
+        let file = File::options().write(true).open(self.repo.path("a.txt"));
+        file.unwrap().set_modified(LONG_AGO).unwrap();
     }
 
     fn ran(&self) -> bool {
@@ -297,6 +305,7 @@ fn git_works_as_before_after_a_yes() {
     assert_eq!(asks[0].runs, cat(&stranger));
     trust(&stranger.opened, &asks).unwrap();
 
+    stranger.edits_a_file_without_a_change_of_its_length();
     assert!(untrusted_commands(&stranger.opened).is_empty());
     assert!(!snapshot(&stranger.opened).unwrap().is_clean());
     assert!(stranger.ran(), "the person agreed to it");

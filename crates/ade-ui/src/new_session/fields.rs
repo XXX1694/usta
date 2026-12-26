@@ -34,15 +34,15 @@ impl Place {
 }
 
 #[derive(Clone)]
-struct Listed {
-    id: ProjectId,
+pub(crate) struct Listed {
+    pub(crate) id: ProjectId,
     name: SharedString,
     folder: SharedString,
     stack: Option<String>,
 }
 
 impl Listed {
-    fn of(project: &Project) -> Self {
+    pub(crate) fn of(project: &Project) -> Self {
         let folder = project.root.parent().unwrap_or(Path::new("/"));
         Self {
             id: project.id,
@@ -52,7 +52,7 @@ impl Listed {
         }
     }
 
-    fn name(&self, cx: &App) -> Div {
+    pub(crate) fn name(&self, cx: &App) -> Div {
         h_flex()
             .flex_none()
             .gap(space::S2)
@@ -84,7 +84,7 @@ impl Listed {
             )
     }
 
-    fn item(self) -> PopupMenuItem {
+    pub(crate) fn item(self) -> PopupMenuItem {
         let name = self.name.clone();
         PopupMenuItem::element(move |_, cx| self.face(cx)).accessibility_label(name)
     }

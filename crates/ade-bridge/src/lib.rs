@@ -72,7 +72,7 @@ use server::{Door, Incoming, Shared, is_there};
 use supervisor::{Ended, Kept, News, always_beats, keep_up};
 
 pub use address::Address;
-pub use asked::PLAN_TOOL;
+pub use asked::{COMMAND_IS_NOT_NAMED, PLAN_TOOL};
 pub use doorstep::Doorstep;
 pub use engine::DENIED;
 pub use error::BridgeError;
@@ -93,7 +93,7 @@ pub use speaker::{Speaker, Speakers};
 pub use status::{Cost, Model, StatusLine, Usage, Window};
 pub use supervisor::{Falls, Part};
 pub use tools::{Answering, Asked, CallError, Caller, TOOL_USE_HEADER, Tools, call};
-pub use transcript::{Entry, Tail, answer_before, was_told};
+pub use transcript::{Entry, GoalNews, Tail, answer_before, was_told};
 pub use trouble::{RAN_ANOTHER, RAN_UNASKED};
 
 const FALLBACK_SHELL: &str = "/bin/sh";

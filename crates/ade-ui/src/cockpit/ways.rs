@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, BusEvent, DiffStat, Folder, GroupState, QueueStep, QueueTaskId, QueuedTask,
-    SessionId, TaskSession, Variant, VariantGroup, VariantGroupId, title_of,
+    AgentStatus, BusEvent, DiffStat, Folder, GroupState, ProjectId, QueueStep, QueueTaskId,
+    QueuedTask, SessionId, TaskSession, Variant, VariantGroup, VariantGroupId, title_of,
 };
 
 #[derive(Debug, Default)]
@@ -36,6 +36,16 @@ pub fn lead(group: &VariantGroup) -> Option<&Variant> {
 pub fn none_worked(group: &VariantGroup) -> bool {
     let mut variants = group.variants.iter();
     group.is_over() && !variants.any(|variant| variant.course.step == QueueStep::Done)
+}
+
+pub fn goes_on_again(variant: &Variant, session: &TaskSession) -> bool {
+    let began = session.turn_started_at;
+    let is_later = began.is_some_and(|began| began > variant.course.since);
+    let is_at_work = matches!(
+        session.agent_status,
+        AgentStatus::Working | AgentStatus::NeedsYou
+    );
+    variant.course.step.is_over() && is_later && is_at_work
 }
 
 fn status_of(group: &VariantGroup, lead: &Variant) -> AgentStatus {
@@ -98,6 +108,12 @@ impl Ways {
         self.groups.iter().flat_map(|group| group.holds())
     }
 
+    pub(super) fn hold_in(&self, project: ProjectId) -> usize {
+        let groups = self.groups.iter();
+        let groups = groups.filter(|group| group.project_id == project && group.has_copies);
+        groups.map(|group| group.holds().count()).sum()
+    }
+
     pub(super) fn hears(&mut self, event: &BusEvent) -> bool {
         match event {
             BusEvent::Variants(group) => {
@@ -129,8 +145,23 @@ impl Ways {
     }
 
     fn face(group: &VariantGroup, sessions: &[Arc<TaskSession>]) -> Option<Arc<TaskSession>> {
-        let lead = lead(group)?;
-        let known = sessions.iter().find(|session| session.id == lead.session);
+        let session_of = |variant: &Variant| {
+            let mut sessions = sessions.iter();
+            sessions.find(|session| session.id == variant.session)
+        };
+        let status_again = |variant: &Variant| {
+            let session = session_of(variant)?;
+            goes_on_again(variant, session).then_some(session.agent_status)
+        };
+        let mut all = group.variants.iter();
+        let asks = all.find(|it| status_again(it) == Some(AgentStatus::NeedsYou));
+        let lead = asks.or_else(|| lead(group))?;
+        let known = session_of(lead);
+        let status = match (asks, group.variants.iter().find_map(status_again)) {
+            (Some(_), _) => AgentStatus::NeedsYou,
+            (None, Some(_)) => AgentStatus::Working,
+            (None, None) => status_of(group, lead),
+        };
         let mut face = match known {
             Some(known) => TaskSession::clone(known),
             None => TaskSession::new("", "", "")
@@ -140,7 +171,7 @@ impl Ways {
         let name = name_of(group);
         face.given_title = Some(name.clone());
         face.title = name;
-        face.agent_status = status_of(group, lead);
+        face.agent_status = status;
         (face.slot, face.branch, face.diff) = (None, None, DiffStat::default());
         (face.trouble, face.tasks) = (None, Vec::new());
         Some(Arc::new(face))
@@ -154,7 +185,7 @@ impl Ways {
 
 #[cfg(test)]
 mod tests {
-    use ade_core::{ProjectId, VariantDraft, VariantsDraft, time};
+    use ade_core::{VariantDraft, VariantsDraft, time};
 
     use super::*;
 

@@ -11,7 +11,7 @@ use gpui_kit::{
 use super::keys::{Acts, Keys, Spot};
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::fill;
-use crate::format::{age, is_now};
+use crate::format::age;
 use crate::motion::hover_fill;
 use crate::session_menu;
 use crate::sidebar::quiet_logo;
@@ -111,7 +111,7 @@ pub(super) fn last_place(
         }))
 }
 
-pub(super) fn when(session: &TaskSession, now: DateTime<Utc>) -> Option<SharedString> {
+pub(super) fn when(session: &TaskSession, now: DateTime<Utc>) -> SharedString {
     let works = HomeKey::of(session) == HomeKey::Working;
     let rests = session.agent_status != AgentStatus::NeedsYou;
     let since = match works {
@@ -119,7 +119,7 @@ pub(super) fn when(session: &TaskSession, now: DateTime<Utc>) -> Option<SharedSt
         false => session.rested_at.filter(|_| rests),
     };
     let since = since.unwrap_or(session.updated_at);
-    (!works || !is_now(since, now)).then(|| SharedString::from(age(since, now)))
+    age(since, now).into()
 }
 
 pub(super) fn clock(said: SharedString, cx: &App) -> AnyElement {

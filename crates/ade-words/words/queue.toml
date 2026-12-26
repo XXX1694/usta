@@ -429,13 +429,9 @@ ru = "Добавить в очередь"
 en = "Save"
 ru = "Сохранить"
 
-[close]
-en = "Close"
-ru = "Закрыть"
-
 [to_check]
-en = "Check"
-ru = "Проверить"
+en = "Verify with"
+ru = "Проверка"
 
 [checks_of_the_project]
 en = "The checks of the project"
@@ -446,8 +442,8 @@ en = "Your command"
 ru = "Своя команда"
 
 [no_check]
-en = "Nothing"
-ru = "Ничего"
+en = "No check"
+ru = "Без проверки"
 
 [to_start]
 en = "Start"
@@ -511,8 +507,8 @@ en = "Open it now"
 ru = "Открыть сейчас"
 
 [nothing_is_checked]
-en = "Nothing will be checked, and the result will say so."
-ru = "Проверять нечем, в итоге так и будет сказано."
+en = "Nobody checks the result, it is marked “not checked”."
+ru = "Результат никто не проверит, он будет помечен «не проверено»."
 
 [in_the_queue_now]
 en = "In the queue now"
@@ -563,8 +559,8 @@ ru = "{lasted}, около ${dollars}"
 
 [holds_a_secret]
 with = ["file"]
-en = "A commit holds {file}."
-ru = "В коммите лежит {file}."
+en = "A commit includes {file}: check it for passwords."
+ru = "В коммит попал {file}: проверьте, нет ли там паролей."
 
 [left_a_command]
 en = "A command of it still ran when it ended."

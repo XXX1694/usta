@@ -6,6 +6,7 @@ const ABOUT: &str = "remote control";
 const COMMAND: &str = "/remote-control";
 const SIDES: [char; 3] = ['│', '┃', '\u{a0}'];
 const BULLETS: [char; 8] = ['⎿', '●', '⏺', '•', '✗', '✘', '⚠', '·'];
+const GONE: &str = "Remote Control disconnected";
 const LONGEST: usize = 200;
 const CONSENT: [&str; 2] = ["Enable Remote Control", "Never mind"];
 const KEYS: [&str; 3] = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "apiKeyHelper"];
@@ -121,6 +122,11 @@ pub fn refusal(said: &str, turned_off_in: impl FnOnce() -> Option<PathBuf>) -> O
     })
 }
 
+pub fn has_left(said: &str) -> bool {
+    let last = said.rfind(COMMAND).map(|at| &said[at..]);
+    last.is_some_and(|said| squeezed(said).contains(&squeezed(GONE)))
+}
+
 pub fn asks_for_consent(said: &str) -> bool {
     let said = squeezed(said);
     CONSENT.iter().all(|word| said.contains(&squeezed(word)))
@@ -172,6 +178,17 @@ mod tests {
             Some(PhoneLack::TakenOver)
         );
         assert_eq!(lack(before), Some(PhoneLack::NoPlan));
+    }
+
+    #[test]
+    fn a_phone_has_left_only_when_the_last_command_says_so() {
+        let left = "❯ /remote-control\n  ⎿  Remote Control disconnected.\n";
+        assert!(has_left(left));
+        let back = format!("{left}❯ /remote-control\n  ⎿  /remote-control is active\n");
+        assert!(!has_left(&back));
+        let panel = format!("{left}❯ /remote-control\n  Disconnect this session\n");
+        assert!(!has_left(&panel), "the panel is open, nothing is pressed");
+        assert!(!has_left("❯ hello"));
     }
 
     #[test]

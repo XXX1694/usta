@@ -118,6 +118,11 @@ jobs:
       - name: Build the test
         run: cargo test -p ade-devices --test pointing_live --locked --no-run
 
+      - name: What is on a screen and what of it is private
+        run: |
+          cargo test -p ade-devices --lib --locked -- sketch private laid
+          cargo test -p ade-devices --test all --locked -- sketch android
+
       - name: An emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

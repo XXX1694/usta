@@ -2,8 +2,8 @@ use std::fs;
 use std::path::PathBuf;
 
 use ade_core::{
-    Folder, GroupState, Kept, QueueDo, QueueStep, Store, Variant, VariantGroup, VariantsDo,
-    WhyStays, time,
+    Folder, GroupState, Kept, QueueDo, QueueStep, Store, Variant, VariantGroup, VariantGroupId,
+    VariantsDo, WhyStays, time,
 };
 use chrono::TimeDelta;
 
@@ -12,35 +12,51 @@ use crate::yard::Yard;
 
 const DAYS: fn(i64) -> TimeDelta = TimeDelta::days;
 
-async fn asks(yard: &mut Yard, wants: VariantsDo) {
+pub async fn asks(yard: &mut Yard, wants: VariantsDo) {
     yard.asks(QueueDo::Variants(wants)).await;
 }
 
-fn others_are_kept(group: &VariantGroup) -> bool {
+pub fn others_are_kept(group: &VariantGroup) -> bool {
     group.is_decided() && group.others().all(|other| other.kept.is_some())
 }
 
-async fn decided(yard: &mut Yard, hints: &[&str], no: u8) -> VariantGroup {
+async fn judged(yard: &mut Yard, hints: &[&str]) -> VariantGroup {
     let draft = ways(yard, "Fix the total", hints);
     yard.tries(draft).await;
-    let ready = yard.until_ways("the judgement", is_judged).await;
-    let group = ready.id;
+    yard.until_ways("the judgement", is_judged).await
+}
+
+pub async fn takes(yard: &mut Yard, group: VariantGroupId, no: u8) -> VariantGroup {
     asks(yard, VariantsDo::Take { group, no }).await;
     yard.until_ways("the others to be kept", others_are_kept)
         .await
 }
 
-fn kept_of(group: &VariantGroup, no: u8) -> Kept {
+pub async fn decided(yard: &mut Yard, hints: &[&str], no: u8) -> VariantGroup {
+    let group = judged(yard, hints).await.id;
+    takes(yard, group, no).await
+}
+
+pub fn kept_of(group: &VariantGroup, no: u8) -> Kept {
     group.variant(no).unwrap().kept.clone().unwrap()
 }
 
-async fn days_later(yard: Yard, days: i64, change: impl Fn(&Yard)) -> Yard {
-    change(&yard);
+pub async fn stands_up_again(yard: Yard, change: impl Fn(&mut VariantGroup)) -> Yard {
     let shop = yard.shop.clone();
     drop(yard.window);
     let folder = yard.house.stops().await;
     let store = Store::open(&folder.path().join("usta.db")).unwrap();
     for mut group in store.variant_groups().unwrap() {
+        change(&mut group);
+        store.keep_variants(&group).unwrap();
+    }
+    drop(store);
+    Yard::over(folder, shop).await
+}
+
+pub async fn days_later(yard: Yard, days: i64, change: impl Fn(&Yard)) -> Yard {
+    change(&yard);
+    let passes = |group: &mut VariantGroup| {
         for variant in &mut group.variants {
             if let Some(kept) = &mut variant.kept {
                 kept.leaves_at -= DAYS(days);
@@ -49,17 +65,15 @@ async fn days_later(yard: Yard, days: i64, change: impl Fn(&Yard)) -> Yard {
                 *at -= DAYS(days);
             }
         }
-        store.keep_variants(&group).unwrap();
-    }
-    drop(store);
-    Yard::over(folder, shop).await
+    };
+    stands_up_again(yard, passes).await
 }
 
-fn is_gone(group: &VariantGroup) -> bool {
+pub fn is_gone(group: &VariantGroup) -> bool {
     matches!(group.variant(1).unwrap().folder, Folder::Gone(_))
 }
 
-fn folder(yard: &Yard, variant: &Variant) -> PathBuf {
+pub fn folder(yard: &Yard, variant: &Variant) -> PathBuf {
     folder_of(yard, variant.session)
 }
 
@@ -204,7 +218,9 @@ async fn a_program_left_in_a_copy_puts_it_off_by_a_day() {
 async fn thirty_days_after_it_left_nothing_of_a_variant_is_kept() {
     let mut yard = Yard::opens().await;
     let group = decided(&mut yard, &["one", "two"], 2).await;
-    let branch = kept_of(&group, 1).branch.unwrap();
+    let kept = kept_of(&group, 1);
+    assert!(kept.made_its_branch);
+    let branch = kept.branch.unwrap();
     let mut yard = days_later(yard, 8, |_| {}).await;
     yard.until_ways("the copy to leave", is_gone).await;
     let yard = days_later(yard, 31, |_| {}).await;

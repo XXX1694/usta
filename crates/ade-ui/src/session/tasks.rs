@@ -86,14 +86,14 @@ pub(super) fn checklist(
     };
     let ruled = div()
         .w_full()
-        .mt(space::S3)
+        .mt(space::S1)
         .h(layout::HAIRLINE)
         .bg(cx.theme().border);
     Some(
         v_flex()
             .w_full()
             .flex_none()
-            .pt(space::S2)
+            .py(space::S2)
             .child(sheet.row(Some(toggle), list))
             .child(sheet.row(None, ruled))
             .into_any_element(),

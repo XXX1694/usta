@@ -3,6 +3,7 @@ use std::sync::Arc;
 use ade_core::{AfterRule, Project, QueueDo, QueuedTask, Store, TaskAfter};
 use ade_ui::{ids, new_task};
 use gpui_kit::component::WindowExt as _;
+use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 use crate::support::keys::{bind, press};
@@ -73,6 +74,22 @@ fn writes_and_adds(stand: &Stand, text: &str, cx: &mut VisualTestContext) {
     cx.simulate_input(text);
     press(cx, "enter");
     wait_for_so_many(stand, many, cx);
+}
+
+#[gpui_kit::test]
+fn the_choices_of_the_agent_stand_in_one_line_as_in_a_new_session(cx: &mut TestAppContext) {
+    let (stand, cx) = paused_queue(cx);
+    opens_the_form(&stand, cx);
+    assert!(bounds(cx, ids::NEW_TASK_MODEL).is_none());
+    cx.update(|window, cx| window.click(ids::NEW_TASK_CHOICES, cx));
+    frame(cx);
+    for id in [
+        ids::NEW_TASK_MODEL,
+        ids::NEW_TASK_EFFORT,
+        ids::NEW_TASK_MODE,
+    ] {
+        assert!(bounds(cx, id).is_some(), "{id}");
+    }
 }
 
 #[gpui_kit::test]

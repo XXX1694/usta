@@ -7,12 +7,10 @@ use crate::shortcuts::{self, Command};
 use crate::{gallery, ids};
 
 const HOST: &str = "USTA_HOST";
-const GUESTS: &str = "USTA_GUESTS";
 const OFF: &str = "0";
 
 thread_local! {
     static IS_RELEASED: Cell<bool> = const { Cell::new(!cfg!(debug_assertions)) };
-    static IS_LENT: Cell<bool> = const { Cell::new(false) };
     static ALSO_SHUT: Cell<&'static [&'static str]> = const { Cell::new(&[]) };
 }
 
@@ -37,6 +35,7 @@ pub enum Part {
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
+const SHUT_IN_A_RELEASE: &[Part] = &[];
 
 pub struct Behind {
     pub actions: &'static [&'static str],
@@ -109,23 +108,8 @@ impl Part {
     ];
 
     pub fn is_open(self) -> bool {
-        match self {
-            Part::Before
-            | Part::Broke
-            | Part::OwnBase
-            | Part::Phone
-            | Part::Point
-            | Part::Rules
-            | Part::Schedule
-            | Part::SideTalk
-            | Part::Triage
-            | Part::Variants => !IS_RELEASED.get(),
-            Part::Code | Part::Collisions | Part::Fork | Part::Links | Part::Why => true,
-            Part::Acp => {
-                let is_lent = cfg!(test) || IS_LENT.get() || guests_are_asked_for();
-                is_lent && !IS_RELEASED.get() && agents_outlive_the_window()
-            }
-        }
+        let is_held_back = IS_RELEASED.get() && SHUT_IN_A_RELEASE.contains(&self);
+        !is_held_back && (self != Part::Acp || agents_outlive_the_window())
     }
 
     pub fn behind(self) -> Behind {
@@ -215,15 +199,6 @@ impl Part {
 pub(crate) fn agents_outlive_the_window() -> bool {
     static SHUT: OnceLock<bool> = OnceLock::new();
     !*SHUT.get_or_init(|| std::env::var_os(HOST).is_some_and(|value| value == OFF))
-}
-
-fn guests_are_asked_for() -> bool {
-    static ASKED: OnceLock<bool> = OnceLock::new();
-    *ASKED.get_or_init(|| std::env::var_os(GUESTS).is_some())
-}
-
-pub fn lends_the_guests() {
-    IS_LENT.set(true);
 }
 
 pub fn as_in_a_release<R>(look: impl FnOnce() -> R) -> R {
@@ -346,17 +321,8 @@ mod tests {
     fn a_release_opens_no_part_that_is_not_ready() {
         assert!(Part::ALL.into_iter().all(Part::is_open));
         as_in_a_release(|| {
-            let open: Vec<Part> = Part::ALL.into_iter().filter(|it| it.is_open()).collect();
-            let ready = [
-                Part::Code,
-                Part::Links,
-                Part::Fork,
-                Part::Collisions,
-                Part::Why,
-            ];
-            assert_eq!(open.len(), ready.len(), "{open:?}");
-            assert!(ready.into_iter().all(Part::is_open));
+            let shut: Vec<Part> = Part::ALL.into_iter().filter(|it| !it.is_open()).collect();
+            assert_eq!(shut, SHUT_IN_A_RELEASE);
         });
-        assert!(Part::Schedule.is_open(), "and only while it looks");
     }
 }

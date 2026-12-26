@@ -23,8 +23,8 @@ en = "This looks like a key. Take it out before you post."
 ru = "Похоже на ключ. Уберите его, прежде чем публиковать."
 
 [goes_with_it]
-en = "Goes with it"
-ru = "Уйдёт вместе с этим"
+en = "Sent along"
+ru = "Приложим к сообщению"
 
 [leave_out]
 with = ["what"]
