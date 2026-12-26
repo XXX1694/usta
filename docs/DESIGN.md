@@ -679,6 +679,11 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 
 ## Since 0.8.0
 
+- The heading of the sheet is the news of the PR (`sheet/news.rs`) for a failure, asked changes, a conflict, running checks and passed ones; its number goes into the line of facts. For every other state the heading names the PR and the foot keeps its line.
+- Turquoise in the sheet is the step that asks Claude to fix, as it is the one main thing to do there.
+- A window lower than 720 (`road::LOW_WINDOW`) lists the first four files and "4 more".
+- The order of victories in one turn: the merged PR, the goal, the checks that pass again.
+- Russian: a PR is «влит», not «слит».
 - The line at the foot of the tree also says where a carried file is now: «README.md is in lib now · Take back».
 - ⌘⌫ clears the filter while there is one.
 - A dispute has an amber dot, on the tab and in the line, and no button in turquoise: Usta does not know who is right. The block: `card`, the bar of the agent in turquoise, that of a lost save quiet, a caption, the lines, «Mine · From Claude · Both». After the first letter in the place «Mine» reads «Keep this». More than 24 lines are folded to 12.

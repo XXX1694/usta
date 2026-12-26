@@ -93,7 +93,7 @@ pub use speaker::{Speaker, Speakers};
 pub use status::{Cost, Model, StatusLine, Usage, Window};
 pub use supervisor::{Falls, Part};
 pub use tools::{Answering, Asked, CallError, Caller, TOOL_USE_HEADER, Tools, call};
-pub use transcript::{Entry, Tail, answer_before, was_told};
+pub use transcript::{Entry, GoalNews, Tail, answer_before, was_told};
 pub use trouble::{RAN_ANOTHER, RAN_UNASKED};
 
 const FALLBACK_SHELL: &str = "/bin/sh";

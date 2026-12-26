@@ -66,7 +66,10 @@ fn stands(shell: &Entity<Shell>, desk: &Desk, status: AgentStatus, cx: &mut Visu
 
 fn waits_for_a_message(cx: &mut VisualTestContext) -> bool {
     frame(cx);
-    cx.update(|window, _| window.find(ids::CHANGES_COMMIT).disabled() == Some(true))
+    cx.update(|window, _| {
+        let commit = window.try_find(ids::CHANGES_COMMIT);
+        commit.is_none_or(|commit| commit.disabled() == Some(true))
+    })
 }
 
 fn subject(desk: &Desk) -> String {

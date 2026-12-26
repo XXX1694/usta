@@ -49,12 +49,17 @@
 
 #### Sessions
 
+- When Claude Code says that a `/goal` is met, the chat says "Goal reached" with the time it took, and the wing opens once. A goal that ended at its own limit is no victory.
 - Two sessions that change the same lines are told on Home before the merge: "Pay" and "Profile" edit theme.dart, 2 places will collide. Open both side by side, or put a note into both message boxes; you send it. A file that another session edits too has a small sign in Changes.
 - Continue separately, in the menu of a message: a new session with the same conversation up to there, in the same folder or in a worktree of its own. The first one stays as it is.
 - An active goal has a way back to the files as they were before it.
 
 #### Changes and pull requests
 
+- The sheet of a PR says the news in its heading: "Check test failed", "maria asks for changes", "Checks passed". The line over the button is gone, and the button that asks Claude to fix is the main one.
+- Where nothing was committed, Changes says "Nothing to commit yet" and keeps Push in the dots.
+- While the agent works, the foot of Changes is one line. In a low window the list shows four files and how many are left, so the code gets the room.
+- "Give to Claude" became "Ask Claude to fix".
 - A click on a line of Changes tells why it is there: your message, what the agent said before the edit and the checks after it. Each of the three leads to its place in the chat. What came from a command, from you or from another session is told so.
 - Changes can stand by messages instead of files: each message with the lines it brought.
 - Let Claude fix the checks: a failed one goes to it with its log, up to three times, and you see which try it is. It stops by itself at the same error twice or when nothing was committed, and waits while you work in the session or your plan rests. The Mac stays awake while the checks run.

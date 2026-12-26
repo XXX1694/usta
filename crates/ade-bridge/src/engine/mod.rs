@@ -6,6 +6,7 @@ mod brief;
 mod crew;
 mod events;
 mod gates;
+mod goal;
 mod guests;
 mod hand_in;
 mod handover;
@@ -99,6 +100,7 @@ pub(crate) struct Live {
     real_root: Option<(PathBuf, PathBuf)>,
     step_over: Option<StepOver>,
     hooks_without_a_phone: u8,
+    verdict: goal::Verdict,
 }
 
 impl Live {
@@ -140,6 +142,7 @@ impl Live {
             real_root: None,
             step_over: None,
             hooks_without_a_phone: 0,
+            verdict: goal::Verdict::default(),
         }
     }
 

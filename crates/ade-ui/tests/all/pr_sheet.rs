@@ -127,8 +127,12 @@ fn the_log_goes_into_the_message_box_beside_my_words_and_only_once(cx: &mut Test
     frame(cx);
     cx.update(|window, _| {
         let gives = window.find(ids::CHANGES_PR);
-        assert_eq!(gives.label(), Some("Give to Claude"));
+        assert_eq!(gives.label(), Some("Ask Claude to fix"));
+        let heading = window.find_all(ids::CHANGES_REVIEW);
+        assert_eq!(heading.len(), 1, "the news is told once");
+        assert_eq!(heading[0].label(), Some("PR 42: test failed"));
     });
+    assert!(sheet(cx).contains("Check test failed"));
     click(ids::CHANGES_PR, cx);
     wait_until(cx, "the log to lie in the field", |cx| {
         !composer(&shell, &desk, cx).1.is_empty()
@@ -227,7 +231,7 @@ fn comments_name_who_is_outside_and_go_to_the_agent_as_quotes(cx: &mut TestAppCo
     assert!(!told.contains("Done already."));
     cx.update(|window, _| {
         let gives = window.find(ids::CHANGES_PR);
-        assert_eq!(gives.label(), Some("Give 2 comments"));
+        assert_eq!(gives.label(), Some("Ask Claude to fix 2 comments"));
     });
     click(ids::CHANGES_PR, cx);
     wait_until(cx, "the comments to lie in the field", |cx| {
