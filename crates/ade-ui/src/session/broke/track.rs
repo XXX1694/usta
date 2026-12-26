@@ -158,6 +158,7 @@ pub(super) fn track(
         view.places
             .stop(at, place)
             .keyboard_ring(cx)
+            .kept_by_keyboard()
             .rounded(radius::MD)
             .role(Role::Button)
             .aria_label(named)
