@@ -202,3 +202,42 @@ fn a_commit_of_another_session_is_not_called_ones_own(cx: &mut TestAppContext) {
     live_for(ANSWERED + GONE, cx);
     assert!(is_drawn(cx, "Committed"));
 }
+
+#[gpui_kit::test]
+fn three_leaving_files_stay_at_their_own_headers_without_overlapping(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let paths = ["src/a.txt", "src/b.txt", "src/c.txt"];
+    for path in paths {
+        desk.repo.write(path, &lines(4));
+    }
+    desk.wait_for(cx, "three files", |view| view.files.len() == 3);
+    live_for(GONE, cx);
+    let before: Vec<_> = paths
+        .iter()
+        .map(|path| bounds(cx, ids::changed_file_name(path)).unwrap())
+        .collect();
+    typed(ids::CHANGES_MESSAGE, "Three files", cx);
+    click(ids::CHANGES_COMMIT, cx);
+    desk.wait_for_git(cx);
+    desk.wait_for(cx, "the commit", |view| view.files.is_empty());
+    frame(cx);
+    live_for(ANSWERED, cx);
+    frame(cx);
+    let leaving: Vec<_> = paths
+        .iter()
+        .map(|path| bounds(cx, ids::leaving_file(path)).unwrap())
+        .collect();
+    for at in 0..leaving.len() {
+        assert!(
+            (leaving[at].top() - before[at].top()).abs() <= px(2.),
+            "{}: {:?} vs {:?}",
+            paths[at],
+            leaving[at],
+            before[at]
+        );
+    }
+    for pair in leaving.windows(2) {
+        assert!(pair[0].bottom() <= pair[1].top(), "{pair:?}");
+    }
+}
