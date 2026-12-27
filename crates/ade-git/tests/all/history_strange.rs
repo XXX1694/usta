@@ -1,10 +1,11 @@
 use std::ffi::OsStr;
 use std::fs;
 use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
 
 use crate::support::log::read;
-use crate::support::{Repo, git, plain_git};
-use ade_git::{ChangeKind, commit_detail, find_commit};
+use crate::support::{Repo, git, lines, plain_git};
+use ade_git::{ChangeKind, FileDiff, GitError, commit_detail, find_commit};
 
 const PRIVET: &[u8] = b"\xcf\xf0\xe8\xe2\xe5\xf2";
 const MIR: &[u8] = b"\xec\xe8\xf0";
@@ -44,12 +45,7 @@ fn a_commit_in_another_alphabet_reads_as_it_was_written() {
     assert_eq!(ours.commit(1).unwrap().author.as_ref(), "Usta");
 }
 
-#[test]
-fn a_file_that_is_not_on_this_mac_is_named_and_the_others_are_shown() {
-    let repo = Repo::with_origin();
-    repo.write("here.txt", "one\n");
-    repo.write("away.txt", "far\n");
-    repo.commit_all("two files");
+fn partial_copy_of(repo: &Repo) -> PathBuf {
     repo.git(&["push", "--quiet"]);
     let origin = repo.base.join("origin.git");
     git(&origin, &["config", "uploadpack.allowFilter", "true"]);
@@ -66,20 +62,72 @@ fn a_file_that_is_not_on_this_mac_is_named_and_the_others_are_shown() {
             partial.to_str().unwrap(),
         ],
     );
+    partial
+}
+
+fn files_of_the_newest(root: &Path) -> Vec<(String, ChangeKind, bool, u32)> {
+    let id = find_commit(root, "HEAD").unwrap();
+    let told = commit_detail(root, id).unwrap();
+    let named = |file: &FileDiff| (file.path.clone(), file.kind, file.not_here, file.added);
+    told.files.iter().map(named).collect()
+}
+
+#[test]
+fn a_file_that_is_not_on_this_mac_is_named_and_the_others_are_shown() {
+    let repo = Repo::with_origin();
+    repo.write("here.txt", "one\n");
+    repo.write("away.txt", "far\n");
+    repo.commit_all("two files");
+    let partial = partial_copy_of(&repo);
     let here = git(&repo.root, &["rev-parse", "HEAD:here.txt"]);
     git(&partial, &["cat-file", "-p", &here]);
-    let id = find_commit(&partial, "HEAD").unwrap();
-    let told = commit_detail(&partial, id).unwrap();
-    let files: Vec<(&str, ChangeKind, bool, u32)> = told
-        .files
-        .iter()
-        .map(|file| (file.path.as_str(), file.kind, file.not_here, file.added))
-        .collect();
     assert_eq!(
-        files,
+        files_of_the_newest(&partial),
         [
-            ("away.txt", ChangeKind::Added, true, 0),
-            ("here.txt", ChangeKind::Added, false, 1),
+            ("away.txt".to_owned(), ChangeKind::Added, true, 0),
+            ("here.txt".to_owned(), ChangeKind::Added, false, 1),
         ]
     );
+}
+
+#[test]
+fn a_move_is_still_a_move_where_the_moved_text_cannot_be_read() {
+    let repo = Repo::with_origin();
+    repo.write("still.txt", &lines(40));
+    repo.write("edited.txt", &lines(60));
+    repo.commit_all("two files");
+    repo.git(&["mv", "still.txt", "moved.txt"]);
+    repo.git(&["mv", "edited.txt", "rewritten.txt"]);
+    repo.write("rewritten.txt", &lines(61));
+    repo.commit_all("both move, one changes");
+    let partial = partial_copy_of(&repo);
+    let found = files_of_the_newest(&partial);
+    let kinds: Vec<(&str, ChangeKind)> = found
+        .iter()
+        .map(|(path, kind, ..)| (path.as_str(), *kind))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            ("edited.txt", ChangeKind::Deleted),
+            ("moved.txt", ChangeKind::Renamed),
+            ("rewritten.txt", ChangeKind::Added),
+        ]
+    );
+    assert!(found.iter().all(|(_, _, not_here, _)| *not_here));
+}
+
+#[test]
+fn a_lost_object_of_a_whole_repository_is_a_fault_and_not_a_download() {
+    let repo = Repo::new();
+    repo.write("kept.txt", "kept\n");
+    repo.commit_all("one file");
+    let blob = repo.git(&["rev-parse", "HEAD:kept.txt"]);
+    let (folder, file) = blob.split_at(2);
+    fs::remove_file(repo.path(".git/objects").join(folder).join(file)).unwrap();
+    let id = find_commit(&repo.root, "HEAD").unwrap();
+    assert!(matches!(
+        commit_detail(&repo.root, id),
+        Err(GitError::Read(_))
+    ));
 }

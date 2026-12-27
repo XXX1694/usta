@@ -187,8 +187,10 @@ pub(crate) fn stored(
     if !mode.is_blob_or_symlink() {
         return Ok(Side::Missing);
     }
-    let Some(header) = repo.try_find_header(id)? else {
-        return Ok(Side::NotHere);
+    let header = match repo.try_find_header(id)? {
+        Some(header) => header,
+        None if repo::is_partial(repo) => return Ok(Side::NotHere),
+        None => repo.find_header(id)?,
     };
     if header.size() > LARGEST {
         return Ok(Side::TooLarge);
