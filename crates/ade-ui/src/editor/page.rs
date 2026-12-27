@@ -320,9 +320,17 @@ impl CodePage {
             let Ok(Ok(Some(paths))) = chosen.await else {
                 return;
             };
+            let files = cx
+                .background_spawn(async move {
+                    paths
+                        .into_iter()
+                        .filter(|path| !path.is_dir())
+                        .collect::<Vec<_>>()
+                })
+                .await;
             let opens = |window: &mut Window, cx: &mut App| {
                 page.update(cx, |page, cx| {
-                    for path in &paths {
+                    for path in &files {
                         page.open(path, How::ToStay, window, cx);
                     }
                 })

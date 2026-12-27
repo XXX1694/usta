@@ -5,6 +5,7 @@ use ade_git::Side;
 use ade_ui::cockpit::GitAction;
 use ade_ui::editor::document::Stage;
 use ade_ui::editor::page::CodePage;
+use ade_ui::editor::reasons::Reason;
 use ade_ui::{Shell, ids, shortcuts};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
@@ -290,4 +291,54 @@ fn a_merge_that_would_mix_with_work_nobody_committed_does_not_begin(cx: &mut Tes
     assert_eq!(bench.desk.repo.read(FILE), "not committed\n");
     assert_eq!(bench.left(), Vec::<String>::new());
     assert_eq!(bench.stage(), None);
+}
+
+#[gpui_kit::test]
+fn open_file_during_a_merge_ignores_a_folder(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let mut bench = two_branches(&shell, cx);
+    bench.cx.executor().allow_parking();
+    bench.acts(GitAction::MergeHere("theirs".to_owned()));
+    bench
+        .desk
+        .wait_for(bench.cx, "the merge", |view| view.merging.is_some());
+    let root = bench.desk.repo.root.clone();
+    let file = root.join(FILE);
+    let page = bench.page.clone();
+
+    page.update_in(bench.cx, |page, window, cx| {
+        page.asks_for_a_file(window, cx);
+    });
+    assert!(bench.cx.did_prompt_for_paths());
+    let only_root = root.clone();
+    bench
+        .cx
+        .simulate_path_prompt_response(move |_| Some(vec![only_root]));
+    for _ in 0..4 {
+        frame(bench.cx);
+    }
+    let has_root = page.read_with(bench.cx, |page, _| {
+        page.desk().tabs().iter().any(|tab| tab.path == root)
+    });
+    assert!(!has_root);
+
+    page.update_in(bench.cx, |page, window, cx| {
+        page.asks_for_a_file(window, cx);
+    });
+    assert!(bench.cx.did_prompt_for_paths());
+    let both = vec![root.clone(), file.clone()];
+    bench.cx.simulate_path_prompt_response(move |_| Some(both));
+    wait_until(bench.cx, "the file tab only", |cx| {
+        page.read_with(cx, |page, _| page.path_in_front() == Some(file.as_path()))
+    });
+    frame(bench.cx);
+    let (has_root, has_not_text) = page.read_with(bench.cx, |page, cx| {
+        let has_root = page.desk().tabs().iter().any(|tab| tab.path == root);
+        let has_not_text = page
+            .front()
+            .is_some_and(|front| front.read(cx).reasons().contains(&Reason::NotText));
+        (has_root, has_not_text)
+    });
+    assert!(!has_root);
+    assert!(!has_not_text);
 }
