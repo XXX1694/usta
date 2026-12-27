@@ -5,7 +5,7 @@ When one agent sends others, a tab shows who called whom, what each does, for ho
 ## Sub-features
 
 - `team-tab`: a tab that comes with the first helpers.
-- `team-member`: a click opens the task, steps, report and files of one agent.
+- `team-member`: a click opens the task, steps, report and files of one agent. One that failed says there why it fell and what comes next; when nobody leads it any more, `Ask to start again` writes a request for the main agent into the message box and sends nothing.
 - `team-answer`: answers a request of a helper beside the list.
 - `team-score`: the whole window as bars over time.
 - `team-past`: pulling the line back shows how the work went.
@@ -27,6 +27,7 @@ Preconditions:
 Steps:
 
 - **Open one.** In `team`, `key cmd-shift-t`, `key down`, `key enter`. The page of the member opens.
+- **One that failed.** In `team`, `next 4`, open the agent with the cross. While the main agent works the page says that it decides; `Ask to start again` comes when its turn has ended.
 - **Whole window.** Play `scripts/shots/score.txt`. The bars of all agents stand on one scale.
 - **Back in time.** Play `scripts/shots/score-past.txt`. `key left` moves the line, `key escape` returns to now.
 
