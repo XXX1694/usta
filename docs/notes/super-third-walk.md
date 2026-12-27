@@ -26,6 +26,7 @@
 - Words new: `fault::one_only_answered`, `fault::some_only_answered`, `fault::free_worktrees` (en, ru, kk; Kazakh by the agent, Б-12).
 - An edit that was taken back is known from the record of edits (`sharing/edits.rs`): it was loose, and its file became clean with no commit after it (`went_at`). A session is told as holding no change only when its last turn edited, git shows nothing of it, and every edit it made went this way. A session whose work was committed or merged is not touched by this rule.
 - Not healed, the second half of that place: after a restart `Answered, no files changed` reads `Finished`. The line is worded from the last turn, and the conversation of a session that is not open is not read after a restart, so the turn is unknown (`Files::Unknown`) and the words fall to `Finished`. Git alone cannot say it: a session whose work was merged is as clean as one that only answered. It needs either the last turn kept with the session, or the conversations of the listed sessions read at the start. Left in the backlog.
+- Left of Б-41, kept in `docs/backlog/next.md`: the words after a restart; the line of work without the pointer (not begun: it needs words that stand on the line, and the look of the window is studied apart this night); whether the queue honours the limit of the project; a second look at `Working` with a clock that goes.
 
 ## Design
 
