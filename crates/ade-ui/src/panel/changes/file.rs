@@ -16,7 +16,7 @@ use super::shelf::Drawn;
 use crate::choice::menu_of;
 use crate::closed::Part;
 use crate::cockpit::{Cockpit, GitAction};
-use crate::code::{HunkPlace, Numbering, code_column, gutter, quiet_line};
+use crate::code::{HunkPlace, Numbering, Opens, code_column, gutter, quiet_line};
 use crate::fill;
 use crate::ids;
 use crate::panel::Panel;
@@ -236,6 +236,7 @@ fn hunks(
             hunk,
             place: drawn.place(),
             lang,
+            opens: Opens::of(lang, &hunk.lines),
             gutter,
             numbering,
         };

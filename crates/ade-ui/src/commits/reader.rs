@@ -15,7 +15,9 @@ use gpui_kit::{
 use super::acts;
 use super::chronicle::Chronicle;
 use super::words;
-use crate::code::{HunkPlace, Numbering, code_column, diff_cell, gutter, quiet_line, source_text};
+use crate::code::{
+    HunkPlace, Numbering, Opens, code_column, diff_cell, gutter, quiet_line, source_text_after,
+};
 use crate::column_head::{self, Rule};
 use crate::fault::Notice;
 use crate::panel::changes::{file_place, hidden_lines, side_of, story, sunk};
@@ -302,11 +304,12 @@ fn hunks(file: &FileDiff, cx: &App) -> Div {
         };
         let title = place.title().unwrap_or_default();
         shown_to = hunk.lines.iter().rev().find_map(|line| line.new_line);
+        let opens = Opens::of(lang, &hunk.lines);
         body = body
             .child(quiet_line(title, code_column(Some(gutter)), cx))
             .children(hunk.lines[..shown].iter().map(|line| {
                 let number = numbering.number(line.old_line, line.new_line);
-                let text = source_text(&line.text, lang, cx);
+                let text = source_text_after(&line.text, lang, opens.before(line), cx);
                 diff_cell(side_of(line.kind), number, Some(gutter), text, cx)
                     .border_color(transparent_black())
                     .w_full()

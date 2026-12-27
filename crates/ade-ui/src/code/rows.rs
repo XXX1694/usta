@@ -9,10 +9,10 @@ use gpui_kit::{
 };
 
 use super::text::Margin;
-use super::{CodeText, quiet_text, source_text};
+use super::{CodeText, quiet_text, source_text, source_text_after};
 use crate::detail::{DetailLine, LineTone};
 use crate::fill;
-use crate::syntax::Lang;
+use crate::syntax::{Lang, Version, Versions};
 use crate::theme::layout;
 use crate::tokens::{Type, radius, size, space};
 
@@ -169,6 +169,14 @@ fn side_of(line: &DetailLine) -> Side {
     }
 }
 
+fn version_of(line: &DetailLine) -> Version {
+    match side_of(line) {
+        Side::Same => Version::Both,
+        Side::Added => Version::New,
+        Side::Removed => Version::Old,
+    }
+}
+
 fn without_sign(line: &DetailLine) -> &str {
     let signs: &[char] = match line.tone {
         LineTone::Added => &['+'],
@@ -186,24 +194,30 @@ pub fn code_rows(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Vec<Div>
     let signed = numbered || lines.iter().any(|line| side_of(line) != Side::Same);
     let width = numbered.then(|| gutter(lines.iter().map(number)));
     let mut shown_to = None;
+    let mut versions = Versions::default();
     lines
         .iter()
         .filter_map(|line| {
             if let Some(place) =
                 HunkPlace::read(&line.text, shown_to).filter(|_| line.tone == LineTone::Quiet)
             {
+                versions = Versions::default();
                 return place
                     .title()
                     .map(|title| quiet_line(title, code_column(width), cx).pr(space::S3));
             }
             shown_to = line.new.or(shown_to);
+            let mut after = |text: &str| {
+                let open = lang.map(|lang| versions.enters(lang, version_of(line), text));
+                source_text_after(text, lang, open.unwrap_or_default(), cx)
+            };
             Some(match (line.tone, signed) {
                 (LineTone::Quiet, _) => {
                     plain_row(quiet_text(&line.text, cx)).text_color(cx.theme().muted_foreground)
                 }
-                (_, false) => plain_row(source_text(&line.text, lang, cx)),
+                (_, false) => plain_row(after(&line.text)),
                 (_, true) => {
-                    let text = source_text(without_sign(line), lang, cx);
+                    let text = after(without_sign(line));
                     diff_cell(side_of(line), number(line), width, text, cx).w_full()
                 }
             })

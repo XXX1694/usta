@@ -1,3 +1,4 @@
+mod opens;
 mod rows;
 mod text;
 mod wrap;
@@ -14,6 +15,7 @@ use ade_core::{TraceEvent, TracePayload};
 use gpui_kit::base::text::CodeBlock;
 use gpui_kit::{App, HighlightStyle, Hsla, SharedString};
 
+pub use self::opens::Opens;
 pub use self::rows::{
     HunkPlace, Lead, Numbering, Side, code_block, code_column, code_rows, diff_cell, gutter,
     output_block, quiet_line,
@@ -21,7 +23,7 @@ pub use self::rows::{
 pub use self::text::CodeText;
 use self::text::Highlights;
 use crate::look::{ActiveLook as _, Code, Look};
-use crate::syntax::{Lang, Lexer, Spans, Token, highlight};
+use crate::syntax::{Lang, Lexer, Open, Spans, Token, highlight};
 
 const PAINT_CACHE: usize = 4_096;
 
@@ -58,7 +60,11 @@ fn style(token: Token, code: &Code) -> HighlightStyle {
 }
 
 fn line_spans(lang: Option<Lang>, text: &str) -> Spans {
-    lang.map(|lang| Lexer::new(lang).line(text))
+    spans_after(lang, Open::Nothing, text)
+}
+
+fn spans_after(lang: Option<Lang>, open: Open, text: &str) -> Spans {
+    lang.map(|lang| Lexer::after(lang, open).line(text))
         .unwrap_or_default()
 }
 
@@ -131,7 +137,13 @@ fn painted(
 }
 
 pub fn source_text(source: &str, lang: Option<Lang>, cx: &App) -> CodeText {
-    painted(lang, source, cx.look(), |text| line_spans(lang, text))
+    source_text_after(source, lang, Open::Nothing, cx)
+}
+
+pub fn source_text_after(source: &str, lang: Option<Lang>, open: Open, cx: &App) -> CodeText {
+    painted((lang, open), source, cx.look(), |text| {
+        spans_after(lang, open, text)
+    })
 }
 
 fn quiet_text(source: &str, cx: &App) -> CodeText {

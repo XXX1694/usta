@@ -6,7 +6,7 @@ use gpui_kit::{AnyElement, Context, Div, Pixels, Stateful, TestSupportExt, div};
 
 use super::comment::{comment_box, targeted};
 use super::walk::Stop;
-use crate::code::{Numbering, Side, diff_cell, source_text};
+use crate::code::{Numbering, Opens, Side, diff_cell, source_text_after};
 use crate::fill;
 use crate::ids;
 use crate::panel::Panel;
@@ -71,13 +71,15 @@ pub(super) struct Shown<'a> {
     pub(super) hunk: &'a Hunk,
     pub(super) place: usize,
     pub(super) lang: Option<Lang>,
+    pub(super) opens: Opens,
     pub(super) gutter: Pixels,
     pub(super) numbering: Numbering,
 }
 
 impl Shown<'_> {
     fn cell(&self, line: &DiffLine, number: Option<u32>, cx: &Context<Panel>) -> Div {
-        let text = source_text(&line.text, self.lang, cx);
+        let open = self.opens.before(line);
+        let text = source_text_after(&line.text, self.lang, open, cx);
         diff_cell(side_of(line.kind), number, Some(self.gutter), text, cx)
     }
 
