@@ -19,18 +19,23 @@ impl SessionView {
         sheet: Sheet,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let (taking, base) = self.cockpit.read(cx).taking_of(session.id)?;
-        let (told, may_take) = taking.told(|| say::taking::lags(base))?;
+        let cockpit = self.cockpit.read(cx);
+        if cockpit.is_told_at_the_foot(session.id) {
+            return None;
+        }
+        let (taking, base) = cockpit.taking_of(session.id)?;
+        let (told, offer) = taking.told(|| say::taking::lags(base))?;
         let (told, id) = (SharedString::from(told), session.id);
         let theme = cx.theme();
         let (ink, quiet) = (theme.foreground, theme.muted_foreground);
-        let take = may_take.then(|| {
+        let take = offer.map(|offer| {
             Button::new(ids::SESSION_TAKE)
-                .label(say::taking::take())
+                .label(offer.label())
                 .word(ink, cx)
                 .on_click(cx.listener(move |view, _, _, cx| {
-                    view.cockpit
-                        .update(cx, |cockpit, cx| cockpit.takes_into_the_project(id, cx));
+                    view.cockpit.update(cx, |cockpit, cx| {
+                        cockpit.takes_into_the_project(id, offer, cx)
+                    });
                 }))
         });
         let line = h_flex()

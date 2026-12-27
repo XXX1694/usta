@@ -17,17 +17,17 @@ pub(super) fn brings_it_in(
     cx: &Context<Panel>,
 ) -> Option<impl IntoElement + use<>> {
     let (taking, _) = panel.cockpit.read(cx).taking_of(session)?;
-    let (told, may_take) = taking.told(|| say::taking::still_old().to_owned())?;
+    let (told, offer) = taking.told(|| say::taking::still_old().to_owned())?;
     let told = SharedString::from(told);
-    let take = may_take.then(|| {
+    let take = offer.map(|offer| {
         Button::new(ids::CHANGES_TAKE)
-            .label(say::taking::take())
+            .label(offer.label())
             .word(cx.theme().foreground, cx)
             .flex_none()
             .mr(-press::PAD)
             .on_click(cx.listener(move |panel, _, _, cx| {
                 panel.cockpit.update(cx, |cockpit, cx| {
-                    cockpit.takes_into_the_project(session, cx)
+                    cockpit.takes_into_the_project(session, offer, cx)
                 });
             }))
     });

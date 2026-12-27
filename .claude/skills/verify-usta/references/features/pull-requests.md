@@ -17,7 +17,7 @@ From the form to the merge without leaving Changes: checks, their logs, comments
 - `pr-gitlab`: merge requests of GitLab.
 - `pr-way-in`: without a sign-in or without `gh` leads in with one button.
 - `pr-take-along`: the question before a merge names open comments and commits that are only here, and `Add to the PR` takes them along.
-- `pr-taken-in`: after a merge the chat, and the foot of Changes under `Merged`, say that the project folder still has the old files, `Bring into the project` steps it forward (`id:session-take`, `id:changes-take`); loose files, own commits, another branch, or a file of yours that git ignores or was told not to see are told as the reason, the last two by name, and nothing is touched.
+- `pr-taken-in`: after a merge the foot of Changes under `Merged`, or the chat when that foot is not in sight, says that the project folder still has the old files, `Bring into the project` steps it forward (`id:session-take`, `id:changes-take`); loose files, another branch, or a file of yours that git ignores or was told not to see are told as the reason, the last two by name, and nothing is touched. Own commits in the folder are told as `Not brought in: the project folder has N commits of yours`, and the same button then reads `Merge`: it joins them with what was merged, or names the file both change and leaves the folder as it was.
 
 ## How to get to it (user POV)
 

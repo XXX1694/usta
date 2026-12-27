@@ -6,6 +6,7 @@ use gix::Repository;
 use crate::error::GitError;
 use crate::halfway::halfway;
 use crate::hidden;
+use crate::join::{Joined, join};
 use crate::limit::Limit;
 use crate::remote::origin;
 use crate::repo;
@@ -24,6 +25,7 @@ pub enum InTheWay {
     OwnCommits(u32),
     OwnFiles(Vec<String>),
     OwnEdits(Vec<String>),
+    BothChange(Vec<String>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -126,6 +128,27 @@ pub fn take_in(root: &Path, base: &str) -> Result<TakenIn, GitError> {
         Some(stands) => Ok(TakenIn::Not(stands)),
         None => steps_forward(&root, &comes, missing),
     }
+}
+
+pub fn join_in(root: &Path, base: &str) -> Result<TakenIn, GitError> {
+    let repo = repo::open(root)?;
+    let missing = missing(&repo, base)?;
+    match in_the_way(&repo, base)? {
+        Some(InTheWay::OwnCommits(_)) | None => {}
+        Some(stands) => return Ok(TakenIn::Not(stands)),
+    }
+    if missing == 0 {
+        return Ok(TakenIn::Nothing);
+    }
+    let (root, comes) = (repo::root(&repo)?, theirs(base));
+    let stands = match join(&root, &[], &comes, &Limit::of(STEP_LIMIT)) {
+        Ok(Joined::Whole) => return Ok(TakenIn::Commits(missing)),
+        Ok(Joined::Conflicts(files)) => InTheWay::BothChange(files),
+        Err(GitError::InTheWay(files)) => InTheWay::OwnFiles(files),
+        Err(GitError::EditsInTheWay(files)) => InTheWay::OwnEdits(files),
+        Err(error) => return Err(error),
+    };
+    Ok(TakenIn::Not(stands))
 }
 
 #[cfg(test)]

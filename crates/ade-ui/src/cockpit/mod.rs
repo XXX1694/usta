@@ -155,7 +155,7 @@ pub(crate) use stand_in::{pretended, pretended_merge};
 pub use start::Link;
 pub(crate) use state::own_words::is_said_by_usta;
 pub use state::{Change, CockpitState, rests};
-pub use taking::Taking;
+pub use taking::{Offer, Taking};
 pub(crate) use teams::Awaited;
 pub use trouble::Trouble;
 pub(crate) use unsaved::{ToSave, unsaved_told};

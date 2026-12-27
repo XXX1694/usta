@@ -121,7 +121,7 @@ pub use snapshot::{
     is_repository, snapshot, tip,
 };
 pub use staged::{ToCommit, to_commit};
-pub use take_in::{InTheWay, TakenIn, lags_behind, take_in};
+pub use take_in::{InTheWay, TakenIn, join_in, lags_behind, take_in};
 pub use taken_out::TakenOut;
 pub use trust::{
     FolderCommand, forget_trust, keep_trust_in, may_run_git, trust, trusted_folders,

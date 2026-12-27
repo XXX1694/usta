@@ -7,7 +7,29 @@ use ade_git::{GitError, InTheWay, TakenIn};
 use ade_words as say;
 use gpui_kit::{AppContext as _, Context};
 
-use super::Cockpit;
+use super::{Cockpit, PanelTab};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Offer {
+    Take,
+    Join,
+}
+
+impl Offer {
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Offer::Take => say::taking::take(),
+            Offer::Join => say::taking::join(),
+        }
+    }
+
+    fn after(why: &InTheWay) -> Offer {
+        match why {
+            InTheWay::OwnCommits(_) | InTheWay::BothChange(_) => Offer::Join,
+            _ => Offer::Take,
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Taking {
@@ -16,16 +38,16 @@ pub enum Taking {
     Lags,
     Takes,
     Came(u32),
-    Stays(String),
+    Stays(String, Offer),
 }
 
 impl Taking {
-    pub(crate) fn told(&self, lags: impl FnOnce() -> String) -> Option<(String, bool)> {
+    pub(crate) fn told(&self, lags: impl FnOnce() -> String) -> Option<(String, Option<Offer>)> {
         Some(match self {
-            Taking::Lags => (lags(), true),
-            Taking::Takes => (say::taking::is_taking().to_owned(), false),
-            Taking::Came(commits) => (say::taking::came(*commits as usize), false),
-            Taking::Stays(why) => (why.clone(), true),
+            Taking::Lags => (lags(), Some(Offer::Take)),
+            Taking::Takes => (say::taking::is_taking().to_owned(), None),
+            Taking::Came(commits) => (say::taking::came(*commits as usize), None),
+            Taking::Stays(why, offer) => (why.clone(), Some(*offer)),
             Taking::Looks | Taking::Level => return None,
         })
     }
@@ -56,6 +78,7 @@ fn told(why: InTheWay) -> String {
         InTheWay::OwnCommits(commits) => say::taking::own_commits(commits as usize),
         InTheWay::OwnFiles(files) => told_of(&files, |file| say::taking::own_file(file)),
         InTheWay::OwnEdits(files) => told_of(&files, |file| say::taking::own_edit(file)),
+        InTheWay::BothChange(files) => told_of(&files, |file| say::taking::both_change(file)),
     }
 }
 
@@ -63,10 +86,13 @@ fn after(taken: Result<TakenIn, GitError>) -> Taking {
     match taken {
         Ok(TakenIn::Nothing) => Taking::Level,
         Ok(TakenIn::Commits(commits)) => Taking::Came(commits),
-        Ok(TakenIn::Not(why)) => Taking::Stays(told(why)),
+        Ok(TakenIn::Not(why)) => {
+            let offer = Offer::after(&why);
+            Taking::Stays(told(why), offer)
+        }
         Err(error) => {
             tracing::warn!(kind = %error.in_short(), "what was merged did not come");
-            Taking::Stays(say::taking::did_not().to_owned())
+            Taking::Stays(say::taking::did_not().to_owned(), Offer::Take)
         }
     }
 }
@@ -128,7 +154,18 @@ impl Cockpit {
         self.takings.0.insert(session, (number, Taking::Lags));
     }
 
-    pub fn takes_into_the_project(&mut self, session: SessionId, cx: &mut Context<Self>) {
+    pub(crate) fn is_told_at_the_foot(&self, session: SessionId) -> bool {
+        self.panel_in_view()
+            && self.panel_tab() == PanelTab::Changes
+            && self.panel_session_in_sight() == Some(session)
+    }
+
+    pub fn takes_into_the_project(
+        &mut self,
+        session: SessionId,
+        offer: Offer,
+        cx: &mut Context<Self>,
+    ) {
         let Some(Merged { number, base, root }) = self.merged_by(session) else {
             return;
         };
@@ -139,7 +176,12 @@ impl Cockpit {
         self.takings.0.insert(session, (number, Taking::Takes));
         cx.notify();
         let folder = root.clone();
-        let taken = cx.background_spawn(async move { ade_git::take_in(&folder, &base) });
+        let taken = cx.background_spawn(async move {
+            match offer {
+                Offer::Take => ade_git::take_in(&folder, &base),
+                Offer::Join => ade_git::join_in(&folder, &base),
+            }
+        });
         cx.spawn(async move |this, cx| {
             let stands = after(taken.await);
             this.update(cx, |this, cx| {
@@ -164,7 +206,7 @@ mod tests {
         let _english = here(Tongue::English);
         let files = |names: &[&str]| names.iter().map(|&name| name.to_owned()).collect();
         let stays = |why| match after(Ok(TakenIn::Not(why))) {
-            Taking::Stays(told) => told,
+            Taking::Stays(told, Offer::Take) => told,
             other => panic!("{other:?}"),
         };
         assert_eq!(
