@@ -9,7 +9,7 @@
 - Completed the principles table in `usta-work/references/principles.md` so every pstack principle has a short Usta rule, including Build the Lever, idempotent operations, migrate-then-delete, outcome-oriented execution, redesign from first principles, attack the premise, stronger prototype comparison, reader load, and separate-before-serialize.
 - Added `overnight-usta` with goal, checkable done predicate, isolated worktree, permissions, stop hatch, and a decision-log template plus `scripts/log-decision.sh`.
 - Wired `scripts/no-comments.sh` and `scripts/crate-arrows.sh` into `scripts/check.sh` lint; updated the rule → check table and discoverability in `AGENTS.md` / `CLAUDE.md`.
-- Made both lint scripts fail closed and portable for macos-26: `no-comments` uses `find`/`grep` (no `rg`), `crate-arrows` parses manifests with Python 3 line scanning (no `tomllib`, works on 3.9+).
+- Made both lint scripts fail closed and portable for macos-26: `no-comments` uses `find`/`grep` (no `rg`), `crate-arrows` reads `cargo metadata --no-deps --offline` (catches table-form and target deps; no `tomllib`).
 - Pointed critical-machine proof at the existing exhaustive gatekeeper tests in `ade-mcp`; no TLA+ or Lean model added (large refactor for little gain on this pass).
 - Did not edit the backlog or product crates beyond scripts and agent docs.
 

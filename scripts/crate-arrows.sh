@@ -4,80 +4,79 @@ here="$(dirname "$0")" || exit 1
 root="$(cd "$here/.." && pwd)" || exit 1
 cd "$root" || exit 1
 
+command -v cargo >/dev/null 2>&1 || {
+  echo "crate-arrows: cargo is required" >&2
+  exit 1
+}
 command -v python3 >/dev/null 2>&1 || {
   echo "crate-arrows: python3 is required" >&2
   exit 1
 }
 
-python3 - "$root" <<'PY'
-import re
+meta="$(mktemp)" || exit 1
+err="$(mktemp)" || {
+  rm -f "$meta"
+  exit 1
+}
+trap 'rm -f "$meta" "$err"' EXIT
+
+set +e
+cargo metadata --no-deps --offline --format-version 1 --manifest-path "$root/Cargo.toml" > "$meta" 2>"$err"
+code=$?
+set -e
+if [ "$code" -ne 0 ]; then
+  echo "crate-arrows: cargo metadata failed:" >&2
+  cat "$err" >&2
+  exit 1
+fi
+if [ ! -s "$meta" ]; then
+  echo "crate-arrows: cargo metadata produced no output" >&2
+  exit 1
+fi
+
+python3 - "$root" "$meta" <<'PY'
+import json
 import sys
 from pathlib import Path
 
-root = Path(sys.argv[1])
-dep_name = re.compile(r"^([A-Za-z0-9_-]+)")
-package_name = re.compile(r'^name\s*=\s*"([^"]+)"\s*$')
-section_re = re.compile(r"^\[(.+)\]\s*$")
-dep_sections = {
-    "dependencies",
-    "dev-dependencies",
-    "build-dependencies",
-}
+root = Path(sys.argv[1]).resolve()
+meta_path = Path(sys.argv[2])
+crates_root = (root / "crates").resolve()
 
-
-def is_dep_section(title: str) -> bool:
-    if title in dep_sections:
-        return True
-    return bool(re.match(r"^target\..+\.dependencies$", title))
-
-
-crates_dir = root / "crates"
-if not crates_dir.is_dir():
-    print("crate-arrows: crates/ is missing", file=sys.stderr)
+try:
+    data = json.loads(meta_path.read_text(encoding="utf-8"))
+except (OSError, json.JSONDecodeError) as err:
+    print(f"crate-arrows: could not read cargo metadata JSON: {err}", file=sys.stderr)
     sys.exit(1)
 
-tomls = sorted(crates_dir.glob("*/Cargo.toml"))
-if not tomls:
-    print("crate-arrows: no crates/*/Cargo.toml found", file=sys.stderr)
+packages = data.get("packages")
+if not isinstance(packages, list) or not packages:
+    print("crate-arrows: cargo metadata has no packages", file=sys.stderr)
     sys.exit(1)
 
 edges: list[tuple[str, str]] = []
-for toml in tomls:
+for package in packages:
+    name = package.get("name")
+    manifest = package.get("manifest_path")
+    deps = package.get("dependencies")
+    if not isinstance(name, str) or not isinstance(manifest, str) or not isinstance(deps, list):
+        print("crate-arrows: unexpected package shape in cargo metadata", file=sys.stderr)
+        sys.exit(1)
     try:
-        text = toml.read_text(encoding="utf-8")
-    except OSError as err:
-        print(f"crate-arrows: could not read {toml}: {err}", file=sys.stderr)
-        sys.exit(1)
-    name = None
-    section = None
-    for raw in text.splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        headed = section_re.match(line)
-        if headed:
-            section = headed.group(1)
-            continue
-        if name is None:
-            matched = package_name.match(line)
-            if matched:
-                name = matched.group(1)
-            continue
-        if section is None or not is_dep_section(section):
-            continue
-        if not (line.startswith("ade-") or line.startswith("gpui")):
-            continue
-        matched = dep_name.match(line)
-        if not matched:
-            print(f"crate-arrows: could not parse dependency in {toml}: {raw}", file=sys.stderr)
+        manifest_path = Path(manifest).resolve()
+        manifest_path.relative_to(crates_root)
+    except ValueError:
+        continue
+    for dep in deps:
+        if not isinstance(dep, dict) or not isinstance(dep.get("name"), str):
+            print(f"crate-arrows: unexpected dependency shape in {name}", file=sys.stderr)
             sys.exit(1)
-        edges.append((name, matched.group(1)))
-    if name is None:
-        print(f"crate-arrows: no package name in {toml}", file=sys.stderr)
-        sys.exit(1)
+        dep_name = dep["name"]
+        if dep_name.startswith("ade-") or dep_name.startswith("gpui"):
+            edges.append((name, dep_name))
 
 if not edges:
-    print("crate-arrows: no ade-* or gpui* edges found; parser likely broken", file=sys.stderr)
+    print("crate-arrows: no ade-* or gpui* edges found; metadata likely incomplete", file=sys.stderr)
     sys.exit(1)
 
 errors: list[str] = []
