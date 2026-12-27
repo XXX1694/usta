@@ -39,6 +39,7 @@ mod cards_told;
 mod cards_wish;
 mod changes;
 mod changes_answers;
+mod changes_colour;
 mod changes_comment;
 mod changes_files;
 mod changes_kept;

@@ -6,7 +6,6 @@ mod copies;
 mod details;
 mod forge;
 mod fork;
-mod handoff;
 mod hurry;
 mod line;
 mod made;
@@ -189,7 +188,6 @@ impl Store {
             match event {
                 BusEvent::Trace(event) => details::row::upsert(&transaction, event)?,
                 BusEvent::Session(session) => session::upsert(&transaction, session)?,
-                BusEvent::Handoff(packet) => handoff::insert(&transaction, packet)?,
                 BusEvent::Project(project) => keep_project(&transaction, project)?,
                 BusEvent::ProjectRemoved(id) => project::remove(&transaction, *id)?,
                 BusEvent::Activity(item) => activity::upsert(&transaction, item)?,

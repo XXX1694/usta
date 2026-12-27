@@ -2,6 +2,7 @@ mod also;
 mod answers;
 mod aside;
 mod before_merging;
+mod blind;
 mod came;
 mod columns;
 mod comment;

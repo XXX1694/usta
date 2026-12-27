@@ -37,7 +37,7 @@ impl Shown {
             Shown::Review(view) => view
                 .files
                 .iter()
-                .map(|file| content_mark((&file.hunks, file.binary, file.too_large)))
+                .map(|file| content_mark((&file.hunks, file.binary, file.too_large, file.not_here)))
                 .collect(),
             Shown::Edits(files) => files
                 .iter()

@@ -22,7 +22,6 @@ pub mod given;
 pub mod goal;
 pub mod guard;
 mod guest;
-pub mod handoff;
 pub mod ids;
 pub mod journal;
 pub mod lack;
@@ -94,7 +93,6 @@ pub use guest::{
     Can, Guest, GuestAsk, GuestCommand, GuestStart, GuestTrouble, GuestWish, Setting,
     SettingChoice, SettingKind,
 };
-pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{
     ActivityId, EventId, HandoffId, ProjectId, QueueTaskId, RoutineId, SessionId, TerminalId,
     VariantGroupId, WindowId,

@@ -11,7 +11,6 @@ use crate::change::SessionChange;
 use crate::checkpoint::{Checkpoint, CheckpointNews, GoBack, Moment};
 use crate::forge::{Followed, MendAsk, MendStand, Mending, Repo, Wait};
 use crate::guest::{Guest, GuestAsk, GuestStart, GuestWish};
-use crate::handoff::HandoffPacket;
 use crate::ids::{RoutineId, SessionId, VariantGroupId};
 use crate::lack::Lack;
 use crate::project::Project;
@@ -28,7 +27,7 @@ use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TraceP
 use crate::variants::{VariantDraft, VariantGroup, VariantsDraft};
 use crate::whisper::Whisper;
 
-const KINDS: [&str; 26] = [
+const KINDS: [&str; 25] = [
     "activity",
     "agent_spent",
     "change",
@@ -36,7 +35,6 @@ const KINDS: [&str; 26] = [
     "forge",
     "go_back",
     "guest",
-    "handoff",
     "mending",
     "mends",
     "project",
@@ -61,7 +59,6 @@ fn name(event: &BusEvent) -> &'static str {
     match event {
         BusEvent::Trace(_) => "trace",
         BusEvent::Session(_) => "session",
-        BusEvent::Handoff(_) => "handoff",
         BusEvent::Project(_) => "project",
         BusEvent::ProjectRemoved(_) => "project_removed",
         BusEvent::SessionDeleted(_) => "session_deleted",
@@ -173,12 +170,6 @@ fn one_of_each() -> Vec<BusEvent> {
         BusEvent::Project(Arc::new(project)),
         BusEvent::Session(Arc::new(session)),
         BusEvent::Trace(Arc::new(row)),
-        BusEvent::Handoff(Arc::new(HandoffPacket::new(
-            id,
-            Stage::Direct,
-            Stage::Direct,
-            "Fix the rounding",
-        ))),
         BusEvent::Activity(Arc::new(ActivityItem::new(id, "claude", "Reading cart.rs"))),
         BusEvent::Reply(Arc::new(reply)),
         BusEvent::Checkpoint(id, Arc::new(CheckpointNews::Taken(point))),
@@ -339,10 +330,15 @@ fn kept() -> PathBuf {
 fn what_the_first_host_said_is_still_read() {
     let told = std::fs::read_to_string(kept()).unwrap();
     let mut names = Vec::new();
+    let mut passed_over = Vec::new();
     for line in told.lines() {
-        let event = read(line.as_bytes()).unwrap_or_else(|error| panic!("{error:?}: {line}"));
-        names.push(name(&event));
+        match read(line.as_bytes()) {
+            Ok(event) => names.push(name(&event)),
+            Err(Unread::Unknown { event, .. }) => passed_over.push(event),
+            Err(error) => panic!("{error:?}: {line}"),
+        }
     }
     names.sort_unstable();
     assert_eq!(names, KINDS);
+    assert_eq!(passed_over, ["handoff"]);
 }

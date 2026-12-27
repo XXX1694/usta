@@ -2,19 +2,21 @@ mod nowhere;
 mod ours;
 mod subject;
 mod view;
+mod watching;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::{ProjectId, SessionChange, SessionId, TaskSession};
-use ade_git::{FolderCommand, GitError, Watch};
+use ade_git::{FolderCommand, GitError};
 use gpui_kit::{AppContext as _, Context, Task};
 use tokio::sync::mpsc::unbounded_channel;
 
 pub use self::nowhere::SentNowhere;
 pub use self::subject::CommitWords;
 pub use self::view::{GitView, Review};
+pub(super) use self::watching::Watching;
 use super::sharing::has_its_own_changes;
 use super::slots::Standing;
 use super::{Change, Cockpit};
@@ -22,7 +24,7 @@ use crate::fault::{Doing, Fault, about_git};
 
 pub(super) struct Tracked {
     pub(super) view: Option<Arc<GitView>>,
-    pub(super) watch: Option<Watch>,
+    pub(super) watch: Watching,
     pub(super) loading: bool,
     pub(super) stale: bool,
     pub(super) missing: bool,
@@ -61,7 +63,7 @@ impl Cockpit {
             .roots
             .get(&session.project_root)
             .is_some_and(|tracked| {
-                let is_opening = tracked.watch.is_none() && !tracked.missing;
+                let is_opening = tracked.watch.is_opening() && !tracked.missing;
                 tracked.view.is_none() && tracked.fault.is_none() && (tracked.loading || is_opening)
             })
     }
@@ -115,11 +117,7 @@ impl Cockpit {
             self.look_for_collisions(cx);
         }
         for root in dropped {
-            let watch = self
-                .gits
-                .roots
-                .remove(&root)
-                .and_then(|tracked| tracked.watch);
+            let watch = self.gits.roots.remove(&root).map(|tracked| tracked.watch);
             cx.background_spawn(async move { drop(watch) }).detach();
         }
         for root in wanted {
@@ -193,7 +191,7 @@ impl Cockpit {
             };
             let kept = this.update(cx, |this, cx| {
                 if let Some(tracked) = this.gits.roots.get_mut(&watched) {
-                    tracked.watch = watch.ok();
+                    tracked.watch = Watching::of(watch.ok());
                 }
                 this.refresh_git(&watched, cx);
             });
@@ -212,7 +210,7 @@ impl Cockpit {
             root,
             Tracked {
                 view: None,
-                watch: None,
+                watch: Watching::Opening,
                 loading: false,
                 stale: false,
                 missing: false,

@@ -55,6 +55,7 @@ fn git(root: &Path, added: u32, ahead: u32) -> GitView {
         removed: 9,
         binary: false,
         too_large: false,
+        not_here: false,
         stamp: None,
         hunks: Vec::new(),
     };

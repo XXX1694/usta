@@ -16,6 +16,7 @@ doctest = false
 [dependencies]
 ade-core.workspace = true
 chrono.workspace = true
+encoding_rs.workspace = true
 gix.workspace = true
 libc.workspace = true
 notify.workspace = true

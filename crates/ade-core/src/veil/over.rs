@@ -41,7 +41,6 @@ impl Values {
             BusEvent::Trace(event) => BusEvent::Trace(self.trace(event)),
             BusEvent::Session(session) => BusEvent::Session(self.told(session)),
             BusEvent::Activity(activity) => BusEvent::Activity(self.told(activity)),
-            BusEvent::Handoff(packet) => BusEvent::Handoff(self.told(packet)),
             BusEvent::Proof(proof) => BusEvent::Proof(self.told(proof)),
             BusEvent::Whisper(session, said) => BusEvent::Whisper(session, self.told(said)),
             BusEvent::Checkpoint(session, news) => BusEvent::Checkpoint(session, self.told(news)),

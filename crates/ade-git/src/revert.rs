@@ -125,6 +125,7 @@ pub(crate) fn same_change(current: &FileDiff, seen: &FileDiff) -> bool {
         && current.old_path == seen.old_path
         && current.binary == seen.binary
         && current.too_large == seen.too_large
+        && current.not_here == seen.not_here
         && current.hunks == seen.hunks
 }
 

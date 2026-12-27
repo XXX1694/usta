@@ -1,6 +1,6 @@
 use ade_core::{
-    AgentStatus, DiffStat, GateResult, GateStatus, HandoffId, HandoffPacket, PermissionDecision,
-    PermissionMode, SessionId, Stage, TaskSession, ToolStatus, TraceEvent, TraceKind, TracePayload,
+    AgentStatus, DiffStat, GateStatus, HandoffId, PermissionDecision, PermissionMode, SessionId,
+    Stage, TaskSession, ToolStatus, TraceEvent, TraceKind, TracePayload,
 };
 use serde_json::json;
 
@@ -164,76 +164,6 @@ fn stage_pipeline_is_ordered_and_terminates() {
     }
     assert_eq!(walked, Stage::PIPELINE);
     assert_eq!(Stage::Direct.next(), None);
-}
-
-fn sample_packet() -> HandoffPacket {
-    HandoffPacket::new(
-        SessionId::new(),
-        Stage::Gate,
-        Stage::Implementer,
-        "Add a logout button",
-    )
-    .with_subtasks(vec!["Add the button".into(), "Wire the bloc event".into()])
-    .with_diff("@@ -1 +1 @@\n-a\n+b")
-    .with_gate_results(vec![
-        GateResult::new("check", "cargo check", GateStatus::Passed)
-            .with_exit_code(0)
-            .with_output("quiet success output")
-            .with_duration_ms(900),
-        GateResult::new("tests", "cargo test", GateStatus::Failed)
-            .with_exit_code(101)
-            .with_output("assertion failed: left == right"),
-    ])
-    .with_skills(vec!["flutter".into()])
-    .with_notes("Second attempt")
-    .with_attempt(2)
-}
-
-#[test]
-fn handoff_packet_round_trips_through_json() {
-    let packet = sample_packet();
-    let text = serde_json::to_string(&packet).unwrap();
-    let decoded: HandoffPacket = serde_json::from_str(&text).unwrap();
-    assert_eq!(decoded, packet);
-    assert!(!decoded.is_gate_passed());
-}
-
-#[test]
-fn handoff_prompt_carries_failures_but_not_passing_output() {
-    let prompt = sample_packet().render_prompt();
-
-    assert!(prompt.starts_with("# Handoff: Gate → Implementer (attempt 2)"));
-    assert!(prompt.contains("1. Add the button"));
-    assert!(prompt.contains("2. Wire the bloc event"));
-    assert!(prompt.contains("- tests (`cargo test`): Failed"));
-    assert!(prompt.contains("assertion failed: left == right"));
-    assert!(prompt.contains("- check (`cargo check`): Passed"));
-    assert!(!prompt.contains("quiet success output"));
-    assert!(prompt.contains("```diff\n@@ -1 +1 @@"));
-    assert!(prompt.contains("## Skills\n\nflutter"));
-    assert!(prompt.contains("## Notes\n\nSecond attempt"));
-}
-
-#[test]
-fn empty_handoff_prompt_omits_optional_sections() {
-    let packet = HandoffPacket::new(
-        SessionId::new(),
-        Stage::Planner,
-        Stage::Implementer,
-        "Do it",
-    );
-    let prompt = packet.render_prompt();
-    assert!(prompt.contains("## Task\n\nDo it"));
-    for section in [
-        "## Subtasks",
-        "## Skills",
-        "## Gate results",
-        "## Diff",
-        "## Notes",
-    ] {
-        assert!(!prompt.contains(section), "unexpected {section}");
-    }
-    assert!(packet.is_gate_passed());
 }
 
 #[test]
