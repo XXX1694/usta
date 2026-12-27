@@ -49,6 +49,7 @@ fn question() -> (TraceKind, TracePayload) {
         request_id: "question-1-0".to_owned(),
         question: "Which store?".to_owned(),
         options: Vec::new(),
+        several: None,
         answer: None,
         about: Vec::new(),
         settled: None,

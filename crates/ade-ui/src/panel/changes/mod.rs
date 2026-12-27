@@ -34,6 +34,7 @@ mod sheet;
 mod shelf;
 mod shown;
 mod steps;
+mod stopping;
 mod takes;
 mod taking;
 mod timeline;

@@ -129,7 +129,9 @@ fn is_of_a_lent_tool(row: &TraceEvent) -> bool {
 fn may_come(event: &BusEvent, shown: &Shown) -> Result<(), &'static str> {
     match event {
         BusEvent::Reply(reply) => match &**reply {
-            UserReply::Permission { request_id, .. } | UserReply::Question { request_id, .. } => {
+            UserReply::Permission { request_id, .. }
+            | UserReply::Question { request_id, .. }
+            | UserReply::Several { request_id, .. } => {
                 let was_shown = held(shown).contains(request_id);
                 was_shown.then_some(()).ok_or(NOT_SHOWN)
             }

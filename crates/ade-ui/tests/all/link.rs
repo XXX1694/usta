@@ -223,6 +223,7 @@ fn a_question_without_choices_only_points_to_the_terminal(cx: &mut TestAppContex
             request_id: "question-1-0".to_owned(),
             question: "Which stores?".to_owned(),
             options: Vec::new(),
+            several: None,
             answer: None,
             about: Vec::new(),
             settled: None,

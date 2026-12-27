@@ -9,7 +9,15 @@ use crate::run::Git;
 
 const PUSH_LIMIT: Duration = Duration::from_secs(120);
 
+pub fn push_limit() -> Limit {
+    Limit::of(PUSH_LIMIT)
+}
+
 pub fn push(root: &Path) -> Result<(), GitError> {
+    push_within(root, &push_limit())
+}
+
+pub fn push_within(root: &Path, limit: &Limit) -> Result<(), GitError> {
     let repo = repo::open(root)?;
     let branch = repo::branch(&repo)?.ok_or(GitError::Detached)?;
     if origin(&repo).is_none() {
@@ -18,7 +26,7 @@ pub fn push(root: &Path) -> Result<(), GitError> {
     let root = repo::root(&repo)?;
     let refspec = format!("refs/heads/{branch}:refs/heads/{branch}");
     let push = ["push", "--quiet", "--set-upstream", "origin", &refspec];
-    Git::at(&root).runs_within(&push, &Limit::of(PUSH_LIMIT))
+    Git::at(&root).runs_within(&push, limit)
 }
 
 pub fn has_origin(root: &Path) -> Result<bool, GitError> {

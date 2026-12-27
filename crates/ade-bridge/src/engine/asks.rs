@@ -1,6 +1,6 @@
 use ade_core::deeds::{self, Tense};
 use ade_core::{
-    Ability, EventBus, Fact, Line, PermissionDecision, QuestionAnswer, Settled, TraceEvent,
+    Ability, EventBus, Fact, Line, PermissionDecision, Picks, QuestionAnswer, Settled, TraceEvent,
     TraceKind, TracePayload,
 };
 use ade_words::Told;
@@ -50,8 +50,25 @@ pub(super) enum Ask {
 pub(super) struct Question {
     pub(super) text: String,
     pub(super) labels: Vec<String>,
+    pub(super) many: bool,
     pub(super) event: TraceEvent,
-    pub(super) chosen: Option<QuestionAnswer>,
+    pub(super) chosen: Option<Chose>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Chose {
+    One(usize),
+    Several(Picks),
+    Skipped,
+}
+
+impl From<QuestionAnswer> for Chose {
+    fn from(answer: QuestionAnswer) -> Self {
+        match answer {
+            QuestionAnswer::Chosen { index } => Chose::One(index),
+            QuestionAnswer::Skipped => Chose::Skipped,
+        }
+    }
 }
 
 pub(super) fn in_brief(told: impl Into<Line>) -> Line {

@@ -56,6 +56,7 @@ mod reported_late;
 mod returns;
 mod rough;
 mod secret_guard;
+mod several_answers;
 mod slow_one;
 mod sockets;
 mod spent;

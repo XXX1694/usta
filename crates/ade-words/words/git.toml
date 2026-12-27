@@ -10,3 +10,23 @@ ru = "Вы на новой ветке"
 with = ["n: count", "all"]
 en = { one = "Stopped halfway: {n} of {all} files is discarded", other = "Stopped halfway: {n} of {all} files are discarded" }
 ru = { one = "Остановлено на полпути: отменён {n} файл из {all}", few = "Остановлено на полпути: отменены {n} файла из {all}", many = "Остановлено на полпути: отменены {n} файлов из {all}" }
+
+[commit_stopped_by_hand]
+en = "Stopped. Nothing was committed, your message is kept."
+ru = "Остановлено. Коммита нет, сообщение сохранено."
+
+[push_stopped_by_hand]
+en = "Stopped. Your commits are safe on this Mac."
+ru = "Остановлено. Коммиты целы на этом Mac."
+
+[commit_still_runs]
+en = "The commit is still running"
+ru = "Коммит ещё идёт"
+
+[push_still_runs]
+en = "The push is still running"
+ru = "Отправка ещё идёт"
+
+[is_stopping]
+en = "Stopping"
+ru = "Останавливается"

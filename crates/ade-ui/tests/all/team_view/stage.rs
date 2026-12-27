@@ -84,6 +84,15 @@ impl Set<'_> {
         })
     }
 
+    pub fn standing_of(&mut self, key: EventId) -> Standing {
+        let id = self.shown();
+        self.cockpit.read_with(self.cx, |cockpit, _| {
+            let team = cockpit.state().team(id).unwrap();
+            let picture = team.picture(time::now());
+            picture.who(Some(key)).unwrap().standing()
+        })
+    }
+
     pub fn sees(&mut self, id: impl Into<ElementId>) -> bool {
         let id = id.into();
         self.cx.update(|window, _| window.try_find(id).is_some())

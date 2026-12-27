@@ -81,6 +81,7 @@ fn a_hook_that_never_ends_is_stopped_with_everything_it_started() {
     assert!(stopping < PATIENCE);
     assert!(goes_away(&written(&child)));
     assert_eq!(repo.git(&["rev-parse", "HEAD"]), before);
+    assert_eq!(repo.git(&["diff", "--cached", "--name-only"]), "");
     stage(&repo.root, "notes.txt").unwrap();
 }
 
