@@ -138,6 +138,23 @@ pub(crate) fn about_a_changed_worktree() -> Fault {
     .quiet()
 }
 
+pub(crate) fn about_spare_worktrees(root: PathBuf, first: &str, held: Vec<SessionId>) -> Fault {
+    let first = cut(first, TITLED);
+    let others = held.len().saturating_sub(1);
+    let advice = move || match others {
+        0 => say::fault::one_only_answered(&first),
+        others => say::fault::some_only_answered(&first, others),
+    };
+    Fault::new(
+        FULL,
+        IconName::Layers,
+        say::fault::every_worktree_of_this,
+        advice,
+    )
+    .mended_by(Mend::FreeWorktrees(held))
+    .or_by(Mend::OpenProjectAt(root))
+}
+
 pub(crate) fn about_worktree(error: &GitError, doing: &Doing) -> Fault {
     match error {
         GitError::PoolFull => Fault::new(
@@ -228,6 +245,18 @@ mod tests {
             panic!("the agent is asked");
         };
         assert!(words.contains("src/cart.ts, src/api.ts"), "{words}");
+    }
+
+    #[test]
+    fn who_only_answered_is_named_in_plain_words_of_one_measure() {
+        let long = "Raise the price of the tea to 750 and tell the kitchen";
+        let held = |count: usize| (0..count).map(|_| SessionId::new()).collect();
+        for count in [1, 2, 12] {
+            let fault = about_spare_worktrees(doing().root, long, held(count));
+            assert_eq!(fault.answer(), Some(say::fault::free_worktrees()));
+            assert!(matches!(fault.also, Some(Mend::OpenProjectAt(_))));
+            rules::hold_for(&[fault]);
+        }
     }
 
     #[test]

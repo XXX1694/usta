@@ -1,9 +1,37 @@
-use ade_core::ProjectId;
-use ade_git::Passing;
+use std::collections::HashSet;
+
+use ade_core::{ProjectId, SessionId};
+use ade_git::{GitError, Holders, Passing};
+use ade_host::copies::Yard;
+use gpui_kit::Context;
 
 use crate::cockpit::Cockpit;
-use crate::fault::{FULL, Fault};
+use crate::fault::{FULL, Fault, about_spare_worktrees};
 use crate::toasts::Toast;
+
+pub(super) struct Refused {
+    pub(super) fault: Box<Fault>,
+    spare: Vec<SessionId>,
+}
+
+impl Refused {
+    pub(super) fn by(error: &GitError, fault: Box<Fault>, yard: &Yard, in_use: &Holders) -> Self {
+        let spare = match error {
+            GitError::PoolFull => who_hold_nothing(yard, in_use),
+            _ => Vec::new(),
+        };
+        Self { fault, spare }
+    }
+}
+
+fn who_hold_nothing(yard: &Yard, in_use: &Holders) -> Vec<SessionId> {
+    let pool = yard.pool().ok().flatten();
+    let held = pool.and_then(|pool| pool.who_hold_nothing(in_use).ok());
+    let held = held.unwrap_or_default();
+    held.iter()
+        .filter_map(|holder| holder.parse().ok())
+        .collect()
+}
 
 pub(super) struct Problem {
     is_of_the_survey: bool,
@@ -56,6 +84,38 @@ impl Cockpit {
 
     pub(in crate::cockpit) fn forget_slot_problems(&mut self) {
         self.slots.problems.clear();
+    }
+
+    pub(super) fn names_who_only_answered(&self, refused: Refused) -> Box<Fault> {
+        let Refused { fault, spare } = refused;
+        let known = |id: &SessionId| self.state.session(*id).filter(|it| !it.archived);
+        let held: Vec<SessionId> = spare.into_iter().filter(|id| known(id).is_some()).collect();
+        let first = held.first().and_then(known);
+        let root = first.and_then(|first| self.state.project(first.project_id?));
+        match first.zip(root) {
+            Some((first, project)) => {
+                let (root, title) = (project.root.clone(), first.shown_title());
+                Box::new(about_spare_worktrees(root, title, held))
+            }
+            None => fault,
+        }
+    }
+
+    pub(crate) fn frees_the_worktrees_of(
+        &mut self,
+        sessions: &[SessionId],
+        cx: &mut Context<Self>,
+    ) {
+        let known = sessions.iter().filter_map(|id| self.state.session(*id));
+        let projects: HashSet<ProjectId> = known.filter_map(|it| it.project_id).collect();
+        for id in sessions {
+            self.end_session(*id, cx);
+        }
+        for project in projects {
+            self.slots.problems.remove(&project);
+            self.review_worktrees(project, false, cx);
+        }
+        cx.notify();
     }
 }
 

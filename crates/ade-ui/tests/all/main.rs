@@ -315,5 +315,6 @@ mod worktree_names;
 mod worktree_queue;
 mod worktree_resume;
 mod worktrees;
+mod worktrees_spare;
 mod worktrees_tab;
 mod writes_to_ended;
