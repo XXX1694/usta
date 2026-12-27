@@ -37,7 +37,7 @@ Keep illegal states and wrong imports impossible at the boundary; add crates onl
 | Behaviour, not guts | Tests assert what a caller or a person can observe |
 | Explain a number | Before trusting a timing, name what limits it and what you measured |
 
-Prove the real result with `verify-usta` or `scripts/check.sh`; a review without an artifact is unfinished.
+Prove the real result with `scripts/check.sh` or by following `verify-usta/SKILL.md`; a review without an artifact is unfinished.
 
 ## Meta
 

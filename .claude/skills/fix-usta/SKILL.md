@@ -10,7 +10,7 @@ Reproduce first. A fix without a failing observation is a guess.
 ## Reproduce
 
 1. Write the symptom in one sentence: what was done, what was expected, what happened.
-2. Find or write the cheapest repro: a unit or UI test, a `verify-usta` script, or a cargo command. Prefer automated.
+2. Find or write the cheapest repro: a unit or UI test, a driver script from `verify-usta/SKILL.md`, or a cargo command. Prefer automated.
 3. Capture the failing proof (test name, log line, picture). Keep it.
 
 If it will not reproduce, say what you tried and stop inventing causes.
@@ -27,6 +27,6 @@ Prefer fixing the cause over a guard. A guard is fine only when the state it han
 2. Keep the repro red until the fix lands, then green.
 3. Do not weaken, skip or silence tests or clippy to get green.
 4. Run the narrow proof, then enough of `scripts/check.sh` to cover neighbours you touched.
-5. For a visible bug, add or refresh `verify-usta` evidence.
+5. For a visible bug, add or refresh evidence by following `verify-usta/SKILL.md`.
 
 Report: repro, root cause, fix, proof. If the same class of mistake appeared before, continue in `correct-usta`.

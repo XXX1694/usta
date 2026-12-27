@@ -99,7 +99,7 @@ Index: `.claude/skills/README.md`. Prefer structure over prose: types, tests and
 | `fix-usta` | Reproduce, find the cause, then fix |
 | `review-usta` | Independent review of a diff or PR |
 | `correct-usta` | Turn a repeated mistake into a check |
-| `verify-usta` | Drive the window; pictures, films, feature map |
+| `verify-usta` | Drive the window; pictures, films, feature map (read the file; not Skill-invocable) |
 | `gpui-kit` / `gpui-kit-design-guides` | GPUI Kit APIs and visible design |
 
 Call `usta-work` first when the kind of work is unclear; keep always-on rules in `.claude/rules/`.

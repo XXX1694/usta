@@ -11,7 +11,7 @@ Design in code-shaped decisions, not a long plan. The best specification is type
 
 1. Run `how-usta` on the area if ownership or flow is unclear.
 2. List the behaviours a person or caller must observe when you are done.
-3. Name the ready condition that will prove the change (`build-usta` / `verify-usta`).
+3. Name the ready condition that will prove the change (`build-usta`, or follow `verify-usta/SKILL.md` for a screen).
 
 ## Settle the shape
 
@@ -31,7 +31,7 @@ At most one screen:
 - Types and owners (bullet list).
 - Module or crate placement.
 - What is deleted or narrowed.
-- How it will be proven (test name, `check.sh`, or `verify-usta` feature).
+- How it will be proven (test name, `check.sh`, or a feature under `verify-usta`).
 - Open product choices only the person can make.
 
 Then stop. Implementation belongs to `build-usta` or `fix-usta`.

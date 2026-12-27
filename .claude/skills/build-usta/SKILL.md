@@ -30,7 +30,7 @@ One coherent behaviour per branch. Follow what is already there: naming, errors,
 | - | - |
 | Logic / domain | Focused test, then broader package tests if callers moved |
 | Wide or risky | `./scripts/check.sh` (or `rust-gatekeeper`) |
-| Visible UI | `verify-usta` picture or film, plus map file if the surface changed |
+| Visible UI | Follow `verify-usta/SKILL.md` for a picture or film; update the map file if the surface changed |
 | Smoke only | `cargo run -p ade-ui -- --smoke` under `timeout 60` when launch is the question |
 
 Match the proof to what can break; always report the command and its last line. Branch notes in `docs/notes/<branch>.md`.
