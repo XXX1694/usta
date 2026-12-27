@@ -45,6 +45,7 @@ pub const CODE_NAMING: &str = "code-naming";
 pub const CODE_RENAME: &str = "code-rename";
 
 pub const MERGE_BAR: &str = "merge-bar";
+pub const MERGE_SETTLED: &str = "merge-settled";
 pub const MERGE_THREE: &str = "merge-three";
 pub const MERGE_OURS_SIDE: &str = "merge-ours-side";
 pub const MERGE_THEIR_SIDE: &str = "merge-their-side";
