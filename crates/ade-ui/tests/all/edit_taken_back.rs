@@ -1,4 +1,3 @@
-use std::process::Command;
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, BusEvent, DiffStat, Project, TaskSession, TraceKind, TracePayload};
@@ -8,22 +7,11 @@ use gpui_kit::{TestAppContext, VisualTestContext};
 
 use crate::collisions::{Desk, edit, stand};
 use crate::support::board::label;
-use crate::support::repo::{Repo, git, write};
+use crate::support::repo::{Repo, commit_all_at, git, write};
 use crate::support::{frame, session, trace, wait_until};
 
 const MENU: &str = "src/menu.js";
 const LONG_AGO: &str = "2026-01-01T09:00:00";
-
-fn committed_long_ago(repo: &Repo) {
-    repo.git(&["add", "-A"]);
-    let commit = Command::new("git")
-        .current_dir(&repo.root)
-        .args(["commit", "--quiet", "-m", "menu"])
-        .env("GIT_AUTHOR_DATE", LONG_AGO)
-        .env("GIT_COMMITTER_DATE", LONG_AGO)
-        .status();
-    assert!(commit.unwrap().success());
-}
 
 fn asked(of: &TaskSession) -> BusEvent {
     let text = "Add a cappuccino for 1100".to_owned();
@@ -61,12 +49,19 @@ fn waits_for_the_row(desk: &mut Desk<'_>, of: &TaskSession, words: &'static str)
 fn a_session_whose_only_edit_was_taken_back_holds_no_change(cx: &mut TestAppContext) {
     let repo = Repo::new();
     repo.write(MENU, "tea: 700\n");
-    committed_long_ago(&repo);
+    commit_all_at(&repo.root, "menu", LONG_AGO);
     let project = Project::new("harbor", &repo.root);
     let cappuccino = session(&project, "Cappuccino", AgentStatus::ReadyForReview);
     let root = cappuccino.project_root.clone();
     let mut desk = stand(project, vec![cappuccino.clone()], Some(repo), cx);
     write(&root, MENU, "tea: 700\ncappuccino: 1100\n");
+    let (cockpit, known) = (desk.cockpit.clone(), cappuccino.clone());
+    wait_until(desk.cx, "git to show the edit", |cx| {
+        cockpit.read_with(cx, |cockpit, _| {
+            let git = cockpit.git_of(&known);
+            git.is_some_and(|git| git.files.len() == 1)
+        })
+    });
     desk.hears(vec![asked(&cappuccino), edited_a_while_ago(&cappuccino)]);
     waits_for_the_row(&mut desk, &cappuccino, "Finished, not checked");
 
@@ -77,4 +72,36 @@ fn a_session_whose_only_edit_was_taken_back_holds_no_change(cx: &mut TestAppCont
     desk.hears(vec![BusEvent::Session(Arc::new(without.clone()))]);
     waits_for_the_row(&mut desk, &without, "Answered, no files changed");
     assert!(!row_says(&mut desk, &without, "not checked"));
+}
+
+#[gpui_kit::test]
+fn an_edit_of_a_file_that_git_does_not_show_is_not_taken_for_undone(cx: &mut TestAppContext) {
+    let repo = Repo::new();
+    repo.write(".gitignore", ".env.local\n");
+    commit_all_at(&repo.root, "what is not for git", LONG_AGO);
+    let project = Project::new("harbor", &repo.root);
+    let cappuccino = session(&project, "Cappuccino", AgentStatus::ReadyForReview);
+    let root = cappuccino.project_root.clone();
+    let mut desk = stand(project, vec![cappuccino.clone()], Some(repo), cx);
+    write(&root, ".env.local", "PRICE=1100\n");
+    let BusEvent::Trace(edit) = edit(&cappuccino, &root.join(".env.local")) else {
+        panic!("an edit is a trace");
+    };
+    let mut edit = (*edit).clone();
+    edit.started_at -= TimeDelta::seconds(10);
+    edit.finished_at = Some(edit.started_at);
+    desk.hears(vec![asked(&cappuccino), BusEvent::Trace(Arc::new(edit))]);
+    let mut without = cappuccino.clone();
+    without.diff = DiffStat::default();
+    without.touch();
+    desk.hears(vec![BusEvent::Session(Arc::new(without.clone()))]);
+    for stir in ["one", "two"] {
+        write(&root, "stir.txt", stir);
+        std::fs::remove_file(root.join("stir.txt")).unwrap();
+        desk.cockpit
+            .update(desk.cx, |cockpit, cx| cockpit.refresh_git(&root, cx));
+        waits_for_the_row(&mut desk, &without, "Finished, not checked");
+    }
+    assert!(root.join(".env.local").exists());
+    assert!(!row_says(&mut desk, &without, "no files changed"));
 }

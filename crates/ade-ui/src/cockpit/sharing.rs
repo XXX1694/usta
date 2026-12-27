@@ -169,6 +169,7 @@ fn is_at_it(session: &TaskSession) -> bool {
 
 impl Cockpit {
     pub(super) fn follow_edits(&mut self, batch: &[BusRecv], at: Instant) {
+        let mut edited: Vec<SessionId> = Vec::new();
         for message in batch {
             let BusRecv::Event(BusEvent::Trace(event)) = message else {
                 continue;
@@ -188,7 +189,23 @@ impl Cockpit {
                 self.sharing.note_changed_files(event.session_id);
                 let at = event.finished_at.unwrap_or(event.started_at);
                 self.sharing.note_an_edit(event.session_id, path, at);
+                edited.push(event.session_id);
             }
+        }
+        edited.dedup();
+        for id in edited {
+            self.looks_at_its_folder_again(id);
+        }
+    }
+
+    fn looks_at_its_folder_again(&mut self, id: SessionId) {
+        let known = self.state.session(id);
+        let seen = known.and_then(|known| {
+            let view = self.git_of(known)?;
+            Some((known.project_root.clone(), Arc::clone(view)))
+        });
+        if let Some((root, view)) = seen {
+            self.lands_the_edits(&root, &view);
         }
     }
 
@@ -268,9 +285,13 @@ impl Cockpit {
     pub(super) fn lands_the_edits(&mut self, root: &Path, view: &GitView) {
         let here = self.state.sessions().iter();
         let here = here.filter(|session| session.project_root == root);
-        let here: Vec<SessionId> = here.map(|session| session.id).collect();
+        let here: Vec<&Arc<TaskSession>> = here.collect();
+        let at_work = here.iter().filter(|session| is_at_it(session));
+        let at_work: Vec<SessionId> = at_work.map(|session| session.id).collect();
+        let here: Vec<SessionId> = here.iter().map(|session| session.id).collect();
         let dirty: Vec<&str> = view.files.iter().map(|file| file.path.as_str()).collect();
-        self.sharing.land(&here, view.snapshot.committed_at, &dirty);
+        let committed = view.snapshot.committed_at;
+        self.sharing.land(&here, &at_work, committed, &dirty);
     }
 
     pub(crate) fn has_loose_work(&self, session: &TaskSession) -> Option<bool> {
