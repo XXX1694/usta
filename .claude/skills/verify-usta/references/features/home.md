@@ -5,7 +5,7 @@ The first page of every morning: one sentence says who needs the person, below i
 ## Sub-features
 
 - `home-sentence`: one sentence: who needs you, who works, what is ready.
-- `home-answer`: the question that waits longest stands large, a digit or a click answers it.
+- `home-answer`: the question that waits longest stands large, a digit or a click answers it. An answer that ended with a question stands there by its last phrase, with `Answer` that opens the chat; the list still says `Asks you`.
 - `home-grant`: allows or denies a command that is seen whole and can be undone.
 - `home-rows`: a row says the step, what is left, the size of the change and the time.
 - `home-review`: `Review` opens a ready session with its changes.
