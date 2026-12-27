@@ -22,6 +22,7 @@ use crate::cockpit::{Cockpit, HomeKey};
 use crate::figures::figures;
 use crate::fill;
 use crate::motion::child;
+use crate::shortcuts::asks_where_it_pushes;
 use crate::signal::{Told, flag};
 use crate::tokens::{Type, home, mix, press, size, space};
 use crate::widgets::inline_icon;
@@ -101,6 +102,17 @@ fn to_the_changes(label: &'static str, cockpit: &Entity<Cockpit>, id: SessionId)
         .on_click(move |_, _, cx| {
             cx.stop_propagation();
             cockpit.update(cx, |cockpit, cx| cockpit.review_session(id, cx));
+        })
+}
+
+fn to_the_push(cockpit: &Entity<Cockpit>, id: SessionId) -> Button {
+    let cockpit = cockpit.clone();
+    Button::new(ids::home_review(id))
+        .label(say::publish::push())
+        .on_click(move |_, window, cx| {
+            cx.stop_propagation();
+            cockpit.update(cx, |cockpit, cx| cockpit.review_session(id, cx));
+            asks_where_it_pushes(&cockpit, id, window, cx);
         })
 }
 
@@ -212,7 +224,7 @@ impl Row {
                     })
             }
             Way::Review => to_the_changes(say::home::review(), cockpit, id),
-            Way::Send => to_the_changes(say::publish::push(), cockpit, id),
+            Way::Send => to_the_push(cockpit, id),
             Way::Chat(label) => to_the_chat(ids::home_answer(id), cockpit, id).label(label),
         };
         button

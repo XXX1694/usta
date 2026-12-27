@@ -9,6 +9,7 @@
 - `Will collide` names one session and keeps to it. Of several sessions that worked in one folder it names the one that edited the file last, not the one that was heard from last: before, the name changed between two sessions with no act of the person, and could be a session whose commit the other branch already had.
 - When every worktree is in use and some are held by sessions that only answered, the refusal names them (`“Raise the tea to 750” only answered. Free its worktree, the conversation stays.`) and offers `Free` beside `Open the project`. One press ends those sessions, and the next start takes the freed copy.
 - The card on Home of a session whose answer ended with a question says the question itself, the last phrase of the agent in plain words, where it said only `Asks you`. The list and the sentence are as they were.
+- `Push` on a row of Home does what it says in two presses, not three: it opens the session with its changes and asks at once `Push to GitHub?`. Before, it only opened the session, and the same word had to be pressed twice more.
 
 ## Progress
 
@@ -29,3 +30,4 @@
 - `Cockpit::is_told_at_the_foot` is the one place that says whether the foot of Changes already tells the taking of a session.
 - `Pool::who_hold_nothing` names the holders that `holding_nothing` only counted. `Refused` in `cockpit/slots/problem.rs` carries them from the background, where the pool is read, to the window, where the sessions have names; `Mend::FreeWorktrees` is the act.
 - `signal::asked_at_the_end` reads the last phrase of the last answer: the last line, from the end of the sentence before it, without the marks of its text (`**`, a backtick, a heading, a dash of a list). A phrase longer than 240 letters is not put on the card: `Asks you` stays and the chat is one press away.
+- `shortcuts::asks_where_it_pushes` is the one way to the question before a push: the step `Push` of the palette and the row of Home both go through it. When the push is not possible at that moment (git is busy, the branch is already there) the session opens with its changes and nothing is asked.

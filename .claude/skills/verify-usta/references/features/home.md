@@ -9,7 +9,7 @@ The first page of every morning: one sentence says who needs the person, below i
 - `home-grant`: allows or denies a command that is seen whole and can be undone.
 - `home-rows`: a row says the step, what is left, the size of the change and the time.
 - `home-review`: `Review` opens a ready session with its changes.
-- `home-send`: checked work in a branch the server does not have is named in the sentence, and `Push` on its row opens the changes at the way to send it; nothing is sent by itself.
+- `home-send`: checked work in a branch the server does not have is named in the sentence, and `Push` on its row opens the session with its changes and asks at once where it sends (`Push to GitHub?`); nothing is sent before that answer.
 - `home-away`: after ten minutes away a section says what happened meanwhile.
 - `home-repair`: a project that cannot be reached shows `Repair`.
 - `home-sent-nowhere`: names commits of the main branch that are only on this Mac.
