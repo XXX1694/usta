@@ -34,9 +34,9 @@ impl Store {
              ORDER BY started_at DESC, id DESC LIMIT ?2"
         );
         let with = params![session.to_string(), bounded(MOST_OF_A_CREW)];
-        let mut rows = row::legible(&*self.lock()?, &rest, with)?.events;
-        rows.reverse();
-        Ok(Joined::among(&rows))
+        let mut rows = self.reads(|connection| row::legible(connection, &rest, with))?;
+        rows.events.reverse();
+        Ok(Joined::among(&rows.events))
     }
 
     pub fn last_edits(

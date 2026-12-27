@@ -67,6 +67,7 @@ mod store_private;
 mod store_projects;
 mod store_prompts;
 mod store_queue;
+mod store_reader;
 mod store_requests;
 mod store_roots;
 mod store_spending;
