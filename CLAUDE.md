@@ -48,7 +48,7 @@ The dev profile keeps no debug information and no incremental state, so a full r
 
 | Crate | Responsibility |
 | - | - |
-| `ade-core` | Domain models, `TraceEvent`, `TaskSession`, `HandoffPacket`, SQLite persistence (rusqlite), typed tokio broadcast `EventBus` |
+| `ade-core` | Domain models, `TraceEvent`, `TaskSession`, SQLite persistence (rusqlite), typed tokio broadcast `EventBus` |
 | `ade-ui` | GPUI Kit desktop app, Mission Control layout, views only |
 | `ade-terminal` | Embedded PTY, terminal grid model, agent dock sessions |
 | `ade-bridge` | Claude Code bridge: local hook endpoint, hook installer, status line forwarder, transcript tailing, activity mapping |
