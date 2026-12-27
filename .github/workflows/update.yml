@@ -40,7 +40,7 @@ jobs:
         run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
 
       - name: Usta with the driver
-        run: cargo build -p ade-ui --features driver
+        run: cargo build -p ade-ui -p ade-host --features ade-ui/driver
         env:
           CARGO_INCREMENTAL: 0
 

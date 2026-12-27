@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -17,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 USAGE = "usage: update-trial.py <ade-ui with the driver> <folder for pictures> [en | ru]"
 IMAGE = "Usta.dmg"
 BESIDE = ".Usta.app.update"
+HOST = "usta-host"
 LAYOUT = "layout.json"
 SETTINGS = "settings.json"
 CELL = "bar-version"
@@ -175,6 +177,7 @@ class Trial:
             (resources / "weight").write_bytes(os.urandom(2_000_000))
         else:
             shutil.copy(self.program, program)
+            shutil.copy(self.program.with_name(HOST), program.with_name(HOST))
         info = run(ROOT / "scripts/release/info-plist.sh", VERSION, build)
         (bundle / "Contents" / "Info.plist").write_text(info)
         run("codesign", "--force", "--timestamp=none", "--sign", identity, bundle)
@@ -205,6 +208,14 @@ class Trial:
         log = open(self.room / "told", "w")
         self.process = subprocess.Popen(words, env=environment, stdout=log, stderr=log, start_new_session=True)
         threading.Thread(target=self.process.wait, daemon=True).start()
+
+    def runs(self, program):
+        found = subprocess.run(["pgrep", "-f", str(program)], capture_output=True, text=True)
+        return [int(number) for number in found.stdout.split()]
+
+    def is_up(self):
+        host = self.place / "Contents" / "MacOS" / HOST
+        return self.window.is_open() and bool(self.runs(host))
 
     def until(self, what, is_so, seconds=60, said=None):
         end = time.monotonic() + seconds
@@ -292,7 +303,7 @@ class Trial:
             if not self.window.is_open():
                 closed.set()
                 return False
-            return closed.is_set() and self.build() == build
+            return closed.is_set() and self.build() == build and self.is_up()
 
         self.acts()
         if not self.burst(f"folds-{build}", 30):
@@ -309,7 +320,7 @@ class Trial:
         self.page.offers(good, NEW, "slow")
         self.remembers("0.5.2-beta.29", itself=False)
         self.opens()
-        self.until("the old Usta is open", self.window.is_open)
+        self.until("the old Usta is open beside its host", self.is_up)
         self.burst("fall", 16)
         self.until("what is new is told", lambda: self.window.label("news-done"))
         self.shoot("news")
@@ -416,7 +427,7 @@ class Trial:
         self.page.offers(good, NEW)
         self.remembers(f"{VERSION}-beta.{OLD}", itself=True)
         self.opens()
-        self.until("the old Usta is open", self.window.is_open)
+        self.until("the old Usta is open beside its host", self.is_up)
         self.shows("ready")
         self.shoot("ready-by-itself")
         self.shows_the_switch()
@@ -431,10 +442,10 @@ class Trial:
         self.told("nothing opened by itself")
 
         self.opens()
-        self.until("the new one is open", self.window.is_open)
+        self.until("the new one is open beside its host", self.is_up)
         self.process.kill()
         self.until("a new one that falls gives the place back", lambda: self.build() == OLD)
-        self.until("the old one opens and says so", self.window.is_open)
+        self.until("the old one opens beside its host and says so", self.is_up)
         self.shows("lame")
         self.shoot("fell-by-itself")
         self.closes("the old one is closed")
@@ -446,7 +457,7 @@ class Trial:
         kept = {"release_asked_at": 1, "release_seen": f"{VERSION}-beta.{NEW}"}
         (self.data.parent / LAYOUT).write_text(json.dumps(kept))
         self.opens()
-        self.until("the old Usta is open again", self.window.is_open)
+        self.until("the old Usta is open again beside its host", self.is_up)
         self.shows("ready")
         loads = [line for line in self.page.asked if IMAGE in line]
         if len(loads) != 1:
@@ -481,6 +492,10 @@ class Trial:
     def ends(self):
         with contextlib.suppress(OSError, ValueError):
             self.window.says("quit")
+        time.sleep(2)
+        for own in self.runs(self.room):
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(own, signal.SIGKILL)
         self.apps.chmod(0o755)
         shutil.rmtree(self.room, ignore_errors=True)
 
@@ -491,6 +506,8 @@ IDENTITY = os.environ.get("USTA_TRIAL_SIGN", "-")
 TEAM = os.environ.get("USTA_TRIAL_TEAM", "")
 if len(sys.argv) not in (3, 4) or sys.argv[-1] not in WORDS and len(sys.argv) == 4:
     sys.exit(USAGE)
+if not Path(sys.argv[1]).resolve().with_name(HOST).is_file():
+    sys.exit(f"FAILED: {HOST} does not lie beside {Path(sys.argv[1]).name}: cargo build -p ade-ui -p ade-host --features ade-ui/driver")
 shown = Path(sys.argv[2]).resolve()
 shown.mkdir(parents=True, exist_ok=True)
 seen = 0
