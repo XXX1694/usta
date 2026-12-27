@@ -349,6 +349,7 @@ version = "0.11.0"
 dependencies = [
  "ade-core",
  "chrono",
+ "encoding_rs",
  "gix",
  "libc",
  "notify",

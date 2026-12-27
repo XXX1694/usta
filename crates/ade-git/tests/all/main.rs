@@ -24,6 +24,7 @@ mod history_edges;
 mod history_lines;
 mod history_names;
 mod history_seen;
+mod history_strange;
 mod include;
 mod include_again;
 mod left_locks;

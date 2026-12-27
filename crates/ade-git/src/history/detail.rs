@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use chrono::{DateTime, Utc};
+use gix::bstr::BStr;
 use gix::object::tree::EntryMode;
 use gix::object::tree::diff::ChangeDetached;
 
@@ -39,19 +40,20 @@ pub fn commit_detail(root: &Path, id: CommitId) -> Result<CommitDetail, GitError
     let read = commit.decode()?;
     let author = read.author()?;
     let message = read.message();
+    let written = |bytes: &BStr| repo::written_in(bytes, read.encoding);
     let mut changed = changed(&repo, &commit)?;
     let left_out = changed.len().saturating_sub(MOST_FILES);
     changed.truncate(MOST_FILES);
     Ok(CommitDetail {
         id,
         parents: read.parents().map(CommitId).collect(),
-        subject: repo::text(message.summary().as_ref()),
+        subject: written(message.summary().as_ref()),
         body: message
             .body
-            .map(|body| repo::text(body).trim().to_owned())
+            .map(|body| written(body).trim().to_owned())
             .unwrap_or_default(),
-        author: repo::text(author.name),
-        email: repo::text(author.email),
+        author: written(author.name),
+        email: written(author.email),
         at: DateTime::from_timestamp(read.committer()?.seconds(), 0).unwrap_or_default(),
         files: changed
             .into_iter()

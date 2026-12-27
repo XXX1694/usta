@@ -1,5 +1,6 @@
 use std::path::{Component, Path, PathBuf};
 
+use encoding_rs::Encoding;
 use gix::bstr::{BStr, ByteSlice};
 
 use crate::error::GitError;
@@ -66,6 +67,16 @@ pub(crate) fn is_unborn(repo: &gix::Repository) -> Result<bool, GitError> {
 
 pub(crate) fn text(bytes: &BStr) -> String {
     bytes.to_str_lossy().into_owned()
+}
+
+pub(crate) fn written_in(bytes: &BStr, encoding: Option<&BStr>) -> String {
+    if let Ok(plain) = std::str::from_utf8(bytes) {
+        return plain.to_owned();
+    }
+    match encoding.and_then(|label| Encoding::for_label(label)) {
+        Some(encoding) => encoding.decode_without_bom_handling(bytes).0.into_owned(),
+        None => text(bytes),
+    }
 }
 
 pub(crate) fn utf8(path: &Path) -> Result<&str, GitError> {
