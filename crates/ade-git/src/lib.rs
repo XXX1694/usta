@@ -59,7 +59,7 @@ mod watch;
 mod weighed;
 pub mod why;
 
-pub use actions::{commit, commit_within, exclude, stage, unstage};
+pub use actions::{commit, commit_limit, commit_within, exclude, stage, unstage};
 pub use begin::{begin, introduce, introduces_everywhere};
 pub use checkpoint::{Apart, Checkpoints, Keepsake, Stand, TextThen};
 pub use collect::{Collected, Fate};
@@ -103,15 +103,15 @@ pub use pull::{
 };
 pub use rehouse::rehouse;
 pub use remote::{
-    compare_url, has_met_origin, has_origin, home_page, origin_address, push, restore_origin,
-    set_origin,
+    compare_url, has_met_origin, has_origin, home_page, origin_address, push, push_limit,
+    push_within, restore_origin, set_origin,
 };
 pub use repo::root_of;
 pub use retire::{Retired, StaysFor, forget_branch};
 pub use revert::{Reverted, restore, revert_hunk};
 pub use run::isolate;
 pub use seed::cache_env;
-pub use seen::{Committed, Seen, commit_seen, is_a_secret};
+pub use seen::{Committed, Seen, commit_seen, commit_seen_within, is_a_secret};
 pub use since::{
     Landed, commits_since, is_in_the_history, newer_there, paths_since, stands_at, subjects_since,
 };

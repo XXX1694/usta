@@ -128,6 +128,7 @@ mod fork;
 mod frame;
 mod git_follows;
 mod git_servers;
+mod git_stopped;
 mod git_troubles;
 mod given;
 mod goal_back;

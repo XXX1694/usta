@@ -43,6 +43,7 @@ mod pool_only_here;
 mod pool_together;
 mod private_files;
 mod pull;
+mod push_stopped;
 mod refused_early;
 mod rehouse;
 mod remote;
