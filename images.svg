@@ -2,12 +2,12 @@
 <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#737c87">
 <text x="140.0" y="17.0" text-anchor="end">v0.11.0-beta.38</text>
 <path fill="#12988a" d="M150 7.0H788.0Q792.0 7.0 792.0 11.0V15.0Q792.0 19.0 788.0 19.0H150Z"/>
-<text x="800.0" y="17.0" text-anchor="start">1</text>
+<text x="800.0" y="17.0" text-anchor="start">9</text>
 <text x="140.0" y="43.0" text-anchor="end">v0.10.0-beta.37</text>
-<path fill="#12988a" d="M150 33.0H788.0Q792.0 33.0 792.0 37.0V41.0Q792.0 45.0 788.0 45.0H150Z"/>
-<text x="800.0" y="43.0" text-anchor="start">1</text>
+<path fill="#12988a" d="M150 33.0H217.3Q221.3 33.0 221.3 37.0V41.0Q221.3 45.0 217.3 45.0H150Z"/>
+<text x="229.3" y="43.0" text-anchor="start">1</text>
 <text x="140.0" y="69.0" text-anchor="end">v0.9.0-beta.36</text>
-<path fill="#12988a" d="M150 59.0H788.0Q792.0 59.0 792.0 63.0V67.0Q792.0 71.0 788.0 71.0H150Z"/>
-<text x="800.0" y="69.0" text-anchor="start">1</text>
+<path fill="#12988a" d="M150 59.0H217.3Q221.3 59.0 221.3 63.0V67.0Q221.3 71.0 217.3 71.0H150Z"/>
+<text x="229.3" y="69.0" text-anchor="start">1</text>
 </g>
 </svg>
