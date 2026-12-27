@@ -86,6 +86,10 @@ impl Cockpit {
 
     pub fn git_runs_long(&self, session: SessionId, cx: &App) -> Option<RunsLong> {
         let root = &self.state.session(session)?.project_root;
+        self.runs_long_in(root, cx)
+    }
+
+    fn runs_long_in(&self, root: &Path, cx: &App) -> Option<RunsLong> {
         let running = self.reviews.running.get(root)?;
         let is_long = now(cx).duration_since(running.since) >= waits::GIT_RUNS_LONG;
         is_long.then_some(RunsLong {
@@ -104,3 +108,6 @@ impl Cockpit {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
