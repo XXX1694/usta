@@ -86,6 +86,43 @@ Create a crate in the phase that first needs it. Never add empty placeholder cra
 - Check versions with `cargo search` / `cargo info` before adding a dependency, pin them in `[workspace.dependencies]`, record them in `docs/DEPENDENCIES.md`.
 - Every phase ends green: check, test, clippy with `-D warnings`, fmt, smoke.
 
+## Skills (`.claude/skills/`)
+
+Index: `.claude/skills/README.md`. Prefer structure over prose: types, tests and scripts before more text. For non-trivial work call `usta-work`; it routes to the playbook.
+
+| Skill | When |
+| - | - |
+| `usta-work` | Entry: pick the playbook and require proof |
+| `how-usta` | Understand a subsystem before editing |
+| `design-usta` | Settle types, owners and crate boundaries |
+| `build-usta` | Implement a behaviour in proven steps |
+| `fix-usta` | Reproduce, find the cause, then fix |
+| `review-usta` | Independent review of a diff or PR |
+| `correct-usta` | Turn a repeated mistake into a check |
+| `verify-usta` | Drive the window; pictures, films, feature map (read the file; not Skill-invocable) |
+| `gpui-kit` / `gpui-kit-design-guides` | GPUI Kit APIs and visible design |
+
+Call `usta-work` first when the kind of work is unclear; keep always-on rules in `.claude/rules/`.
+
+## Rule → check
+
+A rule without a check is a wish. When a mistake repeats, encode it (`correct-usta`) and add a row here.
+
+| Rule | Enforced by |
+| - | - |
+| No comments in Rust | `rust-gatekeeper` greps `//` and `/*`; human review until clippy owns it |
+| User-visible words only through `ade-words` | Tests and review; no raw strings in views |
+| `gpui-kit` facade only, never `gpui` / `gpui-component` | Workspace deps; `ade-ui` alone depends on `gpui-kit` |
+| Nothing blocking on the GPUI main thread | Review + UI tests; no file/network/git/SQLite on that thread |
+| `ElementId` from domain ids | Review and UI tests |
+| One test binary per crate; new file wired in `tests/all` | `whole` test in each crate |
+| Feature map kept true with person-facing changes | `ade-core` `feature_map` tests; `verify-usta` map files |
+| Phase / PR green | `scripts/check.sh`, CI (`lint`, `crates`, `window`) |
+| GUI launches | `cargo run -p ade-ui -- --smoke` under `timeout 60` |
+| No AI attribution on commits or PRs | Review; `.claude/settings.json` clears commit/PR attribution |
+
+Treat review-only rows as debt and promote them with `correct-usta` after the second failure.
+
 ## Subagents (`.claude/agents/`)
 
 - `gpui-researcher` — read-only lookups of GPUI Kit / crate APIs with exact signatures. Run several in parallel.
