@@ -101,6 +101,12 @@ impl Sharing {
         Some((stands, edit.made_at))
     }
 
+    pub(in crate::cockpit) fn took_every_edit_back(&self, id: SessionId) -> bool {
+        let edits = self.edits.get(&id).map(|edits| &edits.files);
+        let went = |edit: &Edit| edit.has_landed && edit.went_at.is_some();
+        edits.is_some_and(|files| !files.is_empty() && files.values().all(went))
+    }
+
     pub(in crate::cockpit) fn has_loose_edits(&self, id: SessionId) -> Option<bool> {
         let edits = self.edits.get(&id)?;
         Some(edits.loose().next().is_some())

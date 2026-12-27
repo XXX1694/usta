@@ -280,6 +280,10 @@ impl Cockpit {
         }
     }
 
+    pub(crate) fn took_its_edits_back(&self, session: &TaskSession) -> bool {
+        self.sharing.took_every_edit_back(session.id)
+    }
+
     pub(super) fn has_work_to_commit(&self, session: SessionId) -> bool {
         let is_working = self.state.session(session).is_some_and(|it| is_at_it(it));
         is_working || self.sharing.has_loose_edits(session) != Some(false)

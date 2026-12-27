@@ -5,7 +5,7 @@ The sidebar holds every project with its sessions. Who needs the person stands o
 ## Sub-features
 
 - `list-groups`: `Needs you`, `Working`, then the projects.
-- `list-row`: a row says what its session does and how many steps are left.
+- `list-row`: a row says what its session does and how many steps are left. A session whose every edit was taken back says `Answered, no files changed` and is not counted as ready.
 - `list-asks`: an answer that ends with a question stands under `Needs you` as `Asks you`, with a quiet amber dot and no sound; after proven work a word of courtesy stays `Ready`.
 - `list-step`: `cmd-1` to `cmd-9`, `ctrl-tab`, `cmd-shift-]` and `cmd-shift-[` go from session to session.
 - `list-pin`: pins a session to the top.
