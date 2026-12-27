@@ -51,7 +51,7 @@ pub fn question(of: &TaskSession, request: &str) -> TraceEvent {
         request_id: request.to_owned(),
         question: text.clone(),
         options: ["One", "Two"].map(str::to_owned).to_vec(),
-        many: false,
+        several: None,
         answer: None,
         about: Vec::new(),
         settled: None,

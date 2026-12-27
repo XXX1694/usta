@@ -281,7 +281,10 @@ impl SessionView {
     }
 
     fn hold_question(&mut self, event: &TraceEvent, cx: &App) {
-        let TracePayload::Question { options, many, .. } = &event.payload else {
+        let TracePayload::Question {
+            options, several, ..
+        } = &event.payload
+        else {
             return;
         };
         let may_be_chosen = match event.is_shown_elsewhere() {
@@ -290,7 +293,7 @@ impl SessionView {
         };
         self.cards.0.entry(event.id).or_insert_with(|| Waiting {
             session: event.session_id,
-            hands: Hands::Question(Options::new(may_be_chosen, *many, cx)),
+            hands: Hands::Question(Options::new(may_be_chosen, several.is_some(), cx)),
             rest: Rc::default(),
             seen: Cell::default(),
         });

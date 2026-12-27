@@ -45,7 +45,7 @@ fn cards_wait_for_the_user_until_they_are_answered() {
         request_id: "question:trigger".to_owned(),
         question: "How should it be triggered?".to_owned(),
         options: vec!["Gesture".to_owned(), "Keyboard shortcut".to_owned()],
-        many: false,
+        several: None,
         answer,
         about: Vec::new(),
         settled: None,

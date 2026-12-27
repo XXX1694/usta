@@ -85,7 +85,7 @@ impl Runner {
             request_id: request_id.clone(),
             question: question.to_owned(),
             options: options.iter().map(|option| (*option).to_owned()).collect(),
-            many: false,
+            several: None,
             answer,
             about: Vec::new(),
             settled: None,
@@ -111,7 +111,6 @@ impl Runner {
         self.resume_work();
         let chosen = match answer {
             QuestionAnswer::Chosen { index } => options.get(index).map(|&option| option.to_owned()),
-            QuestionAnswer::Several { picks } => picks.named(options).map(|named| named.join(", ")),
             QuestionAnswer::Skipped => None,
         };
         let follow_up = match chosen {

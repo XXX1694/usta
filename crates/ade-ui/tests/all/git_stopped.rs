@@ -99,6 +99,20 @@ fn a_push_that_runs_long_is_stopped_by_hand(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_refusal_that_comes_while_somebody_stops_is_still_told(cx: &mut TestAppContext) {
+    let (desk, _shell, cx) = started(cx);
+
+    begins(&desk, GitAction::Push, cx);
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.stop_git(desk.session, cx));
+    desk.wait_for_git(cx);
+
+    let (said, has_failed) = desk.note(cx).expect("the push without a server is told");
+    assert!(has_failed, "{said}");
+    assert!(!said.starts_with("Stopped"), "{said}");
+}
+
+#[gpui_kit::test]
 fn a_commit_nobody_stops_says_what_it_always_said(cx: &mut TestAppContext) {
     let (desk, _shell, cx) = started(cx);
     desk.edit(cx);

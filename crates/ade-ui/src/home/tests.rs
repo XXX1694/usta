@@ -148,7 +148,7 @@ fn question(session: &TaskSession) -> BusEvent {
         request_id: "r1".to_owned(),
         question: "Which port?".to_owned(),
         options: vec!["3000".to_owned(), "8080".to_owned()],
-        many: false,
+        several: None,
         answer: None,
         about: Vec::new(),
         settled: None,

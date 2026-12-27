@@ -4,7 +4,6 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 pub enum QuestionAnswer {
     Chosen { index: usize },
-    Several { picks: Picks },
     Skipped,
 }
 
@@ -29,6 +28,10 @@ impl Picks {
 
     pub fn is_empty(self) -> bool {
         self.0 == 0
+    }
+
+    pub fn first(self) -> Option<usize> {
+        self.indices().next()
     }
 
     pub fn indices(self) -> impl Iterator<Item = usize> {

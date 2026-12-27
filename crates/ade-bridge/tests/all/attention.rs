@@ -1,14 +1,14 @@
 use std::time::Duration;
 
 use ade_core::{
-    AgentStatus, BusEvent, PermissionMode, QuestionAnswer, Settled, TaskSession, TraceEvent,
-    TracePayload, UserReply,
+    AgentStatus, BusEvent, PermissionMode, QuestionAnswer, TaskSession, TraceEvent, TracePayload,
+    UserReply,
 };
 use serde_json::{Value, json};
 
 use crate::support::{self, Rig, rig};
 
-const WAITING: &str = "Waiting in the terminal";
+pub(crate) const WAITING: &str = "Waiting in the terminal";
 
 fn payload(event: &str, extra: Value) -> String {
     let mut body = json!({
@@ -24,7 +24,7 @@ fn payload(event: &str, extra: Value) -> String {
     body.to_string()
 }
 
-fn question(many: bool) -> Value {
+pub(crate) fn question(many: bool) -> Value {
     json!({
         "tool_name": "AskUserQuestion",
         "tool_use_id": "toolu_question",
@@ -47,7 +47,7 @@ fn asked_twice() -> Value {
     twice
 }
 
-fn open_question(event: &BusEvent) -> Option<TraceEvent> {
+pub(crate) fn open_question(event: &BusEvent) -> Option<TraceEvent> {
     match event {
         BusEvent::Trace(trace)
             if matches!(trace.payload, TracePayload::Question { answer: None, .. }) =>
@@ -58,17 +58,7 @@ fn open_question(event: &BusEvent) -> Option<TraceEvent> {
     }
 }
 
-fn several(places: &[usize]) -> QuestionAnswer {
-    QuestionAnswer::Several {
-        picks: places.iter().copied().collect(),
-    }
-}
-
-fn takes_many(row: &TraceEvent) -> bool {
-    matches!(row.payload, TracePayload::Question { many: true, .. })
-}
-
-fn asked(row: &TraceEvent) -> (String, Vec<String>, Option<QuestionAnswer>) {
+pub(crate) fn asked(row: &TraceEvent) -> (String, Vec<String>, Option<QuestionAnswer>) {
     match &row.payload {
         TracePayload::Question {
             request_id,
@@ -80,7 +70,7 @@ fn asked(row: &TraceEvent) -> (String, Vec<String>, Option<QuestionAnswer>) {
     }
 }
 
-async fn told(rig: &mut Rig, event: &str, extra: Value) -> TaskSession {
+pub(crate) async fn told(rig: &mut Rig, event: &str, extra: Value) -> TaskSession {
     let (status, _) = rig
         .send(&format!("/notify/{event}"), &payload(event, extra))
         .await;
@@ -89,7 +79,7 @@ async fn told(rig: &mut Rig, event: &str, extra: Value) -> TaskSession {
     rig.latest_session()
 }
 
-fn held(rig: &Rig, event: &str, extra: Value) -> tokio::task::JoinHandle<(u16, String)> {
+pub(crate) fn held(rig: &Rig, event: &str, extra: Value) -> tokio::task::JoinHandle<(u16, String)> {
     let (port, token, session) = (
         rig.bridge.port().unwrap(),
         rig.bridge.token(),
@@ -182,84 +172,6 @@ async fn a_question_usta_cannot_answer_is_handed_to_the_terminal() {
         .unwrap();
     assert_eq!(settled.1, ["Keychain", "File"]);
     assert_eq!(settled.2, Some(QuestionAnswer::Chosen { index: 1 }));
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_question_with_several_answers_is_answered_from_the_card() {
-    let mut rig = rig().await;
-    told(&mut rig, "SessionStart", json!({ "source": "startup" })).await;
-
-    let request = held(&rig, "PermissionRequest", question(true));
-    let card = rig.until("the question card", open_question).await;
-    let (request_id, options, _) = asked(&card);
-    assert_eq!(options, ["Keychain", "File"]);
-    assert!(
-        takes_many(&card),
-        "the card knows that several may be chosen"
-    );
-    rig.quiet().await;
-    let waiting = rig.latest_session();
-    assert_eq!(waiting.attention.as_deref(), Some("Which store?"));
-
-    let session_id = rig.session.id;
-    let reply = |answer| UserReply::Question {
-        session_id,
-        request_id: request_id.clone(),
-        answer,
-    };
-    rig.bus.publish_reply(reply(several(&[])));
-    rig.quiet().await;
-    assert_eq!(
-        asked(&rig.row(card.id)).2,
-        None,
-        "nothing chosen sends nothing"
-    );
-
-    rig.bus.publish_reply(reply(several(&[1, 0])));
-    let (status, body) = request.await.unwrap();
-    assert_eq!(status, 200, "{body}");
-    let answer: Value = serde_json::from_str(&body).unwrap();
-    assert_eq!(
-        answer["hookSpecificOutput"]["decision"]["updatedInput"]["answers"]["Which store?"],
-        "Keychain, File"
-    );
-    rig.quiet().await;
-    assert_eq!(rig.latest_session().agent_status, AgentStatus::Working);
-    assert_eq!(asked(&rig.row(card.id)).2, Some(several(&[0, 1])));
-
-    let mut done = question(true);
-    done["tool_response"] = json!({ "answers": { "Which store?": "Keychain, File" } });
-    told(&mut rig, "PostToolUse", done).await;
-    let settled = rig.row(card.id);
-    assert_eq!(asked(&settled).2, Some(several(&[0, 1])));
-    assert_eq!(settled.settled_by(), Some(Settled::Here));
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn several_answers_given_in_the_terminal_are_read_from_its_one_line() {
-    let mut rig = rig().await;
-    told(&mut rig, "SessionStart", json!({ "source": "startup" })).await;
-
-    let request = held(&rig, "PermissionRequest", question(true));
-    let card = rig.until("the question card", open_question).await;
-    let (request_id, ..) = asked(&card);
-    rig.bus.publish_reply(UserReply::Question {
-        session_id: rig.session.id,
-        request_id,
-        answer: QuestionAnswer::Skipped,
-    });
-    assert_eq!(request.await.unwrap(), (204, String::new()));
-
-    let mut done = question(true);
-    done["tool_response"] = json!({ "answers": { "Which store?": "Keychain, File" } });
-    let after = told(&mut rig, "PostToolUse", done).await;
-
-    assert_eq!(after.agent_status, AgentStatus::Working);
-    let settled = rig.row(card.id);
-    let (_, options, answer) = asked(&settled);
-    assert_eq!(options, ["Keychain", "File"]);
-    assert_eq!(answer, Some(several(&[0, 1])));
-    assert_eq!(settled.settled_by(), Some(Settled::Elsewhere));
 }
 
 #[tokio::test(flavor = "multi_thread")]

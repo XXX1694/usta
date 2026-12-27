@@ -1,12 +1,12 @@
 use ade_core::{
-    EventBus, PermissionDecision, PermissionMode, QuestionAnswer, Settled, TraceEvent,
+    EventBus, PermissionDecision, PermissionMode, Picks, QuestionAnswer, Settled, TraceEvent,
     TracePayload, UserReply,
 };
 
 use tokio::time::Instant;
 
 use super::Live;
-use super::asks::{Ask, NOT_ALLOWED, asked_as};
+use super::asks::{Ask, Chose, NOT_ALLOWED, asked_as};
 use super::running::{Outcome, settled};
 use super::verdict::permission_answer;
 use crate::asked::PLAN_TOOL;
@@ -42,23 +42,30 @@ pub(super) fn decided(
     event.clone().with_payload(payload).finished()
 }
 
-pub(super) fn answered(
-    event: &TraceEvent,
-    answer: QuestionAnswer,
-    settled: Option<Settled>,
-) -> TraceEvent {
+pub(super) fn answered(event: &TraceEvent, given: Chose, settled: Option<Settled>) -> TraceEvent {
+    let answer = match given {
+        Chose::One(index) => QuestionAnswer::Chosen { index },
+        Chose::Several(picks) => QuestionAnswer::Chosen {
+            index: picks.first().unwrap_or_default(),
+        },
+        Chose::Skipped => QuestionAnswer::Skipped,
+    };
+    let picked = match given {
+        Chose::Several(picks) => picks,
+        Chose::One(_) | Chose::Skipped => Picks::default(),
+    };
     let payload = match event.payload.clone() {
         TracePayload::Question {
             request_id,
             question,
             options,
-            many,
+            several,
             ..
         } => TracePayload::Question {
             request_id,
             question,
             options,
-            many,
+            several: several.map(|_| picked),
             answer: Some(answer),
             about: Vec::new(),
             settled,
@@ -86,7 +93,10 @@ impl Live {
             } => self.permission_reply(request_id, *decision, reason.as_deref(), bus),
             UserReply::Question {
                 request_id, answer, ..
-            } => self.question_reply(request_id, *answer, bus),
+            } => self.question_reply(request_id, Chose::from(*answer), bus),
+            UserReply::Several {
+                request_id, picks, ..
+            } => self.question_reply(request_id, Chose::Several(*picks), bus),
             UserReply::PermissionMode { mode, .. } => self.ask_mode(*mode),
             UserReply::HasTextOf { strangers, .. } => self.meets(strangers),
             UserReply::TrustsTheText { .. } => self.trusts_the_text(),

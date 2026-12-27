@@ -186,8 +186,8 @@ pub enum TracePayload {
         options: Vec<String>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         about: Vec<String>,
-        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-        many: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        several: Option<Picks>,
         answer: Option<QuestionAnswer>,
         #[serde(
             default,

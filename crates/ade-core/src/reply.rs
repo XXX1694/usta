@@ -4,7 +4,7 @@ use crate::ids::SessionId;
 use crate::phone::PhoneNews;
 use crate::session::PermissionMode;
 use crate::strangers::Strangers;
-use crate::trace::{PermissionDecision, QuestionAnswer};
+use crate::trace::{PermissionDecision, Picks, QuestionAnswer};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -20,6 +20,11 @@ pub enum UserReply {
         session_id: SessionId,
         request_id: String,
         answer: QuestionAnswer,
+    },
+    Several {
+        session_id: SessionId,
+        request_id: String,
+        picks: Picks,
     },
     PermissionMode {
         session_id: SessionId,
@@ -49,6 +54,7 @@ impl UserReply {
         match self {
             UserReply::Permission { session_id, .. }
             | UserReply::Question { session_id, .. }
+            | UserReply::Several { session_id, .. }
             | UserReply::PermissionMode { session_id, .. }
             | UserReply::Phone { session_id, .. }
             | UserReply::HasTextOf { session_id, .. }
@@ -60,9 +66,9 @@ impl UserReply {
 
     pub fn request_id(&self) -> Option<&str> {
         match self {
-            UserReply::Permission { request_id, .. } | UserReply::Question { request_id, .. } => {
-                Some(request_id)
-            }
+            UserReply::Permission { request_id, .. }
+            | UserReply::Question { request_id, .. }
+            | UserReply::Several { request_id, .. } => Some(request_id),
             UserReply::PermissionMode { .. }
             | UserReply::HasTextOf { .. }
             | UserReply::TrustsTheText { .. }

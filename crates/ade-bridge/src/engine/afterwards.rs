@@ -1,12 +1,12 @@
 use std::time::Duration;
 
-use ade_core::{EventBus, PermissionDecision, QuestionAnswer, Settled, TraceEvent, TracePayload};
+use ade_core::{EventBus, PermissionDecision, Settled, TraceEvent, TracePayload};
 use serde_json::Value;
 use tokio::time::Instant;
 
 use super::Live;
 use super::answers::{answered, decided, is_a_leave};
-use super::asks::Ask;
+use super::asks::{Ask, Chose};
 use crate::agent::{Agent, Whose};
 use crate::asked::PLAN_TOOL;
 use crate::event::ToolCall;
@@ -217,7 +217,7 @@ impl Live {
                     *in_terminal = false;
                     for item in items {
                         let how = Some(Settled::Elsewhere);
-                        item.event = answered(&item.event, QuestionAnswer::Skipped, how);
+                        item.event = answered(&item.event, Chose::Skipped, how);
                         bus.publish_trace(item.event.clone());
                     }
                 }
@@ -258,7 +258,7 @@ impl Live {
                             item.event.is_shown_elsewhere() || is_unproven || end == End::Denied;
                         if item.event.awaits_user() || is_unproven {
                             let how = was_elsewhere.then_some(Settled::Elsewhere);
-                            let now = answered(&item.event, QuestionAnswer::Skipped, how);
+                            let now = answered(&item.event, Chose::Skipped, how);
                             bus.publish_trace(now);
                         }
                     }

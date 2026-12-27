@@ -274,3 +274,11 @@ fn who_is_signed_in_is_not_sent_to_sign_in_again() {
     let signs_in = |fault: &Fault| matches!(fault.main, Some(Mend::Run(Errand::LetGitAsk(_))));
     assert!(!signs_in(&told(false, false)) && !signs_in(&told(false, true)));
 }
+
+#[test]
+fn only_what_the_clock_ended_counts_as_run_out_of_time() {
+    for snag in EVERY {
+        let is_of_the_clock = matches!(snag, Snag::CheckTooLong | Snag::PushTooLong);
+        assert_eq!(ran_out_of_time(name_of(snag)), is_of_the_clock, "{snag:?}");
+    }
+}

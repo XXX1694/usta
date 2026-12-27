@@ -57,7 +57,7 @@ impl Wants {
                 request_id,
                 question,
                 options,
-                many,
+                several,
                 ..
             } => {
                 let options: Vec<String> = options
@@ -65,7 +65,7 @@ impl Wants {
                     .map(|option| revealed(option).into_owned())
                     .collect();
                 let length = options.iter().map(String::len).sum::<usize>() + question.len();
-                let may_be_chosen = !many && !event.is_shown_elsewhere();
+                let may_be_chosen = several.is_none() && !event.is_shown_elsewhere();
                 let fits = !options.is_empty() && options.len() <= MOST_OPTIONS;
                 Some(Self {
                     title: revealed(question.trim()).into_owned(),
@@ -156,7 +156,7 @@ mod tests {
             request_id: "r1".to_owned(),
             question: "Which port?".to_owned(),
             options,
-            many,
+            several: many.then(ade_core::Picks::default),
             answer: None,
             about: Vec::new(),
             settled: None,

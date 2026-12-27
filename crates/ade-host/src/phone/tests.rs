@@ -76,7 +76,7 @@ fn only_what_is_awaited_is_looked_at() {
             question: "Tea or coffee?".to_owned(),
             options: vec!["Tea".to_owned(), "Coffee".to_owned()],
             about: Vec::new(),
-            many: false,
+            several: None,
             answer: None,
             settled,
         })

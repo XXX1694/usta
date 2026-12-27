@@ -80,7 +80,7 @@ fn asked(shell: &Entity<Shell>, id: SessionId, cx: &mut VisualTestContext) -> Tr
             request_id: "question-1".to_owned(),
             question: "Which one?".to_owned(),
             options: vec!["One".to_owned(), "Two".to_owned()],
-            many: false,
+            several: None,
             answer: None,
             about: Vec::new(),
             settled: None,

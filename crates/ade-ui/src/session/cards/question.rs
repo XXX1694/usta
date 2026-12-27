@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use ade_core::asked::revealed;
-use ade_core::{QuestionAnswer, TraceEvent, TracePayload, UserReply};
+use ade_core::{Picks, QuestionAnswer, TraceEvent, TracePayload, UserReply};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -40,6 +40,7 @@ pub(in super::super) fn question(
         question,
         options,
         about,
+        several,
         answer,
         ..
     } = &event.payload
@@ -50,7 +51,8 @@ pub(in super::super) fn question(
     let question = revealed(question);
     let options: Vec<Cow<'_, str>> = options.iter().map(|option| revealed(option)).collect();
     if let Some(answer) = answer {
-        let chosen = told::answer(said(&options, *answer), *answer, event.settled_by());
+        let said = said(&options, *answer, *several);
+        let chosen = told::answer(said, *answer, event.settled_by());
         let theme = cx.theme();
         let text = SharedString::from(format!("{question}  {chosen}"));
         let answer = HighlightStyle {
@@ -209,18 +211,18 @@ pub(in super::super) fn question(
         .into_any_element()
 }
 
-fn said(options: &[Cow<'_, str>], answer: QuestionAnswer) -> String {
+fn said(options: &[Cow<'_, str>], answer: QuestionAnswer, several: Option<Picks>) -> String {
     let named = |index: usize| {
         let named = options.get(index).map(|option| option.to_string());
         named.unwrap_or_else(|| say::cards::option(index + 1))
     };
-    match answer {
-        QuestionAnswer::Chosen { index } => named(index),
-        QuestionAnswer::Several { picks } => {
+    match (answer, several.filter(|picks| !picks.is_empty())) {
+        (QuestionAnswer::Skipped, _) => say::cards::skipped().to_owned(),
+        (QuestionAnswer::Chosen { .. }, Some(picks)) => {
             let all: Vec<String> = picks.indices().map(named).collect();
             all.join(", ")
         }
-        QuestionAnswer::Skipped => say::cards::skipped().to_owned(),
+        (QuestionAnswer::Chosen { index }, None) => named(index),
     }
 }
 
@@ -276,19 +278,25 @@ pub(crate) fn option(
 mod tests {
     use std::borrow::Cow;
 
-    use ade_core::QuestionAnswer;
+    use ade_core::{Picks, QuestionAnswer};
 
     use super::said;
 
     #[test]
     fn what_was_answered_names_every_answer() {
         let options = ["Lint", "Tests", "Docs"].map(Cow::Borrowed);
-        let several = |places: &[usize]| QuestionAnswer::Several {
-            picks: places.iter().copied().collect(),
-        };
-        assert_eq!(said(&options, several(&[2, 0])), "Lint, Docs");
-        assert_eq!(said(&options, several(&[1, 5])), "Tests, option 6");
-        assert_eq!(said(&options, QuestionAnswer::Chosen { index: 1 }), "Tests");
-        assert_eq!(said(&options, QuestionAnswer::Skipped), "Skipped");
+        let first = |index| QuestionAnswer::Chosen { index };
+        let several = |places: &[usize]| Some(places.iter().copied().collect::<Picks>());
+        assert_eq!(said(&options, first(0), several(&[2, 0])), "Lint, Docs");
+        assert_eq!(
+            said(&options, first(1), several(&[1, 5])),
+            "Tests, option 6"
+        );
+        assert_eq!(said(&options, first(1), None), "Tests");
+        assert_eq!(said(&options, first(1), several(&[])), "Tests");
+        assert_eq!(
+            said(&options, QuestionAnswer::Skipped, several(&[1])),
+            "Skipped"
+        );
     }
 }

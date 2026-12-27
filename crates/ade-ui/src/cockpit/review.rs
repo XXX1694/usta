@@ -12,7 +12,7 @@ use super::at_work::GitWork;
 use super::outlived::Mark;
 use super::unsaved::ToSave;
 use super::{Change, Cockpit, PanelTab};
-use crate::fault::{Doing, Fault, about_git};
+use crate::fault::{Doing, Fault, about_git, ran_out_of_time};
 use crate::terminals::PUSH_TAB;
 use perform::perform;
 use stopping::Running;
@@ -297,7 +297,7 @@ impl Cockpit {
                     ..GitNote::said(text)
                 })
             }
-            Err(_) if stopped.is_some() => stopped,
+            Err(fault) if stopped.is_some() && ran_out_of_time(fault.name) => stopped,
             Err(fault) => {
                 self.wait_until_it_passes(root, fault.passing.clone(), cx);
                 Some(GitNote::of(*fault))

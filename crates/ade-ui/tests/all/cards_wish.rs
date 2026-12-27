@@ -160,7 +160,7 @@ fn question(of: &TaskSession) -> TraceEvent {
             "One file, fast to search".to_owned(),
             "Easy to look into by hand".to_owned(),
         ],
-        many: false,
+        several: None,
         answer: None,
         settled: None,
     })

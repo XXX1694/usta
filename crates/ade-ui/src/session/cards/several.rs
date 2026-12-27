@@ -1,4 +1,4 @@
-use ade_core::{EventId, Picks, QuestionAnswer, TracePayload, UserReply};
+use ade_core::{EventId, Picks, TracePayload, UserReply};
 use gpui_kit::{ClickEvent, Context, Window};
 
 use super::super::SessionView;
@@ -48,10 +48,10 @@ impl SessionView {
         }) else {
             return;
         };
-        let reply = UserReply::Question {
+        let reply = UserReply::Several {
             session_id,
             request_id,
-            answer: QuestionAnswer::Several { picks },
+            picks,
         };
         self.reply_if_meant(card, click, reply, window, cx);
     }

@@ -4,8 +4,8 @@ use crate::support::keys::{bind, has_focus, press};
 use crate::support::wakeups::let_cards_rest;
 use crate::support::{feed, frame, next_reply, open, project, session, trace};
 use ade_core::{
-    AgentStatus, BusEvent, BusSubscription, EventBus, EventId, Picks, QuestionAnswer, TaskSession,
-    TraceEvent, TraceKind, TracePayload, UserReply,
+    AgentStatus, BusEvent, BusSubscription, EventBus, EventId, Picks, TaskSession, TraceEvent,
+    TraceKind, TracePayload, UserReply,
 };
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
@@ -20,14 +20,14 @@ struct Desk {
     card: EventId,
 }
 
-fn question(of: &TaskSession, answer: Option<QuestionAnswer>) -> TraceEvent {
+fn question(of: &TaskSession) -> TraceEvent {
     trace(of, TraceKind::Question, "Which checks?").with_payload(TracePayload::Question {
         request_id: "question-1".to_owned(),
         question: "Which checks?".to_owned(),
         options: CHECKS.map(str::to_owned).to_vec(),
         about: Vec::new(),
-        many: true,
-        answer,
+        several: Some(Picks::default()),
+        answer: None,
         settled: None,
     })
 }
@@ -40,7 +40,7 @@ fn asked(cx: &mut TestAppContext) -> (Desk, &mut VisualTestContext) {
     let harbor = project("harbor_app");
     let mut waiting = session(&harbor, "Biometric unlock", AgentStatus::NeedsYou);
     waiting.attention = Some("Asks something".to_owned());
-    let card = question(&waiting, None);
+    let card = question(&waiting);
     let desk = Desk {
         shell,
         replies,
@@ -76,9 +76,12 @@ fn may_be_sent(desk: &Desk, cx: &mut VisualTestContext) -> bool {
     cx.update(|window, _| window.find(id).disabled() != Some(true))
 }
 
-fn several(places: &[usize]) -> QuestionAnswer {
-    let picks: Picks = places.iter().copied().collect();
-    QuestionAnswer::Several { picks }
+fn several(desk: &Desk, places: &[usize]) -> UserReply {
+    UserReply::Several {
+        session_id: desk.waiting.id,
+        request_id: "question-1".to_owned(),
+        picks: places.iter().copied().collect(),
+    }
 }
 
 #[gpui_kit::test]
@@ -101,14 +104,7 @@ fn several_answers_are_chosen_one_by_one_and_sent_together(cx: &mut TestAppConte
 
     assert!(may_be_sent(&desk, cx));
     cx.update(|window, cx| window.click(ids::question_action(desk.card, "reply"), cx));
-    assert_eq!(
-        next_reply(&mut desk.replies),
-        UserReply::Question {
-            session_id: desk.waiting.id,
-            request_id: "question-1".to_owned(),
-            answer: several(&[0, 2]),
-        }
-    );
+    assert_eq!(next_reply(&mut desk.replies), several(&desk, &[0, 2]));
 
     cx.update(|window, cx| window.click(ids::question_option(desk.card, 1), cx));
     cx.update(|window, cx| window.click(ids::question_action(desk.card, "reply"), cx));
@@ -150,8 +146,5 @@ fn the_keyboard_alone_chooses_several_and_sends_them(cx: &mut TestAppContext) {
     assert!(has_focus(cx, ids::question_action(desk.card, "reply")));
     press(cx, "enter");
 
-    assert!(matches!(
-        next_reply(&mut desk.replies),
-        UserReply::Question { answer, .. } if answer == several(&[0, 2])
-    ));
+    assert_eq!(next_reply(&mut desk.replies), several(&desk, &[0, 2]));
 }

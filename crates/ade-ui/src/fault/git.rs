@@ -12,6 +12,7 @@ use gpui_kit::assets::IconName;
 use self::around::Around;
 pub(crate) use self::asks::resolve_the_merge;
 use self::asks::*;
+pub(crate) use self::names::ran_out_of_time;
 use self::names::{name_of, names_nobody};
 use super::trusting::about_commands;
 use super::{Errand, Fault, Mend, Pane};
