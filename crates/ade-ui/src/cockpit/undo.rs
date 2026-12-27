@@ -33,7 +33,10 @@ impl Cockpit {
             let done = job.await;
             this.update(cx, |this, cx| {
                 let note = match done {
-                    Ok(()) => Some(GitNote::said(say::cockpit::restored())),
+                    Ok(()) => {
+                        this.a_person_reverted(&root, cx);
+                        Some(GitNote::said(say::cockpit::restored()))
+                    }
                     Err(error) => {
                         let why = explain(&error, &root, &reverted);
                         let key = format!("undo-{}", root.display());
