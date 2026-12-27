@@ -6,7 +6,7 @@ mod versions;
 pub use langs::Lang;
 pub use lexer::{Lexer, Open, Spans, Token};
 pub use stands::{Stands, open_after, stands};
-pub use versions::{Version, Versions};
+pub use versions::{Before, Version, Versions};
 
 pub fn highlight(lang: Lang, text: &str) -> Spans {
     let mut lexer = Lexer::new(lang);

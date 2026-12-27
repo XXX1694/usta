@@ -1,32 +1,44 @@
 use std::collections::HashMap;
 
-use ade_git::{DiffLine, LineKind};
+use ade_git::{DiffLine, Hunk, LineKind};
 
-use crate::syntax::{Lang, Open, Version, Versions};
+use crate::syntax::{Before, Lang, Open, Version, Versions};
 
 type Place = (Option<u32>, Option<u32>);
 
 #[derive(Default)]
-pub struct Opens(HashMap<Place, Open>);
+pub struct Opens(HashMap<Place, Before>);
 
 impl Opens {
-    pub fn of(lang: Option<Lang>, lines: &[DiffLine]) -> Self {
+    pub fn of(lang: Option<Lang>, hunk: &Hunk, shown: usize) -> Self {
         let Some(lang) = lang else {
             return Self::default();
         };
-        let mut versions = Versions::default();
+        let mut versions = Versions::from_the_top(hunk.old_start <= 1, hunk.new_start <= 1);
         let mut opens = HashMap::new();
-        for line in lines {
-            let open = versions.enters(lang, version_of(line.kind), &line.text);
-            if open != Open::Nothing {
-                opens.insert(place_of(line), open);
+        for line in hunk.lines.iter().take(shown) {
+            let before = versions.enters(lang, version_of(line.kind), &line.text);
+            if !before.is_plain() {
+                opens.insert(place_of(line), before);
             }
         }
         Self(opens)
     }
 
     pub fn before(&self, line: &DiffLine) -> Open {
-        self.0.get(&place_of(line)).copied().unwrap_or_default()
+        let before = self.0.get(&place_of(line)).copied().unwrap_or_default();
+        match line.kind {
+            LineKind::Removed => before.old,
+            LineKind::Context | LineKind::Added => before.new,
+        }
+    }
+
+    pub fn before_in_the_old(&self, line: &DiffLine) -> Open {
+        let before = self.0.get(&place_of(line)).copied().unwrap_or_default();
+        match line.kind {
+            LineKind::Added => before.new,
+            LineKind::Context | LineKind::Removed => before.old,
+        }
     }
 }
 
@@ -56,20 +68,66 @@ mod tests {
         }
     }
 
+    fn hunk(lines: Vec<DiffLine>) -> Hunk {
+        Hunk {
+            old_start: 7,
+            old_len: 2,
+            new_start: 7,
+            new_len: 5,
+            section: None,
+            lines,
+        }
+    }
+
     #[test]
     fn every_line_of_an_added_comment_knows_it_is_inside_one() {
-        let lines = [
-            line(LineKind::Context, Some(1), Some(1), "one();"),
-            line(LineKind::Added, None, Some(2), "/* why"),
-            line(LineKind::Added, None, Some(3), "it is so"),
-            line(LineKind::Added, None, Some(4), "and so */"),
-            line(LineKind::Context, Some(2), Some(5), "two();"),
-        ];
-        let opens = Opens::of(Some(Lang::Rust), &lines);
-        let found: Vec<Open> = lines.iter().map(|line| opens.before(line)).collect();
+        let hunk = hunk(vec![
+            line(LineKind::Context, Some(7), Some(7), "one();"),
+            line(LineKind::Added, None, Some(8), "/* why"),
+            line(LineKind::Added, None, Some(9), "it is so"),
+            line(LineKind::Added, None, Some(10), "and so */"),
+            line(LineKind::Context, Some(8), Some(11), "two();"),
+        ]);
         let (nothing, comment) = (Open::Nothing, Open::Comment("*/"));
+        let all = Opens::of(Some(Lang::Rust), &hunk, hunk.lines.len());
+        let found: Vec<Open> = hunk.lines.iter().map(|line| all.before(line)).collect();
         assert_eq!(found, [nothing, nothing, comment, comment, nothing]);
-        let plain = Opens::of(None, &lines);
-        assert!(lines.iter().all(|line| plain.before(line) == nothing));
+        let plain = Opens::of(None, &hunk, hunk.lines.len());
+        assert!(hunk.lines.iter().all(|line| plain.before(line) == nothing));
+        let two = Opens::of(Some(Lang::Rust), &hunk, 2);
+        assert_eq!(two.0.len(), 0);
+    }
+
+    #[test]
+    fn beside_a_new_comment_the_old_text_of_a_shared_line_stays_code() {
+        let hunk = hunk(vec![
+            line(LineKind::Added, None, Some(7), "/*"),
+            line(LineKind::Context, Some(7), Some(8), "code();"),
+            line(LineKind::Added, None, Some(9), "*/"),
+        ]);
+        let opens = Opens::of(Some(Lang::Rust), &hunk, 3);
+        let shared = &hunk.lines[1];
+        assert_eq!(opens.before(shared), Open::Comment("*/"));
+        assert_eq!(opens.before_in_the_old(shared), Open::Nothing);
+    }
+
+    #[gpui_kit::test]
+    fn the_rows_of_a_card_draw_a_comment_of_many_lines_as_one(cx: &mut gpui_kit::TestAppContext) {
+        use crate::detail::{DetailLine, LineTone};
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::theme::apply(cx, false);
+            let lines = ["+/* why it is", "+so in a card", "+*/", " code();"].map(|text| {
+                let tone = match text.starts_with('+') {
+                    true => LineTone::Added,
+                    false => LineTone::Plain,
+                };
+                DetailLine::new(text, tone)
+            });
+            crate::code::code_rows(&lines, Some(Lang::Rust), cx);
+            let inside = crate::code::drawn_inside("so in a card");
+            assert_eq!(inside, [Open::Comment("*/")]);
+            assert_eq!(crate::code::drawn_inside("code();"), [Open::Nothing]);
+        });
     }
 }

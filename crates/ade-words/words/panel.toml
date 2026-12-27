@@ -23,8 +23,8 @@ en = "Changes are not followed live here"
 ru = "Изменения здесь не отслеживаются сами"
 
 [not_on_this_mac]
-en = "Not downloaded to this Mac"
-ru = "Не загружен на этот Mac"
+en = "Its content in git is not downloaded to this Mac"
+ru = "Содержимое из git не загружено на этот Mac"
 
 [file_type_changed]
 en = "File type changed"

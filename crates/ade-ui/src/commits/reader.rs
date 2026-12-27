@@ -304,7 +304,7 @@ fn hunks(file: &FileDiff, cx: &App) -> Div {
         };
         let title = place.title().unwrap_or_default();
         shown_to = hunk.lines.iter().rev().find_map(|line| line.new_line);
-        let opens = Opens::of(lang, &hunk.lines);
+        let opens = Opens::of(lang, hunk, shown);
         body = body
             .child(quiet_line(title, code_column(Some(gutter)), cx))
             .children(hunk.lines[..shown].iter().map(|line| {

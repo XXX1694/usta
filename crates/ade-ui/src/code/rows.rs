@@ -208,7 +208,11 @@ pub fn code_rows(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Vec<Div>
             }
             shown_to = line.new.or(shown_to);
             let mut after = |text: &str| {
-                let open = lang.map(|lang| versions.enters(lang, version_of(line), text));
+                let before = lang.map(|lang| versions.enters(lang, version_of(line), text));
+                let open = match side_of(line) {
+                    Side::Removed => before.map(|before| before.old),
+                    Side::Same | Side::Added => before.map(|before| before.new),
+                };
                 source_text_after(text, lang, open.unwrap_or_default(), cx)
             };
             Some(match (line.tone, signed) {

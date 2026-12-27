@@ -236,7 +236,7 @@ fn hunks(
             hunk,
             place: drawn.place(),
             lang,
-            opens: Opens::of(lang, &hunk.lines),
+            opens: Opens::of(lang, hunk, shown),
             gutter,
             numbering,
         };

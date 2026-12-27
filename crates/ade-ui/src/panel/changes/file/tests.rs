@@ -53,8 +53,12 @@ fn a_file_that_was_not_downloaded_says_so_and_not_that_it_is_empty() {
         not_here: true,
         ..added()
     };
-    assert_eq!(story(&away).as_deref(), Some("Not downloaded to this Mac"));
+    assert_eq!(
+        story(&away).as_deref(),
+        Some("Its content in git is not downloaded to this Mac")
+    );
     assert_eq!(story(&added()).as_deref(), Some("New file, empty"));
     let _here = here(Tongue::Russian);
-    assert_eq!(story(&away).as_deref(), Some("Не загружен на этот Mac"));
+    let told = story(&away).unwrap_or_default();
+    assert!(told.starts_with("Содержимое из git"), "{told}");
 }

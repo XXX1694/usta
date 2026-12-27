@@ -92,6 +92,7 @@ pub fn lang_of(event: &TraceEvent) -> Option<Lang> {
 }
 
 struct Painted {
+    inside: Open,
     source: Box<str>,
     shown: SharedString,
     highlights: Highlights,
@@ -101,8 +102,16 @@ thread_local! {
     static PAINTED: RefCell<HashMap<u64, Painted>> = RefCell::new(HashMap::new());
 }
 
+pub fn drawn_inside(source: &str) -> Vec<Open> {
+    PAINTED.with_borrow(|cache| {
+        let drawn = cache.values().filter(|drawn| &*drawn.source == source);
+        drawn.map(|drawn| drawn.inside).collect()
+    })
+}
+
 fn painted(
     key: impl Hash,
+    inside: Open,
     source: &str,
     look: &Look,
     paint: impl FnOnce(&str) -> Spans,
@@ -127,6 +136,7 @@ fn painted(
         cache.insert(
             hash,
             Painted {
+                inside,
                 source: source.into(),
                 shown: shown.clone(),
                 highlights: Rc::clone(&highlights),
@@ -141,13 +151,13 @@ pub fn source_text(source: &str, lang: Option<Lang>, cx: &App) -> CodeText {
 }
 
 pub fn source_text_after(source: &str, lang: Option<Lang>, open: Open, cx: &App) -> CodeText {
-    painted((lang, open), source, cx.look(), |text| {
+    painted((lang, open), open, source, cx.look(), |text| {
         spans_after(lang, open, text)
     })
 }
 
 fn quiet_text(source: &str, cx: &App) -> CodeText {
-    painted("quiet", source, cx.look(), |text| {
+    painted("quiet", Open::Nothing, source, cx.look(), |text| {
         text.strip_prefix(COMMAND_MARK)
             .map(|command| {
                 line_spans(Some(Lang::Shell), command)

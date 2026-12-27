@@ -10,7 +10,7 @@ use crate::code::{Numbering, Opens, Side, diff_cell, source_text_after};
 use crate::fill;
 use crate::ids;
 use crate::panel::Panel;
-use crate::syntax::Lang;
+use crate::syntax::{Lang, Open};
 use crate::tokens::inner_ring;
 
 pub(crate) fn side_of(kind: LineKind) -> Side {
@@ -77,8 +77,7 @@ pub(super) struct Shown<'a> {
 }
 
 impl Shown<'_> {
-    fn cell(&self, line: &DiffLine, number: Option<u32>, cx: &Context<Panel>) -> Div {
-        let open = self.opens.before(line);
+    fn cell(&self, line: &DiffLine, number: Option<u32>, open: Open, cx: &Context<Panel>) -> Div {
         let text = source_text_after(&line.text, self.lang, open, cx);
         diff_cell(side_of(line.kind), number, Some(self.gutter), text, cx)
     }
@@ -87,10 +86,11 @@ impl Shown<'_> {
         &self,
         line: Option<&DiffLine>,
         number: fn(&DiffLine) -> Option<u32>,
+        open: fn(&Opens, &DiffLine) -> Open,
         cx: &Context<Panel>,
     ) -> Div {
         match line {
-            Some(line) => self.cell(line, number(line), cx),
+            Some(line) => self.cell(line, number(line), open(&self.opens, line), cx),
             None => div().bg(fill::card(cx)),
         }
         .flex_1()
@@ -125,7 +125,7 @@ impl Shown<'_> {
         cx: &Context<Panel>,
     ) -> AnyElement {
         let number = self.numbering.number(line.old_line, line.new_line);
-        let row = self.cell(line, number, cx);
+        let row = self.cell(line, number, self.opens.before(line), cx);
         self.commented(at, row, &[Some(line)], cx)
     }
 
@@ -139,8 +139,11 @@ impl Shown<'_> {
         let line = cx.theme().border;
         let row = h_flex()
             .items_stretch()
-            .child(self.half(old, |line| line.old_line, cx))
-            .child(self.half(new, |line| line.new_line, cx).border_color(line));
+            .child(self.half(old, |line| line.old_line, Opens::before_in_the_old, cx))
+            .child(
+                self.half(new, |line| line.new_line, Opens::before, cx)
+                    .border_color(line),
+            );
         self.commented(at, row, &[old, new], cx)
     }
 }

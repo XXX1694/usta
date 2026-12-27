@@ -1,8 +1,6 @@
-use std::path::Path;
-
 use ade_core::SessionId;
 use ade_git::Watch;
-use gpui_kit::{AppContext as _, Context};
+use gpui_kit::Context;
 
 use crate::cockpit::Cockpit;
 
@@ -11,14 +9,16 @@ pub(in crate::cockpit) enum Watching {
     #[default]
     Opening,
     Live {
-        _kept: Watch,
+        _kept: Box<Watch>,
     },
     Blind,
 }
 
 impl Watching {
     pub(in crate::cockpit) fn of(started: Option<Watch>) -> Self {
-        started.map_or(Self::Blind, |watch| Self::Live { _kept: watch })
+        started.map_or(Self::Blind, |watch| Self::Live {
+            _kept: Box::new(watch),
+        })
     }
 
     pub(in crate::cockpit) fn is_opening(&self) -> bool {
@@ -48,15 +48,6 @@ impl Cockpit {
         if let Some(root) = root {
             self.refresh_git(&root, cx);
         }
-    }
-
-    pub fn git_is_not_watched(&mut self, root: &Path, cx: &mut Context<Self>) {
-        let Some(tracked) = self.gits.roots.get_mut(root) else {
-            return;
-        };
-        let was = std::mem::replace(&mut tracked.watch, Watching::Blind);
-        cx.background_spawn(async move { drop(was) }).detach();
-        cx.notify();
     }
 }
 

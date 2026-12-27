@@ -1,11 +1,11 @@
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::SessionId;
 use ade_git::CommitId;
 use ade_words as say;
-use gpui_kit::{App, Context, Task};
+use gpui_kit::{App, AppContext as _, Context, Task};
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::git::{GitView, Tracked, Watching};
@@ -172,6 +172,15 @@ impl Cockpit {
                 _listener: Task::ready(()),
             },
         );
+        cx.notify();
+    }
+
+    pub fn git_is_not_watched(&mut self, root: &Path, cx: &mut Context<Self>) {
+        let Some(tracked) = self.gits.roots.get_mut(root) else {
+            return;
+        };
+        let was = std::mem::replace(&mut tracked.watch, Watching::Blind);
+        cx.background_spawn(async move { drop(was) }).detach();
         cx.notify();
     }
 }
