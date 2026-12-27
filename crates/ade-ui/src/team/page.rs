@@ -12,6 +12,7 @@ use gpui_kit::{
 
 use super::TeamView;
 use super::eye::Eye;
+use super::fell::Fell;
 use super::ring::{Mood, state};
 use super::who::{Cast, mark};
 use super::words::{self, cost, is_said, since};
@@ -266,10 +267,12 @@ impl TeamView {
         });
         let has_files = picture.files_of(key).next().is_some();
         let ink = theme.foreground;
+        let fell = Fell::of(member, picture, cast);
         let ways = h_flex()
             .w_full()
             .pt(space::S3)
             .gap(space::S2)
+            .children(fell.as_ref().and_then(|fell| self.asks_again(fell, cx)))
             .children(key.map(|key| {
                 Button::new(ids::TEAM_IN_CHAT)
                     .label(say::team::in_the_chat())
@@ -306,6 +309,7 @@ impl TeamView {
                     .pb(space::S6)
                     .child(h_flex().h(size::SUBBAR).child(back))
                     .child(self.page_head(member, cast, eye, cx))
+                    .children(fell.as_ref().map(|fell| self.fell(fell, cx)))
                     .child(ways)
                     .children(report)
                     .children(self.files_of(key, picture, cast, cx))

@@ -219,6 +219,7 @@ fn the_options_of_a_shown_question_can_be_read_and_not_pressed(cx: &mut TestAppC
         question: "Which?".to_owned(),
         options: vec!["Tea".to_owned(), "Coffee".to_owned()],
         about: Vec::new(),
+        several: None,
         answer: None,
         settled: Some(Settled::Elsewhere),
     });

@@ -1,4 +1,5 @@
 mod perform;
+mod stopping;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -11,9 +12,11 @@ use super::at_work::GitWork;
 use super::outlived::Mark;
 use super::unsaved::ToSave;
 use super::{Change, Cockpit, PanelTab};
-use crate::fault::{Doing, Fault, about_git};
+use crate::fault::{Doing, Fault, about_git, ran_out_of_time};
 use crate::terminals::PUSH_TAB;
 use perform::perform;
+use stopping::Running;
+pub use stopping::RunsLong;
 
 pub(crate) const PUSH_LINE: &str = "git push --set-upstream origin HEAD";
 pub(crate) const FETCH_LINE: &str = "git fetch origin";
@@ -123,6 +126,7 @@ pub(super) struct Reviews {
     drafts: Vec<(SessionId, String)>,
     pub(super) waits: HashMap<PathBuf, Task<()>>,
     pub(super) passing: HashMap<PathBuf, Task<()>>,
+    running: HashMap<PathBuf, Running>,
 }
 
 impl Reviews {
@@ -202,13 +206,14 @@ impl Cockpit {
             action: Some(action.clone()),
         };
         let is_its_own = self.has_work_to_commit(session);
+        let limits = self.may_be_stopped(&root, action.work(), cx);
         let job = cx.background_spawn(async move {
             let Some(saved) = saved else {
-                return perform(&doing, action, &seen);
+                return perform(&doing, action, &seen, &limits);
             };
             let seen = saved.as_saved();
             let seen = seen.map_err(|error| Box::new(about_git(&error, &doing)))?;
-            perform(&doing, action, &seen)
+            perform(&doing, action, &seen, &limits)
         });
         cx.spawn(async move |this, cx| {
             let mut done = job.await;
@@ -267,6 +272,7 @@ impl Cockpit {
         done: Result<Done, Box<Fault>>,
         cx: &mut Context<Self>,
     ) {
+        let stopped = self.reviews.stopped_by_hand(root);
         let note = match done {
             Ok(done) => {
                 if let Some(made) = done.made {
@@ -291,6 +297,7 @@ impl Cockpit {
                     ..GitNote::said(text)
                 })
             }
+            Err(fault) if stopped.is_some() && ran_out_of_time(fault.name) => stopped,
             Err(fault) => {
                 self.wait_until_it_passes(root, fault.passing.clone(), cx);
                 Some(GitNote::of(*fault))

@@ -141,7 +141,7 @@ pub use queued::Queued;
 pub use readiness::Watching;
 pub use repair::{Going, Probe};
 pub(crate) use review::{FETCH_LINE, PUSH_LINE};
-pub use review::{GitAction, GitNote};
+pub use review::{GitAction, GitNote, RunsLong};
 pub use rules::{RuleCard, RuleFile, RuleStands, own_words};
 pub use run::RunState;
 pub(crate) use server::TAKES_LONG;

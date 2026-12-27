@@ -153,7 +153,7 @@ pub use timeline::{
 pub use toil::Toil;
 pub use toll::Toll;
 pub use trace::{
-    BOARD, PermissionDecision, QuestionAnswer, Settled, ToolStatus, TraceEvent, TraceKind,
+    BOARD, PermissionDecision, Picks, QuestionAnswer, Settled, ToolStatus, TraceEvent, TraceKind,
     TracePayload, board_platform, done_unasked, refused_by_claude,
 };
 pub use trouble::{Cause, Limit, Trouble};

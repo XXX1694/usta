@@ -180,6 +180,7 @@ fn question_payloads_and_user_replies_round_trip() {
         request_id: "question:trigger".to_owned(),
         question: "How should it be triggered?".to_owned(),
         options: vec!["Gesture".to_owned(), "Keyboard shortcut".to_owned()],
+        several: None,
         answer: Some(ade_core::QuestionAnswer::Chosen { index: 1 }),
         about: Vec::new(),
         settled: None,

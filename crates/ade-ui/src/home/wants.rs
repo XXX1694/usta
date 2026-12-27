@@ -58,6 +58,7 @@ impl Wants {
                 request_id,
                 question,
                 options,
+                several,
                 ..
             } => {
                 let options: Vec<String> = options
@@ -65,7 +66,7 @@ impl Wants {
                     .map(|option| revealed(option).into_owned())
                     .collect();
                 let length = options.iter().map(String::len).sum::<usize>() + question.len();
-                let may_be_chosen = !event.is_shown_elsewhere();
+                let may_be_chosen = several.is_none() && !event.is_shown_elsewhere();
                 let fits = !options.is_empty() && options.len() <= MOST_OPTIONS;
                 Some(Self {
                     title: revealed(question.trim()).into_owned(),
@@ -151,14 +152,28 @@ mod tests {
     }
 
     fn question(options: Vec<String>) -> Wants {
+        one_or_many(options, false)
+    }
+
+    fn one_or_many(options: Vec<String>, many: bool) -> Wants {
         asked(TracePayload::Question {
             request_id: "r1".to_owned(),
             question: "Which port?".to_owned(),
             options,
+            several: many.then(ade_core::Picks::default),
             answer: None,
             about: Vec::new(),
             settled: None,
         })
+    }
+
+    #[test]
+    fn a_question_with_several_answers_is_answered_in_its_session() {
+        let ports = vec!["3000".to_owned(), "8080".to_owned()];
+        assert!(one_or_many(ports.clone(), false).choice.is_some());
+        let many = one_or_many(ports, true);
+        assert_eq!(many.title, "Which port?");
+        assert_eq!(many.choice, None, "one click on Home would send one answer");
     }
 
     #[test]

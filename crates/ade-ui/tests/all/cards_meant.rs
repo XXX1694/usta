@@ -106,6 +106,7 @@ fn question(of: &TaskSession, request: &str, answer: Option<QuestionAnswer>) -> 
         request_id: request.to_owned(),
         question: text.clone(),
         options: ["One", "Two", "Three"].map(str::to_owned).to_vec(),
+        several: None,
         answer,
         about: Vec::new(),
         settled: None,
