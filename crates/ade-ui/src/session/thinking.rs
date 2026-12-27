@@ -13,10 +13,13 @@ use crate::berkut::Shown;
 use crate::craft::{clock, shimmer, verb};
 use crate::fill;
 use crate::ids;
-use crate::motion::{entering, now, progress};
+use crate::motion::{entering, now, progress, said_anew};
 use crate::pulse::in_time;
 use crate::tokens::{Type, motion, size, space};
 use crate::widgets::{living_mark, still_mark, waiting_mark};
+
+const PLACE: &str = "chat";
+const STEP: &str = "chat-step";
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Finished {
@@ -116,18 +119,22 @@ pub(super) fn thinking_bar(
         false => say::status::verb(verb(elapsed)),
     }));
     let (quiet, bright) = (theme.muted_foreground, theme.foreground);
-    let said = div().min_w_0().truncate();
     let label = word.clone();
-    let said = if calm {
-        said.child(word).into_any_element()
-    } else {
+    let said = said_anew(ids::said_now(PLACE, session.id), word, move |word, _| {
+        let said = div().truncate();
+        if calm {
+            return said.child(word).into_any_element();
+        }
         in_time(motion::LIGHT, move |at| {
             let lit = motion::lit(at);
             said.child(shimmer(word, quiet, bright, lit))
                 .into_any_element()
         })
         .into_any_element()
-    };
+    })
+    .on_the_beat()
+    .hugging_its_words()
+    .min_w_0();
     let clock = SharedString::from(clock(elapsed));
     let (beside, inline) = sheet.placed(sign_of_life(session, shown, cx));
     let line = h_flex()
@@ -149,12 +156,12 @@ pub(super) fn thinking_bar(
             )
         })
         .children(step.map(|step| {
-            div()
+            let truncated = |step, _| div().truncate().child(step).into_any_element();
+            said_anew(ids::said_now(STEP, session.id), step, truncated)
+                .on_the_beat()
                 .flex_1()
                 .min_w_0()
-                .truncate()
                 .text_color(fill::idle(cx))
-                .child(step)
         }))
         .aria_label(label)
         .test_support();

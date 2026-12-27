@@ -5,7 +5,7 @@ The sidebar holds every project with its sessions. Who needs the person stands o
 ## Sub-features
 
 - `list-groups`: `Needs you`, `Working`, then the projects.
-- `list-row`: a row says what its session does and how many steps are left.
+- `list-row`: a row says what its session does and how many steps are left; when the words change, the old ones leave upwards and the new ones come from below.
 - `list-asks`: an answer that ends with a question stands under `Needs you` as `Asks you`, with a quiet amber dot and no sound; after proven work a word of courtesy stays `Ready`.
 - `list-step`: `cmd-1` to `cmd-9`, `ctrl-tab`, `cmd-shift-]` and `cmd-shift-[` go from session to session.
 - `list-pin`: pins a session to the top.
@@ -39,3 +39,4 @@ Steps:
 
 - A session that works is neither archived nor deleted; the menu does not offer it.
 - The order is held while the pointer moves over the list or `cmd` is down. Move the pointer away before judging it.
+- The words of a row turn softly only when the ones before stood for 0.4 s; quicker steps and Reduce motion replace them at once. In a film of the driver the turn takes about twelve frames.

@@ -21,7 +21,7 @@ use super::turn::{turned, words as comes};
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::figures::figures;
 use crate::fill;
-use crate::motion::child;
+use crate::motion::{Words, child, said_anew};
 use crate::signal::{Told, flag};
 use crate::tokens::{Type, home, mix, press, size, space};
 use crate::widgets::inline_icon;
@@ -48,7 +48,7 @@ fn segment(width: Pixels, ink: Hsla) -> Div {
 }
 
 fn words(
-    name: SharedString,
+    (id, name): (SessionId, SharedString),
     text: Option<SharedString>,
     (leaf, is_asked, bright): (Leaf, bool, Hsla),
     cx: &App,
@@ -59,8 +59,14 @@ fn words(
         false => theme.muted_foreground,
     };
     let text = text.map(|text| {
-        let said = div().min_w_0().truncate().text_color(ink);
-        said.child(text.clone()).test_text(text)
+        let said = said_anew(ids::said_now(PLACE, id), text, |text, words| {
+            let said = div().truncate().child(text.clone());
+            match words {
+                Words::Stand => said.test_text(text).into_any_element(),
+                Words::Leave => said.into_any_element(),
+            }
+        });
+        said.min_w_0().text_color(ink)
     });
     let name = div()
         .truncate()
@@ -255,7 +261,7 @@ impl Row {
                     .min_w_0()
                     .h_full()
                     .child(sign(flag((id, shown.agent), shown.sign, false, PLACE)))
-                    .child(words(name, text, (leaf, is_asked, bright), cx))
+                    .child(words((id, name), text, (leaf, is_asked, bright), cx))
                     .tooltip(told),
             )
             .children(shown.work.as_ref().map(|drawn| self.work(drawn)))

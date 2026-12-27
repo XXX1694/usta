@@ -16,6 +16,7 @@ mod about;
 mod after_lag;
 mod after_the_night;
 mod along;
+mod anew;
 mod app_run;
 mod arriving;
 mod asks_at_rest;

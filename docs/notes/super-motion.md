@@ -1,0 +1,57 @@
+# super/motion
+
+Motion that is true whichever of the three looks is chosen: no colour, layout, type or radius changed. Each motion has a test that holds it in time and a film from the driver; the lead keeps the films.
+
+## Changelog
+
+- The line that says what an agent does now no longer jumps to its next words. In the list of sessions, on Home and under the chat the old words leave upwards and fade while the new ones come from below; the step beside the clock of the chat does the same. Steps that follow each other too quickly to be read are replaced at once, and so is everything under Reduce motion.
+
+## Progress
+
+### What moved before this branch, and what did not
+
+Read from the code on `beta` at `c3f15efea`.
+
+| What | Before | Curve and length |
+| - | - | - |
+| A new entry of the chat | its room opens, its ink follows; three at once at most, more are simply there | spring `SPRING` 20.9 over `OPENS` 430 ms; ink after `WORDS_WAIT` 90 over `WORDS_COME` 170 |
+| A reply | pours word by word | `WORDS` 420, `WORD_STEP` 28 |
+| A card that asks | its room opens like an entry, its answers light up while it rests | `OPENS`; `REST` 300 |
+| An answered card | folds to one line, the answer comes at 50 ms over 120 | `LEAVES` 360, `SPRING_LEAVES` 24.9 |
+| A row that changes its group in the list | travels, the others part; farther than five rows it goes out and comes up | `OPENS`; `WORDS_GO` 60, `WORDS_COME` 170 |
+| A row that changes its section on Home | the old room closes empty, the row opens anew in the other section | `LEAVES`, `OPENS` |
+| The line under the tabs | glides to the chosen word, turns round where it is | `OPENS` |
+| The body of the side panel after another tab | fades in from 4 px below; a second click starts it over from nothing | cubic ease-out over `WORDS_COME` |
+| The pointer over a row | the fill fades in and out; a turn half way jumps to the other end first | cubic ease-out over `FAST` 120 |
+| The command palette | the kit's default: slides down from the top edge of the window with the scrim, the same backwards | 250 ms, the kit's own bezier, no token of Usta |
+| The agent at work | light runs through the words, the eagle shows the kind of work | `LIGHT` 1.8 s, `MARK` 2.4 s on the one tick `STEP` 40 |
+| A sign that turns to "needs you" | a ring closes into a dot | ease-out over `TURN` 240 |
+| Counts of steps and lines | digits roll | `DIGIT_TURNS` 200, `DIGIT_STEP` 30 |
+
+Where a state changed with no motion though the eye follows it:
+
+- the words "what the agent does now" in the list, on Home, in the line under the chat, in the line of a team, in the row of a helper and in the palette: cut in one frame;
+- the step beside the clock under the chat, and the clock itself;
+- a row under the pointer has no answer to the press at all, only to the pointer;
+- a sign that turns from working to ready, stopped or failed;
+- a row that gains or loses its second line (its height);
+- a card between the click and the answer of the agent;
+- the body of the panel that leaves when another tab is chosen.
+
+### What this branch decided
+
+- **The words of now.** `motion::said_anew` holds the words that stood and the moment they changed. For `NOW_GOES` 90 ms the old words stand above the new ones, fading and rising 4 px; the new ones come from 4 px below over `NOW_COMES` 200 ms on the cubic ease-out. A line that is as wide as its words (the one under the chat) takes the width of the new words in the frame of the change and cuts the leaving ones there, so the clock and the step behind it move once and never over each other; a line that fills its row keeps the leaving words cut exactly as they stood.
+- **Only what could be read moves.** Words that stood for less than `NOW_STOOD` 400 ms are replaced at once, and a change half way goes on from where it is with the newest words. A burst of reads therefore costs no frame of its own.
+- **GPUI has no blur for content.** The bookmarks show this line changing through a blur. Nothing is imitated: two lines cross for five frames, which is the nearest that can be drawn as is.
+- **Under the chat it rides the one tick.** The line there already draws 25 times a second for its light; the turn asks for no frame of its own (`on_the_beat`), so ten agents still draw no more than one (`one_tick`, red at 63 wakeups in two seconds before this). In the list and on Home nothing else moves, so the turn asks for its own frames: at most 200 ms of them after a change that waited 400.
+- Not done here: the line of a team, the row of a helper and the palette still cut their words.
+
+### Cost of a frame
+
+- The words of now: during 90 ms one more line of text is shaped and painted, for 200 ms one row (Home, a cached view) or the list of sessions is drawn again each frame. At rest the line is one wrapper deeper than before and asks for nothing.
+
+## Design
+
+- `tokens::motion::NOW_GOES` 90 ms, `NOW_COMES` 200 ms, `NOW_STOOD` 400 ms.
+- **Words that replace words on their place** take `motion::said_anew(id, text, draw)`: the old ones leave upwards, the new ones come from below, both by `space::S1`. `draw` is called for each of them and is told which one it draws (`Words::Stand`, `Words::Leave`), so that only the standing words are told to the tests. A line that already has the one tick says `.on_the_beat()`; a line that is only as wide as its words says `.hugging_its_words()`.
+- This replaces rule 5 of Motion ("the old ones are cut in the same frame") for a line that says what is done now. Words that open with their frame keep rule 1.

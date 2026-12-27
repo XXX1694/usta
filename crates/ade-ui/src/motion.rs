@@ -1,6 +1,8 @@
+mod anew;
 mod edge;
 mod path;
 
+pub use anew::{Words, said_anew};
 pub use edge::{Edge, closing_since, left, opened, turned_at, words_shown};
 pub use path::down_and_across;
 

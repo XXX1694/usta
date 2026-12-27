@@ -7,7 +7,7 @@ The first page of every morning: one sentence says who needs the person, below i
 - `home-sentence`: one sentence: who needs you, who works, what is ready.
 - `home-answer`: the question that waits longest stands large, a digit or a click answers it.
 - `home-grant`: allows or denies a command that is seen whole and can be undone.
-- `home-rows`: a row says the step, what is left, the size of the change and the time.
+- `home-rows`: a row says the step, what is left, the size of the change and the time; a new step comes from below while the old one leaves upwards.
 - `home-review`: `Review` opens a ready session with its changes.
 - `home-send`: checked work in a branch the server does not have is named in the sentence, and `Push` on its row opens the changes at the way to send it; nothing is sent by itself.
 - `home-away`: after ten minutes away a section says what happened meanwhile.
