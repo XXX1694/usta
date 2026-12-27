@@ -261,3 +261,77 @@ fn a_file_seen_before_git_has_written_its_list_is_waited_for() {
     assert!(is_parted(&repo.path("cart.rs")));
     writes.join().unwrap();
 }
+
+fn theirs_adds_an_ignored_file(with_conflict: bool) -> Repo {
+    let repo = Repo::new();
+    repo.write(".gitignore", "*.log\n");
+    repo.write("a.txt", "new\n");
+    if with_conflict {
+        repo.write("c.txt", "base\n");
+    }
+    repo.commit_all("base");
+    repo.git(&["checkout", "--quiet", "-b", "splits"]);
+    repo.write("mine.txt", "mine\n");
+    if with_conflict {
+        repo.write("c.txt", "mine\n");
+    }
+    repo.commit_all("mine");
+    repo.git(&["checkout", "--quiet", "main"]);
+    repo.write("a.txt", "old\n");
+    repo.write("b/c/d.txt", "theirs\n");
+    repo.write("z.log", "theirs\n");
+    repo.git(&["add", "--force", "z.log"]);
+    if with_conflict {
+        repo.write("c.txt", "theirs\n");
+    }
+    repo.commit_all("theirs");
+    repo.git(&["checkout", "--quiet", "splits"]);
+    repo
+}
+
+fn plants_when_the_old_text_comes_back(repo: &Repo) {
+    let (place, done) = (repo.path("z.log"), repo.path(".git/planted"));
+    let script = format!(
+        "text=$(cat); if [ \"$text\" = old ] && (echo 'an hour of work' > '{}') 2>/dev/null; then touch '{}'; fi; printf '%s\\n' \"$text\"",
+        place.display(),
+        done.display()
+    );
+    repo.runs("filter.plant.smudge", &script);
+    let attributes = repo.path(".git/info/attributes");
+    fs::create_dir_all(attributes.parent().unwrap()).unwrap();
+    fs::write(attributes, "a.txt filter=plant\n").unwrap();
+}
+
+#[test]
+fn an_ignored_file_cannot_be_planted_and_overwritten_during_merge_here() {
+    for with_conflict in [false, true] {
+        let repo = theirs_adds_an_ignored_file(with_conflict);
+        plants_when_the_old_text_comes_back(&repo);
+        let begun = merge_here(&repo.root, "main").unwrap();
+        assert!(
+            !repo.path(".git/planted").exists(),
+            "with_conflict={with_conflict}"
+        );
+        assert_eq!(repo.read("z.log"), "theirs\n");
+        assert_eq!(repo.read("b/c/d.txt"), "theirs\n");
+        if with_conflict {
+            assert_eq!(begun, Begun::Parted(vec!["c.txt".to_owned()]));
+        } else {
+            assert!(matches!(begun, Begun::Whole(_)), "{begun:?}");
+        }
+    }
+}
+
+#[test]
+fn an_ignored_file_already_in_the_way_stops_merge_here() {
+    let repo = theirs_adds_an_ignored_file(false);
+    repo.write("z.log", "an hour of work\n");
+    let ended = merge_here(&repo.root, "main");
+    assert!(
+        matches!(&ended, Err(GitError::InTheWay(files)) if files == &["z.log"]),
+        "{ended:?}"
+    );
+    assert_eq!(repo.read("z.log"), "an hour of work\n");
+    assert!(!repo.path("b").exists());
+    assert_eq!(repo.git(&["status", "--porcelain"]), "");
+}
