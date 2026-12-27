@@ -154,6 +154,17 @@ fn a_command_that_is_not_surely_read_is_not_explained() {
         "npm() { ./x.sh; }; npm i zod",
         "echo \"$(./x.sh)\"; npm i zod",
         "alias npm=./x.sh; npm i zod",
+        "npm i zod -w {web,evil}",
+        "npm -w {web,evil} i zod",
+        "npm i zod -w *",
+        "pnpm --filter {web,evil} add zod",
+        "cargo add serde -F {derive,evil}",
+        "cargo add -F {a,b} serde",
+        "pip install -r {req.txt,evil}",
+        "pip install -r *.txt",
+        "python3 pip install -m flask",
+        "python3 -m -q pip install flask",
+        "python3 pip -m install flask",
         include_str!("../../src/demo/scene/text/invoices_command.sh"),
     ];
     for command in unsaid {
