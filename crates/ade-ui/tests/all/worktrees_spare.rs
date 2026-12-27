@@ -59,12 +59,24 @@ struct Refused {
     held_by_matcha: PathBuf,
 }
 
+const OLD_ADVICE: &str =
+    "Merge or end one of their sessions, or allow more of them in the project.";
+
 fn refused(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Refused {
+    refused_after(shell, cx, |_, _| {})
+}
+
+fn refused_after(
+    shell: &Entity<Shell>,
+    cx: &mut VisualTestContext,
+    with_tea_in_front: impl FnOnce(&Desk, &mut VisualTestContext),
+) -> Refused {
     let desk = desk(shell, cx);
     allows_one(&desk, shell, cx);
     assert!(desk.start("usta/tea", cx));
     let (tea, held_by_tea) = desk.started(None, cx);
     only_answered(&desk, shell, (tea, "Raise the tea to 750"), cx);
+    with_tea_in_front(&desk, cx);
     assert!(desk.start("usta/matcha", cx));
     let (matcha, held_by_matcha) = desk.started(Some(tea), cx);
     assert_ne!(
@@ -112,7 +124,9 @@ fn a_full_pool_names_who_only_answered_and_one_press_frees_that_copy(cx: &mut Te
     assert_eq!(answer, Some("Free"));
 
     presses_free(&desk, &shell, cx);
-    assert_eq!(told(&desk, cx), None, "the reason went with the press");
+    wait_until(cx, "the reason to go with the press", |cx| {
+        told(&desk, cx).is_none()
+    });
     assert_eq!(known(&desk, tea, cx).agent_status, AgentStatus::Done);
     assert_eq!(known(&desk, matcha, cx).agent_status, AgentStatus::Idle);
 
@@ -135,5 +149,50 @@ fn a_session_that_went_back_to_work_is_not_ended_by_the_press(cx: &mut TestAppCo
     feed(&shell, cx, vec![BusEvent::Session(Arc::new(works))]);
 
     presses_free(&desk, &shell, cx);
+    waits_for_the_old_advice(&desk, cx);
     assert_eq!(known(&desk, tea, cx).agent_status, AgentStatus::Working);
+}
+
+fn waits_for_the_old_advice(desk: &Desk, cx: &mut VisualTestContext) {
+    wait_until(cx, "the refusal to say what is true now", |cx| {
+        told(desk, cx).is_some_and(|(advice, _)| advice == OLD_ADVICE)
+    });
+}
+
+#[gpui_kit::test]
+fn a_copy_that_got_a_file_after_the_refusal_is_not_taken_from_its_session(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let Refused {
+        desk,
+        tea,
+        held_by_tea,
+        ..
+    } = refused(&shell, cx);
+    assert_eq!(told(&desk, cx).unwrap().1, Some("Free"));
+    write(&held_by_tea, "notes.txt", "tea 750\n");
+
+    presses_free(&desk, &shell, cx);
+    waits_for_the_old_advice(&desk, cx);
+    assert_eq!(known(&desk, tea, cx).agent_status, AgentStatus::Idle);
+    assert!(held_by_tea.join("notes.txt").exists());
+    assert_eq!(told(&desk, cx).unwrap().1, Some("Open the project"));
+}
+
+#[gpui_kit::test]
+fn a_session_with_a_second_terminal_is_not_offered_to_be_freed(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let Refused { desk, tea, .. } = refused_after(&shell, cx, |desk, cx| {
+        cx.update(|window, cx| {
+            desk.cockpit
+                .update(cx, |cockpit, cx| cockpit.new_terminal(window, cx));
+        });
+        frame(cx);
+    });
+    let runs = desk
+        .cockpit
+        .read_with(cx, |cockpit, cx| cockpit.ending(tea, cx).terminals);
+    assert!(runs > 1, "a second terminal runs in it: {runs}");
+    let (advice, answer) = told(&desk, cx).unwrap();
+    assert_eq!(advice, OLD_ADVICE, "ending it would ask first");
+    assert_eq!(answer, Some("Open the project"));
 }

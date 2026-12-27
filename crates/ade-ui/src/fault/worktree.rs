@@ -222,6 +222,7 @@ pub(crate) fn about_worktree(error: &GitError, doing: &Doing) -> Fault {
 #[cfg(test)]
 mod tests {
     use ade_git::Halfway;
+    use ade_words::{Tongue, said_in};
 
     use super::super::rules;
     use super::*;
@@ -251,12 +252,27 @@ mod tests {
     fn who_only_answered_is_named_in_plain_words_of_one_measure() {
         let long = "Raise the price of the tea to 750 and tell the kitchen";
         let held = |count: usize| (0..count).map(|_| SessionId::new()).collect();
-        for count in [1, 2, 12] {
+        let named = "“Raise the price of …”";
+        let one = "only answered. Free its worktree, the conversation stays.";
+        let more = "more only answered. Free them, the conversations stay.";
+        let said = [
+            (1, format!("{named} {one}")),
+            (2, format!("{named} and 1 {more}")),
+            (12, format!("{named} and 11 {more}")),
+        ];
+        for (count, advice) in said {
             let fault = about_spare_worktrees(doing().root, long, held(count));
+            let told = said_in(Tongue::English, || fault.advice());
+            assert_eq!(told, advice, "{count}");
             assert_eq!(fault.answer(), Some(say::fault::free_worktrees()));
             assert!(matches!(fault.also, Some(Mend::OpenProjectAt(_))));
             rules::hold_for(&[fault]);
         }
+        let russian = about_spare_worktrees(doing().root, "Чай", held(3));
+        assert_eq!(
+            said_in(Tongue::Russian, || russian.advice()),
+            "«Чай» и ещё 2 только ответили. Освободите их копии, разговоры останутся."
+        );
     }
 
     #[test]

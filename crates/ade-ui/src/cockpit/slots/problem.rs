@@ -1,11 +1,10 @@
-use std::collections::HashSet;
-
 use ade_core::{ProjectId, SessionId};
 use ade_git::{GitError, Holders, Passing};
 use ade_host::copies::Yard;
-use gpui_kit::Context;
+use gpui_kit::{App, AppContext as _, Context};
 
 use super::has_answered_and_rests;
+use super::work::explain;
 use crate::cockpit::Cockpit;
 use crate::fault::{FULL, Fault, about_spare_worktrees};
 use crate::toasts::Toast;
@@ -87,11 +86,21 @@ impl Cockpit {
         self.slots.problems.clear();
     }
 
-    pub(super) fn names_who_only_answered(&self, refused: Refused) -> Box<Fault> {
+    fn holds_only_its_talk(&self, id: SessionId, cx: &App) -> bool {
+        let known = self.state.session(id).filter(|it| !it.archived);
+        let rests = known.is_some_and(|it| has_answered_and_rests(it));
+        let ending = self.ending(id, cx);
+        let is_quiet = !ending.working && ending.queued == 0 && ending.terminals <= 1;
+        rests && is_quiet && !self.holds_a_device(id)
+    }
+
+    pub(super) fn names_who_only_answered(&self, refused: Refused, cx: &App) -> Box<Fault> {
         let Refused { fault, spare } = refused;
-        let known = |id: &SessionId| self.state.session(*id).filter(|it| !it.archived);
-        let held: Vec<SessionId> = spare.into_iter().filter(|id| known(id).is_some()).collect();
-        let first = held.first().and_then(known);
+        let quiet = spare
+            .into_iter()
+            .filter(|id| self.holds_only_its_talk(*id, cx));
+        let held: Vec<SessionId> = quiet.collect();
+        let first = held.first().and_then(|id| self.state.session(*id));
         let root = first.and_then(|first| self.state.project(first.project_id?));
         match first.zip(root) {
             Some((first, project)) => {
@@ -102,21 +111,44 @@ impl Cockpit {
         }
     }
 
-    pub(crate) fn frees_the_worktrees_of(
+    pub(crate) fn frees_the_worktrees_of(&mut self, asked: &[SessionId], cx: &mut Context<Self>) {
+        let known = asked.iter().filter_map(|id| self.state.session(*id));
+        let project = known.filter_map(|it| it.project_id).next();
+        let Some((project, yard)) = project.and_then(|id| Some((id, self.yard(id)?))) else {
+            return;
+        };
+        let (in_use, asked) = (self.holders(cx), asked.to_vec());
+        let looked = cx.background_spawn(async move {
+            let fault = explain(&GitError::PoolFull, &yard, None);
+            Refused::by(&GitError::PoolFull, fault, &yard, &in_use)
+        });
+        cx.spawn(async move |this, cx| {
+            let stands = looked.await;
+            this.update(cx, |this, cx| {
+                this.ends_who_still_hold_nothing(project, &asked, stands, cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn ends_who_still_hold_nothing(
         &mut self,
-        sessions: &[SessionId],
+        project: ProjectId,
+        asked: &[SessionId],
+        stands: Refused,
         cx: &mut Context<Self>,
     ) {
-        let known = sessions.iter().filter_map(|id| self.state.session(*id));
-        let still_rest = known.filter(|session| has_answered_and_rests(session));
-        let still_rest: Vec<(SessionId, Option<ProjectId>)> = still_rest
-            .map(|session| (session.id, session.project_id))
-            .collect();
-        let projects: HashSet<ProjectId> = still_rest.iter().filter_map(|it| it.1).collect();
-        for (id, _) in still_rest {
-            self.end_session(id, cx);
-        }
-        for project in projects {
+        let still = stands.spare.iter().copied();
+        let still = still.filter(|id| asked.contains(id) && self.holds_only_its_talk(*id, cx));
+        let still: Vec<SessionId> = still.collect();
+        if still.is_empty() {
+            let fault = self.names_who_only_answered(stands, cx);
+            self.slots.problems.insert(project, (*fault).into());
+        } else {
+            for id in still {
+                self.end_session(id, cx);
+            }
             self.slots.problems.remove(&project);
             self.review_worktrees(project, false, cx);
         }

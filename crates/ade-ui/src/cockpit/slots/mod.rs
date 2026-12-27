@@ -267,7 +267,8 @@ impl Cockpit {
         cx.spawn_in(window, async move |this, cx| {
             let equipped = job.await;
             this.update_in(cx, |this, window, cx| {
-                let equipped = equipped.map_err(|refused| this.names_who_only_answered(refused));
+                let equipped =
+                    equipped.map_err(|refused| this.names_who_only_answered(refused, cx));
                 let slot = this.settle_slot(equipped, cx);
                 this.slot_ready(session, wanted, slot, &vantage, window, cx);
                 this.resume_the_next(window, cx);
