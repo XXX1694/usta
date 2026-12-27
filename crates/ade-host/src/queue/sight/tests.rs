@@ -42,6 +42,7 @@ fn question(answer: Option<QuestionAnswer>) -> TracePayload {
         question: "Which?".to_owned(),
         options: Vec::new(),
         about: Vec::new(),
+        many: false,
         answer,
         settled: None,
     }

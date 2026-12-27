@@ -1,4 +1,4 @@
-use ade_core::{EventBus, Line, QuestionAnswer, Settled, TraceKind, TracePayload};
+use ade_core::{EventBus, Line, Picks, QuestionAnswer, Settled, TraceKind, TracePayload};
 use ade_words::Told;
 use serde_json::{Map, Value, json};
 
@@ -9,6 +9,8 @@ use super::verdict::decided_as;
 use crate::agent::Agent;
 use crate::describe::shorten;
 use crate::visit::Visit;
+
+const BETWEEN_ANSWERS: &str = ", ";
 
 impl Live {
     pub(super) fn questions(
@@ -54,7 +56,8 @@ impl Live {
             let is_explained = about.iter().any(|about| !about.is_empty());
             let about = if is_explained { about } else { Vec::new() };
             let many = question.get("multiSelect").and_then(Value::as_bool) == Some(true);
-            pickable &= !many && !labels.is_empty() && !text.is_empty();
+            let fits = !many || labels.len() <= Picks::MOST;
+            pickable &= fits && !labels.is_empty() && !text.is_empty();
             let kind = format!("question-{index}");
             let (request_id, row) = visit.ask.card(self.session.id, &kind);
             let event = self
@@ -65,12 +68,14 @@ impl Live {
                     question: text.clone(),
                     options: labels.clone(),
                     about,
+                    many,
                     answer: None,
                     settled: is_shown.then_some(Settled::Elsewhere),
                 });
             items.push(Question {
                 text,
                 labels,
+                many,
                 event,
                 chosen: None,
             });
@@ -144,7 +149,9 @@ impl Live {
             return;
         }
         for item in items.iter_mut() {
-            if asked_as(&item.event) == Some(request_id) {
+            if asked_as(&item.event) == Some(request_id)
+                && let Some(reply) = item.taken(reply)
+            {
                 item.chosen = Some(reply);
                 item.event = answered(&item.event, reply, Some(how));
                 bus.publish_trace(item.event.clone());
@@ -155,10 +162,8 @@ impl Live {
         }
         let mut answers = Map::new();
         for item in items.iter() {
-            if let Some(QuestionAnswer::Chosen { index }) = item.chosen
-                && let Some(label) = item.labels.get(index)
-            {
-                answers.insert(item.text.clone(), Value::String(label.clone()));
+            if let Some(said) = item.said() {
+                answers.insert(item.text.clone(), Value::String(said));
             }
         }
         let updated = json!({ "questions": tool_input["questions"], "answers": answers });
@@ -196,11 +201,8 @@ impl Live {
             let label = given
                 .and_then(|given| given.get(&item.text))
                 .and_then(Value::as_str);
-            let reply = label
-                .and_then(|label| item.labels.iter().position(|known| known == label))
-                .map_or(QuestionAnswer::Skipped, |index| QuestionAnswer::Chosen {
-                    index,
-                });
+            let reply = label.and_then(|label| item.heard(label));
+            let reply = reply.unwrap_or(QuestionAnswer::Skipped);
             let how = match item.chosen == Some(reply) {
                 true => Settled::Here,
                 false => Settled::Elsewhere,
@@ -231,4 +233,57 @@ pub(super) fn hand_over(item: &mut Question) {
         options.clear();
         (*answer, *settled) = (None, None);
     }
+}
+
+impl Question {
+    fn taken(&self, reply: QuestionAnswer) -> Option<QuestionAnswer> {
+        match (reply, self.many) {
+            (QuestionAnswer::Chosen { index }, true) => Some(QuestionAnswer::Several {
+                picks: Picks::from_iter([index]),
+            }),
+            (QuestionAnswer::Several { picks }, true) => {
+                let is_known = !picks.is_empty() && picks.named(&self.labels).is_some();
+                is_known.then_some(reply)
+            }
+            (QuestionAnswer::Several { .. }, false) => None,
+            (QuestionAnswer::Chosen { .. } | QuestionAnswer::Skipped, _) => Some(reply),
+        }
+    }
+
+    fn said(&self) -> Option<String> {
+        match self.chosen? {
+            QuestionAnswer::Chosen { index } => self.labels.get(index).cloned(),
+            QuestionAnswer::Several { picks } => {
+                let named = picks.named(&self.labels)?;
+                Some(named.join(BETWEEN_ANSWERS))
+            }
+            QuestionAnswer::Skipped => None,
+        }
+    }
+
+    fn heard(&self, said: &str) -> Option<QuestionAnswer> {
+        if self.many {
+            return several(&self.labels, said).map(|picks| QuestionAnswer::Several { picks });
+        }
+        let index = self.labels.iter().position(|known| known == said)?;
+        Some(QuestionAnswer::Chosen { index })
+    }
+}
+
+fn several(labels: &[String], said: &str) -> Option<Picks> {
+    let mut picks = Picks::default();
+    let mut rest = said.trim();
+    while !rest.is_empty() {
+        let ends_an_answer = |after: &str| after.is_empty() || after.starts_with(',');
+        let begins = |label: &str| rest.strip_prefix(label).is_some_and(ends_an_answer);
+        let index = (0..labels.len())
+            .filter(|&index| begins(&labels[index]))
+            .max_by_key(|&index| labels[index].len())?;
+        if !picks.has(index) {
+            picks = picks.toggled(index);
+        }
+        let after = &rest[labels[index].len()..];
+        rest = after.trim_start_matches(',').trim_start();
+    }
+    (!picks.is_empty()).then_some(picks)
 }

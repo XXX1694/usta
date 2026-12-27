@@ -183,7 +183,9 @@ fn what_of(event: &TraceEvent) -> Option<What> {
             is_question: true,
             answer: match answer {
                 None => Answer::Open,
-                Some(QuestionAnswer::Chosen { .. }) => Answer::Given,
+                Some(QuestionAnswer::Chosen { .. } | QuestionAnswer::Several { .. }) => {
+                    Answer::Given
+                }
                 Some(QuestionAnswer::Skipped) => Answer::Dropped,
             },
         })),

@@ -50,6 +50,7 @@ pub(super) enum Ask {
 pub(super) struct Question {
     pub(super) text: String,
     pub(super) labels: Vec<String>,
+    pub(super) many: bool,
     pub(super) event: TraceEvent,
     pub(super) chosen: Option<QuestionAnswer>,
 }

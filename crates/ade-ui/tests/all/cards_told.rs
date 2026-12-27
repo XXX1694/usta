@@ -176,6 +176,7 @@ fn a_question_spells_out_what_hides_in_it(cx: &mut TestAppContext) {
             request_id: "question-1".to_owned(),
             question: format!("Run {HIDDEN}?"),
             options: vec![HIDDEN.to_owned(), "No".to_owned()],
+            many: false,
             answer: None,
             about: Vec::new(),
             settled: None,

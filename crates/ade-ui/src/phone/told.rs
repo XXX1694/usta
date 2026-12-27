@@ -32,7 +32,9 @@ pub(crate) fn answer(usual: String, answer: QuestionAnswer, settled: Option<Sett
     let is_elsewhere = settled == Some(Settled::Elsewhere) && Part::Phone.is_open();
     match answer {
         QuestionAnswer::Skipped if is_elsewhere => say::phone::answered_elsewhere().to_owned(),
-        QuestionAnswer::Skipped | QuestionAnswer::Chosen { .. } => usual,
+        QuestionAnswer::Skipped
+        | QuestionAnswer::Chosen { .. }
+        | QuestionAnswer::Several { .. } => usual,
     }
 }
 

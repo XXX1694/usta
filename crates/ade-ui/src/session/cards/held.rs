@@ -5,8 +5,8 @@ use std::time::Instant;
 
 use ade_core::wish::Weight;
 use ade_core::{
-    AskedKind, EventId, PermissionDecision, SessionId, TimelineItem, TraceEvent, TracePayload,
-    UserReply, Wish,
+    AskedKind, EventId, PermissionDecision, Picks, SessionId, TimelineItem, TraceEvent,
+    TracePayload, UserReply, Wish,
 };
 use ade_words as say;
 use gpui_kit::base::text::TextViewState;
@@ -108,13 +108,15 @@ pub(crate) fn room(prose: bool, window: &Window) -> Pixels {
 pub(super) struct Options {
     pub card: FocusHandle,
     pub options: Vec<FocusHandle>,
+    pub picked: Option<Cell<Picks>>,
 }
 
 impl Options {
-    fn new(count: usize, cx: &App) -> Self {
+    fn new(count: usize, many: bool, cx: &App) -> Self {
         Self {
             card: cx.focus_handle(),
             options: (0..count).map(|_| cx.focus_handle()).collect(),
+            picked: many.then(Cell::default),
         }
     }
 }
@@ -279,7 +281,7 @@ impl SessionView {
     }
 
     fn hold_question(&mut self, event: &TraceEvent, cx: &App) {
-        let TracePayload::Question { options, .. } = &event.payload else {
+        let TracePayload::Question { options, many, .. } = &event.payload else {
             return;
         };
         let may_be_chosen = match event.is_shown_elsewhere() {
@@ -288,7 +290,7 @@ impl SessionView {
         };
         self.cards.0.entry(event.id).or_insert_with(|| Waiting {
             session: event.session_id,
-            hands: Hands::Question(Options::new(may_be_chosen, cx)),
+            hands: Hands::Question(Options::new(may_be_chosen, *many, cx)),
             rest: Rc::default(),
             seen: Cell::default(),
         });

@@ -52,11 +52,13 @@ pub(super) fn answered(
             request_id,
             question,
             options,
+            many,
             ..
         } => TracePayload::Question {
             request_id,
             question,
             options,
+            many,
             answer: Some(answer),
             about: Vec::new(),
             settled,

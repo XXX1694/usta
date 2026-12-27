@@ -128,10 +128,11 @@ impl SessionView {
             .iter()
             .position(|option| option.is_focused(window));
         let key = event.keystroke.key.as_str();
+        let many = options.picked.is_some();
         if event.keystroke.modifiers.modified() || self.replied.contains(&card) || count == 0 {
             return;
         }
-        if key == "enter" && on.is_some() && on == self.choice(card) {
+        if key == "enter" && !many && on.is_some() && on == self.choice(card) {
             cx.stop_propagation();
             if !event.is_held {
                 self.answer(card, None, window, cx);
@@ -141,7 +142,13 @@ impl SessionView {
         let walks = on.is_some() || options.card.is_focused(window);
         if let Some(option) = numbered(key).filter(|option| *option < count) {
             cx.stop_propagation();
-            if !event.is_held && self.is_meant(card, None, cx) {
+            if event.is_held {
+                return;
+            }
+            if many {
+                return self.pick(card, option, None, cx);
+            }
+            if self.is_meant(card, None, cx) {
                 self.choose(card, option, cx);
                 self.answer(card, None, window, cx);
             }

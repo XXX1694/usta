@@ -35,6 +35,7 @@ fn question(session: SessionId, answer: Option<QuestionAnswer>) -> TraceEvent {
         request_id: "question-1-0".to_owned(),
         question: "Which store?".to_owned(),
         options: vec!["File".to_owned(), "Keychain".to_owned()],
+        many: false,
         answer,
         about: Vec::new(),
         settled: None,
