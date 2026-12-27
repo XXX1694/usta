@@ -6,7 +6,7 @@ Copies of the project for agents. Usta makes them, brings the needed files along
 
 - `trees-list`: who works where, how much room it takes, the limit.
 - `trees-files`: brings files that git ignores, named in `.worktreeinclude`.
-- `trees-spare`: a copy held by a session that only answered and changed nothing does not fill the pool: the next session gets one more copy, and nobody loses a folder. When the pool is full all the same, the refusal names those sessions and `Free` (`id:fault-main-worktree`, the same notice stands in `New session`) ends them: the conversation stays, the copy goes to the next session.
+- `trees-spare`: a copy held by a session that only answered and changed nothing does not fill the pool: the next session gets one more copy, and nobody loses a folder. When the pool is full all the same, the refusal names those of them that hold nothing but their talk (no second terminal, no message in the queue, no device), and `Free` (`id:fault-main-worktree`, the same notice stands in `New session`) asks the pool once more and ends those that still hold nothing: the conversation stays, the copy goes to the next session. When none is left to free, the notice says the plain advice again and nobody is ended.
 - `trees-named`: two files of one name are told apart by the task of the working copy; the full path is in the tooltip.
 - `trees-again`: uses a finished one again with its caches.
 - `trees-safe`: asks before one with files of its own goes.

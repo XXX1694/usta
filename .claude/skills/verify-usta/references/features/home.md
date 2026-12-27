@@ -5,7 +5,7 @@ The first page of every morning: one sentence says who needs the person, below i
 ## Sub-features
 
 - `home-sentence`: one sentence: who needs you, who works, what is ready.
-- `home-answer`: the question that waits longest stands large, a digit or a click answers it. An answer that ended with a question stands there by its last phrase, with `Answer` that opens the chat; the list still says `Asks you`.
+- `home-answer`: the question that waits longest stands large, a digit or a click answers it. An answer that ended with a question stands there by its last line as it was written, without the marks of bold and of code and with hidden signs spelled out, and with `Answer` that opens the chat. When that line cannot be told whole (an item of a list, a lone `*`, more than 240 letters) the card says `Asks you`, as the list always does.
 - `home-grant`: allows or denies a command that is seen whole and can be undone.
 - `home-rows`: a row says the step, what is left, the size of the change and the time.
 - `home-review`: `Review` opens a ready session with its changes.
@@ -37,4 +37,4 @@ Steps:
 - A digit answers a question and never allows a command. That is meant.
 - A command with `$(…)`, backquotes or `<<` has no `Allow` on Home, it is read in the chat.
 - In a new project Home shows the first three tasks instead of lists, see [first-start](first-start.md).
-- A row that leaves a section folds away over a few frames of the script's clock. A picture taken with no `wait` after the change still shows it whole, with its old words: `wait 400` before judging `Working`.
+- A row that leaves a section folds away over a few frames of the script's clock, with the words it had when it left (read in `sidebar/room.rs`, not driven). Put a `wait 400` between the change and the picture before judging `Working`.

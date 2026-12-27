@@ -5,7 +5,7 @@ The sidebar holds every project with its sessions. Who needs the person stands o
 ## Sub-features
 
 - `list-groups`: `Needs you`, `Working`, then the projects.
-- `list-row`: a row says what its session does and how many steps are left. A session whose every edit was taken back says `Answered, no files changed` and is not counted as ready.
+- `list-row`: a row says what its session does and how many steps are left. A session whose every edit git showed and then showed no more, with no commit and while the session rested, says `Answered, no files changed` and is not counted as ready. An edit git never showed (an ignored file, a file outside the folder) or one the agent put aside in the middle of its work changes nothing in what the row says.
 - `list-asks`: an answer that ends with a question stands under `Needs you` as `Asks you`, with a quiet amber dot and no sound; after proven work a word of courtesy stays `Ready`.
 - `list-step`: `cmd-1` to `cmd-9`, `ctrl-tab`, `cmd-shift-]` and `cmd-shift-[` go from session to session.
 - `list-pin`: pins a session to the top.
@@ -39,4 +39,4 @@ Steps:
 
 - A session that works is neither archived nor deleted; the menu does not offer it.
 - The order is held while the pointer moves over the list or `cmd` is down. Move the pointer away before judging it.
-- A `click` in the sidebar leaves the pointer over the list, and the clock of the script stands until a `wait`. A picture taken with no `wait 5300` after such a click shows the held order: a row that already says `Ready` under `Working`. That is the stand, not the list: third walk, pictures 15, 16 and 33.
+- A `click` in the sidebar leaves the pointer over the list, and the clock of the script stands until a `wait`. While the pointer rests there the list keeps its order for five seconds after its last move: a row that already says `Ready, tests passed` stays under `Working` that long and then goes to its project. Driven in the story of `--demo` with `move` onto the row and `wait`: at 4.6 s it is still under `Working`, at 5.4 s it has left. A picture taken with no `wait 5300` after such a click shows the kept order for ever: third walk, pictures 15, 16 and 33.
