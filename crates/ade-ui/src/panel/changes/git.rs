@@ -9,6 +9,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div};
 
 use super::Stands;
+use super::blind::not_followed;
 use super::comment::without_its_file;
 use super::drafting::form;
 use super::footer::footer;
@@ -132,7 +133,10 @@ pub(super) fn noted(
             let notice = Notice::new(ids::GIT, unread, &panel.cockpit);
             return Some(framed(notice.yields_when(yields), cx));
         }
-        let shared = cockpit.fault_of_sharing(session)?;
+        let Some(shared) = cockpit.fault_of_sharing(session) else {
+            let blind = cockpit.does_not_follow_git(session);
+            return blind.then(|| not_followed(session, cx).into_any_element());
+        };
         return Some(fault_block(session, shared, true, panel, cx));
     };
     Some(match note.fault.take() {

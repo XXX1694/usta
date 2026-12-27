@@ -18,6 +18,10 @@ ru = "Двоичный файл"
 en = "Over 1 MB, not shown"
 ru = "Больше 1 МБ, не показан"
 
+[not_followed_live]
+en = "Changes are not followed live here"
+ru = "Изменения здесь не отслеживаются сами"
+
 [not_on_this_mac]
 en = "Not downloaded to this Mac"
 ru = "Не загружен на этот Mac"

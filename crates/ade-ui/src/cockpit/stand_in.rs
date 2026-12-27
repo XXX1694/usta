@@ -8,7 +8,7 @@ use ade_words as say;
 use gpui_kit::{App, Context, Task};
 use tokio::sync::mpsc::UnboundedSender;
 
-use super::git::{GitView, Tracked};
+use super::git::{GitView, Tracked, Watching};
 use super::review::{GitAction, GitNote};
 use super::{Availability, Change, Cockpit};
 
@@ -163,7 +163,7 @@ impl Cockpit {
             root,
             Tracked {
                 view: Some(Arc::new(view)),
-                watch: None,
+                watch: Watching::Opening,
                 loading: false,
                 stale: false,
                 missing: false,

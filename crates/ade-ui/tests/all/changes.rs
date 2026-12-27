@@ -257,3 +257,24 @@ fn the_list_of_files_leads_to_each_of_them(cx: &mut TestAppContext) {
     let file = bounds(cx, ids::changed_file(&path(3))).unwrap();
     assert!((file.top() - page.top()).abs() < px(2.), "{file:?}");
 }
+
+#[gpui_kit::test]
+fn a_folder_that_is_not_watched_says_so_and_a_click_reads_it_anew(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    cx.update(|window, _| assert!(window.try_find(ids::CHANGES_NOT_FOLLOWED).is_none()));
+    let root = desk.cockpit.read_with(cx, |cockpit, _| {
+        let session = cockpit.state().session(desk.session).unwrap();
+        session.project_root.clone()
+    });
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.git_is_not_watched(&root, cx));
+    frame(cx);
+    cx.update(|window, _| assert!(window.find(ids::CHANGES_NOT_FOLLOWED).visible()));
+    desk.repo.write(FILE, "all of it anew\n");
+    click(ids::CHANGES_READ_ANEW, cx);
+    desk.wait_for(cx, "the edit to show after the click", |view| {
+        view.files.len() == 1
+    });
+    cx.update(|window, _| assert!(window.find(ids::CHANGES_NOT_FOLLOWED).visible()));
+}
