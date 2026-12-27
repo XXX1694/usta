@@ -152,7 +152,7 @@ pub(super) const ROLE: Role = Role {
         ),
         Beat::Play(LOOKING),
         Beat::Prompt(
-            "Хорошо, делаем четыре варианта: поровну, по долям, по суммам и по процентам. Остаток от округления пусть получает тот, кто платил. Покажи, как это посчитается на 100 € на троих.",
+            "Good, let's support four options: equal, by shares, by amounts, and by percents. The payer takes the rounding remainder. Show how it splits €100 three ways.",
         ),
         Beat::Play(&[
             Step::TaskStart(0),
