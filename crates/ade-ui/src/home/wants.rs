@@ -117,8 +117,8 @@ impl Wants {
             .timeline(entry.session.id)
             .and_then(|timeline| timeline.awaiting_user());
         let wish = entry.line.text.clone();
-        let asks_at_rest = wish.as_deref() == Some(say::signal::asks_you());
-        let timeline = state.timeline(entry.session.id).filter(|_| asks_at_rest);
+        let asks_in_words = entry.asks_at_rest && open.is_none();
+        let timeline = state.timeline(entry.session.id).filter(|_| asks_in_words);
         let wish = timeline.and_then(asked_at_the_end).or(wish);
         let wish = wish.unwrap_or_else(|| say::signal::wait_for_you().to_owned());
         let asked = open.and_then(|item| match item {

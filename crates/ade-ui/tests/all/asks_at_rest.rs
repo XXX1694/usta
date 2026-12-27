@@ -62,13 +62,10 @@ fn an_answer_that_ends_with_a_question_waits_in_every_place(cx: &mut TestAppCont
     assert_eq!(waiting(&mut desk), (1, vec![Kind::Question]));
     assert!(says(desk.cx, ASKS_YOU), "the sidebar");
     assert!(
-        says(desk.cx, "Что сделать вместо этого?"),
-        "the card on Home says what is asked"
+        says(desk.cx, "Не стал. Что сделать вместо этого?"),
+        "the card on Home says what is asked, as it was written"
     );
-    assert!(
-        !says(desk.cx, "Не стал."),
-        "only the last phrase, without the marks of its text"
-    );
+    assert!(!says(desk.cx, "**"), "without the marks of its text");
     open_session(&desk.shell, desk.cx, known.id);
     frame(desk.cx);
     let waits = |desk: &mut Desk<'_>| {

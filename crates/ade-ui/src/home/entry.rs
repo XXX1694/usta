@@ -22,7 +22,7 @@ pub(super) struct Entry {
     pub(super) has_its_change: bool,
     pub(super) asked: Option<String>,
     pub(super) compares: Option<VariantGroupId>,
-    asks_at_rest: bool,
+    pub(super) asks_at_rest: bool,
     pub(super) work: Option<Drawn>,
     way_to_the_pr: Option<&'static str>,
 }
