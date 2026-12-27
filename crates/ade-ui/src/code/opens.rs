@@ -125,9 +125,9 @@ mod tests {
                 DetailLine::new(text, tone)
             });
             crate::code::code_rows(&lines, Some(Lang::Rust), cx);
-            let inside = crate::code::drawn_inside("so in a card");
-            assert_eq!(inside, [Open::Comment("*/")]);
-            assert_eq!(crate::code::drawn_inside("code();"), [Open::Nothing]);
+            let whole = crate::code::drawn_whole_as("so in a card");
+            assert_eq!(whole, [Some(crate::syntax::Token::Comment)]);
+            assert_eq!(crate::code::drawn_whole_as("code();"), [None]);
         });
     }
 }

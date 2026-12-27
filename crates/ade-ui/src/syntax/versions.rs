@@ -24,16 +24,51 @@ impl Before {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Versions {
     before: Before,
-    old_from_its_top: bool,
-    new_from_its_top: bool,
+    old: Sight,
+    new: Sight,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Sight {
+    FromTheTop,
+    #[default]
+    FromSomewhere,
+    Lost,
+}
+
+impl Sight {
+    fn of(from_the_top: bool) -> Self {
+        match from_the_top {
+            true => Self::FromTheTop,
+            false => Self::FromSomewhere,
+        }
+    }
+
+    fn after(&mut self, lang: Lang, open: Open, line: &str) -> Open {
+        if *self == Self::Lost {
+            return Open::Nothing;
+        }
+        match open_after(lang, open, line) {
+            Open::Text(close) if *self != Self::FromTheTop && closes_as_it_opens(lang, close) => {
+                *self = Self::Lost;
+                Open::Nothing
+            }
+            sure => sure,
+        }
+    }
+}
+
+fn closes_as_it_opens(lang: Lang, close: &str) -> bool {
+    let mut texts = lang.spec().long_strings.iter();
+    texts.any(|(opens, closes)| opens == closes && *closes == close)
 }
 
 impl Versions {
     pub fn from_the_top(old: bool, new: bool) -> Self {
         Self {
             before: Before::default(),
-            old_from_its_top: old,
-            new_from_its_top: new,
+            old: Sight::of(old),
+            new: Sight::of(new),
         }
     }
 
@@ -50,27 +85,12 @@ impl Versions {
             },
         };
         if version != Version::New {
-            let after = open_after(lang, self.before.old, line);
-            self.before.old = sure(lang, after, self.old_from_its_top);
+            self.before.old = self.old.after(lang, self.before.old, line);
         }
         if version != Version::Old {
-            let after = open_after(lang, self.before.new, line);
-            self.before.new = sure(lang, after, self.new_from_its_top);
+            self.before.new = self.new.after(lang, self.before.new, line);
         }
         before
-    }
-}
-
-fn sure(lang: Lang, open: Open, from_the_top: bool) -> Open {
-    let closes_as_it_opens = |close: &str| {
-        let texts = lang.spec().long_strings.iter();
-        texts
-            .clone()
-            .any(|(opens, closes)| opens == closes && *closes == close)
-    };
-    match open {
-        Open::Text(close) if !from_the_top && closes_as_it_opens(close) => Open::Nothing,
-        sure => sure,
     }
 }
 
@@ -177,5 +197,17 @@ mod tests {
         ];
         let found = before_each(Lang::Python, Versions::from_the_top(true, true), &lines);
         assert_eq!(found, [Open::Nothing, text, text, Open::Nothing]);
+    }
+
+    #[test]
+    fn after_a_text_whose_side_is_unsure_the_rest_of_the_hunk_is_read_line_by_line() {
+        let lines = [
+            (Version::Both, "usage := `"),
+            (Version::Both, "  cp dist/* out"),
+            (Version::Both, "`"),
+            (Version::Both, "run()"),
+        ];
+        let found = before_each(Lang::Go, Versions::default(), &lines);
+        assert_eq!(found, [Open::Nothing; 4]);
     }
 }

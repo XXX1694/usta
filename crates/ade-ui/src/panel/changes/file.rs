@@ -33,7 +33,9 @@ pub(crate) fn story(file: &FileDiff) -> Option<String> {
         return Some(say::panel::over_1_mb_not().to_owned());
     }
     if file.not_here {
-        return Some(say::panel::not_on_this_mac().to_owned());
+        let moved = file.old_path.as_ref().map(say::panel::moved_from);
+        let away = say::panel::not_on_this_mac();
+        return Some(moved.map_or_else(|| away.to_owned(), |moved| format!("{moved} · {away}")));
     }
     let empty = file.hunks.is_empty();
     match file.kind {

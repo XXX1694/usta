@@ -58,6 +58,15 @@ fn a_file_that_was_not_downloaded_says_so_and_not_that_it_is_empty() {
         Some("Its content in git is not downloaded to this Mac")
     );
     assert_eq!(story(&added()).as_deref(), Some("New file, empty"));
+    let moved = FileDiff {
+        kind: ChangeKind::Renamed,
+        old_path: Some("still.txt".to_owned()),
+        ..away.clone()
+    };
+    assert_eq!(
+        story(&moved).as_deref(),
+        Some("Moved from still.txt · Its content in git is not downloaded to this Mac")
+    );
     let _here = here(Tongue::Russian);
     let told = story(&away).unwrap_or_default();
     assert!(told.starts_with("Содержимое из git"), "{told}");

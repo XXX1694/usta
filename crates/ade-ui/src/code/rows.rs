@@ -201,7 +201,7 @@ pub fn code_rows(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Vec<Div>
             if let Some(place) =
                 HunkPlace::read(&line.text, shown_to).filter(|_| line.tone == LineTone::Quiet)
             {
-                versions = Versions::default();
+                versions = Versions::from_the_top(place.old_start <= 1, place.new_start <= 1);
                 return place
                     .title()
                     .map(|title| quiet_line(title, code_column(width), cx).pr(space::S3));

@@ -14,7 +14,7 @@ mod choice;
 pub mod closed;
 pub mod cockpit;
 mod code;
-pub use code::drawn_inside;
+pub use code::drawn_whole_as;
 mod column_head;
 pub mod command_palette;
 pub mod commits;

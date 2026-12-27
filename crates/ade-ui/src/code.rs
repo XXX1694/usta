@@ -92,7 +92,7 @@ pub fn lang_of(event: &TraceEvent) -> Option<Lang> {
 }
 
 struct Painted {
-    inside: Open,
+    whole: Option<Token>,
     source: Box<str>,
     shown: SharedString,
     highlights: Highlights,
@@ -102,16 +102,22 @@ thread_local! {
     static PAINTED: RefCell<HashMap<u64, Painted>> = RefCell::new(HashMap::new());
 }
 
-pub fn drawn_inside(source: &str) -> Vec<Open> {
+pub fn drawn_whole_as(source: &str) -> Vec<Option<Token>> {
     PAINTED.with_borrow(|cache| {
         let drawn = cache.values().filter(|drawn| &*drawn.source == source);
-        drawn.map(|drawn| drawn.inside).collect()
+        drawn.map(|drawn| drawn.whole).collect()
     })
+}
+
+fn whole(spans: &Spans, text: &str) -> Option<Token> {
+    match spans.as_slice() {
+        [(range, token)] if range.len() == text.len() => Some(*token),
+        _ => None,
+    }
 }
 
 fn painted(
     key: impl Hash,
-    inside: Open,
     source: &str,
     look: &Look,
     paint: impl FnOnce(&str) -> Spans,
@@ -126,7 +132,9 @@ fn painted(
             return CodeText::new(hit.shown.clone(), Rc::clone(&hit.highlights));
         }
         let shown = SharedString::from(source.replace('\t', TAB).replace('\n', " "));
-        let highlights: Highlights = paint(&shown)
+        let spans = paint(&shown);
+        let whole = whole(&spans, &shown);
+        let highlights: Highlights = spans
             .into_iter()
             .map(|(range, token)| (range, style(token, &look.code)))
             .collect();
@@ -136,7 +144,7 @@ fn painted(
         cache.insert(
             hash,
             Painted {
-                inside,
+                whole,
                 source: source.into(),
                 shown: shown.clone(),
                 highlights: Rc::clone(&highlights),
@@ -151,13 +159,13 @@ pub fn source_text(source: &str, lang: Option<Lang>, cx: &App) -> CodeText {
 }
 
 pub fn source_text_after(source: &str, lang: Option<Lang>, open: Open, cx: &App) -> CodeText {
-    painted((lang, open), open, source, cx.look(), |text| {
+    painted((lang, open), source, cx.look(), |text| {
         spans_after(lang, open, text)
     })
 }
 
 fn quiet_text(source: &str, cx: &App) -> CodeText {
-    painted("quiet", Open::Nothing, source, cx.look(), |text| {
+    painted("quiet", source, cx.look(), |text| {
         text.strip_prefix(COMMAND_MARK)
             .map(|command| {
                 line_spans(Some(Lang::Shell), command)
