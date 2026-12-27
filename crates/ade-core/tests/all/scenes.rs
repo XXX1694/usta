@@ -166,8 +166,18 @@ fn the_chat_is_in_the_middle_of_its_work() {
     };
     let prompts = texts(TimelineItem::is_prompt);
     assert_eq!(prompts.len(), 4);
-    assert!(prompts.iter().any(|prompt| prompt.starts_with("Хорошо")));
+    let has_cyrillic = |text: &str| {
+        text.chars()
+            .any(|letter| ('\u{0400}'..='\u{04FF}').contains(&letter))
+    };
+    assert!(
+        prompts
+            .iter()
+            .any(|prompt| prompt.starts_with("Good, let's support"))
+    );
+    assert!(!prompts.iter().any(|prompt| has_cyrillic(prompt)));
     let said = texts(|item| matches!(item, TimelineItem::Text(_))).join("\n");
+    assert!(!has_cyrillic(&said));
     for mark in [
         "\n## ",
         "## How",

@@ -13,7 +13,7 @@ use ade_core::{SessionId, TaskSession};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -235,12 +235,11 @@ fn opening(
         figures: None,
     };
     let there = Button::new(ids::PR_PAGE)
-        .ghost()
+        .label(server)
+        .word(theme.muted_foreground, cx)
         .flex_none()
-        .icon(IconName::ExternalLink)
-        .text_color(theme.muted_foreground)
         .tooltip(say::pr::open_page(server))
-        .mr(-space::GLYPH)
+        .mr(-press::PAD)
         .on_click(move |_, _, cx| cx.open_url(&page));
     v_flex()
         .w_full()

@@ -220,3 +220,49 @@ fn one_task_alone_needs_no_scale(cx: &mut TestAppContext) {
     );
     assert!(desk.sees(ids::home_section(HomeKey::Away.name())));
 }
+
+fn proven_for(session: &TaskSession) -> BusEvent {
+    let mut proof = crate::evidence::tests::proof("src/total.rs", true, false);
+    proof.session_id = session.id;
+    BusEvent::Proof(Arc::new(proof))
+}
+
+#[gpui_kit::test]
+fn a_reverted_edit_updates_the_night_ladder_and_its_summary(cx: &mut TestAppContext) {
+    time::hold(time::now());
+    let mut desk = desk(cx);
+    let first = desk.session("First", AgentStatus::ReadyForReview);
+    let second = desk.session("Second", AgentStatus::ReadyForReview);
+    let mut night = Slept::after(9);
+    let done = (QueueStep::Done, Outcome::Proven);
+    let mut events = vec![told(&first), told(&second), proven_for(&first)];
+    events.push(night.ended(&desk, "First", done, &[(5, 40)]));
+    night.tasks.last_mut().unwrap().session_id = Some(first.id);
+    events.push(night.ended(&desk, "Second", done, &[(45, 90)]));
+    night.tasks.last_mut().unwrap().session_id = Some(second.id);
+    events.extend(night.tasks());
+    let from = night.began;
+    desk.sleeps_and_returns(from, events);
+    let before = desk.words_of(&night.tasks[0]);
+    assert!(before.contains("Finished, the checks passed"), "{before}");
+    let summary = desk.sentence();
+    assert!(summary.contains("all 2 are done and checked"), "{summary}");
+
+    time::hold(time::now() + TimeDelta::seconds(5));
+    let cockpit = desk
+        .shell
+        .read_with(desk.cx, |shell, _| shell.cockpit().clone());
+    cockpit.update(desk.cx, |cockpit, cx| {
+        cockpit.a_person_reverted(&first.project_root, cx);
+    });
+    desk.pass(RESTED);
+    let after = desk.words_of(&night.tasks[0]);
+    assert!(after.contains("Not checked"), "{after}");
+    let summary = desk.sentence();
+    assert!(!summary.contains("checked"), "{summary}");
+
+    desk.cx.simulate_resize(sized(px(880.), px(640.)));
+    desk.pass(RESTED);
+    let narrow = desk.words_of(&night.tasks[0]);
+    assert!(narrow.contains("Not checked"), "{narrow}");
+}

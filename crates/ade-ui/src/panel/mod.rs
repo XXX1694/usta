@@ -70,6 +70,7 @@ impl Panel {
             this.follow_the_acts(cx);
             this.follow_the_checks(cx);
             this.follow_device(window, cx);
+            this.follow_the_services(cx);
             cx.notify();
         });
         let chat = cx.observe(&session, |this, chat, cx| {
@@ -156,8 +157,14 @@ impl Panel {
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.look_while_shown(surface, cx);
             cockpit.knock_while_shown(page, cx);
-            cockpit.look_for_services(shown, cx);
         });
+    }
+
+    fn follow_the_services(&self, cx: &mut Context<Self>) {
+        let view = self.cockpit.read(cx);
+        let shown = view.panel_tab() == PanelTab::Preview && view.panel_shown();
+        self.cockpit
+            .update(cx, |cockpit, cx| cockpit.look_for_services(shown, cx));
     }
 
     pub fn has_viewed(&self, session: SessionId, path: &str) -> bool {

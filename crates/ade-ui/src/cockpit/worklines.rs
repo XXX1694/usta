@@ -2,6 +2,7 @@ mod read;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::{AgentStatus, BusEvent, BusRecv, LineOfWork, SessionId, TraceKind, time};
 use gpui_kit::{AppContext as _, Context};
@@ -11,20 +12,29 @@ use super::{Change, Cockpit};
 use crate::closed::Part;
 use crate::tokens::waits;
 
+const READS_AGAIN: [Duration; 3] = [
+    waits::HISTORY_AGAIN,
+    Duration::from_secs(15),
+    Duration::from_secs(60),
+];
+
 #[derive(Default)]
 pub(super) struct Worklines {
     known: HashMap<SessionId, LineOfWork>,
     read: HashSet<SessionId>,
+    tries: HashMap<SessionId, usize>,
 }
 
 impl Worklines {
     pub(super) fn forget(&mut self, session: SessionId) {
         self.known.remove(&session);
         self.read.remove(&session);
+        self.tries.remove(&session);
     }
 
     pub(super) fn is_read_anew(&mut self) {
         self.read.clear();
+        self.tries.clear();
     }
 }
 
@@ -98,7 +108,10 @@ impl Cockpit {
             cx.spawn(async move |this, cx| {
                 let read = read.await;
                 this.update(cx, |this, cx| match read {
-                    Ok(line) => this.joins_a_line(session, line, cx),
+                    Ok(line) => {
+                        this.worklines.tries.remove(&session);
+                        this.joins_a_line(session, line, cx);
+                    }
                     Err(error) => {
                         tracing::warn!(%error, "the earlier part of a line was not read");
                         this.reads_a_line_later(session, cx);
@@ -110,9 +123,14 @@ impl Cockpit {
         }
     }
 
-    fn reads_a_line_later(&self, session: SessionId, cx: &mut Context<Self>) {
+    fn reads_a_line_later(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        let tried = self.worklines.tries.entry(session).or_default();
+        let Some(&wait) = READS_AGAIN.get(*tried) else {
+            return;
+        };
+        *tried += 1;
         cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(waits::HISTORY_AGAIN).await;
+            cx.background_executor().timer(wait).await;
             this.update(cx, |this, cx| {
                 this.worklines.read.remove(&session);
                 this.reads_the_lines(cx);

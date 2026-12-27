@@ -45,6 +45,7 @@ impl Cockpit {
         self.connections()
             .clone()
             .update(cx, |connections, _| connections.may_look_around());
+        cx.notify();
     }
 
     pub fn use_docker(&mut self, finds: FindsDocker, cx: &mut Context<Self>) {

@@ -170,6 +170,13 @@ pub struct Night {
 
 impl Night {
     pub fn of(queued: &Queued) -> Option<Self> {
+        Self::of_with(queued, |_| false)
+    }
+
+    pub fn of_with(
+        queued: &Queued,
+        is_changed_since: impl Fn(&QueuedTask) -> bool,
+    ) -> Option<Self> {
         let mut night = Self::default();
         let by_the_agent = |task: &QueuedTask| {
             let proof = queued
@@ -184,7 +191,9 @@ impl Night {
                 (QueueStep::Skipped, _) => night.skipped += 1,
                 (_, told) => {
                     night.done += 1;
-                    let is_checked = told == Some(Outcome::Proven) && !by_the_agent(task);
+                    let is_checked = told == Some(Outcome::Proven)
+                        && !by_the_agent(task)
+                        && !is_changed_since(task);
                     night.checked += usize::from(is_checked);
                 }
             }

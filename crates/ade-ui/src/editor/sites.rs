@@ -3,6 +3,7 @@ use std::rc::Rc;
 
 use ade_files::Choice;
 use ade_words::{self as say, figures};
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{EditorState, RopeExt as _, Spacer};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -20,9 +21,10 @@ use super::settle::{Pick, Site};
 use super::sides::{Names, Told};
 use crate::code::source_text;
 use crate::motion::now;
+use crate::names::Script;
 use crate::shortcuts::{TakeBoth, TakeMine, TakeOther};
 use crate::syntax::Lang;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, face, size, space};
 use crate::words::Words as _;
 use crate::{fill, ids};
 
@@ -90,6 +92,20 @@ pub(super) fn columns(field: &EditorState, window: &Window, cx: &App) -> usize {
     }
 }
 
+fn hint_fits(field: &EditorState, sides: &[SharedString; 2], window: &Window, cx: &App) -> bool {
+    let origin = field.text_origin_offset().unwrap_or_default();
+    let room = field.input_bounds().size.width - origin - space::S4;
+    if room <= px(0.) {
+        return true;
+    }
+    let button =
+        |label: &str| Script::title(cx.theme().font_size).reaches(label, window, cx) + px(24.);
+    let hint = Script::words(face::NOTE.px()).reaches(say::code::or_edit_yours(), window, cx);
+    let needed =
+        button(&sides[0]) + button(&sides[1]) + button(say::code::both()) + hint + space::S2 * 3.;
+    needed <= room
+}
+
 struct Place {
     at: usize,
     key: String,
@@ -129,7 +145,19 @@ impl Place {
             })
     }
 
-    fn buttons(&self, told: &Told, cx: &App) -> Vec<AnyElement> {
+    fn hint(&self, cx: &App) -> impl IntoElement + use<> {
+        let words = say::code::or_edit_yours();
+        div()
+            .id(ids::code_site(&self.key, "hint"))
+            .flex_none()
+            .type_note()
+            .text_color(fill::idle(cx))
+            .test_text(words)
+            .child(words)
+            .test_support()
+    }
+
+    fn buttons(&self, told: &Told, with_hint: bool, cx: &App) -> Vec<AnyElement> {
         let puts_back: Answer = |document, at, window, cx| {
             document.puts_back(Some(at), window, cx);
         };
@@ -140,12 +168,7 @@ impl Place {
             return vec![back.into_any_element(), leave.into_any_element()];
         }
         let [mine, other] = told.sides(self.is_touched);
-        let hint = div()
-            .type_note()
-            .text_color(fill::idle(cx))
-            .truncate()
-            .child(say::code::or_edit_yours());
-        vec![
+        let mut items = vec![
             self.button("mine", mine.clone(), cx, takes(Choice::Ours))
                 .tooltip_with_action(mine, &TakeMine, None)
                 .into_any_element(),
@@ -155,8 +178,11 @@ impl Place {
             self.button("both", say::code::both(), cx, takes(Choice::Both))
                 .tooltip_with_action(say::code::both(), &TakeBoth, None)
                 .into_any_element(),
-            hint.into_any_element(),
-        ]
+        ];
+        if with_hint {
+            items.push(self.hint(cx).into_any_element());
+        }
+        items
     }
 
     fn drops(&self, told: &Told, cx: &App) -> Vec<AnyElement> {
@@ -192,7 +218,7 @@ pub(super) fn row(origin: Pixels, height: Pixels) -> Div {
         .overflow_hidden()
 }
 
-fn face(place: Place, told: Told, shape: Shape, lang: Option<Lang>) -> Face {
+fn face(place: Place, told: Told, shape: Shape, hint_below: bool, lang: Option<Lang>) -> Face {
     Rc::new(
         move |origin: Pixels, height: Pixels, _: &mut Window, cx: &mut App| {
             let quiet = fill::idle(cx);
@@ -220,7 +246,7 @@ fn face(place: Place, told: Told, shape: Shape, lang: Option<Lang>) -> Face {
                 (shape.more > 0).then(|| row(origin, height).child(place.unfolds(shape.more, cx)));
             let buttons = row(origin, height * BUTTONS as f32)
                 .gap(space::S2)
-                .children(place.buttons(&told, cx));
+                .children(place.buttons(&told, !hint_below, cx));
             let drops = place.drops(&told, cx).into_iter();
             let drops = drops.map(|line| row(origin, height).child(line));
             let shown = height * (CAPTION + shape.rows_of_text()) as f32;
@@ -242,6 +268,9 @@ fn face(place: Place, told: Told, shape: Shape, lang: Option<Lang>) -> Face {
                 )
                 .children(more)
                 .child(buttons)
+                .when(hint_below, |card| {
+                    card.child(row(origin, height).child(place.hint(cx)))
+                })
                 .children(drops)
                 .child(
                     div()
@@ -304,6 +333,8 @@ pub(super) fn blocks(
             age: age.clone(),
             names: names.cloned(),
         };
+        let hint_below =
+            kind == Kind::Clash && !hint_fits(field, &told.sides(site.is_touched), window, cx);
         let place = Place {
             at,
             key: format!("{}#{at}", path.display()),
@@ -314,8 +345,8 @@ pub(super) fn blocks(
         Block {
             line,
             is_above,
-            rows: shape.rows() + of_the_drops,
-            face: face(place, told, shape, lang),
+            rows: shape.rows() + usize::from(hint_below) + of_the_drops,
+            face: face(place, told, shape, hint_below, lang),
         }
     };
     sites.iter().enumerate().map(block).collect()

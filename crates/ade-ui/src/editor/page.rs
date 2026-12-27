@@ -320,9 +320,17 @@ impl CodePage {
             let Ok(Ok(Some(paths))) = chosen.await else {
                 return;
             };
+            let files = cx
+                .background_spawn(async move {
+                    paths
+                        .into_iter()
+                        .filter(|path| !path.is_dir())
+                        .collect::<Vec<_>>()
+                })
+                .await;
             let opens = |window: &mut Window, cx: &mut App| {
                 page.update(cx, |page, cx| {
-                    for path in &paths {
+                    for path in &files {
                         page.open(path, How::ToStay, window, cx);
                     }
                 })
@@ -346,17 +354,17 @@ impl Render for CodePage {
                 });
             });
         }
-        if let Some(front) = &front {
-            front.update(cx, |document, cx| {
-                document.shows_where_it_goes(window, cx);
-            });
-        }
         self.finds_in_what_is_shown(cx);
         self.looks_at_what_was_lit(cx);
         self.offering_still_stands(cx);
         let blocks = front
             .as_ref()
             .map(|front| self.places_in(front, window, cx));
+        if let Some(front) = &front {
+            front.update(cx, |document, cx| {
+                document.shows_where_it_goes(window, cx);
+            });
+        }
         let inside = match (&front, blocks) {
             (Some(front), Some(blocks)) => self.shows(front, blocks, cx),
             _ if self.is_hunting() => hunt(self, cx).into_iter().collect(),

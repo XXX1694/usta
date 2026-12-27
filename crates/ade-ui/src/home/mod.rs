@@ -261,7 +261,8 @@ fn home(
 }
 
 fn night(cockpit: &Entity<Cockpit>, away: &Away, cx: &App) -> Option<(Night, When)> {
-    let night = Night::of(cockpit.read(cx).state().queue())?;
+    let view = cockpit.read(cx);
+    let night = Night::of_with(view.state().queue(), |task| view.changed_since_night(task))?;
     Some((night, away.when()))
 }
 

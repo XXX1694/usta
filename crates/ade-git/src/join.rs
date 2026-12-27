@@ -1,6 +1,6 @@
 pub(crate) mod back;
 mod gate;
-mod reserve;
+pub(crate) mod reserve;
 
 use std::path::Path;
 use std::time::{Duration, SystemTime};

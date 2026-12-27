@@ -281,6 +281,9 @@ impl Cockpit {
                 if let Some(url) = &done.open {
                     cx.open_url(url);
                 }
+                if done.undo.is_some() {
+                    self.a_person_reverted(root, cx);
+                }
                 done.note.map(|text| GitNote {
                     undo: done.undo,
                     is_done: done.is_whole,

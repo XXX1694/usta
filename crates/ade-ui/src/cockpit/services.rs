@@ -30,7 +30,7 @@ pub(super) struct Services {
     logs: HashMap<(ProjectId, String), Arc<Page>>,
     files: HashMap<ProjectId, PathBuf>,
     with_logs: HashSet<ProjectId>,
-    looked_in: Option<ProjectId>,
+    looked_in: Option<(ProjectId, bool)>,
     chosen: Chosen,
     _looks: Option<Task<()>>,
 }
@@ -266,15 +266,15 @@ impl Cockpit {
     }
 
     pub fn look_for_services(&mut self, is_shown: bool, cx: &mut Context<Self>) {
-        let may_look = is_shown && Part::Links.is_open() && self.services.asking.may_be_asked();
+        let may_look = Part::Links.is_open() && self.services.asking.may_be_asked();
         let session = self.session_of_the_panel().filter(|_| may_look);
         let wanted = session.and_then(|session| self.state.project_of(session));
         let wanted = wanted.cloned();
-        let project = wanted.as_ref().map(|project| project.id);
-        if self.services.looked_in == project {
+        let looked = wanted.as_ref().map(|project| (project.id, is_shown));
+        if self.services.looked_in == looked {
             return;
         }
-        self.services.looked_in = project;
+        self.services.looked_in = looked;
         self.services._looks = wanted.map(|project| {
             cx.spawn(async move |this, cx| {
                 let id = project.id;
