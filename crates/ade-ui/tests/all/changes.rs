@@ -278,3 +278,27 @@ fn a_folder_that_is_not_watched_says_so_and_a_click_reads_it_anew(cx: &mut TestA
     });
     cx.update(|window, _| assert!(window.find(ids::CHANGES_NOT_FOLLOWED).visible()));
 }
+
+#[gpui_kit::test]
+fn a_note_the_button_already_said_does_not_hide_that_the_folder_is_not_watched(
+    cx: &mut TestAppContext,
+) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    desk.edit(cx);
+    typed(ids::CHANGES_MESSAGE, "Reword the notes", cx);
+    click(ids::CHANGES_COMMIT, cx);
+    desk.wait_for(cx, "the commit to be made", |view| view.files.is_empty());
+    assert!(desk.said(cx).starts_with("Committed as"));
+    let root = desk.cockpit.read_with(cx, |cockpit, _| {
+        let session = cockpit.state().session(desk.session).unwrap();
+        session.project_root.clone()
+    });
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.git_is_not_watched(&root, cx));
+    frame(cx);
+    cx.update(|window, _| {
+        assert!(window.try_find(ids::CHANGES_NOTE).is_none());
+        assert!(window.find(ids::CHANGES_NOT_FOLLOWED).visible());
+    });
+}
