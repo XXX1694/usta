@@ -214,3 +214,38 @@ fn own_commits_that_change_the_same_place_are_not_merged_and_the_file_is_named(
     assert_eq!(told_at(button, cx), "Merge");
     assert_eq!(told(cx), "", "the chat does not say it a second time");
 }
+
+#[gpui_kit::test]
+fn without_a_foot_in_changes_the_chat_keeps_the_line(cx: &mut TestAppContext) {
+    let server = Server::saying(pr_42(&[]));
+    let (desk, _shell, cx) = followed(cx, &server);
+    works_in_a_copy(&desk, cx);
+    desk.cockpit.update(cx, |cockpit, cx| {
+        cockpit.show_panel(PanelTab::Changes, cx);
+    });
+    is_a_commit_ahead(&desk);
+    is_merged(&server, &desk, cx);
+    let lags = "The project folder still has the old files";
+    wait_until(cx, "the project to lag", |cx| {
+        told_at(ids::CHANGES_TAKING, cx) == lags
+    });
+    assert_eq!(told(cx), "", "the foot says it");
+
+    desk.cockpit.update(cx, |cockpit, cx| {
+        let known = cockpit.state().session(desk.session).unwrap();
+        let mut gone = known.as_ref().clone();
+        gone.project_root = desk.repo.base.join("a-copy-that-is-gone");
+        gone.updated_at += chrono::Duration::milliseconds(5);
+        let told = BusRecv::Event(BusEvent::Session(Arc::new(gone)));
+        cockpit.receive(vec![told], cx);
+    });
+    frame(cx);
+    let has_git = desk.cockpit.read_with(cx, |cockpit, _| {
+        let known = cockpit.state().session(desk.session).unwrap();
+        cockpit.git_of(known).is_some()
+    });
+    assert!(!has_git, "its folder is not read");
+    assert_eq!(told_at(ids::CHANGES_TAKING, cx), "", "no foot is drawn");
+    let whole = "Merged into main. The project folder still has the old files";
+    assert_eq!(told(cx), whole, "so the chat says it");
+}

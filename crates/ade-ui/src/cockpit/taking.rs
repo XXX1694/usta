@@ -23,9 +23,10 @@ impl Offer {
         }
     }
 
-    fn after(why: &InTheWay) -> Offer {
-        match why {
-            InTheWay::OwnCommits(_) | InTheWay::BothChange(_) => Offer::Join,
+    fn after(self, why: &InTheWay) -> Offer {
+        match (self, why) {
+            (Offer::Join, _) => Offer::Join,
+            (_, InTheWay::OwnCommits(_) | InTheWay::BothChange(_)) => Offer::Join,
             _ => Offer::Take,
         }
     }
@@ -82,17 +83,17 @@ fn told(why: InTheWay) -> String {
     }
 }
 
-fn after(taken: Result<TakenIn, GitError>) -> Taking {
+fn after(taken: Result<TakenIn, GitError>, tried: Offer) -> Taking {
     match taken {
         Ok(TakenIn::Nothing) => Taking::Level,
         Ok(TakenIn::Commits(commits)) => Taking::Came(commits),
         Ok(TakenIn::Not(why)) => {
-            let offer = Offer::after(&why);
+            let offer = tried.after(&why);
             Taking::Stays(told(why), offer)
         }
         Err(error) => {
             tracing::warn!(kind = %error.in_short(), "what was merged did not come");
-            Taking::Stays(say::taking::did_not().to_owned(), Offer::Take)
+            Taking::Stays(say::taking::did_not().to_owned(), tried)
         }
     }
 }
@@ -155,7 +156,10 @@ impl Cockpit {
     }
 
     pub(crate) fn is_told_at_the_foot(&self, session: SessionId) -> bool {
-        self.panel_in_view()
+        let known = self.state.session(session);
+        let has_a_foot = known.is_some_and(|known| self.git_of(known).is_some());
+        has_a_foot
+            && self.panel_in_view()
             && self.panel_tab() == PanelTab::Changes
             && self.panel_session_in_sight() == Some(session)
     }
@@ -183,7 +187,7 @@ impl Cockpit {
             }
         });
         cx.spawn(async move |this, cx| {
-            let stands = after(taken.await);
+            let stands = after(taken.await, offer);
             this.update(cx, |this, cx| {
                 this.takings.0.insert(session, (number, stands));
                 this.refresh_git(&root, cx);
@@ -202,10 +206,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn once_the_button_merges_it_does_not_go_back_to_bringing() {
+        let offered = |taken, tried| match after(taken, tried) {
+            Taking::Stays(_, offer) => offer,
+            other => panic!("{other:?}"),
+        };
+        let own = Ok(TakenIn::Not(InTheWay::OwnCommits(1)));
+        assert_eq!(offered(own, Offer::Take), Offer::Join);
+        let file = || Ok(TakenIn::Not(InTheWay::OwnEdits(vec!["new.txt".to_owned()])));
+        assert_eq!(offered(file(), Offer::Take), Offer::Take);
+        assert_eq!(offered(file(), Offer::Join), Offer::Join, "no circle");
+        assert_eq!(offered(Err(GitError::Detached), Offer::Join), Offer::Join);
+    }
+
+    #[test]
     fn a_file_in_the_way_is_named() {
         let _english = here(Tongue::English);
         let files = |names: &[&str]| names.iter().map(|&name| name.to_owned()).collect();
-        let stays = |why| match after(Ok(TakenIn::Not(why))) {
+        let stays = |why| match after(Ok(TakenIn::Not(why)), Offer::Take) {
             Taking::Stays(told, Offer::Take) => told,
             other => panic!("{other:?}"),
         };
