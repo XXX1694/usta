@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, BusEvent, SessionId, TaskSession, time};
@@ -50,15 +51,20 @@ fn told(desk: &Desk, cx: &mut VisualTestContext) -> Option<(String, Option<&'sta
     })
 }
 
-#[gpui_kit::test]
-fn a_full_pool_names_who_only_answered_and_one_press_frees_that_copy(cx: &mut TestAppContext) {
-    let (shell, cx) = open(cx, None);
-    let desk = desk(&shell, cx);
-    allows_one(&desk, &shell, cx);
+struct Refused {
+    desk: Desk,
+    tea: SessionId,
+    matcha: SessionId,
+    held_by_tea: PathBuf,
+    held_by_matcha: PathBuf,
+}
 
+fn refused(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Refused {
+    let desk = desk(shell, cx);
+    allows_one(&desk, shell, cx);
     assert!(desk.start("usta/tea", cx));
     let (tea, held_by_tea) = desk.started(None, cx);
-    only_answered(&desk, &shell, (tea, "Raise the tea to 750"), cx);
+    only_answered(&desk, shell, (tea, "Raise the tea to 750"), cx);
     assert!(desk.start("usta/matcha", cx));
     let (matcha, held_by_matcha) = desk.started(Some(tea), cx);
     assert_ne!(
@@ -66,11 +72,38 @@ fn a_full_pool_names_who_only_answered_and_one_press_frees_that_copy(cx: &mut Te
         "who only answered fills no place"
     );
     write(&held_by_matcha, "src/app.txt", "matcha 1500\n");
-
     assert!(desk.start("usta/croissant", cx));
     wait_until(cx, "the full pool to be explained", |cx| {
         told(&desk, cx).is_some()
     });
+    Refused {
+        desk,
+        tea,
+        matcha,
+        held_by_tea,
+        held_by_matcha,
+    }
+}
+
+fn presses_free(desk: &Desk, shell: &Entity<Shell>, cx: &mut VisualTestContext) {
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.open_project(desk.project, cx));
+    let view = shell.read_with(cx, |shell, _| shell.project().clone());
+    view.update(cx, |view, cx| view.show(ProjectTab::Worktrees, cx));
+    frame(cx);
+    click(ids::fault_main(ids::WORKTREE), cx);
+}
+
+#[gpui_kit::test]
+fn a_full_pool_names_who_only_answered_and_one_press_frees_that_copy(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let Refused {
+        desk,
+        tea,
+        matcha,
+        held_by_tea,
+        held_by_matcha,
+    } = refused(&shell, cx);
     let (advice, answer) = told(&desk, cx).unwrap();
     assert_eq!(
         advice,
@@ -78,12 +111,7 @@ fn a_full_pool_names_who_only_answered_and_one_press_frees_that_copy(cx: &mut Te
     );
     assert_eq!(answer, Some("Free"));
 
-    desk.cockpit
-        .update(cx, |cockpit, cx| cockpit.open_project(desk.project, cx));
-    let view = shell.read_with(cx, |shell, _| shell.project().clone());
-    view.update(cx, |view, cx| view.show(ProjectTab::Worktrees, cx));
-    frame(cx);
-    click(ids::fault_main(ids::WORKTREE), cx);
+    presses_free(&desk, &shell, cx);
     assert_eq!(told(&desk, cx), None, "the reason went with the press");
     assert_eq!(known(&desk, tea, cx).agent_status, AgentStatus::Done);
     assert_eq!(known(&desk, matcha, cx).agent_status, AgentStatus::Idle);
@@ -95,4 +123,17 @@ fn a_full_pool_names_who_only_answered_and_one_press_frees_that_copy(cx: &mut Te
         "the freed copy is the one that is given"
     );
     assert!(held_by_matcha.join("src/app.txt").exists());
+}
+
+#[gpui_kit::test]
+fn a_session_that_went_back_to_work_is_not_ended_by_the_press(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let Refused { desk, tea, .. } = refused(&shell, cx);
+    let mut works = known(&desk, tea, cx);
+    works.agent_status = AgentStatus::Working;
+    works.touch();
+    feed(&shell, cx, vec![BusEvent::Session(Arc::new(works))]);
+
+    presses_free(&desk, &shell, cx);
+    assert_eq!(known(&desk, tea, cx).agent_status, AgentStatus::Working);
 }

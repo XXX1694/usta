@@ -5,6 +5,7 @@ use ade_git::{GitError, Holders, Passing};
 use ade_host::copies::Yard;
 use gpui_kit::Context;
 
+use super::has_answered_and_rests;
 use crate::cockpit::Cockpit;
 use crate::fault::{FULL, Fault, about_spare_worktrees};
 use crate::toasts::Toast;
@@ -107,9 +108,13 @@ impl Cockpit {
         cx: &mut Context<Self>,
     ) {
         let known = sessions.iter().filter_map(|id| self.state.session(*id));
-        let projects: HashSet<ProjectId> = known.filter_map(|it| it.project_id).collect();
-        for id in sessions {
-            self.end_session(*id, cx);
+        let still_rest = known.filter(|session| has_answered_and_rests(session));
+        let still_rest: Vec<(SessionId, Option<ProjectId>)> = still_rest
+            .map(|session| (session.id, session.project_id))
+            .collect();
+        let projects: HashSet<ProjectId> = still_rest.iter().filter_map(|it| it.1).collect();
+        for (id, _) in still_rest {
+            self.end_session(id, cx);
         }
         for project in projects {
             self.slots.problems.remove(&project);
