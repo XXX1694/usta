@@ -78,6 +78,7 @@ mod store_weight;
 mod team;
 mod team_bars;
 mod team_faults;
+mod team_joined;
 mod team_kept;
 mod team_scenes;
 mod timeline;

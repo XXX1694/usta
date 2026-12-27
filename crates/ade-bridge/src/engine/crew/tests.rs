@@ -126,3 +126,22 @@ fn a_helper_of_claude_code_itself_is_not_counted() {
     assert!(!crew.left("own"));
     assert_eq!(crew.signature("own").0, SUBAGENT);
 }
+
+#[test]
+fn one_who_comes_back_stands_under_its_launch_unless_this_life_knows_better() {
+    let mut crew = Crew::default();
+    let (before, now) = (EventId::new(), EventId::new());
+    assert_eq!(crew.came_back("a", before, "Explore"), Some(None));
+    assert_eq!(crew.signature("a"), ("Explore", Some(before)));
+    assert!(!crew.is_on_duty("a"));
+
+    crew.meet("b", None);
+    let made_up = crew.signature("b").1;
+    assert_eq!(crew.came_back("b", before, SUBAGENT), Some(made_up));
+    assert_eq!(crew.signature("b").1, Some(before));
+    assert!(!crew.has_a_kind("b"), "the word for anybody is no kind");
+
+    crew.launched("c", now, false);
+    assert_eq!(crew.came_back("c", before, "Explore"), None);
+    assert_eq!(crew.signature("c").1, Some(now));
+}

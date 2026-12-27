@@ -54,7 +54,7 @@ impl PageMark {
 
 const IN_ORDER: &str = "ORDER BY started_at, id";
 const NEWEST_FIRST: &str = "ORDER BY started_at DESC, id DESC";
-const LANDMARK: &str = "kind IN ('prompt', 'subagent', 'letter', 'device_action')";
+pub(super) const LANDMARK: &str = "kind IN ('prompt', 'subagent', 'letter', 'device_action')";
 const OUTPUT: &str = "kind IN ('file_edit', 'gate_check')";
 const BEFORE: &str = "session_id = ?1 AND (started_at, id) < (?2, ?3)";
 

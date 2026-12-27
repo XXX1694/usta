@@ -4,11 +4,16 @@ use chrono::{DateTime, Utc};
 use rusqlite::params;
 
 use super::Store;
+use super::codec::bounded;
 use super::details::row::{self, THAT_RUN_GIT};
+use super::pages::LANDMARK;
 use crate::error::StoreError;
 use crate::ids::{ActivityId, ProjectId, SessionId};
 use crate::made::GitCommand;
+use crate::team::Joined;
 use crate::trace::{TraceEvent, TracePayload};
+
+const MOST_OF_A_CREW: usize = 2_000;
 
 impl Store {
     pub fn upsert_trace_event(&self, event: &TraceEvent) -> Result<(), StoreError> {
@@ -21,6 +26,17 @@ impl Store {
             "WHERE session_id = ?1 ORDER BY started_at, id",
             [session_id.to_string()],
         )
+    }
+
+    pub fn joined(&self, session: SessionId) -> Result<Vec<Joined>, StoreError> {
+        let rest = format!(
+            "WHERE session_id = ?1 AND {LANDMARK} AND kind = 'subagent' \
+             ORDER BY started_at DESC, id DESC LIMIT ?2"
+        );
+        let with = params![session.to_string(), bounded(MOST_OF_A_CREW)];
+        let mut rows = row::legible(&*self.lock()?, &rest, with)?.events;
+        rows.reverse();
+        Ok(Joined::among(&rows))
     }
 
     pub fn last_edits(

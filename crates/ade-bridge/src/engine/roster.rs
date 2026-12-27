@@ -89,6 +89,12 @@ struct Listed {
     rounds: Vec<Round>,
 }
 
+impl Listed {
+    fn is_of_before(&self) -> bool {
+        self.launched_by.is_none() && self.rounds.is_empty()
+    }
+}
+
 #[derive(Debug, Default)]
 pub(super) struct Roster {
     listed: BTreeMap<String, Listed>,
@@ -118,6 +124,18 @@ impl Roster {
 
     pub(super) fn stood_under(&mut self, id: &str, made_up: Option<EventId>) {
         let listed = self.listed(id);
+        listed.under = made_up.or(listed.under);
+    }
+
+    pub(super) fn came_back(&mut self, id: &str, name: Option<&str>, made_up: Option<EventId>) {
+        let earlier = self.listed.iter_mut().filter(|(other, _)| *other != id);
+        for (_, listed) in earlier.filter(|(_, listed)| listed.is_of_before()) {
+            if name.is_some() && listed.name.as_deref() == name {
+                listed.name = None;
+            }
+        }
+        let listed = self.listed(id);
+        listed.name = listed.name.take().or(name.map(str::to_owned));
         listed.under = made_up.or(listed.under);
     }
 
@@ -232,8 +250,12 @@ impl Roster {
         if let Some((id, _)) = self.listed.get_key_value(to) {
             return Some(id);
         }
-        let mut named = self.listed.iter().rev();
-        let named = named.find(|(_, listed)| listed.name.as_deref() == Some(to));
+        let named = || {
+            let all = self.listed.iter().rev();
+            all.filter(|(_, listed)| listed.name.as_deref() == Some(to))
+        };
+        let of_now = named().find(|(_, listed)| !listed.is_of_before());
+        let named = of_now.or_else(|| named().next());
         named.map(|(id, _)| id.as_str())
     }
 
@@ -319,6 +341,27 @@ mod tests {
         roster.launched(A, &Agent::Main, None, Some("toolu_launch"));
         assert!(roster.round(A, Some("toolu_launch")).has_handed_in());
         assert!(!roster.went_on_since(A, Some("toolu_launch")));
+    }
+
+    #[test]
+    fn a_name_of_now_is_found_before_the_same_name_of_an_earlier_life() {
+        const NOW: &str = "a0000000000000000";
+        let mut roster = Roster::default();
+        roster.came_back(A, Some("docs"), None);
+        roster.came_back(B, Some("docs"), None);
+        assert_eq!(
+            roster.found("docs"),
+            Some(B),
+            "the later of two from before"
+        );
+        assert_eq!(roster.name_of(A), None);
+        assert_eq!(roster.found(A), Some(A), "its id still finds it");
+
+        roster.launched(NOW, &Agent::Main, Some("docs"), None);
+        assert_eq!(roster.found("docs"), Some(NOW));
+        roster.came_back(B, Some("docs"), None);
+        assert_eq!(roster.found("docs"), Some(NOW));
+        assert_eq!(roster.name_of(NOW), Some("docs"));
     }
 
     #[test]

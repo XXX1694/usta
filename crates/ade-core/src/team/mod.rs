@@ -1,5 +1,6 @@
 mod acts;
 mod entry;
+mod joined;
 mod member;
 mod moment;
 mod naming;
@@ -15,6 +16,7 @@ use std::sync::Arc;
 use chrono::{DateTime, TimeDelta, Utc};
 
 pub use entry::{Answer, Ask, Back, Edit, Entry, Launch, Report, Step, What};
+pub use joined::Joined;
 pub use member::{Member, Standing};
 pub use moment::{Moment, Part};
 pub use picture::{Picture, Touched};
