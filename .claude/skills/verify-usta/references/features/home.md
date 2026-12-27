@@ -37,3 +37,4 @@ Steps:
 - A digit answers a question and never allows a command. That is meant.
 - A command with `$(…)`, backquotes or `<<` has no `Allow` on Home, it is read in the chat.
 - In a new project Home shows the first three tasks instead of lists, see [first-start](first-start.md).
+- A row that leaves a section folds away over a few frames of the script's clock. A picture taken with no `wait` after the change still shows it whole, with its old words: `wait 400` before judging `Working`.

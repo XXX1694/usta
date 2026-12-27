@@ -39,3 +39,4 @@ Steps:
 
 - A session that works is neither archived nor deleted; the menu does not offer it.
 - The order is held while the pointer moves over the list or `cmd` is down. Move the pointer away before judging it.
+- A `click` in the sidebar leaves the pointer over the list, and the clock of the script stands until a `wait`. A picture taken with no `wait 5300` after such a click shows the held order: a row that already says `Ready` under `Working`. That is the stand, not the list: third walk, pictures 15, 16 and 33.

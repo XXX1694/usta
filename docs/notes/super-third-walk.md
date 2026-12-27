@@ -16,6 +16,7 @@
 - Words changed: `taking::own_commits` (en, ru, kk). Words new: `taking::join`, `taking::both_change` (en, ru, kk). The Kazakh is written by the agent, not read by a speaker: Б-12.
 - Who collides: `Cockpit::who_changes` orders the sessions of a folder by the state of their edit of the file (loose, then committed), then by the time of that edit, then whether the session is at work, then by when it began. `updated_at` is out of it: any news of a session moved it. In one folder the history is one line, so if any edit of the file is outside the other branch, the last one is.
 - Not healed there: when the change that collides is the person's own (no session edited the file after the other branch was cut), the last session that edited the file is still named. Usta does not know which commit belongs to which session.
+- `Working` that holds a ready row (pictures 15, 16, 33 of the walk) is not a defect of the window. The stand took those three pictures with no `wait`, and its clock stands between orders (`offscreen/clock.rs`): the five seconds for which the list keeps its order under the pointer never passed, the dialog of picture 15 is still closing, and on Home the row that had left `Working` had not folded yet. With a clock that goes the list lets go after five seconds (`sidebar_order::a_pointer_left_over_the_list_holds_it_for_five_seconds_only`) and the row says the truth at once (`nothing_changes_its_place_under_the_pointer`). The two feature maps now say how to take such a picture. No code changed for this place.
 
 ## Design
 
