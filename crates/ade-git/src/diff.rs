@@ -21,6 +21,7 @@ pub struct FileDiff {
     pub removed: u32,
     pub binary: bool,
     pub too_large: bool,
+    pub not_here: bool,
     pub stamp: Option<Stamp>,
     pub hunks: Vec<Hunk>,
 }
@@ -50,6 +51,7 @@ pub(crate) enum Side {
     Text(String),
     Binary,
     TooLarge,
+    NotHere,
     Opaque,
 }
 
@@ -185,7 +187,10 @@ pub(crate) fn stored(
     if !mode.is_blob_or_symlink() {
         return Ok(Side::Missing);
     }
-    if repo.find_header(id)?.size() > LARGEST {
+    let Some(header) = repo.try_find_header(id)? else {
+        return Ok(Side::NotHere);
+    };
+    if header.size() > LARGEST {
         return Ok(Side::TooLarge);
     }
     Ok(classify(repo.find_blob(id)?.take_data()))
@@ -208,6 +213,7 @@ pub(crate) fn compared(path: String, kind: ChangeKind, old: &Side, new: &Side) -
         removed: count(&hunks, LineKind::Removed),
         binary: matches!(old, Side::Binary) || matches!(new, Side::Binary),
         too_large: matches!(old, Side::TooLarge) || matches!(new, Side::TooLarge),
+        not_here: matches!(old, Side::NotHere) || matches!(new, Side::NotHere),
         stamp: None,
         hunks,
     }

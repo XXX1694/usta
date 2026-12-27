@@ -73,12 +73,13 @@ fn changed(repo: &gix::Repository, commit: &gix::Commit<'_>) -> Result<Vec<Chang
         None => None,
     };
     let after = commit.tree()?;
-    let options = gix::diff::Options::default().with_rewrites(Some(gix::diff::Rewrites::default()));
-    let mut files: Vec<Changed> = repo
-        .diff_tree_to_tree(before.as_ref(), &after, options)?
-        .into_iter()
-        .filter_map(Changed::of)
-        .collect();
+    let options = gix::diff::Options::default();
+    let with_moves = options.with_rewrites(Some(gix::diff::Rewrites::default()));
+    let found = match repo.diff_tree_to_tree(before.as_ref(), &after, with_moves) {
+        Ok(found) => found,
+        Err(_) => repo.diff_tree_to_tree(before.as_ref(), &after, options)?,
+    };
+    let mut files: Vec<Changed> = found.into_iter().filter_map(Changed::of).collect();
     files.sort_by(|one, other| one.path.cmp(&other.path));
     Ok(files)
 }

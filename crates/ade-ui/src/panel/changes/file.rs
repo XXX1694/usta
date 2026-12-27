@@ -32,6 +32,9 @@ pub(crate) fn story(file: &FileDiff) -> Option<String> {
     if file.too_large {
         return Some(say::panel::over_1_mb_not().to_owned());
     }
+    if file.not_here {
+        return Some(say::panel::not_on_this_mac().to_owned());
+    }
     let empty = file.hunks.is_empty();
     match file.kind {
         ChangeKind::Added | ChangeKind::Untracked if empty => {
@@ -339,35 +342,4 @@ fn undo(
 }
 
 #[cfg(test)]
-mod tests {
-    use ade_git::{DiffLine, LineKind};
-
-    use super::*;
-
-    #[test]
-    fn what_is_not_shown_begins_at_a_line_of_the_new_text() {
-        let line = |kind, old_line, new_line| DiffLine {
-            kind,
-            old_line,
-            new_line,
-            text: String::new(),
-            missing_newline: false,
-        };
-        let lines = vec![
-            line(LineKind::Context, Some(4), Some(4)),
-            line(LineKind::Removed, Some(5), None),
-            line(LineKind::Added, None, Some(5)),
-        ];
-        let hunks = [Hunk {
-            old_start: 4,
-            old_len: 2,
-            new_start: 4,
-            new_len: 2,
-            section: None,
-            lines,
-        }];
-        assert_eq!(first_hidden(&hunks, 0), Some(4));
-        assert_eq!(first_hidden(&hunks, 1), Some(5));
-        assert_eq!(first_hidden(&hunks, 3), None);
-    }
-}
+mod tests;

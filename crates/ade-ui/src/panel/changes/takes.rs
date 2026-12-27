@@ -59,6 +59,7 @@ mod tests {
             removed: 0,
             binary: false,
             too_large: false,
+            not_here: false,
             stamp: None,
             hunks: Vec::new(),
         };

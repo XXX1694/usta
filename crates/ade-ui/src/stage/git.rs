@@ -162,6 +162,7 @@ fn file(change: &FileChange) -> FileDiff {
         removed: change.removed,
         binary: false,
         too_large: false,
+        not_here: false,
         stamp: None,
         hunks,
     }
