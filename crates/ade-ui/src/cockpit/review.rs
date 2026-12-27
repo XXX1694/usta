@@ -282,7 +282,7 @@ impl Cockpit {
                     cx.open_url(url);
                 }
                 if done.undo.is_some() {
-                    self.a_person_reverted(root, cx);
+                    self.a_person_reverted(session, cx);
                 }
                 done.note.map(|text| GitNote {
                     undo: done.undo,
