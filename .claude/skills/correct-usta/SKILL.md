@@ -17,7 +17,9 @@ A class counts when it has happened at least twice: review comments, reverts, `d
 2. **Types.** Make the bad state unrepresentable.
 3. **Automated check.** Clippy lint, workspace test, script in `scripts/check.sh`, or a `feature_map` assertion. The failure message names the fix.
 4. **Test of behaviour.** Prefer observable results. Drop tests that pass when the behaviour is broken.
-5. **Docs or rules last**, only for judgment calls that cannot fail a check. Update the rule → check table in `CLAUDE.md`.
+5. **Docs or rules last**, only for judgment calls that cannot fail a check. Keep them short. Update the rule → check table in `CLAUDE.md`.
+
+After the check lands, remove leftover copies of the old pattern in the same change. Prefer forbidding the technique in the API over a rule that needs subtle understanding.
 
 ## Prove
 

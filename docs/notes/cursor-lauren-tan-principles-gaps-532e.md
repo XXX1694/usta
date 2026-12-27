@@ -1,0 +1,17 @@
+# cursor/lauren-tan-principles-gaps-532e
+
+## Changelog
+
+- Agent playbooks and principles now cover the remaining pstack gaps from after PR #50, including an overnight handoff contract and automated lint checks for comments and crate dependency arrows.
+
+## Progress
+
+- Completed the principles table in `usta-work/references/principles.md` so every pstack principle has a short Usta rule, including Build the Lever, idempotent operations, migrate-then-delete, outcome-oriented execution, redesign from first principles, attack the premise, stronger prototype comparison, reader load, and separate-before-serialize.
+- Added `overnight-usta` with goal, checkable done predicate, isolated worktree, permissions, stop hatch, and a decision-log template plus `scripts/log-decision.sh`.
+- Wired `scripts/no-comments.sh` and `scripts/crate-arrows.sh` into `scripts/check.sh` lint; updated the rule → check table and discoverability in `AGENTS.md` / `CLAUDE.md`.
+- Pointed critical-machine proof at the existing exhaustive gatekeeper tests in `ade-mcp`; no TLA+ or Lean model added (large refactor for little gain on this pass).
+- Did not edit the backlog or product crates beyond scripts and agent docs.
+
+## Design
+
+- No change to the product design system; agent-facing process and lint automation only.

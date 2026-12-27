@@ -10,3 +10,5 @@ build/
 .ade/runtime/
 .claude/settings.local.json
 .ade/design-refs/
+decisions.tsv
+.audit/
