@@ -124,10 +124,25 @@ mod tests {
                 };
                 DetailLine::new(text, tone)
             });
+            let mut lines = lines.to_vec();
+            lines.push(DetailLine::new("@@ edit 2 of 2", LineTone::Quiet));
+            lines.push(DetailLine::new("+/* opened in the first", LineTone::Added));
+            lines.push(DetailLine::new("@@ edit 2 of 2", LineTone::Quiet));
+            lines.push(DetailLine::new("+after_the_break();", LineTone::Added));
+            lines.push(DetailLine::new("@@ -0,0 +1,3 @@", LineTone::Quiet));
+            lines.push(DetailLine::new("+\"\"\"", LineTone::Added));
+            lines.push(DetailLine::new("+text of a new file", LineTone::Added));
             crate::code::code_rows(&lines, Some(Lang::Rust), cx);
             let whole = crate::code::drawn_whole_as("so in a card");
             assert_eq!(whole, [Some(crate::syntax::Token::Comment)]);
             assert_eq!(crate::code::drawn_whole_as("code();"), [None]);
+            assert_eq!(crate::code::drawn_whole_as("after_the_break();"), [None]);
+            crate::code::code_rows(&lines, Some(Lang::Python), cx);
+            let text = crate::code::drawn_whole_as("text of a new file");
+            assert!(
+                text.contains(&Some(crate::syntax::Token::String)),
+                "{text:?}"
+            );
         });
     }
 }
