@@ -88,12 +88,17 @@ impl Sharing {
         self.edits.get(&id).map(|edits| edits.last_turn)
     }
 
-    pub(in crate::cockpit) fn edited(&self, id: SessionId, path: &Path) -> Option<Stands> {
+    pub(in crate::cockpit) fn edited(
+        &self,
+        id: SessionId,
+        path: &Path,
+    ) -> Option<(Stands, DateTime<Utc>)> {
         let edit = self.edits.get(&id)?.files.get(path.to_str()?)?;
-        Some(match edit.has_landed {
+        let stands = match edit.has_landed {
             true => Stands::Landed,
             false => Stands::Loose,
-        })
+        };
+        Some((stands, edit.made_at))
     }
 
     pub(in crate::cockpit) fn has_loose_edits(&self, id: SessionId) -> Option<bool> {

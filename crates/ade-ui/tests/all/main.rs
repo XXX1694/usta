@@ -54,6 +54,7 @@ mod closed;
 mod closing;
 mod cockpit_state;
 mod collisions;
+mod collisions_named;
 mod commit_quick;
 mod commits;
 mod commits_edges;
