@@ -354,17 +354,17 @@ impl Render for CodePage {
                 });
             });
         }
-        if let Some(front) = &front {
-            front.update(cx, |document, cx| {
-                document.shows_where_it_goes(window, cx);
-            });
-        }
         self.finds_in_what_is_shown(cx);
         self.looks_at_what_was_lit(cx);
         self.offering_still_stands(cx);
         let blocks = front
             .as_ref()
             .map(|front| self.places_in(front, window, cx));
+        if let Some(front) = &front {
+            front.update(cx, |document, cx| {
+                document.shows_where_it_goes(window, cx);
+            });
+        }
         let inside = match (&front, blocks) {
             (Some(front), Some(blocks)) => self.shows(front, blocks, cx),
             _ if self.is_hunting() => hunt(self, cx).into_iter().collect(),

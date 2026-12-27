@@ -1,8 +1,8 @@
 use gpui_kit::component::input::RopeExt as _;
-use gpui_kit::{Context, Window};
+use gpui_kit::{Context, Window, px};
 
 use super::Document;
-use super::bringing::{A_THIRD, shows, shows_below};
+use super::bringing::{A_THIRD, shows, shows_below, shows_site};
 use super::folds::opens_around;
 use crate::cockpit::Where;
 use crate::editor::spot::Spot;
@@ -72,14 +72,27 @@ impl Document {
         let (Some(place), Some(field)) = (self.going.shows, self.field().cloned()) else {
             return;
         };
-        if field.read(cx).line_height().is_some() {
-            self.going.shows = None;
-            match self.is_of_a_merge() {
-                true => shows_below(&field, place, A_THIRD, cx),
-                false => shows(&field, place, cx),
-            }
+        let is_ready = {
+            let read = field.read(cx);
+            read.line_height().is_some() && read.input_bounds().size.height > px(0.)
+        };
+        if !is_ready {
+            return cx.on_next_frame(window, |_, _, cx| cx.notify());
+        }
+        self.going.shows = None;
+        let matching = self.sites().and_then(|(_, sites)| {
+            sites
+                .iter()
+                .find(|site| site.place.start == place || site.holds(place))
+                .map(|site| site.place.clone())
+        });
+        if let Some(site_place) = matching {
+            let (anchor, rows) = self.site_span(field.read(cx), &site_place);
+            shows_site(&field, anchor, rows, A_THIRD, cx);
+        } else if self.is_of_a_merge() {
+            shows_below(&field, place, A_THIRD, cx);
         } else {
-            cx.on_next_frame(window, |_, _, cx| cx.notify());
+            shows(&field, place, cx);
         }
     }
 }

@@ -5,7 +5,7 @@ use ade_files::{Overwritten, Span, Spans};
 use gpui_kit::component::input::InputEditsEvent;
 use gpui_kit::{Context, Window};
 
-use super::bringing::{bring, shows};
+use super::bringing::{A_THIRD, bring, shows_site};
 use super::contest::{Kind, Lost, carried};
 use super::{Brought, Document};
 use crate::editor::settle::{Site, Typed};
@@ -192,7 +192,8 @@ impl Document {
         field.update(cx, |field, cx| {
             field.set_selected_range(place.start..place.start, cx);
         });
-        shows(&field, place.start, cx);
+        let (anchor, rows) = self.site_span(field.read(cx), place);
+        shows_site(&field, anchor, rows, A_THIRD, cx);
     }
 
     pub fn unfolds(&mut self, at: usize, cx: &mut Context<Self>) {

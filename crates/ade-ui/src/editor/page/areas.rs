@@ -251,8 +251,8 @@ impl CodePage {
         let document = path.and_then(|path| self.document(&path).cloned());
         let other = match document {
             Some(document) => {
-                document.update(cx, |document, cx| document.shows_where_it_goes(window, cx));
                 let blocks = self.places_in(&document, window, cx);
+                document.update(cx, |document, cx| document.shows_where_it_goes(window, cx));
                 self.shows(&document, blocks, cx)
             }
             None => vec![nothing::nothing(self, cx).into_any_element()],
