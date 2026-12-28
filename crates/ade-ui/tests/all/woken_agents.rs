@@ -7,6 +7,7 @@ use ade_core::{
     BusEvent, BusQueue, EventId, SessionId, Stage, Store, TaskSession, ToolStatus, TraceEvent,
     TraceKind, TracePayload,
 };
+use ade_ui::hearing::{self, Ear, Heard, Hears};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use serde_json::{Value, json};
 
@@ -52,15 +53,18 @@ fn hears(home: &Path, session: SessionId, event: &str, mut body: Value) {
     assert!(hook.wait().unwrap().success());
 }
 
+fn steps_of(stand: &Stand) -> BusQueue {
+    stand.bus.queue(|event| match event {
+        BusEvent::Trace(row) => row.summary.contains("make build"),
+        _ => false,
+    })
+}
+
 fn listens(stand: &Stand) -> (Bridge, BusQueue) {
     let home = stand.folder.path();
     let started = Bridge::start_with(home, stand.bus.clone(), "/bin/sh");
     let bridge = stand.runtime.block_on(started).unwrap();
-    let steps = stand.bus.queue(|event| match event {
-        BusEvent::Trace(row) => row.summary.contains("make build"),
-        _ => false,
-    });
-    (bridge, steps)
+    (bridge, steps_of(stand))
 }
 
 fn the_woken_one_builds(
@@ -120,6 +124,24 @@ fn agents_that_are_heard_after_the_history_opened_recall_it_too(cx: &mut TestApp
     stand
         .cockpit
         .update(cx, |cockpit, _| cockpit.agents_recall(recalls));
+
+    let under = the_woken_one_builds(&stand, session, steps, cx);
+    assert_eq!(under, Some(launch));
+}
+
+#[gpui_kit::test]
+fn the_bridge_the_window_settles_is_given_its_history(cx: &mut TestAppContext) {
+    let (stand, cx) = stand(cx);
+    let (session, launch) = left_by_the_last_usta(&stand.file());
+    let home = stand.folder.path().to_path_buf();
+    let ear = Ear::new(stand.runtime.handle(), stand.bus.clone(), home.clone());
+    let (steps, heard) = (steps_of(&stand), Heard::default());
+    let bridge = stand.runtime.block_on(ear.listen());
+    cx.update(|_, cx| hearing::settle(&stand.cockpit, bridge.map(Hears::from), ear, &heard, cx));
+    let endpoint = Forwarder::at(&home).endpoint;
+    wait_until(cx, "the agents to be let in", |_| endpoint.exists());
+
+    stand.opens(cx);
 
     let under = the_woken_one_builds(&stand, session, steps, cx);
     assert_eq!(under, Some(launch));
