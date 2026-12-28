@@ -66,6 +66,19 @@ Proven by reading Apple's sources (xnu 10.9 to 26.5, `powerd` main): the number 
 
 Only a real MacBook shows: whether macOS 26.6 (its kernel source is not published) takes the request and then stays awake with the lid closed; whether asking again four times a minute is often enough against `powerd`; what the panel, the network and the fans do; how warm it gets; whether `CGGetOnlineDisplayList` in the host, a process without a window, sees an external display.
 
+### The owner's recipe, walked on paper against the code
+
+Nobody may play it but the owner, so each step was checked against what the code does:
+
+- **The trial copy.** `ade-ui --data /tmp/usta-lid/usta.db <folder>` keeps its settings in `/tmp/usta-lid/settings.json` (`Launch::prefs_file`), starts `usta-host` from beside itself (`terminals/host.rs` `program`) as `usta-host run --data /tmp/usta-lid --store … --journal /tmp/usta-lid/usta-logs` (`ade-host/src/start.rs`), and the worker is `usta-host work --data /tmp/usta-lid …` (`main.rs`). The installed Usta has another data folder and another host.
+- **Step 2.** A task with an hour within six hours makes the queue need the Mac "only when plugged" (`queue/need.rs`), the keeper stays awake on power (`awake.rs`), the switch came from the window's outfit (`queue/begin.rs` `wears`), so the keeper asks for the lid and the journal gets `a closed lid brings no sleep while agents work` (`awake/lid.rs` `notes`).
+- **Step 4.** Off the charger the lid's own reading of the power says no within a quarter of a minute (`ASKS_FOR_THE_LID_ANEW_EVERY`), the lid is given back; on the charger again it is asked for again.
+- **Step 5.** After ⌘Q the host stays, because a waiting task is work (`queue/round.rs`). `kill -9` of the worker: its parent gives the lid back (`parent.rs`, `watches_the_lid`), raises a worker, and that worker holds nothing because no window has spoken to it (`queue/lid.rs`).
+- **Step 6.** `usta-host stop --data <folder>` is the third form of `usta-host` (`main.rs`).
+- **If it is stuck.** A sleep and a wake make `powerd` write its own answer (`pmconfigd` on `kIOMessageSystemWillPowerOn`, seen in the log of the dev Mac at 18:56:40); a restart starts the mask at 0.
+
+What the paper cannot say is in "What only a real lid shows".
+
 ### Decisions taken alone
 
 - Selector 12 in place of `pmset disablesleep`: see the end of step 1.

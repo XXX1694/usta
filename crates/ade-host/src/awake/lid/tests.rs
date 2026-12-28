@@ -97,7 +97,11 @@ fn the_lid_is_held_only_when_it_is_wanted_alone_at_the_wall_and_cool() {
     let power = LidGuard::Power;
     let cases: [(bool, Change, LidHold); 9] = [
         (false, |_| {}, LidHold::Rests),
-        (false, |told| told.mac.is_plugged = Some(false), LidHold::Rests),
+        (
+            false,
+            |told| told.mac.is_plugged = Some(false),
+            LidHold::Rests,
+        ),
         (true, |_| {}, LidHold::Holds),
         (
             true,
@@ -167,7 +171,10 @@ fn each_way_of_ending_gives_the_lid_back() {
             assert_eq!(keeper.looks(true), LidHold::Unread(LidGuard::Heat));
         }),
         ("the host leaves", |lid, keeper| {
-            drop(std::mem::replace(keeper, lid.kept_in(Path::new("/nowhere"))));
+            drop(std::mem::replace(
+                keeper,
+                lid.kept_in(Path::new("/nowhere")),
+            ));
         }),
     ];
     for (what, ends) in ends {
@@ -245,7 +252,11 @@ fn a_mac_that_refuses_is_told_so_and_nothing_is_left_behind() {
     assert!(!is_marked(folder.path()));
     assert_eq!(keeper.looks(false), LidHold::Rests);
     drop(keeper);
-    assert_eq!(lid.heard(), [false], "what was never taken is not given back");
+    assert_eq!(
+        lid.heard(),
+        [false],
+        "what was never taken is not given back"
+    );
 }
 
 #[test]
@@ -258,7 +269,10 @@ fn a_lid_macos_does_not_take_back_keeps_its_mark_and_is_given_back_again() {
     assert_eq!(keeper.looks(false), LidHold::NotGivenBack);
     assert_eq!(lid.was_asked(), 3, "asked for once, given back twice");
     assert!(lid.brings_no_sleep());
-    assert!(is_marked(folder.path()), "somebody still has to give it back");
+    assert!(
+        is_marked(folder.path()),
+        "somebody still has to give it back"
+    );
 
     let mut watcher = lid.clone();
     let given = gives_the_lid_back(folder.path(), &mut watcher);

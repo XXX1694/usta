@@ -28,7 +28,9 @@ fn reaches(text: &str) -> Vec<String> {
         _ => begins(word, &OF_THE_MAC) && !BUT.contains(&word.as_str()),
     };
     let mut found: Vec<String> = words.iter().filter(of_the_mac).cloned().collect();
-    let names_all = OF_USTA.iter().all(|stem| words.iter().any(|word| word.starts_with(stem)));
+    let names_all = OF_USTA
+        .iter()
+        .all(|stem| words.iter().any(|word| word.starts_with(stem)));
     if names_all {
         found.push(OF_USTA.join(" and "));
     }

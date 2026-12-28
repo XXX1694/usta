@@ -25,6 +25,10 @@ impl Lid for NoLid {
     }
 }
 
+fn is_hot(heat: Option<u64>) -> Option<bool> {
+    heat.map(|heat| heat >= kernel::HEAVY)
+}
+
 impl Lid for MacLid {
     fn has_a_lid(&self) -> bool {
         kernel::has_a_lid()
@@ -34,7 +38,7 @@ impl Lid for MacLid {
         MacNow {
             has_another_display: kernel::has_another_display(),
             is_plugged: kernel::is_plugged(),
-            is_hot: kernel::heat().map(|heat| heat >= kernel::HEAVY),
+            is_hot: is_hot(kernel::heat()),
         }
     }
 
@@ -241,5 +245,21 @@ mod tests {
         assert_eq!(first.has_another_display, second.has_another_display);
         assert_eq!(lid.has_a_lid(), lid.has_a_lid());
         assert!(kernel::Door::opens().is_some());
+    }
+}
+
+#[cfg(test)]
+mod unread {
+    use super::*;
+
+    #[test]
+    fn a_heat_that_cannot_be_read_is_not_called_cool_and_no_lid_reads_nothing() {
+        assert_eq!(is_hot(None), None);
+        assert_eq!([0, 1].map(|heat| is_hot(Some(heat))), [Some(false); 2]);
+        assert_eq!([2, 3, 4].map(|heat| is_hot(Some(heat))), [Some(true); 3]);
+        let nobody = NoLid.mac();
+        let read = [nobody.has_another_display, nobody.is_plugged, nobody.is_hot];
+        assert_eq!(read, [None; 3]);
+        assert!(!NoLid.has_a_lid());
     }
 }

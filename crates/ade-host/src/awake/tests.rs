@@ -254,7 +254,10 @@ async fn a_held_lid_is_asked_for_anew_four_times_a_minute() {
     assert!(at_first >= 1);
     lid.is(|told| told.brings_no_sleep = false);
     passes(16).await;
-    assert!(lid.brings_no_sleep(), "macOS took it back and was asked again");
+    assert!(
+        lid.brings_no_sleep(),
+        "macOS took it back and was asked again"
+    );
     passes(45).await;
     let asked = lid.was_asked() - at_first;
     assert!((4..=5).contains(&asked), "asked {asked} times in a minute");
@@ -280,7 +283,10 @@ async fn power_heat_a_display_and_a_low_battery_leave_the_lid_to_macos_within_a_
         LidHold::HeldBack(LidGuard::Power)
     );
     assert_eq!(lid.heard(), [false, true]);
-    assert!(stand.is_held(), "on battery the agents go on with the lid open");
+    assert!(
+        stand.is_held(),
+        "on battery the agents go on with the lid open"
+    );
 
     lid.is(|told| told.mac.is_plugged = Some(true));
     passes(16).await;

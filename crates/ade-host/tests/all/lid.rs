@@ -87,7 +87,10 @@ async fn a_host_that_leaves_gives_the_lid_back_and_a_new_one_obeys_a_window_not_
     the_queue_says(&mut yard.window, "the pause", |rules| rules.paused).await;
     assert_eq!(heard(&lid), Vec::<bool>::new(), "nobody works yet");
     somebody_works(&mut yard.window, 1).await;
-    the_queue_says(&mut yard.window, "the lid", |rules| rules.lid == LidHold::Holds).await;
+    the_queue_says(&mut yard.window, "the lid", |rules| {
+        rules.lid == LidHold::Holds
+    })
+    .await;
 
     let Yard { house, window, .. } = yard;
     drop(window);
@@ -100,7 +103,10 @@ async fn a_host_that_leaves_gives_the_lid_back_and_a_new_one_obeys_a_window_not_
 
     let house = House::keeping(folder).await;
     let kept = fs::read_to_string(house.place.folder.join("queue.json")).unwrap();
-    assert!(kept.contains("\"lid_closed\":true"), "the file says on: {kept}");
+    assert!(
+        kept.contains("\"lid_closed\":true"),
+        "the file says on: {kept}"
+    );
     let mut window = house.lets_in(WindowId::new()).await;
     let mut ledger = window.welcome.ledger.clone();
     while ledger != LedgerIs::Open {
@@ -188,7 +194,11 @@ async fn whoever_watches_a_worker_gives_the_lid_back_when_it_was_killed() {
     let watched = watches_beside(Path::new("/bin/sh"), &words, || {}, sees).await;
     assert_eq!(watched.unwrap(), Watched::LeftInOrder);
     let ended = beside.was_given(Worker::Ended);
-    assert_eq!(ended, [Given::Back, Given::NothingWasHeld], "the kill, the end");
+    assert_eq!(
+        ended,
+        [Given::Back, Given::NothingWasHeld],
+        "the kill, the end"
+    );
     assert_eq!(heard(&beside.lid), [true]);
     assert!(!beside.is_marked());
 }
@@ -215,12 +225,17 @@ async fn a_watcher_that_is_told_to_stop_gives_the_lid_back_after_its_worker() {
     let (stands, stood) = tokio::sync::oneshot::channel();
     let own = Arc::clone(&beside);
     let watches = tokio::spawn(async move {
-        let is_ready = || drop(stands.send(()));
+        let is_ready = || {
+            let _ = stands.send(());
+        };
         let sees = |worker| own.sees(worker);
         watches_beside(Path::new("/bin/sh"), &words, is_ready, sees).await
     });
     stood.await.unwrap();
-    assert!(beside.was_given(Worker::Ended).is_empty(), "the worker lives");
+    assert!(
+        beside.was_given(Worker::Ended).is_empty(),
+        "the worker lives"
+    );
     assert_eq!(unsafe { libc::kill(libc::getpid(), libc::SIGHUP) }, 0);
     let watched = tokio::time::timeout(PATIENCE, watches).await;
     assert_eq!(watched.unwrap().unwrap().unwrap(), Watched::LeftInOrder);
@@ -246,9 +261,10 @@ async fn the_watcher_looks_every_minute_and_gives_back_a_lid_that_gave_no_sign_f
 }
 
 const SWITCH: &str = "lid_closed";
-const KNOW_THE_SWITCH: [&str; 9] = [
+const KNOW_THE_SWITCH: [&str; 10] = [
     "ade-core/src/prefs.rs",
     "ade-host/src/awake.rs",
+    "ade-host/src/queue/begin.rs",
     "ade-host/src/queue/lid.rs",
     "ade-host/src/queue/mod.rs",
     "ade-host/src/serve.rs",
