@@ -44,6 +44,7 @@ pub use lock::{Lock, Raises, claim, claim_or_find, holder, is_held, raises};
 pub use place::Place;
 pub use processes::program_of_the_host;
 pub use queue::{Probe, Room};
-pub use serve::{BUILD, Mac, run, run_feeling};
+pub use serve::{BUILD, run, run_feeling};
+pub use servers::Mac;
 pub use start::{READY, StartError, enter, reach};
 pub use stop::{StopError, Stopped, stop, stop_for_the_person};

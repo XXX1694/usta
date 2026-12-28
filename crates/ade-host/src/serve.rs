@@ -7,7 +7,6 @@ use std::time::Duration;
 
 use ade_bridge::Bridge;
 use ade_core::EventBus;
-use ade_forge::Doors;
 use ade_project::Approvals;
 use tokio::io::{AsyncWriteExt as _, BufReader};
 use tokio::net::UnixStream;
@@ -28,9 +27,9 @@ use crate::lock::Lock;
 use crate::outbox::{Next, Outbox};
 use crate::phone::Phone;
 use crate::place::Place;
-use crate::queue::{Grounds, Probe, Room};
+use crate::queue::Grounds;
 use crate::seats::Seats;
-use crate::servers::on_this_mac;
+use crate::servers::Mac;
 use crate::stop::end_all;
 use crate::tools::FarTools;
 use crate::windows::Windows;
@@ -52,22 +51,6 @@ struct Host {
     everyone: watch::Sender<Option<(Leaves, usize)>>,
     fell: Option<Fell>,
     guests: Option<Arc<Guests>>,
-}
-
-pub struct Mac {
-    pub feels: Probe,
-    pub doors: Arc<dyn Doors>,
-    pub room: Room,
-}
-
-impl Mac {
-    fn itself() -> Self {
-        Self {
-            feels: Arc::new(ade_bridge::reaches_claude),
-            doors: on_this_mac(),
-            room: Arc::new(ade_core::disk::free_space),
-        }
-    }
 }
 
 pub async fn run(
