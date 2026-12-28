@@ -70,6 +70,8 @@ pub fn home_grant(id: SessionId, answer: &str) -> ElementId {
     scoped("home-grant", format!("{id}-{answer}"))
 }
 
+pub const SIGN_COMES: &str = "sign-comes";
+
 pub fn said_now(place: &'static str, id: SessionId) -> ElementId {
     scoped("said-now", format!("{place}-{id}"))
 }

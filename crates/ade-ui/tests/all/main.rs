@@ -119,6 +119,7 @@ mod files_care;
 mod files_place;
 mod files_tree;
 mod finder;
+mod finishing;
 mod first_chat;
 mod first_day;
 mod first_run;

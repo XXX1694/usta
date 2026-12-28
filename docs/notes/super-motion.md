@@ -9,6 +9,7 @@ Motion that is true whichever of the three looks is chosen: no colour, layout, t
 - A row answers the press, not only the pointer: in the list of sessions, in the lists of the sidebar, on Home and in the tree of commits it stands on a brighter ground from the frame the button goes down until it is let go. Before, a row showed nothing between the press and what the click opened.
 - The fill under the pointer no longer jumps when the pointer turns back half way: it goes on from where it is, in both directions.
 - The command palette no longer slides down from the top edge of the window. From the keyboard (`cmd-k`, `cmd-p`, `Escape`, `Enter`) it is there and gone in one frame. Opened with a click on Search it fades in over 160 ms and settles from just above its place, and a click beside it lets it go the same way.
+- When a turn ends, the tick of the ready session comes: it fades in and grows from a little smaller over a quarter of a second, in the list and on Home, while its words turn beside it. Before, the working sign was replaced by the tick in one frame, and nothing in the lists marked the moment.
 
 ## Progress
 
@@ -53,6 +54,7 @@ Where a state changed with no motion though the eye follows it:
 - **The pointer.** `motion/hover.rs`: the fill keeps the share it had reached when the pointer turns (`Hover::from`). Before, leaving at a third of the way showed the whole fill for a frame and then faded, and coming back fell to nothing first. Length and curve are as they were, `FAST` 120 ms on the cubic ease-out: in its first frame, 16 ms after the pointer came, a third of the fill is there.
 - Buttons were not changed: the kit switches their hover and pressed grounds in one frame, which is under 100 ms already, and the rule "buttons never move" stands until a look is chosen. The 29 rows that take a plain `.hover` of the kit (files, the team, the board, slash commands) have no pressed ground yet.
 - **The palette.** It was the kit's default entrance, 250 ms from the top edge with a curve of the kit, both ways, also after `cmd-k`. What is called from the keyboard a hundred times a day must not move, so the entrance is chosen in every frame by the last input (`comes_as` in `command_palette/mod.rs`): a key gives `DialogEntrance::None`, the pointer `FadeSlide`, which takes `theme.motion.duration_normal` (`BASE` 160 ms), the kit's `easing_enter` and its short distance of 4 px. Because the kit asks the builder each frame, a palette opened with the pointer and closed with `Enter` is gone at once, and typing while it still comes completes it. The six other dialogs without an entrance of their own (the large picture, the large drawing, the errands) keep the kit's slide: not part of this task.
+- **A turn that ends.** The row already travelled to its group in the list (spring, `OPENS`), and its words now turn softly (above). What was missing was the sign. `signal/closing.rs` knew one turn, to "needs you" (a ring that closes); it now knows a second, to `Ready`: the tick comes over the same `TURN` 240 ms on the cubic ease-out, its ink from nothing and its size from `SIGN_COMES_FROM` 0.6, never from a point. An icon of the kit is an SVG, the one kind of element GPUI can scale, so this is as is. Only a session seen at work before gets it; one found ready is simply ready, a shell keeps its own sign, and `Answered`, `Stopped` and `Failed` are still cut. On Home the row still leaves its section empty and opens anew under `Ready`: the place of a row there includes its section, and letting it travel is a change of `home/sections.rs` and `flow.rs` that did not fit this night.
 - Not done here: the line of a team, the row of a helper and the palette still cut their words.
 
 ### Cost of a frame
@@ -61,13 +63,15 @@ Where a state changed with no motion though the eye follows it:
 - A tab of the panel: the whole panel is drawn again for at most eleven frames after a click, as before; nothing is added to a frame. Before, a second click asked for eleven more from the start.
 - A press: the window is drawn once on the press and once on the release, which the kit does for every pressed style. The fill under the pointer costs what it did.
 - The palette: nothing for a key; for the pointer the window is drawn for about ten frames, fewer than the fifteen of the slide.
+- The tick: one icon is drawn again for fifteen frames in the row that owns it, once per turn.
 
 ## Design
 
-- `tokens::motion::NOW_GOES` 90 ms, `NOW_COMES` 200 ms, `NOW_STOOD` 400 ms.
+- `tokens::motion::NOW_GOES` 90 ms, `NOW_COMES` 200 ms, `NOW_STOOD` 400 ms, `SIGN_COMES_FROM` 0.6. No other number is new: the panel uses `WORDS_COME` and `space::S2`, the tick `TURN`, the palette the kit's `duration_normal`, which `look/kit.rs` sets to `BASE`.
 - **Words that replace words on their place** take `motion::said_anew(id, text, draw)`: the old ones leave upwards, the new ones come from below, both by `space::S1`. `draw` is called for each of them and is told which one it draws (`Words::Stand`, `Words::Leave`), so that only the standing words are told to the tests. A line that already has the one tick says `.on_the_beat()`; a line that is only as wide as its words says `.hugging_its_words()`.
 - **A page among pages that stand side by side** (the tabs of the panel) comes from the side it stands on, `space::S2`, over `WORDS_COME`; from the keyboard it does not move. `panel::turn::Turned` holds it.
 - **A row that can be pressed shows the press**, at once and without a fade, on `fill::pressed`. `surface::pointed_row` does it; a row whose inside prevents the default of a press takes `motion::pressing`.
 - **A fill that turns back goes on from where it is.** `motion::hover_fill` holds it; a view never writes this itself.
+- **A sign that says "it is done" comes, it is not swapped in.** `signal::Flag` knows which turns are shown: to waiting (the ring closes) and to ready (the tick grows from `SIGN_COMES_FROM`), both over `TURN`.
 - **What a key calls does not move.** The palette and a tab of the panel ask `window.last_input_was_keyboard()`; the pointer gets the short motion.
 - This replaces rule 5 of Motion ("the old ones are cut in the same frame") for a line that says what is done now. Words that open with their frame keep rule 1.

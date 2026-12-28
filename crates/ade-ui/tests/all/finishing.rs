@@ -1,0 +1,87 @@
+use std::sync::Arc;
+
+use ade_core::{AgentStatus, BusEvent, DiffStat, TaskSession};
+use ade_ui::{Shell, ids, prefs};
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+
+use crate::support::wakeups::pass;
+use crate::support::{feed, frame, open, project, session};
+
+const SETTLED: usize = 60;
+const UNTIL_IT_IS_PROVEN_OR_NOT: usize = 240;
+const A_TURN_OF_THE_SIGN: std::ops::RangeInclusive<usize> = 12..=15;
+
+struct Desk<'a> {
+    shell: Entity<Shell>,
+    busy: TaskSession,
+    cx: &'a mut VisualTestContext,
+}
+
+fn desk(status: AgentStatus, cx: &mut TestAppContext) -> Desk<'_> {
+    let (shell, cx) = open(cx, None);
+    let harbor = project("harbor_app");
+    let busy = session(&harbor, "Biometric unlock", status);
+    let events = vec![
+        BusEvent::Project(Arc::new(harbor)),
+        BusEvent::Session(Arc::new(busy.clone())),
+    ];
+    feed(&shell, cx, events);
+    pass(SETTLED, cx);
+    Desk { shell, busy, cx }
+}
+
+impl Desk<'_> {
+    fn ends_its_turn(&mut self) {
+        self.busy.agent_status = AgentStatus::ReadyForReview;
+        self.busy.diff = DiffStat {
+            added: 12,
+            removed: 3,
+            files: 1,
+        };
+        self.busy.touch();
+        let told = BusEvent::Session(Arc::new(self.busy.clone()));
+        feed(&self.shell, self.cx, vec![told]);
+    }
+
+    fn ticks_on_their_way(&mut self) -> usize {
+        self.cx
+            .update(|window, _| window.find_all(ids::SIGN_COMES).len())
+    }
+
+    fn frames_with_a_tick_coming(&mut self) -> usize {
+        let mut frames = 0;
+        for _ in 0..UNTIL_IT_IS_PROVEN_OR_NOT {
+            frames += usize::from(self.ticks_on_their_way() > 0);
+            pass(1, self.cx);
+        }
+        frames
+    }
+}
+
+#[gpui_kit::test]
+fn the_tick_of_a_turn_that_ended_comes_and_then_stands(cx: &mut TestAppContext) {
+    let mut desk = desk(AgentStatus::Working, cx);
+    assert_eq!(desk.ticks_on_their_way(), 0);
+    desk.ends_its_turn();
+    let came = desk.frames_with_a_tick_coming();
+    assert!(A_TURN_OF_THE_SIGN.contains(&came), "{came} frames");
+    assert_eq!(desk.ticks_on_their_way(), 0, "it stands");
+    assert_eq!(pass(SETTLED, desk.cx), 0, "and nothing moves any more");
+}
+
+#[gpui_kit::test]
+fn a_session_found_ready_shows_its_tick_at_once(cx: &mut TestAppContext) {
+    let mut desk = desk(AgentStatus::ReadyForReview, cx);
+    assert_eq!(desk.frames_with_a_tick_coming(), 0);
+}
+
+#[gpui_kit::test]
+fn with_reduced_motion_the_tick_is_simply_there(cx: &mut TestAppContext) {
+    let mut desk = desk(AgentStatus::Working, cx);
+    desk.cx
+        .update(|_, cx| prefs::change(cx, |prefs| prefs.reduce_motion = Some(true)));
+    frame(desk.cx);
+    desk.ends_its_turn();
+    assert_eq!(desk.frames_with_a_tick_coming(), 0);
+}
