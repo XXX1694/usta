@@ -15,7 +15,7 @@ use gpui_kit::Context;
 use super::{Cockpit, GitView};
 use crate::crew::capitalized;
 use crate::fault::{Fault, about_neighbour};
-use edits::Edits;
+use edits::{Edits, Looked};
 
 const AT_ONCE: Duration = Duration::from_secs(5);
 const STAYS: Duration = Duration::from_secs(3);
@@ -200,12 +200,18 @@ impl Cockpit {
     }
 
     fn git_shows_it_changed(&self, id: SessionId, path: &str) -> bool {
-        let view = self.state.session(id).and_then(|known| self.git_of(known));
-        let shows = |view: &Arc<GitView>| {
-            let mut files = view.files.iter();
-            files.any(|file| Path::new(path).ends_with(&file.path))
-        };
-        view.is_some_and(shows)
+        let known = self.state.session(id);
+        let seen = known.and_then(|known| Some((&known.project_root, self.git_of(known)?)));
+        seen.is_some_and(|(root, view)| {
+            let dirty: Vec<&str> = view.files.iter().map(|file| file.path.as_str()).collect();
+            let looked = Looked {
+                roots: [root, &view.snapshot.root],
+                dirty: &dirty,
+                committed: None,
+                at_work: &[],
+            };
+            looked.shows(path)
+        })
     }
 
     fn name_of(&self, touch: &Touch) -> Option<String> {
@@ -289,8 +295,13 @@ impl Cockpit {
         let at_work: Vec<SessionId> = at_work.map(|session| session.id).collect();
         let here: Vec<SessionId> = here.iter().map(|session| session.id).collect();
         let dirty: Vec<&str> = view.files.iter().map(|file| file.path.as_str()).collect();
-        let committed = view.snapshot.committed_at;
-        self.sharing.land(&here, &at_work, committed, &dirty);
+        let looked = Looked {
+            roots: [root, &view.snapshot.root],
+            dirty: &dirty,
+            committed: view.snapshot.committed_at,
+            at_work: &at_work,
+        };
+        self.sharing.land(&here, looked);
     }
 
     pub(crate) fn has_loose_work(&self, session: &TaskSession) -> Option<bool> {

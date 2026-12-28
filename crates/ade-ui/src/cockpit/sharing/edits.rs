@@ -19,10 +19,20 @@ struct Edit {
 }
 
 #[derive(Clone, Copy)]
-struct Seen<'a> {
-    committed: i64,
-    dirty: &'a [&'a str],
-    at_work: &'a [SessionId],
+pub(in crate::cockpit) struct Looked<'a> {
+    pub(in crate::cockpit) roots: [&'a Path; 2],
+    pub(in crate::cockpit) dirty: &'a [&'a str],
+    pub(in crate::cockpit) committed: Option<i64>,
+    pub(in crate::cockpit) at_work: &'a [SessionId],
+}
+
+impl Looked<'_> {
+    pub(in crate::cockpit) fn shows(&self, edited: &str) -> bool {
+        let edited = Path::new(edited);
+        let inside = |root: &&Path| edited.strip_prefix(root).ok();
+        let inside = self.roots.iter().find_map(inside).unwrap_or(edited);
+        self.dirty.iter().any(|file| inside == Path::new(file))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -151,27 +161,8 @@ impl Sharing {
         })
     }
 
-    pub(super) fn land(
-        &mut self,
-        here: &[SessionId],
-        at_work: &[SessionId],
-        committed: Option<i64>,
-        dirty: &[&str],
-    ) {
-        let seen = Seen {
-            committed: committed.unwrap_or(i64::MIN),
-            dirty,
-            at_work,
-        };
-        self.lands(here, seen);
-    }
-
-    fn lands(&mut self, here: &[SessionId], seen: Seen<'_>) {
-        let Seen {
-            committed,
-            dirty,
-            at_work,
-        } = seen;
+    pub(super) fn land(&mut self, here: &[SessionId], looked: Looked<'_>) {
+        let committed = looked.committed.unwrap_or(i64::MIN);
         let mut last: HashMap<String, DateTime<Utc>> = HashMap::new();
         let known = here.iter().filter_map(|id| self.edits.get(id));
         for (path, edit) in known.flat_map(|edits| &edits.files) {
@@ -182,9 +173,9 @@ impl Sharing {
         for id in here {
             let edits = self.edits.get_mut(id);
             for (path, edit) in edits.into_iter().flat_map(|edits| &mut edits.files) {
-                let is_dirty = dirty.iter().any(|file| Path::new(path).ends_with(file));
+                let is_dirty = looked.shows(path);
                 let last = last.get(path).copied().unwrap_or(edit.made_at);
-                let rests = !at_work.contains(id);
+                let rests = !looked.at_work.contains(id);
                 if edit.has_turned((is_dirty, rests), committed, last) {
                     turned.push(*id);
                 }
@@ -201,6 +192,7 @@ impl Sharing {
 mod tests {
     use super::*;
 
+    const ROOT: &str = "/work/harbor";
     const FILE: &str = "/work/harbor/src/menu.js";
 
     fn at(seconds: i64) -> DateTime<Utc> {
@@ -208,8 +200,28 @@ mod tests {
     }
 
     impl Sharing {
+        fn looks(&mut self, (here, at_work): (&[SessionId], &[SessionId]), dirty: &[&str]) {
+            self.looks_after(here, at_work, 0, dirty);
+        }
+
+        fn looks_after(
+            &mut self,
+            here: &[SessionId],
+            at_work: &[SessionId],
+            committed: i64,
+            dirty: &[&str],
+        ) {
+            let looked = Looked {
+                roots: [Path::new(ROOT); 2],
+                dirty,
+                committed: Some(at(committed).timestamp()),
+                at_work,
+            };
+            self.land(here, looked);
+        }
+
         fn sees(&mut self, here: &[SessionId], committed: i64, dirty: &[&str]) {
-            self.land(here, &[], Some(at(committed).timestamp()), dirty);
+            self.looks_after(here, &[], committed, dirty);
         }
     }
 
@@ -285,17 +297,12 @@ mod tests {
             sharing.note_an_edit(id, FILE, at(10));
             assert!(!sharing.took_every_edit_back(id), "it is there");
         }
-        let committed = Some(at(0).timestamp());
-        sharing.land(
-            &[undone, put_aside],
-            &[put_aside],
-            committed,
-            &["src/menu.js"],
-        );
-        sharing.land(&[hidden], &[], committed, &[]);
+        let (both, alone) = ([undone, put_aside], [put_aside]);
+        sharing.looks((&both, &alone), &["src/menu.js"]);
+        sharing.looks((&[hidden], &[]), &[]);
         time::hold(at(60));
-        sharing.land(&[hidden], &[], committed, &[]);
-        sharing.land(&[undone, put_aside], &[put_aside], committed, &[]);
+        sharing.looks((&[hidden], &[]), &[]);
+        sharing.looks((&both, &alone), &[]);
         assert!(sharing.took_every_edit_back(undone));
         assert!(
             !sharing.took_every_edit_back(hidden),
@@ -307,8 +314,29 @@ mod tests {
         );
 
         time::hold(at(70));
-        sharing.land(&[undone], &[], committed, &["src/menu.js"]);
+        sharing.looks((&[undone], &[]), &["src/menu.js"]);
         assert!(!sharing.took_every_edit_back(undone), "it is back");
+    }
+
+    #[test]
+    fn a_file_is_the_one_git_shows_only_by_its_whole_path() {
+        let looked = Looked {
+            roots: [Path::new(ROOT), Path::new("/real/harbor")],
+            dirty: &["src/menu.js"],
+            committed: None,
+            at_work: &[],
+        };
+        for shown in [FILE, "/real/harbor/src/menu.js", "src/menu.js"] {
+            assert!(looked.shows(shown), "{shown}");
+        }
+        for another in [
+            "/work/harbor/cache/src/menu.js",
+            "/work/another/src/menu.js",
+            "cache/src/menu.js",
+            "/work/harbor/src/menu.json",
+        ] {
+            assert!(!looked.shows(another), "{another}");
+        }
     }
 
     #[test]

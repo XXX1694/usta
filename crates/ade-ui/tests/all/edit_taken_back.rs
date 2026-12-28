@@ -105,3 +105,62 @@ fn an_edit_of_a_file_that_git_does_not_show_is_not_taken_for_undone(cx: &mut Tes
     assert!(root.join(".env.local").exists());
     assert!(!row_says(&mut desk, &without, "no files changed"));
 }
+
+fn edited_ten_seconds_ago(of: &TaskSession, file: &str) -> BusEvent {
+    let BusEvent::Trace(edit) = edit(of, &of.project_root.join(file)) else {
+        panic!("an edit is a trace");
+    };
+    let mut edit = (*edit).clone();
+    edit.started_at -= TimeDelta::seconds(10);
+    edit.finished_at = Some(edit.started_at);
+    BusEvent::Trace(Arc::new(edit))
+}
+
+#[gpui_kit::test]
+fn a_hidden_file_of_the_same_name_deeper_is_not_the_file_git_shows(cx: &mut TestAppContext) {
+    let hidden = "cache/src/menu.js";
+    let repo = Repo::new();
+    repo.write(".gitignore", "cache/\n");
+    repo.write(MENU, "tea: 700\n");
+    commit_all_at(&repo.root, "menu", LONG_AGO);
+    let project = Project::new("harbor", &repo.root);
+    let cappuccino = session(&project, "Cappuccino", AgentStatus::ReadyForReview);
+    let root = cappuccino.project_root.clone();
+    let mut desk = stand(project, vec![cappuccino.clone()], Some(repo), cx);
+    write(&root, MENU, "tea: 700\ncappuccino: 1100\n");
+    write(&root, hidden, "cappuccino: 1100\n");
+    let (cockpit, known) = (desk.cockpit.clone(), cappuccino.clone());
+    wait_until(desk.cx, "git to show the one edit it can see", |cx| {
+        cockpit.read_with(cx, |cockpit, _| {
+            let git = cockpit.git_of(&known);
+            git.is_some_and(|git| git.files.len() == 1)
+        })
+    });
+    desk.hears(vec![
+        asked(&cappuccino),
+        edited_ten_seconds_ago(&cappuccino, MENU),
+        edited_ten_seconds_ago(&cappuccino, hidden),
+    ]);
+    waits_for_the_row(&mut desk, &cappuccino, "Finished, not checked");
+
+    git(&root, &["checkout", "--quiet", "--", MENU]);
+    let mut without = cappuccino.clone();
+    without.diff = DiffStat::default();
+    without.touch();
+    desk.hears(vec![BusEvent::Session(Arc::new(without.clone()))]);
+    wait_until(desk.cx, "git to show nothing", |cx| {
+        cockpit.read_with(cx, |cockpit, _| {
+            let git = cockpit.git_of(&known);
+            git.is_some_and(|git| git.files.is_empty())
+        })
+    });
+    for stir in ["one", "two"] {
+        write(&root, "stir.txt", stir);
+        std::fs::remove_file(root.join("stir.txt")).unwrap();
+        desk.cockpit
+            .update(desk.cx, |cockpit, cx| cockpit.refresh_git(&root, cx));
+        waits_for_the_row(&mut desk, &without, "Finished, not checked");
+    }
+    assert!(root.join(hidden).exists(), "the other edit lies there");
+    assert!(!row_says(&mut desk, &without, "no files changed"));
+}
