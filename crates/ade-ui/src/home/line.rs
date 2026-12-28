@@ -5,14 +5,15 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, Entity, Pixels, SharedString, Stateful, Window, div,
+    AnyElement, App, Div, ElementId, Entity, MouseButton, Pixels, SharedString, Stateful, Window,
+    div,
 };
 
 use super::keys::{Acts, Keys, Spot};
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::fill;
 use crate::format::age;
-use crate::motion::hover_fill;
+use crate::motion::{hover_fill, pressing};
 use crate::session_menu;
 use crate::sidebar::quiet_logo;
 use crate::tokens::{Type, home, radius, space};
@@ -27,6 +28,10 @@ pub(super) fn line_frame(
     cx: &mut App,
 ) -> Stateful<Div> {
     let (shown, track) = hover_fill(&id, fill::hover(cx), window, cx);
+    let press = pressing(&id, window, cx);
+    keys.shows_the_press(spot, &press, cx);
+    let (is_down, lifted, left) = (press.is_down(cx), press.clone(), press);
+    let pressed = fill::pressed(cx);
     let keys = keys.clone();
     h_flex()
         .id(id)
@@ -38,7 +43,13 @@ pub(super) fn line_frame(
         .mr(-space::S2)
         .pr(space::S2)
         .rounded(radius::LG)
-        .bg(shown)
+        .bg(if is_down { pressed } else { shown })
+        .capture_any_mouse_up(move |event, _, cx| {
+            if event.button == MouseButton::Left {
+                lifted.set(false, cx);
+            }
+        })
+        .on_mouse_up_out(MouseButton::Left, move |_, _, cx| left.set(false, cx))
         .on_hover(move |on, window, cx| {
             track(on, window, cx);
             if *on {

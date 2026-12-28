@@ -6,7 +6,7 @@ The chat reads like a page: the message is a chapter, the answer is text, what w
 
 - `chat-text`: text, tables and code of the agent; links open web addresses only.
 - `chat-steps`: what was done, in plain words, unfolds in place.
-- `chat-line`: one line with the eagle says what is done now and for how long.
+- `chat-line`: one line with the eagle says what is done now and for how long; when the words or the step change, the beginning they keep stands, the end that changed leaves upwards and only then the new end comes from below.
 - `chat-helpers`: every helper has an entry with its role, steps and report.
 - `chat-tasks`: the task list of the agent stands pinned on top.
 - `chat-long`: a long chat opens at its end at once.
