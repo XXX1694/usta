@@ -849,7 +849,7 @@ Code: `ade-ui/src/settings.rs`, `ade-ui/src/settings`, `ade-core/src/prefs`, `ad
 
 ## look
 
-Code: `ade-ui/src/look`, `ade-ui/src/settings/looks.rs`, `ade-ui/src/settings/themes.rs`, `ade-ui/src/settings/fonts.rs`, `ade-ui/src/text_size.rs`, `ade-ui/src/tongue.rs`, `ade-words`
+Code: `ade-ui/src/look`, `ade-ui/src/desk.rs`, `ade-ui/src/settings/looks.rs`, `ade-ui/src/settings/themes.rs`, `ade-ui/src/settings/fonts.rs`, `ade-ui/src/text_size.rs`, `ade-ui/src/tongue.rs`, `ade-words`
 
 | Sub-feature | Since | Test |
 | - | - | - |
@@ -859,6 +859,7 @@ Code: `ade-ui/src/look`, `ade-ui/src/settings/looks.rs`, `ade-ui/src/settings/th
 | `look-accent` | 0.6.2 | `ade-ui/tests/all/looks.rs::a_chosen_accent_dyes_the_look_that_is_worn` |
 | `look-font` | 0.6.2 | `ade-ui/tests/all/looks.rs::a_font_that_this_mac_lacks_gives_way_to_the_system_one` |
 | `look-density` | 0.6.2 | `ade-ui/tests/all/text_size.rs::the_chosen_density_is_there_after_a_restart` |
+| `look-glass` | 0.12.0 | `ade-ui/tests/all/islands.rs::the_window_is_a_wash_over_the_desk_and_a_plain_field_without_glass` |
 | `look-size` | 0.5.1 | `ade-ui/tests/all/text_size.rs::the_keys_make_the_text_larger_and_smaller` |
 | `look-tongue` | 0.6.1 | `ade-ui/tests/all/tongue.rs::the_tongue_changes_in_an_open_window` |
 

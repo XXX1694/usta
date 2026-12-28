@@ -4,7 +4,8 @@ mod file;
 pub mod font;
 mod kit;
 pub mod logo;
-mod native;
+pub mod material;
+pub(crate) mod native;
 pub mod own;
 pub(crate) mod pairs;
 mod parts;
@@ -25,6 +26,7 @@ use self::file::Source;
 pub use self::file::{Mistake, Wrong};
 #[cfg(test)]
 pub(crate) use self::kit::written as hex;
+pub use self::material::{Glass, Material};
 pub use self::parts::{
     Accent, Agents, Code, Device, Diff, Drawn, Field, Ground, Ink, Line, Scroll, Shares, State,
     Team, Terminal,
@@ -77,10 +79,20 @@ pub struct Look {
     pub device: Device,
     pub shares: Shares,
     pub field: Field,
+    pub glass: Glass,
     pub highlighter: Arc<Highlighter>,
 }
 
 impl Global for Look {}
+
+struct AsRead(Look);
+
+impl Global for AsRead {}
+
+pub(crate) fn as_read(cx: &App) -> &Look {
+    cx.try_global::<AsRead>()
+        .map_or_else(|| usual(), |read| &read.0)
+}
 
 pub trait ActiveLook {
     fn look(&self) -> &Look;
@@ -106,8 +118,10 @@ pub fn wear(look: &Look, bundled_fonts: bool, cx: &mut App) {
         has_own_fonts: bundled_fonts,
         ..look.clone()
     };
-    kit::dress(&look, bundled_fonts, cx);
-    cx.set_global(look);
+    let seen = material::seen(&look, crate::desk::of(cx));
+    kit::dress(&seen, bundled_fonts, cx);
+    cx.set_global(AsRead(look));
+    cx.set_global(seen);
 }
 
 fn wear_as(look: &Look, cx: &mut App) {
@@ -116,7 +130,7 @@ fn wear_as(look: &Look, cx: &mut App) {
 }
 
 pub(crate) fn wear_again(cx: &mut App) {
-    let look = cx.look().clone();
+    let look = as_read(cx).clone();
     wear(&look, look.has_own_fonts, cx);
 }
 
@@ -143,6 +157,7 @@ impl Default for Look {
             device: Device::default(),
             shares: Shares::default(),
             field: Field::default(),
+            glass: Glass::default(),
             highlighter: highlighter(Code::default()),
         }
     }
@@ -152,7 +167,13 @@ impl Look {
     fn is_like(&self, other: &Look) -> bool {
         let own = (self.ground, self.line, self.ink, self.accent, self.state);
         let rest = (self.diff, self.code, self.drawn, self.agents, self.team);
-        let last = (self.terminal, self.scroll, self.shares, self.field);
+        let last = (
+            self.terminal,
+            self.scroll,
+            self.shares,
+            self.field,
+            self.glass,
+        );
         own == (
             other.ground,
             other.line,
@@ -167,7 +188,14 @@ impl Look {
                 other.agents,
                 other.team,
             )
-            && last == (other.terminal, other.scroll, other.shares, other.field)
+            && last
+                == (
+                    other.terminal,
+                    other.scroll,
+                    other.shares,
+                    other.field,
+                    other.glass,
+                )
             && self.fonts == other.fonts
     }
 
@@ -185,6 +213,8 @@ impl Look {
     ) -> Result<Self, Mistake> {
         let ground = Ground::read(from, base.map(|base| &base.ground))?;
         let code = Code::read(from, base.map(|base| &base.code))?;
+        let ink = Ink::read(from, base.map(|base| &base.ink), &ground)?;
+        let glass = Glass::read(from, base.map(|base| &base.glass), (&ground, &ink), is_dark)?;
         Ok(Self {
             id,
             is_dark,
@@ -196,7 +226,7 @@ impl Look {
             },
             ground,
             line: Line::read(from, base.map(|base| &base.line))?,
-            ink: Ink::read(from, base.map(|base| &base.ink), &ground)?,
+            ink,
             accent: Accent::read(from, base.map(|base| &base.accent))?,
             state: State::read(from, base.map(|base| &base.state))?,
             diff: Diff::read(from, base.map(|base| &base.diff))?,
@@ -209,6 +239,7 @@ impl Look {
             device: Device::read(from, base.map(|base| &base.device))?,
             shares: Shares::read(from, base.map(|base| &base.shares))?,
             field: Field::read(from, base.map(|base| &base.field))?,
+            glass,
             highlighter: highlighter(code),
         })
     }

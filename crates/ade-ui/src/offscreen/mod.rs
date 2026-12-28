@@ -17,11 +17,13 @@ mod spacious;
 
 use std::ffi::OsStr;
 
-use ade_core::{Density, TextSize};
+use ade_core::{Density, Glass, TextSize};
 use ade_release::Web;
 use ade_words::Tongue;
 use anyhow::{Result, bail};
 use gpui_kit::{App, Application, Window};
+
+use crate::desk::{Eyes, StandIn};
 
 #[cfg(all(feature = "driver", debug_assertions))]
 pub use script::Script;
@@ -39,6 +41,10 @@ const TONGUE: &str = "USTA_TONGUE";
 const DENSITY: &str = "USTA_DENSITY";
 const MOTION: &str = "USTA_MOTION";
 const TIPS: &str = "USTA_TIPS";
+const DESK: &str = "USTA_DESK";
+const GLASS: &str = "USTA_GLASS";
+const TRANSPARENCY: &str = "USTA_TRANSPARENCY";
+const CONTRAST: &str = "USTA_CONTRAST";
 #[cfg(all(feature = "driver", debug_assertions))]
 const STRETCH: &str = "USTA_STRETCH";
 const ABLE: bool = cfg!(all(feature = "driver", debug_assertions));
@@ -161,6 +167,35 @@ pub fn pretended_density() -> Option<Density> {
 pub fn pretended_motion() -> Option<bool> {
     let motion = std::env::var(MOTION).ok()?;
     is_driven().then(|| motion == "whole")
+}
+
+pub fn pretended_desk() -> Option<StandIn> {
+    if !is_driven() {
+        return None;
+    }
+    Some(match std::env::var(DESK).as_deref() {
+        Ok("white") => StandIn::White,
+        Ok("black") => StandIn::Black,
+        _ => StandIn::Picture,
+    })
+}
+
+pub fn pretended_glass() -> Option<Glass> {
+    let stop = std::env::var(GLASS).ok()?;
+    let known = match stop.as_str() {
+        "clear" => Glass::Clear,
+        "off" => Glass::Off,
+        _ => Glass::Tinted,
+    };
+    is_driven().then_some(known)
+}
+
+pub fn pretended_eyes() -> Option<Eyes> {
+    let told = |name: &str, word: &str| std::env::var(name).is_ok_and(|said| said == word);
+    is_driven().then(|| Eyes {
+        less_clear: told(TRANSPARENCY, "reduced"),
+        more_contrast: told(CONTRAST, "more"),
+    })
 }
 
 pub fn is_scripted() -> bool {

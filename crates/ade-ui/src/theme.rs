@@ -23,7 +23,7 @@ pub mod layout {
 
     use crate::tokens::scale::{Size, at};
 
-    pub const TRAFFIC_LIGHTS: Pixels = px(19.);
+    pub const TRAFFIC_LIGHTS: Pixels = px(27.);
     #[cfg(target_os = "macos")]
     pub const LIGHTS_ROOM: Pixels = px(86.);
     #[cfg(not(target_os = "macos"))]

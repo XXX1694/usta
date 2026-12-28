@@ -103,7 +103,7 @@ impl Shell {
         page.id(ids::CHAT_COLUMNS)
             .on_drag_move(cx.listener(Self::drag_the_border))
             .child(active)
-            .child(place(beside).child(moving.over(quiet, cx)))
+            .child(place(beside).child(moving.half(quiet, cx)))
             .when(moving.is_at_rest(), |page| page.child(border(left, cx)))
             .into_any_element()
     }

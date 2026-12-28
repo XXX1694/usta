@@ -1,6 +1,6 @@
 # Window, columns and menu bar
 
-One window with a sidebar, a middle and a side panel. Columns fold when the room is short, and everything stands where it stood after a restart.
+One window of glass with three islands on it: a sidebar, a middle and a side panel, 8 from the edge of the window and 8 apart, 4 apart under 1000 wide. Columns fold when the room is short, and everything stands where it stood after a restart.
 
 ## Sub-features
 
@@ -29,11 +29,13 @@ Preconditions:
 Steps:
 
 - **Fold.** `key cmd-b`, then `key cmd-j`. The middle takes the room and the text does not jump.
-- **Narrow.** `resize 880 640`. The sidebar gives way before the chat does.
+- **Narrow.** `resize 880 640`. The sidebar gives way before the chat does, and the gap between the two islands that are left is 4.
 - **Own window.** `click id:panel-apart`. The panel leaves the window and the middle takes its room.
 - **Tabs of the panel.** `click label:Team`, then `click label:Changes`. The line glides to the word and the body comes from the side that word stands on; `key cmd-shift-g` brings Changes with no motion.
 
 ## Gotchas
 
+- A column keeps the width a person gave it and gives its island the gaps: a panel of 480 shows an island of 468.
+- The panel in a window of its own and the window that refuses a second Usta are not glass yet.
 - A tab chosen while another still comes goes on from where that one was, it does not go dark again. Under Reduce motion and from the keyboard the body is simply there.
 - A script speaks to the first window only. What the panel does in its own window is seen by the tests `panel_window.rs`.

@@ -1,10 +1,50 @@
 use gpui_kit::component::h_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, ElementId, Stateful, Window};
+use gpui_kit::{App, Div, ElementId, Stateful, Window, div};
 
 use crate::fill;
+use crate::look::{ActiveLook as _, Material};
 use crate::motion::hover_fill;
-use crate::tokens::{radius, size, space, toc};
+use crate::tokens::{island, radius, size, space, toc};
+
+pub fn island(material: Material, cx: &App) -> Div {
+    let glass = &cx.look().glass;
+    let sheet = div()
+        .bg(glass.of(material))
+        .border_1()
+        .border_color(glass.hair)
+        .rounded(radius::PANE);
+    match material {
+        Material::Overlay => sheet.shadow(island::over_shadow(glass.shadow)),
+        Material::Chrome | Material::Card | Material::Pane => sheet,
+    }
+}
+
+pub trait Foot: Styled + Sized {
+    fn at_the_foot(self) -> Self {
+        self.rounded_b(radius::PANE)
+    }
+}
+
+impl<T: Styled> Foot for T {}
+
+pub fn rimmed(material: Material, inside: impl IntoElement, cx: &App) -> Div {
+    let glass = &cx.look().glass;
+    let rim = div()
+        .absolute()
+        .inset_0()
+        .border_1()
+        .border_color(glass.hair)
+        .rounded(radius::PANE);
+    div()
+        .relative()
+        .size_full()
+        .overflow_hidden()
+        .bg(glass.of(material))
+        .rounded(radius::PANE)
+        .child(inside)
+        .child(rim)
+}
 
 pub trait Card: Styled + Sized {
     fn card(self, cx: &App) -> Self {
@@ -58,4 +98,39 @@ pub fn pointed_row(
             track(on, window, cx);
             pointed(*on, cx);
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::TestAppContext;
+
+    use super::*;
+    use crate::look;
+
+    #[gpui_kit::test]
+    fn an_island_on_the_field_is_flat_and_only_what_covers_others_casts_a_shadow(
+        cx: &mut TestAppContext,
+    ) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            for worn in look::ready() {
+                look::wear(worn, false, cx);
+                let glass = cx.look().glass;
+                for material in [Material::Chrome, Material::Card, Material::Pane] {
+                    for mut sheet in [island(material, cx), rimmed(material, div(), cx)] {
+                        let style = sheet.style();
+                        assert!(style.box_shadow.is_none(), "{material:?} casts a shadow");
+                        let fill = style.background.clone().and_then(|fill| fill.color());
+                        let fill = fill.and_then(|fill| fill.as_solid());
+                        assert_eq!(fill, Some(glass.of(material)), "{material:?}");
+                    }
+                }
+                let mut over = island(Material::Overlay, cx);
+                let shadows = over.style().box_shadow.clone().unwrap_or_default();
+                assert_eq!(shadows.len(), 1);
+                assert!(!shadows[0].inset && shadows[0].color == glass.shadow);
+                assert_eq!(glass.of(Material::Overlay).a, 1.0);
+            }
+        });
+    }
 }

@@ -148,6 +148,7 @@ mod home_keys;
 mod hunt;
 mod ide_keys;
 mod instance;
+mod islands;
 mod journal;
 mod keyboard_ready;
 mod keys;

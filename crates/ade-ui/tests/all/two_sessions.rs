@@ -10,6 +10,7 @@ use gpui_kit::{
 };
 
 use crate::support::agent::{ready, start, status, write, written};
+use crate::support::island;
 use crate::support::kept::{BESIDE, choose};
 use crate::support::keys::{bind, press};
 use crate::support::pointer::drop_on;
@@ -111,7 +112,9 @@ fn two_sessions_share_the_middle_and_the_columns_beside_give_way(cx: &mut TestAp
     let mut desk = side_by_side(cx);
     let both = (Some(desk.splits.id), Some(desk.table.id));
     assert_eq!(desk.stand(), both);
-    for (window, each) in [(1440., 588.), (1000., 500.), (880., 440.)] {
+    let beside_the_sidebar = (1440., 588. - island::at_the_side(1440.) / 2.);
+    let alone = |window: f32| (window, (window - island::alone()) / 2.);
+    for (window, each) in [beside_the_sidebar, alone(1000.), alone(880.)] {
         desk.cx.simulate_resize(size(px(window), px(700.)));
         pass(STANDS, desk.cx);
         let widths = [desk.width(ids::CHAT_FRONT), desk.width(ids::CHAT_BESIDE)];
@@ -121,7 +124,8 @@ fn two_sessions_share_the_middle_and_the_columns_beside_give_way(cx: &mut TestAp
     press(desk.cx, "cmd-j");
     pass(STANDS, desk.cx);
     let widths = [desk.width(ids::CHAT_FRONT), desk.width(ids::CHAT_BESIDE)];
-    assert_eq!(widths, [480.; 2], "the sidebar went for the panel");
+    let each = (960. - island::at_the_side(1440.)) / 2.;
+    assert_eq!(widths, [each; 2], "the sidebar went for the panel");
     assert_eq!(desk.stand(), both);
 }
 

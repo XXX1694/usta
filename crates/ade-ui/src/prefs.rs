@@ -7,6 +7,7 @@ use ade_words as say;
 use gpui_kit::base::{ReduceMotionPreference, set_reduce_motion_preference};
 use gpui_kit::{App, AppContext as _, Global, Task, Window};
 
+use crate::desk;
 use crate::fault::{Fault, about_settings};
 use crate::look;
 use crate::look::shelf::{self, Shelf};
@@ -115,6 +116,7 @@ pub fn install(loaded: Loaded, cx: &mut App) {
     tongue::follow(loaded.prefs.tongue, cx);
     text_size::follow(loaded.prefs.text_size, cx);
     text_size::follow_density(loaded.prefs.density, cx);
+    desk::follow(loaded.prefs.glass, cx);
     guard::turn(loaded.prefs.asks_before_final);
     cx.set_global(AppPrefs {
         current: loaded.prefs,
@@ -194,6 +196,7 @@ fn take(current: Prefs, file: PathBuf, cx: &mut App) {
     tongue::follow(current.tongue, cx);
     text_size::follow(current.text_size, cx);
     text_size::follow_density(current.density, cx);
+    desk::follow(current.glass, cx);
     look::follow(&current.look, cx);
     guard::turn(current.asks_before_final);
     let prefs = cx.default_global::<AppPrefs>();
@@ -259,6 +262,7 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     let text_changed = prefs.current.text_size != wanted.text_size;
     let keys_changed = prefs.current.keys != wanted.keys;
     let density_changed = prefs.current.density != wanted.density;
+    let glass_changed = prefs.current.glass != wanted.glass;
     prefs.current = wanted.clone();
     guard::turn(wanted.asks_before_final);
     if motion_changed {
@@ -278,6 +282,9 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     }
     if density_changed {
         text_size::follow_density(wanted.density, cx);
+    }
+    if glass_changed {
+        desk::follow(wanted.glass, cx);
     }
     let prefs = cx.default_global::<AppPrefs>();
     let (file, outbox) = (prefs.file.clone(), prefs.outbox.clone());

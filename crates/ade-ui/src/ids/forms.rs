@@ -139,6 +139,7 @@ pub const SETTINGS_FONT: &str = "settings-font";
 pub const SETTINGS_ADD_THEME: &str = "settings-add-theme";
 pub const SETTINGS_SAVE_THEME: &str = "settings-save-theme";
 pub const SETTINGS_DENSITY: &str = "settings-density";
+pub const SETTINGS_GLASS: &str = "settings-glass";
 pub const SETTINGS_TEXT_SMALLER: &str = "settings-text-smaller";
 pub const SETTINGS_TEXT_LARGER: &str = "settings-text-larger";
 pub const SETTINGS_FONT_SIZE: &str = "settings-font-size";

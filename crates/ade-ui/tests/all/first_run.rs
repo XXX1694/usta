@@ -12,6 +12,7 @@ use gpui_kit::{ElementId, Entity, Pixels, TestAppContext, VisualTestContext, px}
 use tempfile::TempDir;
 
 use crate::support::agent::written;
+use crate::support::island;
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::mac::{API_KEY, Mac, SIGNED_IN, until};
 use crate::support::pointer::drop_on;
@@ -146,7 +147,7 @@ fn the_first_screen_stands_alone_until_the_chat_opens(cx: &mut TestAppContext) {
     let head = cx.update(|window, _| window.find(ids::SIDEBAR_HEAD).bounds());
     assert_eq!(
         head.size.width,
-        px(SIDEBAR),
+        px(SIDEBAR - island::at_the_side(1440.)),
         "its usual width, not its least"
     );
 }

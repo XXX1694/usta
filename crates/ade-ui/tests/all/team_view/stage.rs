@@ -1,3 +1,4 @@
+use crate::support::island;
 use crate::support::wakeups::{live_for, pass};
 use crate::support::{feed, frame, keys, open_on, trace};
 use ade_core::{
@@ -256,7 +257,10 @@ impl Set<'_> {
         self.cockpit
             .update(self.cx, |cockpit, cx| cockpit.size_panel(panel, cx));
         frame(self.cx);
-        let is_as_wide = |window: &mut Window| window.find(ids::TEAM).bounds().size.width == panel;
+        let is_as_wide = |window: &mut Window| {
+            let gaps = px(island::at_the_side(f32::from(window.viewport_size().width)));
+            window.find(ids::TEAM).bounds().size.width == panel - gaps
+        };
         assert!(self.cx.update(|window, _| is_as_wide(window)), "it moved");
     }
 

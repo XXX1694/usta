@@ -15,6 +15,7 @@ use crate::cockpit::{CenterView, Change, Cockpit, PanelWanted, Trouble};
 use crate::column_head::{self, Rule};
 use crate::commits::{Chronicle, Reader};
 use crate::demo;
+use crate::desk;
 use crate::editor::page::CodePage;
 use crate::editor::tabs;
 use crate::fault;
@@ -24,6 +25,7 @@ use crate::home::{self, Home};
 use crate::ids;
 use crate::kept::{kept, side_panel};
 use crate::layout_memory;
+use crate::look::Material;
 use crate::notify::Notifier;
 use crate::panel::Panel;
 use crate::project::ProjectView;
@@ -42,6 +44,7 @@ mod beside;
 mod columns;
 mod drops;
 mod holds;
+mod islands;
 mod notes;
 mod parts;
 mod passes;
@@ -79,6 +82,7 @@ pub struct Shell {
     kept_widths: (Pixels, Pixels),
     notifier: Notifier,
     _ages: Task<()>,
+    _desk: desk::Kept,
     _subscriptions: [Subscription; 12],
 }
 
@@ -213,6 +217,7 @@ impl Shell {
             kept_widths,
             notifier: Notifier::default(),
             _ages: ages,
+            _desk: desk::keep(window, cx),
             _subscriptions: subscriptions,
         }
     }
@@ -249,11 +254,15 @@ impl Render for Shell {
         let is_alone = view.stands_alone() || view.team_is_whole();
         let page = (shown, view.shown_session(), is_alone);
         let wide = (widths.sidebar, panel_width);
-        let moving = self.slides.follow(page, fit, wide, window, cx);
-        let dividers = Slides::dividers(&moving);
+        let spare = islands::Lies::spare(widths.window);
+        let moving = self.slides.follow(page, fit, wide, spare, window, cx);
+        let strip = demo::strip(cx);
+        let bar = bar::placed(&self.bar, window, cx);
+        let lies = islands::Lies::of(fit, widths.window, strip.is_some() || bar.is_some());
+        let slot = widths.window - left - panel.unwrap_or(Pixels::ZERO);
         let columns = field::Columns {
-            left,
-            center: widths.window - left - panel.unwrap_or(Pixels::ZERO),
+            left: Pixels::ZERO,
+            center: slot - lies.middle.across(),
             panel,
         };
         let arriving = view.stands_alone();
@@ -322,7 +331,6 @@ impl Render for Shell {
             CenterView::Project(_) => self.project.read(cx).running_head(cx),
             _ => None,
         };
-        let theme = cx.theme();
         let head = (!in_session && !reads_here).then(|| {
             column_head::column_head(
                 ids::PAGE_HEAD,
@@ -348,6 +356,7 @@ impl Render for Shell {
         let center = v_flex()
             .relative()
             .size_full()
+            .children(backdrop)
             .when(!is_at_home, |center| {
                 center.child(div().absolute().size_0().track_focus(&page))
             })
@@ -365,8 +374,7 @@ impl Render for Shell {
         v_flex()
             .relative()
             .size_full()
-            .bg(theme.background)
-            .text_color(theme.foreground)
+            .text_color(cx.theme().foreground)
             .on_modifiers_changed(cx.listener(Self::holds_a_key))
             .on_key_down(cx.listener(Self::leaves_the_settings))
             .capture_key_up(cx.listener(Self::lets_go_of_a_key))
@@ -375,22 +383,33 @@ impl Render for Shell {
             .on_drag_move(cx.listener(Self::carried_over))
             .on_file_drop_exit(cx.listener(|shell, _, _, cx| shell.carried_away(cx)))
             .on_drop(cx.listener(Self::dropped))
+            .child(desk::ground(window, cx))
             .child(hints::follow_the_pointer())
-            .children(backdrop)
             .child(
                 div().flex_1().min_h_0().child(
                     h_resizable(ids::SHELL_COLUMNS)
                         .with_state(&self.columns)
-                        .with_handle_appearance(dividers)
+                        .with_handle_appearance(Slides::dividers())
                         .child(
                             resizable_panel()
                                 .size(self.kept_widths.0)
                                 .size_range(layout::SIDEBAR_RANGE)
                                 .fixed()
                                 .visible(fit.sidebar)
-                                .child(aside.over(kept(&self.sidebar), cx)),
+                                .child(aside.over(
+                                    ids::ISLAND_SIDEBAR,
+                                    (lies.left, Material::Chrome),
+                                    kept(&self.sidebar),
+                                    cx,
+                                )),
                         )
-                        .child(resizable_panel().child(center))
+                        .child(resizable_panel().child(Slides::between(
+                            ids::ISLAND_CENTRE,
+                            &moving,
+                            (lies.middle, Material::Pane),
+                            center,
+                            cx,
+                        )))
                         .child(
                             resizable_panel()
                                 .size(self.kept_widths.1)
@@ -398,18 +417,19 @@ impl Render for Shell {
                                 .fixed()
                                 .visible(fit.panel)
                                 .child(beside.over(
-                                    if reads {
-                                        kept(&self.reader)
-                                    } else {
-                                        side_panel(&self.panel, &self.cockpit, cx)
+                                    ids::ISLAND_PANEL,
+                                    (lies.right, Material::Pane),
+                                    match reads {
+                                        true => kept(&self.reader),
+                                        false => side_panel(&self.panel, &self.cockpit, cx),
                                     },
                                     cx,
                                 )),
                         ),
                 ),
             )
-            .children(demo::strip(cx))
-            .children(bar::placed(&self.bar, window, cx))
+            .children(strip)
+            .children(bar)
             .children(release::frame(window, cx))
     }
 }

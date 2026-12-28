@@ -15,7 +15,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use thiserror::Error;
 
-pub use self::appearance::{Density, LookChoice, TEXT_SIZES, TextSize};
+pub use self::appearance::{Density, Glass, LookChoice, TEXT_SIZES, TextSize};
 pub use self::hints::HintsSeen;
 pub use self::keys::OwnKeys;
 pub use self::written::NotUnderstood;
@@ -80,6 +80,8 @@ pub struct Prefs {
     pub text_size: TextSize,
     #[serde(deserialize_with = "known_or_usual")]
     pub density: Density,
+    #[serde(deserialize_with = "known_or_usual")]
+    pub glass: Glass,
     #[serde(deserialize_with = "on_unless_told")]
     pub status_bar: bool,
     #[serde(deserialize_with = "known_or_usual")]
@@ -144,6 +146,7 @@ impl Default for Prefs {
             look: LookChoice::default(),
             text_size: TextSize::default(),
             density: Density::default(),
+            glass: Glass::default(),
             status_bar: true,
             phone_asks: PhoneAsks::default(),
             queue_phone: false,

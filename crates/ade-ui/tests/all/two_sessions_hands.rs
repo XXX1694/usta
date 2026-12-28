@@ -4,6 +4,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Hsla, Modifiers, ScaledPixels, TestAppContext, VisualTestContext, point, px};
 
 use crate::support::agent::permission;
+use crate::support::island;
 use crate::support::keys::press;
 use crate::support::pointer::{bounds, carry, click_twice};
 use crate::support::wakeups::{let_cards_rest, pass};
@@ -72,8 +73,9 @@ fn the_border_goes_with_the_pointer_and_two_clicks_share_evenly(cx: &mut TestApp
     carry(desk.cx, border, border + point(px(100.), px(0.)));
     pass(STANDS, desk.cx);
     let (left, right) = (desk.width(ids::CHAT_FRONT), desk.width(ids::CHAT_BESIDE));
+    let both = 1176. - island::at_the_side(1440.);
     assert!(
-        (left - 688.).abs() < 3. && (left + right - 1176.).abs() < 1.,
+        (left - 682.).abs() < 3. && (left + right - both).abs() < 1.,
         "{left}, {right}"
     );
     let far = border - point(px(900.), px(0.));
@@ -85,7 +87,7 @@ fn the_border_goes_with_the_pointer_and_two_clicks_share_evenly(cx: &mut TestApp
     let border = bounds(desk.cx, ids::CHAT_BORDER).unwrap().center();
     click_twice(desk.cx, border);
     pass(STANDS, desk.cx);
-    assert_eq!(desk.width(ids::CHAT_FRONT), 588.);
+    assert_eq!(desk.width(ids::CHAT_FRONT), both / 2.);
 }
 
 #[gpui_kit::test]
