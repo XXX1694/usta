@@ -26,8 +26,14 @@ pub struct Told {
     pub figures: Option<SharedString>,
 }
 
+struct Said {
+    session: Arc<TaskSession>,
+    line: Rc<Line>,
+    told: Told,
+}
+
 #[derive(Default)]
-struct Worded(RefCell<Option<(Arc<TaskSession>, Rc<Line>, Told)>>);
+struct Worded(RefCell<Option<Said>>);
 
 impl Worded {
     fn told(
@@ -37,14 +43,18 @@ impl Worded {
         tell: impl FnOnce() -> Told,
     ) -> Told {
         let mut worded = self.0.borrow_mut();
-        if let Some((of, said, told)) = worded.as_ref()
-            && Arc::ptr_eq(of, session)
-            && said == line
+        if let Some(said) = worded.as_ref()
+            && Arc::ptr_eq(&said.session, session)
+            && said.line == *line
         {
-            return told.clone();
+            return said.told.clone();
         }
         let told = tell();
-        *worded = Some((Arc::clone(session), Rc::clone(line), told.clone()));
+        *worded = Some(Said {
+            session: Arc::clone(session),
+            line: Rc::clone(line),
+            told: told.clone(),
+        });
         told
     }
 }
