@@ -1,4 +1,3 @@
-use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -79,24 +78,31 @@ impl Edited<'_> {
         });
     }
 
+    fn holds_loose_work(&mut self) -> Option<bool> {
+        let (cockpit, known) = (self.desk.cockpit.clone(), self.of.clone());
+        cockpit.read_with(self.desk.cx, |cockpit, _| cockpit.has_loose_work(&known))
+    }
+
     fn is_out_of_sight(&mut self) {
+        assert_eq!(self.holds_loose_work(), Some(true), "git shows the edit");
         self.of.diff = DiffStat::default();
         self.of.touch();
         let told = BusEvent::Session(Arc::new(self.of.clone()));
         self.desk.hears(vec![told]);
+        let (cockpit, known) = (self.desk.cockpit.clone(), self.of.clone());
+        wait_until(self.desk.cx, "git to look after the change", |cx| {
+            cockpit.read_with(cx, |cockpit, _| {
+                cockpit.has_loose_work(&known) == Some(false)
+            })
+        });
         self.waits_for_git_to_show(0);
     }
 
     fn says_that_the_work_lives_on(&mut self) {
-        for stir in ["one", "two"] {
-            write(&self.root, "stir.txt", stir);
-            fs::remove_file(self.root.join("stir.txt")).unwrap();
-            let root = self.root.clone();
-            let cockpit = self.desk.cockpit.clone();
-            cockpit.update(self.desk.cx, |cockpit, cx| cockpit.refresh_git(&root, cx));
-            self.waits_for_the_row(LIVES_ON);
-        }
+        let cockpit = self.desk.cockpit.clone();
+        cockpit.update(self.desk.cx, |_, cx| cx.notify());
         let told = self.row();
+        assert!(told.contains(LIVES_ON), "{told}");
         assert!(!told.contains("no files changed"), "{told}");
     }
 }

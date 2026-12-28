@@ -294,7 +294,7 @@ impl Cockpit {
         self.sharing.land(&here, shown.looked(root, view, &at_work));
     }
 
-    pub(crate) fn has_loose_work(&self, session: &TaskSession) -> Option<bool> {
+    pub fn has_loose_work(&self, session: &TaskSession) -> Option<bool> {
         match session.slot {
             Some(_) => Some(session.diff.files > 0),
             None => self.sharing.has_loose_edits(session.id),
