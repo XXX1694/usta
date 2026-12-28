@@ -113,6 +113,15 @@ parts! {
     Agents in "agents" {
         signs: [Hsla; 4],
     }
+    Sessions in "sessions" {
+        inks: [Hsla; 6],
+    }
+    Pills in "pills" {
+        share: f32,
+        waits: Hsla,
+        failed: Hsla,
+        passed: Hsla,
+    }
     Team in "team" {
         works_share: f32,
         held: Hsla,

@@ -15,6 +15,7 @@ const PAINTERS: [&str; 7] = [
     "session/cards/body.rs",
     "team/",
 ];
+const LIGHTS: [&str; 2] = ["over_shadow", "BoxShadow"];
 const FINEST: f32 = 1.5;
 const LEAST_LENGTH: f32 = 3.5;
 const HASHES: [&str; 2] = ["agent_look.rs", "field/rows.rs"];
@@ -151,7 +152,7 @@ fn only_what_covers_others_casts_a_shadow() {
         }
         let shadows = tokens
             .iter()
-            .filter(|token| token.is("over_shadow") || token.is("BoxShadow"));
+            .filter(|token| LIGHTS.iter().any(|light| token.is(light)));
         found.extend(shadows.map(|token| format!("{file}:{} {}", token.line, token.text)));
     }
     assert_none(

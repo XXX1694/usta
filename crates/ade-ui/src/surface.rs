@@ -1,11 +1,11 @@
 use gpui_kit::component::h_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, ElementId, Hsla, Stateful, Window, div};
+use gpui_kit::{App, Div, ElementId, Hsla, Pixels, Stateful, Window, div};
 
-use crate::fill;
 use crate::look::{ActiveLook as _, Material};
 use crate::motion::hover_fill;
 use crate::tokens::{island, radius, size, space, toc};
+use crate::{desk, fill};
 
 pub fn island(material: Material, cx: &App) -> Div {
     let glass = &cx.look().glass;
@@ -17,6 +17,54 @@ pub fn island(material: Material, cx: &App) -> Div {
     match material {
         Material::Overlay => sheet.shadow(island::over_shadow(glass.shadow)),
         Material::Chrome | Material::Card | Material::Pane => sheet,
+    }
+}
+
+pub fn is_lit(cx: &App) -> bool {
+    let desk = desk::of(cx);
+    desk.shows_through() && !desk.eyes.more_contrast
+}
+
+pub fn beneath_what_waits(
+    id: impl Into<ElementId>,
+    round: Pixels,
+    lined: bool,
+    cx: &App,
+) -> Stateful<Div> {
+    let glass = &cx.look().glass;
+    let beneath = div().id(id.into()).absolute().inset_0().rounded(round);
+    match (is_lit(cx), lined) {
+        (true, _) => beneath.bg(glass.card_lit),
+        (false, false) => beneath.bg(glass.card),
+        (false, true) => beneath
+            .bg(glass.card)
+            .border_1()
+            .border_color(fill::waiting(cx)),
+    }
+}
+
+pub fn ground_of_what_waits(cx: &App) -> Hsla {
+    let glass = &cx.look().glass;
+    let sheet = match is_lit(cx) {
+        true => glass.card_lit,
+        false => glass.card,
+    };
+    glass.beneath(sheet, Material::Pane)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Insets {
+    pub rest: Hsla,
+    pub hover: Hsla,
+    pub pressed: Hsla,
+}
+
+pub fn insets_of_what_waits(cx: &App) -> Insets {
+    let glass = &cx.look().glass;
+    Insets {
+        rest: glass.plate,
+        hover: glass.plate_lit,
+        pressed: glass.plate_down,
     }
 }
 
@@ -181,6 +229,15 @@ mod tests {
                         let fill = fill.and_then(|fill| fill.as_solid());
                         assert_eq!(fill, Some(glass.of(material)), "{material:?}");
                     }
+                }
+                for lined in [false, true] {
+                    let mut waits = beneath_what_waits("waits", radius::XL, lined, cx);
+                    let style = waits.style();
+                    assert!(style.box_shadow.is_none(), "what waits has no light");
+                    let fill = style.background.clone().and_then(|fill| fill.color());
+                    let fill = fill.and_then(|fill| fill.as_solid());
+                    assert_eq!(fill, Some(glass.card), "without glass, a plain card");
+                    assert_eq!(style.border_widths.top.is_some(), lined);
                 }
                 let mut over = island(Material::Overlay, cx);
                 let shadows = over.style().box_shadow.clone().unwrap_or_default();

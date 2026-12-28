@@ -23,7 +23,7 @@ use crate::fill;
 use crate::ids;
 use crate::motion::now;
 use crate::session::cards::{Rest, aimed, not_yet, waits, watched};
-use crate::surface::Card as _;
+use crate::surface::{Card as _, beneath_what_waits};
 use crate::tokens::{Type, face, press, radius, sheet, size, space, team};
 use crate::widgets::{Idle as _, mono};
 use crate::words::Words as _;
@@ -284,8 +284,10 @@ impl TeamView {
             .pr(space::S4)
             .py(space::S4)
             .gap(space::S3)
-            .slip(cx)
-            .child(waits(!is_sent, cx))
+            .map(|card| match is_sent {
+                true => card.slip(cx).child(waits(false, cx)),
+                false => card.child(beneath_what_waits(ids::WAITING_CARD, radius::LG, true, cx)),
+            })
             .child(
                 h_flex()
                     .w_full()

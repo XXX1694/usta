@@ -12,7 +12,9 @@ use gpui_kit::{
 };
 
 use super::{Sign, sign};
+use crate::berkut::small_sign;
 use crate::motion::{now, progress};
+use crate::session_sign::ink_of;
 use crate::theme::layout::HAIRLINE;
 use crate::tokens::motion::{SIGN_COMES_FROM, TURN};
 use crate::tokens::size as sizes;
@@ -120,7 +122,12 @@ impl RenderOnce for Flag {
             (_, true, true) => coming(share, cx.theme().foreground)
                 .test_support()
                 .into_any_element(),
-            _ => sign(self.agent, self.sign, self.lit, cx),
+            _ => match self.sign {
+                Sign::Works(toil) if self.agent != AgentKind::Shell => {
+                    small_sign(toil, ink_of(self.session, cx)).into_any_element()
+                }
+                _ => sign(self.agent, self.sign, self.lit, cx),
+            },
         }
     }
 }

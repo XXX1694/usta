@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 use rusqlite::{Connection, params};
 
 use super::codec::{bounded, decode_tag, millis, optional_id, parse_id};
-use super::{Store, session};
+use super::{Store, session, worn};
 use crate::error::StoreError;
 use crate::ids::{ProjectId, SessionId};
 use crate::session::{AgentKind, TaskSession};
@@ -76,6 +76,7 @@ impl Store {
         let mut connection = self.lock()?;
         let transaction = connection.transaction()?;
         delete(&transaction, id)?;
+        worn::forget(&transaction, id)?;
         transaction.commit()?;
         self.has_forgotten(&connection);
         Ok(())
@@ -88,6 +89,7 @@ impl Store {
             session::upsert(&transaction, session)?;
             mark(&transaction, session)?;
         }
+        worn::keep(&transaction, session)?;
         transaction.commit()?;
         Ok(())
     }

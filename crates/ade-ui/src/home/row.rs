@@ -22,8 +22,9 @@ use crate::cockpit::{Cockpit, HomeKey};
 use crate::figures::figures;
 use crate::fill;
 use crate::motion::{Words, child, part_of, said_anew};
+use crate::session_sign;
 use crate::shortcuts::asks_where_it_pushes;
-use crate::signal::{Told, flag};
+use crate::signal::{Told, flag, own};
 use crate::tokens::{Type, home, mix, press, size, space};
 use crate::widgets::inline_icon;
 use crate::words::Words as _;
@@ -50,7 +51,7 @@ fn segment(width: Pixels, ink: Hsla) -> Div {
 
 fn words(
     (id, name): (SessionId, SharedString),
-    text: Option<SharedString>,
+    (text, state): (Option<SharedString>, AnyElement),
     (leaf, is_asked, bright): (Leaf, bool, Hsla),
     cx: &App,
 ) -> Div {
@@ -80,13 +81,20 @@ fn words(
         Leaf::Annotated => h_flex()
             .flex_1()
             .min_w_0()
-            .gap(space::S4)
-            .child(name.flex_none().w(home::NAME))
+            .gap(space::S2)
+            .child(name.flex_none().w(home::NAME).mr(space::S2))
+            .child(state)
             .children(text.map(|text| text.flex_1().type_body())),
         Leaf::Plain => v_flex()
             .flex_1()
             .min_w_0()
-            .child(name)
+            .child(
+                h_flex()
+                    .min_w_0()
+                    .gap(space::S2)
+                    .child(name.min_w_0())
+                    .child(state),
+            )
             .children(text.map(|text| text.type_meta())),
     }
 }
@@ -148,7 +156,7 @@ impl Row {
         let (width, works) = (segment_width(all), self.shown.sign.works());
         let inks = (0..all.total).map(|at| match at.cmp(&all.done) {
             std::cmp::Ordering::Less => theme.muted_foreground,
-            std::cmp::Ordering::Equal if works => theme.ring,
+            std::cmp::Ordering::Equal if works => session_sign::ink_of(self.shown.id, cx),
             _ => fill::off(cx),
         });
         h_flex()
@@ -260,6 +268,7 @@ impl Row {
             false => way,
         });
         let (name, text) = (shown.name.clone(), shown.text.clone());
+        let state = flag((id, shown.agent), shown.sign, false, PLACE);
         let steps = shown.steps.filter(|_| shown.work.is_none());
         let row = h_flex().id(ids::session_menu(PLACE, id)).size_full();
         let row = keys
@@ -272,8 +281,13 @@ impl Row {
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .child(sign(flag((id, shown.agent), shown.sign, false, PLACE)))
-                    .child(words((id, name), text, (leaf, is_asked, bright), cx))
+                    .child(sign(own(id, PLACE)))
+                    .child(words(
+                        (id, name),
+                        (text, state),
+                        (leaf, is_asked, bright),
+                        cx,
+                    ))
                     .tooltip(told),
             )
             .children(shown.work.as_ref().map(|drawn| self.work(drawn)))

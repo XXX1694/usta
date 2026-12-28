@@ -5,9 +5,9 @@ The first page of every morning: one sentence says who needs the person, below i
 ## Sub-features
 
 - `home-sentence`: one sentence: who needs you, who works, what is ready.
-- `home-answer`: the question that waits longest stands large, a digit or a click answers it. An answer that ended with a question stands there by its last line as it was written, without the marks of bold and of code and with hidden signs spelled out, and with `Answer` that opens the chat. When that line cannot be told whole (an item of a list, a lone `*`, more than 240 letters) the card says `Asks you`, as the list always does.
+- `home-answer`: the question that waits longest stands large on an island of its own, with the sign of its session, the pill `Waits` with how long, on a warm sheet (`look-warm`); a digit or a click answers it. Every other session that waits is a warm island of its own. An answer that ended with a question stands there by its last line as it was written, without the marks of bold and of code and with hidden signs spelled out, and with `Answer` that opens the chat. When that line cannot be told whole (an item of a list, a lone `*`, more than 240 letters) the card says `Asks you`, as the list always does.
 - `home-grant`: allows or denies a command that is seen whole and can be undone.
-- `home-rows`: a row says the step, what is left, the size of the change and the time; when a step changes, the beginning it keeps stands, the end that changed leaves upwards and only then the new end comes from below.
+- `home-rows`: a row begins with the sign of its session, has the mark of its state after the name and says the step, what is left, the size of the change and the time; when a step changes, the beginning it keeps stands, the end that changed leaves upwards and only then the new end comes from below.
 - `home-review`: `Review` opens a ready session with its changes.
 - `home-send`: checked work in a branch the server does not have is named in the sentence, and `Push` on its row opens the session with its changes and asks at once where it sends (`Push to GitHub?`); nothing is sent before that answer.
 - `home-away`: after ten minutes away a section says what happened meanwhile.

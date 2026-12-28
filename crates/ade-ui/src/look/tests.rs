@@ -158,6 +158,8 @@ fn colours(look: &Look) -> Vec<(String, Hsla)> {
         look.code.colours(),
         look.drawn.colours(),
         look.agents.colours(),
+        look.sessions.colours(),
+        look.pills.colours(),
         look.team.colours(),
         look.terminal.colours(),
         look.scroll.colours(),

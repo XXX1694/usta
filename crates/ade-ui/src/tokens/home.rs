@@ -39,3 +39,7 @@ pub const COMMAND_LINES: usize = 8;
 pub const WORDS_BEGIN: f32 = 0.3;
 pub const FILE_SHARE: f32 = 0.6;
 pub const COLLISIONS_AT_ONCE: usize = 2;
+pub const CARD_OVER: Pixels = px(12.);
+pub const CARD_UNDER: Pixels = px(16.);
+pub const CARD_PAD: Pixels = px(6.);
+pub const CARD_GAP: Pixels = px(8.);
