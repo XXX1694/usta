@@ -805,7 +805,7 @@ Code: `ade-services`, `ade-ui/src/panel/services`, `ade-ui/src/cockpit/services.
 | `serv-list` | 0.7.0 | `ade-ui/tests/all/services.rs::every_service_says_its_state_and_its_port_and_others_only_their_names` |
 | `serv-start` | 0.7.0 | `ade-ui/tests/all/services_acts.rs::the_first_start_asks_and_a_changed_file_asks_again` |
 | `serv-danger` | 0.7.0 | `ade-services/tests/all/dangers.rs::what_is_dangerous_in_a_file_is_found` |
-| `serv-port` | 0.7.0 | `ade-ui/tests/all/services_acts.rs::a_taken_port_is_said_under_the_service_and_nothing_starts` |
+| `serv-port` | 0.7.0 | `ade-ui/tests/all/services_port.rs::a_taken_port_is_said_under_the_service_and_nothing_starts` |
 | `serv-others` | 0.7.0 | `ade-ui/tests/all/services_acts.rs::a_service_that_another_session_needs_is_not_stopped_at_once` |
 | `serv-log` | 0.7.0 | `ade-ui/tests/all/services_log.rs::a_click_opens_the_log_and_errors_stand_alone` |
 | `serv-give` | 0.7.0 | `ade-ui/tests/all/services_acts.rs::the_log_goes_into_the_field_once_without_its_keys` |
