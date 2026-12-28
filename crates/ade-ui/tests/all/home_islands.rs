@@ -1,11 +1,13 @@
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, BusEvent, SessionId, TaskSession};
+use ade_ui::cockpit::CenterView;
 use ade_ui::look::ActiveLook as _;
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
-    Bounds, ElementId, Entity, Pixels, TestAppContext, VisualTestContext, point, px, size,
+    Bounds, ElementId, Entity, Modifiers, Pixels, TestAppContext, VisualTestContext, point, px,
+    size,
 };
 
 use crate::support::keys::{bind, has_focus, press};
@@ -259,6 +261,19 @@ fn the_overview_is_the_panel_of_home_and_comes_over_the_lanes_where_it_has_no_ro
     assert_eq!(sheet.a, 1.0, "what covers islands is not glass");
     assert_eq!(ground_on_top(desk.cx, inside), Some(sheet.into()));
     assert!(desk.sees(ids::HOME_HEADLINE), "the sentence is said once");
+    let beneath = desk.of(ids::home_card(desk.ready)).center();
+    assert!(
+        over.contains(&beneath),
+        "an island lies under it: {beneath:?}"
+    );
+    desk.cx.simulate_click(beneath, Modifiers::none());
+    pass(SETTLED, desk.cx);
+    let view = cockpit(&desk.shell, desk.cx).read_with(desk.cx, |cockpit, _| cockpit.view());
+    assert_eq!(
+        view,
+        CenterView::Home,
+        "a click on it does not reach the island"
+    );
     press(desk.cx, "escape");
     pass(SETTLED, desk.cx);
     assert!(!desk.sees(ids::HOME_OVERVIEW), "escape sends it back");

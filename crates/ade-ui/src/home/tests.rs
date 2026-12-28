@@ -331,14 +331,14 @@ fn a_lane_keeps_its_capsule_and_a_section_under_it_folds_after_four(cx: &mut Tes
         let cards = working.iter().map(|session| ids::home_card(session.id));
         cards.filter(|card| desk.sees(card.clone())).count()
     };
-    assert_eq!(shown(&mut desk), home::ROWS_AT_ONCE);
+    assert_eq!(shown(&mut desk), 4);
     let more = ids::home_more(HomeKey::Working.name());
     desk.click(more.clone());
     desk.pass(RESTED);
     assert_eq!(shown(&mut desk), 9);
     desk.click(more);
     desk.pass(RESTED);
-    assert_eq!(shown(&mut desk), home::ROWS_AT_ONCE);
+    assert_eq!(shown(&mut desk), 4);
 
     let mut ready = working[0].clone();
     ready.agent_status = AgentStatus::ReadyForReview;

@@ -279,7 +279,7 @@ fn home(
     let questions = shown(Step::question(night_is_told), window, cx).children(questions);
     let sentence = shown(Step::SENTENCE, window, cx).child(sentence);
     let needs_you = (!is_empty).then(|| {
-        let head = Head::of(HomeKey::NeedsYou, waiting.len(), cx);
+        let head = Head::of(HomeKey::NeedsYou, stand.waiting, cx);
         div().pb(island::GAP).child(head.drawn(None::<Div>, cx))
     });
     let needs = lane(Lane::Needs, lay.width(Lane::Needs))

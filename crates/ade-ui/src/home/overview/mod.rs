@@ -161,12 +161,18 @@ impl Overview {
                 .child(spent.clone())
                 .test_text(spent)
         });
+        let limits = (!self.limits.is_empty()).then(|| section_label(say::home::limits(), cx));
+        let cost = spent.is_some().then(|| {
+            let label = section_label(say::home::spend(), cx);
+            label.when(limits.is_some(), |label| label.pt(space::S3))
+        });
         let spend = v_flex()
             .id(ids::HOME_SPEND)
             .w_full()
             .gap(space::S2)
-            .child(section_label(say::home::spend(), cx))
+            .children(limits)
             .children(self.limits.iter().map(|limit| Self::limit(limit, cx)))
+            .children(cost)
             .children(spent);
         Some(spend.test_support().into_any_element())
     }

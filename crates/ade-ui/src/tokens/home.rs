@@ -46,3 +46,5 @@ pub const CHECK_GAP: Pixels = px(3.);
 pub const LIMIT: Size = at(96.);
 pub const BRANCHES_AT_ONCE: usize = 8;
 pub const SENTENCE_LINES: f32 = 2.5;
+pub const WAITS_SAID: usize = 3;
+pub const WRAPS: f32 = 1.12;

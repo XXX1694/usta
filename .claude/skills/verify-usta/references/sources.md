@@ -109,7 +109,7 @@ Code: `ade-ui/src/home`, `ade-ui/src/cockpit/state`, `ade-core/src/rested.rs`
 | - | - | - |
 | `home-sentence` | 0.6.0 | `ade-ui/src/home/stand.rs::one_sentence_says_how_things_stand` |
 | `home-lanes` | 0.13.0 | `ade-ui/tests/all/home_islands.rs::every_session_is_an_island_of_its_own_in_the_lane_of_its_state` |
-| `home-overview` | 0.13.0 | `ade-ui/tests/all/home_islands.rs::the_overview_is_the_panel_of_home_and_comes_over_the_lanes_where_it_has_no_room` |
+| `home-overview` | 0.13.0 | `ade-ui/tests/all/home_overview.rs::the_overview_says_what_the_sessions_of_home_stand_at` |
 | `home-answer` | 0.4.0 | `ade-ui/src/home/tests/allow.rs::a_number_answers_a_question_that_has_stood_and_only_once` |
 | `home-grant` | 0.6.1 | `ade-ui/src/home/wants.rs::only_a_whole_command_that_can_be_undone_is_granted_on_home` |
 | `home-rows` | 0.6.0 | `ade-ui/src/home/tests/stands.rs::a_row_of_who_works_tells_the_step_and_what_is_left` |

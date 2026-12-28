@@ -1,5 +1,6 @@
 use ade_core::{AgentStatus, LAYOUT_FILE, Layout, SessionId, TaskSession, time};
 use chrono::{DateTime, TimeDelta, Utc};
+use gpui_kit::base::test_support::texts;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::prelude::*;
 use gpui_kit::test::TestWindowExt;
@@ -83,7 +84,6 @@ fn what_ended_while_nobody_looked_stands_apart_until_it_is_seen(cx: &mut TestApp
         desk.top_of(ids::home_section("review")),
         desk.top_of(ids::home_card(before.id)),
         desk.top_of(away.clone()),
-        desk.top_of(ids::home_card(failed.id)),
         desk.top_of(ids::home_card(ready.id)),
     ];
     assert!(
@@ -92,6 +92,19 @@ fn what_ended_while_nobody_looked_stands_apart_until_it_is_seen(cx: &mut TestApp
     );
     let heads = ["working", "review"].map(|lane| desk.top_of(ids::home_section(lane)));
     assert_eq!(heads[0], heads[1], "the lanes stand side by side");
+    let left_of = |desk: &mut Desk<'_>, id: ElementId| {
+        desk.cx.update(|window, _| window.find(id).bounds().left())
+    };
+    let fell = left_of(&mut desk, ids::home_card(failed.id));
+    let at_work = left_of(&mut desk, ids::home_section("working"));
+    assert!(fell < at_work, "what fell meanwhile needs the person");
+    let needs = ids::home_section("needs-you");
+    let count = desk.cx.update(|window, _| {
+        let drawn = texts(window);
+        let own = drawn.iter().filter(|text| text.path().contains(&needs));
+        own.map(|text| text.text().to_owned()).collect::<Vec<_>>()
+    });
+    assert_eq!(count, ["1"], "the capsule counts as the sentence does");
     assert!(desk.sees(ids::home_review(ready.id)));
     assert!(desk.sees(ids::home_answer(failed.id)));
     let sentence = desk.sentence();
