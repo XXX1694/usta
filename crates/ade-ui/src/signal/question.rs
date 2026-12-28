@@ -91,6 +91,15 @@ fn without_a_slant(phrase: &str) -> &str {
         .unwrap_or(phrase)
 }
 
+fn without_a_heading(line: &str) -> &str {
+    let after = line.trim_start_matches(HEADING);
+    let is_a_heading = after.len() < line.len() && after.starts_with(char::is_whitespace);
+    match is_a_heading {
+        true => after.trim_start(),
+        false => line,
+    }
+}
+
 pub(super) fn asked(text: &str) -> Option<String> {
     if !ends_with_a_question(text) {
         return None;
@@ -100,8 +109,7 @@ pub(super) fn asked(text: &str) -> Option<String> {
         .chars()
         .take_while(|letter| CLOSERS.contains(letter));
     let closed = end.len() + closed.map(char::len_utf8).sum::<usize>();
-    let line = text[..closed].lines().next_back()?.trim_start();
-    let line = line.trim_start_matches(HEADING).trim_start();
+    let line = without_a_heading(text[..closed].lines().next_back()?.trim_start());
     if is_an_item_of_a_list(line) {
         return None;
     }
@@ -145,6 +153,9 @@ mod tests {
                 "## Which one (the first or the second?)",
                 "Which one (the first or the second?)",
             ),
+            ("#58 merge it?", "#58 merge it?"),
+            ("#1 or #2?", "#1 or #2?"),
+            ("###   Push it?", "Push it?"),
             ("已完成。继续吗？", "已完成。继续吗？"),
             ("Push to ma\u{202e}in?", "Push to ma⟨U+202E⟩in?"),
         ] {
