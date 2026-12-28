@@ -5,6 +5,7 @@ use ade_core::{SessionId, time};
 use chrono::{DateTime, TimeDelta, Utc};
 
 use super::Sharing;
+use super::looked::{Looked, Seen};
 
 const GIT_MAY_BE_BEHIND: TimeDelta = TimeDelta::seconds(5);
 const HEARD_LATE: TimeDelta = TimeDelta::seconds(60);
@@ -14,25 +15,8 @@ struct Edit {
     is_from_before: bool,
     has_landed: bool,
     went_at: Option<DateTime<Utc>>,
-    was_seen: bool,
+    seen: Option<Seen>,
     was_taken_back: bool,
-}
-
-#[derive(Clone, Copy)]
-pub(in crate::cockpit) struct Looked<'a> {
-    pub(in crate::cockpit) roots: [&'a Path; 2],
-    pub(in crate::cockpit) dirty: &'a [&'a str],
-    pub(in crate::cockpit) committed: Option<i64>,
-    pub(in crate::cockpit) at_work: &'a [SessionId],
-}
-
-impl Looked<'_> {
-    pub(in crate::cockpit) fn shows(&self, edited: &str) -> bool {
-        let edited = Path::new(edited);
-        let inside = |root: &&Path| edited.strip_prefix(root).ok();
-        let inside = self.roots.iter().find_map(inside).unwrap_or(edited);
-        self.dirty.iter().any(|file| inside == Path::new(file))
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -54,27 +38,36 @@ fn is_since(at: DateTime<Utc>, committed: i64) -> bool {
 impl Edit {
     fn has_turned(
         &mut self,
-        (is_dirty, rests): (bool, bool),
-        committed: i64,
+        (seen, rests): (Option<Seen>, bool),
+        looked: &Looked<'_>,
         last: DateTime<Utc>,
     ) -> bool {
         let now = time::now();
+        let committed = looked.committed.unwrap_or(i64::MIN);
         let had_landed = self.has_landed;
         let was_committed = !is_since(self.made_at, committed);
-        if is_dirty {
+        if let Some(seen) = seen {
             let is_anothers = self.is_from_before && was_committed && is_since(last, committed);
             self.has_landed = match self.went_at {
                 Some(went) => last > went,
                 None => had_landed || is_anothers,
             };
-            self.was_seen |= !self.has_landed;
+            self.is_seen(seen);
         } else if !had_landed {
             self.has_landed = was_committed || self.made_at < now - GIT_MAY_BE_BEHIND;
             let went = self.has_landed && !was_committed;
             self.went_at = went.then_some(now);
-            self.was_taken_back = went && self.was_seen && rests;
+            let seen = self.seen.as_ref();
+            let left_nothing = seen.is_some_and(|seen| seen.went_nowhere(looked.elsewhere));
+            self.was_taken_back = went && left_nothing && rests;
         }
         self.has_landed != had_landed
+    }
+
+    fn is_seen(&mut self, seen: Seen) {
+        if !self.has_landed {
+            self.seen = Some(seen);
+        }
     }
 }
 
@@ -85,7 +78,7 @@ impl Edits {
             is_from_before: time::now() - at > HEARD_LATE,
             has_landed: false,
             went_at: None,
-            was_seen: false,
+            seen: None,
             was_taken_back: false,
         };
         match self.files.get_mut(path) {
@@ -108,10 +101,10 @@ impl Sharing {
         }
     }
 
-    pub(super) fn was_seen_changed(&mut self, id: SessionId, path: &str) {
+    pub(super) fn was_seen_changed(&mut self, id: SessionId, path: &str, seen: Seen) {
         let edits = self.edits.get_mut(&id);
         if let Some(edit) = edits.and_then(|edits| edits.files.get_mut(path)) {
-            edit.was_seen |= !edit.has_landed;
+            edit.is_seen(seen);
         }
     }
 
@@ -161,7 +154,6 @@ impl Sharing {
     }
 
     pub(super) fn land(&mut self, here: &[SessionId], looked: Looked<'_>) {
-        let committed = looked.committed.unwrap_or(i64::MIN);
         let mut last: HashMap<String, DateTime<Utc>> = HashMap::new();
         let known = here.iter().filter_map(|id| self.edits.get(id));
         for (path, edit) in known.flat_map(|edits| &edits.files) {
@@ -172,10 +164,10 @@ impl Sharing {
         for id in here {
             let edits = self.edits.get_mut(id);
             for (path, edit) in edits.into_iter().flat_map(|edits| &mut edits.files) {
-                let is_dirty = looked.shows(path);
+                let seen = looked.sees(path);
                 let last = last.get(path).copied().unwrap_or(edit.made_at);
                 let rests = !looked.at_work.contains(id);
-                if edit.has_turned((is_dirty, rests), committed, last) {
+                if edit.has_turned((seen, rests), &looked, last) {
                     turned.push(*id);
                 }
             }
@@ -189,6 +181,8 @@ impl Sharing {
 
 #[cfg(test)]
 mod tests {
+    use ade_git::Elsewhere;
+
     use super::*;
 
     const ROOT: &str = "/work/harbor";
@@ -210,9 +204,15 @@ mod tests {
             committed: i64,
             dirty: &[&str],
         ) {
+            let elsewhere = Elsewhere {
+                stash: None,
+                head_went: Some("the commit before".to_owned()),
+            };
             let looked = Looked {
                 roots: [Path::new(ROOT); 2],
                 dirty,
+                new: &[],
+                elsewhere: &elsewhere,
                 committed: Some(at(committed).timestamp()),
                 at_work,
             };
@@ -322,11 +322,13 @@ mod tests {
         let looked = Looked {
             roots: [Path::new(ROOT), Path::new("/real/harbor")],
             dirty: &["src/menu.js"],
+            new: &[],
+            elsewhere: &Elsewhere::default(),
             committed: None,
             at_work: &[],
         };
         for shown in [FILE, "/real/harbor/src/menu.js", "src/menu.js"] {
-            assert!(looked.shows(shown), "{shown}");
+            assert!(looked.sees(shown).is_some(), "{shown}");
         }
         for another in [
             "/work/harbor/cache/src/menu.js",
@@ -334,7 +336,7 @@ mod tests {
             "cache/src/menu.js",
             "/work/harbor/src/menu.json",
         ] {
-            assert!(!looked.shows(another), "{another}");
+            assert!(looked.sees(another).is_none(), "{another}");
         }
     }
 

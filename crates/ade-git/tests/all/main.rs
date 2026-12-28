@@ -18,6 +18,7 @@ mod commit_seen;
 mod credential;
 mod diff;
 mod edits;
+mod elsewhere;
 mod foreseen;
 mod history;
 mod history_edges;
