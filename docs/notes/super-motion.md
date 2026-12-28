@@ -8,6 +8,7 @@ Motion that is true whichever of the three looks is chosen: no colour, layout, t
 - Another tab of the side panel comes from the side its word stands on, the way the line under the words travels: from the right when you go right, from the left when you go back. A second click while it still comes goes on from there instead of starting from nothing. Chosen from the keyboard (`cmd-shift-g`, `cmd-shift-v`) the tab is simply there.
 - A row answers the press, not only the pointer: in the list of sessions, in the lists of the sidebar, on Home and in the tree of commits it stands on a brighter ground from the frame the button goes down until it is let go. Before, a row showed nothing between the press and what the click opened.
 - The fill under the pointer no longer jumps when the pointer turns back half way: it goes on from where it is, in both directions.
+- The command palette no longer slides down from the top edge of the window. From the keyboard (`cmd-k`, `cmd-p`, `Escape`, `Enter`) it is there and gone in one frame. Opened with a click on Search it fades in over 160 ms and settles from just above its place, and a click beside it lets it go the same way.
 
 ## Progress
 
@@ -51,6 +52,7 @@ Where a state changed with no motion though the eye follows it:
 - **A press.** GPUI cannot scale an element, so a press is a ground: `fill::pressed`, the one the tabs and the buttons already use, with no fade, because the answer to a press must not be late. `surface::pointed_row` and the row of a commit take the kit's `.active`. A row of Home cannot: its inner row keeps the focus for the keyboard by `prevent_default` on every press, and GPUI then never marks the outer frame as pressed (seen red in `pressed::a_row_of_home_answers_a_press_in_its_frame`); `motion::pressing` holds it instead, set on the press and let go on the release, inside or outside. The plate under the three dots of a session follows the press of its row (`group_active`), or it would stand out as a dark square.
 - **The pointer.** `motion/hover.rs`: the fill keeps the share it had reached when the pointer turns (`Hover::from`). Before, leaving at a third of the way showed the whole fill for a frame and then faded, and coming back fell to nothing first. Length and curve are as they were, `FAST` 120 ms on the cubic ease-out: in its first frame, 16 ms after the pointer came, a third of the fill is there.
 - Buttons were not changed: the kit switches their hover and pressed grounds in one frame, which is under 100 ms already, and the rule "buttons never move" stands until a look is chosen. The 29 rows that take a plain `.hover` of the kit (files, the team, the board, slash commands) have no pressed ground yet.
+- **The palette.** It was the kit's default entrance, 250 ms from the top edge with a curve of the kit, both ways, also after `cmd-k`. What is called from the keyboard a hundred times a day must not move, so the entrance is chosen in every frame by the last input (`comes_as` in `command_palette/mod.rs`): a key gives `DialogEntrance::None`, the pointer `FadeSlide`, which takes `theme.motion.duration_normal` (`BASE` 160 ms), the kit's `easing_enter` and its short distance of 4 px. Because the kit asks the builder each frame, a palette opened with the pointer and closed with `Enter` is gone at once, and typing while it still comes completes it. The six other dialogs without an entrance of their own (the large picture, the large drawing, the errands) keep the kit's slide: not part of this task.
 - Not done here: the line of a team, the row of a helper and the palette still cut their words.
 
 ### Cost of a frame
@@ -58,6 +60,7 @@ Where a state changed with no motion though the eye follows it:
 - The words of now: during 90 ms one more line of text is shaped and painted, for 200 ms one row (Home, a cached view) or the list of sessions is drawn again each frame. At rest the line is one wrapper deeper than before and asks for nothing.
 - A tab of the panel: the whole panel is drawn again for at most eleven frames after a click, as before; nothing is added to a frame. Before, a second click asked for eleven more from the start.
 - A press: the window is drawn once on the press and once on the release, which the kit does for every pressed style. The fill under the pointer costs what it did.
+- The palette: nothing for a key; for the pointer the window is drawn for about ten frames, fewer than the fifteen of the slide.
 
 ## Design
 
@@ -66,4 +69,5 @@ Where a state changed with no motion though the eye follows it:
 - **A page among pages that stand side by side** (the tabs of the panel) comes from the side it stands on, `space::S2`, over `WORDS_COME`; from the keyboard it does not move. `panel::turn::Turned` holds it.
 - **A row that can be pressed shows the press**, at once and without a fade, on `fill::pressed`. `surface::pointed_row` does it; a row whose inside prevents the default of a press takes `motion::pressing`.
 - **A fill that turns back goes on from where it is.** `motion::hover_fill` holds it; a view never writes this itself.
+- **What a key calls does not move.** The palette and a tab of the panel ask `window.last_input_was_keyboard()`; the pointer gets the short motion.
 - This replaces rule 5 of Motion ("the old ones are cut in the same frame") for a line that says what is done now. Words that open with their frame keep rule 1.

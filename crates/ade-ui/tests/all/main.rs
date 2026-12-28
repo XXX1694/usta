@@ -192,6 +192,7 @@ mod pages;
 mod pages_aside;
 mod pages_beside;
 mod palette;
+mod palette_comes;
 mod panel_pinned;
 mod panel_turn;
 mod panel_window;
