@@ -93,6 +93,14 @@ impl Live {
         }
     }
 
+    pub(super) fn is_let_through(&mut self, by: &Agent) {
+        match by {
+            Agent::Main if self.turn == Turn::Over => self.turn = Turn::Unannounced,
+            Agent::Main => {}
+            Agent::Sub(id) => self.crew.works(id),
+        }
+    }
+
     pub(super) fn a_step_is_over(&mut self, by: &Agent) {
         if !by.is_main() || self.turn == Turn::Over {
             return;

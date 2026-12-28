@@ -214,6 +214,8 @@ impl Live {
                 if looked.is_refused {
                     self.refused(&by, &call, bus);
                     self.a_step_is_over(&by);
+                } else {
+                    self.is_let_through(&by);
                 }
                 if !answer.is_closed() {
                     let _ = answer.send(self.fact_for(&by));

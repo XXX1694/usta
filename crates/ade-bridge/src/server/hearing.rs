@@ -16,7 +16,10 @@ impl Shared {
     }
 
     pub(crate) async fn judges(&self, session: SessionId, event: &HookEvent) -> Option<String> {
-        let Verdict { refusal, question } = self.guards.verdict(session, event).await;
+        let verdict = self.guards.verdict(session, event).await;
+        let Verdict {
+            refusal, question, ..
+        } = verdict;
         refusal.or(question).map(|told| reason_of(&told))
     }
 }
