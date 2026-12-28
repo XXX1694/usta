@@ -7,9 +7,10 @@ use ade_ui::{outside, toasts};
 use gpui_kit::TestAppContext;
 
 use crate::files_tree::{Yard, yard};
-use crate::support::{frame, wait_until};
+use crate::support::{wait_and_tell, wait_until};
 
 const NAME: &str = "lib/\u{43c}\u{43e}\u{439} total.dart";
+const TEXT: &str = "one\ntwo\n";
 
 impl Yard<'_> {
     fn has_a_program(&mut self, script: &str) -> PathBuf {
@@ -30,13 +31,17 @@ impl Yard<'_> {
 
     fn opens_outside(&mut self) {
         let path = self.path(NAME);
-        fs::write(&path, "one\ntwo\n").unwrap();
+        fs::write(&path, TEXT).unwrap();
         self.cx.update(|window, cx| {
             self.page
                 .update(cx, |page, cx| page.open(&path, How::ToStay, window, cx));
         });
-        frame(self.cx);
-        frame(self.cx);
+        wait_until(self.cx, "the file to be read", |cx| {
+            self.page.read_with(cx, |page, cx| {
+                let field = page.front().and_then(|front| front.read(cx).field());
+                field.is_some_and(|field| *field.read(cx).text() == TEXT)
+            })
+        });
         self.presses("cmd-up down right");
         self.cx.update(|window, cx| {
             self.page
@@ -52,8 +57,10 @@ fn a_file_opens_in_another_program_at_its_line(cx: &mut TestAppContext) {
     yard.opens_outside();
     let path = yard.path(NAME);
     let wanted = format!("-g\n{}:2:2\n", path.display());
-    wait_until(yard.cx, "the program to be told", |_| {
-        fs::read_to_string(&told).is_ok_and(|told| told == wanted)
+    wait_and_tell(yard.cx, "the program to be told", |_| {
+        let told = fs::read_to_string(&told);
+        let is_told = told.as_ref().is_ok_and(|told| *told == wanted);
+        (!is_told).then(|| format!("it was told {told:?}"))
     });
 }
 
