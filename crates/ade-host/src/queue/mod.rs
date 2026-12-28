@@ -23,7 +23,7 @@ mod variants;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_bridge::{Halts, Installer, OwnChecks};
+use ade_bridge::{Halts, Installer, OwnChecks, Recalls};
 use ade_core::{
     Cause, DraftRefused, EventBus, QueueAsk, QueueNews, QueueReason, QueueTaskId, SendWhy,
     SessionId, Store, StoreError, TerminalId,
@@ -52,6 +52,7 @@ pub(crate) struct Grounds {
     pub(crate) seats: Arc<Seats>,
     pub(crate) checks: OwnChecks,
     pub(crate) halts: Halts,
+    pub(crate) recalls: Recalls,
     pub(crate) hooks: Installer,
     pub(crate) approvals: Approvals,
     pub(crate) outfit: PathBuf,

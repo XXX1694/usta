@@ -21,6 +21,7 @@ fn desk(bus: &EventBus) -> Arc<Desk> {
         ),
         news: News::default(),
         neighbours: Neighbours::default(),
+        recalls: Recalls::default(),
     })
 }
 

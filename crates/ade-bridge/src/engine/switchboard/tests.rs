@@ -18,7 +18,13 @@ async fn a_helper_that_says_nothing_is_noticed_on_the_round() {
         BusEvent::Trace(row) => row.kind == TraceKind::Error,
         _ => false,
     });
-    let mut engine = Engine::new(bus.clone(), checks, News::default(), incoming);
+    let mut engine = Engine::new(
+        bus.clone(),
+        checks,
+        News::default(),
+        Recalls::default(),
+        incoming,
+    );
     let running = tokio::spawn(async move { engine.run().await });
     let session = TaskSession::new("One", "", "/work");
     let id = session.id;

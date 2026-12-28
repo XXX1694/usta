@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Duration;
 
+use ade_bridge::Recalls;
 use ade_core::{BusEvent, Held, StoreError, StoreTrouble};
 use ade_words as say;
 use gpui_kit::{App, AppContext as _, Context, Task};
@@ -31,6 +32,7 @@ pub(super) struct Keeping {
     recorder: Option<watch::Receiver<Option<StoreTrouble>>>,
     pub(super) deaf: Option<String>,
     pub(super) stumble: Stumble,
+    pub(super) recalls: Option<Recalls>,
     stray: Option<Stray>,
     pub(super) put_away: HashSet<&'static str>,
     pub(super) _missed: Task<()>,
@@ -52,6 +54,7 @@ impl Default for Keeping {
             recorder: None,
             deaf: None,
             stumble: Stumble::default(),
+            recalls: None,
             stray: None,
             put_away: HashSet::new(),
             _missed: Task::ready(()),

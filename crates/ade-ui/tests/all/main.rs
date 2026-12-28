@@ -310,6 +310,7 @@ mod window_requests;
 mod window_subagents;
 mod wiped_hooks;
 mod without_a_mouse;
+mod woken_agents;
 mod workline;
 mod workline_read;
 mod worktree_arrival;

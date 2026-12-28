@@ -143,7 +143,7 @@ pub use store::{
     Spoken, Store, StoreAsk, StoreCopy, StoreSize, WayBack, go_back, left_aside, prepare,
     projects_left_in, renew, set_aside, way_back,
 };
-pub use team::{Party, Picture, Reel, Standing, Team, Teams, Word, WordKind};
+pub use team::{Joined, Party, Picture, Reel, Standing, Team, Teams, Word, WordKind};
 pub use telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
 pub use tidies::Tidies;
 pub use timeline::{
