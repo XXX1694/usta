@@ -71,6 +71,22 @@ No new composite: the island of the box is `glass.chrome` on the field (the side
 - **Queued messages and the line of the state stay at the foot of the chat,** the strip of variants too; the side talk goes with the box into the island.
 - **While a reply is sent and not yet confirmed the island stays warm.**
 
+### For the step that takes the sidebar away
+
+The two doors of the sidebar that the island stands in for, by id and by act:
+
+| Sidebar today | The island |
+| - | - |
+| `Search`: `ids::SIDEBAR_SEARCH` (`sidebar-search`), `command_palette::open`, the caps of `OpenPalette` | the field `ids::HOME_COMMAND` (`home-command`): a click or `Enter` calls `command_palette::open`, a letter `command_palette::open_asking` with that letter; the caps of `OpenPalette` stand in it. The action `OpenPalette` (`cmd-k`, `cmd-p`, `cmd-shift-p`) and the menu are untouched |
+| `New session`: `ids::SIDEBAR_NEW_SESSION` (`sidebar-new-session`), `new_session::open(cockpit, None, …)`, the hint of `NewSession` | the arrow `ids::HOME_COMMAND_SEND` (`home-command-send`): `new_session::open(cockpit, None, …)`; and with words in the palette `ids::PALETTE_TELL` (`palette-tell`) or `cmd-enter`: `new_session::open_with(cockpit, None, words, …)`. The action `NewSession` (`cmd-n`) is untouched |
+
+What that step has to carry over:
+
+- The island stands on Home only. In a session `Search` and `New session` have no door for the pointer but the sidebar; the strip must bring one (the search capsule, `+` at the end of the pills).
+- The palette grows out of the island wherever it was called from on Home: `command::stands(cx)` is all it asks. A capsule of the strip that calls `command_palette::open` gets the same growth for nothing.
+- Tests that press the rows of the sidebar and must be restated there: `palette_comes::on_home_the_pointer_lets_the_palette_grow_out_of_the_island` (second half), `palette_comes::in_a_session_the_palette_settles_from_just_above`, `palette_comes::with_reduced_motion_…`, `palette_comes::a_click_on_the_palette_or_beside_it_reaches_nothing_beneath` (it uses `sidebar-new-session` as the thing beneath), `palette::the_search_row_opens_the_palette_and_what_is_first_is_what_enter_opens`, and `support::keys::onto_the_search_row`.
+- The keyboard goes back to where it was when the palette closes; the search row keeps a focus handle for that (`Sidebar.finder`), the island its own (`Stood.focus`).
+
 ### Known
 
 - No scene of the demo starts a new session, so the form filled from the palette is held by a test (`command_island::the_send_of_the_island_and_the_words_…`), not by a picture.
