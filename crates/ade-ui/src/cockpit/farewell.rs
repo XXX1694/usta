@@ -33,13 +33,13 @@ impl Farewell {
             Some(Does::Changes | Does::Makes) => (0, 0, 1),
             None => (0, 0, 0),
         };
-        let leaves = back + gone + anew > 0;
+        let said_with_the_file = back + gone + anew > 0 && steps.keeps_the_line_in_git();
         Self {
             back,
             gone,
             anew,
             unread: 0,
-            line: usize::from(leaves && steps.keeps_the_line_in_git()),
+            line: usize::from(steps.keeps_its_own_line_in_git() || said_with_the_file),
         }
     }
 
@@ -55,14 +55,16 @@ impl Farewell {
         let said = |count: usize, words: fn(usize) -> String| (count > 0).then(|| words(count));
         let whole = [say::settings::leaves(), say::settings::lines_come_again()];
         let apart = [
+            said(self.gone, say::settings::go),
             said(self.anew, say::settings::written_anew),
             said(self.unread, say::settings::stay_as_they_are),
             said(self.line, say::settings::line_stays),
         ];
         let apart: Vec<String> = apart.into_iter().flatten().collect();
-        match apart.is_empty() {
-            true => whole.join(" "),
-            false => format!("{}\n\n{}", whole.join(" "), apart.join("\n")),
+        match (self.files(), apart.is_empty()) {
+            (0, _) => apart.join("\n"),
+            (_, true) => whole.join(" "),
+            (_, false) => format!("{}\n\n{}", whole.join(" "), apart.join("\n")),
         }
     }
 

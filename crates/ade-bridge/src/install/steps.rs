@@ -50,6 +50,7 @@ pub struct Steps {
     pub(super) first: Option<(Was, Option<Excluded>)>,
     pub(super) then: Then,
     pub(super) keeps_the_line: bool,
+    pub(super) keeps_its_own_line: bool,
 }
 
 impl fmt::Debug for Puts {
@@ -72,6 +73,7 @@ impl Steps {
             first: None,
             then: Then::Keeps,
             keeps_the_line: false,
+            keeps_its_own_line: false,
         }
     }
 
@@ -86,6 +88,10 @@ impl Steps {
 
     pub fn keeps_the_line_in_git(&self) -> bool {
         self.keeps_the_line
+    }
+
+    pub fn keeps_its_own_line_in_git(&self) -> bool {
+        self.keeps_its_own_line
     }
 
     pub fn are_done(self) -> Result<(), BridgeError> {

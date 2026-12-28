@@ -93,6 +93,7 @@ impl Installer {
         let excluded = old.as_ref().and_then(|old| old.excluded);
         let line = out_of_git::lets_go(root, excluded, &mut steps);
         steps.keeps_the_line = line != Line::Taken && out_of_git::holds_the_line(root);
+        steps.keeps_its_own_line = line == Line::Kept && steps.keeps_the_line;
         steps.then = match (old.is_some(), line) {
             (false, _) => Then::Keeps,
             (true, Line::Kept) => Then::Notes(Was::Unknown, excluded),

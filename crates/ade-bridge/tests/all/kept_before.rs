@@ -246,3 +246,24 @@ fn a_file_the_person_turned_into_a_link_later_is_left_to_the_person() {
     assert_eq!(tree(project.path()).get(EXCLUDE), linked.get(EXCLUDE));
     assert_eq!(kept(home.path()), 1, "the line is still known as Usta's");
 }
+
+#[test]
+fn a_line_of_usta_that_stays_is_said_also_when_the_file_is_clean_already() {
+    let home = tempfile::tempdir().unwrap();
+    let copy = project_with(&[(".git", "gitdir: elsewhere\n")]);
+    let project = project_with(&[(EXCLUDE, "# mine\n"), (SETTINGS, THEIRS)]);
+    let own = project_with(&[(EXCLUDE, "# mine\n.claude/settings.local.json\n")]);
+    let installer = installer(home.path());
+    with_a_copy(project.path(), copy.path());
+    for folder in [&project, &copy] {
+        installer.install(folder.path()).unwrap();
+    }
+
+    installer.remove(project.path()).unwrap();
+    let again = installer.would_remove(project.path()).unwrap();
+    assert_eq!(again.told(), [], "the file is the person's own again");
+    assert!(again.keeps_its_own_line_in_git(), "the copy still needs it");
+
+    let theirs = installer.would_remove(own.path()).unwrap();
+    assert!(theirs.keeps_the_line_in_git() && !theirs.keeps_its_own_line_in_git());
+}

@@ -57,6 +57,7 @@ fn the_question_before_usta_leaves_says_what_is_not_given_back_whole_and_it_is_s
         asked_with(cx),
         "Usta's lines leave .claude/settings.local.json, everything of yours stays. \
          Usta writes its lines again when Claude Code is started there.\n\n\
+         2 files go: they held only Usta's lines.\n\
          1 file is written anew, in Usta's layout.\n\
          1 file cannot be changed and stays as it is.\n\
          In 1 project the line for this file stays in .git/info/exclude."
@@ -92,9 +93,7 @@ fn a_leave_that_changes_no_file_still_says_so(cx: &mut TestAppContext) {
     click(ids::SETTINGS_LEAVE, cx);
     assert_eq!(
         asked_with(cx),
-        "Usta's lines leave .claude/settings.local.json, everything of yours stays. \
-         Usta writes its lines again when Claude Code is started there.\n\n\
-         1 file cannot be changed and stays as it is."
+        "1 file cannot be changed and stays as it is."
     );
     click(ids::QUESTION_CANCEL, cx);
     assert_eq!(fs::read_to_string(&file).unwrap(), BROKEN);
@@ -109,7 +108,7 @@ fn a_leave_that_changes_no_file_still_says_so(cx: &mut TestAppContext) {
             .map(|toast| toast.message().to_string())
             .collect()
     });
-    assert_eq!(said, ["No project holds a line of Usta"]);
+    assert_eq!(said, ["No project has a line of Usta in its settings"]);
     assert_eq!(stand.health(known, cx), Some(Health::Missing));
 }
 
@@ -162,4 +161,45 @@ fn the_question_before_a_project_goes_says_what_becomes_of_its_settings(cx: &mut
     assert!(!made.parent().unwrap().exists());
     assert_eq!(fs::read_to_string(&exclude).unwrap(), FROM_AN_EARLIER_USTA);
     assert_eq!(looked(blog, cx), Farewell::default(), "it is known no more");
+}
+
+#[gpui_kit::test]
+fn a_line_of_usta_that_stays_is_said_also_when_its_file_is_clean(cx: &mut TestAppContext) {
+    let (stand, _shell, cx) = stand(cx);
+    let (shop, copy) = (stand.folder("shop"), stand.folder("copy-of-shop"));
+    let (file, exclude) = (settings_file(&shop), shop.join(".git/info/exclude"));
+    for path in [&file, &exclude, &settings_file(&copy)] {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, THEIRS).unwrap();
+    }
+    fs::write(&exclude, "# mine\n").unwrap();
+    let linked = shop.join(".git/worktrees/slot-1");
+    fs::create_dir_all(&linked).unwrap();
+    let its_git = format!("{}\n", copy.join(".git").display());
+    fs::write(linked.join("gitdir"), its_git).unwrap();
+    let shop = stand.add(&shop, cx);
+    assert!(
+        fs::read_to_string(&exclude)
+            .unwrap()
+            .contains("settings.local")
+    );
+    fs::write(&file, THEIRS).unwrap();
+
+    let looked = stand
+        .cockpit
+        .read_with(cx, |cockpit, cx| cockpit.what_removing_does(shop, cx));
+    let farewell = cx.foreground_executor().block_test(looked);
+
+    let line = 1;
+    assert_eq!(
+        farewell,
+        Farewell {
+            line,
+            ..Farewell::default()
+        }
+    );
+    assert_eq!(
+        farewell.told_of_one(),
+        "The files on disk stay. The line for it stays in .git/info/exclude."
+    );
 }

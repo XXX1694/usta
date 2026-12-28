@@ -320,10 +320,15 @@ ru = "Убрать"
 en = "Usta's lines leave .claude/settings.local.json, everything of yours stays."
 ru = "Из .claude/settings.local.json уйдут строки Usta, всё ваше останется."
 
+[go]
+with = ["n: count"]
+en = { one = "{n} file goes: it held only Usta's lines.", other = "{n} files go: they held only Usta's lines." }
+ru = { one = "{n} файл удалится: в нём были только строки Usta.", few = "{n} файла удалятся: в них были только строки Usta.", many = "{n} файлов удалятся: в них были только строки Usta." }
+
 [written_anew]
 with = ["n: count"]
 en = { one = "{n} file is written anew, in Usta's layout.", other = "{n} files are written anew, in Usta's layout." }
-ru = { one = "{n} файл будет записан заново, в раскладке Usta.", few = "{n} файла будут записаны заново, в раскладке Usta.", many = "{n} файлов будут записаны заново, в раскладке Usta." }
+ru = { one = "{n} файл будет записан заново, в оформлении Usta.", few = "{n} файла будут записаны заново, в оформлении Usta.", many = "{n} файлов будут записаны заново, в оформлении Usta." }
 
 [stay_as_they_are]
 with = ["n: count"]
@@ -336,8 +341,8 @@ en = { one = "In {n} project the line for this file stays in .git/info/exclude."
 ru = { one = "В {n} проекте строка об этом файле останется в .git/info/exclude.", few = "В {n} проектах строка об этом файле останется в .git/info/exclude.", many = "В {n} проектах строка об этом файле останется в .git/info/exclude." }
 
 [nothing_to_take_out]
-en = "No project holds a line of Usta"
-ru = "Строк Usta нет ни в одном проекте"
+en = "No project has a line of Usta in its settings"
+ru = "Строк Usta нет в настройках ни одного проекта"
 
 [lines_come_again]
 en = "Usta writes its lines again when Claude Code is started there."
