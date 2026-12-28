@@ -4,13 +4,15 @@ use std::time::Instant;
 use ade_core::SessionId;
 use gpui_kit::base::ResizeHandleRenderer;
 use gpui_kit::component::ActiveTheme;
-use gpui_kit::component::resizable::resize_handle_appearance;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, Pixels, Window, div};
+use gpui_kit::{AnyElement, App, Div, Pixels, TestSupportExt as _, Window, div};
 
 use crate::cockpit::{CenterView, Fit, Half as Side};
+use crate::look::{ActiveLook as _, Material};
 use crate::motion::{Edge, now, turned_at};
+use crate::surface;
 use crate::theme::layout;
+use crate::tokens::island::Around;
 
 pub(super) type Page = (CenterView, Option<SessionId>, bool);
 
@@ -28,7 +30,7 @@ pub(super) struct Moving {
     open: bool,
     edge: Edge,
     width: Pixels,
-    beside_a_moving_one: bool,
+    spare: Pixels,
 }
 
 #[derive(Debug, Default)]
@@ -87,7 +89,7 @@ impl Column {
             open: self.open,
             edge,
             width: self.width,
-            beside_a_moving_one: false,
+            spare: Pixels::ZERO,
         }
     }
 }
@@ -98,6 +100,7 @@ impl Slides {
         page: Page,
         fit: Fit,
         widths: (Pixels, Pixels),
+        spare: Pixels,
         window: &Window,
         cx: &App,
     ) -> [Moving; 2] {
@@ -116,11 +119,7 @@ impl Slides {
         columns[0].follow(fit.sidebar, widths.0, is_same_page, now);
         columns[1].follow(fit.panel, widths.1, is_same_page, now);
         let columns = columns.each_mut().map(|column| column.moving(window, cx));
-        let is_moving = columns.iter().any(|column| !column.is_at_rest());
-        columns.map(|column| Moving {
-            beside_a_moving_one: is_moving,
-            ..column
-        })
+        columns.map(|column| Moving { spare, ..column })
     }
 
     pub(super) fn carry(columns: &[Moving; 2], page: AnyElement) -> Div {
@@ -130,24 +129,42 @@ impl Slides {
             .absolute()
             .top_0()
             .bottom_0()
-            .left(aside.hidden() + pushed)
-            .right(beside.hidden() - pushed)
+            .left(aside.reach() + pushed)
+            .right(beside.reach() - pushed)
             .child(page);
-        div()
-            .absolute()
-            .top_0()
-            .bottom_0()
-            .left(-aside.hidden())
-            .right(-beside.hidden())
-            .overflow_hidden()
-            .child(stands)
+        div().absolute().inset_0().overflow_hidden().child(stands)
     }
 
-    pub(super) fn dividers(columns: &[Moving; 2]) -> ResizeHandleRenderer {
-        match columns.iter().any(|column| column.beside_a_moving_one) {
-            true => Rc::new(|_, _, _| Some(div().into_any_element())),
-            false => resize_handle_appearance(),
-        }
+    pub(super) fn between(
+        id: &'static str,
+        columns: &[Moving; 2],
+        (around, material): (Around, Material),
+        page: impl IntoElement,
+        cx: &App,
+    ) -> Div {
+        let [aside, beside] = columns;
+        let island = surface::rimmed(material, page, cx).id(id);
+        let stands = div()
+            .absolute()
+            .top(around.top)
+            .bottom(around.bottom)
+            .left(around.left - aside.reach())
+            .right(around.right - beside.reach())
+            .child(island.test_support());
+        div().relative().size_full().child(stands)
+    }
+
+    pub(super) fn leaves(columns: &[Moving; 2], cx: &App) -> Vec<Div> {
+        let [aside, beside] = columns;
+        let leaving = [
+            aside.leaves(Material::Chrome, cx),
+            beside.leaves(Material::Pane, cx),
+        ];
+        leaving.into_iter().flatten().collect()
+    }
+
+    pub(super) fn dividers() -> ResizeHandleRenderer {
+        Rc::new(|_, _, _| Some(div().into_any_element()))
     }
 }
 
@@ -168,19 +185,55 @@ impl Moving {
         self.width * (way * still_to_go)
     }
 
-    pub(super) fn hidden(&self) -> Pixels {
+    pub(super) fn reach(&self) -> Pixels {
         match self.open && !self.is_at_rest() {
-            true => self.width * (1.0 - self.edge.opened),
+            true => (self.width - self.spare) * (1.0 - self.edge.opened),
             false => Pixels::ZERO,
         }
     }
 
-    pub(super) fn over(&self, column: AnyElement, cx: &App) -> Div {
+    pub(super) fn over(
+        &self,
+        id: &'static str,
+        (around, material): (Around, Material),
+        column: AnyElement,
+        cx: &App,
+    ) -> Div {
+        let whole = div().relative().size_full();
+        let sheet = div().absolute().top(around.top).bottom(around.bottom);
+        if self.is_at_rest() || !self.open {
+            let island = surface::rimmed(material, column, cx).id(id);
+            let sheet = sheet.left(around.left).right(around.right);
+            return whole.child(sheet.child(island.test_support()));
+        }
+        let sheet = match self.side {
+            Side::Left => sheet.left(around.left),
+            Side::Right => sheet.right(around.right),
+        };
+        let room = self.width - around.across();
+        let stands = div()
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .w(room)
+            .opacity(self.edge.words)
+            .child(column);
+        let stands = match self.side {
+            Side::Left => stands.left_0(),
+            Side::Right => stands.right_0(),
+        };
+        let island = surface::rimmed(material, stands, cx).id(id);
+        whole.child(
+            sheet
+                .w(room * self.edge.opened)
+                .child(island.test_support()),
+        )
+    }
+
+    pub(super) fn half(&self, column: AnyElement, cx: &App) -> Div {
         let whole = div().relative().size_full();
         if self.is_at_rest() || !self.open {
-            return whole
-                .child(column)
-                .when(self.beside_a_moving_one, |whole| whole.child(self.line(cx)));
+            return whole.child(column);
         }
         let stands = div()
             .absolute()
@@ -196,11 +249,11 @@ impl Moving {
         }))
     }
 
-    pub(super) fn leaves(&self, cx: &App) -> Option<Div> {
+    pub(super) fn leaves(&self, material: Material, cx: &App) -> Option<Div> {
         let is_gone = self.is_at_rest() || self.open;
         (!is_gone).then(|| {
             self.lined(self.width * self.edge.opened, cx)
-                .bg(cx.theme().background)
+                .bg(cx.look().glass.solid(material))
         })
     }
 
@@ -248,7 +301,7 @@ mod tests {
             open,
             edge,
             width: px(480.),
-            beside_a_moving_one: false,
+            spare: Pixels::ZERO,
         }
     }
 

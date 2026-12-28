@@ -74,6 +74,19 @@ impl Density {
     pub const ALL: [Density; 3] = [Density::Tight, Density::Usual, Density::Roomy];
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Glass {
+    Clear,
+    #[default]
+    Tinted,
+    Off,
+}
+
+impl Glass {
+    pub const ALL: [Glass; 3] = [Glass::Clear, Glass::Tinted, Glass::Off];
+}
+
 pub(super) mod tongue {
     use ade_words::Tongue;
     use serde::{Deserialize, Deserializer, Serialize, Serializer};

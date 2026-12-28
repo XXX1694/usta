@@ -6,7 +6,7 @@ use gpui_kit::{App, WindowAppearance};
 
 use super::own::file_of;
 use super::shelf::Shelf;
-use super::{ActiveLook as _, Look, accent, font, native, usual, wear_as};
+use super::{Look, accent, as_read, font, native, usual, wear_as};
 use crate::offscreen;
 
 const BLACK: &str = "black";
@@ -101,7 +101,7 @@ fn dress_the_app(is_dark: Option<bool>, cx: &App) {
 
 fn put_on(look: &Look, cx: &mut App) {
     let is_worn = |worn: &Look| worn.id == look.id && worn.is_like(look);
-    if cx.has_global::<Look>() && is_worn(cx.look()) {
+    if cx.has_global::<Look>() && is_worn(as_read(cx)) {
         return;
     }
     wear_as(look, cx);

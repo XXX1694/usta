@@ -28,6 +28,7 @@ use crate::cockpit::Cockpit;
 use crate::editor::page::CodePage;
 use crate::focus::Walk;
 use crate::kept::still;
+use crate::look::ActiveLook as _;
 use crate::motion::now;
 use crate::panel::ServicesView;
 use crate::prefs::AppPrefs;
@@ -257,7 +258,7 @@ impl Render for Bar {
         };
         let (left, right) = (side(left, self, cx), side(right, self, cx));
         let falls = release::flying(window.viewport_size().height, cx);
-        let theme = cx.theme();
+        let (theme, glass) = (cx.theme(), cx.look().glass);
         h_flex()
             .id(ids::BAR)
             .relative()
@@ -265,8 +266,8 @@ impl Render for Bar {
             .h(HEIGHT)
             .px(EDGE)
             .border_t_1()
-            .border_color(theme.border)
-            .bg(theme.background)
+            .border_color(glass.hair)
+            .bg(glass.chrome)
             .type_meta()
             .tabular()
             .text_color(theme.muted_foreground)

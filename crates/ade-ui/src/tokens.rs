@@ -16,8 +16,10 @@ pub mod folio;
 pub mod gutter;
 pub mod home;
 pub mod hunt;
+pub mod island;
 pub mod kit;
 pub mod leaf;
+pub mod markdown;
 pub mod motion;
 pub mod news;
 pub mod night;
@@ -253,18 +255,6 @@ pub fn inner_ring(color: Hsla) -> Vec<BoxShadow> {
         inset: true,
         ..shadow(color, px(0.), RING)
     }]
-}
-
-pub mod markdown {
-    use gpui_kit::{Pixels, px};
-
-    use super::scale::{Size, at};
-
-    pub const HEADINGS: [(Size, Size); 3] =
-        [(at(24.), at(32.)), (at(20.), at(28.)), (at(17.), at(27.))];
-    pub const INLINE_CODE: Size = at(14.4);
-    pub const CELL: Pixels = px(6.);
-    pub const CELL_TEXT: Size = at(15.);
 }
 
 pub mod sheet {

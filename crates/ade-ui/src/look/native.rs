@@ -31,6 +31,21 @@ fn of_the_system() -> Option<bool> {
     None
 }
 
+#[cfg(target_os = "macos")]
+pub(crate) fn eyes() -> Option<(bool, bool)> {
+    objc2::MainThreadMarker::new()?;
+    let workspace = objc2_app_kit::NSWorkspace::sharedWorkspace();
+    Some((
+        workspace.accessibilityDisplayShouldReduceTransparency(),
+        workspace.accessibilityDisplayShouldIncreaseContrast(),
+    ))
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn eyes() -> Option<(bool, bool)> {
+    None
+}
+
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
     use objc2_app_kit::{

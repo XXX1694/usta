@@ -11,6 +11,7 @@ use crate::closed::Part;
 use crate::cockpit::Half;
 use crate::ids;
 use crate::kept::kept;
+use crate::look::Material;
 use crate::sidebar::CarriedSession;
 use crate::theme::layout;
 use crate::tokens::{beside as token, radius, space};
@@ -82,7 +83,7 @@ impl Shell {
         if !is_pair {
             return page
                 .child(chat)
-                .children(moving.leaves(cx))
+                .children(moving.leaves(Material::Pane, cx))
                 .into_any_element();
         }
         let place = |half: Half| {
@@ -103,7 +104,7 @@ impl Shell {
         page.id(ids::CHAT_COLUMNS)
             .on_drag_move(cx.listener(Self::drag_the_border))
             .child(active)
-            .child(place(beside).child(moving.over(quiet, cx)))
+            .child(place(beside).child(moving.half(quiet, cx)))
             .when(moving.is_at_rest(), |page| page.child(border(left, cx)))
             .into_any_element()
     }

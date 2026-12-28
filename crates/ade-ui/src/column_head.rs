@@ -15,7 +15,7 @@ use crate::fill;
 use crate::ids;
 use crate::shortcuts::{NextNeedsYou, ToggleSidebar};
 use crate::theme::layout;
-use crate::tokens::{size, space};
+use crate::tokens::{island, size, space};
 use crate::widgets::dot;
 use crate::words::Words as _;
 
@@ -26,13 +26,40 @@ pub enum Rule {
 }
 
 pub fn window_options() -> WindowOptions {
+    with_the_lights_at(layout::TRAFFIC_LIGHTS)
+}
+
+pub fn window_options_of_a_page() -> WindowOptions {
+    with_the_lights_at(layout::TRAFFIC_LIGHTS_ON_A_PAGE)
+}
+
+fn with_the_lights_at(inset: Pixels) -> WindowOptions {
     WindowOptions {
         titlebar: Some(TitlebarOptions {
-            traffic_light_position: Some(point(layout::TRAFFIC_LIGHTS, layout::TRAFFIC_LIGHTS)),
+            traffic_light_position: Some(point(inset, inset)),
             ..TitleBar::title_bar_options()
         }),
         ..TitleBar::window_options()
     }
+}
+
+pub fn window_edge() -> impl IntoElement {
+    div()
+        .id(ids::WINDOW_EDGE)
+        .absolute()
+        .top_0()
+        .left_0()
+        .right_0()
+        .h(island::EDGE)
+        .child(
+            TitleBar::new()
+                .window_controls(false)
+                .h(island::EDGE)
+                .p_0()
+                .bg(transparent_black())
+                .border_color(transparent_black()),
+        )
+        .test_support()
 }
 
 pub fn column_head(id: &'static str, rule: Rule, row: Div, cx: &App) -> impl IntoElement + use<> {

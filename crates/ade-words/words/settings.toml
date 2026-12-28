@@ -191,6 +191,26 @@ ru = "Обычно"
 en = "Roomy"
 ru = "Просторно"
 
+[glass]
+en = "Glass"
+ru = "Стекло"
+
+[desktop_through_the_window]
+en = "How much of the desktop shows through the window"
+ru = "Насколько рабочий стол виден сквозь окно"
+
+[glass_clear]
+en = "Clear"
+ru = "Прозрачное"
+
+[glass_tinted]
+en = "Tinted"
+ru = "Тонированное"
+
+[glass_off]
+en = "Off"
+ru = "Выключено"
+
 [status_bar]
 en = "Status bar"
 ru = "Полоса внизу"
