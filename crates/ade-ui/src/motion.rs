@@ -5,7 +5,7 @@ mod path;
 
 pub use anew::{Words, said_anew};
 pub use edge::{Edge, closing_since, left, opened, turned_at, words_shown};
-pub use hover::{hover_fill, pressing};
+pub use hover::{Press, WeakPress, hover_fill, pressing};
 pub use path::down_and_across;
 
 use std::collections::HashMap;

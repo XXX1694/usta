@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use gpui_kit::{App, ElementId, Hsla, Window};
+use gpui_kit::{App, ElementId, Entity, Hsla, WeakEntity, Window};
 
 use super::{child, now};
 use crate::tokens::ease_out;
@@ -73,22 +73,45 @@ fn hovering(
     (share, track)
 }
 
-pub fn pressing(
-    id: &ElementId,
-    window: &mut Window,
-    cx: &mut App,
-) -> (bool, impl Fn(bool, &mut App) + Clone + 'static) {
-    let state = window.use_keyed_state(child(id, "pressed"), cx, |_, _| false);
-    let is_down = *state.read(cx);
-    let press = move |down: bool, cx: &mut App| {
-        state.update(cx, |is_down, cx| {
+#[derive(Clone)]
+pub struct Press(Entity<bool>);
+
+#[derive(Clone)]
+pub struct WeakPress(WeakEntity<bool>);
+
+impl Press {
+    pub fn is_down(&self, cx: &App) -> bool {
+        *self.0.read(cx)
+    }
+
+    pub fn set(&self, down: bool, cx: &mut App) {
+        self.0.update(cx, |is_down, cx| {
             if *is_down != down {
                 *is_down = down;
                 cx.notify();
             }
         });
-    };
-    (is_down, press)
+    }
+
+    pub fn weak(&self) -> WeakPress {
+        WeakPress(self.0.downgrade())
+    }
+}
+
+impl WeakPress {
+    pub fn is_shown(&self) -> bool {
+        self.0.upgrade().is_some()
+    }
+
+    pub fn goes_down(&self, cx: &mut App) {
+        if let Some(press) = self.0.upgrade() {
+            Press(press).set(true, cx);
+        }
+    }
+}
+
+pub fn pressing(id: &ElementId, window: &mut Window, cx: &mut App) -> Press {
+    Press(window.use_keyed_state(child(id, "pressed"), cx, |_, _| false))
 }
 
 pub fn hover_fill(

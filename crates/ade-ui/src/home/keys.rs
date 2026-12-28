@@ -2,13 +2,14 @@ use ade_core::{ProjectId, QueueTaskId, RoutineId, SessionId};
 use gpui_kit::component::button::Button;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Div, Entity, KeyDownEvent, Role, ScrollHandle, SharedString, Stateful, Window,
+    App, Div, Entity, KeyDownEvent, MouseButton, Role, ScrollHandle, SharedString, Stateful, Window,
 };
 
 use super::sections::Fold;
 use crate::cockpit::Both;
 use crate::focus::{Keyboard as _, Walk};
 use crate::ids;
+use crate::motion::{Press, WeakPress};
 use crate::theme::layout;
 use crate::tokens::radius;
 
@@ -38,6 +39,7 @@ struct State {
     walk: Walk<Spot>,
     scroll: ScrollHandle,
     pointed: Option<Spot>,
+    presses: Vec<(Spot, WeakPress)>,
 }
 
 #[derive(Clone)]
@@ -49,6 +51,7 @@ impl Keys {
             walk: Walk::new(cx),
             scroll: ScrollHandle::new(),
             pointed: None,
+            presses: Vec::new(),
         });
         let held = state.read(cx).walk.holds(window, cx);
         state.update(cx, |state, _| state.walk.lay(order, None, held));
@@ -102,6 +105,23 @@ impl Keys {
         });
     }
 
+    pub(super) fn shows_the_press(&self, spot: Spot, press: &Press, cx: &mut App) {
+        let press = press.weak();
+        self.0.update(cx, |state, _| {
+            let presses = &mut state.presses;
+            presses.retain(|(known, shown)| *known != spot && shown.is_shown());
+            presses.push((spot, press));
+        });
+    }
+
+    fn is_pressed(&self, spot: Spot, cx: &mut App) {
+        let presses = &self.0.read(cx).presses;
+        let shown = presses.iter().find(|(known, _)| *known == spot);
+        if let Some(press) = shown.map(|(_, press)| press.clone()) {
+            press.goes_down(cx);
+        }
+    }
+
     pub(super) fn stop<E: InteractiveElement>(&self, spot: Spot, row: E, cx: &App) -> E {
         self.0.read(cx).walk.stop(spot, row)
     }
@@ -130,12 +150,18 @@ impl Keys {
         press: impl Fn(&mut Window, &mut App) + 'static,
         cx: &App,
     ) -> Stateful<Div> {
+        let keys = self.clone();
         self.sighted(row, spot, cx)
             .rounded(radius::LG - layout::HAIRLINE)
             .role(Role::Button)
             .aria_label(name)
             .keyboard_ring(cx)
             .kept_by_keyboard()
+            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                if !window.default_prevented() {
+                    keys.is_pressed(spot, cx);
+                }
+            })
             .on_click(move |_, window, cx| {
                 cx.stop_propagation();
                 press(window, cx);

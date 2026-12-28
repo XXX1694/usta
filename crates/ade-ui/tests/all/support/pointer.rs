@@ -1,9 +1,10 @@
 use std::path::PathBuf;
 
+use gpui_kit::component::ActiveTheme;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    Bounds, ElementId, ExternalPaths, FileDropEvent, Modifiers, MouseButton, MouseDownEvent,
-    MouseUpEvent, Pixels, Point, VisualTestContext, point, px,
+    Background, Bounds, ElementId, ExternalPaths, FileDropEvent, Modifiers, MouseButton,
+    MouseDownEvent, MouseUpEvent, Pixels, Point, VisualTestContext, point, px,
 };
 
 use super::frame;
@@ -11,6 +12,43 @@ use super::frame;
 pub fn bounds(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Option<Bounds<Pixels>> {
     let id = id.into();
     cx.update(|window, _| window.try_find(id).map(|found| found.bounds()))
+}
+
+pub fn stands_pressed(cx: &mut VisualTestContext, at: Point<Pixels>) -> bool {
+    cx.update(|window, cx| {
+        let pressed = Background::from(cx.theme().button_active);
+        let at = at.scale(window.scale_factor());
+        let painted = window.painted_quads().into_iter();
+        let mut under = painted
+            .filter(|quad| quad.bounds.contains(&at) && quad.content_mask.bounds.contains(&at));
+        under.any(|quad| quad.background == pressed)
+    })
+}
+
+pub fn ground_on_top(cx: &mut VisualTestContext, at: Point<Pixels>) -> Option<Background> {
+    cx.update(|window, _| {
+        let at = at.scale(window.scale_factor());
+        let painted = window.painted_quads().into_iter();
+        let under = painted
+            .filter(|quad| quad.bounds.contains(&at) && quad.content_mask.bounds.contains(&at));
+        let grounds = under.map(|quad| quad.background);
+        grounds.filter(|ground| !ground.is_transparent()).last()
+    })
+}
+
+pub fn points_at(cx: &mut VisualTestContext, at: Point<Pixels>) {
+    cx.simulate_mouse_move(at, None, Modifiers::default());
+    frame(cx);
+}
+
+pub fn goes_down(cx: &mut VisualTestContext, at: Point<Pixels>) {
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
+    frame(cx);
+}
+
+pub fn is_let_go(cx: &mut VisualTestContext, at: Point<Pixels>) {
+    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::default());
+    frame(cx);
 }
 
 pub fn click_on(cx: &mut VisualTestContext, at: Point<Pixels>) {

@@ -213,6 +213,7 @@ mod pr_sheet;
 mod pr_taken_in;
 mod pr_whole_way;
 mod pressed;
+mod pressed_home;
 #[path = "../../../ade-lsp/tests/all/pretend.rs"]
 mod pretend_server;
 mod preview_follows;

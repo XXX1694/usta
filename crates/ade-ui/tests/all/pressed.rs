@@ -6,9 +6,12 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     Background, ElementId, Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext,
-    VisualTestContext, point, px,
+    VisualTestContext, point, px, size,
 };
 
+use crate::support::history::{history, id, show_commits, told, wait_for_commits};
+use crate::support::pointer::{goes_down, ground_on_top, is_let_go, points_at, stands_pressed};
+use crate::support::repo::Repo;
 use crate::support::wakeups::pass;
 use crate::support::{feed, frame, open, project, session};
 
@@ -44,14 +47,7 @@ impl Desk<'_> {
     }
 
     fn is_pressed(&mut self, at: Point<Pixels>) -> bool {
-        self.cx.update(|window, cx| {
-            let pressed = Background::from(cx.theme().button_active);
-            let at = at.scale(window.scale_factor());
-            let painted = window.painted_quads().into_iter();
-            let mut under = painted
-                .filter(|quad| quad.bounds.contains(&at) && quad.content_mask.bounds.contains(&at));
-            under.any(|quad| quad.background == pressed)
-        })
+        stands_pressed(self.cx, at)
     }
 
     fn hovered(&mut self, at: Point<Pixels>) -> f32 {
@@ -150,5 +146,57 @@ fn a_pointer_that_turns_back_does_not_make_the_fill_jump(cx: &mut TestAppContext
         pass(SETTLED, desk.cx),
         0,
         "a fill that stands asks for nothing"
+    );
+}
+
+#[gpui_kit::test]
+fn a_row_of_the_tree_of_commits_answers_a_press_in_its_frame(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    let repo = Repo::new();
+    repo.write("src/total.rs", "fn total() {}\n");
+    repo.commit_all("feat: count the basket");
+    let _told = told(&shell, repo, cx);
+    show_commits(&shell, cx);
+    wait_for_commits(&shell, 2, cx);
+    let read = history(&shell, cx).unwrap();
+    let row = ids::commit(id(&read, 1));
+    let at = cx.update(|window, _| window.find(row).bounds().center());
+    points_at(cx, at);
+    assert!(!stands_pressed(cx, at), "a pointer alone presses nothing");
+    goes_down(cx, at);
+    assert!(
+        stands_pressed(cx, at),
+        "the commit answers before the button is let go"
+    );
+    let away = at + point(px(600.), px(0.));
+    cx.simulate_mouse_move(away, MouseButton::Left, Modifiers::default());
+    is_let_go(cx, away);
+    assert!(!stands_pressed(cx, at), "and lets go with the button");
+}
+
+#[gpui_kit::test]
+fn the_plate_of_the_three_dots_follows_the_press_of_its_row(cx: &mut TestAppContext) {
+    let (_shell, mut desk) = desk(cx);
+    let pressed = desk
+        .cx
+        .update(|_, cx| Background::from(cx.theme().button_active));
+    let at = desk.middle(ids::sidebar_session(desk.rests.id));
+    points_at(desk.cx, at);
+    pass(SETTLED, desk.cx);
+    let dots = ids::session_more("sidebar", desk.rests.id);
+    let dots = desk.cx.update(|window, _| window.find(dots).bounds());
+    let plate = point(dots.left() - px(2.), dots.center().y);
+    assert_ne!(ground_on_top(desk.cx, plate), Some(pressed), "at rest");
+    goes_down(desk.cx, at);
+    let under_the_dots = ground_on_top(desk.cx, plate);
+    let away = at + point(px(0.), px(300.));
+    desk.cx
+        .simulate_mouse_move(away, MouseButton::Left, Modifiers::default());
+    is_let_go(desk.cx, away);
+    assert_eq!(
+        under_the_dots,
+        Some(pressed),
+        "no dark square on a pressed row"
     );
 }

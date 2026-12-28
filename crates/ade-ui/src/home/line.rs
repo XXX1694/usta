@@ -28,8 +28,9 @@ pub(super) fn line_frame(
     cx: &mut App,
 ) -> Stateful<Div> {
     let (shown, track) = hover_fill(&id, fill::hover(cx), window, cx);
-    let (is_down, down) = pressing(&id, window, cx);
-    let (up, out) = (down.clone(), down.clone());
+    let press = pressing(&id, window, cx);
+    keys.shows_the_press(spot, &press, cx);
+    let (is_down, lifted, left) = (press.is_down(cx), press.clone(), press);
     let pressed = fill::pressed(cx);
     let keys = keys.clone();
     h_flex()
@@ -43,9 +44,12 @@ pub(super) fn line_frame(
         .pr(space::S2)
         .rounded(radius::LG)
         .bg(if is_down { pressed } else { shown })
-        .on_mouse_down(MouseButton::Left, move |_, _, cx| down(true, cx))
-        .on_mouse_up(MouseButton::Left, move |_, _, cx| up(false, cx))
-        .on_mouse_up_out(MouseButton::Left, move |_, _, cx| out(false, cx))
+        .capture_any_mouse_up(move |event, _, cx| {
+            if event.button == MouseButton::Left {
+                lifted.set(false, cx);
+            }
+        })
+        .on_mouse_up_out(MouseButton::Left, move |_, _, cx| left.set(false, cx))
         .on_hover(move |on, window, cx| {
             track(on, window, cx);
             if *on {

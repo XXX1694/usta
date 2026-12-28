@@ -35,6 +35,6 @@ Steps:
 ## Gotchas
 
 - A digit answers a question and never allows a command. That is meant.
-- A row answers the press itself, on a brighter ground, before the button is let go.
+- A row answers the press itself, on a brighter ground, and lets go when the button is let go, on the row or elsewhere. A button inside a row presses only itself, and a row that opens nothing does not answer.
 - A command with `$(…)`, backquotes or `<<` has no `Allow` on Home, it is read in the chat.
 - In a new project Home shows the first three tasks instead of lists, see [first-start](first-start.md).
