@@ -68,7 +68,6 @@ impl Edit {
                 None => had_landed || is_anothers,
             };
             self.was_seen |= !self.has_landed;
-            self.was_taken_back &= self.has_landed;
         } else if !had_landed {
             self.has_landed = was_committed || self.made_at < now - GIT_MAY_BE_BEHIND;
             let went = self.has_landed && !was_committed;
