@@ -252,6 +252,8 @@ mod servers;
 mod services;
 mod services_acts;
 mod services_log;
+mod services_panel;
+mod services_port;
 mod session_clock;
 mod session_look;
 mod session_memory;

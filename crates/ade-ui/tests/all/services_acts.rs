@@ -8,7 +8,7 @@ use ade_ui::ServicesView;
 use ade_ui::cockpit::{Cockpit, PanelTab};
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AppContext as _, ElementId, Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
 use tempfile::TempDir;
 
 use crate::pretend::{Pretend, Says};
@@ -19,16 +19,22 @@ use crate::support::{
 
 const WHOLE: &str = r#"{"services":{"db":{"ports":[{"host_ip":"127.0.0.1","target":5432,"published":"5433"}]},"worker":{"volumes":[{"type":"bind","source":"/var/run/docker.sock","target":"/s"}]}}}"#;
 
-struct Yard {
-    cockpit: Entity<Cockpit>,
-    view: Entity<ServicesView>,
+pub struct Yard {
+    pub cockpit: Entity<Cockpit>,
+    pub view: Entity<ServicesView>,
     pretend: Pretend,
     root: PathBuf,
-    project: ProjectId,
+    pub project: ProjectId,
     _room: TempDir,
 }
 
-fn line(root: &std::path::Path, service: &str, state: &str, project: &str, port: u16) -> String {
+pub fn line(
+    root: &std::path::Path,
+    service: &str,
+    state: &str,
+    project: &str,
+    port: u16,
+) -> String {
     format!(
         "{{\"id\":\"1f\",\"name\":\"{project}-{service}-1\",\"state\":\"{state}\",\
          \"status\":\"Exited (0) now\",\"ports\":\"127.0.0.1:{port}->5432/tcp\",\
@@ -57,11 +63,11 @@ impl Yard {
             .ready()
     }
 
-    fn lsof(&self, says: Says) -> PathBuf {
+    pub fn lsof(&self, says: Says) -> PathBuf {
         self.pretend.tool("lsof").on(&[], says).ready()
     }
 
-    fn orders(&self) -> Vec<String> {
+    pub fn orders(&self) -> Vec<String> {
         let lines = self.pretend.lines().into_iter();
         let is_an_order = |line: &String| {
             [" up ", " start ", " stop ", " restart "]
@@ -72,7 +78,7 @@ impl Yard {
         lines.filter(is_an_order).collect()
     }
 
-    fn acts(&self, act: Act, cx: &mut VisualTestContext) {
+    pub fn acts(&self, act: Act, cx: &mut VisualTestContext) {
         cx.update(|window, cx| {
             self.view
                 .update(cx, |view, cx| view.asks_or_acts(act, window, cx));
@@ -80,7 +86,7 @@ impl Yard {
         frame(cx);
     }
 
-    fn rests(&self, what: &str, cx: &mut VisualTestContext) {
+    pub fn rests(&self, what: &str, cx: &mut VisualTestContext) {
         wait_until(cx, what, |cx| {
             frame(cx);
             !self.view.read_with(cx, |view, _| view.is_busy())
@@ -88,7 +94,7 @@ impl Yard {
     }
 }
 
-fn yard<'a>(
+pub fn yard<'a>(
     cx: &'a mut TestAppContext,
     listed: impl Fn(&std::path::Path) -> String,
     others: &[(&str, AgentStatus)],
@@ -148,17 +154,17 @@ fn yard<'a>(
     (yard, cx)
 }
 
-fn is_there(id: impl Into<ElementId>, cx: &mut VisualTestContext) -> bool {
+pub fn is_there(id: impl Into<ElementId>, cx: &mut VisualTestContext) -> bool {
     let id = id.into();
     cx.update(|window, _| window.try_find(id).is_some())
 }
 
-fn label(id: impl Into<ElementId>, cx: &mut VisualTestContext) -> String {
+pub fn label(id: impl Into<ElementId>, cx: &mut VisualTestContext) -> String {
     let id = id.into();
     cx.update(|window, _| window.find(id).label().unwrap_or_default().to_owned())
 }
 
-fn nothing(_: &std::path::Path) -> String {
+pub fn nothing(_: &std::path::Path) -> String {
     String::new()
 }
 
@@ -192,42 +198,6 @@ fn the_first_start_asks_and_a_changed_file_asks_again(cx: &mut TestAppContext) {
     assert_eq!(asked, "compose.yaml changed since you allowed it");
     assert!(!is_there(ids::SERVICES_ALL, cx), "the question comes first");
     assert_eq!(yard.orders().len(), 2);
-}
-
-#[gpui_kit::test]
-fn a_taken_port_is_said_under_the_service_and_nothing_starts(cx: &mut TestAppContext) {
-    let elsewhere = |_: &std::path::Path| {
-        let other = std::path::Path::new("/nowhere/ledger");
-        line(other, "store", "running", "ledger", 5433)
-    };
-    let (yard, cx) = yard(cx, elsewhere, &[]);
-    yard.acts(Act::Start("db".to_owned()), cx);
-    yard.rests("the file to be read", cx);
-    cx.update(|window, cx| window.click(ids::SERVICES_ALLOW, cx));
-    wait_until(cx, "the port to be looked at", |cx| {
-        frame(cx);
-        is_there(ids::SERVICE_TROUBLE, cx)
-    });
-    let told = label(ids::SERVICE_TROUBLE, cx);
-    assert_eq!(told, "Port 5433 is used by store of ledger.");
-    assert_eq!(label(ids::service("db"), cx), "db, not started");
-    assert!(yard.orders().is_empty());
-}
-
-#[gpui_kit::test]
-fn a_port_that_a_program_of_the_mac_holds_names_it_and_nothing_starts(cx: &mut TestAppContext) {
-    let (yard, cx) = yard(cx, nothing, &[]);
-    yard.lsof(Says::printed("p4312\ncOld\\x20Node\nn127.0.0.1:5433\n"));
-    yard.acts(Act::Start("db".to_owned()), cx);
-    yard.rests("the file to be read", cx);
-    cx.update(|window, cx| window.click(ids::SERVICES_ALLOW, cx));
-    wait_until(cx, "the port to be looked at", |cx| {
-        frame(cx);
-        is_there(ids::SERVICE_TROUBLE, cx)
-    });
-    let told = label(ids::SERVICE_TROUBLE, cx);
-    assert_eq!(told, "Port 5433 is used by Old Node, PID 4312.");
-    assert!(yard.orders().is_empty());
 }
 
 #[gpui_kit::test]
@@ -380,58 +350,4 @@ fn a_start_that_restarts_what_another_session_needs_asks(cx: &mut TestAppContext
     });
     assert_eq!(yard.orders(), ["docker compose up -d"]);
     yard.rests("the command to end", cx);
-}
-
-#[gpui_kit::test]
-fn a_pinned_panel_asks_about_everybody_but_its_own_session(cx: &mut TestAppContext) {
-    let others = [("Trip export", AgentStatus::Working)];
-    let (yard, cx) = yard(cx, nothing, &others);
-    let named = |cx: &mut VisualTestContext| {
-        yard.cockpit
-            .read_with(cx, |cockpit, _| cockpit.who_shares_services(yard.project))
-    };
-    assert_eq!(named(cx), ["Trip export"]);
-    yard.cockpit.update(cx, |cockpit, cx| {
-        let here = cockpit.selected();
-        let sessions = cockpit.state().sessions().iter();
-        let mut other = sessions.filter(|session| Some(session.id) != here);
-        let other = other.next().map(|session| session.id).unwrap();
-        cockpit.panel_stands_apart(true, cx);
-        cockpit.keep_the_panel_with(here, cx);
-        cockpit.open_session(other, cx);
-    });
-    assert_eq!(
-        named(cx),
-        ["Trip export"],
-        "the panel is still of the first"
-    );
-}
-
-#[gpui_kit::test]
-fn only_the_panel_that_is_seen_asks_docker(cx: &mut TestAppContext) {
-    let (yard, cx) = yard(cx, nothing, &[]);
-    let watches =
-        |cx: &mut VisualTestContext| yard.view.read_with(cx, |view, _| view.is_watching());
-    assert!(watches(cx));
-    for (is_apart, is_asked) in [(true, false), (false, true)] {
-        yard.cockpit
-            .update(cx, |cockpit, cx| cockpit.panel_stands_apart(is_apart, cx));
-        frame(cx);
-        assert_eq!(watches(cx), is_asked);
-    }
-}
-
-#[gpui_kit::test]
-fn the_window_of_the_panel_knows_its_services_at_once(cx: &mut TestAppContext) {
-    let (yard, cx) = yard(cx, nothing, &[]);
-    yard.cockpit
-        .update(cx, |cockpit, cx| cockpit.panel_stands_apart(true, cx));
-    frame(cx);
-    let chat = yard.view.read_with(cx, |view, _| view.session().clone());
-    let new = cx.update(|_, cx| {
-        let new = cx.new(|cx| ServicesView::new(yard.cockpit.clone(), chat, cx));
-        new.update(cx, |new, cx| new.stands_apart(cx));
-        new
-    });
-    assert!(new.read_with(cx, |new, _| new.is_watching()));
 }
