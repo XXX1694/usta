@@ -3,13 +3,14 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ade_release::{
     Arrival, Back, Errand, Fault, Hold, Opens, Patience, Plan, Signer, came_back, finish_within,
     is_being_replaced,
 };
 
+use crate::own_process::ran_in_its_own_process;
 use crate::yard::{App, Yard, image_with, put_app};
 
 const SOON: Patience = Patience {
@@ -21,6 +22,8 @@ const AT_ONCE: Patience = Patience {
     starts: Duration::from_secs(1),
     ..SOON
 };
+const ONLY_A_HANG_TAKES: Duration = Duration::from_secs(120);
+const BEGINS_AND_NO_MORE: &str = r#"[ "$1" = --begins ] && exit 0"#;
 
 fn ends_soon() -> i32 {
     let mut quits = Command::new("/bin/sleep").arg("0.3").spawn().unwrap();
@@ -31,10 +34,11 @@ fn ends_soon() -> i32 {
 
 fn plan(yard: &Yard, does: &str) -> (Plan, PathBuf) {
     let bytes = image_with(&App {
-        does,
+        does: &format!("{BEGINS_AND_NO_MORE}\n{does}"),
         ..App::default()
     });
     let staged = yard.staged(&bytes, 31, &Signer::nobody()).unwrap();
+    assert_eq!(staged.begins(), Ok(()), "only what begins is put in place");
     let told = yard.folder.path().join("told");
     let words = vec![told.to_string_lossy().into_owned()];
     let lock = yard.folder.path().join("usta.lock");
@@ -60,13 +64,16 @@ fn finish(plan: &Plan, patience: Patience) -> Result<bool, Fault> {
 }
 
 fn comes_to_say(told: &Path, words: &str) {
-    for _ in 0..200 {
-        if fs::read_to_string(told).is_ok_and(|it| it == words) {
+    let hangs = Instant::now() + ONLY_A_HANG_TAKES;
+    loop {
+        let said = fs::read_to_string(told).unwrap_or_default();
+        if said == words {
             return;
         }
+        let may_come = words.starts_with(&said) && Instant::now() < hangs;
+        assert!(may_come, "{words:?} was waited for, {said:?} was said");
         thread::sleep(Duration::from_millis(50));
     }
-    panic!("{words:?} is not {:?}", fs::read_to_string(told));
 }
 
 fn arrival(yard: &Yard) -> Arrival {
@@ -142,6 +149,9 @@ fn whoever_took_the_data_in_between_is_left_alone() {
 
 #[test]
 fn a_copy_that_somebody_holds_is_not_cleaned() {
+    if ran_in_its_own_process() {
+        return;
+    }
     let yard = Yard::new();
     let (plan, _) = plan(&yard, "");
     let held = Hold::on(&[&plan.staged]);
@@ -219,6 +229,9 @@ fn nothing_is_changed_while_the_old_usta_still_runs() {
 
 #[test]
 fn a_quit_puts_the_new_one_in_place_and_opens_nothing() {
+    if ran_in_its_own_process() {
+        return;
+    }
     let yard = Yard::new();
     let (plan, told) = left(&yard);
     assert_eq!(yard.build(), 30, "nothing is changed before the quit");
@@ -294,6 +307,9 @@ fn only_an_older_usta_comes_back() {
 
 #[test]
 fn who_is_opened_in_the_middle_of_an_exchange_knows_it() {
+    if ran_in_its_own_process() {
+        return;
+    }
     let yard = Yard::new();
     let program = yard.place.join("Contents/MacOS/Usta");
     assert!(!is_being_replaced(&program));
