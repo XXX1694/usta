@@ -46,8 +46,11 @@ impl Arrival {
     pub fn stays(&self) -> bool {
         let is_new = self.is_new();
         if is_new {
-            fs::write(self.room.join(ARRIVED), "").ok();
-            fs::remove_file(self.room.join(REPLACED)).ok();
+            let (arrived, mark) = (self.room.join(ARRIVED), self.room.join(REPLACED));
+            if fs::write(&arrived, "").is_err() {
+                fs::rename(&mark, &arrived).ok();
+            }
+            fs::remove_file(&mark).ok();
             forget(&self.room);
         }
         is_new
@@ -66,7 +69,7 @@ impl Arrival {
 }
 
 pub(crate) fn has_arrived(room: &Path) -> bool {
-    room.join(ARRIVED).exists() || !room.join(REPLACED).exists()
+    room.join(ARRIVED).exists()
 }
 
 pub(crate) fn marked_as_new<T>(
@@ -77,6 +80,7 @@ pub(crate) fn marked_as_new<T>(
     let marked =
         fs::create_dir_all(room).and_then(|()| fs::write(room.join(REPLACED), release.tag()));
     if marked.is_err() {
+        is_taken_back(room);
         let folder = room.to_owned();
         return Err(Fault::NoRights { folder });
     }
@@ -114,10 +118,9 @@ mod tests {
         });
         assert_eq!(done, Err(failed));
         assert!(!mark.exists());
-        assert!(has_arrived(room.path()), "nobody waits for an arrival");
 
         assert_eq!(marked_as_new(room.path(), &release, || Ok(7)), Ok(7));
         assert_eq!(fs::read_to_string(&mark).unwrap(), release.tag());
-        assert!(!has_arrived(room.path()));
+        assert!(!has_arrived(room.path()), "a mark is no arrival");
     }
 }
