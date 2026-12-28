@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use ade_bridge::Recalls;
 use ade_core::{
     BusEvent, BusRecv, LastPage, Page, SessionId, Store, StoreError, TaskSession, TraceEvent,
     Writes,
@@ -35,7 +36,17 @@ fn whole(events: Vec<TraceEvent>) -> LastPage {
 }
 
 impl Cockpit {
+    pub fn agents_recall(&mut self, recalls: Recalls) {
+        if let Some(store) = &self.store {
+            recalls.reads(Arc::clone(store));
+        }
+        self.keeping.recalls = Some(recalls);
+    }
+
     pub fn use_store(&mut self, store: Arc<Store>, cx: &mut Context<Self>) {
+        if let Some(recalls) = &self.keeping.recalls {
+            recalls.reads(Arc::clone(&store));
+        }
         self.read_the_prs(Arc::clone(&store), cx);
         self.pen = Some(Pen::Own(Arc::clone(&store)));
         self.store = Some(store);

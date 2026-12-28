@@ -111,6 +111,7 @@ async fn stands(
     grounds: Option<&Grounds>,
 ) -> Option<Queue> {
     let (ledger, grounds) = ledger.as_ref().ok().zip(grounds)?;
+    grounds.recalls.reads(ledger.store());
     match Queue::stands(ledger.store(), bus.clone(), grounds.clone()).await {
         Ok(queue) => Some(queue),
         Err(error) => {

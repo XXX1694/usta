@@ -94,6 +94,7 @@ pub async fn run_feeling(
         seats: Arc::clone(&seats),
         checks: bridge.own_checks(),
         halts: bridge.halts(),
+        recalls: bridge.recalls(),
         hooks: bridge.installer(),
         approvals: Approvals::at(&place.data),
         outfit: place.outfit(),

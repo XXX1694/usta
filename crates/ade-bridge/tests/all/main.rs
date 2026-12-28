@@ -74,4 +74,5 @@ mod transcript;
 mod troubles;
 mod whisper;
 mod who_is_first;
+mod woken;
 mod words;
