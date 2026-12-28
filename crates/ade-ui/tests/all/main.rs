@@ -81,6 +81,7 @@ mod drawings;
 mod drop;
 mod e2e;
 mod earlier;
+mod edit_out_of_sight;
 mod edit_taken_back;
 mod editor_again;
 mod editor_chat;

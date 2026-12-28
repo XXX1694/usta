@@ -38,6 +38,7 @@ fn with_nothing_changed() -> GitView {
             branch: Some("main".to_owned()),
             head: Some("3f9c2ab".to_owned()),
             committed_at: None,
+            elsewhere: ade_git::Elsewhere::default(),
             upstream: None,
             ahead: 0,
             behind: 0,

@@ -65,6 +65,7 @@ fn git(root: &Path, added: u32, ahead: u32) -> GitView {
             branch: Some(BRANCH.to_owned()),
             head: Some("3f9c2ab".to_owned()),
             committed_at: None,
+            elsewhere: ade_git::Elsewhere::default(),
             upstream: Some("origin/feature".to_owned()),
             ahead,
             behind: 0,
