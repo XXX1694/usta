@@ -69,7 +69,15 @@ impl Cockpit {
         self.follow_small_jobs(&changes, cx);
         if lagged {
             self.worklines.is_read_anew();
+            self.reads_the_last_turns_anew();
             self.resync(cx);
+        }
+        if lagged
+            || changes
+                .iter()
+                .any(|change| matches!(change, Change::Session(_)))
+        {
+            self.reads_the_last_turns(cx);
         }
         if !batch.is_empty() {
             self.follow_earlier(cx);
