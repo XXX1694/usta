@@ -156,6 +156,7 @@ mod ide_keys;
 mod instance;
 mod islands;
 mod journal;
+mod kept_sign;
 mod keyboard_ready;
 mod keys;
 mod keys_dialogs;
