@@ -322,8 +322,8 @@ ru = "Из .claude/settings.local.json уйдут строки Usta, всё ва
 
 [written_anew]
 with = ["n: count"]
-en = { one = "{n} file is written anew: what it holds stays, its layout does not.", other = "{n} files are written anew: what they hold stays, their layout does not." }
-ru = { one = "{n} файл будет записан заново: содержимое останется, оформление нет.", few = "{n} файла будут записаны заново: содержимое останется, оформление нет.", many = "{n} файлов будут записаны заново: содержимое останется, оформление нет." }
+en = { one = "{n} file is written anew, in Usta's layout.", other = "{n} files are written anew, in Usta's layout." }
+ru = { one = "{n} файл будет записан заново, в раскладке Usta.", few = "{n} файла будут записаны заново, в раскладке Usta.", many = "{n} файлов будут записаны заново, в раскладке Usta." }
 
 [stay_as_they_are]
 with = ["n: count"]

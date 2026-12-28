@@ -53,14 +53,17 @@ impl Farewell {
 
     pub fn told(self) -> String {
         let said = |count: usize, words: fn(usize) -> String| (count > 0).then(|| words(count));
-        let parts = [
-            Some(say::settings::leaves().to_owned()),
+        let whole = [say::settings::leaves(), say::settings::lines_come_again()];
+        let apart = [
             said(self.anew, say::settings::written_anew),
             said(self.unread, say::settings::stay_as_they_are),
             said(self.line, say::settings::line_stays),
-            Some(say::settings::lines_come_again().to_owned()),
         ];
-        parts.into_iter().flatten().collect::<Vec<_>>().join(" ")
+        let apart: Vec<String> = apart.into_iter().flatten().collect();
+        match apart.is_empty() {
+            true => whole.join(" "),
+            false => format!("{}\n\n{}", whole.join(" "), apart.join("\n")),
+        }
     }
 
     pub fn told_of_one(self) -> String {

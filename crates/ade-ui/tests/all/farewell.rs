@@ -56,10 +56,10 @@ fn the_question_before_usta_leaves_says_what_is_not_given_back_whole_and_it_is_s
     assert_eq!(
         asked_with(cx),
         "Usta's lines leave .claude/settings.local.json, everything of yours stays. \
-         1 file is written anew: what it holds stays, its layout does not. \
-         1 file cannot be changed and stays as it is. \
-         In 1 project the line for this file stays in .git/info/exclude. \
-         Usta writes its lines again when Claude Code is started there."
+         Usta writes its lines again when Claude Code is started there.\n\n\
+         1 file is written anew, in Usta's layout.\n\
+         1 file cannot be changed and stays as it is.\n\
+         In 1 project the line for this file stays in .git/info/exclude."
     );
     click(ids::QUESTION_ANSWER, cx);
 
@@ -93,8 +93,8 @@ fn a_leave_that_changes_no_file_still_says_so(cx: &mut TestAppContext) {
     assert_eq!(
         asked_with(cx),
         "Usta's lines leave .claude/settings.local.json, everything of yours stays. \
-         1 file cannot be changed and stays as it is. \
-         Usta writes its lines again when Claude Code is started there."
+         Usta writes its lines again when Claude Code is started there.\n\n\
+         1 file cannot be changed and stays as it is."
     );
     click(ids::QUESTION_CANCEL, cx);
     assert_eq!(fs::read_to_string(&file).unwrap(), BROKEN);
