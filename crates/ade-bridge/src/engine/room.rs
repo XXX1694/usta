@@ -15,6 +15,7 @@ use super::gates::Checks;
 use super::hushed::learns_from;
 use super::keeper::Told;
 use super::neighbours::{Neighbours, Seen};
+use super::recall::Recalls;
 use crate::event::HookKind;
 use crate::server::Incoming;
 use crate::supervisor::{Ended, Kept, News, Part, keep_up};
@@ -27,6 +28,7 @@ pub(super) struct Desk {
     pub(super) checks: Checks,
     pub(super) news: News,
     pub(super) neighbours: Neighbours,
+    pub(super) recalls: Recalls,
 }
 
 pub(super) enum Errand {
@@ -168,6 +170,9 @@ async fn work(live: Arc<Mutex<Live>>, errands: Errands, seen: Arc<Seen>, desk: A
         }
         seen.is_busy(true);
         learns_from(&mut errand, &live.session.project_root, &desk.bus).await;
+        if matches!(errand, Errand::Hook(_)) {
+            live.recalls_its_crew(&desk.recalls).await;
+        }
         live.does(errand, &desk).await;
         live.marks_whose_the_files_are();
         seen.is_busy(false);

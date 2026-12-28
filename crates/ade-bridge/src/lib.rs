@@ -74,7 +74,7 @@ use supervisor::{Ended, Kept, News, always_beats, keep_up};
 pub use address::Address;
 pub use asked::{COMMAND_IS_NOT_NAMED, PLAN_TOOL};
 pub use doorstep::Doorstep;
-pub use engine::DENIED;
+pub use engine::{DENIED, Recalls};
 pub use error::BridgeError;
 pub use event::{BackgroundTask, Common, ContextWindow, HookEvent, HookKind, ToolCall};
 pub use forwarder::{
@@ -127,6 +127,7 @@ pub struct Bridge {
     engine: mpsc::UnboundedSender<Incoming>,
     checks: Checks,
     halts: Halts,
+    recalls: Recalls,
     parts: Vec<Kept>,
     served: Shared,
 }
@@ -197,8 +198,8 @@ impl Bridge {
         let checks = Checks::of(Approvals::at(home), shell, incoming.clone());
         let (chosen, halts) = (checks.clone(), Halts::default());
         let proofs = Arc::new(Mutex::new(Proofs::of(home, &bus)));
-        let news = News::default();
-        let engine = Engine::new(bus.clone(), checks, news.clone(), received);
+        let (news, recalls) = (News::default(), Recalls::default());
+        let engine = Engine::new(bus.clone(), checks, news.clone(), recalls.clone(), received);
         let engine = Arc::new(Mutex::new(engine));
         let engine_door = incoming.clone();
         let served = Shared::new(
@@ -261,6 +262,7 @@ impl Bridge {
             served,
             checks: chosen,
             halts,
+            recalls,
         })
     }
 
@@ -284,6 +286,10 @@ impl Bridge {
 
     pub fn halts(&self) -> Halts {
         self.halts.clone()
+    }
+
+    pub fn recalls(&self) -> Recalls {
+        self.recalls.clone()
     }
 
     pub fn own_checks(&self) -> OwnChecks {

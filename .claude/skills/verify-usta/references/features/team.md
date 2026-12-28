@@ -35,3 +35,4 @@ Steps:
 
 - Without helpers `cmd-shift-t` answers with a note and opens nothing.
 - Claude itself is named and never counted among the agents.
+- An agent that is woken after Usta was started again works on in the team it left, under its task: who it was is read from the history. No scene restarts Usta; `woken::` in `ade-bridge` holds it.
