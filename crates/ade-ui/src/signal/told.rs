@@ -1,3 +1,5 @@
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{DiffStat, SessionId, TaskSession, TimelineItem, TracePayload, time};
@@ -22,6 +24,29 @@ pub struct Told {
     pub note: Option<SharedString>,
     pub place: Option<SharedString>,
     pub figures: Option<SharedString>,
+}
+
+#[derive(Default)]
+struct Worded(RefCell<Option<(Arc<TaskSession>, Rc<Line>, Told)>>);
+
+impl Worded {
+    fn told(
+        &self,
+        session: &Arc<TaskSession>,
+        line: &Rc<Line>,
+        tell: impl FnOnce() -> Told,
+    ) -> Told {
+        let mut worded = self.0.borrow_mut();
+        if let Some((of, said, told)) = worded.as_ref()
+            && Arc::ptr_eq(of, session)
+            && said == line
+        {
+            return told.clone();
+        }
+        let told = tell();
+        *worded = Some((Arc::clone(session), Rc::clone(line), told.clone()));
+        told
+    }
 }
 
 fn came_out(session: &TaskSession, state: &CockpitState) -> Option<String> {
@@ -77,9 +102,9 @@ impl Told {
         }
     }
 
-    fn now(session: &Arc<TaskSession>, cockpit: &Cockpit) -> Self {
+    fn now(session: &Arc<TaskSession>, cockpit: &Cockpit, worded: &Worded) -> Self {
         let line = super::known(session, cockpit, time::now());
-        Self::of(session, &line, cockpit)
+        worded.told(session, &line, || Self::of(session, &line, cockpit))
     }
 
     fn named(title: SharedString) -> Self {
@@ -100,10 +125,11 @@ impl Told {
         let cockpit = cockpit.clone();
         move |window, cx| {
             let (cockpit, name) = (cockpit.clone(), name.clone());
+            let worded = Worded::default();
             let told_now = move |_: &mut Window, cx: &mut App| {
                 let view = cockpit.read(cx);
                 let session = view.known_session(id);
-                let told = session.map(|session| Self::now(&session, view));
+                let told = session.map(|session| Self::now(&session, view, &worded));
                 let told = told.unwrap_or_else(|| Self::named(name.clone()));
                 told.drawn(cx)
             };
@@ -135,9 +161,47 @@ impl Told {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
+
     use ade_core::{SessionTask, TaskState};
 
     use super::*;
+    use crate::signal::Sign;
+
+    fn line(text: &str) -> Rc<Line> {
+        Rc::new(Line {
+            sign: Sign::Ready,
+            text: Some(text.to_owned()),
+            lasts: None,
+            shorter: None,
+            proof: None,
+            steps: None,
+        })
+    }
+
+    #[test]
+    fn the_words_of_a_tooltip_are_made_anew_only_when_its_row_says_something_else() {
+        let session = Arc::new(TaskSession::new("Face ID", "", "/work/harbor_app"));
+        let (worded, made) = (Worded::default(), Cell::new(0));
+        let told = |session: &Arc<TaskSession>, said: &str| {
+            let tell = || {
+                made.set(made.get() + 1);
+                Told::named(SharedString::from(said.to_owned()))
+            };
+            worded.told(session, &line(said), tell).title
+        };
+        assert_eq!(told(&session, "Running tests"), "Running tests");
+        for _frame in 0..60 {
+            assert_eq!(told(&session, "Running tests"), "Running tests");
+        }
+        assert_eq!(made.get(), 1, "sixty frames with the same words");
+
+        assert_eq!(told(&session, "Ready, tests passed"), "Ready, tests passed");
+        assert_eq!(made.get(), 2, "the row says something else");
+        let heard_again = Arc::new((*session).clone());
+        told(&heard_again, "Ready, tests passed");
+        assert_eq!(made.get(), 3, "the session was told anew");
+    }
 
     #[test]
     fn the_figures_count_steps_and_changed_lines() {
