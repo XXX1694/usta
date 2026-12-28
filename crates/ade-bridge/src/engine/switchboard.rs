@@ -44,6 +44,7 @@ impl Engine {
         checks: Checks,
         news: News,
         recalls: Recalls,
+        neighbours: Neighbours,
         incoming: UnboundedReceiver<Incoming>,
     ) -> Self {
         Self {
@@ -52,7 +53,7 @@ impl Engine {
                 bus,
                 checks,
                 news,
-                neighbours: Neighbours::default(),
+                neighbours,
                 recalls,
             }),
             rooms: HashMap::new(),

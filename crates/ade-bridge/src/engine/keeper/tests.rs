@@ -12,6 +12,7 @@ use super::*;
 use crate::engine::neighbours::Seen;
 
 const FILE: &str = "cart.rs";
+const WAS_HERE: &str = "the neighbour was here\n";
 const LOCK_OF_THE_POINTS: &str = ".git/usta/checkpoints.lock";
 const A_TASK_ENDED: &str = "<task-notification>\n<task-id>b1</task-id>\n\
     <status>completed</status>\n<summary>The build ended</summary>\n</task-notification>";
@@ -114,6 +115,14 @@ impl Folder {
 
     fn text(&self) -> String {
         fs::read_to_string(self.path().join(FILE)).unwrap()
+    }
+
+    async fn writes_if_it_may(&self, live: &Live, text: &str) -> bool {
+        let may = a_call_begins(&self.neighbours, live.session.id).await;
+        if may.is_ok() {
+            fs::write(self.path().join(FILE), text).unwrap();
+        }
+        may.is_ok()
     }
 }
 
@@ -234,6 +243,90 @@ async fn a_going_back_in_another_folder_holds_nobody_up() {
 
     let heard = told(elsewhere.asks(&mut far)).await;
     assert_eq!(heard, "");
+    assert!(elsewhere.writes_if_it_may(&far, "far away\n").await);
     assert!(way.is_open(), "it still goes back");
     drop(held);
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_a_neighbour_writes_against_the_warning_waits_until_the_files_are_back() {
+    let mut folder = Folder::with_a_file();
+    let (mut goes_back, mut neighbour) = (folder.session("One"), folder.session("Two"));
+    let point = folder.point_of(&goes_back);
+    let held = folder.is_held_by_another_program();
+    let way = folder.goes_back(&mut goes_back, &point);
+    way.goes().await;
+    let heard = told(folder.asks(&mut neighbour)).await;
+    assert!(heard.contains("Change no file now"), "it was told: {heard}");
+
+    let wrote = folder.writes_if_it_may(&neighbour, WAS_HERE).await;
+
+    drop(held);
+    let news = folder.news_of(&goes_back).await;
+    assert!(matches!(news, CheckpointNews::WentBack(_)), "{news:?}");
+    let left = folder.text();
+    assert!(!wrote, "what the neighbour wrote is gone: {left:?} is left");
+    assert_eq!(left, "one\n");
+    assert!(folder.writes_if_it_may(&neighbour, WAS_HERE).await);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_session_that_writes_while_its_own_files_go_back_waits_too() {
+    let mut folder = Folder::with_a_file();
+    let mut session = folder.session("One");
+    let point = folder.point_of(&session);
+    let held = folder.is_held_by_another_program();
+    let way = folder.goes_back(&mut session, &point);
+    way.goes().await;
+
+    let wrote = folder.writes_if_it_may(&session, WAS_HERE).await;
+
+    drop(held);
+    let news = folder.news_of(&session).await;
+    assert!(matches!(news, CheckpointNews::WentBack(_)), "{news:?}");
+    assert!(!wrote, "what it wrote is gone: {:?} is left", folder.text());
+    assert!(folder.writes_if_it_may(&session, WAS_HERE).await);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_call_made_before_the_files_go_back_keeps_them_where_they_are() {
+    let mut folder = Folder::with_a_file();
+    let (mut goes_back, neighbour) = (folder.session("One"), folder.session("Two"));
+    let point = folder.point_of(&goes_back);
+    let held = folder.is_held_by_another_program();
+    drop(folder.asks(&mut goes_back));
+    let way = folder.goes_back(&mut goes_back, &point);
+
+    assert!(folder.writes_if_it_may(&neighbour, WAS_HERE).await);
+
+    drop(held);
+    let news = folder.news_of(&goes_back).await;
+    let CheckpointNews::Refused { reason } = news else {
+        panic!("it went back over the neighbour: {news:?}");
+    };
+    assert!(reason.contains("Another session"), "{reason}");
+    assert!(!way.is_open());
+    assert_eq!(folder.text(), WAS_HERE);
+}
+
+#[tokio::test(start_paused = true)]
+async fn nothing_goes_back_under_a_call_that_was_let_through() {
+    let mut folder = Folder::with_a_file();
+    let (mut goes_back, neighbour) = (folder.session("One"), folder.session("Two"));
+    let point = folder.point_of(&goes_back);
+    let calling = a_call_begins(&folder.neighbours, neighbour.session.id).await;
+    let calling = calling.unwrap().expect("the neighbour is known");
+
+    folder.goes_back(&mut goes_back, &point);
+    let news = folder.news_of(&goes_back).await;
+    let CheckpointNews::Refused { reason } = news else {
+        panic!("it went back under a call: {news:?}");
+    };
+    assert!(reason.contains("Another session"), "{reason}");
+    assert_eq!(folder.text(), "changed since\n");
+
+    drop(calling);
+    folder.goes_back(&mut goes_back, &point);
+    let news = folder.news_of(&goes_back).await;
+    assert!(matches!(news, CheckpointNews::WentBack(_)), "{news:?}");
 }

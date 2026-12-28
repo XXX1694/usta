@@ -58,7 +58,8 @@ use running::Tools;
 use turn::{Compaction, StepOver, Turn};
 
 pub(crate) use gates::{Checks, Step};
-pub(crate) use keeper::Told;
+pub(crate) use keeper::{Told, a_call_begins};
+pub(crate) use neighbours::{Calling, Neighbours};
 pub use recall::Recalls;
 pub(crate) use switchboard::Engine;
 pub use verdict::DENIED;

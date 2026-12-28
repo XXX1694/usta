@@ -27,7 +27,7 @@ use tokio::net::TcpListener;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::doorstep::Bound;
-use crate::engine::{Step, Told};
+use crate::engine::{Calling, Step, Told};
 use crate::event::{HookEvent, ToolCall};
 use crate::forwarder::SESSION_HEADER;
 use crate::guards::Guards;
@@ -53,6 +53,7 @@ pub(crate) struct Looked {
     pub(crate) private: Option<String>,
     pub(crate) is_refused: bool,
     pub(crate) may_be_shown: bool,
+    pub(crate) calling: Option<Arc<Calling>>,
 }
 
 #[derive(Debug)]
