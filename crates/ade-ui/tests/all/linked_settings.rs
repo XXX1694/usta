@@ -9,7 +9,7 @@ use ade_project::settings_file;
 use ade_ui::cockpit::Choices;
 use ade_ui::{ids, toasts};
 use gpui_kit::TestAppContext;
-use gpui_kit::test::TestWindowExt;
+use gpui_kit::test::{TestQueryExt, TestWindowExt};
 
 use crate::support::stand::{asked, stand};
 use crate::support::{cockpit, feed, frame, open_on, use_fake_agent, wait_until};
@@ -108,4 +108,45 @@ fn a_session_beside_linked_settings_starts_and_offers_no_install(cx: &mut TestAp
             .file_type()
             .is_symlink()
     );
+}
+
+#[gpui_kit::test]
+fn linked_settings_wait_for_nobody_and_offer_no_install_in_the_menu(cx: &mut TestAppContext) {
+    let (stand, _shell, cx) = stand(cx);
+    let (shop, docs) = (stand.folder("shop"), stand.folder("docs"));
+    linked(&shop);
+    let mistaken = settings_file(&docs);
+    fs::create_dir_all(mistaken.parent().unwrap()).unwrap();
+    fs::write(&mistaken, "{ \"hooks\": [ oops").unwrap();
+    stand.bring(&shop, cx);
+    let docs = stand.add(&docs, cx);
+    let shop = stand.cockpit.read_with(cx, |cockpit, _| {
+        let known = cockpit.state().projects();
+        known.first().map(|project| project.id).unwrap()
+    });
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.show_home(cx));
+    crate::support::stand::later(cx);
+
+    cx.update(|window, _| {
+        assert!(window.try_find(ids::home_mend(docs)).is_some());
+        assert!(window.try_find(ids::home_mend(shop)).is_none());
+    });
+
+    cx.update(|window, cx| window.hover(ids::sidebar_project(shop), cx));
+    frame(cx);
+    cx.update(|window, cx| window.click(ids::project_menu(shop), cx));
+    frame(cx);
+    cx.update(|window, _| {
+        assert!(window.try_find_by_label("Project settings").is_some());
+        let linked = window.try_find_by_label("Claude settings are a link");
+        let linked = linked.expect("the menu says why it offers no install");
+        assert_eq!(linked.disabled(), Some(true));
+        assert!(
+            window
+                .try_find_by_label("Install Claude Code hooks")
+                .is_none()
+        );
+    });
 }
