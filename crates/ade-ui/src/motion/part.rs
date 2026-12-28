@@ -83,7 +83,7 @@ mod tests {
 
     use super::*;
     use crate::craft::shimmer_of;
-    use crate::motion::stem;
+    use crate::motion::anew::stem;
 
     const LINES: [(&str, &str); 7] = [
         ("Reading auth.rs", "Reading login.rs"),
@@ -109,15 +109,17 @@ mod tests {
 
     #[test]
     fn what_is_not_seen_is_what_lies_outside_the_part_and_nothing_else() {
-        let parts = |len, shown: Range<usize>| unseen(len, &shown).collect::<Vec<_>>();
-        let none: [Range<usize>; 0] = [];
-        assert_eq!(parts(10, 0..10), none);
-        assert_eq!(parts(10, 0..4), [4..10]);
-        assert_eq!(parts(10, 4..10), [0..4]);
-        assert_eq!(parts(10, 3..7), [0..3, 7..10]);
-        assert_eq!(parts(10, 0..0), [0..10]);
-        assert_eq!(parts(10, 10..10), [0..10]);
-        assert_eq!(parts(0, 0..0), none);
+        let parts = |len, shown: Range<usize>| {
+            let unseen = unseen(len, &shown).map(|part| (part.start, part.end));
+            unseen.collect::<Vec<_>>()
+        };
+        assert_eq!(parts(10, 0..10), []);
+        assert_eq!(parts(10, 0..4), [(4, 10)]);
+        assert_eq!(parts(10, 4..10), [(0, 4)]);
+        assert_eq!(parts(10, 3..7), [(0, 3), (7, 10)]);
+        assert_eq!(parts(10, 0..0), [(0, 10)]);
+        assert_eq!(parts(10, 10..10), [(0, 10)]);
+        assert_eq!(parts(0, 0..0), []);
     }
 
     #[test]
