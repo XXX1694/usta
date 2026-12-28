@@ -63,6 +63,7 @@ impl History {
         let (store, session) = (Arc::clone(&self.store), self.session.id);
         let writes = thread::spawn(move || store.upsert_trace_event(&said(session, NEW)));
         while self.store.connection.try_lock().is_ok() {
+            assert!(!writes.is_finished(), "the write did not wait at the lock");
             thread::yield_now();
         }
         Waiting { holder, writes }
