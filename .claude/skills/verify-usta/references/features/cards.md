@@ -34,7 +34,7 @@ Steps:
 
 - **Allow.** In `permission`, `wait 1000`, `key tab` to `Allow`, `key enter`. The card folds and the row says `Allowed`.
 - **Final.** Open `permission-delete`. The ring of the keyboard stands on `Deny`.
-- **Question.** In `question` the question stands under the chat (`id:island-composer`, `id:waiting-card`). `key 2`: the second option is chosen and sent.
+- **Question.** In `question` the question stands under the chat (`id:island-composer`, `id:waiting-card`). `key cmd-shift-a` twice brings the keyboard to its answers (the first press goes to the other session that waits); then `key 2` chooses and sends the second. Without that the digit is typed into the box.
 - **Plan.** In `plan`, press the number of a step and type. `Reply` sends all notes as one text.
 
 ## Gotchas

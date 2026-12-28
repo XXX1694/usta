@@ -53,20 +53,23 @@ impl Render for SessionView {
         let tasks = (self.tasks_open(), self.tasks_since);
         let tasks = (!is_lined).then(|| (tasks.0, Edge::shown(tasks.0, tasks.1, window, cx)));
         let field = (!is_aside).then(|| self.field_beside(window, cx));
+        let queued = queue::queued_rows(self, session.id, cx).map(|queue| sheet.row(None, queue));
+        let status = has_a_line.then(|| self.status(&session, since, window, cx));
+        let chosen =
+            after_the_choice(&self.cockpit, session.id, cx).map(|strip| sheet.row(None, strip));
+        let is_bare = !is_aside && queued.is_none() && status.is_none() && chosen.is_none();
         let foot = v_flex()
             .relative()
             .w_full()
             .flex_none()
             .gap(space::S1)
-            .pb(space::S2)
-            .bg(cx.theme().background)
-            .at_the_foot()
+            .when(!is_bare, |foot| {
+                foot.pb(space::S2).bg(cx.theme().background).at_the_foot()
+            })
             .child(self.measured_foot())
-            .children(queue::queued_rows(self, session.id, cx).map(|queue| sheet.row(None, queue)))
-            .children(has_a_line.then(|| self.status(&session, since, window, cx)))
-            .children(
-                after_the_choice(&self.cockpit, session.id, cx).map(|strip| sheet.row(None, strip)),
-            );
+            .children(queued)
+            .children(status)
+            .children(chosen);
         let (foot, island) = match lies {
             Lies::OnTheWindow => {
                 let island = self.island_of_the_field(&session, asked.as_ref(), sheet, window, cx);
