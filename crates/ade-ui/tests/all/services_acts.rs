@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, BusEvent, Program, Project, ProjectId, Surface};
-use ade_services::{Act, Docker};
+use ade_services::{Act, Docker, Lsof};
 use ade_ui::ServicesView;
 use ade_ui::cockpit::{Cockpit, PanelTab};
 use ade_ui::ids;
@@ -55,6 +55,10 @@ impl Yard {
             .on(&["compose", "--profile"], Says::printed("db\nworker\n"))
             .on(&["compose"], Says::printed("done\n"))
             .ready()
+    }
+
+    fn lsof(&self, says: Says) -> PathBuf {
+        self.pretend.tool("lsof").on(&[], says).ready()
     }
 
     fn orders(&self) -> Vec<String> {
@@ -119,11 +123,14 @@ fn yard<'a>(
         _room: room,
     };
     let tool = yard.docker(&listed(&yard.root), WHOLE);
+    let lsof = yard.lsof(Says::failed(1, ""));
     let home = yard._room.path().join("home");
     yard.cockpit.update(cx, |cockpit, cx| {
         cockpit.use_home(home, cx);
         let finds = move || Some(Docker::at(Program::at(tool.clone())));
         cockpit.use_docker(Arc::new(finds), cx);
+        let finds = move || Some(Lsof::at(Program::at(lsof.clone())));
+        cockpit.use_lsof(Arc::new(finds));
         cockpit.show_panel(PanelTab::Preview, cx);
     });
     wait_until(cx, "the compose file to be found", |cx| {
@@ -204,6 +211,22 @@ fn a_taken_port_is_said_under_the_service_and_nothing_starts(cx: &mut TestAppCon
     let told = label(ids::SERVICE_TROUBLE, cx);
     assert_eq!(told, "Port 5433 is used by store of ledger.");
     assert_eq!(label(ids::service("db"), cx), "db, not started");
+    assert!(yard.orders().is_empty());
+}
+
+#[gpui_kit::test]
+fn a_port_that_a_program_of_the_mac_holds_names_it_and_nothing_starts(cx: &mut TestAppContext) {
+    let (yard, cx) = yard(cx, nothing, &[]);
+    yard.lsof(Says::printed("p4312\ncOld\\x20Node\nn127.0.0.1:5433\n"));
+    yard.acts(Act::Start("db".to_owned()), cx);
+    yard.rests("the file to be read", cx);
+    cx.update(|window, cx| window.click(ids::SERVICES_ALLOW, cx));
+    wait_until(cx, "the port to be looked at", |cx| {
+        frame(cx);
+        is_there(ids::SERVICE_TROUBLE, cx)
+    });
+    let told = label(ids::SERVICE_TROUBLE, cx);
+    assert_eq!(told, "Port 5433 is used by Old Node, PID 4312.");
     assert!(yard.orders().is_empty());
 }
 
