@@ -1,0 +1,112 @@
+use std::fs;
+use std::os::unix::fs::symlink;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use ade_bridge::{Forwarder, Health, Installer};
+use ade_core::{BusEvent, EventBus, PermissionMode, Project};
+use ade_project::settings_file;
+use ade_ui::cockpit::Choices;
+use ade_ui::{ids, toasts};
+use gpui_kit::TestAppContext;
+use gpui_kit::test::TestWindowExt;
+
+use crate::support::stand::{asked, stand};
+use crate::support::{cockpit, feed, frame, open_on, use_fake_agent, wait_until};
+
+const THEIRS: &str = "{ \"model\": \"opus\" }";
+
+fn linked(root: &Path) -> (PathBuf, PathBuf) {
+    let (kept, link) = (root.join("conf/local.json"), settings_file(root));
+    for file in [&kept, &link] {
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+    }
+    fs::write(&kept, THEIRS).unwrap();
+    symlink("../conf/local.json", &link).unwrap();
+    (kept, link)
+}
+
+#[gpui_kit::test]
+fn settings_that_are_a_link_are_named_in_plain_words_and_left_alone(cx: &mut TestAppContext) {
+    let (stand, _shell, cx) = stand(cx);
+    let root = stand.folder("shop");
+    let (kept, link) = linked(&root);
+
+    stand.bring(&root, cx);
+
+    assert!(!asked(cx), "it is no reason to stop a person");
+    let shop = stand.cockpit.read_with(cx, |cockpit, _| {
+        let known = cockpit.state().projects();
+        known.first().map(|project| project.id)
+    });
+    let shop = shop.expect("the project is added");
+    let said: Vec<String> = cx.update(|_, cx| {
+        let shown = toasts::shown(cx);
+        shown
+            .iter()
+            .map(|toast| toast.message().to_string())
+            .collect()
+    });
+    assert_eq!(said, [""; 0], "no words of the journal reach the person");
+    assert_eq!(
+        stand.said(shop, cx),
+        Some((
+            "Claude settings here are a link".to_owned(),
+            "Usta never writes through a link, so the file stays yours. Agents that Usta \
+             starts are heard, a claude you type in a terminal of this project is not."
+                .to_owned()
+        ))
+    );
+    assert_eq!(stand.health(shop, cx), Some(Health::Missing));
+    assert!(
+        fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    assert_eq!(fs::read_to_string(&kept).unwrap(), THEIRS);
+}
+
+#[gpui_kit::test]
+fn a_session_beside_linked_settings_starts_and_offers_no_install(cx: &mut TestAppContext) {
+    let home = tempfile::tempdir().unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    let (_kept, link) = linked(folder.path());
+    let bus = EventBus::new(256);
+    let (shell, cx) = open_on(cx, &bus);
+    use_fake_agent(&shell, folder.path(), cx);
+    let cockpit = cockpit(&shell, cx);
+    let known = Project::new("harbor_app", folder.path());
+    feed(&shell, cx, vec![BusEvent::Project(Arc::new(known.clone()))]);
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.use_hooks(Installer::new(Forwarder::at(home.path())), cx)
+    });
+    wait_until(cx, "the look at the hooks", |cx| {
+        cockpit.read_with(cx, |cockpit, _| cockpit.hook_health(known.id).is_some())
+    });
+
+    let started = cx.update(|window, cx| {
+        cockpit.update(cx, |cockpit, cx| {
+            let choices = Choices::default().with_mode(PermissionMode::Default);
+            cockpit.start_session(known.id, choices, window, cx)
+        })
+    });
+    assert!(started.is_some());
+    wait_until(cx, "the session to stand in the window", |cx| {
+        cx.update(|window, _| window.try_find(ids::SESSION_STARTING).is_some())
+    });
+    frame(cx);
+
+    cx.update(|window, _| {
+        assert!(window.try_find(ids::SESSION_INSTALL_HOOKS).is_none());
+        assert!(window.find(ids::SESSION_STARTING).visible());
+    });
+    let health = cockpit.read_with(cx, |cockpit, _| cockpit.hook_health(known.id));
+    assert_eq!(health, Some(Health::Missing));
+    assert!(
+        fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+}

@@ -165,6 +165,7 @@ mod lent_terminal;
 mod let_go;
 mod lifecycle;
 mod link;
+mod linked_settings;
 mod live_pr;
 mod live_screen;
 mod look;

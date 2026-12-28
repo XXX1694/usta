@@ -1,5 +1,6 @@
 use ade_bridge::Health;
 use ade_core::ProjectId;
+use ade_project::Ground;
 use ade_words as say;
 use gpui_kit::Context;
 use gpui_kit::assets::IconName;
@@ -25,6 +26,8 @@ impl Sidebar {
             .unwrap_or_default();
         let last = at + 1 >= projects.len();
         let health = self.cockpit.read(cx).hook_health(project);
+        let ground = self.cockpit.read(cx).ground_of(project);
+        let is_linked = ground == Some(&Ground::LinkedSettings);
         Button::new(ids::project_menu(project))
             .ghost()
             .icon(IconName::Ellipsis)
@@ -79,9 +82,9 @@ impl Sidebar {
                 )
                 .separator()
                 .item(
-                    PopupMenuItem::new(hooks_label(health))
+                    PopupMenuItem::new(hooks_label(health, is_linked))
                         .checked(health == Some(Health::Installed))
-                        .disabled(matches!(health, None | Some(Health::Unreadable)))
+                        .disabled(is_linked || matches!(health, None | Some(Health::Unreadable)))
                         .on_click(move |_, _, cx| {
                             hooks.update(cx, |cockpit, cx| cockpit.install_hooks(project, cx));
                         }),
@@ -98,8 +101,9 @@ impl Sidebar {
     }
 }
 
-fn hooks_label(health: Option<Health>) -> &'static str {
+fn hooks_label(health: Option<Health>, is_linked: bool) -> &'static str {
     match health {
+        _ if is_linked => say::sidebar::settings_are_a_link(),
         Some(Health::Installed) => say::sidebar::hooks_installed(),
         Some(Health::Missing | Health::Outdated) => say::sidebar::install_hooks(),
         Some(Health::Unreadable) => say::sidebar::hooks_unreadable(),

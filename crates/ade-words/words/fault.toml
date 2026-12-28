@@ -354,6 +354,14 @@ ru = "Папка .claude ведёт в другое место"
 en = "Usta writes only inside the project. Put a folder there instead of the link."
 ru = "Usta пишет только внутри проекта. Поставьте вместо ссылки обычную папку."
 
+[claude_settings_are_a_link]
+en = "Claude settings here are a link"
+ru = "Настройки Claude здесь лежат по ссылке"
+
+[usta_writes_through_no_link]
+en = "Usta never writes through a link, so the file stays yours. Agents that Usta starts are heard, a claude you type in a terminal of this project is not."
+ru = "Usta не пишет через ссылки, поэтому файл остаётся вашим. Агентов, которых запускает Usta, она слышит, а claude, набранный в терминале этого проекта, нет."
+
 [this_projects_claude_settings]
 en = "This project's Claude settings have a mistake"
 ru = "В настройках Claude этого проекта ошибка"
