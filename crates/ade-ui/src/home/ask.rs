@@ -1,5 +1,5 @@
-use ade_core::SessionId;
 use ade_core::wish::Consequence;
+use ade_core::{SessionId, time};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -14,6 +14,7 @@ use super::answering::Asker;
 use super::cut::{Cut, cut};
 use super::held::{Folding, Held, Turn};
 use super::keys::{Keys, Spot};
+use super::line::waits_for;
 use super::sections::Item;
 use super::turn::{coming, words};
 use super::wants::Wants;
@@ -22,7 +23,8 @@ use crate::cockpit::{Change, Cockpit};
 use crate::fill;
 use crate::motion::{Edge, now};
 use crate::sidebar::Rooms;
-use crate::signal::{Told, mark, spoken};
+use crate::signal::{Told, own, spoken};
+use crate::surface::{beneath_what_waits, insets_of_what_waits};
 use crate::tokens::{Type, home, leaf, press, radius, size, space};
 use crate::widgets::{inline_icon, mono, plain};
 use crate::words::Words as _;
@@ -149,8 +151,9 @@ impl Ask {
         };
         let opened = Opened { head, words, width };
         let whole = self.whole(cockpit, asked, keys, opened, window, cx);
+        let card = on_a_card(asked.0.session.id, whole, cx);
         framed(room.filter(|_| moves))
-            .child(inside().child(self.measured()).child(whole))
+            .child(inside().child(self.measured()).child(card))
             .into_any_element()
     }
 
@@ -239,6 +242,16 @@ pub(super) fn framed(room: Option<Pixels>) -> Div {
         .when_some(room, |frame, room| frame.h(room).overflow_hidden())
 }
 
+fn on_a_card(session: SessionId, whole: Div, cx: &App) -> Div {
+    let beneath = beneath_what_waits(ids::lit_on_home(session), radius::XL, true, cx)
+        .left(-(home::SIGNS + space::S2))
+        .right(-space::S2)
+        .top(-home::CARD_OVER)
+        .bottom(-home::CARD_UNDER)
+        .test_support();
+    div().relative().w_full().child(beneath).child(whole)
+}
+
 pub(super) fn inside() -> Div {
     div()
         .relative()
@@ -246,6 +259,7 @@ pub(super) fn inside() -> Div {
         .w_full()
         .px(home::SIGNS + space::S2)
         .pt(home::OVER_THE_QUESTION)
+        .pb(home::CARD_UNDER)
 }
 
 pub(super) fn question(wants: &Wants) -> Div {
@@ -298,20 +312,20 @@ fn head(
         .map(|who| keys.stop(spot, who, cx))
         .context_menu(session_menu::menu(cockpit, id))
         .occlude(true);
-    let sign = h_flex().absolute().left(-home::SIGNS).h_full().child(mark(
-        session,
-        entry.line.sign,
-        false,
-        PLACE,
-    ));
+    let sign = h_flex()
+        .absolute()
+        .left(-home::SIGNS)
+        .h_full()
+        .child(own(id, PLACE));
     h_flex()
         .relative()
         .w_full()
-        .justify_between()
         .gap(space::S3)
         .h(size::HEADLINE)
         .child(sign)
         .child(who)
+        .child(div().flex_1())
+        .child(waits_for(session, time::now(), cx))
 }
 
 pub(super) fn consequence(what: Consequence, cx: &App) -> Div {
@@ -341,7 +355,7 @@ pub(super) fn command(cut: &Cut, cx: &App) -> Div {
         .py(space::S3)
         .gap(space::S1)
         .rounded(radius::LG)
-        .bg(fill::inset(cx))
+        .bg(insets_of_what_waits(cx).rest)
         .child(mono(cut.shown.clone(), cx).w_full())
         .children(more)
 }

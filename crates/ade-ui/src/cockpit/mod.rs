@@ -95,6 +95,7 @@ mod whereabouts;
 mod why;
 mod wiped;
 mod worklines;
+mod worn;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;

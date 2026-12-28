@@ -137,7 +137,7 @@ impl Cockpit {
         true
     }
 
-    fn keep(&mut self, ask: StoreAsk, cx: &mut Context<Self>) {
+    pub(super) fn keep(&mut self, ask: StoreAsk, cx: &mut Context<Self>) {
         let Some(pen) = self.pen.clone() else {
             return;
         };

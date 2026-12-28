@@ -54,6 +54,7 @@ pub const NOW_GOES: Duration = Duration::from_millis(90);
 pub const NOW_COMES: Duration = Duration::from_millis(200);
 pub const NOW_STOOD: Duration = Duration::from_millis(400);
 pub const SIGN_COMES_FROM: f32 = 0.6;
+pub const SIGN_RUNS: Duration = Duration::from_millis(1_600);
 pub const SPRING: f32 = 20.9;
 pub const SPRING_LEAVES: f32 = 24.9;
 
