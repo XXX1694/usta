@@ -18,12 +18,18 @@ const UNTIL_ITS_OWN_IS_GONE: Duration = Duration::from_secs(2);
 pub(super) struct Ports {
     lent: HashMap<PathBuf, Lent>,
     asked: HashSet<SessionId>,
+    lender: Option<Arc<dyn ade_git::Ports>>,
 }
 
 impl Cockpit {
+    pub fn use_ports(&mut self, lender: Arc<dyn ade_git::Ports>) {
+        self.ports.lender = Some(lender);
+    }
+
     pub(super) fn lender(&self) -> Option<Arc<dyn ade_git::Ports>> {
         let (pen, store) = (self.pen.as_ref()?, self.store.as_ref()?);
-        Some(pen.ports(store))
+        let own = self.ports.lender.clone();
+        Some(own.unwrap_or_else(|| pen.ports(store)))
     }
 
     pub(super) fn copy_of(&self, session: SessionId) -> Option<&Path> {

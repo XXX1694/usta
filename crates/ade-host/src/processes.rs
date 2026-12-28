@@ -184,6 +184,7 @@ mod tests {
     use super::*;
 
     const WAITS: &str = "USTA_TEST_WAITS";
+    const KEPT: &str = "usta-stand-ins/hosts";
 
     #[test]
     fn a_child_is_found_from_both_sides() {
@@ -213,11 +214,25 @@ mod tests {
         }
     }
 
-    fn begins(program: &Path) -> Child {
-        let own = std::env::current_exe().unwrap();
-        if !program.exists() {
-            fs::copy(own, program).unwrap();
+    fn own() -> PathBuf {
+        std::env::current_exe().unwrap()
+    }
+
+    fn a_host_macos_knows() -> PathBuf {
+        let built = fs::metadata(own()).unwrap();
+        let build = format!("{}-{}-{}", built.len(), built.mtime(), built.mtime_nsec());
+        let folder = std::env::temp_dir().join(KEPT).join(build);
+        let kept = folder.join(HOST);
+        if !kept.exists() {
+            fs::create_dir_all(&folder).unwrap();
+            let new = tempfile::NamedTempFile::new_in(&folder).unwrap();
+            fs::copy(own(), new.path()).unwrap();
+            new.persist_noclobber(&kept).ok();
         }
+        kept
+    }
+
+    fn begins(program: &Path) -> Child {
         let mut command = Command::new(program);
         command.args(["--exact", "processes::tests::waits_when_it_is_told_to"]);
         command.env(WAITS, "1").stdout(Stdio::null());
@@ -226,19 +241,15 @@ mod tests {
 
     #[test]
     fn a_host_from_before_an_update_is_still_the_host() {
-        let folder = tempfile::tempdir().unwrap();
-        let (old, new) = (folder.path().join("old"), folder.path().join("new"));
-        for place in [&old, &new] {
-            fs::create_dir(place).unwrap();
-        }
-        let (mut host, mut other) = (begins(&old.join(HOST)), begins(&old.join("other")));
+        let (folder, old) = (tempfile::tempdir().unwrap(), a_host_macos_knows());
+        let (mut host, mut other) = (begins(&old), begins(&own()));
         sleep(Duration::from_millis(2_100));
-        let updated = new.join(HOST);
-        fs::copy(old.join(HOST), &updated).unwrap();
+        let updated = folder.path().join(HOST);
+        fs::copy(&old, &updated).unwrap();
         assert!(is_run_from(host.id(), &updated));
         assert!(!is_run_from(other.id(), &updated));
         sleep(Duration::from_millis(1_100));
-        let mut later = begins(&old.join(HOST));
+        let mut later = begins(&old);
         assert!(
             !is_run_from(later.id(), &updated),
             "it began after the update"

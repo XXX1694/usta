@@ -8,8 +8,14 @@ use std::sync::Arc;
 
 use ade_core::{NoPicture, Store, VariantPicture};
 
+use self::own_ports::OwnPorts;
 use super::super::judge::env_of;
 use super::super::pictures::{Camera, Scene};
+
+#[path = "../../../../../ade-core/tests/shared/own_ports.rs"]
+mod own_ports;
+
+const BLOCKS_OF_A_SHOP: usize = 1;
 
 const SERVES: &str = "/usr/bin/perl -MIO::Socket::INET -e '\
     $s = IO::Socket::INET->new(LocalAddr => \"127.0.0.1\", LocalPort => $ENV{USTA_PORT}, \
@@ -69,7 +75,7 @@ fn shop(dev: Option<&str>, changed: &str) -> Shop {
         base: commit,
         page: None,
         album: base.join("variants").join("one"),
-        ports: Arc::new(store),
+        ports: OwnPorts::of(Arc::new(store), BLOCKS_OF_A_SHOP),
         camera: Arc::new(Pretended),
     };
     Shop {

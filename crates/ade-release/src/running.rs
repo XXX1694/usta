@@ -38,20 +38,67 @@ fn path_of(pid: i32) -> Option<std::path::PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use std::process::Command;
+    use std::fs::{self, File};
+    use std::os::unix::fs::MetadataExt as _;
+    use std::path::PathBuf;
+    use std::process::{Child, Command, Stdio};
+    use std::thread::sleep;
+    use std::time::Duration;
 
     use super::*;
 
+    const WAITS: &str = "USTA_TEST_WAITS";
+    const KEPT: &str = "usta-stand-ins/runs";
+    const WAITING: [&str; 2] = ["--exact", "running::tests::waits_when_it_is_told_to"];
+
+    struct Runs(Child);
+
+    impl Drop for Runs {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    #[test]
+    fn waits_when_it_is_told_to() {
+        if std::env::var_os(WAITS).is_some() {
+            sleep(Duration::from_secs(60));
+        }
+    }
+
+    fn these_tests(program: &Path) -> Command {
+        let mut command = Command::new(program);
+        command.args(WAITING).stdout(Stdio::null());
+        command
+    }
+
+    fn a_copy_of_these_tests_that_macos_knows() -> (PathBuf, File) {
+        let own = std::env::current_exe().unwrap();
+        let built = fs::metadata(&own).unwrap();
+        let build = format!("{}-{}-{}", built.len(), built.mtime(), built.mtime_nsec());
+        let folder = std::env::temp_dir().canonicalize().unwrap();
+        let folder = folder.join(KEPT).join(build);
+        fs::create_dir_all(&folder).unwrap();
+        let one_run_of_this_test_at_a_time = File::create(folder.join("alone")).unwrap();
+        one_run_of_this_test_at_a_time.lock().unwrap();
+        let kept = folder.join("Usta");
+        if !kept.exists() {
+            let new = tempfile::NamedTempFile::new_in(&folder).unwrap();
+            fs::copy(&own, new.path()).unwrap();
+            new.persist(&kept).unwrap();
+            let _ = these_tests(&kept).status();
+        }
+        (kept, one_run_of_this_test_at_a_time)
+    }
+
     #[test]
     fn a_program_is_found_by_its_path_while_it_runs() {
-        let folder = tempfile::tempdir().unwrap();
-        let program = folder.path().canonicalize().unwrap().join("Usta");
-        std::fs::copy("/bin/sleep", &program).unwrap();
+        let (program, _alone) = a_copy_of_these_tests_that_macos_knows();
         assert!(!is_running(&program));
-        let mut child = Command::new(&program).arg("30").spawn().unwrap();
+        let runs = Runs(these_tests(&program).env(WAITS, "1").spawn().unwrap());
         assert!(is_running(&program));
-        child.kill().unwrap();
-        child.wait().unwrap();
+        drop(runs);
         assert!(!is_running(&program));
     }
 }

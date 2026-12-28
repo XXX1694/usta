@@ -103,6 +103,7 @@ impl CodePage {
         document: &Entity<Document>,
         cx: &mut Context<Self>,
     ) {
+        document.update(cx, |document, _| document.is_moved_by_a_hand());
         if self.page_of_the_agent(cx) == Some(document) {
             self.lets_the_agent_go(cx);
         }
@@ -253,7 +254,10 @@ impl CodePage {
             Some(document) => {
                 let blocks = self.places_in(&document, window, cx);
                 document.update(cx, |document, cx| document.shows_where_it_goes(window, cx));
-                self.shows(&document, blocks, cx)
+                let shown = self.shows(&document, blocks, cx);
+                let parts = shown.len();
+                document.update(cx, |document, cx| document.stands_under(parts, window, cx));
+                shown
             }
             None => vec![nothing::nothing(self, cx).into_any_element()],
         };

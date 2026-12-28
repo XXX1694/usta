@@ -1,5 +1,7 @@
 mod way_back;
 
+pub(super) use self::way_back::WayBack;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -12,7 +14,6 @@ use ade_git::{Checkpoints, GitError};
 use ade_words as say;
 use tokio::task::JoinHandle;
 
-use self::way_back::WayBack;
 use super::asks::Answer;
 use super::gates::Checks;
 use super::neighbours::Neighbours;
@@ -50,6 +51,44 @@ pub(super) struct Hands {
 async fn after(last: Option<JoinHandle<()>>) {
     if let Some(last) = last {
         let _ = last.await;
+    }
+}
+
+fn shares_the_files(folder: &Path, other: &Path, session: SessionId) -> bool {
+    let root = |folder: &Path| Checkpoints::of(folder, &session.to_string()).ok();
+    let roots = root(folder).zip(root(other));
+    folder == other || roots.is_some_and(|(own, other)| own.root() == other.root())
+}
+
+async fn ways_back_in(neighbours: Neighbours, session: SessionId, folder: PathBuf) -> Vec<WayBack> {
+    let beside = neighbours.ways_back_beside(session);
+    if beside.is_empty() {
+        return Vec::new();
+    }
+    let here = move || {
+        let here = beside
+            .into_iter()
+            .filter(|(other, _)| shares_the_files(&folder, other, session));
+        here.map(|(_, way)| way).collect()
+    };
+    tokio::task::spawn_blocking(here).await.unwrap_or_default()
+}
+
+async fn nothing_goes_back(
+    own: &[WayBack],
+    own_is_over: bool,
+    neighbours: Neighbours,
+    (session, folder): (SessionId, PathBuf),
+) -> bool {
+    let own_is_quiet = own_is_over || way_back::closes(own, LAST_MOMENT).await;
+    let beside = ways_back_in(neighbours, session, folder).await;
+    way_back::give_way(&beside, LAST_MOMENT).await && own_is_quiet
+}
+
+fn told(is_quiet: bool, fact: Option<serde_json::Value>) -> Option<serde_json::Value> {
+    match is_quiet {
+        true => fact,
+        false => Some(brief::context("UserPromptSubmit", STILL_GOES_BACK)),
     }
 }
 
@@ -94,19 +133,29 @@ impl Live {
         &mut self,
         prompt: &str,
         answer: Answer,
+        neighbours: &Neighbours,
         checks: &Checks,
         bus: &EventBus,
     ) {
         let fact = self.brought_back.take();
         let fact = fact.map(|fact| brief::context("UserPromptSubmit", &fact));
+        let (session, folder) = (self.session.id, self.session.project_root.clone());
+        let (neighbours, here) = (neighbours.clone(), folder.clone());
+        let ways_back = std::mem::take(&mut self.hands.ways_back);
         if reports_in(prompt).is_some() {
-            let _ = answer.send(fact);
+            let nobody_goes_back = ways_back.is_empty() && neighbours.has_no_way_back(session);
+            if nobody_goes_back {
+                let _ = answer.send(fact);
+                return;
+            }
+            tokio::spawn(async move {
+                let is_quiet = nothing_goes_back(&ways_back, false, neighbours, (session, here));
+                let _ = answer.send(told(is_quiet.await, fact));
+            });
             return;
         }
-        let (session, folder) = (self.session.id, self.session.project_root.clone());
         let (note, bus, checks) = (prompt.to_owned(), bus.clone(), checks.clone());
         let last = self.hands.last.take();
-        let ways_back = std::mem::take(&mut self.hands.ways_back);
         self.hands.was_asked = true;
         self.hands.last = Some(tokio::spawn(async move {
             let begun = Arc::new(AtomicBool::new(false));
@@ -118,12 +167,9 @@ impl Live {
             });
             let quick = tokio::time::timeout(LONGEST_WAIT, &mut taking).await;
             begun.store(quick.is_err(), Ordering::SeqCst);
-            let is_quiet = quick.is_ok() || way_back::closes(&ways_back, LAST_MOMENT).await;
-            let fact = match is_quiet {
-                true => fact,
-                false => Some(brief::context("UserPromptSubmit", STILL_GOES_BACK)),
-            };
-            let _ = answer.send(fact);
+            let own_is_over = quick.is_ok();
+            let is_quiet = nothing_goes_back(&ways_back, own_is_over, neighbours, (session, here));
+            let _ = answer.send(told(is_quiet.await, fact));
             let news = match quick {
                 Ok(news) => news,
                 Err(_) => taking.await,
@@ -171,11 +217,16 @@ impl Live {
         let way_back = WayBack::default();
         self.hands.ways_back.retain(WayBack::is_open);
         self.hands.ways_back.push(way_back.clone());
+        neighbours.goes_back(session, way_back.clone());
         self.hands.last = Some(tokio::spawn(async move {
             after(last).await;
             if neighbours.is_at_work(session) || !way_back.begins() {
+                let why = match way_back.gave_way() {
+                    true => OTHERS_AT_WORK,
+                    false => AT_WORK,
+                };
                 way_back.ends();
-                bus.publish_checkpoint(session, refused(AT_WORK));
+                bus.publish_checkpoint(session, refused(why));
                 return;
             }
             let going = tokio::task::spawn_blocking(move || {
@@ -277,3 +328,6 @@ fn fact(went: &WentBack) -> String {
          Changed on disk since you last looked: {shown}{more}.{failed}"
     )
 }
+
+#[cfg(test)]
+mod tests;

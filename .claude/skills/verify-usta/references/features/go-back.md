@@ -33,3 +33,4 @@ Steps:
 - Files that git ignores are neither kept nor brought back.
 - The conversation stays as it is, only files go back.
 - Without git there is nothing to go back to, and the message says so.
+- Another session in the same folder: while it is at work nothing goes back and the message says so. When it is asked something while the files of the folder go back, its agent is told to change no file until that is over; when the way back has not begun yet, it does not begin and the message says that another session is at work.
