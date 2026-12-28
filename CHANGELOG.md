@@ -3,6 +3,7 @@
 ## 0.12.0-beta, 28 December 2026
 
 - **A window of glass.** The desktop shows through the window, and the sidebar, the chat and the side panel lie on it as three flat sheets. `Settings` → `Look` → `Glass` makes it clearer or switches it off.
+- **Every session has a colour and a sign of its own.** Nine dots in one of six colours, in the list, on Home and in the head of its chat. They stay with the session, also after a restart.
 - **What changed moves, the rest stands.** The line that says what an agent does keeps the words that stay and turns only its end. A row answers the press, a tab comes from its side, the tick of a finished turn comes before your eyes. What you call with a key is there at once.
 - **Several answers in one card.** A question that takes several answers is answered where it stands, no longer in the terminal.
 - **A commit and a push can be stopped** once they run longer than three seconds.
@@ -19,6 +20,10 @@
 - Text reads over any desktop: an ink that would fall under 4.5 to 1 on glass over a white or a black desktop is moved just as far as it has to. The two palest inks, of a word that is off and of text at rest, read no worse than they did on the page.
 - In the sidebar the chosen row, the row under the pointer and the pressed one lie on plates of glass. The list is cut by a hairline where more lies below, it no longer fades into the colour of the page.
 - The status bar and the strip of the demo are strips of the lightest glass at the foot of the window. The 8 of the window above the sheets move the window like a head does.
+- Every session has a colour, one of six, and a sign of nine dots: at the start of its row in the list, on Home and in the search, and beside its name in the head of its chat. A session that begins is given a colour and dots that no living session wears; when all six colours are taken, the one that was taken longest ago. They stay with it for good, also after a restart. A session from before this version wears what its id gives, so two of those may look alike.
+- What the agent does now and the line of work with its step under way, on Home and in the head of a chat, are drawn in the colour of the session, not in the accent of the app. Green for what passed and red for what fell stay as they are.
+- A state that is said in a word lies in a flat pill: `Waits 3m` on Home beside a session that waits, where its age stood, and in the head of a session `Working`, in the colour of the session, `Needs you`, `Ready`, `Failed`, where a dot stood.
+- What waits for you lies on a sheet of its own that is a little warm, evenly, from edge to edge: on Home the open question and every other session that waits, in a session the card that waits, in a team the card of a helper. Nothing in the window glows. With Reduce transparency or Increase contrast of macOS, in a full screen and with `Glass` at `Off` the sheet is plain, and the open question, or the card, has a thin amber line around it.
 
 #### Motion
 
@@ -40,6 +45,8 @@
 
 - The command palette no longer slides down from the top edge of the window. From the keyboard (⌘K, ⌘P, Escape, Enter) it is there and gone at once. Opened with a click on Search it fades in and settles from just above its place.
 - The fill under the pointer no longer jumps when the pointer turns back half way: it goes on from where it is.
+- The mark of a state, the amber dot, the check, the cross, what the agent does now, stands after the name of a session, no longer before it: the sign of the session stands first.
+- A card that waits has no amber rule at its left any more: its warm sheet says it.
 - After a restart a session nobody opened says what its last turn was: `Answered, no files changed`, `Asks you` or `Finished, not checked`. Before, all of them said `Finished` until the session was opened, and Home did not count the one that asks.
 - A session whose only edit you undid no longer stands as `Finished, not checked` among the ready ones: it says `Answered, no files changed`. Work that only left the sight of git, in the stash, on another branch or in a file hidden from git, keeps `Finished, not checked`.
 - The card on Home of a session whose answer ended with a question says the question itself, where it said only `Asks you`.
@@ -81,6 +88,7 @@
 
 - What the blur behind the window costs in frames and in energy is not measured yet. `Settings` → `Look` → `Glass` → `Off` switches it off.
 - Buttons on the sidebar are still opaque, and the panel in a window of its own is not glass yet.
+- With more than six living sessions two of them share a colour; their dots differ.
 - The new phrases in Kazakh were written without a native reader.
 
 ## 0.11.0-beta, 26 December 2026

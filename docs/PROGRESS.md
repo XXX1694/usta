@@ -38,13 +38,13 @@ Source of truth for the state of the build. Update after every milestone. Keep i
 | Trust in the work of agents, 0.9.0 | In progress | `git log --oneline v0.8.0-beta.35..` | One pass over all that waits, the look of a screen before and after, pointing at an element, the message that broke a check, a rule out of a message, a question on the side. See 0.9.0 below. |
 | The phone, several ways, other agents, 0.10.0 | In progress | `git log --oneline v0.9.0-beta.36..` | A session on the phone, one task done several ways, agents that speak ACP, tasks on a schedule, a database for every worktree. See 0.10.0 below. |
 | The line of work, 0.11.0 | In progress | `git log --oneline v0.10.0-beta.37..` | A chat as one line of requests, "Asks you", nothing lost at a commit or a merge, merged work brought into the project, a walk of every release the way a person starts it. See 0.11.0 below. |
-| Glass and what moves, 0.12.0 | In progress | `git log --oneline v0.11.0-beta.38..` | The window as glass with three flat islands, motion that moves only what changed, several answers in a card, a commit and a push that can be stopped, an Usta that leaves a project as it was, files that go back without writing over a neighbour, and the ten debts of the list closed. See 0.12.0 below. |
+| Glass and what moves, 0.12.0 | In progress | `git log --oneline v0.11.0-beta.38..` | The window as glass with three flat islands, a colour and a sign for every session and a warm sheet under what waits, motion that moves only what changed, several answers in a card, a commit and a push that can be stopped, an Usta that leaves a project as it was, files that go back without writing over a neighbour, and the ten debts of the list closed. See 0.12.0 below. |
 
 Status values: `Not started`, `In progress`, `Done`, `Partial`.
 
 ## Current focus
 
-One release at a time instead of many small ones (the owner, 2026-12-26). 0.12.0 carries the look the owner chose on 2026-12-28, flat islands of glass, the motion that goes with it, and what the third walk of a stranger and the list of debts asked for; what is decided and not out yet is `docs/backlog`. What each holds is in `.ade/runtime/super-plan/GENERAL.md`, the measure of every part in `PROMPT.md` beside it (both local). Where they and `docs/ROADMAP.md` differ, they are the newer ones.
+One release at a time instead of many small ones (the owner, 2026-12-26). 0.12.0 carries the look the owner chose on 2026-12-28, flat islands of glass with a colour for every session, the motion that goes with it, and what the third walk of a stranger and the list of debts asked for; what is decided and not out yet is `docs/backlog`. What each holds is in `.ade/runtime/super-plan/GENERAL.md`, the measure of every part in `PROMPT.md` beside it (both local). Where they and `docs/ROADMAP.md` differ, they are the newer ones.
 
 The map of everything a person can meet is `docs/SCENARIOS.md`: 207 rows, none open, 18 not checked with the reason (a second Mac, a real server, permissions of macOS). What is known and not repaired stands in Known issues.
 
@@ -2731,6 +2731,56 @@ It changes the silhouette of the window and brings a second tone: the field of t
 
 `settings`: `glass` «Шыны», `desktop_through_the_window` «Жұмыс үстелі терезе арқылы қаншалықты көрінеді», `glass_clear` «Мөлдір», `glass_tinted` «Күңгірт», `glass_off` «Өшірулі».
 
+**A colour and a sign for every session, a warm sheet under what waits** (`super/glass-sessions`)
+
+The second step of the look «Острова»: every living session has a sign in a colour of its own, states that are said in a word lie in flat pills, and what waits for the person lies on an even warm sheet. The layout is the one of the first step. After this step the window is still dark with coloured marks on it; more colour comes with the session cards of Home.
+
+The first try of this branch laid a blurred amber light under what waits. The owner saw it and said: «что за желтое пятно не очень смотриться». The light is gone: no shape, no middle, no gradient, anywhere.
+
+*How it is built*
+
+- **The warm sheet** is `glass.card_lit`: the colour of a card with amber mixed in, 8 % in the dark looks and 12 % in the light ones, as dense as `glass.card`. `surface::beneath_what_waits(id, round, lined, cx)` is one element with one fill, the first child of its island; without glass it is `glass.card`, with an amber hairline where `lined`. Rows on it (the options of a question on Home, its command) lie on `glass.plate` (`surface::insets_of_what_waits`); what must hide text on it takes `surface::ground_of_what_waits`.
+- **How warm** (measured by the reviewer of the first try, CIE76, the sheet against the pane it lies on, worst desk): Black 9.0, Light 7.6; the light it replaces stood at 27. The test holds 6 at least over a white, a black and both colours of the picture desk, in six looks and both stops, and that it stays a tint (the nearest pair under 15).
+- **What waits moves no ink.** The first try moved the text inks of the whole window so that they read on the lit sheet; in Black `quiet` became `#c5c5c5` beside `soft` `#c8c8c8`. Now `quiet` is `#aeaeae` again, as after the first step, and the test says so. Quiet text reads at 4.5 on the sheet and on a row of it, at 3 on a row under the pointer or the press.
+- **The levels of text.** `text`, `soft` and `quiet` stand 5.0 apart at least (CIE76) on the stop `Tinted` in every look (the nearest: High contrast 5.2, Graphite 5.3). On the stop `Clear` they come closer since the first step: High contrast 1.7, Graphite 2.4, Dala 3.9. That is not of this branch and is not held by a test.
+- **The colour of a sign is the colour as written.** The first try moved the six inks until the word `Working` read at 4.5 in a pill on the heaviest sheet, and the sign wore the same ink: on glass the nearest two colours came from 17.0 apart to 10.7 (Graphite 8.5, High contrast 7.2). Now the sign takes `sessions.inks` as they are in every look and on every desk (it needs 3 and has it), and the word of the pill has an ink of its own, `Look::session_words`, moved along the hue until it reads on the fill, which keeps the colour of the sign. The four dark looks share one palette and the two light ones another. The test holds: the six inks on glass are the written ones, and the nearest two stand 15 apart at least (dark 17.0, light 26.4).
+- **A sign is kept with its session.** `TaskSession::sign: Option<Worn>` (`ink`, `dots`), a mark like the given title: `keep_marks` carries it, and the first one stays. `Worn::handed_out(living)` gives the colour and the dots that were taken longest ago among the sessions that live, free ones first, each counted by itself, so living sessions differ in both while there are enough. The cockpit hands it out when it hears of a session it does not know, that has no sign and lives (`Worn::is_owed_to`), before the event reaches its state (`cockpit/worn.rs`), and asks the store to keep it (`StoreAsk::Marks`, off the main thread as every mark). A session that comes back from the store is told to the window with the sign it has or the one of its id (`Worn::as_it_was_kept`, in the three places where stored sessions enter the window), so an old row is never given a new colour. Views ask `session_sign::dots_of(id, cx)`, which knows what the cockpit heard and falls back to the id.
+- **Where it is kept.** In a table of its own, `session_signs (id, ink, dots)`, made by the first write with `CREATE TABLE IF NOT EXISTS`, outside the numbered steps of the schema. A column would have been a step, and 0.11.0 refuses a file with a newer step (`SchemaTooNew`). So the rows of `sessions` and the number of the schema are what they were: `ade-core` `worn::the_sign_is_kept_beside_the_sessions_and_the_version_before_reads_them_as_it_did` reads the file with the `SELECT` of 0.11.0 and finds the schema at 22. As JSON a session says `sign` only when it has one, and a reader that does not know the field reads the rest. The next numbered step of the schema must reckon with it: the table may be there already, so that step makes it with `IF NOT EXISTS` too, or leaves it alone.
+- **The line of work** takes `session_sign::ink_of(session)` for the step under way (`workline/paint.rs`, `under_way`); `Drawn` knows its session.
+
+*Where the spec was wrong or was not followed*
+
+- **The sixth colour of the spec, sand `#e3c680`, is amber**: 3.6° from `state.waits`. It is orchid now, `#e3a0f7` and `#7a2591`.
+- **The light of the spec is gone** on the owner's word: `glass.lamp`, the lamp tokens and the lit variant of the sheets left with it. `glass.card_lit` is no thinner glass any more but the warm card.
+- **The colour does not come from a hash** as the spec said, but is handed out and kept; the hash is what an old row wears.
+- **The dots run only in the head of the open session**: one working agent wakes one view a step (`one_tick::`, PR 60), and the head is in the view that is awake anyway.
+- **Pills on Home rows** under the headings `Working` and `Ready` come with the cards of the next step.
+
+*Decisions taken alone*
+
+- A table instead of a column, see above.
+- "Begins" is: heard by the window for the first time, with no sign, and alive. What has ended takes no colour from the living and wears what its id gives. The demo begins its sessions in one order, so each has the same colour at every start.
+- The sign is handed out by the window, not by the host: the window is what knows every session of the screen. Two windows that begin sessions at the same instant could give the same colour; the first one kept wins.
+- Without glass only the open question on Home has the amber line; in a session the card has it.
+- The accent of the app is no longer in a row of Home (`home::tests::still`, the fact `the accent` is redrawn but not seen).
+- `Since` of `look-sessions`, `look-pills` and `look-warm` in the feature map is `0.12.0`.
+
+*Known*
+
+- Sessions from before this version, and more than six living ones, can share a colour.
+- The answered question that folds away on Home has no sheet under it while it folds.
+- On the stop `Clear` of the glass `soft` and `quiet` nearly meet in three dark looks (High contrast 1.8, Graphite 2.5, Dala 3.9; Black 6.2). That is of the first step, not of this branch.
+- When the sign cannot be written, the person sees a message about a change to a session, an act they did not do.
+- Archiving a session and removing a project leave the rows of their signs; deleting a session takes its row.
+- Sessions from 0.11.0, and sessions the queue begins at night with no window open, wear the sign of their id and may look like a neighbour.
+- A colour can change before the person's eyes only if the request to keep it did not arrive: then the next start gives the sign of the id.
+- That a sign reaches the store from the window is held by `kept_sign::a_sign_that_was_handed_out_is_the_same_after_a_restart`, with the window's own store, not through a host.
+- Not seen by anybody: the real blurred window.
+
+*Words for a reader of Kazakh (Б-12)*
+
+`home`: `waits` «Күтуде», `waits_for` «{age} күтуде».
+
 **Motion** (`super/motion`)
 
 *What moved before this branch, and what did not*
@@ -3069,6 +3119,10 @@ Gone through against the code on 2026-12-26, and on 2026-12-28 for 0.12.0 by wha
 - An update: a mark that cannot be written is told as missing rights, with advice that does not fit a full disk; "Checking the file" stands for the hash, the signature, the check of Apple and the trial start alike; a failure of the quiet way at a quit reaches only the log. What else install and update leave unsaid is the map in 0.12.0 above and Б-38.
 - Taking Usta out of a project without the record of what stood there before removes a `.claude/settings.local.json` that held only `{}`; no value is lost.
 - A commit in `ISO-2022-JP` is shown with its control signs; `ISO-2022-KR`, `ISO-2022-CN` and `HZ-GB-2312` are read as before.
+- The table `session_signs` was made outside the numbered steps of the schema, so that 0.11.0 still opens the file. The next numbered step of the schema must reckon with it: the table may be there already, so that step makes it with `IF NOT EXISTS` too, or leaves it alone.
+- When the sign of a session cannot be written, the person sees a message about a change to a session, an act they did not do. Archiving a session and removing a project leave the rows of their signs; deleting a session takes its row.
+- The answered question that folds away on Home has no sheet under it while it folds.
+- On the stop `Clear` of the glass `soft` and `quiet` text nearly meet in three dark looks (High contrast 1.8, Graphite 2.5, Dala 3.9; Black 6.2). It came with the first step of the glass and no test holds it; on `Tinted` the three levels of text stand 5 apart.
 
 **Limits of what Usta can know**
 
@@ -3098,6 +3152,7 @@ Gone through against the code on 2026-12-26, and on 2026-12-28 for 0.12.0 by wha
 - An agent of a team that woke before the history was given to the bridge stands in a team of its own, without a task, for that one wake. The window shows the team of the last eight turns that had a crew. A wake after a real restart was not seen with a real Claude Code.
 - A revert in a folder that two sessions share stamps the proof of the session it was asked in; the other one learns of it only when its proof is read again and the file is one of its own. Read, not held by a test.
 - A list that holds a ready row under `Working` for five seconds under the pointer does so on purpose; whether it should is left to the owner.
+- Sessions from before 0.12.0, and sessions the queue begins at night with no window open, wear the sign their id gives and may look like a neighbour; more than six living sessions share colours. Two windows that begin sessions at the same instant could give the same colour, the first one kept wins. A colour changes before the person's eyes only if the request to keep it did not arrive: then the next start gives the sign of the id.
 
 **The guard and secrets**
 
@@ -3153,7 +3208,8 @@ Gone through against the code on 2026-12-26, and on 2026-12-28 for 0.12.0 by wha
 - The timed budgets of `tests/perf` for the motion of 0.12.0: they need a release build. The frames of the list while the last turns of 200 sessions are read. A real window with a real second program at the file of the history.
 - In a picture: the row with `Stop` over a running hook, the card of several answers, the page of a failed agent with `Ask to start again`. By a person: the menu bar of macOS with "Code" and "Past versions of the file".
 - The pictures and films of the README and of `docs/screens/` were taken before the glass window.
-- The words of 0.12.0 in Kazakh were written by agents and read by no speaker (Б-12): `panel` `not_on_this_mac`, `not_followed_live`; `team` `nobody_starts_again`, `ask_again`, `again_draft`; `git` `commit_stopped_by_hand`, `push_stopped_by_hand`, `commit_still_runs`, `push_still_runs`, `is_stopping`; `taking` `own_commits`, `join`, `both_change`; `fault` `one_only_answered`, `some_only_answered`, `free_worktrees`, `claude_settings_are_a_link`, `usta_writes_through_no_link`; `settings` `glass`, `desktop_through_the_window`, `glass_clear`, `glass_tinted`, `glass_off`, `written_again`, `leaves`, `go`, `written_anew`, `stay_as_they_are`, `line_stays`, `nothing_to_take_out`, `lines_come_again`; `projects` `its_sessions_and_their`, `files_stay`, `settings_come_back`, `settings_go`, `settings_written_anew`, `settings_stay_as_they_are`, `line_stays`; `sidebar` `settings_are_a_link`; `versions` `glass`, `moves_softly`, `several_answers`; the headline of the release.
+- The real blurred window, with the colours of the sessions and the warm sheet on it, was seen by nobody. That a sign reaches the store from the window is held with the window's own store (`kept_sign::a_sign_that_was_handed_out_is_the_same_after_a_restart`), not through a host.
+- The words of 0.12.0 in Kazakh were written by agents and read by no speaker (Б-12): `panel` `not_on_this_mac`, `not_followed_live`; `team` `nobody_starts_again`, `ask_again`, `again_draft`; `git` `commit_stopped_by_hand`, `push_stopped_by_hand`, `commit_still_runs`, `push_still_runs`, `is_stopping`; `taking` `own_commits`, `join`, `both_change`; `fault` `one_only_answered`, `some_only_answered`, `free_worktrees`, `claude_settings_are_a_link`, `usta_writes_through_no_link`; `settings` `glass`, `desktop_through_the_window`, `glass_clear`, `glass_tinted`, `glass_off`, `written_again`, `leaves`, `go`, `written_anew`, `stay_as_they_are`, `line_stays`, `nothing_to_take_out`, `lines_come_again`; `projects` `its_sessions_and_their`, `files_stay`, `settings_come_back`, `settings_go`, `settings_written_anew`, `settings_stay_as_they_are`, `line_stays`; `sidebar` `settings_are_a_link`; `versions` `glass`, `moves_softly`, `several_answers`; `home` `waits`, `waits_for`; the headline of the release.
 
 **Tests that failed and whose cause is not known**
 
