@@ -1,10 +1,10 @@
 use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::bundle::Info;
+use crate::fault::Fault;
 use crate::fetch::forget;
 use crate::hold::is_held;
 use crate::place::Place;
@@ -69,9 +69,22 @@ pub(crate) fn has_arrived(room: &Path) -> bool {
     room.join(ARRIVED).exists() || !room.join(REPLACED).exists()
 }
 
-pub(crate) fn goes_in_place(room: &Path, release: &Release) -> io::Result<()> {
-    fs::create_dir_all(room)?;
-    fs::write(room.join(REPLACED), release.tag())
+pub(crate) fn marked_as_new<T>(
+    room: &Path,
+    release: &Release,
+    exchange: impl FnOnce() -> Result<T, Fault>,
+) -> Result<T, Fault> {
+    let marked =
+        fs::create_dir_all(room).and_then(|()| fs::write(room.join(REPLACED), release.tag()));
+    if marked.is_err() {
+        let folder = room.to_owned();
+        return Err(Fault::NoRights { folder });
+    }
+    let exchanged = exchange();
+    if exchanged.is_err() {
+        is_taken_back(room);
+    }
+    exchanged
 }
 
 pub(crate) fn is_taken_back(room: &Path) {
@@ -81,5 +94,30 @@ pub(crate) fn is_taken_back(room: &Path) {
 pub(crate) fn forget_the_last(room: &Path) {
     for left in [ARRIVED, REPLACED] {
         fs::remove_file(room.join(left)).ok();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_mark_does_not_outlive_an_exchange_that_failed() {
+        let room = tempfile::tempdir().unwrap();
+        let release = Release::tagged("v0.6.0-beta.31").unwrap();
+        let mark = room.path().join(REPLACED);
+
+        let failed = Fault::Tool { tool: "exchange" };
+        let done = marked_as_new(room.path(), &release, || {
+            assert!(mark.exists(), "the mark stands before the exchange");
+            Err::<(), _>(failed.clone())
+        });
+        assert_eq!(done, Err(failed));
+        assert!(!mark.exists());
+        assert!(has_arrived(room.path()), "nobody waits for an arrival");
+
+        assert_eq!(marked_as_new(room.path(), &release, || Ok(7)), Ok(7));
+        assert_eq!(fs::read_to_string(&mark).unwrap(), release.tag());
+        assert!(!has_arrived(room.path()));
     }
 }

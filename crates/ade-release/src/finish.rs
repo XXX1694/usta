@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
-use crate::arrival::{self, Arrival, goes_in_place, has_arrived, is_taken_back};
+use crate::arrival::{self, Arrival, has_arrived, is_taken_back, marked_as_new};
 use crate::back::{self, Back};
 use crate::bundle::{Info, program_in};
 use crate::fault::Fault;
@@ -220,14 +220,8 @@ fn replace(plan: &Plan, signer: &Signer) -> Result<String, Fault> {
         return Err(Fault::AnotherVersion);
     }
     let old = signer.knows(place.bundle())?;
-    goes_in_place(&plan.room, &new.release).map_err(|_| Fault::NoRights {
-        folder: plan.room.clone(),
-    })?;
-    let exchanged = exchanged(plan);
-    if exchanged.is_err() {
-        is_taken_back(&plan.room);
-    }
-    exchanged.map(|()| old)
+    marked_as_new(&plan.room, &new.release, || exchanged(plan))?;
+    Ok(old)
 }
 
 fn exchanged(plan: &Plan) -> Result<(), Fault> {
