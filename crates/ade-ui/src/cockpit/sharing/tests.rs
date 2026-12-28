@@ -12,6 +12,7 @@ use chrono::TimeDelta;
 use gpui_kit::base::Root;
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 
+use super::line_of;
 use crate::Shell;
 use crate::cockpit::{Cockpit, GitView};
 
@@ -111,4 +112,12 @@ fn an_edit_that_is_heard_is_somebodys_until_git_has_looked_after_it(cx: &mut Tes
         Some(false),
         "git looked after the edit and shows nothing of it"
     );
+}
+
+#[test]
+fn the_first_changed_line_of_a_diff_is_told() {
+    let diff = "@@ -10,4 +12,5 @@\n one\n two\n-three\n+3\n four";
+    assert_eq!(line_of(diff), Some(14));
+    assert_eq!(line_of("@@ -0,0 +1 @@\n+new"), Some(1));
+    assert_eq!(line_of("+a whole file"), None);
 }

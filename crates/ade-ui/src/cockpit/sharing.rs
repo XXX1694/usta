@@ -1,7 +1,7 @@
 mod edits;
-#[cfg(test)]
-mod heard;
 mod learnt;
+#[cfg(test)]
+mod tests;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -359,18 +359,5 @@ impl Cockpit {
             self.sharing.dismissed.insert((id, other));
         }
         cx.notify();
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_first_changed_line_of_a_diff_is_told() {
-        let diff = "@@ -10,4 +12,5 @@\n one\n two\n-three\n+3\n four";
-        assert_eq!(line_of(diff), Some(14));
-        assert_eq!(line_of("@@ -0,0 +1 @@\n+new"), Some(1));
-        assert_eq!(line_of("+a whole file"), None);
     }
 }
