@@ -237,6 +237,7 @@ mod release_signing;
 mod report;
 mod review_edit;
 mod roles;
+mod row_tooltip;
 mod rules;
 mod run;
 mod said;

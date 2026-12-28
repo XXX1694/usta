@@ -2,14 +2,16 @@ use std::sync::Arc;
 
 use ade_core::{DiffStat, SessionId, TaskSession, TimelineItem, TracePayload, time};
 use ade_words as say;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyView, App, Div, Entity, SharedString, Window, div};
+use gpui_kit::{AnyView, App, Entity, SharedString, Window, div};
 
 use super::Line;
 use crate::cockpit::{Cockpit, CockpitState};
 use crate::format::tokens;
+use crate::ids;
 use crate::session::first_words;
 use crate::tokens::{Type, space, width};
 
@@ -97,11 +99,15 @@ impl Told {
     ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
         let cockpit = cockpit.clone();
         move |window, cx| {
-            let view = cockpit.read(cx);
-            let session = view.known_session(id);
-            let told = session.map(|session| Self::now(&session, view));
-            let told = told.unwrap_or_else(|| Self::named(name.clone()));
-            told.card()(window, cx)
+            let (cockpit, name) = (cockpit.clone(), name.clone());
+            let told_now = move |_: &mut Window, cx: &mut App| {
+                let view = cockpit.read(cx);
+                let session = view.known_session(id);
+                let told = session.map(|session| Self::now(&session, view));
+                let told = told.unwrap_or_else(|| Self::named(name.clone()));
+                told.drawn(cx)
+            };
+            Tooltip::element(told_now).build(window, cx)
         }
     }
 
@@ -112,7 +118,7 @@ impl Told {
         }
     }
 
-    fn drawn(&self, cx: &App) -> Div {
+    fn drawn(&self, cx: &App) -> impl IntoElement + use<> {
         let quiet = cx.theme().muted_foreground;
         let beneath = h_flex()
             .gap(space::S3)
@@ -121,12 +127,14 @@ impl Told {
             .children(self.place.clone())
             .children(self.figures.clone());
         let note = self.note.clone();
+        let line = self.line.clone();
         v_flex()
+            .id(ids::SESSION_TOLD)
             .max_w(width::POPOVER)
             .py(space::S1)
             .type_meta()
             .child(div().font_medium().child(self.title.clone()))
-            .children(self.line.clone())
+            .children(line.map(|line| div().child(line.clone()).test_text(line)))
             .children(note.map(|note| div().text_color(quiet).child(note)))
             .child(beneath)
     }
