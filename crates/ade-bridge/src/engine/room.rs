@@ -205,7 +205,7 @@ impl Live {
         let bus = &desk.bus;
         self.at_hand = Some(self.session.clone());
         match errand {
-            Errand::Hook(message) => self.take(*message, &desk.checks, bus).await,
+            Errand::Hook(message) => self.take(*message, desk).await,
             Errand::Window(told) => {
                 self.learn(&told, bus);
                 self.leave_if_ended(bus);

@@ -5,7 +5,9 @@ use std::time::Duration;
 use ade_core::{AgentStatus, BusEvent, ToolStatus, TraceKind, TracePayload};
 use ade_ui::editor::desk::How;
 use ade_ui::editor::follow::Pace;
-use gpui_kit::TestAppContext;
+use ade_ui::ids;
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{ScrollDelta, ScrollEvent, TestAppContext, point, px};
 
 use crate::files_tree::{Yard, yard};
 use crate::support::agent::status;
@@ -214,4 +216,53 @@ fn a_paste_lets_the_agent_go(cx: &mut TestAppContext) {
     assert_eq!(yard.pace(), Some(Pace::Goes), "a look changes nothing");
     yard.presses("cmd-z");
     assert_eq!(yard.pace(), Some(Pace::LetGo));
+}
+
+#[gpui_kit::test]
+fn a_wheel_over_the_text_lets_the_agent_go(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.reads_a_file("lib/a.dart");
+    yard.edits("lib/a.dart", 5);
+    yard.presses("cmd-alt-f");
+    assert_eq!(yard.pace(), Some(Pace::Goes));
+    let over_the_text = yard.page.read_with(yard.cx, |page, cx| {
+        let field = page.front().unwrap().read(cx).field().unwrap();
+        field.read(cx).input_bounds().center()
+    });
+    yard.cx.simulate_event(ScrollEvent {
+        position: over_the_text,
+        delta: ScrollDelta::Pixels(point(px(0.), px(40.))),
+        ..ScrollEvent::default()
+    });
+    assert_eq!(yard.pace(), Some(Pace::LetGo));
+}
+
+#[gpui_kit::test]
+fn a_wheel_in_the_palette_that_lies_over_the_text_holds_the_agent(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.reads_a_file("lib/a.dart");
+    yard.edits("lib/a.dart", 5);
+    yard.presses("cmd-alt-f");
+    let text = yard.page.read_with(yard.cx, |page, cx| {
+        let field = page.front().unwrap().read(cx).field().unwrap();
+        field.read(cx).input_bounds()
+    });
+    yard.cx
+        .update(|window, cx| window.click(ids::SIDEBAR_SEARCH, cx));
+    frame(yard.cx);
+    frame(yard.cx);
+    let palette = yard
+        .cx
+        .update(|window, _| window.find(ids::PALETTE).bounds());
+    assert_eq!(yard.pace(), Some(Pace::Goes), "the palette is open");
+    yard.cx.simulate_event(ScrollEvent {
+        position: palette.intersect(&text).center(),
+        delta: ScrollDelta::Pixels(point(px(0.), px(40.))),
+        ..ScrollEvent::default()
+    });
+    assert_eq!(
+        yard.pace(),
+        Some(Pace::Goes),
+        "the wheel was not for the text"
+    );
 }

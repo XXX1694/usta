@@ -3,10 +3,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{
-    NoPicture, Project, Store, Surface, VariantGroupId, VariantPicture, disk, is_of_a_screen, time,
+    NoPicture, Project, Surface, VariantGroupId, VariantPicture, disk, is_of_a_screen, time,
 };
 use ade_devices::web::{WebDevice, locate};
 use ade_devices::{Device as _, DeviceError};
+use ade_git::Ports;
 use ade_project::Config;
 use tokio::task::spawn_blocking;
 
@@ -53,7 +54,7 @@ pub(super) struct Scene {
     pub(super) base: String,
     pub(super) page: Option<String>,
     pub(super) album: PathBuf,
-    pub(super) ports: Arc<Store>,
+    pub(super) ports: Arc<dyn Ports>,
     pub(super) camera: Arc<dyn Camera>,
 }
 

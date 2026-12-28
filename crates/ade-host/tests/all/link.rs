@@ -168,7 +168,7 @@ async fn a_host_that_cannot_stand_up_is_told_and_nothing_starts_behind_the_back(
     let why = refused.unwrap().err().unwrap();
     assert!(why.contains("did not start"), "{why}");
     assert!(link.trouble().borrow().is_some());
-    std::fs::copy(program(), &later).unwrap();
+    std::os::unix::fs::symlink(program(), &later).unwrap();
     let mut trouble = link.trouble();
     let is_back = trouble.wait_for(Option::is_none);
     tokio::time::timeout(PATIENCE, is_back)

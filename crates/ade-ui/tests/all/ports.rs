@@ -12,10 +12,12 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use tempfile::TempDir;
 
+use crate::own_ports::OwnPorts;
 use crate::support::repo::Repo;
 use crate::support::yard::Desk;
 use crate::support::{cockpit, frame, open, use_plain_shell, wait_until};
 
+const BLOCKS_OF_A_TEST: usize = 2;
 const PLANNED: &str = "http://localhost:5173/shop";
 const SERVES_ITS_FOLDER: &str = concat!(
     "exec perl -MIO::Socket::INET -e '",
@@ -37,10 +39,12 @@ fn site(shell: &Entity<Shell>, run: Run, cx: &mut VisualTestContext) -> Desk {
     repo.commit_all("project");
     let home = TempDir::new().unwrap();
     let store = Arc::new(Store::open(&home.path().join("usta.db")).unwrap());
+    let ports = OwnPorts::of(store.clone(), BLOCKS_OF_A_TEST);
     let cockpit = cockpit(shell, cx);
     let project = cockpit.update(cx, |cockpit, cx| {
         cockpit.use_home(home.path().to_path_buf(), cx);
         cockpit.use_store(store, cx);
+        cockpit.use_ports(ports);
         cockpit.use_worktrees(Some(repo.base.join("worktrees")));
         let shop = Project::new("shop", &repo.root).with_surfaces([Surface::Web]);
         cockpit.register_project(shop, cx)
