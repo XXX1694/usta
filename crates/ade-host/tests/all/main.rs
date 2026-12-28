@@ -18,6 +18,7 @@ mod house;
 mod ledger;
 mod let_go;
 mod lid;
+mod lid_watcher;
 mod link;
 mod live_mend;
 mod live_night;

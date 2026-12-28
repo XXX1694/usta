@@ -26,6 +26,9 @@ fn a_lid_whose_host_is_silent_for_five_minutes_is_given_back() {
     let soon = now + LEFT_ALONE_AFTER - Duration::from_secs(30);
     let given = gives_back_a_lid_left_alone(folder.path(), &mut lid, soon);
     assert_eq!(given, Given::StillKept);
+    let before = now - LEFT_ALONE_AFTER * 12;
+    let given = gives_back_a_lid_left_alone(folder.path(), &mut lid, before);
+    assert_eq!(given, Given::StillKept, "a clock that was set back");
     assert_eq!(lid.heard(), [false]);
     let late = now + LEFT_ALONE_AFTER + Duration::from_secs(30);
     let given = gives_back_a_lid_left_alone(folder.path(), &mut lid, late);

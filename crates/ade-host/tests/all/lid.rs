@@ -1,20 +1,15 @@
-use std::cell::Cell;
 use std::collections::BTreeSet;
-use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime};
+use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::{
     AgentStatus, BusEvent, LidHold, QueueAsk, QueueDo, QueueRules, TaskSession, WindowId, wire,
 };
-use ade_host::parent::{Watched, Worker, watches_beside};
 use ade_host::wire::{LedgerIs, Outfit, ToHost, ToWindow};
-use ade_host::{Given, Lid, READY, watches_the_lid, watches_with_the_lid};
 
 use crate::house::{House, PretendedLid};
-use crate::own_process::ran_in_its_own_process;
 use crate::window::{PATIENCE, Window};
 use crate::yard::{Yard, outfit};
 
@@ -49,7 +44,7 @@ async fn the_switch_is(yard: &mut Yard, lid_closed: bool) {
     yard.window.says(ToHost::Outfit(outfit)).await;
 }
 
-fn heard(lid: &PretendedLid) -> Vec<bool> {
+pub fn heard(lid: &PretendedLid) -> Vec<bool> {
     let mut heard = lid.heard.lock().unwrap().clone();
     heard.dedup();
     heard
@@ -135,165 +130,6 @@ async fn a_host_that_leaves_gives_the_lid_back_and_a_new_one_obeys_a_window_not_
     the_queue_says(&mut window, "the lid to be held again", holds).await;
     assert_eq!(heard(&house.lid), [false]);
     drop(shop);
-}
-
-const MARK: &str = "lid-held";
-
-struct Beside {
-    folder: tempfile::TempDir,
-    lid: PretendedLid,
-    seen: Mutex<Vec<(Worker, Given)>>,
-}
-
-impl Beside {
-    fn a_held_lid() -> Arc<Self> {
-        let folder = tempfile::tempdir().unwrap();
-        fs::write(folder.path().join(MARK), "1").unwrap();
-        Arc::new(Self {
-            folder,
-            lid: PretendedLid::default(),
-            seen: Mutex::default(),
-        })
-    }
-
-    fn sees_at(&self, worker: Worker, now: SystemTime) {
-        let mut lid = self.lid.clone();
-        let given = watches_the_lid(self.folder.path(), &mut lid, worker, now);
-        self.seen.lock().unwrap().push((worker, given));
-    }
-
-    fn sees(&self, worker: Worker) {
-        self.sees_at(worker, SystemTime::now());
-    }
-
-    fn was_given(&self, at: Worker) -> Vec<Given> {
-        let seen = self.seen.lock().unwrap();
-        let of_it = seen.iter().filter(|(worker, _)| *worker == at);
-        of_it.map(|(_, given)| *given).collect()
-    }
-
-    fn is_marked(&self) -> bool {
-        self.folder.path().join(MARK).exists()
-    }
-}
-
-fn a_worker_that(does: &str) -> [OsString; 2] {
-    [OsString::from("-c"), OsString::from(does)]
-}
-
-fn stands_and(then: &str) -> String {
-    format!("printf '{}'; {then}", char::from(READY))
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn whoever_watches_a_worker_gives_the_lid_back_when_it_was_killed() {
-    let beside = Beside::a_held_lid();
-    let was = beside.folder.path().join("was").display().to_string();
-    let dies_once = format!("[ -e '{was}' ] && exit 0; : > '{was}'; ");
-    let words = a_worker_that(&(dies_once + &stands_and("kill -9 $$")));
-    let sees = |worker| beside.sees(worker);
-    let watched = watches_beside(Path::new("/bin/sh"), &words, || {}, sees).await;
-    assert_eq!(watched.unwrap(), Watched::LeftInOrder);
-    let ended = beside.was_given(Worker::Ended);
-    assert_eq!(
-        ended,
-        [Given::Back, Given::NothingWasHeld],
-        "the kill, the end"
-    );
-    assert_eq!(heard(&beside.lid), [true]);
-    assert!(!beside.is_marked());
-}
-
-#[tokio::test]
-async fn a_worker_that_never_stood_leaves_no_lid_behind() {
-    let beside = Beside::a_held_lid();
-    let words = a_worker_that("exit 3");
-    let sees = |worker| beside.sees(worker);
-    let watched = watches_beside(Path::new("/bin/sh"), &words, || {}, sees).await;
-    assert_eq!(watched.unwrap(), Watched::NeverStood);
-    assert_eq!(beside.was_given(Worker::Ended), [Given::Back]);
-    assert_eq!(heard(&beside.lid), [true]);
-    assert!(!beside.is_marked());
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_watcher_that_is_told_to_stop_gives_the_lid_back_after_its_worker() {
-    if ran_in_its_own_process() {
-        return;
-    }
-    let beside = Beside::a_held_lid();
-    let words = a_worker_that(&stands_and("exec sleep 30"));
-    let (stands, stood) = tokio::sync::oneshot::channel();
-    let own = Arc::clone(&beside);
-    let watches = tokio::spawn(async move {
-        let is_ready = || {
-            let _ = stands.send(());
-        };
-        let sees = |worker| own.sees(worker);
-        watches_beside(Path::new("/bin/sh"), &words, is_ready, sees).await
-    });
-    stood.await.unwrap();
-    assert!(
-        beside.was_given(Worker::Ended).is_empty(),
-        "the worker lives"
-    );
-    assert_eq!(unsafe { libc::kill(libc::getpid(), libc::SIGHUP) }, 0);
-    let watched = tokio::time::timeout(PATIENCE, watches).await;
-    assert_eq!(watched.unwrap().unwrap().unwrap(), Watched::LeftInOrder);
-    assert_eq!(beside.was_given(Worker::Ended), [Given::Back]);
-    assert_eq!(heard(&beside.lid), [true]);
-    assert!(!beside.is_marked());
-}
-
-#[tokio::test(start_paused = true)]
-async fn the_watcher_looks_every_minute_and_gives_back_a_lid_that_gave_no_sign_for_five() {
-    let beside = Beside::a_held_lid();
-    let words = a_worker_that(&stands_and("sleep 0.5"));
-    let (began, wall) = (tokio::time::Instant::now(), SystemTime::now());
-    let sees = |worker| beside.sees_at(worker, wall + began.elapsed());
-    let watched = watches_beside(Path::new("/bin/sh"), &words, || {}, sees).await;
-    assert_eq!(watched.unwrap(), Watched::LeftInOrder);
-    let lives = beside.was_given(Worker::Lives);
-    assert!(lives.len() > 6, "it looked {} times", lives.len());
-    assert_eq!(lives[..5], [Given::StillKept; 5], "minutes 0 to 4");
-    assert_eq!(lives[5], Given::Back, "after five minutes without a sign");
-    assert_eq!(heard(&beside.lid), [true]);
-    assert_eq!(beside.was_given(Worker::Ended), [Given::NothingWasHeld]);
-}
-
-#[tokio::test(start_paused = true)]
-async fn a_watcher_whose_host_left_beside_a_display_stays_and_gives_the_lid_back_when_it_may() {
-    let beside = Beside::a_held_lid();
-    let display = Arc::clone(&beside.lid.has_another_display);
-    *display.lock().unwrap() = Some(true);
-    let words = a_worker_that(&stands_and("true"));
-    let (began, wall) = (tokio::time::Instant::now(), SystemTime::now());
-    let (looked, let_in_at) = (Cell::new(0_usize), Cell::new(None));
-    let now = || {
-        looked.set(looked.get() + 1);
-        let waited: Option<usize> = let_in_at.get().map(|at| looked.get() - at);
-        if waited.is_some_and(|looks| looks > 3) || looked.get() > 5_000 {
-            *display.lock().unwrap() = Some(false);
-        }
-        wall + began.elapsed()
-    };
-    let lets_others_in = || let_in_at.set(Some(looked.get()));
-    let mut lid = beside.lid.clone();
-    let held = (beside.folder.path(), &mut lid as &mut dyn Lid);
-    let program = Path::new("/bin/sh");
-    let watched = watches_with_the_lid(program, &words, || {}, held, now, lets_others_in).await;
-    assert_eq!(watched.unwrap(), Watched::LeftInOrder);
-    let stayed = looked.get() - let_in_at.get().expect("others were let in");
-    assert!(
-        stayed > 3,
-        "it stayed for {stayed} looks beside the display"
-    );
-    assert_eq!(
-        heard(&beside.lid),
-        [true],
-        "given back once the display was gone"
-    );
-    assert!(!beside.is_marked());
 }
 
 const SWITCH: &str = "lid_closed";
