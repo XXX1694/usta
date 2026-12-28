@@ -1,5 +1,88 @@
 # Changelog
 
+## 0.12.0-beta, 28 December 2026
+
+- **A window of glass.** The desktop shows through the window, and the sidebar, the chat and the side panel lie on it as three flat sheets. `Settings` → `Look` → `Glass` makes it clearer or switches it off.
+- **What changed moves, the rest stands.** The line that says what an agent does keeps the words that stay and turns only its end. A row answers the press, a tab comes from its side, the tick of a finished turn comes before your eyes. What you call with a key is there at once.
+- **Several answers in one card.** A question that takes several answers is answered where it stands, no longer in the terminal.
+- **A commit and a push can be stopped** once they run longer than three seconds.
+- **Taking Usta out of a project gives the project back as it was,** and the question says before your answer what does not come back whole.
+- **Bringing files back no longer writes over a second session** that works in the same folder.
+- **After a restart every session says what its last turn came to,** not only `Finished`.
+
+### Added
+
+#### The look
+
+- The window is glass. macOS blurs the desktop behind it and Usta lays a thin wash over that. The sidebar, the middle and the side panel are three flat sheets of denser glass, 8 from the edge of the window and 8 apart, 4 apart in a window under 1000 wide. The sidebar is the lightest, the chat and the panel are the densest. A sheet is one fill and one hairline: no shadow, no bright edge, no gradient.
+- `Settings` → `Look` → `Glass` has three stops: `Clear`, `Tinted`, as it comes, and `Off`. With Reduce transparency of macOS, in full screen and with `Off` the window is opaque and the sheets are solid steps over a plain field. With Increase contrast of macOS the sheets are nearly solid and their hairline is strong.
+- Text reads over any desktop: an ink that would fall under 4.5 to 1 on glass over a white or a black desktop is moved just as far as it has to. The two palest inks, of a word that is off and of text at rest, read no worse than they did on the page.
+- In the sidebar the chosen row, the row under the pointer and the pressed one lie on plates of glass. The list is cut by a hairline where more lies below, it no longer fades into the colour of the page.
+- The status bar and the strip of the demo are strips of the lightest glass at the foot of the window. The 8 of the window above the sheets move the window like a head does.
+
+#### Motion
+
+- The line that says what an agent does no longer jumps to its next words, in the list of sessions, on Home and under the chat. The beginning that the old and the new words share stands still, the end that changed leaves upwards, and only then the new end comes from below. Words with nothing in common leave and come whole. The step beside the clock of the chat does the same. Steps that follow each other too quickly to be read are replaced at once, and so is everything under Reduce motion.
+- Another tab of the side panel comes from the side its word stands on: from the right when you go right, from the left when you go back. A second click while it still comes goes on from there. Chosen from the keyboard (⌘⇧G, ⌘⇧V) the tab is simply there.
+- A row answers the press, not only the pointer: in the list of sessions, in the lists of the sidebar, on Home and in the tree of commits it stands on a brighter ground from the moment the button goes down until it is let go. Only what a click opens answers, and a button inside a row presses only itself.
+- When a turn ends in sight, the tick of the ready session fades in and grows over a quarter of a second, in the list and on Home. A row that was hidden simply has its tick when it is seen again.
+
+#### Cards, the team and Changes
+
+- A question that takes several answers is answered in its card: each option is turned on and off by a click, its digit, Enter or Space, and `Reply` sends what is chosen together.
+- The page of an agent of the team that failed says why it fell and what comes next. When nobody leads it any more, `Ask to start again` writes a request for the main agent into the message box, and you send it.
+- A commit or a push that runs longer than three seconds has `Stop` over its button in Changes. A stopped commit changes nothing and keeps the message, a stopped push leaves the commits on this Mac.
+- After a merge, when the project folder has commits of your own, the line says `Not brought in: the project folder has 2 commits of yours`, and `Merge` beside it joins your commits with what was merged. When both change the same place, nothing is touched and the file is named.
+- When every worktree is in use and some are held by sessions that only answered, the refusal names them and offers `Free`. One press ends those sessions, their conversations stay, and the next start takes the freed copy.
+- A folder the Mac cannot watch says `Changes are not followed live here` in Changes, with `Refresh` beside it.
+
+### Changed
+
+- The command palette no longer slides down from the top edge of the window. From the keyboard (⌘K, ⌘P, Escape, Enter) it is there and gone at once. Opened with a click on Search it fades in and settles from just above its place.
+- The fill under the pointer no longer jumps when the pointer turns back half way: it goes on from where it is.
+- After a restart a session nobody opened says what its last turn was: `Answered, no files changed`, `Asks you` or `Finished, not checked`. Before, all of them said `Finished` until the session was opened, and Home did not count the one that asks.
+- A session whose only edit you undid no longer stands as `Finished, not checked` among the ready ones: it says `Answered, no files changed`. Work that only left the sight of git, in the stash, on another branch or in a file hidden from git, keeps `Finished, not checked`.
+- The card on Home of a session whose answer ended with a question says the question itself, where it said only `Asks you`.
+- `Push` on a row of Home opens the session with its changes and asks at once `Push to GitHub?`: two presses, not three.
+- `Will collide` names one session and keeps to it: of several sessions in one folder, the one that edited the file last.
+- The line about what was merged stands once: at the foot of Changes when it is in sight, in the chat when it is not.
+- The tooltip of a session row follows its session while it is open. Before, it kept the words it was opened with.
+- `Remove…` in Settings and `Remove from Usta…` say before the answer what is not given back whole: how many files are written anew, how many cannot be changed, in how many projects the line in git stays.
+- Settings no longer say that chats stay empty without Usta's lines in a project. Usta writes them again when Claude Code is started there, and says so.
+- The row of a pull request names its link by the forge, `GitHub`, where two identical signs stood.
+- Two chats side by side in the narrowest window are 432 wide each, before 440: the edge of the window takes 8 from each. The traffic lights of macOS stand 8 lower and 8 further right.
+- The README says that a new version is put in place at a quit, what adding a project writes, and what stays on disk after Usta is removed.
+
+### Fixed
+
+- Taking Usta out of a project it was added to by this version gives the project back as it was: a `.claude/settings.local.json` that stood there before comes back byte for byte, a file and a folder Usta made go, and so does the line Usta added to `.git/info/exclude`. In a project an earlier version was added to, the file is still written anew and the line in git stays, and the question says both.
+- A new version that started is no longer taken away at your next quit, with the words that it did not start, when the folder of the update was full.
+- A `.claude/settings.local.json` or a `.git/info/exclude` that is a link is never written. The page of such a project says so in plain words.
+- Bringing files back no longer writes over what a second session in the same folder does at that moment: that session is held until the files are back, and a way back that has not begun does not begin and says why. The same holds for a session that a finished task or the letter of another agent wakes.
+- The buttons of the first conflict are in sight without a scroll: in a narrow window, when the file was open before the merge began, and when the window grows and shrinks.
+- In a narrow editor the hint `or edit your line` has a row of its own and is no longer cut. With the side panel open, the count of settled files in the bar of a merge is no longer cut either.
+- `Open file…` during an unfinished merge no longer opens a folder as a file that is not text.
+- A merge no longer replaces a file hidden from git that appears while it runs.
+- The wheel over the text of a file lets the agent go, as typing does: the page no longer jumps on to the next file the agent edits while you scroll.
+- `Services` is in ⌘K as soon as a project with a compose file is open, without Preview.
+- A commit written in another encoding (`windows-1251`, `koi8-r`, `shift_jis`) reads in the tree and on its page as it was written.
+- In a partial clone a file whose content was never downloaded says so, and the other files of the commit are shown. Before, the whole page of the commit was a fault.
+- In a diff a comment of many lines keeps its colour on every line. A text of many lines does so in a hunk that begins at the first line of its file.
+- An agent of a team that is woken after Usta was started again works on in the team it left, under its task.
+- A chat opens at once while another program holds the history. Before, it could wait five seconds.
+- In the queue of the night an edit you undid changes the word of its row and the sentence above the list.
+- The bar at the bottom no longer repeats `Tests passed` of earlier work after a plain question.
+- A line of work whose history cannot be read is tried again after 5, 15 and 60 seconds and then left. Before, it was tried every five seconds for ever.
+- A request to install is not explained when its command holds braces or a pattern in the value of an option, or when `python3` has its `-m` anywhere but before `pip`, so the sentence can no longer name fewer packages than the command fetches.
+- While a commit of up to three files leaves, the names of the files no longer lie over each other.
+- The English demo no longer holds a request in Russian.
+
+### Known limits
+
+- What the blur behind the window costs in frames and in energy is not measured yet. `Settings` → `Look` → `Glass` → `Off` switches it off.
+- Buttons on the sidebar are still opaque, and the panel in a window of its own is not glass yet.
+- The new phrases in Kazakh were written without a native reader.
+
 ## 0.11.0-beta, 26 December 2026
 
 - **The line of work.** A chat is one line under its head: every request is a dot, and its shape says what came of it. Point at it to read the request, click to go there, hold and lead to walk through the whole talk.

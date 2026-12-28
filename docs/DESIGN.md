@@ -1,6 +1,6 @@
 # Usta design system
 
-The look is called «Лист», the sheet: a black page, a column of text, and a margin beside it where everything that is not text hangs. This file turns it, and the rules in `docs/VISION.md` → Visual design, into code you can call. Start a new screen here: pick a role, then a component, then a token. A view never invents a colour, a size, a gap or a curve.
+The look is called «Лист», the sheet: a black page, a column of text, and a margin beside it where everything that is not text hangs. Since 0.12.0 the sheets lie on glass, the look «Острова»: the window shows the desktop through a wash, and the sidebar, the middle and the side panel are three flat islands on it. This file turns it, and the rules in `docs/VISION.md` → Visual design, into code you can call. Start a new screen here: pick a role, then a component, then a token. A view never invents a colour, a size, a gap or a curve.
 
 See every token and component in one window:
 
@@ -12,22 +12,23 @@ The gallery opens without a store, a bridge or settings, so it is safe to run ne
 
 ## The look in seven rules
 
-1. **Black, not grey.** One ground, `#050505`, under the sidebar, the page, the chat and the panel. Every grey has equal red, green and blue. Nothing brown, olive or blue-grey: a tint of amber or red over black turns muddy, so a tinted ground is never used.
-2. **Flat.** Solid fills, 1 px lines, space, type and colour. No shadows, gradients, glows, lit edges, wells or buttons that move. What floats (a menu, a popover, a dialog, a toast) stands out by its lighter ground and its line.
+1. **Flat glass, in three weights.** `glass.window` under everything; `glass.chrome`, `glass.card` and `glass.pane` for islands, each one colour with alpha; `glass.overlay`, opaque, for whatever covers an island. A view asks `surface::island(material)`, or `surface::rimmed` for a column, and names no fill, alpha, border or shadow itself. `ground.page`, `#050505`, is the paper of a pane and the colour of a knock-out. Every grey has equal red, green and blue. Nothing brown, olive or blue-grey: a tint of amber or red over black turns muddy, so a tinted ground is never used.
+2. **Depth by density only.** A fill and a hairline, space, type and colour. No upper edge, no gradient, no glow, no well, no inset shadow, no drop shadow under an island on the field, no blur inside the window, no button that moves. What floats (a menu, a popover, a dialog, a toast) is `glass.overlay`: opaque, lighter, with its line. A shadow belongs to it alone (`tokens::island::over_shadow`), and `roles::only_what_covers_others_casts_a_shadow` holds that no view makes one.
 3. **No boxes in the text.** A card surface means one thing: an agent waits for an answer. The code inset is the only other ground inside the chat. Everything else is separated by space or a hairline.
 4. **The margin.** Signs, times, counts and who did it hang left of the text, so the text itself starts on one line from the first word to the last.
-5. **Turquoise is the agent that works and the one primary action. Amber waits for you, and nothing else is amber.** One question is amber ONCE in a column, on a small thing: a dot of 8 px or a rule of 2 px. Words are never amber: they say what waits, the dot finds it. What only time can mend does not wait for you: a used-up limit is quiet everywhere until its reset (a grey sign and line, Idle on Home, not counted), and from the reset on it is amber and counted (`TaskSession::waits_for_time`). Red and green only say failed and passed, removed and added.
+5. **Turquoise is the agent that works and the one primary action. Amber waits for you, and nothing else is amber.** There is one primary action on a screen, a solid turquoise block; while there is nothing to commit, the block rests in a quiet grey. One question is amber ONCE in a column, on a small thing: a dot of 8 px or a rule of 2 px. Words are never amber: they say what waits, the dot finds it. What only time can mend does not wait for you: a used-up limit is quiet everywhere until its reset (a grey sign and line, Idle on Home, not counted), and from the reset on it is amber and counted (`TaskSession::waits_for_time`). Red and green only say failed and passed, removed and added.
 6. **An icon where a word would repeat.** Roles, actions and states in the margin are icons with their word in a tooltip and an accessible name.
-7. **One primary action on a screen**, a solid turquoise block. While there is nothing to commit, the block rests in a quiet grey.
+7. **Islands keep 8 apart and 8 from the edge** (`tokens::island`: `EDGE`, `GAP`, `GAP_TIGHT` 4 in a window under 1000 wide) and round by 14 (`radius::PANE`). Nothing coloured touches a round corner: a knock-out at the foot of an island is `.at_the_foot()` (`surface::Foot`).
 
 ## Where it lives
 
 | File, under `crates/ade-ui/src/` | What it owns |
 | - | - |
-| `look/` | The looks: `ready/*.toml` every value, `parts.rs` the roles, `mod.rs` `cx.look()` and `wear`, `kit.rs` the same roles for the kit |
+| `look/` | The looks: `ready/*.toml` every value, `parts.rs` the roles, `mod.rs` `cx.look()` and `wear`, `kit.rs` the same roles for the kit, `material.rs` the glass of a look and its plates, `pairs.rs` the rule that moves an ink until it reads |
+| `desk.rs` | What is behind the window: nothing, the blur of macOS or a stand-in desk; the stop of the setting, Reduce transparency and Increase contrast |
 | `theme.rs` | The fonts and window geometry (`layout`) |
 | `tokens.rs` | Spacing, sizes, radii, type, motion; `sheet` (the chat), `leaf` (Home), `press` (buttons), `field` (the living code), `entry` |
-| `tokens/` | the numbers of one surface or one concern in a file each: `cursor.rs` the agents' cursors, `waits.rs` how long something stands or is left alone, `scale.rs` the `Size` of what belongs to the text |
+| `tokens/` | the numbers of one surface or one concern in a file each: `cursor.rs` the agents' cursors, `waits.rs` how long something stands or is left alone, `scale.rs` the `Size` of what belongs to the text, `island.rs` the edge and the gaps of the islands, `motion.rs` the lengths of every motion |
 | `fill.rs` | Colour roles that the kit has no name for: card, inset, hover, menu row, selected, waiting, idle, added, removed |
 | `words.rs` | How an action looks: `word`, `control`, `commit`, `offered`, `opens` |
 | `contrast.rs` | Tests: every text and control colour against every surface it sits on |
@@ -52,12 +53,13 @@ The gallery opens without a store, a bridge or settings, so it is safe to run ne
 | `session/subagent/` | What an agent did: its steps and its report, unfolded under its row |
 | `session/leaving.rs` | An answered card of an agent: its decision stands for a moment, then its room folds |
 | `crew.rs` | What an agent is called everywhere: "Builder 2", "Tester", or the name Claude gave it |
-| `motion.rs`, `motion/edge.rs` | The one motion: `Edge`, `Reveal`, `Toggles`, `glides`, `entering` |
-| `shell/slide.rs` | The sidebar and the panel come and go along the same spring, the page glides to its new place |
+| `motion.rs`, `motion/` | The one motion: `Edge`, `Reveal`, `Toggles`, `glides`, `entering`; `anew.rs` words that say what is done now (`said_anew`), `part.rs` a line with only a part seen, `hover.rs` the fill under the pointer and the press |
+| `shell/slide.rs`, `shell/islands.rs` | The sidebar and the panel come and go along the same spring, the page glides to its new place; the three islands and what lies around them |
+| `panel/turn.rs`, `signal/closing.rs` | A tab of the panel that comes from its side; a sign that turns to waiting or to ready |
 | `about/`, `release/` | The version of this Usta, what a report says about it, and whether a newer one is out |
 | `trouble/`, `session/notice/`, `session/status_line.rs` | What went wrong with an agent: `trouble/words.rs` every sentence, `trouble/acts.rs` which button, `trouble/when.rs` times, `trouble/report.rs` what Copy details takes; `notice/` how it stands above the message box |
 | `session/reader.rs` | A long text that scrolls inside its own frame: a request, a plan, a report |
-| `page.rs`, `surface.rs`, `widgets.rs` | Page column and titles, rows and card surfaces, small shared pieces |
+| `page.rs`, `surface.rs`, `widgets.rs` | Page column and titles; islands, rows, plates and card surfaces; small shared pieces |
 | `fault/` | What stands in the way of the work outside the chat: `project.rs`, `git.rs`, `worktree.rs`, `storage.rs`, `server.rs` and `devices.rs` hold every sentence, `mend.rs` every button and what it does, `errand.rs` the dialog that runs one command in sight, `face.rs` the notice, `strip.rs` the line at the bottom of the window, `stage.rs` the notice alone in the window |
 | `home/welcome/` | The first run: `stage.rs` the one step in the middle, `path.rs` the three places under it and the tick that draws |
 | `readiness/` | What is missing and how to mend it, the same on the first screen, in New session and in the chat: `words.rs` every sentence, `mend.rs` the button and the command under it, `step.rs` the terminal that runs it |
@@ -80,11 +82,11 @@ The key is the name of the role in a look file (`crates/ade-ui/src/look/ready/*.
 
 | Role | Key | Call | Value | Use |
 | - | - | - | - | - |
-| Ground | `ground.page` | `theme.background`, `theme.sidebar`, `theme.title_bar` | `#050505` | everything the eye rests on |
+| Ground | `ground.page` | `theme.background`, `theme.sidebar`, `theme.title_bar` | `#050505` | the paper of what is read and every knock-out; under it lies the glass, see Glass |
 | Inset | `ground.inset` | `fill::inset(cx)` | `#0d0d0d` | a code block, the terminal, key caps |
 | Waits | `ground.card` | `fill::card(cx)` | `#141414` | the card of an agent that waits, nothing else in the chat |
 | Popover | `ground.popover` | `theme.popover` | `#161616` | menus, the palette, dialogs, toasts, cursor labels |
-| Hover | `ground.hover` | `fill::hover(cx)` | `#1a1a1a` | a row or a word under the pointer |
+| Hover | `ground.hover` | `fill::hover(cx)` | `#1a1a1a` | a row or a word under the pointer, on a pane; on the sidebar a plate of glass |
 | Selected | `ground.selected` | `fill::selected(cx)` | `#222222` | the current row or option, its text in `foreground` |
 | Menu row | `ground.menu` | `fill::menu_row(cx)` | `#262626` | the lit row of a menu; on a popover the hover fill would not be seen |
 | Pressed | `ground.pressed` | `fill::pressed(cx)` | `#2a2a2a` | a word or a row held down |
@@ -113,6 +115,46 @@ An agent that shares its role with another working one, or shares a device with 
 `cargo test -p ade-ui --lib contrast` checks the pairs on every surface they meet: 4.5:1 for text, 3:1 for controls and rings.
 
 Status is never colour alone: a dot comes with a word, or with a tooltip that says it. Selected is always stronger than hovered, by its fill and its brighter text, never by a bar.
+
+## Glass
+
+The window is glass, the islands are sheets of denser glass on it. The key is the name in the table `[glass]` of a look file; `black.toml` and `light.toml` write theirs, and a theme of one's own may write any of them.
+
+| Token | black | light | Use |
+| - | - | - | - |
+| `glass.window` | `#0000009e` (62 %) | `#e8e8ed8c` (55 %) | the wash over the desktop, painted once under everything; the field between islands |
+| `glass.clear` | `#00000080` (50 %) | `#e8e8ed6b` (42 %) | the wash of the stop `Clear` |
+| `glass.field` | `#060607` | `#ececef` | the window without glass |
+| `glass.chrome` | `#141416c7` (78 %) | `#ffffffd1` (82 %) | the sidebar, the status bar; later the strip and the command island |
+| `glass.card` | `#101012d1` (82 %) | `#ffffffdb` (86 %) | later a session on Home |
+| `glass.pane` | `#050505f5` (96 %) | `#fcfcfcf7` (97 %) | what is read for long: chat, diff, terminal, a page |
+| `glass.overlay` | `#1c1c1f` | `#ffffff` | whatever covers an island; opaque |
+| `glass.hair` | `#ffffff21` (13 %) | `#00000030` (19 %) | the 1 px line around an island |
+| `glass.shadow` | `#0000006b` | `#00000029` | under `glass.overlay` only |
+| `glass.plate` | `#ffffff10` (6 %) | `#00000012` (7 %) | under the pointer, on `chrome` |
+| `glass.plate_lit` | `#ffffff1b` (11 %) | `#00000021` (13 %) | under what is chosen, on `chrome` |
+| `glass.plate_down` | `#ffffff22` (13 %) | `#00000028` (16 %) | under the press, on `chrome` |
+
+A look that writes no `[glass]` gets it from its ground: the wash is black (dark) or the page a little darker (light), `chrome` is `ground.card` (dark) or `ground.popover` (light), `card` is `ground.inset` or `ground.popover`, `pane` is `ground.page`, `overlay` is `ground.popover`, with the alphas above; the hairline is `ink.text` at 13 % (dark) or black at 22 % (light).
+
+Two variants every look answers:
+
+- **Opaque** (the stop `Off`, Reduce transparency, full screen, a test): the window paints `glass.field`; the islands keep their fills and are solid steps over it.
+- **Increased contrast**: the wash is 86 % (dark) or 88 % (light), `chrome` and `card` at least 97 %, `pane` 99 %, the hairline 42 % or 52 %, and every text ink reads at 7 to 1.
+
+The rule of the tests (`look/material/tests.rs`): every text ink reads at 4.5 on `chrome`, `card` and `pane` over a white and over a black desktop, through both stops of the wash; the same inks read on every plate over `chrome` over a white, a black and the two colours of the picture desk (idle text 4.5 under the pointer and 3 under a choice, a coloured mark 3); the two palest inks read no worse than on the page; the hairline of an island stands 1.3 from the field and from its own fill; a chosen plate 1.3 to 1.45 from its sheet, the one under the pointer at least 1.12; with and without glass.
+
+What lies on `chrome` takes its plates from `surface::Plates::of_chrome` (`surface::chrome_row` for a row) and never an opaque grey of the page: that grey is lost on a sheet that takes the tone of the desktop. What must cover words takes `Plates::beneath`. A list that is cut gets a hairline (`commits::cut_below`), not a fade.
+
+The stand-in desk of a picture: `USTA_DESK=white|black|picture`. A picture never shows the blur of macOS.
+
+What is behind the window is known in one place, `desk.rs`: nothing (a test window, which is opaque), the blur of macOS (a real run alone asks for it, and switches it while it runs), or a stand-in desk under the wash. `Settings` → `Look` → `Glass` has three stops, `Clear`, `Tinted` and `Off`. Reduce transparency and Increase contrast of macOS are read when Usta starts and each time its window comes to the front.
+
+An ink that does not read on a sheet of glass gets no second value: it is moved by the rule that mends a theme of one's own (`look/pairs.rs`), when the look is worn and only while glass shows through. Without glass, and in a full screen, no ink moves.
+
+The theme of the kit is untouched: `theme.background` stays the opaque page, so every kit component that paints it (a dialog, a sheet, key caps, tabs, a toggle) stays opaque, and so do the knock-outs, the places that paint the page over a pane to cover what scrolls under them. `glass.pane` is as dense as it is because of them.
+
+A column keeps its width and gives its island the gaps: `fit()` and the widths a person chose are as they were, and the island of a column at the side of the window is 12 narrower than the column, 8 to the edge and 4 of the gap, 10 in a window under 1000. The status bar and the strip of the demo stay edge to edge, as strips of `glass.chrome` with a hairline above.
 
 ## Type
 
@@ -204,7 +246,7 @@ The sidebar reads from top to bottom: the head, Home / Search / New session in o
 - A session row in the sidebar and on Home has one menu, on right-click and on the ⋯ that comes over the end of the row under the pointer or while the keyboard is on it: Rename…, Pin / Unpin, then End session for a running one, or Resume and Archive for an ended one, and Delete… last in red. The menu is built only for the row somebody points at.
 - A project is one row of `ROW_SM` with its logo, grey until the pointer is on it (`sidebar::quiet_logo`). Without sessions a click opens its page. The + beside Projects adds one.
 - Only one thing is selected at a time: a page, a session or a project.
-- Under the list stands Commits with the name of the project the tree is about: the open project, on Home the last one. It is open by itself; folded by hand it stays folded in every project (`commits_hidden` in `layout.json`). A folder without git or without commits is only the folded line, and a click tells why; without a project there is no line. A click folds and unfolds it; folded it is one line and says itself what waits for the server. Open, the sessions and projects get their height first and the tree the rest, at least `commits::LEAST` 160 px and in a window of 640 px at most 40 % (`commits::SMALL_SHARE`). The border can be dragged, a double click gives the usual height back; the height is in `layout.json` too. The border is the hairline that is also above Settings. The list and the tree fade out where they go on (`commits::fade_below`): a row is never cut.
+- Under the list stands Commits with the name of the project the tree is about: the open project, on Home the last one. It is open by itself; folded by hand it stays folded in every project (`commits_hidden` in `layout.json`). A folder without git or without commits is only the folded line, and a click tells why; without a project there is no line. A click folds and unfolds it; folded it is one line and says itself what waits for the server. Open, the sessions and projects get their height first and the tree the rest, at least `commits::LEAST` 160 px and in a window of 640 px at most 40 % (`commits::SMALL_SHARE`). The border can be dragged, a double click gives the usual height back; the height is in `layout.json` too. The border is the hairline that is also above Settings. Where the list and the tree go on they are cut by a hairline (`commits::cut_below`, `cut_above`), not by a fade into the colour of the page, which would be a dark band on glass.
 
 Widths: `SIDEBAR_WIDTH` 264 (216–360) and `PANEL_WIDTH` 480 (320–760), both `fixed` in the kit's resizable row, so a resized window or a revealed panel changes only the session column; the minimum window is 880 × 640.
 
@@ -212,7 +254,7 @@ Widths: `SIDEBAR_WIDTH` 264 (216–360) and `PANEL_WIDTH` 480 (320–760), both 
 
 There is no title strip. Each column starts with a `column_head::column_head` of `HEAD` 52 px, so the sidebar's head, the session header and the panel tabs share one line. The head holds a kit `TitleBar` behind its contents: every empty part moves the window and a double click zooms it, while a press on a control stays with the control. `Rule::Ruled` draws the hairline under the session header and the panel tabs; the sidebar and the pages take `Rule::Open`, and a page fades out under its head (`column_head::fade`).
 
-The traffic lights sit in the leftmost head at 19, 19 (`layout::TRAFFIC_LIGHTS`), with `LIGHTS_ROOM` 86 px kept free (12 in full screen). `column_head::sidebar_row` puts the sidebar toggle after them and the counter at the right edge. When the sidebar is hidden, `column_head::row` gives the centre head the same room, the toggle and the counter.
+The traffic lights sit in the head of the first island at 27, 27 (`layout::TRAFFIC_LIGHTS`), 8 lower and 8 further right than on a page without islands (`TRAFFIC_LIGHTS_ON_A_PAGE` 19), with `LIGHTS_ROOM` 86 px kept free (12 in full screen). The 8 of the window above the islands move the window like a head does. `column_head::sidebar_row` puts the sidebar toggle after them and the counter at the right edge. When the sidebar is hidden, `column_head::row` gives the centre head the same room, the toggle and the counter.
 
 The counter "N need you" is a word in full ink with the same number as the sentence of Home, where it does not stand: the sentence says it. While the sidebar is hidden it has the amber dot before it when somebody else than the open session waits: then nothing else on the screen shows one. It runs `NextNeedsYou` (⌘⇧A): the next session that asks or has failed checks, and only when there is none, the next one ready for review. In a narrow sidebar it shrinks to a bell and the number, in a narrow session header to the number.
 
@@ -220,7 +262,7 @@ The counter "N need you" is a word in full ink with the same number as the sente
 
 A new or resumed Claude Code session leaves the side panel as the person had it: hidden stays hidden, an open tab stays. The chat is where he works, and the raw terminal beside it would be a second copy of it. Codex and Shell sessions open the terminal, because they live there. Answer in terminal and Show terminal bring it when it is needed. A terminal that Answer in terminal brought is lent: it leaves with the next message that goes in its own session, and the panel is again what it was, hidden or on its tab. While a terminal has the keyboard, or another session is open, it stays for the message after that. It never leaves by itself when the question is answered, because the page would slide under the pointer. A terminal the person opened, or a tab he picked meanwhile, stays.
 
-The window keeps the middle column at least `layout::CENTER_MIN` 440 wide. Which side columns show is decided in one place, `cockpit::fit` (`cockpit/frame.rs`), from the window's width, the measured widths of the sidebar and the panel, and what the person asked for:
+The window keeps the middle column at least `layout::CENTER_MIN` 440 wide; its island is narrower by what lies around it, so two chats side by side in the narrowest window are 432 each. Which side columns show is decided in one place, `cockpit::fit` (`cockpit/frame.rs`), from the window's width, the measured widths of the sidebar and the panel, and what the person asked for:
 
 - both fit: the sidebar, the middle column and the panel;
 - both asked for but they do not fit (under 264 + 440 + 480 = 1184 with the default widths): the column the person opened last stays and the other folds. The panel wins by default, because it holds the work (changes, preview, terminal); opening the sidebar while it is folded keeps the sidebar and folds the panel instead, and opening the panel again swaps back;
@@ -255,8 +297,10 @@ Motion says that something came, changed or left. Nothing moves to be noticed, a
 2. **What stands before and after travels, what stands in one state only fades where it is.** The round signs of a team fly from their stack to their rows, the page glides when a column comes.
 3. **Leaving is quicker than coming:** the words are gone after `WORDS_GO` 60 ms, the frame after `LEAVES` 360.
 4. **Something that turns back half way goes on from where it is** (`motion::turned_at`), without a jump.
-5. **New words on their own place:** the old ones are cut in the same frame, the new ones come over 170 ms from 4 px below (`motion::entering`). GPUI has no blur for content and none is imitated.
+5. **Words that say what is done now: only the end that changed moves, and never two ends at once.** What the old and the new words begin with, by whole words, stands. The end that changed leaves upwards over `NOW_GOES` 90 ms, then the new end comes from below over `NOW_COMES` 200 ms, both by `space::S1`; no frame shows a line that was not said. Words that stood for less than `NOW_STOOD` 400 ms are replaced at once. `motion::said_anew(id, text, draw)` holds it: `draw` gets a line, the part of it that is seen (`motion::part_of`, or `Part::lit` for a line with colours of its own) and whether these words stand or leave; nobody hides letters by hand, and a line that already has the one tick says `.on_the_beat()`. Until 0.12.0 the rule was a cut: the old words went in the same frame and the new ones came over 170 ms from 4 px below (`motion::entering`). Words elsewhere keep that until someone asks, and words that open with their frame keep rule 1. GPUI has no blur for content and none is imitated.
 6. **A finished thing gets smaller:** it stands for a moment so that one sees it end, then folds into its result.
+7. **What a key calls is there at once, what the pointer calls comes softly.** New in 0.12.0. The palette and a tab of the panel ask `window.last_input_was_keyboard()` in the frame the thing is called. A key is pressed a hundred times a day and the eyes are already where the thing will be, so motion there is only a wait; the pointer has just travelled, and a short motion (160 to 170 ms, 4 to 8 px) says where the thing came from.
+8. **A sign that says "it is done" comes, it is not swapped in,** and only before the eyes of whoever saw the work. `signal::Flag` knows which turns are shown: to waiting the ring closes, to ready the tick grows from `SIGN_COMES_FROM` 0.6, never from a point, both over `TURN` 240 ms. A turn to ready that nobody saw is simply there.
 
 - **An answer moves nothing above the card.** What was asked fades within 60 ms, the plate folds over 360 ms from the height the foot left it, the word of the answer comes at 50 ms over 120.
 - A refusal of a helper's request stays in the feed as a quiet row, it is a decision of the person and the words of the agent after it are about it. An allowed command stands as the same row for 1.6 s and leaves only when nothing is under it; words that are already there are never moved. A new card takes the room of such a row at once.
@@ -265,14 +309,19 @@ Motion says that something came, changed or left. Nothing moves to be noticed, a
 
 | What | How |
 | - | - |
-| The pointer over a row | the fill fades in over `FAST` 120 ms (`motion::hover_fill`) |
+| The pointer over a row | the fill fades in over `FAST` 120 ms and, when the pointer turns back half way, goes on from where it is in both directions (`motion::hover_fill`; a view never writes this itself) |
+| A press | what a click opens shows the press at once and without a fade, on `fill::pressed`, and lets go with the button wherever that happens. A row that opens nothing shows none, and a control inside a row presses only itself. `surface::pointed_row` does it; on Home `Keys::walkable` does it for its line through `motion::pressing` |
+| The words of what is done now | in the list of sessions, on Home and under the chat, and the step beside the clock: rule 5. Under the chat it rides the one tick and asks for no frame of its own |
+| A tab of the side panel | a page among pages that stand side by side comes from the side its word stands on, `space::S2`, over `WORDS_COME` 170 ms; a second click half way keeps the share it had reached; from the keyboard it does not move (`panel::turn::Turned`). The body that leaves is cut in its frame |
+| The command palette | from a key it is there and gone in one frame; from the pointer it fades in over `BASE` 160 ms and settles from 4 px above its place, and a click beside it lets it go the same way (`comes_as` in `command_palette/mod.rs`) |
+| A turn that ends in sight | the tick of the ready session comes by rule 8, in the list and on Home, while its words turn beside it |
 | A new entry | opens its room by the spring, its ink follows as above. What the person said waits `SAID_WAIT` 205 ms, so its letters are never seen cut in half: when they show, at least 92 % of their line is open. A message with files waits only 60 ms: its first line is whole by then, and what stood in the message box is hardly gone before it stands in the chat |
 | Subagents that start together | one after another, `STAGGER` 70 ms apart; in the closed line of a team each new sign slides out from under the one before |
 | A new reply | its words follow each other by `WORD_STEP` 28 ms, 420 ms in all |
 | A row that changes its place | it travels 430 ms on `glides()`, on opaque ground above the others, which part on the same curve. Farther than five rows it goes out in 60 ms and comes up in its place in 170 ms |
 | The plate of the open session | it glides to the next one; farther than five rows it is there at once |
 | An answered card | one line: what was asked, then the decision as a word (Allowed, Always allowed, Denied, Approved), never the sign alone. How it gets there is under Motion |
-| The sidebar and the panel | the column stands at its place and its edge uncovers it; the chat glides there with it (`shell/slide.rs`). Going to another page moves nothing |
+| The sidebar and the panel | the column stands at its place and its edge uncovers it; the chat glides there with it (`shell/slide.rs`). While a column opens, its island grows with it and the island of the middle gives way, the gap between them growing from 0 to 8; a column that closes is a strip of its sheet's solid colour over the middle. Going to another page moves nothing |
 | A picture | develops over `DEVELOP` 420 ms, out of the icon that held its place |
 | The shelf | opens by the spring with the first file and closes with the last; a tile that comes fades in on its place, one that leaves closes its width, and a new or an empty row glides the height of the shelf. The room of a name is known before the file is read, so nothing moves aside later. The dashed place turns into the tile on its spot, so a drop moves nothing. When a message goes, the tiles stand still and the shelf closes over them, and the same pictures open with the message in the feed |
 | A drawing | nodes fade in one after another within `drawing::NODES` 300 ms, lines draw themselves from start to end over `LINES` 340 ms, 540 ms in all, once; with Reduce motion it is simply there. For these 540 ms it asks for frames of its own, because lines that draw themselves would jump at 25 a second; a finished drawing asks for none |
@@ -525,7 +574,7 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 
 ## Looks
 
-- Black is the look of Usta; the five others are drawn on their own, none is Black turned over. All are flat: no shadow, no glow, no gradient.
+- Black is the look of Usta; the five others are drawn on their own, none is Black turned over. All are flat: no shadow, no glow, no gradient. Each has its glass: `black.toml` and `light.toml` write `[glass]`, the other four and a theme of one's own get theirs by one rule from their ground (`look/material.rs`).
 - A colour is a role of `look/`, never a value in a view. A new look is one file in `crates/ade-ui/src/look/ready/`, and the tests in `contrast.rs` say whether it can be read: words 4.5:1, signs 3:1, High contrast 7:1.
 - Kiiz is felt: warm paper, words of the code in madder, indigo and grass. Dala is the steppe at night: blue ground, warm ink. Neither carries an ornament.
 - In a light look amber is a dot and a line, never a word.
@@ -815,3 +864,18 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 - On Home a row of checked, unsent work has `Push` in place of `Review`; the sentence of Home says it instead of "Nothing needs you". No amber.
 - An arrow to the right opens something here; what opens in the browser has the external sign.
 - One hint on hover or one quiet line, never a screen of explanation: a request to install, the cells of the bar, the model line, the sign-in step, the night in the form of a task.
+
+## Since 0.12.0
+
+The glass and its tokens are under Glass, the rules of motion under Motion. What else changed:
+
+- **A question of several answers** is answered in its card: every option is turned on and off by a click, its digit, Enter or Space, a tick shows what is chosen, and `Reply` sends the set. Home does not offer such a question: one click there would send one answer.
+- **A failed agent of the team**: its page draws why it fell (`TEAM_WHY`, body) and what comes next (`TEAM_NEXT`, meta, quiet) under its head, and `Ask to start again` (`TEAM_AGAIN`, `.offered`) first among the ways when nobody leads it any more. The button puts a draft into the message box and sends nothing.
+- **Stopping git by hand**: after `waits::GIT_RUNS_LONG` 3 s of a commit or a push a row stands over the buttons of the foot of Changes (`CHANGES_STOPPING`, `CHANGES_STOP`), in the shape of "Bring into the project": a quiet sentence and a word button at the right.
+- **A reason and the act that answers it never part**: the line about what was merged carries its button (`Take` or `Merge`) with its reason, and it stands once, at the foot of Changes when that is in sight, else in the chat.
+- **A refusal that names who is in the way offers the way out beside it**: `Free` beside `Open the project` when sessions that only answered hold the worktrees.
+- **The card on Home of a session that asks** says the last line of the answer as it was written: marks of a heading, paired `**` and backticks are taken off, hidden signs are spelled out. A line that cannot be told whole (an item of a list, more than 240 letters) leaves the card with `Asks you`.
+- **The tooltip of a session row** says what the row says, each time it is drawn (`ids::SESSION_TOLD`).
+- **A question that has more to say than the decision needs** says the decision in two sentences and puts the rest below an empty line, one line for each kind of thing, only the kinds that occur. The note of every question is one element, `ids::QUESTION_NOTE`.
+- **A place that was shown stays in sight** in the editor: a room of another height shows the place again, until a hand ends it: a wheel or a press in the text, a cursor that moved, a text that changed.
+- **A folder that is not watched** says so in one quiet line of Changes with `Refresh` beside it; a file whose content is not on this Mac says so in the place of its diff, like a binary one.
