@@ -103,6 +103,7 @@ mod editor_mistakes;
 mod editor_page;
 mod editor_place;
 mod editor_race;
+mod editor_shown;
 mod editor_two;
 mod editor_typing;
 mod editor_vim;

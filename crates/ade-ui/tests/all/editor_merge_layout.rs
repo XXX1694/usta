@@ -1,3 +1,4 @@
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_ui::cockpit::{GitAction, PanelTab};
@@ -217,11 +218,22 @@ fn check_first_conflict_in_sight(
 
 fn check_first_conflict(
     cx: &mut TestAppContext,
-    (width, height): (f32, f32),
+    room: (f32, f32),
     with_panel: bool,
     expects_three: bool,
     is_open_before: bool,
 ) {
+    let (mut bench, file) = stands_at_the_first_conflict(cx, room, with_panel, is_open_before);
+    let what = format!("the first conflict in sight at {room:?}, panel={with_panel}");
+    comes_in_sight(&mut bench, &file, expects_three, &what);
+}
+
+fn stands_at_the_first_conflict(
+    cx: &mut TestAppContext,
+    (width, height): (f32, f32),
+    with_panel: bool,
+    is_open_before: bool,
+) -> (Bench<'_>, PathBuf) {
     let (shell, cx) = open(cx, None);
     let mut bench = late_conflict(&shell, cx);
     bench.cx.simulate_resize(size(px(width), px(height)));
@@ -259,9 +271,15 @@ fn check_first_conflict(
             page.front().and_then(|front| front.read(cx).stage()) == Some(wanted)
         })
     });
-    let key = format!("{}#0", file.display());
-    let what = format!("the first conflict in sight at {width}x{height}, panel={with_panel}");
-    wait_and_tell(bench.cx, &what, |cx| {
+    wait_until(bench.cx, "the bar of the merge", |cx| {
+        cx.update(|window, _| window.try_find(ids::MERGE_BAR).is_some())
+    });
+    (bench, file)
+}
+
+fn comes_in_sight(bench: &mut Bench<'_>, file: &Path, expects_three: bool, what: &str) {
+    let (page, key) = (bench.page.clone(), format!("{}#0", file.display()));
+    wait_and_tell(bench.cx, what, |cx| {
         cx.update(|window, cx| out_of_sight(&page, &key, expects_three, window, cx))
     });
 }
@@ -281,6 +299,17 @@ fn a_file_that_was_open_when_the_merge_began_keeps_the_first_buttons_in_sight(
     cx: &mut TestAppContext,
 ) {
     check_first_conflict(cx, (1000., 700.), true, false, true);
+}
+
+#[gpui_kit::test]
+fn a_window_that_grew_and_shrank_keeps_the_first_buttons_in_sight(cx: &mut TestAppContext) {
+    let (mut bench, file) = stands_at_the_first_conflict(cx, (1000., 700.), true, false);
+    comes_in_sight(&mut bench, &file, false, "the first conflict at first");
+    for height in [900., 700., 760., 700.] {
+        bench.cx.simulate_resize(size(px(1000.), px(height)));
+        let what = format!("the first conflict in a window {height} high");
+        comes_in_sight(&mut bench, &file, false, &what);
+    }
 }
 
 #[gpui_kit::test]

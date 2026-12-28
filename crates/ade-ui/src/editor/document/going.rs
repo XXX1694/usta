@@ -25,24 +25,47 @@ pub(super) struct Going {
 struct Shown {
     place: usize,
     cursor: usize,
+    turn: u64,
     room: Pixels,
-    drawn_at: Option<f64>,
+    drawn: Option<Drawn>,
 }
 
-impl Shown {
-    fn of(place: usize, field: &EditorState) -> Self {
+#[derive(Clone, Copy, Debug)]
+struct Drawn {
+    scrolled: f64,
+    room: Pixels,
+}
+
+impl Drawn {
+    fn of(field: &EditorState) -> Self {
         Self {
-            place,
-            cursor: field.cursor(),
+            scrolled: field.scroll_y_f64(),
             room: field.input_bounds().size.height,
-            drawn_at: None,
         }
     }
 
-    fn is_left_alone(&mut self, field: &EditorState) -> bool {
-        let now = field.scroll_y_f64();
-        let drawn_at = *self.drawn_at.get_or_insert(now);
-        field.cursor() == self.cursor && (now - drawn_at).abs() < NOBODY_SCROLLED
+    fn is_scrolled_by_a_hand(&self, before: &Self) -> bool {
+        let moved = (self.scrolled - before.scrolled).abs() >= NOBODY_SCROLLED;
+        moved && self.room == before.room
+    }
+}
+
+impl Shown {
+    fn of(place: usize, turn: u64, field: &EditorState) -> Self {
+        Self {
+            place,
+            cursor: field.cursor(),
+            turn,
+            room: field.input_bounds().size.height,
+            drawn: None,
+        }
+    }
+
+    fn is_left_alone(&mut self, turn: u64, field: &EditorState) -> bool {
+        let now = Drawn::of(field);
+        let before = self.drawn.replace(now).unwrap_or(now);
+        let is_as_it_was = field.cursor() == self.cursor && turn == self.turn;
+        is_as_it_was && !now.is_scrolled_by_a_hand(&before)
     }
 }
 
@@ -99,8 +122,9 @@ impl Document {
     }
 
     fn place_to_show_again(&mut self, field: &EditorState) -> Option<usize> {
+        let turn = self.turn;
         let shown = self.going.shown.as_mut()?;
-        if !shown.is_left_alone(field) {
+        if !shown.is_left_alone(turn, field) {
             self.going.shown = None;
             return None;
         }
@@ -118,7 +142,16 @@ impl Document {
         });
     }
 
-    pub fn stands_under(&mut self, parts: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::editor) fn is_moved_by_a_hand(&mut self) {
+        self.going.shown = None;
+    }
+
+    pub(in crate::editor) fn stands_under(
+        &mut self,
+        parts: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let is_new = mem::replace(&mut self.going.parts_above, parts) != parts;
         if is_new && self.going.shown.is_some() {
             self.looks_again_after_the_frame(window, cx);
@@ -155,7 +188,7 @@ impl Document {
         } else {
             shows(&field, place, cx);
         }
-        self.going.shown = Some(Shown::of(place, field.read(cx)));
+        self.going.shown = Some(Shown::of(place, self.turn, field.read(cx)));
         self.looks_again_after_the_frame(window, cx);
     }
 }

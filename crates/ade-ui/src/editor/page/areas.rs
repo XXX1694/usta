@@ -103,6 +103,7 @@ impl CodePage {
         document: &Entity<Document>,
         cx: &mut Context<Self>,
     ) {
+        document.update(cx, |document, _| document.is_moved_by_a_hand());
         if self.page_of_the_agent(cx) == Some(document) {
             self.lets_the_agent_go(cx);
         }
