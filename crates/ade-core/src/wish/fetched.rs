@@ -97,18 +97,19 @@ fn is_inside(place: &str) -> bool {
 }
 
 fn runs_pip_module(call: Call<'_>) -> bool {
-    let Some(at) = call.all.iter().position(|word| word == "pip") else {
+    let Some(at) = call.all.iter().position(|word| word == "-m") else {
         return false;
     };
-    let next = call.all.get(at + 1).map(String::as_str);
-    if at == 0 || call.all[at - 1] != "-m" || next != Some("install") {
+    if call.all.get(at + 1).map(String::as_str) != Some("pip") {
         return false;
     }
-    let before = &call.all[..at - 1];
-    let after = &call.all[at + 1..];
-    before
-        .iter()
-        .all(|word| word.starts_with('-') && word != "-m")
+    let before = &call.all[..at];
+    let after = &call.all[at + 2..];
+    let Some(install) = after.iter().position(|word| word == "install") else {
+        return false;
+    };
+    before.iter().all(|word| word.starts_with('-'))
+        && after[..install].iter().all(|word| word.starts_with('-'))
         && !after.iter().any(|word| word == "-m")
 }
 
@@ -209,6 +210,9 @@ fn understands(program: &str, flag: &str) -> bool {
         "pip" | "pip3" | "python" | "python3" | "uv" | "pipx"
     );
     if let Some((name, value)) = flag.split_once('=') {
+        if !is_plain_value(value) {
+            return false;
+        }
         let is_of_npm = program == "npm" && matches!(name, "--omit" | "--include" | "--loglevel");
         let is_global = program == "npm" && name == "--location" && value == "global";
         return is_of_npm || is_global || takes_a_value(program, name);

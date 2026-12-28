@@ -85,6 +85,9 @@ fn what_is_not_named_by_a_command_is_said_as_it_is() {
     }
     let python = Some(Fetched::ForPython(names(&["flask", "rich"])));
     assert_eq!(fetched("python3 -m pip install flask==3.0 rich"), python);
+    let flask = Some(Fetched::ForPython(names(&["flask"])));
+    assert_eq!(fetched("python3 -m pip -q install flask"), flask);
+    assert_eq!(fetched("python3 -u -m pip -q install flask"), flask);
 }
 
 #[test]
@@ -165,6 +168,12 @@ fn a_command_that_is_not_surely_read_is_not_explained() {
         "python3 pip install -m flask",
         "python3 -m -q pip install flask",
         "python3 pip -m install flask",
+        "cargo add serde --features=*",
+        "cargo add serde --rename=*",
+        "cargo add serde -p=*",
+        "npm i zod --omit=*",
+        "python3 evil.py -m pip install flask",
+        "python3 -m pip -m install flask",
         include_str!("../../src/demo/scene/text/invoices_command.sh"),
     ];
     for command in unsaid {

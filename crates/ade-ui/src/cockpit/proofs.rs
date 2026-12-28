@@ -113,18 +113,13 @@ impl Cockpit {
         cx.notify();
     }
 
-    pub(crate) fn a_person_reverted(&mut self, root: &Path, cx: &mut Context<Self>) {
-        let beside = self
-            .state
-            .sessions()
-            .iter()
-            .filter(|session| session.project_root == root);
-        let beside: Vec<SessionId> = beside.map(|session| session.id).collect();
-        for session in beside {
-            self.proofs.saved.insert(session, time::now());
-            if let Some(known) = self.proofs.known.remove(&session) {
-                self.proofs.takes(known.proof);
-            }
+    pub(crate) fn a_person_reverted(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        if self.state.session(session).is_none() {
+            return;
+        }
+        self.proofs.saved.insert(session, time::now());
+        if let Some(known) = self.proofs.known.remove(&session) {
+            self.proofs.takes(known.proof);
         }
         cx.notify();
     }
