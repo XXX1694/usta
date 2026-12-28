@@ -27,25 +27,6 @@ fn checked(session: SessionId, check: &str, status: GateStatus) -> Arc<TraceEven
 }
 
 #[test]
-fn of_two_stored_turns_the_later_one_is_kept() {
-    let (turns, session) = (Turns::default(), SessionId::new());
-    let turn = |asked_at, files| Turn {
-        asked_at,
-        files,
-        ..Turn::default()
-    };
-    let files = |turns: &Turns| turns.of(session, None).map(|turn| turn.files);
-    assert_eq!(files(&turns), None);
-    turns.learns(session, turn(at(20), Files::Edited));
-    turns.learns(session, turn(at(10), Files::Untouched));
-    assert_eq!(files(&turns), Some(Files::Edited), "a read that came late");
-    turns.learns(session, turn(at(30), Files::Untouched));
-    assert_eq!(files(&turns), Some(Files::Untouched));
-    turns.forget_what_was_stored();
-    assert_eq!(files(&turns), None);
-}
-
-#[test]
 fn what_is_heard_without_its_request_goes_on_from_the_stored_turn() {
     let (turns, session) = (Turns::default(), SessionId::new());
     let names = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();

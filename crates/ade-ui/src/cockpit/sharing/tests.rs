@@ -18,7 +18,9 @@ use crate::cockpit::{Cockpit, GitView};
 
 const FOLDER: &str = "/work/harbor";
 
-fn cockpit(cx: &mut TestAppContext) -> (Entity<Cockpit>, &mut VisualTestContext) {
+pub(in crate::cockpit) fn cockpit(
+    cx: &mut TestAppContext,
+) -> (Entity<Cockpit>, &mut VisualTestContext) {
     cx.update(gpui_kit::init);
     let built = Rc::new(RefCell::new(None));
     let slot = Rc::clone(&built);

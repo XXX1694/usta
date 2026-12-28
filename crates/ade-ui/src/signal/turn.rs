@@ -242,12 +242,8 @@ impl Turns {
     }
 
     pub(crate) fn learns(&self, session: SessionId, stored: Turn) {
-        let mut known = self.stored.borrow_mut();
-        let is_older = |known: &Turn| known.asked_at > stored.asked_at;
-        if !known.get(&session).is_some_and(is_older) {
-            known.insert(session, stored);
-            self.turns.borrow_mut().remove(&session);
-        }
+        self.stored.borrow_mut().insert(session, stored);
+        self.turns.borrow_mut().remove(&session);
     }
 
     pub(crate) fn forgets_what_was_stored_of(&self, session: SessionId) {

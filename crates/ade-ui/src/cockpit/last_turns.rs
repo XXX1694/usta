@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, SessionId, Store, TaskSession, Timeline};
@@ -11,7 +11,8 @@ const MOST: usize = 600;
 
 #[derive(Default)]
 pub(super) struct LastTurns {
-    asked: HashSet<SessionId>,
+    asked: HashMap<SessionId, u64>,
+    reads: u64,
 }
 
 fn stored(store: &Store, session: SessionId) -> Option<Turn> {
@@ -32,23 +33,31 @@ impl Cockpit {
         rests && !turn.flatten().is_some_and(|turn| turn.is_told_whole())
     }
 
-    fn asks_for_the_last_turns(&mut self) -> Option<Vec<SessionId>> {
+    pub(super) fn asks_for_the_last_turns(&mut self) -> Option<(u64, Vec<SessionId>)> {
         let sessions = self.state.sessions().iter();
         let unread = sessions.filter(|session| {
-            !self.last_turns.asked.contains(&session.id)
+            !self.last_turns.asked.contains_key(&session.id)
                 && self.rests_with_a_turn_out_of_memory(session)
         });
         let unread: Vec<SessionId> = unread.map(|session| session.id).collect();
         if unread.is_empty() {
             return None;
         }
-        self.last_turns.asked.extend(&unread);
-        Some(unread)
+        self.last_turns.reads += 1;
+        let read = self.last_turns.reads;
+        let asked = unread.iter().map(|session| (*session, read));
+        self.last_turns.asked.extend(asked);
+        Some((read, unread))
     }
 
-    fn hears_the_last_turns(&mut self, told: Vec<(SessionId, Turn)>, cx: &mut Context<Self>) {
+    pub(super) fn hears_the_last_turns(
+        &mut self,
+        read: u64,
+        told: Vec<(SessionId, Turn)>,
+        cx: &mut Context<Self>,
+    ) {
         for (session, turn) in told {
-            if self.last_turns.asked.contains(&session) {
+            if self.last_turns.asked.get(&session) == Some(&read) {
                 self.turns.learns(session, turn);
             }
         }
@@ -59,7 +68,7 @@ impl Cockpit {
         let Some(store) = self.store.clone() else {
             return;
         };
-        let Some(unread) = self.asks_for_the_last_turns() else {
+        let Some((read, unread)) = self.asks_for_the_last_turns() else {
             return;
         };
         let told = cx.background_spawn(async move {
@@ -69,7 +78,7 @@ impl Cockpit {
         });
         cx.spawn(async move |this, cx| {
             let told = told.await;
-            this.update(cx, |this, cx| this.hears_the_last_turns(told, cx))
+            this.update(cx, |this, cx| this.hears_the_last_turns(read, told, cx))
                 .ok();
         })
         .detach();
@@ -100,3 +109,6 @@ impl Cockpit {
         self.turns.forgets_what_was_stored_of(session);
     }
 }
+
+#[cfg(test)]
+mod tests;
