@@ -1,23 +1,25 @@
 use ade_core::{AgentStatus, Project, SessionId, TaskSession};
+use ade_words as say;
 use chrono::{DateTime, Utc};
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, Entity, MouseButton, Pixels, SharedString, Stateful, Window,
-    div,
+    AnyElement, App, Div, ElementId, Entity, Hsla, MouseButton, Pixels, SharedString, Stateful,
+    TestSupportExt, Window, div,
 };
 
 use super::keys::{Acts, Keys, Spot};
 use crate::cockpit::{Cockpit, HomeKey};
-use crate::fill;
-use crate::format::age;
+use crate::format::{age, is_now};
 use crate::motion::{hover_fill, pressing};
-use crate::session_menu;
+use crate::pill::{Says, pill};
 use crate::sidebar::quiet_logo;
+use crate::surface::{beneath_what_waits, insets_of_what_waits};
 use crate::tokens::{Type, home, radius, space};
 use crate::widgets::ROW_GROUP;
+use crate::{fill, ids, session_menu};
 
 pub(super) fn line_frame(
     id: ElementId,
@@ -27,23 +29,50 @@ pub(super) fn line_frame(
     window: &mut Window,
     cx: &mut App,
 ) -> Stateful<Div> {
-    let (shown, track) = hover_fill(&id, fill::hover(cx), window, cx);
+    let fills = (fill::hover(cx), fill::pressed(cx));
+    let (frame, fill) = pressed_frame(id, fills, keys, spot, window, cx);
+    frame.h(height).rounded(radius::LG).bg(fill)
+}
+
+pub(super) fn card_frame(
+    session: SessionId,
+    height: Pixels,
+    keys: &Keys,
+    spot: Spot,
+    window: &mut Window,
+    cx: &mut App,
+) -> Stateful<Div> {
+    let insets = insets_of_what_waits(cx);
+    let fills = (insets.rest, insets.pressed);
+    let id = ids::home_card(session);
+    let (frame, fill) = pressed_frame(id, fills, keys, spot, window, cx);
+    let high = height - home::CARD_GAP;
+    let beneath = beneath_what_waits(ids::lit_on_home(session), radius::XL, Some(high), cx);
+    let plate = div().absolute().inset_0().rounded(radius::XL).bg(fill);
+    frame.h(high).child(beneath.test_support()).child(plate)
+}
+
+fn pressed_frame(
+    id: ElementId,
+    (hover, pressed): (Hsla, Hsla),
+    keys: &Keys,
+    spot: Spot,
+    window: &mut Window,
+    cx: &mut App,
+) -> (Stateful<Div>, Hsla) {
+    let (shown, track) = hover_fill(&id, hover, window, cx);
     let press = pressing(&id, window, cx);
     keys.shows_the_press(spot, &press, cx);
     let (is_down, lifted, left) = (press.is_down(cx), press.clone(), press);
-    let pressed = fill::pressed(cx);
     let keys = keys.clone();
-    h_flex()
+    let frame = h_flex()
         .id(id)
         .group(ROW_GROUP)
         .relative()
-        .h(height)
         .ml(-(home::SIGNS + space::S2))
         .pl(space::S2)
         .mr(-space::S2)
         .pr(space::S2)
-        .rounded(radius::LG)
-        .bg(if is_down { pressed } else { shown })
         .capture_any_mouse_up(move |event, _, cx| {
             if event.button == MouseButton::Left {
                 lifted.set(false, cx);
@@ -55,7 +84,22 @@ pub(super) fn line_frame(
             if *on {
                 keys.point_at(spot, cx);
             }
-        })
+        });
+    (frame, if is_down { pressed } else { shown })
+}
+
+pub(super) fn waits_for(session: &TaskSession, now: DateTime<Utc>, cx: &App) -> AnyElement {
+    let rests = session.agent_status != AgentStatus::NeedsYou;
+    let since = session.rested_at.filter(|_| rests);
+    let since = since.unwrap_or(session.updated_at);
+    let said: SharedString = match is_now(since, now) {
+        true => say::home::waits().into(),
+        false => say::home::waits_for(age(since, now)).into(),
+    };
+    let id = ids::waits_on_home(session.id);
+    pill(id, said, Says::Waits, cx)
+        .test_support()
+        .into_any_element()
 }
 
 pub(super) fn under_a_card(is_under_a_card: bool) -> Pixels {

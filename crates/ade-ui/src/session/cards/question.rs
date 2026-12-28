@@ -17,7 +17,7 @@ use super::super::SessionView;
 use super::super::entry;
 use super::super::sheet::Sheet;
 use super::rest::not_yet;
-use super::{beside, moved, slip, title_line, waits};
+use super::{beside, moved, slip, title_line};
 use crate::emblem::emblem;
 use crate::fill;
 use crate::focus::Keyboard as _;
@@ -135,8 +135,7 @@ pub(in super::super) fn question(
                 this.send_picks(id, Some(click), window, cx);
             }))
     });
-    let card = slip(cx)
-        .child(waits(!sent, cx))
+    let card = slip(!sent, cx)
         .id(ids::question_card(id))
         .role(Role::Group)
         .aria_label(question.to_string())

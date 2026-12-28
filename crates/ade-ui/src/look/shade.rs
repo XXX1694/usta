@@ -105,15 +105,36 @@ pub(crate) fn reads_on(ink: Hsla, surfaces: &[Hsla], least: f32) -> bool {
 }
 
 pub(crate) fn readable(ink: Hsla, surfaces: &[Hsla], least: f32) -> Option<Hsla> {
-    if reads_on(ink, surfaces, least) {
+    moved_until(ink, |ink| reads_on(ink, surfaces, least))
+}
+
+pub(crate) fn moved_until(ink: Hsla, reads: impl Fn(Hsla) -> bool) -> Option<Hsla> {
+    if reads(ink) {
         return Some(ink);
     }
     let shade = Shade::of(ink);
     let steps = (1..=(1.0 / STEP) as u32).map(|step| f64::from(step) * STEP);
     let moved = steps.flat_map(|by| [shade.lighter(by), shade.lighter(-by)]);
-    moved
-        .map(Shade::color)
-        .find(|color| reads_on(*color, surfaces, least))
+    moved.map(Shade::color).find(|color| reads(*color))
+}
+
+pub(crate) fn of_the_same_hue(ink: Hsla, reads: impl Fn(Hsla) -> bool) -> Option<Hsla> {
+    let steps = (0..=(1.0 / STEP) as u32).map(|step| (f64::from(step) * STEP) as f32);
+    let moved = steps.flat_map(|by| [ink.l + by, ink.l - by]);
+    let shades = moved.map(|l| Hsla {
+        l: l.clamp(0.0, 1.0),
+        ..ink
+    });
+    shades.into_iter().find(|shade| reads(*shade))
+}
+
+pub(crate) fn tinted(ink: Hsla, share: f32, surface: Hsla) -> Hsla {
+    over(Hsla { a: share, ..ink }, surface)
+}
+
+pub(crate) fn reads_in_a_pill(ink: Hsla, share: f32, surfaces: &[Hsla], least: f32) -> bool {
+    let fills = surfaces.iter().map(|surface| tinted(ink, share, *surface));
+    fills.into_iter().all(|fill| ratio(ink, fill) >= least)
 }
 
 #[cfg(test)]

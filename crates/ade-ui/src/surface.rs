@@ -1,11 +1,13 @@
 use gpui_kit::component::h_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, ElementId, Hsla, Stateful, Window, div};
+use gpui_kit::{
+    App, Div, ElementId, Hsla, Pixels, Stateful, TestSupportExt, Window, div, relative,
+};
 
-use crate::fill;
 use crate::look::{ActiveLook as _, Material};
 use crate::motion::hover_fill;
 use crate::tokens::{island, radius, size, space, toc};
+use crate::{desk, fill, ids};
 
 pub fn island(material: Material, cx: &App) -> Div {
     let glass = &cx.look().glass;
@@ -17,6 +19,62 @@ pub fn island(material: Material, cx: &App) -> Div {
     match material {
         Material::Overlay => sheet.shadow(island::over_shadow(glass.shadow)),
         Material::Chrome | Material::Card | Material::Pane => sheet,
+    }
+}
+
+pub fn is_lit(cx: &App) -> bool {
+    let desk = desk::of(cx);
+    desk.shows_through() && !desk.eyes.more_contrast
+}
+
+fn lamp(low: Option<Pixels>, cx: &App) -> Stateful<Div> {
+    let lamp = island::lamp(low);
+    div()
+        .id(ids::LAMP)
+        .absolute()
+        .left(lamp.side)
+        .right(lamp.side)
+        .bottom(lamp.foot)
+        .h(relative(island::LAMP_SHARE))
+        .min_h(lamp.least)
+        .rounded(lamp.side)
+        .shadow(island::lamp_light(cx.look().glass.lamp, lamp.blur))
+}
+
+pub fn beneath_what_waits(
+    id: impl Into<ElementId>,
+    round: Pixels,
+    low: Option<Pixels>,
+    cx: &App,
+) -> Stateful<Div> {
+    let glass = &cx.look().glass;
+    let beneath = div().id(id.into()).absolute().inset_0().rounded(round);
+    if !is_lit(cx) {
+        return beneath
+            .bg(glass.card)
+            .border_1()
+            .border_color(fill::waiting(cx));
+    }
+    let sheet = div().absolute().inset_0().rounded(round).bg(glass.card_lit);
+    beneath
+        .overflow_hidden()
+        .child(lamp(low, cx).test_support())
+        .child(sheet)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Insets {
+    pub rest: Hsla,
+    pub hover: Hsla,
+    pub pressed: Hsla,
+}
+
+pub fn insets_of_what_waits(cx: &App) -> Insets {
+    let glass = &cx.look().glass;
+    Insets {
+        rest: glass.plate,
+        hover: glass.plate_lit,
+        pressed: glass.plate_down,
     }
 }
 
@@ -182,6 +240,15 @@ mod tests {
                         assert_eq!(fill, Some(glass.of(material)), "{material:?}");
                     }
                 }
+                let mut lamp = lamp(None, cx);
+                let style = lamp.style();
+                assert!(
+                    style.background.is_none(),
+                    "the lamp has no core of its own"
+                );
+                let light = style.box_shadow.clone().unwrap_or_default();
+                assert_eq!(light, island::lamp_light(glass.lamp, island::LAMP));
+                assert!(style.border_widths.top.is_none());
                 let mut over = island(Material::Overlay, cx);
                 let shadows = over.style().box_shadow.clone().unwrap_or_default();
                 assert_eq!(shadows.len(), 1);

@@ -1,11 +1,13 @@
-use ade_core::{AgentKind, AgentStatus, GateStatus, Project, TaskSession, Tone as Proven, time};
+use ade_core::{
+    AgentKind, AgentStatus, GateStatus, Project, SessionId, TaskSession, Tone as Proven, time,
+};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Pixels, Role, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Pixels, Role, SharedString, TestSupportExt, Window, div};
 
 use super::controls::Room;
 use super::{SessionView, composer, run};
@@ -16,11 +18,13 @@ use crate::figures::quiet_stat;
 use crate::forge::PrMood;
 use crate::ids;
 use crate::phone;
-use crate::status::{Tone, name_of, status_label};
+use crate::pill::{Says, pill};
+use crate::pulse::in_time;
+use crate::session_sign::dots_of;
+use crate::status::{name_of, status_label};
 use crate::theme::layout;
-use crate::tokens::{Type, sheet, size, space, workline};
+use crate::tokens::{Type, motion, sheet, size, space, workline};
 use crate::variants::strip;
-use crate::widgets::dot;
 
 impl SessionView {
     pub(super) fn header(
@@ -63,10 +67,22 @@ impl SessionView {
         };
         let beside = self.sheet().annotated() && view.sidebar_shown();
         let tight = room <= Room::Tight;
+        let own = h_flex()
+            .id(ids::SESSION_SIGN)
+            .absolute()
+            .top_0()
+            .left(-(size::ICON + space::S3))
+            .size(size::ICON)
+            .h(size::META_LINE + space::S0_5)
+            .justify_center()
+            .child(own_sign(id, status == AgentStatus::Working, cx))
+            .test_support();
         let title = v_flex()
             .id(ids::SESSION_NAME)
+            .relative()
             .flex_1()
             .min_w_0()
+            .child(own)
             .when(self.may_have_a_line(session, cx), |name| {
                 name.pb(workline::UNDER_THE_NAME)
             })
@@ -102,11 +118,11 @@ impl SessionView {
             column_head::row(&self.cockpit, inset, room == Room::Roomy, window, cx)
                 .child(title)
                 .children(changed)
-                .children((is_alone && tells(status)).then(|| {
+                .children(said(status, id).filter(|_| is_alone).map(|says| {
                     h_flex()
                         .flex_none()
                         .px(space::S1)
-                        .child(status_dot(status, cx))
+                        .child(state(status, says, cx))
                 }))
         };
         let quiet = theme.muted_foreground;
@@ -170,11 +186,25 @@ fn has_fallen(session: &TaskSession, cockpit: &Cockpit) -> bool {
     session.gate_status == GateStatus::Failed || is_broken || waits
 }
 
-fn tells(status: AgentStatus) -> bool {
-    matches!(
-        status,
-        AgentStatus::GateFailed | AgentStatus::Failed | AgentStatus::ReadyForReview
-    )
+fn own_sign(session: SessionId, runs: bool, cx: &App) -> AnyElement {
+    let dots = dots_of(session);
+    if !runs || cx.reduce_motion() {
+        return dots.sign(None).into_any_element();
+    }
+    in_time(motion::SIGN_RUNS, move |at| {
+        dots.sign(Some(at)).into_any_element()
+    })
+    .into_any_element()
+}
+
+fn said(status: AgentStatus, session: SessionId) -> Option<Says> {
+    match status {
+        AgentStatus::Working => Some(Says::Works(session)),
+        AgentStatus::NeedsYou => Some(Says::Waits),
+        AgentStatus::ReadyForReview => Some(Says::Passed),
+        AgentStatus::GateFailed | AgentStatus::Failed => Some(Says::Failed),
+        AgentStatus::Idle | AgentStatus::Done => None,
+    }
 }
 
 fn place(session: &TaskSession, project: Option<&Project>) -> String {
@@ -204,20 +234,11 @@ fn joined<const MANY: usize>(parts: [Option<String>; MANY]) -> String {
     parts.join(" · ")
 }
 
-fn status_dot(status: AgentStatus, cx: &App) -> impl IntoElement + use<> {
-    status_sign(status, dot(Tone::from(status).color(cx)))
-}
-
-fn status_sign(status: AgentStatus, sign: impl IntoElement) -> impl IntoElement {
+fn state(status: AgentStatus, says: Says, cx: &App) -> impl IntoElement + use<> {
     let label = status_label(status);
-    h_flex()
-        .id(ids::SESSION_STATUS)
-        .size(size::ICON)
-        .justify_center()
+    pill(ids::SESSION_STATUS, label, says, cx)
         .role(Role::Image)
         .aria_label(label)
-        .child(sign)
-        .tooltip(move |window, cx| Tooltip::new(label).build(window, cx))
         .test_support()
 }
 

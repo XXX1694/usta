@@ -15,6 +15,8 @@ const WASH_TONE: f32 = 0.08;
 const FIELD: (f32, f32) = (0.6, 0.065);
 const CHROME: (f32, f32) = (0.78, 0.82);
 const CARD: (f32, f32) = (0.82, 0.86);
+const CARD_LIT: (f32, f32) = (0.78, 0.78);
+const LAMP: (u32, u32) = (0xffb938, 0xffab1f);
 const PANE: (f32, f32) = (0.96, 0.97);
 const HAIR: (f32, f32) = (0.13, 0.22);
 const HAIR_FIRM: (f32, f32) = (0.42, 0.52);
@@ -49,6 +51,7 @@ pub struct Glass {
     pub field: Hsla,
     pub chrome: Hsla,
     pub card: Hsla,
+    pub card_lit: Hsla,
     pub pane: Hsla,
     pub overlay: Hsla,
     pub hair: Hsla,
@@ -56,27 +59,33 @@ pub struct Glass {
     pub plate: Hsla,
     pub plate_lit: Hsla,
     pub plate_down: Hsla,
+    pub lamp: Hsla,
 }
 
 fn thin(color: Hsla, share: f32) -> Hsla {
     Hsla { a: share, ..color }
 }
 
-fn by(is_dark: bool, shares: (f32, f32)) -> f32 {
+fn by_kind<T>(is_dark: bool, (dark, light): (T, T)) -> T {
     match is_dark {
-        true => shares.0,
-        false => shares.1,
+        true => dark,
+        false => light,
     }
 }
 
+fn by(is_dark: bool, shares: (f32, f32)) -> f32 {
+    by_kind(is_dark, shares)
+}
+
 impl Glass {
-    fn roles(&self) -> [(&'static str, Hsla); 12] {
+    fn roles(&self) -> [(&'static str, Hsla); 14] {
         [
             ("window", self.window),
             ("clear", self.clear),
             ("field", self.field),
             ("chrome", self.chrome),
             ("card", self.card),
+            ("card_lit", self.card_lit),
             ("pane", self.pane),
             ("overlay", self.overlay),
             ("hair", self.hair),
@@ -84,6 +93,7 @@ impl Glass {
             ("plate", self.plate),
             ("plate_lit", self.plate_lit),
             ("plate_down", self.plate_down),
+            ("lamp", self.lamp),
         ]
     }
 
@@ -105,6 +115,7 @@ impl Glass {
             field: mix(ground.page, black(), share(FIELD)),
             chrome: thin(lighter.0, share(CHROME)),
             card: thin(lighter.1, share(CARD)),
+            card_lit: thin(lighter.1, share(CARD_LIT)),
             pane: thin(ground.page, share(PANE)),
             overlay: ground.popover,
             hair: thin(line, share(HAIR)),
@@ -112,6 +123,7 @@ impl Glass {
             plate,
             plate_lit,
             plate_down,
+            lamp: rgb(by_kind(is_dark, LAMP)).into(),
         }
     }
 
@@ -135,6 +147,7 @@ impl Glass {
             field: said("field", usual.field)?,
             chrome: said("chrome", usual.chrome)?,
             card: said("card", usual.card)?,
+            card_lit: said("card_lit", usual.card_lit)?,
             pane: said("pane", usual.pane)?,
             overlay: said("overlay", usual.overlay)?,
             hair: said("hair", usual.hair)?,
@@ -142,6 +155,7 @@ impl Glass {
             plate: said("plate", usual.plate)?,
             plate_lit: said("plate_lit", usual.plate_lit)?,
             plate_down: said("plate_down", usual.plate_down)?,
+            lamp: said("lamp", usual.lamp)?,
         })
     }
 
@@ -182,6 +196,7 @@ impl Glass {
             window: thin(self.window, by(is_dark, WASH_FIRM)),
             chrome: at_least(self.chrome, FIRM),
             card: at_least(self.card, FIRM),
+            card_lit: at_least(self.card_lit, FIRM),
             pane: at_least(self.pane, FIRMEST),
             hair: thin(self.hair, by(is_dark, HAIR_FIRM)),
             ..self
@@ -207,10 +222,20 @@ impl Glass {
         let on = |fill: Hsla| fields.map(|field| over(fill, field));
         let chrome = on(self.chrome);
         let plated = |plate: Hsla| chrome.map(|sheet| over(plate, sheet));
+        let waiting = on(self.pane).into_iter().flat_map(|pane| {
+            let unlit = over(self.card_lit, pane);
+            let lit = over(self.card_lit, over(self.lamp, pane));
+            [unlit, lit]
+        });
+        let lit: Vec<Hsla> = waiting.collect();
+        let rows = |plate: Hsla| lit.iter().map(move |sheet| over(plate, *sheet));
         Sheets {
             plain: [chrome, on(self.card), on(self.pane)].concat(),
             hovered: plated(self.plate).to_vec(),
             held: [plated(self.plate_lit), plated(self.plate_down)].concat(),
+            lit_rows: rows(self.plate).collect(),
+            lit_held: rows(self.plate_lit).chain(rows(self.plate_down)).collect(),
+            lit,
         }
     }
 }
@@ -220,6 +245,9 @@ pub(crate) struct Sheets {
     pub plain: Vec<Hsla>,
     pub hovered: Vec<Hsla>,
     pub held: Vec<Hsla>,
+    pub lit: Vec<Hsla>,
+    pub lit_rows: Vec<Hsla>,
+    pub lit_held: Vec<Hsla>,
 }
 
 impl Sheets {
@@ -229,6 +257,18 @@ impl Sheets {
 
     pub(crate) fn every(&self) -> Vec<Hsla> {
         [self.plain.as_slice(), &self.plated()].concat()
+    }
+
+    pub(crate) fn where_it_waits(&self) -> Vec<Hsla> {
+        [&self.lit[..], &self.lit_rows[..], &self.lit_held[..]].concat()
+    }
+
+    pub(crate) fn under_a_pill(&self) -> Vec<Hsla> {
+        [&self.plain[..], &self.lit[..], &self.lit_rows[..]].concat()
+    }
+
+    pub(crate) fn under_a_sign(&self) -> Vec<Hsla> {
+        [self.every(), self.where_it_waits()].concat()
     }
 }
 

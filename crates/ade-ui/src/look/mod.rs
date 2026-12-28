@@ -28,8 +28,8 @@ pub use self::file::{Mistake, Wrong};
 pub(crate) use self::kit::written as hex;
 pub use self::material::{Glass, Material};
 pub use self::parts::{
-    Accent, Agents, Code, Device, Diff, Drawn, Field, Ground, Ink, Line, Scroll, Shares, State,
-    Team, Terminal,
+    Accent, Agents, Code, Device, Diff, Drawn, Field, Ground, Ink, Line, Pills, Scroll, Sessions,
+    Shares, State, Team, Terminal,
 };
 pub use self::picture::{Placed, place};
 pub use self::ready::{chosen, follow, name_of, named, ready, wanted};
@@ -73,6 +73,8 @@ pub struct Look {
     pub code: Code,
     pub drawn: Drawn,
     pub agents: Agents,
+    pub sessions: Sessions,
+    pub pills: Pills,
     pub team: Team,
     pub terminal: Terminal,
     pub scroll: Scroll,
@@ -151,6 +153,8 @@ impl Default for Look {
             code: Code::default(),
             drawn: Drawn::default(),
             agents: Agents::default(),
+            sessions: Sessions::default(),
+            pills: Pills::default(),
             team: Team::default(),
             terminal: Terminal::default(),
             scroll: Scroll::default(),
@@ -174,6 +178,7 @@ impl Look {
             self.field,
             self.glass,
         );
+        let marks = (self.sessions, self.pills);
         own == (
             other.ground,
             other.line,
@@ -196,6 +201,7 @@ impl Look {
                     other.field,
                     other.glass,
                 )
+            && marks == (other.sessions, other.pills)
             && self.fonts == other.fonts
     }
 
@@ -233,6 +239,8 @@ impl Look {
             code,
             drawn: Drawn::read(from, base.map(|base| &base.drawn))?,
             agents: Agents::read(from, base.map(|base| &base.agents))?,
+            sessions: Sessions::read(from, base.map(|base| &base.sessions))?,
+            pills: Pills::read(from, base.map(|base| &base.pills))?,
             team: Team::read(from, base.map(|base| &base.team))?,
             terminal: Terminal::read(from, base.map(|base| &base.terminal))?,
             scroll: Scroll::read(from, base.map(|base| &base.scroll))?,

@@ -23,6 +23,23 @@ pub const SIDEBAR_FOOT: &str = "sidebar-foot";
 pub const SIDEBAR_PROJECTS: &str = "sidebar-projects";
 pub const HOME_WELCOME: &str = "home-welcome";
 
+pub const LAMP: &str = "lamp";
+pub const WAITING_CARD: &str = "waiting-card";
+pub const SESSION_PILL: &str = "session-pill";
+pub const SESSION_SIGN: &str = "session-sign";
+
+pub fn own_sign(place: &'static str, id: SessionId) -> ElementId {
+    ElementId::from((scoped("own-sign", id.to_string()), place))
+}
+
+pub fn waits_on_home(id: SessionId) -> ElementId {
+    scoped("home-waits", id.to_string())
+}
+
+pub fn lit_on_home(id: SessionId) -> ElementId {
+    scoped("home-lit", id.to_string())
+}
+
 pub fn flag(place: &'static str, id: SessionId) -> ElementId {
     ElementId::from((scoped("flag", id.to_string()), place))
 }

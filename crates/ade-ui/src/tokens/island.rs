@@ -17,6 +17,41 @@ pub fn over_shadow(color: Hsla) -> Vec<BoxShadow> {
     }]
 }
 
+pub const LAMP: Pixels = px(30.);
+pub const LAMP_SIDE: Pixels = px(44.);
+pub const LAMP_FOOT: Pixels = px(40.);
+pub const LAMP_SHARE: f32 = 0.42;
+pub const LAMP_LEAST: Pixels = px(44.);
+pub const LAMP_WHOLE: Pixels = px(143.);
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lamp {
+    pub side: Pixels,
+    pub foot: Pixels,
+    pub least: Pixels,
+    pub blur: Pixels,
+}
+
+pub fn lamp(of_a_low_island: Option<Pixels>) -> Lamp {
+    let share = of_a_low_island.map_or(1., |high| (high / LAMP_WHOLE).min(1.));
+    Lamp {
+        side: LAMP_SIDE * share,
+        foot: LAMP_FOOT * share,
+        least: LAMP_LEAST * share,
+        blur: LAMP * share,
+    }
+}
+
+pub fn lamp_light(color: Hsla, blur: Pixels) -> Vec<BoxShadow> {
+    vec![BoxShadow {
+        color,
+        offset: point(px(0.), px(0.)),
+        blur_radius: blur,
+        spread_radius: px(0.),
+        inset: false,
+    }]
+}
+
 pub fn gap(window: Pixels) -> Pixels {
     match window < TIGHT_UNDER {
         true => GAP_TIGHT,
@@ -100,6 +135,24 @@ mod tests {
             true,
         );
         assert_eq!((alone.across(), alone.bottom), (EDGE * 2., GAP));
+    }
+
+    #[test]
+    fn the_lamp_of_a_low_island_is_the_same_lamp_made_smaller() {
+        let whole = lamp(None);
+        assert_eq!((whole.side, whole.foot), (LAMP_SIDE, LAMP_FOOT));
+        assert_eq!((whole.blur, whole.least), (LAMP, LAMP_LEAST));
+        assert_eq!(lamp(Some(LAMP_WHOLE * 2.)), whole, "never larger");
+        let low = lamp(Some(LAMP_WHOLE / 2.));
+        assert_eq!((low.side, low.foot), (LAMP_SIDE / 2., LAMP_FOOT / 2.));
+        assert_eq!(low.blur, LAMP / 2.);
+        let light = lamp_light(gpui_kit::white(), low.blur);
+        assert_eq!(light.len(), 1, "one light");
+        assert!(!light[0].inset && light[0].spread_radius == px(0.));
+        assert_eq!(light[0].offset, point(px(0.), px(0.)), "it lies still");
+        for lamp in [whole, low] {
+            assert!(lamp.foot > lamp.blur && lamp.side > lamp.blur);
+        }
     }
 
     #[test]

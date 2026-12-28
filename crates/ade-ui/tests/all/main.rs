@@ -311,6 +311,7 @@ mod usage_page;
 mod variants;
 mod variants_copies;
 mod variants_form;
+mod waiting_light;
 mod way_in;
 mod why;
 mod wide_words;

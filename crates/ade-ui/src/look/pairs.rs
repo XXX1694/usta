@@ -2,7 +2,7 @@ use gpui_kit::Hsla;
 
 use super::Look;
 use super::material::Sheets;
-use super::shade::{over, ratio, readable};
+use super::shade::{of_the_same_hue, over, ratio, readable, reads_in_a_pill, reads_on};
 
 pub(crate) const TEXT: f32 = 4.5;
 pub(crate) const HIGH: f32 = 7.0;
@@ -128,9 +128,10 @@ pub(super) fn lifted(look: &mut Look, sheets: &Sheets, least: Option<f32>) {
         false => |look| &mut look.state.waits_pressed,
     };
     let said = PAIRS.into_iter().chain([(word, all as Surfaces, TEXT)]);
+    let stood = sheets.under_a_pill();
     for (ink, surfaces, least) in said {
         let least = if least == TEXT { text } else { least };
-        let places = surfaces(look, &sheets.plain);
+        let places = surfaces(look, &stood);
         let ink = ink(look);
         *ink = readable(*ink, &places, least).unwrap_or(*ink);
     }
@@ -153,6 +154,23 @@ pub(super) fn lifted(look: &mut Look, sheets: &Sheets, least: Option<f32>) {
         let ink = ink(look);
         *ink = readable(*ink, places, least).unwrap_or(*ink);
     }
+    let on_lit: [(Ink, f32); 9] = [
+        (|look| &mut look.ink.text, text),
+        (|look| &mut look.ink.soft, text),
+        (|look| &mut look.ink.quiet, text),
+        (|look| &mut look.ink.idle, MARK),
+        (|look| &mut look.accent.agent, MARK),
+        (word, text),
+        (|look| &mut look.state.failed, MARK),
+        (|look| &mut look.state.passed, MARK),
+        (|look| &mut look.ink.control, MARK),
+    ];
+    let lit = sheets.where_it_waits();
+    for (ink, least) in on_lit {
+        let ink = ink(look);
+        *ink = readable(*ink, &lit, least).unwrap_or(*ink);
+    }
+    marked(look, &sheets.under_a_sign(), &sheets.under_a_pill(), text);
     for pale in &scale[..2] {
         let ink = pale(look);
         *ink = readable(*ink, &every, ratio(*ink, page)).unwrap_or(*ink);
@@ -164,6 +182,20 @@ pub(super) fn lifted(look: &mut Look, sheets: &Sheets, least: Option<f32>) {
         if was_paler && ratio(paler, page) > ratio(*ink, page) {
             *ink = paler;
         }
+    }
+}
+
+fn marked(look: &mut Look, under_a_sign: &[Hsla], sheets: &[Hsla], text: f32) {
+    let share = look.pills.share;
+    let under_a_pill = all(look, sheets);
+    let in_a_pill = |ink: Hsla| reads_in_a_pill(ink, share, &under_a_pill, text);
+    for ink in &mut look.sessions.inks {
+        let reads = |ink: Hsla| reads_on(ink, under_a_sign, MARK) && in_a_pill(ink);
+        *ink = of_the_same_hue(*ink, reads).unwrap_or(*ink);
+    }
+    let pills = &mut look.pills;
+    for ink in [&mut pills.waits, &mut pills.failed, &mut pills.passed] {
+        *ink = of_the_same_hue(*ink, in_a_pill).unwrap_or(*ink);
     }
 }
 
@@ -179,7 +211,8 @@ pub(super) fn mended(look: &mut Look) -> Option<usize> {
     let (screen, page) = (terminal(look, &[]), page(look, &[]));
     let of_the_terminal = look.terminal.normal.iter_mut();
     let of_the_terminal = of_the_terminal.chain(&mut look.terminal.bright);
-    let signs = look.agents.signs.iter_mut().map(|ink| (ink, &page, MARK));
+    let signs = look.agents.signs.iter_mut().chain(&mut look.sessions.inks);
+    let signs = signs.map(|ink| (ink, &page, MARK));
     let blocks = look.drawn.series.iter_mut().map(|ink| (ink, &page, MARK));
     let letters = of_the_terminal.map(|ink| (ink, &screen, TEXT));
     for (ink, places, least) in letters.chain(signs).chain(blocks) {

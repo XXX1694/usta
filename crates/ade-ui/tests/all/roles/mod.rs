@@ -15,6 +15,7 @@ const PAINTERS: [&str; 7] = [
     "session/cards/body.rs",
     "team/",
 ];
+const LIGHTS: [&str; 3] = ["over_shadow", "lamp_light", "BoxShadow"];
 const FINEST: f32 = 1.5;
 const LEAST_LENGTH: f32 = 3.5;
 const HASHES: [&str; 2] = ["agent_look.rs", "field/rows.rs"];
@@ -151,12 +152,12 @@ fn only_what_covers_others_casts_a_shadow() {
         }
         let shadows = tokens
             .iter()
-            .filter(|token| token.is("over_shadow") || token.is("BoxShadow"));
+            .filter(|token| LIGHTS.iter().any(|light| token.is(light)));
         found.extend(shadows.map(|token| format!("{file}:{} {}", token.line, token.text)));
     }
     assert_none(
         found,
-        "an island is flat: surface::island lays the one shadow, under an overlay",
+        "an island is flat: surface lays the one shadow, under an overlay, and the one light",
     );
 }
 

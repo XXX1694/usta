@@ -34,9 +34,9 @@ use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, TestSupportExt, di
 
 use super::items::hour;
 use super::sheet::{Sheet, rule};
-use crate::fill;
-use crate::surface::Card as _;
-use crate::tokens::{Type, face as letter, sheet, size, space};
+use crate::surface::{Card as _, beneath_what_waits};
+use crate::tokens::{Type, face as letter, radius, sheet, size, space};
+use crate::{fill, ids};
 
 fn moved(id: ElementId, is_shown_elsewhere: bool, cx: &App) -> AnyElement {
     let where_to = match is_shown_elsewhere {
@@ -57,8 +57,8 @@ fn quiet(id: ElementId, text: impl Into<SharedString>, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-pub(crate) fn slip(cx: &App) -> Div {
-    v_flex()
+pub(crate) fn slip(waiting: bool, cx: &App) -> Div {
+    let frame = v_flex()
         .relative()
         .ml(-sheet::SLIP)
         .pl(sheet::SLIP)
@@ -66,8 +66,11 @@ pub(crate) fn slip(cx: &App) -> Div {
         .pr(sheet::SLIP_END)
         .pt(space::S4)
         .pb(space::S5)
-        .gap(space::S3)
-        .slip(cx)
+        .gap(space::S3);
+    match waiting {
+        true => frame.child(beneath_what_waits(ids::WAITING_CARD, radius::LG, None, cx)),
+        false => frame.slip(cx).child(waits(false, cx)),
+    }
 }
 
 fn title_line(title: impl Into<SharedString>) -> Div {

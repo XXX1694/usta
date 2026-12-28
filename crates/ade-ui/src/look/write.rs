@@ -56,6 +56,8 @@ impl Look {
             self.code.write(),
             self.drawn.write(),
             self.agents.write(),
+            self.sessions.write(),
+            self.pills.write(),
             self.team.write(),
             self.terminal.write(),
             self.scroll.write(),

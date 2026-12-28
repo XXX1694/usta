@@ -15,12 +15,12 @@ use super::ask::to_the_chat;
 use super::cut::{Cut, cut};
 use super::held::Held;
 use super::keys::{Keys, Spot};
-use super::line::{clock, last_place, line_frame, when};
+use super::line::{card_frame, last_place, waits_for};
 use super::wants::Wants;
 use super::{Entry, PLACE};
 use crate::cockpit::Cockpit;
 use crate::fill;
-use crate::signal::{Told, mark, spoken};
+use crate::signal::{Told, own, spoken};
 use crate::tokens::{Type, home, press, size, space};
 use crate::widgets::{inline_icon, mono};
 use crate::words::Words as _;
@@ -56,7 +56,8 @@ impl Waiting {
     pub(super) fn height(&self) -> Pixels {
         let command = self.command.as_ref();
         let command = command.map(|cut| size::CODE_LINE * cut.lines as f32);
-        home::WAITS_PAD * 2. + size::TITLE_LINE * 2. + command.unwrap_or_default()
+        let pads = (home::WAITS_PAD + home::CARD_PAD) * 2. + home::CARD_GAP;
+        pads + size::TITLE_LINE * 2. + command.unwrap_or_default()
     }
 
     fn way(&self, cockpit: &Entity<Cockpit>, cx: &App) -> Button {
@@ -119,8 +120,8 @@ impl Waiting {
             .flex_none()
             .w(home::SIGNS)
             .h(size::TITLE_LINE)
-            .child(mark(session, self.entry.line.sign, false, PLACE));
-        let age = clock(when(session, now), cx);
+            .child(own(id, PLACE));
+        let age = waits_for(session, now, cx);
         let end = h_flex()
             .flex_none()
             .h(size::TITLE_LINE * 2.)
@@ -133,7 +134,7 @@ impl Waiting {
             .cursor_pointer()
             .items_start()
             .gap(space::S4)
-            .py(home::WAITS_PAD)
+            .py(home::WAITS_PAD + home::CARD_PAD)
             .child(
                 h_flex().flex_1().min_w_0().items_start().child(sign).child(
                     v_flex()
@@ -148,11 +149,15 @@ impl Waiting {
             .map(|row| keys.stop(spot, row, cx))
             .context_menu(session_menu::menu(cockpit, id))
             .occlude(true);
-        line_frame(ids::home_card(id), self.height(), keys, spot, window, cx)
+        let card = card_frame(id, self.height(), keys, spot, window, cx)
             .cursor_pointer()
             .on_click(move |_, window, cx| pressed(window, cx))
-            .child(row)
-            .test_support()
+            .child(row.relative())
+            .test_support();
+        div()
+            .h(self.height())
+            .pt(home::CARD_GAP)
+            .child(card)
             .into_any_element()
     }
 }
