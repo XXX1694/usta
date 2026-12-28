@@ -295,9 +295,9 @@ ru = "Проекты"
 en = "Usta's lines in Claude settings"
 ru = "Строки Usta в настройках Claude"
 
-[chats_need_them]
-en = "Without them the chats stay empty"
-ru = "Без них чаты останутся пустыми"
+[written_again]
+en = "Usta writes them again when Claude Code is started"
+ru = "Usta запишет их снова при запуске Claude Code"
 
 [remove]
 en = "Remove…"
@@ -317,8 +317,32 @@ en = "Take it out"
 ru = "Убрать"
 
 [leaves]
-en = "Usta's lines leave .claude/settings.local.json, everything of yours stays. A chat offers to put them back."
-ru = "Из .claude/settings.local.json уйдут строки Usta, всё ваше останется. Чат предложит вернуть их."
+en = "Usta's lines leave .claude/settings.local.json, everything of yours stays."
+ru = "Из .claude/settings.local.json уйдут строки Usta, всё ваше останется."
+
+[come_back]
+with = ["n: count"]
+en = { one = "{n} file gets back what it held before Usta, byte for byte.", other = "{n} files get back what they held before Usta, byte for byte." }
+ru = { one = "{n} файл станет таким, каким был до Usta, байт в байт.", few = "{n} файла станут такими, какими были до Usta, байт в байт.", many = "{n} файлов станут такими, какими были до Usta, байт в байт." }
+
+[go]
+with = ["n: count"]
+en = { one = "{n} file goes: it held nothing else.", other = "{n} files go: they held nothing else." }
+ru = { one = "{n} файл удалится: в нём больше ничего не было.", few = "{n} файла удалятся: в них больше ничего не было.", many = "{n} файлов удалятся: в них больше ничего не было." }
+
+[written_anew]
+with = ["n: count"]
+en = { one = "{n} file keeps what is yours and is written anew.", other = "{n} files keep what is yours and are written anew." }
+ru = { one = "{n} файл сохранит всё ваше и будет записан заново.", few = "{n} файла сохранят всё ваше и будут записаны заново.", many = "{n} файлов сохранят всё ваше и будут записаны заново." }
+
+[stay_unread]
+with = ["n: count"]
+en = { one = "{n} file cannot be read and stays as it is.", other = "{n} files cannot be read and stay as they are." }
+ru = { one = "{n} файл не читается и останется как есть.", few = "{n} файла не читаются и останутся как есть.", many = "{n} файлов не читаются и останутся как есть." }
+
+[lines_come_again]
+en = "Usta writes its lines again when Claude Code is started there."
+ru = "Usta запишет свои строки снова, когда там запустят Claude Code."
 
 [trusted_folders]
 en = "Trusted folders"

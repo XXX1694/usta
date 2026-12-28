@@ -42,6 +42,22 @@ ru = "Проект остался как был"
 en = "That folder is already another project here."
 ru = "Эта папка здесь уже другой проект."
 
+[settings_come_back]
+en = "Its .claude/settings.local.json gets back what it held before Usta, byte for byte."
+ru = "Его .claude/settings.local.json станет таким, каким был до Usta, байт в байт."
+
+[settings_go]
+en = "Its .claude/settings.local.json goes: it held only Usta's lines."
+ru = "Его .claude/settings.local.json удалится: в нём были только строки Usta."
+
+[settings_written_anew]
+en = "Usta's lines leave its .claude/settings.local.json, the rest is written anew."
+ru = "Из его .claude/settings.local.json уйдут строки Usta, остальное будет записано заново."
+
+[settings_stay_unread]
+en = "Its .claude/settings.local.json cannot be read and stays as it is."
+ru = "Его .claude/settings.local.json не читается и останется как есть."
+
 [remove_from_usta]
 with = ["name"]
 en = "Remove {name} from Usta?"

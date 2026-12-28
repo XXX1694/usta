@@ -6,7 +6,7 @@ A project is a folder. Usta finds its stack, connects it with Claude Code and ke
 
 - `project-add`: adds a folder and knows its stack and logo.
 - `project-order`: moves it up or down.
-- `project-remove`: removes it and takes only the lines of Usta out of its settings: a file that stood there before Usta comes back byte for byte, a file and a folder Usta made go, and the line in `.git/info/exclude` goes with them.
+- `project-remove`: says before the removal what becomes of its `.claude/settings.local.json`, then takes only the lines of Usta out: a file that stood there before Usta comes back byte for byte, a file and a folder Usta made go, and the line in `.git/info/exclude` goes with them. `Settings` > `Projects` > `Remove…` says the same for all projects at once, as counts.
 - `project-page`: tabs Run, Checks, Scenarios, Knowledge, Worktrees.
 - `project-inside`: asks about a folder inside another project or one that holds everything.
 

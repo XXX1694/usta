@@ -114,6 +114,7 @@ mod far_lost;
 mod far_queue;
 mod far_reopen;
 mod far_terminal;
+mod farewell;
 mod feed_keys;
 mod field;
 mod files_care;
