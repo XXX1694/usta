@@ -31,8 +31,8 @@ pub fn ground_on_top(cx: &mut VisualTestContext, at: Point<Pixels>) -> Option<Ba
         let painted = window.painted_quads().into_iter();
         let under = painted
             .filter(|quad| quad.bounds.contains(&at) && quad.content_mask.bounds.contains(&at));
-        let grounds = under.map(|quad| quad.background);
-        grounds.filter(|ground| !ground.is_transparent()).last()
+        let mut grounds = under.map(|quad| quad.background);
+        grounds.rfind(|ground| !ground.is_transparent())
     })
 }
 
