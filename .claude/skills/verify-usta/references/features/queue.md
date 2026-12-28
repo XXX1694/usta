@@ -14,6 +14,7 @@ Tasks that run without the person, two at a time, each in a worktree of its own,
 - `queue-pause`: `Pause` and `Go on` for the whole queue.
 - `queue-recovers`: goes on after a limit, a lost network and one crash.
 - `queue-awake`: keeps the Mac awake while an agent works.
+- `queue-lid`: goes on with the lid closed when the person switched that on, only on power and while the Mac is not hot.
 - `queue-trust`: says before the night that a project was never opened in Claude.
 
 ## How to get to it (user POV)
@@ -38,6 +39,7 @@ Steps:
 ## Gotchas
 
 - The reserve is known only after one task has told how much of the plan is used. Until then one runs alone.
-- With the lid closed or under 20 % of battery nothing new begins.
+- With the lid closed or under 20 % of battery nothing new begins. `Work with the lid closed` in Settings changes the first, only on power and while the Mac is not hot; the tooltip of `Working` on Home says which of them holds now.
+- No test and no driver run may hold a real lid: only the program `usta-host` gets one, `ade_host::run` and `Mac::itself()` get a lid that does nothing. Never switch `Work with the lid closed` on in a run with a real host and an agent at work on a Mac that is not yours to change.
 - The queue lives in the host. With `USTA_HOST=0` Home says that there is none.
 - The demo shows the queue and runs nothing.

@@ -4,11 +4,14 @@ use std::io::Write as _;
 use std::iter;
 use std::path::Path;
 use std::process::ExitCode;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use ade_core::{EventBus, journal};
-use ade_host::parent::{RAISED, Watched, watches_over};
-use ade_host::{Place, READY, Stopped, claim_or_find, raises, run, stop_for_the_person};
+use ade_host::parent::{RAISED, Watched, Worker, watches_beside};
+use ade_host::{
+    Mac, MacLid, Place, READY, Stopped, claim_or_find, gives_back_a_lid_left_alone,
+    gives_the_lid_back, raises, run_feeling, stop_for_the_person,
+};
 use ade_words::{self as say, Tongue};
 use anyhow::{Context as _, bail};
 use tracing_subscriber::layer::SubscriberExt as _;
@@ -102,7 +105,15 @@ fn watches(place: &Place, words: &[&str]) -> anyhow::Result<()> {
         .enable_all()
         .build()
         .context(say::host::no_threads())?;
-    match runtime.block_on(watches_over(&program, &words, is_ready))? {
+    let sees = |worker| {
+        let _ = match worker {
+            Worker::Ended => gives_the_lid_back(&place.folder, &mut MacLid),
+            Worker::Lives => {
+                gives_back_a_lid_left_alone(&place.folder, &mut MacLid, SystemTime::now())
+            }
+        };
+    };
+    match runtime.block_on(watches_beside(&program, &words, is_ready, sees))? {
         Watched::LeftInOrder => Ok(()),
         Watched::NeverStood => bail!(say::host::never_stood()),
         Watched::FellTooOften => bail!(say::host::fell_too_often()),
@@ -128,8 +139,12 @@ fn holds(place: &Place) -> anyhow::Result<()> {
     says_it_was_raised();
     ade_core::ready_to_fork();
     let bus = EventBus::default();
+    let mac = Mac {
+        lid: Box::new(MacLid),
+        ..Mac::itself()
+    };
     runtime()?
-        .block_on(run(place, Some(lock), bus, IDLE, is_ready))
+        .block_on(run_feeling(place, Some(lock), bus, IDLE, is_ready, mac))
         .context(say::host::deaf())
 }
 

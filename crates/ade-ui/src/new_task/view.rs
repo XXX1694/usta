@@ -6,6 +6,7 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, Role, SharedString, TestSupportExt, Window, div};
 
+use super::told::what_the_mac_needs;
 use super::{AfterRule, Check, NewTaskForm, Place, Purpose, Start};
 use crate::choice::{Hang, Options, choice};
 use crate::closed::Part;
@@ -149,7 +150,7 @@ impl NewTaskForm {
             let bright = is_wrong.then_some(cx.theme().foreground);
             let told = SharedString::from(match is_wrong {
                 true => say::queue::refused_time(),
-                false => say::queue::lid_and_power(),
+                false => what_the_mac_needs(cx),
             });
             hint(told.clone(), cx)
                 .id(ids::NEW_TASK_NEEDS)

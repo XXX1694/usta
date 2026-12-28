@@ -1,14 +1,18 @@
 mod door;
+mod lid;
 
 use std::collections::HashSet;
+use std::path::Path;
 use std::time::Duration;
 
-use ade_core::{AgentStatus, BusEvent, EventBus, SessionId};
+use ade_core::{AgentStatus, BusEvent, EventBus, LidHold, SessionId};
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, interval, sleep_until};
 
 pub(crate) use door::MacDoor;
+pub(crate) use lid::LidKeeper;
+pub use lid::{Lid, MacLid, NoLid, gives_back_a_lid_left_alone, gives_the_lid_back};
 
 const LETS_GO_AFTER: Duration = Duration::from_secs(60);
 const LOOKS_AT_POWER_EVERY: Duration = Duration::from_secs(60);
@@ -37,6 +41,12 @@ pub(crate) struct Stands {
     pub(crate) is_low: bool,
     pub(crate) is_kept: bool,
     pub(crate) is_refused: bool,
+    pub(crate) lid: LidHold,
+}
+
+pub(crate) struct Closed {
+    pub(crate) lid: LidKeeper,
+    pub(crate) is_wanted: watch::Receiver<bool>,
 }
 
 pub(crate) trait Door: Send + 'static {
@@ -51,6 +61,7 @@ pub fn is_on_battery() -> bool {
 
 struct Keeper<D> {
     door: D,
+    lid: Option<LidKeeper>,
     stands: Stands,
     was_needed: bool,
     needed_until: Option<Instant>,
@@ -59,15 +70,17 @@ struct Keeper<D> {
 }
 
 impl<D: Door> Keeper<D> {
-    fn at(door: D) -> Self {
+    fn at(door: D, lid: Option<LidKeeper>) -> Self {
         let power = door.power();
         Self {
             door,
+            lid,
             stands: Stands {
                 power,
                 is_low: is_low(power, false),
                 is_kept: false,
                 is_refused: false,
+                lid: LidHold::Rests,
             },
             was_needed: false,
             needed_until: None,
@@ -76,7 +89,7 @@ impl<D: Door> Keeper<D> {
         }
     }
 
-    fn looks(&mut self, need: Need) -> Stands {
+    fn looks(&mut self, need: Need, with_the_lid_closed: bool) -> Stands {
         let now = Instant::now();
         if now >= self.looked_at + LOOKS_AT_POWER_EVERY {
             self.looked_at = now;
@@ -92,9 +105,13 @@ impl<D: Door> Keeper<D> {
             self.needed_until = Some(now + LETS_GO_AFTER);
         }
         let is_wanted = is_needed || self.needed_until.is_some_and(|until| now < until);
-        match is_wanted && !self.stands.is_low {
+        let stays_awake = is_wanted && !self.stands.is_low;
+        match stays_awake {
             true => self.keeps(now),
             false => self.lets_go(is_wanted),
+        }
+        if let Some(lid) = &mut self.lid {
+            self.stands.lid = lid.looks(stays_awake && with_the_lid_closed);
         }
         self.stands
     }
@@ -145,32 +162,73 @@ impl Drop for Awake {
     }
 }
 
-pub(crate) fn keeps_awake(mut need: watch::Receiver<Need>, door: impl Door) -> Awake {
-    let mut keeper = Keeper::at(door);
+#[cfg(test)]
+pub(crate) fn keeps_awake(need: watch::Receiver<Need>, door: impl Door) -> Awake {
+    keeps_awake_closed(need, door, None)
+}
+
+async fn is_turned(is_wanted: &mut Option<watch::Receiver<bool>>) {
+    let is_heard = match is_wanted {
+        Some(is_wanted) => is_wanted.changed().await.is_ok(),
+        None => false,
+    };
+    if !is_heard {
+        *is_wanted = None;
+        std::future::pending::<()>().await;
+    }
+}
+
+pub(crate) fn keeps_awake_closed(
+    mut need: watch::Receiver<Need>,
+    door: impl Door,
+    closed: Option<Closed>,
+) -> Awake {
+    let (lid, mut is_wanted) = closed.map(|it| (it.lid, it.is_wanted)).unzip();
+    let mut keeper = Keeper::at(door, lid);
     let (tell, stands) = watch::channel(keeper.stands);
     let keeps = tokio::spawn(async move {
         loop {
             let wanted = *need.borrow_and_update();
-            let now = keeper.looks(wanted);
+            let closed = is_wanted.as_mut().is_some_and(|it| *it.borrow_and_update());
+            let now = keeper.looks(wanted, closed);
             tell.send_if_modified(|before| {
                 let is_news = *before != now;
                 if is_news && before.is_refused != now.is_refused && now.is_refused {
                     tracing::warn!("macOS did not let the host keep this Mac awake");
                 }
+                if is_news && before.lid != now.lid {
+                    lid::notes(now.lid);
+                }
                 *before = now;
                 is_news
             });
+            let again = keeper.looks_again_at();
             tokio::select! {
                 changed = need.changed() => {
                     if changed.is_err() {
                         break;
                     }
                 }
-                () = sleep_until(keeper.looks_again_at()) => {}
+                () = is_turned(&mut is_wanted) => {}
+                () = sleep_until(again) => {}
             }
         }
     });
     Awake { stands, keeps }
+}
+
+pub(crate) fn keeps_this_mac_awake(
+    need: watch::Receiver<Need>,
+    lid: Box<dyn Lid>,
+    folder: &Path,
+) -> (Awake, watch::Sender<bool>) {
+    let turns = watch::Sender::new(false);
+    let closed = Closed {
+        lid: LidKeeper::at(lid, folder),
+        is_wanted: turns.subscribe(),
+    };
+    let awake = keeps_awake_closed(need, MacDoor::default(), Some(closed));
+    (awake, turns)
 }
 
 fn tells(tell: &watch::Sender<Need>, at_work: &HashSet<SessionId>) {

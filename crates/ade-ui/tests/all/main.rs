@@ -166,6 +166,7 @@ mod leaving;
 mod left_open;
 mod lent_terminal;
 mod let_go;
+mod lid_closed;
 mod lifecycle;
 mod link;
 mod linked_settings;

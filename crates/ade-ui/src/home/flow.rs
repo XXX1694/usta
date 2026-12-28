@@ -9,6 +9,7 @@ use gpui_kit::{
 };
 
 use super::Entry;
+use super::awake::stays_awake;
 use super::away::Away;
 use super::entrance::{Pace, Steps};
 use super::held::Held;
@@ -54,6 +55,7 @@ pub(super) fn heading(
         .role(Role::Heading)
         .aria_label(title)
         .when_some(hint, |heading, hint| {
+            let heading = heading.aria_description(hint);
             heading.tooltip(move |window, cx| Tooltip::new(hint).build(window, cx))
         })
         .flex_none()
@@ -86,7 +88,8 @@ impl Flow<'_> {
                 let aside = self.away.beside_the_title(cockpit, cx);
                 let aside = aside.filter(|_| *key == HomeKey::Away && !self.night_is_told);
                 let is_kept = *key == HomeKey::Working && cockpit.read(cx).is_at_a_host();
-                let hint = is_kept.then(say::home::stays_awake);
+                let lid = cockpit.read(cx).state().queue().rules().lid;
+                let hint = is_kept.then(|| stays_awake(lid));
                 heading((key.name(), key.title()), item.room(), aside, hint, cx)
             }
             Item::More(key, rest) => self.more(*key, (*rest, item.room()), window, cx),

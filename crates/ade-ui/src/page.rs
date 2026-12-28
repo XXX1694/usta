@@ -231,10 +231,12 @@ pub fn setting(
         .flex_1()
         .min_w_0()
         .child(div().type_body().child(title()))
+        .when_some(regret.clone(), |name, regret| name.aria_description(regret))
         .children(regret.map(|regret| hint(regret, cx)))
         .when_some(told, |name, told| {
             name.tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
-        });
+        })
+        .test_support();
     entry(ids::setting(named))
         .py(room)
         .child(name)

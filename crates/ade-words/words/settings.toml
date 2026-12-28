@@ -505,3 +505,28 @@ ru = "Форматировать при сохранении"
 [in_no_language]
 en = "Off"
 ru = "Выключено"
+
+[lid_closed]
+en = "Work with the lid closed"
+ru = "Работать с закрытой крышкой"
+
+[lid_closed_does]
+en = "While an agent works, macOS does not sleep when the lid closes. The lid puts the Mac to sleep as before: {back}."
+ru = "Пока агент работает, macOS не засыпает от закрытой крышки. Крышка усыпляет Mac как раньше: {back}."
+with = ["back"]
+
+[lid_back_on_battery]
+en = "on battery"
+ru = "при работе от батареи"
+
+[lid_back_when_hot]
+en = "when the Mac is hot"
+ru = "когда Mac горячий"
+
+[lid_back_at_rest]
+en = "when the agents rest"
+ru = "когда агенты отдыхают"
+
+[lid_closed_told]
+en = "Usta asks the power management of macOS to skip the sleep of the closed lid. No password is asked and nothing is installed; a restart of the Mac puts everything back. Apple does not document this request: if macOS refuses it, Home says so and the Mac sleeps as before. A low battery still puts the Mac to sleep. Leave the closed Mac on a hard surface, not in a bag."
+ru = "Usta просит управление питанием macOS не усыплять Mac при закрытии крышки. Пароль не нужен, ничего не устанавливается; после перезагрузки Mac всё возвращается само. Apple не описывает этот запрос: если macOS откажет, Главная скажет об этом, и Mac будет засыпать как раньше. При низком заряде Mac засыпает как всегда. Оставляйте закрытый Mac на твёрдой поверхности, не в сумке."

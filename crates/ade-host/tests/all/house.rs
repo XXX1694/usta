@@ -1,12 +1,12 @@
 use std::path::Path;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use ade_core::{EventBus, WindowId};
+use ade_core::{EventBus, MacNow, WindowId};
 use ade_forge::{Door, Doors, Kind, Lack};
 use ade_host::wire::{ToHost, When};
-use ade_host::{Mac, Place, run_feeling};
+use ade_host::{Lid, Mac, Place, run_feeling};
 use tokio::net::UnixStream;
 use tokio::task::JoinHandle;
 
@@ -24,7 +24,41 @@ impl Doors for NoDoors {
     }
 }
 
+#[derive(Clone)]
+pub struct PretendedLid {
+    pub heard: Arc<Mutex<Vec<bool>>>,
+    pub is_plugged: Arc<Mutex<bool>>,
+}
+
+impl Default for PretendedLid {
+    fn default() -> Self {
+        Self {
+            heard: Arc::default(),
+            is_plugged: Arc::new(Mutex::new(true)),
+        }
+    }
+}
+
+impl Lid for PretendedLid {
+    fn mac(&self) -> MacNow {
+        MacNow {
+            is_plugged: *self.is_plugged.lock().unwrap(),
+            is_hot: false,
+        }
+    }
+
+    fn brings_sleep(&self) -> Option<bool> {
+        Some(self.heard.lock().unwrap().last().copied().unwrap_or(true))
+    }
+
+    fn is_told(&mut self, brings_sleep: bool) -> bool {
+        self.heard.lock().unwrap().push(brings_sleep);
+        true
+    }
+}
+
 pub struct House {
+    pub lid: PretendedLid,
     pub folder: tempfile::TempDir,
     pub place: Place,
     pub bus: EventBus,
@@ -62,10 +96,12 @@ impl House {
         let lost = folder.path().join("no-network");
         let room = Arc::new(AtomicU64::new(u64::MAX));
         let free = Arc::clone(&room);
+        let lid = PretendedLid::default();
         let mac = Mac {
             feels: Arc::new(move || !lost.exists()),
             doors,
             room: Arc::new(move |_| Some(free.load(Ordering::SeqCst))),
+            lid: Box::new(lid.clone()),
         };
         let host =
             tokio::spawn(async move { run_feeling(&own, None, heard, PATIENCE, || {}, mac).await });
@@ -73,6 +109,7 @@ impl House {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
         Self {
+            lid,
             folder,
             place,
             bus,

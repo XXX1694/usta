@@ -7,12 +7,13 @@ use std::time::{Duration, Instant};
 use tokio::io::AsyncReadExt as _;
 use tokio::process::{Child, Command};
 use tokio::signal::unix::{Signal, SignalKind, signal};
-use tokio::time::sleep;
+use tokio::time::{MissedTickBehavior, interval, sleep};
 
 use crate::start::READY;
 
 pub const RAISED: &str = "USTA_HOST_WAS_RAISED";
 const LIVED_WELL: Duration = Duration::from_secs(600);
+const LOOKS_EVERY: Duration = Duration::from_secs(60);
 const PAUSES: [Duration; 3] = [
     Duration::from_secs(1),
     Duration::from_secs(5),
@@ -24,6 +25,12 @@ pub enum Watched {
     LeftInOrder,
     NeverStood,
     FellTooOften,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Worker {
+    Lives,
+    Ended,
 }
 
 struct Told([Signal; 3]);
@@ -80,7 +87,18 @@ pub async fn watches_over(
     words: &[OsString],
     is_ready: impl FnOnce(),
 ) -> io::Result<Watched> {
+    watches_beside(program, words, is_ready, |_| {}).await
+}
+
+pub async fn watches_beside(
+    program: &Path,
+    words: &[OsString],
+    is_ready: impl FnOnce(),
+    mut sees: impl FnMut(Worker),
+) -> io::Result<Watched> {
     let mut told = Told::listens()?;
+    let mut looks = interval(LOOKS_EVERY);
+    looks.set_missed_tick_behavior(MissedTickBehavior::Delay);
     let mut is_ready = Some(is_ready);
     let mut falls = 0;
     loop {
@@ -90,18 +108,25 @@ pub async fn watches_over(
             (true, Some(is_ready)) => is_ready(),
             (false, Some(_)) => {
                 child.wait().await?;
+                sees(Worker::Ended);
                 return Ok(Watched::NeverStood);
             }
             (_, None) => {}
         }
-        let ended = tokio::select! {
-            ended = child.wait() => ended?,
-            () = told.is_told_to_stop() => {
-                asks_to_leave(&child);
-                child.wait().await?;
-                return Ok(Watched::LeftInOrder);
+        let ended = loop {
+            tokio::select! {
+                ended = child.wait() => break ended,
+                () = told.is_told_to_stop() => {
+                    asks_to_leave(&child);
+                    let left = child.wait().await;
+                    sees(Worker::Ended);
+                    return left.map(|_| Watched::LeftInOrder);
+                }
+                _ = looks.tick() => sees(Worker::Lives),
             }
         };
+        sees(Worker::Ended);
+        let ended = ended?;
         if ended.success() {
             return Ok(Watched::LeftInOrder);
         }

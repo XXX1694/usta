@@ -1,5 +1,11 @@
 # super/lid-closed
 
+## Changelog
+
+- **Work with the lid closed.** A switch under Settings → System, off until you turn it on. While an agent works, or a task waits for its hour, and the Mac is plugged in, a closed lid no longer puts the Mac to sleep. On battery, when the Mac is hot, a minute after the agents rest, when the switch goes off and when Usta's host ends, the lid brings sleep as before. No password is asked and nothing is installed. Nobody has tried it with a real lid yet: see the known issues.
+- The tooltip of "Working" on Home says what the lid does now, and VoiceOver reads it. The hint under the name of a setting is read by VoiceOver too.
+- The form of a task asks only for power when the switch is on.
+
 ## Progress
 
 ### Step 1: what macOS allows for "work with the lid closed" (2026-12-28)
@@ -36,3 +42,39 @@ Only `disablesleep` needs root. The ways, with what a person sees and what stays
 - The lid bit of selector 12 needs nobody: a restart clears it, `powerd` clears it after the next sleep and wake, and any process of the person may clear it without a password, so the host can repair it at its next start.
 
 **What this decides.** The shape first thought of (a password, `pmset disablesleep`, a root watcher) is wrong for this Mac on three counts found above: the setting switches off the two sleeps that protect a Mac in a bag, it outlives a restart, and making that safe needs a root job at start. The switch is built on selector 12 instead: no password, no root, nothing installed, the same on an ad-hoc and a signed build, and every way of ending leaves macOS with its own rule or one sleep away from it. Its price is said in the words of the switch: it is not an interface Apple documents, macOS may refuse it after an update, and then the switch says so and the Mac sleeps as before.
+
+### Step 2: what was built, and why this shape
+
+- **One switch, the person's own.** `Prefs.lid_closed` (off, and off when the file is unclear), turned only by the click in `ade-ui/src/settings/lid.rs`. It travels the way the phone's switch does: the window puts it into the `Outfit` it gives the host, the host keeps the outfit in its own `queue.json`, so a host that is raised again after a crash knows it without a window. No table of the store changed: two branches that both add a migration would collide.
+- **On only while it is needed.** `ade-host/src/awake.rs` asks the lid at the same moment it holds its assertion: an agent works, a task waits for its hour on power, the phone waits for an answer, and the minute after. The lid is held only when that is so, the switch is on and every guard lets it through.
+- **Guards, in one list.** `ade_core::LID_GUARDS`: `Power` (only on the charger; on battery the Mac sleeps as usual, there is no battery level to choose) and `Heat` (the thermal pressure of macOS is heavy or worse, which is `ProcessInfo.thermalState` serious and critical). The host walks this list, and the words of the switch are built from the same list, so a guard cannot be added without its words and the test `lid_closed::the_switch_stands_in_settings_off_and_names_every_guard_the_host_keeps` names each. Power and heat are looked at once a minute, so a Mac that loses the charger with its lid closed works for up to a minute more.
+- **What stood before is put back.** Before it asks, the host reads `AppleClamshellCausesSleep`. If the lid already brings no sleep (an external display, or another program holds it), the host neither asks nor gives back: it was not ours. If macOS says yes but the value does not change, or says no, the host takes its ask back and says `Refused`.
+- **It goes back without the host.** Every hold leaves a mark, `host/lid-held`, written before the ask and touched at every look. Whoever finds it gives the lid back: the host's own parent process when the worker ends in any way (`usta-host run` already watches `usta-host work`) and when the mark was not touched for five minutes (a worker that hangs); the next host at its start; and macOS itself at a restart and after the next sleep. What is left: parent and worker killed in the same moment. Then the assertion is gone too, so the Mac sleeps after its idle time, `powerd` clears the bit when it wakes, and the next start of Usta clears it as well.
+- **The queue's rule.** "With the lid closed nothing new begins" was never code: the Mac slept. It stays so whenever the lid is not held, because giving the lid back with the lid closed puts the Mac to sleep at once. The decision table is `awake::lid::tests::the_lid_is_held_only_when_it_is_wanted_at_the_wall_and_cool`. Why a night stood still is told where the window says that the Mac stays awake: the tooltip of "Working" on Home, one sentence for each state.
+- **No agent can turn it.** The switch grants nothing an agent could not do already, since the request needs no right at all. Still: no tool of Usta's MCP server names sleep, power or settings (`ade-mcp` `power::`), the pref is assigned in one file (`ade-host` `lid::only_the_click_in_settings…`), and an agent's own `pmset` is asked about as a change of the Mac (`ade-core` `wish_power::`). No password exists to be seen, kept or logged, and no command line is built.
+- **No test and no driver run touches a real lid.** The kernel is reached only through `MacLid`, and only `usta-host`'s `main.rs` makes one. `ade_host::run` and `Mac::itself()` carry `NoLid`, which reads no lid and refuses. A test holds that list of files. The dev Mac's power was read and never set while this was built.
+
+### Decisions taken alone
+
+- Selector 12 in place of `pmset disablesleep`: see the end of step 1.
+- No battery at all, in place of "stop below a level": on battery the lid sleeps as macOS means it to.
+- The switch stands under System beside notifications and sounds, not in the dots of the queue: it changes the Mac, not the queue.
+- The live state is one tooltip, where "This Mac stays awake while they work" already stood, and no new row or badge: the look is being changed elsewhere today.
+- The row is shown on a Mac without a lid too, where it does nothing: knowing that needs a read of IOKit that the window does not do on its own thread.
+
+### Known issues that came
+
+- **Not verified on a real MacBook**: whether the Mac stays awake with the lid closed on macOS 26.6, what the display, the network and the fans do, how warm it gets, whether macOS 26.6 still takes the request without an entitlement. The recipe of two minutes is in `docs/backlog/owner.md`. The one line that was never run is `IOConnectCallScalarMethod` in `ade-host/src/awake/lid/mac.rs`; opening the connection and every read were run on the dev Mac.
+- The request is not an interface Apple documents. An update of macOS may refuse it; then Home says so and nothing else changes.
+- The bit is shared with `powerd`. If an external display is plugged in while Usta holds the lid and Usta lets go later, a Mac on battery with that display may sleep for a closed lid until `powerd` looks again (a sleep, a wake, the display coming or going).
+- The hint on Home is a tooltip. A person who never points at "Working" learns of a refusal only from the journal of the host.
+
+### New words in Kazakh, for a reader
+
+`settings`: `lid_closed`, `lid_closed_does`, `lid_back_on_battery`, `lid_back_when_hot`, `lid_back_at_rest`, `lid_closed_told`. `home`: `stays_awake_closed`, `lid_on_battery`, `lid_when_hot`, `lid_refused`. `queue`: `power_and_any_lid`. Two sentences in `README.kk.md` (The night; what Usta writes on this Mac).
+
+## Design
+
+- `page::setting` gives the hint under a setting's name to assistive technology as its description, and the name can be found by a test (`ids::setting_name`).
+- The heading of a section on Home gives its tooltip as a description as well.
+- No new look: the row of the switch is `page::setting` with the `switch` of Settings.

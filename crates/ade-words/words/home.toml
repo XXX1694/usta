@@ -49,6 +49,22 @@ ru = "Работают"
 en = "This Mac stays awake while they work."
 ru = "Mac не уснёт, пока они работают."
 
+[stays_awake_closed]
+en = "This Mac stays awake while they work, with the lid closed too. It is switched off in Settings, under System."
+ru = "Mac не уснёт, пока они работают, и с закрытой крышкой. Это выключается в настройках, в разделе «Система»."
+
+[lid_on_battery]
+en = "This Mac stays awake while they work. On battery it sleeps when the lid closes."
+ru = "Mac не уснёт, пока они работают. От батареи он засыпает, когда крышку закрывают."
+
+[lid_when_hot]
+en = "This Mac stays awake while they work. It is hot, so it sleeps when the lid closes."
+ru = "Mac не уснёт, пока они работают. Он горячий и поэтому засыпает, когда крышку закрывают."
+
+[lid_refused]
+en = "This Mac stays awake while they work. macOS did not let Usta keep it awake with the lid closed."
+ru = "Mac не уснёт, пока они работают. macOS не дала Usta удержать его с закрытой крышкой."
+
 [ready]
 en = "Ready"
 ru = "Готово"

@@ -304,4 +304,6 @@ pub struct Outfit {
     pub worktrees: PathBuf,
     #[serde(default)]
     pub phone: NightPhone,
+    #[serde(default)]
+    pub lid_closed: bool,
 }

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use ade_core::{AfterRule, Project, QueueDo, QueueDraft, QueuedTask, Store, TaskAfter, TaskCheck};
 use ade_ui::cockpit::CenterView;
-use ade_ui::{ids, new_task, toasts};
+use ade_ui::{ids, new_task, prefs, toasts};
 use chrono::Local;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt as _;
@@ -304,4 +304,49 @@ fn a_project_without_checks_is_told_at_the_choice_and_leads_to_them(cx: &mut Tes
     is_over(cx);
     let view = stand.cockpit.read_with(cx, |it, _| it.view());
     assert_eq!(view, CenterView::Project(project));
+}
+
+fn told_to_the_host(folder: &std::path::Path) -> Option<String> {
+    for entry in std::fs::read_dir(folder).ok()?.flatten() {
+        let path = entry.path();
+        let found = match path.is_dir() {
+            true => told_to_the_host(&path),
+            false if path.ends_with("queue.json") => std::fs::read_to_string(&path).ok(),
+            false => None,
+        };
+        if found.is_some() {
+            return found;
+        }
+    }
+    None
+}
+
+#[gpui_kit::test]
+fn the_switch_reaches_the_host_and_the_task_form_asks_only_for_power(cx: &mut TestAppContext) {
+    let (stand, cx) = paused_queue(cx);
+    opens_the_form(&stand, cx);
+    cx.simulate_input(TEXTS[0]);
+    starts_at_a_time(cx);
+    assert_eq!(told(cx), "Leave the Mac plugged in, with its lid open");
+    let host_knows = |is_on: bool| {
+        let wanted = format!("\"lid_closed\":{is_on}");
+        let told = told_to_the_host(stand.folder.path());
+        told.is_some_and(|told| told.contains(&wanted))
+    };
+    let copies = stand.folder.path().join("worktrees");
+    stand
+        .cockpit
+        .update(cx, |it, _| it.use_worktrees(Some(copies)));
+
+    cx.update(|_, cx| prefs::change(cx, |prefs| prefs.lid_closed = true));
+    frame(cx);
+    assert_eq!(told(cx), "Leave the Mac plugged in; its lid may be closed");
+    wait_until(cx, "the host to know the switch is on", |_| {
+        host_knows(true)
+    });
+
+    cx.update(|_, cx| prefs::change(cx, |prefs| prefs.lid_closed = false));
+    wait_until(cx, "the host to know the switch is off", |_| {
+        host_knows(false)
+    });
 }

@@ -1,9 +1,10 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use ade_core::TaskSession;
+use ade_core::{LidGuard, TaskSession};
 use tokio::time::advance;
 
+use super::lid::tests::Pretended;
 use super::*;
 
 #[derive(Default)]
@@ -198,4 +199,93 @@ async fn an_agent_that_fell_alone_does_not_keep_the_mac_awake() {
     fell.store(true, Ordering::SeqCst);
     passes(5).await;
     assert_eq!(*need.borrow(), Need::Nothing);
+}
+
+fn closed(lid: &Pretended, folder: &tempfile::TempDir) -> (watch::Sender<bool>, Option<Closed>) {
+    let (turns, is_wanted) = watch::channel(false);
+    let lid = lid.kept_in(folder.path());
+    (turns, Some(Closed { lid, is_wanted }))
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_lid_is_held_only_with_the_switch_and_while_the_mac_is_kept_awake() {
+    let (stand, lid) = (Stand::with(80, true), Pretended::mac());
+    let folder = tempfile::tempdir().unwrap();
+    let (turns, closed) = closed(&lid, &folder);
+    let (need, wanted) = watch::channel(Need::Works);
+    let awake = keeps_awake_closed(wanted, stand.clone(), closed);
+    passes(1).await;
+    assert!(stand.is_held());
+    assert_eq!(awake.stands.borrow().lid, LidHold::Rests);
+    assert_eq!(lid.heard(), Vec::<bool>::new(), "nobody switched it on");
+
+    turns.send(true).unwrap();
+    passes(1).await;
+    assert_eq!(awake.stands.borrow().lid, LidHold::Holds);
+    assert_eq!(lid.heard(), [false]);
+
+    need.send(Need::Nothing).unwrap();
+    passes(59).await;
+    assert_eq!(lid.heard(), [false], "a minute is given to the next one");
+    passes(2).await;
+    assert_eq!(awake.stands.borrow().lid, LidHold::Rests);
+    assert_eq!(lid.heard(), [false, true]);
+
+    need.send(Need::Works).unwrap();
+    passes(1).await;
+    assert_eq!(lid.heard(), [false, true, false]);
+    turns.send(false).unwrap();
+    passes(1).await;
+    assert!(stand.is_held(), "the agents still work");
+    assert_eq!(awake.stands.borrow().lid, LidHold::Rests);
+    assert_eq!(lid.heard(), [false, true, false, true]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn power_heat_and_a_low_battery_give_the_lid_back_within_a_minute() {
+    let (stand, lid) = (Stand::with(80, true), Pretended::mac());
+    let folder = tempfile::tempdir().unwrap();
+    let (turns, closed) = closed(&lid, &folder);
+    turns.send(true).unwrap();
+    let (_need, wanted) = watch::channel(Need::Works);
+    let awake = keeps_awake_closed(wanted, stand.clone(), closed);
+    passes(1).await;
+    assert_eq!(awake.stands.borrow().lid, LidHold::Holds);
+
+    lid.is(|told| told.mac.is_plugged = false);
+    passes(61).await;
+    assert_eq!(
+        awake.stands.borrow().lid,
+        LidHold::HeldBack(LidGuard::Power)
+    );
+    assert_eq!(lid.heard(), [false, true]);
+    assert!(
+        stand.is_held(),
+        "on battery the agents go on with the lid open"
+    );
+
+    lid.is(|told| told.mac.is_plugged = true);
+    passes(61).await;
+    assert_eq!(lid.heard(), [false, true, false]);
+    lid.is(|told| told.mac.is_hot = true);
+    passes(61).await;
+    assert_eq!(awake.stands.borrow().lid, LidHold::HeldBack(LidGuard::Heat));
+    assert_eq!(lid.heard(), [false, true, false, true]);
+
+    lid.is(|told| told.mac.is_hot = false);
+    passes(61).await;
+    assert_eq!(lid.heard(), [false, true, false, true, false]);
+    stand.is(10, false);
+    passes(61).await;
+    assert!(!stand.is_held());
+    assert_eq!(awake.stands.borrow().lid, LidHold::Rests);
+    assert_eq!(lid.heard(), [false, true, false, true, false, true]);
+
+    drop(awake);
+    passes(1).await;
+    assert_eq!(
+        lid.heard().len(),
+        6,
+        "a host that leaves has nothing left to give back"
+    );
 }

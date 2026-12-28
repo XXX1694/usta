@@ -81,6 +81,7 @@ impl Drive {
         let has_work = self.has_a_routine() || self.tasks.iter().any(is_at_work);
         let has_work = has_work || self.variants.is_at_work();
         self.desk.seats.serve_a_queue(has_work);
+        self.looks_at_the_lid();
         let need = need_of((&self.tasks, self.next_call(now)), &self.rules, now);
         let need = need.max(self.variants.need()).max(self.mends.need(now));
         let is_news = |known: &mut Need| std::mem::replace(known, need) != need;

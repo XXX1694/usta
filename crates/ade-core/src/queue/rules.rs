@@ -1,6 +1,7 @@
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 
+use super::LidHold;
 use crate::trouble::Cause;
 
 pub const MOST_AT_ONCE: u8 = 4;
@@ -19,6 +20,8 @@ pub struct QueueRules {
     pub reserve: u8,
     #[serde(default)]
     pub spends_until: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub lid: LidHold,
 }
 
 impl Default for QueueRules {
@@ -29,6 +32,7 @@ impl Default for QueueRules {
             at_once: AT_ONCE,
             reserve: RESERVE,
             spends_until: None,
+            lid: LidHold::Rests,
         }
     }
 }
