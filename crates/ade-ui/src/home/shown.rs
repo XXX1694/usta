@@ -1,12 +1,13 @@
-use ade_core::{AgentKind, SessionId, TaskProgress, TaskSession, TaskState, VariantGroupId};
+use ade_core::{
+    AgentKind, Project, SessionId, TaskProgress, TaskSession, TaskState, VariantGroupId,
+};
 use ade_words as say;
 use chrono::{DateTime, Utc};
 use gpui_kit::{Pixels, SharedString};
 
 use super::entry::Entry;
 use super::keys::Acts;
-use super::leaf::{Columns, Leaf};
-use super::line::when;
+use super::line::{waits_said, when};
 use crate::cockpit::HomeKey;
 use crate::signal::{self, Sign, changed};
 use crate::tokens::{home, space};
@@ -42,6 +43,8 @@ pub(super) struct Shown {
     pub(super) sign: Sign,
     pub(super) is_seen: bool,
     pub(super) name: SharedString,
+    pub(super) place: Option<(SharedString, Option<String>)>,
+    pub(super) waits: Option<SharedString>,
     pub(super) text: Option<SharedString>,
     pub(super) spoken: SharedString,
     pub(super) steps: Option<Steps>,
@@ -49,19 +52,18 @@ pub(super) struct Shown {
     pub(super) changed: Option<SharedString>,
     pub(super) way: Option<Way>,
     pub(super) age: SharedString,
-    pub(super) leaf: Leaf,
     pub(super) hand: Hand,
 }
 
 impl Shown {
     pub(super) fn of(
         entry: &Entry,
-        name: &SharedString,
-        columns: Columns,
+        (name, place): (&SharedString, Option<&Project>),
         hand: Hand,
         now: DateTime<Utc>,
     ) -> Self {
         let session = &entry.session;
+        let waits = entry.section == HomeKey::NeedsYou;
         Self {
             id: session.id,
             agent: session.agent,
@@ -69,14 +71,15 @@ impl Shown {
             sign: entry.line.sign,
             is_seen: !session.has_news(),
             name: name.clone(),
+            place: place.map(|place| (place.name.clone().into(), place.stack.clone())),
+            waits: waits.then(|| waits_said(session, now)),
             text: text_of(entry).map(SharedString::from),
             spoken: spoken(entry),
-            steps: steps_of(entry, columns),
+            steps: steps_of(entry),
             work: entry.work.clone(),
             changed: changed_of(entry),
             way: way_of(entry),
             age: when(session, now),
-            leaf: columns.leaf,
             hand,
         }
     }
@@ -132,21 +135,17 @@ pub(super) fn segment_width(steps: TaskProgress) -> Pixels {
     share.min(home::SEGMENT.px())
 }
 
-fn has_room_for_segments(steps: TaskProgress, columns: Columns) -> bool {
-    steps.total <= MOST_SEGMENTS && columns.text >= home::LEAST_FOR_SEGMENTS
-}
-
-fn steps_of(entry: &Entry, columns: Columns) -> Option<Steps> {
+fn steps_of(entry: &Entry) -> Option<Steps> {
     let steps = entry.session.steps_now().filter(|steps| steps.total > 0);
     let all = steps.filter(|_| entry.section == HomeKey::Working)?;
     Some(Steps {
         all,
-        are_drawn: has_room_for_segments(all, columns),
+        are_drawn: all.total <= MOST_SEGMENTS,
     })
 }
 
 fn changed_of(entry: &Entry) -> Option<SharedString> {
-    let is_told = matches!(entry.section, HomeKey::Review | HomeKey::Away);
+    let is_told = entry.section != HomeKey::NeedsYou;
     let told = changed(entry.session.diff).filter(|_| is_told && entry.has_its_change);
     told.map(SharedString::from)
 }

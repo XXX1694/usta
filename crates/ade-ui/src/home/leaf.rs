@@ -1,9 +1,9 @@
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, Pixels, Window, div, relative};
+use gpui_kit::{App, Div, Pixels, div, relative};
 
 use crate::theme::layout;
-use crate::tokens::{DIM_ALPHA, home, leaf, space};
+use crate::tokens::{DIM_ALPHA, leaf, space};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Leaf {
@@ -42,25 +42,9 @@ impl Leaf {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Columns {
     pub(super) leaf: Leaf,
-    pub(super) side: Pixels,
     pub(super) text: Pixels,
     pub(super) title: Pixels,
     pub(super) is_low: bool,
-}
-
-impl Columns {
-    pub(super) fn of(center: Pixels, window: &Window) -> Self {
-        let beside = (center - leaf::PAGE.px()).max(Pixels::ZERO) / 2.;
-        let side = space::S8 + (space::S2 - beside).max(Pixels::ZERO);
-        let text = center.min(leaf::PAGE.px()) - side * 2.;
-        Self {
-            leaf: Leaf::of(center),
-            side,
-            text,
-            title: (text - home::AGE - space::S4) * home::TITLE_SHARE,
-            is_low: window.viewport_size().height < home::LOW.px(),
-        }
-    }
 }
 
 pub(crate) fn progress_rule(done: Option<f32>, live: bool, cx: &App) -> Div {

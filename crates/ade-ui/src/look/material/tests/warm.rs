@@ -29,6 +29,12 @@ fn what_waits_is_one_warm_sheet_that_parts_from_the_pane_over_any_desk() {
                 assert!(parts >= PARTS, "{} {desk:?}: {parts:.1}", look.id);
                 let plain = apart(over(glass.card, pane), pane);
                 assert!(parts > plain, "{}: no warmer than a card", look.id);
+                let field = over(glass.window, behind);
+                let (waits, beside) = (over(glass.card_lit, field), over(glass.card, field));
+                let among = apart(waits, beside);
+                least = least.min(among);
+                let told = format!("{} {desk:?}: {among:.1} from a card beside it", look.id);
+                assert!(among >= PARTS, "{told}");
             }
         }
     }
@@ -63,7 +69,7 @@ fn the_signs_of_sessions_keep_their_colours_on_glass() {
 #[test]
 fn the_three_levels_of_text_stay_apart_on_glass() {
     for look in ready() {
-        for desk in glassy().filter(|desk| !desk.is_clear()) {
+        for desk in glassy() {
             let ink = seen(look, desk).ink;
             let levels = [apart(ink.text, ink.soft), apart(ink.soft, ink.quiet)];
             for level in levels {

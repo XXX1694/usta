@@ -1,5 +1,6 @@
 mod allow;
 mod away;
+mod islands;
 mod night;
 mod one_word;
 mod one_word_later;
@@ -314,56 +315,30 @@ fn a_request_is_read_in_the_chat(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn who_does_not_ask_is_one_line_and_what_waits_stands_first(cx: &mut TestAppContext) {
-    let mut desk = desk(cx);
-    let works = desk.session("Write the test", AgentStatus::Working);
-    let ready = desk.session("Rename it", AgentStatus::ReadyForReview);
-    let waits = desk.session("Choose a port", AgentStatus::NeedsYou);
-    desk.hears(vec![told(&works), told(&ready), told(&waits)]);
-    let places = [waits.id, works.id, ready.id].map(|id| {
-        let row = ids::session_menu("home", id);
-        desk.cx.update(|window, _| window.find(row).bounds())
-    });
-    assert!(places.is_sorted_by(|one, next| one.bottom() <= next.top()));
-    let height = |desk: &mut Desk<'_>| {
-        let line = ids::home_card(works.id);
-        desk.cx
-            .update(|window, _| window.find(line).bounds().size.height)
-    };
-    assert_eq!(height(&mut desk), home::LINE);
-    desk.cx.simulate_resize(sized(px(880.), px(640.)));
-    desk.pass(1);
-    assert_eq!(height(&mut desk), home::LINE_TWO, "its words go below it");
-    desk.click(ids::home_card(works.id));
-    desk.shell.read_with(desk.cx, |shell, cx| {
-        assert_eq!(shell.cockpit().read(cx).shown_session(), Some(works.id));
-    });
-}
-
-#[gpui_kit::test]
-fn a_section_stands_only_with_somebody_in_it_and_folds_after_six(cx: &mut TestAppContext) {
+fn a_lane_keeps_its_capsule_and_a_section_under_it_folds_after_four(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
     let section = |key: HomeKey| ids::home_section(key.name());
     let working: Vec<TaskSession> = (0..9)
         .map(|at| desk.session(&format!("Task {at}"), AgentStatus::Working))
         .collect();
     desk.hears(working.iter().map(told).collect());
+    desk.cx.simulate_resize(sized(px(1440.), px(1500.)));
     desk.pass(RESTED);
     assert!(desk.sees(section(HomeKey::Working)));
-    assert!(!desk.sees(section(HomeKey::Review)));
+    assert!(desk.sees(section(HomeKey::Review)));
     assert!(!desk.sees(section(HomeKey::Idle)));
     let shown = |desk: &mut Desk<'_>| {
         let cards = working.iter().map(|session| ids::home_card(session.id));
         cards.filter(|card| desk.sees(card.clone())).count()
     };
-    assert_eq!(shown(&mut desk), 6);
+    assert_eq!(shown(&mut desk), 4);
     let more = ids::home_more(HomeKey::Working.name());
     desk.click(more.clone());
     desk.pass(RESTED);
     assert_eq!(shown(&mut desk), 9);
     desk.click(more);
     desk.pass(RESTED);
-    assert_eq!(shown(&mut desk), 6);
+    assert_eq!(shown(&mut desk), 4);
 
     let mut ready = working[0].clone();
     ready.agent_status = AgentStatus::ReadyForReview;
@@ -383,12 +358,12 @@ fn a_request_is_told_whole_only_while_few_wait(cx: &mut TestAppContext) {
         desk.cx
             .update(|window, _| window.find(card).bounds().size.height)
     };
-    assert!(height(&mut desk) > home::LINE_TWO, "its command is shown");
+    assert!(height(&mut desk) > home::ISLAND.px() + home::FOOT.px());
     assert!(desk.sees(ids::home_answer(install.id)));
     let third = desk.session("Rename it", AgentStatus::NeedsYou);
     desk.hears(vec![told(&third)]);
     desk.pass(RESTED);
-    assert_eq!(height(&mut desk), home::LINE);
+    assert_eq!(height(&mut desk), home::ISLAND);
     assert!(
         desk.sees(ids::home_answer(install.id)),
         "still one step away"

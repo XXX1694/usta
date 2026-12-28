@@ -294,17 +294,19 @@ fn line_of(names: [&str; 2], cx: &mut TestAppContext) -> (Pixels, String) {
 }
 
 #[gpui_kit::test]
-fn two_long_names_take_a_second_line_and_stay_whole(cx: &mut TestAppContext) {
+fn two_long_names_take_a_third_line_in_a_lane_and_stay_whole(cx: &mut TestAppContext) {
     let names = ["Uneven splits for shared", "Biometric unlock on sign-in"];
     let (height, said) = line_of(names, cx);
-    assert_eq!(height, px(48.), "{said}");
+    assert_eq!(height, px(70.), "{said}");
     assert!(names.iter().all(|name| said.contains(name)), "{said}");
 }
 
 #[gpui_kit::test]
-fn two_short_names_take_one_line(cx: &mut TestAppContext) {
-    let (height, said) = line_of(["Pay", "Profile"], cx);
-    assert_eq!(height, px(36.), "{said}");
+fn two_short_names_take_two_lines_in_a_lane(cx: &mut TestAppContext) {
+    let names = ["Pay", "Profile"];
+    let (height, said) = line_of(names, cx);
+    assert_eq!(height, px(48.), "{said}");
+    assert!(names.iter().all(|name| said.contains(name)), "{said}");
 }
 
 #[gpui_kit::test]

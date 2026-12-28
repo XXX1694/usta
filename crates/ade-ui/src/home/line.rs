@@ -6,7 +6,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, Entity, Hsla, MouseButton, Pixels, SharedString, Stateful,
+    AnyElement, App, Div, ElementId, Entity, MouseButton, Pixels, SharedString, Stateful,
     TestSupportExt, Window, div,
 };
 
@@ -16,10 +16,18 @@ use crate::format::{age, is_now};
 use crate::motion::{hover_fill, pressing};
 use crate::pill::{Says, pill};
 use crate::sidebar::quiet_logo;
-use crate::surface::{beneath_what_waits, insets_of_what_waits};
+use crate::surface::{
+    Joint, beneath_an_island, beneath_an_island_that_waits, insets_of_what_waits,
+};
 use crate::tokens::{Type, home, radius, space};
 use crate::widgets::ROW_GROUP;
 use crate::{fill, ids, session_menu};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Sheet {
+    Plain(Joint),
+    Waits(SessionId),
+}
 
 pub(super) fn line_frame(
     id: ElementId,
@@ -29,50 +37,64 @@ pub(super) fn line_frame(
     window: &mut Window,
     cx: &mut App,
 ) -> Stateful<Div> {
-    let fills = (fill::hover(cx), fill::pressed(cx));
-    let (frame, fill) = pressed_frame(id, fills, keys, spot, window, cx);
-    frame.h(height).rounded(radius::LG).bg(fill)
+    part_frame(id, Joint::Alone, height, keys, spot, window, cx)
 }
 
-pub(super) fn card_frame(
-    session: SessionId,
+pub(super) fn part_frame(
+    id: ElementId,
+    joint: Joint,
     height: Pixels,
     keys: &Keys,
     spot: Spot,
     window: &mut Window,
     cx: &mut App,
 ) -> Stateful<Div> {
-    let insets = insets_of_what_waits(cx);
-    let fills = (insets.rest, insets.pressed);
-    let id = ids::home_card(session);
-    let (frame, fill) = pressed_frame(id, fills, keys, spot, window, cx);
-    let high = height - home::CARD_GAP;
-    let beneath = beneath_what_waits(ids::lit_on_home(session), radius::XL, false, cx);
-    let plate = div().absolute().inset_0().rounded(radius::XL).bg(fill);
-    frame.h(high).child(beneath.test_support()).child(plate)
+    island_frame(id, Sheet::Plain(joint), keys, spot, window, cx)
+        .h(height)
+        .px(space::S2)
 }
 
-fn pressed_frame(
+pub(super) fn on_a_sheet(joint: Joint, inside: impl IntoElement, cx: &App) -> Div {
+    div()
+        .relative()
+        .w_full()
+        .child(beneath_an_island(joint, cx))
+        .child(div().relative().w_full().px(space::S2).child(inside))
+}
+
+pub(super) fn island_frame(
     id: ElementId,
-    (hover, pressed): (Hsla, Hsla),
+    sheet: Sheet,
     keys: &Keys,
     spot: Spot,
     window: &mut Window,
     cx: &mut App,
-) -> (Stateful<Div>, Hsla) {
-    let (shown, track) = hover_fill(&id, hover, window, cx);
+) -> Stateful<Div> {
+    let insets = insets_of_what_waits(cx);
+    let (shown, track) = hover_fill(&id, insets.rest, window, cx);
     let press = pressing(&id, window, cx);
     keys.shows_the_press(spot, &press, cx);
     let (is_down, lifted, left) = (press.is_down(cx), press.clone(), press);
+    let fill = if is_down { insets.pressed } else { shown };
+    let beneath = match sheet {
+        Sheet::Plain(joint) => beneath_an_island(joint, cx).into_any_element(),
+        Sheet::Waits(session) => beneath_an_island_that_waits(ids::lit_on_home(session), false, cx)
+            .test_support()
+            .into_any_element(),
+    };
+    let plate = div().absolute().inset_0().bg(fill);
+    let plate = match sheet {
+        Sheet::Plain(Joint::Top) => plate.rounded_t(radius::XL),
+        Sheet::Plain(Joint::Middle) => plate,
+        Sheet::Plain(Joint::Bottom) => plate.rounded_b(radius::XL),
+        Sheet::Plain(Joint::Alone) | Sheet::Waits(_) => plate.rounded(radius::XL),
+    };
     let keys = keys.clone();
-    let frame = h_flex()
+    h_flex()
         .id(id)
         .group(ROW_GROUP)
         .relative()
-        .ml(-(home::SIGNS + space::S2))
-        .pl(space::S2)
-        .mr(-space::S2)
-        .pr(space::S2)
+        .w_full()
         .capture_any_mouse_up(move |event, _, cx| {
             if event.button == MouseButton::Left {
                 lifted.set(false, cx);
@@ -84,29 +106,30 @@ fn pressed_frame(
             if *on {
                 keys.point_at(spot, cx);
             }
-        });
-    (frame, if is_down { pressed } else { shown })
+        })
+        .child(beneath)
+        .child(plate)
 }
 
-pub(super) fn waits_for(session: &TaskSession, now: DateTime<Utc>, cx: &App) -> AnyElement {
+pub(super) fn with_room(room: Pixels, line: impl IntoElement) -> Div {
+    div().flex_none().w_full().h(room).child(line)
+}
+
+pub(super) fn waits_said(session: &TaskSession, now: DateTime<Utc>) -> SharedString {
     let rests = session.agent_status != AgentStatus::NeedsYou;
     let since = session.rested_at.filter(|_| rests);
     let since = since.unwrap_or(session.updated_at);
-    let said: SharedString = match is_now(since, now) {
+    match is_now(since, now) {
         true => say::home::waits().into(),
         false => say::home::waits_for(age(since, now)).into(),
-    };
-    let id = ids::waits_on_home(session.id);
-    pill(id, said, Says::Waits, cx)
-        .test_support()
-        .into_any_element()
+    }
 }
 
-pub(super) fn under_a_card(is_under_a_card: bool) -> Pixels {
-    match is_under_a_card {
-        true => home::UNDER_A_CARD,
-        false => Pixels::ZERO,
-    }
+pub(super) fn waits_for(session: &TaskSession, now: DateTime<Utc>, cx: &App) -> AnyElement {
+    let id = ids::waits_on_home(session.id);
+    pill(id, waits_said(session, now), Says::Waits, cx)
+        .test_support()
+        .into_any_element()
 }
 
 pub(super) fn sign(sign: impl IntoElement) -> Div {

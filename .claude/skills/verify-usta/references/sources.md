@@ -108,6 +108,8 @@ Code: `ade-ui/src/home`, `ade-ui/src/cockpit/state`, `ade-core/src/rested.rs`
 | Sub-feature | Since | Test |
 | - | - | - |
 | `home-sentence` | 0.6.0 | `ade-ui/src/home/stand.rs::one_sentence_says_how_things_stand` |
+| `home-lanes` | 0.13.0 | `ade-ui/tests/all/home_islands.rs::every_session_is_an_island_of_its_own_in_the_lane_of_its_state` |
+| `home-overview` | 0.13.0 | `ade-ui/tests/all/home_overview.rs::the_overview_says_what_the_sessions_of_home_stand_at` |
 | `home-answer` | 0.4.0 | `ade-ui/src/home/tests/allow.rs::a_number_answers_a_question_that_has_stood_and_only_once` |
 | `home-grant` | 0.6.1 | `ade-ui/src/home/wants.rs::only_a_whole_command_that_can_be_undone_is_granted_on_home` |
 | `home-rows` | 0.6.0 | `ade-ui/src/home/tests/stands.rs::a_row_of_who_works_tells_the_step_and_what_is_left` |
@@ -286,7 +288,7 @@ Code: `ade-ui/src/session`, `ade-core/src/timeline`, `ade-core/src/deeds`, `ade-
 | - | - | - |
 | `chat-text` | 0.1.0 | `ade-ui/tests/all/said.rs::agent_text_with_markdown_takes_its_place_in_the_timeline` |
 | `chat-steps` | 0.1.0 | `ade-ui/tests/all/window.rs::a_tool_row_expands_inline_and_collapses_again` |
-| `chat-line` | 0.4.0 | `ade-ui/tests/all/motion.rs::a_working_agent_breathes_until_motion_is_reduced` |
+| `chat-line` | 0.4.0 | `ade-ui/tests/all/motion.rs::a_working_agent_breathes_in_its_session_until_motion_is_reduced` |
 | `chat-helpers` | 0.2.0 | `ade-ui/tests/all/window_subagents.rs::a_click_unfolds_the_steps_and_the_report_of_one_subagent` |
 | `chat-tasks` | 0.1.0 | `ade-bridge/tests/all/tasks.rs::created_and_completed_tasks_become_the_checklist` |
 | `chat-long` | 0.5.1 | `ade-ui/tests/all/pages.rs::a_long_chat_opens_with_its_end_and_the_rest_comes_with_scrolling` |

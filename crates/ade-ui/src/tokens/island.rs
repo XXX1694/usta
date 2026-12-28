@@ -4,6 +4,13 @@ pub const EDGE: Pixels = px(8.);
 pub const GAP: Pixels = px(8.);
 pub const GAP_TIGHT: Pixels = px(4.);
 pub const TIGHT_UNDER: Pixels = px(1000.);
+pub const COLUMN_LEAST: Pixels = px(264.);
+pub const OVERVIEW: Pixels = px(400.);
+pub const OVERVIEW_LEAST: Pixels = px(320.);
+pub const DRAWN_FROM: Pixels = px(1424.);
+pub const THREE_FROM: Pixels = px(984.);
+pub const SHARES: [f32; 3] = [372., 324., 304.];
+pub const PAD: Pixels = px(12.);
 pub const OVER_SHADOW: Pixels = px(20.);
 pub const OVER_DROP: Pixels = px(8.);
 

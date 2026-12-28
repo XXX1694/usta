@@ -68,6 +68,10 @@ impl Entry {
         }
     }
 
+    pub(super) fn fell_meanwhile(&self) -> bool {
+        self.section == HomeKey::Away && self.line.sign == Sign::Failed
+    }
+
     pub(super) fn waits_to_be_sent(&self) -> bool {
         let is_said = self.line.proof.as_deref() == Some(say::home::not_sent());
         self.line.sign == Sign::Ready && is_said

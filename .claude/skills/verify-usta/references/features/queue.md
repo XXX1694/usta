@@ -19,7 +19,7 @@ Tasks that run without the person, two at a time, each in a worktree of its own,
 
 ## How to get to it (user POV)
 
-- `cmd-shift-n`, `Session` > `New task`, `Add a task` under the queue on Home, the queue cell of the bar.
+- `cmd-shift-n`, `Session` > `New task`, `Add a task` under the queue on Home, in the lane `Ready`, the queue cell of the bar.
 - The dots of the queue on Home hold `Tasks at once` and `Keep back of my plan`.
 
 ## Driving it with the driver

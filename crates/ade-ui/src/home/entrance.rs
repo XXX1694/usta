@@ -102,11 +102,11 @@ impl Pace {
 
     pub(super) fn step(&mut self, item: &Item) -> Step {
         let begins = match item {
-            Item::NightTop(_) | Item::Heading(HomeKey::Away) => {
+            Item::NightTop(_) | Item::Heading(HomeKey::Away, _) => {
                 self.news = Some(1);
                 true
             }
-            Item::Heading(_) | Item::QueueTop(_) => {
+            Item::Heading(..) | Item::QueueTop(_) => {
                 self.news = None;
                 true
             }
@@ -153,10 +153,10 @@ mod tests {
         let mut pace = Pace::new(false);
         let mut first = |item: &Item| pace.step(item).first;
         assert_eq!(first(&Item::AddTask), Some(1));
-        assert_eq!(first(&Item::Heading(HomeKey::Working)), Some(2));
+        assert_eq!(first(&Item::Heading(HomeKey::Working, 0)), Some(2));
         assert_eq!(first(&Item::AddTask), Some(2));
-        assert_eq!(first(&Item::Heading(HomeKey::Review)), Some(3));
-        assert_eq!(first(&Item::Heading(HomeKey::Idle)), Some(3));
+        assert_eq!(first(&Item::Heading(HomeKey::Review, 0)), Some(3));
+        assert_eq!(first(&Item::Heading(HomeKey::Idle, 0)), Some(3));
     }
 
     #[test]
@@ -164,10 +164,10 @@ mod tests {
         let mut pace = Pace::new(false);
         let mut back = |item: &Item| pace.step(item).back;
         assert_eq!(back(&Item::AddTask), None);
-        assert_eq!(back(&Item::Heading(HomeKey::Away)), Some(1));
+        assert_eq!(back(&Item::Heading(HomeKey::Away, 0)), Some(1));
         let rows: Vec<_> = (0..7).map(|_| back(&Item::AddTask)).collect();
         let steps = [2, 3, 4, 5, 6, 6, 6].map(Some);
         assert_eq!(rows, steps);
-        assert_eq!(back(&Item::Heading(HomeKey::Working)), None);
+        assert_eq!(back(&Item::Heading(HomeKey::Working, 0)), None);
     }
 }
