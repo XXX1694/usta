@@ -19,27 +19,9 @@ use crate::tokens::size as sizes;
 use crate::widgets::inline_icon;
 use crate::{fill, ids};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Stands {
-    #[default]
-    Elsewhere,
-    Waiting,
-    Ready,
-}
-
-impl Stands {
-    fn of(sign: Sign, agent: AgentKind) -> Self {
-        match sign {
-            Sign::NeedsYou => Self::Waiting,
-            Sign::Ready if agent != AgentKind::Shell => Self::Ready,
-            _ => Self::Elsewhere,
-        }
-    }
-}
-
 #[derive(Clone, Copy, Default)]
 struct Turned {
-    stands: Stands,
+    waits: bool,
     since: Option<Instant>,
 }
 
@@ -49,19 +31,41 @@ struct Known(RefCell<HashMap<SessionId, Turned>>);
 impl Global for Known {}
 
 impl Known {
-    fn sees(&self, session: SessionId, stands: Stands, now: Instant) -> Option<Instant> {
+    fn sees(&self, session: SessionId, waits: bool, now: Instant) -> Option<Instant> {
         let mut all = self.0.borrow_mut();
-        let first = Turned {
-            stands,
-            since: None,
-        };
+        let first = Turned { waits, since: None };
         let turned = all.entry(session).or_insert(first);
-        if turned.stands != stands {
-            let since = (stands != Stands::Elsewhere).then_some(now);
-            *turned = Turned { stands, since };
+        if turned.waits != waits {
+            let since = waits.then_some(now);
+            *turned = Turned { waits, since };
         }
         turned.since
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct InSight {
+    is_ready: bool,
+    since: Option<Instant>,
+}
+
+impl InSight {
+    fn found(is_ready: bool) -> Self {
+        let since = None;
+        Self { is_ready, since }
+    }
+
+    fn sees(&mut self, is_ready: bool, now: Instant) -> Option<Instant> {
+        if self.is_ready != is_ready {
+            let since = is_ready.then_some(now);
+            *self = Self { is_ready, since };
+        }
+        self.since
+    }
+}
+
+fn is_ready(sign: Sign, agent: AgentKind) -> bool {
+    sign == Sign::Ready && agent != AgentKind::Shell
 }
 
 #[derive(IntoElement)]
@@ -100,16 +104,20 @@ fn coming(share: f32, ink: Hsla) -> Stateful<Div> {
 
 impl RenderOnce for Flag {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let stands = Stands::of(self.sign, self.agent);
+        let waits = self.sign == Sign::NeedsYou;
+        let is_ready = is_ready(self.sign, self.agent);
         let at = now(cx);
         if !cx.has_global::<Known>() {
             cx.set_global(Known::default());
         }
-        let since = cx.global::<Known>().sees(self.session, stands, at);
+        let waited = cx.global::<Known>().sees(self.session, waits, at);
+        let seen = window.use_keyed_state(ids::SIGN_SEEN, cx, |_, _| InSight::found(is_ready));
+        let came = seen.update(cx, |seen, _| seen.sees(is_ready, at));
+        let since = if waits { waited } else { came };
         let share = progress(true, since, TURN, window, cx);
-        match (stands, share < 1.0) {
-            (Stands::Waiting, true) => closing(share, fill::waiting(cx)).into_any_element(),
-            (Stands::Ready, true) => coming(share, cx.theme().foreground)
+        match (waits, is_ready, share < 1.0) {
+            (true, _, true) => closing(share, fill::waiting(cx)).into_any_element(),
+            (_, true, true) => coming(share, cx.theme().foreground)
                 .test_support()
                 .into_any_element(),
             _ => sign(self.agent, self.sign, self.lit, cx),
@@ -129,34 +137,31 @@ mod tests {
         let (known, session) = (Known::default(), SessionId::new());
         let start = Instant::now();
         let at = |millis| start + Duration::from_millis(millis);
-        let (works, waits) = (Stands::Elsewhere, Stands::Waiting);
-        assert_eq!(known.sees(session, works, at(0)), None);
-        assert_eq!(known.sees(session, waits, at(10)), Some(at(10)));
-        assert_eq!(known.sees(session, waits, at(500)), Some(at(10)));
-        assert_eq!(known.sees(session, works, at(600)), None);
-        assert_eq!(known.sees(SessionId::new(), waits, at(600)), None);
+        assert_eq!(known.sees(session, false, at(0)), None);
+        assert_eq!(known.sees(session, true, at(10)), Some(at(10)));
+        assert_eq!(known.sees(session, true, at(500)), Some(at(10)));
+        assert_eq!(known.sees(session, false, at(600)), None);
+        assert_eq!(known.sees(SessionId::new(), true, at(600)), None);
     }
 
     #[test]
-    fn a_turn_that_ends_brings_its_tick_and_one_found_ready_does_not() {
-        let (known, session) = (Known::default(), SessionId::new());
+    fn only_a_turn_that_ended_in_sight_brings_its_tick_and_once() {
         let start = Instant::now();
         let at = |millis| start + Duration::from_millis(millis);
+        let mut watched = InSight::found(false);
+        assert_eq!(watched.sees(false, at(0)), None);
+        assert_eq!(watched.sees(true, at(40)), Some(at(40)));
+        assert_eq!(watched.sees(true, at(900)), Some(at(40)), "once");
+        assert_eq!(watched.sees(false, at(950)), None, "at work again");
+        let mut found = InSight::found(true);
+        assert_eq!(found.sees(true, at(40)), None, "it was ready already");
         let claude = AgentKind::Claude;
-        let works = Stands::of(Sign::Works(ade_core::Toil::Writes), claude);
-        let ready = Stands::of(Sign::Ready, claude);
-        assert_eq!(known.sees(session, works, at(0)), None);
-        assert_eq!(known.sees(session, ready, at(40)), Some(at(40)));
-        assert_eq!(known.sees(session, ready, at(900)), Some(at(40)), "once");
-        let found = SessionId::new();
-        assert_eq!(
-            known.sees(found, ready, at(40)),
-            None,
-            "it was ready already"
+        assert!(is_ready(Sign::Ready, claude));
+        assert!(
+            !is_ready(Sign::Ready, AgentKind::Shell),
+            "a shell has its own"
         );
-        let shell = Stands::of(Sign::Ready, AgentKind::Shell);
-        assert_eq!(shell, Stands::Elsewhere, "a shell keeps its own sign");
-        assert_eq!(Stands::of(Sign::Answered, claude), Stands::Elsewhere);
+        assert!(!is_ready(Sign::Answered, claude));
     }
 
     #[test]
