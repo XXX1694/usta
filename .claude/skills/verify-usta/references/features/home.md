@@ -1,16 +1,18 @@
 # Home
 
-The first page of every morning: one sentence says who needs the person, below it stands every session of every project in the order of attention.
+The first page of every morning: one sentence says who needs the person, and every session of every project is an island in a lane of its state: `Needs you`, `Working`, `Ready`.
 
 ## Sub-features
 
-- `home-sentence`: one sentence: who needs you, who works, what is ready.
-- `home-answer`: the question that waits longest stands large on an island of its own, with the sign of its session, the pill `Waits` with how long, on a warm sheet (`look-warm`); a digit or a click answers it. Every other session that waits is a warm island of its own. An answer that ended with a question stands there by its last line as it was written, without the marks of bold and of code and with hidden signs spelled out, and with `Answer` that opens the chat. When that line cannot be told whole (an item of a list, a lone `*`, more than 240 letters) the card says `Asks you`, as the list always does.
+- `home-sentence`: one sentence: who needs you, who works, what is ready. It opens the overview island, or stands on an island above the lanes where the overview is not there.
+- `home-lanes`: three lanes side by side, each under a capsule with its name and how many it holds. A window that gives Home less room lets the overview go first, then lays two lanes with `Ready` under `Working`, then one. Left and right go from lane to lane.
+- `home-overview`: an island at the right of a wide window: the sentence, the branches of the sessions each with what it stands at, the last check of every session, the limits of the plan with what these sessions cost, and how many tasks the queue holds. `cmd-j` puts it away, and calls it over the lanes where it has no room; `esc` sends it back.
+- `home-answer`: the question that waits longest stands open at the top of `Needs you` on an island of its own, with the sign of its session, the pill `Waits` with how long, on a warm sheet (`look-warm`); a digit or a click answers it. Every other session that waits is a warm island under it, and a click opens its question in place of the first. An answer that ended with a question stands there by its last line as it was written, without the marks of bold and of code and with hidden signs spelled out, and with `Answer` that opens the chat. When that line cannot be told whole (an item of a list, a lone `*`, more than 240 letters) the card says `Asks you`, as the list always does.
 - `home-grant`: allows or denies a command that is seen whole and can be undone.
-- `home-rows`: a row begins with the sign of its session, has the mark of its state after the name and says the step, what is left, the size of the change and the time; when a step changes, the beginning it keeps stands, the end that changed leaves upwards and only then the new end comes from below.
+- `home-rows`: every session is an island: the sign of its session, its project, the mark and the pill of its state, its name, the step, what is left of the steps or its line of work, the size of the change, the time and its one next act; when a step changes, the beginning it keeps stands, the end that changed leaves upwards and only then the new end comes from below. A lane shows four islands of a section and folds the rest under `N more`.
 - `home-review`: `Review` opens a ready session with its changes.
 - `home-send`: checked work in a branch the server does not have is named in the sentence, and `Push` on its row opens the session with its changes and asks at once where it sends (`Push to GitHub?`); nothing is sent before that answer.
-- `home-away`: after ten minutes away a section says what happened meanwhile.
+- `home-away`: after ten minutes away a section under `Ready` says what happened meanwhile.
 - `home-repair`: a project that cannot be reached shows `Repair`.
 - `home-sent-nowhere`: names commits of the main branch that are only on this Mac.
 
@@ -35,7 +37,9 @@ Steps:
 ## Gotchas
 
 - A digit answers a question and never allows a command. That is meant.
-- A row answers the press itself, on a brighter ground, and lets go when the button is let go, on the row or elsewhere. A button inside a row presses only itself, and a row that opens nothing does not answer.
+- An island answers the press itself, on a brighter plate, and lets go when the button is let go, on the island or elsewhere. A button inside an island presses only itself, and a line that opens nothing does not answer.
+- Beside the sidebar Home has less room: a window of 1440 keeps the overview at 320, a narrower one has two lanes. `cmd-b` gives the room back.
+- What the overview does not say: checks of earlier days and the spend of a week by project. The window holds neither; Settings → Usage reads the spend.
 - A command with `$(…)`, backquotes or `<<` has no `Allow` on Home, it is read in the chat.
 - In a new project Home shows the first three tasks instead of lists, see [first-start](first-start.md).
-- A row that leaves a section folds away over a few frames of the script's clock, with the words it had when it left (read in `sidebar/room.rs`, not driven). Put a `wait 400` between the change and the picture before judging `Working`.
+- An island that leaves a lane folds away over a few frames of the script's clock, with the words it had when it left (read in `sidebar/room.rs`, not driven). Put a `wait 400` between the change and the picture before judging `Working`.

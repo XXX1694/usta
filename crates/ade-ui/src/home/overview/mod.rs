@@ -1,0 +1,225 @@
+mod branches;
+
+use ade_core::{GateStatus, PlanUsage, time};
+use ade_words as say;
+use chrono::{DateTime, Utc};
+use gpui_kit::base::TestTextExt as _;
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{
+    AnyElement, App, Div, Entity, Hsla, Pixels, Role, SharedString, TestSupportExt, div, relative,
+};
+
+use self::branches::Branches;
+use super::Entry;
+use crate::cockpit::Cockpit;
+use crate::look::Material;
+use crate::queue::morning::written;
+use crate::tokens::{Type, home, island, space};
+use crate::widgets::section_label;
+use crate::{fill, ids, surface};
+
+const WHOLE: f32 = 100.;
+const LEAST_TOLD: f64 = 0.01;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Check {
+    Passed,
+    Failed,
+    Runs,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Overview {
+    branches: Branches,
+    checks: Vec<Check>,
+    limits: Vec<(SharedString, u8)>,
+    spent: Option<SharedString>,
+    queued: usize,
+}
+
+fn used(percent: Option<u8>, resets: Option<DateTime<Utc>>, now: DateTime<Utc>) -> Option<u8> {
+    let is_past = resets.is_some_and(|at| at <= now);
+    percent.map(|percent| if is_past { 0 } else { percent.min(100) })
+}
+
+fn limits(plan: Option<PlanUsage>, now: DateTime<Utc>) -> Vec<(SharedString, u8)> {
+    let Some(plan) = plan else {
+        return Vec::new();
+    };
+    let five = used(plan.five_hour_percent, plan.five_hour_resets_at, now);
+    let week = used(plan.weekly_percent, plan.weekly_resets_at, now);
+    let five = five.map(|used| (say::bar::five_hours(used).into(), used));
+    let week = week.map(|used| (say::bar::week(used).into(), used));
+    five.into_iter().chain(week).collect()
+}
+
+impl Overview {
+    pub(super) fn of(entries: &[Entry], queued: usize, cockpit: &Cockpit) -> Self {
+        let checks = entries.iter().filter_map(|entry| {
+            Some(match entry.session.gate_status {
+                GateStatus::NotRun => return None,
+                GateStatus::Running => Check::Runs,
+                GateStatus::Passed => Check::Passed,
+                GateStatus::Failed => Check::Failed,
+            })
+        });
+        let spent = entries
+            .iter()
+            .filter_map(|entry| entry.session.spent.as_ref());
+        let spent: f64 = spent.map(|spent| spent.dollars).sum();
+        let spent = (spent >= LEAST_TOLD).then(|| say::home::spent_by_these(written(spent)));
+        Self {
+            branches: Branches::of(entries, cockpit),
+            checks: checks.collect(),
+            limits: limits(cockpit.state().plan(), time::now()),
+            spent: spent.map(SharedString::from),
+            queued,
+        }
+    }
+
+    fn checks(&self, cx: &App) -> Option<AnyElement> {
+        if self.checks.is_empty() {
+            return None;
+        }
+        let theme = cx.theme();
+        let passed = self.checks.iter().filter(|check| **check == Check::Passed);
+        let told = say::home::checks_told(passed.count(), self.checks.len());
+        let told = SharedString::from(told);
+        let bars = self.checks.iter().map(|check| {
+            let ink = match check {
+                Check::Passed => theme.success,
+                Check::Failed => theme.danger,
+                Check::Runs => fill::idle(cx),
+            };
+            div().flex_1().h_full().rounded_full().bg(ink)
+        });
+        let head = h_flex()
+            .w_full()
+            .gap(space::S2)
+            .child(section_label(say::home::checks(), cx))
+            .child(
+                div()
+                    .type_meta()
+                    .tabular()
+                    .text_color(theme.muted_foreground)
+                    .child(told.clone())
+                    .test_text(told.clone()),
+            );
+        let strip = h_flex()
+            .w_full()
+            .h(home::CHECK_HIGH)
+            .gap(home::CHECK_GAP)
+            .children(bars);
+        let checks = v_flex()
+            .id(ids::HOME_CHECKS)
+            .role(Role::Status)
+            .aria_label(told)
+            .w_full()
+            .gap(space::S2)
+            .child(head)
+            .child(strip);
+        Some(checks.test_support().into_any_element())
+    }
+
+    fn limit((told, used): &(SharedString, u8), cx: &App) -> Div {
+        let theme = cx.theme();
+        let part = f32::from(*used) / WHOLE;
+        let share = relative(part);
+        let ink: Hsla = theme.muted_foreground;
+        let bar = div()
+            .flex_1()
+            .h(home::USED_LINE)
+            .rounded_full()
+            .bg(theme.border)
+            .child(div().h_full().rounded_full().w(share).bg(ink));
+        h_flex()
+            .w_full()
+            .gap(space::S3)
+            .child(
+                div()
+                    .flex_none()
+                    .w(home::LIMIT)
+                    .type_meta()
+                    .tabular()
+                    .text_color(theme.foreground)
+                    .child(told.clone())
+                    .test_text(told.clone()),
+            )
+            .child(bar)
+    }
+
+    fn spend(&self, cx: &App) -> Option<AnyElement> {
+        if self.limits.is_empty() && self.spent.is_none() {
+            return None;
+        }
+        let spent = self.spent.clone().map(|spent| {
+            div()
+                .type_meta()
+                .tabular()
+                .text_color(cx.theme().muted_foreground)
+                .child(spent.clone())
+                .test_text(spent)
+        });
+        let spend = v_flex()
+            .id(ids::HOME_SPEND)
+            .w_full()
+            .gap(space::S2)
+            .child(section_label(say::home::spend(), cx))
+            .children(self.limits.iter().map(|limit| Self::limit(limit, cx)))
+            .children(spent);
+        Some(spend.test_support().into_any_element())
+    }
+
+    fn queue(&self, cx: &App) -> Option<AnyElement> {
+        if self.queued == 0 {
+            return None;
+        }
+        let told = SharedString::from(say::queue::in_the_queue(self.queued));
+        let line = div()
+            .id(ids::HOME_QUEUED)
+            .w_full()
+            .type_meta()
+            .text_color(cx.theme().muted_foreground)
+            .child(told.clone())
+            .test_text(told);
+        Some(line.test_support().into_any_element())
+    }
+
+    pub(super) fn drawn(
+        &self,
+        sentence: Option<AnyElement>,
+        width: Pixels,
+        material: Material,
+        cx: &App,
+    ) -> AnyElement {
+        surface::island(material, cx)
+            .id(ids::HOME_OVERVIEW)
+            .role(Role::Group)
+            .aria_label(say::home::overview())
+            .flex_none()
+            .w(width)
+            .h_full()
+            .overflow_y_scroll()
+            .p(home::OVERVIEW_PAD)
+            .flex()
+            .flex_col()
+            .gap(space::S6)
+            .children(sentence)
+            .children(self.branches.drawn(width >= island::OVERVIEW, cx))
+            .children(self.checks(cx))
+            .children(self.spend(cx))
+            .children(self.queue(cx))
+            .test_support()
+            .into_any_element()
+    }
+}
+
+pub(super) fn of(
+    cockpit: &Entity<Cockpit>,
+    entries: &[Entry],
+    queued: usize,
+    cx: &App,
+) -> Overview {
+    Overview::of(entries, queued, cockpit.read(cx))
+}

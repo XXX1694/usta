@@ -13,10 +13,11 @@ use gpui_kit::{
 
 use super::keys::{Keys, Spot};
 use super::leaf::{Columns, Leaf};
-use super::line::{line_frame, sign};
+use super::line::{on_a_sheet, part_frame, sign};
 use crate::cockpit::{Both, Cockpit, Collides, Collision};
 use crate::format::split_path;
 use crate::names::{Script, short_title};
+use crate::surface::Joint;
 use crate::tokens::{Type, face, home, press, sheet, size, space, width};
 use crate::widgets::inline_icon;
 use crate::words::Words as _;
@@ -26,6 +27,7 @@ const FILES_AT_ONCE: usize = 6;
 const SHORTEST_NAME: usize = 10;
 const LONGEST_NAME: usize = 28;
 const LONGEST_FILE: usize = 26;
+const MOST_LINES: usize = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Part {
@@ -38,7 +40,7 @@ pub(super) enum Part {
 #[derive(Clone)]
 struct Told {
     words: SharedString,
-    takes_two: bool,
+    lines: usize,
 }
 
 #[derive(Clone)]
@@ -82,16 +84,23 @@ fn sentence(
     if Script::words(face::BODY.px()).reaches(&whole, window, cx) <= room {
         return Some(Told {
             words: whole.into(),
-            takes_two: false,
+            lines: 1,
         });
     }
-    let letters = (room / width::LETTER.px()) as usize * 2;
+    let in_a_line = (room / width::LETTER.px()) as usize;
     let bare = said(collision, cockpit, columns.leaf, 0)?;
-    let named = letters.saturating_sub(bare.chars().count()) / 2;
-    let named = named.clamp(SHORTEST_NAME, LONGEST_NAME);
+    let cut_for = |lines: usize| {
+        let named = (in_a_line * lines).saturating_sub(bare.chars().count()) / 2;
+        let named = named.clamp(SHORTEST_NAME, LONGEST_NAME);
+        said(collision, cockpit, columns.leaf, named)
+    };
+    let lines = match cut_for(2)? == whole {
+        true => 2,
+        false => MOST_LINES,
+    };
     Some(Told {
-        words: said(collision, cockpit, columns.leaf, named)?.into(),
-        takes_two: true,
+        words: cut_for(lines)?.into(),
+        lines,
     })
 }
 
@@ -172,10 +181,22 @@ impl Piece {
         matches!(self.what, What::Line(..)).then(|| Spot::Collision(self.both()))
     }
 
+    pub(super) fn joint(&self) -> Joint {
+        match &self.what {
+            What::Line(_, true) => Joint::Top,
+            What::Line(_, false) => Joint::Alone,
+            What::File(..) | What::MoreFiles(_) => Joint::Middle,
+            What::Acts => Joint::Bottom,
+        }
+    }
+
     pub(super) fn room(&self) -> Pixels {
         match &self.what {
-            What::Line(told, _) if told.takes_two => size::ROW_TWO.px(),
-            What::Line(..) => size::ROW_LG.px(),
+            What::Line(told, _) => match told.lines {
+                1 => size::ROW_LG.px(),
+                2 => size::ROW_TWO.px(),
+                _ => size::ROW_TWO.px() + size::BODY_LINE.px(),
+            },
             What::File(..) | What::MoreFiles(_) => size::ROW_SM.px(),
             What::Acts => size::ROW_XL.px(),
         }
@@ -190,12 +211,12 @@ impl Piece {
     ) -> AnyElement {
         match &self.what {
             What::Line(told, is_open) => self.line(told, *is_open, keys, window, cx),
-            What::File(_, met) => self.file(met, cx),
-            What::MoreFiles(rest) => self
-                .inside(cx)
-                .child(say::home::more(*rest))
-                .into_any_element(),
-            What::Acts => self.acts(cockpit, keys, cx),
+            What::File(_, met) => self.sheeted(self.file(met, cx), cx),
+            What::MoreFiles(rest) => {
+                let more = self.inside(cx).child(say::home::more(*rest));
+                self.sheeted(more.into_any_element(), cx)
+            }
+            What::Acts => self.sheeted(self.acts(cockpit, keys, cx), cx),
         }
     }
 
@@ -224,13 +245,13 @@ impl Piece {
             true => IconName::ChevronDown,
             false => IconName::ChevronRight,
         };
-        let takes_two = told.takes_two;
+        let lines = told.lines;
         let told = told.words.clone();
         let words = div()
             .min_w_0()
-            .map(|words| match takes_two {
-                true => words.line_clamp(2),
-                false => words.truncate(),
+            .map(|words| match lines {
+                1 => words.truncate(),
+                lines => words.line_clamp(lines),
             })
             .child(told.clone())
             .test_text(told.clone());
@@ -253,9 +274,13 @@ impl Piece {
             .test_support()
             .map(|row| keys.stop(spot, row, cx));
         let frame = ids::collision_line(both);
-        line_frame(frame, self.room(), keys, spot, window, cx)
+        part_frame(frame, self.joint(), self.room(), keys, spot, window, cx)
             .child(row)
             .into_any_element()
+    }
+
+    fn sheeted(&self, inside: AnyElement, cx: &App) -> AnyElement {
+        on_a_sheet(self.joint(), inside, cx).into_any_element()
     }
 
     fn inside(&self, cx: &App) -> Div {

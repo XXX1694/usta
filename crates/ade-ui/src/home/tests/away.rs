@@ -80,14 +80,18 @@ fn what_ended_while_nobody_looked_stands_apart_until_it_is_seen(cx: &mut TestApp
     assert!(desk.sees(away.clone()));
     assert!(desk.sees(ids::HOME_AWAY_MORE));
     let order = [
+        desk.top_of(ids::home_section("review")),
+        desk.top_of(ids::home_card(before.id)),
         desk.top_of(away.clone()),
         desk.top_of(ids::home_card(failed.id)),
         desk.top_of(ids::home_card(ready.id)),
-        desk.top_of(ids::home_section("working")),
-        desk.top_of(ids::home_section("review")),
-        desk.top_of(ids::home_card(before.id)),
     ];
-    assert!(order.is_sorted(), "{order:?}");
+    assert!(
+        order.is_sorted(),
+        "what ended meanwhile follows under Ready: {order:?}"
+    );
+    let heads = ["working", "review"].map(|lane| desk.top_of(ids::home_section(lane)));
+    assert_eq!(heads[0], heads[1], "the lanes stand side by side");
     assert!(desk.sees(ids::home_review(ready.id)));
     assert!(desk.sees(ids::home_answer(failed.id)));
     let sentence = desk.sentence();

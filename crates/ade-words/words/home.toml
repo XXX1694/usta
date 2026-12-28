@@ -252,3 +252,34 @@ ru = "Ждёт"
 with = ["age"]
 en = "Waits {age}"
 ru = "Ждёт {age}"
+
+[overview]
+en = "Overview"
+ru = "Обзор"
+
+[branches]
+en = "Branches"
+ru = "Ветки"
+
+[branches_into]
+with = ["base"]
+en = "Branches into {base}"
+ru = "Ветки в {base}"
+
+[checks]
+en = "Checks"
+ru = "Проверки"
+
+[checks_told]
+with = ["passed", "all"]
+en = "{passed} of {all} passed"
+ru = "прошло {passed} из {all}"
+
+[spend]
+en = "Spend"
+ru = "Расход"
+
+[spent_by_these]
+with = ["dollars"]
+en = "≈ ${dollars} by these sessions"
+ru = "≈ ${dollars} на эти сессии"

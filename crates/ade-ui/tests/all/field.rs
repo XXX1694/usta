@@ -2,8 +2,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::support::wakeups::{pass, watch};
-use crate::support::{feed, frame, open, project, session};
-use ade_core::{AgentStatus, BusEvent, TaskSession};
+use crate::support::{cockpit, feed, frame, open, open_session, project, session, trace};
+use ade_core::{AgentStatus, BusEvent, TaskSession, TraceKind};
 use ade_ui::craft::{VERBS, clock, verb};
 use ade_ui::field::{Side, row, whole_lines};
 use ade_ui::{Shell, ids, prefs};
@@ -18,6 +18,21 @@ const GUTTER: f32 = 288.;
 const DEPTH: f32 = 240.;
 const CELLS: usize = 30;
 const LINES: usize = 200;
+
+fn in_a_session(
+    status: AgentStatus,
+    cx: &mut TestAppContext,
+) -> (Entity<Shell>, &mut VisualTestContext) {
+    let (shell, cx) = open(cx, None);
+    let (busy, mut events) = harbor_with(status);
+    let asked = trace(&busy, TraceKind::Prompt, "Add the unlock").finished();
+    events.push(BusEvent::Trace(Arc::new(asked)));
+    feed(&shell, cx, events);
+    open_session(&shell, cx, busy.id);
+    cockpit(&shell, cx).update(cx, |cockpit, cx| cockpit.toggle_panel(cx));
+    frame(cx);
+    (shell, cx)
+}
 
 fn harbor_with(status: AgentStatus) -> (TaskSession, Vec<BusEvent>) {
     let harbor = project("harbor_app");
@@ -53,9 +68,7 @@ fn frames_over(ticks: usize, shell: &Entity<Shell>, cx: &mut VisualTestContext) 
 
 #[gpui_kit::test]
 fn the_background_answers_the_mouse_and_then_rests(cx: &mut TestAppContext) {
-    let (shell, cx) = open(cx, None);
-    let (_, events) = harbor_with(AgentStatus::Idle);
-    feed(&shell, cx, events);
+    let (shell, cx) = in_a_session(AgentStatus::Idle, cx);
     pass(SETTLE, cx);
 
     let wakeups = watch(&shell, cx);
@@ -74,9 +87,7 @@ fn the_background_answers_the_mouse_and_then_rests(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn with_reduced_motion_the_background_ignores_the_mouse(cx: &mut TestAppContext) {
-    let (shell, cx) = open(cx, None);
-    let (_, events) = harbor_with(AgentStatus::Idle);
-    feed(&shell, cx, events);
+    let (shell, cx) = in_a_session(AgentStatus::Idle, cx);
     cx.update(|_, cx| prefs::change(cx, |prefs| prefs.reduce_motion = Some(true)));
     frame(cx);
     pass(SETTLE, cx);
@@ -90,9 +101,7 @@ fn with_reduced_motion_the_background_ignores_the_mouse(cx: &mut TestAppContext)
 
 #[gpui_kit::test]
 fn embers_background_and_shimmer_share_one_clock(cx: &mut TestAppContext) {
-    let (shell, cx) = open(cx, None);
-    let (_, events) = harbor_with(AgentStatus::Working);
-    feed(&shell, cx, events);
+    let (shell, cx) = in_a_session(AgentStatus::Working, cx);
     pass(SETTLE, cx);
 
     let frames = frames_over(ONE_SECOND, &shell, cx);

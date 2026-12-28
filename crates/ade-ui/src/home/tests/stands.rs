@@ -108,7 +108,10 @@ fn work_that_claude_committed_itself_is_ready_and_has_nothing_to_look_at(cx: &mu
     desk.pass(RESTED);
     let title = done.title.clone();
     assert_eq!(desk.sections(), [(HomeKey::Review, title, false)]);
-    assert_eq!(desk.sentence(), "Nothing needs you. One ready.");
+    assert_eq!(
+        desk.sentence(),
+        "Nothing needs you. Count the total is ready."
+    );
     assert!(!desk.sees(ids::home_review(done.id)));
 }
 
@@ -168,7 +171,10 @@ fn of_three_talks_in_one_folder_only_the_one_that_edited_is_ready(cx: &mut TestA
             stands(HomeKey::Idle, 2, false),
         ]
     );
-    assert_eq!(desk.sentence(), "Nothing needs you. One ready.");
+    assert_eq!(
+        desk.sentence(),
+        "Nothing needs you. Count the total is ready."
+    );
     let can_look = sessions
         .each_ref()
         .map(|it| desk.sees(ids::home_review(it.id)));
@@ -300,7 +306,10 @@ fn a_change_with_a_step_left_is_ready_and_says_what_is_left(cx: &mut TestAppCont
             stands(HomeKey::Idle, &asked, false),
         ]
     );
-    assert_eq!(desk.sentence(), "Nothing needs you. One ready.");
+    assert_eq!(
+        desk.sentence(),
+        "Nothing needs you. Count the total is ready."
+    );
     assert_eq!(desk.row_words(left.id), "Count the total|1 step left");
     let answered = "What is a trip|Answered, 1 step left";
     assert_eq!(desk.row_words(asked.id), answered, "it changed nothing");
@@ -358,9 +367,15 @@ fn a_row_of_who_works_tells_the_step_and_what_is_left(cx: &mut TestAppContext) {
         })
     };
     let said = words(&mut desk);
-    assert!(said.starts_with("Uneven splits|The form"), "{said}");
+    assert!(
+        said.starts_with("harbor_app|Working|Uneven splits|The form"),
+        "{said}"
+    );
     assert!(said.contains("1/3"), "a number stands by the lines: {said}");
-    assert!(!said.contains("+99"), "{said}");
+    assert!(
+        said.contains("+99"),
+        "an island at work says its lines: {said}"
+    );
     assert!(said.contains("now"), "it began just now: {said}");
     let row = ids::session_menu("home", works.id);
     let name = desk.cx.update(|window, _| {

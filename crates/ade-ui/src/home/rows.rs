@@ -31,7 +31,7 @@ impl Rows {
         keys: &Keys,
         cx: &mut App,
     ) -> Lazy {
-        let (id, height, is_here) = (shown.id, height(shown.leaf), shown.hand.is_here);
+        let (id, height, is_here) = (shown.id, height(), shown.hand.is_here);
         let (row, is_the_same) = match self.0.get(&id) {
             Some(row) => (row.clone(), row.update(cx, |row, _| row.takes(shown))),
             None => {

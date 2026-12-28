@@ -43,6 +43,61 @@ pub fn beneath_what_waits(
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Joint {
+    Alone,
+    Top,
+    Middle,
+    Bottom,
+}
+
+impl Joint {
+    pub fn ends(self) -> bool {
+        matches!(self, Joint::Alone | Joint::Bottom)
+    }
+}
+
+pub fn beneath_an_island(joint: Joint, cx: &App) -> Div {
+    let glass = &cx.look().glass;
+    let sheet = div()
+        .absolute()
+        .inset_0()
+        .bg(glass.card)
+        .border_color(glass.hair);
+    match joint {
+        Joint::Alone => sheet.rounded(radius::XL).border_1(),
+        Joint::Top => sheet.rounded_t(radius::XL).border_x_1().border_t_1(),
+        Joint::Middle => sheet.border_x_1(),
+        Joint::Bottom => sheet.rounded_b(radius::XL).border_x_1().border_b_1(),
+    }
+}
+
+pub fn beneath_an_island_that_waits(
+    id: impl Into<ElementId>,
+    lined: bool,
+    cx: &App,
+) -> Stateful<Div> {
+    let beneath = beneath_what_waits(id, radius::XL, lined, cx);
+    match is_lit(cx) || lined {
+        true => beneath,
+        false => beneath.border_1().border_color(cx.look().glass.hair),
+    }
+}
+
+pub fn capsule(cx: &App) -> Div {
+    let glass = &cx.look().glass;
+    h_flex()
+        .flex_none()
+        .rounded_full()
+        .bg(glass.chrome)
+        .border_1()
+        .border_color(glass.hair)
+}
+
+pub fn bare(inside: impl IntoElement) -> Div {
+    div().relative().size_full().overflow_hidden().child(inside)
+}
+
 pub fn ground_of_what_waits(cx: &App) -> Hsla {
     let glass = &cx.look().glass;
     let sheet = match is_lit(cx) {
