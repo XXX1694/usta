@@ -6,12 +6,12 @@
 - `Remove…` in Settings and `Remove from Usta…` say before the answer what is not given back whole: how many files are written anew, how many cannot be changed, in how many projects the line in git stays. Two sentences for the decision, then one line for each of these, counted from the same steps that are then done. When no project holds a line of Usta, `Remove…` says so instead of doing nothing in silence.
 - Settings no longer say that a chat offers to put Usta's lines back and that chats stay empty without them. Usta writes them again when Claude Code is started in the project, and says so.
 - A new version that started is no longer taken away at your next quit, with the words that it did not start, when the folder of the update was full and it could not write that it had arrived: the mark of the exchange becomes the mark of the arrival. A new version is not put in place at all when it cannot be marked as new.
-- A `.claude/settings.local.json` or a `.git/info/exclude` that is a link is never written. Before, a link inside the project was replaced by a plain file.
+- A `.claude/settings.local.json` or a `.git/info/exclude` that is a link is never written. Before, a link inside the project was replaced by a plain file. The page of such a project says so in plain words: the file is a link, Usta does not write through it, the agents Usta starts are heard and a `claude` typed in a terminal there is not. A session starts as usual, the queue begins its tasks in the main folder, and nothing offers an install that could not work.
 - The README says that a new version is put in place at a quit, what adding a project writes, and what stays on disk after Usta is removed.
 
 ### New words, for a reader of Kazakh (Б-12)
 
-`settings`: `written_again` (in place of `chats_need_them`), `leaves` (shortened), `written_anew`, `stay_as_they_are`, `line_stays`, `nothing_to_take_out`, `lines_come_again`. `projects`: `its_sessions_and_their` (shortened), `files_stay`, `settings_come_back`, `settings_go`, `settings_written_anew`, `settings_stay_as_they_are`, `line_stays`.
+`settings`: `written_again` (in place of `chats_need_them`), `leaves` (shortened), `go`, `written_anew`, `stay_as_they_are`, `line_stays`, `nothing_to_take_out`, `lines_come_again`. `projects`: `its_sessions_and_their` (shortened), `files_stay`, `settings_come_back`, `settings_go`, `settings_written_anew`, `settings_stay_as_they_are`, `line_stays`. `fault`: `claude_settings_are_a_link`, `usta_writes_through_no_link`. `sidebar`: `settings_are_a_link`.
 
 ## Progress
 
@@ -67,10 +67,10 @@ The tests of the exchange in `ade-release` (`finish::an_old_copy_that_was_change
 ### Decisions taken alone
 
 - The record of what stood there before lies in the data folder, not in the project: nothing new appears in a repository.
-- A link in the place of the settings file or of the exclude file is refused, also when it leads to a file inside the project. Writing through it would put lines with a path of this Mac into a file that may be committed, and the line in git would not cover it. The agents Usta starts bring their hooks along anyway; only a `claude` typed in a terminal of such a project is not heard.
+- A link in the place of the settings file or of the exclude file is refused, also when it leads to a file inside the project. Writing through it would put lines with a path of this Mac into a file that may be committed, and the line in git would not cover it. The state has a ground of its own, `Ground::LinkedSettings`, which is quiet and does not keep Usta deaf: the agents Usta starts bring their hooks along, so a session and a task of the queue in the main folder go on. Only a `claude` typed in a terminal of such a project is not heard. When the file behind the link holds lines of an older Usta, the queue still does not begin there: those lines would speak a second time and Usta cannot take them out.
 - The line in `.git/info/exclude` of a project an earlier version was added to is left: it reads the same as a line a person would write, and taking a person's line away shows a file with keys to git.
 - A read-only settings file is still written through, as before; its rights and, on removal, its bytes come back. Refusing it would silence a typed `claude` in that project.
-- Writing the record is tried, not required: without it the removal does what it did before and says `Changes`.
+- Writing the record is tried, not required: without it the removal does what it did before and says `Changes`. Known: this is the one state from which a leave removes a file of the person, the one that held only `{}`; a file with more in it is written anew. No value is lost. It stands in the backlog.
 - That Usta writes its lines again at every start of Claude Code is two days old and deliberate (`super-final-hooks`). The words were made true, the behaviour was left.
 - A mark that cannot be written is told as `NoRights` with the folder of the update. On a full disk the advice in `why_no_rights` does not fit.
 - Nothing was added to the first screen: its heights are fixed and another branch works on its motion.
