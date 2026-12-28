@@ -10,6 +10,7 @@ use gpui_kit::{App, Entity, Subscription, VisualTestContext};
 const UNTIL_CARDS_REST: usize = 40;
 pub const UNTIL_IT_STANDS: usize = 28;
 const LONGEST_FADE: Duration = Duration::from_secs(5);
+const ONLY_A_HANG_TAKES: Duration = Duration::from_secs(120);
 pub const TICK: Duration = Duration::from_micros(16_667);
 
 type Heard = Rc<RefCell<Vec<Instant>>>;
@@ -75,6 +76,26 @@ pub fn live_for(time: Duration, cx: &mut VisualTestContext) {
             cx.update(|window, cx| window.simulate_next_frame(cx));
             cx.run_until_parked();
         }
+    }
+}
+
+pub fn live_until(
+    cx: &mut VisualTestContext,
+    what: &str,
+    mut missing: impl FnMut(&mut VisualTestContext) -> Option<String>,
+) {
+    let hangs = Instant::now() + ONLY_A_HANG_TAKES;
+    loop {
+        live_for(TICK, cx);
+        cx.update(|window, cx| window.render_frame(cx));
+        let Some(missing) = missing(cx) else {
+            return;
+        };
+        assert!(
+            Instant::now() < hangs,
+            "timed out waiting for {what}: {missing}"
+        );
+        std::thread::sleep(TICK);
     }
 }
 
