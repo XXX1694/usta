@@ -8,7 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, Pixels, TestSupportExt as _, Window, div};
 
 use crate::cockpit::{CenterView, Fit, Half as Side};
-use crate::look::Material;
+use crate::look::{ActiveLook as _, Material};
 use crate::motion::{Edge, now, turned_at};
 use crate::surface;
 use crate::theme::layout;
@@ -154,6 +154,15 @@ impl Slides {
         div().relative().size_full().child(stands)
     }
 
+    pub(super) fn leaves(columns: &[Moving; 2], cx: &App) -> Vec<Div> {
+        let [aside, beside] = columns;
+        let leaving = [
+            aside.leaves(Material::Chrome, cx),
+            beside.leaves(Material::Pane, cx),
+        ];
+        leaving.into_iter().flatten().collect()
+    }
+
     pub(super) fn dividers() -> ResizeHandleRenderer {
         Rc::new(|_, _, _| Some(div().into_any_element()))
     }
@@ -240,11 +249,11 @@ impl Moving {
         }))
     }
 
-    pub(super) fn leaves(&self, cx: &App) -> Option<Div> {
+    pub(super) fn leaves(&self, material: Material, cx: &App) -> Option<Div> {
         let is_gone = self.is_at_rest() || self.open;
         (!is_gone).then(|| {
             self.lined(self.width * self.edge.opened, cx)
-                .bg(cx.theme().background)
+                .bg(cx.look().glass.solid(material))
         })
     }
 

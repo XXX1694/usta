@@ -18,7 +18,7 @@ Code: `ade-ui/src/home/welcome`, `ade-ui/src/readiness`, `ade-ui/src/first_tasks
 | `start-company` | 0.2.0 | `ade-ui/tests/all/first_run.rs::who_signs_in_elsewhere_is_not_held_at_the_sign_in` |
 | `start-folder` | 0.2.0 | `ade-ui/tests/all/first_run.rs::a_folder_dropped_on_the_window_is_chosen` |
 | `start-trust` | 0.2.0 | `ade-ui/tests/all/starts.rs::a_question_about_trust_is_told_and_nothing_is_typed_into_it` |
-| `start-examples` | 0.2.0 | `ade-ui/tests/all/first_run.rs::an_example_lands_in_the_message_box_and_is_not_sent` |
+| `start-examples` | 0.2.0 | `ade-ui/tests/all/first_examples.rs::an_example_lands_in_the_message_box_and_is_not_sent` |
 | `start-home-asks` | 0.9.0 | `ade-ui/tests/all/first_day.rs::an_example_on_the_first_home_opens_a_new_session` |
 | `start-hints` | 0.7.0 | `ade-ui/tests/all/tips.rs::one_hint_at_a_time_and_each_only_once` |
 

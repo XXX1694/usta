@@ -6,7 +6,7 @@ use gpui_kit::{Action, App, Div, Role, Stateful, Window, div};
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::key_caps::first_keys;
-use crate::surface::list_row;
+use crate::surface::chrome_row;
 use crate::tokens::{Type, size};
 use crate::widgets::{ROW_GROUP, glyph};
 
@@ -19,7 +19,7 @@ pub(super) fn nav_row(
     cx: &mut App,
 ) -> Stateful<Div> {
     let bright = cx.theme().foreground;
-    list_row(id, selected, window, cx)
+    chrome_row(id, selected, |_, _| (), window, cx)
         .group(ROW_GROUP)
         .role(Role::Button)
         .aria_label(label)

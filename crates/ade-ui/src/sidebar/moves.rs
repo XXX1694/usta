@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use gpui_kit::component::{ActiveTheme, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Pixels, TestSupportExt, Window, div};
 
@@ -8,7 +8,7 @@ use super::lines::{Line, Place};
 use super::room::{Block, Placed as _};
 use super::stay::{Stay, Travel};
 use super::{Sidebar, ids};
-use crate::fill;
+use crate::look::{ActiveLook as _, Material};
 use crate::motion::{self, Reveal, opened};
 use crate::tokens::motion::{OPENS, WORDS_COME, WORDS_GO};
 use crate::tokens::{radius, size, space};
@@ -133,7 +133,7 @@ impl Sidebar {
         }
         let Spread { top, height } = self.plate.seen.filter(|_| !travels)?;
         let plate = stands_at(top, height).id(ids::SIDEBAR_PLATE);
-        let plate = plate.bg(fill::hover(cx)).test_support();
+        let plate = plate.bg(cx.look().glass.plate_lit).test_support();
         Some(plate.into_any_element())
     }
 
@@ -203,7 +203,7 @@ impl Sidebar {
             .travellers()
             .map(|(line, travel)| (line.clone(), *travel))
             .collect();
-        let ground = cx.theme().background;
+        let ground = cx.look().glass.solid(Material::Chrome);
         let travellers = travellers.into_iter().map(|(line, travel)| {
             window.request_animation_frame();
             let row = self.drawn(&line, window, cx);

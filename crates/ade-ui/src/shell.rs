@@ -347,7 +347,6 @@ impl Render for Shell {
             true => Side::Bottom,
             false => Side::Top,
         };
-        let [aside, beside] = &moving;
         let page = self.cockpit.read(cx).page_focus().clone();
         let center = v_flex()
             .relative()
@@ -365,7 +364,7 @@ impl Render for Shell {
                     .child(Slides::carry(&moving, center))
                     .children(landing),
             )
-            .children([aside.leaves(cx), beside.leaves(cx)].into_iter().flatten())
+            .children(Slides::leaves(&moving, cx))
             .children(toasts::layer(side, cx));
         v_flex()
             .relative()
@@ -380,6 +379,7 @@ impl Render for Shell {
             .on_file_drop_exit(cx.listener(|shell, _, _, cx| shell.carried_away(cx)))
             .on_drop(cx.listener(Self::dropped))
             .child(desk::ground(window, cx))
+            .child(column_head::window_edge())
             .child(hints::follow_the_pointer())
             .child(self.islands(lies, &moving, (fit, reads, widest), center, cx))
             .children(strip)

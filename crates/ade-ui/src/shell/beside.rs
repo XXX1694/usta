@@ -11,6 +11,7 @@ use crate::closed::Part;
 use crate::cockpit::Half;
 use crate::ids;
 use crate::kept::kept;
+use crate::look::Material;
 use crate::sidebar::CarriedSession;
 use crate::theme::layout;
 use crate::tokens::{beside as token, radius, space};
@@ -82,7 +83,7 @@ impl Shell {
         if !is_pair {
             return page
                 .child(chat)
-                .children(moving.leaves(cx))
+                .children(moving.leaves(Material::Pane, cx))
                 .into_any_element();
         }
         let place = |half: Half| {

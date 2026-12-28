@@ -37,13 +37,15 @@ pub struct Desk {
     pub behind: Behind,
     pub stop: Stop,
     pub eyes: Eyes,
+    pub full_screen: bool,
 }
 
 impl Global for Desk {}
 
 impl Desk {
     pub fn shows_through(self) -> bool {
-        self.behind != Behind::Nothing && self.stop != Stop::Off && !self.eyes.less_clear
+        let is_wanted = self.stop != Stop::Off && !self.eyes.less_clear;
+        self.behind != Behind::Nothing && is_wanted && !self.full_screen
     }
 
     pub fn is_clear(self) -> bool {
@@ -52,6 +54,10 @@ impl Desk {
 
     fn is_glass_in(self, window: &Window) -> bool {
         self.shows_through() && !window.is_fullscreen()
+    }
+
+    fn is_blurred(self) -> bool {
+        self.behind == Behind::Blurred && self.shows_through()
     }
 }
 
@@ -132,9 +138,10 @@ pub fn keep<V: 'static>(window: &mut Window, cx: &mut Context<V>) -> Kept {
     }
 }
 
-fn settle(shown: &Cell<Option<bool>>, window: &Window, cx: &App) {
-    let desk = of(cx);
-    let is_blurred = desk.behind == Behind::Blurred && desk.is_glass_in(window);
+fn settle(shown: &Cell<Option<bool>>, window: &Window, cx: &mut App) {
+    let full_screen = window.is_fullscreen();
+    change(cx, |desk| desk.full_screen = full_screen);
+    let is_blurred = of(cx).is_blurred();
     if shown.replace(Some(is_blurred)) == Some(is_blurred) {
         return;
     }
@@ -194,5 +201,11 @@ mod tests {
             ..Desk::default()
         };
         assert!(shown.shows_through() && shown.is_clear());
+        let whole_screen = Desk {
+            full_screen: true,
+            ..glass
+        };
+        assert!(!whole_screen.shows_through() && !whole_screen.is_blurred());
+        assert!(glass.is_blurred() && !shown.is_blurred());
     }
 }

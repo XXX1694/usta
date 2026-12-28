@@ -2,13 +2,16 @@ use ade_core::Glass;
 use ade_ui::desk::{self, Behind, StandIn};
 use ade_ui::look::{self, ActiveLook as _};
 use ade_ui::{Shell, ids, prefs};
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
-    Background, Bounds, Entity, Hsla, Pixels, Point, TestAppContext, VisualTestContext, point, px,
-    size, white,
+    Background, Bounds, Entity, Hsla, Modifiers, MouseButton, Pixels, Point, ScrollDelta,
+    TestAppContext, VisualTestContext, point, px, size, white,
 };
 
+use crate::support::board::{label, says};
 use crate::support::pointer::{bounds, ground_on_top};
+use crate::support::settings::click;
 use crate::support::wakeups::{nudge, pass};
 use crate::support::{cockpit, feed, frame, open, open_session, world};
 
@@ -17,6 +20,9 @@ const GAP: f32 = 8.;
 const GAP_TIGHT: f32 = 4.;
 const UNTIL_IT_RESTS: usize = 90;
 const AT_REST: usize = 120;
+const FAR: usize = 40;
+const STEP: f32 = 240.;
+const BELOW: f32 = 160.;
 
 fn session(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
     let (shell, cx) = open(cx, None);
@@ -161,13 +167,128 @@ fn reduce_transparency_and_more_contrast_are_followed(cx: &mut TestAppContext) {
     );
 }
 
+fn glass_row_comes_in_sight(cx: &mut VisualTestContext) {
+    for _ in 0..FAR {
+        let is_in_sight = cx.update(|window, _| {
+            let row = window.find(ids::SETTINGS_GLASS).bounds();
+            row.bottom() + px(BELOW) < window.viewport_size().height
+        });
+        if is_in_sight {
+            return;
+        }
+        cx.update(|window, cx| {
+            let down = ScrollDelta::Pixels(point(px(0.), px(-STEP)));
+            window.scroll(ids::SETTINGS_SCROLL, down, cx);
+        });
+        frame(cx);
+    }
+    panic!("the row of the glass never came in sight");
+}
+
 #[gpui_kit::test]
-fn the_settings_offer_the_three_stops_of_the_glass(cx: &mut TestAppContext) {
+fn the_settings_switch_the_glass_off_through_their_own_control(cx: &mut TestAppContext) {
     let (shell, cx) = session(cx);
+    sized(1440., 900., cx);
+    stand_on(StandIn::White, cx);
+    let beside_the_islands = point(px(EDGE / 2.), px(450.));
+    let glass = cx.update(|_, cx| cx.look().glass);
     cockpit(&shell, cx).update(cx, |cockpit, cx| cockpit.show_settings(cx));
     frame(cx);
-    cx.update(|window, _| assert!(window.try_find(ids::SETTINGS_GLASS).is_some()));
-    assert_eq!(cx.update(|_, cx| prefs::read(cx).glass), Glass::Tinted);
+    glass_row_comes_in_sight(cx);
+    assert_eq!(label(cx, ids::SETTINGS_GLASS).as_deref(), Some("Tinted"));
+    assert!(!says(cx, "Clear"), "the stops are folded");
+    click(ids::SETTINGS_GLASS, cx);
+    for stop in ["Clear", "Tinted", "Off"] {
+        assert!(says(cx, stop), "{stop} is offered");
+    }
+    for key in ["down", "down", "down", "enter"] {
+        cx.update(|window, cx| window.press(key, cx));
+        frame(cx);
+    }
+    assert_eq!(cx.update(|_, cx| prefs::read(cx).glass), Glass::Off);
+    assert_eq!(label(cx, ids::SETTINGS_GLASS).as_deref(), Some("Off"));
+    assert_eq!(
+        ground_on_top(cx, beside_the_islands),
+        Some(glass.field.into()),
+        "the choice reached the window"
+    );
+}
+
+#[gpui_kit::test]
+fn a_full_screen_is_opaque_and_wears_the_inks_it_has_without_glass(cx: &mut TestAppContext) {
+    let (_, cx) = session(cx);
+    sized(1440., 900., cx);
+    stand_on(StandIn::White, cx);
+    let beside_the_islands = point(px(EDGE / 2.), px(450.));
+    let glass = cx.update(|_, cx| cx.look().glass);
+    let as_read = look::usual().ink;
+    let on_glass = cx.update(|_, cx| cx.look().ink);
+    assert_ne!(on_glass, as_read, "glass moves the pale inks");
+    assert_eq!(
+        ground_on_top(cx, beside_the_islands),
+        Some(glass.window.into())
+    );
+
+    cx.update(|window, _| window.toggle_fullscreen());
+    sized(1512., 982., cx);
+    assert!(cx.update(|window, _| window.is_fullscreen()));
+    assert_eq!(
+        ground_on_top(cx, beside_the_islands),
+        Some(glass.field.into()),
+        "nothing is behind a full screen"
+    );
+    assert_eq!(cx.update(|_, cx| cx.look().ink), as_read);
+    assert!(!cx.update(|_, cx| desk::of(cx).shows_through()));
+
+    cx.update(|window, _| window.toggle_fullscreen());
+    sized(1440., 900., cx);
+    assert_eq!(
+        ground_on_top(cx, beside_the_islands),
+        Some(glass.window.into())
+    );
+    assert_eq!(cx.update(|_, cx| cx.look().ink), on_glass);
+}
+
+#[gpui_kit::test]
+fn the_chosen_row_of_the_sidebar_lies_on_a_plate_of_glass(cx: &mut TestAppContext) {
+    let (_, cx) = session(cx);
+    sized(1440., 900., cx);
+    stand_on(StandIn::Picture, cx);
+    pass(UNTIL_IT_RESTS, cx);
+    let glass = cx.update(|_, cx| cx.look().glass);
+    let opaque = cx.update(|_, cx| Background::from(cx.theme().list_hover));
+    let chosen = island(cx, ids::SIDEBAR_PLATE).center();
+    let under = painted_at(cx, chosen);
+    assert!(
+        under.contains(&Background::from(glass.plate_lit)),
+        "{under:?}"
+    );
+    assert!(!under.contains(&opaque), "a grey of the page is left");
+    assert!(glass.plate_lit.a < 1.0 && glass.plate.a < glass.plate_lit.a);
+
+    let home = island(cx, ids::SIDEBAR_HOME).center();
+    cx.simulate_mouse_move(home, None, Modifiers::default());
+    pass(UNTIL_IT_RESTS, cx);
+    let under = painted_at(cx, home);
+    assert!(under.contains(&Background::from(glass.plate)), "{under:?}");
+    assert!(!under.contains(&opaque));
+}
+
+#[gpui_kit::test]
+#[should_panic(expected = "not implemented")]
+fn the_edge_of_the_window_above_the_islands_moves_the_window(cx: &mut TestAppContext) {
+    let (_, cx) = session(cx);
+    sized(1440., 900., cx);
+    let edge = island(cx, ids::WINDOW_EDGE);
+    assert_eq!((edge.top(), edge.size.height), (px(0.), px(EDGE)));
+    assert_eq!(edge.size.width, px(1440.));
+    let at = point(px(700.), px(EDGE / 2.));
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(
+        at + point(px(6.), px(0.)),
+        Some(MouseButton::Left),
+        Modifiers::none(),
+    );
 }
 
 #[gpui_kit::test]

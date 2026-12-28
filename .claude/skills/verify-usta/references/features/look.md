@@ -31,7 +31,7 @@ Steps:
 
 - **Every look.** `LOOKS="black light kiiz" scripts/shots.sh <program> <folder>` takes the same scenes in each.
 - **Size.** `key cmd-+` twice. Nothing is cut and no row lies on another.
-- **Glass.** The same scene with `USTA_DESK=white` and with `USTA_DESK=black`: the field between the islands takes the tone of the desk, the islands stay what they are, and every word still reads. With `USTA_GLASS=off` or `USTA_TRANSPARENCY=reduced` the field is plain.
+- **Glass.** The same scene with `USTA_DESK=white` and with `USTA_DESK=black`: the field between the islands takes the tone of the desk, the islands stay what they are, text reads at 4.5 to 1 as before, and the two pale inks of what is off or at rest read no worse than on the page. The chosen row of the sidebar lies on a plate lighter than its sheet over every desk. With `USTA_GLASS=off` or `USTA_TRANSPARENCY=reduced` the field is plain.
 
 ## Gotchas
 

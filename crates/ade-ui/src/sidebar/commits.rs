@@ -19,6 +19,7 @@ use crate::column_head::edge;
 use crate::commits::{Chronicle, Tree, distance};
 use crate::files::Files;
 use crate::focus::Keyboard as _;
+use crate::look::{ActiveLook as _, Material};
 use crate::motion::{Edge, now, turned_at};
 use crate::tokens::motion::OPENS;
 use crate::tokens::{Type, commits as token, radius, size, space};
@@ -43,6 +44,10 @@ pub(super) struct Commits {
 }
 
 struct Border;
+
+fn hair(cx: &App) -> Div {
+    edge(cx).bg(cx.look().glass.hair)
+}
 
 impl Commits {
     pub(super) fn new(chronicle: Entity<Chronicle>, cx: &mut Context<Sidebar>) -> Self {
@@ -183,7 +188,7 @@ impl Sidebar {
             let is_about = self.commits.chronicle.read(cx).project().is_some();
             let head = is_about.then(|| {
                 let head = div().relative().flex_none().py(space::S1);
-                head.child(edge(cx).top_0()).child(self.floor_head(cx))
+                head.child(hair(cx).top_0()).child(self.floor_head(cx))
             });
             return middle.child(list.flex_1()).children(head);
         }
@@ -219,7 +224,7 @@ impl Sidebar {
             .child(self.floor_head(cx))
             .child(div().flex_1().min_h_0().child(tree))
             .when(self.has_a_foot(cx), |floor| {
-                floor.child(edge(cx).bottom_0())
+                floor.child(hair(cx).bottom_0())
             })
             .child(self.border(cx));
         let (list, floor) = match self.commits.height {
@@ -265,7 +270,7 @@ impl Sidebar {
         let head = div()
             .relative()
             .pt(space::S1)
-            .bg(cx.theme().background)
+            .bg(cx.look().glass.solid(Material::Chrome))
             .child(self.floor_head(cx));
         div()
             .id(ids::COMMITS_FLOOR)
@@ -285,9 +290,9 @@ impl Sidebar {
                     .child(tree),
             )
             .child(head)
-            .child(edge(cx).top_0())
+            .child(hair(cx).top_0())
             .when(self.has_a_foot(cx), |floor| {
-                floor.child(edge(cx).bottom_0().opacity(way.words))
+                floor.child(hair(cx).bottom_0().opacity(way.words))
             })
             .test_support()
     }
@@ -302,7 +307,7 @@ impl Sidebar {
             .h(token::GRIP)
             .occlude()
             .cursor_row_resize()
-            .child(edge(cx).top(token::GRIP / 2.))
+            .child(hair(cx).top(token::GRIP / 2.))
             .on_drag(Border, |_, _, _, cx| cx.new(|_| Empty))
             .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
                 if event.click_count() == 2 && this.commits.height.take().is_some() {

@@ -37,5 +37,6 @@ Steps:
 
 - A column keeps the width a person gave it and gives its island the gaps: a panel of 480 shows an island of 468.
 - The panel in a window of its own and the window that refuses a second Usta are not glass yet.
+- The 8 of the field above the islands move the window like a head does.
 - A tab chosen while another still comes goes on from where that one was, it does not go dark again. Under Reduce motion and from the keyboard the body is simply there.
 - A script speaks to the first window only. What the panel does in its own window is seen by the tests `panel_window.rs`.

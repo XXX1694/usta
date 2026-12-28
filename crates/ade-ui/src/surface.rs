@@ -1,6 +1,6 @@
 use gpui_kit::component::h_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, ElementId, Stateful, Window, div};
+use gpui_kit::{App, Div, ElementId, Hsla, Stateful, Window, div};
 
 use crate::fill;
 use crate::look::{ActiveLook as _, Material};
@@ -70,6 +70,42 @@ pub fn row_frame() -> Div {
         .rounded(radius::MD)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Plates {
+    pub hover: Hsla,
+    pub chosen: Hsla,
+    pub pressed: Hsla,
+}
+
+impl Plates {
+    pub fn of_a_page(cx: &App) -> Self {
+        Self {
+            hover: fill::hover(cx).opacity(toc::HOVERED),
+            chosen: fill::hover(cx),
+            pressed: fill::pressed(cx),
+        }
+    }
+
+    pub fn of_chrome(cx: &App) -> Self {
+        let glass = &cx.look().glass;
+        Self {
+            hover: glass.plate,
+            chosen: glass.plate_lit,
+            pressed: glass.plate_down,
+        }
+    }
+
+    pub fn beneath(self, cx: &App) -> Self {
+        let glass = &cx.look().glass;
+        let solid = |plate: Hsla| glass.beneath(plate, Material::Chrome);
+        Self {
+            hover: solid(self.hover),
+            chosen: solid(self.chosen),
+            pressed: solid(self.pressed),
+        }
+    }
+}
+
 pub fn list_row(
     id: impl Into<ElementId>,
     selected: bool,
@@ -86,13 +122,34 @@ pub fn pointed_row(
     window: &mut Window,
     cx: &mut App,
 ) -> Stateful<Div> {
+    plated_row(Plates::of_a_page(cx), id, selected, pointed, window, cx)
+}
+
+pub fn chrome_row(
+    id: impl Into<ElementId>,
+    selected: bool,
+    pointed: impl Fn(bool, &mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) -> Stateful<Div> {
+    plated_row(Plates::of_chrome(cx), id, selected, pointed, window, cx)
+}
+
+fn plated_row(
+    plates: Plates,
+    id: impl Into<ElementId>,
+    selected: bool,
+    pointed: impl Fn(bool, &mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) -> Stateful<Div> {
     let id = id.into();
-    let (shown, track) = hover_fill(&id, fill::hover(cx).opacity(toc::HOVERED), window, cx);
-    let pressed = fill::pressed(cx);
+    let (shown, track) = hover_fill(&id, plates.hover, window, cx);
+    let pressed = plates.pressed;
     row_frame()
         .id(id)
         .cursor_pointer()
-        .bg(if selected { fill::hover(cx) } else { shown })
+        .bg(if selected { plates.chosen } else { shown })
         .active(move |row| row.bg(pressed))
         .on_hover(move |on, window, cx| {
             track(on, window, cx);

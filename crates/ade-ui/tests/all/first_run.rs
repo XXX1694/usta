@@ -17,23 +17,23 @@ use crate::support::keys::{bind, has_focus, press};
 use crate::support::mac::{API_KEY, Mac, SIGNED_IN, until};
 use crate::support::pointer::drop_on;
 use crate::support::wakeups::pass;
-use crate::support::{self, agent_says, agent_screen, feed, frame, open, project, session};
+use crate::support::{self, agent_screen, feed, frame, open, project, session};
 
 const VERSION: &str = "2.1.357 (Claude Code)";
 const SIDEBAR: f32 = 264.;
 
-fn shows(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
+pub fn shows(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
     let id = id.into();
     cx.update(|window, _| window.try_find(id).is_some_and(|found| found.visible()))
 }
 
-fn click(cx: &mut VisualTestContext, id: impl Into<ElementId>) {
+pub fn click(cx: &mut VisualTestContext, id: impl Into<ElementId>) {
     let id = id.into();
     cx.update(|window, cx| window.click(id, cx));
     frame(cx);
 }
 
-fn arrive<'a>(
+pub fn arrive<'a>(
     mac: &Mac,
     cx: &'a mut TestAppContext,
 ) -> (Entity<Shell>, Entity<Cockpit>, &'a mut VisualTestContext) {
@@ -48,14 +48,14 @@ fn arrive<'a>(
     (shell, cockpit, cx)
 }
 
-fn ready_mac() -> Mac {
+pub fn ready_mac() -> Mac {
     let mac = Mac::new();
     mac.install("bin", VERSION);
     mac.account("bin", SIGNED_IN);
     mac
 }
 
-fn choose(folder: &Path, cx: &mut VisualTestContext) {
+pub fn choose(folder: &Path, cx: &mut VisualTestContext) {
     click(cx, ids::HOME_START);
     let folder = folder.to_path_buf();
     assert!(cx.did_prompt_for_paths());
@@ -63,7 +63,7 @@ fn choose(folder: &Path, cx: &mut VisualTestContext) {
     frame(cx);
 }
 
-fn opened(cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext) -> Option<SessionId> {
+pub fn opened(cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext) -> Option<SessionId> {
     cockpit.read_with(cx, |cockpit, _| {
         (cockpit.view() == CenterView::Session)
             .then(|| cockpit.selected())
@@ -88,7 +88,7 @@ fn heights(cx: &mut VisualTestContext, button: &'static str) -> [Pixels; 4] {
     cx.update(|window, _| ids.map(|id| window.find(id).bounds().origin.y))
 }
 
-fn web_shop() -> TempDir {
+pub fn web_shop() -> TempDir {
     let folder = tempfile::tempdir().unwrap();
     let manifest = r#"{"dependencies":{"react":"19.0.0"}}"#;
     std::fs::write(folder.path().join("package.json"), manifest).unwrap();
@@ -228,71 +228,6 @@ fn a_folder_chosen_too_early_waits_for_the_account(cx: &mut TestAppContext) {
     mac.account("bin", SIGNED_IN);
     until(cx, "the session", |cx| opened(&cockpit, cx).is_some());
     assert!(!shows(cx, ids::HOME_WELCOME));
-}
-
-#[gpui_kit::test]
-fn an_example_lands_in_the_message_box_and_is_not_sent(cx: &mut TestAppContext) {
-    let mac = ready_mac();
-    let folder = web_shop();
-    let (shell, cockpit, cx) = arrive(&mac, cx);
-    choose(folder.path(), cx);
-    until(cx, "the examples", |cx| shows(cx, ids::first_task(0)));
-    let id = opened(&cockpit, cx).unwrap();
-    until(cx, "the agent", |cx| {
-        agent_screen(&shell, id, cx).contains("ready")
-    });
-    let mode = cockpit.read_with(cx, |cockpit, _| {
-        cockpit.state().session(id).unwrap().permission_mode
-    });
-    agent_says(&shell, cx, id, mode);
-
-    assert!(
-        !shows(cx, ids::COMPOSER_BEGINS),
-        "an empty box asks nothing"
-    );
-    click(cx, ids::first_task(1));
-    until(cx, "the word about Enter", |cx| {
-        shows(cx, ids::COMPOSER_BEGINS)
-    });
-    let site = written(&shell, cx);
-    assert!(site.contains("Open the site"), "{site}");
-    click(cx, ids::first_task(0));
-    let explain = written(&shell, cx);
-    assert!(
-        explain.starts_with("Explain what this project does"),
-        "{explain}"
-    );
-    assert!(!explain.contains("Open the site"), "one example at a time");
-
-    cockpit.read_with(cx, |cockpit, _| {
-        let timeline = cockpit.state().timeline(id);
-        assert!(timeline.is_none_or(|timeline| timeline.items().is_empty()));
-    });
-    assert!(!agent_screen(&shell, id, cx).contains("Explain"));
-}
-
-#[gpui_kit::test]
-fn words_of_the_person_are_kept_when_an_example_is_added(cx: &mut TestAppContext) {
-    let mac = ready_mac();
-    let folder = tempfile::tempdir().unwrap();
-    let (shell, _, cx) = arrive(&mac, cx);
-    choose(folder.path(), cx);
-    until(cx, "examples for an empty folder", |cx| {
-        cx.update(|window, _| {
-            window
-                .try_find(ids::first_task(0))
-                .and_then(|task| task.label().map(str::to_owned))
-                .is_some_and(|label| label.contains("web page"))
-        })
-    });
-    cx.update(|window, cx| {
-        window.click(ids::COMPOSER, cx);
-        window.input("In Kazakh.", cx);
-    });
-    frame(cx);
-    click(cx, ids::first_task(0));
-    let text = written(&shell, cx);
-    assert!(text.starts_with("In Kazakh.\n"), "{text}");
 }
 
 #[gpui_kit::test]

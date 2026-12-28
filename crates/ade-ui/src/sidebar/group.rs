@@ -20,7 +20,7 @@ use crate::cockpit::GroupKey;
 use crate::fault::sign_in_a_list;
 use crate::fill;
 use crate::shortcuts::AddProject;
-use crate::surface::pointed_row;
+use crate::surface::chrome_row;
 use crate::tokens::{Type, kit, radius, size, space, toc};
 use crate::widgets::{ROW_GROUP, inline_icon};
 use crate::words::Words as _;
@@ -168,7 +168,7 @@ impl Sidebar {
                 sidebar.update(cx, |sidebar, cx| sidebar.points_at_a_project(id, cx));
             }
         };
-        let row = pointed_row(ids::sidebar_project(id), selected, pointed, window, cx);
+        let row = chrome_row(ids::sidebar_project(id), selected, pointed, window, cx);
         let here = self.walk.is_here(spot);
         let near = here && self.walk.holds(window, cx);
         let is_asked = here || self.pointed_project == Some(id) || window.is_a11y_active();

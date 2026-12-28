@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, BusEvent, TaskSession};
+use ade_ui::look::{ActiveLook as _, Material};
 use ade_ui::{Shell, ids, prefs};
-use gpui_kit::component::ActiveTheme;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     Background, ElementId, Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext,
@@ -16,7 +16,6 @@ use crate::support::wakeups::pass;
 use crate::support::{feed, frame, open, project, session};
 
 const SETTLED: usize = 60;
-const HALF: f32 = 0.5;
 const A_MOMENT: usize = 2;
 
 struct Desk<'a> {
@@ -52,14 +51,14 @@ impl Desk<'_> {
 
     fn hovered(&mut self, at: Point<Pixels>) -> f32 {
         self.cx.update(|window, cx| {
-            let whole = cx.theme().list_hover;
+            let whole = cx.look().glass.plate;
             let at = at.scale(window.scale_factor());
             let painted = window.painted_quads().into_iter();
             let under = painted
                 .filter(|quad| quad.bounds.contains(&at) && quad.content_mask.bounds.contains(&at));
             let fills = under.filter_map(|quad| quad.background.as_solid());
             let own = fills.filter(|fill| fill.a > 0. && fill.opacity(0.) == whole.opacity(0.));
-            own.map(|fill| fill.a / (whole.a * HALF)).fold(0., f32::max)
+            own.map(|fill| fill.a / whole.a).fold(0., f32::max)
         })
     }
 
@@ -178,9 +177,10 @@ fn a_row_of_the_tree_of_commits_answers_a_press_in_its_frame(cx: &mut TestAppCon
 #[gpui_kit::test]
 fn the_plate_of_the_three_dots_follows_the_press_of_its_row(cx: &mut TestAppContext) {
     let (_shell, mut desk) = desk(cx);
-    let pressed = desk
-        .cx
-        .update(|_, cx| Background::from(cx.theme().button_active));
+    let pressed = desk.cx.update(|_, cx| {
+        let glass = cx.look().glass;
+        Background::from(glass.beneath(glass.plate_down, Material::Chrome))
+    });
     let at = desk.middle(ids::sidebar_session(desk.rests.id));
     points_at(desk.cx, at);
     pass(SETTLED, desk.cx);

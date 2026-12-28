@@ -1,7 +1,7 @@
 use gpui_kit::Hsla;
 
 use super::Look;
-use super::shade::{over, readable};
+use super::shade::{over, ratio, readable};
 
 pub(crate) const TEXT: f32 = 4.5;
 pub(crate) const HIGH: f32 = 7.0;
@@ -123,6 +123,12 @@ pub(super) fn lifted(look: &mut Look, sheets: &[Hsla], least: Option<f32>) {
         let places = surfaces(look, sheets);
         let ink = ink(look);
         *ink = readable(*ink, &places, least).unwrap_or(*ink);
+    }
+    let page = look.ground.page;
+    let pale: [Ink; 2] = [|look| &mut look.ink.at_rest, |look| &mut look.ink.off];
+    for ink in pale {
+        let ink = ink(look);
+        *ink = readable(*ink, sheets, ratio(*ink, page)).unwrap_or(*ink);
     }
 }
 
