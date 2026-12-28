@@ -1,13 +1,21 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
+use std::os::unix::fs::symlink;
+use std::path::{Path, PathBuf};
 
 use ade_bridge::{BridgeError, Does, Health, Installer, Steps};
 
 use crate::install::installer;
 
-pub type Tree = BTreeMap<String, (Option<Vec<u8>>, u32)>;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Stands {
+    Folder,
+    File(Vec<u8>),
+    Link(PathBuf),
+}
+
+pub type Tree = BTreeMap<String, (Stands, u32)>;
 
 pub fn tree(root: &Path) -> Tree {
     let mut found = Tree::new();
@@ -19,12 +27,15 @@ fn walk(root: &Path, folder: &Path, found: &mut Tree) {
     for entry in fs::read_dir(folder).unwrap() {
         let path = entry.unwrap().path();
         let name = path.strip_prefix(root).unwrap().display().to_string();
-        let mode = fs::symlink_metadata(&path).unwrap().permissions().mode() & 0o777;
-        if path.is_dir() {
-            found.insert(name, (None, mode));
+        let seen = fs::symlink_metadata(&path).unwrap();
+        let mode = seen.permissions().mode() & 0o777;
+        if seen.file_type().is_symlink() {
+            found.insert(name, (Stands::Link(fs::read_link(&path).unwrap()), mode));
+        } else if seen.is_dir() {
+            found.insert(name, (Stands::Folder, mode));
             walk(root, &path, found);
         } else {
-            found.insert(name, (Some(fs::read(&path).unwrap()), mode));
+            found.insert(name, (Stands::File(fs::read(&path).unwrap()), mode));
         }
     }
 }
@@ -39,40 +50,55 @@ pub fn project_with(files: &[(&str, &str)]) -> tempfile::TempDir {
     project
 }
 
-const SETTINGS: &str = ".claude/settings.local.json";
-const EXCLUDE: &str = ".git/info/exclude";
+pub const SETTINGS: &str = ".claude/settings.local.json";
+pub const EXCLUDE: &str = ".git/info/exclude";
 const WITH_FOUR_SPACES: &str = "{\n    \"permissions\": {\n        \"allow\": [\"Bash(cargo test:*)\"]\n    },\n    \"hooks\": {\n        \"Stop\": [{ \"hooks\": [{ \"type\": \"command\", \"command\": \"say done\" }] }]\n    }\n}";
-const ON_ONE_LINE: &str = r#"{"env":{"B":"2","A":"1"},"statusLine":{"type":"command","command":"~/.claude/line.sh"},"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"other-tool guard"}]}]}}"#;
+pub const ON_ONE_LINE: &str = r#"{"env":{"B":"2","A":"1"},"statusLine":{"type":"command","command":"~/.claude/line.sh"},"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"other-tool guard"}]}]}}"#;
 const WITH_TABS_AND_WINDOWS_ENDS: &str =
     "{\r\n\t\"hooks\": {},\r\n\t\"enabledMcpjsonServers\": [ \"linear\" ]\r\n}\r\n";
 const WITH_AN_EMPTY_GROUP: &str = "{ \"hooks\": { \"Stop\": [ { \"hooks\": [] } ] } }\n";
 
 #[test]
 fn what_stood_there_before_usta_stands_there_again_byte_for_byte() {
-    let whole: [&[(&str, &str)]; 12] = [
-        &[("README.md", "a project\n")],
-        &[(".claude/settings.json", "{}\n")],
-        &[(SETTINGS, WITH_FOUR_SPACES)],
-        &[(SETTINGS, ON_ONE_LINE)],
-        &[(SETTINGS, WITH_TABS_AND_WINDOWS_ENDS)],
-        &[(SETTINGS, WITH_AN_EMPTY_GROUP)],
-        &[(SETTINGS, "")],
-        &[(SETTINGS, "  \n")],
-        &[(SETTINGS, "{}")],
-        &[(SETTINGS, WITH_FOUR_SPACES), (EXCLUDE, "# mine\n*.log")],
-        &[(EXCLUDE, "# mine\n")],
-        &[(".git/info/keep", ""), (SETTINGS, ON_ONE_LINE)],
+    type Link = Option<(&'static str, &'static str)>;
+    let a_link = Some((SETTINGS, "../conf/local.json"));
+    let whole: [(&[(&str, &str)], Link); 13] = [
+        (&[("README.md", "a project\n")], None),
+        (&[(".claude/settings.json", "{}\n")], None),
+        (&[(SETTINGS, WITH_FOUR_SPACES)], None),
+        (&[(SETTINGS, ON_ONE_LINE)], None),
+        (&[(SETTINGS, WITH_TABS_AND_WINDOWS_ENDS)], None),
+        (&[(SETTINGS, WITH_AN_EMPTY_GROUP)], None),
+        (&[(SETTINGS, "")], None),
+        (&[(SETTINGS, "  \n")], None),
+        (&[(SETTINGS, "{}")], None),
+        (
+            &[(SETTINGS, WITH_FOUR_SPACES), (EXCLUDE, "# mine\n*.log")],
+            None,
+        ),
+        (&[(EXCLUDE, "# mine\n")], None),
+        (&[(".git/info/keep", ""), (SETTINGS, ON_ONE_LINE)], None),
+        (
+            &[("conf/local.json", ON_ONE_LINE), (".claude/keep", "")],
+            a_link,
+        ),
     ];
-    for files in whole {
+    for (files, link) in whole {
         let home = tempfile::tempdir().unwrap();
         let project = project_with(files);
+        if let Some((link, leads_to)) = link {
+            symlink(leads_to, project.path().join(link)).unwrap();
+        }
         let before = tree(project.path());
         let installer = installer(home.path());
 
-        installer.install(project.path()).unwrap();
-        assert_eq!(installer.health(project.path()), Health::Installed);
-        assert_ne!(tree(project.path()), before, "{files:?}");
-        installer.install(project.path()).unwrap();
+        let is_heard = installer.install(project.path()).is_ok();
+        assert_eq!(is_heard, link.is_none(), "{files:?}");
+        if is_heard {
+            assert_eq!(installer.health(project.path()), Health::Installed);
+            assert_ne!(tree(project.path()), before, "{files:?}");
+            installer.install(project.path()).unwrap();
+        }
         installer.remove(project.path()).unwrap();
 
         assert_eq!(tree(project.path()), before, "{files:?}");

@@ -1,5 +1,6 @@
 mod before;
 mod out_of_git;
+mod plans;
 mod steps;
 
 use std::path::{Path, PathBuf};
@@ -114,7 +115,7 @@ impl Installer {
     }
 
     pub fn health(&self, root: &Path) -> Health {
-        let settings = match steps::read(&Self::settings_path(root)) {
+        let settings = match plans::read(&Self::settings_path(root)) {
             Ok(Some(settings)) => settings,
             Ok(None) => return Health::Missing,
             Err(_) => return Health::Unreadable,

@@ -5,8 +5,16 @@ use std::path::{Path, PathBuf};
 use ade_project::safe::leads_outside;
 
 use super::before::Excluded;
+use super::plans::is_a_link;
 use super::steps::{Does, Steps};
 use super::{Installer, SETTINGS};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Line {
+    Taken,
+    NotThere,
+    Kept,
+}
 
 pub(super) fn keeps_out(root: &Path, steps: &mut Steps) -> Option<Excluded> {
     let info = root.join(".git").join("info");
@@ -14,7 +22,7 @@ pub(super) fn keeps_out(root: &Path, steps: &mut Steps) -> Option<Excluded> {
         return None;
     }
     let exclude = info.join("exclude");
-    if mentions(&exclude) || leads_outside(root, &exclude) {
+    if mentions(&exclude) || is_not_ours_to_write(root, &exclude) {
         return None;
     }
     let found = match fs::read_to_string(&exclude) {
@@ -40,28 +48,39 @@ pub(super) fn keeps_out(root: &Path, steps: &mut Steps) -> Option<Excluded> {
     })
 }
 
-pub(super) fn lets_go(root: &Path, excluded: Option<Excluded>, steps: &mut Steps) -> bool {
+pub(super) fn lets_go(root: &Path, excluded: Option<Excluded>, steps: &mut Steps) -> Line {
     let Some(excluded) = excluded else {
-        return false;
+        return Line::NotThere;
     };
     let exclude = place(root);
-    if leads_outside(root, &exclude) {
-        return false;
+    if is_not_ours_to_write(root, &exclude) {
+        return Line::Kept;
     }
-    let Ok(found) = fs::read_to_string(&exclude) else {
-        return false;
+    let found = match fs::read_to_string(&exclude) {
+        Ok(text) => text,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Line::NotThere,
+        Err(_) => return Line::Kept,
     };
     let Some(without) = without_our_line(&found, excluded.gap) else {
-        return false;
+        return Line::NotThere;
     };
     if a_copy_needs_it(root) {
-        return true;
+        return Line::Kept;
     }
     match excluded.made && without.is_empty() {
         true => steps.takes(exclude),
         false => steps.puts(exclude, without, Does::Changes),
     }
-    false
+    Line::Taken
+}
+
+pub(super) fn holds_the_line(root: &Path) -> bool {
+    let found = fs::read_to_string(place(root)).unwrap_or_default();
+    found.lines().any(|line| line == SETTINGS)
+}
+
+fn is_not_ours_to_write(root: &Path, exclude: &Path) -> bool {
+    is_a_link(exclude) || leads_outside(root, exclude)
 }
 
 fn place(root: &Path) -> PathBuf {

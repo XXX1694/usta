@@ -35,6 +35,7 @@ mod guarded;
 mod hushed;
 mod in_terminal;
 mod install;
+mod kept_before;
 mod killed;
 mod known_results;
 mod leftovers;

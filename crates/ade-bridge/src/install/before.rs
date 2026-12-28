@@ -1,3 +1,4 @@
+use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -12,7 +13,7 @@ const ONLY_THE_PERSON: u32 = 0o600;
 const FNV_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) enum Was {
     #[default]
     Unknown,
@@ -20,6 +21,16 @@ pub(super) enum Was {
         folder_too: bool,
     },
     Held(String),
+}
+
+impl fmt::Debug for Was {
+    fn fmt(&self, to: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unknown => to.write_str("Unknown"),
+            Self::Absent { folder_too } => write!(to, "Absent, the folder too: {folder_too}"),
+            Self::Held(text) => write!(to, "Held {} bytes", text.len()),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
