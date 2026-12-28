@@ -319,6 +319,18 @@ mod tests {
                         assert_eq!(fill, Some(glass.of(material)), "{material:?}");
                     }
                 }
+                for seam in [Some(Seam::Left), Some(Seam::Right)] {
+                    let mut chat = rimmed_at(Material::Pane, seam, div(), cx);
+                    assert!(chat.style().box_shadow.is_none(), "{seam:?}");
+                }
+                for lit in [None, Some(glass.hair)] {
+                    let mut field = beneath_a_field("field", lit, cx);
+                    let style = field.style();
+                    assert!(style.box_shadow.is_none(), "a field casts no shadow");
+                    let fill = style.background.clone().and_then(|fill| fill.color());
+                    let fill = fill.and_then(|fill| fill.as_solid());
+                    assert_eq!(fill, Some(glass.chrome), "a field lies on chrome");
+                }
                 for lined in [false, true] {
                     let mut waits = beneath_what_waits("waits", radius::XL, lined, cx);
                     let style = waits.style();
