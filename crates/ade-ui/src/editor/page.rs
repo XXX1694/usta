@@ -370,6 +370,10 @@ impl Render for CodePage {
             _ if self.is_hunting() => hunt(self, cx).into_iter().collect(),
             _ => vec![nothing::nothing(self, cx).into_any_element()],
         };
+        if let Some(front) = &front {
+            let parts = inside.len();
+            front.update(cx, |document, cx| document.stands_under(parts, window, cx));
+        }
         let inside = self.in_two(inside, window, cx);
         let context = match self.place_at_the_cursor(cx) {
             Some(_) => STANDS_AT_A_PLACE,

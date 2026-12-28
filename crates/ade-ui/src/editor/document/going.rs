@@ -1,5 +1,7 @@
-use gpui_kit::component::input::RopeExt as _;
-use gpui_kit::{Context, Window, px};
+use std::mem;
+
+use gpui_kit::component::input::{EditorState, RopeExt as _};
+use gpui_kit::{Context, Pixels, Window, px};
 
 use super::Document;
 use super::bringing::{A_THIRD, shows, shows_below, shows_site};
@@ -8,12 +10,40 @@ use crate::cockpit::Where;
 use crate::editor::spot::Spot;
 
 const MOST_SOUGHT: usize = 2 * 1024 * 1024;
+const NOBODY_SCROLLED: f64 = 0.5;
 
 #[derive(Debug, Default)]
 pub(super) struct Going {
     to: Option<Spot>,
     pub(super) shows: Option<usize>,
     edited: Option<Where>,
+    shown: Option<Shown>,
+    parts_above: usize,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Shown {
+    place: usize,
+    cursor: usize,
+    room: Pixels,
+    drawn_at: Option<f64>,
+}
+
+impl Shown {
+    fn of(place: usize, field: &EditorState) -> Self {
+        Self {
+            place,
+            cursor: field.cursor(),
+            room: field.input_bounds().size.height,
+            drawn_at: None,
+        }
+    }
+
+    fn is_left_alone(&mut self, field: &EditorState) -> bool {
+        let now = field.scroll_y_f64();
+        let drawn_at = *self.drawn_at.get_or_insert(now);
+        field.cursor() == self.cursor && (now - drawn_at).abs() < NOBODY_SCROLLED
+    }
 }
 
 impl Document {
@@ -68,8 +98,39 @@ impl Document {
         }
     }
 
+    fn place_to_show_again(&mut self, field: &EditorState) -> Option<usize> {
+        let shown = self.going.shown.as_mut()?;
+        if !shown.is_left_alone(field) {
+            self.going.shown = None;
+            return None;
+        }
+        let has_another_room = field.input_bounds().size.height != shown.room;
+        has_another_room.then_some(shown.place)
+    }
+
+    fn looks_again_after_the_frame(&self, window: &mut Window, cx: &mut Context<Self>) {
+        cx.on_next_frame(window, |document, _, cx| {
+            let field = document.field().cloned();
+            let again = field.and_then(|field| document.place_to_show_again(field.read(cx)));
+            if again.is_some() {
+                cx.notify();
+            }
+        });
+    }
+
+    pub fn stands_under(&mut self, parts: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let is_new = mem::replace(&mut self.going.parts_above, parts) != parts;
+        if is_new && self.going.shown.is_some() {
+            self.looks_again_after_the_frame(window, cx);
+        }
+    }
+
     pub fn shows_where_it_goes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(place), Some(field)) = (self.going.shows, self.field().cloned()) else {
+        let Some(field) = self.field().cloned() else {
+            return;
+        };
+        let again = self.place_to_show_again(field.read(cx));
+        let Some(place) = self.going.shows.or(again) else {
             return;
         };
         let is_ready = {
@@ -94,5 +155,7 @@ impl Document {
         } else {
             shows(&field, place, cx);
         }
+        self.going.shown = Some(Shown::of(place, field.read(cx)));
+        self.looks_again_after_the_frame(window, cx);
     }
 }
