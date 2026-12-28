@@ -83,20 +83,21 @@ fn the_seventh_takes_the_colour_that_was_taken_longest_ago() {
 }
 
 #[test]
-fn a_session_without_a_kept_sign_wears_the_one_of_its_id_and_only_a_new_one_gets_one() {
+fn a_session_without_a_kept_sign_wears_the_one_of_its_id_and_only_a_living_one_is_owed_one() {
     let old = begun(600, "From the version before");
     assert_eq!(old.sign, None);
     assert_eq!(Worn::of(&old), Worn::by_its_id(old.id));
     assert_eq!(Worn::of(&old), Worn::of(&old.clone()));
-    let now = Utc::now();
-    assert!(!Worn::begins_now(&old, now), "an old row keeps what it had");
-    assert!(Worn::begins_now(&begun(0, "New"), now));
+    assert!(Worn::is_owed_to(&begun(0, "New")));
     let mut ended = begun(0, "Ended");
     ended.agent_status = AgentStatus::Done;
-    assert!(!Worn::begins_now(&ended, now));
+    assert!(
+        !Worn::is_owed_to(&ended),
+        "what has ended takes no colour from the living"
+    );
     let mut signed = begun(0, "Signed");
     signed.sign = Some(Worn { ink: 3, dots: 7 });
-    assert!(!Worn::begins_now(&signed, now), "a sign is given once");
+    assert!(!Worn::is_owed_to(&signed), "a sign is given once");
     let mut heard_again = begun(0, "Signed");
     heard_again.sign = Some(Worn { ink: 1, dots: 1 });
     heard_again.keep_marks(&signed);
@@ -124,10 +125,16 @@ fn the_sign_is_kept_beside_the_sessions_and_the_version_before_reads_them_as_it_
         kept.sign, session.sign,
         "after a restart, and the first one stays"
     );
-    let all = store.sessions().unwrap();
-    let signs: Vec<Option<Worn>> = all.iter().map(|session| session.sign).collect();
-    assert_eq!(signs.iter().flatten().count(), 1, "{signs:?}");
-    assert_eq!(store.session(plain.id).unwrap().unwrap().sign, None);
+    let old = store.session(plain.id).unwrap().unwrap();
+    assert_eq!(old.sign, None, "a row from before has none");
+    let restored = Worn::as_it_was_kept(old);
+    assert_eq!(restored.sign, Some(Worn::by_its_id(plain.id)));
+    assert!(
+        !Worn::is_owed_to(&restored),
+        "what comes back from the store wears its id"
+    );
+    let again = Worn::as_it_was_kept(store.session(session.id).unwrap().unwrap());
+    assert_eq!(again.sign, session.sign, "and a kept sign is not touched");
     drop(store);
 
     let before = Connection::open(&file).unwrap();

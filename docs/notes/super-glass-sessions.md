@@ -1,51 +1,53 @@
 # super/glass-sessions
 
-The second step of the look «Острова»: every session has a colour and a sign of its own, states that are said in a word lie in flat pills, and one matte light lies under what waits for the person. The layout is the one of the first step: the sidebar, Home as a list, the head of a session. The owner's words that bound it: no bulge anywhere, far fewer glows, and where a light stays, glass must soften it.
+The second step of the look «Острова»: every living session has a sign in a colour of its own, states that are said in a word lie in flat pills, and what waits for the person lies on an even warm sheet. The layout is the one of the first step. After this step the window is still dark with coloured marks on it; more colour comes with the session cards of Home.
+
+The first try of this branch laid a blurred amber light under what waits. The owner saw it and said: «что за желтое пятно не очень смотриться». The light is gone: no shape, no middle, no gradient, anywhere.
 
 ## Changelog
 
-- Every session has a colour, one of six, and a sign of nine dots. Both come from the session itself and stay the same wherever it stands: at the start of its row in the list, on Home and in the search, and beside its name in the head of its chat. The colours keep away from the amber of a question, the red of a failure and the green of what passed, so a colour is never read as a state.
-- The mark of a state (the amber dot, the check, the cross, what the agent does now) stands after the name of a session, no longer before it. What the agent does now, and the step that is under way on Home, are drawn in the colour of the session, not in the accent.
+- Every session has a colour, one of six, and a sign of nine dots, at the start of its row in the list, on Home and in the search, and beside its name in the head of its chat. A session that begins is given a colour and dots that no living session wears; when all six colours are taken, the one that was taken longest ago. They stay with it for good, also after a restart. A session from before this version wears what its id gives, so two of those may look alike.
+- The mark of a state (the amber dot, the check, the cross, what the agent does now) stands after the name of a session, no longer before it. What the agent does now, the line of work with its step under way, on Home and in the head of a chat, are drawn in the colour of the session, not in the accent of the app. Green for what passed and red for what fell stay as they are.
 - A state that is said in a word lies in a flat pill: `Waits 3m` on Home beside a session that waits, where its age stood, and in the head of a session `Working` (in the colour of the session), `Needs you`, `Ready`, `Failed`, where a dot stood. The head says it only when neither the list nor the bar does, as before.
-- One light. On Home the open question and every other session that waits lie on an island of their own with a soft amber light under it; in a session the card that waits has it. Nothing else in the window glows. The light is seen through the glass of its island, has no bright middle and no edge, and does not leave the island. With Reduce transparency or Increase contrast of macOS, in a full screen and with `Glass` at `Off` there is no light: what waits has a thin amber line around it.
-- A card that waits in a session has no amber rule at its left any more: the light, or the amber line around it, says it.
+- What waits for the person lies on a sheet of its own that is a little warm, evenly, from edge to edge: on Home the open question and every other session that waits, in a session the card that waits, in a team the card of a helper. Nothing in the window glows. With Reduce transparency or Increase contrast of macOS, in a full screen and with `Glass` at `Off` the sheet is plain, and the open question, or the card, has a thin amber line around it; the other sessions that wait have none.
+- A card that waits has no amber rule at its left any more.
 
 ## Progress
 
 ### How it is built
 
-- **The colour and the dots** are `session_sign::dots_of(id)`: the hash `agent_look` uses for agents, over the id of the session, gives one of six inks and one of twelve shapes of dots, 72 signs. `signal::own(id, place)` draws it; `signal::mark` (the state) is the element it was, with its turn to waiting and its tick, moved behind the name. A session whose sign says nothing (`Ended`) takes no room there.
-- **The inks** are `[sessions] inks` in each of the six looks, the words of the state pills `[pills] waits, failed, passed`, and `[pills] share` is how much of its ink a pill's fill takes (17 % dark, 13 % light, 12 % Graphite, 6 % High contrast). On glass they are moved like every other ink (`look/pairs.rs`, `marked`), but along their own hue (`shade::of_the_same_hue`), so two sessions never come to look alike by being lifted.
-- **The light** is `surface::beneath_what_waits(id, round, low, cx)`: an element that fills its island and is its first child. With glass it paints, in this order, one blurred amber shape (`tokens::island::lamp_light`, a drop shadow with no element under it, so GPUI paints it whole) and over it the fill `glass.card_lit`, 78 %; the island lets a fifth of the lamp through. It is cut to the island. Without glass it paints `glass.card` and a hairline in amber. `roles::only_what_covers_others_casts_a_shadow` now also forbids `lamp_light` outside `surface.rs`.
-- **The lamp of a low island** is the same lamp made smaller: an island under 143 high (a session that waits on Home is 64) scales the insets and the blur by its height, so a tenth of the light is left at its edge as in a high one.
-- **Rows and code on what waits**: the options of a question on Home and its command lie on `glass.plate` (`surface::insets_of_what_waits`), not on the opaque grey of the page, so the light is seen through them. The code of a card in a session keeps its opaque block; the light is seen around it.
-- **Readability** (`look/material/tests.rs`): `Sheets` gained what lies where something waits: `glass.card_lit` over a pane, lit and unlit, and the three plates over it, over four desks. Text, soft and quiet text, the amber word and code are held on them at 4.5; every session ink at 3 on every island and plate; the word of every pill at 4.5 on its own fill over every island, the lit ones too (7 in High contrast and under Increase contrast); all of it in six looks, both stops, with and without glass.
+- **The warm sheet** is `glass.card_lit`: the colour of a card with amber mixed in, 8 % in the dark looks and 12 % in the light ones, as dense as `glass.card`. `surface::beneath_what_waits(id, round, lined, cx)` is one element with one fill, the first child of its island; without glass it is `glass.card`, with an amber hairline where `lined`. Rows on it (the options of a question on Home, its command) lie on `glass.plate` (`surface::insets_of_what_waits`); what must hide text on it takes `surface::ground_of_what_waits`.
+- **How warm** (measured by the reviewer of the first try, CIE76, the sheet against the pane it lies on, worst desk): Black 9.0, Light 7.6; the light it replaces stood at 27. The test holds 6 at least over a white, a black and both colours of the picture desk, in six looks and both stops, and that it stays a tint (the nearest pair under 15).
+- **What waits moves no ink.** The first try moved the text inks of the whole window so that they read on the lit sheet; in Black `quiet` became `#c5c5c5` beside `soft` `#c8c8c8`. Now `quiet` is `#aeaeae` again, as after the first step, and the test says so. Quiet text reads at 4.5 on the sheet and on a row of it, at 3 on a row under the pointer or the press.
+- **The levels of text.** `text`, `soft` and `quiet` stand 5.0 apart at least (CIE76) on the stop `Tinted` in every look (the nearest: High contrast 5.2, Graphite 5.3). On the stop `Clear` they come closer since the first step: High contrast 1.7, Graphite 2.4, Dala 3.9. That is not of this branch and is not held by a test.
+- **The colour of a sign is the colour as written.** The first try moved the six inks until the word `Working` read at 4.5 in a pill on the heaviest sheet, and the sign wore the same ink: on glass the nearest two colours came from 17.0 apart to 10.7 (Graphite 8.5, High contrast 7.2). Now the sign takes `sessions.inks` as they are in every look and on every desk (it needs 3 and has it), and the word of the pill has an ink of its own, `Look::session_words`, moved along the hue until it reads on the fill, which keeps the colour of the sign. The four dark looks share one palette and the two light ones another. The test holds: the six inks on glass are the written ones, and the nearest two stand 15 apart at least (dark 17.0, light 26.4).
+- **A sign is kept with its session.** `TaskSession::sign: Option<Worn>` (`ink`, `dots`), a mark like the given title: `keep_marks` carries it, and the first one stays. `Worn::handed_out(living)` gives the colour and the dots that were taken longest ago among the sessions that live, free ones first, each counted by itself, so living sessions differ in both while there are enough. The cockpit hands it out when it hears of a session it does not know, that has no sign and lives (`Worn::is_owed_to`), before the event reaches its state (`cockpit/worn.rs`), and asks the store to keep it (`StoreAsk::Marks`, off the main thread as every mark). A session that comes back from the store is told to the window with the sign it has or the one of its id (`Worn::as_it_was_kept`, in the three places where stored sessions enter the window), so an old row is never given a new colour. Views ask `session_sign::dots_of(id, cx)`, which knows what the cockpit heard and falls back to the id.
+- **Where it is kept.** In a table of its own, `session_signs (id, ink, dots)`, made by the first write with `CREATE TABLE IF NOT EXISTS`, outside the numbered steps of the schema. A column would have been a step, and 0.11.0 refuses a file with a newer step (`SchemaTooNew`). So the rows of `sessions` and the number of the schema are what they were: `ade-core` `worn::the_sign_is_kept_beside_the_sessions_and_the_version_before_reads_them_as_it_did` reads the file with the `SELECT` of 0.11.0 and finds the schema at 22. As JSON a session says `sign` only when it has one, and a reader that does not know the field reads the rest. The next numbered step may adopt the table.
+- **The line of work** takes `session_sign::ink_of(session)` for the step under way (`workline/paint.rs`, `under_way`); `Drawn` knows its session.
 
 ### Where the spec was wrong or was not followed
 
-- **The sixth colour of the spec, sand `#e3c680`, is amber**: 3.6° from `state.waits`. The spec's own test (25° from waits and from failed) fails on it. It is orchid now, `#e3a0f7` and `#7a2591`. The test also keeps every session ink 25° from `state.passed`, from the lamp and from each other.
-- **There is no second set of colours "for the lamp".** The spec dropped `sessions.lights`: the lamp is one amber, `glass.lamp`, whatever the session.
-- **The dots run only in the head of the open session.** In the drawing they run in every row of a working session. The window keeps one rule of PR 60: one working agent wakes one view a step (`one_tick::`). A running sign in the list would wake the list 25 times a second for as long as anything works, a running sign in every row of Home one view for every row. The head of a session is in the view that the working agent wakes anyway. In a row a working session is told by the mark of what its agent does, in the session's colour, and by its words.
-- **The light does not come and go softly.** The spec gives it 500 ms. It is simply there with its island and gone with it; the motion belongs to the step of islands in motion.
-- **Pills on Home rows.** The drawing has `Working` and `Ready` on every card. In today's list the rows stand under the headings `Working` and `Ready`, so a pill in each row would say the heading again; it comes with the cards of the next step. The `Working` pill in the colour of the session is seen in the head of a session that stands without the list and the bar.
-- **`glass.inset`** of the spec is `glass.plate`: the two differ by one hundredth.
-- **The test of the painted scene** counts the lamps as elements of the last frame and reads the quads for the fill and the border; GPUI has no list of painted shadows for a test. That the lamp is one amber shadow and nothing else is held on the element (`surface::tests`).
+- **The sixth colour of the spec, sand `#e3c680`, is amber**: 3.6° from `state.waits`. It is orchid now, `#e3a0f7` and `#7a2591`.
+- **The light of the spec is gone** on the owner's word: `glass.lamp`, the lamp tokens and the lit variant of the sheets left with it. `glass.card_lit` is no thinner glass any more but the warm card.
+- **The colour does not come from a hash** as the spec said, but is handed out and kept; the hash is what an old row wears.
+- **The dots run only in the head of the open session**: one working agent wakes one view a step (`one_tick::`, PR 60), and the head is in the view that is awake anyway.
+- **Pills on Home rows** under the headings `Working` and `Ready` come with the cards of the next step.
 
 ### Decisions taken alone
 
-- The sign stands where the mark of the state stood, the mark after the name. The list keeps both, since the list has no pills.
-- On Home a session that waits has no amber dot: its pill and its light say it. In the list it keeps the dot.
-- The colour comes from a hash and nothing is stored. Six colours for more sessions means that two sessions of one screen often wear the same one (of six sessions about four colours are seen); the dots differ. A colour that is kept for a session and handed out so that neighbours differ needs a field in the store: not in this step.
-- The island of the open question takes 12 of the room above it and has 16 under its last line; nothing in it moved, so the motion of the answered question (`home::tests::takes_over`) holds as it was.
-- The answered question that folds away on Home has no island under it while it folds.
-- `Since` of `look-sessions`, `look-pills` and `look-light` in the feature map is `0.12.0`.
+- A table instead of a column, see above.
+- "Begins" is: heard by the window for the first time, with no sign, and alive. What has ended takes no colour from the living and wears what its id gives. The demo begins its sessions in one order, so each has the same colour at every start.
+- The sign is handed out by the window, not by the host: the window is what knows every session of the screen. Two windows that begin sessions at the same instant could give the same colour; the first one kept wins.
+- Without glass only the open question on Home has the amber line; in a session the card has it.
+- The accent of the app is no longer in a row of Home (`home::tests::still`, the fact `the accent` is redrawn but not seen).
+- `Since` of `look-sessions`, `look-pills` and `look-warm` in the feature map is `0.12.0`.
 
 ### Known
 
-- The demo makes new ids at each start, so in two pictures the same session has two colours.
-- A card of a session whose long body is cut paints its fade in the grey of a card; on a lit island that band is seen.
-- The cards of a team (`team/ask.rs`) keep the amber rule and have no light.
-- `nothing_glows_where_nobody_waits` was not seen red by a change of its own; the other five window tests and the six of the library were.
+- Sessions from before this version, and more than six living ones, can share a colour.
+- The answered question that folds away on Home has no sheet under it while it folds.
+- That a sign reaches the store from the window is held in two halves (the cockpit hands it out; the store keeps a mark with a sign), not by one test through a host.
+- Not seen by anybody: the real blurred window.
 
 ### Words for a reader of Kazakh (Б-12)
 
@@ -55,20 +57,17 @@ The second step of the look «Острова»: every session has a colour and a
 
 For `docs/DESIGN.md`, "The look in seven rules", rule 5:
 
-5. **Six colours of sessions, one light.** `sessions.inks` on the sign of a session, on the mark of what it does, on its step under way and in its pill, never as a fill of an island and never as a light. `session_sign::dots_of(id)` gives the ink and the dots, `signal::own` draws them. A state in a word is `pill::pill(id, word, Says)`: one fill of its ink at `pills.share`, no edge. `glass.lamp`: one amber light under an island that waits for the person, painted before its fill `glass.card_lit`, inside its bounds, still; a view asks `surface::beneath_what_waits` as the first child of the island and paints no light itself. Without glass and under Increase contrast an amber hairline instead. Never a border and a light together.
+5. **Six colours of sessions, and no light.** `sessions.inks` on the sign of a session, on the mark of what it does, on its line of work and as the fill of its pill, never as a fill of an island. A view asks `session_sign::dots_of(id, cx)`, `ink_of`, `word_of` and `signal::own`; the sign is given by `ade_core::Worn::handed_out` and kept with the session. A state in a word is `pill::pill(id, word, Says)`: one pale fill, no edge. What waits for the person lies on `surface::beneath_what_waits`: one even fill `glass.card_lit`, no line; without glass `glass.card`, and an amber hairline where the view says `lined`. Nothing is blurred, nothing shines.
 
-For the section "Glass", two rows more and two tables:
+For the section "Glass":
 
 | Token | black | light | Use |
 | - | - | - | - |
-| `glass.card_lit` | `#101012c7` (78 %) | `#ffffffc7` (78 %) | an island that waits: thinner, so its light is seen through it |
-| `glass.lamp` | `#ffb938` | `#ffab1f` | the one light |
-| `sessions.inks` | `#3ad6c4 #74b3ff #f590cd #c6dc52 #b9a8fa #e3a0f7` | `#055d54 #144c9c #9a226d #435906 #5136c0 #7a2591` | sign, mark, step, pill of a session |
-| `pills.share` | 0.17 | 0.13 | how much of its ink the fill of a pill takes |
+| `glass.card_lit` | `#231e15d1` (82 %) | `#fff5e4db` (86 %) | an island that waits: the card with 8 % (light: 12 %) of amber |
+| `sessions.inks` | `#3ad6c4 #74b3ff #f590cd #c6dc52 #b9a8fa #e3a0f7` | `#055d54 #144c9c #9a226d #435906 #5136c0 #7a2591` | sign, mark, line of work, fill of the pill of a session; the same in all dark and in all light looks |
+| `pills.share` | 0.17 | 0.13 | how much of its ink the fill of a pill takes (Graphite 0.12, High contrast 0.06) |
 | `pills.waits / failed / passed` | `#f7b53c / #ff7f7f / #5cd67a` | `#894d00 / #b30000 / #006a29` | the word of a state pill |
 
-A look that writes no `card_lit` and no `lamp` gets them by the rule: the colour of its card at 78 %, and the amber above by its kind. A theme of one's own inherits `[sessions]` and `[pills]` from its base.
+A look that writes no `card_lit` gets it by the rule above from its card. A theme of one's own inherits `[sessions]` and `[pills]` from its base. `tokens::sign`: a dot is 3, the gap 2, the sign 13; an unlit dot is 22 % of its ink; a running dot dips to 25 % once in 1.6 s. A pill is 20 high with 8 at its sides.
 
-Sizes, `tokens::island`: the lamp is blurred by 30 (the sigma), lies 44 from the sides and 40 from the foot of its island and is 0.42 of it high, 44 at least; under 143 of height all four shrink with the island. `tokens::sign`: a dot is 3, the gap 2, the sign 13; an unlit dot is 22 % of its ink; a running dot dips to 25 % once in 1.6 s, each 7 % of the turn after the one before. A pill is 20 high with 8 at its sides.
-
-The rule of the tests, added: every session ink reads at 3 on every island, plate and waiting island; the word of every pill at 4.5 on its own fill there; text and code at 4.5 where something waits, lit or not.
+The rule of the tests, added: the warm sheet stands 6 from its pane (CIE76) over every desk; the inks of signs are the written ones on glass and 15 apart; the sign reads at 3 on every island, plate and warm sheet; the word of a pill at 4.5 on its fill; text, soft, quiet, the amber word and code at 4.5 on the warm sheet and on a row of it; the three levels of text 5 apart on `Tinted`.

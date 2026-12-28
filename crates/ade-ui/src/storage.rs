@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use ade_core::{
-    EventBus, Held, Listens, Store, StoreError, StoreTrouble, Tidies, WayBack, disk, go_back,
+    EventBus, Held, Listens, Store, StoreError, StoreTrouble, Tidies, WayBack, Worn, disk, go_back,
     left_aside, renew, spawn_recorder, time, way_back,
 };
 use ade_host::Link;
@@ -344,7 +344,7 @@ pub fn restore(store: &Store, bus: &EventBus) -> Result<()> {
         bus.publish_project(project);
     }
     for session in store.recent_sessions(RESTORED_SESSIONS)?.into_iter().rev() {
-        bus.publish_session(rested(session));
+        bus.publish_session(Worn::as_it_was_kept(rested(session)));
     }
     Ok(())
 }

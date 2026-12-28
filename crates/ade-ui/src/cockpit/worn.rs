@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::{BusEvent, BusRecv, StoreAsk, TaskSession, Worn, time};
+use ade_core::{BusEvent, BusRecv, StoreAsk, TaskSession, Worn};
 use gpui_kit::Context;
 
 use super::Cockpit;
@@ -10,7 +10,6 @@ impl Cockpit {
     pub(super) fn hands_out_signs(&self, batch: &mut [BusRecv]) -> Vec<Arc<TaskSession>> {
         let mut living: Vec<Arc<TaskSession>> = self.state.sessions().to_vec();
         let mut signed = Vec::new();
-        let now = time::now();
         for message in batch {
             let BusRecv::Event(BusEvent::Session(heard)) = message else {
                 continue;
@@ -24,7 +23,7 @@ impl Cockpit {
                     living[at] = Arc::clone(heard);
                 }
                 None => {
-                    if Worn::begins_now(heard, now) {
+                    if Worn::is_owed_to(heard) {
                         let worn = Worn::handed_out(living.iter().map(|known| &**known));
                         Arc::make_mut(heard).sign = Some(worn);
                         signed.push(Arc::clone(heard));

@@ -6,7 +6,6 @@ use crate::session::TaskSession;
 
 pub const INKS: u8 = 6;
 pub const SHAPES: u8 = 12;
-const BEGINS_WITHIN_SECONDS: i64 = 60;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Worn {
@@ -42,9 +41,13 @@ impl Worn {
         session.sign.unwrap_or_else(|| Self::by_its_id(session.id))
     }
 
-    pub fn begins_now(session: &TaskSession, now: DateTime<Utc>) -> bool {
-        let lived = (now - session.created_at).num_seconds();
-        session.sign.is_none() && session.is_active() && lived < BEGINS_WITHIN_SECONDS
+    pub fn as_it_was_kept(mut session: TaskSession) -> TaskSession {
+        session.sign = Some(Self::of(&session));
+        session
+    }
+
+    pub fn is_owed_to(session: &TaskSession) -> bool {
+        session.sign.is_none() && session.is_active()
     }
 
     pub fn handed_out<'a>(living: impl IntoIterator<Item = &'a TaskSession>) -> Self {
