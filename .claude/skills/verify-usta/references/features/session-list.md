@@ -5,7 +5,7 @@ The sidebar holds every project with its sessions. Who needs the person stands o
 ## Sub-features
 
 - `list-groups`: `Needs you`, `Working`, then the projects.
-- `list-row`: a row says what its session does and how many steps are left. A session whose every edit git showed and then showed no more, with no commit and while the session rested, says `Answered, no files changed` and is not counted as ready. An edit git never showed (an ignored file, a file outside the folder) or one the agent put aside in the middle of its work changes nothing in what the row says.
+- `list-row`: a row says what its session does and how many steps are left. A session whose every edit git showed and then showed no more, with no commit and while the session rested, says `Answered, no files changed` and is not counted as ready. An edit git never showed (an ignored file, a file outside the folder, also one whose name ends like a file git does show) or one the agent put aside in the middle of its work changes nothing in what the row says. Not so yet, and the row says `Answered, no files changed` over work that lives on: a `git stash` while the session rests, a new file that was hidden from git afterwards, a commit on another branch followed by the way back.
 - `list-asks`: an answer that ends with a question stands under `Needs you` as `Asks you`, with a quiet amber dot and no sound; after proven work a word of courtesy stays `Ready`.
 - `list-step`: `cmd-1` to `cmd-9`, `ctrl-tab`, `cmd-shift-]` and `cmd-shift-[` go from session to session.
 - `list-pin`: pins a session to the top.
