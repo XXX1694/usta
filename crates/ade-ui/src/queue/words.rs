@@ -1,10 +1,11 @@
 use ade_core::{
-    AfterRule, QueueReason, QueueStep, QueueTaskId, QueuedTask, TaskAfter, TaskPlace, Trouble,
-    time, title_of,
+    AfterRule, MOST_COPIES, QueueReason, QueueStep, QueueTaskId, QueuedTask, TaskAfter, TaskPlace,
+    Trouble, time, title_of,
 };
 use ade_words::{self as say, Told};
 use chrono::{DateTime, Utc};
 
+use super::copies;
 use crate::cockpit::Queued;
 use crate::trouble::{comes_at, reset_time, told};
 
@@ -70,7 +71,10 @@ fn reason_at(task: &QueuedTask, queued: &Queued, now: DateTime<Utc>) -> String {
             say::queue::after_your_chat().to_owned()
         }
         QueueReason::NoSpace if task.step == QueueStep::Waiting => {
-            say::queue::no_space_yet().to_owned()
+            match copies::are_all_taken(task, queued) {
+                true => say::queue::no_copy_yet(MOST_COPIES.to_string()),
+                false => say::queue::no_space_yet().to_owned(),
+            }
         }
         QueueReason::BeforeNotGood => {
             let before = task.waits_for().and_then(|id| name_of(id, queued));

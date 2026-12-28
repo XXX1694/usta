@@ -1,3 +1,4 @@
+mod copies;
 mod head;
 pub mod morning;
 pub mod routine;

@@ -4,6 +4,8 @@ use std::collections::HashSet;
 use super::{QueuedTask, TaskPlace};
 use crate::ids::{QueueTaskId, SessionId};
 
+pub const MOST_COPIES: u8 = 12;
+
 pub fn began_its_copy<'a, T: Borrow<QueuedTask>>(
     task: &'a QueuedTask,
     tasks: &'a [T],

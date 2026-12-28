@@ -185,6 +185,11 @@ ru = "ждёт, см. выше"
 en = "needs 15 GB free on this Mac"
 ru = "нужно 15\u00A0ГБ свободного места"
 
+[no_copy_yet]
+with = ["copies"]
+en = "needs a free copy: all {copies} are taken until you look at tasks that ended"
+ru = "нужна свободная копия: все {copies} заняты, пока вы не посмотрите законченные задачи"
+
 [late]
 with = ["at"]
 en = "was due at {at}"
@@ -283,8 +288,8 @@ en = "The setup of the project failed."
 ru = "Подготовка проекта не прошла."
 
 [no_space]
-en = "No room left on this Mac."
-ru = "На Mac кончилось место."
+en = "No copy of the project was free."
+ru = "Не нашлось свободной копии проекта."
 
 [no_hooks]
 en = "Usta could not connect to this project."
