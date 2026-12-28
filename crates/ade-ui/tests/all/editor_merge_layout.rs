@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 use ade_ui::cockpit::{GitAction, PanelTab};
 use ade_ui::editor::document::Stage;
@@ -16,10 +15,7 @@ use gpui_kit::{
 use crate::editor_merge::{Bench, two_branches};
 use crate::support::repo::lines;
 use crate::support::review::{FILE, desk};
-use crate::support::{frame, open, wait_until};
-
-const ONLY_A_HANG_TAKES: Duration = Duration::from_secs(120);
-const LOOKS_EVERY: Duration = Duration::from_millis(20);
+use crate::support::{frame, open, wait_and_tell, wait_until};
 
 fn note_width(text: &str, tabular: bool, window: &Window, cx: &App) -> Pixels {
     let mut style = window.text_style();
@@ -264,21 +260,10 @@ fn check_first_conflict(
         })
     });
     let key = format!("{}#0", file.display());
-    let hangs = Instant::now() + ONLY_A_HANG_TAKES;
-    loop {
-        frame(bench.cx);
-        let wrong = bench
-            .cx
-            .update(|window, cx| out_of_sight(&page, &key, expects_three, window, cx));
-        let Some(wrong) = wrong else {
-            return;
-        };
-        assert!(
-            Instant::now() < hangs,
-            "{width}x{height} panel={with_panel}: {wrong}"
-        );
-        std::thread::sleep(LOOKS_EVERY);
-    }
+    let what = format!("the first conflict in sight at {width}x{height}, panel={with_panel}");
+    wait_and_tell(bench.cx, &what, |cx| {
+        cx.update(|window, cx| out_of_sight(&page, &key, expects_three, window, cx))
+    });
 }
 
 #[gpui_kit::test]
