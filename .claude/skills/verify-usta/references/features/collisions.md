@@ -4,7 +4,7 @@ Two sessions that change the same lines are told on Home before the merge, with 
 
 ## Sub-features
 
-- `collide-told`: names both sessions, the file and the number of places.
+- `collide-told`: names both sessions, the file and the number of places. Of several sessions in one folder it names the one whose edit of that file is not committed, else the one that edited it last; who was heard from last changes nothing.
 - `collide-open`: opens both side by side.
 - `collide-warn`: puts a note into both message boxes, the person sends it.
 - `collide-hide`: puts it away until another file collides.

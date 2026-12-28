@@ -311,6 +311,11 @@ impl Cockpit {
         surfaces
     }
 
+    pub(super) fn holds_a_device(&self, session: SessionId) -> bool {
+        let devices = &self.devices;
+        devices.surfaces.contains_key(&session) || devices.places.contains_key(&session)
+    }
+
     pub(super) fn release_device(&mut self, session: SessionId, cx: &mut Context<Self>) {
         self.devices.surfaces.remove(&session);
         self.devices.places.remove(&session);

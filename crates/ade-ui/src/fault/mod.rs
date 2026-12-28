@@ -34,7 +34,7 @@ pub(crate) use storage::{
 pub(crate) use trusting::{Goes, Stranger, ask as ask_to_trust};
 pub(crate) use worktree::{
     FULL, about_a_changed_worktree, about_a_collision, about_conflict, about_neighbour,
-    about_worktree,
+    about_spare_worktrees, about_worktree,
 };
 
 use ade_git::Passing;

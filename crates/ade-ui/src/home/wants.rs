@@ -5,6 +5,7 @@ use ade_words as say;
 
 use super::Entry;
 use crate::cockpit::CockpitState;
+use crate::signal::asked_at_the_end;
 
 const PLAN_TOOL: &str = "ExitPlanMode";
 const MOST_OPTIONS: usize = 6;
@@ -116,6 +117,9 @@ impl Wants {
             .timeline(entry.session.id)
             .and_then(|timeline| timeline.awaiting_user());
         let wish = entry.line.text.clone();
+        let asks_in_words = entry.asks_at_rest && open.is_none();
+        let timeline = state.timeline(entry.session.id).filter(|_| asks_in_words);
+        let wish = timeline.and_then(asked_at_the_end).or(wish);
         let wish = wish.unwrap_or_else(|| say::signal::wait_for_you().to_owned());
         let asked = open.and_then(|item| match item {
             TimelineItem::Permission(event) | TimelineItem::Question(event) => {

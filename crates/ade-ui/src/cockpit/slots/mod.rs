@@ -23,7 +23,7 @@ pub use self::along::Along;
 use self::arrival::Vantage;
 pub use self::clearing::LeftBehind;
 pub use self::forking::{Fork, Forks};
-use self::problem::{Problem, told};
+use self::problem::{Problem, Refused, told};
 use self::surveys::Surveys;
 use self::work::explain;
 use super::{Choices, Cockpit};
@@ -258,12 +258,17 @@ impl Cockpit {
                 branch: &branch,
                 task: &task,
             };
-            yard.prepares(session, (named, from), &in_use)
-                .map_err(|error| explain(&error, &yard, None))
+            let prepared = yard.prepares(session, (named, from), &in_use);
+            prepared.map_err(|error| {
+                let fault = explain(&error, &yard, None);
+                Refused::by(&error, fault, &yard, &in_use)
+            })
         });
         cx.spawn_in(window, async move |this, cx| {
             let equipped = job.await;
             this.update_in(cx, |this, window, cx| {
+                let equipped =
+                    equipped.map_err(|refused| this.names_who_only_answered(refused, cx));
                 let slot = this.settle_slot(equipped, cx);
                 this.slot_ready(session, wanted, slot, &vantage, window, cx);
                 this.resume_the_next(window, cx);

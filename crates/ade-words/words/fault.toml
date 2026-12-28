@@ -810,6 +810,20 @@ ru = "Все рабочие копии проекта заняты"
 en = "Merge or end one of their sessions, or allow more of them in the project."
 ru = "Слейте или завершите одну из сессий либо разрешите в проекте больше копий."
 
+[one_only_answered]
+with = ["title"]
+en = "“{title}” only answered. Free its worktree, the conversation stays."
+ru = "«{title}» только ответила. Освободите её копию, разговор останется."
+
+[some_only_answered]
+with = ["title", "n: count"]
+en = { one = "“{title}” and {n} more only answered. Free them, the conversations stay.", other = "“{title}” and {n} more only answered. Free them, the conversations stay." }
+ru = { one = "«{title}» и ещё {n} только ответили. Освободите их копии, разговоры останутся.", few = "«{title}» и ещё {n} только ответили. Освободите их копии, разговоры останутся.", many = "«{title}» и ещё {n} только ответили. Освободите их копии, разговоры останутся." }
+
+[free_worktrees]
+en = "Free"
+ru = "Освободить"
+
 [no_worktree_is_free]
 en = "No worktree is free, one holds files of yours"
 ru = "Свободных копий нет, в одной лежат ваши файлы"
