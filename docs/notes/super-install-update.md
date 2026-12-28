@@ -23,7 +23,7 @@
 - **Byte for byte or honestly not**. The old text is given back only when the file, without Usta's lines, still holds what it held (compared as values, order of keys aside). Otherwise the rest is written anew and the step is called `Changes`, never `GivesBack`. A file without a line of Usta is never touched by a removal.
 - **The line in git** goes unless a linked worktree of the project still has a settings file, which would show up in `git status` there.
 - **The window** (`ade-ui/src/cockpit/farewell.rs`): `Farewell` counts the steps of `would_remove` on a background thread; `settings/projects.rs` and `projects::confirm_removal` build their question from it. The note of every question now has the id `question-note`, so a test reads what a person reads.
-- **The update** (`ade-release/src/finish.rs`, `arrival.rs`): the mark `replaced` is written before the exchange and the exchange is refused without it; an arrival is known by the mark `arrived` or by `replaced` being gone, because a delete works on a full disk and a new file does not.
+- **The update** (`ade-release/src/finish.rs`, `arrival.rs`): the mark `replaced` is written before the exchange and the exchange is refused without it; an arrival is known by the mark `arrived` or by `replaced` being gone, because a delete works on a full disk and a new file does not. The mark and the exchange are one step, `arrival::marked_as_new`: an exchange that fails leaves no mark.
 
 ### The map: install and first start
 
@@ -58,6 +58,10 @@
 | what stays on disk | `.Usta.app.update` beside the app until the next start, the image until arrival | nothing | merely unsaid | left |
 
 The old version after a failure: seven tests of staging in `ade-release` hold it in place, whole and with nothing beside, and four tests of the exchange start it for real. No test starts it after a failure of staging, where the app itself is never touched. The line numbers of the update side were read by a helper and checked by hand only in `finish.rs` and `arrival.rs`.
+
+### A debt this night showed
+
+The tests of the exchange in `ade-release` (`finish::an_old_copy_that_was_changed_meanwhile_does_not_come_back`, `a_new_usta_that_does_not_start_gives_the_place_back`, `a_copy_that_somebody_holds_is_not_cleaned`) fail in a whole run on a Mac under load and pass alone and with `--test-threads=4`. Measured at a load of about 22: the sources of `beta` failed two whole runs of three, this branch passed three of three in four threads. They give the new program one second to be seen (`AT_ONCE`), and a loaded Mac starts a shell script later than that. The tests were left as they are.
 
 ### Decisions taken alone
 
