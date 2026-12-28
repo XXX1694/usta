@@ -253,13 +253,15 @@ fn a_reverted_edit_updates_the_night_ladder_and_its_summary(cx: &mut TestAppCont
         .shell
         .read_with(desk.cx, |shell, _| shell.cockpit().clone());
     cockpit.update(desk.cx, |cockpit, cx| {
-        cockpit.a_person_reverted(&first.project_root, cx);
+        cockpit.a_person_reverted(first.id, cx);
     });
     desk.pass(RESTED);
     let after = desk.words_of(&night.tasks[0]);
     assert!(after.contains("Not checked"), "{after}");
+    let sibling = desk.words_of(&night.tasks[1]);
+    assert!(sibling.contains("Finished, the checks passed"), "{sibling}");
     let summary = desk.sentence();
-    assert!(!summary.contains("checked"), "{summary}");
+    assert!(summary.contains("2 of 2 are done, 1 checked"), "{summary}");
 
     desk.cx.simulate_resize(sized(px(880.), px(640.)));
     desk.pass(RESTED);

@@ -20,7 +20,7 @@ use crate::format::age;
 use crate::lazy::lazy;
 use crate::motion::{child, part_of, said_anew};
 use crate::names::Script;
-use crate::signal::{Sign, Told, mark, spoken};
+use crate::signal::{Sign, Told, mark, own, spoken};
 use crate::surface::{Plates, chrome_row};
 use crate::theme::layout;
 use crate::tokens::{Type, face, size, space};
@@ -33,10 +33,15 @@ pub(crate) fn name_script() -> Script {
     Script::name(face::META.px())
 }
 
-pub(crate) fn room_for_a_name(sidebar: Pixels) -> Pixels {
+fn room_for_a_line(sidebar: Pixels) -> Pixels {
     let edges = space::S2 * 2. + space::S3 + space::S2;
     let sign = size::ICON + space::S2;
     (sidebar - edges - sign).max(Pixels::ZERO)
+}
+
+pub(crate) fn room_for_a_name(sidebar: Pixels) -> Pixels {
+    let state = size::ICON + space::S2;
+    (room_for_a_line(sidebar) - state).max(Pixels::ZERO)
 }
 
 fn line_id(row: &Row) -> Option<ElementId> {
@@ -68,7 +73,7 @@ fn second_line(row: &Row, look: Look, window: &Window, cx: &App) -> AnyElement {
     let steps = steps.map(|steps| SharedString::from(format!("{}/{}", steps.done, steps.total)));
     let width = |text: &str| Script::words(face::META.px()).reaches(text, window, cx);
     let taken = steps.as_ref().map(|steps| width(steps) + space::S2);
-    let room = room_for_a_name(look.sidebar) - taken.unwrap_or_default();
+    let room = room_for_a_line(look.sidebar) - taken.unwrap_or_default();
     let said = row.line.fitted(|said| width(said) <= room);
     let steps = steps.map(|steps| {
         div()
@@ -128,7 +133,7 @@ pub(crate) fn words(
             _ => fill::control(cx),
         })
         .when(is_bright, |title| title.font_medium())
-        .child(mark(session, line.sign, look.selected, PLACE))
+        .child(own(session.id, PLACE))
         .child(
             div()
                 .flex_1()
@@ -137,6 +142,7 @@ pub(crate) fn words(
                 .child(row.name.clone())
                 .test_text(row.name.clone()),
         )
+        .child(mark(session, line.sign, look.selected, PLACE))
         .children(
             look.in_a_pair
                 .then(|| inline_icon(IconName::Columns2).text_color(theme.muted_foreground)),

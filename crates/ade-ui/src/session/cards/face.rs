@@ -17,7 +17,7 @@ use super::body::{body, count, noted_card};
 use super::rest::not_yet;
 use super::stated::{consequence, stated, why_fetched};
 use super::worded::{always, is_about_edits, is_remembered, note, rules};
-use super::{Held, moved, quiet, slip, title_line, waits};
+use super::{Held, moved, quiet, slip, title_line};
 use crate::ids;
 use crate::motion::Reveal;
 use crate::tokens::{Type, press, size, space};
@@ -280,9 +280,8 @@ pub(crate) fn face(
         words.wrap(div().w_full().pt(space::S2).child(field))
     });
     let decide = decide(buttons, lasting, plan).opacity(not_yet(ready));
-    slip(cx)
+    slip(in_terminal || !sent, cx)
         .child(noted_card(held))
-        .child(waits(in_terminal || !sent, cx))
         .id(ids::permission_card(id))
         .role(Role::Group)
         .aria_label(named)

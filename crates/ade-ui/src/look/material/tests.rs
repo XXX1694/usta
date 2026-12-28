@@ -1,3 +1,5 @@
+mod warm;
+
 use ade_core::Glass as Stop;
 
 use super::super::shade::ratio;
@@ -278,4 +280,73 @@ fn the_inks_keep_their_order_on_glass() {
             }
         }
     }
+}
+
+#[test]
+fn every_session_ink_and_every_pill_reads_on_every_island_and_plate_over_any_desk() {
+    let mut all = desks();
+    all.push(Desk::default());
+    let mut lost = Vec::new();
+    for look in ready() {
+        for desk in &all {
+            let seen = seen(look, *desk);
+            let told = format!("{} {desk:?}", look.id);
+            let least = match desk.eyes.more_contrast {
+                true => pairs::HIGH,
+                false => pairs::least_of_text(look),
+            };
+            let sheets = match desk.shows_through() {
+                true => seen.glass.sheets(),
+                false => Sheets::default(),
+            };
+            let waits = sheets.where_it_waits();
+            assert_eq!(waits.len(), if desk.shows_through() { 16 } else { 0 });
+            let page = pairs::everywhere(look);
+            let under_a_sign = [sheets.under_a_sign(), page.clone()].concat();
+            let under_a_pill = [sheets.under_a_pill(), page].concat();
+            let pills = seen.pills;
+            let tint = |ink: Hsla| {
+                let fills = under_a_pill.iter();
+                let fills =
+                    fills.map(|sheet| super::super::shade::tinted(ink, pills.share, *sheet));
+                fills.collect::<Vec<Hsla>>()
+            };
+            let own = seen.sessions.inks.into_iter().zip(seen.session_words);
+            let states = [pills.waits, pills.failed, pills.passed].map(|word| (word, word));
+            for (ink, _) in own.clone() {
+                let sign = [("the sign of a session", ink, pairs::MARK)];
+                lost.extend(unread(&told, &under_a_sign, &sign));
+            }
+            for (ink, word) in own.chain(states) {
+                let word = [("the word of a pill", word, least)];
+                lost.extend(unread(&told, &tint(ink), &word));
+            }
+            let amber = match seen.is_dark {
+                true => seen.state.waits,
+                false => seen.state.waits_pressed,
+            };
+            let on_its_rows = [
+                ("text", seen.ink.text, least),
+                ("soft text", seen.ink.soft, least),
+                ("quiet text", seen.ink.quiet, least),
+                ("a word in amber", amber, least),
+                ("plain code", seen.code.text, least),
+                ("a comment", seen.code.comment, least),
+            ];
+            let rows = [&sheets.lit[..], &sheets.lit_rows[..]].concat();
+            lost.extend(unread(&told, &rows, &on_its_rows));
+            let held = [
+                ("text", seen.ink.text, least),
+                ("soft text", seen.ink.soft, least),
+                ("quiet text", seen.ink.quiet, pairs::MARK),
+            ];
+            lost.extend(unread(&told, &sheets.lit_held, &held));
+        }
+    }
+    assert!(
+        lost.is_empty(),
+        "{} are not read:\n{}",
+        lost.len(),
+        lost.join("\n")
+    );
 }

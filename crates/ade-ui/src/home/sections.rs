@@ -227,7 +227,10 @@ impl Placed for Item {
 fn room_for_a_name(columns: Columns) -> Pixels {
     match columns.leaf {
         Leaf::Annotated => home::NAME.px(),
-        Leaf::Plain => columns.text - space::S4 * 3. - home::PROGRESS - home::AGE,
+        Leaf::Plain => {
+            let state = size::ICON.px() + space::S2;
+            columns.text - space::S4 * 3. - home::PROGRESS - home::AGE - state
+        }
     }
 }
 

@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use ade_core::{BusEvent, Held, Store, StoreAsk, StoreError, StoreTrouble, prepare};
+use ade_core::{BusEvent, Held, Store, StoreAsk, StoreError, StoreTrouble, Worn, prepare};
 use ade_host::Link;
 use ade_host::wire::LedgerIs;
 use anyhow::{Context as _, Result, bail};
@@ -46,6 +46,7 @@ fn shown(store: &Store, host: &Link) -> Result<()> {
     }
     living.retain(|session| !is_known(session.id));
     for session in living.into_iter().chain(recent.into_iter().rev()) {
+        let session = Worn::as_it_was_kept(session);
         host.tells_here(BusEvent::Session(Arc::new(session)));
     }
     host.asks_for_the_living();

@@ -34,7 +34,7 @@ impl Cockpit {
             this.update(cx, |this, cx| {
                 let note = match done {
                     Ok(()) => {
-                        this.a_person_reverted(&root, cx);
+                        this.a_person_reverted(session, cx);
                         Some(GitNote::said(say::cockpit::restored()))
                     }
                     Err(error) => {

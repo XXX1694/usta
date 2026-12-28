@@ -20,6 +20,7 @@ use crate::fill;
 use crate::ids;
 use crate::session::reader::reader;
 use crate::session::said::{AS_IT_IS, dressed, said};
+use crate::surface::ground_of_what_waits;
 use crate::syntax::Lang;
 use crate::tokens::{DIM_ALPHA, Type, answer, press, size, space};
 use crate::words::Words as _;
@@ -167,7 +168,10 @@ pub(super) fn body(
     }
     let plan = asked.kind == AskedKind::Plan;
     let cut = !held.whole && held.is_cut();
-    let ground = fill::card(cx);
+    let ground = match !sent || asked.in_terminal {
+        true => ground_of_what_waits(cx),
+        false => fill::card(cx),
+    };
     let content = match held.plan.as_ref().filter(|_| plan) {
         Some(state) => {
             let text = dressed(TextView::new(state), AS_IT_IS, cx);

@@ -26,6 +26,7 @@ mod spoken;
 mod trace;
 mod unsent;
 mod variants;
+mod worn;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};

@@ -70,6 +70,7 @@ mod whisper;
 pub mod why;
 pub mod wire;
 pub mod wish;
+pub mod worn;
 
 pub use abilities::{Abilities, Ability};
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
@@ -168,3 +169,4 @@ pub use variants::{
 };
 pub use whisper::Whisper;
 pub use wish::Wish;
+pub use worn::Worn;

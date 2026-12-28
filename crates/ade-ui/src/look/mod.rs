@@ -28,8 +28,8 @@ pub use self::file::{Mistake, Wrong};
 pub(crate) use self::kit::written as hex;
 pub use self::material::{Glass, Material};
 pub use self::parts::{
-    Accent, Agents, Code, Device, Diff, Drawn, Field, Ground, Ink, Line, Scroll, Shares, State,
-    Team, Terminal,
+    Accent, Agents, Code, Device, Diff, Drawn, Field, Ground, Ink, Line, Pills, Scroll, Sessions,
+    Shares, State, Team, Terminal,
 };
 pub use self::picture::{Placed, place};
 pub use self::ready::{chosen, follow, name_of, named, ready, wanted};
@@ -73,6 +73,9 @@ pub struct Look {
     pub code: Code,
     pub drawn: Drawn,
     pub agents: Agents,
+    pub sessions: Sessions,
+    pub session_words: [Hsla; 6],
+    pub pills: Pills,
     pub team: Team,
     pub terminal: Terminal,
     pub scroll: Scroll,
@@ -151,6 +154,9 @@ impl Default for Look {
             code: Code::default(),
             drawn: Drawn::default(),
             agents: Agents::default(),
+            sessions: Sessions::default(),
+            session_words: Default::default(),
+            pills: Pills::default(),
             team: Team::default(),
             terminal: Terminal::default(),
             scroll: Scroll::default(),
@@ -174,6 +180,7 @@ impl Look {
             self.field,
             self.glass,
         );
+        let marks = (self.sessions, self.pills);
         own == (
             other.ground,
             other.line,
@@ -196,6 +203,7 @@ impl Look {
                     other.field,
                     other.glass,
                 )
+            && marks == (other.sessions, other.pills)
             && self.fonts == other.fonts
     }
 
@@ -215,7 +223,8 @@ impl Look {
         let code = Code::read(from, base.map(|base| &base.code))?;
         let ink = Ink::read(from, base.map(|base| &base.ink), &ground)?;
         let glass = Glass::read(from, base.map(|base| &base.glass), (&ground, &ink), is_dark)?;
-        Ok(Self {
+        let sessions = Sessions::read(from, base.map(|base| &base.sessions))?;
+        let mut look = Self {
             id,
             is_dark,
             revision: 0,
@@ -233,6 +242,9 @@ impl Look {
             code,
             drawn: Drawn::read(from, base.map(|base| &base.drawn))?,
             agents: Agents::read(from, base.map(|base| &base.agents))?,
+            session_words: sessions.inks,
+            sessions,
+            pills: Pills::read(from, base.map(|base| &base.pills))?,
             team: Team::read(from, base.map(|base| &base.team))?,
             terminal: Terminal::read(from, base.map(|base| &base.terminal))?,
             scroll: Scroll::read(from, base.map(|base| &base.scroll))?,
@@ -241,7 +253,11 @@ impl Look {
             field: Field::read(from, base.map(|base| &base.field))?,
             glass,
             highlighter: highlighter(code),
-        })
+        };
+        let (written, text) = (look.sessions.inks, pairs::least_of_text(&look));
+        pairs::marked(&mut look, &[], &[], text);
+        look.sessions.inks = written;
+        Ok(look)
     }
 }
 
