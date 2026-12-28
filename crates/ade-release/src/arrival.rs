@@ -1,4 +1,5 @@
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -65,11 +66,12 @@ impl Arrival {
 }
 
 pub(crate) fn has_arrived(room: &Path) -> bool {
-    room.join(ARRIVED).exists()
+    room.join(ARRIVED).exists() || !room.join(REPLACED).exists()
 }
 
-pub(crate) fn is_put_in_place(room: &Path, release: &Release) {
-    fs::write(room.join(REPLACED), release.tag()).ok();
+pub(crate) fn goes_in_place(room: &Path, release: &Release) -> io::Result<()> {
+    fs::create_dir_all(room)?;
+    fs::write(room.join(REPLACED), release.tag())
 }
 
 pub(crate) fn is_taken_back(room: &Path) {

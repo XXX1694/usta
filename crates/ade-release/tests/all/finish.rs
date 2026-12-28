@@ -1,5 +1,5 @@
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
+use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::thread;
@@ -315,4 +315,39 @@ fn a_new_usta_that_does_not_even_begin_is_known_before_it_is_put_in_place() {
         assert_eq!(staged.begins(), wanted, "{does}");
         assert_eq!(yard.build(), 30);
     }
+}
+
+#[test]
+fn a_new_usta_that_stays_keeps_the_place_also_when_it_cannot_write_so() {
+    let yard = Yard::new();
+    let (quit, told) = left(&yard);
+    assert_eq!(finish(&quit, SOON), Ok(true));
+    let plan = first_start(&yard, &quit);
+    let mark = yard.room.join("arrived");
+    symlink(yard.room.join("nowhere/arrived"), &mark).unwrap();
+
+    assert!(arrival(&yard).stays());
+    assert!(!mark.exists(), "the mark could not be written");
+
+    assert_eq!(finish(&plan, AT_ONCE), Ok(true));
+    assert_eq!(yard.build(), 31);
+    assert!(!told.exists(), "nobody opened the old one");
+    assert_eq!(came_back(&yard.room), None);
+}
+
+#[test]
+fn nothing_is_put_in_place_when_it_cannot_be_marked_as_new() {
+    let yard = Yard::new();
+    let (plan, told) = plan(&yard, "");
+    let mark = yard.room.join("replaced");
+    symlink(yard.room.join("nowhere/replaced"), &mark).unwrap();
+    let folder = yard.room.clone();
+
+    assert_eq!(finish(&plan, AT_ONCE), Err(Fault::NoRights { folder }));
+
+    comes_to_say(&told, "30\n");
+    assert_eq!(yard.build(), 30);
+    let folder = yard.room.clone();
+    let refused = Back::Refused(Fault::NoRights { folder });
+    assert_eq!(came_back(&yard.room), Some(refused));
 }
