@@ -75,7 +75,7 @@ impl Asker<'_> {
             .role(Role::Group)
             .aria_label(SharedString::from(question.to_owned()))
             .relative()
-            .mx(-space::S3)
+            .ml(-space::S3)
             .pt(space::S4)
             .gap(space::S0_5)
             .opacity(not_yet(ready))

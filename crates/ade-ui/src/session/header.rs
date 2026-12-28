@@ -67,35 +67,37 @@ impl SessionView {
         };
         let beside = self.sheet().annotated() && view.sidebar_shown();
         let tight = room <= Room::Tight;
+        let hangs = view.sidebar_shown();
         let own = h_flex()
             .id(ids::SESSION_SIGN)
-            .absolute()
-            .top_0()
-            .left(-(size::ICON + space::S3))
+            .flex_none()
             .size(size::ICON)
             .h(size::META_LINE + space::S0_5)
             .justify_center()
             .child(own_sign(id, status == AgentStatus::Working, cx))
+            .when(hangs, |own| {
+                own.absolute().top_0().left(-(size::ICON + space::S3))
+            })
             .test_support();
+        let name = div()
+            .min_w_0()
+            .type_running_head()
+            .truncate()
+            .child(SharedString::from(session.shown_title().to_owned()));
         let title = v_flex()
             .id(ids::SESSION_NAME)
             .relative()
             .flex_1()
             .min_w_0()
-            .child(own)
             .when(self.may_have_a_line(session, cx), |name| {
                 name.pb(workline::UNDER_THE_NAME)
             })
-            .child(
-                div()
-                    .type_running_head()
-                    .truncate()
-                    .child(SharedString::from(session.shown_title().to_owned())),
-            )
+            .child(h_flex().min_w_0().gap(space::S2).child(own).child(name))
             .when(!place.is_empty(), |name| {
                 name.child(
                     div()
                         .truncate()
+                        .when(!hangs, |place| place.pl(size::ICON + space::S2))
                         .type_caption()
                         .text_color(theme.muted_foreground)
                         .child(SharedString::from(place)),
