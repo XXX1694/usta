@@ -13,6 +13,10 @@ pub const SHARES: [f32; 3] = [372., 324., 304.];
 pub const PAD: Pixels = px(12.);
 pub const OVER_SHADOW: Pixels = px(20.);
 pub const OVER_DROP: Pixels = px(8.);
+pub const COMMAND: Pixels = px(640.);
+pub const COMMAND_HIGH: Pixels = px(56.);
+pub const SETTLES_FROM: Pixels = px(8.);
+pub const PALETTE_FROM_THE_TOP: f32 = 0.1;
 
 pub fn over_shadow(color: Hsla) -> Vec<BoxShadow> {
     vec![BoxShadow {

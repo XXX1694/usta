@@ -283,3 +283,7 @@ ru = "Расход"
 with = ["dollars"]
 en = "≈ ${dollars} by these sessions"
 ru = "≈ ${dollars} на эти сессии"
+
+[command]
+en = "Search, run a command or tell an agent"
+ru = "Найти, выполнить или поручить агенту"
