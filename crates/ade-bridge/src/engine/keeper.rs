@@ -1,5 +1,7 @@
+mod calls;
 mod way_back;
 
+pub(crate) use self::calls::a_call_begins;
 pub(super) use self::way_back::WayBack;
 
 use std::path::{Path, PathBuf};
@@ -89,6 +91,13 @@ fn told(is_quiet: bool, fact: Option<serde_json::Value>) -> Option<serde_json::V
     match is_quiet {
         true => fact,
         false => Some(brief::context("UserPromptSubmit", STILL_GOES_BACK)),
+    }
+}
+
+fn why_not(way: &WayBack) -> &'static str {
+    match way.gave_way() {
+        true => OTHERS_AT_WORK,
+        false => AT_WORK,
     }
 }
 
@@ -220,15 +229,13 @@ impl Live {
         neighbours.goes_back(session, way_back.clone());
         self.hands.last = Some(tokio::spawn(async move {
             after(last).await;
-            if neighbours.is_at_work(session) || !way_back.begins() {
-                let why = match way_back.gave_way() {
-                    true => OTHERS_AT_WORK,
-                    false => AT_WORK,
-                };
+            if neighbours.is_at_work(session) || !way_back.is_open() {
+                let why = why_not(&way_back);
                 way_back.ends();
                 bus.publish_checkpoint(session, refused(why));
                 return;
             }
+            let begun = way_back.clone();
             let going = tokio::task::spawn_blocking(move || {
                 let kept = Checkpoints::of(&folder, &session.to_string())?;
                 let shares = |other: &PathBuf| {
@@ -236,20 +243,21 @@ impl Live {
                         .is_ok_and(|other| other.root() == kept.root())
                 };
                 if neighbours.at_work_beside(session).iter().any(shares) {
-                    return Ok(None);
+                    return Ok(Err(OTHERS_AT_WORK));
+                }
+                if !begun.begins() {
+                    return Ok(Err(why_not(&begun)));
                 }
                 let points = kept.list()?;
                 let to = points.iter().find(|point| point.id == wanted.checkpoint);
                 let to = to.map(|point| point.taken_at);
                 let seen = wanted.seen.as_deref();
                 kept.go_back_as_seen(&wanted.checkpoint, seen, &wanted.leave)
-                    .map(|went| Some((went, to)))
+                    .map(|went| Ok((went, to)))
             });
             let news = match going.await {
-                Ok(Ok(None)) => CheckpointNews::Refused {
-                    reason: OTHERS_AT_WORK.to_owned(),
-                },
-                Ok(Ok(Some((went, to)))) => {
+                Ok(Ok(Err(why))) => refused(why),
+                Ok(Ok(Ok((went, to)))) => {
                     checks.tell_of_files(session, Told::WentBack(fact(&went)));
                     row.payload = TracePayload::WentBack {
                         to: to.unwrap_or(went.saved.taken_at),

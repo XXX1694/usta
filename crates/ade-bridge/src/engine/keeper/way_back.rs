@@ -49,7 +49,7 @@ impl WayBack {
     }
 
     #[cfg(test)]
-    pub(super) async fn goes(&self) {
+    pub(in crate::engine) async fn goes(&self) {
         let mut stage = self.0.subscribe();
         let _ = stage.wait_for(|stage| *stage == Stage::Goes).await;
     }
@@ -65,6 +65,19 @@ async fn all_are_over(ways: &[WayBack], within: Duration, ends_as: Stage) -> boo
         }
     };
     tokio::time::timeout(within, all).await.is_ok()
+}
+
+fn none_goes(ways: &[WayBack], ends_as: Stage) -> bool {
+    let still_goes = |way: &&WayBack| !way.turns(ends_as) && way.is_open();
+    ways.iter().filter(still_goes).count() == 0
+}
+
+pub(super) fn close_at_once(ways: &[WayBack]) -> bool {
+    none_goes(ways, Stage::Closed)
+}
+
+pub(super) fn give_way_at_once(ways: &[WayBack]) -> bool {
+    none_goes(ways, Stage::GaveWay)
 }
 
 pub(super) async fn closes(ways: &[WayBack], within: Duration) -> bool {
@@ -104,5 +117,23 @@ mod tests {
         );
         goes.ends();
         assert!(give_way(&both, Duration::from_millis(10)).await);
+    }
+
+    #[test]
+    fn at_once_every_way_that_waits_is_ended_and_one_that_goes_is_named() {
+        let (waits, goes, later) = (WayBack::default(), WayBack::default(), WayBack::default());
+        assert!(goes.begins());
+        let all = [waits.clone(), goes.clone(), later.clone()];
+        assert!(!give_way_at_once(&all), "one of them goes");
+        assert!(waits.gave_way() && later.gave_way(), "also the one after");
+        assert!(goes.is_open() && !goes.gave_way());
+        goes.ends();
+        assert!(give_way_at_once(&all) && close_at_once(&all));
+        let own = WayBack::default();
+        assert!(close_at_once(std::slice::from_ref(&own)));
+        assert!(
+            !own.gave_way() && !own.begins(),
+            "it was closed, not given way"
+        );
     }
 }

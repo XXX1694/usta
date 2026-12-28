@@ -15,7 +15,10 @@ The third step of the look «Острова»: Home is islands of sessions in la
 - The pill of a working session says `Working` of one (`Работает`), not of many.
 - On the stop `Clear` of the glass the three levels of text stand apart again in every look.
 - **Gone from Home:** the faint field of code beside the page, which was lit near the pointer and drifted while an agent worked. Nothing but islands lies on the glass of the window. No act went with it. It stays beside a chat whose panel is put away. Home now draws no frames while agents work.
-- What ended while the person was away stands under `Ready`; it stood above `Working`.
+- What ended while the person was away stands under `Ready`; it stood above `Working`. A session that fell meanwhile lies in `Needs you`, and the capsule of `Needs you` counts what the sentence counts.
+- The request of an island that waits is read whole: it wraps to three lines at most, and the pointer tells the rest.
+- The overview names limits `Limits`; `Spend` stands only over a cost. Branches stand by project, each project with a trunk of its own; past eight it says how many more.
+- The amber dot of `Needs you` is there only with a number.
 
 ## Progress
 
@@ -59,8 +62,16 @@ The third step of the look «Острова»: Home is islands of sessions in la
 
 On an island the colour of a session is in four small flat places: the nine dots, the mark of what its agent does, the pill `Working` and the step under way of its line; and in the overview in the line and the dot of its branch and its pill. It is never a fill of an island, a border or a light. The state is always said by the word of the pill and the shape of the mark as well. Pictures: `after/*-home-1440x900-desk-{white,black,picture}.png`.
 
+### After the review of the pull request
+
+- **The called overview took no clicks: an island under it answered.** `surface::island(Material::Overlay)` occludes now, so no sheet that covers islands can forget it. `home_islands::the_overview_is_the_panel_of_home_…` clicks through it and stays on Home.
+- **Three things were said and held by no test.** Now: `home_overview::the_overview_says_what_the_sessions_of_home_stand_at` (a check that fell is no pass, a row for every branch, each limit once, a cost only when there is one), `home_overview::the_capsule_of_a_lane_says_how_many_it_holds_as_the_sentence_does`, `home_overview::home_lies_on_the_glass_of_the_window_and_its_islands_ask_for_no_frames`. Each was seen red under its mutation. `…folds_after_four` names 4. `an_island_is_as_fresh_as_a_full_redraw_…` held nothing its neighbours do not hold and is gone.
+- **How to catch this next time** (the third time a thing said of the look had no test; not built here, an hour did not do it): every line of `## Changelog` in a note of a branch ends with the name of the test that holds it, and a test of `ade-core` beside `feature_map` fails when such a name is no `fn` under `crates/`. A line without a test says `no test:` and why, and review reads only those.
+- **Not done of what the review asked:** what ended meanwhile is not moved above the lanes in a window of 880 (it stands under `Ready`, at the fold); the wide form of the tasks of the queue (`Leaf::Annotated` in `home/queue/`) is dead code and still there; the names and conditions of the tasks of the queue are still cut in a lane; the property of the clock of PR 60, "it goes on when its first listener left the screen", is held by no test since the field left Home; an empty lane keeps its room, so that an island that comes moves no other lane.
+
 ### Known
 
+- Over a black desktop in the dark look the window is still dark with coloured marks and the dark slab of the sidebar; that goes with the step that takes the sidebar away.
 - Not seen by anybody: the real blurred window.
 - One long line (a commit sent nowhere, the name of a task of the queue) is cut in a narrow lane; its whole text is in its label for the screen reader.
 - An empty lane keeps its capsule and its room.
@@ -69,7 +80,7 @@ On an island the colour of a session is in four small flat places: the nine dots
 
 ### Words for a reader of Kazakh (Б-12)
 
-`home`: `overview` «Шолу», `branches` «Тармақтар», `branches_into` «{base} тармағына баратын тармақтар», `checks` «Тексерулер», `checks_told` «{all} ішінен {passed} өтті», `spend` «Шығын», `spent_by_these` «Осы сессияларға ≈ ${dollars}».
+`home`: `limits` «Лимиттер», `overview` «Шолу», `branches` «Тармақтар», `branches_into` «{base} тармағына баратын тармақтар», `checks` «Тексерулер», `checks_told` «{all} ішінен {passed} өтті», `spend` «Шығын», `spent_by_these` «Осы сессияларға ≈ ${dollars}».
 
 ## Design
 

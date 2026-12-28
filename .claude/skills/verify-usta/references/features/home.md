@@ -6,13 +6,13 @@ The first page of every morning: one sentence says who needs the person, and eve
 
 - `home-sentence`: one sentence: who needs you, who works, what is ready. It opens the overview island, or stands on an island above the lanes where the overview is not there.
 - `home-lanes`: three lanes side by side, each under a capsule with its name and how many it holds. A window that gives Home less room lets the overview go first, then lays two lanes with `Ready` under `Working`, then one. Left and right go from lane to lane.
-- `home-overview`: an island at the right of a wide window: the sentence, the branches of the sessions each with what it stands at, the last check of every session, the limits of the plan with what these sessions cost, and how many tasks the queue holds. `cmd-j` puts it away, and calls it over the lanes where it has no room; `esc` sends it back.
+- `home-overview`: an island at the right of a wide window: the sentence, the branches of the sessions each with what it stands at, the last check of every session, the limits of the plan, what these sessions cost, and how many tasks the queue holds. Branches stand by project. `cmd-j` puts it away, and calls it over the lanes where it has no room; `esc` sends it back.
 - `home-answer`: the question that waits longest stands open at the top of `Needs you` on an island of its own, with the sign of its session, the pill `Waits` with how long, on a warm sheet (`look-warm`); a digit or a click answers it. Every other session that waits is a warm island under it, and a click opens its question in place of the first. An answer that ended with a question stands there by its last line as it was written, without the marks of bold and of code and with hidden signs spelled out, and with `Answer` that opens the chat. When that line cannot be told whole (an item of a list, a lone `*`, more than 240 letters) the card says `Asks you`, as the list always does.
 - `home-grant`: allows or denies a command that is seen whole and can be undone.
 - `home-rows`: every session is an island: the sign of its session, its project, the mark and the pill of its state, its name, the step, what is left of the steps or its line of work, the size of the change, the time and its one next act; when a step changes, the beginning it keeps stands, the end that changed leaves upwards and only then the new end comes from below. A lane shows four islands of a section and folds the rest under `N more`.
 - `home-review`: `Review` opens a ready session with its changes.
 - `home-send`: checked work in a branch the server does not have is named in the sentence, and `Push` on its row opens the session with its changes and asks at once where it sends (`Push to GitHub?`); nothing is sent before that answer.
-- `home-away`: after ten minutes away a section under `Ready` says what happened meanwhile.
+- `home-away`: after ten minutes away a section under `Ready` says what happened meanwhile; a session that fell meanwhile lies in `Needs you`.
 - `home-repair`: a project that cannot be reached shows `Repair`.
 - `home-sent-nowhere`: names commits of the main branch that are only on this Mac.
 

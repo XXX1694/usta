@@ -15,7 +15,7 @@ pub fn island(material: Material, cx: &App) -> Div {
         .border_color(glass.hair)
         .rounded(radius::PANE);
     match material {
-        Material::Overlay => sheet.shadow(island::over_shadow(glass.shadow)),
+        Material::Overlay => sheet.shadow(island::over_shadow(glass.shadow)).occlude(),
         Material::Chrome | Material::Card | Material::Pane => sheet,
     }
 }

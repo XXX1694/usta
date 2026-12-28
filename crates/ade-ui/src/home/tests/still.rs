@@ -10,7 +10,6 @@ use ade_core::{
 use ade_words::{Tongue, here};
 use chrono::TimeDelta;
 use gpui_kit::TestAppContext;
-use gpui_kit::test::TestWindowExt as _;
 use serde_json::json;
 
 use super::RESTED;
@@ -168,22 +167,6 @@ const FACTS: [Fact; 21] = [
         it.chooses(|prefs| prefs.density = Density::Roomy);
     }),
 ];
-
-#[gpui_kit::test]
-fn an_island_is_as_fresh_as_a_full_redraw_when_the_window_is_made_narrow(cx: &mut TestAppContext) {
-    let mut home = watched(cx);
-    home.rests(RESTED);
-    let card = ids::home_card(home.of(Who::Works).id);
-    let width = |home: &mut Watched<'_>| {
-        let card = card.clone();
-        let wide = |window: &mut gpui_kit::Window| window.find(card).bounds().size.width;
-        home.desk.cx.update(|window, _| wide(window))
-    };
-    let was = width(&mut home);
-    home.is_made(880., 640.);
-    assert_ne!(width(&mut home), was, "its lane has another width");
-    home.is_as_fresh_as_a_full_redraw("the width");
-}
 
 #[gpui_kit::test]
 fn a_row_changes_with_every_fact_it_shows(cx: &mut TestAppContext) {

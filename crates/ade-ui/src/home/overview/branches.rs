@@ -7,7 +7,7 @@ use gpui_kit::{AnyElement, App, Hsla, SharedString, TestSupportExt, canvas, div,
 
 use super::super::Entry;
 use crate::cockpit::{Cockpit, HomeKey};
-use crate::commits::{Flowing, flowing, trunk};
+use crate::commits::{Flowing, flowing, trunk as trunk_line};
 use crate::pill::{Says, pill};
 use crate::signal::{Sign, changed};
 use crate::tokens::{Type, home, space};
@@ -24,15 +24,21 @@ pub(super) struct Branch {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(super) struct Branches {
-    pub(super) all: Vec<Branch>,
+pub(super) struct Trunk {
+    pub(super) project: Option<SharedString>,
     pub(super) base: Option<SharedString>,
+    pub(super) all: Vec<Branch>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Branches {
+    pub(super) trunks: Vec<Trunk>,
+    pub(super) more: usize,
 }
 
 impl Branches {
     pub(super) fn of(entries: &[Entry], cockpit: &Cockpit) -> Self {
-        let mut bases: Vec<String> = Vec::new();
-        let mut all = Vec::new();
+        let (mut trunks, mut shown, mut more): (Vec<Trunk>, usize, usize) = (Vec::new(), 0, 0);
         for entry in entries {
             let session = &entry.session;
             let git = cockpit.git_of(session);
@@ -44,39 +50,48 @@ impl Branches {
             if base.as_deref() == Some(name.as_str()) {
                 continue;
             }
-            if let Some(base) = base
-                && !bases.contains(&base)
-            {
-                bases.push(base);
+            if shown == home::BRANCHES_AT_ONCE {
+                more += 1;
+                continue;
             }
+            shown += 1;
+            let project = cockpit.state().project_of(session);
+            let project = project.map(|project| SharedString::from(project.name.clone()));
             let told = changed(session.diff).filter(|_| entry.has_its_change);
-            all.push(Branch {
+            let branch = Branch {
                 session: session.id,
                 name: name.into(),
                 changed: told.map(SharedString::from),
                 section: entry.section,
                 sign: entry.line.sign,
-            });
+            };
+            let base = base.map(SharedString::from);
+            match trunks.iter_mut().find(|trunk| trunk.project == project) {
+                Some(trunk) => {
+                    trunk.base = trunk
+                        .base
+                        .take()
+                        .filter(|known| Some(known) == base.as_ref());
+                    trunk.all.push(branch);
+                }
+                None => trunks.push(Trunk {
+                    project,
+                    base,
+                    all: vec![branch],
+                }),
+            }
         }
-        all.truncate(home::BRANCHES_AT_ONCE);
-        let base = (bases.len() == 1).then(|| bases.remove(0).into());
-        Self { all, base }
+        Self { trunks, more }
     }
 
-    fn title(&self) -> SharedString {
-        match &self.base {
-            Some(base) => say::home::branches_into(base).into(),
-            None => say::home::branches().into(),
-        }
-    }
-
-    fn drawn_lines(&self, cx: &App) -> impl IntoElement + use<> {
-        let inks = self.all.iter().map(|branch| {
+    fn drawn_lines(trunk: &Trunk, cx: &App) -> impl IntoElement + use<> {
+        let inks = trunk.all.iter().map(|branch| {
             let works = branch.sign.works();
             (session_sign::ink_of(branch.session, cx), works)
         });
         let inks: Vec<(Hsla, bool)> = inks.collect();
         let (row, quiet) = (home::BRANCH.px(), fill::idle(cx));
+        let high = row * (inks.len() + 1) as f32;
         canvas(
             |_, _, _| {},
             move |bounds, (), window, _| {
@@ -84,7 +99,7 @@ impl Branches {
                 let dots = bounds.left() + home::BRANCH_LANE - home::BRANCH_STEM;
                 let middle = |at: usize| bounds.top() + row * at as f32 + row / 2.;
                 let foot = middle(inks.len());
-                trunk(point(stem, middle(0) + row / 2.), foot, quiet, window);
+                trunk_line(point(stem, middle(0) + row / 2.), foot, quiet, window);
                 for (at, (ink, works)) in inks.iter().enumerate() {
                     let branch = Flowing {
                         dot: point(dots, middle(at)),
@@ -101,7 +116,7 @@ impl Branches {
         .top_0()
         .left_0()
         .w(home::BRANCH_LANE)
-        .h(row * (self.all.len() + 1) as f32)
+        .h(high)
     }
 
     fn said(branch: &Branch, cx: &App) -> impl IntoElement + use<> {
@@ -144,34 +159,67 @@ impl Branches {
             .into_any_element()
     }
 
-    pub(super) fn drawn(&self, is_wide: bool, cx: &App) -> Option<AnyElement> {
-        if self.all.is_empty() {
-            return None;
-        }
-        let rows = self.all.iter().map(|branch| Self::row(branch, is_wide, cx));
-        let base = self.base.clone().map(|base| {
-            mono(base, cx)
-                .truncate()
-                .text_color(cx.theme().muted_foreground)
-        });
+    fn trunk(&self, trunk: &Trunk, is_wide: bool, cx: &App) -> AnyElement {
+        let quiet = cx.theme().muted_foreground;
+        let rows = trunk
+            .all
+            .iter()
+            .map(|branch| Self::row(branch, is_wide, cx));
+        let base = trunk.base.clone().map(|base| mono(base, cx).truncate());
         let foot = h_flex()
             .w_full()
             .h(home::BRANCH)
             .pl(home::BRANCH_LANE)
+            .text_color(quiet)
             .children(base);
+        let project = trunk.project.clone().filter(|_| self.trunks.len() > 1);
+        let project = project.map(|project| {
+            div()
+                .type_meta()
+                .text_color(quiet)
+                .child(project.clone())
+                .test_text(project)
+        });
         let list = v_flex()
             .relative()
             .w_full()
-            .child(self.drawn_lines(cx))
+            .child(Self::drawn_lines(trunk, cx))
             .children(rows)
             .child(foot);
+        v_flex()
+            .w_full()
+            .children(project)
+            .child(list)
+            .into_any_element()
+    }
+
+    pub(super) fn drawn(&self, is_wide: bool, cx: &App) -> Option<AnyElement> {
+        if self.trunks.is_empty() {
+            return None;
+        }
+        let title = match (self.trunks.as_slice(), self.trunks[0].base.as_ref()) {
+            ([_], Some(base)) => say::home::branches_into(base),
+            _ => say::home::branches().to_owned(),
+        };
+        let trunks = self.trunks.iter();
+        let trunks = trunks.map(|trunk| self.trunk(trunk, is_wide, cx));
+        let more = (self.more > 0).then(|| {
+            let told = SharedString::from(say::home::more(self.more));
+            div()
+                .pl(home::BRANCH_LANE)
+                .type_meta()
+                .text_color(cx.theme().muted_foreground)
+                .child(told.clone())
+                .test_text(told)
+        });
         Some(
             v_flex()
                 .id(ids::HOME_BRANCHES)
                 .w_full()
                 .gap(space::S2)
-                .child(section_label(self.title(), cx))
-                .child(list)
+                .child(section_label(title, cx))
+                .children(trunks)
+                .children(more)
                 .test_support()
                 .into_any_element(),
         )

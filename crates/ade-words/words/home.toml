@@ -275,6 +275,10 @@ with = ["passed", "all"]
 en = "{passed} of {all} passed"
 ru = "прошло {passed} из {all}"
 
+[limits]
+en = "Limits"
+ru = "Лимиты"
+
 [spend]
 en = "Spend"
 ru = "Расход"

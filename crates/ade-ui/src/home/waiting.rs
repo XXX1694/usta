@@ -5,6 +5,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable as _, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -20,8 +21,9 @@ use super::wants::Wants;
 use super::{Entry, PLACE};
 use crate::cockpit::Cockpit;
 use crate::fill;
+use crate::names::Script;
 use crate::signal::{Told, own, spoken};
-use crate::tokens::{Type, home, island, radius, size, space};
+use crate::tokens::{Type, face, home, island, radius, size, space};
 use crate::widgets::{inline_icon, mono};
 use crate::words::Words as _;
 use crate::{ids, session_menu};
@@ -30,6 +32,7 @@ use crate::{ids, session_menu};
 pub(super) struct Waiting {
     pub(super) entry: Entry,
     said: SharedString,
+    lines: usize,
     command: Option<Rc<Cut>>,
 }
 
@@ -45,9 +48,13 @@ impl Waiting {
         let command = wants.command.as_deref();
         let command = command.map(|it| cut(it, home::WAITS_LINES, width, window, cx));
         let command = command.filter(|cut| cut.hidden == 0);
+        let said = in_one_line(&wants.title);
+        let reach = Script::words(face::BODY.px()).reaches(&said, window, cx);
+        let lines = (reach * home::WRAPS / width).ceil() as usize;
         Self {
             entry,
-            said: in_one_line(&wants.title),
+            said,
+            lines: lines.clamp(1, home::WAITS_SAID),
             command: command.map(Rc::new),
         }
     }
@@ -55,7 +62,8 @@ impl Waiting {
     pub(super) fn height(&self) -> Pixels {
         let command = self.command.as_ref();
         let command = command.map(|cut| size::CODE_LINE * cut.lines as f32);
-        let lines = size::KEY.px() + size::TITLE_LINE * 2. + home::FOOT.px();
+        let said = size::TITLE_LINE * (1 + self.lines) as f32;
+        let lines = size::KEY.px() + said + home::FOOT.px();
         island::PAD * 2. + home::ISLAND_GAP * 2. + lines + command.unwrap_or_default()
     }
 
@@ -77,12 +85,15 @@ impl Waiting {
             let command = mono(cut.shown.clone(), cx).w_full();
             command.text_color(theme.muted_foreground)
         });
+        let whole = self.said.clone();
         let said = div()
-            .h(size::TITLE_LINE)
-            .truncate()
+            .id(ids::session_words(PLACE, self.entry.session.id))
+            .h(size::TITLE_LINE * self.lines as f32)
+            .line_clamp(self.lines)
             .type_body()
             .text_color(theme.foreground)
-            .child(self.said.clone());
+            .child(self.said.clone())
+            .tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx));
         v_flex()
             .w_full()
             .child(said.test_text(self.said.clone()))

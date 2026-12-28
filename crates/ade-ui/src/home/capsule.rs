@@ -37,7 +37,7 @@ impl Head {
         };
         Self {
             count: (count > 0).then_some(count),
-            mark,
+            mark: mark.filter(|_| count > 0),
             ..Self::named(key.name(), key.title())
         }
     }

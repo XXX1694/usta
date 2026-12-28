@@ -154,6 +154,7 @@ mod history_damage;
 mod home_ages;
 mod home_islands;
 mod home_keys;
+mod home_overview;
 mod hunt;
 mod ide_keys;
 mod instance;

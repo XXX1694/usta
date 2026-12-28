@@ -152,6 +152,7 @@ impl Item {
                 Lane::Needs
             }
             Self::More(Fold::Collisions, _) => Lane::Needs,
+            Self::Row(entry, ..) if entry.fell_meanwhile() => Lane::Needs,
             Self::Row(entry, ..) => Lane::of(entry.section),
             Self::Heading(key, _) | Self::Over(_, key) => Lane::of(*key),
             Self::More(Fold::Section(key), _) => Lane::of(*key),
@@ -328,6 +329,10 @@ pub(super) fn items(
             false => row((entry, name)),
         });
     }
+    let (fell, mut meanwhile): (Vec<_>, Vec<_>) = taken(HomeKey::Away)
+        .into_iter()
+        .partition(|(entry, _)| entry.fell_meanwhile());
+    items.extend(fell.into_iter().map(row));
     items.extend(Unsaved::of(cockpit.read(cx)).map(Item::Unsaved));
     items.extend(collisions(cockpit, needs, &unfolded, window, cx));
     items.extend(
@@ -336,7 +341,10 @@ pub(super) fn items(
             .map(Item::Nowhere),
     );
     for key in SECTIONS {
-        let these = taken(key);
+        let these = match key {
+            HomeKey::Away => std::mem::take(&mut meanwhile),
+            _ => taken(key),
+        };
         let over = queue::over(cockpit, away, key, leaf, cx);
         let is_told = night_is_told && key == HomeKey::Away;
         let mut over = over.filter(|_| !is_told).peekable();
