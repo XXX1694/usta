@@ -128,20 +128,25 @@ fn a_helper_of_claude_code_itself_is_not_counted() {
 }
 
 #[test]
-fn one_who_comes_back_stands_under_its_launch_unless_this_life_knows_better() {
+fn one_who_comes_back_stands_under_its_launch_unless_this_life_met_it() {
     let mut crew = Crew::default();
     let (before, now) = (EventId::new(), EventId::new());
-    assert_eq!(crew.came_back("a", before, "Explore"), Some(None));
+    assert!(crew.came_back("a", before, "Explore"));
     assert_eq!(crew.signature("a"), ("Explore", Some(before)));
     assert!(!crew.is_on_duty("a"));
+    assert!(crew.came_back("anybody", before, SUBAGENT));
+    assert!(
+        !crew.has_a_kind("anybody"),
+        "the word for anybody is no kind"
+    );
 
     crew.meet("b", None);
     let made_up = crew.signature("b").1;
-    assert_eq!(crew.came_back("b", before, SUBAGENT), Some(made_up));
-    assert_eq!(crew.signature("b").1, Some(before));
-    assert!(!crew.has_a_kind("b"), "the word for anybody is no kind");
+    assert!(!crew.came_back("b", before, "Explore"));
+    assert_eq!(crew.signature("b").1, made_up, "it stays where it works");
+    assert!(!crew.has_a_kind("b"));
 
     crew.launched("c", now, false);
-    assert_eq!(crew.came_back("c", before, "Explore"), None);
+    assert!(!crew.came_back("c", before, "Explore"));
     assert_eq!(crew.signature("c").1, Some(now));
 }

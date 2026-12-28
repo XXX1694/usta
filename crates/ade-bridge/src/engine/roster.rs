@@ -127,7 +127,7 @@ impl Roster {
         listed.under = made_up.or(listed.under);
     }
 
-    pub(super) fn came_back(&mut self, id: &str, name: Option<&str>, made_up: Option<EventId>) {
+    pub(super) fn came_back(&mut self, id: &str, name: Option<&str>) {
         let earlier = self.listed.iter_mut().filter(|(other, _)| *other != id);
         for (_, listed) in earlier.filter(|(_, listed)| listed.is_of_before()) {
             if name.is_some() && listed.name.as_deref() == name {
@@ -136,7 +136,6 @@ impl Roster {
         }
         let listed = self.listed(id);
         listed.name = listed.name.take().or(name.map(str::to_owned));
-        listed.under = made_up.or(listed.under);
     }
 
     pub(super) fn under(&self, id: &str) -> Option<EventId> {
@@ -347,8 +346,8 @@ mod tests {
     fn a_name_of_now_is_found_before_the_same_name_of_an_earlier_life() {
         const NOW: &str = "a0000000000000000";
         let mut roster = Roster::default();
-        roster.came_back(A, Some("docs"), None);
-        roster.came_back(B, Some("docs"), None);
+        roster.came_back(A, Some("docs"));
+        roster.came_back(B, Some("docs"));
         assert_eq!(
             roster.found("docs"),
             Some(B),
@@ -359,7 +358,7 @@ mod tests {
 
         roster.launched(NOW, &Agent::Main, Some("docs"), None);
         assert_eq!(roster.found("docs"), Some(NOW));
-        roster.came_back(B, Some("docs"), None);
+        roster.came_back(B, Some("docs"));
         assert_eq!(roster.found("docs"), Some(NOW));
         assert_eq!(roster.name_of(NOW), Some("docs"));
     }

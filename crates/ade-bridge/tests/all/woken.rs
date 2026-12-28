@@ -218,3 +218,45 @@ async fn a_history_that_opens_late_is_asked_with_the_next_hook() {
 
     stands_with_its_task(&second.rows().await);
 }
+
+fn steps_after_the_restart(rows: &[TraceEvent]) -> Vec<&TraceEvent> {
+    let built =
+        |row: &&TraceEvent| row.summary.contains("make build") || row.summary.contains("make test");
+    rows.iter().filter(built).collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_history_that_opens_after_the_agent_woke_neither_splits_it_nor_leaves_it_at_work() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("usta.db");
+    let mut first = begins(&file, None, true).await;
+    one_that_went_apart(&mut first.rig, None).await;
+    let session = first.ends().await;
+
+    let mut second = begins(&file, Some(session), false).await;
+    is_woken(&mut second.rig, A).await;
+    second.rig.bridge.recalls().reads(Arc::clone(&second.store));
+    let rig = &mut second.rig;
+    rig.told("PreToolUse", by(A, bash("toolu_z", "make test")))
+        .await;
+    rig.told("SubagentStop", by(A, stopped("Built."))).await;
+    rig.stops("It is built.", &[]).await;
+
+    let rows = second.rows().await;
+    let steps = steps_after_the_restart(&rows);
+    let [before, after] = steps.as_slice() else {
+        panic!("{} steps after the restart, two were made", steps.len());
+    };
+    assert_eq!(
+        before.parent_id, after.parent_id,
+        "it works on in two places"
+    );
+    let teams = Teams::from_events(&rows);
+    for team in teams.all() {
+        let picture = team.picture(ade_core::time::now());
+        for member in &picture.members {
+            let (task, standing) = (member.task(), member.standing());
+            assert!(!standing.is_open(), "{task:?} still stands {standing:?}");
+        }
+    }
+}

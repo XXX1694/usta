@@ -148,26 +148,16 @@ impl Crew {
         }
     }
 
-    pub(super) fn came_back(
-        &mut self,
-        id: &str,
-        launch: EventId,
-        kind: &str,
-    ) -> Option<Option<EventId>> {
-        let met = self.members.get(id).map(|member| member.group);
-        if self
-            .members
-            .get(id)
-            .is_some_and(|member| member.launch_known)
-        {
-            return None;
+    pub(super) fn came_back(&mut self, id: &str, launch: EventId, kind: &str) -> bool {
+        if self.knows(id) {
+            return false;
         }
-        let is_news = !kind.is_empty() && kind != SUBAGENT && !self.has_a_kind(id);
-        self.name(id, is_news.then_some(kind));
+        let kind = Some(kind).filter(|kind| *kind != SUBAGENT);
+        self.name(id, kind);
         let member = self.member(id);
         member.group = launch;
         member.launch_known = true;
-        Some(met.filter(|made_up| *made_up != launch))
+        true
     }
 
     pub(super) fn launched_by_one_of(&mut self, id: &str, open: &[EventId]) {

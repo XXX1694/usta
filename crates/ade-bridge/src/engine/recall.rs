@@ -51,8 +51,11 @@ pub(super) enum Recall {
 
 impl Live {
     pub(super) async fn recalls_its_crew(&mut self, memory: &Recalls) {
-        let asked = match std::mem::replace(&mut self.recall, Recall::Done) {
-            Recall::Done => return,
+        let asked = match std::mem::take(&mut self.recall) {
+            Recall::Done => {
+                self.recall = Recall::Done;
+                return;
+            }
             Recall::Asked(asked) if !asked.is_finished() => {
                 self.recall = Recall::Asked(asked);
                 return;
@@ -61,12 +64,14 @@ impl Live {
             Recall::Owed => memory.asks(self.session.id),
         };
         let Some(mut asked) = asked else {
-            self.recall = Recall::Owed;
             return;
         };
         match timeout(WAITS_FOR_THE_STORE, &mut asked).await {
-            Ok(Ok(Some(joined))) => self.crew_is_back(&joined),
-            Ok(_) => self.recall = Recall::Owed,
+            Ok(Ok(Some(joined))) => {
+                self.crew_is_back(&joined);
+                self.recall = Recall::Done;
+            }
+            Ok(_) => {}
             Err(_) => self.recall = Recall::Asked(asked),
         }
     }
@@ -74,9 +79,8 @@ impl Live {
     fn crew_is_back(&mut self, joined: &[Joined]) {
         let latest = joined.len().saturating_sub(MOST_KNOWN);
         for one in &joined[latest..] {
-            if let Some(made_up) = self.crew.came_back(&one.agent, one.launch, &one.kind) {
-                self.roster
-                    .came_back(&one.agent, one.name.as_deref(), made_up);
+            if self.crew.came_back(&one.agent, one.launch, &one.kind) {
+                self.roster.came_back(&one.agent, one.name.as_deref());
             }
         }
     }
