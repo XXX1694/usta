@@ -195,7 +195,7 @@ impl Shell {
             display_id,
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             window_min_size: Some(size(layout::PANEL_WINDOW_LEAST, layout::PANEL_WINDOW_LEAST)),
-            ..column_head::window_options()
+            ..column_head::window_options_of_a_page()
         };
         self.cockpit
             .update(cx, |cockpit, cx| cockpit.panel_stands_apart(true, cx));

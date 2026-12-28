@@ -26,9 +26,17 @@ pub enum Rule {
 }
 
 pub fn window_options() -> WindowOptions {
+    with_the_lights_at(layout::TRAFFIC_LIGHTS)
+}
+
+pub fn window_options_of_a_page() -> WindowOptions {
+    with_the_lights_at(layout::TRAFFIC_LIGHTS_ON_A_PAGE)
+}
+
+fn with_the_lights_at(inset: Pixels) -> WindowOptions {
     WindowOptions {
         titlebar: Some(TitlebarOptions {
-            traffic_light_position: Some(point(layout::TRAFFIC_LIGHTS, layout::TRAFFIC_LIGHTS)),
+            traffic_light_position: Some(point(inset, inset)),
             ..TitleBar::title_bar_options()
         }),
         ..TitleBar::window_options()

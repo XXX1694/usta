@@ -1,7 +1,5 @@
 use ade_core::{BusSubscription, EventBus};
-use gpui_kit::component::{
-    ActiveTheme, ResizableState, WindowExt as _, h_resizable, resizable_panel, v_flex,
-};
+use gpui_kit::component::{ActiveTheme, ResizableState, WindowExt as _, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyWindowHandle, Context, Entity, FocusHandle, Pixels, Subscription, Task, Window, div, px,
@@ -23,9 +21,8 @@ use crate::field;
 use crate::hints;
 use crate::home::{self, Home};
 use crate::ids;
-use crate::kept::{kept, side_panel};
+use crate::kept::kept;
 use crate::layout_memory;
-use crate::look::Material;
 use crate::notify::Notifier;
 use crate::panel::Panel;
 use crate::project::ProjectView;
@@ -33,7 +30,6 @@ use crate::release;
 use crate::session::SessionView;
 use crate::settings;
 use crate::sidebar::Sidebar;
-use crate::theme::layout;
 use crate::toasts::{self, Side, Toast};
 use crate::tokens::space;
 use crate::triage::Triage;
@@ -351,7 +347,7 @@ impl Render for Shell {
             true => Side::Bottom,
             false => Side::Top,
         };
-        let [aside, beside] = moving;
+        let [aside, beside] = &moving;
         let page = self.cockpit.read(cx).page_focus().clone();
         let center = v_flex()
             .relative()
@@ -385,49 +381,7 @@ impl Render for Shell {
             .on_drop(cx.listener(Self::dropped))
             .child(desk::ground(window, cx))
             .child(hints::follow_the_pointer())
-            .child(
-                div().flex_1().min_h_0().child(
-                    h_resizable(ids::SHELL_COLUMNS)
-                        .with_state(&self.columns)
-                        .with_handle_appearance(Slides::dividers())
-                        .child(
-                            resizable_panel()
-                                .size(self.kept_widths.0)
-                                .size_range(layout::SIDEBAR_RANGE)
-                                .fixed()
-                                .visible(fit.sidebar)
-                                .child(aside.over(
-                                    ids::ISLAND_SIDEBAR,
-                                    (lies.left, Material::Chrome),
-                                    kept(&self.sidebar),
-                                    cx,
-                                )),
-                        )
-                        .child(resizable_panel().child(Slides::between(
-                            ids::ISLAND_CENTRE,
-                            &moving,
-                            (lies.middle, Material::Pane),
-                            center,
-                            cx,
-                        )))
-                        .child(
-                            resizable_panel()
-                                .size(self.kept_widths.1)
-                                .size_range(layout::panel_range().start..widest)
-                                .fixed()
-                                .visible(fit.panel)
-                                .child(beside.over(
-                                    ids::ISLAND_PANEL,
-                                    (lies.right, Material::Pane),
-                                    match reads {
-                                        true => kept(&self.reader),
-                                        false => side_panel(&self.panel, &self.cockpit, cx),
-                                    },
-                                    cx,
-                                )),
-                        ),
-                ),
-            )
+            .child(self.islands(lies, &moving, (fit, reads, widest), center, cx))
             .children(strip)
             .children(bar)
             .children(release::frame(window, cx))
