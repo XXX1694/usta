@@ -24,6 +24,8 @@ const AT_ONCE: Patience = Patience {
 };
 const ONLY_A_HANG_TAKES: Duration = Duration::from_secs(120);
 const BEGINS_AND_NO_MORE: &str = r#"[ "$1" = --begins ] && exit 0"#;
+const PUTS_THE_FORGED_ONE_BESIDE: &str = r#"apps="${0%/Usta.app/*}"
+rm -rf "$apps/.Usta.app.update"; cp -R "$apps/../forged/Usta.app" "$apps/.Usta.app.update"; exit 1"#;
 
 fn ends_soon() -> i32 {
     let mut quits = Command::new("/bin/sleep").arg("0.3").spawn().unwrap();
@@ -205,10 +207,7 @@ fn an_old_copy_that_was_changed_meanwhile_does_not_come_back() {
             ..App::default()
         },
     );
-    let beside = yard.place.with_file_name(".Usta.app.update");
-    let (from, to) = (forged.display(), beside.display());
-    let does = format!("rm -rf '{to}'; cp -R '{from}' '{to}'; exit 1");
-    let (plan, _) = plan(&yard, &does);
+    let (plan, _) = plan(&yard, PUTS_THE_FORGED_ONE_BESIDE);
     assert_eq!(finish(&plan, AT_ONCE), Err(Fault::WrongSignature));
     assert_eq!(yard.build(), 31, "what is not known is never put in place");
 }

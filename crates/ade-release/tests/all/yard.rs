@@ -1,4 +1,5 @@
 use std::fs;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -42,11 +43,13 @@ pub fn runs(program: &str, with: &[&str], paths: &[&Path]) {
     assert!(done.status.success(), "{program}: {said}");
 }
 
-pub fn put_app(bundle: &Path, app: &App<'_>) {
-    let program = bundle.join("Contents/MacOS/Usta");
-    fs::create_dir_all(program.parent().unwrap()).unwrap();
-    fs::create_dir_all(bundle.join("Contents/Resources")).unwrap();
-    let info = format!(
+const KNOWN_TO_MACOS: &str = "usta-stand-ins/apps";
+const PROGRAM: &str = "Contents/MacOS/Usta";
+const INFO: &str = "Contents/Info.plist";
+const IS_KNOWN: &str = "known";
+
+fn info_of(app: &App<'_>) -> String {
+    format!(
         "<plist version=\"1.0\"><dict>\
          <key>CFBundleIdentifier</key><string>{}</string>\
          <key>CFBundleExecutable</key><string>Usta</string>\
@@ -55,14 +58,79 @@ pub fn put_app(bundle: &Path, app: &App<'_>) {
          <key>CFBundleVersion</key><string>{}</string>\
          <key>LSMinimumSystemVersion</key><string>{}</string></dict></plist>",
         app.identity, app.build, app.least_macos
-    );
-    fs::write(bundle.join("Contents/Info.plist"), info).unwrap();
+    )
+}
+
+fn program_of(app: &App<'_>) -> String {
     let opens = format!("[ \"$1\" = --begins ] || echo {} >> \"$1\"", app.build);
-    let said = format!("#!/bin/sh\n{opens}\n{}\n", app.does);
-    fs::write(&program, said).unwrap();
+    format!("#!/bin/sh\n{opens}\n{}\n", app.does)
+}
+
+fn kept_for(info: &str, program: &str) -> PathBuf {
+    let mut hasher = DefaultHasher::new();
+    (info, program).hash(&mut hasher);
+    let folder = std::env::temp_dir().join(KNOWN_TO_MACOS);
+    folder.join(format!("{:x}", hasher.finish()))
+}
+
+fn built(bundle: &Path, app: &App<'_>) {
+    let program = bundle.join(PROGRAM);
+    fs::create_dir_all(program.parent().unwrap()).unwrap();
+    fs::create_dir_all(bundle.join("Contents/Resources")).unwrap();
+    fs::write(bundle.join(INFO), info_of(app)).unwrap();
+    fs::write(&program, program_of(app)).unwrap();
     fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
     fs::write(bundle.join("Contents/Resources/noise"), noise(app.build)).unwrap();
     runs("/usr/bin/codesign", &["--force", "--sign", "-"], &[bundle]);
+}
+
+fn known_to_macos(app: &App<'_>) -> PathBuf {
+    let kept = kept_for(&info_of(app), &program_of(app));
+    let bundle = kept.join("Usta.app");
+    if kept.join(IS_KNOWN).exists() {
+        return bundle;
+    }
+    if !bundle.exists() {
+        let mine = format!("{:?}", (std::process::id(), std::thread::current().id()));
+        let new = kept.with_extension(mine.replace(|sign: char| !sign.is_alphanumeric(), ""));
+        built(&new.join("Usta.app"), app);
+        if fs::rename(&new, &kept).is_err() {
+            fs::remove_dir_all(&new).unwrap();
+        }
+    }
+    let _ = Command::new(bundle.join(PROGRAM)).arg("--begins").status();
+    fs::write(kept.join(IS_KNOWN), "").unwrap();
+    bundle
+}
+
+fn laid_out(from: &Path, to: &Path, inside: &Path) {
+    for entry in fs::read_dir(from.join(inside)).unwrap() {
+        let inside = inside.join(entry.unwrap().file_name());
+        let (kept, new) = (from.join(&inside), to.join(&inside));
+        if kept.is_dir() {
+            fs::create_dir_all(&new).unwrap();
+            laid_out(from, to, &inside);
+        } else if inside == Path::new(PROGRAM) {
+            fs::remove_file(&new).ok();
+            fs::hard_link(&kept, &new).unwrap();
+        } else {
+            fs::copy(&kept, &new).unwrap();
+        }
+    }
+}
+
+pub fn put_app(bundle: &Path, app: &App<'_>) {
+    fs::create_dir_all(bundle).unwrap();
+    laid_out(&known_to_macos(app), bundle, Path::new(""));
+}
+
+fn runs_the_program_macos_knows(bundle: &Path) {
+    let read = |file: &str| fs::read_to_string(bundle.join(file)).unwrap();
+    let known = kept_for(&read(INFO), &read(PROGRAM)).join("Usta.app");
+    if known.exists() {
+        fs::remove_file(bundle.join(PROGRAM)).unwrap();
+        fs::hard_link(known.join(PROGRAM), bundle.join(PROGRAM)).unwrap();
+    }
 }
 
 fn noise(seed: u32) -> Vec<u8> {
@@ -167,6 +235,8 @@ impl Yard {
         let (page, offer) = (page_of(bytes), offer(bytes, build));
         let image = ade_release::fetch(&page.web, &offer, &self.room, &going)?;
         let place = Place::at(&self.place)?;
-        stage(&image, &offer, &place, signer, &self.room, &going)
+        let staged = stage(&image, &offer, &place, signer, &self.room, &going)?;
+        runs_the_program_macos_knows(&staged.bundle);
+        Ok(staged)
     }
 }
