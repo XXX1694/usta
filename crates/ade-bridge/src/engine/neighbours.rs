@@ -105,6 +105,10 @@ impl Neighbours {
         ways.collect()
     }
 
+    pub(super) fn has_no_way_back(&self, session: SessionId) -> bool {
+        self.ways_back_beside(session).is_empty()
+    }
+
     pub(super) fn at_work_beside(&self, session: SessionId) -> Vec<PathBuf> {
         self.houses()
             .iter()

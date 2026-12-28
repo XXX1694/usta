@@ -11,6 +11,8 @@ use crate::support::{PATIENCE, Rig, rig};
 
 const WORDS: usize = 600;
 const LOCK_OF_THE_POINTS: &str = ".git/usta/checkpoints.lock";
+const A_TASK_ENDED: &str = "<task-notification>\n<task-id>b1</task-id>\n\
+    <status>completed</status>\n<summary>The build ended</summary>\n</task-notification>";
 
 async fn says(line: &Line, number: usize) {
     let words = json!({
@@ -130,8 +132,7 @@ async fn a_neighbour_that_began_while_going_back_waited_keeps_its_work() {
     assert_eq!(left, "the neighbour was here\n");
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn a_neighbour_that_asks_while_the_folder_goes_back_is_told_so_or_nothing_goes_back() {
+async fn is_told_so_or_nothing_goes_back(wakes_the_neighbour: &str) {
     let repo = repository();
     let mut rig = rig().await;
     let mut mine = rig.session.clone();
@@ -160,7 +161,7 @@ async fn a_neighbour_that_asks_while_the_folder_goes_back_is_told_so_or_nothing_
         seen: None,
         leave: Vec::new(),
     });
-    let asked = json!({ "prompt": "Go" });
+    let asked = json!({ "prompt": wakes_the_neighbour });
     let (_, heard) = neighbour.send("ask", "UserPromptSubmit", asked).await;
     drop(held);
 
@@ -175,4 +176,14 @@ async fn a_neighbour_that_asks_while_the_folder_goes_back_is_told_so_or_nothing_
         Ok(()) => assert!(heard.contains("Change no file now"), "it heard: {heard}"),
         Err(reason) => assert!(reason.contains("Another session"), "{reason}"),
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_neighbour_that_asks_while_the_folder_goes_back_is_told_so_or_nothing_goes_back() {
+    is_told_so_or_nothing_goes_back("Go").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_neighbour_a_task_wakes_while_the_folder_goes_back_is_told_so_or_nothing_goes_back() {
+    is_told_so_or_nothing_goes_back(A_TASK_ENDED).await;
 }

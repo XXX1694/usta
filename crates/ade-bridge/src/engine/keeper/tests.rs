@@ -13,6 +13,8 @@ use crate::engine::neighbours::Seen;
 
 const FILE: &str = "cart.rs";
 const LOCK_OF_THE_POINTS: &str = ".git/usta/checkpoints.lock";
+const A_TASK_ENDED: &str = "<task-notification>\n<task-id>b1</task-id>\n\
+    <status>completed</status>\n<summary>The build ended</summary>\n</task-notification>";
 
 struct Folder {
     repository: tempfile::TempDir,
@@ -86,8 +88,12 @@ impl Folder {
     }
 
     fn asks(&self, live: &mut Live) -> oneshot::Receiver<Option<Value>> {
+        self.is_woken_by(live, "Go on")
+    }
+
+    fn is_woken_by(&self, live: &mut Live, prompt: &str) -> oneshot::Receiver<Option<Value>> {
         let (answer, answered) = oneshot::channel();
-        live.keep_files("Go on", answer, &self.neighbours, &self.checks, &self.bus);
+        live.keep_files(prompt, answer, &self.neighbours, &self.checks, &self.bus);
         answered
     }
 
@@ -160,6 +166,60 @@ async fn a_going_back_that_has_not_begun_gives_way_to_a_neighbour_that_asks() {
     assert!(reason.contains("Another session"), "{reason}");
     assert!(!way.is_open());
     assert_eq!(folder.text(), "the neighbour was here\n");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_neighbour_woken_by_a_task_that_ended_is_told_as_one_that_was_asked() {
+    assert!(reports_in(A_TASK_ENDED).is_some());
+    let mut folder = Folder::with_a_file();
+    let (mut goes_back, mut neighbour) = (folder.session("One"), folder.session("Two"));
+    let point = folder.point_of(&goes_back);
+    let held = folder.is_held_by_another_program();
+    let way = folder.goes_back(&mut goes_back, &point);
+    way.goes().await;
+
+    let heard = told(folder.is_woken_by(&mut neighbour, A_TASK_ENDED)).await;
+    assert!(heard.contains("Change no file now"), "it was told: {heard}");
+
+    drop(held);
+    let news = folder.news_of(&goes_back).await;
+    assert!(matches!(news, CheckpointNews::WentBack(_)), "{news:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_going_back_that_has_not_begun_gives_way_to_a_neighbour_a_task_wakes() {
+    let mut folder = Folder::with_a_file();
+    let (mut goes_back, mut neighbour) = (folder.session("One"), folder.session("Two"));
+    let point = folder.point_of(&goes_back);
+    let held = folder.is_held_by_another_program();
+    drop(folder.asks(&mut goes_back));
+    folder.goes_back(&mut goes_back, &point);
+
+    let heard = told(folder.is_woken_by(&mut neighbour, A_TASK_ENDED)).await;
+    assert_eq!(heard, "", "nothing goes back any more");
+    fs::write(folder.path().join(FILE), "the neighbour was here\n").unwrap();
+
+    drop(held);
+    let news = folder.news_of(&goes_back).await;
+    let CheckpointNews::Refused { reason } = news else {
+        panic!("it went back over the neighbour: {news:?}");
+    };
+    assert!(reason.contains("Another session"), "{reason}");
+    assert_eq!(folder.text(), "the neighbour was here\n");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_session_a_task_wakes_while_its_own_files_go_back_is_told_too() {
+    let folder = Folder::with_a_file();
+    let mut session = folder.session("One");
+    let point = folder.point_of(&session);
+    let held = folder.is_held_by_another_program();
+    let way = folder.goes_back(&mut session, &point);
+    way.goes().await;
+
+    let heard = told(folder.is_woken_by(&mut session, A_TASK_ENDED)).await;
+    assert!(heard.contains("Change no file now"), "it was told: {heard}");
+    drop(held);
 }
 
 #[tokio::test(start_paused = true)]
