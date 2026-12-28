@@ -1,7 +1,8 @@
 mod edits;
 mod learnt;
+mod looked;
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -17,7 +18,8 @@ use gpui_kit::Context;
 use super::{Cockpit, GitView};
 use crate::crew::capitalized;
 use crate::fault::{Fault, about_neighbour};
-use edits::{Edits, Looked};
+use edits::Edits;
+use looked::{Seen, Shown};
 
 const AT_ONCE: Duration = Duration::from_secs(5);
 const STAYS: Duration = Duration::from_secs(3);
@@ -195,25 +197,17 @@ impl Cockpit {
             }
         }
         for (id, path) in edited {
-            if self.git_shows_it_changed(id, path) {
-                self.sharing.was_seen_changed(id, path);
+            if let Some(seen) = self.git_shows_it_changed(id, path) {
+                self.sharing.was_seen_changed(id, path, seen);
             }
         }
     }
 
-    fn git_shows_it_changed(&self, id: SessionId, path: &str) -> bool {
-        let known = self.state.session(id);
-        let seen = known.and_then(|known| Some((&known.project_root, self.git_of(known)?)));
-        seen.is_some_and(|(root, view)| {
-            let dirty: Vec<&str> = view.files.iter().map(|file| file.path.as_str()).collect();
-            let looked = Looked {
-                roots: [root, &view.snapshot.root],
-                dirty: &dirty,
-                committed: None,
-                at_work: &[],
-            };
-            looked.shows(path)
-        })
+    fn git_shows_it_changed(&self, id: SessionId, path: &str) -> Option<Seen> {
+        let known = self.state.session(id)?;
+        let view = self.git_of(known)?;
+        let shown = Shown::by(view);
+        shown.looked(&known.project_root, view, &[]).sees(path)
     }
 
     fn name_of(&self, touch: &Touch) -> Option<String> {
@@ -296,17 +290,11 @@ impl Cockpit {
         let at_work = here.iter().filter(|session| is_at_it(session));
         let at_work: Vec<SessionId> = at_work.map(|session| session.id).collect();
         let here: Vec<SessionId> = here.iter().map(|session| session.id).collect();
-        let dirty: Vec<&str> = view.files.iter().map(|file| file.path.as_str()).collect();
-        let looked = Looked {
-            roots: [root, &view.snapshot.root],
-            dirty: &dirty,
-            committed: view.snapshot.committed_at,
-            at_work: &at_work,
-        };
-        self.sharing.land(&here, looked);
+        let shown = Shown::by(view);
+        self.sharing.land(&here, shown.looked(root, view, &at_work));
     }
 
-    pub(crate) fn has_loose_work(&self, session: &TaskSession) -> Option<bool> {
+    pub fn has_loose_work(&self, session: &TaskSession) -> Option<bool> {
         match session.slot {
             Some(_) => Some(session.diff.files > 0),
             None => self.sharing.has_loose_edits(session.id),

@@ -96,6 +96,26 @@ impl Store {
         self.reads(|connection| Reader::of(connection, session).outputs_before(page, mark))
     }
 
+    pub fn last_turn(
+        &self,
+        session: SessionId,
+        most: usize,
+    ) -> Result<Vec<TraceEvent>, StoreError> {
+        self.reads(|connection| {
+            let reader = Reader::of(connection, session);
+            let rest = format!(
+                "id IN (SELECT id FROM (SELECT id, kind, parent_id FROM trace_events \
+                 WHERE session_id = ?1 {NEWEST_FIRST} LIMIT ?2) \
+                 WHERE kind = 'prompt' AND parent_id IS NULL) {NEWEST_FIRST} LIMIT 1"
+            );
+            let asked = reader.place(&rest, params![reader.session, bounded(most)])?;
+            match asked {
+                Some(asked) => Ok(reader.between(Some(asked), None)?.events),
+                None => Ok(Vec::new()),
+            }
+        })
+    }
+
     pub fn page_before(
         &self,
         session: SessionId,

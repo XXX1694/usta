@@ -49,10 +49,14 @@ impl Turn {
         let mut turn = Self::default();
         let mut has_edited = false;
         turn.ends_with_a_question = said_last(timeline, ends_with_a_question).unwrap_or_default();
-        for item in timeline.items().iter().rev() {
+        let kept_in_front = timeline.pinned_at_front();
+        for (at, item) in timeline.items().iter().enumerate().rev() {
             match item {
                 TimelineItem::Prompt(event) => {
-                    turn.files = Files::Untouched;
+                    let has_its_beginning = at >= kept_in_front;
+                    if has_its_beginning {
+                        turn.files = Files::Untouched;
+                    }
                     turn.asked_at = Some(event.started_at);
                     break;
                 }
@@ -76,6 +80,35 @@ impl Turn {
         turn.passed.reverse();
         turn.failed.reverse();
         turn
+    }
+
+    pub(crate) fn is_told_whole(&self) -> bool {
+        self.asked_at.is_some() && self.files != Files::Unknown
+    }
+
+    fn goes_on_from(&self, begun: &Self) -> bool {
+        let moment = |at: Option<DateTime<Utc>>| at.map(|at| at.timestamp_millis());
+        match self.asked_at {
+            None => true,
+            asked => !self.is_told_whole() && moment(asked) == moment(begun.asked_at),
+        }
+    }
+
+    fn goes_on_in(mut self, timeline: &Timeline, rest: Self) -> Self {
+        if rest.files == Files::Edited {
+            self.files = Files::Edited;
+        }
+        self.has_run_something |= rest.has_run_something;
+        if let Some(asks) = said_last(timeline, ends_with_a_question) {
+            self.ends_with_a_question = asks;
+        }
+        let is_judged_anew =
+            |check: &String| rest.passed.contains(check) || rest.failed.contains(check);
+        self.passed.retain(|check| !is_judged_anew(check));
+        self.failed.retain(|check| !is_judged_anew(check));
+        self.passed.extend(rest.passed);
+        self.failed.extend(rest.failed);
+        self
     }
 
     fn checked(&mut self, payload: &TracePayload) {
@@ -102,6 +135,7 @@ type Known<T> = RefCell<HashMap<SessionId, (Mark, T)>>;
 #[derive(Debug, Default)]
 pub(crate) struct Turns {
     turns: Known<Turn>,
+    stored: RefCell<HashMap<SessionId, Turn>>,
     requests: Known<Option<String>>,
     edits: Known<bool>,
     worked: Known<Option<DateTime<Utc>>>,
@@ -191,9 +225,39 @@ fn mark_of(timeline: &Timeline) -> Mark {
 }
 
 impl Turns {
-    pub(crate) fn of(&self, session: SessionId, timeline: &Timeline) -> Turn {
+    pub(crate) fn of(&self, session: SessionId, timeline: Option<&Timeline>) -> Option<Turn> {
+        let stored = self.stored.borrow();
+        let stored = stored.get(&session);
+        let Some(timeline) = timeline else {
+            return stored.cloned();
+        };
         let mark = mark_of(timeline);
-        kept(&self.turns, (session, timeline), mark, Turn::of)
+        let told = |timeline: &Timeline| match (Turn::of(timeline), stored) {
+            (rest, Some(begun)) if rest.goes_on_from(begun) => {
+                begun.clone().goes_on_in(timeline, rest)
+            }
+            (told, _) => told,
+        };
+        Some(kept(&self.turns, (session, timeline), mark, told))
+    }
+
+    pub(crate) fn learns(&self, session: SessionId, stored: Turn) {
+        self.stored.borrow_mut().insert(session, stored);
+        self.turns.borrow_mut().remove(&session);
+    }
+
+    pub(crate) fn forgets_what_was_stored_of(&self, session: SessionId) {
+        if self.stored.borrow_mut().remove(&session).is_some() {
+            self.turns.borrow_mut().remove(&session);
+        }
+    }
+
+    pub(crate) fn forget_what_was_stored(&self) {
+        let mut stored = self.stored.borrow_mut();
+        let mut turns = self.turns.borrow_mut();
+        for (session, _) in stored.drain() {
+            turns.remove(&session);
+        }
     }
 
     pub(crate) fn last_request(&self, session: SessionId, timeline: &Timeline) -> Option<String> {
@@ -219,8 +283,12 @@ impl Turns {
 
     pub(crate) fn forget(&self, session: SessionId) {
         self.turns.borrow_mut().remove(&session);
+        self.stored.borrow_mut().remove(&session);
         self.requests.borrow_mut().remove(&session);
         self.edits.borrow_mut().remove(&session);
         self.worked.borrow_mut().remove(&session);
     }
 }
+
+#[cfg(test)]
+mod tests;

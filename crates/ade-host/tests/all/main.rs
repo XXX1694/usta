@@ -26,6 +26,7 @@ mod pauses;
 mod phone;
 mod queue;
 mod raised;
+mod room;
 mod routines;
 mod safe;
 mod said;

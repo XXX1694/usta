@@ -117,8 +117,8 @@ pub use since::{
 };
 pub use snag::{Snag, snag, untrusted_folder};
 pub use snapshot::{
-    ChangeKind, FileStatus, Snapshot, Tip, ahead_of, default_branch, free_branch, has_commits,
-    is_repository, snapshot, tip,
+    ChangeKind, Elsewhere, FileStatus, Snapshot, Tip, ahead_of, default_branch, free_branch,
+    has_commits, is_repository, snapshot, tip,
 };
 pub use staged::{ToCommit, to_commit};
 pub use take_in::{InTheWay, TakenIn, join_in, lags_behind, take_in};
