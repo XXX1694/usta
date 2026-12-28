@@ -1,5 +1,5 @@
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
+use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::thread;
@@ -315,4 +315,63 @@ fn a_new_usta_that_does_not_even_begin_is_known_before_it_is_put_in_place() {
         assert_eq!(staged.begins(), wanted, "{does}");
         assert_eq!(yard.build(), 30);
     }
+}
+
+#[test]
+fn a_new_usta_that_stays_keeps_the_place_also_when_it_cannot_write_so() {
+    let yard = Yard::new();
+    let (quit, told) = left(&yard);
+    assert_eq!(finish(&quit, SOON), Ok(true));
+    let plan = first_start(&yard, &quit);
+    let mark = yard.room.join("arrived");
+    symlink(yard.room.join("nowhere/arrived"), &mark).unwrap();
+
+    let of_the_exchange = fs::read_to_string(yard.room.join("replaced")).unwrap();
+    assert!(arrival(&yard).stays());
+    let said = fs::read_to_string(&mark).unwrap();
+    assert_eq!(said, of_the_exchange, "the mark became the arrival");
+    assert!(said.ends_with("31") && !yard.room.join("replaced").exists());
+
+    assert_eq!(finish(&plan, AT_ONCE), Ok(true));
+    assert_eq!(yard.build(), 31);
+    assert!(!told.exists(), "nobody opened the old one");
+    assert_eq!(came_back(&yard.room), None);
+}
+
+#[test]
+fn nothing_is_put_in_place_when_it_cannot_be_marked_as_new() {
+    let yard = Yard::new();
+    let (plan, told) = plan(&yard, "");
+    let mark = yard.room.join("replaced");
+    symlink(yard.room.join("nowhere/replaced"), &mark).unwrap();
+    let folder = yard.room.clone();
+
+    assert_eq!(finish(&plan, AT_ONCE), Err(Fault::NoRights { folder }));
+
+    comes_to_say(&told, "30\n");
+    assert_eq!(yard.build(), 30);
+    assert!(
+        fs::symlink_metadata(&mark).is_err(),
+        "half a mark is taken away"
+    );
+    let folder = yard.room.clone();
+    let refused = Back::Refused(Fault::NoRights { folder });
+    assert_eq!(came_back(&yard.room), Some(refused));
+}
+
+#[test]
+fn a_mark_that_somebody_else_took_away_is_no_arrival() {
+    let yard = Yard::new();
+    let (plan, told) = plan(&yard, "exit 1");
+    let mark = yard.room.join("replaced");
+    let done = thread::scope(|scope| {
+        let done = scope.spawn(|| finish(&plan, SOON));
+        comes_to_say(&told, "31\n");
+        fs::remove_file(&mark).unwrap();
+        done.join().unwrap()
+    });
+    assert_eq!(done, Ok(false), "the new one never said that it stays");
+    comes_to_say(&told, "31\n30\n");
+    assert_eq!(yard.build(), 30);
+    assert_eq!(came_back(&yard.room), Some(Back::DidNotStart));
 }

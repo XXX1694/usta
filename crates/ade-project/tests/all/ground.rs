@@ -122,3 +122,27 @@ fn settings_that_lead_out_of_the_project_are_named() {
     std::os::unix::fs::symlink(other.path(), folder.path().join(".claude")).unwrap();
     assert_eq!(look(folder.path()), Some(Ground::LinkedAway));
 }
+
+#[test]
+fn a_settings_file_that_is_a_link_is_named_wherever_it_leads() {
+    let (folder, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let root = folder.path();
+    fs::create_dir_all(root.join(".claude")).unwrap();
+    fs::write(root.join("local.json"), "{}").unwrap();
+    fs::write(other.path().join("local.json"), "{}").unwrap();
+    let file = settings_file(root);
+    let outside = other.path().join("local.json");
+    for leads_to in [
+        Path::new("../local.json"),
+        Path::new("../nowhere"),
+        &outside,
+    ] {
+        std::os::unix::fs::symlink(leads_to, &file).unwrap();
+        let found = look(root);
+        assert_eq!(found, Some(Ground::LinkedSettings), "{leads_to:?}");
+        assert!(found.is_some_and(|ground| !ground.keeps_usta_deaf()));
+        fs::remove_file(&file).unwrap();
+    }
+    fs::write(&file, "{}").unwrap();
+    assert_eq!(look(root), None);
+}

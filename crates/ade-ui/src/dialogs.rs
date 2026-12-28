@@ -1,3 +1,4 @@
+mod note;
 #[cfg(test)]
 mod tests;
 mod weigh;
@@ -191,7 +192,7 @@ pub(crate) fn told_text(told: SharedString, cx: &App) -> impl IntoElement + use<
 
 fn put(title: SharedString, note: SharedString, choice: Choice, window: &mut Window, cx: &mut App) {
     let first = choice.yes.clone();
-    open(title, move |_| note.clone(), choice, window, cx);
+    open(title, move |_| note::said(note.clone()), choice, window, cx);
     first.focus(window, cx);
 }
 

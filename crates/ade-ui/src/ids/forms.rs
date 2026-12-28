@@ -32,6 +32,7 @@ pub const NEWS: &str = "news";
 pub const NEWS_DONE: &str = "news-done";
 pub const RELEASE_FRAME: &str = "release-frame";
 pub const RELEASE_NEWS: &str = "release-news";
+pub const QUESTION_NOTE: &str = "question-note";
 pub const QUESTION_TOLD: &str = "question-told";
 pub const QUESTION_ANSWER: &str = "question-answer";
 pub const QUESTION_CANCEL: &str = "question-cancel";
