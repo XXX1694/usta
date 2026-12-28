@@ -35,6 +35,29 @@ pub fn waits_on_home(id: SessionId) -> ElementId {
     scoped("home-waits", id.to_string())
 }
 
+pub const HOME_OVERVIEW: &str = "home-overview";
+pub const HOME_BRANCHES: &str = "home-branches";
+pub const HOME_CHECKS: &str = "home-checks";
+pub const HOME_SPEND: &str = "home-spend";
+pub const HOME_QUEUED: &str = "home-queued";
+pub const HOME_TOP: &str = "home-top";
+
+pub fn home_lane(name: &'static str) -> ElementId {
+    scoped("home-lane", name.to_owned())
+}
+
+pub fn branch_on_home(id: SessionId) -> ElementId {
+    scoped("home-branch", id.to_string())
+}
+
+pub fn branch_state(id: SessionId) -> ElementId {
+    scoped("home-branch-state", id.to_string())
+}
+
+pub fn state_on_home(id: SessionId) -> ElementId {
+    scoped("home-state", id.to_string())
+}
+
 pub fn lit_on_home(id: SessionId) -> ElementId {
     scoped("home-lit", id.to_string())
 }

@@ -2,11 +2,14 @@ use gpui_kit::Hsla;
 
 use super::Look;
 use super::material::Sheets;
-use super::shade::{of_the_same_hue, over, ratio, readable, reads_in_a_pill, reads_on, tinted};
+use super::shade::{
+    apart, moved_until, of_the_same_hue, over, ratio, readable, reads_in_a_pill, reads_on, tinted,
+};
 
 pub(crate) const TEXT: f32 = 4.5;
 pub(crate) const HIGH: f32 = 7.0;
 pub(crate) const MARK: f32 = 3.0;
+pub(crate) const LEVELS: f32 = 5.0;
 const CONTRAST: &str = "contrast";
 
 pub(crate) fn least_of_text(look: &Look) -> f32 {
@@ -182,6 +185,18 @@ pub(super) fn lifted(look: &mut Look, sheets: &Sheets, least: Option<f32>) {
             *ink = paler;
         }
     }
+    if !sheets.plain.is_empty() {
+        held_apart(look);
+    }
+}
+
+fn held_apart(look: &mut Look) {
+    let (text, quiet, page) = (look.ink.text, look.ink.quiet, look.ground.page);
+    let stands = |soft: Hsla| {
+        let is_between = ratio(soft, page) >= ratio(quiet, page);
+        is_between && apart(text, soft) >= LEVELS && apart(soft, quiet) >= LEVELS
+    };
+    look.ink.soft = moved_until(look.ink.soft, stands).unwrap_or(look.ink.soft);
 }
 
 pub(super) fn marked(look: &mut Look, under_a_sign: &[Hsla], sheets: &[Hsla], text: f32) {

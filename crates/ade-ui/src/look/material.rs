@@ -217,13 +217,18 @@ impl Glass {
     pub(crate) fn sheets(&self) -> Sheets {
         let fields = behind().map(|desk| over(self.window, desk));
         let on = |fill: Hsla| fields.map(|field| over(fill, field));
-        let chrome = on(self.chrome);
-        let plated = |plate: Hsla| chrome.map(|sheet| over(plate, sheet));
-        let lit = on(self.pane).map(|pane| over(self.card_lit, pane)).to_vec();
+        let (chrome, card) = (on(self.chrome), on(self.card));
+        let stood = [chrome, card].concat();
+        let plated = |plate: Hsla| -> Vec<Hsla> {
+            let plated = stood.iter().map(|sheet| over(plate, *sheet));
+            plated.collect()
+        };
+        let on_a_pane = on(self.pane).map(|pane| over(self.card_lit, pane));
+        let lit = [on_a_pane, on(self.card_lit)].concat();
         let rows = |plate: Hsla| lit.iter().map(move |sheet| over(plate, *sheet));
         Sheets {
-            plain: [chrome, on(self.card), on(self.pane)].concat(),
-            hovered: plated(self.plate).to_vec(),
+            plain: [chrome, card, on(self.pane)].concat(),
+            hovered: plated(self.plate),
             held: [plated(self.plate_lit), plated(self.plate_down)].concat(),
             lit_rows: rows(self.plate).collect(),
             lit_held: rows(self.plate_lit).chain(rows(self.plate_down)).collect(),

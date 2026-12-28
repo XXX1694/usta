@@ -17,6 +17,7 @@ use crate::support::{cockpit, feed, frame, open, project, session};
 
 const SETTLED: usize = 60;
 const MORE_THAN_HOME_SHOWS: usize = 8;
+const WITHIN_AN_ISLAND: f32 = 60.;
 
 struct Desk<'a> {
     shell: Entity<Shell>,
@@ -144,7 +145,7 @@ fn a_row_that_opens_nothing_does_not_answer_a_press(cx: &mut TestAppContext) {
     let mut desk = at_work(2, cx);
     desk.unfolds_the_projects();
     let row = desk.middle(ids::home_project(desk.quiet.id));
-    let beside = row - point(px(150.), px(0.));
+    let beside = row - point(px(WITHIN_AN_ISLAND), px(0.));
     points_at(desk.cx, beside);
     pass(SETTLED, desk.cx);
     goes_down(desk.cx, beside);
@@ -160,7 +161,7 @@ fn a_button_inside_a_row_does_not_press_the_row(cx: &mut TestAppContext) {
     desk.unfolds_the_projects();
     let quiet = desk.quiet.id;
     let row = desk.middle(ids::home_project(quiet));
-    let beside = row - point(px(150.), px(0.));
+    let beside = row - point(px(WITHIN_AN_ISLAND), px(0.));
     let begin = desk.middle(ids::home_begin(quiet));
     points_at(desk.cx, begin);
     pass(SETTLED, desk.cx);
@@ -189,7 +190,7 @@ fn the_way_of_a_ready_session_does_not_press_its_row(cx: &mut TestAppContext) {
     desk.hears(ready);
     pass(SETTLED, desk.cx);
     let row = desk.middle(ids::home_card(id));
-    let beside = row - point(px(200.), px(0.));
+    let beside = row - point(px(WITHIN_AN_ISLAND), px(0.));
     points_at(desk.cx, beside);
     goes_down(desk.cx, beside);
     assert!(stands_pressed(desk.cx, beside), "the row itself answers");
@@ -217,7 +218,7 @@ fn a_row_that_changes_its_place_while_pressed_does_not_stay_pressed(cx: &mut Tes
     let id = busy.id;
     desk.hears(busy.clone());
     pass(SETTLED, desk.cx);
-    let was = desk.middle(ids::home_card(id)) - point(px(200.), px(0.));
+    let was = desk.middle(ids::home_card(id)) - point(px(WITHIN_AN_ISLAND), px(0.));
     points_at(desk.cx, was);
     goes_down(desk.cx, was);
     assert!(stands_pressed(desk.cx, was));
@@ -230,7 +231,7 @@ fn a_row_that_changes_its_place_while_pressed_does_not_stay_pressed(cx: &mut Tes
     pass(SETTLED, desk.cx);
     assert!(!stands_pressed(desk.cx, was), "where it was");
     if desk.shows(ids::home_card(id)) {
-        let now = desk.middle(ids::home_card(id)) - point(px(200.), px(0.));
+        let now = desk.middle(ids::home_card(id)) - point(px(WITHIN_AN_ISLAND), px(0.));
         assert!(!stands_pressed(desk.cx, now), "where it is now");
     }
 }

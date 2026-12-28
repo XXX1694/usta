@@ -24,6 +24,7 @@ mod words;
 
 pub(crate) use around::{cut_below, fade_below, fade_into};
 pub use chronicle::Chronicle;
+pub(crate) use paint::{Flowing, flowing, trunk};
 pub use reader::Reader;
 pub(crate) use reader::changed;
 pub(crate) use server::Server;

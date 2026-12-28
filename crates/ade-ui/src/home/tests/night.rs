@@ -6,11 +6,13 @@ use ade_core::{
 };
 use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::base::test_support::texts;
+use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, px, size as sized};
 
 use super::{Desk, RESTED, desk, told};
 use crate::cockpit::HomeKey;
 use crate::ids;
+use crate::tokens::{home, island};
 
 struct Slept {
     began: DateTime<Utc>,
@@ -138,8 +140,13 @@ fn the_night_is_a_ladder_in_the_order_of_time(cx: &mut TestAppContext) {
         !desk.sees(ids::home_card(works.id)),
         "who works is told in the ladder"
     );
-    let working = ids::home_section(HomeKey::Working.name());
-    assert!(!desk.sees(working), "and has no section of its own");
+    let lane = ids::home_lane(HomeKey::Working.name());
+    let lane = desk.cx.update(|window, _| window.find(lane).bounds());
+    let alone = home::CAPSULE.px() + island::GAP;
+    assert_eq!(
+        lane.size.height, alone,
+        "and its lane holds its capsule alone"
+    );
     let words = desk.words_of(&night.tasks[3]);
     assert!(words.contains("Waiting since "), "{words}");
 }
@@ -214,10 +221,9 @@ fn one_task_alone_needs_no_scale(cx: &mut TestAppContext) {
     let from = night.began;
     desk.sleeps_and_returns(from, events);
     let alone = &night.tasks[0];
-    assert!(
-        desk.sees(ids::queue_over_spent(alone.id)),
-        "a row as before"
-    );
+    assert!(desk.sees(ids::queue_over(alone.id)), "a row as before");
+    let words = desk.words_of(alone);
+    assert!(words.split('|').count() >= 3, "and what it took: {words}");
     assert!(desk.sees(ids::home_section(HomeKey::Away.name())));
 }
 

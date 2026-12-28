@@ -138,12 +138,16 @@ impl Slides {
     pub(super) fn between(
         id: &'static str,
         columns: &[Moving; 2],
-        (around, material): (Around, Material),
+        (around, material): (Around, Option<Material>),
         page: impl IntoElement,
         cx: &App,
     ) -> Div {
         let [aside, beside] = columns;
-        let island = surface::rimmed(material, page, cx).id(id);
+        let island = match material {
+            Some(material) => surface::rimmed(material, page, cx),
+            None => surface::bare(page),
+        };
+        let island = island.id(id);
         let stands = div()
             .absolute()
             .top(around.top)
