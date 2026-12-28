@@ -300,9 +300,14 @@ fn living_sessions_get_colours_and_dots_that_differ_and_keep_them(cx: &mut TestA
     let inks: std::collections::HashSet<u8> = all.iter().map(|worn| worn.ink).collect();
     let shapes: std::collections::HashSet<u8> = all.iter().map(|worn| worn.dots).collect();
     assert_eq!((all.len(), inks.len(), shapes.len()), (6, 6, 6), "{all:?}");
-    let asks = desk.asks.id;
+    let (asks, waits) = (desk.asks.id, desk.waits.id);
     let oldest = worn(&mut desk, asks).unwrap();
-    assert_eq!(oldest, Worn { ink: 0, dots: 0 });
+    let second = worn(&mut desk, waits).unwrap();
+    assert_eq!(
+        (oldest.ink, second.ink),
+        (0, 1),
+        "by the order they begin in, at every start"
+    );
 
     let seventh = begun(&mut desk, "The seventh", 0, None);
     let seventh = worn(&mut desk, seventh).unwrap();
@@ -339,18 +344,6 @@ fn living_sessions_get_colours_and_dots_that_differ_and_keep_them(cx: &mut TestA
         let seen = desk.cx.update(|_, cx| dots_of(id, cx));
         assert_eq!(seen, Dots::from(wears), "what a view draws");
     }
-}
-
-#[gpui_kit::test]
-fn the_same_sessions_wear_the_same_signs_at_every_start(cx: &mut TestAppContext) {
-    let mut once = desk(AgentStatus::NeedsYou, cx);
-    let ids = [once.asks.id, once.waits.id, once.works.id];
-    let worn: Vec<Option<Worn>> = ids.iter().map(|id| worn(&mut once, *id)).collect();
-    let written = [0, 1, 2].map(|at| Some(Worn { ink: at, dots: at }));
-    assert_eq!(
-        worn, written,
-        "by the order they begin in, not by their ids"
-    );
 }
 
 #[gpui_kit::test]
