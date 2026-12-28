@@ -71,6 +71,7 @@ impl Cockpit {
         self.follow_setups(&changes, cx);
         self.follow_git(&changes, cx);
         self.follow_the_queue(&changes, cx);
+        self.follows_the_lid(cx);
         self.follow_small_jobs(&changes, cx);
         if lagged {
             self.worklines.is_read_anew();

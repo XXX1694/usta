@@ -25,6 +25,16 @@ impl Lid for NoLid {
     }
 }
 
+const FROM_THE_WALL: &str = "AC Power";
+
+fn is_plugged(feeds: Option<String>) -> Option<bool> {
+    feeds.map(|from| from == FROM_THE_WALL)
+}
+
+fn has_another_display(are_built_in: Option<Vec<bool>>) -> Option<bool> {
+    are_built_in.map(|all| all.contains(&false))
+}
+
 fn is_hot(heat: Option<u64>) -> Option<bool> {
     heat.map(|heat| heat >= kernel::HEAVY)
 }
@@ -36,8 +46,8 @@ impl Lid for MacLid {
 
     fn mac(&self) -> MacNow {
         MacNow {
-            has_another_display: kernel::has_another_display(),
-            is_plugged: kernel::is_plugged(),
+            has_another_display: has_another_display(kernel::displays()),
+            is_plugged: is_plugged(kernel::feeds()),
             is_hot: is_hot(kernel::heat()),
         }
     }
@@ -60,7 +70,6 @@ mod kernel {
     const POWER: &CStr = c"IOPMrootDomain";
     const HEAT: &CStr = c"com.apple.system.thermalpressurelevel";
     const LID: &str = "AppleClamshellState";
-    const FROM_THE_WALL: &str = "AC Power";
     const PM_SET_CLAMSHELL_SLEEP_STATE: u32 = 12;
     const MOST_DISPLAYS: usize = 16;
     const DONE: i32 = 0;
@@ -161,7 +170,7 @@ mod kernel {
         true
     }
 
-    pub(super) fn is_plugged() -> Option<bool> {
+    pub(super) fn feeds() -> Option<String> {
         let info = unsafe { IOPSCopyPowerSourcesInfo() };
         if info.is_null() {
             return None;
@@ -171,10 +180,10 @@ mod kernel {
         if from.is_null() {
             return None;
         }
-        Some(unsafe { CFString::wrap_under_get_rule(from) } == FROM_THE_WALL)
+        Some(unsafe { CFString::wrap_under_get_rule(from) }.to_string())
     }
 
-    pub(super) fn has_another_display() -> Option<bool> {
+    pub(super) fn displays() -> Option<Vec<bool>> {
         let (mut found, mut count) = ([0_u32; MOST_DISPLAYS], 0_u32);
         let most = u32::try_from(MOST_DISPLAYS).ok()?;
         let read = unsafe { CGGetOnlineDisplayList(most, found.as_mut_ptr(), &raw mut count) };
@@ -183,7 +192,7 @@ mod kernel {
         }
         let found = found.get(..usize::try_from(count).ok()?)?;
         let is_built_in = |display: &u32| unsafe { CGDisplayIsBuiltin(*display) } != 0;
-        Some(!found.iter().all(is_built_in))
+        Some(found.iter().map(is_built_in).collect())
     }
 
     pub(super) fn is_told(brings_sleep: bool) -> bool {
@@ -217,11 +226,11 @@ mod kernel {
         false
     }
 
-    pub(super) fn is_plugged() -> Option<bool> {
+    pub(super) fn feeds() -> Option<String> {
         None
     }
 
-    pub(super) fn has_another_display() -> Option<bool> {
+    pub(super) fn displays() -> Option<Vec<bool>> {
         None
     }
 
@@ -253,8 +262,24 @@ mod unread {
     use super::*;
 
     #[test]
-    fn a_heat_that_cannot_be_read_is_not_called_cool_and_no_lid_reads_nothing() {
+    fn what_cannot_be_read_is_never_called_safe_and_another_display_is_any_that_is_not_built_in() {
         assert_eq!(is_hot(None), None);
+        assert_eq!(is_plugged(None), None);
+        assert_eq!(is_plugged(Some("AC Power".to_owned())), Some(true));
+        for other in ["Battery Power", "UPS Power", ""] {
+            assert_eq!(is_plugged(Some(other.to_owned())), Some(false), "{other}");
+        }
+        assert_eq!(has_another_display(None), None);
+        let alone = [vec![], vec![true]];
+        assert_eq!(
+            alone.map(|it| has_another_display(Some(it))),
+            [Some(false); 2]
+        );
+        let beside = [vec![false], vec![true, false], vec![false, false]];
+        assert_eq!(
+            beside.map(|it| has_another_display(Some(it))),
+            [Some(true); 3]
+        );
         assert_eq!([0, 1].map(|heat| is_hot(Some(heat))), [Some(false); 2]);
         assert_eq!([2, 3, 4].map(|heat| is_hot(Some(heat))), [Some(true); 3]);
         let nobody = NoLid.mac();

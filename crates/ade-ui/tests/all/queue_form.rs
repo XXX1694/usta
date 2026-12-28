@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
-use ade_core::{AfterRule, Project, QueueDo, QueueDraft, QueuedTask, Store, TaskAfter, TaskCheck};
+use ade_core::{
+    AfterRule, BusEvent, LidGuard, LidHold, Project, QueueDo, QueueDraft, QueueRules, QueuedTask,
+    Store, TaskAfter, TaskCheck,
+};
 use ade_ui::cockpit::CenterView;
 use ade_ui::{ids, new_task, prefs, toasts};
 use chrono::Local;
@@ -344,6 +347,31 @@ fn the_switch_reaches_the_host_and_the_task_form_asks_only_for_power(cx: &mut Te
     wait_until(cx, "the host to know the switch is on", |_| {
         host_knows(true)
     });
+
+    let the_host_says = |lid: LidHold, cx: &mut VisualTestContext| {
+        let rules = QueueRules {
+            lid,
+            ..QueueRules::default()
+        };
+        let state = BusEvent::QueueState(Arc::new(rules));
+        crate::support::feed(&stand.shell, cx, vec![state]);
+        frame(cx);
+        told(cx)
+    };
+    for lid in [
+        LidHold::Refused,
+        LidHold::NotGivenBack,
+        LidHold::Unread(LidGuard::Power),
+        LidHold::HeldBack(LidGuard::Heat),
+    ] {
+        let asks = the_host_says(lid, cx);
+        assert_eq!(
+            asks, "Leave the Mac plugged in, with its lid open",
+            "{lid:?}"
+        );
+    }
+    let asks = the_host_says(LidHold::Holds, cx);
+    assert_eq!(asks, "Leave the Mac plugged in; its lid may be closed");
 
     cx.update(|_, cx| prefs::change(cx, |prefs| prefs.lid_closed = false));
     wait_until(cx, "the host to know the switch is off", |_| {

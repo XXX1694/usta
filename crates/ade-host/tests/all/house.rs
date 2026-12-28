@@ -28,6 +28,7 @@ impl Doors for NoDoors {
 pub struct PretendedLid {
     pub heard: Arc<Mutex<Vec<bool>>>,
     pub is_plugged: Arc<Mutex<bool>>,
+    pub has_another_display: Arc<Mutex<Option<bool>>>,
 }
 
 impl Default for PretendedLid {
@@ -35,6 +36,7 @@ impl Default for PretendedLid {
         Self {
             heard: Arc::default(),
             is_plugged: Arc::new(Mutex::new(true)),
+            has_another_display: Arc::new(Mutex::new(Some(false))),
         }
     }
 }
@@ -46,7 +48,7 @@ impl Lid for PretendedLid {
 
     fn mac(&self) -> MacNow {
         MacNow {
-            has_another_display: Some(false),
+            has_another_display: *self.has_another_display.lock().unwrap(),
             is_plugged: Some(*self.is_plugged.lock().unwrap()),
             is_hot: Some(false),
         }

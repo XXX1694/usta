@@ -2,6 +2,8 @@ use std::sync::{Arc, Mutex};
 
 use super::*;
 
+mod watcher;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Answers {
     Obeys,
@@ -15,6 +17,7 @@ pub(crate) struct Told {
     pub(crate) answers: Answers,
     pub(crate) brings_no_sleep: bool,
     heard: Vec<bool>,
+    was_read: usize,
 }
 
 #[derive(Clone)]
@@ -34,6 +37,7 @@ impl Pretended {
             answers: Answers::Obeys,
             brings_no_sleep: false,
             heard: Vec::new(),
+            was_read: 0,
         })))
     }
 
@@ -51,6 +55,10 @@ impl Pretended {
         self.0.lock().unwrap().heard.len()
     }
 
+    pub(crate) fn was_read(&self) -> usize {
+        self.0.lock().unwrap().was_read
+    }
+
     pub(crate) fn brings_no_sleep(&self) -> bool {
         self.0.lock().unwrap().brings_no_sleep
     }
@@ -62,11 +70,15 @@ impl Pretended {
 
 impl Lid for Pretended {
     fn has_a_lid(&self) -> bool {
-        self.0.lock().unwrap().has_a_lid
+        let mut told = self.0.lock().unwrap();
+        told.was_read += 1;
+        told.has_a_lid
     }
 
     fn mac(&self) -> MacNow {
-        self.0.lock().unwrap().mac
+        let mut told = self.0.lock().unwrap();
+        told.was_read += 1;
+        told.mac
     }
 
     fn is_told(&mut self, brings_sleep: bool) -> bool {
@@ -86,7 +98,7 @@ impl Lid for Pretended {
     }
 }
 
-fn is_marked(folder: &Path) -> bool {
+pub(super) fn is_marked(folder: &Path) -> bool {
     folder.join(MARK).exists()
 }
 
@@ -327,70 +339,43 @@ fn a_host_that_was_killed_leaves_a_mark_and_the_next_one_takes_the_lid_over() {
 }
 
 #[test]
-fn whoever_watches_the_host_gives_back_a_marked_lid_and_no_other() {
-    let (folder, mut lid) = (tempfile::tempdir().unwrap(), Pretended::mac());
-    lid.is(|told| told.brings_no_sleep = true);
-    let given = gives_the_lid_back(folder.path(), &mut lid);
-    assert_eq!(given, Given::NothingWasHeld);
-    assert_eq!(lid.was_asked(), 0, "somebody else holds it");
-
-    fs::write(folder.path().join(MARK), "1").unwrap();
-    assert_eq!(gives_the_lid_back(folder.path(), &mut lid), Given::Back);
-    assert_eq!(lid.heard(), [true]);
-    let again = gives_the_lid_back(folder.path(), &mut lid);
-    assert_eq!(again, Given::NothingWasHeld);
-    assert_eq!(lid.was_asked(), 1);
+fn while_nobody_wants_the_lid_and_none_is_held_the_mac_is_not_even_read() {
+    let (folder, lid) = (tempfile::tempdir().unwrap(), Pretended::mac());
+    let mut keeper = lid.kept_in(folder.path());
+    assert_eq!(keeper.looks(false), LidHold::Rests);
+    assert_eq!(keeper.looks(false), LidHold::Rests);
+    assert_eq!(lid.was_read(), 0);
+    assert_eq!(keeper.looks(true), LidHold::Holds);
+    assert!(lid.was_read() > 0);
 }
 
 #[test]
-fn a_lid_whose_host_is_silent_for_five_minutes_is_given_back() {
-    let (folder, mut lid) = (tempfile::tempdir().unwrap(), Pretended::mac());
-    let mut keeper = lid.kept_in(folder.path());
+fn a_held_lid_whose_mark_cannot_be_written_any_more_is_given_back() {
+    let (folder, lid) = (tempfile::tempdir().unwrap(), Pretended::mac());
+    let place = folder.path().join("host");
+    fs::create_dir(&place).unwrap();
+    let mut keeper = lid.kept_in(&place);
     assert_eq!(keeper.looks(true), LidHold::Holds);
-    let now = SystemTime::now();
-    let soon = now + LEFT_ALONE_AFTER - Duration::from_secs(30);
-    let given = gives_back_a_lid_left_alone(folder.path(), &mut lid, soon);
-    assert_eq!(given, Given::NothingWasHeld);
-    assert_eq!(lid.heard(), [false]);
-    let late = now + LEFT_ALONE_AFTER + Duration::from_secs(30);
-    let given = gives_back_a_lid_left_alone(folder.path(), &mut lid, late);
-    assert_eq!(given, Given::Back);
-    assert_eq!(lid.heard(), [false, true]);
-
-    assert_eq!(keeper.looks(true), LidHold::Holds, "the host was only slow");
-    assert_eq!(lid.heard(), [false, true, false]);
-
-    let mark = fs::File::options()
-        .write(true)
-        .open(folder.path().join(MARK));
-    mark.unwrap()
-        .set_modified(now - LEFT_ALONE_AFTER * 2)
-        .unwrap();
-    assert_eq!(keeper.looks(true), LidHold::Holds);
-    let now = SystemTime::now();
-    let given = gives_back_a_lid_left_alone(folder.path(), &mut lid, now);
-    assert_eq!(given, Given::NothingWasHeld, "it gave a sign");
-    assert_eq!(lid.heard(), [false, true, false]);
+    fs::remove_dir_all(&place).unwrap();
+    assert_eq!(keeper.looks(true), LidHold::Refused);
+    assert_eq!(lid.heard(), [false, true], "no sign of life, no lid");
+    assert!(!lid.brings_no_sleep());
+    drop(keeper);
+    assert_eq!(lid.was_asked(), 2);
 }
 
 #[test]
-fn the_watcher_gives_back_at_the_end_of_a_worker_and_only_a_silent_lid_while_it_lives() {
-    let (folder, mut lid) = (tempfile::tempdir().unwrap(), Pretended::mac());
+fn a_held_lid_macos_refuses_to_renew_keeps_its_mark_until_it_is_given_back() {
+    let (folder, lid) = (tempfile::tempdir().unwrap(), Pretended::mac());
     let mut keeper = lid.kept_in(folder.path());
     assert_eq!(keeper.looks(true), LidHold::Holds);
-    let now = SystemTime::now();
-    let lives = watches_the_lid(folder.path(), &mut lid, Worker::Lives, now);
-    assert_eq!(lives, Given::NothingWasHeld);
-    assert_eq!(lid.heard(), [false], "a worker that lives keeps its lid");
-    let late = now + LEFT_ALONE_AFTER + Duration::from_secs(1);
-    let silent = watches_the_lid(folder.path(), &mut lid, Worker::Lives, late);
-    assert_eq!(silent, Given::Back);
+    lid.is(|told| told.answers = Answers::Refuses);
+    assert_eq!(keeper.looks(true), LidHold::Refused);
+    assert!(lid.brings_no_sleep(), "it may still be held");
+    assert!(is_marked(folder.path()), "so somebody has to give it back");
+    assert_eq!(keeper.looks(false), LidHold::NotGivenBack);
+    lid.is(|told| told.answers = Answers::Obeys);
+    assert_eq!(keeper.looks(false), LidHold::Rests);
     assert_eq!(lid.heard(), [false, true]);
-
-    assert_eq!(keeper.looks(true), LidHold::Holds);
-    std::mem::forget(keeper);
-    let ended = watches_the_lid(folder.path(), &mut lid, Worker::Ended, now);
-    assert_eq!(ended, Given::Back);
-    assert_eq!(lid.heard(), [false, true, false, true]);
     assert!(!is_marked(folder.path()));
 }

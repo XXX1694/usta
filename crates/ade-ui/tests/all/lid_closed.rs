@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, BusEvent, LID_GUARDS, LidGuard, LidHold, QueueRules};
-use ade_ui::{ids, prefs};
+use ade_ui::{ids, prefs, toasts};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext, px, size};
 
@@ -116,4 +116,48 @@ fn home_says_what_the_lid_does_now_where_it_says_that_the_mac_stays_awake(cx: &m
         });
         assert_eq!(told.as_deref(), Some(says_so), "{lid:?}");
     }
+}
+
+fn told_by_the_window(cx: &mut VisualTestContext) -> Vec<(String, String)> {
+    let shown = cx.update(|_, cx| toasts::shown(cx));
+    let said = |toast: &toasts::Toast| {
+        let title = toast.heading().map(|title| title.to_string());
+        (title.unwrap_or_default(), toast.message().to_string())
+    };
+    shown.iter().map(said).collect()
+}
+
+#[gpui_kit::test]
+fn a_lid_that_macos_refuses_or_does_not_take_back_is_said_also_when_nobody_works(
+    cx: &mut TestAppContext,
+) {
+    let (shell, cx) = open(cx, None);
+    let hears = |lid: LidHold, cx: &mut VisualTestContext| {
+        let rules = QueueRules {
+            lid,
+            ..QueueRules::default()
+        };
+        feed(&shell, cx, vec![BusEvent::QueueState(Arc::new(rules))]);
+        frame(cx);
+        told_by_the_window(cx)
+    };
+    let quiet = [
+        LidHold::Holds,
+        LidHold::HeldBack(LidGuard::Power),
+        LidHold::Unread(LidGuard::Heat),
+        LidHold::Rests,
+    ];
+    for lid in quiet {
+        assert_eq!(hears(lid, cx), [], "{lid:?}");
+    }
+    let name = "Work with the lid closed".to_owned();
+    let not_given_back = "macOS did not take the lid back from Usta: closed, this Mac may stay \
+                          awake. Put it to sleep from the Apple menu and wake it, or restart it.";
+    let told = hears(LidHold::NotGivenBack, cx);
+    assert_eq!(told, [(name.clone(), not_given_back.to_owned())]);
+    assert_eq!(hears(LidHold::NotGivenBack, cx).len(), 1, "said once");
+    let refused = "This Mac stays awake while they work. macOS did not let Usta keep it awake \
+                   with the lid closed.";
+    let told = hears(LidHold::Refused, cx);
+    assert!(told.contains(&(name, refused.to_owned())), "{told:?}");
 }

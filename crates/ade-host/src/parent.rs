@@ -90,6 +90,22 @@ pub async fn watches_over(
     watches_beside(program, words, is_ready, |_| {}).await
 }
 
+pub async fn stays_until(mut is_settled: impl FnMut() -> bool) -> io::Result<()> {
+    let mut told = Told::listens()?;
+    let mut looks = interval(LOOKS_EVERY);
+    looks.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    loop {
+        tokio::select! {
+            _ = looks.tick() => {
+                if is_settled() {
+                    return Ok(());
+                }
+            }
+            () = told.is_told_to_stop() => return Ok(()),
+        }
+    }
+}
+
 pub async fn watches_beside(
     program: &Path,
     words: &[OsString],

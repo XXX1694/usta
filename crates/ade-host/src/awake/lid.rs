@@ -24,6 +24,7 @@ pub trait Lid: Send + 'static {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Given {
     NothingWasHeld,
+    StillKept,
     Back,
     LeftToMacos,
     NotTaken,
@@ -53,14 +54,13 @@ pub fn gives_the_lid_back(folder: &Path, lid: &mut dyn Lid) -> Given {
 }
 
 pub fn gives_back_a_lid_left_alone(folder: &Path, lid: &mut dyn Lid, now: SystemTime) -> Given {
-    let touched = fs::metadata(mark_in(folder)).and_then(|mark| mark.modified());
-    let is_left = touched.is_ok_and(|touched| {
-        now.duration_since(touched)
-            .is_ok_and(|alone| alone >= LEFT_ALONE_AFTER)
-    });
-    match is_left {
+    let Ok(touched) = fs::metadata(mark_in(folder)).and_then(|mark| mark.modified()) else {
+        return Given::NothingWasHeld;
+    };
+    let alone = now.duration_since(touched).unwrap_or_default();
+    match alone >= LEFT_ALONE_AFTER {
         true => gives_the_lid_back(folder, lid),
-        false => Given::NothingWasHeld,
+        false => Given::StillKept,
     }
 }
 
@@ -117,6 +117,9 @@ impl LidKeeper {
     }
 
     pub(crate) fn looks(&mut self, is_wanted: bool) -> LidHold {
+        if !is_wanted && !self.is_ours {
+            return LidHold::Rests;
+        }
         if !self.lid.has_a_lid() {
             return LidHold::Rests;
         }

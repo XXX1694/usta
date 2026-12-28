@@ -39,7 +39,7 @@ Steps:
 ## Gotchas
 
 - The reserve is known only after one task has told how much of the plan is used. Until then one runs alone.
-- With the lid closed or under 20 % of battery nothing new begins. `Work with the lid closed` in Settings changes the first, only on power, without another display and while the Mac is not hot; the tooltip of `Working` on Home says which of them holds now. Nobody has tried it with a real lid.
+- With the lid closed or under 20 % of battery nothing new begins. `Work with the lid closed` in Settings changes the first, only on power, without another display and while the Mac is not hot; the tooltip of `Working` on Home says which of them holds now, and a refusal of macOS or a lid macOS did not take back is a notice of the window. Nobody has tried it with a real lid.
 - No test and no driver run may hold a real lid: only the program `usta-host` gets one, `ade_host::run` and `Mac::itself()` get a lid that does nothing. Never switch `Work with the lid closed` on in a run with a real host and an agent at work on a Mac that is not yours to change.
 - The queue lives in the host. With `USTA_HOST=0` Home says that there is none.
 - The demo shows the queue and runs nothing.

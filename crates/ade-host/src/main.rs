@@ -7,10 +7,10 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
 
 use ade_core::{EventBus, journal};
-use ade_host::parent::{RAISED, Watched, watches_beside};
+use ade_host::parent::{RAISED, Watched};
 use ade_host::{
-    Mac, MacLid, Place, READY, Stopped, claim_or_find, raises, run_feeling, stop_for_the_person,
-    watches_the_lid,
+    Lid, Mac, MacLid, Place, READY, Stopped, claim_or_find, raises, run_feeling,
+    stop_for_the_person, watches_with_the_lid,
 };
 use ade_words::{self as say, Tongue};
 use anyhow::{Context as _, bail};
@@ -97,7 +97,7 @@ fn notes_down(folder: Option<&Path>) {
 }
 
 fn watches(place: &Place, words: &[&str]) -> anyhow::Result<()> {
-    let _raises = raises(place).context(say::host::no_lock())?;
+    let raises = raises(place).context(say::host::no_lock())?;
     let program = env::current_exe()?;
     let words = iter::once(WORKS).chain(words.iter().copied());
     let words: Vec<OsString> = words.map(OsString::from).collect();
@@ -105,10 +105,11 @@ fn watches(place: &Place, words: &[&str]) -> anyhow::Result<()> {
         .enable_all()
         .build()
         .context(say::host::no_threads())?;
-    let sees = |worker| {
-        watches_the_lid(&place.folder, &mut MacLid, worker, SystemTime::now());
-    };
-    match runtime.block_on(watches_beside(&program, &words, is_ready, sees))? {
+    let mut lid = MacLid;
+    let lid = (place.folder.as_path(), &mut lid as &mut dyn Lid);
+    let others = || drop(raises);
+    let watching = watches_with_the_lid(&program, &words, is_ready, lid, SystemTime::now, others);
+    match runtime.block_on(watching)? {
         Watched::LeftInOrder => Ok(()),
         Watched::NeverStood => bail!(say::host::never_stood()),
         Watched::FellTooOften => bail!(say::host::fell_too_often()),

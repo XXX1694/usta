@@ -1,5 +1,5 @@
 use ade_core::veil::{KEY, Values};
-use ade_core::{PermissionMode, ProjectId, QueueDraft};
+use ade_core::{LidHold, PermissionMode, ProjectId, QueueDraft};
 use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};
@@ -102,7 +102,7 @@ impl NewTaskForm {
 
     pub(super) fn told(&self, cx: &Context<Self>) -> Option<Div> {
         let unopened = self.unopened(cx);
-        let needs = || (!self.has_an_hour()).then(|| what_the_mac_needs(cx).into());
+        let needs = || (!self.has_an_hour()).then(|| self.what_the_mac_needs(cx).into());
         let told = match unopened {
             Some(_) => say::queue::never_opened().into(),
             None => self.warning(cx).or_else(needs)?,
@@ -126,9 +126,13 @@ impl NewTaskForm {
     }
 }
 
-pub(super) fn what_the_mac_needs(cx: &App) -> &'static str {
-    match prefs::read(cx).lid_closed {
-        true => say::queue::power_and_any_lid(),
-        false => say::queue::lid_and_power(),
+impl NewTaskForm {
+    pub(super) fn what_the_mac_needs(&self, cx: &App) -> &'static str {
+        let lid = self.cockpit.read(cx).state().queue().rules().lid;
+        let may_be_closed = matches!(lid, LidHold::Rests | LidHold::Holds);
+        match prefs::read(cx).lid_closed && may_be_closed {
+            true => say::queue::power_and_any_lid(),
+            false => say::queue::lid_and_power(),
+        }
     }
 }

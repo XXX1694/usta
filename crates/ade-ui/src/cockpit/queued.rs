@@ -2,8 +2,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use ade_core::{
-    BusEvent, DraftRefused, Morning, QueueAsk, QueueDo, QueueReason, QueueRules, QueueStep,
-    QueueTaskId, QueuedTask, Routine, RoutineId, SessionId, TaskAfter, keep_their_copies,
+    BusEvent, DraftRefused, LidHold, Morning, QueueAsk, QueueDo, QueueReason, QueueRules,
+    QueueStep, QueueTaskId, QueuedTask, Routine, RoutineId, SessionId, TaskAfter,
+    keep_their_copies,
 };
 use ade_host::Link;
 use ade_host::wire::Outfit;
@@ -155,6 +156,7 @@ pub(super) struct AtTheHost {
     pub(super) leaving: HashMap<QueueTaskId, Task<()>>,
     pub(super) off_the_schedule: HashMap<RoutineId, Leaving>,
     pub(super) unfolds: bool,
+    pub(super) lid: LidHold,
     _prefs: Option<Subscription>,
 }
 
@@ -166,6 +168,7 @@ impl Cockpit {
             leaving: HashMap::new(),
             off_the_schedule: HashMap::new(),
             unfolds: false,
+            lid: self.at_the_host.lid,
             _prefs: Some(cx.observe_global::<AppPrefs>(Self::gives_the_outfit)),
         };
         self.offer_the_phone();

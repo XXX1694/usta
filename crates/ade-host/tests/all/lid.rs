@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::fs;
@@ -10,7 +11,7 @@ use ade_core::{
 };
 use ade_host::parent::{Watched, Worker, watches_beside};
 use ade_host::wire::{LedgerIs, Outfit, ToHost, ToWindow};
-use ade_host::{Given, READY, watches_the_lid};
+use ade_host::{Given, Lid, READY, watches_the_lid, watches_with_the_lid};
 
 use crate::house::{House, PretendedLid};
 use crate::own_process::ran_in_its_own_process;
@@ -254,14 +255,49 @@ async fn the_watcher_looks_every_minute_and_gives_back_a_lid_that_gave_no_sign_f
     assert_eq!(watched.unwrap(), Watched::LeftInOrder);
     let lives = beside.was_given(Worker::Lives);
     assert!(lives.len() > 6, "it looked {} times", lives.len());
-    assert_eq!(lives[..5], [Given::NothingWasHeld; 5], "minutes 0 to 4");
+    assert_eq!(lives[..5], [Given::StillKept; 5], "minutes 0 to 4");
     assert_eq!(lives[5], Given::Back, "after five minutes without a sign");
     assert_eq!(heard(&beside.lid), [true]);
     assert_eq!(beside.was_given(Worker::Ended), [Given::NothingWasHeld]);
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_watcher_whose_host_left_beside_a_display_stays_and_gives_the_lid_back_when_it_may() {
+    let beside = Beside::a_held_lid();
+    let display = Arc::clone(&beside.lid.has_another_display);
+    *display.lock().unwrap() = Some(true);
+    let words = a_worker_that(&stands_and("true"));
+    let (began, wall) = (tokio::time::Instant::now(), SystemTime::now());
+    let (looked, let_in_at) = (Cell::new(0_usize), Cell::new(None));
+    let now = || {
+        looked.set(looked.get() + 1);
+        let waited: Option<usize> = let_in_at.get().map(|at| looked.get() - at);
+        if waited.is_some_and(|looks| looks > 3) || looked.get() > 5_000 {
+            *display.lock().unwrap() = Some(false);
+        }
+        wall + began.elapsed()
+    };
+    let lets_others_in = || let_in_at.set(Some(looked.get()));
+    let mut lid = beside.lid.clone();
+    let held = (beside.folder.path(), &mut lid as &mut dyn Lid);
+    let program = Path::new("/bin/sh");
+    let watched = watches_with_the_lid(program, &words, || {}, held, now, lets_others_in).await;
+    assert_eq!(watched.unwrap(), Watched::LeftInOrder);
+    let stayed = looked.get() - let_in_at.get().expect("others were let in");
+    assert!(
+        stayed > 3,
+        "it stayed for {stayed} looks beside the display"
+    );
+    assert_eq!(
+        heard(&beside.lid),
+        [true],
+        "given back once the display was gone"
+    );
+    assert!(!beside.is_marked());
+}
+
 const SWITCH: &str = "lid_closed";
-const KNOW_THE_SWITCH: [&str; 10] = [
+const KNOW_THE_SWITCH: [&str; 11] = [
     "ade-core/src/prefs.rs",
     "ade-host/src/awake.rs",
     "ade-host/src/queue/begin.rs",
@@ -269,6 +305,7 @@ const KNOW_THE_SWITCH: [&str; 10] = [
     "ade-host/src/queue/mod.rs",
     "ade-host/src/serve.rs",
     "ade-host/src/wire/said.rs",
+    "ade-ui/src/cockpit/lid.rs",
     "ade-ui/src/new_task/told.rs",
     "ade-ui/src/settings/lid.rs",
     "ade-ui/src/terminals/agents.rs",

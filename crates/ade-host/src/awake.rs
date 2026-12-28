@@ -1,5 +1,6 @@
 mod door;
 mod lid;
+mod watcher;
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -15,6 +16,7 @@ pub(crate) use lid::LidKeeper;
 pub use lid::{
     Given, Lid, MacLid, NoLid, gives_back_a_lid_left_alone, gives_the_lid_back, watches_the_lid,
 };
+pub use watcher::watches_with_the_lid;
 
 const LETS_GO_AFTER: Duration = Duration::from_secs(60);
 const LOOKS_AT_POWER_EVERY: Duration = Duration::from_secs(60);
