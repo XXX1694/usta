@@ -314,7 +314,7 @@ fn nothing_square_pokes_out_of_the_round_corner_of_the_chat(cx: &mut TestAppCont
 
 #[gpui_kit::test]
 fn a_request_keeps_its_card_in_the_chat_and_the_island_stays_folded(cx: &mut TestAppContext) {
-    let mut chat = chat(cx);
+    let chat = chat(cx);
     cx_reduces_motion(chat.cx);
     let open = island(chat.cx, ids::ISLAND_COMPOSER);
     permission(&chat.shell, chat.id, chat.cx);
