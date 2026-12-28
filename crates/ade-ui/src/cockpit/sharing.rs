@@ -1,4 +1,6 @@
 mod edits;
+#[cfg(test)]
+mod heard;
 mod learnt;
 
 use std::collections::{HashMap, HashSet};
