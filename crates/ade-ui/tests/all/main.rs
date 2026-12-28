@@ -2,6 +2,8 @@
 
 #[path = "../../../ade-core/tests/shared/many_files.rs"]
 mod many_files;
+#[path = "../../../ade-core/tests/shared/own_ports.rs"]
+mod own_ports;
 #[path = "../../../ade-core/tests/shared/own_process.rs"]
 mod own_process;
 #[allow(dead_code)]

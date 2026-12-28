@@ -129,7 +129,7 @@ impl Work {
             base: self.base.clone(),
             page: self.page.clone(),
             album: self.album.clone(),
-            ports: Arc::clone(&self.store),
+            ports: Arc::<Store>::clone(&self.store),
             camera: Arc::clone(&self.camera),
         }
     }
