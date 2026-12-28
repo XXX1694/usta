@@ -94,6 +94,7 @@ pub(crate) enum Mend {
     ShowTheApp(PathBuf),
     Run(Errand),
     Trust(PathBuf, Vec<FolderCommand>),
+    FreeWorktrees(Vec<SessionId>),
 }
 
 impl Mend {
@@ -130,6 +131,7 @@ impl Mend {
             Mend::GoBack(_) => say::fault::use_copy_dots(),
             Mend::Run(errand) => errand.label(),
             Mend::Trust(_, _) => say::fault::trust_folder_dots(),
+            Mend::FreeWorktrees(_) => say::fault::free_worktrees(),
         }
     }
 
@@ -246,6 +248,12 @@ impl Mend {
                     without_git: None,
                 };
                 trusting::ask(cockpit, stranger, window, cx, Rc::new(|_, _| {}));
+            }
+            Mend::FreeWorktrees(sessions) => {
+                let sessions = sessions.clone();
+                cockpit.update(cx, |cockpit, cx| {
+                    cockpit.frees_the_worktrees_of(&sessions, cx)
+                });
             }
         }
     }

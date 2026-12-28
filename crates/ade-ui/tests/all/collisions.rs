@@ -14,12 +14,12 @@ use gpui_kit::{Entity, Pixels, TestAppContext, VisualTestContext, px, size};
 use crate::support::repo::{Repo, git, write};
 use crate::support::{cockpit, feed, frame, later, open, session, trace, wait_until};
 
-const THEME: &str = "lib/theme.dart";
+pub(crate) const THEME: &str = "lib/theme.dart";
 const CART: &str = "lib/cart.dart";
 const SOON: Duration = Duration::from_secs(5);
 const A_FRAME: Duration = Duration::from_millis(16);
 
-fn lines(marked: &[(usize, &str)]) -> String {
+pub(crate) fn lines(marked: &[(usize, &str)]) -> String {
     let line = |at: usize| {
         let mark = marked.iter().find(|(known, _)| *known == at);
         mark.map_or(format!("line {at}\n"), |(_, words)| format!("{words}\n"))
@@ -27,23 +27,23 @@ fn lines(marked: &[(usize, &str)]) -> String {
     (1..=60).map(line).collect()
 }
 
-struct Desk<'a> {
+pub(crate) struct Desk<'a> {
     shell: Entity<Shell>,
-    cockpit: Entity<Cockpit>,
+    pub(crate) cockpit: Entity<Cockpit>,
     _repo: Option<Repo>,
     project: Project,
     sessions: Vec<TaskSession>,
-    cx: &'a mut VisualTestContext,
+    pub(crate) cx: &'a mut VisualTestContext,
 }
 
-fn copy(repo: &Repo, name: &str) -> PathBuf {
+pub(crate) fn copy(repo: &Repo, name: &str) -> PathBuf {
     let path = repo.base.join(name);
     let place = path.to_str().unwrap();
     repo.git(&["worktree", "add", "--quiet", "-b", name, place]);
     path.canonicalize().unwrap()
 }
 
-fn stand<'a>(
+pub(crate) fn stand<'a>(
     project: Project,
     sessions: Vec<TaskSession>,
     repo: Option<Repo>,
@@ -101,7 +101,7 @@ fn without_git<'a>(names: &[&str], cx: &'a mut TestAppContext) -> Desk<'a> {
     stand(project, sessions, None, cx)
 }
 
-fn found(cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext) -> Vec<Collision> {
+pub(crate) fn found(cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext) -> Vec<Collision> {
     cockpit.read_with(cx, |cockpit, _| cockpit.collisions())
 }
 
@@ -119,7 +119,7 @@ impl Desk<'_> {
         self.sessions[at].id
     }
 
-    fn waits(&mut self, what: &str, done: impl Fn(&[Collision]) -> bool) -> Duration {
+    pub(crate) fn waits(&mut self, what: &str, done: impl Fn(&[Collision]) -> bool) -> Duration {
         let (begun, cockpit) = (Instant::now(), self.cockpit.clone());
         wait_until(self.cx, what, |cx| {
             later(cx);
@@ -159,12 +159,12 @@ impl Desk<'_> {
         self.told()
     }
 
-    fn hears(&mut self, events: Vec<BusEvent>) {
+    pub(crate) fn hears(&mut self, events: Vec<BusEvent>) {
         feed(&self.shell, self.cx, events);
     }
 }
 
-fn edit(session: &TaskSession, path: &Path) -> BusEvent {
+pub(crate) fn edit(session: &TaskSession, path: &Path) -> BusEvent {
     let path = path.to_str().unwrap().to_owned();
     let event: TraceEvent = trace(session, TraceKind::FileEdit, &path)
         .with_payload(TracePayload::FileEdit {
@@ -383,53 +383,4 @@ fn six_sessions_in_one_file_do_not_fill_home(cx: &mut TestAppContext) {
     let shown = all.iter().filter(|it| desk.sees(ids::collision(it.both)));
     assert_eq!(shown.count(), 2, "those that made room are gone");
     assert!(desk.sees(ids::home_more("collisions")));
-}
-
-#[gpui_kit::test]
-fn a_collision_names_the_session_whose_change_is_not_committed(cx: &mut TestAppContext) {
-    let repo = Repo::new();
-    repo.write(THEME, &lines(&[]));
-    repo.commit_all("theme");
-    let project = Project::new("harbor", &repo.root);
-    let [raf, cocoa, mut cappuccino] = ["Raf", "Cocoa", "Cappuccino"]
-        .map(|name| session(&project, name, AgentStatus::ReadyForReview));
-    cappuccino.project_root = copy(&repo, "copy-cappuccino");
-    let sessions = vec![raf.clone(), cocoa.clone(), cappuccino.clone()];
-    let mut desk = stand(project, sessions, Some(repo), cx);
-    let has = |desk: &mut Desk<'_>, files: usize| {
-        let (cockpit, session) = (desk.cockpit.clone(), raf.clone());
-        wait_until(desk.cx, "git to be read", |cx| {
-            cockpit.read_with(cx, |cockpit, _| {
-                let git = cockpit.git_of(&session);
-                git.is_some_and(|git| git.files.len() == files)
-            })
-        });
-    };
-    let theme = raf.project_root.join(THEME);
-    has(&mut desk, 0);
-    write(&raf.project_root, THEME, &lines(&[(5, "raf")]));
-    desk.hears(vec![edit(&raf, &theme)]);
-    has(&mut desk, 1);
-    git(&raf.project_root, &["commit", "--quiet", "-am", "Raf"]);
-    has(&mut desk, 0);
-    write(
-        &raf.project_root,
-        THEME,
-        &lines(&[(5, "raf"), (30, "cocoa")]),
-    );
-    desk.hears(vec![edit(&cocoa, &theme)]);
-    write(
-        &cappuccino.project_root,
-        THEME,
-        &lines(&[(30, "cappuccino")]),
-    );
-    desk.waits("the collision", |all| !all.is_empty());
-    let mut heard_last = desk.cockpit.read_with(desk.cx, |cockpit, _| {
-        let known = cockpit.state().session(raf.id).unwrap();
-        TaskSession::clone(known)
-    });
-    heard_last.updated_at += chrono::TimeDelta::minutes(5);
-    desk.hears(vec![BusEvent::Session(Arc::new(heard_last))]);
-    let both = found(&desk.cockpit, desk.cx)[0].both;
-    assert_eq!(both, [cocoa.id, cappuccino.id], "raf is committed");
 }

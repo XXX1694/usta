@@ -5,7 +5,7 @@ The sidebar holds every project with its sessions. Who needs the person stands o
 ## Sub-features
 
 - `list-groups`: `Needs you`, `Working`, then the projects.
-- `list-row`: a row says what its session does and how many steps are left; when the words change, what they keep at their beginning stands, the end that changed leaves upwards and only then the new end comes from below.
+- `list-row`: a row says what its session does and how many steps are left. A session whose every edit git showed and then showed no more, with no commit and while the session rested, says `Answered, no files changed` and is not counted as ready. An edit git never showed (an ignored file, a file outside the folder, also one whose name ends like a file git does show) or one the agent put aside in the middle of its work changes nothing in what the row says. Not so yet, and the row says `Answered, no files changed` over work that lives on: a `git stash` while the session rests, a new file that was hidden from git afterwards, a commit on another branch followed by the way back. When the words change, what they keep at their beginning stands, the end that changed leaves upwards and only then the new end comes from below.
 - `list-asks`: an answer that ends with a question stands under `Needs you` as `Asks you`, with a quiet amber dot and no sound; after proven work a word of courtesy stays `Ready`.
 - `list-step`: `cmd-1` to `cmd-9`, `ctrl-tab`, `cmd-shift-]` and `cmd-shift-[` go from session to session.
 - `list-pin`: pins a session to the top.
@@ -39,6 +39,7 @@ Steps:
 
 - A session that works is neither archived nor deleted; the menu does not offer it.
 - The order is held while the pointer moves over the list or `cmd` is down. Move the pointer away before judging it.
+- A `click` in the sidebar leaves the pointer over the list, and the clock of the script stands until a `wait`. While the pointer rests there the list keeps its order for five seconds after its last move: a row that already says `Ready, tests passed` stays under `Working` that long and then goes to its project. Driven in the story of `--demo` with `move` onto the row and `wait`: at 4.6 s it is still under `Working`, at 5.4 s it has left. A picture taken with no `wait 5300` after such a click shows the kept order for ever: third walk, pictures 15, 16 and 33.
 - When a turn ends the tick of a ready session comes over a quarter of a second, from a little smaller, once, and only when the turn ended while the row was on the screen; a session that was ready when its row was first drawn, or became ready while the list was hidden, simply has it. It comes when the proof is there or three seconds after the turn, with the words `Ready`.
 - A row answers the press itself, before the button is let go: `down <x> <y>` on a row, then a picture, shows it on a brighter ground. The fill under the pointer fades over 120 ms and turns back from where it is.
 - The words of a row turn softly only when the ones before stood for 0.4 s; quicker steps and Reduce motion replace them at once. In a film of the driver the turn takes about seventeen frames: six for the old end, then eleven for the new one, and never both in one frame.

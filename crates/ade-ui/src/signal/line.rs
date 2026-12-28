@@ -288,7 +288,7 @@ fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
     let turn = &around.turn;
     let has_changed = match turn.files {
         _ if around.holds_its_work => true,
-        Files::Edited => true,
+        Files::Edited => !around.left_nothing,
         Files::Untouched => false,
         Files::Unknown => is_for_review,
     };
@@ -296,6 +296,9 @@ fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
         0 => {}
         left if has_changed => return told(Sign::Ready, say::home::steps_left(left)),
         left => return told(Sign::Answered, say::signal::answered_steps_left(left)),
+    }
+    if around.left_nothing {
+        return told(Sign::Answered, say::signal::answered());
     }
     let touched_nothing = touched_nothing(around);
     let was_left_unchecked = around.holds_its_work || turn.files == Files::Edited;
