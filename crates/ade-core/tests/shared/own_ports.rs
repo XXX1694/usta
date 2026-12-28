@@ -1,6 +1,8 @@
-use std::net::{Ipv4Addr, TcpListener};
+use std::io::ErrorKind;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::StoreError;
 use ade_git::Ports;
@@ -9,6 +11,11 @@ const FIRST: u16 = 42_000;
 const LAST: u16 = 48_999;
 const IN_A_BLOCK: u16 = 10;
 const SOMEBODY_ELSE: &str = "/";
+const HERE: [IpAddr; 2] = [
+    IpAddr::V4(Ipv4Addr::LOCALHOST),
+    IpAddr::V6(Ipv6Addr::LOCALHOST),
+];
+const ANSWERS_WITHIN: Duration = Duration::from_millis(200);
 
 pub struct OwnPorts {
     known: Arc<dyn Ports>,
@@ -19,13 +26,19 @@ fn blocks() -> impl DoubleEndedIterator<Item = u16> {
     (FIRST..=LAST).step_by(usize::from(IN_A_BLOCK))
 }
 
-fn sits_on(port: u16) -> Option<TcpListener> {
-    TcpListener::bind((Ipv4Addr::LOCALHOST, port)).ok()
+fn is_free_as_the_lender_sees_it(port: u16) -> bool {
+    HERE.iter().all(|here| {
+        let door = SocketAddr::new(*here, port);
+        let answers = TcpStream::connect_timeout(&door, ANSWERS_WITHIN).is_ok();
+        let held = TcpListener::bind(door).is_err_and(|no| no.kind() == ErrorKind::AddrInUse);
+        !answers && !held
+    })
 }
 
 fn taken_for_this_test(first: u16) -> Option<(u16, TcpListener)> {
-    let sign = sits_on(first + IN_A_BLOCK - 1)?;
-    sits_on(first).map(|_| (first, sign))
+    let last = (Ipv4Addr::LOCALHOST, first + IN_A_BLOCK - 1);
+    let sign = TcpListener::bind(last).ok()?;
+    is_free_as_the_lender_sees_it(first).then_some((first, sign))
 }
 
 impl OwnPorts {
