@@ -7,7 +7,7 @@ use ade_core::{
 };
 use chrono::{DateTime, Utc};
 
-use super::question::ends_with_a_question;
+use super::question::{asked, ends_with_a_question};
 use crate::trouble::GO_ON;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -28,18 +28,27 @@ pub struct Turn {
     pub failed: Vec<String>,
 }
 
+fn said_last<T>(timeline: &Timeline, read: impl Fn(&str) -> T) -> Option<T> {
+    let mut last = timeline.items().iter().rev();
+    let last = last.find(|item| !matches!(item, TimelineItem::Gate(_)));
+    let Some(TimelineItem::Text(event)) = last else {
+        return None;
+    };
+    Some(match &event.payload {
+        TracePayload::Text { text } => read(text),
+        _ => read(&event.said()),
+    })
+}
+
+pub(crate) fn asked_at_the_end(timeline: &Timeline) -> Option<String> {
+    said_last(timeline, asked).flatten()
+}
+
 impl Turn {
     pub fn of(timeline: &Timeline) -> Self {
         let mut turn = Self::default();
         let mut has_edited = false;
-        let mut last = timeline.items().iter().rev();
-        let last = last.find(|item| !matches!(item, TimelineItem::Gate(_)));
-        if let Some(TimelineItem::Text(event)) = last {
-            turn.ends_with_a_question = match &event.payload {
-                TracePayload::Text { text } => ends_with_a_question(text),
-                _ => ends_with_a_question(&event.said()),
-            };
-        }
+        turn.ends_with_a_question = said_last(timeline, ends_with_a_question).unwrap_or_default();
         for item in timeline.items().iter().rev() {
             match item {
                 TimelineItem::Prompt(event) => {

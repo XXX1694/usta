@@ -185,7 +185,10 @@ impl Cockpit {
             stands.max()
         };
         let there = self.who_is_in(root);
-        let there = there.max_by_key(|session| (edited(session), session.updated_at));
+        let there = there.max_by_key(|session| {
+            let began = (session.created_at, session.id);
+            (edited(session), is_at_work(session), began)
+        });
         there.map(|session| session.id)
     }
 

@@ -24,7 +24,7 @@ pub(crate) use known::Lines;
 pub use line::{Line, Sign, line};
 pub use told::{Told, changed};
 pub use turn::{Files, Turn};
-pub(crate) use turn::{Turns, has_passed_since};
+pub(crate) use turn::{Turns, asked_at_the_end, has_passed_since};
 
 use closing::Flag;
 

@@ -3,6 +3,7 @@ use std::sync::Arc;
 use ade_core::{AgentStatus, BusEvent, DiffStat, TaskSession};
 use ade_git::Snapshot;
 use gpui_kit::TestAppContext;
+use gpui_kit::component::WindowExt as _;
 
 use super::stands::asked_for;
 use super::{Desk, RESTED, desk, edited, told};
@@ -83,4 +84,6 @@ fn checked_work_that_was_not_sent_is_named_and_one_press_leads_to_sending_it(
         assert_eq!(cockpit.panel_tab(), PanelTab::Changes);
     });
     assert_eq!(desk.told(), None, "nothing was sent by itself");
+    let asks = desk.cx.update(|window, cx| window.has_active_dialog(cx));
+    assert!(asks, "the press that says Push asks at once where to");
 }

@@ -144,26 +144,47 @@ fn shown_if(
     shown
 }
 
+pub(crate) fn asks_where_it_pushes(
+    cockpit: &Entity<Cockpit>,
+    id: SessionId,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let view = cockpit.read(cx);
+    let git = view
+        .state()
+        .session(id)
+        .and_then(|known| view.git_of(known));
+    let may_push = git.is_some_and(|git| !view.git_busy(id) && to_the_server(git).0);
+    let Some(sends) = git.filter(|_| may_push).map(|git| Sends::of(git)) else {
+        return;
+    };
+    let cockpit = cockpit.clone();
+    cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
+    publish::confirm(&sends, GitAction::Push, window, cx, move |action, cx| {
+        cockpit.update(cx, |cockpit, cx| cockpit.git_act(id, action, cx));
+    });
+}
+
 fn publishes(step: Step, shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     let cockpit = shell.read(cx).cockpit().clone();
     let Some(id) = shown_if(step, &cockpit, window, cx) else {
         return;
     };
+    if step != Step::OpenPr {
+        return asks_where_it_pushes(&cockpit, id, window, cx);
+    }
     let view = cockpit.read(cx);
     let session = view.state().session(id);
     let Some(sends) = session.and_then(|session| Some(Sends::of(view.git_of(session)?))) else {
         return;
     };
-    let action = match step {
-        Step::OpenPr => GitAction::OpenPr,
-        _ => GitAction::Push,
-    };
     cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
-    if step == Step::OpenPr && Part::Links.is_open() {
+    if Part::Links.is_open() {
         let panel = shell.read(cx).panel().clone();
         return panel.update(cx, |panel, cx| panel.draft_a_pr(id, sends, window, cx));
     }
-    publish::confirm(&sends, action, window, cx, move |action, cx| {
+    publish::confirm(&sends, GitAction::OpenPr, window, cx, move |action, cx| {
         cockpit.update(cx, |cockpit, cx| cockpit.git_act(id, action, cx));
     });
 }
