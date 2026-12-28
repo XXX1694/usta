@@ -10,31 +10,31 @@ mod run_control;
 mod runtime;
 pub(crate) mod services;
 mod terminal;
+mod turn;
 mod verification;
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
-use std::time::Instant;
 
 use ade_core::{SessionId, Surface, TaskSession};
 use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, EntityId, Subscription, Window, div};
+use gpui_kit::{App, Context, Entity, EntityId, Subscription, TestSupportExt, Window, div};
 
 use self::outputs::{FileView, Outputs};
 pub use self::services::ServicesView;
+use self::turn::Coming;
 use crate::cockpit::{Change, Cockpit, PanelTab, ShowFile};
 use crate::column_head::{self, Rule};
 use crate::ids;
 use crate::kept::kept;
-use crate::motion::{now, risen};
+use crate::motion::now;
 use crate::segmented::{Segment, segmented_within};
 use crate::session::SessionView;
 use crate::team::TeamView;
-use crate::tokens::motion::WORDS_COME;
-use crate::tokens::{ease_out, space};
+use crate::tokens::space;
 use crate::widgets::quiet;
 
 pub struct Panel {
@@ -46,9 +46,8 @@ pub struct Panel {
     watched: Option<(EntityId, Subscription)>,
     live: Option<live::Live>,
     review: changes::ReviewState,
-    shown: Option<PanelTab>,
     shows_more_steps: bool,
-    turned: Option<Instant>,
+    turned: turn::Turned,
     team: Entity<TeamView>,
     services: Entity<ServicesView>,
     _subscriptions: [Subscription; 6],
@@ -108,28 +107,24 @@ impl Panel {
             watched: None,
             live: None,
             review: changes::ReviewState::new(window, cx),
-            shown: None,
             shows_more_steps: false,
-            turned: None,
+            turned: turn::Turned::default(),
             team,
             services,
             _subscriptions: [observer, chat, changes, docks, wanted, turned],
         }
     }
 
-    fn comes(&mut self, tab: PanelTab, window: &Window, cx: &App) -> f32 {
-        let now = now(cx);
-        let before = self.shown.replace(tab);
-        if before != Some(tab) {
-            self.turned = before.map(|_| now);
-        }
-        let turned = self.turned.filter(|_| !cx.reduce_motion());
-        let passed = turned.map(|turned| now.saturating_duration_since(turned));
-        let Some(passed) = passed.filter(|passed| *passed < WORDS_COME) else {
-            return 1.0;
+    fn comes(&mut self, tab: PanelTab, place: usize, window: &Window, cx: &App) -> Option<Coming> {
+        let change = turn::Change {
+            by_keys: window.last_input_was_keyboard(),
+            still: cx.reduce_motion(),
         };
-        window.request_animation_frame();
-        ease_out(passed.as_secs_f32() / WORDS_COME.as_secs_f32())
+        let coming = self.turned.follows(tab, place, change, now(cx));
+        if coming.is_some() {
+            window.request_animation_frame();
+        }
+        coming
     }
 
     fn watch_run(&mut self, cx: &mut Context<Self>) {
@@ -227,13 +222,13 @@ impl Render for Panel {
             return quiet(say::panel::no_session_open(), cx).into_any_element();
         };
         let tab = view.panel_tab();
-        let comes = self.comes(tab, window, cx);
-        let view = self.cockpit.read(cx);
         let all: Rc<[PanelTab]> = view.panel_tabs(cx).collect();
         let selected = all
             .iter()
             .position(|known| *known == tab)
             .unwrap_or_default();
+        let comes = self.comes(tab, selected, window, cx);
+        let view = self.cockpit.read(cx);
         let at_work = self.team.read(cx).at_work(cx);
         let tells_the_team = tab == PanelTab::Team;
         let timeline = view.state().timeline(session.id);
@@ -307,10 +302,7 @@ impl Render for Panel {
                 row,
                 cx,
             ))
-            .child(match comes < 1.0 {
-                true => risen(page, comes),
-                false => page,
-            })
+            .child(turn::coming(page, comes).test_support())
             .into_any_element()
     }
 }

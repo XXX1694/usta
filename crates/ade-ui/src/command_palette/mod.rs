@@ -25,6 +25,7 @@ use ade_words as say;
 use gpui_kit::base::IndexPath;
 use gpui_kit::base::actions::Confirm;
 use gpui_kit::component::command::{Command, CommandGroup, CommandState};
+use gpui_kit::component::dialog::DialogEntrance;
 use gpui_kit::component::{ActiveTheme, Sizable, WindowExt as _};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -78,6 +79,13 @@ pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
     open_with(cockpit, String::new(), window, cx);
 }
 
+fn comes_as(window: &Window) -> DialogEntrance {
+    match window.last_input_was_keyboard() {
+        true => DialogEntrance::None,
+        false => DialogEntrance::FadeSlide,
+    }
+}
+
 fn open_with(
     cockpit: &Entity<Cockpit>,
     words: String,
@@ -93,6 +101,7 @@ fn open_with(
     window.open_dialog(cx, move |dialog, window, _| {
         let heeds = palette.clone();
         dialog
+            .entrance(comes_as(window))
             .w(within(layout::PALETTE_WIDTH, window))
             .rounded(radius::LG)
             .close_button(false)

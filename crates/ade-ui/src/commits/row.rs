@@ -44,6 +44,7 @@ pub(super) fn row(look: &Look, told: &Row<'_>, window: &mut Window, cx: &mut App
     let id = ids::commit(told.commit.id);
     let hover = fill::hover(cx).opacity(toc::HOVERED);
     let (shown, track) = hover_fill(&id, hover, window, cx);
+    let pressed = fill::pressed(cx);
     let said = words::told(look, told.at, told.commit);
     let sign = words::sign(look, told.at);
     let spoken = [Some(said.clone()), sign.clone()];
@@ -72,6 +73,7 @@ pub(super) fn row(look: &Look, told: &Row<'_>, window: &mut Window, cx: &mut App
         .rounded(radius::MD)
         .cursor_pointer()
         .bg(if told.chosen { fill::hover(cx) } else { shown })
+        .active(move |row| row.bg(pressed))
         .when(told.lit, |row| row.shadow(ring))
         .on_hover(track)
         .role(Role::ListItem)

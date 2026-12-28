@@ -34,5 +34,6 @@ Steps:
 
 ## Gotchas
 
+- From the keyboard the palette is there in its first frame and gone in the frame of `Escape` or `Enter`. Opened or closed with the pointer it fades over 160 ms and settles from 4 px above; a picture taken right after `click id:sidebar-search` shows it half there.
 - Rows of the text and of conversations come later than the others. Wait for the section, not for a time.
 - The palette is the only door to some commands: `Past versions of the file`, `Format this language on save, on or off`, `Mute or unmute sounds` in one press, and `Agent terminal` while nothing asks there.

@@ -18,6 +18,7 @@ use super::moves::Plated;
 use crate::figures::figures;
 use crate::format::age;
 use crate::lazy::lazy;
+use crate::motion::{child, part_of, said_anew};
 use crate::names::Script;
 use crate::signal::{Sign, Told, mark, spoken};
 use crate::surface::pointed_row;
@@ -87,11 +88,16 @@ fn second_line(row: &Row, look: Look, window: &Window, cx: &App) -> AnyElement {
             false => quiet,
         })
         .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .children(said.map(SharedString::from)),
+            said_anew(
+                ids::said_now(PLACE, row.session.id),
+                said.map(SharedString::from).unwrap_or_default(),
+                |said, shown, _| {
+                    let said = part_of(said, &shown);
+                    div().truncate().child(said).into_any_element()
+                },
+            )
+            .flex_1()
+            .min_w_0(),
         )
         .children(steps);
     match line_id(row) {
@@ -207,7 +213,8 @@ impl Sidebar {
             true => fill::hover(cx),
             false => mix(cx.theme().background, fill::hover(cx), toc::HOVERED),
         };
-        let more = (self.pointed == Some(id)).then(|| self.more(id, near, under));
+        let grounds = (under, fill::pressed(cx));
+        let more = (self.pointed == Some(id)).then(|| self.more(id, near, grounds));
         let told = Told::when_asked(id, shown.name.clone(), &self.cockpit);
         let cockpit = self.cockpit.read(cx);
         let look = Look {
@@ -244,8 +251,9 @@ impl Sidebar {
             .into_any_element()
     }
 
-    fn more(&self, id: SessionId, near: bool, under: Hsla) -> Div {
+    fn more(&self, id: SessionId, near: bool, (under, pressed): (Hsla, Hsla)) -> Stateful<Div> {
         session_menu::more(&self.cockpit, id, PLACE)
+            .id(child(&ids::session_more(PLACE, id), "plate"))
             .absolute()
             .top_0()
             .right_0()
@@ -253,6 +261,7 @@ impl Sidebar {
             .items_center()
             .pl(space::S1)
             .bg(under)
+            .group_active(ROW_GROUP, move |more| more.bg(pressed))
             .when(!near, |more| {
                 more.invisible()
                     .group_hover(ROW_GROUP, |more| more.visible())
