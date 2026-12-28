@@ -205,6 +205,10 @@ fn the_island_and_its_palette_keep_inside_the_smallest_window_with_the_largest_t
     assert!(island.contains(&send.origin) && send.right() < island.right());
 
     press(cx, "cmd-k");
+    pass(RESTED, cx);
+    let whole = stands(cx, ids::PALETTE);
+    assert!(whole.top() >= px(EDGE) && whole.bottom() <= px(640. - EDGE));
+    assert!(whole.size.height > px(320.), "the list is as long as it may be");
     cx.update(|window, cx| window.input("a", cx));
     pass(RESTED, cx);
     let sheet = stands(cx, ids::PALETTE);

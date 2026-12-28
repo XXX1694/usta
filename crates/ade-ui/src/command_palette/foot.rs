@@ -3,24 +3,16 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::command::CommandState;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Entity, Pixels, SharedString, TestSupportExt, WeakEntity, Window, div};
+use gpui_kit::{App, Entity, SharedString, TestSupportExt, WeakEntity, div};
 
 use super::Palette;
 use super::asked::Sign;
 use crate::key_caps::caps_of;
-use crate::theme::layout;
-use crate::tokens::{Type, island, radius, size, space};
+use crate::tokens::{Type, radius, space};
 use crate::words::Words as _;
 use crate::{fill, ids};
 
 const TELLS: &str = "cmd-enter";
-
-pub(super) fn room_of_the_list(window: &Window) -> Pixels {
-    let view = window.viewport_size().height;
-    let above = view * island::PALETTE_FROM_THE_TOP;
-    let around = size::ROW * 3. + space::S6;
-    layout::PALETTE_HEIGHT.px().min(view - above - around)
-}
 
 pub(super) fn foot(
     told: Option<SharedString>,

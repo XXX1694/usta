@@ -216,3 +216,25 @@ fn with_reduced_motion_the_pointer_opens_and_closes_it_at_once(cx: &mut TestAppC
     clicks_the_search_row(cx);
     assert_eq!(sheet(cx), Some(rest));
 }
+
+#[gpui_kit::test]
+fn a_click_on_the_palette_or_beside_it_reaches_nothing_beneath(cx: &mut TestAppContext) {
+    let Desk { cx, .. } = desk(cx);
+    let rest = where_it_rests(cx);
+    let beneath = bounds(cx, ids::SIDEBAR_NEW_SESSION).expect("a row beneath");
+    assert!(beneath.right() < rest.left(), "the row lies beside the palette");
+
+    press(cx, "cmd-k");
+    click_on(cx, point(rest.left() + px(2.), rest.top() + px(2.)));
+    pass(RESTED, cx);
+    assert_eq!(sheet(cx), Some(rest), "a click on the sheet leaves it open");
+
+    click_on(cx, beneath.center());
+    pass(RESTED, cx);
+    assert!(!is_open(cx), "a click beside it closes it and opens no form");
+    assert_eq!(bounds(cx, ids::NEW_SESSION_FORM), None);
+
+    click_on(cx, beneath.center());
+    pass(RESTED, cx);
+    assert!(bounds(cx, ids::NEW_SESSION_FORM).is_some(), "the row itself works");
+}

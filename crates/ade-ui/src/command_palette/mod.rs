@@ -297,7 +297,7 @@ fn chosen(palette: &Entity<Palette>, at: IndexPath, window: &mut Window, cx: &mu
 }
 
 impl Render for Palette {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (typing, choosing) = (cx.weak_entity(), cx.weak_entity());
         let is_asked = self.talks.is_asked() || self.finder.is_some();
         let list = Command::new(&self.state)
@@ -310,7 +310,7 @@ impl Render for Palette {
             .large()
             .rounded(radius::PANE - layout::HAIRLINE)
             .bg(cx.look().glass.overlay)
-            .max_h(foot::room_of_the_list(window))
+            .max_h(layout::PALETTE_HEIGHT)
             .empty(move |state, _, cx| match is_asked {
                 true => div().into_any_element(),
                 false => foot::nothing(&state.query(cx), cx).into_any_element(),

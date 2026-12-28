@@ -102,12 +102,8 @@ impl Comes {
 }
 
 impl Palette {
-    fn goes_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn goes_back(&mut self, cx: &mut Context<Self>) {
         if self.comes.leaves.is_some() {
-            return;
-        }
-        if cx.reduce_motion() {
-            window.close_dialog(cx);
             return;
         }
         let now = motion::now(cx);
@@ -164,8 +160,8 @@ fn layer(palette: &Entity<Palette>, window: &mut Window, cx: &mut App) -> impl I
         .inset_0()
         .occlude()
         .bg(cx.theme().overlay.opacity(shown.scrim))
-        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-            leaves.update(cx, |palette, cx| palette.goes_back(window, cx));
+        .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+            leaves.update(cx, |palette, cx| palette.goes_back(cx));
         })
         .test_support();
     let inside = div()
@@ -182,7 +178,6 @@ fn layer(palette: &Entity<Palette>, window: &mut Window, cx: &mut App) -> impl I
         .w(shown.at.size.width)
         .when_some(shown.tall, |sheet, tall| sheet.h(tall))
         .overflow_hidden()
-        .occlude()
         .rounded(shown.round)
         .opacity(shown.ink)
         .capture_action(move |_: &Confirm, _, cx| {
