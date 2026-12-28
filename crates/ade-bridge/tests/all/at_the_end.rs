@@ -10,6 +10,7 @@ use crate::support::slow_disk::SlowDisk;
 use crate::support::{PATIENCE, Rig, rig};
 
 const WORDS: usize = 600;
+const LOCK_OF_THE_POINTS: &str = ".git/usta/checkpoints.lock";
 
 async fn says(line: &Line, number: usize) {
     let words = json!({
@@ -127,4 +128,51 @@ async fn a_neighbour_that_began_while_going_back_waited_keeps_its_work() {
     assert!(refused.contains("Another session"), "{refused}");
     let left = std::fs::read_to_string(&file).unwrap();
     assert_eq!(left, "the neighbour was here\n");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_neighbour_that_asks_while_the_folder_goes_back_is_told_so_or_nothing_goes_back() {
+    let repo = repository();
+    let mut rig = rig().await;
+    let mut mine = rig.session.clone();
+    mine.project_root = repo.path().to_path_buf();
+    mine.touch();
+    mine.updated_at += Duration::from_millis(5);
+    rig.bus.publish_session(mine);
+    let other = TaskSession::new("Neighbour", "", repo.path());
+    rig.bus.publish_session(other.clone());
+    let (line, neighbour) = (
+        Line::to(&rig.bridge, rig.session.id),
+        Line::to(&rig.bridge, other.id),
+    );
+    line.send("ask", "UserPromptSubmit", json!({ "prompt": "Go" }))
+        .await;
+    let CheckpointNews::Taken(point) = news(&mut rig).await else {
+        panic!("no point to go back to");
+    };
+    std::fs::write(repo.path().join("cart.rs"), "mine\n").unwrap();
+    let held = std::fs::File::create(repo.path().join(LOCK_OF_THE_POINTS)).unwrap();
+    held.lock().unwrap();
+
+    rig.bus.go_back(GoBack {
+        session_id: rig.session.id,
+        checkpoint: point.id,
+        seen: None,
+        leave: Vec::new(),
+    });
+    let asked = json!({ "prompt": "Go" });
+    let (_, heard) = neighbour.send("ask", "UserPromptSubmit", asked).await;
+    drop(held);
+
+    let went_back = loop {
+        match news(&mut rig).await {
+            CheckpointNews::Refused { reason } => break Err(reason),
+            CheckpointNews::WentBack(_) => break Ok(()),
+            _ => {}
+        }
+    };
+    match went_back {
+        Ok(()) => assert!(heard.contains("Change no file now"), "it heard: {heard}"),
+        Err(reason) => assert!(reason.contains("Another session"), "{reason}"),
+    }
 }

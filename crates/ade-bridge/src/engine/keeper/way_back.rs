@@ -9,10 +9,17 @@ enum Stage {
     Waits,
     Goes,
     Closed,
+    GaveWay,
+}
+
+impl Stage {
+    fn is_over(self) -> bool {
+        matches!(self, Stage::Closed | Stage::GaveWay)
+    }
 }
 
 #[derive(Clone, Debug, Default)]
-pub(super) struct WayBack(Arc<watch::Sender<Stage>>);
+pub(in crate::engine) struct WayBack(Arc<watch::Sender<Stage>>);
 
 impl WayBack {
     fn turns(&self, to: Stage) -> bool {
@@ -33,21 +40,39 @@ impl WayBack {
         self.0.send_replace(Stage::Closed);
     }
 
-    pub(super) fn is_open(&self) -> bool {
-        *self.0.borrow() != Stage::Closed
+    pub(super) fn gave_way(&self) -> bool {
+        *self.0.borrow() == Stage::GaveWay
+    }
+
+    pub(in crate::engine) fn is_open(&self) -> bool {
+        !self.0.borrow().is_over()
+    }
+
+    #[cfg(test)]
+    pub(super) async fn goes(&self) {
+        let mut stage = self.0.subscribe();
+        let _ = stage.wait_for(|stage| *stage == Stage::Goes).await;
     }
 }
 
-pub(super) async fn closes(ways: &[WayBack], within: Duration) -> bool {
+async fn all_are_over(ways: &[WayBack], within: Duration, ends_as: Stage) -> bool {
     let all = async {
         for way in ways {
-            if !way.turns(Stage::Closed) {
+            if !way.turns(ends_as) {
                 let mut stage = way.0.subscribe();
-                let _ = stage.wait_for(|stage| *stage == Stage::Closed).await;
+                let _ = stage.wait_for(|stage| stage.is_over()).await;
             }
         }
     };
     tokio::time::timeout(within, all).await.is_ok()
+}
+
+pub(super) async fn closes(ways: &[WayBack], within: Duration) -> bool {
+    all_are_over(ways, within, Stage::Closed).await
+}
+
+pub(super) async fn give_way(ways: &[WayBack], within: Duration) -> bool {
+    all_are_over(ways, within, Stage::GaveWay).await
 }
 
 #[cfg(test)]
@@ -64,5 +89,20 @@ mod tests {
         goes.ends();
         assert!(closes(&both, Duration::from_millis(10)).await);
         assert!(!goes.is_open());
+    }
+
+    #[tokio::test]
+    async fn a_way_back_knows_that_it_gave_way_to_a_neighbour() {
+        let (waits, goes) = (WayBack::default(), WayBack::default());
+        assert!(goes.begins());
+        let both = [waits.clone(), goes.clone()];
+        assert!(!give_way(&both, Duration::from_millis(10)).await);
+        assert!(waits.gave_way() && !waits.is_open() && !waits.begins());
+        assert!(
+            !goes.gave_way() && goes.is_open(),
+            "it is not stopped half way"
+        );
+        goes.ends();
+        assert!(give_way(&both, Duration::from_millis(10)).await);
     }
 }

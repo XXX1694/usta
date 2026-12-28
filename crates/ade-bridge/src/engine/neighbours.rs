@@ -5,6 +5,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ade_core::SessionId;
 
+use super::keeper::WayBack;
+
 #[derive(Default)]
 pub(super) struct Seen {
     is_at_work: AtomicBool,
@@ -12,6 +14,7 @@ pub(super) struct Seen {
     beginnings: AtomicUsize,
     is_busy: AtomicBool,
     done: AtomicU64,
+    ways_back: Mutex<Vec<WayBack>>,
 }
 
 impl Seen {
@@ -42,6 +45,12 @@ impl Seen {
 
     pub(super) fn is_watched(&self) -> bool {
         self.is_watched.load(Ordering::SeqCst)
+    }
+
+    fn ways_back(&self) -> MutexGuard<'_, Vec<WayBack>> {
+        self.ways_back
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(super) fn moves_on(&self, last: &AtomicU64) -> bool {
@@ -75,6 +84,25 @@ impl Neighbours {
     pub(super) fn is_at_work(&self, session: SessionId) -> bool {
         let houses = self.houses();
         houses.get(&session).is_some_and(|it| it.seen.is_at_work())
+    }
+
+    pub(super) fn goes_back(&self, session: SessionId, way: WayBack) {
+        if let Some(house) = self.houses().get(&session) {
+            let mut ways = house.seen.ways_back();
+            ways.retain(WayBack::is_open);
+            ways.push(way);
+        }
+    }
+
+    pub(super) fn ways_back_beside(&self, session: SessionId) -> Vec<(PathBuf, WayBack)> {
+        let houses = self.houses();
+        let others = houses.iter().filter(|(id, _)| **id != session);
+        let ways = others.flat_map(|(_, house)| {
+            let open = house.seen.ways_back().clone().into_iter();
+            let open = open.filter(WayBack::is_open);
+            open.map(|way| (house.folder.clone(), way))
+        });
+        ways.collect()
     }
 
     pub(super) fn at_work_beside(&self, session: SessionId) -> Vec<PathBuf> {
