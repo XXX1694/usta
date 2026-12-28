@@ -99,6 +99,13 @@ impl Sharing {
         }
     }
 
+    pub(super) fn was_seen_changed(&mut self, id: SessionId, path: &str) {
+        let edits = self.edits.get_mut(&id);
+        if let Some(edit) = edits.and_then(|edits| edits.files.get_mut(path)) {
+            edit.was_seen |= !edit.has_landed;
+        }
+    }
+
     fn has_turned(&mut self, id: SessionId) {
         self.turns += 1;
         self.edits.entry(id).or_default().last_turn = self.turns;

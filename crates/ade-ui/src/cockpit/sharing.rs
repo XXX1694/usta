@@ -169,7 +169,7 @@ fn is_at_it(session: &TaskSession) -> bool {
 
 impl Cockpit {
     pub(super) fn follow_edits(&mut self, batch: &[BusRecv], at: Instant) {
-        let mut edited: Vec<SessionId> = Vec::new();
+        let mut edited: Vec<(SessionId, &str)> = Vec::new();
         for message in batch {
             let BusRecv::Event(BusEvent::Trace(event)) = message else {
                 continue;
@@ -189,24 +189,23 @@ impl Cockpit {
                 self.sharing.note_changed_files(event.session_id);
                 let at = event.finished_at.unwrap_or(event.started_at);
                 self.sharing.note_an_edit(event.session_id, path, at);
-                edited.push(event.session_id);
+                edited.push((event.session_id, path));
             }
         }
-        edited.dedup();
-        for id in edited {
-            self.looks_at_its_folder_again(id);
+        for (id, path) in edited {
+            if self.git_shows_it_changed(id, path) {
+                self.sharing.was_seen_changed(id, path);
+            }
         }
     }
 
-    fn looks_at_its_folder_again(&mut self, id: SessionId) {
-        let known = self.state.session(id);
-        let seen = known.and_then(|known| {
-            let view = self.git_of(known)?;
-            Some((known.project_root.clone(), Arc::clone(view)))
-        });
-        if let Some((root, view)) = seen {
-            self.lands_the_edits(&root, &view);
-        }
+    fn git_shows_it_changed(&self, id: SessionId, path: &str) -> bool {
+        let view = self.state.session(id).and_then(|known| self.git_of(known));
+        let shows = |view: &Arc<GitView>| {
+            let mut files = view.files.iter();
+            files.any(|file| Path::new(path).ends_with(&file.path))
+        };
+        view.is_some_and(shows)
     }
 
     fn name_of(&self, touch: &Touch) -> Option<String> {
