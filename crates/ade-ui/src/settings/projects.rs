@@ -44,7 +44,7 @@ pub(super) fn projects(
     window: &mut Window,
     cx: &mut App,
 ) -> Div {
-    let count = cockpit.read(cx).projects_with_hooks();
+    let count = cockpit.read(cx).projects_to_leave();
     let target = cockpit.clone();
     let leave = Button::new(ids::SETTINGS_LEAVE)
         .label(if count == 0 {

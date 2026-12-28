@@ -47,6 +47,7 @@ pub struct Steps {
     settings: PathBuf,
     pub(super) shelf: Shelf,
     deeds: Vec<Deed>,
+    pub(super) of_the_copies: Vec<Steps>,
     pub(super) first: Option<(Was, Option<Excluded>)>,
     pub(super) then: Then,
     pub(super) keeps_the_line: bool,
@@ -70,6 +71,7 @@ impl Steps {
             settings: settings.to_path_buf(),
             shelf,
             deeds: Vec::new(),
+            of_the_copies: Vec::new(),
             first: None,
             then: Then::Keeps,
             keeps_the_line: false,
@@ -78,12 +80,16 @@ impl Steps {
     }
 
     pub fn told(&self) -> Vec<Step> {
-        self.deeds.iter().map(|deed| deed.step.clone()).collect()
+        let first = self.of_the_copies.iter().flat_map(Steps::told);
+        let own = self.deeds.iter().map(|deed| deed.step.clone());
+        first.chain(own).collect()
     }
 
     pub fn does_to(&self, path: &Path) -> Option<Does> {
-        let deed = self.deeds.iter().find(|deed| deed.step.path == path);
-        deed.map(|deed| deed.step.does)
+        self.told()
+            .into_iter()
+            .find(|step| step.path == path)
+            .map(|step| step.does)
     }
 
     pub fn keeps_the_line_in_git(&self) -> bool {
@@ -94,13 +100,20 @@ impl Steps {
         self.keeps_its_own_line
     }
 
-    pub fn are_done(self) -> Result<(), BridgeError> {
+    pub fn are_done(mut self) -> Result<(), BridgeError> {
+        for of_a_copy in std::mem::take(&mut self.of_the_copies) {
+            of_a_copy.are_done()?;
+        }
         let stood = self
             .first
             .as_ref()
             .and_then(|_| self.shelf.holds(&self.root));
         if let Some((settings, excluded)) = &self.first {
-            self.remembers(settings.clone(), *excluded);
+            let kept = self.shelf.keeps(&self.root, settings.clone(), *excluded);
+            kept.map_err(|error| BridgeError::Settings {
+                path: self.settings.clone(),
+                reason: format!("what stands there now could not be kept aside: {error}"),
+            })?;
         }
         let mut done = Vec::new();
         for deed in &self.deeds {

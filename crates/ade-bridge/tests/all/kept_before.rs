@@ -1,6 +1,7 @@
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
+use std::time::{Duration, SystemTime};
 
 use ade_bridge::Installer;
 
@@ -54,7 +55,8 @@ fn a_leave_that_failed_is_tried_again_and_the_file_still_comes_back() {
             before.get(SETTINGS),
             "{theirs:?}, a copy: {has_a_copy}"
         );
-        assert_eq!(after.get(EXCLUDE) == before.get(EXCLUDE), !has_a_copy);
+        assert_eq!(after.get(EXCLUDE), before.get(EXCLUDE));
+        assert!(!Installer::settings_path(copy.path()).exists());
     }
 }
 
@@ -77,6 +79,54 @@ fn an_install_that_failed_keeps_no_word_about_the_project() {
         tree(project.path()),
         theirs,
         "the folder is the person's own"
+    );
+}
+
+#[test]
+fn usta_writes_nothing_into_a_project_whose_earlier_state_it_cannot_keep() {
+    let home = tempfile::tempdir().unwrap();
+    let project = project_with(&[(EXCLUDE, "# mine\n"), (SETTINGS, "{}")]);
+    let installer = installer(home.path());
+    let shelf = home.path().join("bridge/before");
+    fs::create_dir_all(shelf.parent().unwrap()).unwrap();
+    fs::write(&shelf, "not a folder").unwrap();
+    let theirs = tree(project.path());
+
+    let failed = installer.install(project.path()).unwrap_err().to_string();
+    assert!(failed.contains("could not be kept aside"), "{failed}");
+    assert_eq!(tree(project.path()), theirs, "nothing was written");
+
+    fs::remove_file(&shelf).unwrap();
+    installer.install(project.path()).unwrap();
+    installer.remove(project.path()).unwrap();
+    assert_eq!(tree(project.path()), theirs, "the empty file is theirs");
+}
+
+#[test]
+fn what_stood_in_a_folder_that_is_long_gone_is_not_kept_for_ever() {
+    let (home, room) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let month = Duration::from_secs(30 * 24 * 60 * 60);
+    let folders = ["stays", "moved", "came-back"].map(|name| room.path().join(name));
+    let installer = installer(home.path());
+    for folder in &folders {
+        fs::create_dir_all(folder.join(".claude")).unwrap();
+        fs::write(folder.join(SETTINGS), THEIRS).unwrap();
+        installer.install(folder).unwrap();
+    }
+    assert_eq!(kept(home.path()), 3);
+    for gone in &folders[1..] {
+        fs::remove_dir_all(gone).unwrap();
+    }
+
+    let soon = SystemTime::now() + month - Duration::from_secs(60);
+    assert_eq!(installer.forgets_folders_long_gone(soon), 0);
+    fs::create_dir_all(&folders[2]).unwrap();
+    let later = SystemTime::now() + month + Duration::from_secs(60);
+    assert_eq!(installer.forgets_folders_long_gone(later), 1);
+    assert_eq!(
+        kept(home.path()),
+        2,
+        "a folder that is there keeps its record"
     );
 }
 
@@ -250,7 +300,7 @@ fn a_file_the_person_turned_into_a_link_later_is_left_to_the_person() {
 #[test]
 fn a_line_of_usta_that_stays_is_said_also_when_the_file_is_clean_already() {
     let home = tempfile::tempdir().unwrap();
-    let copy = project_with(&[(".git", "gitdir: elsewhere\n")]);
+    let copy = project_with(&[(".git", "gitdir: elsewhere\n"), (SETTINGS, THEIRS)]);
     let project = project_with(&[(EXCLUDE, "# mine\n"), (SETTINGS, THEIRS)]);
     let own = project_with(&[(EXCLUDE, "# mine\n.claude/settings.local.json\n")]);
     let installer = installer(home.path());
@@ -261,7 +311,7 @@ fn a_line_of_usta_that_stays_is_said_also_when_the_file_is_clean_already() {
 
     installer.remove(project.path()).unwrap();
     let again = installer.would_remove(project.path()).unwrap();
-    assert_eq!(again.told(), [], "the file is the person's own again");
+    assert_eq!(again.told(), [], "both files are the person's own again");
     assert!(again.keeps_its_own_line_in_git(), "the copy still needs it");
 
     let theirs = installer.would_remove(own.path()).unwrap();

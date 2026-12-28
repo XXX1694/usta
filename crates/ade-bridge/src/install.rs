@@ -4,10 +4,12 @@ mod plans;
 mod steps;
 
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use ade_core::guard::foreign::QUIET_TOOLS;
 use serde_json::{Map, Value, json};
 
+use self::before::Shelf;
 pub use self::steps::{Does, Step, Steps};
 use crate::error::BridgeError;
 use crate::forwarder::{Forwarder, SCRIPT_NAME, ask_timeout_seconds};
@@ -84,6 +86,15 @@ impl Installer {
 
     pub fn remove(&self, root: &Path) -> Result<(), BridgeError> {
         self.would_remove(root)?.are_done()
+    }
+
+    pub fn forgets_folders_long_gone(&self, now: SystemTime) -> usize {
+        Shelf::of(&self.forwarder).forgets_the_gone(now)
+    }
+
+    pub fn would_take_something(&self, root: &Path) -> bool {
+        let steps = self.would_remove(root);
+        steps.is_ok_and(|steps| !steps.told().is_empty())
     }
 
     fn adds_its_groups(

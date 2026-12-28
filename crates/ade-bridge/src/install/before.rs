@@ -2,6 +2,7 @@ use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use ade_project::safe::{private_folder, replace_as};
 use serde::{Deserialize, Serialize};
@@ -10,6 +11,7 @@ use crate::forwarder::Forwarder;
 
 const FOLDER: &str = "before";
 const ONLY_THE_PERSON: u32 = 0o600;
+const KEPT_WITHOUT_ITS_FOLDER: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 const FNV_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
@@ -77,6 +79,22 @@ impl Shelf {
 
     pub fn forgets(&self, root: &Path) {
         let _ = fs::remove_file(self.place_of(root));
+    }
+
+    pub fn forgets_the_gone(&self, now: SystemTime) -> usize {
+        let Ok(kept) = fs::read_dir(&self.folder) else {
+            return 0;
+        };
+        let is_of_a_gone_folder = |place: &PathBuf| {
+            let text = fs::read_to_string(place).ok()?;
+            let before: Before = serde_json::from_str(&text).ok()?;
+            let written = fs::metadata(place).ok()?.modified().ok()?;
+            let is_old = now.duration_since(written).ok()? > KEPT_WITHOUT_ITS_FOLDER;
+            Some(is_old && !before.root.exists())
+        };
+        let gone = kept.flatten().map(|entry| entry.path());
+        let gone = gone.filter(|place| is_of_a_gone_folder(place) == Some(true));
+        gone.filter(|place| fs::remove_file(place).is_ok()).count()
     }
 
     fn place_of(&self, root: &Path) -> PathBuf {

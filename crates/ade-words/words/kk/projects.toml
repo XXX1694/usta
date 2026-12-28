@@ -14,6 +14,7 @@ settings_come_back = "Дискідегі файлдар қалады, ал .clau
 settings_go = "Дискідегі файлдар қалады, тек .claude/settings.local.json жойылады: онда Usta жолдарынан басқа ештеңе болған жоқ."
 settings_written_anew = "Дискідегі файлдар қалады, ал .claude/settings.local.json Usta жолдарынсыз қайта жазылады."
 settings_stay_as_they_are = "Дискідегі файлдар қалады, Usta жолдары бар .claude/settings.local.json да қалады: оны өзгерту мүмкін емес."
+copies_too = "Оның жұмыс көшірмелерінен де Usta жолдары кетеді."
 line_stays = "Ол туралы жол .git/info/exclude ішінде қалады."
 remove_from_usta = "Usta-дан алып тасталсын ба: {name}?"
 is_it_the_same = "«{found}» және {known} бір жоба ма?"

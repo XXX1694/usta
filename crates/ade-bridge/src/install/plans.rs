@@ -1,6 +1,6 @@
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use ade_project::safe::leads_outside;
 use serde_json::{Map, Value};
@@ -59,6 +59,23 @@ impl Installer {
     }
 
     pub fn would_remove(&self, root: &Path) -> Result<Steps, BridgeError> {
+        let copies = out_of_git::copies_of(root).into_iter();
+        let left = copies.map(|copy| (self.would_leave(&copy, false), copy));
+        let left: Vec<(Result<Steps, BridgeError>, PathBuf)> = left.collect();
+        let a_copy_needs_the_line = left.iter().any(|(steps, copy)| {
+            let settings = Self::settings_path(copy);
+            let goes = |steps: &Steps| steps.does_to(&settings) == Some(Does::Removes);
+            settings.is_file() && !steps.as_ref().is_ok_and(goes)
+        });
+        let mut steps = self.would_leave(root, a_copy_needs_the_line)?;
+        steps.of_the_copies = left
+            .into_iter()
+            .filter_map(|(steps, _)| steps.ok())
+            .collect();
+        Ok(steps)
+    }
+
+    fn would_leave(&self, root: &Path, a_copy_needs_the_line: bool) -> Result<Steps, BridgeError> {
         let path = Self::settings_path(root);
         let found = text_of(&path)?;
         let mut steps = Steps::at(root, &path, Shelf::of(&self.forwarder));
@@ -91,7 +108,7 @@ impl Installer {
             steps.takes(folder.to_path_buf());
         }
         let excluded = old.as_ref().and_then(|old| old.excluded);
-        let line = out_of_git::lets_go(root, excluded, &mut steps);
+        let line = out_of_git::lets_go(root, excluded, a_copy_needs_the_line, &mut steps);
         steps.keeps_the_line = line != Line::Taken && out_of_git::holds_the_line(root);
         steps.keeps_its_own_line = line == Line::Kept && steps.keeps_the_line;
         steps.then = match (old.is_some(), line) {

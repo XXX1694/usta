@@ -9,46 +9,59 @@ use gpui_kit::{App, AppContext as _, Context, Task};
 
 use super::{Cockpit, Trouble};
 
+const EXCLUDE: &str = ".git/info/exclude";
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Farewell {
     pub back: usize,
     pub gone: usize,
     pub anew: usize,
+    pub in_copies: usize,
     pub unread: usize,
     pub line: usize,
+    pub line_goes: usize,
+    pub projects: usize,
 }
 
 impl Farewell {
     fn of(installer: &Installer, root: &Path) -> Self {
         let Ok(steps) = installer.would_remove(root) else {
-            let unread = 1;
             return Self {
-                unread,
+                unread: 1,
+                projects: 1,
                 ..Self::default()
             };
         };
-        let (back, gone, anew) = match steps.does_to(&Installer::settings_path(root)) {
+        let (own, told) = (Installer::settings_path(root), steps.told());
+        let is_of_a_copy = |path: &Path| path != own && path.file_name() == own.file_name();
+        let in_copies = told.iter().filter(|step| is_of_a_copy(&step.path));
+        let line_goes = told.iter().any(|step| step.path.ends_with(EXCLUDE));
+        let (back, gone, anew) = match steps.does_to(&own) {
             Some(Does::GivesBack) => (1, 0, 0),
             Some(Does::Removes) => (0, 1, 0),
             Some(Does::Changes | Does::Makes) => (0, 0, 1),
             None => (0, 0, 0),
         };
         let said_with_the_file = back + gone + anew > 0 && steps.keeps_the_line_in_git();
+        let in_copies = in_copies.count();
         Self {
             back,
             gone,
             anew,
+            in_copies,
             unread: 0,
             line: usize::from(steps.keeps_its_own_line_in_git() || said_with_the_file),
+            line_goes: usize::from(line_goes),
+            projects: usize::from(back + gone + anew + in_copies > 0 || line_goes),
         }
     }
 
     pub fn files(self) -> usize {
-        self.back + self.gone + self.anew
+        self.back + self.gone + self.anew + self.in_copies
     }
 
     pub fn projects(self) -> usize {
-        self.files() + self.unread
+        self.projects
     }
 
     pub fn told(self) -> String {
@@ -57,7 +70,9 @@ impl Farewell {
         let apart = [
             said(self.gone, say::settings::go),
             said(self.anew, say::settings::written_anew),
+            said(self.in_copies, say::settings::in_copies),
             said(self.unread, say::settings::stay_as_they_are),
+            said(self.line_goes, say::settings::line_goes),
             said(self.line, say::settings::line_stays),
         ];
         let apart: Vec<String> = apart.into_iter().flatten().collect();
@@ -76,10 +91,13 @@ impl Farewell {
             Self { unread: 1, .. } => say::projects::settings_stay_as_they_are(),
             _ => say::projects::files_stay(),
         };
-        match self.line {
-            0 => settings.to_owned(),
-            _ => format!("{settings} {}", say::projects::line_stays()),
-        }
+        let of_the_copies = (self.in_copies > 0).then(say::projects::copies_too);
+        let of_the_line = (self.line > 0).then(say::projects::line_stays);
+        let more = of_the_copies.into_iter().chain(of_the_line);
+        std::iter::once(settings)
+            .chain(more)
+            .collect::<Vec<_>>()
+            .join(" ")
     }
 }
 
@@ -89,8 +107,11 @@ impl Sum for Farewell {
             back: sum.back + one.back,
             gone: sum.gone + one.gone,
             anew: sum.anew + one.anew,
+            in_copies: sum.in_copies + one.in_copies,
             unread: sum.unread + one.unread,
             line: sum.line + one.line,
+            line_goes: sum.line_goes + one.line_goes,
+            projects: sum.projects + one.projects,
         })
     }
 }
@@ -101,6 +122,15 @@ impl Cockpit {
             .values()
             .filter(|health| matches!(health, Health::Installed | Health::Outdated))
             .count()
+    }
+
+    pub fn projects_to_leave(&self) -> usize {
+        let has_lines = |health| matches!(health, Health::Installed | Health::Outdated);
+        let all = self.state.projects().iter().map(|project| project.id);
+        all.filter(|id| {
+            self.hook_health(*id).is_some_and(has_lines) || self.grounds.has_a_trace(*id)
+        })
+        .count()
     }
 
     pub fn keeps_its_own_status_line(&self, project: ProjectId) -> bool {
@@ -135,6 +165,24 @@ impl Cockpit {
         }
     }
 
+    pub(super) fn drop_hooks(&mut self, root: PathBuf, cx: &mut Context<Self>) {
+        let Some(installer) = self.hooks.clone() else {
+            return;
+        };
+        let job = cx.background_spawn(async move {
+            installer.remove(&root).err().map(|error| {
+                tracing::warn!(%error, root = %root.display(), "Claude Code hooks were not removed");
+                Trouble::new(format!("hooks-{}", root.display()), say::cockpit::ustas_lines_stay_in(), say::cockpit::they_do_nothing_without())
+            })
+        });
+        cx.spawn(async move |this, cx| {
+            if let Some(failed) = job.await {
+                this.update(cx, |this, cx| this.report(failed, cx)).ok();
+            }
+        })
+        .detach();
+    }
+
     fn leave(&mut self, project: &Project, cx: &mut Context<Self>) {
         let Some(installer) = self.hooks.clone() else {
             return;
@@ -147,11 +195,13 @@ impl Cockpit {
             if ground.is_some_and(|ground| ground.is_out_of_reach()) {
                 return Left::NotThere;
             }
-            match installer.remove(&root) {
-                Ok(()) => Left::Whole(installer.health(&root)),
+            let left = installer.remove(&root);
+            let (health, trace) = (installer.health(&root), installer.would_take_something(&root));
+            match left {
+                Ok(()) => Left::Whole(health, trace),
                 Err(error) => {
                     tracing::warn!(%error, root = %root.display(), "Claude Code hooks were not removed");
-                    Left::Lines(installer.health(&root))
+                    Left::Lines(health, trace)
                 }
             }
         });
@@ -174,11 +224,13 @@ impl Cockpit {
                             cx,
                         );
                     }
-                    Left::Whole(health) => {
+                    Left::Whole(health, trace) => {
                         this.health.insert(id, health);
+                        this.grounds.note_the_trace(id, trace);
                     }
-                    Left::Lines(health) => {
+                    Left::Lines(health, trace) => {
                         this.health.insert(id, health);
+                        this.grounds.note_the_trace(id, trace);
                         this.report(super::agent::lines_stay(id), cx);
                     }
                 }
@@ -191,7 +243,7 @@ impl Cockpit {
 }
 
 enum Left {
-    Whole(Health),
-    Lines(Health),
+    Whole(Health, bool),
+    Lines(Health, bool),
     NotThere,
 }
