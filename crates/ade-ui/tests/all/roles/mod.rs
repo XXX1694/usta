@@ -143,6 +143,24 @@ fn no_view_names_a_colour() {
 }
 
 #[test]
+fn only_what_covers_others_casts_a_shadow() {
+    let mut found = Vec::new();
+    for (file, tokens) in views() {
+        if is_in(&file, &OWNERS) || file == "surface.rs" {
+            continue;
+        }
+        let shadows = tokens
+            .iter()
+            .filter(|token| token.is("over_shadow") || token.is("BoxShadow"));
+        found.extend(shadows.map(|token| format!("{file}:{} {}", token.line, token.text)));
+    }
+    assert_none(
+        found,
+        "an island is flat: surface::island lays the one shadow, under an overlay",
+    );
+}
+
+#[test]
 fn no_view_names_a_size() {
     let mut found = Vec::new();
     for (file, tokens) in views() {

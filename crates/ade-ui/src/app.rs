@@ -17,6 +17,7 @@ use crate::cockpit::{Cockpit, Person};
 use crate::column_head;
 use crate::demo;
 use crate::demo_ground::DemoGround;
+use crate::desk;
 use crate::glass;
 use crate::hearing::{Ear, Heard, Hears};
 use crate::instance;
@@ -183,6 +184,7 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
     gpui_kit::init(cx);
     tongue::learn_from_macos(cx);
     prefs::install(chosen, cx);
+    desk::begin(cx);
     let bundled_fonts = match assets::register_fonts(cx) {
         Ok(()) => true,
         Err(error) => {

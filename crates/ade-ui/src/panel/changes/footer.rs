@@ -25,6 +25,7 @@ use crate::cockpit::GitView;
 use crate::focus::Keyboard as _;
 use crate::forge::{PrLine, sign as sign_of};
 use crate::panel::Panel;
+use crate::surface::Foot as _;
 use crate::tokens::{Type, press, size, space};
 use crate::widgets::{inline_icon, plain};
 use crate::words::Words as _;
@@ -35,6 +36,7 @@ fn frame(cx: &App) -> Div {
         .flex_none()
         .px(space::S5)
         .bg(cx.theme().background)
+        .at_the_foot()
         .border_t_1()
         .border_color(cx.theme().border)
 }

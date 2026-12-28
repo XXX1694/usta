@@ -62,6 +62,7 @@ impl Look {
             self.device.write(),
             self.shares.write(),
             self.field.write(),
+            self.glass.write(),
         ];
         let pace = format!("[pace]\ndensity = \"{}\"", name_of(density));
         let all = [head]

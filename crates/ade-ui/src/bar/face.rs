@@ -14,6 +14,7 @@ use super::fit::{Side, Wide};
 use super::rooms::Drawn;
 use crate::figures::figures;
 use crate::focus::Keyboard as _;
+use crate::look::ActiveLook as _;
 use crate::motion::{hover_fill, risen};
 use crate::names::Script;
 use crate::tokens::bar::{AFTER_A_SIGN, BETWEEN_RUNS, BETWEEN_WORDS, PAD};
@@ -154,7 +155,7 @@ impl Bar {
     ) -> AnyElement {
         let what = drawn.cell.what;
         let id = what.id();
-        let (ground, track) = hover_fill(&id.into(), fill::hover(cx), window, cx);
+        let (ground, track) = hover_fill(&id.into(), cx.look().glass.plate, window, cx);
         let bright = cx.theme().foreground;
         let runs = (0..drawn.cell.runs.len()).map(|at| self.run(drawn, at, cx));
         let runs: Vec<Div> = runs.collect();

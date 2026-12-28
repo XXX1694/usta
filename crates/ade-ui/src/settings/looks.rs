@@ -1,4 +1,4 @@
-use ade_core::{Density, Prefs};
+use ade_core::{Density, Glass, Prefs};
 use ade_words as say;
 use gpui_kit::{App, Div, IntoElement};
 
@@ -34,6 +34,14 @@ fn name_of_density(density: Density) -> &'static str {
     }
 }
 
+fn name_of_glass(glass: Glass) -> &'static str {
+    match glass {
+        Glass::Clear => say::settings::glass_clear(),
+        Glass::Tinted => say::settings::glass_tinted(),
+        Glass::Off => say::settings::glass_off(),
+    }
+}
+
 pub(super) fn look(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
     let wished = &chosen.look;
     let mut rows = themes::rows(wished, cx);
@@ -52,6 +60,18 @@ pub(super) fn look(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
         say::settings::accent,
         Aside::told(say::settings::colour_of_the_agent()),
         accents(chosen.look.accent.as_deref(), cx),
+        cx,
+    ));
+    rows.push(page::setting(
+        say::settings::glass,
+        Aside::told(say::settings::desktop_through_the_window()),
+        choice(
+            ids::SETTINGS_GLASS,
+            Hang::End,
+            Options::known(chosen.glass, &Glass::ALL, name_of_glass),
+            |glass, cx| prefs::change(cx, |prefs| prefs.glass = glass),
+            cx,
+        ),
         cx,
     ));
     rows.push(fonts::row(wished, cx));

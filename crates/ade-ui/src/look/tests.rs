@@ -164,6 +164,7 @@ fn colours(look: &Look) -> Vec<(String, Hsla)> {
         look.device.colours(),
         look.shares.colours(),
         look.field.colours(),
+        look.glass.colours(),
     ]
     .concat()
 }

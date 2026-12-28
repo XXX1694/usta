@@ -26,6 +26,7 @@ pub mod crew;
 pub mod decisions;
 pub mod demo;
 pub mod demo_ground;
+pub mod desk;
 pub mod detail;
 mod dialogs;
 mod drawing;

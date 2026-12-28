@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use ade_ui::look::ActiveLook as _;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
@@ -16,12 +17,13 @@ pub fn bounds(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Option<Bo
 
 pub fn stands_pressed(cx: &mut VisualTestContext, at: Point<Pixels>) -> bool {
     cx.update(|window, cx| {
-        let pressed = Background::from(cx.theme().button_active);
+        let on_a_page = Background::from(cx.theme().button_active);
+        let on_glass = Background::from(cx.look().glass.plate_down);
         let at = at.scale(window.scale_factor());
         let painted = window.painted_quads().into_iter();
         let mut under = painted
             .filter(|quad| quad.bounds.contains(&at) && quad.content_mask.bounds.contains(&at));
-        under.any(|quad| quad.background == pressed)
+        under.any(|quad| quad.background == on_a_page || quad.background == on_glass)
     })
 }
 

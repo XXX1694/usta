@@ -114,3 +114,17 @@ back = 0.26
 [field]
 strength = 0.3
 glow = 0.5
+
+[glass]
+window = "#e8e8ed8c"
+clear = "#e8e8ed6b"
+field = "#ececef"
+chrome = "#ffffffd1"
+card = "#ffffffdb"
+pane = "#fcfcfcf7"
+overlay = "#ffffff"
+hair = "#00000030"
+shadow = "#00000029"
+plate = "#00000012"
+plate_lit = "#00000021"
+plate_down = "#00000028"

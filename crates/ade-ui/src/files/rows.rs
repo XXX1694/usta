@@ -20,6 +20,7 @@ use super::menu::menu;
 use super::model::{Kind, Note, Row};
 use crate::cockpit::{Does, Hand};
 use crate::marks::tool_icon;
+use crate::surface::Plates;
 use crate::theme::layout;
 use crate::tokens::{Type, radius, size, space, tree as token};
 use crate::widgets::inline_icon;
@@ -227,9 +228,10 @@ impl Files {
         let is_here = self.at.as_deref() == Some(&*row.path);
         let is_in_front = self.in_front.as_deref() == Some(&*row.path);
         let has_the_keyboard = is_here && self.focus.is_focused(window);
+        let plates = Plates::of_chrome(cx);
         let ground = match (is_in_front || is_here, has_the_keyboard) {
-            (_, true) => Some(fill::selected(cx)),
-            (true, false) if is_in_front => Some(fill::hover(cx)),
+            (_, true) => Some(plates.pressed),
+            (true, false) if is_in_front => Some(plates.chosen),
             _ => None,
         };
         let chevron = match row.kind {
@@ -250,7 +252,7 @@ impl Files {
             (None, 0) => row.leads_to.as_ref().map(|_| "→".into()),
             (None, many) => Some(many.to_string().into()),
         };
-        let (hover, ring) = (fill::hover(cx), cx.theme().primary);
+        let (hover, ring) = (plates.hover, cx.theme().primary);
         let (path, dropped_on) = (Arc::clone(&row.path), Arc::clone(&row.path));
         let places = self.rows.len();
         line(row.depth, cx)

@@ -1,7 +1,7 @@
 use std::fs;
 
 use ade_core::{
-    Density, Effort, LookChoice, ModelChoice, OwnKeys, PermissionMode, Prefs, PrefsError,
+    Density, Effort, Glass, LookChoice, ModelChoice, OwnKeys, PermissionMode, Prefs, PrefsError,
     TEXT_SIZES, TextSize,
 };
 use ade_words::Tongue;
@@ -49,6 +49,7 @@ fn saved_settings_come_back_and_leave_nothing_else_in_the_folder() {
         },
         text_size: TextSize::nearest(120),
         density: Density::Roomy,
+        glass: Glass::Clear,
         status_bar: false,
         counts_me: false,
         tongue: Some(Tongue::Russian),
@@ -175,6 +176,7 @@ fn an_older_file_keeps_the_black_look_the_usual_text_and_the_tongue_of_the_syste
     assert_eq!(prefs.look.theme, None);
     assert_eq!(prefs.text_size.percent(), 100);
     assert_eq!(prefs.density, Density::Usual);
+    assert_eq!(prefs.glass, Glass::Tinted);
     assert_eq!(prefs.tongue, None);
 }
 
@@ -186,6 +188,7 @@ fn an_unknown_look_size_or_tongue_costs_only_itself() {
         "look": { "theme": 7, "by_night": "from-a-friend", "follows_system": "yes", "glow": 1 },
         "text_size": "huge",
         "density": "airy",
+        "glass": "frosted",
         "tongue": "tlh",
         "option_as_meta": false
     }"#;
@@ -200,6 +203,9 @@ fn an_unknown_look_size_or_tongue_costs_only_itself() {
         (read.text_size, read.density, read.tongue),
         (TextSize::default(), Density::Usual, None)
     );
+    assert_eq!(read.glass, Glass::Tinted);
+    fs::write(&file, r#"{ "glass": "off" }"#).unwrap();
+    assert_eq!(Prefs::load(&file).unwrap().glass, Glass::Off);
     fs::write(&file, r#"{ "look": "black", "text_size": 117 }"#).unwrap();
     let read = Prefs::load(&file).unwrap();
     assert_eq!(read.look, LookChoice::default());

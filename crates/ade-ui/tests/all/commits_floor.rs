@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::support::history::{Told, history, id, settle, show_commits, told, wait_for_commits};
+use crate::support::island;
 use crate::support::keys::{bind, has_focus};
 use crate::support::pointer::bounds;
 use crate::support::repo::{Repo, commit_all, git, write};
@@ -198,7 +199,11 @@ fn sessions_get_their_room_first_and_the_tree_the_rest(cx: &mut TestAppContext) 
     frame(cx);
     assert!(floor(cx).size.height <= px(256.), "{:?}", floor(cx));
     let below = place(cx, ids::BAR).top() - floor(cx).bottom();
-    assert!(below <= px(1.), "no gap under it: {below}");
+    let gap = px(island::gap(880.));
+    assert!(
+        (below - gap).abs() <= px(1.),
+        "only the gap of its island under it: {below}"
+    );
     cx.simulate_resize(size(px(1440.), px(900.)));
     let more = (0..30).map(|number| {
         let mut session = told.session.clone();

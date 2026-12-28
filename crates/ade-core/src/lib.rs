@@ -108,8 +108,8 @@ pub use open_files::allow_many_files;
 pub use phone::{OnThePhone, PhoneAsks, PhoneLack, PhoneLink, PhoneNews};
 pub use plain::plain;
 pub use prefs::{
-    Density, HintsSeen, LocalModel, LookChoice, OwnKeys, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES,
-    TextSize,
+    Density, Glass, HintsSeen, LocalModel, LookChoice, OwnKeys, PREFS_FILE, Prefs, PrefsError,
+    TEXT_SIZES, TextSize,
 };
 pub use private::is_private;
 pub use program::{

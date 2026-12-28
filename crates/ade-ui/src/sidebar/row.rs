@@ -21,9 +21,9 @@ use crate::lazy::lazy;
 use crate::motion::{child, part_of, said_anew};
 use crate::names::Script;
 use crate::signal::{Sign, Told, mark, spoken};
-use crate::surface::pointed_row;
+use crate::surface::{Plates, chrome_row};
 use crate::theme::layout;
-use crate::tokens::{Type, face, mix, size, space, toc};
+use crate::tokens::{Type, face, size, space};
 use crate::widgets::{ROW_GROUP, inline_icon};
 use crate::{fill, ids, session_menu};
 
@@ -205,15 +205,16 @@ impl Sidebar {
         let pointed = move |on: bool, cx: &mut App| {
             sidebar.update(cx, |view, cx| view.point_at(id, on, cx));
         };
-        let row = pointed_row(ids::sidebar_session(id), selected, pointed, window, cx);
+        let row = chrome_row(ids::sidebar_session(id), selected, pointed, window, cx);
         if near {
             self.pointed = Some(id);
         }
+        let plates = Plates::of_chrome(cx).beneath(cx);
         let under = match selected {
-            true => fill::hover(cx),
-            false => mix(cx.theme().background, fill::hover(cx), toc::HOVERED),
+            true => plates.chosen,
+            false => plates.hover,
         };
-        let grounds = (under, fill::pressed(cx));
+        let grounds = (under, plates.pressed);
         let more = (self.pointed == Some(id)).then(|| self.more(id, near, grounds));
         let told = Told::when_asked(id, shown.name.clone(), &self.cockpit);
         let cockpit = self.cockpit.read(cx);
