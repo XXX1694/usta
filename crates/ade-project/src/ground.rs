@@ -24,6 +24,7 @@ pub enum Ground {
     ReadOnly,
     ReadOnlyDisk,
     LinkedAway,
+    LinkedSettings,
     BrokenSettings { line: usize, said: String },
     InTheCloud,
 }
@@ -41,7 +42,7 @@ impl Ground {
     }
 
     pub fn keeps_usta_deaf(&self) -> bool {
-        *self != Ground::InTheCloud
+        !matches!(self, Ground::InTheCloud | Ground::LinkedSettings)
     }
 }
 
@@ -103,6 +104,9 @@ fn look_through(
         return Some(refused(&error));
     }
     let settings = settings_file(root);
+    if is_a_link(&settings) {
+        return Some(Ground::LinkedSettings);
+    }
     if leads_outside(root, &settings) {
         return Some(Ground::LinkedAway);
     }
@@ -120,6 +124,10 @@ fn look_through(
         });
     }
     waits_in_the_cloud(root).then_some(Ground::InTheCloud)
+}
+
+fn is_a_link(file: &Path) -> bool {
+    fs::symlink_metadata(file).is_ok_and(|found| found.file_type().is_symlink())
 }
 
 fn missing_disk(root: &Path, disks: &Path) -> Option<String> {

@@ -1,11 +1,14 @@
-use std::fs;
-use std::io;
+mod before;
+mod out_of_git;
+mod plans;
+mod steps;
+
 use std::path::{Path, PathBuf};
 
 use ade_core::guard::foreign::QUIET_TOOLS;
-use ade_project::safe::{leads_outside, replace};
 use serde_json::{Map, Value, json};
 
+pub use self::steps::{Does, Step, Steps};
 use crate::error::BridgeError;
 use crate::forwarder::{Forwarder, SCRIPT_NAME, ask_timeout_seconds};
 
@@ -76,42 +79,43 @@ impl Installer {
     }
 
     pub fn install(&self, root: &Path) -> Result<(), BridgeError> {
-        let path = Self::settings_path(root);
-        let mut settings = read(&path)?.unwrap_or_default();
-        self.strip(&mut settings);
+        self.would_install(root)?.are_done()
+    }
+
+    pub fn remove(&self, root: &Path) -> Result<(), BridgeError> {
+        self.would_remove(root)?.are_done()
+    }
+
+    fn adds_its_groups(
+        &self,
+        path: &Path,
+        settings: &mut Map<String, Value>,
+    ) -> Result<(), BridgeError> {
         let hooks = settings
             .entry(HOOKS)
             .or_insert_with(|| Value::Object(Map::new()));
         let Some(hooks) = hooks.as_object_mut() else {
-            return Err(unusable(&path, "\"hooks\" is not an object"));
+            return Err(unusable(path, "\"hooks\" is not an object"));
         };
         for (event, group) in self.groups() {
             let entry = hooks.entry(event).or_insert_with(|| json!([]));
             let Some(groups) = entry.as_array_mut() else {
-                return Err(unusable(&path, "a hook event is not a list"));
+                return Err(unusable(path, "a hook event is not a list"));
             };
             groups.push(group);
         }
-        write(root, &path, &settings)?;
-        keep_out_of_git(root)?;
         Ok(())
     }
 
-    pub fn remove(&self, root: &Path) -> Result<(), BridgeError> {
-        let path = Self::settings_path(root);
-        let Some(mut settings) = read(&path)? else {
-            return Ok(());
-        };
-        self.strip(&mut settings);
-        if settings.is_empty() {
-            fs::remove_file(&path)?;
-            return Ok(());
-        }
-        write(root, &path, &settings)
+    fn holds_ours(&self, settings: &Map<String, Value>) -> bool {
+        let hooks = settings.get(HOOKS).and_then(Value::as_object);
+        let groups = hooks.into_iter().flat_map(|hooks| hooks.values());
+        let mut groups = groups.filter_map(Value::as_array).flatten();
+        groups.any(is_ours) || self.has_our_line(settings)
     }
 
     pub fn health(&self, root: &Path) -> Health {
-        let settings = match read(&Self::settings_path(root)) {
+        let settings = match plans::read(&Self::settings_path(root)) {
             Ok(Some(settings)) => settings,
             Ok(None) => return Health::Missing,
             Err(_) => return Health::Unreadable,
@@ -278,66 +282,6 @@ fn strip_hooks(settings: &mut Map<String, Value>) {
             settings.remove("hooks");
         }
     }
-}
-
-fn read(path: &Path) -> Result<Option<Map<String, Value>>, BridgeError> {
-    let text = match fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(error.into()),
-    };
-    if text.trim().is_empty() {
-        return Ok(Some(Map::new()));
-    }
-    match serde_json::from_str(&text) {
-        Ok(Value::Object(settings)) => Ok(Some(settings)),
-        Ok(_) => Err(unusable(path, "it is not a JSON object")),
-        Err(error) => Err(unusable(path, &error.to_string())),
-    }
-}
-
-fn write(root: &Path, path: &Path, settings: &Map<String, Value>) -> Result<(), BridgeError> {
-    if leads_outside(root, path) {
-        return Err(unusable(
-            path,
-            "it is a link to a place outside the project",
-        ));
-    }
-    if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder)?;
-    }
-    let mut text = serde_json::to_string_pretty(settings)
-        .map_err(|error| unusable(path, &error.to_string()))?;
-    text.push('\n');
-    replace(path, &text)?;
-    Ok(())
-}
-
-fn keep_out_of_git(root: &Path) -> Result<(), BridgeError> {
-    let info = root.join(".git").join("info");
-    if !info.is_dir() || mentions(&root.join(".gitignore")) {
-        return Ok(());
-    }
-    let exclude = info.join("exclude");
-    if mentions(&exclude) || leads_outside(root, &exclude) {
-        return Ok(());
-    }
-    let mut text = fs::read_to_string(&exclude).unwrap_or_default();
-    if !text.is_empty() && !text.ends_with('\n') {
-        text.push('\n');
-    }
-    text.push_str(SETTINGS);
-    text.push('\n');
-    replace(&exclude, &text)?;
-    Ok(())
-}
-
-fn mentions(path: &Path) -> bool {
-    fs::read_to_string(path).is_ok_and(|text| {
-        text.lines()
-            .map(|line| line.trim().trim_start_matches('/'))
-            .any(|line| line == SETTINGS || line == ".claude/" || line == ".claude")
-    })
 }
 
 fn unusable(path: &Path, reason: &str) -> BridgeError {

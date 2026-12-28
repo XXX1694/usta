@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use ade_bridge::{Greeting, Health};
 use ade_core::{AgentKind, AgentStatus, Cause, Limit, TaskSession, TimelineItem, Trouble, time};
+use ade_project::Ground;
 use ade_words as say;
 use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::App;
@@ -204,6 +205,11 @@ fn at_the_start(
     let health = session
         .project_id
         .and_then(|project| cockpit.hook_health(project));
+    let ground = session
+        .project_id
+        .and_then(|project| cockpit.ground_of(project));
+    let brings_them_along = ground == Some(&Ground::LinkedSettings);
+    let health = health.filter(|_| !brings_them_along);
     if let Some(health @ (Health::Missing | Health::Outdated | Health::Unreadable)) = health {
         let fault = session
             .project_id

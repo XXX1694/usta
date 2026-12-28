@@ -48,6 +48,7 @@ ade-bridge/src/event.rs
 ade-bridge/src/falls_tests.rs
 ade-bridge/src/forwarder.rs
 ade-bridge/src/install.rs
+ade-bridge/src/install/
 ade-bridge/src/orchestrator_guard.rs
 ade-bridge/src/paste.rs
 ade-bridge/src/readiness/

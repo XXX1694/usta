@@ -76,6 +76,10 @@ ru = "Установить хуки Claude Code"
 en = "Claude Code settings cannot be read"
 ru = "Настройки Claude Code не читаются"
 
+[settings_are_a_link]
+en = "Claude settings are a link"
+ru = "Настройки Claude лежат по ссылке"
+
 [hooks_off]
 en = "Claude Code hooks are off"
 ru = "Хуки Claude Code выключены"

@@ -31,6 +31,7 @@ mod routines;
 mod safe;
 mod said;
 mod same_copy;
+mod settings_link;
 mod stopped;
 mod survives;
 mod tools;
