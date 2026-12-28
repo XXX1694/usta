@@ -33,7 +33,7 @@ use crate::cockpit::Cockpit;
 use crate::fill;
 use crate::ids;
 use crate::marks::SHELL_ICON;
-use crate::session_sign::dots_of;
+use crate::session_sign::sign_of;
 use crate::tokens::size;
 use crate::variants::words::told_in_a_list;
 use crate::widgets::{dot, glyph, inline_icon};
@@ -126,7 +126,7 @@ pub fn own(session: SessionId, place: &'static str) -> AnyElement {
         .flex_none()
         .size(size::ICON)
         .justify_center()
-        .child(dots_of(session).sign(None))
+        .child(sign_of(session, None))
         .test_support()
         .into_any_element()
 }

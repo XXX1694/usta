@@ -15,8 +15,8 @@ const WASH_TONE: f32 = 0.08;
 const FIELD: (f32, f32) = (0.6, 0.065);
 const CHROME: (f32, f32) = (0.78, 0.82);
 const CARD: (f32, f32) = (0.82, 0.86);
-const CARD_LIT: (f32, f32) = (0.78, 0.78);
-const LAMP: (u32, u32) = (0xffb938, 0xffab1f);
+const WARM: (f32, f32) = (0.08, 0.12);
+const AMBER: (u32, u32) = (0xffb938, 0xffab1f);
 const PANE: (f32, f32) = (0.96, 0.97);
 const HAIR: (f32, f32) = (0.13, 0.22);
 const HAIR_FIRM: (f32, f32) = (0.42, 0.52);
@@ -59,7 +59,6 @@ pub struct Glass {
     pub plate: Hsla,
     pub plate_lit: Hsla,
     pub plate_down: Hsla,
-    pub lamp: Hsla,
 }
 
 fn thin(color: Hsla, share: f32) -> Hsla {
@@ -78,7 +77,7 @@ fn by(is_dark: bool, shares: (f32, f32)) -> f32 {
 }
 
 impl Glass {
-    fn roles(&self) -> [(&'static str, Hsla); 14] {
+    fn roles(&self) -> [(&'static str, Hsla); 13] {
         [
             ("window", self.window),
             ("clear", self.clear),
@@ -93,7 +92,6 @@ impl Glass {
             ("plate", self.plate),
             ("plate_lit", self.plate_lit),
             ("plate_down", self.plate_down),
-            ("lamp", self.lamp),
         ]
     }
 
@@ -108,6 +106,7 @@ impl Glass {
                 black(),
             ),
         };
+        let amber: Hsla = rgb(by_kind(is_dark, AMBER)).into();
         let [plate, plate_lit, plate_down] = PLATES.map(|shares| thin(veil, share(shares)));
         Self {
             window: thin(wash, share(WASH)),
@@ -115,7 +114,7 @@ impl Glass {
             field: mix(ground.page, black(), share(FIELD)),
             chrome: thin(lighter.0, share(CHROME)),
             card: thin(lighter.1, share(CARD)),
-            card_lit: thin(lighter.1, share(CARD_LIT)),
+            card_lit: thin(mix(thin(lighter.1, 1.), amber, share(WARM)), share(CARD)),
             pane: thin(ground.page, share(PANE)),
             overlay: ground.popover,
             hair: thin(line, share(HAIR)),
@@ -123,7 +122,6 @@ impl Glass {
             plate,
             plate_lit,
             plate_down,
-            lamp: rgb(by_kind(is_dark, LAMP)).into(),
         }
     }
 
@@ -155,7 +153,6 @@ impl Glass {
             plate: said("plate", usual.plate)?,
             plate_lit: said("plate_lit", usual.plate_lit)?,
             plate_down: said("plate_down", usual.plate_down)?,
-            lamp: said("lamp", usual.lamp)?,
         })
     }
 
@@ -222,12 +219,7 @@ impl Glass {
         let on = |fill: Hsla| fields.map(|field| over(fill, field));
         let chrome = on(self.chrome);
         let plated = |plate: Hsla| chrome.map(|sheet| over(plate, sheet));
-        let waiting = on(self.pane).into_iter().flat_map(|pane| {
-            let unlit = over(self.card_lit, pane);
-            let lit = over(self.card_lit, over(self.lamp, pane));
-            [unlit, lit]
-        });
-        let lit: Vec<Hsla> = waiting.collect();
+        let lit = on(self.pane).map(|pane| over(self.card_lit, pane)).to_vec();
         let rows = |plate: Hsla| lit.iter().map(move |sheet| over(plate, *sheet));
         Sheets {
             plain: [chrome, on(self.card), on(self.pane)].concat(),

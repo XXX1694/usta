@@ -68,7 +68,7 @@ pub(crate) fn slip(waiting: bool, cx: &App) -> Div {
         .pb(space::S5)
         .gap(space::S3);
     match waiting {
-        true => frame.child(beneath_what_waits(ids::WAITING_CARD, radius::LG, None, cx)),
+        true => frame.child(beneath_what_waits(ids::WAITING_CARD, radius::LG, true, cx)),
         false => frame.slip(cx).child(waits(false, cx)),
     }
 }

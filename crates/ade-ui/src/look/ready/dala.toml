@@ -76,7 +76,7 @@ series = ["#1fab9b", "#838bee", "#cf689f", "#4a9fdd", "#707885"]
 signs = ["#74acfe", "#bc98ff", "#f584c9", "#9fb34d"]
 
 [sessions]
-inks = ["#3ad6c4", "#81baff", "#f595cf", "#c6dc52", "#bdadfa", "#e3a0f7"]
+inks = ["#3ad6c4", "#74b3ff", "#f590cd", "#c6dc52", "#b9a8fa", "#e3a0f7"]
 
 [pills]
 share = 0.17

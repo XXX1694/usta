@@ -1,13 +1,14 @@
-use ade_core::SessionId;
-use gpui_kit::prelude::*;
-use gpui_kit::{App, Bounds, Canvas, Hsla, Pixels, Window, canvas, fill, point, size};
+use std::collections::HashMap;
 
-use crate::agent_look::mark_of;
+use ade_core::{SessionId, TaskSession, Worn};
+use gpui_kit::prelude::*;
+use gpui_kit::{App, Bounds, Canvas, Global, Hsla, Pixels, Window, canvas, fill, point, size};
+
 use crate::look::ActiveLook as _;
 use crate::tokens::sign::{ACROSS, DOT, GAP, SIDE, UNLIT, lit_at};
 
-pub const INKS: usize = 6;
-const SHAPES: [u16; 12] = [
+pub const INKS: usize = ade_core::worn::INKS as usize;
+const SHAPES: [u16; ade_core::worn::SHAPES as usize] = [
     0b010_111_010,
     0b111_010_010,
     0b101_010_101,
@@ -23,22 +24,62 @@ const SHAPES: [u16; 12] = [
 ];
 const DOTS: usize = ACROSS * ACROSS;
 
+#[derive(Default)]
+struct Known(HashMap<SessionId, Worn>);
+
+impl Global for Known {}
+
+pub fn learn(session: &TaskSession, cx: &mut App) {
+    let worn = Worn::of(session);
+    let known = cx.default_global::<Known>();
+    if known.0.get(&session.id) != Some(&worn) {
+        known.0.insert(session.id, worn);
+    }
+}
+
+fn worn_by(session: SessionId, cx: &App) -> Worn {
+    let known = cx.try_global::<Known>();
+    let known = known.and_then(|known| known.0.get(&session).copied());
+    known.unwrap_or_else(|| Worn::by_its_id(session))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Dots {
     pub ink: usize,
     pub lit: u16,
 }
 
-pub fn dots_of(session: SessionId) -> Dots {
-    let mark = mark_of(&session.to_string());
-    Dots {
-        ink: mark % INKS,
-        lit: SHAPES[mark / INKS % SHAPES.len()],
+impl From<Worn> for Dots {
+    fn from(worn: Worn) -> Self {
+        Self {
+            ink: usize::from(worn.ink) % INKS,
+            lit: SHAPES[usize::from(worn.dots) % SHAPES.len()],
+        }
     }
 }
 
+pub fn dots_of(session: SessionId, cx: &App) -> Dots {
+    worn_by(session, cx).into()
+}
+
 pub fn ink_of(session: SessionId, cx: &App) -> Hsla {
-    dots_of(session).ink(cx)
+    dots_of(session, cx).ink(cx)
+}
+
+pub fn word_of(session: SessionId, cx: &App) -> Hsla {
+    cx.look().session_words[dots_of(session, cx).ink]
+}
+
+pub fn sign_of(session: SessionId, runs_at: Option<f32>) -> Canvas<()> {
+    canvas(
+        |_, _, _| (),
+        move |bounds, (), window, cx| {
+            let dots = dots_of(session, cx);
+            dots.paint(bounds, dots.ink(cx), runs_at, window);
+        },
+    )
+    .flex_none()
+    .size(SIDE)
 }
 
 impl Dots {
@@ -68,15 +109,6 @@ impl Dots {
             window.paint_quad(fill(place, ink).corner_radii(DOT / 2.));
         }
     }
-
-    pub fn sign(self, runs_at: Option<f32>) -> Canvas<()> {
-        canvas(
-            |_, _, _| (),
-            move |bounds, (), window, cx| self.paint(bounds, self.ink(cx), runs_at, window),
-        )
-        .flex_none()
-        .size(SIDE)
-    }
 }
 
 #[cfg(test)]
@@ -91,8 +123,9 @@ mod tests {
     #[test]
     fn a_session_keeps_its_colour_and_its_dots_and_every_sign_is_used() {
         let known = SessionId::new();
-        assert_eq!(dots_of(known), dots_of(known));
-        let signs: HashSet<Dots> = (0..4000).map(|_| dots_of(SessionId::new())).collect();
+        let by_id = |id: SessionId| Dots::from(Worn::by_its_id(id));
+        assert_eq!(by_id(known), by_id(known));
+        let signs: HashSet<Dots> = (0..4000).map(|_| by_id(SessionId::new())).collect();
         assert_eq!(signs.len(), INKS * SHAPES.len());
         let shapes: HashSet<u16> = SHAPES.into_iter().collect();
         assert_eq!(shapes.len(), SHAPES.len(), "no shape is there twice");
@@ -122,7 +155,7 @@ mod tests {
         };
         for look in look::ready() {
             let inks = look.sessions.inks;
-            let taken = [look.state.waits, look.state.failed, look.glass.lamp];
+            let taken = [look.state.waits, look.state.failed];
             for (at, ink) in inks.into_iter().enumerate() {
                 for state in taken {
                     let far = apart(ink, state);

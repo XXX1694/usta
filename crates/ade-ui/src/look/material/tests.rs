@@ -1,3 +1,5 @@
+mod warm;
+
 use ade_core::Glass as Stop;
 
 use super::super::shade::ratio;
@@ -297,53 +299,48 @@ fn every_session_ink_and_every_pill_reads_on_every_island_and_plate_over_any_des
                 true => seen.glass.sheets(),
                 false => Sheets::default(),
             };
-            assert_eq!(
-                sheets.where_it_waits().len(),
-                if desk.shows_through() { 32 } else { 0 }
-            );
+            let waits = sheets.where_it_waits();
+            assert_eq!(waits.len(), if desk.shows_through() { 16 } else { 0 });
             let page = pairs::everywhere(look);
             let under_a_sign = [sheets.under_a_sign(), page.clone()].concat();
             let under_a_pill = [sheets.under_a_pill(), page].concat();
             let pills = seen.pills;
-            let states = [
-                ("waits", pills.waits),
-                ("failed", pills.failed),
-                ("passed", pills.passed),
-            ];
-            let own = seen.sessions.inks.map(|ink| ("a session", ink));
-            for (name, ink) in own {
-                let sign = [(name, ink, pairs::MARK)];
-                lost.extend(unread(&told, &under_a_sign, &sign));
-            }
-            for (name, ink) in own.into_iter().chain(states) {
+            let tint = |ink: Hsla| {
                 let fills = under_a_pill.iter();
                 let fills =
                     fills.map(|sheet| super::super::shade::tinted(ink, pills.share, *sheet));
-                let fills: Vec<Hsla> = fills.collect();
-                let word = [(name, ink, least)];
-                let unread = unread(&told, &fills, &word);
-                lost.extend(unread.into_iter().map(|lost| format!("in a pill, {lost}")));
+                fills.collect::<Vec<Hsla>>()
+            };
+            let own = seen.sessions.inks.into_iter().zip(seen.session_words);
+            let states = [pills.waits, pills.failed, pills.passed].map(|word| (word, word));
+            for (ink, _) in own.clone() {
+                let sign = [("the sign of a session", ink, pairs::MARK)];
+                lost.extend(unread(&told, &under_a_sign, &sign));
             }
-            let on_what_waits = [
-                ("text", seen.ink.text, least),
-                ("soft text", seen.ink.soft, least),
-                ("quiet text", seen.ink.quiet, least),
-                ("idle text", seen.ink.idle, pairs::MARK),
-                ("a control", seen.ink.control, pairs::MARK),
-            ];
-            lost.extend(unread(&told, &sheets.where_it_waits(), &on_what_waits));
-            let word = match seen.is_dark {
+            for (ink, word) in own.chain(states) {
+                let word = [("the word of a pill", word, least)];
+                lost.extend(unread(&told, &tint(ink), &word));
+            }
+            let amber = match seen.is_dark {
                 true => seen.state.waits,
                 false => seen.state.waits_pressed,
             };
-            let on_its_sheet = [
-                ("a word in amber", word, least),
+            let on_its_rows = [
+                ("text", seen.ink.text, least),
+                ("soft text", seen.ink.soft, least),
+                ("quiet text", seen.ink.quiet, least),
+                ("a word in amber", amber, least),
                 ("plain code", seen.code.text, least),
-                ("a keyword", seen.code.keyword, least),
                 ("a comment", seen.code.comment, least),
             ];
-            let its_sheet = [&sheets.lit[..], &sheets.lit_rows[..]].concat();
-            lost.extend(unread(&told, &its_sheet, &on_its_sheet));
+            let rows = [&sheets.lit[..], &sheets.lit_rows[..]].concat();
+            lost.extend(unread(&told, &rows, &on_its_rows));
+            let held = [
+                ("text", seen.ink.text, least),
+                ("soft text", seen.ink.soft, least),
+                ("quiet text", seen.ink.quiet, pairs::MARK),
+            ];
+            lost.extend(unread(&told, &sheets.lit_held, &held));
         }
     }
     assert!(
@@ -352,36 +349,4 @@ fn every_session_ink_and_every_pill_reads_on_every_island_and_plate_over_any_des
         lost.len(),
         lost.join("\n")
     );
-}
-
-#[test]
-fn one_lamp_is_amber_and_what_waits_is_thinner_glass_so_that_it_is_seen() {
-    let hue = |color: Hsla| color.h * 360.;
-    for look in ready() {
-        let glass = look.glass;
-        assert!(glass.card_lit.a < glass.card.a, "{}", look.id);
-        assert_eq!(
-            glass.lamp.a, 1.0,
-            "{}: the glass dims it, not the lamp",
-            look.id
-        );
-        let apart = (hue(glass.lamp) - hue(look.state.waits)).abs();
-        assert!(apart < 15., "{}: the lamp is {apart} from amber", look.id);
-        for desk in desks() {
-            let seen = seen(look, desk);
-            let inks = seen.sessions.inks;
-            for (at, ink) in inks.into_iter().enumerate() {
-                let near = |other: Hsla| {
-                    let apart = (hue(ink) - hue(other)).abs();
-                    apart.min(360. - apart)
-                };
-                let states = [look.state.waits, look.state.failed, glass.lamp];
-                let taken = inks[at + 1..].iter().copied().chain(states);
-                for other in taken {
-                    let apart = near(other);
-                    assert!(apart > 25., "{} {desk:?}: {apart} on glass", look.id);
-                }
-            }
-        }
-    }
 }

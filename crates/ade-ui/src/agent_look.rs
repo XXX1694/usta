@@ -51,7 +51,7 @@ pub fn sign_of(agent: Option<&str>) -> Sign {
     }
 }
 
-pub(crate) fn mark_of(agent: &str) -> usize {
+fn mark_of(agent: &str) -> usize {
     let mixed = agent.bytes().fold(0x811c_9dc5_u32, |mixed, byte| {
         (mixed ^ u32::from(byte)).wrapping_mul(0x0100_0193)
     });

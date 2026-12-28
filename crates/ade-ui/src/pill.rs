@@ -6,7 +6,7 @@ use gpui_kit::{App, Div, ElementId, Hsla, SharedString, Stateful, div};
 
 use crate::fill;
 use crate::look::ActiveLook as _;
-use crate::session_sign::ink_of;
+use crate::session_sign::{ink_of, word_of};
 use crate::tokens::Type as _;
 use crate::tokens::sign::pill as sizes;
 
@@ -23,7 +23,7 @@ impl Says {
     pub fn ink(self, cx: &App) -> Hsla {
         let pills = &cx.look().pills;
         match self {
-            Says::Works(session) => ink_of(session, cx),
+            Says::Works(session) => word_of(session, cx),
             Says::Waits => pills.waits,
             Says::Passed => pills.passed,
             Says::Failed => pills.failed,
@@ -39,6 +39,10 @@ pub fn pill(
     cx: &App,
 ) -> Stateful<Div> {
     let (word, ink) = (word.into(), says.ink(cx));
+    let fill = match says {
+        Says::Works(session) => ink_of(session, cx),
+        _ => ink,
+    };
     h_flex()
         .id(id.into())
         .flex_none()
@@ -46,7 +50,7 @@ pub fn pill(
         .px(sizes::PAD)
         .gap(sizes::GAP)
         .rounded_full()
-        .bg(ink.opacity(cx.look().pills.share))
+        .bg(fill.opacity(cx.look().pills.share))
         .text_color(ink)
         .type_caption()
         .font_medium()

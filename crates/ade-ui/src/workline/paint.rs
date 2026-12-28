@@ -8,6 +8,7 @@ use super::drawn::{Drawn, Sign, Tail};
 use super::lay::Lay;
 use crate::fill as inks;
 use crate::look::ActiveLook as _;
+use crate::session_sign::ink_of;
 use crate::tokens::{radius, workline as token};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -212,7 +213,7 @@ pub(crate) fn paint(
     let from = lay.x(last);
     match tail {
         Some(tail) => {
-            goes(&mut pen, from, tail, (moves, drawn.waits), cx);
+            goes(&mut pen, from, tail, (moves, drawn), cx);
             if drawn.waits {
                 let ink = match lit.card_is_seen {
                     true => theme.foreground,
@@ -230,10 +231,18 @@ pub(crate) fn paint(
     }
 }
 
-fn goes(pen: &mut Pen<'_>, from: Pixels, tail: Tail, (moves, waits): (&Moves, bool), cx: &App) {
+fn under_way(drawn: &Drawn, cx: &App) -> Hsla {
+    match drawn.waits {
+        true => cx.theme().muted_foreground,
+        false => ink_of(drawn.session, cx),
+    }
+}
+
+fn goes(pen: &mut Pen<'_>, from: Pixels, tail: Tail, (moves, drawn): (&Moves, &Drawn), cx: &App) {
     let theme = cx.theme();
     let (quiet, edge) = (theme.muted_foreground, cx.look().drawn.edge);
-    let works = if waits { quiet } else { theme.ring };
+    let waits = drawn.waits;
+    let works = under_way(drawn, cx);
     let from = from + token::NEAR;
     let kept = if waits {
         token::WAITS / 2. + token::AROUND
@@ -260,5 +269,35 @@ fn goes(pen: &mut Pen<'_>, from: Pixels, tail: Tail, (moves, waits): (&Moves, bo
             let long = (room * share).max(token::LEAST_GOES);
             pen.line(from, from + long, token::GOES, works);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_core::{TaskSession, Worn};
+    use gpui_kit::TestAppContext;
+
+    use super::*;
+    use crate::{look, session_sign};
+
+    #[gpui_kit::test]
+    fn the_step_under_way_wears_the_colour_of_its_session(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            look::wear(look::usual(), false, cx);
+            let mut session = TaskSession::new("Uneven splits", "", "/work/harbor");
+            session.sign = Some(Worn { ink: 2, dots: 5 });
+            session_sign::learn(&session, cx);
+            let drawn = |waits: bool| Drawn {
+                session: session.id,
+                marks: Vec::new(),
+                tail: None,
+                waits,
+            };
+            let own = cx.look().sessions.inks[2];
+            assert_eq!(under_way(&drawn(false), cx), own);
+            assert_ne!(own, cx.theme().ring, "not the accent of the app");
+            assert_eq!(under_way(&drawn(true), cx), cx.theme().muted_foreground);
+        });
     }
 }

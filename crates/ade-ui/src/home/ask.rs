@@ -243,7 +243,7 @@ pub(super) fn framed(room: Option<Pixels>) -> Div {
 }
 
 fn on_a_card(session: SessionId, whole: Div, cx: &App) -> Div {
-    let beneath = beneath_what_waits(ids::lit_on_home(session), radius::XL, None, cx)
+    let beneath = beneath_what_waits(ids::lit_on_home(session), radius::XL, true, cx)
         .left(-(home::SIGNS + space::S2))
         .right(-space::S2)
         .top(-home::CARD_OVER)

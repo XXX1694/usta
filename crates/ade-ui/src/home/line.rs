@@ -47,7 +47,7 @@ pub(super) fn card_frame(
     let id = ids::home_card(session);
     let (frame, fill) = pressed_frame(id, fills, keys, spot, window, cx);
     let high = height - home::CARD_GAP;
-    let beneath = beneath_what_waits(ids::lit_on_home(session), radius::XL, Some(high), cx);
+    let beneath = beneath_what_waits(ids::lit_on_home(session), radius::XL, false, cx);
     let plate = div().absolute().inset_0().rounded(radius::XL).bg(fill);
     frame.h(high).child(beneath.test_support()).child(plate)
 }

@@ -23,7 +23,6 @@ pub const SIDEBAR_FOOT: &str = "sidebar-foot";
 pub const SIDEBAR_PROJECTS: &str = "sidebar-projects";
 pub const HOME_WELCOME: &str = "home-welcome";
 
-pub const LAMP: &str = "lamp";
 pub const WAITING_CARD: &str = "waiting-card";
 pub const SESSION_PILL: &str = "session-pill";
 pub const SESSION_SIGN: &str = "session-sign";

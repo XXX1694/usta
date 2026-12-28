@@ -160,6 +160,7 @@ mod tests {
             has_a_commit: false,
         };
         Drawn {
+            session: ade_core::SessionId::new(),
             marks: vec![mark; count],
             tail,
             waits: false,

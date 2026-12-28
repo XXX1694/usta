@@ -20,7 +20,7 @@ use crate::ids;
 use crate::phone;
 use crate::pill::{Says, pill};
 use crate::pulse::in_time;
-use crate::session_sign::dots_of;
+use crate::session_sign::sign_of;
 use crate::status::{name_of, status_label};
 use crate::theme::layout;
 use crate::tokens::{Type, motion, sheet, size, space, workline};
@@ -189,12 +189,11 @@ fn has_fallen(session: &TaskSession, cockpit: &Cockpit) -> bool {
 }
 
 fn own_sign(session: SessionId, runs: bool, cx: &App) -> AnyElement {
-    let dots = dots_of(session);
     if !runs || cx.reduce_motion() {
-        return dots.sign(None).into_any_element();
+        return sign_of(session, None).into_any_element();
     }
     in_time(motion::SIGN_RUNS, move |at| {
-        dots.sign(Some(at)).into_any_element()
+        sign_of(session, Some(at)).into_any_element()
     })
     .into_any_element()
 }

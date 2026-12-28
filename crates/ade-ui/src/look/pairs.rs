@@ -2,7 +2,7 @@ use gpui_kit::Hsla;
 
 use super::Look;
 use super::material::Sheets;
-use super::shade::{of_the_same_hue, over, ratio, readable, reads_in_a_pill, reads_on};
+use super::shade::{of_the_same_hue, over, ratio, readable, reads_in_a_pill, reads_on, tinted};
 
 pub(crate) const TEXT: f32 = 4.5;
 pub(crate) const HIGH: f32 = 7.0;
@@ -154,21 +154,20 @@ pub(super) fn lifted(look: &mut Look, sheets: &Sheets, least: Option<f32>) {
         let ink = ink(look);
         *ink = readable(*ink, places, least).unwrap_or(*ink);
     }
-    let on_lit: [(Ink, f32); 9] = [
+    let on_held: [(Ink, f32); 9] = [
         (|look| &mut look.ink.text, text),
         (|look| &mut look.ink.soft, text),
-        (|look| &mut look.ink.quiet, text),
+        (|look| &mut look.ink.quiet, MARK),
         (|look| &mut look.ink.idle, MARK),
         (|look| &mut look.accent.agent, MARK),
-        (word, text),
+        (word, MARK),
         (|look| &mut look.state.failed, MARK),
         (|look| &mut look.state.passed, MARK),
         (|look| &mut look.ink.control, MARK),
     ];
-    let lit = sheets.where_it_waits();
-    for (ink, least) in on_lit {
+    for (ink, least) in on_held {
         let ink = ink(look);
-        *ink = readable(*ink, &lit, least).unwrap_or(*ink);
+        *ink = readable(*ink, &sheets.lit_held, least).unwrap_or(*ink);
     }
     marked(look, &sheets.under_a_sign(), &sheets.under_a_pill(), text);
     for pale in &scale[..2] {
@@ -185,14 +184,18 @@ pub(super) fn lifted(look: &mut Look, sheets: &Sheets, least: Option<f32>) {
     }
 }
 
-fn marked(look: &mut Look, under_a_sign: &[Hsla], sheets: &[Hsla], text: f32) {
+pub(super) fn marked(look: &mut Look, under_a_sign: &[Hsla], sheets: &[Hsla], text: f32) {
     let share = look.pills.share;
     let under_a_pill = all(look, sheets);
-    let in_a_pill = |ink: Hsla| reads_in_a_pill(ink, share, &under_a_pill, text);
-    for ink in &mut look.sessions.inks {
-        let reads = |ink: Hsla| reads_on(ink, under_a_sign, MARK) && in_a_pill(ink);
+    for (ink, word) in look.sessions.inks.iter_mut().zip(&mut look.session_words) {
+        let reads = |ink: Hsla| reads_on(ink, under_a_sign, MARK);
         *ink = of_the_same_hue(*ink, reads).unwrap_or(*ink);
+        let fills = under_a_pill.iter().map(|sheet| tinted(*ink, share, *sheet));
+        let fills: Vec<Hsla> = fills.collect();
+        let reads = |word: Hsla| reads_on(word, &fills, text);
+        *word = of_the_same_hue(*ink, reads).unwrap_or(*ink);
     }
+    let in_a_pill = |ink: Hsla| reads_in_a_pill(ink, share, &under_a_pill, text);
     let pills = &mut look.pills;
     for ink in [&mut pills.waits, &mut pills.failed, &mut pills.passed] {
         *ink = of_the_same_hue(*ink, in_a_pill).unwrap_or(*ink);

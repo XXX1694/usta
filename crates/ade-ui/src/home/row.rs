@@ -22,7 +22,7 @@ use crate::cockpit::{Cockpit, HomeKey};
 use crate::figures::figures;
 use crate::fill;
 use crate::motion::{Words, child, part_of, said_anew};
-use crate::session_sign::dots_of;
+use crate::session_sign;
 use crate::shortcuts::asks_where_it_pushes;
 use crate::signal::{Told, flag, own};
 use crate::tokens::{Type, home, mix, press, size, space};
@@ -156,7 +156,7 @@ impl Row {
         let (width, works) = (segment_width(all), self.shown.sign.works());
         let inks = (0..all.total).map(|at| match at.cmp(&all.done) {
             std::cmp::Ordering::Less => theme.muted_foreground,
-            std::cmp::Ordering::Equal if works => dots_of(self.shown.id).ink(cx),
+            std::cmp::Ordering::Equal if works => session_sign::ink_of(self.shown.id, cx),
             _ => fill::off(cx),
         });
         h_flex()

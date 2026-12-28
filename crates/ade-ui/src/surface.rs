@@ -1,13 +1,11 @@
 use gpui_kit::component::h_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    App, Div, ElementId, Hsla, Pixels, Stateful, TestSupportExt, Window, div, relative,
-};
+use gpui_kit::{App, Div, ElementId, Hsla, Pixels, Stateful, Window, div};
 
 use crate::look::{ActiveLook as _, Material};
 use crate::motion::hover_fill;
 use crate::tokens::{island, radius, size, space, toc};
-use crate::{desk, fill, ids};
+use crate::{desk, fill};
 
 pub fn island(material: Material, cx: &App) -> Div {
     let glass = &cx.look().glass;
@@ -27,39 +25,31 @@ pub fn is_lit(cx: &App) -> bool {
     desk.shows_through() && !desk.eyes.more_contrast
 }
 
-fn lamp(low: Option<Pixels>, cx: &App) -> Stateful<Div> {
-    let lamp = island::lamp(low);
-    div()
-        .id(ids::LAMP)
-        .absolute()
-        .left(lamp.side)
-        .right(lamp.side)
-        .bottom(lamp.foot)
-        .h(relative(island::LAMP_SHARE))
-        .min_h(lamp.least)
-        .rounded(lamp.side)
-        .shadow(island::lamp_light(cx.look().glass.lamp, lamp.blur))
-}
-
 pub fn beneath_what_waits(
     id: impl Into<ElementId>,
     round: Pixels,
-    low: Option<Pixels>,
+    lined: bool,
     cx: &App,
 ) -> Stateful<Div> {
     let glass = &cx.look().glass;
     let beneath = div().id(id.into()).absolute().inset_0().rounded(round);
-    if !is_lit(cx) {
-        return beneath
+    match (is_lit(cx), lined) {
+        (true, _) => beneath.bg(glass.card_lit),
+        (false, false) => beneath.bg(glass.card),
+        (false, true) => beneath
             .bg(glass.card)
             .border_1()
-            .border_color(fill::waiting(cx));
+            .border_color(fill::waiting(cx)),
     }
-    let sheet = div().absolute().inset_0().rounded(round).bg(glass.card_lit);
-    beneath
-        .overflow_hidden()
-        .child(lamp(low, cx).test_support())
-        .child(sheet)
+}
+
+pub fn ground_of_what_waits(cx: &App) -> Hsla {
+    let glass = &cx.look().glass;
+    let sheet = match is_lit(cx) {
+        true => glass.card_lit,
+        false => glass.card,
+    };
+    glass.beneath(sheet, Material::Pane)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -240,15 +230,15 @@ mod tests {
                         assert_eq!(fill, Some(glass.of(material)), "{material:?}");
                     }
                 }
-                let mut lamp = lamp(None, cx);
-                let style = lamp.style();
-                assert!(
-                    style.background.is_none(),
-                    "the lamp has no core of its own"
-                );
-                let light = style.box_shadow.clone().unwrap_or_default();
-                assert_eq!(light, island::lamp_light(glass.lamp, island::LAMP));
-                assert!(style.border_widths.top.is_none());
+                for lined in [false, true] {
+                    let mut waits = beneath_what_waits("waits", radius::XL, lined, cx);
+                    let style = waits.style();
+                    assert!(style.box_shadow.is_none(), "what waits has no light");
+                    let fill = style.background.clone().and_then(|fill| fill.color());
+                    let fill = fill.and_then(|fill| fill.as_solid());
+                    assert_eq!(fill, Some(glass.card), "without glass, a plain card");
+                    assert_eq!(style.border_widths.top.is_some(), lined);
+                }
                 let mut over = island(Material::Overlay, cx);
                 let shadows = over.style().box_shadow.clone().unwrap_or_default();
                 assert_eq!(shadows.len(), 1);

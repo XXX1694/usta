@@ -143,9 +143,12 @@ const FACTS: [Fact; 21] = [
     fact("the theme", Who::Works, |it| {
         it.chooses(|prefs| prefs.look.theme = Some("light".to_owned()));
     }),
-    fact("the accent", Who::Works, |it| {
-        it.chooses(|prefs| prefs.look.accent = Some("#a377ee".to_owned()));
-    }),
+    Fact {
+        is_visible: false,
+        ..fact("the accent", Who::Works, |it| {
+            it.chooses(|prefs| prefs.look.accent = Some("#a377ee".to_owned()));
+        })
+    },
     fact("the tongue", Who::Waits(4), |it| {
         it.tongue = Some(Box::new(here(Tongue::Russian)));
         it.desk.cx.update(|_, cx| cx.refresh_windows());
