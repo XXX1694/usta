@@ -99,6 +99,7 @@ async fn a_neighbour_that_began_while_going_back_waited_keeps_its_work() {
     std::fs::write(&file, "mine\n").unwrap();
     begins(&line, &disk).await;
     line.tell("Stop", stop()).await;
+    assert!(neighbour.is_alive().await, "the stop is handed out by now");
 
     rig.bus.go_back(GoBack {
         session_id: rig.session.id,
