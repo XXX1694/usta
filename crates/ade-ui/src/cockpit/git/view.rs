@@ -4,8 +4,7 @@ use std::sync::Arc;
 use ade_core::DiffStat;
 use ade_core::forge::{Kind, Repo};
 use ade_git::{
-    Elsewhere, FileDiff, FileStatus, GitError, Halfway, Made, Merging, Seen, Since, Snapshot,
-    commits_made,
+    FileDiff, FileStatus, GitError, Halfway, Made, Merging, Seen, Since, Snapshot, commits_made,
 };
 use ade_words as say;
 
@@ -77,9 +76,7 @@ fn made(root: &Path, snapshot: &Snapshot, base: Option<&str>) -> (Vec<Made>, Vec
 
 impl GitView {
     pub(crate) fn read(root: &Path) -> Result<Self, GitError> {
-        let mut snapshot = ade_git::snapshot(root)?;
-        let files = ade_git::changes(root)?;
-        snapshot.elsewhere = Elsewhere::after_the_files(root, &snapshot.elsewhere);
+        let (snapshot, files) = ade_git::look(root, ade_git::changes)?;
         let base = ade_git::default_branch(root)?;
         let unmerged = match &base {
             Some(base) if snapshot.head.is_some() && snapshot.branch.as_ref() != Some(base) => {
@@ -190,7 +187,6 @@ impl GitView {
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::process::Command;
 
     use super::*;
 
@@ -199,19 +195,11 @@ mod tests {
     fn repository() -> tempfile::TempDir {
         ade_git::isolate();
         let folder = tempfile::tempdir().unwrap();
-        fs::write(folder.path().join(MENU), "tea: 700\n").unwrap();
-        for arguments in [
-            vec!["init", "--quiet"],
-            vec!["add", "--all"],
-            vec!["commit", "--quiet", "--message=menu"],
-        ] {
-            let done = Command::new("git")
-                .args(["-c", "user.name=T", "-c", "user.email=t@example.invalid"])
-                .args(arguments)
-                .current_dir(folder.path())
-                .status();
-            assert!(done.unwrap().success());
-        }
+        let root = folder.path();
+        fs::write(root.join(MENU), "tea: 700\n").unwrap();
+        ade_git::begin(root).unwrap();
+        ade_git::stage(root, MENU).unwrap();
+        ade_git::commit(root, "menu").unwrap();
         folder
     }
 

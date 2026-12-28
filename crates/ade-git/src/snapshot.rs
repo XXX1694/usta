@@ -54,7 +54,7 @@ impl Elsewhere {
         self.head_went.is_some() && self == seen
     }
 
-    pub fn after_the_files(root: &Path, before: &Self) -> Self {
+    fn after_the_files(root: &Path, before: &Self) -> Self {
         let Ok(repo) = repo::open(root) else {
             return Self::default();
         };
@@ -105,6 +105,16 @@ pub fn is_repository(path: &Path) -> bool {
 
 pub fn has_commits(path: &Path) -> bool {
     repo::found(path).is_ok_and(|repo| repo.head().is_ok_and(|head| head.id().is_some()))
+}
+
+pub fn look<Files>(
+    root: &Path,
+    files: impl FnOnce(&Path) -> Result<Files, GitError>,
+) -> Result<(Snapshot, Files), GitError> {
+    let mut seen = snapshot(root)?;
+    let files = files(root)?;
+    seen.elsewhere = Elsewhere::after_the_files(root, &seen.elsewhere);
+    Ok((seen, files))
 }
 
 pub fn snapshot(root: &Path) -> Result<Snapshot, GitError> {
