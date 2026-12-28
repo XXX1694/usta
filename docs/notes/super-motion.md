@@ -5,6 +5,7 @@ Motion that is true whichever of the three looks is chosen: no colour, layout, t
 ## Changelog
 
 - The line that says what an agent does now no longer jumps to its next words. In the list of sessions, on Home and under the chat the old words leave upwards and fade while the new ones come from below; the step beside the clock of the chat does the same. Steps that follow each other too quickly to be read are replaced at once, and so is everything under Reduce motion.
+- Another tab of the side panel comes from the side its word stands on, the way the line under the words travels: from the right when you go right, from the left when you go back. A second click while it still comes goes on from there instead of starting from nothing. Chosen from the keyboard (`cmd-shift-g`, `cmd-shift-v`) the tab is simply there.
 
 ## Progress
 
@@ -44,14 +45,17 @@ Where a state changed with no motion though the eye follows it:
 - **Only what could be read moves.** Words that stood for less than `NOW_STOOD` 400 ms are replaced at once, and a change half way goes on from where it is with the newest words. A burst of reads therefore costs no frame of its own.
 - **GPUI has no blur for content.** The bookmarks show this line changing through a blur. Nothing is imitated: two lines cross for five frames, which is the nearest that can be drawn as is.
 - **Under the chat it rides the one tick.** The line there already draws 25 times a second for its light; the turn asks for no frame of its own (`on_the_beat`), so ten agents still draw no more than one (`one_tick`, red at 63 wakeups in two seconds before this). In the list and on Home nothing else moves, so the turn asks for its own frames: at most 200 ms of them after a change that waited 400.
+- **A tab of the panel.** `panel/turn.rs` replaces the rise from below. The body fades in over `WORDS_COME` 170 ms on the cubic ease-out while it travels `space::S2` 8 px from the side of its word. A change half way keeps the share it had reached (`began_at`), so opacity never falls back to nothing; only the side turns. What a person does a hundred times a day from the keyboard does not move: `window.last_input_was_keyboard()` at the moment the tab changes. The body that leaves is still cut in its frame: keeping two bodies of the panel alive for a cross-fade would draw both (a diff and a terminal) for 170 ms.
 - Not done here: the line of a team, the row of a helper and the palette still cut their words.
 
 ### Cost of a frame
 
 - The words of now: during 90 ms one more line of text is shaped and painted, for 200 ms one row (Home, a cached view) or the list of sessions is drawn again each frame. At rest the line is one wrapper deeper than before and asks for nothing.
+- A tab of the panel: the whole panel is drawn again for at most eleven frames after a click, as before; nothing is added to a frame. Before, a second click asked for eleven more from the start.
 
 ## Design
 
 - `tokens::motion::NOW_GOES` 90 ms, `NOW_COMES` 200 ms, `NOW_STOOD` 400 ms.
 - **Words that replace words on their place** take `motion::said_anew(id, text, draw)`: the old ones leave upwards, the new ones come from below, both by `space::S1`. `draw` is called for each of them and is told which one it draws (`Words::Stand`, `Words::Leave`), so that only the standing words are told to the tests. A line that already has the one tick says `.on_the_beat()`; a line that is only as wide as its words says `.hugging_its_words()`.
+- **A page among pages that stand side by side** (the tabs of the panel) comes from the side it stands on, `space::S2`, over `WORDS_COME`; from the keyboard it does not move. `panel::turn::Turned` holds it.
 - This replaces rule 5 of Motion ("the old ones are cut in the same frame") for a line that says what is done now. Words that open with their frame keep rule 1.

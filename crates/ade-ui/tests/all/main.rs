@@ -193,6 +193,7 @@ mod pages_aside;
 mod pages_beside;
 mod palette;
 mod panel_pinned;
+mod panel_turn;
 mod panel_window;
 #[cfg(target_os = "macos")]
 mod pasteboard;

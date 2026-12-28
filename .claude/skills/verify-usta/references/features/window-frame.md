@@ -31,7 +31,9 @@ Steps:
 - **Fold.** `key cmd-b`, then `key cmd-j`. The middle takes the room and the text does not jump.
 - **Narrow.** `resize 880 640`. The sidebar gives way before the chat does.
 - **Own window.** `click id:panel-apart`. The panel leaves the window and the middle takes its room.
+- **Tabs of the panel.** `click label:Team`, then `click label:Changes`. The line glides to the word and the body comes from the side that word stands on; `key cmd-shift-g` brings Changes with no motion.
 
 ## Gotchas
 
+- A tab chosen while another still comes goes on from where that one was, it does not go dark again. Under Reduce motion and from the keyboard the body is simply there.
 - A script speaks to the first window only. What the panel does in its own window is seen by the tests `panel_window.rs`.
