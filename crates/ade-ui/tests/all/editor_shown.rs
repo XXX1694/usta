@@ -109,12 +109,24 @@ fn stays_where_it_was_left(bench: &mut Bench<'_>, left: Stand, by_what: &str) {
 }
 
 #[gpui_kit::test]
-fn who_scrolled_with_the_wheel_is_not_brought_back(cx: &mut TestAppContext) {
-    let (mut bench, _, shown) = at_the_line(cx, IN_THE_MIDDLE);
+fn who_turned_the_wheel_right_after_the_place_was_shown_again_is_not_brought_back(
+    cx: &mut TestAppContext,
+) {
+    let (mut bench, ..) = at_the_line(cx, IN_THE_MIDDLE);
+    bench.cx.simulate_resize(size(px(1000.), px(900.)));
+    frame(bench.cx);
+    let shown_again = bench.stand();
     let left = bench.wheels(900.);
-    assert_ne!(left.scrolled, shown.scrolled, "the wheel moved the text");
-    assert_eq!(left.cursor, shown.cursor);
-    stays_where_it_was_left(&mut bench, left, "the wheel");
+    assert_ne!(
+        left.scrolled, shown_again.scrolled,
+        "the wheel moved the text"
+    );
+    let back = bench.is_as_high_as(700.);
+    assert!(
+        !bench.sees_the_line(IN_THE_MIDDLE),
+        "brought back: {back:?}"
+    );
+    assert_eq!(back.scrolled, left.scrolled, "it moved after the hand");
 }
 
 #[gpui_kit::test]
