@@ -1,0 +1,106 @@
+# super/glass-command
+
+The fourth step of the look «Острова»: the command island. A field at the foot of Home out of which the palette grows; in a session the message box as an island of its own; the question of an agent standing on that island. The sidebar, the three column heads and the bar stay as they are; the strip and the pills come with the next step. The branch stands on the third step (`super/glass-home`).
+
+## Changelog
+
+- **A command island at the foot of Home.** Under the lanes, centred on them, lies one field on a sheet of chrome glass, 640 wide where there is room: `Search, run a command or tell an agent`. A click on it, `Enter` on it, or a letter typed on it opens the command palette; the arrow at its right opens the form of a new session. `Tab` comes to it after the lanes, and it shows the keyboard with one hairline of the accent.
+- **The palette grows out of the island.** Called with the pointer on Home it grows from the island to its place, and a click beside it sends it back into the island. Called with `cmd-k` it is there in its first frame, and `Escape` takes it away at once. While it is open the island is not drawn: it is the palette. In a session, where there is no island, it settles from just above as before. With Reduce motion it is simply there.
+- **The palette is a sheet of its own now:** opaque, round by 14, with the one neutral shadow, over a dimmed window. A click on it or beside it reaches nothing beneath.
+- **Words in the palette can become a new session.** Once something is written, the foot of the palette offers `New session with these words` (`cmd-enter`): the form of a new session opens with these words as its task. Nothing goes to an agent before `Start` there.
+- **The message box is an island of its own.** In a session it lies on a sheet of chrome glass under the chat, as wide as the chat and a gap below it (8, or 4 in a window under 1000). The chat ends above it with the line of the state at its foot. The hairline of the island takes the accent while the keyboard is in the box; nothing glows.
+- **A question grows out of the message box.** An open question of the agent no longer stands as a card in the chat: it stands on the place of the box, on the even warm sheet, and grows upward out of it while the chat gives way. The box stays under the answers and says `Answer above first`. Everything that answered a question answers it there: a digit, arrows and Enter, a click, `Reply` for several answers, `Answer in terminal`. Once answered, the box is back at once and the question folds into the chat as one line with the answer.
+- A request for a permission, a plan, a question that moved to the terminal, the chat behind another chat and the chat beside the code keep their card in the chat; the island then stays folded as before.
+- Beside another chat the two chats are one dense sheet with a seam; the island lies under the chat that has the keyboard.
+- Without glass (Reduce transparency, Increase contrast, glass off) the island of the question is a plain card with an amber hairline, and the island of the box a plain strip with its hairline.
+- **Corrected in the map of features:** in the scene `question` a digit answers only after `cmd-shift-a` brought the keyboard to the answers; before that it is typed into the box. That was so before this step too (probed in both layouts).
+
+## Progress
+
+### How it is built
+
+- **The island of Home** is `home/command.rs`. `island(cockpit, gap, …)` lays a capsule of `glass.chrome` (`surface::capsule`) under the scrolled lanes; `Home` places it with one line. Where it stands and whether it has grown is kept in an entity of the window's keyed state (`Stood`), named to the rest of the app by a global that holds it weakly: when Home is not drawn the state is gone, and `command::stands(cx)` says `None`. So the palette knows without asking the shell whether there is an island to grow out of.
+- **The palette is its own layer.** The kit's dialog still holds what makes it modal (the trap of the keyboard, `Escape`, `has_active_dialog`), but its surface is empty and has no size. The palette draws one layer over the whole window (`command_palette/grown.rs`, `deferred(anchored())`): the scrim (`ground.scrim`, which takes every click beside the sheet) and the sheet, `surface::island(Material::Overlay)`.
+- **Its motion.** `Comes` remembers where it came from (`from`: the bounds of the island, or nothing), when (`since`: nothing when a key called it) and when it began to leave. From the island: left, top, width, height and the radius go from the island to the place of rest over `OPENS` on the curve `Edge::shown` (no overshoot), and back over `LEAVES`; a turn half way goes on from where it is (`turned_at`). Without an island: 8 from above and the ink over `BASE`. The scrim comes and goes over `BASE`. Frames are asked for only while it is on its way.
+- **Its height** is the height of what it holds. The sheet measures it while it moves (`tall`), so the growth ends at the height of this very list; at rest the sheet has no height of its own and follows the list.
+- **The door to a new session** is `foot::foot`: the note of the palette at the left, the door at the right. `Palette::tells` closes the palette and opens `new_session::open_with` with what stands in the field. `cmd-enter` is caught on the sheet.
+- **The centre is bare for a session.** `Shell::render` gives `Slides::between` no material while chats are shown (`is_bare`), as Home has it since step three. `SessionView` paints its own sheets in normal flow, so nothing waits a frame for a measured height: `island::on_its_sheet` lays the chat on `surface::rimmed_at(Material::Pane, seam, …)` (`ids::ISLAND_CHAT`), and `island::island_of_the_field` lays the box on `surface::beneath_a_field` (`ids::ISLAND_COMPOSER`, its sheet `ids::ISLAND_FIELD`) under a gap of `island::gap(window)`.
+- **The field of code went into the chat.** The shell still says where its zones lie, but hands them to the session (`SessionView::lies_beside`), which draws `field::field` between its sheet and its text. Drawn by the shell it would lie under the dense sheet of the chat. It stops above the foot of the chat (`foot_of_the_chat`), not above the island.
+- **`foot_height()` is the foot of the chat, the gap and the island together,** as before it was everything under the feed; `settling`, `arrivals` and `covered_since` read it unchanged.
+- **Where the session lies.** `island::Lies`: `OnTheWindow` in the centre, `InAnIsland` when the chat stands in the panel beside the code (`shows_the_chat_aside`). In an island it keeps the box at its foot, with the top hairline, as before (`composer::Stands::Aside`).
+- **The seam.** `surface::Seam`: beside another chat each chat rounds only its outer corners and has no hairline at the seam; the chat behind (`stands_behind`) paints its own sheet too.
+- **The question below.** `island::looks_for_what_is_asked` finds, once a frame, the last item that waits for the person; when it is a question that is answered here, `SessionView::stands_below(card)` is true. The row of the feed then draws nothing (`render_item`), and the island draws `cards::question(…, cards::Stands::Below, …)`: the same card with the same ids, keys, guard and focus handles, without its own slip. The island holds the card itself (`hold`, `wake_until_ready`), because a row of the feed that is out of sight is never drawn. The sheet under it is `surface::beneath_what_waits(ids::WAITING_CARD, radius::PANE, true, cx)`.
+- **Its motion is the motion of a card that arrives.** `arrivals::opened` (`MotionReveal` over `OPENS`, `Edge::shown`, still at once under Reduce motion) wraps the question in the island as it wrapped the card in the feed. The island grows, the chat is `flex_1` above it and gives way. Its height is measured into `arrivals.tall`, so when the answer comes `close_slip` folds a ghost of that height into the answered line in the feed, with the engine that folded the card in place.
+- **Sight and reach.** A question that stands below is always seen (`sights`), and `reach` gives it the keyboard without scrolling the feed.
+- **The field keeps its place to the pixel.** Without its top hairline the box in the island has one pixel more above it (`composer::on_an_island`), so its middle lies where it lay.
+- **A foot with nothing in it paints nothing.** When the window is short and a card folds the box, the line of the state is given away; the foot of the chat was then 8 high and its fill poked out of the round corner of the sheet.
+
+### Readability
+
+The island of Home is `glass.chrome` on the field, as a capsule of a lane is; the palette is `glass.overlay`, opaque, which is `ground.popover`, the fill it had. Both are held by the pairs and sheets the earlier steps test.
+
+No new composite: the island of the box is `glass.chrome` on the field (the sidebar is that), the island of the question is `glass.card_lit` on the field (the waiting island of Home is that). Both are in `Glass::sheets()` (`plain`, `lit`, `lit_rows`). The kit's hover of the buttons in the box is `ground.hover`, opaque, as on the pane.
+
+### Where the spec was wrong or was not followed
+
+- **"The list comes after" (`WORDS_WAIT` 90, `WORDS_COME` 170).** The list of the palette is the kit's `Command`, field and rows in one element; the rows cannot be faded apart from the field. The sheet uncovers them as it grows.
+- **`glass.scrim`** does not exist in the looks; the scrim is `ground.scrim`, as it was under the kit's dialog.
+- **`PALETTE` 640 × 476.** The palette is as high as its list, 420 for the rows at most, and stands a tenth of the window from the top, where it stood. The mock puts it at a sixth.
+- **The mock keeps `⌘K` and the arrow in the field of the open palette.** The kit's field takes nothing at its right end. The door to a new session is a line at the foot of the palette instead, and only once something is written.
+- **"The command island at the bottom" of the first start** is not built: the first start keeps its page, as the third step left it.
+- **The tip line under the island** belongs to the step that takes the sidebar away.
+- **"The composer grows upward into the question (… the one light of the screen under it)".** There is no light since step two; the question lies on the warm sheet.
+- **`COMPOSER` 104 and `QUESTION` 286 high** are not tokens: the island is as high as its content; it grows with the lines of the message and with the answers.
+- **The mock lays the content of the island from its left edge.** The box and the question keep the column of the text of the chat (`sheet.row`), so the margin of the chat goes on through the island.
+- **The mock draws a head line "Biometrics asks … Waits 8 m" and plates under the answers.** The question in the island is the card as it was: its title, its answers with the hover they had, the sign and the hour in the margin.
+- **"Composer into question … lamp `LAMP_TURNS`"**: no lamp.
+
+### Decisions taken alone, and what each costs
+
+- **The field of the island holds no text of its own.** The first letter typed on it opens the palette with that letter in it, and the palette's field goes on. One field, not two that must agree.
+- **"Tell an agent" is the form of a new session, filled in.** No new thing is sent to an agent: the person sees the task, the project and the agent, and presses `Start`. The arrow of the island at rest is `New session`, the door it already had in the sidebar.
+- **The palette grows out of the island wherever the pointer called it on Home,** from `Search` in the sidebar too. There is one command island.
+- **`Escape` does not shrink it.** What a key calls and sends away is there and gone in one frame (the rule of PR 60, `palette_comes::from_the_keyboard_…`). Only a click beside it lets it go back into the island.
+- **While the palette is open the island is not drawn,** so no second field stands under the scrim.
+- **The island does not float over the lanes.** It has a row of its own under them; the lanes scroll above it. A sheet of thin glass over islands would show them through.
+- **`Since` of the new rows is `0.13.0`,** the next version by assumption; who releases corrects it.
+- **The island grows; the going back is a fold in the chat.** When the answer comes the island is the box again in the same frame, and the question folds into its line at the end of the feed (a ghost of the card, in the time the card always took to fold). Seen in a film: the ghost stands about where the island's question stood. A shrinking island would have kept the box away from the person for a third of a second.
+- **Only the last thing that waits stands below, and only a question.** A second open question above it stays a card in the feed until the last is answered.
+- **A question keeps its card in the chat behind another chat and beside the code.** There is no island there.
+- **The keyboard is not given to the question by itself.** As before, `cmd-shift-a` or a click brings it there; a digit typed in the box is a letter. A person may now expect a digit to answer, since the question stands where the box is: owed, a decision of its own.
+- **Queued messages and the line of the state stay at the foot of the chat,** the strip of variants too; the side talk goes with the box into the island.
+- **While a reply is sent and not yet confirmed the island stays warm.**
+
+### Known
+
+- No scene of the demo starts a new session, so the form filled from the palette is held by a test (`command_island::the_send_of_the_island_and_the_words_…`), not by a picture.
+- At the very first frames of the growth the sheet is the opaque fill of what covers islands, not the thin glass of the island: it must not show the lanes through.
+- The palette asks the toolkit for two frames right after it opens, by a key too. They are the kit's own (measuring its list); nothing moves in them.
+- Not seen by anybody: the real blurred window.
+- In the light looks the foot of the chat (the line of the state) is the opaque page while the sheet is 95 %: over a dark desk a faint band is seen. It was so since step one, under the whole foot.
+- No scene of the demo asks a question with several answers: there is no picture of it; `question_below::several_answers_are_given_in_the_island_too` holds it.
+- A click in the 4 points between the shelf of files and the text of the box puts the cursor at the start of the text. It was so before; the test `shelf::a_picture_on_the_clipboard_is_pasted_as_a_file` clicks one pixel beside it.
+- When the history is shut (`fault::alone`) the field of code beside it no longer stops above a foot: there is no session view there.
+
+### Words for a reader of Kazakh (Б-12)
+
+`home`: `command` «Іздеу, команда орындау немесе агентке тапсыру». `commands`: `new_session_with_these_words` «Осы сөздермен жаңа сессия».
+
+## Design
+
+For `docs/DESIGN.md`, "The look in seven rules":
+
+1. added: the command island of Home is `surface::capsule` with a field in it; the palette is `surface::island(Material::Overlay)` on a layer of its own over the window, and nothing else may lie on that layer.
+2. added: the island of Home shows the keyboard with the inner ring of the accent (`focus::Keyboard::keyboard_ring`), as every control does.
+
+1. added: in a session the centre has no sheet of the shell; the session asks `surface::rimmed_at(Material::Pane, seam, …)` for the chat and `surface::beneath_a_field(id, lit, cx)` for the message box, and `surface::beneath_what_waits(…, radius::PANE, true, cx)` while a question stands on the box. A view names no fill.
+2. added: a field on an island of its own shows the keyboard by the hairline of the island (`composer::edge_of`), never by a second line or a glow.
+7. added: the message box keeps the gap of the window from the chat (8, or 4 under 1000); two chats side by side are one sheet with a seam (`surface::Seam`), square at the seam.
+
+Ids for tests and the driver: `island-chat`, `island-composer`, `island-field`; `waiting-card` is the sheet of the island while a question stands on it.
+
+For the section "Glass", sizes. `tokens::island`: `COMMAND` 640, `COMMAND_HIGH` 56, `SETTLES_FROM` 8, `PALETTE_FROM_THE_TOP` 0.1. The palette is round by `radius::PANE`; it was `radius::LG`.
+
+For "Motion": the palette out of the island, `OPENS` 430 on `Edge::shown`, back `LEAVES` 360; in a session `BASE` 160 from 8 above; the scrim `BASE` 160; by a key none. A question out of the message box, `OPENS` 430; the answered one folds in the chat.
+
+Ids for tests and the driver: `home-command`, `home-command-send`, `palette-scrim`, `palette-tell`.

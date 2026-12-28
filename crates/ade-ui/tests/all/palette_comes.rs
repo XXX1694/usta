@@ -222,7 +222,10 @@ fn a_click_on_the_palette_or_beside_it_reaches_nothing_beneath(cx: &mut TestAppC
     let Desk { cx, .. } = desk(cx);
     let rest = where_it_rests(cx);
     let beneath = bounds(cx, ids::SIDEBAR_NEW_SESSION).expect("a row beneath");
-    assert!(beneath.right() < rest.left(), "the row lies beside the palette");
+    assert!(
+        beneath.right() < rest.left(),
+        "the row lies beside the palette"
+    );
 
     press(cx, "cmd-k");
     click_on(cx, point(rest.left() + px(2.), rest.top() + px(2.)));
@@ -231,10 +234,16 @@ fn a_click_on_the_palette_or_beside_it_reaches_nothing_beneath(cx: &mut TestAppC
 
     click_on(cx, beneath.center());
     pass(RESTED, cx);
-    assert!(!is_open(cx), "a click beside it closes it and opens no form");
+    assert!(
+        !is_open(cx),
+        "a click beside it closes it and opens no form"
+    );
     assert_eq!(bounds(cx, ids::NEW_SESSION_FORM), None);
 
     click_on(cx, beneath.center());
     pass(RESTED, cx);
-    assert!(bounds(cx, ids::NEW_SESSION_FORM).is_some(), "the row itself works");
+    assert!(
+        bounds(cx, ids::NEW_SESSION_FORM).is_some(),
+        "the row itself works"
+    );
 }

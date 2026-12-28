@@ -67,6 +67,8 @@ Code: `ade-ui/src/command_palette`, `ade-ui/src/shortcuts/command.rs`, `ade-core
 | Sub-feature | Since | Test |
 | - | - | - |
 | `palette-open` | 0.1.0 | `ade-ui/tests/all/palette.rs::the_search_row_opens_the_palette_and_what_is_first_is_what_enter_opens` |
+| `palette-grows` | 0.13.0 | `ade-ui/tests/all/palette_comes.rs::on_home_the_pointer_lets_the_palette_grow_out_of_the_island` |
+| `palette-tell` | 0.13.0 | `ade-ui/tests/all/command_island.rs::the_send_of_the_island_and_the_words_of_the_palette_lead_to_a_new_session` |
 | `palette-commands` | 0.1.0 | `ade-ui/tests/all/keys.rs::the_palette_lists_sessions_projects_and_every_command` |
 | `palette-steps` | 0.5.1 | `ade-ui/tests/all/palette.rs::only_the_steps_that_are_possible_now_are_offered` |
 | `palette-files` | 0.8.0 | `ade-ui/tests/all/finder.rs::a_few_letters_and_enter_open_a_file` |
@@ -110,6 +112,7 @@ Code: `ade-ui/src/home`, `ade-ui/src/cockpit/state`, `ade-core/src/rested.rs`
 | `home-sentence` | 0.6.0 | `ade-ui/src/home/stand.rs::one_sentence_says_how_things_stand` |
 | `home-lanes` | 0.13.0 | `ade-ui/tests/all/home_islands.rs::every_session_is_an_island_of_its_own_in_the_lane_of_its_state` |
 | `home-overview` | 0.13.0 | `ade-ui/tests/all/home_overview.rs::the_overview_says_what_the_sessions_of_home_stand_at` |
+| `home-command` | 0.13.0 | `ade-ui/tests/all/command_island.rs::the_command_island_lies_under_the_lanes_as_one_flat_sheet_of_chrome` |
 | `home-answer` | 0.4.0 | `ade-ui/src/home/tests/allow.rs::a_number_answers_a_question_that_has_stood_and_only_once` |
 | `home-grant` | 0.6.1 | `ade-ui/src/home/wants.rs::only_a_whole_command_that_can_be_undone_is_granted_on_home` |
 | `home-rows` | 0.6.0 | `ade-ui/src/home/tests/stands.rs::a_row_of_who_works_tells_the_step_and_what_is_left` |
