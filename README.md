@@ -35,9 +35,9 @@ The hour of the first use in a day, for the last 30 days. · Час, когда 
 
 ## Downloads, together with updates · Скачивания, вместе с обновлениями
 
-15 since 0.9.0, without our own checks: 1. This is not a number of people: an Usta that updates itself downloads too.
+28 since 0.9.0, without our own checks: 1. This is not a number of people: an Usta that updates itself downloads too.
 
-15 с версии 0.9.0, без наших проверок: 1. Это не число людей: Usta, которая обновляет себя, тоже скачивает.
+28 с версии 0.9.0, без наших проверок: 1. Это не число людей: Usta, которая обновляет себя, тоже скачивает.
 
 ![Downloads, together with updates · Скачивания, вместе с обновлениями](images.svg)
 
