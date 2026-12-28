@@ -186,3 +186,22 @@ async fn a_call_that_was_let_through_keeps_the_files_from_going_back_under_it() 
     assert!(reason.contains("Another session"), "{reason}");
     assert_eq!(beside.text(), WAS_HERE);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_that_was_let_through_is_work_before_the_engine_hears_of_it() {
+    let (repository, mut rig) = (repository(), rig().await);
+    let other = TaskSession::new("Neighbour", "", repository.path());
+    rig.bus.publish_session(other.clone());
+    rig.quiet().await;
+    let neighbour = Line::to(&rig.bridge, other.id);
+    let hangs = crate::server::Incoming::Hang(None);
+    assert!(rig.bridge.engine.send(hangs).is_ok());
+
+    let (_, (status, said)) = neighbour.guarded(writes()).await;
+
+    assert_eq!(status, 204, "{said}");
+    assert!(
+        rig.bridge.neighbours.is_at_work(other.id),
+        "the call was let through and nobody counts the session as at work"
+    );
+}

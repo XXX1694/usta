@@ -1,6 +1,6 @@
 ## Changelog
 
-- Bringing files back no longer writes over what a second session in the same folder writes, on the two ways that were left. While the files of a folder go back, a tool call of an agent in that folder does not run: the agent is told that the files are going back, to make the call again in a moment and to read its files again. That holds for the agent of the session that goes back too. A call that came first counts as work: the way back does not begin and says that another session is at work. Before, an agent that was told to change no file could write all the same, and an agent whose prompt came in the moment between its two hooks was not seen as at work; what they wrote then was written over and lay in no point to go back to.
+- Bringing files back no longer writes over what a second session in the same folder writes, on the two ways that were left. While the files of a folder go back, a command, an edit of a file and a tool of a server of others do not run for an agent in that folder (reading and searching go on): the agent is told that the files are going back, to make the call again in a moment and to read its files again. That holds for the agent of the session that goes back too. A call that came first counts as work: the way back does not begin and says that another session is at work. Before, an agent that was told to change no file could write all the same, and an agent whose prompt came in the moment between its two hooks was not seen as at work; what they wrote then was written over and lay in no point to go back to.
 
 ## Progress
 
@@ -16,7 +16,10 @@
   - the guards look at other neighbours than the engine: the test of the gap, as above.
 - A way back of another folder holds no call up: one more line in `a_going_back_in_another_folder_holds_nobody_up`.
 - Not held by a test: that exactly one of the two wins when a call and a way back meet in the same moment (see Design, the order). It is read from the code; the two sides cannot be laid over each other in a test without a pause in the product.
+- `docs/PROGRESS.md` says in two places what this branch makes untrue: the line of the theme of the way back beside a neighbour and the line of the same loss in Known issues. Whoever releases takes out both.
 - No new word for a person, so nothing new in Kazakh. What the agent is told stays English in the code, as the other refusals of a hook.
+- Held by a test now: a call that was let through counts as work before the engine hears of it (`a_call_that_was_let_through_is_work_before_the_engine_hears_of_it`, red when the mark of the call does not travel with the hook).
+- What is left for Gemini and for an agent that speaks ACP, and a way back whose task fell and keeps the folder closed until a restart, stand in the backlog as Б-44.
 - **What is left, known and not of this item.**
   - The step of a call that did not run says `Not allowed`, as for every call a guard refuses; why is told to the agent, not to the person. The text cannot be another one without `ade-core` `proof.rs` and `ade-bench` learning it: they know a refused call by these words.
   - An agent that speaks ACP writes without a question when the person has just allowed that very change (`ade-acp`, `disk.rs`, `was_granted`); that write is not asked through the hook and is not held. Its other writes and reads are.
