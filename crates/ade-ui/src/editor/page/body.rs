@@ -4,8 +4,8 @@ use gpui_kit::component::input::{
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, DispatchPhase, Entity, MouseDownEvent, Pixels, ScrollEvent,
-    SharedString, canvas, div, relative,
+    AnyElement, App, Context, DispatchPhase, Entity, HitboxBehavior, MouseDownEvent, Pixels,
+    ScrollEvent, SharedString, canvas, div, relative,
 };
 
 use super::CodePage;
@@ -21,12 +21,12 @@ use crate::tokens::{Type, size, space};
 const FOUR_DIGITS: usize = 1_000;
 
 fn hears_the_wheel(page: Entity<CodePage>, over: Entity<Document>) -> impl IntoElement {
-    let before_the_text_takes_it = DispatchPhase::Capture;
     canvas(
-        |_, _, _| (),
-        move |bounds, (), window, _| {
-            window.on_mouse_event(move |wheel: &ScrollEvent, phase, _, cx| {
-                if phase == before_the_text_takes_it && bounds.contains(&wheel.position) {
+        |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+        move |_, under_the_pointer, window, _| {
+            window.on_mouse_event(move |wheel: &ScrollEvent, phase, window, cx| {
+                let is_over_the_page = under_the_pointer.is_hovered_at(wheel.position, window);
+                if phase == DispatchPhase::Capture && is_over_the_page {
                     page.update(cx, |page, cx| page.is_touched(&over, cx));
                 }
             });
