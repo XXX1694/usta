@@ -72,12 +72,9 @@ impl Cockpit {
             self.reads_the_last_turns_anew();
             self.resync(cx);
         }
-        if lagged
-            || changes
-                .iter()
-                .any(|change| matches!(change, Change::Session(_)))
-        {
-            self.reads_the_last_turns(cx);
+        match lagged {
+            true => self.reads_the_last_turns(cx),
+            false => self.follows_the_last_turns(&changes, cx),
         }
         if !batch.is_empty() {
             self.follow_earlier(cx);

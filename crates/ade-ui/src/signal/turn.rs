@@ -49,10 +49,14 @@ impl Turn {
         let mut turn = Self::default();
         let mut has_edited = false;
         turn.ends_with_a_question = said_last(timeline, ends_with_a_question).unwrap_or_default();
-        for item in timeline.items().iter().rev() {
+        let kept_in_front = timeline.pinned_at_front();
+        for (at, item) in timeline.items().iter().enumerate().rev() {
             match item {
                 TimelineItem::Prompt(event) => {
-                    turn.files = Files::Untouched;
+                    let has_its_beginning = at >= kept_in_front;
+                    if has_its_beginning {
+                        turn.files = Files::Untouched;
+                    }
                     turn.asked_at = Some(event.started_at);
                     break;
                 }
@@ -78,8 +82,16 @@ impl Turn {
         turn
     }
 
-    pub(crate) fn reaches_its_request(&self) -> bool {
-        self.asked_at.is_some()
+    pub(crate) fn is_told_whole(&self) -> bool {
+        self.asked_at.is_some() && self.files != Files::Unknown
+    }
+
+    fn goes_on_from(&self, begun: &Self) -> bool {
+        let moment = |at: Option<DateTime<Utc>>| at.map(|at| at.timestamp_millis());
+        match self.asked_at {
+            None => true,
+            asked => !self.is_told_whole() && moment(asked) == moment(begun.asked_at),
+        }
     }
 
     fn goes_on_in(mut self, timeline: &Timeline, rest: Self) -> Self {
@@ -221,10 +233,10 @@ impl Turns {
         };
         let mark = mark_of(timeline);
         let told = |timeline: &Timeline| match (Turn::of(timeline), stored) {
-            (rest, Some(begun)) if !rest.reaches_its_request() => {
+            (rest, Some(begun)) if rest.goes_on_from(begun) => {
                 begun.clone().goes_on_in(timeline, rest)
             }
-            (whole, _) => whole,
+            (told, _) => told,
         };
         Some(kept(&self.turns, (session, timeline), mark, told))
     }
@@ -234,6 +246,12 @@ impl Turns {
         let is_older = |known: &Turn| known.asked_at > stored.asked_at;
         if !known.get(&session).is_some_and(is_older) {
             known.insert(session, stored);
+            self.turns.borrow_mut().remove(&session);
+        }
+    }
+
+    pub(crate) fn forgets_what_was_stored_of(&self, session: SessionId) {
+        if self.stored.borrow_mut().remove(&session).is_some() {
             self.turns.borrow_mut().remove(&session);
         }
     }
@@ -277,88 +295,4 @@ impl Turns {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-
-    use ade_core::{Stage, TraceEvent, TraceKind};
-
-    use super::*;
-
-    fn at(seconds: i64) -> Option<DateTime<Utc>> {
-        DateTime::from_timestamp(1_798_000_000 + seconds, 0)
-    }
-
-    fn said(session: SessionId, kind: TraceKind, text: &str) -> Arc<TraceEvent> {
-        let text = text.to_owned();
-        let said = TraceEvent::new(session, Stage::Direct, "claude", kind, text.clone());
-        Arc::new(said.with_payload(TracePayload::Text { text }).finished())
-    }
-
-    fn checked(session: SessionId, check: &str, status: GateStatus) -> Arc<TraceEvent> {
-        let payload = TracePayload::Gate {
-            check: check.to_owned(),
-            command: check.to_owned(),
-            status,
-            output: String::new(),
-            ended: None,
-        };
-        let checked = TraceEvent::new(session, Stage::Direct, "usta", TraceKind::GateCheck, check);
-        Arc::new(checked.with_payload(payload).finished())
-    }
-
-    #[test]
-    fn of_two_stored_turns_the_later_one_is_kept() {
-        let (turns, session) = (Turns::default(), SessionId::new());
-        let turn = |asked_at, files| Turn {
-            asked_at,
-            files,
-            ..Turn::default()
-        };
-        let files = |turns: &Turns| turns.of(session, None).map(|turn| turn.files);
-        assert_eq!(files(&turns), None);
-        turns.learns(session, turn(at(20), Files::Edited));
-        turns.learns(session, turn(at(10), Files::Untouched));
-        assert_eq!(files(&turns), Some(Files::Edited), "a read that came late");
-        turns.learns(session, turn(at(30), Files::Untouched));
-        assert_eq!(files(&turns), Some(Files::Untouched));
-        turns.forget_what_was_stored();
-        assert_eq!(files(&turns), None);
-    }
-
-    #[test]
-    fn what_is_heard_without_its_request_goes_on_from_the_stored_turn() {
-        let (turns, session) = (Turns::default(), SessionId::new());
-        let names = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
-        let stored = Turn {
-            files: Files::Untouched,
-            ends_with_a_question: true,
-            asked_at: at(10),
-            passed: names(&["lint", "test"]),
-            failed: names(&["types"]),
-            ..Turn::default()
-        };
-        let mut heard = Timeline::from_events([
-            checked(session, "lint", GateStatus::Failed),
-            checked(session, "types", GateStatus::Passed),
-            said(session, TraceKind::Message, "Both are looked at."),
-        ]);
-        let alone = turns.of(session, Some(&heard)).unwrap();
-        assert_eq!((alone.files, alone.asked_at), (Files::Unknown, None));
-
-        turns.learns(session, stored);
-        let whole = turns.of(session, Some(&heard)).unwrap();
-        assert_eq!((whole.files, whole.asked_at), (Files::Untouched, at(10)));
-        assert_eq!(whole.passed, names(&["test", "types"]));
-        assert_eq!(whole.failed, names(&["lint"]));
-        assert!(!whole.ends_with_a_question, "the last words are the later");
-
-        heard.apply(said(session, TraceKind::Prompt, "And the tax?"));
-        let next = turns.of(session, Some(&heard)).unwrap();
-        assert_ne!(
-            next.asked_at,
-            at(10),
-            "a request that was heard begins anew"
-        );
-        assert!(next.passed.is_empty() && next.failed.is_empty());
-    }
-}
+mod tests;

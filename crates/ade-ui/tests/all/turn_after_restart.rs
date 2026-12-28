@@ -275,3 +275,123 @@ fn a_turn_the_window_missed_is_read_again(cx: &mut TestAppContext) {
 
     window.waits_for_the_row(&talk.of, "Finished, not checked");
 }
+
+fn edits_and_reads(mut talk: Talk, reads: usize) -> Talk {
+    talk = talk
+        .asked("Add a cappuccino for 1100")
+        .edited("/work/shop/menu.js");
+    for file in 0..reads {
+        talk = talk.read(&format!("/work/shop/prices/{file}.js"));
+    }
+    talk.answered("Added.")
+}
+
+fn rested(of: &TaskSession) -> BusEvent {
+    let mut rested = of.clone();
+    rested.touch();
+    BusEvent::Session(Arc::new(rested))
+}
+
+#[gpui_kit::test]
+fn a_long_turn_heard_after_the_restart_is_not_told_by_the_turn_before(cx: &mut TestAppContext) {
+    let shop = project("shop");
+    let mut talk = Talk::of(&shop, "Where is the total rounded")
+        .asked("Where is the total rounded?")
+        .read("/work/shop/basket.js")
+        .answered("In basket.js, line 12.");
+    let mut window = restarted(&shop, &[&talk], First::TheStore, cx);
+    window.waits_for_the_row(&talk.of, "Answered, no files changed");
+
+    let heard = talk.said.len();
+    talk = edits_and_reads(talk, 700);
+    let mut news = talk.said[heard..].to_vec();
+    news.push(rested(&talk.of));
+    window.hears(news);
+
+    window.waits_for_the_row(&talk.of, "Finished");
+    let told = window.row_of(&talk.of);
+    assert!(
+        !told.contains("no files changed"),
+        "it edited a file: {told}"
+    );
+}
+
+#[gpui_kit::test]
+fn a_turn_whose_beginning_left_the_memory_does_not_pass_for_an_answer(cx: &mut TestAppContext) {
+    let shop = project("shop");
+    let mut talk = Talk::of(&shop, "Cappuccino");
+    let mut window = restarted(&shop, &[&talk], First::TheStore, cx);
+
+    talk = edits_and_reads(talk, 700);
+    let mut news = talk.said.clone();
+    news.push(rested(&talk.of));
+    window.hears(news);
+
+    window.waits_for_the_row(&talk.of, "Finished");
+    let told = window.row_of(&talk.of);
+    assert!(
+        !told.contains("no files changed"),
+        "it edited a file: {told}"
+    );
+}
+
+#[gpui_kit::test]
+fn a_turn_cut_in_memory_is_read_whole_from_the_history_again(cx: &mut TestAppContext) {
+    let shop = project("shop");
+    let mut talk = Talk::of(&shop, "Where is the total rounded")
+        .asked("Where is the total rounded?")
+        .read("/work/shop/basket.js")
+        .answered("In basket.js, line 12.");
+    let mut window = restarted(&shop, &[&talk], First::TheStore, cx);
+    window.waits_for_the_row(&talk.of, "Answered, no files changed");
+
+    let heard = talk.said.len();
+    talk = talk.asked("And the tax?");
+    for file in 0..400 {
+        talk = talk.read(&format!("/work/shop/taxes/{file}.js"));
+    }
+    talk = talk.answered("In tax.js.");
+    let before = talk.said.len();
+    talk = edits_and_reads(talk, 597);
+    assert_eq!(talk.said.len() - before, 600, "as long as a turn may be");
+    let mut news = talk.said[heard..].to_vec();
+    news.push(rested(&talk.of));
+    window.hears(news);
+
+    let kept = window.cockpit.read_with(window.cx, |cockpit, _| {
+        let told = cockpit.state().timeline(talk.of.id).unwrap();
+        (told.trimmed() > 0, told.len())
+    });
+    assert!(
+        kept.0,
+        "the beginning of the turn left the memory: {kept:?}"
+    );
+    window.waits_for_the_row(&talk.of, "Finished, not checked");
+}
+
+#[gpui_kit::test]
+fn what_goes_on_without_a_request_and_leaves_the_memory_is_read_again(cx: &mut TestAppContext) {
+    let shop = project("shop");
+    let mut talk = Talk::of(&shop, "Where is the total rounded")
+        .asked("Where is the total rounded?")
+        .read("/work/shop/basket.js")
+        .answered("In basket.js, line 12.");
+    let mut window = restarted(&shop, &[&talk], First::TheStore, cx);
+    window.waits_for_the_row(&talk.of, "Answered, no files changed");
+
+    let heard = talk.said.len();
+    talk = talk.edited("/work/shop/menu.js");
+    for file in 0..700 {
+        talk = talk.read(&format!("/work/shop/prices/{file}.js"));
+    }
+    let mut news = talk.said[heard..].to_vec();
+    news.push(rested(&talk.of));
+    window.hears(news);
+
+    window.waits_for_the_row(&talk.of, "Finished");
+    let told = window.row_of(&talk.of);
+    assert!(
+        !told.contains("no files changed"),
+        "it edited a file: {told}"
+    );
+}
