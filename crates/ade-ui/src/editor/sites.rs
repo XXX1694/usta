@@ -99,7 +99,7 @@ fn hint_fits(field: &EditorState, sides: &[SharedString; 2], window: &Window, cx
         return true;
     }
     let button =
-        |label: &str| Script::title(cx.theme().font_size).reaches(label, window, cx) + px(24.);
+        |label: &str| Script::title(cx.theme().font_size).reaches(label, window, cx) + space::S6;
     let hint = Script::words(face::NOTE.px()).reaches(say::code::or_edit_yours(), window, cx);
     let needed =
         button(&sides[0]) + button(&sides[1]) + button(say::code::both()) + hint + space::S2 * 3.;
