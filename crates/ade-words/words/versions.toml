@@ -79,6 +79,18 @@ ru = "Вопрос больше не «Готово»: «Спрашивает в
 en = "A commit and a merge lose no text"
 ru = "Коммит и слияние не теряют текст"
 
+[glass]
+en = "A window of glass, three flat sheets"
+ru = "Окно из стекла, три плоских листа"
+
+[moves_softly]
+en = "Words and signs change without a jump"
+ru = "Слова и знаки меняются без скачка"
+
+[several_answers]
+en = "Several answers in a card, a commit can be stopped"
+ru = "Несколько ответов в карточке, коммит можно остановить"
+
 [not_tried]
 en = "Not tried yet with a real phone or a real Gemini: tell us"
 ru = "С настоящим телефоном и Gemini ещё не пробовали: скажите нам"
