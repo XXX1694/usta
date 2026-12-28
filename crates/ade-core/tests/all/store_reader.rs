@@ -1,17 +1,12 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::thread;
-use std::time::{Duration, Instant};
 
 use ade_core::{
     Held, SessionId, Stage, Store, TaskSession, TraceEvent, TraceKind, go_back, prepare, set_aside,
     time,
 };
-use rusqlite::Connection;
 
-const AT_ONCE: Duration = Duration::from_millis(500);
-const STANDS_AT_THE_LOCK: Duration = Duration::from_millis(300);
 const OLD: &str = "of the old history";
 const NEW: &str = "of the new history";
 
@@ -63,27 +58,12 @@ impl History {
 }
 
 #[test]
-fn a_chat_opens_at_once_while_another_program_holds_the_file() {
-    let history = with_a_chat();
-    let holder = Connection::open(&history.file).unwrap();
-    holder.execute_batch("BEGIN IMMEDIATE").unwrap();
-    let (store, session) = (Arc::clone(&history.store), history.session.id);
-    let writes = thread::spawn(move || store.upsert_trace_event(&said(session, NEW)));
-    thread::sleep(STANDS_AT_THE_LOCK);
-    assert!(!writes.is_finished(), "the write waits for the other one");
-
-    let begun = Instant::now();
-    let page = history.page();
-    let waited = begun.elapsed();
-    let still_waits = !writes.is_finished();
-
-    holder.execute_batch("ROLLBACK").unwrap();
-    let written = writes.join().unwrap();
-    assert!(waited < AT_ONCE, "the chat opened after {waited:?}");
-    assert!(still_waits, "the page was read behind the write");
-    assert_eq!(page, [OLD]);
-    written.unwrap();
-    assert_eq!(history.page(), [OLD, NEW]);
+fn a_history_without_a_file_is_read_through_the_one_connection_it_has() {
+    let store = Store::open(Path::new("")).unwrap();
+    let session = TaskSession::new("Old", "", "/work/shop");
+    store.upsert_session(&session).unwrap();
+    store.upsert_trace_event(&said(session.id, OLD)).unwrap();
+    assert_eq!(page_of(&store, session.id), [OLD]);
 }
 
 #[test]

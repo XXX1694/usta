@@ -12,8 +12,9 @@ fn opened(file: &Path) -> Result<Connection, StoreError> {
     Ok(reader)
 }
 
-pub(super) fn beside(file: &Path) -> Option<Connection> {
-    let reader = opened(file);
+pub(super) fn beside(writer: &Connection) -> Option<Connection> {
+    let file = writer.path().filter(|file| !file.is_empty())?;
+    let reader = opened(Path::new(file));
     if let Err(error) = &reader {
         tracing::warn!(%error, "a chat is read through the connection that writes");
     }
@@ -35,9 +36,9 @@ impl Store {
         read(&*self.lock()?)
     }
 
-    pub(super) fn reads_beside(&self, file: &Path) -> Result<(), StoreError> {
+    pub(super) fn reads_beside(&self, writer: &Connection) -> Result<(), StoreError> {
         let mut reader = self.reader.lock().map_err(|_| StoreError::Poisoned)?;
-        *reader = beside(file);
+        *reader = beside(writer);
         Ok(())
     }
 
@@ -49,20 +50,4 @@ impl Store {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn whoever_reads_cannot_write() {
-        let folder = tempfile::tempdir().unwrap();
-        let file = folder.path().join("usta.db");
-        let store = Store::open(&file).unwrap();
-        let reader = store.reader.lock().unwrap();
-        let reader = reader.as_ref().unwrap();
-        let refused = reader.execute_batch("DELETE FROM sessions").unwrap_err();
-        let code = refused.sqlite_error_code();
-        assert_eq!(code, Some(rusqlite::ErrorCode::ReadOnly), "{refused}");
-        let held = Store::open_in_memory().unwrap();
-        assert!(held.reader.lock().unwrap().is_none(), "memory has one door");
-    }
-}
+mod tests;

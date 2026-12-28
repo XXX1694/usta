@@ -141,14 +141,14 @@ impl Store {
 
     pub fn open_telling(path: &Path, copy_begins: &mut dyn FnMut()) -> Result<Self, StoreError> {
         updated(path, copy_begins)
-            .map(|connection| Self::beside(connection, path))
+            .map(Self::beside)
             .map_err(|error| naming(path, error))
     }
 
     pub fn open_at_a_host(path: &Path) -> Result<Self, StoreError> {
         let opened = opened(path).and_then(|connection| {
             migrations::is_of_now(&connection)?;
-            Ok(Self::beside(connection, path))
+            Ok(Self::beside(connection))
         });
         opened.map_err(|error| naming(path, error))
     }
@@ -159,9 +159,9 @@ impl Store {
         Ok(Self::on(connection))
     }
 
-    fn beside(connection: Connection, file: &Path) -> Self {
+    fn beside(connection: Connection) -> Self {
         Self {
-            reader: Mutex::new(reader::beside(file)),
+            reader: Mutex::new(reader::beside(&connection)),
             ..Self::on(connection)
         }
     }
@@ -252,7 +252,7 @@ impl Store {
         let mut not_open = self.not_open.lock().map_err(|_| StoreError::Poisoned)?;
         if let Some(file) = not_open.as_deref() {
             *connection = updated(file, &mut || {})?;
-            self.reads_beside(file)?;
+            self.reads_beside(&connection)?;
             *not_open = None;
         }
         Ok(connection)
