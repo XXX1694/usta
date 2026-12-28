@@ -13,16 +13,19 @@ use gpui_kit::{
 };
 
 use super::header::whole_place;
+use super::island::Lies;
 use super::sheet::Sheet;
 use super::{SessionView, edge, input, jump, sheet};
 use crate::cockpit::{Cockpit, Half};
 use crate::column_head::{self, Rule};
 use crate::fill;
 use crate::ids;
+use crate::look::Material;
 use crate::motion::{now, progress};
 use crate::shortcuts::CloseColumn;
 use crate::signal;
 use crate::status::name_of;
+use crate::surface;
 use crate::tokens::{Type, mix, motion, size, space};
 use crate::widgets::still_mark;
 
@@ -118,7 +121,7 @@ impl SessionView {
         });
     }
 
-    fn half(&self, cx: &App) -> Option<Half> {
+    pub(super) fn half(&self, cx: &App) -> Option<Half> {
         let view = self.cockpit.read(cx);
         view.beside_shown()?;
         Some(match self.is_behind() {
@@ -271,8 +274,9 @@ impl SessionView {
         self.texts.turn();
         self.note_the_turn(session.agent_status);
         self.begin_frame();
+        self.looks_for_what_is_asked(Lies::OnTheWindow, cx);
         let sheet = self.sheet();
-        v_flex()
+        let chat = v_flex()
             .relative()
             .size_full()
             .child(sheet::measured(
@@ -282,8 +286,8 @@ impl SessionView {
             ))
             .child(self.head(&session, project.as_deref(), window, cx))
             .child(self.timeline(&session, sheet, window, cx))
-            .child(self.foot_behind(&session, sheet, cx))
-            .into_any_element()
+            .child(self.foot_behind(&session, sheet, cx));
+        surface::rimmed_at(Material::Pane, self.seam(cx), chat, cx).into_any_element()
     }
 
     fn foot_behind(&self, session: &TaskSession, sheet: Sheet, cx: &App) -> Div {

@@ -131,22 +131,56 @@ pub trait Foot: Styled + Sized {
 
 impl<T: Styled> Foot for T {}
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seam {
+    Left,
+    Right,
+}
+
 pub fn rimmed(material: Material, inside: impl IntoElement, cx: &App) -> Div {
+    rimmed_at(material, None, inside, cx)
+}
+
+pub fn rimmed_at(
+    material: Material,
+    seam: Option<Seam>,
+    inside: impl IntoElement,
+    cx: &App,
+) -> Div {
     let glass = &cx.look().glass;
-    let rim = div()
-        .absolute()
-        .inset_0()
-        .border_1()
-        .border_color(glass.hair)
-        .rounded(radius::PANE);
-    div()
+    let rim = div().absolute().inset_0().border_color(glass.hair);
+    let sheet = div()
         .relative()
         .size_full()
         .overflow_hidden()
-        .bg(glass.of(material))
+        .bg(glass.of(material));
+    let (rim, sheet) = match seam {
+        None => (
+            rim.border_1().rounded(radius::PANE),
+            sheet.rounded(radius::PANE),
+        ),
+        Some(Seam::Right) => (
+            rim.border_y_1().border_l_1().rounded_l(radius::PANE),
+            sheet.rounded_l(radius::PANE),
+        ),
+        Some(Seam::Left) => (
+            rim.border_y_1().border_r_1().rounded_r(radius::PANE),
+            sheet.rounded_r(radius::PANE),
+        ),
+    };
+    sheet.child(inside).child(rim)
+}
+
+pub fn beneath_a_field(id: impl Into<ElementId>, lit: Option<Hsla>, cx: &App) -> Stateful<Div> {
+    let glass = &cx.look().glass;
+    div()
+        .id(id.into())
+        .absolute()
+        .inset_0()
         .rounded(radius::PANE)
-        .child(inside)
-        .child(rim)
+        .bg(glass.chrome)
+        .border_1()
+        .border_color(lit.unwrap_or(glass.hair))
 }
 
 pub trait Card: Styled + Sized {

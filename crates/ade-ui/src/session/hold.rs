@@ -33,6 +33,7 @@ struct Measured {
     seen: Option<Stand>,
     bottom: Pixels,
     foot: Option<Pixels>,
+    island: Pixels,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -54,6 +55,11 @@ pub(super) struct Hold {
 
 impl SessionView {
     pub fn foot_height(&self) -> Pixels {
+        let measured = self.hold.measured.borrow();
+        measured.foot.unwrap_or_default() + measured.island
+    }
+
+    pub(super) fn foot_of_the_chat(&self) -> Pixels {
         self.hold.measured.borrow().foot.unwrap_or_default()
     }
 
@@ -191,6 +197,16 @@ impl SessionView {
         let measured = self.hold.measured.clone();
         canvas(
             move |bounds, _, _| measured.borrow_mut().bottom = bounds.bottom(),
+            |_, (), _, _| {},
+        )
+        .absolute()
+        .inset_0()
+    }
+
+    pub(super) fn measured_island(&self) -> impl IntoElement + use<> {
+        let measured = self.hold.measured.clone();
+        canvas(
+            move |bounds, _, _| measured.borrow_mut().island = bounds.size.height,
             |_, (), _, _| {},
         )
         .absolute()

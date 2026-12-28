@@ -18,6 +18,7 @@ use crate::cockpit::{SendBlock, Wait};
 use crate::emblem::emblem;
 use crate::motion::entering;
 use crate::status::agent_with_model;
+use crate::theme::layout;
 use crate::tokens::{Type, press, size, space, width};
 use crate::words::Words as _;
 use crate::{ids, page};
@@ -32,12 +33,20 @@ pub fn room(width: Pixels) -> Room {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Stands {
+    Aside,
+    Alone,
+    Under,
+}
+
 pub(super) fn composer(
     view: &mut SessionView,
     session: &TaskSession,
+    stands: Stands,
     window: &mut Window,
     cx: &mut Context<SessionView>,
-) -> AnyElement {
+) -> (AnyElement, Option<Hsla>) {
     let focused = view.composer.read(cx).focus_handle(cx).is_focused(window);
     let goal_mode = view.goal.mode;
     let theme = cx.theme().clone();
@@ -141,70 +150,73 @@ pub(super) fn composer(
     } else {
         send
     };
-    let frame = composer_keys::bound(
-        shell(edge_of(is_lit, goal_mode, folded, cx)).id(ids::COMPOSER),
-        cx,
-    )
-    .capture_key_up(cx.listener(SessionView::enter_let_go))
-    .on_mouse_down(
-        MouseButton::Left,
-        cx.listener(|view, _, window, cx| {
-            view.leans_in = true;
-            cx.notify();
-            view.composer
-                .update(cx, |composer, cx| composer.focus(window, cx));
-        }),
-    )
-    .when(goal_mode, |frame| {
-        frame.child(goal_strip(
-            goal_cancel().on_click(cx.listener(|view, _, _, cx| view.leave_goal_mode(cx))),
-            cx,
-        ))
-    })
-    .children(message_acts::strip(view, cx))
-    .children(shelf)
-    .child(
-        div().ml(-size::FIELD_INSET).child(
-            Textarea::new(&view.composer)
-                .appearance(false)
-                .type_living(),
-        ),
-    )
-    .children((!folded).then(|| {
-        h_flex()
-            .ml(-press::PAD)
-            .gap(space::S0_5)
-            .child(tools)
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .px(space::S1)
-                    .children(begins(view, session, can_send, cx)),
-            )
-            .when(!session.talks_in_the_chat(), |row| {
-                row.child(
+    let edge = edge_of(is_lit, goal_mode, folded, cx);
+    let lit = (is_lit || (goal_mode && !folded)).then_some(edge);
+    let frame = match stands {
+        Stands::Alone => on_an_island(),
+        Stands::Aside | Stands::Under => shell(edge),
+    };
+    let frame = composer_keys::bound(frame.id(ids::COMPOSER), cx)
+        .capture_key_up(cx.listener(SessionView::enter_let_go))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|view, _, window, cx| {
+                view.leans_in = true;
+                cx.notify();
+                view.composer
+                    .update(cx, |composer, cx| composer.focus(window, cx));
+            }),
+        )
+        .when(goal_mode, |frame| {
+            frame.child(goal_strip(
+                goal_cancel().on_click(cx.listener(|view, _, _, cx| view.leave_goal_mode(cx))),
+                cx,
+            ))
+        })
+        .children(message_acts::strip(view, cx))
+        .children(shelf)
+        .child(
+            div().ml(-size::FIELD_INSET).child(
+                Textarea::new(&view.composer)
+                    .appearance(false)
+                    .type_living(),
+            ),
+        )
+        .children((!folded).then(|| {
+            h_flex()
+                .ml(-press::PAD)
+                .gap(space::S0_5)
+                .child(tools)
+                .child(
                     div()
+                        .flex_1()
                         .min_w_0()
-                        .truncate()
                         .px(space::S1)
-                        .type_meta()
-                        .text_color(theme.muted_foreground)
-                        .child(SharedString::from(agent_with_model(
-                            session.agent,
-                            session.model.as_deref(),
-                        ))),
+                        .children(begins(view, session, can_send, cx)),
                 )
-            })
-            .child(div().flex_none().pl(space::S1).child(send))
-    }))
-    .test_support();
-    div()
+                .when(!session.talks_in_the_chat(), |row| {
+                    row.child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .px(space::S1)
+                            .type_meta()
+                            .text_color(theme.muted_foreground)
+                            .child(SharedString::from(agent_with_model(
+                                session.agent,
+                                session.model.as_deref(),
+                            ))),
+                    )
+                })
+                .child(div().flex_none().pl(space::S1).child(send))
+        }))
+        .test_support();
+    let field = div()
         .relative()
         .w_full()
         .children(slash_list::list(view, cx))
-        .child(frame)
-        .into_any_element()
+        .child(frame);
+    (field.into_any_element(), lit)
 }
 
 fn begins(
@@ -266,13 +278,15 @@ pub fn edge_of(focused: bool, goal: bool, a_card_waits: bool, cx: &App) -> Hsla 
 }
 
 pub fn shell(edge: Hsla) -> Div {
-    v_flex()
-        .relative()
-        .w_full()
-        .pt(space::S2)
-        .gap(space::S1)
-        .border_t_1()
-        .border_color(edge)
+    frame().pt(space::S2).border_t_1().border_color(edge)
+}
+
+fn frame() -> Div {
+    v_flex().relative().w_full().gap(space::S1)
+}
+
+fn on_an_island() -> Div {
+    frame().pt(space::S2 + layout::HAIRLINE)
 }
 
 pub fn goal_strip(cancel: Button, cx: &App) -> Div {

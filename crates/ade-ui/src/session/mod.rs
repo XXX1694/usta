@@ -34,6 +34,7 @@ mod guests;
 mod header;
 mod hold;
 mod input;
+mod island;
 mod item;
 mod items;
 mod jump;
@@ -171,6 +172,7 @@ pub struct SessionView {
     pointed: Option<EventId>,
     triage: Option<WeakEntity<Triage>>,
     side_sheet: side_talk::SideSheet,
+    beside: island::Beside,
     line: Entity<WorkLine>,
     _subscriptions: [Subscription; 11],
 }
@@ -321,6 +323,7 @@ impl SessionView {
             pointed: None,
             triage: None,
             side_sheet: side_talk::SideSheet::default(),
+            beside: island::Beside::default(),
             line,
             _subscriptions: subscriptions,
         }

@@ -3,7 +3,9 @@ use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Window, div};
 
-use super::{SessionView, blank, composer, goal_card, queue, sheet, tasks};
+use super::composer::{self, Stands};
+use super::island::Lies;
+use super::{SessionView, blank, goal_card, queue, sheet, tasks};
 use crate::cockpit::SendBlock;
 use crate::motion::Edge;
 use crate::status::name_of;
@@ -40,23 +42,46 @@ impl Render for SessionView {
         self.hide_what_is_told_below(cx);
         self.begin_frame();
         let sheet = self.sheet();
-        let is_aside = self.cockpit.read(cx).shows_the_chat_aside();
+        let lies = self.lies(cx);
+        let asked = self.looks_for_what_is_asked(lies, cx);
+        let is_aside = lies == Lies::InAnIsland;
         let head = (!is_aside).then(|| self.head(&session, project.as_deref(), window, cx));
-        let side_sheet = self.side_sheet(&session, sheet, window, cx);
         let is_lined = self.has_a_line(session.id, cx);
         let first = self.first_message(session.id, window, cx);
         let is_blank = first.is_none() && self.list.item_count() == 0;
         let has_words = !is_blank && self.may_have_a_line(&session, cx);
         let tasks = (self.tasks_open(), self.tasks_since);
         let tasks = (!is_lined).then(|| (tasks.0, Edge::shown(tasks.0, tasks.1, window, cx)));
-        v_flex()
+        let field = (!is_aside).then(|| self.field_beside(window, cx));
+        let foot = v_flex()
             .relative()
-            .size_full()
-            .child(sheet::measured(
-                self.room.clone(),
-                |at| at.size.width,
-                cx.entity(),
-            ))
+            .w_full()
+            .flex_none()
+            .gap(space::S1)
+            .pb(space::S2)
+            .bg(cx.theme().background)
+            .at_the_foot()
+            .child(self.measured_foot())
+            .children(queue::queued_rows(self, session.id, cx).map(|queue| sheet.row(None, queue)))
+            .children(has_a_line.then(|| self.status(&session, since, window, cx)))
+            .children(
+                after_the_choice(&self.cockpit, session.id, cx).map(|strip| sheet.row(None, strip)),
+            );
+        let (foot, island) = match lies {
+            Lies::OnTheWindow => {
+                let island = self.island_of_the_field(&session, asked.as_ref(), sheet, window, cx);
+                (foot, Some(island))
+            }
+            Lies::InAnIsland => {
+                let (field, _) = composer::composer(self, &session, Stands::Aside, window, cx);
+                let side_sheet = self.side_sheet(&session, sheet, window, cx);
+                let foot = foot.child(sheet.row(None, field)).children(side_sheet);
+                (foot, None)
+            }
+        };
+        let chat = v_flex()
+            .relative()
+            .children(field.flatten())
             .children(head.map(IntoElement::into_any_element))
             .children(has_words.then(|| div().flex_none().w_full().h(line::UNDER)))
             .children(self.strip_of_the_triage(sheet, window, cx))
@@ -68,28 +93,17 @@ impl Render for SessionView {
                 None if is_blank => blank::blank(self, &session, window, cx),
                 None => self.timeline(&session, sheet, window, cx),
             })
-            .child(
-                v_flex()
-                    .relative()
-                    .w_full()
-                    .flex_none()
-                    .gap(space::S1)
-                    .pb(space::S2)
-                    .bg(cx.theme().background)
-                    .at_the_foot()
-                    .child(self.measured_foot())
-                    .children(
-                        queue::queued_rows(self, session.id, cx)
-                            .map(|queue| sheet.row(None, queue)),
-                    )
-                    .children(has_a_line.then(|| self.status(&session, since, window, cx)))
-                    .children(
-                        after_the_choice(&self.cockpit, session.id, cx)
-                            .map(|strip| sheet.row(None, strip)),
-                    )
-                    .child(sheet.row(None, composer::composer(self, &session, window, cx)))
-                    .children(side_sheet),
-            )
+            .child(foot);
+        v_flex()
+            .relative()
+            .size_full()
+            .child(sheet::measured(
+                self.room.clone(),
+                |at| at.size.width,
+                cx.entity(),
+            ))
+            .child(self.on_its_sheet(lies, chat, cx))
+            .children(island)
             .into_any_element()
     }
 }

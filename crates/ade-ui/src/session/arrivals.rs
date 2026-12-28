@@ -290,7 +290,13 @@ impl SessionView {
         (tall + space::S6 - room).max(Pixels::ZERO) * opened
     }
 
-    fn opened(&self, key: EventId, body: AnyElement, window: &Window, cx: &App) -> AnyElement {
+    pub(super) fn opened(
+        &self,
+        key: EventId,
+        body: AnyElement,
+        window: &Window,
+        cx: &App,
+    ) -> AnyElement {
         let body = self.whole(key, body);
         let edge = Edge::shown(true, self.fresh_since(key, cx), window, cx);
         if edge == Edge::WHOLE {
