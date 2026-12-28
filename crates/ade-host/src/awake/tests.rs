@@ -217,7 +217,7 @@ async fn the_lid_is_held_only_with_the_switch_and_while_the_mac_is_kept_awake() 
     passes(1).await;
     assert!(stand.is_held());
     assert_eq!(awake.stands.borrow().lid, LidHold::Rests);
-    assert_eq!(lid.heard(), Vec::<bool>::new(), "nobody switched it on");
+    assert_eq!(lid.was_asked(), 0, "nobody switched it on");
 
     turns.send(true).unwrap();
     passes(1).await;
@@ -242,7 +242,28 @@ async fn the_lid_is_held_only_with_the_switch_and_while_the_mac_is_kept_awake() 
 }
 
 #[tokio::test(start_paused = true)]
-async fn power_heat_and_a_low_battery_give_the_lid_back_within_a_minute() {
+async fn a_held_lid_is_asked_for_anew_four_times_a_minute() {
+    let (stand, lid) = (Stand::with(80, true), Pretended::mac());
+    let folder = tempfile::tempdir().unwrap();
+    let (turns, closed) = closed(&lid, &folder);
+    turns.send(true).unwrap();
+    let (_need, wanted) = watch::channel(Need::Works);
+    let awake = keeps_awake_closed(wanted, stand, closed);
+    passes(1).await;
+    let at_first = lid.was_asked();
+    assert!(at_first >= 1);
+    lid.is(|told| told.brings_no_sleep = false);
+    passes(16).await;
+    assert!(lid.brings_no_sleep(), "macOS took it back and was asked again");
+    passes(45).await;
+    let asked = lid.was_asked() - at_first;
+    assert!((4..=5).contains(&asked), "asked {asked} times in a minute");
+    assert_eq!(awake.stands.borrow().lid, LidHold::Holds);
+    assert_eq!(lid.heard(), [false]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn power_heat_a_display_and_a_low_battery_leave_the_lid_to_macos_within_a_minute() {
     let (stand, lid) = (Stand::with(80, true), Pretended::mac());
     let folder = tempfile::tempdir().unwrap();
     let (turns, closed) = closed(&lid, &folder);
@@ -252,29 +273,33 @@ async fn power_heat_and_a_low_battery_give_the_lid_back_within_a_minute() {
     passes(1).await;
     assert_eq!(awake.stands.borrow().lid, LidHold::Holds);
 
-    lid.is(|told| told.mac.is_plugged = false);
-    passes(61).await;
+    lid.is(|told| told.mac.is_plugged = Some(false));
+    passes(16).await;
     assert_eq!(
         awake.stands.borrow().lid,
         LidHold::HeldBack(LidGuard::Power)
     );
     assert_eq!(lid.heard(), [false, true]);
-    assert!(
-        stand.is_held(),
-        "on battery the agents go on with the lid open"
-    );
+    assert!(stand.is_held(), "on battery the agents go on with the lid open");
 
-    lid.is(|told| told.mac.is_plugged = true);
-    passes(61).await;
+    lid.is(|told| told.mac.is_plugged = Some(true));
+    passes(16).await;
     assert_eq!(lid.heard(), [false, true, false]);
-    lid.is(|told| told.mac.is_hot = true);
-    passes(61).await;
-    assert_eq!(awake.stands.borrow().lid, LidHold::HeldBack(LidGuard::Heat));
+    lid.is(|told| told.mac.is_hot = None);
+    passes(16).await;
+    assert_eq!(awake.stands.borrow().lid, LidHold::Unread(LidGuard::Heat));
     assert_eq!(lid.heard(), [false, true, false, true]);
 
-    lid.is(|told| told.mac.is_hot = false);
-    passes(61).await;
+    lid.is(|told| told.mac.is_hot = Some(false));
+    passes(16).await;
     assert_eq!(lid.heard(), [false, true, false, true, false]);
+    lid.is(|told| told.mac.has_another_display = Some(true));
+    passes(61).await;
+    let beside = LidHold::HeldBack(LidGuard::Display);
+    assert_eq!(awake.stands.borrow().lid, beside);
+    assert_eq!(lid.heard().len(), 5, "beside a display nothing is asked");
+
+    lid.is(|told| told.mac.has_another_display = Some(false));
     stand.is(10, false);
     passes(61).await;
     assert!(!stand.is_held());
@@ -283,9 +308,5 @@ async fn power_heat_and_a_low_battery_give_the_lid_back_within_a_minute() {
 
     drop(awake);
     passes(1).await;
-    assert_eq!(
-        lid.heard().len(),
-        6,
-        "a host that leaves has nothing left to give back"
-    );
+    assert_eq!(lid.heard().len(), 6, "a host that leaves has nothing left");
 }

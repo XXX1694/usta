@@ -1,7 +1,6 @@
 use ade_core::MacNow;
 
 use super::Lid;
-use crate::awake::is_on_battery;
 
 #[derive(Default)]
 pub struct MacLid;
@@ -9,15 +8,16 @@ pub struct MacLid;
 pub struct NoLid;
 
 impl Lid for NoLid {
-    fn mac(&self) -> MacNow {
-        MacNow {
-            is_plugged: false,
-            is_hot: false,
-        }
+    fn has_a_lid(&self) -> bool {
+        false
     }
 
-    fn brings_sleep(&self) -> Option<bool> {
-        None
+    fn mac(&self) -> MacNow {
+        MacNow {
+            has_another_display: None,
+            is_plugged: None,
+            is_hot: None,
+        }
     }
 
     fn is_told(&mut self, _: bool) -> bool {
@@ -26,15 +26,16 @@ impl Lid for NoLid {
 }
 
 impl Lid for MacLid {
-    fn mac(&self) -> MacNow {
-        MacNow {
-            is_plugged: !is_on_battery(),
-            is_hot: kernel::heat().is_some_and(|heat| heat >= kernel::HEAVY),
-        }
+    fn has_a_lid(&self) -> bool {
+        kernel::has_a_lid()
     }
 
-    fn brings_sleep(&self) -> Option<bool> {
-        kernel::brings_sleep()
+    fn mac(&self) -> MacNow {
+        MacNow {
+            has_another_display: kernel::has_another_display(),
+            is_plugged: kernel::is_plugged(),
+            is_hot: kernel::heat().map(|heat| heat >= kernel::HEAVY),
+        }
     }
 
     fn is_told(&mut self, brings_sleep: bool) -> bool {
@@ -48,15 +49,16 @@ mod kernel {
     use std::ptr::{null, null_mut};
 
     use core_foundation::base::{CFType, CFTypeRef, TCFType as _};
-    use core_foundation::boolean::CFBoolean;
     use core_foundation::dictionary::CFMutableDictionaryRef;
     use core_foundation::string::{CFString, CFStringRef};
 
     pub(super) const HEAVY: u64 = 2;
     const POWER: &CStr = c"IOPMrootDomain";
     const HEAT: &CStr = c"com.apple.system.thermalpressurelevel";
-    const BRINGS_SLEEP: &str = "AppleClamshellCausesSleep";
-    const SLEEP_OF_THE_LID: u32 = 12;
+    const LID: &str = "AppleClamshellState";
+    const FROM_THE_WALL: &str = "AC Power";
+    const PM_SET_CLAMSHELL_SLEEP_STATE: u32 = 12;
+    const MOST_DISPLAYS: usize = 16;
     const DONE: i32 = 0;
 
     #[link(name = "IOKit", kind = "framework")]
@@ -80,6 +82,14 @@ mod kernel {
             answer: *mut u64,
             answer_count: *mut u32,
         ) -> i32;
+        fn IOPSCopyPowerSourcesInfo() -> CFTypeRef;
+        fn IOPSGetProvidingPowerSourceType(info: CFTypeRef) -> CFStringRef;
+    }
+
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        fn CGGetOnlineDisplayList(most: u32, found: *mut u32, count: *mut u32) -> i32;
+        fn CGDisplayIsBuiltin(display: u32) -> u32;
     }
 
     unsafe extern "C" {
@@ -132,17 +142,44 @@ mod kernel {
         (read == 0).then_some(heat)
     }
 
-    pub(super) fn brings_sleep() -> Option<bool> {
-        let power = Power::found()?;
-        let key = CFString::new(BRINGS_SLEEP);
+    pub(super) fn has_a_lid() -> bool {
+        let Some(power) = Power::found() else {
+            return false;
+        };
+        let key = CFString::new(LID);
         let told = unsafe {
             IORegistryEntryCreateCFProperty(power.0, key.as_concrete_TypeRef(), null(), 0)
         };
         if told.is_null() {
+            return false;
+        }
+        drop(unsafe { CFType::wrap_under_create_rule(told) });
+        true
+    }
+
+    pub(super) fn is_plugged() -> Option<bool> {
+        let info = unsafe { IOPSCopyPowerSourcesInfo() };
+        if info.is_null() {
             return None;
         }
-        let told = unsafe { CFType::wrap_under_create_rule(told) };
-        Some(told.downcast::<CFBoolean>()?.into())
+        let info = unsafe { CFType::wrap_under_create_rule(info) };
+        let from = unsafe { IOPSGetProvidingPowerSourceType(info.as_CFTypeRef()) };
+        if from.is_null() {
+            return None;
+        }
+        Some(unsafe { CFString::wrap_under_get_rule(from) } == FROM_THE_WALL)
+    }
+
+    pub(super) fn has_another_display() -> Option<bool> {
+        let (mut found, mut count) = ([0_u32; MOST_DISPLAYS], 0_u32);
+        let most = u32::try_from(MOST_DISPLAYS).ok()?;
+        let read = unsafe { CGGetOnlineDisplayList(most, found.as_mut_ptr(), &raw mut count) };
+        if read != DONE {
+            return None;
+        }
+        let found = found.get(..usize::try_from(count).ok()?)?;
+        let is_built_in = |display: &u32| unsafe { CGDisplayIsBuiltin(*display) } != 0;
+        Some(!found.iter().all(is_built_in))
     }
 
     pub(super) fn is_told(brings_sleep: bool) -> bool {
@@ -153,7 +190,7 @@ mod kernel {
         let told = unsafe {
             IOConnectCallScalarMethod(
                 door.0,
-                SLEEP_OF_THE_LID,
+                PM_SET_CLAMSHELL_SLEEP_STATE,
                 &raw const keeps_awake,
                 1,
                 null_mut(),
@@ -172,7 +209,15 @@ mod kernel {
         None
     }
 
-    pub(super) fn brings_sleep() -> Option<bool> {
+    pub(super) fn has_a_lid() -> bool {
+        false
+    }
+
+    pub(super) fn is_plugged() -> Option<bool> {
+        None
+    }
+
+    pub(super) fn has_another_display() -> Option<bool> {
         None
     }
 
@@ -187,12 +232,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn this_mac_tells_its_heat_and_its_lid_and_opens_the_door_of_its_power() {
+    fn this_mac_tells_its_heat_power_displays_and_lid_and_opens_the_door_of_its_power() {
         let lid = MacLid;
         assert!(kernel::heat().is_some_and(|heat| heat <= 4));
-        assert_eq!(lid.mac().is_plugged, !is_on_battery());
-        let (first, second) = (lid.brings_sleep(), lid.brings_sleep());
-        assert_eq!(first, second, "read twice, changed nothing");
+        let (first, second) = (lid.mac(), lid.mac());
+        assert_eq!(first.is_plugged, second.is_plugged, "read twice");
+        assert!(first.is_plugged.is_some());
+        assert_eq!(first.has_another_display, second.has_another_display);
+        assert_eq!(lid.has_a_lid(), lid.has_a_lid());
         assert!(kernel::Door::opens().is_some());
     }
 }

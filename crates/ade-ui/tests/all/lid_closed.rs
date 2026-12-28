@@ -27,6 +27,7 @@ fn the_switch_stands_in_settings_off_and_names_every_guard_the_host_keeps(cx: &m
     let told = told.expect("the words of the switch");
     for guard in LID_GUARDS {
         let gives_back = match guard {
+            LidGuard::Display => "with another display",
             LidGuard::Power => "on battery",
             LidGuard::Heat => "when the Mac is hot",
         };
@@ -34,8 +35,9 @@ fn the_switch_stands_in_settings_off_and_names_every_guard_the_host_keeps(cx: &m
     }
     assert_eq!(
         told,
-        "While an agent works, macOS does not sleep when the lid closes. The lid puts the Mac to \
-         sleep as before: on battery, when the Mac is hot, when the agents rest."
+        "While an agent works, Usta asks macOS not to sleep when the lid closes. Within a minute \
+         it leaves the lid to macOS again: with another display, on battery, when the Mac is hot, \
+         when the agents rest."
     );
 
     cx.update(|window, cx| window.click(ids::SETTINGS_LID_CLOSED, cx));
@@ -60,9 +62,12 @@ fn home_says_what_the_lid_does_now_where_it_says_that_the_mac_stays_awake(cx: &m
     let all = [
         LidHold::Rests,
         LidHold::Holds,
+        LidHold::HeldBack(LidGuard::Display),
         LidHold::HeldBack(LidGuard::Power),
         LidHold::HeldBack(LidGuard::Heat),
+        LidHold::Unread(LidGuard::Power),
         LidHold::Refused,
+        LidHold::NotGivenBack,
     ];
     for lid in all {
         let says_so = match lid {
@@ -78,9 +83,21 @@ fn home_says_what_the_lid_does_now_where_it_says_that_the_mac_stays_awake(cx: &m
                 "This Mac stays awake while they work. It is hot, so it sleeps when the lid \
                  closes."
             }
+            LidHold::HeldBack(LidGuard::Display) => {
+                "This Mac stays awake while they work. With another display connected macOS \
+                 decides about the lid itself."
+            }
+            LidHold::Unread(_) => {
+                "This Mac stays awake while they work. Usta could not read its power, heat or \
+                 displays, so it leaves the lid to macOS."
+            }
             LidHold::Refused => {
                 "This Mac stays awake while they work. macOS did not let Usta keep it awake \
                  with the lid closed."
+            }
+            LidHold::NotGivenBack => {
+                "macOS did not take the lid back from Usta: closed, this Mac may stay awake. Put \
+                 it to sleep from the Apple menu and wake it, or restart it."
             }
         };
         let rules = QueueRules {

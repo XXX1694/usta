@@ -7,10 +7,10 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
 
 use ade_core::{EventBus, journal};
-use ade_host::parent::{RAISED, Watched, Worker, watches_beside};
+use ade_host::parent::{RAISED, Watched, watches_beside};
 use ade_host::{
-    Mac, MacLid, Place, READY, Stopped, claim_or_find, gives_back_a_lid_left_alone,
-    gives_the_lid_back, raises, run_feeling, stop_for_the_person,
+    Mac, MacLid, Place, READY, Stopped, claim_or_find, raises, run_feeling, stop_for_the_person,
+    watches_the_lid,
 };
 use ade_words::{self as say, Tongue};
 use anyhow::{Context as _, bail};
@@ -106,12 +106,7 @@ fn watches(place: &Place, words: &[&str]) -> anyhow::Result<()> {
         .build()
         .context(say::host::no_threads())?;
     let sees = |worker| {
-        let _ = match worker {
-            Worker::Ended => gives_the_lid_back(&place.folder, &mut MacLid),
-            Worker::Lives => {
-                gives_back_a_lid_left_alone(&place.folder, &mut MacLid, SystemTime::now())
-            }
-        };
+        watches_the_lid(&place.folder, &mut MacLid, worker, SystemTime::now());
     };
     match runtime.block_on(watches_beside(&program, &words, is_ready, sees))? {
         Watched::LeftInOrder => Ok(()),

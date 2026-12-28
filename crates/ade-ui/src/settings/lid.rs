@@ -8,6 +8,7 @@ use crate::page::{self, Aside};
 
 fn gives_back(guard: LidGuard) -> &'static str {
     match guard {
+        LidGuard::Display => say::settings::lid_back_with_a_display(),
         LidGuard::Power => say::settings::lid_back_on_battery(),
         LidGuard::Heat => say::settings::lid_back_when_hot(),
     }

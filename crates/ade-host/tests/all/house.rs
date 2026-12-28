@@ -40,15 +40,16 @@ impl Default for PretendedLid {
 }
 
 impl Lid for PretendedLid {
-    fn mac(&self) -> MacNow {
-        MacNow {
-            is_plugged: *self.is_plugged.lock().unwrap(),
-            is_hot: false,
-        }
+    fn has_a_lid(&self) -> bool {
+        true
     }
 
-    fn brings_sleep(&self) -> Option<bool> {
-        Some(self.heard.lock().unwrap().last().copied().unwrap_or(true))
+    fn mac(&self) -> MacNow {
+        MacNow {
+            has_another_display: Some(false),
+            is_plugged: Some(*self.is_plugged.lock().unwrap()),
+            is_hot: Some(false),
+        }
     }
 
     fn is_told(&mut self, brings_sleep: bool) -> bool {

@@ -12,12 +12,15 @@ use tokio::time::{Instant, interval, sleep_until};
 
 pub(crate) use door::MacDoor;
 pub(crate) use lid::LidKeeper;
-pub use lid::{Lid, MacLid, NoLid, gives_back_a_lid_left_alone, gives_the_lid_back};
+pub use lid::{
+    Given, Lid, MacLid, NoLid, gives_back_a_lid_left_alone, gives_the_lid_back, watches_the_lid,
+};
 
 const LETS_GO_AFTER: Duration = Duration::from_secs(60);
 const LOOKS_AT_POWER_EVERY: Duration = Duration::from_secs(60);
 const KEEPS_ANEW_EVERY: Duration = Duration::from_secs(5 * 60);
 const LOOKS_AT_AGENTS_EVERY: Duration = Duration::from_secs(2);
+const ASKS_FOR_THE_LID_ANEW_EVERY: Duration = Duration::from_secs(15);
 const LOW: u8 = 20;
 const ENOUGH: u8 = 25;
 
@@ -141,7 +144,8 @@ impl<D: Door> Keeper<D> {
         let power = Some(self.looked_at + LOOKS_AT_POWER_EVERY);
         let now = Instant::now();
         let ends = self.needed_until.filter(|until| *until > now);
-        let soonest = [anew, power, ends].into_iter().flatten().min();
+        let lid = (self.stands.lid != LidHold::Rests).then(|| now + ASKS_FOR_THE_LID_ANEW_EVERY);
+        let soonest = [anew, power, ends, lid].into_iter().flatten().min();
         soonest.unwrap_or(now + LOOKS_AT_POWER_EVERY)
     }
 }
