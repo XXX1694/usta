@@ -12,6 +12,8 @@ use gix::status::{Item, UntrackedFiles};
 use crate::error::GitError;
 use crate::repo;
 
+const LOCK: &str = "lock";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ChangeKind {
     Added,
@@ -50,6 +52,21 @@ pub struct Elsewhere {
 impl Elsewhere {
     pub fn took_nothing_since(&self, seen: &Self) -> bool {
         self.head_went.is_some() && self == seen
+    }
+
+    pub fn after_the_files(root: &Path, before: &Self) -> Self {
+        let Ok(repo) = repo::open(root) else {
+            return Self::default();
+        };
+        let after = elsewhere(&repo);
+        let git_writes = repo.index_path().with_extension(LOCK).exists();
+        match after == *before && !git_writes {
+            true => after,
+            false => Self {
+                head_went: None,
+                ..after
+            },
+        }
     }
 }
 

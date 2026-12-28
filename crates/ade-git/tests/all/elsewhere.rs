@@ -1,4 +1,4 @@
-use ade_git::{Snapshot, snapshot};
+use ade_git::{Elsewhere, Snapshot, snapshot};
 
 use crate::support::Repo;
 
@@ -94,4 +94,39 @@ fn where_the_way_of_head_is_not_written_nothing_is_said() {
     repo.git(&["checkout", "--quiet", "--", MENU]);
     let now = gone_without_a_commit(&repo, &seen);
     assert!(!now.elsewhere.took_nothing_since(&seen.elsewhere));
+}
+
+#[test]
+fn a_look_during_which_a_stash_was_made_does_not_say_where_the_edit_went() {
+    let (repo, seen) = with_an_edit();
+    repo.git(&["stash", "--quiet"]);
+    let unsteady = Elsewhere::after_the_files(&repo.root, &seen.elsewhere);
+    assert_eq!(unsteady.head_went, None, "the stash came during the look");
+    assert!(!unsteady.took_nothing_since(&seen.elsewhere));
+
+    let now = gone_without_a_commit(&repo, &seen);
+    assert!(
+        !now.elsewhere.took_nothing_since(&unsteady),
+        "an edit seen in that look is not said to be thrown away later"
+    );
+    let steady = Elsewhere::after_the_files(&repo.root, &now.elsewhere);
+    assert_eq!(steady, now.elsewhere, "nothing moved during this one");
+}
+
+#[test]
+fn a_look_while_git_writes_the_files_does_not_say_where_the_edit_went() {
+    let (repo, seen) = with_an_edit();
+    let lock = repo.root.join(".git/index.lock");
+    std::fs::write(&lock, "").unwrap();
+    let unsteady = Elsewhere::after_the_files(&repo.root, &seen.elsewhere);
+    assert_eq!(
+        unsteady.head_went, None,
+        "git is in the middle of a command"
+    );
+    assert_eq!(unsteady.stash, seen.elsewhere.stash);
+
+    std::fs::remove_file(&lock).unwrap();
+    let steady = Elsewhere::after_the_files(&repo.root, &seen.elsewhere);
+    assert_eq!(steady, seen.elsewhere);
+    assert!(steady.took_nothing_since(&seen.elsewhere));
 }

@@ -4,7 +4,8 @@ use std::sync::Arc;
 use ade_core::DiffStat;
 use ade_core::forge::{Kind, Repo};
 use ade_git::{
-    FileDiff, FileStatus, GitError, Halfway, Made, Merging, Seen, Since, Snapshot, commits_made,
+    Elsewhere, FileDiff, FileStatus, GitError, Halfway, Made, Merging, Seen, Since, Snapshot,
+    commits_made,
 };
 use ade_words as say;
 
@@ -76,8 +77,9 @@ fn made(root: &Path, snapshot: &Snapshot, base: Option<&str>) -> (Vec<Made>, Vec
 
 impl GitView {
     pub(crate) fn read(root: &Path) -> Result<Self, GitError> {
-        let snapshot = ade_git::snapshot(root)?;
+        let mut snapshot = ade_git::snapshot(root)?;
         let files = ade_git::changes(root)?;
+        snapshot.elsewhere = Elsewhere::after_the_files(root, &snapshot.elsewhere);
         let base = ade_git::default_branch(root)?;
         let unmerged = match &base {
             Some(base) if snapshot.head.is_some() && snapshot.branch.as_ref() != Some(base) => {
@@ -182,5 +184,55 @@ impl GitView {
         } else {
             Review::Clean
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::process::Command;
+
+    use super::*;
+
+    const MENU: &str = "menu.js";
+
+    fn repository() -> tempfile::TempDir {
+        ade_git::isolate();
+        let folder = tempfile::tempdir().unwrap();
+        fs::write(folder.path().join(MENU), "tea: 700\n").unwrap();
+        for arguments in [
+            vec!["init", "--quiet"],
+            vec!["add", "--all"],
+            vec!["commit", "--quiet", "--message=menu"],
+        ] {
+            let done = Command::new("git")
+                .args(["-c", "user.name=T", "-c", "user.email=t@example.invalid"])
+                .args(arguments)
+                .current_dir(folder.path())
+                .status();
+            assert!(done.unwrap().success());
+        }
+        folder
+    }
+
+    #[test]
+    fn a_look_while_git_writes_the_files_does_not_know_where_an_edit_went() {
+        let folder = repository();
+        fs::write(folder.path().join(MENU), "tea: 750\n").unwrap();
+        let seen = GitView::read(folder.path()).unwrap();
+        assert_eq!(seen.files.len(), 1, "the edit is in sight");
+        assert!(seen.snapshot.elsewhere.head_went.is_some());
+
+        let lock = folder.path().join(".git/index.lock");
+        fs::write(&lock, "").unwrap();
+        fs::write(folder.path().join(MENU), "tea: 700\n").unwrap();
+        let unsteady = GitView::read(folder.path()).unwrap();
+        assert!(unsteady.files.is_empty(), "the edit left the sight");
+        let (now, before) = (&unsteady.snapshot.elsewhere, &seen.snapshot.elsewhere);
+        assert!(!now.took_nothing_since(before), "git was not done yet");
+
+        fs::remove_file(&lock).unwrap();
+        let steady = GitView::read(folder.path()).unwrap();
+        assert!(steady.snapshot.elsewhere.took_nothing_since(before));
     }
 }
