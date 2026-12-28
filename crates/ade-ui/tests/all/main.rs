@@ -2,6 +2,8 @@
 
 #[path = "../../../ade-core/tests/shared/many_files.rs"]
 mod many_files;
+#[path = "../../../ade-core/tests/shared/own_ports.rs"]
+mod own_ports;
 #[path = "../../../ade-core/tests/shared/own_process.rs"]
 mod own_process;
 #[allow(dead_code)]
@@ -102,6 +104,7 @@ mod editor_mistakes;
 mod editor_page;
 mod editor_place;
 mod editor_race;
+mod editor_shown;
 mod editor_two;
 mod editor_typing;
 mod editor_vim;
@@ -256,6 +259,8 @@ mod servers;
 mod services;
 mod services_acts;
 mod services_log;
+mod services_panel;
+mod services_port;
 mod session_clock;
 mod session_look;
 mod session_memory;

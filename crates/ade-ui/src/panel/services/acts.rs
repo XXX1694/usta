@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use ade_core::{Lack, SessionId};
 use ade_project::ApprovedServices;
-use ade_services::{Act, Blueprint, Holder, Lsof, Ready, Service, Taken};
+use ade_services::{Act, Blueprint, Holder, Ready, Service, Taken};
 use ade_words as say;
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Task, Window};
@@ -101,6 +101,7 @@ impl ServicesView {
             return;
         };
         let approvals = cockpit.kept_approvals();
+        let finds_lsof = cockpit.finds_lsof();
         let wanted = act.clone();
         let prepares = cx.background_spawn(async move {
             let docker = asks()?;
@@ -108,7 +109,7 @@ impl ServicesView {
             let kept = kept.and_then(Result::ok).flatten();
             let is_allowed =
                 |file: &Blueprint| kept.as_ref().is_some_and(|kept| kept.print == file.print);
-            let lsof = Lsof::locate();
+            let lsof = finds_lsof();
             let ready = docker.prepare(&wanted, &place, is_allowed, lsof.as_ref())?;
             Prepared::Ok((ready, kept))
         });

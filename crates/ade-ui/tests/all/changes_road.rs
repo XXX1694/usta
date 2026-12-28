@@ -13,7 +13,7 @@ use crate::support::pointer::bounds;
 use crate::support::repo::lines;
 use crate::support::review::{Desk, FILE, desk};
 use crate::support::settings::{click, typed};
-use crate::support::wakeups::{UNTIL_IT_STANDS, let_the_toolkit_rest, live_for, pass};
+use crate::support::wakeups::{UNTIL_IT_STANDS, let_the_toolkit_rest, live_for, live_until, pass};
 use crate::support::{frame, open, wait_until};
 
 const ANSWERED: Duration = Duration::from_millis(520);
@@ -30,6 +30,17 @@ fn label(cx: &mut VisualTestContext, id: &'static str) -> Option<String> {
 
 fn is_drawn(cx: &mut VisualTestContext, words: &str) -> bool {
     cx.update(|window, _| texts(window).iter().any(|text| text.text() == words))
+}
+
+fn comes_to_be_drawn(cx: &mut VisualTestContext, words: &str) {
+    live_until(cx, words, |cx| {
+        let drawn = cx.update(|window, _| {
+            let drawn = texts(window).into_iter();
+            drawn.map(|text| text.text().to_owned()).collect::<Vec<_>>()
+        });
+        let is_there = drawn.iter().any(|text| text == words);
+        (!is_there).then(|| format!("drawn is {drawn:?}"))
+    });
 }
 
 fn commits(desk: &Desk, cx: &mut VisualTestContext) {
@@ -192,15 +203,13 @@ fn a_commit_of_another_session_is_not_called_ones_own(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let desk = desk(&shell, cx);
     commits(&desk, cx);
-    live_for(ANSWERED + GONE, cx);
-    assert!(is_drawn(cx, "Committed"));
+    comes_to_be_drawn(cx, "Committed");
     let other = desk.start_another(cx);
     desk.open(other, cx);
     live_for(ANSWERED + GONE, cx);
     assert!(!is_drawn(cx, "Committed"), "it has done nothing yet");
     desk.open(desk.session, cx);
-    live_for(ANSWERED + GONE, cx);
-    assert!(is_drawn(cx, "Committed"));
+    comes_to_be_drawn(cx, "Committed");
 }
 
 #[gpui_kit::test]

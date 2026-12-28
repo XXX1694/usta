@@ -1,5 +1,7 @@
-use gpui_kit::component::input::RopeExt as _;
-use gpui_kit::{Context, Window, px};
+use std::mem;
+
+use gpui_kit::component::input::{EditorState, RopeExt as _};
+use gpui_kit::{Context, Pixels, Window, px};
 
 use super::Document;
 use super::bringing::{A_THIRD, shows, shows_below, shows_site};
@@ -8,12 +10,63 @@ use crate::cockpit::Where;
 use crate::editor::spot::Spot;
 
 const MOST_SOUGHT: usize = 2 * 1024 * 1024;
+const NOBODY_SCROLLED: f64 = 0.5;
 
 #[derive(Debug, Default)]
 pub(super) struct Going {
     to: Option<Spot>,
     pub(super) shows: Option<usize>,
     edited: Option<Where>,
+    shown: Option<Shown>,
+    parts_above: usize,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Shown {
+    place: usize,
+    cursor: usize,
+    turn: u64,
+    room: Pixels,
+    drawn: Option<Drawn>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Drawn {
+    scrolled: f64,
+    room: Pixels,
+}
+
+impl Drawn {
+    fn of(field: &EditorState) -> Self {
+        Self {
+            scrolled: field.scroll_y_f64(),
+            room: field.input_bounds().size.height,
+        }
+    }
+
+    fn is_scrolled_by_a_hand(&self, before: &Self) -> bool {
+        let moved = (self.scrolled - before.scrolled).abs() >= NOBODY_SCROLLED;
+        moved && self.room == before.room
+    }
+}
+
+impl Shown {
+    fn of(place: usize, turn: u64, field: &EditorState) -> Self {
+        Self {
+            place,
+            cursor: field.cursor(),
+            turn,
+            room: field.input_bounds().size.height,
+            drawn: None,
+        }
+    }
+
+    fn is_left_alone(&mut self, turn: u64, field: &EditorState) -> bool {
+        let now = Drawn::of(field);
+        let before = self.drawn.replace(now).unwrap_or(now);
+        let is_as_it_was = field.cursor() == self.cursor && turn == self.turn;
+        is_as_it_was && !now.is_scrolled_by_a_hand(&before)
+    }
 }
 
 impl Document {
@@ -68,8 +121,49 @@ impl Document {
         }
     }
 
+    fn place_to_show_again(&mut self, field: &EditorState) -> Option<usize> {
+        let turn = self.turn;
+        let shown = self.going.shown.as_mut()?;
+        if !shown.is_left_alone(turn, field) {
+            self.going.shown = None;
+            return None;
+        }
+        let has_another_room = field.input_bounds().size.height != shown.room;
+        has_another_room.then_some(shown.place)
+    }
+
+    fn looks_again_after_the_frame(&self, window: &mut Window, cx: &mut Context<Self>) {
+        cx.on_next_frame(window, |document, _, cx| {
+            let field = document.field().cloned();
+            let again = field.and_then(|field| document.place_to_show_again(field.read(cx)));
+            if again.is_some() {
+                cx.notify();
+            }
+        });
+    }
+
+    pub(in crate::editor) fn is_moved_by_a_hand(&mut self) {
+        self.going.shown = None;
+    }
+
+    pub(in crate::editor) fn stands_under(
+        &mut self,
+        parts: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let is_new = mem::replace(&mut self.going.parts_above, parts) != parts;
+        if is_new && self.going.shown.is_some() {
+            self.looks_again_after_the_frame(window, cx);
+        }
+    }
+
     pub fn shows_where_it_goes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(place), Some(field)) = (self.going.shows, self.field().cloned()) else {
+        let Some(field) = self.field().cloned() else {
+            return;
+        };
+        let again = self.place_to_show_again(field.read(cx));
+        let Some(place) = self.going.shows.or(again) else {
             return;
         };
         let is_ready = {
@@ -94,5 +188,7 @@ impl Document {
         } else {
             shows(&field, place, cx);
         }
+        self.going.shown = Some(Shown::of(place, self.turn, field.read(cx)));
+        self.looks_again_after_the_frame(window, cx);
     }
 }
