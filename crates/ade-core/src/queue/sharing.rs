@@ -1,8 +1,9 @@
 use std::borrow::Borrow;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::hash::Hash;
 
 use super::{QueuedTask, TaskPlace};
-use crate::ids::{QueueTaskId, SessionId};
+use crate::ids::{ProjectId, QueueTaskId, SessionId};
 
 pub const MOST_COPIES: u8 = 12;
 
@@ -33,4 +34,22 @@ pub fn keep_their_copies<T: Borrow<QueuedTask>>(tasks: &[T]) -> Vec<SessionId> {
         .collect();
     let kept = all().filter(|task| task.holds_its_copy() || awaited.contains(&begun_by(task)));
     kept.filter_map(|task| task.session_id).collect()
+}
+
+pub fn copies_held<T: Borrow<QueuedTask>, Copy: Eq + Hash>(
+    tasks: &[T],
+    copy_of: impl Fn(&QueuedTask) -> Option<Copy>,
+) -> HashMap<ProjectId, usize> {
+    let kept: HashSet<SessionId> = keep_their_copies(tasks).into_iter().collect();
+    let all = tasks.iter().map(Borrow::<QueuedTask>::borrow);
+    let keeps_one = |task: &&QueuedTask| task.session_id.is_some_and(|id| kept.contains(&id));
+    let held: HashSet<(ProjectId, Copy)> = all
+        .filter(keeps_one)
+        .filter_map(|task| Some((task.project_id, copy_of(task)?)))
+        .collect();
+    let mut copies = HashMap::new();
+    for (project, _) in held {
+        *copies.entry(project).or_default() += 1;
+    }
+    copies
 }

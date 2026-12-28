@@ -127,7 +127,8 @@ pub use queue::{
     Move, NotNow, Notice, OnSchedule, Outcome, PlanSeen, PlanSpent, PlanWindow, QueueAsk, QueueDo,
     QueueDraft, QueueNews, QueueReason, QueueRules, QueueRun, QueueSend, QueueStep, QueuedTask,
     RESERVES, Routine, RoutineDays, RoutineDo, RoutineDraft, RunWhy, SendState, SendWhy, Stretch,
-    TaskAfter, TaskCheck, TaskPlace, began_its_copy, keep_their_copies, may_be_removed,
+    TaskAfter, TaskCheck, TaskPlace, began_its_copy, copies_held, keep_their_copies,
+    may_be_removed,
 };
 pub use recorder::{Recorder, Writes, spawn_recorder};
 pub use reply::UserReply;

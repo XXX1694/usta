@@ -190,6 +190,21 @@ with = ["copies"]
 en = "needs a free copy: all {copies} are taken until you look at tasks that ended"
 ru = "нужна свободная копия: все {copies} заняты, пока вы не посмотрите законченные задачи"
 
+[no_copy_yet_short]
+with = ["copies: count"]
+en = { one = "the {copies} copy is taken: look at ended tasks", other = "all {copies} copies taken: look at ended tasks" }
+ru = { one = "{copies} копия занята: см. законченные", few = "все {copies} копии заняты: см. законченные", many = "все {copies} копий заняты: см. законченные" }
+
+[copies_in_use]
+with = ["copies"]
+en = "needs a free copy: all {copies} are held by tasks that have not ended"
+ru = "нужна свободная копия: все {copies} заняты задачами, которые ещё не закончились"
+
+[copies_in_use_short]
+with = ["copies: count"]
+en = { one = "the {copies} copy is in use", other = "all {copies} copies are in use" }
+ru = { one = "{copies} копия занята", few = "все {copies} копии заняты", many = "все {copies} копий заняты" }
+
 [late]
 with = ["at"]
 en = "was due at {at}"

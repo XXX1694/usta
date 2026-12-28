@@ -5,7 +5,7 @@ use ade_words::{self as say, figures};
 
 use super::words::reason;
 use crate::closed::Part;
-use crate::cockpit::Queued;
+use crate::cockpit::{CockpitState, Queued};
 use crate::phone;
 
 const LEAST_TOLD: f64 = 0.01;
@@ -61,7 +61,8 @@ fn chosen_checks_are_missing(task: &QueuedTask, morning: &Morning) -> bool {
     task.check == TaskCheck::Project && has_work
 }
 
-pub fn ended(task: &QueuedTask, queued: &Queued) -> Ended {
+pub fn ended(task: &QueuedTask, state: &CockpitState) -> Ended {
+    let queued = state.queue();
     let is_done = task.step == QueueStep::Done && task.reason.is_none();
     let known = queued.morning(task.id).filter(|_| is_done);
     let known = known.map(|morning| &**morning);
@@ -85,7 +86,7 @@ pub fn ended(task: &QueuedTask, queued: &Queued) -> Ended {
             more: known.and_then(finding).flatten(),
         },
         (None, _) => Ended {
-            result: reason(task, queued),
+            result: reason(task, state),
             more: None,
         },
     }
@@ -318,8 +319,7 @@ mod tests {
             removed: 1,
         }];
         let told_of = |task: &QueuedTask, proof: &Proof, outcome| {
-            let mut queued = Queued::default();
-            queued.takes(Arc::new(task.clone()));
+            let mut queued = CockpitState::after([BusEvent::QueueTask(Arc::new(task.clone()))]);
             let morning = Morning {
                 task: task.id,
                 outcome,
@@ -330,7 +330,7 @@ mod tests {
                 stretches: Vec::new(),
                 made_at: now,
             };
-            queued.hears(&BusEvent::QueueMorning(Arc::new(morning)));
+            queued.apply(&BusEvent::QueueMorning(Arc::new(morning)), &mut Vec::new());
             said_in(Tongue::English, || ended(task, &queued))
         };
         let told = |proof: &Proof, outcome| told_of(&task, proof, outcome);

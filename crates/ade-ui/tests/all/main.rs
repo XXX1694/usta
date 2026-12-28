@@ -236,6 +236,7 @@ mod prompt;
 mod questions;
 mod queue;
 mod queue_form;
+mod queue_told;
 mod quit_git;
 mod quit_question;
 mod quit_system;
