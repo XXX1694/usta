@@ -52,8 +52,7 @@ fn settings_that_are_a_link_are_named_in_plain_words_and_left_alone(cx: &mut Tes
         stand.said(shop, cx),
         Some((
             "Claude settings here are a link".to_owned(),
-            "Usta never writes through a link, so the file stays yours. Agents that Usta \
-             starts are heard, a claude you type in a terminal of this project is not."
+            "Usta leaves it alone. Its agents are heard, a claude typed in a terminal here is not."
                 .to_owned()
         ))
     );

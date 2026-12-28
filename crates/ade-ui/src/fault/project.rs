@@ -178,13 +178,13 @@ mod tests {
             Ground::ReadOnly,
             Ground::ReadOnlyDisk,
             Ground::LinkedAway,
-            Ground::LinkedSettings,
             Ground::BrokenSettings {
                 line: 1204,
                 said: "expected value at line 1204 column 3".to_owned(),
             },
             Ground::InTheCloud,
             Ground::Silent("Input/output error (os error 5)".to_owned()),
+            Ground::LinkedSettings,
         ]
     }
 
