@@ -13,8 +13,9 @@ use serde_json::Value;
 use tokio::sync::Notify;
 
 use crate::agent::Agent;
-use crate::denial::asks_first;
+use crate::denial::{asks_first, denied};
 use crate::describe::guard_of;
+use crate::engine::{Calling, Neighbours, a_call_begins};
 use crate::event::{HookEvent, HookKind};
 use crate::foreign::does_more_than_read;
 use crate::halts::Halts;
@@ -40,6 +41,7 @@ struct Duties {
 pub(crate) struct Guards {
     duties: Arc<Duties>,
     halts: Halts,
+    neighbours: Neighbours,
     _listening: Listening,
 }
 
@@ -50,12 +52,17 @@ impl Guards {
         Self {
             duties,
             halts: Halts::default(),
+            neighbours: Neighbours::default(),
             _listening: bus.listen(move |event| learn(&known, event)),
         }
     }
 
     pub(crate) fn heeding(self, halts: Halts) -> Self {
         Self { halts, ..self }
+    }
+
+    pub(crate) fn beside(self, neighbours: Neighbours) -> Self {
+        Self { neighbours, ..self }
     }
 
     async fn duty(&self, session: SessionId) -> Option<Duty> {
@@ -90,6 +97,10 @@ impl Guards {
         if let Some(ban) = window_guard::verdict(&call.tool_input) {
             return Verdict::refuses(ban);
         }
+        let calling = match a_call_begins(&self.neighbours, session).await {
+            Ok(calling) => calling,
+            Err(files_go_back) => return Verdict::refuses(denied(files_go_back)),
+        };
         let duty = self.duty(session).await;
         let hands_over = duty.as_ref().is_some_and(|duty| duty.hands_over);
         if hands_over && Agent::of(&event.common).is_main() {
@@ -101,6 +112,7 @@ impl Guards {
         Verdict {
             refusal: None,
             question: question(duty.as_ref(), event, &call.tool_name, &call.tool_input).await,
+            calling,
         }
     }
 
@@ -139,13 +151,14 @@ async fn question(
 pub(crate) struct Verdict {
     pub(crate) refusal: Option<Value>,
     pub(crate) question: Option<Value>,
+    pub(crate) calling: Option<Calling>,
 }
 
 impl Verdict {
     fn refuses(ban: Value) -> Self {
         Self {
             refusal: Some(ban),
-            question: None,
+            ..Self::default()
         }
     }
 }

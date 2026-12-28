@@ -64,7 +64,7 @@ use ade_project::{Approvals, Gates};
 use tokio::sync::{Mutex, mpsc, oneshot, watch};
 
 use doorstep::Bound;
-use engine::{Checks, Engine};
+use engine::{Checks, Engine, Neighbours};
 use guards::Guards;
 use key::Key;
 use proofs::Proofs;
@@ -130,6 +130,8 @@ pub struct Bridge {
     recalls: Recalls,
     parts: Vec<Kept>,
     served: Shared,
+    #[cfg(test)]
+    neighbours: Neighbours,
 }
 
 impl Bridge {
@@ -199,13 +201,23 @@ impl Bridge {
         let (chosen, halts) = (checks.clone(), Halts::default());
         let proofs = Arc::new(Mutex::new(Proofs::of(home, &bus)));
         let (news, recalls) = (News::default(), Recalls::default());
-        let engine = Engine::new(bus.clone(), checks, news.clone(), recalls.clone(), received);
+        let neighbours = Neighbours::default();
+        let engine = Engine::new(
+            bus.clone(),
+            checks,
+            news.clone(),
+            recalls.clone(),
+            neighbours.clone(),
+            received,
+        );
         let engine = Arc::new(Mutex::new(engine));
         let engine_door = incoming.clone();
         let served = Shared::new(
             key.clone(),
             incoming,
-            Guards::on(&bus).heeding(halts.clone()),
+            Guards::on(&bus)
+                .heeding(halts.clone())
+                .beside(neighbours.clone()),
             tools,
             patience,
             home,
@@ -263,6 +275,8 @@ impl Bridge {
             checks: chosen,
             halts,
             recalls,
+            #[cfg(test)]
+            neighbours,
         })
     }
 
