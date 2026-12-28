@@ -19,7 +19,7 @@ const PANE: (f32, f32) = (0.96, 0.97);
 const HAIR: (f32, f32) = (0.13, 0.22);
 const HAIR_FIRM: (f32, f32) = (0.42, 0.52);
 const SHADOW: (f32, f32) = (0.42, 0.16);
-const PLATES: [(f32, f32); 3] = [(0.12, 0.13), (0.17, 0.18), (0.22, 0.23)];
+const PLATES: [(f32, f32); 3] = [(0.063, 0.071), (0.11, 0.129), (0.137, 0.157)];
 const FIRM: f32 = 0.97;
 const FIRMEST: f32 = 0.99;
 const PICTURE: (u32, u32) = (0x1d3fae, 0xe07a3a);
@@ -202,24 +202,52 @@ impl Glass {
         }
     }
 
-    pub(crate) fn sheets(&self) -> Vec<Hsla> {
-        let desks = [white(), black()].map(|desk| over(self.window, desk));
-        let islands = [self.chrome, self.card, self.pane];
-        let on = |desk: Hsla| islands.map(move |island| over(island, desk));
-        desks.into_iter().flat_map(on).collect()
+    pub(crate) fn sheets(&self) -> Sheets {
+        let fields = behind().map(|desk| over(self.window, desk));
+        let on = |fill: Hsla| fields.map(|field| over(fill, field));
+        let chrome = on(self.chrome);
+        let plated = |plate: Hsla| chrome.map(|sheet| over(plate, sheet));
+        Sheets {
+            plain: [chrome, on(self.card), on(self.pane)].concat(),
+            hovered: plated(self.plate).to_vec(),
+            held: [plated(self.plate_lit), plated(self.plate_down)].concat(),
+        }
     }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Sheets {
+    pub plain: Vec<Hsla>,
+    pub hovered: Vec<Hsla>,
+    pub held: Vec<Hsla>,
+}
+
+impl Sheets {
+    pub(crate) fn plated(&self) -> Vec<Hsla> {
+        [self.hovered.as_slice(), self.held.as_slice()].concat()
+    }
+
+    pub(crate) fn every(&self) -> Vec<Hsla> {
+        [self.plain.as_slice(), &self.plated()].concat()
+    }
+}
+
+pub(crate) fn behind() -> [Hsla; 4] {
+    [
+        white(),
+        black(),
+        rgb(PICTURE.0).into(),
+        rgb(PICTURE.1).into(),
+    ]
 }
 
 pub(super) fn seen(look: &Look, desk: Desk) -> Look {
     let mut seen = look.clone();
     seen.glass = look.glass.seen(desk, look.is_dark);
-    let sheets = match desk.shows_through() {
-        true => seen.glass.sheets(),
-        false => Vec::new(),
-    };
+    let sheets = desk.shows_through().then(|| seen.glass.sheets());
     let least = desk.eyes.more_contrast.then_some(pairs::HIGH);
-    if !sheets.is_empty() || least.is_some() {
-        pairs::lifted(&mut seen, &sheets, least);
+    if sheets.is_some() || least.is_some() {
+        pairs::lifted(&mut seen, &sheets.unwrap_or_default(), least);
         seen.highlighter = crate::code::highlighter(seen.code);
     }
     seen

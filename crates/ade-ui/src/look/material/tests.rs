@@ -6,16 +6,9 @@ use super::*;
 use crate::desk::{Behind, Eyes};
 
 const PARTS: f32 = 1.3;
+const POINTED: f32 = 1.12;
+const MOST: f32 = 1.45;
 const NEAR: f32 = 0.005;
-
-fn behind() -> [Hsla; 4] {
-    [
-        white(),
-        black(),
-        rgb(PICTURE.0).into(),
-        rgb(PICTURE.1).into(),
-    ]
-}
 
 fn desks() -> Vec<Desk> {
     let stops = [Stop::Tinted, Stop::Clear];
@@ -79,11 +72,28 @@ fn the_hairline_parts_an_island_from_the_field_and_from_its_own_fill() {
     assert!(lost.is_empty(), "{}", lost.join("\n"));
 }
 
+fn unread(told: &str, sheets: &[Hsla], inks: &[(&str, Hsla, f32)]) -> Vec<String> {
+    let pairs = sheets
+        .iter()
+        .flat_map(|sheet| inks.iter().map(move |ink| (sheet, ink)));
+    let lost = pairs.filter(|(sheet, (_, ink, least))| ratio(*ink, **sheet) < *least);
+    let said = lost.map(|(sheet, (name, ink, least))| {
+        let found = ratio(*ink, *sheet);
+        format!(
+            "{told}: {name} is {found:.2}, under {least:.2}, on {}",
+            super::super::hex(*sheet)
+        )
+    });
+    said.collect()
+}
+
 #[test]
 fn every_ink_reads_on_every_island_over_a_white_and_over_a_black_desktop() {
+    let mut lost = Vec::new();
     for look in ready() {
         for desk in desks() {
             let seen = seen(look, desk);
+            let told = format!("{} {desk:?}", look.id);
             let least = match desk.eyes.more_contrast {
                 true => pairs::HIGH,
                 false => pairs::least_of_text(look),
@@ -93,21 +103,7 @@ fn every_ink_reads_on_every_island_over_a_white_and_over_a_black_desktop() {
                 true => (least, seen.state.waits),
                 false => (pairs::MARK, seen.state.waits_pressed),
             };
-            let inks = [
-                ("text", seen.ink.text, least),
-                ("soft text", seen.ink.soft, least),
-                ("quiet text", seen.ink.quiet, least),
-                ("idle text", seen.ink.idle, least),
-                ("the accent", seen.accent.agent, least),
-                ("amber", seen.state.waits, amber),
-                ("a word in amber", word, least),
-                ("red", seen.state.failed, least),
-                ("green", seen.state.passed, least),
-                ("plain code", seen.code.text, least),
-                ("a comment", seen.code.comment, least),
-                ("a mark", seen.accent.mark, pairs::MARK),
-                ("a control", seen.ink.control, pairs::MARK),
-                ("the edge of a field", seen.line.field, pairs::MARK),
+            let pale = [
                 (
                     "text at rest",
                     seen.ink.at_rest,
@@ -119,15 +115,62 @@ fn every_ink_reads_on_every_island_over_a_white_and_over_a_black_desktop() {
                     as_on_the_page(look.ink.off),
                 ),
             ];
-            for sheet in seen.glass.sheets() {
-                for (name, ink, least) in inks {
-                    let found = ratio(ink, sheet);
-                    let told = format!("{} {desk:?}", look.id);
-                    assert!(found >= least, "{told}: {name} is {found:.2} on {sheet:?}");
-                }
-            }
+            let words = [
+                ("text", seen.ink.text, least),
+                ("soft text", seen.ink.soft, least),
+                ("quiet text", seen.ink.quiet, least),
+            ];
+            let on_a_sheet = [
+                ("idle text", seen.ink.idle, least),
+                ("the accent", seen.accent.agent, least),
+                ("amber", seen.state.waits, amber),
+                ("a word in amber", word, least),
+                ("red", seen.state.failed, least),
+                ("green", seen.state.passed, least),
+                ("plain code", seen.code.text, least),
+                ("a comment", seen.code.comment, least),
+                ("a mark", seen.accent.mark, pairs::MARK),
+                ("a control", seen.ink.control, pairs::MARK),
+                ("the edge of a field", seen.line.field, pairs::MARK),
+            ];
+            let marks = [
+                ("the accent", seen.accent.agent, pairs::MARK),
+                ("the sign of an agent", seen.accent.mark, pairs::MARK),
+                ("amber", seen.state.waits, pairs::MARK),
+                ("a word in amber", word, pairs::MARK),
+                ("red", seen.state.failed, pairs::MARK),
+                ("green", seen.state.passed, pairs::MARK),
+                ("a control", seen.ink.control, pairs::MARK),
+            ];
+            let sheets = seen.glass.sheets();
+            assert_eq!(
+                (sheets.plain.len(), sheets.hovered.len(), sheets.held.len()),
+                (12, 4, 8),
+                "three islands, a plate under the pointer and two that are held, over four desks"
+            );
+            lost.extend(unread(&told, &sheets.plain, &on_a_sheet));
+            lost.extend(unread(&told, &sheets.every(), &words));
+            lost.extend(unread(&told, &sheets.every(), &pale));
+            lost.extend(unread(&told, &sheets.plated(), &marks));
+            let idle = seen.ink.idle;
+            lost.extend(unread(
+                &told,
+                &sheets.hovered,
+                &[("idle text under the pointer", idle, least)],
+            ));
+            lost.extend(unread(
+                &told,
+                &sheets.held,
+                &[("idle text on a held plate", idle, pairs::MARK)],
+            ));
         }
     }
+    assert!(
+        lost.is_empty(),
+        "{} are not read:\n{}",
+        lost.len(),
+        lost.join("\n")
+    );
 }
 
 #[test]
@@ -181,7 +224,9 @@ fn a_plate_parts_from_the_sheet_it_lies_on_over_any_desk() {
                 let sheet = over(glass.chrome, field);
                 let plates = [glass.plate, glass.plate_lit, glass.plate_down];
                 let [hover, chosen, pressed] = plates.map(|plate| ratio(over(plate, sheet), sheet));
-                let is_told = hover >= PARTS && chosen > hover && pressed > chosen;
+                let is_seen = hover >= POINTED && chosen >= PARTS && pressed > chosen;
+                let is_quiet = hover < chosen && chosen <= MOST;
+                let is_told = is_seen && is_quiet;
                 if !is_told {
                     let found = format!("{hover:.2} {chosen:.2} {pressed:.2}");
                     lost.push(format!("{} {desk:?}: {found}", look.id));
@@ -202,4 +247,35 @@ fn what_lies_under_a_plate_is_the_sheet_made_solid() {
         over(glass.plate, solid)
     );
     assert_eq!(glass.beneath(glass.plate, Material::Chrome).a, 1.0);
+}
+
+#[test]
+fn the_inks_keep_their_order_on_glass() {
+    let read = |ink: &Ink, page: Hsla| {
+        let scale = [
+            ink.text,
+            ink.soft,
+            ink.quiet,
+            ink.idle,
+            ink.at_rest,
+            ink.off,
+        ];
+        scale.map(|ink| ratio(ink, page))
+    };
+    for look in ready() {
+        let page = look.ground.page;
+        let before = read(&look.ink, page);
+        for desk in desks() {
+            let after = read(&seen(look, desk).ink, page);
+            for at in 1..before.len() {
+                let was_in_order = before[at - 1] >= before[at];
+                let is_in_order = after[at - 1] >= after[at];
+                assert!(
+                    !was_in_order || is_in_order,
+                    "{} {desk:?}: {after:?}",
+                    look.id
+                );
+            }
+        }
+    }
 }

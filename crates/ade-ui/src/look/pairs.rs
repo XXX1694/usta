@@ -1,6 +1,7 @@
 use gpui_kit::Hsla;
 
 use super::Look;
+use super::material::Sheets;
 use super::shade::{over, ratio, readable};
 
 pub(crate) const TEXT: f32 = 4.5;
@@ -111,8 +112,17 @@ const PAIRS: [(Ink, Surfaces, f32); 31] = [
     (|look| &mut look.ink.control, at_rest, MARK),
 ];
 
-pub(super) fn lifted(look: &mut Look, sheets: &[Hsla], least: Option<f32>) {
+pub(super) fn lifted(look: &mut Look, sheets: &Sheets, least: Option<f32>) {
     let text = least.unwrap_or(TEXT).max(least_of_text(look));
+    let page = look.ground.page;
+    let scale: [Ink; 5] = [
+        |look| &mut look.ink.off,
+        |look| &mut look.ink.at_rest,
+        |look| &mut look.ink.idle,
+        |look| &mut look.ink.quiet,
+        |look| &mut look.ink.soft,
+    ];
+    let as_read = scale.map(|ink| ratio(*ink(look), page));
     let word: Ink = match look.is_dark {
         true => |look| &mut look.state.waits,
         false => |look| &mut look.state.waits_pressed,
@@ -120,15 +130,40 @@ pub(super) fn lifted(look: &mut Look, sheets: &[Hsla], least: Option<f32>) {
     let said = PAIRS.into_iter().chain([(word, all as Surfaces, TEXT)]);
     for (ink, surfaces, least) in said {
         let least = if least == TEXT { text } else { least };
-        let places = surfaces(look, sheets);
+        let places = surfaces(look, &sheets.plain);
         let ink = ink(look);
         *ink = readable(*ink, &places, least).unwrap_or(*ink);
     }
-    let page = look.ground.page;
-    let pale: [Ink; 2] = [|look| &mut look.ink.at_rest, |look| &mut look.ink.off];
-    for ink in pale {
+    let (plated, every) = (sheets.plated(), sheets.every());
+    let on_plates: [(Ink, &[Hsla], f32); 12] = [
+        (|look| &mut look.ink.text, &plated, text),
+        (|look| &mut look.ink.soft, &plated, text),
+        (|look| &mut look.ink.quiet, &plated, text),
+        (|look| &mut look.ink.idle, &sheets.hovered, text),
+        (|look| &mut look.ink.idle, &sheets.held, MARK),
+        (|look| &mut look.accent.agent, &plated, MARK),
+        (|look| &mut look.accent.mark, &plated, MARK),
+        (|look| &mut look.state.waits, &plated, MARK),
+        (|look| &mut look.state.waits_pressed, &plated, MARK),
+        (|look| &mut look.state.failed, &plated, MARK),
+        (|look| &mut look.state.passed, &plated, MARK),
+        (|look| &mut look.ink.control, &plated, MARK),
+    ];
+    for (ink, places, least) in on_plates {
         let ink = ink(look);
-        *ink = readable(*ink, sheets, ratio(*ink, page)).unwrap_or(*ink);
+        *ink = readable(*ink, places, least).unwrap_or(*ink);
+    }
+    for pale in &scale[..2] {
+        let ink = pale(look);
+        *ink = readable(*ink, &every, ratio(*ink, page)).unwrap_or(*ink);
+    }
+    for at in 1..scale.len() {
+        let paler = *scale[at - 1](look);
+        let ink = scale[at](look);
+        let was_paler = as_read[at - 1] <= as_read[at];
+        if was_paler && ratio(paler, page) > ratio(*ink, page) {
+            *ink = paler;
+        }
     }
 }
 
