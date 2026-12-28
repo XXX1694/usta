@@ -48,10 +48,12 @@ pub fn pointed_row(
 ) -> Stateful<Div> {
     let id = id.into();
     let (shown, track) = hover_fill(&id, fill::hover(cx).opacity(toc::HOVERED), window, cx);
+    let pressed = fill::pressed(cx);
     row_frame()
         .id(id)
         .cursor_pointer()
         .bg(if selected { fill::hover(cx) } else { shown })
+        .active(move |row| row.bg(pressed))
         .on_hover(move |on, window, cx| {
             track(on, window, cx);
             pointed(*on, cx);
