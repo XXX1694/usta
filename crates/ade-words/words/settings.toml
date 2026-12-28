@@ -320,25 +320,24 @@ ru = "Убрать"
 en = "Usta's lines leave .claude/settings.local.json, everything of yours stays."
 ru = "Из .claude/settings.local.json уйдут строки Usta, всё ваше останется."
 
-[come_back]
-with = ["n: count"]
-en = { one = "{n} file gets back what it held before Usta, byte for byte.", other = "{n} files get back what they held before Usta, byte for byte." }
-ru = { one = "{n} файл станет таким, каким был до Usta, байт в байт.", few = "{n} файла станут такими, какими были до Usta, байт в байт.", many = "{n} файлов станут такими, какими были до Usta, байт в байт." }
-
-[go]
-with = ["n: count"]
-en = { one = "{n} file goes: it held nothing else.", other = "{n} files go: they held nothing else." }
-ru = { one = "{n} файл удалится: в нём больше ничего не было.", few = "{n} файла удалятся: в них больше ничего не было.", many = "{n} файлов удалятся: в них больше ничего не было." }
-
 [written_anew]
 with = ["n: count"]
-en = { one = "{n} file keeps what is yours and is written anew.", other = "{n} files keep what is yours and are written anew." }
-ru = { one = "{n} файл сохранит всё ваше и будет записан заново.", few = "{n} файла сохранят всё ваше и будут записаны заново.", many = "{n} файлов сохранят всё ваше и будут записаны заново." }
+en = { one = "{n} file is written anew: what it holds stays, its layout does not.", other = "{n} files are written anew: what they hold stays, their layout does not." }
+ru = { one = "{n} файл будет записан заново: содержимое останется, оформление нет.", few = "{n} файла будут записаны заново: содержимое останется, оформление нет.", many = "{n} файлов будут записаны заново: содержимое останется, оформление нет." }
 
-[stay_unread]
+[stay_as_they_are]
 with = ["n: count"]
-en = { one = "{n} file cannot be read and stays as it is.", other = "{n} files cannot be read and stay as they are." }
-ru = { one = "{n} файл не читается и останется как есть.", few = "{n} файла не читаются и останутся как есть.", many = "{n} файлов не читаются и останутся как есть." }
+en = { one = "{n} file cannot be changed and stays as it is.", other = "{n} files cannot be changed and stay as they are." }
+ru = { one = "{n} файл нельзя изменить, он останется как есть.", few = "{n} файла нельзя изменить, они останутся как есть.", many = "{n} файлов нельзя изменить, они останутся как есть." }
+
+[line_stays]
+with = ["n: count"]
+en = { one = "In {n} project the line for this file stays in .git/info/exclude.", other = "In {n} projects the line for this file stays in .git/info/exclude." }
+ru = { one = "В {n} проекте строка об этом файле останется в .git/info/exclude.", few = "В {n} проектах строка об этом файле останется в .git/info/exclude.", many = "В {n} проектах строка об этом файле останется в .git/info/exclude." }
+
+[nothing_to_take_out]
+en = "No project holds a line of Usta"
+ru = "Строк Usta нет ни в одном проекте"
 
 [lines_come_again]
 en = "Usta writes its lines again when Claude Code is started there."

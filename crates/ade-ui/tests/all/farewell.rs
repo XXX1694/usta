@@ -3,7 +3,7 @@ use std::fs;
 use ade_bridge::Health;
 use ade_project::settings_file;
 use ade_ui::cockpit::Farewell;
-use ade_ui::{ids, projects};
+use ade_ui::{ids, projects, toasts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext, px, size};
 
@@ -13,6 +13,7 @@ use crate::support::stand::{asked, stand};
 
 const THEIRS: &str = "{ \"model\": \"opus\",\n\t\"env\": {\"B\": \"2\", \"A\": \"1\"} }";
 const BROKEN: &str = "{ \"hooks\": [ oops";
+const FROM_AN_EARLIER_USTA: &str = "# mine\n.claude/settings.local.json\n";
 
 fn asked_with(cx: &mut VisualTestContext) -> String {
     assert!(asked(cx), "a question stands");
@@ -23,11 +24,11 @@ fn asked_with(cx: &mut VisualTestContext) -> String {
 }
 
 #[gpui_kit::test]
-fn the_question_before_usta_leaves_says_what_becomes_of_each_file_and_it_becomes_that(
+fn the_question_before_usta_leaves_says_what_is_not_given_back_whole_and_it_is_so(
     cx: &mut TestAppContext,
 ) {
     let (stand, _shell, cx) = stand(cx);
-    let folders = ["shop", "blog", "wiki", "docs"].map(|name| stand.folder(name));
+    let folders = ["shop", "blog", "wiki", "docs", "site"].map(|name| stand.folder(name));
     let files = folders.each_ref().map(|folder| settings_file(folder));
     for (file, text) in [
         (&files[0], THEIRS),
@@ -37,6 +38,9 @@ fn the_question_before_usta_leaves_says_what_becomes_of_each_file_and_it_becomes
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, text).unwrap();
     }
+    let exclude = folders[4].join(".git/info/exclude");
+    fs::create_dir_all(exclude.parent().unwrap()).unwrap();
+    fs::write(&exclude, FROM_AN_EARLIER_USTA).unwrap();
     let known = folders.each_ref().map(|folder| stand.add(folder, cx));
     let written = fs::read_to_string(&files[2]).unwrap();
     assert!(written.contains("usta-hook"));
@@ -52,10 +56,9 @@ fn the_question_before_usta_leaves_says_what_becomes_of_each_file_and_it_becomes
     assert_eq!(
         asked_with(cx),
         "Usta's lines leave .claude/settings.local.json, everything of yours stays. \
-         1 file gets back what it held before Usta, byte for byte. \
-         1 file goes: it held nothing else. \
-         1 file keeps what is yours and is written anew. \
-         1 file cannot be read and stays as it is. \
+         1 file is written anew: what it holds stays, its layout does not. \
+         1 file cannot be changed and stays as it is. \
+         In 1 project the line for this file stays in .git/info/exclude. \
          Usta writes its lines again when Claude Code is started there."
     );
     click(ids::QUESTION_ANSWER, cx);
@@ -66,9 +69,48 @@ fn the_question_before_usta_leaves_says_what_becomes_of_each_file_and_it_becomes
     assert!(anew.contains("sonnet") && !anew.contains("usta-hook"));
     assert_ne!(anew, THEIRS.replace("opus", "sonnet"));
     assert_eq!(fs::read_to_string(&files[3]).unwrap(), BROKEN);
-    for id in &known[..3] {
-        assert_eq!(stand.health(*id, cx), Some(Health::Missing));
+    assert!(!files[4].exists());
+    assert_eq!(fs::read_to_string(&exclude).unwrap(), FROM_AN_EARLIER_USTA);
+    for id in [known[0], known[1], known[2], known[4]] {
+        assert_eq!(stand.health(id, cx), Some(Health::Missing));
     }
+}
+
+#[gpui_kit::test]
+fn a_leave_that_changes_no_file_still_says_so(cx: &mut TestAppContext) {
+    let (stand, _shell, cx) = stand(cx);
+    let shop = stand.folder("shop");
+    let file = settings_file(&shop);
+    let known = stand.add(&shop, cx);
+    cx.simulate_resize(size(px(1440.), px(2600.)));
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    frame(cx);
+
+    fs::write(&file, BROKEN).unwrap();
+    click(ids::SETTINGS_LEAVE, cx);
+    assert_eq!(
+        asked_with(cx),
+        "Usta's lines leave .claude/settings.local.json, everything of yours stays. \
+         1 file cannot be changed and stays as it is. \
+         Usta writes its lines again when Claude Code is started there."
+    );
+    click(ids::QUESTION_CANCEL, cx);
+    assert_eq!(fs::read_to_string(&file).unwrap(), BROKEN);
+
+    fs::remove_file(&file).unwrap();
+    click(ids::SETTINGS_LEAVE, cx);
+    assert!(!asked(cx), "there is nothing to ask about");
+    let said: Vec<String> = cx.update(|_, cx| {
+        let shown = toasts::shown(cx);
+        shown
+            .iter()
+            .map(|toast| toast.message().to_string())
+            .collect()
+    });
+    assert_eq!(said, ["No project holds a line of Usta"]);
+    assert_eq!(stand.health(known, cx), Some(Health::Missing));
 }
 
 #[gpui_kit::test]
@@ -78,6 +120,9 @@ fn the_question_before_a_project_goes_says_what_becomes_of_its_settings(cx: &mut
     let (kept, made) = (settings_file(&shop), settings_file(&blog));
     fs::create_dir_all(kept.parent().unwrap()).unwrap();
     fs::write(&kept, THEIRS).unwrap();
+    let exclude = blog.join(".git/info/exclude");
+    fs::create_dir_all(exclude.parent().unwrap()).unwrap();
+    fs::write(&exclude, FROM_AN_EARLIER_USTA).unwrap();
     let (shop, blog) = (stand.add(&shop, cx), stand.add(&blog, cx));
     let looked = |project, cx: &mut VisualTestContext| {
         let looked = stand
@@ -96,13 +141,14 @@ fn the_question_before_a_project_goes_says_what_becomes_of_its_settings(cx: &mut
     for (project, said) in [
         (
             shop,
-            "The files on disk stay. Its .claude/settings.local.json gets back what it held \
-             before Usta, byte for byte.",
+            "older copies go now. The files on disk stay, and .claude/settings.local.json \
+             is again as it was before Usta.",
         ),
         (
             blog,
-            "The files on disk stay. Its .claude/settings.local.json goes: it held only \
-             Usta's lines.",
+            "older copies go now. The files on disk stay, only .claude/settings.local.json \
+             goes: it held nothing but Usta's lines. The line for it stays in \
+             .git/info/exclude.",
         ),
     ] {
         cx.update(|window, cx| projects::confirm_removal(&stand.cockpit, project, window, cx));
@@ -114,5 +160,6 @@ fn the_question_before_a_project_goes_says_what_becomes_of_its_settings(cx: &mut
 
     assert_eq!(fs::read_to_string(&kept).unwrap(), THEIRS);
     assert!(!made.parent().unwrap().exists());
+    assert_eq!(fs::read_to_string(&exclude).unwrap(), FROM_AN_EARLIER_USTA);
     assert_eq!(looked(blog, cx), Farewell::default(), "it is known no more");
 }

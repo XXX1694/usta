@@ -336,11 +336,7 @@ pub fn told_before_removal(
         .filter(|session| session.project_id == Some(project))
         .map(|session| terminals.running_in(session.id, cx))
         .sum::<usize>();
-    let note = removal_note(running);
-    match farewell.told_of_one() {
-        Some(settings) => format!("{note} {settings}"),
-        None => note,
-    }
+    format!("{} {}", removal_note(running), farewell.told_of_one())
 }
 
 pub fn confirm_removal(

@@ -9,13 +9,16 @@ use crate::cockpit::{Cockpit, Farewell};
 use crate::dialogs::{Question, Weight, ask};
 use crate::ids;
 use crate::page::{self, Aside, Leaf};
+use crate::toasts::{self, Toast};
 use crate::tokens::press;
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
+const NOTHING: &str = "nothing-to-take-out";
+
 fn leaving_question(farewell: Farewell) -> Question {
     Question {
-        title: say::settings::take_out_of_projects(farewell.files()).into(),
+        title: say::settings::take_out_of_projects(farewell.projects()).into(),
         note: farewell.told().into(),
         answer: say::settings::take_it_out(),
         weight: Weight::Usual,
@@ -25,12 +28,14 @@ fn leaving_question(farewell: Farewell) -> Question {
 fn ask_to_leave(cockpit: Entity<Cockpit>, farewell: Farewell, window: &mut Window, cx: &mut App) {
     let leaves =
         move |cx: &mut App| cockpit.update(cx, |cockpit, cx| cockpit.leave_the_projects(cx));
-    match farewell.files() {
-        0 => leaves(cx),
-        _ => ask(leaving_question(farewell), window, cx, move |_, cx| {
-            leaves(cx)
-        }),
+    if farewell.projects() == 0 {
+        let nothing = Toast::info(say::settings::nothing_to_take_out()).key(NOTHING);
+        toasts::push(nothing, window, cx);
+        return leaves(cx);
     }
+    ask(leaving_question(farewell), window, cx, move |_, cx| {
+        leaves(cx)
+    });
 }
 
 pub(super) fn projects(

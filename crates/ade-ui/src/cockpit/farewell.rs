@@ -15,6 +15,7 @@ pub struct Farewell {
     pub gone: usize,
     pub anew: usize,
     pub unread: usize,
+    pub line: usize,
 }
 
 impl Farewell {
@@ -32,11 +33,13 @@ impl Farewell {
             Some(Does::Changes | Does::Makes) => (0, 0, 1),
             None => (0, 0, 0),
         };
+        let leaves = back + gone + anew > 0;
         Self {
             back,
             gone,
             anew,
             unread: 0,
+            line: usize::from(leaves && steps.keeps_the_line_in_git()),
         }
     }
 
@@ -44,26 +47,33 @@ impl Farewell {
         self.back + self.gone + self.anew
     }
 
+    pub fn projects(self) -> usize {
+        self.files() + self.unread
+    }
+
     pub fn told(self) -> String {
         let said = |count: usize, words: fn(usize) -> String| (count > 0).then(|| words(count));
         let parts = [
             Some(say::settings::leaves().to_owned()),
-            said(self.back, say::settings::come_back),
-            said(self.gone, say::settings::go),
             said(self.anew, say::settings::written_anew),
-            said(self.unread, say::settings::stay_unread),
+            said(self.unread, say::settings::stay_as_they_are),
+            said(self.line, say::settings::line_stays),
             Some(say::settings::lines_come_again().to_owned()),
         ];
         parts.into_iter().flatten().collect::<Vec<_>>().join(" ")
     }
 
-    pub fn told_of_one(self) -> Option<&'static str> {
-        match self {
-            Self { back: 1, .. } => Some(say::projects::settings_come_back()),
-            Self { gone: 1, .. } => Some(say::projects::settings_go()),
-            Self { anew: 1, .. } => Some(say::projects::settings_written_anew()),
-            Self { unread: 1, .. } => Some(say::projects::settings_stay_unread()),
-            _ => None,
+    pub fn told_of_one(self) -> String {
+        let settings = match self {
+            Self { back: 1, .. } => say::projects::settings_come_back(),
+            Self { gone: 1, .. } => say::projects::settings_go(),
+            Self { anew: 1, .. } => say::projects::settings_written_anew(),
+            Self { unread: 1, .. } => say::projects::settings_stay_as_they_are(),
+            _ => say::projects::files_stay(),
+        };
+        match self.line {
+            0 => settings.to_owned(),
+            _ => format!("{settings} {}", say::projects::line_stays()),
         }
     }
 }
@@ -75,6 +85,7 @@ impl Sum for Farewell {
             gone: sum.gone + one.gone,
             anew: sum.anew + one.anew,
             unread: sum.unread + one.unread,
+            line: sum.line + one.line,
         })
     }
 }

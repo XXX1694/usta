@@ -19,8 +19,8 @@ en = "Remove project"
 ru = "Убрать проект"
 
 [its_sessions_and_their]
-en = "Its sessions and their history leave Usta. The copy from before the last update keeps them for up to 30 days, older copies go now. The files on disk stay."
-ru = "Его сессии и их история уйдут из Usta. Копия перед последним обновлением хранит их не дольше 30 дней, старые копии удалятся сразу. Файлы на диске останутся."
+en = "Its sessions and their history leave Usta. The copy from before the last update keeps them for up to 30 days, older copies go now."
+ru = "Его сессии и их история уйдут из Usta. Копия перед последним обновлением хранит их не дольше 30 дней, старые копии удалятся сразу."
 
 [it_is_here]
 en = "It is here"
@@ -42,21 +42,29 @@ ru = "Проект остался как был"
 en = "That folder is already another project here."
 ru = "Эта папка здесь уже другой проект."
 
+[files_stay]
+en = "The files on disk stay."
+ru = "Файлы на диске останутся."
+
 [settings_come_back]
-en = "Its .claude/settings.local.json gets back what it held before Usta, byte for byte."
-ru = "Его .claude/settings.local.json станет таким, каким был до Usta, байт в байт."
+en = "The files on disk stay, and .claude/settings.local.json is again as it was before Usta."
+ru = "Файлы на диске останутся, а .claude/settings.local.json станет таким, каким был до Usta."
 
 [settings_go]
-en = "Its .claude/settings.local.json goes: it held only Usta's lines."
-ru = "Его .claude/settings.local.json удалится: в нём были только строки Usta."
+en = "The files on disk stay, only .claude/settings.local.json goes: it held nothing but Usta's lines."
+ru = "Файлы на диске останутся, удалится только .claude/settings.local.json: в нём были одни строки Usta."
 
 [settings_written_anew]
-en = "Usta's lines leave its .claude/settings.local.json, the rest is written anew."
-ru = "Из его .claude/settings.local.json уйдут строки Usta, остальное будет записано заново."
+en = "The files on disk stay, and .claude/settings.local.json is written anew without Usta's lines."
+ru = "Файлы на диске останутся, а .claude/settings.local.json будет записан заново без строк Usta."
 
-[settings_stay_unread]
-en = "Its .claude/settings.local.json cannot be read and stays as it is."
-ru = "Его .claude/settings.local.json не читается и останется как есть."
+[settings_stay_as_they_are]
+en = "The files on disk stay, also .claude/settings.local.json with Usta's lines: it cannot be changed."
+ru = "Файлы на диске останутся, и .claude/settings.local.json со строками Usta тоже: его нельзя изменить."
+
+[line_stays]
+en = "The line for it stays in .git/info/exclude."
+ru = "Строка о нём останется в .git/info/exclude."
 
 [remove_from_usta]
 with = ["name"]
