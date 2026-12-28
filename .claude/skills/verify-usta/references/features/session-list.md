@@ -5,7 +5,7 @@ The sidebar holds every project with its sessions. Who needs the person stands o
 ## Sub-features
 
 - `list-groups`: `Needs you`, `Working`, then the projects.
-- `list-row`: a row says what its session does and how many steps are left; when the words change, the old ones leave upwards and the new ones come from below.
+- `list-row`: a row says what its session does and how many steps are left; when the words change, what they keep at their beginning stands, the end that changed leaves upwards and only then the new end comes from below.
 - `list-asks`: an answer that ends with a question stands under `Needs you` as `Asks you`, with a quiet amber dot and no sound; after proven work a word of courtesy stays `Ready`.
 - `list-step`: `cmd-1` to `cmd-9`, `ctrl-tab`, `cmd-shift-]` and `cmd-shift-[` go from session to session.
 - `list-pin`: pins a session to the top.
@@ -41,4 +41,4 @@ Steps:
 - The order is held while the pointer moves over the list or `cmd` is down. Move the pointer away before judging it.
 - When a turn ends the tick of a ready session comes over a quarter of a second, from a little smaller, once; a session that was ready when the list was first drawn simply has it. It comes when the proof is there or three seconds after the turn, with the words `Ready`.
 - A row answers the press itself, before the button is let go: `down <x> <y>` on a row, then a picture, shows it on a brighter ground. The fill under the pointer fades over 120 ms and turns back from where it is.
-- The words of a row turn softly only when the ones before stood for 0.4 s; quicker steps and Reduce motion replace them at once. In a film of the driver the turn takes about twelve frames.
+- The words of a row turn softly only when the ones before stood for 0.4 s; quicker steps and Reduce motion replace them at once. In a film of the driver the turn takes about seventeen frames: six for the old end, then eleven for the new one, and never both in one frame.

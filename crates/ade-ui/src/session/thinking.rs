@@ -1,3 +1,4 @@
+use std::ops::Range;
 use std::time::{Duration, Instant};
 
 use ade_core::{AgentKind, AgentStatus, SessionId, TaskSession, TimelineItem, time};
@@ -10,10 +11,10 @@ use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, Window, d
 use super::SessionView;
 use super::sheet::Sheet;
 use crate::berkut::Shown;
-use crate::craft::{clock, shimmer, verb};
+use crate::craft::{clock, shimmer_of, verb};
 use crate::fill;
 use crate::ids;
-use crate::motion::{entering, now, progress, said_anew};
+use crate::motion::{entering, now, part_of, progress, said_anew};
 use crate::pulse::in_time;
 use crate::tokens::{Type, motion, size, space};
 use crate::widgets::{living_mark, still_mark, waiting_mark};
@@ -120,20 +121,24 @@ pub(super) fn thinking_bar(
     }));
     let (quiet, bright) = (theme.muted_foreground, theme.foreground);
     let label = word.clone();
-    let said = said_anew(ids::said_now(PLACE, session.id), word, move |word, _| {
-        let said = div().truncate();
-        if calm {
-            return said.child(word).into_any_element();
-        }
-        in_time(motion::LIGHT, move |at| {
-            let lit = motion::lit(at);
-            said.child(shimmer(word, quiet, bright, lit))
-                .into_any_element()
-        })
-        .into_any_element()
-    })
+    let inks = (quiet, bright);
+    let said = said_anew(
+        ids::said_now(PLACE, session.id),
+        word,
+        move |word, shown, _| {
+            let said = div().truncate();
+            if calm {
+                return said.child(part_of(word, &shown)).into_any_element();
+            }
+            in_time(motion::LIGHT, move |at| {
+                let lit = motion::lit(at);
+                said.child(shimmer_of(word, &shown, inks, lit))
+                    .into_any_element()
+            })
+            .into_any_element()
+        },
+    )
     .on_the_beat()
-    .hugging_its_words()
     .min_w_0();
     let clock = SharedString::from(clock(elapsed));
     let (beside, inline) = sheet.placed(sign_of_life(session, shown, cx));
@@ -156,7 +161,10 @@ pub(super) fn thinking_bar(
             )
         })
         .children(step.map(|step| {
-            let truncated = |step, _| div().truncate().child(step).into_any_element();
+            let truncated = |step, shown: Range<usize>, _| {
+                let step = part_of(step, &shown);
+                div().truncate().child(step).into_any_element()
+            };
             said_anew(ids::said_now(STEP, session.id), step, truncated)
                 .on_the_beat()
                 .flex_1()

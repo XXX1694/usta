@@ -21,7 +21,7 @@ use super::turn::{turned, words as comes};
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::figures::figures;
 use crate::fill;
-use crate::motion::{Words, child, said_anew};
+use crate::motion::{Words, child, part_of, said_anew};
 use crate::signal::{Told, flag};
 use crate::tokens::{Type, home, mix, press, size, space};
 use crate::widgets::inline_icon;
@@ -59,8 +59,8 @@ fn words(
         false => theme.muted_foreground,
     };
     let text = text.map(|text| {
-        let said = said_anew(ids::said_now(PLACE, id), text, |text, words| {
-            let said = div().truncate().child(text.clone());
+        let said = said_anew(ids::said_now(PLACE, id), text, |text, shown, words| {
+            let said = div().truncate().child(part_of(text.clone(), &shown));
             match words {
                 Words::Stand => said.test_text(text).into_any_element(),
                 Words::Leave => said.into_any_element(),

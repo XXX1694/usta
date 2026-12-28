@@ -18,7 +18,7 @@ use super::moves::Plated;
 use crate::figures::figures;
 use crate::format::age;
 use crate::lazy::lazy;
-use crate::motion::{child, said_anew};
+use crate::motion::{child, part_of, said_anew};
 use crate::names::Script;
 use crate::signal::{Sign, Told, mark, spoken};
 use crate::surface::pointed_row;
@@ -91,7 +91,10 @@ fn second_line(row: &Row, look: Look, window: &Window, cx: &App) -> AnyElement {
             said_anew(
                 ids::said_now(PLACE, row.session.id),
                 said.map(SharedString::from).unwrap_or_default(),
-                |said, _| div().truncate().child(said).into_any_element(),
+                |said, shown, _| {
+                    let said = part_of(said, &shown);
+                    div().truncate().child(said).into_any_element()
+                },
             )
             .flex_1()
             .min_w_0(),
