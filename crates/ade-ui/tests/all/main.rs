@@ -67,6 +67,7 @@ mod commits_open;
 mod composer_blocked;
 mod composer_commands;
 mod composer_drafts;
+mod composer_island;
 mod composer_jump;
 mod composer_keys;
 mod composer_queue;

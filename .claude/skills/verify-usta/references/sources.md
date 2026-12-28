@@ -263,10 +263,11 @@ Code: `ade-ui/src/phone`, `ade-ui/src/cockpit/phone.rs`, `ade-bridge/src/phone`,
 
 ## message-box
 
-Code: `ade-ui/src/session/composer.rs`, `ade-ui/src/session/queue`, `ade-ui/src/session/shelf`, `ade-ui/src/session/slash.rs`, `ade-ui/src/session/goal.rs`, `ade-ui/src/carried`, `ade-ui/src/outbox.rs`
+Code: `ade-ui/src/session/composer.rs`, `ade-ui/src/session/island.rs`, `ade-ui/src/session/queue`, `ade-ui/src/session/shelf`, `ade-ui/src/session/slash.rs`, `ade-ui/src/session/goal.rs`, `ade-ui/src/carried`, `ade-ui/src/outbox.rs`
 
 | Sub-feature | Since | Test |
 | - | - | - |
+| `box-island` | 0.13.0 | `ade-ui/tests/all/composer_island.rs::the_composer_is_an_island_of_its_own_as_wide_as_the_chat` |
 | `box-send` | 0.1.0 | `ade-ui/tests/all/shelf.rs::a_message_goes_with_its_files_and_the_shelf_is_empty_again` |
 | `box-queue` | 0.2.0 | `ade-ui/tests/all/composer_keys.rs::a_message_written_while_the_agent_works_waits_in_the_queue` |
 | `box-draft` | 0.2.0 | `ade-ui/tests/all/unsent.rs::a_draft_and_the_queue_come_back_with_their_session` |
@@ -330,6 +331,7 @@ Code: `ade-ui/src/session/cards`, `ade-core/src/wish`, `ade-core/src/plain.rs`, 
 | `card-reply` | 0.2.0 | `ade-ui/tests/all/window_asks.rs::enter_in_the_field_denies_with_what_was_written` |
 | `card-final` | 0.6.0 | `ade-ui/tests/all/cards_wish.rs::what_cannot_be_undone_is_said_and_the_keyboard_stands_on_deny` |
 | `card-question` | 0.1.0 | `ade-ui/tests/all/cards_keys.rs::arrows_walk_the_options_and_tab_leaves_them_as_one_stop` |
+| `card-below` | 0.13.0 | `ade-ui/tests/all/composer_island.rs::an_open_question_stands_on_the_place_of_the_composer` |
 | `card-plan` | 0.6.1 | `ade-ui/tests/all/cards_plan.rs::notes_go_with_the_reply_as_one_text` |
 | `card-helper` | 0.2.0 | `ade-ui/tests/all/cards_told.rs::a_card_says_which_subagent_asks_at_every_width` |
 | `card-meant` | 0.5.1 | `ade-ui/tests/all/cards_meant.rs::a_request_that_has_just_come_is_not_allowed_by_a_click_on_its_way` |

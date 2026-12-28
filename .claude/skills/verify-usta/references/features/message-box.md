@@ -1,9 +1,10 @@
 # Message box
 
-The box under the chat takes words, files, commands and a goal, waits when the agent is not ready, and holds the choice of model, effort and permissions.
+The box under the chat is an island of its own. It takes words, files, commands and a goal, waits when the agent is not ready, and holds the choice of model, effort and permissions.
 
 ## Sub-features
 
+- `box-island`: the box lies on a sheet of its own under the chat, as wide as the chat and a gap below it. Its hairline takes the accent while the keyboard is there. A question of the agent grows out of it (`card-below`). A chat shown beside the code keeps the box at its foot as before.
 - `box-send`: Enter sends. A session that has ended goes on with the message.
 - `box-queue`: a message for a busy agent waits in sight; `cmd-enter` sends it at once.
 - `box-draft`: every session keeps its draft, also after a restart.
