@@ -23,6 +23,7 @@ async fn a_helper_that_says_nothing_is_noticed_on_the_round() {
         checks,
         News::default(),
         Recalls::default(),
+        Neighbours::default(),
         incoming,
     );
     let running = tokio::spawn(async move { engine.run().await });

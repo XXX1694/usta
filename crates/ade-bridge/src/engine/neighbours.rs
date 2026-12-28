@@ -7,11 +7,12 @@ use ade_core::SessionId;
 
 use super::keeper::WayBack;
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub(super) struct Seen {
     is_at_work: AtomicBool,
     is_watched: AtomicBool,
     beginnings: AtomicUsize,
+    calls: AtomicUsize,
     is_busy: AtomicBool,
     done: AtomicU64,
     ways_back: Mutex<Vec<WayBack>>,
@@ -40,7 +41,10 @@ impl Seen {
     }
 
     pub(super) fn is_at_work(&self) -> bool {
-        self.beginnings.load(Ordering::SeqCst) > 0 || self.is_at_work.load(Ordering::SeqCst)
+        let is_about_to = |count: &AtomicUsize| count.load(Ordering::SeqCst) > 0;
+        is_about_to(&self.beginnings)
+            || is_about_to(&self.calls)
+            || self.is_at_work.load(Ordering::SeqCst)
     }
 
     pub(super) fn is_watched(&self) -> bool {
@@ -60,13 +64,28 @@ impl Seen {
     }
 }
 
+#[derive(Debug)]
+pub(crate) struct Calling(Arc<Seen>);
+
+impl Drop for Calling {
+    fn drop(&mut self) {
+        self.0.calls.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+pub(super) struct Called {
+    pub(super) calling: Calling,
+    pub(super) folder: PathBuf,
+    pub(super) own: Vec<WayBack>,
+}
+
 struct House {
     folder: PathBuf,
     seen: Arc<Seen>,
 }
 
 #[derive(Clone, Default)]
-pub(super) struct Neighbours(Arc<Mutex<HashMap<SessionId, House>>>);
+pub(crate) struct Neighbours(Arc<Mutex<HashMap<SessionId, House>>>);
 
 impl Neighbours {
     fn houses(&self) -> MutexGuard<'_, HashMap<SessionId, House>> {
@@ -84,6 +103,33 @@ impl Neighbours {
     pub(super) fn is_at_work(&self, session: SessionId) -> bool {
         let houses = self.houses();
         houses.get(&session).is_some_and(|it| it.seen.is_at_work())
+    }
+
+    pub(super) fn calls(&self, session: SessionId) -> Option<Called> {
+        let houses = self.houses();
+        let house = houses.get(&session)?;
+        house.seen.calls.fetch_add(1, Ordering::SeqCst);
+        let own = house.seen.ways_back().clone().into_iter();
+        Some(Called {
+            calling: Calling(Arc::clone(&house.seen)),
+            folder: house.folder.clone(),
+            own: own.filter(WayBack::is_open).collect(),
+        })
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn stands_on_its_way_back(&self, session: SessionId) {
+        loop {
+            let ways = self
+                .houses()
+                .get(&session)
+                .map(|it| it.seen.ways_back().clone());
+            let open = ways.into_iter().flatten().find(WayBack::is_open);
+            match open {
+                Some(way) => return way.goes().await,
+                None => tokio::time::sleep(std::time::Duration::from_millis(5)).await,
+            }
+        }
     }
 
     pub(super) fn goes_back(&self, session: SessionId, way: WayBack) {
