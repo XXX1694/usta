@@ -47,6 +47,9 @@ const KNOWN_TO_MACOS: &str = "usta-stand-ins/apps";
 const PROGRAM: &str = "Contents/MacOS/Usta";
 const INFO: &str = "Contents/Info.plist";
 const IS_KNOWN: &str = "known";
+const BUILDS: &str = "builds";
+const NOISE: &str = "Contents/Resources/noise";
+const SEAL: &str = "Contents/_CodeSignature/CodeResources";
 
 fn info_of(app: &App<'_>) -> String {
     format!(
@@ -80,26 +83,35 @@ fn built(bundle: &Path, app: &App<'_>) {
     fs::write(bundle.join(INFO), info_of(app)).unwrap();
     fs::write(&program, program_of(app)).unwrap();
     fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
-    fs::write(bundle.join("Contents/Resources/noise"), noise(app.build)).unwrap();
+    fs::write(bundle.join(NOISE), noise(app.build)).unwrap();
     runs("/usr/bin/codesign", &["--force", "--sign", "-"], &[bundle]);
+}
+
+fn is_whole(bundle: &Path, app: &App<'_>) -> bool {
+    let says = |file: &str, wanted: String| {
+        fs::read_to_string(bundle.join(file)).is_ok_and(|said| said == wanted)
+    };
+    let stands = |file: &str| bundle.join(file).is_file();
+    says(INFO, info_of(app)) && says(PROGRAM, program_of(app)) && stands(NOISE) && stands(SEAL)
 }
 
 fn known_to_macos(app: &App<'_>) -> PathBuf {
     let kept = kept_for(&info_of(app), &program_of(app));
     let bundle = kept.join("Usta.app");
-    if kept.join(IS_KNOWN).exists() {
+    let is_known = || kept.join(IS_KNOWN).exists() && is_whole(&bundle, app);
+    if is_known() {
         return bundle;
     }
-    if !bundle.exists() {
-        let mine = format!("{:?}", (std::process::id(), std::thread::current().id()));
-        let new = kept.with_extension(mine.replace(|sign: char| !sign.is_alphanumeric(), ""));
-        built(&new.join("Usta.app"), app);
-        if fs::rename(&new, &kept).is_err() {
-            fs::remove_dir_all(&new).unwrap();
-        }
+    let folder = std::env::temp_dir().join(KNOWN_TO_MACOS);
+    fs::create_dir_all(&folder).unwrap();
+    let one_builds_at_a_time = fs::File::create(folder.join(BUILDS)).unwrap();
+    one_builds_at_a_time.lock().unwrap();
+    if !is_known() {
+        let _ = fs::remove_dir_all(&kept);
+        built(&bundle, app);
+        let _ = Command::new(bundle.join(PROGRAM)).arg("--begins").status();
+        fs::write(kept.join(IS_KNOWN), "").unwrap();
     }
-    let _ = Command::new(bundle.join(PROGRAM)).arg("--begins").status();
-    fs::write(kept.join(IS_KNOWN), "").unwrap();
     bundle
 }
 
