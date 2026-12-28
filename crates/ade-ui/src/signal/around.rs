@@ -37,8 +37,8 @@ impl Around {
             .and_then(Timeline::awaiting_user)
             .is_some_and(waits_in_the_terminal);
         let has_rested = !is_asked && !session.main_agent_works();
-        let turn = timeline.filter(|_| has_rested);
-        let turn = turn.map(|timeline| cockpit.turns().of(session.id, timeline));
+        let turn = has_rested.then(|| cockpit.turns().of(session.id, timeline));
+        let turn = turn.flatten();
         let is_clean = session.diff.files == 0
             && cockpit.git_of(session).is_some()
             && !cockpit.has_new_commits(session);

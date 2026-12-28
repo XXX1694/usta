@@ -69,6 +69,7 @@ mod tests {
                 branch: None,
                 head: None,
                 committed_at: None,
+                elsewhere: ade_git::Elsewhere::default(),
                 upstream: None,
                 ahead: 0,
                 behind: 0,

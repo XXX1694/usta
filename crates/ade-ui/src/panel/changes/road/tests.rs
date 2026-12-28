@@ -25,6 +25,7 @@ fn view(unmerged: u32) -> GitView {
             branch: Some("feature/face-id".to_owned()),
             head: Some(HEAD.to_owned()),
             committed_at: None,
+            elsewhere: ade_git::Elsewhere::default(),
             upstream: None,
             ahead: 0,
             behind: 0,

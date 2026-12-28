@@ -1,11 +1,12 @@
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use ade_core::{EventBus, WindowId};
 use ade_forge::{Door, Doors, Kind, Lack};
 use ade_host::wire::{ToHost, When};
-use ade_host::{Place, run_feeling};
+use ade_host::{Mac, Place, run_feeling};
 use tokio::net::UnixStream;
 use tokio::task::JoinHandle;
 
@@ -27,6 +28,7 @@ pub struct House {
     pub folder: tempfile::TempDir,
     pub place: Place,
     pub bus: EventBus,
+    pub room: Arc<AtomicU64>,
     host: JoinHandle<std::io::Result<()>>,
 }
 
@@ -58,10 +60,15 @@ impl House {
         let bus = EventBus::new(64);
         let (own, heard) = (place.clone(), bus.clone());
         let lost = folder.path().join("no-network");
-        let feels = Arc::new(move || !lost.exists());
-        let host = tokio::spawn(async move {
-            run_feeling(&own, None, heard, PATIENCE, || {}, feels, doors).await
-        });
+        let room = Arc::new(AtomicU64::new(u64::MAX));
+        let free = Arc::clone(&room);
+        let mac = Mac {
+            feels: Arc::new(move || !lost.exists()),
+            doors,
+            room: Arc::new(move |_| Some(free.load(Ordering::SeqCst))),
+        };
+        let host =
+            tokio::spawn(async move { run_feeling(&own, None, heard, PATIENCE, || {}, mac).await });
         while UnixStream::connect(&place.socket).await.is_err() {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
@@ -69,6 +76,7 @@ impl House {
             folder,
             place,
             bus,
+            room,
             host,
         }
     }

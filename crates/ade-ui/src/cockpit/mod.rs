@@ -40,6 +40,7 @@ mod kit;
 mod knowledge;
 mod known;
 mod lacks;
+mod last_turns;
 mod left_open;
 mod link;
 mod manage;
@@ -219,6 +220,7 @@ pub struct Cockpit {
     turns: Turns,
     lines: Lines,
     worklines: worklines::Worklines,
+    last_turns: last_turns::LastTurns,
     of_requests: of_request::OfRequests,
     resync: history::Resync,
     search: spoken::Search,
@@ -320,6 +322,7 @@ impl Cockpit {
             turns: Turns::default(),
             lines: Lines::default(),
             worklines: worklines::Worklines::default(),
+            last_turns: last_turns::LastTurns::default(),
             of_requests: of_request::OfRequests::default(),
             resync: history::Resync::default(),
             search: spoken::Search::default(),

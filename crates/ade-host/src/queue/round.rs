@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use ade_core::{
     AgentStatus, Cause, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask,
@@ -181,7 +182,8 @@ impl Drive {
         }
         let worktrees = outfit.worktrees.clone();
         let (busy, copies) = (self.busy(), self.copies());
-        let free = spawn_blocking(move || ade_core::disk::free_space(&worktrees)).await;
+        let room = Arc::clone(&self.grounds.room);
+        let free = spawn_blocking(move || room(&worktrees)).await;
         let free = free.ok().flatten();
         for id in waiting {
             let Some(task) = self.task(id).cloned() else {

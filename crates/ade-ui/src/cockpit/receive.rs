@@ -69,7 +69,12 @@ impl Cockpit {
         self.follow_small_jobs(&changes, cx);
         if lagged {
             self.worklines.is_read_anew();
+            self.reads_the_last_turns_anew();
             self.resync(cx);
+        }
+        match lagged {
+            true => self.reads_the_last_turns(cx),
+            false => self.follows_the_last_turns(&changes, cx),
         }
         if !batch.is_empty() {
             self.follow_earlier(cx);
