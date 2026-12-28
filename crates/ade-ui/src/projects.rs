@@ -11,7 +11,7 @@ use ade_words as say;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Entity, PathPromptOptions, Task, Window};
 
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Cockpit, Farewell};
 use crate::demo;
 use crate::dialogs::{Question, Weight, ask, ask_with_another_way};
 use crate::fault::{Fault, Goes, Mend, Stranger, about_concern, about_place, ask_to_trust};
@@ -321,20 +321,13 @@ fn refuse(cockpit: &Entity<Cockpit>, fault: Fault, then: Then, window: &mut Wind
     }
 }
 
-pub fn confirm_removal(
+pub fn told_before_removal(
     cockpit: &Entity<Cockpit>,
     project: ProjectId,
-    window: &mut Window,
-    cx: &mut App,
-) {
+    farewell: Farewell,
+    cx: &App,
+) -> String {
     let view = cockpit.read(cx);
-    let Some(name) = view
-        .state()
-        .project(project)
-        .map(|project| project.name.clone())
-    else {
-        return;
-    };
     let terminals = view.terminals().read(cx);
     let running = view
         .state()
@@ -343,14 +336,35 @@ pub fn confirm_removal(
         .filter(|session| session.project_id == Some(project))
         .map(|session| terminals.running_in(session.id, cx))
         .sum::<usize>();
-    let question = Question {
-        title: say::projects::remove_from_usta(name).into(),
-        note: removal_note(running).into(),
-        answer: say::projects::remove_project(),
-        weight: Weight::Destructive,
-    };
+    format!("{} {}", removal_note(running), farewell.told_of_one())
+}
+
+pub fn confirm_removal(
+    cockpit: &Entity<Cockpit>,
+    project: ProjectId,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let looked = cockpit.read(cx).what_removing_does(project, cx);
     let cockpit = cockpit.clone();
-    ask(question, window, cx, move |_, cx| {
-        cockpit.update(cx, |cockpit, cx| cockpit.remove_project(project, cx));
+    let asks = window.spawn(cx, async move |cx| {
+        let farewell = looked.await;
+        cx.update(|window, cx| {
+            let known = cockpit.read(cx).state().project(project);
+            let Some(name) = known.map(|project| project.name.clone()) else {
+                return;
+            };
+            let question = Question {
+                title: say::projects::remove_from_usta(name).into(),
+                note: told_before_removal(&cockpit, project, farewell, cx).into(),
+                answer: say::projects::remove_project(),
+                weight: Weight::Destructive,
+            };
+            ask(question, window, cx, move |_, cx| {
+                cockpit.update(cx, |cockpit, cx| cockpit.remove_project(project, cx));
+            });
+        })
+        .ok();
     });
+    asks.detach();
 }

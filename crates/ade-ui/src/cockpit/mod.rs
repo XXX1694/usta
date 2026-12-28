@@ -119,6 +119,7 @@ pub use commits::ReadCommit;
 pub use decisions::Kept as KeptDecision;
 pub use devices::surface_of;
 pub use docker::{AsksDocker, FindsDocker};
+pub use farewell::Farewell;
 pub(crate) use files::is_a_file_near;
 pub use files::{EditFile, FileMoved, ShowFile, ToTheChat};
 pub use forge::{CheckLog, Drafted, Drafting, Heard, PrDeed, Refusal, TakenIssue};
