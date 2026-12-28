@@ -111,13 +111,6 @@ impl Told {
         }
     }
 
-    pub fn card(self) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
-        move |window, cx| {
-            let told = self.clone();
-            Tooltip::element(move |_, cx| told.drawn(cx)).build(window, cx)
-        }
-    }
-
     fn drawn(&self, cx: &App) -> impl IntoElement + use<> {
         let quiet = cx.theme().muted_foreground;
         let beneath = h_flex()
