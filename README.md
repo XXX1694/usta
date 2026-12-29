@@ -7,7 +7,7 @@ Anyone may look, without an account. · Смотреть может каждый
 | People · Люди | **0** | **0** | **2** |
 | New · Новые | 0 | 0 | 2 |
 
-2026-12-28, the week from 2026-12-28, the time is UTC. Counted since 2026-12-26. · 2026-12-28, неделя с 2026-12-28, время UTC. Считаем с 2026-12-26.
+2026-12-29, the week from 2026-12-28, the time is UTC. Counted since 2026-12-26. · 2026-12-29, неделя с 2026-12-28, время UTC. Считаем с 2026-12-26.
 
 ## People a day · Людей в день
 
@@ -35,9 +35,9 @@ The hour of the first use in a day, for the last 30 days. · Час, когда 
 
 ## Downloads, together with updates · Скачивания, вместе с обновлениями
 
-28 since 0.9.0, without our own checks: 1. This is not a number of people: an Usta that updates itself downloads too.
+34 since 0.9.0, without our own checks: 1. This is not a number of people: an Usta that updates itself downloads too.
 
-28 с версии 0.9.0, без наших проверок: 1. Это не число людей: Usta, которая обновляет себя, тоже скачивает.
+34 с версии 0.9.0, без наших проверок: 1. Это не число людей: Usta, которая обновляет себя, тоже скачивает.
 
 ![Downloads, together with updates · Скачивания, вместе с обновлениями](images.svg)
 

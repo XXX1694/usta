@@ -1,13 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 78" width="860" height="78" role="img" aria-label="Downloads, together with updates · Скачивания, вместе с обновлениями">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 104" width="860" height="104" role="img" aria-label="Downloads, together with updates · Скачивания, вместе с обновлениями">
 <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#737c87">
-<text x="140.0" y="17.0" text-anchor="end">v0.11.0-beta.38</text>
-<path fill="#12988a" d="M150 7.0H788.0Q792.0 7.0 792.0 11.0V15.0Q792.0 19.0 788.0 19.0H150Z"/>
-<text x="800.0" y="17.0" text-anchor="start">26</text>
-<text x="140.0" y="43.0" text-anchor="end">v0.10.0-beta.37</text>
-<path fill="#12988a" d="M150 33.0H170.7Q174.7 33.0 174.7 37.0V41.0Q174.7 45.0 170.7 45.0H150Z"/>
-<text x="182.7" y="43.0" text-anchor="start">1</text>
-<text x="140.0" y="69.0" text-anchor="end">v0.9.0-beta.36</text>
-<path fill="#12988a" d="M150 59.0H170.7Q174.7 59.0 174.7 63.0V67.0Q174.7 71.0 170.7 71.0H150Z"/>
-<text x="182.7" y="69.0" text-anchor="start">1</text>
+<text x="140.0" y="17.0" text-anchor="end">v0.12.0-beta.39</text>
+<path fill="#12988a" d="M150 7.0H241.1Q245.1 7.0 245.1 11.0V15.0Q245.1 19.0 241.1 19.0H150Z"/>
+<text x="253.1" y="17.0" text-anchor="start">4</text>
+<text x="140.0" y="43.0" text-anchor="end">v0.11.0-beta.38</text>
+<path fill="#12988a" d="M150 33.0H788.0Q792.0 33.0 792.0 37.0V41.0Q792.0 45.0 788.0 45.0H150Z"/>
+<text x="800.0" y="43.0" text-anchor="start">27</text>
+<text x="140.0" y="69.0" text-anchor="end">v0.10.0-beta.37</text>
+<path fill="#12988a" d="M150 59.0H193.6Q197.6 59.0 197.6 63.0V67.0Q197.6 71.0 193.6 71.0H150Z"/>
+<text x="205.6" y="69.0" text-anchor="start">2</text>
+<text x="140.0" y="95.0" text-anchor="end">v0.9.0-beta.36</text>
+<path fill="#12988a" d="M150 85.0H169.8Q173.8 85.0 173.8 89.0V93.0Q173.8 97.0 169.8 97.0H150Z"/>
+<text x="181.8" y="95.0" text-anchor="start">1</text>
 </g>
 </svg>
