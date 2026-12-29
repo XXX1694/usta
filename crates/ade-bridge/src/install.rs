@@ -82,7 +82,7 @@ impl Installer {
     }
 
     pub fn install(&self, root: &Path) -> Result<(), BridgeError> {
-        let _alone = Alone::at(&trees::door_of(root));
+        let _alone = Alone::at(&trees::door_of(root))?;
         self.would_install(root)?.does()
     }
 
@@ -91,7 +91,7 @@ impl Installer {
     }
 
     pub fn remove_but(&self, root: &Path, kept: &[PathBuf]) -> Result<(), BridgeError> {
-        let _alone = Alone::at(&trees::door_of(root));
+        let _alone = Alone::at(&trees::door_of(root))?;
         self.would_remove_but(root, kept)?.does()
     }
 

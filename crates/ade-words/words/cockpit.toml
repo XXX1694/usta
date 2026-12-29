@@ -23,6 +23,10 @@ with = ["path"]
 en = "Usta could not change {path}. Its lines there do nothing without Usta."
 ru = "Usta не смогла изменить {path}. Её строки там ничего не делают без Usta."
 
+[changes_it_elsewhere]
+en = "Usta is already changing this repository elsewhere. Try again in a moment."
+ru = "Usta уже меняет этот репозиторий в другом месте. Попробуйте ещё раз чуть позже."
+
 [they_do_nothing_without]
 en = "They do nothing without Usta. To remove them, open .claude/settings.local.json."
 ru = "Без Usta они ничего не делают. Чтобы убрать их, откройте .claude/settings.local.json."

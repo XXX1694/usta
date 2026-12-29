@@ -1,18 +1,23 @@
 use std::fmt;
-use std::fs::{self, File};
+use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use ade_core::time;
 use ade_project::safe::{private_folder, replace_as};
+use chrono::TimeDelta;
 use serde::{Deserialize, Serialize};
 
+use crate::error::BridgeError;
 use crate::forwarder::Forwarder;
 
 const FOLDER: &str = "before";
 const ONLY_THE_PERSON: u32 = 0o600;
 const KEPT_WITHOUT_ITS_FOLDER: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+const LONGEST_AT_THE_DOOR: TimeDelta = TimeDelta::seconds(10);
+const KNOCKS_AGAIN: Duration = Duration::from_millis(10);
 
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 const FNV_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
@@ -59,13 +64,32 @@ pub(super) struct Alone {
 }
 
 impl Alone {
-    pub fn at(door: &Path) -> Self {
-        let among = File::open(door).and_then(|door| door.lock().map(|()| door));
-        let among = among.ok();
+    pub fn at(door: &Path) -> Result<Self, BridgeError> {
+        let among = match File::open(door) {
+            Ok(among) => is_let_in(among, door)?,
+            Err(_) => None,
+        };
         let here = || ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
-        Self {
+        Ok(Self {
             _here: among.is_none().then(here),
             _among: among,
+        })
+    }
+}
+
+fn is_let_in(among: File, door: &Path) -> Result<Option<File>, BridgeError> {
+    let came = time::now();
+    loop {
+        match among.try_lock() {
+            Ok(()) => return Ok(Some(among)),
+            Err(TryLockError::Error(_)) => return Ok(None),
+            Err(TryLockError::WouldBlock) if time::now() - came < LONGEST_AT_THE_DOOR => {
+                std::thread::sleep(KNOCKS_AGAIN);
+            }
+            Err(TryLockError::WouldBlock) => {
+                let door = door.to_path_buf();
+                return Err(BridgeError::Held { door });
+            }
         }
     }
 }
