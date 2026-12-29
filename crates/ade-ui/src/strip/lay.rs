@@ -72,27 +72,28 @@ impl Lay {
 
     fn named(mut left: Pixels, sizes: Sizes, wishes: &[Wish], chosen: Option<usize>) -> Self {
         let mut names: Vec<Option<Pixels>> = vec![None; wishes.len()];
-        let give = |at: usize, left: &mut Pixels, names: &mut Vec<Option<Pixels>>| {
-            let whole = sizes.named(&wishes[at]);
-            let given = match (whole <= *left, *left >= sizes.least_named()) {
-                (true, _) => whole,
-                (false, true) => *left,
-                (false, false) => return false,
+        let give =
+            |(at, cut): (usize, bool), left: &mut Pixels, names: &mut Vec<Option<Pixels>>| {
+                let whole = sizes.named(&wishes[at]);
+                let given = match (whole <= *left, cut && *left >= sizes.least_named()) {
+                    (true, _) => whole,
+                    (false, true) => *left,
+                    (false, false) => return false,
+                };
+                names[at] = Some(given - sizes.before_a_name);
+                *left -= given;
+                given == whole
             };
-            names[at] = Some(given - sizes.before_a_name);
-            *left -= given;
-            given == whole
-        };
         let open = chosen.filter(|open| *open < wishes.len());
         if let Some(open) = open {
-            give(open, &mut left, &mut names);
+            give((open, true), &mut left, &mut names);
         }
         let others: Vec<usize> = (0..wishes.len()).filter(|at| Some(*at) != open).collect();
         let wants: Vec<Pixels> = others.iter().map(|at| sizes.named(&wishes[*at])).collect();
         match level(&wants, left) {
             Some(shared) if shared < sizes.least_named() => {
                 for at in others {
-                    if !give(at, &mut left, &mut names) {
+                    if !give((at, false), &mut left, &mut names) {
                         break;
                     }
                 }
@@ -211,11 +212,11 @@ mod tests {
             "then the first ones"
         );
         let part = lay(bare + 106. * 2. + 60., &six, Some(4));
-        assert_eq!(
-            widths(&part),
-            [100., 54., 0., 0., 100., 0.],
-            "one may be cut, to no less than 44"
-        );
+        let whole_or_none = [100., 0., 0., 0., 100., 0.];
+        assert_eq!(widths(&part), whole_or_none, "no stub beside whole names");
+        let cut = lay(bare + 60., &six, Some(4));
+        let only_the_open = [0., 0., 0., 0., 54., 0.];
+        assert_eq!(widths(&cut), only_the_open, "the open one alone may be cut");
         let none = lay(bare + 20., &six, None);
         assert_eq!(widths(&none), [0.; 6], "no name of three letters");
         assert_eq!((none.shown.len(), none.more), (6, 0));
