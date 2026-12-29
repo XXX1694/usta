@@ -10,7 +10,6 @@ const MOST_NAMES: usize = 5;
 const NEARLY_SPENT: Range<u8> = NEARLY..100;
 const NEARLY: u8 = Limits::NEARLY;
 
-
 fn names(agents: &Agents) -> Vec<String> {
     let waiting = agents.waiting.iter().map(say::bar::one_waits);
     let working = agents.working.iter().map(say::bar::one_works);

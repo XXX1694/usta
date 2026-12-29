@@ -138,8 +138,8 @@ impl Sidebar {
         let pressed = &event.keystroke;
         let held = pressed.modifiers;
         let is_a_tab = pressed.key == "tab" && !(held.platform || held.control || held.alt);
-        let is_inside = self.cockpit.read(cx).projects_open()
-            && self.around.contains_focused(window, cx);
+        let is_inside =
+            self.cockpit.read(cx).projects_open() && self.around.contains_focused(window, cx);
         if !is_a_tab || !is_inside {
             return false;
         }

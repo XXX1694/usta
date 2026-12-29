@@ -90,7 +90,9 @@ fn beside_home_the_island_offers_only_what_needs_no_session(cx: &mut TestAppCont
         "a session that was open before adds nothing here: {offered:?}"
     );
     for tab in offered {
-        cx.update(|window, cx| cockpit.update(cx, |cockpit, cx| cockpit.pick_panel(tab, window, cx)));
+        cx.update(|window, cx| {
+            cockpit.update(cx, |cockpit, cx| cockpit.pick_panel(tab, window, cx))
+        });
         settle(cx);
         assert!(
             bounds(cx, ids::ISLAND_PANEL).is_some(),

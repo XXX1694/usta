@@ -188,8 +188,14 @@ mod tests {
         let got = widths(&shared);
         assert_eq!(got[3], 60., "a short name takes what it needs");
         assert_eq!(got[5], 70.);
-        assert!(got[2] > 87. && got[2] < 120., "the long ones share: {got:?}");
-        assert!((got.iter().sum::<f32>() - 480.).abs() < 0.5, "nothing is left over: {got:?}");
+        assert!(
+            got[2] > 87. && got[2] < 120.,
+            "the long ones share: {got:?}"
+        );
+        assert!(
+            (got.iter().sum::<f32>() - 480.).abs() < 0.5,
+            "nothing is left over: {got:?}"
+        );
     }
 
     #[test]
@@ -199,9 +205,17 @@ mod tests {
         let tight = lay(bare + 110., &six, Some(4));
         assert_eq!(widths(&tight), [0., 0., 0., 0., 100., 0.], "the open one");
         let more = lay(bare + 106. * 3. + 20., &six, Some(4));
-        assert_eq!(widths(&more), [100., 100., 0., 0., 100., 0.], "then the first ones");
+        assert_eq!(
+            widths(&more),
+            [100., 100., 0., 0., 100., 0.],
+            "then the first ones"
+        );
         let part = lay(bare + 106. * 2. + 60., &six, Some(4));
-        assert_eq!(widths(&part), [100., 54., 0., 0., 100., 0.], "one may be cut, to no less than 44");
+        assert_eq!(
+            widths(&part),
+            [100., 54., 0., 0., 100., 0.],
+            "one may be cut, to no less than 44"
+        );
         let none = lay(bare + 20., &six, None);
         assert_eq!(widths(&none), [0.; 6], "no name of three letters");
         assert_eq!((none.shown.len(), none.more), (6, 0));
@@ -220,7 +234,11 @@ mod tests {
         assert_eq!((nobody.shown.clone(), nobody.more), (vec![0, 1, 2, 3], 8));
         assert_eq!(widths(&nobody), [0.; 12]);
         let tiny = lay(120., &twelve, Some(9));
-        assert_eq!(tiny.shown, vec![0, 9], "without room for its name it is a sign");
+        assert_eq!(
+            tiny.shown,
+            vec![0, 9],
+            "without room for its name it is a sign"
+        );
         assert_eq!(widths(&tiny)[9], 0.);
         let marked = |is_marked| Wish {
             is_marked,

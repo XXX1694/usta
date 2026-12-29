@@ -254,7 +254,10 @@ impl Strip {
         let told = match waiting {
             0 => say::home::more(hidden.len()),
             waiting => {
-                let (more, need) = (say::home::more(hidden.len()), say::window::need_you(waiting));
+                let (more, need) = (
+                    say::home::more(hidden.len()),
+                    say::window::need_you(waiting),
+                );
                 format!("{more}, {need}")
             }
         };
@@ -282,12 +285,11 @@ impl Strip {
                             .child(signal::sign(agent, sign, false, cx))
                             .test_support()
                     });
-                    menu.item(
-                        row.accessibility_label(spoken(session, line))
-                            .on_click(move |_, _, cx| {
-                                cockpit.update(cx, |cockpit, cx| cockpit.reach_session(id, cx));
-                            }),
-                    )
+                    menu.item(row.accessibility_label(spoken(session, line)).on_click(
+                        move |_, _, cx| {
+                            cockpit.update(cx, |cockpit, cx| cockpit.reach_session(id, cx));
+                        },
+                    ))
                 })
             });
         let waits = (waiting > 0).then(|| {
