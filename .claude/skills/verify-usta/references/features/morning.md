@@ -13,7 +13,7 @@ Home tells what the queue did: a ladder of bars on one scale from the evening to
 
 ## How to get to it (user POV)
 
-- Open Usta after the queue has worked. The ladder stands on Home under the sentence.
+- Open Usta after the queue has worked. The ladder stands on Home above the lanes, as wide as they are together.
 
 ## Driving it with the driver
 

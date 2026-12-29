@@ -12,7 +12,7 @@ Two sessions that change the same lines are told on Home before the merge, with 
 
 ## How to get to it (user POV)
 
-- The line stands on Home. The sign stands beside the file in Changes.
+- The line stands on Home in the lane `Needs you`, on as many lines as it needs to name both sessions whole. The sign stands beside the file in Changes.
 
 ## Driving it with the driver
 

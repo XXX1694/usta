@@ -42,7 +42,7 @@ impl Shell {
         lies: Lies,
         moving: &[Moving; 2],
         (fit, reads, widest): (Fit, bool, Pixels),
-        center: impl IntoElement,
+        (center, is_bare): (impl IntoElement, bool),
         cx: &Context<Self>,
     ) -> Div {
         let [aside, beside] = moving;
@@ -65,7 +65,7 @@ impl Shell {
             .child(resizable_panel().child(Slides::between(
                 ids::ISLAND_CENTRE,
                 moving,
-                (lies.middle, Material::Pane),
+                (lies.middle, (!is_bare).then_some(Material::Pane)),
                 center,
                 cx,
             )))

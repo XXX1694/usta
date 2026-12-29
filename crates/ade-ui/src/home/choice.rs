@@ -75,8 +75,7 @@ impl Asker<'_> {
             .role(Role::Group)
             .aria_label(SharedString::from(question.to_owned()))
             .relative()
-            .ml(-space::S3)
-            .pt(space::S4)
+            .pt(space::S3)
             .gap(space::S0_5)
             .opacity(not_yet(ready))
             .child(watched(rest))
@@ -142,14 +141,14 @@ pub(super) fn option(label: &str, index: usize, chosen: Option<bool>, cx: &App) 
             true => insets_of_what_waits(cx).hover,
             false => insets_of_what_waits(cx).rest,
         })
-        .type_prose()
+        .type_body()
         .child(
             div()
                 .flex_1()
                 .min_w_0()
                 .child(SharedString::from(label.to_owned())),
         )
-        .child(h_flex().flex_none().h(size::PROSE_LINE).map(|end| {
+        .child(h_flex().flex_none().h(size::BODY_LINE).map(|end| {
             match is_chosen {
                 true => end.child(row_icon(IconName::Check).text_color(theme.foreground)),
                 false => end

@@ -130,6 +130,7 @@ pub(super) struct Frame {
     pub(super) chat_is_aside: bool,
     pub(super) hidden_before_the_code: Option<bool>,
     pub(super) panel_is_the_persons: bool,
+    pub(super) overview: Option<bool>,
 }
 
 impl Cockpit {
@@ -261,11 +262,26 @@ impl Cockpit {
         if self.leave_commit(cx) {
             return;
         }
+        if self.view == CenterView::Home {
+            self.toggle_overview(cx);
+            return;
+        }
         if self.panel_in_view() {
             self.hide_panel(cx);
         } else {
             self.reveal_panel(cx);
         }
+        cx.notify();
+    }
+
+    pub fn overview_wish(&self) -> Option<bool> {
+        self.frame.overview
+    }
+
+    fn toggle_overview(&mut self, cx: &mut Context<Self>) {
+        let fits = crate::home::overview_fits(self);
+        let stands = self.frame.overview.unwrap_or(fits);
+        self.frame.overview = (stands == fits).then_some(!stands);
         cx.notify();
     }
 

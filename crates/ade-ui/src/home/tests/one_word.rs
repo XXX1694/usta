@@ -56,7 +56,10 @@ fn a_row_the_headline_and_the_sidebar_say_what_the_checks_said(cx: &mut TestAppC
     ]);
     desk.pass(RESTED);
     assert_eq!(desk.row_words(done.id), "Widget timeline|Tests passed");
-    assert_eq!(desk.sentence(), "Nothing needs you. One ready.");
+    assert_eq!(
+        desk.sentence(),
+        "Nothing needs you. Widget timeline is ready."
+    );
 
     a_second_later();
     desk.hears(vec![asked_for(&done, "What is in it?"), read(&done)]);

@@ -9,18 +9,20 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, Entity, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Div, Entity, Pixels, SharedString, TestSupportExt, Window, div};
 
 use super::flow::hanging;
 use super::keys::{Keys, Spot};
 use super::leaf::{Columns, Leaf};
-use super::line::{beside, last_place, line_frame, logo, named, sign, under_the_pointer};
+use super::line::{
+    beside, last_place, line_frame, logo, named, sign, under_the_pointer, with_room,
+};
 use crate::cockpit::{Cockpit, nothing_was_said};
 use crate::fault::sign_in_a_list;
 use crate::fill;
 use crate::format::{age, is_now};
 use crate::motion::{self, Reveal};
-use crate::tokens::{Type, home, size, space};
+use crate::tokens::{Type, island, size, space};
 use crate::widgets::inline_icon;
 use crate::words::Words as _;
 use crate::{ids, new_session, session_menu};
@@ -87,15 +89,9 @@ impl Quiet {
         cx: &mut App,
     ) -> Vec<AnyElement> {
         let lines = self.projects.iter().map(|(project, last)| {
-            project_line(
-                cockpit,
-                keys,
-                self.columns,
-                (project, last.as_ref()),
-                now,
-                window,
-                cx,
-            )
+            let of = (project, last.as_ref());
+            let line = project_line(cockpit, keys, self.columns, of, now, window, cx);
+            with_room(a_line(), line).into_any_element()
         });
         lines.collect()
     }
@@ -120,12 +116,11 @@ impl Quiet {
         let reveal = Reveal::new(&ids::HOME_QUIET.into(), open, since, window, cx);
         let rows = reveal.shown().then(|| {
             let rows = self.rows(cockpit, keys, now, window, cx);
-            let natural = size::ROW_LG * rows.len() as f32;
-            hanging(|body| reveal.clip(body, natural.px()), rows)
+            let natural = a_line() * rows.len() as f32;
+            hanging(|body| reveal.clip(body, natural), rows)
         });
-        let whole = whole
-            .child(self.fold_line(open, keys, window, cx))
-            .children(rows);
+        let fold = self.fold_line(open, keys, window, cx);
+        let whole = whole.child(with_room(a_line(), fold)).children(rows);
         Some(whole.test_support().into_any_element())
     }
 
@@ -157,7 +152,7 @@ impl Quiet {
             .walkable(row, Spot::Projects, told.clone(), press, cx)
             .cursor_pointer()
             .aria_expanded(open)
-            .pl(home::SIGNS)
+            .pl(space::S1)
             .gap(space::S1)
             .type_body()
             .text_color(cx.theme().muted_foreground)
@@ -175,6 +170,10 @@ impl Quiet {
         )
         .child(row)
     }
+}
+
+fn a_line() -> Pixels {
+    size::ROW_LG.px() + island::GAP
 }
 
 fn ended(last: &TaskSession, now: DateTime<Utc>) -> String {

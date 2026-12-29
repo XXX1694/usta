@@ -9,6 +9,7 @@ use super::scale::Part;
 use crate::closed;
 use crate::fill;
 use crate::look::ActiveLook as _;
+use crate::surface::insets_of_what_waits;
 use crate::theme::layout;
 use crate::tokens::{night, size, space};
 use crate::widgets::dot;
@@ -30,7 +31,7 @@ impl Rung {
                 .bottom_0()
                 .left(relative(part.from))
                 .w(relative(part.to - part.from))
-                .bg(fill::inset(cx))
+                .bg(insets_of_what_waits(cx).rest)
                 .into_any_element()
         };
         let now = div()

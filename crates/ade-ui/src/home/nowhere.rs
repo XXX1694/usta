@@ -6,7 +6,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, Pixels, SharedString, TestSupportExt, Window, div};
 
 use super::keys::{Keys, Spot};
-use super::line::{line_frame, sign, under_a_card};
+use super::line::{line_frame, sign};
 use crate::cockpit::Cockpit;
 use crate::tokens::{Type, size, space};
 use crate::widgets::inline_icon;
@@ -16,7 +16,6 @@ use crate::{fill, ids};
 pub(super) struct NowhereLine {
     pub(super) project: ProjectId,
     told: SharedString,
-    pub(super) is_under_a_card: bool,
 }
 
 pub(super) fn lines(cockpit: &Cockpit) -> Vec<NowhereLine> {
@@ -24,14 +23,13 @@ pub(super) fn lines(cockpit: &Cockpit) -> Vec<NowhereLine> {
     let lines = all.map(|(project, name, found)| NowhereLine {
         project,
         told: say::home::sent_nowhere(name, found.commits, found.base).into(),
-        is_under_a_card: false,
     });
     lines.collect()
 }
 
 impl NowhereLine {
     pub(super) fn height(&self) -> Pixels {
-        size::ROW_LG.px() + under_a_card(self.is_under_a_card)
+        size::ROW_LG.px()
     }
 
     pub(super) fn drawn(
@@ -69,9 +67,6 @@ impl NowhereLine {
             .map(|row| keys.stop(spot, row, cx));
         let frame = ids::sent_nowhere_line(project);
         let line = line_frame(frame, size::ROW_LG.px(), keys, spot, window, cx).child(row);
-        div()
-            .pt(under_a_card(self.is_under_a_card))
-            .child(line)
-            .into_any_element()
+        line.into_any_element()
     }
 }
