@@ -7,7 +7,8 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, ScrollHandle, TestSupportExt, Window, div, relative,
+    AnyElement, App, Context, Div, MouseButton, MouseDownEvent, ScrollHandle, TestSupportExt,
+    Window, div, relative,
 };
 
 use super::SessionView;
@@ -118,6 +119,18 @@ impl SessionView {
         asked.map(Asked)
     }
 
+    pub(super) fn leans_into_the_box(
+        &mut self,
+        _: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.leans_in = true;
+        cx.notify();
+        self.composer
+            .update(cx, |composer, cx| composer.focus(window, cx));
+    }
+
     pub(super) fn asked_below_now(&self) -> Option<EventId> {
         self.beside.asked
     }
@@ -198,7 +211,8 @@ impl SessionView {
         let field = sheet
             .row(None, field)
             .flex_none()
-            .when(ends_here, |field| field.pb(space::S2));
+            .when(ends_here, |field| field.pb(space::S2))
+            .on_mouse_down(MouseButton::Left, cx.listener(Self::leans_into_the_box));
         let island = v_flex()
             .id(ids::ISLAND_COMPOSER)
             .relative()

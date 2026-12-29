@@ -160,12 +160,7 @@ pub(super) fn composer(
         .capture_key_up(cx.listener(SessionView::enter_let_go))
         .on_mouse_down(
             MouseButton::Left,
-            cx.listener(|view, _, window, cx| {
-                view.leans_in = true;
-                cx.notify();
-                view.composer
-                    .update(cx, |composer, cx| composer.focus(window, cx));
-            }),
+            cx.listener(SessionView::leans_into_the_box),
         )
         .when(goal_mode, |frame| {
             frame.child(goal_strip(
@@ -286,7 +281,7 @@ pub fn stop_button(cx: &App) -> Button {
 pub fn edge_of(focused: bool, goal: bool, a_card_waits: bool, cx: &App) -> Hsla {
     let theme = cx.theme();
     match (a_card_waits, focused || goal) {
-        (true, _) if focused => theme.foreground,
+        (true, _) if focused => theme.ring,
         (true, _) => theme.border,
         (false, true) => theme.ring,
         (false, false) => theme.input,
