@@ -1,9 +1,14 @@
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{EventId, TaskSession, TimelineItem, TraceEvent};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, App, Context, Div, ScrollHandle, TestSupportExt, Window, div, relative,
+};
 
 use super::SessionView;
 use super::cards;
@@ -13,6 +18,7 @@ use crate::cockpit::Half;
 use crate::field::{self, Zone};
 use crate::ids;
 use crate::look::Material;
+use crate::motion::Edge;
 use crate::surface::{self, Seam};
 use crate::tokens::{island, radius, space};
 
@@ -22,11 +28,26 @@ pub(super) enum Lies {
     InAnIsland,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Part {
+    Answer(usize),
+    Acts,
+}
+
+#[derive(Default)]
+pub(super) struct Sight {
+    pub(super) wanted: Rc<Cell<Option<Part>>>,
+    pub(super) still_grows: Rc<Cell<bool>>,
+    held: Option<Part>,
+}
+
 #[derive(Default)]
 pub(super) struct Beside {
     zones: Vec<Zone>,
     live: bool,
     asked: Option<EventId>,
+    rolls: ScrollHandle,
+    sight: Sight,
 }
 
 pub(super) struct Asked(Arc<TraceEvent>);
@@ -97,6 +118,24 @@ impl SessionView {
         asked.map(Asked)
     }
 
+    pub(super) fn sight_below(&self) -> (&Sight, &ScrollHandle) {
+        (&self.beside.sight, &self.beside.rolls)
+    }
+
+    pub(super) fn bring_into_sight(&self, part: Part) {
+        self.beside.sight.wanted.set(Some(part));
+    }
+
+    fn follows_the_keyboard(&mut self, card: EventId, window: &Window, cx: &App) {
+        let held = self.part_with_the_keyboard(card, window, cx);
+        let moved = std::mem::replace(&mut self.beside.sight.held, held) != held;
+        if let Some(held) = held.filter(|_| moved) {
+            self.bring_into_sight(held);
+        }
+        let grows = Edge::shown(true, self.fresh_since(card, cx), window, cx) != Edge::WHOLE;
+        self.beside.sight.still_grows.set(grows);
+    }
+
     fn question(
         &mut self,
         Asked(asked): &Asked,
@@ -106,8 +145,28 @@ impl SessionView {
     ) -> AnyElement {
         self.hold(&TimelineItem::Question(Arc::clone(asked)), window, cx);
         self.wake_until_ready(asked.id, window, cx);
+        self.follows_the_keyboard(asked.id, window, cx);
         let card = cards::question(self, asked, sheet, cards::Stands::Below, cx);
-        self.opened(asked.id, card, window, cx)
+        let card = self.opened(asked.id, card, window, cx);
+        let rolls = &self.beside.rolls;
+        let asked_here = div()
+            .id(ids::ISLAND_ASKED)
+            .w_full()
+            .flex_shrink_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .track_scroll(rolls)
+            .child(card)
+            .child(self.seen_tall(asked.id, rolls))
+            .test_support();
+        v_flex()
+            .relative()
+            .w_full()
+            .flex_shrink_1()
+            .min_h_0()
+            .child(asked_here)
+            .vertical_scrollbar(rolls)
+            .into_any_element()
     }
 
     pub(super) fn island_of_the_field(
@@ -119,26 +178,33 @@ impl SessionView {
         cx: &mut Context<Self>,
     ) -> Div {
         let question = asked.map(|asked| self.question(asked, sheet, window, cx));
-        let stands = match question {
-            Some(_) => Stands::Under,
-            None => Stands::Alone,
+        let is_asked = question.is_some();
+        let stands = match is_asked {
+            true => Stands::Under,
+            false => Stands::Alone,
         };
         let (field, lit) = composer::composer(self, session, stands, window, cx);
         let side_sheet = self.side_sheet(session, sheet, window, cx);
-        let beneath = match question {
-            Some(_) => surface::beneath_what_waits(ids::WAITING_CARD, radius::PANE, true, cx),
-            None => surface::beneath_a_field(ids::ISLAND_FIELD, lit, cx),
+        let beneath = match is_asked {
+            true => surface::beneath_what_waits(ids::WAITING_CARD, radius::PANE, true, cx),
+            false => surface::beneath_a_field(ids::ISLAND_FIELD, lit, cx),
         };
         let gap = island::gap(window.viewport_size().width);
+        let ends_here = side_sheet.is_none();
+        let field = sheet
+            .row(None, field)
+            .flex_none()
+            .when(ends_here, |field| field.pb(space::S2));
         let island = v_flex()
             .id(ids::ISLAND_COMPOSER)
             .relative()
             .w_full()
-            .pb(space::S2)
+            .when(!ends_here, |island| island.pb(space::S2))
             .gap(space::S1)
+            .when(is_asked, |island| island.flex_shrink_1().min_h_0())
             .child(beneath.test_support())
             .children(question)
-            .child(sheet.row(None, field))
+            .child(field)
             .children(side_sheet)
             .test_support();
         v_flex()
@@ -146,6 +212,9 @@ impl SessionView {
             .w_full()
             .flex_none()
             .pt(gap)
+            .when(is_asked, |island| {
+                island.max_h(relative(island::most_of_what_is_asked()))
+            })
             .child(self.measured_island())
             .child(island)
     }

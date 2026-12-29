@@ -10,6 +10,7 @@ pub const ISLAND_PANEL: &str = "island-panel";
 pub const ISLAND_CHAT: &str = "island-chat";
 pub const ISLAND_COMPOSER: &str = "island-composer";
 pub const ISLAND_FIELD: &str = "island-field";
+pub const ISLAND_ASKED: &str = "island-asked";
 
 pub fn title_waiting_count() -> ElementId {
     ElementId::NamedChild(ElementId::from(TITLE_WAITING).into(), "count".into())

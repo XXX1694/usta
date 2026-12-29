@@ -7,7 +7,7 @@ use ade_core::{AgentStatus, EventId, TimelineItem, enclosed, time};
 use chrono::{DateTime, Utc};
 use gpui_kit::base::MotionReveal;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, Pixels, Window, canvas, div};
+use gpui_kit::{AnyElement, App, Context, Div, Pixels, ScrollHandle, Window, canvas, div};
 
 use super::SessionView;
 use super::items::{Place, Shape, body_of};
@@ -269,6 +269,25 @@ impl SessionView {
             .absolute()
             .inset_0(),
         )
+    }
+
+    pub(super) fn seen_tall(
+        &self,
+        key: EventId,
+        within: &ScrollHandle,
+    ) -> impl IntoElement + use<> {
+        let tall = self.arrivals.tall.clone();
+        let within = within.clone();
+        canvas(
+            move |_, _, _| {
+                if let Some(tall) = tall.borrow_mut().get_mut(&key) {
+                    *tall = (*tall).min(within.bounds().size.height);
+                }
+            },
+            |_, (), _, _| {},
+        )
+        .absolute()
+        .size_0()
     }
 
     fn forget_heights(&self) {

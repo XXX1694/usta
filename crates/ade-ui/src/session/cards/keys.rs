@@ -2,6 +2,7 @@ use ade_core::{EventId, QuestionAnswer, SessionId, TimelineItem, TracePayload, U
 use gpui_kit::{ClickEvent, Context, FocusHandle, KeyDownEvent, Window};
 
 use super::super::SessionView;
+use super::super::island::Part;
 
 fn numbered(key: &str) -> Option<usize> {
     key.parse::<usize>().ok()?.checked_sub(1)
@@ -148,6 +149,7 @@ impl SessionView {
             if event.is_held {
                 return;
             }
+            self.bring_into_sight(Part::Answer(option));
             if many {
                 return self.pick(card, option, None, cx);
             }

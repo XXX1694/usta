@@ -238,6 +238,7 @@ mod project_edits;
 mod projects;
 mod prompt;
 mod question_below;
+mod question_tall;
 mod questions;
 mod queue;
 mod queue_form;
