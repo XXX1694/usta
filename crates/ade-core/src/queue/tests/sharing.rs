@@ -64,6 +64,7 @@ fn a_copy_is_counted_once_for_its_project_while_somebody_holds_it() {
         (unseen.session_id, 1),
         (seen.session_id, 2),
         (awaited.session_id, 3),
+        (shares.session_id, 0),
         (elsewhere.session_id, 0),
     ];
     let slot_of = |task: &QueuedTask| {

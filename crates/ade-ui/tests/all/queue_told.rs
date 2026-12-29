@@ -28,10 +28,14 @@ fn looked_at(holder: &BusEvent) -> BusEvent {
 
 fn holds_a_copy(project: &Project, slot: u8) -> [BusEvent; 2] {
     let draft = QueueDraft::new(project.id, format!("Receipts {slot}"));
-    let mut task = QueuedTask::new(draft, u32::from(slot), time::now());
+    let mut task = QueuedTask::new(draft, u32::from(slot) + 1, time::now());
     let mut session = TaskSession::new("Receipts", "", "/work/harbor_app");
     (session.project_id, session.slot) = (Some(project.id), Some(slot));
-    (task.step, task.session_id) = (QueueStep::Done, Some(session.id));
+    let step = match slot {
+        0 => QueueStep::Done,
+        _ => QueueStep::Asked,
+    };
+    (task.step, task.session_id) = (step, Some(session.id));
     [
         BusEvent::Session(Arc::new(session)),
         BusEvent::QueueTask(Arc::new(task)),
@@ -51,7 +55,7 @@ fn a_task_that_waits_for_a_copy_says_all_of_it_in_the_tooltip_of_its_row(cx: &mu
     let (shell, cx) = open(cx, None);
     let harbor = project("harbor_app");
     let draft = QueueDraft::new(harbor.id, "Trip export with one row per expense");
-    let mut waiting = QueuedTask::new(draft, 90, time::now());
+    let mut waiting = QueuedTask::new(draft, 0, time::now());
     waiting.reason = Some(QueueReason::NoSpace);
     let mut known = vec![BusEvent::Project(Arc::new(harbor.clone()))];
     known.extend((0..MOST_COPIES).flat_map(|slot| holds_a_copy(&harbor, slot)));
