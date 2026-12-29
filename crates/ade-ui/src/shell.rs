@@ -282,7 +282,7 @@ impl Render for Shell {
                 _ => field::beside_text(columns),
             }
         } else {
-            field::beside_page(columns, home::PAGE.px())
+            Vec::new()
         };
         if !in_session || maximized {
             self.halves.are_away();
@@ -347,6 +347,7 @@ impl Render for Shell {
             true => Side::Bottom,
             false => Side::Top,
         };
+        let is_bare = is_at_home && home::lies_on_the_window(self.cockpit.read(cx));
         let page = self.cockpit.read(cx).page_focus().clone();
         let center = v_flex()
             .relative()
@@ -381,7 +382,7 @@ impl Render for Shell {
             .child(desk::ground(window, cx))
             .child(column_head::window_edge())
             .child(hints::follow_the_pointer())
-            .child(self.islands(lies, &moving, (fit, reads, widest), center, cx))
+            .child(self.islands(lies, &moving, (fit, reads, widest), (center, is_bare), cx))
             .children(strip)
             .children(bar)
             .children(release::frame(window, cx))

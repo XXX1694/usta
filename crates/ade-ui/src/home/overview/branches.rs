@@ -1,0 +1,227 @@
+use ade_core::SessionId;
+use ade_words as say;
+use gpui_kit::base::TestTextExt as _;
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, App, Hsla, SharedString, TestSupportExt, canvas, div, point};
+
+use super::super::Entry;
+use crate::cockpit::{Cockpit, HomeKey};
+use crate::commits::{Flowing, flowing, trunk as trunk_line};
+use crate::pill::{Says, pill};
+use crate::signal::{Sign, changed};
+use crate::tokens::{Type, home, space};
+use crate::widgets::{mono, section_label};
+use crate::{fill, ids, session_sign};
+
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Branch {
+    pub(super) session: SessionId,
+    pub(super) name: SharedString,
+    pub(super) changed: Option<SharedString>,
+    pub(super) section: HomeKey,
+    pub(super) sign: Sign,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Trunk {
+    pub(super) project: Option<SharedString>,
+    pub(super) base: Option<SharedString>,
+    pub(super) all: Vec<Branch>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Branches {
+    pub(super) trunks: Vec<Trunk>,
+    pub(super) more: usize,
+}
+
+impl Branches {
+    pub(super) fn of(entries: &[Entry], cockpit: &Cockpit) -> Self {
+        let (mut trunks, mut shown, mut more): (Vec<Trunk>, usize, usize) = (Vec::new(), 0, 0);
+        for entry in entries {
+            let session = &entry.session;
+            let git = cockpit.git_of(session);
+            let base = git.and_then(|git| git.base.clone());
+            let read = git.and_then(|git| git.snapshot.branch.clone());
+            let Some(name) = read.or_else(|| session.branch.clone()) else {
+                continue;
+            };
+            if base.as_deref() == Some(name.as_str()) {
+                continue;
+            }
+            if shown == home::BRANCHES_AT_ONCE {
+                more += 1;
+                continue;
+            }
+            shown += 1;
+            let project = cockpit.state().project_of(session);
+            let project = project.map(|project| SharedString::from(project.name.clone()));
+            let told = changed(session.diff).filter(|_| entry.has_its_change);
+            let branch = Branch {
+                session: session.id,
+                name: name.into(),
+                changed: told.map(SharedString::from),
+                section: entry.section,
+                sign: entry.line.sign,
+            };
+            let base = base.map(SharedString::from);
+            match trunks.iter_mut().find(|trunk| trunk.project == project) {
+                Some(trunk) => {
+                    trunk.base = trunk
+                        .base
+                        .take()
+                        .filter(|known| Some(known) == base.as_ref());
+                    trunk.all.push(branch);
+                }
+                None => trunks.push(Trunk {
+                    project,
+                    base,
+                    all: vec![branch],
+                }),
+            }
+        }
+        Self { trunks, more }
+    }
+
+    fn drawn_lines(trunk: &Trunk, cx: &App) -> impl IntoElement + use<> {
+        let inks = trunk.all.iter().map(|branch| {
+            let works = branch.sign.works();
+            (session_sign::ink_of(branch.session, cx), works)
+        });
+        let inks: Vec<(Hsla, bool)> = inks.collect();
+        let (row, quiet) = (home::BRANCH.px(), fill::idle(cx));
+        let high = row * (inks.len() + 1) as f32;
+        canvas(
+            |_, _, _| {},
+            move |bounds, (), window, _| {
+                let stem = bounds.left() + home::BRANCH_STEM;
+                let dots = bounds.left() + home::BRANCH_LANE - home::BRANCH_STEM;
+                let middle = |at: usize| bounds.top() + row * at as f32 + row / 2.;
+                let foot = middle(inks.len());
+                trunk_line(point(stem, middle(0) + row / 2.), foot, quiet, window);
+                for (at, (ink, works)) in inks.iter().enumerate() {
+                    let branch = Flowing {
+                        dot: point(dots, middle(at)),
+                        trunk: stem,
+                        meets: middle(at) + row / 2.,
+                        ink: *ink,
+                        is_under_way: *works,
+                    };
+                    flowing(&branch, window);
+                }
+            },
+        )
+        .absolute()
+        .top_0()
+        .left_0()
+        .w(home::BRANCH_LANE)
+        .h(high)
+    }
+
+    fn said(branch: &Branch, cx: &App) -> impl IntoElement + use<> {
+        let id = ids::branch_state(branch.session);
+        let (word, says) = match (branch.section, branch.sign) {
+            (HomeKey::NeedsYou, _) => (say::home::waits(), Says::Waits),
+            (_, sign) if sign.works() => (say::labels::working(), Says::Works(branch.session)),
+            (_, Sign::Failed) => (say::labels::failed(), Says::Failed),
+            (_, Sign::Ready) => (say::home::ready(), Says::Passed),
+            _ => (say::home::at_rest(), Says::Rests),
+        };
+        pill(id, word, says, cx)
+    }
+
+    fn row(branch: &Branch, is_wide: bool, cx: &App) -> AnyElement {
+        let name = mono(branch.name.clone(), cx)
+            .flex_1()
+            .min_w_0()
+            .truncate()
+            .text_color(cx.theme().foreground)
+            .test_text(branch.name.clone());
+        let lines = branch.changed.clone().filter(|_| is_wide).map(|told| {
+            div()
+                .flex_none()
+                .type_meta()
+                .tabular()
+                .text_color(fill::idle(cx))
+                .child(told)
+        });
+        h_flex()
+            .id(ids::branch_on_home(branch.session))
+            .w_full()
+            .h(home::BRANCH)
+            .pl(home::BRANCH_LANE)
+            .gap(space::S2)
+            .child(name)
+            .children(lines)
+            .child(Self::said(branch, cx))
+            .test_support()
+            .into_any_element()
+    }
+
+    fn trunk(&self, trunk: &Trunk, is_wide: bool, cx: &App) -> AnyElement {
+        let quiet = cx.theme().muted_foreground;
+        let rows = trunk
+            .all
+            .iter()
+            .map(|branch| Self::row(branch, is_wide, cx));
+        let base = trunk.base.clone().map(|base| mono(base, cx).truncate());
+        let foot = h_flex()
+            .w_full()
+            .h(home::BRANCH)
+            .pl(home::BRANCH_LANE)
+            .text_color(quiet)
+            .children(base);
+        let project = trunk.project.clone().filter(|_| self.trunks.len() > 1);
+        let project = project.map(|project| {
+            div()
+                .type_meta()
+                .text_color(quiet)
+                .child(project.clone())
+                .test_text(project)
+        });
+        let list = v_flex()
+            .relative()
+            .w_full()
+            .child(Self::drawn_lines(trunk, cx))
+            .children(rows)
+            .child(foot);
+        v_flex()
+            .w_full()
+            .children(project)
+            .child(list)
+            .into_any_element()
+    }
+
+    pub(super) fn drawn(&self, is_wide: bool, cx: &App) -> Option<AnyElement> {
+        if self.trunks.is_empty() {
+            return None;
+        }
+        let title = match (self.trunks.as_slice(), self.trunks[0].base.as_ref()) {
+            ([_], Some(base)) => say::home::branches_into(base),
+            _ => say::home::branches().to_owned(),
+        };
+        let trunks = self.trunks.iter();
+        let trunks = trunks.map(|trunk| self.trunk(trunk, is_wide, cx));
+        let more = (self.more > 0).then(|| {
+            let told = SharedString::from(say::home::more(self.more));
+            div()
+                .pl(home::BRANCH_LANE)
+                .type_meta()
+                .text_color(cx.theme().muted_foreground)
+                .child(told.clone())
+                .test_text(told)
+        });
+        Some(
+            v_flex()
+                .id(ids::HOME_BRANCHES)
+                .w_full()
+                .gap(space::S2)
+                .child(section_label(title, cx))
+                .children(trunks)
+                .children(more)
+                .test_support()
+                .into_any_element(),
+        )
+    }
+}

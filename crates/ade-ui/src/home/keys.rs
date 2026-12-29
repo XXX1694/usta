@@ -5,6 +5,7 @@ use gpui_kit::{
     App, Div, Entity, KeyDownEvent, MouseButton, Role, ScrollHandle, SharedString, Stateful, Window,
 };
 
+use super::lanes::Lane;
 use super::sections::Fold;
 use crate::cockpit::Both;
 use crate::focus::{Keyboard as _, Walk};
@@ -40,21 +41,41 @@ struct State {
     scroll: ScrollHandle,
     pointed: Option<Spot>,
     presses: Vec<(Spot, WeakPress)>,
+    lanes: Vec<(Spot, Lane)>,
+}
+
+fn across(lanes: &[(Spot, Lane)], here: Option<Spot>, key: &str) -> Option<Spot> {
+    let (_, lane) = lanes.iter().find(|(spot, _)| Some(*spot) == here)?;
+    let at = Lane::ALL.iter().position(|known| known == lane)?;
+    let first_of = |lane: &Lane| {
+        let in_it = lanes.iter().find(|(_, known)| known == lane);
+        in_it.map(|(spot, _)| *spot)
+    };
+    match key {
+        "right" => Lane::ALL[at + 1..].iter().find_map(first_of),
+        "left" => Lane::ALL[..at].iter().rev().find_map(first_of),
+        _ => None,
+    }
 }
 
 #[derive(Clone)]
 pub(super) struct Keys(Entity<State>);
 
 impl Keys {
-    pub(super) fn of(order: Vec<Spot>, window: &mut Window, cx: &mut App) -> Self {
+    pub(super) fn of(lanes: Vec<(Spot, Lane)>, window: &mut Window, cx: &mut App) -> Self {
         let state = window.use_keyed_state(ids::HOME_KEYS, cx, |_, cx| State {
             walk: Walk::new(cx),
             scroll: ScrollHandle::new(),
             pointed: None,
             presses: Vec::new(),
+            lanes: Vec::new(),
         });
         let held = state.read(cx).walk.holds(window, cx);
-        state.update(cx, |state, _| state.walk.lay(order, None, held));
+        let order = lanes.iter().map(|(spot, _)| *spot).collect();
+        state.update(cx, |state, _| {
+            state.walk.lay(order, None, held);
+            state.lanes = lanes;
+        });
         Self(state)
     }
 
@@ -174,7 +195,15 @@ impl Keys {
             return;
         }
         let moved = self.0.update(cx, |state, cx| {
-            let moved = state.walk.step(&event.keystroke.key);
+            let key = event.keystroke.key.as_str();
+            let aside = across(&state.lanes, state.walk.here(), key);
+            let moved = match aside {
+                Some(spot) => {
+                    state.walk.go(spot);
+                    true
+                }
+                None => state.walk.step(key),
+            };
             if moved {
                 cx.notify();
             }
@@ -183,5 +212,36 @@ impl Keys {
         if moved {
             cx.stop_propagation();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn left_and_right_go_to_the_first_island_of_the_lane_beside() {
+        let (asked, works, ready) = (SessionId::new(), SessionId::new(), SessionId::new());
+        let lanes = vec![
+            (Spot::Session(asked), Lane::Needs),
+            (Spot::Unsaved, Lane::Needs),
+            (Spot::Session(works), Lane::Working),
+            (Spot::Session(ready), Lane::Ready),
+            (Spot::AddTask, Lane::Ready),
+        ];
+        let go = |from: Spot, key: &str| across(&lanes, Some(from), key);
+        assert_eq!(go(Spot::Unsaved, "right"), Some(Spot::Session(works)));
+        assert_eq!(
+            go(Spot::Session(works), "right"),
+            Some(Spot::Session(ready))
+        );
+        assert_eq!(go(Spot::AddTask, "left"), Some(Spot::Session(works)));
+        assert_eq!(go(Spot::Session(works), "left"), Some(Spot::Session(asked)));
+        assert_eq!(go(Spot::Session(asked), "left"), None);
+        assert_eq!(go(Spot::AddTask, "right"), None);
+        assert_eq!(go(Spot::Session(works), "down"), None);
+        let no_work = [lanes[0], lanes[3]];
+        let over = across(&no_work, Some(Spot::Session(asked)), "right");
+        assert_eq!(over, Some(Spot::Session(ready)), "an empty lane is passed");
     }
 }

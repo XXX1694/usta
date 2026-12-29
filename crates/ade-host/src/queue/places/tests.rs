@@ -184,7 +184,7 @@ fn a_new_copy_needs_room() {
     let main = |task: &mut QueuedTask| task.place = TaskPlace::Main;
     assert_eq!(yard.looks(main), Look::Goes);
     yard.free_space = None;
-    yard.copies.insert(yard.shop, MOST_COPIES);
+    yard.copies.insert(yard.shop, usize::from(MOST_COPIES));
     assert_eq!(yard.looks(plain), Look::Waits(QueueReason::NoSpace));
 }
 

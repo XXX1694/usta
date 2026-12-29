@@ -5,7 +5,8 @@ use ade_core::{
 use ade_words::{self as say, Told};
 use chrono::{DateTime, Utc};
 
-use crate::cockpit::Queued;
+use super::copies::{self, Room};
+use crate::cockpit::{CockpitState, Queued};
 use crate::trouble::{comes_at, reset_time, told};
 
 const LONGEST_NAME: usize = 40;
@@ -36,11 +37,16 @@ fn checks_failed(told: &str) -> String {
     }
 }
 
-pub fn reason(task: &QueuedTask, queued: &Queued) -> String {
-    reason_at(task, queued, time::now())
+pub fn reason(task: &QueuedTask, state: &CockpitState) -> String {
+    reason_at(task, state, Room::OfARow, time::now())
 }
 
-fn reason_at(task: &QueuedTask, queued: &Queued, now: DateTime<Utc>) -> String {
+pub fn whole_reason(task: &QueuedTask, state: &CockpitState) -> String {
+    reason_at(task, state, Room::OfATooltip, time::now())
+}
+
+fn reason_at(task: &QueuedTask, state: &CockpitState, room: Room, now: DateTime<Utc>) -> String {
+    let queued = state.queue();
     let Some(why) = &task.reason else {
         return of_the_step(task, queued).to_owned();
     };
@@ -70,7 +76,7 @@ fn reason_at(task: &QueuedTask, queued: &Queued, now: DateTime<Utc>) -> String {
             say::queue::after_your_chat().to_owned()
         }
         QueueReason::NoSpace if task.step == QueueStep::Waiting => {
-            say::queue::no_space_yet().to_owned()
+            copies::awaited(task, state, room)
         }
         QueueReason::BeforeNotGood => {
             let before = task.waits_for().and_then(|id| name_of(id, queued));
@@ -191,10 +197,15 @@ fn goes_on(task: &QueuedTask, now: DateTime<Utc>) -> Option<String> {
 mod tests {
     use std::sync::Arc;
 
-    use ade_core::{Cause, ProjectId, QueueDraft};
+    use ade_core::{BusEvent, Cause, ProjectId, QueueDraft};
     use ade_words::{Tongue, said_in};
 
     use super::*;
+
+    fn knowing<'a>(tasks: impl IntoIterator<Item = &'a QueuedTask>) -> CockpitState {
+        let told = |task: &QueuedTask| BusEvent::QueueTask(Arc::new(task.clone()));
+        CockpitState::after(tasks.into_iter().map(told))
+    }
 
     fn task(text: &str, position: u32) -> QueuedTask {
         QueuedTask::new(
@@ -255,7 +266,7 @@ mod tests {
 
     #[test]
     fn every_reason_has_its_words_in_both_languages() {
-        let queued = Queued::default();
+        let queued = CockpitState::default();
         for step in QueueStep::ALL {
             let mut task = task("Trip export", 1);
             task.step = step;
@@ -286,8 +297,7 @@ mod tests {
         let first = task("Trip export\nwith one row per expense", 0);
         let mut second = task("Cover the exporter with tests", 1);
         second.reason = Some(QueueReason::AfterTask(first.id));
-        let mut queued = Queued::default();
-        queued.takes(Arc::new(first.clone()));
+        let queued = knowing([&first]);
         for (rule, english, russian) in [
             (
                 AfterRule::Good,
@@ -314,8 +324,7 @@ mod tests {
         second.place = TaskPlace::SameCopy(first.id);
         second.reason = Some(QueueReason::FolderBusy);
         let told = |tongue, first: &QueuedTask| {
-            let mut queued = Queued::default();
-            queued.takes(Arc::new(first.clone()));
+            let queued = knowing([first]);
             said_in(tongue, || reason(&second, &queued))
         };
         let english = "when you are done in the chat of the task before it";
@@ -329,15 +338,22 @@ mod tests {
 
     #[test]
     fn only_the_first_that_waits_for_a_place_is_the_next() {
-        let mut queued = Queued::default();
         let mut later = task("Idempotency keys", 0);
         later.after = TaskAfter::Time(time::now() + chrono::TimeDelta::hours(3));
         let (first, second) = (task("Receipts", 1), task("Swims", 2));
-        for one in [&later, &first, &second] {
-            queued.takes(Arc::new(one.clone()));
-        }
+        let queued = knowing([&later, &first, &second]);
         assert_eq!(reason(&first, &queued), "next, when a place is free");
         assert_eq!(reason(&second, &queued), "when a place is free");
+    }
+
+    #[test]
+    fn a_task_that_found_no_copy_says_so_and_not_that_the_disk_is_full() {
+        let mut failed = task("Trip export", 0);
+        (failed.step, failed.reason) = (QueueStep::Failed, Some(QueueReason::NoSpace));
+        let told = |tongue| said_in(tongue, || reason(&failed, &CockpitState::default()));
+        assert_eq!(told(Tongue::English), "No copy of the project was free.");
+        assert_eq!(told(Tongue::Russian), "Не нашлось свободной копии проекта.");
+        assert_eq!(told(Tongue::Kazakh), "Жобаның бос көшірмесі табылмады.");
     }
 
     #[test]

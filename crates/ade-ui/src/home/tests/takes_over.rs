@@ -1,6 +1,6 @@
 use ade_core::{AgentStatus, TaskSession};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, Pixels, TestAppContext, px};
+use gpui_kit::{Pixels, TestAppContext, px};
 
 use super::{Desk, RESTED, TICK, told, two_who_wait};
 use crate::tokens::waits::ANSWER_ON_HOME_STANDS;
@@ -12,10 +12,13 @@ const A_ROUNDING: f32 = 1.;
 
 impl Desk<'_> {
     fn head_of(&mut self, session: &TaskSession) -> Pixels {
-        let id: ElementId = ids::session_menu("home", session.id);
+        let (sheet, row) = (
+            ids::lit_on_home(session.id),
+            ids::session_menu("home", session.id),
+        );
         self.cx.update(|window, _| {
-            let bounds = window.find(id).bounds();
-            bounds.top()
+            let island = window.try_find(sheet).map(|sheet| sheet.bounds());
+            island.unwrap_or_else(|| window.find(row).bounds()).top()
         })
     }
 

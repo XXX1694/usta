@@ -12,6 +12,8 @@ use gix::status::{Item, UntrackedFiles};
 use crate::error::GitError;
 use crate::repo;
 
+const LOCK: &str = "lock";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ChangeKind {
     Added,
@@ -51,6 +53,21 @@ impl Elsewhere {
     pub fn took_nothing_since(&self, seen: &Self) -> bool {
         self.head_went.is_some() && self == seen
     }
+
+    fn after_the_files(root: &Path, before: &Self) -> Self {
+        let Ok(repo) = repo::open(root) else {
+            return Self::default();
+        };
+        let after = elsewhere(&repo);
+        let git_writes = repo.index_path().with_extension(LOCK).exists();
+        match after == *before && !git_writes {
+            true => after,
+            false => Self {
+                head_went: None,
+                ..after
+            },
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -88,6 +105,16 @@ pub fn is_repository(path: &Path) -> bool {
 
 pub fn has_commits(path: &Path) -> bool {
     repo::found(path).is_ok_and(|repo| repo.head().is_ok_and(|head| head.id().is_some()))
+}
+
+pub fn look<Files>(
+    root: &Path,
+    files: impl FnOnce(&Path) -> Result<Files, GitError>,
+) -> Result<(Snapshot, Files), GitError> {
+    let mut seen = snapshot(root)?;
+    let files = files(root)?;
+    seen.elsewhere = Elsewhere::after_the_files(root, &seen.elsewhere);
+    Ok((seen, files))
 }
 
 pub fn snapshot(root: &Path) -> Result<Snapshot, GitError> {

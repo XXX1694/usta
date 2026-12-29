@@ -13,23 +13,14 @@ use gpui_kit::{
 };
 
 use super::ask::Ask;
-use super::leaf::{Columns, Leaf};
 use super::stand::{About, Sentences, Stand};
 use super::turn::{turned, words};
 use crate::cockpit::Cockpit;
 use crate::motion::now;
 use crate::names::Script;
-use crate::tokens::{Type, face, home, mix, size, space};
+use crate::tokens::{Type, face, home, space};
 use crate::words::Words as _;
 use crate::{ids, new_session};
-
-pub(super) fn grows(leaf: Leaf) -> Pixels {
-    let large = match leaf {
-        Leaf::Annotated => size::DISPLAY_LINE,
-        Leaf::Plain => home::NARROW_SENTENCE,
-    };
-    (large - size::HEADLINE).px()
-}
 
 struct Part {
     about: About,
@@ -60,16 +51,14 @@ fn begun(share: f32) -> f32 {
 
 pub(super) fn headline(
     stand: &Stand,
-    columns: Columns,
-    (asks, steps_back): (&Ask, bool),
+    (is_aside, room): (bool, Pixels),
+    asks: &Ask,
     window: &mut Window,
     cx: &mut App,
 ) -> impl IntoElement + use<> {
-    let leaf = columns.leaf;
-    let script = match (steps_back, leaf) {
-        (true, _) => Script::name(face::TITLE.px()),
-        (false, Leaf::Annotated) => Script::title(face::DISPLAY.px()),
-        (false, Leaf::Plain) => Script::title(face::HEADING.px()),
+    let (script, lines) = match is_aside {
+        true => (Script::words(face::OPENING.px()), home::SENTENCE_LINES),
+        false => (Script::name(face::TITLE.px()), 1.),
     };
     let mut is_new = false;
     let spoken = window.use_keyed_state(ids::HOME_SENTENCE, cx, |_, _| {
@@ -77,11 +66,11 @@ pub(super) fn headline(
         Spoken(Vec::new())
     });
     if is_new || !asks.stands_still() {
-        let fresh = stand.said(|whole| script.reaches(whole, window, cx) <= columns.text);
+        let fresh = stand.said(|whole| script.reaches(whole, window, cx) <= room * lines);
         let at = (!is_new).then(|| now(cx));
         spoken.update(cx, |spoken, _| spoken.hears(fresh, at));
     }
-    let turned = turned(ids::HOME_HEADLINE, &steps_back, window, cx);
+    let turned = turned(ids::HOME_HEADLINE, &is_aside, window, cx);
     let whole = begun(words(turned, window, cx));
     let (mut sentence, mut inks) = (String::new(), Vec::new());
     for part in &spoken.read(cx).0 {
@@ -97,7 +86,7 @@ pub(super) fn headline(
         }
         sentence.push_str(&part.said);
         let ink = HighlightStyle {
-            color: Some(mix(theme.background, ink, shown)),
+            color: Some(ink.opacity(shown)),
             ..HighlightStyle::default()
         };
         inks.push((from..sentence.len(), ink));
@@ -111,10 +100,9 @@ pub(super) fn headline(
         .w_full()
         .relative()
         .top(space::S1 * (1.0 - whole))
-        .map(|line| match (steps_back, leaf) {
-            (true, _) => line.type_title().font_medium(),
-            (false, Leaf::Annotated) => line.type_display(),
-            (false, Leaf::Plain) => line.type_heading(),
+        .map(|line| match is_aside {
+            true => line.type_opening(),
+            false => line.type_title().font_medium(),
         })
         .child(drawn.test_text(sentence))
         .test_support()

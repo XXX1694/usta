@@ -128,7 +128,6 @@ pub(crate) fn of_the_same_hue(ink: Hsla, reads: impl Fn(Hsla) -> bool) -> Option
     shades.into_iter().find(|shade| reads(*shade))
 }
 
-#[cfg(test)]
 fn lab(color: Hsla) -> [f64; 3] {
     let color = Rgba::from(color);
     let [r, g, b] = [color.r, color.g, color.b].map(linear);
@@ -149,7 +148,6 @@ fn lab(color: Hsla) -> [f64; 3] {
     [116.0 * y - 16.0, 500.0 * (x - y), 200.0 * (y - z)]
 }
 
-#[cfg(test)]
 pub(crate) fn apart(one: Hsla, other: Hsla) -> f32 {
     let (one, other) = (lab(one), lab(other));
     let squares = (0..3).map(|at| (one[at] - other[at]).powi(2));

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ade_core::{
     AgentStatus, Cause, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask,
-    SendWhy, SessionId, TaskSession, TerminalId, time,
+    SendWhy, SessionId, TaskSession, TerminalId, copies_held, time,
 };
 use ade_words::Told;
 use chrono::{DateTime, TimeDelta, Utc};
@@ -160,16 +160,9 @@ impl Drive {
     }
 
     fn copies(&self) -> HashMap<ProjectId, usize> {
-        let mut held = HashSet::new();
-        for task in self.tasks.iter().filter(|task| task.holds_its_copy()) {
-            let session = task.session_id.and_then(|id| self.sessions.get(&id));
-            held.extend(session.and_then(|session| Some((task.project_id, session.slot?))));
-        }
-        let mut copies = HashMap::new();
-        for (project, _) in held {
-            *copies.entry(project).or_default() += 1;
-        }
-        copies
+        copies_held(&self.tasks, |task| {
+            self.sessions.get(&task.session_id?)?.slot
+        })
     }
 
     async fn lets_the_next_begin(&mut self, now: DateTime<Utc>) {

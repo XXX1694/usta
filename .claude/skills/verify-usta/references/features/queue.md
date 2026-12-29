@@ -18,7 +18,7 @@ Tasks that run without the person, two at a time, each in a worktree of its own,
 
 ## How to get to it (user POV)
 
-- `cmd-shift-n`, `Session` > `New task`, `Add a task` under the queue on Home, the queue cell of the bar.
+- `cmd-shift-n`, `Session` > `New task`, `Add a task` under the queue on Home, in the lane `Ready`, the queue cell of the bar.
 - The dots of the queue on Home hold `Tasks at once` and `Keep back of my plan`.
 
 ## Driving it with the driver
@@ -39,5 +39,7 @@ Steps:
 
 - The reserve is known only after one task has told how much of the plan is used. Until then one runs alone.
 - With the lid closed or under 20 % of battery nothing new begins.
+- A task that needs a copy of its own waits while less than 15 GB are free on the Mac, and says so. It also waits while the queue keeps twelve copies of its project, and then its row says `all 12 copies taken: look at ended tasks`, or `all 12 copies are in use` when none of the twelve ended; the tooltip of the row says the whole sentence under the whole name of the task. The window counts as the host does, by the slots of the sessions, with the copies of variants. The two counts part in two places: a task whose session the window no longer keeps (it keeps eight ended ones) is judged by the task alone, and the news of a task and of its session come one after the other.
+- A task that found no free copy when it began ends with `No copy of the project was free.`
 - The queue lives in the host. With `USTA_HOST=0` Home says that there is none.
 - The demo shows the queue and runs nothing.

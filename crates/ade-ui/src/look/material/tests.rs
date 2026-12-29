@@ -147,8 +147,8 @@ fn every_ink_reads_on_every_island_over_a_white_and_over_a_black_desktop() {
             let sheets = seen.glass.sheets();
             assert_eq!(
                 (sheets.plain.len(), sheets.hovered.len(), sheets.held.len()),
-                (12, 4, 8),
-                "three islands, a plate under the pointer and two that are held, over four desks"
+                (12, 8, 16),
+                "three islands, and on the strip and on a card a plate under the pointer and two that are held, over four desks"
             );
             lost.extend(unread(&told, &sheets.plain, &on_a_sheet));
             lost.extend(unread(&told, &sheets.every(), &words));
@@ -300,7 +300,7 @@ fn every_session_ink_and_every_pill_reads_on_every_island_and_plate_over_any_des
                 false => Sheets::default(),
             };
             let waits = sheets.where_it_waits();
-            assert_eq!(waits.len(), if desk.shows_through() { 16 } else { 0 });
+            assert_eq!(waits.len(), if desk.shows_through() { 32 } else { 0 });
             let page = pairs::everywhere(look);
             let under_a_sign = [sheets.under_a_sign(), page.clone()].concat();
             let under_a_pill = [sheets.under_a_pill(), page].concat();

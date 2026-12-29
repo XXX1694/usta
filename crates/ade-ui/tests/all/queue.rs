@@ -71,7 +71,7 @@ fn a_narrow_window_gives_the_head_of_the_queue_lines_of_its_own(cx: &mut TestApp
         ..QueueRules::default()
     };
     feed(&shell, cx, vec![BusEvent::QueueState(Arc::new(rules))]);
-    for (width, is_tall) in [(1440., false), (1000., true), (880., true)] {
+    for (width, is_tall) in [(1440., true), (1000., true), (880., true)] {
         cx.simulate_resize(size(px(width), px(800.)));
         frame(cx);
         let head = bounds(cx, ids::QUEUE_STANDS).unwrap();
@@ -234,7 +234,10 @@ fn the_morning_tells_what_failed_first_and_forgets_what_was_seen(cx: &mut TestAp
         let edges = [0, 1, 2].map(|at| spent(cx, at));
         let is_one = edges.iter().all(|edge| *edge == edges[0]);
         assert!(is_one, "one column: {width} {edges:?}");
-        assert_eq!(edges[0].is_some(), width == WIDTHS[0]);
+        assert_eq!(
+            edges[0], None,
+            "a lane has no column of its own for what a task took"
+        );
         assert_eq!(spent(cx, 3), None, "a skipped task did not work");
     }
     assert!(

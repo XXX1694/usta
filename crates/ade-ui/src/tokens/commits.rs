@@ -19,6 +19,7 @@ pub const LABEL: Size = at(36.);
 pub const LINE: Pixels = px(1.5);
 pub const BAND: Pixels = px(3.);
 pub const BEND: Pixels = px(6.);
+pub const DASHES: [Pixels; 2] = [px(4.), px(3.)];
 pub const TURN: f32 = 1.57;
 pub const GAP: Pixels = px(2.);
 pub const DOT: Pixels = px(7.);
