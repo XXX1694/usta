@@ -163,6 +163,7 @@ impl Shared {
         let mut looked = looks::look(self, session, &asked).await;
         looked.is_refused = refusal.is_some();
         looked.calling = verdict.calling.map(Arc::new);
+        looked.passed = self.is_heard_again(session);
         let is_shown = looked.may_be_shown && !self.guards.would_ask(session, &asked).await;
         looked.may_be_shown = is_shown;
         let mut waiting = Waiting {

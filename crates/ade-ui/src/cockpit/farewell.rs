@@ -265,7 +265,7 @@ impl Cockpit {
                 Ok(()) => Left::Whole(health, trace),
                 Err(error) => {
                     tracing::warn!(%error, root = %root.display(), "Claude Code hooks were not removed");
-                    Left::Lines(health, trace, error.place().map(Path::to_path_buf))
+                    Left::Lines(health, trace, Stays::after(&error))
                 }
             }
         });
@@ -292,10 +292,10 @@ impl Cockpit {
                         this.health.insert(id, health);
                         this.grounds.note_the_trace(id, trace);
                     }
-                    Left::Lines(health, trace, place) => {
+                    Left::Lines(health, trace, stays) => {
                         this.health.insert(id, health);
                         this.grounds.note_the_trace(id, trace);
-                        this.report(lines_stay_at(id, place), cx);
+                        this.report(lines_stay(id, stays), cx);
                     }
                 }
                 cx.notify();
@@ -308,17 +308,35 @@ impl Cockpit {
 
 enum Left {
     Whole(Health, bool),
-    Lines(Health, bool, Option<PathBuf>),
+    Lines(Health, bool, Stays),
     NotThere,
 }
 
-fn lines_stay_at(project: ProjectId, place: Option<PathBuf>) -> Trouble {
-    let Some(place) = place else {
-        return super::agent::lines_stay(project);
+enum Stays {
+    At(PathBuf),
+    BehindAnotherUsta,
+    Somewhere,
+}
+
+impl Stays {
+    fn after(error: &BridgeError) -> Self {
+        match (error, error.place()) {
+            (BridgeError::Held { .. }, _) => Self::BehindAnotherUsta,
+            (_, Some(place)) => Self::At(place.to_path_buf()),
+            (_, None) => Self::Somewhere,
+        }
+    }
+}
+
+fn lines_stay(project: ProjectId, stays: Stays) -> Trouble {
+    let why = match stays {
+        Stays::At(place) => say::cockpit::could_not_change(home_path(&place)),
+        Stays::BehindAnotherUsta => say::cockpit::changes_it_elsewhere().to_owned(),
+        Stays::Somewhere => return super::agent::lines_stay(project),
     };
     Trouble::new(
         format!("hooks-{project}"),
         say::cockpit::ustas_lines_stay_in(),
-        say::cockpit::could_not_change(home_path(&place)),
+        why,
     )
 }

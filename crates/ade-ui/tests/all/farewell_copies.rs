@@ -1,14 +1,24 @@
-use std::fs;
+use std::fs::{self, File};
 use std::os::unix::fs::PermissionsExt;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use ade_bridge::{Forwarder, Health, Installer};
+use ade_core::time;
 use ade_project::settings_file;
 use ade_ui::{ids, toasts};
-use gpui_kit::TestAppContext;
+use chrono::TimeDelta;
+use gpui_kit::{TestAppContext, VisualTestContext};
 
 use crate::farewell::{as_a_copy_of, asked_with, settings_shown};
+use crate::own_process::ran_in_its_own_process;
 use crate::support::settings::click;
 use crate::support::stand::{later, stand};
+
+fn told(cx: &mut VisualTestContext) -> Vec<String> {
+    let shown = cx.update(|_, cx| toasts::shown(cx));
+    shown.iter().map(|it| it.message().to_string()).collect()
+}
 
 #[gpui_kit::test]
 fn a_folder_that_is_no_copy_of_the_project_is_named_and_left_alone(cx: &mut TestAppContext) {
@@ -157,8 +167,7 @@ fn a_copy_that_cannot_be_changed_is_named_and_the_project_is_left(cx: &mut TestA
     later(cx);
     fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
 
-    let told = cx.update(|_, cx| toasts::shown(cx));
-    let said: Vec<String> = told.iter().map(|it| it.message().to_string()).collect();
+    let said = told(cx);
     let wanted = format!(
         "Usta could not change {}. Its lines there do nothing without Usta.",
         settings_file(&copy).display()
@@ -168,4 +177,61 @@ fn a_copy_that_cannot_be_changed_is_named_and_the_project_is_left(cx: &mut TestA
     assert_eq!(stand.health(known, cx), Some(Health::Missing));
     let left = stand.cockpit.read_with(cx, |it, _| it.projects_to_leave());
     assert_eq!(left, 1, "Remove can be pressed again for the copy");
+}
+
+#[gpui_kit::test]
+fn a_project_that_goes_reaches_into_no_copy_that_is_a_project_of_its_own(cx: &mut TestAppContext) {
+    let (stand, _shell, cx) = stand(cx);
+    let (shop, copy) = (stand.folder("shop"), stand.folder("copy-of-shop"));
+    fs::create_dir_all(shop.join(".git/info")).unwrap();
+    as_a_copy_of(&shop, &copy);
+    let (known, other) = (stand.add(&shop, cx), stand.add(&copy, cx));
+    later(cx);
+    let folder = copy.join(".claude");
+
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o555)).unwrap();
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.remove_project(known, cx));
+    later(cx);
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+
+    assert_eq!(told(cx), [""; 0], "nobody tried to change the copy");
+    assert!(!settings_file(&shop).exists(), "the project itself is left");
+    assert_eq!(stand.health(other, cx), Some(Health::Installed));
+}
+
+#[gpui_kit::test]
+fn a_leave_that_waited_in_vain_for_another_usta_says_so(cx: &mut TestAppContext) {
+    if ran_in_its_own_process() {
+        return;
+    }
+    let (stand, _shell, cx) = stand(cx);
+    let shop = stand.folder("shop");
+    fs::create_dir_all(shop.join(".git/info")).unwrap();
+    let known = stand.add(&shop, cx);
+    let held_by_another_usta = File::open(shop.join(".git")).unwrap();
+    held_by_another_usta.lock().unwrap();
+    let is_over = Arc::new(AtomicBool::new(false));
+    let over = Arc::clone(&is_over);
+    let clock = std::thread::spawn(move || {
+        while !over.load(Ordering::SeqCst) {
+            time::goes_ahead_for_all(TimeDelta::minutes(1));
+            std::thread::yield_now();
+        }
+    });
+
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.leave_the_projects(cx));
+    later(cx);
+    is_over.store(true, Ordering::SeqCst);
+    clock.join().unwrap();
+
+    assert_eq!(
+        told(cx),
+        ["Usta is already changing this repository elsewhere. Try again in a moment."]
+    );
+    assert!(settings_file(&shop).exists(), "its lines are still there");
+    assert_eq!(stand.health(known, cx), Some(Health::Installed));
 }

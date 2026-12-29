@@ -34,7 +34,12 @@ async fn a_helper_that_says_nothing_is_noticed_on_the_round() {
         "hook_event_name": "SubagentStart", "agent_id": "a1", "agent_type": "Explore",
     });
     let event = HookEvent::parse(started).unwrap();
-    own.send(Incoming::Event { session: id, event }).unwrap();
+    own.send(Incoming::Event {
+        session: id,
+        event,
+        passed: None,
+    })
+    .unwrap();
 
     tokio::time::sleep(SILENCE).await;
     let Some(BusEvent::Trace(row)) = warnings.try_recv() else {

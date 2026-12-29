@@ -12,7 +12,12 @@ impl Shared {
     pub(crate) async fn hears(&self, session: SessionId, mut event: HookEvent) {
         tell_who_calls(self, session, &event);
         name_what_it_is_about(self, session, &mut event).await;
-        self.takes(Incoming::Event { session, event });
+        let passed = self.is_heard_again(session);
+        self.takes(Incoming::Event {
+            session,
+            event,
+            passed,
+        });
     }
 
     pub(crate) async fn judges(&self, session: SessionId, event: &HookEvent) -> Option<String> {

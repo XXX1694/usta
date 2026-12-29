@@ -39,6 +39,7 @@ mod install;
 mod kept_before;
 mod killed;
 mod known_results;
+mod leave_rest;
 mod leftovers;
 mod loaded;
 mod long_gone;

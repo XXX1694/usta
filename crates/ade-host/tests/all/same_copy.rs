@@ -3,15 +3,15 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use ade_core::{
-    AfterRule, QueueDo, QueueDraft, QueueReason, QueueStep, QueueTaskId, QueuedTask, SessionId,
-    Store, TaskAfter, TaskCheck, TaskPlace, TaskSession, time,
+    AfterRule, MOST_COPIES, QueueDo, QueueDraft, QueueReason, QueueStep, QueueTaskId, QueuedTask,
+    SessionId, Store, TaskAfter, TaskCheck, TaskPlace, TaskSession, time,
 };
 use ade_host::wire::ToHost;
 use chrono::TimeDelta;
 
 use crate::own_process::ran_in_its_own_process;
 use crate::window::PATIENCE;
-use crate::yard::{Yard, git};
+use crate::yard::{Yard, a_folder_with_a_shop, git};
 
 const A_FEW_ROUNDS: Duration = Duration::from_secs(5);
 
@@ -127,4 +127,48 @@ async fn a_task_done_once_more_finds_its_copy_again() {
     assert_eq!(copy_of(&yard, &again), copy);
     let result = fs::read_to_string(copy.join("result.txt")).unwrap();
     assert_eq!(result, "one\ntwo\ntwo\n");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_copy_kept_only_for_a_task_that_is_to_come_makes_the_thirteenth_wait() {
+    let (folder, shop) = a_folder_with_a_shop();
+    let store = Store::open(&folder.path().join("usta.db")).unwrap();
+    let now = time::now();
+    let mut done = Vec::new();
+    for slot in 1..=MOST_COPIES {
+        let copy = folder.path().join(format!("worktrees/shop-{slot}"));
+        let session = TaskSession::new("Done", "", &copy).with_project(shop.id);
+        let session = session.with_slot(slot);
+        store.upsert_session(&session).unwrap();
+        let draft = QueueDraft::new(shop.id, format!("done in copy {slot}"));
+        let mut task = QueuedTask::new(draft, u32::from(slot), now);
+        task.step = QueueStep::Done;
+        task.session_id = Some(session.id);
+        (task.started_at, task.ended_at) = (Some(now), Some(now));
+        done.push(task);
+    }
+    done[0].seen_at = Some(now);
+    let follows = beside(done[0].id, QueueDraft::new(shop.id, "it follows"));
+    let mut follows = QueuedTask::new(follows, u32::from(MOST_COPIES) + 1, now);
+    follows.reason = Some(QueueReason::HostWasDown);
+    done.push(follows);
+    store.keep_queued(&done, None, None).unwrap();
+    drop(store);
+
+    let mut yard = Yard::over(folder, shop).await;
+    yard.asks(QueueDo::Resume).await;
+    let thirteenth = yard.adds(yard.draft("the thirteenth")).await;
+    let is_settled = |task: &QueuedTask| {
+        let finds_no_copy = task.reason == Some(QueueReason::NoSpace);
+        task.id == thirteenth && (finds_no_copy || task.step != QueueStep::Waiting)
+    };
+    let settled = yard
+        .until("the thirteenth to wait or to begin", is_settled)
+        .await;
+
+    assert_eq!(
+        (settled.step, settled.reason),
+        (QueueStep::Waiting, Some(QueueReason::NoSpace)),
+        "twelve copies are kept, one of them for the task that follows"
+    );
 }
