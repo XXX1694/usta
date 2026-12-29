@@ -54,33 +54,64 @@ fn asked_with_the_keyboard_in_the_box(cx: &mut TestAppContext) -> (Desk<'_>, Eve
 }
 
 #[gpui_kit::test]
-fn from_an_empty_box_the_arrow_up_goes_to_the_nearest_answer_and_enter_answers(
+fn from_an_empty_box_the_arrow_up_goes_to_the_nearest_answer_and_chooses_nothing(
     cx: &mut TestAppContext,
 ) {
     let (mut desk, card) = asked_with_the_keyboard_in_the_box(cx);
     let last = CHECKS.len() - 1;
-    press(desk.cx, "up");
+    desk.cx.update(|window, cx| {
+        window.press("up", cx);
+        window.press("enter", cx);
+    });
+    frame(desk.cx);
     assert!(has_focus(desk.cx, ids::question_option(card, last)));
-    assert_eq!(state_of(&mut desk, card), (Some(last), false));
+    assert_eq!(
+        state_of(&mut desk, card),
+        (Some(last), false),
+        "an arrow and Enter in one move send nothing: the first Enter only chooses"
+    );
     assert_eq!(written(&desk.shell, desk.cx), "");
-    press(desk.cx, "up");
-    assert!(has_focus(desk.cx, ids::question_option(card, last - 1)));
     press(desk.cx, "enter");
     assert_eq!(
         state_of(&mut desk, card),
-        (Some(last - 1), true),
-        "Enter answers with the chosen one"
+        (Some(last), true),
+        "the second Enter answers with the chosen one"
     );
 }
 
 #[gpui_kit::test]
-fn from_an_empty_box_the_arrow_down_goes_to_the_first_answer(cx: &mut TestAppContext) {
+fn from_an_empty_box_the_arrow_down_goes_to_the_first_answer_and_the_next_leads_on(
+    cx: &mut TestAppContext,
+) {
     let (mut desk, card) = asked_with_the_keyboard_in_the_box(cx);
     press(desk.cx, "down");
     assert!(has_focus(desk.cx, ids::question_option(card, 0)));
-    assert_eq!(state_of(&mut desk, card), (Some(0), false));
+    assert_eq!(
+        state_of(&mut desk, card),
+        (None, false),
+        "nothing is chosen yet"
+    );
+    press(desk.cx, "down");
+    assert!(has_focus(desk.cx, ids::question_option(card, 1)));
+    assert_eq!(state_of(&mut desk, card), (Some(1), false));
     press(desk.cx, "enter");
-    assert_eq!(state_of(&mut desk, card), (Some(0), true));
+    assert_eq!(state_of(&mut desk, card), (Some(1), true));
+}
+
+#[gpui_kit::test]
+fn a_letter_typed_on_an_answer_goes_back_into_the_box(cx: &mut TestAppContext) {
+    let (mut desk, card) = asked_with_the_keyboard_in_the_box(cx);
+    press(desk.cx, "up");
+    assert!(!keyboard_in_the_box(&desk.shell, desk.cx));
+    press(desk.cx, "n");
+    assert!(keyboard_in_the_box(&desk.shell, desk.cx));
+    assert_eq!(written(&desk.shell, desk.cx), "n", "the letter is not lost");
+    assert_eq!(state_of(&mut desk, card), (None, false));
+    press(desk.cx, "up");
+    assert!(
+        keyboard_in_the_box(&desk.shell, desk.cx),
+        "the text keeps the arrows"
+    );
 }
 
 #[gpui_kit::test]
@@ -195,6 +226,8 @@ fn the_arrow_from_the_box_brings_the_answer_it_goes_to_into_sight(cx: &mut TestA
     assert!(has_focus(desk.cx, last.clone()));
     assert!(is_in_sight(desk.cx, last));
     press(desk.cx, "enter");
+    assert_eq!(state_of(&mut desk, card), (Some(ANSWERS - 1), false));
+    press(desk.cx, "enter");
     assert_eq!(state_of(&mut desk, card), (Some(ANSWERS - 1), true));
 }
 
@@ -229,6 +262,7 @@ fn the_box_under_a_question_names_the_keys_only_while_they_go_to_the_answers(
     assert!(says_the_keys(desk.cx));
 
     press(desk.cx, "down");
+    press(desk.cx, "enter");
     press(desk.cx, "enter");
     assert_eq!(state_of(&mut desk, card), (Some(0), true));
     assert!(

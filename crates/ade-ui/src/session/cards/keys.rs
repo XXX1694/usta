@@ -123,6 +123,9 @@ impl SessionView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.takes_a_letter_back(card, event, window, cx) {
+            return cx.stop_propagation();
+        }
         let Some(options) = self.cards.options(card) else {
             return;
         };

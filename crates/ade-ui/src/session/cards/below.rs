@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use ade_core::EventId;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, FocusHandle, Window, canvas, point, px};
+use gpui_kit::{App, Context, FocusHandle, KeyDownEvent, Window, canvas, point, px};
 
 use super::super::SessionView;
 use super::super::island::Part;
@@ -33,15 +33,42 @@ impl SessionView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some((card, answers)) = self.answers_in_reach(cx) else {
+        let Some((_, answers)) = self.answers_in_reach(cx) else {
             return false;
         };
         let at = match towards {
             Towards::First => 0,
             Towards::Last => answers.len() - 1,
         };
-        self.choose(card, at, cx);
         window.focus(&answers[at], cx);
+        true
+    }
+
+    pub(super) fn takes_a_letter_back(
+        &mut self,
+        card: EventId,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let stroke = &event.keystroke;
+        let is_a_letter = stroke.key.chars().count() == 1;
+        let written = stroke.key_char.as_deref();
+        let written = written.or(is_a_letter.then_some(stroke.key.as_str()));
+        let letter = written.filter(|letter| !letter.trim().is_empty());
+        let is_a_digit = |letter: &&str| letter.chars().all(|sign| sign.is_ascii_digit());
+        let Some(letter) = letter.filter(|letter| !is_a_digit(letter)) else {
+            return false;
+        };
+        let is_held = stroke.modifiers.modified() || self.replied.contains(&card);
+        if is_held || self.asked_below_now() != Some(card) {
+            return false;
+        }
+        let text = format!("{}{letter}", self.composer.read(cx).value());
+        self.composer.update(cx, |composer, cx| {
+            composer.set_value(text, window, cx);
+            composer.focus(window, cx);
+        });
         true
     }
 
