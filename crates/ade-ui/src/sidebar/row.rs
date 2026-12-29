@@ -232,7 +232,13 @@ impl Sidebar {
             name: shown.name.clone(),
         };
         self.walkable(row, spot, spoken(session, line), cx)
-            .on_drag(carried, CarriedSession::shadow)
+            .on_drag(carried, {
+                let list = self.cockpit.clone();
+                move |carried, at, window, cx| {
+                    list.update(cx, |cockpit, cx| cockpit.close_projects(cx));
+                    carried.shadow(at, window, cx)
+                }
+            })
             .group(ROW_GROUP)
             .when(plate == Plated::Beneath, |row| row.bg(transparent_black()))
             .h(shown.height())

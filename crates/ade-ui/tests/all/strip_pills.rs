@@ -12,7 +12,7 @@ use ade_ui::look::ActiveLook as _;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Background, Bounds, Modifiers, MouseButton, Pixels, TestAppContext, px};
 
-use crate::strip::{Desk, EDGE, HEAD, LIGHTS, desk};
+use crate::strip::{Desk, EDGE, HEAD, desk, room_of_the_lights};
 
 #[gpui_kit::test]
 fn every_session_has_a_pill_in_the_order_of_the_list_and_the_pinned_one_first(
@@ -35,10 +35,8 @@ fn every_session_has_a_pill_in_the_order_of_the_list_and_the_pinned_one_first(
         assert!(pill.left() >= capsule.left() && pill.right() <= capsule.right());
         assert!(pill.top() >= px(0.) && pill.bottom() <= px(HEAD));
     }
-    assert!(
-        capsule.left() >= px(LIGHTS),
-        "right of the lights: {capsule:?}"
-    );
+    let lights = room_of_the_lights(desk.cx);
+    assert!(capsule.left() >= lights, "right of the lights: {capsule:?}");
     let plus = desk.of(ids::STRIP_NEW_SESSION);
     assert!(plus.left() >= pills[3].right(), "the plus ends the pills");
     assert!(plus.right() <= capsule.right());

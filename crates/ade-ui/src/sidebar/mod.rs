@@ -19,8 +19,8 @@ use ade_core::{ProjectId, SessionId, time};
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, Pixels, ScrollHandle, Subscription, TestSupportExt,
-    WeakFocusHandle, Window, canvas, div,
+    AnyElement, App, Context, Entity, FocusHandle, KeystrokeEvent, Pixels, ScrollHandle,
+    Subscription, TestSupportExt, WeakFocusHandle, Window, canvas, div,
 };
 
 use crate::cockpit::{Cockpit, GroupKey};
@@ -53,18 +53,26 @@ pub struct Sidebar {
     plate: Plate<lines::Place>,
     walk: Walk<Spot>,
     came_from: Option<WeakFocusHandle>,
+    around: FocusHandle,
     scroll: ScrollHandle,
     overflows: Rc<Cell<bool>>,
     pointed: Option<SessionId>,
     pointed_project: Option<ProjectId>,
     over: Option<SessionId>,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
 }
 
 impl Sidebar {
     pub fn new(cockpit: Entity<Cockpit>, cx: &mut Context<Self>) -> Self {
         let updating = release::update(cx);
+        let list = cx.weak_entity();
         let subscriptions = [
+            cx.intercept_keystrokes(move |event, window, cx| {
+                let kept = list.update(cx, |list, cx| list.keeps_a_tab(event, window, cx));
+                if kept.unwrap_or_default() {
+                    cx.stop_propagation();
+                }
+            }),
             cx.observe(&cockpit, |_, _, cx| cx.notify()),
             cx.observe(&updating, |_, _, cx| cx.notify()),
         ];
@@ -77,6 +85,7 @@ impl Sidebar {
             plate: Plate::default(),
             walk: Walk::new(cx),
             came_from: None,
+            around: cx.focus_handle(),
             scroll: ScrollHandle::new(),
             overflows: Rc::default(),
             pointed: None,
@@ -114,6 +123,35 @@ impl Sidebar {
         self.came_from = held.map(|held| held.downgrade());
         self.walk.focus().focus(window, cx);
         cx.notify();
+    }
+
+    pub(crate) fn around(&self) -> &FocusHandle {
+        &self.around
+    }
+
+    fn keeps_a_tab(
+        &mut self,
+        event: &KeystrokeEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let pressed = &event.keystroke;
+        let held = pressed.modifiers;
+        let is_a_tab = pressed.key == "tab" && !(held.platform || held.control || held.alt);
+        let is_inside = self.cockpit.read(cx).projects_open()
+            && self.around.contains_focused(window, cx);
+        if !is_a_tab || !is_inside {
+            return false;
+        }
+        match held.shift {
+            true => window.focus_prev(cx),
+            false => window.focus_next(cx),
+        }
+        if !self.around.contains_focused(window, cx) {
+            self.walk.focus().focus(window, cx);
+        }
+        cx.notify();
+        true
     }
 
     pub(super) fn is_walked_by_keys(&self, window: &Window, cx: &App) -> bool {

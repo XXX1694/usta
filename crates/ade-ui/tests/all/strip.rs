@@ -13,7 +13,15 @@ use gpui_kit::{Bounds, ElementId, Entity, Pixels, TestAppContext, VisualTestCont
 
 pub const HEAD: f32 = 52.;
 pub const EDGE: f32 = 8.;
-pub const LIGHTS: f32 = 86.;
+const LIGHTS: f32 = 86.;
+const WITHOUT_LIGHTS: f32 = 12.;
+
+pub fn room_of_the_lights(cx: &mut VisualTestContext) -> Pixels {
+    match cx.update(|window, _| window.is_fullscreen()) {
+        true => px(WITHOUT_LIGHTS),
+        false => px(LIGHTS),
+    }
+}
 
 pub struct Desk<'a> {
     pub shell: Entity<Shell>,
@@ -227,7 +235,8 @@ fn the_strip_gives_way_by_the_width_of_the_window(cx: &mut TestAppContext) {
         }
         let last = places.last().unwrap();
         assert!(last.right() <= px(width - EDGE) + px(0.5), "at {width}");
-        assert!(places[0].left() >= px(LIGHTS), "at {width}");
+        let lights = room_of_the_lights(desk.cx);
+        assert!(places[0].left() >= lights, "at {width}");
     };
     let whole = [
         ids::STRIP_HOME,

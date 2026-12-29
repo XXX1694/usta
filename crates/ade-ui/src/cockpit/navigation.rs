@@ -60,8 +60,11 @@ impl Cockpit {
     }
 
     pub fn panel_tabs(&self, cx: &App) -> impl Iterator<Item = PanelTab> + use<> {
-        let (has_a_team, is_a_demo) = (self.team_of_the_panel().is_some(), demo::is_here(cx));
-        let has_a_session = self.session_of_the_panel().is_some();
+        let is_a_demo = demo::is_here(cx);
+        let without_a_session = matches!(self.view, CenterView::Home | CenterView::Project(_));
+        let is_beside_one = self.panel_is_apart() || !without_a_session;
+        let has_a_team = self.team_of_the_panel().is_some() && is_beside_one;
+        let has_a_session = self.session_of_the_panel().is_some() && is_beside_one;
         let is_there = move |tab: &PanelTab| match tab {
             PanelTab::Team => has_a_team,
             PanelTab::Terminal => has_a_session && !is_a_demo,

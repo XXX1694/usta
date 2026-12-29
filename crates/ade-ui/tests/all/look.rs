@@ -99,7 +99,10 @@ fn one_strip_stands_at_the_top_and_the_heads_of_the_islands_share_a_line_under_i
             assert_eq!(bounds.top(), px(HEAD), "{head}");
             assert_eq!(bounds.size.height, px(HEAD), "{head}");
         }
-        let lights = px(86.);
+        let lights = match window.is_fullscreen() {
+            true => px(12.),
+            false => px(86.),
+        };
         let first = window.find(ids::STRIP_HOME).bounds();
         assert!(
             first.left() >= lights,

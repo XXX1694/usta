@@ -66,3 +66,36 @@ fn a_folder_without_commits_offers_git_until_the_first_one(cx: &mut TestAppConte
         bounds(cx, ids::COMMITS_SET_UP_GIT).is_none() && bounds(cx, ids::COMMITS_HERE).is_some()
     });
 }
+
+#[gpui_kit::test]
+fn beside_home_the_island_offers_only_what_needs_no_session(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    let told = told(&shell, Repo::new(), cx);
+    let cockpit = support::cockpit(&shell, cx);
+    let project = cockpit.read_with(cx, |cockpit, _| cockpit.state().projects()[0].clone());
+    let chat = support::session(&project, "Basket", ade_core::AgentStatus::Idle);
+    feed(&shell, cx, vec![BusEvent::Session(Arc::new(chat.clone()))]);
+    support::open_session(&shell, cx, chat.id);
+    cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
+    cockpit.update(cx, |cockpit, cx| cockpit.show_home(cx));
+    show_commits(&shell, cx);
+    wait_until(cx, "the tree", is_open);
+    let tabs = |cx: &mut VisualTestContext| {
+        cockpit.read_with(cx, |cockpit, cx| cockpit.panel_tabs(cx).collect::<Vec<_>>())
+    };
+    let offered = tabs(cx);
+    assert!(
+        offered.iter().all(|tab| tab.is_of_the_project()) && offered.contains(&PanelTab::Commits),
+        "a session that was open before adds nothing here: {offered:?}"
+    );
+    for tab in offered {
+        cx.update(|window, cx| cockpit.update(cx, |cockpit, cx| cockpit.pick_panel(tab, window, cx)));
+        settle(cx);
+        assert!(
+            bounds(cx, ids::ISLAND_PANEL).is_some(),
+            "{tab:?} keeps its island"
+        );
+    }
+    drop(told);
+}

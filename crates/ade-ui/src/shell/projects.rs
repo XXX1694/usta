@@ -1,5 +1,5 @@
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, MouseButton, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, Context, KeyDownEvent, MouseButton, TestSupportExt, Window, div};
 
 use super::Shell;
 use crate::ids;
@@ -27,6 +27,20 @@ impl Shell {
         });
     }
 
+    fn hears_a_key_in_the_projects(
+        &mut self,
+        event: &KeyDownEvent,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let pressed = &event.keystroke;
+        if pressed.key == "escape" && !pressed.modifiers.modified() {
+            cx.stop_propagation();
+            self.cockpit
+                .update(cx, |cockpit, cx| cockpit.close_projects(cx));
+        }
+    }
+
     pub(super) fn puts_the_projects_away_when_the_page_turns(&mut self, cx: &mut Context<Self>) {
         let view = self.cockpit.read(cx);
         let page = (view.view(), view.shown_session(), view.stands_alone());
@@ -37,7 +51,7 @@ impl Shell {
         }
     }
 
-    pub(super) fn projects(&self, window: &Window, cx: &Context<Self>) -> Option<AnyElement> {
+    pub(super) fn projects(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         if !self.cockpit.read(cx).projects_open() {
             return None;
         }
@@ -62,6 +76,8 @@ impl Shell {
             .w(strip::POPOVER)
             .h(tall)
             .overflow_hidden()
+            .track_focus(self.sidebar.read(cx).around())
+            .on_key_down(cx.listener(Self::hears_a_key_in_the_projects))
             .child(kept(&self.sidebar))
             .test_support();
         let over = div()

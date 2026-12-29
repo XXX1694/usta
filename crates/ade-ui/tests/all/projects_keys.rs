@@ -294,14 +294,19 @@ fn the_foot_of_the_projects_leads_to_the_settings_and_a_click_beside_sends_them_
         bounds(cx, ids::SIDEBAR_SETTINGS).unwrap(),
     );
     assert!(settings.bottom() <= over.bottom() && settings.left() >= over.left());
-    let beside = point(over.right() + px(200.), over.center().y);
-    cx.simulate_click(beside, gpui_kit::Modifiers::none());
+    let panel = |cx: &mut VisualTestContext| {
+        cockpit(&crowd.shell, cx).read_with(cx, |view, _| view.panel_shown())
+    };
+    let was = panel(cx);
+    let beneath = bounds(cx, ids::SESSION_PANEL_TOGGLE).unwrap().center();
+    assert!(beneath.x > over.right(), "a button of the page beside the list");
+    cx.simulate_click(beneath, gpui_kit::Modifiers::none());
     frame(cx);
     assert!(bounds(cx, ids::PROJECTS_POPOVER).is_none());
     assert_eq!(
-        shown(&crowd.shell, cx),
-        Some(order[0]),
-        "the click that sends them away reaches nothing beneath"
+        (shown(&crowd.shell, cx), panel(cx)),
+        (Some(order[0]), was),
+        "the click that sends them away does not press the button beneath"
     );
     into_the_list(cx);
     let caption = bounds(cx, ids::SIDEBAR_PROJECTS).unwrap();
@@ -342,4 +347,51 @@ fn the_foot_of_the_projects_opens_the_commits_and_the_files_beside(cx: &mut Test
         assert!(bounds(cx, ids::PROJECTS_POPOVER).is_none(), "{row}");
         assert_eq!(shown(&crowd.shell, cx), Some(order[0]), "the chat stays");
     }
+}
+
+#[gpui_kit::test]
+fn tab_stays_in_the_open_list_and_escape_closes_it_from_anywhere_in_it(cx: &mut TestAppContext) {
+    let (crowd, cx) = crowd(3, cx);
+    let order = listed(&crowd.shell, cx);
+    open_session(&crowd.shell, cx, order[0]);
+    press(cx, "cmd-l");
+    let composer = crowd
+        .shell
+        .read_with(cx, |shell, cx| shell.session().read(cx).composer().clone());
+    into_the_list(cx);
+    for pressed in 1..=9 {
+        press(cx, "tab");
+        frame(cx);
+        frame(cx);
+        let under = [ids::STRIP_HOME, ids::STRIP_PROJECTS, ids::STRIP_SEARCH];
+        let left = under.into_iter().find(|door| has_focus(cx, *door));
+        assert_eq!(left, None, "after {pressed} tabs the keyboard is under the list");
+        assert!(bounds(cx, ids::PROJECTS_POPOVER).is_some());
+    }
+    press(cx, "escape");
+    frame(cx);
+    assert!(bounds(cx, ids::PROJECTS_POPOVER).is_none(), "escape closes it");
+    cx.update(|window, cx| {
+        assert!(
+            composer.read(cx).focus_handle(cx).is_focused(window),
+            "and the keyboard is where it came from"
+        );
+    });
+}
+
+#[gpui_kit::test]
+fn a_row_carried_out_of_the_list_closes_it_and_lands_on_the_chat(cx: &mut TestAppContext) {
+    let (crowd, cx) = crowd(3, cx);
+    let order = listed(&crowd.shell, cx);
+    open_session(&crowd.shell, cx, order[0]);
+    into_the_list(cx);
+    let row = bounds(cx, ids::sidebar_session(order[2])).unwrap().center();
+    let head = bounds(cx, ids::SESSION_HEAD).unwrap();
+    let right = point(head.right() - head.size.width * 0.2, head.bottom() + px(260.));
+    crate::support::pointer::carry(cx, row, right);
+    frame(cx);
+    frame(cx);
+    assert!(bounds(cx, ids::PROJECTS_POPOVER).is_none(), "the list gives way");
+    let beside = cockpit(&crowd.shell, cx).read_with(cx, |view, _| view.beside_shown());
+    assert_eq!(beside, Some(order[2]), "and the row lands as a pill does");
 }
