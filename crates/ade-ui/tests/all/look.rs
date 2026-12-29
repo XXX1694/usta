@@ -186,12 +186,12 @@ fn the_counter_opens_a_session_that_needs_the_person(cx: &mut TestAppContext) {
     let cockpit = bind(&shell, cx);
     let crowd = crowd(&shell, cx);
     open_session(&shell, cx, crowd.ready.id);
-    cx.update(|window, cx| window.click(ids::BAR_AGENTS, cx));
+    cx.update(|window, cx| window.click(ids::TITLE_WAITING, cx));
     frame(cx);
     cockpit.read_with(cx, |cockpit, _| {
         assert_eq!(cockpit.shown_session(), Some(crowd.asking.id));
     });
-    cx.update(|window, cx| window.click(ids::BAR_AGENTS, cx));
+    cx.update(|window, cx| window.click(ids::TITLE_WAITING, cx));
     frame(cx);
     cockpit.read_with(cx, |cockpit, _| {
         assert_eq!(
@@ -258,7 +258,7 @@ fn a_row_of_the_projects_takes_two_lines_and_a_pill_one(cx: &mut TestAppContext)
             [px(26.); 3],
             "a pill is one line, whatever its session says"
         );
-        assert!(window.find(ids::BAR_PLAN).visible());
+        assert!(window.find(ids::STRIP_LIMITS).visible());
     });
 }
 

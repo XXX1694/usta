@@ -184,8 +184,23 @@ fn the_bar_says_where_i_am_and_how_the_machine_is(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
     assert_eq!(desk.says(ids::BAR_BRANCH), format!("{BRANCH} ↑1"));
     assert_eq!(desk.says(ids::BAR_CHANGES), "1 file +61 −9");
-    assert_eq!(desk.says(ids::BAR_AGENTS), "1 working 1 needs you");
-    assert_eq!(desk.says(ids::BAR_PLAN), "Limit: 5h 41% · week 12%");
+    assert_eq!(
+        desk.says(ids::BAR_AGENTS),
+        "1 working",
+        "who needs the person is said once, in the strip"
+    );
+    assert!(desk.shows(ids::TITLE_WAITING) && desk.shows(ids::STRIP_LIMITS));
+    assert!(!desk.shows(ids::BAR_PLAN), "the strip says the limits");
+    desk.cx.simulate_resize(size(px(980.), px(900.)));
+    desk.rests();
+    assert!(!desk.shows(ids::STRIP_LIMITS));
+    assert_eq!(
+        desk.says(ids::BAR_PLAN),
+        "Limit: 5h 41% · week 12%",
+        "where the strip has no room for them the bar says them"
+    );
+    desk.cx.simulate_resize(size(px(1440.), px(900.)));
+    desk.rests();
     assert_eq!(desk.says(ids::BAR_VERSION), env!("CARGO_PKG_VERSION"));
     let branch = desk.spoken(ids::BAR_BRANCH);
     assert_eq!(branch, format!("Branch {BRANCH}, 1 commit not pushed"));
@@ -199,7 +214,7 @@ fn the_bar_says_where_i_am_and_how_the_machine_is(cx: &mut TestAppContext) {
     let _in_russian = here(Tongue::Russian);
     desk.cockpit.update(desk.cx, |_, cx| cx.notify());
     desk.rests();
-    assert_eq!(desk.says(ids::BAR_AGENTS), "1 работает 1 ждёт вас");
+    assert_eq!(desk.says(ids::BAR_AGENTS), "1 работает");
     assert_eq!(
         desk.spoken(ids::BAR_CHANGES),
         "Правки, 1 файл, добавлено 61, удалено 9"
@@ -222,8 +237,8 @@ fn the_bar_is_drawn_only_when_its_own_fact_changes(cx: &mut TestAppContext) {
     });
     assert_eq!(panel, 0);
     assert!(desk.drawn_after(|desk| desk.edits(75)) > 0);
-    let limit = desk.drawn_after(|desk| desk.turns(|chat| chat.plan = Some(plan(42))));
-    assert!(limit > 0);
+    let limit = desk.drawn_after(|desk| desk.turns(|chat| chat.plan = Some(plan(93))));
+    assert!(limit > 0, "a limit that is nearly spent comes into the bar");
     let rested = desk.drawn_after(|desk| {
         desk.turns(|chat| chat.agent_status = AgentStatus::Idle);
     });
@@ -264,7 +279,7 @@ fn edits_are_counted_once_a_second(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn each_cell_opens_its_own_place(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
-    click(ids::BAR_AGENTS, desk.cx);
+    click(ids::TITLE_WAITING, desk.cx);
     let shown = desk
         .cockpit
         .read_with(desk.cx, |cockpit, _| cockpit.shown_session());
@@ -280,7 +295,7 @@ fn each_cell_opens_its_own_place(cx: &mut TestAppContext) {
         .read_with(desk.cx, |cockpit, _| cockpit.panel_tab());
     assert_eq!(tab, PanelTab::Changes);
 
-    click(ids::BAR_PLAN, desk.cx);
+    click(ids::STRIP_LIMITS, desk.cx);
     assert_eq!(desk.view(), CenterView::Settings);
     assert!(!desk.shows(ids::BAR_BRANCH), "no chat, no branch");
     open_session(&desk.shell, desk.cx, desk.chat.id);
@@ -305,11 +320,11 @@ fn f6_leads_into_the_bar_and_escape_back(cx: &mut TestAppContext) {
     press(desk.cx, "end");
     assert!(has_focus(desk.cx, ids::BAR_VERSION));
     press(desk.cx, "left");
-    assert!(has_focus(desk.cx, ids::BAR_PLAN));
+    assert!(has_focus(desk.cx, ids::BAR_AGENTS));
     press(desk.cx, "escape");
     assert_eq!(desk.cx.update(|window, cx| window.focused(cx)), held);
     press(desk.cx, "f6");
-    assert!(has_focus(desk.cx, ids::BAR_PLAN), "where it was left");
+    assert!(has_focus(desk.cx, ids::BAR_AGENTS), "where it was left");
     press(desk.cx, "home");
     press(desk.cx, "enter");
     assert_eq!(desk.view(), CenterView::Settings);

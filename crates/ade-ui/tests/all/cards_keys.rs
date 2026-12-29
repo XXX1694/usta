@@ -169,7 +169,7 @@ fn the_counter_goes_to_the_card_as_its_key_does(cx: &mut TestAppContext) {
     let (_, id, cx) = asked(cx);
     cx.update(|window, cx| window.click(ids::BAR_SETTINGS, cx));
     frame(cx);
-    cx.update(|window, cx| window.click(ids::BAR_AGENTS, cx));
+    cx.update(|window, cx| window.click(ids::TITLE_WAITING, cx));
     frame(cx);
     frame(cx);
     assert!(has_focus(cx, ids::question_option(id, 0)));

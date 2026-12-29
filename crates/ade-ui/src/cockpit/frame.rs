@@ -3,6 +3,8 @@ use std::ops::Range;
 use ade_core::SessionId;
 use gpui_kit::{Context, Pixels};
 
+use crate::tokens::strip;
+
 use super::side::Lent;
 use super::{CenterView, Cockpit, PanelTab, Review};
 use crate::theme::layout;
@@ -327,9 +329,10 @@ impl Cockpit {
         if self.frame.widths == widths {
             return;
         }
-        let before = self.fit();
+        let (before, was) = (self.fit(), self.frame.widths.window);
         self.frame.widths = widths;
-        if self.fit() != before {
+        let says_the_limits = |wide: Pixels| wide >= strip::LIMITS_FROM;
+        if self.fit() != before || says_the_limits(was) != says_the_limits(widths.window) {
             cx.notify();
         }
     }

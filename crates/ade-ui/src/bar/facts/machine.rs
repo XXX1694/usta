@@ -85,7 +85,25 @@ impl Limits {
     }
 }
 
+impl Limits {
+    pub const NEARLY: u8 = 80;
+
+    pub fn is_nearly_spent(&self) -> bool {
+        let both = [&self.five_hours, &self.week];
+        let mut both = both.into_iter().flatten();
+        both.any(|limit| limit.percent >= Self::NEARLY)
+    }
+}
+
 impl Agents {
+    pub(super) fn beside_the_strip(cockpit: &Cockpit) -> Self {
+        Self {
+            waiting: Vec::new(),
+            waits_out_of_sight: false,
+            ..Self::of(cockpit)
+        }
+    }
+
     pub(super) fn of(cockpit: &Cockpit) -> Self {
         let (state, shown) = (cockpit.state(), cockpit.shown_session());
         let mut agents = Self::default();
