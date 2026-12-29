@@ -1,15 +1,18 @@
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, EventId, Picks, TaskSession, TraceEvent};
+use ade_core::{AgentStatus, BusEvent, EventId, Picks, QuestionAnswer, TaskSession, TraceEvent};
 use ade_core::{TraceKind, TracePayload};
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{ElementId, ScrollDelta, TestAppContext, VisualTestContext, point, px, size};
+use gpui_kit::{
+    Bounds, ElementId, ScrollDelta, TestAppContext, VisualTestContext, point, px, size,
+};
 
-use crate::composer_island::{Desk, cx_reduces_motion, desk, island};
+use crate::composer_island::{Desk, GROWS_FOR, UNTIL_IT_RESTS, cx_reduces_motion, desk, island};
+use crate::question_below::sheet_that_folds;
 use crate::support::keys::{has_focus, press};
 use crate::support::pointer::bounds;
-use crate::support::wakeups::let_cards_rest;
+use crate::support::wakeups::{let_cards_rest, pass};
 use crate::support::{feed, frame, trace};
 
 pub const ANSWERS: usize = 6;
@@ -17,6 +20,7 @@ const CHAT_KEEPS: f32 = 0.4;
 const A_NOTCH: f32 = 60.;
 const MOST_NOTCHES: usize = 60;
 const LINES_OF_THE_CHAT: f32 = 80.;
+const FAR_BELOW: f32 = 10_000.;
 
 fn at_length(of: &TaskSession, several: bool) -> TraceEvent {
     let words = "What should happen on a phone that has neither Face ID nor a fingerprint \
@@ -37,6 +41,10 @@ fn at_length(of: &TaskSession, several: bool) -> TraceEvent {
 
 pub fn asks_at_length(desk: &mut Desk<'_>, several: bool) -> EventId {
     let asked = at_length(&desk.chat, several);
+    asks_this(desk, asked)
+}
+
+fn asks_this(desk: &mut Desk<'_>, asked: TraceEvent) -> EventId {
     let card = asked.id;
     let mut waits = desk.chat.clone();
     waits.agent_status = AgentStatus::NeedsYou;
@@ -200,4 +208,34 @@ fn a_digit_that_picks_one_of_several_brings_it_into_sight(cx: &mut TestAppContex
     assert!(is_in_sight(desk.cx, last), "what was picked is seen");
     the_island_keeps_its_limit((880., 640.), desk.cx);
     let _ = &mut desk;
+}
+
+#[gpui_kit::test]
+fn the_answer_to_a_tall_question_folds_from_no_taller_than_it_was_seen(cx: &mut TestAppContext) {
+    let mut desk = desk(AgentStatus::Working, cx);
+    desk.cx.simulate_resize(size(px(880.), px(640.)));
+    let asked = at_length(&desk.chat, false);
+    let card = asks_this(&mut desk, asked.clone());
+    pass(UNTIL_IT_RESTS, desk.cx);
+    let seen = island(desk.cx, ids::ISLAND_ASKED).size.height;
+    let whole = island(desk.cx, ids::question_card(card)).size.height;
+    assert!(whole > seen, "it stood taller than it was seen");
+    let mut told = asked;
+    if let TracePayload::Question { answer, .. } = &mut told.payload {
+        *answer = Some(QuestionAnswer::Chosen { index: 1 });
+    }
+    feed(&desk.shell, desk.cx, vec![BusEvent::Trace(Arc::new(told))]);
+    let mut folding = Vec::new();
+    for _ in 0..GROWS_FOR {
+        pass(1, desk.cx);
+        let line = island(desk.cx, ids::question_card(card));
+        let timeline = island(desk.cx, ids::SESSION_TIMELINE);
+        let below = Bounds::new(timeline.origin, size(timeline.size.width, px(FAR_BELOW)));
+        folding.extend(sheet_that_folds(desk.cx, below, line.top()));
+    }
+    let first = folding.first().copied().unwrap_or_default();
+    assert!(
+        first > 0. && px(first) <= seen,
+        "the fold begins inside what was seen ({seen:?}): {folding:?}"
+    );
 }

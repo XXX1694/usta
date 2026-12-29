@@ -103,20 +103,16 @@ fn the_box_on_its_island_draws_no_line_of_its_own(cx: &mut TestAppContext) {
     frame(desk.cx);
     assert!(keyboard_in_the_box(&desk.shell, desk.cx));
     let words = island(desk.cx, ids::COMPOSER);
-    let (_, lines) = laid_in(desk.cx, words);
-    assert_eq!(lines, vec![], "the hairline of the island is the only one");
+    assert_eq!(
+        laid_in(desk.cx, words),
+        (vec![], vec![]),
+        "the column of the text paints no line and no fill of its own"
+    );
     let field = island(desk.cx, ids::ISLAND_COMPOSER);
-    let across = desk.cx.update(|window, _| {
-        let scale = window.scale_factor();
-        let (field, words) = (field.scale(scale), words.scale(scale));
-        let quads = window.painted_quads().into_iter();
-        let lined = quads.filter(|quad| {
-            let is_inside =
-                quad.bounds.top() > field.top() && quad.bounds.bottom() <= field.bottom();
-            let is_as_wide = (quad.bounds.size.width.0 - words.size.width.0).abs() < 2.;
-            is_inside && is_as_wide && quad.border_widths.top.0 > 0.
-        });
-        lined.count()
-    });
-    assert_eq!(across, 0, "no line across the column of the text");
+    let (glass, ring) = desk.cx.update(|_, cx| (cx.look().glass, cx.theme().ring));
+    assert_eq!(
+        laid_in(desk.cx, field),
+        (vec![glass.chrome], vec![ring]),
+        "the hairline of the island is the only one"
+    );
 }

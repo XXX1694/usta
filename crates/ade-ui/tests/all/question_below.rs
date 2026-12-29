@@ -196,7 +196,7 @@ fn the_question_keeps_inside_the_smallest_window_with_the_largest_text(cx: &mut 
     assert!(words.bottom() <= field.bottom() && words.bottom() <= px(640.));
 }
 
-fn sheet_that_folds(
+pub fn sheet_that_folds(
     cx: &mut VisualTestContext,
     within: Bounds<Pixels>,
     from: Pixels,
