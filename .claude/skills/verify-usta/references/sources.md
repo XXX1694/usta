@@ -222,6 +222,7 @@ Code: `ade-ui/src/session/beside.rs`, `ade-ui/src/session/pair.rs`, `ade-ui/src/
 | `two-active` | 0.6.2 | `ade-ui/tests/all/two_sessions.rs::enter_and_stop_reach_only_the_active_agent` |
 | `two-close` | 0.6.2 | `ade-ui/tests/all/two_sessions.rs::a_column_closes_with_its_session_and_the_other_stays` |
 | `two-restart` | 0.6.2 | `ade-ui/tests/all/two_sessions.rs::two_sessions_are_there_again_after_a_restart` |
+| `two-sheet` | 0.13.0 | `ade-ui/tests/all/chat_sheets.rs::two_chats_are_one_sheet_with_a_seam` |
 
 ## other-agents
 

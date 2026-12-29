@@ -11,7 +11,7 @@ When an agent waits, its request stands as a card in the chat, and its question 
 - `card-reply`: `Reply` denies with words for the agent.
 - `card-final`: what cannot be undone is said under the title, and the keyboard stands on `Deny`.
 - `card-question`: a question with options, notes and an answer of one's own. Where several answers may be given, each option is turned on and off, and `Reply` sends what is chosen together.
-- `card-below`: an open question stands under the chat on the place of the message box, on the warm sheet, and grows out of the box upward while the chat gives way. The box stays under the answers and says `Answer above first`. Once answered, one line with the answer stands in the chat and the box is back. A request for a permission, a plan, a question that moved to the terminal and the chat beside the code keep the card in the chat.
+- `card-below`: an open question stands under the chat on the place of the message box, on the warm sheet, and grows out of the box upward while the chat gives way. The chat always keeps two fifths of the middle: a question that needs more scrolls inside its island, by the wheel and by the keys, and the box stays under it. The box says `Answer above first` and, at its right, `↑↓ · Enter`: from an empty box `up` goes to the last answer and `down` to the first, and `Enter` there answers with it. In a box with text the arrows and `Enter` belong to the text. Once answered, one line with the answer stands in the chat and the box is back. A request for a permission, a plan, a question that moved to the terminal, the chat behind another chat and the chat beside the code keep the card in the chat.
 - `card-plan`: a plan is approved or answered step by step.
 - `card-helper`: says which helper asks.
 - `card-meant`: a click that was on its way answers nothing.
@@ -34,12 +34,14 @@ Steps:
 
 - **Allow.** In `permission`, `wait 1000`, `key tab` to `Allow`, `key enter`. The card folds and the row says `Allowed`.
 - **Final.** Open `permission-delete`. The ring of the keyboard stands on `Deny`.
-- **Question.** In `question` the question stands under the chat (`id:island-composer`, `id:waiting-card`). `key cmd-shift-a` twice brings the keyboard to its answers (the first press goes to the other session that waits); then `key 2` chooses and sends the second. Without that the digit is typed into the box.
+- **Question.** In `question` the question stands under the chat (`id:island-composer`, `id:waiting-card`, its scrolled part `id:island-asked`). `click id:composer`, `key down`, `key down`, `key enter` answers with the second. `key cmd-shift-a` twice brings the keyboard to its answers too (the first press goes to the other session that waits); then `key 2` chooses and sends the second. A digit typed in the box is a letter.
 - **Plan.** In `plan`, press the number of a step and type. `Reply` sends all notes as one text.
 
 ## Gotchas
 
-- A card that has just come takes no answer for a third of a second. Wait before the first press.
+- A card that has just come takes no answer for a third of a second. Wait before the first press. A question that the wheel has just moved inside its island rests the same third of a second; one that a key moved does not.
+- While a question stands under the chat, `up` in an empty box does not bring back the last message: it goes to the answers. It does again once the question is answered.
+- No scene of the demo asks a question too tall for its island: there are three answers.
 - No digit ever allows a command.
 - A question that takes several answers is answered in its session only: Home shows its title. A digit, a click, `Enter` or `Space` turns an option, `Reply` is idle until one is chosen. No scene of the demo asks such a question.
 - Allowed for good means until the session ends for edits, and a rule of the project for commands. The button says which.

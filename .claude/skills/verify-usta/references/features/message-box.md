@@ -4,11 +4,11 @@ The box under the chat is an island of its own. It takes words, files, commands 
 
 ## Sub-features
 
-- `box-island`: the box lies on a sheet of its own under the chat, as wide as the chat and a gap below it. Its hairline takes the accent while the keyboard is there. A question of the agent grows out of it (`card-below`). A chat shown beside the code keeps the box at its foot as before.
+- `box-island`: the box lies on a sheet of its own under the chat, as wide as the chat and a gap below it. A click anywhere on that sheet, its margins and its lower rim too, puts the keyboard into the box. Its hairline takes the accent while the keyboard is there, under a card that waits too, and the box draws no line of its own. A question of the agent grows out of it (`card-below`). A chat shown beside the code keeps the box at its foot as before.
 - `box-send`: Enter sends. A session that has ended goes on with the message.
 - `box-queue`: a message for a busy agent waits in sight; `cmd-enter` sends it at once.
 - `box-draft`: every session keeps its draft, also after a restart.
-- `box-recall`: `up` brings back earlier messages.
+- `box-recall`: `up` brings back earlier messages. While a question stands under the chat `up` in an empty box goes to its answers instead (`card-below`).
 - `box-change`: a sent message can be changed and sent again.
 - `box-stop`: stops the agent.
 - `box-files`: files and pictures by drop, by `cmd-u` or by `cmd-v`, as tiles.
