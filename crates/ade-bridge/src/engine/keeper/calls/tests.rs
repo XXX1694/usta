@@ -52,6 +52,13 @@ fn writes() -> Value {
     })
 }
 
+fn writes_as_another_make() -> Value {
+    json!({
+        "tool_name": "write_file",
+        "tool_input": { "file_path": FILE, "content": WAS_HERE },
+    })
+}
+
 async fn news(rig: &mut Rig) -> CheckpointNews {
     rig.until("news of a checkpoint", |event| match event {
         BusEvent::Checkpoint(_, news) => Some(CheckpointNews::clone(news)),
@@ -115,7 +122,17 @@ impl Beside {
     }
 
     async fn neighbour_writes_if_it_may(&self) -> bool {
-        let (_, (status, said)) = self.neighbour.guarded(writes()).await;
+        let (_, answer) = self.neighbour.guarded(writes()).await;
+        self.neighbour_writes_if(answer)
+    }
+
+    async fn neighbour_of_another_make_writes_if_it_may(&self) -> bool {
+        let call = writes_as_another_make();
+        let answer = self.neighbour.send("ask", "BeforeTool", call).await;
+        self.neighbour_writes_if(answer)
+    }
+
+    fn neighbour_writes_if(&self, (status, said): (u16, String)) -> bool {
         match status {
             204 => fs::write(self.path().join(FILE), WAS_HERE).unwrap(),
             200 => assert!(said.contains(FILES_GO_BACK), "it was told: {said}"),
@@ -204,4 +221,47 @@ async fn a_call_that_was_let_through_is_work_before_the_engine_hears_of_it() {
         rig.bridge.neighbours.is_at_work(other.id),
         "the call was let through and nobody counts the session as at work"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_yes_of_the_person_lets_no_agent_of_another_make_write_while_the_files_go_back() {
+    let mut beside = Beside::in_one_folder().await;
+    let point = beside.point().await;
+    let allowed = beside.rig.bridge.speaker(beside.neighbour.session);
+    allowed.gives(FILE.to_owned());
+    let held = beside.is_held_by_another_program();
+    beside.goes_back(&point);
+    beside.stands_on_its_way_back().await;
+
+    let wrote = beside.neighbour_of_another_make_writes_if_it_may().await;
+
+    drop(held);
+    assert_eq!(beside.went_back_or_not().await, Ok(()));
+    let left = beside.text();
+    assert!(!wrote, "what the person allowed is gone: {left:?} is left");
+    assert_eq!(left, "one\n");
+    assert!(
+        beside.neighbour_of_another_make_writes_if_it_may().await,
+        "it is over and the yes still holds"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_of_another_make_that_was_let_through_is_work_until_its_agent_is_heard_again() {
+    let mut beside = Beside::in_one_folder().await;
+    let point = beside.point().await;
+
+    assert!(beside.neighbour_of_another_make_writes_if_it_may().await);
+    beside.goes_back(&point);
+
+    let refused = beside.went_back_or_not().await;
+    let reason = refused.expect_err("the files went back under a call that runs");
+    assert!(reason.contains("Another session"), "{reason}");
+    assert_eq!(beside.text(), WAS_HERE);
+
+    let done = json!({ "tool_name": "Write", "tool_input": { "file_path": FILE } });
+    beside.neighbour.tell("PostToolUse", done).await;
+    assert!(beside.neighbour.is_alive().await, "its room is gone");
+    beside.goes_back(&point);
+    assert_eq!(beside.went_back_or_not().await, Ok(()), "the call is over");
 }

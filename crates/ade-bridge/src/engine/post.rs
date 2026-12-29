@@ -90,7 +90,7 @@ impl Live {
                     _ => self.ask(visit, event, looked, answer, bus),
                 }
             }
-            Incoming::Event { event, .. } => {
+            Incoming::Event { event, passed, .. } => {
                 if transcript::settles(&event.kind) {
                     self.catch_up(bus).await;
                 }
@@ -100,6 +100,7 @@ impl Live {
                 );
                 self.handle(event, bus);
                 self.follow(fresh);
+                drop(passed);
             }
             Incoming::Abandoned { visit, expired, .. } => {
                 self.abandon(&visit, expired, checks, bus);
