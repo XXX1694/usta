@@ -1,17 +1,23 @@
 use ade_bridge::readiness::Account;
-use ade_core::{AgentStatus, Cause};
+use ade_core::{AgentStatus, Cause, Effort, SessionId, time};
+use ade_ui::cockpit::Wait;
 use ade_ui::ids;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 use crate::support;
-use crate::support::failing::{Stage, headline, offers, presses, shows};
+use crate::support::failing::{Desk, Stage, headline, offers, presses, shows};
 use crate::support::frame;
-use crate::support::mac::{SIGNED_IN, SIGNED_OUT, until};
+use crate::support::mac::{SIGNED_IN, SIGNED_OUT, until, until_told};
 
 const EXPIRED: &str = "Your sign-in to Claude has expired";
 const GONE: &str = "case \"$*\" in *--resume*) echo 'No conversation found with session ID: 5f0c2d0e' >&2\n\
     tell SessionEnd ',\"reason\":\"other\"'; exit 1 ;; esac\n\
     start; hear; prompt; answer \"Done.\"; hear; prompt; answer \"Done.\"; rest\n";
+const GONE_AT_ONCE: &str = "case \"$*\" in *--resume*) echo 'No conversation found with session ID: 5f0c2d0e' >&2\n\
+    exit 1 ;; esac\n\
+    gate; start; hear; prompt; answer \"Done.\"; rest\n";
+const WAITS_TO_BEGIN: &str = "gate; start; hear; prompt; answer \"Done.\"; rest\n";
+const ENDS: &str = "start; hear; prompt; answer \"Done.\"; hear; exit 0\n";
 const ANSWERS: &str = "start; hear; prompt; answer \"Done.\"; rest\n";
 
 fn failing(code: &str, words: &str) -> String {
@@ -20,6 +26,38 @@ fn failing(code: &str, words: &str) -> String {
 
 fn sees(id: &'static str, cx: &mut VisualTestContext) -> bool {
     shows(id, cx)
+}
+
+fn ends_a_conversation(stage: &Stage, desk: &Desk, cx: &mut VisualTestContext) -> SessionId {
+    let id = desk.begins(stage.folder.path(), cx);
+    desk.is_ready(id, cx);
+    desk.says("fix the total", cx);
+    until(cx, "the answer", |cx| {
+        desk.session(id, cx).agent_status == AgentStatus::Idle && stage.typed().len() == 1
+    });
+    desk.says("bye", cx);
+    until(cx, "the end", |cx| {
+        desk.session(id, cx).agent_status == AgentStatus::Done
+    });
+    id
+}
+
+fn waits_in_the_queue(desk: &Desk, id: SessionId, cx: &mut VisualTestContext) {
+    until_told(cx, "the message to wait in the queue", |cx| {
+        (!shows(ids::queued(id, 0), cx)).then(|| desk.stands(id, cx))
+    });
+}
+
+fn finds_it_gone(desk: &Desk, id: SessionId, cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        desk.cockpit.update(cx, |cockpit, cx| {
+            assert!(cockpit.resume_session(id, window, cx));
+        });
+    });
+    until(cx, "the reason", |cx| {
+        headline(cx) == "Claude Code no longer has this conversation"
+    });
+    assert_eq!(offers(cx), "Start again");
 }
 
 #[gpui_kit::test]
@@ -153,29 +191,12 @@ fn a_gateway_named_in_the_project_counts_as_an_account(cx: &mut TestAppContext) 
 
 #[gpui_kit::test]
 fn a_conversation_that_is_gone_can_be_begun_anew(cx: &mut TestAppContext) {
-    let stage = Stage::new("start; hear; prompt; answer \"Done.\"; hear; exit 0\n");
+    let stage = Stage::new(ENDS);
     let (desk, cx) = stage.opens(cx);
-    let id = desk.begins(stage.folder.path(), cx);
-    desk.is_ready(id, cx);
-    desk.says("fix the total", cx);
-    until(cx, "the answer", |cx| {
-        desk.session(id, cx).agent_status == AgentStatus::Idle && stage.typed().len() == 1
-    });
-    desk.says("bye", cx);
-    until(cx, "the end", |cx| {
-        desk.session(id, cx).agent_status == AgentStatus::Done
-    });
+    let id = ends_a_conversation(&stage, &desk, cx);
 
     stage.plays(GONE);
-    cx.update(|window, cx| {
-        desk.cockpit.update(cx, |cockpit, cx| {
-            assert!(cockpit.resume_session(id, window, cx));
-        });
-    });
-    until(cx, "the reason", |cx| {
-        headline(cx) == "Claude Code no longer has this conversation"
-    });
-    assert_eq!(offers(cx), "Start again");
+    finds_it_gone(&desk, id, cx);
     presses(ids::SESSION_NOTICE_MAIN, cx);
     until(cx, "a new conversation", |cx| {
         stage.runs().len() == 3 && desk.trouble(id, cx).is_none()
@@ -184,7 +205,66 @@ fn a_conversation_that_is_gone_can_be_begun_anew(cx: &mut TestAppContext) {
     assert!(runs[1].contains("--resume") && !runs[2].contains("--resume"));
     desk.is_ready(id, cx);
     desk.says("then add tests", cx);
-    until(cx, "the message to go", |_| stage.typed().len() == 3);
+    until_told(cx, "the message to go", |cx| {
+        (stage.typed().len() != 3).then(|| desk.stands(id, cx))
+    });
+}
+
+#[gpui_kit::test]
+fn a_message_goes_to_a_conversation_begun_anew_before_the_bridge_heard_of_its_end(
+    cx: &mut TestAppContext,
+) {
+    let stage = Stage::new(ENDS);
+    let (desk, cx) = stage.opens(cx);
+    let id = ends_a_conversation(&stage, &desk, cx);
+
+    stage.plays(GONE_AT_ONCE);
+    let held = stage.holds_the_bridge();
+    finds_it_gone(&desk, id, cx);
+    presses(ids::SESSION_NOTICE_MAIN, cx);
+    until(cx, "a new conversation", |cx| {
+        let waits = desk
+            .cockpit
+            .read_with(cx, |cockpit, cx| cockpit.waits_for(id, cx));
+        stage.runs().len() == 3 && waits == Some(Wait::Start)
+    });
+    desk.says("then add tests", cx);
+    waits_in_the_queue(&desk, id, cx);
+
+    held.lets_go();
+    stage.opens_the_gate();
+    until_told(cx, "the message to go", |cx| {
+        (stage.typed().len() != 3).then(|| desk.stands(id, cx))
+    });
+    until_told(cx, "the notice to stay away", |cx| {
+        let is_well = headline(cx).is_empty() && desk.trouble(id, cx).is_none();
+        (!is_well).then(|| desk.stands(id, cx))
+    });
+}
+
+#[gpui_kit::test]
+fn a_change_made_as_claude_code_begins_does_not_hold_a_message_back(cx: &mut TestAppContext) {
+    let stage = Stage::new(WAITS_TO_BEGIN);
+    let (desk, cx) = stage.opens(cx);
+    let id = desk.begins(stage.folder.path(), cx);
+    until(cx, "an agent nobody heard yet", |cx| {
+        let waits = desk
+            .cockpit
+            .read_with(cx, |cockpit, cx| cockpit.waits_for(id, cx));
+        waits == Some(Wait::Start)
+    });
+    desk.says("fix the total", cx);
+    waits_in_the_queue(&desk, id, cx);
+
+    let begun = stage.hears_claude_begin();
+    time::hold(begun.updated_at);
+    desk.cockpit.update(cx, |cockpit, cx| {
+        cockpit.keep_effort(id, Effort::Max, cx);
+    });
+    until_told(cx, "the message to go", |cx| {
+        let is_kept = desk.session(id, cx).effort == Some(Effort::Max);
+        (stage.typed().len() != 1 || !is_kept).then(|| desk.stands(id, cx))
+    });
 }
 
 #[gpui_kit::test]

@@ -236,3 +236,23 @@ async fn one_event_the_store_refuses_does_not_hold_back_or_take_down_the_others(
     let told = "A part of this chat is not saved";
     assert_eq!(summaries(&store, session), ["before", "after", told]);
 }
+
+#[tokio::test]
+async fn a_queue_does_not_hear_its_owner_and_everybody_else_does() {
+    let bus = EventBus::new(64);
+    let (mut own, mut other) = (bus.queue(|_| true), bus.queue(|_| true));
+    let mut subscription = bus.subscribe();
+    let owner = bus.not_heard_by(&own);
+    let session_id = SessionId::new();
+
+    owner.publish_trace(trace(session_id, "of the owner".into()));
+    bus.publish_trace(trace(session_id, "of another".into()));
+
+    let heard = |event: Option<BusEvent>| summary_of(BusRecv::Event(event.unwrap()));
+    assert_eq!(heard(own.try_recv()), "of another");
+    assert!(own.try_recv().is_none());
+    assert_eq!(heard(other.try_recv()), "of the owner");
+    assert_eq!(heard(other.try_recv()), "of another");
+    assert_eq!(summary_of(subscription.recv().await), "of the owner");
+    assert_eq!(summary_of(subscription.recv().await), "of another");
+}

@@ -2,7 +2,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_bridge::{Bridge, Forwarder, Installer};
-use ade_core::{EventBus, PermissionMode, Project, SessionId, TaskSession, Trouble};
+use ade_core::{
+    BusEvent, BusRecv, EventBus, PermissionMode, Project, SessionId, TaskSession, Trouble,
+};
 use ade_ui::Shell;
 use ade_ui::cockpit::{Choices, Cockpit};
 use ade_ui::ids;
@@ -38,8 +40,20 @@ limits() {
         "$(($(date +%s) + $1))" | /bin/sh "$hook" status >/dev/null
 }
 rest() { exec cat > /dev/null; }
+gate() { until [ -e "$stage/gate" ]; do sleep 0.05; done; }
 . "$stage/scene"
 "#;
+
+const WORKERS: usize = 2;
+const LONGEST: std::time::Duration = std::time::Duration::from_secs(120);
+
+pub struct Held(Vec<std::sync::mpsc::Sender<()>>);
+
+impl Held {
+    pub fn lets_go(self) {
+        drop(self.0);
+    }
+}
 
 pub struct Stage {
     pub mac: Mac,
@@ -47,13 +61,13 @@ pub struct Stage {
     pub bus: EventBus,
     home: TempDir,
     bridge: Bridge,
-    _runtime: tokio::runtime::Runtime,
+    runtime: tokio::runtime::Runtime,
 }
 
 impl Stage {
     pub fn new(scene: &str) -> Self {
         let runtime = tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(2)
+            .worker_threads(WORKERS)
             .enable_all()
             .build()
             .unwrap();
@@ -75,7 +89,7 @@ impl Stage {
             bus,
             home,
             bridge,
-            _runtime: runtime,
+            runtime,
         };
         stage.plays(scene);
         stage
@@ -87,6 +101,48 @@ impl Stage {
 
     pub fn plays(&self, scene: &str) {
         self.mac.write("bin/scene", scene);
+    }
+
+    pub fn opens_the_gate(&self) {
+        self.mac.write("bin/gate", "");
+    }
+
+    pub fn hears_claude_begin(&self) -> Arc<TaskSession> {
+        let mut told = self.bus.subscribe();
+        self.opens_the_gate();
+        let deadline = std::time::Instant::now() + LONGEST;
+        loop {
+            match told.try_recv() {
+                Some(BusRecv::Event(BusEvent::Session(session))) if session.heard_at.is_some() => {
+                    return session;
+                }
+                Some(_) => {}
+                None => {
+                    let waits = std::time::Instant::now() < deadline;
+                    assert!(
+                        waits,
+                        "timed out waiting for the bridge to hear Claude Code"
+                    );
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+            }
+        }
+    }
+
+    pub fn holds_the_bridge(&self) -> Held {
+        let stand = Arc::new(std::sync::Barrier::new(WORKERS + 1));
+        let held = (0..WORKERS).map(|_| {
+            let (lets_go, waits) = std::sync::mpsc::channel::<()>();
+            let stand = Arc::clone(&stand);
+            self.runtime.spawn(async move {
+                stand.wait();
+                let _ = waits.recv();
+            });
+            lets_go
+        });
+        let held = Held(held.collect());
+        stand.wait();
+        held
     }
 
     fn told(&self, name: &str) -> String {
@@ -167,6 +223,26 @@ impl Desk {
         wait_until(cx, "the trouble", |cx| self.trouble(id, cx).is_some());
         frame(cx);
         self.trouble(id, cx).unwrap()
+    }
+
+    pub fn stands(&self, id: SessionId, cx: &mut VisualTestContext) -> String {
+        let session = self.session(id, cx);
+        let cause = session
+            .trouble
+            .as_ref()
+            .map(|trouble| trouble.cause.clone());
+        let (block, waits, queued) = self.cockpit.read_with(cx, |cockpit, cx| {
+            let block = cockpit.send_block_for(id, cx);
+            (block, cockpit.waits_for(id, cx), cockpit.queued_for(id))
+        });
+        let (link, started) = self.cockpit.read_with(cx, |cockpit, _| {
+            (cockpit.agent_link(&session), cockpit.started_at(id))
+        });
+        format!(
+            "the session is {:?} with {cause:?}, started at {started:?}, heard at {:?} ({link:?}), \
+             {queued} queued, blocked by {block:?}, waits for {waits:?}",
+            session.agent_status, session.heard_at
+        )
     }
 
     pub fn says(&self, text: &str, cx: &mut VisualTestContext) {
