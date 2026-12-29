@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use ade_bridge::{Health, Installer};
+use ade_bridge::{BridgeError, Health, Installer};
 use ade_core::{
     Ability, AgentStatus, Cause, ProjectId, SessionChange, SessionId, TaskSession, enclosed, time,
 };
@@ -107,7 +107,10 @@ impl Cockpit {
             }
             let failed = installer.install(&root).err().map(|error| {
                 tracing::warn!(%error, root = %root.display(), "Claude Code hooks were not installed");
-                error.to_string()
+                match error {
+                    BridgeError::Held { .. } => say::cockpit::changes_it_elsewhere().to_owned(),
+                    other => other.to_string(),
+                }
             });
             Hooks {
                 leaves_a_trace: installer.would_take_something(&root),

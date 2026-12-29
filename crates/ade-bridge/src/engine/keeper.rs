@@ -227,11 +227,12 @@ impl Live {
         self.hands.ways_back.retain(WayBack::is_open);
         self.hands.ways_back.push(way_back.clone());
         neighbours.goes_back(session, way_back.clone());
+        let walk = way_back.ends_with();
         self.hands.last = Some(tokio::spawn(async move {
             after(last).await;
             if neighbours.is_at_work(session) || !way_back.is_open() {
                 let why = why_not(&way_back);
-                way_back.ends();
+                drop(walk);
                 bus.publish_checkpoint(session, refused(why));
                 return;
             }
@@ -273,7 +274,7 @@ impl Live {
                     reason: error.to_string(),
                 },
             };
-            way_back.ends();
+            drop(walk);
             bus.publish_checkpoint(session, news);
         }));
     }
