@@ -18,6 +18,11 @@ ru = "Usta не слышит Claude Code в этом проекте"
 en = "Usta's lines stay in the project's settings"
 ru = "Строки Usta остались в настройках проекта"
 
+[could_not_change]
+with = ["path"]
+en = "Usta could not change {path}. Its lines there do nothing without Usta."
+ru = "Usta не смогла изменить {path}. Её строки там ничего не делают без Usta."
+
 [they_do_nothing_without]
 en = "They do nothing without Usta. To remove them, open .claude/settings.local.json."
 ru = "Без Usta они ничего не делают. Чтобы убрать их, откройте .claude/settings.local.json."

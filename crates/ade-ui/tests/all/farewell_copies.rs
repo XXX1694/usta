@@ -1,8 +1,9 @@
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 
 use ade_bridge::{Forwarder, Health, Installer};
 use ade_project::settings_file;
-use ade_ui::ids;
+use ade_ui::{ids, toasts};
 use gpui_kit::TestAppContext;
 
 use crate::farewell::{as_a_copy_of, asked_with, settings_shown};
@@ -135,4 +136,36 @@ fn what_usta_kept_of_a_folder_that_is_gone_is_looked_at_when_the_window_starts(
     later(cx);
 
     assert!(kept().contains("missed_since"), "the thirty days began");
+}
+
+#[gpui_kit::test]
+fn a_copy_that_cannot_be_changed_is_named_and_the_project_is_left(cx: &mut TestAppContext) {
+    let (stand, _shell, cx) = stand(cx);
+    let (shop, copy) = (stand.folder("shop"), stand.folder("copy-of-shop"));
+    fs::create_dir_all(shop.join(".git/info")).unwrap();
+    as_a_copy_of(&shop, &copy);
+    let known = stand.add(&shop, cx);
+    let of_the_host = Installer::new(Forwarder::at(&stand.base.join("usta-data")));
+    of_the_host.install(&copy).unwrap();
+    let folder = copy.join(".claude");
+    fs::write(folder.join("mine.md"), "mine\n").unwrap();
+
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o555)).unwrap();
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.leave_the_projects(cx));
+    later(cx);
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let told = cx.update(|_, cx| toasts::shown(cx));
+    let said: Vec<String> = told.iter().map(|it| it.message().to_string()).collect();
+    let wanted = format!(
+        "Usta could not change {}. Its lines there do nothing without Usta.",
+        settings_file(&copy).display()
+    );
+    assert_eq!(said, [wanted]);
+    assert!(!settings_file(&shop).exists(), "the project itself is left");
+    assert_eq!(stand.health(known, cx), Some(Health::Missing));
+    let left = stand.cockpit.read_with(cx, |it, _| it.projects_to_leave());
+    assert_eq!(left, 1, "Remove can be pressed again for the copy");
 }

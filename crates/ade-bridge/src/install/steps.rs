@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use ade_project::safe::replace;
 
-use super::before::{Before, Excluded, Shelf, Was};
+use super::before::{Alone, Before, Excluded, Shelf, Was};
 use super::trees;
 use crate::error::BridgeError;
 
@@ -137,7 +137,7 @@ impl Steps {
     }
 
     pub fn are_done(self) -> Result<(), BridgeError> {
-        let _alone = self.shelf.alone();
+        let _alone = Alone::at(&trees::door_of(&self.root));
         self.does()
     }
 
@@ -279,11 +279,16 @@ impl Deed {
         match &self.puts {
             Puts::Folder => fs::create_dir_all(path),
             Puts::Text(text) => replace(path, text),
-            Puts::Nothing if path.is_dir() => fs::remove_dir(path),
-            Puts::Nothing => match fs::remove_file(path) {
-                Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-                done => done,
-            },
+            Puts::Nothing => {
+                let gone = match path.is_dir() {
+                    true => fs::remove_dir(path),
+                    false => fs::remove_file(path),
+                };
+                match gone {
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+                    gone => gone,
+                }
+            }
         }
     }
 }

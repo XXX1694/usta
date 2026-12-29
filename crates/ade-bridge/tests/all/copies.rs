@@ -1,4 +1,5 @@
-use std::fs;
+use std::fs::{self, File, OpenOptions, TryLockError};
+use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -330,4 +331,52 @@ fn the_copies_are_left_first_and_the_line_goes_last() {
     let of_the_project = at(Installer::settings_path(&project));
     assert!(of_the_copy < of_the_project, "{told:?}");
     assert_eq!(told.last(), Some(&project.join(EXCLUDE)), "{told:?}");
+}
+
+#[test]
+fn a_leave_holds_the_git_folder_of_the_repository_while_another_one_comes() {
+    let (_room, room) = room();
+    let (home, project, copy) = (room.join("home"), room.join("shop"), room.join("copy"));
+    repository(&project);
+    copy_of(&project, &copy, "one");
+    let (before, of_the_copy) = (tree(&project), tree(&copy));
+    let installer = installer(&home);
+    installer.install(&project).unwrap();
+    let ours = fs::read_to_string(Installer::settings_path(&project)).unwrap();
+    let read_slowly = Installer::settings_path(&copy);
+    fs::create_dir(copy.join(".claude")).unwrap();
+    let made = Command::new("mkfifo").arg(&read_slowly).status().unwrap();
+    assert!(made.success());
+
+    let met = std::thread::scope(|both| {
+        let of_the_project = both.spawn(|| installer.remove(&project));
+        let mut read_by_the_leave = OpenOptions::new().write(true).open(&read_slowly).unwrap();
+        let door = File::open(project.join(".git")).unwrap();
+        let met = door.try_lock();
+        let waits = matches!(met, Err(TryLockError::WouldBlock));
+        let of_the_copy = waits.then(|| both.spawn(|| installer.remove(&copy)));
+        read_by_the_leave.write_all(ours.as_bytes()).unwrap();
+        drop(read_by_the_leave);
+        of_the_project.join().unwrap().unwrap();
+        let left = of_the_copy.map(|leave| leave.join().unwrap());
+        left.transpose().unwrap();
+        met
+    });
+
+    let waits = matches!(met, Err(TryLockError::WouldBlock));
+    assert!(
+        waits,
+        "whoever comes while a leave looks and works waits: {met:?}"
+    );
+    assert_eq!(tree(&project), before);
+    let left: Vec<String> = tree(&copy).into_keys().collect();
+    let was: Vec<String> = of_the_copy
+        .into_keys()
+        .chain([".claude".to_owned()])
+        .collect();
+    assert_eq!(
+        left.len(),
+        was.len(),
+        "only the folder made for the test stays: {left:?}"
+    );
 }

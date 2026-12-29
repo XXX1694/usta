@@ -80,6 +80,15 @@ impl Trees {
     }
 }
 
+pub(super) fn door_of(root: &Path) -> PathBuf {
+    let own = root.join(".git");
+    let shared = match own.is_dir() {
+        true => Some(own),
+        false => shared_by(&own),
+    };
+    shared.unwrap_or_else(|| root.to_path_buf())
+}
+
 pub(super) fn is_one_of(folder: &Path, known: &[PathBuf]) -> bool {
     known.iter().any(|known| same(known, folder))
 }

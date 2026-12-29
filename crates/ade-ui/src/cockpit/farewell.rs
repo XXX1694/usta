@@ -265,7 +265,7 @@ impl Cockpit {
                 Ok(()) => Left::Whole(health, trace),
                 Err(error) => {
                     tracing::warn!(%error, root = %root.display(), "Claude Code hooks were not removed");
-                    Left::Lines(health, trace)
+                    Left::Lines(health, trace, error.place().map(Path::to_path_buf))
                 }
             }
         });
@@ -292,10 +292,10 @@ impl Cockpit {
                         this.health.insert(id, health);
                         this.grounds.note_the_trace(id, trace);
                     }
-                    Left::Lines(health, trace) => {
+                    Left::Lines(health, trace, place) => {
                         this.health.insert(id, health);
                         this.grounds.note_the_trace(id, trace);
-                        this.report(super::agent::lines_stay(id), cx);
+                        this.report(lines_stay_at(id, place), cx);
                     }
                 }
                 cx.notify();
@@ -308,6 +308,17 @@ impl Cockpit {
 
 enum Left {
     Whole(Health, bool),
-    Lines(Health, bool),
+    Lines(Health, bool, Option<PathBuf>),
     NotThere,
+}
+
+fn lines_stay_at(project: ProjectId, place: Option<PathBuf>) -> Trouble {
+    let Some(place) = place else {
+        return super::agent::lines_stay(project);
+    };
+    Trouble::new(
+        format!("hooks-{project}"),
+        say::cockpit::ustas_lines_stay_in(),
+        say::cockpit::could_not_change(&home_path(&place)),
+    )
 }

@@ -10,7 +10,7 @@ use std::time::SystemTime;
 use ade_core::guard::foreign::QUIET_TOOLS;
 use serde_json::{Map, Value, json};
 
-use self::before::Shelf;
+use self::before::{Alone, Shelf};
 pub use self::steps::{Does, Step, Steps};
 use crate::error::BridgeError;
 use crate::forwarder::{Forwarder, SCRIPT_NAME, ask_timeout_seconds};
@@ -82,7 +82,7 @@ impl Installer {
     }
 
     pub fn install(&self, root: &Path) -> Result<(), BridgeError> {
-        let _alone = Shelf::of(&self.forwarder).alone();
+        let _alone = Alone::at(&trees::door_of(root));
         self.would_install(root)?.does()
     }
 
@@ -91,7 +91,7 @@ impl Installer {
     }
 
     pub fn remove_but(&self, root: &Path, kept: &[PathBuf]) -> Result<(), BridgeError> {
-        let _alone = Shelf::of(&self.forwarder).alone();
+        let _alone = Alone::at(&trees::door_of(root));
         self.would_remove_but(root, kept)?.does()
     }
 

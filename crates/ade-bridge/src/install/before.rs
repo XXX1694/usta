@@ -1,5 +1,5 @@
 use std::fmt;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -13,7 +13,6 @@ use crate::forwarder::Forwarder;
 const FOLDER: &str = "before";
 const ONLY_THE_PERSON: u32 = 0o600;
 const KEPT_WITHOUT_ITS_FOLDER: Duration = Duration::from_secs(30 * 24 * 60 * 60);
-const DOOR: &str = "lock";
 
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 const FNV_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
@@ -55,8 +54,20 @@ pub(super) struct Before {
 }
 
 pub(super) struct Alone {
-    _here: MutexGuard<'static, ()>,
-    _among_programs: Option<File>,
+    _among: Option<File>,
+    _here: Option<MutexGuard<'static, ()>>,
+}
+
+impl Alone {
+    pub fn at(door: &Path) -> Self {
+        let among = File::open(door).and_then(|door| door.lock().map(|()| door));
+        let among = among.ok();
+        let here = || ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+        Self {
+            _here: among.is_none().then(here),
+            _among: among,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -107,26 +118,6 @@ impl Shelf {
         if let Err(error) = kept {
             tracing::warn!(%error, "the line in git is still noted as Usta's");
         }
-    }
-
-    pub fn alone(&self) -> Alone {
-        let here = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
-        let among_programs = self.door().ok();
-        Alone {
-            _here: here,
-            _among_programs: among_programs,
-        }
-    }
-
-    fn door(&self) -> io::Result<File> {
-        let door = self.folder.with_extension(DOOR);
-        if let Some(folder) = door.parent() {
-            fs::create_dir_all(folder)?;
-        }
-        let mut how = OpenOptions::new();
-        let door = how.create(true).truncate(false).write(true).open(door)?;
-        door.lock()?;
-        Ok(door)
     }
 
     pub fn forgets_the_gone(&self, now: SystemTime) -> usize {
