@@ -3,10 +3,11 @@ use std::sync::Arc;
 
 use ade_core::{SessionId, TaskSession, time};
 use ade_words as say;
+use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme, Sizable as _, StyledExt as _, h_flex};
+use gpui_kit::component::{ActiveTheme, Icon, Sizable as _, StyledExt as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, ClickEvent, Context, KeyDownEvent, Pixels, Role, SharedString, TestSupportExt,
@@ -15,13 +16,13 @@ use gpui_kit::{
 
 use super::Strip;
 use super::doors::{divider, frame};
-use super::lay::{Lay, Sizes};
+use super::lay::{Lay, Sizes, Wish};
 use crate::cockpit::{CenterView, Cockpit};
 use crate::focus::Keyboard as _;
 use crate::motion::{self, Spread};
 use crate::names::Script;
 use crate::sidebar::CarriedSession;
-use crate::signal::{self, Told, own, spoken};
+use crate::signal::{self, Sign, Told, own, spoken};
 use crate::surface::{Plates, chrome_row};
 use crate::theme::layout;
 use crate::tokens::{Type, face, size, strip as measure};
@@ -30,6 +31,9 @@ use crate::words::Words as _;
 use crate::{fill, ids, session_menu};
 
 const PLACE: &str = "strip";
+const HIDDEN: &str = "strip-more";
+
+type Hidden = (Arc<TaskSession>, Rc<signal::Line>);
 
 #[derive(Clone)]
 struct Pill {
@@ -40,7 +44,7 @@ struct Pill {
 }
 
 impl Pill {
-    fn waits(&self) -> bool {
+    fn is_marked(&self) -> bool {
         self.line.sign.needs_me()
     }
 }
@@ -48,7 +52,7 @@ impl Pill {
 fn sizes() -> Sizes {
     Sizes {
         bare: measure::PILL_PAD * 2. + size::ICON,
-        dot: measure::PILL_GAP + size::DOT,
+        mark: measure::PILL_GAP + measure::MARK.px(),
         before_a_name: measure::PILL_GAP,
         between: measure::BETWEEN,
         more: measure::MORE.px(),
@@ -89,48 +93,47 @@ impl Strip {
         (room - around - begins).max(Pixels::ZERO)
     }
 
-    fn laid(&mut self, window: &Window, cx: &App) -> (Vec<Pill>, Vec<Arc<TaskSession>>) {
+    fn laid(&mut self, window: &Window, cx: &App) -> (Vec<Pill>, Vec<Hidden>) {
         let view = self.cockpit.read(cx);
         let (sessions, now) = (listed(view), time::now());
         let lines: Vec<Rc<signal::Line>> = sessions
             .iter()
             .map(|session| signal::known(session, view, now))
             .collect();
-        let waits: Vec<bool> = lines.iter().map(|line| line.sign.needs_me()).collect();
         let chosen = sessions.iter().position(|one| is_chosen(view, one.id));
-        let worded = view.fit_widths().window >= measure::WORDED_FROM;
         let sizes = sizes();
-        let lay = Lay::of(self.room_for_pills(cx), sizes, &waits, chosen, worded);
         let script = Script::name(face::META.px());
-        let names: Vec<Option<SharedString>> = match lay.name_room {
-            Some(room) => {
-                let asked = sessions.iter().map(|session| {
-                    let title = session.shown_title().to_owned();
-                    (title, session.given_title.is_some())
-                });
-                let names = self.names.of(asked.collect(), script, room, window, cx);
-                names.iter().cloned().map(Some).collect()
-            }
-            None => vec![None; sessions.len()],
+        let asked = sessions.iter().map(|session| {
+            let title = session.shown_title().to_owned();
+            (title, session.given_title.is_some())
+        });
+        let room = self.room_for_pills(cx);
+        let names = self
+            .names
+            .of(asked.collect(), script, sizes.name_most, window, cx);
+        let names: Vec<SharedString> = names.to_vec();
+        let wish = |(line, name): (&Rc<signal::Line>, &SharedString)| Wish {
+            is_marked: line.sign.needs_me(),
+            name: script.reaches(name, window, cx).ceil(),
         };
+        let wishes: Vec<Wish> = lines.iter().zip(names.iter()).map(wish).collect();
+        let lay = Lay::of(room, sizes, &wishes, chosen);
         let pills = lay.shown.iter().map(|at| {
-            let (waits, name) = (waits[*at], names[*at].clone());
-            let named = name.as_ref().map(|name| {
-                let reach = script.reaches(name, window, cx).ceil();
-                sizes.before_a_name + reach.min(lay.name_room.unwrap_or(reach))
-            });
+            let room = lay.names[*at];
+            let named = room.map(|room| sizes.before_a_name + room);
             Pill {
                 session: Arc::clone(&sessions[*at]),
                 line: Rc::clone(&lines[*at]),
-                name,
-                width: sizes.bare_of(waits) + named.unwrap_or_default(),
+                name: room.map(|_| names[*at].clone()),
+                width: sizes.bare_of(wishes[*at].is_marked) + named.unwrap_or_default(),
             }
         });
         let pills: Vec<Pill> = pills.collect();
-        let is_shown =
-            |session: &&Arc<TaskSession>| pills.iter().any(|pill| pill.session.id == session.id);
-        let hidden = sessions.iter().filter(|session| !is_shown(session));
-        let hidden = hidden.cloned().collect();
+        let is_shown = |id: SessionId| pills.iter().any(|pill| pill.session.id == id);
+        let all = sessions.iter().zip(&lines);
+        let hidden = all.filter(|(session, _)| !is_shown(session.id));
+        let hidden = hidden.map(|(session, line)| (Arc::clone(session), Rc::clone(line)));
+        let hidden: Vec<Hidden> = hidden.collect();
         (pills, hidden)
     }
 
@@ -173,7 +176,7 @@ impl Strip {
         let chosen = is_chosen(view, id);
         let beside = view.beside_shown().is_some() && view.has_a_column(id) && !chosen;
         let theme = cx.theme();
-        let ink = match chosen || pill.waits() {
+        let ink = match chosen || pill.is_marked() {
             true => theme.foreground,
             false => fill::control(cx),
         };
@@ -186,13 +189,20 @@ impl Strip {
                 .child(name.clone())
                 .test_text(name)
         });
-        let waits = pill.waits().then(|| {
-            div()
-                .id(ids::pill_waits(id))
-                .flex_none()
-                .child(dot(fill::waiting(cx)))
-                .test_support()
-        });
+        let slot = || h_flex().flex_none().w(measure::MARK).justify_center();
+        let waits = match pill.line.sign {
+            Sign::Failed => {
+                let fell = Icon::new(IconName::X)
+                    .size(measure::MARK)
+                    .text_color(theme.danger);
+                Some(slot().id(ids::pill_fell(id)).child(fell).test_support())
+            }
+            sign if sign.needs_me() => {
+                let waits = dot(fill::waiting(cx));
+                Some(slot().id(ids::pill_waits(id)).child(waits).test_support())
+            }
+            _ => None,
+        };
         let words = h_flex()
             .id(ids::pill_words(id))
             .size_full()
@@ -235,36 +245,64 @@ impl Strip {
             .into_any_element()
     }
 
-    fn more(&self, hidden: &[Arc<TaskSession>], cx: &Context<Self>) -> Option<AnyElement> {
+    fn more(&self, hidden: &[Hidden], cx: &Context<Self>) -> Option<AnyElement> {
         if hidden.is_empty() {
             return None;
         }
-        let told = SharedString::from(say::home::more(hidden.len()));
+        let waiting = hidden.iter().filter(|(_, line)| line.sign.needs_me());
+        let waiting = waiting.count();
+        let told = match waiting {
+            0 => say::home::more(hidden.len()),
+            waiting => {
+                let (more, need) = (say::home::more(hidden.len()), say::window::need_you(waiting));
+                format!("{more}, {need}")
+            }
+        };
         let cockpit = self.cockpit.clone();
-        let rows: Vec<(SessionId, SharedString)> = hidden
-            .iter()
-            .take(measure::MORE_AT_ONCE)
-            .map(|session| (session.id, session.shown_title().to_owned().into()))
-            .collect();
+        let rows: Vec<Hidden> = hidden.to_vec();
         let figure = SharedString::from(format!("+{}", hidden.len()));
         let more = Button::new(ids::STRIP_MORE)
             .xsmall()
             .label(figure)
             .word(cx.theme().muted_foreground, cx)
-            .accessibility_label(told)
+            .accessibility_label(SharedString::from(told))
             .dropdown_menu(move |menu, _, _| {
-                rows.iter().fold(menu, |menu, (id, name)| {
-                    let (id, cockpit) = (*id, cockpit.clone());
-                    menu.item(PopupMenuItem::new(name.clone()).on_click(move |_, _, cx| {
-                        cockpit.update(cx, |cockpit, cx| cockpit.reach_session(id, cx));
-                    }))
+                let menu = menu.scrollable(true).max_h(measure::MORE_TALL);
+                rows.iter().fold(menu, |menu, (session, line)| {
+                    let (id, cockpit) = (session.id, cockpit.clone());
+                    let (agent, sign) = (session.agent, line.sign);
+                    let name = SharedString::from(session.shown_title().to_owned());
+                    let row = PopupMenuItem::element(move |_, cx| {
+                        h_flex()
+                            .id(ids::pill_in_more(id))
+                            .w(measure::MORE_WIDE)
+                            .gap(measure::PILL_GAP)
+                            .child(own(id, HIDDEN))
+                            .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+                            .child(signal::sign(agent, sign, false, cx))
+                            .test_support()
+                    });
+                    menu.item(
+                        row.accessibility_label(spoken(session, line))
+                            .on_click(move |_, _, cx| {
+                                cockpit.update(cx, |cockpit, cx| cockpit.reach_session(id, cx));
+                            }),
+                    )
                 })
             });
+        let waits = (waiting > 0).then(|| {
+            div()
+                .id(ids::STRIP_MORE_WAITS)
+                .flex_none()
+                .child(dot(fill::waiting(cx)))
+                .test_support()
+        });
         let place = h_flex()
             .flex_none()
             .w(measure::MORE)
             .justify_center()
             .overflow_hidden()
+            .children(waits)
             .child(more);
         Some(place.into_any_element())
     }

@@ -81,12 +81,10 @@ impl Strip {
         let view = self.cockpit.read(cx);
         let (at_home, lists) = (view.view() == CenterView::Home, view.projects_open());
         let newer = release::offered(&self.cockpit, cx).filter(|_| !bar::is_shown(view, cx));
-        let newer = newer.and_then(|_| release::sign(size::ICON.px(), cx));
-        let newer = newer.map(|sign| div().id(ids::STRIP_NEWER).child(sign).test_support());
+        let newer = newer.zip(release::sign(size::ICON.px(), cx));
         let (homeward, lister) = (self.cockpit.clone(), self.cockpit.clone());
         let home = door(ids::STRIP_HOME, say::commands::home(), at_home, window, cx)
             .child(brand_mark(size::ICON.px(), cx))
-            .children(newer)
             .tooltip(|window, cx| Tooltip::new(say::commands::home()).build(window, cx))
             .on_click(move |_, _, cx| homeward.update(cx, |cockpit, cx| cockpit.show_home(cx)))
             .test_support()
@@ -104,8 +102,19 @@ impl Strip {
             .on_click(move |_, _, cx| lister.update(cx, |cockpit, cx| cockpit.toggle_projects(cx)))
             .test_support()
             .track_focus(self.stop(Door::Projects));
+        let newer = newer.map(|(offer, sign)| {
+            let (told, taker) = (offer.text.clone(), self.cockpit.clone());
+            let newer = door(ids::STRIP_NEWER, offer.spoken.clone(), false, window, cx);
+            square(newer)
+                .child(sign)
+                .tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
+                .on_click(move |_, window, cx| release::takes(&taker, window, cx))
+                .test_support()
+                .track_focus(self.stop(Door::Newer))
+        });
         frame(cx)
             .child(home)
+            .children(newer)
             .child(divider(cx))
             .child(projects)
             .into_any_element()

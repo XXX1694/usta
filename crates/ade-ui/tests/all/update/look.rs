@@ -18,28 +18,42 @@ fn the_feather_falls_into_its_cell_once_and_then_rests(cx: &mut TestAppContext) 
 }
 
 #[gpui_kit::test]
-fn a_hidden_bar_leaves_a_feather_on_the_door_of_home(cx: &mut TestAppContext) {
+fn a_hidden_bar_leaves_the_feather_beside_the_eagle_and_it_leads_to_the_update(
+    cx: &mut TestAppContext,
+) {
     let (_shell, cx) = at_home(cx);
-    let _stand = Stand::with(Way::Itself, cx);
+    let stand = Stand::with(Way::Itself, cx);
     passes(2, cx);
     assert!(
         offers(cx) && !shows(cx, ids::STRIP_NEWER),
         "one sign: the bar has it"
     );
+    let in_the_bar = label(ids::BAR_VERSION, cx);
     cx.update(|_, cx| ade_ui::bar::shows(false, cx));
     passes(2, cx);
     assert!(!shows(cx, ids::BAR));
-    let (sign, home) = cx.update(|window, _| {
+    let (sign, home, projects) = cx.update(|window, _| {
         let sign = window.find(ids::STRIP_NEWER).bounds();
-        (sign, window.find(ids::STRIP_HOME).bounds())
+        let home = window.find(ids::STRIP_HOME).bounds();
+        (sign, home, window.find(ids::STRIP_PROJECTS).bounds())
     });
     assert!(
-        home.contains(&sign.center()),
-        "the feather sits on the door of Home: {sign:?} in {home:?}"
+        sign.left() >= home.right() && sign.right() <= projects.left(),
+        "a door of its own between the eagle and Projects: {sign:?}"
     );
-    click(ids::STRIP_PROJECTS, cx);
-    click(ids::SIDEBAR_SETTINGS, cx);
-    assert_eq!(label(ids::SETTINGS_RELEASE, cx), "Update");
+    assert_eq!(
+        label(ids::STRIP_NEWER, cx),
+        in_the_bar,
+        "it is named as the bar named it, not Home"
+    );
+    click(ids::STRIP_NEWER, cx);
+    passes(2, cx);
+    let after = label(ids::STRIP_NEWER, cx);
+    assert_ne!(
+        after, in_the_bar,
+        "a click takes the update, as the cell of the bar did"
+    );
+    assert_eq!(stand.offered().len(), 1);
 }
 
 #[gpui_kit::test]

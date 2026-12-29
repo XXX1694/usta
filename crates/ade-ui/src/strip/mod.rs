@@ -29,7 +29,7 @@ pub struct Strip {
     names: Names,
     plate: Plate<SessionId>,
     walk: Walk<SessionId>,
-    stops: [FocusHandle; 7],
+    stops: [FocusHandle; 8],
     room: Rc<Cell<Option<Pixels>>>,
     _subscriptions: [Subscription; 2],
 }
@@ -43,6 +43,7 @@ enum Door {
     Limits,
     Search,
     Panel,
+    Newer,
 }
 
 pub(crate) fn placed(strip: &Entity<Strip>, window: &Window) -> AnyElement {
@@ -63,7 +64,7 @@ impl Strip {
             names: Names::default(),
             plate: Plate::default(),
             walk: Walk::new(cx),
-            stops: [(); 7].map(|()| cx.focus_handle().tab_stop(true)),
+            stops: [(); 8].map(|()| cx.focus_handle().tab_stop(true)),
             room: Rc::default(),
             _subscriptions: subscriptions,
         }
