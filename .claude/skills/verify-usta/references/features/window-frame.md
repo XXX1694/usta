@@ -4,7 +4,7 @@ One window of glass: a strip of capsules on top and two islands under it, a midd
 
 ## Sub-features
 
-- `frame-strip`: the strip is 52 high, begins after the traffic lights and moves the window. In capsules from the left: Home (the eagle) and `Projects`; the pills of the sessions and `+` for a new one; then, at the right, `N need you` with its keys, the limits, the search and the door of the panel. Under 1184 wide the pills and `N need you` lose their words, under 1000 the limits leave. No word stands on the bare glass.
+- `frame-strip`: the strip is 52 high, begins after the traffic lights and moves the window. In capsules from the left: Home (the eagle) and `Projects`; the pills of the sessions and `+` for a new one; then, at the right, `N need you` with its keys, the limits, the search and the door of the panel. Under 1184 wide `N need you` loses its words, under 1000 the limits leave for the status bar; the pills are named as room comes. No word stands on the bare glass.
 - `frame-columns`: shows and hides the panel, and folds it in a narrow window; beside two chats it gives way first.
 - `frame-memory`: keeps place, widths, pins and folds.
 - `frame-quiet-panel`: folds an empty panel until the first change comes.

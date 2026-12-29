@@ -31,6 +31,6 @@ Steps:
 ## Gotchas
 
 - A commit is read in the middle, in place of the chat, until it is closed; the tree stays beside it.
-- Without a session (Home, the page of a project) the right island stands only for `Commits` and `Files`; `cmd-j` puts it away.
+- Without a session (Home, the page of a project) the right island stands only for `Commits` and `Files` and offers these two tabs alone; `cmd-j` puts it away.
 - In a partial clone a file whose content was never downloaded says `Its content in git is not downloaded to this Mac`; the other files of the commit are shown.
 - A commit written in another encoding (`encoding windows-1251`) is read by its header.
