@@ -179,7 +179,7 @@ fn lets_the_line_go(trees: &Trees, a_tree_needs_it: bool, steps: &mut Steps) {
     let line = out_of_git::lets_go(trees, excluded, a_tree_needs_it, steps);
     steps.keeps_the_line = line != Line::Taken && out_of_git::holds_the_line(trees);
     steps.keeps_its_own_line = line == Line::Kept && steps.keeps_the_line;
-    let noted_at = Some(trees.home.clone()).filter(|_| !trees.is_at_home);
+    let noted_at = (!trees.is_at_home).then(|| trees.home.clone());
     if let (Line::Kept, Then::Forgets, None) = (line, &steps.then, &noted_at) {
         steps.then = Then::Notes(Was::Unknown, excluded);
     }

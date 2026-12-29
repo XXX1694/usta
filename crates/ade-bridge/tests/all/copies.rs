@@ -76,7 +76,11 @@ fn a_folder_that_only_an_old_note_of_git_calls_a_copy_is_left_alone() {
     let of_the_other = tree(&place);
 
     let steps = installer.would_remove(&project).unwrap();
-    assert_eq!(steps.not_its_copies(), [place.clone()], "it is named");
+    assert_eq!(
+        steps.not_its_copies(),
+        std::slice::from_ref(&place),
+        "it is named"
+    );
     let told = steps.told();
     let reached = told.iter().find(|step| step.path.starts_with(&place));
     assert_eq!(reached, None, "and no step goes into it");
@@ -224,7 +228,7 @@ fn a_copy_that_is_a_project_of_its_own_is_left_to_its_own_leave() {
     let with_usta = tree(&copy);
 
     let steps = installer
-        .would_remove_but(&project, &[copy.clone()])
+        .would_remove_but(&project, std::slice::from_ref(&copy))
         .unwrap();
     assert_eq!(
         steps.copies().count(),

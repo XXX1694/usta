@@ -319,6 +319,6 @@ fn lines_stay_at(project: ProjectId, place: Option<PathBuf>) -> Trouble {
     Trouble::new(
         format!("hooks-{project}"),
         say::cockpit::ustas_lines_stay_in(),
-        say::cockpit::could_not_change(&home_path(&place)),
+        say::cockpit::could_not_change(home_path(&place)),
     )
 }
