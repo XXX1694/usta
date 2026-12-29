@@ -120,7 +120,106 @@ pub(super) fn asked(text: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    use serde_json::{Value, json};
+
     use super::*;
+
+    const TALKS: &str = "USTA_TALKS";
+
+    fn answers_that_end_a_turn(talk: &str) -> Vec<String> {
+        let (mut answers, mut last) = (Vec::new(), None);
+        for said in talk
+            .lines()
+            .filter_map(|line| serde_json::from_str(line).ok())
+        {
+            let said: Value = said;
+            let content = &said["message"]["content"];
+            let parts = content.as_array().into_iter().flatten();
+            let kind_of = |part: &Value| part["type"].as_str().unwrap_or_default().to_owned();
+            match said["type"].as_str() {
+                _ if said["isSidechain"] == true => {}
+                Some("assistant") => {
+                    for part in parts {
+                        match kind_of(part).as_str() {
+                            "text" => last = part["text"].as_str().map(str::to_owned),
+                            "tool_use" => last = None,
+                            _ => {}
+                        }
+                    }
+                }
+                Some("user") => {
+                    let mut kinds = parts.map(kind_of);
+                    if content.is_string() || kinds.any(|kind| kind == "text") {
+                        answers.extend(last.take());
+                    }
+                }
+                _ => {}
+            }
+        }
+        answers.extend(last);
+        answers
+    }
+
+    fn talks_in(folder: &Path, found: &mut Vec<PathBuf>) {
+        for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            match path.is_dir() {
+                true => talks_in(&path, found),
+                false if path.extension().is_some_and(|kind| kind == "jsonl") => found.push(path),
+                false => {}
+            }
+        }
+    }
+
+    #[test]
+    fn an_answer_ends_a_turn_when_the_person_writes_next_and_no_tool_ran_after_it() {
+        let said = |who: &str, content: Value| {
+            json!({ "type": who, "message": { "content": content } }).to_string()
+        };
+        let text = |text: &str| json!([{ "type": "text", "text": text }]);
+        let talk = [
+            said("user", json!("Go")),
+            said("assistant", text("Shall I look first?")),
+            said("assistant", json!([{ "type": "tool_use", "name": "Read" }])),
+            said("user", json!([{ "type": "tool_result", "content": "?" }])),
+            said("user", json!("Stop")),
+            said("assistant", text("It is done.")),
+            said("user", text("And the rest")),
+            json!({ "type": "assistant", "isSidechain": true, "message": { "content": text("Mine?") } })
+                .to_string(),
+            said("assistant", text("Which of the two?")),
+        ];
+        let answers = answers_that_end_a_turn(&talk.join("\n"));
+        assert_eq!(answers, ["It is done.", "Which of the two?"]);
+    }
+
+    #[test]
+    #[ignore = "a meter: it reads the talks of the folder named in USTA_TALKS and judges nothing"]
+    fn the_answers_of_real_talks_that_count_as_questions_are_listed() {
+        let Some(folder) = std::env::var_os(TALKS) else {
+            return;
+        };
+        let mut talks = Vec::new();
+        talks_in(Path::new(&folder), &mut talks);
+        let read = talks
+            .iter()
+            .filter_map(|talk| fs::read_to_string(talk).ok());
+        let answers: Vec<String> = read
+            .flat_map(|talk| answers_that_end_a_turn(&talk))
+            .collect();
+        let asking = answers.iter().filter(|answer| ends_with_a_question(answer));
+        let lines: Vec<&str> = asking
+            .filter_map(|answer| answer.lines().next_back())
+            .collect();
+        for line in &lines {
+            println!("{line}");
+        }
+        let (asking, all, talks) = (lines.len(), answers.len(), talks.len());
+        println!("{asking} of {all} answers that end a turn count as a question, in {talks} talks");
+    }
 
     #[test]
     fn what_is_asked_is_the_last_line_as_it_was_written() {
