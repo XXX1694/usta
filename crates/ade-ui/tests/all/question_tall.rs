@@ -16,10 +16,10 @@ use crate::support::wakeups::{let_cards_rest, pass};
 use crate::support::{feed, frame, trace};
 
 pub const ANSWERS: usize = 6;
-const CHAT_KEEPS: f32 = 0.4;
+const CHAT_KEEPS: f32 = 1. / 3.;
 const A_NOTCH: f32 = 60.;
 const MOST_NOTCHES: usize = 60;
-const LINES_OF_THE_CHAT: f32 = 80.;
+const TWO_LINES_OF_THE_CHAT: f32 = 40.;
 const FAR_BELOW: f32 = 10_000.;
 
 fn at_length(of: &TaskSession, several: bool) -> TraceEvent {
@@ -117,7 +117,7 @@ fn the_island_keeps_its_limit(at: (f32, f32), cx: &mut VisualTestContext) {
         "the chat keeps its share: {chat:?} of {centre:?}"
     );
     assert!(
-        told.size.height > px(LINES_OF_THE_CHAT),
+        told.size.height > px(TWO_LINES_OF_THE_CHAT),
         "what the agent said before stays in sight: {told:?}"
     );
     assert!(

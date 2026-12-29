@@ -17,7 +17,7 @@ pub const COMMAND: Pixels = px(640.);
 pub const COMMAND_HIGH: Pixels = px(56.);
 pub const SETTLES_FROM: Pixels = px(8.);
 pub const PALETTE_FROM_THE_TOP: f32 = 0.1;
-pub const CHAT_KEEPS: f32 = 0.4;
+pub const CHAT_KEEPS: f32 = 1. / 3.;
 
 pub fn over_shadow(color: Hsla) -> Vec<BoxShadow> {
     vec![BoxShadow {
