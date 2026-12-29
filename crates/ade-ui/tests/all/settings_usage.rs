@@ -156,6 +156,9 @@ fn the_version_leads_to_its_chapter_under_a_long_usage(cx: &mut TestAppContext) 
         "{chapter:?} in {page:?}"
     );
     let name = bounds(cx, ids::PAGE_RUNNING_HEAD).expect("the head says what page this is");
-    let head = bounds(cx, ids::PAGE_HEAD).unwrap();
-    assert!(name.top() >= head.top() && name.bottom() <= head.bottom());
+    let island = bounds(cx, ids::ISLAND_CENTRE).unwrap();
+    assert!(
+        name.top() >= island.top() && name.bottom() <= island.top() + px(52.),
+        "it runs along the top of the island: {name:?} in {island:?}"
+    );
 }

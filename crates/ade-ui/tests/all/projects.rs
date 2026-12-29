@@ -52,6 +52,7 @@ fn projects_are_registered_once_reordered_and_removed_with_their_sessions(cx: &m
         let menu = window.try_find(ids::project_menu(menu));
         menu.is_some_and(|menu| menu.visible())
     };
+    crate::support::kept::projects(cx);
     cx.update(|window, cx| {
         assert!(window.find(ids::SIDEBAR_ADD_PROJECT).visible());
         assert!(!is_seen(harbor, window));
@@ -182,7 +183,7 @@ fn the_new_session_dialog_starts_the_chosen_agent_in_the_project(cx: &mut TestAp
         cockpit.register_project(Project::new("harbor_app", folder.path()), cx)
     });
     frame(cx);
-    cx.update(|window, cx| window.click(ids::SIDEBAR_NEW_SESSION, cx));
+    cx.update(|window, cx| window.click(ids::STRIP_NEW_SESSION, cx));
     frame(cx);
     cx.update(|window, _| {
         assert!(window.find(ids::NEW_SESSION_FORM).visible());

@@ -102,6 +102,7 @@ fn busy() -> Facts {
             told: String::new(),
             next: None,
         }),
+        missed: 0,
         agents: Agents {
             working: vec!["Work".to_owned(); 3],
             waiting: vec!["Ask".to_owned()],

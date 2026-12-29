@@ -23,8 +23,7 @@ pub mod layout {
 
     use crate::tokens::scale::{Size, at};
 
-    pub const TRAFFIC_LIGHTS: Pixels = px(27.);
-    pub const TRAFFIC_LIGHTS_ON_A_PAGE: Pixels = px(19.);
+    pub const TRAFFIC_LIGHTS: Pixels = px(19.);
     #[cfg(target_os = "macos")]
     pub const LIGHTS_ROOM: Pixels = px(86.);
     #[cfg(not(target_os = "macos"))]
@@ -34,7 +33,7 @@ pub mod layout {
     pub const WINDOW_WIDTH: Pixels = px(1440.);
     pub const WINDOW_HEIGHT: Pixels = px(900.);
     pub const WINDOW_MIN_WIDTH: Pixels = px(880.);
-    pub const WINDOW_MIN_HEIGHT: Pixels = px(640.);
+    pub const WINDOW_MIN_HEIGHT: Pixels = px(684.);
     pub const PANEL_WINDOW_WIDTH: Pixels = px(720.);
     pub const PANEL_WINDOW_HEIGHT: Pixels = px(800.);
     pub const PANEL_WINDOW_LEAST: Pixels = px(480.);
@@ -42,10 +41,6 @@ pub mod layout {
     pub const REACHABLE_HEIGHT: Pixels = px(52.);
     pub const REFUSAL_WIDTH: Pixels = px(440.);
     pub const REFUSAL_HEIGHT: Pixels = px(240.);
-    pub const SIDEBAR_WIDTH: Pixels = px(264.);
-    pub const SIDEBAR_NARROW: Pixels = px(240.);
-    pub const SIDEBAR_WORDED: Size = at(248.);
-    pub const SIDEBAR_RANGE: Range<Pixels> = px(216.)..px(360.);
     pub const PANEL_WIDTH: Pixels = px(480.);
     pub const PANEL_RANGE: Range<Pixels> = px(320.)..px(760.);
     const PANEL_WORDS: Size = at(284.);

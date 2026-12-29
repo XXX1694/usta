@@ -122,6 +122,12 @@ impl Stand {
         }
     }
 
+    pub(super) fn lies_under_the_capsule(&self, night_is_told: bool) -> usize {
+        let above = self.night.filter(|_| night_is_told);
+        let above = above.map_or(0, |(night, _)| night.failed);
+        self.waiting.saturating_sub(above)
+    }
+
     pub(super) fn begins_in(self, project: Option<&Project>) -> Self {
         let first_project = project.filter(|_| self.is_empty);
         Self {

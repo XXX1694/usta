@@ -3,6 +3,7 @@ mod bar;
 mod board;
 mod broke;
 mod collide;
+mod crowd;
 mod forge;
 mod git;
 mod hears;
@@ -147,6 +148,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         Some(table) => table.holds(events),
         None => events,
     };
+    let events = crowd::with_more(events);
     let cast = Cast {
         events,
         turns,

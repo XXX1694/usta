@@ -212,7 +212,7 @@ pub(crate) fn tabs(
         Some(_) => hunt::width(window, cx),
         None => Pixels::ZERO,
     };
-    let room = cockpit.read(cx).code_width() - layout::CORNER_ROOM.px() - layout::LIGHTS_ROOM;
+    let room = cockpit.read(cx).code_width() - layout::CORNER_ROOM.px();
     let room = room - taken;
     let shown = in_view(&widths, front, first, room.into());
     page.update(cx, |page, _| page.first_tab = shown.start);

@@ -9,7 +9,6 @@ use crate::theme::layout;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Lead {
-    Sidebar,
     #[default]
     Panel,
     Beside,
@@ -17,24 +16,21 @@ pub enum Lead {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Part {
-    Sidebar,
     Panel,
     Beside,
 }
 
 impl Lead {
-    fn gives_way(self) -> [Part; 3] {
+    fn gives_way(self) -> [Part; 2] {
         match self {
-            Self::Sidebar => [Part::Panel, Part::Beside, Part::Sidebar],
-            Self::Panel => [Part::Sidebar, Part::Beside, Part::Panel],
-            Self::Beside => [Part::Panel, Part::Sidebar, Part::Beside],
+            Self::Panel => [Part::Beside, Part::Panel],
+            Self::Beside => [Part::Panel, Part::Beside],
         }
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Want {
-    pub sidebar: bool,
     pub panel: bool,
     pub beside: bool,
     pub lead: Lead,
@@ -42,7 +38,6 @@ pub struct Want {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Fit {
-    pub sidebar: bool,
     pub panel: bool,
     pub beside: bool,
 }
@@ -58,9 +53,6 @@ impl Fit {
 
     fn takes(self, widths: Widths) -> Pixels {
         let mut taken = self.chats();
-        if self.sidebar {
-            taken += widths.sidebar;
-        }
         if self.panel {
             taken += match self.beside {
                 true => widths.panel.min(layout::panel_range().start),
@@ -72,7 +64,6 @@ impl Fit {
 
     fn without(mut self, part: Part) -> Self {
         match part {
-            Part::Sidebar => self.sidebar = false,
             Part::Panel => self.panel = false,
             Part::Beside => self.beside = false,
         }
@@ -80,14 +71,13 @@ impl Fit {
     }
 
     fn has_one_beside_the_chat(self) -> bool {
-        !self.beside && !(self.sidebar && self.panel)
+        !self.beside
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Widths {
     pub window: Pixels,
-    pub sidebar: Pixels,
     pub panel: Pixels,
 }
 
@@ -95,7 +85,6 @@ impl Default for Widths {
     fn default() -> Self {
         Self {
             window: layout::WINDOW_WIDTH,
-            sidebar: layout::SIDEBAR_WIDTH,
             panel: layout::PANEL_WIDTH,
         }
     }
@@ -103,7 +92,6 @@ impl Default for Widths {
 
 pub fn fit(want: Want, widths: Widths) -> Fit {
     let mut fit = Fit {
-        sidebar: want.sidebar,
         panel: want.panel,
         beside: want.beside,
     };
@@ -120,7 +108,7 @@ pub fn fit(want: Want, widths: Widths) -> Fit {
 pub(super) struct Frame {
     widths: Widths,
     narrower: Option<Pixels>,
-    sidebar_hidden: bool,
+    projects_open: bool,
     pub(super) lead: Lead,
     pub(super) panel_waits: bool,
     pub(super) lent: Option<Lent>,
@@ -136,24 +124,24 @@ pub(super) struct Frame {
 impl Cockpit {
     fn want(&self) -> Want {
         let in_session = self.view == CenterView::Session && self.selected_session().is_some();
-        if self.commit_read().is_some() {
-            return Want {
-                sidebar: !self.frame.sidebar_hidden && !self.stands_alone(),
-                panel: true,
-                beside: false,
-                lead: Lead::Sidebar,
-            };
-        }
+        let reads = self.commit_read().is_some();
         Want {
-            sidebar: !self.frame.sidebar_hidden && !self.stands_alone(),
-            panel: (in_session || self.may_have_the_chat_aside())
+            panel: (in_session || self.may_have_the_chat_aside() || self.has_the_project_beside())
                 && !self.panel_collapsed
                 && !self.frame.panel_is_apart
                 && !self.panel_is_whole()
                 && !self.has_an_empty_panel(),
-            beside: in_session && self.beside().is_some() && !self.panel_is_whole(),
+            beside: in_session && !reads && self.beside().is_some() && !self.panel_is_whole(),
             lead: self.frame.lead,
         }
+    }
+
+    pub(super) fn has_the_project_beside(&self) -> bool {
+        let on_a_page = matches!(
+            self.view,
+            CenterView::Home | CenterView::Project(_) | CenterView::Code
+        );
+        self.panel_tab().is_of_the_project() && (on_a_page || self.commit_read().is_some())
     }
 
     fn has_an_empty_panel(&self) -> bool {
@@ -196,11 +184,7 @@ impl Cockpit {
     pub fn widest_panel(&self) -> Pixels {
         let Range { start, end } = layout::panel_range();
         let (fit, widths) = (self.fit(), self.frame.widths);
-        let aside = match fit.beside && fit.sidebar {
-            true => widths.sidebar,
-            false => Pixels::ZERO,
-        };
-        (widths.window - aside - fit.chats()).clamp(start, end)
+        (widths.window - fit.chats()).clamp(start, end)
     }
 
     pub fn panel_width(&self) -> Pixels {
@@ -208,30 +192,29 @@ impl Cockpit {
     }
 
     pub fn size_panel(&mut self, panel: Pixels, cx: &mut Context<Self>) {
-        self.set_column_widths(self.frame.widths.sidebar, panel, cx);
+        self.set_panel_width(panel, cx);
         cx.notify();
     }
 
-    pub fn sidebar_hidden(&self) -> bool {
-        self.frame.sidebar_hidden
-    }
-
-    pub fn restore_frame(
-        &mut self,
-        sidebar: Pixels,
-        panel: Pixels,
-        sidebar_hidden: bool,
-        panel_hidden: bool,
-        cx: &mut Context<Self>,
-    ) {
-        self.frame.sidebar_hidden = sidebar_hidden;
+    pub fn restore_frame(&mut self, panel: Pixels, panel_hidden: bool, cx: &mut Context<Self>) {
         self.panel_collapsed = panel_hidden;
-        self.set_column_widths(sidebar, panel, cx);
+        self.set_panel_width(panel, cx);
         cx.notify();
     }
 
-    pub fn sidebar_shown(&self) -> bool {
-        self.fit().sidebar
+    pub fn projects_open(&self) -> bool {
+        self.frame.projects_open && !self.stands_alone()
+    }
+
+    pub fn toggle_projects(&mut self, cx: &mut Context<Self>) {
+        self.frame.projects_open = !self.projects_open();
+        cx.notify();
+    }
+
+    pub fn close_projects(&mut self, cx: &mut Context<Self>) {
+        if std::mem::take(&mut self.frame.projects_open) {
+            cx.notify();
+        }
     }
 
     pub fn panel_shown(&self) -> bool {
@@ -242,27 +225,9 @@ impl Cockpit {
         self.panel_collapsed
     }
 
-    pub fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
-        if self.sidebar_shown() {
-            self.frame.sidebar_hidden = true;
-        } else {
-            self.frame.sidebar_hidden = false;
-            self.frame.lead = Lead::Sidebar;
-        }
-        cx.notify();
-    }
-
-    pub fn show_sidebar(&mut self, cx: &mut Context<Self>) {
-        if !self.sidebar_shown() {
-            self.toggle_sidebar(cx);
-        }
-    }
-
     pub fn toggle_panel(&mut self, cx: &mut Context<Self>) {
-        if self.leave_commit(cx) {
-            return;
-        }
-        if self.view == CenterView::Home {
+        let reads = self.commit_read().is_some();
+        if self.view == CenterView::Home && !reads && !self.panel_in_view() {
             self.toggle_overview(cx);
             return;
         }
@@ -326,14 +291,13 @@ impl Cockpit {
         );
     }
 
-    pub fn set_column_widths(&mut self, sidebar: Pixels, panel: Pixels, cx: &mut Context<Self>) {
+    pub fn set_panel_width(&mut self, panel: Pixels, cx: &mut Context<Self>) {
         let least = layout::panel_range().start;
         if (panel - self.frame.widths.panel).abs() >= layout::HAIRLINE {
             self.frame.narrower = (panel < least).then_some(panel);
         }
         self.set_widths(
             Widths {
-                sidebar,
                 panel: panel.max(least),
                 ..self.frame.widths
             },

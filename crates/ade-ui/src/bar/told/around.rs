@@ -77,6 +77,13 @@ pub(super) fn queue(queue: &Queue) -> Cell {
     }
 }
 
+pub(super) fn missed(missed: usize) -> Option<Cell> {
+    (missed > 0).then(|| {
+        let text = say::sidebar::missed(missed);
+        Cell::new(What::Missed, vec![Run::quiet(&*text)], &*text)
+    })
+}
+
 pub(super) fn server(reading: &Reading) -> Option<Cell> {
     let server = reading.server.as_ref()?;
     let cell = match reading.errors {

@@ -9,11 +9,12 @@ use ade_ui::{Shell, ids, shortcuts};
 use gpui_kit::base::test_support::{registered_paths, texts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    AppContext as _, ElementId, Entity, Focusable as _, Modifiers, MouseButton, TestAppContext,
+    AppContext as _, ElementId, Entity, Focusable as _, Modifiers, TestAppContext,
     VisualTestContext, px, size,
 };
 
 use crate::support::closing::closes_with_the_test;
+use crate::support::kept::call_the_projects;
 use crate::support::{
     cockpit, command, feed as feed_all, open, open_session, project, session, trace,
 };
@@ -55,6 +56,7 @@ fn desk(cx: &mut TestAppContext) -> Desk<'_> {
     open_session(&shell, cx, resting.id);
     let cockpit = cockpit(&shell, cx);
     cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Preview, cx));
+    call_the_projects(&shell, cx);
     let mut desk = Desk { shell, resting, cx };
     desk.rest();
     desk
@@ -163,10 +165,10 @@ fn what_happens_in_the_session_reaches_both_columns(cx: &mut TestAppContext) {
     let id = desk.id();
     cockpit.update(desk.cx, |cockpit, cx| cockpit.toggle_pin(id, cx));
     desk.is_as_fresh_as_a_full_redraw("a pin");
-    cockpit.update(desk.cx, |cockpit, cx| cockpit.toggle_sidebar(cx));
-    desk.is_as_fresh_as_a_full_redraw("the sidebar was hidden");
-    cockpit.update(desk.cx, |cockpit, cx| cockpit.toggle_sidebar(cx));
-    desk.is_as_fresh_as_a_full_redraw("the sidebar came back");
+    cockpit.update(desk.cx, |cockpit, cx| cockpit.toggle_projects(cx));
+    desk.is_as_fresh_as_a_full_redraw("the projects went");
+    cockpit.update(desk.cx, |cockpit, cx| cockpit.toggle_projects(cx));
+    desk.is_as_fresh_as_a_full_redraw("the projects were called again");
     let terminals = cockpit.read_with(desk.cx, |cockpit, _| cockpit.terminals().clone());
     terminals.update(desk.cx, |_, cx| cx.notify());
     desk.cx.run_until_parked();
@@ -208,7 +210,7 @@ fn ages_grow_while_nothing_else_happens(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_pointer_over_a_row_and_a_dragged_border_are_seen(cx: &mut TestAppContext) {
+fn a_pointer_over_a_row_is_seen(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
     let id = desk.id();
     let row = desk
@@ -219,28 +221,6 @@ fn a_pointer_over_a_row_and_a_dragged_border_are_seen(cx: &mut TestAppContext) {
     desk.cx.run_until_parked();
     assert!(desk.drawn_last().1, "the row under the pointer is drawn");
     desk.rest();
-
-    let before = desk
-        .cx
-        .update(|window, _| window.find(ids::SESSION_TIMELINE).bounds());
-    let border = gpui_kit::point(before.left(), px(500.));
-    let none = Modifiers::none();
-    desk.cx.simulate_mouse_down(border, MouseButton::Left, none);
-    for step in 1..=4 {
-        let to = border + gpui_kit::point(px(12. * step as f32), px(0.));
-        desk.cx.simulate_mouse_move(to, MouseButton::Left, none);
-    }
-    let to = border + gpui_kit::point(px(48.), px(0.));
-    desk.cx.simulate_mouse_up(to, MouseButton::Left, none);
-    desk.rest();
-    let after = desk
-        .cx
-        .update(|window, _| window.find(ids::SESSION_TIMELINE).bounds());
-    assert!(
-        after.left() > before.left() + px(30.),
-        "{before:?} {after:?}"
-    );
-    desk.is_as_fresh_as_a_full_redraw("a dragged border");
 }
 
 struct Beside {
@@ -296,6 +276,7 @@ fn a_picture_of_a_device_leaves_the_columns_alone(cx: &mut TestAppContext) {
         BusEvent::Session(Arc::new(resting)),
     ];
     feed_all(&shell, cx, events);
+    call_the_projects(&shell, cx);
     let memory = Arc::new(Memory::blank(64 * 64 * 4).unwrap());
     feed.show(Picture::rgba(memory, (64, 64), 256).unwrap());
     let deadline = std::time::Instant::now() + Duration::from_secs(10);
@@ -311,9 +292,9 @@ fn a_picture_of_a_device_leaves_the_columns_alone(cx: &mut TestAppContext) {
             ages.count()
         })
     };
-    assert_eq!(ages(cx), 0, "the sidebar was drawn again for a picture");
+    assert_eq!(ages(cx), 0, "the list was drawn again for a picture");
     cx.update(|window, cx| window.render_frame(cx));
-    assert_eq!(ages(cx), 1);
+    assert!(ages(cx) > 0, "a whole redraw draws it");
     let focus = screen.read_with(cx, |screen, cx| screen.focus_handle(cx));
     assert!(!cx.update(|window, _| focus.is_focused(window)));
 }

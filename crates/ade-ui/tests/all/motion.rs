@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use crate::support::kept::call_the_projects;
 use crate::support::wakeups::{pass, watch};
 use crate::support::{feed, frame, open, open_session, project, session};
 use ade_core::{AgentStatus, BusEvent, Project, TaskSession};
@@ -86,6 +87,7 @@ fn a_project_group_folds_its_sessions_away(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let (harbor, resting, events) = harbor_with(AgentStatus::Idle);
     feed(&shell, cx, events);
+    call_the_projects(&shell, cx);
     let header = ids::sidebar_group(GroupKey::Project(harbor.id));
     let row = ids::sidebar_session(resting.id);
     cx.update(|window, _| assert!(shows(window, row.clone())));
@@ -112,6 +114,7 @@ fn with_reduced_motion_a_group_folds_at_once(cx: &mut TestAppContext) {
     reduce_motion(true, cx);
     let (harbor, resting, events) = harbor_with(AgentStatus::Idle);
     feed(&shell, cx, events);
+    call_the_projects(&shell, cx);
     let row = ids::sidebar_session(resting.id);
 
     cx.update(|window, cx| window.click(ids::sidebar_group(GroupKey::Project(harbor.id)), cx));
@@ -125,6 +128,7 @@ fn a_session_that_stops_working_shows_up_under_its_project(cx: &mut TestAppConte
     let (shell, cx) = open(cx, None);
     let (_, busy, events) = harbor_with(AgentStatus::Working);
     feed(&shell, cx, events);
+    call_the_projects(&shell, cx);
     pass(SETTLE, cx);
     let row = ids::sidebar_session(busy.id);
     cx.update(|window, _| assert!(shows(window, row.clone())));

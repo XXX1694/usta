@@ -10,6 +10,7 @@ One line of 24 points at the bottom says where the person is and how the machine
 - `bar-context`: says how full the context is, says on hover what that means and offers `Compact`.
 - `bar-hide`: hides by a right click, by the palette or in Settings.
 - `bar-code`: shows the language server, its errors and the place of the cursor in the code.
+- `bar-missed`: when the window fell behind its feed, a cell says how many updates it missed; the bar comes for it even where it is switched off.
 
 ## How to get to it (user POV)
 

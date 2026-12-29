@@ -61,7 +61,17 @@ fn a_window_that_falls_behind_says_how_much_it_missed(cx: &mut TestAppContext) {
         assert_eq!(cockpit.skipped_events(), 8);
         assert_eq!(cockpit.state().timeline(running.id).unwrap().len(), 4);
     });
-    cx.update(|window, _| assert!(window.find(ids::TITLE_MISSED).visible()));
+    crate::support::wakeups::pass(8, cx);
+    cx.update(|window, _| {
+        let missed = window.find(ids::TITLE_MISSED);
+        assert!(missed.visible());
+        assert_eq!(missed.label(), Some("8 updates missed"));
+        let bar = window.find(ids::BAR).bounds();
+        assert!(
+            bar.contains(&missed.bounds().center()),
+            "it stands in the bar"
+        );
+    });
 }
 
 #[gpui_kit::test]

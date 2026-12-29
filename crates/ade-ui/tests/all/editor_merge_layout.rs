@@ -75,7 +75,6 @@ fn the_merge_bar_keeps_the_settled_count_unclipped(cx: &mut TestAppContext) {
         .wait_for(bench.cx, "the merge", |view| view.merging.is_some());
     let file = bench.desk.repo.root.join(FILE);
     bench.desk.cockpit.update(bench.cx, |cockpit, cx| {
-        cockpit.show_sidebar(cx);
         cockpit.open_at(file, None, cx);
     });
     bench.stands_at(0, 0);
@@ -122,7 +121,6 @@ fn the_conflict_edit_hint_fits_at_880(cx: &mut TestAppContext) {
         .wait_for(bench.cx, "the merge", |view| view.merging.is_some());
     let file = bench.desk.repo.root.join(FILE);
     bench.desk.cockpit.update(bench.cx, |cockpit, cx| {
-        cockpit.show_sidebar(cx);
         cockpit.open_at(file.clone(), None, cx);
     });
     bench.stands_at(0, 0);
@@ -237,12 +235,14 @@ fn stands_at_the_first_conflict(
     let (shell, cx) = open(cx, None);
     let mut bench = late_conflict(&shell, cx);
     bench.cx.simulate_resize(size(px(width), px(height)));
-    bench.desk.cockpit.update(bench.cx, |cockpit, cx| {
-        cockpit.show_sidebar(cx);
-        if with_panel {
-            cockpit.show_panel(PanelTab::Changes, cx);
-        }
-    });
+    bench
+        .desk
+        .cockpit
+        .update(bench.cx, |cockpit, cx| match with_panel {
+            true => cockpit.show_panel(PanelTab::Changes, cx),
+            false if cockpit.panel_shown() => cockpit.toggle_panel(cx),
+            false => {}
+        });
     let file = bench.desk.repo.root.join(FILE);
     let page: Entity<CodePage> = bench.page.clone();
     let opens = |bench: &mut Bench| {
@@ -260,6 +260,13 @@ fn stands_at_the_first_conflict(
         .wait_for(bench.cx, "the merge", |view| view.merging.is_some());
     if !is_open_before {
         opens(&mut bench);
+    }
+    if !with_panel {
+        bench.desk.cockpit.update(bench.cx, |cockpit, cx| {
+            if cockpit.panel_shown() {
+                cockpit.toggle_panel(cx);
+            }
+        });
     }
     let wanted = Stage {
         at: 0,
@@ -285,27 +292,29 @@ fn comes_in_sight(bench: &mut Bench<'_>, file: &Path, expects_three: bool, what:
 }
 
 #[gpui_kit::test]
-fn a_narrow_window_opens_the_first_conflict_with_its_buttons_in_sight(cx: &mut TestAppContext) {
-    check_first_conflict_in_sight(cx, 880., 640., false, false);
+fn a_narrow_window_without_panel_opens_the_first_conflict_in_three_ways_too(
+    cx: &mut TestAppContext,
+) {
+    check_first_conflict_in_sight(cx, 880., 684., false, true);
 }
 
 #[gpui_kit::test]
 fn a_medium_window_with_panel_keeps_the_first_conflict_buttons_in_sight(cx: &mut TestAppContext) {
-    check_first_conflict_in_sight(cx, 1000., 700., true, false);
+    check_first_conflict_in_sight(cx, 1000., 744., true, false);
 }
 
 #[gpui_kit::test]
 fn a_file_that_was_open_when_the_merge_began_keeps_the_first_buttons_in_sight(
     cx: &mut TestAppContext,
 ) {
-    check_first_conflict(cx, (1000., 700.), true, false, true);
+    check_first_conflict(cx, (1000., 744.), true, false, true);
 }
 
 #[gpui_kit::test]
 fn a_window_that_grew_and_shrank_keeps_the_first_buttons_in_sight(cx: &mut TestAppContext) {
-    let (mut bench, file) = stands_at_the_first_conflict(cx, (1000., 700.), true, false);
+    let (mut bench, file) = stands_at_the_first_conflict(cx, (1000., 744.), true, false);
     comes_in_sight(&mut bench, &file, false, "the first conflict at first");
-    for height in [900., 700., 760., 700.] {
+    for height in [900., 744., 800., 744.] {
         bench.cx.simulate_resize(size(px(1000.), px(height)));
         let what = format!("the first conflict in a window {height} high");
         comes_in_sight(&mut bench, &file, false, &what);

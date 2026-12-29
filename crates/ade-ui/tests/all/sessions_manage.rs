@@ -194,7 +194,14 @@ fn a_pinned_session_is_listed_once_and_survives_being_outside_the_window(cx: &mu
     });
     unfold(cx, kept.project.id);
 
-    assert!(listed(cx, pinned));
+    assert!(
+        cx.update(|window, _| window.try_find(ids::pill(pinned)).is_some()),
+        "it has its pill"
+    );
+    assert!(
+        !listed(cx, pinned),
+        "and stands once: not among the earlier ones"
+    );
     view.read_with(cx, |view, _| {
         assert_eq!(view.earlier_count(kept.project.id, false), 3);
     });
@@ -231,6 +238,9 @@ fn the_more_button_opens_the_menu_without_opening_the_row(cx: &mut TestAppContex
         (ids::sidebar_session(running.id), "sidebar"),
         (ids::home_card(running.id), "home"),
     ] {
+        if place == "sidebar" {
+            crate::support::kept::projects(cx);
+        }
         cx.update(|window, cx| window.hover(row, cx));
         frame(cx);
         click(cx, ids::session_more(place, running.id));
@@ -241,6 +251,7 @@ fn the_more_button_opens_the_menu_without_opening_the_row(cx: &mut TestAppContex
         });
 
         press(cx, "escape");
+        crate::support::kept::send_the_projects_away(&shell, cx);
     }
 }
 
@@ -269,6 +280,10 @@ fn a_project_that_rests_with_a_session_keeps_its_earlier_ones_out_of_sight(
         assert_eq!(view.shown_session(), Some(old), "and the second");
     });
 
-    unfold(cx, project);
+    crate::support::kept::projects(cx);
+    turn(
+        cx,
+        ids::sidebar_group(ade_ui::cockpit::GroupKey::Project(project)),
+    );
     assert!(!listed(cx, resting.id), "the project folds as a whole");
 }

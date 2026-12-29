@@ -12,13 +12,13 @@ The first page of every morning: one sentence says who needs the person, and eve
 - `home-rows`: every session is an island: the sign of its session, its project, the mark and the pill of its state, its name, the step, what is left of the steps or its line of work, the size of the change, the time and its one next act; when a step changes, the beginning it keeps stands, the end that changed leaves upwards and only then the new end comes from below. A lane shows four islands of a section and folds the rest under `N more`.
 - `home-review`: `Review` opens a ready session with its changes.
 - `home-send`: checked work in a branch the server does not have is named in the sentence, and `Push` on its row opens the session with its changes and asks at once where it sends (`Push to GitHub?`); nothing is sent before that answer.
-- `home-away`: after ten minutes away a section under `Ready` says what happened meanwhile; a session that fell meanwhile lies in `Needs you`.
+- `home-away`: after ten minutes away a section under `Ready` says what happened meanwhile, with how long it was and `Mark all seen`; a session that fell meanwhile lies in `Needs you`, and the section is named for it too. Where the lanes are not three abreast the section stands above them, as the ladder of the morning does.
 - `home-repair`: a project that cannot be reached shows `Repair`.
 - `home-sent-nowhere`: names commits of the main branch that are only on this Mac.
 
 ## How to get to it (user POV)
 
-- `cmd-shift-h`, `Home` in the sidebar, `View` > `Home`. Usta opens on it.
+- `cmd-shift-h`, the eagle at the left of the strip, `View` > `Home`. Usta opens on it.
 
 ## Driving it with the driver
 
@@ -38,8 +38,9 @@ Steps:
 
 - A digit answers a question and never allows a command. That is meant.
 - An island answers the press itself, on a brighter plate, and lets go when the button is let go, on the island or elsewhere. A button inside an island presses only itself, and a line that opens nothing does not answer.
-- Beside the sidebar Home has less room: a window of 1440 keeps the overview at 320, a narrower one has two lanes. `cmd-b` gives the room back.
+- Home has the whole width of the window: at 1440 the overview is 400 and the lanes are 372, 324 and 304.
+- A hint, when one is due on Home, is a line at its foot, under the lanes and out of their scroll.
 - What the overview does not say: checks of earlier days and the spend of a week by project. The window holds neither; Settings → Usage reads the spend.
 - A command with `$(…)`, backquotes or `<<` has no `Allow` on Home, it is read in the chat.
 - In a new project Home shows the first three tasks instead of lists, see [first-start](first-start.md).
-- An island that leaves a lane folds away over a few frames of the script's clock, with the words it had when it left (read in `sidebar/room.rs`, not driven). Put a `wait 400` between the change and the picture before judging `Working`.
+- An island that leaves a lane folds away over a few frames of the script's clock, with the words it had when it left (read in `sidebar/room.rs`, the engine the list of projects shares, not driven). Put a `wait 400` between the change and the picture before judging `Working`.

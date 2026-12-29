@@ -39,7 +39,7 @@ fn read(session: &TaskSession) -> BusEvent {
 }
 
 #[gpui_kit::test]
-fn a_row_the_headline_and_the_sidebar_say_what_the_checks_said(cx: &mut TestAppContext) {
+fn a_row_and_the_headline_say_what_the_checks_said(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
     let mut done = desk.session("Widget timeline", AgentStatus::ReadyForReview);
     done.diff = DiffStat {

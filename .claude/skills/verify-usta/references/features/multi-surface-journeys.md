@@ -22,7 +22,7 @@ Ways that cross several features. Read the files they name first. The preconditi
 
 [session-list](session-list.md), [home](home.md), [proof](proof.md), [status-bar](status-bar.md), [changes](changes.md).
 
-- After the tests have passed the sidebar, Home, the chat, the bar and Changes say the same. Change one file by hand: all five stop saying it in the same moment.
+- After the tests have passed the list of projects, Home, the chat, the bar and Changes say the same. Change one file by hand: all five stop saying it in the same moment.
 - `cargo test -p ade-ui --lib one_word`.
 
 ## Two sessions in one project

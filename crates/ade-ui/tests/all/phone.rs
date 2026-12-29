@@ -305,7 +305,7 @@ fn a_key_of_home_does_not_answer_what_waits_on_the_phone(cx: &mut TestAppContext
     let id = desk.session.id;
     assert!(!desk.shows(grant(id, "allow")) && !desk.shows(grant(id, "deny")));
     assert_eq!(desk.label(ids::home_answer(id)), "Answer in terminal");
-    let beside = desk.label(ids::sidebar_session(id));
+    let beside = desk.label(ids::pill(id));
     assert!(beside.contains("Which?"), "{beside}");
     assert!(!beside.contains("terminal"), "{beside}");
 }

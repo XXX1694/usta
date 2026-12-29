@@ -124,16 +124,10 @@ fn the_panel_does_not_come_by_itself_where_it_would_push_something_out(cx: &mut 
     let mut desk = desk(cx, Layout::fresh(), 880.);
     desk.tell(edit(&desk.works.clone()));
     assert!(!desk.panel().0);
-    let sidebar = |desk: &mut Desk<'_>| {
-        desk.cockpit
-            .read_with(desk.cx, |cockpit, _| cockpit.sidebar_shown())
-    };
-    assert!(sidebar(&mut desk));
     desk.cx.simulate_resize(size(px(1440.), px(900.)));
     frame(desk.cx);
     desk.tell(edit(&desk.works.clone()));
     assert_eq!(desk.panel(), (true, PanelTab::Changes));
-    assert!(sidebar(&mut desk));
 }
 
 #[gpui_kit::test]

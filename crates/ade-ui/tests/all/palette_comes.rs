@@ -25,7 +25,7 @@ fn top(cx: &mut VisualTestContext) -> Option<Pixels> {
 }
 
 fn clicks_the_search_row(cx: &mut VisualTestContext) {
-    let row = bounds(cx, ids::SIDEBAR_SEARCH).expect("the search row");
+    let row = bounds(cx, ids::STRIP_SEARCH).expect("the search row");
     click_on(cx, row.center());
 }
 

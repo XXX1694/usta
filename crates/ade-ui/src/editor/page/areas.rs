@@ -8,7 +8,6 @@ use gpui_kit::{AnyElement, App, Context, Entity, Pixels, TestSupportExt, Window,
 use serde::{Deserialize, Serialize};
 
 use super::CodePage;
-use crate::cockpit::CenterView;
 use crate::editor::desk::How;
 use crate::editor::document::Document;
 use crate::editor::nothing;
@@ -33,19 +32,11 @@ impl Side {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-enum Sidebar {
-    Untouched,
-    Hidden,
-    GivenBack,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Areas {
     front: PathBuf,
     other: Option<PathBuf>,
     front_is: Side,
-    sidebar: Sidebar,
 }
 
 impl Areas {
@@ -121,11 +112,7 @@ impl CodePage {
             let across = areas.front_is.across();
             return self.turns_to(across, window, cx);
         }
-        let hides = !self.has_room_for_two(cx)
-            && self.cockpit.update(cx, |cockpit, cx| {
-                cockpit.hides_the_sidebar_for(ROOM_FOR_TWO, cx)
-            });
-        if !hides && !self.has_room_for_two(cx) {
+        if !self.has_room_for_two(cx) {
             return toasts::push(Toast::info(say::code::no_room_for_two()), window, cx);
         }
         let mut recent = self.desk.recent().iter();
@@ -138,46 +125,17 @@ impl CodePage {
             front,
             other,
             front_is: Side::Left,
-            sidebar: match hides {
-                true => Sidebar::Hidden,
-                false => Sidebar::Untouched,
-            },
         });
         self.remembers_soon(cx);
         cx.notify();
     }
 
     pub fn joins(&mut self, cx: &mut Context<Self>) {
-        let Some(areas) = self.areas.take() else {
+        if self.areas.take().is_none() {
             return;
-        };
-        if areas.sidebar == Sidebar::Hidden {
-            let cockpit = self.cockpit.clone();
-            cx.defer(move |cx| cockpit.update(cx, |cockpit, cx| cockpit.show_sidebar(cx)));
         }
         self.remembers_soon(cx);
         cx.notify();
-    }
-
-    pub(super) fn lends_the_sidebar(&mut self, cx: &mut Context<Self>) {
-        let is_here = self.cockpit.read(cx).view() == CenterView::Code;
-        let Some(areas) = &mut self.areas else {
-            return;
-        };
-        match (areas.sidebar, is_here) {
-            (Sidebar::Hidden, false) => {
-                areas.sidebar = Sidebar::GivenBack;
-                self.cockpit
-                    .update(cx, |cockpit, cx| cockpit.show_sidebar(cx));
-            }
-            (Sidebar::GivenBack, true) => {
-                areas.sidebar = Sidebar::Hidden;
-                self.cockpit.update(cx, |cockpit, cx| {
-                    cockpit.hides_the_sidebar_for(ROOM_FOR_TWO, cx);
-                });
-            }
-            _ => {}
-        }
     }
 
     pub fn turns_to(&mut self, side: Side, window: &mut Window, cx: &mut Context<Self>) {
@@ -303,7 +261,6 @@ mod tests {
             front: "a".into(),
             other: other.map(PathBuf::from),
             front_is: Side::Left,
-            sidebar: Sidebar::Untouched,
         }
     }
 

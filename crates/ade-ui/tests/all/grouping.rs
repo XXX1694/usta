@@ -179,7 +179,9 @@ fn home_draws_its_sessions_in_attention_order(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_sidebar_draws_pinned_then_working_then_projects(cx: &mut TestAppContext) {
+fn the_strip_draws_the_pinned_pill_first_and_the_projects_come_in_their_order(
+    cx: &mut TestAppContext,
+) {
     let (shell, cx) = open(cx, None);
     let harbor = project("harbor_app");
     let atlas = project("atlas-web");
@@ -191,24 +193,30 @@ fn the_sidebar_draws_pinned_then_working_then_projects(cx: &mut TestAppContext) 
         vec![
             BusEvent::Project(Arc::new(harbor.clone())),
             BusEvent::Project(Arc::new(atlas.clone())),
-            BusEvent::Session(Arc::new(busy)),
+            BusEvent::Session(Arc::new(busy.clone())),
             BusEvent::Session(Arc::new(asking.clone())),
         ],
     );
     open_session(&shell, cx, asking.id);
     cx.update(|window, cx| window.click(ids::SESSION_PIN, cx));
     support::wakeups::pass(30, cx);
-    cx.update(|window, cx| window.click(ids::QUIET_PROJECTS, cx));
+    let left = |cx: &mut VisualTestContext, id: ElementId| {
+        cx.update(|window, _| window.find(id).bounds().left())
+    };
+    assert!(
+        left(cx, ids::pill(asking.id)) < left(cx, ids::pill(busy.id)),
+        "the pinned one stands first in the strip"
+    );
+    crate::support::kept::call_the_projects(&shell, cx);
     support::wakeups::pass(30, cx);
-
     assert!(in_order(
         cx,
         vec![
-            ids::sidebar_group(GroupKey::Pinned),
-            ids::sidebar_group(GroupKey::Working),
-            ids::QUIET_PROJECTS.into(),
+            ids::SIDEBAR_PROJECTS.into(),
             ids::sidebar_group(GroupKey::Project(harbor.id)),
+            ids::sidebar_session(busy.id),
             ids::sidebar_group(GroupKey::Project(atlas.id)),
+            ids::sidebar_session(asking.id),
         ]
     ));
 }

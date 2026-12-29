@@ -36,6 +36,7 @@ pub struct Facts {
     pub reading: Option<Reading>,
     pub services: Option<Services>,
     pub queue: Option<Queue>,
+    pub missed: usize,
     pub agents: Agents,
     pub limits: Limits,
     pub version: String,
@@ -45,6 +46,10 @@ pub struct Facts {
 impl Facts {
     pub fn has_a_fault_of_the_app(&self) -> bool {
         matches!(self.in_the_way, Some(InTheWay::App(_)))
+    }
+
+    pub fn must_be_told(&self) -> bool {
+        self.has_a_fault_of_the_app() || self.missed > 0
     }
 
     pub fn of(cockpit: &Entity<Cockpit>, services: &Entity<ServicesView>, cx: &App) -> Self {
@@ -58,6 +63,7 @@ impl Facts {
             reading: None,
             services: Services::of(services, view, cx),
             queue: Queue::of(view),
+            missed: usize::try_from(view.skipped_events()).unwrap_or(usize::MAX),
             agents: Agents::of(view),
             limits: plan.map_or_else(Limits::default, |plan| Limits::of(plan, view, time::now())),
             version: about::number(cx),

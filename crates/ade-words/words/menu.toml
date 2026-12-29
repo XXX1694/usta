@@ -83,8 +83,8 @@ en = "Usual Text Size"
 ru = "Обычный размер текста"
 
 [sidebar]
-en = "Sidebar"
-ru = "Боковая панель"
+en = "Projects"
+ru = "Проекты"
 
 [commits]
 en = "Commits"

@@ -74,14 +74,6 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Layout)) {
     cx.default_global::<AppLayout>().saving = Some(saving);
 }
 
-pub fn sidebar_width(kept: &Layout) -> Pixels {
-    width_within(
-        kept.sidebar_width,
-        layout::SIDEBAR_RANGE,
-        layout::SIDEBAR_WIDTH,
-    )
-}
-
 pub fn panel_width(kept: &Layout) -> Pixels {
     width_within(kept.panel_width, layout::PANEL_RANGE, layout::PANEL_WIDTH)
 }

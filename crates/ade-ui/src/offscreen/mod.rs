@@ -41,6 +41,8 @@ const TONGUE: &str = "USTA_TONGUE";
 const DENSITY: &str = "USTA_DENSITY";
 const MOTION: &str = "USTA_MOTION";
 const TIPS: &str = "USTA_TIPS";
+const CROWD: &str = "USTA_CROWD";
+const CROWD_AT_MOST: usize = 60;
 const DESK: &str = "USTA_DESK";
 const GLASS: &str = "USTA_GLASS";
 const TRANSPARENCY: &str = "USTA_TRANSPARENCY";
@@ -142,6 +144,11 @@ pub fn pretended_tongue() -> Option<Tongue> {
 
 pub fn wants_tips() -> bool {
     is_driven() && std::env::var_os(TIPS).is_some_and(|value| !value.is_empty())
+}
+
+pub fn pretended_crowd() -> Option<usize> {
+    let more: usize = std::env::var(CROWD).ok()?.parse().ok()?;
+    (is_driven() && more > 0).then_some(more.min(CROWD_AT_MOST))
 }
 
 pub fn pretended_look() -> Option<String> {

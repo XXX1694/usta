@@ -108,13 +108,13 @@ impl Desk<'_> {
 }
 
 #[gpui_kit::test]
-fn two_sessions_share_the_middle_and_the_columns_beside_give_way(cx: &mut TestAppContext) {
+fn two_sessions_share_the_middle_and_the_panel_beside_gives_way(cx: &mut TestAppContext) {
     let mut desk = side_by_side(cx);
     let both = (Some(desk.splits.id), Some(desk.table.id));
     assert_eq!(desk.stand(), both);
-    let beside_the_sidebar = (1440., 588. - island::at_the_side(1440.) / 2.);
+    let beside_the_panel = (1440., (960. - island::at_the_side(1440.)) / 2.);
     let alone = |window: f32| (window, (window - island::alone()) / 2.);
-    for (window, each) in [beside_the_sidebar, alone(1000.), alone(880.)] {
+    for (window, each) in [beside_the_panel, alone(1000.), alone(880.)] {
         desk.cx.simulate_resize(size(px(window), px(700.)));
         pass(STANDS, desk.cx);
         let widths = [desk.width(ids::CHAT_FRONT), desk.width(ids::CHAT_BESIDE)];
@@ -124,8 +124,11 @@ fn two_sessions_share_the_middle_and_the_columns_beside_give_way(cx: &mut TestAp
     press(desk.cx, "cmd-j");
     pass(STANDS, desk.cx);
     let widths = [desk.width(ids::CHAT_FRONT), desk.width(ids::CHAT_BESIDE)];
-    let each = (960. - island::at_the_side(1440.)) / 2.;
-    assert_eq!(widths, [each; 2], "the sidebar went for the panel");
+    assert_eq!(
+        widths,
+        [alone(1440.).1; 2],
+        "the panel went, the two share it all"
+    );
     assert_eq!(desk.stand(), both);
 }
 
@@ -204,10 +207,10 @@ fn a_session_opens_beside_from_its_menu_and_by_a_click_with_option(cx: &mut Test
     assert_eq!(desk.stand(), (splits, Some(third.id)));
 
     desk.cx.update(|window, cx| {
-        let row = window.find(ids::sidebar_session(table));
+        let row = window.find(ids::pill(table));
         let list = window.find(ids::SIDEBAR_GROUPS);
         assert!(row.visible(), "{:?} in {:?}", row.bounds(), list.bounds());
-        window.click_with_modifiers(ids::sidebar_session(table), Modifiers::alt(), cx);
+        window.click_with_modifiers(ids::pill(table), Modifiers::alt(), cx);
     });
     pass(STANDS, desk.cx);
     assert_eq!(desk.stand(), (splits, Some(table)));

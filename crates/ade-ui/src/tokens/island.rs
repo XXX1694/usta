@@ -47,23 +47,16 @@ impl Around {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place {
-    Left,
-    Middle { alone_left: bool, alone_right: bool },
+    Middle { alone_right: bool },
     Right,
 }
 
 pub fn around(place: Place, window: Pixels, has_a_foot: bool) -> Around {
     let half = gap(window) / 2.;
     let (left, right) = match place {
-        Place::Left => (EDGE, half),
         Place::Right => (half, EDGE),
-        Place::Middle {
-            alone_left,
-            alone_right,
-        } => {
-            let side = |alone: bool| if alone { EDGE } else { half };
-            (side(alone_left), side(alone_right))
-        }
+        Place::Middle { alone_right: true } => (EDGE, EDGE),
+        Place::Middle { alone_right: false } => (EDGE, half),
     };
     let bottom = match has_a_foot {
         true => gap(window),
@@ -72,7 +65,7 @@ pub fn around(place: Place, window: Pixels, has_a_foot: bool) -> Around {
     Around {
         left,
         right,
-        top: EDGE,
+        top: Pixels::ZERO,
         bottom,
     }
 }
@@ -84,39 +77,23 @@ mod tests {
     #[test]
     fn islands_keep_eight_from_the_window_and_from_each_other() {
         let wide = px(1440.);
-        let left = around(Place::Left, wide, false);
-        let middle = around(
-            Place::Middle {
-                alone_left: false,
-                alone_right: false,
-            },
-            wide,
-            false,
-        );
+        let middle = around(Place::Middle { alone_right: false }, wide, false);
         let right = around(Place::Right, wide, false);
-        assert_eq!((left.left, right.right), (EDGE, EDGE));
-        assert_eq!(left.right + middle.left, GAP);
+        assert_eq!((middle.left, right.right), (EDGE, EDGE));
         assert_eq!(middle.right + right.left, GAP);
-        assert_eq!((left.top, left.bottom), (EDGE, EDGE));
-        let alone = around(
-            Place::Middle {
-                alone_left: true,
-                alone_right: true,
-            },
-            wide,
-            true,
-        );
+        assert_eq!((middle.top, middle.bottom), (Pixels::ZERO, EDGE));
+        let alone = around(Place::Middle { alone_right: true }, wide, true);
         assert_eq!((alone.across(), alone.bottom), (EDGE * 2., GAP));
     }
 
     #[test]
     fn a_narrow_window_keeps_its_edge_and_halves_the_gap() {
         let narrow = px(880.);
-        let left = around(Place::Left, narrow, true);
+        let middle = around(Place::Middle { alone_right: false }, narrow, true);
         let right = around(Place::Right, narrow, true);
-        assert_eq!(left.right + right.left, GAP_TIGHT);
-        assert_eq!((left.left, right.right), (EDGE, EDGE));
-        assert_eq!(left.bottom, GAP_TIGHT);
+        assert_eq!(middle.right + right.left, GAP_TIGHT);
+        assert_eq!((middle.left, right.right), (EDGE, EDGE));
+        assert_eq!(middle.bottom, GAP_TIGHT);
         assert_eq!(gap(TIGHT_UNDER), GAP);
     }
 }

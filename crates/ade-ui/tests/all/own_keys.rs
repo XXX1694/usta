@@ -47,8 +47,8 @@ fn a_chosen_key_runs_its_command_and_the_old_one_does_nothing(cx: &mut TestAppCo
     let (_, _, _, events) = world();
     feed(&shell, cx, events);
     let cockpit = bind(&shell, cx);
-    let shown = |cx: &mut VisualTestContext| cockpit.read_with(cx, |it, _| it.sidebar_shown());
-    assert!(shown(cx));
+    let shown = |cx: &mut VisualTestContext| cockpit.read_with(cx, |it, _| it.projects_open());
+    assert!(!shown(cx));
 
     cx.update(|_, cx| {
         prefs::change(cx, |prefs| {
@@ -56,9 +56,9 @@ fn a_chosen_key_runs_its_command_and_the_old_one_does_nothing(cx: &mut TestAppCo
         });
     });
     press(cx, "cmd-b");
-    assert!(shown(cx), "the old key is free");
+    assert!(!shown(cx), "the old key is free");
     press(cx, "cmd-shift-y");
-    assert!(!shown(cx));
+    assert!(shown(cx), "the projects come on the chosen key");
     let keys = bound(&ToggleSidebar, cx);
     assert_eq!(
         keys.first(),

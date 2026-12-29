@@ -10,6 +10,7 @@ use gpui_kit::{
 };
 
 use crate::support::history::{history, id, show_commits, told, wait_for_commits};
+use crate::support::kept::call_the_projects;
 use crate::support::pointer::{goes_down, ground_on_top, is_let_go, points_at, stands_pressed};
 use crate::support::repo::Repo;
 use crate::support::wakeups::pass;
@@ -92,7 +93,7 @@ impl Desk<'_> {
 #[gpui_kit::test]
 fn a_row_of_the_list_answers_a_press_in_its_frame(cx: &mut TestAppContext) {
     let (_shell, mut desk) = desk(cx);
-    let row = ids::sidebar_session(desk.rests.id);
+    let row = ids::pill(desk.rests.id);
     desk.answers_the_press_in_its_frame(row);
 }
 
@@ -109,14 +110,14 @@ fn a_press_is_answered_under_reduced_motion_too(cx: &mut TestAppContext) {
     desk.cx
         .update(|_, cx| prefs::change(cx, |prefs| prefs.reduce_motion = Some(true)));
     frame(desk.cx);
-    let row = ids::sidebar_session(desk.rests.id);
+    let row = ids::pill(desk.rests.id);
     desk.answers_the_press_in_its_frame(row);
 }
 
 #[gpui_kit::test]
 fn a_pointer_that_turns_back_does_not_make_the_fill_jump(cx: &mut TestAppContext) {
     let (_shell, mut desk) = desk(cx);
-    let at = desk.middle(ids::sidebar_session(desk.rests.id));
+    let at = desk.middle(ids::pill(desk.rests.id));
     let away = at + point(px(0.), px(300.));
     desk.points_at(at);
     pass(A_MOMENT, desk.cx);
@@ -176,11 +177,12 @@ fn a_row_of_the_tree_of_commits_answers_a_press_in_its_frame(cx: &mut TestAppCon
 
 #[gpui_kit::test]
 fn the_plate_of_the_three_dots_follows_the_press_of_its_row(cx: &mut TestAppContext) {
-    let (_shell, mut desk) = desk(cx);
+    let (shell, mut desk) = desk(cx);
     let pressed = desk.cx.update(|_, cx| {
         let glass = cx.look().glass;
         Background::from(glass.beneath(glass.plate_down, Material::Chrome))
     });
+    call_the_projects(&shell, desk.cx);
     let at = desk.middle(ids::sidebar_session(desk.rests.id));
     points_at(desk.cx, at);
     pass(SETTLED, desk.cx);

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::support::{cockpit, feed, open, project, session};
+use crate::support::{feed, open, project, session};
 use ade_core::{AgentStatus, BusEvent, time};
 use ade_ui::ids;
 use gpui_kit::base::test_support::texts;
@@ -35,8 +35,6 @@ fn ages_grow_on_home_when_the_sidebar_is_hidden(cx: &mut TestAppContext) {
             BusEvent::Session(Arc::new(idle)),
         ],
     );
-    let cockpit = cockpit(&shell, cx);
-    cockpit.update(cx, |cockpit, cx| cockpit.toggle_sidebar(cx));
     cx.run_until_parked();
     assert!(age(cx).contains("7m"), "{}", age(cx));
 

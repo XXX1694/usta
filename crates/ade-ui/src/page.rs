@@ -15,9 +15,9 @@ use crate::folio::above;
 use crate::home::center_width;
 pub(crate) use crate::home::leaf::Leaf;
 use crate::ids;
+use crate::look::{ActiveLook as _, Material};
 use crate::motion::entering;
-use crate::theme::layout;
-use crate::tokens::{Type, home, leaf as paper, press, size, space};
+use crate::tokens::{Type, home, leaf as paper, press, radius, size, space};
 
 pub fn leaf(cockpit: &Entity<Cockpit>, cx: &App) -> Leaf {
     Leaf::of(center_width(cockpit, cx))
@@ -99,12 +99,10 @@ fn is_past_its_title(scroll: &ScrollHandle) -> bool {
 }
 
 pub fn running_head(
-    cockpit: &Entity<Cockpit>,
     scroll: &ScrollHandle,
     name: impl Into<SharedString>,
     cx: &App,
 ) -> Option<AnyElement> {
-    let corner = !cockpit.read(cx).sidebar_shown();
     is_past_its_title(scroll).then(|| {
         let name = div()
             .id(ids::PAGE_RUNNING_HEAD)
@@ -119,7 +117,6 @@ pub fn running_head(
             .h_full()
             .mx_auto()
             .px(space::S8)
-            .when(corner, |line| line.pl(layout::CORNER_ROOM))
             .child(entering(name, ids::PAGE_RUNNING_HEAD.into(), cx));
         let head = div()
             .absolute()
@@ -127,6 +124,9 @@ pub fn running_head(
             .left_0()
             .right_0()
             .h(size::HEAD)
+            .rounded_t(radius::PANE)
+            .bg(cx.look().glass.solid(Material::Pane))
+            .occlude()
             .child(line);
         head.into_any_element()
     })

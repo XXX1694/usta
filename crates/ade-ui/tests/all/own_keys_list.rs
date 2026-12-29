@@ -114,7 +114,7 @@ fn the_keyboard_alone_changes_and_removes_keys(cx: &mut TestAppContext) {
 fn the_list_is_searched_by_name_and_by_keys(cx: &mut TestAppContext) {
     let (_, cx) = at_the_keys(cx);
     for (typed, found, gone) in [
-        ("sidebar", "ToggleSidebar", "TogglePanel"),
+        ("projects", "ToggleSidebar", "TogglePanel"),
         ("cmd j", "TogglePanel", "ToggleSidebar"),
     ] {
         click(cx, ids::KEYS_SEARCH);

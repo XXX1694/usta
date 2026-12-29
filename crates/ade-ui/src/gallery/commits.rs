@@ -9,9 +9,9 @@ use crate::tokens::space;
 
 pub(super) fn commits(_: &App) -> AnyElement {
     let widths = [
-        layout::SIDEBAR_WIDTH,
-        layout::SIDEBAR_RANGE.start,
-        layout::SIDEBAR_RANGE.end,
+        layout::PANEL_WIDTH,
+        layout::PANEL_RANGE.start,
+        layout::PANEL_RANGE.end,
     ];
     let log = project_at_work();
     let view = View {

@@ -263,7 +263,7 @@ pub fn every_command() -> Vec<Command> {
         ),
         command(
             FOR_EVERYBODY,
-            say::commands::sidebar,
+            say::commands::projects,
             IconName::PanelLeftOpen,
             say::commands::sidebar_also,
             || Box::new(ToggleSidebar),

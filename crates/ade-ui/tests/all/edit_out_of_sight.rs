@@ -65,7 +65,7 @@ impl Edited<'_> {
 
     fn row(&mut self) -> String {
         frame(self.desk.cx);
-        label(self.desk.cx, ids::sidebar_session(self.of.id)).unwrap_or_default()
+        label(self.desk.cx, ids::pill(self.of.id)).unwrap_or_default()
     }
 
     fn waits_for_the_row(&mut self, words: &'static str) {
@@ -73,7 +73,7 @@ impl Edited<'_> {
         wait_until(self.desk.cx, words, |cx: &mut VisualTestContext| {
             cockpit.update(cx, |_, cx| cx.notify());
             frame(cx);
-            let told = label(cx, ids::sidebar_session(id));
+            let told = label(cx, ids::pill(id));
             told.is_some_and(|told| told.contains(words))
         });
     }

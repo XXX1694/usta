@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{AgentStatus, BusEvent, Project};
+use ade_ui::cockpit::PanelTab;
 use ade_ui::editor::desk::How;
 use ade_ui::{ids, shortcuts};
 use gpui_kit::TestAppContext;
@@ -143,11 +144,11 @@ fn a_deed_in_one_project_is_not_undone_from_another(cx: &mut TestAppContext) {
     ];
     feed(&yard.shell, yard.cx, events);
     open_session(&yard.shell, yard.cx, other.id);
-    let sidebar = yard
-        .shell
-        .read_with(yard.cx, |shell, _| shell.sidebar().clone());
+    let (cockpit, trees) = yard.shell.read_with(yard.cx, |shell, _| {
+        (shell.cockpit().clone(), shell.trees().clone())
+    });
     yard.cx.update(|window, cx| {
-        sidebar.update(cx, |sidebar, cx| sidebar.focus_files(window, cx));
+        trees.show(PanelTab::Files, &cockpit, window, cx);
     });
     wait_until(yard.cx, "the other folder", |cx| {
         yard.files.read_with(cx, |files, _| files.root() == root)

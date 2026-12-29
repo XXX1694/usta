@@ -294,7 +294,7 @@ fn a_click_beside_the_words_leaves_the_keyboard_in_the_message_box(cx: &mut Test
     cx.update(|window, cx| window.click(ids::COMPOSER, cx));
     frame(cx);
     let before = held(cx).places;
-    cx.simulate_click(point(px(300.), px(400.)), Modifiers::none());
+    cx.simulate_click(point(px(24.), px(400.)), Modifiers::none());
     frame(cx);
     assert_eq!(held(cx).places, before);
 }

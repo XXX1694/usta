@@ -31,7 +31,7 @@ fn edited_a_while_ago(of: &TaskSession) -> BusEvent {
 
 fn row_says(desk: &mut Desk<'_>, of: &TaskSession, words: &str) -> bool {
     frame(desk.cx);
-    let told = label(desk.cx, ids::sidebar_session(of.id));
+    let told = label(desk.cx, ids::pill(of.id));
     told.is_some_and(|told| told.contains(words))
 }
 
@@ -40,7 +40,7 @@ fn waits_for_the_row(desk: &mut Desk<'_>, of: &TaskSession, words: &'static str)
     wait_until(desk.cx, words, |cx: &mut VisualTestContext| {
         cockpit.update(cx, |_, cx| cx.notify());
         frame(cx);
-        let told = label(cx, ids::sidebar_session(id));
+        let told = label(cx, ids::pill(id));
         told.is_some_and(|told| told.contains(words))
     });
 }

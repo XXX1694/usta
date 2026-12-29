@@ -5,6 +5,7 @@ use ade_ui::{Shell, ids, prefs};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Bounds, ElementId, Entity, Pixels, TestAppContext, VisualTestContext, px};
 
+use crate::support::kept::call_the_projects;
 use crate::support::wakeups::pass;
 use crate::support::{cockpit, feed, frame, open, open_session, project, session};
 
@@ -42,6 +43,7 @@ fn desk(cx: &mut TestAppContext) -> Desk<'_> {
         BusEvent::Session(Arc::new(busy.clone())),
     ];
     feed(&shell, cx, events);
+    call_the_projects(&shell, cx);
     Desk { shell, busy, cx }
 }
 
@@ -271,6 +273,8 @@ fn a_line_that_turned_asks_for_no_more_frames(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
     let cockpit = cockpit(&desk.shell, desk.cx);
     cockpit.update(desk.cx, |cockpit, cx| cockpit.show_settings(cx));
+    pass(RESTED, desk.cx);
+    call_the_projects(&desk.shell, desk.cx);
     pass(RESTED, desk.cx);
     assert_eq!(pass(RESTED, desk.cx), 0, "a list at rest is still");
     desk.does(NOTHING_IN_COMMON);

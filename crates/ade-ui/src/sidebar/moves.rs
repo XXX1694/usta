@@ -9,8 +9,8 @@ use super::room::{Block, Placed as _};
 use super::stay::{Stay, Travel};
 use super::{Sidebar, ids};
 use crate::look::{ActiveLook as _, Material};
-use crate::motion::{self, Reveal, opened};
-use crate::tokens::motion::{OPENS, WORDS_COME, WORDS_GO};
+use crate::motion::{self, Reveal, Spread};
+use crate::tokens::motion::{WORDS_COME, WORDS_GO};
 use crate::tokens::{radius, size, space};
 
 const NEAR: f32 = 5.;
@@ -28,50 +28,8 @@ impl Plated {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Spread {
-    top: Pixels,
-    height: Pixels,
-}
-
-#[derive(Default)]
-pub(super) struct Plate {
-    on: Option<Place>,
-    seen: Option<Spread>,
-    glides: Option<(Spread, Instant)>,
-}
-
 fn is_near(way: Pixels) -> bool {
     way <= size::ROW_TWO * NEAR
-}
-
-impl Plate {
-    fn follow(&mut self, now_on: Option<(Place, Spread)>, moves: bool, now: Instant) {
-        let Some((place, to)) = now_on else {
-            *self = Self::default();
-            return;
-        };
-        if self.on != Some(place) {
-            let from = self
-                .seen
-                .filter(|from| moves && is_near((from.top - to.top).abs()));
-            self.glides = from.map(|from| (from, now));
-            self.on = Some(place);
-        }
-        self.glides = self
-            .glides
-            .filter(|(_, since)| now.saturating_duration_since(*since) < OPENS);
-        self.seen = Some(match self.glides {
-            Some((from, since)) => {
-                let left = 1.0 - opened(now.saturating_duration_since(since));
-                Spread {
-                    top: to.top + (from.top - to.top) * left,
-                    height: to.height + (from.height - to.height) * left,
-                }
-            }
-            None => to,
-        });
-    }
 }
 
 fn faded(passed: Duration) -> f32 {
@@ -123,16 +81,16 @@ impl Sidebar {
         let on = selected.map(|(line, top)| {
             let travel = self.rooms.travel(line.place());
             let top = travel.map_or(top, |travel| travel.top(now));
-            let height = line.height();
-            (line.place(), Spread { top, height })
+            let long = line.height();
+            (line.place(), Spread { from: top, long })
         });
         let travels = on.is_some_and(|(place, _)| self.rooms.travel(place).is_some());
-        self.plate.follow(on, moves, now);
-        if self.plate.glides.is_some() {
+        self.plate.follow(on, |way| moves && is_near(way), now);
+        if self.plate.is_gliding() {
             window.request_animation_frame();
         }
-        let Spread { top, height } = self.plate.seen.filter(|_| !travels)?;
-        let plate = stands_at(top, height).id(ids::SIDEBAR_PLATE);
+        let Spread { from, long } = self.plate.seen().filter(|_| !travels)?;
+        let plate = stands_at(from, long).id(ids::SIDEBAR_PLATE);
         let plate = plate.bg(cx.look().glass.plate_lit).test_support();
         Some(plate.into_any_element())
     }

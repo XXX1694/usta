@@ -21,7 +21,7 @@ fn only_what_is_in_the_way(facts: &Facts) -> Row {
     let of_the_app = of_the_app.filter(|_| facts.has_a_fault_of_the_app());
     Row {
         left: of_the_app.map(around::in_the_way).collect(),
-        right: Vec::new(),
+        right: around::missed(facts.missed).into_iter().collect(),
     }
 }
 
@@ -48,6 +48,7 @@ pub fn row(facts: &Facts, is_whole: bool) -> Row {
         facts.services.as_ref().map(around::services),
         port.map(around::port),
         queue.map(around::queue),
+        around::missed(facts.missed),
         agents,
         machine::limits(&facts.limits, is_told_by_the_queue),
         Some(machine::version(&facts.version, facts.offered.as_ref())),

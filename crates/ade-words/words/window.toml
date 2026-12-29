@@ -1,11 +1,3 @@
-[hide_sidebar]
-en = "Hide sidebar"
-ru = "Скрыть боковую панель"
-
-[show_sidebar]
-en = "Show sidebar"
-ru = "Показать боковую панель"
-
 [next_that_needs_you]
 en = "Next that needs you"
 ru = "Следующая, где ждут вас"

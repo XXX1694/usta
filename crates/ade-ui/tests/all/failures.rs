@@ -38,9 +38,11 @@ fn a_limit_counts_down_and_continue_lights_up_when_it_is_over(cx: &mut TestAppCo
             .read_with(cx, |cockpit, _| cockpit.state().needs_you_count())
     };
     assert_eq!(need_you(cx), 0, "nobody can help it before the reset");
+    crate::support::kept::call_the_projects(&desk.shell, cx);
     until(cx, "the list to say it quietly", |cx| {
         shows(ids::sidebar_waiting(id), cx)
     });
+    crate::support::kept::send_the_projects_away(&desk.shell, cx);
     assert_eq!(headline(cx), "Your 5-hour limit is used up");
     assert_eq!(offers(cx), "Continue");
     desk.says("then add tests", cx);
@@ -277,6 +279,7 @@ fn several_agents_at_the_limit_each_say_so_and_go_on_alone(cx: &mut TestAppConte
     });
     for id in [ids_of[0], ids_of[2]] {
         assert!(desk.trouble(id, cx).is_some());
+        crate::support::kept::call_the_projects(&desk.shell, cx);
         assert!(shows(ids::sidebar_waiting(id), cx));
     }
 }

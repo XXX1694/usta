@@ -11,7 +11,6 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, Entity, Pixels, SharedString, TestSupportExt, Window, div};
 
 use super::super::keys::{Keys, Spot};
-use super::super::leaf::Leaf;
 use super::super::line::{line_frame, sign};
 use crate::cockpit::Cockpit;
 use crate::queue::{self, morning};
@@ -41,7 +40,6 @@ pub(in crate::home) struct Over {
     price: Option<SharedString>,
     diff: Option<SharedString>,
     way: Way,
-    leaf: Leaf,
 }
 
 fn way_of(task: &QueuedTask, has_changes: bool) -> Way {
@@ -53,7 +51,7 @@ fn way_of(task: &QueuedTask, has_changes: bool) -> Way {
 }
 
 impl Over {
-    pub(in crate::home) fn of(task: &Arc<QueuedTask>, leaf: Leaf, cockpit: &Cockpit) -> Self {
+    pub(in crate::home) fn of(task: &Arc<QueuedTask>, cockpit: &Cockpit) -> Self {
         let state = cockpit.state();
         let known = state.queue().morning(task.id).map(|morning| &**morning);
         let session = task.session_id.and_then(|id| state.session(id));
@@ -88,7 +86,6 @@ impl Over {
             price: price.map(SharedString::from),
             way: way_of(task, diff.is_some()),
             diff: diff.map(SharedString::from),
-            leaf,
         }
     }
 
@@ -101,10 +98,9 @@ impl Over {
     }
 
     pub(in crate::home) fn height(&self) -> Pixels {
-        match self.leaf {
-            Leaf::Annotated => home::LINE_TWO.px(),
-            Leaf::Plain if self.figures().is_empty() => home::LINE_TWO.px(),
-            Leaf::Plain => home::LINE_TWO.px() + size::META_LINE.px(),
+        match self.figures().is_empty() {
+            true => home::LINE_TWO.px(),
+            false => home::LINE_TWO.px() + size::META_LINE.px(),
         }
     }
 
@@ -164,9 +160,6 @@ impl Over {
                     .child(sign(self.sign(cx)))
                     .child(self.words(cx)),
             )
-            .when(self.stands_in_columns(), |row| {
-                row.child(self.spent(cx)).child(self.lines(cx))
-            })
             .child(
                 self.place_of_the_button()
                     .child(self.button(goes, keys.is_here(spot, cx), cx)),
@@ -177,10 +170,6 @@ impl Over {
         line_frame(frame, self.height(), keys, spot, window, cx)
             .child(row)
             .into_any_element()
-    }
-
-    fn stands_in_columns(&self) -> bool {
-        self.leaf.annotated() && !self.figures().is_empty()
     }
 
     fn place_of_the_button(&self) -> Div {
@@ -225,61 +214,23 @@ impl Over {
             .font_medium()
             .child(self.name.clone())
             .test_text(self.name.clone());
-        let result = div()
+        let told = [Some(&self.result), self.notice.as_ref()];
+        let told: Vec<&str> = told.into_iter().flatten().map(|it| &**it).collect();
+        let told = SharedString::from(told.join(" "));
+        let told = div()
             .truncate()
-            .type_body()
-            .child(self.result.clone())
-            .test_text(self.result.clone());
-        let notice = self
-            .notice
-            .clone()
-            .map(|notice| Self::quiet(notice, self.is_grave(), cx));
-        match self.leaf {
-            Leaf::Annotated => h_flex()
-                .flex_1()
-                .min_w_0()
-                .gap(space::S4)
-                .child(name.flex_none().w(home::NAME))
-                .child(v_flex().flex_1().min_w_0().child(result).children(notice)),
-            Leaf::Plain => {
-                let told = [Some(&self.result), self.notice.as_ref()];
-                let told: Vec<&str> = told.into_iter().flatten().map(|it| &**it).collect();
-                let told = SharedString::from(told.join(" "));
-                let told = div()
-                    .truncate()
-                    .type_meta()
-                    .child(told.clone())
-                    .test_text(told);
-                let figures = self.figures();
-                let figures = (!figures.is_empty())
-                    .then(|| Self::quiet(figures.join(" · ").into(), false, cx));
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .child(name)
-                    .child(told)
-                    .children(figures)
-            }
-        }
-    }
-
-    fn spent(&self, cx: &App) -> impl IntoElement + use<> {
-        let figures = [&self.lasted, &self.price].into_iter().flatten();
-        let figures: Vec<_> = figures
-            .map(|figure| Self::quiet(figure.clone(), false, cx))
-            .collect();
+            .type_meta()
+            .child(told.clone())
+            .test_text(told);
+        let figures = self.figures();
+        let figures =
+            (!figures.is_empty()).then(|| Self::quiet(figures.join(" · ").into(), false, cx));
         v_flex()
-            .id(ids::queue_over_spent(self.id))
-            .flex_none()
-            .w(home::SPENT)
-            .items_end()
+            .flex_1()
+            .min_w_0()
+            .child(name)
+            .child(told)
             .children(figures)
-            .test_support()
-    }
-
-    fn lines(&self, cx: &App) -> Div {
-        let diff = self.diff.clone().map(|diff| Self::quiet(diff, false, cx));
-        div().flex_none().w(home::LINES).text_right().children(diff)
     }
 
     pub(in crate::home) fn button(

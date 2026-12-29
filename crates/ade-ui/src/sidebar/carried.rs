@@ -10,12 +10,18 @@ pub(crate) struct CarriedSession {
     pub(super) name: SharedString,
 }
 
-pub(super) struct Shadow {
+impl CarriedSession {
+    pub(crate) fn of(id: SessionId, name: SharedString) -> Self {
+        Self { id, name }
+    }
+}
+
+pub(crate) struct Shadow {
     name: SharedString,
 }
 
 impl CarriedSession {
-    pub(super) fn shadow(&self, _: Point<Pixels>, _: &mut Window, cx: &mut App) -> Entity<Shadow> {
+    pub(crate) fn shadow(&self, _: Point<Pixels>, _: &mut Window, cx: &mut App) -> Entity<Shadow> {
         let name = self.name.clone();
         cx.new(|_| Shadow { name })
     }

@@ -16,9 +16,11 @@ pub(crate) fn kept_fresh(
             cx.background_executor().timer(motion::AGES).await;
             let told = shell.update(cx, |_, cx| {
                 let view = cockpit.read(cx);
-                if view.fit().sidebar {
+                let (lists, at_home) = (view.projects_open(), view.view() == CenterView::Home);
+                if lists {
                     sidebar.update(cx, |_, cx| cx.notify());
-                } else if view.view() == CenterView::Home {
+                }
+                if at_home {
                     cx.notify();
                 }
             });

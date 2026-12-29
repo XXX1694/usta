@@ -35,6 +35,7 @@ pub mod services;
 pub mod share;
 pub mod shelf;
 pub mod sign;
+pub mod strip;
 pub mod team;
 pub mod toc;
 pub mod tree;

@@ -15,7 +15,6 @@ use gpui_kit::{
 };
 
 use super::super::keys::{Acts, Keys, Spot};
-use super::super::leaf::Leaf;
 use super::super::line::{line_frame, sign};
 use super::task::entry;
 use crate::cockpit::Cockpit;
@@ -23,7 +22,7 @@ use crate::queue::routine;
 use crate::tokens::{Type, home, press, share, size, space};
 use crate::widgets::ROW_GROUP;
 use crate::words::Words as _;
-use crate::{fill, ids, new_task};
+use crate::{ids, new_task};
 
 #[derive(Clone)]
 pub(in crate::home) struct Line {
@@ -32,7 +31,6 @@ pub(in crate::home) struct Line {
     name: SharedString,
     when: SharedString,
     project: SharedString,
-    leaf: Leaf,
     is_leaving: bool,
 }
 
@@ -41,7 +39,7 @@ fn turns(cockpit: &mut Cockpit, id: RoutineId, on: bool, cx: &mut gpui_kit::Cont
 }
 
 impl Line {
-    pub(super) fn of(known: &Arc<Routine>, leaf: Leaf, cockpit: &Cockpit) -> Self {
+    pub(super) fn of(known: &Arc<Routine>, cockpit: &Cockpit) -> Self {
         let project = cockpit.state().project(known.project());
         Self {
             id: known.id,
@@ -49,16 +47,12 @@ impl Line {
             name: routine::name(known).into(),
             when: routine::when(known, time::now()).into(),
             project: project.map(|it| it.name.clone()).unwrap_or_default().into(),
-            leaf,
             is_leaving: cockpit.is_leaving_its_schedule(known.id),
         }
     }
 
     pub(in crate::home) fn height(&self) -> Pixels {
-        match self.leaf {
-            Leaf::Annotated => size::ROW_XL.px(),
-            Leaf::Plain => home::LINE_TWO.px(),
-        }
+        home::LINE_TWO.px()
     }
 
     fn spoken(&self) -> SharedString {
@@ -157,19 +151,13 @@ impl Line {
                 .test_text(text)
         };
         let words = |words: Div| words.flex_1().min_w_0();
-        match self.leaf {
-            Leaf::Annotated => words(h_flex())
-                .gap(space::S4)
-                .child(name.flex_1())
-                .child(quiet(when).flex_none().w(home::WHY)),
-            Leaf::Plain => words(v_flex()).child(name).child(
-                h_flex()
-                    .min_w_0()
-                    .gap(space::S2)
-                    .child(quiet(when))
-                    .child(quiet(self.project.clone()).flex_none()),
-            ),
-        }
+        words(v_flex()).child(name).child(
+            h_flex()
+                .min_w_0()
+                .gap(space::S2)
+                .child(quiet(when))
+                .child(quiet(self.project.clone()).flex_none()),
+        )
     }
 
     fn last_place(&self, cockpit: &Entity<Cockpit>, acts: Acts, cx: &App) -> Div {
@@ -186,33 +174,18 @@ impl Line {
             return place.child(undo);
         }
         let near = acts == Acts::Shown;
-        let project = div()
-            .truncate()
-            .text_right()
-            .type_meta()
-            .text_color(fill::idle(cx))
-            .child(self.project.clone())
-            .when(near, |project| project.invisible())
-            .group_hover(ROW_GROUP, |project| project.invisible());
-        let width = match self.leaf {
-            Leaf::Annotated => home::OF_A_PROJECT.px(),
-            Leaf::Plain => size::ICON.px(),
-        };
-        place
-            .w(width)
-            .when(self.leaf.annotated(), |place| place.child(project))
-            .child(
-                self.menu(cockpit)
-                    .absolute()
-                    .right(-space::S0_5)
-                    .top_0()
-                    .bottom_0()
-                    .items_center()
-                    .when(!near, |menu| {
-                        menu.invisible()
-                            .group_hover(ROW_GROUP, |menu| menu.visible())
-                    }),
-            )
+        place.w(size::ICON).child(
+            self.menu(cockpit)
+                .absolute()
+                .right(-space::S0_5)
+                .top_0()
+                .bottom_0()
+                .items_center()
+                .when(!near, |menu| {
+                    menu.invisible()
+                        .group_hover(ROW_GROUP, |menu| menu.visible())
+                }),
+        )
     }
 
     fn menu(&self, cockpit: &Entity<Cockpit>) -> Div {

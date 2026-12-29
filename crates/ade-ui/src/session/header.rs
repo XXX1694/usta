@@ -39,13 +39,8 @@ impl SessionView {
         let id = session.id;
         let pinned = view.is_pinned(id);
         let collapsed = !view.panel_shown();
-        let corner = if view.sidebar_shown() {
-            Pixels::ZERO
-        } else {
-            layout::CORNER_ROOM.px()
-        };
         let wide = self.room.get();
-        let room = composer::room(wide - corner - layout::HEAD_TAKES);
+        let room = composer::room(wide - layout::HEAD_TAKES);
         let inset = self.sheet().text_left(wide) - size::ICON - space::S2;
         let pin = self.cockpit.clone();
         let panel = self.cockpit.clone();
@@ -59,15 +54,14 @@ impl SessionView {
             true => AgentStatus::Idle,
             false => session.rests_as(),
         };
-        let is_alone = !view.sidebar_shown() && !bar::is_shown(view, cx);
+        let is_alone = !bar::is_shown(view, cx);
         let status = match status == AgentStatus::ReadyForReview && has_fallen(session, view) {
             true => AgentStatus::GateFailed,
             false if view.asks_at_rest(id) => AgentStatus::Idle,
             false => status,
         };
-        let beside = self.sheet().annotated() && view.sidebar_shown();
+        let beside = self.sheet().annotated();
         let tight = room <= Room::Tight;
-        let hangs = view.sidebar_shown();
         let own = h_flex()
             .id(ids::SESSION_SIGN)
             .flex_none()
@@ -75,9 +69,9 @@ impl SessionView {
             .h(size::META_LINE + space::S0_5)
             .justify_center()
             .child(own_sign(id, status == AgentStatus::Working, cx))
-            .when(hangs, |own| {
-                own.absolute().top_0().left(-(size::ICON + space::S3))
-            })
+            .absolute()
+            .top_0()
+            .left(-(size::ICON + space::S3))
             .test_support();
         let name = div()
             .min_w_0()
@@ -97,7 +91,6 @@ impl SessionView {
                 name.child(
                     div()
                         .truncate()
-                        .when(!hangs, |place| place.pl(size::ICON + space::S2))
                         .type_caption()
                         .text_color(theme.muted_foreground)
                         .child(SharedString::from(place)),
@@ -109,23 +102,25 @@ impl SessionView {
         let changed = (diff.files > 0 && collapsed).then(|| {
             quiet_stat(&ids::session_figures(id), diff.added, diff.removed, cx).px(space::S2)
         });
+        let said = said(status, id).filter(|_| is_alone).map(|says| {
+            h_flex()
+                .flex_none()
+                .px(space::S1)
+                .child(state(status, says, cx))
+        });
         let row = if beside {
             let margin = self.sheet().text_left(wide) - sheet::GAP;
-            column_head::row(&self.cockpit, Pixels::ZERO, true, window, cx)
+            column_head::row(Pixels::ZERO)
                 .gap(sheet::GAP)
                 .child(div().flex_none().w(margin))
                 .child(title)
                 .children(changed)
+                .children(said)
         } else {
-            column_head::row(&self.cockpit, inset, room == Room::Roomy, window, cx)
+            column_head::row(inset)
                 .child(title)
                 .children(changed)
-                .children(said(status, id).filter(|_| is_alone).map(|says| {
-                    h_flex()
-                        .flex_none()
-                        .px(space::S1)
-                        .child(state(status, says, cx))
-                }))
+                .children(said)
         };
         let quiet = theme.muted_foreground;
         let row = row.children(strip::way_back(&self.cockpit, id, cx));

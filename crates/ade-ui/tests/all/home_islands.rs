@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, BusEvent, SessionId, TaskSession};
-use ade_ui::cockpit::CenterView;
+use ade_ui::cockpit::{CenterView, PanelTab};
 use ade_ui::look::ActiveLook as _;
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt as _;
@@ -74,9 +74,11 @@ impl Desk<'_> {
         self.of(ids::home_lane(name))
     }
 
-    fn without_the_list(&mut self) {
+    fn with_the_commits_beside(&mut self) {
         let cockpit = cockpit(&self.shell, self.cx);
-        cockpit.update(self.cx, |cockpit, cx| cockpit.toggle_sidebar(cx));
+        cockpit.update(self.cx, |cockpit, cx| {
+            cockpit.show_panel(PanelTab::Commits, cx);
+        });
         pass(SETTLED, self.cx);
     }
 
@@ -99,7 +101,6 @@ impl Desk<'_> {
 #[gpui_kit::test]
 fn every_session_is_an_island_of_its_own_in_the_lane_of_its_state(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
-    desk.without_the_list();
     let [needs, working, ready] = desk.lanes();
     let within = |island: Bounds<Pixels>, lane: Bounds<Pixels>| {
         island.left() >= lane.left() && island.right() <= lane.right()
@@ -131,7 +132,6 @@ fn every_session_is_an_island_of_its_own_in_the_lane_of_its_state(cx: &mut TestA
 #[gpui_kit::test]
 fn a_wide_window_lays_three_lanes_and_the_overview_as_drawn(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
-    desk.without_the_list();
     let [needs, working, ready] = desk.lanes();
     let overview = desk.of(ids::HOME_OVERVIEW);
     assert_eq!(needs.left(), px(EDGE));
@@ -155,7 +155,6 @@ fn a_wide_window_lays_three_lanes_and_the_overview_as_drawn(cx: &mut TestAppCont
 #[gpui_kit::test]
 fn a_narrower_window_narrows_the_overview_then_lets_it_go(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
-    desk.without_the_list();
     desk.wide(1184., 800.);
     let overview = desk.of(ids::HOME_OVERVIEW);
     assert_eq!(overview.size.width, px(320.));
@@ -184,7 +183,6 @@ fn a_narrower_window_narrows_the_overview_then_lets_it_go(cx: &mut TestAppContex
 #[gpui_kit::test]
 fn the_narrowest_window_has_two_lanes_and_ready_goes_under_working(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
-    desk.without_the_list();
     desk.wide(880., 640.);
     let [needs, working, ready] = desk.lanes();
     assert_eq!(needs.left(), px(EDGE));
@@ -196,29 +194,31 @@ fn the_narrowest_window_has_two_lanes_and_ready_goes_under_working(cx: &mut Test
 }
 
 #[gpui_kit::test]
-fn beside_the_list_of_sessions_the_same_rule_holds_for_the_room_that_is_left(
-    cx: &mut TestAppContext,
-) {
+fn beside_the_right_island_the_same_rule_holds_for_the_room_that_is_left(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
+    desk.with_the_commits_beside();
     let centre = desk.of(ids::ISLAND_CENTRE);
-    let overview = desk.of(ids::HOME_OVERVIEW);
-    assert_eq!(
-        overview.size.width,
-        px(320.),
-        "a window of 1440 keeps the overview"
+    let panel = desk.of(ids::ISLAND_PANEL);
+    assert_eq!(panel.right(), px(1440. - EDGE));
+    assert_eq!(panel.left() - centre.right(), px(GAP));
+    assert!(
+        !desk.sees(ids::HOME_OVERVIEW),
+        "944 are left to Home: the overview has no room"
     );
-    assert_eq!(overview.right(), centre.right());
     let [needs, working, ready] = desk.lanes();
     assert_eq!(needs.left(), centre.left());
+    assert_eq!(working.left(), ready.left(), "two lanes: 944 is under 984");
+    assert!(working.right() <= centre.right());
     for lane in [needs, working, ready] {
         assert!(lane.size.width >= px(COLUMN_LEAST), "{lane:?}");
     }
-    assert_eq!(needs.top(), ready.top());
-    desk.wide(880., 640.);
-    let [needs, working, ready] = desk.lanes();
-    assert!(!desk.sees(ids::HOME_OVERVIEW));
-    assert_eq!(working.left(), ready.left());
-    assert!(needs.size.width >= px(COLUMN_LEAST), "{needs:?}");
+    desk.toggles_the_panel();
+    assert!(!desk.sees(ids::ISLAND_PANEL), "cmd-j puts the island away");
+    assert_eq!(
+        desk.of(ids::HOME_OVERVIEW).size.width,
+        px(400.),
+        "and Home has its whole room again"
+    );
 }
 
 #[gpui_kit::test]
@@ -226,7 +226,6 @@ fn the_overview_is_the_panel_of_home_and_comes_over_the_lanes_where_it_has_no_ro
     cx: &mut TestAppContext,
 ) {
     let mut desk = desk(cx);
-    desk.without_the_list();
     let beside = desk.lanes();
     desk.toggles_the_panel();
     assert!(

@@ -91,7 +91,7 @@ impl Reader {
             .on_click(move |_, window, cx| run(&chronicle, commit, window, cx))
     }
 
-    fn head(&self, id: CommitId, window: &Window, cx: &Context<Self>) -> impl IntoElement {
+    fn head(&self, id: CommitId, cx: &Context<Self>) -> impl IntoElement {
         let cockpit = self.chronicle.read(cx).cockpit().clone();
         let theme = cx.theme();
         let page = acts::is_on_the_server(&self.chronicle, id, cx);
@@ -114,7 +114,7 @@ impl Reader {
                 id,
                 cx,
             ));
-        let row = column_head::row(&cockpit, space::S5, true, window, cx)
+        let row = column_head::row(space::S5)
             .gap(space::S1)
             .child(hash)
             .when(page, |row| {
@@ -322,7 +322,7 @@ fn hunks(file: &FileDiff, cx: &App) -> Div {
 }
 
 impl Render for Reader {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let opened = self.chronicle.read(cx).opened();
         let Some(id) = opened.map(|opened| opened.read.id) else {
             return div().into_any_element();
@@ -373,7 +373,7 @@ impl Render for Reader {
             .size_full()
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, event, _, cx| this.key(event, cx)))
-            .child(self.head(id, window, cx))
+            .child(self.head(id, cx))
             .child(div().flex_1().min_h_0().child(body))
             .test_support()
             .into_any_element()

@@ -38,12 +38,14 @@ fn fifty_thousand_files_scroll_and_filter_within_a_frame(cx: &mut TestAppContext
     ];
     feed(&shell, cx, events);
     open_session(&shell, cx, session.id);
-    let sidebar = shell.read_with(cx, |shell, _| shell.sidebar().clone());
+    let (cockpit, trees) = shell.read_with(cx, |shell, _| {
+        (shell.cockpit().clone(), shell.trees().clone())
+    });
     cx.update(|window, cx| {
-        sidebar.update(cx, |sidebar, cx| sidebar.focus_files(window, cx));
+        trees.show(ade_ui::cockpit::PanelTab::Files, &cockpit, window, cx);
     });
     frame(cx);
-    let files = sidebar.read_with(cx, |sidebar, _| sidebar.files().clone());
+    let files = trees.files().clone();
     let has_rows = |least: usize, cx: &mut VisualTestContext| {
         wait_until(cx, "the folder to be read", |cx| {
             files.read_with(cx, |files, _| files.rows().len() > least)

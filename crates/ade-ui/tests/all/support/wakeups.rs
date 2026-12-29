@@ -42,10 +42,10 @@ fn tally<W: 'static>(entity: &Entity<W>, heard: &Heard, cx: &mut App) -> Subscri
 
 pub fn watch(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Wakeups {
     let heard = Heard::default();
-    let (home, sidebar, center, panel, project) = shell.read_with(cx, |shell, _| {
+    let (home, (sidebar, strip), center, panel, project) = shell.read_with(cx, |shell, _| {
         (
             shell.home().clone(),
-            shell.sidebar().clone(),
+            (shell.sidebar().clone(), shell.strip().clone()),
             shell.session().clone(),
             shell.panel().clone(),
             shell.project().clone(),
@@ -56,6 +56,7 @@ pub fn watch(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Wakeups {
             tally(shell, &heard, cx),
             tally(&home, &heard, cx),
             tally(&sidebar, &heard, cx),
+            tally(&strip, &heard, cx),
             tally(&center, &heard, cx),
             tally(&panel, &heard, cx),
             tally(&project, &heard, cx),

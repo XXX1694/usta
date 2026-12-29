@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use crate::support::agent::settle;
-use crate::support::keys::{bind, has_focus, onto_the_search_row, press};
+use crate::support::kept::call_the_projects;
+use crate::support::keys::{bind, has_focus, press};
 use crate::support::pointer::bounds;
 use crate::support::{cockpit, feed, open, project, session};
 use ade_core::{AgentStatus, BusEvent, Project};
@@ -18,6 +19,7 @@ fn five(cx: &mut TestAppContext) -> (Entity<Shell>, Vec<Project>, &mut VisualTes
     let known = projects.iter().cloned();
     let known = known.map(|project| BusEvent::Project(Arc::new(project)));
     feed(&shell, cx, known.collect());
+    call_the_projects(&shell, cx);
     settle(cx);
     (shell, projects, cx)
 }
@@ -40,9 +42,10 @@ fn projects_without_sessions_are_one_line_beside_somebody(cx: &mut TestAppContex
     settle(cx);
     assert_eq!(
         rows(&projects, cx),
-        1,
-        "only where somebody rests is a row of its own"
+        2,
+        "only where a session is, is a row of its own"
     );
+    assert!(bounds(cx, ids::sidebar_project(projects[0].id)).is_some());
     assert!(bounds(cx, ids::sidebar_project(projects[2].id)).is_some());
     cx.update(|window, cx| window.click(ids::QUIET_PROJECTS, cx));
     settle(cx);
@@ -51,7 +54,7 @@ fn projects_without_sessions_are_one_line_beside_somebody(cx: &mut TestAppContex
     let folded = sidebar.read_with(cx, |sidebar, _| sidebar.folded());
     sidebar.update(cx, |sidebar, cx| sidebar.restore_folded(&[], cx));
     settle(cx);
-    assert_eq!(rows(&projects, cx), 1);
+    assert_eq!(rows(&projects, cx), 2);
     sidebar.update(cx, |sidebar, cx| sidebar.restore_folded(&folded, cx));
     settle(cx);
     assert_eq!(rows(&projects, cx), 5, "it is remembered");
@@ -63,10 +66,16 @@ fn an_open_project_stands_out_of_the_folded_ones(cx: &mut TestAppContext) {
     let works = session(&projects[0], "Uneven splits", AgentStatus::Working);
     feed(&shell, cx, vec![BusEvent::Session(Arc::new(works))]);
     settle(cx);
-    assert_eq!(rows(&projects, cx), 0);
+    assert_eq!(rows(&projects, cx), 1, "the one a session works in");
     cockpit(&shell, cx).update(cx, |cockpit, cx| cockpit.open_project(projects[3].id, cx));
     settle(cx);
-    assert_eq!(rows(&projects, cx), 1);
+    assert!(
+        bounds(cx, ids::PROJECTS_POPOVER).is_none(),
+        "the page turned: the projects went"
+    );
+    call_the_projects(&shell, cx);
+    settle(cx);
+    assert_eq!(rows(&projects, cx), 2);
     assert!(bounds(cx, ids::sidebar_project(projects[3].id)).is_some());
 }
 
@@ -76,9 +85,8 @@ fn the_keyboard_unfolds_the_quiet_projects_and_folds_them(cx: &mut TestAppContex
     let works = session(&projects[0], "Uneven splits", AgentStatus::Working);
     feed(&shell, cx, vec![BusEvent::Session(Arc::new(works))]);
     settle(cx);
-    onto_the_search_row(cx);
-    press(cx, "tab");
-    press(cx, "tab");
+    press(cx, "cmd-b");
+    press(cx, "cmd-b");
     press(cx, "end");
     assert!(has_focus(cx, ids::QUIET_PROJECTS));
     press(cx, "right");
@@ -86,5 +94,5 @@ fn the_keyboard_unfolds_the_quiet_projects_and_folds_them(cx: &mut TestAppContex
     assert_eq!(rows(&projects, cx), 5);
     press(cx, "left");
     settle(cx);
-    assert_eq!(rows(&projects, cx), 0);
+    assert_eq!(rows(&projects, cx), 1);
 }

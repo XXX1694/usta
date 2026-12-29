@@ -66,11 +66,14 @@ fn keys_from_other_editors_reach_sessions_the_palette_and_the_search(cx: &mut Te
     press(cx, "escape");
 
     press(cx, "cmd-b");
-    assert!(!cockpit.read_with(cx, |cockpit, _| cockpit.sidebar_shown()));
+    assert!(cockpit.read_with(cx, |cockpit, _| cockpit.projects_open()));
     press(cx, "cmd-shift-f");
     let page = shell.read_with(cx, |shell, _| shell.code().clone());
     assert!(page.read_with(cx, |page, _| page.is_hunting()));
-    assert!(!cockpit.read_with(cx, |cockpit, _| cockpit.sidebar_shown()));
+    assert!(
+        !cockpit.read_with(cx, |cockpit, _| cockpit.projects_open()),
+        "the projects go when the page turns"
+    );
 }
 
 fn two_sessions(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Entity<Cockpit> {

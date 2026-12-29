@@ -316,19 +316,30 @@ fn f6_leads_into_the_bar_and_escape_back(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_hidden_bar_gives_the_gear_and_the_counter_back(cx: &mut TestAppContext) {
+fn a_hidden_bar_leaves_the_gear_to_the_projects_and_the_counter_to_the_strip(
+    cx: &mut TestAppContext,
+) {
     let mut desk = desk(cx);
-    assert!(!desk.shows(ids::SIDEBAR_SETTINGS) && !desk.shows(ids::TITLE_WAITING));
+    assert!(desk.shows(ids::TITLE_WAITING), "the strip counts who waits");
     desk.cx.update(|_, cx| {
         prefs::change(cx, |prefs| prefs.status_bar = false);
     });
     desk.rests();
     assert!(!desk.shows(ids::BAR));
-    assert!(desk.shows(ids::SIDEBAR_SETTINGS) && desk.shows(ids::TITLE_WAITING));
+    assert!(
+        desk.shows(ids::TITLE_WAITING),
+        "with the bar and without it"
+    );
+    assert!(!desk.shows(ids::SIDEBAR_SETTINGS));
+    crate::support::kept::call_the_projects(&desk.shell, desk.cx);
+    assert!(
+        desk.shows(ids::SIDEBAR_SETTINGS),
+        "Settings stand at the foot of the projects"
+    );
+    crate::support::kept::send_the_projects_away(&desk.shell, desk.cx);
     press(desk.cx, "f6");
     desk.rests();
     assert!(desk.shows(ids::BAR), "its key brings it back");
-    assert!(!desk.shows(ids::SIDEBAR_SETTINGS));
 }
 
 #[gpui_kit::test]

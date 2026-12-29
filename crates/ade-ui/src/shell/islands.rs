@@ -6,14 +6,13 @@ use super::Shell;
 use super::slide::{Moving, Slides};
 use crate::cockpit::Fit;
 use crate::ids;
-use crate::kept::{kept, side_panel};
+use crate::kept::side_panel;
 use crate::look::Material;
 use crate::theme::layout;
 use crate::tokens::island::{self, Around, Place};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Lies {
-    pub(super) left: Around,
     pub(super) middle: Around,
     pub(super) right: Around,
 }
@@ -21,11 +20,9 @@ pub(super) struct Lies {
 impl Lies {
     pub(super) fn of(fit: Fit, window: Pixels, has_a_foot: bool) -> Self {
         let middle = Place::Middle {
-            alone_left: !fit.sidebar,
             alone_right: !fit.panel,
         };
         Self {
-            left: island::around(Place::Left, window, has_a_foot),
             middle: island::around(middle, window, has_a_foot),
             right: island::around(Place::Right, window, has_a_foot),
         }
@@ -40,38 +37,25 @@ impl Shell {
     pub(super) fn islands(
         &self,
         lies: Lies,
-        moving: &[Moving; 2],
-        (fit, reads, widest): (Fit, bool, Pixels),
+        beside: &Moving,
+        (fit, widest): (Fit, Pixels),
         (center, is_bare): (impl IntoElement, bool),
         cx: &Context<Self>,
     ) -> Div {
-        let [aside, beside] = moving;
-        let panel = match reads {
-            true => kept(&self.reader),
-            false => side_panel(&self.panel, &self.cockpit, cx),
-        };
-        let sidebar = (lies.left, Material::Chrome);
+        let panel = side_panel(&self.panel, &self.cockpit, cx);
         let columns = h_resizable(ids::SHELL_COLUMNS)
             .with_state(&self.columns)
             .with_handle_appearance(Slides::dividers())
-            .child(
-                resizable_panel()
-                    .size(self.kept_widths.0)
-                    .size_range(layout::SIDEBAR_RANGE)
-                    .fixed()
-                    .visible(fit.sidebar)
-                    .child(aside.over(ids::ISLAND_SIDEBAR, sidebar, kept(&self.sidebar), cx)),
-            )
             .child(resizable_panel().child(Slides::between(
                 ids::ISLAND_CENTRE,
-                moving,
+                beside,
                 (lies.middle, (!is_bare).then_some(Material::Pane)),
                 center,
                 cx,
             )))
             .child(
                 resizable_panel()
-                    .size(self.kept_widths.1)
+                    .size(self.kept_width)
                     .size_range(layout::panel_range().start..widest)
                     .fixed()
                     .visible(fit.panel)

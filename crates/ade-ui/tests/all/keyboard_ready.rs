@@ -28,7 +28,7 @@ fn the_first_session_that_is_opened_can_be_written_to_at_once(cx: &mut TestAppCo
     let (shell, cx) = open(cx, None);
     let (_, running, _, events) = world();
     feed(&shell, cx, events);
-    click(ids::sidebar_session(running.id), cx);
+    click(ids::pill(running.id), cx);
     write("ship it", cx);
     assert_eq!(written(&shell, cx), "ship it");
 }
@@ -56,7 +56,7 @@ fn a_session_opened_over_a_text_leaves_the_keyboard_there(cx: &mut TestAppContex
     desk.edit(cx);
     click(ids::CHANGES_MESSAGE, cx);
     write("Reword", cx);
-    click(ids::sidebar_session(other), cx);
+    click(ids::pill(other), cx);
     write("it", cx);
     assert_eq!(written(&shell, cx), "", "the commit still has the keyboard");
 }

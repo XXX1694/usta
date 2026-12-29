@@ -15,7 +15,7 @@ A new version is loaded ahead, checked and put in place when Usta is closed or b
 
 ## How to get to it (user POV)
 
-- The feather at the version in the bar. `Usta` > `Check for Updates…`, `Update Usta` in the palette.
+- The feather at the version in the bar; without a bar, on the eagle of the strip. `Usta` > `Check for Updates…`, `Update Usta` in the palette.
 - `Settings` > `Usta` > `Download and install by itself`.
 
 ## Driving it with the driver

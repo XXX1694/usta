@@ -51,6 +51,7 @@ use self::flow::Flow;
 use self::keys::{Keys, Spot};
 use self::lanes::{Lane, Lay};
 use self::night::Ladder;
+pub(crate) use self::overview::limits_now;
 use self::quiet::Quiet;
 use self::rows::Rows;
 use self::sections::Item;
@@ -59,6 +60,7 @@ use self::turn::coming;
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::look::Material;
 use crate::queue::morning::{Night, When};
+use crate::tips::{self, Tip};
 use crate::tokens::{Type, home as measure, island, leaf as paper, sheet, size, space};
 use crate::{first_tasks, ids, motion, page, surface};
 
@@ -138,14 +140,12 @@ fn room(view: &Cockpit) -> (Pixels, Pixels) {
         true => width,
         false => Pixels::ZERO,
     };
-    let sidebar = beside(fit.sidebar, widths.sidebar);
     let panel = beside(fit.panel, widths.panel.min(view.widest_panel()));
     let middle = island::Place::Middle {
-        alone_left: !fit.sidebar,
         alone_right: !fit.panel,
     };
     let around = island::around(middle, widths.window, false).across();
-    let room = widths.window - sidebar - panel - around;
+    let room = widths.window - panel - around;
     (room, island::gap(widths.window))
 }
 
@@ -208,6 +208,7 @@ fn home(
     let waiting: Vec<Entry> = entries.iter().filter(waits).cloned().collect();
     let rooms = flow::rooms(ids::HOME_ROOMS, window, cx);
     let night_rooms = flow::rooms(ids::HOME_NIGHT_ROOMS, window, cx);
+    let away_rooms = flow::rooms(ids::HOME_AWAY_ROOMS, window, cx);
     let ask = Ask::of(cockpit, &waiting, (Pixels::ZERO, &rooms), window, cx);
     let asked = ask.session();
     let aside = lay.overview.or(called).map(|width| {
@@ -224,10 +225,12 @@ fn home(
     let night_is_told = ladder.is_some();
     let told = (asked.is_some(), &away, night_is_told, !is_empty);
     let items = sections::items(cockpit, others, told, &lay, window, cx);
+    let lifted = |item: &Item| lay.across < 3 && item.tells_the_absence();
+    let (meanwhile, items): (Vec<Item>, Vec<Item>) = items.into_iter().partition(lifted);
     let night = ladder.map(|ladder| ladder.items(window, cx));
     let night = night.unwrap_or_default();
     let in_its_lane = |item: &Item| item.spot().map(|spot| (spot, item.lane()));
-    let order = night.iter().filter_map(Item::spot);
+    let order = night.iter().chain(&meanwhile).filter_map(Item::spot);
     let order = order.chain(asked.map(Spot::Session));
     let order = order.map(|spot| (spot, Lane::Needs));
     let order = order.chain(items.iter().filter_map(in_its_lane));
@@ -271,6 +274,7 @@ fn home(
         steps,
     };
     let night = flow.rows(night, &night_rooms, window, cx).whole();
+    let meanwhile = flow.rows(meanwhile, &away_rooms, window, cx).whole();
     let laid = flow.rows(items, &rooms, window, cx);
     flow.forgets_who_left(&rooms, cx);
     let projects = quiet.drawn(cockpit, &keys, now, window, cx);
@@ -279,7 +283,8 @@ fn home(
     let questions = shown(Step::question(night_is_told), window, cx).children(questions);
     let sentence = shown(Step::SENTENCE, window, cx).child(sentence);
     let needs_you = (!is_empty).then(|| {
-        let head = Head::of(HomeKey::NeedsYou, stand.waiting, cx);
+        let under = stand.lies_under_the_capsule(night_is_told);
+        let head = Head::of(HomeKey::NeedsYou, under, cx);
         div().pb(island::GAP).child(head.drawn(None::<Div>, cx))
     });
     let needs = lane(Lane::Needs, lay.width(Lane::Needs))
@@ -325,15 +330,17 @@ fn home(
         };
         div().w_full().pb(island::GAP).child(top.test_support())
     });
-    let body = v_flex().w_full().children(top).children(night).child(lanes);
+    let above = night.into_iter().chain(meanwhile);
+    let body = v_flex().w_full().children(top).children(above).child(lanes);
     let (scroll, held, answers) = (keys.scroll(cx), ask.held.clone(), cockpit.clone());
     let root = takes_the_keyboard(cockpit, is_free, window, cx);
-    let columns = div().flex_1().min_w_0().h_full().child(page::scrolled(
-        ids::HOME_SCROLL,
-        &scroll,
-        body,
-        cx,
-    ));
+    let scrolled = page::scrolled(ids::HOME_SCROLL, &scroll, body, cx);
+    let columns = v_flex()
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .child(div().flex_1().min_h_0().child(scrolled))
+        .children(tip_line(cockpit, cx));
     let is_called = called.is_some();
     h_flex()
         .relative()
@@ -355,6 +362,22 @@ fn home(
         .into_any_element()
 }
 
+fn tip_line(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Div> {
+    let tip = tips::line(Tip::NextNeedsYou, cockpit, cx)?;
+    let sheet = surface::island(Material::Chrome, cx)
+        .id(ids::HOME_TIP)
+        .max_w(paper::LINE)
+        .px(island::PAD)
+        .child(tip);
+    Some(
+        div()
+            .flex_none()
+            .w_full()
+            .pt(island::GAP)
+            .child(sheet.test_support()),
+    )
+}
+
 fn night(cockpit: &Entity<Cockpit>, away: &Away, cx: &App) -> Option<(Night, When)> {
     let view = cockpit.read(cx);
     let night = Night::of_with(view.state().queue(), |task| view.changed_since_night(task))?;
@@ -366,11 +389,5 @@ pub(crate) fn in_the_queue(cockpit: &Cockpit) -> usize {
 }
 
 pub(crate) fn center_width(cockpit: &Entity<Cockpit>, cx: &App) -> gpui_kit::Pixels {
-    let view = cockpit.read(cx);
-    let widths = view.fit_widths();
-    if view.sidebar_shown() {
-        widths.window - widths.sidebar
-    } else {
-        widths.window
-    }
+    cockpit.read(cx).fit_widths().window
 }

@@ -19,7 +19,7 @@ const A_MOMENT: Duration = Duration::from_millis(100);
 
 #[gpui_kit::test]
 fn the_examples_stand_still_while_a_question_comes_and_goes(cx: &mut TestAppContext) {
-    for room in [(1440., 900.), (880., 640.)] {
+    for room in [(1440., 900.), (880., 684.)] {
         for panel in [true, false] {
             let mut newcomer = Newcomer::begins(cx, room, panel);
             assert!(!shows(ids::SESSION_NOTICE, newcomer.cx));

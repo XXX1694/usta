@@ -126,10 +126,9 @@ fn the_columns_stand_side_by_side_at_every_width(cx: &mut TestAppContext) {
                 assert!(head.right() <= px(width), "{many} at {width}");
                 assert!(take.bottom() <= px(640.), "{many} at {width}");
                 let has_a_chat = bounds(cx, ids::variant_chat(no)).is_some();
-                assert_eq!(
+                assert!(
                     has_a_chat,
-                    many < 4 || width > WIDTHS[1],
-                    "{many} at {width}"
+                    "without a list beside it the page has room for it: {many} at {width}"
                 );
                 if no > 1 {
                     let before = bounds(cx, ids::variant_head(no - 1)).unwrap();

@@ -6,7 +6,7 @@ use ade_ui::{Shell, ids, toasts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px};
 
-use crate::support::wakeups::{UNTIL_IT_STANDS, live_for, pass};
+use crate::support::wakeups::live_for;
 use crate::support::{cockpit, feed, frame, open, open_session, world};
 
 const FOLDED: Duration = Duration::from_millis(500);
@@ -28,13 +28,6 @@ fn now(session: &TaskSession, status: AgentStatus) -> TaskSession {
     next
 }
 
-fn fold_the_sidebar(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
-    let cockpit = cockpit(shell, cx);
-    cockpit.update(cx, |cockpit, cx| cockpit.toggle_sidebar(cx));
-    pass(UNTIL_IT_STANDS, cx);
-    assert!(cockpit.read_with(cx, |cockpit, _| !cockpit.sidebar_shown()));
-}
-
 fn tell(shell: &Entity<Shell>, cx: &mut VisualTestContext, session: TaskSession) {
     feed(shell, cx, vec![BusEvent::Session(Arc::new(session))]);
 }
@@ -45,7 +38,6 @@ fn a_toast_about_a_waiting_session_goes_when_it_no_longer_waits(cx: &mut TestApp
     let (project, running, ready, events) = world();
     feed(&shell, cx, events);
     open_session(&shell, cx, ready.id);
-    fold_the_sidebar(&shell, cx);
 
     for status in [AgentStatus::NeedsYou, AgentStatus::GateFailed] {
         tell(&shell, cx, now(&running, status));
@@ -89,7 +81,6 @@ fn a_passing_note_is_not_cut_short_by_the_next_news_of_its_session(cx: &mut Test
     let (_, running, ready, events) = world();
     feed(&shell, cx, events);
     open_session(&shell, cx, ready.id);
-    fold_the_sidebar(&shell, cx);
     let done = now(&running, AgentStatus::ReadyForReview);
     tell(&shell, cx, done.clone());
     let mut counted = done;
@@ -115,7 +106,6 @@ fn a_question_left_unanswered_does_not_keep_its_toast(cx: &mut TestAppContext) {
     let (_, running, ready, events) = world();
     feed(&shell, cx, events);
     open_session(&shell, cx, ready.id);
-    fold_the_sidebar(&shell, cx);
     tell(&shell, cx, now(&running, AgentStatus::NeedsYou));
     assert_eq!(said(cx).len(), 1);
     cx.executor().advance_clock(Duration::from_secs(11));
@@ -129,7 +119,6 @@ fn a_toast_leaves_the_header_buttons_and_the_panel_tabs_free(cx: &mut TestAppCon
     let (_, running, ready, events) = world();
     feed(&shell, cx, events);
     open_session(&shell, cx, ready.id);
-    fold_the_sidebar(&shell, cx);
     tell(&shell, cx, now(&running, AgentStatus::NeedsYou));
     assert!(cockpit(&shell, cx).read_with(cx, |cockpit, _| cockpit.panel_shown()));
     live_for(FOLDED, cx);
@@ -151,18 +140,22 @@ fn a_toast_leaves_the_header_buttons_and_the_panel_tabs_free(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
-fn what_the_sidebar_shows_is_not_said_again_over_the_chat(cx: &mut TestAppContext) {
+fn what_a_pill_cannot_say_is_said_over_the_chat_and_home_says_it_itself(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let (_, running, ready, events) = world();
     feed(&shell, cx, events);
     open_session(&shell, cx, ready.id);
-    assert!(cockpit(&shell, cx).read_with(cx, |cockpit, _| cockpit.sidebar_shown()));
 
     tell(&shell, cx, now(&running, AgentStatus::NeedsYou));
-    assert!(said(cx).is_empty(), "its row and the counter are amber");
+    assert!(
+        cx.update(|window, _| window.try_find(ids::pill_waits(running.id)).is_some()),
+        "its pill has the amber dot"
+    );
+    assert_eq!(said(cx).len(), 1, "what it waits for is told in words");
 
     tell(&shell, cx, now(&running, AgentStatus::Working));
-    fold_the_sidebar(&shell, cx);
+    cockpit(&shell, cx).update(cx, |cockpit, cx| cockpit.show_home(cx));
+    frame(cx);
     tell(&shell, cx, now(&running, AgentStatus::NeedsYou));
-    assert_eq!(said(cx).len(), 1);
+    assert!(said(cx).is_empty(), "on Home its island says it");
 }

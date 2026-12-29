@@ -22,8 +22,7 @@ use crate::motion::{child, part_of, said_anew};
 use crate::names::Script;
 use crate::signal::{Sign, Told, mark, own, spoken};
 use crate::surface::{Plates, chrome_row};
-use crate::theme::layout;
-use crate::tokens::{Type, face, size, space};
+use crate::tokens::{Type, face, size, space, strip};
 use crate::widgets::{ROW_GROUP, inline_icon};
 use crate::{fill, ids, session_menu};
 
@@ -58,7 +57,6 @@ pub(crate) struct Look {
     pub(crate) selected: bool,
     pub(crate) near: bool,
     pub(crate) in_a_pair: bool,
-    pub(crate) sidebar: Pixels,
 }
 
 fn second_line(row: &Row, look: Look, window: &Window, cx: &App) -> AnyElement {
@@ -68,12 +66,11 @@ fn second_line(row: &Row, look: Look, window: &Window, cx: &App) -> AnyElement {
         false => fill::idle(cx),
     };
     let sign = row.line.sign;
-    let is_narrow = look.sidebar < layout::SIDEBAR_NARROW;
-    let steps = row.line.steps.filter(|_| !is_narrow || sign.works());
+    let steps = row.line.steps;
     let steps = steps.map(|steps| SharedString::from(format!("{}/{}", steps.done, steps.total)));
     let width = |text: &str| Script::words(face::META.px()).reaches(text, window, cx);
     let taken = steps.as_ref().map(|steps| width(steps) + space::S2);
-    let room = room_for_a_line(look.sidebar) - taken.unwrap_or_default();
+    let room = room_for_a_line(strip::POPOVER) - taken.unwrap_or_default();
     let said = row.line.fitted(|said| width(said) <= room);
     let steps = steps.map(|steps| {
         div()
@@ -180,7 +177,6 @@ impl Sidebar {
     }
 
     fn point_at(&mut self, id: SessionId, on: bool, cx: &mut Context<Self>) {
-        self.light_its_line(id, on, cx);
         let over = match on {
             true => Some(id),
             false => self.over.filter(|over| *over != id),
@@ -206,7 +202,7 @@ impl Sidebar {
         let id = session.id;
         let selected = plate.is_selected();
         let spot = Spot::Session(id);
-        let near = self.walk.is_here(spot) && self.walk.holds(window, cx);
+        let near = self.walk.is_here(spot) && self.is_walked_by_keys(window, cx);
         let sidebar = cx.entity();
         let pointed = move |on: bool, cx: &mut App| {
             sidebar.update(cx, |view, cx| view.point_at(id, on, cx));
@@ -228,7 +224,6 @@ impl Sidebar {
             selected,
             near: near || self.over == Some(id),
             in_a_pair: cockpit.beside_shown().is_some() && cockpit.has_a_column(id),
-            sidebar: cockpit.fit_widths().sidebar,
         };
         let words = words(shown, look, now, window, cx).tooltip(told);
         let menu = session_menu::menu(&self.cockpit, id);

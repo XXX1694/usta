@@ -86,6 +86,7 @@ fn after_a_commit_stands_what_was_made_and_the_next_step(cx: &mut TestAppContext
         label(cx, ids::CHANGES_OPEN_PR).as_deref(),
         Some("Push to GitHub")
     );
+    crate::support::history::show_commits(&shell, cx);
     wait_until(cx, "the tree of commits to show it too", |cx| {
         let top = history(&shell, cx).and_then(|tree| Some(tree.commit(0)?.subject.clone()));
         top.as_deref() == Some("Reword the notes")

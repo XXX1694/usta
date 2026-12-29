@@ -11,7 +11,7 @@ use crate::cockpit::{Cockpit, PanelTab};
 use crate::column_head;
 use crate::layout_memory;
 use crate::offscreen;
-use crate::panel::Panel;
+use crate::panel::{Panel, Trees};
 use crate::session::SessionView;
 use crate::shortcuts::{
     CloseWindow, NewTerminal, PanelApart, RunProject, ShowChanges, ShowPreview, ShowTeam,
@@ -54,12 +54,12 @@ fn remembers(window: &Window, cx: &mut App) {
 impl PanelWindow {
     fn new(
         cockpit: Entity<Cockpit>,
-        session: Entity<SessionView>,
+        (session, trees): (Entity<SessionView>, Trees),
         shell: WeakEntity<Shell>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let panel = cx.new(|cx| Panel::new(cockpit.clone(), session, window, cx));
+        let panel = cx.new(|cx| Panel::new(cockpit.clone(), session, trees, window, cx));
         let services = panel.read(cx).services().clone();
         services.update(cx, |services, cx| services.stands_apart(cx));
         let focus = cx.focus_handle();
@@ -195,14 +195,15 @@ impl Shell {
             display_id,
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             window_min_size: Some(size(layout::PANEL_WINDOW_LEAST, layout::PANEL_WINDOW_LEAST)),
-            ..column_head::window_options_of_a_page()
+            ..column_head::window_options()
         };
         self.cockpit
             .update(cx, |cockpit, cx| cockpit.panel_stands_apart(true, cx));
-        let (cockpit, session) = (self.cockpit.clone(), self.session.clone());
+        let cockpit = self.cockpit.clone();
+        let beside = (self.session.clone(), self.trees.clone());
         let shell = cx.weak_entity();
         let opened = gpui_kit::open_window(options, cx, move |window, cx| {
-            cx.new(|cx| PanelWindow::new(cockpit, session, shell, window, cx))
+            cx.new(|cx| PanelWindow::new(cockpit, beside, shell, window, cx))
         });
         self._opening = cx.spawn(async move |this, cx| {
             let opened = opened.await;

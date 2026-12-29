@@ -341,7 +341,7 @@ impl Desk<'_> {
 
     fn state(&mut self) -> String {
         frame(self.cx);
-        let row = ids::sidebar_session(self.session.id);
+        let row = ids::pill(self.session.id);
         let said = self.cx.update(|window, _| {
             let row = window.find(row);
             row.label().unwrap_or_default().to_owned()

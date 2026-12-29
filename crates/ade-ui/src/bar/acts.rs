@@ -29,10 +29,8 @@ impl Bar {
                 .cockpit
                 .update(cx, |cockpit, cx| cockpit.show_settings(cx)),
             What::Branch => {
-                self.cockpit
-                    .update(cx, |cockpit, cx| cockpit.show_sidebar(cx));
-                self.sidebar
-                    .update(cx, |sidebar, cx| sidebar.focus_commits(window, cx));
+                self.trees
+                    .show(PanelTab::Commits, &self.cockpit, window, cx);
             }
             What::Fault | What::Checks | What::Context => self.opens(what, window, cx),
             What::Changes => window.dispatch_action(Box::new(ShowChanges), cx),
@@ -50,6 +48,7 @@ impl Bar {
                 cockpit.show_surface(Surface::Web, cx);
             }),
             What::Queue => self.cockpit.update(cx, |cockpit, cx| cockpit.show_home(cx)),
+            What::Missed => {}
             What::Agents if self.facts.agents.waiting.is_empty() => {
                 self.cockpit.update(cx, |cockpit, cx| cockpit.show_home(cx))
             }

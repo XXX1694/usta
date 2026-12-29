@@ -41,7 +41,7 @@ fn harbor_in_time<'a>(
 ) -> Harbor<'a> {
     let (shell, cx) = open(cx, None);
     cx.executor().allow_parking();
-    cx.simulate_resize(size(px(1440.), px(900.)));
+    cx.simulate_resize(size(px(1440.), px(944.)));
     let home = tempfile::tempdir().unwrap();
     let root = home.path().join("harbor_app");
     let shelf = root.join(".ade/scenarios");

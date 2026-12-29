@@ -36,7 +36,7 @@ pub(super) struct Moving {
 #[derive(Debug, Default)]
 pub(super) struct Slides {
     page: Option<Page>,
-    columns: Option<[Column; 2]>,
+    column: Option<Column>,
 }
 
 #[derive(Debug, Default)]
@@ -99,37 +99,32 @@ impl Slides {
         &mut self,
         page: Page,
         fit: Fit,
-        widths: (Pixels, Pixels),
-        spare: Pixels,
+        (width, spare): (Pixels, Pixels),
         window: &Window,
         cx: &App,
-    ) -> [Moving; 2] {
+    ) -> Moving {
         let now = now(cx);
         let is_same_page = self.page.replace(page) == Some(page);
-        let at_rest = |side, open, width| Column {
-            side,
-            open,
+        let column = self.column.get_or_insert(Column {
+            side: Side::Right,
+            open: fit.panel,
             since: None,
             width,
-        };
-        let columns = self.columns.get_or_insert([
-            at_rest(Side::Left, fit.sidebar, widths.0),
-            at_rest(Side::Right, fit.panel, widths.1),
-        ]);
-        columns[0].follow(fit.sidebar, widths.0, is_same_page, now);
-        columns[1].follow(fit.panel, widths.1, is_same_page, now);
-        let columns = columns.each_mut().map(|column| column.moving(window, cx));
-        columns.map(|column| Moving { spare, ..column })
+        });
+        column.follow(fit.panel, width, is_same_page, now);
+        Moving {
+            spare,
+            ..column.moving(window, cx)
+        }
     }
 
-    pub(super) fn carry(columns: &[Moving; 2], page: AnyElement) -> Div {
-        let [aside, beside] = columns;
-        let pushed = aside.pushes() + beside.pushes();
+    pub(super) fn carry(beside: &Moving, page: AnyElement) -> Div {
+        let pushed = beside.pushes();
         let stands = div()
             .absolute()
             .top_0()
             .bottom_0()
-            .left(aside.reach() + pushed)
+            .left(pushed)
             .right(beside.reach() - pushed)
             .child(page);
         div().absolute().inset_0().overflow_hidden().child(stands)
@@ -137,12 +132,11 @@ impl Slides {
 
     pub(super) fn between(
         id: &'static str,
-        columns: &[Moving; 2],
+        beside: &Moving,
         (around, material): (Around, Option<Material>),
         page: impl IntoElement,
         cx: &App,
     ) -> Div {
-        let [aside, beside] = columns;
         let island = match material {
             Some(material) => surface::rimmed(material, page, cx),
             None => surface::bare(page),
@@ -152,19 +146,14 @@ impl Slides {
             .absolute()
             .top(around.top)
             .bottom(around.bottom)
-            .left(around.left - aside.reach())
+            .left(around.left)
             .right(around.right - beside.reach())
             .child(island.test_support());
         div().relative().size_full().child(stands)
     }
 
-    pub(super) fn leaves(columns: &[Moving; 2], cx: &App) -> Vec<Div> {
-        let [aside, beside] = columns;
-        let leaving = [
-            aside.leaves(Material::Chrome, cx),
-            beside.leaves(Material::Pane, cx),
-        ];
-        leaving.into_iter().flatten().collect()
+    pub(super) fn leaves(beside: &Moving, cx: &App) -> Option<Div> {
+        beside.leaves(Material::Pane, cx)
     }
 
     pub(super) fn dividers() -> ResizeHandleRenderer {

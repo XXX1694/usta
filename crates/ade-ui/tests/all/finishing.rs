@@ -83,7 +83,10 @@ fn the_tick_of_a_turn_that_ended_comes_and_then_stands(cx: &mut TestAppContext) 
     desk.ends_its_turn();
     let (came, places) = desk.ticks_seen_coming();
     assert!(A_TURN_OF_THE_SIGN.contains(&came), "{came} frames");
-    assert_eq!(places, 2, "in the list and on Home");
+    assert_eq!(
+        places, 1,
+        "on Home: a pill of the strip has no mark of a turn"
+    );
     assert_eq!(desk.ticks_on_their_way(), 0, "it stands");
     assert!(desk.says_it_is_ready());
     assert_eq!(pass(SETTLED, desk.cx), 0, "and nothing moves any more");
@@ -93,19 +96,11 @@ fn the_tick_of_a_turn_that_ended_comes_and_then_stands(cx: &mut TestAppContext) 
 fn a_turn_that_ended_out_of_sight_brings_no_tick_later(cx: &mut TestAppContext) {
     let mut desk = desk(AgentStatus::Working, cx);
     let cockpit = cockpit(&desk.shell, desk.cx);
-    cockpit.update(desk.cx, |cockpit, cx| {
-        cockpit.show_settings(cx);
-        if cockpit.sidebar_shown() {
-            cockpit.toggle_sidebar(cx);
-        }
-    });
+    cockpit.update(desk.cx, |cockpit, cx| cockpit.show_settings(cx));
     pass(SETTLED, desk.cx);
     desk.ends_its_turn();
     assert_eq!(desk.frames_with_a_tick_coming(), 0, "nobody looks");
-    cockpit.update(desk.cx, |cockpit, cx| {
-        cockpit.show_home(cx);
-        cockpit.show_sidebar(cx);
-    });
+    cockpit.update(desk.cx, |cockpit, cx| cockpit.show_home(cx));
     assert_eq!(desk.frames_with_a_tick_coming(), 0, "it ended long ago");
     assert!(
         desk.says_it_is_ready(),

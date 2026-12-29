@@ -51,7 +51,7 @@ impl Shell {
         }
         let is_seen = |view: CenterView| matches!(view, CenterView::Variants(_));
         let is_watched = is_seen(view.view()) && window.is_window_active();
-        let is_listed = view.view() == CenterView::Home || view.sidebar_shown();
+        let is_listed = view.view() == CenterView::Home;
         for (id, note) in told {
             if !is_watched && !is_listed {
                 self.toast(&note, id, window, cx);
@@ -82,7 +82,7 @@ impl Shell {
         let group = view.state().ways().open_one(id).cloned();
         let open = view.is_in_sight(id);
         let watching = open && window.is_window_active();
-        let listed = view.view() == CenterView::Home || view.sidebar_shown();
+        let listed = view.view() == CenterView::Home;
         let of_the_pr = matches!(change, Change::PrNeedsYou(_));
         let told = view.pr_told(id).filter(|_| of_the_pr);
         if !waits(session.agent_status) && !of_the_pr {

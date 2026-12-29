@@ -248,7 +248,7 @@ fn a_wheel_in_the_palette_that_lies_over_the_text_holds_the_agent(cx: &mut TestA
         field.read(cx).input_bounds()
     });
     yard.cx
-        .update(|window, cx| window.click(ids::SIDEBAR_SEARCH, cx));
+        .update(|window, cx| window.click(ids::STRIP_SEARCH, cx));
     frame(yard.cx);
     frame(yard.cx);
     let palette = yard

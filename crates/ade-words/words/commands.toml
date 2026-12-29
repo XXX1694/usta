@@ -122,13 +122,9 @@ ru = "Правая панель"
 en = "show hide toggle collapse"
 ru = "показать скрыть свернуть"
 
-[sidebar]
-en = "Sidebar"
-ru = "Боковая панель"
-
 [sidebar_also]
-en = "show hide toggle collapse navigation"
-ru = "показать скрыть свернуть список"
+en = "show hide list sidebar sessions earlier archived"
+ru = "показать скрыть список боковая панель сессии прежние архив"
 
 [status_bar]
 en = "Status bar"

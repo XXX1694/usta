@@ -23,7 +23,7 @@ use crate::cockpit::Cockpit;
 use crate::fill;
 use crate::names::Script;
 use crate::signal::{Told, own, spoken};
-use crate::tokens::{Type, face, home, island, radius, size, space};
+use crate::tokens::{Type, face, home, island, radius, size, space, width};
 use crate::widgets::{inline_icon, mono};
 use crate::words::Words as _;
 use crate::{ids, session_menu};
@@ -93,10 +93,22 @@ impl Waiting {
             .type_body()
             .text_color(theme.foreground)
             .child(self.said.clone())
-            .tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx));
+            .tooltip(move |window, cx| {
+                let whole = whole.clone();
+                let told = move |_: &mut Window, _: &mut App| {
+                    div()
+                        .id(ids::HOME_WAITS_TOLD)
+                        .max_w(width::POPOVER)
+                        .py(space::S1)
+                        .type_meta()
+                        .child(whole.clone())
+                        .test_text(whole.clone())
+                };
+                Tooltip::element(told).build(window, cx)
+            });
         v_flex()
             .w_full()
-            .child(said.test_text(self.said.clone()))
+            .child(said.test_text(self.said.clone()).test_support())
             .children(command)
     }
 

@@ -10,7 +10,6 @@ pub const QUEUE_TASK_TOLD: &str = "queue-task-told";
 pub const QUEUE_OPENS_CLAUDE: &str = "queue-opens-claude";
 pub const QUEUE_PAUSE: &str = "queue-pause";
 pub const QUEUE_SETTINGS: &str = "queue-settings";
-pub const QUEUE_IN_THE_SIDEBAR: &str = "queue-in-the-sidebar";
 pub const QUIET_PROJECTS: &str = "quiet-projects";
 pub const QUEUE_ADD: &str = "queue-add";
 pub const QUEUE_ADD_LINE: &str = "queue-add-line";
@@ -45,6 +44,10 @@ pub fn queue_task(id: QueueTaskId) -> ElementId {
     of("queue-task", id)
 }
 
+pub fn queue_reason(id: QueueTaskId) -> ElementId {
+    of("queue-reason", id)
+}
+
 pub fn queue_words(id: QueueTaskId) -> ElementId {
     of("queue-words", id)
 }
@@ -67,10 +70,6 @@ pub fn queue_over(id: QueueTaskId) -> ElementId {
 
 pub fn queue_over_line(id: QueueTaskId) -> ElementId {
     of("queue-over-line", id)
-}
-
-pub fn queue_over_spent(id: QueueTaskId) -> ElementId {
-    of("queue-over-spent", id)
 }
 
 pub fn queue_over_way(id: QueueTaskId) -> ElementId {

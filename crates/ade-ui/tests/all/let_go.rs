@@ -8,7 +8,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 use crate::support::failing::{CONVERSATION, Stage, shows};
-use crate::support::kept::{kept, listed, open};
+use crate::support::kept::{kept, open};
 use crate::support::mac::until;
 use crate::support::review::desk;
 use crate::support::wakeups::pass;
@@ -17,8 +17,12 @@ use crate::support::{self, cockpit, feed, frame, open_session, session};
 const UNTIL_ITS_ROOM_CLOSES: usize = 40;
 const TALKS: &str = "start; while :; do hear; prompt; answer \"Done.\"; done\n";
 
+fn listed(cx: &mut VisualTestContext, id: ade_core::SessionId) -> bool {
+    cx.update(|window, _| window.try_find(ids::pill(id)).is_some())
+}
+
 fn said_of(session: &TaskSession, cx: &mut VisualTestContext) -> String {
-    let row = ids::sidebar_session(session.id);
+    let row = ids::pill(session.id);
     cx.update(|window, _| {
         let label = window.find(row).label().map(str::to_owned);
         label.unwrap_or_default()
@@ -47,7 +51,7 @@ fn a_session_whose_agent_usta_let_go_stands_as_it_did(cx: &mut TestAppContext) {
     let morning = SessionChange::LetGo.on(&evening).unwrap();
     feed(&shell, cx, vec![BusEvent::Session(Arc::new(morning))]);
     frame(cx);
-    assert!(listed(cx, evening.id), "it does not leave the sidebar");
+    assert!(listed(cx, evening.id), "it does not leave the strip");
     assert_eq!(said_of(&evening, cx), before, "it is as ready as before");
     let view = cockpit(&shell, cx);
     view.read_with(cx, |view, _| assert_eq!(view.state().needs_you_count(), 0));

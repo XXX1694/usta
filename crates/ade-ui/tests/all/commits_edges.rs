@@ -9,6 +9,7 @@ use crate::support::repo::{Repo, commit_all, git, write};
 use crate::support::wakeups::{live_for, watch};
 use crate::support::{feed, frame, open, wait_until};
 use ade_core::{AgentStatus, BusEvent, SessionId, TaskSession};
+use ade_ui::cockpit::PanelTab;
 use ade_ui::{Shell, ids};
 use gpui_kit::base::test_support::snapshots;
 use gpui_kit::test::TestWindowExt;
@@ -18,6 +19,7 @@ fn desk(repo: Repo, cx: &mut TestAppContext) -> (Entity<Shell>, Told, &mut Visua
     let (shell, cx) = open(cx, None);
     cx.simulate_resize(size(px(1440.), px(900.)));
     let told = told(&shell, repo, cx);
+    crate::support::history::show_commits(&shell, cx);
     (shell, told, cx)
 }
 
@@ -141,10 +143,10 @@ fn a_screen_reader_hears_the_row_under_the_ring(cx: &mut TestAppContext) {
     let (shell, _told, cx) = desk(repo, cx);
     bind(&shell, cx);
     wait_for_commits(&shell, 2, cx);
-    let sidebar = shell.read_with(cx, |shell, _| shell.sidebar().clone());
-    cx.update(|window, cx| {
-        sidebar.update(cx, |sidebar, cx| sidebar.focus_commits(window, cx));
+    let (cockpit, trees) = shell.read_with(cx, |shell, _| {
+        (shell.cockpit().clone(), shell.trees().clone())
     });
+    cx.update(|window, cx| trees.show(PanelTab::Commits, &cockpit, window, cx));
     frame(cx);
     let rows = |cx: &mut VisualTestContext| -> Vec<(String, Option<bool>)> {
         cx.update(|window, _| {

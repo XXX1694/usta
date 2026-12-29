@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{AgentStatus, BusEvent, Project, TaskSession, TraceKind, TracePayload};
-use ade_ui::cockpit::{CenterView, Does};
+use ade_ui::cockpit::{CenterView, Does, PanelTab};
 use ade_ui::editor::page::CodePage;
 use ade_ui::files::Files;
 use ade_ui::files::model::Kind;
@@ -47,16 +47,18 @@ pub fn yard<'a>(cx: &'a mut TestAppContext, paths: &[&str]) -> Yard<'a> {
         shortcuts::bind_keys(cx);
         shortcuts::bind(&shell, window, cx);
     });
-    let sidebar = shell.read_with(cx, |shell, _| shell.sidebar().clone());
+    let (cockpit, trees) = shell.read_with(cx, |shell, _| {
+        (shell.cockpit().clone(), shell.trees().clone())
+    });
     let page = shell.read_with(cx, |shell, _| shell.code().clone());
     let home = room.path().join("data");
     cx.update(|window, cx| {
         page.update(cx, |page, cx| page.keeps_at(&home, window, cx));
-        sidebar.update(cx, |sidebar, cx| sidebar.focus_files(window, cx));
+        trees.show(PanelTab::Files, &cockpit, window, cx);
     });
     frame(cx);
     frame(cx);
-    let files = sidebar.read_with(cx, |sidebar, _| sidebar.files().clone());
+    let files = trees.files().clone();
     let mut yard = Yard {
         room,
         shell,
@@ -338,4 +340,39 @@ fn a_file_opened_from_elsewhere_fills_every_folder_over_it(cx: &mut TestAppConte
         "nobody has to fold it and open it again"
     );
     assert_eq!(yard.here().as_deref(), Some("total.dart"));
+}
+
+#[gpui_kit::test]
+fn the_commands_bring_the_files_beside_from_any_tab(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    let cockpit = yard
+        .shell
+        .read_with(yard.cx, |shell, _| shell.cockpit().clone());
+    let beside = |yard: &mut Yard<'_>| {
+        cockpit.read_with(yard.cx, |view, _| (view.fit().panel, view.panel_tab()))
+    };
+    cockpit.update(yard.cx, |cockpit, cx| {
+        cockpit.show_panel(PanelTab::Changes, cx);
+        cockpit.toggle_panel(cx);
+    });
+    frame(yard.cx);
+    assert!(!beside(&mut yard).0, "the right island is put away");
+
+    yard.cx.dispatch_action(shortcuts::ShowFiles);
+    frame(yard.cx);
+    frame(yard.cx);
+    assert_eq!(beside(&mut yard), (true, PanelTab::Files));
+    yard.types("zzz");
+    assert!(yard.rows().is_empty(), "and the tree has the keyboard");
+    yard.presses("escape");
+
+    cockpit.update(yard.cx, |cockpit, cx| {
+        cockpit.show_panel(PanelTab::Commits, cx)
+    });
+    frame(yard.cx);
+    yard.cx.dispatch_action(shortcuts::NewCodeFile);
+    frame(yard.cx);
+    frame(yard.cx);
+    assert_eq!(beside(&mut yard), (true, PanelTab::Files));
+    assert!(yard.named().is_some(), "a new file is being named there");
 }
