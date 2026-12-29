@@ -141,3 +141,23 @@ async fn a_late_piece_joins_its_own_message_after_the_person_wrote_again() {
     rig.quiet().await;
     assert_eq!(messages(&rig), ["It is done.", "Again."]);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_yes_of_the_person_lifts_no_refusal_of_a_guard() {
+    let rig = rig().await;
+    let speaker = rig.bridge.speaker(rig.session.id);
+    let window = json!({ "command": "open -a Simulator" });
+    let banned = judged(&rig, "run_shell_command", window.clone()).await;
+    assert!(banned.is_some(), "the window was never banned");
+
+    speaker.gives("open -a Simulator".to_owned());
+    let still = judged(&rig, "run_shell_command", window).await;
+    assert!(still.is_some(), "a yes lifted the ban of a window");
+
+    let push = json!({ "command": "git push --force" });
+    speaker.gives("git push --force".to_owned());
+    assert_eq!(judged(&rig, "run_shell_command", push.clone()).await, None);
+    rig.bridge.halts().stops(rig.session.id, "the reserve is kept");
+    let halted = judged(&rig, "run_shell_command", push).await;
+    assert_eq!(halted.as_deref(), Some("the reserve is kept"));
+}
