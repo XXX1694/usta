@@ -92,7 +92,7 @@ impl SessionView {
         }
     }
 
-    pub(crate) fn shows_card(&self, card: EventId) -> bool {
+    pub fn shows_card(&self, card: EventId) -> bool {
         let seen = self.cards.is_seen(card);
         seen.unwrap_or_else(|| self.follows_the_end())
     }

@@ -3,7 +3,7 @@ use ade_ui::look::ActiveLook as _;
 use ade_ui::{ids, prefs};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{TestAppContext, px, size};
+use gpui_kit::{Bounds, Pixels, TestAppContext, VisualTestContext, px, size};
 
 use crate::composer_island::{
     AT_REST, CHECKS, EDGE, GAP, GROWS_FOR, UNTIL_IT_RESTS, answered, asked_event, asks,
@@ -196,6 +196,25 @@ fn the_question_keeps_inside_the_smallest_window_with_the_largest_text(cx: &mut 
     assert!(words.bottom() <= field.bottom() && words.bottom() <= px(640.));
 }
 
+fn sheet_that_folds(
+    cx: &mut VisualTestContext,
+    within: Bounds<Pixels>,
+    from: Pixels,
+) -> Option<f32> {
+    cx.update(|window, _| {
+        let scale = window.scale_factor();
+        let (within, from) = (within.scale(scale), from.scale(scale));
+        let quads = window.painted_quads().into_iter();
+        let folds = quads.filter(|quad| {
+            let is_inside = quad.bounds.top() >= from && quad.bounds.bottom() <= within.bottom();
+            let is_a_sheet = quad.corner_radii.top_left.0 > 0. && !quad.background.is_transparent();
+            is_inside && is_a_sheet && quad.bounds.size.width > within.size.width / 2.
+        });
+        let tall = folds.map(|quad| quad.bounds.size.height.0 / scale);
+        tall.reduce(f32::max)
+    })
+}
+
 #[gpui_kit::test]
 fn the_answered_question_folds_into_the_chat_and_the_composer_is_back_at_once(
     cx: &mut TestAppContext,
@@ -217,6 +236,7 @@ fn the_answered_question_folds_into_the_chat_and_the_composer_is_back_at_once(
         "the composer does not wait for the fold"
     );
     let mut before = island(desk.cx, ids::question_card(card)).bottom();
+    let mut folding = Vec::new();
     for _ in 0..GROWS_FOR {
         pass(1, desk.cx);
         assert_eq!(island(desk.cx, ids::ISLAND_COMPOSER), at_rest);
@@ -227,7 +247,19 @@ fn the_answered_question_folds_into_the_chat_and_the_composer_is_back_at_once(
             "{line:?} in {timeline:?}"
         );
         before = line.bottom();
+        folding.extend(sheet_that_folds(desk.cx, timeline, line.top()));
     }
+    let first = folding.first().copied().unwrap_or_default();
+    let last = folding.last().copied().unwrap_or_default();
+    assert!(folding.len() >= 8, "it folds over many frames: {folding:?}");
+    assert!(
+        first > 120. && last < first / 4.,
+        "from the height of the question to a line: {folding:?}"
+    );
+    assert!(
+        folding.windows(2).all(|pair| pair[1] <= pair[0]),
+        "it only folds: {folding:?}"
+    );
     pass(UNTIL_IT_RESTS, desk.cx);
     assert_eq!(island(desk.cx, ids::question_card(card)).bottom(), before);
     let asked: usize = (0..AT_REST).map(|_| nudge(desk.cx)).sum();
