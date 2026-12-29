@@ -1,21 +1,24 @@
 use std::fs;
+use std::path::Path;
+use std::sync::Arc;
 
-use ade_bridge::Health;
+use ade_bridge::{Forwarder, Health, Installer};
+use ade_core::{BusEvent, Project};
 use ade_project::settings_file;
 use ade_ui::cockpit::Farewell;
 use ade_ui::{ids, projects, toasts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext, px, size};
 
-use crate::support::frame;
 use crate::support::settings::click;
-use crate::support::stand::{asked, stand};
+use crate::support::stand::{Stand, asked, later, stand};
+use crate::support::{feed, frame};
 
 const THEIRS: &str = "{ \"model\": \"opus\",\n\t\"env\": {\"B\": \"2\", \"A\": \"1\"} }";
 const BROKEN: &str = "{ \"hooks\": [ oops";
 const FROM_AN_EARLIER_USTA: &str = "# mine\n.claude/settings.local.json\n";
 
-fn asked_with(cx: &mut VisualTestContext) -> String {
+pub fn asked_with(cx: &mut VisualTestContext) -> String {
     assert!(asked(cx), "a question stands");
     cx.update(|window, _| {
         let note = window.find(ids::QUESTION_NOTE);
@@ -100,6 +103,18 @@ fn a_leave_that_changes_no_file_still_says_so(cx: &mut TestAppContext) {
 
     fs::remove_file(&file).unwrap();
     click(ids::SETTINGS_LEAVE, cx);
+    assert_eq!(
+        asked_with(cx),
+        "1 empty .claude folder that Usta made goes."
+    );
+    click(ids::QUESTION_CANCEL, cx);
+    assert!(
+        file.parent().unwrap().exists(),
+        "nothing goes without a yes"
+    );
+
+    fs::remove_dir(file.parent().unwrap()).unwrap();
+    click(ids::SETTINGS_LEAVE, cx);
     assert!(!asked(cx), "there is nothing to ask about");
     let said: Vec<String> = cx.update(|_, cx| {
         let shown = toasts::shown(cx);
@@ -109,7 +124,10 @@ fn a_leave_that_changes_no_file_still_says_so(cx: &mut TestAppContext) {
             .collect()
     });
     assert_eq!(said, ["No project has a line of Usta in its settings"]);
+    later(cx);
     assert_eq!(stand.health(known, cx), Some(Health::Missing));
+    let left = stand.cockpit.read_with(cx, |it, _| it.projects_to_leave());
+    assert_eq!(left, 0, "the button goes dark");
 }
 
 #[gpui_kit::test]
@@ -133,6 +151,7 @@ fn the_question_before_a_project_goes_says_what_becomes_of_its_settings(cx: &mut
         looked(shop, cx),
         Farewell {
             back: 1,
+            projects: 1,
             ..Farewell::default()
         }
     );
@@ -173,10 +192,7 @@ fn a_line_of_usta_that_stays_is_said_also_when_its_file_is_clean(cx: &mut TestAp
         fs::write(path, THEIRS).unwrap();
     }
     fs::write(&exclude, "# mine\n").unwrap();
-    let linked = shop.join(".git/worktrees/slot-1");
-    fs::create_dir_all(&linked).unwrap();
-    let its_git = format!("{}\n", copy.join(".git").display());
-    fs::write(linked.join("gitdir"), its_git).unwrap();
+    as_a_copy_of(&shop, &copy);
     let shop = stand.add(&shop, cx);
     assert!(
         fs::read_to_string(&exclude)
@@ -202,4 +218,90 @@ fn a_line_of_usta_that_stays_is_said_also_when_its_file_is_clean(cx: &mut TestAp
         farewell.told_of_one(),
         "The files on disk stay. The line for it stays in .git/info/exclude."
     );
+}
+
+pub fn as_a_copy_of(project: &Path, copy: &Path) {
+    let linked = project.join(".git/worktrees/slot-1");
+    fs::create_dir_all(&linked).unwrap();
+    fs::write(copy.join(".git"), format!("gitdir: {}\n", linked.display())).unwrap();
+    let its_git = format!("{}\n", copy.join(".git").display());
+    fs::write(linked.join("gitdir"), its_git).unwrap();
+}
+
+pub fn settings_shown(stand: &Stand, cx: &mut VisualTestContext) {
+    cx.simulate_resize(size(px(1440.), px(2600.)));
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    frame(cx);
+}
+
+#[gpui_kit::test]
+fn usta_leaves_the_copies_of_a_project_too_and_then_its_line(cx: &mut TestAppContext) {
+    let (stand, _shell, cx) = stand(cx);
+    let (shop, copy) = (stand.folder("shop"), stand.folder("copy-of-shop"));
+    let exclude = shop.join(".git/info/exclude");
+    fs::create_dir_all(exclude.parent().unwrap()).unwrap();
+    fs::write(&exclude, "# mine\n").unwrap();
+    as_a_copy_of(&shop, &copy);
+    let known = stand.add(&shop, cx);
+    let of_the_host = Installer::new(Forwarder::at(&stand.base.join("usta-data")));
+    of_the_host.install(&copy).unwrap();
+    let looked = stand
+        .cockpit
+        .read_with(cx, |cockpit, cx| cockpit.what_removing_does(known, cx));
+    assert_eq!(
+        cx.foreground_executor().block_test(looked).told_of_one(),
+        "The files on disk stay, only .claude/settings.local.json goes: \
+         it held nothing but Usta's lines. Its working copies lose Usta's lines too."
+    );
+    settings_shown(&stand, cx);
+
+    click(ids::SETTINGS_LEAVE, cx);
+    assert_eq!(
+        asked_with(cx),
+        "Usta's lines leave .claude/settings.local.json, everything of yours stays. \
+         Usta writes its lines again when Claude Code is started there.\n\n\
+         1 file goes: it held only Usta's lines.\n\
+         In the working copies 1 more file loses Usta's lines.\n\
+         In 1 project Usta's line leaves .git/info/exclude."
+    );
+    click(ids::QUESTION_ANSWER, cx);
+    later(cx);
+
+    assert!(!settings_file(&shop).exists() && !settings_file(&copy).exists());
+    assert_eq!(fs::read_to_string(&exclude).unwrap(), "# mine\n");
+    let left = stand.cockpit.read_with(cx, |it, _| it.projects_to_leave());
+    assert_eq!(left, 0, "nothing of Usta is left in the project");
+}
+
+#[gpui_kit::test]
+fn a_line_of_usta_that_is_left_alone_can_still_be_taken_out(cx: &mut TestAppContext) {
+    let (stand, shell, cx) = stand(cx);
+    let shop = stand.folder("shop");
+    let exclude = shop.join(".git/info/exclude");
+    fs::create_dir_all(exclude.parent().unwrap()).unwrap();
+    fs::write(&exclude, "# mine\n").unwrap();
+    let earlier = Installer::new(Forwarder::at(&stand.base.join("usta-data")));
+    earlier.install(&shop).unwrap();
+    fs::remove_file(settings_file(&shop)).unwrap();
+    let known = Project::new("shop", shop.clone());
+    feed(&shell, cx, vec![BusEvent::Project(Arc::new(known))]);
+    later(cx);
+    let left = stand.cockpit.read_with(cx, |it, _| it.projects_to_leave());
+    assert_eq!(left, 1, "the line in git is known to be Usta's");
+    settings_shown(&stand, cx);
+
+    click(ids::SETTINGS_LEAVE, cx);
+    assert_eq!(
+        asked_with(cx),
+        "1 empty .claude folder that Usta made goes.\n\
+         In 1 project Usta's line leaves .git/info/exclude."
+    );
+    click(ids::QUESTION_ANSWER, cx);
+    later(cx);
+
+    assert_eq!(fs::read_to_string(&exclude).unwrap(), "# mine\n");
+    let left = stand.cockpit.read_with(cx, |it, _| it.projects_to_leave());
+    assert_eq!(left, 0);
 }

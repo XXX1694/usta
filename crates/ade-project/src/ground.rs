@@ -52,6 +52,21 @@ pub fn look(root: &Path) -> Option<Ground> {
     })
 }
 
+pub fn is_gone(root: &Path) -> Option<bool> {
+    gone_beside(root, Path::new(DISKS))
+}
+
+fn gone_beside(root: &Path, disks: &Path) -> Option<bool> {
+    if missing_disk(root, disks).is_some() {
+        return None;
+    }
+    match fs::symlink_metadata(root) {
+        Ok(_) => Some(false),
+        Err(error) if error.kind() == ErrorKind::NotFound => Some(true),
+        Err(_) => None,
+    }
+}
+
 pub fn settings_file(root: &Path) -> PathBuf {
     root.join(SETTINGS)
 }
@@ -242,6 +257,21 @@ fn is_a_stand_in(name: &str) -> bool {
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_on_a_disk_that_is_away_is_not_called_gone() {
+        let disks = tempfile::tempdir().unwrap();
+        let plugged = disks.path().join("Plugged");
+        fs::create_dir_all(plugged.join("shop")).unwrap();
+
+        assert_eq!(
+            gone_beside(&plugged.join("shop"), disks.path()),
+            Some(false)
+        );
+        assert_eq!(gone_beside(&plugged.join("sold"), disks.path()), Some(true));
+        let on_the_other = disks.path().join("Away/shop");
+        assert_eq!(gone_beside(&on_the_other, disks.path()), None);
+    }
 
     fn anywhere(root: &Path, answer: fn() -> io::Result<()>) -> Option<Ground> {
         look_through(root, Path::new("/no/disks"), |_| answer())

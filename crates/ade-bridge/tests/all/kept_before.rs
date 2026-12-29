@@ -5,7 +5,7 @@ use std::path::Path;
 use ade_bridge::Installer;
 
 use crate::install::installer;
-use crate::taken_back::{EXCLUDE, ON_ONE_LINE, SETTINGS, project_with, tree};
+use crate::taken_back::{EXCLUDE, ON_ONE_LINE, SETTINGS, project_with, tree, with_a_copy};
 
 type Files = &'static [(&'static str, &'static str)];
 
@@ -20,18 +20,11 @@ fn kept(home: &Path) -> usize {
     shelf.map_or(0, |records| records.count())
 }
 
-fn with_a_copy(project: &Path, copy: &Path) {
-    let linked = project.join(".git/worktrees/slot-1");
-    fs::create_dir_all(&linked).unwrap();
-    let its_git = format!("{}\n", copy.join(".git").display());
-    fs::write(linked.join("gitdir"), its_git).unwrap();
-}
-
 #[test]
 fn a_leave_that_failed_is_tried_again_and_the_file_still_comes_back() {
     for (theirs, has_a_copy) in [(THEIRS, true), ("{}", true), (THEIRS, false), ("{}", false)] {
         let home = tempfile::tempdir().unwrap();
-        let copy = project_with(&[(".git", "gitdir: elsewhere\n")]);
+        let copy = project_with(&[]);
         let project = project_with(&[(EXCLUDE, "# mine\n"), (SETTINGS, theirs)]);
         let installer = installer(home.path());
         let before = tree(project.path());
@@ -54,7 +47,8 @@ fn a_leave_that_failed_is_tried_again_and_the_file_still_comes_back() {
             before.get(SETTINGS),
             "{theirs:?}, a copy: {has_a_copy}"
         );
-        assert_eq!(after.get(EXCLUDE) == before.get(EXCLUDE), !has_a_copy);
+        assert_eq!(after.get(EXCLUDE), before.get(EXCLUDE));
+        assert!(!Installer::settings_path(copy.path()).exists());
     }
 }
 
@@ -78,6 +72,26 @@ fn an_install_that_failed_keeps_no_word_about_the_project() {
         theirs,
         "the folder is the person's own"
     );
+}
+
+#[test]
+fn usta_writes_nothing_into_a_project_whose_earlier_state_it_cannot_keep() {
+    let home = tempfile::tempdir().unwrap();
+    let project = project_with(&[(EXCLUDE, "# mine\n"), (SETTINGS, "{}")]);
+    let installer = installer(home.path());
+    let shelf = home.path().join("bridge/before");
+    fs::create_dir_all(shelf.parent().unwrap()).unwrap();
+    fs::write(&shelf, "not a folder").unwrap();
+    let theirs = tree(project.path());
+
+    let failed = installer.install(project.path()).unwrap_err().to_string();
+    assert!(failed.contains("could not be kept aside"), "{failed}");
+    assert_eq!(tree(project.path()), theirs, "nothing was written");
+
+    fs::remove_file(&shelf).unwrap();
+    installer.install(project.path()).unwrap();
+    installer.remove(project.path()).unwrap();
+    assert_eq!(tree(project.path()), theirs, "the empty file is theirs");
 }
 
 #[test]
@@ -250,7 +264,7 @@ fn a_file_the_person_turned_into_a_link_later_is_left_to_the_person() {
 #[test]
 fn a_line_of_usta_that_stays_is_said_also_when_the_file_is_clean_already() {
     let home = tempfile::tempdir().unwrap();
-    let copy = project_with(&[(".git", "gitdir: elsewhere\n")]);
+    let copy = project_with(&[(SETTINGS, THEIRS)]);
     let project = project_with(&[(EXCLUDE, "# mine\n"), (SETTINGS, THEIRS)]);
     let own = project_with(&[(EXCLUDE, "# mine\n.claude/settings.local.json\n")]);
     let installer = installer(home.path());
@@ -261,7 +275,7 @@ fn a_line_of_usta_that_stays_is_said_also_when_the_file_is_clean_already() {
 
     installer.remove(project.path()).unwrap();
     let again = installer.would_remove(project.path()).unwrap();
-    assert_eq!(again.told(), [], "the file is the person's own again");
+    assert_eq!(again.told(), [], "both files are the person's own again");
     assert!(again.keeps_its_own_line_in_git(), "the copy still needs it");
 
     let theirs = installer.would_remove(own.path()).unwrap();
