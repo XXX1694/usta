@@ -157,7 +157,9 @@ async fn a_yes_of_the_person_lifts_no_refusal_of_a_guard() {
     let push = json!({ "command": "git push --force" });
     speaker.gives("git push --force".to_owned());
     assert_eq!(judged(&rig, "run_shell_command", push.clone()).await, None);
-    rig.bridge.halts().stops(rig.session.id, "the reserve is kept");
+    rig.bridge
+        .halts()
+        .stops(rig.session.id, "the reserve is kept");
     let halted = judged(&rig, "run_shell_command", push).await;
     assert_eq!(halted.as_deref(), Some("the reserve is kept"));
 }
