@@ -2,13 +2,49 @@ use std::rc::Rc;
 
 use ade_core::EventId;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Window, canvas, point, px};
+use gpui_kit::{App, Context, FocusHandle, Window, canvas, point, px};
 
 use super::super::SessionView;
 use super::super::island::Part;
 use crate::focus::overshoot;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in super::super) enum Towards {
+    First,
+    Last,
+}
+
 impl SessionView {
+    fn answers_in_reach(&self, cx: &App) -> Option<(EventId, Vec<FocusHandle>)> {
+        let is_empty = self.composer.read(cx).value().is_empty();
+        let asked = self.asked_below_now().filter(|_| is_empty);
+        let card = asked.filter(|card| !self.replied.contains(card))?;
+        let answers = self.cards.options(card)?.options.clone();
+        (!answers.is_empty()).then_some((card, answers))
+    }
+
+    pub(in super::super) fn arrows_go_to_the_answers(&self, cx: &App) -> bool {
+        self.answers_in_reach(cx).is_some()
+    }
+
+    pub(in super::super) fn goes_to_the_answers(
+        &mut self,
+        towards: Towards,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some((card, answers)) = self.answers_in_reach(cx) else {
+            return false;
+        };
+        let at = match towards {
+            Towards::First => 0,
+            Towards::Last => answers.len() - 1,
+        };
+        self.choose(card, at, cx);
+        window.focus(&answers[at], cx);
+        true
+    }
+
     pub(in super::super) fn part_with_the_keyboard(
         &self,
         card: EventId,

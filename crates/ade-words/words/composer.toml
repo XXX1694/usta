@@ -2,6 +2,10 @@
 en = "Answer above first"
 ru = "Сначала ответьте выше"
 
+[arrows_and_enter]
+en = "↑↓ · Enter"
+ru = "↑↓ · Enter"
+
 [what_done_means]
 en = "What done means"
 ru = "Что значит «готово»"

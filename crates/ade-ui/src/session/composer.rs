@@ -176,11 +176,17 @@ pub(super) fn composer(
         .children(message_acts::strip(view, cx))
         .children(shelf)
         .child(
-            div().ml(-size::FIELD_INSET).child(
-                Textarea::new(&view.composer)
-                    .appearance(false)
-                    .type_living(),
-            ),
+            h_flex()
+                .items_center()
+                .gap(space::S3)
+                .child(
+                    div().flex_1().min_w_0().ml(-size::FIELD_INSET).child(
+                        Textarea::new(&view.composer)
+                            .appearance(false)
+                            .type_living(),
+                    ),
+                )
+                .children(keys_of_the_answers(view, cx)),
         )
         .children((!folded).then(|| {
             h_flex()
@@ -217,6 +223,16 @@ pub(super) fn composer(
         .children(slash_list::list(view, cx))
         .child(frame);
     (field.into_any_element(), lit)
+}
+
+fn keys_of_the_answers(view: &SessionView, cx: &Context<SessionView>) -> Option<AnyElement> {
+    view.arrows_go_to_the_answers(cx).then(|| {
+        page::hint(say::composer::arrows_and_enter(), cx)
+            .id(ids::COMPOSER_ANSWER_KEYS)
+            .flex_none()
+            .test_support()
+            .into_any_element()
+    })
 }
 
 fn begins(

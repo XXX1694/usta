@@ -18,6 +18,7 @@ mod steps;
 mod trust;
 mod worded;
 
+pub(super) use below::Towards;
 pub(super) use decision::told_of;
 pub(crate) use face::{Asks, Face, actions, face};
 pub(crate) use held::Held;

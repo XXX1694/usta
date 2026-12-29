@@ -118,6 +118,10 @@ impl SessionView {
         asked.map(Asked)
     }
 
+    pub(super) fn asked_below_now(&self) -> Option<EventId> {
+        self.beside.asked
+    }
+
     pub(super) fn sight_below(&self) -> (&Sight, &ScrollHandle) {
         (&self.beside.sight, &self.beside.rolls)
     }
