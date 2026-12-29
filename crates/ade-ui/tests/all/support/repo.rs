@@ -94,7 +94,7 @@ pub fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&output.stdout).trim().to_owned()
 }
 
-fn asked(dir: &Path, args: &[&str]) -> Command {
+pub fn asked(dir: &Path, args: &[&str]) -> Command {
     let mut command = Command::new(GIT);
     command.arg("-C").arg(dir).args(IDENTITY).args(args);
     for name in INHERITED {

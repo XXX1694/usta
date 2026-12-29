@@ -4,6 +4,7 @@ use std::process::{Command, Output};
 
 use tempfile::TempDir;
 
+use super::repo::git;
 use crate::script::script;
 
 const VERSION: &str = "0.5.0";
@@ -92,15 +93,7 @@ impl Yard {
     }
 
     pub fn git(&self, args: &[&str]) {
-        let mut git = Command::new("/usr/bin/git");
-        let git = git.current_dir(self.room.path());
-        let git = git.args([
-            "-c",
-            "user.name=Usta",
-            "-c",
-            "user.email=usta@example.invalid",
-        ]);
-        assert!(git.args(args).status().unwrap().success(), "{args:?}");
+        git(self.room.path(), args);
     }
 
     pub fn commit(&self, message: &str) {
@@ -150,15 +143,12 @@ pub fn a_yard_with_a_tag() -> Yard {
 }
 
 fn reports(yard: &Yard, folder: &str, result: &str) {
-    let mut asked = Command::new("/usr/bin/git");
-    let asked = asked.current_dir(yard.room.path());
-    let head = asked.args(["rev-parse", "HEAD"]).output().unwrap().stdout;
-    let head = String::from_utf8(head).unwrap();
-    let report = yard.path(&format!("target/{folder}/{}.txt", head.trim()));
+    let head = git(yard.room.path(), &["rev-parse", "HEAD"]);
+    let report = yard.path(&format!("target/{folder}/{head}.txt"));
     fs::create_dir_all(report.parent().unwrap()).unwrap();
     fs::write(
         report,
-        format!("commit         {head}result         {result}\n"),
+        format!("commit         {head}\nresult         {result}\n"),
     )
     .unwrap();
 }

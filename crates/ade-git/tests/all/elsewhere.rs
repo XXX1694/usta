@@ -1,4 +1,6 @@
-use ade_git::{Snapshot, snapshot};
+use std::path::Path;
+
+use ade_git::{GitError, Snapshot, look, snapshot};
 
 use crate::support::Repo;
 
@@ -94,4 +96,76 @@ fn where_the_way_of_head_is_not_written_nothing_is_said() {
     repo.git(&["checkout", "--quiet", "--", MENU]);
     let now = gone_without_a_commit(&repo, &seen);
     assert!(!now.elsewhere.took_nothing_since(&seen.elsewhere));
+}
+
+#[test]
+fn a_look_during_which_a_stash_was_made_does_not_say_where_the_edit_went() {
+    let (repo, seen) = with_an_edit();
+    let stashes = |_: &Path| {
+        repo.git(&["stash", "--quiet"]);
+        Ok(())
+    };
+    let (unsteady, ()) = look(&repo.root, stashes).unwrap();
+    let unsteady = unsteady.elsewhere;
+    assert_eq!(unsteady.head_went, None, "the stash came during the look");
+    assert!(!unsteady.took_nothing_since(&seen.elsewhere));
+
+    let now = gone_without_a_commit(&repo, &seen);
+    assert!(
+        !now.elsewhere.took_nothing_since(&unsteady),
+        "an edit seen in that look is not said to be thrown away later"
+    );
+    let (steady, ()) = look(&repo.root, |_| Ok(())).unwrap();
+    assert_eq!(steady.elsewhere, now.elsewhere, "nothing moved now");
+}
+
+#[test]
+fn a_look_while_git_writes_the_files_does_not_say_where_the_edit_went() {
+    let (repo, seen) = with_an_edit();
+    let lock = repo.root.join(".git/index.lock");
+    let begins = |_: &Path| std::fs::write(&lock, "").map_err(GitError::from);
+    let (unsteady, ()) = look(&repo.root, begins).unwrap();
+    let unsteady = unsteady.elsewhere;
+    assert_eq!(
+        unsteady.head_went, None,
+        "git is in the middle of a command"
+    );
+    assert_eq!(unsteady.stash, seen.elsewhere.stash);
+
+    std::fs::remove_file(&lock).unwrap();
+    let (steady, ()) = look(&repo.root, |_| Ok(())).unwrap();
+    assert_eq!(steady.elsewhere, seen.elsewhere);
+    assert!(steady.elsewhere.took_nothing_since(&seen.elsewhere));
+}
+
+#[test]
+fn a_look_during_which_head_moved_does_not_say_where_the_edit_went() {
+    let (repo, seen) = with_an_edit();
+    let commits = |_: &Path| {
+        repo.git(&["commit", "--quiet", "--allow-empty", "-m", "meanwhile"]);
+        Ok(())
+    };
+    let (unsteady, ()) = look(&repo.root, commits).unwrap();
+    assert_eq!(unsteady.elsewhere.head_went, None, "HEAD went on meanwhile");
+    assert_eq!(unsteady.elsewhere.stash, seen.elsewhere.stash);
+}
+
+#[test]
+fn a_copy_is_unsteady_by_its_own_lock_and_not_by_that_of_the_main_folder() {
+    let (repo, _) = with_an_edit();
+    let copy = repo.base.join("copy");
+    let place = copy.to_str().unwrap();
+    repo.git(&["worktree", "add", "--quiet", "-b", "copy", place]);
+    let steady = snapshot(&copy).unwrap().elsewhere;
+    assert!(steady.head_went.is_some());
+
+    let of_the_main = repo.root.join(".git/index.lock");
+    std::fs::write(&of_the_main, "").unwrap();
+    let (seen, ()) = look(&copy, |_| Ok(())).unwrap();
+    assert_eq!(seen.elsewhere, steady, "git writes in another folder");
+
+    let own = repo.root.join(".git/worktrees/copy/index.lock");
+    std::fs::write(&own, "").unwrap();
+    let (seen, ()) = look(&copy, |_| Ok(())).unwrap();
+    assert_eq!(seen.elsewhere.head_went, None, "git writes in this copy");
 }
