@@ -7,13 +7,19 @@ The fourth step of the look «Острова»: the command island. A field at t
 - **A command island at the foot of Home.** Under the lanes, centred on them, lies one field on a sheet of chrome glass, 640 wide where there is room: `Search, run a command or tell an agent`. A click on it, `Enter` on it, or a letter typed on it opens the command palette; the arrow at its right opens the form of a new session. `Tab` comes to it after the lanes, and it shows the keyboard with one hairline of the accent.
 - **The palette grows out of the island.** Called with the pointer on Home it grows from the island to its place, and a click beside it sends it back into the island. Called with `cmd-k` it is there in its first frame, and `Escape` takes it away at once. While it is open the island is not drawn: it is the palette. In a session, where there is no island, it settles from just above as before. With Reduce motion it is simply there.
 - **The palette is a sheet of its own now:** opaque, round by 14, with the one neutral shadow, over a dimmed window. A click on it or beside it reaches nothing beneath.
-- **Words in the palette can become a new session.** Once something is written, the foot of the palette offers `New session with these words` (`cmd-enter`): the form of a new session opens with these words as its task. Nothing goes to an agent before `Start` there.
+- **Words in the palette can become a new session.** Once plain words are written (no sign of the palette before them), the foot of the palette offers `New session with these words` (`cmd-enter`): the form of a new session opens with these words as its task. A task that was left in the form is kept: the words stand after it, and never twice. Nothing goes to an agent before `Start` there.
+- `Enter` and `Space` on the arrow of the island open the form of a new session; the island hears keys only while the keyboard is on the island itself.
+- A palette that goes back into the island hears no key on its way: `Enter` opens nothing.
 - **The message box is an island of its own.** In a session it lies on a sheet of chrome glass under the chat, as wide as the chat and a gap below it (8, or 4 in a window under 1000). The chat ends above it with the line of the state at its foot. The hairline of the island takes the accent while the keyboard is in the box; nothing glows.
 - **A question grows out of the message box.** An open question of the agent no longer stands as a card in the chat: it stands on the place of the box, on the even warm sheet, and grows upward out of it while the chat gives way. The box stays under the answers and says `Answer above first`. Everything that answered a question answers it there: a digit, arrows and Enter, a click, `Reply` for several answers, `Answer in terminal`. Once answered, the box is back at once and the question folds into the chat as one line with the answer.
 - A request for a permission, a plan, a question that moved to the terminal, the chat behind another chat and the chat beside the code keep their card in the chat; the island then stays folded as before.
 - Beside another chat the two chats are one dense sheet with a seam; the island lies under the chat that has the keyboard.
 - Without glass (Reduce transparency, Increase contrast, glass off) the island of the question is a plain card with an amber hairline, and the island of the box a plain strip with its hairline.
 - **Corrected in the map of features:** in the scene `question` a digit answers only after `cmd-shift-a` brought the keyboard to the answers; before that it is typed into the box. That was so before this step too (probed in both layouts).
+- **A tall question keeps to its island.** The chat above a question always keeps a third of the middle. A question that needs more than the other two thirds scrolls inside its island: the wheel scrolls it, the arrows, a digit and `Tab` bring what they go to into sight, and the message box stays under it, inside the window. (Before: the island grew without a limit, the chat shrank to nothing and the last answers lay under the edge of the window.)
+- **From an empty message box the arrows go to the answers.** While a question stands on the island, `up` in an empty box goes to the last answer (the nearest one) and `down` to the first; `Enter` there answers with the chosen one. The box says so at its right: `↑↓ · Enter`. In a box with text the arrows move in the text and `Enter` stays with the text, as before. A digit typed in the box is still a letter. `cmd-shift-a` and a click work as before.
+- **A click anywhere on the island of the message box gives it the keyboard:** the margins beside the column of the text and the lower rim too.
+- **Under a request the keyboard in the box is one hairline of the accent.** It was the colour of the ink, the brightest thing on the screen.
 
 ## Progress
 
@@ -34,6 +40,19 @@ The fourth step of the look «Острова»: the command island. A field at t
 - **Sight and reach.** A question that stands below is always seen (`sights`), and `reach` gives it the keyboard without scrolling the feed.
 - **The field keeps its place to the pixel.** Without its top hairline the box in the island has one pixel more above it (`composer::on_an_island`), so its middle lies where it lay.
 - **A foot with nothing in it paints nothing.** When the window is short and a card folds the box, the line of the state is given away; the foot of the chat was then 8 high and its fill poked out of the round corner of the sheet.
+
+- **The limit.** `tokens::island::CHAT_KEEPS` is a third. While a question stands on it, the island (with its gap) has `max_h(relative(1 - CHAT_KEEPS))` of the session view and may shrink; the chat is `flex_1` above it. No measured height, so no frame of waiting.
+- **What scrolls.** `island::question` lays the whole card of the question (its title, answers and `Answer in terminal`) into `ids::ISLAND_ASKED` (`island-asked`), `overflow_y_scroll` on `Beside.rolls`, with the kit's scrollbar. The row of the box and the side talk are `flex_none` under it.
+- **Sight.** `island::Part` is `Answer(n)` or `Acts`. `follows_the_keyboard` looks once a frame which part has the keyboard (`cards/below.rs::part_with_the_keyboard`) and, when it changed, asks for it (`bring_into_sight`); a digit asks for the answer it names. Every answer and the row of acts carries a canvas (`sight_of`) that, when it is the one asked for, moves the scroll by `focus::overshoot`, clamped to what the handle can scroll. While the question still grows the wish is kept, so the answer is followed to the end of the growth.
+- **The guard.** A card that moved rests a third of a second before it takes an answer (`cards/rest.rs`). The wheel inside the island moves the card, so it rests, as a card in the feed does. A scroll that a key caused carries the guard along (`Rest::carried`): the person moved it, nothing moved under a hand, and `Enter` right after an arrow answers.
+- **The fold of a tall question.** `arrivals::seen_tall` keeps the height the fold starts from no taller than the part of the question that was seen, so the ghost in the feed is not taller than the island was.
+- **Arrows from the box.** `composer_keys::bound` asks `cards/below.rs::goes_to_the_answers` before the recall. It answers only while a question stands on the island (`Beside.asked`), the text of the box is empty and no reply is on its way; then it chooses the last or the first answer and gives it the keyboard. The keys inside the card are the old ones (`question_key`).
+- **The hint.** `composer::keys_of_the_answers` puts `say::composer::arrows_and_enter()` (`ids::COMPOSER_ANSWER_KEYS`, `composer-answer-keys`) at the right of the line of the box while exactly that condition holds.
+- **The click.** The row of the box in the island (margins and lower rim are part of it) has the mouse-down of the box (`SessionView::leans_into_the_box`). Under a question only that row has it: a click on an answer must leave the keyboard where it is.
+- **The edge.** `composer::edge_of` gives `theme.ring` for a box with the keyboard under a card too; without the keyboard `theme.border` as before. That is the hairline of the island alone, the top line of the box under a question and the top line of the box beside the code.
+- **The keys of the island of Home.** `command::typed` answers only while `Stood.focus` itself has the keyboard, so `Enter` on the arrow is the arrow's. The keyboard on the island is its hairline in `theme.ring` (`focus_visible`), as on the island of the message box.
+- **The kept task.** `new_session::open_adding` (in `new_session/written.rs`, with `Written`) puts the words after what the form kept, or alone into an empty form, and leaves a linked issue as it is. `open_with`, which replaces, is the demo's.
+- **A palette on its way out** stops `Confirm` and every key at its sheet (`Shown.leaves`); the kit dispatches an action before the keys, so both are stopped.
 
 ### Readability
 
@@ -67,9 +86,28 @@ No new composite: the island of the box is `glass.chrome` on the field (the side
 - **The island grows; the going back is a fold in the chat.** When the answer comes the island is the box again in the same frame, and the question folds into its line at the end of the feed (a ghost of the card, in the time the card always took to fold). Seen in a film: the ghost stands about where the island's question stood. A shrinking island would have kept the box away from the person for a third of a second.
 - **Only the last thing that waits stands below, and only a question.** A second open question above it stays a card in the feed until the last is answered.
 - **A question keeps its card in the chat behind another chat and beside the code.** There is no island there.
-- **The keyboard is not given to the question by itself.** As before, `cmd-shift-a` or a click brings it there; a digit typed in the box is a letter. A person may now expect a digit to answer, since the question stands where the box is: owed, a decision of its own.
+- **The keyboard is not given to the question by itself,** and a digit typed in the box is a letter: an answer cannot be taken back, and the person types into this very box. From an empty box the arrows go to the answers (decided after the review).
 - **Queued messages and the line of the state stay at the foot of the chat,** the strip of variants too; the side talk goes with the box into the island.
 - **While a reply is sent and not yet confirmed the island stays warm.**
+
+- **The chat keeps a third, the question two thirds.** In the smallest window (880 × 640) a third is the head of the chat and four lines of what the agent said just before it asked, and the question of the demo (a title of two lines, three answers with their explanations, `Answer in terminal`, the box) stands whole exactly as it did before the limit: it needs 381 of the 399 the island may take. Two fifths, tried first, cut `Answer in terminal` off there. At 1440 × 900 the island may be 565 high: six answers with explanations stand whole. Cost: a question that needed between two thirds and the whole of the middle now scrolls; in a window of 880 with the sidebar and the panel both open the feed keeps 54 px, two lines.
+- **The whole question scrolls, not only the answers.** A long title would otherwise squeeze the answers out. Cost: with the last answer in sight the title may be out of it.
+- **`up` goes to the last answer, `down` to the first.** The answers lie above the box, so `up` reaches the nearest one, and `down` begins at the top as a menu does; inside the card the arrows go round as before.
+- **The answers win over the recall of the last message,** only while a question stands on the island and the box is empty. Cost: an earlier message cannot be brought back with `up` until the question is answered. Under a request for a permission, a plan or a question that stays a card in the chat, `up` recalls as before (`question_keys::under_a_request_in_the_chat_the_arrow_up_recalls_as_before`).
+- **`Enter` in a box with text does what it did:** while a card is open nothing is sent and the words stay (`SendBlock::CardOpen`); it is never an answer.
+- **The hint `↑↓ · Enter` is shown,** muted, at the right of `Answer above first`, only while the arrows really go to the answers. It is the same in the three tongues.
+- **A key that scrolls does not make the card rest again; the wheel does.**
+- **The island shows a scrollbar of the kit** while it is scrolled or pointed at, as the feed does.
+- **`SessionView::shows_card` is public** for the test of "a question below counts as seen".
+- **Words from the palette stand after a kept task,** two lines below it. The other ways (ask; refuse the door) cost a question or a dead key. Cost: a person who wanted only the new words has the old task above them and deletes it.
+
+### Held by no test
+
+- no test: the door `New session with these words` is not offered after a sign of the palette (`>`, `%`, `:`) — the window of the tests has no project folder, so its palette reads no signs; `is_said` is the condition the search of conversations has used since 0.6.1.
+- no test: the window cannot be dragged by its head while the palette is open — read from the code, as the review did; the kit's dimming was a drag area, the layer of the palette is not.
+- no test: the field of code stops above the foot of the chat (`island::field_beside` passes `foot_of_the_chat`) — the field paints letters on a canvas and a window test sees quads only; `field::no_line_of_code_is_cut_by_the_head_or_the_foot` holds the cut for a foot it is given, nothing holds that the chat gives its own.
+- no test: the answer the keyboard went to is followed while the island still grows (`Sight.still_grows`) — the growth cannot be told apart from the scroll in a window test without a clock of frames; that the following ends is held by `composer_blocked::an_enter_that_answered_never_sends_the_draft_too`, which hung while it did not.
+- no test: the scrollbar of the island — it is the kit's own.
 
 ### For the step that takes the sidebar away
 
@@ -91,7 +129,12 @@ What that step has to carry over:
 
 - No scene of the demo starts a new session, so the form filled from the palette is held by a test (`command_island::the_send_of_the_island_and_the_words_…`), not by a picture.
 - At the very first frames of the growth the sheet is the opaque fill of what covers islands, not the thin glass of the island: it must not show the lanes through.
-- The palette asks the toolkit for two frames right after it opens, by a key too. They are the kit's own (measuring its list); nothing moves in them.
+- The palette asks the toolkit for two frames right after it opens, by a key too. They are the kit's `Command`, which measures its rows; nothing moves in them.
+- **There is more warm on the screen.** The sheet of a question is as wide as the chat now: in a window of 1440 without the panel about 1200 × 300 of even warm, where the card in the feed was as wide as the text. To be shown to the owner.
+- In the light looks the line of the state at the foot of the chat lies on the opaque page while the sheet is 95 %: over a dark desk the band is seen more than before, because the foot now ends in a round corner above a gap.
+- On 880 × 640 the island of Home takes 60 of the height of the lanes: the second session that waits begins lower than it did.
+- No scene of the demo asks a question too tall for its island. The pictures `*-question-tall-*` were taken with six answers patched into the demo for the shot and not committed.
+- With a mark of the choice (after an arrow) a long answer has less room and may wrap one line more.
 - Not seen by anybody: the real blurred window.
 - In the light looks the foot of the chat (the line of the state) is the opaque page while the sheet is 95 %: over a dark desk a faint band is seen. It was so since step one, under the whole foot.
 - No scene of the demo asks a question with several answers: there is no picture of it; `question_below::several_answers_are_given_in_the_island_too` holds it.
@@ -100,14 +143,14 @@ What that step has to carry over:
 
 ### Words for a reader of Kazakh (Б-12)
 
-`home`: `command` «Іздеу, команда орындау немесе агентке тапсыру». `commands`: `new_session_with_these_words` «Осы сөздермен жаңа сессия».
+`home`: `command` «Іздеу, команда орындау немесе агентке тапсыру». `commands`: `new_session_with_these_words` «Осы сөздермен жаңа сессия». `composer`: `arrows_and_enter` «↑↓ · Enter», the same in the three tongues.
 
 ## Design
 
 For `docs/DESIGN.md`, "The look in seven rules":
 
 1. added: the command island of Home is `surface::capsule` with a field in it; the palette is `surface::island(Material::Overlay)` on a layer of its own over the window, and nothing else may lie on that layer.
-2. added: the island of Home shows the keyboard with the inner ring of the accent (`focus::Keyboard::keyboard_ring`), as every control does.
+2. added: the island of Home shows the keyboard with its own hairline in the accent (`theme.ring`), as the island of the message box does.
 
 1. added: in a session the centre has no sheet of the shell; the session asks `surface::rimmed_at(Material::Pane, seam, …)` for the chat and `surface::beneath_a_field(id, lit, cx)` for the message box, and `surface::beneath_what_waits(…, radius::PANE, true, cx)` while a question stands on the box. A view names no fill.
 2. added: a field on an island of its own shows the keyboard by the hairline of the island (`composer::edge_of`), never by a second line or a glow.
@@ -119,4 +162,6 @@ For the section "Glass", sizes. `tokens::island`: `COMMAND` 640, `COMMAND_HIGH` 
 
 For "Motion": the palette out of the island, `OPENS` 430 on `Edge::shown`, back `LEAVES` 360; in a session `BASE` 160 from 8 above; the scrim `BASE` 160; by a key none. A question out of the message box, `OPENS` 430; the answered one folds in the chat.
 
-Ids for tests and the driver: `home-command`, `home-command-send`, `palette-scrim`, `palette-tell`.
+Sizes: `tokens::island::CHAT_KEEPS` one third, the share of the middle the chat keeps above a question. Under a card that waits the keyboard in the box is `theme.ring` too, never the ink.
+
+Ids for tests and the driver: `home-command`, `home-command-send`, `palette-scrim`, `palette-tell`, `island-asked`, `composer-answer-keys`.
