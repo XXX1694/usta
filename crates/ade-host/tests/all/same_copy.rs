@@ -162,7 +162,9 @@ async fn a_copy_kept_only_for_a_task_that_is_to_come_makes_the_thirteenth_wait()
         let finds_no_copy = task.reason == Some(QueueReason::NoSpace);
         task.id == thirteenth && (finds_no_copy || task.step != QueueStep::Waiting)
     };
-    let settled = yard.until("the thirteenth to wait or to begin", is_settled).await;
+    let settled = yard
+        .until("the thirteenth to wait or to begin", is_settled)
+        .await;
 
     assert_eq!(
         (settled.step, settled.reason),
