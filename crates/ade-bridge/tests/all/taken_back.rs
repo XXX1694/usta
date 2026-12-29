@@ -200,17 +200,19 @@ fn a_file_wiped_and_written_again_is_still_taken_back_whole() {
     assert_eq!(tree(project.path()), theirs);
 }
 
-fn with_a_copy(project: &Path, copy: &Path) {
+pub fn with_a_copy(project: &Path, copy: &Path) {
     let linked = project.join(".git/worktrees/slot-1");
     fs::create_dir_all(&linked).unwrap();
     let its_git = format!("{}\n", copy.join(".git").display());
     fs::write(linked.join("gitdir"), its_git).unwrap();
+    let back = format!("gitdir: {}\n", linked.display());
+    fs::write(copy.join(".git"), back).unwrap();
 }
 
 #[test]
 fn a_leave_takes_usta_out_of_the_copies_of_the_project_and_then_its_line() {
     let home = tempfile::tempdir().unwrap();
-    let copy = project_with(&[(".git", "gitdir: elsewhere\n")]);
+    let copy = project_with(&[]);
     let project = project_with(&[(EXCLUDE, "# mine\n")]);
     with_a_copy(project.path(), copy.path());
     let (before, of_the_copy) = (tree(project.path()), tree(copy.path()));
@@ -236,7 +238,7 @@ fn a_leave_takes_usta_out_of_the_copies_of_the_project_and_then_its_line() {
 fn the_line_in_git_stays_while_a_copy_keeps_a_settings_file_of_the_person() {
     let home = tempfile::tempdir().unwrap();
     let theirs = "{ \"model\": \"opus\" }";
-    let copy = project_with(&[(".git", "gitdir: elsewhere\n"), (SETTINGS, theirs)]);
+    let copy = project_with(&[(SETTINGS, theirs)]);
     let project = project_with(&[(EXCLUDE, "# mine\n")]);
     with_a_copy(project.path(), copy.path());
     let installer = installer(home.path());

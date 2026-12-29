@@ -360,6 +360,16 @@ with = ["n: count"]
 en = { one = "In the working copies {n} more file loses Usta's lines.", other = "In the working copies {n} more files lose Usta's lines." }
 ru = { one = "В рабочих копиях строки Usta уйдут ещё из {n} файла.", few = "В рабочих копиях строки Usta уйдут ещё из {n} файлов.", many = "В рабочих копиях строки Usta уйдут ещё из {n} файлов." }
 
+[folder_goes]
+with = ["n: count"]
+en = { one = "{n} empty .claude folder that Usta made goes.", other = "{n} empty .claude folders that Usta made go." }
+ru = { one = "{n} пустая папка .claude, которую создала Usta, удалится.", few = "{n} пустые папки .claude, которые создала Usta, удалятся.", many = "{n} пустых папок .claude, которые создала Usta, удалятся." }
+
+[not_its_copies]
+with = ["n: count"]
+en = { one = "{n} folder that git still lists as a working copy of a project is not one. Usta leaves it alone:", other = "{n} folders that git still lists as working copies of a project are not ones. Usta leaves them alone:" }
+ru = { one = "{n} папку git ещё числит рабочей копией проекта, но это не она. Usta её не тронет:", few = "{n} папки git ещё числит рабочими копиями проекта, но это не они. Usta их не тронет:", many = "{n} папок git ещё числит рабочими копиями проекта, но это не они. Usta их не тронет:" }
+
 [line_goes]
 with = ["n: count"]
 en = { one = "In {n} project Usta's line leaves .git/info/exclude.", other = "In {n} projects Usta's line leaves .git/info/exclude." }

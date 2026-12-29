@@ -6,6 +6,8 @@ pub enum BridgeError {
     Malformed(String),
     #[error("{path} is not a settings file Usta can change: {reason}")]
     Settings { path: PathBuf, reason: String },
+    #[error("{path} could not be changed: {reason}")]
+    NotChanged { path: PathBuf, reason: String },
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }

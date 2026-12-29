@@ -1,6 +1,6 @@
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use ade_project::safe::leads_outside;
 
@@ -8,6 +8,7 @@ use super::SETTINGS;
 use super::before::Excluded;
 use super::plans::is_a_link;
 use super::steps::{Does, Steps};
+use super::trees::Trees;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Line {
@@ -16,16 +17,16 @@ pub(super) enum Line {
     Kept,
 }
 
-pub(super) fn keeps_out(root: &Path, steps: &mut Steps) -> Option<Excluded> {
-    let info = root.join(".git").join("info");
-    if !info.is_dir() || mentions(&root.join(".gitignore")) {
+pub(super) fn keeps_out(root: &Path, trees: &Trees, steps: &mut Steps) -> Option<Excluded> {
+    let exclude = &trees.exclude;
+    let has_a_place = exclude.parent().is_some_and(Path::is_dir);
+    if !has_a_place || mentions(&root.join(".gitignore")) {
         return None;
     }
-    let exclude = info.join("exclude");
-    if mentions(&exclude) || is_not_ours_to_write(root, &exclude) {
+    if mentions(exclude) || is_not_ours_to_write(trees) {
         return None;
     }
-    let found = match fs::read_to_string(&exclude) {
+    let found = match fs::read_to_string(exclude) {
         Ok(text) => Some(text),
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
         Err(_) => return None,
@@ -41,7 +42,7 @@ pub(super) fn keeps_out(root: &Path, steps: &mut Steps) -> Option<Excluded> {
         Some(_) => Does::Changes,
         None => Does::Makes,
     };
-    steps.puts(exclude, text, does);
+    steps.puts(exclude.clone(), text, does);
     Some(Excluded {
         made: found.is_none(),
         gap,
@@ -49,19 +50,18 @@ pub(super) fn keeps_out(root: &Path, steps: &mut Steps) -> Option<Excluded> {
 }
 
 pub(super) fn lets_go(
-    root: &Path,
+    trees: &Trees,
     excluded: Option<Excluded>,
-    a_copy_needs_it: bool,
+    a_tree_needs_it: bool,
     steps: &mut Steps,
 ) -> Line {
     let Some(excluded) = excluded else {
         return Line::NotThere;
     };
-    let exclude = place(root);
-    if is_not_ours_to_write(root, &exclude) {
+    if is_not_ours_to_write(trees) {
         return Line::Kept;
     }
-    let found = match fs::read_to_string(&exclude) {
+    let found = match fs::read_to_string(&trees.exclude) {
         Ok(text) => text,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Line::NotThere,
         Err(_) => return Line::Kept,
@@ -69,27 +69,21 @@ pub(super) fn lets_go(
     let Some(without) = without_our_line(&found, excluded.gap) else {
         return Line::NotThere;
     };
-    if a_copy_needs_it {
+    if a_tree_needs_it {
         return Line::Kept;
     }
-    match excluded.made && without.is_empty() {
-        true => steps.takes(exclude),
-        false => steps.puts(exclude, without, Does::Changes),
-    }
+    let left = Some(without).filter(|left| !(excluded.made && left.is_empty()));
+    steps.lets_the_line_go(trees.exclude.clone(), left);
     Line::Taken
 }
 
-pub(super) fn holds_the_line(root: &Path) -> bool {
-    let found = fs::read_to_string(place(root)).unwrap_or_default();
+pub(super) fn holds_the_line(trees: &Trees) -> bool {
+    let found = fs::read_to_string(&trees.exclude).unwrap_or_default();
     found.lines().any(|line| line == SETTINGS)
 }
 
-fn is_not_ours_to_write(root: &Path, exclude: &Path) -> bool {
-    is_a_link(exclude) || leads_outside(root, exclude)
-}
-
-fn place(root: &Path) -> PathBuf {
-    root.join(".git").join("info").join("exclude")
+fn is_not_ours_to_write(trees: &Trees) -> bool {
+    is_a_link(&trees.exclude) || leads_outside(&trees.within, &trees.exclude)
 }
 
 fn without_our_line(text: &str, gap: bool) -> Option<String> {
@@ -108,21 +102,6 @@ fn without_our_line(text: &str, gap: bool) -> Option<String> {
         false => at,
     };
     Some(format!("{}{}", &text[..from], &text[end..]))
-}
-
-pub(super) fn copies_of(root: &Path) -> Vec<PathBuf> {
-    let Ok(copies) = fs::read_dir(root.join(".git").join("worktrees")) else {
-        return Vec::new();
-    };
-    let mut found: Vec<PathBuf> = copies
-        .flatten()
-        .filter_map(|copy| {
-            let its_git = fs::read_to_string(copy.path().join("gitdir")).unwrap_or_default();
-            Path::new(its_git.trim()).parent().map(Path::to_path_buf)
-        })
-        .collect();
-    found.sort();
-    found
 }
 
 fn mentions(path: &Path) -> bool {

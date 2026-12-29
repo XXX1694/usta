@@ -18,7 +18,7 @@ const THEIRS: &str = "{ \"model\": \"opus\",\n\t\"env\": {\"B\": \"2\", \"A\": \
 const BROKEN: &str = "{ \"hooks\": [ oops";
 const FROM_AN_EARLIER_USTA: &str = "# mine\n.claude/settings.local.json\n";
 
-fn asked_with(cx: &mut VisualTestContext) -> String {
+pub fn asked_with(cx: &mut VisualTestContext) -> String {
     assert!(asked(cx), "a question stands");
     cx.update(|window, _| {
         let note = window.find(ids::QUESTION_NOTE);
@@ -103,6 +103,18 @@ fn a_leave_that_changes_no_file_still_says_so(cx: &mut TestAppContext) {
 
     fs::remove_file(&file).unwrap();
     click(ids::SETTINGS_LEAVE, cx);
+    assert_eq!(
+        asked_with(cx),
+        "1 empty .claude folder that Usta made goes."
+    );
+    click(ids::QUESTION_CANCEL, cx);
+    assert!(
+        file.parent().unwrap().exists(),
+        "nothing goes without a yes"
+    );
+
+    fs::remove_dir(file.parent().unwrap()).unwrap();
+    click(ids::SETTINGS_LEAVE, cx);
     assert!(!asked(cx), "there is nothing to ask about");
     let said: Vec<String> = cx.update(|_, cx| {
         let shown = toasts::shown(cx);
@@ -112,7 +124,10 @@ fn a_leave_that_changes_no_file_still_says_so(cx: &mut TestAppContext) {
             .collect()
     });
     assert_eq!(said, ["No project has a line of Usta in its settings"]);
+    later(cx);
     assert_eq!(stand.health(known, cx), Some(Health::Missing));
+    let left = stand.cockpit.read_with(cx, |it, _| it.projects_to_leave());
+    assert_eq!(left, 0, "the button goes dark");
 }
 
 #[gpui_kit::test]
@@ -177,10 +192,7 @@ fn a_line_of_usta_that_stays_is_said_also_when_its_file_is_clean(cx: &mut TestAp
         fs::write(path, THEIRS).unwrap();
     }
     fs::write(&exclude, "# mine\n").unwrap();
-    let linked = shop.join(".git/worktrees/slot-1");
-    fs::create_dir_all(&linked).unwrap();
-    let its_git = format!("{}\n", copy.join(".git").display());
-    fs::write(linked.join("gitdir"), its_git).unwrap();
+    as_a_copy_of(&shop, &copy);
     let shop = stand.add(&shop, cx);
     assert!(
         fs::read_to_string(&exclude)
@@ -208,15 +220,15 @@ fn a_line_of_usta_that_stays_is_said_also_when_its_file_is_clean(cx: &mut TestAp
     );
 }
 
-fn as_a_copy_of(project: &Path, copy: &Path) {
-    fs::write(copy.join(".git"), "gitdir: elsewhere\n").unwrap();
+pub fn as_a_copy_of(project: &Path, copy: &Path) {
     let linked = project.join(".git/worktrees/slot-1");
     fs::create_dir_all(&linked).unwrap();
+    fs::write(copy.join(".git"), format!("gitdir: {}\n", linked.display())).unwrap();
     let its_git = format!("{}\n", copy.join(".git").display());
     fs::write(linked.join("gitdir"), its_git).unwrap();
 }
 
-fn settings_shown(stand: &Stand, cx: &mut VisualTestContext) {
+pub fn settings_shown(stand: &Stand, cx: &mut VisualTestContext) {
     cx.simulate_resize(size(px(1440.), px(2600.)));
     stand
         .cockpit
@@ -283,7 +295,8 @@ fn a_line_of_usta_that_is_left_alone_can_still_be_taken_out(cx: &mut TestAppCont
     click(ids::SETTINGS_LEAVE, cx);
     assert_eq!(
         asked_with(cx),
-        "In 1 project Usta's line leaves .git/info/exclude."
+        "1 empty .claude folder that Usta made goes.\n\
+         In 1 project Usta's line leaves .git/info/exclude."
     );
     click(ids::QUESTION_ANSWER, cx);
     later(cx);

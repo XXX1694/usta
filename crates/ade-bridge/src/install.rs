@@ -2,6 +2,7 @@ mod before;
 mod out_of_git;
 mod plans;
 mod steps;
+mod trees;
 
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -81,11 +82,17 @@ impl Installer {
     }
 
     pub fn install(&self, root: &Path) -> Result<(), BridgeError> {
-        self.would_install(root)?.are_done()
+        let _alone = Shelf::of(&self.forwarder).alone();
+        self.would_install(root)?.does()
     }
 
     pub fn remove(&self, root: &Path) -> Result<(), BridgeError> {
-        self.would_remove(root)?.are_done()
+        self.remove_but(root, &[])
+    }
+
+    pub fn remove_but(&self, root: &Path, kept: &[PathBuf]) -> Result<(), BridgeError> {
+        let _alone = Shelf::of(&self.forwarder).alone();
+        self.would_remove_but(root, kept)?.does()
     }
 
     pub fn forgets_folders_long_gone(&self, now: SystemTime) -> usize {

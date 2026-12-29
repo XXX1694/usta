@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use ade_project::safe::replace;
 
 use super::before::{Before, Excluded, Shelf, Was};
+use super::trees;
 use crate::error::BridgeError;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -42,13 +43,23 @@ pub(super) enum Then {
 }
 
 #[derive(Debug)]
+pub(super) struct OfTheLine {
+    pub excluded: Excluded,
+    pub noted_at: Option<PathBuf>,
+}
+
+#[derive(Debug)]
 pub struct Steps {
     root: PathBuf,
     settings: PathBuf,
     pub(super) shelf: Shelf,
     deeds: Vec<Deed>,
+    line: Option<Deed>,
     pub(super) of_the_copies: Vec<Steps>,
+    pub(super) not_its_copies: Vec<PathBuf>,
     pub(super) first: Option<(Was, Option<Excluded>)>,
+    pub(super) comes: Option<OfTheLine>,
+    pub(super) goes: Option<OfTheLine>,
     pub(super) then: Then,
     pub(super) keeps_the_line: bool,
     pub(super) keeps_its_own_line: bool,
@@ -71,8 +82,12 @@ impl Steps {
             settings: settings.to_path_buf(),
             shelf,
             deeds: Vec::new(),
+            line: None,
             of_the_copies: Vec::new(),
+            not_its_copies: Vec::new(),
             first: None,
+            comes: None,
+            goes: None,
             then: Then::Keeps,
             keeps_the_line: false,
             keeps_its_own_line: false,
@@ -81,8 +96,29 @@ impl Steps {
 
     pub fn told(&self) -> Vec<Step> {
         let first = self.of_the_copies.iter().flat_map(Steps::told);
-        let own = self.deeds.iter().map(|deed| deed.step.clone());
-        first.chain(own).collect()
+        let own = self.deeds.iter().chain(&self.line);
+        first.chain(own.map(|deed| deed.step.clone())).collect()
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn copies(&self) -> impl Iterator<Item = &Path> {
+        self.of_the_copies.iter().map(Steps::root)
+    }
+
+    pub fn stands_for(&self, projects: &[PathBuf]) -> usize {
+        let left = self.of_the_copies.iter();
+        let left = left.filter(|of_a_copy| !of_a_copy.told().is_empty());
+        let (own, plain): (Vec<&Steps>, Vec<&Steps>) =
+            left.partition(|of_a_copy| trees::is_one_of(&of_a_copy.root, projects));
+        let changes_its_own = !self.deeds.is_empty() || self.line.is_some();
+        usize::from(changes_its_own || !plain.is_empty()) + own.len()
+    }
+
+    pub fn not_its_copies(&self) -> &[PathBuf] {
+        &self.not_its_copies
     }
 
     pub fn does_to(&self, path: &Path) -> Option<Does> {
@@ -100,26 +136,29 @@ impl Steps {
         self.keeps_its_own_line
     }
 
-    pub fn are_done(mut self) -> Result<(), BridgeError> {
-        for of_a_copy in std::mem::take(&mut self.of_the_copies) {
-            of_a_copy.are_done()?;
+    pub fn are_done(self) -> Result<(), BridgeError> {
+        let _alone = self.shelf.alone();
+        self.does()
+    }
+
+    pub(super) fn does(mut self) -> Result<(), BridgeError> {
+        let of_the_copies = std::mem::take(&mut self.of_the_copies);
+        let left = of_the_copies.into_iter().map(Steps::does);
+        let stayed: Vec<BridgeError> = left.filter_map(Result::err).collect();
+        let stayed = stayed.into_iter().next();
+        if stayed.is_some() {
+            self.lets_the_line_stay();
         }
-        let stood = self
-            .first
-            .as_ref()
-            .and_then(|_| self.shelf.holds(&self.root));
-        if let Some((settings, excluded)) = &self.first {
-            let kept = self.shelf.keeps(&self.root, settings.clone(), *excluded);
-            kept.map_err(|error| BridgeError::Settings {
-                path: self.settings.clone(),
-                reason: format!("what stands there now could not be kept aside: {error}"),
-            })?;
-        }
+        let stood = self.stood_before();
+        self.keeps_what_stands()?;
         let mut done = Vec::new();
-        for deed in &self.deeds {
+        for deed in self.deeds.iter().chain(&self.line) {
             if let Err(error) = deed.is_done() {
                 self.steps_back(&done, stood);
-                return Err(error.into());
+                return Err(BridgeError::NotChanged {
+                    path: deed.step.path.clone(),
+                    reason: error.to_string(),
+                });
             }
             done.push(deed);
         }
@@ -128,7 +167,50 @@ impl Steps {
             Then::Notes(ref settings, excluded) => self.remembers(settings.clone(), excluded),
             Then::Forgets => self.shelf.forgets(&self.root),
         }
-        Ok(())
+        let noted_at = self.goes.as_ref().and_then(|line| line.noted_at.as_ref());
+        if let Some(home) = noted_at.filter(|_| self.line.is_some()) {
+            self.shelf.forgets_the_line(home);
+        }
+        stayed.map_or(Ok(()), Err)
+    }
+
+    fn lets_the_line_stay(&mut self) {
+        let Some(line) = self.goes.as_ref().filter(|_| self.line.take().is_some()) else {
+            return;
+        };
+        self.keeps_the_line = true;
+        self.keeps_its_own_line = true;
+        if line.noted_at.is_none() && matches!(self.then, Then::Forgets) {
+            self.then = Then::Notes(Was::Unknown, Some(line.excluded));
+        }
+    }
+
+    fn stood_before(&self) -> Vec<(PathBuf, Option<Before>)> {
+        let own = self.first.as_ref().map(|_| &self.root);
+        let of_the_line = self.comes.as_ref().and_then(|line| line.noted_at.as_ref());
+        let asked = own.into_iter().chain(of_the_line);
+        asked
+            .map(|root| (root.clone(), self.shelf.holds(root)))
+            .collect()
+    }
+
+    fn keeps_what_stands(&self) -> Result<(), BridgeError> {
+        let not_kept = |error: io::Error| BridgeError::Settings {
+            path: self.settings.clone(),
+            reason: format!("what stands there now could not be kept aside: {error}"),
+        };
+        if let Some((settings, excluded)) = &self.first {
+            let kept = self.shelf.keeps(&self.root, settings.clone(), *excluded);
+            kept.map_err(not_kept)?;
+        }
+        let Some(line) = &self.comes else {
+            return Ok(());
+        };
+        let Some(home) = &line.noted_at else {
+            return Ok(());
+        };
+        let noted = self.shelf.notes_the_line(home, line.excluded);
+        noted.map_err(not_kept)
     }
 
     fn remembers(&self, settings: Was, excluded: Option<Excluded>) {
@@ -137,9 +219,10 @@ impl Steps {
         }
     }
 
-    fn steps_back(&self, done: &[&Deed], stood: Option<Before>) {
+    fn steps_back(&self, done: &[&Deed], stood: Vec<(PathBuf, Option<Before>)>) {
         let wrote = |deed: &&Deed| deed.step.path == self.settings;
-        if self.first.is_none() || done.iter().any(wrote) {
+        let noted_nothing = self.first.is_none() && self.comes.is_none();
+        if noted_nothing || done.iter().any(wrote) {
             return;
         }
         for deed in done.iter().rev() {
@@ -147,9 +230,16 @@ impl Steps {
                 fs::remove_dir(&deed.step.path).ok();
             }
         }
-        match stood {
-            Some(stood) => self.remembers(stood.settings, stood.excluded),
-            None => self.shelf.forgets(&self.root),
+        for (root, stood) in stood {
+            match stood {
+                Some(stood) => {
+                    let kept = self.shelf.keeps(&root, stood.settings, stood.excluded);
+                    if let Err(error) = kept {
+                        tracing::warn!(%error, "what stood in the settings before Usta was not kept");
+                    }
+                }
+                None => self.shelf.forgets(&root),
+            }
         }
     }
 
@@ -157,6 +247,15 @@ impl Steps {
         let step = Step { path, does };
         let puts = Puts::Text(text);
         self.deeds.push(Deed { step, puts });
+    }
+
+    pub(super) fn lets_the_line_go(&mut self, path: PathBuf, left: Option<String>) {
+        let (does, puts) = match left {
+            Some(text) => (Does::Changes, Puts::Text(text)),
+            None => (Does::Removes, Puts::Nothing),
+        };
+        let step = Step { path, does };
+        self.line = Some(Deed { step, puts });
     }
 
     pub(super) fn takes(&mut self, path: PathBuf) {
@@ -181,7 +280,10 @@ impl Deed {
             Puts::Folder => fs::create_dir_all(path),
             Puts::Text(text) => replace(path, text),
             Puts::Nothing if path.is_dir() => fs::remove_dir(path),
-            Puts::Nothing => fs::remove_file(path),
+            Puts::Nothing => match fs::remove_file(path) {
+                Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+                done => done,
+            },
         }
     }
 }

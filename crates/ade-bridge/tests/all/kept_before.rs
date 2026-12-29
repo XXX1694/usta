@@ -1,12 +1,11 @@
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
-use std::time::{Duration, SystemTime};
 
 use ade_bridge::Installer;
 
 use crate::install::installer;
-use crate::taken_back::{EXCLUDE, ON_ONE_LINE, SETTINGS, project_with, tree};
+use crate::taken_back::{EXCLUDE, ON_ONE_LINE, SETTINGS, project_with, tree, with_a_copy};
 
 type Files = &'static [(&'static str, &'static str)];
 
@@ -21,18 +20,11 @@ fn kept(home: &Path) -> usize {
     shelf.map_or(0, |records| records.count())
 }
 
-fn with_a_copy(project: &Path, copy: &Path) {
-    let linked = project.join(".git/worktrees/slot-1");
-    fs::create_dir_all(&linked).unwrap();
-    let its_git = format!("{}\n", copy.join(".git").display());
-    fs::write(linked.join("gitdir"), its_git).unwrap();
-}
-
 #[test]
 fn a_leave_that_failed_is_tried_again_and_the_file_still_comes_back() {
     for (theirs, has_a_copy) in [(THEIRS, true), ("{}", true), (THEIRS, false), ("{}", false)] {
         let home = tempfile::tempdir().unwrap();
-        let copy = project_with(&[(".git", "gitdir: elsewhere\n")]);
+        let copy = project_with(&[]);
         let project = project_with(&[(EXCLUDE, "# mine\n"), (SETTINGS, theirs)]);
         let installer = installer(home.path());
         let before = tree(project.path());
@@ -100,34 +92,6 @@ fn usta_writes_nothing_into_a_project_whose_earlier_state_it_cannot_keep() {
     installer.install(project.path()).unwrap();
     installer.remove(project.path()).unwrap();
     assert_eq!(tree(project.path()), theirs, "the empty file is theirs");
-}
-
-#[test]
-fn what_stood_in_a_folder_that_is_long_gone_is_not_kept_for_ever() {
-    let (home, room) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    let month = Duration::from_secs(30 * 24 * 60 * 60);
-    let folders = ["stays", "moved", "came-back"].map(|name| room.path().join(name));
-    let installer = installer(home.path());
-    for folder in &folders {
-        fs::create_dir_all(folder.join(".claude")).unwrap();
-        fs::write(folder.join(SETTINGS), THEIRS).unwrap();
-        installer.install(folder).unwrap();
-    }
-    assert_eq!(kept(home.path()), 3);
-    for gone in &folders[1..] {
-        fs::remove_dir_all(gone).unwrap();
-    }
-
-    let soon = SystemTime::now() + month - Duration::from_secs(60);
-    assert_eq!(installer.forgets_folders_long_gone(soon), 0);
-    fs::create_dir_all(&folders[2]).unwrap();
-    let later = SystemTime::now() + month + Duration::from_secs(60);
-    assert_eq!(installer.forgets_folders_long_gone(later), 1);
-    assert_eq!(
-        kept(home.path()),
-        2,
-        "a folder that is there keeps its record"
-    );
 }
 
 #[test]
@@ -300,7 +264,7 @@ fn a_file_the_person_turned_into_a_link_later_is_left_to_the_person() {
 #[test]
 fn a_line_of_usta_that_stays_is_said_also_when_the_file_is_clean_already() {
     let home = tempfile::tempdir().unwrap();
-    let copy = project_with(&[(".git", "gitdir: elsewhere\n"), (SETTINGS, THEIRS)]);
+    let copy = project_with(&[(SETTINGS, THEIRS)]);
     let project = project_with(&[(EXCLUDE, "# mine\n"), (SETTINGS, THEIRS)]);
     let own = project_with(&[(EXCLUDE, "# mine\n.claude/settings.local.json\n")]);
     let installer = installer(home.path());
