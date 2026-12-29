@@ -10,9 +10,11 @@ mod several_view;
 mod start;
 mod task_link;
 mod view;
+mod written;
 
 pub(crate) use fields::Listed;
 pub(crate) use view::in_one_word;
+pub use written::{open_adding, open_with};
 
 use ade_core::{AgentKind, ProjectId};
 use ade_git::CommitId;
@@ -21,7 +23,7 @@ use ade_words as say;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, FocusHandle, Focusable as _, Global, Subscription, Window};
+use gpui_kit::{App, Context, Entity, FocusHandle, Focusable as _, Subscription, Window};
 
 use self::guests::OwnAgent;
 use self::issue::Sighted;
@@ -29,7 +31,8 @@ use self::picks::Picks;
 use self::place::usual_place;
 use self::several::Several;
 use self::start::Coming;
-use crate::cockpit::{CenterView, Choices, Cockpit, TakenIssue, Watching};
+use self::written::Written;
+use crate::cockpit::{CenterView, Choices, Cockpit, Watching};
 use crate::fault::Fault;
 use crate::readiness::mend;
 use crate::readiness::words::Told;
@@ -45,14 +48,6 @@ pub enum Place {
     Folder,
     Worktree,
 }
-
-#[derive(Default)]
-struct Written {
-    words: String,
-    issue: Option<TakenIssue>,
-}
-
-impl Global for Written {}
 
 pub struct NewSessionForm {
     cockpit: Entity<Cockpit>,
@@ -92,37 +87,6 @@ pub fn open(
     let form = cx.new(|cx| NewSessionForm::new(cockpit.clone(), project, window, cx));
     start::by_itself(&form, window, cx);
     show(form, window, cx);
-}
-
-pub fn open_with(
-    cockpit: &Entity<Cockpit>,
-    project: Option<ProjectId>,
-    task: &str,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    *cx.default_global::<Written>() = Written {
-        words: task.to_owned(),
-        issue: None,
-    };
-    open(cockpit, project, window, cx);
-}
-
-pub fn open_adding(
-    cockpit: &Entity<Cockpit>,
-    project: Option<ProjectId>,
-    words: &str,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    let kept = &mut cx.default_global::<Written>().words;
-    let is_there = kept.contains(words);
-    match kept.trim().is_empty() {
-        true => words.clone_into(kept),
-        false if is_there => {}
-        false => *kept = format!("{}\n\n{words}", kept.trim_end()),
-    }
-    open(cockpit, project, window, cx);
 }
 
 pub fn open_with_a_task(
